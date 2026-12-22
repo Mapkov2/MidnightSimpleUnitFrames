@@ -263,6 +263,126 @@ do
 end
 print("PASS free power is placed once scale and Player anchor have settled")
 
+-- An Auto-Hide rule gives a player resource another parent; every resource must stay on the Layer it was laid out on.
+do
+    local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
+    -- What the client does and the shared widgets leave out: a frame that gets a parent stands one level above it, and a
+    -- frame that changes its level takes its children along (Blizzard's SetParentMaintainRenderLayering works around it).
+    local function InstallClientLevels(widgets)
+        local methods, create = widgets.Methods, widgets.CreateFrame
+        function methods:SetFrameLevel(level)
+            local delta = level - self.frameLevel
+            self.frameLevel = level
+            for _, child in ipairs(self.children) do child:SetFrameLevel(child.frameLevel + delta) end
+        end
+        function methods:SetParent(parent)
+            local old = self.parent
+            self.parent = parent
+            if REGIONS[self.objectType] then return end
+            for index, child in ipairs(old and old.children or {}) do
+                if child == self then table.remove(old.children, index) break end
+            end
+            if parent then
+                parent.children[#parent.children + 1] = self
+                self:SetFrameLevel(parent.frameLevel + 1)
+            end
+        end
+        function widgets:CreateFrame(kind, name, parent, template)
+            local frame = create(self, kind, name, parent, template)
+            if parent then frame.frameLevel = parent.frameLevel + 1 end
+            return frame
+        end
+    end
+    local RULES = { "playerPowerHideOOC", "playerPowerIndependentVisibility", "classPowerIndependentVisibility",
+        "altManaIndependentVisibility", "playerHPBarIndependentVisibility" }
+
+    for _, flavor in ipairs({ "Mainline", "Forever", "Mists" }) do
+        local function Login(rulesSaved)
+            local h = Harness.New(root, flavor, { beforeBoot = function(harness)
+                InstallClientLevels(harness.widgets)
+                MenuWorld.InstallNativeUnitInputs(harness.world)
+                local env = harness.env
+                env.MAX_BOSS_FRAMES = 5
+                env.UnitAffectingCombat = function() return false end
+                -- A Druid in Cat Form has them all at once: Energy, combo points, Alternative Mana and the extra health bar.
+                env.UnitClass = function() return "Druid", "DRUID", 11 end
+                env.C_SpecializationInfo.GetSpecialization = function() return 2 end
+                env.GetShapeshiftFormID = function() return 1 end
+                env.UnitPowerType = function() return 3, "ENERGY" end
+                env.UnitPower = function(_, kind) return kind == 4 and 3 or 50 end
+                env.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+            end })
+            local db = h.UF.Config.GetDB()
+            local conf, bars = db.player, db.bars
+            conf.enabled, conf.showPower, conf.showPowerBar, conf.powerBarDetached = true, true, true, true
+            conf.detachedPowerBarSyncClassPower, conf.detachedPowerBarAnchorToClassPower = false, false
+            conf.detachedPowerBarFrameLevelOffset, conf.powerChunkedFill = 20, true
+            conf.detachedPowerBarTextOnBar, conf.powerTextLayer = true, 21
+            bars.detachedPowerBarOutline, bars.showClassPower, bars.showAltMana, bars.playerHPBarEnabled = 2, true, true, true
+            for _, key in ipairs(RULES) do bars[key] = rulesSaved end
+            h.UF.Config.Refresh()
+            assert(h.UF.Factory.SpawnAll(), "the unit frames did not spawn")
+            h:RunDeferred()
+            return h, bars
+        end
+        local function Layout(h)
+            h.UF.RefreshPowerLayout("player")
+            h.core.Require("MSUF_ClassPower_Apply", "resource layer test")({ full = true, playerHP = true })
+            h:RunDeferred()
+        end
+        local function Levels(h)
+            local frame, health, levels = h.UF.frames.player, h.UF.PlayerHP.State, {}
+            local function Note(name, region)
+                assert(region, ("%s: the fixture shows no %s"):format(flavor, name))
+                levels[#levels + 1] = { name = name, level = region:GetFrameLevel() }
+            end
+            local function Named(name)
+                for _, region in ipairs(h.widgets.frames) do
+                    if region:GetName() == name and region:IsShown() then return region end
+                end
+            end
+            Note("detached power bar", frame.targetPowerBar)
+            Note("power bar outline", frame.targetPowerBar.MSUFPowerBorderHost)
+            Note("text on the power bar", frame.MSUFPowerTextLayer)
+            for _, copy in ipairs(frame.powerLossTrail._msufLossTrailPool) do Note("spent power below the power bar", copy) end
+            Note("class resource", Named("MSUF_ClassPowerContainer"))
+            Note("alternative mana bar", Named("MSUF_AltManaContainer"))
+            Note("extra health bar", health.visible and health.frame)
+            Note("extra health bar outline", health.borderHost)
+            return levels
+        end
+        local h, bars = Login(false)
+        local wanted = Levels(h)
+        for _, entry in ipairs(wanted) do
+            assert(entry.level > h.UF.frames.player.hpBar:GetFrameLevel(), "the fixture hides the " .. entry.name .. " behind Player")
+        end
+        local function Check(world, when)
+            for index, entry in ipairs(Levels(world)) do
+                assert(entry.level == wanted[index].level, ("%s, %s: the %s left its Layer, frame level %d instead of %d")
+                    :format(flavor, when, entry.name, entry.level, wanted[index].level))
+            end
+        end
+        for _, key in ipairs(RULES) do
+            bars[key] = true
+            Layout(h)
+            Check(h, key .. " switched on")
+        end
+        Layout(h)
+        Check(h, "next layout with every rule on")
+        h:EnterCombat()
+        for _, key in ipairs(RULES) do bars[key] = false end
+        Layout(h)
+        h:LeaveCombat()
+        h:RunDeferred()
+        Check(h, "rules switched off in combat")
+        Layout(h)
+        Check(h, "next layout without a rule")
+        assert(#h.eventErrors == 0, h.eventErrors[1])
+        Check(Login(true), "login with every rule saved")
+    end
+end
+print("PASS visibility rules keep every player resource on its Layer")
+
 -- Retail combo points must repaint on the native power event used by Blizzard's bar.
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 Secrets.Install()
