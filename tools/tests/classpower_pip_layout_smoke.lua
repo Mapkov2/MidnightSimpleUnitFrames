@@ -476,8 +476,11 @@ do
         local power = env.Enum.PowerType
         env.MAX_BOSS_FRAMES = 5
         env.UnitClass = function() return "Druid", "DRUID", 11 end
-        env.GetShapeshiftFormID = function() return 1 end
-        env.UnitPowerType = function() return power.Energy, "ENERGY" end
+        env.GetShapeshiftFormID = function() return harness.casterForm and 0 or 1 end
+        env.UnitPowerType = function()
+            if harness.casterForm then return power.Mana, "MANA" end
+            return power.Energy, "ENERGY"
+        end
         env.UnitPowerMax = function(_, kind) return kind == power.ComboPoints and 5 or 100 end
         env.UnitPower = function(_, kind) return kind == power.ComboPoints and 3 or 50 end
         env.GetComboPoints = function() return 3 end
@@ -548,6 +551,28 @@ do
     service.RequestColors("MSUF2_COLORS")
     world:RunDeferred()
     Expect("Power bar color by class", Fill(unitFrame.targetPowerBar), Fill, "class resource", "class resource on Target", "Alternative Mana")
+    -- A bar that was hidden meanwhile, and every bar after a profile change, comes up in the texture in use.
+    local function Shift(caster)
+        world.casterForm = caster
+        world:Event("UPDATE_SHAPESHIFT_FORM")
+        world:Event("UNIT_DISPLAYPOWER", "player")
+        world:RunDeferred()
+    end
+    Shift(true)
+    assert(not Named("MSUF_AltManaContainer"):IsShown(), "Alternative Mana shows in caster form")
+    general.barTexture = "MSUF Lucent"
+    service.RequestBars("MSUF2_BARS")
+    Shift(false)
+    local lucent = Texture(unitFrame.hpBar)
+    Expect("Bar textures changed in caster form", lucent, Texture, "class resource", "class resource on Target", "Alternative Mana",
+        "Player Health bar")
+    world.env.MSUF_GlobalDB.profiles.Other = world.env.CopyTable(world.env.MSUF_DB)
+    world.env.MSUF_GlobalDB.profiles.Other.general.barTexture = "Blizzard"
+    assert(world.env.MSUF_SwitchProfile("Other"))
+    world:RunDeferred()
+    assert(Texture(unitFrame.hpBar) ~= lucent, "the Player frame keeps the texture of the old profile")
+    Expect("Profile change", Texture(unitFrame.hpBar), Texture, "class resource", "class resource on Target", "Alternative Mana",
+        "Player Health bar")
     assert(#world.eventErrors == 0, world.eventErrors[1])
 end
 
