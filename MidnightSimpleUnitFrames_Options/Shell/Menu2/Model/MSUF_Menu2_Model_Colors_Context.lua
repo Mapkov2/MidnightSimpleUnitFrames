@@ -1252,9 +1252,7 @@ local function RegisterGradientContextFactories()
                             GradientScopeSet(key, channel == "R" and r or channel == "G" and g or b)
                         end
                     else
-                        GradientScopeSet(prefix .. "R", r)
-                        GradientScopeSet(prefix .. "G", g)
-                        GradientScopeSet(prefix .. "B", b)
+                        GP.WriteBarRGB(GradientScopeSet, prefix, r, g, b, 0, 0, 0)
                     end
                     ApplyScopedBarGradientColors(reason)
                 end,

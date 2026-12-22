@@ -222,9 +222,9 @@ local function WriteBarField(entry, key, value, inherited)
         SetBarKeyOwner(entry, key, edit.owner)
         return
     end
-    -- The picker compares the whole outline before writing. Never borrow or release an individual RGB channel.
+    -- RGB pickers compare the whole color before writing any channel.
     local owns = GROUP_TEXTURE_KEYS[key] and GroupEntryOwnsTextures or MSUF.UF.BarKeyOwned
-    if not edit and not entry.hlOverride and not owns(entry, key) and not key:find("^barOutlineColor[RGB]$") then
+    if not edit and not entry.hlOverride and not owns(entry, key) and not key:find("%l[RGB]$") then
         if value == inherited then return end
         edit = { initial = inherited, saved = entry[key], owner = style and style[key] }
     end
@@ -832,6 +832,29 @@ local function BarScopeSet(key, value, reason, suppressApply, default)
         M.RequestGeneralDomains(reason or "MSUF2_BARS_SCOPE_VALUE", { preview = true, applyAll = false, bars = true, barsScope = scope })
     end
 end
+-- A group can inherit an unwritten default. Compare all channels before claiming the pick, including matching channels.
+local function WriteBarRGB(write, prefix, r, g, b, dr, dg, db)
+    local scope = CurrentBarsScope()
+    local red, green, blue = prefix .. "R", prefix .. "G", prefix .. "B"
+    if not IsGFScope(scope) then
+        write(red, r, nil, true)
+        write(green, g, nil, true)
+        write(blue, b, nil, true)
+        return
+    end
+    local general, entries, keys = G(), DB(), ScopeDBKeys(scope)
+    local changed = (general[red] or dr) ~= r or (general[green] or dg) ~= g or (general[blue] or db) ~= b
+    local owns = UF.BarKeyOwned
+    for i = 1, #keys do
+        local entry = entries[keys[i]]
+        if changed or owns(entry, red) or owns(entry, green) or owns(entry, blue) then
+            if not entry then entry = {} entries[keys[i]] = entry end
+            WriteBarField(entry, red, r)
+            WriteBarField(entry, green, g)
+            WriteBarField(entry, blue, b)
+        end
+    end
+end
 local function BarScopeGetBars(key, default)
     return ScopeRead(CurrentBarsScope(), "hlOverride", Bars(), key, default)
 end
@@ -1086,7 +1109,7 @@ M.Assign(GlobalPage, {
     GradientKeyActive = GradientKeyActive, MarkGradientKey = MarkGradientKey,
     GradientScopeGet = GradientScopeGet, GradientScopeSet = GradientScopeSet, GradientScopeHasExplicit = GradientScopeHasExplicit,
     CurrentFontScope = CurrentFontScope, CurrentBarsScope = CurrentBarsScope, IsGFScope = IsGFScope, IsFrameScope = IsFrameScope,
-    BarsFlagForKey = BarsFlagForKey,
+    BarsFlagForKey = BarsFlagForKey, WriteBarRGB = WriteBarRGB,
     GroupEntryOwnsTextures = GroupEntryOwnsTextures, GroupTexturesOwned = GroupTexturesOwned, GroupTextureRead = GroupTextureRead,
     SetGroupTextureOwner = SetGroupTextureOwner,
     ApplyFontsFor = ApplyFontsFor, FontScopeGetFor = FontScopeGetFor, FontScopeSetFor = FontScopeSetFor,

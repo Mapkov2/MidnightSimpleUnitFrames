@@ -790,9 +790,7 @@ local function TempMaxHealthColor(refresh)
         label = "Loss color", source = "menu:bars-temp-max-health-color",
         get = function() return BarsRGB("tempMaxHealthColor", 0.70, 0.10, 0.10) end,
         set = function(r, g, b)
-            BarScopeSet("tempMaxHealthColorR", tonumber(r) or 0.70, "MSUF2_TEMP_MAX_HEALTH_COLOR", true)
-            BarScopeSet("tempMaxHealthColorG", tonumber(g) or 0.10, "MSUF2_TEMP_MAX_HEALTH_COLOR", true)
-            BarScopeSet("tempMaxHealthColorB", tonumber(b) or 0.10, "MSUF2_TEMP_MAX_HEALTH_COLOR", true)
+            GP.WriteBarRGB(BarScopeSet, "tempMaxHealthColor", tonumber(r) or .7, tonumber(g) or .1, tonumber(b) or .1, .7, .1, .1)
             refresh("MSUF2_TEMP_MAX_HEALTH_COLOR")
         end,
         capture = function() return CaptureBarsScopeFields(TEMP_MAX_HEALTH_COLOR_STATE_FIELDS) end,

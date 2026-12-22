@@ -1108,6 +1108,78 @@ do
         DB[scope] = saved
     end
 end
+-- A group's color is one choice: a pick that shares a channel with All frames owns all three, a pick that changes nothing none.
+do
+    local general, GF = DB.general, core.GF
+    local loss = GB.TempMaxHealthColor(GB.RefreshTempMaxHealth)
+    local gradient = M.AdvancedColorsParts.GradientColorRow("health")
+    for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+        local scope = "gf_" .. kind
+        local invoke, saved = M.EditorSpecs.Bars.Invoker(scope), DB[scope]
+        for prefix, row in pairs({ tempMaxHealthColor = loss, healthBarGradientColor = gradient }) do
+            local tag = scope .. "." .. prefix
+            local function Share(...) for i, channel in ipairs({ "R", "G", "B" }) do general[prefix .. channel] = (select(i, ...)) end end
+            local function Drawn() return table.concat({ invoke(row.get) }, "/") end
+            local entry = M.DeepCopy(saved)
+            DB[scope] = entry
+            entry.barStyle, entry.hlOverride = nil, nil
+            Share(nil, nil, nil)
+            local r, g, b = 0, 0, 1
+            if row == loss then r, g, b = .7, .1, .9 end
+            invoke(row.set, r, g, row == loss and .1 or 0)
+            Check(entry.barStyle == nil, tag .. ": selecting the unwritten default stopped inheritance")
+            entry.barStyle = nil
+            invoke(row.set, r, g, b)
+            if row == loss then Share(0, 0, 1) else Share(1, .5, 0) end
+            Check(Drawn() == table.concat({ r, g, b }, "/"), tag .. ": the picker lost an unwritten default channel")
+            GF.InvalidateConfCache(true)
+            GF.InvalidateCompiledSpecs(kind)
+            local spec = GF.GetCompiledSpec(kind)
+            local rgb = row == loss and spec.tempMaxHealth or spec.health.barGradient
+            Check(rgb.r == r and rgb.g == g and rgb.b == b, tag .. ": the frame lost an unwritten default channel")
+            Share(nil, nil, nil)
+            entry.barStyle = nil
+            local write, read = M.GlobalPage.ScopeWrite, M.GlobalPage.ScopeRead
+            invoke(write, scope, "hlOverride", general, prefix .. "R", r, r)
+            invoke(write, scope, "hlOverride", general, prefix .. "G", g, g)
+            invoke(write, scope, "hlOverride", general, prefix .. "B", b, row == loss and .1 or 0)
+            Share(1, .5, 0)
+            Check(invoke(read, scope, "hlOverride", general, prefix .. "R") == r
+                and invoke(read, scope, "hlOverride", general, prefix .. "G") == g
+                and invoke(read, scope, "hlOverride", general, prefix .. "B") == b, tag .. ": explicit defaults lost a channel")
+            GF.InvalidateConfCache(true)
+            GF.InvalidateCompiledSpecs(kind)
+            spec = GF.GetCompiledSpec(kind)
+            rgb = row == loss and spec.tempMaxHealth or spec.health.barGradient
+            Check(rgb.r == r and rgb.g == g and rgb.b == b, tag .. ": explicit defaults changed the compiled frame")
+            entry.barStyle = nil
+            Share(1, 0, 0)
+            invoke(row.set, 1, 0, 0)
+            Check(entry.barStyle == nil, tag .. ": a pick that changes nothing left All frames")
+            M.ClearHistory()
+            M.RunWithHistory("Color", "test:group-color", function() invoke(row.set, 1, 0.5, 0) end)
+            Share(0, 0, 1)
+            Check(Drawn() == "1/0.5/0", tag .. ": All frames turned the group's own color into " .. Drawn())
+            if row == loss then
+                general.tempMaxHealthEnabled = true
+                GF.InvalidateConfCache(true)
+                GF.InvalidateCompiledSpecs(kind)
+                local t = GF.GetCompiledSpec(kind).tempMaxHealth
+                Check(t.r == 1 and t.g == 0.5 and t.b == 0, tag .. ": the frames draw " .. table.concat({ t.r, t.g, t.b }, "/"))
+                local before = loss.capture and invoke(loss.capture)
+                invoke(row.set, 0, 1, 0)
+                invoke(loss.restore, before)
+                Check(Drawn() == "1/0.5/0", tag .. ": Cancel lost the group's own color")
+            end
+            Share(1, 0, 0)
+            Check(M.Undo() and Drawn() == "1/0/0", tag .. ": Undo did not give the color back to All frames")
+            Share(0, 0, 1)
+            Check(Drawn() == "0/0/1", tag .. ": after Undo the group stopped following All frames")
+        end
+        DB[scope] = saved
+    end
+    M.ClearHistory()
+end
 for scope, rows in pairs(barRows) do
     assert(#rows > 30, "too few bar rows on " .. scope)
     ExerciseBars(scope, rows)

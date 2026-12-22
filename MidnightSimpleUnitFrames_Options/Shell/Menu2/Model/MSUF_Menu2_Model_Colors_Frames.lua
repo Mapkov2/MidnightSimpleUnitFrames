@@ -46,9 +46,7 @@ local function GradientRGB(prefix)
         tonumber(GradientScopeGet(prefix .. "G", 0)) or 0, tonumber(GradientScopeGet(prefix .. "B", 0)) or 0
 end
 local function SetGradientRGB(prefix, r, g, bcol, reason)
-    GradientScopeSet(prefix .. "R", r)
-    GradientScopeSet(prefix .. "G", g)
-    GradientScopeSet(prefix .. "B", bcol)
+    M.GlobalPage.WriteBarRGB(GradientScopeSet, prefix, r, g, bcol, 0, 0, 0)
     ApplyScopedBarGradientColors(reason)
 end
 -- The two gradient colors and their reset: the Colors page and the unit editor bind these same definitions.
@@ -69,7 +67,7 @@ local function GradientColorRow(kind, position)
 end
 local function ResetGradientColors()
     for _, def in pairs(GRADIENT_COLORS) do
-        for _, channel in ipairs({ "R", "G", "B" }) do GradientScopeSet(def.prefix .. channel, 0) end
+        M.GlobalPage.WriteBarRGB(GradientScopeSet, def.prefix, 0, 0, 0, 0, 0, 0)
     end
     ApplyScopedBarGradientColors("MSUF2_RESET_GRADIENT_COLORS")
 end
