@@ -1306,7 +1306,7 @@ local function CaptureRuntimeSettings(db, values)
         if type(config) == "table" then
             local fields
             for key, value in pairs(config) do
-                if BarHistoryFlag(key, scope) then
+                if key == "barStyle" or BarHistoryFlag(key, scope) then
                     fields = fields or {}
                     fields[key] = type(value) == "table" and DeepCopy(value) or value
                 end
@@ -1327,9 +1327,13 @@ local function ResyncRuntimeSettings(db, before)
     local flags = { preview = true, applyAll = false, notify = false }
     local changed, divisions = false, nil
     local function Compare(scope, fields, other)
+        -- A frame draws only the values it owns. A choice equal to the value it already stores changes just its mark in barStyle,
+        -- and the switch for the whole frame turns every stored value on or off.
+        if type(fields.barStyle) == "table" then Compare(scope, fields.barStyle, other and other.barStyle) end
+        local switched = fields.hlOverride ~= (other and other.hlOverride)
         for key, value in pairs(fields) do
             local flag = BarHistoryFlag(key, scope)
-            if flag and not DeepEqual(value, other and other[key]) then
+            if flag and (switched or not DeepEqual(value, other and other[key])) then
                 if flag == "healthDivisions" then
                     divisions = divisions and divisions ~= scope and "*" or scope
                 else
