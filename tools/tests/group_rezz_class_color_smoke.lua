@@ -387,16 +387,25 @@ CheckLocation(true, "outdoor group with no pending resurrection")
 -- updater. A recovered group must go back to the native path immediately.
 local watched = assert(h.GF.FrameForUnit(member))
 local function FireWatched(event) watched.scripts.OnEvent(watched, event, member) end
-misread = false
+local function LeaveResurrectionPending()
+  misread = false
+  FireWatched("UNIT_NAME_UPDATE")
+  dead = true
+  FireWatched("UNIT_FLAGS")
+  dead, misread = false, true
+  FireWatched("UNIT_FLAGS")
+  clock = clock + 2
+  FireWatched("UNIT_NAME_UPDATE")
+  CheckColor(watched, green, "outdoor pending resurrection")
+  pending = true
+end
+-- A member recovered by another event than health ends the watch at once.
+LeaveResurrectionPending()
+misread, pending = false, false
 FireWatched("UNIT_NAME_UPDATE")
-dead = true
-FireWatched("UNIT_FLAGS")
-dead, misread = false, true
-FireWatched("UNIT_FLAGS")
-clock = clock + 2
-FireWatched("UNIT_NAME_UPDATE")
-CheckColor(watched, green, "outdoor pending resurrection")
-pending = true
+CheckColor(watched, colors[class], "outdoor recovery on a name update")
+CheckLocation(true, "outdoor group recovered on a name update")
+LeaveResurrectionPending()
 CheckLocation(true, "outdoor group with pending resurrection")
 EnterLocation(true, "party", "ZONE_CHANGED_NEW_AREA", true)
 local resumesBeforePull = resumes

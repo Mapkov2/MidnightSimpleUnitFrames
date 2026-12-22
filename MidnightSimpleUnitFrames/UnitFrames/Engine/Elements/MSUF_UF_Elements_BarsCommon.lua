@@ -2076,6 +2076,8 @@ local function HealthColor(frame, unit, hp, maxHP, calc, event, percentReady)
       end
       if r ~= nil then
         if state.rezzBindingChanged then state.rezzClassUnit = nil end
+        -- Settled by another event than health: give the token back, or every group sample keeps checking it.
+        if Rezz.pendingUnits[unit] then Common.RetryGroupRezzUnit(unit) end
         return r, g, b
       end
       Rezz.MarkPending(state, unit, true)
