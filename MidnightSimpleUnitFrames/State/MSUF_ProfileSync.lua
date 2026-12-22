@@ -211,7 +211,7 @@ local function Changes(before,after)
             for key in pairs(b or {}) do keys[key]=true end
             for key in pairs(keys) do
                 path[depth+1]=key
-                if not (type(key)=="string" and key:match("^_")) then
+                if not Fields.IsPrivateKey(key) then
                     if not Visit(a and a[key],b and b[key],depth+1) then return false end
                 end
                 path[depth+1]=nil

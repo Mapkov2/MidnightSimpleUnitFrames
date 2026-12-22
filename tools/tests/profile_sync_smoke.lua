@@ -219,5 +219,32 @@ end
 for key in pairs(unitFrames) do
     assert(S.Owner({"bars",key})=="unitframes","the Unit Frames bar key bars."..key.." left the Unit Frames module")
 end
+-- "Only show my casts" of a custom group spell counts only together with its marker: sync and profile variants carry
+-- both. Every other private key stays behind.
+do
+    local function Party(on)
+        return { gf_party = { spellIndicators = { specs = { AllSpecs = { ["1966"] = {
+            custom = true, onlyOwn = on == true, _msufCustomOnlyOwnExplicit = on, _msufSeen = on } } } } } }
+    end
+    local function Check(what, db)
+        local spell = db.gf_party.spellIndicators.specs.AllSpecs["1966"]
+        assert(spell.onlyOwn == true and spell._msufCustomOnlyOwnExplicit == true, what .. " lost Only show my casts")
+        assert(spell._msufSeen == nil, what .. " carried a private key")
+    end
+    local h, i = Party(), Party()
+    MSUF_GlobalDB = { profiles = { H = h, I = i }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "H", h
+    assert(S.Replace({ { name = "Groups", members = { H = true, I = true }, modules = { groupframes = true } } }))
+    h.gf_party = Party(true).gf_party
+    assert(S.Flush())
+    Check("Profile sync", i)
+    local patch = assert(NS.ProfileFields.Diff(Party(), Party(true)))
+    assert(#patch == 2, "the change list names " .. #patch .. " fields, expected the switch and its marker")
+    local base = Party()
+    base.profileVariants = { version = 1, entries = { { name = "Mine", patch = patch } } }
+    V.Resolve(base, {})
+    Check("A profile variant", base)
+    V.Restore()
+end
 print("profile_sync_smoke: OK ("..#derived.." Class Resources bar keys; also written by a Unit Frames page: "
     ..(#overlaps>0 and table.concat(overlaps,", ") or "none")..")")

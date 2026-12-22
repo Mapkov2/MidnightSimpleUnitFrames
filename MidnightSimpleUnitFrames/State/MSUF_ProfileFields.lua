@@ -198,12 +198,18 @@ local function Key(value)
     return (type(value) == "string" and #value > 0 and #value <= 128)
         or (type(value) == "number" and value >= 1 and value <= MAX_NUMERIC_KEY and value == math.floor(value))
 end
+-- A leading underscore marks metadata, migration stamps and session caches; they never travel as fields. One such key is
+-- a setting: a custom group spell's "Only show my casts" counts only together with this marker.
+local function Private(key)
+    return type(key) == "string" and key:match("^_") ~= nil and key ~= "_msufCustomOnlyOwnExplicit"
+end
+Fields.IsPrivateKey = Private
 
 function Fields.Path(path)
     if type(path) ~= "table" or getmetatable(path) ~= nil or #path > 12 or not ROOTS[path[1]]
         or #path < (SCALAR_ROOTS[path[1]] and 1 or 2) then return false end
     for i = 1, #path do
-        if not Key(path[i]) or (type(path[i]) == "string" and path[i]:match("^_")) then return false end
+        if not Key(path[i]) or Private(path[i]) then return false end
     end
     for key in pairs(path) do
         if type(key) ~= "number" or key < 1 or key > #path or key ~= math.floor(key) then return false end
@@ -439,7 +445,7 @@ function Fields.Diff(before, after, limit)
             for key in pairs(a) do keys[key]=true end
             for key in pairs(b) do keys[key]=true end
             for key in pairs(keys) do
-                if Key(key) and not (type(key)=="string" and key:match("^_")) then
+                if Key(key) and not Private(key) then
                     path[depth+1]=key
                     Visit(a[key],b[key],depth+1)
                     path[depth+1]=nil
