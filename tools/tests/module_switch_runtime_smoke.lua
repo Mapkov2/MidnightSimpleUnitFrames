@@ -96,7 +96,7 @@ local function Party(partyAnchor)
 end
 
 -- partyAnchor: the global name of a frame the party is attached to. TestProvider exists at login.
-local function Login(general, partyAnchor)
+local function NewWorld(partyAnchor)
     local world = World.New(root, flavor)
     local env = world.env
     env.UnitGroupRolesAssigned = function() return "HEALER" end
@@ -144,6 +144,12 @@ local function Login(general, partyAnchor)
         env.TestProvider:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
     end
 
+    return world
+end
+
+local function Login(general, partyAnchor)
+    local world = NewWorld(partyAnchor)
+    local env, methods = world.env, world.widgets.Methods
     -- Who asked: [frame][event or "OnUpdate"] = "file:line".
     local owner = setmetatable({}, { __mode = "k" })
     local function Note(frame, what)
