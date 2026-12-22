@@ -12,6 +12,9 @@ env.UnitPower, env.UnitPowerMax = function() return 50 end, function() return 10
 assert(M.Open("opt_misc") ~= false, "the menu did not open")
 mw:RunTimers()
 
+local factory = M.DeepCopy(env.MSUF_DB)
+core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
+
 local QUIET = { preview = false, applyAll = false, notify = false }
 local function General() return env.MSUF_DB.general end
 local function Set(key, value, opts)
@@ -24,6 +27,10 @@ local function Step(name)
 end
 local function Fresh()
     M.ClearHistory()
+    mw:RunTimers()
+end
+local function Reset(page)
+    assert(M.ResetPageToDefaults(page), "the page reset was refused: " .. page)
     mw:RunTimers()
 end
 
@@ -57,8 +64,6 @@ do
         assert(General().highlightEnabled == enabled, what .. " missed the mouseover switch")
         assert(drawn == tostring(enabled) .. General().highlightThickness, what .. " left the old mouseover highlight")
     end
-    local factory = M.DeepCopy(env.MSUF_DB)
-    core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
     Fresh()
     Set("highlightEnabled", false, { preview = false, applyAll = false, mouseoverHighlight = true })
     Drawn("The switch", false)
@@ -67,8 +72,7 @@ do
     Step("Redo")
     Drawn("Redo", false)
     drawn = nil
-    assert(M.ResetPageToDefaults("opt_misc"), "the page reset was refused")
-    mw:RunTimers()
+    Reset("opt_misc")
     Drawn("The page reset", true)
 end
 
@@ -100,6 +104,82 @@ do
     Follow("its font", function(look) look.general.fontKey = "Friz Quadrata TT" end)
     Follow("its name length", function(look) look.shortenNames = not look.shortenNames end)
     M.Looks.Stage = Stage
+end
+
+-- The focus interrupt icon hides the focus castbar while it shows: Undo and Redo of a Focus reset switch both, and readiness.
+do
+    local castbars = core.Castbars
+    local bar = castbars.Frames.focus or env.CreateFrame("Frame", nil, env.UIParent)
+    castbars.Frames.focus = bar
+    local ready, forces, refreshes = nil, 0, 0
+    local ForceUpdate = castbars.FocusDriver.FocusKickDriver_ForceUpdate
+    local RefreshAll = castbars.KickReady.KickReady_RefreshAll
+    castbars.FocusDriver.FocusKickDriver_ForceUpdate = function(...)
+        forces = forces + 1
+        return ForceUpdate(...)
+    end
+    castbars.KickReady.KickReady_RefreshAll = function(...)
+        refreshes = refreshes + 1
+        ready = General().enableFocusKickIcon == true
+        return RefreshAll(...)
+    end
+    local function Follows(what, icon)
+        assert((General().enableFocusKickIcon == true) == icon, what .. " missed the focus interrupt icon")
+        assert((bar._msufFocusKickSuppressed == true) == icon, what .. " left the focus castbar " .. (icon and "beside the icon" or "hidden"))
+    end
+    local function Once(name)
+        forces, refreshes, ready = 0, 0, nil
+        Step(name)
+        assert(forces == 1 and refreshes == 1, name .. " refreshed the focus driver/readiness " .. forces .. "/" .. refreshes .. " times")
+    end
+    local function Back(name, icon)
+        Once(name)
+        Follows(name .. " of the Focus reset", icon)
+        assert(ready == icon, name .. " of the Focus reset left the interrupt readiness as it was")
+    end
+    assert(General().enableFocusKickIcon ~= true and General().focusKickShowCastbar ~= true, "the focus interrupt icon is no default")
+    Fresh()
+    M.CaptureHistory("Focus interrupt tracker", "opt_castbar:toggle:enableFocusKickIcon", function()
+        M.GlobalPage.SetG("enableFocusKickIcon", true, "smoke", { castbar = true, preview = true })
+        M.GlobalPage.FocusKickToggled(true)
+    end, "general")
+    mw:RunTimers()
+    Follows("The switch", true)
+    Once("Undo")
+    Follows("Undo of the castbar switch", false)
+    Once("Redo")
+    Follows("Redo of the castbar switch", true)
+    Reset("uf_focus")
+    Follows("The Focus reset", false)
+    Back("Undo", true)
+    Back("Redo", false)
+    Back("Undo", true)
+    M.CaptureHistory("Show castbar", "uf_focus:toggle:focusKickShowCastbar", function()
+        General().focusKickShowCastbar = true
+        M.GlobalPage.FocusKickCastbarChanged()
+    end, "general")
+    mw:RunTimers()
+    assert(not bar._msufFocusKickSuppressed, "the switch did not show the focus castbar beside the icon")
+    Once("Undo")
+    Follows("Undo of Show castbar", true)
+    Once("Redo")
+    Reset("uf_focus")
+    for _, name in ipairs({ "Undo", "Redo" }) do
+        Once(name)
+        local on = name == "Undo"
+        assert((General().enableFocusKickIcon == true) == on and (General().focusKickShowCastbar == true) == on,
+            name .. " did not restore both Focus switches")
+        assert(not bar._msufFocusKickSuppressed and ready == on, name .. " left the focus castbar or readiness out of sync")
+    end
+    M.CaptureHistory("Hide focus castbar", "uf_focus:toggle:enableFocusKickIcon", function()
+        General().castbarFocusBackend, General().enableFocusKickIcon = "HIDE", true
+        M.GlobalPage.FocusKickToggled(true)
+    end, "general")
+    mw:RunTimers()
+    Once("Undo")
+    Once("Redo")
+    castbars.FocusDriver.FocusKickDriver_ForceUpdate = ForceUpdate
+    castbars.KickReady.KickReady_RefreshAll = RefreshAll
 end
 
 -- The module switch and the place of the minimap button are written outside history: no step takes them along.

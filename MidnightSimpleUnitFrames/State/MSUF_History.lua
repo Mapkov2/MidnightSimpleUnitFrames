@@ -1200,6 +1200,12 @@ local function FlushApplyServiceNow()
     end
     return false
 end
+-- The focus castbar step refreshes its look only: the icon's cast listener, the hidden castbar and the readiness follow here.
+local function RefreshFocusInterrupt()
+    local castbars = MSUF.Castbars
+    castbars.FocusDriver.FocusKickDriver_ForceUpdate()
+    castbars.KickReady.KickReady_RefreshAll(true)
+end
 local SETTER_ONLY_SETTINGS = {
     msufUiScale = { "MSUF_ApplyMsufScale", "scale" },
     showMinimapIcon = { "MSUF_SetMinimapIconEnabled", "enabled" },
@@ -1275,11 +1281,12 @@ local function CaptureRuntimeSettings(db, values)
     end
 end
 local function ResyncRuntimeSettings(db, before)
-    local backend = MSUF.Castbars.Backend
+    local backend, castbarsQueued = MSUF.Castbars.Backend, false
     local forceOffChanged = before.playerCastbarForceOff ~= backend.IsForceOff("player", db.general)
     for _, unit in ipairs(CASTBAR_HISTORY_UNITS) do
         if before.castbarBackends[unit] ~= backend.Resolve(unit, db.general) or (unit == "player" and forceOffChanged) then
             ApplyService.RequestCastbarUnit(unit, "MSUF2_HISTORY_BACKEND", "history")
+            castbarsQueued = true
         end
     end
     local flags = { preview = true, applyAll = false, notify = false }
@@ -1304,18 +1311,20 @@ local function ResyncRuntimeSettings(db, before)
     -- Undo bypasses the dropdown. Reapply the same unit masks and decorator state.
     if divisions then MSUF.RoundedSurfaceKit.RefreshHealthDivisions(divisions) end
     if changed then ApplyService.RequestGeneralDomains("MSUF2_HISTORY_BAR_SETTINGS", flags) end
+    return castbarsQueued
 end
 local function CaptureSetterOnlySettings()
     local db, values = M.EnsureDB(), {}
     local g = db and db.general
     if type(g) ~= "table" then return values end
     for key in pairs(SETTER_ONLY_SETTINGS) do values[key] = g[key] end
+    values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
     values.menu = UI("CaptureMenuSettings", g)
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
     CaptureRuntimeSettings(db, values)
     return values
 end
-local function ResyncSetterOnlySettings(before)
+local function ResyncSetterOnlySettings(before, source)
     local db = M.EnsureDB()
     local g = db and db.general
     if type(g) ~= "table" or type(before) ~= "table" then return end
@@ -1323,7 +1332,12 @@ local function ResyncSetterOnlySettings(before)
     if MSUF.SwingTimer and not DeepEqual(db.swingTimers, before.swingTimers) then
         MSUF.SwingTimer.RefreshSettings()
     end
-    if before.castbarBackends then ResyncRuntimeSettings(db, before) end
+    local castbarsQueued = before.castbarBackends and ResyncRuntimeSettings(db, before)
+    -- Backend changes and castbar history already refresh both settings through the castbar bridge.
+    local focusChanged = before.enableFocusKickIcon ~= g.enableFocusKickIcon or before.focusKickShowCastbar ~= g.focusKickShowCastbar
+    if focusChanged and not castbarsQueued and not (ApplyService.RequestCastbars and HistoryFeatureFromSource(source) == "castbar") then
+        RefreshFocusInterrupt()
+    end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
         local value = g[key]
         if value ~= before[key] then
@@ -1402,7 +1416,7 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     if scaleChanged and type(_G.MSUF_ApplyCurrentProfileGlobalUiScale) == "function" then
         _G.MSUF_ApplyCurrentProfileGlobalUiScale()
     end
-    ResyncSetterOnlySettings(setterOnly)
+    ResyncSetterOnlySettings(setterOnly, source)
     if ApplyScopedHistoryRestore(reason, source) then
         FlushApplyServiceNow()
         M.MarkMenuDataDirty(reason or "history")
