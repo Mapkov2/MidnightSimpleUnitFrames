@@ -144,4 +144,21 @@ Compile()
 known[1459] = true
 Equal(SpellsChanged(), "3 1 1", "a reminder that is switched on again")
 
+-- A refused whitelist entry leaves no item behind for a later entry of the same spell.
+Container("player", {}, nil, { max = 40, reminderEnabled = true })
+for id = 1001, 1040 do assert(Model.AddCustomContainerSpell("player", 1, tostring(id))) end
+local function Add(text) return select(2, Model.AddCustomContainerSpell("player", 1, text)) end
+local function BoundItem(id) return (Model.CustomContainer("player", 1, true).reminderItems or {})[id] end
+Equal(Add("1459 item:6948"), "full", "the 41st spell")
+Equal(BoundItem(1459), nil, "item of the refused spell")
+Equal(Add("1002 item:5512"), nil, "an item for a listed spell in a full container")
+Equal(BoundItem(1002), 5512, "item of the listed spell")
+assert(Model.RemoveCustomContainerSpell("player", 1, "1001"))
+Equal(Add("1459"), nil, "the spell without an item")
+slot = Slots().reminder_1_1459
+assert(slot.castSpellID == 1459 and slot.castItem == nil, "the reminder uses the refused item instead of casting the spell")
+Model.ResetCustomContainer("target", 4)
+Equal(select(2, Model.AddCustomContainerSpell("target", 4, "1459 item:6948")), "not-dot", "a spell that is no damage over time")
+Equal((Model.CustomContainer("target", 4, true).reminderItems or {})[1459], nil, "item of the refused spell on target")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")

@@ -256,12 +256,6 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
             -- gives nothing to track, so refuse instead of adding a dead row.
             return false, itemID and not itemSpellID and "item-no-aura" or "invalid"
         end
-        local itemChanged = false
-        if itemID then
-            local items = CustomContainerReminderItems(item, true)
-            itemChanged = items[spellID] ~= itemID
-            items[spellID] = itemID
-        end
         if unit == "player" and index == PLAYER_DEFENSIVE_CONTAINER_INDEX
             and Model.IsPlayerDefensiveSpell(spellID)
         then
@@ -271,7 +265,16 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
             and not Model.IsTargetDotSpell(spellID)
         if customTargetDot and allowCustomID ~= true then return false, "not-dot" end
         local set = CustomContainerSpellSet(item)
-        if set[spellID] == true then
+        local listed = set[spellID] == true
+        if not listed and Common.CountBlacklistSpells(set) >= 40 then return false, "full" end
+        -- Bind the item only once the spell is accepted: a refused entry must leave nothing behind.
+        local itemChanged = false
+        if itemID then
+            local items = CustomContainerReminderItems(item, true)
+            itemChanged = items[spellID] ~= itemID
+            items[spellID] = itemID
+        end
+        if listed then
             if customTargetDot then
                 item.customSpellIDs = type(item.customSpellIDs) == "table" and item.customSpellIDs or {}
                 if item.customSpellIDs[spellID] ~= true then
@@ -282,9 +285,6 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
             if itemChanged then return true end
             return false, "unchanged"
         end
-        local count = 0
-        for _, enabled in pairs(set) do if enabled == true then count = count + 1 end end
-        if count >= 40 then return false, "full" end
         if customTargetDot then
             item.customSpellIDs = type(item.customSpellIDs) == "table" and item.customSpellIDs or {}
             item.customSpellIDs[spellID] = true
