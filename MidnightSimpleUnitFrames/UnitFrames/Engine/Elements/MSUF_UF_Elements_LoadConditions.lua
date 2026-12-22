@@ -37,7 +37,7 @@ local next = next
 
 local EMPTY_EVENTS = {}
 local HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH" }
-local UnitHealthPercent = UnitHealthPercent
+local HealthAlpha = MSUF.Client.HealthAlpha or UnitHealthPercent
 local CurveAPI = C_CurveUtil
 local LuaCurveType = Enum and Enum.LuaCurveType
 local FALLBACK_EVENTS = {
@@ -65,15 +65,13 @@ local healthVisibilityCurve
 local function HealthVisibilityEnabled(frame, spec)
   return frame and frame._msufHealthVisualRoot and type(frame.MSUFUnitKey) == "string"
     and spec and spec.load and spec.load.showWhenInjured == true
-    and UnitHealthPercent ~= nil and CurveAPI and CurveAPI.CreateCurve ~= nil
+    and HealthAlpha ~= nil and CurveAPI and CurveAPI.CreateCurve ~= nil
     and LuaCurveType and LuaCurveType.Step ~= nil
 end
 
 local function ApplyHealthAlpha(frame)
   -- Only Edit Mode bypasses the HP gate so the frame remains editable.
   -- Combat and target state must never reveal a full-health unit.
-  -- Secret health is evaluated inside Blizzard's native curve and passed
-  -- straight to SetAlpha (upstream/live 12.1).
   if previewState.editMode == true
     or (BOSS_PREVIEW_UNITS[frame.MSUFUnitKey] and previewState.bossHealth == true)
     or frame._msufArenaPreviewForced == true then
@@ -81,7 +79,7 @@ local function ApplyHealthAlpha(frame)
     if frame._msufHealthIndependentVisualRoot then frame._msufHealthIndependentVisualRoot:SetAlpha(1) end
     return
   end
-  local alpha = UnitHealthPercent(frame.MSUFUnitKey, false, healthVisibilityCurve)
+  local alpha = HealthAlpha(frame.MSUFUnitKey, false, healthVisibilityCurve)
   frame._msufHealthVisualRoot:SetAlpha(alpha)
   if frame._msufHealthIndependentVisualRoot then frame._msufHealthIndependentVisualRoot:SetAlpha(alpha) end
 end

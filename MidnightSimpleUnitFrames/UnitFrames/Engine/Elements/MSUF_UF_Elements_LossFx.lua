@@ -253,6 +253,13 @@ end
 
 -- Every part texture follows the fill's opacity and range fade; all but free
 -- ones (they leave the bar) also its shape mask.
+local CanUseColor = MSUF.Client.CanUseColor
+local function LossColor(bar)
+  local r, g, b, a = bar:GetStatusBarColor()
+  if CanUseColor and not CanUseColor(r, g, b, a) then return 1, 1, 1, 1 end
+  return r, g, b, a
+end
+
 local function Register(frame, region, free)
   local list = frame._msufHealthFxRegions
   if not list then
@@ -262,7 +269,10 @@ local function Register(frame, region, free)
   list[#list + 1] = region
   region._msufFxFree = free or nil
   local fill = frame.hpBar and frame.hpBar:GetStatusBarTexture()
-  if fill then region:SetAlpha(fill:GetAlpha()) end
+  if fill then
+    local alpha = fill:GetAlpha()
+    if not CanUseColor or CanUseColor(alpha) then region:SetAlpha(alpha) end
+  end
   frame._msufHealthFxCreated = true
   return region
 end
@@ -792,7 +802,7 @@ local function PlayDrop(snapshot, value, old)
   local piece = chunk._msufFxPiece
   piece:SetValue(old)
   chunk._msufFxCutBar:SetValue(value)
-  piece:SetStatusBarColor(snapshot._msufLossOwner:GetStatusBarColor())
+  piece:SetStatusBarColor(LossColor(snapshot._msufLossOwner))
   chunk:Show()
   chunk._msufFxFall:Play()
 end
@@ -1223,7 +1233,7 @@ local function PlayEdge(bar, host)
   motion:Play()
   local rim = part._msufEdgeRim
   if rim then
-    part:SetVertexColor(bar:GetStatusBarColor())
+    part:SetVertexColor(LossColor(bar))
     local wave = rim._msufEdgeMotion
     wave:Stop()
     wave:Play()

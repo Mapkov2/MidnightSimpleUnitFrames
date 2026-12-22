@@ -267,6 +267,7 @@ MSUF.Bars._MatchHPColor = function(frame, gen, cache, defR, defG, defB)
     local fr, fg, fb = frame.hpBar:GetStatusBarColor()
     local colorSecret = MSUF_HasAnySecretColor(fr, fg, fb)
     if colorSecret then
+        if MSUF.Client.CanUseColor and not MSUF.Client.CanUseColor(fr, fg, fb) then return defR, defG, defB, false end
         -- GetStatusBarColor may return secret VertexColor values in Midnight.
         -- They can be forwarded to SetVertexColor, but Lua must not compare,
         -- clamp, cache, or multiply them. A dark tint needs multiplication, so

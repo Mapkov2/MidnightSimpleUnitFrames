@@ -99,6 +99,13 @@ local function PaintColors(button, kind, prefix, class, pct, unit, hp, maxHP, ev
     elseif unit and common and common.ApplyHealthStatusColor then
         common.ApplyHealthStatusColor(button.Health, button, health.mode == "class" and colorUnit or unit, hp, maxHP, nil, event)
         r, g, b = button.Health:GetStatusBarColor()
+        if MSUF.Client.CanUseColor and not MSUF.Client.CanUseColor(r, g, b) then
+            if health.mode == "gradient" and common.GradientColor then
+                r, g, b = common.GradientColor(unit, nil, button, hp, maxHP, event)
+            else
+                r, g, b = .18, .65, .38
+            end
+        end
     elseif health.mode == "gradient" and common and common.PreviewHealthGradientColor then
         local sampleClass = prefix == "targets" and class or nil
         r, g, b = common.PreviewHealthGradientColor(health, pct or .7, health.gradientPreset, sampleClass)

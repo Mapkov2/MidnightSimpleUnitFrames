@@ -1650,25 +1650,34 @@ local function CreateHealthGradientCurve(lr, lg, lb, mr, mg, mb, hr, hg, hb)
     local channels
     if C_CurveUtil.CreateCurve then
       local curveType = curve.GetType and curve:GetType()
-      channels = {
-        r = lr, g = lg, b = lb,
-        rCurve = CreateGradientChannel(lr, mr, hr, curveType),
-        gCurve = CreateGradientChannel(lg, mg, hg, curveType),
-        bCurve = CreateGradientChannel(lb, mb, hb, curveType),
-      }
-      -- Compile equal channels and public-value interpolation once. These are
-      -- ordinary configured stops; secret health/RGB never enter comparisons.
-      channels.gFromR = channels.gCurve ~= nil and lr == lg and mr == mg and hr == hg
-      channels.bFromR = channels.bCurve ~= nil and lr == lb and mr == mb and hr == hb
-      channels.bFromG = not channels.bFromR and channels.bCurve ~= nil
-        and lg == lb and mg == mb and hg == hb
+      channels = { r = lr, g = lg, b = lb }
+      if MSUF.Client.SecretCaps then
+        -- A numeric channel has Scalar, not Color. Evaluate the shared RGB
+        -- curve once. Public samples still use the compiled linear reader.
+        channels.ReadUnit = function(unit)
+          local color = curve:Evaluate(UnitHealthPercent(unit, true))
+          return color.r, color.g, color.b, true
+        end
+        channels.ReadCalculator = function(calc)
+          local color = curve:Evaluate(calc:GetCurrentHealthPercent())
+          return color.r, color.g, color.b, true
+        end
+      else
+        channels.rCurve = CreateGradientChannel(lr, mr, hr, curveType)
+        channels.gCurve = CreateGradientChannel(lg, mg, hg, curveType)
+        channels.bCurve = CreateGradientChannel(lb, mb, hb, curveType)
+        channels.gFromR = channels.gCurve ~= nil and lr == lg and mr == mg and hr == hg
+        channels.bFromR = channels.bCurve ~= nil and lr == lb and mr == mb and hr == hb
+        channels.bFromG = not channels.bFromR and channels.bCurve ~= nil
+          and lg == lb and mg == mb and hg == hb
+        CompileGradientReaders(channels)
+      end
       if curveType == 0 then -- Enum.LuaCurveType.Linear
         channels.linear = true
         channels.mr, channels.mg, channels.mb = mr, mg, mb
         channels.dr1, channels.dg1, channels.db1 = mr - lr, mg - lg, mb - lb
         channels.dr2, channels.dg2, channels.db2 = hr - mr, hg - mg, hb - mb
       end
-      CompileGradientReaders(channels)
       channels.ReadHealthPercent = CompileHealthPercentGradientReader(channels)
     end
     local entry = { lr, lg, lb, mr, mg, mb, hr, hg, hb, curve, channels }

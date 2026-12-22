@@ -853,9 +853,11 @@ local function EnsureHealthAlphaCurve(holder, threshold, belowAlpha, aboveAlpha)
   return curve
 end
 
-local function EvaluateUnitCurve(unit, curve)
+local function EvaluateUnitCurve(unit, curve, color)
+  if issecretvalue(unit) then return nil end
   if not (UnitHealthPercent and type(unit) == "string" and unit ~= "" and curve) then return nil end
   if unit == "boss" then unit = "boss1" end
+  if color and MSUF.Client.SecretCaps then return curve:Evaluate(UnitHealthPercent(unit, true)) end
   return UnitHealthPercent(unit, true, curve)
 end
 
@@ -877,6 +879,7 @@ local function ApplyHealthVisibility(holder, conf, keys, unit, hp, maxHP)
   end
   local curve = EnsureHealthAlphaCurve(holder, threshold, belowAlpha, aboveAlpha)
   local evaluated = EvaluateUnitCurve(unit, curve)
+  if MSUF.Client.ScalarColor then evaluated = MSUF.Client.ScalarColor(evaluated) end
   if issecretvalue(evaluated) == true or type(evaluated) == "number" then
     SetHolderAlpha(holder, evaluated)
   else
@@ -960,7 +963,7 @@ local function ResolveHealthRGB(holder, frame, conf, keys, unit, hp, maxHP, r, g
     end
   end
   local curve = EnsureThresholdColorCurve(holder, frame, conf, keys, unit)
-  local color = EvaluateUnitCurve(unit, curve)
+  local color = EvaluateUnitCurve(unit, curve, true)
   if color and color.GetRGB then return color:GetRGB() end
   if GradientColor then return GradientColor(unit, nil, frame) end
   return ResolveAboveThresholdRGB(conf, keys, unit, frame)
