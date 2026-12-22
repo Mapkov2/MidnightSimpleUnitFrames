@@ -13,7 +13,7 @@
 --     is a child of the frame it marks and finds its region again after a repaint, and moves onto a fill drawn after the pick; a bar
 --     with no size is not marked.
 --  6. Growth stays marked and coincident status samples share a single visible slot while remaining selectable.
---  7. At every menu scale a spell tile lands under the cursor.
+--  7. At every menu scale a spell tile lands under the cursor, and a dragged name or value text follows it.
 local root, client, only = ...
 assert(root and client, "usage: <root> <client> [section 1-7]")
 only = tonumber(only)
@@ -1020,6 +1020,38 @@ if only == nil or only == 7 then
         Cursor(1120, 585)
         assert(Drop(tile._specKey, tile._auraName) and Placed(tile).anchor == "TOPRIGHT", "menu scale " .. scale .. ": wrong corner")
         assert(M.Undo()) mw:RunTimers()
+    end
+    env.IsAltKeyDown = function() return true end -- free drag, no snap
+    env.IsModifierKeyDown = env.IsShiftKeyDown
+    for _, key in ipairs({ "nameText", "hpTextCenter" }) do
+        for _, scale in ipairs({ .65, window, 1, 1.3 }) do
+            M.frame:SetScale(scale)
+            local handle = assert(HandleOf(box, "group", key), key)
+            for _, h in ipairs(box._handleList) do
+                h.GetRect = h ~= handle and function() return 50, 50, 16, 16 end or nil
+            end
+            local xKey, yKey = M.TextSlotOffsetKeys(handle._cfgTextKind, handle._cfgTextSlot)
+            local conf, unit = M.GroupPage.Conf("party"), mock:GetEffectiveScale()
+            local cfgX, cfgY, zoom = conf[xKey] or 0, conf[yKey] or 0, handle._previewScale or mock._previewScale
+            local _, _, _, startX, startY = handle:GetPoint(1)
+            local label = key .. " at menu scale " .. scale
+            x, y = 610, 410
+            World.FireScript(handle, "OnMouseDown", "LeftButton")
+            assert(box._dragFrame._handle == handle, label .. ": not dragged")
+            x, y = x + 200, y - 50
+            World.FireScript(box._dragFrame, "OnUpdate", .016)
+            local _, _, _, atX, atY = handle:GetPoint(1)
+            World.FireScript(handle, "OnMouseUp", "LeftButton") mw:RunTimers()
+            conf = M.GroupPage.Conf("party")
+            assert(math.abs(((conf[xKey] or 0) - cfgX) * zoom * unit - 200) <= zoom * unit
+                and math.abs(((conf[yKey] or 0) - cfgY) * zoom * unit + 50) <= zoom * unit,
+                label .. ": saved " .. tostring(conf[xKey]) .. ", " .. tostring(conf[yKey]))
+            assert(math.abs((atX - startX) * unit - 200) <= zoom * unit and math.abs((atY - startY) * unit + 50) <= zoom * unit,
+                label .. ": the text left the cursor")
+            assert(M.Undo()) mw:RunTimers()
+            conf = M.GroupPage.Conf("party")
+            assert((conf[xKey] or 0) == cfgX and (conf[yKey] or 0) == cfgY, label .. ": one Undo left the text moved")
+        end
     end
 end
 print(("PASS editor preview selection: list tool and scope tabs, dispel samples, part pick selects or marks: %s"):format(client))

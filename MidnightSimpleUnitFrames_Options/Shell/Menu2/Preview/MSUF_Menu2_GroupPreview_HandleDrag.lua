@@ -284,20 +284,16 @@ local function FinishGroupDrag(st, moved)
     end
 end
 
--- Text handles drag in config units (screen delta over UI and preview scale); every other handle drags in
--- screen pixels over the scale of the frame it is anchored to.
+-- Every handle drags in screen pixels over the scale of the frame it is anchored to; a text also divides by the
+-- preview scale, as it writes config units.
 local function StepHandle(st, handle, cursorDX, cursorDY)
     local box = st.box
-    local startX, startY, scale, previewScale
+    local startX, startY, scale, previewScale = handle._dragStartX, handle._dragStartY, handle._dragScale or 1, 1
+    if scale <= 0 then scale = 1 end
     if handle._cfgText then
         startX, startY = handle._dragCfgStartX, handle._dragCfgStartY
-        scale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
-        if scale <= 0 then scale = 1 end
         previewScale = handle._previewScale or (box._mock and box._mock._previewScale) or 1
         if previewScale <= 0 then previewScale = 1 end
-    else
-        startX, startY, scale, previewScale = handle._dragStartX, handle._dragStartY, handle._dragScale or 1, 1
-        if scale <= 0 then scale = 1 end
     end
     local nextX = st.Round((startX or 0) + cursorDX / scale / previewScale)
     local nextY = st.Round((startY or 0) + cursorDY / scale / previewScale)
