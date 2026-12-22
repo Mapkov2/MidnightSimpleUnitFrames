@@ -99,6 +99,8 @@ end
 local function ProfileDB()
     return MSUF_DB
 end
+-- Per hand, the settings table already searched for damaged values: every menu read passes DB().
+local checked = {}
 local function DB()
     local db = ProfileDB()
     if type(db) ~= "table" then return nil end
@@ -113,9 +115,12 @@ local function DB()
         local bar = cfg[hand]
         if bar.direction == nil then bar.direction = bar.reverse and "LEFT" or "RIGHT" end
         if bar.queuedAttack ~= nil or bar.combineOffhand ~= nil or bar.rangeWarning ~= nil then CarryFormer(bar) end
-        for key in pairs(DEFAULTS) do
-            if bar[key] == nil then bar[key] = Swing.Default(hand, key) end
+        local check = checked[hand] ~= bar
+        for key, default in pairs(DEFAULTS) do
+            local value = bar[key]
+            if value == nil or check and type(value) ~= type(default) then bar[key] = Swing.Default(hand, key) end
         end
+        checked[hand] = bar
     end
     return cfg
 end

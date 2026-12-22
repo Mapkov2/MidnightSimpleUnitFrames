@@ -670,6 +670,13 @@ _G.MSUF_DB={swingTimers={enabled=true,main={width=411,reverse=true}}}
 swing.RefreshSettings()
 assert(main.width==411 and main.config~=priorDB.swingTimers.main, "enabled-to-enabled profile change rebinds configuration")
 assert(main.config.direction=="LEFT" and main.Bar.reverse, "legacy reverse preference migrates once")
+-- A hand-made profile string can carry another type: that value falls back, its valid neighbours stay.
+_G.MSUF_DB={swingTimers={enabled=true,main={width=411,scale="bad",title=false,nextSwingLabel78="HS"},off={borderSize="1",textColor="red"}}}
+swing.RefreshSettings()
+assert(swing.Get("main","scale")==100 and swing.Get("off","borderSize")==1 and type(swing.Get("off","textColor"))=="table",
+    "a damaged saved value did not fall back to its default")
+assert(main.width==411 and main.scale==1 and swing.Get("main","title")==false and swing.Get("main","nextSwingLabel78")=="HS",
+    "a damaged saved value took its valid neighbours with it")
 _G.MSUF_DB={swingTimers={enabled=false}}
 swing.RefreshSettings()
 assert(native and next(driver.events)==nil, "profile disabling releases events and restores native preference")
