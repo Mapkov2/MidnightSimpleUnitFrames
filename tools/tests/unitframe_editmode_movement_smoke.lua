@@ -1172,6 +1172,23 @@ do
     popup.Sync()
     Check(popup.previewSlider:GetValue() == 40 and popup.previewSlider:GetAlpha() < 1, "live raid accepted a dummy count")
     CheckRaidSteps("live raid", live)
+    -- The screen clamp of a live group anchor measures a scaled parent in UIParent units.
+    do
+        local clamp = Public("MSUF_UF_ClampAnchorOffsetOnScreen")
+        local scaled = env.CreateFrame("Frame", nil, ui)
+        NativeGeometry(scaled)
+        scaled:SetSize(100, 40)
+        local limit = ui:GetWidth() - 150 - 1500
+        for _, scale in ipairs({ 1.25, 0.8, 1 }) do
+            scaled:SetScale(scale)
+            scaled:ClearAllPoints()
+            scaled:SetPoint("CENTER", ui, "BOTTOMLEFT", 1500 / scale, 400 / scale)
+            local x, y, moved = clamp("CENTER", "CENTER", scaled, 0, 0, 300, 100)
+            Check(x == 0 and y == 0 and moved == false, "a box inside the screen was moved at parent scale " .. scale)
+            x, y, moved = clamp("CENTER", "CENTER", scaled, 100, 0, 300, 100)
+            Check(math.abs(x - limit) < 0.001 and y == 0 and moved == true, "a box past the screen edge was not kept inside at parent scale " .. scale)
+        end
+    end
     Public("MSUF_EM2_HideGFPopup")("raid")
 end
 

@@ -509,8 +509,10 @@ local function ClampAnchorOffsetOnScreen(point, relativePoint, parent, offsetX, 
   end
   local fx, fy = PointFraction(point)
   local rfx, rfy = PointFraction(relativePoint)
-  local px = pLeft + (pRight - pLeft) * rfx + (offsetX or 0)
-  local py = pBottom + (pTop - pBottom) * rfy + (offsetY or 0)
+  -- The parent reports its edges in its own scale; box and offsets are in UIParent units.
+  local toUI = parent == UIParent and 1 or MSUF.Geometry.ScaleRatio(parent, "edit")
+  local px = (pLeft + (pRight - pLeft) * rfx) * toUI + (offsetX or 0)
+  local py = (pBottom + (pTop - pBottom) * rfy) * toUI + (offsetY or 0)
   local boxW, boxH = totalW or 0, totalH or 0
   local left = px - boxW * fx
   local bottom = py - boxH * fy
