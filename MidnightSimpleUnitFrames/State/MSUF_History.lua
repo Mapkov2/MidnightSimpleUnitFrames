@@ -1232,6 +1232,13 @@ local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
 local GENERAL_HISTORY_FLAGS = {}
 for flag, keys in pairs({
     mouseoverHighlight = "highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor",
+    fonts = [[
+        fontKey fontSize nameFontSize boldText noOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
+        textBackdrop fontShadowStrength fontShadowOpacity fontShadowDistance
+        fontColor useCustomFontColor fontColorCustomR fontColorCustomG fontColorCustomB
+        nameFormat nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
+        shortenNameClipSide shortenNameMaxChars shortenNameShowDots
+    ]],
 }) do
     for key in keys:gmatch("%S+") do GENERAL_HISTORY_FLAGS[key] = flag end
 end
@@ -1248,7 +1255,7 @@ local function BarHistoryFlag(key, scope)
     if lower:find("highlight", 1, true) or lower:match("^hl") then return "highlightBorders" end
 end
 local function CaptureRuntimeSettings(db, values)
-    values.castbarBackends, values.barSettings = {}, {}
+    values.castbarBackends, values.barSettings, values.shortenNames = {}, {}, db.shortenNames
     local backend = MSUF.Castbars.Backend
     for _, unit in ipairs(CASTBAR_HISTORY_UNITS) do
         values.castbarBackends[unit] = backend.Resolve(unit, db.general)
@@ -1293,6 +1300,7 @@ local function ResyncRuntimeSettings(db, before)
     for scope, config in pairs(db) do
         if type(config) == "table" then Compare(scope, config, before.barSettings[scope]) end
     end
+    if db.shortenNames ~= before.shortenNames then flags.fonts, changed = true, true end
     -- Undo bypasses the dropdown. Reapply the same unit masks and decorator state.
     if divisions then MSUF.RoundedSurfaceKit.RefreshHealthDivisions(divisions) end
     if changed then ApplyService.RequestGeneralDomains("MSUF2_HISTORY_BAR_SETTINGS", flags) end

@@ -55,6 +55,36 @@ do
     Drawn("The page reset", true)
 end
 
+-- A look can bring its own font. The followers (nameplates, class resource) copy it, so Undo and Redo hand it on again.
+do
+    local heard
+    local ApplyFonts, Stage = core.SuiteLink.ApplyFonts, M.Looks.Stage
+    core.SuiteLink.ApplyFonts = function(...)
+        heard = tostring(General().fontKey) .. tostring(env.MSUF_DB.shortenNames)
+        return ApplyFonts(...)
+    end
+    core.MSUF_ApplyGameplayVisuals = function() return true end -- The world has no totem frame.
+    local function Follow(what, change)
+        M.Looks.Stage = function()
+            local look = M.DeepCopy(env.MSUF_DB)
+            change(look)
+            return look
+        end
+        Fresh()
+        assert(M.Looks.Apply("wayfarer", "units"), "the look was not applied")
+        mw:RunTimers()
+        for _, name in ipairs({ "Undo", "Redo" }) do
+            heard = nil
+            Step(name)
+            assert(heard == tostring(General().fontKey) .. tostring(env.MSUF_DB.shortenNames),
+                name .. " of a look left " .. what .. " in the followers")
+        end
+    end
+    Follow("its font", function(look) look.general.fontKey = "Friz Quadrata TT" end)
+    Follow("its name length", function(look) look.shortenNames = not look.shortenNames end)
+    M.Looks.Stage = Stage
+end
+
 -- The module switch and the place of the minimap button are written outside history: no step takes them along.
 do
     local switch
