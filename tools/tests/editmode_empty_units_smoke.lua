@@ -186,6 +186,29 @@ settle()
 assert(animation.SetEnabled(false))
 settle()
 Sample("pet")
+-- A running boss castbar test cast in Edit Mode must keep its fill after popup/drag applies.
+if core.Client.SupportsUnit("boss1") then
+    local cb = core.Castbars
+    db.general.castbarPlayerPreviewEnabled = true
+    cb.Backend.Set("boss", "MSUF", db.general)
+    cb.Config.Invalidate()
+    cb.Previews.UpdatePlayerCastbarPreview()
+    local bossPreview = assert(cb.Frames.Get("bossPreview", 1), "missing boss castbar preview 1")
+    assert(bossPreview.statusBar.MSUF_hideFillTexture == true, "idle boss castbar preview did not hide its fill")
+    cb.Previews.SetBossCastbarTestMode(true)
+    assert(bossPreview.MSUF_testMode == true and bossPreview.statusBar.MSUF_hideFillTexture ~= true,
+        "boss test cast did not reveal bar fill")
+    cb.Core.ApplyCastbarUnitAndSync("boss")
+    local tex = bossPreview.statusBar:GetStatusBarTexture()
+    assert(bossPreview.MSUF_testMode == true and bossPreview.statusBar.MSUF_hideFillTexture ~= true
+        and (not tex or tex:GetAlpha() == 1),
+        "applying boss castbar settings hid the running test cast fill")
+    cb.Previews.UpdatePlayerCastbarPreview()
+    assert(bossPreview.statusBar.MSUF_hideFillTexture ~= true and (not tex or tex:GetAlpha() == 1),
+        "refreshing Edit Mode previews hid the running boss test cast fill")
+    cb.Previews.SetBossCastbarTestMode(false)
+    assert(bossPreview.statusBar.MSUF_hideFillTexture == true, "stopping boss test cast did not hide its fill")
+end
 local function Outside()
     for _, unit in ipairs(units) do
         local f = core.UF.frames[unit]

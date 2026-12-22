@@ -533,7 +533,7 @@ local function SetupPoolPreviewEditMode(preview)
 
     local kind = preview.kind
     preview:ForEach(function(frame)
-        HidePreviewFill(frame)
+        if not frame.MSUF_testMode then HidePreviewFill(frame) end
         SetupCastbarPreviewEditHandlers(frame, kind)
     end)
 end
