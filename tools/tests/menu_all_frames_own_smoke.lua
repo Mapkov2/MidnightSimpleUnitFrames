@@ -787,6 +787,21 @@ Case("castfont", function()
     assert(M.Undo())
     mw:RunTimers()
     assert(g.castbarTargetSpellNameFontSize == 18, "Undo did not bring Target's own size back")
+    -- With shared time on Auto (0), changing shared spell size invalidates the cached time own list.
+    g.fontSize, g.castbarSpellNameFontSize, g.castbarTimeFontSize = 14, 14, 0
+    g.castbarPlayerSpellNameFontSize, g.castbarTargetSpellNameFontSize = nil, nil
+    g.castbarPlayerTimeFontSize, g.castbarTargetTimeFontSize = 14, nil
+    M.SyncExternalHistoryState()
+    assert(OwnScopes(time) == "", "Player time matched Auto spell size before change: " .. OwnScopes(time))
+    Access(spell).write(19)
+    assert(OwnScopes(time) == "player", "changing shared spell size left cached time own list stale: " .. OwnScopes(time))
+    assert(Own.Release({ time }, "player") and g.castbarPlayerTimeFontSize == nil and OwnScopes(time) == "",
+        "releasing Player time after shared spell size change failed")
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(g.castbarPlayerTimeFontSize == 14 and OwnScopes(time) == "player", "Undo did not restore Player time override")
+    Access(spell).write(14)
+    assert(OwnScopes(time) == "", "returning shared spell size to 14 left Player time listed: " .. OwnScopes(time))
     for i, k in ipairs(keys) do g[k] = kept[i] end
     M.SyncExternalHistoryState()
 end)

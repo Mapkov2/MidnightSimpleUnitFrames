@@ -273,7 +273,10 @@ function Own.Wrote(setting)
     local key, top = KeyOf(setting), Top()
     if not wrote then wrote, wroteTop = {}, top
     elseif wroteTop ~= top then wrote = WIPE end
-    if wrote ~= WIPE and key then wrote[key] = true end
+    if wrote ~= WIPE and key then
+        wrote[key] = true
+        if key == "general.castbarSpellNameFontSize" then wrote["general.castbarTimeFontSize"] = true end
+    end
 end
 
 -- A drag writes many times inside one history transaction, announced (a bound slider) or not (a preview handle, the color
