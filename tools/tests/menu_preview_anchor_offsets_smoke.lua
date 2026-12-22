@@ -2,6 +2,7 @@
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local shift, cursorX, cursorY = false, 360, 240
+local formIndex = 0
 local mw = World.Open(root, client, {
     beforeCore = function(world)
         World.InstallNativeUnitInputs(world)
@@ -9,6 +10,9 @@ local mw = World.Open(root, client, {
         env.UnitIsPlayerControlledOrGroupMember = function(u) return u == "player" or u:match("^party%d+$") ~= nil end
         env.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Down = -1, Up = 1 }, FlowLayoutAxis = { Horizontal = 0, Vertical = 1 } }
         env.C_AddOns.IsAddOnLoaded = function() return true end
+        env.GetShapeshiftForm = function() return formIndex end
+        env.GetShapeshiftFormInfo = function() return 1, true, true, 768 end
+        env.C_Spell = setmetatable({ GetSpellName = function(id) return id == 768 and "Cat Form" or "Spell" end }, { __index = env.C_Spell })
         env.GetCurrentKeyBoardFocus = function() return nil end
         env.IsControlKeyDown = function() return false end
         env.IsMouseButtonDown = function() return true end
@@ -520,5 +524,19 @@ do
     Flush()
     assert(item.placed.x == 4095 and item.placed.y == -4095, "inward nudge was lost")
     Read(unit, h, 4095, -4095)
+end
+do
+    player.showStanceIndicator = true
+    core.UF.Config.RefreshUnit("player")
+    core.UFPreview.SelectStatusIcon("stance")
+    core.UFPreview.SetStatusPreviewMode("current")
+    for _, index in ipairs({ 1, 0 }) do
+        formIndex = index
+        unit:RequestRefresh("SETTINGS")
+        Flush()
+        local label = unit.mock._body.stanceIndicatorText
+        assert(label and label:IsShown(), "stance sample fixture")
+        assert(label:GetText() == (index == 1 and "Cat Form" or core.Translate("Stance")), "stance preview lost the active form or fallback")
+    end
 end
 print("PASS: " .. client .. " preview aura anchors, text slots, shared offsets and axis snapping")

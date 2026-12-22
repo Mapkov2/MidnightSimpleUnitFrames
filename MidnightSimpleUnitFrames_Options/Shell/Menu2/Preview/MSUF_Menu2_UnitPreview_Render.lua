@@ -248,7 +248,8 @@ function Stage.ResolveInputs(st)
         sample.classification = "elite"
     end
     local stance = MSUF.UFStance
-    sample.stance = key == "player" and stance and stance.PreviewText and stance.PreviewText() or nil
+    sample.stance = key == "player" and conf.showStanceIndicator and (sample.statusSelection == "all" or sample.statusSelection == "stance")
+        and stance and stance.Resolve and stance.Resolve() or nil
     sample.leader, sample.assist, sample.combat, sample.resting, sample.incomingRes = true, true, true, true, true
     sample.frameEffect, sample.frameEffectLayer, sample.auraStyleKey = Auras.SampleEffect(key)
     sample.auraForceStandard = box._msuf2ColorPainterForceAuras == true
