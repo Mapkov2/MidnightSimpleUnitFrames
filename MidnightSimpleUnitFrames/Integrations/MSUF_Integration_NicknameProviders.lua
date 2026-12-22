@@ -79,12 +79,16 @@ local function Wipe(tbl)
   end
 end
 
+local function OwnRealm()
+  local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+  if not issecretvalue(realm) and type(realm) == "string" and realm ~= "" then return realm end
+end
+
 local function FullIdentity(nativeName, name, realm)
   if type(name) ~= "string" or name == "" then name = nativeName end
   if type(realm) ~= "string" or realm == "" then
-    if not GetNormalizedRealmName then return nil end
-    realm = GetNormalizedRealmName()
-    if issecretvalue(realm) or type(realm) ~= "string" or realm == "" then return nil end
+    realm = OwnRealm()
+    if not realm then return nil end
   end
   return name .. "-" .. realm, name, realm
 end
@@ -221,6 +225,11 @@ local function ResolveDisplayName(unit, frame)
         local cached = names[name]
         if cached then return cached end
         if cached == false then return nativeName end
+      elseif not realm or realm == "" then
+        -- The client leaves out the player's own realm; the answer is stored under its name.
+        names = cache[OwnRealm()]
+        local cached = names and names[name]
+        if cached ~= nil then return cached or nativeName end
       end
       return ResolveMiss(cache, unit, nativeName, name, realm)
     end
