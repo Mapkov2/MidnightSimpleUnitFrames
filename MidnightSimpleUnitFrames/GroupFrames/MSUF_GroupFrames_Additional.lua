@@ -698,7 +698,10 @@ local function BindAttached(button)
     local unit = member and member .. "target"
     local unitChanged = button.unit ~= unit
     if unitChanged then BindHealth(button, unit) end
-    if not InCombat() then Watch(button, not excluded) end
+    if not InCombat() then
+        Watch(button, not excluded)
+        if excluded and button:IsShown() then button:Hide() end
+    end
     if unitChanged then SyncTargetTicker() end
 end
 -- The member-unit hook: the party header rewrites a member button's unit on roster and sort changes, in combat too.

@@ -120,6 +120,32 @@ Refresh()
 for _, member in ipairs(Members()) do
     assert(loads[member.MSUFTarget] == 1, "a member target bar loaded more than once")
 end
+
+-- R055B-1: turning off Include your own target hides an already shown own attached bar,
+-- and re-sorting player onto a shown bar also hides it out of combat.
+conf.targetsIncludePlayer = true
+Refresh()
+local playerMember, otherMember
+for _, member in ipairs(Members()) do
+    if member:GetAttribute("unit") == "player" then playerMember = member else otherMember = member end
+end
+assert(playerMember and otherMember, "fixture: missing player or party member")
+playerMember.MSUFTarget:Show()
+assert(playerMember.MSUFTarget:IsShown() and playerMember.MSUFTarget._msufWatched == true, "own bar was not shown")
+conf.targetsIncludePlayer = false
+Refresh()
+assert(not playerMember.MSUFTarget:IsShown() and playerMember.MSUFTarget._msufWatched ~= true,
+    "turning off Include your own target left the attached bar visible")
+conf.targetsIncludePlayer = true
+Refresh()
+assert(playerMember.MSUFTarget._msufWatched == true, "re-including own target did not re-watch the bar")
+conf.targetsIncludePlayer = false
+Refresh()
+otherMember.MSUFTarget:Show()
+otherMember:SetAttribute("unit", "player")
+assert(not otherMember.MSUFTarget:IsShown(), "re-sorting player onto a shown bar left it visible")
+otherMember:SetAttribute("unit", "party1")
+
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
 
 -- One shown bar for party1's target, on its member's frame or in the separate block. `target` is what the client answers
