@@ -318,7 +318,10 @@ local function ApplyCustom(unit, activeGroup, spec, shared)
         x, y, positionChanged = TranslateVisiblePosition(unit, activeGroup,
             currentX, currentY, displayX, displayY)
     end
-    if not geometryChanged and not positionChanged then return end
+    if not geometryChanged and not positionChanged then
+        if pf:IsShown() then Sync() end
+        return
+    end
 
     UndoBeforeAuraChange(unit)
 

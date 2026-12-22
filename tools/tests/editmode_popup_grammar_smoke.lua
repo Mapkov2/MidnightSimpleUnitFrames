@@ -389,6 +389,31 @@ if EM2.AuraPopup.Open("player") then
     EM2.Popups.CloseAll()
 end
 
+-- A number past the limit, by a step or typed: the box shows the one that is saved, and the first minus counts down from it.
+local function CheckLimit(label, conf, key, box)
+    local limit = conf[key]
+    Click(box._msufPlus)
+    Check(box:GetText() == tostring(limit), ("%s: a step past the limit shows %s, saved is %s"):format(label, box:GetText(), conf[key]))
+    box:SetText("999")
+    box:GetScript("OnEnterPressed")(box)
+    Check(box:GetText() == tostring(limit), ("%s: 999 typed shows %s, saved is %s"):format(label, box:GetText(), conf[key]))
+    Click(box._msufMinus)
+    Check(conf[key] < limit, ("%s: a step down from the limit still stores %s"):format(label, conf[key]))
+end
+do
+    local placed = assert(core.MSUF_Auras3.MenuModel.CustomContainer("player", 1, true)).placed
+    local size, spacing = placed.size, placed.spacing
+    placed.size, placed.spacing = 80, 64
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "custom1")
+    assert(EM2.AuraPopup.Open("player"))
+    local popup = Named("MSUF_EM2_AuraPopup")
+    CheckLimit("custom aura size", placed, "size", popup.sizeBox)
+    CheckLimit("custom aura spacing", placed, "spacing", popup.spacingBox)
+    EM2.Popups.CloseAll()
+    placed.size, placed.spacing = size, spacing
+    core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+end
+
 if classpower then
     local resourceFrame = env.CreateFrame("Frame", nil, ui)
     resourceFrame:SetSize(120, 10)
@@ -435,7 +460,6 @@ if classpower then
             Public("MSUF_EM_UndoUndo")()
             Check(Place() == ("0, %d, true"):format(freshY), label .. " reset at the fresh place, undone: " .. Place())
         end
-        -- A number past the limit: the box shows the one that is saved.
         local bars = env.MSUF_DB.bars
         local width, height, mode = bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode
         -- At 900p and scale 0.63 the nearest pixel to custom width 800 is 800.508 UI units.
