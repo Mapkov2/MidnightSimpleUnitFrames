@@ -362,3 +362,29 @@ do
     assert(#w.eventErrors == 0, w.eventErrors[1])
 end
 print("PASS Forever Druid form arrangement follows Player Power edits")
+
+-- The arrangement is the only resource feature: a Cat Form without Energy hides
+-- Player Power for that form alone, and the module teardown gives the bar back.
+bars.manaRegenPause, bars.manaGainPulse, bars.manaUpcomingCost = false, false, false
+bars.druidFormResourceLayout = true
+bars.druidCatResourceOrder1, bars.druidCatResourceOrder2, bars.druidCatResourceOrder3 = "class", "mana", "none"
+form, primary = 1, ENERGY
+CP.RefreshPublic()
+local power = h.UF.frames.player.targetPowerBar
+assert(power:GetAlpha() == 0, "Cat Form without Energy still shows Player Power")
+form = nil
+Fire("UPDATE_SHAPESHIFT_FORM")
+primary = MANA
+Fire("UNIT_DISPLAYPOWER", "player")
+assert(power:GetAlpha() == 1, "Player Power stays hidden in caster form")
+form, primary = 1, ENERGY
+Fire("UPDATE_SHAPESHIFT_FORM")
+assert(power:GetAlpha() == 0, "returning to Cat Form lost its arrangement")
+form, primary = 5, 1
+Fire("UPDATE_SHAPESHIFT_FORM")
+assert(power:GetAlpha() == 1, "Player Power stays hidden in Bear Form")
+form, primary = 1, ENERGY
+Fire("UPDATE_SHAPESHIFT_FORM")
+CP.DisableNow()
+assert(power:GetAlpha() == 1, "the class power teardown left Player Power hidden")
+print("PASS Forever Druid form arrangement without any other resource feature")

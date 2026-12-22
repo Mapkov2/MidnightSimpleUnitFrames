@@ -289,6 +289,8 @@ do
             return
         end
 
+        --- The form event can come while the old power type is still reported.
+        if CP.formStack then CP.RefreshDruidFormStack() end
         if AM.visible then
             AM_UpdateValue()
         end

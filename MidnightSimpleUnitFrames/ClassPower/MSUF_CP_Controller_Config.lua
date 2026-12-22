@@ -141,6 +141,8 @@ local function CP_ConfigAnyFeatureEnabled(playerManaEnabled)
         or (extrasWanted ~= nil and extrasWanted(b))
         or b.playerHPBarEnabled == true or playerManaEnabled == true
         or (playerManaEnabled == nil and CP_ConfigPlayerManaOverrideEnabled())
+        --- The form arrangement hides Player Power per form, also without any bar of its own.
+        or (b.druidFormResourceLayout == true and PLAYER_CLASS == "DRUID" and MSUF.Client.IsForever == true)
 end
 
 --- Class Resource defaults: a key is written only while it is still nil. The

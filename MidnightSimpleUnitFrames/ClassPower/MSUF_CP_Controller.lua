@@ -2156,6 +2156,8 @@ end
 function CP.DisableNow()
     CP.outputs.Hide()
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
+    --- As in Edit Mode: the owners' own placement, whatever the option says.
+    CP.RefreshDruidFormStack(nil, true)
     CPConfig.RefreshConfig()
     CP.augLifecycleRetryPending = false
     CP.augLifecycleDisablePending = false
