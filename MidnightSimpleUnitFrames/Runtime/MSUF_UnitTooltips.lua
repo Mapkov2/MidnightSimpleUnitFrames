@@ -723,6 +723,13 @@ Tooltips.HideUnit = function(owner)
     end
     MSUF_ClearTrackedGameTooltip(owner)
 end
+--- Another unit took the hovered frame's token: describe it in the tooltip that is open for the frame. Close that one
+--- first, because ShowUnit keeps a Game tooltip that shows the same token.
+Tooltips.RefreshUnit = function(owner, unit)
+    if unitGameTooltip._msufUnitTooltipOwner ~= owner and Tooltips.PanelOwner() ~= owner then return end
+    Tooltips.HideUnit(owner)
+    Tooltips.ShowUnit(owner, unit)
+end
 
 local function MSUF_HandleTooltipModifier()
     local cache = MSUF_GetTooltipCache()

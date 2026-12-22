@@ -142,6 +142,27 @@ for _, kind in ipairs({ "party", "raid" }) do
     h:Event("SHARD_TRANSFER")
     assert(phaseReads == before, "disabled layer status samples phase")
 end
+-- A color refresh lays the status regions out without a status event: the phase icon keeps the art the player chose.
+do
+    local conf = Configure("party", false)
+    local own, pack = "Interface\\Icons\\INV_Misc_Orb_01", GF.GetStatusIconTexture("NEON_OUTLINE", "phase", 2)
+    h:SetRoster({ "player", "party1" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    conf.phaseIcon, reasons.party1 = true, 2
+    for _, art in ipairs({ own, pack }) do
+        conf.phaseIconCustomIcon, conf.phaseIconStyle = art == own and own or "", art == pack and "NEON_OUTLINE" or "DEFAULT"
+        GF.InvalidateCompiledSpecs("party")
+        GF.RefreshVisuals("party", GF.DIRTY_ALL)
+        h:RunTimers()
+        h:Event("UNIT_PHASE", "party1")
+        local icon = assert(GF.FrameForUnit("party1")).phaseIcon
+        assert(icon:IsShown() and icon:GetTexture() == art, flavor .. ": the phase event painted " .. tostring(icon:GetTexture()))
+        GF.RefreshColors("party")
+        h:RunTimers()
+        assert(icon:IsShown() and icon:GetTexture() == art, flavor .. ": a color refresh painted " .. tostring(icon:GetTexture()))
+    end
+    reasons.party1 = nil
+end
 -- World-entry still refreshes every existing status while layout is deferred.
 Configure("party", false)
 h:SetRoster({ "player", "party1" })

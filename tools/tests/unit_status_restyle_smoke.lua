@@ -16,7 +16,7 @@ local function Apply(changes)
     return UF.frames.player
 end
 
--- The round badge sits centered behind the level number wherever the number goes.
+-- The round badge sits centered behind the level number wherever the number goes, on the number's own layer.
 local function CheckBadge(frame, place)
     local number = frame.levelText
     assert(number:IsShown() and frame.levelBackdrop:IsShown(), flavor .. ": no badge " .. place)
@@ -26,6 +26,7 @@ local function CheckBadge(frame, place)
             local point, relative, relativePoint, x, y = region:GetPoint(1)
             assert(region:GetNumPoints() == 1 and point == "CENTER" and relative == number and relativePoint == "CENTER"
                 and x == 0 and y == 0, flavor .. ": " .. field .. " is off the level number " .. place)
+            assert(region:GetParent() == number:GetParent(), flavor .. ": " .. field .. " is not on the number's layer " .. place)
         end
     end
 end
@@ -42,6 +43,7 @@ assert(after ~= before, flavor .. ": the number did not move to the long name's 
 CheckBadge(frame, "beside a long name")
 frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = nil, nil
 CheckBadge(Apply({ levelIndicatorAnchor = "TOPLEFT", levelIndicatorOffsetX = 9, levelIndicatorLayer = 3 }), "in a corner on another layer")
+CheckBadge(Apply({ levelIndicatorLayer = 15 }), "on a higher layer")
 assert((frame.levelBackdropRing ~= nil) == (flavor ~= "Forever"), flavor .. ": wrong badge art")
 
 -- A shown leader or assistant icon takes the other art as soon as only the Midnight switch changes.

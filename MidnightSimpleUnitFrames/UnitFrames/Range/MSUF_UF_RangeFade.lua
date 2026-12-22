@@ -588,11 +588,11 @@ local function ApplyUnitInRangeEvent(unit, inRange, force)
   return true
 end
 
-local function EvaluateAll(force, reseedForeverTarget)
+local function EvaluateAll(force, reseedTarget)
   for i = 1, #RANGE_UNITS do
     local unit = RANGE_UNITS[i]
     if activeUnits[unit] then
-      if reseedForeverTarget and unit == "target" and targetChecked == 0 then
+      if reseedTarget and unit == "target" and targetChecked == 0 then
         TargetRefresh(force)
       else
         EvaluateUnit(unit, force)
@@ -1188,7 +1188,8 @@ local function RangeFrameOnShow(self)
     RebuildSpells()
   end
   local unit = self._msufRangeUnit or self.MSUFUnitKey
-  if IS_FOREVER and unit == "target" and activeUnits.target then
+  if EnableSpellRangeCheck and unit == "target" and activeUnits.target then
+    -- Range events only report changes, so a shown target is read once.
     -- Reuse the visibility flush when a target-change event has not seeded
     -- this frame by then. A direct refresh clears the pending read.
     targetShowPending = true
@@ -1401,7 +1402,9 @@ local function DriverOnEvent(source, event, unit, a, b, c)
     if not RebuildSpells() and event == "SPELLS_CHANGED"
       and not (IS_FOREVER and activeUnits.target and targetChecked == 0 and not targetRetryStep) then return end
     MarkPollSetDirty()
-    EvaluateAll(true, IS_FOREVER and (not targetRetryStep or targetEnemySpell ~= previousTargetSpell))
+    -- What the other armed spells answered says nothing about a new enemy spell.
+    if targetEnemySpell ~= previousTargetSpell then TargetClearStates() end
+    EvaluateAll(true, EnableSpellRangeCheck and (not targetRetryStep or targetEnemySpell ~= previousTargetSpell))
     RebuildPollSet()
     return
   end
@@ -1466,7 +1469,7 @@ local function DriverOnEvent(source, event, unit, a, b, c)
       MSUF.Util.InCombat(event)
       Forever.RestoreAfterBars()
     end
-    EvaluateAll(true, IS_FOREVER and event == "PLAYER_ENTERING_WORLD")
+    EvaluateAll(true, EnableSpellRangeCheck and event == "PLAYER_ENTERING_WORLD")
   elseif unit and activeUnits[unit] then
     if unit == "target" then
       -- Unit-range/phase/connection edges do not imply a new target identity.
@@ -1563,7 +1566,7 @@ function Range.RegisterFrame(frame, spec)
     elseif unit == "target" and targetSpellSyncDirty == true then
       SyncTargetSpells()
     end
-    if IS_FOREVER and unit == "target" and (activated or (targetChecked == 0 and not targetRetryStep)) then
+    if EnableSpellRangeCheck and unit == "target" and (activated or (targetChecked == 0 and not targetRetryStep)) then
       TargetRefresh(true, frame)
     else
       EvaluateUnit(unit, true)

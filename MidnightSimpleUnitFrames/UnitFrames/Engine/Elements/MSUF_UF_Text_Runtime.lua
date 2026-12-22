@@ -1719,7 +1719,9 @@ end
 function HealthText.SelectUpdate(frame)
   local rt = frame and frame._msufTextRuntime
   if rt and rt.healthUsesAbsorb == true then
-    return rt.healthValueSlotCount and rt.healthValueSlotCount > 0 and UpdateHealthTextAll or UpdateAbsorbRuntime
+    -- Class and health color belong to the unit, so an absorb slot on its own needs the value writer for them.
+    return (rt.healthValueSlotCount > 0 or rt.healthColorByClass or rt.healthColorByHealth)
+      and UpdateHealthTextAll or UpdateAbsorbRuntime
   end
   return UpdateHealthTextValues
 end
@@ -1727,7 +1729,7 @@ end
 -- Dependent fallback data has no absorb or identity event payload.
 function HealthText.SelectVitalsUpdate(frame)
   local rt = frame._msufTextRuntime
-  if rt and (rt.healthValueSlotCount or 0) > 0 then return UpdateHealthTextValues end
+  if rt and ((rt.healthValueSlotCount or 0) > 0 or rt.healthColorByHealth) then return UpdateHealthTextValues end
 end
 
 local function UpdateGroupHealthPercentDecimal(frame, event, unit, hp, hpMax)

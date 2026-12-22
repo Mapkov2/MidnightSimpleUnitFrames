@@ -1329,10 +1329,11 @@ local function IdentityEventUpdate(frame, event)
   Compiler.RefreshIdentitySurface(frame)
   local path = frame._msufIdentityPath
   if path then
-    return path(frame, event, unit,
+    path(frame, event, unit,
       hp, hpMax, healthPercentReady,
       power, powerMax, powerType, powerToken, powerMetaChanged)
   end
+  if frame._msufTooltipHovered then MSUF.Tooltips.RefreshUnit(frame, unit) end
 end
 
 --- Dependent units can receive PLAYER_*_CHANGED and UNIT_TARGET in the same
@@ -2066,6 +2067,7 @@ function UF.RunLeanIdentity(frame, event)
     barPath(frame, event, unit)
   end
   EndFrameEvent(frame)
+  if frame._msufTooltipHovered then MSUF.Tooltips.RefreshUnit(frame, unit) end
   return true
 end
 
