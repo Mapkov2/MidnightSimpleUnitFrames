@@ -2148,6 +2148,16 @@ do
             Check(nextX == laneX + 1 and nextY == laneY, ("a3 selection: one step right moved the pet's %ss from %d,%d to %d,%d")
                 :format(kind, laneX, laneY, nextX, nextY))
         end
+        -- So does the first drag, also when only the other lane has a saved place.
+        profile.perUnit.pet = nil
+        for _, kind in ipairs({ "debuff", "buff" }) do
+            local laneX, laneY = PetLane(kind)
+            auras.EditMode.RefreshUnit("pet")
+            ClickAura(auras.EditMode.groups.pet[kind], 12, 0)
+            local nextX, nextY = PetLane(kind)
+            Check(nextX == laneX + 12 and nextY == laneY, ("a3 selection: a drag to the right moved the pet's %ss from %d,%d to %d,%d")
+                :format(kind, laneX, laneY, nextX, nextY))
+        end
     end
 
     -- 1. Castbar + Target Buffs + Target Debuffs (both castbar lead and aura lead).
