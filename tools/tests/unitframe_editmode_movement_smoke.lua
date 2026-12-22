@@ -2544,6 +2544,49 @@ do
     core.EditModeKinds.Attach = attach
     Check(tLay.buffGroupOffsetX == 0 and EM2.AuraPopup.IsOpen(), "aura lane: a plain click moved it or opened no popup")
     EM2.Popups.CloseAll()
+    -- 7. A move changes the place of a lane and nothing else, also on a unit that got its Aura Style from another one.
+    do
+        profile.showPet = true
+        auras.MenuModel.WriteLaneStyleNumber("target", "buff", "cooldownTextSize", 24, 6, 40)
+        auras.MenuModel.WriteLaneStyleNumber("target", "buff", "iconZoom", 140, 100, 200)
+        local function CheckStyleStays(label, source, unit, category, move)
+            local function Lane()
+                auras.InvalidateUnitRuntimeConfig(unit)
+                local lane = auras.ResolveUnitFrameConfig(unit).lanes.buff
+                return lane.x + lane.y, lane.cooldownSize, lane.iconZoom
+            end
+            profile.perUnit.pet = nil
+            assert(core.MSUF2.UnitPage.CopyUnitSettings(source, unit, { [category] = true }))
+            world.widgets:RunTimers()
+            local place, size, zoom = Lane()
+            Check(size == 24 and zoom == 140, "aura style: the copy did not reach the " .. unit)
+            auras.EditMode.RefreshUnit(unit)
+            local group = assert(auras.EditMode.groups[unit].buff, "aura style: buffs missing")
+            NativeGeometry(group)
+            move(group)
+            EM2.Popups.CloseAll()
+            local nextPlace, nextSize, nextZoom = Lane()
+            Check(nextPlace ~= place, "aura style: " .. label .. " did not move the " .. unit .. "'s Buffs")
+            Check(nextSize == size and nextZoom == zoom, ("aura style: %s changed the %s's copied Buffs, timer text %d to %d, icon zoom %d to %d")
+                :format(label, unit, size, nextSize, zoom, nextZoom))
+        end
+        CheckStyleStays("a drag", "target", "pet", "aurastyle", function(group) ClickAura(group, 12, 0) end)
+        CheckStyleStays("an arrow key", "target", "pet", "aurastyle", function(group)
+            ClickAura(group)
+            EM2.Popups.CloseAll()
+            EM2.Nudge.By(1, 0)
+        end)
+        CheckStyleStays("a new Y in the popup", "pet", "target", "auras", function(group)
+            ClickAura(group)
+            local popup
+            for _, widget in ipairs(world.widgets.frames) do
+                if widget.frameName == "MSUF_EM2_AuraPopup" then popup = widget end
+            end
+            popup.yBox:SetText(tostring(tonumber(popup.yBox:GetText()) + 7))
+            popup.yBox:GetScript("OnEnterPressed")(popup.yBox)
+            world.widgets:RunTimers()
+        end)
+    end
     EM2.State.Exit()
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
         "a3 group: Edit Mode exit left group or ticker OnUpdate active")

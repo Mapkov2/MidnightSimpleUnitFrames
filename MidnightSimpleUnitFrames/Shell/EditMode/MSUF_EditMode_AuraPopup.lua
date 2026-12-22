@@ -136,11 +136,6 @@ local function UnitLayout(unit, create)
         a2.perUnit = a2.perUnit or {}
         a2.perUnit[unit] = a2.perUnit[unit] or {}
         local unitCfg = a2.perUnit[unit]
-        --- Match the Menu Model ownership contract: while Shared Layout is in
-        --- use, the local table is dormant and must not spring back to life on
-        --- the first Edit Mode write. Start from the currently effective shared
-        --- values and materialize only the fields edited below.
-        if unitCfg.overrideLayout ~= true then unitCfg.layout = {} end
         unitCfg.layout = unitCfg.layout or {}
         return unitCfg.layout, unitCfg
     end
