@@ -1,5 +1,6 @@
 -- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after
--- Edit Mode, the reminder icons and the frame effects of a changed container, the auras of a replaced pet.
+-- Edit Mode, the reminder icons and the frame effects of a changed container, the auras of a replaced pet. And which
+-- debuff lists stay on for a friendly unit.
 -- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
@@ -28,7 +29,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         "ClearDurationCooldown", "SetDurationBar", "ClearDurationBar", "SetDurationText", "ClearDurationText",
         "SetApplicationCount", "ClearApplicationCount", "AddDispelTypeTexture", "ClearDispelTypeTextures",
         "SetDispelTypeText", "ClearDispelTypeText", "SetCancelAuraButtons" }) do M[name] = Noop end
-    function M:AddAuraSlot(_, _, options) options.initializeFrame(h.env.CreateFrame("Button", nil, self)) end
+    function M:AddAuraSlot(key, _, options)
+        options.initializeFrame(h.env.CreateFrame("Button", nil, self))
+        self.nativeSlots = self.nativeSlots or {}
+        self.nativeSlots[key] = true
+    end
     function M:SetEnabled(enabled) self.nativeEnabled = enabled end
     function M:IsEnabled() return self.nativeEnabled ~= false end
     function M:GetUnit() return self.nativeUnit end
@@ -283,5 +288,52 @@ do
     Check("target", "buff")
     Check("focus", "buff")
     Check("player", "debuff")
+end
+-- Blizzard matches a never-secret debuff (Sated, Exhaustion) by spell ID on friendly units too, every other debuff only on
+-- enemies. So a list that names one stays on for friends, and a list without one, which can show nothing there, is off.
+do
+    local SATED, OTHER, MISTYPED = 57723, 589, 5772457723
+    h.env.Enum = setmetatable({ SecrecyLevel = { NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2 } }, { __index = h.env.Enum })
+    h.env.C_Secrets = setmetatable({ GetSpellAuraSecrecy = function(spellID)
+        assert(spellID < 2 ^ 31, "bad argument #1 to 'GetSpellAuraSecrecy' (outside of expected range)")
+        return spellID == SATED and 0 or 2
+    end }, { __index = h.env.C_Secrets })
+    local function Check(unit, spells, expected)
+        local frame, item = Frame(unit), Model.CustomContainer(unit, 1, true)
+        Model.CustomContainer(unit, 2, true).enabled = false
+        item.enabled, item.auraType, item.placed.reminderEnabled = true, "DEBUFF", false
+        item.spellIDs, item.frame = table.concat(spells, ", "), { type = "border", thickness = 3 }
+        Enable(frame)
+        for what, key in pairs({ icons = "CustomAuras1", ["frame effect"] = "SpellIndicators" }) do
+            local container = frame.Auras[key]
+            assert((container:IsEnabled() and container:GetAlpha() > 0) == expected, ("%s of the debuff list %s on %s: expected %s"):format(
+                what, item.spellIDs, unit, expected and "on" or "off"))
+        end
+    end
+    Check("player", { SATED }, true)
+    Check("player", { OTHER, SATED }, true)
+    Check("player", { OTHER, MISTYPED }, false)
+    Check("target", { OTHER }, true)
+
+    -- The same for the corner marks of a party member.
+    local conf = h.GF.GetConf("party")
+    conf.enabled, conf.showPlayer, conf.ciEnabled = true, false, true
+    conf.ciSlotTL, conf.ciCustomTL = "custom", { spells = tostring(SATED), filter = "HARMFUL" }
+    conf.ciSlotTR, conf.ciCustomTR = "custom", { spells = OTHER .. " " .. MISTYPED, filter = "HARMFUL" }
+    h.GF.InvalidateCompiledSpecs("party")
+    h.GF.RefreshHeaderLayout()
+    h:SetRoster({ "player", "party1" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    Drain()
+    local function Corner(slot)
+        for _, container in ipairs(h.widgets.frames) do
+            if container.nativeUnit == "party1" and container.nativeSlots and container.nativeSlots["msuf_si_corner_" .. slot] then
+                return container:IsEnabled() and container:GetAlpha() > 0
+            end
+        end
+        error("no container owns the corner mark " .. slot)
+    end
+    assert(Corner("TL"), "the corner mark for Sated stays hidden on a party member")
+    assert(not Corner("TR"), "a corner mark that can match nothing on a party member is on")
 end
 print("auras3_unit_container_lifecycle_smoke " .. flavor .. ": OK")
