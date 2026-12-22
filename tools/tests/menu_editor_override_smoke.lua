@@ -932,7 +932,8 @@ do
         M.SyncExternalHistoryState()
     end
     -- The format picked for a group is what its row and its frames show, also beside a switch and a length of the group's own while
-    -- All frames has no saved format. Without own details the group follows All frames again.
+    -- All frames has no saved format. Without own details the group follows All frames again. A format with a limit starts with the
+    -- length and the side All frames shows, unless the group has its own: "Full name" beside unused ones is no such choice.
     local function Length(row) return row.control == "menu2.opt.fonts.global.name.shortening.max.length" end
     local function Pick(match, value)
         Rows.Show(mw, "party", match)._msuf2CommandAction.set(value)
@@ -941,8 +942,9 @@ do
     local function Names()
         mw.core.GF.InvalidateCompiledSpecs("party")
         local text = mw.core.GF.CompileSpec("party").text
-        local cut = text.nameFormat == "CUT" or text.nameFormat == nil and text.nameShorten
-        return Rows.Show(mw, "party", Format)._msuf2CommandAction.get() .. (cut and " cut to " .. text.nameShortenMax or " full")
+        local mode = text.nameFormat or (text.nameShorten and "CUT" or "FULL")
+        local limit = (mode == "CUT" or mode == "ABBREV_CUT") and ", " .. text.nameShortenMax .. " letters " .. text.nameShortenSide or ""
+        return Rows.Show(mw, "party", Format)._msuf2CommandAction.get() .. " as " .. mode .. limit
     end
     local function Copied(mode, limited)
         return function(own)
@@ -952,20 +954,24 @@ do
         end
     end
     local function OwnLength() Pick(Format, "CUT") Pick(Length, 9) end
+    local FULL, CUT, ABBREV_CUT = "FULL as FULL", "CUT as CUT, 12 letters LEFT", "ABBREV_CUT as ABBREV_CUT, 12 letters LEFT"
     for _, case in ipairs({
-        { "alone", false, function() Pick(Format, "CUT") end, "FULL", "FULL full", "CUT", "CUT cut to 6" },
-        { "after a copied limit", false, Copied("CUT", true), "FULL", "FULL full", "CUT", "CUT cut to 6" },
-        { "after an own length", false, OwnLength, "FULL", "FULL full", "CUT", "CUT cut to 9" },
-        { "after a copied Full name", true, Copied("FULL", false), "CUT", "CUT cut to 6", "FULL", "FULL full" },
+        { "alone", nil, false, function() Pick(Format, "CUT") end, "FULL", FULL, "CUT", CUT },
+        { "after a copied limit", nil, false, Copied("CUT", true), "FULL", FULL, "CUT", "CUT as CUT, 6 letters RIGHT" },
+        { "after an own length", nil, false, OwnLength, "FULL", FULL, "CUT", "CUT as CUT, 9 letters LEFT" },
+        { "after a copied Full name", nil, true, Copied("FULL", false), "CUT", CUT, "FULL", FULL },
+        { "after a copied Full name beside a saved format", "CUT", true, Copied("FULL", false), "CUT", CUT, "FULL", FULL },
+        { "after a copied Full name beside an older preset", "SHORT", true, Copied("FULL", false), "CUT", "CUT as CUT, 10 letters RIGHT", "FULL", FULL },
+        { "after Full name", "CUT", true, function() Pick(Format, "FULL") end, "ABBREV_CUT", ABBREV_CUT, "CUT", CUT },
     }) do
-        local name, limited, prepare = case[1], case[2], case[3]
+        local name, saved, limited, prepare = case[1], case[2], case[3], case[4]
         now, g = Saved()
         party = now.gf_party
-        now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = limited, nil, 6, "LEFT", false
-        party.fontStyle, party.nameFormat, party.nameShortenEnabled, party.nameMaxChars = nil, nil, nil, 0
+        now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = limited, saved, 12, "LEFT", false
+        party.fontStyle, party.nameFormat, party.nameShortenEnabled, party.nameMaxChars, party.nameClipSide = nil, nil, nil, 0, "RIGHT"
         prepare(party)
         M.SyncExternalHistoryState()
-        for i = 4, 6, 2 do
+        for i = 5, 7, 2 do
             Pick(Format, case[i])
             assert(Names() == case[i + 1], "Party's " .. case[i] .. " " .. name .. " shows " .. Names())
         end
