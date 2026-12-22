@@ -559,6 +559,15 @@ local function ConfigureCuratedBigDefensiveLane(lane)
     for key, value in pairs(type(lane.candidateFilters) == "table" and lane.candidateFilters or {}) do
         candidateFilters[key] = value
     end
+    -- The replaced token only narrowed the lane, so a container's own whitelist must survive it.
+    local own = candidateFilters.includeSpellIDs
+    if type(own) == "table" then
+        local both = {}
+        for spellID in pairs(own) do
+            if spellIDs[spellID] then both[spellID] = true end
+        end
+        spellIDs = both
+    end
     candidateFilters.includeSpellIDs = spellIDs
     lane._msufA3BigDefensiveFilter = RemoveNativeFilterToken(lane.nativeFilter, "BIG_DEFENSIVE", "HELPFUL")
     lane._msufA3BigDefensiveCandidateFilters = candidateFilters

@@ -2776,6 +2776,14 @@
       ]
     },
     {
+      "test": "tools/tests/aura_custom_container_rules_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/aura_physical_grid_smoke.lua",
       "phase": "menu",
       "clients": [
