@@ -100,6 +100,23 @@ local function AssertLegacyImport()
 end
 
 AssertLegacyImport()
+
+-- Boss and Arena are one menu scope each: an edit reaches every frame of the
+-- family through the queued apply and leaves the other units' configs cached.
+local function AssertFamilyEdit(family)
+    local units = auras.LaneKeySchema.UNIT_FAMILIES[family]
+    local function Size(unit) return auras.BuildAuraLaneMetrics(auras.ResolveUnitFrameConfig(unit), "buff").size end
+    for _, unit in ipairs(units) do assert(Size(unit) ~= 48, "the edit must change the size of " .. unit) end
+    local targetConfig = auras.ResolveUnitFrameConfig("target")
+    model.WriteNumber(family, "buffGroupIconSize", 48, 1, 128)
+    menu.AuraControls.ApplyUnit(nil, family, "AURAS3_UNIT_SIZE")
+    menu.ApplyService.Flush()
+    for _, unit in ipairs(units) do assert(Size(unit) == 48, "the " .. family .. " aura edit left the old size on " .. unit) end
+    assert(auras.ResolveUnitFrameConfig("target") == targetConfig, "the " .. family .. " aura edit recompiled the target")
+end
+AssertFamilyEdit("boss")
+AssertFamilyEdit("arena")
+
 local db = env.MSUF_DB
 local target = db.auras3.perUnit.target.layoutShared
 db.auras3.enabled, db.auras3.showTarget = true, true

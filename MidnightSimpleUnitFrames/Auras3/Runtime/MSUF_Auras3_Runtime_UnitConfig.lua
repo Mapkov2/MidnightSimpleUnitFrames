@@ -55,9 +55,9 @@ end
 --- a unit through the UF element path must drop this cache first or both the
 --- live lane and the menu preview keep reading the pre-write layout.
 function A3.InvalidateUnitRuntimeConfig(unit)
-    if unit == "boss" then
-        for i = 1, 5 do InvalidateUnitRuntimeConfig("boss" .. i) end
-        return "boss"
+    if unit == "boss" or unit == "arena" then
+        A3.ForEachRuntimeUnit(unit, InvalidateUnitRuntimeConfig)
+        return unit
     end
     return InvalidateUnitRuntimeConfig(unit)
 end

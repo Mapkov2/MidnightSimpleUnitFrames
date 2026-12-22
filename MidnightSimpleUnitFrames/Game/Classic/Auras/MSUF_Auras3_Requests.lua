@@ -258,13 +258,7 @@ function A3.RefreshUnit(unit)
         return A3._QueueDeferredAuraRuntime(unit, "AURAS3_CLASSIC_REFRESH_UNIT")
     end
     local key = tostring(unit or ""):lower()
-    if key == "boss" then
-        for i = 1, BOSS_SLOTS do A3.InvalidateUnitRuntimeConfig("boss" .. i) end
-    elseif key == "arena" then
-        for i = 1, ArenaSlots() do
-            A3.InvalidateUnitRuntimeConfig("arena" .. i)
-        end
-    elseif MANAGED_UNITS[key] then
+    if key == "boss" or key == "arena" or MANAGED_UNITS[key] then
         A3.InvalidateUnitRuntimeConfig(key)
     elseif not (A3._AuraPreviewGroupKind(key) ~= nil or key == "group" or key == "groups") then
         -- A shared or unknown scope still invalidates every frame.
@@ -342,10 +336,15 @@ function A3._FlushDeferredAuraRuntime()
     return true
 end
 
---- Drops one unit's cached configs (the menu apply service and scoped
---- refreshes call it before re-applying that unit). Every other unit keeps its
---- compiled config, so its next UNIT_AURA neither recompiles nor rescans.
+--- Drops the cached configs of one unit or of the whole boss or arena family
+--- (the menu apply service and scoped refreshes call it before re-applying
+--- that scope). Every other unit keeps its compiled config, so its next
+--- UNIT_AURA neither recompiles nor rescans.
 function A3.InvalidateUnitRuntimeConfig(unit)
+    if unit == "boss" or unit == "arena" then
+        A3.ForEachRuntimeUnit(unit, A3.InvalidateUnitRuntimeConfig)
+        return unit
+    end
     local runtimeUnit = unit ~= nil and NormalizeRuntimeUnit(unit) or nil
     if runtimeUnit then
         if A3._runtimeConfigCache then A3._runtimeConfigCache[runtimeUnit] = nil end
