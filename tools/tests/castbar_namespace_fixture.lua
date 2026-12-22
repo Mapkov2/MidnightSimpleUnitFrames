@@ -387,7 +387,13 @@ function Fixture.Attach(root, ns, original, env)
         return chunk, why
     end
     env.MSUF_DB = env.MSUF_DB or { general = {} }
+    local function LoadOwner(path)
+        assert(original(root .. "/MidnightSimpleUnitFrames/" .. path))("MidnightSimpleUnitFrames", ns)
+    end
+    if not ns.Client then LoadOwner("Game/Shared/Initialize.lua") end
     Fixture.Providers(root, ns, env, original)
+    if not ns.EventBus then LoadOwner("Kernel/MSUF_EventBus.lua") end
+    if not ns.Lifecycle then LoadOwner("Kernel/MSUF_Lifecycle.lua") end
     ns.Public = ns.Public or {}
     if env.MSUF_GetCastbarTimeFormat ~= nil then ns.Public.GetCastbarTimeFormat = env.MSUF_GetCastbarTimeFormat end
     assert(original(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_Castbars_PublicAPI.lua"))("MSUF", ns)

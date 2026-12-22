@@ -50,6 +50,7 @@ local function Widget(name)
     if name then _G[name] = widget end
     return widget
 end
+_G.WOW_PROJECT_ID, _G.WOW_PROJECT_MAINLINE = 1, 1
 _G.UIParent = Widget("UIParent")
 _G.CreateFrame = function(_, name) return Widget(name) end
 local pending = {}
@@ -146,6 +147,8 @@ end
 Check(Anchors(function() apply(state) end) == 0, "the layout after the shake was not remembered")
 
 -- Icon shape ------------------------------------------------------------------
+assert(loadfile(root .. "/MidnightSimpleUnitFrames/UnitFrames/Effects/MSUF_UF_RoundedSurface.lua"))("MidnightSimpleUnitFrames", ns)
+assert(loadfile(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_CastbarRounded.lua"))("MidnightSimpleUnitFrames", ns)
 ns.MSUF_Auras3 = {}
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_IconShape.lua"))("MidnightSimpleUnitFrames", ns)
 local function Track(region)

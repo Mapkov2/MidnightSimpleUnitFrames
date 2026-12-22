@@ -8,7 +8,7 @@
 -- smoke loads the real files in TOC order into a recording fake client and
 -- pins, for both kinds: slot names and counts, the visibility gates, the
 -- anchoring, the fill and target-name styling, the boss batch, every public
--- global, and the shared CastbarPreviews paths.
+-- export, and the shared CastbarPreviews paths.
 --
 -- Plain Lua 5.1, repo root as arg 1.
 
@@ -18,6 +18,8 @@ local manifest = assert(loadfile(root .. "/tools/tests/client_manifest.lua"))()
 
 local CASTBARS = "MidnightSimpleUnitFrames/Castbars/"
 local LOAD_ORDER = {
+    "MSUF_CastbarStyle.lua",
+    "MSUF_CastbarUtils.lua",
     "MSUF_CastbarPreviews.lua",
     "MSUF_CastbarPools.lua",
     "MSUF_CastbarPoolPreviews.lua",
@@ -78,8 +80,12 @@ local function NewWorld(arenaSlots)
     function Frame:SetTexture() end
     function Frame:SetScale() end
     function Frame:SetScript(name, fn) self.scripts[name] = fn end
-    function Frame:RegisterEvent() end
-    function Frame:UnregisterAllEvents() end
+    function Frame:RegisterEvent(event)
+        self.events = self.events or {}
+        self.events[event] = true
+    end
+    function Frame:IsEventRegistered(event) return self.events and self.events[event] or false end
+    function Frame:UnregisterAllEvents() self.events = nil end
     function Frame:GetStatusBarTexture()
         self.fill = self.fill or setmetatable({ scripts = {} }, Frame)
         return self.fill
@@ -103,7 +109,9 @@ local function NewWorld(arenaSlots)
     _G.InCombatLockdown = function() return W.combat end
     _G.UnitAffectingCombat = function() return false end
     _G.MAX_BOSS_FRAMES = 5
-    _G.MSUF_MAX_ARENA_FRAMES = arenaSlots
+    -- Game/Shared/Initialize owns the slot count, five on Mists and three on Mainline.
+    _G.WOW_PROJECT_MAINLINE, _G.WOW_PROJECT_MISTS_CLASSIC = 1, 19
+    _G.WOW_PROJECT_ID = arenaSlots == 5 and WOW_PROJECT_MISTS_CLASSIC or WOW_PROJECT_MAINLINE
     _G.MSUF_DB = { general = {}, boss = {}, arena = {} }
     if _G.MSUF and _G.MSUF.Castbars and _G.MSUF.Castbars.Config.ready then _G.MSUF.Castbars.Config.Compile() end
     _G.MSUF_EnsureCastbarGeneralDB = function() return _G.MSUF_DB.general end
@@ -118,7 +126,6 @@ local function NewWorld(arenaSlots)
         frame.timeText = NewFrame(nil)
         return frame
     end
-    _G.MSUF_HardSyncCastbarPreview = function() Count("HardSync") end
     _G.MSUF_RefreshCastbarFrame = function() Count("Refresh") end
     _G.MSUF_SetupCastbarPreviewEditHandlers = function(frame, unit) frame.editHandlers = unit end
     _G.MSUF_GetBossLayoutDelta = function(index) return 10 * index, -40 * index end
@@ -152,15 +159,19 @@ local function NewWorld(arenaSlots)
     _G.MSUF_UpdateCastbarTextures = function() end
     _G.MSUF_PlayerCastbar_UpdateLatencyZone = function() end
     local ns = {
-        ExportPublic = function(name, value) _G[name] = value; return value end,
         UF = { frames = W.unitFrames, GetFrame = function(unit) return W.unitFrames[unit] end },
         -- MSUF.Translate (Locales/MSUF_Localization.lua) with a deDE pack.
         Translate = function(text) return LOCALE[text] or text end,
     }
-    assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_Require.lua"))("MidnightSimpleUnitFrames", ns)
     assert(loadfile(root .. "/tools/tests/editmode_prerequisites.lua"))().Install(root, ns)
     for _, file in ipairs(LOAD_ORDER) do
         assert(loadfile(root .. "/" .. CASTBARS .. file))("MidnightSimpleUnitFrames", ns)
+    end
+    local utils = ns.Castbars.Utils
+    local sync = assert(utils.HardSyncCastbarPreview)
+    function utils.HardSyncCastbarPreview(...)
+        Count("HardSync")
+        return sync(...)
     end
     W.ns = ns
     return W
@@ -177,6 +188,15 @@ local KINDS = {
     },
 }
 
+local function PublicPreview(W, key)
+    local name = "MSUF_" .. key
+    local provider = W.ns.Public[key]
+    Check(provider == W.ns.PublicGlobals[name] and provider == W.ns.Castbars.Previews[key],
+        name .. " no longer matches the preview owner")
+    Check(_G[name] == nil, name .. " leaked a removed global alias")
+    return provider
+end
+
 local function EditMode(on)
     _G.MSUF_UnitEditModeActive = on
     _G.MSUF_DB.general.castbarPlayerPreviewEnabled = on
@@ -188,23 +208,23 @@ for _, K in ipairs(KINDS) do
     local W = NewWorld(5)
     local preview = W.ns.Castbars.Pools.previews[kind]
     Check(preview and preview.maxFrames == K.slots, kind .. " preview does not follow the pool slot count")
-    Check(type(_G["MSUF_Update" .. cap .. "CastbarPreview"]) == "function",
-        kind .. " lost the documented preview global for Update")
+    Check(type(PublicPreview(W, "Update" .. cap .. "CastbarPreview")) == "function",
+        kind .. " lost the public preview update")
     -- Hide-all, create, position and layout are reached through the preview module only
     -- (the unread globals for them were removed).
     for _, name in ipairs({ "HideAll", "Create", "Position", "ApplyLayout" }) do
         Check(type(preview[name]) == "function", kind .. " preview module lost " .. name)
     end
-    Check((type(_G["MSUF_Begin" .. cap .. "CastbarPreviewBatch"]) == "function") == K.batch
-        and (type(_G["MSUF_End" .. cap .. "CastbarPreviewBatch"]) == "function") == K.batch,
-        kind .. " batch globals are wrong")
-    Check(type(_G["MSUF_Set" .. cap .. "CastbarTestMode"]) == "function"
+    Check((type(PublicPreview(W, "Begin" .. cap .. "CastbarPreviewBatch")) == "function") == K.batch
+        and (type(PublicPreview(W, "End" .. cap .. "CastbarPreviewBatch")) == "function") == K.batch,
+        kind .. " batch exports are wrong")
+    Check(type(PublicPreview(W, "Set" .. cap .. "CastbarTestMode")) == "function"
         and type(W.ns.Castbars.Previews["Setup" .. cap .. "CastbarPreviewEditMode"]) == "function",
         kind .. " lost its public test-mode or internal Edit Mode setup")
 
     for index = 1, 3 do W.unitFrames[kind .. index] = W.NewFrame("UF_" .. kind .. index) end
     W.unitFrames[kind .. "3"].shown = false
-    local update = _G["MSUF_Update" .. cap .. "CastbarPreview"]
+    local update = PublicPreview(W, "Update" .. cap .. "CastbarPreview")
 
     -- Gates: nothing outside Edit Mode, slots under shown unit frames inside it.
     update()
@@ -273,15 +293,15 @@ for _, K in ipairs(KINDS) do
     EditMode(false)
     update()
     Check(not first.shown, kind .. " preview shows with the option off")
-    Check(_G.MSUF_ApplyCastbarPagePreviewState(kind) == kind, kind .. " page preview did not activate")
+    Check(PublicPreview(W, "ApplyCastbarPagePreviewState")(kind) == kind, kind .. " page preview did not activate")
     Check(first.shown and first.MSUF_testMode and first.scripts.OnUpdate, kind .. " page preview does not animate")
     update()
     Check(first.shown, kind .. " page preview lost a texture/layout re-apply")
-    _G.MSUF_ApplyCastbarPagePreviewState(nil)
+    PublicPreview(W, "ApplyCastbarPagePreviewState")(nil)
     Check(not first.shown and not first.MSUF_testMode, kind .. " page preview was not restored")
 
     -- Test mode: saved switch, every slot animates, transient off keeps the key.
-    local setTest = _G["MSUF_Set" .. cap .. "CastbarTestMode"]
+    local setTest = PublicPreview(W, "Set" .. cap .. "CastbarTestMode")
     EditMode(true)
     setTest(true)
     Check(general[kind .. "CastbarTestMode"] == true, kind .. " test mode switch not saved")
@@ -301,13 +321,13 @@ for _, K in ipairs(KINDS) do
     W.ns.Castbars.Previews["Setup" .. cap .. "CastbarPreviewEditMode"]()
     Check(first.editHandlers == kind and second.editHandlers == kind, kind .. " Edit Mode setup missed a slot")
     first.point, second.point = nil, nil
-    Check(_G.MSUF_PositionCastbarPreviewUnit(kind .. "2") == true and first.point and second.point,
+    Check(PublicPreview(W, "PositionCastbarPreviewUnit")(kind .. "2") == true and first.point and second.point,
         kind .. " drag did not position every preview")
-    Check(_G.MSUF_PositionCastbarPreviewUnit(kind .. "x") == false, kind .. " drag accepted a foreign unit token")
+    Check(PublicPreview(W, "PositionCastbarPreviewUnit")(kind .. "x") == false, kind .. " drag accepted a foreign unit token")
 
     -- Hide-all clears every slot of both kinds.
     setTest(true)
-    _G.MSUF_HideAllCastbarPreviews()
+    PublicPreview(W, "HideAllCastbarPreviews")()
     for index = 1, K.slots do
         local frame = _G[preview:Name(index)]
         Check(not frame.shown and not frame.MSUF_testMode and frame.statusBar.MSUF_hideFillTexture == true,
@@ -319,21 +339,21 @@ for _, K in ipairs(KINDS) do
     if K.batch then
         EditMode(true)
         W.calls.HardSync = 0
-        _G.MSUF_BeginBossCastbarPreviewBatch()
+        PublicPreview(W, "BeginBossCastbarPreviewBatch")()
         update()
         update()
         Check(W.calls.HardSync == 0, "boss batch did not hold the refresh back")
-        _G.MSUF_EndBossCastbarPreviewBatch()
+        PublicPreview(W, "EndBossCastbarPreviewBatch")()
         Check(W.calls.HardSync == 2, "boss batch did not run exactly one refresh (2 shown slots)")
     end
 end
 
 -- 3. The arena kind follows the client slot count (3 on Mainline).
 local W3 = NewWorld(3)
-Check(W3.ns.Castbars.Pools.previews.arena.maxFrames == 3, "arena previews ignore MSUF_MAX_ARENA_FRAMES")
+Check(W3.ns.Castbars.Pools.previews.arena.maxFrames == 3, "arena previews ignore Client.MaxArenaOpponents")
 for index = 1, 5 do W3.unitFrames["arena" .. index] = W3.NewFrame("UF_arena" .. index) end
 EditMode(true)
-_G.MSUF_UpdateArenaCastbarPreview()
+PublicPreview(W3, "UpdateArenaCastbarPreview")()
 Check(_G.MSUF_ArenaCastbarPreview3 and not _G.MSUF_ArenaCastbarPreview4, "arena previews built past the slot count")
 
 -- 4. Test mode builds every slot itself: it runs in Edit Mode even while the
@@ -341,7 +361,7 @@ Check(_G.MSUF_ArenaCastbarPreview3 and not _G.MSUF_ArenaCastbarPreview4, "arena 
 for _, K in ipairs(KINDS) do
     local W = NewWorld(5)
     _G.MSUF_UnitEditModeActive = true
-    _G["MSUF_Set" .. K.cap .. "CastbarTestMode"](true)
+    PublicPreview(W, "Set" .. K.cap .. "CastbarTestMode")(true)
     local preview = W.ns.Castbars.Pools.previews[K.kind]
     for index = 1, K.slots do
         local frame = _G[preview:Name(index)]
