@@ -682,8 +682,9 @@ end
 
 local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     --- Pending edits reach the other sync members first; the imported
-    --- settings themselves stay in this profile (re-based below).
-    if ProfileSync then ProfileSync.Flush() end
+    --- settings themselves stay in this profile (re-based below). The Workbench
+    --- flushes before its providers write: a second flush would sync those writes.
+    if ProfileSync and not plan.syncFlushed then ProfileSync.Flush() end
     if plan.preserveIdentity then Variants.Restore() else PrepareProfileMutation() end
     local kind, payload = plan.kind, plan.payload
     --- Always keep the profile-table reference stable (important!).
@@ -1148,7 +1149,8 @@ MSUF.ProfileImportReview = {
     end,
     Commit = function(candidate, skipNativeLayout)
         return MSUF_ProfileIO_CommitImportToActiveProfile({ candidate = candidate, payload = candidate,
-            kind = "all", isSnapshot = true, snapshotKind = "all", preserveIdentity = true, skipNativeLayout = skipNativeLayout })
+            kind = "all", isSnapshot = true, snapshotKind = "all", preserveIdentity = true, syncFlushed = true,
+            skipNativeLayout = skipNativeLayout })
     end,
 }
 Parts.Bind1()

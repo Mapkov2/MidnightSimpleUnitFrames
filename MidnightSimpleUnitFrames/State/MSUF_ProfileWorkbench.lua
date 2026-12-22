@@ -270,6 +270,7 @@ local RestoreProviders
 -- and ApplySnapshot still rolls back the providers and core the apply may have half-written.
 local APPLY_TURN = { true }
 function W.Rollback(snapshot)
+    MSUF.ProfileSync.Flush()
     local restored, why = RestoreProviders(snapshot)
     if not restored then return false, why end
     local candidate = Fields.CopySnapshot(snapshot.core)
@@ -324,6 +325,8 @@ function W.ApplySnapshot(snapshot, label)
     local applyLayout = MSUF.Client.SupportsBlizzardEditMode and type(newLayout) == "table"
         and not Fields.Equal(oldLayout, newLayout)
     local function Apply()
+        -- Pending edits reach the sync members before a provider writes; the restored settings stay in this profile.
+        MSUF.ProfileSync.Flush()
         local restored, restoreWhy = RestoreProviders(candidate)
         if not restored then failure = restoreWhy return end
         local committed

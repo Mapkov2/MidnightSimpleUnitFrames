@@ -45,6 +45,22 @@ assert(W.CommitReview(review))
 assert(Suite.DB.suite.modules.objectives.width == oldWidth + 40)
 assert(core.History.Undo())
 assert(Suite.DB.suite.modules.objectives.width == oldWidth, "Suite provider participates in one shared undo")
+do
+    local S, active, profiles = core.ProfileSync, env.MSUF_ActiveProfile, env.MSUF_GlobalDB.profiles
+    profiles.Member = core.ProfileFields.CopySnapshot(profiles[active])
+    assert(Suite.Database.Create("Member", true))
+    assert(Suite.ProfileVariants.Register())
+    local member = Suite.Database.GetProfile("Member").suite.modules.objectives
+    assert(S.Replace({ { name = "Shared", members = { [active] = true, Member = true },
+        modules = { ["suite:objectives"] = true }, exclude = {} } }))
+    local point = assert(W.Snapshot())
+    Suite.DB.suite.modules.objectives.width = oldWidth + 50
+    assert(S.Flush() and member.width == oldWidth + 50, "a shared Suite edit did not sync")
+    assert(W.CommitReview(assert(W.ReviewSnapshot(point, "Shared review"))))
+    assert(S.Flush() and Suite.DB.suite.modules.objectives.width == oldWidth, "the reviewed Suite settings were not applied")
+    assert(member.width == oldWidth + 50, "reviewed Suite settings overwrote a synced profile")
+    assert(S.Replace({}))
+end
 local persisted, active = { accent = 1 }, "Default"
 local fake = {
     Database = {

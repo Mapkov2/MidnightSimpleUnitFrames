@@ -96,6 +96,40 @@ local restore = assert(W.Snapshot())
 restore.providers.test.color = 2
 assert(W.ApplySnapshot(restore, "Provider failure") == false)
 assert(external.color == 1, "failed provider is rolled back")
+-- A restored version belongs to the active profile; its sync members keep their shared provider settings.
+do
+    local S, active = mw.core.ProfileSync, mw.env.MSUF_ActiveProfile
+    local profiles = mw.env.MSUF_GlobalDB.profiles
+    profiles.Member = F.CopySnapshot(db)
+    local member = { color = 1 }
+    F.RegisterExternal("suiteModules", {
+        Resolve = function(name)
+            if name == "Member" then return { test = member } elseif name == active then return { test = external } end
+        end,
+        Owner = function() return "suite:test" end,
+    })
+    assert(S.Replace({ { name = "Shared", members = { [active] = true, Member = true },
+        modules = { unitframes = true, ["suite:test"] = true }, exclude = {} } }))
+    local function Member() return mw.core.ProfileNormalize.ResolveStoredProfile(profiles.Member).player.width end
+    local width = db.player.width
+    local saved, id = W.Checkpoint("Shared version")
+    assert(saved)
+    external = { color = 3 }
+    assert(S.Flush() and member.color == 3, "a shared provider edit did not sync")
+    db.player.width = width + 5
+    assert(W.Restore(id) and external.color == 1 and db.player.width == width, "the synced profile was not restored")
+    assert(member.color == 3, "a restored version overwrote the shared provider settings of a sync member")
+    assert(Member() == width + 5, "an edit made before the restore did not reach the sync member")
+    external = { color = 4 }
+    assert(S.Flush() and member.color == 4, "an edit after the restore did not sync")
+    local broken = assert(W.Snapshot())
+    broken.providers.test.color = 2
+    assert(W.ApplySnapshot(broken, "Provider failure") == false and external.color == 4)
+    assert(S.Flush() and member.color == 4, "a rolled back restore reached the sync member")
+    assert(S.Replace({}))
+    F.RegisterExternal("suiteModules", { Resolve = function() end })
+    profiles.Member = nil
+end
 for i = 1, 16 do assert(W.Checkpoint("Version " .. i)) end
 assert(#W.Points() <= 12, "history is bounded")
 -- The harness runs no OnUpdate: build the open bodies the page defers to later frames, as the client's next frames do.
