@@ -7,7 +7,7 @@ local mw = MW.Open(root, flavor, { page = "home", locale = locale, clientScriptB
     beforeOptions = function(world) assert(world.core.FinalizeLocale() == locale) end })
 local M, core = mw.M, mw.core
 local title = "Background opacity is set to 0%."
-local message = "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity under More options in the tint color picker."
+local message = "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."
 local checks = 0
 local function Check(ok, why)
     checks = checks + 1
@@ -36,7 +36,6 @@ Check(notice:IsShown(), "transparent profile hides warning")
 Check(entry._msuf2UXSummary and entry._msuf2UXSummary:GetText() == M.Tr(title), "collapsed header lacks warning")
 Check(g.classBarBgA == 0, "warning changed saved transparency")
 if locale ~= "enUS" and locale ~= "enGB" then Check(M.Tr(message) ~= message, "warning was not translated") end
-Check(M.Tr(message):find(M.Tr("More options"), 1, true), "warning omits the opacity control route")
 local sectionWidth = section._msuf2Width or 720
 Check(notice:GetWidth() <= sectionWidth - 24, "warning overflows section")
 local tint, reset
@@ -46,6 +45,8 @@ for _, control in ipairs(M.cache.opt_colors.searchWidgets) do
     if record and record.controlId:match("background%.reset%.to%.black$") then reset = control end
 end
 Check(tint and reset, "background controls missing")
+-- The picker shows a color's opacity in its short view, so the warning names no "More options".
+Check(tint._msuf2ColorHasOpacity == true and tint._msuf2GetColorOpacity() == 0, "warning omits the opacity control route")
 local function Visible(expected, why)
     Check(notice:IsShown() == expected, why)
     Check((entry._msuf2UXSummary ~= nil) == expected, why .. " (header)")

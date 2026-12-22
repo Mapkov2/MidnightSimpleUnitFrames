@@ -7960,7 +7960,7 @@ L["Mana tick width"] = "Mana-Tick-Breite"
 L["Mana tick glow"] = "Mana-Tick-Leuchten"
 
 L["Background opacity is set to 0%."] = "Die Hintergrunddeckkraft ist auf 0 % gesetzt."
-L["Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."] = "Die Hintergrunddeckkraft ist auf 0 % gesetzt.\nFarbänderungen sind unsichtbar. Erhöhe im Farbwähler für die Hintergrundtönung unter Weitere Optionen die Deckkraft."
+L["Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."] = "Die Hintergrunddeckkraft ist auf 0 % gesetzt.\nFarbänderungen sind unsichtbar. Erhöhe im Farbwähler für die Hintergrundtönung die Deckkraft."
 
 L["Druid Forms"] = "Druidenformen"
 L["Applies to the Class Resource in each form when that form has a Class Resource."] = "Gilt für die Klassenressource, sofern sie in der jeweiligen Form angezeigt wird."

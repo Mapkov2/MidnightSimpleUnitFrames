@@ -7788,7 +7788,7 @@ L["Mana tick width"] = "Largura do marcador de mana"
 L["Mana tick glow"] = "Brilho do marcador de mana"
 
 L["Background opacity is set to 0%."] = "A opacidade do fundo está definida como 0%."
-L["Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."] = "A opacidade do fundo está definida como 0%.\nAs alterações de cor ficam invisíveis. Aumente a opacidade em Mais opções no seletor de cor do fundo."
+L["Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."] = "A opacidade do fundo está definida como 0%.\nAs alterações de cor ficam invisíveis. Aumente a opacidade no seletor de cor do fundo."
 
 L["Druid Forms"] = "Formas de druida"
 L["Applies to the Class Resource in each form when that form has a Class Resource."] = "Aplica-se ao recurso de classe quando a forma o exibe."

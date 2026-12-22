@@ -7918,7 +7918,7 @@ L["Mana tick width"] = "法力标记宽度"
 L["Mana tick glow"] = "法力标记光晕"
 
 L["Background opacity is set to 0%."] = "背景不透明度已设为0%。"
-L["Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."] = "背景不透明度已设为0%。\n颜色变化将不可见。请在背景颜色选择器的更多选项中提高不透明度。"
+L["Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."] = "背景不透明度已设为0%。\n颜色变化将不可见。请在背景颜色选择器中提高不透明度。"
 
 L["Druid Forms"] = "德鲁伊形态"
 L["Applies to the Class Resource in each form when that form has a Class Resource."] = "仅在对应形态显示职业资源时生效。"

@@ -7755,7 +7755,7 @@ L["Mana tick width"] = "마나 틱 너비"
 L["Mana tick glow"] = "마나 틱 발광"
 
 L["Background opacity is set to 0%."] = "배경 불투명도가 0%로 설정되어 있습니다."
-L["Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."] = "배경 불투명도가 0%로 설정되어 있습니다.\n색상을 변경해도 보이지 않습니다. 배경 색상 선택기의 추가 옵션에서 불투명도를 높이세요."
+L["Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."] = "배경 불투명도가 0%로 설정되어 있습니다.\n색상을 변경해도 보이지 않습니다. 배경 색상 선택기에서 불투명도를 높이세요."
 
 L["Druid Forms"] = "드루이드 변신"
 L["Applies to the Class Resource in each form when that form has a Class Resource."] = "각 변신에서 직업 자원이 표시될 때 적용됩니다."

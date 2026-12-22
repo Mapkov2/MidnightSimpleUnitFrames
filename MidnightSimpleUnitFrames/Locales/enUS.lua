@@ -5499,7 +5499,7 @@ L["Mana tick width"] = "Mana tick width"
 L["Mana tick glow"] = "Mana tick glow"
 
 L["Background opacity is set to 0%."] = "Background opacity is set to 0%."
-L["Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."] = "Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."
+L["Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."] = "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."
 
 L["Druid Forms"] = "Druid Forms"
 L["Applies to the Class Resource in each form when that form has a Class Resource."] = "Applies to the Class Resource in each form when that form has a Class Resource."

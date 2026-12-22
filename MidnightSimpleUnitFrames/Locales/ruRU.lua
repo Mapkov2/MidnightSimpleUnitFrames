@@ -7782,7 +7782,7 @@ L["Mana tick width"] = "Ширина отметки маны"
 L["Mana tick glow"] = "Свечение отметки маны"
 
 L["Background opacity is set to 0%."] = "Непрозрачность фона установлена на 0%."
-L["Background opacity is set to 0%.\nColor changes are invisible. Increase Opacity under More Options in the tint color picker."] = "Непрозрачность фона установлена на 0%.\nИзменения цвета не видны. Увеличьте непрозрачность в разделе «Больше настроек» окна выбора цвета фона."
+L["Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker."] = "Непрозрачность фона установлена на 0%.\nИзменения цвета не видны. Увеличьте непрозрачность в окне выбора цвета фона."
 
 L["Druid Forms"] = "Облики друида"
 L["Applies to the Class Resource in each form when that form has a Class Resource."] = "Применяется, когда в этом облике отображается ресурс класса."
