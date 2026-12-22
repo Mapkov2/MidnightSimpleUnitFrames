@@ -27,6 +27,34 @@ local function Fresh()
     mw:RunTimers()
 end
 
+-- The mouseover highlight keeps its own copy of its settings: Undo, Redo and the page reset refresh it like an edit does.
+do
+    local drawn
+    local public = core.PublicGlobals
+    local Refresh = public.MSUF_RefreshMouseoverHighlight
+    public.MSUF_RefreshMouseoverHighlight = function(...)
+        drawn = tostring(General().highlightEnabled) .. General().highlightThickness
+        return Refresh(...)
+    end
+    local function Drawn(what, enabled)
+        assert(General().highlightEnabled == enabled, what .. " missed the mouseover switch")
+        assert(drawn == tostring(enabled) .. General().highlightThickness, what .. " left the old mouseover highlight")
+    end
+    local factory = M.DeepCopy(env.MSUF_DB)
+    core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
+    Fresh()
+    Set("highlightEnabled", false, { preview = false, applyAll = false, mouseoverHighlight = true })
+    Drawn("The switch", false)
+    Step("Undo")
+    Drawn("Undo", true)
+    Step("Redo")
+    Drawn("Redo", false)
+    drawn = nil
+    assert(M.ResetPageToDefaults("opt_misc"), "the page reset was refused")
+    mw:RunTimers()
+    Drawn("The page reset", true)
+end
+
 -- The module switch and the place of the minimap button are written outside history: no step takes them along.
 do
     local switch

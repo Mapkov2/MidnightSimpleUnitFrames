@@ -1228,8 +1228,17 @@ if MSUF.TooltipSpellIDs then
     SETTER_ONLY_SETTINGS.tooltipShowAuraCasterNames = { apply = MSUF.TooltipSpellIDs.ApplyCasterNames }
 end
 local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
-local function BarHistoryFlag(key)
+-- Settings of general whose readers keep their own copy: [key] = the apply flag their own edit requests.
+local GENERAL_HISTORY_FLAGS = {}
+for flag, keys in pairs({
+    mouseoverHighlight = "highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor",
+}) do
+    for key in keys:gmatch("%S+") do GENERAL_HISTORY_FLAGS[key] = flag end
+end
+local function BarHistoryFlag(key, scope)
     if type(key) ~= "string" then return end
+    local own = scope == "general" and GENERAL_HISTORY_FLAGS[key]
+    if own then return own end
     if key == "aggroOutlineMode" then return "aggroBorder" end
     if key == "healthTenths" then return "healthDivisions" end
     local lower = key:lower()
@@ -1249,7 +1258,7 @@ local function CaptureRuntimeSettings(db, values)
         if type(config) == "table" then
             local fields
             for key, value in pairs(config) do
-                if BarHistoryFlag(key) then
+                if BarHistoryFlag(key, scope) then
                     fields = fields or {}
                     fields[key] = type(value) == "table" and DeepCopy(value) or value
                 end
@@ -1270,7 +1279,7 @@ local function ResyncRuntimeSettings(db, before)
     local changed, divisions = false, nil
     local function Compare(scope, fields, other)
         for key, value in pairs(fields) do
-            local flag = BarHistoryFlag(key)
+            local flag = BarHistoryFlag(key, scope)
             if flag and not DeepEqual(value, other and other[key]) then
                 if flag == "healthDivisions" then
                     divisions = divisions and divisions ~= scope and "*" or scope
