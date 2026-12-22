@@ -795,6 +795,16 @@ local function ScrollToSearchAnchor(pageKey, query, fallback, preferredAnchor, e
     if not SearchCombatLocked() and C_Timer and C_Timer.After then C_Timer.After(0.05, finish) end
     return true
 end
+-- The Fonts page shows one text style at a time: All frames, the nameplates, one frame or one group.
+local function SearchRouteFontScope(route, value)
+    route = type(route) == "table" and route or {}
+    local GP = M.GlobalPage
+    local scope = value == "all frames" and "shared" or GP.NormalizeScopeKey(value)
+    if scope == "shared" or scope == "nameplates" or GP.IsFrameScope(scope) then
+        SearchRouteSetGeneral(route, "_fontScopeKey", scope)
+    end
+    return route
+end
 -- Deep links (changelog highlights) pass an explicit accordion route and skip
 -- the query heuristics, so an exact target whose prepareKind selects a
 -- structurally rebuilt Aura workspace must inject its selector state into the
@@ -817,12 +827,7 @@ local function SearchRouteExactView(route, pageKey, exactTarget)
         if pageKey == "opt_fonts" and value == "nameplates" then SearchRouteSetGeneral(route, "_fontScopeKey", value) end
         return route
     elseif kind == "editorScope" and pageKey == "opt_fonts" then
-        route = type(route) == "table" and route or {}
-        local scope = value == "all frames" and "shared" or value
-        if scope == "shared" or scope == "target" or scope == "nameplates" then
-            SearchRouteSetGeneral(route, "_fontScopeKey", scope)
-        end
-        return route
+        return SearchRouteFontScope(route, value)
     end
 end
 
@@ -888,13 +893,7 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
     route = route or SearchRouteForTarget(pageKey, query, routingFallback)
     route = SearchRouteApplyExactPrepare(route, pageKey, exactTarget)
     local editorScope = exactTarget and exactTarget.editorScope
-    if pageKey == "opt_fonts" and editorScope then
-        local scope = editorScope == "all frames" and "shared" or editorScope
-        if scope == "shared" or scope == "target" or scope == "nameplates" then
-            route = route or {}
-            SearchRouteSetGeneral(route, "_fontScopeKey", scope)
-        end
-    end
+    if pageKey == "opt_fonts" and editorScope then route = SearchRouteFontScope(route, editorScope) end
     local sectionId = exactTarget and exactTarget.sectionId
     if (not sectionId or sectionId == "") and exactTarget then
         sectionId = ExtractExpandedSectionId(exactTarget.controlId)

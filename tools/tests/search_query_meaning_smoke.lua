@@ -407,6 +407,19 @@ Check(below and M.Search.StaticIndex.TargetField(below, "settingKey") == "player
     and below.answer == below.label .. "  >  " .. M.Tr("Off"), "missing placement instruction")
 local plainEmbed = api.SearchPages("player.embedPowerBarIntoHealth")[1]
 Check(plainEmbed and plainEmbed.answer ~= below.answer, "placement hint leaked onto a generic query")
+-- A result about one frame or group opens the Fonts page on that text style, with the row that replaced the hidden switch.
+for _, item in ipairs({ { "shorten raid names", "gf_raid" }, { "shorten party names", "gf_party" }, { "raid name format", "gf_raid" },
+    { "player shorten names", "player" } }) do
+    M.SelectPage("home")
+    M.GetGeneralDB()._fontScopeKey = nil
+    local hit = Sliced(item[1])[1]
+    local opened = api.OpenSearchTarget(hit.key, item[1], hit.label, nil, hit.route, hit.exactTarget)
+    Drain()
+    Check(opened and M.activeKey == "opt_fonts" and M.GlobalPage.CurrentFontScope() == item[2],
+        item[1] .. " opened " .. tostring(M.activeKey) .. " on " .. tostring(M.GlobalPage.CurrentFontScope()))
+    local record, widget = M.RuntimeControlCatalog.ResolveExactTarget("opt_fonts", { controlId = hit.exactTarget.controlId })
+    Check(record and (record.anchor or widget):IsVisible(), item[1] .. " points at a hidden control")
+end
 if #failures > 0 then
     error(table.concat(failures, "\n"))
 end

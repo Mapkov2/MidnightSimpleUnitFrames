@@ -431,7 +431,8 @@ local function FontNameControls(ctx, parent, label, noticeFallbackY, names, setE
     local legacy = Schema.Build(ctx, parent, {
         { "flowToggle", "name_shortening.enabled", nil, { label },
             get = names.Enabled, customSetReason = "Updates per-scope font overrides and their matching legacy alias fields.",
-                set = setEnabled, meta = Meta("name_shortening.enabled"), domain = "global" },
+                -- A search result of the hidden switch points at the format row that replaced it.
+                set = setEnabled, meta = Meta("name_shortening.enabled", nil, { anchor = format }), domain = "global" },
     }, ROW_OPTIONS)["name_shortening.enabled"]
     W.SetControlShown(legacy, false)
     parent._msuf2CursorY = beforeLegacy
