@@ -95,7 +95,8 @@ local function MarkPowerTextDirty(frame)
 end
 
 local function DirtyTextFrameState(frame)
-  if not frame or not DirtyTextFrameVisible(frame) then return false end
+  -- A frame hidden since the event still owes its last text to the extra health bar that copies it.
+  if not frame or not (DirtyTextFrameVisible(frame) or frame._msufHealthTextMirror) then return false end
   local attached = UF.attachedFrames
   if type(attached) == "table" and attached[frame] ~= true then return false end
   local active = frame._msufActiveElements

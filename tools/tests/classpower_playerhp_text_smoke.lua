@@ -19,7 +19,7 @@ local function Shown(value)
 end
 local NATIVE_SECRETS = flavor == "Mainline" or flavor == "Forever"
 local MAXIMUM, health, absorb, secretMaximum, secretHealth = 100000, 60000, 0, false, NATIVE_SECRETS
-local h = Harness.New(root, flavor, { beforeBoot = function(h)
+local function InstallClient(h)
     MenuWorld.InstallNativeUnitInputs(h.world)
     local env = h.env
     env.MAX_BOSS_FRAMES = 5
@@ -41,7 +41,8 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.UnitHealthMissing = function() return secretHealth and Secret("number", MAXIMUM - health) or (MAXIMUM - health) end
     env.UnitHealthPercent = function() return secretHealth and Secret("number", health / MAXIMUM * 100) or (health / MAXIMUM * 100) end
     env.UnitGetTotalAbsorbs = function() return absorb end
-end })
+end
+local h = Harness.New(root, flavor, { beforeBoot = InstallClient })
 local db = h.UF.Config.GetDB()
 local bars = db.bars
 bars.playerHPBarEnabled = true
@@ -63,17 +64,23 @@ local function Drain()
         end
     end
 end
+local function Hide(frame) -- the stub runs no OnHide
+    frame:Hide()
+    local onHide = frame:GetScript("OnHide")
+    if onHide then onHide(frame) end
+end
 local function Apply()
     ApplyClassPower({ playerHP = true })
     h:RunTimers()
     h:RunDeferred()
     Drain()
 end
-local function Same(label)
-    local wanted, copy = Text(player.hpTextRight), Text(PHP.right)
+local function Same(label, source, bar)
+    source, bar = source or player.hpTextRight, bar or PHP.right
+    local wanted, copy = Text(source), Text(bar)
     assert(copy == wanted, label .. ": the player frame says '" .. wanted .. "', the extra bar '" .. copy .. "'")
-    local r, g, b = player.hpTextRight:GetTextColor()
-    local copyR, copyG, copyB = PHP.right:GetTextColor()
+    local r, g, b = source:GetTextColor()
+    local copyR, copyG, copyB = bar:GetTextColor()
     assert(copyR == r and copyG == g and copyB == b, ("%s: the player text is %.2f/%.2f/%.2f, the extra bar's %.2f/%.2f/%.2f")
         :format(label, r, g, b, copyR, copyG, copyB))
     return wanted
@@ -91,18 +98,38 @@ h.core.Require("MSUF_UpdateAllFonts", "classpower_playerhp_text_smoke")()
 h:RunDeferred()
 Same("new font")
 
--- A hidden player frame writes no text: the independent bar shows the current health itself until the frame is back.
+-- The independent bar stays on the screen while the player frame is hidden: current health, still in the player text's look.
 bars.playerHPBarIndependentVisibility = true
 Apply()
-player:Hide()
-player:GetScript("OnHide")(player)
+local function Hidden(label, wanted)
+    assert(PHP.frame:IsVisible() and not player:IsVisible(), label .. ": the bar has to be alone on the screen")
+    local text = Text(PHP.right)
+    assert(text:find(wanted, 1, true), label .. ": the extra bar says '" .. text .. "' instead of '" .. wanted .. "'")
+    Same(label)
+end
+health = 90000
+Fire("UNIT_HEALTH")
+Hide(player)
+Drain()
+Hidden("player frame hidden right after a health event", "90000 - 90.0%")
 for _, value in ipairs({ 30000, 60000 }) do
     health = value
     Fire("UNIT_HEALTH")
-    Drain()
-    assert(PHP.frame:IsVisible() and Text(PHP.right):find(value, 1, true),
-        "hidden player frame, health " .. value .. ": the extra bar says '" .. Text(PHP.right) .. "'")
+    Hidden("health " .. value .. " with a hidden player frame", ("%d - %.1f%%"):format(value, value / 1000))
 end
+h.core.Require("MSUF_UpdateAllFonts", "classpower_playerhp_text_smoke")()
+h:RunDeferred()
+Hidden("new font with a hidden player frame", "60000 - 60.0%")
+db.player.textRight = "CURRENTABSORB"
+h.UF.Config.Refresh()
+assert(h.UF.Apply("player")) -- shows the frame
+Hide(player)
+health, absorb = 70000, 5000
+Fire("UNIT_HEALTH")
+Hidden("shield with a hidden player frame", "5000")
+db.player.textRight, absorb = "CURPERCENT", 0
+h.UF.Config.Refresh()
+assert(h.UF.Apply("player"))
 player:Show()
 player:GetScript("OnShow")(player)
 Same("player frame shown again")
@@ -155,6 +182,32 @@ h.UF.Config.Refresh()
 assert(h.UF.Apply("player"))
 Drain()
 
+-- A login while the player frame's load condition hides it.
+local function LoginWithHiddenPlayer()
+    health, absorb, secretMaximum, secretHealth = 60000, 0, false, NATIVE_SECRETS
+    local login = Harness.New(root, flavor, { beforeBoot = function(world)
+        InstallClient(world)
+        -- The client resolves a state driver at registration; out of combat this condition's own rule comes first.
+        world.env.RegisterStateDriver = function(frame, state, rules)
+            if state == "visibility" and rules:find("^%[nocombat%] hide") then Hide(frame) end
+        end
+    end })
+    local saved = login.UF.Config.GetDB()
+    saved.bars.playerHPBarEnabled, saved.bars.playerHPBarIndependentVisibility = true, true
+    saved.general.colorHealthTextByHealth, saved.player.healthTextDecimals = "CLASS", true
+    saved.player.loadCondHideOutOfCombat = true
+    login.UF.Config.Refresh()
+    assert(login.core.UF.Factory.SpawnAll())
+    login:Event("PLAYER_ENTERING_WORLD")
+    login:RunDeferred()
+    local bar, frame = login.core.UF.PlayerHP.State, login.UF.frames.player
+    bar.frame:GetScript("OnShow")(bar.frame)
+    local label = "login with a hidden player frame"
+    assert(bar.frame:IsVisible() and not frame:IsVisible(), label .. ": the bar has to be alone on the screen")
+    assert(Same(label, frame.hpTextRight, bar.right) == "60000 - 60.0%", label .. ": the player text itself is wrong")
+    assert(#login.eventErrors == 0, login.eventErrors[1])
+end
+
 -- Neither the bar's own text nor a hidden bar takes the player text.
 local function Finish()
     bars.playerHPBarUsePlayerText, bars.playerHPBarTextRight = false, "NONE"
@@ -169,6 +222,7 @@ local function Finish()
     Apply()
     assert(player._msufHealthTextMirror == nil, "a hidden bar still copies")
     assert(#h.eventErrors == 0, h.eventErrors[1])
+    LoginWithHiddenPlayer()
     print("PASS classpower_playerhp_text_smoke " .. flavor)
 end
 if not NATIVE_SECRETS then return Finish() end
