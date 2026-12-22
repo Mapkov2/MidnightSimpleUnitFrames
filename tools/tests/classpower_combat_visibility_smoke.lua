@@ -1038,7 +1038,7 @@ print("PASS Ironfur visibility after Edit Mode")
 -- at the original haste rebuilds the formatter divisor and last-GCD warning.
 do
     local function noop() end
-    local haste, spec, buttons, frames, timers = 0, 1, {}, {}, {}
+    local haste, spec, sealed, buttons, frames, timers = 0, 1, false, {}, {}, {}
     local function Widget()
         local w = { events = {} }
         local mt = { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end }
@@ -1052,7 +1052,7 @@ do
         function w:GetStatusBarTexture() return Widget() end
         function w:SetDurationText(_, options) self.options = options end
         function w:GetFrameLevel() return 1 end
-        function w:CanBeAccessedInContext() return true end
+        function w:CanBeAccessedInContext() return not sealed end
         return setmetatable(w, mt)
     end
     local env = setmetatable({
@@ -1122,6 +1122,12 @@ do
     haste = 20 FireHaste()
     spec = 1 extras.Refresh()
     CheckGCD(1.25, "arcane spec return at 20% haste")
+    -- A sealed button takes no new style, but its text and warning still follow the next haste event.
+    bars.showArcaneWindow = false extras.Refresh()
+    haste, sealed = 50, true
+    bars.showArcaneWindow = true extras.Refresh()
+    FireHaste()
+    CheckGCD(1.00, "arcane haste event after switching the window on with sealed aura buttons")
 end
 print("PASS Arcane window rebuilds formatter and warning after haste round trip")
 

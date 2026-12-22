@@ -486,13 +486,13 @@ local function BindPlayerText(playerFrame)
     PHP._textSource = playerFrame
 end
 
-local function PlayerTextFollows()
+--- The player frame if its health text is the one to show, and whether that frame is hidden and skips its own events.
+local function PlayerTextSource()
     local source = PHP._textSource
-    if not source then return false end
-    local uf = MSUF.UF
-    if uf and uf.FrameVisibleForEvent and not uf.FrameVisibleForEvent(source) then return false end
+    if not source then return end
     local active, rt = source._msufActiveElements, source._msufTextRuntime
-    return active and active.HealthText == true and rt and (rt.healthSlotCount or 0) > 0
+    if not (active and active.HealthText == true and rt and (rt.healthSlotCount or 0) > 0) then return end
+    return source, not MSUF.UF.FrameVisibleForEvent(source)
 end
 
 local function ApplyFont()
@@ -1041,8 +1041,8 @@ end
 
 local function UpdateText(hp, maxHP, event)
     if not PHP.left then return end
-    local follows = PlayerTextFollows()
-    if follows and event == "UNIT_HEALTH" then return end
+    local source, hidden = PlayerTextSource()
+    if source and event == "UNIT_HEALTH" and not hidden then return end
     local b = _cpDB.bars or {}
     if not TextEnabled(b) then
         SetText(PHP.left, "")
@@ -1050,11 +1050,12 @@ local function UpdateText(hp, maxHP, event)
         SetText(PHP.right, "")
         return
     end
-    if follows then
-        CopyPlayerTextSlots(PHP._textSource)
+    if source then
+        -- A hidden player frame's text is written from here; its painter then calls the bound copy itself.
+        if hidden then MSUF.UF.elements.HealthText.Update(source, event, "player", hp, maxHP)
+        else CopyPlayerTextSlots(source) end
         return
     end
-    -- The bar's own text. It also stands in while the player frame is hidden or off: that frame's text no longer changes.
     local hpSecret = IsSecretValue(hp) == true
     local maxSecret = IsSecretValue(maxHP) == true
 
