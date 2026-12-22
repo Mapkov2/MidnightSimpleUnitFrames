@@ -417,7 +417,7 @@ local function ReadTextConfig(unit, kind)
         cooldownSize = ReadLaneTextNumber(shared, layout, kind, "cooldownTextSize", 14, 6, 40),
         cooldownX = ReadLaneTextNumber(shared, layout, kind, "cooldownTextOffsetX", 0, -2000, 2000),
         cooldownY = ReadLaneTextNumber(shared, layout, kind, "cooldownTextOffsetY", 0, -2000, 2000),
-        cooldownDecimalSeconds = ReadLaneTextNumber(shared, layout, kind, "cooldownDecimalSeconds", 3, 0, 30),
+        cooldownDecimalSeconds = ReadLaneTextNumber(shared, ls, kind, "cooldownDecimalSeconds", 3, 0, 30),
         showDurationBar = ReadLaneTextBool(shared, ls, kind, "showDurationBar", false),
         durationBarHeight = ReadLaneTextNumber(shared, layout, kind, "durationBarHeight", 2, 1, 16),
         durationBarDisplay = ReadLaneTextString(shared, ls, kind, "durationBarDisplay", "BAR_ONLY") == "OVERLAY" and "OVERLAY" or "BAR_ONLY",

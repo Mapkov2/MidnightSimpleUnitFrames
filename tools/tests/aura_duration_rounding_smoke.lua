@@ -32,6 +32,31 @@ local home = RoundingRow("all frames", "Cooldown text")
 assert(not RoundingRow("all frames", "Auras"), "rounding duplicated in the general aura settings")
 local player = RoundingRow("player", "Debuffs")
 local party = RoundingRow("party", "Buffs")
+-- Edit Mode's sample shows tenths from the saved limit the aura on the frame reads.
+do
+    local frame, frames = env.CreateFrame("Frame", nil, env.UIParent), A3._runtimeFrames
+    local edit, auras = w.core.PublicGlobals.MSUF_EditState, A3.EnsureDB()
+    frame:SetSize(250, 40)
+    A3._runtimeFrames = { target = frame }
+    local active, shown = edit.active, auras.showTarget
+    edit.active, auras.showTarget = true, true
+    w.core.ExportPublic("MSUF_UnitPreviewActive", true)
+    for _, limit in ipairs({ 10, 0, 3 }) do
+        for _, kind in ipairs({ "buff", "debuff" }) do
+            A3.MenuModel.WriteLaneStyleNumber("target", kind, "cooldownDecimalSeconds", limit, 0, 30)
+        end
+        A3.BumpRuntimeConfig()
+        A3.EditMode.RefreshUnit("target")
+        for _, kind in ipairs({ "buff", "debuff" }) do
+            local sample = A3.EditMode.groups.target[kind]._msufA3AnimationTextConfig.cooldownDecimalSeconds
+            assert(A3.ResolveUnitFrameConfig("target").lanes[kind].cooldownDecimalSeconds == limit and sample == limit,
+                kind .. " sample in Edit Mode shows tenths below " .. tostring(sample) .. ", not " .. limit)
+        end
+    end
+    w.core.ExportPublic("MSUF_UnitPreviewActive", false)
+    A3.EditMode.HideUnit("target")
+    edit.active, auras.showTarget, A3._runtimeFrames = active, shown, frames
+end
 if client ~= "Mainline" and client ~= "Forever" then
     assert(not home and not player and not party and not A3.RoundUpDurationText)
     print("aura_duration_rounding_smoke " .. client .. " passed")
