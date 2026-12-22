@@ -93,10 +93,12 @@ local function AddSections(owner, names, spec, extra)
             local tab = owner.tab
             local label = extra and extra[name] or spec.labels and spec.labels[name] or name
             local section = { name = name, label = name == "Rows and place" and "Rows and growth" or label,
-                open = open or nil, caption = caption,
                 home = owner.home, tab = tab, style = spec.styles and spec.styles[name],
-                switch = tab and tab.switches and tab.switches[name] or spec.switches and spec.switches[name],
                 id = owner.home.key .. "/" .. (tab and tab.label or "") .. "/" .. name }
+            -- An open section has no caption. Keep the optional fields out of the common table allocation.
+            if open then section.open = true elseif caption then section.caption = caption end
+            local switch = tab and tab.switches and tab.switches[name] or spec.switches and spec.switches[name]
+            if switch ~= nil then section.switch = switch end
             local byName = owner.byName
             if spec.parents and spec.parents[name] then section.parent = byName[spec.parents[name]]
             elseif name == "Blacklist" then section.parent = byName["Never show"]
