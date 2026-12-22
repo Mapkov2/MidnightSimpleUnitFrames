@@ -1692,9 +1692,13 @@ local function ApplyDriverBackendState(unit)
     local enabled = IsCastbarEnabledForUnit(unit)
     local frame = GetExistingDriverFrame(unit)
     if enabled then
+        local wasRegistered = frame and frame._msufDriverEventsRegistered == true
         frame = frame or EnsureDriverUnit(unit)
         if frame then
             SetDriverEventsRegistered(frame, unit, true)
+            if not wasRegistered then
+                RefreshTargetFocusChanged(frame)
+            end
         end
         return frame
     end

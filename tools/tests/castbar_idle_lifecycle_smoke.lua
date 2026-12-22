@@ -157,6 +157,26 @@ local function Run(flavor)
         focusKick.FocusKick_PlayInterruptFeedback = origFeedback
     end
 
+    -- Re-enabling a target or focus castbar mid-cast must immediately reseed
+    -- the in-progress cast without waiting for a new START, and repeated applies must not restart it.
+    do
+        local target = assert(cb.Frames.Get("target"))
+        world:StartCast("target", "Portal", 10, 710)
+        cb.Backend.Set("target", "HIDE")
+        cb.Driver.CastbarDriver_ApplyBackendState("target")
+        assert(not target:IsShown() and target.MSUF_castActive ~= true, "disabled target bar stayed active")
+        cb.Backend.Set("target", "MSUF")
+        cb.Driver.CastbarDriver_ApplyBackendState("target")
+        assert(target:IsShown() and target.MSUF_castActive == true,
+            "re-enabling target castbar mid-cast missed the cast already in progress")
+        local tokenBefore = target._msufCastToken
+        cb.Driver.CastbarDriver_ApplyBackendState("target")
+        assert(target._msufCastToken == tokenBefore and target:IsShown(),
+            "repeated ApplyDriverBackendState restarted an already-running target castbar")
+        world.casting.target = nil
+        world:Fire(target, "UNIT_SPELLCAST_STOP", world:Payload("UNIT_SPELLCAST_STOP", "target", 710))
+    end
+
     print("PASS castbar idle lifecycle: " .. flavor)
 end
 
