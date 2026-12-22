@@ -263,9 +263,6 @@ local function RunStatusbarMediaRefresh()
     local updateCastbars = core and (core.UpdateCastbarTextures_Immediate or core.UpdateCastbarTextures)
     if type(updateCastbars) == "function" then updateCastbars() end
 
-    local refreshClassPower = Optional("MSUF_ClassPower_RefreshTextures")
-    if refreshClassPower then refreshClassPower() end
-
 end
 
 local function RunStatusIconMediaRefresh()

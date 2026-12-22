@@ -1267,19 +1267,6 @@ function Refresh.ApplyAltMana(playerFrame, amEnabled, inEditMode)
     end
 end
 
---- Texture refresh for every visible surface (settings apply and the live
---- bar-texture hook share it).
-function Refresh.VisibleTextures()
-    if CP.visible then
-        CP_RefreshTexture()
-        CP.outputs.Style()
-    end
-    if AM.visible then AM_RefreshTexture() end
-    if PHP.visible then
-        CP.PlayerHP.RefreshTextures(GetPlayerFrame())
-    end
-end
-
 local CP_SetStructuralEventsBound = CP_Noop
 local CP_ShouldUseFrequentPowerEvents
 local function ClassPowerUnit()
@@ -1893,14 +1880,6 @@ CP.PlayerHPRefreshTextures = function()
     end
 end
 
---- Refresh bar textures (call after texture change in settings)
-CP.RefreshTexturesPublic = function()
-    CPConfig.RefreshConfig()
-    Refresh.VisibleTextures()
-    if CP.resourceExtras then CP.resourceExtras.Refresh() end
-end
-ExportPublic("MSUF_ClassPower_RefreshTextures", CP.RefreshTexturesPublic)
-
 CP.RefreshLayoutCurrent = function(refreshScale)
     local playerFrame = GetPlayerFrame()
     if not playerFrame then
@@ -2028,6 +2007,8 @@ CP.RefreshVisualsPublic = function()
     end
     if CP.resourceExtras then CP.resourceExtras.Refresh() end
 end
+--- The shared bar texture changed (Runtime/MSUF_TextureRuntime.lua).
+ExportPublic("MSUF_ClassPower_RefreshTextures", CP.RefreshVisualsPublic)
 
 CP.ApplyRoundedSurfacePublic = function(masterEnabled)
     local rounded = MSUF and MSUF.RoundedSurface
