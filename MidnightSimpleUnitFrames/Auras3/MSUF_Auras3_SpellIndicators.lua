@@ -415,6 +415,7 @@ end
 --- RetireNativeLane), so a later apply of the same slots takes it back instead
 --- of building another one; `discard` drops it (a forced recreate).
 local function RetireSlotRoot(root, key, container, parentFrame, discard)
+    Runtime.RetireMissing(parentFrame, container)
     Runtime.ReleaseContainerEffects(container, parentFrame)
     D().RetireContainer(root, key, container, parentFrame, discard)
 end

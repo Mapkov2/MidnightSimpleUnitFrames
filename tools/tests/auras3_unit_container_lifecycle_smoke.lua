@@ -1,5 +1,6 @@
--- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after Edit
--- Mode. Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
+-- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after
+-- Edit Mode and the reminder icons of a changed container.
+-- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 
@@ -11,6 +12,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         if addon ~= "MidnightSimpleUnitFrames_Options" then return loadGraph(self, addon, ...) end
     end
     h.env.C_AddOns.IsAddOnLoaded = function() return true end
+    h.env.INVSLOT_MAINHAND, h.env.INVSLOT_OFFHAND = 16, 17
     h.env.UnitCanAssist = function(_, unit) return unit ~= "target" end
     local M = h.widgets.Methods
     local function Noop() end
@@ -89,4 +91,65 @@ do
     assert(player._msufA3EditModeAlpha == nil and focus._msufA3EditModeAlpha == nil, "the restore never finished")
 end
 
+-- Buff Reminder placeholders are siblings of their container on the unit frame. An edit that builds another
+-- container takes the placeholders of the entries it drops with it and leaves the others; the edit back reuses the
+-- parked container and shows its own again.
+do
+    local player, enchantReads = Frame("player"), 0
+    h.env.C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function() enchantReads = enchantReads + 1 end }
+    local item = Model.CustomContainer("player", 1, true)
+    item.enabled, item.spellIDs, item.placed.reminderEnabled = true, {}, true
+    for _, id in ipairs({ 1459, 21562, 6673 }) do Model.AddCustomContainerSpell("player", 1, id, true) end
+    item.reminderEnchantMainHand, item.reminderEnchantOffHand = true, true
+    Enable(player)
+    local function Shown(expected, when)
+        local shown = {}
+        for key, placeholder in pairs(player._msufA3SpellIndicatorMissingFrames) do
+            if placeholder:IsShown() then shown[#shown + 1] = key:match("[^_]+$") end
+        end
+        table.sort(shown)
+        shown = table.concat(shown, " ")
+        assert(shown == expected, ("reminder icons %s: %s, expected %s"):format(when, shown, expected))
+    end
+    local function Apply()
+        Model.Apply("player", "TEST")
+        Drain()
+    end
+    -- One weapon read per enchant on screen, from one listening frame; none of either without an enchant.
+    local function Enchants(count, when)
+        enchantReads = 0
+        h:Event("WEAPON_ENCHANT_CHANGED")
+        local listening = 0
+        for _, frame in ipairs(h.widgets.frames) do
+            local handler = next(frame.events) and frame.scripts.OnEvent
+            if handler and debug.getinfo(handler, "S").source:find("SpellIndicators_Reminders", 1, true) then listening = listening + 1 end
+        end
+        assert(enchantReads == count and listening == math.min(count, 1), ("enchant reminders %s: %d weapon reads, %d listeners, expected %d"):format(
+            when, enchantReads, listening, count))
+    end
+    Shown("1459 21562 6673 mainHand offHand", "at the start")
+    local first = player.Auras.SpellIndicators
+    Enchants(2, "at the start")
+    Model.RemoveCustomContainerSpell("player", 1, 6673)
+    Apply()
+    Shown("1459 21562 mainHand offHand", "after removing a spell")
+    item.reminderEnchantOffHand = false
+    Apply()
+    Shown("1459 21562 mainHand", "after one enchant is off")
+    Enchants(1, "after one enchant is off")
+    item.reminderEnchantMainHand = false
+    Apply()
+    Shown("1459 21562", "after both enchants are off")
+    Enchants(0, "after both enchants are off")
+    item.reminderEnchantMainHand = true
+    Apply()
+    Shown("1459 21562 mainHand", "after one enchant is on again")
+    Enchants(1, "after one enchant is on again")
+    Model.AddCustomContainerSpell("player", 1, 6673, true)
+    item.reminderEnchantOffHand = true
+    Apply()
+    assert(player.Auras.SpellIndicators == first, "the first container was not taken back")
+    Shown("1459 21562 6673 mainHand offHand", "after the edits are undone")
+    Enchants(2, "after the edits are undone")
+end
 print("auras3_unit_container_lifecycle_smoke " .. flavor .. ": OK")

@@ -623,6 +623,19 @@ function Runtime.SyncReminderCastButtons(parentFrame, slotRoot, container)
     return false
 end
 
+--- Hides the reminder placeholders of one container. They are siblings of the
+--- container on the UnitFrame, so hiding it alone leaves them on screen.
+function Runtime.RetireMissing(parentFrame, ownerContainer)
+    local missing = parentFrame and parentFrame._msufA3SpellIndicatorMissingFrames
+    if not (missing and ownerContainer) then return end
+    for _, frame in pairs(missing) do
+        if frame._msufA3MissingOwnerContainer == ownerContainer then
+            ForgetReminderEnchantPlaceholder(frame)
+            frame:Hide()
+        end
+    end
+end
+
 --- Retire every addon-owned surface belonging to one Spell Indicator root:
 --- the reminder placeholders (keyed by their owning container) and the
 --- click-to-cast buttons (keyed by root). A3.Runtime.NativeApply.HideLane alone cannot reach
@@ -634,15 +647,7 @@ end
 --- caller has to re-run this after PLAYER_REGEN_ENABLED.
 function Runtime.RetireRoot(parentFrame, rootKey, ownerContainer)
     if not parentFrame then return false end
-    local missing = parentFrame._msufA3SpellIndicatorMissingFrames
-    if missing and ownerContainer then
-        for _, frame in pairs(missing) do
-            if frame._msufA3MissingOwnerContainer == ownerContainer then
-                ForgetReminderEnchantPlaceholder(frame)
-                frame:Hide()
-            end
-        end
-    end
+    Runtime.RetireMissing(parentFrame, ownerContainer)
     local store = parentFrame._msufA3ReminderCastButtons
     if not store then return false end
     rootKey = rootKey or "SpellIndicators"

@@ -206,28 +206,34 @@ local function ApplyEnchantPlaceholderState(frame, slot, force)
 end
 Runtime._ApplyEnchantPlaceholderState = ApplyEnchantPlaceholderState
 
---- One shared, lazily created event owner. A profile without enchant
---- reminders never builds it and never registers the event at all.
+--- One shared, lazily created event owner that listens only while an enchant
+--- reminder is on screen. A profile without one never builds it.
 local function TrackReminderEnchantPlaceholder(frame, slot)
     if not frame then return end
     enchantPlaceholders = enchantPlaceholders or {}
+    if not enchantDriver then
+        enchantDriver = CreateFrame("Frame")
+        enchantDriver:SetScript("OnEvent", function()
+            for placeholder, tracked in pairs(enchantPlaceholders) do
+                ApplyEnchantPlaceholderState(placeholder, tracked)
+            end
+        end)
+    end
+    if not next(enchantPlaceholders) then
+        enchantDriver:RegisterEvent("WEAPON_ENCHANT_CHANGED")
+        enchantDriver:RegisterEvent("WEAPON_SLOT_CHANGED")
+        -- The enchant state survives a reload, but no change event announces it.
+        enchantDriver:RegisterEvent("PLAYER_ENTERING_WORLD")
+    end
     enchantPlaceholders[frame] = slot
-    if enchantDriver then return end
-    enchantDriver = CreateFrame("Frame")
-    enchantDriver:SetScript("OnEvent", function()
-        for placeholder, tracked in pairs(enchantPlaceholders) do
-            ApplyEnchantPlaceholderState(placeholder, tracked)
-        end
-    end)
-    enchantDriver:RegisterEvent("WEAPON_ENCHANT_CHANGED")
-    enchantDriver:RegisterEvent("WEAPON_SLOT_CHANGED")
-    -- The enchant state survives a reload, but no change event announces it.
-    enchantDriver:RegisterEvent("PLAYER_ENTERING_WORLD")
 end
 
 ForgetReminderEnchantPlaceholder = function(frame)
     if not frame then return end
-    if enchantPlaceholders then enchantPlaceholders[frame] = nil end
+    if enchantPlaceholders and enchantPlaceholders[frame] then
+        enchantPlaceholders[frame] = nil
+        if not next(enchantPlaceholders) then enchantDriver:UnregisterAllEvents() end
+    end
     ClearEnchantPlaceholderDuration(frame, frame._msufA3ReminderSlot)
 end
 
