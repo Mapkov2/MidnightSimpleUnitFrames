@@ -3546,6 +3546,17 @@
       ]
     },
     {
+      "test": "tools/tests/group_roster_layout_refresh_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/unit_tooltip_raiderio_smoke.lua",
       "phase": "runtime",
       "clients": [

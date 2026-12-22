@@ -339,11 +339,11 @@ function GF.GetLiveLayoutCount(kind)
   return ConfiguredCount(kind, conf)
 end
 
-local function LayoutParts(kind, conf, configuredCount, preservedGroupCount)
+local function LayoutParts(kind, conf, configuredCount, preservedGroupCount, preservedBlockSpan)
   local count = configuredCount or ConfiguredCount(kind, conf)
   local dx, dy, totalW, totalH, w, h, spacing
   if GF.GetGridMetrics then
-    dx, dy, totalW, totalH, w, h, spacing = GF.GetGridMetrics(kind, count, preservedGroupCount)
+    dx, dy, totalW, totalH, w, h, spacing = GF.GetGridMetrics(kind, count, preservedGroupCount, preservedBlockSpan)
   end
   -- Party metrics are independent of count. Raid buttons use live-tier metrics
   -- even when the estimated grid has a different configured count.
@@ -1007,6 +1007,9 @@ local function ResolveSortMode(key, conf)
   return mode
 end
 
+-- The combat handover keeps the span already laid out before the pull.
+local lastPreservedBlockSpan
+
 local function BuildPreservedRaidSortSnapshot(kind, conf, liveRoster)
   local mode = ResolveSortMode("raid", conf)
   local entries, groupCount
@@ -1072,16 +1075,21 @@ local function BuildPreservedRaidSortSnapshot(kind, conf, liveRoster)
     end
   end
   local layoutGroupCount = groupCount
-  if conf.collapseEmptyGroups == true and nameLists then
-    layoutGroupCount = 0
+  if nameLists then
+    local shown, last = 0, 1
     for i = 1, groupCount do
       -- Raid-wide role blocks are slices of the roster, not subgroups, so the
       -- subgroup filter does not hide them (PreservedBlockAllowed).
-      if nameLists[i] ~= "" and (mode == "ROLE" or RaidGroupAllowed(conf, i)) then
-        layoutGroupCount = layoutGroupCount + 1
-      end
+      if nameLists[i] ~= "" and (mode == "ROLE" or RaidGroupAllowed(conf, i)) then shown, last = shown + 1, i end
     end
-    layoutGroupCount = math.max(1, layoutGroupCount)
+    if conf.collapseEmptyGroups == true then
+      last = math.max(1, shown)
+      layoutGroupCount = last
+    end
+    lastPreservedBlockSpan = last
+  elseif not liveRoster then
+    -- Without a complete name list the native headers use their subgroup positions, even with collapse enabled.
+    lastPreservedBlockSpan = groupCount
   end
   local nameListBlocks
   if nameLists then
@@ -1104,6 +1112,7 @@ local function BuildPreservedRaidSortSnapshot(kind, conf, liveRoster)
     mode = mode,
     groupCount = groupCount,
     layoutGroupCount = layoutGroupCount,
+    blockSpan = lastPreservedBlockSpan,
     nameLists = nameLists,
     nameListBlocks = nameListBlocks,
   }
@@ -1911,7 +1920,8 @@ function GF.SetupHeader(key, kind, liveRoster)
       preservedSortSnapshot and preservedSortSnapshot.layoutGroupCount or nil)
   end
   local w, h, spacing, _, _, totalW, totalH = LayoutParts(kind, conf, layoutCount,
-    preservedSortSnapshot and preservedSortSnapshot.layoutGroupCount or nil)
+    preservedSortSnapshot and preservedSortSnapshot.layoutGroupCount or nil,
+    preservedSortSnapshot and preservedSortSnapshot.blockSpan or nil)
   local anchor = EnsureAnchor(key, conf, totalW, totalH)
   anchor.msufConfigKey = GF.GetConfigDBKey and GF.GetConfigDBKey(kind) or (kind == "party" and "gf_party" or "gf_raid")
   anchor._msufIsGroupFrame = true

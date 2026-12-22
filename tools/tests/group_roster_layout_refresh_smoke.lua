@@ -1,0 +1,92 @@
+-- lua tools/tests/group_roster_layout_refresh_smoke.lua <root> [flavor]
+-- What a settled roster change has to bring along besides the unit tokens, on the real group runtime:
+-- the block anchor covers every subgroup that is shown.
+local root, flavor = arg[1] or ".", arg[2] or "Mainline"
+local subgroup = {}
+local h = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))().New(root, flavor, {
+    nativeLayout = true,
+    beforeBoot = function(world)
+        local env = world.env
+        env.GetRaidRosterInfo = function(index)
+            local unit = world.units[index]
+            if not unit then return nil end
+            if index == subgroup.missing then return nil, 0, subgroup[index] end
+            return "Name-" .. unit, 0, subgroup[index] or math.floor((index - 1) / 5) + 1, 60, "Warrior", "WARRIOR",
+                nil, true, false, nil, nil, "DAMAGER"
+        end
+        env.IsInInstance = function() return false, "none" end
+    end,
+})
+local GF = h.GF
+GF.EnsureDB()
+local party, raid, priority = GF.GetConf("party"), GF.GetConf("raid"), GF.GetPriorityConf()
+party.smallRaidAsParty = false
+raid.enabled, raid.width, raid.height, raid.spacing = true, 100, 40, 2
+raid.frameScaleMode, raid.layoutTiersEnabled = "off", false
+raid.unitsPerColumn, raid.maxColumns, raid.growth, raid.groupGrowth = 5, 8, "DOWN", nil
+raid.point, raid.relativePoint, raid.offsetX, raid.offsetY = "CENTER", "CENTER", 0, 0
+
+local function Settle()
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunDeferred()
+end
+
+-- One header per subgroup: the anchor must reach the last subgroup that is shown, or Priority Frames attached to
+-- its right edge land on raid buttons.
+do
+    raid.preserveRaidGroups, raid.sortMode, raid.sortClassPriority = true, "GROUP_ROLE", true
+    priority.enabled, priority.autoTanks, priority.anchorMode, priority.attachGap = true, false, "RIGHT", 8
+    local function Raid(groups, collapse)
+        for index = 1, 40 do subgroup[index] = groups[index] end
+        raid.collapseEmptyGroups = collapse
+        h:SetRaid(#groups)
+        GF.RefreshAll()
+        Settle()
+    end
+    local function Check(width, label)
+        local anchor = GF.anchors.raid
+        assert(anchor:GetWidth() == width, ("%s: anchor %s wide, expected %s"):format(label, anchor:GetWidth(), width))
+        local right = anchor:GetLeft()
+        for _, header in ipairs(GF.raidGroupHeaders) do
+            for _, child in ipairs(h:Children(header)) do
+                if header:IsShown() and child:IsShown() then right = math.max(right, child:GetRight()) end
+            end
+        end
+        assert(right == anchor:GetRight(), label .. ": the anchor does not end at the last raid button")
+        assert(GF.anchors.priority:GetLeft() >= right + 8, label .. ": Priority Frames overlap the raid")
+    end
+    Raid({ 1, 8 }, true)
+    assert(GF.TogglePriorityUnit("raid2"))
+    h:RunDeferred()
+    Check(202, "subgroups 1 and 8 closed up")
+    -- Until every name is known, native headers place members by subgroup number, even with collapse on.
+    subgroup.missing = 3
+    Raid({ 1, 2, 8 }, true)
+    local second = GF.raidGroupHeaders[2]
+    local button = h:Children(second)[1]
+    assert(second:GetAttribute("groupFilter") == "2" and button:IsShown() and button:GetAttribute("unit") == "raid2")
+    local edge = GF.anchors.priority:GetLeft()
+    assert(edge >= button:GetRight() + 8, ("Priority at %s overlaps native subgroup 2 ending at %s"):format(edge, button:GetRight()))
+    assert(GF.anchors.raid:GetWidth() == 814, "incomplete roster did not reserve the native header span")
+    subgroup.missing = nil
+    Settle()
+    Check(304, "the full roster collapsed again")
+
+    local uneven = { 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4 }
+    Raid(uneven, false)
+    Check(406, "fifteen members in four subgroups")
+    -- The outdoor combat handover rebuilds the headers without a sorted roster; the block must not move for it.
+    h:EnterCombat()
+    assert(GF.raidGroupHeaders[1]:GetAttribute("nameList") == nil, "the pull did not hand the raid to the native sort")
+    assert(GF.anchors.raid:GetWidth() == 406, "the raid block changed its size at the pull")
+    h:LeaveCombat()
+    h:RunDeferred()
+    Raid({ 1, 1, 1, 1, 1, 2, 2, 2, 2, 2 }, false)
+    Check(202, "two full subgroups")
+    GF.ClearPriorityPins()
+    priority.enabled = false
+    raid.preserveRaidGroups, raid.collapseEmptyGroups, raid.sortMode, raid.sortClassPriority = false, false, "INDEX", false
+end
+
+assert(#h.violations == 0, h.violations[1])
+print("roster changes carry the raid block along: " .. flavor)

@@ -472,8 +472,14 @@ function Harness.New(root, flavor, options)
         local attributes, out = header.attributes, {}
         local listed = NameListFilter(attributes)
         if h.raid and attributes.showRaid then
+            local group = tonumber(attributes.groupFilter)
             for index = 1, #h.units do
-                if not listed or listed[env.GetRaidRosterInfo(index) or ""] then out[#out + 1] = h.units[index] end
+                if group then
+                    local name, _, subgroup = env.GetRaidRosterInfo(index)
+                    if name and subgroup == group then out[#out + 1] = h.units[index] end
+                elseif not listed or listed[env.GetRaidRosterInfo(index) or ""] then
+                    out[#out + 1] = h.units[index]
+                end
             end
             return out
         end

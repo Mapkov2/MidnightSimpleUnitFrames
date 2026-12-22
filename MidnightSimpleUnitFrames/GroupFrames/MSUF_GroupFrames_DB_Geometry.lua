@@ -583,7 +583,9 @@ local function GridCenterOffsets(kind, w, h, totalW, totalH, growth)
     return dx, dy, firstDX, firstDY
 end
 
-function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount)
+--- `blockSpan`: blocks the live roster spans, gaps included. Without it the head count
+--- estimates them, which is short as soon as a subgroup is not full.
+function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan)
     local conf = GF.GetConf(kind)
     local tierCount = (tonumber(count) or 0) > 0 and count or nil
     local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount)
@@ -591,7 +593,7 @@ function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount)
 
     count = tonumber(count) or 0
     local upc, primary, maxGroups, blockColumns = GetRaidGroupLayoutParts(conf, count, preservedGroupCount)
-    local groups = (count > 0) and math_ceil(count / 5) or maxGroups
+    local groups = blockSpan or (count > 0 and math_ceil(count / 5)) or maxGroups
     if groups < 1 then groups = 1 end
     groups = math_min(maxGroups, groups)
 
@@ -618,10 +620,10 @@ function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount)
     return dx, dy, totalW, totalH, w, h, sp, growth, upc, count, firstDX, firstDY, primary, groups, blockColumns, blockW, blockH
 end
 
-function GF.GetGridMetrics(kind, count, preservedGroupCount)
+function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan)
     local conf = GF.GetConf(kind)
     if IsRaidLikeKind(kind) and conf.preserveRaidGroups == true and GF.GetPreservedRaidGridMetrics then
-        return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount)
+        return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan)
     end
 
     local tierCount = (tonumber(count) or 0) > 0 and count or nil
