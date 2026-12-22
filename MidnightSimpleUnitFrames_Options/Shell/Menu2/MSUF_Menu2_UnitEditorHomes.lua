@@ -788,12 +788,8 @@ function Homes.PaintListRow(ui, row, hit)
         T.SetTranslatedText(row.countText, text)
         row.countOn = any
     end
-    -- Muted when nothing is on, and like every row of a turned-off frame.
-    local off = not row.countOn or ui.frameOff and hit.part ~= ui.frameWhole or nil
-    if row.off ~= off then
-        row.off = off
-        Panels.TintLabel(label, off)
-    end
+    -- A zero count mutes the symbol. The label follows the same lock as other homes.
+    row.off = not row.countOn or ui.frameOff and hit.part ~= ui.frameWhole or nil
 end
 -- The list's head names the frame. The All and On filters have nothing to filter here.
 function Homes.ListChrome(ui)

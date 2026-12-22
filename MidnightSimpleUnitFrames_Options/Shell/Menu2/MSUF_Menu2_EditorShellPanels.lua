@@ -691,19 +691,16 @@ local function PaintListRow(ui, row, hit, active, inPlace)
     if (hit.switch or not hit.setting) and not hit.noSwitch and adapter.Presence and adapter.SetPresence then
         on = adapter.Presence(hit.part, ui.scope, hit.switch)
     end
-    -- An off part or sub-switch reads muted, also while selected (the muted colour stays readable on the accent fill); so does every
-    -- entry of a turned-off frame but the part that holds its switch and a part outside the frame (UnitEditorSections AddTimers).
+    -- Keep off symbols and switches distinct. Only blocked options mute their labels.
     local locked = ui.frameOff and hit.part ~= ui.frameWhole and not hit.part.outsideFrame
-    local off = on == false or locked or nil
-    if row.off ~= off then
-        row.off = off
-        Panels.TintLabel(label, off)
-    end
+    row.off = on == false or locked or nil
+    local disabled = locked or nil
     if on ~= nil then
         local check = row.presence or ListSwitch(row)
         -- A turned-off frame locks every switch of the parts but its own, so those are not asked (LockListRows covers them).
         local enabled = false
         if not locked then enabled = (not adapter.CanToggle or adapter.CanToggle(hit.part, ui.scope, hit.switch)) and true or false end
+        if not enabled then disabled = true end
         -- A new switch is enabled already; the shared gate state runs only when the answer changes.
         if (check._msuf2AppliedEnabled ~= false) ~= enabled then
             W.SetControlEnabled(check, enabled)
@@ -718,6 +715,10 @@ local function PaintListRow(ui, row, hit, active, inPlace)
         PaintListSwitch(check, on, enabled)
         check:Show()
     elseif row.presence then row.presence:Hide() end
+    if row.labelDisabled ~= disabled then
+        row.labelDisabled = disabled
+        Panels.TintLabel(label, disabled)
+    end
     if not inPlace then
         local room = hit.labelRoom or math.max(40, LabelRoom(hit, ui.listWidth - ui.nameIndent))
         if row.labelRoom ~= room then
