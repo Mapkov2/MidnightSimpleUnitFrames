@@ -69,7 +69,9 @@ UP.ClearStatusSettings = ClearStatusSettings
 -- The physical family is declared before binding and follows the selected icon.
 function UP.ReadStatusSize(unit, spec)
     local fallback = spec.defaultSize
-    if spec.textIndicator or spec.inlineName then fallback = ReadStatusNumber(unit, "nameFontSize", fallback or 14) end
+    -- An unset text is drawn at the size of the frame's name, the four state texts two points above it (Config.Status).
+    if spec.textIndicator or spec.inlineName then fallback = ReadStatusNumber(unit, "nameFontSize", fallback or 14)
+    elseif spec.nameSizeOffset then fallback = ReadStatusNumber(unit, "nameFontSize", 14) + spec.nameSizeOffset end
     return ReadStatusNumber(unit, spec.size, fallback, spec.legacySize)
 end
 
