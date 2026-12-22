@@ -25,6 +25,9 @@ for _, ptr in ipairs({true, false}) do
     frame.MSUFUnitKey = unit
     local tex = frame:CreateTexture()
     frame.raidTargetIcon = tex
+    local uvs
+    local setCoord = tex.SetTexCoord
+    function tex:SetTexCoord(l, r, t, b) uvs = { l, r, t, b } if setCoord then setCoord(self, l, r, t, b) end end
     local setTexture = tex.SetTexture
     function tex:SetTexture(value)
         assert(not rawequal(value, secretPath), "Texture:SetTexture(): Cannot set texture to a secret string value.")
@@ -43,9 +46,20 @@ for _, ptr in ipairs({true, false}) do
     Paint()
     assert(tex:IsShown() and tex:GetTexture() == "custom-marker", "fixed custom marker lost")
     assert(#stop() == 0, "restricted marker inspected")
+    -- Font recovery and PvP refreshes apply StatusIndicators without RaidMarkerIndicator.
+    index = 8
+    Paint()
+    assert(tex:GetTexture() == "custom-marker" and uvs[1] == 0 and uvs[2] == 1 and uvs[3] == 0 and uvs[4] == 1,
+        "public custom marker failed before structural refresh")
+    world.core.UF.elements.StatusIndicators.Apply(frame, { status = status })
+    assert(tex:GetTexture() == "custom-marker" and uvs[1] == 0 and uvs[2] == 1 and uvs[3] == 0 and uvs[4] == 1,
+        "StatusIndicators.Apply overwrote active custom raid marker with " .. tostring(tex:GetTexture()))
     index, status.raidMarker.customIcon = 8, nil
     Paint()
     assert(tex:IsShown() and tex.cell == 8 and tex:GetTexture() ~= "custom-marker", "public marker did not recover")
+    world.core.UF.elements.StatusIndicators.Apply(frame, { status = status })
+    assert(tex:IsShown() and tex.cell == 8 and tex:GetTexture() == "Interface\\TargetingFrame\\UI-RaidTargetingIcons",
+        "StatusIndicators.Apply disturbed stock raid marker")
     index = nil
     Paint()
     assert(not tex:IsShown(), "absent marker still visible")

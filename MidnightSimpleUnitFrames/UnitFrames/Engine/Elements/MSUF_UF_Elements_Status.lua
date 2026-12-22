@@ -539,7 +539,8 @@ end
 
 local CONFIGURED_REGION_DEFS = {
   -- key, field, groupField, hide, aliases, texture, text, state, clearSummon, resetTexCoord
-  { "raidMarker", "raidTargetIcon", "raidIcon", { "raidIcon", "raidTargetIcon" }, { "raidTargetIcon", "raidMarkerIndicator" }, Media.RAID_MARKER_TEXTURE },
+  -- Raid marker texture is owned by UpdateRaidMarker / PaintSampleIndicators so structural refreshes keep custom icons.
+  { "raidMarker", "raidTargetIcon", "raidIcon", { "raidIcon", "raidTargetIcon" }, { "raidTargetIcon", "raidMarkerIndicator" } },
   { "role", "roleIcon" },
   { "leader", "LeaderIndicator", "leaderIcon", { "leaderIcon", "LeaderIndicator" }, { "LeaderIndicator", "leaderIcon" } },
   { "assist", "assistIcon" },
