@@ -92,6 +92,19 @@ Paint()
 CheckAnchor("TOPLEFT")
 assert(not glyph:IsShown(), "left placement retained the right-side glyph sink")
 
+db.shortenNames, db.general.shortenNameMaxChars, db.general.shortenNameShowDots = true, 4, true
+target.directTextLayout = false
+Paint()
+local dots = assert(frame._msufInlineDotsFS, "inline shortening dots were not built")
+for _, enabled in ipairs({ true, false }) do
+    db.general.shortenNameShowDots = enabled
+    Paint()
+    for _, present in ipairs({ true, false, true }) do
+        inlineExists = present
+        text.UpdateInline(frame, "UNIT_TARGET", "target")
+        assert(dots:IsShown() == (enabled and present), "inline shortening dots did not follow target presence")
+    end
+end
 db.targettarget.showToTInTargetName = false
 Paint()
 assert(frame._msufNameAnchorTextActive ~= true and not frame.totInlineSep:IsShown(),

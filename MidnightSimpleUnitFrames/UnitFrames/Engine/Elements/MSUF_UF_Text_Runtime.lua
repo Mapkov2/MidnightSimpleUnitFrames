@@ -600,6 +600,7 @@ local function SetInlineName(frame, name)
   if AnchorInlineToName then AnchorInlineToName(frame) end
   SetShownCached(frame.totInlineSep, true)
   SetShownCached(frame.totInlineText, true)
+  if frame._msufInlineActiveDots then SetShownCached(frame._msufInlineActiveDots, true) end
 end
 
 function Text.UpdateInline(frame, event, unit)

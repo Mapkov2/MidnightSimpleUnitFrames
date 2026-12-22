@@ -736,6 +736,7 @@ local function ApplyInlineNameClip(frame, spec, text, alignRight)
     local dots = EnsureDotsFS(frame, "_msufInlineDotsFS", "GameFontNormal", text.nameLayer)
     SetFont(dots, spec, spec and spec.nameFontSize, "name")
     LayoutDots(dots, fs, clipSide)
+    frame._msufInlineActiveDots = dots
   else
     HideDots(frame._msufInlineDotsFS)
   end
@@ -1540,6 +1541,7 @@ function Text.Apply(frame, spec)
   frame._msufPowerTextColorToken = nil
   frame._msufPowerTextR, frame._msufPowerTextG, frame._msufPowerTextB, frame._msufPowerTextA = nil, nil, nil, nil
   frame._msufHealthTextR, frame._msufHealthTextG, frame._msufHealthTextB, frame._msufHealthTextA = nil, nil, nil, nil
+  frame._msufInlineActiveDots = nil
   PositionConfiguredText(frame, spec, text, inlineEnabled,
     hpLeftX, hpLeftY, hpRightX, hpRightY, hpLeftDirect, hpRightDirect)
 
