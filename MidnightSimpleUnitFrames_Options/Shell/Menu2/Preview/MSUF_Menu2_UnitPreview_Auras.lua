@@ -190,7 +190,7 @@ function Auras.ReadOffsets(handle)
     if spec.customIndex then
         local item = CustomItem(model, unit, spec.customIndex, false)
         local placed = item and item.placed
-        return tonumber(placed and placed.x) or 0, tonumber(placed and placed.y) or 0, "x", "y"
+        return ClampNumber(placed and placed.x, 0, -4096, 4096), ClampNumber(placed and placed.y, 0, -4096, 4096), "x", "y"
     end
     if type(model.ReadNumber) ~= "function" then return nil end
     return model.ReadNumber(unit, spec.x, spec.defaultX, -4096, 4096),
@@ -211,8 +211,8 @@ function Auras.WriteOffsets(handle, x, y, reason)
         local item = CustomItem(model, unit, spec.customIndex, true)
         if not item then return false end
         item.placed = type(item.placed) == "table" and item.placed or {}
-        item.placed.x = RoundOffset(x)
-        item.placed.y = RoundOffset(y)
+        item.placed.x = ClampNumber(RoundOffset(x), 0, -4096, 4096)
+        item.placed.y = ClampNumber(RoundOffset(y), 0, -4096, 4096)
     else
         if type(model.WriteNumber) ~= "function" then return false end
         model.WriteNumber(unit, spec.x, RoundOffset(x), -4096, 4096)

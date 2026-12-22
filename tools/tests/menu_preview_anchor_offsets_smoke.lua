@@ -487,5 +487,17 @@ do
     core.UFPreviewSelection.NudgeSelectedDelta(unit, 1, 0)
     Flush()
     assert(item.placed.x == -292, "standalone lane lost movement")
+    Enter(unitBar.editX, 5000)
+    Enter(unitBar.editY, -5000)
+    assert(item.placed.x == 4096 and item.placed.y == -4096, "custom offsets exceed runtime limit")
+    Read(unit, h, 4096, -4096)
+    item.placed.x, item.placed.y = 5000, -5000
+    RepaintAura()
+    Select(unit, h, 4096, -4096)
+    assert(item.placed.x == 5000 and item.placed.y == -5000, "selection rewrote saved offsets")
+    core.UFPreviewSelection.NudgeSelectedDelta(unit, -1, 1)
+    Flush()
+    assert(item.placed.x == 4095 and item.placed.y == -4095, "inward nudge was lost")
+    Read(unit, h, 4095, -4095)
 end
 print("PASS: " .. client .. " preview aura anchors, text slots, shared offsets and axis snapping")
