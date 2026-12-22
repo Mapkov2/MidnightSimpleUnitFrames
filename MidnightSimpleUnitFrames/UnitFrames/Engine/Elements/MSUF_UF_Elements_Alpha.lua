@@ -389,7 +389,13 @@ local function CompileAlphaRuntime(frame, spec)
   frame._msufAlphaRuntimeCfg = cfg
   Appearance.Configure(frame, cfg)
   frame._msufAlphaRangeActive = range and range.active == true
-  frame._msufAlphaRangeHealthLayer = range and range.layerMode == "health"
+  local healthLayer = range and range.layerMode == "health"
+  -- Without own opacity settings only the range fade writes the bars, and a whole-frame fade leaves them alone.
+  if frame._msufAlphaRangeHealthLayer and not healthLayer and frame._msufAlphaActive ~= true then
+    ApplyCoreHealthFillAlpha(frame, 1)
+    ApplyPredictionFillAlpha(frame, 1)
+  end
+  frame._msufAlphaRangeHealthLayer = healthLayer
   OocTrackFrame(frame, cfg ~= nil and cfg.oocFade == true)
 end
 UF.CompileAlphaRuntime = CompileAlphaRuntime
