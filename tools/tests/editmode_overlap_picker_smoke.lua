@@ -343,8 +343,18 @@ do
     dock.contextBtn, dock.inspectorSelection = env.CreateFrame("Button", nil, ui), env.CreateFrame("Button", nil, ui)
     suiteMover:Show()
     opened = nil
+    -- The button's tooltip hangs where the list opens.
+    local tip = false
+    dock.OwnTooltip = function() tip = true return false end
+    dock.ReleaseTooltip = function() tip = false end
+    em.HUDKit.SetTip(dock.contextBtn, "tip")
+    Fire(dock.contextBtn, "OnEnter")
+    assert(tip, "the closed list's button lost its tooltip")
     em.HUD.ToggleFramePicker()
     local list = assert(dock.framePicker, "no frame list")
+    assert(not tip, "the button's tooltip covers the search field")
+    Fire(dock.contextBtn, "OnEnter")
+    assert(not tip, "the tooltip came back over the open list")
     local box = assert(list._search, "the frame list has no search field")
     local function Labels()
         local labels = {}

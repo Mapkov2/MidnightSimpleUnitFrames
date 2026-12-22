@@ -194,8 +194,8 @@ local function SetTip(widget, text)
     if widget._msufTipHooked or not widget.HookScript then return end
     widget._msufTipHooked = true
     widget:HookScript("OnEnter", function(self)
-        local tip = self._msufTipText
-        if not tip then return end
+        local tip, list = self._msufTipText, DockUI.framePicker
+        if not tip or list and list:IsShown() then return end -- it would hang over the open list
         if not DockUI.OwnTooltip(self, "ANCHOR_BOTTOM", 0, -6) then return end
         GameTooltip:SetText(HelpText(tip), 1, 1, 1, 1, true)
         GameTooltip:Show()

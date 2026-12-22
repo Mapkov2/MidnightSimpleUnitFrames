@@ -299,6 +299,7 @@ local function TogglePicker(owner, onPick)
         return
     end
     picker._closeAt = nil
+    DockUI.ReleaseTooltip()
     picker:Show()
     --- Ready to type at once; the gamepad reaches the field on its own.
     local pad = MSUF.PadNavigation
