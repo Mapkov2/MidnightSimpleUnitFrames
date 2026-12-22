@@ -14,7 +14,7 @@ local ApplyGroupPreviewFlatBackdrop = Chrome.ApplyGroupPreviewFlatBackdrop
 local RegisterGroupPreviewControl = Chrome.RegisterGroupPreviewControl
 local UpdateHint = Chrome.UpdateHint
 local Model = RequireFields("GroupSelection.Model", M.GroupPreviewModel,
-    "Conf CurrentScope CurrentSpellPlaced CurrentStatusSpec MockPowerHeight PreviewRole PreviewScopeLabel Round StatusSpecs")
+    "Conf CurrentScope CurrentSpellInfo CurrentSpellPlaced CurrentStatusSpec MockPowerHeight PreviewRole PreviewScopeLabel Round StatusSpecs")
 local Conf = Model.Conf
 local CurrentScope = Model.CurrentScope
 local CurrentSpellPlaced = Model.CurrentSpellPlaced
@@ -170,6 +170,17 @@ local function DefaultHandleOffsets(handle)
     elseif handle._cfgStatus then
         local spec = handle._statusSpec or CurrentStatusSpec()
         if spec then xKey, yKey = spec.x, spec.y end
+    elseif handle._cfgSpell then
+        local item = handle._cfgSpellItem
+        local spec, aura = item and item.specKey, item and item.auraName
+        if not item then
+            local _
+            _, spec, aura = Model.CurrentSpellInfo(scope)
+        end
+        local defaults = gf.SpellIndicators.SpecDefaults[spec]
+        local entry = defaults and defaults[aura]
+        if not entry or type(entry.placed) ~= "table" then return 0, 0 end
+        source, xKey, yKey = entry.placed, "x", "y"
     elseif handle._cfgDispelSymbol then xKey, yKey = "dispelSymbolX", "dispelSymbolY"
     elseif handle._cfgPortrait then xKey, yKey = "portraitOffsetX", "portraitOffsetY"
     elseif handle._cfgPower then xKey, yKey = "detachedPowerBarOffsetX", "detachedPowerBarOffsetY"

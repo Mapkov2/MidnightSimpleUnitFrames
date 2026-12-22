@@ -245,6 +245,15 @@ do
             Flush()
         end
     end
+    local placed = si.specs[spec][aura].placed
+    assert(barAPI.SelectHandle(box, real))
+    World.FireScript(box, "OnKeyDown", "RIGHT")
+    Flush()
+    assert(placed.x == defaults.x + 1 and placed.y == defaults.y, "Renew nudge failed")
+    World.FireScript(box._msuf2SelectionBar.resetButton, "OnClick", "LeftButton")
+    Flush()
+    assert(placed.x == defaults.x and placed.y == defaults.y, "reset discarded built-in spell offsets")
+    assert(placed.size == 23 and placed.anchor == defaults.anchor, "reset changed spell appearance")
 end
 local unitUI, unit = Open("uf_player", "uf_editor")
 do
