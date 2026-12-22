@@ -431,6 +431,7 @@ Case("inherit", function()
         local layout = lanes[unit] and db.auras3.perUnit[unit].layout
         if layout then layout.buffGroupIconSize, layout.debuffGroupIconSize = nil, nil end
     end
+    M.UnitEditorAuraRows.Invalidate()
     for _, shown in ipairs({ 26, 24 }) do
         g.frameDefaults = { groupIconSize = shown }
         Announce()
@@ -440,6 +441,7 @@ Case("inherit", function()
         end)
     end
     db.auras3.perUnit, g.frameDefaults = lanes, defaults
+    M.UnitEditorAuraRows.Invalidate()
     M.SyncExternalHistoryState()
 end)
 
