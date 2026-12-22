@@ -44,9 +44,9 @@ assert(command.set == existing, "declaration rebound an existing compound comman
 for _, row in ipairs({
     { "reset_aura_colors", "general.aurasCooldownTextSafeColor.r", 8 },
     { "reset_bar_colors", "general.barOutlineColorA", 68 },
-    { "reset_castbar_colors", "general.castbarFontR", 38 },
+    { "reset_castbar_colors", "general.castbarFontR", 43 },
     { "reset_unitframe_colors", "general.petFrameUsePlayerClassColor", 7 },
-    { "reset_portrait_colors", "boss.portraitBgColorB", 56 },
+    { "reset_portrait_colors", "boss.portraitBgColorB", 62 },
 }) do
     spec = Declare({ actionKey = row[1] })
     assert(#spec.writes.keys == row[3] and S.MatchesWrite(spec, row[2]), row[1] .. ": reset fields incomplete")
@@ -61,6 +61,17 @@ assert(S.MatchesWrite(spec, "general.gcdBarColorEnabled") and S.MatchesWrite(spe
     "GCD color reset must clear the override and its custom RGB")
 assert(S.MatchesWrite(spec, "general.focusCastbarOverrideEnabled")
     and S.MatchesWrite(spec, "general.focusCastbarOverrideColor"), "focus color reset fields missing")
+assert(S.MatchesWrite(spec, "general.castbarLastTickColor"), "last channel tick color missing from castbar reset")
+for channel in ("RGBA"):gmatch(".") do
+    assert(S.MatchesWrite(spec, "general.castbarLatency" .. channel), "latency color missing from castbar reset: " .. channel)
+end
+spec = Declare({ actionKey = "reset_portrait_colors" })
+for channel in ("RGB"):gmatch(".") do
+    assert(S.MatchesWrite(spec, "arena.portraitBorderColor" .. channel)
+        and S.MatchesWrite(spec, "arena.portraitBgColor" .. channel), "Arena portrait reset fields missing: " .. channel)
+end
+assert(not S.MatchesWrite(spec, "arena.portraitBorderColorA") and not S.MatchesWrite(spec, "arena.portraitBgColorA"),
+    "portrait reset may only write alpha on general")
 M.ClassPowerWorkspace = { QuickWriteKeys = { bars = { "height" }, player = { "showPowerBar" } } }
 spec = Declare({ actionKey = "class_power_quick_setup" })
 assert(#spec.writes.keys == 3 and S.MatchesWrite(spec, "bars.height") and not S.MatchesWrite(spec, "bars.unrelated"),
