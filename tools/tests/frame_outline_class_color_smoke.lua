@@ -10,6 +10,8 @@ local targetIsPlayer = true
 local selectedPartyTarget
 -- Priority Frames section: what target and focus show. "hidden" is a unit the client will not name.
 local watched, truth, secretCompare, tank = {}, setmetatable({}, { __mode = "k" }), false, nil
+
+local stealableBuff = false
 local physicalHeight, logicalHeight = 1440, 768
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local env = h.env
@@ -49,6 +51,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     env.UnitThreatSituation = function() return threat end
     env.RAID_CLASS_COLORS = colors
+    env.C_UnitAuras.GetAuraDataByIndex = function(unit, index, filter)
+        if stealableBuff and unit == "target" and index == 1 and filter == "HELPFUL" then
+            return { auraInstanceID = 7, isHelpful = true, isStealable = true }
+        end
+    end
 end })
 
 local db, UF, GF = h.env.MSUF_DB, h.UF, h.GF
@@ -287,6 +294,33 @@ db.target.barOutlineClassColor = false
 UF.RefreshBorders("target")
 assert(target.MSUFSpec.border.classColor == false, "explicit off did not override shared class outlines")
 Check(target, .2, .3, .4, "normal")
+
+-- Classic colors the outline while the target carries a stealable buff; dispel and aggro come first.
+if h.core.Client.IsClassic then
+    local savedMode = db.general.purgeOutlineMode
+    db.general.purgeOutlineMode = 1
+    UF.RefreshBorders("target")
+    local update, cfg = h.core.MSUF_Auras3._ClassicBackend.FrameVisuals.UpdatePurgeVisual, { purgeEnabled = true }
+    local function Expect(wanted, label)
+        local painted = target._msufBorderVisualSource
+        assert(painted == wanted and UF.GetActiveBorderVisual(target).source == wanted,
+            label .. ": the outline shows " .. tostring(painted))
+    end
+    stealableBuff = true
+    assert(update(target, cfg, "target") == true and target._msufA3PurgeActive == true, "the stealable buff was not seen")
+    Expect("purge", "stealable buff on the target")
+    threat = 2
+    Event(target, "UNIT_THREAT_SITUATION_UPDATE")
+    Expect("aggro", "aggro over a stealable buff")
+    threat = 0
+    Event(target, "UNIT_THREAT_SITUATION_UPDATE")
+    Expect("purge", "aggro gone, stealable buff left")
+    stealableBuff = false
+    update(target, cfg, "target")
+    Expect("normal", "stealable buff gone")
+    db.general.purgeOutlineMode = savedMode
+    UF.RefreshBorders("target")
+end
 
 -- HP, its full background and inline Power paint on one owner rectangle.
 local function CheckBarOwner(frame, owner, label)

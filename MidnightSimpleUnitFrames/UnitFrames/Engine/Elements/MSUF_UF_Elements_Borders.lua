@@ -1459,6 +1459,7 @@ local function UpdateResolved(frame, threatKnown, threat)
     -- call disabled highlight resolvers on every threat/dispel event.
     if cfg.dispel == true and ApplyHighlightBorder(frame, cfg, "dispel", false, threatKnown, threat) then return end
     if cfg.aggro == true and ApplyHighlightBorder(frame, cfg, "aggro", false, threatKnown, threat) then return end
+    if IS_CLASSIC and cfg.purge == true and ApplyHighlightBorder(frame, cfg, "purge", false, threatKnown, threat) then return end
     if cfg.bossTarget == true and ApplyHighlightBorder(frame, cfg, "bossTarget", false, threatKnown, threat) then return end
   end
   if not normalEnabled then
