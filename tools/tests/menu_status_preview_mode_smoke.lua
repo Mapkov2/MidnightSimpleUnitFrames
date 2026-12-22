@@ -138,6 +138,19 @@ mw.core.UF.elements.StatusIndicators.SceneApply(cell, cell.MSUFSpec)
 mw.core.GF.PreviewSamples.ApplyPreviewData(cell, 1, "party")
 assert(not cell.roleIcon:IsShown() and not cell.readyCheckIcon:IsShown(), "a reused sample restored disabled icons")
 
+-- The identity pass paints the level badge before the scene filters individual indicators.
+local preview = env.CreateFrame("Frame", nil, env.UIParent)
+preview.levelText = preview:CreateFontString()
+preview.levelBackdrop, preview.levelBackdropRing = preview:CreateTexture(), preview:CreateTexture()
+for _, mode in ipairs({ "level", "raidmarker", "level", "all" }) do
+    core.UFStatusRuntime.SetForeverLevelBadgeShown(preview, true)
+    preview.levelText:Show()
+    preview.levelText._msufShown = true
+    core.UFStatusRuntime.PaintSceneStatus(preview, {}, mode, {})
+    local expected = mode ~= "raidmarker"
+    assert(shown(preview.levelText) == expected and shown(preview.levelBackdrop) == expected
+        and shown(preview.levelBackdropRing) == expected, "level badge visibility for " .. mode)
+end
 -- Saving the menu state and a change of another field leave the 7.0 value alone.
 M.SavePersistentMenuState()
 M.SetMenuStateValue('gfScope', 'raid')

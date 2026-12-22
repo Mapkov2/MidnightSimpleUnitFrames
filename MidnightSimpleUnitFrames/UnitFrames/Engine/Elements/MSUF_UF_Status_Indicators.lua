@@ -1024,6 +1024,7 @@ local SCENE_STATUS_FIELDS = {
 -- Options selects one configured indicator or all of them. Extra state texts use the live layout and font rules;
 -- there is no unit event, AFK timer or ledger behind these stand-ins.
 function Runtime.PaintSceneStatus(frame, status, selection, sample)
+  if selection ~= "all" and selection ~= "level" then Runtime.SetForeverLevelBadgeShown(frame, false) end
   for i = 1, #SCENE_STATUS_FIELDS do
     local key, field = SCENE_STATUS_FIELDS[i][1], SCENE_STATUS_FIELDS[i][2]
     if selection ~= "all" and key ~= selection then SetShown(frame[field], false) end
