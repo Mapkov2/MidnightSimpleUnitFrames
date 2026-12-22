@@ -140,7 +140,7 @@ local editModeUIHooked = false
 local function EnsureEditModeUIHook()
     if editModeUIHooked then return end
     local register = MSUF.Require("MSUF_RegisterAnyEditModeListener", FILE)
-    register(function()
+    register(function(active)
         RefreshMenuFramePriority()
         local frame = M.frame
         if frame and ReturnMenuAfterEditMode(frame) then return end
@@ -148,7 +148,10 @@ local function EnsureEditModeUIHook()
         if not (frame and frame:IsShown()) or frame._msuf2Minimized then return end
         if frame.RefreshStatus then frame:RefreshStatus() end
         M.RequestOrRefresh(nil, "edit-mode-ui")
-        RequestBossPagePreviewForKey(M.activeKey)
+        -- Edit Mode stopped the shared test cast even if the restored page still owns the same unit.
+        local restart = active == false and M.activeKey == "frame_defaults"
+            and MSUF.PublicGlobals.MSUF2_CastbarPagePreviewUnit ~= nil and not M.IsConfigCombatLocked()
+        RequestBossPagePreviewForKey(M.activeKey, restart)
         RequestGroupPagePreviewForKey(M.activeKey)
     end)
     editModeUIHooked = true

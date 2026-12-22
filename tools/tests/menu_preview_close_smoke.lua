@@ -133,6 +133,34 @@ assert(not mw.win:IsShown() and lastUnit == nil, "combat close leaked the castba
 mw.world:LeaveCombat(); Settle()
 assert(lastUnit == nil, "castbar preview reactivated after combat")
 core.ExportPublic("MSUF_ApplyCastbarPagePreviewState", apply)
+
+-- A manual restore reacquires the page before Edit Mode tears down the shared previews.
+local reducedMotion = M.Theme.ReducedMotionEnabled
+M.Theme.ReducedMotionEnabled = function() return true end
+for _, unit in ipairs({ "player", "target", "focus" }) do
+    if core.Client.SupportsUnit(unit) then
+        assert(M.Open("opt_castbar"))
+        M.SetCastbarPreviewUnit(unit)
+        Settle()
+        assert(core.EditMode.Enter("player"))
+        Settle()
+        if not mw.win._msuf2Minimized then
+            assert(M.ParkMenuForEditMode())
+            Settle()
+        end
+        assert(not mw.win:IsShown() and mw.win._msuf2Minimized, "Edit Mode did not park the menu")
+        assert(M.RestoreMinimizedSlashMenu(mw.win))
+        Settle()
+        local bar = assert(core.Castbars.Frames.Get(unit .. "Preview"))
+        assert(bar:IsShown() and bar.MSUF_testMode, unit .. " menu preview did not start after restore")
+        core.EditMode.Exit()
+        Settle()
+        assert(bar:IsShown() and bar.MSUF_testMode and bar:GetScript("OnUpdate"), unit .. " menu preview stopped on Edit Mode exit")
+        Close()
+        assert(not bar.MSUF_testMode and not bar:GetScript("OnUpdate"), unit .. " menu preview survived close")
+    end
+end
+M.Theme.ReducedMotionEnabled = reducedMotion
 -- Like the client, Show() on a hidden frame under a visible parent runs its OnShow:
 -- a dropdown field paints once, and its bar sample builds from the lane's OnShow.
 local Methods = mw.world.widgets.Methods
