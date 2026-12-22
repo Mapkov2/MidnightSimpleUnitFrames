@@ -78,6 +78,9 @@ local function KeysOf(kind)
     if kind == "power" then
         keys["player.detachedPowerBarShape"] = true
         keys["player.powerFontSize"] = true
+        -- The outline slider also writes the attached bar's border; a free bar remembers its place on the screen.
+        keys["player.powerBarBorderEnabled"], keys["player.powerBarBorderThickness"] = true, true
+        keys["player.detachedPowerBarOriginX"], keys["player.detachedPowerBarOriginY"] = true, true
         for _, slot in ipairs({ "Left", "Center", "Right" }) do
             keys["player.powerText" .. slot .. "FontSize"] = true
             keys["player.powerText" .. slot .. "OffsetX"] = true

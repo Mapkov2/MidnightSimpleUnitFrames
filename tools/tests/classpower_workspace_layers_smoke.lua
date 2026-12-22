@@ -41,13 +41,24 @@ Check(copied == false and reason == "No compatible settings to copy.", "a copy w
 copied, reason = Workspace.CopyResource("power", "power", { size = true })
 Check(copied == false and reason == nil, "a copy onto itself gave a reason")
 local SEED = (defaults.player.detachedPowerBarWidth or 250) + 7
-M.RunWithHistory("Seed width", "test:seed-width", function() Player().detachedPowerBarWidth = SEED end)
+local SEEDS = { detachedPowerBarWidth = SEED, powerBarBorderEnabled = true, powerBarBorderThickness = 4,
+    detachedPowerBarOriginX = 400, detachedPowerBarOriginY = 300 }
+M.RunWithHistory("Seed width", "test:seed-width", function()
+    local player = Player()
+    player.detachedPowerBarWidth, player.detachedPowerBarOriginX, player.detachedPowerBarOriginY = SEED, 400, 300
+    M.ClassPowerPageParts.SetPlayerPowerOutline(4, Applied)
+end)
+for key, seed in pairs(SEEDS) do Check(Player()[key] == seed and defaults.player[key] ~= seed, "the test did not seed " .. key) end
 Workspace.ResetToDefaults("power")
-Check(Player().detachedPowerBarWidth == defaults.player.detachedPowerBarWidth, "ResetToDefaults left the saved width")
+for key in pairs(SEEDS) do
+    Check(Player()[key] == defaults.player[key], "ResetToDefaults left " .. key .. " at " .. tostring(Player()[key]))
+end
 M.ShowPrompt, M.ShowStatusFeedback = prompt, feedback
 local undone = M.Undo()
-Check(undone and Player().detachedPowerBarWidth == SEED,
-    "ResetToDefaults is not one undo step: undo " .. tostring(undone) .. ", width " .. tostring(Player().detachedPowerBarWidth))
+for key, seed in pairs(SEEDS) do
+    Check(undone and Player()[key] == seed,
+        "ResetToDefaults is not one undo step: undo " .. tostring(undone) .. ", " .. key .. " " .. tostring(Player()[key]))
+end
 
 -- The editor asks first: same prompt key, text and buttons, and the Reset runs only on accept.
 local function Action(prefix)
