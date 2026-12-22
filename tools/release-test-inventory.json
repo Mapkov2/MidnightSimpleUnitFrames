@@ -1113,6 +1113,10 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/classpower_controller_state_smoke.lua",
+      "phase": "runtime"
+    },
+    {
       "test": "tools/tests/classpower_builder_contracts.lua",
       "phase": "runtime"
     },

@@ -96,6 +96,11 @@ local function _checkActive()
         _active = false
         return
     end
+    -- "Displayed resource: Mana" keeps the Player Power bar on Mana in Moonkin Form too.
+    if CPConst.PowerOwnership.displayMana == true then
+        _active = false
+        return
+    end
     local pType = UnitPowerType("player")
     _active = (NotSecret(pType) and pType == LUNAR_POWER) and true or false
 end
