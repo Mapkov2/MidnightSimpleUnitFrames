@@ -1502,15 +1502,16 @@ local function LayoutInspectorHeader(ui)
     local panel = ui.inspector
     if not (panel and ui.partTitle and ui.inspectorPanel) then return end
     -- Anchors already follow width changes. Only repack when a row or tool changes.
-    local mask = (ui.homes and 16 or 0) + (ui.resetPart and ui.resetPart:IsShown() and 1 or 0)
+    -- Reset stays anchored at the right edge from creation, even when it is hidden.
+    local reset = ui.resetPart and ui.resetPart:IsShown() and ui.resetPart
+    local mask = (ui.homes and 16 or 0) + (reset and 1 or 0)
         + (ui.layerButton and ui.layerButton:IsShown() and 2 or 0)
         + (ui.scopeBadge and ui.scopeBadge:IsShown() and 4 or 0)
         + (ui.basicButton:IsShown() and 8 or 0)
     if ui.headerMask == mask and ui.packedPalette == ui.headerPalette then return end
     local oldMask = ui.headerMask
     ui.headerMask, ui.packedPalette = mask, ui.headerPalette
-    local prev = PackHeaderTool(panel, ui.resetPart, nil)
-    prev = PackHeaderTool(panel, ui.headerPalette, prev)
+    local prev = PackHeaderTool(panel, ui.headerPalette, reset)
     if not ui.layerInHome then prev = PackHeaderTool(panel, ui.layerButton, prev) end
     -- A stable title height keeps the tabs and rows still as header tools appear or disappear.
     local titleY = Space.sm + InspectorLayout.titleToolOffset

@@ -71,10 +71,15 @@ local function Prompt()
     return message.onAccept
 end
 local accept = Prompt()
+local reset, clear = ui.resetPart, ui.resetPart.ClearAllPoints
+reset.ClearAllPoints = function() error("the fixed reset button moved on a part switch") end
 assert(db.target.oocFadeEnabled == true and db.target.alphaExcludeTextPortrait == false, "showing the confirmation wrote settings")
 ui:SelectPart("Health")
 assert(accept() == false and db.target.alphaExcludeTextPortrait == false, "stale confirmation changed another part")
 ui:SelectPart("Opacity")
+reset.ClearAllPoints = clear
+local point, parent, relative = reset:GetPoint(1)
+assert(reset:GetNumPoints() == 1 and point == "TOPRIGHT" and parent == ui.inspector and relative == "TOPRIGHT", "reset lost its anchor")
 accept = Prompt()
 ui:SelectPart("Health")
 ui:SelectPart("Opacity")
