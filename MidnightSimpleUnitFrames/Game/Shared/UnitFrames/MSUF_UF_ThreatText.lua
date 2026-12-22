@@ -313,7 +313,7 @@ local function ApplyFont(fs, spec, size)
         fs._msufThreatFontAttempt = epoch
         if not shared.ApplyFontChecked(fs, font, size, flags, 11) then
             MSUF.Require("MSUF_ClearFontStringApplyCaches", FILE)(fs)
-            MSUF.Require("MSUF_MarkFontApplyFailed", FILE)()
+            MSUF.Require("MSUF_MarkFontApplyFailed", FILE)(font)
         end
     end
     if fs.SetShadowOffset then

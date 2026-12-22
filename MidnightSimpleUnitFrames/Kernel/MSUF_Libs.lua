@@ -149,11 +149,11 @@ local function MSUF_ClearFontStringApplyCaches(fs)
     fs._msufFontScaleAnimationMode = nil
 end
 
-local function MSUF_MarkFontApplyFailed()
+local function MSUF_MarkFontApplyFailed(path)
     _MSUF_FontApplyFailureSerial = _MSUF_FontApplyFailureSerial + 1
     MSUF.PublicGlobals.MSUF_FontApplyFailureSerial = _MSUF_FontApplyFailureSerial
     local notify = MSUF.PublicGlobals.MSUF_OnFontApplyFailed
-    if type(notify) == "function" then notify(_MSUF_FontApplyFailureSerial) end
+    if type(notify) == "function" then notify(_MSUF_FontApplyFailureSerial, path) end
     return _MSUF_FontApplyFailureSerial
 end
 

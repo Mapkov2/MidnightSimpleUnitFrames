@@ -1146,6 +1146,14 @@
       ]
     },
     {
+      "test": "tools/tests/font_unreadable_recovery_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/portrait_model_3d_smoke.lua",
       "phase": "runtime",
       "clients": [

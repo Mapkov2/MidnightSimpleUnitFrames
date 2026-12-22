@@ -95,6 +95,7 @@ local _fontSettle = {
     pending = false,
     active = false,
     forceNext = false,
+    recoveredPaths = {},
 }
 local MSUF_FONT_SETTLE_DELAYS = { 1.0, 0.5, 1.0, 2.0, 4.0, 8.0 }
 local _measureFS
@@ -128,8 +129,12 @@ local function _MSUF_ScheduleLateFontRecovery()
     ScheduleOnce("FONT_APPLY_FAILURE_RECOVERY", RecoverLateFontString)
 end
 
-ExportPublic("MSUF_OnFontApplyFailed", function()
+ExportPublic("MSUF_OnFontApplyFailed", function(_, path)
     if _fontSettle.active or _fontSettle.timedOutTuple == _fontSettle.tuple then return end
+    -- An unreadable file fails again after every recovery, so each font file gets one.
+    path = path or ""
+    if _fontSettle.recoveredPaths[path] then return end
+    _fontSettle.recoveredPaths[path] = true
     _MSUF_ScheduleLateFontRecovery()
 end)
 
@@ -147,7 +152,11 @@ end
 
 local function _MSUF_BeginFontGeneration(path, flags, fontKey, force)
     local tuple = _MSUF_FontTuple(path, flags, fontKey)
-    if not force and _fontSettle.tuple == tuple then return false end
+    if _fontSettle.tuple ~= tuple then
+        _fontSettle.recoveredPaths = {}
+    elseif not force then
+        return false
+    end
     _fontSettle.tuple = tuple
     _fontSettle.path = path
     _fontSettle.generation = _fontSettle.generation + 1
@@ -333,7 +342,12 @@ RequestFontRecovery = function()
     end
     return UpdateAllFonts()
 end
-ExportPublic("MSUF_RequestFontRecovery", RequestFontRecovery)
+local function RequestExternalFontRecovery()
+    -- Newly registered media may make a failed file readable.
+    _fontSettle.recoveredPaths = {}
+    return RequestFontRecovery()
+end
+ExportPublic("MSUF_RequestFontRecovery", RequestExternalFontRecovery)
 
 MSUF.MSUF_UpdateAllFonts = UpdateAllFonts
 ExportPublic("MSUF_UpdateAllFonts", UpdateAllFonts)
@@ -355,7 +369,7 @@ end
 MSUF.Fonts.UpdateAllFonts = UpdateAllFonts
 --- Namespaced mirror of the _G export above; new internal callers should use
 --- this instead of the global.
-MSUF.Fonts.RequestRecovery = RequestFontRecovery
+MSUF.Fonts.RequestRecovery = RequestExternalFontRecovery
 
 -- The per-frame init layout uses a font snapshot that can pre-date the font being
 -- loadable, so kick one font apply + readiness-gated text relayout at login

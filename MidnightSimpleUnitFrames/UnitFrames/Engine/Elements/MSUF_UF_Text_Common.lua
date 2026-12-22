@@ -146,7 +146,7 @@ local function SetFont(fs, spec, size, role)
       fs._msufFontEpoch = nil
       fs._msufFontAttemptEpoch = fontEpoch
       fs._msufFontPending = true
-      MarkFontApplyFailed()
+      MarkFontApplyFailed(font)
       fontReady = false
     end
   end

@@ -259,7 +259,7 @@ do
             return true, requested, "cached"
         end
         if not ApplyOne(fs, requested, size, flags) then
-            MSUF_MarkFontApplyFailed()
+            MSUF_MarkFontApplyFailed(requested)
             return false, requested, "pending"
         end
         fs._msufFontRequestPath = requested

@@ -219,7 +219,7 @@ local function SetFont(region, spec, size, role)
       region._msufStatusFontEpoch = nil
       region._msufStatusFontAttemptEpoch = fontEpoch
       region._msufStatusFontPending = true
-      MarkFontApplyFailed()
+      MarkFontApplyFailed(font)
       fontReady = false
     end
   end
