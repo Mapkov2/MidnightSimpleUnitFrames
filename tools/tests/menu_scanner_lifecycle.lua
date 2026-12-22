@@ -149,7 +149,11 @@ local function OpenList(windowState)
 end
 assert(Model.AddBlacklistSpell("player", 1459, "buff"))
 OpenList()
+-- Clear the previous fight's captures through the same Shift-click used in the menu.
+local previousShift = mw.env.IsShiftKeyDown
+mw.env.IsShiftKeyDown = function() return true end
 MenuWorld.FireScript(Shown("Rescan"), "OnClick", "LeftButton")
+mw.env.IsShiftKeyDown = previousShift
 assert(Listed() == "1459 6673", "Rescan listed " .. Listed())
 local picker, block = Picker(), Shown("Block selected aura")
 assert(picker:GetValue() == 1459 and not block:IsEnabled(), "a blocked aura can be blocked again")
