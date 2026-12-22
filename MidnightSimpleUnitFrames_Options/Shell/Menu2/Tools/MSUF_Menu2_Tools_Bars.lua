@@ -38,8 +38,11 @@ local function RoundingApplier()
             return
         end
         if M.IsConfigCombatLocked and M.IsConfigCombatLocked(true) then
+            pending = nil
             releaseScheduled = nil
             CancelTimer()
+            -- Combat closed the menu before the pause ended: the apply service holds the request until the fight is over.
+            M.ApplyService.RequestRoundedBars("MSUF2_ROUNDED", CurrentBarsScope())
             return false
         end
         pending = nil

@@ -101,4 +101,48 @@ if core.TooltipSpellIDs then
     assert(client[ids] == "1" and writes == 0, "Undo of another step wrote an aura tooltip option")
 end
 
+
+-- One Shift-wheel step opens no transaction: combat that closes the menu before the Corner rounding pause ends leaves one
+-- apply for the end of the fight, and the reopened row repeats none.
+env.MSUF_DB.bars.roundedFramesEnabled = true
+local ui = assert(M.EditorPilot.Open("all frames", "Frame shape"))
+ui.body:SetSize(1250, 540)
+ui.inspectorPanel:SetSize(380, 470)
+ui:Layout()
+local slider
+for _, setting in ipairs(ui.partByKey["Frame shape"].settings) do
+    if setting.savedKey == "bars.roundedCornerStrength" then
+        assert(ui:Reveal("all frames", "Frame shape", setting), "the Corner rounding row did not open")
+        mw:RunTimers()
+        slider = ui.unitEditorWidgets[setting.key]
+    end
+end
+assert(slider, "All frames has no Corner rounding slider")
+-- The client reports a changed value; the shared stub only stores it.
+local Store = slider.SetValue
+function slider:SetValue(value)
+    if value == self:GetValue() then return end
+    Store(self, value)
+    MW.FireScript(self, "OnValueChanged", value)
+end
+rounded = 0
+env.IsShiftKeyDown = function() return true end
+env.IsControlKeyDown = function() return false end
+local strength = slider:GetValue()
+MW.FireScript(slider, "OnMouseWheel", 1)
+assert(env.MSUF_DB.bars.roundedCornerStrength == strength + 1 and rounded == 0, "the wheel step did not wait for its pause")
+core.Util.InCombat("PLAYER_REGEN_DISABLED")
+M.HideSlashMenuAndMinibar(mw.win)
+MW.FireScript(slider, "OnHide")
+widgets:SetCombat(true)
+mw:RunTimers()
+assert(rounded == 0, "the cut wheel step applied in combat")
+widgets:SetCombat(false)
+core.Util.InCombat("PLAYER_REGEN_ENABLED")
+widgets:FireEvent("PLAYER_REGEN_ENABLED")
+mw:RunTimers()
+assert(rounded == 1, "the cut wheel step applied " .. rounded .. " times after combat, expected once")
+MW.FireScript(slider, "OnShow")
+mw:RunTimers()
+assert(rounded == 1, "the reopened row applied the step again")
 print("menu_history_combat_commit_smoke (" .. flavor .. "): ok")
