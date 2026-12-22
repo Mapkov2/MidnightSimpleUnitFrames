@@ -269,7 +269,7 @@ local function SetShown(frame, shown)
     if shown then bar:Show() else bar:Hide() end
   end
   local bg = frame.powerBarBG
-  if bg then if shown then bg:Show() else bg:Hide() end end
+  if bg then if shown and frame._msufClassPowerOocHidden ~= true then bg:Show() else bg:Hide() end end
   local trail = frame.powerLossTrail
   if trail then
     ForEachTrailSnapshot(trail, SetSnapshotShown, shown)
@@ -285,7 +285,9 @@ end
 -- This alpha lane is independent of configured fill/text alpha and never
 -- changes Power's enabled state or the Player frame. Bar children (shape edge,
 -- gradients and rounded separator) inherit it. Background, modern border and
--- loss trails are siblings, so each receives the same gate.
+-- loss trails are siblings, so each receives the same gate. The one alpha of
+-- a texture also holds its painted opacity: the background is shown and hidden
+-- instead, and the trails return to the bar's opacity.
 local function SetClassResourceOocAlpha(region, hidden)
   if not region then return end
   if hidden then
@@ -299,7 +301,7 @@ local function SetClassResourceOocAlpha(region, hidden)
   end
 end
 
-local function SetClassResourceOocTrail(snapshot, hidden)
+local function SetClassResourceOocTrail(snapshot, hidden, alpha)
   if not snapshot then return end
   if snapshot._msufClassResourceOocHidden ~= (hidden or nil) then
     local animation = snapshot._msufLossAnimation
@@ -310,8 +312,9 @@ local function SetClassResourceOocTrail(snapshot, hidden)
   end
   -- ChunkedSetValue may start another snapshot while hidden. Its StatusBar
   -- frame alpha is animated back to 1, but this texture gate stays at zero.
+  -- A color paint in Power.Apply opens it, so the gate at its end writes it again.
   local texture = snapshot.GetStatusBarTexture and snapshot:GetStatusBarTexture()
-  SetClassResourceOocAlpha(texture, hidden)
+  if texture then texture:SetAlpha(hidden and 0 or alpha) end
 end
 
 function Power.SetClassResourceOocHidden(frame, hidden)
@@ -319,18 +322,19 @@ function Power.SetClassResourceOocHidden(frame, hidden)
   hidden = hidden == true
   if not hidden and frame._msufClassPowerOocHidden ~= true then return end
   frame._msufClassPowerOocHidden = hidden or nil
-  local bar = frame.targetPowerBar
+  local bar, bg = frame.targetPowerBar, frame.powerBarBG
   SetClassResourceOocAlpha(bar, hidden)
-  SetClassResourceOocAlpha(frame.powerBarBG, hidden)
+  if bg then bg:SetShown(not hidden and bar._msufShown == true) end
   SetClassResourceOocAlpha(bar and bar.MSUFPowerBorderHost, hidden or frame._msufPowerResourceMissing == true)
   local trail = frame.powerLossTrail
   if trail then
     -- Combat-transition path: iterate inline rather than through ForEachTrailSnapshot.
     local pool = trail._msufLossTrailPool
+    local alpha = frame.MSUFSpec.power.alpha or 1
     if pool then
-      for i = 1, #pool do SetClassResourceOocTrail(pool[i], hidden) end
+      for i = 1, #pool do SetClassResourceOocTrail(pool[i], hidden, alpha) end
     else
-      SetClassResourceOocTrail(trail, hidden)
+      SetClassResourceOocTrail(trail, hidden, alpha)
     end
   end
   local text = MSUF.UFText
