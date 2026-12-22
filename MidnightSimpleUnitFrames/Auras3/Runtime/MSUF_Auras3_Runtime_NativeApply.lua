@@ -92,7 +92,8 @@ local function StuckContainers(Runtime, RunNextFrame)
         end
     end
 
-    -- Call right after a request. The replacement waits for the next frame: the caller walks the registered containers.
+    -- Call right after a request or when the container comes on screen. The replacement waits for the next frame, because callers walk
+    -- the registered containers.
     return function(container)
         if container:GetOnUpdateMode() ~= 0 or container._msufA3Stuck then return end -- Enum.OnUpdateMode.Disabled
         container._msufA3Stuck = true
@@ -594,7 +595,7 @@ end
 
 NativeApply.ApplyGroupSlots = ApplyGroupSlots
 
-local function RefreshNativeContainer(container, forceRefresh, lane, parentFrame)
+local function RefreshNativeContainer(container, forceRefresh, lane, parentFrame, shown)
     lane = lane or (container and container._msufA3NativeLaneConfig)
     if container then
         container._msufA3NativeLaneConfig = lane or container._msufA3NativeLaneConfig
@@ -607,11 +608,14 @@ local function RefreshNativeContainer(container, forceRefresh, lane, parentFrame
     if not Containers.NativeContainerVisible(container) then return true end
     if forceRefresh == true and type(container.UpdateAllAuras) == "function" then
         container:UpdateAllAuras()
+        shown = true
     end
+    -- One that comes on screen has an update to run that it asked for itself, in its own OnHide at the latest.
+    if shown == true then NativeApply.ReplaceIfStuck(container) end
     return true
 end
 
-RefreshAppliedNativeRoot = function(root, forceRefresh)
+RefreshAppliedNativeRoot = function(root, forceRefresh, shown)
     if not (root and root._msufA3NativeRoot == true and root._msufA3Applied == true) then return false end
     local cfg = root._msufA3Config
     local lanes = cfg and cfg.lanes or nil
@@ -626,7 +630,7 @@ RefreshAppliedNativeRoot = function(root, forceRefresh)
         local lane = lanes[order[i]]
         if lane and lane.enabled == true and not GroupSlotsOwnsLane(groupSlots, lane) then
             any = true
-            ok = RefreshNativeContainer(root[lane.rootKey], forceRefresh, lane, parentFrame) and ok
+            ok = RefreshNativeContainer(root[lane.rootKey], forceRefresh, lane, parentFrame, shown) and ok
         end
     end
     for i = 1, #groupSlots.keys do
@@ -634,14 +638,14 @@ RefreshAppliedNativeRoot = function(root, forceRefresh)
         local owner = groupSlots.owners[key]
         if owner then
             any = true
-            ok = RefreshNativeContainer(root[key], forceRefresh, owner, parentFrame) and ok
+            ok = RefreshNativeContainer(root[key], forceRefresh, owner, parentFrame, shown) and ok
         end
     end
     for i = group and 4 or 1, #EFFECT_ROOT_FIELDS do
         local spellIndicatorRoot = cfg[EFFECT_ROOT_FIELDS[i]]
         if SpellIndicatorsRuntime.IsRoot(spellIndicatorRoot) then
             any = true
-            ok = RefreshNativeContainer(root[spellIndicatorRoot.rootKey], forceRefresh, spellIndicatorRoot, parentFrame) and ok
+            ok = RefreshNativeContainer(root[spellIndicatorRoot.rootKey], forceRefresh, spellIndicatorRoot, parentFrame, shown) and ok
         end
     end
     if ok and any then A3.nativeAuraRuntimeError = nil end

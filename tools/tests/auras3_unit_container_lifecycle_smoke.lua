@@ -50,6 +50,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         Request(self)
     end
     function M:IsEnabled() return self.nativeEnabled ~= false end
+    function M:IsVisible()
+        local frame = self
+        while frame and frame.shown ~= false do frame = frame.parent end
+        return frame == nil
+    end
     function M:GetUnit() return self.nativeUnit end
     function M:SetUnit(unit)
         self.nativeUnit = unit
@@ -444,8 +449,8 @@ do
 end
 
 -- One update that an error cuts off leaves Blizzard's container dirty for good, and it never schedules another. The auras of
--- the old unit must not stay for the rest of the session: at the next unit change that container is replaced, the healthy ones
--- stay as they are.
+-- the old unit must not stay for the rest of the session: at the next unit change, or when its frame appears, that container
+-- is replaced. The healthy ones stay as they are.
 do
     local function Live(frame)
         local live = {}
@@ -526,6 +531,22 @@ do
         Show(true)
         CheckAuras(focus, count, "after Debuffs were off and on")
         assert((focus.Auras.Debuffs == debuffs) ~= broken, broken and "the stuck container is still in use" or "the parked lane was built anew")
+    end
+
+    -- Cut off while the unit stays, then the frame goes and comes back with the next unit. A boss frame is still hidden when the
+    -- event of the new boss arrives. Blizzard's OnHide_Intrinsic asks every container for the update that runs on the next show.
+    for _, broken in ipairs({ true, false }) do
+        local before, stuck = Live(focus), broken and focus.Auras.Debuffs or nil
+        for _, container in ipairs(before) do container:UpdateAllAuras() end
+        Updates(stuck)
+        focus:Hide()
+        for _, container in ipairs(before) do container:UpdateAllAuras() end
+        Focus(broken and "Grace" or "Heidi")
+        focus:Show()
+        focus.Auras:GetScript("OnShow")(focus.Auras)
+        Drain()
+        local when = "after the frame was hidden between two units"
+        Untouched(before, stuck, CheckAuras(focus, count, when), when)
     end
 
     -- An error in every update must not build containers without end, because frames are never freed.
