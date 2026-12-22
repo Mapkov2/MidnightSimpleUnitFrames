@@ -347,7 +347,11 @@ local function EnsureIconFrame()
     iconFrame:SetFrameStrata("HIGH")
     iconFrame:SetFrameLevel(50)
     iconFrame:Hide()
-    iconFrame:HookScript("OnHide", DetachTimeDriver)
+    iconFrame:HookScript("OnHide", function(frame)
+        local shown = frame:IsShown()
+        if not issecretvalue(shown) and shown then return end
+        if frame._msufFocusCastActive then DetachTimeDriver() end
+    end)
 
     iconFrame.bg = PixelLayoutRegion(iconFrame:CreateTexture(nil, "BACKGROUND"))
     iconFrame.bg:SetAllPoints()
@@ -720,19 +724,15 @@ local function ApplyCastState(state)
     if not IsFocusKickEnabled() then
         feedbackGeneration = feedbackGeneration + 1
         feedbackActive = false
-        if iconFrame then
-            iconFrame._msufFocusCastActive = nil
-            if iconFrame.timeText then
-                iconFrame.timeText:SetText("")
-                iconFrame.timeText:Hide()
-            end
-            iconFrame:Hide()
-        end
-        return
+        if not iconFrame then return end
+        state = nil
+    else
+        EnsureIconFrame()
     end
 
-    EnsureIconFrame()
     if not (state and state.active == true) then
+        -- A hidden parent or interrupt feedback can prevent the icon's own OnHide.
+        DetachTimeDriver()
         iconFrame._msufFocusCastActive = nil
         if iconFrame.timeText then
             iconFrame.timeText:SetText("")

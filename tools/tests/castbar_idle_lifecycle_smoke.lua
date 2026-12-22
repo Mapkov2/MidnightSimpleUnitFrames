@@ -1,6 +1,31 @@
 -- Disabled indicators and stopped pool bars must resume through their real owners.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local World = dofile(root .. "/tools/tests/castbar_secret_world.lua")
+
+local function CheckHiddenFocus(cb, general, source, icon, state, Bound)
+    -- Under a hidden parent, hiding the child does not fire OnHide a second time.
+    local hide = icon.Hide
+    function icon:Hide() self.shown = false end
+    cb.FocusKick.FocusKick_ApplyCastState(nil)
+    assert(not icon:IsShown() and not Bound(), "hidden focus stop retained a binding")
+    cb.FocusKick.FocusKick_ApplyCastState(state)
+    assert(Bound(), "new focus cast lost its timer")
+    cb.FocusKick.FocusKick_PlayInterruptFeedback()
+    cb.FocusKick.FocusKick_ApplyCastState(nil)
+    assert(icon:IsShown() and not Bound(), "interrupt feedback retained the stopped focus timer")
+    cb.FocusKick.FocusKick_ApplyCastState({ active = true, icon = state.icon })
+    assert(source._msufTimeTextFollower == icon.timeText, "missing fallback follower")
+    general.enableFocusKickIcon = false
+    cb.Config.Invalidate()
+    cb.FocusKick.FocusKick_ApplyCastState(state)
+    assert(not icon:IsShown() and not Bound() and not source._msufForceLuaTimeTextFollower, "hidden disable retained the follower")
+    general.enableFocusKickIcon = true
+    cb.Config.Invalidate()
+    icon.Hide = hide
+    cb.FocusKick.FocusKick_ApplyCastState(state)
+    assert(icon:IsShown() and Bound(), "re-enabled focus lost its timer")
+end
+
 local clients = arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla", "TBC", "Mists" }
 
 local function Run(flavor)
@@ -39,7 +64,9 @@ local function Run(flavor)
     ready.KickReady_RefreshFrame(frame)
     assert(not frame.kickReadyBox:IsShown(), "rebound disabled target retained the focus indicator")
 
-    local state = { active = true, icon = 136243, isNotInterruptible = false }
+    world:StartCast("focus", "Frostbolt", 10, 52)
+    local state = { active = true, icon = 136243, isNotInterruptible = false,
+        durationObj = env.UnitCastingDuration and env.UnitCastingDuration("focus") }
     cb.FocusKick.FocusKick_ApplyCastState(state)
     local events = assert(world:Named("MSUF_InterruptReady_EventFrame"))
     local warmed = discoveries
@@ -50,7 +77,18 @@ local function Run(flavor)
     assert(discoveries == warmed, "focus repaints repeated interrupt discovery")
     world:Fire(events, "SPELLS_CHANGED")
     assert(discoveries > warmed, "spell changes no longer refresh interrupt discovery")
+    local icon = assert(cb.Frames.focusKick)
+    local source = assert(cb.Frames.Get("focus"))
+    local function Bound()
+        local binding = icon._msufDurationTextBinding
+        return binding and binding.enabled or source._msufTimeTextFollower == icon.timeText
+    end
+    assert(icon:IsShown() and Bound(), "focus time fixture")
+    assert(icon:GetScript("OnHide"))(icon)
+    assert(icon:IsShown() and Bound(), "parent hide detached the focus time driver")
+    CheckHiddenFocus(cb, general, source, icon, state, Bound)
     cb.FocusKick.FocusKick_ApplyCastState(nil)
+    assert(not icon:IsShown() and not Bound(), "real focus stop retained a binding")
 
     -- A new profile revision must activate a previously disabled frame.
     general.kickReadyShowTarget = true
