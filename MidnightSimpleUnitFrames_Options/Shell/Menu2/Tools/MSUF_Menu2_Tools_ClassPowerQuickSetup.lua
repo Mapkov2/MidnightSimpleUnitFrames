@@ -19,6 +19,8 @@ local floor = math.floor
 local Bars, DeepCopyTable = Parts.Bars, AP.DeepCopyTable
 local ApplyClassPower, QuickRefreshAll = Parts.ApplyClassPower, Parts.QuickRefreshAll
 local QUICK_SETUP_FLAG = "quickSetupClassBarOffered"
+local QUICK_RESULT, QUICK_OFFER = "MSUF2_CLASSPOWER_QUICK_RESULT", "MSUF2_CLASSPOWER_QUICK_OFFER"
+local QUICK_CONFIRM = "MSUF2_CLASSPOWER_QUICK_CONFIRM"
 local QUICK_CP_HEIGHT = 4
 local QUICK_DPB_HEIGHT = 6
 local QUICK_DPB_GAP = 4
@@ -40,7 +42,7 @@ local quickSetupFirstRunChecked = false
 local function QuickTr(text) return (M.Tr and M.Tr(text)) or text end
 local function QuickSnapshot()
     local db = M.EnsureDB()
-    local snapshot = {}
+    local snapshot = { profile = MSUF.ProfileRuntime.Identity() }
     for scope, keys in pairs(QUICK_KEYS) do
         local source, values = db[scope] or {}, {}
         for i = 1, #keys do values[keys[i]] = DeepCopyTable(source[keys[i]]) end
@@ -197,19 +199,31 @@ end
 -- The result offers Undo; Escape must not answer it, so it is a menu-owned
 -- prompt (M.ShowPrompt). The offer is Blizzard's generic confirmation.
 local function ShowQuickSetupResult(popupText)
-    M.ShowPrompt("MSUF2_CLASSPOWER_QUICK_RESULT", {
+    M.ShowPrompt(QUICK_RESULT, {
         text = QuickTr(popupText), accept = OKAY, cancel = QuickTr("Undo"), hideOnEscape = false,
+        -- Undo waits for the end of combat; Okay writes nothing.
+        canAnswer = function(field) return field ~= "onCancel" or not M.BlockCombatAction() end,
         onAccept = function() quickSetupUndoSnapshot = nil end,
         onCancel = function()
-            if not quickSetupUndoSnapshot then return end
-            QuickRestore(quickSetupUndoSnapshot)
+            local snapshot = quickSetupUndoSnapshot
             quickSetupUndoSnapshot = nil
-            QuickRefreshAll("ClassPowerQuickSetupUndo")
+            if not (snapshot and MSUF.ProfileRuntime.IsCurrentIdentity(snapshot.profile)) then return end
+            M.RunWithHistory("Quick Setup: Class Bar", "classpower:quick_setup_undo", function()
+                QuickRestore(snapshot)
+                QuickRefreshAll("ClassPowerQuickSetupUndo")
+            end)
         end,
     })
 end
+-- The three questions outlive the menu window, but not the profile they were asked for.
+function M.CloseQuickSetupForProfileChange()
+    quickSetupUndoSnapshot = nil
+    M.HidePrompt(QUICK_OFFER)
+    M.HidePrompt(QUICK_CONFIRM)
+    M.HidePrompt(QUICK_RESULT)
+end
 local function ShowQuickSetupOffer()
-    M.ShowPrompt("MSUF2_CLASSPOWER_QUICK_OFFER", {
+    M.ShowPrompt(QUICK_OFFER, {
         text = QuickTr("Welcome to Class Resources!\n\n"
             .. "Would you like to automatically set up a\n"
             .. "detached Class Bar positioned above your\n"
@@ -221,12 +235,17 @@ local function ShowQuickSetupOffer()
             .. "|cff00ff00Quick Setup: Class Bar|r button above."),
         accept = QuickTr("Setup Now"), cancel = QuickTr("Not Now"), showAlert = true,
         onAccept = function()
+            if M.BlockCombatAction() then return end
             QuickOffered(true)
+            local profile = MSUF.ProfileRuntime.Identity()
             C_Timer.After(0.05, function()
+                if not MSUF.ProfileRuntime.IsCurrentIdentity(profile) then return end
                 MSUF.Require("MSUF2_ClassPowerQuickSetup", FILE)()
             end)
         end,
-        onCancel = function() QuickOffered(true) end,
+        onCancel = function()
+            if not M.IsConfigCombatLocked() then QuickOffered(true) end
+        end,
     })
 end
 local function ApplyQuickSetup()
@@ -261,7 +280,7 @@ local function ExecuteQuickSetup()
 end
 -- The Quick Setup button's click: the confirmation that runs the setup. The editor's button asks the same.
 local function ConfirmQuickSetup()
-    M.ShowPrompt("MSUF2_CLASSPOWER_QUICK_CONFIRM", {
+    M.ShowPrompt(QUICK_CONFIRM, {
         text = M.Format(
             "Set up Class Resources and Player Power?\n\nChanges visibility, anchors, sizes and positions.\nPlacement: %s.\n\nUndo is available.",
             M.Tr("Essential Cooldowns or screen center")),
@@ -278,8 +297,9 @@ end)
 local function MaybeOfferQuickSetup()
     if quickSetupFirstRunChecked or QuickOffered() then return end
     quickSetupFirstRunChecked = true
+    local profile = MSUF.ProfileRuntime.Identity()
     C_Timer.After(0.15, function()
-        if not QuickOffered() then ShowQuickSetupOffer() end
+        if MSUF.ProfileRuntime.IsCurrentIdentity(profile) and not QuickOffered() then ShowQuickSetupOffer() end
     end)
 end
 -- The Quick Setup button of the editor and the Class resource part's first-run offer reach these through the page parts.

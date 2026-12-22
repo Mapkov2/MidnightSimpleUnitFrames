@@ -457,7 +457,8 @@ end
 --- spec: text, accept / cancel (button labels; the generic dialog defaults to
 --- YES / NO), onAccept(text), onCancel(), showAlert, single (one button),
 --- hideOnEscape (false: Escape does not answer), owned (always the owned
---- frame), input = { maxLetters = n }, canAnswer() (optional answer gate).
+--- frame), input = { maxLetters = n }, canAnswer(field) (optional answer gate
+--- of the owned frame; field: "onAccept" or "onCancel").
 --- reload uses an owned frame with a dedicated ReloadUI accept click; in combat
 --- that click prints the combat refusal and leaves the prompt open.
 --- An owned prompt with keepOpenOnAccept lets its accept handler close it.
@@ -495,8 +496,8 @@ end
 local function PromptButtonClick(button)
     local frame = button:GetParent()
     local spec = frame._msufPromptSpec
-    if spec.canAnswer and not spec.canAnswer() then return end
     local field = button._msufPromptField
+    if spec.canAnswer and not spec.canAnswer(field) then return end
     if field ~= "onAccept" or not spec.keepOpenOnAccept then frame:Hide() end
     local handler = spec[field]
     if handler then handler() end

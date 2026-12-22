@@ -3,6 +3,7 @@
 -- (EditorPilot.PartOpened). Pinned: no offer on other parts, one offer per session even while unanswered, the once-only flag set by
 -- an answer (and no setting written by declining), no second offer after reselecting or reopening, no offer when the flag is
 -- already saved, and one new offer after MSUF_QuickSetup_ResetFirstRun.
+-- The result window's Undo restores only the profile the setup ran on, outside combat and as an undo step of its own.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local OFFER = "MSUF2_CLASSPOWER_QUICK_OFFER"
@@ -100,6 +101,110 @@ do
     Show(mw, ui, "Power")
     Show(mw, ui, "Class resource")
     assert(Offers(prompts) == 0, "a profile that already answered the offer was offered again")
+end
+
+-- The result window stays open over a closed menu, a fight and a profile switch.
+do
+    local mw = World.Open(root, client, { beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        world.env.UnitGUID = function() return "Player-1-1" end
+    end, nativeButtonLifecycle = true, clientScriptBindings = true, tocMetadata = true })
+    local M, env = mw.M, mw.env
+    local RESULT = "MSUF2_CLASSPOWER_QUICK_RESULT"
+    local setup = assert(mw.core.PublicGlobals.MSUF2_ClassPowerQuickSetup, "missing MSUF2_ClassPowerQuickSetup")
+    local switch = assert(mw.core.Require("MSUF_SwitchProfile", "test"))
+    local function Saved()
+        local db = M.EnsureDB()
+        return Plain({ bars = db.bars, player = db.player }, 0)
+    end
+    local function Steps() return M.GetHistoryState().undoCount end
+    local function Setup()
+        setup()
+        mw:RunTimers()
+        assert(M.IsPromptShown(RESULT), "the quick setup did not show its result")
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame._msufPromptButtons and frame:IsShown() then return frame._msufPromptButtons[1], frame._msufPromptButtons[2] end
+        end
+    end
+    local function Click(button)
+        button:Click("LeftButton")
+        mw:RunTimers()
+    end
+    local own = assert(env.MSUF_ActiveProfile)
+    env.MSUF_GlobalDB.profiles.Second = M.DeepCopy(M.EnsureDB())
+    assert(switch("Second"))
+    mw:RunTimers()
+    local db = M.EnsureDB()
+    db.bars.classPowerWidthMode, db.bars.classPowerOffsetX = "custom", 77
+    db.player.powerBarDetached, db.player.detachedPowerBarWidth, db.player.detachedPowerBarHeight = true, 444, 21
+    assert(switch(own))
+    mw:RunTimers()
+
+    -- The same profile: a later edit of another setting stays, and the restore is one step the player can take back.
+    local before = Saved()
+    local _, undo = Setup()
+    local ready = Saved()
+    assert(ready ~= before, "the quick setup wrote nothing: this test lost its case")
+    local scaling = not M.EnsureDB().general.disableScaling
+    M.RunWithHistory("Later edit", "test:later", function() M.EnsureDB().general.disableScaling = scaling end)
+    local steps = Steps()
+    Click(undo)
+    assert(Saved() == before and M.EnsureDB().general.disableScaling == scaling, "Undo did not restore exactly the settings from before the setup")
+    assert(Steps() == steps + 1, "the result's Undo recorded " .. Steps() - steps .. " undo steps, expected 1")
+    assert(M.Undo(), "the result's Undo cannot be taken back")
+    mw:RunTimers()
+    assert(Saved() == ready, "taking the result's Undo back did not bring the setup back")
+    assert(M.Redo())
+    mw:RunTimers()
+
+    -- Combat: Undo writes nothing and waits; Okay still closes the window.
+    local okay
+    okay, undo = Setup()
+    mw.world.widgets:SetCombat(true)
+    Click(undo)
+    assert(Saved() == ready and M.IsPromptShown(RESULT), "Undo of the setup result was answered in combat")
+    mw.world.widgets:SetCombat(false)
+    Click(undo)
+    assert(Saved() == before and not M.IsPromptShown(RESULT), "Undo of the setup result did not work after combat")
+    okay = Setup()
+    mw.world.widgets:SetCombat(true)
+    Click(okay)
+    assert(Saved() == ready and not M.IsPromptShown(RESULT), "Okay did not close the setup result in combat")
+    mw.world.widgets:SetCombat(false)
+
+    -- Dismissal clears the retained snapshot: a stale Undo click afterwards writes nothing.
+    okay, undo = Setup()
+    Click(okay)
+    assert(not M.IsPromptShown(RESULT) and Saved() == ready, "Okay did not dismiss the setup result")
+    undo:GetScript("OnClick")(undo)
+    mw:RunTimers()
+    assert(Saved() == ready, "a dismissed setup result still restored on a stale Undo click")
+
+    -- Same-name mutation (import/reset into the active profile): the result closes and stale Undo writes nothing.
+    _, undo = Setup()
+    mw.core.ProfileRuntime.BeforeMutation()
+    assert(not M.IsPromptShown(RESULT), "same-profile mutation left the setup result open")
+    undo:GetScript("OnClick")(undo)
+    mw:RunTimers()
+    assert(Saved() == ready, "same-profile mutation allowed a stale Undo click to restore")
+
+    -- Another profile: the window closes with the switch and nothing brings the first profile's values over.
+    _, undo = Setup()
+    M.HideSlashMenuAndMinibar(mw.win)
+    assert(M.IsPromptShown(RESULT), "closing the menu closed the setup result: this test lost its case")
+    assert(switch("Second"))
+    mw:RunTimers()
+    local second = Saved()
+    steps = Steps()
+    assert(not M.IsPromptShown(RESULT), "the setup result of another profile stayed open")
+    undo:GetScript("OnClick")(undo)
+    mw:RunTimers()
+    assert(Saved() == second and Steps() == steps, "Undo of the setup result wrote into another profile")
+    assert(switch(own))
+    mw:RunTimers()
+    undo:GetScript("OnClick")(undo)
+    mw:RunTimers()
+    assert(Saved() == ready and not M.IsPromptShown(RESULT), "an expired setup result came back with its profile")
 end
 
 print("PASS " .. client .. ": the class bar quick setup is offered once on Player > Class resource")

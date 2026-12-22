@@ -26,6 +26,7 @@ end
 local function MSUF_ProfileIO_BeforeActiveProfileMutation()
     local menu = MSUF.MSUF2
     if menu and menu.CloseColorPickerForProfileChange then menu.CloseColorPickerForProfileChange() end
+    if menu and menu.CloseQuickSetupForProfileChange then menu.CloseQuickSetupForProfileChange() end
     profileGeneration = profileGeneration + 1
     local auras = MSUF.MSUF_Auras3
     -- In combat auras apply the new profile at combat end; lanes compiled
