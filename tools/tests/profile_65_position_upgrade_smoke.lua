@@ -57,6 +57,7 @@ local function Legacy(revision)
         conf.point, conf.relativePoint = "CENTER", "CENTER"
         conf.screenPositionMode, conf.screenPositionHeight = "relativeHeight", 1440
     end
+    profile.player.detachedPowerBarOriginX, profile.player.detachedPowerBarOriginY = 37, -52
     profile.targettarget.anchorFrameName = "UpgradeNamedAnchor"
     profile.targettarget.anchorToUnitframe = "GLOBAL"
     profile.targettarget.offsetX, profile.targettarget.offsetY = 13, -9
@@ -77,6 +78,8 @@ local function CheckPositions(profile, factor, height, label, namedReference)
         Near(conf.offsetY, values[3] * factor, label .. " " .. unit .. " Y")
         assert(conf.screenPositionHeight == height, label .. " reference height did not settle once")
     end
+    Near(profile.player.detachedPowerBarOriginX, 37 * factor, label .. " free power X")
+    Near(profile.player.detachedPowerBarOriginY, -52 * factor, label .. " free power Y")
     for _, unit in ipairs({ "targettarget", "pettarget" }) do
         assert(profile[unit].screenPositionHeight == namedReference, label .. " changed a relative/named anchor reference")
     end

@@ -1265,9 +1265,14 @@ local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe)
   end
   if previous and previous >= 400 and previous <= 10000 and math.abs(previous - height) > 0.01 then
     local factor = height / previous
-    -- The raid size layouts hold their own offsets in the same space.
-    for _, field in ipairs({ "offsetX", "offsetY", "x", "y", "tier10X", "tier10Y", "tier20X", "tier20Y",
-        "tier25X", "tier25Y", "tier40X", "tier40Y" }) do
+    -- The raid size layouts and the free Player power bar hold their own points in the same space.
+    local fields = { "offsetX", "offsetY", "x", "y", "tier10X", "tier10Y", "tier20X", "tier20Y",
+      "tier25X", "tier25Y", "tier40X", "tier40Y", "detachedPowerBarOriginX", "detachedPowerBarOriginY" }
+    -- A free bar stands at its origin plus these offsets; on the Class Resource they are only a gap.
+    if type(conf.detachedPowerBarOriginX) == "number" and conf.detachedPowerBarAnchorToClassPower ~= true then
+      fields[15], fields[16] = "detachedPowerBarOffsetX", "detachedPowerBarOffsetY"
+    end
+    for _, field in ipairs(fields) do
       if type(conf[field]) == "number" then conf[field] = conf[field] * factor end
     end
   end
