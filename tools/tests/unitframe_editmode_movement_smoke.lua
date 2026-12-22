@@ -723,6 +723,46 @@ do
         EM2.Snap.Apply, EM2.Snap.IsEnabled = oldApply, oldEnabled
         mouseDown = true
 
+        -- A drag selects the raid group like a mover drag does: the arrow keys
+        -- and the toolbar's Reset leave the element selected before alone.
+        do
+            local saved, right = {}, nil
+            for k, v in pairs(raid) do saved[k] = v end
+            for _, candidate in ipairs(world.widgets.frames) do
+                if candidate.frameName == "MSUF_EM2_NudgeRIGHT" then right = candidate end
+            end
+            local playerX, playerY, castX = db.player.offsetX, db.player.offsetY, db.general.castbarPlayerOffsetX
+            EM2.State.SetUnitKey("player")
+            EM2.Popups.Open("castbar_player")
+            Check(EM2.CastPopup.IsOpen(), "the castbar popup did not open")
+            cursorX, cursorY = Physical(sample)
+            sample:GetScript("OnMouseDown")(sample, "LeftButton")
+            cursorX, cursorY = cursorX + 40, cursorY + 16
+            sample:GetScript("OnMouseUp")(sample, "LeftButton")
+            world.widgets:RunTimers()
+            Check(raid.offsetX ~= savedX, "the raid drag did not move the group")
+            Check(EM2.State.GetUnitKey() == "gf_raid" and not EM2.CastPopup.IsOpen(), "a raid drag did not select the raid group")
+            local priority = GF.GetPriorityConf()
+            local priorityOn = priority.enabled
+            priority.enabled = true
+            Check(EM2.Registry.Get("gf_priority").getFrame() ~= nil, "selecting the raid group hid the priority group")
+            priority.enabled = priorityOn
+            local draggedX = raid.offsetX
+            right:GetScript("OnClick")(right, "LeftButton")
+            world.widgets:RunTimers()
+            Check(raid.offsetX == draggedX + 1, "the arrow key missed the dragged raid group")
+            EM2.HUD.ResetCurrentPosition()
+            world.widgets:RunTimers()
+            Check(raid.offsetX ~= draggedX + 1, "the toolbar's Reset missed the dragged raid group")
+            Check(db.player.offsetX == playerX and db.player.offsetY == playerY and db.general.castbarPlayerOffsetX == castX,
+                "the arrow key or Reset changed the element selected before the raid drag")
+            for k in pairs(raid) do raid[k] = nil end
+            for k, v in pairs(saved) do raid[k] = v end
+            Public("MSUF_GF_EM2_ShowPreview")()
+            world.widgets:RunTimers()
+            EM2.Undo.Clear()
+        end
+
         -- A different mouse button and a hidden source are not LeftButton releases.
         cursorX, cursorY = Physical(sample)
         sample:GetScript("OnMouseDown")(sample, "LeftButton")

@@ -278,12 +278,12 @@ end
 local function ShouldShowPreviewKind(kind)
   -- Menu2 and the quick popup use _activePreviewKind as transient navigation
   -- focus.  Native Edit Mode owns the complete in-world Group preview set, so a
-  -- delayed/cancelled menu settle must never let that focus hide Party, Raid, or
-  -- Mythic Raid.  External providers retain their explicit single-scope focus.
+  -- delayed/cancelled menu settle must never let that focus hide Party, Raid,
+  -- Mythic Raid or Priority.  External providers retain their explicit single-scope focus.
   local state = EM2 and EM2.State
   local external = state and type(state.GetProvider) == "function"
     and state.GetProvider() == "ellesmere"
-  if _em2Active and not external and kind ~= "priority" then return true end
+  if _em2Active and not external then return true end
   local selected = GetSelectedPreviewKind()
   return selected == nil or selected == kind
 end
@@ -765,6 +765,7 @@ local function BeginGroupDrag(frame, kind, source)
   EM2.QuickPopup.CommitFocusedEdits()
   if kind ~= "priority" then PrepareGroupDrag(kind) end
   EM2.Movers.GroupPress(key)
+  EM2.Movers.SelectDragged(key, cfg)
   if EM2.Focus and EM2.Focus.SetSelection then
     EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-drag" })
   end

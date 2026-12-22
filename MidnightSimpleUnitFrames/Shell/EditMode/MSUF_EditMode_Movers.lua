@@ -341,6 +341,7 @@ local function SelectDraggedMover(key, cfg)
         EM2.Popups.CloseAll()
     end
 end
+Movers.SelectDragged = SelectDraggedMover
 
 --- Shift-click group: every member shows the selected look, the selection is
 --- its lead (what the toolbar shows), and the drag ticker and the arrow keys
