@@ -167,6 +167,38 @@ end
 for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do CheckSacrifice(flavor) end
 print("PASS sacrifice interrupt: player/pet identity, cooldown, override, strict secrets and five client graphs")
 
+-- Where spells have ranks, a Felhunter learns Spell Lock Rank 1 (19244) at level 36 and Rank 2 (19647) only at level 52.
+local function CheckSpellLockRanks(flavor)
+    local w = World.New(root, { flavor = flavor, playerClass = "WARLOCK" })
+    local core, e = w.core, w.env
+    core.Require("MSUF_EnsureDB", "spell lock rank contract")(true)
+    local learned = 19244
+    e.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+    e.C_SpellBook.IsSpellKnown = function(id, bank) return bank == 1 and id == learned end
+    w.secretCooldowns = false
+    local k, token = core.KickReady, {}
+    k.Register(token, function() end, true)
+    k.SetActive(token, true)
+    local events = assert(w:Named("MSUF_InterruptReady_EventFrame"))
+    local green, red = e.CreateColor(0, 1, 0, 1), e.CreateColor(1, 0, 0, 1)
+    assert(k.SlotCount() == 1 and k.Spell(1) == 19244, flavor .. ": a Felhunter with Spell Lock Rank 1 counts as having no interrupt")
+    assert(k.SelectSlotColor(1, green, red) == green, flavor .. ": an unused Spell Lock Rank 1 is not ready")
+    w.cooldowns[19244] = { startTime = w.clock, total = 30 }
+    w:Fire(events, "SPELL_UPDATE_COOLDOWN", 19244)
+    assert(k.SelectSlotColor(1, green, red) == red, flavor .. ": a used Spell Lock Rank 1 stays ready")
+    learned = 19647
+    w:Fire(events, "SPELLS_CHANGED")
+    assert(k.SlotCount() == 1 and k.Spell(1) == 19647, flavor .. ": learning Spell Lock Rank 2 did not replace Rank 1")
+    learned = nil
+    w:Fire(events, "UNIT_PET", "player")
+    assert(k.SlotCount() == 0, flavor .. ": the dismissed Felhunter's Spell Lock is still tracked")
+    k.SetActive(token, false)
+    k.Unregister(token)
+    assert(#w.errors == 0, table.concat(w.errors, "\n"))
+end
+for _, flavor in ipairs({ "Forever", "Vanilla", "TBC" }) do CheckSpellLockRanks(flavor) end
+print("PASS spell lock ranks: Felhunter Rank 1, upgrade to Rank 2 and dismissal")
+
 -- Demonology can bring a Felhunter: the interrupt follows the pet, never the spec alone.
 do
     local w = World.New(root, { flavor = "Mainline", playerClass = "WARLOCK" })

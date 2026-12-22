@@ -44,6 +44,7 @@ local function World(playerOnly)
             if w.hideFullName then return w.hidden, w.realms[unit] end
             return w.units[unit], w.realms[unit]
         end,
+        GetNormalizedRealmName = function() return w.ownRealm end,
         UnitIsPlayer = function(unit)
             w.playerReads = w.playerReads + 1
             return unit ~= "pet"
@@ -184,6 +185,27 @@ for _, first in ipairs({ false, "First" }) do
     assert(w.resolve("party1") == "Updated" and w.resolve("target") == "Cee", "editing one realm disturbed the other")
     w.EndCombat()
     assert(w.paints == paints + 1, "an edit on a different realm repainted the target")
+end
+
+-- The client leaves the realm out for players of the own realm. Their known names stay in combat like everybody else's.
+for _, missing in ipairs({ false, "" }) do
+    local w = World(true)
+    w.ownRealm, w.nicks["Clara-Home"] = "Home", "Cee"
+    w.realms.target, w.realms.party1, w.units.party1 = missing or nil, missing or nil, "Dora"
+    w.units.target = "Clara"
+    assert(w.resolve("target") == "Cee" and w.resolve("party1") == "Dora")
+    local paints, calls = w.paints, w.calls
+    combat = true
+    local shown = w.resolve("target")
+    assert(shown == "Cee", "a player from the own realm lost the nickname in combat and is shown as " .. shown)
+    assert(w.resolve("party1") == "Dora" and w.arms == 0, "a known own-realm player without a nickname requested a repaint")
+    w.realms.target = "Away"
+    shown = w.resolve("target")
+    assert(shown == "Clara", "a namesake from another realm took the own-realm nickname: " .. shown)
+    w.units.target, w.realms.target = "Emil", missing or nil
+    assert(w.resolve("target") == "Emil", "an own-realm player first seen in combat got a nickname")
+    w.EndCombat()
+    assert(w.paints == paints + 1 and w.calls == calls + 1, "the new own-realm player was not looked up once after combat")
 end
 
 -- No earlier realm miss or provider notification may arm the first post-combat paint.
