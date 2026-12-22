@@ -1,6 +1,11 @@
 -- Unit frame status art follows its settings through the real config refresh and unit apply.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
-local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor)
+local role
+local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor, { beforeBoot = function(world)
+    world.env.UnitIsPlayer = function() return true end
+    world.env.UnitIsGroupLeader = function() return role == "leader" end
+    world.env.UnitIsGroupAssistant = function() return role == "assist" end
+end })
 local UF, conf = h.UF, h.env.MSUF_DB.player
 
 local function Apply(changes)
@@ -38,5 +43,17 @@ CheckBadge(frame, "beside a long name")
 frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = nil, nil
 CheckBadge(Apply({ levelIndicatorAnchor = "TOPLEFT", levelIndicatorOffsetX = 9, levelIndicatorLayer = 3 }), "in a corner on another layer")
 assert((frame.levelBackdropRing ~= nil) == (flavor ~= "Forever"), flavor .. ": wrong badge art")
+
+-- A shown leader or assistant icon takes the other art as soon as only the Midnight switch changes.
+for _, shown in ipairs({ "leader", "assist" }) do
+    role = shown
+    for _, midnight in ipairs({ false, true, false }) do
+        local icon = Apply({ showLeaderIcon = true, leaderIconStyle = "DIAMONDS", assistIconStyle = "DIAMONDS",
+            statusIconsUseMidnightStyle = midnight })[shown .. "Icon"]
+        local texture = tostring(icon:GetTexture())
+        assert(icon:IsShown() and texture:find("Diamonds", 1, true) and (texture:find("_midnight", 1, true) ~= nil) == midnight,
+            flavor .. ": Midnight style " .. tostring(midnight) .. " left the " .. shown .. " icon at " .. texture)
+    end
+end
 
 print("unit status restyle passed (" .. flavor .. ")")

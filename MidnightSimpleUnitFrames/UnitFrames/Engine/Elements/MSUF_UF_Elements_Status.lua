@@ -851,6 +851,8 @@ function Status.Apply(frame, spec)
     frame._msufStatusTextValue = nil
     frame._msufStatusTextLayout = nil
     frame._msufAFKTimerLayout = nil
+    -- A new icon look keeps the same leader state; let the leader update paint it.
+    frame._msufLeaderPairState = nil
   end
   ApplyConfiguredRegions(frame, spec)
   -- ApplyConfiguredRegions lays the status text out with its base table, but a
