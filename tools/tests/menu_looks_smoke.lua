@@ -157,6 +157,11 @@ ownParty.spellIndicators.style.showTooltip = false
 ownParty.auras = ownParty.auras or {}
 ownParty.auras.buff = ownParty.auras.buff or {}
 ownParty.auras.buff.trackedShowTooltip = false
+-- Filters, tracked choices and list orders no look has a value for.
+ownParty.auras.debuff = ownParty.auras.debuff or {}
+ownParty.auras.debuff.hideBlizzardHidden = true
+ownParty.spellIndicators.sortOrder = { HolyPriest = { "Renew", "PrayerOfMending" } }
+ownParty.buffCoverageBlessingPriorities, ownParty.buffCoverageBlessingTank1, ownParty.buffCoverageBlessingWARRIOR = true, 6, 1
 for root, family in pairs(Rules.roots) do
     local conf = own[root]
     if family == "unit" and conf then
@@ -197,7 +202,9 @@ for _, rootKey in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority"
         "dispelOverlayEnabled", "dispelSymbolEnabled", "dispelEnabled", "hlDispelEnabled", "debuffStripeEnabled",
         "dispelOutlineMode", "barStyle.dispelOutlineMode",
         "auras.buff.filterToken", "auras.buff.blacklist", "auras.debuff.filterToken", "auras.debuff.blacklist", "auras.buff.x",
-        "auras.buff.anchor", "spellIndicators.specs", "petsEnabled", "targetsEnabled", "tier20Width" }) do
+        "auras.buff.anchor", "auras.debuff.hideBlizzardHidden", "spellIndicators.specs", "spellIndicators.sortOrder",
+        "buffCoverageBlessingPriorities", "buffCoverageBlessingTank1", "buffCoverageBlessingWARRIOR",
+        "healerManaX", "healerManaY", "healerManaWidth", "healerManaHeight", "petsEnabled", "targetsEnabled", "tier20Width" }) do
         FIXED[#FIXED + 1] = rootKey .. "." .. key
     end
 end

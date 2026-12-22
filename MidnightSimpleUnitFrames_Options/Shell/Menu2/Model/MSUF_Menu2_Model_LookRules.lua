@@ -74,19 +74,19 @@ keep ^auras%.blizzardTypes ^auras%.blizzardContainer ^auras%.blizzardOrganizatio
 look ^auras%.iconZoom$ ^auras%.blizzardIconSize$ ^auras%.blizzardShowCooldownText$
 keep ^auras%.%a+%.filterToken$ ^auras%.%a+%.blacklist ^auras%.%a+%.autoBlacklist ^auras%.%a+%.max$ ^auras%.%a+%.enabled$
 keep ^auras%.%a+%.sortMethod$ ^auras%.%a+%.sortReverse$ ^auras%.%a+%.showTooltip$ ^auras%.%a+%.anchor$ ^auras%.%a+%.x$
-keep ^auras%.%a+%.y$ ^auras%.%a+%.growth$ ^auras%.%a+%.perRow$
+keep ^auras%.%a+%.y$ ^auras%.%a+%.growth$ ^auras%.%a+%.perRow$ ^auras%.%a+%.hideBlizzardHidden$
 look ^auras%.%a+%.
 keep ^privateAuras%.enabled$ ^privateAuras%.max$ ^privateAuras%.anchor$ ^privateAuras%.x$ ^privateAuras%.y$
 keep ^privateAuras%.direction$
 look ^privateAuras%.
-keep ^spellIndicators%.specs ^spellIndicators%.spec$ ^spellIndicators%.multiSpecs ^spellIndicators%.enabled$
+keep ^spellIndicators%.specs ^spellIndicators%.spec$ ^spellIndicators%.multiSpecs ^spellIndicators%.enabled$ ^spellIndicators%.sortOrder$
 walk ^spellIndicators%.style$
 look ^spellIndicators%.
 keep ^ciSlot ^ciCustom ^ciEnabled$
-keep ^buffCoverageEnabled$ ^buffCoverageCombat$ ^buffCoverageBlessings$ ^buffCoverageIntellect$ ^buffCoverageSpirit$
+keep ^buffCoverageEnabled$ ^buffCoverageCombat$ ^buffCoverageBlessing ^buffCoverageIntellect$ ^buffCoverageSpirit$
 keep ^buffCoverageStamina$ ^buffCoverageThorns ^buffCoverageWild$
 keep ^targetsEnabled$ ^targetsAttach ^targetsX$ ^targetsY$ ^targetsWidth$ ^targetsHeight$ ^targetsColumns$ ^targetsSpacing$
-keep ^targetsIncludePlayer$
+keep ^targetsIncludePlayer$ ^healerMana[XY]$ ^healerManaWidth$ ^healerManaHeight$
 look ^petsTextSize$ ^friendlyBossTextSize$
 keep ^pets ^friendlyBoss
 look ^opacityEnabled$ ^ci ^buffCoverage ^targets ^portrait ^health ^hp ^power ^detachedPowerBar ^embedPowerBar ^name ^text ^font ^heal ^absorb
