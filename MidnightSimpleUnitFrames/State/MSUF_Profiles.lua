@@ -447,7 +447,12 @@ local function MSUF_ResetProfile(name)
         MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_RESET", name)
     end
     MSUF_ProfileIO_NotifySuiteLifecycle("reset", name)
-    if name ~= MSUF_ActiveProfile then MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, name) end
+    if name ~= MSUF_ActiveProfile then
+        MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, name)
+    elseif ProfileSync then
+        --- The Suite resets its part of the profile only in the step above.
+        ProfileSync.Rebase()
+    end
     ProfileChat("note", "Profile '%s' reset to defaults.", name)
     return true
  end

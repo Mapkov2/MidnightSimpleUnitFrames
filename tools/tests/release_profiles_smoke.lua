@@ -63,6 +63,40 @@ assert(P.MSUF_SwitchProfile("Release A") and env.MSUF_DB.player.width == 317, "s
 assert(P.MSUF_DeleteProfile("Release B") and not env.MSUF_GlobalDB.profiles["Release B"], "delete retained profile")
 assert(P.MSUF_SwitchProfile(original), "return to original refused")
 
+-- The Suite keeps its modules in its own store and resets them after the core.
+do
+    local F, S = ns.ProfileFields, ns.ProfileSync
+    assert(P.MSUF_CreateProfile("Synced"))
+    local store = { [original] = { objectives = { width = 370 } }, Synced = { objectives = { width = 370 } } }
+    F.RegisterExternal("suiteModules", { Resolve = function(name) return store[name] end,
+        Owner = function(path) return "suite:" .. path[2] end })
+    local lifecycle = ns.SuiteLink.NotifyProfileLifecycle
+    ns.SuiteLink.NotifyProfileLifecycle = function(kind, name)
+        if kind == "reset" then store[name] = { objectives = { width = 310 } } end
+        return true
+    end
+    local function MemberWidth()
+        return ns.ProfileNormalize.ResolveStoredProfile(env.MSUF_GlobalDB.profiles.Synced).player.width
+    end
+    assert(S.Replace({ { name = "Shared", members = { [original] = true, Synced = true },
+        modules = { unitframes = true, ["suite:objectives"] = true }, exclude = {} } }))
+    env.MSUF_DB.player.width, store[original].objectives.width = 351, 380
+    assert(P.MSUF_ResetProfile(original), "reset of a synced profile refused")
+    assert(S.Flush())
+    assert(store[original].objectives.width == 310 and env.MSUF_DB.player.width ~= 351, "the active profile was not reset")
+    assert(MemberWidth() == 351, "a reset changed the core settings of a synced profile")
+    assert(store.Synced.objectives.width == 380, "a reset overwrote the shared Suite settings of a synced profile")
+    store[original].objectives.width = 333
+    assert(S.Flush() and store.Synced.objectives.width == 333, "an edit after the reset did not sync")
+    assert(P.MSUF_ResetProfile("Synced") and S.Flush())
+    assert(store.Synced.objectives.width == 310 and store[original].objectives.width == 333,
+        "resetting a stored profile changed the active one")
+    assert(S.Replace({}))
+    ns.SuiteLink.NotifyProfileLifecycle = lifecycle
+    F.RegisterExternal("suiteModules", { Resolve = function() end })
+    assert(P.MSUF_DeleteProfile("Synced"))
+end
+
 do
     local api, active = P, original
     local W = ns.ProfileWorkbench
