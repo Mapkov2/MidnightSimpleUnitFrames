@@ -662,6 +662,29 @@ if h.core.Client.IsRetail then
     assert(partyMember.MSUFSpec.border.textureMode == h.core.BorderStyles.FRAME_BORDER, "party True Outline did not apply")
     CheckTexturedOutline(partyMember)
 end
+
+-- The frame wears one outline: a shaped style takes the place of the four plain edges, which are back
+-- as soon as the plain outline is picked again. The aggro border is drawn with the same edges.
+for _, style in ipairs({ "", "BORDER:GLOW", "" }) do
+    db.target.barOutlineTexture, party.barOutlineTexture = style, style
+    UF.RefreshBorders("target")
+    GF.InvalidateCompiledSpecs("party")
+    GF.RefreshVisuals("party", GF.DIRTY_BORDER)
+    for _, aggro in ipairs({ false, true, false }) do
+        threat = aggro and 3 or 0
+        Event(target, "UNIT_THREAT_SITUATION_UPDATE")
+        renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", aggro)
+        for _, frame in ipairs({ target, partyMember }) do
+            local edges, pieces = 0, 0
+            for _, edge in pairs(frame.MSUFBorderEdges) do if edge:IsShown() then edges = edges + 1 end end
+            for i = 1, 8 do if frame.MSUFBorderTexturePieces[i]:IsShown() then pieces = pieces + 1 end end
+            assert(edges == (style == "" and 4 or 0) and pieces == (style == "" and 0 or 8),
+                ("%s with the %s outline%s shows %d of 4 plain edges and %d of 8 shaped pieces"):format(frame.MSUFUnitKey,
+                    style == "" and "plain" or "shaped", aggro and " and aggro" or "", edges, pieces))
+        end
+    end
+end
+
 -- A mode-only edit must reposition the same strip set without changing its
 -- thickness or color. Shared and explicit false must remain distinct.
 local function CheckInsideCorner(frame, inside)
