@@ -1535,6 +1535,7 @@ function Text.Apply(frame, spec)
     frame._msufTextFontPending = true
   end
   frame._msufNameTextR, frame._msufNameTextG, frame._msufNameTextB, frame._msufNameTextA = nil, nil, nil, nil
+  frame._msufInlineTextR, frame._msufInlineTextG, frame._msufInlineTextB, frame._msufInlineTextA = nil, nil, nil, nil
   frame._msufLastNameRaw, frame._msufLastNameText, frame._msufLastNameShortenStamp = nil, nil, nil
   frame._msufPowerTextColorInitialized = nil
   frame._msufPowerTextColorType = nil

@@ -7,6 +7,8 @@ local inlineName = "Ally"
 local mw = World.Open(root, flavor, { beforeCore = function(world)
     World.InstallNativeUnitInputs(world)
     world.env.issecretvalue = Secrets.IsSecret
+    world.env.UnitIsPlayer = function() return true end
+    world.env.UnitClass = function() return "Warrior", "WARRIOR", 1 end
     local unitExists, unitName = world.env.UnitExists, world.env.UnitName
     world.env.UnitExists = function(unit)
         if unit == "targettarget" then return inlineExists end
@@ -104,6 +106,26 @@ for _, enabled in ipairs({ true, false }) do
         text.UpdateInline(frame, "UNIT_TARGET", "target")
         assert(dots:IsShown() == (enabled and present), "inline shortening dots did not follow target presence")
     end
+end
+local g = db.general
+g.nameClassColor, g.useCustomFontColor = true, true
+g.fontColorCustomR, g.fontColorCustomG, g.fontColorCustomB = 0, 1, 0
+frame.MSUFUnitKey = "target"
+core.UF.Config.Refresh()
+frame.MSUFSpec = core.UF.Config.GetSpec("target")
+text.Apply(frame, frame.MSUFSpec)
+text.UpdateInline(frame, "UNIT_TARGET", "target")
+local r, green, b = suffix:GetTextColor()
+assert(r and (r ~= 0 or green ~= 1 or b ~= 0), "missing inline class color")
+target.nameOffsetX = (target.nameOffsetX or 0) + 2
+g.shortenNameShowDots = true
+core.UF.Config.Refresh()
+frame.MSUFSpec = core.UF.Config.GetSpec("target")
+text.Apply(frame, frame.MSUFSpec)
+text.UpdateInline(frame, "UNIT_TARGET", "target")
+for _, label in ipairs({ suffix, frame._msufInlineDotsFS }) do
+    local rr, gg, bb = label:GetTextColor()
+    assert(rr == r and gg == green and bb == b, "layout reset the inline class color")
 end
 db.targettarget.showToTInTargetName = false
 Paint()
