@@ -147,4 +147,31 @@ h:LeaveCombat()
 h:RunTimers()
 assert(calls > before, "combat-deferred layout was lost")
 assert(#h.violations == 0, table.concat(h.violations, "\n"))
+
+-- R055B-4: difficulty-only raid <-> mythicraid switch must refresh extra blocks without a roster event.
+if supportsMythic then
+    local savedMaxBoss = env.MAX_BOSS_FRAMES
+    env.MAX_BOSS_FRAMES = 5
+    GF.GetConf("raid").healerManaEnabled = true
+    GF.GetConf("mythicraid").healerManaEnabled = false
+    local origRole = GF.GetUnitGroupRole
+    GF.GetUnitGroupRole = function(u) return u == "raid2" and "HEALER" or "DAMAGER" end
+    difficulty = 14
+    h:SetRaid(20)
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    local manaHolder = h.core.PublicGlobals.MSUF_GroupAdditional_HealerMana
+    assert(manaHolder and manaHolder:IsShown(), "fixture: raid healer mana holder was not shown at difficulty 14")
+    difficulty = 16
+    h:Event("PLAYER_DIFFICULTY_CHANGED")
+    h:RunTimers()
+    assert(not manaHolder:IsShown(), "difficulty-only switch to mythicraid left raid healer mana holder visible")
+    difficulty = 14
+    h:Event("PLAYER_DIFFICULTY_CHANGED")
+    h:RunTimers()
+    assert(manaHolder:IsShown(), "difficulty-only switch back to normal raid did not restore healer mana holder")
+    GF.GetUnitGroupRole = origRole
+    env.MAX_BOSS_FRAMES = savedMaxBoss
+end
+
 print("PASS instance_difficulty_layout_smoke " .. flavor .. ": burst, real kind switches, retry, combat and native settle")

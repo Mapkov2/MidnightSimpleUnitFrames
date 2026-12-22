@@ -1155,6 +1155,9 @@ local function RequestRefresh(refreshIdentity)
     if timer and timer.After then timer.After(0, RunQueuedRefresh) else RunQueuedRefresh() end
 end
 GF.RequestAdditionalGroupsRefresh = RequestRefresh
+function GF.RequestAdditionalGroupsKind(kind)
+    if (kind or "party") ~= activeKind then RequestRefresh() end
+end
 local function OnEvent(_, event)
     InCombat(event)
     if event == "PLAYER_REGEN_DISABLED" then

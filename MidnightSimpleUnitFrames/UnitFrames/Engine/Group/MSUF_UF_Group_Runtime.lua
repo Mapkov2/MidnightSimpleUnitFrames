@@ -1240,6 +1240,7 @@ local function RuntimeOnEvent(self, event, unit)
     -- Keep a real shared-header kind switch immediate. Repeated difficulty
     -- notifications for the same kinds share that pass until the native settle.
     local groupKind, raidKind = LiveGroupKind(), LiveRaidKind()
+    if GF.RequestAdditionalGroupsKind then GF.RequestAdditionalGroupsKind(groupKind) end
     if not difficultyLayoutPending or groupKind ~= difficultyLayoutGroupKind or raidKind ~= difficultyLayoutRaidKind then
       difficultyLayoutPending = false
       local _, success = GF.RefreshHeaderLayout()
