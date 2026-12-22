@@ -202,6 +202,50 @@ Refresh(box)
 local popup = QuickActions(handles.powerRight)
 assert(not popup._moveText:IsShown() and popup:GetHeight() == 76, "single slot kept a redundant command")
 popup:Hide()
+do
+    local si, aura = conf.spellIndicators, "Renew"
+    local spec = core.GF.SpellIndicators.SpecDefaults.HolyPriest and "HolyPriest" or "ClassicPriest"
+    si.enabled, si.spec, si.specs, si.iconScale = true, spec, {}, 200
+    M.GroupPage.SetCurrentSpellAura("party", aura, spec)
+    Pick(ui, "Spell indicators")
+    Refresh(box)
+    local defaults = core.GF.SpellIndicators.SpecDefaults[spec][aura].placed
+    local real
+    for _, handle in pairs(box._handles) do
+        if handle._cfgSpellItem and handle._cfgSpellItem.auraName == aura and handle:IsShown() then real = handle end
+    end
+    assert(real and defaults.size == 22 and real._msufSpellIndicatorPlaced.size == 44, "scaled Renew fixture")
+    for _, sparse in ipairs({ false, true }) do
+        si.specs = sparse and { [spec] = { [aura] = { enabled = true } } } or {}
+        Refresh(box)
+        local calls, resolve = 0, M.GroupPage.SpellConfigFor
+        M.GroupPage.SpellConfigFor = function(...) calls = calls + 1 return resolve(...) end
+        assert(barAPI.SelectHandle(box, real))
+        barAPI.Refresh(box)
+        M.GroupPage.SpellConfigFor = resolve
+        assert(calls == 0, "inherited quick read called the full spell model")
+        local quick = box._msuf2SelectionBar.quick
+        assert(quick:IsShown() and tonumber(quick.size:GetText()) == 22, "quick size used scaled pixels")
+        assert(not (si.specs[spec] and si.specs[spec][aura].placed), "read materialized inherited placement")
+        World.FireScript(quick.plus, "OnClick", "LeftButton")
+        Flush()
+        Refresh(box)
+        local placed = si.specs[spec][aura].placed
+        assert(placed.size == 23 and real._msufSpellIndicatorPlaced.size == 46, "scaled size applied twice")
+        assert(defaults.size == 22 and placed.x == defaults.x and placed.anchor == defaults.anchor, "overwrote built-in placement")
+        if not sparse then
+            World.FireScript(real, "OnMouseDown", "LeftButton")
+            assert(box._dragFrame._handle == real)
+            M.GroupPage.SpellConfigFor = function(...) calls = calls + 1 return resolve(...) end
+            cursorX, cursorY = cursorX + 12, cursorY + 4
+            World.FireScript(box._dragFrame, "OnUpdate", 0.02)
+            M.GroupPage.SpellConfigFor = resolve
+            assert(calls == 0 and placed.x ~= defaults.x, "saved drag went through the full spell model")
+            World.FireScript(real, "OnMouseUp", "LeftButton")
+            Flush()
+        end
+    end
+end
 local unitUI, unit = Open("uf_player", "uf_editor")
 do
     local scene, apply = unit._unitScene, core.UF.ApplySceneSpec

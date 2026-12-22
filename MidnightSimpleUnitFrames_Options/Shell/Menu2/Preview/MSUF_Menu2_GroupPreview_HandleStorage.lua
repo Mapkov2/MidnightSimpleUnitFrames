@@ -56,9 +56,7 @@ end
 -- A preview gear is a search action on the Group Frames pages only; inside
 -- another page (each Colors category) it stays navigation, as on units.
 function Stage.BindSelection(st)
-    local H, M, ns, box, OpenSection = st.H, st.M, st.MSUF, st.box, st.OpenSection
-    -- Resolved once here, never per drag frame: only used when the GF table has no SpellIndicators registry.
-    local spellRegistryFallback = MSUF.Require("MSUF_GF_SpellIndicators", FILE)
+    local H, M, box, OpenSection = st.H, st.M, st.box, st.OpenSection
     local function SelectHandle(handle)
         st.PreviewHelpers.ClearPreviewGroup(box)
         if box._msuf2SelectionBar then box._msuf2SelectionBar.inspectedStatus = nil end
@@ -104,37 +102,25 @@ function Stage.BindSelection(st)
     local function SpellConfigForHandle(handle, create)
         local item = handle and handle._cfgSpellItem
         if not item then return st.CurrentSpellConfig(H.CurrentScope(), create) end
-        local specKey, auraName = item.specKey, item.auraName
-        if not (specKey and auraName and auraName ~= "") then return nil end
-        local conf = H.Conf(H.CurrentScope())
-        if not conf then return nil end
-        if type(conf.spellIndicators) ~= "table" then
-            if not create then return nil end
-            conf.spellIndicators = { enabled = true, spec = "auto", specs = {}, layer = 9 }
-        end
-        local si = conf.spellIndicators
-        if not create then
-            local entries = si.specs and si.specs[specKey]
-            return entries and entries[auraName]
-        end
-        si.specs = si.specs or {}
-        si.specs[specKey] = si.specs[specKey] or {}
-        local entries = si.specs[specKey]
-        if type(entries[auraName]) ~= "table" then
-            -- Preview items may exist only as merged SpecDefaults. Writing
-            -- through them must materialize the saved entry with its
-            -- default shape, or the write is lost / the icon shape resets.
-            local gf = ns.GF
-            local registry = (gf and gf.SpellIndicators) or spellRegistryFallback
-            if registry and type(registry.MaterializeAuraConfig) == "function" then
-                registry.MaterializeAuraConfig(si, specKey, auraName)
-            else
-                entries[auraName] = { enabled = true, onlyOwn = true }
-            end
-        end
-        return si.specs[specKey][auraName]
+        -- Never feed an iconScale-adjusted slot back to the editor.
+        return M.GroupPage.SpellConfigFor(H.CurrentScope(), item.specKey, item.auraName, create)
     end
     local function SpellPlacedForHandle(handle, create)
+        local item = handle and handle._cfgSpellItem
+        if item then
+            local conf = H.Conf(H.CurrentScope())
+            local si = conf and conf.spellIndicators
+            local group = si and si.specs and si.specs[item.specKey]
+            local saved = group and group[item.auraName]
+            local placed = type(saved) == "table" and saved.placed
+            if type(placed) == "table" then return placed end
+            -- A sparse entry inherits read-only placement until the first write.
+            if not create and (saved == nil or placed == nil) then
+                local defaults = st.MSUF.GF.SpellIndicators.SpecDefaults[item.specKey]
+                local base = defaults and defaults[item.auraName]
+                if base and type(base.placed) == "table" then return base.placed end
+            end
+        end
         local cfg = SpellConfigForHandle(handle, create)
         if cfg and create and type(cfg.placed) ~= "table" then
             cfg.placed = { type = "icon", anchor = "TOPLEFT", x = 0, y = 0, size = 18, showCooldownSwipe = true }

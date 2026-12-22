@@ -209,7 +209,7 @@ end
 local function CurrentSpellConfig(kind, create)
     local gp = GroupPage()
     if gp.CurrentSpellConfig then
-        local cfg = gp.CurrentSpellConfig(kind, create)
+        local cfg = gp.CurrentSpellConfig(kind, create == true)
         if type(cfg) == "table" then return cfg end
     end
     return nil
