@@ -387,6 +387,16 @@ function HUD.OpenSelectedSettings()
     end
 end
 
+--- Unit and lane of the selected aura group; nil when another element was
+--- selected since. Asked at 20 Hz while a frame is dragged: no allocation here.
+function Selection.AuraGroup()
+    local key, component, slot = EM2.Focus.GetSelection()
+    local unit, kind = PublicGlobals.MSUF_EM2_ActiveAuraUnit, PublicGlobals.MSUF_EM2_ActiveAuraGroup
+    if component ~= "auras" or not (unit and kind) or slot ~= kind then return nil end
+    if unit ~= key and U.NormalizeFocusKey(unit) ~= key then return nil end
+    return unit, kind
+end
+
 local NOTHING_TO_RESET = "Nothing to reset for this frame."
 
 --- What the toolbar's Reset does now: the shown popup's "Reset position" first,
@@ -399,6 +409,7 @@ local function ResetTarget()
         if button._msufResetEnabled == false then return nil, nil, button._msufReason or NOTHING_TO_RESET end
         return "popup", popup
     end
+    if Selection.AuraGroup() then return nil, nil, "Reset this part in its popup." end
     local key = CurrentSelectionKey()
     if not key then return nil, nil, "EM_SELECT_FIRST" end
     local cfg = EM2.Registry.Get(key)

@@ -356,6 +356,13 @@ local function NudgeTarget(dx, dy, exactDelta)
         return NudgeAuraGroup(db, auraGroup, unitKey, ndx, ndy)
     end
 
+    -- A dragged aura group, or one whose popup was closed, stays selected
+    -- while the unit key still names the frame selected before it.
+    if not GetPreviewNudgeTarget() then
+        local auraUnit, auraKind = EM2.HUDSelection.AuraGroup()
+        if auraUnit then return NudgeAuraGroup(db, auraKind, auraUnit, ndx, ndy) end
+    end
+
     local selectedKey = EM2.State.GetUnitKey and EM2.State.GetUnitKey() or nil
     local selectedCfg = selectedKey and EM2.Registry and EM2.Registry.Get(selectedKey) or nil
     if selectedCfg and selectedCfg.externalPublicElement == true then

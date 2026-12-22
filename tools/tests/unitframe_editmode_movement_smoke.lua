@@ -1758,6 +1758,54 @@ do
         Check(not list:IsShown(), "group list: survived clear")
     end
 
+    -- An aura group that was dragged, or whose popup was closed, is what the arrows
+    -- and the toolbar's Reset act on, not the frame selected before it.
+    do
+        local layout, playerConf = profile.perUnit.target.layout, db.player
+        ClickMover("player")
+        EM2.Popups.CloseAll()
+        ClickAura(tBuff, 12, 0)
+        Check(EM2.State.GetUnitKey() == "player" and not EM2.Popups.IsAnyOpen(), "a3 selection: the aura drag is not the case under test")
+        local x, y, playerX, playerY = layout.buffGroupOffsetX, layout.buffGroupOffsetY, playerConf.offsetX, playerConf.offsetY
+        local function Moved(message, up, playerUp)
+            Check(layout.buffGroupOffsetX == x and layout.buffGroupOffsetY == y + up
+                and playerConf.offsetX == playerX and playerConf.offsetY == playerY + playerUp, "a3 selection: " .. message)
+        end
+        EM2.Nudge.By(0, 1)
+        Moved("the arrows left the dragged aura group for the player frame", 1, 0)
+        ClickAura(tBuff)
+        Check(EM2.AuraPopup.IsOpen(), "a3 selection: a click opened no aura popup")
+        EM2.Popups.CloseAll()
+        local kind, _, reason = EM2.HUDSelection.ResetTarget()
+        Check(kind == nil and reason == "Reset this part in its popup.", "a3 selection: Reset names another frame: " .. tostring(kind))
+        EM2.HUD.ResetCurrentPosition()
+        Moved("the toolbar's Reset moved the player frame", 1, 0)
+        EM2.Nudge.By(0, 1)
+        Moved("the arrows forgot the group with its popup closed", 2, 0)
+        local steps, SetTarget = 0, Public("MSUF_EM2_SetPreviewNudgeTarget")
+        SetTarget({ Nudge = function() steps = steps + 1 end })
+        EM2.Nudge.By(0, 1)
+        SetTarget(nil)
+        Check(steps == 1, "a3 selection: the menu preview lost its arrows")
+        Moved("the menu preview's step moved the group too", 2, 0)
+        ClickMover("player")
+        EM2.Popups.CloseAll()
+        EM2.Nudge.By(0, 1)
+        Moved("a frame selected afterwards did not take the arrows", 2, 1)
+        if hasBoss then
+            auras.EditMode.RefreshUnit("boss2")
+            local group = assert(auras.EditMode.groups.boss2.buff, "a3 selection: boss buffs missing")
+            NativeGeometry(group)
+            ClickAura(group, 12, 0)
+            local boss = profile.perUnit.boss2.layout
+            local bossY = boss.buffGroupOffsetY
+            EM2.Nudge.By(0, 1)
+            Check(boss.buffGroupOffsetY == bossY + 1, "a3 selection: the arrows missed the boss buffs")
+            Moved("the boss buffs' step moved another element", 2, 1)
+            Check(EM2.Undo.DoUndo() and EM2.Undo.DoUndo() and boss.buffGroupOffsetY == 20, "a3 selection: undo lost the boss buffs' place")
+        end
+    end
+
     -- 1. Castbar + Target Buffs + Target Debuffs (both castbar lead and aura lead).
     ClickAura(tBuff)
     Check(EM2.Movers.GroupCount() == 0 and not tBuff._msufA3Grouped,
