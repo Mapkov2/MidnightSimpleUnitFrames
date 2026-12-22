@@ -586,6 +586,12 @@ MSUF.Fonts.Bundled = {
     { key = "SOUNDSCAPE", name = "Fritz Soundscape", file = "Fritz Soundscape.ttf" },
     { key = "AVANTGARDE_LT_BOOK_REGULAR_CRUZEN", name = "AvantGarde LT Book Regular_Cruzen", file = "AvantGarde LT Book Regular_Cruzen.ttf" },
     { key = "GOTHAM_NARROW_ULTRA_CRUZEN", name = "Gotham Narrow Ultra_Cruzen", file = "Gotham Narrow Ultra_Cruzen.otf" },
+    { key = "GILROY_BOLD", name = "Gilroy Bold", file = "Gilroy-Bold.ttf" },
+    { key = "GILROY_HEAVY", name = "Gilroy Heavy", file = "Gilroy-Heavy.ttf" },
+    { key = "GILROY_LIGHT", name = "Gilroy Light", file = "Gilroy-Light.ttf" },
+    { key = "GILROY_MEDIUM", name = "Gilroy Medium", file = "Gilroy-Medium.ttf" },
+    { key = "GILROY_REGULAR", name = "Gilroy Regular", file = "Gilroy-Regular.ttf" },
+    { key = "ITC_AVANT_GARDE_GOTHIC_BOOK_REGULAR", name = "ITC Avant Garde Gothic Book Regular", file = "ITC Avant Garde Gothic Book Regular.otf" },
 }
 
 RegisterBundledFonts = function()
