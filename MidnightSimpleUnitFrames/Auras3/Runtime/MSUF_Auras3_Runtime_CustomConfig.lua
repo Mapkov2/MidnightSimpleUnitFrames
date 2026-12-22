@@ -533,6 +533,7 @@ function CustomConfig.ReminderSpellIsSelfCastable(spellID)
     return false
 end
 
+-- [unit][spellID] = known: each unit's compile replaces its own set, so a removed reminder is not watched on.
 A3._reminderSelfCastState = A3._reminderSelfCastState or {}
 
 --- Lazily created, and only once a container actually uses the filter. The
@@ -548,13 +549,14 @@ function CustomConfig.EnsureReminderSelfCastWatch()
             return
         end
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-        local state = A3._reminderSelfCastState
         local changed = false
-        for spellID, known in pairs(state) do
-            local now = CustomConfig.ReminderSpellIsSelfCastable(spellID)
-            if now ~= known then
-                state[spellID] = now
-                changed = true
+        for _, watched in pairs(A3._reminderSelfCastState) do
+            for spellID, known in pairs(watched) do
+                local now = CustomConfig.ReminderSpellIsSelfCastable(spellID)
+                if now ~= known then
+                    watched[spellID] = now
+                    changed = true
+                end
             end
         end
         -- SPELLS_CHANGED is noisy. Only a real change to a tracked spell is
@@ -709,7 +711,9 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
         local visible = true
         if selfCastOnly and not boundItemID and not (keepSpells and keepSpells[spellID] == true) then
             visible = CustomConfig.ReminderSpellIsSelfCastable(spellID)
-            A3._reminderSelfCastState[spellID] = visible
+            local watched = A3._reminderSelfCastState[lane.unit] or {}
+            A3._reminderSelfCastState[lane.unit] = watched
+            watched[spellID] = visible
             CustomConfig.EnsureReminderSelfCastWatch()
         end
         if visible then
@@ -979,6 +983,7 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
 end
 
 local function CompileUnitCustomContainers(auras, unit, frameSpec)
+    A3._reminderSelfCastState[unit] = nil
     local source = EffectiveUnitCustomContainers(auras, unit)
     if type(source) ~= "table" then return nil, nil end
     -- Custom containers carry their own spacing in the per-container record;

@@ -113,4 +113,35 @@ assert(reminder == 2147483647 and effect == 2147483647, "Hide permanent no longe
 reminder, effect = Bounds({ enabled = true })
 assert(reminder == nil and effect == nil, "slots without a duration filter are bounded")
 
+-- The self-cast watch follows the reminders in use: a switched-off one costs no spellbook read and no rebuild.
+local reads, bumps, refreshes = 0, 0, 0
+w.env.C_SpellBook.IsSpellKnown = function(id) reads = reads + 1 return known[id] == true end
+A3.BumpRuntimeConfig = function() bumps = bumps + 1 end
+A3.RefreshAll = function() refreshes = refreshes + 1 end
+local function SpellsChanged(times)
+    reads, bumps, refreshes = 0, 0, 0
+    local watch = A3._reminderSelfCastWatch
+    for _ = 1, times or 1 do watch:GetScript("OnEvent")(watch, "SPELLS_CHANGED") end
+    return table.concat({ reads, bumps, refreshes }, " ")
+end
+item = Reminder(8, true)
+Compile()
+known[22812] = nil
+Equal(SpellsChanged(), "2 1 1", "a watched spell that changes (reads, bumps, refreshes)")
+Equal(SpellsChanged(), "2 0 0", "a watched spell that stays")
+item.enabled = false
+Compile()
+Equal(SpellsChanged(100), "0 0 0", "100 spellbook events with the reminder off")
+known[22812] = true
+Equal(SpellsChanged(), "0 0 0", "a spell change with the reminder off")
+Container("target", { 22812 }, nil, { reminderEnabled = true, reminderOnlyCastable = true })
+Compile("target")
+Compile()
+known[22812] = nil
+Equal(SpellsChanged(), "1 1 1", "a spell change while another unit still uses it")
+item.enabled, known[22812] = true, true
+Compile()
+known[1459] = true
+Equal(SpellsChanged(), "3 1 1", "a reminder that is switched on again")
+
 print("aura_custom_container_rules_smoke " .. flavor .. ": passed")
