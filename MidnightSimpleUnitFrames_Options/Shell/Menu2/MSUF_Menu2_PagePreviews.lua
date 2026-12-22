@@ -357,10 +357,15 @@ local function ResetStatusIndicatorTestModeOnMenuExit()
         end
     end
     if not changed then return false end
+    -- The combat edge refuses menu requests, but the frames still take their own refresh until the lockdown.
+    local combat = M.IsConfigCombatLocked()
     for i = 1, #unitsToApply do
-        M.RequestUnitDomains(unitsToApply[i], "MSUF2_STATUS_TEST_MENU_EXIT", {
-            preview = false,
-        })
+        local unit, reason = unitsToApply[i], "MSUF2_STATUS_TEST_MENU_EXIT"
+        if combat then
+            MSUF.UF.RefreshStatusIndicators(unit, reason)
+        else
+            M.RequestUnitDomains(unit, reason, { preview = false })
+        end
     end
     return true
 end

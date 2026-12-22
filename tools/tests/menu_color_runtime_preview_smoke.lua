@@ -175,4 +175,29 @@ Check(not AnyPreview() and not LiveAbsorbShown() and EdgeListeners() == listener
     "the picker's own listener left the dummy or itself at the combat edge")
 panel:Finish(true)
 
+-- 6. The status icon preview is a saved switch. The menu's close clears it on the live frame too, by hand and at the combat edge.
+local function StatusSample()
+    h:RunDeferred()
+    return player.MSUFSpec.status.testMode == true or player.statusIndicatorText:IsShown() == true
+end
+h:LeaveCombat()
+for _, close in ipairs({ "hand", "combat" }) do
+    assert(M.Open("home") and mw:Select("uf_player") ~= false, flavor .. ": the Player page did not open")
+    mw:RunTimers()
+    M.UnitPage.SetBool("player", "stateIconsTestMode", true, "STATUS_SAMPLE", { preview = true })
+    pg.MSUF_RequestStatusIconsRefreshForCurrent("player", "STATUS_SAMPLE")
+    mw:RunTimers()
+    Check(StatusSample(), "the status icon preview did not reach the live frame")
+    if close == "hand" then M.HideSlashMenuAndMinibar(M.frame) else h:EnterCombat() end
+    mw:RunTimers()
+    if close == "combat" then h:Event("UNIT_FLAGS", "player") end
+    Check(not M.frame:IsShown() and env.MSUF_DB.player.stateIconsTestMode == false, "the close by " .. close .. " kept the saved switch")
+    Check(not StatusSample(), "the close by " .. close .. " left the status sample on a living player")
+    if close == "combat" then
+        h:LeaveCombat()
+        mw:RunTimers()
+        Check(not StatusSample() and #h.violations == 0, "the status sample came back after combat")
+    end
+end
+
 print("menu_color_runtime_preview_smoke (" .. flavor .. "): ok, " .. checks .. " checks")
