@@ -2713,6 +2713,14 @@
       ]
     },
     {
+      "test": "tools/tests/group_range_fade_layers_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/uf_absorb_stripes_smoke.lua",
       "phase": "runtime",
       "clients": [

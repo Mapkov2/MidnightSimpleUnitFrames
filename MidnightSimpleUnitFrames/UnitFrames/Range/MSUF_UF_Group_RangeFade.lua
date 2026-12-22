@@ -831,7 +831,7 @@ local function ClearAlphaCaches(frame)
   frame._msufGFRangeHealthAlpha = nil
   frame._msufGFRangeHealthBool = nil
   frame._msufGFRangeHealthBoolSecret = nil
-  frame._msufGFRangeHealthBoolIn = nil
+  -- _msufGFRangeHealthBoolIn stays: it tells ApplyHealthRangeAlpha that the layers hold a boolean write.
   frame._msufGFRangeHealthBoolOut = nil
 end
 
@@ -847,30 +847,8 @@ local function StatusTexture(bar)
   return tex ~= false and tex or nil
 end
 
-local function SetStatusAlpha(bar, alpha, key, texKey)
-  SetAlphaCached(bar, alpha, key)
-  local tex = StatusTexture(bar)
-  if tex and tex ~= bar then
-    SetAlphaCached(tex, alpha, texKey)
-  end
-end
-
 local function SetTextureAlpha(tex, alpha, key, force)
   SetAlphaCached(tex, alpha, key, force)
-end
-
-local function SetStatusAlphaFromBoolean(bar, value, inAlpha, outAlpha)
-  local applied = false
-  if bar and bar.SetAlphaFromBoolean then
-    bar:SetAlphaFromBoolean(value, inAlpha, outAlpha)
-    applied = true
-  end
-  local tex = StatusTexture(bar)
-  if tex and tex.SetAlphaFromBoolean then
-    tex:SetAlphaFromBoolean(value, inAlpha, outAlpha)
-    applied = true
-  end
-  return applied
 end
 
 local function SetTextureAlphaFromBoolean(tex, value, inAlpha, outAlpha)
@@ -902,17 +880,24 @@ local function RefreshHealthVisual(frame)
   return false
 end
 
-local function ApplyDirectHealthRangeAlpha(frame, alpha)
+-- The fill texture keeps the HP opacity the Alpha element wrote; it fades with its bar.
+local function ApplyDirectHealthRangeAlpha(frame, alpha, force)
   if not frame then
     return
   end
+  local bar = frame.hpBar or frame.Health
   frame._msufGFVisualHealthAlpha = alpha
-  SetStatusAlpha(frame.hpBar or frame.Health, alpha, "_msufGFRangeHealth", "_msufGFRangeHealthTex")
-  SetTextureAlpha(frame.bg, alpha, "_msufGFRangeHealthBg")
-  SetTextureAlpha(frame.hpBarBG, alpha, "_msufGFRangeHealthBg")
+  -- The health fade (GroupVisuals) caches the same bar alpha under its own key.
+  if force and bar then bar._msufGFVisualHealthAlpha = nil end
+  SetAlphaCached(bar, alpha, "_msufGFRangeHealth", force)
+  SetTextureAlpha(frame.bg, alpha, "_msufGFRangeHealthBg", force)
+  SetTextureAlpha(frame.hpBarBG, alpha, "_msufGFRangeHealthBg", force)
   -- Health change style parts (MSUF_UF_Elements_LossFx.lua) sit beside the bar.
   local parts = frame._msufHealthFxRegions
-  for i = 1, parts and #parts or 0 do SetTextureAlpha(parts[i], alpha, "_msufGFRangeHealthFx") end
+  if parts then
+    alpha = alpha * (frame._msufAlphaLastHP or 1)
+    for i = 1, #parts do SetTextureAlpha(parts[i], alpha, "_msufGFRangeHealthFx", force) end
+  end
 end
 
 -- The shield stripes drawn over the absorb fill fade with it.
@@ -938,16 +923,18 @@ local function ApplyHealthRangeAlpha(frame, alpha)
   if frame._msufGFRangeHealthAlpha == alpha and frame._msufGFRangeHealthBool == nil then
     return true
   end
+  -- A boolean write leaves the number caches stale: bring every layer back once, then the health fade composes.
+  local force = frame._msufGFRangeHealthBoolIn ~= nil
   frame._msufGFRangeHealthAlpha = alpha
   frame._msufGFRangeHealthBool = nil
   frame._msufGFRangeHealthBoolSecret = nil
   frame._msufGFRangeHealthBoolIn = nil
   frame._msufGFRangeHealthBoolOut = nil
-  local refreshed = RefreshHealthVisual(frame)
-  if not refreshed then
+  if force then ApplyDirectHealthRangeAlpha(frame, alpha, true) end
+  if not RefreshHealthVisual(frame) then
     ApplyDirectHealthRangeAlpha(frame, alpha)
   end
-  ApplyPredictionRangeAlpha(frame, alpha)
+  ApplyPredictionRangeAlpha(frame, alpha, force)
   return true
 end
 
@@ -972,13 +959,16 @@ local function ApplyHealthRangeAlphaFromBoolean(frame, value, inAlpha, outAlpha,
   local refreshed = RefreshHealthVisual(frame)
   local applied = refreshed == true
   if not refreshed then
-    applied = SetStatusAlphaFromBoolean(frame.hpBar or frame.Health, value, inAlpha, outAlpha)
+    applied = SetTextureAlphaFromBoolean(frame.hpBar or frame.Health, value, inAlpha, outAlpha)
   end
   applied = SetTextureAlphaFromBoolean(frame.bg, value, inAlpha, outAlpha) or applied
   applied = SetTextureAlphaFromBoolean(frame.hpBarBG, value, inAlpha, outAlpha) or applied
   local parts = frame._msufHealthFxRegions
-  for i = 1, parts and #parts or 0 do
-    applied = SetTextureAlphaFromBoolean(parts[i], value, inAlpha, outAlpha) or applied
+  if parts then
+    local hpAlpha = frame._msufAlphaLastHP or 1
+    for i = 1, #parts do
+      applied = SetTextureAlphaFromBoolean(parts[i], value, hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+    end
   end
   local predictionAlpha = PredictionBaseAlpha(frame)
   local predictionIn = predictionAlpha * inAlpha
