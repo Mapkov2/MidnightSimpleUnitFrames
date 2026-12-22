@@ -250,6 +250,18 @@ if core.Client.IsRetail then
         Cast("Frostbolt", nil, 116)
         Check(texture == expected, "a missing texture must not clear an icon from an intervening GCD")
         withoutIcon = false
+        -- The integrated bar is the castbar itself: an ordinary cast leaves its icon on it too.
+        guid = Cast("Fireball", nil, 133)
+        Check(texture == normalIcon, "ordinary cast fixture did not paint its icon")
+        world.casting.player = nil
+        world:Fire(frame, "UNIT_SPELLCAST_STOP", "player", guid, 133, serial)
+        world:Advance(.75)
+        world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+        world:Fire(gcdDriver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, gcdSpellID)
+        Check(frame._msufGCDActive == true and texture == expected, "integrated GCD kept the icon of the last cast")
+        world:Advance(1.6)
+        Cast("Fireball", nil, 133)
+        Check(texture == normalIcon, "the cast after a GCD lost its icon")
     end
     env.MSUF_DB.general.showGCDBar = false
     applySettings()

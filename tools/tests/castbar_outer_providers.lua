@@ -147,6 +147,11 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
         assert(markers[#markers].width == 3, "bound direction lost live configuration")
         world.core.Castbars.GCD.PaintSample(frame, general)
         assert(frame.castText:GetText():find("GCD", 1, true), "bound text provider lost sample output")
+        assert(frame.icon:GetTexture() == 136243, "the GCD sample lost its icon")
+        general.showGCDBarSpell = false
+        world.core.Castbars.GCD.PaintSample(frame, general)
+        assert(frame.icon:GetTexture() == nil, "the GCD sample shows an icon with the spell display off")
+        general.showGCDBarSpell = true
         setmetatable(utils, mt)
         for key, provider in pairs(saved) do utils[key] = provider end
         for _, spec in ipairs(files) do

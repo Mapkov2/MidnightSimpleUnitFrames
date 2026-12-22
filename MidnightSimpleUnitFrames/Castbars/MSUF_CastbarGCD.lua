@@ -560,20 +560,14 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
     frame.interrupted = nil
 
     local g = general or GeneralDB()
-    local castText = ""
-    if g == nil or g.showGCDBarSpell ~= false then
-        castText = spellName
-    else
-        iconID = nil
-    end
+    local showSpell = g == nil or g.showGCDBarSpell ~= false
     local icon = frame.icon
-    if icon and iconID then
-        icon:SetTexture(iconID)
-    elseif icon and frame._msufPickupIconShown then
-        icon:SetTexture(nil)
+    -- The attached bar still holds the last cast's icon: a hidden spell clears it.
+    if icon and (iconID or not showSpell or frame._msufPickupIconShown) then
+        icon:SetTexture(showSpell and iconID or nil)
     end
     if frame._msufPickupIconShown then frame._msufPickupIconShown = false end
-    ApplyTexts(frame, nil, castText, nil)
+    ApplyTexts(frame, nil, showSpell and spellName or "", nil)
 
     if (g == nil or g.showGCDBarTime ~= false) and frame.timeText then
         runtime:BindNativeTimeText(frame, stable, "CURRENT")
@@ -711,10 +705,11 @@ GCD.PaintSample = function(frame, g)
     frame.statusBar:SetReverseFill(GetReverseFillSafe(frame, false) == true)
     frame.statusBar:SetMinMaxValues(0, 1)
     frame.statusBar:SetValue(.65)
-    ApplyTexts(frame, nil, g.showGCDBarSpell ~= false and "GCD" or "", g.showGCDBarTime ~= false and "0.8" or "")
-    frame.icon:SetTexture(136243)
+    local showSpell = g.showGCDBarSpell ~= false
+    ApplyTexts(frame, nil, showSpell and "GCD" or "", g.showGCDBarTime ~= false and "0.8" or "")
+    frame.icon:SetTexture(showSpell and 136243 or nil)
     if frame._msufDetachedGCD then
-        frame.icon:SetShown(g.showGCDBarSpell ~= false)
+        frame.icon:SetShown(showSpell)
         Rounded.RoundedCastbar_RefreshFrame(frame)
     end
     frame:Show()
