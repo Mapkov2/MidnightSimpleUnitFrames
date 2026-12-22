@@ -19,6 +19,7 @@
 --   picker   a color picker drag (an unannounced transaction) through an own frame's color does not capture it
 --   dots     a mapped color painted through the section dots releases the frame that owns the old color, keeps the other
 --   family   boss1-5 / arena1-3: one own member stays, its siblings follow, a release takes it back
+--   raidpair a release of a raid aura text slot reaches Raid and Mythic raid, which show one value, and nothing else of the pair
 --   global   an All frames write of a real global releases the frames that own its old value, keeps the others
 --   barmode  a frame's own bar mode survives a pick, one that shows the old mode follows; release and undo
 --   castfont a frame's own castbar text sizes survive a shared size write, the others follow; release and undo
@@ -1054,6 +1055,75 @@ Case("held", function()
         assert(Value(key) == before[page.conf].raidMarkerSize and Owned() and ListDot(ui), page.scope .. ": Undo did not bring the own size back")
     end
     for k, value in pairs(kept) do db[k] = value end
+    M.SyncExternalHistoryState()
+end)
+
+-- Raid and Mythic raid share the lanes' text style: their rows write both and read Raid's, so a release of one slot reaches both.
+-- Icon size, spell indicator style and every other key stay each one's own; without Mythic raid only Raid is written.
+Case("raidpair", function()
+    -- The cases before put copies of the group tables back.
+    mw.core.GF.InvalidateConfCache()
+    local row, kept = Row("cooldownTextSize"), Copy(db)
+    local shown = Own.Value(row)
+    local function Lane(scope, lane) return db["gf_" .. scope].auras[lane] end
+    -- Runs one release as one undo step: exactly these group paths change, and Undo brings each back.
+    local function Released(what, release, expect)
+        M.SyncExternalHistoryState()
+        local before, steps = Copy(db), Steps()
+        assert(release(), what .. " released nothing")
+        assert(Steps() == steps + 1, what .. " is not one undo step")
+        local wrote = {}
+        for _, path in ipairs(Diff(before, db, nil, {})) do
+            if path:find("^gf_") then wrote[#wrote + 1] = path end
+        end
+        table.sort(wrote)
+        table.sort(expect)
+        assert(table.concat(wrote, " ") == table.concat(expect, " "), what .. " wrote " .. table.concat(wrote, " "))
+        for _, path in ipairs(expect) do assert(Read(db, path) == shown, path .. " is " .. tostring(Read(db, path)) .. " after " .. what) end
+        assert(M.Undo())
+        for _, path in ipairs(expect) do assert(Read(db, path) == Read(before, path), "Undo of " .. what .. " lost " .. path) end
+        mw:RunTimers()
+    end
+    local chip = { "gf_raid.spellIndicators.style.cooldownSize" }
+    for _, lane in ipairs({ "buff", "debuff", "externals" }) do
+        chip[#chip + 1] = "gf_raid.auras." .. lane .. ".cooldownSize"
+        if mythic then
+            local path = "gf_mythicraid.auras." .. lane .. ".cooldownSize"
+            local _, setting = Find(M.EditorShell.Module("groupframes").adapter.Parts("mythicraid"), path)
+            local access = assert(M.EditorSpecs.RowAccess(assert(setting, "no row " .. path), "gf_mythicraid"))
+            access.set(shown + 7)
+            mw:RunTimers()
+            assert(Lane("raid", lane).cooldownSize == shown + 7 and Lane("mythicraid", lane).cooldownSize == shown + 7,
+                lane .. ": the row did not write both raid scopes")
+            -- Each scope keeps what the pair does not share, and what another row of the lane holds.
+            Lane("raid", lane).size, Lane("mythicraid", lane).size = 21, 33
+            Lane("raid", lane).stackSize, Lane("mythicraid", lane).stackSize = 15, 18
+            Released("the " .. lane .. " row's All frames button", function() return Own.Back({ setting }, "gf_mythicraid") end,
+                { path, "gf_raid.auras." .. lane .. ".cooldownSize" })
+            assert(access.get() == shown + 7, lane .. ": Undo left the Mythic raid row at " .. tostring(access.get()))
+            assert(Own.Back({ setting }, "gf_mythicraid") and access.get() == shown,
+                lane .. ": the Mythic raid row shows " .. tostring(access.get()) .. ", All frames " .. shown)
+            assert(M.Undo())
+            chip[#chip + 1] = path
+        else Lane("raid", lane).cooldownSize = shown + 7 end
+    end
+    local styles = {}
+    for _, name in ipairs(mythic and { "raid", "mythicraid" } or { "raid" }) do
+        local conf = db["gf_" .. name]
+        conf.auras.renderer = "BLIZZARD"
+        conf.spellIndicators = conf.spellIndicators or {}
+        conf.spellIndicators.style = conf.spellIndicators.style or {}
+        styles[name] = conf.spellIndicators.style
+        styles[name].cooldownSize = shown + 9
+    end
+    Released("the Raid chip", function() return Own.Release({ row }, "raid") end, chip)
+    for _, lane in ipairs({ "buff", "debuff", "externals" }) do
+        for name in pairs(styles) do Lane(name, lane).cooldownSize = shown end
+    end
+    Released("a spell indicator release", function() return Own.Release({ row }, "raid") end,
+        { "gf_raid.spellIndicators.style.cooldownSize" })
+    for key, value in pairs(kept) do db[key] = value end
+    mw.core.GF.InvalidateConfCache()
     M.SyncExternalHistoryState()
 end)
 

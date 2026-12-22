@@ -182,6 +182,15 @@ end
 local auraKeys = { showCooldownText = "showCooldown", cooldownTextSize = "cooldownSize",
     cooldownTextAnchor = "cooldownAnchor", cooldownDecimalSeconds = "cooldownDecimalSeconds",
     showStackCount = "showStacks", stackTextSize = "stackSize", groupIconSize = "size" }
+-- Raid and Mythic raid share the lanes' text style (the aura rows write both and read Raid's): a release of one takes the other's
+-- slot along. The icon size is each one's own.
+local RAID_PAIR = { raid = "mythicraid", mythicraid = "raid" }
+local function Partner(edit, group, key)
+    if key == "size" or not (edit.only or edit.frame) then return end
+    for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do
+        if entry.value == RAID_PAIR[group] then return M.GroupPage.Conf(entry.value) end
+    end
+end
 local function GroupAuras(edit, group, id)
     if edit.only and not edit.only:find("gf_" .. group .. ".", 1, true) then return end
     edit.scope = group
@@ -189,12 +198,21 @@ local function GroupAuras(edit, group, id)
     local auras = conf.auras or {}
     if not edit.inspect then conf.auras = auras end
     local key, changed = auraKeys[id], false
+    local partner = Partner(edit, group, key)
     for _, lane in ipairs({ "buff", "debuff", "externals" }) do
         local record = auras[lane] or {}
         if not edit.inspect then auras[lane] = record end
         local path = "gf_" .. group .. ".auras." .. lane .. "." .. key
-        if Change(edit, path, record[key], FACTORY) then record[key], changed = edit.value, true end
+        if Change(edit, path, record[key], FACTORY) then
+            record[key], changed = edit.value, true
+            if partner then
+                partner.auras = partner.auras or {}
+                partner.auras[lane] = partner.auras[lane] or {}
+                partner.auras[lane][key] = edit.value
+            end
+        end
     end
+    if partner and changed then M.GroupPage.QueueGF(RAID_PAIR[group], "auras") end
     local indicators = conf.spellIndicators or {}
     local style = indicators.style or {}
     if not edit.inspect then conf.spellIndicators, indicators.style = indicators, style end
