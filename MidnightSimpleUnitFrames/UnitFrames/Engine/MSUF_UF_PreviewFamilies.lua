@@ -368,6 +368,8 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
   -- The client publishes its fixed supported slot count before elements load.
   local count = kind == "boss" and 5 or (tonumber(MSUF.Client.MaxArenaOpponents) or 3)
   local function ApplyFrames(active)
+    -- A frame stopped with Unit Frames has no unit watch or visibility driver left: a sample shown on it would never hide.
+    active = active and not MSUF.Lifecycle.SystemOff("unitframes")
     local cleared = false
     local frames = UF.frames
     for i = 1, count do
