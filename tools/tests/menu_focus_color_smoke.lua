@@ -152,6 +152,42 @@ assert(Unit('player').texLayerEnabled==true and Unit('player').texLayerOffsetX==
 assert(M.Undo());Settle()
 CheckArena('Colors page reset Undo',.373,.563)
 assert(Unit('pet').texLayer3Gradient2G==.75 and Painted()==.125,'page reset Undo lost the texture layer color: '..tostring(Painted()))
+-- Status Text Colors store one color per frame and indicator. The picks below reach every frame and every indicator.
+Unit('player').showLevelIndicator,Unit('player').levelIndicatorDifficultyColor=true,false
+mw.core.UF.Config.Refresh()
+assert(mw.core.UF.Apply('player'))
+local function LevelRed() return mw.core.UF.frames.player.levelText.textColor[1] end
+local fontRed,status,picks=LevelRed(),M._statusTextColor,{}
+M.SyncExternalHistoryState()
+M.ColorsSetPainterCategory('unit');Settle()
+M.ColorsEnsureCategoryBuilt('colors_status_text');Settle()
+for i=1,math.max(#status.units,#status.indicators) do
+    local pick={unit=status.units[(i-1)%#status.units+1].value,prefix=status.indicators[(i-1)%#status.indicators+1].value,red=i/20}
+    Control('status_text.color.unit')._msuf2OnValueChanged(pick.unit);Settle()
+    Control('status_text.color.indicator')._msuf2OnValueChanged(pick.prefix);Settle()
+    Control('status_text.color.value')._msuf2OnColorChanged(pick.red,.25,.5);Settle()
+    picks[i]=pick
+end
+local function CheckPicks(action)
+    for _,pick in ipairs(picks) do
+        assert(Unit(pick.unit)[pick.prefix..'ColorR']==pick.red,action..' lost the '..pick.prefix..' color of '..pick.unit)
+    end
+    assert(LevelRed()==picks[1].red,action..': the player frame does not draw the picked level color but '..tostring(LevelRed()))
+end
+CheckPicks('Status Text Colors picks')
+assert(M.ResetPageToDefaults('opt_colors'));Settle()
+for _,pick in ipairs(picks) do
+    for _,channel in ipairs({'R','G','B'}) do
+        local field=pick.prefix..'Color'..channel
+        assert(Unit(pick.unit)[field]==factory[pick.unit][field],
+            'Colors page reset left '..pick.unit..'.'..field..' at '..tostring(Unit(pick.unit)[field]))
+    end
+end
+assert(LevelRed()==fontRed,'the player frame still draws the old level color after the Colors page reset: '..tostring(LevelRed()))
+assert(Unit('player').showLevelIndicator==true and Unit('player').levelIndicatorDifficultyColor==false,
+    'Colors page reset took more than the level color')
+assert(M.Undo());Settle()
+CheckPicks('Colors page reset Undo')
 -- Reset Colors resets each resource mark's color to a fresh default copy while keeping its threshold fields.
 local bars=M.EnsureDB().bars
 local rx=M.ResourceExtrasPage
