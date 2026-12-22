@@ -1384,6 +1384,8 @@ local function HandleEmpowerEvent(frame, event, ...)
                 return true
             end
         end
+        -- A late UPDATE has no empowered cast to show, and no STOP would end the bar it opens. isEmpowered is NeverSecret.
+        if isUpdate and not (castState and castState.isEmpowered == true) then return true end
         -- A preceding channel's deferred stop yields to Empower. Release its
         -- textures once, including recovery through an Empower update.
         if frame._msufPlayerChannelTickRuntimeActive == true then

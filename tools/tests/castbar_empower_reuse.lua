@@ -119,6 +119,48 @@ for _, secret in ipairs({ false, true }) do
     Fire("UNIT_SPELLCAST_EMPOWER_STOP", 503)
     world:Advance(0.1)
     for _, key in ipairs(fields) do assert(player[key] == nil, "real empower stop retained " .. key) end
+    -- An UPDATE without a live empowered cast is late. No STOP would end a bar that it opens.
+    local function CheckUpdateAfterStop(interrupted, id)
+        world:StartChannel("player", "Fire Breath", 1.2, id, { empowered = true, spellID = 357208 })
+        Fire("UNIT_SPELLCAST_EMPOWER_START", id)
+        world:Advance(0.1)
+        world.channeling.player = nil
+        world:Broadcast("UNIT_SPELLCAST_EMPOWER_STOP", world:Payload("UNIT_SPELLCAST_EMPOWER_STOP", "player", id, interrupted))
+        local case = (interrupted and "kicked" or "completed") .. " empower " .. tostring(id)
+        assert(player:IsShown() == interrupted, case .. ": the bar did not follow the STOP")
+        Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", id)
+        assert(player:IsShown() == interrupted and not player.isEmpower, case .. ": a late UPDATE put an empty empower on the bar")
+        if interrupted then assert(player.castText:GetText() ~= "", case .. ": a late UPDATE wiped the interrupt text") end
+        world:Advance(5)
+        assert(not player:IsShown(), case .. ": the bar stays on screen while nothing is cast")
+        world:StartCast("player", "Living Flame", 2, 508)
+        Fire("UNIT_SPELLCAST_START", 508)
+        assert(player:IsShown() and player.MSUF_castActive and not player.isEmpower, case .. ": the next cast is not on the bar")
+        world.casting.player = nil
+        Fire("UNIT_SPELLCAST_STOP", 508)
+        world:Advance(0.5)
+        assert(not player:IsShown(), case .. ": the next cast left its bar behind")
+    end
+    CheckUpdateAfterStop(false, 507)
+    CheckUpdateAfterStop(true, 507)
+    CheckUpdateAfterStop(false, nil)
+    -- The UPDATE can also come just before the STOP. The bar may still fade out with the name of the spell.
+    world:StartChannel("player", "Fire Breath", 1.2, 507, { empowered = true, spellID = 357208 })
+    Fire("UNIT_SPELLCAST_EMPOWER_START", 507)
+    world.channeling.player = nil
+    Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", 507)
+    assert(player:IsShown() and player.castText:GetText() ~= "", "an UPDATE of the ended empower wiped its name")
+    Fire("UNIT_SPELLCAST_EMPOWER_STOP", 507)
+    assert(not player:IsShown() and not player.isEmpower, "the ended empower ignored its STOP")
+    -- The client may leave out every ID: the live cast alone says that it is no empower.
+    world:StartCast("player", "Living Flame", 2, nil)
+    Fire("UNIT_SPELLCAST_START", nil)
+    Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", nil)
+    assert(player.MSUF_castActive and not player.isEmpower, "late empower UPDATE took over a normal cast without an ID")
+    world.casting.player = nil
+    Fire("UNIT_SPELLCAST_STOP", nil)
+    world:Advance(0.5)
+    assert(not player:IsShown(), "a normal cast without an ID left its bar behind")
     -- A real empower can replace a normal cast before its START reaches the bar.
     local function CheckRecovery(startID, updateID)
         world:StartCast("player", "Next cast", 2, startID)
