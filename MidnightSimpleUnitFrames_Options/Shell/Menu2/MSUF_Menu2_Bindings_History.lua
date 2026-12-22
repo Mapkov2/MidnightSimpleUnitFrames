@@ -147,12 +147,15 @@ function handlers.NotifyHistoryChanged()
     if M.frame and M.frame.RefreshStatus then M.frame.RefreshStatus(M.frame) end
 end
 function handlers.ProfileChange()
+    M.CloseOutlineOverview()
+    M.LayerOverview.CloseForProfileChange()
     if M.CopyDialog then M.CopyDialog.Close() end
     if not (M.frame and M.frame:IsShown()) then return end
     M.LooksPage.FollowProfile()
     M.RequestRefresh(nil, "profile-change")
 end
 function handlers.RepaintActivePage(reason)
+    M.CloseOutlineOverview()
     if M.CopyDialog then M.CopyDialog.Close() end
     -- Undo and redo restore the profile in place, bypassing aura row setters.
     M.UnitEditorAuraRows.Invalidate()
