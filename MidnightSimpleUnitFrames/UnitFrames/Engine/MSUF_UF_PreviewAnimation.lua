@@ -728,9 +728,9 @@ local function CastbarTimeEnabled(unit)
   return g.showBossCastTime ~= false
 end
 
-local function FormatCastbarPreviewTime(frame, remaining, total)
-  local fmt = GetCastbarTimeFormat(frame and frame.MSUFUnitKey) or "CURRENT"
-  if frame then frame._msufCastTimeFormat = fmt end
+local function FormatCastbarPreviewTime(frame, kind, remaining, total)
+  local fmt = GetCastbarTimeFormat(kind)
+  frame._msufCastTimeFormat = fmt
   return FormatCastbarTimeText(fmt, remaining, total)
 end
 
@@ -870,7 +870,7 @@ local function ApplyCastbarPreviewFrame(frame, index, kind, label)
     local showTime = CastbarTimeEnabled(frame.MSUFUnitKey or kind)
     frame.timeText:Show()
     if frame.timeText.SetAlpha then frame.timeText:SetAlpha(showTime and 1 or 0) end
-    SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, remaining, duration) or "")
+    SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
   end
   if frame.icon and frame.icon.Show then frame.icon:Show() end
   -- Spark creation, geometry, and visibility are owned by the cold castbar

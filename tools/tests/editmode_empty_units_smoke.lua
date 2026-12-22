@@ -47,6 +47,11 @@ for _, unit in ipairs(units) do
 end
 db.target.powerHideMissingResource = true
 db.target.combatStateIndicatorSymbol, db.target.incomingResIndicatorSymbol = "weapon_axes_crossed", "resurrection_ankh"
+local CAST_FORMATS = { player = "ELAPSED_MAX", target = "MAX_CURRENT", focus = "ELAPSED", boss = "CURRENT_MAX", arena = "MAX_ELAPSED" }
+for kind, field in pairs({ player = "castbarPlayerTimeFormat", target = "castbarTargetTimeFormat", focus = "castbarFocusTimeFormat",
+    boss = "bossCastTimeFormat", arena = "arenaCastTimeFormat" }) do
+    db.general[field] = CAST_FORMATS[kind]
+end
 core.UF.Factory.SpawnAll()
 local EM2 = Public("MSUF_EM2")
 local function settle()
@@ -142,6 +147,19 @@ for _, change in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "aren
         settle()
         local f = core.UF.frames[unit]
         assert(f._msufBossPreviewForced or f._msufArenaPreviewForced, unit .. ": missing sample on departure")
+    end
+end
+local previews = core.Castbars.Frames
+for kind, castFormat in pairs(CAST_FORMATS) do
+    local pool = previews.indexed[kind .. "Preview"]
+    local preview = pool and pool[1] or previews[kind .. "Preview"]
+    local shown = preview and preview:IsShown()
+    assert(shown or kind ~= "player", "no castbar preview for Motion")
+    if shown then
+        local text = preview.timeText:GetText()
+        local _, numbers = text:gsub("%d+%.%d", "")
+        assert(preview._msufCastTimeFormat == castFormat and numbers == (castFormat:find("_", 1, true) and 2 or 1),
+            kind .. ": Motion drew " .. text .. " for " .. castFormat)
     end
 end
 assert(core.UF.frames.pet.nameText:GetText() == core.Translate("Pet"))
