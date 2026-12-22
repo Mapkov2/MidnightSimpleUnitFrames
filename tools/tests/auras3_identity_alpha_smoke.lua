@@ -93,7 +93,7 @@ local function Expect(region, writes, alpha, what)
     assert(region.alpha == alpha, ("%s: alpha %s, expected %s"):format(what, tostring(region.alpha), tostring(alpha)))
 end
 
-local function Checks(world)
+local function CheckGates(world)
     local Identity, Presence, A3 = world.Identity, world.Presence, world.A3
     local Set = Identity.SetAssistAlpha
 
@@ -204,6 +204,48 @@ local function Checks(world)
         Presence.ApplyGroupAuraPresenceStateToUnit("raid1", true, 3)
         Expect(plain, 3, 1, "presence state change")
         A3._directIdentityAuraContainers = nil
+    end
+end
+
+local function Checks(world)
+    CheckGates(world)
+    local A3, Presence, Set = world.A3, world.Presence, world.Identity.SetAssistAlpha
+    -- A cold scan must preserve UnitIsConnected == false.
+    do
+        local connectedByUnit = { raid1 = true }
+        local savedConn, savedPhase, savedOther, savedGUID = UnitIsConnected, UnitPhaseReason, UnitInOtherParty, UnitGUID
+        UnitIsConnected = function(u) return connectedByUnit[u] end
+        UnitPhaseReason = function() return nil end
+        UnitInOtherParty = function() return false end
+        UnitGUID = function(u) return "Player-1-" .. u end
+        local frame = { group = true, MSUFUnitKey = "raid1" }
+        local plain = Owner(nil)
+        plain._msufA3ParentFrame = frame
+        plain._msufA3NativeLaneConfig = { kind = "groupAuraOwner" }
+        frame.Auras = Region({ _msufA3NativeRoot = true, _msufA3Config = { group = true, enabled = true } })
+        A3._directIdentityAuraContainers = { raid1 = { [plain] = true } }
+        A3._directIdentityGroupOwnerCounts = { raid1 = 1 }
+        A3._directIdentityGroupOwnerCount = 1
+        A3._groupAuraPresenceState = nil
+        -- Offline outside combat: cold scan must hide both root and owner.
+        connectedByUnit.raid1 = false
+        Presence.UpdateGroupAuraPresenceState("raid1", true, false, 1, true)
+        assert(plain.alpha == 0 and frame.Auras.alpha == 0,
+            "OOC offline scan revealed group aura owner (alpha=" .. tostring(plain.alpha) .. ", root=" .. tostring(frame.Auras.alpha) .. ")")
+        -- Reconnect restores alpha 1.
+        connectedByUnit.raid1 = true
+        Presence.UpdateGroupAuraPresenceState("raid1", false, false, 1, true)
+        assert(plain.alpha == 1 and frame.Auras.alpha == 1, "reconnected member did not restore alpha 1")
+        -- Disconnect via connection event then cold OOC regen scan must stay alpha 0.
+        connectedByUnit.raid1 = false
+        Presence.UpdateGroupAuraPresenceConnectionState("raid1", false, false)
+        assert(plain.alpha == 0 and frame.Auras.alpha == 0, "UNIT_CONNECTION false did not hide offline member")
+        Presence.UpdateGroupAuraPresenceState("raid1", true, false, 1, true)
+        assert(plain.alpha == 0 and frame.Auras.alpha == 0,
+            "post-combat OOC scan erased offline state (alpha=" .. tostring(plain.alpha) .. ")")
+        A3._directIdentityAuraContainers, A3._directIdentityGroupOwnerCounts, A3._directIdentityGroupOwnerCount = nil, nil, 0
+        A3._groupAuraPresenceState = nil
+        UnitIsConnected, UnitPhaseReason, UnitInOtherParty, UnitGUID = savedConn, savedPhase, savedOther, savedGUID
     end
 
     -- Model check: any gate and geometry-sync sequence leaves the same alpha as writing every result. -------------

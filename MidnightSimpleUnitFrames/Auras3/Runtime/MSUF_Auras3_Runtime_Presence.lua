@@ -282,7 +282,8 @@ Presence.UpdateGroupAuraPresenceState = function(
             and type(inOtherParty) == "boolean" and inOtherParty == true or nil
 
         local unitIsConnected = UnitIsConnected
-        local connected = type(unitIsConnected) == "function" and unitIsConnected(unit) or nil
+        local connected
+        if type(unitIsConnected) == "function" then connected = unitIsConnected(unit) end
         state.offline = issecretvalue(connected) ~= true
             and type(connected) == "boolean" and connected == false or nil
         state.awaitingFullPresence = nil
