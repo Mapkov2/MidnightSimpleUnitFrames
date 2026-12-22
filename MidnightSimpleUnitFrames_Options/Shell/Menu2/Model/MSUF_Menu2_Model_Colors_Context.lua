@@ -101,7 +101,7 @@ local function ContextDBRowsState(rowKeys, keys, apply, barFields)
             for i = 1, #rowKeys do
                 local row = db[rowKeys[i]]
                 state[i] = { rowKeys[i], type(row) == "table", CaptureKeys(row, keys) }
-                if barFields and M.GlobalPage.UNIT_SCOPE_KEYS[rowKeys[i]] then
+                if barFields and M.GlobalPage.IsFrameScope(rowKeys[i]) then
                     state[i].owners = M.GlobalPage.CaptureBarOwners(row, barFields)
                 end
             end

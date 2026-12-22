@@ -397,7 +397,20 @@ local function AbsorbDots(ui, scope)
         local r, g, b = target.getRGB()
         assert(Near(r, 0.25) and Near(g, 0.5) and Near(b, 0.75), where .. ": the picker did not set the color")
         if want[2] then
-            local shared = general[want[2]]
+            local shared, UF, conf = general[want[2]], mw.core.UF, mw.env.MSUF_DB[key]
+            local function Drawn() return UF.ConfigScopedValue(conf, general, want[2]) end
+            -- Cancel gives the opacity back to All frames, or back to the frame's own value from before the picker opened.
+            general[want[2]] = 0.5
+            for _, own in ipairs({ false, 0.8 }) do
+                if own then target.setRGB(r, g, b, own) end
+                local before = target.captureState()
+                target.setRGB(r, g, b, 0.3)
+                assert(Near(Drawn(), 0.3), where .. ": the picker's opacity is not drawn")
+                target.restoreState(before)
+                assert((UF.BarKeyOwned(conf, want[2]) == true) == (own ~= false) and Near(Drawn(), own or 0.5),
+                    where .. ": Cancel left the frame at opacity " .. tostring(Drawn()) .. ", cut off from All frames")
+            end
+            general[want[2]] = shared
             target.setRGB(r, g, b, 0.4)
             assert(Near(target.getOpacity(), 0.4) and general[want[2]] == shared and mw.env.MSUF_DB[key][want[2]] ~= nil,
                 where .. ": the picker's opacity did not stay on the frame")
