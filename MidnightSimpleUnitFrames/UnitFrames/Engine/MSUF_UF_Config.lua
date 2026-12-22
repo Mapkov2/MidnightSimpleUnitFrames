@@ -1265,7 +1265,9 @@ local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe)
   end
   if previous and previous >= 400 and previous <= 10000 and math.abs(previous - height) > 0.01 then
     local factor = height / previous
-    for _, field in ipairs({ "offsetX", "offsetY", "x", "y" }) do
+    -- The raid size layouts hold their own offsets in the same space.
+    for _, field in ipairs({ "offsetX", "offsetY", "x", "y", "tier10X", "tier10Y", "tier20X", "tier20Y",
+        "tier25X", "tier25Y", "tier40X", "tier40Y" }) do
       if type(conf[field]) == "number" then conf[field] = conf[field] * factor end
     end
   end

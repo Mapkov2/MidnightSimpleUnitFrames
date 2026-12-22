@@ -127,6 +127,42 @@ local function Run(preserveRaidGroups)
     local adaptiveSample = Check("relative-height profile", true)
     CheckLive("party", adaptiveSample)
 
+    -- The size layouts' own offsets follow the screen height with the base ones: in the preview without a write,
+    -- then exactly once in the profile. A missing axis keeps following the base, a named anchor changes nothing.
+    local TIERS = { "tier10", "tier20", "tier25", "tier40" }
+    local height, tier25Position = env.UIParent:GetHeight(), raid.tier25Position
+    local function StaleRaid()
+        raid.screenPositionMode, raid.screenPositionHeight = "relativeHeight", height * 1.25
+        raid.offsetX, raid.offsetY = -500, 100
+        for _, tier in ipairs(TIERS) do raid[tier .. "X"], raid[tier .. "Y"] = -500, 100 end
+        raid.tier20Y, raid.tier25Position = nil, false
+    end
+    local function CheckRaid(label, x, y)
+        for _, tier in ipairs(TIERS) do
+            local seenX, seenY = raid[tier .. "X"], raid[tier .. "Y"]
+            assert(math.abs(seenX - x) < .01 and (tier == "tier20" and seenY == nil or math.abs(seenY - y) < .01),
+                ("%s: %s is at %s/%s, not %d/%d"):format(label, tier, tostring(seenX), tostring(seenY), x, y))
+        end
+        assert(math.abs(raid.offsetX - x) < .01 and math.abs(raid.offsetY - y) < .01, label .. ": the base raid position differs")
+    end
+    StaleRaid()
+    for _, tier in ipairs(TIERS) do
+        local x, y = gf.ResolvePreviewPositionOffsets("raid", raid, tier .. "X", tier .. "Y", env.UIParent, env.UIParent)
+        assert(math.abs(x + 400) < 1 and math.abs(y - 80) < 1, ("preview of %s sits at %g/%g, not -400/80"):format(tier, x, y))
+    end
+    CheckRaid("after the preview", -500, 100)
+    local Adapt = core.UF.Config.AdaptScreenPosition
+    Adapt(raid, "SomeAddonFrame")
+    CheckRaid("named anchor", -500, 100)
+    Adapt(raid)
+    CheckRaid("new height", -400, 80)
+    Adapt(raid)
+    CheckRaid("same height again", -400, 80)
+    StaleRaid()
+    local _, adaptiveRaid = Check("relative-height raid sizes")
+    CheckLive("raid", adaptiveRaid)
+    CheckRaid("after Edit Mode and a live raid", -400, 80)
+    raid.tier25Position = tier25Position
     -- The preview uses a player binding for portraits. A live health refresh
     -- between the undo and the scheduled sample paint would flash the player's HP.
     assert(state.Enter("gf_raid"))

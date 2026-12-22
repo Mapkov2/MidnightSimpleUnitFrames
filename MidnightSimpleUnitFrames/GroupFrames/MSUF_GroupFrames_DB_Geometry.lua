@@ -402,7 +402,8 @@ end
 
 --- Resolve the runtime's screen adaptation without writing preview offsets to the profile.
 function GF.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, owner, parent)
-    local x, y = tonumber(conf.offsetX), tonumber(conf.offsetY)
+    local x = tonumber(conf[xKey]) or tonumber(conf.offsetX)
+    local y = tonumber(conf[yKey]) or tonumber(conf.offsetY)
     local adaptive = parent == UIParent and conf.screenPositionMode == "relativeHeight"
     if adaptive then
         local position = {
@@ -411,9 +412,6 @@ function GF.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, owner, parent)
         }
         MSUF.UF.Config.AdaptScreenPosition(position)
         x, y = position.offsetX, position.offsetY
-    end
-    if xKey ~= "offsetX" then
-        x, y = tonumber(conf[xKey]) or x, tonumber(conf[yKey]) or y
     end
     x, y = x or (kind == "party" and -400 or -500), y or 0
     if adaptive then
