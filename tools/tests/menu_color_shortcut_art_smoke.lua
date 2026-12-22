@@ -1,7 +1,7 @@
 -- Native rasterization is not emulated; pin smooth-art policy and logical bounds.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
-for _, skin in ipairs({ "midnight", "midnightDark", "classicGlass" }) do
+for _, skin in ipairs({ "midnight", "modernMSUF", "midnightBlue", "midnightDark", "classicGlass" }) do
     local world = World.New(root, flavor)
     world.widgets.Methods.SetRoundLayoutToNearestPixel = function(self, enabled)
         self.nativePixelRounding = enabled
@@ -14,6 +14,26 @@ for _, skin in ipairs({ "midnight", "midnightDark", "classicGlass" }) do
     local W, T, env = M.Widgets, M.Theme, world.env
     local parent = env.CreateFrame("Frame", nil, env.UIParent)
     parent:SetSize(420, 180)
+    local shell = T.Panel(parent, nil, nil, nil, "shell")
+    local rail = T.Button(parent, "Home", 140, 24, { nav = "item", noSearch = true })
+    rail:SetActive(true)
+    if skin == "midnight" or skin == "modernMSUF" then
+        assert(T.menuAppearancePreset == "modernMSUF" and not T.classicAtlas)
+        assert(T.colors.bg[4] == 0.82 and T.colors.panel[1] == 0.1 and T.colors.accent[2] == 0.52)
+        assert(shell._msuf2BackdropInfoApplied.edgeSize == 1 and not shell._msuf2PanelAssetApplied)
+        assert(not shell._msuf2MaterialGradient and not rail._msuf2NavPillArt)
+        assert(rail._msuf2Fill and rail._msuf2NavStripe:IsShown())
+        assert(rail._msuf2Fill._msuf2GradientTopColor[4] == 0.28 and rail._msuf2Edge.M.vertexColor[4] == 0,
+            "solid selection art obscures the navigation label")
+        rail:SetActive(false)
+        assert(not rail._msuf2NavStripe:IsShown() and not rail._msuf2Fill.M:IsShown())
+    elseif skin == "midnightBlue" then
+        assert(T.menuAppearancePreset == skin and not T.modernMSUF and not T.classicAtlas)
+        assert(T.colors.bg[4] == 0.94 and T.colors.panel[1] == 0.035 and T.colors.accent[2] == 0.51)
+        assert(shell._msuf2PanelAssetApplied and rail._msuf2NavPillArt, "legacy Midnight Blue lost its artwork")
+    else
+        assert(T.menuAppearancePreset == skin and shell._msuf2PanelAssetApplied)
+    end
     local color = W.AttachContextColorShortcut(parent, { targets = {} })
     local action = T.Button(parent, "...", 34, 20)
     W.StyleSectionActionButton(action)
@@ -51,4 +71,4 @@ for _, skin in ipairs({ "midnight", "midnightDark", "classicGlass" }) do
             "shortcut button lost its client-gated pixel alignment")
     end
 end
-print("PASS shortcut artwork: " .. flavor .. ", three skins, five scales, color and action buttons")
+print("PASS shortcut artwork: " .. flavor .. ", four skins and old Blue profiles, five scales, color and action buttons")

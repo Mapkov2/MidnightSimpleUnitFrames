@@ -1,5 +1,4 @@
--- All three menu looks are selectable on every client. Only the fresh
--- profile default is client-specific: Forever uses Classic Glass, others Midnight.
+-- All looks are selectable on every client. Forever keeps Classic Glass by default.
 -- Register before Menu2 tokens so renderers capture the selected palette.
 local _, MSUF = ...
 if not MSUF then return end
@@ -12,6 +11,47 @@ local function PaintColors(T, keys, hex, alpha)
         local row = assert(T.colors[key], "Unknown menu color: " .. key)
         row[1], row[2], row[3], row[4] = r, green, b, alpha or 1
     end
+end
+
+-- Native menu equivalent of the Suite's flat charcoal look. Keep the token tables
+-- in place for bindings, custom accents and reversible external skin ownership.
+local function ApplyModernMSUF(T)
+    local function Paint(keys, r, g, b, a)
+        for key in keys:gmatch("%S+") do
+            local c = T.colors[key]
+            c[1], c[2], c[3], c[4] = r, g, b, a or 1
+        end
+    end
+    Paint("bg glassShell coreShadow", .06, .06, .06, .82)
+    Paint("coreInk panelNav glassRail navPillBase navPillHover", .045, .045, .045, .90)
+    Paint("glassPopup", .06, .06, .06, .94)
+    Paint("glassHost", 0, 0, 0, 0)
+    Paint("coreSurface panel glassStatus header", .10, .10, .10, .96)
+    Paint("coreRaised panel2 pillBase pillBaseSolid pillHover navPillBaseSolid", .125, .125, .125)
+    Paint("coreRim border pillEdge pillEdgeButton checkInactiveEdge", 0, 0, 0)
+    Paint("cardBorder borderSoft", 0, 0, 0, .90)
+    Paint("coreBlue", .115, .115, .115)
+    Paint("coreGlow accent guide checkActiveEdge navArrowOpen pillEdgeHover navPillEdgeHover", .09, .52, .82)
+    Paint("coreHot pillEdgeActive navPillEdgeActive navHeaderHover", .16, .60, .90)
+    Paint("text navText pillText", .92, .92, .92)
+    Paint("title navTextActive pillTextActive", 1, 1, 1)
+    Paint("muted navHeaderText searchPlaceholder navArrowClosed accent2", .68, .68, .68, .96)
+    Paint("dim", .48, .48, .48, .92)
+    Paint("disabled", .36, .36, .36, .82)
+    Paint("checkInactive", .05, .05, .05, .96)
+    Paint("pillActive checkActive focus", .155, .155, .155, .98)
+    -- The moving selection crosses other labels. Composite directly over the rail
+    -- instead of stacking opaque fill and rim textures over their foreground.
+    Paint("navPillActive", 1, 1, 1, .28)
+    Paint("navPillEdge", 0, 0, 0, 0)
+    T.accentSourceTones = { { .065, .36, .58 }, { .09, .52, .82 }, { .16, .60, .90 } }
+    for _, color in pairs(T.navIconColors) do color[1], color[2], color[3] = 1, 1, 1 end
+    T.modernMSUF, T.staticMaterials, T.quietSections = true, true, true
+    T.controlGradientScale = 0
+    T.media.superellipse = "Interface\\Buttons\\WHITE8X8"
+    T.media.navPillHover, T.media.navPillActive = nil, nil
+    T.materials.card.bg = T.colors.panel
+    T.materials.guide.bg = T.colors.panel
 end
 
 --- Midnight Dark: the glass renderer with its shared panel artwork tinted.
@@ -222,10 +262,19 @@ end
 MSUF.ApplyClassicMenuTheme = function(T)
     -- Appearance presets own materials as well as colors. Resolve before any
     -- renderer captures tokens; switching presets uses the existing reload flow.
-    T.defaultMenuAppearancePreset = MSUF.Client.IsForever == true and "classicGlass" or "midnight"
+    T.defaultMenuAppearancePreset = MSUF.Client.IsForever == true and "classicGlass" or "modernMSUF"
+    function T.IsMenuMaterial(value)
+        return value == "modernMSUF" or value == "midnightBlue" or value == "classicGlass" or value == "midnightDark"
+    end
     function T.GetMenuAppearancePreset(g)
         local saved = type(g) == "table" and g.menuAppearancePreset
-        if saved == "classicGlass" or saved == "midnight" or saved == "midnightDark" then return saved end
+        if T.IsMenuMaterial(saved) then return saved end
+        -- Old Blue profiles upgrade on read. A deliberate return to Blue has its own persistent key.
+        if saved == "midnight" or (not saved and T.defaultMenuAppearancePreset == "modernMSUF") then
+            local accent = type(g) == "table" and g.menuAccent
+            if accent and accent ~= "midnight" then return "midnightBlue" end
+            return "modernMSUF"
+        end
         return T.defaultMenuAppearancePreset
     end
     function T.GetMenuBackgroundOpacity(settings)
@@ -240,7 +289,11 @@ MSUF.ApplyClassicMenuTheme = function(T)
     T.menuAppearancePreset = T.GetMenuAppearancePreset(g)
     -- The Midnight preset keeps the stock tokens: this return skips the whole
     -- atlas skin below, including T.PrepareMenuAccent and T.ApplyAtlasDecoration.
-    if T.menuAppearancePreset == "midnight" then return end
+    if T.menuAppearancePreset == "midnightBlue" then return end
+    if T.menuAppearancePreset == "modernMSUF" then
+        ApplyModernMSUF(T)
+        return
+    end
     if T.menuAppearancePreset == "midnightDark" then
         ApplyMidnightDark(T)
         return

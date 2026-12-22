@@ -383,6 +383,7 @@ end
 -- surface. The active state stays unmistakable through its filled pill rather
 -- than through a stronger edge.
 local function ApplyAccentNavHoverColors(tones)
+    if T.modernMSUF then T.colors.navPillActive[4] = 0.96 end
     local mappings = {
         { "navPillHover", tones[1], 0.92 },
         { "navPillEdgeHover", tones[2], 0.75 },
@@ -737,5 +738,5 @@ function T.ApplyMenuAccent()
     return sig
 end
 
--- Registered only by Classic Options manifests; Mainline keeps stock tokens.
+-- Resolve the client default and the saved menu material before any painter captures the tokens.
 if MSUF.ApplyClassicMenuTheme then MSUF.ApplyClassicMenuTheme(T) end

@@ -208,7 +208,7 @@ local function CreateWindowControlGroup(parent, segmentCount)
     group:SetSize(SEGMENT_WIDTH * segmentCount, CONTROL_HEIGHT)
     group._msuf2WindowControlGroup = true
     group._msuf2ControlSegmentCount = segmentCount
-    if T.classicAtlas then
+    if T.classicAtlas or (T.modernMSUF and not MSUF.MenuSkin.IsActive()) then
         group._msuf2CaptionGroup = true
         return group
     end

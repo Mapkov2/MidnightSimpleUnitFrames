@@ -348,7 +348,8 @@ local function MenuSkinAvailable()
 end
 
 local function AppearancePresetValues()
-    local values = VT("classicGlass", "MSUF Forever", "midnight", "Midnight Blue", "midnightDark", "Midnight Dark",
+    local values = VT("modernMSUF", "Modern MSUF Skin", "midnightBlue", "Midnight Blue",
+        "classicGlass", "MSUF Forever", "midnightDark", "Midnight Dark",
         "class", "Class color", "ember", "Ember", "jade", "Jade", "violet", "Violet", "custom", "Custom")
     if MenuSkinAvailable() then values[#values + 1] = { value = "mapkoSkin", text = "MapkoSkin" } end
     return values
@@ -485,7 +486,7 @@ function MiscSection.MenuAccent(s)
                 return accent ~= "midnight" and accent or T.GetMenuAppearancePreset(M.GetGeneralDB())
             end,
             function(value)
-                if value == "classicGlass" or value == "midnight" or value == "midnightDark" then
+                if T.IsMenuMaterial(value) then
                     SetG("menuAppearancePreset", value, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
                     SetG("menuAccent", "midnight", "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
                     SetG("menuAccentTintSurfaces", false, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)

@@ -42,10 +42,24 @@ assert(swatch:IsShown() and not swatch._msuf2ContextColorSearchAnchor,
     'custom accent swatch has a second launcher on the same section')
 local opacity = assert(bound['general.menuBackgroundOpacity'], 'background slider missing')
 local choices = type(style.widget.values) == 'function' and style.widget.values() or style.widget.values
-local expected = {'classicGlass','midnight','midnightDark','class','ember','jade','violet','custom'}
+local expected = {'modernMSUF','midnightBlue','classicGlass','midnightDark','class','ember','jade','violet','custom'}
 assert(#choices == #expected, 'appearance dropdown lost its legacy choices')
 for i, value in ipairs(expected) do assert(choices[i].value == value, 'missing preset: ' .. value) end
 local general = M.GetGeneralDB()
+local theme = M.Theme
+local default = flavor == 'Forever' and 'classicGlass' or 'modernMSUF'
+assert(theme.GetMenuAppearancePreset(nil) == default and theme.GetMenuAppearancePreset({}) == default)
+assert(theme.GetMenuAppearancePreset({menuAppearancePreset = 'unknown'}) == default)
+local old = {menuAppearancePreset = 'midnight', menuAccent = 'midnight', mapkoSkinMenus = false}
+assert(theme.GetMenuAppearancePreset(old) == 'modernMSUF' and old.menuAppearancePreset == 'midnight')
+for _, accentKey in ipairs({'class', 'custom', 'jade', 'ember', 'violet'}) do
+    old.menuAccent = accentKey
+    assert(theme.GetMenuAppearancePreset(old) == 'midnightBlue', 'existing color preset changed material')
+end
+for _, value in ipairs({'modernMSUF', 'midnightBlue', 'classicGlass', 'midnightDark'}) do
+    assert(theme.GetMenuAppearancePreset({menuAppearancePreset = value}) == value)
+end
+assert(choices[1].text == M.Tr('Modern MSUF Skin') and choices[2].text == M.Tr('Midnight Blue'))
 local skinToggle = assert(bound['general.mapkoSkinMenus'])
 general.mapkoSkinMenus = nil
 assert(not skinToggle.get(), 'custom accent should disable the automatic skin')
@@ -71,6 +85,13 @@ local function CheckSuite()
         'MSUF menu preset overwrote Suite module appearance')
 end
 
+general.menuAppearancePreset, general.menuAccent = 'midnight', 'midnight'
+general.mapkoSkinMenus = false
+assert(style.get() == 'modernMSUF', 'previous Midnight Blue did not upgrade')
+style.set('midnightBlue')
+assert(style.get() == 'midnightBlue' and theme.GetMenuAppearancePreset(general) == 'midnightBlue')
+style.set('modernMSUF')
+assert(style.get() == 'modernMSUF' and general.menuAccentColor == color)
 style.set('classicGlass')
 CheckSuite()
 
@@ -114,7 +135,7 @@ assert(style.get() == 'mapkoSkin', 'dropdown reports a native look while the pro
 local withSkin = style.widget.values()
 assert(#withSkin == #expected + 1 and withSkin[#withSkin].value == 'mapkoSkin',
     'the available provider has no appearance choice')
-for _, material in ipairs({'classicGlass', 'midnight', 'midnightDark'}) do
+for _, material in ipairs({'classicGlass', 'modernMSUF', 'midnightBlue', 'midnightDark'}) do
     style.widget._msuf2OnValueChanged(material)
     assert(style.get() == material and general.menuAppearancePreset == material)
     CheckSuite()

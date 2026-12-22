@@ -6405,6 +6405,7 @@ L["Round Level Badge"] = "Rundes Level-Abzeichen"
 L["Centers the level on a dark round medallion with a gold rim on every supported WoW version."] = "Zeigt das Level mittig auf einem dunklen runden Abzeichen mit Goldrand in allen unterstützten WoW-Versionen."
 
 L["MSUF Forever"] = "MSUF Forever"
+L["Modern MSUF Skin"] = "Modern MSUF Skin"
 L["Midnight Blue"] = "Midnight Blue"
 L["Midnight Dark"] = "Midnight Dark"
 L["Background opacity changes the MSUF Forever background only; text stays fully opaque."] = "Die Hintergrund-Deckkraft ändert nur den MSUF-Forever-Hintergrund; die Schrift bleibt vollständig deckend."

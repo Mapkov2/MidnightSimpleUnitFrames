@@ -6164,6 +6164,7 @@ L["Background opacity changes the Classic Glass background only; text stays full
 
 
 L["MSUF Forever"] = "MSUF Forever"
+L["Modern MSUF Skin"] = "Modern MSUF Skin"
 L["Midnight Blue"] = "Midnight 藍"
 L["Midnight Dark"] = "Midnight 暗色"
 L["Pet"] = "寵物"

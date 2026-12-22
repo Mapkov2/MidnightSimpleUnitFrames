@@ -241,7 +241,7 @@ function T.CreateSuperellipseLayers(frame, key, inset, fillLayer, borderLayer)
     borderLayer = borderLayer or "BORDER"
     -- The atlas edge is a solid silhouette, not a hollow mask. Keep it behind
     -- the inset fill; painting it on BORDER would cover the entire button.
-    if T.classicAtlas then borderLayer = fillLayer end
+    if T.classicAtlas or T.modernMSUF then borderLayer = fillLayer end
     local h = (frame.GetHeight and frame:GetHeight()) or 22
     local fill = CreateSuperellipseParts(frame, fillLayer, 0)
     local border = CreateSuperellipseParts(frame, borderLayer, -1)
@@ -286,7 +286,10 @@ function T.CreateSuperellipseLayers(frame, key, inset, fillLayer, borderLayer)
     border.Layout = Layout
     return fill, border
 end
-local BACKDROP_INFO = {
+local BACKDROP_INFO = T.modernMSUF and {
+    bgFile = WHITE8, edgeFile = WHITE8, edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+} or {
     bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
     edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
     tile = true,
@@ -898,6 +901,10 @@ end
 function T.ApplyGlass(frame, variant)
     if not (frame and frame.CreateTexture) then return frame end
     if MenuSkin.Surface(frame, variant, T.ApplyGlass, variant, nil, 3) then return frame end
+    if T.modernMSUF then
+        local material = T.materials[variant] or T.materials.card
+        return T.ApplyBackdrop(frame, material.bg, material.border)
+    end
     if T.gradients[variant or "card"] then T.ApplyGradient(frame, variant or "card", { key = "_msuf2MaterialGradient" }) end
     local spec = GLASS_VARIANTS[variant or "card"] or GLASS_VARIANTS.card
     -- Accent selection may change hue, never renderer ownership or geometry.
@@ -952,6 +959,7 @@ end
 function T.ApplyPlasticDepth(frame, variant)
     if not (frame and frame.CreateTexture) then return frame end
     if MenuSkin.Surface(frame, variant, T.ApplyPlasticDepth, variant, nil, 2) then return frame end
+    if T.modernMSUF then return frame end
     if frame._msuf2PanelAssetApplied then
         HideFrameTexture(frame, "_msuf2PlasticTop")
         HideFrameTexture(frame, "_msuf2PlasticBottom")
@@ -1025,6 +1033,7 @@ end
 function T.ApplyGradient(frame, token, opts)
     if not (frame and frame.CreateTexture) then return frame end
     if MenuSkin.Surface(frame, token, T.ApplyGradient, token, opts, 2) then return frame end
+    if T.modernMSUF then return frame end
     opts = opts or {}
     local spec = ResolveGradientSpec(token) or DynamicGradientFromColor(T.colors.panel2)
     local key = opts.key or spec.key or "_msuf2MaterialGradient"
@@ -1056,6 +1065,11 @@ function T.ApplyMaterial(frame, material)
     if MenuSkin.Surface(frame, material, T.ApplyMaterial, material, nil, 5) then return frame end
     local spec = type(material) == "table" and material or (T.materials[material or "card"])
     if type(spec) ~= "table" then return frame end
+    if T.modernMSUF and spec.glass then
+        local base = T.materials[spec.glass] or spec
+        if spec == T.materials.warning or spec == T.materials.guide then base = spec end
+        return T.ApplyBackdrop(frame, base.bg, base.border)
+    end
     if spec.bg or spec.border then T.ApplyBackdrop(frame, spec.bg or T.colors.panel, spec.border or T.colors.borderSoft) end
     if spec.gradient then
         T.ApplyGradient(frame, spec.gradient, { key = "_msuf2MaterialGradient" })
@@ -1088,6 +1102,7 @@ function T.ApplyMenuAtmosphere(frame, host, nav)
     T.ApplySurface(frame, "shell")
     if host and host ~= frame then T.ApplySurface(host, "host") end
     if nav then T.ApplySurface(nav, "rail") end
+    if T.modernMSUF then return end
     CreateAtmosphereTexture(host, "BACKGROUND", 1, T.media.bgSmooth, { 0.08, 0.11, 0.20, 0.065 })
     CreateAtmosphereTexture(host, "BACKGROUND", 2, T.media.bgSmooth, { 0.04, 0.05, 0.12, 0.085 }, nil, { 0, 0, 1, 0, 0, 1, 1, 1 })
     CreateAtmosphereTexture(host, "BACKGROUND", 3, T.media.bgCharcoal, { 0.08, 0.08, 0.14, 0.055 })

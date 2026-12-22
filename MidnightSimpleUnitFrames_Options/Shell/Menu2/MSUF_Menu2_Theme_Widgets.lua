@@ -347,7 +347,9 @@ function T.Panel(parent, name, bg, border, surface)
         T.ApplySurface(f, surface)
     else
         T.ApplyBackdrop(f, bg or T.colors.panel, border or T.colors.borderSoft)
-        T.ApplyGradient(f, DynamicGradientFromColor(bg or T.colors.panel), { key = "_msuf2MaterialGradient" })
+        if not T.modernMSUF then
+            T.ApplyGradient(f, DynamicGradientFromColor(bg or T.colors.panel), { key = "_msuf2MaterialGradient" })
+        end
     end
     return f
 end
@@ -393,7 +395,7 @@ local function PaintEditBox(self, focused)
     local alpha = enabled and 1 or 0.60
     local roundedFill = self._msuf2RoundedEditFill
     local roundedEdge = self._msuf2RoundedEditEdge
-    local base = T.colors.coreShadow or { 0.006, 0.016, 0.032 }
+    local base = T.modernMSUF and T.colors.checkInactive or T.colors.coreShadow or { 0.006, 0.016, 0.032 }
     local c = focused and T.colors.accent or T.colors.borderSoft
     local a = (focused and 0.98 or 0.88) * alpha
     if roundedFill and roundedEdge then
@@ -415,7 +417,11 @@ local function PaintEditBox(self, focused)
     local edges = self._msuf2EditEdges
     if self._msuf2EditBg then
         local bg = { base[1], base[2], base[3], 0.98 * alpha }
-        ApplyTextureGradient(self._msuf2EditBg, "VERTICAL", ShadeColor(bg, 0.10, 1), ShadeColor(bg, -0.16, 1), false)
+        if T.modernMSUF then
+            self._msuf2EditBg:SetColorTexture(bg[1], bg[2], bg[3], bg[4])
+        else
+            ApplyTextureGradient(self._msuf2EditBg, "VERTICAL", ShadeColor(bg, 0.10, 1), ShadeColor(bg, -0.16, 1), false)
+        end
     end
     if edges then
         for i = 1, #edges do

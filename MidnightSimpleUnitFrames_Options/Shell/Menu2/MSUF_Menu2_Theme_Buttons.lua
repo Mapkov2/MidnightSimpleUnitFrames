@@ -521,6 +521,14 @@ local function ButtonVisual(btn, active, hover)
         HideNavPillArt(btn)
         SetNavActiveFX(btn, false)
         local label = btn._msuf2Label
+        if T.modernMSUF then
+            local color = btn._msuf2Danger and c.danger or btn._msuf2Success and c.ok
+            local bg = color and c.pillBase or c.pillActive
+            local rim = roleLit and c.accent or color or c.pillEdgeActive
+            local ink = btn._msuf2LabelColor or color or c.pillTextActive
+            PaintButtonParts(fill, edge, label, bg, rim, ink, 0, 0)
+            return
+        end
         local tr, tg, tb = rolePaint(c, roleLit, fill, edge)
         if textOnlyHover then
             SetLabelColor(label, c.navHeaderHover)
@@ -537,6 +545,7 @@ local function ButtonVisual(btn, active, hover)
             local hoverFill = hover and not T._menuAccentLight
             local bg = hoverFill and c.navPillHover or c.navPillActive
             local br = hover and c.navPillEdgeHover or c.navPillEdgeActive
+            if T.modernMSUF and not hover and not T.MenuAccentActive() then br = c.navPillEdge end
             local tx = hoverFill and c.navHeaderHover or c.navTextActive
             if SetNavPillArt(btn, "active", bg, hover and 0.20 or 0.17, -0.20) then
                 SetNavActiveFX(btn, false)
@@ -546,7 +555,8 @@ local function ButtonVisual(btn, active, hover)
                 PaintButtonParts(fill, edge, btn._msuf2Label, bg, br, tx, 0.24, -0.18)
                 SetNavActiveFX(btn, not hover, false)
             end
-            PaintNavIcon(btn, 0.82, 0.92, 1.00, 0.96)
+            if T.modernMSUF then PaintNavIcon(btn, tx[1], tx[2], tx[3], 1)
+            else PaintNavIcon(btn, 0.82, 0.92, 1.00, 0.96) end
         elseif hover then
             local bg, br, tx = c.navPillHover, c.navPillEdgeHover, c.navHeaderHover or c.navText
             SetNavActiveFX(btn, false)
