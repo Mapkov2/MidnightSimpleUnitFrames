@@ -862,6 +862,7 @@ function Status.Apply(frame, spec)
   -- following them, so re-resolve the state here or the shown text keeps the
   -- base position/size until the next flags event.
   local status = spec and spec.status
+  if frame and frame._msufReadyResponse and not (status and status.runtimeReadyCheck) then CancelReadyCheckTimer(frame) end
   if frame and status then
     local timer = status.statusText and status.statusText.afkTimer
     MSUF.UFAFKTimer.SetConsumer(frame, timer ~= nil and timer.enabled == true)

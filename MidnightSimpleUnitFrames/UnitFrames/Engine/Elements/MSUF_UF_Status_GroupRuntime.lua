@@ -2,6 +2,7 @@
 local _, MSUF = ...
 local IS_FOREVER = MSUF.Client.IsForever == true
 local IsInInstance = IsInInstance
+local UnitGUID = UnitGUID
 local SHARD_REASON = IS_FOREVER and Enum.PhaseReason.Sharding
 MSUF.UFModuleFactories = MSUF.UFModuleFactories or {}
 
@@ -15,6 +16,7 @@ MSUF.UFModuleFactories.StatusGroupRuntime = function(
 local function CancelReadyCheckTimer(frame)
   if frame then
     ReadyCheckQueue.timers[frame] = nil
+    frame._msufReadyResponse, frame._msufReadyUnit, frame._msufReadyGUID = nil, nil, nil
   end
 end
 
@@ -43,7 +45,7 @@ ReadyCheckTimerCallback = function()
     if not due then
       ReadyCheckQueue.list[i] = nil
     elseif now >= due then
-      ReadyCheckQueue.timers[frame] = nil
+      CancelReadyCheckTimer(frame)
       ReadyCheckQueue.list[i] = nil
       SetShown(frame.readyCheckIcon, false)
     else
@@ -149,20 +151,42 @@ function Runtime.UpdateReadyCheck(frame, status, event)
     return
   end
 
-  local ready = GetReadyCheckStatus and GetReadyCheckStatus(unit)
+  local saved = frame._msufReadyResponse
+  if saved and (event == "READY_CHECK" or frame._msufReadyUnit ~= unit) then
+    CancelReadyCheckTimer(frame)
+    saved = nil
+  elseif saved and frame._msufReadyGUID then
+    local guid = UnitGUID(unit)
+    if not issecretvalue(guid) and guid ~= frame._msufReadyGUID then
+      CancelReadyCheckTimer(frame)
+      saved = nil
+    end
+  end
+  -- A layout pass can repaint the result, but only the original finish starts its deadline.
+  local pending = saved and ReadyCheckQueue.timers[frame]
+  local ready = pending and saved or GetReadyCheckStatus and GetReadyCheckStatus(unit)
+  if issecretvalue(ready) then ready = nil end
+  local finished = event == "READY_CHECK_FINISHED" and not pending
+  if finished then
+    ready = ready or saved
+    if ready == "waiting" then ready = "notready" end
+  end
   local texture = Media.READY_TEXTURES[ready]
   if texture then
-    CancelReadyCheckTimer(frame)
+    if not frame._msufReadyGUID then
+      local guid = UnitGUID(unit)
+      frame._msufReadyGUID = not issecretvalue(guid) and guid or nil
+      frame._msufReadyUnit = unit
+    end
+    frame._msufReadyResponse = ready
     if not ApplyStatusIconPackTexture(tex, cfg, status, "readyCheck", ready) then
       SetTexture(tex, texture)
       SetTexCoord(tex, 0, 1, 0, 1)
     end
     SetShown(tex, true)
-  elseif event == "READY_CHECK_FINISHED" and tex.IsShown and tex:IsShown() then
-    -- Blizzard leaves ready-check result icons visible briefly after finish; queue a delayed
-    -- hide so MSUF matches that readable window without polling.
-    QueueReadyCheckHide(frame)
+    if finished then QueueReadyCheckHide(frame) end
   else
+    if saved then CancelReadyCheckTimer(frame) end
     SetShown(tex, false)
   end
 end

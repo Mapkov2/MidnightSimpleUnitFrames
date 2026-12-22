@@ -4,12 +4,18 @@
 -- rewritten or deleted, so a rollback to 7.0 finds it as it was.
 local root, flavor = assert(arg[1]):gsub('\\', '/'), arg[2] or 'Mainline'
 local MenuWorld = assert(loadfile(root .. '/tools/tests/menu_core_world.lua'))()
+local testReady, participant = nil, "one"
 local mw = MenuWorld.Open(root, flavor, { page = 'uf_player', clientScriptBindings = true, nativeButtonLifecycle = true,
     tocMetadata = true, beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
         world.env.UnitExists = function() return true end
         world.env.UnitGroupRolesAssigned = function() return world.env.testRole end
-        world.env.GetReadyCheckStatus = function() return world.env.testReady end
+        world.env.GetReadyCheckStatus = function() return testReady end
+        local guid = world.env.UnitGUID
+        world.env.UnitGUID = function(unit)
+            if unit == "party1" then return participant end
+            return guid(unit)
+        end
         local methods = world.widgets.Methods
         methods.GetLeft = function(r) return r.left or 0 end
         methods.GetBottom = function(r) return r.bottom or 0 end
@@ -72,7 +78,7 @@ local st = cell.MSUFSpec.status
 st.role.showHealer = true
 for _, state in ipairs({ { "TANK", "waiting", "Waiting" }, { "HEALER", "notready", "NotReady" },
     { "DAMAGER", "ready", "Ready" }, { "NONE", nil } }) do
-    env.testRole, env.testReady = state[1], state[2]
+    env.testRole, testReady = state[1], state[2]
     core.UFStatusRuntime.UpdateRole(cell, st)
     core.UFStatusRuntime.UpdateReadyCheck(cell, st, "READY_CHECK_CONFIRM")
     assert(shown(role) == (state[1] ~= "NONE"), "role visibility: " .. state[1])
@@ -87,7 +93,42 @@ for _, state in ipairs({ { "TANK", "waiting", "Waiting" }, { "HEALER", "notready
         st.role[field] = true
     end
 end
-env.testRole, env.testReady = "HEALER", "ready"
+local function Ready(event, value)
+    testReady = value
+    core.UFStatusRuntime.UpdateReadyCheck(cell, st, event)
+end
+for _, result in ipairs({ false, "waiting", "notready", "ready" }) do
+    Ready("READY_CHECK", "waiting")
+    Ready("READY_CHECK_FINISHED", result or nil)
+    local art = result == "ready" and "Ready" or "NotReady"
+    assert(shown(ready) and ready:GetTexture():find("ReadyCheck-" .. art, 1, true), "wrong final art for " .. tostring(result))
+    mw.world.widgets:AdvanceTime(1)
+    settle()
+    local final = ready:GetTexture()
+    core.UF.elements.GroupStatusRuntime.Update(cell, "MSUF_GF_STATUS_APPLY", "party1")
+    assert(shown(ready) and ready:GetTexture() == final, "status apply changed final art for " .. tostring(result))
+    mw.world.widgets:AdvanceTime(5.1)
+    settle()
+    assert(not shown(ready), "ready check never expired for " .. tostring(result))
+end
+for _, change in ipairs({ "token", "occupant", "disable" }) do
+    Ready("READY_CHECK", "ready")
+    Ready("READY_CHECK_FINISHED", nil)
+    if change == "token" then cell.MSUFUnitKey = "party2"
+    elseif change == "occupant" then participant = "two"
+    else st.readyCheck.enabled = false end
+    core.UF.elements.GroupStatusRuntime.Update(cell, "MSUF_GF_STATUS_APPLY", cell.MSUFUnitKey)
+    assert(not shown(ready) and not cell._msufReadyResponse, "retained a result across " .. change)
+    cell.MSUFUnitKey, participant, st.readyCheck.enabled = "party1", "one", true
+end
+Ready("READY_CHECK", "ready")
+Ready("READY_CHECK_FINISHED", nil)
+assert(shown(ready) and ready:GetTexture():find("ReadyCheck-Ready", 1, true), "lost last confirmed response")
+Ready("READY_CHECK", "waiting")
+mw.world.widgets:AdvanceTime(7)
+settle()
+assert(shown(ready) and ready:GetTexture():find("ReadyCheck-Waiting", 1, true), "old timer hid new check")
+env.testRole, testReady = "HEALER", "ready"
 st.role.enabled, st.readyCheck.enabled = false, false
 core.UFStatusRuntime.UpdateRole(cell, st)
 core.UFStatusRuntime.UpdateReadyCheck(cell, st, "READY_CHECK")
