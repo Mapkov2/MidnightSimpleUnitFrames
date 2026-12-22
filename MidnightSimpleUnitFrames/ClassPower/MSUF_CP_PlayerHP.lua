@@ -10,15 +10,6 @@ local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", FILE)
 local ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FILE)
 local ResolveSafeFontPath = MSUF.Require("MSUF_ResolveSafeFontPath", FILE)
 
-local DISPATCH_KEY = MSUF.UFText and MSUF.UFText.DISPATCH_KEY
-if type(DISPATCH_KEY) ~= "table" then
-    error("MSUF: missing required dependency 'UFText.DISPATCH_KEY' required by " .. FILE
-        .. " - check that MSUF_UF_Text_Format.lua still names it and still loads first in MidnightSimpleUnitFrames.toc.", 2)
-end
-local STAMPS_HP = { [DISPATCH_KEY.CURRENT] = true, [DISPATCH_KEY.CURRENT_MAX] = true }
-local STAMPS_MAX = { [DISPATCH_KEY.MAX] = true, [DISPATCH_KEY.CURRENT_MAX] = true, [DISPATCH_KEY.PERCENT_MAX] = true }
-local STAMPS_PERCENT = { [DISPATCH_KEY.PERCENT] = true, [DISPATCH_KEY.PERCENT_MAX] = true }
-
 local NUM_OPTS, formatQuantity
 do
     local NumberFormat = MSUF.NumberFormat
@@ -419,26 +410,6 @@ local function SetPercentText(fs, pct, secretPct, hidePercentSymbol)
     SetText(fs, PercentText(pct, hidePercentSymbol))
 end
 
-local function RenderedTextMatches(rt, hp, maxHP)
-    if not (rt and rt.healthSlotCount and rt.healthSlotCount > 0) then return false end
-    local keyHP, keyMax = false, false
-    local mode = rt.healthDispatchKeyMode
-    if STAMPS_PERCENT[mode] then
-        keyHP = Percent(hp, maxHP)
-    elseif STAMPS_HP[mode] then
-        keyHP = hp
-    end
-    if STAMPS_MAX[mode] then keyMax = maxHP end
-    local missing
-    if rt.healthNeedsMissing == true then
-        missing = (tonumber(maxHP) or 0) - (tonumber(hp) or 0)
-        if missing < 0 then missing = 0 end
-    end
-    return rt._lastHealthTextHP == keyHP
-        and rt._lastHealthTextMax == keyMax
-        and rt._lastHealthTextMissing == missing
-end
-
 local function ApplyCopiedTextColor(dst, r, g, b, a, secretColor)
     if not (dst and dst.SetTextColor) then return end
     if secretColor then
@@ -506,13 +477,6 @@ local function CopyPlayerTextSlots(playerFrame)
     return copied
 end
 
-local function CopyRenderedPlayerText(hp, maxHP)
-    local playerFrame = GetPlayerFrame()
-    local rt = playerFrame and playerFrame._msufTextRuntime
-    if not RenderedTextMatches(rt, hp, maxHP) then return false end
-    return CopyPlayerTextSlots(playerFrame)
-end
-
 --- The player frame writes its health text up to 0.25 s after the event and then calls the bound copy.
 local function BindPlayerText(playerFrame)
     local source = PHP._textSource
@@ -529,13 +493,6 @@ local function PlayerTextFollows()
     if uf and uf.FrameVisibleForEvent and not uf.FrameVisibleForEvent(source) then return false end
     local active, rt = source._msufActiveElements, source._msufTextRuntime
     return active and active.HealthText == true and rt and (rt.healthSlotCount or 0) > 0
-end
-
-local function CopyPlayerTextBestEffort()
-    local playerFrame = GetPlayerFrame()
-    local rt = playerFrame and playerFrame._msufTextRuntime
-    if not (rt and rt.healthSlotCount and rt.healthSlotCount > 0) then return false end
-    return CopyPlayerTextSlots(playerFrame)
 end
 
 local function ApplyFont()
@@ -1084,7 +1041,8 @@ end
 
 local function UpdateText(hp, maxHP, event)
     if not PHP.left then return end
-    if event == "UNIT_HEALTH" and PlayerTextFollows() then return end
+    local follows = PlayerTextFollows()
+    if follows and event == "UNIT_HEALTH" then return end
     local b = _cpDB.bars or {}
     if not TextEnabled(b) then
         SetText(PHP.left, "")
@@ -1092,11 +1050,13 @@ local function UpdateText(hp, maxHP, event)
         SetText(PHP.right, "")
         return
     end
+    if follows then
+        CopyPlayerTextSlots(PHP._textSource)
+        return
+    end
+    -- The bar's own text. It also stands in while the player frame is hidden or off: that frame's text no longer changes.
     local hpSecret = IsSecretValue(hp) == true
     local maxSecret = IsSecretValue(maxHP) == true
-    if not hpSecret and not maxSecret
-        and UsePlayerText(b) and CopyRenderedPlayerText(hp, maxHP) then return end
-    if (hpSecret or maxSecret) and UsePlayerText(b) and CopyPlayerTextBestEffort() then return end
 
     local left, center, right, delimiter, reverse
     local hideLeft, hideCenter, hideRight

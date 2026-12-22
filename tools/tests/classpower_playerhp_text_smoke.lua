@@ -1,4 +1,5 @@
--- The extra player health bar's text while health is secret: the copy of the player frame's text.
+-- The extra player health bar's text: the copy of the player frame's text, with secret health on Mainline and Forever
+-- and plain health on the Classic clients.
 -- <repoRoot> <client>. Real addon, real event routes and the real 0.25 s text drain. Only the unit values, the
 -- number formatters and the text sink are simulated: Shown() is what the client would print for a secret.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
@@ -16,7 +17,8 @@ local function Shown(value)
     if Secrets.IsSecret(value) then return printed[value] end
     return value
 end
-local MAXIMUM, health, absorb, secretMaximum, secretHealth = 100000, 60000, 0, false, true
+local NATIVE_SECRETS = flavor == "Mainline" or flavor == "Forever"
+local MAXIMUM, health, absorb, secretMaximum, secretHealth = 100000, 60000, 0, false, NATIVE_SECRETS
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     MenuWorld.InstallNativeUnitInputs(h.world)
     local env = h.env
@@ -24,13 +26,15 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     h.world.widgets.Methods.SetFormattedText = function(self, pattern, ...)
         local values = { ... }
         for i = 1, select("#", ...) do values[i] = Shown(values[i]) end
-        self:SetText(Secret("string", pattern:format(unpack(values))))
+        local text = pattern:format(unpack(values))
+        self:SetText(NATIVE_SECRETS and Secret("string", text) or text)
     end
     local function Abbreviate(value)
         if Secrets.IsSecret(value) then return Secret("string", tostring(printed[value])) end
         return tostring(value)
     end
     env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = Abbreviate, Abbreviate, Abbreviate
+    env.AbbreviateShortNumber = false -- no client has it
     env.issecretvalue, env.type, env.tonumber = Secrets.IsSecret, type, tonumber
     env.UnitHealth = function() return secretHealth and Secret("number", health) or health end
     env.UnitHealthMax = function() return secretMaximum and Secret("number", MAXIMUM) or MAXIMUM end
@@ -41,6 +45,7 @@ end })
 local db = h.UF.Config.GetDB()
 local bars = db.bars
 bars.playerHPBarEnabled = true
+db.general.colorHealthTextByHealth, db.player.healthTextDecimals = "CLASS", true
 assert(h.core.UF.Factory.SpawnAll())
 h:Event("PLAYER_ENTERING_WORLD")
 h:RunDeferred()
@@ -67,10 +72,47 @@ end
 local function Same(label)
     local wanted, copy = Text(player.hpTextRight), Text(PHP.right)
     assert(copy == wanted, label .. ": the player frame says '" .. wanted .. "', the extra bar '" .. copy .. "'")
+    local r, g, b = player.hpTextRight:GetTextColor()
+    local copyR, copyG, copyB = PHP.right:GetTextColor()
+    assert(copyR == r and copyG == g and copyB == b, ("%s: the player text is %.2f/%.2f/%.2f, the extra bar's %.2f/%.2f/%.2f")
+        :format(label, r, g, b, copyR, copyG, copyB))
     return wanted
 end
 
-for _, isSecret in ipairs({ false, true }) do
+-- Login, a loading screen, a changed setting and a new font bring no health event: the bar takes the player text at once.
+assert(Same("login"):find("60.0%", 1, true), "the player text itself shows no decimals")
+h:Event("PLAYER_ENTERING_WORLD", false, false)
+h:RunDeferred()
+Same("loading screen")
+bars.playerHPBarHeight = 14
+Apply()
+Same("changed bar height")
+h.core.Require("MSUF_UpdateAllFonts", "classpower_playerhp_text_smoke")()
+h:RunDeferred()
+Same("new font")
+
+-- A hidden player frame writes no text: the independent bar shows the current health itself until the frame is back.
+bars.playerHPBarIndependentVisibility = true
+Apply()
+player:Hide()
+player:GetScript("OnHide")(player)
+for _, value in ipairs({ 30000, 60000 }) do
+    health = value
+    Fire("UNIT_HEALTH")
+    Drain()
+    assert(PHP.frame:IsVisible() and Text(PHP.right):find(value, 1, true),
+        "hidden player frame, health " .. value .. ": the extra bar says '" .. Text(PHP.right) .. "'")
+end
+player:Show()
+player:GetScript("OnShow")(player)
+Same("player frame shown again")
+bars.playerHPBarIndependentVisibility = false
+
+db.player.healthTextDecimals = false
+h.UF.Config.Refresh()
+assert(h.UF.Apply("player"))
+
+for _, isSecret in ipairs(NATIVE_SECRETS and { false, true } or { false }) do
     secretMaximum = isSecret
     Apply()
     for _, value in ipairs({ 60000, 80000, 100000 }) do
@@ -112,6 +154,24 @@ db.player.textRight, absorb = mode, 0
 h.UF.Config.Refresh()
 assert(h.UF.Apply("player"))
 Drain()
+
+-- Neither the bar's own text nor a hidden bar takes the player text.
+local function Finish()
+    bars.playerHPBarUsePlayerText, bars.playerHPBarTextRight = false, "NONE"
+    Apply()
+    health = 50000
+    Fire("UNIT_HEALTH")
+    Drain()
+    assert(Text(PHP.right) == "", "the player text replaced the bar's own text")
+    bars.playerHPBarUsePlayerText = true
+    Apply()
+    bars.playerHPBarEnabled = false
+    Apply()
+    assert(player._msufHealthTextMirror == nil, "a hidden bar still copies")
+    assert(#h.eventErrors == 0, h.eventErrors[1])
+    print("PASS classpower_playerhp_text_smoke " .. flavor)
+end
+if not NATIVE_SECRETS then return Finish() end
 
 -- Own-text modes with secret health (and both plain/secret maximums), compact orb, reversal and plain/secret cache sync.
 local phpPath = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_PlayerHP.lua"
@@ -182,17 +242,4 @@ secretHealth = true
 local secretViolations = stopSecretWatch()
 assert(#secretViolations == 0, table.concat(secretViolations, "\n"))
 
--- Neither the bar's own text nor a hidden bar takes the player text.
-bars.playerHPBarUsePlayerText, bars.playerHPBarTextRight = false, "NONE"
-Apply()
-health = 50000
-Fire("UNIT_HEALTH")
-Drain()
-assert(Text(PHP.right) == "", "the player text replaced the bar's own text")
-bars.playerHPBarUsePlayerText = true
-Apply()
-bars.playerHPBarEnabled = false
-Apply()
-assert(player._msufHealthTextMirror == nil, "a hidden bar still copies")
-assert(#h.eventErrors == 0, h.eventErrors[1])
-print("PASS classpower_playerhp_text_smoke " .. flavor)
+Finish()

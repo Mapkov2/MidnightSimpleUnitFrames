@@ -17,7 +17,7 @@ function bar:SetValue(value) self.value = value end
 function bar:SetMinMaxValues(_, value) self.maximum = value end
 function bar:SetStatusBarColor() end
 php.bar, php._colorMode = bar, "DARK"
-local ns = { UFBarTextCommon = common, UFText = { DISPATCH_KEY = { CURRENT = 1, CURRENT_MAX = 3, MAX = 2, PERCENT_MAX = 5, PERCENT = 4 } } }
+local ns = { UFBarTextCommon = common }
 function ns.Require(name)
     if name == "MSUF_CP_CONST" then return { BuilderRegistry = function() return builders end } end
     return function() end
