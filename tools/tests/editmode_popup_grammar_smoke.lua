@@ -643,6 +643,48 @@ Click(anchorBtn, "RightButton")
 Settle()
 EM2.HUD.RefreshControls(true)
 Check(db.general.anchorName == "UIParent" and anchorBtn._msufActive ~= true, "right-click did not clear the anchor")
+if pad then
+    -- The gamepad's pick ends with the Gamepad UI: a click would anchor another frame than the marked one.
+    local restored, picked = 0, nil
+    env.MSUF_AnchorPickerOverlay = picker -- the fixture does not name frames globally
+    local function Pick()
+        picker._returnMenu = function() restored = restored + 1 end
+        picker._onPick = function(name) picked = name end
+        picker:Show()
+        DispatchVisibility(picker, true)
+        PadPoll(true)
+        Check(picker._hover:GetText() ~= picker._lHoverNone, "the gamepad marks no frame in the anchor picker")
+    end
+    local function NextFrame()
+        local step = picker:GetScript("OnUpdate")
+        if step then step(picker, 1) end
+    end
+    Pick()
+    local marked = picker._hover:GetText()
+    NextFrame()
+    Check(picker:IsShown() and picker._hover:GetText() == marked, "the pointer moved the gamepad's choice")
+    PadPoll(false)
+    NextFrame()
+    Check(not picker:IsShown(), "the anchor picker keeps the gamepad's choice without the Gamepad UI")
+    picker:Hide()
+    DispatchVisibility(picker, false)
+    Check(restored == 1 and picked == nil, "the ended pick wrote an anchor or did not return the menu once")
+    picker:Show()
+    DispatchVisibility(picker, true)
+    NextFrame()
+    Check(picker:IsShown(), "after the gamepad's pick, the picker closes on the mouse")
+    picker:Hide()
+    DispatchVisibility(picker, false)
+    Pick()
+    local isActive = EM2.State.IsActive
+    picker._returnMenu, EM2.State.IsActive = nil, function() return false end
+    NextFrame()
+    EM2.State.IsActive = isActive
+    Check(not picker:IsShown(), "the gamepad's pick outlives Edit Mode and the menu")
+    picker:Hide()
+    DispatchVisibility(picker, false)
+    PadPoll(false)
+end
 
 -- 5. Discard asks a question that names the loss.
 Click(assert(ChildByText(hud, "Discard"), "toolbar Discard missing"))

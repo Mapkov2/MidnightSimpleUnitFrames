@@ -252,6 +252,11 @@ local function EnsureAnchorPicker()
         if self._elapsed < 0.03 then return end
         self._elapsed = 0
         if not OpenerShown() then return self:Hide() end
+        -- The gamepad marks the target itself (Game/Forever/PadEditMode.lua); its pick ends with the Gamepad UI.
+        if self._msufPadHeld then
+            if not MSUF.PadNavigation.IsGamepadUI() then self:Hide() end
+            return
+        end
 
         local ctrlDown = IsControlKeyDown and IsControlKeyDown()
         if ctrlDown then

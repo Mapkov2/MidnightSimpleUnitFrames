@@ -354,9 +354,6 @@ local function LiveCandidates()
 end
 
 local function ActivatePicker(overlay)
-    -- The picker's mouse hover loop would move its highlight to whatever is
-    -- under the idle pointer; the picker sets it again on its next OnShow.
-    overlay:SetScript("OnUpdate", nil)
     picker.list = CollectCandidates(overlay)
     picker.current = nil
     local sub, hint = overlay._sub, overlay._ctrlHint
