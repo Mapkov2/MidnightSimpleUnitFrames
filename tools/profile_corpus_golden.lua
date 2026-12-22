@@ -506,6 +506,12 @@ function Corpus.NewWorld(root, flavor, character, beforeLoad, sourceRoot, gameTy
         return scale
     end
     local env = world.env
+    -- SetPoint records anchors here without resolving them. Only the screen
+    -- frames have real coordinates. A child has no center to save at login.
+    local center = world.widgets.Methods.GetCenter
+    world.widgets.Methods.GetCenter = function(frame)
+        if frame == env.UIParent or frame == env.WorldFrame then return center(frame) end
+    end
     -- Globals the login handlers read that the harness leaves as stubs.
     env.MAX_TOTEMS, env.MAX_BOSS_FRAMES = 4, 5
     env.TotemFrame = false
