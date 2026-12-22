@@ -397,7 +397,7 @@ local function Apply()
     if positionFrame and not geometryChanged then
         x, y = TranslateFramePosition(positionFrame, currentX, currentY, displayX, displayY)
     end
-    -- A commit without an edit (lane switch, Open settings) must not copy Shared Layout into the unit.
+    -- A commit that changes nothing must not copy Shared Layout into the unit.
     if not geometryChanged and x == currentX and y == currentY then
         if pf:IsShown() then Sync() end
         return
@@ -536,9 +536,10 @@ local function ResetPosition()
     if pf and pf:IsShown() then Sync() end
 end
 
+--- For a lane switch and Open settings: with together on, Apply also evens out siblings nobody edited.
 local function CommitFields()
-    Quick.ClearFocusedBoxes(pf and pf.spacingBox, pf and pf.xBox, pf and pf.yBox, pf and pf.sizeBox)
-    Apply()
+    Quick.ClearFocusedBoxes(pf.spacingBox, pf.xBox, pf.yBox, pf.sizeBox)
+    if Quick.HasEditedBox(pf.spacingBox, pf.xBox, pf.yBox, pf.sizeBox) then Apply() end
 end
 
 local function MenuUnit(unit)
@@ -589,9 +590,7 @@ end
 local function SetActiveGroup(kind)
     if not GROUP_SPECS[kind] then return end
     local current = MSUF.PublicGlobals.MSUF_EM2_ActiveAuraGroup
-    if current ~= kind and pf and pf.unit and pf.xBox then
-        Apply()
-    end
+    if current ~= kind and pf and pf.unit and pf.xBox then CommitFields() end
     local export = (MSUF and MSUF.ExportPublic)
     export("MSUF_EM2_ActiveAuraGroup", kind)
     if pf and pf.unit then export("MSUF_EM2_ActiveAuraUnit", pf.unit) end

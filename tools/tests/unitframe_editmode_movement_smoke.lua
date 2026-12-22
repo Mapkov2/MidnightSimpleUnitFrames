@@ -1440,6 +1440,36 @@ do
     EM2.AuraPopup.Close()
     core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
 
+    -- Bosses edited together: looking at the other lane or opening settings leaves each boss's own size alone,
+    -- a typed size still reaches every boss.
+    if hasBoss then
+        local savedTogether, saved = profile.shared.bossEditTogether, {}
+        for i = 1, 5 do saved[i] = profile.perUnit["boss" .. i] end
+        local first, second = { buffGroupIconSize = 31 }, { buffGroupIconSize = 41 }
+        profile.shared.bossEditTogether = true
+        profile.perUnit.boss1 = { overrideLayout = true, layout = first }
+        profile.perUnit.boss2 = { overrideLayout = true, layout = second }
+        EM2.Undo.Clear()
+        local function ClickBossPopup(button, size)
+            core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+            assert(EM2.AuraPopup.Open("boss1", lane))
+            if size then auraPopup.sizeBox:SetText(size) end
+            auraPopup[button]:GetScript("OnClick")(auraPopup[button], "LeftButton")
+            EM2.AuraPopup.Close()
+        end
+        for _, button in ipairs({ "debuffLaneBtn", "unitAurasBtn", "generalAurasBtn" }) do
+            ClickBossPopup(button)
+            Check(first.buffGroupIconSize == 31 and second.buffGroupIconSize == 41 and not EM2.Undo.CanUndo(),
+                "aura popup: " .. button .. " without an edit changed Boss 2 to " .. tostring(second.buffGroupIconSize))
+        end
+        ClickBossPopup("debuffLaneBtn", "36")
+        Check(first.buffGroupIconSize == 36 and second.buffGroupIconSize == 36,
+            "aura popup: a lane switch dropped the size typed for every boss")
+        profile.shared.bossEditTogether = savedTogether
+        for i = 1, 5 do profile.perUnit["boss" .. i] = saved[i] end
+        core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+    end
+
     local target = env.CreateFrame("Frame", nil, ui)
     NativeGeometry(target)
     target:SetSize(150, 40)
