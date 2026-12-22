@@ -229,10 +229,16 @@ local function SyncCrosshairRangeCache(g)
 
     crosshairFrame._msufUseRangeColor = (g and g.enableCombatCrosshairMeleeRangeColor) and (spellID > 0) or false
 
-    crosshairFrame._msufInRangeR, crosshairFrame._msufInRangeG, crosshairFrame._msufInRangeB =
-        NormalizeRGB(g and g.crosshairInRangeColor, 0, 1, 0)
-    crosshairFrame._msufOutRangeR, crosshairFrame._msufOutRangeG, crosshairFrame._msufOutRangeB =
-        NormalizeRGB(g and g.crosshairOutRangeColor, 1, 0, 0)
+    local f = crosshairFrame
+    local inR, inG, inB = NormalizeRGB(g and g.crosshairInRangeColor, 0, 1, 0)
+    local outR, outG, outB = NormalizeRGB(g and g.crosshairOutRangeColor, 1, 0, 0)
+    -- UpdateCrosshairRangeColor paints when the range state changes: a new color forgets the painted state.
+    if inR ~= f._msufInRangeR or inG ~= f._msufInRangeG or inB ~= f._msufInRangeB
+        or outR ~= f._msufOutRangeR or outG ~= f._msufOutRangeG or outB ~= f._msufOutRangeB then
+        f._msufLastRangeMode = nil
+    end
+    f._msufInRangeR, f._msufInRangeG, f._msufInRangeB = inR, inG, inB
+    f._msufOutRangeR, f._msufOutRangeG, f._msufOutRangeB = outR, outG, outB
 end
 
 local combatStartTime = nil
@@ -1068,7 +1074,7 @@ UpdateCrosshairRangeColor = function()
         f.vert:SetColorTexture(r, g, b, 0.9)
 
         f._msufLastRangeMode = desiredMode
-        f._msufLastInRange = checkingRange and desiredInRange or nil
+        f._msufLastInRange = desiredInRange
     end
 end
 

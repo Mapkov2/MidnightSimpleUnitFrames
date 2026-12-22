@@ -43,6 +43,45 @@ do
     assert(range("target", base) == nil, "an invalid range query must remain unknown")
 end
 
+-- A new color reaches the drawn lines with the next apply, once per line, whatever the range state is; no other apply or
+-- range event paints again. An apply reads the settings twice (EnsureCombatCrosshair, then ApplyCombatCrosshair).
+do
+    local writes, spell, inRange = 0, 0, nil
+    local function Line()
+        return { SetColorTexture = function(self, r, g, b) writes, self.color = writes + 1, r .. "," .. g .. "," .. b end }
+    end
+    local frame = { horiz = Line(), vert = Line() }
+    local env = { crosshairFrame = frame, UpdateCrosshairRangeColor = false,
+        ResolveCrosshairRangeSpellID = function() return spell end,
+        NormalizeRGB = function(color, r, g, b) if color then return color[1], color[2], color[3] end return r, g, b end,
+        CrosshairHasValidTarget = function() return true end, IsUnitInMeleeRange = function() return inRange end,
+        SetEnabledMeleeRangeCheck = function() end, DisableCrosshairRangeCheck = function() end }
+    local body = Slice.Function(source, "local function SyncCrosshairRangeCache", path) .. "\n"
+        .. Slice.Function(source, "UpdateCrosshairRangeColor = function", path) .. "\nreturn SyncCrosshairRangeCache"
+    local run = assert(loadstring(body)); setfenv(run, env)
+    local Sync, settings = run(), { enableCombatCrosshair = true }
+    local function Apply(color, count, what)
+        local before = writes
+        Sync(settings)
+        env.UpdateCrosshairRangeColor()
+        Sync(settings)
+        env.UpdateCrosshairRangeColor()
+        assert(frame.horiz.color == color and frame.vert.color == color, what .. " draws " .. tostring(frame.horiz.color) .. ", not " .. color)
+        assert(writes - before == count, what .. " painted " .. (writes - before) .. " times, not " .. count)
+    end
+    Apply("0,1,0", 2, "the first apply")
+    Apply("0,1,0", 0, "an apply without a change")
+    settings.crosshairInRangeColor = { 0, 0, 1 }
+    Apply("0,0,1", 2, "a new in-range color")
+    settings.enableCombatCrosshairMeleeRangeColor, spell, inRange = true, 100, false
+    Apply("1,0,0", 2, "a target out of range")
+    settings.crosshairOutRangeColor = { 1, 1, 0 }
+    Apply("1,1,0", 2, "a new out-of-range color")
+    Apply("1,1,0", 0, "a range event without a change")
+    settings.crosshairInRangeColor, settings.crosshairOutRangeColor = nil, nil
+    Apply("1,0,0", 2, "the color reset")
+end
+
 if arg[3] then
     local function PreviewWrites(text, file)
         local writes = 0
