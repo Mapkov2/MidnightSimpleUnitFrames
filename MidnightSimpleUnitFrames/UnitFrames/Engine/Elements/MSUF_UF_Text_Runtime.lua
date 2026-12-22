@@ -951,6 +951,10 @@ local function UpdateAbsorbRuntime(frame, event, unit, skipCombinedRefresh)
   elseif combinedCount <= 0 then
     rt.healthAbsorb = nil
   end
+  if not skipCombinedRefresh then
+    local mirror = frame._msufHealthTextMirror
+    if mirror then mirror(frame) end
+  end
 end
 
 -- Same delivery as Text.UpdateTextSlotsSecret for the power slots, inlined so each power event
@@ -1671,27 +1675,37 @@ UpdateHealthTextValues = function(frame, event, unit, hp, hpMax)
     CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
   end
   local rt = frame and frame._msufTextRuntime
+  local mirror = frame and frame._msufHealthTextMirror
   if rt and rt.healthColorByClass == true and event ~= "UNIT_HEALTH" and event ~= "MSUF_DEPENDENT_TARGET_POLL" then
     UpdateHealthTextColor(frame, rt, unit or frame.MSUFUnitKey)
-    if event == "UNIT_NAME_UPDATE" then return end
+    if event == "UNIT_NAME_UPDATE" then
+      if mirror then mirror(frame) end
+      return
+    end
   end
   local percentFn = rt and rt.healthHotFromPercent
   if percentFn then
     local secret = issecretvalue(hp) == true
     if (secret or hp ~= nil) and issecretvalue(hpMax) ~= true and hpMax == nil then
-      return percentFn(frame, event, unit or frame.MSUFUnitKey, hp, secret)
+      percentFn(frame, event, unit or frame.MSUFUnitKey, hp, secret)
+      if mirror then mirror(frame) end
+      return
     end
     if rt._dispatchHealthPercentReady == true then
       local pct = rt._dispatchHealthPercent
       rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
-      return percentFn(frame, event, unit or frame.MSUFUnitKey, pct)
+      percentFn(frame, event, unit or frame.MSUFUnitKey, pct)
+      if mirror then mirror(frame) end
+      return
     end
   end
   local fn = rt and rt.healthHot
   if fn then
-    return fn(frame, event, unit or frame.MSUFUnitKey, hp, hpMax)
+    fn(frame, event, unit or frame.MSUFUnitKey, hp, hpMax)
+  else
+    Text.UpdateHealth(frame, event, unit or frame.MSUFUnitKey, hp, hpMax)
   end
-  return Text.UpdateHealth(frame, event, unit or frame.MSUFUnitKey, hp, hpMax)
+  if mirror then mirror(frame) end
 end
 
 local function UpdateHealthTextAll(frame, event, unit, hp, hpMax)

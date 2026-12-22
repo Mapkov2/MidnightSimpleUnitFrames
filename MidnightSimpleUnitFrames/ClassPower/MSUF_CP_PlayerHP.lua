@@ -505,6 +505,24 @@ local function CopyRenderedPlayerText(hp, maxHP)
     return CopyPlayerTextSlots(playerFrame)
 end
 
+--- The player frame writes its health text up to 0.25 s after the event and then calls the bound copy.
+local function BindPlayerText(playerFrame)
+    local source = PHP._textSource
+    if source == playerFrame then return end
+    if source then source._msufHealthTextMirror = nil end
+    if playerFrame then playerFrame._msufHealthTextMirror = CopyPlayerTextSlots end
+    PHP._textSource = playerFrame
+end
+
+local function PlayerTextFollows()
+    local source = PHP._textSource
+    if not source then return false end
+    local uf = MSUF.UF
+    if uf and uf.FrameVisibleForEvent and not uf.FrameVisibleForEvent(source) then return false end
+    local active, rt = source._msufActiveElements, source._msufTextRuntime
+    return active and active.HealthText == true and rt and (rt.healthSlotCount or 0) > 0
+end
+
 local function CopyPlayerTextBestEffort()
     local playerFrame = GetPlayerFrame()
     local rt = playerFrame and playerFrame._msufTextRuntime
@@ -776,6 +794,7 @@ local function ApplyTextLayout(b)
 end
 
 local function Hide()
+    BindPlayerText(nil)
     if MSUF.ResourceVisibility then
         MSUF.ResourceVisibility.Unbind(PHP.frame)
         MSUF.ResourceVisibility.Unbind(PHP.borderHost)
@@ -909,6 +928,9 @@ local function ApplyLayout(playerFrame)
 
     ApplyFont()
     ApplyTextLayout(b)
+    if not E.sample then
+        BindPlayerText(b.playerHPBarTextEnabled ~= false and UsePlayerText(b) and playerFrame or nil)
+    end
     PHP.frame:Show()
     PHP.visible = true
     return true
@@ -950,8 +972,9 @@ local function ApplyColor(hp, maxHP, event)
     ApplyHealthStatusColor(bar, PHP.frame, "player", hp, maxHP, nil, event or "UNIT_HEALTH")
 end
 
-local function UpdateText(hp, maxHP)
+local function UpdateText(hp, maxHP, event)
     if not PHP.left then return end
+    if event == "UNIT_HEALTH" and PlayerTextFollows() then return end
     local b = _cpDB.bars or {}
     if not TextEnabled(b) then
         SetText(PHP.left, "")
@@ -1051,18 +1074,16 @@ local function Update(event)
         PHP._maxHPOwner, PHP._maxHPUnit = PHP.owner, PHP.frame.unit
     end
     if not hpSecret then hp = tonumber(hp) or 0 end
-    local maxChanged = maxSecret or PHP._maxHP ~= maxHP
-    local hpChanged = hpSecret or PHP._hp ~= hp
-    if maxChanged then
+    if maxSecret or PHP._maxHP ~= maxHP then
         SetBarMinMaxKnown(PHP.bar, maxHP, maxSecret)
         if maxSecret then PHP._maxHP = nil else PHP._maxHP = maxHP end
     end
-    if hpChanged then
+    if hpSecret or PHP._hp ~= hp then
         SetBarValueKnown(PHP.bar, hp, hpSecret, true)
         if hpSecret then PHP._hp = nil else PHP._hp = hp end
-        UpdateText(hp, maxHP)
+        UpdateText(hp, maxHP, event)
     elseif maxSecret or PHP._textMaxHP ~= maxHP then
-        UpdateText(hp, maxHP)
+        UpdateText(hp, maxHP, event)
     end
     if maxSecret then PHP._textMaxHP = nil else PHP._textMaxHP = maxHP end
     ApplyColor(hp, maxHP, event)

@@ -156,8 +156,12 @@ FlushDirtyText = function()
             -- drain time and passed directly to the precompiled writer.
             if percentReady ~= true then pct = HealthPercent(unit) end
             percentFn(frame, "UNIT_HEALTH", unit, pct)
+            local mirror = frame._msufHealthTextMirror
+            if mirror then mirror(frame) end
           elseif rt.healthDrain then
             rt.healthDrain(frame, unit, pct, percentReady)
+            local mirror = frame._msufHealthTextMirror
+            if mirror then mirror(frame) end
           else
             if percentReady == true then
               -- The Health element already read this latest plain percentage

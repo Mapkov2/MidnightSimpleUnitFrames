@@ -1101,6 +1101,14 @@
       "phase": "runtime"
     },
     {
+      "test": "tools/tests/classpower_playerhp_text_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/classpower_builder_contracts.lua",
       "phase": "runtime"
     },
