@@ -317,7 +317,9 @@ local function ResolveInterruptSpellID()
     local specKeyed = false
     if specID ~= nil then
         local specKey = SPECIALIZATION_KEYS[specID]
-        if classSpells and specKey and classSpells[specKey] then
+        -- A Demonology warlock with a Felhunter interrupts with Spell Lock: the pet's own book tells.
+        if classSpells and specKey and classSpells[specKey]
+            and not (specKey == "DEMONOLOGY" and KnowsInterrupt(spellID, true)) then
             spellID = classSpells[specKey]
             specKeyed = true
         end

@@ -167,6 +167,62 @@ end
 for _, flavor in ipairs({ "Mainline", "Vanilla", "TBC", "Mists", "Forever" }) do CheckSacrifice(flavor) end
 print("PASS sacrifice interrupt: player/pet identity, cooldown, override, strict secrets and five client graphs")
 
+-- Demonology can bring a Felhunter: the interrupt follows the pet, never the spec alone.
+do
+    local w = World.New(root, { flavor = "Mainline", playerClass = "WARLOCK" })
+    local core, e = w.core, w.env
+    core.Require("MSUF_EnsureDB", "demonology contract")(true)
+    core.Castbars.Config.Invalidate()
+    -- pet: the interrupt of the pet that is out; stale: the player's book still lists Axe Toss.
+    local spec, pet, stale, override, reads = 266, 119914, false, nil, 0
+    e.Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+    e.C_SpecializationInfo.GetSpecializationInfo = function() return spec end
+    e.C_SpellBook.IsSpellKnown = function(id, bank)
+        reads = reads + 1
+        if bank == 1 then return (pet == 119910 and id == 19647) or (pet == 119914 and id == 89766) end
+        return id == 119898
+    end
+    e.C_SpellBook.IsSpellKnownOrInSpellBook = function(id, bank)
+        reads = reads + 1
+        return bank ~= 1 and (id == pet or (stale and id == 119914))
+    end
+    e.C_Spell.GetOverrideSpell = function() reads = reads + 1 return override or pet or 119898 end
+    w.secretCooldowns = false
+    local k, token = core.KickReady, {}
+    k.Register(token, function() end, true)
+    k.SetActive(token, true)
+    local events = assert(w:Named("MSUF_InterruptReady_EventFrame"))
+    local green, red = e.CreateColor(0, 1, 0, 1), e.CreateColor(1, 0, 0, 1)
+    local function Expect(event, spell, why)
+        w:Fire(events, event, "player")
+        assert(k.SlotCount() == (spell and 1 or 0) and k.Spell(1) == spell,
+            ("%s: %d slot(s), spell %s"):format(why, k.SlotCount(), tostring(k.Spell(1))))
+    end
+    Expect("UNIT_PET", 119914, "Demonology with a Felguard")
+    pet = 119910
+    Expect("UNIT_PET", 19647, "Demonology with a Felhunter")
+    w.cooldowns[19647] = { startTime = w.clock, total = 24 }
+    w:Fire(events, "SPELL_UPDATE_COOLDOWN", 19647)
+    assert(k.SelectSlotColor(1, green, red) == red, "Demonology: a used Spell Lock stays ready")
+    local before = reads
+    for i = 1, 100 do k.Spell(1); k.SelectSlotColor(1, green, red) end
+    assert(reads == before, "warm Demonology paints re-query spell availability")
+    stale = true
+    Expect("SPELLS_CHANGED", 19647, "Felhunter with Axe Toss still in the book")
+    override = w.Secrets.New("number")
+    Expect("SPELLS_CHANGED", 19647, "Felhunter with an unreadable override")
+    pet, stale, override = 119914, false, nil
+    Expect("UNIT_PET", 119914, "back to the Felguard")
+    pet = nil
+    Expect("UNIT_PET", nil, "Demonology without a pet")
+    spec, pet = 265, 119910
+    Expect("PLAYER_SPECIALIZATION_CHANGED", 19647, "Affliction with a Felhunter")
+    k.SetActive(token, false)
+    k.Unregister(token)
+    assert(#w.errors == 0, table.concat(w.errors, "\n"))
+end
+print("PASS demonology: Felguard and Felhunter interrupts follow the pet")
+
 -- Forever resolves learned Shield Bash ranks independently of Pummel.
 local function CheckShieldBash(flavor)
     local w = World.New(root, { flavor = flavor, playerClass = "WARRIOR" })
