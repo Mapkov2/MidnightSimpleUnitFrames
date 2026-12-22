@@ -299,7 +299,87 @@ player.height = baseline.player.height
 assert(Inspect(1):GetValue() == 1, "selection lost after removing the last change")
 player.width = baseline.player.width
 Inspect(0)
+-- A setting changed on its own page is listed on return. A closed section waits for its next open with the diff.
+local diffs, reordered, readChanges = 0, false, mw.core.ProfileWorkbench.Changes
+mw.core.ProfileWorkbench.Changes = function()
+    diffs = diffs + 1
+    local list, why = readChanges()
+    if reordered then table.insert(list, 1, table.remove(list)) end
+    return list, why
+end
+local function Edit(width)
+    diffs = 0
+    assert(mw:Select("uf_player")) Settle()
+    M.UnitFrameSize.Write({ key = "player" }, "w", width) Settle()
+    assert(mw:Select("profiles")) Settle()
+end
+local function Listed(width)
+    local label, shown = M.ProfileVariantPage.FieldLabel({ "player", "width" }), M.Format("Effective value: %s", tostring(width))
+    for _, item in ipairs(Control("inspector.select").values) do
+        if item.text == label then
+            if Control("inspector.select"):GetValue() ~= item.value then Control("inspector.select")._msuf2OnValueChanged(item.value) Settle() end
+            for _, widget in ipairs(M.cache.profiles.searchWidgets) do
+                if widget:IsShown() and widget.GetText and widget:GetText() == shown then return true end
+            end
+        end
+    end
+end
+local width = baseline.player.width
+M.EnsureDB().player.height = baseline.player.height + 5
+Edit(width + 20)
+assert(diffs == 1, "one change ran " .. diffs .. " factory diffs")
+assert(Listed(width + 20), "changed setting is missing after the return")
+reordered = true
+M.RequestRefresh(M.cache.profiles.context, "inspector-test") Settle()
+local kept = Control("inspector.select")
+assert(kept.values[kept:GetValue()].text == M.ProfileVariantPage.FieldLabel({ "player", "width" }), "a list in new order lost the selection")
+inspector._msuf2CollapsibleEntry.SetOpenImmediate(false) Settle()
+Edit(width + 30)
+assert(diffs == 0, "a closed section ran the factory diff")
+inspector._msuf2CollapsibleEntry.SetOpenImmediate(true) Settle()
+assert(diffs == 1 and Listed(width + 30), "a reopened section kept its old list")
+Control("inspector.revert"):Click() Settle()
+assert(M.EnsureDB().player.width == width, "revert used an old change")
+inspector._msuf2CollapsibleEntry.SetOpenImmediate(false) Settle()
+diffs = 0
+Control("variant.select")._msuf2OnValueChanged("Again") Settle()
+Control("variant.conditions.save"):Click() Settle()
+assert(diffs == 0, "variant actions ran the factory diff for a closed section")
+inspector._msuf2CollapsibleEntry.SetOpenImmediate(true) Settle()
+assert(diffs == 1, "a section reopened after variant actions ran " .. diffs .. " factory diffs")
+mw.core.ProfileWorkbench.Changes = readChanges
 mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = factory
+
+-- A deleted profile leaves the member list at once, a renamed one stays a member; unsaved choices for the others stay.
+for _, name in ipairs({ "P2", "P3", "P4" }) do account.profiles[name] = mw.core.ProfileFields.Copy(M.EnsureDB()) end
+assert(S.Replace({ { name = "Team", members = { [env.MSUF_ActiveProfile] = true, P2 = true, P3 = true, P4 = true },
+    modules = { unitframes = true }, exclude = {} } }))
+M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+local function Members()
+    local found, count = {}, 0
+    for _, widget in ipairs(M.cache.profiles.searchWidgets) do
+        local record = widget._msuf2RuntimeControlRecord
+        if record and record.controlId:find(".sync.member.", 1, true) and widget:IsShown() then
+            found[widget._msuf2Label:GetText()], count = widget, count + 1
+        end
+    end
+    return found, count
+end
+local members, count = Members()
+assert(members.P2:GetChecked() and members.P3:GetChecked() and members.P4:GetChecked(), "sync members are not ticked")
+members.P2:Click()
+Control("sync.group.name"):SetText("Next team")
+assert(mw.core.Require("MSUF_DeleteProfiles", "profile pool test")({ "P3" }) == 1)
+assert(mw.core.Require("MSUF_RenameProfile", "profile pool test")("P4", "P9"))
+M.RequestRefresh(M.cache.profiles.context, "profiles-change") Settle()
+local left, remaining = Members()
+assert(not left.P3 and remaining == count - 1, "a deleted profile stayed in the member list")
+assert(not left.P2:GetChecked() and Control("sync.group.name"):GetText() == "Next team", "the member list dropped unsaved choices")
+assert(not left.P4 and left.P9:GetChecked(), "a renamed profile lost its tick")
+Control("sync.group.save"):Click() Settle()
+local saved = S.GetGroups()[1].members
+assert(not saved.P2 and saved[env.MSUF_ActiveProfile], "save ignored the kept choices")
+assert(saved.P9, "save dropped a renamed profile from its group")
 -- Save conditions writes the drawn conditions only: values changed since the page was drawn stay.
 local db = M.EnsureDB()
 local base = { player = db.player.width, target = db.target.width }

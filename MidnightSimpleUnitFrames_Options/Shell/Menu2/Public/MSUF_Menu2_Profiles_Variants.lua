@@ -28,18 +28,23 @@ function P.Meta(section,path)
 end
 -- Editor refreshers are replaced as a selection changes; the page and each
 -- semantic row survive. Unsaved drafts survive ordinary value refreshes.
-function P.Editor(state,draw)
+-- readStamp(editor,drawn) names what else a drawing shows; a new stamp alone draws again with keepDraft set, false draws nothing.
+function P.Editor(state,draw,readStamp)
     local ctx=setmetatable({refreshers={},_msuf2RefresherFns={},_msuf2RefresherKeys={}}, {__index=state.ctx})
     local editor=setmetatable({ctx=ctx}, {__index=state})
     function ctx:AddRefresher(fn) M.AddRefresher(self,fn) end
-    local revision,db,schema,groups,profile,recording
+    local revision,db,schema,groups,profile,recording,stamp
     local function Refresh()
         local current=M.EnsureDB()
         local sync=MSUF_GlobalDB and MSUF_GlobalDB.global
         local currentGroups=sync and sync.profileSyncGroups
         local currentRecording=Variants.RecordingName()
-        if revision~=editorRevision or db~=current or schema~=current.profileVariants or groups~=currentGroups
-            or profile~=MSUF_ActiveProfile or recording~=currentRecording then
+        local currentStamp=readStamp and readStamp(editor,stamp)
+        if currentStamp==false then return end
+        local replaced=revision~=editorRevision or db~=current or schema~=current.profileVariants or groups~=currentGroups
+            or profile~=MSUF_ActiveProfile or recording~=currentRecording
+        if replaced or stamp~=currentStamp then
+            editor.keepDraft,stamp=not replaced,currentStamp
             editor.profileChanged=db~=current or profile~=MSUF_ActiveProfile
             revision,db,schema,groups=editorRevision,current,current.profileVariants,currentGroups
             profile,recording=MSUF_ActiveProfile,currentRecording
@@ -62,7 +67,7 @@ function P.Editor(state,draw)
         end
         for i=1,#ctx.refreshers do ctx.refreshers[i]() end
     end
-    state.ctx:AddRefresher(Refresh)
+    M.TrackCollapsibleRefresh(state.ctx,state.section,Refresh)
     Refresh()
 end
 function P.Section(state,id,title,height,open)
@@ -223,9 +228,9 @@ function P.Button(state,section,label,path,x,y,fn,width)
 end
 -- Pickers whose selected value is a name the user typed: search keeps the control name.
 local NAME_PICKERS={["variant.select"]=true,["sync.group.select"]=true}
-function P.Input(section,label,path,x,y,width)
+function P.Input(section,label,path,x,y,width,keep)
     local meta=P.Meta(SectionKey(path),path)
-    local input=P.Row(nil, section, { "textinput", meta.controlId, nil, { label,width }, bind = AP.NativeInput, poolKey=path })
+    local input=P.Row(nil, section, { "textinput", meta.controlId, nil, { label,width }, bind = AP.NativeInput, poolKey=path, preserveInput=keep })
     W.MoveWidget(input,section,x,y,width)
     AP.RegisterControl(input,meta,label,"editbox")
     return input

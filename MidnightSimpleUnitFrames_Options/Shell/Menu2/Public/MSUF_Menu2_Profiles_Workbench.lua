@@ -66,7 +66,7 @@ local function Drop(ctx, section, label, id, values, get, set, x, y, width)
     end })
     return widget
 end
-local function Editor(ctx, builder, width, draw, section)
+local function Editor(ctx, builder, width, draw, section, readStamp)
     local owner = PAGE
     local editor = M.ProfileVariantPage
     editor.Editor({ ctx = ctx, b = builder, section = section }, function(current)
@@ -77,14 +77,14 @@ local function Editor(ctx, builder, width, draw, section)
             return editor.Section(current, id, title, height, open)
         end
         draw(current.ctx, proxy, width)
-    end)
+    end, readStamp)
 end
 -- A part in a lazy section of its own: the editor draws into the body once it builds.
-local function LazyEditor(ctx, builder, width, id, title, height, open, draw)
+local function LazyEditor(ctx, builder, width, id, title, height, open, draw, readStamp)
     builder:LazyCollapsibleSection(id, title, height, open, function(section)
         section._msuf2ProfileRows = {}
         PAGE = "profiles"
-        Editor(ctx, builder, width, draw, section)
+        Editor(ctx, builder, width, draw, section, readStamp)
     end, { deferOpen = true })
 end
 local function ColorByte(channel)
@@ -197,19 +197,32 @@ local function Import(ctx, builder, width)
     state.reviewSection = section
     ReviewRows(ctx, section, width)
 end
+-- The list shows every settings page, so each menu change makes it stale. A closed section keeps
+-- its last list, whatever changed, and reads the new one when it opens.
+local function InspectorStamp(editor, drawn)
+    if drawn and not editor.section._msuf2CollapsibleEntry.open then return false end
+    return M._msuf2MenuDataRevision or 0
+end
 local function Inspector(ctx, section, width)
     local changes, why = W.Changes()
-    local values = {}
-    for i, change in ipairs(changes or {}) do values[#values + 1] = { value = i, text = Label(change), translate = false } end
-    -- A revert may have just removed the last entry or shortened the list.
-    state.inspected = math.min(state.inspected or 1, math.max(1, #values))
+    local values, kept = {}, nil
+    for i, change in ipairs(changes or {}) do
+        values[#values + 1] = { value = i, text = Label(change), translate = false }
+        if MSUF.ProfileFields.Equal(change.path, state.inspectedPath) then kept = i end
+    end
+    -- The chosen setting keeps its place in a list that grew or shrank; a revert may have just removed it.
+    state.inspected = kept or math.min(state.inspected or 1, math.max(1, #values))
     local hasChanges = #values > 0
     if not hasChanges then values[1] = { value = 1, text = why and "Unavailable" or "No changes" } end
     local selectChange = Drop(ctx, section, "Changed from factory defaults", "inspector.select", values,
-        function() return state.inspected end, function(value) state.inspected = value Refresh() end, 20, -30, width - 40)
+        function() return state.inspected end, function(value)
+            state.inspected, state.inspectedPath = value, nil
+            Refresh()
+        end, 20, -30, width - 40)
     M.Widgets.SetControlDisabledReason(selectChange, why or "No changes")
     M.Widgets.SetControlEnabled(selectChange, hasChanges)
     local change = changes and changes[state.inspected]
+    state.inspectedPath = change and change.path
     if change then
         Text(section, M.Format("Effective value: %s", Value(change.effective)), -92, width)
         Text(section, M.Format("Factory value: %s", Value(change.default)), -122, width)
@@ -305,7 +318,7 @@ function UI.Profiles(ctx, builder, width, part)
         importReviewShown = ImportReviewValid()
         if importReviewShown then Editor(ctx, builder, width, Import) end
     elseif part == "inspector" then
-        LazyEditor(ctx, builder, width, "workbench_inspector", "Changed settings and sources", 245, false, Inspector)
+        LazyEditor(ctx, builder, width, "workbench_inspector", "Changed settings and sources", 245, false, Inspector, InspectorStamp)
     end
 end
 function UI.HasReview() return ImportReviewValid() end

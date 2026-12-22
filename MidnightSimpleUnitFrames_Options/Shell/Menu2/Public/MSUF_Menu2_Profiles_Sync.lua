@@ -49,7 +49,7 @@ local function FieldCatalog()
 end
 local function Save(ctx,groups) return VariantPage.Result(ctx,Sync.Replace(groups)) end
 local function Exclusions(state,section,group,groups,y,width)
-    local input=VariantPage.Input(section,"Find a setting to exclude","sync.field.search",20,y,width)
+    local input=VariantPage.Input(section,"Find a setting to exclude","sync.field.search",20,y,width,state.keepDraft)
     local function Values()
         local query=tostring(input:GetText() or ""):lower()
         local out={{value="",text="Choose a setting"}}
@@ -89,14 +89,25 @@ end
 local function DrawSync(state)
     if not Sync then return end
     local ctx=state.ctx
-    local groups=Sync.GetGroups() or {}
+    -- A profile that came or went changes the member rows only: unsaved choices for the others stay,
+    -- and a renamed profile shows the membership saved for its new name.
+    local groups,draft=Sync.GetGroups() or {},state.keepDraft and state.draft or {}
+    for i,group in ipairs(groups) do
+        if draft[i] then
+            for _,name in ipairs(state.drawnNames) do
+                if MSUF_GlobalDB.profiles[name] then group.members[name]=draft[i].members[name] end
+            end
+            group.modules,group.exclude=draft[i].modules,draft[i].exclude
+        end
+    end
+    state.draft,state.drawnNames=groups,state.names
     local group=Entry(groups)
     if not group and groups[1] then
         selected=groups[1].name
         group=groups[1]
     end
     M.ProfileSearch.Selecting("sync",selected)
-    local names=MSUF.Require("MSUF_GetAllProfiles",FILE)()
+    local names=state.names
     local rows=math.ceil(#names/2)
     local width=math.max(180,math.floor((state.contentW-50)/2))
     local section=VariantPage.Section(state,"profiles_sync","Profile synchronization",group
@@ -113,7 +124,7 @@ local function DrawSync(state)
             excludedField=nil
             VariantPage.Refresh(ctx)
         end,20,-108,width)
-    local input=VariantPage.Input(section,"New sync group name","sync.group.name",30+width,-108,width)
+    local input=VariantPage.Input(section,"New sync group name","sync.group.name",30+width,-108,width,state.keepDraft)
     VariantPage.Button(state,section,"Create sync group","sync.group.create",30+width,-178,function()
         local current=Sync.GetGroups() or {}
         local name=tostring(input:GetText() or ""):match("^%s*(.-)%s*$")
@@ -174,7 +185,10 @@ local function DrawSync(state)
 end
 local function ProfileSyncPageBuild(state)
     if not Sync then return end
-    VariantPage.Editor(state,DrawSync)
+    VariantPage.Editor(state,DrawSync,function(editor)
+        editor.names=MSUF.Require("MSUF_GetAllProfiles",FILE)()
+        return table.concat(editor.names,"\n")
+    end)
 end
 M.ProfileSyncPage={Build=ProfileSyncPageBuild}
 
