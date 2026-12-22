@@ -104,7 +104,8 @@ local function Party(partyAnchor)
 end
 
 -- partyAnchor: the global name of a frame the party is attached to. TestProvider exists at login.
-local function NewWorld(partyAnchor)
+-- moonkin: the player is a Balance Druid in Moonkin Form instead of a Rogue.
+local function NewWorld(partyAnchor, moonkin)
     local world = World.New(root, flavor)
     local env = world.env
     env.UnitGroupRolesAssigned = function() return "HEALER" end
@@ -127,7 +128,13 @@ local function NewWorld(partyAnchor)
     env.UnitPower, env.UnitPowerMax = function() return 0 end, function() return 5 end
     -- Combo points are a class resource on every client.
     env.UnitClass, env.UnitPowerType = function() return "Rogue", "ROGUE", 4 end, function() return 3, "ENERGY" end
-    env.Enum.PowerType = setmetatable({ Mana = 0, Energy = 3, ComboPoints = 4 }, { __index = env.Enum.PowerType })
+    env.Enum.PowerType = setmetatable({ Mana = 0, Energy = 3, ComboPoints = 4, LunarPower = 8 }, { __index = env.Enum.PowerType })
+    if moonkin then
+        env.UnitClass = function() return "Druid", "DRUID", 11 end
+        -- WoW Forever has no Astral Power: its Moonkin keeps Mana.
+        env.UnitPowerType = function() if flavor == "Mainline" then return 8, "LUNAR_POWER" end return 0, "MANA" end
+        env.C_SpecializationInfo = setmetatable({ GetSpecialization = function() return 1 end }, { __index = env.C_SpecializationInfo })
+    end
     env.UnitHasVehicleUI = function() return false end
     if flavor == "Mainline" then
         env.C_Spell = setmetatable({ GetSpellCooldownDuration = function() end }, { __index = env.C_Spell })
@@ -160,8 +167,8 @@ local function NewWorld(partyAnchor)
 end
 
 -- plain: the login alone, without the profile switch at its end.
-local function Login(general, partyAnchor, plain)
-    local world = NewWorld(partyAnchor)
+local function Login(general, partyAnchor, plain, moonkin)
+    local world = NewWorld(partyAnchor, moonkin)
     local env, methods = world.env, world.widgets.Methods
     -- Who asked: [frame][event or "OnUpdate"] = "file:line".
     local owner = setmetatable({}, { __mode = "k" })
@@ -590,6 +597,30 @@ for _, how in ipairs({ "right after the login", "after a profile switch", "by a 
     Check(env.MSUF_SwitchProfile(plain and "Plain" or "Switches") == true, "the profile switch after the stop failed")
     NextFrames()
     CheckDead("after another profile")
+end
+
+-- The Balance Druid's Eclipse and Astral Power prediction code listens on an event frame of its own.
+if flavor == "Mainline" or flavor == "Forever" then
+    for _, how in ipairs({ "since the login", "while playing" }) do
+        local atLogin = how == "since the login"
+        local world, core, _, Settle, _, Live = Login({ unitFramesOff = atLogin or nil }, nil, true, true)
+        if not atLogin then
+            local running = LiveClassPower(world, Live())
+            Check(running:find("BalanceDruid.lua:%d+ " .. (flavor == "Mainline" and "UNIT_AURA" or "UPDATE_SHAPESHIFT_FORM")),
+                "the Balance Druid code does not run before the stop (harness broken): " .. running)
+            Check(core.Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+        end
+        local function CheckDead(when)
+            local left = LiveClassPower(world, Live())
+            Check(left == "", "Unit Frames off " .. how .. ": the Balance Druid still runs class power " .. when .. ": " .. left)
+        end
+        CheckDead("in Moonkin Form")
+        world:FireEvent("UPDATE_SHAPESHIFT_FORM")
+        world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+        core.PublicGlobals.MSUF_ClassPower_Apply({ colors = true })
+        Settle()
+        CheckDead("after a loading screen and a color change")
+    end
 end
 
 -- Live stop while arena stealth and trinket overlays are visible must hide them immediately.
