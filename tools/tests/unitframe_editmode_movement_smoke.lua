@@ -725,7 +725,7 @@ do
 
         -- A drag selects the raid group like a mover drag does: the arrow keys
         -- and the toolbar's Reset leave the element selected before alone.
-        do
+        for _, popup in ipairs({ "castbar_player", "player" }) do
             local saved, right = {}, nil
             for k, v in pairs(raid) do saved[k] = v end
             for _, candidate in ipairs(world.widgets.frames) do
@@ -733,8 +733,8 @@ do
             end
             local playerX, playerY, castX = db.player.offsetX, db.player.offsetY, db.general.castbarPlayerOffsetX
             EM2.State.SetUnitKey("player")
-            EM2.Popups.Open("castbar_player")
-            Check(EM2.CastPopup.IsOpen(), "the castbar popup did not open")
+            EM2.Popups.Open(popup)
+            Check(EM2.Popups.IsAnyOpen(), "the popup did not open: " .. popup)
             cursorX, cursorY = Physical(sample)
             sample:GetScript("OnMouseDown")(sample, "LeftButton")
             cursorX, cursorY = cursorX + 40, cursorY + 16
@@ -755,7 +755,8 @@ do
             world.widgets:RunTimers()
             Check(raid.offsetX ~= draggedX + 1, "the toolbar's Reset missed the dragged raid group")
             Check(db.player.offsetX == playerX and db.player.offsetY == playerY and db.general.castbarPlayerOffsetX == castX,
-                "the arrow key or Reset changed the element selected before the raid drag")
+                "the arrow key or Reset changed the element whose popup was open before the raid drag: " .. popup)
+            EM2.Popups.CloseAll()
             for k in pairs(raid) do raid[k] = nil end
             for k, v in pairs(saved) do raid[k] = v end
             Public("MSUF_GF_EM2_ShowPreview")()
@@ -2607,6 +2608,33 @@ do
             popup.yBox:GetScript("OnEnterPressed")(popup.yBox)
             world.widgets:RunTimers()
         end)
+    end
+
+    -- The popup of a frame stays open while another element is dragged. Reset follows what the toolbar names.
+    do
+        local layout, playerConf, targetConf = profile.perUnit.target.layout, db.player, db.target
+        local function Place(conf) return conf.offsetX .. "," .. conf.offsetY end
+        for _, dragged in ipairs({ "target", "castbar_target", "aura" }) do
+            OnlyMovers("player") -- a click where movers overlap asks which one is meant
+            ClickMover("player")
+            EM2.Movers.SyncAll()
+            local kind, popup = EM2.HUDSelection.ResetTarget()
+            Check(EM2.UnitPopup.IsOpen() and kind == "popup" and popup:IsShown(), "Reset ignores the popup of the selected frame")
+            if dragged == "aura" then
+                auras.EditMode.RefreshUnit("target")
+                ClickAura(tBuff, 12, 0)
+            else
+                ClickMover(dragged, 40, 16)
+            end
+            local player, target, castX, buffX = Place(playerConf), Place(targetConf), db.general.castbarTargetOffsetX, layout.buffGroupOffsetX
+            EM2.HUD.ResetCurrentPosition()
+            world.widgets:RunTimers()
+            Check(Place(playerConf) == player, "Reset after a drag of " .. dragged .. " moved the Player, whose popup was still open")
+            Check((Place(targetConf) ~= target) == (dragged == "target")
+                and (db.general.castbarTargetOffsetX ~= castX) == (dragged == "castbar_target") and layout.buffGroupOffsetX == buffX,
+                "Reset did not put back the dragged element: " .. dragged)
+        end
+        EM2.Popups.CloseAll()
     end
     EM2.State.Exit()
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,

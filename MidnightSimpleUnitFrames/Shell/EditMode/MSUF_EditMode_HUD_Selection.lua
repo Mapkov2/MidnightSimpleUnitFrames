@@ -399,12 +399,21 @@ end
 
 local NOTHING_TO_RESET = "Nothing to reset for this frame."
 
---- What the toolbar's Reset does now: the shown popup's "Reset position" first,
---- then the selected frame's own reset; without one, why not (a HelpText key).
+--- A drag, the gamepad and "/msuf edit" can select another element while the
+--- popup of the one before stays open.
+local function PopupEditsSelection()
+    local popupKey = EM2.Focus.GetPopupKey()
+    if popupKey and popupKey ~= CurrentFocusSelection() then return false end
+    return EM2.AuraPopup.IsOpen() or not Selection.AuraGroup()
+end
+
+--- What the toolbar's Reset does now: the "Reset position" of the selected
+--- element's open popup first, then the selected frame's own reset; without
+--- one, why not (a HelpText key).
 --- RefreshControls asks at 20 Hz while a frame is dragged: no allocation here.
 local function ResetTarget()
     local popup = EM2.QuickPopup.ShownResetPopup()
-    if popup then
+    if popup and PopupEditsSelection() then
         local button = popup._resetPosBtn
         if button._msufResetEnabled == false then return nil, nil, button._msufReason or NOTHING_TO_RESET end
         return "popup", popup
