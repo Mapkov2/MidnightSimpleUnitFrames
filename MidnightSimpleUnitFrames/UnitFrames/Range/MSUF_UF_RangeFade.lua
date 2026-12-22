@@ -1022,18 +1022,20 @@ end
 -- the timer retires completely and idle cost returns to zero.
 -- The fast cadence exists for sampling too: when every poll unit is covered the
 -- sweep is only a fallback and does not need to run four times as often.
+-- A deadline that is already nearer stays: rebuilding the set for one unit must not postpone the others.
 local function RearmPoll(moving)
   local now = PollClock()
   if pollCount <= 0 or (not moving and pollBlindCount <= 0) then
     pollFallbackNextAt = nil
   else
-    local delay = (moving and pollBlindCount > 0) and POLL_INTERVAL_MOVING or POLL_INTERVAL_IDLE
-    pollFallbackNextAt = now + delay
+    local nextAt = now + ((moving and pollBlindCount > 0) and POLL_INTERVAL_MOVING or POLL_INTERVAL_IDLE)
+    if not pollFallbackNextAt or nextAt < pollFallbackNextAt then pollFallbackNextAt = nextAt end
   end
   if pollBossCount <= 0 or not pollBossInterval then
     pollBossNextAt = nil
-  elseif not pollBossNextAt then
-    pollBossNextAt = now + pollBossInterval
+  else
+    local nextAt = now + pollBossInterval
+    if not pollBossNextAt or nextAt < pollBossNextAt then pollBossNextAt = nextAt end
   end
   ArmPollTimer()
 end
@@ -1079,8 +1081,6 @@ local function RebuildPollSet(deferScheduler)
   for i = pollBossCount + 1, #pollBossUnits do
     pollBossUnits[i] = nil
   end
-  pollFallbackNextAt = nil
-  pollBossNextAt = nil
   if not deferScheduler then
     RearmPoll(pollSettlePending)
   end
@@ -1350,7 +1350,7 @@ local function HandleMovement(event)
   for i = 1, pollBossCount do
     EvaluateUnit(pollBossUnits[i])
   end
-  pollBossNextAt = nil
+  pollFallbackNextAt, pollBossNextAt = nil, nil
   if event == "PLAYER_STARTED_MOVING" then
     pollSettlePending = true
     RearmPoll(true)

@@ -698,6 +698,36 @@ local function StillUnits()
     assert(#world.errors == 0, table.concat(world.errors, "\n"))
 end
 
+-- Tab targeting rebuilds the poll set on every change; the units it does not touch keep their checks.
+local function TargetChurn()
+    local world, target, state = NewTarget("MAGE", { [116] = true })
+    Acquire(world, state, true)
+    state.units.focus, state.units.boss1 = { [116] = true }, { [116] = true }
+    local focus, boss = AddUnit(world, target, "focus"), AddUnit(world, target, "boss1", 1)
+    world:Advance(.1)
+    assert(focus:GetAlpha() == 1 and boss:GetAlpha() == 1, "near units must start opaque")
+    local bossReads = 0
+    state.units.focus[116] = false
+    state.units.boss1 = setmetatable({}, { __index = function() bossReads = bossReads + 1 return false end })
+    for _ = 1, 10 do
+        world.base:FireEvent("PLAYER_TARGET_CHANGED")
+        world:Advance(.4)
+    end
+    assert(boss:GetAlpha() == OUT_ALPHA and bossReads >= 3 and bossReads <= 5,
+        "changing targets must not hold back the one-second boss checks: " .. bossReads)
+    assert(focus:GetAlpha() == OUT_ALPHA, "changing targets must not hold back the focus check")
+    -- A faster rate wins at once over the deadline of the old one.
+    boss.MSUFSpec.range.updateRate = 10
+    assert(world.core.UF.Range.RegisterFrame(boss, boss.MSUFSpec))
+    bossReads = 0
+    world:Advance(.35)
+    assert(bossReads >= 3, "a faster boss rate must not wait for the old deadline")
+    world.core.UF.Range.UnregisterFrame(boss)
+    world.core.UF.Range.UnregisterFrame(focus)
+    assert(not world.core.Scheduler.IsScheduled(POLL_KEY), "the range timer outlived its last unit")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
 if forever then
     MissingPrimary()
     GroupRange()
@@ -719,5 +749,6 @@ if not forever then MinimumRange("HUNTER", 75, 2973) end
 Hunter()
 Warlock()
 StillUnits()
+TargetChurn()
 if forever then Reveal() end
 print("Target range fade passed (" .. flavor .. ")")
