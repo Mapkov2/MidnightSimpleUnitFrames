@@ -7,11 +7,11 @@ M.GroupRenderFactories = M.GroupRenderFactories or {}
 M.GroupRenderFactories.Presentation = function(runtime, layout, layers)
     RequireFields("GroupPresentation.Runtime", runtime, "Menu")
     RequireFields("GroupPresentation.Layout", layout, "SetFrameLevel TextHandleKeys TextSlotHandleKeys AuraLanes")
-    RequireFields("GroupPresentation.Layers", layers, "IsOn Alpha StatusAvailable")
+    RequireFields("GroupPresentation.Layers", layers, "IsOn Alpha")
     local M = runtime.Menu
     local SetPreviewFrameLevel, AURA_LANES = layout.SetFrameLevel, layout.AuraLanes
     local TEXT_HANDLE_KEYS, TEXT_SLOT_HANDLE_KEYS = layout.TextHandleKeys, layout.TextSlotHandleKeys
-    local SceneLayerOn, SceneLayerAlpha, SceneStatusAvailable = layers.IsOn, layers.Alpha, layers.StatusAvailable
+    local SceneLayerOn, SceneLayerAlpha = layers.IsOn, layers.Alpha
     local min, max = math.min, math.max
 local PREDICTION_BAR_FIELDS = { "_healPred", "_absorb", "_healAbsorb" }
 local function TextRegionList(box, key, a, b, c)
@@ -120,12 +120,12 @@ local function FinalizeVisibility(scene)
             handle:SetAlpha(SceneLayerAlpha(scene, key) * (scene.engineAlpha or 1))
         end
     end
+    local rows = scene.box._msufGFCellSample.statusRegions
+    local statusOn = SceneLayerOn(scene, "status")
     for i = 1, #RenderState.statusHandles do
         local handle = RenderState.statusHandles[i]
-        local spec = handle and handle._statusSpec
         if handle then
-            handle:SetShown(RenderState.StatusSpecInMode(spec, scene.statusSpec)
-                and SceneStatusAvailable(scene, spec) and SceneLayerOn(scene, "status"))
+            handle:SetShown(statusOn and rows[i].shown)
             handle:SetAlpha(SceneLayerAlpha(scene, "status") * (scene.engineAlpha or 1))
         end
     end

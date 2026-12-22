@@ -263,6 +263,20 @@ do
     assert(placed.x == defaults.x and placed.y == defaults.y, "reset discarded built-in spell offsets")
     assert(placed.size == 23 and placed.anchor == defaults.anchor, "reset changed spell appearance")
 end
+do
+    conf.roleIcon, conf.roleIconShowHealer, conf.roleIconShowTank = true, true, true
+    M.gfPreviewRoles = { party = "HEALER" }
+    Pick(ui, "Role Icon")
+    Refresh(box)
+    local role, icon = box._handles.status_roleIcon, box._mock._cell.roleIcon
+    assert(role:IsShown() and icon:IsShown() and barAPI.SelectHandle(box, role), "healer role fixture")
+    conf.roleIconShowHealer = false
+    Refresh(box)
+    assert(not icon:IsShown() and not role:IsShown() and box._selectedHandle ~= role, "filtered healer handle still selectable")
+    M.gfPreviewRoles.party = "TANK"
+    Refresh(box)
+    assert(role:IsShown() and icon:IsShown(), "allowed role lost its handle")
+end
 local unitUI, unit = Open("uf_player", "uf_editor")
 do
     local scene, apply = unit._unitScene, core.UF.ApplySceneSpec

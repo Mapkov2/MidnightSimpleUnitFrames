@@ -278,7 +278,7 @@ local presentation = M.GroupRenderFactories.Presentation(
     { Menu = M },
     { SetFrameLevel = SetPreviewFrameLevel, TextHandleKeys = TEXT_HANDLE_KEYS,
         TextSlotHandleKeys = TEXT_SLOT_HANDLE_KEYS, AuraLanes = AURA_LANES },
-    { IsOn = SceneLayerOn, Alpha = SceneLayerAlpha, StatusAvailable = SceneStatusAvailable }
+    { IsOn = SceneLayerOn, Alpha = SceneLayerAlpha }
 )
 RequireFields("GroupPreview.Presentation", presentation,
     "PlaceTextHandles HostStrata ApplyHandleStrata SyncIconDetailLevels FinalizeVisibility FinalizeRangeFade")
