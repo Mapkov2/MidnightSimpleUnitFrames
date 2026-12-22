@@ -72,7 +72,7 @@ end
 -- cuts off leaves it stuck: it keeps the icons of that moment and ignores everything after, UNIT_AURA included. A healthy one
 -- answers a request by scheduling its update at once, so a stuck one shows itself right there. Buttons the lost update had
 -- handed out cannot be taken back, so the container is replaced.
-local function StuckContainers(Runtime, RunNextFrame)
+local function StuckContainers(Runtime, RunNextFrame, issecretvalue)
     -- Frames are never freed: a cause that cuts off every update must not build containers without end.
     local replacementsLeft = 32
     local list
@@ -95,7 +95,9 @@ local function StuckContainers(Runtime, RunNextFrame)
     -- Call right after a request or when the container comes on screen. The replacement waits for the next frame, because callers walk
     -- the registered containers.
     return function(container)
-        if container:GetOnUpdateMode() ~= 0 or container._msufA3Stuck then return end -- Enum.OnUpdateMode.Disabled
+        -- A secure unit watch can show the frame with a secret mode. Only a readable Disabled mode proves it is stuck.
+        local mode = container:GetOnUpdateMode()
+        if issecretvalue(mode) or mode ~= 0 or container._msufA3Stuck then return end -- Enum.OnUpdateMode.Disabled
         container._msufA3Stuck = true
         if not list then
             list = {}
@@ -863,7 +865,7 @@ end
 local exports = {
     ApplyConfig = ApplyConfig,
     ApplyLane = ApplyLane,
-    ReplaceIfStuck = StuckContainers(Runtime, dependencies.Platform.RunNextFrame),
+    ReplaceIfStuck = StuckContainers(Runtime, dependencies.Platform.RunNextFrame, dependencies.Platform.issecretvalue),
     CreateClassPowerAuraSensor = CreateClassPowerAuraSensor,
     HideState = HideState,
     RecreateGroupSlots = RecreateGroupSlots,

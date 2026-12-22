@@ -3,11 +3,13 @@
 -- after a container that Blizzard's code stopped updating. And which debuff lists stay on for a friendly unit.
 -- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 
 -- The native container surface the harness does not carry. AddAuraSlot builds its one button at once, as the
 -- client does (Blizzard_AuraContainerFrameProviders.lua).
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
+    h.env.issecretvalue = Secrets.IsSecret
     local loadGraph = h.world.LoadGraph
     function h.world:LoadGraph(addon, ...)
         if addon ~= "MidnightSimpleUnitFrames_Options" then return loadGraph(self, addon, ...) end
@@ -499,6 +501,27 @@ do
     Focus("Bob")
     local count, kinds, slots, groups = #Live(focus), {}, 0, 0
     local live = CheckAuras(focus, count, "after a focus change")
+
+    -- A secure unit watch can show the frame while the client's update mode is secret.
+    -- The probe must leave the container alone until it can read the mode again.
+    do
+        local debuffs = focus.Auras.Debuffs
+        local mode, reads = Secrets.New("number"), 0
+        function debuffs:GetOnUpdateMode()
+            reads = reads + 1
+            return mode
+        end
+        for _, container in ipairs(live) do container:UpdateAllAuras() end
+        local path = root .. "/MidnightSimpleUnitFrames/Auras3/Runtime/MSUF_Auras3_Runtime_NativeApply.lua"
+        local stop = Secrets.Watch(path, { strict = true, secretCalls = { "container:GetOnUpdateMode" } })
+        focus.Auras:GetScript("OnShow")(focus.Auras)
+        local violations = stop()
+        assert(#violations == 0, table.concat(violations, "\n"))
+        assert(reads == 1 and not debuffs._msufA3Stuck, "a secret update mode queued a replacement or was not sampled once")
+        debuffs.GetOnUpdateMode = nil
+        Drain()
+        Untouched(live, nil, CheckAuras(focus, count, "after a secret update mode"), "after a secret update mode")
+    end
     for index, container in ipairs(live) do kinds[index] = container._msufA3NativeLane end
     for index, kind in ipairs(kinds) do
         local stuck
