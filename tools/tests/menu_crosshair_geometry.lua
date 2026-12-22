@@ -92,6 +92,56 @@ do
     Apply("1,0,0", 2, "the color reset")
 end
 
+
+do
+    local writes, lastColor = 0, nil
+    local function Tex()
+        return { SetColorTexture = function(_, r, g, b) writes = writes + 1 lastColor = { r, g, b } end }
+    end
+    local frame = { horiz = Tex(), vert = Tex() }
+    local settings = { enableCombatCrosshair = true, enableCombatCrosshairMeleeRangeColor = true, crosshairRangeSpellID = 35395 }
+    local config = root .. "/MidnightSimpleUnitFrames/Features/Gameplay/MSUF_Feature_GameplayConfig.lua"
+    local normalize = Slice.Function(Slice.Read(config), "local function _MSUF_NormalizeRGB", config)
+    local sync = Slice.Function(source, "local function SyncCrosshairRangeCache", path)
+    local rangeAnswer = false
+    local body = Slice.Function(source, "UpdateCrosshairRangeColor = function", path)
+    local run = assert(loadstring(normalize .. "\nlocal NormalizeRGB = _MSUF_NormalizeRGB\n" .. sync
+        .. "\nlocal UpdateCrosshairRangeColor\n" .. body .. "\nreturn SyncCrosshairRangeCache, UpdateCrosshairRangeColor"))
+    setfenv(run, {
+        crosshairFrame = frame, type = type, tonumber = tonumber,
+        ResolveCrosshairRangeSpellID = function(g) return g.crosshairRangeSpellID end,
+        CrosshairHasValidTarget = function() return true end,
+        SetEnabledMeleeRangeCheck = function() end,
+        DisableCrosshairRangeCheck = function() end,
+        IsUnitInMeleeRange = function() return rangeAnswer end,
+    })
+    local apply, update = run()
+    apply(settings)
+    update()
+    assert(writes == 2 and lastColor[1] == 1 and lastColor[2] == 0, "initial out-of-range paint failed")
+    writes = 0
+    update()
+    assert(writes == 0, "repeated out-of-range refresh repainted unchanged textures (" .. writes .. " writes)")
+    settings.crosshairOutRangeColor = { 0, 0, 1 }
+    apply(settings)
+    update()
+    assert(writes == 2 and lastColor[1] == 0 and lastColor[3] == 1, "out-of-range color change did not repaint both lines")
+    writes = 0
+    settings.crosshairOutRangeColor[3] = 2
+    apply(settings)
+    update()
+    assert(writes == 0, "same normalized RGB repainted the crosshair")
+    rangeAnswer = nil
+    update()
+    assert(writes == 2 and lastColor[1] == 0 and lastColor[2] == 1, "transition from false to nil left crosshair out-of-range")
+    writes = 0
+    settings.crosshairInRangeColor = { 1, 1, 0 }
+    apply(settings)
+    update()
+    update()
+    assert(writes == 2 and lastColor[1] == 1 and lastColor[2] == 1, "new fallback color did not paint exactly once per line")
+end
+
 if arg[3] then
     local function PreviewWrites(text, file)
         local writes = 0

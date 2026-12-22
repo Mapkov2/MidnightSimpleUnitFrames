@@ -220,25 +220,21 @@ local function ResolveCrosshairRangeSpellID(g)
 end
 
 local function SyncCrosshairRangeCache(g)
-    if not crosshairFrame then return end
-
-    crosshairFrame._msufCrosshairEnabled = (g and g.enableCombatCrosshair) and true or false
-
-    local spellID = ResolveCrosshairRangeSpellID(g)
-    crosshairFrame._msufRangeSpellID = spellID
-
-    crosshairFrame._msufUseRangeColor = (g and g.enableCombatCrosshairMeleeRangeColor) and (spellID > 0) or false
-
     local f = crosshairFrame
+    if not f then return end
+    f._msufCrosshairEnabled = (g and g.enableCombatCrosshair) and true or false
+    local spellID = ResolveCrosshairRangeSpellID(g)
+    f._msufRangeSpellID = spellID
+    f._msufUseRangeColor = (g and g.enableCombatCrosshairMeleeRangeColor) and (spellID > 0) or false
+
     local inR, inG, inB = NormalizeRGB(g and g.crosshairInRangeColor, 0, 1, 0)
     local outR, outG, outB = NormalizeRGB(g and g.crosshairOutRangeColor, 1, 0, 0)
-    -- UpdateCrosshairRangeColor paints when the range state changes: a new color forgets the painted state.
     if inR ~= f._msufInRangeR or inG ~= f._msufInRangeG or inB ~= f._msufInRangeB
         or outR ~= f._msufOutRangeR or outG ~= f._msufOutRangeG or outB ~= f._msufOutRangeB then
+        f._msufInRangeR, f._msufInRangeG, f._msufInRangeB = inR, inG, inB
+        f._msufOutRangeR, f._msufOutRangeG, f._msufOutRangeB = outR, outG, outB
         f._msufLastRangeMode = nil
     end
-    f._msufInRangeR, f._msufInRangeG, f._msufInRangeB = inR, inG, inB
-    f._msufOutRangeR, f._msufOutRangeG, f._msufOutRangeB = outR, outG, outB
 end
 
 local combatStartTime = nil
