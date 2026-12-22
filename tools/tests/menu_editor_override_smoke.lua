@@ -87,6 +87,20 @@ assert(not copyPopup:IsShown(), "Target copy popup remained interactive after sw
 assert(M.activeKey == "frame_defaults" and defaultsUI.scope == "all frames")
 assert(defaultsUI.headerSubtitle and defaultsUI.headerSubtitle:GetText() == M.Tr("Unit Frames and Group Frames"))
 assert(defaultsUI.headerAction and defaultsUI.headerAction:IsShown() and defaultsUI.headerAction._msuf2Label:GetText() == M.Tr("Reset bars and fonts"))
+do
+    local old, request = db.general._fontScopeKey, M.RequestGeneralDomains
+    local applied
+    M.RequestGeneralDomains = function(reason, options, ...)
+        if reason == "MSUF2_FONT_RESET_OVERRIDES" then applied = options.fontScope end
+        return request(reason, options, ...)
+    end
+    for _, scope in ipairs({ "target", "gf_party", "shared" }) do
+        db.general._fontScopeKey, applied = scope, nil
+        M.GlobalFontsParts.ResetFontOverrides(defaultsUI.ctx, M.GlobalPage.SCOPE_VALUES)
+        assert(applied == "shared", "reset missed a frame with Fonts on " .. scope)
+    end
+    db.general._fontScopeKey, M.RequestGeneralDomains = old, request
+end
 -- All frames opens on its first step (AF-B1); the title names the step, as a frame's home title names the home.
 assert(defaultsUI.inspectedKey == "Health" and defaultsUI.homeKey == "Bar color" and defaultsUI.partTitle:GetText() == M.Tr("Bar color"))
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")

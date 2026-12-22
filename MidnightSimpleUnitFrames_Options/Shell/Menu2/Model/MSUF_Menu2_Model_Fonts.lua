@@ -497,7 +497,7 @@ local function ResetFontOverrides(ctx, scopeValues)
             end
         end
     end
-    ApplyFonts("MSUF2_FONT_RESET_OVERRIDES")
+    GP.ApplyFontsFor("shared", "MSUF2_FONT_RESET_OVERRIDES")
     M.RequestRefresh(ctx, "fonts-reset-overrides")
 end
 
