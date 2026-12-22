@@ -392,7 +392,7 @@ function Stage.ConfigureSelectedSpellHandle(st, spellHandle)
     end
     selectedFallbackColor[1], selectedFallbackColor[2] = spellR, spellG
     selectedFallbackColor[3], selectedFallbackColor[4] = spellB, 1
-    ConfigureSpellPreviewHandle(st, spellHandle, selectedFallbackItem,
+    scene.spellFallbackPlaced = ConfigureSpellPreviewHandle(st, spellHandle, selectedFallbackItem,
         scene.selectedPlaced or SELECTED_SPELL_PLACED_DEFAULT,
         selectedAppearance, selectedSpellIcon, selectedFallbackColor)
 end
@@ -488,6 +488,7 @@ end
 -- Configured indicators are painted by the engine. The editor's unplaced/disabled
 -- selected sample remains a handle-owned insertion preview until it has a live slot.
 function Stage.RenderSpellIndicators(st, env)
+    st.scene.spellFallbackPlaced = false
     if not (st.scene.engineConfig and st.scene.engineConfig.spellIndicators) then
         return Stage.RenderLegacySpellIndicators(st, env)
     end

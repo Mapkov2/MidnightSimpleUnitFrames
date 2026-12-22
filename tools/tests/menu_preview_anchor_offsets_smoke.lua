@@ -214,6 +214,14 @@ do
     for _, handle in pairs(box._handles) do
         if handle._cfgSpellItem and handle._cfgSpellItem.auraName == aura and handle:IsShown() then real = handle end
     end
+    local fallback = box._handles.si
+    assert(not fallback:IsShown(), "duplicate generic handle covers Renew")
+    si.specs = { [spec] = { [aura] = { enabled = false } } }
+    Refresh(box)
+    assert(fallback:IsShown() and not real:IsShown(), "missing disabled spell insertion handle")
+    si.specs = {}
+    Refresh(box)
+    assert(not fallback:IsShown() and real:IsShown(), "former insertion handle still selectable")
     assert(real and defaults.size == 22 and real._msufSpellIndicatorPlaced.size == 44, "scaled Renew fixture")
     for _, sparse in ipairs({ false, true }) do
         si.specs = sparse and { [spec] = { [aura] = { enabled = true } } } or {}

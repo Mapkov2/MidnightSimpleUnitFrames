@@ -135,7 +135,7 @@ local function FinalizeVisibility(scene)
         selectedEffectOwner:SetShown(spellVisible and scene.selectedSpellEffectAvailable == true)
     end
     local selected = scene.selectedSpellCfg
-    RenderState.spellHandle:SetShown(spellVisible)
+    RenderState.spellHandle:SetShown(spellVisible and scene.spellFallbackPlaced == true)
     RenderState.spellHandle:SetAlpha(selected and selected.enabled == false and SceneLayerAlpha(scene, "si") * 0.45
         or SceneLayerAlpha(scene, "si"))
     for _, handle in pairs(scene.dynamicSpellHandlesActive or {}) do
