@@ -2172,16 +2172,43 @@ do
         profile.showPet, profile.perUnit.pet = true, nil
         profile.shared.buffGroupOffsetX, profile.shared.buffGroupOffsetY = 0, 34
         profile.shared.debuffGroupOffsetX, profile.shared.debuffGroupOffsetY = 330, 34
+        profile.shared.buffGroupIconSize, profile.shared.debuffGroupIconSize = 28, 28
         local function PetLane(kind)
             auras.InvalidateUnitRuntimeConfig("pet")
             local lane = auras.ResolveUnitFrameConfig("pet").lanes[kind]
-            return lane.x, lane.y
+            return lane.x, lane.y, lane.size
         end
+        -- With a modifier held a click means the lane itself, not the list of everything under the pointer.
+        local modifier = env.IsModifierKeyDown
+        env.IsModifierKeyDown = function() return true end
         for _, kind in ipairs({ "debuff", "buff" }) do
             auras.EditMode.RefreshUnit("pet")
             local group = assert(auras.EditMode.groups.pet[kind], "a3 selection: pet auras missing")
             NativeGeometry(group)
+            NativeGeometry(group.Body)
             ClickAura(group)
+            -- The popup shows the lane as it stands in the game, and a typed Y moves it by that much and changes nothing else.
+            local popup
+            for _, widget in ipairs(world.widgets.frames) do
+                if widget.frameName == "MSUF_EM2_AuraPopup" then popup = widget end
+            end
+            local shown = EM2.AuraPopup.IsOpen() and popup._titleFS:GetText()
+            Check(shown == "Pet Auras", "a3 selection: a click on the pet's " .. kind .. "s opened " .. tostring(shown or "no popup"))
+            if shown == "Pet Auras" then
+                local x, y, size = PetLane(kind)
+                Check(tonumber(popup.sizeBox:GetText()) == size and tonumber(popup.spacingBox:GetText()) == 2,
+                    ("a3 selection: the pet's %ss have size %d and spacing 2, the popup shows %s and %s"):format(kind, size,
+                        popup.sizeBox:GetText(), popup.spacingBox:GetText()))
+                popup.yBox:SetText(tostring(tonumber(popup.yBox:GetText()) + 1))
+                popup.yBox:GetScript("OnEnterPressed")(popup.yBox)
+                local nextX, nextY, nextSize = PetLane(kind)
+                Check(nextX == x and nextY == y + 1 and nextSize == size,
+                    ("a3 selection: 1 px up in the popup took the pet's %ss from %d,%d at size %d to %d,%d at size %d")
+                        :format(kind, x, y, size, nextX, nextY, nextSize))
+                Check(EM2.Undo.DoUndo(), "a3 selection: the pet's popup step cannot be undone")
+                nextX, nextY = PetLane(kind)
+                Check(nextX == x and nextY == y, "a3 selection: undo lost the place of the pet's " .. kind .. "s")
+            end
             EM2.Popups.CloseAll()
             local laneX, laneY = PetLane(kind)
             EM2.Nudge.By(1, 0)
@@ -2189,6 +2216,7 @@ do
             Check(nextX == laneX + 1 and nextY == laneY, ("a3 selection: one step right moved the pet's %ss from %d,%d to %d,%d")
                 :format(kind, laneX, laneY, nextX, nextY))
         end
+        env.IsModifierKeyDown = modifier
         -- So does the first drag, also when only the other lane has a saved place.
         profile.perUnit.pet = nil
         for _, kind in ipairs({ "debuff", "buff" }) do

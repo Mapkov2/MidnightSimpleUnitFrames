@@ -54,10 +54,6 @@ local TranslateFramePosition = Util.TranslateFramePosition
 local SyncMovers = (EM2.Util and EM2.Util.SyncMovers)
 local UnitPageKey = Util.UnitPageKey
 local NormalizeSimpleUnit = Util.NormalizeSimpleUnit
-local function NormalizeAuraUnit(unit)
-    local normalized = NormalizeSimpleUnit(unit, true)
-    return normalized ~= "pet" and normalized or nil
-end
 
 local function ButtonOpts(sync)
     return {
@@ -84,6 +80,7 @@ end
 -- format keys, the same ones the aura Edit Mode preview header uses.
 local function UnitLabel(unit)
     if unit == "player" then return Quick.Tr("Player") end
+    if unit == "pet" then return Quick.Tr("Pet") end
     if unit == "target" then return Quick.Tr("Target") end
     if unit == "focus" then return Quick.Tr("Focus") end
     if IsBoss(unit) then return string.format(Quick.Tr("Boss %s"), unit:match("%d+") or "1") end
@@ -172,9 +169,9 @@ local function ActiveLaneFrame(unit, kind)
     return group and (group.Body or group) or nil
 end
 
-local function ReadValue(layout, shared, layoutKey, sharedKey, fallback)
-    if layout and layout[layoutKey] ~= nil then return layout[layoutKey] end
-    if shared and shared[sharedKey] ~= nil then return shared[sharedKey] end
+--- Without a value of its own a unit's lane stands at the lane default, not at the old auras3.shared numbers.
+local function ReadValue(layout, key, fallback)
+    if layout and layout[key] ~= nil then return layout[key] end
     return fallback
 end
 
@@ -210,7 +207,7 @@ local SPEC_DEFAULTS = {
     size = "defaultSize",
     spacing = "defaultSpacing",
 }
-local function ReadSpecValue(unit, spec, field, shared)
+local function ReadSpecValue(unit, spec, field)
     local fallback = spec and spec[SPEC_DEFAULTS[field]]
     if field == "spacing" and fallback == nil then fallback = 2 end
     local key = spec and spec[field .. "Key"]
@@ -220,9 +217,9 @@ local function ReadSpecValue(unit, spec, field, shared)
     end
     local layout = RuntimeLayout(unit)
     if field == "spacing" then
-        return ReadValue(layout, shared, key, key, ReadValue(layout, shared, "spacing", "spacing", fallback))
+        return ReadValue(layout, key, ReadValue(layout, "spacing", fallback))
     end
-    return ReadValue(layout, shared, key, key, fallback)
+    return ReadValue(layout, key, fallback)
 end
 
 local function ReadVisiblePosition(unit, kind, currentX, currentY)
@@ -300,10 +297,10 @@ end
 
 local function ApplyCustom(unit, activeGroup, spec, shared)
     local units = AffectedUnits(unit, shared)
-    local currentX = ReadSpecValue(unit, spec, "x", shared)
-    local currentY = ReadSpecValue(unit, spec, "y", shared)
-    local currentSize = ReadSpecValue(unit, spec, "size", shared)
-    local currentSpacing = ReadSpecValue(unit, spec, "spacing", shared)
+    local currentX = ReadSpecValue(unit, spec, "x")
+    local currentY = ReadSpecValue(unit, spec, "y")
+    local currentSize = ReadSpecValue(unit, spec, "size")
+    local currentSpacing = ReadSpecValue(unit, spec, "spacing")
     local visibleX, visibleY = ReadVisiblePosition(unit, activeGroup, currentX, currentY)
     local displayX = ReadBox(pf.xBox, visibleX ~= nil and visibleX or currentX)
     local displayY = ReadBox(pf.yBox, visibleY ~= nil and visibleY or currentY)
@@ -366,11 +363,10 @@ local function Apply()
 
     local units = AffectedUnits(pf.unit, sh)
     local sourceLayout = RuntimeLayout(pf.unit)
-    local currentX = ReadValue(sourceLayout, sh, spec.xKey, spec.xKey, spec.defaultX)
-    local currentY = ReadValue(sourceLayout, sh, spec.yKey, spec.yKey, spec.defaultY)
-    local currentSize = ReadValue(sourceLayout, sh, spec.sizeKey, spec.sizeKey, spec.defaultSize)
-    local currentSpacing = ReadValue(sourceLayout, sh, spec.spacingKey, spec.spacingKey,
-        ReadValue(sourceLayout, sh, "spacing", "spacing", 2))
+    local currentX = ReadValue(sourceLayout, spec.xKey, spec.defaultX)
+    local currentY = ReadValue(sourceLayout, spec.yKey, spec.defaultY)
+    local currentSize = ReadValue(sourceLayout, spec.sizeKey, spec.defaultSize)
+    local currentSpacing = ReadValue(sourceLayout, spec.spacingKey, ReadValue(sourceLayout, "spacing", 2))
     local positionFrame = ActiveLaneFrame(pf.unit, activeGroup)
     local visibleX, visibleY = FramePositionValues(positionFrame)
     local displayX = ReadBox(pf.xBox, visibleX ~= nil and visibleX or currentX)
@@ -383,11 +379,10 @@ local function Apply()
     for i = 1, #units do
         local unitLayout = RuntimeLayout(units[i])
         local values = {
-            x = ReadValue(unitLayout, sh, spec.xKey, spec.xKey, spec.defaultX),
-            y = ReadValue(unitLayout, sh, spec.yKey, spec.yKey, spec.defaultY),
-            size = ReadValue(unitLayout, sh, spec.sizeKey, spec.sizeKey, spec.defaultSize),
-            spacing = ReadValue(unitLayout, sh, spec.spacingKey, spec.spacingKey,
-                ReadValue(unitLayout, sh, "spacing", "spacing", 2)),
+            x = ReadValue(unitLayout, spec.xKey, spec.defaultX),
+            y = ReadValue(unitLayout, spec.yKey, spec.defaultY),
+            size = ReadValue(unitLayout, spec.sizeKey, spec.defaultSize),
+            spacing = ReadValue(unitLayout, spec.spacingKey, ReadValue(unitLayout, "spacing", 2)),
         }
         before[i] = values
         if values.size ~= size or values.spacing ~= spacing then geometryChanged = true end
@@ -466,7 +461,7 @@ local function StepX(amount)
     local unit = pf.unit
     local group, spec = ActiveGroup()
     local shared = Shared(false) or {}
-    local current = tonumber(ReadSpecValue(unit, spec, "x", shared)) or spec.defaultX
+    local current = tonumber(ReadSpecValue(unit, spec, "x")) or spec.defaultX
     local nextX = Util.StepFrameOffsetX(ActiveLaneFrame(unit, group), current, amount)
     if nextX == current then return false end
 
@@ -475,7 +470,7 @@ local function StepX(amount)
     local moved = spec.customIndex and {}
     for i = 1, #units do
         local affected = units[i]
-        local x = tonumber(ReadSpecValue(affected, spec, "x", shared)) or spec.defaultX
+        local x = tonumber(ReadSpecValue(affected, spec, "x")) or spec.defaultX
         local value = affected == unit and nextX
             or Util.StepFrameOffsetX(ActiveLaneFrame(affected, group), x, amount)
         if spec.customIndex then
@@ -514,8 +509,8 @@ local function ResetPosition()
     local factory = MSUF.Defaults.Get(nil, "auras3")
     if activeSpec.customIndex then
         local shared = Shared(false) or {}
-        local currentX = ReadSpecValue(pf.unit, activeSpec, "x", shared)
-        local currentY = ReadSpecValue(pf.unit, activeSpec, "y", shared)
+        local currentX = ReadSpecValue(pf.unit, activeSpec, "x")
+        local currentY = ReadSpecValue(pf.unit, activeSpec, "y")
         local x, y = DefaultPosition(factory, pf.unit, activeSpec, CustomPlaced(pf.unit, activeSpec, false) or {})
         if currentX == x and currentY == y then return end
         UndoBeforeAuraChange(pf.unit)
@@ -631,20 +626,20 @@ function Sync(committedX)
     if pf.buffLaneBtn and pf.buffLaneBtn.SetCheckedVisual then pf.buffLaneBtn:SetCheckedVisual(activeGroup == "buff") end
     if pf.debuffLaneBtn and pf.debuffLaneBtn.SetCheckedVisual then pf.debuffLaneBtn:SetCheckedVisual(activeGroup == "debuff") end
     if spec.customIndex then
-        local currentX = ReadSpecValue(pf.unit, spec, "x", sh)
-        local currentY = ReadSpecValue(pf.unit, spec, "y", sh)
+        local currentX = ReadSpecValue(pf.unit, spec, "x")
+        local currentY = ReadSpecValue(pf.unit, spec, "y")
         local x, y = ReadVisiblePosition(pf.unit, activeGroup, currentX, currentY)
-        Quick.SetBoxText(pf.spacingBox, ReadSpecValue(pf.unit, spec, "spacing", sh))
+        Quick.SetBoxText(pf.spacingBox, ReadSpecValue(pf.unit, spec, "spacing"))
         Quick.SetBoxText(pf.xBox, x ~= nil and x or currentX, committedX)
         Quick.SetBoxText(pf.yBox, y ~= nil and y or currentY)
-        Quick.SetBoxText(pf.sizeBox, ReadSpecValue(pf.unit, spec, "size", sh))
+        Quick.SetBoxText(pf.sizeBox, ReadSpecValue(pf.unit, spec, "size"))
     else
         Quick.SetBoxText(pf.spacingBox,
-            ReadValue(layout, sh, spec.spacingKey, spec.spacingKey, ReadValue(layout, sh, "spacing", "spacing", 2)))
+            ReadValue(layout, spec.spacingKey, ReadValue(layout, "spacing", 2)))
         local x, y = FramePositionValues(ActiveLaneFrame(pf.unit, activeGroup))
-        Quick.SetBoxText(pf.xBox, x ~= nil and x or ReadValue(layout, sh, spec.xKey, spec.xKey, spec.defaultX), committedX)
-        Quick.SetBoxText(pf.yBox, y ~= nil and y or ReadValue(layout, sh, spec.yKey, spec.yKey, spec.defaultY))
-        Quick.SetBoxText(pf.sizeBox, ReadValue(layout, sh, spec.sizeKey, spec.sizeKey, spec.defaultSize))
+        Quick.SetBoxText(pf.xBox, x ~= nil and x or ReadValue(layout, spec.xKey, spec.defaultX), committedX)
+        Quick.SetBoxText(pf.yBox, y ~= nil and y or ReadValue(layout, spec.yKey, spec.defaultY))
+        Quick.SetBoxText(pf.sizeBox, ReadValue(layout, spec.sizeKey, spec.defaultSize))
     end
     if pf.bossTogetherBtn and pf.bossTogetherBtn.SetCheckedVisual
         and pf.arenaTogetherBtn and pf.arenaTogetherBtn.SetCheckedVisual then
@@ -723,7 +718,7 @@ end
 
 function AuraPopup.Open(unit, parent)
     if Quick.BlockConfigCombatLocked() then return false end
-    unit = NormalizeAuraUnit(unit)
+    unit = NormalizeSimpleUnit(unit, true)
     if not unit then return false end
     Build()
     pf.unit, pf.parent = unit, parent
