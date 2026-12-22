@@ -91,6 +91,7 @@ end
 function UF.RefreshElements(unit, names, reason, keepSpecs)
   if type(names) ~= "table" then return false end
   if #names == 0 then return nil end
+  if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   if InCombat() then return QueueDeferredElementRefresh(unit, names, reason) end
   local units = unit and UF.UnitsForConfigKey and UF.UnitsForConfigKey(unit)
   if unit and not units then return nil end

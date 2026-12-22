@@ -1518,7 +1518,8 @@ local function FlushLateAnchorReanchor(_, _, forcePosition)
     if Factory.ForceReanchor() == false then success = false end
     local applyElements = UF.ApplyElementsToFrame
     local config = UF.Config
-    if config then
+    -- Frames of a stopped system stay detached: an element apply would register their events again.
+    if config and not MSUF.Lifecycle.SystemOff("unitframes") then
       UF.ForEachFrame(function(frame)
         local spec = frame and config.GetSpec(frame.MSUFUnitKey)
         if spec then

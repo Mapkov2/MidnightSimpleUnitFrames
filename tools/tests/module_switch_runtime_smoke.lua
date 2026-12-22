@@ -363,7 +363,25 @@ do
     -- Turning Unit Frames off for the session must keep the saved boss and arena castbar preferences.
     local savedBoss, savedBossOn = env.MSUF_DB.general.bossCastbarBackend, env.MSUF_DB.general.enableBossCastbar
     local savedArena, savedArenaOn = env.MSUF_DB.general.arenaCastbarBackend, env.MSUF_DB.general.enableArenaCastbar
+    -- Group Frames still run here. The first zoning is queued before the stop and flushes after it.
+    local function StoppedFramesListen(when)
+        Settle()
+        local listening = {}
+        for unit, frame in pairs(UF.frames) do
+            local n = CountFrames(frame.events)
+            if n > 0 then listening[#listening + 1] = unit .. " " .. n end
+        end
+        table.sort(listening)
+        Check(#listening == 0, when .. " registered events on stopped unit frame(s): " .. table.concat(listening, ", "))
+    end
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
     Check(Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+    StoppedFramesListen("a zoning queued before the stop")
+    world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    StoppedFramesListen("zoning")
+    UF.RefreshVisuals("player")
+    StoppedFramesListen("a menu refresh")
+    Check(GF.headers.party:IsShown(), "stopping Unit Frames hid the running party header")
     GF.RefreshFonts()
     Check(GF.ShowAdditionalGroupPreview("party", 5) == true, "the extras' Edit Mode samples did not show before the stop")
     QueueRestrictedRead(world)
