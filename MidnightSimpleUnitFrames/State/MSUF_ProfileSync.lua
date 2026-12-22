@@ -56,6 +56,8 @@ local function BarsOwner(key)
     return roots.bars
 end
 function Sync.Owner(path)
+    -- A status preview belongs only to the open menu, including during a full sync.
+    if path[2] == "stateIconsTestMode" and (path[1] == "general" or roots[path[1]] == "unitframes") then return end
     if Fields.ExternalOwner then local owner=Fields.ExternalOwner(path)
         if owner then return owner end end
     if path[1]=="bars" then return BarsOwner(path[2]) end

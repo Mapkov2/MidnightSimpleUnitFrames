@@ -323,48 +323,21 @@ local function IsGFDualMenuPreviewKey(key)
     return IsGFBarMenuPreviewKey(key) or IsGFSectionMenuPreviewKey(key)
 end
 
--- Status test mode is a temporary visual aid from the menu. Clear it when Menu2 closes so
--- runtime frames do not keep fake dead/ghost/AFK indicators after the preview is gone.
+MSUF.Lifecycle.AddLogoutHeal(function() MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB) end)
 local function ResetStatusIndicatorTestModeOnMenuExit()
-    local db = M.EnsureDB()
-    if type(db) ~= "table" then return false end
-    local changed = false
-    local generalChanged = false
-    db.general = (type(db.general) == "table") and db.general or {}
-    if db.general.stateIconsTestMode == true then
-        db.general.stateIconsTestMode = false
-        changed = true
-        generalChanged = true
-    end
     local unitsToApply = {}
-    local seenUnits = {}
-    local unitPages = M.UnitPage and M.UnitPage.UNIT_PAGES
-    if type(unitPages) == "table" then
-        for _, page in pairs(unitPages) do
-            local unit = page and page.unit
-            if unit == "tot" then unit = "targettarget" end
-            if unit and not seenUnits[unit] then
-                seenUnits[unit] = true
-                local unitConf = db[unit]
-                if type(unitConf) == "table" and unitConf.stateIconsTestMode == true then
-                    unitConf.stateIconsTestMode = false
-                    changed = true
-                    unitsToApply[#unitsToApply + 1] = unit
-                elseif generalChanged then
-                    unitsToApply[#unitsToApply + 1] = unit
-                end
-            end
-        end
-    end
-    if not changed then return false end
+    if not MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB, unitsToApply) then return false end
     -- The combat edge refuses menu requests, but the frames still take their own refresh until the lockdown.
     local combat = M.IsConfigCombatLocked()
     for i = 1, #unitsToApply do
-        local unit, reason = unitsToApply[i], "MSUF2_STATUS_TEST_MENU_EXIT"
-        if combat then
-            MSUF.UF.RefreshStatusIndicators(unit, reason)
-        else
-            M.RequestUnitDomains(unit, reason, { preview = false })
+        local unit = unitsToApply[i]
+        if MSUF.Client.SupportsUnit(unit) then
+            local reason = "MSUF2_STATUS_TEST_MENU_EXIT"
+            if combat then
+                MSUF.UF.RefreshStatusIndicators(unit, reason)
+            else
+                M.RequestUnitDomains(unit, reason, { preview = false })
+            end
         end
     end
     return true

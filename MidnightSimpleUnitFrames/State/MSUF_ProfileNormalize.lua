@@ -122,6 +122,27 @@ local function MSUF_ProfileIO_NormalizeImportedFontSizes(profile)
 end
 
 local MSUF_PROFILEIO_UNIT_KEYS = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
+
+-- Only menu close needs the affected units for repainting. Copies and outgoing profiles stay detached.
+local function ClearStatusTest(profile, unitsToApply)
+    if type(profile) ~= "table" then return false end
+    local general = profile.general
+    local shared = type(general) == "table" and general.stateIconsTestMode == true
+    if shared then general.stateIconsTestMode = false end
+    local changed = shared
+    for i = 1, #MSUF_PROFILEIO_UNIT_KEYS do
+        local unit = MSUF_PROFILEIO_UNIT_KEYS[i]
+        local conf = profile[unit]
+        local active = type(conf) == "table" and conf.stateIconsTestMode == true
+        if active then
+            conf.stateIconsTestMode = false
+            changed = true
+        end
+        if unitsToApply and (shared or active) then unitsToApply[#unitsToApply + 1] = unit end
+    end
+    return changed
+end
+
 --- Arena slot ledgers: arena1..3 stay literal on every flavor (pinned by
 --- tools/arena_unit_scope_smoke.lua) and arena4..N follow the client fact
 --- published by Game/Shared/Initialize.lua (5 on TBC/Mists, 3 on Mainline,
@@ -1599,6 +1620,7 @@ MSUF.ProfileNormalize = {
     MigrateSuiteCastbarArtwork = MigrateSuiteCastbarArtwork,
     CURRENT_PROFILE_SCHEMA = MSUF_PROFILEIO_CURRENT_PROFILE_SCHEMA,
     UNIT_KEYS = MSUF_PROFILEIO_UNIT_KEYS,
+    ClearStatusTest = ClearStatusTest,
     DeepCopy = MSUF_DeepCopy,
     EnsureProfileMenuDefaults = MSUF_ProfileIO_EnsureProfileMenuDefaults,
     NormalizeImportedFontSizes = MSUF_ProfileIO_NormalizeImportedFontSizes,

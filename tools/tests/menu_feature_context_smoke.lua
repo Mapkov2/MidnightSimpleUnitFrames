@@ -126,14 +126,60 @@ Settle()
 oldApply = Control("profiles", "review.apply")
 local previousName = mw.env.MSUF_ActiveProfile
 mw.env.MSUF_GlobalDB.profiles["Review other profile"] = assert(core.ProfileFields.CopySnapshot(M.EnsureDB()))
+-- A running status icon test ends with the profile it was started in and never reaches a synced one.
+local account = mw.env.MSUF_GlobalDB
+account.global.profileSyncGroups = { { name = "Frames", modules = { unitframes = true }, exclude = {},
+    members = { [previousName] = true, ["Review other profile"] = true } } }
+core.ProfileSync.Activate(true)
+M.EnsureDB().player.stateIconsTestMode = true
+-- Removing a sync group flushes pending edits before there is a profile switch.
+do
+    local source, other = M.EnsureDB(), account.profiles["Review other profile"]
+    local groups = core.ProfileSync.GetGroups()
+    source.general.stateIconsTestMode = true
+    source.player.width = source.player.width + 3
+    Check(core.ProfileSync.Replace({}), "could not remove the sync group")
+    Check(source.player.stateIconsTestMode and source.general.stateIconsTestMode, "unsync stopped the active preview")
+    Check(other.player.width == source.player.width, "unsync dropped a pending width change")
+    Check(other.player.stateIconsTestMode ~= true and other.general.stateIconsTestMode ~= true, "unsync copied a status preview")
+    Check(core.ProfileSync.Replace(groups), "could not restore the sync group")
+    Check(core.ProfileSync.Flush(true), "full sync failed")
+    Check(other.player.stateIconsTestMode ~= true and other.general.stateIconsTestMode ~= true, "full sync copied a status preview")
+    Check(source.player.stateIconsTestMode and source.general.stateIconsTestMode, "full sync stopped the active preview")
+end
 Control("profiles", "active.profile.select")._msuf2OnValueChanged("Review other profile")
 Settle()
 Check(mw.env.MSUF_ActiveProfile == "Review other profile", "active-profile picker did not switch its target")
+Check(account.profiles[previousName].player.stateIconsTestMode ~= true, "the status icon test stayed on in the profile left")
+Check(M.EnsureDB().player.stateIconsTestMode ~= true, "the status icon test reached the synced profile")
+account.global.profileSyncGroups = nil
+core.ProfileSync.Activate(true)
 Check(not M.ProfileWorkbenchUI.HasReview(), "profile switch retained old import review")
 oldApply:Click()
 Check(commits == 1, "review applied to a different active profile")
 Control("profiles", "active.profile.select")._msuf2OnValueChanged(previousName)
 Settle()
+-- Copy current takes its snapshot before it changes the active profile.
+do
+    local source = M.EnsureDB()
+    source.general.stateIconsTestMode, source.player.stateIconsTestMode = true, true
+    Check(core.PublicGlobals.MSUF_CopyProfile(previousName, "Stored copy"), "copy without switching failed")
+    Check(source.general.stateIconsTestMode and source.player.stateIconsTestMode, "copying stopped the active preview")
+    local stored = account.profiles["Stored copy"]
+    Check(stored.general.stateIconsTestMode ~= true and stored.player.stateIconsTestMode ~= true, "stored copy kept a status preview")
+    local inputName = Control("profiles", "draft.create.copy.name")
+    inputName:SetText("Menu copy")
+    menuWorld.FireScript(inputName, "OnTextChanged", true)
+    Settle()
+    Control("profiles", "profile.copy.current"):Click()
+    Settle()
+    Check(mw.env.MSUF_ActiveProfile == "Menu copy", "copy current did not switch profiles")
+    local copy = M.EnsureDB()
+    Check(copy.general.stateIconsTestMode ~= true and copy.player.stateIconsTestMode ~= true, "copy current activated a status preview")
+    Check(copy.player.width == source.player.width, "copy lost the ordinary unit setting")
+    Control("profiles", "active.profile.select")._msuf2OnValueChanged(previousName)
+    Settle()
+end
 core.ProfileWorkbench.CommitReview, core.ProfileWorkbench.ReviewImport = commitReview, oldReview
 local opened = M.Search._CoreAPI.OpenSearchTarget("profile_tools", "Review accessibility changes", nil, nil, nil, {
     controlId = "menu2.profile.tools.profiles.accessibility.review", sectionId = "workbench_accessibility" })
@@ -159,7 +205,13 @@ Check(externalCalls == 1, "ordinary external settings entry lost its owner route
 external.OpenSettings, cfg.externalPublicElement = oldOpenSettings, oldExternal
 local called = false
 M.RegisterSearchTargetResolver("closed-test", function() called = true end)
+local closing = M.EnsureDB()
+closing.general.stateIconsTestMode, closing.target.stateIconsTestMode = true, true
 M.frame:Hide()
+Check(closing.general.stateIconsTestMode == false and closing.target.stateIconsTestMode == false, "menu exit kept a status preview")
 Check(not M.Search._CoreAPI.OpenSearchTarget("profiles", "Profile"), "closed menu unexpectedly navigated")
 Check(not called, "closed menu resolver changed selection")
+M.EnsureDB().player.stateIconsTestMode = true
+mw.world:FireEvent("PLAYER_LOGOUT")
+Check(account.profiles[previousName].player.stateIconsTestMode ~= true, "a reload saved the running status icon test")
 print("menu_feature_context_smoke: " .. flavor .. " passed " .. checks .. " checks")
