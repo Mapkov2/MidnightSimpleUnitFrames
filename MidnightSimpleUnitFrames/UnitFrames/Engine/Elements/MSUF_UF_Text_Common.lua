@@ -4,9 +4,13 @@ local C = MSUF.UFBarTextCommon
 if not C then return end
 local IsArenaOpponentUnit = C.IsArenaOpponentUnit
 
+-- While the client hides the class of one of these units, its class colour comes back marked (SECRET_NATIVE_CLASS_COLOR) and
+-- not as the fallback blue. The targets of party and raid members are on the bars of MSUF_GroupFrames_Additional.lua.
+local SECRET_CLASS_UNITS = { target = true, targettarget = true, focustarget = true, pettarget = true, playertarget = true }
+for i = 1, 4 do SECRET_CLASS_UNITS["party" .. i .. "target"] = true end
+for i = 1, 40 do SECRET_CLASS_UNITS["raid" .. i .. "target"] = true end
 local function SecretClassColorAllowed(unit)
-  return unit == "target" or unit == "targettarget" or unit == "focustarget" or unit == "pettarget"
-    or IsArenaOpponentUnit(unit)
+  return SECRET_CLASS_UNITS[unit] or IsArenaOpponentUnit(unit)
 end
 
 

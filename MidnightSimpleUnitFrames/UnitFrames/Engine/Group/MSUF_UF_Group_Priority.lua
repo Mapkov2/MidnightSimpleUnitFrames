@@ -72,10 +72,11 @@ local function PriorityConf()
 end
 
 -- The roster Priority Frames read. A small raid on the Party layout still has
--- raidN tokens; its party1-4 tokens cover only the player's own subgroup.
+-- raidN tokens; its party1-4 tokens cover only the player's own subgroup. An
+-- arena team is a party here although IsInRaid() is true.
 local function CurrentGroupType()
   local kind = GF.GetLiveGroupKind() or nil
-  if kind == "party" and not (IsInRaid and IsInRaid()) then return "party" end
+  if kind == "party" and not GF.IsSmallRaidPartyContext() then return "party" end
   if kind == "raid" or kind == "mythicraid" then return "raid" end
   if IsInRaid and IsInRaid() then return "raid" end
   if IsInGroup and IsInGroup() then return "party" end
