@@ -113,6 +113,7 @@ do
     P.SetCurrentSpellAura("party", aura, other)
     ui:SelectPart("Spell indicators")
     ui:RefreshSelection()
+    M.RunEntryRefreshers(M.cache.gf_editor, { force = true })
     settle()
     local box = ui.groupBox
     local sample = box._handles.si
