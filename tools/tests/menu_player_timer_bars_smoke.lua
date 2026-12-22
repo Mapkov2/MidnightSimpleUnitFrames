@@ -386,6 +386,48 @@ for _, rec in ipairs(api.GetSearchRecords()) do
         end
     end
 end
+-- With the Utility cooldown viewer anchor active (Mainline), Reset position on the Player castbar writes 0/0
+-- instead of the attached factory offsets while preserving the anchor switch and attached-mode factory defaults.
+do
+    local ui = assert(M.EditorPilot.Open("player", "Castbar"))
+    Settle()
+    local box = assert(ui.unitBox)
+    local strip = assert(box._msuf2SelectionBar)
+    local g = M.EnsureDB().general
+    local factory = assert(M.UnitSectionsShared.FactoryProfile(), "no factory profile")
+    local origUtil, origDetached = g.castbarPlayerAnchorToUtility, g.castbarPlayerDetached
+    local origX, origY = g.castbarPlayerOffsetX, g.castbarPlayerOffsetY
+    local origIconX, origIconY = g.castbarPlayerIconOffsetX, g.castbarPlayerIconOffsetY
+    g.castbarPlayerDetached = nil
+    g.castbarPlayerAnchorToUtility = true
+    g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 17, -23
+    box:RequestRefresh("SMOKE_CASTBAR_UTILITY_RESET")
+    Settle()
+    Check(box.handleCastbar:IsShown() and M.PreviewSelectionBar.SelectHandle(box, box.handleCastbar),
+        "Player castbar handle could not be selected")
+    Settle()
+    local main = mw.core.Client.Family == "Mainline"
+    local wantX = main and 0 or (factory.general.castbarPlayerOffsetX or 0)
+    local wantY = main and 0 or (factory.general.castbarPlayerOffsetY or 0)
+    strip.resetButton:Click()
+    Settle()
+    Check(g.castbarPlayerAnchorToUtility == true and g.castbarPlayerOffsetX == wantX and g.castbarPlayerOffsetY == wantY,
+        "Utility-anchored castbar Reset wrote " .. tostring(g.castbarPlayerOffsetX) .. "/" .. tostring(g.castbarPlayerOffsetY)
+        .. ", expected " .. tostring(wantX) .. "/" .. tostring(wantY))
+    -- Attached mode still resets to the factory profile's attached offsets.
+    g.castbarPlayerAnchorToUtility = nil
+    g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 17, -23
+    box:RequestRefresh("SMOKE_CASTBAR_ATTACHED_RESET")
+    Settle()
+    strip.resetButton:Click()
+    Settle()
+    Check(g.castbarPlayerOffsetX == (factory.general.castbarPlayerOffsetX or 0)
+        and g.castbarPlayerOffsetY == (factory.general.castbarPlayerOffsetY or 0),
+        "attached castbar Reset lost factory offsets: " .. tostring(g.castbarPlayerOffsetX) .. "/" .. tostring(g.castbarPlayerOffsetY))
+    g.castbarPlayerAnchorToUtility, g.castbarPlayerDetached = origUtil, origDetached
+    g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = origX, origY
+    g.castbarPlayerIconOffsetX, g.castbarPlayerIconOffsetY = origIconX, origIconY
+end
 local unexpected = {}
 for _, message in ipairs(errors) do
     -- The test world has no Blizzard aura container (health_change_menu_smoke.lua drops the same message).

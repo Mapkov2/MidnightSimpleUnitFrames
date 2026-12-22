@@ -679,9 +679,13 @@ function Preview.DefaultSelectionOffsets(_, handle)
     if not selectionDefaults then selectionDefaults = MSUF.MSUF_CreateFactoryDefaultProfile() or {} end
     local profile = selectionDefaults
     local fields, box = handle._fields or {}, handle._preview
-    local _, _, key = UnitDB(box and box.key)
+    local _, liveGeneral, key = UnitDB(box and box.key)
     local _, _, xKey, yKey = ReadHandleOffsets(handle)
     local _, _, fallbackX, fallbackY = ResolveHandleFields(box, fields)
+    if fields.castbar and key == "player" and MSUF.Client.Family == "Mainline"
+        and liveGeneral and liveGeneral.castbarPlayerAnchorToUtility == true then
+        return 0, 0
+    end
     local general = profile.general or {}
     local source = profile[key] or {}
     if fields.auraPreviewKind then
