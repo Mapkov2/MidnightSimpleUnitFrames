@@ -79,6 +79,7 @@ local function Budget(label, w, spell, unknown)
     env.GetReverseFillSafe, env.ApplyTexts = env.Utils.GetReverseFillSafe, env.Utils.CB_ApplyTexts
     env.Player = { PlayerCastbar_UpdateColorForInterruptible = Native }
     env.ArmFinish = Native
+    env.Fade = { IsFadingOut = function() return false end }
     local frame = env.Frames.player
     frame.statusBar, frame.timeText, frame.icon, frame.Show = {}, {}, { SetTexture = Native }, Native
     env.PaintGCDColor = Compile("PaintGCDColor", env)

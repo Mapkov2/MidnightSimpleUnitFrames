@@ -13,6 +13,7 @@ local Manager = Castbars.Manager
 local Player = Castbars.Player
 local PublicAPI = Castbars.PublicAPI
 local Rounded = Castbars.Rounded
+local Fade = Castbars.Style.Fade
 local Utils = Castbars.Utils
 local function RequireUtilsFunction(name)
     local provider = ns.Require(name, "Castbars/MSUF_CastbarGCD.lua", Utils)
@@ -555,6 +556,9 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
     if not runtime:ApplyTimer(statusBar, stable, reverseFill, false, true) then
         return
     end
+
+    -- Ends the last cast's fade-out here: later it would hide this bar and clear its texts.
+    if Fade.IsFadingOut(frame) then Fade.Cancel(frame) end
 
     frame._msufGCDActive = true
     frame.interrupted = nil

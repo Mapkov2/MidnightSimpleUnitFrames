@@ -434,6 +434,32 @@ Check(player.castText.text == liveText and exitMin == liveMin and exitMax == liv
 world.casting.player = nil
 world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Cast-Exit", 133, 101)
 world:Advance(.5)
+if world.core.Client.IsRetail then
+    -- A queued instant lands inside the last cast's fade-out: its GCD bar takes the shown bar over.
+    g.showGCDBar = true
+    applySettings()
+    local gcdDriver = assert(world:Named("MSUF_GCDBarDriver"))
+    for _, restricted in ipairs({ false, true }) do
+        world.secretCooldowns = restricted
+        Cast("Before-instant", "Recipient")
+        world:Advance(.5)
+        world.casting.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Before-instant", 133, 101)
+        world:Advance(.025)
+        Check(C.Style.Fade.IsFadingOut(player), "fade-to-GCD fixture is not fading")
+        world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+        world:Fire(gcdDriver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 1449)
+        local label = player.castText.text
+        world:Advance(1)
+        Check(player._msufGCDActive == true and player:IsShown() and player:GetAlpha() == 1,
+            "the last cast's fade-out hid a running GCD bar")
+        Check(label:find("1449", 1, true) and player.castText.text == label, "the last cast's fade-out cleared the GCD text")
+        world:Advance(1)
+        Check(not player:IsShown(), "the GCD bar outlived its GCD")
+    end
+    g.showGCDBar = false
+    applySettings()
+end
 local violations = stopWatch()
 Check(#violations == 0, table.concat(violations, "\n"))
 Check(#world.errors == 0, table.concat(world.errors, "\n"))
