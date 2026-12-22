@@ -124,6 +124,8 @@ function A3._RequestGroupKindNow(kind)
         gf.RefreshVisuals(kind, gf.DIRTY_AURAS)
         return true
     end
+    -- Group pets are no group frames: only RefreshVisuals would have told them.
+    gf.RequestAdditionalGroupsRefresh()
     return didWork
 end
 

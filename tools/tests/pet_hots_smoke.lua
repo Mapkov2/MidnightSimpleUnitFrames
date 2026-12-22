@@ -46,6 +46,58 @@ assert(aura.ResolveGroupPetHoTConfig(frame, "partypet1", true, size, limit, comp
 local raid = aura.ResolveGroupPetHoTConfig(frame, "raidpet15", false, size, limit, compiler.CompilePetHoTs)
 assert(raid ~= party)
 CheckLane(raid.lanes.petHoTs, "raidpet15", false)
+
+-- An aura style edit out of combat reaches the visible pet rows on the next frame, with one compile per edit and row.
+do
+    local env, GF, model = world.env, core.GF, aura.MenuModel
+    local createFrame, row, header = env.CreateFrame, nil, nil
+    env.CreateFrame = function(kind, name, parent, template, ...)
+        local made = createFrame(kind, name, parent, template, ...)
+        if template == "SecureGroupPetHeaderTemplate" and not row then
+            header, row = made, createFrame("Button", nil, made)
+            row.Health = createFrame("StatusBar", nil, row)
+            row.Name = row.Health:CreateFontString()
+            GF.AdditionalUnitOnLoad(row)
+            made:SetAttribute("child1", row)
+            row:SetAttribute("unit", "partypet1")
+        end
+        return made
+    end
+    env.IsInGroup = function() return true end
+    GF.EnsureDB()
+    local conf = GF.GetConf("party")
+    conf.enabled, conf.petsEnabled, conf.petsHoTsEnabled = true, true, true
+    GF.InvalidateConfCache()
+    local member = createFrame("Button", nil, env.UIParent)
+    member:SetSize(120, 40)
+    member._msufIsGroupFrame, member._msufGFKind, member._msufGFUnit = true, "party", "party1"
+    member.MSUFUnitKey, member.unit = "party1", "party1"
+    member.MSUFSpec = GF.CompileSpec("party", member, "party1")
+    GF.TrackFrame(member, "party1")
+    GF.RefreshAdditionalGroups()
+    world.widgets:RunTimers()
+    env.CreateFrame = createFrame
+    local compiles, compile = 0, compiler.CompilePetHoTs
+    compiler.CompilePetHoTs = function(...) compiles = compiles + 1 return compile(...) end
+    local first = assert(row and row._msufPetHoTConfig, "the visible pet row has no HoT lane")
+    for step, shape in ipairs({ "CIRCLE", "RECTANGLE" }) do
+        compiles = 0
+        model.WriteSharedAppearanceIconShape("buff", shape)
+        model.WriteSharedAppearanceValue("buff", "styleBorderEnabled", step == 1)
+        model.Apply("shared", "PET_HOTS_STYLE")
+        world.widgets:RunTimers()
+        local lane = row._msufPetHoTConfig.lanes.petHoTs
+        assert(lane.iconShape == shape and lane.iconStyle.borderEnabled == (step == 1),
+            "the visible pet row kept its old aura style: " .. tostring(lane.iconShape))
+        assert(row._msufPetHoTConfig ~= first and compiles == 1, "one edit compiled a pet row " .. compiles .. " times")
+        first = row._msufPetHoTConfig
+        GF.RefreshAdditionalGroups()
+        assert(row._msufPetHoTConfig == first and compiles == 1, "an unchanged pet row was compiled again")
+    end
+    compiler.CompilePetHoTs = compile
+    header:Hide()
+    row:SetAttribute("unit", nil)
+end
 -- Secure header children call the same binding when the unit attribute
 -- changes, including when a previously visible row is recycled.
 local host = world.env.CreateFrame("Frame")

@@ -556,15 +556,16 @@ end
 function A3.ResolveGroupPetHoTConfig(frame, unit, onlyMine, size, limit, compile)
     local cfg = frame._msufPetHoTConfig
     local visual = A3.GetNativeVisualSignature and A3.GetNativeVisualSignature()
+    local gen = A3._runtimeConfigGen
     if cfg and cfg.unit == unit and cfg.onlyMine == onlyMine and cfg.size == size and cfg.limit == limit
-        and cfg.visual == visual then
+        and cfg.visual == visual and cfg._msufA3ConfigGen == gen then
         return cfg
     end
     local auras = A3.EnsureDB()
     local lane = compile(unit, A3.BuildPetHoTEntry(onlyMine, size, limit, true), nil, auras)
     cfg = {
         unit = unit, enabled = true, lanes = { petHoTs = lane }, laneOrder = { "petHoTs" },
-        onlyMine = onlyMine, size = size, limit = limit, visual = visual,
+        onlyMine = onlyMine, size = size, limit = limit, visual = visual, _msufA3ConfigGen = gen,
     }
     frame._msufPetHoTConfig = cfg
     return cfg
