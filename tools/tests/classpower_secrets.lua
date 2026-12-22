@@ -304,9 +304,11 @@ end
 --- (`v or 0`, `if v then`) and any comparison of a secret field. `path` may
 --- also be a list of paths: one hook watches them all (debug.sethook keeps a
 --- single hook). Returns stop(): it removes the hook and returns the
---- violations as "file:line: text" strings.
+--- violations as "file:line: text" strings. With strict mode, secretCalls
+--- names APIs whose inline results have no local for the line hook to see.
 function Secrets.Watch(path, options)
     local strict = options and options.strict == true
+    local secretCalls = strict and options.secretCalls
     local watched = {}
     for _, file in ipairs(type(path) == "table" and path or { path }) do
         local key = ("@" .. file):gsub("\\", "/")
@@ -332,6 +334,14 @@ function Secrets.Watch(path, options)
         local function Record()
             seen[lineNumber] = true
             violations[#violations + 1] = ("%s:%d: %s"):format(entry.name, lineNumber, line:match("^%s*(.-)%s*$"))
+        end
+        if secretCalls then
+            for _, api in ipairs(secretCalls) do
+                for call in line:gmatch(Escape(api) .. "%s*%b()") do
+                    if not text then text, from = ExpressionText(lines, lineNumber) end
+                    if Misused(text, from, Escape(call), #call, locals, known, false, true) then return Record() end
+                end
+            end
         end
         for name, value in pairs(locals) do
             if kinds[value] then

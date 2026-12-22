@@ -62,7 +62,7 @@ local UnitHealth, UnitHealthMax, UnitClass, RAID_CLASS_COLORS
 local CreateFrame, GetPlayerFrame, ResolveTexture
 local tonumber, type, tostring, pairs = tonumber, type, tostring, pairs
 local math_floor, string_format = math.floor, string.format
-local IsSecretValue, UnitHealthPercentAPI, SCALE_100
+local IsSecretValue, UnitHealthPercentAPI, UnitHealthMissingAPI, SCALE_100
 local POWER_SHAPE_MEDIA = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\ClassPower\\"
 --- shape -> media art name; each art has a fill, a background and an edge image.
 local POWER_SHAPE_ART = { ROUND = "power_round", CRYSTAL = "power_crystal", ORB = "pip_circle" }
@@ -321,23 +321,30 @@ local function UpperMode(value, fallback)
     return upper
 end
 
+local function ClearUFTextCache(fs)
+    fs._aText, fs._aTextPlain, fs._aFmtP = nil, nil, nil
+end
+
 local function SetText(fs, text)
     if not fs then return end
     fs._msufPHPMode = nil
     if IsSecretValue(text) == true then
         fs._msufPHPText = nil
+        ClearUFTextCache(fs)
         fs:SetText(text)
         return
     end
     text = text or ""
     if fs._msufPHPText == text then return end
     fs._msufPHPText = text
+    ClearUFTextCache(fs)
     fs:SetText(text)
 end
 
 local function SetFormatted2(fs, mode, pattern, a, b, c)
     if fs._msufPHPMode == mode and fs._msufPHPA == a and fs._msufPHPB == b and fs._msufPHPC == c then return end
     fs._msufPHPText = nil
+    ClearUFTextCache(fs)
     fs._msufPHPMode, fs._msufPHPA, fs._msufPHPB, fs._msufPHPC, fs._msufPHPD = mode, a, b, c, nil
     if c ~= nil then fs:SetFormattedText(pattern, a, b, c)
     elseif b ~= nil then fs:SetFormattedText(pattern, a, b)
@@ -347,6 +354,7 @@ end
 local function SetFormatted5(fs, mode, a, b, c, d, e)
     if fs._msufPHPMode == mode and fs._msufPHPA == a and fs._msufPHPB == c and fs._msufPHPC == e and fs._msufPHPD == b then return end
     fs._msufPHPText = nil
+    ClearUFTextCache(fs)
     fs._msufPHPMode, fs._msufPHPA, fs._msufPHPB, fs._msufPHPC, fs._msufPHPD = mode, a, c, e, b
     fs:SetFormattedText("%s%s%s%s%s", a, b, c, d, e)
 end
@@ -972,6 +980,108 @@ local function ApplyColor(hp, maxHP, event)
     ApplyHealthStatusColor(bar, PHP.frame, "player", hp, maxHP, nil, event or "UNIT_HEALTH")
 end
 
+local function EnsureSecretSlots(compact, left, center, right, hideLeft, hideCenter, hideRight, delimiter)
+    local textAPI = MSUF.UFText
+    local addSlot = textAPI and textAPI.AddTextSlot
+    local trimSlots = textAPI and textAPI.TrimTextSlots
+    if not (addSlot and trimSlots and textAPI.UpdateTextSlotsSecret) then return false end
+    local sep = Delimiter(delimiter)
+    if PHP._scCompact == compact and PHP._scSep == sep
+        and PHP._scL == left and PHP._scC == center and PHP._scR == right
+        and PHP._scHL == hideLeft and PHP._scHC == hideCenter and PHP._scHR == hideRight then
+        return true
+    end
+    local slots = PHP._secretSlots
+    if not slots then
+        slots = {}
+        PHP._secretSlots = slots
+    end
+    local nextIndex, needsPercent, needsMissing = 1, false, false
+    local slotPct, slotMiss
+    if compact then
+        if center ~= "NONE" then
+            nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.center, center, sep, true, hideCenter, 0)
+            needsPercent, needsMissing = slotPct, slotMiss
+        end
+    else
+        if left ~= "NONE" then
+            nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.left, left, sep, true, hideLeft, 0)
+            needsPercent = needsPercent or slotPct
+            needsMissing = needsMissing or slotMiss
+        end
+        if center ~= "NONE" then
+            nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.center, center, sep, true, hideCenter, 0)
+            needsPercent = needsPercent or slotPct
+            needsMissing = needsMissing or slotMiss
+        end
+        if right ~= "NONE" then
+            nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.right, right, sep, true, hideRight, 0)
+            needsPercent = needsPercent or slotPct
+            needsMissing = needsMissing or slotMiss
+        end
+    end
+    trimSlots(slots, nextIndex)
+    PHP._secretSlotCount = nextIndex - 1
+    PHP._secretNeedsPercent = needsPercent
+    PHP._secretNeedsMissing = needsMissing
+    PHP._scCompact, PHP._scSep = compact, sep
+    PHP._scL, PHP._scC, PHP._scR = left, center, right
+    PHP._scHL, PHP._scHC, PHP._scHR = hideLeft, hideCenter, hideRight
+    return true
+end
+
+local function WriteSecretSlots(hp, maxHP, hpSecret, maxSecret, compact, left, center, right, hideLeft, hideCenter, hideRight, delimiter)
+    if not EnsureSecretSlots(compact, left, center, right, hideLeft, hideCenter, hideRight, delimiter) then
+        return false
+    end
+    if compact then
+        SetText(PHP.left, "")
+        SetText(PHP.right, "")
+        if center == "NONE" then SetText(PHP.center, "") return true end
+    else
+        if left == "NONE" then SetText(PHP.left, "") end
+        if center == "NONE" then SetText(PHP.center, "") end
+        if right == "NONE" then SetText(PHP.right, "") end
+    end
+    local count = PHP._secretSlotCount or 0
+    if count <= 0 then return true end
+    local slots = PHP._secretSlots
+    for i = 1, count do
+        local fs = slots[i].fs
+        if fs then fs._msufPHPText, fs._msufPHPMode = nil, nil end
+    end
+    local pct, pctSecret = nil, false
+    if PHP._secretNeedsPercent == true then
+        local plainPct, rawSecretPct = UnitPercent()
+        if IsSecretValue(rawSecretPct) == true then
+            pct, pctSecret = rawSecretPct, true
+        else
+            pct = plainPct
+        end
+    end
+    local rt = PHP._secretRT
+    if not rt then
+        rt = {}
+        PHP._secretRT = rt
+    end
+    if PHP._secretNeedsMissing == true and UnitHealthMissingAPI then
+        local missing = UnitHealthMissingAPI("player", true)
+        if IsSecretValue(missing) == true then
+            rt.healthMissing = missing
+        elseif missing ~= nil and (tonumber(missing) or 0) > 0 then
+            rt.healthMissing = missing
+        else
+            rt.healthMissing = nil
+        end
+    end
+    MSUF.UFText.UpdateTextSlotsSecret(
+        slots, count, hp, maxHP, "player", UnitPercent, PHP._secretNeedsPercent == true, rt,
+        pct, true, hpSecret, maxSecret, pctSecret
+    )
+    rt.healthMissing = nil
+    return true
+end
+
 local function UpdateText(hp, maxHP, event)
     if not PHP.left then return end
     if event == "UNIT_HEALTH" and PlayerTextFollows() then return end
@@ -1025,14 +1135,19 @@ local function UpdateText(hp, maxHP, event)
         if compactMode == "NONE" then
             SetText(PHP.center, "")
         elseif hpSecret or maxSecret then
-            local pct, secretPct = UnitPercent()
-            SetPercentText(PHP.center, pct, secretPct, compactHide)
+            if not WriteSecretSlots(hp, maxHP, hpSecret, maxSecret, true, "NONE", compactMode, "NONE", false, compactHide, false, delimiter) then
+                local pct, secretPct = UnitPercent()
+                SetPercentText(PHP.center, pct, secretPct, compactHide)
+            end
         else
             WriteModeText(PHP.center, compactMode, hp, maxHP, delimiter, compactHide)
         end
         return
     end
     if hpSecret or maxSecret then
+        if WriteSecretSlots(hp, maxHP, hpSecret, maxSecret, false, left, center, right, hideLeft, hideCenter, hideRight, delimiter) then
+            return
+        end
         local pct, secretPct = UnitPercent()
         if left:find("PERCENT", 1, true) then
             SetPercentText(PHP.left, pct, secretPct, hideLeft)
@@ -1115,6 +1230,7 @@ end
     math_floor, string_format = E.math_floor or math_floor, E.string_format or string_format
     IsSecretValue = issecretvalue
     UnitHealthPercentAPI = E.UnitHealthPercent or UnitHealthPercent
+    UnitHealthMissingAPI = E.UnitHealthMissing or UnitHealthMissing
     SCALE_100 = CurveConstants and CurveConstants.ScaleTo100
     return {
         PHP = PHP,

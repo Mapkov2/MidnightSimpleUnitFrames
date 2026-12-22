@@ -16,7 +16,7 @@ local function Shown(value)
     if Secrets.IsSecret(value) then return printed[value] end
     return value
 end
-local MAXIMUM, health, absorb, secretMaximum = 100000, 60000, 0, false
+local MAXIMUM, health, absorb, secretMaximum, secretHealth = 100000, 60000, 0, false, true
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     MenuWorld.InstallNativeUnitInputs(h.world)
     local env = h.env
@@ -32,10 +32,10 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = Abbreviate, Abbreviate, Abbreviate
     env.issecretvalue, env.type, env.tonumber = Secrets.IsSecret, type, tonumber
-    env.UnitHealth = function() return Secret("number", health) end
+    env.UnitHealth = function() return secretHealth and Secret("number", health) or health end
     env.UnitHealthMax = function() return secretMaximum and Secret("number", MAXIMUM) or MAXIMUM end
-    env.UnitHealthMissing = function() return Secret("number", MAXIMUM - health) end
-    env.UnitHealthPercent = function() return Secret("number", health / MAXIMUM * 100) end
+    env.UnitHealthMissing = function() return secretHealth and Secret("number", MAXIMUM - health) or (MAXIMUM - health) end
+    env.UnitHealthPercent = function() return secretHealth and Secret("number", health / MAXIMUM * 100) or (health / MAXIMUM * 100) end
     env.UnitGetTotalAbsorbs = function() return absorb end
 end })
 local db = h.UF.Config.GetDB()
@@ -112,6 +112,75 @@ db.player.textRight, absorb = mode, 0
 h.UF.Config.Refresh()
 assert(h.UF.Apply("player"))
 Drain()
+
+-- Own-text modes with secret health (and both plain/secret maximums), compact orb, reversal and plain/secret cache sync.
+local phpPath = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_PlayerHP.lua"
+local stopSecretWatch = Secrets.Watch(phpPath, { strict = true, secretCalls = { "UnitHealthMissingAPI" } })
+bars.playerHPBarUsePlayerText = false
+bars.playerHPBarTextLeft = "NONE"
+bars.playerHPBarTextCenter = "NONE"
+bars.playerHPBarTextSeparator = "/"
+bars.playerHPBarTextReverse = false
+bars.playerHPBarShape = "BAR"
+health = 70000
+for _, isSecret in ipairs({ false, true }) do
+    secretMaximum = isSecret
+    local expected = {
+        CURRENT = "70000",
+        MAX = "100000",
+        DEFICIT = "-30000",
+        CURMAX = "70000 / 100000",
+        CURPERCENT = "70000 / 70%",
+        CURMAXPERCENT = "70000 / 100000 / 70%",
+        PERCENT = "70%",
+    }
+    for modeName, want in pairs(expected) do
+        bars.playerHPBarTextRight = modeName
+        Apply()
+        local got = Text(PHP.right)
+        assert(got == want, "own text " .. modeName .. " (secretMax=" .. tostring(isSecret) .. "): expected '" .. want .. "', got '" .. got .. "'")
+    end
+end
+-- Reversed slots swap left/right and reverse paired modes; hide-symbol follows the slot.
+bars.playerHPBarTextLeft = "CURRENT"
+bars.playerHPBarTextRight = "CURPERCENT"
+bars.playerHPBarTextRightHidePercentSymbol = true
+bars.playerHPBarTextReverse = true
+secretMaximum = true
+Apply()
+assert(Text(PHP.left) == "70 / 70000", "reversed left expected '70 / 70000', got '" .. Text(PHP.left) .. "'")
+assert(Text(PHP.right) == "70000", "reversed right expected '70000', got '" .. Text(PHP.right) .. "'")
+bars.playerHPBarTextReverse = false
+bars.playerHPBarTextRightHidePercentSymbol = nil
+-- Compact orb selects center/right/left and formats values natively.
+bars.playerHPBarShape = "ORB"
+bars.playerHPBarTextLeft = "NONE"
+bars.playerHPBarTextCenter = "NONE"
+bars.playerHPBarTextRight = "CURMAX"
+Apply()
+assert(Text(PHP.center) == "70000 / 100000", "orb compact CURMAX expected '70000 / 100000', got '" .. Text(PHP.center) .. "'")
+bars.playerHPBarTextRight = "DEFICIT"
+Apply()
+assert(Text(PHP.center) == "-30000", "orb compact DEFICIT expected '-30000', got '" .. Text(PHP.center) .. "'")
+-- Plain -> secret -> plain transition keeps both caches coherent.
+bars.playerHPBarShape = "BAR"
+bars.playerHPBarTextRight = "CURRENT"
+secretHealth, secretMaximum = false, false
+health = 70000
+Apply()
+local plain70 = Text(PHP.right)
+assert(plain70 == "70K" or plain70 == "70000", "plain start expected formatted 70000, got '" .. plain70 .. "'")
+secretHealth = true
+health = 55000
+Fire("UNIT_HEALTH")
+assert(Text(PHP.right) == "55000", "secret middle expected '55000', got '" .. Text(PHP.right) .. "'")
+secretHealth = false
+health = 70000
+Fire("UNIT_HEALTH")
+assert(Text(PHP.right) == plain70, "plain return expected '" .. plain70 .. "', got '" .. Text(PHP.right) .. "'")
+secretHealth = true
+local secretViolations = stopSecretWatch()
+assert(#secretViolations == 0, table.concat(secretViolations, "\n"))
 
 -- Neither the bar's own text nor a hidden bar takes the player text.
 bars.playerHPBarUsePlayerText, bars.playerHPBarTextRight = false, "NONE"
