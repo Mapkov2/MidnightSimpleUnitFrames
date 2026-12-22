@@ -291,8 +291,9 @@ local function SetModernPowerBorderSuppressed(f, suppressed)
     or tonumber(power and power.borderThickness)
     or tonumber(bar._msufPowerBorderThickness)
     or 0
+  -- A bar that waits for its resource hides the border by alpha only: nothing shows it again when the resource returns.
   local shown = bar._msufPowerShapeActive ~= true
-    and bar._msufShown ~= false
+    and (bar._msufShown ~= false or f._msufPowerResourceMissing == true)
     and thickness > 0
     and (not power or (power.enabled == true and (detachedOutline ~= nil or power.borderEnabled == true)))
   if host then

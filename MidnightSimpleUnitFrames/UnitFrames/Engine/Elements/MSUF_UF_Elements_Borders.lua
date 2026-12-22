@@ -949,7 +949,8 @@ local function SetBorder(frame, show, r, g, b, a)
     local edge = frame.MSUFBorderEdges[EDGE_KEYS[i]]
     if edge then
       if pieces then
-        edge:Hide()
+        -- After a raw Hide the edge would still count as shown, and SetShown would never bring the plain outline back.
+        if edge._msufShown ~= false then SetShown(edge, false) end
       else
         if colorChanged then
           if texture and stretchedTexture then

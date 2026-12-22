@@ -281,8 +281,22 @@ local function ReadHealthMax(frame, unit, refresh)
   return maxHP, secret
 end
 
+local function SetBarRange(bar, maxValue, maxSecret)
+  if not bar then return end
+  if maxSecret then
+    bar._msufMaxPlain = nil
+  else
+    maxValue = maxValue or 1
+    bar._msufMax, bar._msufMaxPlain = maxValue, true
+  end
+  bar:SetMinMaxValues(0, maxValue)
+  bar._msufMaxReady = true
+  -- The client clamps a drawn value to the new range; 0 fits every range.
+  if bar._msufValue ~= 0 then bar._msufValuePlain = nil end
+end
+
 -- Flags belong to the exact local samples. Reclassify any newly read field.
-local function ShowValue(bar, maxValue, value, forceMax, maxSecret, valueSecret)
+local function ShowValue(bar, maxValue, value, maxSecret, valueSecret)
   if not bar then return end
   if valueSecret == nil then valueSecret = issecretvalue(value) == true end
   if not valueSecret then
@@ -298,34 +312,13 @@ local function ShowValue(bar, maxValue, value, forceMax, maxSecret, valueSecret)
     end
   end
 
-  local maxReady = bar._msufMaxReady == true
-  local needMax = forceMax == true or not maxReady
   if maxSecret == nil then maxSecret = issecretvalue(maxValue) == true end
-  if maxSecret or maxValue ~= nil then -- not IsNil(maxValue)
-    -- UNIT_MAXHEALTH and initial seeding own the native maximum. Secret max
-    -- values may be forwarded but never compared, so ordinary health ticks
-    -- retain the already-seeded StatusBar range without repeating the setter.
-    if (maxSecret and needMax)
-      or (not maxSecret and (needMax or bar._msufMaxPlain ~= true or bar._msufMax ~= maxValue)) then
-      bar:SetMinMaxValues(0, maxValue)
-      if maxSecret then
-        bar._msufMax = nil
-        bar._msufMaxPlain = nil
-      else
-        bar._msufMax = maxValue
-        bar._msufMaxPlain = true
-      end
-      bar._msufMaxReady = true
-      bar._msufValue = nil
-      bar._msufValuePlain = nil
-    end
-  elseif needMax then
-    bar:SetMinMaxValues(0, 1)
-    bar._msufMax = 1
-    bar._msufMaxPlain = true
-    bar._msufMaxReady = true
-    bar._msufValue = nil
-    bar._msufValuePlain = nil
+  -- UNIT_MAXHEALTH and initial seeding own the native maximum. Secret max
+  -- values may be forwarded but never compared, so ordinary health ticks
+  -- retain the already-seeded StatusBar range without repeating the setter.
+  if bar._msufMaxReady ~= true
+    or (not maxSecret and maxValue ~= nil and (bar._msufMaxPlain ~= true or bar._msufMax ~= maxValue)) then
+    SetBarRange(bar, maxValue, maxSecret)
   end
 
   if valueSecret or bar._msufValuePlain ~= true or bar._msufValue ~= value then
@@ -902,18 +895,18 @@ local function FlushFlatPrediction(frame, mask)
     if doHeal then
       local incoming = ReadIncomingHeals(frame, unit)
       frame._msufPredictionIncoming = incoming
-      ShowValue(frame.incomingHealBar, maxHP, incoming, false, maxSecret)
+      ShowValue(frame.incomingHealBar, maxHP, incoming, maxSecret)
     end
     if doAbsorb then
       local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
       local absorb = readAbsorb(frame, unit)
       frame._msufPredictionAbsorb = absorb
-      ShowValue(frame.absorbBar, maxHP, absorb, false, maxSecret)
+      ShowValue(frame.absorbBar, maxHP, absorb, maxSecret)
     end
     if doHealAbsorb then
       local healAbsorb = ReadHealAbsorbs(unit)
       frame._msufPredictionHealAbsorb = healAbsorb
-      ShowValue(frame.healAbsorbBar, maxHP, healAbsorb, false, maxSecret)
+      ShowValue(frame.healAbsorbBar, maxHP, healAbsorb, maxSecret)
     end
   end
   -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
@@ -1202,7 +1195,7 @@ local function UpdateMixedFollowHealthValue(frame, unit, cfg, seedHP, seedMaxHP)
   if bar._msufMaxReady ~= true and not maxSecret and maxHP == nil then
     maxHP, maxSecret = ReadHealthMax(frame, unit)
   end
-  ShowValue(bar, maxHP, absorb, false, maxSecret)
+  ShowValue(bar, maxHP, absorb, maxSecret)
   if frame._msufPredictionOverAbsorbOverlay == true
     or frame._msufPredictionFullHealthStripe == true then
     UpdateOverAbsorbGlow(frame, cfg, unit, seedHP, maxHP, absorb, true)
@@ -1518,6 +1511,13 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   -- Preserve the phase order and secret gates; see docs/uf-responsibility-notes.md.
   if forceMax == true then
     InvalidateHpGeometry(frame.hpBar or frame.Health)
+    -- A bar without an amount is only hidden below, so every bar takes the new maximum here. The glow reads the
+    -- cached one, which still belongs to the previous unit when the health element handed its reading over.
+    frame._msufPredictionHealthMax = nil
+    if not maxSecret and maxHP == nil then maxHP, maxSecret = ReadHealthMax(frame, unit, true) end
+    SetBarRange(frame.incomingHealBar, maxHP, maxSecret)
+    SetBarRange(frame.absorbBar, maxHP, maxSecret)
+    SetBarRange(frame.healAbsorbBar, maxHP, maxSecret)
   end
   if refreshHeal then
     frame._msufPredictionIncoming = ReadIncomingHeals(frame, unit)
@@ -1552,11 +1552,10 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
 
   if showHeal and frame.incomingHealBar then
     local incoming = frame._msufPredictionIncoming
-    if (forceMax == true or frame.incomingHealBar._msufMaxReady ~= true)
-      and not maxSecret and maxHP == nil then
-      maxHP, maxSecret = ReadHealthMax(frame, unit, forceMax)
+    if frame.incomingHealBar._msufMaxReady ~= true and not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit)
     end
-    ShowValue(frame.incomingHealBar, maxHP, incoming, forceMax, maxSecret)
+    ShowValue(frame.incomingHealBar, maxHP, incoming, maxSecret)
     absorbSecret = nil
   end
 
@@ -1573,13 +1572,12 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
         frame._msufPredictionAbsorbHeight, frame._msufPredictionAbsorbOffsetY, forceMax ~= true)
       absorbSecret = nil
     end
-    if (forceMax == true or frame.absorbBar._msufMaxReady ~= true)
-      and not maxSecret and maxHP == nil then
-      maxHP, maxSecret = ReadHealthMax(frame, unit, forceMax)
+    if frame.absorbBar._msufMaxReady ~= true and not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit)
       absorbSecret = nil
     end
     if absorbSecret == nil then absorb = frame._msufPredictionAbsorb end
-    ShowValue(frame.absorbBar, maxHP, absorb, forceMax, maxSecret, absorbSecret)
+    ShowValue(frame.absorbBar, maxHP, absorb, maxSecret, absorbSecret)
     if frame._msufPredictionOverAbsorbOverlay == true
       or frame._msufPredictionFullHealthStripe == true then
       -- This settles the glow from fresh inputs: a deferred health tick is done.
@@ -1615,11 +1613,10 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
         frame._msufPredictionHealAbsorbMode,
         frame._msufPredictionHealAbsorbHeight, frame._msufPredictionHealAbsorbOffsetY)
     end
-    if (forceMax == true or frame.healAbsorbBar._msufMaxReady ~= true)
-      and not maxSecret and maxHP == nil then
-      maxHP, maxSecret = ReadHealthMax(frame, unit, forceMax)
+    if frame.healAbsorbBar._msufMaxReady ~= true and not maxSecret and maxHP == nil then
+      maxHP, maxSecret = ReadHealthMax(frame, unit)
     end
-    ShowValue(frame.healAbsorbBar, maxHP, frame._msufPredictionHealAbsorb, forceMax, maxSecret)
+    ShowValue(frame.healAbsorbBar, maxHP, frame._msufPredictionHealAbsorb, maxSecret)
   end
 end
 
@@ -1885,7 +1882,7 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
       -- A nested update can replace both the value and its classification.
       absorb, absorbSecret = frame._msufPredictionAbsorb, nil
     end
-    ShowValue(bar, maxHP, absorb, false, maxSecret, absorbSecret)
+    ShowValue(bar, maxHP, absorb, maxSecret, absorbSecret)
     if withGlow then
       -- SetValue can switch layouts. A mixed layout clamps the bar, but
       -- the glow still uses the entire shield, as in ApplyPredictionValues.
