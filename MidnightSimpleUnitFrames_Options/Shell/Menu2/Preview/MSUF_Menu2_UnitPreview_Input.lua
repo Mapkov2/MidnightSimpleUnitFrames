@@ -409,6 +409,7 @@ HandleDragUpdate = function(df, _, final)
         if stop then stop(h, "LeftButton") end
         return
     end
+    if h._msufAuraOnPortrait then return end
     local box = h._preview
     local cx, cy = GetCursorPosition()
     local scale = box._mockEffectiveScale or box._mockScale or 1

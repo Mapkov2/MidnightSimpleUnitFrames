@@ -417,4 +417,44 @@ do
     Flush()
     Select(unit, unit.handlePowerRight, 9, -6)
 end
+-- The portrait replaces the visual, while the independent lane keeps its own position.
+do
+    local item = layout.CustomContainer("player", 4, true)
+    item.enabled, item.playerDefensives, item.portraitIcon = true, true, true
+    item.placed.x, item.placed.y = -293, 11
+    player.portraitMode, item.spellIDs = "LEFT", "17"
+    core.UF.Config.Refresh()
+    local function RepaintAura()
+        M.ApplyService.RequestAuras("player", "MSUF2_PREVIEW")
+        M.ApplyService.Flush()
+        unit:RequestRefresh("OPTIONS_APPLY_DB_IMMEDIATE")
+        Flush()
+    end
+    RepaintAura()
+    local h = unit.handleAuraCustom4
+    local host = unit.mock._body._msufGFFrameAuraPreviewHosts.defensivePortrait
+    assert(h:IsShown() and host and h._msufAuraDragVisual == host, "portrait aura fixture")
+    assert(barAPI.SelectHandle(unit, h))
+    M.ClearHistory()
+    local steps = M.GetHistoryState().undoCount
+    local _, rel, _, x, y = host:GetPoint(1)
+    core.UFPreviewSelection.NudgeSelectedDelta(unit, 0, 1)
+    Flush()
+    assert(item.placed.x == -293 and item.placed.y == 11, "portrait nudge moved the standalone defensive lane")
+    assert(not unitBar.editX:IsEnabled() and not unitBar.editY:IsEnabled(), "portrait offers editing of unrelated offsets")
+    Enter(unitBar.editX, 15)
+    World.FireScript(unitBar.resetButton, "OnClick", "LeftButton")
+    Flush()
+    Drag(unit, h, 40, 26)
+    local _, target, _, ax, ay = host:GetPoint(1)
+    assert(rel == target and ax == x and ay == y, "drag displaced portrait aura")
+    assert(item.placed.x == -293 and item.placed.y == 11 and M.GetHistoryState().undoCount == steps, "portrait made a hidden edit")
+    item.portraitIcon = false
+    RepaintAura()
+    Select(unit, h, -293, 11)
+    assert(unitBar.editX:IsEnabled() and unitBar.editY:IsEnabled(), "standalone axes stayed locked")
+    core.UFPreviewSelection.NudgeSelectedDelta(unit, 1, 0)
+    Flush()
+    assert(item.placed.x == -292, "standalone lane lost movement")
+end
 print("PASS: " .. client .. " preview aura anchors, text slots, shared offsets and axis snapping")

@@ -206,6 +206,8 @@ function Auras.WriteOffsets(handle, x, y, reason)
     local unit = PreviewUnit(handle and handle._preview)
     if not (spec and model and unit) then return false end
     if spec.customIndex then
+        -- A portrait replacement has no independent coordinates.
+        if handle._msufAuraOnPortrait then return false end
         local item = CustomItem(model, unit, spec.customIndex, true)
         if not item then return false end
         item.placed = type(item.placed) == "table" and item.placed or {}
@@ -278,14 +280,9 @@ function Auras.DragOffsets(handle, x, y)
     local dy = RoundOffset((y - startY) * scale)
     handle._msufAuraDragX = x
     handle._msufAuraDragY = y
-    local portraitVisual = handle._msufAuraPortraitVisual
-    local visual = portraitVisual or handle._msufAuraDragVisual
-        or (box.auraPreviewVisuals and box.auraPreviewVisuals[kind])
-    local moved = false
-    if not portraitVisual then
-        moved = SetDragPoint(handle, "Handle", handle, dx, dy)
-        if not moved and (dx ~= 0 or dy ~= 0) then moved = MoveFrameBy(handle, dx, dy) end
-    end
+    local visual = handle._msufAuraDragVisual or (box.auraPreviewVisuals and box.auraPreviewVisuals[kind])
+    local moved = SetDragPoint(handle, "Handle", handle, dx, dy)
+    if not moved and (dx ~= 0 or dy ~= 0) then moved = MoveFrameBy(handle, dx, dy) end
     if visual then
         local ratio = visual:GetEffectiveScale() / box.mock:GetEffectiveScale()
         if not SetDragPoint(handle, "Visual", visual, dx / ratio, dy / ratio) and (dx ~= 0 or dy ~= 0) then

@@ -363,6 +363,7 @@ function BoxBuild.Selection(box, s)
             end,
             ReadSample = function(_, handle) return Preview.StatusSampleText(handle._key) end,
             CycleSample = function(_, handle) return Preview.CycleStatusSample(handle._key) end,
+            IsMovable = function(_, handle) return not handle._msufAuraOnPortrait end,
             ReadOffsets = Preview.ReadSelectionCoordinates,
             WriteOffsets = Preview.WriteSelectionCoordinates,
             ResetOffsets = Preview.ResetSelectionOffsets,

@@ -273,6 +273,7 @@ function Stage.RenderSceneHandles(st, Preview)
                 local portrait = auras.defensivePortrait
                 if not (portrait and portrait:IsShown()) then portrait = auras.targetDotPortrait end
                 if portrait and portrait:IsShown() then host = portrait end
+                handle._msufAuraOnPortrait = host ~= auras[key]
             end
             handle._msufAuraDragVisual = host
             if host and host:IsShown() then
