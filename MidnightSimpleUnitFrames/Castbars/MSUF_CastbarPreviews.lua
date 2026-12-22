@@ -504,24 +504,22 @@ local function FlushPoolPreviewsPending()
     end
 end
 
-local function InstallPoolPreviewEventDriver()
-    if Previews.BossPreviewEventDriver then return end
-    Previews.BossPreviewEventDriver = true
+local poolPreviewEvents = {
+    "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "ENCOUNTER_START", "ENCOUNTER_END",
+    "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
+}
 
-    local register = Require("MSUF_EventBus_Register", FILE)
-
-    local events = {
-        "INSTANCE_ENCOUNTER_ENGAGE_UNIT",
-        "ENCOUNTER_START",
-        "ENCOUNTER_END",
-        "PLAYER_ENTERING_WORLD",
-        "GROUP_ROSTER_UPDATE",
-    }
-    for index = 1, #events do
-        register(events[index], "MSUF_BOSS_PREVIEW", RefreshPoolPreviews)
+local function SetPoolPreviewEventDriver(enabled)
+    if (Previews.BossPreviewEventDriver == true) == enabled then return end
+    Previews.BossPreviewEventDriver = enabled
+    if not enabled then poolPreviewsPending = false end
+    -- The bus unregisters by event and key alone.
+    local bind = enabled and Require("MSUF_EventBus_Register", FILE) or Require("MSUF_EventBus_Unregister", FILE)
+    for index = 1, #poolPreviewEvents do
+        bind(poolPreviewEvents[index], "MSUF_BOSS_PREVIEW", RefreshPoolPreviews)
     end
-    register("PLAYER_REGEN_DISABLED", "MSUF_BOSS_PREVIEW_COMBAT_START", MarkPoolPreviewsPending)
-    register("PLAYER_REGEN_ENABLED", "MSUF_BOSS_PREVIEW_COMBAT_END", FlushPoolPreviewsPending)
+    bind("PLAYER_REGEN_DISABLED", "MSUF_BOSS_PREVIEW_COMBAT_START", MarkPoolPreviewsPending)
+    bind("PLAYER_REGEN_ENABLED", "MSUF_BOSS_PREVIEW_COMBAT_END", FlushPoolPreviewsPending)
 end
 
 --- Edit Mode drag handlers on every preview slot of one pool kind.
@@ -552,7 +550,9 @@ end
 
 local function UpdatePlayerCastbarPreview()
     local general = EnsureGeneralDB()
-    if not EditModeCastbarPreviewActive() or not general.castbarPlayerPreviewEnabled then
+    local enabled = EditModeCastbarPreviewActive() and general.castbarPlayerPreviewEnabled == true
+    SetPoolPreviewEventDriver(enabled)
+    if not enabled then
         for unit, config in pairs(PREVIEW_UNITS) do
             local frame = Frames.Get(unit .. "Preview")
             if frame then frame:Hide() end
@@ -640,8 +640,6 @@ Publish("MSUF_UpdatePlayerCastbarPreview", Previews.UpdatePlayerCastbarPreview)
 Previews.SetupBossCastbarPreviewEditMode = SetupBossCastbarPreviewEditMode
 Previews.SetupArenaCastbarPreviewEditMode = SetupArenaCastbarPreviewEditMode
 
-InstallPoolPreviewEventDriver()
-
 local function HideCastbarPreviewFrame(frame)
     if not frame then return end
 
@@ -663,6 +661,7 @@ local function HideCastbarPreviewFrame(frame)
 end
 
 local function HideAllCastbarPreviews()
+    SetPoolPreviewEventDriver(false)
     local db = Config.Source()
     local general = db and db.general
     if general then

@@ -439,10 +439,23 @@ Case("castbar-preview-combat-pending", function()
     local cb, db = h.core.Castbars, h.env.MSUF_DB
     local kind = h.UF.frames.boss1 and "boss" or h.UF.frames.arena1 and "arena"
     if not kind then print("NOT APPLICABLE: no supported boss/arena unit preview on " .. flavor); return end
+    local function CheckSubscriptions(expected)
+        local count = 0
+        for _, entry in pairs(h.core.EventBus.handlers) do
+            for key in pairs(entry.index) do
+                if key:find("^MSUF_BOSS_PREVIEW") then count = count + 1 end
+            end
+        end
+        assert(count == expected, "pool preview listeners: expected " .. expected .. ", got " .. count)
+    end
+    CheckSubscriptions(0)
     db.general.castbarPlayerPreviewEnabled = true
     cb.Backend.Set(kind, "MSUF", db.general)
     cb.Config.Invalidate()
     h.env.MSUF_UnitEditModeActive = true
+    cb.Previews.UpdatePlayerCastbarPreview()
+    cb.Previews.UpdatePlayerCastbarPreview()
+    CheckSubscriptions(7)
     local preview = assert(cb.Pools.previews[kind])
     local frame = assert(preview:Create(1))
     assert(preview:ShownInEditMode(), "actual preview is not enabled in Edit Mode")
@@ -465,6 +478,16 @@ Case("castbar-preview-combat-pending", function()
     fault = false
     assert(pcall(flush))
     assert(hits > before and not Required(flush, "poolPreviewsPending"), "unchanged pending preview retry failed")
+    markPending()
+    cb.Previews.HideAllCastbarPreviews()
+    CheckSubscriptions(0)
+    assert(not Required(flush, "poolPreviewsPending"), "pending preview work survived exit")
+    db.general.castbarPlayerPreviewEnabled = true
+    cb.Previews.UpdatePlayerCastbarPreview()
+    CheckSubscriptions(7)
+    db.general.castbarPlayerPreviewEnabled = false
+    cb.Previews.UpdatePlayerCastbarPreview()
+    CheckSubscriptions(0)
 end)
 
 Case("focus-kick-supplied-state", function()
