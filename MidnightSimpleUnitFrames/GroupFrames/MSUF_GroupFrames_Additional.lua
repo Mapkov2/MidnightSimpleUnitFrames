@@ -697,13 +697,13 @@ local function SuspendButtons(list)
 end
 local CHILD_KEYS = {}
 for i = 1, 40 do CHILD_KEYS[i] = "child" .. i end
-local attachOn, attachPlayer = false, false
+local attachOn, attachPlayer, attachOwn = false, false, "player"
 -- The secure side already shows the member's unit plus "target" (useparent-unit); the painters and the identity event
 -- follow the same member. The own row waits for "Include your own target"; its unit watch cannot change in combat, so
 -- a row that became yours there keeps showing (and painting) your target until combat ends.
 local function BindAttached(button)
     local member = button:GetParent():GetAttribute("unit")
-    local excluded = member == "player" and not attachPlayer
+    local excluded = (member == "player" or member == attachOwn) and not attachPlayer
     if excluded and (not InCombat() or not button._msufWatched) then member = nil end
     if button._msufIdentityUnit ~= member then
         button._msufIdentityUnit = member
@@ -736,6 +736,8 @@ local function ApplyAttached(kind, conf, on)
         return
     end
     attachOn, attachPlayer = true, conf.targetsIncludePlayer == true
+    -- An arena team shown by "Use Party layout for raids up to 5 players" has raid units, your own frame too.
+    attachOwn = IsInRaid() and "raid" .. (UnitInRaid("player") or 0) or "player"
     -- A secure roster update can create a member during lockdown. Its optional
     -- target and all three click attributes belong to this out-of-combat pass.
     local header = GF.headers and GF.headers.party
@@ -770,7 +772,9 @@ end
 local function ApplyTargets(kind, conf, enabled)
     local holder = Holder("Targets")
     holder._msufAdditionalKind, holder._msufAdditionalPrefix = kind, "targets"
-    local on = enabled and conf.targetsEnabled == true and kind == "party" and not IsInRaid()
+    -- An arena team is the party here too, although the client reports a raid: party1-4 cover it. In a small raid shown with
+    -- the Party layout they cover only the own subgroup.
+    local on = enabled and conf.targetsEnabled == true and kind == "party" and (not IsInRaid() or GF.IsArenaPartyContext())
     ApplyAttached(kind, conf, on and conf.targetsAttach == true)
     if not on or conf.targetsAttach == true then
         SuspendButtons(targetButtons)

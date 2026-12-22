@@ -227,6 +227,47 @@ do
     targetNames.party1target = nil
 end
 
+-- An arena team is a raid group for the roster APIs and a party for the frames (Blizzard's ShouldShowArenaParty). Its member
+-- targets stay, attached or separate, also with "Use Party layout for raids up to 5 players": raid units on the frames then.
+do
+    local arena = false
+    env.IsActiveBattlefieldArena = function() return arena, arena end
+    env.C_PvP = setmetatable({ IsInBrawl = function() return false end }, { __index = env.C_PvP })
+    env.UnitInRaid = function(unit) return h.raid and unit == "player" and 1 or nil end
+    -- The bars on screen when everybody has a target: a unit watch shows its bar while the unit exists.
+    local function Watched()
+        local bars, units = {}, {}
+        for _, member in ipairs(Members()) do bars[#bars + 1] = member.MSUFTarget end
+        for _, bar in ipairs(conf.targetsAttach and bars or additionalButtons) do
+            if bar._msufWatched and bar:GetParent():IsShown() and env.UnitExists((bar.unit:gsub("target$", ""))) then
+                units[#units + 1] = bar.unit
+            end
+        end
+        return table.concat(units, " ")
+    end
+    for _, case in ipairs({
+        { attach = true, small = false, bars = "party1target party2target" },
+        { attach = true, small = true, bars = "raid2target raid3target" },
+        { attach = false, small = false, bars = "party1target party2target" },
+        { attach = false, small = true, bars = "party1target party2target" },
+    }) do
+        local where = (case.attach and "attached" or "separate") .. (case.small and ", Party layout for small raids: " or ": ")
+        conf.targetsAttach, conf.smallRaidAsParty, conf.targetsIncludePlayer = case.attach, case.small, false
+        arena = false
+        h:SetRoster({ "player", "party1", "party2" })
+        Refresh()
+        assert(Watched() == "party1target party2target", where .. "wrong target bars before the arena: " .. Watched())
+        arena = true
+        h:SetRaid(3, { 2, 3 })
+        Refresh()
+        assert(Watched() == case.bars, where .. "wrong target bars for an arena team of three: " .. Watched())
+    end
+    arena = false
+    conf.targetsAttach, conf.smallRaidAsParty = true, false
+    h:SetRoster({ "player", "party1", "party2" })
+    Refresh()
+end
+
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
 
 -- One shown bar for party1's target, on its member's frame or in the separate block. `target` is what the client answers
