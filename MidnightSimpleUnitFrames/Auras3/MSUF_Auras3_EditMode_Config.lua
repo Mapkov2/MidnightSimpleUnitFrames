@@ -508,7 +508,8 @@ local function ReadGroupConfig(unit, kind)
         max = Clamp(maxN, 12, 0, 80),
         growth = growth,
         rowWrap = rowWrap,
-        show = not ls or ls[spec.showKey] ~= false,
+        -- The unit's own switch counts here too: a custom lane alone also brings the unit's preview up.
+        show = UnitEnabled(auras, unit) and (not ls or ls[spec.showKey] ~= false),
     }
 end
 

@@ -277,6 +277,31 @@ do
     Check(buffs:IsShown() and not targetBuffs:IsShown(), "an aura preview hidden meanwhile came back with the others")
     auras.RefreshUnit("target")
 
+    -- Edit Mode offers the aura groups the live frame draws. Older profiles have the Buffs and Debuffs of a frame off as a whole:
+    -- its Defensive Buffs or a custom container must not bring them along.
+    for unit, case in pairs({ player = { flag = "showPlayer", kind = "custom4" }, focus = { flag = "showFocus", kind = "custom1" } }) do
+        if core.Client.SupportsUnit(unit) then
+            local Model, saved = core.MSUF_Auras3.MenuModel, db.auras3[case.flag]
+            local container = Model.CustomContainer(unit, tonumber(case.kind:match("%d")), true)
+            local enabled = container.enabled
+            container.enabled = true
+            for _, on in ipairs({ false, true }) do
+                db.auras3[case.flag] = on
+                core.MSUF_Auras3.BumpRuntimeConfig()
+                auras.RefreshUnit(unit)
+                local shown = {}
+                for kind, group in pairs(groups[unit]) do if group:IsShown() then shown[#shown + 1] = kind end end
+                table.sort(shown)
+                shown = table.concat(shown, " ")
+                Check(shown == (on and "buff " .. case.kind .. " debuff" or case.kind), ("%s with its Buffs and Debuffs %s: Edit Mode shows %s")
+                    :format(unit, on and "on" or "off", shown))
+            end
+            db.auras3[case.flag], container.enabled = saved, enabled
+            core.MSUF_Auras3.BumpRuntimeConfig()
+            auras.RefreshUnit(unit)
+        end
+    end
+
     -- Boss 2-5 share the mover of Boss 1: the view leaves the whole stack uncovered.
     local bossCfg, boss = EM2.Registry.Get("boss"), EM2.Movers.Get("boss")
     if boss and boss:IsShown() then
