@@ -164,18 +164,26 @@ local function HoldsNothing(value)
     end
     return true
 end
+-- The colors of a settings table are its keys named ...Color and the entries of ...ColorOverrides; with all, every entry is one.
+local function DropEmptiedColors(owner, all)
+    for key, value in pairs(type(owner) == "table" and owner or {}) do
+        if type(value) == "table" then
+            local name = tostring(key)
+            if name:find("ColorOverrides$") then DropEmptiedColors(value, true)
+            elseif (all or name:find("Color$")) and HoldsNothing(value) then owner[key] = nil end
+        end
+    end
+end
 -- Linked profiles saved by earlier versions can hold the emptied table of a removed resource mark or color.
 local function DropEmptiedEntries(profile)
     local marks = type(profile.bars) == "table" and profile.bars.resourceMarks
     for i = type(marks) == "table" and #marks or 0, 1, -1 do
         if HoldsNothing(marks[i]) then table.remove(marks, i) end
     end
-    for _, root in ipairs({ "classColors", "npcColors" }) do
-        local colors = profile[root]
-        for key, color in pairs(type(colors) == "table" and colors or {}) do
-            if HoldsNothing(color) then colors[key] = nil end
-        end
-    end
+    DropEmptiedColors(profile.bars)
+    DropEmptiedColors(profile.general)
+    DropEmptiedColors(profile.classColors, true)
+    DropEmptiedColors(profile.npcColors, true)
 end
 -- State schema is independent of the schema-600 wire/storage contract read by 6.50.
 -- Factory seeding must precede this ledger: a stamp is saved data, never bootstrap.

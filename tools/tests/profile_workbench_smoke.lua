@@ -90,6 +90,32 @@ assert(db.player.width == width + 33)
 assert(db.player.offsetX ~= after.core.player.offsetX, "preserved placement was not imported")
 assert(mw.core.History.Undo())
 assert(db.player.width == width, "one undo restores an accepted import review")
+-- Every kind of saved place stays with "Keep positions"; the sizes and growth directions beside them are imported.
+do
+    local growth = db.auras3.shared.buffGrowthX == "LEFT" and "RIGHT" or "LEFT"
+    local rows = { -- path, the player's value, the imported value, and whether it is no place
+        { { "gf_raid", "tier25X" }, -300, -500 }, { { "gf_raid", "tier25Y" }, 100, 200 }, { { "gf_party", "petsX" }, 30, 70 },
+        { { "gf_party", "roleIconY" }, 3, 9 }, { { "general", "gcdBarX" }, 30, 70 },
+        { { "player", "detachedPowerBarOriginX" }, 11, 111 }, { { "player", "detachedPowerBarOriginY" }, -22, -222 },
+        { { "player", "point" }, "TOPLEFT", "CENTER" }, { { "player", "relativePoint" }, "BOTTOM", "CENTER" },
+        { { "gf_raid", "tier25Width" }, 60, 90, true },
+        { { "auras3", "shared", "buffGrowthX" }, db.auras3.shared.buffGrowthX, growth, true },
+    }
+    for _, row in ipairs(rows) do
+        row.original = F.Read(db, row[1])
+        F.Write(db, row[1], row[2])
+    end
+    local import = assert(W.Snapshot())
+    for _, row in ipairs(rows) do F.Write(import.core, row[1], row[3]) end
+    local places = assert(W.ReviewSnapshot(import, "Places"))
+    W.Preserve(places, "positions", true)
+    assert(W.CommitReview(places))
+    for _, row in ipairs(rows) do
+        local want, now = row[4] and row[3] or row[2], F.Read(db, row[1])
+        assert(now == want, ("Keep positions: %s should be %s after the import, but is %s"):format(table.concat(row[1], "."), want, tostring(now)))
+        F.Write(db, row[1], row.original)
+    end
+end
 assert(W.CommitReview(assert(W.ReviewSnapshot(after, "Second review"))))
 local stale = assert(W.ReviewSnapshot(after, "Stale test"))
 db.player.width = width + 34

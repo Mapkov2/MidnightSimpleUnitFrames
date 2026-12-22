@@ -138,12 +138,18 @@ for _, active in ipairs({ "Raid", "Default" }) do
     local stored = Serial(factoryTemplate)
     stored.bars.resourceMarks = { { color = {} }, { target = "PLAYER", value = 40, color = { 1, 1, 1 } }, { color = {} } }
     stored.classColors, stored.npcColors = { MAGE = {}, ROGUE = { r = 0.1, g = 0.2, b = 0.3 } }, { enemy = {} }
+    stored.bars.manaUpcomingCost, stored.bars.manaCostColor, stored.bars.ignorePainColor = true, {}, { 0.1, 0.2, 0.3 }
+    stored.general.dispelTypeColorOverrides = { Magic = {}, Curse = { 0.1, 0.2, 0.3 } }
+    stored.general.aurasCooldownTextSafeColor = {}
     local linked = C.NewWorld(root, flavor, "Tester-Realm", function(world)
+        world.env.UnitPowerType = function() return 0, "MANA" end -- the mana spend preview needs a mana bar
         local methods = world.widgets.Methods
-        local paint = methods.SetColorTexture
-        methods.SetColorTexture = function(self, r, g, b, a) -- the client refuses a missing color part
-            assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "SetColorTexture got no color")
-            return paint(self, r, g, b, a)
+        for _, name in ipairs({ "SetColorTexture", "SetStatusBarColor", "SetVertexColor" }) do
+            local paint = methods[name]
+            methods[name] = function(self, r, g, b, a) -- the client refuses a missing color part
+                assert(type(r) == "number" and type(g) == "number" and type(b) == "number", name .. " got no color")
+                return paint(self, r, g, b, a)
+            end
         end
     end)
     C.Login(linked, { MSUF_GlobalDB = { profiles = { Default = Serial(factoryTemplate), Raid = stored },
@@ -161,6 +167,10 @@ for _, active in ipairs({ "Raid", "Default" }) do
         "an emptied class color replaced the default, or a real one was lost")
     r, g, b = colors.GetNPCColor("enemy")
     assert(r == 0.85 and g == 0.10 and b == 0.10, "an emptied reaction color replaced the default")
+    local dispel = db.general.dispelTypeColorOverrides
+    assert(dispel.Magic == nil and dispel.Curse[1] == 0.1, "an emptied dispel color still counts as custom, or a real one was lost")
+    assert(db.bars.manaCostColor == nil and db.bars.ignorePainColor[1] == 0.1, "an emptied mana color stayed, or a real color was lost")
+    assert(db.general.aurasCooldownTextSafeColor == nil, "an emptied aura timer color still replaces the font color")
 end
 -- Unknown data and absent leaves survive broader, presence-masked factory elision.
 local factoryStore = { profiles = { Default = Serial(factoryTemplate) } }

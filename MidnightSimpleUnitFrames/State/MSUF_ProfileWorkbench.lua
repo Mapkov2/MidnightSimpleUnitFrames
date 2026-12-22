@@ -503,9 +503,16 @@ function W.CommitReview(review)
     if not StageNameplates(nextSnapshot, review.before) then return false, "Profile provider failed." end
     return W.ApplySnapshot(nextSnapshot, review.label)
 end
+-- tier25X, petsY, detachedPowerBarOriginX and a frame's own Anchor are places without a word for it. Growth directions
+-- and the portrait's zoom center end in X and Y, too, but place nothing.
+local function IsPlace(name)
+    return name == "point" or name == "relativePoint"
+        or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
+end
 function W.Preserve(review, kind, preserve)
     for _, change in ipairs(review.changes) do
-        local key = tostring(change.path[#change.path]):lower()
+        local name = tostring(change.path[#change.path])
+        local key = kind == "positions" and IsPlace(name) and "position" or name:lower()
         local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true))
             or kind == "positions" and (key:find("offset", 1, true) or key:find("anchor", 1, true)
                 or key == "x" or key == "y" or key:find("position", 1, true) or key == "blizzardeditmodesnapshot")
