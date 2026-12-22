@@ -82,7 +82,7 @@ local function Near(a, b) return math.abs(a - b) < 0.5 end
 
 -- The inspector (owner 2026-12-11): every heading of a home that folds is a section with the list heading's anatomy and
 -- numbers (caret, title, rule, the air above and below it). It lists and builds none of its rows while folded, and stays as the
--- player set it for every scope of the home and on a page built again (the menu state); a caption stays a plain label. A reveal
+-- player set it for that frame, including on a page built again (the menu state). A caption stays a plain label. A reveal
 -- opens the section that holds its row. Shift-click folds every section when one is open, else opens every one, at once and with
 -- the clicked heading in place.
 -- The unit and group editors list homes (MSUF_Menu2_UnitEditorHomes.lua): Party's stand in. Health bar opens on its lead sections
@@ -144,18 +144,26 @@ local function PointX(region, which)
     end
 end
 local function Settle() M.Theme.StopAllMenuAnimations() end
--- The home's open sections are the menu state's, one set for every scope of the frame kind: its table, kept as the rows read it.
+-- Read the persisted table the inspector actually uses, including after a page rebuild.
 local state = M.GetPersistentMenuStateTable("editorSections")
 local function Saved(home)
-    local key = ui.ctx.key .. "/home:" .. home
-    state[key] = state[key] or {}
+    local page = ui.ctx.key
+    if page == "uf_editor" or page == "gf_editor" then page = page .. "/" .. ui.scope end
+    local key = page .. "/home:" .. home
+    assert(state[key] and state[key] == ui.currentRows.openDetails, "wrong section state for " .. key)
     return state[key]
 end
--- A palette or Target's single fill switch lives entirely on its heading. Neither may offer an empty fold.
+-- These switches occupy the entire heading. There is no separate row to fold.
+local resourceSwitches = {
+    ["Class resource/Alt mana/Alt mana bar"] = "bars.showAltMana",
+    ["Class resource/Extra health/Extra health bar"] = "bars.playerHPBarEnabled",
+}
 local function HeadingOnly(entry)
-    if entry.heading == "Castbar//Bar" and ui.scope == "target" then
-        assert(entry.switch and entry.switch.savedKey == "general.castbarOpositeDirectionTarget"
-            and not entry.first and not entry.disclosure and entry.expanded, "Target's fill switch must have no empty fold")
+    local key = ui.scope == "player" and resourceSwitches[entry.heading]
+        or ui.scope == "target" and entry.heading == "Castbar//Bar" and "general.castbarOpositeDirectionTarget"
+    if key then
+        assert(entry.switch and entry.switch.savedKey == key and not entry.first and not entry.disclosure and entry.expanded,
+            key .. " must have no empty fold")
         return true
     end
     return entry.dots ~= nil and entry.first == nil and entry.switch == nil and not entry.disclosure
@@ -232,28 +240,43 @@ assert(Entry(gain) and not Shown(gain), "the fold did not pass the rows of the f
 Settle()
 assert(not section:GetScript("OnUpdate") and not Entry(gain), "the folded section still lists its rows")
 assert(built.refresh == refreshes + 1, ("a folding section listed the entries %d times"):format(built.refresh - refreshes))
--- The fold is the home's in every scope, kept in the menu state: a home opened again, and the home in another scope, list it
--- folded. Switched quickly through the group's scopes, each reads the open state the others wrote.
+-- Unvisited frames inherit both values from the former shared table. Each then remembers its own choices.
 assert(Show(OTHER) and Show(HOME) and not Entry(gain), "a home opened again lists the rows of the section the player folded")
 assert(Saved(HOME)[OPENED] == false, "the folded section is not in the menu state")
 local scopes = {}
-for _, scope in ipairs({ "raid", "mythicraid", "party" }) do
-    if ui:SetScope(scope) then
-        scopes[#scopes + 1] = scope
-        Show(HOME)
-        assert(ui.entries[At(OPENED)].disclosure and not ui.entries[At(OPENED)].expanded, scope .. "'s " .. HOME .. " does not share the fold")
+do
+    local key = ui.ctx.key .. "/home:" .. HOME
+    local prior = { [OPENED] = false, [SHARED] = true }
+    assert(state[key] == nil, "a frame saved its folds under the old shared key")
+    state[key] = prior
+    for _, scope in ipairs({ "raid", "mythicraid", "party" }) do
+        if ui:SetScope(scope) then
+            scopes[#scopes + 1] = scope
+            Show(HOME)
+            local saved = Saved(HOME)
+            assert(saved ~= prior and saved[OPENED] == false and ui.entries[At(OPENED)].disclosure
+                and not ui.entries[At(OPENED)].expanded, scope .. " lost its closed section")
+            assert(ui.entries[At(SHARED)].expanded == (scope ~= "party"), scope .. " lost its own or inherited open state")
+        end
     end
+    assert(#scopes >= 2 and ui.scope == "party", "the group editor has no other scope to check")
+    assert(ui:SetScope(scopes[1]) and Show(HOME))
+    World.FireScript(Into(OPENED), "OnClick")
+    Settle()
+    assert(prior[OPENED] == false, "a click overwrote the old shared state")
+    for _, scope in ipairs(scopes) do
+        assert(ui:SetScope(scope) and Show(HOME))
+        local expected = scope == scopes[1]
+        assert(Saved(HOME)[OPENED] == expected and ui.entries[At(OPENED)].expanded == expected,
+            scope .. " did not keep its own section state")
+    end
+    assert(ui:SetScope(scopes[1]) and Show(HOME) and ui.entries[At(OPENED)].expanded, "revisiting a frame lost its open section")
+    World.FireScript(Into(OPENED), "OnClick")
+    Settle()
+    assert(not ui.entries[At(OPENED)].expanded and Saved(HOME)[OPENED] == false, "the section did not fold again")
+    state[key] = nil
+    assert(ui:SetScope("party") and Show(HOME) and not ui.entries[At(OPENED)].expanded, "Party's fold changed")
 end
-assert(#scopes >= 2 and ui.scope == "party", "the group editor has no other scope to share the fold with")
-assert(ui:SetScope(scopes[1]) and Show(HOME))
-World.FireScript(Into(OPENED), "OnClick")
-Settle()
-for _, scope in ipairs(scopes) do
-    assert(ui:SetScope(scope) and Show(HOME) and ui.entries[At(OPENED)].expanded, scope .. " does not read the section " .. scopes[1] .. " opened")
-end
-World.FireScript(Into(OPENED), "OnClick")
-Settle()
-assert(not ui.entries[At(OPENED)].expanded and Saved(HOME)[OPENED] == false, "the section did not fold again")
 -- A header at the bottom of the inspector must expose its first row on opening.
 do
     local panel = ui.inspectorPanel
