@@ -406,6 +406,7 @@ geterrorhandler	luaenv	WoW's error-handler accessor, read by an embedded library
 hasanysecretvalues	luaenv	12.x secret-value API the harness does not model; already reviewed in client-boot-globals.tsv (*)
 hash_SlashCmdList	table	Blizzard slash-token hash; MSUF probes it before claiming /rl; already reviewed in client-boot-globals.tsv (*)
 hooksecurefunc	luaenv	WoW's secure post-hook global
+import	luaenv	Blizzard's module import, raises without a direct TOC dependency on the loaded addon; upstream/forever:Blizzard_GamepadSharedUtility/FrameControlsManager.lua:1 uses this global
 issecretvalue	luaenv	12.x global that reports a secret value
 issecure	luaenv	12.x secret-value API the harness does not model; already reviewed in client-boot-globals.tsv (*)
 secureexecuterange	api	Blizzard client API (Blizzard_SharedXMLBase CallbackRegistry dispatches with it on every client)

@@ -16,13 +16,27 @@ local function Shown(frame)
     return frame and frame:IsShown()
 end
 
+-- Forever 1.60.2 keeps the binding stack in a module of its own. A refused import
+-- raises, so it is tried once, for the loaded addon that our TOC names.
+local onlyCoreActive
+local function OnlyCoreBindings()
+    local utility = GamepadSharedUtility
+    local manager = utility and utility.InputBindingManager
+    if manager then return manager.coreSet and manager:IsOnlyCoreBindingSetActive() end
+    if onlyCoreActive == nil then
+        onlyCoreActive = false
+        if C_AddOns.IsAddOnLoaded("Blizzard_GamepadInputStack") then
+            onlyCoreActive = import("Blizzard_GamepadInputStack").IsOnlyCoreBindingSetActive or false
+        end
+    end
+    return onlyCoreActive and onlyCoreActive()
+end
+
 local function GameplayActive()
     if inCombat or InCombatLockdown() or not PadNav.IsGamepadUI() or PadNav.IsCapturing()
         or Shown(SmartNavigation) or Shown(GamepadRadial) then return false end
     if GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus() then return false end
-    local utility = GamepadSharedUtility
-    local manager = utility and utility.InputBindingManager
-    if not (manager and manager.coreSet and manager:IsOnlyCoreBindingSetActive()) then return false end
+    if not OnlyCoreBindings() then return false end
     local mode = GamepadMode
     if mode and (mode.IsHUDBindingModifierDown() or mode.IsTargetingModifierDown()
         or mode.IsLeftModifierDown() or mode.IsRightModifierDown()) then return false end
