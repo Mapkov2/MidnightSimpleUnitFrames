@@ -204,8 +204,14 @@ do
     local marks = {
         { enabled = true, target = "CLASS", resource = "ALL", mode = "PERCENT", value = 45, threshold = true, direction = "ABOVE", color = red },
     }
-    local energy = 50
+    local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local energy, staggerReads, maxReads = 50, 0, 0
     local t = Start("MONK", 1, 3, { resourceMarks = marks }, { beforeLoad = function()
+        local stagger, health = UnitStagger, UnitHealthMax
+        UnitStagger = function(...) staggerReads = staggerReads + 1 return stagger(...) end
+        UnitHealthMax = function(...) maxReads = maxReads + 1 return health(...) end
+        local original = issecretvalue
+        issecretvalue = function(value) return Secrets.IsSecret(value) or original(value) end
         hooksecurefunc = function(object, name, hook)
             local original = object[name]
             object[name] = function(...) original(...) hook(...) end
@@ -244,13 +250,64 @@ do
     assert(overlay.marks[1]:IsShown() and Near(MarkAt(), .3), "a mark at 300 is not at 300 of 1000 health on the Stagger bar")
     Threshold(200, false, "Stagger of 200 shows the threshold color of a mark at 300")
     Threshold(400, true, "Stagger of 400 does not show the threshold color of a mark at 300")
-    t.S.healthMax = 1200
+    local function Health(maximum)
+        t.S.healthMax = maximum
+        t.onEvent(t.eventFrame, "UNIT_MAXHEALTH", "player")
+        t.env:RunTimers()
+    end
+    t.S.inCombat = true
+    t.S.stagger = 350
+    staggerReads, maxReads = 0, 0
+    Health(2000)
+    assert(staggerReads == 1 and maxReads == 1, "a tier change re-read the Stagger sample")
     for _, frame in ipairs(t.env.frames) do
-        if frame.events and frame.events.UNIT_MAXHEALTH and frame ~= t.eventFrame then
-            frame.scripts.OnEvent(frame, "UNIT_MAXHEALTH", "player")
+        assert(frame == t.eventFrame or not (frame.events and frame.events.UNIT_MAXHEALTH), "a second maximum-health listener was added")
+    end
+    assert(Near(MarkAt(), .15), "a mark at 300 stayed at 30% after maximum health doubled in combat")
+    Threshold(350, true, "350 Stagger lost its threshold color at 300 after maximum health doubled")
+    local mark, writes = overlay.marks[1], 0
+    local setPoint = mark.SetPoint
+    function mark:SetPoint(...)
+        writes = writes + 1
+        return setPoint(self, ...)
+    end
+    Health(2000)
+    Threshold(200, false, "200 Stagger crossed the threshold at 300")
+    assert(writes == 0, "an unchanged maximum repositioned the mark")
+    Health(250)
+    assert(not mark:IsShown(), "an out-of-range absolute mark stayed visible")
+    Health(1000)
+    assert(mark:IsShown() and Near(MarkAt(), .3), "the absolute mark did not return in combat")
+    local dir = root .. "/MidnightSimpleUnitFrames/ClassPower/"
+    local stop = Secrets.Watch({ dir .. "MSUF_CP_ResourceMarks.lua", dir .. "MSUF_CP_Modes.lua" }, { strict = true })
+    Health(Secrets.New("number"))
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(not mark:IsShown(), "a restricted maximum left an obsolete absolute mark")
+    Health(1000)
+    assert(mark:IsShown() and Near(MarkAt(), .3), "a readable maximum did not restore the mark")
+    t.S.inCombat = false
+    Health(1200)
+    assert(Near(MarkAt(), .25), "a mark at 300 did not move with the player's maximum health")
+    marks[1].threshold, marks[1].value = false, 1500
+    MSUF_ClassPower_Apply({ full = true })
+    assert(not mark:IsShown(), "an initially out-of-range mark is visible")
+    t.S.inCombat = true
+    Health(2000)
+    assert(mark:IsShown() and Near(MarkAt(), .75), "a mark without a threshold did not enter range")
+    local protected = t.CP.container.IsProtected
+    t.CP.container.IsProtected = function() return true end
+    writes = 0
+    Health(3000)
+    assert(writes == 0 and not mark:IsShown(), "protected placement was not deferred")
+    t.S.inCombat = false
+    t.CP.container.IsProtected = protected
+    for _, frame in ipairs(t.env.frames) do
+        if frame ~= t.eventFrame and frame.events and frame.events.PLAYER_REGEN_ENABLED and frame.scripts.OnEvent then
+            frame.scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED")
         end
     end
-    assert(Near(MarkAt(), .25), "a mark at 300 did not move with the player's maximum health")
+    assert(mark:IsShown() and Near(MarkAt(), .5), "the deferred mark did not return after combat")
 end
 print("classpower_controller_state_smoke: marks on Stagger PASS")
 

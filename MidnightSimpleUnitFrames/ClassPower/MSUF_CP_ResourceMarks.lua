@@ -89,6 +89,7 @@ local views, active, overlays
 local events
 local SIGNED, STAGGER
 local pending
+local staggerView, staggerHost, staggerMax
 local function Number(v) return E.NotSecret(v) and type(v) == "number" and v == v end
 
 -- The colour of the last threshold rule a plain fraction passes, or nil for
@@ -120,7 +121,10 @@ local function NativeRead(view)
         local value, maximum
         if power == STAGGER then
             -- Stagger is no power: its bar runs from 0 to the maximum health.
-            value, maximum = UnitStagger("player"), UnitHealthMax("player")
+            maximum = UnitHealthMax("player")
+            if not Number(maximum) or maximum <= 0 then return nil, false end
+            if view.hasThreshold then value = UnitStagger("player") end
+            return Number(value) and value / maximum or nil, false, maximum
         else
             -- Client-owned resources (combo points on the target, vehicles)
             -- are never restricted where a provider exists; skip otherwise.
@@ -196,11 +200,6 @@ local function PaintBatched(view)
         PaintNative(view)
     end
 end
--- The Stagger bar hands over the fraction it just drew: no power event follows it.
-local function PaintStagger(fraction)
-    local view = views[E.CP.bars[1]]
-    PaintPip(view, RuleColor(view, fraction))
-end
 local function UpdateCurve(view)
     if not view.curve then return end
     view.curve:ClearPoints()
@@ -262,7 +261,9 @@ local function View(bar)
             view.r, view.g, view.b, view.a = r, g, b, a
             if view.enabled and view.hasThreshold then UpdateCurve(view) end
         end
-        if view.enabled then Paint(view) end
+        -- A live Stagger tier write is followed by PaintStagger with the same
+        -- sample. Reading here would paint twice, first with the old maximum.
+        if view.enabled and (view ~= staggerView or E.sample) then Paint(view) end
     end)
     return view
 end
@@ -282,6 +283,7 @@ local function Disable()
     events:UnregisterAllEvents()
     pending = false
     E.CP.PaintStaggerMarks = nil
+    staggerView, staggerHost, staggerMax = nil, nil, nil
     for _, view in pairs(views) do
         local wasEnabled = view.enabled
         view.enabled, view.hasThreshold, view.suspended = false, false, nil
@@ -354,6 +356,39 @@ local function Place(texture, overlay, host, vertical, reverse, fraction, size)
     end
     return true
 end
+-- Absolute Stagger marks share the controller's maximum-health event. Prepare
+-- their textures in Refresh, then move only those marks when the maximum changes.
+local function MoveStaggerMarks(maximum)
+    staggerMax = maximum
+    local host = staggerHost
+    local locked = InCombatLockdown and InCombatLockdown() and host.IsProtected and host:IsProtected()
+    if locked and not pending then
+        pending = true
+        events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    end
+    local reverse = E.db.bars.classPowerFillReverse == true
+    for _, item in ipairs(staggerView.rules) do
+        if item.value then
+            local texture = item.texture
+            local rule = texture.rule
+            local valid = maximum and item.value <= maximum
+            item.fraction = valid and item.value / maximum or 0
+            item.threshold = valid and rule.threshold == true
+            texture.placed = valid and not locked and rule.mark ~= false
+                and Place(texture, staggerView.overlay, host, false, reverse, item.fraction, item.size) or false
+            texture:SetShown(texture.placed)
+        end
+    end
+end
+local function PaintStagger(fraction, maximum)
+    local view = staggerView
+    if view.suspended then return end
+    if staggerHost and maximum ~= staggerMax then MoveStaggerMarks(maximum) end
+    if view.hasThreshold then
+        if fraction and maximum then PaintPip(view, RuleColor(view, fraction))
+        elseif view.pr then RestoreColor(view) end
+    end
+end
 -- What the Player power bar currently shows.
 local function DisplayedPower(bar)
     local power, token = UnitPowerType("player")
@@ -393,13 +428,10 @@ local function Refresh()
             if rule.mode == "SPELL" then value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
             local absolute = rule.mode == "ABSOLUTE" or rule.mode == "SPELL"
             local maximum
-            if power == STAGGER then
-                maximum = UnitHealthMax("player")
-                if absolute then events:RegisterUnitEvent("UNIT_MAXHEALTH", "player") end
-            else
-                maximum = UnitPowerMax(unit, power)
-            end
-            local fraction = Number(value) and (absolute and Number(maximum) and maximum > 0 and value / maximum
+            if power ~= STAGGER then maximum = UnitPowerMax(unit, power) end
+            -- Keep even an out-of-range absolute rule ready for a health increase.
+            local dynamic = power == STAGGER and absolute and Number(value) and value >= 0
+            local fraction = dynamic and 0 or Number(value) and (absolute and Number(maximum) and maximum > 0 and value / maximum
                 or not absolute and value / 100)
             local vertical, reverse, signed = Axis(rule, host)
             if fraction and fraction >= 0 and fraction <= 1 and vertical ~= nil then
@@ -414,11 +446,15 @@ local function Refresh()
                 local color = rule.color or { 1, 1, 1 }
                 texture:SetColorTexture(color[1], color[2], color[3], 1)
                 local size = math.max(1, math.min(20, tonumber(rule.width) or 2))
-                local placed = Place(texture, overlay, host, vertical, reverse, signed and (fraction + 1) / 2 or fraction, size)
-                texture:SetShown(placed and rule.mark ~= false)
-                texture.rule, texture.placed = rule, placed
+                texture.rule = rule
+                if dynamic then
+                    staggerHost, staggerMax = host, false
+                else
+                    texture.placed = Place(texture, overlay, host, vertical, reverse, signed and (fraction + 1) / 2 or fraction, size)
+                    texture:SetShown(texture.placed and rule.mark ~= false)
+                end
                 overlay.used = true
-                for i = 1, bars and #bars or 1 do
+                for i = 1, power == STAGGER and 1 or bars and #bars or 1 do
                     local view = View(bars and bars[i] or host)
                     if not view.enabled then
                         view.enabled = true
@@ -435,21 +471,30 @@ local function Refresh()
                     end
                     if rule.threshold == true then
                         view.hasThreshold = true
-                        if power == STAGGER then
-                            E.CP.PaintStaggerMarks = PaintStagger
-                        else
+                        if power ~= STAGGER then
                             powerUnits[powerEvent] = powerUnits[powerEvent] or {}
                             powerUnits[powerEvent][unit] = true
                         end
                         if view.classResource and E.ClassNeedsTargetChanged and E.ClassNeedsTargetChanged(power) then targetChanges = true end
                     end
-                    view.rules[#view.rules + 1] = { fraction = fraction, threshold = rule.threshold == true, direction = rule.direction, color = color }
+                    local item = { fraction = fraction, threshold = rule.threshold == true, direction = rule.direction, color = color }
+                    if dynamic then item.value, item.texture, item.size = value, texture, size end
+                    view.rules[#view.rules + 1] = item
+                    if power == STAGGER and (dynamic or view.hasThreshold) then
+                        staggerView = view
+                        E.CP.PaintStaggerMarks = PaintStagger
+                    end
                 end
             end
         end
     end
     for _, view in ipairs(active) do
-        if view.hasThreshold then
+        if view == staggerView then
+            view.curve = nil
+            local fraction, _, maximum = Read(view)
+            if E.sample then maximum = UnitPowerMax(view.unit, STAGGER) end
+            PaintStagger(fraction, maximum)
+        elseif view.hasThreshold then
             Compile(view)
             Paint(view)
         end
@@ -510,7 +555,6 @@ local function OnEvent(_, event, unit, token)
             Refresh()
             return
         end
-        if event == "UNIT_MAXHEALTH" then return Refresh() end
         batchUnit, batchPower = nil, nil
         if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
             for i = 1, #active do if active[i].classResource then PaintBatched(active[i]) end end
