@@ -103,6 +103,7 @@ for _, name in ipairs(groups) do
     local owned = { unpack(classes) }
     table.sort(owned)
     assert(table.concat(listed, ",") == table.concat(owned, ","), "the class rows on " .. group .. ": " .. table.concat(listed, ","))
+    conf.classOrder = group == "party" and 42 or { "MAGE", "WARRIOR" }
     ui:RefreshSelection()
     for _, class in ipairs(classes) do Row("Sorting", "class_priority.row." .. class:lower()) end
     local order = Writes("classOrder", "class_priority.row.warrior", Move("class_priority.row.warrior"))

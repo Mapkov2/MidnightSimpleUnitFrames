@@ -30,7 +30,8 @@ end
 -- The slot of each class (by its index in the definitions) in the scope's saved order: the saved tokens first, each once, then the rest.
 local function ClassPrioritySlots(scope, definitions, byKey)
     local slots, seen, slot = {}, {}, 0
-    for token in (Conf(scope).classOrder or CLASS_PRIORITY_TOKENS):gmatch("[^,%s]+") do
+    local order = Conf(scope).classOrder
+    for token in (type(order) == "string" and order or CLASS_PRIORITY_TOKENS):gmatch("[^,%s]+") do
         local index = byKey[token]
         if index and not seen[index] then
             slot = slot + 1
