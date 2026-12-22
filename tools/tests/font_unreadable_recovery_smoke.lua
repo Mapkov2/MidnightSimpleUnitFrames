@@ -34,6 +34,19 @@ local readable, missing, late, fought = Register("Readable"), Register("Missing"
 unreadable[missing], unreadable[late], unreadable[fought] = true, true, true
 world:LoadSavedVariables("MidnightSimpleUnitFrames", {})
 world:FireEvent("PLAYER_LOGIN")
+-- The initial and settled font epochs must reach text without recompiling unchanged unit specs.
+local UF = core.UF
+local refresh, epochs, rebuilds = UF.RefreshElements, 0, 0
+local firstEpoch = env.MSUF_FontApplyEpoch + 1
+UF.RefreshElements = function(unit, names, reason, ...)
+    local serial = UF.Config.serial
+    local result = refresh(unit, names, reason, ...)
+    if reason == "FONT_RUNTIME" then
+        if serial ~= UF.Config.serial then rebuilds = rebuilds + 1 end
+        if UF.frames.player.hpTextRight._msufFontEpoch == firstEpoch + epochs then epochs = epochs + 1 end
+    end
+    return result
+end
 world:FireEvent("PLAYER_ENTERING_WORLD", true, false)
 
 local passes, clock = 0, 0
@@ -63,6 +76,13 @@ end
 local function TimeFont(path) assert(core.TimerBars.Set("breath", "timeFont", path)) end
 
 Run(20)
+UF.RefreshElements = refresh
+assert(epochs == 2, "login did not reapply both font epochs to player text")
+assert(rebuilds == 0, "login font recovery recompiled unit specs " .. rebuilds .. " times")
+local size = UF.Config.specs.target.nameFontSize + 1
+env.MSUF_DB.target.nameFontSize = size
+core.MSUF_UpdateAllFonts()
+assert(UF.frames.target.nameText._msufFontSize == size, "an explicit font change reused stale unit specs")
 passes = 0
 assert(core.TimerBars.Set("breath", "enabled", true))
 TimeFont(readable)

@@ -99,7 +99,6 @@ local _fontSettle = {
 }
 local MSUF_FONT_SETTLE_DELAYS = { 1.0, 0.5, 1.0, 2.0, 4.0, 8.0 }
 local _measureFS
-local UpdateAllFonts
 local _MSUF_ScheduleFontProbe
 local _MSUF_RunFontProbe
 local _fontRecoveryCombatFrame
@@ -210,7 +209,17 @@ local function _ConfiguredFontReady(path)
     return type(w) == "number" and w > 0
 end
 
-UpdateAllFonts = function(onlyKey, skipUnitFrames, skipCastbars, skipClassPower, skipAuras)
+-- The login probe refreshes glyph metrics. A face that resolved after spawn still needs fresh specs.
+local function UnitFontPathsMatch(path)
+    local uf = MSUF.UF
+    if not uf.spawned or uf.Config.dirty then return false end
+    for _, spec in pairs(uf.Config.specs) do
+        if spec.font ~= path then return false end
+    end
+    return true
+end
+
+local function ApplyFonts(loginPass, onlyKey, skipUnitFrames, skipCastbars, skipClassPower, skipAuras)
     EnsureDBSafe()
     local g = MSUF_DB.general
     local flags = GetFontFlags()
@@ -219,6 +228,7 @@ UpdateAllFonts = function(onlyKey, skipUnitFrames, skipCastbars, skipClassPower,
     _fontSettle.forceNext = false
     local newFontGeneration = _MSUF_BeginFontGeneration(path, flags, g.fontKey, forceGeneration)
     if newFontGeneration then
+        _fontSettle.loginProbe = loginPass and forceGeneration
         -- Prewarm only; the delayed generation probe must confirm readiness.
         _ConfiguredFontReady(path)
     end
@@ -238,7 +248,8 @@ UpdateAllFonts = function(onlyKey, skipUnitFrames, skipCastbars, skipClassPower,
     end
 
     if skipUnitFrames ~= true then
-        MSUF.UF.RefreshElements(onlyKey, UNITFRAME_FONT_ELEMENTS, "FONT_RUNTIME")
+        local keepSpecs = loginPass and _fontSettle.loginProbe and UnitFontPathsMatch(path)
+        MSUF.UF.RefreshElements(onlyKey, UNITFRAME_FONT_ELEMENTS, "FONT_RUNTIME", keepSpecs)
     end
 
     -- Group name FontStrings are the source for Auras3 name-color overlays.
@@ -296,7 +307,7 @@ _MSUF_RunFontProbe = function(expectedGeneration)
     if _ConfiguredFontReady(_fontSettle.path) then
         _MSUF_BumpFontApplyEpoch()
         _fontSettle.active = false
-        UpdateAllFonts()
+        ApplyFonts(_fontSettle.loginProbe)
 
         if generation ~= _fontSettle.generation then
             _MSUF_ScheduleFontProbe()
@@ -334,13 +345,16 @@ _MSUF_ScheduleFontProbe = function()
     _fontSettle.pending = true
 end
 
-RequestFontRecovery = function()
+RequestFontRecovery = function(reason)
     _fontSettle.forceNext = true
     if _MSUF_FontCombatLocked() then
         _MSUF_DeferFontRecoveryAfterCombat(true)
         return false
     end
-    return UpdateAllFonts()
+    return ApplyFonts(reason == "PLAYER_ENTERING_WORLD")
+end
+local function UpdateAllFonts(...)
+    return ApplyFonts(false, ...)
 end
 local function RequestExternalFontRecovery()
     -- Newly registered media may make a failed file readable.
