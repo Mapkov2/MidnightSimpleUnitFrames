@@ -11,7 +11,7 @@ local selectedPartyTarget
 -- Priority Frames section: what target and focus show. "hidden" is a unit the client will not name.
 local watched, truth, secretCompare, tank = {}, setmetatable({}, { __mode = "k" }), false, nil
 
-local stealableBuff = false
+local stealableBuff -- the unit that carries a buff the player can purge
 local physicalHeight, logicalHeight = 1440, 768
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local env = h.env
@@ -19,7 +19,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.GetPhysicalScreenSize = function() return 2560, physicalHeight end
     env.GetScreenHeight = function() return logicalHeight / env.UIParent:GetEffectiveScale() end
     local rosterExists = env.UnitExists
-    env.UnitExists = function(unit) return unit == "target" or rosterExists(unit) end
+    env.UnitExists = function(unit) return unit == "target" or unit == stealableBuff or rosterExists(unit) end
     local rosterGUID = env.UnitGUID
     env.UnitGUID = function(unit)
         if watched[unit] == "hidden" or watched[unit] and secretCompare then return Secrets.New("string") end
@@ -52,7 +52,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.UnitThreatSituation = function() return threat end
     env.RAID_CLASS_COLORS = colors
     env.C_UnitAuras.GetAuraDataByIndex = function(unit, index, filter)
-        if stealableBuff and unit == "target" and index == 1 and filter == "HELPFUL" then
+        if unit == stealableBuff and index == 1 and filter == "HELPFUL" then
             return { auraInstanceID = 7, isHelpful = true, isStealable = true }
         end
     end
@@ -306,7 +306,7 @@ if h.core.Client.IsClassic then
         assert(painted == wanted and UF.GetActiveBorderVisual(target).source == wanted,
             label .. ": the outline shows " .. tostring(painted))
     end
-    stealableBuff = true
+    stealableBuff = "target"
     assert(update(target, cfg, "target") == true and target._msufA3PurgeActive == true, "the stealable buff was not seen")
     Expect("purge", "stealable buff on the target")
     threat = 2
@@ -315,9 +315,24 @@ if h.core.Client.IsClassic then
     threat = 0
     Event(target, "UNIT_THREAT_SITUATION_UPDATE")
     Expect("purge", "aggro gone, stealable buff left")
-    stealableBuff = false
+    stealableBuff = nil
     update(target, cfg, "target")
     Expect("normal", "stealable buff gone")
+    -- The switch is set for all frames, but only Target and Focus have the border: a buff on anybody else leaves the outline alone.
+    local wrong = {}
+    for _, unit in ipairs(UF.unitOrder) do
+        local frame = unit == "target" and target or h.env.CreateFrame("Button", nil, h.env.UIParent)
+        frame.MSUFUnitKey = unit
+        assert(UF.ApplySpec(frame, UF.Config.RefreshUnit(unit), nil, { Health = true, Auras = true, Borders = true }))
+        stealableBuff = unit
+        Event(frame, "UNIT_AURA")
+        local lit = UF.GetActiveBorderVisual(frame).source == "purge"
+        if lit ~= (unit == "target" or unit == "focus") then wrong[#wrong + 1] = unit .. (lit and " lights" or " stays dark") end
+        stealableBuff = nil
+        Event(frame, "UNIT_AURA")
+        assert(UF.GetActiveBorderVisual(frame).source ~= "purge", unit .. ": the Purge border outlived the buff")
+    end
+    assert(#wrong == 0, "the Purge border belongs to Target and Focus, but with a stealable buff " .. table.concat(wrong, ", "))
     db.general.purgeOutlineMode = savedMode
     UF.RefreshBorders("target")
 end
