@@ -1211,6 +1211,11 @@ end
 if MSUF.Client.SupportsBlizzardEditMode then
     SETTER_ONLY_SETTINGS.blizzardEditModeIntegration = { "MSUF_BlizzardEditMode_SetEnabled", "enabled" }
 end
+-- Called without a value they follow the saved switch and turn off only what MSUF turned on.
+if MSUF.TooltipSpellIDs then
+    SETTER_ONLY_SETTINGS.tooltipShowAuraSpellIDs = { apply = MSUF.TooltipSpellIDs.Apply }
+    SETTER_ONLY_SETTINGS.tooltipShowAuraCasterNames = { apply = MSUF.TooltipSpellIDs.ApplyCasterNames }
+end
 local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
 local function BarHistoryFlag(key)
     if type(key) ~= "string" then return end
