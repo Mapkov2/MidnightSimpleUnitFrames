@@ -430,6 +430,9 @@ function Overlap.TryOpen(frame, anchor, openPopup)
     if not (clicked and EM2.State.IsActive() and Interactive(anchor)) then return false end
     if EM2.Util.IsConfigCombatLocked() or IsModifierKeyDown() then return false end
     if not (MenuUtil and MenuUtil.CreateContextMenu) then return false end
+    -- A native context menu hands the addon-created proxy to Blizzard's gamepad focus manager.
+    local input = InputUtil
+    if input and input.IsGamepadUIEnabled and input.IsGamepadUIEnabled() == true then return false end
 
     local cursorX, cursorY = GetCursorPosition()
     if not (cursorX and cursorY) then return false end

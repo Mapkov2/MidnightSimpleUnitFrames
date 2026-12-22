@@ -145,6 +145,16 @@ Click(extra)
 assert(opened == "player" and popupAnchor == player and not menu, "supplemental and main counted twice")
 suiteMover:SetScale(0.5)
 Bounds(suiteMover, 200, 200, 100, 80)
+if flavor == "Forever" or flavor == "Mainline" then
+    local input = env.InputUtil
+    env.InputUtil = { IsGamepadUIEnabled = function() return true end }
+    opened, popupAnchor = nil, nil
+    Click(unitMover)
+    assert(created == 0 and opened == "player" and popupAnchor == player, "Gamepad UI opened a native menu instead of Player")
+    Click(suiteMover)
+    assert(created == 0 and opened == suiteKey and popupAnchor == suiteMover, "Gamepad UI lost the selected Suite mover")
+    env.InputUtil = input
+end
 opened = nil
 Click(unitMover, "RightButton")
 assert(menu and menu.owner == unitMover and #menu.rows == 2 and not opened, "scaled overlap did not defer popup")
