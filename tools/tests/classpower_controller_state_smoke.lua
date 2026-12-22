@@ -253,3 +253,21 @@ do
     assert(Near(MarkAt(), .25), "a mark at 300 did not move with the player's maximum health")
 end
 print("classpower_controller_state_smoke: marks on Stagger PASS")
+
+-- Vengeance Soul Fragments: a pip without a fragment shows Empty opacity, like every other pip resource.
+do
+    local fragments
+    local t = Start("DEMONHUNTER", 2, 17, { classPowerFilledAlpha = .9, classPowerEmptyAlpha = .2 })
+    C_Spell.GetSpellCastCount = function() return fragments end
+    assert(t.CP.powerType == "SOUL_FRAGMENTS_VENG" and t.CP.currentMax == 6, "the fixture shows no Soul Fragments")
+    -- A restricted count leaves the filled pips open: they all keep Filled opacity, the client clamps their fill.
+    for _, case in ipairs({ { 3, 3 }, { 5, 5 }, { nil, 0 }, { { __secret = true }, 6 }, { 1, 1 }, { 6, 6 } }) do
+        fragments = case[1]
+        t.CP.updateFn(t.CP.powerType, t.CP.currentMax)
+        for i = 1, 6 do
+            local shown, wanted = t.CP.bars[i]:GetAlpha(), i <= case[2] and .9 or .2
+            assert(Near(shown, wanted), ("%d Soul Fragments: pip %d has opacity %s, wants %s"):format(case[2], i, shown, wanted))
+        end
+    end
+end
+print("classpower_controller_state_smoke: Soul Fragments PASS")
