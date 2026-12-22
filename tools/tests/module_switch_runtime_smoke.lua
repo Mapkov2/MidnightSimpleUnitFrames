@@ -255,6 +255,19 @@ local function Login(general, partyAnchor)
         end
         return live
     end
+    if flavor == "Forever" and not core.Lifecycle.SystemOff("groupframes") then
+        -- The fake header creates no children. Coverage watches units only after a live frame binds them.
+        for _, line in ipairs(Live().groupframes) do
+            Check(not line:find("GroupFrames_BuffCoverage.lua:%d+ UNIT_AURA"), "buff coverage watched an empty header")
+        end
+        local header = assert(core.GF.headers.party)
+        local child = env.CreateFrame("Button", nil, header, header:GetAttribute("template"))
+        header:SetAttribute("child1", child)
+        child:SetAttribute("unit", "player")
+        core.GF.ScanHeader("party", "party")
+        Settle()
+        Check(core.GF.FrameForUnit("player"), "the solo party member did not bind")
+    end
     return world, core, Live(), Settle, prompts, Live
 end
 
