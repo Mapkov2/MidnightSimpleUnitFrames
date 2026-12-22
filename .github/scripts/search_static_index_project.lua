@@ -137,7 +137,7 @@ local MATRIX_ROWS, MATRIX_ORDER = LoadClientMatrix()
 
 -- WoW Forever is not a matrix row: it shares the Mainline TOCs and is placed by
 -- Blizzard's own Camelot marker, never by a project ID or a TOC suffix. The Mainline
--- row already records its interface, the only entry below the six-digit Midnight
+-- row already records its interface, the first entry below the six-digit Midnight
 -- range, so the build target is derived from the matrix instead of being invented.
 -- Its capability answers differ from Midnight's (tap denied, pet happiness,
 -- surnames, no arena, no empowered casts), and it reads the same index file, so a

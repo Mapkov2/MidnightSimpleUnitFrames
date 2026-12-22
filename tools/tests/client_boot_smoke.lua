@@ -38,9 +38,23 @@ Check(known[flavor] == true, "unknown flavor " .. flavor
 
 local world = World.New(root, flavor)
 -- The display patch can differ from the interface version, even on a shared TOC.
-local patch = ({ Mainline = "12.2.0", Forever = "1.60.1", Vanilla = "1.15.9", TBC = "2.5.6", Mists = "5.5.4" })[flavor]
+local patch = ({ Mainline = "12.2.0", Forever = "1.60.2", Vanilla = "1.15.9", TBC = "2.5.6", Mists = "5.5.4" })[flavor]
 world.env.GetBuildInfo = function() return patch, "00000", "2026-01-01", world.client.interface end
 world:Boot()
+
+-- The client leaves out an addon as out of date when its TOC does not list the client's interface number.
+do
+    local major, minor, fix = patch:match("^(%d+)%.(%d+)%.(%d+)$")
+    for _, addon in ipairs({ "MidnightSimpleUnitFrames", "MidnightSimpleUnitFrames_Options", "MidnightSimpleUnitFrames_Locales" }) do
+        local toc = addon .. "/" .. addon .. "_" .. world.client.tocSuffix .. ".toc"
+        local file = assert(io.open(root .. "/" .. toc, "rb"))
+        local listed = file:read("*a"):match("## Interface:([^\r\n]*)") .. ","
+        file:close()
+        for _, number in ipairs({ world.client.interface, major * 10000 + minor * 100 + fix }) do
+            Check(listed:find(" " .. number .. ",", 1, true), toc .. " does not list interface " .. number)
+        end
+    end
+end
 
 -- Load -------------------------------------------------------------------
 local failure = world:FirstFailure()

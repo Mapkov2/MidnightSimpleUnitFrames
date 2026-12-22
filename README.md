@@ -95,7 +95,7 @@ The Core addon runs normally without opening Options; the Options companion is l
 | | |
 | --- | --- |
 | **Game** | World of Warcraft: Midnight, WoW Forever, Classic Era, The Burning Crusade Anniversary and Mists of Pandaria Classic |
-| **Interface versions** | Midnight 12.0.7, 12.1.0 and 12.1.5; WoW Forever 16001; Classic Era 1.15.9; TBC Anniversary 2.5.6; Mists Classic 5.5.4 (`tools/classic-client-matrix.tsv` is the list) |
+| **Interface versions** | Midnight 12.0.7, 12.1.0 and 12.1.5; WoW Forever 16001 and 16002; Classic Era 1.15.9; TBC Anniversary 2.5.6; Mists Classic 5.5.4 (`tools/classic-client-matrix.tsv` is the list) |
 | **Client differences** | Classic Era has no focus, boss or arena frames and TBC Anniversary no boss frames; arena frames exist on Midnight, TBC Anniversary and Mists Classic, Mythic Raid group frames on Midnight only |
 | **Stable version** | 7.0.3, shared by all supported clients |
 | **Main command** | `/msuf` |
