@@ -333,7 +333,6 @@ UnitHealth	unit	Blizzard unit-state API; the harness answers it with a stub inst
 UnitHealthMax	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitHealthMissing	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (*)
 UnitHealthPercent	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnitInAnyGroup	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitInOtherParty	api	Blizzard UI/client API; upstream/live:Blizzard_UnitFrame/Mainline/PartyMemberFrame.lua:417 defines or uses this global
 UnitInRaid	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitInRange	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
@@ -365,8 +364,8 @@ UnitOnTaxi	api	Blizzard UI/client API; upstream/live:Blizzard_ActionBar/Shared/P
 UnitPartialPower	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPhaseReason	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPlayerControlled	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnitPlayerOrPetInParty	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (Vanilla,Mists,TBC)
-UnitPlayerOrPetInRaid	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (Vanilla,Mists,TBC)
+UnitPlayerOrPetInParty	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (*)
+UnitPlayerOrPetInRaid	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (*)
 UnitPosition	api	Blizzard UI/client API; upstream/live:Blizzard_BoostTutorial/Blizzard_TutorialLogic.lua:853 defines or uses this global
 UnitPower	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitPowerDisplayMod	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
