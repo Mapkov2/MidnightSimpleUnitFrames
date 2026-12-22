@@ -460,6 +460,77 @@ if world.core.Client.IsRetail then
     g.showGCDBar = false
     applySettings()
 end
+-- The attached GCD bar shares the player's bar with the casts before it.
+g.showGCDBar, g.castbarFadeEnabled = true, false
+applySettings()
+world.secretCooldowns = false
+local gcdDriver = assert(world:Named("MSUF_GCDBarDriver"))
+local function Instant()
+    world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+    world:Fire(gcdDriver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 1449)
+end
+local function GCDBarShown()
+    return player:IsShown() and player._msufGCDActive == true and player.castText.text:find("1449", 1, true) ~= nil
+end
+local function Kick(stopFirst)
+    Cast("Kicked", "Kicked recipient")
+    world:Advance(.5)
+    world.casting.player = nil
+    if stopFirst then world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Kicked", 133, 101) end
+    world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "Kicked", 133, "Creature-0-1", 101)
+    if not stopFirst then world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Kicked", 133, 101) end
+end
+local hold = C.Utils.GetInterruptFeedbackDuration()
+for _, stopFirst in ipairs({ false, true }) do
+    Kick(stopFirst)
+    local feedback = player.castText.text
+    Check(player:IsShown() and player.interruptFeedbackEndTime == world.clock + hold, "kick fixture shows no interrupt feedback")
+    world:Advance(hold / 2)
+    Instant()
+    Check(player:IsShown() and player.castText.text == feedback, "an instant replaced the interrupt feedback")
+    world:Advance(hold / 2 + .05)
+    Check(not player:IsShown(), "the interrupt feedback outlived its time")
+    Instant()
+    world:Advance(1)
+    Check(GCDBarShown(), "an instant after the interrupt feedback has no GCD bar")
+    world:Advance(1)
+end
+-- A gathering cast can start inside the GCD of an instant; that GCD ends during the cast's interrupt feedback.
+Instant()
+world:Advance(.9)
+Kick()
+local feedback = player.castText.text
+world:Advance(hold / 2)
+Check(player:IsShown() and player.castText.text == feedback, "the end of an earlier GCD took the interrupt feedback away")
+world:Advance(hold)
+-- The feedback is over by the clock, but its hide runs later in the same frame.
+Kick()
+world:Advance(hold / 2)
+world.clock = player.interruptFeedbackEndTime
+Instant()
+world:Advance(1)
+Check(GCDBarShown(), "the end of the interrupt feedback hid a running GCD bar")
+world:Advance(1)
+Check(not player:IsShown(), "the GCD bar after an interrupt outlived its GCD")
+if flavor == "Mainline" or flavor == "Forever" then
+    -- An empowered cast replaces long feedback, whose hide is still due when a later GCD bar runs.
+    g.castbarInterruptFeedbackDuration = 2
+    applySettings()
+    Kick()
+    world:StartChannel("player", "Empower after a kick", 1.2, 120, { empowered = true, spellID = 357208 })
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "After-kick", 357208, 120)
+    world:Advance(.5)
+    world.channeling.player = nil
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "After-kick", 357208, true, nil, 120)
+    world:Advance(.7)
+    Instant()
+    world:Advance(1)
+    Check(GCDBarShown(), "feedback that an empowered cast had replaced hid a running GCD bar")
+    world:Advance(1)
+    g.castbarInterruptFeedbackDuration = hold
+end
+g.showGCDBar, g.castbarFadeEnabled = false, true
+applySettings()
 local violations = stopWatch()
 Check(#violations == 0, table.concat(violations, "\n"))
 Check(#world.errors == 0, table.concat(world.errors, "\n"))

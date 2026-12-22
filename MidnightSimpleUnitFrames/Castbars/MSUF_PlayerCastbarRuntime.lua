@@ -1274,7 +1274,8 @@ local function EnsureInterruptHideCallback(frame)
         frame._msufPlayerInterruptHidePending = nil
         frame._msufPlayerInterruptHideToken = nil
         frame._msufPlayerInterruptHideDeadline = nil
-        HidePlayerFrameIfNoLongerCasting(frame)
+        -- Cleared by the empowered cast or GCD bar that took the bar over.
+        if frame.interruptFeedbackEndTime then HidePlayerFrameIfNoLongerCasting(frame) end
     end
 end
 
