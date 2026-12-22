@@ -256,7 +256,8 @@ local function RegisterClassResource(K)
         { "dropdown", "widthMode", "player", { "Width mode", WIDTH_MODES }, field = "classPowerWidthMode", apply = A.ApplyClassPowerSource,
             help = "Auto fit pips is active only for Circle, Diamond and Hex. It uses pip count x pip size plus gaps.",
             gate = "cpPlayer", needs = "cpPlayer", dependents = true },
-        { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", gate = "cpWidth", needs = false,
+        { "slider", "width", 0, { "Width", 30, 800, 1 }, field = "classPowerWidth", policy = "customWidth",
+            gate = "cpWidth", needs = false,
             value = { "Width mode", "Custom" }, apply = A.ApplyClassPowerSource },
         { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cpPlayer", needs = "cpPlayer" },
         { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cpPlayer", needs = "cpPlayer" },
@@ -529,7 +530,8 @@ local function RegisterExtraHealth(K)
         { "dropdown", "widthMode", "class", { "Width mode", A.PLAYER_HP_WIDTH_VALUES }, field = "playerHPBarWidthMode", gate = "hp",
             dependents = true, tip = Tip("Width Mode", "Class Resource and Player Power follow existing frames. Custom uses the "
                 .. "slider below. Width is resolved only during layout refresh.") },
-        { "slider", "manualWidth", 0, { "Custom width", 20, 1200, 1 }, field = "playerHPBarWidth", gate = "hpManual", needs = false,
+        { "slider", "manualWidth", 0, { "Custom width", 20, 1200, 1 }, field = "playerHPBarWidth", policy = "customWidth",
+            gate = "hpManual", needs = false,
             value = { "Width mode", "Custom" } },
         { "dropdown", "shape", "BAR", { "Shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
             dependents = true, tip = Tip("Shape", "Bar keeps the normal statusbar. Follow Player Power mirrors the independent "
@@ -600,7 +602,8 @@ local function RegisterAltMana(K)
     K.Controls("alternative_mana.layout", "bars", A.ApplyClassPower, {
         { "dropdown", "widthMode", "player", { "Width mode", A.ALT_MANA_WIDTH_VALUES }, field = "altManaWidthMode", gate = "alt",
             dependents = true },
-        { "slider", "width", 0, { "Custom width", 20, 1200, 1 }, field = "altManaWidth", gate = "altWidth", value = { "Width mode", "Custom" } },
+        { "slider", "width", 0, { "Custom width", 20, 1200, 1 }, field = "altManaWidth", policy = "customWidth",
+            gate = "altWidth", value = { "Width mode", "Custom" } },
         { "slider", "height", 4, { "Height", 2, 30, 1 }, field = "altManaHeight", gate = "alt" },
         { "slider", "x", 0, { "X", -1000, 1000, 1 }, field = "altManaOffsetX", gate = "alt" },
         { "slider", "y", -2, { "Y", -50, 50, 1 }, field = "altManaOffsetY", gate = "alt" },

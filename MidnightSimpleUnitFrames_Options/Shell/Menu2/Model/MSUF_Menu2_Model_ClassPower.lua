@@ -675,6 +675,18 @@ function Page.RowAccessors(page, row, source, apply)
             if value < 0 then value = 0 elseif value > 100 then value = 100 end
             return floor(value + 0.5)
         end
+    elseif policy == "customWidth" then
+        local minimum, maximum, mode = row[4][2], row[4][3], key .. "Mode"
+        return function()
+            local bars = source()
+            local width = tonumber(bars[key]) or 0
+            if bars[mode] ~= "custom" then return width end
+            if width < minimum then
+                width = tonumber(Player().width) or 275
+                if key ~= "playerHPBarWidth" then width = width - 4 end
+            end
+            return math.max(minimum, math.min(maximum, floor(width + 0.5)))
+        end
     elseif policy == "detachedPowerWidth" then
         row.companionWrites = { "player.detachedPowerBarSyncClassPower" }
         row[3] = nil

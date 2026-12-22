@@ -161,4 +161,32 @@ end)
 Transfer("Extra health bar", "mana", true, { 1, 3 }, function()
     return bars.playerHPBarWidth == 271 and bars.playerHPBarTextSize == 12 and bars.altManaWidth == 321
 end)
+-- The editor exposes the effective custom width even when the profile stores the zero sentinel.
+db.player.width = 275
+bars.showClassPower, bars.showAltMana, bars.playerHPBarEnabled = true, true, true
+local function CheckWidth(part, key, expected, minimum, maximum)
+    local mode = key .. "Mode"
+    bars[mode], bars[key] = "custom", 0
+    for _, setting in ipairs(ui.partByKey[part].settings) do
+        if setting.savedKey == "bars." .. key then
+            local access = assert(M.EditorSpecs.RowAccess(setting, "player"), key)
+            Check(access.get() == expected and bars[key] == 0, key .. " did not show inherited width")
+            bars[key] = minimum - 1
+            Check(access.get() == expected, key .. " kept an invalid width")
+            bars[key] = nil
+            Check(access.get() == expected and bars[key] == nil, key .. " seeded a missing width")
+            access.set(expected + 1)
+            Check(bars[key] == expected + 1 and access.get() == expected + 1, key .. " step did not stick")
+            bars[key] = maximum
+            Check(access.get() == maximum, key .. " lost explicit maximum")
+            bars[mode], bars[key] = "player", 0
+            Check(access.get() == 0, key .. " changed outside Custom")
+            return
+        end
+    end
+    error("missing " .. key)
+end
+CheckWidth("Class resource", "classPowerWidth", 271, 30, 800)
+CheckWidth("Extra health bar", "playerHPBarWidth", 275, 20, 1200)
+CheckWidth("Alt mana bar", "altManaWidth", 271, 20, 1200)
 print("classpower_workspace_layers_smoke: passed " .. flavor)
