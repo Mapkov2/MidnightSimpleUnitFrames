@@ -1984,6 +1984,27 @@ do
             Moved("the boss buffs' step moved another element", 2, 1)
             Check(EM2.Undo.DoUndo() and EM2.Undo.DoUndo() and boss.buffGroupOffsetY == 20, "a3 selection: undo lost the boss buffs' place")
         end
+        -- The pet's auras have no saved place until they are moved: the first step starts where they are shown.
+        profile.showPet, profile.perUnit.pet = true, nil
+        profile.shared.buffGroupOffsetX, profile.shared.buffGroupOffsetY = 0, 34
+        profile.shared.debuffGroupOffsetX, profile.shared.debuffGroupOffsetY = 330, 34
+        local function PetLane(kind)
+            auras.InvalidateUnitRuntimeConfig("pet")
+            local lane = auras.ResolveUnitFrameConfig("pet").lanes[kind]
+            return lane.x, lane.y
+        end
+        for _, kind in ipairs({ "debuff", "buff" }) do
+            auras.EditMode.RefreshUnit("pet")
+            local group = assert(auras.EditMode.groups.pet[kind], "a3 selection: pet auras missing")
+            NativeGeometry(group)
+            ClickAura(group)
+            EM2.Popups.CloseAll()
+            local laneX, laneY = PetLane(kind)
+            EM2.Nudge.By(1, 0)
+            local nextX, nextY = PetLane(kind)
+            Check(nextX == laneX + 1 and nextY == laneY, ("a3 selection: one step right moved the pet's %ss from %d,%d to %d,%d")
+                :format(kind, laneX, laneY, nextX, nextY))
+        end
     end
 
     -- 1. Castbar + Target Buffs + Target Debuffs (both castbar lead and aura lead).

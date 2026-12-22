@@ -269,7 +269,8 @@ local function NudgeAuraGroup(db, auraGroup, unitKey, ndx, ndy)
             local customIndex = CUSTOM_GROUP_INDEX[auraGroup]
             if pair then
                 local kx, ky = pair[1], pair[2]
-                local shared = a2.shared or {}
+                --- A lane without a saved place stands at the lane default, not at the old auras3.shared offsets.
+                local defaults = MSUF.MSUF_Auras3.LaneKeySchema.FallbackDefaults()
                 for _, k in ipairs(applyKeys) do
                     a2.perUnit[k] = a2.perUnit[k] or {}
                     local uc = a2.perUnit[k]
@@ -280,10 +281,8 @@ local function NudgeAuraGroup(db, auraGroup, unitKey, ndx, ndy)
                     uc.layout = uc.layout or {}
                     uc.overrideLayout = true
                     local lay = uc.layout
-                    local cx = (lay[kx] ~= nil) and lay[kx] or (shared[kx] or 0)
-                    local cy = (lay[ky] ~= nil) and lay[ky] or (shared[ky] or 0)
-                    lay[kx] = floor(((tonumber(cx) or 0) + ndx) + 0.5)
-                    lay[ky] = floor(((tonumber(cy) or 0) + ndy) + 0.5)
+                    lay[kx] = floor((tonumber(lay[kx]) or defaults[kx] or 0) + ndx + 0.5)
+                    lay[ky] = floor((tonumber(lay[ky]) or defaults[ky] or 0) + ndy + 0.5)
                 end
             elseif customIndex then
                 --- Custom containers persist position as placed.x/y on the
