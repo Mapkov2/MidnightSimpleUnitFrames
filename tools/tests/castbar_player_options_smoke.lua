@@ -580,8 +580,9 @@ do
         CheckCast(recipient, true)
         world:Advance(.5)
     end
-    local function KickedChannel()
+    local function KickedChannel(earlierInterrupt)
         RunningChannel("Kicked channel recipient")
+        if earlierInterrupt then earlierInterrupt() end
         world.channeling.player = nil
         world:Fire(player, "UNIT_SPELLCAST_CHANNEL_STOP", "player", "Channel-before", 133, "Creature-0-1", 130)
     end
@@ -614,6 +615,26 @@ do
         end
     end
     g.castbarShowLatency = true
+    -- Without interrupt feedback a kick frees the bar at once, for the GCD bar too.
+    env.MSUF_DB.player.showInterrupt = false
+    applySettings()
+    local function ChannelInterrupted()
+        world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "Channel-before", 133, "Creature-0-1", 130)
+    end
+    for _, case in ipairs({ { "a kicked channel", KickedChannel }, { "a kicked cast", Kick },
+        { "a kicked channel with an earlier INTERRUPTED", function() KickedChannel(ChannelInterrupted) end },
+        { "a kicked channel with a later INTERRUPTED", function() KickedChannel() ChannelInterrupted() end } }) do
+        case[2]()
+        Check(not player:IsShown(), case[1] .. " is still on the castbar with the interrupt feedback off")
+        for _ = 1, 2 do
+            world:Advance(2)
+            Instant()
+            Check(GCDBarShown(), "with the interrupt feedback off an instant after " .. case[1] .. " has no GCD bar")
+            CheckOwnContent("with the interrupt feedback off the GCD bar after " .. case[1])
+        end
+        world:Advance(2)
+    end
+    env.MSUF_DB.player.showInterrupt = previousInterrupt
     applySettings()
     Cast("Next", "Next recipient")
     CheckCast("Next recipient", false)

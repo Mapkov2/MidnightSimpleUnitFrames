@@ -1286,6 +1286,7 @@ local function ShowInterruptFeedback(frame, label)
     frame._msufSoftResyncToken = (frame._msufSoftResyncToken or 0) + 1
     frame._msufSoftResyncScheduledToken = nil
     ClearPendingPlayerInterrupt(frame)
+    frame._msufActiveCastUnit = nil
     local playerDB = (Config.Read().player) or {}
     if playerDB.showInterrupt == false then
         InvalidatePlayerInterruptHide(frame)
@@ -1314,7 +1315,6 @@ local function ShowInterruptFeedback(frame, label)
     if Runtime.ClearCastbarTimerDuration and frame.statusBar then
         Runtime.ClearCastbarTimerDuration(frame.statusBar)
     end
-    frame._msufActiveCastUnit = nil
     frame._msufActiveCastGUID = nil
     frame._msufActiveSpellID = nil
     frame._msufActiveCastBarID = nil
