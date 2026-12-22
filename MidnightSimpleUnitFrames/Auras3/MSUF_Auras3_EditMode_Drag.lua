@@ -643,8 +643,6 @@ EndAuraGroupDrag = function(self, button, suppressClick)
         self._msufEM2EndDrag = nil
         self._dragging = false
         if activeTickerAuraGroup == self then activeTickerAuraGroup = nil end
-        local Snap = EM2 and EM2.Snap
-        if Snap and Snap.HideGuides then Snap.HideGuides() end
         local moved = EM2 and EM2.Ticker and EM2.Ticker.EndDrag and EM2.Ticker.EndDrag() == true or false
         if self._msufA3HistoryDrag then
             self._msufA3HistoryDrag = nil

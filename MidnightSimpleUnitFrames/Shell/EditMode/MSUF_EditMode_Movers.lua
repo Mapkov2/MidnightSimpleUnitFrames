@@ -646,8 +646,6 @@ local function CreateMover(key, cfg, deferSync)
         moverVisualState[self] = nil
         self._coordFS:Hide()
 
-        if EM2.Snap and EM2.Snap.HideGuides then EM2.Snap.HideGuides() end
-
         local moved = false
         if EM2.Ticker then moved = EM2.Ticker.EndDrag() end
         if self._msufHistoryDrag then

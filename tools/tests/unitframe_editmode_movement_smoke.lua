@@ -1556,7 +1556,8 @@ do
     NativeGeometry(assert(EM2.Movers.Get(riderKey), "group rider mover missing"))
     Check(EM2.HUD.IsShown(), "group: the toolbar is not shown")
     local function Mover(key) return EM2.Movers.Get(key) end
-    local function Press(key, dx, dy)
+    -- slip: how far up the hand still moves between the last frame and the release.
+    local function Press(key, dx, dy, slip)
         local m = Mover(key)
         world.widgets:AdvanceTime(1)
         cursorX, cursorY = Physical(m)
@@ -1565,6 +1566,7 @@ do
         if dx then
             cursorX, cursorY = cursorX + dx, cursorY + dy
             ticker:GetScript("OnUpdate")(ticker, .016)
+            cursorY = cursorY + (slip or 0)
         end
         mouseDown = false
         m:GetScript("OnMouseUp")(m, "LeftButton")
@@ -1735,6 +1737,12 @@ do
         shift = false
         Press("player", 6, 0)
         Check(playerConf.offsetX == 346, "snap rider: attached rider held player at " .. tostring(playerConf.offsetX))
+        for _, step in ipairs({ -6, 6 }) do
+            local shown = playerConf.offsetX + step
+            Press("player", step, 0, 1)
+            Check(playerConf.offsetX == shown, "snap rider: a release in motion dropped player on its rider's old place, "
+                .. tostring(playerConf.offsetX) .. " instead of " .. shown)
+        end
         -- An independent mover still snaps to the former rider after the drag ends.
         Mover("player"):Hide()
         targetConf.offsetX, targetConf.offsetY = 346, -80
@@ -1890,7 +1898,7 @@ do
         world.widgets:RunTimers()
     end
 
-    local function ClickAura(group, dx, dy)
+    local function ClickAura(group, dx, dy, slip)
         world.widgets:AdvanceTime(1)
         cursorX, cursorY = Physical(group)
         mouseDown = true
@@ -1899,6 +1907,7 @@ do
             cursorX, cursorY = cursorX + dx, cursorY + dy
             group:GetScript("OnDragStart")(group, "LeftButton")
             ticker:GetScript("OnUpdate")(ticker, .016)
+            cursorY = cursorY + (slip or 0)
         end
         mouseDown = false
         group:GetScript("OnMouseUp")(group, "LeftButton")
@@ -2112,6 +2121,19 @@ do
     Check(tLay.buffGroupOffsetX == rbX and tLay.buffGroupOffsetY == rbY
         and tLay.debuffGroupOffsetX == rdX and tLay.debuffGroupOffsetY == rdY,
         "a3 group: riding aura double-moved when dragged as lead")
+
+    -- With Snap on, an element that rides along does not pull the group back at the release.
+    do
+        local rider = EM2.Registry.Get("external:grouptest:rider").getFrame()
+        rider:ClearAllPoints()
+        rider:SetPoint("CENTER", tBuff, "CENTER", 0, 60)
+        EM2.Movers.SyncAll()
+        db.general.editModeSnapEnabled = true
+        ClickAura(tBuff, 6, 0, 1)
+        Check(db.target.offsetX == uX + 56, "a3 group: a release in motion dropped the group on its rider's old place, "
+            .. tostring(db.target.offsetX) .. " instead of " .. uX + 56)
+        db.general.editModeSnapEnabled = false
+    end
 
     -- 4. Shift-click toggle-out, hide drop, and clean Edit Mode exit (zero lingering drivers).
     shift = true

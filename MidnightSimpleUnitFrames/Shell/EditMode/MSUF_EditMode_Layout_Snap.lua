@@ -151,6 +151,7 @@ local function HideGaps()
     end
 end
 
+--- Also forgets what rides along, so a drag calls it after its last Snap.Apply.
 function Snap.HideGuides(immediate)
     HideGaps()
     ClearActiveGuides(immediate ~= true)
