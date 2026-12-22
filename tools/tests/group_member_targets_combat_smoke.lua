@@ -401,4 +401,79 @@ for _, attached in ipairs({ true, false }) do
         Repaint()
     end
 end
+
+-- R055B-3: first standalone build with own target included and all buttons already shown
+-- must start the 0.2 s target health ticker without waiting for a visibility transition.
+do
+    local hpByUnit = { party1target = 77 }
+    local created, targetTickers = {}, {}
+    local h2 = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(w)
+        w.env.MAX_BOSS_FRAMES = 5
+        local origTicker = w.env.C_Timer.NewTicker
+        w.env.C_Timer.NewTicker = function(delay, cb, iter)
+            local tk = origTicker(delay, cb, iter)
+            if delay == 0.2 then targetTickers[#targetTickers + 1] = tk end
+            return tk
+        end
+        local origHP = w.env.UnitHealth
+        w.env.UnitHealth = function(u)
+            if hpByUnit[u] ~= nil then return hpByUnit[u] end
+            return origHP(u)
+        end
+        local origCreate = w.env.CreateFrame
+        w.env.CreateFrame = function(frameType, name, parent, template, ...)
+            local frame = origCreate(frameType, name, parent, template, ...)
+            if template == "MSUF_GroupAdditionalUnitTemplate" then
+                local health = origCreate("StatusBar", nil, frame)
+                health.Background = health:CreateTexture(nil, "BACKGROUND")
+                health.Name = health:CreateFontString(nil, "OVERLAY")
+                frame.Health = health
+                local origSetAttr = frame.SetAttribute
+                frame.SetAttribute = function(self, key, value)
+                    origSetAttr(self, key, value)
+                    local hook = self:GetScript("OnAttributeChanged")
+                    if hook then hook(self, key, value) end
+                end
+                created[#created + 1] = frame
+                if w.env.MSUF_GroupAdditionalUnitOnLoad then
+                    w.env.MSUF_GroupAdditionalUnitOnLoad(frame)
+                end
+            end
+            return frame
+        end
+    end })
+    local c2 = h2.GF.GetConf("party")
+    c2.enabled, c2.showSolo, c2.targetsEnabled, c2.targetsAttach, c2.targetsIncludePlayer = true, true, true, false, true
+    h2:SetRoster({ "player", "party1", "party2", "party3", "party4" })
+    h2.GF.InvalidateCompiledSpecs("party")
+    h2.GF.RefreshHeaderLayout()
+    local beforeCount = #targetTickers
+    h2:Event("GROUP_ROSTER_UPDATE")
+    h2:RunTimers()
+    local function ActiveTickers()
+        local out = {}
+        for i = beforeCount + 1, #targetTickers do
+            local tk = targetTickers[i]
+            if not (tk.cancelled or (tk.IsCancelled and tk:IsCancelled())) then out[#out + 1] = tk end
+        end
+        return out
+    end
+    local liveTickers = ActiveTickers()
+    assert(#liveTickers == 1, "standalone targets expected 1 active health ticker, got " .. #liveTickers)
+    local btn1
+    for i = 1, #created do if created[i].unit == "party1target" then btn1 = created[i] break end end
+    assert(btn1 and btn1.Health:GetValue() == 77, "initial standalone target health expected 77")
+    hpByUnit.party1target = 31
+    for i = 1, #liveTickers do
+        (liveTickers[i].callback or liveTickers[i].fn or liveTickers[i][2])(liveTickers[i])
+    end
+    assert(btn1.Health:GetValue() == 31, "standalone target health stayed frozen at " .. tostring(btn1.Health:GetValue()))
+    for i = 1, #created do
+        created[i]:Hide()
+        local onHide = created[i]:GetScript("OnHide")
+        if onHide then onHide(created[i]) end
+    end
+    assert(#ActiveTickers() == 0, "target ticker stayed alive after hiding all standalone buttons")
+end
+
 print("group_member_targets_combat_smoke: PASS (" .. flavor .. ": off, attach, combat birth, replay, once, own colour and back, revive, module off)")
