@@ -109,7 +109,12 @@ EnumerateFrames	api	Blizzard client API
 EssentialCooldownViewer	frame	Blizzard UI frame or font object; upstream/live:Blizzard_CooldownViewer/CooldownViewer.xml:298 defines or uses this global
 EventRegistry	table	Blizzard EventRegistry callback registry
 ExecuteFrameScript	api	Blizzard UI/client API; upstream/live:Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseTableBuilder.lua:80 defines or uses this global
+GAMEPAD_DPAD	constant	Blizzard constant/shared value; upstream/forever:Blizzard_SharedXML/Shared/GamepadConstants.lua:12 defines or uses this global
+GAMEPAD_DPAD_HORIZONTAL	constant	Blizzard constant/shared value; upstream/forever:Blizzard_SharedXML/Shared/GamepadConstants.lua:13 defines or uses this global
+GAMEPAD_PROMPT_DIVIDER_PLUS	constant	Blizzard constant/shared value; upstream/forever:Blizzard_SharedXML/Shared/GamepadConstants.lua:41 defines or uses this global
+GAMEPAD_PROMPT_DIVIDER_SLASH	constant	Blizzard constant/shared value; upstream/forever:Blizzard_SharedXML/Shared/GamepadConstants.lua:40 defines or uses this global
 GAMEPAD_SMARTNAV_CURSOR_COLOR	constant	Blizzard constant/shared value; upstream/forever:Blizzard_GamepadSmartNavigation/SmartNavigation.lua:355 defines or uses this global
+GAMEPAD_STICK_RIGHT	constant	Blizzard constant/shared value; upstream/forever:Blizzard_SharedXML/Shared/GamepadConstants.lua:27 defines or uses this global
 GameEvent	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_Game/Shared/GameEvent.lua:1 defines or uses this global
 GameFontHighlight	constant	Blizzard UI constant, enum or shared string
 GameFontHighlightSmall	frame	Blizzard UI frame or font object; upstream/live:Blizzard_Fonts_Shared/Shared/FontStyles.xml:92 defines or uses this global

@@ -31,7 +31,7 @@ local SHORT = {
 -- Icon slots per hint: a modifier, Blizzard's plus, then two buttons with a slash.
 local SLOTS = 5
 
-local bar, edges
+local bar, edges, iconKeys
 local entries = {}
 
 local function Tr(text)
@@ -46,7 +46,7 @@ local NORMAL_STATE = 1
 local function IconAtlas(key)
     local util = InputIconTextureSetUtility
     if type(util) ~= "table" or type(util.GetActiveInputIconButtonTextures) ~= "function" then return nil end
-    local textures = util.GetActiveInputIconButtonTextures(key)
+    local textures = util.GetActiveInputIconButtonTextures(iconKeys[key] or key)
     local atlas = type(textures) == "table" and textures[NORMAL_STATE] or nil
     return type(atlas) == "string" and atlas ~= "" and atlas or nil
 end
@@ -73,6 +73,11 @@ local function EnsureBar()
     fill:SetColorTexture(BAR_COLOR[1], BAR_COLOR[2], BAR_COLOR[3], BAR_COLOR[4])
     edges = Kit.AddBorder(bar, EDGE_COLOR, 1)
     bar:Hide()
+    -- Blizzard's icon keys that are no button; their spelling differs between clients.
+    iconKeys = {
+        DIRPAD = GAMEPAD_DPAD, DIRPADHORIZONTAL = GAMEPAD_DPAD_HORIZONTAL, PADRSTICKAXIS = GAMEPAD_STICK_RIGHT,
+        PLUS = GAMEPAD_PROMPT_DIVIDER_PLUS, SLASH = GAMEPAD_PROMPT_DIVIDER_SLASH,
+    }
     return bar
 end
 

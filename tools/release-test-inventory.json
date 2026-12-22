@@ -602,6 +602,13 @@
       ]
     },
     {
+      "test": "tools/tests/forever_pad_prompt_icons_smoke.lua",
+      "phase": "runtime",
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
       "test": "tools/tests/forever_profile_identity_smoke.lua",
       "phase": "runtime",
       "arguments": [
