@@ -731,7 +731,18 @@ Click(P.selector.buttons[2])
 Click(P.preview.hint)
 Search({ controlId = "menu2.icon_skins.section.icon_skins_strip.expanded", sectionId = "icon_skins_strip" })
 assert(P.tab == "skins" and P.preview.scroll:IsVisible(), "toggle search did not open the preview")
+local arena, trinket = mw.env.MSUF_DB.arena, M.cache.icon_skins.sections.icon_skins_trinket_shape
+assert((trinket ~= nil) == (mw.core.Client.MaxArenaOpponents ~= 0), "the PvP Trinket section has the wrong client gate")
+if trinket then trinket.fields[1].widget._msuf2OnValueChanged("CIRCLE") end
+Settle()
+local shape = arena and arena.trinketShape
+assert(not trinket or shape == "CIRCLE", "the PvP Trinket shape was not saved")
 assert(M.ResetPageToDefaults("icon_skins"))
 Settle()
 assert(Page.DefaultSkin() == "CUSTOM" and Page.ProductSkin("buff") == "DEFAULT")
+if trinket then assert(arena.trinketShape == "RECTANGLE", "the page reset kept the PvP Trinket shape")
+else assert(mw.env.MSUF_DB.arena == arena and (not arena or arena.trinketShape == shape), "the page reset wrote arena settings") end
+assert(M.Undo())
+Settle()
+assert(not trinket or mw.env.MSUF_DB.arena.trinketShape == "CIRCLE", "Undo did not bring the PvP Trinket shape back")
 print("Icon Skins " .. flavor .. ": " .. count .. " controls once, including 5 registered areas. Layout, search, preview, writes and reset pass.")

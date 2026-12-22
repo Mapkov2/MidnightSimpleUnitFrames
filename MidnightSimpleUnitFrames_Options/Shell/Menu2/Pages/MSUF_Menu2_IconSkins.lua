@@ -1715,6 +1715,9 @@ if M.RegisterPageResetProvider then
                 end
             end
             M.SetGeneralValue("focusKickIconShape", RECTANGLE, "MSUF2_ICON_SKIN_RESET", { castbar = true, preview = true })
+            if MSUF.Client.MaxArenaOpponents ~= 0 then
+                M.ControlSchema.SetUnit("arenaTrinket", "arena", "trinketShape", RECTANGLE, "MSUF2_ICON_SKIN_RESET", "dropdown")
+            end
             for i = 1, #areas do areas[i].write(DEFAULT) end
             return true
         end,
