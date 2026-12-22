@@ -224,6 +224,12 @@ local function HideCooldownConsentPrompts()
     UI.HidePrompt(COOLDOWN_CONSENT_POPUP)
 end
 
+-- An open question about frames that just went off closes without an answer.
+MSUF.Lifecycle.OnSystemStop("unitframes", function()
+    HideCooldownConsentPrompts()
+    UI.HidePrompt(COOLDOWN_MISSING_ANCHOR_POPUP)
+end)
+
 local function RefreshAutomaticCooldownProvider(notify)
     local providerId, providerLabel = DetectAutomaticCooldownProvider()
     local changed = automaticCooldownProviderResolved
@@ -416,6 +422,7 @@ local function ShowCooldownConsent(data)
 end
 
 local function MaybeShowCooldownConsent()
+    if MSUF.Lifecycle.SystemOff("unitframes") then return false end -- no frames to attach
     local providerId, providerLabel = MSUF.GetAutomaticCooldownAnchorProvider()
     -- Consent offers the Cooldown Manager layout; a client that cannot host
     -- the anchor has nothing to ask about.
@@ -950,7 +957,7 @@ local function ForeverCooldownManagerUnavailable()
 end
 
 local function ShowMissingCooldownAnchorWarning()
-    if missingAnchorWarningShown then return false end
+    if missingAnchorWarningShown or MSUF.Lifecycle.SystemOff("unitframes") then return false end
     local general = GeneralDB()
     if not MSUF.IsCooldownAnchorEnabled(general) then return false end
     if MSUF.GetActiveCooldownAnchorProvider() then return false end
@@ -967,7 +974,7 @@ end
 
 local function ScheduleMissingCooldownAnchorWarning()
     local general = GeneralDB()
-    if not MSUF.IsCooldownAnchorEnabled(general) then return end
+    if MSUF.Lifecycle.SystemOff("unitframes") or not MSUF.IsCooldownAnchorEnabled(general) then return end
     if C_Timer and type(C_Timer.After) == "function" then
         C_Timer.After(COOLDOWN_MISSING_ANCHOR_WARNING_DELAY, ShowMissingCooldownAnchorWarning)
     else
