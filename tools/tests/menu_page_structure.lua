@@ -80,6 +80,12 @@ local hot = {
 for _, row in ipairs(hot) do
     local source = Read(base .. row[1])
     local body = assert(source:match("(local function " .. row[2] .. "%b().-\nend)\n"), "hot callback missing: " .. row[2])
+    if row[2] == "EnsureAuraCombatScanner" then
+        -- The capture sequence must advance once, after insertion. Keep the original callback pin for everything else.
+        local count
+        body, count = body:gsub("(self%._count = %(self%._count or 0%) %+ 1)\n                    M%._auraBlacklistScanSeq = %(M%._auraBlacklistScanSeq or 0%) %+ 1", "%1")
+        assert(count == 1, "an aura capture must invalidate the scan results exactly once")
+    end
     assert(Adler(body) == row[3], "moving a module changed its hot callback: " .. row[2])
 end
 -- The reviewed inventory retains the profile-workbench actions and moves the
