@@ -948,7 +948,10 @@ end
 -- Runtime/MSUF_Fonts.lua loads before this compiler.
 local GetFontPath = MSUF.Require("MSUF_GetFontPath", CONFIG_FILE)
 local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", CONFIG_FILE)
-local function FontFromGlobal()
+local function FontFromGlobal(general)
+  if general and general.fontKey ~= nil then
+    return MSUF.MSUF_GetFontPathForKey(general.fontKey) or DEFAULT_FONT
+  end
   return GetFontPath() or DEFAULT_FONT
 end
 
@@ -1364,7 +1367,7 @@ local function CompileUnitBase(out, unit, key, def, conf, general, bars, bossInd
   else
     out.showPowerText = true
   end
-  out.font = FontFromGlobal()
+  out.font = FontFromGlobal(general)
   out.fontFlags = ResolveFontFlags(general, conf)
   out.fontSize = Number(conf.fontSize or general.fontSize, 12)
   out.nameFontSize = Number(conf.nameFontSize or general.nameFontSize, out.fontSize)

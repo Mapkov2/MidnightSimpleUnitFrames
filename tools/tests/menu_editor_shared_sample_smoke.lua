@@ -1120,15 +1120,198 @@ do
             test:RunTimers()
             assert(value == read(Sample()) and before == H.Literal(section), "close failed for " .. id)
         end
+        local function OpenControl(ed, scopeName, controlId)
+            local partKey, found
+            for key, part in pairs(ed.partByKey) do
+                for _, field in ipairs(part.settings) do
+                    if field.control == controlId or field.key == controlId or field.savedKey == controlId then
+                        partKey, found = key, field
+                        break
+                    end
+                end
+                if found then break end
+            end
+            assert(found, "missing setting " .. controlId)
+            assert(ed:Reveal(scopeName, partKey, found), "reveal failed for " .. controlId)
+            test:RunTimers()
+            return assert(ed.unitEditorWidgets[found.key], "missing widget " .. found.key)
+        end
+        local function FindOption(owner, wantValue)
+            for _, row in ipairs(test.world.widgets.frames) do
+                if row._msuf2Owner == owner and row:IsVisible() then
+                    if wantValue ~= nil then
+                        if row._msuf2Value == wantValue then return row end
+                    elseif row._msuf2Value and row._msuf2Value ~= owner:GetValue() and row._msuf2Value ~= "" then
+                        return row
+                    end
+                end
+            end
+        end
         if group then
             TryTexture("Absorb (negative)", "menu2.opt.bars.global.absorb.negative.texture",
                 function(frame) return frame.MSUFSpec.prediction.healAbsorbTexture end)
+            -- Group Name format writes nameFormat (and length fields), not nameClipSide.
+            local fmt = OpenControl(editor, editor.scope, "menu2.opt.fonts.global.name.shortening.format")
+            fmt:Click("LeftButton")
+            local cutRow = assert(FindOption(fmt, "CUT"), "group name format CUT option missing")
+            local beforeFmt, beforeSaved = Sample().MSUFSpec.text.nameFormat, H.Literal(section)
+            World.FireScript(cutRow, "OnEnter")
+            test:RunTimers()
+            assert(Sample().MSUFSpec.text.nameFormat == "CUT" and beforeSaved == H.Literal(section),
+                "hovering CUT on group name format did not preview CUT")
+            menu.Widgets.CloseDropdown(true)
+            test:RunTimers()
+            assert(Sample().MSUFSpec.text.nameFormat == beforeFmt and beforeSaved == H.Literal(section),
+                "closing group name format did not restore preview")
         else
             TryTexture("Absorb and heal prediction", "menu2.opt.bars.global.absorb.positive.texture",
                 function(frame) return frame.MSUFSpec.prediction.absorbTexture end)
             TryTexture("Texture layer", "menu2.uf_target.unit.texture_layer.texture",
                 function(frame) return frame._msufTexLayers[1].tex:GetTexture() end)
+            -- Power text color maps RESOURCE -> boolean colorPowerTextByType.
+            local pcol = OpenControl(editor, "target", "menu2.opt.fonts.global.colors.color.power.text.by.type")
+            pcol:Click("LeftButton")
+            local resRow = assert(FindOption(pcol, "RESOURCE"), "power text RESOURCE option missing")
+            local beforePow, beforePowSaved = Sample().MSUFSpec.text.powerColorByType, H.Literal(section)
+            World.FireScript(resRow, "OnEnter")
+            test:RunTimers()
+            assert(Sample().MSUFSpec.text.powerColorByType == true and beforePowSaved == H.Literal(section),
+                "hovering RESOURCE on power text color did not preview resource color")
+            menu.Widgets.CloseDropdown(true)
+            test:RunTimers()
+            assert(Sample().MSUFSpec.text.powerColorByType == beforePow and beforePowSaved == H.Literal(section),
+                "closing power text color did not restore preview")
+            local function PickPower(legacy, owner, mode, current)
+                local conf = menu.EnsureDB().target
+                local style, override = conf.fontStyle, conf.fontOverride
+                local old, key = conf.powerTextColorByType, conf.colorPowerTextByType
+                conf.fontOverride, conf.fontStyle = true, { powerTextColorByType = owner }
+                conf.powerTextColorByType, conf.colorPowerTextByType = legacy, current
+                menu.SyncExternalHistoryState()
+                editor:RefreshSelection()
+                test.core.UFPreview.Refresh(box, "EDITOR_CHOICE")
+                test:RunTimers()
+                local widget = OpenControl(editor, "target", "menu2.opt.fonts.global.colors.color.power.text.by.type")
+                local initial = Sample().MSUFSpec.text.powerColorByType
+                local selection = menu.GlobalPage.FontTextColorModeGetFor("target", "power")
+                assert(initial ~= (mode == "RESOURCE") and initial == (selection == "RESOURCE"), "power text reader disagrees with frame")
+                local saved = H.Literal(conf)
+                widget:Click("LeftButton")
+                local item = assert(FindOption(widget, mode), mode)
+                World.FireScript(item, "OnEnter")
+                test:RunTimers()
+                local hovered = Sample().MSUFSpec.text.powerColorByType
+                assert(hovered == (mode == "RESOURCE") and saved == H.Literal(conf), mode .. " hover changed saved settings or missed its color")
+                local draft = assert(box._msuf2ChoiceProfile.target)
+                assert(draft.fontStyle.powerTextColorByType == owner, "hover claimed the legacy alias")
+                if owner == false or legacy == nil then assert(draft.powerTextColorByType == legacy, "hover changed an unused alias") end
+                item:Click("LeftButton")
+                menu.Widgets.CloseDropdown(true)
+                test:RunTimers()
+                local clicked = Sample().MSUFSpec.text.powerColorByType
+                assert(not box._msuf2ChoiceProfile and clicked == hovered, mode .. " click disagrees with hover: " .. tostring(clicked))
+                assert(conf.colorPowerTextByType == clicked and widget:GetValue() == mode, "power text selection disagrees with the frame")
+                if legacy ~= nil and owner ~= false then
+                    assert(conf.powerTextColorByType == clicked, "owned power text alias is stale")
+                    assert(menu.ControlSchema.MatchesWrite(widget._msuf2ControlSchema, "target.powerTextColorByType"), "alias write undeclared")
+                else
+                    assert(conf.powerTextColorByType == legacy and conf.fontStyle.powerTextColorByType == owner, "claimed an unused alias")
+                end
+                assert(menu.Undo(), "power text choice has no undo")
+                test:RunTimers()
+                conf = menu.EnsureDB().target
+                assert(conf.powerTextColorByType == legacy and conf.colorPowerTextByType == current, "undo lost previous power colors")
+                assert((conf.fontStyle and conf.fontStyle.powerTextColorByType) == owner, "undo lost previous alias ownership")
+                assert(Sample().MSUFSpec.text.powerColorByType == initial, "undo left the picked power text color on the frame")
+                conf.fontOverride, conf.fontStyle = override, style
+                conf.powerTextColorByType, conf.colorPowerTextByType = old, key
+            end
+            PickPower(false, nil, "RESOURCE", false)
+            PickPower(false, nil, "RESOURCE")
+            PickPower(true, true, "DEFAULT", false)
+            PickPower(false, false, "RESOURCE", false)
+            PickPower(nil, nil, "RESOURCE", false)
+            -- Health text mode preserves +ABSORB on hover when the slot currently displays absorb.
+            profile.target.textRight = "CURPERCENTABSORB"
+            local hmode = OpenControl(editor, "target", "target.textRight")
+            hmode:Click("LeftButton")
+            local curRow = assert(FindOption(hmode, "CURRENT"), "health text CURRENT option missing")
+            local beforeModeSaved = H.Literal(section)
+            World.FireScript(curRow, "OnEnter")
+            test:RunTimers()
+            assert(Sample().MSUFSpec.text.healthRight == "CURRENTABSORB" and beforeModeSaved == H.Literal(section),
+                "hovering CURRENT on absorb-enabled health text lost +ABSORB: " .. tostring(Sample().MSUFSpec.text.healthRight))
+            menu.Widgets.CloseDropdown(true)
+            test:RunTimers()
+            assert(Sample().MSUFSpec.text.healthRight == "CURPERCENTABSORB", "closing health mode did not restore preview")
         end
     end
+    -- All frames: Player name color (CLASS) and Global font preview their mapped fields on hover.
+    local shared = assert(menu.EditorPilot.Open("all frames"))
+    shared.body:SetSize(1250, 540)
+    shared.inspectorPanel:SetSize(380, 470)
+    shared:Layout()
+    test:RunTimers()
+    local function SharedSampleFrame() return shared.sharedSample.unit:Frame() end
+    local function OpenSharedControl(controlId)
+        local partKey, found
+        for key, part in pairs(shared.partByKey) do
+            for _, field in ipairs(part.settings) do
+                if field.control == controlId or field.key == controlId then
+                    partKey, found = key, field
+                    break
+                end
+            end
+            if found then break end
+        end
+        assert(found, "missing shared setting " .. controlId)
+        assert(shared:Reveal("all frames", partKey, found), "shared reveal failed for " .. controlId)
+        test:RunTimers()
+        return assert(shared.unitEditorWidgets[found.key], "missing shared widget " .. found.key)
+    end
+    local function FindOption(owner, wantValue)
+        for _, row in ipairs(test.world.widgets.frames) do
+            if row._msuf2Owner == owner and row:IsVisible() then
+                if wantValue ~= nil then
+                    if row._msuf2Value == wantValue then return row end
+                elseif row._msuf2Value and row._msuf2Value ~= owner:GetValue() and row._msuf2Value ~= "" then
+                    return row
+                end
+            end
+        end
+    end
+    profile.general.nameClassColor, profile.general.nameColorMode = false, "DEFAULT"
+    local nameCol = OpenSharedControl("menu2.opt.fonts.global.colors.player.name")
+    nameCol:Click("LeftButton")
+    local classRow = assert(FindOption(nameCol, "CLASS"), "All frames CLASS option missing")
+    local savedGen = H.Literal(profile.general)
+    World.FireScript(classRow, "OnEnter")
+    test:RunTimers()
+    assert(SharedSampleFrame().MSUFSpec.text.nameClassColor == true and profile.general.nameClassColor == false
+        and savedGen == H.Literal(profile.general), "hovering CLASS in All frames did not preview class name color")
+    World.FireScript(classRow, "OnLeave")
+    test:RunTimers()
+    assert(SharedSampleFrame().MSUFSpec.text.nameClassColor == false, "leaving CLASS did not restore name color")
+    World.FireScript(classRow, "OnEnter")
+    test:RunTimers()
+    classRow:Click("LeftButton")
+    menu.Widgets.CloseDropdown(true)
+    test:RunTimers()
+    assert(SharedSampleFrame().MSUFSpec.text.nameClassColor == true and profile.general.nameClassColor == true,
+        "clicking CLASS did not persist class name color")
+
+    local fontRow = OpenSharedControl("menu2.opt.fonts.global.font.family")
+    local origFont, origFontKey = SharedSampleFrame().MSUFSpec.font, profile.general.fontKey
+    fontRow:Click("LeftButton")
+    local otherFont = assert(FindOption(fontRow), "All frames alternate font option missing")
+    World.FireScript(otherFont, "OnEnter")
+    test:RunTimers()
+    local hoveredFont = SharedSampleFrame().MSUFSpec.font
+    assert(hoveredFont ~= origFont and profile.general.fontKey == origFontKey,
+        "hovering a Global Font did not update the sample font")
+    menu.Widgets.CloseDropdown(true)
+    test:RunTimers()
+    assert(SharedSampleFrame().MSUFSpec.font == origFont and profile.general.fontKey == origFontKey,
+        "closing Global Font did not restore the sample font")
 end
 print("PASS " .. client .. ": painted borders, aura labels and moving castbar details")

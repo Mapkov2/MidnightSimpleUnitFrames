@@ -235,7 +235,7 @@ local function ChoiceProfile(scope, root, key, setting, decl, value)
     end
     local apply = decl.previewChoice or decl.row and decl.row.previewChoice
     if apply then
-        if apply(conf, value) == false then return end
+        if apply(conf, value, owners and conf[owners] or nil) == false then return end
     else
         conf[key] = value
     end

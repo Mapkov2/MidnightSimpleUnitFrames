@@ -227,21 +227,23 @@ for kind, cfg in pairs(KINDS) do
         local unit, slot, Mode, On = Env(env)
         local UP, Shared = M.UnitPage, M.UnitSectionsShared
         local modes = kind == "power" and UP.POWER_MODES or Shared.HealthBaseModeValues(UP.HP_MODES)
+        local function ConvertMode(value)
+            local mode, oldMode = value or "NONE", Mode()
+            if hasAbsorb and Shared.HealthModeHasAbsorb(oldMode) and Shared.HealthModeSupportsAbsorb(mode) then
+                mode = Shared.HealthModeWithAbsorb(mode, true)
+            end
+            return mode
+        end
         return PageProjected({ kind = "dropdown", values = modes, dependents = true, reason = TextReason(unit, cfg), enabled = On,
             beforeBind = Relabel(env.setting, cfg.valueLabel, Specs.TextFormat(unit, kind == "power", slot.hidePercentKey)),
+            previewChoice = hasAbsorb and function(conf, value) conf[slot.key] = ConvertMode(value) end or nil,
             row = { "dropdown", "mode", nil, { cfg.valueLabel, modes, 260 },
                 get = function()
                     local mode = Mode()
                     return hasAbsorb and Shared.HealthBaseMode(mode) or mode
                 end,
                 write = { call = UP.SetText, selected = { get = function() return slot end, key = "key", reason = "reason" },
-                    convert = function(value)
-                        local mode, oldMode = value or "NONE", Mode()
-                        if hasAbsorb and Shared.HealthModeHasAbsorb(oldMode) and Shared.HealthModeSupportsAbsorb(mode) then
-                            mode = Shared.HealthModeWithAbsorb(mode, true)
-                        end
-                        return mode
-                    end }, --[[schema setter: K5.UnitText.Mode]]
+                    convert = ConvertMode }, --[[schema setter: K5.UnitText.Mode]]
                 meta = SlotMeta(env.ctx, unit, kind, "mode"), scope = unit,
                 tip = Specs.Tip(cfg.valueLabel, "What the slot picked in Text slots shows. None leaves the slot empty; choices with several "
                     .. "values are joined by the Delimiter.") } })
@@ -292,6 +294,10 @@ for kind, cfg in pairs(KINDS) do
             return PageProjected({ kind = "segment", values = ABSORB_STYLE, dependents = true, reason = TextReason(unit, cfg),
                 beforeBind = Relabel(env.setting, "Absorb"),
                 enabled = function() return On() and Shared.HealthModeSupportsAbsorb(Mode()) end,
+                previewChoice = function(conf, value)
+                    conf[slot.key] = Shared.HealthModeWithAbsorb(Mode(), value ~= "off")
+                    if value ~= "off" then conf[slot.absorbIconKey] = value == "icon" end
+                end,
                 row = { "segment", "absorb", nil, { "Absorb", ABSORB_STYLE, 304 },
                     get = function()
                         if not Shared.HealthModeHasAbsorb(Mode()) then return "off" end
@@ -1142,6 +1148,34 @@ FontRow("font.family", function(P, Meta)
         return M.Tr("Set in All frames. Every frame uses the same font.")
     end)
 end)
+local function PreviewTextStyle(which, isGroup)
+    return function(conf, value, owned)
+        if which == "outline" then
+            if isGroup then
+                conf.fontOutline = value
+                if owned then owned.fontOutline = true end
+            else
+                conf.noOutline, conf.boldText = value == "NONE", value == "THICKOUTLINE"
+                if owned then owned.noOutline, owned.boldText = true, true end
+            end
+        elseif which == "rendering" then
+            conf.fontMonochrome, conf.fontSlug = value == "SHARP", value == "SLUG"
+            if owned then owned.fontMonochrome, owned.fontSlug = true, true end
+            if value == "SLUG" then
+                if isGroup then
+                    if conf.fontOutline == "THICKOUTLINE" then conf.fontOutline = "OUTLINE" end
+                    if owned then owned.fontOutline = true end
+                else
+                    conf.boldText = false
+                    if owned then owned.boldText = true end
+                end
+            end
+        elseif which == "shadow" then
+            conf.textBackdrop = value == "ON"
+            if owned then owned.textBackdrop = true end
+        end
+    end
+end
 -- id, definition, and whether a write changes other rows' gates (the editor lists them again).
 for _, info in ipairs({
     { "text.style.outline", "outline" }, { "text.style.rendering", "rendering", true }, { "text.style.shadow.enabled", "shadow", true },
@@ -1154,6 +1188,7 @@ for _, info in ipairs({
         end
         local decl = FontDecl(P, def, Meta, scopeReason, nil, nil, info[2] == "rendering" and Specs.TipOpts.right or nil)
         decl.dependents = info[3]
+        if info[2] ~= "opacity" then decl.previewChoice = PreviewTextStyle(info[2], M.GlobalPage.IsGFScope(env.unit)) end
         return decl
     end)
 end
@@ -1219,9 +1254,45 @@ local function NameSwatch(env, decl, control)
         NameColor(ui, scope, decl, chip, function() return control:IsEnabled() and Custom() end, chip)
     end)
 end
-for i, id in ipairs({ "colors.player.name", "colors.npc.name", "colors.color.health.text.by.health", "colors.color.power.text.by.type" }) do
-    FontRow(id, function(P, Meta, scopeReason, _, env)
+local function PreviewFontColor(kind, isGroup)
+    return function(conf, value, owned)
+        value = tostring(value or "DEFAULT"):upper()
+        if kind == "name" then
+            if value ~= "CLASS" and value ~= "CUSTOM" then value = "DEFAULT" end
+            conf.nameColorMode = value
+            if not isGroup then conf.nameClassColor = value == "CLASS" end
+            if owned then
+                owned.nameColorMode = true
+                if not isGroup then owned.nameClassColor = true end
+            end
+        elseif kind == "npc" then
+            if value ~= "CLASS" and value ~= "NPC" then value = "DEFAULT" end
+            conf.nameNpcClassColor = value == "CLASS"
+            conf.npcNameRed = value == "NPC"
+            if owned then owned.nameNpcClassColor, owned.npcNameRed = true, true end
+        elseif kind == "hp" then
+            if value ~= "CLASS" and value ~= "HEALTH" then value = "DEFAULT" end
+            conf.colorHealthTextByHealth = value == "CLASS" and "CLASS" or (value == "HEALTH")
+            if owned then owned.colorHealthTextByHealth = true end
+        elseif kind == "power" then
+            local on = value == "RESOURCE"
+            conf.colorPowerTextByType = on
+            if owned then owned.colorPowerTextByType = true end
+            if owned and conf.powerTextColorByType ~= nil and MSUF.UF.FontKeyOwned(conf, "powerTextColorByType") then
+                conf.powerTextColorByType = on
+            end
+        end
+    end
+end
+for i, info in ipairs({
+    { "colors.player.name", "name" },
+    { "colors.npc.name", "npc" },
+    { "colors.color.health.text.by.health", "hp" },
+    { "colors.color.power.text.by.type", "power" },
+}) do
+    FontRow(info[1], function(P, Meta, scopeReason, _, env)
         local decl = FontDecl(P, P.Rows.colors[i], Meta, scopeReason)
+        decl.previewChoice = PreviewFontColor(info[2], M.GlobalPage.IsGFScope(env.unit))
         if i == 1 and env.ui then
             decl.dependents = true
             if not (env.ui.homes and env.ui.mod.id == "groupframes") then
@@ -1236,9 +1307,27 @@ end
 -- and the editor route the old Shorten switch to the format choice.
 local function NameEditor(P, names) return P.NameFormatEditor(names.Enabled, names.Side, names.Chars, names.NoEllipsis) end
 for _, id in ipairs({ "name.shortening.format", "name.shortening.enabled" }) do
-    FontRow(id, function(P, Meta, scopeReason, names)
-        local decl = FontDecl(P, P.Rows.format, Meta, scopeReason, NameEditor(P, names))
+    FontRow(id, function(P, Meta, scopeReason, names, env)
+        local editor = NameEditor(P, names)
+        local isGroup = M.GlobalPage.IsGFScope(env.unit)
+        local decl = FontDecl(P, P.Rows.format, Meta, scopeReason, editor)
         decl.dependents = true
+        decl.previewChoice = function(conf, value, owned)
+            conf.nameFormat = value
+            if owned then owned.nameFormat = true end
+            if value == "CUT" or value == "ABBREV_CUT" then
+                local chars, side, noEllipsis = decl.invoke(function()
+                    return editor.GetMax(), editor.GetSide(), editor.GetNoEllipsis()
+                end)
+                if isGroup then
+                    conf.nameMaxChars, conf.nameClipSide, conf.nameNoEllipsis = chars, side, noEllipsis
+                    if owned then owned.nameMaxChars, owned.nameClipSide, owned.nameNoEllipsis = true, true, true end
+                else
+                    conf.shortenNameMaxChars, conf.shortenNameClipSide, conf.shortenNameShowDots = chars, side, not noEllipsis
+                    if owned then owned.shortenNameMaxChars, owned.shortenNameClipSide, owned.shortenNameShowDots = true, true, true end
+                end
+            end
+        end
         return decl
     end)
 end
@@ -1253,7 +1342,15 @@ local function NameDecl(P, key, Meta, scopeReason, names, min)
     decl.enabled = function() return P.NameLimitEditable(names) end
     return decl
 end
-FontRow("name.shortening.style", function(P, Meta, scopeReason, names) return NameDecl(P, "style", Meta, scopeReason, names) end)
+FontRow("name.shortening.style", function(P, Meta, scopeReason, names, env)
+    local decl = NameDecl(P, "style", Meta, scopeReason, names)
+    local field = M.GlobalPage.IsGFScope(env.unit) and "nameClipSide" or "shortenNameClipSide"
+    decl.previewChoice = function(conf, value, owned)
+        conf[field] = value
+        if owned then owned[field] = true end
+    end
+    return decl
+end)
 FontRow("name.shortening.max.length", function(P, Meta, scopeReason, names)
     local decl = NameDecl(P, "maxLength", Meta, scopeReason, names, names.MIN)
     decl.beforeBind = names.Format and function(control) control:SetValueFormatter(names.Format) end or nil

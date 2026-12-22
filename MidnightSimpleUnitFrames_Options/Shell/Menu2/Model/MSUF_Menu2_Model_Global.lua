@@ -178,6 +178,10 @@ local function ScopeRead(scope, flag, sharedTable, key, default)
         local owned = flag == "hlOverride" and MSUF.UF.BarKeyOwned or MSUF.UF.FontKeyOwned
         for i = 1, #(keys or {}) do
             local entry = db[keys[i]]
+            -- The frame compiler gives an owned legacy power color priority over the current key.
+            if key == "colorPowerTextByType" and entry and entry.powerTextColorByType ~= nil and owned(entry, "powerTextColorByType") then
+                return entry.powerTextColorByType == true
+            end
             if entry and owned(entry, key) and entry[key] ~= nil then return entry[key] end
         end
         local value = sharedTable and sharedTable[key]
@@ -803,7 +807,17 @@ local function FontTextColorModeSetFor(scope, kind, value, reason)
         ApplyFontsFor(scope, reason or "MSUF2_HP_TEXT_COLOR")
     elseif kind == "power" then
         value = value == "RESOURCE" and "RESOURCE" or "DEFAULT"
-        ScopeWrite(scope, "fontOverride", G(), "colorPowerTextByType", value == "RESOURCE")
+        local on = value == "RESOURCE"
+        ScopeWrite(scope, "fontOverride", G(), "colorPowerTextByType", on)
+        if IsFrameScope(scope) then
+            local db, keys = DB(), ScopeDBKeys(scope)
+            for i = 1, #keys do
+                local entry = db[keys[i]]
+                if entry.powerTextColorByType ~= nil and UF.FontKeyOwned(entry, "powerTextColorByType") then
+                    entry.powerTextColorByType = on
+                end
+            end
+        end
         ApplyFontsFor(scope, reason or "MSUF2_POWER_TEXT_COLOR")
     else
         return nil

@@ -723,6 +723,9 @@ for i, info in ipairs({
         get = function() return GP.FontTextColorModeGetFor(CurrentFontScope(), kind) end,
         set = function(v) GP.FontTextColorModeSetFor(CurrentFontScope(), kind, v) end, reason = FONT_COMPOSITE,
         enabled = CurrentFontScopeCanEdit }
+    if kind == "power" then
+        Rows.colors[i].metaExact = { companionWrites = Schema.ScopedFields({ "powerTextColorByType" }, false).keys }
+    end
 end
 -- The Schema row of one definition. `Meta` is the caller's (the editor runs it inside the unit's font scope); a name row
 -- reads and writes through `editor`; `min` is the shortest length of a name length row.
