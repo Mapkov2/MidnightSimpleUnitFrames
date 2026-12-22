@@ -202,6 +202,15 @@ function Workspace.ResetToDefaults(kind)
     M.RunWithHistory("Reset resource bar settings", "classpower:reset:" .. kind, function()
         local db = M.EnsureDB()
         for path in pairs(KeysOf(kind)) do Write(db, path, Read(defaults, path)) end
+        if kind == "class" then
+            -- The slot override takes precedence over the legacy combo setting.
+            local modes = db.bars.classPowerSlotColorModes
+            if type(modes) ~= "table" then modes = {} end
+            local factory = defaults.bars.classPowerSlotColorModes
+            M.ControlSchema.ForgetProjection(modes, "COMBO_POINTS")
+            modes.COMBO_POINTS = factory and factory.COMBO_POINTS
+            db.bars.classPowerSlotColorModes = next(modes) and modes or nil
+        end
         ApplyAll()
     end)
 end

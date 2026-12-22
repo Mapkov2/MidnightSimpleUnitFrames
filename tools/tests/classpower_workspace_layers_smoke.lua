@@ -189,4 +189,27 @@ end
 CheckWidth("Class resource", "classPowerWidth", 271, 30, 800)
 CheckWidth("Extra health bar", "playerHPBarWidth", 275, 20, 1200)
 CheckWidth("Alt mana bar", "altManaWidth", 271, 20, 1200)
+
+-- An imported scalar falls back to the legacy mode and must survive Undo exactly.
+bars.classPowerSlotColorModes, bars.classPowerComboPointColorMode = "damaged", "ramp"
+Check(M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "ramp", "invalid slot map hid the legacy mode")
+M.ClearHistory()
+Workspace.ResetToDefaults("class")
+Check(bars.classPowerSlotColorModes == nil and M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "default",
+    "class reset did not clear the invalid slot map")
+Check(M.GetHistoryState().undoCount == 1 and M.Undo() and bars.classPowerSlotColorModes == "damaged"
+    and bars.classPowerComboPointColorMode == "ramp", "undo did not restore the imported slot map and legacy mode")
+-- The combo point control has both a legacy key and a slot override.
+bars.classPowerComboPointColorMode = "ramp"
+bars.classPowerSlotColorModes = { COMBO_POINTS = "ramp", HOLY_POWER = "custom" }
+M.ClearHistory()
+Workspace.ResetToDefaults("class")
+Check(M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "default", "class reset retained the combo ramp")
+Check(bars.classPowerSlotColorModes.HOLY_POWER == "custom", "class reset changed Holy Power")
+Check(M.GetHistoryState().undoCount == 1 and M.Undo(), "class reset has no undo")
+Check(M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "ramp" and bars.classPowerSlotColorModes.COMBO_POINTS == "ramp",
+    "undo did not restore the combo slot")
+bars.classPowerSlotColorModes.HOLY_POWER = nil
+Workspace.ResetToDefaults("class")
+Check(bars.classPowerSlotColorModes == nil, "class reset retained an empty slot map")
 print("classpower_workspace_layers_smoke: passed " .. flavor)
