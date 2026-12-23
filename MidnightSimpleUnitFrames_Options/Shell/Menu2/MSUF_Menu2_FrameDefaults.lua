@@ -335,12 +335,14 @@ local function Project(field, value, force, only, inspect, frame)
     local defaults = general.frameDefaults or {}
     edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
     local shown = edit.project and edit.first and M.FrameDefaultsOwn.Value(field)
-    edit.project = edit.project and not (edit.first and (value == field.initial or value == shown))
+    local initialReleases = field.nameSizeHeir ~= true
+    edit.project = edit.project and not (edit.first and (value == shown or initialReleases and value == field.initial))
     if edit.project then
         local list = baselines[defaults] or {}
         baselines[defaults] = list
         if edit.first then list[field.id] = shown end
-        edit.reset = (value == field.initial or value == list[field.id]) and M.ControlSchema.OriginalValue(defaults, field.id) == nil
+        edit.reset = (value == list[field.id] or initialReleases and value == field.initial)
+            and M.ControlSchema.OriginalValue(defaults, field.id) == nil
         M.ControlSchema.ProjectedValue(defaults, field.id, not edit.reset, value, not edit.first)
     elseif not inspect then
         M.ControlSchema.ForgetProjection(defaults, field.id)
@@ -446,7 +448,9 @@ local function Icons(icons, text)
             field.indicator, field.groupOnly, field.unitOnly = id, not unit, not group
             field.status = title
             if unit and title then
-                Inherits(field, title == "Size" and (isText or unit.inlineName) and fields.nameFontSize)
+                local nameSize = title == "Size" and (isText or unit.inlineName) and fields.nameFontSize
+                if nameSize then field.nameSizeHeir = true end
+                Inherits(field, nameSize)
                 Inherits(field, fields[unit["legacy" .. title]])
             end
             return field

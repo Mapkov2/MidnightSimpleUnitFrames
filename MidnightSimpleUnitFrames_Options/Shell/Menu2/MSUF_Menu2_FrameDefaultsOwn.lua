@@ -462,7 +462,7 @@ function Own.Comparison(setting, scope)
     local before, after = Own.DisplayValue(common), Own.DisplayValue(current)
     local label = setting.label and (setting.localizedLabel and setting.label or M.Tr(setting.label))
     if not before or not after or before == after then return label end
-    local values = M.Tr("All frames (%s)"):format(before) .. " → " .. after
+    local values = M.Tr("All frames (%s)"):format(before) .. " -> " .. after
     return label and label .. "   " .. values or values
 end
 

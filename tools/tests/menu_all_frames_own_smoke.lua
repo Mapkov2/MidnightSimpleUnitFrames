@@ -1060,6 +1060,37 @@ Case("heirs", function()
         assert(M.Undo())
         mw:RunTimers()
     end
+    local priorSteps = Steps()
+    Access(Row("nameFontSize")).write(20)
+    for _, id in ipairs({ "levelIndicatorSize", "raceIndicatorSize", "classTextIndicatorSize", "raidGroupNameSize" }) do
+        local access = Access(Row(id))
+        access.write(14)
+        assert(db.general.frameDefaults[id] == 14 and Own.Value(Row(id)) == 14,
+            id .. " did not keep a direct first edit equal to its initial size")
+        access.write(16)
+        access.write(14)
+        assert(db.general.frameDefaults[id] == 14 and Own.Value(Row(id)) == 14,
+            id .. " released its explicit All frames value when returning to its initial size")
+        local own = {}
+        for _, frame in ipairs(Own.Frames(Row(id))) do own[frame.scope] = true end
+        for _, scope in ipairs({ "player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss1", "party", "raid", "mythicraid" }) do
+            local pathValue = Value(scope .. "." .. id)
+            if pathValue ~= nil and not own[scope] then
+                assert(pathValue == 14, scope .. " did not follow All frames " .. id .. " = 14")
+            end
+        end
+    end
+    Access(Row("nameFontSize")).write(22)
+    for _, id in ipairs({ "levelIndicatorSize", "raceIndicatorSize", "classTextIndicatorSize", "raidGroupNameSize" }) do
+        assert(Own.Value(Row(id)) == 14, id .. " stopped following its explicit All frames size after a name size edit")
+        Access(Row(id)).write(20)
+        assert(db.general.frameDefaults[id] == nil and Own.Value(Row(id)) == 22,
+            id .. " did not release back to the current inherited name size")
+    end
+    while Steps() > priorSteps do
+        assert(M.Undo())
+        mw:RunTimers()
+    end
     -- The state texts share a section: the rows on screen are read again.
     local ui = AllFrames()
     local function Slider(id)
@@ -1111,7 +1142,7 @@ local function ListDot(ui)
         if row:IsShown() and row.homeShown == home then
             if not Shown(row.ownDot) then return false end
             local body = row._msuf2TTBody and row._msuf2TTBody(row)
-            assert(body and body:find(" → ", 1, true), ui.scope .. ": no All frames comparison for " .. home.key)
+            assert(body and body:find(" -> ", 1, true), ui.scope .. ": no All frames comparison for " .. home.key)
             return true
         end
     end
