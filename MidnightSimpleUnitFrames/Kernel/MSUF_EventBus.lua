@@ -27,7 +27,7 @@ local bus = { handlers = {}, internalEvents = {} }
 local driver = CreateFrame("Frame")
 driver:Hide()
 bus.driver = driver
-local overflowDrivers = {}
+local unitDrivers = { driver }
 local DispatchNative
 
 -- Unit events whose first payload is a unit token although the name has no
@@ -88,16 +88,8 @@ local function BuildUnitList(ev)
     return list
 end
 
-local function ReportRegistrationRefused(api, event, unitCount)
-    local report = MSUF.ReportError or MSUF.PublicGlobals.MSUF_ReportError
-    if type(report) == "function" then
-        report("EventBus", api .. " refused '" .. tostring(event)
-            .. "' for " .. unitCount .. " unit token(s)")
-    end
-end
-
---- Rebuild the driver's event registration when unit filters change. For unit
---- events this is the only place that talks to native event registration.
+-- Reuse the same native filters across events. Each token belongs to one
+-- frame, so even a five-boss subscription receives no unrelated traffic.
 local function RefreshDriverRegistration(event, ev)
     if not ev or bus.internalEvents[event] then return end
     if not ev.unitEvent then
@@ -105,41 +97,30 @@ local function RefreshDriverRegistration(event, ev)
         return
     end
 
-    if driver:IsEventRegistered(event) then driver:UnregisterEvent(event) end
+    for i = 1, ev.driverCount or 0 do unitDrivers[i]:UnregisterEvent(event) end
+    if #ev.list == 0 then return end
     local units = BuildUnitList(ev)
-    local unitCount = #units
-    local mainCount = unitCount
-    if mainCount > MAX_REGISTER_UNIT_EVENT_UNITS then mainCount = MAX_REGISTER_UNIT_EVENT_UNITS end
-    if mainCount > 0 and driver:RegisterUnitEvent(event, unpack(units, 1, mainCount)) == false then
-        ReportRegistrationRefused("RegisterUnitEvent", event, mainCount)
-    end
-
-    local neededOverflow = 0
-    if unitCount > MAX_REGISTER_UNIT_EVENT_UNITS then
-        neededOverflow = math.floor((unitCount - 1) / MAX_REGISTER_UNIT_EVENT_UNITS)
-    end
-    for index = 1, neededOverflow do
-        if not overflowDrivers[index] then
-            local overflow = CreateFrame("Frame")
-            overflow:Hide()
-            overflow:SetScript("OnEvent", DispatchNative)
-            overflowDrivers[index] = overflow
+    local count = 0
+    for first = 1, #units, MAX_REGISTER_UNIT_EVENT_UNITS do
+        count = count + 1
+        local frame = unitDrivers[count]
+        if not frame then
+            frame = CreateFrame("Frame")
+            frame:Hide()
+            frame:SetScript("OnEvent", DispatchNative)
+            unitDrivers[count] = frame
         end
-    end
-    for index = 1, #overflowDrivers do
-        local overflow = overflowDrivers[index]
-        local first = index * MAX_REGISTER_UNIT_EVENT_UNITS + 1
-        if first <= unitCount then
-            if overflow:IsEventRegistered(event) then overflow:UnregisterEvent(event) end
-            local last = first + MAX_REGISTER_UNIT_EVENT_UNITS - 1
-            if last > unitCount then last = unitCount end
-            if overflow:RegisterUnitEvent(event, unpack(units, first, last)) == false then
-                ReportRegistrationRefused("RegisterUnitEvent", event, last - first + 1)
+        local last = first + MAX_REGISTER_UNIT_EVENT_UNITS - 1
+        if last > #units then last = #units end
+        if frame:RegisterUnitEvent(event, unpack(units, first, last)) == false then
+            local report = MSUF.ReportError or MSUF.PublicGlobals.MSUF_ReportError
+            if type(report) == "function" then
+                report("EventBus", "RegisterUnitEvent refused '" .. tostring(event)
+                    .. "' for " .. (last - first + 1) .. " unit token(s)")
             end
-        elseif overflow:IsEventRegistered(event) then
-            overflow:UnregisterEvent(event)
         end
     end
+    ev.driverCount = count
 end
 
 local function Compact(ev)
