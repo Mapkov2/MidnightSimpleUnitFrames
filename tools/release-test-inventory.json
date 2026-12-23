@@ -87,6 +87,14 @@
       ]
     },
     {
+      "test": "tools/tests/unit_secret_class_color_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_raid_manager_visibility_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -320,6 +328,28 @@
       ]
     },
     {
+      "test": "tools/tests/group_hidden_name_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/ghost_status_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/pet_hots_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -501,6 +531,20 @@
       "phase": "menu",
       "clients": [
         "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/unit_settings_follow_profile_smoke.lua",
+      "phase": "menu",
+      "clients": [
         "Vanilla",
         "TBC",
         "Mists",

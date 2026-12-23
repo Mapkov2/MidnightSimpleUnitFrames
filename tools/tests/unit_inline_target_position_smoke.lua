@@ -127,6 +127,27 @@ for _, label in ipairs({ suffix, frame._msufInlineDotsFS }) do
     local rr, gg, bb = label:GetTextColor()
     assert(rr == r and gg == green and bb == b, "layout reset the inline class color")
 end
+-- The dots are part of the shortened name: they take its Foreground opacity, also when they appear after the opacity did.
+local function CheckOpacity(expected)
+    for _, key in ipairs({ "nameText", "_msufNameDotsFS", "totInlineText", "_msufInlineDotsFS" }) do
+        local region = assert(frame[key], key .. " was not built")
+        assert(math.abs(region:GetAlpha() - expected) < 0.001, ("%s has the opacity %s, not %s"):format(key, region:GetAlpha(), expected))
+    end
+end
+for _, opacity in ipairs({ 0.4, 1, 0.4 }) do
+    target.hpBarAlpha = opacity
+    Paint()
+    core.UF.elements.Alpha.Apply(frame, frame.MSUFSpec)
+    CheckOpacity(opacity)
+end
+frame = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+g.shortenNameShowDots = false
+Paint()
+core.UF.elements.Alpha.Apply(frame, frame.MSUFSpec)
+assert(not frame._msufNameDotsFS and not frame._msufInlineDotsFS)
+g.shortenNameShowDots = true
+Paint()
+CheckOpacity(0.4)
 db.targettarget.showToTInTargetName = false
 Paint()
 assert(frame._msufNameAnchorTextActive ~= true and not frame.totInlineSep:IsShown(),

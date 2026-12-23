@@ -17,7 +17,11 @@ local function EnsureOverAbsorbGlow(frame)
   -- consume that value directly: zero draws nothing and every positive absorb
   -- clamps to the complete Blizzard edge texture. This avoids branching on a
   -- protected value and also gives the glow a frame level above the HP bar.
-  holder = PixelLayoutRegion(CreateFrame("StatusBar", nil, frame._msufHealthVisualRoot or frame))
+  -- Health events rewrite the alpha of the holder and of its texture. The bars' opacity and the range fade
+  -- (MSUF_UF_Elements_Alpha.lua, MSUF_UF_Group_RangeFade.lua) go to this frame around them.
+  local fade = PixelLayoutRegion(CreateFrame("Frame", nil, frame._msufHealthVisualRoot or frame))
+  frame._msufOverAbsorbFade = fade
+  holder = PixelLayoutRegion(CreateFrame("StatusBar", nil, fade))
   if holder.EnableMouse then holder:EnableMouse(false) end
   holder:SetMinMaxValues(0, 1)
   holder:SetValue(0)

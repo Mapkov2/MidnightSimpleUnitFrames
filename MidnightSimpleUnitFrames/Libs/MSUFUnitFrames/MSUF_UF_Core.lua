@@ -400,6 +400,7 @@ function UF.RegisterElement(name, element, traits)
     UF.elementTraits[name] = traits
     if traits.defaultApply == true and type(Metadata.defaultApplyMask) == "table" then
       Metadata.defaultApplyMask[name] = true
+      Metadata.coordinatedApplyMask[name] = true
     end
     if traits.forceUpdate == true then FORCE_UPDATE_ELEMENTS[name] = true end
     if traits.identity == true then IDENTITY_ELEMENTS[name] = true end
@@ -2066,6 +2067,7 @@ function UF.RunLeanIdentity(frame, event)
   else
     barPath(frame, event, unit)
   end
+  Compiler.RefreshIdentitySurface(frame)
   EndFrameEvent(frame)
   if frame._msufTooltipHovered then MSUF.Tooltips.RefreshUnit(frame, unit) end
   return true

@@ -810,6 +810,40 @@ local function OOCFadeCastbar()
     end
 end
 
+-- "Affects: HP" fades the bars of a far target, "Affects: Whole" the frame itself. Switching between them while
+-- the target is far must leave no bar faded behind.
+local function AffectsSwitch()
+    local world, frame, state = NewTarget("HUNTER", { [75] = true })
+    local fills = {}
+    for _, key in ipairs({ "hpBar", "incomingHealBar", "absorbBar", "healAbsorbBar" }) do
+        frame[key] = world.env.CreateFrame("StatusBar", nil, frame)
+        frame[key]:SetStatusBarTexture("test")
+        fills[key] = frame[key]:GetStatusBarTexture()
+    end
+    fills.stripes = frame.absorbBar:CreateTexture()
+    frame.absorbBar._msufFillOverlay = fills.stripes
+    local function Affects(layer)
+        frame.MSUFSpec.range.layerMode = layer
+        assert(world.core.UF.Range.RegisterFrame(frame, frame.MSUFSpec))
+    end
+    local function Expect(when, whole, bars)
+        assert(frame:GetAlpha() == whole, when .. ": frame opacity " .. frame:GetAlpha() .. ", not " .. whole)
+        for key, fill in pairs(fills) do
+            assert(fill:GetAlpha() == bars, when .. ": " .. key .. " opacity " .. fill:GetAlpha() .. ", not " .. bars)
+        end
+    end
+    Affects("frame")
+    Acquire(world, state, false)
+    Expect("Affects Whole, far target", OUT_ALPHA, 1)
+    Affects("health")
+    Expect("Affects HP, far target", 1, OUT_ALPHA)
+    Affects("frame")
+    Expect("back to Affects Whole, target still far", OUT_ALPHA, 1)
+    world.base:FireEvent("SPELL_RANGE_CHECK_UPDATE", 75, true, true)
+    Expect("Affects Whole, target back in range", 1, 1)
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
 -- In combat UnitInRange answers with two protected booleans. Every friendly
 -- frame hands them to the native alpha writer, also without a friendly spell.
 local function ProtectedGroupRange()
@@ -895,6 +929,7 @@ Warlock()
 StillUnits()
 TargetChurn()
 OOCFadeCastbar()
+AffectsSwitch()
 Reveal(false)
 Reveal(true)
 ReplacedProbe()

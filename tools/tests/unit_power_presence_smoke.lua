@@ -196,6 +196,39 @@ assert(env.MSUF_DB.focus.powerHideMissingResource ~= true, "menu toggle changed 
 mw:RunTimers()
 CheckVisibility(false)
 
+-- The Player frame is rounded and the target is square: the target's own menu switches still show and hide its power bar.
+env.MSUF_DB.player.frameBarShape = "ROUNDED"
+mw.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+local function Switch(key, on, shown, step)
+    local _, row = Rows.Find(Rows.Open(mw, "target"), function(row) return row.kind == "toggle" and row.savedKey == "target." .. key end)
+    mw.M.EditorSpecs.RowAccess(row, "target").write(on)
+    mw:RunTimers()
+    assert(target[key] == on, "the menu row did not store target." .. key)
+    for _, part in ipairs({ { "power bar", frame.targetPowerBar }, { "power background", frame.powerBarBG } }) do
+        assert(part[2]:IsShown() == shown, ("%s, while the Player frame is rounded: the target's %s is %s"):format(
+            step, part[1], shown and "still hidden" or "still shown"))
+    end
+end
+Switch("powerHideMissingResource", false, true, "'Hide when resource is missing' switched off")
+Switch("powerHideMissingResource", true, false, "'Hide when resource is missing' switched on for a target without a resource")
+hasResource = true
+Fire("PLAYER_TARGET_CHANGED")
+CheckVisibility(true)
+Switch("showPowerBar", false, false, "power bar switched off")
+Switch("showPowerBar", true, true, "power bar switched on")
+-- One settings change can bring the square shape and the hidden bar together.
+SetShape("ROUNDED")
+target.frameBarShape, target.showPowerBar = "SQUARE", false
+Apply()
+assert(not frame.targetPowerBar:IsShown(), "the power bar was switched off together with the rounded shape and is still shown")
+target.showPowerBar = true
+Apply()
+env.MSUF_DB.player.frameBarShape = "SQUARE"
+SetShape("SQUARE")
+hasResource = false
+Fire("PLAYER_TARGET_CHANGED")
+CheckVisibility(false)
+
 local preview = mw.core.PreviewAnimation
 preview.enabled = true
 assert(preview.ApplyUnitFrame(frame, 1, "target"))

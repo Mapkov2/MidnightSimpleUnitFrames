@@ -264,6 +264,9 @@ local TEXT_ALPHA_FIELDS = {
   "powerTextRight",
   "totInlineSep",
   "totInlineText",
+  -- The dots behind a shortened name are strings of their own beside it.
+  "_msufNameDotsFS",
+  "_msufInlineDotsFS",
   "raidGroupNameText",
   "statusIndicatorText",
   "statusAFKTimerText",
@@ -301,8 +304,10 @@ local function SetStatusBarFillAlpha(bar, alpha, field, force)
 end
 
 local function SetTextLayerAlpha(frame, alpha, force)
-  for i = 1, #TEXT_ALPHA_FIELDS do
-    local region = frame and frame[TEXT_ALPHA_FIELDS[i]]
+  if not frame then return end
+  local fields = TEXT_ALPHA_FIELDS
+  for i = 1, #fields do
+    local region = frame[fields[i]]
     if region then
       -- A status text keeps the status opacity its layout wrote (_msufStatusAlpha).
       SetAlphaCached(region, alpha * (region._msufStatusAlpha or 1), "_msufAlphaText", force)
@@ -358,6 +363,7 @@ local function ApplyPredictionFillAlpha(frame, alpha, force, hpAlpha)
   SetStatusBarFillAlpha(frame.incomingHealBar, alpha, "_msufAlphaPrediction", force)
   SetStatusBarFillAlpha(frame.absorbBar, alpha, "_msufAlphaPrediction", force)
   SetStatusBarFillAlpha(frame.healAbsorbBar, alpha, "_msufAlphaPrediction", force)
+  SetAlphaCached(frame._msufOverAbsorbFade, alpha, "_msufAlphaPrediction", force)
 end
 
 local function RangeMul(frame)
@@ -389,7 +395,13 @@ local function CompileAlphaRuntime(frame, spec)
   frame._msufAlphaRuntimeCfg = cfg
   Appearance.Configure(frame, cfg)
   frame._msufAlphaRangeActive = range and range.active == true
-  frame._msufAlphaRangeHealthLayer = range and range.layerMode == "health"
+  local healthLayer = range and range.layerMode == "health"
+  -- Without own opacity settings only the range fade writes the bars, and a whole-frame fade leaves them alone.
+  if frame._msufAlphaRangeHealthLayer and not healthLayer and frame._msufAlphaActive ~= true then
+    ApplyCoreHealthFillAlpha(frame, 1)
+    ApplyPredictionFillAlpha(frame, 1)
+  end
+  frame._msufAlphaRangeHealthLayer = healthLayer
   OocTrackFrame(frame, cfg ~= nil and cfg.oocFade == true)
 end
 UF.CompileAlphaRuntime = CompileAlphaRuntime
@@ -430,6 +442,7 @@ local function ApplyPredictionFillRangeBoolean(frame, alpha)
   SetStatusBarFillRangeBoolean(frame.incomingHealBar, frame, alpha, "_msufAlphaPrediction")
   SetStatusBarFillRangeBoolean(frame.absorbBar, frame, alpha, "_msufAlphaPrediction")
   SetStatusBarFillRangeBoolean(frame.healAbsorbBar, frame, alpha, "_msufAlphaPrediction")
+  SetRangeBooleanAlpha(frame._msufOverAbsorbFade, frame, alpha, alpha * frame._msufRangeBooleanOutAlpha, "_msufAlphaPrediction")
 end
 
 local function ConfiguredHPAlpha(cfg)

@@ -673,6 +673,11 @@ local function NotifyHealthState(frame, event, unit, hp, hpSecret)
     if groupStatus and (event == "UNIT_CONNECTION" or transitionNeeded) then
       updateStatus = groupStatus
     end
+    -- "Hide name on dead/offline" follows the same edges; the state is nil while the option is off.
+    local nameHidden = frame._msufNameStatusHidden
+    if nameHidden or nameHidden == false and (event == "UNIT_CONNECTION" or seedHP and seedHP <= 0) then
+      UF.elements.NameText.Update(frame, event, unit)
+    end
   elseif transitionNeeded then
     updateStatus = frame._msufUpdateStatusTextIndicator
   end
@@ -967,12 +972,13 @@ local function UpdateGroupPercentLean(frame, event, unit)
   -- is likewise no status or dead-background consumer, so finish at the bar
   -- write instead of entering the generic color/status handoff. Identity,
   -- connection, gradient, gone-state, and smoothing semantics above remain
-  -- unchanged.
+  -- unchanged. A name hidden on death keeps the notifier: this tick can be the
+  -- only sign of the resurrection.
   if healthTick
     and frame._msufHealthRuntimeGradient ~= true
     and frame._msufHealthStatusGone ~= true
     and frame._msufStatusTextValue == nil
-    and frame._msufStatusTextHealthRefresh ~= true
+    and frame._msufNameStatusHidden ~= true
     and (secret or pct > 0) then
     local goneState = frame._msufUpdateGroupVisualsGoneState
     if goneState then
@@ -1000,7 +1006,7 @@ local function UpdateGroupPercentLean(frame, event, unit)
   -- notifier contract.
   if healthTick
     and frame._msufStatusTextValue == nil
-    and frame._msufStatusTextHealthRefresh ~= true
+    and frame._msufNameStatusHidden ~= true
     and (secret or pct > 0) then
     local goneState = frame._msufUpdateGroupVisualsGoneState
     if goneState then
@@ -1088,6 +1094,8 @@ local function UpdateColorOnly(frame, event, unit)
 end
 
 local function UpdateIdentityBackground(frame)
+  -- A nickname refresh must not paint the class color over the group's death or offline tint.
+  if frame and frame._msufGFDeadBgState then return false end
   local health = frame and frame.MSUFSpec and frame.MSUFSpec.health
   if not (health and BackgroundColorMode(health) == "class" and ApplyBackgrounds) then return false end
   ApplyBackgrounds(frame, true, false)
