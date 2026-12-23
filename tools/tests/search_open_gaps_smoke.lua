@@ -53,7 +53,8 @@ if flavor == "Mainline" and locale == "enUS" then
     Ready()
     for query, key in pairs({ ["player health bar texture"] = "player.healthBarTexture",
         ["target health gradient strength"] = "target.gradientStrength", ["target.gradientStrength"] = "target.gradientStrength",
-        ["party member targets bar texture"] = "gf_party.targetsBarTexture" }) do
+        ["party member targets bar texture"] = "gf_party.targetsBarTexture",
+        ["elite icon"] = "general.frameDefaults.showEliteIcon" }) do
         local first = api.SearchPages(query)[1]
         assert(first and first.exactTarget and first.exactTarget.settingKey == key, "wrong cold editor destination: " .. query)
     end
@@ -287,5 +288,22 @@ if locale == "enUS" then
         "soul shards color rebuilt opt_colors (invalidations=" .. invalidations .. ")")
     assert(M.colorsCPToken == wantCP, "soul shards color set colorsCPToken=" .. tostring(M.colorsCPToken) .. ", expected " .. wantCP)
     M.InvalidatePage = origInvalidate
+    -- The old previews' gear and reset buttons have nothing behind them in the editors: a listed one must still lead somewhere.
+    M.SelectPage("home")
+    Ready()
+    local offered, silent = {}, {}
+    for _, row in ipairs(api.GetSearchRecords()) do
+        local target = row.exactTarget
+        if row.kind == "button" and target and M.editorSources[row.key] and (target.controlId or ""):find(".preview.", 1, true) then
+            offered[#offered + 1] = row
+        end
+    end
+    for _, row in ipairs(offered) do
+        local opened = api.OpenSearchTarget(row.key, row.label, row.label, nil, row.route, row.exactTarget)
+        Ready()
+        if not opened then silent[#silent + 1] = row.label .. " (" .. row.key .. ")" end
+    end
+    assert(#offered > 0 and #silent == 0, #silent .. " of " .. #offered .. " listed results open nothing: "
+        .. table.concat(silent, ", ", 1, math.min(#silent, 5)))
 end
 print("search_open_gaps_smoke " .. flavor .. " " .. locale .. ": cold controls and navigation passed")

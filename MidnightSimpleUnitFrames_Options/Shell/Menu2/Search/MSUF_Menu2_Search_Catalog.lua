@@ -221,6 +221,7 @@ local function AddStaticIndexSearchRecords(job, deadline)
     local needIdentity = hasCovered or hasUnsupported
     local supportsTarget = M.SupportsSearchTarget
     local targetField = staticIndex.TargetField
+    local isDeadPreviewButton = M.EditorRoutes.IsDeadPreviewButton
     for i = job.index, #staticRecords do
         local mask = masks and masks:byte(i)
         local onClient = not bit or not mask or math.floor((mask - 96) / bit) % 2 == 1
@@ -240,6 +241,7 @@ local function AddStaticIndexSearchRecords(job, deadline)
                     or (job.nameplatesHidden and key == "general.kickReadyShowNameplates")
                     or (job.nameplateFontsHidden and key and key:sub(1, 11) == "nameplates.")
                     or (config.supportsSetting and not config.supportsSetting(key))
+                    or (not key and rec.kind == "button" and isDeadPreviewButton(rec.key, targetField(rec, "controlId") or ""))
                 if not hidden and supportsTarget(rec.key, key, targetField(rec, "prepareKind"), targetField(rec, "prepareValue")) then
                     rec.order = #records + 1
                     records[#records + 1] = rec

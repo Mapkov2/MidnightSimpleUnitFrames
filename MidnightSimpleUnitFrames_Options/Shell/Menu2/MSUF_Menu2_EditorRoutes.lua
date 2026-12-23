@@ -78,6 +78,12 @@ Routes.PreviewLinks = {
     uf_arena = { id = "menu2.uf_arena.unit.preview.handle.arenatrinket.open_settings",
         target = "menu2.uf_arena.unit.trinket.show", page = "uf_arena", label = "PvP Trinket" },
 }
+-- The other gear and reset buttons of the old previews open nothing in the editors: search leaves their index rows out.
+function Routes.IsDeadPreviewButton(page, control)
+    if not (control:find(".preview.handle.", 1, true) or control:find(".preview.selection.reset", 1, true)) then return false end
+    local link = Routes.PreviewLinks[page]
+    return M.editorSources[page] ~= nil and not (link and link.id == control)
+end
 local function RevealUnitResult(state)
     local page, scope, control, kind, exact = state.page, state.scope, state.control, state.kind, state.exact
     if not kind and not exact.settingKey then
