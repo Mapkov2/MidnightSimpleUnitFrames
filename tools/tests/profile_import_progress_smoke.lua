@@ -207,6 +207,80 @@ local function CheckPaste()
 end
 CheckPaste()
 
+-- A native paste sends OnChar for each character, then the field's final
+-- OnTextChanged. The byte limit bounds what the native widget lays out.
+local function CheckBufferedPaste()
+    local scroll = box:GetParent()
+    local host = scroll:GetParent()
+    local paste, quick = Progress(host), Control("import.export.quick.mode")
+    local export, review = Control("export.generate"), Control("import.review")
+    local nativeGet, nativeSet, maxBytes = box.GetText, box.SetText, 0
+    local reads, writes = 0, 0
+    box.GetMaxBytes = function() return maxBytes end
+    box.GetMaxLetters = function() return 200000 end
+    box.SetMaxBytes = function(_, limit) maxBytes = limit end
+    box.SetText = function(self, value)
+        writes = writes + 1
+        nativeSet(self, value)
+        MenuWorld.FireScript(self, "OnTextChanged", false)
+    end
+    box.GetText = function(self)
+        reads = reads + 1
+        return nativeGet(self)
+    end
+    local function Paste(raw, prefix, omitChanged)
+        box:SetFocus()
+        reads, writes = 0, 0
+        local native = prefix or ""
+        local onChar = assert(box:GetScript("OnChar"), "general profile paste needs a bounded native input")
+        for char in raw:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            if maxBytes == 0 or #native + #char <= maxBytes then
+                native = native .. char
+                nativeSet(box, native)
+            end
+            onChar(box, char)
+            if not prefix and #native > 2048 then error("native widget is laying out the whole large paste") end
+        end
+        if not omitChanged then MenuWorld.FireScript(box, "OnTextChanged", true) end
+        return native
+    end
+    local raw = "MSUFS3:MSUF3:" .. string.rep("a", 90000) .. "\r\nMSUFM1:MSUF3:\195\137\233\155\170\r\nMSKIN1:" .. string.rep("b", 35000)
+    local prior = M.profileImportString
+    local head = Paste(raw)
+    assert(#head < 2048 and maxBytes == 0 and reads < 10 and writes == 0)
+    assert(Visible(paste.spinner) and not import:IsEnabled() and not review:IsEnabled() and not export:IsEnabled())
+    assert(M.profileImportString == prior and not MenuWorld.FireScript(import, "OnClick", "LeftButton"), "partial import accepted")
+    MenuWorld.FireScript(box, "OnEditFocusLost")
+    MenuWorld.FireScript(box, "OnTextChanged", false)
+    mw:RunTimers(1)
+    assert(M.profileImportString == prior and Visible(paste.spinner), "one turn completed a large paste")
+    Drain()
+    assert(box:GetText() == raw and M.profileImportString == raw and writes == 1, "buffered paste did not publish once, byte-exact")
+    assert(begun == 0 and import:IsEnabled() and export:IsEnabled() and not Visible(paste.spinner))
+    local small = "MSUF3:test"
+    Paste(small, "")
+    assert(box:GetText() == small and M.profileImportString == small and maxBytes == 0)
+    Drain()
+    Paste(string.rep("x", 400), "prefix")
+    Drain()
+    assert(box:GetText() == "prefix" .. string.rep("x", 400), "an insertion replaced existing text")
+    local draft = M.profileImportString
+    Paste(raw)
+    mw:RunTimers(1)
+    MenuWorld.FireScript(host, "OnHide")
+    Drain()
+    assert(box:GetText() == draft and M.profileImportString == draft and import:IsEnabled() and maxBytes == 0, "cancel lost draft")
+    quick:Click()
+    Paste(raw, nil, true)
+    Drain()
+    assert(box:GetText() == raw and M.profileImportString == raw and maxBytes == 0 and not Visible(paste.spinner))
+    quick:Click()
+    assert(begun == 0 and steps == 0 and db.player.width == oldWidth)
+    box.GetText, box.SetText = nativeGet, nativeSet
+    box.GetMaxBytes, box.GetMaxLetters, box.SetMaxBytes = nil, nil, nil
+end
+CheckBufferedPaste()
+
 local function CheckQuickMode()
     local quick = Control("import.export.quick.mode")
     local scroll, editLimit = box:GetParent(), box.maxLetters
