@@ -163,7 +163,7 @@ local function DefaultHandleOffsets(handle)
     local gf, scope = MSUF.GF, CurrentScope()
     local source, xKey, yKey
     if handle._cfgGroup then
-        local auras = gf.GetDefault(scope, "auras") or {}
+        local auras = gf.GetProfileDefault(scope, "auras") or {}
         source = auras[handle._cfgGroup] or {}
         xKey, yKey = "x", "y"
         if handle._cfgTrackedBuff then xKey, yKey = "trackedX", "trackedY" end
@@ -189,7 +189,7 @@ local function DefaultHandleOffsets(handle)
     end
     if not xKey then return 0, 0 end
     if source then return tonumber(source[xKey]) or 0, tonumber(source[yKey]) or 0 end
-    return tonumber(gf.GetDefault(scope, xKey)) or 0, tonumber(gf.GetDefault(scope, yKey)) or 0
+    return tonumber(gf.GetProfileDefault(scope, xKey)) or 0, tonumber(gf.GetProfileDefault(scope, yKey)) or 0
 end
 --- The hint line is a message surface, nothing else. Selected element, offsets
 --- and actions live in the selection bar, the full control list behind the ?

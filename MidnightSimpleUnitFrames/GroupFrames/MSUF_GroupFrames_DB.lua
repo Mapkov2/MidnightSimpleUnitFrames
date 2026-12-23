@@ -945,6 +945,14 @@ else
     end
 end
 
+--- What a fresh profile holds for a key (a table as a copy): the factory profile's value, which often differs
+--- from GF.GetDefault, or the GF.GetDefault value GF.EnsureDB fills in. For resets, not for hot paths.
+function GF.GetProfileDefault(kind, key)
+    local value = MSUF.Defaults.Get(GF.GetConfigDBKey(kind), key)
+    if value == nil then return GF.GetDefault(kind, key) end
+    return value
+end
+
 local function ResetConfToDefaults(db, key, defaults)
     local conf = db[key]
     if type(conf) ~= "table" then

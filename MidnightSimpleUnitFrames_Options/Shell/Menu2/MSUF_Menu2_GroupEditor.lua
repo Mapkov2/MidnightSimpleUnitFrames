@@ -675,7 +675,7 @@ end
 function GroupFrameSize.Reset(box)
     local gf, scope = M.GroupPage.GF(), Editor.CurrentScope()
     if not (gf and scope) then return end
-    ApplyGroupFrameSize({ width = tonumber(gf.GetDefault(scope, "width")) or 120, height = tonumber(gf.GetDefault(scope, "height")) or 46 },
+    ApplyGroupFrameSize({ width = gf.GetProfileDefault(scope, "width"), height = gf.GetProfileDefault(scope, "height") },
         M.Tr("Reset size"))
 end
 Editor.ResetAllTip = { "Reset all groups", "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins." }

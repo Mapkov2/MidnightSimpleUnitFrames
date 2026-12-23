@@ -1472,7 +1472,11 @@ local function GF_EM2_ResetPosition(kind)
   local xKey, yKey = PositionKeys(kind, conf)
   if kind == "priority" then
     conf[xKey], conf[yKey] = gf.PRIORITY_DEFAULTS[xKey], gf.PRIORITY_DEFAULTS[yKey]
+  elseif xKey == "offsetX" and MSUF.Defaults.Get(KIND_TO_KEY[kind], "positionMode") == STABLE_GRID_POSITION_MODE then
+    conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight =
+      Dep("MSUF_GetDefaultUnitOffsets")(KIND_TO_KEY[kind])
   else
+    -- A size tier's own place, or Mythic Raid: its factory offsets are these defaults, shifted by the old grid mode.
     conf[xKey], conf[yKey] = gf.GetDefault(kind, xKey), gf.GetDefault(kind, yKey)
   end
   conf.positionMode = STABLE_GRID_POSITION_MODE
