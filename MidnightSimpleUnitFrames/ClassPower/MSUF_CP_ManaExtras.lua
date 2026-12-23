@@ -141,10 +141,7 @@ local function MarkerAlpha()
     local alpha = UnitPowerPercent("player", 0, true, state.fullCurve)
     if E.NotSecret(alpha) and type(alpha) ~= "number" then return end
     for _, bar in ipairs(state.markers) do
-        if bar.markerStyle == "spark" then
-            bar.manaSpark:SetAlpha(alpha)
-            bar.manaGlow:SetAlpha(alpha)
-        else bar:GetStatusBarTexture():SetAlpha(alpha) end
+        bar:SetAlpha(alpha)
     end
 end
 local function Editing()
@@ -174,10 +171,7 @@ local function PaintSampleBars(host)
         state.tick:SetShown(state.ticks == true)
     end
     if state.markers then
-        for _, bar in ipairs(state.markers) do
-            if bar.markerStyle == "spark" then bar.manaSpark:SetAlpha(1) bar.manaGlow:SetAlpha(1)
-            else bar:GetStatusBarTexture():SetAlpha(1) end
-        end
+        for _, bar in ipairs(state.markers) do bar:SetAlpha(1) end
     end
     if state.prediction then
         Color(state.prediction, "manaCostColor", .7, .7, 1)

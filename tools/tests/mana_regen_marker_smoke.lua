@@ -120,10 +120,11 @@ local function Scenario(flavor, style, restricted)
     if not restricted then mana=70 end
     Fire("UNIT_POWER_UPDATE","MANA")
     Advance(.12)
+    if not restricted then Check(tick.alpha==1,"full-mana factor did not use the marker parent") end
     Check(tick.duration and tick.duration.seconds==2 and tick.duration.direction==0,"power gain did not synchronize tick")
     Check(tick.shown == (style == "bars"),"separate bars must retain simultaneous timers; spark prioritizes the rule")
     if restricted then
-        Check(issecretvalue((style=="spark" and tick.manaSpark or tick.fill).alpha),"restricted full-mana alpha missed native sink")
+        Check(issecretvalue(tick.alpha),"restricted full-mana alpha missed marker parent sink")
     end
     Advance(5)
     Check(not five.shown and tick.shown,"five-second countdown did not resume tick")
@@ -135,6 +136,8 @@ local function Scenario(flavor, style, restricted)
     if not restricted then
         mana=100;alpha=0;Fire("UNIT_POWER_FREQUENT","MANA")
         Check(not tick.shown,"full mana left tick visible")
+        Check(tick.alpha==0,"full-mana factor did not fade the whole marker")
+        if style=="spark" then Check(tick.manaGlow.color[4]==.25,"full-mana alpha replaced configured glow strength") end
     end
     if restricted then
         helper.Disable()
@@ -188,11 +191,11 @@ local function Scenario(flavor, style, restricted)
     UnitPowerMax = function() error("rule-only display read maximum Mana") end
     alpha = 1
     Fire("UNIT_POWER_UPDATE", "MANA")
-    Check((style == "spark" and five.manaSpark or five.fill).alpha == 1,
+    Check(five.alpha == 1,
         "post-success deduction did not reveal the rule-only marker")
     alpha = 0
     Fire("UNIT_POWER_UPDATE", "MANA")
-    Check((style == "spark" and five.manaSpark or five.fill).alpha == 0,
+    Check(five.alpha == 0,
         "full Mana did not hide the rule-only marker")
     UnitPower, UnitPowerMax = nativeCurrent, nativeMaximum
     if flavor == "Forever" then
