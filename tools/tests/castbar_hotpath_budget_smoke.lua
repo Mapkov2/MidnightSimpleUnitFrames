@@ -77,6 +77,72 @@ local world = World.New(root, "timer", { pools = true, setup = function()
     _G.MSUF_GetColorRGBFromKey = function() return nil end
     _G.MSUF_GetColorFromKey = function() return nil end
 end })
+
+-- Unit filters use RegisterUnitEvent up to the native four-token limit. A
+-- larger shared union must use RegisterEvent and keep each subscriber's filter.
+local bus, driver = world.ns.EventBus, world.ns.EventBus.driver
+local registrationErrors = 0
+world.ns.ReportError = function() registrationErrors = registrationErrors + 1 end
+local registrationModes = {}
+local rejectEventRegistration = false
+local registerEvent, registerUnitEvent, unregisterEvent = driver.RegisterEvent, driver.RegisterUnitEvent, driver.UnregisterEvent
+function driver:RegisterEvent(event)
+    if rejectEventRegistration then return false end
+    registrationModes[event] = "event"
+    return registerEvent(self, event)
+end
+function driver:RegisterUnitEvent(event, ...)
+    if select("#", ...) > 4 then return false end
+    registrationModes[event] = "unit"
+    return registerUnitEvent(self, event, ...)
+end
+function driver:UnregisterEvent(event)
+    registrationModes[event] = nil
+    return unregisterEvent(self, event)
+end
+
+local unionEvent = "UNIT_EVENTBUS_LIMIT_TEST"
+local firstHits, secondHits = 0, 0
+assert(bus:Register(unionEvent, "castbar-budget-four-units", function() firstHits = firstHits + 1 end,
+    { "player", "target", "focus", "boss1" }))
+assert(registrationModes[unionEvent] == "unit", "four unit tokens did not use RegisterUnitEvent")
+assert(bus:Register(unionEvent, "castbar-budget-fifth-unit", function() secondHits = secondHits + 1 end,
+    { "boss1", "boss2" }))
+assert(registrationModes[unionEvent] == "event", "five unit tokens did not fall back to RegisterEvent")
+
+local onBusEvent = driver.scripts.OnEvent
+onBusEvent(driver, unionEvent, "boss1")
+assert(firstHits == 1 and secondHits == 1, "overlapping unit filters did not deliver once per subscriber")
+onBusEvent(driver, unionEvent, "boss2")
+assert(firstHits == 1 and secondHits == 2, "fallback delivered to the wrong unit subscribers")
+onBusEvent(driver, unionEvent, "arena1")
+assert(firstHits == 1 and secondHits == 2, "fallback delivered an unrequested unit")
+
+bus:Unregister(unionEvent, "castbar-budget-fifth-unit")
+assert(registrationModes[unionEvent] == "unit", "shrinking to four tokens did not restore RegisterUnitEvent")
+onBusEvent(driver, unionEvent, "boss2")
+assert(firstHits == 1 and secondHits == 2, "removed subscriber received a fallback event")
+onBusEvent(driver, unionEvent, "boss1")
+assert(firstHits == 2 and secondHits == 2, "remaining subscriber did not receive the native unit event")
+bus:Unregister(unionEvent, "castbar-budget-four-units")
+assert(not driver:IsEventRegistered(unionEvent), "empty unit event remained registered")
+
+local refusedEvent = "UNIT_EVENTBUS_REFUSAL_TEST"
+local retainedHits = 0
+assert(bus:Register(refusedEvent, "castbar-budget-retained", function() retainedHits = retainedHits + 1 end,
+    { "player", "target", "focus", "boss1" }))
+rejectEventRegistration = true
+assert(bus:Register(refusedEvent, "castbar-budget-refused", function() end, "boss2"))
+rejectEventRegistration = false
+assert(registrationErrors == 1, "native RegisterEvent refusal was not reported")
+assert(bus.handlers[refusedEvent].index["castbar-budget-retained"]
+    and bus.handlers[refusedEvent].index["castbar-budget-refused"], "native refusal dropped bus subscribers")
+bus:Unregister(refusedEvent, "castbar-budget-refused")
+assert(registrationModes[refusedEvent] == "unit", "retained unit subscribers were not restored after refusal")
+onBusEvent(driver, refusedEvent, "boss1")
+assert(retainedHits == 1, "existing subscriber did not survive native RegisterEvent refusal")
+bus:Unregister(refusedEvent, "castbar-budget-retained")
+
 -- The pool lifecycle handler is measured through its private frame (the path
 -- the pools take when the EventBus declines a subscription).
 world.busRefuses = true

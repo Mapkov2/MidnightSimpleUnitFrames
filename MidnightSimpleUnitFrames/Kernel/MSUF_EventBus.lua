@@ -4,13 +4,14 @@
 --- MSUF_EventBus_UnregisterAll(keyPrefix)
 ---
 --- This keeps shared runtime events on one hidden driver frame. Unit events
---- (UNIT_* and the NONPREFIX_UNIT_EVENTS below) are registered with the union
---- of requested unit filters so modules do not each create their own event
---- frame for the same traffic. A unit event needs a unit filter.
+--- (UNIT_* and the NONPREFIX_UNIT_EVENTS below) use the union of requested
+--- unit filters, split across shared drivers at the native four-token limit.
+--- A unit event needs a unit filter.
 local _, MSUF = ...
 MSUF = MSUF or {}
 local type, pairs = type, pairs
 local unpack = unpack or table.unpack
+local MAX_REGISTER_UNIT_EVENT_UNITS = 4
 -- Every subscriber runs through secureexecuterange (Blizzard's CallbackRegistry
 -- dispatches with it on every client): a subscriber that raises goes to the
 -- error handler and the rest of the fan-out still runs. A test harness that
@@ -26,6 +27,8 @@ local bus = { handlers = {}, internalEvents = {} }
 local driver = CreateFrame("Frame")
 driver:Hide()
 bus.driver = driver
+local overflowDrivers = {}
+local DispatchNative
 
 -- Unit events whose first payload is a unit token although the name has no
 -- UNIT_ prefix. The unit-frame engine classifies its frame subscriptions with
@@ -85,8 +88,16 @@ local function BuildUnitList(ev)
     return list
 end
 
+local function ReportRegistrationRefused(api, event, unitCount)
+    local report = MSUF.ReportError or MSUF.PublicGlobals.MSUF_ReportError
+    if type(report) == "function" then
+        report("EventBus", api .. " refused '" .. tostring(event)
+            .. "' for " .. unitCount .. " unit token(s)")
+    end
+end
+
 --- Rebuild the driver's event registration when unit filters change. For unit
---- events this is the only place that talks to RegisterUnitEvent.
+--- events this is the only place that talks to native event registration.
 local function RefreshDriverRegistration(event, ev)
     if not ev or bus.internalEvents[event] then return end
     if not ev.unitEvent then
@@ -96,16 +107,37 @@ local function RefreshDriverRegistration(event, ev)
 
     if driver:IsEventRegistered(event) then driver:UnregisterEvent(event) end
     local units = BuildUnitList(ev)
-    if #units == 0 then return end
-    --- RegisterUnitEvent reports failure by value (12.1 SimpleFrameAPI: it takes
-    --- a variadic unit-token list and returns a bool). A silent false leaves the
-    --- subscription missing, which stays invisible until the feature quietly
-    --- stops updating, so surface it instead of discarding the result.
-    if driver:RegisterUnitEvent(event, unpack(units)) == false then
-        local report = MSUF.ReportError or MSUF.PublicGlobals.MSUF_ReportError
-        if type(report) == "function" then
-            report("EventBus", "RegisterUnitEvent refused '" .. tostring(event)
-                .. "' for " .. #units .. " unit token(s)")
+    local unitCount = #units
+    local mainCount = unitCount
+    if mainCount > MAX_REGISTER_UNIT_EVENT_UNITS then mainCount = MAX_REGISTER_UNIT_EVENT_UNITS end
+    if mainCount > 0 and driver:RegisterUnitEvent(event, unpack(units, 1, mainCount)) == false then
+        ReportRegistrationRefused("RegisterUnitEvent", event, mainCount)
+    end
+
+    local neededOverflow = 0
+    if unitCount > MAX_REGISTER_UNIT_EVENT_UNITS then
+        neededOverflow = math.floor((unitCount - 1) / MAX_REGISTER_UNIT_EVENT_UNITS)
+    end
+    for index = 1, neededOverflow do
+        if not overflowDrivers[index] then
+            local overflow = CreateFrame("Frame")
+            overflow:Hide()
+            overflow:SetScript("OnEvent", DispatchNative)
+            overflowDrivers[index] = overflow
+        end
+    end
+    for index = 1, #overflowDrivers do
+        local overflow = overflowDrivers[index]
+        local first = index * MAX_REGISTER_UNIT_EVENT_UNITS + 1
+        if first <= unitCount then
+            if overflow:IsEventRegistered(event) then overflow:UnregisterEvent(event) end
+            local last = first + MAX_REGISTER_UNIT_EVENT_UNITS - 1
+            if last > unitCount then last = unitCount end
+            if overflow:RegisterUnitEvent(event, unpack(units, first, last)) == false then
+                ReportRegistrationRefused("RegisterUnitEvent", event, last - first + 1)
+            end
+        elseif overflow:IsEventRegistered(event) then
+            overflow:UnregisterEvent(event)
         end
     end
 end
@@ -134,7 +166,11 @@ local function MaybeUnregister(event)
     if ev.dirty then Compact(ev) end
     if #ev.list == 0 then
         bus.handlers[event] = nil
-        if not bus.internalEvents[event] and driver:IsEventRegistered(event) then driver:UnregisterEvent(event) end
+        if ev.unitEvent then
+            RefreshDriverRegistration(event, ev)
+        elseif not bus.internalEvents[event] and driver:IsEventRegistered(event) then
+            driver:UnregisterEvent(event)
+        end
     elseif ev.unitEvent then
         RefreshDriverRegistration(event, ev)
     end
@@ -249,13 +285,14 @@ end
 bus:DefineEvent("CONFIG_APPLIED")
 
 -- Native dispatch retains its instruction budget; internal publication is a cold path.
-driver:SetScript("OnEvent", function(_, event, ...)
+DispatchNative = function(_, event, ...)
     local ev = bus.handlers[event]
     if not ev then return end
     local list = ev.list
     if #list == 1 then return Deliver(1, list[1], event, ...) end
     RunEach(list, Deliver, event, ...)
-end)
+end
+driver:SetScript("OnEvent", DispatchNative)
 --- Public API
 local ExportPublic = MSUF.ExportPublic
 
