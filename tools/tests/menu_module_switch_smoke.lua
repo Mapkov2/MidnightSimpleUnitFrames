@@ -175,6 +175,16 @@ card = M.cache.looks_units.looksUI
 Check(card.off and card.moduleSwitch:GetChecked() == true, "the card does not show the switch on")
 
 ------------------------------------------------------------------ Group Frames
+dead.unitframes, wanted.unitframes = true, nil
+Check(M.SelectPage("home") and M.SelectPage("looks_groups"), "group looks page did not open with Unit Frames off")
+local groupLooks = M.cache.looks_groups.looksUI
+Check(groupLooks and not groupLooks.off and groupLooks.customize, "group customize button was not built")
+Check(not groupLooks.customize:IsEnabled(), "Unit Frames off did not disable Group Customize every detail")
+dead.unitframes = nil
+M.LooksPage.Paint(groupLooks)
+Check(groupLooks.customize:IsEnabled(), "Group Customize every detail did not re-enable with Unit Frames")
+World.FireScript(groupLooks.customize, "OnClick", "LeftButton")
+Check(M.activeKey == "frame_defaults", "Group Customize every detail did not open Frame Defaults after Unit Frames returned")
 dead.unitframes, wanted.unitframes = nil, nil
 local gf, shown = core.GF, 0
 local show = gf and gf.ShowPreview

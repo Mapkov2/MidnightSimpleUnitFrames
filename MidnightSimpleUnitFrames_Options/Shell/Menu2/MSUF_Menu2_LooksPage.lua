@@ -93,6 +93,12 @@ local function Customize(kind)
     if kind == "groups" then return FromGroups(M.EditorPilot.Open, "all frames") end
     return M.EditorPilot.Open("all frames")
 end
+local function PaintCustomizeAvailability(ui)
+    local disabled = ui.kind == "groups" and LooksPage.Off("units")
+    ui.customize:SetEnabled(not disabled)
+    ui.customize:SetAlpha(disabled and 0.55 or 1)
+    ui.customize.line:SetText(M.Tr(disabled and KINDS.units.offTitle or KINDS[ui.kind].customize))
+end
 function LooksPage.Wants(kind)
     local last = M.navLastPageForPrimary and M.navLastPageForPrimary[kind == "units" and "uf_player" or "gf_layout"]
     return last == nil or last == KINDS[kind].page or kind == "units" and last == "frame_defaults"
@@ -362,6 +368,7 @@ end
 function LooksPage.Paint(ui)
     LayoutUnitText(ui, ui.looks:GetWidth())
     for _, card in ipairs(ui.cards) do PaintCard(ui, card) end
+    PaintCustomizeAvailability(ui)
     ui.customize.ring:Paint()
     ui.preview.Refresh()
 end
@@ -477,6 +484,7 @@ local function Build(ctx, kind)
     end
     ui.customize = LooksPage.DetailButton(ui.looks, "Customize every detail", info.customize,
         function() Customize(kind) end, kind == "units")
+    PaintCustomizeAvailability(ui)
     ui.preview = M.LooksPreview.Create(body, kind)
     -- A stacked preview takes its height from the painted scene: lay out again once that is known or has changed.
     function ui.preview.OnScene()
