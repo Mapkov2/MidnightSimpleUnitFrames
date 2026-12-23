@@ -176,6 +176,9 @@ local STATUS_REFRESH = {
   "IncomingResIndicator",
   "PVPIndicator",
   "StanceIndicator",
+  "PetHappinessIndicator",
+  "PetXPBar",
+  "ThreatIndicator",
   "GroupStatusRuntime",
 }
 local SYMBOL_PATH_CACHE = {}

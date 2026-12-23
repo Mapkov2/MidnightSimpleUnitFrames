@@ -11,6 +11,9 @@ local h = Harness.New(root, flavor, { beforeBoot = function(harness)
     World.ApplyCoreTocMetadata(harness.world)
     World.InstallNativeUnitInputs(harness.world)
     harness.env.MAX_BOSS_FRAMES = 5
+    if flavor == "Vanilla" or flavor == "TBC" then
+        harness.env.GetPetExperience = function() return 7, 10 end
+    end
     harness.env.GetCursorPosition = function() return 360, 240 end
 end })
 assert(h.core.UF.Factory.SpawnAll())
@@ -267,6 +270,43 @@ for _, close in ipairs({ "hand", "combat" }) do
         h:LeaveCombat()
         mw:RunTimers()
         Check(not StatusSample() and #h.violations == 0, "the status sample came back after combat")
+    end
+end
+-- Closing the saved status preview must refresh every test-mode status element, not only the generic icon set.
+do
+    local pet = assert(core.UF.frames.pet, flavor .. ": no live pet frame")
+    local target = assert(core.UF.frames.target, flavor .. ": no live target frame")
+    local petHappiness = core.UF.elements.PetHappinessIndicator
+    local petXP = core.UF.elements.PetXPBar
+    local threat = core.UF.elements.ThreatIndicator
+    local hasHappiness, hasXP, hasThreat = core.Client.SupportsPetHappiness == true,
+        flavor == "Vanilla" or flavor == "TBC", core.Client.SupportsThreatText == true
+    Check((petHappiness ~= nil) == hasHappiness, "pet happiness element registration does not match client support")
+    Check((petXP ~= nil) == hasXP, "pet XP element registration does not match the client module")
+    Check((threat ~= nil) == hasThreat, "threat element registration does not match client support")
+    if hasHappiness or hasXP or hasThreat then
+        for _, close in ipairs({ "hand", "combat" }) do
+            h:LeaveCombat()
+            assert(M.Open("home") and mw:Select("uf_pet") ~= false, flavor .. ": the Pet page did not open")
+            mw:RunTimers()
+            M.UnitPage.SetBool("pet", "stateIconsTestMode", true, "STATUS_SAMPLE", { preview = true })
+            M.UnitPage.SetBool("target", "stateIconsTestMode", true, "STATUS_SAMPLE", { preview = true })
+            pg.MSUF_RequestStatusIconsRefreshForCurrent("pet", "STATUS_SAMPLE")
+            pg.MSUF_RequestStatusIconsRefreshForCurrent("target", "STATUS_SAMPLE")
+            mw:RunTimers()
+            Check(not hasHappiness or pet.petHappinessIndicatorIcon:IsShown(), "pet happiness preview did not paint live")
+            Check(not hasXP or pet.petXPBar:IsShown(), "pet XP preview did not paint live")
+            Check(not hasThreat or target.threatIndicatorText:IsShown()
+                and target.threatIndicatorText:GetText() == "85%", "threat preview did not paint live")
+            if close == "hand" then M.HideSlashMenuAndMinibar(M.frame) else h:EnterCombat() end
+            mw:RunTimers()
+            Check(not M.frame:IsShown(), "the status preview menu remained open after " .. close .. " close")
+            Check(not hasHappiness or not pet.petHappinessIndicatorIcon:IsShown(), "menu close left a pet happiness sample on the live frame")
+            Check(not hasXP or pet.petXPBar._msufCurrent == 7 and pet.petXPBar._msufMaximum == 10,
+                "menu close left the pet XP preview values instead of refreshing live XP")
+            Check(not hasThreat or not target.threatIndicatorText:IsShown(),
+                "menu close left the threat preview visible on the live frame")
+        end
     end
 end
 -- The compiler also accepts the old per-unit and shared spellings.

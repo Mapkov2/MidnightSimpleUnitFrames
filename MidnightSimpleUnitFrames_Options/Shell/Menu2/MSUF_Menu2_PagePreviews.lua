@@ -327,17 +327,11 @@ MSUF.Lifecycle.AddLogoutHeal(function() MSUF.ProfileNormalize.ClearStatusTest(MS
 local function ResetStatusIndicatorTestModeOnMenuExit()
     local unitsToApply = {}
     if not MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB, unitsToApply) then return false end
-    -- The combat edge refuses menu requests, but the frames still take their own refresh until the lockdown.
-    local combat = M.IsConfigCombatLocked()
     for i = 1, #unitsToApply do
         local unit = unitsToApply[i]
         if MSUF.Client.SupportsUnit(unit) then
             local reason = "MSUF2_STATUS_TEST_MENU_EXIT"
-            if combat then
-                MSUF.UF.RefreshStatusIndicators(unit, reason)
-            else
-                M.RequestUnitDomains(unit, reason, { preview = false })
-            end
+            MSUF.UF.RefreshStatusIndicators(unit, reason)
         end
     end
     return true
