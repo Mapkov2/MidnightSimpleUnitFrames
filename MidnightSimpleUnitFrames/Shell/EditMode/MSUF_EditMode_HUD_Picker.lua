@@ -8,6 +8,7 @@ local TH, HelpText, W8, MakeFS = Kit.TH, Kit.HelpText, Kit.W8, Kit.MakeFS
 local CurrentSelectionKey, BlockHUDConfigLocked = Selection.CurrentSelectionKey, Selection.BlockHUDConfigLocked
 local LABEL_BY_KEY = Selection.LABEL_BY_KEY
 local EnsureDockState = DockUI.EnsureDockState
+local ScheduleDockAutoHide = DockUI.ScheduleDockAutoHide
 
 --- Frame picker
 ---
@@ -87,6 +88,7 @@ local function SelectFrameFromPicker(key)
         auras.Open(key)
         HUD.SetStatus(string.format(HelpText("Selected %s"), auras.Label(key)), "ok")
         HUD.RefreshControls()
+        ScheduleDockAutoHide()
         return
     end
     if EM2.State and EM2.State.SetUnitKey then EM2.State.SetUnitKey(key) end
@@ -103,6 +105,7 @@ local function SelectFrameFromPicker(key)
     local cfg = EM2.Registry and EM2.Registry.Get and EM2.Registry.Get(key) or nil
     HUD.SetStatus(string.format(HelpText("Selected %s"), EM2.Util.ElementLabel(key, cfg)), "ok")
     HUD.RefreshControls()
+    ScheduleDockAutoHide()
 end
 
 --- The inspector row's picker: jump straight into a frame's settings page and do

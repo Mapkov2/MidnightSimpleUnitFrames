@@ -97,6 +97,13 @@ local function Run()
     Bench("menu-reopen", function() assert(mw.M.Open("home") ~= false) h:RunDeferred() end)
     captures = 0
     Bench("entry", function() assert(c.PublicGlobals.MSUF_SetMSUFEditModeDirect(true, "player")) end)
+    assert(em.HUDDock.menuPaused == true, "Edit Mode did not pause the toolbar while the options menu owns the screen")
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame:GetName() == "MSUF_EM2_HUD" then
+            assert(not frame:IsShown(), "Edit Mode toolbar covered the still-open options menu")
+        end
+    end
+    mw.M.HideSlashMenuAndMinibar(mw.win)
     local function NamedFrame(name)
         for _, frame in ipairs(mw.world.widgets.frames) do
             if frame:GetName() == name then return frame end

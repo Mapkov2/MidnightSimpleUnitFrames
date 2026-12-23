@@ -202,8 +202,16 @@ local function ApplyDockLayout(skipControls)
         DockUI.primaryContainer:SetPoint("LEFT", DockUI.historyContainer, "RIGHT", 8, 0)
 
         local inspectorWidth = min(800, max(240, dockWidth - 80))
-        row2Frame:SetSize(inspectorWidth, DockUI.inspectorH + 18)
-        if dock == "BOTTOM" then row2Frame:SetPoint("BOTTOM", hudFrame, "TOP", 0, 4)
+        local inspectorHeight = DockUI.inspectorH + 18
+        row2Frame:SetSize(inspectorWidth, inspectorHeight)
+        local row2Above = dock == "BOTTOM"
+        if dock == "FREE" then
+            local freeCenterY = screenH * 0.5 + state.freeY
+            local spaceBelow = freeCenterY - DOCK_HORIZONTAL_H * 0.5
+            local spaceAbove = screenH - freeCenterY - DOCK_HORIZONTAL_H * 0.5
+            row2Above = spaceBelow < inspectorHeight + 4 and spaceAbove > spaceBelow
+        end
+        if row2Above then row2Frame:SetPoint("BOTTOM", hudFrame, "TOP", 0, 4)
         else row2Frame:SetPoint("TOP", hudFrame, "BOTTOM", 0, -4) end
         DockUI.inspectorSelection:SetSize(DockUI.inspectorLabelW, BTN_H)
         DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 9)
@@ -1081,6 +1089,11 @@ end
 function HUD.Show()
     if DockUI.menuPaused then return true end
     if InCombatLockdown and InCombatLockdown() then return false end
+    local menuFrame = MSUF.MSUF2 and MSUF.MSUF2.frame
+    if menuFrame and menuFrame:IsShown() then
+        DockUI.menuPaused = true
+        return true
+    end
     -- A new HUD session re-resolves the optional cooldown getters (HUD_Selection).
     HUD.ResolveCooldownGetters()
     EnsureHUD()

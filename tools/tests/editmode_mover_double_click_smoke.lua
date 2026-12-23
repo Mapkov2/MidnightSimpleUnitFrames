@@ -66,6 +66,12 @@ local function HintShown(text)
     end
 end
 local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Click, then open settings in the popup."
+assert(M.frame:IsShown(), "the editor menu closed before toolbar parking was checked")
+assert(not em.HUD.IsShown(), "the toolbar showed over the open settings menu")
+assert(em.HUD.Show() and not em.HUD.IsShown(), "HUD.Show reopened the toolbar above the open menu")
+M.HideSlashMenuAndMinibar(M.frame)
+Settle()
+assert(not M.frame:IsShown(), "the settings menu did not close before toolbar inspection")
 assert(em.HUD.Show())
 skew = skew + 10
 em.HUD.RefreshControls(true)
