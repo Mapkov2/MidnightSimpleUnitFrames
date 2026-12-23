@@ -122,6 +122,57 @@ seed.core.Util.IsSecret = oldIsSecret
 assert(#violations == 0, table.concat(violations, "\n"))
 -- Newly captured full and already-sparse/reconstructed snapshots stay usable.
 local schema, account = seed.core.DefaultsSchema, seed.env.MSUF_GlobalDB
+do
+    local original = { general = { fontKey = "font" }, player = { width = 200, height = 20 }, target = { width = 200, height = 20 },
+        nested = { left = { enabled = false }, right = { enabled = false } }, signs = { [0] = 0 } }
+    local function LargeBackup()
+        local backup = { version = 1, source = "full", profiles = { A = Copy(original), B = Copy(original) },
+            char = { One = { activeProfile = "A" }, Two = { activeProfile = "A" } }, legacy = Copy(original) }
+        backup.profiles.B.signs = { [-1 / math.huge] = 0 }
+        backup.profiles.A.padding = string.rep("x", 1024 * 1024)
+        local group = { items = {} }
+        for i = 1, 150 do group.items[i] = i end
+        backup.profiles.A.first, backup.profiles.A.second = Copy(group), Copy(group)
+        local saved = { profiles = { A = Copy(full) }, _pre70ProfileBackup = backup }
+        saved.profiles.A.nested = Copy(original.nested)
+        assert(schema.HasRollbackBackup(saved))
+        return saved, backup
+    end
+    local saved, backup = LargeBackup()
+    local expected = H.Literal(backup)
+    local function Login(saved)
+        local world = C.NewWorld(root, flavor, "Tester-Realm")
+        C.Login(world, { MSUF_GlobalDB = saved })
+        return world.core.DefaultsSchema
+    end
+    local current = Login(saved)
+    assert(backup.profiles.A.nested == backup.profiles.B.nested and backup.legacy.nested == backup.profiles.A.nested,
+        "large private originals did not share equal branches")
+    assert(backup.profiles.A.signs ~= backup.profiles.B.signs, "merged different signed keys")
+    assert(backup.profiles.A.first.items == backup.profiles.A.second.items, "large equal groups were not shared")
+    assert(backup.profiles.A.nested ~= saved.profiles.A.nested and H.Literal(backup) == expected, "rollback data changed")
+    local restored, legacy = current.RestoreRollbackBackup(saved)
+    assert(restored and H.Literal(saved.profiles) == H.Literal(backup.profiles) and H.Literal(legacy) == H.Literal(backup.legacy))
+    local seen = {}
+    local function Independent(value)
+        if type(value) ~= "table" then return end
+        assert(not seen[value], "restored tables share a writable branch")
+        seen[value] = true
+        for _, child in pairs(value) do Independent(child) end
+    end
+    Independent({ saved.profiles, saved.char, legacy })
+    saved.profiles.A.nested.left.enabled = true
+    assert(not saved.profiles.B.nested.left.enabled and not legacy.nested.left.enabled and H.Literal(backup) == expected)
+    local aliased, previous = LargeBackup()
+    previous.profiles.A.nested.left = previous.profiles.B.nested.right
+    assert(Login(aliased).RestoreRollbackBackup(aliased))
+    assert(aliased.profiles.A.nested.left == aliased.profiles.B.nested.right, "lost a pre-existing alias")
+    local linked, held = LargeBackup()
+    linked.profiles.A.nested = held.profiles.A.nested
+    Login(linked)
+    assert(held.profiles.A.nested == linked.profiles.A.nested and held.profiles.B.nested ~= linked.profiles.A.nested,
+        "shared private data into a writable owner")
+end
 assert(schema.HasRollbackBackup(account), "valid full snapshot rejected")
 assert(schema.Persist(account))
 account._pre70ProfileBackup = nil

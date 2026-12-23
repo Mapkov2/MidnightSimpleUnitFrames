@@ -38,6 +38,43 @@ end
 local function Latest(bucket)
     return bucket.entries[bucket.order[#bucket.order]].data
 end
+do
+    local account = { _newerRevisionBackups = {} }
+    local backups = account._newerRevisionBackups
+    local same, signed, keyed, extra = ReloadedBucket("same", 1), ReloadedBucket("signed", 2),
+        ReloadedBucket("keyed", 3), ReloadedBucket("extra", 4)
+    backups.same, backups.signed, backups.keyed, backups.extra = same, signed, keyed, extra
+    local shared = { ['"\n\\\0001'] = "a\000b\r\n\"\\", [-2.5] = 1 / 3, empty = {} }
+    for byte = 0, 255 do shared[byte + 1] = string.char(byte) end
+    same.data.a, same.data.b = shared, shared
+    Latest(same).a, Latest(same).b = shared, assert(loadstring("return " .. H.Literal(shared)))()
+    local negativeZero = -1 / math.huge
+    signed.data.zero, Latest(signed).zero = negativeZero, 0
+    keyed.data.map, Latest(keyed).map = { [negativeZero] = true }, { [0] = true }
+    Latest(extra).more = false
+    local expected = H.Literal(account)
+    assert(schema.BoundProfileRecovery(account) == #expected and H.Literal(account) == expected, "literal byte count drift")
+    assert(same.data == Latest(same), "equal shared subtrees were not relinked")
+    assert(signed.data ~= Latest(signed) and keyed.data ~= Latest(keyed), "signed zero lost in a value or key")
+    assert(extra.data ~= Latest(extra), "alias comparison missed an extra field")
+end
+do
+    local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+    local oldIsSecret = w.core.Util.IsSecret
+    w.core.Util.IsSecret = Secrets.IsSecret
+    local stop = Secrets.Watch({ root .. "/MidnightSimpleUnitFrames/State/Defaults/MSUF_Defaults_Recovery.lua" }, { strict = true })
+    local cycle = {}
+    cycle.self = cycle
+    for _, bad in ipairs({ cycle, setmetatable({}, {}), { value = math.huge }, { value = 0 / 0 }, { [false] = 1 },
+        { value = Secrets.New("number") }, { [Secrets.New("string")] = true } }) do
+        local account = { _newerRevisionBackups = { bad = { data = bad } } }
+        assert(schema.BoundProfileRecovery(account) == #H.Literal({ _newerRevisionBackups = {} }) and not account._newerRevisionBackups.bad,
+            "invalid recovery data was accepted")
+    end
+    local violations = stop()
+    w.core.Util.IsSecret = oldIsSecret
+    assert(#violations == 0, table.concat(violations, "\n"))
+end
 local named = ReloadedBucket("named", 1)
 local archived = ReloadedBucket("archived", 2)
 local differing = ReloadedBucket("different", 3)
@@ -66,6 +103,39 @@ assert(restored ~= archived.data and restored.keyed ~= archived.data.keyed, "res
 assert(H.Literal(restored) == H.Literal(archived.data), "shared payload cannot be restored")
 store.profiles.Restored = nil
 assert(schema.PurgeProfileRecovery("all") == #afterRows)
+
+do
+    local a, b = ReloadedBucket("large-a", 1), ReloadedBucket("large-b", 2)
+    for _, bucket in ipairs({ a, b }) do
+        bucket.data = Latest(bucket)
+        bucket.data.padding = string.rep("x", 140000)
+        bucket.data.branch = { a = { enabled = false }, b = { enabled = false } }
+    end
+    local world = C.NewWorld(root, flavor, "Tester-Realm")
+    local c, d = ReloadedBucket("c", 3), ReloadedBucket("d", 4)
+    c.order, d.order = {}, {}
+    local store = { _profileRecoveryArchive = { _rejectedProfileBackups = { [1] = a, [2] = b, [3] = c, [4] = d } } }
+    local expected = H.Literal(store._profileRecoveryArchive)
+    C.Login(world, { MSUF_GlobalDB = store })
+    local schema = world.core.DefaultsSchema
+    assert(world.core.Lifecycle.Bound and not world.core.Lifecycle.CompactSavedBackups)
+    assert(a.data.branch == b.data.branch, "large archived copies did not share equal branches")
+    assert(c.entries.c.data.list ~= d.entries.d.data.list, "unindexed entries were shared")
+    assert(H.Literal(store._profileRecoveryArchive) == expected, "archive compression changed the saved bytes")
+    assert(loadstring(assert(schema.ExportProfileRecovery("large-a"))))()
+    local restoredA = assert(schema.RestoreProfileBackup("RestoredA", "large-a", "rejected"))
+    local restoredB = assert(schema.RestoreProfileBackup("RestoredB", "large-b", "rejected"))
+    assert(a.data.branch == b.data.branch, "read-only recovery expanded the archive")
+    restoredA.branch.a.enabled = true
+    assert(not restoredA.branch.b.enabled and not restoredB.branch.a.enabled and not a.data.branch.a.enabled)
+    local exposed = schema.ListProfileRecovery()
+    assert(#exposed == 4 and a.data == Latest(a) and b.data == Latest(b))
+    assert(a.data.branch ~= b.data.branch and H.Literal(store._profileRecoveryArchive) == expected)
+    exposed[3].entry.data.branch.a.enabled = true
+    assert(not exposed[4].entry.data.branch.a.enabled, "editing a listed entry changed another")
+    store.profiles.RestoredA, store.profiles.RestoredB = nil, nil
+    assert(schema.PurgeProfileRecovery("all") == 4)
+end
 
 local first, last
 for i = 1, 16 do
@@ -143,7 +213,7 @@ store._profileRecoveryArchive = { unknown = string.rep("x", limit + 100) }
 schema.BoundProfileRecovery(store)
 local unknownRows, unknownBytes = schema.ListProfileRecovery()
 assert(unknownBytes <= limit, "unrecognized archive group bypassed byte budget")
--- Calls that add no bytes must not re-serialize the store (a full bound sorts every stored table).
+-- Only the eviction order needs sorting, even if login must relink duplicate payloads.
 schema.PurgeProfileRecovery("all")
 store._profileRecoveryArchive = nil
 for i = 1, 4 do
@@ -151,6 +221,8 @@ for i = 1, 4 do
     for n = 1, 50 do nested[n] = { value = n } end
     store.profiles["Filler" .. i] = { _msufDefaultsRevision = 20, nested = nested, id = i }
     schema.BackupNewerRevision(store.profiles["Filler" .. i])
+    local bucket = store._newerRevisionBackups["Filler" .. i]
+    bucket.data = assert(loadstring("return " .. H.Literal(bucket.data)))()
 end
 local same = { _msufDefaultsRevision = 20, future = "same" }
 store.profiles.Same = same
@@ -174,6 +246,7 @@ local censusSorts = sorts
 sorts = 0
 assert(schema.BoundProfileRecovery(store) == measured)
 tableLib.sort = realSort
+assert(censusSorts == 1, "byte census sorted nested recovery data: " .. censusSorts .. " sorts")
 assert(sorts == censusSorts, "login rescanned unchanged recovery data: " .. sorts .. " sorts, one census " .. censusSorts)
 store._profileRecoveryArchive.empty = {}
 assert(schema.BoundProfileRecovery(store) == measured and not store._profileRecoveryArchive.empty,

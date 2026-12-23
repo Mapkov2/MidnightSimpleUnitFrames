@@ -172,6 +172,8 @@ bus:Register("ADDON_LOADED", "MSUF_LIFECYCLE_BIND", function(_, loadedName)
     if loadedName ~= addonName then return end
     bus:Unregister("ADDON_LOADED", "MSUF_LIFECYCLE_BIND")
     RunPhase("settle")
+    local compactBackups = Lifecycle.CompactSavedBackups
+    Lifecycle.CompactSavedBackups = nil
     RunPhase("migrate")
     RunPhase("bind")
     startup = nil
@@ -179,6 +181,7 @@ bus:Register("ADDON_LOADED", "MSUF_LIFECYCLE_BIND", function(_, loadedName)
     Lifecycle.Bound = true
     Lifecycle.Phase = "ready"
     MSUF.ProfileWorkbench.CompactStoredPoints()
+    if compactBackups then compactBackups() end
 end)
 -- Separate bus subscribers preserve native error isolation between login
 -- steps. Their registration still comes from this one ordered list.

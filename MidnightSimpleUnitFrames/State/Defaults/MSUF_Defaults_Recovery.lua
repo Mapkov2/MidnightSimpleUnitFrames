@@ -1,6 +1,7 @@
 -- Profile quarantine, immutable backup histories and account rollback recovery.
 local _, MSUF = ...
 local Parts = MSUF.DefaultsSchemaParts
+local AccountTableReferences = Parts.AccountTableReferences
 local ClearScratch = Parts.ClearScratch
 local CountTables = Parts.CountTables
 local Plain = Parts.Plain
@@ -12,14 +13,17 @@ local scratchRefs = Parts.scratchRefs
 local sparseToken = Parts.sparseToken
 local sparseV2Marker = Parts.sparseV2Marker
 local sparseV3 = Parts.sparseV3
+local shared = setmetatable({}, { __mode = "k" })
+local recoveryLimit = 2 * 1024 * 1024
+local IndexedHistory
 -- Capture stored newer data at the shared decoder entry, before either the
 -- profile translator or the defaults normalizer can change it. Private copies
 -- have no stored owner and must not overwrite the account's original backup.
 local function CopyNewerProfile(value, seen)
     if MSUF.Util.IsSecret(value) or type(value) ~= "table" then return value end
-    if seen[value] then return seen[value] end
+    if seen and seen[value] then return seen[value] end
     local copy = {}
-    seen[value] = copy
+    if seen then seen[value] = copy end
     for key, child in pairs(value) do
         copy[CopyNewerProfile(key, seen)] = CopyNewerProfile(child, seen)
     end
@@ -28,14 +32,18 @@ end
 
 do
     local rejected, working = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
-    local function Literal(value, path, remember)
-        if MSUF.Util.IsSecret(value) then return nil end
-        local kind = type(value)
+    local function ScalarLiteral(value, kind)
         if kind == "string" then return string.format("%q", value) end
         if kind == "boolean" then return tostring(value) end
         if kind == "number" and value == value and value ~= math.huge and value ~= -math.huge then
             return string.format("%.17g", value)
         end
+        return nil
+    end
+    local function Literal(value, path)
+        if MSUF.Util.IsSecret(value) then return nil end
+        local kind = type(value)
+        if kind ~= "table" then return ScalarLiteral(value, kind) end
         if not Plain(value) or path[value] then return nil end
         path[value] = true
         local keys, parts = {}, {}
@@ -48,14 +56,55 @@ do
             return a < b
         end)
         for _, key in ipairs(keys) do
-            local name, child = Literal(key, path), Literal(value[key], path, remember)
+            local name, child = Literal(key, path), Literal(value[key], path)
             if not name or not child then return nil end
             parts[#parts + 1] = "[" .. name .. "]=" .. child
         end
         path[value] = nil
-        local serialized = "{" .. table.concat(parts, ",") .. "}"
-        if remember and remember[value] ~= nil then remember[value] = serialized end
-        return serialized
+        return "{" .. table.concat(parts, ",") .. "}"
+    end
+    -- Length is independent of key order. Count every occurrence of a shared
+    -- subtree, keeping only the current path to reject cycles.
+    local function LiteralBytes(value, path, isKey)
+        if MSUF.Util.IsSecret(value) then return nil end
+        local kind = type(value)
+        if isKey and kind ~= "string" and kind ~= "number" then return nil end
+        if kind ~= "table" then
+            if kind == "string" and not value:find('[%c"\\]') then return #value + 2 end
+            local text = ScalarLiteral(value, kind)
+            return text and #text
+        end
+        if not Plain(value) or path[value] then return nil end
+        path[value] = true
+        local bytes, comma = 2, 0 -- braces
+        for key, child in pairs(value) do
+            local name = LiteralBytes(key, path, true)
+            if not name then return nil end
+            local size = LiteralBytes(child, path)
+            if not size then return nil end
+            bytes = bytes + comma + 3 + name + size -- [key]=value
+            comma = 1
+        end
+        path[value] = nil
+        return bytes
+    end
+    -- Both trees have passed LiteralBytes. Lua equality and table lookup
+    -- conflate signed zeros, but %.17g distinguishes them, even as keys.
+    local function SameLiteral(a, b)
+        if MSUF.Util.IsSecret(a) or MSUF.Util.IsSecret(b) then return false end
+        if a == b then return a ~= 0 or string.format("%.17g", a) == string.format("%.17g", b) end
+        if type(a) ~= "table" or type(b) ~= "table" then return false end
+        local count, zeroKey = 0, nil
+        for key, child in pairs(a) do
+            if MSUF.Util.IsSecret(key) or not SameLiteral(child, b[key]) then return false end
+            if key == 0 then zeroKey = key end
+            count = count + 1
+        end
+        for key in pairs(b) do
+            if MSUF.Util.IsSecret(key) or (key == 0 and not SameLiteral(zeroKey, key)) then return false end
+            count = count - 1
+        end
+        return count == 0
     end
     local function ContentHash(text)
         local a, b = 5381, 0
@@ -66,9 +115,8 @@ do
         end
         return string.format("%08x%08x", a, b)
     end
-    local recoveryLimit = 2 * 1024 * 1024
     local recoveryFields = { "_newerRevisionBackups", "_rejectedProfileBackups" }
-    local function IndexedHistory(bucket)
+    function IndexedHistory(bucket)
         if type(bucket.entries) ~= "table" or type(bucket.order) ~= "table" then return false end
         local indexed = {}
         for _, key in ipairs(bucket.order) do
@@ -147,25 +195,15 @@ do
         local view = {}
         for _, field in ipairs(recoveryFields) do view[field] = store[field] end
         view._profileRecoveryArchive = store._profileRecoveryArchive
-        local remember
-        if aliases and next(aliases) then
-            remember = {}
+        local bytes = LiteralBytes(view, {})
+        if bytes and aliases then
+            -- SavedVariables separates the compatibility view and the latest
+            -- entry. Relink only exact copies after validating the whole view.
             for bucket, latest in pairs(aliases) do
-                remember[bucket.data], remember[latest] = false, false
+                if SameLiteral(bucket.data, latest) then bucket.data = latest end
             end
         end
-        local literal = Literal(view, {}, remember)
-        if literal and remember then
-            -- SavedVariables round-trips the compatibility view and entry as
-            -- separate trees. Reuse the exact serialized text from the byte
-            -- census to restore their shared reference without changing the
-            -- serialized shape or which recovery entries fit in the budget.
-            for bucket, latest in pairs(aliases) do
-                local serialized = remember[bucket.data]
-                if serialized and serialized == remember[latest] then bucket.data = latest end
-            end
-        end
-        return literal and #literal or math.huge
+        return bytes or math.huge
     end
     local function RemoveRecovery(row)
         local bucket = row.bucket
@@ -260,7 +298,7 @@ do
         local bucket = RecoveryBucket(store, field, name)
         if not bucket then return false, false end
         local saved, key = Insert(bucket, profile, profile._msufDefaultsRevision, store)
-        -- Bounding serializes the whole store; only a stored entry adds bytes.
+        -- Only a stored entry adds bytes to the account budget.
         if saved then BoundRecovery(store) elseif next(bucket.entries) == nil then store[field][name] = nil end
         return saved, store[field][name] == bucket and IndexedHistory(bucket) and key ~= nil and bucket.entries[key] ~= nil
     end
@@ -377,14 +415,36 @@ do
             ids[source] = nil
         end
     end
-    function Schema.ListProfileRecovery()
+    local function ListRecovery(publish)
         local store = MSUF_GlobalDB
         if type(store) ~= "table" then return {}, 2, recoveryLimit end
         local rows = RecoveryRows(store)
+        local archive = store._profileRecoveryArchive
+        if publish then shared[store] = false end -- named buckets may later move into the archive
+        if publish and Plain(archive) then
+            -- Public rows expose owner, bucket and entry. Keep each root and
+            -- its compatibility alias intact, detaching private children first.
+            if shared[archive] then
+                for _, row in ipairs(rows) do
+                    local data = row.entry.data
+                    if row.archived and Plain(data) and shared[data] then
+                        local seen = { [data] = data }
+                        for key, child in pairs(data) do
+                            if not MSUF.Util.IsSecret(key) and Plain(child) then data[key] = CopyNewerProfile(child, seen) end
+                        end
+                        shared[data] = nil
+                    end
+                end
+            end
+            shared[archive] = false -- a caller may still hold these tables
+        end
         return rows, RecoveryBytes(store), recoveryLimit
     end
+    function Schema.ListProfileRecovery()
+        return ListRecovery(true)
+    end
     function Schema.ExportProfileRecovery(key)
-        local rows = Schema.ListProfileRecovery()
+        local rows = ListRecovery()
         for _, row in ipairs(rows) do
             if row.key == key then
                 local text = Plain(row.entry.data) and Literal(row.entry.data, {})
@@ -394,7 +454,7 @@ do
         end
     end
     function Schema.PurgeProfileRecovery(key)
-        local rows, count = Schema.ListProfileRecovery(), 0
+        local rows, count = ListRecovery(), 0
         for _, row in ipairs(rows) do
             if key == "all" or row.key == key then RemoveRecovery(row) count = count + 1 end
         end
@@ -411,7 +471,7 @@ do
             run = function(rest)
                 local action, key = (rest or ""):match("^(%S+)%s*(.-)%s*$")
                 if action == "list" then
-                    local rows, bytes, limit = Schema.ListProfileRecovery()
+                    local rows, bytes, limit = ListRecovery()
                     MSUF.Chat("info", "Profile backups: %d of %d bytes used.", bytes, limit)
                     for _, row in ipairs(rows) do
                         print(string.format("%s %s %s", row.field, tostring(row.name), tostring(row.key or "legacy")))
@@ -647,12 +707,139 @@ do
         return true
     end
 
+    -- Compare similarly sized originals once, keeping the roots independent.
+    -- Field counts only select candidates. ShareTable proves exact equality.
+    local function ShareProfiles(roots, sizes)
+        table.sort(roots, function(a, b) return sizes[a] > sizes[b] end)
+        local budget = { remaining = 131072 }
+        for i = 2, #roots do
+            if budget.remaining == 0 then break end
+            MSUF.ProfileWorkbench.ShareTable(roots[i], roots[i - 1], 0, budget)
+        end
+    end
+
+    -- The account reference map excludes cycles and original aliases at
+    -- every edge. Archive data passed LiteralBytes; for rollback (plan),
+    -- check the full scalar domain and SnapshotCost in this same walk.
+    local function PrivateFields(value, refs, depth, plan, inProfile)
+        if depth > 68 or not Plain(value) or refs[value] ~= 1 then return nil end
+        local fields, isSecret = 0, MSUF.Util.IsSecret
+        if plan then
+            plan.bytes = plan.bytes + 2
+            inProfile = inProfile or plan.sizes[value]
+        end
+        for key, child in pairs(value) do
+            local kind = type(child)
+            if plan then
+                if isSecret(key) or isSecret(child) then return nil end
+                if type(key) ~= "string" and type(key) ~= "number" then return nil end
+                if kind == "number" then
+                    if child ~= child or child == math.huge or child == -math.huge then return nil end
+                elseif kind ~= "string" and kind ~= "boolean" and kind ~= "table" then return nil end
+                plan.bytes = plan.bytes + SnapshotCost(key) + 4
+                if kind ~= "table" then plan.bytes = plan.bytes + SnapshotCost(child) end
+                if plan.bytes > snapshotLimit then return nil end
+            end
+            fields = fields + 1
+            if kind == "table" then
+                local size = PrivateFields(child, refs, depth + 1, plan, inProfile)
+                if not size then return nil end
+                fields = fields + size
+                if inProfile and size >= 128 and #plan.groups < 512 then
+                    local sample = plan.samples[size]
+                    if sample then
+                        plan.groups[#plan.groups + 1] = child
+                        plan.groups[#plan.groups + 1] = sample
+                    else plan.samples[size] = child end
+                end
+            end
+        end
+        if plan and plan.sizes[value] then plan.sizes[value] = fields end
+        return fields
+    end
+
+    local function ShareRollback(backup, refs)
+        local roots, plan = {}, { bytes = 0, sizes = {}, samples = {}, groups = {} }
+        if Plain(backup.legacy) then roots[1] = backup.legacy end
+        for _, profile in pairs(backup.profiles) do
+            if #roots == 16 then break end
+            if not Plain(profile) then return end
+            roots[#roots + 1] = profile
+        end
+        for _, profile in ipairs(roots) do plan.sizes[profile] = 0 end
+        if not PrivateFields(backup, refs, 0, plan) or not ValidSnapshot(backup, plan.bytes) then return end
+        -- Mark before the first write. Even an interrupted pass must expand
+        -- every occurrence on restore, including children of one profile.
+        shared[backup] = true
+        local budget = { remaining = 131072 }
+        for i = 1, #plan.groups, 2 do
+            if budget.remaining == 0 then break end
+            MSUF.ProfileWorkbench.ShareTable(plan.groups[i], plan.groups[i + 1], 0, budget)
+        end
+        ShareProfiles(roots, plan.sizes)
+    end
+
+    local function ShareArchive(archive, refs)
+        if refs[archive] ~= 1 then return end
+        local roots, sizes = {}, {}
+        for _, owner in pairs(archive) do
+            if Plain(owner) and refs[owner] == 1 then
+                for _, bucket in pairs(owner) do
+                    if #roots == 16 then break end
+                    if Plain(bucket) and refs[bucket] == 1 and Plain(bucket.entries) and refs[bucket.entries] == 1
+                        and Plain(bucket.order) and IndexedHistory(bucket) then
+                        for _, key in ipairs(bucket.order) do
+                            if #roots == 16 or MSUF.Util.IsSecret(key) then break end
+                            local entry = bucket.entries[key]
+                            if Plain(entry) and refs[entry] == 1 and Plain(entry.data) then
+                                local data = entry.data
+                                -- The latest view is the sole allowed extra reference.
+                                if Plain(bucket.data) and bucket.data == data and refs[data] == 2 then refs[data] = 1 end
+                                local size = PrivateFields(data, refs, 0)
+                                if size then
+                                    roots[#roots + 1] = data
+                                    sizes[data] = size
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if #roots < 2 then return end
+        shared[archive] = true
+        for _, data in ipairs(roots) do shared[data] = true end
+        ShareProfiles(roots, sizes)
+    end
+
+    local function QueueBackupCompaction(store, legacy, backup, bytes)
+        local lifecycle = MSUF.Lifecycle
+        if not lifecycle or lifecycle.Phase ~= "settle" or not MSUF.ProfileWorkbench or not MSUF.ProfileWorkbench.ShareTable then return end
+        local archive = store._profileRecoveryArchive
+        local largeArchive = bytes >= recoveryLimit / 4 and bytes <= recoveryLimit and Plain(archive) and shared[archive] == nil
+        local stamp = Plain(backup) and backup.validation
+        local size = Plain(stamp) and stamp.bytes
+        local largeBackup = not MSUF.Util.IsSecret(size) and type(size) == "number" and size >= snapshotLimit / 2 and not shared[backup]
+        if not largeBackup and not largeArchive then return end
+        -- Lifecycle takes this once, before migration. Only run after binding
+        -- and include the legacy per-character root in the ownership check.
+        lifecycle.CompactSavedBackups = function()
+            local current = MSUF_GlobalDB
+            if not Plain(current) or store ~= current then return end
+            local original, saved = current._pre70ProfileBackup, current._profileRecoveryArchive
+            local refs = AccountTableReferences({ store, legacy })
+            if largeBackup and Plain(original) and backup == original and HasStamp(backup) then ShareRollback(backup, refs) end
+            if largeArchive and shared[store] == nil and Plain(saved) and archive == saved then ShareArchive(archive, refs) end
+        end
+    end
+
     -- Inspect the on-disk envelope before login has decoded or migrated it.
     function Schema.BeginRollbackSession(store, legacy)
         if not Plain(store) then return end
         store._pre70SparseValidated = nil
         Schema.RegisterRecoveryCommands()
-        Schema.BoundProfileRecovery(store)
+        local backup = store._pre70ProfileBackup
+        local bytes = Schema.BoundProfileRecovery(store)
         if store._compatSave == "saved" then
             local full = Plain(store.profiles) and next(store.profiles) ~= nil
             if full then
@@ -663,11 +850,20 @@ do
             if full then store._compatSave = nil else store._compatSave = "armed" end
         end
         Schema.CaptureRollbackBackup(store, legacy)
+        QueueBackupCompaction(store, legacy, backup, bytes)
     end
 
     function Schema.RestoreRollbackBackup(store)
         if not Plain(store) or not ValidateAndStamp(store._pre70ProfileBackup) then return false end
-        local restored = CopySafe(store._pre70ProfileBackup, true)
+        local backup = store._pre70ProfileBackup
+        local restored
+        if shared[backup] then
+            -- ValidateAndStamp proved this is a bounded acyclic graph. The
+            -- original was a tree, so each path needs its own writable copy.
+            restored = CopyNewerProfile(backup)
+        else
+            restored = CopySafe(backup, true)
+        end
         if not restored then return false end
         store.profiles, store.char = restored.profiles, restored.char
         store._compatSave = "armed"
