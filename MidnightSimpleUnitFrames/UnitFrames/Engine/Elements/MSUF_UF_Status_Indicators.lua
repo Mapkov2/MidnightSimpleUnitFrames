@@ -496,12 +496,13 @@ local function StatusText(frame, cfg, unitState, seedHP)
   if cfg and (cfg.showDead or cfg.showGhost) then
     local dead, deadKnown
     if healthDead ~= nil then
-      dead, deadKnown = healthDead, true
+      -- Health above zero rules out death, not a ghost: a released player has 1 health.
+      dead, deadKnown = healthDead or UnitIsGhost and BoolTrue(UnitIsGhost(unit)), true
     else
       dead, deadKnown = ReadDeadCached(frame, unit, unitState)
     end
     if deadKnown ~= true or dead == true then
-      if healthDead ~= false and cfg.showGhost and UnitIsGhost then
+      if cfg.showGhost and UnitIsGhost then
         local ghost = UnitIsGhost(unit)
         if BoolTrue(ghost) then
           return "GHOST", "ghost"

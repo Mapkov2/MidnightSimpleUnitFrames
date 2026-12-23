@@ -28,6 +28,7 @@ local UnitGUID = UnitGUID
 local UnitIsConnected = UnitIsConnected
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitIsDead = UnitIsDead
+local UnitIsGhost = UnitIsGhost
 local UnitIsUnit = UnitIsUnit
 local tonumber = tonumber
 local type = type
@@ -1079,7 +1080,8 @@ local function ResolveGone(frame, cfg, unit, seedHP, event)
     if issecretvalue(seedHP) ~= true and type(seedHP) == "number" then
       -- Health/Prediction calculator values are the authoritative transition
       -- signal. UnitIsDeadOrGhost can lag behind a positive AI health snapshot.
-      return seedHP <= 0
+      -- A released player is a ghost with 1 health.
+      return seedHP <= 0 or UnitIsGhost(unit) == true
     end
     local dead, known = ReadDeadCached(frame, unit)
     return known == true and dead == true
@@ -1110,7 +1112,7 @@ local function ResolveGone(frame, cfg, unit, seedHP, event)
     end
   end
   if issecretvalue(seedHP) ~= true and type(seedHP) == "number" then
-    return seedHP <= 0
+    return seedHP <= 0 or UnitIsGhost(unit) == true
   end
   local deadKnown = stateFresh and state.deadKnown == true
   local dead = deadKnown and state.dead == true or false
@@ -1205,7 +1207,8 @@ local function UpdateGoneStateFromHealth(frame, event, unit, seedHP)
       or (frame._msufHealthBgDynamic ~= true and frame._msufPowerBgDynamic ~= true)) then
     return
   end
-  if gone ~= true and frame._msufGFDeadBgOffline == true then gone = true end
+  -- Leaving the gone state: a released player is a ghost with 1 health.
+  if gone ~= true and (frame._msufGFDeadBgOffline == true or cached == true and UnitIsGhost(frameUnit) == true) then gone = true end
   return ApplyDeadBgState(frame, cfg, gone)
 end
 
