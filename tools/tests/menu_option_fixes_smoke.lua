@@ -16,6 +16,15 @@ local core, M, env = mw.core, mw.M, mw.env
 assert(core.UF.Factory.SpawnAll(), "the unit frames did not spawn")
 mw:RunTimers()
 local Model, Parts, DB = core.MSUF_Auras3.MenuModel, M.AurasParts, env.MSUF_DB
+do
+    local r, g, b = core._colorsAPI.GetAggroBorderColor()
+    assert(r == 1 and g == 0.55 and b == 0, "Aggro border API default differs from the runtime fallback")
+    local owner = assert(M.ContextColorReferenceFactories["bar.aggro_border"])()
+    r, g, b = owner.getRGB()
+    assert(r == 1 and g == 0.55 and b == 0, "Aggro border color swatch shows a different unset default")
+    r, g, b = M.GlobalPage.PriorityColor("aggro")
+    assert(r == 1 and g == 0.55 and b == 0, "Aggro priority color shows a different unset default")
+end
 -- Every check runs; the failures are reported together at the end.
 local failures = {}
 local function Check(ok, message) if not ok then failures[#failures + 1] = message end end
@@ -1107,6 +1116,30 @@ do
         end
         DB[scope] = saved
     end
+end
+do
+    local general, target = DB.general, DB.target
+    local savedGeneral, savedTarget, oldScope = M.DeepCopy(general), M.DeepCopy(target), M.editorBarsScope
+    local row = M.AdvancedColorsParts.GradientColorRow("health")
+    general.healthBarGradientColorR, general.healthBarGradientColorG, general.healthBarGradientColorB = .3, .4, .5
+    target.healthBarGradientColorR, target.healthBarGradientColorG, target.healthBarGradientColorB = nil, nil, nil
+    M.editorBarsScope = "shared"
+    local r, g, b = row[3].current()
+    Check(r == 0 and g == 0 and b == 0, "the All frames gradient still compares against its live color instead of factory black")
+    M.editorBarsScope = "target"
+    r, g, b = row.get()
+    Check(r == .3 and g == .4 and b == .5, "an inherited gradient row does not read the All frames color")
+    r, g, b = row[3].current()
+    Check(r == .3 and g == .4 and b == .5, "an inherited gradient row compares against a stale factory black")
+    row.set(.2, .6, .8)
+    r, g, b = row.get()
+    Check(r == .2 and g == .6 and b == .8, "the own gradient color did not override All frames")
+    row[3].reset()
+    Check(target.healthBarGradientColorR == nil and target.healthBarGradientColorG == nil and target.healthBarGradientColorB == nil,
+        "right-click reset saved a local black instead of restoring inheritance")
+    r, g, b = row.get()
+    Check(r == .3 and g == .4 and b == .5, "right-click reset did not return to the shared gradient color")
+    M.editorBarsScope, DB.general, DB.target = oldScope, savedGeneral, savedTarget
 end
 -- A group's color is one choice: a pick that shares a channel with All frames owns all three, a pick that changes nothing none.
 do

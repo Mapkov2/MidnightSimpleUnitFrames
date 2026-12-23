@@ -1030,6 +1030,11 @@ end
 
 --- - Power Bar Background -
 local function GetPowerBarBackgroundColor()
+    local g = _general()
+    if g and (g.powerBarBgColorR == nil or g.powerBarBgColorG == nil or g.powerBarBgColorB == nil) then
+        local getBarBackground = MSUF.PublicGlobals and MSUF.PublicGlobals.MSUF_GetBarBackgroundTintRGBA
+        if getBarBackground then return getBarBackground() end
+    end
     return _getRGBA("powerBarBgColorR", "powerBarBgColorG", "powerBarBgColorB", "powerBarBgColorA", 0, 0, 0, 1)
 end
 local function SetPowerBarBackgroundColor(r, g, b, a)
@@ -1047,16 +1052,16 @@ end
 --- - Aggro Border -
 local function GetAggroBorderColor()
     local g = _general()
-    if not g then return 1.0, 0.5, 0.0 end
+    if not g then return 1.0, 0.55, 0.0 end
     return tonumber(g.hlAggroColorR) or tonumber(g.aggroBorderColorR) or tonumber(g.aggroBorderR) or 1.0,
-           tonumber(g.hlAggroColorG) or tonumber(g.aggroBorderColorG) or tonumber(g.aggroBorderG) or 0.5,
+           tonumber(g.hlAggroColorG) or tonumber(g.aggroBorderColorG) or tonumber(g.aggroBorderG) or 0.55,
            tonumber(g.hlAggroColorB) or tonumber(g.aggroBorderColorB) or tonumber(g.aggroBorderB) or 0.0
 end
 local function SetAggroBorderColor(r, g, b)
     local gen = _general()
     if not gen then return end
     gen.hlAggroColorR = r or 1.0
-    gen.hlAggroColorG = g or 0.5
+    gen.hlAggroColorG = g or 0.55
     gen.hlAggroColorB = b or 0.0
     gen.aggroBorderColorR, gen.aggroBorderColorG, gen.aggroBorderColorB = gen.hlAggroColorR, gen.hlAggroColorG, gen.hlAggroColorB
     gen.aggroBorderR, gen.aggroBorderG, gen.aggroBorderB = gen.hlAggroColorR, gen.hlAggroColorG, gen.hlAggroColorB

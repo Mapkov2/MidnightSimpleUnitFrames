@@ -681,7 +681,7 @@ local function RegisterBarContextFactories()
             "SetPowerBarBackgroundColor", "powerBarBgColor", 0, 0, 0, 1, ApplyColors, true), context, "powerBarBgAlpha")
     end)
     FixedContextFactory("bar.aggro_border", function()
-        return ContextWithState(ContextApi("bar.aggro_border", "Aggro border", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.5, 0),
+        return ContextWithState(ContextApi("bar.aggro_border", "Aggro border", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.55, 0),
             ContextStoredState(G, {
                 "hlAggroColorR", "hlAggroColorG", "hlAggroColorB",
                 "aggroBorderColorR", "aggroBorderColorG", "aggroBorderColorB",
