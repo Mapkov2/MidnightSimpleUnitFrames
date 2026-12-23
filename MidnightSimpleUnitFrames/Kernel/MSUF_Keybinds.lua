@@ -157,8 +157,30 @@ local function MSUF_SyncCurrentBindingsIntoGlobalStore()
 end
 
 local BlockConfigCombatLocked = MSUF.Require("MSUF_BlockConfigCombatLocked", "Kernel/MSUF_Keybinds.lua")
-local optionsOpenPending = false
-local optionsOpenPage, optionsAfterOpen, optionsFocus, optionsSession
+-- SpinnerTemplate owns a repeating native rotation and stops it on hide.
+-- The launch panel must work before Options or its theme have loaded.
+local Loading = {}
+MSUF.OptionsLoading = Loading
+
+local function CreateLoadingPanel()
+    local panel = CreateFrame("Frame", nil, UIParent)
+    panel:Hide()
+    panel:SetFrameStrata("FULLSCREEN_DIALOG")
+    panel:SetPoint("CENTER")
+    local background = panel:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints(panel)
+    background:SetColorTexture(0.025, 0.045, 0.075, 0.96)
+    local spinner = CreateFrame("Frame", nil, panel, "SpinnerTemplate")
+    spinner:SetSize(38, 38)
+    spinner:SetPoint("LEFT", panel, "LEFT", 12, 0)
+    local label = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", spinner, "RIGHT", 10, 0)
+    label:SetText(MSUF.Translate("Loading MSUF menu..."))
+    panel:SetSize(label:GetStringWidth() + 80, 60)
+    return panel
+end
+
+local loadingPanel, pendingOpen
 
 -- A cancelled deep link must not steer the next ordinary page open. A newer
 -- edit may already own the focus request, even on the same page.
@@ -169,63 +191,114 @@ local function CancelFocus(request)
     return false
 end
 
-local function CancelLauncherOpen()
-    optionsOpenPending = false
-    local focus = optionsFocus
-    optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
-    return CancelFocus(focus)
+local function FinishOpen(request)
+    if pendingOpen == request then pendingOpen = nil end
+    if not pendingOpen and loadingPanel then loadingPanel:Hide() end
+    if request.loading then Loading.inProgress = nil end
+    if not request.opened then CancelFocus(request.focus) end
 end
 
-local function QueueLauncherOpen(callback)
-    local timer = _G.C_Timer
-    if not (timer and timer.After) then return false end
-    optionsOpenPending = true
-    timer.After(0, callback)
-    return true
-end
-
-local function OpenLoadedOptionsFromLauncher()
-    -- A direct visit supersedes the queued launcher even if it already closed.
-    local menu = MSUF.MSUF2
-    if optionsOpenPending and menu and menu._msuf2MenuSessionSerial ~= optionsSession then return CancelLauncherOpen() end
-    optionsOpenPending = false
-    -- Check again after each yield, including the combat-start event race.
-    if BlockConfigCombatLocked() then return CancelLauncherOpen() end
+local function OpenWindow(pageKey, afterOpen, focus)
     local open = MSUF.PublicGlobals.MSUF_OpenStandaloneOptionsWindow
-    if type(open) ~= "function" then return CancelLauncherOpen() end
-    -- Even with Options preloaded, building the skinned shell can leave
-    -- too little script time for OnShow's complete undo snapshot. Keep
-    -- the shell hidden and the request replaceable until the next turn.
-    if menu and not menu.frame and menu.PrepareLauncherWindow then
-        menu.PrepareLauncherWindow()
-        if menu.frame and QueueLauncherOpen(OpenLoadedOptionsFromLauncher) then return true end
-    end
-    local pageKey, afterOpen, focus = optionsOpenPage, optionsAfterOpen, optionsFocus
-    optionsOpenPage, optionsAfterOpen, optionsFocus = nil, nil, nil
+    if type(open) ~= "function" then return CancelFocus(focus) end
     local result = open(pageKey)
     if result == false then return CancelFocus(focus) end
     if afterOpen then afterOpen() end
     return result
 end
 
--- Game Menu and keybind share the same demand load, hidden build and open.
--- Blizzard_FrameXML/Mainline/AlertFrames.lua (upstream/forever) also uses
--- C_Timer.After(0, ...) for work deferred until the first rendered frame.
-function MSUF.OpenOptionsFromLauncher(pageKey, afterOpen)
-    if optionsOpenPending then CancelFocus(optionsFocus) end
-    local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
-    optionsFocus = type(focus) == "table" and focus.explicit and focus.pageKey == pageKey and focus or nil
-    optionsOpenPage, optionsAfterOpen = pageKey, afterOpen
-    optionsSession = MSUF.MSUF2 and MSUF.MSUF2._msuf2MenuSessionSerial
-    if optionsOpenPending then return true end
-    local isLoaded = MSUF.PublicGlobals.MSUF_IsOptionsLoaded
-    local ensureLoaded = MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded
-    if type(isLoaded) == "function" and isLoaded() ~= true
-        and type(ensureLoaded) == "function" then
-        if ensureLoaded("MSUF_OpenStandaloneOptionsWindow") ~= true then return CancelLauncherOpen() end
-        if QueueLauncherOpen(OpenLoadedOptionsFromLauncher) then return true end
+-- Keep the load, hidden build and first show in separate turns. A slash
+-- macro also needs to leave the secure click before it can load Options.
+local function AdvanceOpen(request)
+    local menu = MSUF.MSUF2
+    if menu and menu._msuf2MenuSessionSerial ~= request.session then return end
+    if BlockConfigCombatLocked() then return end
+    if request.paint then
+        request.paint = nil
+        return true
     end
-    return OpenLoadedOptionsFromLauncher()
+    local api = MSUF.PublicGlobals
+    if not api.MSUF_IsOptionsLoaded() then
+        local reason = request.message and "slash:/msuf" or "MSUF_OpenStandaloneOptionsWindow"
+        request.loading = true
+        local loaded = api.MSUF_EnsureOptionsLoaded(reason)
+        request.loading = nil
+        return loaded == true
+    end
+    if request.window and not menu.frame then
+        menu.PrepareLauncherWindow()
+        return menu.frame ~= nil
+    end
+    -- A completion callback can issue another request of its own.
+    pendingOpen = nil
+    if request.message then
+        MSUF.SlashCommands.Dispatch(request.message)
+    else
+        OpenWindow(request.pageKey, request.afterOpen, request.focus)
+    end
+    request.opened = true
+end
+
+-- RunEach passes a raised error to the client. Only a returned step can
+-- request another turn, so a failed load or build releases the indicator.
+local ONE = { true }
+local function OpenTurn(_, _, request)
+    request.more = AdvanceOpen(request)
+end
+
+local function ResumeOpen()
+    local request = pendingOpen
+    if not request then return end
+    request.more = nil
+    MSUF.RunEach(ONE, OpenTurn, request)
+    if request.more then
+        C_Timer.After(0, ResumeOpen)
+    else
+        FinishOpen(request)
+    end
+end
+
+local function QueueOpen(pageKey, afterOpen, focus, message, window)
+    local request = pendingOpen
+    local scheduled = request ~= nil
+    if request then
+        if request.focus ~= focus then CancelFocus(request.focus) end
+    else
+        request = {}
+        pendingOpen = request
+    end
+    request.session = MSUF.MSUF2._msuf2MenuSessionSerial
+    request.pageKey, request.afterOpen, request.focus = pageKey, afterOpen, focus
+    request.message = message
+    if window and not request.window then
+        if not loadingPanel then loadingPanel = CreateLoadingPanel() end
+        loadingPanel:Show()
+        request.paint = true
+    elseif not window and request.window then
+        loadingPanel:Hide()
+        request.paint = nil
+    end
+    request.window = window
+    if not scheduled then C_Timer.After(0, ResumeOpen) end
+    return true
+end
+
+function Loading.QueueSlash(message, window)
+    return QueueOpen(nil, nil, nil, message, window)
+end
+
+function MSUF.OpenOptionsFromLauncher(pageKey, afterOpen)
+    local focus = MSUF.PublicGlobals.MSUF_EM2_MenuFocusRequest
+    focus = type(focus) == "table" and focus.explicit and focus.pageKey == pageKey and focus or nil
+    if BlockConfigCombatLocked() then return CancelFocus(focus) end
+    local menu, api = MSUF.MSUF2, MSUF.PublicGlobals
+    if pendingOpen or not menu.frame then return QueueOpen(pageKey, afterOpen, focus, nil, true) end
+    -- Keep the established synchronous refusal for an unavailable mounted menu.
+    if not api.MSUF_IsOptionsLoaded() then
+        if not api.MSUF_EnsureOptionsLoaded("MSUF_OpenStandaloneOptionsWindow") then return CancelFocus(focus) end
+        return QueueOpen(pageKey, afterOpen, focus, nil, true)
+    end
+    return OpenWindow(pageKey, afterOpen, focus)
 end
 
 --- Kernel/MSUF_OptionsLoader.lua publishes the options entry points as cold

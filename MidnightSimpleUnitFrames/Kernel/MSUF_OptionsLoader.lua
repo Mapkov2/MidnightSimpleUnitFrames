@@ -1,4 +1,4 @@
---- Zero-idle LoadOnDemand facade for MidnightSimpleUnitFrames_Options. No frame, hook or ticker: one
+--- Zero-idle LoadOnDemand facade for MidnightSimpleUnitFrames_Options. One
 --- shared-bus subscription honors opt-in preload at the first PLAYER_ENTERING_WORLD and removes itself.
 --- Only a menu-bound /msuf queues one-shot C_Timer.After(0) callbacks, on demand.
 
@@ -14,7 +14,7 @@ local menu = MSUF.MSUF2 or _G.MSUF2 or {}
 MSUF.MSUF2 = menu
 _G.MSUF2 = menu
 
-local loading = false
+local Loading = MSUF.OptionsLoading
 local globalStubs = {}
 local menuStubs = {}
 
@@ -57,13 +57,13 @@ end
 
 local function EnsureOptionsLoaded(reason)
     if IsReady() then return true end
-    if loading then return false end
+    if Loading.inProgress then return false end
     if ConfigurationLocked() then
         ShowCombatLock()
         return false
     end
 
-    loading = true
+    Loading.inProgress = true
     MSUF.OptionsLODLastReason = tostring(reason or "options-demand")
     local loader = MSUF.PublicGlobals.MSUF_EnsureAddonLoaded
     --- The normal API reports loaded=false plus a reason. The wrapper can still
@@ -85,7 +85,7 @@ local function EnsureOptionsLoaded(reason)
             ok, loaded = false, "LoadAddOn unavailable"
         end
     end
-    loading = false
+    Loading.inProgress = nil
 
     if ok and (loaded or IsAddonLoaded()) and IsReady() then return true end
     if IS_FOREVER and ok and type(loadReason) == "string" and loadReason ~= "" and not IsAddonLoaded() then
@@ -258,43 +258,8 @@ end
 
 RegisterDeferredOptionCommands()
 
---- Same cold-open boundary as MSUF.OpenOptionsFromLauncher (Kernel/MSUF_Keybinds.lua).
---- A /msuf action-bar macro runs inside the secure UseAction click, whose script
---- budget cannot cover the Options load plus the first skinned window build
---- ("script ran too long"). The click only stores the message; the load and the
---- dispatch each run in their own later frame. Last message within a frame wins.
-local queuedSlash
-local RunQueuedSlash
-
-local function QueueSlashFrame()
-    local timer = C_Timer
-    if not (timer and timer.After) then return false end
-    timer.After(0, RunQueuedSlash)
-    return true
-end
-
-RunQueuedSlash = function()
-    local msg = queuedSlash
-    if msg == nil then return end
-    if not IsReady() then
-        if not EnsureOptionsLoaded("slash:/msuf") then
-            queuedSlash = nil
-            return
-        end
-        if QueueSlashFrame() then return end
-    end
-    queuedSlash = nil
-    return MSUF.SlashCommands.Dispatch(msg)
-end
-
-local function QueueSlash(msg)
-    local scheduled = queuedSlash ~= nil
-    queuedSlash = msg
-    if scheduled or QueueSlashFrame() then return true end
-    queuedSlash = nil
-    return DispatchSlashAfterLoad(msg)
-end
-
+-- Commands that need Options share the launcher queue. A diagnostic
+-- only needs the load and dispatch, never a window or loading panel.
 local function DispatchSlash(msg)
     msg = tostring(msg or "")
     local word = msg:match("^%s*(%S+)")
@@ -304,7 +269,8 @@ local function DispatchSlash(msg)
     --- lightweight; `help` is the exception because its established output
     --- includes Menu2-owned commands after the Options module registers them.
     --- Cold Options stubs (edit, search, tour, ...) load the UI, so they queue.
-    if entry and entry._msufOptionsLODDeferred ~= true and tostring(word):lower() ~= "help" then
+    local window = not entry or entry.name == "search"
+    if entry and entry._msufOptionsLODDeferred ~= true and not window and (word:lower() ~= "help" or IsReady()) then
         return commands.Dispatch(msg)
     end
     --- In combat nothing loads or builds: preserve already-loaded core
@@ -314,8 +280,9 @@ local function DispatchSlash(msg)
         if entry then return commands.Dispatch(msg) end
         return DispatchSlashAfterLoad(msg)
     end
-    return QueueSlash(msg)
+    return Loading.QueueSlash(msg, window)
 end
+Loading.DispatchSlash = DispatchSlash
 
 if _G.SlashCmdList == nil then
     --- Headless smoke stubs only. In the client Blizzard defines SlashCmdList

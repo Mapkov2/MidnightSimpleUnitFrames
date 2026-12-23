@@ -8,7 +8,15 @@ local overlay = arg[4]
 local flavor, report = arg[2] or 'Mainline', arg[3] == 'report'
 local MW = assert(loadfile(root .. '/tools/tests/menu_core_world.lua'))()
 local natives, ticks, frames = 0, 0, 0
-local coldLoad
+-- Stubs only expose a widget's own shown bit. Native visibility includes parents.
+local function Visible(widget)
+    while widget do
+        if not widget:IsShown() then return false end
+        widget = widget:GetParent()
+    end
+    return true
+end
+local coldLoad, coldSpinner
 local function Tick() ticks = ticks + 1 end
 local function Measure(label, fn, n)
     collectgarbage('collect'); collectgarbage('stop')
@@ -42,6 +50,7 @@ local function Install(world)
     world.env.CreateFrame=function(kind,name,parent,template)
         frames=frames+1
         local frame=create(kind,name,parent,template)
+        if template == "SpinnerTemplate" then coldSpinner = frame end
         if name then world.env[name]=frame end
         if name == "MSUF2_Window" or name == "MSUF2_MinimizedWindow" then MW.FireVisibilityScripts(frame) end
         return frame
@@ -99,7 +108,15 @@ local function NativeMethods(world)
     end
     world.core.Require("MSUF_EnsureDB", "menu_navigation_cost_smoke")(true)
     assert(loadfile(root .. "/tools/tests/unit_scene_region_fixture.lua"))().Install(world.core)
-    coldLoad = Measure("cold-keybind-load", world.env.MSUF_Keybind_ToggleOptions)
+    coldLoad = Measure("cold-keybind-load", function()
+        world.env.MSUF_Keybind_ToggleOptions()
+        assert(not loaded and coldSpinner and Visible(coldSpinner), "first keybind did not paint before loading")
+        assert(coldSpinner:GetScript("OnUpdate") == nil, "the native spinner must not poll")
+        for _ = 1, 1000 do
+            if loaded or world.widgets:RunTimers(1) == 0 then break end
+        end
+        assert(Visible(coldSpinner), "feedback ended before the shell was built")
+    end)
     assert(loaded and world.core.OptionsLODReady, "keybind did not demand-load Options")
     assert(world.core.LocaleAddonLoaded, "cold keybind skipped menu translations")
     assert(not world.core.MSUF2.frame, "cold keybind built the window before its deferred open")
@@ -142,9 +159,11 @@ assert(mw.core.History.RegisterHistoryProvider("launch-test",function()
 end,function() return true end))
 Record('cold-keybind-shell',Measure('cold-keybind-shell',function() WaitForShell(mw) end))
 assert(captures==0,"a hidden shell must not start a history session")
+assert(Visible(coldSpinner), "feedback ended at the hidden shell")
 Record('first-open',Measure('first-open',Settle))
 assert(M.frame and M.frame:IsShown(), 'deferred first open did not show the window')
 assert(captures==1,"the first show needs exactly one history baseline")
+assert(not Visible(coldSpinner), "feedback survived first open")
 mw.core.History.UnregisterHistoryProvider("launch-test")
 assert(not M.Search.StaticIndex.IsDecoded(), 'opening decoded the hidden search index')
 for key in pairs(M.cache) do assert(key=='home','opening built hidden page '..key) end
@@ -241,9 +260,11 @@ do
     local function Done() completed=completed+1 end
     core.ExportPublic("MSUF_EM2_MenuFocusRequest",{explicit=true,pageKey="home"})
     assert(core.OpenOptionsFromLauncher("home",Done))
+    assert(not menu.frame and Visible(coldSpinner), "preloaded first open built inside the click")
     WaitForShell(other)
     assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
     other:RunTimers()
+    assert(not Visible(coldSpinner), "combat left the native spinner running")
     assert(not menu.frame:IsShown() and not menu.activeKey and completed==0
         and not core.PublicGlobals.MSUF_EM2_MenuFocusRequest,"combat leaked an open, page, callback or focus request")
     core.Util.InCombat("PLAYER_REGEN_ENABLED")
@@ -266,5 +287,72 @@ do
     menu.HideSlashMenuAndMinibar(menu.frame)
     other:RunTimers()
     assert(not menu.frame:IsShown() and completed==0,"pending launcher revived a closed menu visit")
+end
+-- An explicit replacement after a direct visit belongs to the new session.
+do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    other.env.C_AddOns.IsAddOnLoaded=function() return true,true end
+    local completed=0
+    assert(core.OpenOptionsFromLauncher("home",function() error("stale callback ran") end))
+    WaitForShell(other)
+    assert(menu.Open("home"))
+    menu.HideSlashMenuAndMinibar(menu.frame)
+    assert(core.OpenOptionsFromLauncher("search",function() completed=completed+1 end))
+    other:RunTimers()
+    assert(completed==1 and menu.frame:IsShown() and menu.activeKey=="search", "new visit inherited a stale session")
+end
+-- A raised client callback ends its turn. The next click must be usable.
+do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    local ready,errors=false,0
+    other.env.C_AddOns.IsAddOnLoaded=function() return ready,ready end
+    local function Raise() error("injected first-open error") end
+    other.env.C_AddOns.LoadAddOn=Raise
+    core.PublicGlobals.MSUF_EnsureAddonLoaded=Raise
+    local runEach=core.RunEach
+    core.RunEach=function(list,fn,...)
+        local ok,why=pcall(runEach,list,fn,...)
+        if not ok then
+            assert(why:find("injected first-open error",1,true),why)
+            errors=errors+1
+        end
+    end
+    local function Failed(count)
+        assert(core.OpenOptionsFromLauncher("home"))
+        other:RunTimers()
+        assert(errors==count and not Visible(coldSpinner), "error left a stuck spinner or blocked retry")
+    end
+    Failed(1)
+    Failed(2)
+    ready=true
+    local prepare=menu.PrepareLauncherWindow
+    menu.PrepareLauncherWindow=Raise
+    Failed(3)
+    menu.PrepareLauncherWindow=prepare
+    local open=core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow
+    core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow=Raise
+    Failed(4)
+    core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow=open
+    assert(not menu.frame:IsShown())
+    core.OpenOptionsFromLauncher("home")
+    assert(menu.frame:IsShown())
+end
+-- First slash search with Options preloaded shares the pending launcher.
+do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    other.env.C_AddOns.IsAddOnLoaded=function() return true,true end
+    local slash=other.env.SlashCmdList
+    slash.MSUF2OPTIONS("search player")
+    assert(not menu.frame and Visible(coldSpinner), "first search built before the indicator")
+    local spinner=coldSpinner
+    slash.MSUFOPTIONS("")
+    slash.MSUF2OPTIONS("find player")
+    WaitForShell(other)
+    assert(spinner==coldSpinner and Visible(spinner), "slash requests replaced or lost the spinner")
+    other:RunTimers()
+    assert(menu.frame:IsShown() and menu.activeKey=="search" and not Visible(spinner), "latest slash search did not settle")
 end
 print('menu_navigation_cost_smoke: ok '..flavor)

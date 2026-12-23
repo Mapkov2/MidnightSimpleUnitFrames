@@ -322,6 +322,7 @@ end
 SLASH_MSUF2OPTIONS1 = "/msuf"
 SlashCmdList["MSUF2OPTIONS"] = function(msg)
     if type(Commands) == "table" and type(Commands.Dispatch) == "function" then
+        if not M.frame then return MSUF.OptionsLoading.DispatchSlash(msg) end
         return Commands.Dispatch(msg)
     end
     local aliases = M.ALIASES or {}
@@ -331,6 +332,7 @@ end
 SLASH_MSUFOPTIONS1 = SLASH_MSUFOPTIONS1 or "/msufoptions"
 local optionsSlashHandler = function(msg)
     if type(Commands) == "table" and type(Commands.Dispatch) == "function" then
+        if not M.frame then return MSUF.OptionsLoading.DispatchSlash(msg) end
         return Commands.Dispatch(msg)
     end
     local aliases = M.ALIASES or {}

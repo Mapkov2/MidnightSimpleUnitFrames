@@ -4473,6 +4473,7 @@ L["New-profile import on"] = "Импорт в новый профиль вклю
 L["New-profile import off"] = "Импорт в новый профиль выключен"
 L["Wago MSUF Profiles"] = "Профили MSUF на Wago"
 L["Import new profile"] = "Импорт в новый профиль"
+L["Loading MSUF menu..."] = "Загрузка меню MSUF..."
 L["Updating profile string..."] = "Обновление строки профиля..."
 L["Quick Mode"] = "Быстрый режим"
 L["Click here, then press Ctrl+V to paste a profile string."] = "Нажмите здесь, затем нажмите Ctrl+V, чтобы вставить строку профиля."
