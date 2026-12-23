@@ -299,6 +299,18 @@ function UF.PortraitMouseLeave(frame)
   HideUnitTooltip(frame)
 end
 
+local function ActivateFrame(self)
+  if RegisterUnitWatch then RegisterUnitWatch(self) end
+  if self.Show then self:Show() end
+  return true
+end
+
+local function DeactivateFrame(self)
+  if UnregisterUnitWatch then UnregisterUnitWatch(self) end
+  self._msufUnitWatched = nil
+  if self.Hide then self:Hide() end
+end
+
 local function SpawnFrame(unit)
   if not (UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
 
@@ -318,16 +330,8 @@ local function SpawnFrame(unit)
   SetSecureUnitAttributes(frame, unit)
   if UF.EnsureHealthVisualRoot then UF.EnsureHealthVisualRoot(frame) end
   -- Not Enable/Disable: those are the native Button methods of this secure frame.
-  frame._msufActivate = function(self)
-    if RegisterUnitWatch then RegisterUnitWatch(self) end
-    if self.Show then self:Show() end
-    return true
-  end
-  frame._msufDeactivate = function(self)
-    if UnregisterUnitWatch then UnregisterUnitWatch(self) end
-    self._msufUnitWatched = nil
-    if self.Hide then self:Hide() end
-  end
+  frame._msufActivate = ActivateFrame
+  frame._msufDeactivate = DeactivateFrame
   if frame.Show then frame:Show() end
   RegisterGlobals(unit, frame)
   return frame
@@ -349,6 +353,8 @@ local function ApplyFrame(frame, spec, applyMask)
   SetSecureUnitAttributes(frame, frame.MSUFUnitKey)
 
   if spec.enabled == false then
+    ApplySize(frame, spec)
+    ApplyPosition(frame, spec)
     DisableFrame(frame)
     if frame._msufDisabledByConfig ~= true and VariantSwitchesFrame(frame, spec) then
       HoldVariantOff(frame)

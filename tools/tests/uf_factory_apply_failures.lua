@@ -286,15 +286,42 @@ end)
 Case("disabled", function()
     local one = Upvalue(applyBatch, "ApplyOne")
     local spec = assert(UF.Config.GetSpec("target"))
-    local enabled = spec.enabled
+    local enabled, width, height = spec.enabled, spec.width, spec.height
+    local frameWidth, frameHeight = target:GetWidth(), target:GetHeight()
+    local point, relativePoint, x, y = spec.point, spec.relativePoint, spec.x, spec.y
+    target:SetSize(0, 0)
+    target._msufWidth, target._msufHeight, target._msufPositionInitialized = nil, nil, nil
     spec.enabled = false
     local result = one("target", UF.Config)
     local aggregate = UF.Apply("target")
-    spec.enabled = enabled
+    assert(target:GetWidth() == (tonumber(width) or 220) and target:GetHeight() == (tonumber(height) or 34),
+        "disabled frame did not keep its configured size for dependent anchors")
+    assert(target._msufPositionInitialized == true and target._msufPoint == (point or "CENTER")
+        and target._msufX == (tonumber(x) or 0) and target._msufY == (tonumber(y) or 0),
+        "disabled frame did not keep its configured position for dependent anchors")
+    spec.enabled, spec.width, spec.height = enabled, width, height
+    spec.point, spec.relativePoint, spec.x, spec.y = point, relativePoint, x, y
+    target:SetSize(frameWidth, frameHeight)
     assert(result == nil and aggregate == true and target._msufDisabledByConfig == true,
         "disabled frame counted as a failure")
     assert(one("target", UF.Config) == nil and UF.Apply("target") == true,
         "frame awaiting re-enable reload counted as a failure")
+end)
+
+Case("disabled-position-failure", function()
+    local one = Upvalue(applyBatch, "ApplyOne")
+    local applyFrame, frameIndex = Upvalue(one, "ApplyFrame")
+    local applyPosition, positionIndex = Upvalue(applyFrame, "ApplyPosition")
+    local spec = assert(UF.Config.GetSpec("target"))
+    local enabled = spec.enabled
+    SetUpvalue(applyFrame, positionIndex, function() return false end)
+    spec.enabled = false
+    local result = one("target", UF.Config)
+    SetUpvalue(applyFrame, positionIndex, applyPosition)
+    spec.enabled = enabled
+    assert(result == nil and target._msufDisabledByConfig == true and not target:IsShown(),
+        "a layout-position failure prevented the disabled frame from being hidden")
+    assert(frameIndex ~= nil, "missing ApplyFrame closure index")
 end)
 
 health.Apply = applyHealth
