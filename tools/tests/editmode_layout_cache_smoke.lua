@@ -398,7 +398,14 @@ local function CheckLayoutSwitch(flavor)
         SetActiveLayout = function(index) server.activeLayout = index echo() end,
         IsValidLayoutName = function(name) return name ~= "Refused" end,
     }
-    env.EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function() return { Layout("Modern", 0, 5) } end }
+    local function Styled(name, style)
+        local layout = Layout(name, 0, 5)
+        layout.interfaceStyle = style
+        return layout
+    end
+    env.EditModePresetLayoutManager = { GetCopyOfPresetLayouts = function()
+        return { Styled("Modern", 0), Styled("Classic", 0), Styled("Gamepad", 1) }
+    end }
     local cluster = env.CreateFrame("Frame", "MinimapCluster", env.UIParent)
     cluster:SetSize(200, 200)
     cluster:SetPoint("TOPRIGHT", env.UIParent, "TOPRIGHT", 0, 0)
@@ -482,8 +489,8 @@ local function CheckLayoutSwitch(flavor)
     -- The dialog takes the name as typed: 24 letters are up to 72 bytes in some scripts.
     local prefix = ("\231\149\140"):rep(8)
     local dialog
-    local function Create(name)
-        Switch(1)
+    local function Create(name, preset)
+        Switch(preset or 1)
         writes = 0
         external.GetRecord(key).onSelect()
         for _, frame in ipairs(world.widgets.frames) do
@@ -505,6 +512,19 @@ local function CheckLayoutSwitch(flavor)
     assert(#server.layouts == 3 and server.activeLayout == 1 and writes == 0 and dialog:IsShown()
         and dialog._statusFS:GetText() == ns.Translate("The Blizzard layout could not be created."),
         flavor .. ": a name the client refuses was saved")
+    -- A layout belongs to the keyboard UI (0, or no style in an older one) or to the Gamepad UI (1). Blizzard's
+    -- list offers only those of the UI in use and refuses a name twice.
+    for _, first in ipairs({ { "keyboard" }, { "keyboard", 0 }, { "Gamepad", 1 } }) do
+        server.layouts = { Styled("MSUF", first[2]) }
+        for _, ui in ipairs({ { "Gamepad", 3, 1 }, { "keyboard", 1, 0 }, { "Gamepad", 3, 1 } }) do
+            Create("MSUF", ui[2])
+            local layout = server.layouts[server.activeLayout - 3]
+            assert(layout and (layout.interfaceStyle or 0) == ui[3], flavor .. ": with a " .. first[1]
+                .. " layout MSUF, accepting the name MSUF in the " .. ui[1] .. " UI opened the other UI's layout")
+        end
+        assert(#server.layouts == 2 and server.layouts[1].layoutName == "MSUF" and server.layouts[2].layoutName == "MSUF 2",
+            flavor .. ": each UI needs one layout with a name of its own")
+    end
     em.State.CancelAll()
 end
 CheckLayoutSwitch("Mainline")
