@@ -150,6 +150,11 @@ local function SpellIndicatorHealthBar(parentFrame)
     return parentFrame and (parentFrame.hpBar or parentFrame.Health or parentFrame.health)
 end
 
+local function EffectFrame(parentFrame)
+    -- Icons at the portrait position hang on the portrait holder, but a frame effect covers the bar of the unit frame.
+    return parentFrame and parentFrame._msufUnitFrameOwner or parentFrame
+end
+
 local function SpellIndicatorHealthFill(parentFrame)
     local bar = SpellIndicatorHealthBar(parentFrame)
     if not (bar and bar.GetStatusBarTexture) then return nil end
@@ -925,6 +930,7 @@ end
 --- is owned entirely by CustomAuraButtonMixin. No MSUF event, ticker, aura-data
 --- read, or Lua OnUpdate participates in the visibility transition.
 function Runtime.BindPandemicFrameEffect(button, effect, parentFrame)
+    parentFrame = EffectFrame(parentFrame)
     if not (button and type(button.AddPandemicRegion) == "function" and parentFrame) then return false end
     effect = NormalizeFrameEffect(effect)
     if not effect then return false end
@@ -1065,6 +1071,7 @@ end
 --- are still writable, which is every menu-preview owner and every button that
 --- has not been sealed yet. A sealed one stays where it is instead of erroring.
 function Runtime.RefreshFrameEffects(parentFrame)
+    parentFrame = EffectFrame(parentFrame)
     if not parentFrame then return false end
     local buttons = parentFrame._msufA3SpellIndicatorEffectButtons
     if type(buttons) ~= "table" then return false end
@@ -1087,7 +1094,7 @@ end
 function Runtime.ReleaseContainerEffects(container, parentFrame)
     local laneButtons = container and container._msufA3LaneEffectButtons
     local slots = laneButtons or container and container._msufA3SpellIndicatorButtonSlots
-    parentFrame = parentFrame or (container and container._msufA3ParentFrame)
+    parentFrame = EffectFrame(parentFrame or (container and container._msufA3ParentFrame))
     if not (slots and parentFrame) then return end
     -- Initialized AuraButtons and descendants can be access-restricted while
     -- aura data is secret. Their effect and icon descendants disappear with

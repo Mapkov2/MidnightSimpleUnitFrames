@@ -369,6 +369,52 @@ for _, max in ipairs({ 8, 1 }) do WithNativeGroups(function(buttons)
     item.enabled = false
     Apply()
 end) end
+-- The same dots at the portrait position. The icons hang on the portrait, the effect belongs to the health bar of the frame.
+for _, case in ipairs({ { "LEFT", 1 }, { "LEFT", 3 }, { "OFF", 1 } }) do
+    local M, regions, focus = h.widgets.Methods, {}, h.UF.frames.focus
+    local addSlot, addGroup = M.AddAuraSlot, M.AddAuraGroup
+    function M:AddPandemicRegion(region) regions[self] = region end
+    function M:ClearPandemicRegions() regions[self] = nil end
+    function M:AddAuraGroup(key, filter, options)
+        for _ = 1, 10 do addSlot(self, key, filter, options) end
+    end
+    local when = ("%d DoT icons, portrait %s"):format(case[2], case[1])
+    local function Apply()
+        A3.BumpRuntimeConfig()
+        assert(h.UF.Factory.Apply())
+        Drain()
+    end
+    db.showFocus, h.env.MSUF_DB.focus.portraitMode = true, case[1]
+    local item = Model.CustomContainer("focus", 4, true)
+    item.enabled, item.spellIDs, item.portraitIcon, item.portraitMaxIcons = true, {}, true, case[2]
+    item.portraitPositionWhenDisabled = case[1] == "OFF"
+    assert(Model.AddCustomContainerSpell("focus", 4, 589, true), "the fixture needs a DoT")
+    item.frame = { type = "border", color = { 1, 0, 0, 1 }, thickness = 3, onlyInPandemicWindow = true }
+    Apply()
+    local lane = focus.Auras.TargetDotPortrait
+    assert(lane and lane._msufA3LayoutHost:GetParent() == focus.MSUFPortraitHolder, when .. ": the fixture needs icons at the portrait")
+    local function Live()
+        local count = 0
+        for button, region in pairs(regions) do
+            if button:GetParent() == lane then
+                count = count + 1
+                assert(region.allPoints == focus.hpBar, when .. ": the Pandemic window effect is not on the health bar")
+                assert(focus._msufA3SpellIndicatorEffectButtons[button], when .. ": the frame does not know the effect")
+            end
+        end
+        return count
+    end
+    assert(Live() == case[2], ("%s: %d of them light the frame up in the Pandemic window"):format(when, Live()))
+    item.enabled = false
+    Apply()
+    assert(next(focus._msufA3SpellIndicatorEffectButtons or {}) == nil, when .. ": the effects of a container that is off stay listed")
+    item.enabled = true
+    Apply()
+    assert(focus.Auras.TargetDotPortrait == lane and Live() == case[2], when .. ": the effect is gone after off and on")
+    item.enabled, item.portraitIcon = false, false
+    Apply()
+    M.AddPandemicRegion, M.ClearPandemicRegions, M.AddAuraGroup = nil, nil, addGroup
+end
 -- A blacklist excludes individual auras. It must not hide an ordinary lane's entire effect on the opposite reaction.
 do
     local function Check(unit, kind)
