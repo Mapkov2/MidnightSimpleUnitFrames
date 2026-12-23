@@ -199,7 +199,7 @@ function Util.TranslateFramePosition(frame, currentOffsetX, currentOffsetY, disp
     if requestedY ~= nil and requestedY ~= EditRound(currentY) then
         requestedY = EditPositionClamp(requestedY)
         local _, seenY = Util.SeenFrameOffset(frame, savedX, savedY)
-        nextY = EditPositionClamp(EditRound(seenY + (requestedY - currentY) * scaleRatio))
+        nextY = EditPositionClamp(seenY + (requestedY - currentY) * scaleRatio)
     end
     if resizeX ~= nil then lastResize.offsetX, lastResize.offsetY = nextX, nextY end
     return nextX, nextY, nextX ~= savedX or nextY ~= savedY

@@ -254,10 +254,11 @@ local function NudgeAuraGroup(db, auraGroup, unitKey, ndx, ndy)
             MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("aura", unitKey, true)
             local isBoss = type(unitKey) == "string" and unitKey:match("^boss%d+$")
             local isArena = type(unitKey) == "string" and unitKey:match("^arena%d+$")
+            local customIndex = CUSTOM_GROUP_INDEX[auraGroup]
             local applyKeys
-            if isBoss and a2.shared and a2.shared.bossEditTogether ~= false then
+            if isBoss and a2.shared and (a2.shared.bossEditTogether ~= false or customIndex) then
                 applyKeys = { "boss1","boss2","boss3","boss4","boss5" }
-            elseif isArena and a2.shared and a2.shared.arenaEditTogether ~= false then
+            elseif isArena and a2.shared and (a2.shared.arenaEditTogether ~= false or customIndex) then
                 applyKeys = {}
                 for i = 1, tonumber(MAX_ARENA_FRAMES) or 3 do
                     applyKeys[i] = "arena" .. i
@@ -266,7 +267,6 @@ local function NudgeAuraGroup(db, auraGroup, unitKey, ndx, ndy)
                 applyKeys = { unitKey }
             end
             local pair = GROUP_KEYS[auraGroup]
-            local customIndex = CUSTOM_GROUP_INDEX[auraGroup]
             if pair then
                 local kx, ky = pair[1], pair[2]
                 --- A lane without a saved place stands at the lane default, not at the old auras3.shared offsets.
@@ -471,6 +471,9 @@ function Nudge.Enable()
     for i = 1, #NUDGE_DIRS do
         local dir = NUDGE_DIRS[i][1]
         SetOverrideBindingClick(owner, false, dir, "MSUF_EM2_Nudge" .. dir)
+        SetOverrideBindingClick(owner, false, "SHIFT-" .. dir, "MSUF_EM2_Nudge" .. dir)
+        SetOverrideBindingClick(owner, false, "CTRL-" .. dir, "MSUF_EM2_Nudge" .. dir)
+        SetOverrideBindingClick(owner, false, "ALT-" .. dir, "MSUF_EM2_Nudge" .. dir)
     end
 end
 

@@ -214,6 +214,9 @@ end
 for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     local world = World.New(root, flavor)
     world.env.GetCursorPosition = function() return 300, 400 end
+    local nudgeBindings = {}
+    world.env.SetOverrideBindingClick = function(_, _, key, button) nudgeBindings[key] = button end
+    world.env.ClearOverrideBindings = function() end
     local loadFile, parsedOptions = world.LoadFile, 0
     function world:LoadFile(path, ...)
         if path:find("MidnightSimpleUnitFrames_Options/", 1, true) then parsedOptions = parsedOptions + 1 end
@@ -251,6 +254,35 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     bar.bottom = env.UIParent:GetHeight() * 0.5 + env.MSUF_DB.player.offsetY - bar:GetHeight()
     ns.UF.GetFrame = function(key) if key == "player" then return bar end end
     Check(env.MSUF_SetMSUFEditModeDirect(true, "player") == true, "direct entry refused")
+    Check(nudgeBindings["SHIFT-UP"] == "MSUF_EM2_NudgeUP" and nudgeBindings["SHIFT-DOWN"] == "MSUF_EM2_NudgeDOWN",
+        flavor .. ": core nudge did not override Shift+Up/Down")
+    Check(nudgeBindings["ALT-LEFT"] == "MSUF_EM2_NudgeLEFT" and not nudgeBindings["CTRL-SHIFT-LEFT"],
+        flavor .. ": nudge captured an undocumented chord")
+    local nudgeUp
+    for _, frame in ipairs(world.widgets.frames) do
+        if frame:GetName() == "MSUF_EM2_NudgeUP" then nudgeUp = frame break end
+    end
+    Check(nudgeUp and nudgeUp:GetScript("OnClick"), flavor .. ": nudge button did not load")
+    local beforeShiftY = env.MSUF_DB.player.offsetY
+    env.IsAltKeyDown, env.IsControlKeyDown = function() return false end, function() return false end
+    env.IsShiftKeyDown = function() return true end
+    nudgeUp:GetScript("OnClick")(nudgeUp)
+    env.IsShiftKeyDown = function() return false end
+    Check(env.MSUF_DB.player.offsetY == beforeShiftY + 5,
+        flavor .. ": Shift+Up did not nudge by five: " .. tostring(beforeShiftY) .. " -> " .. tostring(env.MSUF_DB.player.offsetY))
+    Check(em.Undo.DoUndo() and env.MSUF_DB.player.offsetY == beforeShiftY, flavor .. ": Shift+Up undo failed")
+    local focus = env.MSUF_DB.focus
+    local focusBar = env.CreateFrame("Frame", nil, env.UIParent)
+    focusBar:SetSize(focus.width, focus.height)
+    ns.UF.GetFrame = function(key) if key == "player" then return bar elseif key == "focus" then return focusBar end end
+    local playerX, focusX = env.MSUF_DB.player.offsetX, focus.offsetX
+    Check(em.UnitPopup.Open("player"), flavor .. ": old selection popup did not open")
+    Check(em.State.Enter("focus") ~= false and em.State.GetUnitKey() == "focus", flavor .. ": active session did not retarget")
+    Check(not em.UnitPopup.IsOpen(), flavor .. ": retarget left old popup open")
+    Check(em.Nudge.By(1, 0) and focus.offsetX == focusX + 1 and env.MSUF_DB.player.offsetX == playerX,
+        flavor .. ": retargeted arrow nudge still moved Player")
+    Check(em.Undo.DoUndo() and focus.offsetX == focusX, flavor .. ": retargeted nudge undo failed")
+    em.State.SetUnitKey("player")
     Check(H.GetHistoryState().activeSurfaces == 1, "entry did not start exactly one core surface")
     Check(not ns.MSUF2.CaptureHistory and loads == 0, "entry parsed Options")
     Check(em.UnitPopup.Open("player") == true and em.UnitPopup.IsOpen(), "core-only popup did not open")

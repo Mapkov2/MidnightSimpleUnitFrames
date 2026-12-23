@@ -81,12 +81,18 @@ local function ApplyDragUnit(auras, unit, moverKind, x, y)
     end
 end
 
-local function RefreshAffectedRuntimeUnits(unit, shared)
-    if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+local function IsSharedCustomAuraLane(kind)
+    local spec = GROUPS[kind]
+    return spec ~= nil and spec.customIndex ~= nil
+end
+
+local function RefreshAffectedRuntimeUnits(unit, shared, moverKind)
+    local sharedCustomContainer = IsSharedCustomAuraLane(moverKind)
+    if BOSS_UNITS[unit] and shared and (shared.bossEditTogether ~= false or sharedCustomContainer) then
         for i = 1, 5 do
             A3.RefreshUnit("boss" .. i)
         end
-    elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+    elseif ARENA_UNITS[unit] and shared and (shared.arenaEditTogether ~= false or sharedCustomContainer) then
         for i = 1, MAX_ARENA_FRAMES do
             A3.RefreshUnit("arena" .. i)
         end
@@ -108,7 +114,7 @@ end
 
 local function FlushDragRuntime(self, baseUnit, shared, reason, force)
     if not force and not ShouldFlushDragRuntime(self, self and self._lastDragElapsed) then return end
-    RefreshAffectedRuntimeUnits(baseUnit, shared)
+    RefreshAffectedRuntimeUnits(baseUnit, shared, self and self._msufA3MoverKind)
     RequestUnitFrameMenuPreview(reason or "AURAS3_EDITMODE_DRAG")
     SyncPositionPopup(baseUnit)
 end
@@ -137,11 +143,12 @@ local function ApplyDragDelta(self, dx, dy, elapsed)
     local baseUnit = self._msufA3Unit
     local moverKind = self._msufA3MoverKind
 
-    if BOSS_UNITS[baseUnit] and shared.bossEditTogether ~= false then
+    local sharedCustomContainer = IsSharedCustomAuraLane(moverKind)
+    if BOSS_UNITS[baseUnit] and (shared.bossEditTogether ~= false or sharedCustomContainer) then
         for i = 1, 5 do
             ApplyDragUnit(auras, "boss" .. i, moverKind, x, y)
         end
-    elseif ARENA_UNITS[baseUnit] and shared.arenaEditTogether ~= false then
+    elseif ARENA_UNITS[baseUnit] and (shared.arenaEditTogether ~= false or sharedCustomContainer) then
         for i = 1, MAX_ARENA_FRAMES do
             ApplyDragUnit(auras, "arena" .. i, moverKind, x, y)
         end
@@ -217,9 +224,10 @@ end
 local function AuraGroupKey(unit, kind)
     if not (unit and kind) then return nil end
     local _, shared = EnsureDB()
-    if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+    local sharedCustomContainer = IsSharedCustomAuraLane(kind)
+    if BOSS_UNITS[unit] and shared and (shared.bossEditTogether ~= false or sharedCustomContainer) then
         unit = "boss1"
-    elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+    elseif ARENA_UNITS[unit] and shared and (shared.arenaEditTogether ~= false or sharedCustomContainer) then
         unit = "arena1"
     end
     return AURA_KEY_PREFIX .. tostring(unit) .. ":" .. tostring(kind)
@@ -232,12 +240,13 @@ local function ResolveAuraGroup(key)
     local group = byUnit and byUnit[kind]
     if group and group.IsShown and group:IsShown() then return group end
     local _, shared = EnsureDB()
-    if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+    local sharedCustomContainer = IsSharedCustomAuraLane(kind)
+    if BOSS_UNITS[unit] and shared and (shared.bossEditTogether ~= false or sharedCustomContainer) then
         for i = 1, 5 do
             local g = EM.groups["boss" .. i] and EM.groups["boss" .. i][kind]
             if g and g.IsShown and g:IsShown() then return g end
         end
-    elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+    elseif ARENA_UNITS[unit] and shared and (shared.arenaEditTogether ~= false or sharedCustomContainer) then
         for i = 1, MAX_ARENA_FRAMES do
             local g = EM.groups["arena" .. i] and EM.groups["arena" .. i][kind]
             if g and g.IsShown and g:IsShown() then return g end
@@ -271,7 +280,7 @@ local function CommitGroupMemberDrag(d, cx, cy)
     if not IsConfigBlocked() then
         ApplyGroupMemberDrag(d, cx, cy)
         local _, shared = EnsureDB()
-        RefreshAffectedRuntimeUnits(group._msufA3Unit, shared)
+        RefreshAffectedRuntimeUnits(group._msufA3Unit, shared, group._msufA3MoverKind)
         RequestUnitFrameMenuPreview("AURAS3_EDITMODE_DRAG_END")
         SyncPositionPopup(group._msufA3Unit)
     end
@@ -420,12 +429,13 @@ local function CreateGroupAdapter(paintSelection, showOnly)
             local unit, kind = ParseAuraGroupKey(key)
             if not (unit and kind and EM.groups) then return end
             local _, shared = EnsureDB()
-            if BOSS_UNITS[unit] and shared and shared.bossEditTogether ~= false then
+            local sharedCustomContainer = IsSharedCustomAuraLane(kind)
+            if BOSS_UNITS[unit] and shared and (shared.bossEditTogether ~= false or sharedCustomContainer) then
                 for i = 1, 5 do
                     local g = EM.groups["boss" .. i] and EM.groups["boss" .. i][kind]
                     if g then paintSelection(g, selected, th) end
                 end
-            elseif ARENA_UNITS[unit] and shared and shared.arenaEditTogether ~= false then
+            elseif ARENA_UNITS[unit] and shared and (shared.arenaEditTogether ~= false or sharedCustomContainer) then
                 for i = 1, MAX_ARENA_FRAMES do
                     local g = EM.groups["arena" .. i] and EM.groups["arena" .. i][kind]
                     if g then paintSelection(g, selected, th) end
@@ -691,7 +701,7 @@ EndAuraGroupDrag = function(self, button, suppressClick)
 
     if moved then
         local _, shared = EnsureDB()
-        RefreshAffectedRuntimeUnits(self._msufA3Unit, shared)
+        RefreshAffectedRuntimeUnits(self._msufA3Unit, shared, self._msufA3MoverKind)
         RequestUnitFrameMenuPreview("AURAS3_EDITMODE_DRAG_END")
         SyncPositionPopup(self._msufA3Unit)
         self._lastDragX = nil

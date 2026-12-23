@@ -348,8 +348,9 @@ function Controller:ClearPosition(externalKey, cfg, key)
         local defaultGeneral = defaults.general or {}
         conf[fields.x], conf[fields.y] = defaultGeneral[fields.x], defaultGeneral[fields.y]
     else
-        local defaultConf = defaults[key] or {}
-        conf.offsetX, conf.offsetY = defaultConf.offsetX, defaultConf.offsetY
+        local defaultX, defaultY, mode, screenHeight = MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
+        conf.offsetX, conf.offsetY = defaultX, defaultY
+        conf.screenPositionMode, conf.screenPositionHeight = mode, screenHeight
     end
     self.sessionDirty = true
     self:ApplyKey(key)

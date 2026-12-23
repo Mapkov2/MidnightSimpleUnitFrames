@@ -1660,7 +1660,7 @@ do
     core.ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)
     ui:SetScale(1)
     db.general.UIScale, db.general.msufUiScale, db.general.editModeSnapEnabled = { Enabled = false, Scale = 1 }, 1, false
-    for key, x in pairs({ player = -300, target = 200 }) do
+    for key, x in pairs({ player = -100, target = 100 }) do
         local settings = db[key]
         core.UF.frames[key]:SetScale(1)
         settings.point, settings.relativePoint, settings.anchorToUnitframe = "CENTER", "CENTER", "GLOBAL"
@@ -1670,7 +1670,7 @@ do
         EM2.Movers.SyncKey(key)
     end
     -- A Suite-style element whose position is an offset from the player frame.
-    local player, playerConf, targetConf = core.UF.frames.player, db.player, db.target
+    local player, targetFrame, playerConf, targetConf = core.UF.frames.player, core.UF.frames.target, db.player, db.target
     local rider, riderAt = env.CreateFrame("Frame", nil, ui), { x = 0, y = 60 }
     NativeGeometry(rider)
     rider:SetSize(80, 20)
@@ -1805,6 +1805,21 @@ do
     Check(history.GetHistoryState().undoCount == depth + 1, "group: the nudge was not one undo step")
     Check(EM2.Undo.DoUndo() and playerConf.offsetX == playerX + 40 and targetConf.offsetX == targetX + 40,
         "group: nudge undo did not restore every member")
+    player:SetScale(2)
+    targetFrame:SetScale(2)
+    EM2.Movers.SyncAll()
+    local playerBeforeScaledNudge, targetBeforeScaledNudge = playerConf.offsetX, targetConf.offsetX
+    depth = history.GetHistoryState().undoCount
+    Check(EM2.Nudge.By(1, 0), "group: a 200% member rejected the nudge")
+    world.widgets:RunTimers()
+    Check(playerConf.offsetX > playerBeforeScaledNudge and targetConf.offsetX > targetBeforeScaledNudge,
+        "group: a one-pixel step rounded to zero at 200% scale")
+    Check(history.GetHistoryState().undoCount == depth + 1 and EM2.Undo.DoUndo()
+        and playerConf.offsetX == playerBeforeScaledNudge and targetConf.offsetX == targetBeforeScaledNudge,
+        "group: 200% nudge history did not restore every member")
+    player:SetScale(1)
+    targetFrame:SetScale(1)
+    EM2.Movers.SyncAll()
 
     -- A Suite bar stands on the screen at its frame's measured spot and names that frame.
     local anchorRider = PlaceRider
@@ -2254,6 +2269,45 @@ do
         world.widgets:RunTimers()
         Check(profile.perUnit.boss1.layout.buffGroupOffsetX == 31 and profile.perUnit.boss5.layout.debuffGroupOffsetY == -26,
             "a3 group: boss aura nudge did not update boss1..5 buffs & debuffs")
+        local custom1, custom2 = auras.MenuModel.CustomContainer("boss1", 1, true),
+            auras.MenuModel.CustomContainer("boss2", 1, true)
+        custom1.enabled, custom1.spellIDs = true, "774"
+        custom2.enabled, custom2.spellIDs = true, "774"
+        auras.EditMode.RefreshUnit("boss")
+        local c1, c2 = auras.EditMode.groups.boss1.custom1, auras.EditMode.groups.boss2.custom1
+        Check(c1 and c2, "a3 group: enabled custom containers were not added to both boss previews")
+        if c1 and c2 then
+            NativeGeometry(c1)
+            NativeGeometry(c2)
+            profile.shared.bossEditTogether = false
+            EM2.Movers.ClearGroup()
+            local c1X, c2X = custom1.placed.x, custom2.placed.x
+            local c2ScreenX, c2ScreenY = Physical(c2)
+            ClickAura(c1, 17, -9)
+            Check(custom1.placed.x == c1X + 17 and custom1.placed.y == -9
+                and custom2.placed.x == c2X + 17 and custom2.placed.y == -9,
+                "a3 group: custom-container move did not retain the shared Boss 1-5 placement")
+            local c2AfterX, c2AfterY = Physical(c2)
+            Check(math.abs(c2AfterX - c2ScreenX - 17) < 0.1 and math.abs(c2AfterY - c2ScreenY + 9) < 0.1,
+                "a3 group: Boss 2 preview stayed behind the shared custom-container placement")
+            ClickAura(c2, 5, -2)
+            Check(custom1.placed.x == c1X + 22 and custom1.placed.y == -11
+                and custom2.placed.x == c2X + 22 and custom2.placed.y == -11,
+                "a3 group: second boss custom-container drag jumped from stale placement")
+            Check(EM2.Nudge.By(3, -1), "a3 group: custom-container nudge refused")
+            world.widgets:RunTimers()
+            Check(custom1.placed.x == c1X + 25 and custom1.placed.y == -12
+                and custom2.placed.x == c2X + 25 and custom2.placed.y == -12,
+                "a3 group: custom-container nudge did not update the shared boss placement once")
+            local boss1BuffX = profile.perUnit.boss1.layout.buffGroupOffsetX
+            local boss2BuffX = profile.perUnit.boss2.layout.buffGroupOffsetX
+            ClickAura(b1Buff, 7, 0)
+            Check(profile.perUnit.boss1.layout.buffGroupOffsetX == boss1BuffX + 7
+                and profile.perUnit.boss2.layout.buffGroupOffsetX == boss2BuffX,
+                "a3 group: independent normal boss lane ignored bossEditTogether=false")
+            EM2.Popups.CloseAll()
+        end
+        profile.shared.bossEditTogether = true
     end
 
     -- 3. Anchored rider protection: target unit frame + target Buffs/Debuffs must NEVER double-move.

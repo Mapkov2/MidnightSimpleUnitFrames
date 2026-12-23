@@ -1307,6 +1307,16 @@ function Ticker.NudgeGroup(lead, members, dx, dy)
         return false
     end
     local cfg = EM2.Registry.Get(lead)
+    local stepScale = 1
+    for i = 1, #items do
+        local d = items[i]
+        if not d.rides and d.bar and d.bar.GetEffectiveScale then
+            local frameScale = tonumber(d.bar:GetEffectiveScale()) or 1
+            local uiScale = tonumber(d.uiScale) or 1
+            if frameScale > 0 and uiScale > 0 then stepScale = max(stepScale, frameScale / uiScale) end
+        end
+    end
+    dx, dy = dx * stepScale, dy * stepScale
     local loX, hiX, loY, hiY = GroupDeltaBounds(items, items[1].screenW, items[1].screenH)
     dx, dy = max(loX, min(hiX, dx)), max(loY, min(hiY, dy))
     if dx == 0 and dy == 0 then

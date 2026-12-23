@@ -220,6 +220,21 @@ Check(drag.unitStartX == 12 and drag.unitStartY == 34, "explicit external-shell 
 EM2.Ticker.EndExternalDrag(drag, false)
 
 -- A typed position, the X step and the arrow keys start at the visible button too.
+do
+    Prepare({ x = 0, y = -100, frameScale = 2 })
+    for step = 1, 10 do
+        local _, displayY = EM2.Util.FramePositionValues(frame)
+        local _, nextY, changed = EM2.Util.TranslateFramePosition(frame, conf.offsetX, conf.offsetY, nil, displayY + 1)
+        Check(changed and nextY > conf.offsetY, ("200%% frame scale Y step %d stalled at %s"):format(step, tostring(conf.offsetY)))
+        conf.offsetY = nextY
+        core.UF.Config.RefreshUnit("pet")
+        core.UF.Factory.ForceReanchor("pet")
+        world.widgets:RunTimers()
+        local _, afterY = EM2.Util.FramePositionValues(frame)
+        Check(afterY > displayY, ("200%% frame scale Y step %d did not move onscreen"):format(step))
+    end
+end
+
 local function ApplyOffsets(x, y)
     conf.offsetX, conf.offsetY = x, y
     core.UF.Config.RefreshUnit("pet")
