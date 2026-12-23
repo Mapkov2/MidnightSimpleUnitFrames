@@ -216,12 +216,6 @@ end
 local function ApplyClassPowerVisuals() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_VISUALS", CLASSPOWER_VISUALS, APPLY_CLASSPOWER_GENERAL) end
 local function ApplyClassPowerSmoothing() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_SMOOTH", CLASSPOWER_SMOOTH, APPLY_CLASSPOWER_GENERAL) end
 local function ApplyClassPowerText() ApplyClassPowerRuntime("MSUF2_CLASSPOWER_TEXT", CLASSPOWER_TEXT, APPLY_CLASSPOWER_GENERAL) end
-local function QuickRefreshAll(reason)
-    reason = reason or "ClassPowerQuickSetup"
-    Core.EnsureCooldownWidthObservers(true)
-    RefreshClassPowerInlinePreview()
-    return Core.ApplyService.RequestClassPowerDomains(reason, CLASSPOWER_QUICK_RUNTIME, CLASSPOWER_QUICK_FLAGS)
-end
 local TextureValues = M.StatusBarTextureItems
 local VT, VTP = M.ValueTextList, M.ValueTextPairs
 local NormalizeClassPowerShape = CPPreview.NormalizeClassShape
@@ -431,6 +425,11 @@ end
 local function ApplyDetachedPowerWidthMode()
     Core.EnsureCooldownWidthObservers(true)
     ApplyClassPowerPage("MSUF2_DETACHED_POWER_WIDTH_MODE", APPLY_DETACHED_POWER_WIDTH_MODE, CP_APPLY_DETACHED_POWER)
+end
+-- Quick Setup also writes the width mode that Target and Focus share.
+local function QuickRefreshAll(reason)
+    ApplyDetachedPowerWidthMode()
+    return Core.ApplyService.RequestClassPowerDomains(reason or "ClassPowerQuickSetup", CLASSPOWER_QUICK_RUNTIME, CLASSPOWER_QUICK_FLAGS)
 end
 --- Forward declaration: the smoothing handler below runs before the accessor
 --- is defined further down, so the name has to exist as a local first.

@@ -219,5 +219,7 @@ function Workspace.ResetToDefaults(kind)
             db.bars.classPowerSlotColorModes = next(modes) and modes or nil
         end
         ApplyAll()
+        -- Target and Focus share the width mode of the detached power bars.
+        if kind == "power" then M.ClassPowerPageParts.ApplyDetachedPowerWidthMode() end
     end)
 end
