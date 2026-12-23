@@ -1596,7 +1596,7 @@ local function CompileUnitTempMaxHealth(out, conf, general, key)
   cfg.backgroundAlpha = Clamp01(ScopedValue(conf, general, "tempMaxHealthBackgroundOpacity", 0.65), 0.65)
 end
 
-local function CompileUnitPower(out, unit, key, conf, general, bars, health, gloss)
+local function CompileUnitPower(out, unit, key, conf, general, bars, health, gloss, colors)
   local power = out.power or {}
   out.power = power
   power.enabled = PowerEnabled(unit, key, conf, bars)
@@ -1616,10 +1616,12 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
     or false
   power.alpha = conf.opacityEnabled == false and 1 or Clamp01(conf.powerBarAlpha, 1)
   power.mode = ResolvePowerMode(general)
-  power.colors = power.colors or {}
-  wipe(power.colors)
-  CopyPowerColorOverrides(power.colors, general.powerColorOverrides)
-  CopyPowerColorOverrides(power.colors, general.classPowerColorOverrides, true)
+  -- All units in this refresh use the same read-only profile palette.
+  power.colors = colors or {}
+  if not colors then
+    CopyPowerColorOverrides(power.colors, general.powerColorOverrides)
+    CopyPowerColorOverrides(power.colors, general.classPowerColorOverrides, true)
+  end
   if conf.embedPowerBarIntoHealth ~= nil then
     power.embed = conf.embedPowerBarIntoHealth == true
   elseif bars.embedPowerBarIntoHealth ~= nil then
@@ -1858,13 +1860,7 @@ local function CompileUnitBorder(out, conf, general, bars)
   border.bossTargetY = Number(conf.bossTargetIndicatorOffsetY, 0)
 end
 
-local function CompileUnitTail(out, unit, key, conf, general, bars, barOnly)
-  CompileUnitPortrait(out, conf, general)
-  if key == "boss" and out.border and MSUF.BossTargetIndicator then
-    out.border.bossTargetLeftExtent, out.border.bossTargetRightExtent = MSUF.BossTargetIndicator.PortraitExtents(out)
-  end
-  CompileUnitStatus(out, conf, general, key)
-
+local function CompileUnitBindings(out, unit, key, general, bars, barOnly)
   out.auras = out.auras or {}
   local A3 = MSUF.MSUF_Auras3
   out.auras.enabled = (not barOnly and A3 and A3.UnitFrameAuraEnabled and A3.UnitFrameAuraEnabled(unit) == true)
@@ -1884,30 +1880,43 @@ end
 --- ResolveUnit is the main DB-to-runtime-spec compiler for one unit token.
 --- Keep it deterministic and side-effect-light: frame creation, region updates,
 --- and event registration happen in Factory/Core after this spec exists.
-local function ResolveUnit(db, unit, out, barOnly)
+local function ResolveUnit(db, unit, out, barOnly, previous)
   out = out or {}
-  local healthGloss = out.health and out.health.barGloss
-  local powerGloss = out.power and out.power.barGloss
-  -- Domain tables stay fresh: retaining them could carry stale keys or change
-  -- nil-presence semantics. Only the owned two-field Gloss records survive;
-  -- their compiler overwrites both fields on every refresh.
-  wipe(out)
-
   local key, def, conf, general, bars, bossIndex = ResolveUnitContext(db, unit)
+  local healthGloss = out.health and out.health.barGloss
+  -- A stacked slot may still share its old power gloss with untouched siblings.
+  local powerGloss = not bossIndex and out.power and out.power.barGloss or nil
+  wipe(out)
   CompileUnitBase(out, unit, key, def, conf, general, bars, bossIndex)
-  CompileUnitText(out, db, unit, key, conf, general, bars)
   local health = CompileUnitHealth(out, db, conf, general, bars, healthGloss)
-  CompileUnitTempMaxHealth(out, conf, general, key)
-  CompileUnitPower(out, unit, key, conf, general, bars, health, powerGloss)
-  CompileUnitPrediction(out, conf, general, key)
 
-  out.alpha = Shared.CompileAlpha(out.alpha or {}, conf)
+  -- Only a full refresh passes its preceding, freshly compiled spec. Boss and
+  -- arena siblings use one set of presentation settings per stack. Position,
+  -- bindings, health gradient caches and the writable status role stay private.
+  if bossIndex and previous and previous.key == key then
+    out.text, out.power = previous.text, previous.power
+    out.tempMaxHealth, out.prediction = previous.tempMaxHealth, previous.prediction
+    out.dispel, out.dispelOverlay, out.dispelSymbol = previous.dispel, previous.dispelOverlay, previous.dispelSymbol
+    out.border, out.portrait = previous.border, previous.portrait
+    out.status = {}
+    for field, value in pairs(previous.status) do out.status[field] = value end
+  else
+    CompileUnitText(out, db, unit, key, conf, general, bars)
+    CompileUnitTempMaxHealth(out, conf, general, key)
+    CompileUnitPower(out, unit, key, conf, general, bars, health, powerGloss, previous and previous.power.colors)
+    CompileUnitPrediction(out, conf, general, key)
+    CompileUnitDispel(out, conf, general)
+    CompileUnitBorder(out, conf, general, bars)
+    CompileUnitPortrait(out, conf, general)
+    if key == "boss" and out.border and MSUF.BossTargetIndicator then
+      out.border.bossTargetLeftExtent, out.border.bossTargetRightExtent = MSUF.BossTargetIndicator.PortraitExtents(out)
+    end
+    CompileUnitStatus(out, conf, general, key)
+  end
+  out.alpha = Shared.CompileAlpha({}, conf)
   CompileRange(out, conf, general, key)
-
   CompileLoadConditions(out, conf)
-  CompileUnitDispel(out, conf, general)
-  CompileUnitBorder(out, conf, general, bars)
-  CompileUnitTail(out, unit, key, conf, general, bars, barOnly)
+  CompileUnitBindings(out, unit, key, general, bars, barOnly)
 
   return out
 end
@@ -1981,9 +1990,11 @@ function Config.Refresh()
     return Config.specs
   end
   local db = EnsureDB()
+  local previous
   for i = 1, #UF.unitOrder do
     local unit = UF.unitOrder[i]
-    Config.specs[unit] = ResolveUnit(db, unit, Config.specs[unit])
+    previous = ResolveUnit(db, unit, Config.specs[unit], nil, previous)
+    Config.specs[unit] = previous
   end
   Config.serial = (Config.serial or 0) + 1
   Config.dirty = nil
