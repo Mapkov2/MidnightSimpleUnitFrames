@@ -75,6 +75,10 @@ assert(layouts > 0 and entry.layoutWidth == width + 64, "resized page skipped la
 M.GetContentMetrics = metrics
 Click("home"); Click("opt_misc")
 assert(entry.layoutWidth == width, "restored width was not applied")
+-- A disabled class-color swatch cannot open a picker. Exercise overlap
+-- with an editable health color before the first Colors page build.
+local general = mw.env.MSUF_DB.general
+general.barMode, general.darkMode, general.useClassColors = "unified", false, false
 SelectPage("opt_colors")
 Click("home")
 SelectPage("opt_colors")

@@ -59,6 +59,7 @@ function Build.Aura(ctx, b)
     preview:SetSize(colW - 32, 88)
     W.LabelAt(preview, "Preview", 12, -12, 120, "GameFontNormalSmall", T.colors.muted)
     local samples = {}
+    local timerColorControls = {}
     local sampleAreaW = max(168, (colW - 32) - 88)
     local sampleBoxW = min(64, max(48, floor((sampleAreaW - 16) / 3)))
     local sampleGap = max(8, floor((sampleAreaW - sampleBoxW * 3) / 2))
@@ -73,14 +74,21 @@ function Build.Aura(ctx, b)
         label:SetPoint("BOTTOM", box, "BOTTOM", 0, 5)
         samples[i] = fs
     end
+    auras._msuf2TimerColorSamples = samples
     local function RefreshColorSamples()
         local sr, sg, sb = M._ContextGetAuraSafeRGB()
         local wr, wg, wb = TableRGB(G(), "aurasCooldownTextWarningColor", 1, 0.85, 0.20)
         local ur, ug, ub = TableRGB(G(), "aurasCooldownTextUrgentColor", 1, 0.55, 0.10)
         local buckets = G().aurasCooldownTextUseBuckets == true
-        samples[1]:SetTextColor(sr, sg, sb, 1)
-        samples[2]:SetTextColor(buckets and wr or sr, buckets and wg or sg, buckets and wb or sb, 1)
-        samples[3]:SetTextColor(buckets and ur or sr, buckets and ug or sg, buckets and ub or sb, 1)
+        local fr, fg, fb = M._ContextConfiguredGlobalFontRGB()
+        samples[1]:SetTextColor(buckets and sr or fr, buckets and sg or fg, buckets and sb or fb, 1)
+        samples[2]:SetTextColor(buckets and wr or fr, buckets and wg or fg, buckets and wb or fb, 1)
+        samples[3]:SetTextColor(buckets and ur or fr, buckets and ug or fg, buckets and ub or fb, 1)
+        local reason = W.TurnOnReason("Color by time", function() return G().aurasCooldownTextUseBuckets == true end)
+        for i = 1, #timerColorControls do
+            W.SetControlDisabledReason(timerColorControls[i], reason)
+            SetControlEnabled(timerColorControls[i], buckets)
+        end
     end
     -- The switch's write repaints the samples first, so the page keeps its own table of it.
     local byTime = Parts.COLOR_BY_TIME
@@ -89,7 +97,9 @@ function Build.Aura(ctx, b)
             after = function() RefreshColorSamples() ApplyAuraColors() end
         } --[[schema setter: J5.Colors.CooldownBuckets]] },
         Meta(byTime.path))
-    for i, row in ipairs(Parts.AURA_TIMER_COLORS) do RowColorAt(ctx, cooldown, row, 16, -210 - (i - 1) * 38, nil, nil, RefreshColorSamples) end
+    for i, row in ipairs(Parts.AURA_TIMER_COLORS) do
+        timerColorControls[i] = RowColorAt(ctx, cooldown, row, 16, -210 - (i - 1) * 38, nil, nil, RefreshColorSamples)
+    end
     for i, def in ipairs(Parts.AURA_THRESHOLDS) do
         local range = def.range
         ValueSliderAt(ctx, markers, def.label, 16, -72 - (i - 1) * 70, range[1], range[2], range[3], colW - 32, def.get, def.set,
@@ -140,6 +150,7 @@ function Build.Font(ctx, b)
     W.StyleColorActionButton(defaultColor)
     ResetAt(font, Parts.FONT_PALETTE, 360, -10, 170)
     local refreshNameCustomColor
+    local refreshNpcNameColor
     local nameModeDropdown = ValueDropdownAt(ctx, font, "Player Name Color", 12, -52, FONT_TEXT_MODE_VALUES.name, 300,
         function()
             local g = G()
@@ -155,6 +166,7 @@ function Build.Font(ctx, b)
             g.nameClassColor = v == "CLASS"
             ApplySharedFontTextColors("MSUF2_NAME_CLASS_COLOR")
             if refreshNameCustomColor then refreshNameCustomColor() end
+            if refreshNpcNameColor then refreshNpcNameColor() end
         end,
         Meta("font.text_mode.player_name", "ephemeral"))
     local npcModeDropdown = ValueDropdownAt(ctx, font, "NPC / Boss Name Color", 360, -52, FONT_TEXT_MODE_VALUES.npc, 300,
@@ -170,6 +182,14 @@ function Build.Font(ctx, b)
             ApplySharedFontTextColors("MSUF2_NPC_NAME_COLOR")
         end,
         Meta("font.text_mode.npc_name", "ephemeral"))
+    refreshNpcNameColor = function()
+        local customPlayerNames = G().nameColorMode == "CUSTOM"
+        W.SetControlDisabledReason(npcModeDropdown,
+            customPlayerNames and TrText("Custom color gives every name one color.") or nil)
+        SetControlEnabled(npcModeDropdown, not customPlayerNames)
+    end
+    refreshNpcNameColor()
+    M.TrackRefresh(ctx, refreshNpcNameColor)
     local hp, power = Parts.HP_TEXT_MODE, Parts.POWER_TEXT_MODE
     local hpModeDropdown = ValueDropdownAt(ctx, font, hp.label, 12, -112, hp.values, 300, hp.get, { write = hp.write },
         Meta(hp.path, hp.classification))
@@ -183,7 +203,8 @@ function Build.Font(ctx, b)
         -- by the dropdown next to it. Spell that out.
         for _, row in ipairs({
             { nameModeDropdown, "Player Name Color",
-                "Name color for player characters on ALL frames - target, focus, party and raid included. NPC names use the setting next to this one." },
+                "Name color for player characters on ALL frames - target, focus, party and raid included. "
+                    .. "NPC names use the setting next to this one. Custom color gives every name one color." },
             { npcModeDropdown, "NPC / Boss Name Color", "Name color for NPCs and bosses on all frames that follow the shared text settings." },
             { hpModeDropdown, hp.label, hp.tip },
             { powerModeDropdown, power.label, power.tip },
@@ -292,6 +313,7 @@ function Build.StatusText(ctx, b)
     Owned(ButtonAt(statusText, "Follow font color", 12, -196, 190, function()
         local conf, prefix = StatusTextConf(), StatusTextPrefix()
         conf[prefix .. "ColorR"], conf[prefix .. "ColorG"], conf[prefix .. "ColorB"] = nil, nil, nil
+        if prefix == "levelIndicator" then conf.levelIndicatorDifficultyColor = false end
         ApplyStatusTextColors()
     end, "status_text.color.reset"), "fontColors")
     -- Level difficulty palette. Global on purpose: the bands mean the same on

@@ -1173,6 +1173,7 @@ function PainterBuild.PaintTargets(state)
         local initialOwner = FindOwnerByLabel(owners, requested)
         if requested and not initialOwner and M.colorsBrushHex then return false end
         initialOwner = initialOwner or owners[1]
+        if initialOwner and initialOwner.IsEnabled and not initialOwner:IsEnabled() then return false end
         if M.colorsBrushHex then
             if ApplyBrushToOwner(initialOwner, spec.label) then return true end
         end

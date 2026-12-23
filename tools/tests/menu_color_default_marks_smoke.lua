@@ -50,6 +50,35 @@ for id, section in pairs(page.sections) do
     end
 end
 Check(checked > 80, "the page built only " .. checked .. " swatches")
+do
+    local auraSection = page.sections.colors_auras or page.sections.auras
+    local samples = auraSection and auraSection._msuf2TimerColorSamples
+    Check(samples ~= nil, "the aura timer text preview samples were not built")
+    local general = M.AdvancedPage.DB().general
+    local oldBuckets = general.aurasCooldownTextUseBuckets
+    local function RefreshPage()
+        for _, refresh in ipairs(page.refreshers or {}) do refresh() end
+    end
+    local function Near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.002 end
+    local function IsColor(sample, r, g, b, label)
+        local sr, sg, sb = sample:GetTextColor()
+        Check(Near(sr, r) and Near(sg, g) and Near(sb, b), label .. " preview did not use the configured color")
+    end
+    general.aurasCooldownTextUseBuckets = false
+    RefreshPage()
+    local fr, fg, fb = M._ContextConfiguredGlobalFontRGB()
+    for i = 1, 3 do IsColor(samples[i], fr, fg, fb, "disabled bucket " .. i) end
+    general.aurasCooldownTextUseBuckets = true
+    RefreshPage()
+    local sr, sg, sb = M._ContextGetAuraSafeRGB()
+    local wr, wg, wb = M.AdvancedColorsParts.TableRGB(general, "aurasCooldownTextWarningColor", 1, 0.85, 0.20)
+    local ur, ug, ub = M.AdvancedColorsParts.TableRGB(general, "aurasCooldownTextUrgentColor", 1, 0.55, 0.10)
+    IsColor(samples[1], sr, sg, sb, "Safe")
+    IsColor(samples[2], wr, wg, wb, "Warn")
+    IsColor(samples[3], ur, ug, ub, "Urgent")
+    general.aurasCooldownTextUseBuckets = oldBuckets
+    RefreshPage()
+end
 local marked = {}
 for name, control in pairs(swatches) do
     if control._msuf2ColorModified then marked[#marked + 1] = name end
@@ -70,9 +99,116 @@ local function RightClick(control)
     control:GetScript("OnClick")(control, "RightButton")
     Settle()
 end
+local general = env.MSUF_DB.general
+do
+    local strength
+    for _, widget in ipairs(M.cache.opt_colors.searchWidgets) do
+        local record = widget._msuf2RuntimeControlRecord
+        if record and record.controlId:match("appearance%.gradient%.strength$") then strength = widget break end
+    end
+    Check(strength ~= nil, "missing health shade strength slider")
+    local oldMode, oldEnabled = general.barMode, general.enableGradient
+    general.barMode, general.enableGradient = "class", false
+    M.RequestRefresh(nil, "test-health-shade-off")
+    Settle()
+    Check(not strength:IsEnabled(), "Health strength is editable while the bar shade is off")
+    local reason = M.Widgets.DisabledReasonText(strength)
+    Check(type(reason) == "string" and reason:find("Health gradient", 1, true),
+        "disabled Health strength does not name the bar shade")
+    general.enableGradient = true
+    M.RequestRefresh(nil, "test-health-shade-on")
+    Settle()
+    Check(strength:IsEnabled(), "Health strength stays disabled while the bar shade is on outside Gradient mode")
+    general.barMode, general.enableGradient = oldMode, oldEnabled
+    M.RequestRefresh(nil, "test-health-shade-cleanup")
+    Settle()
+end
+do
+    local safe, warning, urgent = Swatch("colors_auras/Safe"), Swatch("colors_auras/Warning"), Swatch("colors_auras/Urgent")
+    Check(not safe:IsEnabled() and not warning:IsEnabled() and not urgent:IsEnabled(),
+        "timer colors are editable while Color by time is off")
+    local reason = M.Widgets.DisabledReasonText(safe)
+    Check(type(reason) == "string" and reason:find("Color by time", 1, true),
+        "disabled timer color does not explain that Color by time is required")
+    general.aurasCooldownTextUseBuckets = true
+    M.RequestRefresh(nil, "test-timer-colors-on")
+    Settle()
+    Check(safe:IsEnabled() and warning:IsEnabled() and urgent:IsEnabled(),
+        "timer colors stay disabled after Color by time is enabled")
+end
+
+-- Scoped gradient colors inherit the shared color until the player edits them;
+-- the real swatch's right-click path must remove the local override again.
+do
+    local target = env.MSUF_DB.target
+    local savedScope = M.editorBarsScope
+    local oldGeneral = { general.healthBarGradientColorR, general.healthBarGradientColorG, general.healthBarGradientColorB }
+    local oldTarget = { target.healthBarGradientColorR, target.healthBarGradientColorG, target.healthBarGradientColorB }
+    general.healthBarGradientColorR, general.healthBarGradientColorG, general.healthBarGradientColorB = .3, .4, .5
+    target.healthBarGradientColorR, target.healthBarGradientColorG, target.healthBarGradientColorB = nil, nil, nil
+    M.editorBarsScope = "target"
+    M.RequestRefresh(nil, "test-gradient-scope")
+    Settle()
+    local gradient = Swatch("colors_bar_gradients/Health gradient color")
+    Check(Shows(gradient, .3, .4, .5), "an inherited gradient swatch does not show All frames color")
+    Check(not gradient._msuf2ColorModified, "an inherited gradient swatch is marked as a local override")
+    Pick(gradient, .2, .6, .8)
+    Check(target.healthBarGradientColorR == .2 and gradient._msuf2ColorModified,
+        "picking a scoped gradient did not create and mark the local override")
+    RightClick(gradient)
+    Check(target.healthBarGradientColorR == nil and target.healthBarGradientColorG == nil
+        and target.healthBarGradientColorB == nil, "right-click did not clear the scoped gradient override")
+    Check(Shows(gradient, .3, .4, .5) and not gradient._msuf2ColorModified,
+        "right-click did not restore the inherited gradient and clear its modified marker")
+    Check(M.Undo(), "right-clicking an inherited gradient did not create an Undo entry")
+    Settle()
+    Check(target.healthBarGradientColorR == .2 and Shows(gradient, .2, .6, .8),
+        "Undo did not restore the scoped gradient override")
+    M.editorBarsScope = savedScope
+    general.healthBarGradientColorR, general.healthBarGradientColorG, general.healthBarGradientColorB = oldGeneral[1], oldGeneral[2], oldGeneral[3]
+    target.healthBarGradientColorR, target.healthBarGradientColorG, target.healthBarGradientColorB = oldTarget[1], oldTarget[2], oldTarget[3]
+    M.RequestRefresh(nil, "test-gradient-cleanup")
+    Settle()
+end
+do
+    local oldMode = general.barMode
+    local oldBackground = { general.classBarBgR, general.classBarBgG, general.classBarBgB }
+    local oldMatch = general.powerBarBgMatchBarColor
+    local oldPower = { general.powerBarBgColorR, general.powerBarBgColorG, general.powerBarBgColorB, general.powerBarBgColorA }
+    general.barMode = "class"
+    general.powerBarBgMatchBarColor = false
+    general.classBarBgR, general.classBarBgG, general.classBarBgB = .18, .32, .47
+    general.powerBarBgColorR, general.powerBarBgColorG, general.powerBarBgColorB, general.powerBarBgColorA = nil, nil, nil, nil
+    M.RequestRefresh(nil, "test-power-background-inherits")
+    Settle()
+    local power = Swatch("colors_bar_colors/Power Bar Background Color")
+    Check(Shows(power, .18, .32, .47), "unset power background does not show the bar background it follows")
+    local owner = assert(M.ContextColorReferenceFactories["bar.power_background"])()
+    local r, g, b = owner.getRGB()
+    Check(math.abs(r - .18) < .003 and math.abs(g - .32) < .003 and math.abs(b - .47) < .003,
+        "power background context swatch does not follow the bar background")
+    Pick(power, .8, .2, .3)
+    Check(general.powerBarBgColorR == .8 and power._msuf2ColorModified,
+        "picking a power background did not create an own color")
+    RightClick(power)
+    Check(general.powerBarBgColorR == nil and general.powerBarBgColorG == nil and general.powerBarBgColorB == nil,
+        "right-click saved black instead of restoring the inherited power background")
+    Check(Shows(power, .18, .32, .47) and not power._msuf2ColorModified,
+        "right-click did not return the power background swatch to the bar background")
+    Check(M.Undo(), "power background reset did not create its own Undo entry")
+    Settle()
+    Check(general.powerBarBgColorR == .8 and Shows(power, .8, .2, .3),
+        "Undo did not restore the own power background")
+    general.barMode = oldMode
+    general.powerBarBgMatchBarColor = oldMatch
+    general.classBarBgR, general.classBarBgG, general.classBarBgB = oldBackground[1], oldBackground[2], oldBackground[3]
+    general.powerBarBgColorR, general.powerBarBgColorG, general.powerBarBgColorB, general.powerBarBgColorA =
+        oldPower[1], oldPower[2], oldPower[3], oldPower[4]
+    M.RequestRefresh(nil, "test-power-background-cleanup")
+    Settle()
+end
 
 -- Castbar colors. The player's own color is picked only in its Custom mode.
-local general = env.MSUF_DB.general
 general.playerCastbarOverrideMode = "CUSTOM"
 M.RequestRefresh(nil, "test")
 Settle()
