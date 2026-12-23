@@ -42,8 +42,10 @@ for _, style in ipairs({"spark","bars","spark"}) do
             assert(frame.markerStyle==style,"menu preview has another marker style")
             if style=="spark" then
                 assert(frame.manaSpark:IsShown() and frame.manaSpark:GetWidth()==5,"menu preview ignores width")
-                local _,_,_,alpha=frame.manaGlow:GetVertexColor()
-                assert(alpha==.6,"menu preview ignores glow")
+                -- A texture has one alpha, the last one written: the glow has to be weaker by its colour, as it only adds light.
+                local line,glow=frame.manaSpark:GetVertexColor(),frame.manaGlow:GetVertexColor()
+                local strength=glow*frame.manaGlow:GetAlpha()/line
+                assert(math.abs(strength-.6)<1e-6,"menu preview draws a glow of 60 % at "..strength*100 .." %")
             else assert(frame:GetHeight()==2 or frame:GetHeight()==3,"menu preview lost separate strips") end
         end
     end

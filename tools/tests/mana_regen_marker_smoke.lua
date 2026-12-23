@@ -5,6 +5,11 @@ local path = root .. "/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_ManaExtras.lu
 local StopWatching = Secrets.Watch(path, { strict = true })
 local checks = 0
 local function Check(value, message) checks = checks + 1 assert(value, message) end
+-- Light the additive glow adds next to a marker line of the same colour: colour times alpha.
+local function GlowStrength(bar)
+    local glow, line = bar.manaGlow, bar.manaSpark
+    return glow.color[1] * glow.alpha / (line.color[1] * line.alpha)
+end
 local function Scenario(flavor, style, restricted)
     local now, mana, maximum, alpha, combat = 10, 60, 100, 1, false
     local frames, timers = {}, {}
@@ -35,7 +40,8 @@ local function Scenario(flavor, style, restricted)
     function methods:SetBlendMode(v) self.blend=v end
     function methods:SetDrawLayer() end
     function methods:SetAlpha(v) self.alpha=v end
-    function methods:SetVertexColor(r,g,b,a) self.color={r,g,b,a} end
+    -- A texture has one alpha: SetAlpha and the fourth colour value write the same one.
+    function methods:SetVertexColor(r,g,b,a) self.color={r,g,b,a} self.alpha=a or 1 end
     methods.SetStatusBarColor=methods.SetVertexColor
     function methods:SetMinMaxValues(a,b) self.min,self.max=a,b end
     function methods:SetValue(v) self.value=v end
@@ -109,7 +115,11 @@ local function Scenario(flavor, style, restricted)
     Check(five and tick,"native indicators missing")
     if style=="spark" then
         Check(tick.anchor==host and tick.manaSpark.width==4 and tick.manaSpark.height==12,"tick layout ignored host/width")
-        Check(tick.manaGlow.blend=="ADD" and tick.manaGlow.color[4]==.25,"glow option missing")
+        Check(tick.manaGlow.blend=="ADD","glow does not add light")
+        if not restricted then
+            Check(math.abs(GlowStrength(tick)-.25)<1e-6,"Mana tick glow is set to 25 % and drawn at "..GlowStrength(tick)*100 .." %")
+            Check(math.abs(GlowStrength(five)-.25)<1e-6,"the glow of the regeneration pause ignores Mana tick glow")
+        end
         Check(tick.fill.alpha==0,"in-bar timer fill must be invisible")
     else Check(tick.height==2 and five.height==3 and tick.fill.alpha~=0,"separate timer bars missing") end
     Fire("UNIT_SPELLCAST_SUCCEEDED","cast",42)
@@ -121,6 +131,9 @@ local function Scenario(flavor, style, restricted)
     Fire("UNIT_POWER_UPDATE","MANA")
     Advance(.12)
     Check(tick.duration and tick.duration.seconds==2 and tick.duration.direction==0,"power gain did not synchronize tick")
+    if style=="spark" and not restricted then
+        Check(math.abs(GlowStrength(tick)-.25)<1e-6,"a mana event drew the glow at "..GlowStrength(tick)*100 .." % instead of 25 %")
+    end
     Check(tick.shown == (style == "bars"),"separate bars must retain simultaneous timers; spark prioritizes the rule")
     if restricted then
         Check(issecretvalue((style=="spark" and tick.manaSpark or tick.fill).alpha),"restricted full-mana alpha missed native sink")
@@ -176,7 +189,7 @@ local function Scenario(flavor, style, restricted)
     local samples=helper.PaintSample(host)
     Check(samples.five.shown and samples.tick.shown,"preview samples missing")
     Check(samples.tick.markerStyle==style,"preview uses another display style")
-    if style=="spark" then Check(samples.tick.manaSpark.width==4 and samples.tick.manaGlow.color[4]==.25,"preview ignores tick options") end
+    if style=="spark" then Check(samples.tick.manaSpark.width==4 and math.abs(GlowStrength(samples.tick)-.25)<1e-6,"preview ignores tick options") end
     helper.HideSample()
     Check(not samples.five.shown and not samples.tick.shown,"preview cleanup missing")
     bars.manaGainPulse = false

@@ -72,7 +72,9 @@ local function Color(bar,key,r,g,b)
     if type(color)=="table" then r,g,b=color[1],color[2],color[3] end
     if bar.markerStyle == "spark" then
         bar.manaSpark:SetVertexColor(r,g,b,1)
-        bar.manaGlow:SetVertexColor(r,g,b,math.max(0,math.min(1,tonumber(E.db.bars.manaRegenSparkAlpha) or .35)))
+        -- MarkerAlpha owns the one alpha of the texture. The glow blends with ADD, so the darker colour is the weaker glow.
+        local strength = math.max(0,math.min(1,tonumber(E.db.bars.manaRegenSparkAlpha) or .35))
+        bar.manaGlow:SetVertexColor(r * strength, g * strength, b * strength, 1)
     elseif bar.SetStatusBarColor then bar:SetStatusBarColor(r,g,b,1) else bar:SetVertexColor(r,g,b,1) end
 end
 local function PublicRegion(region)
