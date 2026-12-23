@@ -2481,6 +2481,21 @@
       ]
     },
     {
+      "test": "tools/tests/menu_blizzard_aura_visibility_history_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_status_preview_mode_smoke.lua",
       "phase": "menu",
       "clients": [

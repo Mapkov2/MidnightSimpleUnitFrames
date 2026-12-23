@@ -1352,12 +1352,19 @@ local function ResyncRuntimeSettings(db, before)
     if changed then ApplyService.RequestGeneralDomains("MSUF2_HISTORY_BAR_SETTINGS", flags) end
     return castbarsQueued
 end
+local function BlizzardAuraSettings(db)
+    local shared = type(db.auras3) == "table" and db.auras3.shared
+    if type(shared) == "table" then
+        return shared.hideBlizzardAuraFrames, shared.hideBlizzardBuffFrame, shared.hideBlizzardDebuffFrame
+    end
+end
 local function CaptureSetterOnlySettings()
     local db, values = M.EnsureDB(), {}
     local g = db and db.general
     if type(g) ~= "table" then return values end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
+    values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
     values.timerBars = MSUF.TimerBars.GetEnabled()
@@ -1379,6 +1386,11 @@ local function ResyncSetterOnlySettings(before, source)
     local focusChanged = before.enableFocusKickIcon ~= g.enableFocusKickIcon or before.focusKickShowCastbar ~= g.focusKickShowCastbar
     if focusChanged and not castbarsQueued and not (ApplyService.RequestCastbars and HistoryFeatureFromSource(source) == "castbar") then
         RefreshFocusInterrupt()
+    end
+    local all, buffs, debuffs = BlizzardAuraSettings(db)
+    if all ~= before.hideBlizzardAuraFrames or buffs ~= before.hideBlizzardBuffFrame or debuffs ~= before.hideBlizzardDebuffFrame then
+        local uf = MSUF.UF
+        if uf and uf.ApplyBlizzardAuraVisibility then uf.ApplyBlizzardAuraVisibility() end
     end
     local called = {}
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
