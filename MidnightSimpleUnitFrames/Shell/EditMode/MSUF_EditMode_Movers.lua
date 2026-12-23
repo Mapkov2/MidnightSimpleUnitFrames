@@ -14,7 +14,6 @@ local Movers = {}
 EM2.Movers = Movers
 
 local max, min = math.max, math.min
-local W8 = "Interface/Buttons/WHITE8X8"
 local FONT = STANDARD_TEXT_FONT or "Fonts/FRIZQT__.TTF"
 local U = EM2.Util or {}
 local round = U.Round
@@ -472,7 +471,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
         local t = T()
         moverVisualState[self] = nil
         self._bg:SetColorTexture(t.bgR+0.05, t.bgG+0.05, t.bgB+0.08, 0.75)
-        self._brd:SetBackdropBorderColor(t.titleR, t.titleG, t.titleB, 0.80)
+        MSUF.BorderStyles.PaintLineBorder(self._brd, t.titleR, t.titleG, t.titleB, 0.80)
         if self._label:IsShown() then self._label:SetTextColor(1, 1, 1, 1) end
         if EM2.Focus and EM2.Focus.SetHover then
             EM2.Focus.SetHover(key, nil, nil, { source = "mover" })
@@ -539,9 +538,9 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
             -- and a drag still shows only the moving preview.
             self._brd:SetFrameLevel(selected and 511 or max(0, self:GetFrameLevel() - 1))
             if selected then
-                self._brd:SetBackdropBorderColor(th.titleR, th.titleG, th.titleB, 1)
+                MSUF.BorderStyles.PaintLineBorder(self._brd, th.titleR, th.titleG, th.titleB, 1)
             else
-                self._brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, visibleBox and 0.60 or 0)
+                MSUF.BorderStyles.PaintLineBorder(self._brd, th.edgeR, th.edgeG, th.edgeB, visibleBox and 0.60 or 0)
             end
             cached.selected = selected
         end
@@ -571,11 +570,10 @@ local function CreateMoverChrome(key, cfg)
     bg:SetColorTexture(th.bgR, th.bgG, th.bgB, 0.55)
     mover._bg = bg
 
-    local brd = PixelLayoutRegion(CreateFrame("Frame", nil, mover, "BackdropTemplate"))
+    local brd = PixelLayoutLeaf(CreateFrame("Frame", nil, mover))
     brd:SetAllPoints()
     brd:SetFrameLevel(max(0, mover:GetFrameLevel() - 1))
-    PixelLayoutRegion(brd, "SetBackdrop", { edgeFile = W8, edgeSize = 1 })
-    brd:SetBackdropBorderColor(th.edgeR, th.edgeG, th.edgeB, 0.60)
+    MSUF.BorderStyles.PaintLineBorder(brd, th.edgeR, th.edgeG, th.edgeB, 0.60)
     mover._brd = brd
 
     local label = PixelLayoutLeaf(mover:CreateFontString(nil, "OVERLAY"))
@@ -656,7 +654,7 @@ local function CreateMover(key, cfg, deferSync)
         --- Restore hover
         local t = T()
         self._bg:SetColorTexture(t.bgR, t.bgG, t.bgB, 0.55)
-        self._brd:SetBackdropBorderColor(t.edgeR, t.edgeG, t.edgeB, 0.60)
+        MSUF.BorderStyles.PaintLineBorder(self._brd, t.edgeR, t.edgeG, t.edgeB, 0.60)
         self._label:SetTextColor(t.textR, t.textG, t.textB, 0.85)
         moverVisualState[self] = nil
         self:UpdateLabelVisibility()

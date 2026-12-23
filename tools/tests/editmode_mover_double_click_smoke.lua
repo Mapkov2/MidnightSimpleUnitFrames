@@ -28,6 +28,10 @@ unitConfig.getFrame, unitConfig.isEnabled = function() return unit end, function
 em.State.IsActive = function() return true end
 em.Movers.Show()
 local mover = assert(em.Movers.Get("castbar_player"))
+local edge = mover._brd
+assert(edge and edge._msufBorderLines and #edge._msufBorderLines == 4, "a mover needs only four flat border lines")
+assert(edge._msufBorderLines[1]:GetHeight() == 1 and edge._msufBorderLines[3]:GetWidth() == 1, "mover border must be one unit thick")
+assert(edge._msufBorderLines[1]:GetParent() == edge and edge:GetFrameLevel() == mover:GetFrameLevel() - 1, "mover border layer")
 
 local clock, skew = env.GetTime, 0
 env.GetTime = function() return clock() + skew end

@@ -55,7 +55,6 @@ local EndAuraGroupDrag = drag.EndAuraGroupDrag
 local SetRuntimeAuraHidden = drag.SetRuntimeAuraHidden
 local BeginAuraGroupDrag = drag.BeginAuraGroupDrag
 local W8 = "Interface\\Buttons\\WHITE8X8"
-local ICON_BACKDROP = { bgFile = W8, edgeFile = W8, edgeSize = 1 }
 local HEADER_H = 18
 local PREVIEW_ICONS = 4
 local fontStyleCache = setmetatable({}, { __mode = "k" })
@@ -111,10 +110,8 @@ local function EnsureIcon(group, index)
     local icon = icons[index]
     if icon then return icon end
 
-    icon = PixelLayoutLeaf(CreateFrame("Frame", nil, group.Body or group, "BackdropTemplate"))
-    PixelLayoutRegion(icon, "SetBackdrop", ICON_BACKDROP)
-    icon:SetBackdropColor(0, 0, 0, 0)
-    icon:SetBackdropBorderColor(0, 0, 0, 0)
+    -- Skins and dispels paint their own borders. The preview needs no backdrop.
+    icon = PixelLayoutLeaf(CreateFrame("Frame", nil, group.Body or group))
 
     local tex = PixelLayoutLeaf(icon:CreateTexture(nil, "BORDER"))
     tex:SetAllPoints(icon)

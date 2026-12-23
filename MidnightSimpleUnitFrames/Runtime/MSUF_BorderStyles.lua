@@ -291,6 +291,35 @@ function B.LayoutEdgeStrip(region, target, style, thickness)
     end
 end
 
+-- A one-unit solid edge needs neither corner artwork nor a backdrop resize handler.
+-- Only the horizontal lines cover the corners, including for translucent colors.
+function B.PaintLineBorder(owner, r, g, b, a)
+    local lines = owner._msufBorderLines
+    if not lines then
+        lines = {}
+        for i = 1, 4 do
+            local line = PreparePixelLayoutLeaf(owner:CreateTexture(nil, "BORDER"))
+            if i <= 2 then
+                local side = i == 1 and "TOP" or "BOTTOM"
+                line:SetPoint(side .. "LEFT", owner, side .. "LEFT", 0, 0)
+                line:SetPoint(side .. "RIGHT", owner, side .. "RIGHT", 0, 0)
+                line:SetHeight(1)
+            else
+                local side = i == 3 and "LEFT" or "RIGHT"
+                line:SetPoint("TOP" .. side, owner, "TOP" .. side, 0, -1)
+                line:SetPoint("BOTTOM" .. side, owner, "BOTTOM" .. side, 0, 1)
+                line:SetWidth(1)
+            end
+            lines[i] = line
+        end
+        owner._msufBorderLines = lines
+    elseif lines.r == r and lines.g == g and lines.b == b and lines.a == a then
+        return
+    end
+    lines.r, lines.g, lines.b, lines.a = r, g, b, a
+    for i = 1, 4 do lines[i]:SetColorTexture(r, g, b, a) end
+end
+
 --- Create the eight textures for one owner. `layer`/`subLayer` place the whole
 --- border at the requested owner layer; `texture` is the resolved edgeFile.
 function B.Create(owner, layer, subLayer, texture, framePixelGeometry)
