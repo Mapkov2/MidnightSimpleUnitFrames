@@ -175,12 +175,24 @@ end
 
 function Link.NotifyProfileChanged(name, reason)
     local current = API()
-    if current then
-        current.OnMSUFProfileChanged(name, reason)
-        return
+    local notify = current and current.OnMSUFProfileChanged
+    if not current then
+        local suite = Suite()
+        notify = suite and OptionalFunction(suite.OnMSUFProfileChanged)
     end
-    local suite = Suite()
-    if suite and type(suite.OnMSUFProfileChanged) == "function" then suite.OnMSUFProfileChanged(name, reason) end
+    if not notify then return end
+    local ok, refusal = notify(name, reason)
+    if ok == false and not refusal and reason == "PROFILE_SWITCH" then
+        -- Older v1 callbacks dropped the reason. Only a participating store
+        -- still on another profile proves a refusal.
+        local suite = Suite()
+        local db = suite and suite.Database
+        if db and suite.RootDB and not suite.suppressProfileSync and db.IsProfileName and db.IsProfileName(name)
+            and db.GetActiveProfileName and db.GetActiveProfileName() ~= name then
+            return false, "Profile provider failed."
+        end
+    end
+    return ok, refusal
 end
 
 function Link.HasNameplateFonts()

@@ -822,10 +822,9 @@ local function StageNewImport(plan)
 end
 
 local function RollbackNewImport(name, previous, profiles)
-    if type(profiles[previous]) == "table" then MSUF_SwitchProfile(previous) end
-    if MSUF_ActiveProfile == name then return end
+    if MSUF_ActiveProfile == name and type(profiles[previous]) == "table" then MSUF_SwitchProfile(previous) end
+    if MSUF_ActiveProfile ~= previous or MSUF_ProfileIO_NotifySuiteLifecycle("delete", name) == false then return end
     profiles[name] = nil
-    MSUF_ProfileIO_NotifySuiteLifecycle("delete", name)
 end
 
 local function ApplyNewImport(name, plan)

@@ -99,7 +99,7 @@ local function PrepareProfileMutation(rebindOnly)
     if beforeMutation and not rebindOnly then beforeMutation() end
     if Variants then Variants.Restore() end
 end
-local function BeforeProfileSwitch(incoming)
+local function BeforeProfileSwitch(incoming, previous)
     -- Only a visible menu owns a running preview. Preserve old profile data on a background switch.
     local menu = MSUF.MSUF2
     if menu and menu.frame and menu.frame:IsShown() then MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB) end
@@ -111,7 +111,10 @@ local function BeforeProfileSwitch(incoming)
         if not ok then ProfileSync.Report("Profile sync skipped (%s).", why) end
     end
     PrepareProfileMutation()
-    if Variants then Variants.SetManual(nil) end
+    if Variants then
+        local manual, equipped = Variants.ExchangeSelection()
+        if previous then previous.manual, previous.equipped = manual, equipped end
+    end
     return true
 end
 --- Profile lifecycle API. These globals are used by Menu2, menu actions,
@@ -347,30 +350,64 @@ function MSUF_CreateProfile(name)
     ProfileChat("ok", "Created new profile '%s'.", name)
     return true
  end
--- Profile mutations may cross combat for the core's existing deferred
--- runtime-apply path. Suite lifecycle notifications remain out of combat: one
--- raised in combat is kept (the latest wins, it names the profile active now)
--- and delivered when combat ends instead of being dropped.
+local function BindProfile(name, profile, previous)
+    MSUF_ActiveProfile, MSUF_DB = name, profile
+    if previous and Variants then Variants.ExchangeSelection(previous.manual, previous.equipped) end
+    if MSUF.Castbars then MSUF.Castbars.Config.Invalidate() end
+    MSUF.PublicGlobals.MSUF_GF_InvalidateConfCache()
+    MSUF_ProfileIO_RunEnsureDB(false, true)
+    ApplyProfileRuntime("PROFILE_SWITCH", false)
+end
+
+local function RestoreSwitch(previous)
+    -- Undo the binding without flushing the refused target into its sync group.
+    PrepareProfileMutation()
+    local char = previous.char
+    if type(char) == "table" then char.activeProfile, char.pendingFrameSetup = previous.active, previous.setup end
+    MSUF_GlobalDB.char[previous.key] = char
+    BindProfile(previous.name, previous.db, previous)
+end
+
+-- Combat coalesces notifications. The last target still belongs to the first
+-- unconfirmed switch, whose original binding is the one the Suite retained.
 MSUF_ProfileIO_NotifySuiteProfileChanged = (function()
-    local pendingReason, pendingName, Notify
+    local pendingReason, pendingName, pendingSwitch, Notify
     local function FlushPending()
-        local reason, name = pendingReason, pendingName
-        if reason == nil then return end
-        pendingReason, pendingName = nil, nil
-        Notify(reason, name)
+        if pendingReason then Notify(pendingReason, pendingName, pendingSwitch) end
     end
-    Notify = function(reason, name)
+    Notify = function(reason, name, previous, deleting)
         if MSUF.Util.InCombat() then
             pendingReason, pendingName = reason, name
+            pendingSwitch = pendingSwitch or previous
             MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", "MSUF_PROFILES_SUITE_NOTIFY", FlushPending, nil, true)
-            return false
+            return true
         end
-        MSUF.SuiteLink.NotifyProfileChanged(name, reason)
+        if reason == "PROFILE_SWITCH" then previous = pendingSwitch or previous end
+        pendingReason, pendingName, pendingSwitch = nil, nil, nil
+        local ok, refusal = MSUF.SuiteLink.NotifyProfileChanged(name, reason)
+        -- Suppressed sync, an uninitialized Suite and unsupported legacy names have no refusal.
+        if ok == false and refusal and previous then
+            RestoreSwitch(previous)
+            ProfileChat("error", "Profile provider failed.")
+            return false, refusal
+        end
+        if deleting then
+            local accepted, why = MSUF_ProfileIO_NotifySuiteLifecycle("delete", deleting)
+            if accepted == false then
+                RestoreSwitch(previous)
+                if ok then
+                    local restored, failure = MSUF.SuiteLink.NotifyProfileChanged(previous.name, reason)
+                    if restored == false and failure then return false, failure end
+                end
+                return false, why
+            end
+        end
+        if reason == "PROFILE_SWITCH" then ProfileChat("ok", "Switched to profile '%s'.", name) end
         return true
     end
     return Notify
 end)()
-function MSUF_SwitchProfile(name)
+local function SwitchProfile(name, deleting)
     if Variants and not Variants.CanMutateProfile() then return false,"finish editing the variant first" end
     local profiles, chars = MSUF_ProfileIO_EnsureProfileRoots()
     if not name or type(profiles[name]) ~= "table" then
@@ -381,9 +418,12 @@ function MSUF_SwitchProfile(name)
     local charKey = GetCharKey()
     if not charKey then return false, "character identity unavailable" end
     local previous = MSUF_ActiveProfile
-    local prepared,why=BeforeProfileSwitch(name)
-    if not prepared then return false,why end
     local char = type(chars[charKey]) == "table" and chars[charKey] or {}
+    local rollback = (deleting or MSUF.SuiteLink.IsLoaded()) and {
+        name = previous, db = MSUF_DB, key = charKey, char = chars[charKey], active = char.activeProfile, setup = char.pendingFrameSetup,
+    }
+    local prepared, why = BeforeProfileSwitch(name, rollback)
+    if not prepared then return false, why end
     chars[charKey] = char
     if MSUF_ProfileIO_TranslateProfileToCurrent then
         MSUF_ProfileIO_TranslateProfileToCurrent(profiles[name], {
@@ -395,22 +435,17 @@ function MSUF_SwitchProfile(name)
     if MSUF.ProfileMigrations then boundProfile = MSUF.ProfileMigrations.PrepareBinding(boundProfile) end
     char.pendingFrameSetup = nil
     char.activeProfile = name
-    MSUF_ActiveProfile = name
-    MSUF_DB = boundProfile
-    if MSUF.Castbars then MSUF.Castbars.Config.Invalidate() end
-    MSUF.PublicGlobals.MSUF_GF_InvalidateConfCache()
-    --- Compiled unit-frame configs are rebuilt by the runtime apply below
-    --- (MSUF_UFCore_NotifyConfigChanged in State/MSUF_ProfileRuntime.lua).
-    --- Stored profiles carry the Defaults completion revision. Imports and
-    --- resets clear/bypass it, so a valid profile can switch without paying a
-    --- second broad default-fill pass while stale/malformed tables still repair.
-    MSUF_ProfileIO_RunEnsureDB(false, true)
-    ApplyProfileRuntime("PROFILE_SWITCH", false)
-    MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_SWITCH", name)
-    if previous and previous ~= name then MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, previous) end
-    ProfileChat("ok", "Switched to profile '%s'.", name)
+    BindProfile(name, boundProfile)
+    local accepted, refusal = MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_SWITCH", name, rollback, deleting)
+    if not accepted then return false, refusal end
+    if not deleting and previous and previous ~= name then MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, previous) end
     return true
  end
+function MSUF_SwitchProfile(name)
+    return SwitchProfile(name)
+end
+MSUF.ProfileRuntime.handlesSuiteSwitch = true
+
 local function MSUF_ResetProfile(name)
     if Variants and not Variants.CanMutateProfile() then return false,"finish editing the variant first" end
     name = name or MSUF_ActiveProfile
@@ -491,8 +526,15 @@ local function DeleteProfile(name, quiet)
         ProfileChat("error", "Cannot delete the last remaining profile.")
         return false, "cannot delete last profile"
     end
-    if MSUF_ActiveProfile == name then local ok,why=BeforeProfileSwitch()
-        if not ok then return false,why end end
+    -- Keep every owner and every character binding until the fallback is accepted.
+    if MSUF_ActiveProfile == name then
+        if MSUF.Util.InCombat() and MSUF.SuiteLink.IsLoaded() then return false, "combat" end
+        local switched, why = SwitchProfile(fallbackName, name)
+        if not switched then return false, why end
+    else
+        local accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("delete", name)
+        if accepted == false then return false, refusal end
+    end
     if chars then
         for _, char in pairs(chars) do
             if type(char) == "table" then
@@ -517,10 +559,6 @@ local function DeleteProfile(name, quiet)
     UpdateWorkbenchOwner(name)
     profiles[name] = nil
     MSUF.DefaultsSchema.RenameProfileRecovery(name)
-    if MSUF_ActiveProfile == name then
-        MSUF_SwitchProfile(fallbackName)
-    end
-    MSUF_ProfileIO_NotifySuiteLifecycle("delete", name)
     if not quiet then ProfileChat("note", "Profile '%s' deleted.", name) end
     return true
  end

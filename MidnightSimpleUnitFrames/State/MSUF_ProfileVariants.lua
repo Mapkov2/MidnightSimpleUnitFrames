@@ -450,10 +450,17 @@ function Variants.SwitchesUnitFrame(root)
     return switchRoots[root] == true
 end
 
+-- A refused profile switch restores the selection without toggling it or applying twice.
+function Variants.ExchangeSelection(selected, equipped)
+    local previous, previousEquipment = manual, equipmentVariant
+    manual, equipmentVariant, equipmentDB = selected, equipped, equipped and MSUF_DB
+    return previous, previousEquipment
+end
+
 function Variants.SetManual(name)
     if name ~= nil and not Entry(MSUF_DB,name) then return false end
-    equipmentDB, equipmentVariant = nil, nil
-    if manual == name then manual=nil else manual=name end
+    if manual == name then name = nil end
+    Variants.ExchangeSelection(name)
     return true
 end
 
