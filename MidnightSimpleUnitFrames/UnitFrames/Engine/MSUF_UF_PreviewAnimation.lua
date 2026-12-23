@@ -405,11 +405,12 @@ local function RestoreStatusBarState(state, frame, role)
   if state.shown ~= nil then SetRegionShown(bar, state.shown == true) end
 end
 
+-- Unit samples leave text opacity to the live fade owner.
+-- In 12.2 GetAlpha can return a secret without the Color capability SetAlpha requires.
 local function StoreFontStringState(fontString)
   if not (fontString and fontString.SetText) then return nil end
   local state = { region = fontString }
   if fontString.GetText then state.text = fontString:GetText() end
-  if fontString.GetAlpha then state.alpha = fontString:GetAlpha() end
   if fontString.IsShown then state.shown = fontString:IsShown() end
   return state
 end
@@ -418,8 +419,7 @@ local function RestoreFontStringState(state)
   local fontString = state and state.region
   if not (fontString and fontString.SetText) then return end
   fontString._aText, fontString._aTextPlain, fontString._aFmtP = nil, nil, nil
-  fontString:SetText(state.text or "")
-  if fontString.SetAlpha and state.alpha ~= nil then fontString:SetAlpha(state.alpha) end
+  fontString:SetText(MSUF.Secrets.ValueOrDefault(state.text, ""))
   if state.shown ~= nil then SetRegionShown(fontString, state.shown == true) end
 end
 
@@ -601,10 +601,6 @@ local function ApplyPreviewName(frame, kind)
   return true
 end
 
-local function SetTextIfChanged(fontString, text)
-  if fontString and fontString.SetText then fontString:SetText(text or "") end
-end
-
 local function StoreUnitFrameRestore(frame)
   if not frame then return nil end
   local restore = frame._msufPreviewAnimUnitRestore
@@ -746,12 +742,12 @@ local function StoreCastbarRestore(frame)
     if bar.GetValue then restore.value = common.PlainBarValue(bar) end
     restore.hideFillTexture = bar.MSUF_hideFillTexture
     local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
-    if tex and tex.GetAlpha then restore.fillAlpha = tex:GetAlpha() end
+    if tex and tex.GetAlpha then restore.fillAlpha = MSUF.Secrets.SafeNumber(tex:GetAlpha()) end
   end
   if frame.castText and frame.castText.GetText then restore.castText = frame.castText:GetText() end
   if frame.timeText then
     if frame.timeText.GetText then restore.timeText = frame.timeText:GetText() end
-    if frame.timeText.GetAlpha then restore.timeAlpha = frame.timeText:GetAlpha() end
+    if frame.timeText.GetAlpha then restore.timeAlpha = MSUF.Secrets.SafeNumber(frame.timeText:GetAlpha()) end
     if frame.timeText.IsShown then restore.timeShown = frame.timeText:IsShown() end
   end
   if frame.latencyBar then
@@ -770,6 +766,10 @@ local function OwnCastbarPreviewFrame(frame, restore)
   if frame.SetScript then frame:SetScript("OnUpdate", nil) end
 end
 
+local function RestoreCastbarText(fontString, text)
+  if fontString and fontString.SetText then fontString:SetText(MSUF.Secrets.ValueOrDefault(text, "")) end
+end
+
 local function RestoreCastbarFrame(frame)
   local restore = frame and frame._msufPreviewAnimCastRestore
   if not restore then return end
@@ -785,9 +785,9 @@ local function RestoreCastbarFrame(frame)
     local tex = bar.GetStatusBarTexture and bar:GetStatusBarTexture()
     if tex and tex.SetAlpha and restore.fillAlpha ~= nil then tex:SetAlpha(restore.fillAlpha) end
   end
-  SetTextIfChanged(frame.castText, restore.castText or "")
+  RestoreCastbarText(frame.castText, restore.castText)
   if frame.timeText then
-    SetTextIfChanged(frame.timeText, restore.timeText or "")
+    RestoreCastbarText(frame.timeText, restore.timeText)
     if frame.timeText.SetAlpha and restore.timeAlpha ~= nil then frame.timeText:SetAlpha(restore.timeAlpha) end
     if restore.timeShown ~= nil then SetRegionShown(frame.timeText, restore.timeShown == true) end
   end
@@ -862,7 +862,9 @@ local function ApplyCastbarPreviewFrame(frame, index, kind, label)
     local showTime = CastbarTimeEnabled(kind)
     frame.timeText:Show()
     if frame.timeText.SetAlpha then frame.timeText:SetAlpha(showTime and 1 or 0) end
-    SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
+    if frame.timeText.SetText then
+      frame.timeText:SetText(showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
+    end
   end
   -- Icon and spark visibility, creation and geometry are owned by the cold castbar
   -- style pass. Preview animation only advances the fill and must not override
@@ -1155,10 +1157,12 @@ RegisterEditModeStopListener = function()
   editModeStopListenerRegistered = true
   Dep("MSUF_RegisterAnyEditModeListener")(function(active)
     if active == true then return end
+    -- Release missing-unit samples through their live writers before Motion
+    -- consumes the snapshots. A target change may still be queued on Cancel All.
+    PA.SyncEditSamples(false)
     if PA.enabled == true and PA.source == "edit_mode" then
       StopDriver(true)
     end
-    PA.SyncEditSamples(false)
   end)
 end
 

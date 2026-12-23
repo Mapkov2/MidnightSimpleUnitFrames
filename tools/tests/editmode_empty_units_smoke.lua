@@ -367,6 +367,64 @@ db.target.hpBarAlpha = oldTargetHPAlpha
 world:FireEvent("UNIT_TARGET", "pet")
 settle()
 Outside()
+
+-- On 12.2, GetAlpha can return a secret that SetAlpha refuses. GetText
+-- can also return a secret, which SetText accepts without a Lua truth test.
+if client == "Mainline" then
+    live.target = nil
+    local target, cast = core.UF.frames.target, previews.playerPreview
+    local alpha, text = secrets.New("number"), secrets.New("string")
+    local function RestrictedAlpha() return alpha end
+    local function RestrictedText() return text end
+    local function RejectSecretAlpha(self, value)
+        assert(not secrets.IsSecret(value), "SetAlpha received a secret without the Color capability")
+        return world.widgets.Methods.SetAlpha(self, value)
+    end
+    local source = world.root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_PreviewAnimation.lua"
+    for _, motion in ipairs({ false, true }) do
+        local regions = { target.nameText, target.hpText }
+        if motion then regions[3], regions[4] = cast.statusBar:GetStatusBarTexture(), cast.timeText end
+        for _, region in ipairs(regions) do
+            region.GetAlpha, region.SetAlpha = RestrictedAlpha, RejectSecretAlpha
+        end
+        target.nameText.GetText = RestrictedText
+        assert(EM2.State.Enter("player"))
+        settle()
+        target.nameText.GetText = nil
+        assert(secrets.IsSecret(target._msufPreviewAnimUnitRestore.nameText.text))
+        Sample("target")
+        local group = assert(core.MSUF_Auras3.EditMode.groups.target.buff)
+        assert(group:IsShown(), "missing target aura preview before save")
+        local stop = secrets.Watch(source, { strict = true })
+        if motion then
+            cast.castText.GetText, cast.timeText.GetText = RestrictedText, RestrictedText
+            assert(animation.SetEnabled(true, "edit_mode"))
+            cast.castText.GetText, cast.timeText.GetText = nil, nil
+            assert(secrets.IsSecret(cast._msufPreviewAnimCastRestore.timeText))
+        end
+        EM2.State.Exit("save")
+        local violations = stop()
+        assert(#violations == 0, table.concat(violations, "\n"))
+        for _, region in ipairs(regions) do region.GetAlpha, region.SetAlpha = nil, nil end
+        settle()
+        assert(not group:IsShown(), "target aura preview leaked after save")
+        assert(not cast._msufPreviewAnimCastRestore and not animation.IsEnabled(), "Motion did not stop")
+        Outside()
+    end
+
+    -- Cancel applies the profile before notifying the preview listeners. A target
+    -- acquired just before cancel must win over the empty sample held by Motion.
+    assert(EM2.State.Enter("player"))
+    settle()
+    Sample("target")
+    assert(animation.SetEnabled(true, "edit_mode"))
+    live.target = true
+    world:FireEvent("PLAYER_TARGET_CHANGED")
+    EM2.State.CancelAll()
+    settle()
+    Live("target")
+end
+
 live.target = secrets.New("boolean")
 assert(EM2.State.Enter("player"))
 settle()
