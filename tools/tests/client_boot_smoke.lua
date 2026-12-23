@@ -36,6 +36,57 @@ for _, name in ipairs((World.Flavors(root))) do known[name] = true end
 Check(known[flavor] == true, "unknown flavor " .. flavor
     .. "; the matrix plus Forever covers: " .. table.concat((World.Flavors(root)), ", "))
 
+-- A shifted field in a packed row must fail even when the loader still runs.
+local function CheckRuntimeTranslations(supported)
+    local folder = root .. "/MidnightSimpleUnitFrames/Locales/"
+    local loaders, ns = {}, {}
+    function ns.RegisterLocaleLoader(lang, loader) loaders[lang] = loader end
+    assert(loadfile(folder .. "MSUF_CoreLocales.lua"))("MidnightSimpleUnitFrames", ns)
+    local catalog, keys = {}, {}
+    for lang, loader in pairs(loaders) do
+        ns.L = {}
+        loader()
+        catalog[lang] = ns.L
+        for key in pairs(ns.L) do keys[key] = true end
+    end
+    for lang in pairs(supported) do
+        local active = catalog[lang]
+        Check(active, "no runtime translations for " .. lang)
+        local options, full = {}, {}
+        local pack = assert(loadfile(folder .. lang .. ".lua"))
+        setfenv(pack, setmetatable({ _G = { MSUF = {} } }, { __index = _G }))
+        pack("MidnightSimpleUnitFrames_Options", options)
+        options.clientLocaleLoader(full)
+        for key in pairs(keys) do
+            local expected = full[key]
+            if (lang == "enUS" or lang == "enGB") and expected == key then expected = nil end
+            Check(active[key] == expected, lang .. " runtime translation mismatch for " .. key)
+        end
+    end
+end
+
+-- An explicitly supplied namespace, even nil, must never borrow a later
+-- global. A removed legacy alias must not reappear via its registry entry.
+local function CheckDependencySources()
+    local globals, legacy, owned = {}, {}, {}
+    local ns = { Compat = { LegacyGlobals = legacy }, PublicGlobals = owned, ExportPublic = function() end }
+    local provider = assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_Require.lua"))
+    setfenv(provider, setmetatable({ _G = globals }, { __index = _G }))
+    provider("MidnightSimpleUnitFrames", ns)
+    owned.Test, globals.Test = {}, {}
+    local explicit = { Test = function() end }
+    Check(ns.Require("Test") == globals.Test, "global precedence")
+    Check(ns.Require("Test", nil, explicit) == explicit.Test, "explicit namespace precedence")
+    Check(ns.Optional("Test", nil, nil) == nil and ns.Optional("Test", nil, false) == nil, "invalid namespace fell back")
+    Check(not pcall(ns.Require, "Test", "boot", {}), "missing namespace entry fell back")
+    globals.Test = false
+    Check(ns.Optional("Test") == nil, "invalid global exposed the registry")
+    globals.Test = nil
+    Check(ns.Require("Test") == owned.Test, "missing registry fallback")
+    legacy.Test = true
+    Check(ns.Optional("Test") == nil, "cleared global alias resurrected")
+end
+
 -- Exercise a saved override before Options can supply menu translations.
 do
     local w = World.New(root, flavor, { locale = "enUS" })
@@ -199,6 +250,8 @@ Check(#stale == 0, flavor .. ": tools/client-boot-globals.tsv lists " .. #stale
     .. table.concat(stale, "\n    "))
 
 if flavor == "Mainline" then
+    CheckDependencySources()
+    CheckRuntimeTranslations(world.core.SUPPORTED_LOCALES)
     assert(loadfile(root .. "/tools/tests/runtime_media_fixture.lua"))().CheckRegistrations(root)
 end
 

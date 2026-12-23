@@ -165,6 +165,28 @@ class ModuleManifestTest(unittest.TestCase):
         self.put(g.LOCALE_DIR + "/deDE.lua", b'L["Hello"] = "Guten Tag"\n')
         self.assertIn(b"Guten Tag", self.outputs()[g.CORE_PACK])
 
+    def test_runtime_rows_keep_sparse_and_escaped_translations_separate(self):
+        # Exercise two complete rows, a partial row, a missing translation
+        # and a literal separator. Empty and identical translations are valid.
+        keys = [f"Key{i:02}" for i in range(35)]
+        german = {key: f"Text{i:02}" for i, key in enumerate(keys)}
+        german.update(Key00="", Key01="Key01", Key02='Line\n"2"\\', Key33="a\tb")
+        french = german.copy()
+        del french["Key34"]
+        english = dict(zip(keys, keys))
+        english["Key34"] = "English"
+        packs = {"enUS": english, "deDE": german, "frFR": french}
+        source = g.render_core_pack(self.root, set(), keys, packs).decode()
+        self.assertNotIn("false,", source)
+        rows = [text for kind, text in g.lua_tokens(source) if kind == "string" and text.count("\t") == 16]
+        self.assertEqual(len(rows), 4)
+        self.assertEqual([row[:-1].split("\t") for row in rows],
+                         [[german[key] for key in keys[i:i + 16]] for i in (0, 16)] * 2)
+        literals = [text for kind, text in g.lua_tokens(source) if kind == "string"]
+        self.assertEqual(literals.count("a\tb"), 2)
+        self.assertEqual(literals.count("Text34"), 1)
+        self.assertEqual(literals.count("English"), 1)
+
     def test_locale_lexer_accepts_lua_literals_and_ignores_comments(self):
         source = '''-- L["false"] = "bad"
 --[=[ ["false2"] = "bad" ]=]
