@@ -143,6 +143,7 @@ end
 local PINS = {
     { "barTexture", "barStyle", function(g) return g.barTexture end }, { "barBackgroundTexture", "barStyle", Background },
     { "fontTextAlpha", "fontStyle", function(g) return tonumber(g.fontTextAlpha) or 1 end },
+    { "colorPowerTextByType", "fontStyle", function(g) return g.colorPowerTextByType == true end },
     { "textBackdrop", "fontStyle", function(g) return g.textBackdrop ~= false end },
     { "fontShadowOpacity", "fontStyle", function(g) return Shadow(g, 1) end },
     { "fontShadowDistance", "fontStyle", function(g) return Shadow(g, 2) end },
@@ -296,6 +297,38 @@ local function PinGroupArt(conf, general, live, bars, liveBars)
     end
     return changed
 end
+-- The highlight borders and bar gradients a group draws, resolved like CompileBorderSpec and CompileBarMaterials do. Each row: the
+-- keys that hold one choice of the menu.
+local function BarArt(conf, general, bars)
+    local UF = MSUF.UF
+    local size = UF.ConfigScopedValue(conf, general, "highlightBorderThickness")
+    if size == nil then size = UF.ConfigScopedValue(conf, general, "hlAggroSize") end
+    size = tonumber(size) or Outline({ barOutlineThickness = UF.ConfigScopedValue(conf, bars, "barOutlineThickness") })
+    local enabled, order = UF.CompileBorderPriority(conf, general)
+    local rows = { { highlightBorderThickness = size, hlAggroSize = size }, { hlPrioEnabled = enabled }, { hlPrioOrder = order } }
+    for _, keys in ipairs({ { "enableGradient", "gradientStrength", "gradientDir", "healthBarGradientColor" },
+        { "enablePowerGradient", "powerGradientStrength", "powerGradientDir", "powerBarGradientColor" } }) do
+        local gradient, dir, color = UF.ResolveBarGradient(conf, general, keys[1]), keys[3], keys[4]
+        rows[#rows + 1] = { [keys[1]] = gradient.enabled }
+        rows[#rows + 1] = { [keys[2]] = gradient.strength }
+        rows[#rows + 1] = { [dir .. "Left"] = gradient.left, [dir .. "Right"] = gradient.right, [dir .. "Up"] = gradient.up,
+            [dir .. "Down"] = gradient.down }
+        rows[#rows + 1] = { [color .. "R"] = gradient.r, [color .. "G"] = gradient.g, [color .. "B"] = gradient.b }
+    end
+    return rows
+end
+-- from: the look's group. conf can keep a mark of its own bars (hlOverride) that the look's group does not have.
+local function PinBarArt(conf, from, general, live, bars, liveBars)
+    local changed = 0
+    for i, row in ipairs(BarArt(from, general, bars)) do
+        -- Read again for each row: the power bar of an older group borrows its health gradient until that one is written.
+        if not live or not Equal(row, BarArt(conf, live, liveBars)[i]) then
+            conf.barStyle = type(conf.barStyle) == "table" and conf.barStyle or {}
+            for key, value in pairs(row) do conf.barStyle[key], conf[key], changed = true, value, changed + 1 end
+        end
+    end
+    return changed
+end
 local function PinGroups(profile, look, liveProfile)
     local general, live = look.general, liveProfile and liveProfile.general
     local changed = 0
@@ -304,6 +337,7 @@ local function PinGroups(profile, look, liveProfile)
         if family == "group" and root ~= "gf_priority" and type(profile[root]) == "table" then
             changed = changed + Pin(profile[root], general, live)
             changed = changed + PinGroupArt(profile[root], general, live, look.bars, liveProfile and liveProfile.bars)
+            changed = changed + PinBarArt(profile[root], look[root], general, live, look.bars, liveProfile and liveProfile.bars)
         end
     end
     return changed
@@ -378,6 +412,16 @@ function Looks.Merge(profile, look, groupsOnly)
     -- The global textures stay on "All groups": a look's group frames that draw its global ones get them as their own.
     if groupsOnly and type(profile.general) == "table" and type(look.general) == "table" then
         changed = changed + PinGroups(profile, look, profile)
+    elseif type(profile.general) == "table" and type(look.general) == "table" then
+        -- Reset bars and fonts can release the legacy all-bars override between
+        -- two look picks. Restore only the artwork the saved look actually drew.
+        for root, family in pairs(Rules.roots) do
+            local conf, from = profile[root], look[root]
+            if family == "group" and root ~= "gf_priority" and type(conf) == "table" and type(from) == "table"
+                and (conf.hlOverride == true) ~= (from.hlOverride == true) then
+                changed = changed + PinBarArt(conf, from, look.general, profile.general, look.bars, profile.bars)
+            end
+        end
     end
     return changed, unnamed
 end

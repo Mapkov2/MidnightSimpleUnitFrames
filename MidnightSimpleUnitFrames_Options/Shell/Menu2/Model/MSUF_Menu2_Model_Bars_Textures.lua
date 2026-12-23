@@ -15,6 +15,19 @@ local ScopeSetOverride = Parts.ScopeSetOverride
 local max = Parts.max
 local min = Parts.min
 
+-- The color mode, background and By health colors a frame can own next to its bar style; nil and "GLOBAL" are "Same as All frames".
+-- A group's own Dark and One color stay: they belong to those modes, and a group that follows All frames paints neither.
+local UNIT_COLOR_KEYS = { "healthColorMode", "barBgColorOverride" }
+local GROUP_COLOR_KEYS = { "gfBarMode", "barBgFillMode", "barBgColorMode", "barBgColorOverride",
+    "healthGradientLowR", "healthGradientLowG", "healthGradientLowB", "healthGradientMidR", "healthGradientMidG", "healthGradientMidB",
+    "healthGradientHighR", "healthGradientHighG", "healthGradientHighB" }
+function Parts.OwnsBarColors(entry, isUnit)
+    for _, key in ipairs(isUnit and UNIT_COLOR_KEYS or GROUP_COLOR_KEYS) do
+        if entry[key] and entry[key] ~= "GLOBAL" then return true end
+    end
+    return false
+end
+
 -- Reset: every unit and group scope follows Shared again, and its own slanted cut direction goes. The editor's row
 -- (Specs/MSUF_Menu2_Specs_BarsGlobal.lua) runs it; `ctx` is the one to repaint.
 local function ResetScopeOverrides(ctx)
@@ -30,16 +43,13 @@ local function ResetScopeOverrides(ctx)
                 local entry = db[keys[j]]
                 if entry and GP.IsFrameScope(key) then
                     entry.barStyle = nil
+                    for _, field in ipairs(GP.UNIT_SCOPE_KEYS[key] and UNIT_COLOR_KEYS or GROUP_COLOR_KEYS) do
+                        M.ControlSchema.ForgetProjection(entry, field)
+                        entry[field] = nil
+                    end
                     if GP.UNIT_SCOPE_KEYS[key] then
-                        M.ControlSchema.ForgetProjection(entry, "healthColorMode")
-                        entry.healthColorMode = nil
                         entry.healthBarTexture, entry.healthBarBackgroundTexture = nil, nil
                         entry.healthBarColorR, entry.healthBarColorG, entry.healthBarColorB = nil, nil, nil
-                    else
-                        for _, field in ipairs({ "gfBarMode", "barBgColorMode", "barBgColorOverride" }) do
-                            M.ControlSchema.ForgetProjection(entry, field)
-                            entry[field] = nil
-                        end
                     end
                 end
                 if entry and entry.slantedBarDirection ~= nil then
