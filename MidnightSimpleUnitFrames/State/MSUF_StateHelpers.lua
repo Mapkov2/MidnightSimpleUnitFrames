@@ -497,7 +497,7 @@ StateHelpers.ProfileIOSpec = {
 --- True when a unit/group scope carries any value that only makes sense with
 --- fontOverride enabled. spec.noEllipsisAnyValue decides whether an explicit
 --- nameNoEllipsis = false counts (ProfileIO) or only true does (Defaults).
-local function HasScopedFontOverrideValue(scope, spec)
+local function HasNonNameFontOverrideValue(scope)
     if type(scope) ~= "table" then return false end
     if scope.fontOutline ~= nil or scope.noOutline ~= nil or scope.boldText ~= nil then return true end
     if scope.fontMonochrome ~= nil or scope.fontSlug ~= nil or scope.fontTextAlpha ~= nil or scope.fontBaselineOffset ~= nil then return true end
@@ -508,6 +508,11 @@ local function HasScopedFontOverrideValue(scope, spec)
     if scope.fontR ~= nil or scope.fontG ~= nil or scope.fontB ~= nil then return true end
     local mode = scope.nameColorMode
     if mode ~= nil and mode ~= "" and mode ~= "DEFAULT" then return true end
+    return false
+end
+local function HasScopedFontOverrideValue(scope, spec)
+    if HasNonNameFontOverrideValue(scope) then return true end
+    if type(scope) ~= "table" then return false end
     if scope.nameShortenEnabled ~= nil or scope.shortenNames ~= nil then return true end
     if (tonumber(scope.nameMaxChars) or 0) > 0 then return true end
     if scope.shortenNameMaxChars ~= nil or scope.nameClipSide ~= nil or scope.shortenNameClipSide ~= nil then return true end
@@ -520,6 +525,39 @@ local function HasScopedFontOverrideValue(scope, spec)
     return false
 end
 StateHelpers.HasScopedFontOverrideValue = HasScopedFontOverrideValue
+
+local NAME_SHORTENING_FONT_KEYS = {
+    "nameShortenEnabled", "shortenNames", "nameMaxChars", "shortenNameMaxChars",
+    "nameClipSide", "shortenNameClipSide", "nameNoEllipsis", "shortenNameShowDots",
+    "shortenNameFrontMaskPx",
+}
+
+local function HasNameShorteningFontOwnership(scope)
+    local owners = type(scope) == "table" and scope.fontStyle
+    if type(owners) ~= "table" then return false end
+    for i = 1, #NAME_SHORTENING_FONT_KEYS do
+        if owners[NAME_SHORTENING_FONT_KEYS[i]] ~= nil then return true end
+    end
+    return false
+end
+StateHelpers.HasNameShorteningFontOwnership = HasNameShorteningFontOwnership
+
+local function MarkNameShorteningFontKeysOwned(scope)
+    local owners, changed
+    for i = 1, #NAME_SHORTENING_FONT_KEYS do
+        local key = NAME_SHORTENING_FONT_KEYS[i]
+        if scope[key] ~= nil then
+            owners = owners or scope.fontStyle
+            if type(owners) ~= "table" then owners = {} end
+            if owners[key] == nil then
+                owners[key] = true
+                changed = true
+            end
+        end
+    end
+    if changed then scope.fontStyle = owners end
+    return changed == true
+end
 
 local function NormalizeNameShorteningScope(scope, groupScope, spec, inferFontOverride)
     if type(scope) ~= "table" then return false end
@@ -541,9 +579,15 @@ local function NormalizeNameShorteningScope(scope, groupScope, spec, inferFontOv
     changed = NormalizeNumberField(scope, "shortenNameFrontMaskPx", 0, 128) or changed
     changed = UpperStringField(scope, "shortenNameClipSide", spec.nilEmptyStrings) or changed
     changed = UpperStringField(scope, "nameClipSide", spec.nilEmptyStrings) or changed
-    if inferFontOverride and scope.fontOverride == nil and HasScopedFontOverrideValue(scope, spec) then
-        scope.fontOverride = true
-        changed = true
+    if inferFontOverride and scope.fontOverride == nil then
+        local legacyGroupNames = groupScope and not HasNameShorteningFontOwnership(scope)
+            and HasScopedFontOverrideValue(scope, spec)
+        if HasNonNameFontOverrideValue(scope) or legacyGroupNames then
+            scope.fontOverride = true
+            changed = true
+        else
+            changed = MarkNameShorteningFontKeysOwned(scope) or changed
+        end
     end
     return changed
 end

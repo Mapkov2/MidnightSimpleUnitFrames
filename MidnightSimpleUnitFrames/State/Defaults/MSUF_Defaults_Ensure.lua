@@ -294,7 +294,8 @@ MSUF.ProfileMigrations = (function()
         for _, key in ipairs(groups) do
             local scope = profile[key]
             if type(scope) == "table" then
-                if scope.fontOverride == nil and StateHelpers.HasScopedFontOverrideValue(scope, StateHelpers.ProfileIOSpec) then
+                if scope.fontOverride == nil and not StateHelpers.HasNameShorteningFontOwnership(scope)
+                    and StateHelpers.HasScopedFontOverrideValue(scope, StateHelpers.ProfileIOSpec) then
                     scope.fontOverride = true
                 end
                 if scope.fontOverride == true and not StateHelpers.HasScopedFontOverrideValue(scope, MSUF_DEFAULTS_SPEC) then
@@ -425,6 +426,7 @@ local function MSUF_Defaults_IsCurrentProfileDB(db)
     end
     local g = db.general
     if type(g.fontKey) ~= "string" or g.fontKey == ""
+        or g._msufBossCastbarPhysicalEdgeAnchor_v1 ~= true
         or db.shortenNames == nil
         or db.bars.barBackgroundAlpha == nil
         or db.gameplay.enableCombatTimer == nil

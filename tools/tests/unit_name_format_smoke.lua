@@ -92,6 +92,35 @@ for _, kind in ipairs({ "party", "raid" }) do
     core.GF.InvalidateCompiledSpecs(kind)
     assert(core.GF.CompileSpec(kind).text.nameFormat == "SHORT", "group override ignored")
 end
+
+-- Imported name-only settings stay independently owned, so they do not shadow
+-- the shared custom name color by enabling the whole local text style.
+db.general.nameColorMode, db.general.nameColorR, db.general.nameColorG, db.general.nameColorB = "CUSTOM", 0.2, 0.4, 0.6
+db.target.fontOverride, db.target.fontStyle = nil, nil
+db.target.shortenNameMaxChars, db.target.shortenNameShowDots = 12, false
+assert(core.StateHelpers.NormalizeProfileTextAliases(db, "profileio"), "profile text import normalization did not run")
+assert(db.target.fontOverride == nil and db.target.fontStyle.shortenNameMaxChars == true
+    and db.target.fontStyle.shortenNameShowDots == true, "name-only import enabled a whole local text style")
+local importedTarget = Spec()
+assert(importedTarget.nameShortenMax == 12 and importedTarget.nameShortenDots == false,
+    "imported name shortening lost its local values")
+assert(importedTarget.nameCustomColor and importedTarget.nameCustomColor.r == 0.2
+    and importedTarget.nameCustomColor.g == 0.4 and importedTarget.nameCustomColor.b == 0.6,
+    "name-only import shadowed shared custom name color")
+
+local normalizeGroup = core.StateHelpers.NormalizeNameShorteningScope
+local legacyGroup = { nameMaxChars = 12 }
+normalizeGroup(legacyGroup, true, {}, true)
+assert(legacyGroup.fontOverride == true,
+    "legacy group without a per-key map lost its whole-style inference")
+local ownedGroup = { fontStyle = { nameMaxChars = true }, nameMaxChars = 12 }
+normalizeGroup(ownedGroup, true, {}, true)
+assert(ownedGroup.fontOverride == nil and ownedGroup.fontStyle.nameMaxChars == true,
+    "explicit true name owner enabled the whole text style")
+local releasedGroup = { fontStyle = { nameMaxChars = false }, nameMaxChars = 12 }
+normalizeGroup(releasedGroup, true, {}, true)
+assert(releasedGroup.fontOverride == nil and releasedGroup.fontStyle.nameMaxChars == false,
+    "explicit false name owner was treated as a missing legacy map")
 db.general._fontScopeKey = "shared"
 assert(mw:Select("opt_fonts"))
 local entry = assert(M.cache.opt_fonts)
