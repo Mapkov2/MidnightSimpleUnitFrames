@@ -13,9 +13,9 @@ main.OptionsAddonName = addonName
 local clientLoader = private.clientLocaleLoader
 private.clientLocaleLoader = nil
 if main.LocaleFinalized then
-    main.EnsureFullLocaleLoaded(clientLoader)
+    main.EnsureFullLocaleLoaded(clientLoader, true)
 else
-    main.RegisterLocaleCallback("Options", function() main.EnsureFullLocaleLoaded(clientLoader) end)
+    main.RegisterLocaleCallback("Options", function() main.EnsureFullLocaleLoaded(clientLoader, true) end)
 end
 
 if private ~= main then

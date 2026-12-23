@@ -181,11 +181,9 @@ local function EnsureFallback(tableRef)
     end
 end
 
---- In an English pack an identity pair (key == value) reads the same through
---- the fallback, so storing it only costs a hash node and keeps its key string
---- alive: ~4,400 lines, ~0.5 MB. FinalizeLocale drops them on write for enUS
---- and enGB only. Other packs keep theirs, because there an identity entry
---- marks text that is deliberately the same in that language.
+--- English falls back to the original key. Skip redundant writes in the
+--- active dictionary and omit the built-in template when this rule applies.
+--- Other languages keep explicit matches, including deliberate loanwords.
 local IDENTITY_FREE_LOCALES = { enUS = true, enGB = true }
 
 local function SkipIdentityWrite(tableRef, k, v)
@@ -234,22 +232,29 @@ function MSUF.RegisterLocale(locale)
     return INACTIVE_LOCALE
 end
 
-function MSUF.RegisterLocaleLoader(locale, loader, fallback)
+function MSUF.RegisterLocaleLoader(locale, loader, fallback, builtin)
     if not MSUF.SUPPORTED_LOCALES[locale or ""] or type(loader) ~= "function" then return false end
     if MSUF.LocaleFinalized then
         -- The companion can also be loaded directly. Never retain its chunks.
         if locale ~= MSUF.LOCALE or MSUF.LocaleAddonLoaded then return false end
-        -- Suite fills missing or untranslated entries between login and
-        -- Options. Preserve those translations when the pack repeats a key
-        -- verbatim. Actual Core translations still take precedence.
-        if sharedLocale then
-            local entries = {}
-            loader(entries)
-            for k, v in pairs(entries) do
-                if fallback or k ~= v or rawget(L, k) == nil then L[k] = v end
+        -- Suite may already have translated a key that Core repeats verbatim.
+        -- Built-in packs stage only those entries. Other loaders keep the original
+        -- single-argument contract and merge their entire dictionary as before.
+        local entries = sharedLocale and {} or L
+        if builtin then
+            local live = L
+            if IDENTITY_FREE_LOCALES[locale] then
+                local meta = getmetatable(L)
+                if fallback or not meta or meta.__newindex ~= SkipIdentityWrite then live = nil end
             end
+            loader(entries, live)
         else
-            loader(L)
+            loader(entries)
+        end
+        if entries ~= L then
+            for k, v in pairs(entries) do
+                if k ~= v or fallback or rawget(L, k) == nil then L[k] = v end
+            end
         end
         fallbackKeys, fallbackCallbacks = nil, nil
         MSUF.LocaleAddonLoaded, MSUF.LocaleAddonLoadError = true, nil
@@ -375,7 +380,7 @@ end
 -- Options calls this before any menu file caches translated labels. The
 -- active pack writes into the same table used by Core and Suite throughout.
 MSUF.LocaleAddonName = "MidnightSimpleUnitFrames_Locales"
-function MSUF.EnsureFullLocaleLoaded(clientLoader)
+function MSUF.EnsureFullLocaleLoaded(clientLoader, builtin)
     if MSUF.LocaleAddonLoaded then return true end
     if not MSUF.LocaleFinalized or loadingFullLocale then return false end
     local client = NormalizeLocale(CLIENT_LOCALE)
@@ -413,7 +418,7 @@ function MSUF.EnsureFullLocaleLoaded(clientLoader)
         end
     end
     local refresh = fallbackCallbacks
-    local loaded = MSUF.RegisterLocaleLoader(client, clientLoader, requested ~= client)
+    local loaded = MSUF.RegisterLocaleLoader(client, clientLoader, requested ~= client, builtin)
     if refresh then
         for _, callback in pairs(refresh) do callback(client) end
     end

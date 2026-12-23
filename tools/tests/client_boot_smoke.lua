@@ -36,6 +36,24 @@ for _, name in ipairs((World.Flavors(root))) do known[name] = true end
 Check(known[flavor] == true, "unknown flavor " .. flavor
     .. "; the matrix plus Forever covers: " .. table.concat((World.Flavors(root)), ", "))
 
+-- Exercise both destinations of every built-in pack. A newly added identity
+-- must not erase a Suite translation, and every wording override must survive.
+local function CheckLivePack(lang, loader, full)
+    local staged, live = {}, {}
+    local english = lang == "enUS" or lang == "enGB"
+    for key in pairs(full) do live[key] = "Suite sentinel" end
+    loader(staged, live)
+    for key, value in pairs(full) do
+        if key == value then
+            local valid = (english and staged[key] == nil) or (not english and staged[key] == key)
+            Check(live[key] == "Suite sentinel" and valid,
+                lang .. " misplaced verbatim entry: " .. key)
+        else
+            Check((staged[key] or live[key]) == value, lang .. " lost wording override: " .. key)
+        end
+    end
+end
+
 -- A shifted field in a packed row must fail even when the loader still runs.
 local function CheckRuntimeTranslations(supported)
     local folder = root .. "/MidnightSimpleUnitFrames/Locales/"
@@ -57,12 +75,32 @@ local function CheckRuntimeTranslations(supported)
         setfenv(pack, setmetatable({ _G = { MSUF = {} } }, { __index = _G }))
         pack("MidnightSimpleUnitFrames_Options", options)
         options.clientLocaleLoader(full)
+        CheckLivePack(lang, options.clientLocaleLoader, full)
         for key in pairs(keys) do
             local expected = full[key]
             if (lang == "enUS" or lang == "enGB") and expected == key then expected = nil end
             Check(active[key] == expected, lang .. " runtime translation mismatch for " .. key)
         end
     end
+end
+
+-- External loaders still receive just one table, even with a shared locale.
+local function CheckExternalLoader()
+    local ns = { ExportPublic = function() end }
+    local init = assert(loadfile(root .. "/MidnightSimpleUnitFrames/Locales/MSUF_Localization.lua"))
+    local env = { GetLocale = function() return "deDE" end }
+    env._G = env
+    setfenv(init, setmetatable(env, { __index = _G }))
+    init("MidnightSimpleUnitFrames", ns)
+    ns.FinalizeLocale()
+    local shared = ns.RegisterLocale("deDE")
+    shared.DND = "Nicht stören"
+    Check(ns.RegisterLocaleLoader("deDE", function(...)
+        Check(select("#", ...) == 1, "external locale loader received extra arguments")
+        local entries = ...
+        entries.DND, entries.Search = "DND", "Suchen"
+    end), "external locale loader rejected")
+    Check(shared.DND == "Nicht stören" and shared.Search == "Suchen", "external locale merge changed")
 end
 
 -- An explicitly supplied namespace, even nil, must never borrow a later
@@ -108,10 +146,10 @@ do
         and L["Continue"] ~= "Continue", "missing duration or shared Suite text")
     Check(rawget(L, "Search all settings") == nil, "menu data at login")
     local register, registrations = ns.RegisterLocaleLoader, 0
-    ns.RegisterLocaleLoader = function(locale, loader)
+    ns.RegisterLocaleLoader = function(locale, loader, ...)
         Check(locale == "deDE", "inactive pack reached registration: " .. locale)
         registrations = registrations + 1
-        return register(locale, loader)
+        return register(locale, loader, ...)
     end
     local load, calls = env.C_AddOns.LoadAddOn, 0
     env.C_AddOns.LoadAddOn = function(name)
@@ -252,6 +290,7 @@ Check(#stale == 0, flavor .. ": tools/client-boot-globals.tsv lists " .. #stale
 if flavor == "Mainline" then
     CheckDependencySources()
     CheckRuntimeTranslations(world.core.SUPPORTED_LOCALES)
+    CheckExternalLoader()
     assert(loadfile(root .. "/tools/tests/runtime_media_fixture.lua"))().CheckRegistrations(root)
 end
 
