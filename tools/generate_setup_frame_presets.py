@@ -106,15 +106,17 @@ def generate(suite):
              "local _, MSUF = ...", ""]
     for key, name in choices:
         stem = key[0].upper() + key[1:]
-        names = [stem, stem + "Forever"] if key == "preMidnight" else [stem]
-        for variant in names:
+        variants = [stem, stem + "Forever"] if key == "preMidnight" else [stem]
+        prefix = f"local {stem} = "
+        if len(variants) == 2:
+            prefix += "not MSUF.Client.IsForever and "
+        for variant in variants:
             data = frames(suite, variant, files)
-            lines.append("local " + variant + " = {")
+            lines.append(prefix + "table.concat({")
             lines += [f"    [[{part}]]," for part in textwrap.wrap(data, 132)]
-            lines += ["}", ""]
-        value = f"MSUF.Client.IsForever and {stem}Forever or {stem}" if len(names) == 2 else stem
-        compact = f"table.concat({value})"
-        rows.append(f'        {{ key = "{key}", name = {json.dumps(name)}, compact = {compact} }},')
+            prefix = "}) or "
+        lines += ["})", ""]
+        rows.append(f'        {{ key = "{key}", name = {json.dumps(name)}, compact = {stem} }},')
     lines += ["function MSUF.MSUF2.StandaloneFramePresets()", "    return {", *rows, "    }", "end", ""]
     files["MidnightSimpleUnitFrames_Options/State/MSUF_SetupFramePresets.lua"] = "\n".join(lines).encode()
     return files
