@@ -38,6 +38,49 @@ for _, api in ipairs({ ns.UFPreviewZoomPan, M.GroupPreviewZoomPan }) do
 end
 print("preview_zoom_pan_smoke: Fit and manual lock PASS")
 
+-- Pet's fitted body is centred away from the canvas origin by the measured
+-- footprint. Panning its empty canvas must retain that non-zero base position
+-- when the next preview repaint reapplies the stored pan.
+do
+    local api = ns.UFPreviewZoomPan
+    local surface, box = Surface(1), { _mockScale = 0.25 }
+    local mock = {}
+    function mock:GetPoint() return unpack(self.point) end
+    function mock:ClearAllPoints() self.point = nil end
+    function mock:SetPoint(...) self.point = { ... } end
+    box.canvas, box.mock = surface, mock
+    mock:SetPoint("CENTER", surface, "CENTER", 0, 0)
+    local preview = { Refresh = function(current)
+        -- Manual zoom stops measuring the fitted footprint, so its body base
+        -- offset becomes zero on the real next layout pass.
+        current._mockBaseOffsetX, current._mockBaseOffsetY = 0, 0
+        assert(api.ApplyPan(current), "the refresh did not reapply the Pet canvas pan")
+    end }
+    api.Configure({ Preview = preview })
+    api.SetZoom(box, "fit")
+    assert(box._msuf2KeepFit and box._zoomPanX == 0 and box._zoomPanY == 0, "Pet setup did not enter Fit")
+    local fittedBaseX, fittedBaseY = 37, -19
+    box._mockBaseOffsetX, box._mockBaseOffsetY = fittedBaseX, fittedBaseY
+    mock:SetPoint("CENTER", surface, "CENTER", fittedBaseX, fittedBaseY)
+    assert(api.Start(surface, box, "LeftButton", true))
+    x, y = x + 23, y - 11
+    surface:OnUpdate()
+    api.Stop(surface)
+    local _, _, _, panX, panY = mock:GetPoint()
+    assert(box._mockBaseOffsetX == 0 and box._mockBaseOffsetY == 0
+        and box._zoomPanX == fittedBaseX + 23 and box._zoomPanY == fittedBaseY - 11
+        and panX == fittedBaseX + 23 and panY == fittedBaseY - 11,
+        ("Pet Fit pan lost the non-zero measured base offset: base=%s/%s pan=%s/%s point=%s/%s"):format(
+            tostring(box._mockBaseOffsetX), tostring(box._mockBaseOffsetY), tostring(box._zoomPanX), tostring(box._zoomPanY),
+            tostring(panX), tostring(panY)))
+    local expectedX, expectedY = panX, panY
+    preview.Refresh(box)
+    local _, _, _, refreshedX, refreshedY = mock:GetPoint()
+    assert(refreshedX == expectedX and refreshedY == expectedY,
+        "Pet canvas jumped on the next refresh after a Fit pan")
+end
+print("preview_zoom_pan_smoke: fitted Pet empty-canvas pan survives refresh PASS")
+
 for _, group in ipairs({ false, true }) do
     local api = group and M.GroupPreviewZoomPan or ns.UFPreviewZoomPan
     for _, scale in ipairs({ 1, 0.864, 0.432, 1.296 }) do

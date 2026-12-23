@@ -367,10 +367,23 @@ local function InstallZoomActions(ZoomPan, ctx)
             -- SetPoint offsets are local to the canvas. Convert the physical delta once.
             local scale = self.GetEffectiveScale and self:GetEffectiveScale() or 1
             if scale <= 0 then scale = 1 end
-            local nextX = ZoomPanRound(self[PAN_START_X] + ((mx or 0) - self[PAN_CURSOR_X]) / scale)
-            local nextY = ZoomPanRound(self[PAN_START_Y] + ((my or 0) - self[PAN_CURSOR_Y]) / scale)
+            local deltaX = ((mx or 0) - self[PAN_CURSOR_X]) / scale
+            local deltaY = ((my or 0) - self[PAN_CURSOR_Y]) / scale
+            local nextX = ZoomPanRound(self[PAN_START_X] + deltaX)
+            local nextY = ZoomPanRound(self[PAN_START_Y] + deltaY)
             if (box._zoomPanX or 0) ~= nextX or (box._zoomPanY or 0) ~= nextY then
                 if not box._manualZoom then
+                    -- Fit's measured body offset is part of the visible canvas
+                    -- position. Once panning locks the current scale, layout
+                    -- no longer computes that offset, so carry it into pan.
+                    local baseX = opts.panMode ~= "topLeft" and (tonumber(box._mockBaseOffsetX) or 0) or 0
+                    local baseY = opts.panMode ~= "topLeft" and (tonumber(box._mockBaseOffsetY) or 0) or 0
+                    self[PAN_START_X] = (tonumber(self[PAN_START_X]) or 0) + baseX
+                    self[PAN_START_Y] = (tonumber(self[PAN_START_Y]) or 0) + baseY
+                    box._zoomPanX, box._zoomPanY = self[PAN_START_X], self[PAN_START_Y]
+                    if opts.panMode ~= "topLeft" then box._mockBaseOffsetX, box._mockBaseOffsetY = 0, 0 end
+                    nextX = ZoomPanRound(self[PAN_START_X] + deltaX)
+                    nextY = ZoomPanRound(self[PAN_START_Y] + deltaY)
                     box._manualZoom = ZoomPan.Clamp(box._mockScale or box._mockAutoScale or 1)
                     box._msuf2ZoomLockIsDefault, box._msuf2ZoomLockDefaultDropped = nil, nil
                     ZoomPan.UpdateControls(box)
