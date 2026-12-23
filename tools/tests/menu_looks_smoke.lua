@@ -459,6 +459,30 @@ do
     Check(not next(Diff(before, Profile(), nil, {})), "Current added local overrides to inherited groups")
 end
 
+-- The bar textures a group (frame: one of its members) is compiled to draw.
+local function BarTextures(kind, frame)
+    core.GF.InvalidateCompiledSpecs(kind)
+    local health = core.GF.GetCompiledSpec(kind, frame, frame and "player").health
+    return tostring(health.texture) .. " over " .. tostring(health.backgroundTexture)
+end
+-- Priority frames draw their group's bar textures, after a card on All groups and after the next texture change of the group.
+do
+    local member = { _msufGFPriorityFrame = true }
+    local function CheckMember(when)
+        local drawn, group = BarTextures("party", member), BarTextures("party")
+        Check(drawn == group, when .. " the Priority frames draw " .. drawn .. ", their group " .. group)
+    end
+    Commit(factory)
+    Check(Looks.Apply("blizzard", "groups"), "Blizzard did not apply to the groups")
+    w:RunTimers()
+    CheckMember("After the Blizzard look on All groups")
+    local look = BarTextures("party")
+    M.GroupPage.Set("party", "barTexture", "Flat")
+    w:RunTimers()
+    Check(BarTextures("party") ~= look, "a new Party texture changed nothing")
+    CheckMember("After a new Party texture")
+end
+
 -- The old unified colour must survive edits made between the two picks.
 for _, scope in ipairs({ "units", "groups" }) do
     Commit(factory)

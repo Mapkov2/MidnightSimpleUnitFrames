@@ -299,11 +299,10 @@ local function PinGroups(profile, look, liveProfile)
     local general, live = look.general, liveProfile and liveProfile.general
     local changed = 0
     for root, family in pairs(Rules.roots) do
-        if family == "group" and type(profile[root]) == "table" then
+        -- Priority frames inherit their group's art, never a global value: a pin would be a choice of their own.
+        if family == "group" and root ~= "gf_priority" and type(profile[root]) == "table" then
             changed = changed + Pin(profile[root], general, live)
-            if root ~= "gf_priority" then
-                changed = changed + PinGroupArt(profile[root], general, live, look.bars, liveProfile and liveProfile.bars)
-            end
+            changed = changed + PinGroupArt(profile[root], general, live, look.bars, liveProfile and liveProfile.bars)
         end
     end
     return changed
