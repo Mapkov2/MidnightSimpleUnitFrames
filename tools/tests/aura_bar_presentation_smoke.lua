@@ -767,6 +767,17 @@ assert(savedBuff.showAuraBars and savedBuff.auraBarFill == "LEFT")
 assert(savedBuff.auraBarStyle.fillColorMode == "CUSTOM")
 assert(savedBuff.auraBarStyle.fillColor[1] == 0.25 and savedBuff.auraBarStyle.fillColor[2] == 0.45 and savedBuff.auraBarStyle.fillColor[3] == 0.75)
 
+-- The lane's old bar-only Duration bar is what the group repair turns into Show as Bars: the player's Off has to outlive that
+-- repair, which the click's own apply and every login run.
+savedBuff.showDurationBar, savedBuff.durationBarDisplay = true, "BAR_ONLY"
+GroupControl("layout.show-as-bars").set(false)
+menu.ApplyService.Flush()
+mw:RunTimers()
+groupFrames.RepairGroupDB(db)
+groupFrames.InvalidateCompiledSpecs("party")
+assert(not GroupControl("layout.show-as-bars").get(), "the group's Show as Bars switched itself on again after the player's Off")
+assert(not groupFrames.GetCompiledSpec("party").auras.buffShowAuraBars, "party buffs are still drawn as bars after Show as Bars was switched off")
+
 savedBuff.showAuraBars, savedBuff.showDurationBar = false, false
 db.auras3.shared.animateNewIcons = true
 groupFrames.InvalidateCompiledSpecs("party")

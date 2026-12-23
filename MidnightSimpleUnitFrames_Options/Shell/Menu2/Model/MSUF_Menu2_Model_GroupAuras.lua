@@ -115,7 +115,8 @@ function GP.AuraBarAdapter(scope, lane, changed)
         write = function(key)
             return {
                 source = EnsureLane, accept = CanEdit, after = Apply,
-                convert = key == "showAuraBars" and function(value) return value == true or nil end or nil,
+                -- Off is a stored false: the group repair reads an absent key as an old Duration bar it has to migrate.
+                convert = key == "showAuraBars" and function(value) return value == true end or nil,
                 resolve = function() return "gf_" .. scope .. "." .. base .. key end,
             }
         end,
