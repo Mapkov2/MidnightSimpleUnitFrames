@@ -288,6 +288,21 @@ end
 
 function EM2.SetPopupScale(scale)
     scale = ClampScale(scale)
+    local oldScale = ReadScale()
+    if oldScale > 0 and scale ~= oldScale then
+        local g = General(true)
+        local positions = g and g.editModePopupPos
+        if type(positions) == "table" then
+            local factor = oldScale / scale
+            for _, position in pairs(positions) do
+                if type(position) == "table" then
+                    local left, top = tonumber(position.left), tonumber(position.top)
+                    if left then position.left = left * factor end
+                    if top then position.top = top * factor end
+                end
+            end
+        end
+    end
     WriteScale(scale)
     ApplyScale(scale)
     return scale
@@ -394,6 +409,7 @@ function EM2.AttachPopupScaleGrip(frame, selection)
             if frame._msufEM2CenterOnShow then CenterFrame(frame)
             elseif uiLeft and uiTop then AnchorTopLeftVisual(frame, uiLeft, uiTop)
             else AnchorTopLeft(frame) end
+            if frame._msufEM2SavePosition then frame._msufEM2SavePosition() end
             return
         end
         if button ~= "LeftButton" then return end

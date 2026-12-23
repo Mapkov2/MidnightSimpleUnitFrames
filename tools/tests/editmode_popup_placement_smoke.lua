@@ -67,6 +67,13 @@ local popupName = "MSUF_EM2_UnitPopup"
 local wanted = { left = 145 / 1.2, top = (1440 - 413) / 1.2 }
 local store = { [popupName] = wanted }
 db.general.editModePopupPos, db.general.editModePopupScale = store, 1.2
+local scalePosition = { left = 1200, top = 900 }
+store[popupName], db.general.editModePopupScale = scalePosition, 1
+em.SetPopupScale(0.75)
+assert(scalePosition.left == 1600 and scalePosition.top == 1200, "popup scale did not preserve the saved UIParent position")
+em.SetPopupScale(1)
+assert(scalePosition.left == 1200 and scalePosition.top == 900, "popup scale reset did not restore the saved UIParent position")
+store[popupName], db.general.editModePopupScale = wanted, 1.2
 local player = assert(core.UF.GetFrame("player"))
 assert(em.UnitPopup.Open("player", player))
 local popup = Find(popupName)
