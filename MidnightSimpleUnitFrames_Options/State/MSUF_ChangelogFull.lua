@@ -8,28 +8,34 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "FD7227A7F56D28EF0B96B06F4CBD74B7A812DDEBA2D6FDF0636780750CB60A89",
-    currentVersion = "8.0.0-beta6",
+    sourceSha256 = "667FA51F2ED8C184826D992678636379794583977C1147EEA427EEE5007B45ED",
+    currentVersion = "8.0.0-beta7",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta6",
+    rangeLabel = "7.0.51 -> 8.0.0-beta7",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-beta6	2026-12-22	
+E	8.0.0-beta7	2026-12-23	
 S	Highlights
-L	Keep your frame colors when you cancel. Canceling a color change restores each frame's own color, even when you edited several frames together.
-L	Track casts through UI changes. Active casts keep updating while the interface is hidden. Late spell updates no longer leave the player castbar stuck after an empowered cast.
-L	Keep important auras in view. Custom Priority can now show an active spell farther down your list even when the icon limit is low.
-S	Auras and group frames
-B	Fixed debuffs show the dispel borders and symbols you selected. The reminder preview uses the same spell order as your frames.
-B	Changes to Boss and Arena auras reach every frame in the group. Opening settings preserves individual boss icon sizes.
-B	Shields and incoming heals keep their out-of-range opacity when colors refresh.
-S	Editing and profiles
-B	Typed positions now place timer bars and the detached global cooldown bar where you expect. Clicking the preview without dragging keeps Fit enabled.
-B	Search opens the matching aura list. Gamepad users can open the selected mover directly and return to the menu after answering a prompt.
-B	Switching profiles outside the menu preserves inactive status settings. Turning off MSUF scaling leaves subsequent changes to Blizzard's UI scale in place.
+L	Compare frame settings at a glance. Hover over an individual frame override to compare it with All Frames. Related settings now sit under short section headings.
+L	Find your way back after a search. The editor highlights the selected row and returns to your previous scroll position when you clear the search.
+L	Import large profiles with progress feedback. MSUF processes long pastes in smaller batches. If a profile switch is refused, it restores the previous selection, history and running modules.
+S	Menus and setup
+B	The Dashboard now links to the MSUF homepage at https://msuf.dev/ for shared profiles and login skins. Wago profiles remain available in setup and on the Profiles page.
+B	Try the Modern MSUF theme or keep the original Midnight Blue. The font list now includes five Gilroy weights and ITC Avant Garde Gothic Book.
+B	The menu stays on screen after display or scale changes. Opening it for the first time shows a localized loading message.
+B	Resetting castbar colors leaves unrelated options alone. Health gradients, shading and frame colors now keep their individual settings.
+S	Edit Mode and previews
+B	Moving a scaled group or nudging an aura now records the same position you see on screen. Undo also covers focus interrupt preview adjustments.
+B	Resizing a frame repositions its attached castbar. Changing anchor mode preserves the player castbar position.
+B	Edit Mode popups fit the available space and keep their position when you change their scale. Releasing a preview handle applies the last movement.
+S	Frames, auras and resources
+B	Group frames refresh layout, names and range backgrounds after roster changes. Decimal raid health percentages reuse the current health reading.
+B	Rounded aura borders retry when restrictions lift. Resetting shared aura positions now reaches every boss and arena frame.
+B	Interrupt indicators respond to stance and spell rank changes. Interrupted channels clear their markers, and cast times reserve space for the selected number format.
+B	Detached power text follows its bar. Disabling the class resource bar also hides cost markers, and independent bars update when frame scale changes.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
