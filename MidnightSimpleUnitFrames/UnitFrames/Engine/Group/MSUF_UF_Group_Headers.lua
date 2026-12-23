@@ -1815,6 +1815,8 @@ function GF.SetupPriorityHeader(kind, nameList, count)
   GF.EnsureDB()
   local conf = GF.GetPriorityConf and GF.GetPriorityConf() or {}
   local w, h, spacing, totalW, totalH = PriorityLayoutParts(kind, conf, count)
+  -- Without a screen reference of its own the strip follows the screen the way its group does.
+  if conf.screenPositionMode == nil then conf.screenPositionMode = GF.GetConf(kind).screenPositionMode end
   local anchor = EnsureAnchor("priority", conf, totalW, totalH)
   PositionPriorityAnchor(anchor, conf, totalW, totalH, kind)
 

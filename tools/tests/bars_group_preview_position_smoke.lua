@@ -2,10 +2,15 @@ local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local Test = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
 
 local function Run(preserveRaidGroups)
     local h = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(world)
-        world.env.MAX_BOSS_FRAMES = 5
+        local boot = world.env
+        boot.MAX_BOSS_FRAMES, boot.TotemFrame, boot.C_EncodingUtil = 5, false, codec.New()
+        boot.UnitPowerMax = function() return 100 end
+        boot.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+            { __index = boot.Enum })
     end })
     local mw = Test.Open(root, flavor, { world = h.world, page = "home", clientScriptBindings = true })
     local M, env, core = mw.M, mw.env, mw.core
@@ -179,6 +184,96 @@ local function Run(preserveRaidGroups)
         assert(last.hpBar:GetValue() == hp, "Raid sample lost its health during Undo")
     end)
     state.Exit("test")
+    if preserveRaidGroups then return end
+
+    -- Free Priority Frames keep their part of the screen like the group next to them: through an export string, in Edit
+    -- Mode without a group, and when only the UI scale changes (UIParent is 768 / UI scale units high).
+    local ui, priority = env.UIParent, gf.GetPriorityConf()
+    local function Screen(units)
+        ui:SetSize(units * 16 / 9, units)
+        h:Event("UI_SCALE_CHANGED")
+        h:RunDeferred()
+    end
+    local function At(label, frame, x, y)
+        local cx, cy = frame:GetCenter()
+        local ux, uy = ui:GetCenter()
+        local seenX, seenY = (cx - ux) / ui:GetHeight(), (cy - uy) / ui:GetHeight()
+        assert(x == nil or math.abs(seenX - x) < .003 and math.abs(seenY - y) < .003,
+            ("%s: Priority Frames at %.3f/%.3f of the screen height, not %.3f/%.3f"):format(label, seenX, seenY, x or 0, y or 0))
+        return seenX, seenY
+    end
+    local function Strip()
+        SetRoster(5)
+        return (assert(gf.headers.priority and gf.anchors.priority, "no Priority Frames"))
+    end
+    local function Mover()
+        SetRoster(nil, { "player" })
+        assert(state.Enter("gf_priority"))
+        Settle()
+        return (assert(core.PublicGlobals.MSUF_EM2.Registry.Get("gf_priority").getFrame(), "no Priority Frames mover"))
+    end
+    local Nudge = core.PublicGlobals.MSUF_GF_EM2_NudgePreview
+    Screen(1200)
+    raid.screenPositionMode, raid.screenPositionHeight = nil, nil
+    priority.enabled, priority.anchorMode, priority.offsetX, priority.offsetY = true, "FREE", -400, 300
+    priority.screenPositionMode, priority.screenPositionHeight = nil, nil
+    SetRoster(5)
+    assert(gf.TogglePriorityUnit("raid1"))
+    At("no reference", Strip(), -400 / 1200, 300 / 1200)
+    assert(priority.screenPositionMode == nil, "a strip next to an absolute group became relative")
+    local text = assert(core.PublicGlobals.MSUF_ExportSelectionToString("groupframe"))
+    Screen(768)
+    SetRoster(nil, { "player" })
+    assert(core.PublicGlobals.MSUF_ImportFromString(text))
+    Settle()
+    party, raid, priority = gf.GetConf("party"), gf.GetConf("raid"), gf.GetPriorityConf()
+    -- Passed on before the strip was shown on this screen, its offsets still count in the height of the first string.
+    text = assert(core.PublicGlobals.MSUF_ExportSelectionToString("groupframe"))
+    assert(core.PublicGlobals.MSUF_ImportFromString(text))
+    Settle()
+    party, raid, priority = gf.GetConf("party"), gf.GetConf("raid"), gf.GetPriorityConf()
+    At("import in Edit Mode", Mover(), -400 / 1200, 300 / 1200)
+    assert(Nudge("priority", 12, 0))
+    Settle()
+    At("nudge after the import", Mover(), -400 / 1200 + 12 / 768, 300 / 1200)
+    state.Exit("test")
+    At("import in the raid", Strip(), -400 / 1200 + 12 / 768, 300 / 1200)
+
+    -- Moved off the party's anchor without a live strip, the attached one may still carry the height of the import.
+    SetRoster(nil, { "player", "party1" })
+    assert(gf.anchors.party:GetCenter(), "no Party anchor")
+    priority.anchorMode, priority.screenPositionHeight = "RAID_RIGHT", 1200
+    local x, y = At("attached", Mover())
+    x = x + 12 / 768
+    assert(Nudge("priority", 12, 0) and priority.anchorMode == "FREE")
+    Settle()
+    At("detached", Mover(), x, y)
+    state.Exit("test")
+    At("detached, in the raid", Strip(), x, y)
+
+    -- A strip that has no reference takes over its group's when it is shown.
+    priority.screenPositionMode, priority.screenPositionHeight = nil, nil
+    assert(raid.screenPositionMode == "relativeHeight")
+    At("a strip without a reference", Strip(), x, y)
+    Screen(1200)
+    At("a new UI scale", gf.anchors.priority, x, y)
+    assert(core.PublicGlobals.MSUF_SetCurrentProfileScreenReferenceHeight(1440))
+    x, y = x * 1200 / 1440, y * 1200 / 1440
+    At("a place measured on another screen", gf.anchors.priority, x, y)
+
+    -- Edit Mode shows it, too: placed there without a group, it stays when the UI scale changes before the next raid.
+    priority.screenPositionMode, priority.screenPositionHeight = nil, nil
+    assert(party.screenPositionMode == "relativeHeight")
+    Mover()
+    assert(Nudge("priority", 24, 0))
+    Settle()
+    x = x + 24 / 1200
+    At("placed without a group", Mover(), x, y)
+    state.Exit("test")
+    Screen(768)
+    At("a new UI scale without a group", Mover(), x, y)
+    state.Exit("test")
+    At("a new UI scale before the raid", Strip(), x, y)
 end
 
 Run(true)

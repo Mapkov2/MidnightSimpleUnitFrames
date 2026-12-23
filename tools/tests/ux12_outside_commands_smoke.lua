@@ -86,6 +86,41 @@ for _, height in ipairs({ 1080, 768 }) do
         end
     end
 end
+-- So does "Revert this setting" in the menu's list "Changed from factory defaults", which names no frame nobody moved,
+-- however often the screen changed. The party block has not been laid out since and still counts in the first height.
+local bench = core.ProfileWorkbench
+local function Listed(name)
+    for _, change in ipairs(assert(bench.Changes())) do
+        if table.concat(change.path, ".") == name then return change end
+    end
+end
+for _, height in ipairs({ 1200, 900, 1067 }) do
+    env.UIParent.GetHeight = function() return height end
+    core.UF.Config.Refresh()
+end
+for _, name in ipairs({ "target.offsetX", "target.offsetY", "target.screenPositionHeight", "gf_party.offsetX", "gf_party.offsetY" }) do
+    local change = Listed(name)
+    assert(not change, ("nobody changed %s, but it is listed with %s now and %s from the factory"):format(name,
+        tostring(change and change.effective), tostring(change and change.default)))
+end
+if flavor == "Forever" then
+    local party, getHeight, isSecret = env.MSUF_DB.gf_party, env.UIParent.GetHeight, core.Util.IsSecret
+    local saved = party.screenPositionHeight
+    party.screenPositionHeight = "unknown"
+    assert(bench.Changes() and bench.InspectSetting("gf_party.offsetX"))
+    local restricted = setmetatable({}, { __div = function() error("restricted height") end })
+    env.UIParent.GetHeight = function() return restricted end
+    core.Util.IsSecret = function(value) return value == restricted or (isSecret and isSecret(value)) or false end
+    party.screenPositionHeight = nil
+    assert(bench.Changes() and bench.InspectSetting("gf_party.offsetX"))
+    party.screenPositionHeight, env.UIParent.GetHeight, core.Util.IsSecret = saved, getHeight, isSecret
+end
+local fresh = env.MSUF_DB.target.offsetX
+env.MSUF_DB.target.offsetX = fresh + 133
+assert(bench.Revert(assert(Listed("target.offsetX"), "a moved frame is not listed")))
+core.UF.Config.Refresh()
+assert(math.abs(env.MSUF_DB.target.offsetX - fresh) < 0.01, ("Revert this setting put Target at %g, a new profile has it at %g")
+    :format(env.MSUF_DB.target.offsetX, fresh))
 env.UIParent.GetHeight = screenHeight
 
 env.MSUF_DB.general.showWelcomeMessage = false

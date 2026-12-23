@@ -205,6 +205,23 @@ local function Private(key)
 end
 Fields.IsPrivateKey = Private
 
+-- The offsets of a frame that follows the screen count in units of the screen height they were measured at
+-- (screenPositionHeight), so they are only ever rescaled together. The raid size layouts and the free Player
+-- power bar hold their own points in the same space.
+local SCREEN_PLACE = {}
+for key in ([[offsetX offsetY x y tier10X tier10Y tier20X tier20Y tier25X tier25Y tier40X tier40Y
+    detachedPowerBarOriginX detachedPowerBarOriginY detachedPowerBarOffsetX detachedPowerBarOffsetY]]):gmatch("%S+") do
+    SCREEN_PLACE[key] = true
+end
+Fields.ScreenPlace = SCREEN_PLACE
+function Fields.ScaleScreenPlace(conf, factor)
+    -- A free bar stands at its origin plus its offsets; on the Class Resource they are only a gap.
+    local freeBar = type(conf.detachedPowerBarOriginX) == "number" and conf.detachedPowerBarAnchorToClassPower ~= true
+    for key in pairs(SCREEN_PLACE) do
+        if type(conf[key]) == "number" and (freeBar or not key:find("^detachedPowerBarOffset")) then conf[key] = conf[key] * factor end
+    end
+end
+
 function Fields.Path(path)
     if type(path) ~= "table" or getmetatable(path) ~= nil or #path > 12 or not ROOTS[path[1]]
         or #path < (SCALAR_ROOTS[path[1]] and 1 or 2) then return false end

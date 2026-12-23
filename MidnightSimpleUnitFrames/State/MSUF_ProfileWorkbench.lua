@@ -503,11 +503,15 @@ function W.CommitReview(review)
     if not StageNameplates(nextSnapshot, review.before) then return false, "Profile provider failed." end
     return W.ApplySnapshot(nextSnapshot, review.label)
 end
--- tier25X, petsY, detachedPowerBarOriginX and a frame's own Anchor are places without a word for it. Growth directions
--- and the portrait's zoom center end in X and Y, too, but place nothing.
+-- Settings that only say where something stands, without a word for it: a frame's own Anchor, the points of a detached
+-- portrait, the side and distance of blocks at their frame, and the minimap button. portraitPlacement and
+-- portraitOverlayAlign are not among them, they also choose the look (a portrait that fills the bar).
+local PLACES = { point = true, relativePoint = true, portraitDetachedPoint = true, portraitDetachedTo = true,
+    targetsAttachPoint = true, attachGap = true, playerHPBarGap = true, minimapPos = true }
+-- So do tier25X, petsY and detachedPowerBarOriginX. Growth directions and the portrait's zoom center end in X and Y,
+-- too, but place nothing.
 local function IsPlace(name)
-    return name == "point" or name == "relativePoint"
-        or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
+    return PLACES[name] or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
 end
 function W.Preserve(review, kind, preserve)
     for _, change in ipairs(review.changes) do
