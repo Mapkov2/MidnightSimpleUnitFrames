@@ -28,6 +28,7 @@ local PixelLayoutRegion = ns.Require("MSUF_PixelLayoutRegion", "Castbars/MSUF_Ca
 local EditModeAPI = ns.Require("MSUF_EditModeAPI", "Castbars/MSUF_CastbarGCD.lua")
 local CreateFrame = CreateFrame
 local GetTime = GetTime
+local issecretvalue = issecretvalue
 local IS_FOREVER = ns.Client.IsForever == true
 -- Kernel/MSUF_Scheduler.lua loads first in every TOC: keyed deadlines that
 -- allocate nothing after the first use of a key.
@@ -311,8 +312,8 @@ RegisterDetachedMover = function()
 end
 
 -- Static spell metadata cache (name/icon for instants, skip set)
---- Only spell metadata classifies hard-casts and off-GCD spells. An inactive
---- global window says nothing about the spell that just succeeded.
+--- Only spell metadata classifies off-GCD spells. An inactive global window
+--- says nothing about the spell that just succeeded.
 local spellSkip = {}
 local spellNames = {}
 local spellIcons = {}
@@ -321,7 +322,7 @@ local spellIcons = {}
 local PlainNumber = RequireUtilsFunction("Castbar_PlainNumber")
 
 --- Resolves and caches name/icon for an instant spell. Returns nil for
---- hard-casts (and records them in the skip set).
+--- hard-casts and off-GCD spells (and records the latter in the skip set).
 local function ResolveInstantSpell(spellID)
     local name = spellNames[spellID]
     if name ~= nil then return name, spellIcons[spellID] end
@@ -333,14 +334,10 @@ local function ResolveInstantSpell(spellID)
     local info = getInfo(spellID)
     if not info then return nil end
 
-    -- Static spell data; plain on 12.1. An unreadable castTime is not cached:
-    -- do not show, do not poison the skip set.
+    -- Plain on 12.1. The cast time is the current one, never a verdict on the
+    -- spell: a proc makes the next cast of it an instant.
     local castTime = PlainNumber(info.castTime)
-    if castTime == nil then return nil end
-    if castTime > 0 then
-        spellSkip[spellID] = true
-        return nil
-    end
+    if castTime == nil or castTime > 0 then return nil end
 
     -- The second scalar describes this spell's own start-recovery (GCD),
     -- independently of any window another spell left running. Missing/secret
@@ -600,6 +597,8 @@ end
 -- Driver: UNIT_SPELLCAST_SUCCEEDED -> GCD bar
 local driver = MSUF.Lifecycle.OwnSystemFrame("unitframes", PixelLayoutRegion(CreateFrame("Frame", "MSUF_GCDBarDriver")))
 local succeededRegistered = false
+--- The last cast that began with a cast time: its SUCCEEDED is no instant.
+local startedCastGUID = false
 
 local function SyncRegistration()
     RefreshDetached(true)
@@ -624,13 +623,20 @@ local function SyncRegistration()
     if want == succeededRegistered then return end
     succeededRegistered = want
     if want then
+        driver:RegisterUnitEvent("UNIT_SPELLCAST_START", "player", "vehicle")
         driver:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "vehicle")
     else
+        driver:UnregisterEvent("UNIT_SPELLCAST_START")
         driver:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED")
     end
 end
 
-local function OnSucceeded(spellID)
+local function OnSucceeded(spellID, castGUID)
+    spellID = PlainNumber(spellID)
+    if not spellID or spellSkip[spellID] then return end
+    -- A payload is secret as a whole: with a plain spellID the castGUID is plain too.
+    if castGUID == startedCastGUID then return end
+
     local general = GeneralDB()
     -- Guard against stale registration after a profile switch: read the live
     -- setting and self-heal the event registration.
@@ -638,9 +644,6 @@ local function OnSucceeded(spellID)
         SyncRegistration()
         return
     end
-
-    spellID = PlainNumber(spellID)
-    if not spellID or spellSkip[spellID] then return end
 
     local detached = DetachedWantedFromGeneral(general)
     if detached and (detachedPreview or not DetachedVisible(general)) then return end
@@ -677,7 +680,7 @@ local function OnSucceeded(spellID)
     StartGCDBar(frame, spellName, iconID, durationObj, general)
 end
 
-driver:SetScript("OnEvent", function(_, event, _, _, spellID)
+driver:SetScript("OnEvent", function(_, event, _, castGUID, spellID)
     if event == "PLAYER_ENTERING_WORLD" then
         Config.Refresh()
         SyncRegistration()
@@ -687,10 +690,14 @@ driver:SetScript("OnEvent", function(_, event, _, _, spellID)
         RefreshDetached()
         return
     end
-    OnSucceeded(spellID)
+    if event == "UNIT_SPELLCAST_START" then
+        startedCastGUID = not issecretvalue(castGUID) and castGUID or false
+        return
+    end
+    OnSucceeded(spellID, castGUID)
 end)
 --- Kept registered permanently: fires once per loading screen and re-syncs the
---- SUCCEEDED registration after login-time profile binding.
+--- cast event registration after login-time profile binding.
 driver:RegisterEvent("PLAYER_ENTERING_WORLD")
 
 -- Public API (menu + castbar apply pipeline)

@@ -28,7 +28,7 @@ end
 local function New()
     local w = { base = { [100] = 1500, [200] = 0, [300] = 1500 }, starts = 0, durationReads = 0, infoReads = 0, baseReads = 0 }
     local duration = {}
-    local env = setmetatable({ GCD_SPELL_ID = 61304, spellSkip = {}, spellNames = {}, spellIcons = {},
+    local env = setmetatable({ GCD_SPELL_ID = 61304, spellSkip = {}, spellNames = {}, spellIcons = {}, startedCastGUID = false,
         Frames = { player = {} }, Bridge = { IsCastbarEnabledForUnit = function() return true end },
         Manager = {}, general = { showGCDBar = true } }, { __index = _G })
     env.GeneralDB = function() return env.general end
@@ -315,5 +315,58 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
             assert(#world.errors == 0, table.concat(world.errors, "\n"))
         end
     end
+end
+-- A cast time belongs to the cast, not to the spell: after a normal cast a proc makes the same spell an instant, and the
+-- other way round. Every event reaches every frame that registered it; both end orders of a cast are allowed.
+for _, flavor in ipairs({ "Mainline", "Forever", "Mists", "TBC", "Vanilla" }) do
+    local PYROBLAST = 11366
+    local world = World.New(root, { flavor = flavor, setup = function(env, fixture)
+        fixture.widgets.Methods.GetNumPoints = fixture.widgets.Methods.GetNumPoints or function() return 0 end
+        env.GetSpellBaseCooldown = function() return 0, 1500 end
+    end })
+    world.core.Require("MSUF_EnsureDB", "GCD attribution test")(true)
+    world.env.MSUF_DB.gameplay.enablePlayerTotems = false
+    local g = world.env.MSUF_DB.general
+    g.showGCDBar, g.gcdBarDetached = true, true
+    world.core.Require("MSUF_Castbars_OnSettingsChanged", "GCD attribution test")()
+    world:Advance(.5)
+    for index = #world.errors, 1, -1 do world.errors[index] = nil end
+    world.secretCasts, world.secretCooldowns = false, false -- the player's own casts are readable
+    local casts = 0
+    local function Send(event, bar)
+        event = "UNIT_SPELLCAST_" .. event
+        local frames = world.widgets.frames
+        for index = 1, #frames do
+            local frame = frames[index]
+            if rawget(frame, "events") and frame.events[event] and frame.scripts.OnEvent then
+                world:Fire(frame, event, "player", "Cast-" .. casts, PYROBLAST, bar)
+            end
+        end
+    end
+    local function BarAfter(seconds, ending) -- seconds 0: an instant, which has no START
+        casts = casts + 1
+        world.castTimes[PYROBLAST] = seconds * 1000
+        world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+        if seconds > 0 then
+            world:StartCast("player", "Pyroblast", seconds, casts, { spellID = PYROBLAST, guid = "Cast-" .. casts })
+            Send("START", casts)
+            world:Advance(ending:find("INTERRUPTED", 1, true) and seconds / 2 or seconds)
+            world.casting.player = nil
+        end
+        for event in ending:gmatch("%a+") do Send(event, seconds > 0 and casts or nil) end
+        world:Advance(.1)
+        local bar = world.core.Castbars.Frames.Get("gcd")
+        local running = bar ~= nil and bar._msufGCDActive == true and bar:IsShown() and bar:GetAlpha() > 0
+        world:Advance(3)
+        return running
+    end
+    for _, ending in ipairs({ "SUCCEEDED,STOP", "STOP,SUCCEEDED", "INTERRUPTED,STOP" }) do
+        assert(not BarAfter(2.5, ending), flavor .. ": a normal cast showed the GCD bar of an instant (" .. ending .. ")")
+        assert(BarAfter(0, "SUCCEEDED"),
+            flavor .. ": no GCD bar for an instant proc of a spell that was cast normally before (" .. ending .. ")")
+        assert(not BarAfter(1.2, ending),
+            flavor .. ": a normal cast shorter than its GCD showed the GCD bar of an instant (" .. ending .. ")")
+    end
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
 end
 print("castbar_gcd_spell_attribution: PASS")

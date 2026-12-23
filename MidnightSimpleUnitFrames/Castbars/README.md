@@ -210,7 +210,10 @@ names as compatibility aliases.
  excludes it. Missing or secret GCD metadata may start an idle GCD bar only;
  it never replaces a running bar's attribution. Such spells cache no name,
  icon or skip verdict and remain retryable. The resolved name and icon pass
- directly to the display. An inactive global window never adds a skip entry.
+ directly to the display. An inactive global window never adds a skip entry,
+ and neither does a cast time: a proc makes the same spell an instant. The
+ castGUID of the last UNIT_SPELLCAST_START tells which SUCCEEDED ends a cast
+ with a cast time.
 
  12.1 rebuild of the 5.x GCD bar. Everything time-driven runs C-side:
  UNIT_SPELLCAST_SUCCEEDED (player/vehicle only) resolves the active global
@@ -228,7 +231,7 @@ names as compatibility aliases.
  Unlike 5.x this is haste-correct: the duration object describes the real
  scaled GCD, so no base-GCD approximation and no GetHaste() taint hazard.
 
- The event is unregistered while the feature is disabled - true zero cost.
+ Both events are unregistered while the feature is disabled - true zero cost.
 
  DB keys (Config.Source().general, seeded in State/MSUF_Defaults.lua):
    showGCDBar       - master toggle
