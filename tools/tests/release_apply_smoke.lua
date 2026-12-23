@@ -130,6 +130,57 @@ if arg[3] == "edit" then
             assert(ns.History.GetHistoryState().activeSurfaces == surfaceCount, "lock leaked a history surface")
         end)
     end
+    Case("edit:popups", function()
+        -- The menu stays usable beside an open popup: the popup's next step changes its own number, not what the menu set.
+        assert(ns.Require("MSUF_SetMSUFEditModeDirect", "release edit")(true, "target"), "unlock refused")
+        h:RunDeferred()
+        local target, general, party, wrong = env.MSUF_DB.target, env.MSUF_DB.general, GF.GetConf("party"), {}
+        -- Values gives the number the "+" of box raises by one, then the numbers that stay as they are.
+        local function Step(popup, box, menuChange, Values)
+            em.Popups.Open(popup)
+            menuChange()
+            h:RunDeferred()
+            local want = { Values() }
+            want[1] = want[1] + 1
+            local plus = assert(em.QuickPopup.ShownResetPopup(), popup .. " has no popup")[box]._msufPlus
+            plus:GetScript("OnClick")(plus)
+            h:RunDeferred()
+            for i, value in ipairs({ Values() }) do
+                if value ~= want[i] then
+                    wrong[#wrong + 1] = ("%s, + of %s: number %d is %s, not %s"):format(popup, box, i, tostring(value), tostring(want[i]))
+                end
+            end
+        end
+        Step("target", "yBox", function() M.UnitFrameSize.Write({ key = "target" }, "w", target.width + 60) end,
+            function() return target.offsetY, target.width, target.offsetX end)
+        Step("target", "yBox", function() M.SetUnitValue("target", "offsetY", target.offsetY + 70) end,
+            function() return target.offsetY, target.height end)
+        Step("target", "wBox", function() M.SetUnitValue("target", "offsetY", target.offsetY - 50) end,
+            function() return target.width, target.offsetY end)
+        M.SetUnitValue("target", "powerBarDetached", true)
+        h:RunDeferred()
+        Step("target", "yBox", function() M.SetUnitValue("target", "detachedPowerBarHeight", 17) end,
+            function() return target.offsetY, target.detachedPowerBarHeight end)
+        Step("power_target", "hBox", function() M.SetUnitValue("target", "detachedPowerBarOffsetY", -33) end,
+            function() return target.detachedPowerBarHeight, target.detachedPowerBarOffsetY end)
+        M.SetUnitValue("target", "powerBarDetached", false)
+        h:RunDeferred()
+        Step("castbar_target", "wBox", function() M.SetUnitValue("target", "offsetY", target.offsetY + 40) end,
+            function() return general.castbarTargetBarWidth, general.castbarTargetOffsetY end)
+        Step("gf_party", "hBox", function()
+            party.width = party.width + 50
+            M.ApplyService.RequestGroup("gf_party", "layout", "release edit")
+        end, function() return party.height, party.width end)
+        local Auras = ns.MSUF_Auras3.MenuModel
+        local function Aura(key) return Auras.ReadNumber("target", "buffGroup" .. key, 0, -4000, 4000) end
+        ns.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+        Step("aura_target", "yBox", function()
+            Auras.WriteNumber("target", "buffGroupIconSize", 40, 1, 128)
+            M.AuraControls.ApplyUnit(nil, "target", "AURAS3_UNIT_SIZE")
+        end, function() return Aura("OffsetY"), Aura("IconSize"), Aura("OffsetX") end)
+        em.Popups.CloseAll()
+        assert(#wrong == 0, table.concat(wrong, "\n"))
+    end)
     Case("edit:boxes", function()
         -- A box catches the mouse and carries the gold outline. It follows its frame when the menu beside Edit Mode,
         -- MSUF's frame scale, the UI scale or the window size changes that frame.
