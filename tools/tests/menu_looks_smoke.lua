@@ -853,7 +853,14 @@ local function CheckStack(ui, scope, names, hps)
     ui.preview.Refresh()
     local cell = Check(ui.preview.cells[scope], ui.kind .. ": the preview has no " .. scope)
     local first = cell.pictures[1]
+    local size, measured = M.FramePicture.Size, 0
+    M.FramePicture.Size = function(key, ...)
+        if key == scope then measured = measured + 1 end
+        return size(key, ...)
+    end
     ui.preview.Refresh()
+    M.FramePicture.Size = size
+    Check(measured == 1, ui.kind .. ": measured " .. scope .. " " .. measured .. " times for one stack")
     Check(cell.pictures[1] == first, ui.kind .. ": a repaint made new " .. scope .. " pictures")
     local seen = {}
     for index, name in ipairs(names) do

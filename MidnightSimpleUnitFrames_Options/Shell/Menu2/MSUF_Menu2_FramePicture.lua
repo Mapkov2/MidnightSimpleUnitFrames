@@ -274,7 +274,7 @@ end
 
 --- Paints scope as db draws it (nil: the active profile). Without scale the frame fits its box and is never enlarged.
 --- sample (optional): who the frame shows (name, hp, class, ...); nil shows the scope's own sample.
-function Picture:Paint(scope, db, scale, sample)
+function Picture:Paint(scope, db, scale, sample, offsetY)
     HealGetConf()
     HealDB()
     self.scope, self.db, self.scale, self.sample = scope, db, scale, sample
@@ -289,7 +289,11 @@ function Picture:Paint(scope, db, scale, sample)
         return false
     end
     UseDB(db)
-    local width, height, frameH, spec = FramePicture.Size(scope, db)
+    local width, height, frameH, spec
+    if not scale or not offsetY then
+        width, height, frameH, spec = FramePicture.Size(scope, db)
+        offsetY = (height - frameH) / 2
+    end
     local left, right, top, bottom, pad
     if scale then
         self.body:SetScale(math.max(0.05, scale))
@@ -308,7 +312,7 @@ function Picture:Paint(scope, db, scale, sample)
     scene.want = true
     scene:Show()
     local frame = scene:Frame()
-    local x, y = 0, (height - frameH) / 2
+    local x, y = 0, offsetY
     if not scale then x, y = FitPicture(self, frame, width, frameH, left, right, top, bottom, pad) end
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", self.body, "CENTER", x, y)

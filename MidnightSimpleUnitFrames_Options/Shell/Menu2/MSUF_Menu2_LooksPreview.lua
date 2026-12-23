@@ -100,15 +100,19 @@ LooksPreview.DrawnTop = DrawnTop
 
 -- Paints the cell's stack (one picture per member, kept for the next paint); returns the stack's height. Each picture
 -- gets room for what it draws above the frame and below the castbar.
-local function PaintStack(cell, paint, members, width, height, on, above, below)
+local function PaintStack(cell, paint, members, width, height, frameH, on, above, below)
     local pictures = cell.pictures
+    local offsetY = (height - frameH) / 2
+    local resize = cell.memberW ~= width or cell.memberH ~= height
+    cell.memberW, cell.memberH = width, height
     for index, member in ipairs(members) do
         local picture = pictures[index] or M.FramePicture.Create(cell, 1, 1)
         pictures[index] = picture
-        picture:SetSize(width, height)
-        picture:ClearAllPoints()
-        picture:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0)
-        picture:Paint(paint, nil, 1, member or nil)
+        if resize or not picture.stackY then picture:SetSize(width, height) end
+        -- Only the first picture is measured, relative to its own top. Keep
+        -- existing anchors while painting and position each member once.
+        if index == 1 and not picture.stackY then picture:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0) end
+        picture:Paint(paint, nil, 1, member or nil, offsetY)
         picture:SetMuted(not on)
         picture:Show()
     end
@@ -119,8 +123,13 @@ local function PaintStack(cell, paint, members, width, height, on, above, below)
     local span = over + height + below
     cell.over = over
     for index = 1, #members do
-        pictures[index]:ClearAllPoints()
-        pictures[index]:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, -(TAG_H + 4 + over + (index - 1) * (span + MEMBER_GAP)))
+        local picture = pictures[index]
+        local y = -(TAG_H + 4 + over + (index - 1) * (span + MEMBER_GAP))
+        if picture.stackY ~= y then
+            picture:ClearAllPoints()
+            picture:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, y)
+            picture.stackY = y
+        end
     end
     return #members * span + (#members - 1) * MEMBER_GAP
 end
@@ -135,13 +144,14 @@ local function PaintCells(view)
             local width, height, frameH, spec = M.FramePicture.Size(scope)
             local cell = view.cells[scope]
             -- A unit frame that is off has no place among all frames (only active frames show, as in the picture).
-            if width and M.SupportsFrameScope(scope) and (view.kind ~= "units" or IsOn(scope)) then
+            local supported = width and M.SupportsFrameScope(scope)
+            local on = supported and IsOn(scope)
+            if supported and (view.kind ~= "units" or on) then
                 local reachL, reachR, above, bottom = M.FramePicture.PortraitOutside(spec, frameH)
                 local below = math.max(0, bottom - (height - frameH))
                 cell = cell or NewCell(view, scope)
                 view.cells[scope] = cell
-                local on = IsOn(scope)
-                local stackH = PaintStack(cell, scope, Members(view.kind, scope), width, height, on, above, below)
+                local stackH = PaintStack(cell, scope, Members(view.kind, scope), width, height, frameH, on, above, below)
                 cell.off:SetShown(not on)
                 local cellW = math.max(width, 80)
                 cell:SetSize(cellW, stackH + TAG_H + 4)
