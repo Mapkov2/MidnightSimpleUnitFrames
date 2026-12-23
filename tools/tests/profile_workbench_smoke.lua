@@ -31,6 +31,10 @@ do
                 providers = { test = { nested = { [false] = true } } } } }
     end
     local newer, older = MakePoint(2, 234, -1 / math.huge, true), MakePoint(1, 123, 0, false)
+    newer.snapshot.core.keyed = { [-1 / math.huge] = false }
+    older.snapshot.core.keyed = { [0] = false }
+    newer.snapshot.core.mixed = { [10] = false, ["10"] = 1, [true] = "one", ["true"] = 2 }
+    older.snapshot.core.mixed = { ["true"] = 2, [true] = "one", ["10"] = 1, [10] = false }
     meta.points[1], meta.points[2] = newer, older
     global.profileWorkbench = meta
     local originalText = H.Literal(meta)
@@ -42,6 +46,7 @@ do
     assert(newer.snapshot.core.player ~= older.snapshot.core.player, "differing settings were shared")
     assert(newer.snapshot.core.zeros == older.snapshot.core.zeros, "zeros with matching signs did not share storage")
     assert(newer.snapshot.core.signed ~= older.snapshot.core.signed, "signed zero was merged")
+    assert(newer.snapshot.core.keyed ~= older.snapshot.core.keyed, "signed zero key was merged")
     assert(newer.snapshot.core.unknown ~= older.snapshot.core.unknown, "missing and explicit values were merged")
     assert(H.Literal(meta) == originalText, "saved restore points changed during compaction")
     local reload = assert(loadstring("return " .. H.Literal(meta)))()
@@ -58,7 +63,78 @@ do
     assert(published[2].snapshot.core.layout[0] == false, "mutating a published point changed another version")
     compact()
     assert(published[2].snapshot.core.layout[0] == false, "compaction touched a published point")
+
+    -- Different profiles and intervening versions may omit whole branches.
+    local first, middle, last = MakePoint(5, 123, 0), MakePoint(4, 321, 0), MakePoint(3, 123, 0)
+    first.snapshot.core.player.stateIconsTestMode = true
+    last.snapshot.core.player.stateIconsTestMode = true
+    first.snapshot.providers.test = { width = 123, stateIconsTestMode = true }
+    last.snapshot.providers.test = { width = 123, stateIconsTestMode = true }
+    middle.snapshot.providers = nil
+    first.snapshot.core.unknown.foo = false
+    local other = "Workbench alternate"
+    local profiles = mw.env.MSUF_GlobalDB.profiles
+    local previous = profiles[other]
+    profiles[other], last.profile = {}, other
+    meta.points = { first, middle, last, older }
+    local before = H.Literal(meta)
+    compact()
+    compact()
+    assert(H.Literal(meta) == before, "sharing across versions changed a saved value")
+    assert(first.snapshot.core.player == last.snapshot.core.player, "a repeated setting was kept twice")
+    assert(first.snapshot.providers == last.snapshot.providers, "a missing version blocked provider sharing")
+    assert(first.snapshot.core.unknown ~= last.snapshot.core.unknown, "false and missing were merged")
+    assert(first.snapshot.core.layout ~= older.snapshot.core.layout, "a published version became a donor")
+    assert(W.Points(true)[1].id == first.id and first.snapshot.core.player.stateIconsTestMode == false)
+    assert(first.snapshot.providers.test.stateIconsTestMode, "status cleanup changed a separate provider")
+    local current = W.Points()[1]
+    current.snapshot.providers.test.stateIconsTestMode = false
+    current.snapshot.core.player.width = 77
+    compact()
+    assert(last.snapshot.providers.test.stateIconsTestMode and last.snapshot.core.player.width == 123,
+        "publishing one profile exposed a private version from another")
+    profiles[other] = previous
     global.profileWorkbench = original
+end
+
+-- Older stores can have malformed points. Compare only bounded plain trees,
+-- including when the intervening record contains a secret at the same path.
+do
+    local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+    local env = mw.env
+    local oldType, oldNumber, oldString, oldIsSecret = env.type, env.tonumber, env.tostring, env.issecretvalue
+    setfenv(Secrets.Install, { _G = env })
+    Secrets.Install()
+    local secret, key = Secrets.New("number"), Secrets.New("string")
+    assert(env.type(secret) == "number" and mw.core.Util.IsSecret(secret), "strict secret fixture is not installed")
+    local global = mw.env.MSUF_GlobalDB.global
+    local original = global.profileWorkbench
+    local function Point(child)
+        return { snapshot = { core = { branch = child } } }
+    end
+    local a, b = Point({ flag = false }), Point({ flag = false })
+    local middle = Point(secret)
+    local invalid = setmetatable({}, { __index = function() error("read through metatable") end })
+    local points = { a, { snapshot = secret }, middle, { snapshot = {} }, Point(invalid), b, Secrets.New("table") }
+    global.profileWorkbench = { version = 1, points = points }
+    local stop = Secrets.Watch(debug.getinfo(W.CompactStoredPoints, "S").source:sub(2), { strict = true })
+    W.CompactStoredPoints()
+    for _, bad in ipairs({ { value = secret }, { [key] = false }, invalid }) do
+        local budget = { remaining = 20 }
+        assert(not W.ShareTable(bad, { value = false }, 0, budget))
+        assert(not W.ShareTable({ value = false }, bad, 0, budget))
+    end
+    local violations = stop()
+    env.type, env.tonumber, env.tostring, env.issecretvalue = oldType, oldNumber, oldString, oldIsSecret
+    global.profileWorkbench = original
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(a.snapshot == b.snapshot and Secrets.IsSecret(middle.snapshot.core.branch), "malformed point changed another version")
+    local left, right = {}, {}
+    left.self, right.self = left, right
+    local budget = { remaining = 100 }
+    assert(not W.ShareTable(left, right, 0, budget) and budget.remaining == 68, "snapshot depth limit lost")
+    budget.remaining = 1
+    assert(not W.ShareTable({ 1, 2 }, { 1, 2 }, 0, budget) and budget.remaining == 0, "snapshot field limit lost")
 end
 
 do
@@ -78,6 +154,10 @@ assert(W.Checkpoint("Changed width"))
 local savedPoints = mw.env.MSUF_GlobalDB.global.profileWorkbench.points
 assert(savedPoints[1].snapshot.core.target == savedPoints[2].snapshot.core.target,
     "new checkpoints keep identical subtrees shared")
+db.player.width = width
+assert(W.Checkpoint("Original width"))
+assert(savedPoints[1].snapshot.core.player == savedPoints[3].snapshot.core.player, "a reverted edit duplicated the original")
+db.player.width = width + 10
 assert(W.Restore(pointID))
 assert(db.player.width == width, "restore keeps the live table and restores its value")
 local after = assert(W.Snapshot())
@@ -153,10 +233,12 @@ do
     local width = db.player.width
     local saved, id = W.Checkpoint("Shared version")
     assert(saved)
+    local storedProvider = savedPoints[1].snapshot.providers.test
     external = { color = 3 }
     assert(S.Flush() and member.color == 3, "a shared provider edit did not sync")
     db.player.width = width + 5
     assert(W.Restore(id) and external.color == 1 and db.player.width == width, "the synced profile was not restored")
+    assert(external ~= storedProvider, "provider restore exposed the saved version for writing")
     assert(member.color == 3, "a restored version overwrote the shared provider settings of a sync member")
     assert(Member() == width + 5, "an edit made before the restore did not reach the sync member")
     external = { color = 4 }

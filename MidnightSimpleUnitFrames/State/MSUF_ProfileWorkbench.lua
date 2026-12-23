@@ -23,47 +23,65 @@ local function Stored()
     end
 end
 
--- Share exact subtrees at the same position in two saved snapshots.
--- A field that differs is still independent, including a missing key.
-local function ShareTable(current, previous, depth, budget)
+-- Only share at the same path. Status cleanup writes to the unit roots,
+-- and a writable copy must keep equal fields at different paths independent.
+-- An intervening version can rule out a subtree already compared on both sides.
+local function ShareTable(current, previous, depth, budget, between)
     if depth >= MAX_SNAPSHOT_DEPTH or not PlainTable(current) or not PlainTable(previous) then return false end
     if current == previous then return true end
-    local equal, fields = true, 0
+    if PlainTable(between) then
+        if current == between or previous == between then return false end
+    else
+        between = nil
+    end
+    local equal, fields, checkOrder = true, 0
     for key, value in pairs(current) do
-        if budget.remaining == 0 then return false end
+        if budget.remaining <= 0 then return false end
         budget.remaining = budget.remaining - 1
-        fields = fields + 1
-        local keyType = type(key)
-        if IsSecret(key) or (keyType ~= "string" and keyType ~= "number" and keyType ~= "boolean") then return false end
-        local older = previous[key]
+        if IsSecret(key) then return false end
         local kind = type(value)
-        if kind ~= type(older) then
-            equal = false
-        elseif kind == "table" then
-            if ShareTable(value, older, depth + 1, budget) then
-                current[key] = older
-                budget.shared = true
-            else
+        -- After a mismatch only descendants can still save space.
+        if equal or kind == "table" then
+            local keyType = type(key)
+            if keyType ~= "string" and keyType ~= "number" and keyType ~= "boolean" then return false end
+            if keyType ~= "string" then checkOrder = true end
+            fields = fields + 1
+            local older = previous[key]
+            if kind == "table" then
+                if ShareTable(value, older, depth + 1, budget, between and between[key]) then
+                    current[key] = older
+                    budget.shared = true
+                else
+                    equal = false
+                end
+            elseif kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
+                equal = false
+            elseif IsSecret(value) or IsSecret(older) or value ~= older
+                or (value == 0 and string.format("%g", value) ~= string.format("%g", older)) then
                 equal = false
             end
-        elseif kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
-            equal = false
-        elseif IsSecret(value) or IsSecret(older) or value ~= older
-            or (kind == "number" and value == 0 and string.format("%g", value) ~= string.format("%g", older)) then
-            equal = false
         end
     end
     if not equal then return false end
-    for _ in pairs(previous) do
+    -- Different keys can sort under the same text (1 and "1"). Preserve
+    -- their iteration order and the actual sign of a numeric zero key.
+    local cursor
+    for key in pairs(previous) do
         fields = fields - 1
         if fields < 0 then return false end
+        if checkOrder then
+            cursor = next(current, cursor)
+            if IsSecret(key) or IsSecret(cursor) or key ~= cursor
+                or (key == 0 and string.format("%g", key) ~= string.format("%g", cursor)) then return false end
+        end
     end
     return fields == 0
 end
+W.ShareTable = ShareTable
 
-local function SharePoint(point, previous, budget)
+local function SharePoint(point, previous, budget, between)
     budget.shared = false
-    if ShareTable(point.snapshot, previous.snapshot, 0, budget) then
+    if ShareTable(point.snapshot, previous.snapshot, 0, budget, between and between.snapshot) then
         point.snapshot = previous.snapshot
         budget.shared = true
     end
@@ -78,16 +96,20 @@ function W.CompactStoredPoints()
     local saved = Stored()
     if not saved then return end
     local points = saved.points
+    if #points < 2 then return end
     -- Current snapshots already have an 8 MiB budget. Bound the work here
     -- as well because older SavedVariables may contain malformed points.
-    local budget = { remaining = MAX_SNAPSHOT_FIELDS }
-    local previous
+    local budget, private = { remaining = MAX_SNAPSHOT_FIELDS }, {}
     for i = math.min(#points, MAX_POINTS), 1, -1 do
-        if budget.remaining == 0 then break end
         local point = points[i]
-        if PrivatePoint(point) then
-            if previous then SharePoint(point, previous, budget) end
-            previous = point
+        if PrivatePoint(point) then private[#private + 1] = point end
+    end
+    -- Complete adjacent comparisons first. Spend only the remaining field
+    -- budget on settings that reverted after one or more intervening edits.
+    for gap = 1, #private - 1 do
+        for i = gap + 1, #private do
+            if budget.remaining == 0 then return end
+            SharePoint(private[i], private[i - gap], budget, gap > 1 and private[i - 1])
         end
     end
 end
@@ -230,10 +252,12 @@ function W.Checkpoint(label, automatic)
     end
     local point = { id = saved.serial, profile = ProfileName(), label = label,
         automatic = automatic == true, snapshot = snapshot, bytes = bytes, time = GetServerTime() }
+    local budget, between = { remaining = MAX_SNAPSHOT_FIELDS }
     for _, previous in ipairs(saved.points) do
         if PrivatePoint(previous) then
-            SharePoint(point, previous, { remaining = MAX_SNAPSHOT_FIELDS })
-            break
+            SharePoint(point, previous, budget, between)
+            if budget.remaining == 0 or point.snapshot == previous.snapshot then break end
+            between = previous
         end
     end
     table.insert(saved.points, 1, point)
