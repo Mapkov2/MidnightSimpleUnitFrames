@@ -306,7 +306,12 @@ function Build.Unit(ctx, b)
         return Schema.Build(ctx, section, rows, UnitColorRows)
     end
     NPCColors(unit, COLOR_DATA.NPC_ROWS, 1, 0, -10, 36)
-    local petColor = UnitRow(unit, { "color", "pet", { 0, 0.8, 0 }, { "Pet Frame Color" }, position = { rightX, -10 - down },
+    -- Any saved pet color replaces the reaction color of the pet's health bar, so the default is none.
+    local petDefault = { 0, 0.8, 0, reset = function()
+        ClearRGB(G(), "petFrameColor")
+        ApplyUnitframeColorWithReload()
+    end }
+    local petColor = UnitRow(unit, { "color", "pet", petDefault, { "Pet Frame Color" }, position = { rightX, -10 - down },
         apiGet = "GetPetFrameColor", apiSet = "SetPetFrameColor", path = "api.SetPetFrameColor" })
     local function RefreshPetColorControl() SetControlEnabled(petColor, G().petFrameUsePlayerClassColor ~= true) end
     local petPlayerClass = UnitRow(unit, { "flowToggle", "petPlayerClass", false, { "Use player's class color for Pet Frame" }, { rightX, -54 - down },

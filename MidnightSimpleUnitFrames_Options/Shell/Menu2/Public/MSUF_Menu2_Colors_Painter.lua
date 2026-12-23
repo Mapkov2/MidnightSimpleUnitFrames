@@ -345,6 +345,9 @@ local function AddOutline(add, frame, group, prefix)
     if pieces then for i = 1, #pieces do Piece(pieces[i]) end end
 end
 
+-- Named like the rows of TextureLayerColorRows: only the later slots carry translated text.
+local function LayerColorName(key, suffix) return suffix == "" and key or Tr(key) .. suffix end
+
 local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
     local function FillAnchor(bar)
         if bar and bar.GetStatusBarTexture then return bar:GetStatusBarTexture() or bar end
@@ -408,8 +411,8 @@ local function ResolveCategoryAnchors(unitBoxes, groupBox, categoryKey, result)
                     local layer = mock.texLayers and mock.texLayers[slot]
                     if layer and layer:IsVisible() then
                         local suffix = slot == 1 and "" or " " .. slot
-                        local color = Tr("Texture layer color") .. suffix
-                        Add(layer, "colors_texture_layer", LabelFor(color), 35, color, nil, suffix)
+                        local color = LayerColorName("Texture layer color", suffix)
+                        Add(layer, "colors_texture_layer", LabelFor(Tr(color)), 35, color, nil, suffix)
                     end
                 end
                 Add(mock.powerBG or mock.power, "colors_power", LabelFor("Power Bar Colors"), 20, "Color")
@@ -476,7 +479,7 @@ local function ColorDetail(spec, x, y, l, b, r, t)
                 return distance <= .3 and edges[key] and edges[key]:IsVisible()
             end
             if End("right", 1-u) or End("left", u) or End("up", 1-v) or End("down", v) then
-                color = Tr("Texture layer gradient end") .. spec.suffix
+                color = LayerColorName("Texture layer gradient end", spec.suffix)
             end
         end
     elseif section == "colors_portrait" then

@@ -463,12 +463,19 @@ function GroupName.Enabled()
     return SharedNameShorteningEnabled()
 end
 function GroupName.Side()
-    if GFNameUsesLocalScope("nameClipSide") then return GFNameScopeGet("nameClipSide", "RIGHT") end
+    if GFNameUsesLocalScope("nameClipSide") then
+        local side = GFNameScopeGet("nameClipSide")
+        if side then return side end
+        -- Only the two custom cut formats inherit a missing side. LEGACY uses the group default.
+        local format = FontScopeGet("nameFormat")
+        if format ~= "CUT" and format ~= "ABBREV_CUT" then return "RIGHT" end
+    end
     return SharedNameShorteningSide()
 end
 function GroupName.Chars()
-    if GFNameUsesLocalScope("nameMaxChars") then return tonumber(GFNameScopeGet("nameMaxChars", 6)) or 6 end
-    return SharedNameShorteningMax()
+    local chars = GFNameUsesLocalScope("nameMaxChars") and (tonumber(GFNameScopeGet("nameMaxChars")) or 6) or SharedNameShorteningMax()
+    -- Group names are cut to 6 while the saved length is still the group default 0.
+    return chars > 0 and chars or 6
 end
 function GroupName.NoEllipsis()
     if GFNameUsesLocalScope("nameNoEllipsis") then return GFNameScopeGet("nameNoEllipsis", false) and true or false end

@@ -273,10 +273,15 @@ if mode == "resize" and (flavor == "Mainline" or flavor == "Forever") then
     Check(M.colorsPainterCategory == "suite", "clicking the Suite tab did not switch to Suite")
 end
 -- The cast picture is created by a deferred refresh. On its first visit
--- both the animated fill and the glyphs have to be selectable.
+-- both the animated fill and the glyphs have to be selectable. German, so a target that
+-- asks for its color by a translated name cannot pass by accident.
 if mode == "resize" then
     local x, y = 265, 120
     local w = MenuWorld.Open(root, flavor, {
+        locale = "deDE",
+        beforeOptions = function(fixture)
+            Check(fixture.core.FinalizeLocale() == "deDE", "the German language pack did not load")
+        end,
         beforeCore = function(fixture)
             MenuWorld.InstallNativeUnitInputs(fixture)
             fixture.env.GetCursorPosition = function() return x, y end
@@ -295,6 +300,7 @@ if mode == "resize" then
     local sample = w.env.MSUF_DB.player
     sample.showName = true
     sample.portraitMode, sample.portraitBorderStyle, sample.portraitShape = "LEFT", "SOLID", "CIRCLE"
+    sample.texLayerEnabled, sample.texLayerGradientEnabled = true, true
     sample.texLayer2Enabled, sample.texLayer2GradientEnabled = true, true
     assert(menu.Open("opt_colors") ~= false)
     w:RunTimers(500)
@@ -396,10 +402,25 @@ if mode == "resize" then
         local fill = assert(bar:GetStatusBarTexture(), key)
         Check(Target(fill)._paintSpec.sectionId == "colors_bar_colors", key .. " hit outside the fill")
     end
-    local layer = mock.texLayers[2]
-    local texture = Target(layer)
-    Expect(texture, 120, "Texture layer color 2")
-    Expect(texture, 190, "Texture layer gradient end 2")
+    local function Paint(button, point, key)
+        x, y, menu.colorsBrushHex = point, 150, "FF0000"
+        MenuWorld.FireScript(button, "OnClick", "LeftButton")
+        menu.colorsBrushHex = nil
+        w:RunTimers(50)
+        local red, green, blue = sample[key .. "R"], sample[key .. "G"], sample[key .. "B"]
+        Check(red == 1 and green == 0 and blue == 0, "the red palette brush did not paint " .. key .. ", it is "
+            .. tostring(red) .. "/" .. tostring(green) .. "/" .. tostring(blue))
+    end
+    local color, gradient = "Texture layer color", "Texture layer gradient end"
+    local texture = Target(mock.texLayers[1])
+    Expect(texture, 120, color)
+    Expect(texture, 190, gradient)
+    Paint(texture, 120, "texLayerColor")
+    Paint(texture, 190, "texLayerGradient2")
+    texture = Target(mock.texLayers[2])
+    Expect(texture, 120, menu.Tr(color) .. " 2")
+    Expect(texture, 190, menu.Tr(gradient) .. " 2")
+    Paint(texture, 190, "texLayer2Gradient2")
     local portrait = Target(mock.portrait)
     Expect(portrait, 150, "Background color")
     Expect(portrait, 101, "Border custom color")

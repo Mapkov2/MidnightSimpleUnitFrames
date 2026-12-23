@@ -332,7 +332,8 @@ local function WriteOutlineValue(scope, dest, value)
 end
 
 local function ReadNameFormat(names)
-    return M.GlobalPage.FontScopeGet("nameFormat") or (names.Enabled() and "CUT" or "FULL"), names.Chars(), names.Side(), names.NoEllipsis()
+    local format = MSUF.UFText.ResolveNameFormat(M.GlobalPage.FontScopeGet("nameFormat"))
+    return format or (names.Enabled() and "CUT" or "FULL"), names.Chars(), names.Side(), names.NoEllipsis()
 end
 -- Format, length, side and dots as the frame's own rows read them: what it does not own comes from All frames.
 local function ReadNameFormatBundle(scope)
@@ -498,7 +499,7 @@ local function OwnsOther(scope, conf, g, kind, field)
         if OUTLINE_FONT_FIELDS[field] then return ReadOutlineValue(scope, conf) ~= ReadOutlineValue("shared", g) end
         if NAME_FORMAT_FIELDS[field] then
             local mode, chars, side, noDots = ReadNameFormatBundle(scope)
-            return mode ~= (g.nameFormat or (M.GlobalPage.DB().shortenNames and "CUT" or "FULL"))
+            return mode ~= (MSUF.UFText.ResolveNameFormat(g.nameFormat) or (M.GlobalPage.DB().shortenNames and "CUT" or "FULL"))
                 or chars ~= (tonumber(g.shortenNameMaxChars) or 6) or noDots ~= (g.shortenNameShowDots == false)
                 or side ~= (g.shortenNameClipSide or (IsGroupScope(scope) and "RIGHT" or "LEFT"))
         end

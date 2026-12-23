@@ -17,7 +17,7 @@ local DB, G = AP.DB, AP.G
 local ValueTextPairs = M.ValueTextPairs
 local CP = M.ColorsPage or {}
 M.ColorsPage = CP
-local CurrentApplyService, Meta, Opt = CP.CurrentApplyService, CP.Meta, CP.Opt
+local CurrentApplyService, GeneralRGB, Meta, Opt = CP.CurrentApplyService, CP.GeneralRGB, CP.Meta, CP.Opt
 local GROUP_COLOR_DB_KEYS = { "gf_party", "gf_raid", "gf_mythicraid" }
 local EDITOR_KEYS = { gf_party = { "gf_party" }, gf_raid = { "gf_raid" }, gf_mythicraid = { "gf_mythicraid" } }
 local function ColorRoots() return EDITOR_KEYS[M.editorGroupColorScope] or GROUP_COLOR_DB_KEYS end
@@ -169,11 +169,9 @@ CP.GroupBackgroundRGB, CP.SetGroupBackground, CP.GroupBackgroundMode = GroupBack
 local function GroupRGB(prefix, dr, dg, db)
     return GroupNum(prefix .. "R", dr), GroupNum(prefix .. "G", dg), GroupNum(prefix .. "B", db)
 end
+-- A group without a gradient stop of its own shows the shared one.
 local function GroupGradientRGB(prefix, dr, dg, db)
-    local general = G()
-    return GroupNum(prefix .. "R", general[prefix .. "R"] or dr),
-        GroupNum(prefix .. "G", general[prefix .. "G"] or dg),
-        GroupNum(prefix .. "B", general[prefix .. "B"] or db)
+    return GroupRGB(prefix, GeneralRGB(prefix, dr, dg, db))
 end
 local function HealerManaTextRGB() return GroupRGB("healerManaText", 1, 1, 1) end
 local function SetHealerManaTextRGB(r, g, b)
@@ -249,7 +247,9 @@ local function GroupGradientRows(width)
         { "Mid", "healthGradientMid", 1, 1, 0 },
         { "High", "healthGradientHigh", 0, 1, 0 },
     }) do
-        rows[i] = { "color", row[2], { row[3], row[4], row[5] }, { row[1] }, inheritGradient = true,
+        rows[i] = { "color", row[2], { row[3], row[4], row[5],
+            current = function() return GeneralRGB(row[2], row[3], row[4], row[5]) end,
+            reset = function() SetGroupRGB(row[2], nil, nil, nil, "MSUF2_GROUP_GRADIENT") end }, { row[1] }, inheritGradient = true,
             position = { 12 + (i - 1) * columnWidth, -140, min(58, columnWidth - 46), 34 },
             reason = "MSUF2_GROUP_GRADIENT" }
     end
@@ -352,10 +352,8 @@ local function GroupColorRows(ctx, cardW, refreshState)
                 min(360, cardW - 32) }, position = { 12, -64 }, path = "group_frame.background.color_mode",
                 get = GroupBackgroundMode, companionWrites = Schema.GroupKeys("barBgColorOverride").keys,
                 set = Background },
-            { "color", "bg", { 0.10, 0.10, 0.10, current = function() return GroupBackgroundRGB(nil, true) end, reset = function()
-                ResetGroupBackground()
-                M.RequestRefresh(ctx, "group-colors-mode")
-            end }, { "Background Color" }, position = { 12, -118 },
+            { "color", "bg", { 0.10, 0.10, 0.10, current = function() return GroupBackgroundRGB(nil, true) end,
+                reset = ResetGroupBackground }, { "Background Color" }, position = { 12, -118 },
                 companionWrites = Schema.Fields(GROUP_COLOR_DB_KEYS, { "barBgColorMode", "barBgColorOverride" }).recordPaths,
                 set = function(r, g, b) Background("custom", r, g, b) end },
             { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },

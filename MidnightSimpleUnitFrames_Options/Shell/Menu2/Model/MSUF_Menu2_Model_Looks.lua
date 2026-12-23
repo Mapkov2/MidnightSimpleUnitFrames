@@ -120,9 +120,9 @@ local function FitTexts(profile, look, root, sizes)
 end
 
 -- A group frame without its own bar texture or text style draws the global one (GF.ResolveBarTexture / ResolveBarBgTexture
--- test barStyle, barTextureOverride, hlOverride; the MSUF_GroupFrames_DB_Text resolvers test fontStyle, fontOverride and
--- need a value). The font face has no group setting: it stays global. Each pin: the group key, its flag table, the global
--- value as the resolvers read it.
+-- test barStyle, barTextureOverride, hlOverride; the MSUF_GroupFrames_DB_Text resolvers test fontStyle, fontOverride). Both
+-- need a value: a flag without one still draws the global. The font face has no group setting: it stays global. Each pin: the
+-- group key, its flag table, the global value as the resolvers read it.
 local function Background(g)
     local key = g.barBackgroundTexture
     if key == nil or key == "" then return g.barTexture end
@@ -147,6 +147,7 @@ local PINS = {
     { "fontShadowOpacity", "fontStyle", function(g) return Shadow(g, 1) end },
     { "fontShadowDistance", "fontStyle", function(g) return Shadow(g, 2) end },
     { "useGlobalFontColor", "fontStyle", FontColor },
+    { "colorHealthTextByHealth", "fontStyle", function(g) return g.colorHealthTextByHealth or false end },
 }
 local function Owned(conf, key, flags)
     local keys = conf[flags]
@@ -155,7 +156,8 @@ local function Owned(conf, key, flags)
     elseif flags == "barStyle" then own = conf.barTextureOverride == true or conf.barTextureOverride == nil and conf.hlOverride == true
     else own = conf.fontOverride == true end
     if key == "useGlobalFontColor" then return own and conf.useGlobalFontColor == false and conf.fontR ~= nil end
-    return own and (flags == "barStyle" or conf[key] ~= nil)
+    if key == "barBackgroundTexture" and conf[key] == nil then key = "barBgTexture" end
+    return own and conf[key] ~= nil
 end
 -- All groups keeps the live general settings. Resolve the look's inherited health
 -- mode here, before the group compiler can fall back to the live palette.
@@ -232,6 +234,31 @@ end
 local function Outline(bars)
     return math.min(8, math.max(0, math.floor((tonumber(bars and bars.barOutlineThickness) or 2) + .5)))
 end
+-- The rest of the outline, read like CompileBorderSpec reads it. Each row: the value when nothing is saved, then the keys pinned together.
+local OUTLINE_COLOR = { { 0, "barOutlineColorR", "barOutlineColorG", "barOutlineColorB" }, { 1, "barOutlineColorA" } }
+local OUTLINE_STYLE = { { "", "barOutlineTexture" }, { false, "barOutlineInside" }, { false, "barOutlineClassColor" } }
+local function OutlineValue(conf, shared, key, default)
+    local channel = key:match("^barOutlineColor(%u)$")
+    local older = channel and (conf["border" .. channel] or shared and shared["barBorder" .. channel])
+    local value = MSUF.UF.ConfigScopedValue(conf, shared, key, older)
+    if value == nil then return default end
+    return value
+end
+local function PinOutline(conf, rows, shared, live)
+    local changed = 0
+    for _, keys in ipairs(rows) do
+        local values, differs = {}, not live
+        for i = 2, #keys do
+            values[i] = OutlineValue(conf, shared, keys[i], keys[1])
+            differs = differs or values[i] ~= OutlineValue(conf, live, keys[i], keys[1])
+        end
+        for i = 2, differs and #keys or 0 do
+            conf.barStyle = type(conf.barStyle) == "table" and conf.barStyle or {}
+            conf.barStyle[keys[i]], conf[keys[i]], changed = true, values[i], changed + 1
+        end
+    end
+    return changed
+end
 local function PinGroupArt(conf, general, live, bars, liveBars)
     local changed, mode = 0, NameMode(general)
     local own = MSUF.UF.FontKeyOwned
@@ -260,6 +287,7 @@ local function PinGroupArt(conf, general, live, bars, liveBars)
         conf.barStyle = type(conf.barStyle) == "table" and conf.barStyle or {}
         conf.barStyle.barOutlineThickness, conf.barOutlineThickness, changed = true, Outline(bars), changed + 1
     end
+    changed = changed + PinOutline(conf, OUTLINE_COLOR, general, live) + PinOutline(conf, OUTLINE_STYLE, bars, liveBars)
     for _, key in ipairs({ "powerBarTexture", "powerBarBgTexture" }) do
         local value = bars and bars[key] or ""
         if conf[key] == nil and (not live or value ~= (liveBars and liveBars[key] or "")) then
@@ -272,11 +300,10 @@ local function PinGroups(profile, look, liveProfile)
     local general, live = look.general, liveProfile and liveProfile.general
     local changed = 0
     for root, family in pairs(Rules.roots) do
-        if family == "group" and type(profile[root]) == "table" then
+        -- Priority frames inherit their group's art, never a global value: a pin would be a choice of their own.
+        if family == "group" and root ~= "gf_priority" and type(profile[root]) == "table" then
             changed = changed + Pin(profile[root], general, live)
-            if root ~= "gf_priority" then
-                changed = changed + PinGroupArt(profile[root], general, live, look.bars, liveProfile and liveProfile.bars)
-            end
+            changed = changed + PinGroupArt(profile[root], general, live, look.bars, liveProfile and liveProfile.bars)
         end
     end
     return changed

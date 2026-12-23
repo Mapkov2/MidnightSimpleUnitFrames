@@ -509,8 +509,8 @@ do
     local function Names(scope)
         if scope == "party" then mw.core.GF.InvalidateCompiledSpecs("party") end
         local text = scope == "party" and mw.core.GF.CompileSpec("party").text or UF.Config.CompileSpec(scope, {}).text
-        if text.nameFormat ~= "CUT" and (text.nameFormat or not text.nameShorten) then return "full" end
-        return "cut to " .. text.nameShortenMax .. " " .. text.nameShortenSide .. (text.nameShortenDots and " with dots" or "")
+        return mw.core.UFText.NameFormatter("Abcdefghijklmnop", text.nameShortenMax, text.nameShortenDots, text.nameShortenSide, {},
+            text.nameFormat or text.nameShorten and "CUT" or "FULL")
     end
     local LISTS = { party = { "nameFormat", "nameShortenEnabled", "nameMaxChars", "nameClipSide", "nameNoEllipsis", "fontOverride", "fontStyle" },
         unit = { "nameFormat", "shortenNames", "shortenNameMaxChars", "shortenNameClipSide", "shortenNameShowDots", "fontOverride", "fontStyle" } }
@@ -520,12 +520,17 @@ do
         return old
     end
     for _, case in ipairs({
-        { "player", { shortenNameShowDots = false }, true, { shortenNameMaxChars = 8, fontOverride = true }, "cut to 8 LEFT" },
+        { "player", { shortenNameShowDots = false }, true, { shortenNameMaxChars = 8, fontOverride = true }, "ijklmnop" },
         { "party", { nameFormat = "CUT", shortenNameShowDots = true }, false, { nameShortenEnabled = false, nameMaxChars = 9,
-            nameClipSide = "RIGHT", nameNoEllipsis = false, fontOverride = true }, "cut to 9 RIGHT with dots" },
+            nameClipSide = "RIGHT", nameNoEllipsis = false, fontOverride = true }, "Abcdefghi.." },
+        { "party", { shortenNameShowDots = true }, true, { nameFormat = "LEGACY", nameShortenEnabled = true, nameMaxChars = 6,
+            nameNoEllipsis = false, fontOverride = true }, "Abcdef.." },
+        -- Only a color turned the text style on: the length is still the group default 0 and no side is saved.
+        { "party", { nameFormat = "CUT", shortenNameMaxChars = 12, shortenNameShowDots = false }, true, { nameMaxChars = 0,
+            nameNoEllipsis = false, fontOverride = true }, "..klmnop" },
     }) do
         local scope, shared, limited, own, expected = unpack(case)
-        shared.shortenNameMaxChars, shared.shortenNameClipSide = 6, "LEFT"
+        shared.shortenNameMaxChars, shared.shortenNameClipSide = shared.shortenNameMaxChars or 6, "LEFT"
         local now = mw.env.MSUF_DB
         local record = scope == "party" and "gf_party" or scope
         local before = { Save(now.general, "general", shared), Save(now[record], scope, own), Save(now[second], second, {}), now.shortenNames }
@@ -533,6 +538,10 @@ do
         M.SyncExternalHistoryState()
         local _, row, editor = Rows.Show(mw, scope, Length)
         assert(Names(scope) == expected and Names(second) ~= expected, scope .. " shows its names " .. Names(scope))
+        if scope == "party" then
+            local shown = M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(M.GlobalFontsParts.GroupName.Side)
+            assert(shown == mw.core.GF.CompileSpec(scope).text.nameShortenSide, "Party editor shows the wrong truncation side")
+        end
         local holder = assert(RowFrame(editor, row))
         ShowMore(holder)
         World.FireScript(holder.styleCopy, "OnClick", "LeftButton")
@@ -943,7 +952,8 @@ do
         mw.core.GF.InvalidateCompiledSpecs("party")
         local text = mw.core.GF.CompileSpec("party").text
         local mode = text.nameFormat or (text.nameShorten and "CUT" or "FULL")
-        local limit = (mode == "CUT" or mode == "ABBREV_CUT") and ", " .. text.nameShortenMax .. " letters " .. text.nameShortenSide or ""
+        local limit = (mode == "CUT" or mode == "ABBREV_CUT") and ", " .. text.nameShortenMax .. " letters " .. text.nameShortenSide
+            .. (text.nameShortenDots and " with dots" or "") or ""
         return Rows.Show(mw, "party", Format)._msuf2CommandAction.get() .. " as " .. mode .. limit
     end
     local function Copied(mode, limited)
@@ -957,7 +967,7 @@ do
     local FULL, CUT, ABBREV_CUT = "FULL as FULL", "CUT as CUT, 12 letters LEFT", "ABBREV_CUT as ABBREV_CUT, 12 letters LEFT"
     for _, case in ipairs({
         { "alone", nil, false, function() Pick(Format, "CUT") end, "FULL", FULL, "CUT", CUT },
-        { "after a copied limit", nil, false, Copied("CUT", true), "FULL", FULL, "CUT", "CUT as CUT, 6 letters RIGHT" },
+        { "after a copied limit", nil, false, Copied("CUT", true), "FULL", FULL, "CUT", "CUT as CUT, 6 letters RIGHT with dots" },
         { "after an own length", nil, false, OwnLength, "FULL", FULL, "CUT", "CUT as CUT, 9 letters LEFT" },
         { "after a copied Full name", nil, true, Copied("FULL", false), "CUT", CUT, "FULL", FULL },
         { "after a copied Full name beside a saved format", "CUT", true, Copied("FULL", false), "CUT", CUT, "FULL", FULL },
@@ -980,6 +990,34 @@ do
             assert(party.fontStyle == nil, "Party kept a format that All frames shows")
         end
     end
+    -- A group can own just a length, side or dots: a length changed before its own text style was turned off, or an older saved
+    -- profile. Only All frames then decides whether the names are cut; the group's own details apply once they are.
+    local ownOverride = party.fontOverride
+    local function TextStyle(row) return row.control == "menu2.opt.fonts.global.scope.override.enabled" end
+    local function StyleOff(own)
+        own.fontOverride, own.nameShortenEnabled, own.nameMaxChars = true, true, 6
+        M.SyncExternalHistoryState()
+        Pick(Length, 9)
+        Pick(TextStyle, false)
+    end
+    local function OwnDetails(own)
+        own.nameMaxChars, own.fontStyle = 9, { nameMaxChars = true, nameClipSide = true, nameNoEllipsis = true }
+        M.SyncExternalHistoryState()
+    end
+    for _, case in ipairs({
+        { "an own length and its text style off", StyleOff, false, FULL },
+        { "an own length and its text style off", StyleOff, true, "CUT as CUT, 9 letters LEFT" },
+        { "a saved length, side and dots", OwnDetails, false, FULL },
+        { "a saved length, side and dots", OwnDetails, true, "CUT as CUT, 9 letters RIGHT with dots" },
+    }) do
+        local name, prepare, limited, expected = case[1], case[2], case[3], case[4]
+        now.shortenNames, g.nameFormat = limited, nil
+        party.fontStyle, party.nameFormat, party.nameShortenEnabled, party.nameClipSide, party.nameNoEllipsis = nil, nil, nil, "RIGHT", false
+        prepare(party)
+        assert(Names() == expected, "Party with " .. name .. " shows " .. Names() .. " while All frames "
+            .. (limited and "cuts names" or "shows full names"))
+    end
+    party.fontOverride = ownOverride
     party.fontStyle, party.nameFormat, party.nameShortenEnabled = ownStyle, ownFormat, ownShorten
     party.nameMaxChars, party.nameClipSide, party.nameNoEllipsis = ownChars, ownSide, ownDots
     now.shortenNames, g.nameFormat, g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = shorten, format, chars, side, dots
