@@ -302,4 +302,36 @@ for _, on in ipairs({ true, false }) do
 end
 EM2.State.Exit("save")
 settle()
-print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art and switches, save and combat exit")
+-- A unit frame that is switched off stays hidden in Edit Mode. The client evaluates its visibility driver only every
+-- 0.2 s (SecureStateDriver.lua), so each Show() of a preview pass would be on the screen until then.
+local off = {}
+local function SwitchOff(key, ...)
+    db[key].enabled = false
+    core.UF.Config.Refresh()
+    core.UF.Apply(key)
+    for _, unit in ipairs({ ... }) do off[#off + 1] = unit end
+end
+local function StaysHidden(moment)
+    for _, unit in ipairs(off) do
+        local f = core.UF.frames[unit]
+        assert(not f or not f:IsShown(), unit .. " is switched off, but its frame was shown " .. moment)
+        assert(not f or not f._msufBossPreviewForced and not f._msufPreviewAnimUnitRestore, unit .. " is switched off, but holds a sample " .. moment)
+    end
+end
+SwitchOff("pettarget", "pettarget")
+if core.Client.SupportsUnit("boss1") then SwitchOff("boss", "boss1", "boss2", "boss3", "boss4", "boss5") end
+assert(EM2.State.Enter("player"))
+settle()
+StaysHidden("when Edit Mode opened")
+Public("MSUF_RefreshAllIdentityColors")()
+settle()
+StaysHidden("by a colour change in Edit Mode")
+assert(core.UF.frames.targettarget:IsShown(), "a frame that is switched on lost its sample")
+SwitchOff("targettarget", "targettarget")
+Public("MSUF_RefreshAllIdentityColors")()
+settle()
+StaysHidden("after it was switched off in Edit Mode")
+EM2.State.Exit("save")
+settle()
+StaysHidden("when Edit Mode closed")
+print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art and switches, frames switched off, save and combat exit")

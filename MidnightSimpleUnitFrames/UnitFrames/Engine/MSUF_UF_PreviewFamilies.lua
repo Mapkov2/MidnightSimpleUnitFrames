@@ -361,6 +361,12 @@ local function ApplyArenaPreviewFrameData(frame, index)
   ApplyArenaPreviewText(frame, hp, hpMax, power, powerMax, classToken)
 end
 
+-- A frame that is switched off stays hidden and takes no sample.
+local function SwitchedOff(frame)
+  local spec = frame.MSUFSpec
+  return spec ~= nil and spec.enabled == false
+end
+
 -- Capture a family's stable data once. Resolved apply/cleanup state is private
 -- lifecycle bookkeeping, never an additional activation request.
 local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
@@ -375,7 +381,7 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
     for i = 1, count do
       local unit = units[i]
       local frame = frames and frames[unit]
-      if frame and active and UnitExistsPlain(unit) ~= true then
+      if frame and active and not SwitchedOff(frame) and UnitExistsPlain(unit) ~= true then
         frame:Show()
         if frame._msufAppearance then MSUF.UFVisuals.SetFrameAlpha(frame, 1)
         elseif frame.SetAlpha then frame:SetAlpha(1) end
@@ -402,10 +408,8 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
       local frame = frames[units[i]]
       if frame then
         sawFrame = true
-        if active then
-          if frame[forcedKey] ~= true then return false end
-          if frame.IsShown and not frame:IsShown() then return false end
-        elseif frame[forcedKey] == true then return false end
+        local wanted = active and not SwitchedOff(frame)
+        if (frame[forcedKey] == true) ~= wanted or wanted and not frame:IsShown() then return false end
       end
     end
     return sawFrame

@@ -176,7 +176,9 @@ end
 
 local function ReforcePreviewFrame(frame, _, want)
     if frame.ForceUpdate then frame:ForceUpdate("EM2_PREVIEW") end
-    if want then
+    -- A frame that is switched off stays hidden: its visibility driver would hide it again only up to 0.2 s later.
+    local spec = frame.MSUFSpec
+    if want and not (spec and spec.enabled == false) then
         frame:Show()
         if frame.SetAlpha then frame:SetAlpha(1) end
         if frame.EnableMouse then frame:EnableMouse(true) end
