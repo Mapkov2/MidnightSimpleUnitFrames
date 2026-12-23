@@ -255,15 +255,18 @@ do
 end
 print("PASS demonology: Felguard and Felhunter interrupts follow the pet")
 
--- Forever resolves learned Shield Bash ranks independently of Pummel.
+-- Clients whose spells have ranks resolve learned Shield Bash ranks independently of Pummel.
+local SHIELD_BASH_RANKS = {
+    Forever = { 72, 1671, 1672 }, Vanilla = { 72, 1671, 1672 }, TBC = { 72, 1671, 1672, 29704 },
+}
 local function CheckShieldBash(flavor)
     local w = World.New(root, { flavor = flavor, playerClass = "WARRIOR" })
     local core, e = w.core, w.env
     core.Require("MSUF_EnsureDB", "shield bash contract")(true)
     local rank, shield, stance, rage, pummel = 72, true, true, true, false
-    local function IsShieldBash(id) return id == 72 or id == 1671 or id == 1672 end
+    local function IsShieldBash(id) return id == 72 or id == 1671 or id == 1672 or id == 29704 end
     e.C_SpellBook.IsSpellKnown = function(id)
-        return (id == 72 and rank ~= nil) or id == rank or (id == 6552 and pummel)
+        return (IsShieldBash(id) and id <= rank) or (id == 6552 and pummel)
     end
     e.C_Spell.IsSpellUsable = function(id)
         if IsShieldBash(id) then return shield and stance and rage, shield and stance and not rage end
@@ -275,34 +278,35 @@ local function CheckShieldBash(flavor)
     local k, token = core.KickReady, {}
     k.Register(token, function() end, true)
     local events = assert(w:Named("MSUF_InterruptReady_EventFrame"))
-    if flavor ~= "Forever" then
-        assert(k.SlotCount() == 0 and not events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Forever handling leaked")
+    local ranks = SHIELD_BASH_RANKS[flavor]
+    if not ranks then
+        assert(k.SlotCount() == 0 and not events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Shield Bash handling leaked")
         pummel = true
         w:Fire(events, "SPELLS_CHANGED")
         assert(k.SlotCount() == 1 and k.Spell(1) == 6552, flavor .. ": Pummel regressed")
     else
-        assert(k.SlotCount() == 1 and k.Spell(1) == 72, "Forever: learned rank 1 is missing without Pummel")
-        for _, nextRank in ipairs({ 1671, 1672 }) do
-            rank = nextRank
+        assert(k.SlotCount() == 1 and k.Spell(1) == 72, flavor .. ": a Warrior with Shield Bash Rank 1 and no Pummel counts as having no interrupt")
+        for index = 2, #ranks do
+            rank = ranks[index]
             w:Fire(events, "SPELLS_CHANGED")
-            assert(k.Spell(1) == nextRank, "Forever: highest learned Shield Bash rank is not selected")
+            assert(k.Spell(1) == rank, flavor .. ": highest learned Shield Bash rank is not selected")
         end
-        assert(events.events.PLAYER_EQUIPMENT_CHANGED, "Forever: Shield Bash does not observe shield swaps")
+        assert(events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Shield Bash does not observe shield swaps")
         k.SetActive(token, true)
         local green, red = e.CreateColor(0, 1, 0, 1), e.CreateColor(1, 0, 0, 0)
         assert(k.SelectSlotColor(1, green, red) == green, "usable Shield Bash is not ready")
-        w.cooldowns[1672] = { startTime = w.clock, total = 12 }
-        w:Fire(events, "SPELL_UPDATE_COOLDOWN", 1671)
+        w.cooldowns[rank] = { startTime = w.clock, total = 12 }
+        w:Fire(events, "SPELL_UPDATE_COOLDOWN", ranks[#ranks - 1])
         assert(k.SelectSlotColor(1, green, red) == red, "another rank's event did not refresh Shield Bash")
-        w.cooldowns[1672] = nil
-        w:Fire(events, "SPELL_UPDATE_COOLDOWN", 1672)
+        w.cooldowns[rank] = nil
+        w:Fire(events, "SPELL_UPDATE_COOLDOWN", rank)
         assert(k.SelectSlotColor(1, green, red) == green, "Shield Bash reset stayed unavailable")
         shield = false
         w:Fire(events, "PLAYER_EQUIPMENT_CHANGED", 17)
         assert(k.SlotCount() == 0, "unequipping the shield retained Shield Bash")
         shield, rage = true, false
         w:Fire(events, "PLAYER_EQUIPMENT_CHANGED", 17)
-        assert(k.Spell(1) == 1672, "low rage was incorrectly treated as missing Shield Bash")
+        assert(k.Spell(1) == rank, "low rage was incorrectly treated as missing Shield Bash")
         stance = false
         w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
         assert(k.SlotCount() == 0, "unusable stance retained Shield Bash")
@@ -311,7 +315,7 @@ local function CheckShieldBash(flavor)
         assert(k.SlotCount() == 1 and k.Spell(1) == 6552, "Pummel disappeared when Shield Bash became unusable")
         stance = true
         w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
-        assert(k.SlotCount() == 2 and k.Spell(1) == 6552 and k.Spell(2) == 1672, "Pummel and Shield Bash must resolve independently")
+        assert(k.SlotCount() == 2 and k.Spell(1) == 6552 and k.Spell(2) == rank, "Pummel and Shield Bash must resolve independently")
         k.SetActive(token, false)
     end
     k.Unregister(token)
@@ -319,4 +323,4 @@ local function CheckShieldBash(flavor)
     assert(#w.errors == 0, table.concat(w.errors, "\n"))
 end
 for _, flavor in ipairs({ "Forever", "Mainline", "Vanilla", "TBC", "Mists" }) do CheckShieldBash(flavor) end
-print("PASS shield bash: Forever ranks, readiness, equipment, stance, Pummel coexistence and client isolation")
+print("PASS shield bash: ranks, readiness, equipment, stance, Pummel coexistence and client isolation")

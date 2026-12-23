@@ -55,7 +55,6 @@ local INTERRUPT_SPELLS = {
 
 -- Spell-book membership handles spec and talent changes without spec shims.
 local SECONDARY_INTERRUPT_SPELLS = { PALADIN = 31935, WARRIOR = 386071 }
-local FOREVER_SHIELD_BASH_RANKS = { 1672, 1671, 72 }
 
 --- Classic clients: the Retail table names spells that do not exist there
 --- (Rebuke, Wind Shear, Counter Shot, Skull Bash on Vanilla/TBC), so each
@@ -70,7 +69,9 @@ local FOREVER_SHIELD_BASH_RANKS = { 1672, 1671, 72 }
 --- SHARED_COOLDOWN_SPELLS is set only on these ranked clients: the rank-1
 --- IDs of other spells in a tracked spell's cooldown category (the Shaman
 --- shocks). Its presence turns on the name match in SharesInterruptCooldown.
-local SHARED_COOLDOWN_SPELLS
+--- SHIELD_BASH_RANKS, also only there: the Warrior's second interrupt, highest
+--- rank first. It works in the stances in which Pummel does not.
+local SHARED_COOLDOWN_SPELLS, SHIELD_BASH_RANKS
 do
     local client = MSUF and MSUF.Client
     if client and (client.IsVanilla == true or client.IsTBC == true or IS_FOREVER) then
@@ -87,6 +88,7 @@ do
         SHARED_COOLDOWN_SPELLS = {
             SHAMAN = { 8050, 8056 },       -- Flame Shock, Frost Shock (rank 1)
         }
+        SHIELD_BASH_RANKS = client.IsTBC == true and { 29704, 1672, 1671, 72 } or { 1672, 1671, 72 }
     elseif client and client.IsMists == true then
         INTERRUPT_SPELLS = {
             DEATHKNIGHT = { DEFAULT = 47528 },                 -- Mind Freeze
@@ -287,9 +289,9 @@ local function SacrificedSpellLock(spellID)
 end
 
 local function SecondaryInterruptSpellID(classToken)
-    if IS_FOREVER and classToken == "WARRIOR" then
-        for index = 1, #FOREVER_SHIELD_BASH_RANKS do
-            local rank = FOREVER_SHIELD_BASH_RANKS[index]
+    if SHIELD_BASH_RANKS and classToken == "WARRIOR" then
+        for index = 1, #SHIELD_BASH_RANKS do
+            local rank = SHIELD_BASH_RANKS[index]
             if InterruptAvailable(rank, classToken) then return rank end
         end
         return nil
@@ -2040,7 +2042,7 @@ UpdateLifecycleEventRegistration = function(enabled)
     eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
     eventFrame:RegisterEvent("SPELLS_CHANGED")
     if state.classToken == "WARLOCK" then eventFrame:RegisterEvent("UNIT_PET") end
-    if IS_FOREVER and state.classToken == "WARRIOR" then eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") end
+    if SHIELD_BASH_RANKS and state.classToken == "WARRIOR" then eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") end
     if state.classToken == "DRUID" or (SHARED_COOLDOWN_SPELLS and state.classToken == "WARRIOR") then
         eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
     end
