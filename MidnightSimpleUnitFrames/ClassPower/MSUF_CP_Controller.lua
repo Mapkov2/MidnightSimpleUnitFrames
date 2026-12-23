@@ -1908,6 +1908,7 @@ CP.RefreshLayoutCurrent = function(refreshScale)
         return false
     end
     local b = _cpDB.bars or {}
+    if refreshScale and MSUF.ResourceVisibility then MSUF.ResourceVisibility.RefreshScale() end
     local cpHeight = CPConfig.ResolveClassPowerHeight(b)
     if not CP.visible then
         local anchored = CP.EnsureHiddenAnchor(
@@ -1920,10 +1921,6 @@ CP.RefreshLayoutCurrent = function(refreshScale)
     local maxP = tonumber(CP.currentMax) or 0
     if maxP <= 0 then
         return false
-    end
-    if refreshScale and b.classPowerIndependentVisibility and MSUF.ResourceVisibility then
-        MSUF.ResourceVisibility.Bind(CP.container, playerFrame._msufHealthVisualRoot or playerFrame,
-            b, "classPower", "class")
     end
     if not CP_Layout(playerFrame, maxP, cpHeight, CP.powerType) then return false end
     CP.RefreshDruidFormStack("class")

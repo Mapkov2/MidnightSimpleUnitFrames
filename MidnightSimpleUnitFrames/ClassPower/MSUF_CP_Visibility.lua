@@ -255,6 +255,16 @@ function V.BindExtra(region, owner, b)
     V.Bind(region, owner, b, "resourceExtra", "extra")
 end
 
+-- Frame Scale changes update every independent resource surface together. The
+-- class resource also binds here, so one layout notification owns the scale
+-- pass for class, power, mana, health and extra entries.
+function V.RefreshScale()
+    for _, entry in pairs(entries) do
+        if entry.independent and not entry.released then Parent(entry) end
+    end
+    SyncEvents()
+end
+
 function V.ClearExtras()
     for region, entry in pairs(entries) do
         if entry.kind == "extra" then V.Unbind(region) end

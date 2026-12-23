@@ -201,6 +201,22 @@ do
     assert(targetStyleRan, "target class resource style did not run during the font refresh")
 end
 print("classpower_controller_state_smoke: target resource font refresh order PASS")
+
+do
+    local t = Start("ROGUE", 1, World.PT.ComboPoints)
+    local owner = t.ns.UF.GetFrame("player")
+    local region = CreateFrame("Frame", nil, owner)
+    local bars = { resourceExtraIndependentVisibility = true }
+    owner:SetScale(1.25)
+    t.ns.ResourceVisibility.Bind(region, owner, bars, "resourceExtra", "extra")
+    assert(math.abs(region:GetScale() - 1.25) < 1e-6, "independent resource did not inherit the Player scale")
+    owner:SetScale(1.5)
+    assert(t.CP.RefreshLayoutCurrent(true), "the class resource scale refresh did not run")
+    assert(math.abs(region:GetScale() - 1.5) < 1e-6, "an independent resource kept its old scale after Frame Scale changed")
+    t.ns.ResourceVisibility.Unbind(region)
+end
+print("classpower_controller_state_smoke: independent resource scale PASS")
+
 do
     local t = Start("EVOKER", 3, 0, { showEbonMight = false })
     local builders = t.ns.Require("MSUF_CP_CONST", "resource style test").BuilderRegistry("MSUF_CP_CORE_BUILDERS")
