@@ -147,6 +147,25 @@ end
 party.portraitMode, party.portraitRender = "LEFT", "CLASS"
 party.auras = party.auras or {}
 party.auras.enabled, party.auras.renderer = true, "CUSTOM"
+do
+    local oldTank, oldHealer, oldDamager = raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager
+    raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager = true, true, false
+    GF.InvalidateCompiledSpecs("raid")
+    GF.ShowPreview("raid", 6, { immediate = true })
+    for _, frame in ipairs(GF._previewFrames.raid or {}) do
+        local role = GF.PreviewSampleRole(frame)
+        if role == "DAMAGER" then
+            Check(frame.MSUFSpec and frame.MSUFSpec.power.enabled == false,
+                "default raid preview kept a power bar for its damage sample")
+        elseif role == "TANK" or role == "HEALER" then
+            Check(frame.MSUFSpec and frame.MSUFSpec.power.enabled == true,
+                "default raid preview omitted the role-filtered resource bar")
+        end
+    end
+    GF.HidePreview("raid")
+    raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager = oldTank, oldHealer, oldDamager
+    GF.InvalidateCompiledSpecs("raid")
+end
 GF.InvalidateCompiledSpecs("party")
 GF.InvalidateCompiledSpecs("raid")
 
@@ -207,6 +226,11 @@ Check(Queued() == 0, "the timer queue was not idle before the test")
 do
     local oldWidth, oldHeight, oldAuras = party.width, party.height, party.auras
     local oldMode = h.env.MSUF_UnitEditModeActive
+    local oocFade = h.core.UF.OocFadeMul
+    h.env.MSUF_UnitEditModeActive = false
+    Check(oocFade({ oocFade = true, oocAlpha = 0.25 }) == 0.25, "out-of-combat fade control is not active outside Edit Mode")
+    h.env.MSUF_UnitEditModeActive = true
+    Check(oocFade({ oocFade = true, oocAlpha = 0.25 }) == 1, "Edit Mode kept the out-of-combat frame fade applied")
     local buffs = { enabled = true, max = 3, perRow = 3, size = 18, spacing = 1, trackedEnabled = false,
         anchor = "TOPLEFT", x = -56, y = 0, growth = "RIGHTDOWN" }
     party.width, party.height = 156, 38
@@ -261,9 +285,9 @@ do
     end
     -- A status icon switched off leaves the dummies that already carry its texture, and comes back with the setting.
     do
-        local icons = { { "leaderIcon", "leaderIcon", 1, true }, { "assistIcon", "assistIcon", 2, true },
+        local icons = { { "roleIcon", "roleIcon", 1, true }, { "leaderIcon", "leaderIcon", 1, true }, { "assistIcon", "assistIcon", 2, true },
             { "raidMarker", "raidIcon", 1, true }, { "resurrectIcon", "resurrectIcon", 3, true },
-            { "pvpIcon", "pvpIcon", 2 }, { "phaseIcon", "phaseIcon", 4 } }
+            { "readyCheckIcon", "readyCheckIcon", 1, true }, { "pvpIcon", "pvpIcon", 2 }, { "phaseIcon", "phaseIcon", 4 } }
         local saved, on = {}, {}
         local function Repaint()
             GF.InvalidateCompiledSpecs("party")
@@ -280,6 +304,30 @@ do
             on[i] = ShownOn(icon[2], icon[3])
             Check(on[i] or not icon[4], "the preview misses the switched-on " .. icon[1])
         end
+        local customIcons = {
+            { "roleIcon", "roleIcon", 1, "roleIconCustomIcon", "Interface\\Icons\\Achievement_Character_Human_Male" },
+            { "leaderIcon", "leaderIcon", 1, "leaderIconCustomIcon", "Interface\\Icons\\Achievement_Character_Human_Male" },
+            { "assistIcon", "assistIcon", 2, "assistIconCustomIcon", "Interface\\Icons\\Ability_Hunter_BeastCall" },
+            { "raidMarker", "raidIcon", 1, "raidMarkerCustomIcon", "Interface\\Icons\\INV_Misc_QuestionMark" },
+            { "readyCheckIcon", "readyCheckIcon", 1, "readyCheckIconCustomIcon", "Interface\\Icons\\Ability_Hunter_BeastCall" },
+            { "resurrectIcon", "resurrectIcon", 3, "resurrectIconCustomIcon", "Interface\\Icons\\Spell_Holy_Resurrection" },
+            { "pvpIcon", "pvpIcon", 2, "pvpIconCustomIcon", "Interface\\Icons\\INV_BannerPVP_01" },
+            { "phaseIcon", "phaseIcon", 4, "phaseIconCustomIcon", "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar" },
+        }
+        local customSaved = {}
+        for i, icon in ipairs(customIcons) do
+            customSaved[i] = { party[icon[1]], party[icon[4]] }
+            party[icon[1]], party[icon[4]] = true, icon[5]
+            local member = frames[icon[3]]
+            Repaint()
+            local region = icon[1] == "pvpIcon" and (member.pvpIcon or member.pvpIndicatorIcon) or member[icon[2]]
+            Check(region and region:IsShown() and region:GetTexture() == icon[5],
+                "the repainted preview ignored the custom status icon for " .. icon[1] .. ": shown="
+                    .. tostring(region and region:IsShown()) .. " texture=" .. tostring(region and region:GetTexture())
+                    .. " expected=" .. icon[5] .. " cfg=" .. tostring(member.MSUFSpec.status.pvp.customIcon))
+        end
+        for i, icon in ipairs(customIcons) do party[icon[1]], party[icon[4]] = customSaved[i][1], customSaved[i][2] end
+        Repaint()
         for i, icon in ipairs(icons) do
             party[icon[1]] = false
             Repaint()

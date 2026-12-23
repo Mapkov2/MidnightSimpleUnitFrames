@@ -98,10 +98,10 @@ local function ApplyPreviewSpecIfNeeded(frame, kind, reason, w, h, dirtyMask, ex
     and revisionCurrent
     and type(GF.ApplyPreviewButtonDirty) == "function"
   local ok
-  if frame._msufPreviewScope == true then
+  if frame._msufGFIsPreviewFrame == true or frame._msufPreviewScope == true then
     local owner = frame._msufPreviewScene
-    frame._msufPreviewLevelBase = MSUF.UF.Layers.ELEMENT_LEVEL_BASE + (owner.levelBase or 0)
-    ok = GF.ApplySceneButton(frame, kind, canApplyDirty and dirtyMask or nil, owner.ignoreOocFade)
+    frame._msufPreviewLevelBase = MSUF.UF.Layers.ELEMENT_LEVEL_BASE + (owner and owner.levelBase or 0)
+    ok = GF.ApplySceneButton(frame, kind, canApplyDirty and dirtyMask or nil, owner and owner.ignoreOocFade)
   elseif canApplyDirty then
     ok = GF.ApplyPreviewButtonDirty(frame, kind, reason, dirtyMask)
   elseif GF.ApplyButton then

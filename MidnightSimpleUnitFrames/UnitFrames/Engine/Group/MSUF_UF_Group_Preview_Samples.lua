@@ -192,6 +192,11 @@ local function ApplyRoleIcon(frame, kind, role)
     frame.roleIcon:Hide()
     return
   end
+  if status.role.customIcon and status.role.customIcon ~= "" then
+    MSUF.UFStatusRuntime.PaintIconSample(frame.roleIcon, status.role, status, "role", role)
+    frame.roleIcon:Show()
+    return
+  end
   local path, l, r, t, b = GF.GetRoleTexture(kind, role, status.role.style)
   if path then
     frame.roleIcon:SetTexture(path)
@@ -200,20 +205,6 @@ local function ApplyRoleIcon(frame, kind, role)
   else
     frame.roleIcon:Hide()
   end
-end
-
-local function ApplyLeaderIcon(frame, kind, assist)
-  local tex = assist and frame.assistIcon or frame.leaderIcon
-  if not tex then return end
-  local fn = assist and GF.GetAssistTexture or GF.GetLeaderTexture
-  if type(fn) ~= "function" then
-    tex:Hide()
-    return
-  end
-  local path, l, r, t, b = fn(kind)
-  tex:SetTexture(path)
-  tex:SetTexCoord(l or 0, r or 1, t or 0, b or 1)
-  tex:Show()
 end
 
 --- Every region this seeds belongs to the Status layer, so one gate at the top
@@ -240,7 +231,17 @@ end
 
 local function StatusOn(status, key)
   local cfg = status and status[key]
-  return cfg ~= nil and cfg.enabled == true
+  return cfg ~= nil and (cfg.enabled == true or (key == "pvp" and cfg.configuredEnabled == true))
+end
+
+local function PaintConfiguredStatusIcon(region, status, key, kind, variant, sampleShown)
+  local runtime = MSUF.UFStatusRuntime
+  if region and sampleShown and StatusOn(status, key) and runtime and runtime.PaintIconSample then
+    runtime.PaintIconSample(region, status[key], status, kind, variant)
+    region:Show()
+  else
+    SetShown(region, false)
+  end
 end
 
 local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
@@ -281,45 +282,29 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
   ApplyRoleIcon(frame, kind, role)
   -- A switched-off icon keeps its texture on the pooled frame, so the setting decides, not the texture.
   local status = frame.MSUFSpec and frame.MSUFSpec.status
-  if index == 1 and StatusOn(status, "leader") then ApplyLeaderIcon(frame, kind, false) else SetShown(frame.leaderIcon, false) end
-  if index == 2 and StatusOn(status, "assist") then ApplyLeaderIcon(frame, kind, true) else SetShown(frame.assistIcon, false) end
-  if frame.raidIcon and index == 1 and StatusOn(status, "raidMarker") then
-    frame.raidIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-    frame.raidIcon:SetTexCoord(0, 0.25, 0, 0.25)
-    frame.raidIcon:Show()
-  else
-    SetShown(frame.raidIcon, false)
-  end
-  if frame.readyCheckIcon and StatusOn(status, "readyCheck") and (index == 1 or index == 3) then
-    frame.readyCheckIcon:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
-    frame.readyCheckIcon:Show()
-  else
-    SetShown(frame.readyCheckIcon, false)
-  end
-  if frame.resurrectIcon and index == 3 and StatusOn(status, "incomingRes") then
-    frame.resurrectIcon:SetTexture("Interface\\RaidFrame\\Raid-Icon-Rez")
-    frame.resurrectIcon:Show()
-  else
-    SetShown(frame.resurrectIcon or frame.incomingResIndicatorIcon, false)
+  PaintConfiguredStatusIcon(frame.leaderIcon, status, "leader", "leader", nil, index == 1)
+  PaintConfiguredStatusIcon(frame.assistIcon, status, "assist", "assist", nil, index == 2)
+  PaintConfiguredStatusIcon(frame.raidIcon, status, "raidMarker", "raidMarker", 1, index == 1)
+  PaintConfiguredStatusIcon(frame.readyCheckIcon, status, "readyCheck", "readyCheck", "ready", index == 1 or index == 3)
+  PaintConfiguredStatusIcon(frame.resurrectIcon or frame.incomingResIndicatorIcon,
+    status, "incomingRes", "incomingRes", "resurrect", index == 3)
+  if status and status.pvp and status.pvp.configuredEnabled == true
+    and not (frame.pvpIcon or frame.pvpIndicatorIcon) then
+    local statusLayer = MSUF.UF.elements and MSUF.UF.elements.StatusIndicators
+    if statusLayer and statusLayer.SceneApply then
+      local previewSpec, previewStatus, previewPvp = {}, {}, {}
+      for key, value in pairs(frame.MSUFSpec) do previewSpec[key] = value end
+      for key, value in pairs(status) do previewStatus[key] = value end
+      for key, value in pairs(status.pvp) do previewPvp[key] = value end
+      previewPvp.enabled = true
+      previewStatus.pvp = previewPvp
+      previewSpec.status = previewStatus
+      statusLayer.SceneApply(frame, previewSpec)
+    end
   end
   local pvpIcon = frame.pvpIcon or frame.pvpIndicatorIcon
-  if pvpIcon and index == 2 and StatusOn(status, "pvp") then
-    if pvpIcon.SetAtlas then
-      pvpIcon:SetAtlas("UI-HUD-UnitFrame-Player-PVP-AllianceIcon")
-    else
-      pvpIcon:SetTexture("Interface\\TargetingFrame\\UI-PVP-Alliance")
-      if pvpIcon.SetTexCoord then pvpIcon:SetTexCoord(0, 1, 0, 1) end
-    end
-    pvpIcon:Show()
-  else
-    SetShown(pvpIcon, false)
-  end
-  if frame.phaseIcon and index == 4 and StatusOn(status, "phase") then
-    frame.phaseIcon:SetTexture("Interface\\TargetingFrame\\UI-PhasingIcon")
-    frame.phaseIcon:Show()
-  else
-    SetShown(frame.phaseIcon, false)
-  end
+  PaintConfiguredStatusIcon(pvpIcon, status, "pvp", "pvp", "Alliance", index == 2)
+  PaintConfiguredStatusIcon(frame.phaseIcon, status, "phase", "phase", "phase", index == 4)
   if frame.layerStatusText then
     MSUF.UFStatusRuntime.PaintLayerStatus(frame, frame.MSUFSpec.status, index == 4, false)
   end
