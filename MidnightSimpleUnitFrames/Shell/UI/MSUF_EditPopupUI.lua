@@ -700,8 +700,8 @@ function Quick.SetBoxText(box, value, committed)
     if not (box and box.SetText) then return end
     local text = tostring(value or 0)
     -- With the cursor in the box, half-typed text stays, and so does the selection while the value is the same.
-    local keep = not committed and box.HasFocus and box:HasFocus()
-        and (box:GetText() == text or Quick.IsBoxEdited(box) and box:GetText() ~= box._msufStepText)
+    local keep = box.HasFocus and box:HasFocus()
+        and (box:GetText() == text or not committed and Quick.IsBoxEdited(box) and box:GetText() ~= box._msufStepText)
     if not keep then box:SetText(text) end
     box._msufShownText, box._msufStepText = text, nil
 end
@@ -722,10 +722,10 @@ function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, ma
     end
     if changed == "width" then
         local w = pf.wBox and tonumber(pf.wBox:GetText())
-        if w then Quick.SetBoxText(pf.hBox, HeightFor(w)) end
+        if w then Quick.SetBoxText(pf.hBox, HeightFor(w), true) end
     elseif changed == "height" then
         local h = pf.hBox and tonumber(pf.hBox:GetText())
-        if h then Quick.SetBoxText(pf.wBox, WidthFor(h)) end
+        if h then Quick.SetBoxText(pf.wBox, WidthFor(h), true) end
     end
 end
 

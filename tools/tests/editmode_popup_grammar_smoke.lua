@@ -729,6 +729,30 @@ for _, case in ipairs({
     conf[widthKey], conf[heightKey] = 120, 30
     EM2.Popups.Open(key)
     CheckClicks(120, 30, "after a new size from the menu")
+    -- One size is half typed when a click with Shift, which leaves the cursor in its box, steps the other one: the lock counts.
+    -- The clicks above ended at 140x35.
+    local function StepWhileTyping(typed, extra, button, wide, high, when)
+        typed.HasFocus = function() return true end
+        typed.ClearFocus = function()
+            typed.HasFocus, typed.ClearFocus = nil, nil
+            typed:GetScript("OnEditFocusLost")(typed)
+        end
+        local set, writes = typed.SetText, 0
+        if extra then typed:SetText(tostring(tonumber(typed:GetText()) + extra)) end
+        typed.SetText = function(...) writes = writes + 1 return set(...) end
+        Click(button)
+        typed.SetText = nil
+        typed:GetScript("OnEnterPressed")(typed)
+        Settle()
+        Check(conf[widthKey] == wide and conf[heightKey] == high, ("%s: with Lock ratio on, %s made %sx%s, not %dx%d"):format(
+            key, when, tostring(conf[widthKey]), tostring(conf[heightKey]), wide, high))
+        return writes
+    end
+    StepWhileTyping(popup.hBox, 10, popup.wBox._msufPlus, 141, 35, "a half-typed height")
+    -- Writing the same number again would drop its selection: the next digits would join it instead of replacing it.
+    Check(StepWhileTyping(popup.hBox, nil, popup.wBox._msufMinus, 140, 35, "a step to the same height") == 0,
+        key .. ": a step rewrites the height it leaves as it is")
+    StepWhileTyping(popup.wBox, 40, popup.hBox._msufPlus, 144, 36, "a half-typed width")
     Click(popup.ratioBtn)
     EM2.Popups.CloseAll()
 end
