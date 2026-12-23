@@ -49,12 +49,24 @@ M.RunWithHistory("Seed width", "test:seed-width", function()
     M.ClassPowerPageParts.SetPlayerPowerOutline(4, Applied)
 end)
 for key, seed in pairs(SEEDS) do Check(Player()[key] == seed and defaults.player[key] ~= seed, "the test did not seed " .. key) end
+-- The row "Power text" owns two keys: whether the text shows, and its values where no slot has its own.
+local powerText
+for _, row in ipairs(ui.partByKey.Power.settings) do
+    if row.control == "menu2.classpower.advanced.detached.power.text.preset" then powerText = assert(M.EditorSpecs.RowAccess(row, "player")) end
+end
+local shippedText = powerText.get()
+powerText.write("CURMAX")
+powerText.write("OFF")
+Check(powerText.get() == "OFF" and Player().powerTextMode ~= defaults.player.powerTextMode, "the Power text row did not switch the text off")
 Workspace.ResetToDefaults("power")
+Check(powerText.get() == shippedText and Player().powerTextMode == defaults.player.powerTextMode,
+    ("Reset left Power text at %s (%s) instead of %s"):format(powerText.get(), tostring(Player().powerTextMode), shippedText))
 for key in pairs(SEEDS) do
     Check(Player()[key] == defaults.player[key], "ResetToDefaults left " .. key .. " at " .. tostring(Player()[key]))
 end
 M.ShowPrompt, M.ShowStatusFeedback = prompt, feedback
 local undone = M.Undo()
+Check(powerText.get() == "OFF", "Undo of the Reset did not switch Power text off again")
 for key, seed in pairs(SEEDS) do
     Check(undone and Player()[key] == seed,
         "ResetToDefaults is not one undo step: undo " .. tostring(undone) .. ", " .. key .. " " .. tostring(Player()[key]))
