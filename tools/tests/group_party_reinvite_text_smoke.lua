@@ -6,7 +6,7 @@ local compiledChunks = {}
 local function CheckGroup(location, joinInCombat, equalShieldAtBind)
   local name, hp, mana, role = "First Member", 999, 717, "DAMAGER"
   local delayed = location == "none" and joinInCombat and (flavor == "Mainline" or flavor == "Forever")
-  local ready, leaderLocation = true, location
+  local ready, leaderLocation, readyResponse = true, location, nil
   local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
     local env = world.env
     env.MAX_BOSS_FRAMES = 5
@@ -34,6 +34,7 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
     if delayed then env.UnitGetTotalAbsorbs = function() if ready or equalShieldAtBind then return 388 end end end
     env.UnitPowerType = function() return 0, "MANA" end
     env.UnitGroupRolesAssigned = function() return role end
+    env.GetReadyCheckStatus = function() return readyResponse end
     env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = tostring, tostring, tostring
   end })
   local conf = h.GF.GetConf("party")
@@ -275,11 +276,27 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
       if kind == nil and mask == h.GF.DIRTY_VISUAL then refreshes = refreshes + 1 end
       return refresh(kind, mask)
     end
+    readyResponse = "ready"
+    h:Event("READY_CHECK", "player", 30)
+    local readyCheck, resurrection = assert(live.readyCheckIcon), assert(live.incomingResIndicatorIcon)
+    assert(readyCheck:IsShown(), "the live member shows no ready check answer")
     assert(State.Enter("gf_party"))
     h:RunDeferred()
     for step, stop in ipairs({ function() public.MSUF_TogglePreviewAnimation("edit_mode") end, function() State.Exit("save") end }) do
       assert(public.MSUF_TogglePreviewAnimation("edit_mode"), "Motion did not start")
       assert(live._msufPreviewAnimUnitRestore, "Motion did not animate the live member")
+      local driver
+      for _, frame in ipairs(h.widgets.frames) do
+        if frame.frameName == "MSUF_PreviewAnimationDriver" then driver = frame end
+      end
+      -- Switched off while Motion paints them: the frame keeps both textures.
+      conf.readyCheckIcon, conf.resurrectIcon = false, false
+      h.GF.RefreshAll()
+      h:RunDeferred()
+      for _ = 1, 80 do
+        driver:GetScript("OnUpdate")(driver, 0.1)
+        assert(not readyCheck:IsShown() and not resurrection:IsShown(), "Motion showed a status icon that is switched off")
+      end
       hp, mana = 700 + step, 300 + step
       h:Event("UNIT_HEALTH", "party1")
       h:Event("UNIT_POWER_UPDATE", "party1", "MANA")
@@ -287,6 +304,7 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
       stop()
       h:RunDeferred()
       CheckTexts(live, "Motion stop " .. step)
+      assert(not readyCheck:IsShown() and not resurrection:IsShown(), "a status icon that is switched off came back when Motion stopped")
       assert(refreshes == 1 and h.core.PreviewAnimation.source == nil, "Motion stop " .. step .. " refreshed live groups " .. refreshes .. " times")
     end
   end

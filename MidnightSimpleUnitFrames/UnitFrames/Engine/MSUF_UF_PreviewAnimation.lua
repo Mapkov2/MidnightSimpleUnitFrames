@@ -343,19 +343,9 @@ local function SetRegionShown(region, shown, alpha)
   end
 end
 
-local function StoreRegionState(region)
-  if not region then return nil end
-  local state = { region = region }
-  if region.GetAlpha then state.alpha = region:GetAlpha() end
-  if region.IsShown then state.shown = region:IsShown() end
-  return state
-end
-
-local function RestoreRegionState(state)
-  local region = state and state.region
-  if not region then return end
-  if region.SetAlpha and state.alpha ~= nil then region:SetAlpha(state.alpha) end
-  if state.shown ~= nil then SetRegionShown(region, state.shown == true) end
+-- The status element keeps deciding while Motion paints: its last answer counts, not the icon Motion found at its start.
+local function RestoreStatusIcon(icon)
+  if icon then SetRegionShown(icon, icon._msufShown, icon._msufStatusAlpha) end
 end
 
 -- Unit preview samples change values and visibility. The live bars own their opacity.
@@ -534,22 +524,29 @@ local function RefreshUnitFrameRuntimeAfterPreview(frame)
   end
 end
 
--- The status element owns the art: its texture cache does not see a write made here.
+-- A switched-off icon keeps its texture on the frame, so the setting decides, not the texture.
+local function StatusOn(frame, key)
+  local status = frame.MSUFSpec and frame.MSUFSpec.status
+  local cfg = status and status[key]
+  return cfg ~= nil and cfg.enabled == true
+end
+
+-- The status element owns the art, and its caches do not see a write made here: an icon switched off meanwhile is hidden here too.
 local function ApplyStatus(frame, state)
   local pulse = 0.55 + (tonumber(state and state.pulse) or 0) * 0.45
   local combat = frame and frame.combatStateIndicatorIcon
   if combat then
-    SetRegionShown(combat, true, pulse)
+    SetRegionShown(combat, StatusOn(frame, "combat"), pulse)
   end
 
   local incoming = frame and (frame.incomingResIndicatorIcon or frame.resurrectIcon)
   if incoming then
-    SetRegionShown(incoming, (state and state.phase or 0) > 0.70, 0.88)
+    SetRegionShown(incoming, StatusOn(frame, "incomingRes") and (state and state.phase or 0) > 0.70, 0.88)
   end
 
   local ready = frame and frame.readyCheckIcon
   if ready then
-    SetRegionShown(ready, (state and state.phase or 0) > 0.46 and (state and state.phase or 0) < 0.62, 0.88)
+    SetRegionShown(ready, StatusOn(frame, "readyCheck") and (state and state.phase or 0) > 0.46 and (state and state.phase or 0) < 0.62, 0.88)
   end
 end
 
@@ -630,9 +627,6 @@ local function StoreUnitFrameRestore(frame)
     nameStatusUnit = frame._msufNameStatusUnit,
     nameStatusHidden = frame._msufNameStatusHidden,
     previewNameText = frame._msufPreviewNameText,
-    combatIcon = StoreRegionState(frame.combatStateIndicatorIcon),
-    incomingResIcon = StoreRegionState(frame.incomingResIndicatorIcon or frame.resurrectIcon),
-    readyCheckIcon = StoreRegionState(frame.readyCheckIcon),
   }
   StoreTextRuntimeState(frame, restore)
   frame._msufPreviewAnimUnitRestore = restore
@@ -676,9 +670,9 @@ local function RestoreUnitFrame(frame, refreshRuntime)
   frame._msufNameStatusHidden = restore.nameStatusHidden
   RestoreFontStringState(restore.nameText)
   RestoreTextRuntimeState(restore)
-  RestoreRegionState(restore.combatIcon)
-  RestoreRegionState(restore.incomingResIcon)
-  RestoreRegionState(restore.readyCheckIcon)
+  RestoreStatusIcon(frame.combatStateIndicatorIcon)
+  RestoreStatusIcon(frame.incomingResIndicatorIcon or frame.resurrectIcon)
+  RestoreStatusIcon(frame.readyCheckIcon)
 
   frame._msufPreviewNameText = nil
   local power = MSUF.UF.Elements.Power

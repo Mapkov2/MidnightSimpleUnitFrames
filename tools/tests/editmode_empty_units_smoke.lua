@@ -255,4 +255,35 @@ for field, symbol in pairs({ combatStateIndicatorIcon = "weapon_axes_crossed", i
     assert(icon:IsShown() and not icon:GetAtlas() and icon:GetTexture():find(symbol, 1, true)
         and table.concat(icon.texCoord, ",") == "0,1,0,1", "Motion replaced the chosen symbol: " .. symbol)
 end
-print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art, save and combat exit")
+-- Motion animates only the status icons that are switched on; one that is switched off keeps its hidden texture.
+live.target, fighting = nil, nil
+world:FireEvent("PLAYER_TARGET_CHANGED")
+local function SwitchStatusIcons(on)
+    db.target.showCombatStateIndicator, db.target.showIncomingResIndicator = on, on
+    core.UF.Config.Refresh()
+    assert(core.UF.Apply("target"))
+    settle()
+end
+local function CheckMotionIcons(on, moment)
+    local target, shown = core.UF.frames.target, {}
+    for _ = 1, 80 do
+        driver:GetScript("OnUpdate")(driver, 0.1)
+        for _, field in ipairs({ "combatStateIndicatorIcon", "incomingResIndicatorIcon" }) do shown[field] = shown[field] or target[field]:IsShown() end
+    end
+    for field, seen in pairs(shown) do
+        assert(seen == on, field .. " was switched " .. (on and "on " or "off ") .. moment .. (on and ", but Motion never showed it" or ", but Motion showed it"))
+    end
+end
+SwitchStatusIcons(false)
+assert(EM2.State.Enter("target"))
+settle()
+assert(animation.SetEnabled(true, "edit_mode"))
+settle()
+CheckMotionIcons(false, "before Edit Mode")
+for _, on in ipairs({ true, false }) do
+    SwitchStatusIcons(on)
+    CheckMotionIcons(on, "while Motion runs")
+end
+EM2.State.Exit("save")
+settle()
+print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art and switches, save and combat exit")
