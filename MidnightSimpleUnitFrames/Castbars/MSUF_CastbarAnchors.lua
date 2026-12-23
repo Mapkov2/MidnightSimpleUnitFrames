@@ -1113,16 +1113,15 @@ local function ApplyTargetFocusCastbarEffectiveSize(unit, g)
     local fallbackH = (target.GetHeight and target:GetHeight()) or 18
     local w, h, preserveWidth = Anchors.GetSingleCastbarLayoutSize(unit, g, target, fallbackW, fallbackH)
 
-    if NeedsUnitframeSpanPosition(frame, g, unit) then
-        ApplyTargetFocusCastbarPosition(frame, g, unit)
-    end
+    -- An attached bar starts at the outline's left edge: its place follows the source like its width.
+    if frame then ApplyTargetFocusCastbarPosition(frame, g, unit) end
     if frame and SetOuterSize(frame, w, h) and frame.statusBar then
         local barH = (frame.GetHeight and frame:GetHeight()) or h or 18
         SetWidth(frame.statusBar, math.max(1, (w or 240) - barH - 1))
     end
     if preview then
         local position = unit == "target" and Previews.PositionTargetCastbarPreview or Previews.PositionFocusCastbarPreview
-        if position and NeedsUnitframeSpanPosition(preview, g, unit) then
+        if position then
             position()
         else
             ApplyPlayerCastbarSizeAndLayout(preview, g, w, h, preserveWidth)

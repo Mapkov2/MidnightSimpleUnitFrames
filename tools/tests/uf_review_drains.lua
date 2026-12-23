@@ -36,8 +36,8 @@ local function Set(fn, wanted, value)
     kept[#kept + 1] = value
     debug.setupvalue(owner, index, value)
 end
-local function World()
-    local h = Harness.New(root, flavor, { beforeBoot = function(h)
+local function World(nativeLayout)
+    local h = Harness.New(root, flavor, { nativeLayout = nativeLayout, beforeBoot = function(h)
         MenuWorld.ApplyCoreTocMetadata(h.world)
         MenuWorld.InstallNativeUnitInputs(h.world)
         h.env.MAX_BOSS_FRAMES = 5
@@ -244,6 +244,47 @@ Case("width-source-signature", function()
     assert(hits > before, "unchanged source signature suppressed failed castbar retry")
     assert(not dirty.target, "successful width-source retry stayed dirty")
 end)
+
+-- Width mode = Unit frame: the castbar covers its frame and the outline around it, so a new outline thickness moves both
+-- edges at once. Rounded frames and the Classic clients place it by its left edge and a width, the others by two corners.
+for _, shape in ipairs({ "square", "rounded" }) do
+    Case("castbar-follows-outline-" .. shape, function()
+        local h = World(true)
+        local cb, db = h.core.Castbars, h.env.MSUF_DB
+        db.bars.roundedFramesEnabled, db.bars.roundedUnitFrames = shape == "rounded", true
+        db.bars.barOutlineThickness = 2
+        local units = {}
+        for _, unit in ipairs({ "player", "target", "focus" }) do
+            local def, frame = cb.UNIT_CASTBAR[unit], h.UF.frames[unit]
+            if frame then
+                units[#units + 1] = unit
+                db.general[def.enable], db.general[def.match], db.general[def.detached] = true, "unitframe", false
+                -- In the client the health bar spans its frame; the fixture has no stretch sizing.
+                frame.hpBar.GetWidth = function() return frame:GetWidth() end
+                frame.hpBar.GetLeft = function() return frame:GetLeft() end
+            end
+        end
+        assert(#units >= 2, "player and target frames are missing")
+        h.core.ProfileRuntime.Apply("LOGIN", true)
+        cb.Previews.PositionTargetCastbarPreview()
+        h:RunTimers()
+        local left, width = {}, {}
+        local function Bars(visit)
+            for _, unit in ipairs(units) do visit(unit, assert(cb.Frames[unit], unit .. " castbar missing")) end
+            visit("target preview", assert(cb.Frames.targetPreview, "target preview missing"))
+        end
+        Bars(function(name, bar) left[name], width[name] = bar:GetLeft(), bar:GetWidth() end)
+        db.bars.barOutlineThickness = 8
+        h.core.ApplyService.RequestBarOutline("MSUF2_BAR_OUTLINE")
+        h:RunTimers()
+        Bars(function(name, bar)
+            assert(bar:GetWidth() == width[name] + 12, name .. " castbar kept the width of the old frame outline: "
+                .. bar:GetWidth() .. " instead of " .. width[name] + 12)
+            assert(bar:GetLeft() == left[name] - 6, name .. " castbar kept the left edge of the old frame outline: "
+                .. bar:GetLeft() .. " instead of " .. left[name] - 6)
+        end)
+    end)
+end
 
 Case("cooldown-width-pending", function()
     local h = World()
