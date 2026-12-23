@@ -80,7 +80,7 @@ local function RefreshRosterStateFrame(frame, _, kind, reason, refreshOverlay)
   -- A roster slot can acquire another player without changing its unit token.
   -- Repaint from the current unit; no readable GUID is required.
   local active = frame._msufActiveElements
-  local elements = did and kind ~= "party" and UF.elements
+  local elements = did and UF.elements
   local health = elements and elements.Health
   if health and active and active.Health == true then health.UpdateIdentityBackground(frame) end
   return did
