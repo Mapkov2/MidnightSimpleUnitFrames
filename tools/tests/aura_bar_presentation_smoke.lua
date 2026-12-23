@@ -767,6 +767,10 @@ assert(savedBuff.showAuraBars and savedBuff.auraBarFill == "LEFT")
 assert(savedBuff.auraBarStyle.fillColorMode == "CUSTOM")
 assert(savedBuff.auraBarStyle.fillColor[1] == 0.25 and savedBuff.auraBarStyle.fillColor[2] == 0.45 and savedBuff.auraBarStyle.fillColor[3] == 0.75)
 
+savedBuff.showDurationBar, savedBuff.durationBarDisplay, savedBuff.showAuraBars = true, "BAR_ONLY", nil
+GroupControl("layout.show-as-bars").set(false)
+assert(savedBuff.showAuraBars == false and not model.ReadLaneAuraBars("party", "buff"),
+    "turning migrated group bars off did not persist through the apply")
 savedBuff.showAuraBars, savedBuff.showDurationBar = false, false
 db.auras3.shared.animateNewIcons = true
 groupFrames.InvalidateCompiledSpecs("party")
