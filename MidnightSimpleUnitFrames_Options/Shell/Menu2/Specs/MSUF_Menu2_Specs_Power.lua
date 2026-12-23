@@ -130,8 +130,8 @@ local function Reasons(A, gate)
     local text = W.TurnOnReason("Show power text", Flag("altManaTextEnabled", false))
     local dpb = W.TurnOnReason("Detach from frame", gate.dpb)
     local hp = W.TurnOnReason("Extra Health Bar", Flag("playerHPBarEnabled", false))
-    local hpText = W.ReasonChain(hp, W.TurnOnReason("Show health text", Flag("playerHPBarTextEnabled", true)))
-    local hpCustom = W.ReasonChain(hpText, W.TurnOffReason("Use player health text",
+    local hpText = W.ReasonChain(hp, W.TurnOnReason("Show HP text", Flag("playerHPBarTextEnabled", true)))
+    local hpCustom = W.ReasonChain(hpText, W.TurnOffReason("Use Player HP text",
         function() return not Flag("playerHPBarUsePlayerText", true)() end))
     return { cp = cp, cpPlayer = W.TurnOnReason("Class Resource", gate.cpPlayer),
         alt = alt, hp = hp, hpText = hpText, hpCustom = hpCustom,
@@ -533,11 +533,11 @@ local function RegisterExtraHealth(K)
         { "slider", "manualWidth", 0, { "Custom width", 20, 1200, 1 }, field = "playerHPBarWidth", policy = "customWidth",
             gate = "hpManual", needs = false,
             value = { "Width mode", "Custom" } },
-        { "dropdown", "shape", "BAR", { "Shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
+        { "dropdown", "shape", "BAR", { "HP shape", A.PLAYER_HP_SHAPE_VALUES }, field = "playerHPBarShape", gate = "hp",
             dependents = true, tip = Tip("Shape", "Bar keeps the normal statusbar. Follow Player Power mirrors the independent "
                 .. "detached Player power shape. Orb uses a single vertical fill.") },
         { "slider", "orbSize", 54, { "Orb size", 20, 160, 1 }, field = "playerHPBarOrbSize", gate = "hpOrb", needs = "hp",
-            value = { "Shape", "Orb" },
+            value = { "HP shape", "Orb" },
             tip = Tip("Orb Size", "Used only when Shape is Orb. Follow Player Power inherits the Player "
                 .. "power orb size instead.") },
         { "slider", "height", 6, { "Height", 2, 80, 1 }, field = "playerHPBarHeight", gate = "hpNotOrb" },
@@ -566,10 +566,10 @@ local function RegisterExtraHealth(K)
             tip = Tip("Outline", "Controls only the extra health bar outline. Bar uses four outside border edges; shapes use their "
                 .. "fixed edge texture. 0 disables only the outline.") },
     }, "hp")
-    K.Switch("player_hp.text.enabled", "Show health text", "playerHPBarTextEnabled", { default = true, apply = A.ApplyPlayerHPText,
+    K.Switch("player_hp.text.enabled", "Show HP text", "playerHPBarTextEnabled", { default = true, apply = A.ApplyPlayerHPText,
         gate = "hp", needs = "hp", dependents = true, tip = Tip("Health text", "Controls only the extra health bar. The player "
             .. "frame's own health text stays separate.") })
-    K.Switch("player_hp.text.use_player_text", "Use player health text", "playerHPBarUsePlayerText", { default = true,
+    K.Switch("player_hp.text.use_player_text", "Use Player HP text", "playerHPBarUsePlayerText", { default = true,
         apply = A.ApplyPlayerHPText, gate = "hpText", needs = "hpText", dependents = true, tip = Tip("Use player health text", "Uses the player "
             .. "frame's health text settings and copies its text when it is current. Text X and Text Y still belong to this bar.") })
     K.Controls("player_hp.text", "bars", A.ApplyPlayerHPText, {

@@ -285,4 +285,26 @@ local focusOffset = M.scrollFrame:GetVerticalScroll()
 assert(focusOffset > 0 and M.GoBackPage() and M.activeKey == "home" and M.scrollFrame:GetVerticalScroll() == 0)
 assert(M.GoForwardPage() and M.scrollFrame:GetVerticalScroll() == focusOffset)
 
+-- Extra Health Bar dependencies resolve within their own part, rather than to
+-- the similarly named Player portrait or All frames controls.
+db.bars.playerHPBarEnabled = true
+db.bars.playerHPBarShape = "BAR"
+db.bars.playerHPBarUsePlayerText = true
+db.bars.playerHPBarTextEnabled = true
+local hpPart = "Extra health bar"
+Show("player", hpPart)
+local shapeLine = Line("Orb size")
+assert(shapeLine and shapeLine.goal and shapeLine.goal.part == hpPart
+    and shapeLine.goal.name == "HP shape", "Orb size points to a different shape control")
+Click(shapeLine)
+assert(ui.inspectedKey == hpPart and ui.inspectedSetting.key == shapeLine.goal.key,
+    "Orb size's Needs link did not open the Extra Health Bar shape control")
+Show("player", hpPart)
+local textLine = Line("Text size")
+assert(textLine and textLine.goal and textLine.goal.part == hpPart
+    and textLine.goal.name == "Use Player HP text", "custom text points to another frame's health text switch")
+Click(textLine)
+assert(ui.inspectedKey == hpPart and ui.inspectedSetting.key == textLine.goal.key,
+    "custom text's Needs link did not open the Extra Health Bar text source switch")
+
 print("PASS reason link in the label line, reveal across scopes, none under an override switch or its block head: " .. client)
