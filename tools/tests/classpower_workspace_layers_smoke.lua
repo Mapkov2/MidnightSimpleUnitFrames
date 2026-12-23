@@ -42,23 +42,33 @@ copied, reason = Workspace.CopyResource("power", "power", { size = true })
 Check(copied == false and reason == nil, "a copy onto itself gave a reason")
 local SEED = (defaults.player.detachedPowerBarWidth or 250) + 7
 local SEEDS = { detachedPowerBarWidth = SEED, powerBarBorderEnabled = true, powerBarBorderThickness = 4,
-    detachedPowerBarOriginX = 400, detachedPowerBarOriginY = 300 }
+    detachedPowerBarOriginX = 400, detachedPowerBarOriginY = 300, showPowerText = false, powerTextMode = "MAX" }
 M.RunWithHistory("Seed width", "test:seed-width", function()
     local player = Player()
     player.detachedPowerBarWidth, player.detachedPowerBarOriginX, player.detachedPowerBarOriginY = SEED, 400, 300
+    player.showPowerText, player.powerTextMode = false, "MAX"
+    env.MSUF_DB.bars.detachedPowerBarWidthMode = "cooldown"
     M.ClassPowerPageParts.SetPlayerPowerOutline(4, Applied)
 end)
 for key, seed in pairs(SEEDS) do Check(Player()[key] == seed and defaults.player[key] ~= seed, "the test did not seed " .. key) end
+Check(env.MSUF_DB.bars.detachedPowerBarWidthMode == "cooldown", "the test did not seed the shared width mode")
+local widthApply, widthApplyCount = M.ClassPowerPageParts.ApplyDetachedPowerWidthMode, 0
+M.ClassPowerPageParts.ApplyDetachedPowerWidthMode = function(...) widthApplyCount = widthApplyCount + 1 return widthApply(...) end
 Workspace.ResetToDefaults("power")
 for key in pairs(SEEDS) do
     Check(Player()[key] == defaults.player[key], "ResetToDefaults left " .. key .. " at " .. tostring(Player()[key]))
 end
+Check(env.MSUF_DB.bars.detachedPowerBarWidthMode == defaults.bars.detachedPowerBarWidthMode,
+    "ResetToDefaults left the shared width mode changed")
+Check(widthApplyCount == 1, "reset did not apply the shared width mode to detached unit bars")
+M.ClassPowerPageParts.ApplyDetachedPowerWidthMode = widthApply
 M.ShowPrompt, M.ShowStatusFeedback = prompt, feedback
 local undone = M.Undo()
 for key, seed in pairs(SEEDS) do
     Check(undone and Player()[key] == seed,
         "ResetToDefaults is not one undo step: undo " .. tostring(undone) .. ", " .. key .. " " .. tostring(Player()[key]))
 end
+Check(undone and env.MSUF_DB.bars.detachedPowerBarWidthMode == "cooldown", "undo did not restore the shared width mode")
 
 -- The editor asks first: same prompt key, text and buttons, and the Reset runs only on accept.
 local function Action(prefix)
@@ -212,6 +222,14 @@ Check(M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "ramp" and bars.clas
 bars.classPowerSlotColorModes.HOLY_POWER = nil
 Workspace.ResetToDefaults("class")
 Check(bars.classPowerSlotColorModes == nil, "class reset retained an empty slot map")
+bars.classPowerCooldownTopAnchor = true
+M.ClearHistory()
+Workspace.ResetToDefaults("class")
+Check(bars.classPowerCooldownTopAnchor == defaults.bars.classPowerCooldownTopAnchor,
+    "class reset retained the marker that says the offset is measured from cooldowns")
+Check(M.GetHistoryState().undoCount == 1 and M.Undo() and bars.classPowerCooldownTopAnchor == true,
+    "class reset did not undo the cooldown offset marker")
+bars.classPowerCooldownTopAnchor = nil
 -- Size copies respect the same global width gate as the Player Power slider.
 bars.detachedPowerBarWidthMode = "cooldown"
 db.player.detachedPowerBarWidth, db.player.detachedPowerBarSyncClassPower = 210, true

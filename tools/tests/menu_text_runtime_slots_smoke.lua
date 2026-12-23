@@ -371,6 +371,7 @@ do
 end
 -- Group frames ship the same two Layers and always hang the power text on the power bar: detaching it must not cover the text.
 do
+    party.detachedPowerBarTextOnBar = true
     party.powerTextLayer, party.detachedPowerBarFrameLevelOffset = 2, 6
     local toggle, _, ui = Rows.Show(mw, "party", "gf_party.powerBarDetached")
     assert(not toggle._msuf2CommandAction.get(), "party fixture starts with an attached bar")

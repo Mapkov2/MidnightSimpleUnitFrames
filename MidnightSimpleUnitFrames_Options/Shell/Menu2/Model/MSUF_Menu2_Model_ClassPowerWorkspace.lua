@@ -78,6 +78,7 @@ local function KeysOf(kind)
     if kind == "power" then
         keys["player.detachedPowerBarShape"] = true
         keys["player.powerFontSize"] = true
+        keys["player.showPowerText"], keys["player.powerTextMode"] = true, true
         -- The outline slider also writes the attached bar's border; a free bar remembers its place on the screen.
         keys["player.powerBarBorderEnabled"], keys["player.powerBarBorderThickness"] = true, true
         keys["player.detachedPowerBarOriginX"], keys["player.detachedPowerBarOriginY"] = true, true
@@ -86,15 +87,20 @@ local function KeysOf(kind)
             keys["player.powerText" .. slot .. "OffsetX"] = true
             keys["player.powerText" .. slot .. "OffsetY"] = true
         end
+    elseif kind == "class" then
+        -- This flag marks an offset that has already been converted from the
+        -- Player frame to the cooldown anchor's top edge.
+        keys["bars.classPowerCooldownTopAnchor"] = true
     elseif kind == "extras" then
         for key in pairs(M.ResourceExtrasPage.SettingKeys()) do keys[key] = true end
     end
     return keys
 end
-local function ApplyAll()
+local function ApplyAll(powerWidthModeChanged)
     local Parts = M.ClassPowerPageParts
     Parts.ApplyClassPower()
-    Parts.ApplyDetachedPowerBar()
+    if powerWidthModeChanged then Parts.ApplyDetachedPowerWidthMode()
+    else Parts.ApplyDetachedPowerBar() end
     Parts.ApplyPlayerHPBar()
 end
 -- Copy the active width. Player-linked Alt Mana has an inset of two units
@@ -205,6 +211,8 @@ function Workspace.ResetToDefaults(kind)
     local defaults = MSUF.MSUF_CreateFactoryDefaultProfile()
     M.RunWithHistory("Reset resource bar settings", "classpower:reset:" .. kind, function()
         local db = M.EnsureDB()
+        local powerWidthModeChanged = kind == "power"
+            and Read(db, WIDTH_MODES.power) ~= Read(defaults, WIDTH_MODES.power)
         for path in pairs(KeysOf(kind)) do Write(db, path, Read(defaults, path)) end
         if kind == "class" then
             -- The slot override takes precedence over the legacy combo setting.
@@ -215,6 +223,6 @@ function Workspace.ResetToDefaults(kind)
             modes.COMBO_POINTS = factory and factory.COMBO_POINTS
             db.bars.classPowerSlotColorModes = next(modes) and modes or nil
         end
-        ApplyAll()
+        ApplyAll(powerWidthModeChanged)
     end)
 end

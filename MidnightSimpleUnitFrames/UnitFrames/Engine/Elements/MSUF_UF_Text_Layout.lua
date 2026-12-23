@@ -188,6 +188,9 @@ end
 
 local function BarTextPowerAnchor(frame, power)
   if power and power.enabled == true then
+    if power.detached == true and power.textOnDetached ~= true then
+      return BarTextHealthAnchor(frame)
+    end
     return frame and (frame.targetPowerBar or frame.powerBar or frame.Power or frame.power) or BarTextHealthAnchor(frame)
   end
   return BarTextHealthAnchor(frame)
