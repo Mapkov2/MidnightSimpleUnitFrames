@@ -77,7 +77,7 @@ local function CompileUnitLane(unit, laneLayout, layout, filtersRoot, kind, cand
     local cols, rows = GridShape(maxCount, perRow, verticalGrowth)
     local lanePadding = Round(ClampNumber(ReadUnitLaneStyleRaw(layout, laneLayout, rootShared,
         spec.paddingKey, nil), 0, 0, 16))
-    local debuffTypeBorderMode = kind == "debuff" and ReadDebuffTypeBorderMode(laneLayout, nil) or "OFF"
+    local debuffTypeBorderMode = kind == "debuff" and ReadDebuffTypeBorderMode(laneLayout, rootShared) or "OFF"
     local cooldownAnchor = ReadUnitStyleAnchor(layout, laneLayout, rootShared,
         "cooldownTextAnchor", DEFAULT_SHARED.cooldownTextAnchor)
     local rawStrata = ReadRaw(layout, nil, spec.strataKey)

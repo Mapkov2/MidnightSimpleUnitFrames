@@ -922,7 +922,8 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
         candidateFilterSignature = candidateFilterSignature,
         -- Blizzard allows helpful exact-ID filters on the player regardless of
         -- the assist result. Keep that row on the native filter alone.
-        identityCandidateMode = not playerDefensives and (helpful and "assist"
+        identityCandidateMode = not playerDefensives and (helpful
+            and (SpellIndicatorsRuntime.ListsNeverSecretAura(candidateFilters) and "neutral" or "assist")
             or not SpellIndicatorsRuntime.ListsNeverSecretAura(candidateFilters) and "hostile") or nil,
         -- Keep user intent separate from expanded native candidate membership.
         sourceSpellIDs = sourceSpellIDs,

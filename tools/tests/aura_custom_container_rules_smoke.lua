@@ -6,6 +6,9 @@ local known = { [22812] = true }
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local w = World.Open(root, flavor, { open = false, beforeCore = function(world)
     local env = world.env
+    local baseEnum = env.Enum
+    env.Enum = setmetatable({ SecrecyLevel = { NeverSecret = 1, Secret = 2 } }, { __index = baseEnum })
+    env.C_Secrets = { GetSpellAuraSecrecy = function(spellID) return spellID == 57723 and 1 or 2 end }
     env.C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
     env.IsPlayerSpell = function() return false end
     env.C_Spell = {
@@ -15,6 +18,25 @@ local w = World.Open(root, flavor, { open = false, beforeCore = function(world)
 end })
 local A3 = w.core.MSUF_Auras3
 local Model, Custom, Values = A3.MenuModel, A3.Runtime.CustomConfig, A3.Runtime.ConfigValues
+
+do
+    local auras = Model.EnsureDB()
+    local shared = auras.shared
+    local pet = auras.perUnit.pet
+    local oldMode, oldLegacy = shared.debuffTypeBorderMode, shared.useDebuffTypeBorders
+    local petLayout = pet and pet.layoutShared and pet.layoutShared.debuff
+    local oldPetMode, oldPetLegacy = petLayout and petLayout.debuffTypeBorderMode,
+        petLayout and petLayout.useDebuffTypeBorders
+    shared.debuffTypeBorderMode, shared.useDebuffTypeBorders = "BORDER", true
+    if petLayout then petLayout.debuffTypeBorderMode, petLayout.useDebuffTypeBorders = nil, nil end
+    A3.InvalidateUnitRuntimeConfig("pet")
+    local live = assert(A3.ResolveUnitFrameConfig("pet").lanes.debuff)
+    assert(Model.ReadDebuffTypeBorderMode("pet") == "BORDER" and live.showAuraBorder,
+        "Pet Debuff Border read the shared 6.x value in the menu but not at runtime")
+    shared.debuffTypeBorderMode, shared.useDebuffTypeBorders = oldMode, oldLegacy
+    if petLayout then petLayout.debuffTypeBorderMode, petLayout.useDebuffTypeBorders = oldPetMode, oldPetLegacy end
+    A3.InvalidateUnitRuntimeConfig("pet")
+end
 
 local function Container(unit, spells, filters, placed)
     Model.ResetCustomContainer(unit, 1)
@@ -29,6 +51,20 @@ local function Compile(unit) return Custom.CompileUnitCustomContainers(Model.Ens
 local function Equal(actual, expected, label)
     assert(actual == expected, ("%s: %s instead of %s"):format(label, tostring(actual), tostring(expected)))
 end
+
+local defensive = Model.ResetCustomContainer("player", 4)
+local factoryDefensive = assert(w.core.MSUF_CreateFactoryPlayerDefensiveAuraContainer())
+assert(defensive.portraitIcon == factoryDefensive.portraitIcon
+    and defensive.placed.x == factoryDefensive.placed.x and defensive.placed.y == factoryDefensive.placed.y
+    and defensive.portraitIcon == true,
+    "resetting Defensive Buffs did not restore its shipped portrait placement")
+
+-- A never-secret helpful spell may appear on a hostile unit; ordinary helpful IDs stay assist-gated.
+Container("target", { 57723 })
+Equal(Compile("target").custom1.identityCandidateMode, "neutral", "never-secret buff on target")
+Container("target", { 123456 })
+local ordinary = Compile("target").custom1
+Equal(ordinary.identityCandidateMode, "assist", "ordinary helpful spell on target")
 
 -- Big defensive narrows the whitelist, it never replaces it.
 local catalog = A3.GetBigDefensiveSpellIDHash()
