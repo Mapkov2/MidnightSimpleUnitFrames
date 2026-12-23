@@ -1554,7 +1554,13 @@ TextStructure.Create = Text.Create
 TextStructure.Apply = Text.Apply
 TextStructure.IsEnabled = Text.IsEnabled
 -- Numeric owners hide their slots on disable. Recheck visibility on reuse just like a released group button.
-function TextStructure.Disable(frame) frame._msufTextLayoutRevision = false end
+function TextStructure.Disable(frame)
+  if not frame then return end
+  frame._msufTextLayoutRevision = false
+  frame._msufTextApplySignature = nil
+  SetShownCached(frame._msufNameDotsFS, false)
+  SetShownCached(frame._msufInlineDotsFS, false)
+end
 local HEALTH_PLAN_PERCENT = 1
 local HEALTH_PLAN_CURRENT = 2
 local HEALTH_PLAN_ABSOLUTE = 3
@@ -1624,6 +1630,7 @@ function NameText.Disable(frame)
   -- Health would bring a name that is hidden on death back with the resurrection.
   if frame then frame._msufNameStatusHidden = nil end
   SetShownCached(frame and frame.nameText, false)
+  SetShownCached(frame and frame._msufNameDotsFS, false)
 end
 
 NameText.Routes = { basic = true, identity = true }
@@ -1965,8 +1972,10 @@ function InlineToT.Disable(frame)
   ClearInlineToTDriver(frame)
   SetShownCached(frame and frame.totInlineSep, false)
   SetShownCached(frame and frame.totInlineText, false)
+  SetShownCached(frame and frame._msufInlineDotsFS, false)
   if frame then
     frame._msufInlineRaw, frame._msufInlineText, frame._msufInlineStamp = nil, nil, nil
+    frame._msufInlineActiveDots = nil
   end
 end
 

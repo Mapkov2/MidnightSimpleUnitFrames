@@ -387,4 +387,37 @@ groupConf.nameColorMode, groupConf.npcNameRed, groupConf.nameNpcClassColor = "CU
 local customStyle = GroupText()
 assert(customStyle.nameColor and not customStyle.nameNpcColor and not customStyle.nameNpcClassColor,
     "custom party name color did not replace NPC color")
+
+-- Runtime element disable/re-enable must retire and repaint separate shortening dots.
+local textElement = assert(h.core.UF.elements.Text)
+local nameElement = assert(h.core.UF.elements.NameText)
+local shortFrame = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+shortFrame:SetSize(220, 40)
+shortFrame.MSUFUnitKey = "target"
+shortFrame.nameText = shortFrame:CreateFontString()
+shortFrame.MSUFSpec = { key = "target", showName = true, showHealthText = false, showPowerText = false,
+    nameFontSize = 14, font = h.env.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
+    text = { nameAnchor = "LEFT", nameShorten = true, nameShortenMax = 4, nameShortenDots = true,
+        nameShortenSide = "LEFT", inlineToT = { enabled = true, unit = "targettarget", separator = ">",
+            nameShorten = true, nameShortenMax = 7, nameShortenDots = true, nameShortenSide = "RIGHT" } } }
+text.Apply(shortFrame, shortFrame.MSUFSpec)
+text.PaintSampleName(shortFrame, "Ancient Forest Guardian")
+local dots = assert(shortFrame._msufNameDotsFS, "shortened name has no dots region")
+assert(dots:IsShown(), "shortened name did not show its dots")
+textElement.Disable(shortFrame)
+nameElement.Disable(shortFrame)
+assert(not dots:IsShown(), "disabling the name left its ellipsis on screen")
+text.Apply(shortFrame, shortFrame.MSUFSpec)
+text.PaintSampleName(shortFrame, "Ancient Forest Guardian")
+assert(dots:IsShown(), "re-enabling the name did not restore its ellipsis")
+text.PaintSampleInline(shortFrame, "Ancient Guardian")
+local inlineDots = assert(shortFrame._msufInlineDotsFS, "shortened inline name has no dots region")
+assert(inlineDots:IsShown(), "shortened inline name did not show its dots")
+local inlineElement = assert(h.core.UF.elements.InlineToT)
+textElement.Disable(shortFrame)
+inlineElement.Disable(shortFrame)
+assert(not inlineDots:IsShown(), "disabling inline target text left its ellipsis on screen")
+text.Apply(shortFrame, shortFrame.MSUFSpec)
+text.PaintSampleInline(shortFrame, "Ancient Guardian")
+assert(inlineDots:IsShown(), "re-enabling inline target text did not restore its ellipsis")
 print("unit_name_format_smoke: PASS " .. flavor .. " (UTF-8, secrets, cache, scopes, legacy, menu/history)")
