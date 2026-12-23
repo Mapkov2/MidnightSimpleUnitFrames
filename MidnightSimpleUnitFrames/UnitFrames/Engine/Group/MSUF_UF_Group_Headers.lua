@@ -1879,8 +1879,9 @@ local function CompleteHeaderLayoutRebind(header, active, previousHeader, previo
   --- Filtering and preserved-group layouts can make Blizzard's real secure
   --- footprint differ from the estimate. Re-clamp against the measured header
   --- once its attributes have synchronously rebuilt the child layout.
-  local actualW = header.GetWidth and header:GetWidth() or nil
-  local actualH = header.GetHeight and header:GetHeight() or nil
+  local measured = header.IsShown and header:IsShown()
+  local actualW = measured and header.GetWidth and header:GetWidth() or nil
+  local actualH = measured and header.GetHeight and header:GetHeight() or nil
   if actualW and actualH and actualW > 0.5 and actualH > 0.5
     and (abs(actualW - totalW) > 0.01 or abs(actualH - totalH) > 0.01) then
     totalW, totalH = actualW, actualH

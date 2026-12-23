@@ -108,6 +108,44 @@ do
     raid.preserveRaidGroups, raid.collapseEmptyGroups, raid.sortMode, raid.sortClassPriority = false, false, "INDEX", false
 end
 
+-- A hidden reused secure header can retain its prior measured rectangle until
+-- it is shown. Its stale size must not replace the freshly computed footprint.
+do
+    raid.preserveRaidGroups, raid.width, raid.height, raid.spacing = false, 100, 40, 2
+    raid.unitsPerColumn, raid.maxColumns, raid.growth = 5, 8, "DOWN"
+    h:SetRaid(5)
+    GF.RefreshAll()
+    Settle()
+    local header, anchor = assert(GF.headers.raid), assert(GF.anchors.raid)
+    header:Hide()
+    assert(not header:IsShown(), "hidden-header fixture did not hide the reused header")
+    local getWidth, getHeight = header.GetWidth, header.GetHeight
+    header.GetWidth = function(self) return self:IsShown() and getWidth(self) or 165 end
+    header.GetHeight = function(self) return self:IsShown() and getHeight(self) or 111 end
+    header:SetSize(165, 111)
+    raid.width = 300
+    GF.RefreshAll()
+    Settle()
+    assert(GF.headers.raid == header, "the hidden-header fixture did not reuse its header")
+    assert(anchor:GetWidth() >= 300,
+        ("a hidden reused header replaced the new group footprint with its stale width %s"):format(anchor:GetWidth()))
+    header.GetWidth, header.GetHeight = getWidth, getHeight
+
+    local complete
+    for index = 1, 80 do
+        local name, value = debug.getupvalue(GF.SetupHeader, index)
+        if name == "CompleteHeaderLayoutRebind" then complete = value break end
+        if not name then break end
+    end
+    assert(complete, "the group setup no longer exposes its completion helper")
+    local hiddenHeader = h.widgets:CreateFrame("Frame", nil, h.widgets.UIParent)
+    hiddenHeader:SetSize(165, 111)
+    hiddenHeader:Hide()
+    complete(hiddenHeader, false, nil, nil, "raid", "raid", raid, anchor, 300, 200, 5, false, false, false, false)
+    assert(anchor:GetWidth() == 300,
+        ("hidden stale geometry changed the calculated anchor to %s"):format(anchor:GetWidth()))
+end
+
 -- Scale Icons for Large Groups: icons shrink above 15 and above 25 members and grow back, without a settings change.
 do
     local auras = raid.auras
