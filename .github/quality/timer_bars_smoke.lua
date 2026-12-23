@@ -21,7 +21,10 @@ function methods:SetShown(value) self.shown = value end
 function methods:IsShown() return self.shown end
 function methods:IsForbidden() return false end
 function methods:IsProtected() return false end
-function methods:SetAlpha(value) self.alpha = value end
+function methods:SetAlpha(value)
+    assert(not Secrets.IsSecret(value), "native alpha readback cannot be passed to SetAlpha")
+    self.alpha = value
+end
 function methods:GetAlpha() return self.alpha end
 function methods:SetSize(w, h) self.width, self.height = w, h end
 function methods:GetWidth() return self.width end
@@ -164,6 +167,20 @@ fire("MIRROR_TIMER_START", "EXHAUSTION", 20000, 60000, -1, 0, "Fatigue")
 fire("MIRROR_TIMER_STOP", "BREATH")
 assert(not breath.frame.shown and Bars.States.fatigue.frame.shown and driver.scripts.OnUpdate)
 assert(MirrorTimer1.alpha == 0.8, "restore exact native alpha")
+do
+    local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_TimerBars.lua", { strict = true })
+    for _, initial in ipairs({ 0, 0.33, 1 }) do
+        MirrorTimer1.alpha = initial
+        if initial == 1 then MirrorTimer1.GetAlpha = function() return Secrets.New("number") end end
+        fire("MIRROR_TIMER_START", "BREATH", 25000, 180000, -1, false, "Breathing")
+        assert(MirrorTimer1.alpha == 0)
+        fire("MIRROR_TIMER_STOP", "BREATH")
+        assert(MirrorTimer1.alpha == initial, "native mirror timer restored the wrong alpha")
+    end
+    MirrorTimer1.GetAlpha, MirrorTimer1.alpha = nil, 0.8
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+end
 fire("MIRROR_TIMER_STOP", "EXHAUSTION")
 assert(not driver.scripts.OnUpdate)
 Bars.Set("feign", "enabled", true)
@@ -177,6 +194,7 @@ assert(not Bars.States.feign.paused, "a different mirror key cannot pause this t
 fire("MIRROR_TIMER_STOP", "DEATH")
 Bars.Set("countdown", "enabled", true)
 local nativeBar = object()
+function nativeBar:GetAlpha() error("tracker child has its own fade, do not read its alpha") end
 nativeBar:Show()
 local nativeTimer = { type = 3, bar = nativeBar, barShowing = true }
 _G.TimerTracker = { timerList = { nativeTimer } }

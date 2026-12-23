@@ -203,7 +203,16 @@ local function NativeFrame(frame, state, tracker)
     local record = muted[frame]
     if enabled and state and state.enabled and state.active and state.hideBlizzard then
         if not record then
-            record = { alpha = frame:GetAlpha(), tracker = tracker, shown = frame:IsShown() }
+            -- Only snapshot the property we own. Tracker children animate
+            -- their own alpha, and a mirror's GetAlpha may lack Color in 12.2.
+            if tracker then
+                local shown = frame:IsShown()
+                if not Public(shown) then return end
+                record = { tracker = tracker, shown = shown }
+            else
+                local alpha = frame:GetAlpha()
+                record = { alpha = Public(alpha) and alpha or 1 }
+            end
             muted[frame] = record
         end
         record.generation = nativeGeneration
@@ -234,10 +243,13 @@ SyncNative = function()
     end
     for frame, record in pairs(muted) do
         if record.generation ~= nativeGeneration then
-            local alpha = record.alpha
-            if record.tracker then alpha = record.tracker.barShowing and 1 or 0 end
-            frame:SetAlpha(alpha)
-            if record.tracker then frame:SetShown(record.shown) end
+            if record.tracker then
+                local showing = record.tracker.barShowing
+                if Public(showing) then frame:SetAlpha(showing and 1 or 0) end
+                frame:SetShown(record.shown)
+            else
+                frame:SetAlpha(record.alpha)
+            end
             muted[frame] = nil
         end
     end
