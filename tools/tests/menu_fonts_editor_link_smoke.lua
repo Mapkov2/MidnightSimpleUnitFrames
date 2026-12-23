@@ -279,6 +279,18 @@ EditorWrites("colors.color.health.text.by.health", "HEALTH", "Health text color 
 local npcColor = Other("colors.npc.name", "NPC", "CLASS")
 PageWrites("colors.npc.name", npcColor, "NPC / boss name color of the Target")
 EditorWrites("colors.npc.name", npcColor, "NPC / boss name color of the Target")
+-- A custom player-name color applies to every name, so NPC name color is inert on both surfaces.
+select(2, EditorRow("colors.player.name")).write("CUSTOM")
+Settle()
+assert(select(2, EditorRow("colors.npc.name")).enabled() == false,
+    client .. ": the editor left NPC / boss name color enabled under Custom Player Name Color")
+OpenPage("target")
+assert(PageEnabled("colors.npc.name") == false,
+    client .. ": the Fonts page left NPC / boss name color enabled under Custom Player Name Color (" .. tostring(PageValue("colors.player.name")) .. ")")
+select(2, EditorRow("colors.player.name")).write("CLASS")
+Settle()
+assert(select(2, EditorRow("colors.npc.name")).enabled() == true,
+    client .. ": NPC / boss name color did not re-enable after leaving Custom Player Name Color")
 PageWrites("text.style.shadow.enabled", "OFF", "Text shadow of the Target")
 EditorWrites("text.style.shadow.enabled", "OFF", "Text shadow of the Target", false, true)
 
@@ -321,6 +333,47 @@ PageWrites("name.shortening.max.length", Other("name.shortening.max.length", 11,
 EditorWrites("name.shortening.max.length", Other("name.shortening.max.length", 9, 14), "Max name length of Party", false, true)
 PageWrites("name.shortening.style", Other("name.shortening.style", "RIGHT", "LEFT"), "Truncation style of Party")
 EditorWrites("name.shortening.style", Other("name.shortening.style", "RIGHT", "LEFT"), "Truncation style of Party", false, true)
+groupFormat.write("CUT")
+select(2, EditorRow("name.shortening.max.length")).write(12)
+Settle()
+-- Choosing the group's own ABBREV_CUT format stores its 12-letter limit.
+-- Turning the broad style back off must leave that explicit format available.
+db.shortenNames = true
+db.general.shortenNameMaxChars, db.general.shortenNameClipSide, db.general.shortenNameShowDots = 12, "LEFT", true
+db.gf_party.enabled, db.gf_party.fontOverride, db.gf_party.fontStyle = true, false, nil
+db.gf_party.nameFormat, db.gf_party.nameShortenEnabled, db.gf_party.nameMaxChars = nil, nil, 0
+OpenPage("gf_party")
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+groupFormat.write("ABBREV_CUT")
+Settle()
+local partyMaxBeforeOff = select(1, mw.core.GF.ResolveNameTruncation("party"))
+assert(partyMaxBeforeOff == 12, client .. ": Party format choice did not set its saved 12-character limit")
+OpenPage("gf_party")
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+local partyMaxAfterOff = select(1, mw.core.GF.ResolveNameTruncation("party"))
+assert(partyMaxAfterOff == 12 and db.gf_party.fontOverride ~= true and db.gf_party.nameFormat == "ABBREV_CUT",
+    client .. ": disabling Party's own text style replaced its saved 12-character name format: " .. tostring(partyMaxAfterOff)
+    .. " / " .. tostring(db.gf_party.nameFormat) .. " / " .. tostring(db.gf_party.fontStyle and db.gf_party.fontStyle.nameMaxChars))
+
+-- A mixed normal/Mythic Raid override state must survive a Fonts page field
+-- edit; the opacity value applies to both records without promoting either
+-- record's whole text style.
+db.general.shortenNameMaxChars, db.general.shortenNameClipSide, db.general.shortenNameShowDots = 12, "LEFT", true
+db.shortenNames = true
+db.gf_raid.fontOverride, db.gf_raid.fontStyle = true, nil
+db.gf_mythicraid.fontOverride, db.gf_mythicraid.fontStyle = false, nil
+db.gf_mythicraid.nameFormat, db.gf_mythicraid.nameShortenEnabled, db.gf_mythicraid.nameMaxChars = nil, nil, nil
+db.gf_raid.fontTextAlpha, db.gf_mythicraid.fontTextAlpha = nil, nil
+OpenPage("gf_raid")
+PageControl("text.style.opacity")._msuf2CommandAction.set(0.7)
+Settle()
+assert(db.gf_raid.fontTextAlpha == 0.7 and db.gf_mythicraid.fontTextAlpha == 0.7
+    and db.gf_raid.fontOverride == true and db.gf_mythicraid.fontOverride == false,
+    client .. ": Raid opacity edit promoted both records to whole text style")
+local mythicMax = select(1, mw.core.GF.ResolveNameTruncation("mythicraid"))
+assert(mythicMax == 12, client .. ": Mythic Raid stopped inheriting the shared 12-character name limit")
 
 -- The old Shorten names switch and the name-format selector share one writer.
 -- Searching either must leave exactly one visible selector in that scope.
@@ -398,6 +451,115 @@ end
 CheckNameFormat(assert(M.GroupEditor.Open("party")), "party", "Name")
 CheckNameFormat(assert(M.EditorPilot.Open("target")), "target", "Name and texts")
 CheckNameFormat(assert(M.EditorPilot.Open("all frames")), "all frames", "Name")
+
+-- Enabling a local text style without local name colors continues to inherit
+-- the shared custom name color, and the Fonts page can still edit that choice.
+db.general.nameColorMode, db.general.nameColorR, db.general.nameColorG, db.general.nameColorB = "CUSTOM", 0.18, 0.37, 0.59
+db.target.fontOverride, db.target.fontStyle = false, nil
+db.target.nameColorMode, db.target.nameClassColor, db.target.npcNameRed, db.target.nameNpcClassColor = nil, nil, nil, nil
+OpenPage("target")
+local colorSection = assert(M.cache.opt_fonts.sections.fonts_name_power_colors)
+if colorSection._msuf2EnsureContent then colorSection._msuf2EnsureContent() end
+colorSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
+Settle()
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+mw.core.UF.Config.Refresh()
+local targetText = mw.core.UF.Config.GetSpec("target").text
+assert(db.target.fontOverride == true and targetText.nameCustomColor
+    and targetText.nameCustomColor.r == 0.18 and targetText.nameCustomColor.g == 0.37 and targetText.nameCustomColor.b == 0.59,
+    client .. ": enabling Target own text style shadowed shared custom name color")
+assert(PageValue("colors.player.name") == "CUSTOM", client .. ": Fonts page lost the inherited custom name color mode")
+PageControl("colors.player.name")._msuf2CommandAction.set("CLASS")
+Settle()
+assert(db.target.nameColorMode == "CLASS" and db.target.fontStyle.nameColorMode == true,
+    client .. ": Fonts page could not repair the Target's name color mode")
+db.gf_party.enabled, db.gf_party.fontOverride, db.gf_party.fontStyle = true, false, nil
+db.gf_party.nameColorMode, db.gf_party.nameClassColor = "DEFAULT", false
+OpenPage("gf_party")
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+mw.core.GF.InvalidateCompiledSpecs("party")
+local partyR, partyG, partyB = mw.core.GF.ResolveNameColor("party")
+assert(db.gf_party.fontOverride == true and partyR == 0.18 and partyG == 0.37 and partyB == 0.59,
+    client .. ": enabling Party own text style shadowed shared custom name color")
+db.gf_raid.fontOverride, db.gf_raid.fontStyle = false, nil
+db.gf_raid.nameColorMode, db.gf_raid.nameClassColor = "DEFAULT", false
+db.gf_mythicraid.fontOverride, db.gf_mythicraid.fontStyle = false, { nameColorMode = true }
+db.gf_mythicraid.nameColorMode, db.gf_mythicraid.nameColorR, db.gf_mythicraid.nameColorG, db.gf_mythicraid.nameColorB = "CUSTOM", 0.8, 0.6, 0.4
+OpenPage("gf_raid")
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+local raidR, raidG, raidB = mw.core.GF.ResolveNameColor("raid")
+local mythicR, mythicG, mythicB = mw.core.GF.ResolveNameColor("mythicraid")
+assert(raidR == 0.18 and raidG == 0.37 and raidB == 0.59,
+    client .. ": materialized Raid DEFAULT shadowed shared custom name color")
+assert(mythicR == 0.8 and mythicG == 0.6 and mythicB == 0.4,
+    client .. ": enabling Raid own style overwrote Mythic Raid's explicit name color")
+
+-- Turning the broad style on seeds only absent color-owner companions. A
+-- deliberate false marker must survive, and an owner changed through the
+-- actual editor while the broad style is on must remain local when it is off.
+db.gf_party.enabled, db.gf_party.fontOverride = true, false
+db.gf_party.fontStyle = { nameClassColor = false }
+db.gf_party.nameColorMode, db.gf_party.nameClassColor = "DEFAULT", false
+OpenPage("gf_party")
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+assert(db.gf_party.fontOverride == true and db.gf_party.fontStyle.nameClassColor == false,
+    client .. ": enabling group style changed an existing false color-owner marker")
+select(2, EditorRow("colors.player.name")).write("CLASS")
+Settle()
+assert(db.gf_party.nameColorMode == "CLASS" and db.gf_party.fontStyle.nameColorMode == true,
+    client .. ": the group editor did not record its explicit local color edit")
+OpenPage("gf_party")
+World.FireScript(PageControl("scope.override.enabled"), "OnClick", "LeftButton")
+Settle()
+assert(db.gf_party.fontOverride ~= true and db.gf_party.fontStyle.nameClassColor == false
+    and db.gf_party.nameColorMode == "CLASS" and db.gf_party.fontStyle.nameColorMode == true,
+    client .. ": disabling group style erased a pre-existing false or later user-owned color choice")
+
+-- Version 6 stored group shortening under the whole text-style switch. The
+-- row's All frames button must release those old keys so it inherits the
+-- shared 12-letter limit, including after a later shared edit.
+db._msufProfileSchema = 600
+local UnitRows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local function NameLength(row) return row.control == "menu2.opt.fonts.global.name.shortening.max.length" end
+db.shortenNames, db.general.nameFormat, db.general.shortenNameMaxChars = true, "CUT", 12
+db.general.shortenNameClipSide, db.general.shortenNameShowDots = "LEFT", true
+db.gf_party.fontOverride, db.gf_party.fontStyle = true, nil
+db.gf_party.nameFormat, db.gf_party.nameShortenEnabled, db.gf_party.nameMaxChars = nil, true, 9
+db.gf_party.nameClipSide, db.gf_party.nameNoEllipsis = "RIGHT", false
+M.SyncExternalHistoryState()
+local lengthWidget, lengthRow, lengthEditor = UnitRows.Show(mw, "party", NameLength)
+assert(lengthWidget._msuf2CommandAction.get() == 9, client .. ": the saved version 6 Party name length was not shown")
+local lengthHolder = assert(lengthEditor.currentRows.widgets[lengthRow.key])
+World.FireScript(assert(lengthHolder.styleDefault), "OnClick", "LeftButton")
+mw:RunTimers()
+local partySharedMax = select(1, mw.core.GF.ResolveNameTruncation("party"))
+assert(partySharedMax == 12 and not mw.core.UF.FontKeyOwned(db.gf_party, "nameMaxChars"),
+    client .. ": Party did not return to the shared 12-letter length: " .. tostring(partySharedMax)
+    .. " general=" .. tostring(db.general.shortenNameMaxChars)
+    .. " enabled=" .. tostring(db.shortenNames) .. " format=" .. tostring(db.gf_party.nameFormat)
+    .. " ownsFormat=" .. tostring(db.gf_party.fontStyle and db.gf_party.fontStyle.nameFormat)
+    .. " runtime=" .. tostring(mw.core.GF.GetConf("party").nameMaxChars)
+    .. " / " .. tostring(db.gf_party.fontOverride) .. " / " .. tostring(db.gf_party.fontStyle and db.gf_party.fontStyle.nameShortenEnabled)
+    .. " / " .. tostring(db.gf_party.fontStyle and db.gf_party.fontStyle.nameMaxChars))
+db.general.shortenNameMaxChars = 14
+M.SyncExternalHistoryState()
+assert(select(1, mw.core.GF.ResolveNameTruncation("party")) == 14,
+    client .. ": Party did not follow the later shared length change")
+db.target.fontOverride, db.target.fontStyle = true, nil
+db.target.shortenNames, db.target.shortenNameMaxChars = true, 9
+local targetLength, targetRow, targetEditor = UnitRows.Show(mw, "target", NameLength)
+assert(targetLength._msuf2CommandAction.get() == 9, client .. ": Target did not show its saved version 6 name length")
+local targetLengthHolder = assert(targetEditor.currentRows.widgets[targetRow.key])
+World.FireScript(assert(targetLengthHolder.styleDefault), "OnClick", "LeftButton")
+mw:RunTimers()
+mw.core.UF.Config.Refresh()
+assert(mw.core.UF.Config.GetSpec("target").text.nameShortenMax == 14
+    and not mw.core.UF.FontKeyOwned(db.target, "shortenNameMaxChars"),
+    client .. ": Target did not return to the shared length after releasing its version 6 setting")
 
 print("menu_fonts_editor_link_smoke " .. client .. ": the Fonts page and the editor read each other's Baseline, Text opacity,"
     .. " Outline, Rendering, Text shadow, Shadow distance and opacity, text colour modes, a unit's and a group scope's name"

@@ -491,7 +491,7 @@ local function ScopeWrite(scope, flag, sharedTable, key, value, default)
         return
     end
     -- A frame without the whole Own text style takes over just the key, from the Fonts page as well.
-    if IsFrameScope(scope) and flag == "fontOverride" and (M.editorFontScope or not ScopeHasOverride(scope, flag)) then
+    if IsFrameScope(scope) and flag == "fontOverride" then
         for i = 1, #(keys or {}) do
             local entryKey = keys[i]
             db[entryKey] = db[entryKey] or {}
@@ -668,6 +668,10 @@ end
 local function SeedGFFontOverride(entry, enabled)
     local general = G()
     local function Detail(key, value, inherited)
+        if not enabled and type(entry.fontStyle) == "table" and entry.fontStyle[key] == true then
+            M.ControlSchema.ForgetProjection(entry, key)
+            return
+        end
         if not enabled or (inherited or entry[key] == nil) and not MSUF.UF.FontKeyOwned(entry, key) then
             M.ControlSchema.Companion(entry, key, enabled, value)
         end
@@ -679,6 +683,7 @@ local function SeedGFFontOverride(entry, enabled)
     Detail("nameNoEllipsis", general.shortenNameShowDots == false, inherited and entry.nameNoEllipsis == false)
     Detail("nameMaxChars", tonumber(general.shortenNameMaxChars) or 6, inherited)
 end
+local FONT_NAME_COLOR_KEYS = { "nameColorMode", "nameClassColor", "npcNameRed", "nameNpcClassColor" }
 local function FontOverrideSetFor(scope, enabled, reason)
     scope = NormalizeScopeKey(scope)
     if scope == "shared" then return false end
@@ -688,6 +693,25 @@ local function FontOverrideSetFor(scope, enabled, reason)
         db[key] = db[key] or {}
         local entry = db[key]
         if IsGFScope(scope) then SeedGFFontOverride(entry, enabled) end
+        if enabled and entry.fontOverride ~= true then
+            local owners = entry.fontStyle
+            if type(owners) ~= "table" then owners = {} entry.fontStyle = owners end
+            for _, colorKey in ipairs(FONT_NAME_COLOR_KEYS) do
+                if owners[colorKey] == nil then
+                    local value = entry[colorKey]
+                    local explicit = value ~= nil and value ~= false and not (colorKey == "nameColorMode" and value == "DEFAULT")
+                    M.ControlSchema.Companion(owners, colorKey, true, explicit)
+                end
+            end
+        elseif not enabled and entry.fontOverride == true then
+            local owners = entry.fontStyle
+            if type(owners) == "table" then
+                for _, colorKey in ipairs(FONT_NAME_COLOR_KEYS) do
+                    M.ControlSchema.Companion(owners, colorKey, false)
+                end
+                if not next(owners) then entry.fontStyle = nil end
+            end
+        end
         entry.fontOverride = M.ControlSchema.ProjectedValue(entry, "fontOverride", enabled, enabled, entry.fontOverride ~= nil)
     end
     ApplyFontsFor(scope, reason or "MSUF2_FONT_OVERRIDE")
@@ -1032,7 +1056,7 @@ local DISPEL_TYPE_PRIORITY_ALLOWED = M.KeySetFromWords "magic curse disease pois
 local PRIORITY_LABELS, PRIORITY_COLORS = {}, {}
 for _, row in ipairs({
     { "dispel", "Dispel", 0.25, 0.75, 1.00 },
-    { "aggro", "Aggro", 1.00, 0.50, 0.00 },
+    { "aggro", "Aggro", 1.00, 0.55, 0.00 },
     { "purge", "Purge", 1.00, 0.85, 0.00 },
     { "bossTarget", "Boss Target", 1.00, 0.82, 0.00 },
     { "magic", "Magic", 0.20, 0.60, 1.00 },

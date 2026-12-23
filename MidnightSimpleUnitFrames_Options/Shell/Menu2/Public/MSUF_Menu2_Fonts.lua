@@ -540,7 +540,11 @@ local function BuildFontTextColors(ctx, colors, fontScopeReason)
         if healthColor then M.AddControlTooltip(healthColor, colorRows[3].label, colorRows[3].help, tip) end
     end
     if fontScopeReason and W.SetControlsDisabledReason then W.SetControlsDisabledReason(colorControls, fontScopeReason) end
-    M.TrackRefresh(ctx, function() SetControlsEnabled(colorControls, CurrentFontScopeCanEdit()) end)
+    M.TrackRefresh(ctx, function()
+        local scopeCanEdit = CurrentFontScopeCanEdit()
+        SetControlsEnabled(colorControls, scopeCanEdit)
+        SetControlEnabled(npcColor, scopeCanEdit and FontTextColorModeGetFor(CurrentFontScope(), "name") ~= "CUSTOM")
+    end)
 end
 
 local function BuildFontStyle(ctx, text, sample, fontScopeReason)

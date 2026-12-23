@@ -733,7 +733,15 @@ for i, info in ipairs({
     Rows.colors[i] = { kind = "dropdown", path = info[1], label = info[2], values = info[3], width = 280, help = info[5],
         get = function() return GP.FontTextColorModeGetFor(CurrentFontScope(), kind) end,
         set = function(v) GP.FontTextColorModeSetFor(CurrentFontScope(), kind, v) end, reason = FONT_COMPOSITE,
-        enabled = CurrentFontScopeCanEdit }
+        enabled = function()
+            if not CurrentFontScopeCanEdit() then return false end
+            if kind == "npc" then return GP.FontTextColorModeGetFor(CurrentFontScope(), "name") ~= "CUSTOM" end
+            return true
+        end }
+    if kind == "npc" then
+        Rows.colors[i].reason = "Custom color gives every name one color."
+        Rows.colors[i].help = info[5] .. " Custom player name color overrides this setting."
+    end
     if kind == "power" then
         Rows.colors[i].metaExact = { companionWrites = Schema.ScopedFields({ "powerTextColorByType" }, false).keys }
     end

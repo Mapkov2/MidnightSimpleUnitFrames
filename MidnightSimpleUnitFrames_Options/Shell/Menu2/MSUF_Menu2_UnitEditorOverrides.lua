@@ -360,7 +360,7 @@ end
 
 local function ResetFontField(scope, dest, field)
     for _, key in ipairs(FontKeysForScope(scope, field)) do
-        if OwnsFontKey(dest, key) or type(dest.fontStyle) == "table" and dest.fontStyle[key] then
+        if MSUF.UF.FontKeyOwned(dest, key) or type(dest.fontStyle) == "table" and dest.fontStyle[key] == true then
             M.GlobalPage.SetFontKeyOwner(dest, key, false)
         end
     end
