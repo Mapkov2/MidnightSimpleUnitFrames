@@ -483,6 +483,31 @@ do
     CheckMember("After a new Party texture")
 end
 
+-- A Party marked as using its own bar settings, but left without a texture by the look, draws the look's shared one.
+do
+    Commit(factory)
+    Check(Looks.Apply("modernDark", "groups"), "Modern Dark did not apply to the groups")
+    w:RunTimers()
+    local look = BarTextures("party")
+    local old = M.DeepCopy(factory)
+    old.gf_party.barTexture, old.gf_party.barBgTexture, old.gf_party._barTextureOverrideMigrated = "Flat", "Flat", nil
+    for name, start in pairs({ ["An older profile with own Party textures"] = function() Commit(old) end,
+        ["Party's Saved bar style"] = function()
+            Commit(factory)
+            M.GlobalPage.ScopeSetOverride("gf_party", "hlOverride", true)
+        end }) do
+        start()
+        Check(M.EnsureDB().gf_party.hlOverride == true, name .. " did not mark Party's bars as its own")
+        local before = BarTextures("party")
+        Check(before ~= look and Looks.Apply("modernDark", "groups"), name .. ": Modern Dark did not apply to the groups")
+        w:RunTimers()
+        Check(BarTextures("party") == look, name .. ": Party draws " .. BarTextures("party") .. " after Modern Dark, not " .. look)
+        Check(Looks.Apply("current", "groups"), name .. ": Current look refused")
+        w:RunTimers()
+        Check(BarTextures("party") == before, name .. ": Current look draws " .. BarTextures("party") .. ", not " .. before)
+    end
+end
+
 -- The old unified colour must survive edits made between the two picks.
 for _, scope in ipairs({ "units", "groups" }) do
     Commit(factory)

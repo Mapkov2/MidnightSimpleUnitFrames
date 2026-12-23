@@ -120,9 +120,9 @@ local function FitTexts(profile, look, root, sizes)
 end
 
 -- A group frame without its own bar texture or text style draws the global one (GF.ResolveBarTexture / ResolveBarBgTexture
--- test barStyle, barTextureOverride, hlOverride; the MSUF_GroupFrames_DB_Text resolvers test fontStyle, fontOverride and
--- need a value). The font face has no group setting: it stays global. Each pin: the group key, its flag table, the global
--- value as the resolvers read it.
+-- test barStyle, barTextureOverride, hlOverride; the MSUF_GroupFrames_DB_Text resolvers test fontStyle, fontOverride). Both
+-- need a value: a flag without one still draws the global. The font face has no group setting: it stays global. Each pin: the
+-- group key, its flag table, the global value as the resolvers read it.
 local function Background(g)
     local key = g.barBackgroundTexture
     if key == nil or key == "" then return g.barTexture end
@@ -156,7 +156,8 @@ local function Owned(conf, key, flags)
     elseif flags == "barStyle" then own = conf.barTextureOverride == true or conf.barTextureOverride == nil and conf.hlOverride == true
     else own = conf.fontOverride == true end
     if key == "useGlobalFontColor" then return own and conf.useGlobalFontColor == false and conf.fontR ~= nil end
-    return own and (flags == "barStyle" or conf[key] ~= nil)
+    if key == "barBackgroundTexture" and conf[key] == nil then key = "barBgTexture" end
+    return own and conf[key] ~= nil
 end
 -- All groups keeps the live general settings. Resolve the look's inherited health
 -- mode here, before the group compiler can fall back to the live palette.
