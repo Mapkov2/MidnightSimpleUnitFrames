@@ -16,6 +16,7 @@ local function Surface(scale)
     return {
         SetScript = function(self, key, fn) self[key] = fn end,
         GetEffectiveScale = function() return scale end,
+        IsVisible = function(self) return not self.hidden end,
     }
 end
 for _, api in ipairs({ ns.UFPreviewZoomPan, M.GroupPreviewZoomPan }) do
@@ -102,3 +103,28 @@ for _, group in ipairs({ false, true }) do
     end
 end
 print("preview_zoom_pan_smoke: scaled unit and group pan PASS")
+
+-- A pan can finish between two ticks, including the driver's button-up fallback.
+for _, api in ipairs({ ns.UFPreviewZoomPan, M.GroupPreviewZoomPan }) do
+    for _, finish in ipairs({ "release", "implicit", "tick", "hidden", "cancel" }) do
+        local surface, box, moves, held = Surface(0.8), { _manualZoom = 1.25 }, 0, true
+        env.IsMouseButtonDown = function() return held end
+        box.OnPreviewCanvasMoved = function() moves = moves + 1 end
+        assert(api.Start(surface, box, "LeftButton", true))
+        x, y = x + 16, y - 8
+        surface:OnUpdate()
+        assert(box._zoomPanX == 20 and box._zoomPanY == -10)
+        x, y = x + 16, y - 8
+        if finish == "tick" then surface:OnUpdate() end
+        held = false
+        surface.hidden = finish == "hidden"
+        if finish == "implicit" then surface:OnUpdate()
+        elseif finish == "cancel" then api.Stop(surface)
+        else api.Stop(surface, "LeftButton") end
+        local dx = (finish == "hidden" or finish == "cancel") and 20 or 40
+        assert(box._zoomPanX == dx and box._zoomPanY == -dx / 2 and box._manualZoom == 1.25,
+            finish .. ": pan ended at " .. tostring(box._zoomPanX) .. "," .. tostring(box._zoomPanY))
+        api.Stop(surface, "LeftButton")
+        assert(not surface.OnUpdate and moves == 1, finish .. ": canvas completion count")
+    end
+end

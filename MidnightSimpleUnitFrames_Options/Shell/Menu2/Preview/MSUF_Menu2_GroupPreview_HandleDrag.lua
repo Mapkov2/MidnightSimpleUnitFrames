@@ -319,7 +319,7 @@ function Stage.BindDrag(st)
     local UpdateHandleDrag, dragHistory
     BindPickerLabel(st)
     local function StopHandleDrag(handle, button, allowOpenSettings)
-        if box._stage and box._stage._msufGFPreviewPanning then StopPan(box._stage) end
+        if box._stage and box._stage._msufGFPreviewPanning then StopPan(box._stage, button) end
         if button and button ~= "LeftButton" then return end
         local driver = box._dragFrame
         local source = driver._pressSource or handle or driver._handle

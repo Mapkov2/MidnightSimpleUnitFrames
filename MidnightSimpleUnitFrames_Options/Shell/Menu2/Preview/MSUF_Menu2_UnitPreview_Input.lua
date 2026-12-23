@@ -219,7 +219,7 @@ end
 local HandleDragUpdate
 StopHandleDrag = function(self, button, allowOpenSettings)
     local preview = self._preview
-    if StopPreviewPan and preview.canvas and preview.canvas._msufPreviewPanning then StopPreviewPan(preview.canvas) end
+    if StopPreviewPan and preview.canvas and preview.canvas._msufPreviewPanning then StopPreviewPan(preview.canvas, button) end
     if button and button ~= "LeftButton" then return end
     local driver = preview.dragFrame
     local source = driver._pressSource or self

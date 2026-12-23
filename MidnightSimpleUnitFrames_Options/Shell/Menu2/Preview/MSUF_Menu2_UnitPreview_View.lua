@@ -405,7 +405,7 @@ function BoxBuild.MockCast(box, s)
     mock.cast:EnableMouse(false)
     mock.cast:SetScript("OnMouseUp", function(self, button)
         if canvas._msufPreviewPanning then
-            StopPreviewPan(canvas)
+            StopPreviewPan(canvas, button)
             return
         end
         if button and button ~= "LeftButton" then return end

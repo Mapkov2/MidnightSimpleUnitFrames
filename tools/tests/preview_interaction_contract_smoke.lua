@@ -307,6 +307,26 @@ local function QuickMove(part, surface, read, kind)
 end
 QuickMove(handle, box.dragFrame, UnitPosition, "player")
 
+-- A handle starts a pan with Ctrl; releasing Ctrl first must still finish that pan.
+local function CheckPan(preview, part, stop)
+    local surface = preview.canvas or preview._stage
+    local ctrl = mw.env.IsControlKeyDown
+    mw.env.IsControlKeyDown = function() return true end
+    mouseDown = true
+    part:GetScript("OnMouseDown")(part, "LeftButton")
+    mw.env.IsControlKeyDown = ctrl
+    local scale = surface:GetEffectiveScale()
+    cursorX = cursorX + 16 * scale
+    surface:GetScript("OnUpdate")(surface, .016)
+    local mid = preview._zoomPanX
+    cursorX, mouseDown = cursorX + 9 * scale, false
+    part:GetScript(stop)(part, stop == "OnMouseUp" and "LeftButton" or nil)
+    assert(preview._zoomPanX == mid + 9 and not surface:GetScript("OnUpdate"), stop .. " lost the pan endpoint")
+    assert(not M.IsHistoryCapturing(), "canvas movement started a settings transaction")
+end
+CheckPan(box, handle, "OnMouseUp")
+CheckPan(box, box.canvas, "OnDragStop")
+
 -- The pointer owns the selection and its undo step until it is released.
 -- The same native handles are reused by the next scope.
 local function InterruptedDrag(ui, preview, part, driver, from, to, prefix)
@@ -468,6 +488,8 @@ local name = assert(group._textHandles.name, "group name handle missing")
 Click(name)
 assert(group._selectedHandle == name, "group click did not select name")
 CheckPopupKeys(group, name)
+CheckPan(group, name, "OnDragStop")
+CheckPan(group, group._mock, "OnMouseUp")
 M.ClearHistory()
 QuickMove(name, group._dragFrame, function()
     local ok, x, y = group:NudgeHandleExact(name._key, 0, 0)

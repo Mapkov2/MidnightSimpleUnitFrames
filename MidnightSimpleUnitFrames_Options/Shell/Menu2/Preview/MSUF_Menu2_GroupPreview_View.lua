@@ -156,8 +156,8 @@ function View.Mock(state)
     if mock.SetPropagateMouseWheel then mock:SetPropagateMouseWheel(false) end
     mock:SetScript("OnMouseWheel", Deps.Interaction.ZoomWheel)
     mock:SetScript("OnMouseDown", function(_, button) Deps.Interaction.StartPan(stage, box, button, true) end)
-    mock:SetScript("OnMouseUp", function()
-        if stage._msufGFPreviewPanning then Deps.Interaction.StopPan(stage) end
+    mock:SetScript("OnMouseUp", function(_, button)
+        if stage._msufGFPreviewPanning then Deps.Interaction.StopPan(stage, button) end
     end)
     -- Stands in for the live frame's MSUFSpec.scope: the shared preview border
     -- helper puts group mocks in the group foreground band (Layers.BorderOffset).
