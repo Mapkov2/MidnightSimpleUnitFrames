@@ -401,4 +401,30 @@ do
     assert(core.UF.Factory.AnchorDependsOn(parent, target), "a restricted ancestor was missed")
     assert(not core.EditModeController.Snap.RidesOn(parent, target, 1), "Snap did not refuse a restricted ancestor")
 end
+if core.Client.HostsCooldownManager then
+    local general = db.general
+    local oldAnchor, oldPosition = general.anchorToCooldown, general.cooldownAnchorPosition
+    local oldPlayerHeight, oldTargetHeight = db.player.height, db.target.height
+    local oldPlayerAnchor, oldTargetAnchor = db.player.anchorFrameName, db.target.anchorFrameName
+    local oldPlayerUnitAnchor, oldTargetUnitAnchor = db.player.anchorToUnitframe, db.target.anchorToUnitframe
+    general.anchorToCooldown, general.cooldownAnchorPosition = true, "TOP"
+    db.player.height, db.target.height = 40, 40
+    db.player.anchorFrameName, db.target.anchorFrameName = nil, nil
+    db.player.anchorToUnitframe, db.target.anchorToUnitframe = "GLOBAL", "GLOBAL"
+    local before = core.UF.Config.CompileSpec("target", {}).y
+    local factory, calls = core.UF.Factory, 0
+    local reanchor = factory.ForceReanchor
+    factory.ForceReanchor = function(...) calls = calls + 1; return reanchor(...) end
+    assert(M.UnitFrameSize, "missing frame-size editor provider")
+    M.UnitFrameSize.Write({ key = "player" }, "h", 160)
+    settle()
+    factory.ForceReanchor = reanchor
+    local after = core.UF.Config.CompileSpec("target", {}).y
+    assert(calls > 0, "player height edit did not reanchor the shared cooldown layout")
+    assert(before ~= after, "target row did not use the updated shared cooldown edge")
+    general.anchorToCooldown, general.cooldownAnchorPosition = oldAnchor, oldPosition
+    db.player.height, db.target.height = oldPlayerHeight, oldTargetHeight
+    db.player.anchorFrameName, db.target.anchorFrameName = oldPlayerAnchor, oldTargetAnchor
+    db.player.anchorToUnitframe, db.target.anchorToUnitframe = oldPlayerUnitAnchor, oldTargetUnitAnchor
+end
 print("OK: anchor offsets, Edit Mode precision and cooldown alignment (" .. client .. ")")

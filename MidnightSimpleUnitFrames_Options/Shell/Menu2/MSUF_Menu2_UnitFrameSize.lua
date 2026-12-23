@@ -21,6 +21,14 @@ local function ScopeFrame(unit)
     return units and UF.GetFrame(units[1])
 end
 
+local function ReanchorSharedCooldownRows(unit, changes)
+    if changes.height == nil or (unit ~= "player" and unit ~= "target") then return end
+    local general = M.GetGeneralDB()
+    if not general or general.anchorToCooldown ~= true
+        or (general.cooldownAnchorPosition ~= "TOP" and general.cooldownAnchorPosition ~= "BOTTOM") then return end
+    MSUF.UF.Factory.ForceReanchor()
+end
+
 function Size.Read(box)
     local conf = M.GetUnitDB(box.key)
     return tonumber(conf.width) or DEFAULT.w, tonumber(conf.height) or DEFAULT.h, M.UnitPage.FrameEnabled(box.key)
@@ -41,11 +49,15 @@ local function Apply(unit, changes, label)
     local step = M.FrameSizeHistory(unit, label, changes, tonumber(conf.width) or DEFAULT.w, tonumber(conf.height) or DEFAULT.h)
     M.CaptureHistory(step, "uf_" .. unit .. ":frame_size:" .. label, function()
         for field, value in pairs(changes) do M.SetUnitValue(unit, field, value, REASON) end
-        if not (frame and conf.width and conf.height) then return end
+        if not (frame and conf.width and conf.height) then
+            ReanchorSharedCooldownRows(unit, changes)
+            return
+        end
         -- The queued unit apply runs later; Edit Mode resizes the live frame now so the new edge can be measured.
         frame:SetSize(conf.width, conf.height)
         local x, _, moved = util.TranslateFramePosition(frame, conf.offsetX or conf.x, conf.offsetY, nil, nil, resizeX)
         if moved then M.SetUnitValue(unit, "offsetX", x, REASON) end
+        ReanchorSharedCooldownRows(unit, changes)
     end, unit)
 end
 
