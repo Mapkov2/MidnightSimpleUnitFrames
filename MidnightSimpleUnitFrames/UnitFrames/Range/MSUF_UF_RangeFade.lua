@@ -1426,13 +1426,23 @@ local function DriverOnEvent(source, event, unit, a, b, c)
   end
 
   if event == "PLAYER_TARGET_CHANGED" then
-    if not (activeUnits.target or activeUnits.targettarget) then return end
+    if not (activeUnits.target or activeUnits.targettarget) then
+      -- Target identity still changes while Edit Mode suspends range writes.
+      -- Drop old answers so the next live apply cannot reuse them.
+      MarkTargetSpellSyncDirty()
+      TargetClearStates()
+      return
+    end
     -- The new identity can switch UnitNeedsPoll between friendly, hostile, and
     -- neutral coverage even though the visible target frame itself stayed
     -- active. Evaluate target and targettarget in their established order, then
     -- rebuild membership once so neither scheduler work nor timer arms double.
     MarkPollSetDirty()
-    ScheduleTargetRange()
+    local targetScheduled = ScheduleTargetRange()
+    if not targetScheduled then
+      MarkTargetSpellSyncDirty()
+      TargetClearStates()
+    end
     ScheduleTargetTargetRange(true)
     RebuildPollSet()
     return

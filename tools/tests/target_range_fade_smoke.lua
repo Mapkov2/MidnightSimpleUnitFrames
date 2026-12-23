@@ -844,6 +844,21 @@ local function AffectsSwitch()
     assert(#world.errors == 0, table.concat(world.errors, "\n"))
 end
 
+local function TargetRangeDuringEditMode()
+    local world, frame, state = NewTarget("HUNTER", { [75] = true })
+    Acquire(world, state, true)
+    assert(frame:GetAlpha() == 1, "near target baseline was not opaque")
+    world.env.MSUF_UnitEditModeActive = true
+    state.result = false
+    world.base:FireEvent("PLAYER_TARGET_CHANGED")
+    assert(frame:GetAlpha() == 1, "Target preview faded while Edit Mode was active")
+    world.env.MSUF_UnitEditModeActive = nil
+    assert(world.core.UF.Range.RegisterFrame(frame, frame.MSUFSpec), "Target range did not resume after Edit Mode")
+    assert(frame:GetAlpha() == OUT_ALPHA,
+        "live Target reused the previous target's in-range result after Edit Mode")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
 -- In combat UnitInRange answers with two protected booleans. Every friendly
 -- frame hands them to the native alpha writer, also without a friendly spell.
 local function ProtectedGroupRange()
@@ -930,6 +945,7 @@ StillUnits()
 TargetChurn()
 OOCFadeCastbar()
 AffectsSwitch()
+TargetRangeDuringEditMode()
 Reveal(false)
 Reveal(true)
 ReplacedProbe()
