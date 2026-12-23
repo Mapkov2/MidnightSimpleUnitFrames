@@ -87,24 +87,31 @@ do
 end
 
 -- The client language ships with Options even when the companion is disabled.
-for _, saved in ipairs({ "deDE", "frFR" }) do
-    local w = World.New(root, flavor, { locale = "deDE" })
+for _, case in ipairs({ { "deDE", "deDE" }, { "deDE", "frFR" }, { "enUS", "deDE", true } }) do
+    local client, saved, shared = unpack(case)
+    local w = World.New(root, flavor, { locale = client })
     local gameType = w.client.isForever and "camelot" or w.client.gameType
     local suffix, addon = w.client.tocSuffix, "MidnightSimpleUnitFrames"
-    w:LoadGraph(addon, World.Graph(root, World.CoreTOC(suffix), "deDE", gameType), w.core)
+    w:LoadGraph(addon, World.Graph(root, World.CoreTOC(suffix), client, gameType), w.core)
     w.env.MSUF_DB = { general = { menuLocale = saved } }
     local ns, calls, warned = w.core, 0, false
     ns.FinalizeLocale()
     local L = ns.L
+    if shared then ns.RegisterLocale(saved).SuiteOnly = "Suite" end
     ns.Chat = function(tone, message) warned = tone == "warn" and message:find("Locales", 1, true) end
     w.env.C_AddOns.LoadAddOn = function() calls = calls + 1 return false, "DISABLED" end
-    w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(suffix), "deDE", gameType), w.options)
+    w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(suffix), client, gameType), w.options)
     Check(not w:FirstFailure(), w:FirstFailure() and w:FirstFailure().message)
-    Check(ns.OptionsLODReady and ns.LocaleAddonLoaded and ns.LOCALE == "deDE"
-        and L == ns.L and L == ns.LocaleRegistry.deDE and L["Search all settings"] == "Global suchen",
-        "client language missing with disabled companion")
-    Check(calls == (saved == "deDE" and 0 or 1) and (not not warned) == (saved ~= "deDE"),
+    Check(ns.OptionsLODReady and ns.LocaleAddonLoaded and ns.LOCALE == client
+        and L == ns.L and L == ns.LocaleRegistry[client] and L["Search all settings"] ==
+            (client == "deDE" and "Global suchen" or "Search all settings"), "client language missing with disabled companion")
+    Check(calls == (saved == client and 0 or 1) and (not not warned) == (saved ~= client),
         "wrong companion request or fallback warning")
+    Check(L.Edit == (client == "deDE" and "Bearbeiten" or "Edit") and L.Slot == (client == "deDE" and "Steckplatz" or "Slot"),
+        "compact override leaked into the fallback menu")
+    Check(w.env.BINDING_NAME_MSUF_TOGGLE_OPTIONS == (client == "deDE" and "MSUF öffnen" or "Open MSUF"),
+        "fallback left the binding label in the old language")
+    Check(not shared or L.SuiteOnly == "Suite", "fallback removed Suite-owned translations")
 end
 
 local world = World.New(root, flavor)
