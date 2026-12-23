@@ -1376,6 +1376,14 @@
       "phase": "menu"
     },
     {
+      "test": "tools/tests/crosshair_spec_spell_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/combat_timer_format_smoke.lua",
       "phase": "menu",
       "clients": [

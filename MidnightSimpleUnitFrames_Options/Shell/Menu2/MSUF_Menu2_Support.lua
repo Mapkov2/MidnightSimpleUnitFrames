@@ -997,8 +997,8 @@ function M.GetGameplayMeleeSpellID(g)
     g = g or GameplayDB()
     local id = 0
     if g.meleeSpellPerSpec and type(g.nameplateMeleeSpellIDBySpec) == "table" then
-        local specID = M.GetGameplayPlayerSpecID()
-        if specID then id = tonumber(g.nameplateMeleeSpellIDBySpec[specID]) or 0 end
+        local specID, primaryID = M.GetGameplayPlayerSpecID()
+        if specID then id = tonumber(g.nameplateMeleeSpellIDBySpec[specID] or g.nameplateMeleeSpellIDBySpec[primaryID]) or 0 end
     end
     if id <= 0 and g.meleeSpellPerClass and type(g.nameplateMeleeSpellIDByClass) == "table" and UnitClass then
         local _, class = UnitClass("player")

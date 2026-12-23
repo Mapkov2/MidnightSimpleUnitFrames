@@ -197,9 +197,9 @@ local function ResolveCrosshairRangeSpellID(g)
     if spellID > 0 then return spellID end
 
     if g.meleeSpellPerSpec and type(g.nameplateMeleeSpellIDBySpec) == "table" then
-        local specID = GetPlayerSpecID()
+        local specID, primaryID = GetPlayerSpecID()
         if specID then
-            spellID = tonumber(g.nameplateMeleeSpellIDBySpec[specID]) or 0
+            spellID = tonumber(g.nameplateMeleeSpellIDBySpec[specID] or g.nameplateMeleeSpellIDBySpec[primaryID]) or 0
             if spellID > 0 then return spellID end
         end
     end
