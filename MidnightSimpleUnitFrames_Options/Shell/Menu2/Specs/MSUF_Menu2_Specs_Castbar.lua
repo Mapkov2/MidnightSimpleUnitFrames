@@ -167,7 +167,26 @@ Specs.AddRow("unit.castbar.utility_anchor", function(env)
         write = { call = SetValue, keyOnly = true, args = { "MSUF2_CASTBAR_UTILITY_ANCHOR" },
             before = function(value)
                 local g = General()
-                if not value or g[key] ~= true then
+                if not value and g[key] == true then
+                    local _, hasXProjection = M.ControlSchema.OriginalValue(g, "castbarPlayerOffsetX")
+                    local _, hasYProjection = M.ControlSchema.OriginalValue(g, "castbarPlayerOffsetY")
+                    if hasXProjection then
+                        M.ControlSchema.Companion(g, "castbarPlayerOffsetX", value, 0)
+                    end
+                    if hasYProjection then
+                        M.ControlSchema.Companion(g, "castbarPlayerOffsetY", value, 0)
+                    end
+                    if not (hasXProjection or hasYProjection) then
+                        local playerBar = MSUF.Castbars.Frames.Get("player")
+                        if not playerBar then
+                            local defaultX, defaultY = MSUF.Require("MSUF_GetCastbarDefaultOffsets",
+                                "Shell/Menu2/Specs/MSUF_Menu2_Specs_Castbar.lua")(unit)
+                            g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = defaultX, defaultY
+                        else
+                            AnchorToUnit(unit, true)
+                        end
+                    end
+                elseif value == true and g[key] ~= true then
                     M.ControlSchema.Companion(g, "castbarPlayerOffsetX", value, 0)
                     M.ControlSchema.Companion(g, "castbarPlayerOffsetY", value, 0)
                 end

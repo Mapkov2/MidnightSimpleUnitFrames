@@ -448,6 +448,41 @@ local function CheckEditorDetails()
         assert(ui:Reveal("player", "Castbar", Native("detached")))
         assert(g.castbarPlayerAnchorToUtility and Detached()._msuf2CommandAction.get())
         assert(g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0)
+        g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 0, 0
+        M.ControlSchema.ForgetProjection(g, "castbarPlayerAnchorToUtility")
+        M.ControlSchema.ForgetProjection(g, "castbarPlayerOffsetX")
+        M.ControlSchema.ForgetProjection(g, "castbarPlayerOffsetY")
+        local savedGet = core.Castbars.Frames.Get
+        core.Castbars.Frames.Get = function(kind, index)
+            if kind == "player" then return nil end
+            return savedGet(kind, index)
+        end
+        MW.FireScript(ui.unitEditorWidgets[utility.key], "OnClick", "LeftButton")
+        Settle()
+        core.Castbars.Frames.Get = savedGet
+        local defaultX, defaultY = core.Castbars.Core.GetCastbarDefaultOffsets("player")
+        assert(not g.castbarPlayerAnchorToUtility and not g.castbarPlayerDetached)
+        assert(g.castbarPlayerOffsetX == defaultX and g.castbarPlayerOffsetY == defaultY,
+            "reload-time utility disable did not restore attached castbar default position")
+        assert(M.Undo())
+        Settle()
+        assert(g.castbarPlayerAnchorToUtility and not g.castbarPlayerDetached,
+            "one undo did not restore the utility anchor")
+        MW.FireScript(ui.unitEditorWidgets[utility.key], "OnClick", "LeftButton")
+        Settle()
+        assert(not g.castbarPlayerAnchorToUtility)
+        g.castbarPlayerOffsetX, g.castbarPlayerOffsetY = 31, -22
+        MW.FireScript(ui.unitEditorWidgets[utility.key], "OnClick", "LeftButton")
+        Settle()
+        assert(g.castbarPlayerAnchorToUtility and g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0)
+        MW.FireScript(ui.unitEditorWidgets[utility.key], "OnClick", "LeftButton")
+        Settle()
+        assert(not g.castbarPlayerAnchorToUtility and g.castbarPlayerOffsetX == 31
+            and g.castbarPlayerOffsetY == -22,
+            "in-session utility off/on/off did not restore the prior custom offsets")
+        MW.FireScript(ui.unitEditorWidgets[utility.key], "OnClick", "LeftButton")
+        Settle()
+        assert(g.castbarPlayerAnchorToUtility and g.castbarPlayerOffsetX == 0 and g.castbarPlayerOffsetY == 0)
         MW.FireScript(Detached(), "OnClick", "LeftButton")
         Settle()
         assert(not g.castbarPlayerDetached and not g.castbarPlayerAnchorToUtility)
@@ -770,6 +805,11 @@ do
     local parts, api = M.AdvancedColorsParts, core._colorsAPI
     M._colorsCastbarDetailUnit = "target"
     api.SetCastbarTextColor(.8, .3, .2)
+    api.ResetCastbarTargetNameColor()
+    parts.ResetCastDetailRGB()
+    local targetR, targetG, targetB = parts.CAST_DETAIL_COLORS[3].get()
+    assert(targetR == 1 and targetG == 1 and targetB == 1,
+        "unset target-name swatch followed the shared castbar text color")
     api.SetCastbarTargetNameColor(.1, .6, .7)
     parts.SetCastDetailRGB("TargetName", .4, .5, .2)
     local function Check(index, r, g, b)
