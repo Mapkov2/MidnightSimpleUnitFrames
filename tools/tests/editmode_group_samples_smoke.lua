@@ -3,17 +3,37 @@
 local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+local player = { health = 800 }
 local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor, { beforeBoot = function(harness)
   MenuWorld.InstallNativeUnitInputs(harness.world)
   local env = harness.env
   env.MAX_BOSS_FRAMES = 5
   env.GetCursorPosition = function() return 300, 400 end
   env.UnitLevel = function() return 49 end
+  -- The player's health and raid marker, and who he has as his target.
+  env.UnitHealth, env.UnitHealthMax = function() return player.health end, function() return 1000 end
+  env.UnitHealthPercent = function(_, _, curve) return player.health / 1000 * (curve ~= nil and 100 or 1) end
+  env.GetRaidTargetIndex = function() return player.marker end
+  local guid, exists = env.UnitGUID, env.UnitExists
+  env.UnitGUID = function(unit) if unit == "target" then unit = player.target end return unit and guid(unit) end
+  env.UnitExists = function(unit) if unit == "target" then return player.target ~= nil end return exists(unit) end
+  env.UnitIsConnected = env.UnitExists
+  env.UnitIsUnit = function(a, b) return env.UnitGUID(a) ~= nil and env.UnitGUID(a) == env.UnitGUID(b) end
   -- The edit boxes of the frame popups.
   local Methods = harness.widgets.Methods
   for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets", "SetMaxLetters",
     "SetCursorPosition", "HighlightText", "SetAutoFocus", "ClearFocus" }) do Methods[name] = function() end end
   Methods.HasFocus = function() return false end
+  -- The client runs OnShow and OnHide: there the engine gives a frame its unit events and takes them away.
+  local function SetShown(self, shown)
+    local changed = self.shown ~= shown
+    self.shown = shown
+    local handler = changed and self.scripts and self.scripts[shown and "OnShow" or "OnHide"]
+    if handler then harness.RunInsecure(handler, self) end
+  end
+  function Methods:Show() SetShown(self, true) end
+  function Methods:Hide() SetShown(self, false) end
+  function Methods:SetShown(shown) SetShown(self, shown == true) end
 end })
 local GF, core, db = h.GF, h.core, h.env.MSUF_DB
 local Apply = core.ApplyService
@@ -55,6 +75,47 @@ Settle()
 for _, kind in ipairs({ "party", "raid" }) do
   local count, all = Count(kind, Monochrome)
   Check(count == all, ("The monochrome font shows on %d of %d %s samples in Edit Mode"):format(count, all, kind))
+end
+
+-- The samples are made-up members: what happens to the player behind them leaves them as they are.
+do
+  local function Member(frame)
+    local text = frame.hpTextCenter and frame.hpTextCenter:GetText() or "none"
+    local marker = frame.raidIcon:IsShown() and table.concat({ frame.raidIcon:GetTexCoord() }, ",") or "none"
+    return ("health %d %%, text %s, marker %s, %s"):format(frame.hpBar:GetValue() / select(2, frame.hpBar:GetMinMaxValues()) * 100 + 0.5,
+      text, marker, frame._msufGFTargetVisualShown and "marked as the target" or "not the target")
+  end
+  local function Members()
+    local members = {}
+    for _, kind in ipairs({ "party", "raid" }) do
+      for i, frame in ipairs(GF._previewFrames[kind]) do members[#members + 1] = kind .. " sample " .. i .. ": " .. Member(frame) end
+    end
+    return members
+  end
+  local before = Members()
+  local function After(what, event, ...)
+    if event then h:Event(event, ...) end
+    Settle()
+    local changed, first = 0
+    for i, member in ipairs(Members()) do
+      if member ~= before[i] then changed, first = changed + 1, first or (before[i] .. " -> " .. member) end
+    end
+    Check(changed == 0, ("%s changes %d of %d samples, %s"):format(what, changed, #before, tostring(first)))
+  end
+  player.health = 850
+  After("The player regenerates: this", "UNIT_HEALTH", "player")
+  player.health = 900
+  After("A member of the group comes online: this", "PARTY_MEMBER_ENABLE", "party1")
+  player.marker = 8
+  After("The player gets a raid marker: this", "RAID_TARGET_UPDATE")
+  player.target = "player"
+  After("The player targets himself: this", "PLAYER_TARGET_CHANGED")
+  GF.GetConf("party").targetIndicatorSize = 3
+  GF.GetConf("raid").targetIndicatorSize = 3
+  GF.RefreshAll()
+  After("The target highlight gets another size while the player is his own target: this")
+  player.health, player.marker, player.target = 800, nil, nil
+  h:Event("PLAYER_TARGET_CHANGED")
 end
 
 -- What sits on the raid samples has the size it gets in a raid of that many players: the samples show 40 players to a player alone.

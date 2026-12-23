@@ -1445,6 +1445,18 @@ local function ApplyNameBar(frame, cfg)
   bar:Show()
 end
 
+--- An on-screen sample is a made-up member on the player's token: it is nobody's target or focus.
+local function UpdateSampleVisuals(frame, event)
+  UpdateVisuals(frame, event)
+  local cfg = frame._msufGFVisualRuntimeGroup
+  UpdateTarget(frame, cfg, false)
+  UpdateFocus(frame, cfg, false)
+end
+
+function GroupVisuals.SelectUpdate(frame)
+  return frame._msufGFIsPreviewFrame and UpdateSampleVisuals or nil
+end
+
 function GroupVisuals.Apply(frame)
   CompileVisualRuntime(frame and frame.MSUFSpec)
   local cfg = frame and frame.MSUFSpec and frame.MSUFSpec.group
@@ -1458,10 +1470,12 @@ function GroupVisuals.Apply(frame)
     frame._msufGFVisualHealthBackgroundTexture = frame.MSUFSpec and frame.MSUFSpec.health and frame.MSUFSpec.health.backgroundTexture or false
     frame._msufUpdateGroupVisualsGoneState = goneFn and UpdateGoneStateFromHealth or nil
   end
-  SetIndicatorRegistration(frame, cfg and cfg.targetIndicator == true, cfg and cfg.focusIndicator == true)
+  local sample = frame and frame._msufGFIsPreviewFrame
+  local member = not sample and cfg
+  SetIndicatorRegistration(frame, member and cfg.targetIndicator == true, member and cfg.focusIndicator == true)
   PrepareVisuals(frame, cfg)
   ApplyNameBar(frame, cfg)
-  UpdateVisuals(frame, "MSUF_GF_VISUALS_APPLY")
+  if sample then UpdateSampleVisuals(frame, "MSUF_GF_VISUALS_APPLY") else UpdateVisuals(frame, "MSUF_GF_VISUALS_APPLY") end
 end
 --- A preview scene frame (UF.ApplySceneSpec): the layout and the name bar, without the target/focus indicator
 --- registration (a registry and a driver on the client's target) or the state pass (the unit's identity and health).

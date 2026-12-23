@@ -483,7 +483,7 @@ local function ApplyPreviewData(frame, slot, kind, scene)
 
   local textLayerOn = PreviewLayerOn("text", scene)
   local showPreviewName = frame.nameText and frame.nameText:IsShown() and textLayerOn
-  -- Keep the fake identity authoritative when ordinary unit events refresh the
+  -- Keep the fake identity authoritative when a settings refresh applies the
   -- player-backed dummy outside Edit Mode.
   frame._msufPreviewNameText = (showPreviewName or isolatedScene) and (name or "Preview") or nil
   if showPreviewName then

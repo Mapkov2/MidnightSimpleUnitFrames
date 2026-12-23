@@ -523,12 +523,13 @@ local function ClearUnitlessRegistration(frame)
 end
 
 --- Some status changes are unitless Blizzard events. Register those through one
---- shared driver instead of every frame having its own event frame.
+--- shared driver instead of every frame having its own event frame. An on-screen
+--- sample stays out: the raid marker or ready check of the player is not its own.
 local function SetUnitlessRegistration(frame, status)
   if not frame then
     return
   end
-  local events = status and status.groupRuntimeUnitlessEvents
+  local events = status and not frame._msufGFIsPreviewFrame and status.groupRuntimeUnitlessEvents
   if not (events and #events > 0) then
     ClearUnitlessRegistration(frame)
     return

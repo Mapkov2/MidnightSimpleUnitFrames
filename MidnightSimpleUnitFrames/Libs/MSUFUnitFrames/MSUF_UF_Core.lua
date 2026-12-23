@@ -1755,6 +1755,9 @@ local function InternRuntimeRoutePlan(routes, order)
   return plan
 end
 
+-- The lifecycle plan of an on-screen group sample: no path.
+local SAMPLE_LIFECYCLE = {}
+
 -- Every SelectElementEventUpdate result of a compile, in AddEventHandler order.
 -- With the route snapshots it is the complete per-frame input of the compiled
 -- event paths, so RetargetFrameUnitEvents can prove a unit shift needs no
@@ -1776,11 +1779,14 @@ local function RebuildFrameEvents(frame)
   frame._msufElementEventRoutes = routes
   frame._msufEventRouteUnit = frame.MSUFUnitKey
   local active = frame._msufActiveElements
-  if not active then
+  -- A group sample shows made-up members on the player's token: nothing that happens to the player may repaint it.
+  local sample = frame._msufGFIsPreviewFrame
+  if sample or not active then
     frame._msufElementEventRoutes = InternRuntimeRoutePlan(routes, scopedElementOrders[frame._msufCoreScope] or elementOrder)
     frame._msufEventRouteNeedsIdentity = false
     pool[#pool + 1] = scratch
     UF.RebuildRuntimeStatusState(frame)
+    if sample then frame._msufGroupLifecyclePlan, frame._msufReshowPath = SAMPLE_LIFECYCLE, nil end
     if UF.SyncRuntimeDriver and UF._msufApplyingSpec ~= true then UF.SyncRuntimeDriver(frame) end
     return true
   end
