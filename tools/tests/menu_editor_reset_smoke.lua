@@ -689,4 +689,35 @@ do
             and Buff("boss3").buffCooldownDecimalSeconds == 0, "joining a boss lane missed matching siblings or changed a custom one")
     end
 end
+-- Setup > Reset of the Player's Defensive Buffs: the container of a new profile, so an untouched one keeps its place at the portrait.
+do
+    local items = db.auras3.customContainers.perUnit.player.items
+    local shipped = factory.auras3.customContainers.perUnit.player.items[4]
+    local player = assert(M.EditorPilot.Open("player"))
+    mw:RunTimers()
+    local home, setting
+    for _, candidate in ipairs(player.parts) do
+        for _, s in ipairs(candidate.settings) do
+            if s.control:find("custom4.setup.reset", 1, true) then home, setting = candidate, s end
+        end
+    end
+    assert(setting and player:Reveal("player", home.key, setting), "the Defensive Buffs Reset button cannot be shown")
+    local function PressReset(state)
+        World.FireScript(assert(player.unitEditorWidgets[setting.key], "no Defensive Buffs Reset button"), "OnClick", "LeftButton")
+        mw:RunTimers()
+        local item = items[4]
+        assert(item.portraitIcon == shipped.portraitIcon, state .. " Defensive Buffs lost their place at the portrait on Reset")
+        assert(item.placed.x == shipped.placed.x and item.placed.y == shipped.placed.y,
+            ("%s Defensive Buffs went to %s/%s on Reset, a new profile has them at %s/%s"):format(state, tostring(item.placed.x),
+                tostring(item.placed.y), tostring(shipped.placed.x), tostring(shipped.placed.y)))
+        assert(item.enabled == shipped.enabled and item.placed.size == shipped.placed.size, state .. " Defensive Buffs were not reset")
+    end
+    assert(shipped.portraitIcon == true and items[4].portraitIcon == true and items[4].placed.x == shipped.placed.x,
+        "the test profile does not start with the shipped Defensive Buffs")
+    PressReset("untouched")
+    items[4].portraitIcon, items[4].enabled = false, false
+    items[4].placed.x, items[4].placed.size = 12, 40
+    M.ApplyService.NoteWrite()
+    PressReset("changed")
+end
 print("PASS confirmed part reset, exact native writers, unchanged siblings, stale guards and one-step Undo/Redo: " .. client)

@@ -586,7 +586,9 @@ function Factories.Containers(A3, Model, Schema, Common, Storage)
         if unit == "shared" then unit = "player" end
         local record = EnsureUnitCustomContainers(unit, true)
         index = math_floor(ClampNumber(index, 1, 1, CUSTOM_CONTAINER_MAX))
-        record.items[index] = NewCustomContainer(index, unit)
+        -- The shipped profile holds the Player's Defensive Buffs at the portrait, a place the blank container does not know.
+        local shipped = MSUF.Defaults.Get("auras3", "customContainers").perUnit[unit]
+        record.items[index] = shipped and shipped.items[index] or NewCustomContainer(index, unit)
         return record.items[index]
     end
 
