@@ -198,9 +198,20 @@ local function RunPreviewWork(scene)
   if work.index <= work.count then
     scene.work = work
     RunNextFrame(scene.workRunner)
+  elseif scene.default and scene.kind == "raid" and MSUF_UnitEditModeActive == true then
+    local controller = MSUF.EditModeController
+    local ticker = controller and controller.Ticker
+    if ticker and ticker.RequestIdleSync then ticker.RequestIdleSync("mover") end
   end
 end
 local function QueuePreviewWork(scene, work)
+  local pending = scene.work
+  if pending and not pending.frames and not work.frames
+    and pending.dirtyMask ~= work.dirtyMask then
+    -- The newest frame will get a fresh spec, but samples skipped while this
+    -- scene is queued still need every changed preview domain repainted.
+    work.dirtyMask = nil
+  end
   scene.work = work
   if not scene.workRunner then scene.workRunner = function() RunPreviewWork(scene) end end
   RunNextFrame(scene.workRunner)

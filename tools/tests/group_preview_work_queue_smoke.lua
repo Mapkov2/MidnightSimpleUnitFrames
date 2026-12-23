@@ -44,6 +44,11 @@ GF.PreviewStyle={ InCombat=function() return combat end, PREVIEW_LAYER_KEYS={} }
 GF.PreviewAuras={RefreshSceneAuras=function() end}
 GF.PreviewIndicators={RefreshSceneSpellIndicators=function() end}
 local NS={GF=GF,PublicGlobals={MSUF2_GFPagePreviewActive=true}}
+local idleSyncs=0
+NS.EditModeController={Ticker={RequestIdleSync=function(kind)
+    assert(kind=='mover','raid preview requested a non-mover sync')
+    idleSyncs=idleSyncs+1
+end}}
 NS.Lifecycle={SystemOff=function(system) assert(system=='groupframes'); return false end}
 NS.Require=function(name)
     if name=='MSUF_Scheduler' then return NS.Scheduler end
@@ -95,10 +100,19 @@ assert(GF.ShowPreview('raid',10,{reason='probe',dirtyMask=3}))
 assert(calls==0 and prepared==10,'large scene did not defer paints or preserve prepared frames')
 Drain()
 assert(calls==10,'deferred build lost frame paints')
+assert(idleSyncs==1,'completed default raid preview did not refresh its mover bounds')
 print('build max paints per timer turn='..maxCalls)
 if expectedMax then assert(maxCalls<=expectedMax,'too many heavy preview paints in one timer turn') end
 Reset(); GF.ShowPreview('raid',10); GF.ShowPreview('raid',12); Drain()
 assert(calls==12,'new serial did not supersede old queued paints')
+Reset(); GF.ShowPreview('raid',10,{dirtyMask=3}); GF.ShowPreview('raid',10,{dirtyMask=4}); Drain()
+for _,frame in ipairs(GF.PreviewScenes.Default.raid:Frames()) do
+    assert(frame.mask==nil,'a replaced queued preview lost a prior dirty domain')
+end
+Reset(); GF.ShowPreview('raid',10); GF.ShowPreview('raid',10,{dirtyMask=4}); Drain()
+for _,frame in ipairs(GF.PreviewScenes.Default.raid:Frames()) do
+    assert(frame.mask==nil,'a narrow refresh replaced pending full preview work')
+end
 Reset(); GF.ShowPreview('raid',10); GF.HidePreview('raid'); Drain()
 assert(calls==0,'hidden scene retained queued paints')
 Reset(); GF.ShowPreview('raid',10); GF.SetPreviewAnchor('raid',{}); Drain()
