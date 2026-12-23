@@ -48,7 +48,7 @@ local ReadPreviewBool = Appearance.ReadPreviewBool
 local ReadPreviewString = Appearance.ReadPreviewString
 local ReadPreviewEnum = Appearance.ReadPreviewEnum
 local ReadPreviewValue = Appearance.ReadPreviewValue
-local ReadDebuffModeFromTables = Appearance.ReadDebuffModeFromTables
+local ReadDebuffMode = Appearance.ReadDebuffMode
 local NormalizeDurationBarPosition = Appearance.NormalizeDurationBarPosition
 local NormalizeDurationBarDirection = Appearance.NormalizeDurationBarDirection
 local NormalizeDurationBarDisplay = Appearance.NormalizeDurationBarDisplay
@@ -153,7 +153,7 @@ function Model.ReadPreviewConfig(unit)
         debuffShowCooldownText = ReadPreviewBool(context, "showCooldownText", true, "debuff"),
         debuffShowCooldownSwipe = ReadPreviewBool(context, "showCooldownSwipe", true, "debuff"),
         debuffCooldownSwipeReverse = ReadPreviewBool(context, "cooldownSwipeReverse", false, "debuff"),
-        debuffTypeBorderMode = ReadDebuffModeFromTables(context.shared, context.sharedLayout),
+        debuffTypeBorderMode = ReadDebuffMode(context.sharedLayout),
         useDebuffTypeBorders = ReadPreviewBool(context, "useDebuffTypeBorders", false, "debuff"),
         stackAnchor = (runtimeCfg and runtimeCfg.stackAnchor) or ReadPreviewEnum(context, "stackCountAnchor", "TOPRIGHT", STACK_ANCHOR_OK),
         buffStackAnchor = ReadPreviewEnum(context, "stackCountAnchor", "TOPRIGHT", STACK_ANCHOR_OK, "buff"),

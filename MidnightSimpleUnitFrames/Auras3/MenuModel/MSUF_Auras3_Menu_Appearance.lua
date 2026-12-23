@@ -472,36 +472,25 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         Model.WriteValue(unit, LaneStyleKey(kind, key), tostring(value or ""))
     end
 
-    local function ReadDebuffModeFromTables(shared, sharedLayout)
-        if type(shared) ~= "table" then return "OFF" end
-        if type(sharedLayout) == "table" then
-            local storedMode = sharedLayout.debuffTypeBorderMode
-            if storedMode == nil then storedMode = sharedLayout.dispelBorderMode end
-            if storedMode ~= nil then
-                local mode = NormalizeDebuffTypeBorderMode(storedMode, "OFF")
-                return (mode == "OFF" and sharedLayout.useDebuffTypeBorders == true) and "SYMBOL" or mode
-            end
-            if sharedLayout.useDebuffTypeBorders ~= nil then
-                return sharedLayout.useDebuffTypeBorders == true and "SYMBOL" or "OFF"
-            end
-        end
-        local storedMode = shared.debuffTypeBorderMode
-        if storedMode == nil then storedMode = shared.dispelBorderMode end
+    local function ReadDebuffMode(source)
+        if type(source) ~= "table" then return "OFF" end
+        local storedMode = source.debuffTypeBorderMode
+        if storedMode == nil then storedMode = source.dispelBorderMode end
         if storedMode ~= nil then
             local mode = NormalizeDebuffTypeBorderMode(storedMode, "OFF")
-            return (mode == "OFF" and shared.useDebuffTypeBorders == true) and "SYMBOL" or mode
+            return (mode == "OFF" and source.useDebuffTypeBorders == true) and "SYMBOL" or mode
         end
-        return shared.useDebuffTypeBorders == true and "SYMBOL" or "OFF"
+        return source.useDebuffTypeBorders == true and "SYMBOL" or "OFF"
     end
 
     function Model.ReadDebuffTypeBorderMode(unit)
-        local auras, shared = Model.EnsureDB()
-        local sharedLayout
-        if type(shared) == "table" and NormalizeScope(unit) ~= "shared" then
+        -- The frames draw a unit's own value only, so a border left in the shared record does not show here.
+        local auras, source = Model.EnsureDB()
+        if NormalizeScope(unit) ~= "shared" then
             local layout
-            layout, sharedLayout = EffectiveLayoutTables(auras, unit)
+            layout, source = EffectiveLayoutTables(auras, unit)
         end
-        return ReadDebuffModeFromTables(shared, sharedLayout)
+        return ReadDebuffMode(source)
     end
 
     function Model.WriteDebuffTypeBorderMode(unit, value)
@@ -655,7 +644,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         ReadPreviewString = ReadPreviewString,
         ReadPreviewEnum = ReadPreviewEnum,
         ReadPreviewValue = ReadPreviewValue,
-        ReadDebuffModeFromTables = ReadDebuffModeFromTables,
+        ReadDebuffMode = ReadDebuffMode,
         NormalizeDurationBarPosition = NormalizeDurationBarPosition,
         NormalizeDurationBarDirection = NormalizeDurationBarDirection,
         NormalizeDurationBarDisplay = NormalizeDurationBarDisplay,
