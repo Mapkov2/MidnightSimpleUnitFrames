@@ -325,9 +325,11 @@ $knownGameTypeTokens = @("camelot", "cata", "classic", "mainline", "mists", "plu
 # PTR b87363e0 (2026-10-15): QuickKeybind.lua checks account-wide bindings;
 # Shared/GameMenuFrame.lua checks Rewards Shop visibility. Both gate existing
 # settings/menu UI, not a new client or game mode; the tripwire stays strict.
+# PTR2 a8c7d240 adds the boolean honor-system query to GameRulesDocumentation.
+# The TOC game types and SharedXML GameRulesUtil mode mappings are unchanged.
 $knownGameRuleFunctions = @(
     "IsAccountKeyBindingsEnabled", "IsCharacterlessLoginActive", "IsClassAllowedForGameMode", "IsGameModeEnabled", "IsGameRuleActive",
-    "IsHardcoreActive", "IsMultiActionBarVisibilityForced", "IsPersonalResourceDisplayEnabled",
+    "IsHardcoreActive", "IsHonorSystemEnabled", "IsMultiActionBarVisibilityForced", "IsPersonalResourceDisplayEnabled",
     "IsPlunderstorm", "IsRewardsShopEnabled", "IsSDHDToggleEnabled", "IsSelfFoundAllowed", "IsStandard", "IsWoWHack"
 )
 $tripwireRefs = [Collections.Generic.List[string]]::new()
