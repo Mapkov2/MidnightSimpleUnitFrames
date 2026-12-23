@@ -4,6 +4,8 @@ local flavor = arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
 local world = World.New(root, flavor)
 local env, core = world.env, world.core
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+env.issecretvalue = Secrets.IsSecret
 local cursorX, cursorY = 100, 100
 local modified, locked = false, false
 env.GetCursorPosition = function() return cursorX, cursorY end
@@ -217,6 +219,19 @@ suiteMover:SetAlpha(0)
 Click(unitMover)
 assert(not menu and opened == "player", "transparent target counted as a hit")
 suiteMover:SetAlpha(1)
+do
+    local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_HUD_Picker.lua", { strict = true })
+    for method, kind in pairs({ GetEffectiveAlpha = "number", IsVisible = "boolean" }) do
+        local original, private = suiteMover[method], Secrets.New(kind)
+        suiteMover[method] = function() return private end
+        opened = nil
+        Click(unitMover)
+        assert(not menu and opened == "player", "unreadable overlap blocked the clicked frame")
+        suiteMover[method] = original
+    end
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+end
 suiteMover._label:SetText(nil)
 Click(unitMover)
 assert(menu and menu.rows[2].label == "Essential cooldowns", "empty label lost the registered name")
@@ -275,12 +290,17 @@ env.C_AddOns.IsAddOnLoaded = function(name)
 end
 -- This fixture owns the launcher boundary. Check the hidden window preparation separately from opening.
 local prepared
-core.MSUF2.PrepareLauncherWindow = function() prepared = true end
+core.MSUF2.PrepareLauncherWindow = function()
+    prepared = true
+    core.MSUF2.frame = env.CreateFrame("Frame", nil, env.UIParent)
+    core.MSUF2.frame:Hide()
+end
 core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow = function(page) editorPage = page end
 opened = nil
 Fire(aura.Hitbox, "OnMouseDown", "RightButton")
 assert(not prepared and editorPage == nil and not menu and not opened, "aura right press opened before the click completed")
 Fire(aura.Hitbox, "OnMouseUp", "RightButton")
+world.widgets:RunTimers()
 assert(prepared and editorPage == "uf_player" and not menu and not opened, "aura right click did not open the editor: " .. tostring(editorPage))
 local request = core.PublicGlobals.MSUF_EM2_MenuFocusRequest
 assert(request and request.key == "player" and request.component == "auras" and request.slot == "buff"

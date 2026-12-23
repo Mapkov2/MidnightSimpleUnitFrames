@@ -359,8 +359,12 @@ function Overlap.Unregister(frame)
     targets[frame] = nil
 end
 
+local IsSecret = issecretvalue
 local function Interactive(frame)
-    return frame:IsVisible() and frame:IsMouseEnabled() and frame:GetEffectiveAlpha() > 0
+    local visible = frame:IsVisible()
+    if IsSecret(visible) or not visible or not frame:IsMouseEnabled() then return false end
+    local alpha = frame:GetEffectiveAlpha()
+    return not IsSecret(alpha) and alpha > 0
 end
 
 local function Contains(frame, x, y)
