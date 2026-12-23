@@ -151,6 +151,28 @@ for _, scope in ipairs({ "party", "raid" }) do
     threatRoute(frame, "UNIT_THREAT_SITUATION_UPDATE", unit)
     assert(combatReads == 0, "clear or unavailable threat should skip the combat query")
     Check(frame, corner, "threat lost", "normal", false)
+
+    -- "Group threat visuals show for": a group shows the roles chosen on All frames until it owns the choice itself.
+    local general = h.env.MSUF_DB.general
+    local function Roles(label, shared, stored, owner, expected)
+        general.aggroMode, conf.aggroMode = shared, stored
+        conf.barStyle, conf.hlOverride = owner == "own" and { aggroMode = true } or nil, owner == "custom settings"
+        h.world.core.ApplyService.RequestGroupAggroRole(nil, owner and scope or "shared")
+        h:RunTimers()
+        for _, assigned in ipairs({ "TANK", "HEALER" }) do
+            local shown = expected[assigned] == true
+            memberCombat, threat, role = true, 3, assigned
+            h:Event("UNIT_THREAT_SITUATION_UPDATE", unit)
+            Check(frame, corner, scope .. " " .. assigned .. " with aggro, " .. label, shown and "aggro" or "normal", shown)
+            memberCombat, threat = false, nil
+            h:Event("UNIT_THREAT_SITUATION_UPDATE", unit)
+        end
+    end
+    Roles("Tanks only on All frames", "TANK", "ALL", nil, { TANK = true })
+    Roles("the group's own All roles beside Tanks only on All frames", "TANK", "ALL", "own", { TANK = true, HEALER = true })
+    Roles("the group's own Healers only", "ALL", "HEALER", "own", { HEALER = true })
+    Roles("an older profile's group with Custom settings", "ALL", "HEALER", "custom settings", { HEALER = true })
+    Roles("All roles on All frames after the group gave its Healers only up", "ALL", "HEALER", nil, { TANK = true, HEALER = true })
 end
 assert(#h.violations == 0, "group aggro refresh wrote a protected object")
 print("group aggro recovery (" .. flavor .. "): ok")

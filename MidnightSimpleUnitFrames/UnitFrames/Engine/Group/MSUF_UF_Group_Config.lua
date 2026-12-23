@@ -1655,7 +1655,7 @@ local function CompileBorderSpec(kind, conf, general)
     classColor = ScopedValue(conf, bars, "barOutlineClassColor", false) == true,
     highlightThickness = Num(highlightThickness, borderThickness),
     aggro = aggroBorderEnabled == true,
-    aggroMode = conf.aggroMode or general.aggroMode or "ALL",
+    aggroMode = ScopedValue(conf, general, "aggroMode", "ALL"),
     aggroR = Num(general.hlAggroColorR or general.aggroBorderColorR or general.aggroBorderR, 1.00),
     aggroG = Num(general.hlAggroColorG or general.aggroBorderColorG or general.aggroBorderG, 0.55),
     aggroB = Num(general.hlAggroColorB or general.aggroBorderColorB or general.aggroBorderB, 0.00),
