@@ -762,6 +762,85 @@ for _, flavor in ipairs({ "Mainline", "Forever" }) do
 end
 print("PASS first combat Cat Form places the resource once")
 
+-- A unit frame can stand on the class resource (Custom Anchor Frame "MSUF_ClassPowerContainer"). The client protects whatever a
+-- protected frame is anchored to, also through other frames, and blocks Show, Hide and the geometry calls on it in combat. The bar
+-- still follows the Druid's form there, and the unit frame keeps its place until combat ends.
+for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla" }) do
+    local form, container = 1, nil
+    local druid = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(h)
+        MenuWorld.ApplyCoreTocMetadata(h.world)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 2 end
+        e.GetShapeshiftFormID = function() return form end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return form == 1 and 3 or 0, form == 1 and "ENERGY" or "MANA" end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.UnitPower = function(_, kind) return kind == 4 and 3 or 50 end
+        e.GetComboPoints = function() return 3 end
+        local create = e.CreateFrame
+        e.CreateFrame = function(kind, name, ...)
+            local frame = create(kind, name, ...)
+            if name == "MSUF_ClassPowerContainer" then e[name], container = frame, frame end
+            return frame
+        end
+    end })
+    local UF, db = druid.UF, druid.UF.Config.GetDB()
+    db.bars.showClassPower = true
+    db.target.anchorFrameName, db.target.offsetX, db.target.offsetY = "MSUF_ClassPowerContainer", 200, 40
+    assert(UF.Factory.SpawnAll(), "the unit frames did not spawn")
+    local rebuild = druid.core.Require("MSUF_ClassPower_Refresh", "class resource as an anchor test")
+    rebuild()
+    druid:RunTimers()
+    UF.Factory.ForceReanchor("target")
+    local target = assert(UF.GetFrame("target"))
+    local function StandsOn(frame, region)
+        for i = 0, frame:GetNumPoints() do
+            local relative
+            if i == 0 then relative = type(frame.allPoints) == "table" and frame.allPoints or nil
+            else relative = select(2, frame:GetPoint(i)) end
+            if relative and relative ~= druid.env.UIParent and (relative == region or StandsOn(relative, region)) then return true end
+        end
+        return false
+    end
+    assert(target.protected and StandsOn(target, container), "fixture: Target does not stand on the class resource")
+    function container:IsProtected() return StandsOn(target, self), false end
+    for _, name in ipairs({ "Show", "Hide", "SetShown", "ClearAllPoints", "SetPoint", "SetSize", "SetWidth", "SetHeight" }) do
+        local original = container[name]
+        container[name] = function(self, ...)
+            assert(not (druid.env.InCombatLockdown() and self:IsProtected()),
+                flavor .. ": the client blocks " .. name .. " on the class resource in combat, a unit frame is anchored to it")
+            return original(self, ...)
+        end
+    end
+    local function Form(id, label)
+        form = id
+        druid:Event("UPDATE_SHAPESHIFT_FORM")
+        druid:Event("UNIT_DISPLAYPOWER", "player")
+        druid:RunTimers()
+        assert(container:IsShown() == (id == 1), flavor .. ": wrong combo points " .. label)
+    end
+    local x, y = target:GetCenter()
+    local function Target(dx, label)
+        local cx, cy = target:GetCenter()
+        assert(cx == x + dx and cy == y, ("%s: Target stands %g, %g off %s"):format(flavor, cx - x - dx, cy - y, label))
+    end
+    druid:EnterCombat()
+    Form(0, "after leaving Cat Form in combat")
+    Form(1, "in Cat Form in combat")
+    db.bars.classPowerOffsetX = (tonumber(db.bars.classPowerOffsetX) or 0) + 30
+    rebuild()
+    Target(0, "in combat")
+    druid:LeaveCombat()
+    rebuild()
+    druid:RunTimers()
+    Target(30, "after combat, where the class resource moved 30 px to the right")
+    assert(#druid.eventErrors == 0, tostring(druid.eventErrors[1]))
+end
+print("PASS a unit frame anchored to the class resource leaves it free in combat")
+
 -- Destruction shards: a partly filled first shard is not an empty bar.
 do
     local fragments, spec = 0, 3
