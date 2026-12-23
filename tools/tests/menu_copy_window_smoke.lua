@@ -677,15 +677,16 @@ do
         -- Offsets travel only between castbars that hang off their own frames. Player's gap from the Utility viewer stays
         -- out in both directions; only Retail and Forever have that anchor, a stale key on Classic changes nothing.
         local x, y, px, py = fields.target.offsetX, fields.target.offsetY, fields.player.offsetX, fields.player.offsetY
+        local playerHalfGap = (tonumber(db.player.width) - tonumber(g[fields.player.w])) / 2
         for _, case in ipairs({ { "castbarPlayerAnchorToUtility", mw.core.Client.Family == "Mainline" }, { fields.target.detached, true }, { nil, false } }) do
             local key, stays = case[1], case[2]
             if key then g[key] = true end
             g[px], g[py], g[x], g[y] = 0, 0, 65, -15
             Copy("player", "target", manual)
-            Check(g[x] == (stays and 65 or 0) and g[y] == (stays and -15 or 0), tostring(key) .. ": Target's castbar moved to " .. g[x] .. ", " .. g[y])
+            Check(g[x] == (stays and 65 or playerHalfGap) and g[y] == (stays and -15 or 0), tostring(key) .. ": Target's castbar moved to " .. g[x] .. ", " .. g[y])
             g[px], g[py], g[x], g[y] = 0, 0, 35, -45
             Copy("target", "player", Only("size"))
-            Check(g[px] == (stays and 0 or 35) and g[py] == (stays and 0 or -45), tostring(key) .. ": Player's castbar moved to " .. g[px] .. ", " .. g[py])
+            Check(g[px] == (stays and 0 or 35 - playerHalfGap) and g[py] == (stays and 0 or -45), tostring(key) .. ": Player's castbar moved to " .. g[px] .. ", " .. g[py])
             Restore(base)
         end
     end
@@ -2077,7 +2078,51 @@ if hung then
         end
         Restore(placed)
     end
+    do
+        local playerFields, targetFields = fields.player, fields.target
+        local before = Snapshot()
+        g[playerFields.match], g[targetFields.match] = nil, nil
+        g[playerFields.detached], g[targetFields.detached] = false, false
+        local castbarAndFrame = Only("size")
+        castbarAndFrame.layout = true
+        for _, width in ipairs({ 150, 350 }) do
+            g[playerFields.w], g[targetFields.w] = width, width
+            g[playerFields.offsetX], g[targetFields.offsetX] = 0, 0
+            db.player.width, db.target.width = 275, 200
+            Plan.Begin()
+            Check(Plan.Run({ { "player", "target" } }, castbarAndFrame, "Copy") == 1, "wide Player castbar copy refused")
+            Check(db.target.width == 275, "Player to Target frame width was not copied")
+            Check(g[targetFields.offsetX] == (275 - width) / 2,
+                ("Player to Target width %d lost left edge: %s"):format(width, tostring(g[targetFields.offsetX])))
+            g[targetFields.offsetX] = (275 - width) / 2
+            db.player.width = 200
+            Plan.Begin()
+            Check(Plan.Run({ { "target", "player" } }, castbarAndFrame, "Copy") == 1, "wide Target castbar copy refused")
+            Check(db.player.width == 275, "Target to Player frame width was not copied")
+            Check(g[playerFields.offsetX] == 0,
+                ("Target to Player width %d lost left edge: %s"):format(width, tostring(g[playerFields.offsetX])))
+        end
+        g[playerFields.offsetX], g[targetFields.offsetX] = nil, 44
+        Plan.Begin()
+        Check(Plan.Run({ { "player", "target" } }, Only("size"), "Copy") == 1, "sparse Player castbar copy refused")
+        Check(g[targetFields.offsetX] == 44, "missing Player X overwrote the destination offset")
+        Restore(before)
+    end
     if fields.boss and fields.arena then
+        local playerFields, bossFields = fields.player, fields.boss
+        local before = Snapshot()
+        db.player.width, db.boss.width = 275, 275
+        g[playerFields.w], g[bossFields.w], g[playerFields.offsetX], g[bossFields.offsetX] = 150, 150, 0, 0
+        g[playerFields.match], g[bossFields.match] = nil, nil
+        g[playerFields.detached], g[bossFields.detached] = false, false
+        Plan.Begin()
+        Check(Plan.Run({ { "player", "boss" } }, Only("size"), "Copy") == 1, "Player to Boss castbar copy refused")
+        Check(g[bossFields.offsetX] == 62.5, ("Player to Boss lost castbar left edge: %s"):format(tostring(g[bossFields.offsetX])))
+        g[bossFields.offsetX] = 62.5
+        Plan.Begin()
+        Check(Plan.Run({ { "boss", "player" } }, Only("size"), "Copy") == 1, "Boss to Player castbar copy refused")
+        Check(g[playerFields.offsetX] == 0, ("Boss to Player lost castbar left edge: %s"):format(tostring(g[playerFields.offsetX])))
+        Restore(before)
         g[fields.boss.offsetY], g[fields.arena.offsetY] = -7, 3
         Plan.Begin()
         Plan.Run({ { "boss", "arena" } }, Only("size"), "Copy")

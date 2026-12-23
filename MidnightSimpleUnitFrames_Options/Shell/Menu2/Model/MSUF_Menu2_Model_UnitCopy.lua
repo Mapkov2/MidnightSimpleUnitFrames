@@ -304,7 +304,7 @@ end
 -- Boss and Arena offsets count from the frame's bottom edge up to the castbar's top edge, the others from the frame's
 -- top edge up to the castbar's bottom edge.
 local CASTBAR_BELOW_FRAME = { boss = 1, arena = 1 }
-local function CopyCastbar(g, src, dst, frame)
+local function CopyCastbar(g, src, dst, frame, destinationFrameWidth)
     src, dst = CanonUnitKey(src), CanonUnitKey(dst)
     local s, d = CASTBAR_FIELDS[src], CASTBAR_FIELDS[dst]
     if not s or not d then return end
@@ -335,6 +335,20 @@ local function CopyCastbar(g, src, dst, frame)
     if not utility and g[s.detached] ~= true and g[d.detached] ~= true then
         CopyCastbarValue(g, s.offsetX, d.offsetX)
         CopyCastbarValue(g, s.offsetY, d.offsetY)
+        if not g[s.match] and not g[d.match] then
+            local sourceWidth = tonumber(g[s.w])
+            local sourceFrameWidth = tonumber(frame.width)
+            destinationFrameWidth = tonumber(destinationFrameWidth)
+            local destinationWidth = tonumber(g[d.w])
+            local x = tonumber(g[s.offsetX])
+            if (src == "player" or dst == "player") and sourceWidth and destinationWidth and x
+                and sourceFrameWidth and destinationFrameWidth then
+                local left = x
+                if src == "player" then left = left + (sourceFrameWidth - sourceWidth) / 2 end
+                if dst == "player" then left = left - (destinationFrameWidth - destinationWidth) / 2 end
+                g[d.offsetX] = left
+            end
+        end
         local edges = (CASTBAR_BELOW_FRAME[dst] or 0) - (CASTBAR_BELOW_FRAME[src] or 0)
         local y, height, barHeight = tonumber(g[s.offsetY]), tonumber(frame.height), tonumber(g[s.h])
         -- Both edges lie the two heights apart, plus the border and gap the defaults count for old boss offsets.
@@ -624,7 +638,8 @@ local function CopyOne(db, src, srcKey, toKey, scopes, live, settle)
         dst.showInterrupt = src.showInterrupt
         dst.showInterruptSource = src.showInterruptSource
         if live then MSUF.Castbars.Config.Invalidate() end
-        if CopyCastbar(g, srcKey, dstKey, src) then result.castbarApplied = true end
+        local copiedFrameWidth = scopes.layout and tonumber(src.width) or tonumber(dst.width)
+        if CopyCastbar(g, srcKey, dstKey, src, copiedFrameWidth) then result.castbarApplied = true end
     end
     if scopes.load then CopyFields(dst, src, COPY_LOAD_CONDITION_FIELDS) end
     if scopes.transparency then CopyFields(dst, src, COPY_TRANSPARENCY_FIELDS) end
