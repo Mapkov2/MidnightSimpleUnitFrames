@@ -2,6 +2,7 @@
 -- Player, Driver and Pools own the cast implementations.
 
 local _, ns = ...
+local IsSecret = issecretvalue
 local Castbars = ns.Require("MSUF", "Castbars/MSUF_Castbars_Bridge.lua").Castbars
 local Config = Castbars.Config
 local Anchors = Castbars.Anchors
@@ -109,7 +110,8 @@ end
 --- CastingBarFrame: its OnHide lays nothing out), and a hidden bar is left alone.
 --- Previews (MSUF_HideBlizzardPlayerCastbar) conceal through the same helper.
 local function ConcealNativeFrame(frame)
-    if not (frame.IsShown and frame:IsShown()) then return end
+    local shown = frame.IsShown and frame:IsShown()
+    if IsSecret(shown) or not shown then return end
     if frame.isManagedFrame ~= true then
         frame:Hide()
         return
@@ -120,7 +122,12 @@ local function ConcealNativeFrame(frame)
         nativeRecords[frame] = record
     end
     local alpha = frame:GetAlpha()
-    if alpha > 0 then
+    -- GetAlpha can lose Color in 12.2. Keep the last readable snapshot
+    -- across repeated suppression, or restore normal visibility on release.
+    if IsSecret(alpha) then
+        record.alpha = record.alpha or 1
+        frame:SetAlpha(0)
+    elseif alpha > 0 then
         record.alpha = alpha
         frame:SetAlpha(0)
     end

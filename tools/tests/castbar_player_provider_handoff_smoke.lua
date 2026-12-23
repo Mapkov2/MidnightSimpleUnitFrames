@@ -3,12 +3,14 @@ local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = assert(arg[2])
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
 local Rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local native, registrations, suppressions
 local menu = MenuWorld.Open(root, flavor, {
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true, keepFlush = true, locale = arg[3],
     beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
         local env = world.env
+        env.issecretvalue = Secrets.IsSecret
         native = env.CreateFrame("StatusBar", "PlayerCastingBarFrame", env.UIParent)
         env.PlayerCastingBarFrame = native
         native.unit = "player"
@@ -150,6 +152,43 @@ ExpectBackend("BLIZZARD")
 SetFrameEnabled(true)
 SelectProvider("MSUF")
 ExpectBackend("MSUF")
+
+-- A managed Blizzard bar cannot be hidden. Its readback can lose Color in 12.2.
+do
+    local getAlpha, setAlpha, isShown = native.GetAlpha, native.SetAlpha, native.IsShown
+    local privateAlpha, privateShown = Secrets.New("number"), Secrets.New("boolean")
+    local function Restricted() return privateAlpha end
+    native.isManagedFrame = true
+    native:Show()
+    function native:SetAlpha(value)
+        assert(not Secrets.IsSecret(value), "replayed restricted Blizzard castbar alpha")
+        setAlpha(self, value)
+    end
+    local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_Castbars_Bridge.lua", { strict = true })
+    for _, initial in ipairs({ 0.42, 0, 1 }) do
+        native:SetAlpha(initial)
+        if initial == 1 then native.GetAlpha = Restricted end
+        castbars.NativeOwner.Conceal(native)
+        assert(getAlpha(native) == 0 and native:IsShown(), "managed bar was not concealed safely")
+        if initial == 0.42 then
+            native.GetAlpha = Restricted
+            castbars.NativeOwner.Conceal(native)
+        end
+        native.GetAlpha = getAlpha
+        Choose("BLIZZARD")
+        assert(native:GetAlpha() == initial, "provider handoff lost original opacity")
+        native:Hide()
+        Choose("MSUF")
+        native:Show()
+    end
+    native.IsShown = function() return privateShown end
+    castbars.NativeOwner.Conceal(native)
+    native.IsShown = isShown
+    native:Hide()
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    native.isManagedFrame, native.SetAlpha = nil, setAlpha
+end
 
 for _, preferred in ipairs({ "MSUF", "BLIZZARD", "HIDE" }) do
     Choose(preferred)
