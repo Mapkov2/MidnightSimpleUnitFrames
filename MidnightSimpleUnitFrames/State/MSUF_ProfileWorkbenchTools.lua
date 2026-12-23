@@ -6,8 +6,37 @@ local function PublicHeight(value)
     if MSUF.Util.IsSecret(value) then return end
     if type(value) == "number" and value >= 400 and value <= 10000 then return value end
 end
+local function RepairFactoryAuraDefaults(defaults)
+    local create = MSUF.MSUF_CreateCanonicalPlayerDefensiveAuraContainer
+    local factory = create and create()
+    local unitContainers = type(defaults.auras3) == "table" and defaults.auras3.customContainers
+    local owners = type(unitContainers) == "table" and unitContainers.perUnit
+    local player = type(owners) == "table" and owners.player
+    local items = type(player) == "table" and player.items
+    local placed = type(factory) == "table" and factory.placed
+    if type(items) ~= "table" or type(placed) ~= "table" then return end
+    for _, item in pairs(items) do
+        if type(item) == "table" and item.name == "Defensive Buffs" and item.auraType == "BUFF"
+            and item.sourceUnit == "player" and item.playerDefensives == true and type(item.placed) == "table" then
+            if item.placed.animateAppearance == nil then item.placed.animateAppearance = placed.animateAppearance end
+            return
+        end
+    end
+end
 local function FactoryDefaults(db)
-    local defaults = MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile()
+    local schema = MSUF.DefaultsSchema
+    local defaults = schema and schema.BuildRecoveryDefaults and schema.BuildRecoveryDefaults()
+    if type(defaults) ~= "table" then
+        local createFactory = MSUF.MSUF_CreateFactoryDefaultProfile
+            or (MSUF.PublicGlobals and MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile)
+        if not createFactory then return nil end
+        defaults = createFactory()
+    end
+    if type(defaults) ~= "table" then return nil end
+    if MSUF.GF and MSUF.GF.RepairGroupDB then MSUF.GF.RepairGroupDB(defaults) end
+    local classPower = MSUF.ClassPowerConfig
+    if classPower and classPower.ApplyDefaultsToProfile then classPower.ApplyDefaultsToProfile(defaults) end
+    RepairFactoryAuraDefaults(defaults)
     local screen
     for root, conf in pairs(defaults or {}) do
         local own = db[root]

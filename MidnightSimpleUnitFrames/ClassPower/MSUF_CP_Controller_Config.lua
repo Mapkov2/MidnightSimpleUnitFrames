@@ -240,10 +240,11 @@ local BAR_DEFAULTS = {
 }
 
 --- DB Defaults (self-contained; runs on every login, no-ops if keys exist)
-local function EnsureDefaults()
-    if not MSUF_DB then return end
-    if not MSUF_DB.bars then MSUF_DB.bars = {} end
-    local b = MSUF_DB.bars
+local function EnsureDefaults(profile)
+    local db = type(profile) == "table" and profile or MSUF_DB
+    if not db then return end
+    if not db.bars then db.bars = {} end
+    local b = db.bars
     for i = 1, #BAR_DEFAULTS, 2 do
         local key = BAR_DEFAULTS[i]
         if b[key] == nil then b[key] = BAR_DEFAULTS[i + 1] end
@@ -259,6 +260,9 @@ local function EnsureDefaults()
     if b.runeShowTime == nil and b.runeShowTimeText ~= nil then b.runeShowTime = b.runeShowTimeText and true or false end
     if b.runeShowTime == nil then b.runeShowTime = true end
 end
+-- Profile Workbench builds an isolated factory snapshot and needs the same
+-- owned ClassPower defaults as the live DB without redirecting MSUF_DB.
+MSUF.ClassPowerConfig.ApplyDefaultsToProfile = EnsureDefaults
 
 --- Power-type detection (resolved per spec/form change, cached)
 --- Returns: powerType, renderMode, isAuraPower

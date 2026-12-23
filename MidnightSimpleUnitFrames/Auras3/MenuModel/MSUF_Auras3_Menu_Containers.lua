@@ -13,6 +13,8 @@ function Factories.Containers(A3, Model, Schema, Common, Storage)
     local math_floor = math.floor
     local CUSTOM_CONTAINER_MAX = Schema.CUSTOM_CONTAINER_MAX
     local PLAYER_DEFENSIVE_CONTAINER_INDEX = Schema.PLAYER_DEFENSIVE_CONTAINER_INDEX
+    local CreateFactoryPlayerDefensiveAuraContainer = MSUF.Require(
+        "MSUF_CreateFactoryPlayerDefensiveAuraContainer", "Auras3/MenuModel/MSUF_Auras3_Menu_Containers.lua")
     local STYLE_LAYOUT_KEYS = Schema.STYLE_LAYOUT_KEYS
     local STYLE_SHARED_LAYOUT_KEYS = Schema.STYLE_SHARED_LAYOUT_KEYS
     local TARGET_DOT_CONTAINER_INDEX = Schema.TARGET_DOT_CONTAINER_INDEX
@@ -586,7 +588,9 @@ function Factories.Containers(A3, Model, Schema, Common, Storage)
         if unit == "shared" then unit = "player" end
         local record = EnsureUnitCustomContainers(unit, true)
         index = math_floor(ClampNumber(index, 1, 1, CUSTOM_CONTAINER_MAX))
-        record.items[index] = NewCustomContainer(index, unit)
+        local item = unit == "player" and index == PLAYER_DEFENSIVE_CONTAINER_INDEX
+            and CreateFactoryPlayerDefensiveAuraContainer() or NewCustomContainer(index, unit)
+        record.items[index] = item
         return record.items[index]
     end
 

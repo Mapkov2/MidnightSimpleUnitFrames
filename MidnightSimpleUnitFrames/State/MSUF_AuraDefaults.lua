@@ -137,6 +137,15 @@ end
 MSUF.MSUF_CreateCanonicalPlayerDefensiveAuraContainer = MSUF_Defaults_CreateCanonicalPlayerDefensiveAuraContainer
 MSUF.ExportPublic("MSUF_CreateCanonicalPlayerDefensiveAuraContainer", MSUF_Defaults_CreateCanonicalPlayerDefensiveAuraContainer)
 
+local function MSUF_Defaults_CreateFactoryPlayerDefensiveAuraContainer()
+    local item = MSUF_Defaults_CreateCanonicalPlayerDefensiveAuraContainer()
+    item.portraitIcon = true
+    item.placed.x, item.placed.y = -293, 11
+    return item
+end
+MSUF.MSUF_CreateFactoryPlayerDefensiveAuraContainer = MSUF_Defaults_CreateFactoryPlayerDefensiveAuraContainer
+MSUF.ExportPublic("MSUF_CreateFactoryPlayerDefensiveAuraContainer", MSUF_Defaults_CreateFactoryPlayerDefensiveAuraContainer)
+
 function AuraConfig.LanePreviewFields(lane)
     return {
         enabled = lane.enabled == true,

@@ -280,9 +280,14 @@ DisplayState(true, false)
 
 -- Keep the change inspector selected when reverting the last row, then lock it when empty.
 local inspector = assert(M.cache.profiles.sections.workbench_inspector)
-local baseline = assert(mw.core.ProfileFields.CopySnapshot(M.EnsureDB()))
-local factory = mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile
-mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = function() return mw.core.ProfileFields.CopySnapshot(baseline) end
+local db = M.EnsureDB()
+if mw.core.GF and mw.core.GF.RepairGroupDB then mw.core.GF.RepairGroupDB(db) end
+if mw.core.ClassPowerConfig and mw.core.ClassPowerConfig.ApplyDefaultsToProfile then
+    mw.core.ClassPowerConfig.ApplyDefaultsToProfile(db)
+end
+local baseline = assert(mw.core.ProfileFields.CopySnapshot(db))
+local buildRecoveryDefaults = mw.core.DefaultsSchema.BuildRecoveryDefaults
+mw.core.DefaultsSchema.BuildRecoveryDefaults = function() return mw.core.ProfileFields.CopySnapshot(baseline) end
 inspector._msuf2CollapsibleEntry.SetOpenImmediate(true)
 M.Widgets.EnsureSectionContent(inspector)
 Settle()
@@ -349,7 +354,7 @@ assert(diffs == 0, "variant actions ran the factory diff for a closed section")
 inspector._msuf2CollapsibleEntry.SetOpenImmediate(true) Settle()
 assert(diffs == 1, "a section reopened after variant actions ran " .. diffs .. " factory diffs")
 mw.core.ProfileWorkbench.Changes = readChanges
-mw.core.PublicGlobals.MSUF_CreateFactoryDefaultProfile = factory
+mw.core.DefaultsSchema.BuildRecoveryDefaults = buildRecoveryDefaults
 
 -- A deleted profile leaves the member list at once, a renamed one stays a member; unsaved choices for the others stay.
 for _, name in ipairs({ "P2", "P3", "P4" }) do account.profiles[name] = mw.core.ProfileFields.Copy(M.EnsureDB()) end

@@ -77,6 +77,17 @@ local account = {
 }
 for _, row in ipairs(cases) do account.profiles[row[1]] = Profile(row) end
 local original, bindings = H.Literal(account.profiles), H.Literal(account.char)
+local fresh = Load()
+local freshProfileBeforeChanges = H.Literal(fresh.env.MSUF_DB)
+local factoryChanges, factoryWhy = fresh.core.ProfileWorkbench.Changes()
+assert(factoryChanges, "fresh profile factory comparison failed: " .. tostring(factoryWhy))
+assert(H.Literal(fresh.env.MSUF_DB) == freshProfileBeforeChanges,
+    "factory comparison mutated the live fresh profile")
+if #factoryChanges ~= 0 then
+    local first = factoryChanges[1]
+    error("an untouched factory profile reported " .. tostring(#factoryChanges) .. " changes; first="
+        .. table.concat(first.path, ".") .. " factory=" .. tostring(first.default) .. " saved=" .. tostring(first.effective))
+end
 local world = Load({ MSUF_GlobalDB = Copy(account) })
 local backup = assert(world.env.MSUF_GlobalDB._pre70ProfileBackup)
 assert(H.Literal(backup.profiles) == original, "safety backup changed original old profiles")
@@ -118,6 +129,29 @@ assert(workbench.ApplySnapshot(saved, "Saved before the update"))
 Check(imported.env.MSUF_DB, cases[1], "restored version")
 local standalone = Load({ MSUF_DB = Profile(cases[1]) })
 Check(standalone.env.MSUF_DB, cases[1], "standalone SavedVariable")
+-- Syncing Castbars into an inactive pre-migration profile must run the same
+-- real binding migration as switching it first, so the copied offset is not
+-- converted a second time on the later switch.
+do
+    local syncWorld = Load()
+    local activeName, active = syncWorld.env.MSUF_ActiveProfile, syncWorld.env.MSUF_DB
+    local legacy = Copy(historical)
+    legacy.general._msufBossCastbarPhysicalEdgeAnchor_v1 = nil
+    legacy.general.bossCastbarOffsetY = -54
+    syncWorld.env.MSUF_GlobalDB.profiles.Legacy = legacy
+    local sync = syncWorld.core.ProfileSync
+    assert(sync.Replace({ { name = "Castbars", members = { [activeName] = true, Legacy = true }, modules = { castbars = true } } }))
+    sync.Activate(true)
+    active.general.bossCastbarOffsetY = -13
+    assert(sync.Flush(), "profile sync into a pre-migration member failed")
+    assert(legacy.general._msufBossCastbarPhysicalEdgeAnchor_v1 == true
+        and legacy.general.bossCastbarOffsetY == -13,
+        ("sync did not normalize the old member before copying its castbar offset: %s/%s"):format(
+            tostring(legacy.general._msufBossCastbarPhysicalEdgeAnchor_v1), tostring(legacy.general.bossCastbarOffsetY)))
+    assert(syncWorld.env.MSUF_SwitchProfile("Legacy"))
+    assert(syncWorld.env.MSUF_DB.general.bossCastbarOffsetY == -13,
+        "switch re-applied the legacy boss castbar conversion after sync")
+end
 for _, checked in ipairs({ world, imported, standalone }) do
     local errors = C.UnexpectedErrors({ world = checked, flavor = flavor }, {})
     assert(#errors == 0, table.concat(errors, "; "))

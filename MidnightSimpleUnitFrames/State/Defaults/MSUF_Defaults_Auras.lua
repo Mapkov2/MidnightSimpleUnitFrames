@@ -173,6 +173,9 @@ local MSUF_DEFAULTS_GROUP_AURA_SCOPES = { "gf_party", "gf_raid", "gf_mythicraid"
 local MSUF_Defaults_CreateCanonicalPlayerDefensiveAuraContainer = assert(
     MSUF.MSUF_CreateCanonicalPlayerDefensiveAuraContainer,
     "Aura defaults must load before profile defaults")
+local MSUF_Defaults_CreateFactoryPlayerDefensiveAuraContainer = assert(
+    MSUF.MSUF_CreateFactoryPlayerDefensiveAuraContainer,
+    "Aura defaults must load before profile defaults")
 
 -- Unit Aura lanes no longer inherit mutable values from auras3.shared.  This
 -- cold-path migration snapshots the profile's previously effective values
@@ -533,10 +536,7 @@ local function MSUF_Defaults_CreateFactoryUnitAuras()
             maxBuffs = 3, maxDebuffs = 4 })
     end
 
-    local defensive = auras.customContainers.perUnit.player.items[4]
-    defensive.portraitIcon = true
-    defensive.placed.x = -293
-    defensive.placed.y = 11
+    auras.customContainers.perUnit.player.items[4] = MSUF_Defaults_CreateFactoryPlayerDefensiveAuraContainer()
     auras._msufA3UnitLaneOwners_v1 = nil
     MSUF_Defaults_MaterializeUnitAuraLaneOwners(auras)
     return auras
