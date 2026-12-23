@@ -190,7 +190,7 @@ function Rank.New(records, tieOrder)
     local locale = EffectiveLocale()
     return { records = records, index = 1, post = {}, sharedLabels = {}, labels = {}, labelTerms = {}, order = {}, noPhrase = {},
         tieOrder = tieOrder or {}, roots = locale ~= "enUS" and locale ~= "enGB", locale = locale, cache = {},
-        seen = {}, seenList = {} }
+        packList = {} }
 end
 
 --- Closing the menu keeps only the packed index: decoded word lists and phrases go.
@@ -229,8 +229,10 @@ local function Pack(p, bytes)
             local weight = entry % 256
             local i = (entry - weight) / 256
             local low = i % 256
-            bytes[n + 1], bytes[n + 2], bytes[n + 3] = (i - low) / 256, low, weight
+            bytes[n + 1] = (i - low) / 256
+            bytes[n + 2] = low
             n = n + 3
+            bytes[n] = weight
         end
         local chunk = char(unpack(bytes, 1, n))
         if #p <= 999 then return chunk end
@@ -251,8 +253,9 @@ local function Post(index, term)
     for from = 1, #packed, 2997 do
         local b = { byte(packed, from, min(from + 2996, #packed)) }
         for k = 1, #b, 3 do
-            list[n + 1], list[n + 2] = b[k] * 256 + b[k + 1], b[k + 2] / 2
+            list[n + 1] = b[k] * 256 + b[k + 1]
             n = n + 2
+            list[n] = b[k + 2] / 2
         end
     end
     index.cache[term] = list
@@ -276,40 +279,72 @@ local function Spaced(text)
 end
 Rank.Spaced = Spaced
 
+-- Rows arrive in index order. The last entry already tells us whether this
+-- word occurred in the same row, even when the fields have different weights.
 local function AddText(job, text, weight, own)
     if type(text) ~= "string" or text == "" then return end
     text = Spaced(text)
-    local seen, list, withRoots = job.seen, job.seenList, job.roots
-    for word in text:gmatch("[%w\128-\255]+") do
+    local post, keys, withRoots, row = job.post, job.packList, job.roots, job.row
+    local value = row + weight * 2
+    -- Keep a byte cursor instead of allocating an iterator for every field.
+    local cursor = 1
+    while true do
+        local _, lastByte, word = find(text, "([%w\128-\255]+)", cursor)
+        if not word then break end
+        cursor = lastByte + 1
         local s = stems[word] or Stem(word)
         if own and not STOP[word] then
             own[#own + 1] = s
             job.labelTerms[s] = true
         end
-        local cur = seen[s]
-        if not cur then list[#list + 1] = s seen[s] = weight
-        elseif cur < weight then seen[s] = weight end
-        local r = withRoots and roots[word]
-        if r == nil then r = Root(word) end
-        if r then
-            cur = seen[r]
-            if not cur then list[#list + 1] = r seen[r] = weight
-            elseif cur < weight then seen[r] = weight end
+        local p = post[s]
+        if not p then
+            post[s] = { value }
+            keys[#keys + 1] = s
+        else
+            local n = #p
+            local last = p[n]
+            if last < row then
+                p[n + 1] = value
+            elseif last < value then
+                p[n] = value
+            end
+        end
+        -- Use the same rule for locale roots. Keep both updates inline in
+        -- this per-word loop to avoid a call for every index term.
+        if withRoots then
+            local r = roots[word]
+            if r == nil then r = Root(word) end
+            if r then
+                local bucket = post[r]
+                if not bucket then
+                    post[r] = { value }
+                    keys[#keys + 1] = r
+                else
+                    local n = #bucket
+                    local last = bucket[n]
+                    if last < row then
+                        bucket[n + 1] = value
+                    elseif last < value then
+                        bucket[n] = value
+                    end
+                end
+            end
         end
     end
 end
 
 --- One slice of the word index; true once every row is in.
 function Rank.Advance(job, due, deadline)
+    if job.ready then return true end
     local records, post, labels, order, tieOrder = job.records, job.post, job.labels, job.order, job.tieOrder
     local words = job.index <= #records and SettingWords()
-    local seen, list = job.seen, job.seenList
-    job.packList = job.packList or {}
     local keys = job.packList
     for i = job.index, #records do
         local rec = records[i]
         order[i] = (tieOrder[rec.key] or 0) * 65536 + i
         if rec.kind ~= "easteregg" then
+            job.row = i * 256
             if Rank.FIELD_HAY > 0 then AddText(job, rec.haystack, Rank.FIELD_HAY) end
             AddText(job, RowWords(rec, words), Rank.FIELD_WORDS)
             AddText(job, rec.titleNorm, Rank.FIELD_TITLE)
@@ -327,15 +362,6 @@ function Rank.Advance(job, due, deadline)
                 AddText(job, label, Rank.FIELD_LABEL, own)
             end
             labels[i] = own
-            local row = i * 256
-            for k = 1, #list do
-                local s = list[k]
-                local p = post[s]
-                if not p then p = {} post[s] = p keys[#keys + 1] = s end
-                -- One numeric slot for the three bytes until the sliced pack step.
-                p[#p + 1] = row + seen[s] * 2
-                seen[s], list[k] = nil, nil
-            end
         end
         if due and i % 4 == 0 and due(deadline) then
             job.index = i + 1
@@ -344,7 +370,10 @@ function Rank.Advance(job, due, deadline)
     end
     job.index = #records + 1
     if not job.bytes then
-        job.seen, job.seenList, job.sharedLabels = nil, nil, nil
+        job.row, job.sharedLabels = nil, nil
+        -- The setting dictionary and per-word build caches are no longer
+        -- needed. Queries use the same small, fresh caches as on reopen.
+        settingWords, stems, roots = nil, {}, {}
         job.bytes = {}
         job.packAt, job.sorted, job.byLen = 1, {}, {}
     end
@@ -459,8 +488,9 @@ end
 
 -- Only a split whose two words meet in one row counts ("hptext"); "afkempower" stays one unknown word.
 local function Together(index, a, b)
+    -- A split names two single words. Avoid decoding either for a missing half.
+    if not index.post[a] or not index.post[b] then return false end
     local pa, pb = Post(index, a), Post(index, b)
-    if not (pa and pb) then return false end
     if #pa > #pb then pa, pb = pb, pa end
     local rows = {}
     for k = 1, #pa, 2 do rows[pa[k]] = true end

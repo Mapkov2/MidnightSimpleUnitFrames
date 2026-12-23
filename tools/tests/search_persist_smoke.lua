@@ -144,5 +144,26 @@ for i, word in ipairs({ "first", "second", "third", "fourth", "fifth" }) do
     local found = Rank.Search(numbered, word .. " container", 5)
     assert(found.covered and found[1] == containers[i], word .. " container did not find " .. containers[i].label)
 end
+-- 7. Only a finished word index can be reused after closing the menu.
+local api = M.Search._CoreAPI
+assert(state.rank and state.rank.ready and not state.rank.records, "completed word index did not detach")
+state.rank = nil -- start with a cold search
+for _, phase in ipairs({ "rows", "pack" }) do
+    assert(M.Open("home") ~= false)
+    api.GetSearchRecords()
+    for _ = 1, 20000 do
+        if state.rank and (state.rank.bytes ~= nil) == (phase == "pack") then break end
+        widgets:RunTimers(1)
+    end
+    assert(state.rank and not state.rank.ready and (state.rank.bytes ~= nil) == (phase == "pack"),
+        "missed interrupted build at " .. phase)
+    M.HideSlashMenuAndMinibar(M.frame)
+    Drain()
+    assert(state.rank == nil, "closed menu retained an unfinished word index at " .. phase)
+end
+assert(M.Open("home") ~= false)
+api.OpenSearchResults(query)
+Drain()
+assert(state.rank.ready and #M.searchResults > 0, "search did not recover after an interrupted build")
 print("search_persist_smoke " .. flavor .. ": build survives a page switch, search and pick survive opening, new state shown, "
-    .. "swapped rows rebuild, ordinals find their number")
+    .. "swapped rows rebuild, ordinals find their number, interrupted searches release and recover")

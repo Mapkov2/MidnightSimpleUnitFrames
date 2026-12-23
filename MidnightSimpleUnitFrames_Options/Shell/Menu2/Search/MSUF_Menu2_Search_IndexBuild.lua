@@ -2126,7 +2126,10 @@ M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     SearchData.ClearNaturalQueryCache()
     Search.StaticIndex.ClearCache()
     Search.Rank.Detach(SEARCH_STATE.rank)
-    if keep == "none" then SEARCH_STATE.rank = nil end
+    -- Only a completed word index can reattach to rebuilt rows. Dropping
+    -- an interrupted build also releases its unpacked posting lists.
+    local rank = SEARCH_STATE.rank
+    if keep == "none" or (rank and not rank.ready) then SEARCH_STATE.rank = nil end
     MarkSearchIndexDirty()
 end)
 
