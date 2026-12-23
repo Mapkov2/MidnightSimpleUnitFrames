@@ -151,7 +151,9 @@ local function PositionContainer(scene, count)
     GF.EnsureStableGridPosition(kind, posCount, conf)
   end
   local parent = scene.t.anchor[kind]
+  -- An Edit Mode sample has the scale of its own player count. Only Party Frames shown beside a raid follow the raid's size.
   local sampleScale = not isolated and parent and parent._msufGFLogicalPreviewAnchor
+    and not (kind == "party" and GF.WantsLiveGroupHeader(kind))
   local _, _, posW, posH, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH =
     GF.GetGridMetrics(kind, count, groups, nil, sampleScale)
   if posCount ~= count then

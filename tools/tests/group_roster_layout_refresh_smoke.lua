@@ -394,11 +394,13 @@ do
         Open()
         assert(Picture() == changed, ("Edit Mode open, %s:\n  %s\nopened after that:\n  %s"):format(label, changed, Picture()))
     end
-    -- Scale mode "By group size": a sample is as large as the frames of the group it shows, whatever group the player is in.
+    -- Scale mode "By group size": a sample is as large as the frames of the group it shows, whatever group the player is in, and
+    -- its block stands at the saved position. Party Frames shown beside a raid take the raid's step, and so do their samples.
     raid.layoutTiersEnabled = false
     local saved = {}
     local scaling = { enabled = true, width = 100, height = 40, spacing = 0, unitsPerColumn = 5, maxColumns = 8, frameScaleMode = "auto",
-        scaleAt10 = 100, scaleAt20 = 80, scaleAt25 = 70, scaleOver25 = 60 }
+        scaleAt10 = 100, scaleAt20 = 80, scaleAt25 = 70, scaleOver25 = 60, anchorPoint = "TOPLEFT", point = "TOPLEFT",
+        offsetX = 40, offsetY = -60, positionMode = "GRID_BOUNDS_V2" }
     local samples = { { "party", 5, 100, 40 }, { "raid", 40, 60, 24 } }
     if h.core.Client.SupportsGroupKind("mythicraid") then samples[3] = { "mythicraid", 20, 80, 32 } end
     for index, sample in ipairs(samples) do
@@ -406,14 +408,18 @@ do
         saved[index] = {}
         for key, value in pairs(scaling) do saved[index][key], conf[key] = { conf[key] }, value end
     end
-    for _, members in ipairs({ 1, 30 }) do
-        if members > 1 then h:SetRaid(members) else h:SetRoster({ "player" }) end
+    for _, case in ipairs({ { 1 }, { 30 }, { 30, { 2, 3, 4, 5 } } }) do
+        local members, peers = unpack(case)
+        party.showPartyInRaid = peers ~= nil
+        if peers then samples[1] = { "party", 5, 60, 24 } end
+        if members > 1 then h:SetRaid(members, peers) else h:SetRoster({ "player" }) end
         GF.RebuildAll()
         Settle()
         for _, sample in ipairs(samples) do
             local kind, count, width, height = unpack(sample)
             local frame, box = GF._previewFrames[kind][1], editMode.Movers.Get("gf_" .. kind)
-            local label = ("Edit Mode in a group of %d, %s sample of %d players: "):format(members, kind, count)
+            local label = ("Edit Mode in a group of %d%s, %s sample of %d players: "):format(members,
+                peers and " with Party Frames" or "", kind, count)
             if kind == "raid" and members > 1 then
                 assert(not (frame and frame:IsShown()), label .. "drawn over the real raid")
             else
@@ -421,9 +427,26 @@ do
                     ("%s%g x %g, not %d x %d"):format(label, frame:GetWidth(), frame:GetHeight(), width, height))
                 assert(box:GetWidth() == count / 5 * width and box:GetHeight() == 5 * height,
                     ("%sthe box is %g x %g"):format(label, box:GetWidth(), box:GetHeight()))
+                assert(box:GetLeft() == 40 and box:GetTop() == h.env.UIParent:GetHeight() - 60,
+                    ("%sthe block stands at %g / %g"):format(label, box:GetLeft(), box:GetTop() - h.env.UIParent:GetHeight()))
             end
         end
+        local real = 0
+        GF.ForEachHeader("party", function(header)
+            for index, button in ipairs(header:IsShown() and h:Children(header) or {}) do
+                local sample = GF._previewFrames.party[index]
+                if button:IsShown() then
+                    real = real + 1
+                    assert(button:GetWidth() == sample:GetWidth() and button:GetHeight() == sample:GetHeight()
+                        and button:GetLeft() == sample:GetLeft() and button:GetTop() == sample:GetTop(),
+                        ("party frame %d beside the raid is %g x %g, its sample %g x %g or somewhere else"):format(index, button:GetWidth(),
+                            button:GetHeight(), sample:GetWidth(), sample:GetHeight()))
+                end
+            end
+        end)
+        assert(real == (peers and 5 or 0), ("%d real party frames in a group of %d"):format(real, members))
     end
+    party.showPartyInRaid = false
     for index, values in ipairs(saved) do
         for key, value in pairs(values) do GF.GetConf(samples[index][1])[key] = value[1] end
     end
