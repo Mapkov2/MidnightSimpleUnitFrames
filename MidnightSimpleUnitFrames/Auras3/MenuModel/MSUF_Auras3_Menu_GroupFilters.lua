@@ -308,6 +308,15 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         return root[groupKey]
     end
 
+    local function ExistingGroupAuraGroup(kind, groupKey)
+        local db = MSUF_DB
+        local confKey = kind == "raid" and "gf_raid" or (kind == "mythicraid" and "gf_mythicraid" or "gf_party")
+        local conf = type(db) == "table" and db[confKey]
+        local root = type(conf) == "table" and conf.auras
+        local group = type(root) == "table" and root[NormalizeKind(groupKey)]
+        return type(group) == "table" and group or nil
+    end
+
     local function InvalidateGroupBlacklist(scope, groupKey)
         local af = AuraFilter()
         local a, b = GroupScopeKinds(scope)
@@ -326,6 +335,36 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
 
     local function EnsureGroupBlacklistSpells(kind, groupKey, create)
         return EnsureBlacklistSpells(GroupAuraGroup(kind, groupKey), create)
+    end
+
+    local function MigrateLegacyGroupBlacklistCategories(scope, groupKey)
+        local a, b = GroupScopeKinds(NormalizeGroupScope(scope))
+        local presets = PublicAuraPresetSpells()
+        if type(presets) ~= "table" then return false end
+        local changed = false
+        local function Migrate(group)
+            local categories = group and group.blacklistCats
+            if type(categories) ~= "table" then return end
+            for category, enabled in pairs(categories) do
+                local spells = type(category) == "string" and presets[category] or nil
+                if type(spells) == "table" then
+                    if enabled == true then
+                        local direct = EnsureBlacklistSpells(group, true)
+                        for spellID, blocked in pairs(spells) do
+                            if blocked == true then direct[tostring(spellID)] = true end
+                        end
+                    end
+                    categories[category] = nil
+                    changed = true
+                end
+            end
+            for _ in pairs(categories) do return end
+            group.blacklistCats = nil
+        end
+        Migrate(GroupAuraGroup(a, groupKey))
+        if b then Migrate(GroupAuraGroup(b, groupKey)) end
+        if changed then InvalidateGroupBlacklist(scope, groupKey) end
+        return changed
     end
 
     function Model.AddGroupBlacklistSpell(scope, groupKey, value, preset)
@@ -353,20 +392,34 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         local spellID = SpellIDFromInput(raw)
         scope = NormalizeGroupScope(scope)
         groupKey = NormalizeKind(groupKey)
+        MigrateLegacyGroupBlacklistCategories(scope, groupKey)
         local changed = false
         local a, b = GroupScopeKinds(scope)
         local function remove(kind)
+            local removed = false
             local spells = EnsureGroupBlacklistSpells(kind, groupKey, false)
             if type(spells) ~= "table" then return end
-            if spellID and spells[tostring(spellID)] ~= nil then
-                spells[tostring(spellID)] = nil
-                local list = GroupAuraGroup(kind, groupKey).blacklist
-                if list and list.rankFamilySpellIDs then list.rankFamilySpellIDs[tostring(spellID)] = nil end
-                changed = true
+            if spellID then
+                for key in pairs(spells) do
+                    if GroupBlacklistSpellID(key) == spellID then
+                        spells[key] = nil
+                        changed = true
+                        removed = true
+                    end
+                end
+                if removed then
+                    local list = GroupAuraGroup(kind, groupKey).blacklist
+                    if list and list.rankFamilySpellIDs then list.rankFamilySpellIDs[tostring(spellID)] = nil end
+                end
             end
             if raw ~= "" and spells[raw] ~= nil then
                 spells[raw] = nil
                 changed = true
+                removed = true
+            end
+            if removed and not spellID then
+                local list = GroupAuraGroup(kind, groupKey).blacklist
+                if list and list.rankFamilySpellIDs then list.rankFamilySpellIDs[raw] = nil end
             end
         end
         remove(a)
@@ -378,17 +431,22 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
     function Model.ClearGroupBlacklistSpells(scope, groupKey)
         scope = NormalizeGroupScope(scope)
         groupKey = NormalizeKind(groupKey)
+        MigrateLegacyGroupBlacklistCategories(scope, groupKey)
         local count, changed = 0, false
         local a, b = GroupScopeKinds(scope)
         local function clear(kind)
-            local spells = EnsureGroupBlacklistSpells(kind, groupKey, false)
+            local group = GroupAuraGroup(kind, groupKey)
+            local spells = EnsureBlacklistSpells(group, false)
             local n = CountBlacklistSpells(spells)
             if n > 0 then
                 count = count + n
-                local group = GroupAuraGroup(kind, groupKey)
                 if type(group.blacklist) ~= "table" then group.blacklist = {} end
                 group.blacklist.spells = {}
                 group.blacklist.rankFamilySpellIDs = nil
+                changed = true
+            end
+            if type(group.blacklistCats) == "table" then
+                group.blacklistCats = nil
                 changed = true
             end
         end
@@ -449,32 +507,69 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
     end
 
     function Model.GroupBlacklistCount(scope, groupKey)
-        local primary = GroupScopeKinds(NormalizeGroupScope(scope))
-        local conf = MSUF_DB and MSUF_DB["gf_" .. primary]
-        local group = conf and conf.auras and conf.auras[NormalizeKind(groupKey)]
-        return CountBlacklistSpells(group and EnsureBlacklistSpells(group, false))
+        scope = NormalizeGroupScope(scope)
+        groupKey = NormalizeKind(groupKey)
+        local kind = GroupScopeKinds(scope)
+        local group = ExistingGroupAuraGroup(kind, groupKey)
+        if not group then return 0 end
+        local seen, count = {}, 0
+        local function Count(key)
+            local spellID = SpellIDFromInput(key)
+            local value = spellID and tostring(spellID) or tostring(key)
+            if not seen[value] then seen[value], count = true, count + 1 end
+        end
+        for key, enabled in pairs(EnsureBlacklistSpells(group, false) or {}) do
+            if enabled == true then Count(key) end
+        end
+        local categories, presets = group and group.blacklistCats, PublicAuraPresetSpells()
+        if type(categories) == "table" and type(presets) == "table" then
+            for category, enabled in pairs(categories) do
+                local preset = enabled == true and type(category) == "string" and presets[category] or nil
+                if type(preset) == "table" then
+                    for spellID, blocked in pairs(preset) do if blocked == true then Count(spellID) end end
+                end
+            end
+        end
+        return count
     end
 
     function Model.GroupBlacklistEntries(scope, groupKey)
         scope = NormalizeGroupScope(scope)
         groupKey = NormalizeKind(groupKey)
         local a = GroupScopeKinds(scope)
-        local spells = EnsureGroupBlacklistSpells(a, groupKey, false)
-        local out = {}
-        if type(spells) ~= "table" then return out end
-        for key, enabled in pairs(spells) do
-            if enabled == true then
-                local spellID = SpellIDFromInput(key)
-                local icon
-                if spellID then
-                    local _, _, resolvedIcon = SpellInfo(spellID)
-                    icon = resolvedIcon
+        local group = ExistingGroupAuraGroup(a, groupKey)
+        if not group then return {} end
+        local spells = EnsureBlacklistSpells(group, false)
+        local out, seen = {}, {}
+        local function AddEntry(key)
+            local spellID = SpellIDFromInput(key)
+            local value = spellID and tostring(spellID) or tostring(key)
+            if seen[value] then return end
+            seen[value] = true
+            local icon
+            if spellID then
+                local _, _, resolvedIcon = SpellInfo(spellID)
+                icon = resolvedIcon
+            end
+            out[#out + 1] = {
+                value = value,
+                text = spellID and SpellLabel(spellID) or UnresolvedSpellText(key),
+                icon = icon,
+            }
+        end
+        for key, enabled in pairs(spells or {}) do
+            if enabled == true then AddEntry(key) end
+        end
+        local categories = group and group.blacklistCats
+        local presets = type(categories) == "table" and PublicAuraPresetSpells() or nil
+        if type(categories) == "table" and type(presets) == "table" then
+            for category, enabled in pairs(categories) do
+                local preset = enabled == true and type(category) == "string" and presets[category] or nil
+                if type(preset) == "table" then
+                    for spellID, blocked in pairs(preset) do
+                        if blocked == true then AddEntry(spellID) end
+                    end
                 end
-                out[#out + 1] = {
-                    value = spellID and tostring(spellID) or tostring(key),
-                    text = spellID and SpellLabel(spellID) or UnresolvedSpellText(key),
-                    icon = icon,
-                }
             end
         end
         table_sort(out, function(x, y) return tostring(x.text) < tostring(y.text) end)

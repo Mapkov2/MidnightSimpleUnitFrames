@@ -308,7 +308,7 @@ function Factories.Presets(Model, Common)
         if type(set) ~= "table" then return values end
         for spellID in pairs(set) do
             local id, name, icon = SpellInfo(spellID)
-            if id and (not MSUF.Client.IsClassic or name) then
+            if id and (not (MSUF.Client.IsClassic or MSUF.Client.IsForever) or name) then
                 values[#values + 1] = {
                     value = tostring(id),
                     text = SpellIDText(name, id),

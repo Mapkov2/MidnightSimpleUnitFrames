@@ -1,12 +1,82 @@
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = World.Open(root, client, { beforeCore = World.InstallNativeUnitInputs,
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local foreverKnownSpellIDs = {}
+local mw = World.Open(root, client, { beforeCore = function(world)
+    World.InstallNativeUnitInputs(world)
+    world.env.C_EncodingUtil = codec.New()
+    world.env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
+        { __index = world.env.Enum })
+    if client == "Forever" then
+        world.env.GetBuildInfo = function() return "1.60.2", "", "", 16002 end
+        local fallback = world.env.C_Spell
+        world.env.C_Spell = setmetatable({
+            GetSpellInfo = function(id)
+                if foreverKnownSpellIDs[id] then return { spellID = id, name = "Known " .. id, iconID = 100000 + id } end
+            end,
+            GetSpellTexture = function(id) return foreverKnownSpellIDs[id] and (100000 + id) or nil end,
+        }, { __index = fallback })
+    end
+end,
     nativeButtonLifecycle = true, clientScriptBindings = true, tocMetadata = true })
 local M, db = mw.M, mw.env.MSUF_DB
 assert(M.AuraLists, "Aura lists must be in the Options load graph")
 local H = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
 
+local UP, defaults = M.UnitPage, mw.core.Defaults
+local factory = assert(mw.core.MSUF_CreateFactoryDefaultProfile(), "fresh factory profile failed to decode")
+local function statusSpec(value)
+    for _, spec in ipairs(UP.STATUS_CONTROLS) do if spec.value == value then return spec end end
+end
+for _, unit in ipairs({ "player", "target", "focus" }) do
+    local conf, level = UP.GetConf(unit), assert(statusSpec("level"))
+    for _, value in ipairs({ "raidmarker", "eliteicon", "level" }) do
+        local spec = assert(statusSpec(value))
+        conf[spec.size], conf[spec.x], conf[spec.y], conf[spec.anchor] = 19, 98, -98, "TOPLEFT"
+        UP.ClearStatusSettings(unit, spec)
+        assert(conf[spec.size] == defaults.Get(unit, spec.size)
+            and conf[spec.x] == defaults.Get(unit, spec.x) and conf[spec.y] == defaults.Get(unit, spec.y)
+            and conf[spec.anchor] == defaults.Get(unit, spec.anchor),
+            unit .. " " .. value .. ": Reset selected did not restore the shipped placement and size")
+    end
+    assert(factory[unit][level.anchor] == "CENTER" and conf[level.anchor] == factory[unit][level.anchor],
+        unit .. ": Reset selected did not restore the fresh-profile CENTER level anchor")
+end
+
 assert(M.Open("home"))
+do
+    local unit, spec = "target", assert(statusSpec("level"))
+    local editor = assert(M.EditorPilot.Open(unit))
+    editor.body:SetSize(1250, 540)
+    editor.inspectorPanel:SetSize(380, 470)
+    editor:Layout()
+    editor:RefreshSelection()
+    local part = assert(editor.partByKey["status:level"])
+    local reset
+    for _, setting in ipairs(part.settings) do
+        local selected = type(setting.status) == "table" and setting.status.value or setting.status
+        if setting.control == "menu2.uf_target.unit.status.selected.reset" and selected == "level" then
+            assert(editor:Reveal(unit, part.key, setting))
+            reset = assert(editor.unitEditorWidgets[setting.key])
+            break
+        end
+    end
+    assert(reset and reset:IsVisible(), "the target level Reset selected button is absent")
+    db.target.levelIndicatorSize, db.target.levelIndicatorOffsetX, db.target.levelIndicatorOffsetY,
+        db.target.levelIndicatorAnchor = 19, 98, -98, "TOPLEFT"
+    M.unitStatusSelection.target = "level"
+    reset:Click("LeftButton")
+    local level = assert(statusSpec("level"))
+    assert(db.target[level.size] == defaults.Get("target", level.size)
+        and db.target[level.x] == defaults.Get("target", level.x)
+        and db.target[level.y] == defaults.Get("target", level.y)
+        and db.target[level.anchor] == factory.target[level.anchor],
+        "clicking Reset selected did not restore fresh-profile target level placement and size")
+end
+if client == "Forever" then
+    assert(mw.core.Client.Interface == 16002 and mw.core.Client.SupportsPartyFrameDebuffFilter,
+        "Forever 1.60.2 did not enable the Blizzard-hidden debuff filter")
+end
 local function frameEditor(unit, part)
     local group = unit == "party" or unit == "raid" or unit == "mythicraid"
     -- A turned-off group greys its Edit list button (menu_editor_frame_off_smoke), so the group is on.
@@ -18,6 +88,21 @@ local function frameEditor(unit, part)
     ui.inspectorPanel:SetSize(380, 470)
     ui:Layout()
     return ui, group
+end
+if client == "Forever" then
+    local ui = frameEditor("party", "Debuffs")
+    local part, found = ui.partByKey.Debuffs, false
+    for _, setting in ipairs(part.settings) do
+        if setting.savedKey == "gf_party.auras.debuff.hideBlizzardHidden" then found = true break end
+    end
+    assert(found, "Forever 1.60.2 menu omitted Hide debuffs Blizzard hides")
+    local group = db.gf_party
+    local oldHidden = group.auras.debuff.hideBlizzardHidden
+    group.auras.debuff.hideBlizzardHidden = true
+    local compiled = mw.core.GF.CompileSpecFromConf("party", group)
+    assert(compiled.auras.debuffHideBlizzardHidden == true,
+        "Forever 1.60.2 did not pass the saved filter to its group aura container")
+    group.auras.debuff.hideBlizzardHidden = oldHidden
 end
 -- The list card the inspector shows for a part: the first row of its Basics (Auras stacks two; place picks one). The row's widget
 -- is the "Open full list editor" button; the box, Add, "Show all" and the entry lines (a Remove or On/Off button each) hang under
@@ -85,6 +170,56 @@ local function card(unit, part, place)
     return shownCard(ui, part, place)
 end
 local Model = M.AurasParts.Model
+if mw.core.Client.IsForever then
+    foreverKnownSpellIDs[1459], foreverKnownSpellIDs[6673] = true, true
+    local values, seen = Model.BlacklistSpellValues("RAID_BUFFS"), {}
+    for _, item in ipairs(values) do seen[tonumber(item.value)] = true end
+    assert(seen[1459] and seen[6673] and not seen[369459] and not seen[462854] and not seen[474754],
+        "Forever blacklist choices included spells without client spell data")
+    local oldAdd, written = Model.AddBlacklistSpell, {}
+    Model.AddBlacklistSpell = function(_, spellID) written[#written + 1] = tonumber(spellID) return true end
+    assert(Model.AddBlacklistPresetGroup("player", "RAID_BUFFS", "buff") == 2
+        and #written == 2 and written[1] and written[2],
+        "Forever Blacklist set did not save only supported spells")
+    Model.AddBlacklistSpell = oldAdd
+    foreverKnownSpellIDs[1459], foreverKnownSpellIDs[6673] = nil, nil
+end
+do
+    local sparseRoot = db.gf_raid.auras
+    local sparseGroup = sparseRoot.debuff
+    sparseRoot.debuff = nil
+    assert(Model.GroupBlacklistCount("raid", "debuff") == 0
+        and #Model.GroupBlacklistEntries("raid", "debuff") == 0 and sparseRoot.debuff == nil,
+        "reading a missing sparse group blacklist created its group")
+    sparseRoot.debuff = sparseGroup
+
+    local partyGroup = db.gf_party.auras.buff
+    local partyCategories, partyBlacklist = partyGroup.blacklistCats, partyGroup.blacklist
+    partyGroup.blacklistCats, partyGroup.blacklist = { SATED = true }, { spells = {} }
+    assert(Model.ClearGroupBlacklistSpells("party", "buff") == 7 and partyGroup.blacklistCats == nil,
+        "clearing a category-only legacy list did not remove its spells")
+    partyGroup.blacklistCats, partyGroup.blacklist = partyCategories, partyBlacklist
+
+    local group = db.gf_raid.auras.debuff
+    local oldCategories, oldBlacklist = group.blacklistCats, group.blacklist
+    group.blacklistCats = { SATED = true, FUTURE_CATEGORY = true }
+    group.blacklist = { spells = { [57723] = true, [999999] = true } }
+    local entries, listed = Model.GroupBlacklistEntries("raid", "debuff"), {}
+    for _, entry in ipairs(entries) do listed[entry.value] = true end
+    assert(Model.GroupBlacklistCount("raid", "debuff") == 8 and listed["57723"] and listed["999999"]
+        and group.blacklistCats.SATED == true and group.blacklistCats.FUTURE_CATEGORY == true,
+        "reading legacy categories did not produce a merged, duplicate-free view without profile writes")
+    assert(Model.RemoveGroupBlacklistSpell("raid", "debuff", "57723"), "removing a legacy-listed spell failed")
+    entries, listed = Model.GroupBlacklistEntries("raid", "debuff"), {}
+    for _, entry in ipairs(entries) do listed[entry.value] = true end
+    assert(not listed["57723"] and listed["999999"] and group.blacklistCats.SATED == nil
+        and group.blacklistCats.FUTURE_CATEGORY == true,
+        "removing one listed spell did not materialize its category safely")
+    local clearedCount = Model.ClearGroupBlacklistSpells("raid", "debuff")
+    assert(clearedCount == 7 and group.blacklistCats == nil and Model.GroupBlacklistCount("raid", "debuff") == 0,
+        "clearing the list left legacy categories active")
+    group.blacklistCats, group.blacklist = oldCategories, oldBlacklist
+end
 do
     local ui = frameEditor("target", "Buffs")
     local part = assert(ui.partByKey.Buffs)

@@ -116,8 +116,9 @@ if caps and type(hasallsecretcaps) == "function" then
 end
 -- The 12.2 global abbreviators validate custom breakpoint tables before returning.
 Client.RestrictsAbbreviationBreakpoints = isMidnight122
--- Midnight 12.2 and later: Blizzard's aura containers filter on the debuffs its own party frames leave out.
-Client.SupportsPartyFrameDebuffFilter = isMidnight122
+-- Midnight 12.2 and Forever 1.60.2: Blizzard's aura containers filter on the
+-- debuffs its own party frames leave out.
+Client.SupportsPartyFrameDebuffFilter = isMidnight122 or (isForever and (interfaceNumber or 0) >= 16002)
 Client.Flavor = isVanilla and "Vanilla" or isMists and "Mists" or isTBC and "TBC"
     or isRetail and "Mainline" or "Unknown"
 Client.IsRetail = isRetail
