@@ -178,6 +178,19 @@ if arg[3] == "edit" then
             Auras.WriteNumber("target", "buffGroupIconSize", 40, 1, 128)
             M.AuraControls.ApplyUnit(nil, "target", "AURAS3_UNIT_SIZE")
         end, function() return Aura("OffsetY"), Aura("IconSize"), Aura("OffsetX") end)
+        -- Priority Frames take X and Y only with Placement "Free position": the open popup follows that row as well.
+        local strip, SetStrip = GF.GetPriorityConf(), M.GroupFrameAppearance.SetPriorityOption
+        local placement = Rows.Show(mw, "priority", "gf_priority.anchorMode")._msuf2CommandAction
+        SetStrip(nil, "enabled", true)
+        em.Popups.Open("gf_priority")
+        h:RunDeferred()
+        local row = assert(em.QuickPopup.ShownResetPopup(), "gf_priority has no popup").positionRow
+        assert(row:GetAlpha() < 1, "the popup of attached Priority Frames offers X and Y")
+        placement.set("FREE")
+        h:RunDeferred()
+        if row:GetAlpha() < 1 then wrong[#wrong + 1] = "gf_priority: X and Y stay grey after the menu set a free position" end
+        Step("gf_priority", "yBox", function() SetStrip(nil, "offsetY", strip.offsetY + 90) end,
+            function() return strip.offsetY, strip.offsetX end)
         em.Popups.CloseAll()
         assert(#wrong == 0, table.concat(wrong, "\n"))
     end)
