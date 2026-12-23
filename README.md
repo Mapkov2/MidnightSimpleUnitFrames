@@ -3,6 +3,8 @@
 
   <h1>Midnight Simple Unit Frames</h1>
 
+  <p><strong><a href="https://msuf.dev">msuf.dev</a></strong> &middot; Browse profiles, try Skin Studio and find setup guides.</p>
+
   <p>
     Bleeding-edge unit and group frames with Arena Frames, Pet Frames and Pet Target for World of Warcraft: Midnight, WoW Forever, Classic Era, The Burning Crusade Anniversary and Mists of Pandaria Classic.
   </p>
