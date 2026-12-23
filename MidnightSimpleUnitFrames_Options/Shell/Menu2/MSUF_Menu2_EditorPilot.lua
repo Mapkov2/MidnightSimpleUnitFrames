@@ -336,8 +336,70 @@ end
 -- Resolve the stored owner before navigation. A compound control can keep its native exact route,
 -- while an explicit key for another owner must never turn a shared or sibling setting into a match.
 -- A page's own rules for its controls (EditorRoutes.Reveal) come first; the row match below is the same for every page.
+local function AvailablePrerequisite(page, exact)
+    local unitPage = M.UnitPage
+    local control, settingKey = exact.controlId or "", exact.settingKey
+    local unit = page:match("^uf_(%a+)$")
+    local prerequisite
+    if page == "uf_focustarget" and settingKey == "focus.enabled"
+        and control == "menu2.uf_focustarget.unit.basics.enable_now"
+        and unitPage.ReadBool("focus", "enabled", true) and unitPage.ReadBool("focustarget", "enabled", true) then
+        prerequisite = { settingKey = "focustarget.enabled", controlId = "menu2.uf_focustarget.unit.basics.enabled" }
+    elseif unit and (settingKey == unit .. ".point" or settingKey == unit .. ".relativePoint")
+        and unitPage.ReadGeneralBool("anchorToCooldown", false) then
+        prerequisite = { settingKey = unit .. ".anchorToUnitframe", controlId = "menu2." .. page .. ".unit.anchoring.anchor_to" }
+    end
+    if not prerequisite then return page, exact end
+    local redirected = {}
+    for key, value in pairs(exact) do redirected[key] = value end
+    redirected.settingKey, redirected.controlId = prerequisite.settingKey, prerequisite.controlId
+    return page, redirected
+end
+
+local function RevealFound(page, scope, tab, owner, found, requestedId, requestedKey, control)
+    if type(found.editorTwin) == "table" then found = found.editorTwin end
+    -- An attached GCD follows the Player bar. Its legacy position links land on the detachment control.
+    if found.previewPlacement and owner.key == "GCD bar" and not (MSUF_DB.general and MSUF_DB.general.gcdBarDetached == true) then
+        for _, row in ipairs(owner.settings) do if row.savedKey == "general.gcdBarDetached" then found = row break end end
+    end
+    local open = groups[scope] and M.GroupEditor.Open or Pilot.Open
+    local ui = open(tab)
+    if not ui or ui.scope ~= tab then return false end
+    local shown = ui:Reveal(tab, owner.key, found)
+    local auraLayerHit = requestedId and (requestedId:match("%.auras%.unit%-workspace%.lane%.%a+%.layout%.layer$")
+        or requestedId:match("%.auras%.group%-workspace%.lane%.%a+%.layout%.layer$"))
+    local inspected = ui.inspectedSetting
+    local layerHit = auraLayerHit and inspected and inspected.control == requestedId
+        and (not requestedKey or inspected.savedKey == requestedKey)
+        and ui.layerButton and ui.layerButton:IsVisible()
+    if not shown then
+        local widget = ui.unitEditorWidgets and ui.unitEditorWidgets[found.key]
+        if widget and widget.IsVisible and widget:IsVisible() then return ShowSettingHit(ui, found, widget) end
+        if layerHit then return true end
+        -- A newly built editor can select the exact part before its first layout
+        -- has created the row widgets. Keep the search route on that part and let
+        -- the normal layout paint it, instead of falling back to Search Results.
+        if ui.inspectedKey == owner.key and ui.inspectedSetting == found and ui.body
+            and ui.body:GetWidth() < 200 then return false, "layout" end
+        return false
+    end
+    if layerHit then return true end
+    -- A color of the part's palette: the reveal flashed the palette's button (ui:Reveal).
+    if ui.inPalette and ui.inPalette[found] then return ui.headerPalette ~= nil and ui.headerPalette:IsVisible() end
+    if ui.colorDots and ui.colorDots[found] then return ui.colorDots[found]:IsVisible() end
+    if ui.mod.adapter.PreviewField and ui.mod.adapter.PreviewField(ui, owner, found) then return true end
+    if ui.homes and not ui.columns then return Pilot.ShowHit(ui) end
+    local widget = ui.unitEditorWidgets and ui.unitEditorWidgets[found.key]
+    if widget and widget:IsVisible() then return ShowSettingHit(ui, found, widget) end
+    if control:find(".status.indicator.", 1, true) and ui.inspectedSetting == found then return true end
+    if not ui.unitEditorWidgets and ui.body:GetWidth() < 200 then return false, "layout" end
+    if found == owner.presence then return true end
+    return false
+end
+
 local function RevealResult(page, exact)
     if not exact or not (M.PageDescriptor(page) or M.EditorRoutes.Results(page)) then return false end
+    page, exact = AvailablePrerequisite(page, exact)
     local scope, why = ResultScope(page, exact)
     if not scope then return false, why end
     local control = exact.controlId or ""
@@ -463,25 +525,7 @@ local function RevealResult(page, exact)
         end
     end
     if not found then return false end
-    if type(found.editorTwin) == "table" then found = found.editorTwin end
-    -- An attached GCD follows the Player bar. Its legacy position links land on the detachment control.
-    if found.previewPlacement and owner.key == "GCD bar" and not (MSUF_DB.general and MSUF_DB.general.gcdBarDetached == true) then
-        for _, row in ipairs(owner.settings) do if row.savedKey == "general.gcdBarDetached" then found = row break end end
-    end
-    local open = groups[scope] and M.GroupEditor.Open or Pilot.Open
-    local ui = open(tab)
-    if not ui or ui.scope ~= tab or not ui:Reveal(tab, owner.key, found) then return false end
-    -- A color of the part's palette: the reveal flashed the palette's button (ui:Reveal).
-    if ui.inPalette and ui.inPalette[found] then return ui.headerPalette ~= nil and ui.headerPalette:IsVisible() end
-    if ui.colorDots and ui.colorDots[found] then return ui.colorDots[found]:IsVisible() end
-    if ui.mod.adapter.PreviewField and ui.mod.adapter.PreviewField(ui, owner, found) then return true end
-    if ui.homes and not ui.columns then return Pilot.ShowHit(ui) end
-    local widget = ui.unitEditorWidgets and ui.unitEditorWidgets[found.key]
-    if widget and widget:IsVisible() then return ShowSettingHit(ui, found, widget) end
-    if control:find(".status.indicator.", 1, true) and ui.inspectedSetting == found then return true end
-    if not ui.unitEditorWidgets and ui.body:GetWidth() < 200 then return false, "layout" end
-    if found == owner.presence then return true end
-    return false
+    return RevealFound(page, scope, tab, owner, found, requestedId, requestedKey, control)
 end
 
 function Pilot.RevealResult(page, exact)

@@ -237,6 +237,8 @@ local function AddStaticIndexSearchRecords(job, deadline)
             if not live and (not hasUnsupported or not unsupported[identity]) then
                 local key = targetField(rec, "settingKey")
                 local hidden = (key and config.clientOnly[key] and not config.built[key])
+                    or (key and key:match("%.portraitModelInstanceCombat$")
+                        and not (client and client.Flavor == "Mainline" and client.IsForever ~= true))
                     or (config.gcdHidden and rec.key == "opt_castbar" and targetField(rec, "sectionId") == "castbar_gcd")
                     or (job.nameplatesHidden and key == "general.kickReadyShowNameplates")
                     or (job.nameplateFontsHidden and key and key:sub(1, 11) == "nameplates.")
@@ -694,6 +696,18 @@ function M.RegisterSearchAvailability(name, isAvailable)
     SEARCH_STATE.availability[name] = isAvailable
     MarkSearchIndexDirty()
     return true
+end
+
+local function FirstLoadSetupAvailable(pageKey, _, rec)
+    if pageKey ~= "home" then return true end
+    local controlId = Search.StaticIndex.TargetField(rec, "controlId") or ""
+    if not controlId:find("^menu2%.home%.first_load_6%.") then return true end
+    return not MSUF.FirstLoad6:IsTerminal()
+end
+local firstLoad = MSUF.FirstLoad6
+if firstLoad then
+    M.RegisterSearchAvailability("first-load-setup", FirstLoadSetupAvailable)
+    firstLoad:SetStateChangedCallback(MarkSearchIndexDirty)
 end
 
 function M.InvalidateSearchProvider(name)

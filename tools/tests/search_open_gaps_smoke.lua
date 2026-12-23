@@ -42,6 +42,77 @@ local function Ranked(row)
     end
     return false
 end
+Ready()
+local instanceLabel = M.Tr("Keep 3D in instanced combat")
+local instanceCombat = api.SearchPages(instanceLabel)
+local hasInstanceCombat = false
+for _, result in ipairs(instanceCombat) do
+    if result.exactTarget and result.exactTarget.settingKey == "gf_party.portraitModelInstanceCombat" then
+        hasInstanceCombat = true break
+    end
+end
+assert(hasInstanceCombat == (flavor == "Mainline"), "portrait instance combat search availability did not follow client")
+local firstLoad = mw.core.FirstLoad6
+assert(firstLoad and firstLoad.Reset and firstLoad.Complete, "first-load lifecycle absent")
+local function SetupRecords()
+    local records = {}
+    for _, record in ipairs(api.GetSearchRecords()) do
+        local target = record.exactTarget
+        local controlId = target and target.controlId or ""
+        if record.key == "home" and controlId:find("^menu2%.home%.first_load_6%.") == 1 then
+            records[#records + 1] = record
+        end
+    end
+    return records
+end
+local function AssertSetupRecordsPresent(records)
+    for _, record in ipairs(records) do
+        local found = false
+        for _, result in ipairs(api.SearchPages(record.label)) do
+            local target = result.exactTarget
+            if result.key == "home" and target and target.controlId == record.exactTarget.controlId then found = true break end
+        end
+        assert(found, "first setup did not offer " .. record.exactTarget.controlId)
+    end
+end
+local function AssertNoSetupRecords(records, message)
+    for _, record in ipairs(records) do
+        for _, result in ipairs(api.SearchPages(record.label)) do
+            local target = result.exactTarget
+            assert(not (result.key == "home" and target and target.controlId == record.exactTarget.controlId),
+                message .. ": " .. record.exactTarget.controlId)
+        end
+    end
+end
+firstLoad:Reset()
+Ready()
+local importRows = api.SearchPages(M.Tr("Import a profile"))
+assert(importRows[1] and importRows[1].exactTarget
+    and importRows[1].exactTarget.controlId == "menu2.home.first_load_6.setup_import",
+    "first setup did not lead profile-import search")
+local setupRecords = SetupRecords()
+AssertSetupRecordsPresent(setupRecords)
+firstLoad:Complete("unitframes", true)
+Ready()
+AssertNoSetupRecords(setupRecords, "completed first setup still offered a setup button")
+firstLoad:Reset()
+Ready()
+importRows = api.SearchPages(M.Tr("Import a profile"))
+assert(importRows[1] and importRows[1].exactTarget
+    and importRows[1].exactTarget.controlId == "menu2.home.first_load_6.setup_import",
+    "reset first setup did not restore its profile-import search")
+setupRecords = SetupRecords()
+AssertSetupRecordsPresent(setupRecords)
+firstLoad:CompleteProfileImport("import")
+Ready()
+AssertNoSetupRecords(setupRecords, "direct profile import left a setup button in search")
+firstLoad:Reset()
+Ready()
+setupRecords = SetupRecords()
+AssertSetupRecordsPresent(setupRecords)
+firstLoad:Dismiss("full_settings")
+Ready()
+AssertNoSetupRecords(setupRecords, "dismissed first setup still offered a setup button")
 if flavor == "Mainline" then
     local query = locale == "deDE" and "klsasenressouce" or "seapraor"
     local setting = locale == "deDE" and "bars.showClassPower" or "bars.classPowerTickWidth"
@@ -138,6 +209,126 @@ for _, suffix in ipairs({ "castbar.text.color.reset", "status.text.color.reset",
     assert(selected and anchored and exact, "action route failed: " .. suffix)
     assert(Visible(row.exactTarget.controlId), "action target hidden: " .. suffix)
 end
+local function ResultFor(query, settingKey)
+    for _, row in ipairs(api.SearchPages(query)) do
+        if row.exactTarget and row.exactTarget.settingKey == settingKey then return row end
+    end
+    error("missing " .. settingKey .. " for " .. query)
+end
+local function OpenResult(row, query, editorKey)
+    local opened = api.OpenSearchTarget(row.key, query, row.label, nil, row.route, row.exactTarget)
+    Ready()
+    assert(opened, "search did not open " .. tostring(row.exactTarget.settingKey))
+    local editor = assert(M.cache[editorKey] and M.cache[editorKey].editorUI, "editor absent: " .. editorKey)
+    return LaidOut(editor)
+end
+local db = M.EnsureDB()
+if M.SupportsFrameScope("focustarget") then
+db.focus.enabled, db.focustarget.enabled = true, true
+local enableFocus = ResultFor("Enable Focus", "focus.enabled")
+local focusEditor = OpenResult(enableFocus, "Enable Focus", "uf_editor")
+assert(focusEditor.scope == "focustarget" and focusEditor.inspectedSetting.savedKey == "focustarget.enabled"
+    and focusEditor.inspectedSetting.control == "menu2.uf_focustarget.unit.basics.enabled",
+    "an already-enabled Focus result did not lead to the Focus Target Enable prerequisite")
+local focusEnabled = focusEditor.unitEditorWidgets[focusEditor.inspectedSetting.key]
+assert(focusEnabled and focusEnabled:IsVisible(), "the Focus Target prerequisite was not visible")
+World.FireScript(focusEnabled, "OnClick")
+Ready()
+assert(not M.UnitPage.ReadBool("focustarget", "enabled", true), "the Focus Target prerequisite click did not turn the frame off")
+enableFocus = ResultFor("Enable Focus", "focus.enabled")
+focusEditor = OpenResult(enableFocus, "Enable Focus", "uf_editor")
+assert(focusEditor.inspectedSetting.savedKey == "focus.enabled"
+    and focusEditor.inspectedSetting.control == "menu2.uf_focustarget.unit.basics.enable_now",
+    "the Enable Focus action did not return after Focus Target was turned off")
+local focusAction = focusEditor.unitEditorWidgets[focusEditor.inspectedSetting.key]
+assert(focusAction and focusAction:IsVisible(), "Enable Focus action was not visible after turning Focus Target off")
+World.FireScript(focusAction, "OnClick")
+Ready()
+assert(M.UnitPage.ReadBool("focus", "enabled", false) and M.UnitPage.ReadBool("focustarget", "enabled", false),
+    "the Enable Focus action did not turn both frames back on")
+end
+
+if locale == "enUS" then
+    local searchBox = assert(M.nav and M.nav.searchBox, "the header search box was not built")
+    local function EnterSized(query, editorKey, scope, settingKey, controlId)
+        assert(M.SelectPage("home"), "could not return home before sized search Enter")
+        searchBox:SetText(query)
+        World.FireScript(searchBox, "OnTextChanged", true)
+        World.FireScript(searchBox, "OnEnterPressed")
+        Ready()
+        assert(M.activeKey == editorKey, query .. " stayed on Search instead of opening its editor")
+        local editor = assert(M.cache[editorKey] and M.cache[editorKey].editorUI, query .. " did not build its editor")
+        assert(editor.scope == scope and editor.inspectedSetting, query .. " did not select its expected editor scope")
+        assert(not settingKey or editor.inspectedSetting.savedKey == settingKey, query .. " did not inspect " .. tostring(settingKey))
+        assert(not controlId or editor.inspectedSetting.control == controlId, query .. " did not inspect " .. tostring(controlId))
+        if controlId and controlId:find(".auras.", 1, true) then
+            assert(editor.layerButton and editor.layerButton:IsVisible(), query .. " did not hit the actual Layer header control")
+        else
+            local widget = editor.unitEditorWidgets[editor.inspectedSetting.key]
+            assert(widget and widget:IsVisible(), query .. " did not reveal its sized editor control")
+        end
+        searchBox:SetText("")
+        World.FireScript(searchBox, "OnTextChanged", true)
+        Ready()
+    end
+    EnterSized("player buff layer", "uf_editor", "player", "auras3.perUnit.player.layout.buffLayer",
+        "menu2.uf_player.auras.unit-workspace.lane.buff.layout.layer")
+    EnterSized("target debuff layer", "uf_editor", "target", "auras3.perUnit.target.layout.debuffLayer",
+        "menu2.uf_target.auras.unit-workspace.lane.debuff.layout.layer")
+    EnterSized("externals layer", "gf_editor", "party", nil,
+        "menu2.gf_auras.auras.group-workspace.lane.externals.layout.layer")
+    db.pettarget.enabled = false
+    EnterSized("pet target offset x", "uf_editor", "pettarget", "pettarget.offsetX", "menu2.uf_pettarget.unit.anchoring.offsetx")
+end
+
+if M.UnitPage.CooldownAnchorSupported() then
+db.general.anchorToCooldown = true
+local anchor = ResultFor("player anchor", "player.point")
+local anchorEditor = OpenResult(anchor, "player anchor", "uf_editor")
+assert(anchorEditor.scope == "player" and anchorEditor.inspectedSetting.savedKey == "player.anchorToUnitframe"
+    and anchorEditor.inspectedSetting.control == "menu2.uf_player.unit.anchoring.anchor_to",
+    "an Anchor result while following cooldowns did not lead to Attach to")
+local follow = ResultFor("Follow Blizzard Essential Cooldowns", "general.anchorToCooldown")
+anchorEditor = OpenResult(follow, "Follow Blizzard Essential Cooldowns", "uf_editor")
+local followWidget = anchorEditor.unitEditorWidgets[anchorEditor.inspectedSetting.key]
+assert(followWidget and followWidget:IsVisible(), "the cooldown-follow switch was not visible")
+World.FireScript(followWidget, "OnClick", "LeftButton")
+Ready()
+assert(not M.UnitPage.ReadGeneralBool("anchorToCooldown", false), "the cooldown-follow switch did not turn off")
+anchor = ResultFor("player anchor", "player.point")
+anchorEditor = OpenResult(anchor, "player anchor", "uf_editor")
+assert(anchorEditor.inspectedSetting.savedKey == "player.point"
+    and anchorEditor.inspectedSetting.control == "menu2.uf_player.unit.anchoring.anchor_point",
+    "the normal Anchor row did not return after cooldown following was turned off")
+end
+local accordions = M.GetPersistentMenuStateTable("accordionState")
+accordions["profiles:profiles_management"] = false
+local cleanup
+local cleanupRows = api.SearchPages("Delete several profiles")
+for _, row in ipairs(cleanupRows) do
+    if row.exactTarget and row.exactTarget.controlId == "advancedprofiles.cleanup.14" then cleanup = row break end
+end
+cleanup = assert(cleanup, "missing profile cleanup search result")
+assert(cleanup.exactTarget.controlId == "advancedprofiles.cleanup.14", "wrong profile cleanup search result")
+local profileOpened, profileMatched, profileExact = api.OpenSearchTarget(cleanup.key, "Delete several profiles", cleanup.label, nil, cleanup.route, cleanup.exactTarget)
+Ready()
+local management = M.cache.profiles and M.cache.profiles.sections and M.cache.profiles.sections.profiles_management
+assert(profileOpened and profileMatched and profileExact and M.activeKey == "profiles" and management and management._msuf2CollapsibleEntry
+    and management._msuf2CollapsibleEntry.open == true,
+    "profile cleanup search did not expand Profile Management to expose its button")
+local cleanupControl = assert(M.RuntimeControlCatalog.Get("advancedprofiles.cleanup.14"), "profile cleanup control was not registered")
+local cleanupWidget = cleanupControl.widget
+assert(cleanupWidget and cleanupWidget:IsVisible(), "profile cleanup search did not reveal its exact button")
+local cleanupSchema = cleanupWidget._msuf2ControlSchema
+assert(cleanupSchema and cleanupSchema.id == "advancedprofiles.cleanup.14" and cleanupSchema.ephemeralReason,
+    "profile cleanup action has no matching schema declaration")
+local highlightOwner, cleanupHighlight = cleanupWidget
+while highlightOwner do
+    cleanupHighlight = highlightOwner._msuf2SearchHighlight
+    if cleanupHighlight then break end
+    highlightOwner = highlightOwner.GetParent and highlightOwner:GetParent() or nil
+end
+assert(cleanupHighlight and cleanupHighlight:IsShown(), "profile cleanup search did not highlight its exact button")
 if flavor == "Mainline" and locale == "enUS" then
     for _, target in ipairs({ { "player add custom buff", "player", "Aura lists" },
         { "anchor to cooldown manager", "player", "Anchor" } }) do

@@ -359,6 +359,9 @@ end
 
 local FirstLoad = MSUF.FirstLoad6 or {}
 MSUF.FirstLoad6 = FirstLoad
+function FirstLoad:SetStateChangedCallback(callback)
+    self.stateChangedCallback = callback
+end
 function FirstLoad.SettleSavedVariables(loadedNow)
     SettleSavedVariables(loadedNow)
     -- The legacy value remains private install/migration evidence. Consumers
@@ -651,6 +654,8 @@ local function Transition(status, step)
     if state.menuScaleSeeded ~= MSUF_ActiveProfile then
         state.menuScaleSeeded, state.menuScaleOwed = nil, true
     end
+    local onStateChanged = FirstLoad.stateChangedCallback
+    if onStateChanged then onStateChanged(status) end
     if suiteWaits then SettleSuiteHandOff() end
     return true
 end
@@ -757,5 +762,7 @@ function FirstLoad:Reset()
     globalDB.global.firstLoad6ProfileImported = nil
     self.deferredThisSession = false
     self.suiteHandOffOwed, self.suiteHandedOff = nil, nil
+    local onStateChanged = self.stateChangedCallback
+    if onStateChanged then onStateChanged(state.status) end
     return true
 end

@@ -1077,6 +1077,10 @@ function ProfilesPage.ProfileCleanup(state)
     end)
     state.AddProfileTooltip(cleanup, "Delete several profiles",
         "Choose profiles in a list and delete them together. The active profile and Default are not offered.")
+    RegisterControl(cleanup, ProfilesMeta("profile.cleanup_many", "action", {
+        controlId = "advancedprofiles.cleanup.14", sectionId = "profiles_management",
+        schemaEphemeralReason = "Opens the profile cleanup list; deletion only follows a separate user confirmation.",
+    }), "Delete several profiles", "button")
 end
 function ProfilesPage.Specializations(state)
     local ctx, b, contentW = state.ctx, state.b, state.contentW
@@ -1803,4 +1807,12 @@ M.RegisterPage("profiles", {
     title = "Profiles", build = ProfilesPage.Build, version = 7, refreshInPlace = true,
     variantKey = function() return M.resumeUnitFrameSetupOnImport and "setup-import" or "regular" end,
 })
+M.RegisterSearchTargetResolver("profile-cleanup", function(pageKey, exactTarget)
+    if pageKey ~= "profiles" or type(exactTarget) ~= "table"
+        or exactTarget.controlId ~= "advancedprofiles.cleanup.14" then return end
+    local routed = {}
+    for key, value in pairs(exactTarget) do routed[key] = value end
+    routed.sectionId = "profiles_management"
+    return pageKey, routed
+end)
 M.RegisterPage("modules", { title = "Modules", build = BuildModules })
