@@ -807,7 +807,9 @@ local function ApplyBarRuntime(opt, unitFramesApplied, castbarRefreshPending)
     elseif needsGroupBorderRefresh then
         RefreshGroupBarVisuals(borderDirty, scope)
     end
-    if opt and opt.dispelPurgeBorder == true then
+    -- On Retail the Dispel and Purge borders are aura containers: they take their thickness, layer and order only from an aura refresh.
+    if opt and (opt.dispelPurgeBorder == true
+        or MSUF.Client.IsClassic ~= true and (opt.barOutline == true or opt.highlightPriority == true)) then
         ApplyAuraScope(globalScope and "shared" or scope, opt.reason or "MSUF2_DISPEL_BORDER")
     end
     if opt and opt.barOutline == true then

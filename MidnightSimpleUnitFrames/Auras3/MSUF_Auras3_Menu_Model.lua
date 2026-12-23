@@ -153,7 +153,7 @@ function Model.ReadPreviewConfig(unit)
         debuffShowCooldownText = ReadPreviewBool(context, "showCooldownText", true, "debuff"),
         debuffShowCooldownSwipe = ReadPreviewBool(context, "showCooldownSwipe", true, "debuff"),
         debuffCooldownSwipeReverse = ReadPreviewBool(context, "cooldownSwipeReverse", false, "debuff"),
-        debuffTypeBorderMode = ReadDebuffModeFromTables(context.shared, context.sharedLayout),
+        debuffTypeBorderMode = ReadDebuffModeFromTables(context.shared, context.sharedLayout, unit),
         useDebuffTypeBorders = ReadPreviewBool(context, "useDebuffTypeBorders", false, "debuff"),
         stackAnchor = (runtimeCfg and runtimeCfg.stackAnchor) or ReadPreviewEnum(context, "stackCountAnchor", "TOPRIGHT", STACK_ANCHOR_OK),
         buffStackAnchor = ReadPreviewEnum(context, "stackCountAnchor", "TOPRIGHT", STACK_ANCHOR_OK, "buff"),

@@ -469,6 +469,38 @@ if mode ~= "record" and mode ~= "copy-raise" then
             Aura.Invalidate()
         end
     end
+    -- MSUF 6.0 to 6.02 had a border row for all frames at once. The frames draw their own value only.
+    local shared = db.auras3.shared
+    local oldMode, oldFlag = shared.debuffTypeBorderMode, shared.useDebuffTypeBorders
+    shared.debuffTypeBorderMode, shared.useDebuffTypeBorders = "BORDER", true
+    for _, scope in ipairs({ "player", "target", "focus", "pet", "boss", "arena" }) do
+        if M.SupportsUnitPage("uf_" .. scope) then
+            local unit = live[scope] or scope
+            local get, set = Binding(Find("auras3-debuff-type-border-mode", "debuff_style", scope))
+            local saved, sensor = db.auras3.perUnit[unit], model.UnitEnabled(scope)
+            model.SetUnitEnabled(scope, true)
+            local function Check(when)
+                A3.BumpRuntimeConfig()
+                Aura.Invalidate()
+                local lane = A3.ResolveUnitFrameConfig(unit).lanes.debuff
+                local drawn = (lane.showAuraSymbol or lane.showDispelTypeSymbol) and "SYMBOL"
+                    or (lane.showAuraBorder or lane.showDispelTypeBorder) and "BORDER" or "OFF"
+                assert(get() == drawn, ("%s, %s: Dispel-type Border shows %s, the frame draws %s"):format(
+                    scope, when, tostring(get()), drawn))
+                assert(model.ReadPreviewConfig(scope).debuffTypeBorderMode == drawn, scope .. ", " .. when .. ": wrong border in the preview")
+                return drawn
+            end
+            db.auras3.perUnit[unit] = nil
+            Check("without a saved border")
+            set("SYMBOL")
+            assert(Check("switched on") == "SYMBOL", scope .. ": the Dispel-type Border did not switch on")
+            db.auras3.perUnit[unit] = saved
+            model.SetUnitEnabled(scope, sensor)
+        end
+    end
+    shared.debuffTypeBorderMode, shared.useDebuffTypeBorders = oldMode, oldFlag
+    A3.BumpRuntimeConfig()
+    Aura.Invalidate()
     Find("unit-workspace.lane.buff.layout.max-icons", "buff_layout", "target")
 end
 -- Child copy-raise: a read copy that raises ends the row's read and leaves its aura view set. The editor row guard's next

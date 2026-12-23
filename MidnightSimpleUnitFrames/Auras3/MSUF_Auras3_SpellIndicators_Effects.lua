@@ -25,11 +25,33 @@ end
 --- passed through opaquely (it can be secret). A sealed button refuses the
 --- write while auras are secret; that frame waits for the restriction to end.
 local nameRetryFrames, nameRetryFrame = {}, nil
+local roundedRetryButtons = {}
 local MirrorNameOverlays
+local Runtime
+local RetryNameOverlays
 
-local function RetryNameOverlays()
+local function EnsureRestrictionRetry()
+    if not nameRetryFrame then
+        nameRetryFrame = CreateFrame("Frame")
+        nameRetryFrame:SetScript("OnEvent", RetryNameOverlays)
+    end
+    local client = MSUF.Client
+    local restriction = client and client.SupportsEvent and client.SupportsEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    nameRetryFrame:RegisterEvent(restriction and "ADDON_RESTRICTION_STATE_CHANGED" or "PLAYER_REGEN_ENABLED")
+end
+
+local function UpdateRestrictionRetry()
+    if next(nameRetryFrames) == nil and next(roundedRetryButtons) == nil and nameRetryFrame then
+        nameRetryFrame:UnregisterAllEvents()
+    end
+end
+
+RetryNameOverlays = function()
     for parentFrame in pairs(nameRetryFrames) do MirrorNameOverlays(parentFrame) end
-    if next(nameRetryFrames) == nil then nameRetryFrame:UnregisterAllEvents() end
+    for button, parentFrame in pairs(roundedRetryButtons) do
+        if Runtime and Runtime.RedrawRoundedEdges then Runtime.RedrawRoundedEdges(button, parentFrame) end
+    end
+    UpdateRestrictionRetry()
 end
 
 function MirrorNameOverlays(parentFrame)
@@ -54,14 +76,9 @@ function MirrorNameOverlays(parentFrame)
         nameRetryFrames[parentFrame] = nil
     elseif not nameRetryFrames[parentFrame] then
         nameRetryFrames[parentFrame] = true
-        if not nameRetryFrame then
-            nameRetryFrame = CreateFrame("Frame")
-            nameRetryFrame:SetScript("OnEvent", RetryNameOverlays)
-        end
-        local client = MSUF.Client
-        local restriction = client and client.SupportsEvent and client.SupportsEvent("ADDON_RESTRICTION_STATE_CHANGED")
-        nameRetryFrame:RegisterEvent(restriction and "ADDON_RESTRICTION_STATE_CHANGED" or "PLAYER_REGEN_ENABLED")
+        EnsureRestrictionRetry()
     end
+    UpdateRestrictionRetry()
 end
 
 -- Slice edges of the radial texture behind the full-frame glow halo below.
@@ -137,7 +154,7 @@ local ICON_ALERT_TEXTURE = [[Interface\SpellActivationOverlay\IconAlert]]
 local ICON_ALERT_ANTS_TEXTURE = [[Interface\SpellActivationOverlay\IconAlertAnts]]
 local FRAME_GLOW_TEXTURE = "Interface\\AddOns\\" .. tostring(addonName or "MidnightSimpleUnitFrames")
     .. "\\Media\\Borders\\frame_glow_radial.tga"
-local Runtime = A3.SpellIndicators
+Runtime = A3.SpellIndicators
 local SetAssistAlpha
 local Round = config.Round
 local ClampNumber = config.ClampNumber
@@ -695,7 +712,33 @@ local function LayoutEdges(button, parentFrame, target, effect)
     end
 end
 
+function Runtime.RedrawRoundedEdges(button, parentFrame)
+    if not button then return false end
+    local rounded = button and button._msufRUFSpellIndicator
+    if not (rounded and rounded.shown and parentFrame) then
+        roundedRetryButtons[button] = nil
+        UpdateRestrictionRetry()
+        return false
+    end
+    local root = button._msufA3SpellIndicatorEffectRoot
+    if not CanWriteEffectSurface(root) then
+        roundedRetryButtons[button] = parentFrame
+        EnsureRestrictionRetry()
+        return false
+    end
+    roundedRetryButtons[button] = nil
+    LayoutEdges(button, parentFrame, SpellIndicatorHealthFill(parentFrame), button._msufA3FrameEffectApplied)
+    UpdateRestrictionRetry()
+    return true
+end
+
+function Runtime.ForgetRoundedEdgeRetry(button)
+    if button then roundedRetryButtons[button] = nil end
+    UpdateRestrictionRetry()
+end
+
 local function HideEffectRegions(button)
+    Runtime.ForgetRoundedEdgeRetry(button)
     local tint = button and button._msufA3SpellIndicatorHealthTint
     if tint then tint:Hide() end
     local edges = button and button._msufA3SpellIndicatorEdges
@@ -1089,6 +1132,7 @@ function Runtime.ReleaseContainerEffects(container, parentFrame)
     local iconButtons = parentFrame._msufA3SpellIndicatorIconEffectButtons
     for i = 1, #slots do
         local button = (laneButtons or container)[i]
+        Runtime.ForgetRoundedEdgeRetry(button)
         if button and effectButtons then effectButtons[button] = nil end
         if button and iconButtons then iconButtons[button] = nil end
     end

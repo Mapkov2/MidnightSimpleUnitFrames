@@ -435,6 +435,7 @@ function Runtime.RelistContainerEffects(container, parentFrame)
             local listed = parentFrame._msufA3SpellIndicatorEffectButtons or {}
             parentFrame._msufA3SpellIndicatorEffectButtons = listed
             listed[button] = true
+            Runtime.RedrawRoundedEdges(button, parentFrame)
             hasName = hasName or button._msufA3SpellIndicatorNameOverlay ~= nil
         end
     end

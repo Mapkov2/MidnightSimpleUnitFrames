@@ -304,6 +304,10 @@ Case("row-undo", function()
         if ns.Client.IsClassic then return target._msufA3State.config.purgeEnabled end
         return #target.Auras._msufA3Config.neutralSensorRoot.sensors
     end, 1)
+    if not ns.Client.IsClassic then
+        -- The Dispel border is an aura container on Retail. Without a thickness of its own it is as wide as the outline.
+        Follows("outline.thickness", function() return target.Auras._msufA3Config.sensors.dispelBorder.thickness end, 6)
+    end
     local _, aggroTest = Widget("opt_bars", "menu2.opt.bars.global.highlight.preview.aggro")
     aggroTest.set(true)
     Settle()
@@ -675,6 +679,53 @@ Case("dispel-border-copy", function()
         assert(Focus() == focus, "the copy to Target and Pet changed Focus's Dispel border")
     end
 end)
+if not ns.Client.IsClassic then
+    Case("dispel-border-outline", function()
+        -- On Retail the Dispel and Purge borders are aura containers. They take thickness, layer and order from the same settings as the
+        -- frame's own outline and highlight borders, so an edit of those settings has to reach the containers of the live frames too.
+        local control, target = "menu2.opt.bars.global.", assert(ns.UF.GetFrame("target"))
+        for _, kind in ipairs({ "dispel", "purge" }) do
+            local _, mode = Widget("opt_bars", control .. "highlight.border.mode." .. kind .. ".outline.mode")
+            mode.set(1)
+        end
+        Settle()
+        local function Borders(frame)
+            local sensors = assert(frame.Auras and frame.Auras._msufA3Config, "a live frame has no applied auras").sensors
+            local dispel, purge = assert(sensors.dispelBorder, "a live frame has no Dispel border"), sensors.purgeBorder
+            return dispel.thickness .. " px, layer " .. dispel.layer .. (purge and ", purge " .. (purge.detail > dispel.detail and "above" or "below") or "")
+        end
+        local function Check(when, targetLook, groupLook)
+            for _, case in ipairs({ { "Target", target, targetLook }, { "a party member", group, groupLook } }) do
+                local shown = Borders(case[2])
+                assert(shown == case[3], ("%s: the Dispel border of %s is %s, expected %s"):format(when, case[1], shown, case[3]))
+            end
+        end
+        local function Set(id, value)
+            local _, command = Widget("opt_bars", control .. id)
+            command.set(value)
+            Settle()
+        end
+        Check("before", "2 px, layer 0, purge below", "2 px, layer 0")
+        Set("outline.thickness", 6)
+        Check("after Bar outline thickness 6", "6 px, layer 0, purge below", "6 px, layer 0")
+        Set("outline.layer", 20)
+        Check("after Frame outline layer 20", "6 px, layer 20, purge below", "6 px, layer 20")
+        env.MSUF_DB.general.hlPrioOrder = { "purge", "dispel", "aggro", "bosstarget" }
+        Set("highlight.priority.enabled", true)
+        Check("after the priority with Purge first", "6 px, layer 20, purge above", "6 px, layer 20")
+        -- Target takes its own value, then follows All frames again with the button of the row.
+        for _, own in ipairs({ { "outline.thickness", 3, "3 px, layer 20" }, { "highlight.border.thickness", 9, "9 px, layer 20" },
+            { "outline.layer", 11, "6 px, layer 11" } }) do
+            local _, row, ui = Rows.Show(mw, "target", function(candidate) return candidate.control == control .. own[1] end)
+            ui.unitEditorWidgets[row.key]._msuf2CommandAction.set(own[2])
+            Settle()
+            Check("after Target's own " .. row.label, own[3] .. ", purge above", "6 px, layer 20")
+            MenuWorld.FireScript(assert(ui.currentRows.widgets[row.key]).styleDefault, "OnClick", "LeftButton")
+            Settle()
+            Check("after Use All frames for Target's " .. row.label, "6 px, layer 20, purge above", "6 px, layer 20")
+        end
+    end)
+end
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")

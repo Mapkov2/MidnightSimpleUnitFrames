@@ -472,7 +472,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         Model.WriteValue(unit, LaneStyleKey(kind, key), tostring(value or ""))
     end
 
-    local function ReadDebuffModeFromTables(shared, sharedLayout)
+    local function ReadDebuffModeFromTables(shared, sharedLayout, unit)
         if type(shared) ~= "table" then return "OFF" end
         if type(sharedLayout) == "table" then
             local storedMode = sharedLayout.debuffTypeBorderMode
@@ -485,6 +485,8 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
                 return sharedLayout.useDebuffTypeBorders == true and "SYMBOL" or "OFF"
             end
         end
+        -- Classic reads only the unit lane. The native aura backend also reads the shared fallback.
+        if MSUF.Client.IsClassic and NormalizeScope(unit) ~= "shared" then return "OFF" end
         local storedMode = shared.debuffTypeBorderMode
         if storedMode == nil then storedMode = shared.dispelBorderMode end
         if storedMode ~= nil then
@@ -501,7 +503,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
             local layout
             layout, sharedLayout = EffectiveLayoutTables(auras, unit)
         end
-        return ReadDebuffModeFromTables(shared, sharedLayout)
+        return ReadDebuffModeFromTables(shared, sharedLayout, unit)
     end
 
     function Model.WriteDebuffTypeBorderMode(unit, value)
