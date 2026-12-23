@@ -563,9 +563,13 @@ local function InlineTextColor(frame, unit, inline)
   if mode == "DEFAULT" then
     return fr, fg, fb, fa
   elseif mode == "TARGET_NAME" then
+    local r, g, b = inline.targetNameColorR, inline.targetNameColorG, inline.targetNameColorB
+    if r ~= nil then return r, g or 1, b or 1, fa end
     return NameTextColorFor(frame, frame.MSUFUnitKey, inline.targetNameClassColor == true,
       inline.targetNameNpcColor == true, nil, inline.targetNameNpcClassColor == true)
   elseif mode == "TOT_NAME" then
+    local r, g, b = inline.totNameColorR, inline.totNameColorG, inline.totNameColorB
+    if r ~= nil then return r, g or 1, b or 1, fa end
     return NameTextColorFor(frame, unit, inline.totNameClassColor == true, inline.totNameNpcColor == true, "targettarget", inline.totNameNpcClassColor == true)
   end
 
@@ -586,6 +590,8 @@ local function InlineTextColor(frame, unit, inline)
         frame, unit, SecretClassColorAllowed(unit))
       return r, g, b, fa, secretClass
     end
+    local r, g, b = inline and inline.targetNameColorR, inline and inline.targetNameColorG, inline and inline.targetNameColorB
+    if r ~= nil then return r, g or 1, b or 1, fa end
   else
     if inline and inline.targetNameNpcClassColor == true then
       local class = DispatchClassToken(frame, unit)

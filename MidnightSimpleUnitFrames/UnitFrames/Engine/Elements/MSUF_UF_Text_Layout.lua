@@ -1024,7 +1024,9 @@ local SIG_TEXT_KEYS = {
 }
 local SIG_INLINE_KEYS = {
   "enabled", "separator", "unit", "colorMode", "targetNameClassColor", "targetNameNpcColor",
-  "targetNameNpcClassColor", "totNameClassColor", "totNameNpcColor", "totNameNpcClassColor", "nameShorten", "nameFormat",
+  "targetNameNpcClassColor", "totNameClassColor", "totNameNpcColor", "totNameNpcClassColor",
+  "targetNameColorR", "targetNameColorG", "targetNameColorB", "totNameColorR", "totNameColorG", "totNameColorB",
+  "nameShorten", "nameFormat",
   "nameShortenSide", "nameShortenDots", "nameShortenMax", "nameShortenWidth",
 }
 local SIG_PARTS = {}

@@ -148,6 +148,19 @@ assert(not frame._msufNameDotsFS and not frame._msufInlineDotsFS)
 g.shortenNameShowDots = true
 Paint()
 CheckOpacity(0.4)
+-- Custom player name colors are part of the effective inline name color, too.
+g.nameColorMode, g.nameColorR, g.nameColorG, g.nameColorB = "CUSTOM", 0.83, 0.17, 0.29
+g.nameClassColor, g.npcNameRed, g.nameNpcClassColor = false, false, false
+for index, mode in ipairs({ "AUTO", "TARGET_NAME", "TOT_NAME" }) do
+    local expectedR, expectedG, expectedB = 0.83 - index / 10, 0.17 + index / 10, 0.29
+    g.nameColorR, g.nameColorG, g.nameColorB = expectedR, expectedG, expectedB
+    db.targettarget.totInlineColorMode = mode
+    Paint()
+    text.UpdateInline(frame, "UNIT_TARGET", "target")
+    local cr, cg, cb = frame.totInlineText:GetTextColor()
+    assert(cr == expectedR and cg == expectedG and cb == expectedB,
+        "inline Target of Target name lost the custom name color in " .. mode .. " mode")
+end
 db.targettarget.showToTInTargetName = false
 Paint()
 assert(frame._msufNameAnchorTextActive ~= true and not frame.totInlineSep:IsShown(),

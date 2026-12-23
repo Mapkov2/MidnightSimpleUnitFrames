@@ -771,8 +771,14 @@ local function ResolveToTInline(db, general, unit, targetText)
   inline.targetNameClassColor = targetText.nameClassColor == true
   inline.targetNameNpcColor = targetText.nameNpcColor == true or targetNpcTypeColor
   inline.targetNameNpcClassColor = targetText.nameNpcClassColor == true
-  inline.totNameClassColor, inline.totNameNpcColor, inline.totNameNpcClassColor = ResolveNameColorFlags(general, tot)
+  local totClassColor, totNpcColor, totNpcClassColor, customR, customG, customB = ResolveNameColorFlags(general, tot)
+  inline.totNameClassColor, inline.totNameNpcColor, inline.totNameNpcClassColor = totClassColor, totNpcColor, totNpcClassColor
   inline.totNameNpcColor = inline.totNameNpcColor == true or targetNpcTypeColor
+  if customR ~= nil then
+    inline.totNameColorR, inline.totNameColorG, inline.totNameColorB = customR, customG, customB
+  else
+    inline.totNameColorR, inline.totNameColorG, inline.totNameColorB = nil, nil, nil
+  end
 end
 
 local function CompileRange(out, conf, general, key)
@@ -1484,6 +1490,12 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
     text.nameColor = nameCustomColor
     ClearDirectTextLayout(text)
     text.directNameWidth = nil
+  end
+  if text.inlineToT then
+    local color = text.nameColor
+    text.inlineToT.targetNameColorR = color and color.r
+    text.inlineToT.targetNameColorG = color and color.g
+    text.inlineToT.targetNameColorB = color and color.b
   end
   if conf.powerFullValueShort ~= nil then
     text.shortNumbers = conf.powerFullValueShort == true

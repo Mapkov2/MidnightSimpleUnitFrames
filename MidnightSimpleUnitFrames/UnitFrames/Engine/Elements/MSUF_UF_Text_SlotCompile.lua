@@ -393,6 +393,12 @@ local function CompileTextRuntime(frame, spec, text)
     inlineRt.totNameClassColor = inline.totNameClassColor == true
     inlineRt.totNameNpcColor = inline.totNameNpcColor == true
     inlineRt.totNameNpcClassColor = inline.totNameNpcClassColor == true
+    inlineRt.targetNameColorR = inline.targetNameColorR
+    inlineRt.targetNameColorG = inline.targetNameColorG
+    inlineRt.targetNameColorB = inline.targetNameColorB
+    inlineRt.totNameColorR = inline.totNameColorR
+    inlineRt.totNameColorG = inline.totNameColorG
+    inlineRt.totNameColorB = inline.totNameColorB
     inlineRt.nameShortenMax = inline.nameShorten == true and (tonumber(inline.nameShortenMax) or 6) or 0
     if inlineRt.nameShortenMax > 0 then
       inlineRt.nameShortenMax = floor(max(4, inlineRt.nameShortenMax) + 0.5)
