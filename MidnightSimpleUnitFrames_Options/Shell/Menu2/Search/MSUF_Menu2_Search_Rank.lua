@@ -188,7 +188,7 @@ end
 
 function Rank.New(records, tieOrder)
     local locale = EffectiveLocale()
-    return { records = records, index = 1, post = {}, df = {}, labels = {}, labelTerms = {}, order = {}, noPhrase = {},
+    return { records = records, index = 1, post = {}, sharedLabels = {}, labels = {}, labelTerms = {}, order = {}, noPhrase = {},
         tieOrder = tieOrder or {}, roots = locale ~= "enUS" and locale ~= "enGB", locale = locale, cache = {},
         seen = {}, seenList = {} }
 end
@@ -198,6 +198,8 @@ end
 function Rank.Detach(index, records)
     if not index then return end
     index.records, index.cache, index.noPhrase = records, {}, {}
+    -- Scope priorities are derived from the rows. Restore them in the existing identity pass.
+    if not records then index.order = nil end
     Rank.ReleaseCaches()
 end
 
@@ -205,13 +207,14 @@ end
 function Rank.Reattach(index, records)
     if not (index and index.ready and index.locale == EffectiveLocale() and index.stamp == Stamp(records)) then return false end
     -- Look-alike rows ("Bar 1 X offset", "Bar 2 X offset") can trade places with the same stamp.
-    local ids, names = index.ids, index.names
+    local ids, names, order, tieOrder = index.ids, index.names, {}, index.tieOrder
     if #ids ~= #records then return false end
     for i = 1, #records do
         local rec = records[i]
         if ids[i] ~= (rec.searchIdentity or "") or names[i] ~= (rec.label or "") then return false end
+        order[i] = (tieOrder[rec.key] or 0) * 65536 + i
     end
-    index.records = records
+    index.records, index.order = records, order
     return true
 end
 
@@ -219,16 +222,18 @@ end
 local function Pack(p, bytes)
     -- Reuse one bounded buffer even for a word that appears on every row.
     local parts
-    for from = 1, #p, 1998 do
+    for from = 1, #p, 999 do
         local n = 0
-        for k = from, min(from + 1997, #p), 2 do
-            local i = p[k]
+        for k = from, min(from + 998, #p) do
+            local entry = p[k]
+            local weight = entry % 256
+            local i = (entry - weight) / 256
             local low = i % 256
-            bytes[n + 1], bytes[n + 2], bytes[n + 3] = (i - low) / 256, low, p[k + 1] * 2
+            bytes[n + 1], bytes[n + 2], bytes[n + 3] = (i - low) / 256, low, weight
             n = n + 3
         end
         local chunk = char(unpack(bytes, 1, n))
-        if #p <= 1998 then return chunk end
+        if #p <= 999 then return chunk end
         parts = parts or {}
         parts[#parts + 1] = chunk
     end
@@ -310,15 +315,25 @@ function Rank.Advance(job, due, deadline)
             AddText(job, rec.titleNorm, Rank.FIELD_TITLE)
             AddText(job, rec.hintNorm, Rank.FIELD_HINT)
             AddText(job, rec.sourceLabelNorm, Rank.FIELD_SOURCE)
-            local own = {}
+            -- Repeated controls have identical immutable label terms, even across scopes.
+            -- Each row still needs its own postings and the highest weight for every term.
+            local label = rec.labelNorm or ""
+            local own = job.sharedLabels[label]
+            if own then
+                AddText(job, label, Rank.FIELD_LABEL)
+            else
+                own = {}
+                job.sharedLabels[label] = own
+                AddText(job, label, Rank.FIELD_LABEL, own)
+            end
             labels[i] = own
-            AddText(job, rec.labelNorm, Rank.FIELD_LABEL, own)
+            local row = i * 256
             for k = 1, #list do
                 local s = list[k]
                 local p = post[s]
                 if not p then p = {} post[s] = p keys[#keys + 1] = s end
-                local n = #p
-                p[n + 1], p[n + 2] = i, seen[s]
+                -- One numeric slot for the three bytes until the sliced pack step.
+                p[#p + 1] = row + seen[s] * 2
                 seen[s], list[k] = nil, nil
             end
         end
@@ -328,23 +343,20 @@ function Rank.Advance(job, due, deadline)
         end
     end
     job.index = #records + 1
-    if not job.lists then
+    if not job.bytes then
+        job.seen, job.seenList, job.sharedLabels = nil, nil, nil
         job.bytes = {}
-        job.packAt, job.lists, job.sorted, job.byFirst, job.byLen = 1, {}, {}, {}, {}
+        job.packAt, job.sorted, job.byLen = 1, {}, {}
     end
     -- Pack each word's rows, and file it in the vocabulary for typed prefixes, short forms and spelling slips.
-    local lists, sorted, byFirst, byLen = job.lists, job.sorted, job.byFirst, job.byLen
+    local sorted, byLen = job.sorted, job.byLen
     assert(#records < 65536, "word index: too many rows to pack")
     for k = job.packAt, #keys do
         local s = keys[k]
-        lists[s] = post[s]
         post[s] = Pack(post[s], job.bytes)
         if byte(s, 1) ~= 35 then
             sorted[#sorted + 1] = s
-            local first, len = sub(s, 1, 1), #s
-            local b = byFirst[first] or {}
-            byFirst[first] = b
-            b[#b + 1] = s
+            local len = #s
             local l = byLen[len] or {}
             byLen[len] = l
             l[#l + 1] = s
@@ -356,9 +368,8 @@ function Rank.Advance(job, due, deadline)
     end
     job.packAt = #keys + 1
     table.sort(sorted)
-    job.seen, job.seenList, job.bytes = nil, nil, nil
-    -- The lists built here serve this open menu's queries without decoding.
-    job.cache, job.packList, job.lists, job.df = lists, nil, nil, nil
+    -- Post decodes queried terms only, just as on a reopened menu.
+    job.bytes, job.packList = nil, nil
     local ids, names = {}, {}
     for i = 1, #records do ids[i], names[i] = records[i].searchIdentity or "", records[i].label or "" end
     job.stamp, job.ids, job.names, job.ready = Stamp(records), ids, names, true
@@ -392,15 +403,19 @@ local function Near(a, b, max)
     return prev[lb] <= max
 end
 
-local function Prefixed(index, w, limit, out)
+local function FirstPrefix(index, w)
     local list, lo, hi = index.sorted, 1, #index.sorted
     while lo < hi do
         local mid = (lo + hi) / 2
         mid = mid - mid % 1
         if list[mid] < w then lo = mid + 1 else hi = mid end
     end
-    local n = #w
-    for k = lo, #list do
+    return lo
+end
+
+local function Prefixed(index, w, limit, out)
+    local list, n = index.sorted, #w
+    for k = FirstPrefix(index, w), #list do
         local v = list[k]
         if sub(v, 1, n) ~= w then break end
         if v ~= w then out[#out + 1] = v end
@@ -416,9 +431,11 @@ local function Abbreviated(index, w, out)
         pattern = "^" .. sub(w, 1, 1) .. sub(w, 2):gsub(".", ".-%0")
         abbreviationPatterns[w] = pattern
     end
-    local b = index.byFirst[sub(w, 1, 1)]
-    for k = 1, b and #b or 0 do
+    -- The sorted vocabulary already groups words with the same initial.
+    local b, initial = index.sorted, byte(w, 1)
+    for k = FirstPrefix(index, sub(w, 1, 1)), #b do
         local v = b[k]
+        if byte(v, 1) ~= initial then break end
         if #v > #w and #v <= #w * 3 and find(v, pattern) then out[#out + 1] = v end
     end
     return out

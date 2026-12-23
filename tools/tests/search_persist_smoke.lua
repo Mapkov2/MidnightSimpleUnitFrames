@@ -103,6 +103,9 @@ local repeated = {}
 for i = 1, 2001 do repeated[i] = Row(i) end
 local long = Rank.New(repeated)
 while not Rank.Advance(long, function() return true end) do end
+assert(not next(long.cache), "the first build retained all decoded word lists")
+assert(#Rank.Search(long, "bar", 5) == 5 and long.cache.bar and not long.cache["2001"],
+    "a query should decode only the postings it reads")
 assert(not long.bytes and #long.post.bar == 3 * #repeated and #long.post["2001"] == 3, "word buffer leaked across postings")
 for i = 1, #repeated do
     local hi, lo, weight = long.post.bar:byte(3 * i - 2, 3 * i)
@@ -113,6 +116,23 @@ assert(Rank.Advance(kept) and kept.ready, "word index of two rows did not build"
 Rank.Detach(kept)
 assert(Rank.Reattach(kept, { Row(1), Row(2) }), "the same rows did not reattach")
 assert(not Rank.Reattach(kept, { Row(2), Row(1) }), "swapped look-alike rows reattached to the old word index")
+-- Abbreviations can find several words in reverse lexical order. Rank ties follow scope and row order.
+local abbreviations = {
+    { key = "late", label = "Zyxqvv", labelNorm = "zyxqvv", searchIdentity = "one" },
+    { key = "early", label = "Zypqvv", labelNorm = "zypqvv", searchIdentity = "two" },
+    { key = "late", label = "Zaaqvv", labelNorm = "zaaqvv", searchIdentity = "three" },
+}
+local short = Rank.New(abbreviations, { early = 1, late = 2 })
+assert(Rank.Advance(short))
+for pass = 1, 2 do
+    local found = Rank.Search(short, "zqv")
+    assert(#found == 3 and found[1] == abbreviations[2] and found[2] == abbreviations[1] and found[3] == abbreviations[3],
+        "abbreviation changed tie order, pass " .. pass)
+    if pass == 1 then
+        Rank.Detach(short)
+        assert(Rank.Reattach(short, abbreviations))
+    end
+end
 -- 6. "third container" finds Container 3: a synonym may be a bare number.
 local containers = {}
 for i = 1, 5 do
