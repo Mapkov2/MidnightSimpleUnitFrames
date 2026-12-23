@@ -117,7 +117,17 @@ end
 local function PositionPreviewGroup(group, frame, anchor, x, y, laneW, laneH)
     if not (group and frame) then return end
     local lane = group._msufA3OutlineLane
-    if lane then x, y = A3.ResolveOutlineLaneOffset(frame, lane, x, y, 1) end
+    local reminder = group._msufA3ReminderPreviewLane
+    if reminder then
+        local frameX, frameY = AnchorBase(reminder.anchor, frame)
+        local cfgIconX, cfgIconY = AnchorOffset(reminder.anchor, reminder.size, reminder.iconH)
+        local bodyX, bodyY = AnchorOffset(reminder.initialAnchor, laneW, laneH)
+        local iconX, iconY = AnchorOffset(reminder.initialAnchor, reminder.size, reminder.iconH)
+        x, y = x + frameX - cfgIconX - bodyX + iconX, y + frameY - cfgIconY - bodyY + iconY
+        anchor = "BOTTOMLEFT"
+    elseif lane then
+        x, y = A3.ResolveOutlineLaneOffset(frame, lane, x, y, 1)
+    end
     local baseX, baseY = AnchorBase(anchor, frame)
     local localX, localY = AnchorOffset(anchor, laneW, laneH)
     group:ClearAllPoints()

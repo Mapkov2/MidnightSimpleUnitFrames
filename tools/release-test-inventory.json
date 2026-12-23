@@ -2950,6 +2950,14 @@
       ]
     },
     {
+      "test": "tools/tests/aura_reminder_editmode_anchor_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/preview_aura_geometry_smoke.lua",
       "phase": "menu"
     },

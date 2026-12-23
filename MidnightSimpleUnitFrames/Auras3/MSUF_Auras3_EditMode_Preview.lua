@@ -13,7 +13,7 @@ A3.EditModeModules.Preview = function(config, layout, drag, IsBossScope, ForEach
 local PaintSwipe, AuraState, PlaceText = AuraPainter.Swipe, AuraPainter.AuraState, AuraPainter.PlaceText
 local DispelBorder, LayoutDurationBar = AuraPainter.DispelBorder, AuraPainter.LayoutDurationBar
 local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
-local math_floor, math_min, math_max = math.floor, math.min, math.max
+local math_floor, math_min, math_max, math_ceil = math.floor, math.min, math.max, math.ceil
 local CreateFrame, UIParent = CreateFrame, UIParent
 local EM = A3.EditMode
 local function IsArenaScope(unit)
@@ -566,7 +566,18 @@ local function ResolveLaneState(unit, kind, spec, cfg, metrics, textCfg, entries
     local stepY = (metrics and metrics.stepY) or (iconH + cfg.spacing)
     local perRow = (metrics and metrics.perRow) or cfg.perRow
     local fallback
-    if not metrics then fallback = FallbackMetrics(cfg) end
+    if not metrics then
+        fallback = FallbackMetrics(cfg)
+        if cfg.reminder == true then
+            local verticalReminder = fallback.verticalGrowth == true
+            local cols = verticalReminder and 1 or math_min(shownIcons, math_max(Round(perRow), 1))
+            local rows = verticalReminder and shownIcons or math_ceil(shownIcons / cols)
+            local gap = Clamp(cfg.spacing, 2, 0, 64)
+            fallback.width = cols * size + math_max(cols - 1, 0) * gap
+            fallback.height = rows * iconH + math_max(rows - 1, 0) * gap
+            fallback.padding = 0
+        end
+    end
     local laneW = (metrics and metrics.width) or (fallback and fallback.width) or cfg.size
     local laneH = (metrics and metrics.height) or (fallback and fallback.height) or cfg.size
     local growthX = (metrics and metrics.growthX) or (fallback and fallback.growthX) or 1
@@ -602,6 +613,7 @@ local function ResolveLaneState(unit, kind, spec, cfg, metrics, textCfg, entries
     lane.growthY = growthY
     lane.vertical = vertical
     lane.initialAnchor = initialAnchor
+    lane.reminder = cfg.reminder == true
     lane.x = (metrics and metrics.x) or cfg.x
     lane.y = (metrics and metrics.y) or cfg.y
     lane.anchor = (metrics and metrics.anchor) or cfg.anchor
@@ -720,6 +732,17 @@ local function ApplyLaneLayout(group, frame, unit, kind, spec, cfg, metrics, tex
     if group.SetClampedToScreen then group:SetClampedToScreen(false) end
     ApplyGroupScaleForFrame(group, frame)
     group._msufA3PreviewAnchor, group._msufA3PreviewWidth, group._msufA3PreviewHeight = lane.anchor, lane.laneW, lane.laneH
+    if cfg.reminder == true then
+        local reminder = group._msufA3ReminderPreviewLane
+        if not reminder then
+            reminder = {}
+            group._msufA3ReminderPreviewLane = reminder
+        end
+        reminder.anchor, reminder.initialAnchor = lane.anchor, lane.initialAnchor
+        reminder.size, reminder.iconH = lane.size, lane.iconH
+    else
+        group._msufA3ReminderPreviewLane = nil
+    end
     PositionPreviewGroup(group, frame, lane.anchor, lane.x, lane.y, lane.laneW, lane.laneH)
     group:SetSize(lane.laneW, lane.laneH + HEADER_H)
     if group.Body then group.Body:SetSize(lane.laneW, lane.laneH) end
@@ -752,6 +775,11 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     -- Player Defensives obey their master switch in Edit Mode as well.
     local laneShown = cfg.show
         or (unit ~= "player" and spec.preset and entries ~= nil)
+    local compiledLanes = runtimeConfig and runtimeConfig.lanes
+    if spec.customIndex == 4 and compiledLanes
+        and (compiledLanes.defensivePortrait or compiledLanes.targetDotPortrait) then
+        laneShown = false
+    end
     -- Outside edit mode custom lanes stay strictly 1:1 with the runtime:
     -- nothing tracked means nothing to preview. Placeholder-only custom
     -- lanes exist purely as edit-mode drag surfaces.
@@ -870,7 +898,7 @@ function EM.RefreshUnit(unit)
     local frameSig = FrameRefreshSignature(frame)
 
     local chrome = EditPreviewActive()
-    local runtimeConfig = A3.ResolveUnitFrameConfig(unit)
+    local runtimeConfig = A3.ResolveUnitFrameConfig(unit, frame.MSUFSpec)
     local _, trailingBar = MSUF.AuraConfig.CombinedAuraBarLanes(runtimeConfig and runtimeConfig.lanes)
     for kind, spec in pairs(GROUPS) do
         if trailingBar and kind == "debuff" then
