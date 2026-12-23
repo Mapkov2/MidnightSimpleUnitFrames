@@ -30,6 +30,8 @@ local SetIconTexture = Require("MSUF_SetIconTexture", FILE)
 local EnsureDB = Optional("MSUF_EnsureDB")
 local ResolveSafeFontPath = Require("MSUF_ResolveSafeFontPath", FILE)
 local ApplyResolvedFont = Require("MSUF_ApplyResolvedFont", FILE)
+local UndoBeginChange = Require("MSUF_EM_UndoBeginChange", FILE)
+local UndoCommitChange = Require("MSUF_EM_UndoCommitChange", FILE)
 
 local ParentFrame = UIParent
 local After = C_Timer and C_Timer.After
@@ -492,6 +494,7 @@ local function NudgePreview(deltaX, deltaY)
     if InCombat() then return false end
 
     local general = EnsureOptions()
+    local historyStarted = UndoBeginChange("castbar", "focus", "Move") == true
     local step = (IsControlKeyDown and IsControlKeyDown()) and 10
         or ((IsShiftKeyDown and IsShiftKeyDown()) and 5 or 1)
     general.focusKickIconOffsetX = Clamp(Round((general.focusKickIconOffsetX or 0) + (deltaX or 0) * step), -500, 500)
@@ -501,6 +504,7 @@ local function NudgePreview(deltaX, deltaY)
     ApplyIconLayout()
     if refreshPreviewLayout then refreshPreviewLayout() end
     SetPreviewSelected(true)
+    if historyStarted then UndoCommitChange() end
     return true
 end
 
@@ -593,6 +597,8 @@ local function EnsurePreviewFrame()
         end
     end)
     previewFrame:SetScript("OnHide", function(frame)
+        if frame._msufFocusKickHistoryDrag then UndoCommitChange() end
+        frame._msufFocusKickHistoryDrag = nil
         SetPreviewSelected(false)
         if frame.SetPropagateKeyboardInput and not (InCombatLockdown and InCombatLockdown()) then
             frame:SetPropagateKeyboardInput(true)
@@ -605,6 +611,7 @@ local function EnsurePreviewFrame()
             return
         end
         SetPreviewSelected(true)
+        frame._msufFocusKickHistoryDrag = UndoBeginChange("castbar", "focus", "Move") == true
         frame:StartMoving()
     end)
     previewFrame:SetScript("OnDragStop", function(frame)
@@ -622,6 +629,8 @@ local function EnsurePreviewFrame()
             if refreshPreviewLayout then refreshPreviewLayout() end
             SetPreviewSelected(true)
         end
+        if frame._msufFocusKickHistoryDrag then UndoCommitChange() end
+        frame._msufFocusKickHistoryDrag = nil
     end)
 
     previewFrame:Hide()

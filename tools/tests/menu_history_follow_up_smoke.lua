@@ -149,6 +149,45 @@ do
     Follows("Undo of the castbar switch", false)
     Once("Redo")
     Follows("Redo of the castbar switch", true)
+    local setPreviewEnabled = core.Require("MSUF_FocusKick_SetPreviewEnabled", "focus kick history test")
+    setPreviewEnabled(true)
+    mw:RunTimers()
+    local preview
+    for _, candidate in ipairs(mw.world.widgets.frames) do
+        if candidate.GetName and candidate:GetName() == "MSUF_FocusKickPreviewFrame" then preview = candidate break end
+    end
+    assert(preview, "the focus-kick preview frame was not created")
+    local parent = preview:GetParent()
+    local parentX, parentY = parent:GetCenter()
+    local initialX, initialY = General().focusKickIconOffsetX, General().focusKickIconOffsetY
+    preview.GetCenter = function() return parentX + 41, parentY - 23 end
+    Fresh()
+    preview:GetScript("OnDragStart")(preview)
+    preview:GetScript("OnDragStop")(preview)
+    assert(General().focusKickIconOffsetX == 41 and General().focusKickIconOffsetY == -23,
+        "dragging the focus-kick preview did not save its position")
+    Step("Undo")
+    assert(General().focusKickIconOffsetX == initialX and General().focusKickIconOffsetY == initialY,
+        "Undo did not restore the focus-kick preview position")
+    Step("Redo")
+    assert(General().focusKickIconOffsetX == 41 and General().focusKickIconOffsetY == -23,
+        "Redo did not restore the moved focus-kick preview position")
+    setPreviewEnabled(true)
+    mw:RunTimers()
+    Fresh()
+    local oldFocus, oldCtrl, oldShift = env.GetCurrentKeyBoardFocus, env.IsControlKeyDown, env.IsShiftKeyDown
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    env.IsControlKeyDown, env.IsShiftKeyDown = function() return false end, function() return false end
+    preview:GetScript("OnMouseDown")(preview, "LeftButton")
+    preview:GetScript("OnKeyDown")(preview, "RIGHT")
+    env.GetCurrentKeyBoardFocus, env.IsControlKeyDown, env.IsShiftKeyDown = oldFocus, oldCtrl, oldShift
+    assert(General().focusKickIconOffsetX == 42, "nudge did not save the focus-kick preview position")
+    Step("Undo")
+    assert(General().focusKickIconOffsetX == 41, "Undo did not restore the focus-kick preview nudge")
+    Step("Redo")
+    assert(General().focusKickIconOffsetX == 42, "Redo did not restore the focus-kick preview nudge")
+    setPreviewEnabled(false)
+    Fresh()
     Reset("uf_focus")
     Follows("The Focus reset", false)
     Back("Undo", true)
