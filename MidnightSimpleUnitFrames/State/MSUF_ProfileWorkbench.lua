@@ -445,7 +445,7 @@ end
 function W.ReviewSnapshot(after, label)
     local before, why = W.Snapshot()
     if not before then return nil, why end
-    local changes, reason, skipped = Fields.Diff(before.core, after.core, 8192)
+    local changes, reason, skipped = Fields.Diff(before.core, after.core, 8192, "review")
     if not changes or skipped ~= 0 then return nil, reason or "Some changes cannot be reviewed safely." end
     local layoutPath = { "general", "blizzardEditModeSnapshot" }
     local layout = Fields.Read(after.core, layoutPath)
@@ -561,7 +561,8 @@ function W.Preserve(review, kind, preserve)
     for _, change in ipairs(review.changes) do
         local name = tostring(change.path[#change.path])
         local key = kind == "positions" and IsPlace(name) and "position" or name:lower()
-        local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true))
+        local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true)
+                or change.path[#change.path - 1] == "nameplates" and (name == "boldText" or name == "noOutline" or name == "textBackdrop"))
             or kind == "positions" and (key:find("offset", 1, true) or key:find("anchor", 1, true)
                 or key == "x" or key == "y" or key:find("position", 1, true) or key == "blizzardeditmodesnapshot")
         if matches then change.selected = not preserve end

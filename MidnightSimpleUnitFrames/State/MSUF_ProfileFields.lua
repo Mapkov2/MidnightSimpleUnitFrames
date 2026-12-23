@@ -16,8 +16,13 @@ local ROOT_MODULES = {
     auras2="auras", auras3="auras", classPowerPerSpec="resources", classPowerPresets="resources",
 }
 for i=1,5 do ROOT_MODULES["boss"..i], ROOT_MODULES["arena"..i] = "unitframes", "unitframes" end
-local ROOTS = { general=true, suiteModules=true }
+-- A full import also carries Core's nameplate text. It is not a variant or sync module.
+local ROOTS = { general=true, suiteModules=true, nameplates="review" }
 for root in pairs(ROOT_MODULES) do ROOTS[root] = true end
+local function IncludesRoot(root, scope)
+    local owner = ROOTS[root]
+    return owner == true or (owner ~= nil and owner == scope)
+end
 -- Roots that hold one value instead of a table; their path is the root alone.
 local SCALAR_ROOTS = { shortenNames=true }
 Fields.RootModules, Fields.ScalarRoots = ROOT_MODULES, SCALAR_ROOTS
@@ -222,8 +227,8 @@ function Fields.ScaleScreenPlace(conf, factor)
     end
 end
 
-function Fields.Path(path)
-    if type(path) ~= "table" or getmetatable(path) ~= nil or #path > 12 or not ROOTS[path[1]]
+function Fields.Path(path, scope)
+    if type(path) ~= "table" or getmetatable(path) ~= nil or #path > 12 or not IncludesRoot(path[1], scope)
         or #path < (SCALAR_ROOTS[path[1]] and 1 or 2) then return false end
     for i = 1, #path do
         if not Key(path[i]) or Private(path[i]) then return false end
@@ -405,7 +410,7 @@ local STATUS_PREVIEW = { stateIconsTestMode=true, statusIconsTestMode=true }
 
 -- Imported patches are copied before use and cannot contain expressions,
 -- metatables, cyclic values, non-finite numbers or overlapping parent paths.
-function Fields.ValidatePatch(patch, limit)
+function Fields.ValidatePatch(patch, limit, scope)
     limit = math.min(8192, limit or 512)
     if type(patch) ~= "table" or #patch > limit then return nil, "too many fields" end
     local clean, ids = {}, {}
@@ -414,7 +419,7 @@ function Fields.ValidatePatch(patch, limit)
     end
     for i = 1, #patch do
         local entry = patch[i]
-        if type(entry) ~= "table" or getmetatable(entry) ~= nil or not Fields.Path(entry.path) then return nil, "invalid setting path" end
+        if type(entry) ~= "table" or getmetatable(entry) ~= nil or not Fields.Path(entry.path, scope) then return nil, "invalid setting path" end
         local path = Fields.Copy(entry.path)
         local id = Fields.ID(path)
         if ids[id] then return nil, "duplicate setting path" end
@@ -455,7 +460,7 @@ end
 -- become variant fields. Numeric table keys retain their type in saved patches.
 -- The copy of Blizzard's layout is keyed by its setting numbers from zero up,
 -- which no path can name: it is no field, and an import review lists it whole.
-function Fields.Diff(before, after, limit)
+function Fields.Diff(before, after, limit, scope)
     limit = math.min(8192, limit or 512)
     local patch, path, failed, skipped = {}, {}, false, 0
     local function Visit(a,b,depth)
@@ -491,12 +496,12 @@ function Fields.Diff(before, after, limit)
             if a ~= b and type(a) ~= "table" and type(b) ~= "table" and (b == nil or Scalar(b)) then
                 patch[#patch+1] = { path={ root }, value=b, remove=b==nil }
             end
-        else
+        elseif IncludesRoot(root, scope) then
             Visit(before[root] or {}, after[root] or {}, 1)
         end
     end
     if failed then return nil, "variant exceeds field limits" end
-    local clean, why = Fields.ValidatePatch(patch, limit)
+    local clean, why = Fields.ValidatePatch(patch, limit, scope)
     return clean, why, skipped
 end
 

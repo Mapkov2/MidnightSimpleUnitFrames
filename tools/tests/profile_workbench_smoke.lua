@@ -170,6 +170,37 @@ assert(db.player.width == width + 33)
 assert(db.player.offsetX ~= after.core.player.offsetX, "preserved placement was not imported")
 assert(mw.core.History.Undo())
 assert(db.player.width == width, "one undo restores an accepted import review")
+-- A full profile owns nameplate typography in Core, even with no Suite provider.
+do
+    local original = db.nameplates
+    db.nameplates = { fontOverride = true, fontSize = 21, boldText = true, fontKey = "FRIZQT", noOutline = false, textBackdrop = true }
+    assert(mw.core.History.ClearHistory()) -- baseline after seeding the fixture outside the menu
+    local incoming = assert(W.Snapshot())
+    incoming.core.nameplates = { fontOverride = true, fontSize = 35, boldText = false, noOutline = true, textBackdrop = false, nameFormat = "CUT" }
+    local changes = assert(W.ReviewSnapshot(incoming, "Nameplate text"))
+    local rows = {}
+    for _, change in ipairs(changes.changes) do
+        if change.path[1] == "nameplates" then rows[change.path[2]] = change end
+    end
+    assert(rows.fontSize and rows.fontSize.before == 21 and rows.fontSize.value == 35, "missing Core nameplate font review")
+    assert(rows.fontKey.remove and rows.boldText.value == false, "nameplate reset or explicit false lost")
+    assert(not F.Path(rows.fontSize.path) and not F.ValidatePatch({ rows.fontSize }),
+        "review-only nameplate settings leaked into variants or sync")
+    W.Preserve(changes, "fonts", true)
+    assert(not rows.fontSize.selected and not rows.fontKey.selected, "keep fonts overlooked nameplates")
+    assert(not rows.boldText.selected and not rows.noOutline.selected and not rows.textBackdrop.selected,
+        "keep fonts overlooked nameplate font styles")
+    assert(rows.nameFormat.selected, "keep fonts also blocked name formatting")
+    W.Preserve(changes, "fonts", false)
+    assert(rows.boldText.selected and rows.noOutline.selected and rows.textBackdrop.selected)
+    rows.boldText.selected = false
+    assert(W.CommitReview(changes))
+    assert(db.nameplates.fontSize == 35 and db.nameplates.fontKey == nil and db.nameplates.boldText == true,
+        "review failed to apply exactly the chosen nameplate changes")
+    assert(mw.core.History.Undo() and db.nameplates.fontSize == 21 and db.nameplates.fontKey == "FRIZQT")
+    db.nameplates = original
+    assert(mw.core.History.ClearHistory())
+end
 -- Every kind of saved place stays with "Keep positions"; the sizes and growth directions beside them are imported.
 do
     local growth = db.auras3.shared.buffGrowthX == "LEFT" and "RIGHT" or "LEFT"

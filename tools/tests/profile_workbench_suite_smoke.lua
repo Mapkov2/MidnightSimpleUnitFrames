@@ -1,6 +1,6 @@
 local root, suiteRoot = assert(arg[1]), assert(arg[2])
 local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
-local mw = Open(root, "Mainline", { page = "home", clientScriptBindings = true, tocMetadata = true,
+local mw = Open(root, arg[3] or "Mainline", { page = "home", clientScriptBindings = true, tocMetadata = true,
     beforeCore = function(world)
         local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
         MW.InstallNativeUnitInputs(world)
@@ -26,6 +26,49 @@ end
 assert(Suite.Database.Initialize(nil))
 Suite.Suite.Normalize(Suite.DB)
 local W = core.ProfileWorkbench
+-- The font, plate width and native aura padding have three different owners.
+do
+    local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    env.C_EncodingUtil = codec.New()
+    env.Enum.CompressionMethod, env.Enum.CompressionLevel = codec.CompressionMethod, codec.CompressionLevel
+    local db = env.MSUF_DB
+    local original = db.nameplates
+    local native, padding = env.C_CVar, "8"
+    env.C_CVar = setmetatable({
+        GetCVar = function(key)
+            if key == "nameplateDebuffPadding" then return padding end
+            return native.GetCVar(key)
+        end,
+        SetCVar = function(key, value)
+            if key == "nameplateDebuffPadding" then padding = tostring(value) end
+        end,
+    }, { __index = native })
+    local oldWidth = Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta
+    db.nameplates = { fontOverride = true, fontSize = 35, boldText = false }
+    Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta = 159
+    local bundle = assert(Suite.SuiteProfiles.Export())
+    local blizzard = assert(Suite.SuiteProfiles.ExportModule("nameplates", { nameplateSections = { blizzard = true } }))
+    padding = "2"
+    db.nameplates = { fontOverride = true, fontSize = 21, boldText = true }
+    Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta = 121
+    assert(core.History.ClearHistory()) -- baseline after seeding both stores outside the menu
+    local review = assert(W.ReviewImport(bundle))
+    assert(review.after.core.nameplates.fontSize == 35, "full bundle lost the font before review")
+    assert(W.CommitReview(review))
+    assert(db.nameplates.fontSize == 35 and db.nameplates.boldText == false, "full review lost Core nameplate settings")
+    assert(Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta == 159, "full review lost Suite nameplate settings")
+    assert(padding == "8", "full review lost Blizzard nameplate settings")
+    assert(core.History.Undo() and db.nameplates.fontSize == 21 and Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta == 121)
+    assert(padding == "2", "undo left native nameplate overrides behind")
+    assert(W.CommitReview(assert(W.ReviewImport(blizzard))))
+    assert(padding == "8" and db.nameplates.fontSize == 21 and Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta == 121,
+        "Blizzard-only review changed the MSUF font or Suite layout")
+    assert(core.History.Undo() and padding == "2")
+    env.C_CVar = native
+    db.nameplates = original
+    Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta = oldWidth
+    assert(core.History.ClearHistory())
+end
 local before = assert(W.Snapshot())
 assert(before.providers.suiteSkin.suite.modules.nameplates, "full restore points include native skin settings")
 assert(before.providers.suiteSkin.suite.modules.loot, "full restore points include deliberate automation settings")
