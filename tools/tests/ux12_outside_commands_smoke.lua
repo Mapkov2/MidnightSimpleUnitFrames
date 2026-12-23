@@ -103,6 +103,18 @@ for _, name in ipairs({ "target.offsetX", "target.offsetY", "target.screenPositi
     assert(not change, ("nobody changed %s, but it is listed with %s now and %s from the factory"):format(name,
         tostring(change and change.effective), tostring(change and change.default)))
 end
+if flavor == "Forever" then
+    local party, getHeight, isSecret = env.MSUF_DB.gf_party, env.UIParent.GetHeight, env.issecretvalue
+    local saved = party.screenPositionHeight
+    party.screenPositionHeight = "unknown"
+    assert(bench.Changes() and bench.InspectSetting("gf_party.offsetX"))
+    local restricted = setmetatable({}, { __div = function() error("restricted height") end })
+    env.UIParent.GetHeight = function() return restricted end
+    env.issecretvalue = function(value) return value == restricted or (isSecret and isSecret(value)) or false end
+    party.screenPositionHeight = nil
+    assert(bench.Changes() and bench.InspectSetting("gf_party.offsetX"))
+    party.screenPositionHeight, env.UIParent.GetHeight, env.issecretvalue = saved, getHeight, isSecret
+end
 local fresh = env.MSUF_DB.target.offsetX
 env.MSUF_DB.target.offsetX = fresh + 133
 assert(bench.Revert(assert(Listed("target.offsetX"), "a moved frame is not listed")))

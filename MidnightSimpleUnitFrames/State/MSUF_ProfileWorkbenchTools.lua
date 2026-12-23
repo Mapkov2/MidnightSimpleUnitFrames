@@ -2,14 +2,24 @@ local _, MSUF = ...
 local W, F, V = MSUF.ProfileWorkbench, MSUF.ProfileFields, MSUF.ProfileVariants
 -- The factory's places count in its own screen height (WoW Forever): they are given in the height the profile's frame
 -- counts in. The profile's number has been rounded by every screen change since, so within rounding it is the default.
+local function PublicHeight(value)
+    if _G.issecretvalue and _G.issecretvalue(value) then return end
+    if type(value) == "number" and value >= 400 and value <= 10000 then return value end
+end
 local function FactoryDefaults(db)
     local defaults = MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile()
+    local screen
     for root, conf in pairs(defaults or {}) do
         local own = db[root]
         if type(conf) == "table" and conf.screenPositionMode == "relativeHeight" and type(own) == "table" then
-            local height = own.screenPositionMode == "relativeHeight" and own.screenPositionHeight or UIParent:GetHeight()
-            F.ScaleScreenPlace(conf, height / conf.screenPositionHeight)
-            conf.screenPositionHeight = height
+            local height = own.screenPositionMode == "relativeHeight" and PublicHeight(own.screenPositionHeight)
+            if not height and screen == nil then screen = PublicHeight(UIParent:GetHeight()) or false end
+            height = height or screen
+            local reference = PublicHeight(conf.screenPositionHeight)
+            if height and reference then
+                F.ScaleScreenPlace(conf, height / reference)
+                conf.screenPositionHeight = height
+            end
             for key in pairs(F.ScreenPlace) do
                 local value, now = conf[key], own[key]
                 if type(value) == "number" and type(now) == "number" and math.abs(value - now) < 1e-6 then conf[key] = now end
