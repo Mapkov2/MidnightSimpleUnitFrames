@@ -360,4 +360,45 @@ for _, name in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
     assert(not bar.editW:IsEnabled() and not bar.editH:IsEnabled())
     assert(not ui.previewFootHint:IsShown(), name .. " points to disabled W/H fields")
 end
+do
+    local restricted = {
+        IsForbidden = function() return false end,
+        CanBeAccessedInContext = function() return true end,
+        IsAnchoringRestricted = function() return true end,
+        IsAnchoringSecret = function() return false end,
+        GetNumPoints = function() error("restricted GetNumPoints was reached") end,
+        GetPoint = function() error("restricted GetPoint was reached") end,
+    }
+    local target = core.UF.GetFrame("player")
+    assert(core.UF.Factory.AnchorDependsOn(restricted, target), "a restricted anchor chain was accepted")
+    assert(not core.EditModeController.Snap.RidesOn(restricted, target, 1), "Snap read a restricted anchor chain")
+    local forbidden = {
+        IsForbidden = function() return true end,
+        CanBeAccessedInContext = function() error("forbidden context probe was reached") end,
+        IsAnchoringRestricted = function() error("forbidden restriction probe was reached") end,
+        GetNumPoints = function() error("forbidden GetNumPoints was reached") end,
+    }
+    assert(core.UF.Factory.AnchorDependsOn(forbidden, target), "a forbidden anchor chain was accepted")
+    assert(not core.EditModeController.Snap.RidesOn(forbidden, target, 1), "Snap read a forbidden anchor")
+    local secret = {
+        IsForbidden = function() return false end,
+        CanBeAccessedInContext = function() return true end,
+        IsAnchoringRestricted = function() return false end,
+        IsAnchoringSecret = function() return true end,
+        GetNumPoints = function() error("secret GetNumPoints was reached") end,
+    }
+    assert(core.UF.Factory.AnchorDependsOn(secret, target), "a secret anchor chain was accepted")
+    assert(not core.EditModeController.Snap.RidesOn(secret, target, 1), "Snap read a secret anchor")
+    local parent = {
+        IsForbidden = function() return false end,
+        CanBeAccessedInContext = function() return true end,
+        IsAnchoringRestricted = function() return false end,
+        IsAnchoringSecret = function() return false end,
+        GetNumPoints = function() return 1 end,
+        GetPoint = function() return "CENTER", restricted end,
+        GetParent = function() return nil end,
+    }
+    assert(core.UF.Factory.AnchorDependsOn(parent, target), "a restricted ancestor was missed")
+    assert(not core.EditModeController.Snap.RidesOn(parent, target, 1), "Snap did not refuse a restricted ancestor")
+end
 print("OK: anchor offsets, Edit Mode precision and cooldown alignment (" .. client .. ")")

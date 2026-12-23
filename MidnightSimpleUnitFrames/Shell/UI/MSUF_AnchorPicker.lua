@@ -44,7 +44,6 @@ local scriptRegion = UIParent or WorldFrame
 local FrameIsForbidden = scriptRegion and scriptRegion.IsForbidden
 local FrameGetName = scriptRegion and scriptRegion.GetName
 local FrameGetParent = scriptRegion and scriptRegion.GetParent
-local FrameGetRect = scriptRegion and scriptRegion.GetRect
 
 -- Hover-loop hot path: the shared probe stays bound as a file-level upvalue.
 
@@ -92,17 +91,12 @@ end
 
 local function SafeGetRect(frame)
     if IsForbiddenFrame(frame) then return nil end
-    if type(FrameGetRect) ~= "function" then return nil end
-    local l, b, w, h = FrameGetRect(frame)
-
-    if isSecretValue and (isSecretValue(l) or isSecretValue(b) or isSecretValue(w) or isSecretValue(h)) then return nil end
-    l = tonumber(l)
-    b = tonumber(b)
-    w = tonumber(w)
-    h = tonumber(h)
-    if not (l and b and w and h) then return nil end
-    if w <= 0 or h <= 0 then return nil end
-    return l, b, w, h
+    if not MSUF.UF.Factory.AnchorRegionReadable(frame) then return nil end
+    local left, right, top, bottom = MSUF.Geometry.ExternalRect(frame)
+    if not (left and right and top and bottom) then return nil end
+    local width, height = right - left, top - bottom
+    if width <= 0 or height <= 0 then return nil end
+    return left, bottom, width, height
 end
 
 local function NamedFromFocus(frame)

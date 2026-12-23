@@ -184,6 +184,22 @@ local function FinishAnchorDependencyCheck(state, region, result)
   return result
 end
 
+function Factory.AnchorRegionReadable(region)
+  if region.CanBeAccessedInContext then
+    local allowed = region:CanBeAccessedInContext()
+    if (issecretvalue and issecretvalue(allowed)) or allowed ~= true then return false end
+  end
+  if region.IsAnchoringRestricted then
+    local denied = region:IsAnchoringRestricted()
+    if (issecretvalue and issecretvalue(denied)) or denied == true then return false end
+  end
+  if region.IsAnchoringSecret then
+    local denied = region:IsAnchoringSecret()
+    if (issecretvalue and issecretvalue(denied)) or denied == true then return false end
+  end
+  return true
+end
+
 local function AnchorDependsOn(region, target, state, depth)
   if not (region and target) then return false end
   if region == target then return true end
@@ -197,7 +213,6 @@ local function AnchorDependsOn(region, target, state, depth)
   -- checked shared ancestor is safe and must not reject third-party providers.
   if state[region] == ANCHOR_CHECK_VISITING then return true end
   if state[region] == ANCHOR_CHECK_SAFE then return false end
-  state[region] = ANCHOR_CHECK_VISITING
   -- Anchor candidates resolve from user-supplied global names, so this can walk
   -- FOREIGN frames. Forbidden frames raise on any accessor; IsForbidden is the
   -- sanctioned no-throw probe (and a forbidden frame is not anchorable anyway).
@@ -208,6 +223,8 @@ local function AnchorDependsOn(region, target, state, depth)
       return FinishAnchorDependencyCheck(state, region, true)
     end
   end
+  if not Factory.AnchorRegionReadable(region) then return FinishAnchorDependencyCheck(state, region, true) end
+  state[region] = ANCHOR_CHECK_VISITING
   local getNumPoints = region.GetNumPoints
   local getPoint = region.GetPoint
   if type(getNumPoints) == "function" and type(getPoint) == "function" then
@@ -240,7 +257,6 @@ local function AnchorDependsOn(region, target, state, depth)
   end
   return FinishAnchorDependencyCheck(state, region, false)
 end
-
 local function AnchorHasResolvedCenter(anchor)
   local readable, getCenter = true, anchor.GetCenter
   if not readable or type(getCenter) ~= "function" then return false end
