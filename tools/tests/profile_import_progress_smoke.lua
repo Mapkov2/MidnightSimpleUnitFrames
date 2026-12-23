@@ -76,7 +76,6 @@ end
 
 local widgetMethods = mw.world.widgets.Methods
 widgetMethods.GetAlpha = widgetMethods.GetAlpha or function(self) return self.alpha or 1 end
-widgetMethods.IsMouseEnabled = widgetMethods.IsMouseEnabled or function(self) return self.mouseEnabled ~= false end
 local focusedEditBox
 widgetMethods.SetFocus = function(self) focusedEditBox = self end
 widgetMethods.HasFocus = function(self) return focusedEditBox == self end
@@ -119,13 +118,21 @@ local function Visible(widget)
     end
     return true
 end
+local function CheckPercent(meter, expected)
+    -- Finish the menu's visual interpolation without advancing a profile job.
+    meter.motion:Stop()
+    assert(meter.bar:GetValue() == expected and meter.percent:GetText() == expected .. "%",
+        "progress label and bar disagree at " .. expected .. "%")
+    assert(not meter.motion:GetScript("OnUpdate"), "settled progress kept ticking")
+end
 local function CheckPaste()
     local scroll = box:GetParent()
     local host = scroll:GetParent()
     local paste = assert(Progress(host), "profile input is missing paste feedback")
-    assert(paste.spinner and paste.spinner.template == "SpinnerTemplate", "paste requires native animation")
-    assert(progress.spinner and progress.spinner.template == "SpinnerTemplate", "import requires native animation")
-    assert(not Visible(paste.spinner) and not Visible(progress.spinner))
+    assert(paste.percent and progress.percent and not paste.spinner and not progress.spinner, "missing percent display")
+    assert(not Visible(paste) and not Visible(progress))
+    local _, anchor, point, _, y = paste:GetPoint()
+    assert(anchor == host and point == "BOTTOMLEFT" and y < 0, "progress covers the profile string")
     local raw = "MSUFS3:" .. string.rep("A", 40000) .. "\r\nMSUF3:" .. string.rep("B", 8000) .. "\r\nMSUFSKIN:" .. string.rep("C", 2000)
     local changes, scrollWrites, textWrites, offset = 0, 0, 0, 0
     -- The widget model does not derive focus or viewport height from input and anchors.
@@ -148,24 +155,30 @@ local function CheckPaste()
     box:SetFocus()
     local function Key(event,key) MenuWorld.FireScript(box,event,key) end
     Key("OnKeyDown","LCTRL")
-    assert(Visible(paste.spinner) and not paste.panel:IsShown(), "no early feedback before Ctrl+V")
+    assert(not Visible(paste), "Ctrl alone showed paste progress")
     Key("OnKeyDown","C")
-    assert(not Visible(paste.spinner), "copy left paste feedback running")
+    assert(not Visible(paste), "copy left paste feedback running")
     Key("OnKeyDown","RCTRL")
     Key("OnKeyUp","RCTRL")
-    assert(not Visible(paste.spinner), "unreleased modifier feedback")
+    assert(not Visible(paste), "unreleased modifier feedback")
     Key("OnKeyDown","LCTRL")
     Key("OnKeyDown","V")
-    assert(Visible(paste.spinner) and paste.panel:IsShown() and paste.bar:GetValue()==0, "missing pre-paste status")
+    assert(Visible(paste), "missing pre-paste status")
+    CheckPercent(paste, 0)
     Drain()
-    assert(not Visible(paste.spinner), "empty clipboard left feedback running")
+    assert(not Visible(paste), "empty clipboard left feedback running")
     Key("OnKeyDown","LCTRL")
     Key("OnKeyDown","V")
     box:SetText(raw)
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -300, 1, 12)
     MenuWorld.FireScript(box, "OnTextChanged", false)
     Key("OnKeyUp","LCTRL")
-    assert(Visible(paste.spinner) and paste.bar:GetValue() == 1, "paste-only callback did not start visible feedback")
+    assert(Visible(paste), "paste did not start visible feedback")
+    local driver = paste.motion
+    driver.foldClock.GetSmoothProgress = function() return 0.5 end
+    assert(driver:GetScript("OnUpdate"), "paste progress did not animate")(driver, 0)
+    assert(paste.bar:GetValue() == 25 and paste.percent:GetText() == "25%", "motion did not follow the completed work")
+    CheckPercent(paste, 50)
     assert(M.profileImportString == raw and box:GetText() == raw, "paste changed the raw Suite separators")
     MenuWorld.FireScript(box, "OnTextChanged", true)
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -450, 1, 12)
@@ -176,7 +189,8 @@ local function CheckPaste()
     mw:RunTimers(1)
     assert(paste:IsShown() and scrollWrites == 0, "paste feedback could not paint before caret scroll")
     Until(function() return scrollWrites == 1 end)
-    assert(paste:IsShown() and paste.bar:GetValue() == 2, "paste bar did not mark the cursor pass complete")
+    assert(Visible(paste) and paste.label:GetText():find(tostring(#raw), 1, true), "missing received byte count")
+    CheckPercent(paste, 100)
     assert(offset == 612 - scroll:GetHeight(), "paste did not follow the final caret position")
     Drain()
     assert(not paste:IsShown() and scrollWrites == 1, "paste left stale feedback or repeated its cursor write")
@@ -197,189 +211,300 @@ local function CheckPaste()
 
     Text(box, raw .. "DDEEFF")
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -800, 1, 12)
-    assert(Visible(paste.spinner), "bulk input without a key did not show the spinner")
+    assert(Visible(paste), "bulk input without a key did not show progress")
     MenuWorld.FireScript(host, "OnHide")
     Drain()
     assert(not paste:IsShown() and scrollWrites == 1, "hidden editor ran a stale paste callback")
+    local reduced = M.Theme.ReducedMotionEnabled
+    M.Theme.ReducedMotionEnabled = function() return true end
+    Text(box, raw)
+    assert(paste.bar:GetValue() == 50 and not paste.motion:GetScript("OnUpdate"), "reduced motion was ignored")
+    Text(box, raw .. "x")
+    Drain()
+    assert(not paste:IsShown() and paste.bar:GetValue() ~= 100, "a superseded paste reported completion")
+    M.Theme.ReducedMotionEnabled = reduced
     M.ProfileWorkbenchUI.ImportChanged = changed
     scroll.SetVerticalScroll, scroll.GetVerticalScroll = setVerticalScroll, getVerticalScroll
     box.HasFocus, scroll.GetHeight = hasFocus, getHeight
 end
 CheckPaste()
 
--- A native paste sends OnChar for each character, then the field's final
--- OnTextChanged. The byte limit bounds what the native widget lays out.
-local function CheckBufferedPaste()
-    local scroll = box:GetParent()
-    local host = scroll:GetParent()
-    local paste, quick = Progress(host), Control("import.export.quick.mode")
-    local export, review = Control("export.generate"), Control("import.review")
+-- The native editor may stop OnChar at its byte limit, omit line breaks
+-- from OnChar, or report only the resulting text. The field owns the paste.
+local function CheckNativePaste()
+    local host = box:GetParent():GetParent()
+    local paste = Progress(host)
     local nativeGet, nativeSet, maxBytes = box.GetText, box.SetText, 0
-    local reads, writes = 0, 0
+    local previousStatus, warnings, writes = M.ShowStatusFeedback, 0, 0
+    M.ShowStatusFeedback = function(message)
+        if message == "Could not paste the complete profile. The previous text was kept." then warnings = warnings + 1 end
+    end
     box.GetMaxBytes = function() return maxBytes end
-    box.GetMaxLetters = function() return 200000 end
     box.SetMaxBytes = function(_, limit) maxBytes = limit end
     box.SetText = function(self, value)
         writes = writes + 1
         nativeSet(self, value)
         MenuWorld.FireScript(self, "OnTextChanged", false)
     end
-    box.GetText = function(self)
-        reads = reads + 1
-        return nativeGet(self)
-    end
-    local function Paste(raw, prefix, omitChanged)
+    local function Paste(raw, mode, delayed)
         box:SetFocus()
-        reads, writes = 0, 0
-        local native = prefix or ""
-        local onChar = assert(box:GetScript("OnChar"), "general profile paste needs a bounded native input")
-        for char in raw:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-            if maxBytes == 0 or #native + #char <= maxBytes then
-                native = native .. char
-                nativeSet(box, native)
+        writes = 0
+        local onChar = box:GetScript("OnChar")
+        local length = #raw
+        if onChar and mode ~= "text" then
+            local bytes = 0
+            for char in raw:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+                local accepted = maxBytes == 0 or bytes + #char <= maxBytes
+                if accepted then
+                    bytes = bytes + #char
+                    if bytes < 256 then nativeSet(box, raw:sub(1, bytes)) end
+                elseif mode == "accepted" then break end
+                if mode ~= "skip-lines" or not char:find("[\r\n]") then onChar(box, char) end
             end
-            onChar(box, char)
-            if not prefix and #native > 2048 then error("native widget is laying out the whole large paste") end
+            length = bytes
         end
-        if not omitChanged then MenuWorld.FireScript(box, "OnTextChanged", true) end
-        return native
+        nativeSet(box, raw:sub(1, length))
+        if not delayed then MenuWorld.FireScript(box, "OnTextChanged", true) end
+    end
+    local function Check(raw, mode)
+        Paste(raw, mode)
+        Drain()
+        assert(nativeGet(box) == raw and M.profileImportString == raw,
+            "valid paste disappeared: " .. raw:sub(1, 7) .. " / " .. mode)
+        assert(warnings == 0 and writes == 0 and maxBytes == 0, "native text was rejected or rewritten")
+        assert(not Visible(paste) and import:IsEnabled() and Control("export.generate"):IsEnabled())
+        assert(begun == 0 and steps == 0 and prompts == 0 and db.player.width == oldWidth, "paste applied a profile")
     end
     local raw = "MSUFS3:MSUF3:" .. string.rep("a", 90000) .. "\r\nMSUFM1:MSUF3:\195\137\233\155\170\r\nMSKIN1:" .. string.rep("b", 35000)
-    local prior = M.profileImportString
-    local head = Paste(raw)
-    assert(#head < 2048 and maxBytes == 0 and reads < 10 and writes == 0)
-    assert(Visible(paste.spinner) and not import:IsEnabled() and not review:IsEnabled() and not export:IsEnabled())
-    assert(M.profileImportString == prior and not MenuWorld.FireScript(import, "OnClick", "LeftButton"), "partial import accepted")
+    local large = "MSUFS2:MSUF3:" .. string.rep("a", 220000) .. "\nMSUFM1:" .. string.rep("b", 30000)
+    local unicode = "MSUFM2:" .. string.rep("a", 94) .. "\195\137\233\155\170" .. string.rep("x", 300)
+    for _, mode in ipairs({ "accepted", "skip-lines", "all", "text" }) do
+        Check(raw, mode)
+        Check(large, mode)
+        Check(unicode, mode)
+        Check("MSKIN1:" .. string.rep("k", 340), mode)
+        Check("MSUF3:" .. string.rep("a", 200), mode)
+    end
+    local corpus = dofile(root .. "/tools/profile_corpus_golden.lua")
+    Check(corpus.ReadImportFixture(root, "tools/fixtures/profiles/imports/hist_2026-08-06_msuf3_full_schema1.txt"), "accepted")
+    local limit = core.ProfileIOImportLimits.encodedBytes
+    assert(box.maxLetters > limit, "native truncation must remain detectable above the profile limit")
+    for n = 127, 129 do Check(source .. string.rep(" ", n - #source), "accepted") end
+    Check("MSUF3:test", "text")
+    Check("prefix" .. string.rep("x", 400), "accepted")
+    -- Editing a partial string must not erase the field before the decoder sees it.
+    Check("MSUFS3:MSUF3:" .. string.rep("m", 500) .. "\nMSUFM1:joinedMSKIN1:missing", "accepted")
+    Paste(raw, "accepted")
     MenuWorld.FireScript(box, "OnEditFocusLost")
-    MenuWorld.FireScript(box, "OnTextChanged", false)
-    mw:RunTimers(1)
-    assert(M.profileImportString == prior and Visible(paste.spinner), "one turn completed a large paste")
-    Drain()
-    assert(box:GetText() == raw and M.profileImportString == raw and writes == 1, "buffered paste did not publish once, byte-exact")
-    assert(begun == 0 and import:IsEnabled() and export:IsEnabled() and not Visible(paste.spinner))
-    local small = "MSUF3:test"
-    Paste(small, "")
-    assert(box:GetText() == small and M.profileImportString == small and maxBytes == 0)
-    Drain()
-    Paste(string.rep("x", 400), "prefix")
-    Drain()
-    assert(box:GetText() == "prefix" .. string.rep("x", 400), "an insertion replaced existing text")
-    local draft = M.profileImportString
-    Paste(raw)
-    mw:RunTimers(1)
     MenuWorld.FireScript(host, "OnHide")
     Drain()
-    assert(box:GetText() == draft and M.profileImportString == draft and import:IsEnabled() and maxBytes == 0, "cancel lost draft")
-    quick:Click()
-    Paste(raw, nil, true)
+    assert(nativeGet(box) == raw and M.profileImportString == raw and not Visible(paste))
+    Paste(large, "accepted")
+    assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
+    M.MenuRuntime:Quiesce("combat")
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    M.MenuRuntime:Resume("test")
+    assert(nativeGet(box) == large and M.profileImportString == large and M.MenuRuntime:PendingTaskCount() == 0)
+    Paste(raw, "accepted")
+    Paste(unicode, "accepted")
     Drain()
-    assert(box:GetText() == raw and M.profileImportString == raw and maxBytes == 0 and not Visible(paste.spinner))
-    quick:Click()
-    assert(begun == 0 and steps == 0 and db.player.width == oldWidth)
+    assert(nativeGet(box) == unicode and M.profileImportString == unicode, "two consecutive pastes were spliced")
+    core.ProfileIOImportLimits.encodedBytes = 2048
+    local boundary = string.rep("x", 2048)
+    Check(boundary, "accepted")
+    Paste(boundary .. "x", "accepted")
+    Drain()
+    assert(warnings == 1 and writes == 1 and nativeGet(box) == boundary and M.profileImportString == boundary,
+        "oversized paste replaced the last complete text")
+    for _, action in ipairs({ "OnEditFocusLost", "OnEnterPressed", "import" }) do
+        Paste(boundary .. "x", "accepted", true)
+        if action == "import" then
+            assert(not import:Click(), "oversized native paste started an import before OnTextChanged")
+        else
+            MenuWorld.FireScript(box, action)
+        end
+        MenuWorld.FireScript(box, "OnTextChanged", true)
+        Drain()
+        assert(nativeGet(box) == boundary and M.profileImportString == boundary and writes == 1,
+            "oversized text replaced the previous draft on " .. action)
+    end
+    core.ProfileIOImportLimits.encodedBytes = limit
+    assert(warnings == 4 and begun == 0, "oversize warning was missing or duplicated")
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local previous = env.issecretvalue
+    env.issecretvalue = secrets.IsSecret
+    local path = (baseline or root) .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua"
+    local stop = secrets.Watch(path, { strict = true })
+    box.GetText = function() return secrets.New("string") end
+    MenuWorld.FireScript(box, "OnTextChanged", true)
+    MenuWorld.FireScript(box, "OnEditFocusLost")
+    assert(#stop() == 0 and M.profileImportString == boundary, "restricted paste text reached the draft")
+    env.issecretvalue, box.GetText = previous, nativeGet
+    -- A replacement sharing the old prefix arrives just before the old job would apply.
+    local prefix = source .. string.rep(" ", 128 - #source)
+    for _, key in ipairs({ "V", "INSERT", false }) do
+        Text(box, prefix)
+        Drain()
+        assert(import:Click())
+        Until(function() return steps == 3 end)
+        assert(db.player.width == oldWidth and progress:IsShown())
+        if key then
+            local shift = env.IsShiftKeyDown
+            env.IsShiftKeyDown = function() return key == "INSERT" end
+            if key == "V" then MenuWorld.FireScript(box, "OnKeyDown", "LCTRL") end
+            MenuWorld.FireScript(box, "OnKeyDown", key)
+            env.IsShiftKeyDown = shift
+            assert(not progress:IsShown(), "paste key left the old import active")
+        end
+        local replacement = prefix .. string.rep("x", 400)
+        Paste(replacement, "accepted", true)
+        Drain()
+        assert(steps == 3 and prompts == 0 and not progress:IsShown() and db.player.width == oldWidth,
+            "new paste let the old import apply")
+        MenuWorld.FireScript(box, "OnTextChanged", true)
+        Drain()
+        assert(box:GetText() == replacement and M.profileImportString == replacement)
+        begun, steps = 0, 0
+    end
     box.GetText, box.SetText = nativeGet, nativeSet
-    box.GetMaxBytes, box.GetMaxLetters, box.SetMaxBytes = nil, nil, nil
+    box.GetMaxBytes, box.SetMaxBytes = nil, nil
+    M.ShowStatusFeedback = previousStatus
+end
+CheckNativePaste()
+
+-- Model native selection replacement. Only GetText materializes a pending
+-- segment, so even the negative control never builds a string per character.
+local function CheckBufferedPaste()
+    -- The extra OnChar calls bound native layout work. Keep one final full write.
+    local fire = MenuWorld.FireScript
+    local get, set, getCursor, setCursor = box.GetText, box.SetText, box.GetCursorPosition, box.SetCursorPosition
+    local clearFocus, feedback, warnings = box.ClearFocus, M.ShowStatusFeedback, 0
+    local data, first, last, suffix, cursor, longest, writes, restricted, truncate
+    box.GetText = function(self)
+        if data then return data:sub(first, last) .. suffix end
+        return get(self)
+    end
+    box.GetCursorPosition = function() return restricted or cursor end
+    box.SetCursorPosition = function(_, value) cursor = value end
+    box.ClearFocus = function(self)
+        clearFocus(self)
+        fire(self, "OnEditFocusLost")
+    end
+    box.SetText = function(self, value)
+        if data and value == "" then
+            first, suffix = last + 1, ""
+        else
+            data, writes = nil, writes + 1
+        end
+        if truncate and value ~= "" then
+            value, truncate = value:sub(1, -2), false
+        end
+        set(self, value)
+        fire(self, "OnTextChanged", false)
+    end
+    M.ShowStatusFeedback = function(message)
+        if message == "Could not paste the complete profile. The previous text was kept." then warnings = warnings + 1 end
+    end
+    local function Paste(raw, finish, tail)
+        local old = "previous draft" .. (tail or "")
+        box:SetFocus()
+        set(box, old)
+        fire(box, "OnTextChanged", true)
+        fire(box, "OnEditFocusGained")
+        Drain()
+        fire(box, "OnKeyDown", "LCTRL")
+        fire(box, "OnKeyDown", "V")
+        local onChar = box:GetScript("OnChar")
+        truncate = finish == "truncate"
+        data, first, last, suffix, longest, writes = raw, 1, 0, tail or "", 0, 0
+        for char in raw:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+            last = last + #char
+            cursor = last - first + 1
+            if cursor > longest then longest = cursor end
+            if onChar and char ~= "\r" and char ~= "\n" then onChar(box, char) end
+        end
+        set(box, box:GetText())
+        data = nil
+        fire(box, "OnTextChanged", true)
+        assert(M.profileImportString == old or M.profileImportString == raw .. (tail or ""), "partial draft escaped")
+        if finish == "import" then
+            assert(not import:Click(), "oversized buffered paste imported a previous draft")
+        elseif finish and finish ~= "truncate" then fire(box, finish, "V") end
+        Drain()
+        if not restricted then assert(longest <= 264, "unbounded native paste: " .. longest) end
+        local cancel = finish == "OnEscapePressed" or finish == "import" or finish == "truncate"
+        local expected = cancel and old or raw .. (tail or "")
+        assert(get(box) == expected and M.profileImportString == expected, "buffered paste lost bytes on " .. tostring(finish))
+        if not cancel and not restricted then
+            assert(writes == 1 and cursor == #raw, "paste must restore exactly once at the insertion point")
+        end
+        local meter = Progress(box:GetParent():GetParent())
+        assert(not meter:IsShown() and (not cancel or meter.motion.channels[1].target < 100), "cancelled paste reported completion")
+        assert(Visible(box) and box:GetAlpha() > 0 and box:GetParent():GetScrollChild() == box, "paste hid the profile string")
+        assert(begun == 0 and steps == 0 and prompts == 0 and db.player.width == oldWidth)
+    end
+    local raw = "MSUFS3:MSUF3:" .. string.rep("a", 90000) .. "\r\nMSUFM1:\195\137\233\155\170\r\nMSKIN1:" .. string.rep("b", 35000)
+    Paste(raw, "OnKeyUp")
+    Paste("MSUFS2:" .. string.rep("x", 4000) .. "\nMSUFM1:test", nil, "\r\n ")
+    Paste(string.rep("x", 512), "OnEditFocusLost")
+    Paste(string.rep("z", 555), "OnEnterPressed")
+    Paste(string.rep("x", 550), "OnEscapePressed")
+    assert(warnings == 0)
+    local limit = core.ProfileIOImportLimits.encodedBytes
+    core.ProfileIOImportLimits.encodedBytes = 2048
+    Paste(string.rep("x", 2048), "OnKeyUp")
+    Paste(string.rep("x", 2049), "import")
+    core.ProfileIOImportLimits.encodedBytes = limit
+    assert(warnings == 1, "missing or repeated size warning")
+    Paste(raw, "truncate")
+    assert(warnings == 2, "truncated restoration went unnoticed")
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local previous = env.issecretvalue
+    env.issecretvalue = secrets.IsSecret
+    local path = (baseline or root) .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua"
+    restricted = secrets.New("number")
+    local stop = secrets.Watch(path, { strict = true })
+    Paste(string.rep("x", 550), "OnKeyUp")
+    assert(#stop() == 0 and writes == 0, "restricted cursor must leave native input alone")
+    env.issecretvalue, M.ShowStatusFeedback = previous, feedback
+    box.GetText, box.SetText, box.GetCursorPosition, box.SetCursorPosition, box.ClearFocus = get, set, getCursor, setCursor, clearFocus
 end
 CheckBufferedPaste()
 
-local function CheckQuickMode()
-    local quick = Control("import.export.quick.mode")
-    local scroll, editLimit = box:GetParent(), box.maxLetters
-    local host = scroll:GetParent()
-    local alpha, mouse = box:GetAlpha(), box:IsMouseEnabled()
-    local scrollWrites, textWrites, highlights = 0, 0, 0
-    local setScroll, setText, highlight = scroll.SetVerticalScroll, box.SetText, box.HighlightText
-    scroll.SetVerticalScroll = function(self, offset)
-        scrollWrites = scrollWrites + 1
-        return setScroll(self, offset)
+local function CheckVisibleEditor()
+    local scroll = box:GetParent()
+    local function CheckViewport()
+        local _, anchor, point = box:GetPoint()
+        assert(Visible(box) and box:GetAlpha() > 0 and box:IsEnabled(), "hidden or disabled profile text")
+        assert(anchor == scroll and point == "TOPLEFT" and scroll:GetScrollChild() == box, "profile text left the scroll viewport")
     end
-    box.SetText = function(self, value)
-        textWrites = textWrites + 1
-        return setText(self, value)
-    end
+    CheckViewport()
+    local record, target = M.RuntimeControlCatalog.ResolveExactTarget("profiles", {
+        controlId = box._msuf2RuntimeControlRecord.controlId,
+    })
+    assert(target == box and record.anchor == box._msuf2Title and record.anchor:IsVisible(), "profile string search lost its visible target")
+    local export, kind = core.PublicGlobals.MSUF_ExportSelectionToString, M.profileExportKind
+    local raw = "MSUF3:" .. string.rep("A", 102000)
+    local highlight, highlights = box.HighlightText, 0
     box.HighlightText = function(self, ...)
         highlights = highlights + 1
         return highlight(self, ...)
     end
-    assert(not quick:GetChecked() and scroll:GetScrollChild() == box, "quick mode must start off")
-    local original = box:GetText()
-    quick:Click()
-    assert(quick:GetChecked() and box:GetParent() == host and scroll:GetScrollChild() ~= box and not scroll:IsShown(),
-        "quick mode did not detach the native editbox from scroll layout")
-    local point, anchor, relativePoint, x, y = box:GetPoint()
-    assert(point == "TOPLEFT" and anchor == env.UIParent and relativePoint == "BOTTOMRIGHT" and x > 0 and y < 0,
-        "native selection can still draw over the profile menu")
-    local record, target = M.RuntimeControlCatalog.ResolveExactTarget("profiles", {
-        controlId = box._msuf2RuntimeControlRecord.controlId,
-    })
-    assert(target == box and record.anchor == box._msuf2Title and record.anchor:IsVisible(),
-        "exact profile-string search points to the off-screen editbox")
-    assert(box:GetAlpha() == 0 and textWrites == 0 and box:GetText() == original and box.maxLetters == editLimit,
-        "enabling quick mode changed the native buffer or input limit")
-    assert(highlights == 1, "quick mode did not select the existing text for replacement")
-
-    local raw = "MSUFS3:MSUF3:" .. string.rep("A", 102000) .. "\r\nMSUFM1:MSUF3:É雪\r\nMSKIN1:" .. string.rep("B", 7000)
-    local paste = Progress(host)
-    MenuWorld.FireScript(box,"OnKeyDown","LCTRL")
-    assert(Visible(paste.spinner), "quick paste feedback went off-screen with the editor")
-    Text(box, raw)
-    assert(Visible(paste.spinner) and paste.panel:IsShown(), "quick paste did not start")
-    MenuWorld.FireScript(box, "OnCursorChanged", 0, -900, 1, 12)
-    Drain()
-    assert(M.profileImportString == raw and box:GetText() == raw and begun == 0 and prompts == 0 and db.player.width == oldWidth,
-        "quick paste changed the multiline string or applied a profile")
-    assert(scrollWrites == 0 and textWrites == 1, "quick paste scrolled or rewrote the native field")
-    assert(not Visible(paste.spinner), "quick paste did not release its spinner")
-    MenuWorld.FireScript(host, "OnMouseDown", "LeftButton")
-    assert(highlights == 2, "quick paste area did not select text for replacement")
-
-    quick:Click()
-    assert(not quick:GetChecked() and box:GetParent() == scroll and scroll:GetScrollChild() == box and scroll:IsShown(),
-        "leaving quick mode did not restore the normal editor")
-    assert(box:GetAlpha() == alpha and box:IsMouseEnabled() == mouse and box:GetText() == raw and textWrites == 1,
-        "leaving quick mode changed the text or failed to restore input presentation")
-    local _, normalAnchor, normalPoint = box:GetPoint()
-    assert(normalAnchor == scroll and normalPoint == "TOPLEFT", "normal editor kept its off-screen anchor")
-
-    local setFocus = box.SetFocus
-    box.SetFocus = function(self)
-        if self:GetParent() == scroll then setFocus(self) end
-    end
-    quick:Click()
-    assert(not quick:GetChecked() and box:HasFocus() and box:GetParent() == scroll,
-        "a rejected off-screen focus left the user without a usable editor")
-    assert(box:GetText() == raw and textWrites == 1, "focus fallback rewrote the profile string")
-    box.SetFocus = setFocus
-    assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
-    quick:Click()
-    assert(not quick:GetChecked() and box:GetParent() == scroll, "quick mode reparented during combat")
-    core.Util.InCombat("PLAYER_REGEN_ENABLED")
-
-    local export = core.PublicGlobals.MSUF_ExportSelectionToString
-    local exportKind = M.profileExportKind
     core.PublicGlobals.MSUF_ExportSelectionToString = function() return raw end
     env.MSUF_ExportSelectionToString = core.PublicGlobals.MSUF_ExportSelectionToString
     M.profileExportKind = "all"
-    quick:Click()
-    local before = highlights
-    assert(Control("export.generate"):Click() == true, "export failed with quick mode enabled")
-    assert(not quick:GetChecked() and box:GetText() == raw and box:GetParent() == scroll and highlights == before + 1,
-        "export did not restore the full copyable string")
-    quick:Click()
+    assert(Control("export.generate"):Click() == true)
+    CheckViewport()
+    assert(box:GetText() == raw and box:HasFocus() and highlights == 1, "export did not select the complete visible profile")
     assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
-    before = highlights
-    assert(not Control("export.generate"):Click() and quick:GetChecked() and box:GetParent() == host,
-        "the export action changed quick mode during the combat edge")
-    assert(box:GetText() == raw and highlights == before, "the blocked export changed the native input")
+    assert(not Control("export.generate"):Click() and box:GetText() == raw and highlights == 1, "blocked export changed the input")
     core.Util.InCombat("PLAYER_REGEN_ENABLED")
-    quick:Click()
     core.PublicGlobals.MSUF_ExportSelectionToString, env.MSUF_ExportSelectionToString = export, export
-    M.profileExportKind = exportKind
-    scroll.SetVerticalScroll, box.SetText, box.HighlightText = setScroll, setText, highlight
+    M.profileExportKind, box.HighlightText = kind, highlight
     Drain()
 end
-CheckQuickMode()
+CheckVisibleEditor()
 
-Control("import.export.quick.mode"):Click()
 Text(box, source)
 local started = clock
 -- Each step runs in a turn of its own on the running import, its progress shown.
@@ -389,20 +514,25 @@ stepCheck = function()
 end
 assert(import:Click() == true, "click did not queue import")
 assert(progress and progress:IsShown() and not import:IsEnabled(), "import did not show and lock progress immediately")
+CheckPercent(progress, 0)
 assert(begun == 0 and steps == 0 and db.player.width == oldWidth, "import ran in the click")
 assert(MenuWorld.FireScript(import, "OnClick", "LeftButton") == false, "reentrant import click accepted")
 Until(function() return begun == 1 end)
 assert(steps == 0 and db.player.width == oldWidth, "constructor and first phase shared a timer")
 Until(function() return steps == 1 end)
-assert(progress:IsShown() and progress.bar:GetValue() == 1 and db.player.width == oldWidth, "first phase did not show detached progress")
+assert(progress:IsShown() and db.player.width == oldWidth, "first phase did not show detached progress")
+CheckPercent(progress, 25)
 assert(progress.label:GetText():find(string.format("%.1f s", clock - started), 1, true), "elapsed time did not update")
+for step = 2, 4 do
+    Until(function() return steps == step end)
+    assert(progress:IsShown() and import:IsEnabled() == (step == 4), "progress delayed or unlocked the import")
+    CheckPercent(progress, step * 25)
+end
 Until(function() return not progress:IsShown() end)
 assert(import:IsEnabled() and db.player.width == newWidth and prompts == 1, "completed import did not apply and restore controls")
 assert(M.profileImportString == source and box:GetText() == source, "completed import discarded the input")
 stepCheck = nil
 assert(stepInTurn == true, "an import step ran outside its turn, not running or without progress")
-Drain()
-Control("import.export.quick.mode"):Click()
 Drain()
 
 local function CancelAfterStart(cancel)
@@ -416,6 +546,7 @@ local function CancelAfterStart(cancel)
     local after = steps
     Drain()
     assert(not progress:IsShown() and import:IsEnabled() and steps == after and prompts == 1, "cancelled job ran or retained the busy state")
+    assert(progress.motion.channels[1].target < 100, "cancelled job reported success")
 end
 CancelAfterStart(function() Text(box, "changed input") end)
 CancelAfterStart(function()
@@ -474,9 +605,15 @@ end
 Text(box, "MSUFM2:staged")
 assert(import:Click() == true and suiteCalls == 1 and progress:IsShown(), "staged Suite bypassed progress")
 Until(function() return suiteCalls == 2 end)
-assert(progress:IsShown() and progress.bar:GetValue() == 1)
+assert(progress:IsShown())
+CheckPercent(progress, 50)
 Until(function() return suiteCalls == 3 end)
-assert(not progress:IsShown() and import:IsEnabled(), "Suite job did not settle")
+assert(progress:IsShown() and import:IsEnabled(), "Suite job did not settle")
+CheckPercent(progress, 100)
+assert(import:Click() == true, "completion feedback blocked a new import")
+CheckPercent(progress, 0)
+Drain()
+assert(suiteCalls == 5 and not progress:IsShown(), "previous completion affected the next import")
 -- The final phase can synchronously trigger Menu2 hide through a profile
 -- lifecycle notification. The completed import must still explain the restart.
 local commitsToBlizzard, clickInProgress, staged = 0, false, core.Client.SupportsBlizzardEditMode
@@ -531,17 +668,60 @@ core.SuiteLink.Profiles = function()
         }
     end }
 end
-Control("import.export.quick.mode"):Click()
 Text(box, "MSUFS3:staged")
 assert(import:Click() == false and M.profileImportCreateNew == true, "full Suite import lost its new-name requirement")
 Drain()
 import, box, card = OpenImport()
 progress = assert(Progress(card))
 local name = Control("import.new.profile.name")
+name:SetFocus()
+MenuWorld.FireScript(name, "OnEditFocusGained")
+Text(name, "Imported Suite")
+name:ClearFocus()
+MenuWorld.FireScript(name, "OnEditFocusLost")
+Control("export.kind")._msuf2OnValueChanged("castbar")
+Drain()
+assert(name:GetText() == "Imported Suite" and box:GetText() == "MSUFS3:staged" and commits == 0,
+    "changing the export kind after blur lost the import draft")
+name:SetFocus()
+MenuWorld.FireScript(name, "OnEditFocusGained")
+Text(name, "Discard this edit")
+MenuWorld.FireScript(name, "OnEscapePressed")
+MenuWorld.FireScript(name, "OnEditFocusLost")
+assert(name:GetText() == "Imported Suite" and commits == 0, "Escape did not restore the pending profile name")
+-- Escape restores the original text programmatically, even after the job has started.
+Text(name, "Previous name")
+name:SetFocus()
+MenuWorld.FireScript(name, "OnEditFocusGained")
+Text(name, "Imported Suite")
+assert(import:Click() == true)
+MenuWorld.FireScript(name, "OnEscapePressed")
+MenuWorld.FireScript(name, "OnEditFocusLost")
+Drain()
+assert(commits == 0 and import:IsEnabled() and name:GetText() == "Previous name",
+    "Escape restored the name but the import still used the discarded name")
+do
+    Text(name, "Imported Suite")
+    assert(import:Click() == true)
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local previous, get = env.issecretvalue, name.GetText
+    env.issecretvalue = secrets.IsSecret
+    local path = (baseline or root) .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua"
+    local stop = secrets.Watch(path, { strict = true })
+    name.GetText = function() return secrets.New("string") end
+    Drain()
+    local violations = stop()
+    env.issecretvalue, name.GetText = previous, get
+    assert(#violations == 0 and commits == 0 and import:IsEnabled(), "restricted name reached the import")
+end
+Text(name, "Previous name")
+name:SetFocus()
+MenuWorld.FireScript(name, "OnEditFocusGained")
 Text(name, "Imported Suite")
 assert(import:Click() == true)
 Until(function() return not progress:IsShown() end)
-assert(commits == 1 and commitsToBlizzard == 0 and M.profileImportNewName == "", "quiescing during commit swallowed or repeated completion")
+assert(commits == 1 and commitsToBlizzard == 0 and M.profileImportNewName == "" and name:GetText() == "", "quiescing during commit swallowed or repeated completion")
+assert(not name:HasFocus(), "successful import left the previous name available to Escape")
 assert(reloadPrompt and reloadPrompt:IsShown(), "completed named Suite import did not show restart instructions")
 assert(reloads == 0, "import reloaded without a click")
 if staged then
@@ -634,9 +814,6 @@ if flavor == "Forever" then
         payload = { auras2 = { perUnit = { target = { overrideBlacklist = true,
             blacklist = { buffs = { spells = { ["299991"] = true } } } } } } },
     })
-    local quick = Control("import.export.quick.mode")
-    if not quick:GetChecked() then quick:Click() end
-    assert(quick:GetChecked(), "quick mode did not enable")
     Text(box, old)
     retailSource:Click()
     assert(retailSource:GetChecked(), "legacy source switch did not select Retail")
@@ -653,4 +830,4 @@ end
 local script = assert(arg[0], "script path required")
 local raise = "profile_import_progress_smoke.lua:" .. Kit.LineOf(script, "-- raise: " .. "import") .. ": injected profile step error"
 Kit.Child(script, { root, flavor, baseline or "", "import-raise" }, raise)
-print("profile_import_progress_smoke: " .. flavor .. " normal and quick paste, phased Core and Suite imports, time, cancellation and legacy fallback passed")
+print("profile_import_progress_smoke: " .. flavor .. " visible buffered paste, phased Core and Suite imports, percentage, time, cancellation and legacy fallback passed")

@@ -477,7 +477,9 @@ castbar=export castbar|export castbars|castbar export|castbars export
 colors=export colors|export colours|colors export|colours export
 gameplay=export gameplay|gameplay export
 groupframe=export group|export group frames|group frames export|groupframe export
-all=full profile|export full|full export|complete profile
+suite_module:nameplates=export nameplates|nameplates export|suite module nameplates|export namensplaketten|namensplaketten export|suite modul namensplaketten
+all=msuf only|core only|nur msuf
+suite_all=full profile|export full|full export|complete profile|msuf suite|vollstaendiges profil
 ]]
 
 local PROFILE_IMPORT_TERMS = SearchTermRows [[
@@ -543,10 +545,20 @@ gameplay_crosshair=combat crosshair|crosshair|targeting|mouse
 ]],
 }
 
-local function SearchRouteGlobalPage(route, pageKey, normalized)
+local function SearchRouteGlobalPage(route, pageKey, normalized, query)
     if pageKey == "profiles" then
-        local exportKind = SearchFirstMatch(normalized, PROFILE_EXPORT_TERMS)
-        if exportKind then SearchRouteSetState(route, "profileExportKind", exportKind) end
+        -- A result's help text may describe a different export than the one the player asked for.
+        local exportKind = SearchFirstMatch(NormalizeSearchText(query or ""), PROFILE_EXPORT_TERMS)
+        if exportKind == "suite_module:nameplates" then
+            local profiles = MSUF.SuiteLink.Profiles()
+            if not (profiles and profiles.Available and profiles.Available() and MSUF.SuiteLink.ModuleTitle("nameplates")) then
+                exportKind = nil
+            end
+        end
+        if exportKind then
+            SearchRouteSetState(route, "profileExportKind", exportKind)
+            SearchRouteOpenAccordion(route, pageKey, "profiles_io")
+        end
         local importCreateNew = SearchFirstMatch(normalized, PROFILE_IMPORT_TERMS)
         if importCreateNew ~= nil then SearchRouteSetState(route, "profileImportCreateNew", importCreateNew) end
     elseif pageKey == "modules" then
@@ -579,7 +591,7 @@ local function SearchRouteForTarget(pageKey, query, fallback)
     local route = SearchNewRoute()
     local rows = SEARCH_ROUTE_SECTION_ROWS[pageKey]
     if rows then SearchRouteApplySectionRows(route, pageKey, normalized, rows) end
-    SearchRouteGlobalPage(route, pageKey, normalized)
+    SearchRouteGlobalPage(route, pageKey, normalized, query)
     local selectedValue1
     if not (SearchRouteIsEmpty(route)) then selectedValue1 = route end
     return selectedValue1

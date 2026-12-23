@@ -9,7 +9,7 @@ MSUF = MSUF or {}
 local ExportPublic = MSUF.ExportPublic
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local MENU_STATE_VERSION = 7
+local MENU_STATE_VERSION = 8
 local MENU_STATE_TABLE_FIELDS = M.WordList [[
     accordionState navHeaderState unitTextTabSelection unitTextSlotSelection unitPortraitTabSelection
     unitStatusSelection unitStatusTabSelection gfTextTabSelection gfTextSlotSelection
@@ -34,7 +34,7 @@ local MENU_STATE_SCALAR_DEFAULTS = {
     gfCornerSlotSelection = "TL",
     colorsPowerToken = "MANA",
     colorsCPToken = "COMBO_POINTS",
-    profileExportKind = "all",
+    profileExportKind = "suite_all",
     profileImportCreateNew = false,
     dashboardChangelogOpen = false,
     dashboardRecoveryOpen = false,
@@ -74,6 +74,10 @@ local function MigrateMenuState(state, oldVersion)
     end
     -- The editor's parts list keeps one open group per scope now (editorOpenGroup).
     if oldVersion < 7 then state.editorClosedGroups = nil end
+    -- Earlier menus saved "all" even when the player never opened Export.
+    if state.profileExportKind == nil or (oldVersion < 8 and state.profileExportKind == "all") then
+        state.profileExportKind = MENU_STATE_SCALAR_DEFAULTS.profileExportKind
+    end
 end
 local MENU_STATE_SCALAR_KEYS = {}
 for field in pairs(MENU_STATE_SCALAR_DEFAULTS) do

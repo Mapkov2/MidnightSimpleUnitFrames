@@ -102,21 +102,25 @@ local Trim = M.TrimText
 local function SuiteProfiles()
     return MSUF.SuiteLink.Profiles()
 end
-local function SuiteExportAvailable()
+local function ExportAvailability()
     local profiles = SuiteProfiles()
-    return profiles and type(profiles.Available) == "function" and profiles.Available() == true
+    local suite = profiles and type(profiles.Available) == "function" and profiles.Available() == true
+    return suite, suite and MSUF.SuiteLink.SkinAddOnEnabled()
+end
+local function ExportHelp(suiteReady)
+    if suiteReady then return "MSUF + Suite includes Nameplates and other Suite modules." end
+    return "Paste the full profile string here, or use Export to create a string to copy."
 end
 local CORE_EXPORT_TYPES = VT("unitframe", "Unit frames", "castbar", "Castbars", "colors", "Colors",
     "gameplay", "Gameplay", "groupframe", "Group frames", "unitselection", "Selected unit frames")
-local function ProfileExportValues()
+local function ProfileExportValues(suiteReady, skinReady)
     local values = {}
-    if SuiteExportAvailable() then
-        values[#values + 1] = { value = "suite_all", text = "Full profile (MSUF + Suite)" }
-        local skinReady = MSUF.SuiteLink.SkinAddOnEnabled()
+    if suiteReady then
+        values[#values + 1] = { value = "suite_all", text = "MSUF + Suite", searchText = "Full profile (MSUF + Suite)" }
+        values[#values + 1] = { value = "all", text = "MSUF only", searchText = "MSUF only - full profile" }
         -- Suite rows are translated here (one format key), so the picker shows them as is.
         values[#values + 1] = { value = "suite_module:skin", text = M.Format("Suite module: %s", Tr("Skinning")),
             translate = false, disabled = not skinReady, searchText = "Skinning" }
-        values[#values + 1] = { value = "all", text = "MSUF only - full profile" }
         for _, module in ipairs(MSUF.SuiteLink.ProfileModules()) do
             values[#values + 1] = { value = "suite_module:" .. module.id,
                 text = M.Format("Suite module: %s", Tr(module.title)), translate = false, searchText = module.title }
@@ -130,16 +134,16 @@ local function ProfileExportValues()
     return values
 end
 -- The saved kind, or the first one offered while its Suite part is off.
-local function ExportKind()
+local function ExportKind(suiteReady, skinReady)
     local saved = M.profileExportKind
     if saved == "all" then return saved end
     for _, item in ipairs(CORE_EXPORT_TYPES) do
         if saved == item.value then return saved end
     end
-    if not SuiteExportAvailable() then return "all" end
+    if not suiteReady then return "all" end
     local id = type(saved) == "string" and saved:match("^suite_module:(.+)$")
     if id == "skin" then
-        if MSUF.SuiteLink.SkinAddOnEnabled() then return saved end
+        if skinReady then return saved end
     elseif id and MSUF.SuiteLink.ModuleTitle(id) then return saved end
     return "suite_all"
 end
@@ -151,7 +155,8 @@ local function SuiteExport(kind)
 end
 local function SuiteImportKind(text)
     if type(text) ~= "string" then return nil end
-    if text:match("^%s*MSUFS[123]:") then return "full" end
+    local version = text:match("^%s*MSUFS([123]):")
+    if version then return "full", version end
     if text:match("^%s*MSUFM2:") or text:match("^%s*MSKIN1:") then return "module" end
 end
 local function UpdateLegacyRetailSource(state, text)
@@ -206,7 +211,6 @@ local function GetSpecMeta()
 end
 M.GetProfileSpecializations = GetSpecMeta
 local function RefreshAfterProfileChange(ctx)
-    M.GetGeneralDB()._fontScopeKey = nil
     if M.frame and M.frame.RefreshStatus then M.frame:RefreshStatus() end
     if M.RequestRefresh then M.RequestRefresh(ctx, "profiles-change") elseif M.Refresh then M.Refresh(ctx) end
 end
@@ -217,7 +221,11 @@ local function SetExportKind(ctx, kind)
 end
 local function ActiveProfileName() return MSUF_ActiveProfile or "Default" end
 
-local function ClearProfileHistory() if M.ClearHistory then M.ClearHistory() end end
+local function ClearProfileHistory()
+    -- Reset the font tab before the accepted profile becomes the undo baseline.
+    M.GetGeneralDB()._fontScopeKey = nil
+    if M.ClearHistory then M.ClearHistory() end
+end
 --- message is an English key, or a format key followed by its arguments; it is
 --- translated exactly once here (the status line gets the translated text).
 local function PrintProfileMessage(color, message, ...)
@@ -251,45 +259,71 @@ local function StyleProfileInput(editBox, width, height, multiline)
     if editBox._msuf2PaintEditBox then editBox:_msuf2PaintEditBox(false) end
     return editBox
 end
+local PROGRESS_HOLD = 0.55
+local function PaintProfileProgress(driver)
+    local progress = driver.progress
+    local percent = floor(driver.channels[1].value)
+    if progress.displayed == percent then return end
+    progress.displayed = percent
+    progress.bar:SetValue(percent)
+    T.SetTranslatedText(progress.percent, percent .. "%")
+end
+
+local function ShowProfileProgress(progress, percent, caption)
+    T.SetTranslatedText(progress.label, caption)
+    local driver = progress.motion
+    local channel = driver.channels[1]
+    local reset = not progress:IsShown() or percent < channel.target
+    if reset then
+        channel.value = 0
+        progress:Show()
+        PaintProfileProgress(driver)
+    elseif channel.target == percent then
+        return
+    end
+    channel.target = percent
+    W.PlayLayoutMotion(driver, percent == 0)
+end
+
 local function CreateProfileProgress(parent)
     local progress = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     progress:Hide()
-    progress:SetHeight(46)
+    progress:SetHeight(38)
     local panel = T.Panel(progress, nil, T.colors.coreShadow, T.colors.borderSoft)
     panel:SetAllPoints(progress)
-    progress.panel = panel
-    progress.spinner = CreateFrame("Frame", nil, progress, "SpinnerTemplate")
-    progress.spinner:SetSize(30, 30)
-    progress.spinner:SetPoint("LEFT", progress, "LEFT", 8, 0)
-    progress.spinner:SetFrameLevel(panel:GetFrameLevel() + 1)
+    progress.percent = T.Font(panel, "GameFontHighlightSmall", "", T.colors.text)
+    progress.percent:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -10, -5)
+    progress.percent:SetJustifyH("RIGHT")
     progress.label = T.Font(panel, "GameFontHighlightSmall", "", T.colors.text)
-    progress.label:SetPoint("TOPLEFT", progress, "TOPLEFT", 46, -8)
-    progress.label:SetPoint("TOPRIGHT", progress, "TOPRIGHT", -10, -8)
+    progress.label:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -5)
+    progress.label:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -56, -5)
     progress.label:SetJustifyH("LEFT")
-    progress.bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, panel))
-    progress.bar:SetPoint("BOTTOMLEFT", progress, "BOTTOMLEFT", 46, 9)
-    progress.bar:SetPoint("BOTTOMRIGHT", progress, "BOTTOMRIGHT", -10, 9)
-    progress.bar:SetHeight(7)
-    progress.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    progress.label:SetWordWrap(false)
+    local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, panel))
+    bar:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 10, 7)
+    bar:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -10, 7)
+    bar:SetHeight(7)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetMinMaxValues(0, 100)
     local color = T.colors.accent
-    progress.bar:SetStatusBarColor(color[1], color[2], color[3])
+    bar:SetStatusBarColor(color[1], color[2], color[3])
+    local track = bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(bar)
+    track:SetColorTexture(color[1], color[2], color[3], 0.18)
+    progress.bar = bar
+    local driver = W.CreateLayoutMotion(progress, PaintProfileProgress)
+    driver.channels[1] = { value = 0, velocity = 0, target = 0 }
+    driver.progress, progress.motion = progress, driver
     return progress
 end
 
 local ImportUI = {}
 local PasteInput = {}
-local Secret = MSUF.Util.IsSecret
-local SAMPLE_SIZE, NATIVE_BYTES, BATCH_SIZE = 64, 128, 8192
-local PASTE_FEEDBACK_SECONDS = 0.35
-
-function PasteInput.Busy(state)
-    return state.pasteInput and state.pasteInput.batch ~= nil
-end
+local IsSecret = MSUF.Util.IsSecret
 
 function PasteInput.Changed(state, text)
     if text == state.observedText then return end
     state.observedText = text
-    PasteInput.ShowQuickStatus(state.pasteInput, text)
     state.legacyRetailSource = false
     if state.legacyRetail then state.legacyRetail:SetChecked(false) end
     UpdateLegacyRetailSource(state, text)
@@ -297,15 +331,28 @@ function PasteInput.Changed(state, text)
     M.ProfileWorkbenchUI.ImportChanged(text)
 end
 
+-- A blur or a command can arrive before OnTextChanged. Check every
+-- incoming draft before it can replace the last complete one.
+function PasteInput.Accept(state, text)
+    if IsSecret(text) then
+        ImportUI.Stop(state)
+        return
+    end
+    if type(text) ~= "string" then text = tostring(text or "") end
+    if #text > MSUF.ProfileIOImportLimits.encodedBytes then
+        ImportUI.Stop(state)
+        state.blob:SetText(M.profileImportString or "")
+        PrintProfileMessage("|cffff0000", "Could not paste the complete profile. The previous text was kept.")
+        return
+    end
+    return text
+end
+
 function PasteInput.TextChanged(state, userInput)
     local input, box = state.pasteInput, state.blob
-    if input then
-        input.sampleCount = 0
-        if input.batch and PasteInput.BeginBatch(input) then return end
-    end
-    local text = box:GetText()
-    if Secret(text) then return end
-    text = text or ""
+    if input and input.paste then return end
+    local text = PasteInput.Accept(state, box:GetText())
+    if not text then return end
     if userInput or (box:HasFocus() and not box._msuf2SkipBlurCommit) then
         local previous = M.profileImportString or ""
         M.profileImportString = text
@@ -314,135 +361,73 @@ function PasteInput.TextChanged(state, userInput)
     PasteInput.Changed(state, text)
 end
 
--- OnChar is synchronous. Only limit layout after the box itself proves that
--- the incoming text replaces the entire draft. Selection edits stay native.
-function PasteInput.Char(input, char)
-    local batch = input.batch
-    if batch then
-        if batch.busy or batch.invalid then return end
-        local n = batch.count + 1
-        if n > batch.limit or Secret(char) then
-            batch.invalid = true
+-- Only the editor knows which bytes it accepted, including line breaks.
+-- Use OnChar as a clock, never as the source of the profile.
+local PASTE_BLOCK = 256
+function PasteInput.Collect(box, paste)
+    local text = box:GetText()
+    if IsSecret(text) or not text or text == "" then
+        paste.native = true
+        return
+    end
+    if not paste.parts then
+        -- The editor has already replaced the selection. Save any text to its right once.
+        local cursor = box:GetCursorPosition()
+        if IsSecret(cursor) or type(cursor) ~= "number" or cursor <= 0 or cursor > #text then
+            paste.native = true
             return
         end
-        batch.chars[n] = char
-        batch.count = n
-        return
+        paste.parts = {}
+        if cursor < #text then
+            paste.suffix = text:sub(cursor + 1)
+            paste.bytes = #paste.suffix
+            text = text:sub(1, cursor)
+        end
     end
-    local n = input.sampleCount + 1
-    if n > SAMPLE_SIZE then return end
-    if Secret(char) then
-        input.sampleCount = SAMPLE_SIZE
-        return
+    paste.bytes = paste.bytes + #text
+    if paste.bytes <= MSUF.ProfileIOImportLimits.encodedBytes then
+        paste.parts[#paste.parts + 1] = text
     end
-    input.sample[n], input.sampleCount = char, n
-    if n ~= SAMPLE_SIZE then return end
-    local box = input.editBox
-    local prefix = box:GetText()
-    if Secret(prefix) or not prefix or #prefix ~= n or prefix ~= table.concat(input.sample) then return end
-    local limit = box:GetMaxLetters()
-    local bytes = box:GetMaxBytes()
-    if limit <= NATIVE_BYTES or bytes > 0 and bytes <= NATIVE_BYTES then return end
-    input.batch = { chars = input.sample, count = n, limit = limit, maxBytes = bytes, parts = {}, first = 1 }
-    input.sample = {}
-    box:SetMaxBytes(NATIVE_BYTES)
-    -- An identical native prefix may not produce OnTextChanged.
-    PasteInput.Queue(input)
+    paste.writing = true
+    box:SetText("")
+    box:SetCursorPosition(0)
+    paste.writing = nil
 end
 
-function PasteInput.RestoreLimit(input)
-    local batch = input.batch
-    if batch.maxBytes then
-        local bytes = batch.maxBytes
-        batch.maxBytes = nil
-        input.editBox:SetMaxBytes(bytes)
+function PasteInput.Finish(input, quiet)
+    local paste = input and input.paste
+    if not paste then return true end
+    if paste.writing then return false end
+    local box, state = input.editBox, input.state
+    local text = box:GetText()
+    local valid = not IsSecret(text) and type(text) == "string" and paste.bytes + #text <= MSUF.ProfileIOImportLimits.encodedBytes
+    paste.writing = true
+    if valid and paste.parts then
+        paste.parts[#paste.parts + 1] = text
+        if paste.suffix then paste.parts[#paste.parts + 1] = paste.suffix end
+        text = table.concat(paste.parts)
+        box:SetText(text)
+        local restored = box:GetText()
+        valid = not IsSecret(restored) and restored == text
+        if valid then box:SetCursorPosition(#text - #(paste.suffix or "")) end
     end
-end
-
-function PasteInput.Lock(input, busy)
-    local state = input.state
-    input.batch.busy = busy
-    state.import:SetEnabled(not busy)
-    state.export:SetEnabled(not busy)
-    state.reviewImport:SetEnabled(not busy and M.profileImportCreateNew ~= true)
-    input.quickToggle:SetEnabled(not busy)
-    input.editBox:SetEnabled(not busy)
-end
-
--- Keep the previous complete draft authoritative through blur, refresh and
--- cancellation. A prefix is never sent to review, import or the shared draft.
-function PasteInput.EndBatch(input, text)
-    local batch, box = input.batch, input.editBox
-    PasteInput.RestoreLimit(input)
-    local draft = M.profileImportString or ""
-    local value = text or draft
-    batch.writing = true
-    box:SetText(value)
-    local actual = box:GetText()
-    if Secret(actual) or actual ~= value then
-        box:SetText(draft)
-        text = nil
-        batch.invalid = true
-    end
-    if batch.busy then PasteInput.Lock(input, false) end
-    input.batch, input.sampleCount = nil, 0
-    if text then
-        M.profileImportString = text
-        PasteInput.Changed(input.state, text)
-    elseif batch.invalid then
+    if not valid then
+        box:SetText(M.profileImportString or "")
+        input.paste = nil
+        input.progress:Hide()
         PrintProfileMessage("|cffff0000", "Could not paste the complete profile. The previous text was kept.")
-    end
-end
-
-function PasteInput.BeginBatch(input)
-    local batch = input.batch
-    if batch.busy or batch.writing then return true end
-    PasteInput.RestoreLimit(input)
-    input.sampleCount = 0
-    local text = input.editBox:GetText()
-    if Secret(text) then
-        batch.invalid = true
-    elseif not batch.invalid and batch.count < NATIVE_BYTES and text == table.concat(batch.chars) then
-        input.batch = nil
         return false
-    elseif not batch.invalid then
-        -- A client which stopped sending OnChar at its byte limit cannot
-        -- distinguish a complete paste from a truncated one. Fail closed.
-        batch.invalid = batch.count <= NATIVE_BYTES or #text > batch.count
-            or text ~= table.concat(batch.chars, "", 1, #text)
     end
-    ImportUI.Stop(input.state)
-    M.ProfileWorkbenchUI.ImportChanged(nil)
-    PasteInput.Lock(input, true)
-    PasteInput.Show(input, 0)
-    input.receiving, input.waitForPaint = true, true
+    input.paste = nil
+    local previous = M.profileImportString or ""
+    M.profileImportString = text
+    if not quiet and (text ~= previous or paste.parts or paste.count > 0) then
+        PasteInput.Receive(input, previous, text, true)
+    elseif not quiet then
+        input.progress:Hide()
+    end
+    PasteInput.Changed(state, text)
     return true
-end
-
-function PasteInput.Assemble(input)
-    local batch = input.batch
-    if batch.invalid then
-        PasteInput.Stop(input)
-        return
-    end
-    local last = min(batch.count, batch.first + BATCH_SIZE - 1)
-    local parts = batch.parts
-    parts[#parts + 1] = table.concat(batch.chars, "", batch.first, last)
-    if last < batch.count then
-        batch.first = last + 1
-        input.progress.bar:SetValue(2 * last / batch.count)
-        PasteInput.Queue(input)
-        return
-    end
-    local text = table.concat(parts)
-    -- Suite bundles use real line breaks. Never reconstruct missing separators.
-    if SuiteImportKind(text) == "full" and not text:find("\n", 1, true) then
-        batch.invalid = true
-        PasteInput.Stop(input)
-        return
-    end
-    PasteInput.EndBatch(input, text)
-    PasteInput.Queue(input)
 end
 
 function PasteInput.Release(input)
@@ -453,11 +438,10 @@ end
 
 function PasteInput.Stop(input)
     if not input then return end
+    PasteInput.Finish(input, true)
     if input.scrollTask then input.scrollTask:Cancel() end
     if input.hideTask then input.hideTask:Cancel() end
     input.scrollTask, input.hideTask, input.armed = nil, nil, nil
-    if input.batch then PasteInput.EndBatch(input) end
-    input.sampleCount = 0
     input.cursorTop, input.cursorHeight, input.receiving, input.waitForPaint = nil, nil, nil, nil
     input.progress:Hide()
     PasteInput.Release(input)
@@ -481,20 +465,17 @@ end
 function PasteInput.Flush(input)
     input.scrollTask = nil
     if not input.host:IsVisible() then PasteInput.Stop(input) return end
-    if input.batch and not input.batch.busy then
-        if not PasteInput.BeginBatch(input) then PasteInput.TextChanged(input.state, true) end
-    end
+    PasteInput.Finish(input)
     if input.waitForPaint then
         input.waitForPaint = nil
         PasteInput.Queue(input)
         return
     end
-    if input.batch then return PasteInput.Assemble(input) end
     PasteInput.ScrollToCursor(input)
     if input.receiving then
+        ShowProfileProgress(input.progress, 100, M.Format("Ready · %d bytes", input.receiving))
         input.receiving = nil
-        input.progress.bar:SetValue(2)
-        input.hideTask = M.MenuRuntime:Schedule(PASTE_FEEDBACK_SECONDS, input.hide, "profile-paste-feedback")
+        input.hideTask = M.MenuRuntime:Schedule(PROGRESS_HOLD, input.hide, "profile-paste-feedback")
         if not input.hideTask then input.progress:Hide() end
     end
     PasteInput.Release(input)
@@ -510,150 +491,82 @@ function PasteInput.Queue(input)
     end
 end
 
--- The client owns the paste. A modifier can arrive a frame before V, while
--- OnTextChanged can arrive only after the entire clipboard has been inserted.
--- Prime just the ring. Do not claim a paste for Ctrl+A or Ctrl+C.
+-- A modifier can precede V by a frame. Ctrl+A and Ctrl+C do not start a paste.
 function PasteInput.Disarm(input)
     if not input.armed then return end
     input.armed = nil
-    input.progress:Hide()
     PasteInput.Release(input)
 end
 
-function PasteInput.Show(input, value)
-    if input.hideTask then input.hideTask:Cancel() end
-    input.hideTask, input.armed = nil, nil
-    local progress = input.progress
-    if not progress.panel:IsShown() then progress.panel:Show() end
-    progress.bar:SetValue(value)
-    progress:Show()
-    PasteInput.active = input
-end
-
 function PasteInput.KeyDown(input, key)
-    if input.receiving or not input.host:IsVisible() then return end
-    if key == "LCTRL" or key == "RCTRL" or key == "LMETA" or key == "RMETA" then
-        if input.progress:IsShown() then return end
+    PasteInput.Finish(input)
+    if not input.host:IsVisible() then return end
+    local paste = (key == "V" and (input.armed or IsControlKeyDown())) or (key == "INSERT" and IsShiftKeyDown())
+    if paste then
+        ImportUI.Stop(input.state)
+        PasteInput.Stop(input)
+        input.paste = { count = 0, bytes = 0 }
+        ShowProfileProgress(input.progress, 0, M.Tr("Updating profile string..."))
+        PasteInput.Queue(input)
+    elseif key == "LCTRL" or key == "RCTRL" or key == "LMETA" or key == "RMETA" then
         input.armed = true
         PasteInput.active = input
-        input.progress.panel:Hide()
-        input.progress:Show()
-    elseif (key == "V" and (input.armed or IsControlKeyDown())) or (key == "INSERT" and IsShiftKeyDown()) then
-        PasteInput.Show(input, 0)
-        -- Covers an empty clipboard, unchanged contents or a rejected paste.
-        input.hideTask = M.MenuRuntime:Schedule(PASTE_FEEDBACK_SECONDS, input.hide, "profile-paste-feedback")
-        if not input.hideTask then input.hide() end
     else
         PasteInput.Disarm(input)
     end
 end
 
-function PasteInput.Receive(input, previous, text)
-    local delta = math.abs(#text - #previous)
-    -- Bulk insertion can arrive without a key event. A single UTF-8 letter
-    -- can change the byte length by up to four.
-    if #text < 32 or (delta > 0 and delta <= 4) or not input or not input.host:IsVisible() then return end
-    input.receiving, input.waitForPaint = true, true
-    PasteInput.Show(input, 1)
-    PasteInput.Queue(input)
-end
-
-function PasteInput.ShowQuickStatus(input, text)
-    if not input or not input.quick then return end
-    local bytes = #text
-    if bytes == input.quickBytes then return end
-    input.quickBytes = bytes
-    local label = bytes > 0 and M.Format("%d bytes ready. Click here to replace the string.", bytes)
-        or M.Tr("Click here, then press Ctrl+V to paste a profile string.")
-    T.SetTranslatedText(input.quickLabel, label)
-end
-
-function PasteInput.FocusQuick(input)
-    local editBox = input.editBox
-    editBox:SetFocus()
-    if not editBox:HasFocus() then
-        if MSUF.Util.InCombat() then return end
-        PasteInput.SetQuick(input, false)
-        editBox:SetFocus()
-    end
-    if editBox:HasFocus() and editBox:GetText() ~= "" then editBox:HighlightText() end
-end
-
-function PasteInput.SetQuick(input, quick)
-    PasteInput.Stop(input)
-    local editBox, scroll, host = input.editBox, input.scroll, input.host
-    if editBox:HasFocus() then editBox:ClearFocus() end
-    input.quick = quick
-    if quick then
-        if not input.blank then
-            input.blank = CreateFrame("Frame", nil, scroll)
-            input.blank:SetSize(1, 1)
-            input.blank:SetPoint("TOPLEFT", scroll, "TOPLEFT")
-            input.quickLabel = T.Font(host, "GameFontHighlightSmall", "", T.colors.text)
-            input.quickLabel:SetPoint("LEFT", host, "LEFT", 16, 0)
-            input.quickLabel:SetPoint("RIGHT", host, "RIGHT", -16, 0)
-            input.quickLabel:SetJustifyH("CENTER")
-            input.quickLabel:SetWordWrap(true)
+function PasteInput.Receive(input, previous, text, gesture)
+    if not input or not input.host:IsVisible() then return end
+    if not gesture then
+        -- A single UTF-8 letter can change the byte length by up to four.
+        local delta = math.abs(#text - #previous)
+        if #text < 32 or (delta > 0 and delta <= 4) then
+            if input.receiving or input.hideTask then PasteInput.Stop(input) end
+            return
         end
-        -- Keep the same native multiline buffer and its input settings. Only
-        -- the presentation and scroll ownership change before Ctrl+V.
-        input.alpha, input.mouseEnabled = editBox:GetAlpha(), editBox:IsMouseEnabled()
-        input.wheelEnabled = editBox:GetScript("OnMouseWheel") ~= nil
-        scroll:Hide()
-        scroll:SetScrollChild(input.blank)
-        editBox:SetParent(host)
-        editBox:ClearAllPoints()
-        -- Native EditBox selection can still draw at zero alpha.
-        editBox:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 32, -32)
-        editBox:SetAlpha(0)
-        editBox:EnableMouse(false)
-        editBox:EnableMouseWheel(false)
-        host:EnableMouse(true)
-        input.quickBytes = nil
-        PasteInput.ShowQuickStatus(input, editBox:GetText() or "")
-        input.quickLabel:Show()
-    else
-        host:EnableMouse(false)
-        input.quickLabel:Hide()
-        editBox:SetParent(scroll)
-        editBox:ClearAllPoints()
-        editBox:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
-        scroll:SetScrollChild(editBox)
-        editBox:SetAlpha(input.alpha)
-        editBox:EnableMouse(input.mouseEnabled)
-        editBox:EnableMouseWheel(input.wheelEnabled)
-        scroll:Show()
     end
-    input.quickToggle:SetChecked(quick)
+    if input.hideTask then input.hideTask:Cancel() end
+    input.hideTask, input.armed = nil, nil
+    -- WoW reports no clipboard length. Count the accepted draft and the viewport update.
+    input.receiving, input.waitForPaint = #text, true
+    ShowProfileProgress(input.progress, 50, M.Tr("Updating profile string..."))
+    PasteInput.Queue(input)
 end
 
 function PasteInput.Attach(editBox, scroll, host)
     local progress = CreateProfileProgress(host)
-    progress:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 8, 6)
-    progress:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -26, 6)
-    progress:SetFrameLevel(scroll:GetFrameLevel() + 3)
-    progress.bar:SetMinMaxValues(0, 2)
-    T.SetTranslatedText(progress.label, M.Tr("Updating profile string..."))
-    local input = { host = host, scroll = scroll, progress = progress, editBox = editBox, sample = {}, sampleCount = 0 }
+    progress:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -6)
+    progress:SetPoint("TOPRIGHT", host, "BOTTOMRIGHT", 0, -6)
+    local input = { host = host, scroll = scroll, progress = progress, editBox = editBox }
     input.flush = function() PasteInput.Flush(input) end
     input.hide = function()
         input.hideTask = nil
         progress:Hide()
         PasteInput.Release(input)
     end
-    editBox:SetScript("OnChar", function(_, char) PasteInput.Char(input, char) end)
-    local function Disarm() PasteInput.Disarm(input) end
+    editBox:SetScript("OnChar", function(self)
+        local paste = input.paste
+        if not paste or paste.writing or paste.native then return end
+        paste.count = paste.count + 1
+        if paste.count == PASTE_BLOCK then
+            paste.count = 0
+            PasteInput.Collect(self, paste)
+        end
+    end)
+    local function Disarm()
+        PasteInput.Finish(input)
+        PasteInput.Disarm(input)
+    end
     editBox:HookScript("OnKeyDown", function(_, key) PasteInput.KeyDown(input, key) end)
     editBox:HookScript("OnKeyUp", Disarm)
     editBox:HookScript("OnEditFocusLost", Disarm)
+    editBox:HookScript("OnMouseDown", Disarm)
     host:HookScript("OnHide", function() PasteInput.Stop(input) end)
-    host:SetScript("OnMouseDown", function(_, button)
-        if input.quick and button == "LeftButton" then PasteInput.FocusQuick(input) end
-    end)
     editBox:SetScript("OnCursorChanged", function(_, _, cursorY, _, cursorH)
-        if input.quick or (input.batch and not input.batch.writing) or (not input.scrollTask and not host:IsVisible()) then return end
+        if not input.scrollTask and not host:IsVisible() then return end
         input.cursorTop, input.cursorHeight = -(tonumber(cursorY) or 0), tonumber(cursorH) or 0
-        if not input.scrollTask then PasteInput.Queue(input) end
+        if not input.paste and not input.scrollTask then PasteInput.Queue(input) end
     end)
     return input
 end
@@ -833,8 +746,16 @@ function ProfilesPage.Prepare(ctx)
             or false
     end
     local function ExportProfileString()
-        if PasteInput.Busy(state) or ImportUI.pending or BlockCombatAction() then return false end
-        local kind = ExportKind()
+        if ImportUI.pending or BlockCombatAction() then return false end
+        if not PasteInput.Finish(state.pasteInput) then return false end
+        local available, skin = ExportAvailability()
+        local kind = ExportKind(available, skin)
+        -- Never substitute a different payload while the picker still promises the previous one.
+        if state.suiteReady ~= available or (state.skinReady ~= skin and state.exportKind:GetValue() ~= kind) then
+            M.RequestRefresh(ctx, "profiles-export-kind")
+            PrintProfileMessage("|cffff0000", "Export options changed. Check your selection and export again.")
+            return false
+        end
         local suiteKind = kind == "suite_all" or kind:match("^suite_module:") ~= nil
         local selected = M.profileExportUnits or { player = true }
         if kind == "unitselection" then
@@ -849,22 +770,22 @@ function ProfilesPage.Prepare(ctx)
         if suiteKind then value, reason = SuiteExport(kind)
         else value = MSUF.Require("MSUF_ExportSelectionToString", FILE)(kind, selected) end
         if type(value) ~= "string" then
-            if reason then PrintProfileMessage("|cffff0000", "Export failed: %s", tostring(reason)) end
-            if M.ShowStatusFeedback then M.ShowStatusFeedback("Export failed", "danger", 1.8) end
+            if reason then PrintProfileMessage("|cffff0000", "Export failed: %s", Tr(tostring(reason)))
+            elseif M.ShowStatusFeedback then M.ShowStatusFeedback("Export failed", "danger", 1.8) end
             return false
         end
+        if not PasteInput.Accept(state, value) then return false end
         PasteInput.Stop(state.pasteInput)
         M.profileImportString = value
         local blob = state.blob
         if blob then
             if blob:GetText() ~= value then blob:SetText(value) end
-            local input = state.pasteInput
-            if input and input.quick then PasteInput.SetQuick(input, false) end
             blob:SetFocus()
             blob:HighlightText()
         end
         if M.ShowStatusFeedback then
-            M.ShowStatusFeedback("Profile string ready - press Ctrl+C", "info", 1.8)
+            local label = state.exportKind:TextFor(kind)
+            M.ShowStatusFeedback(M.Format("%s ready - press Ctrl+C", label), "info", 2.5, true)
         end
         return true
     end
@@ -1083,8 +1004,13 @@ local function BuildNewCharacterDefaults(state)
         max(180, newCharCardW - 40), T.colors.muted } })
     if newCharHelp and newCharHelp.SetWordWrap then newCharHelp:SetWordWrap(true) end
 end
--- The active-profile picker. Switching is blocked in combat: the picker then snaps back to
--- the loaded profile before anything else runs.
+-- Creating a profile can succeed even when activating it is refused.
+local function SwitchFromMenu(name)
+    MSUF.Require("MSUF_SwitchProfile", FILE)(name)
+    if MSUF_ActiveProfile ~= name then return false end
+    ClearProfileHistory()
+    return true
+end
 local function BuildProfilePicker(state)
     local ctx = state.ctx
     local fieldW = max(180, state.currentCardW - 40)
@@ -1102,15 +1028,13 @@ local function BuildProfilePicker(state)
             return
         end
         local wanted = value and value ~= "" and value ~= MSUF_ActiveProfile and value or nil
-        if wanted then
-            M.ProfileWorkbenchUI.ImportChanged()
-            MSUF.Require("MSUF_SwitchProfile", FILE)(wanted)
-            if MSUF_ActiveProfile == wanted then ClearProfileHistory() end
+        if wanted then M.ProfileWorkbenchUI.ImportChanged() end
+        local switched = wanted and SwitchFromMenu(wanted)
+        if switched then
+            M.RequestGeneralDomains("MSUF2_PROFILE_SWITCH", { preview = true, applyAll = false, notify = false, history = false })
         end
-        M.RequestGeneralDomains("MSUF2_PROFILE_SWITCH", { preview = true, applyAll = false, notify = false })
         RefreshAfterProfileChange(ctx)
-        -- The active profile is the switch's completion receipt.
-        if wanted and MSUF_ActiveProfile == wanted then ShowProfileSwitchReloadPrompt(wanted) end
+        if switched then ShowProfileSwitchReloadPrompt(wanted) end
     end)
     M.TrackRefresh(ctx, function()
         profileDrop:SetValues(ProfileValues(false))
@@ -1154,10 +1078,7 @@ local function BuildCreateRow(state)
         local name = TypedName()
         if not name then return end
         local created = MSUF.Require("MSUF_CreateProfile", FILE)(name)
-        if created == true then
-            MSUF.Require("MSUF_SwitchProfile", FILE)(name)
-            ClearProfileHistory()
-        end
+        if created == true then SwitchFromMenu(name) end
         M.profileCreateCopyName = ""
         nameInput:SetText("")
         RefreshAfterProfileChange(ctx)
@@ -1167,10 +1088,7 @@ local function BuildCreateRow(state)
         local name = TypedName()
         if not name then return end
         local copied = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
-        if copied then
-            MSUF.Require("MSUF_SwitchProfile", FILE)(name)
-            ClearProfileHistory()
-        end
+        if copied then SwitchFromMenu(name) end
         M.profileCreateCopyName = ""
         nameInput:SetText("")
         RefreshAfterProfileChange(ctx)
@@ -1418,8 +1336,9 @@ function ProfilesPage.ImportExport(state, io)
         stringCardX, stringCardY, stringCardW, stringCardH = ioInset, -42, ioInnerW, 384
         actionsCardX, actionsCardY, actionsCardW, actionsCardH = ioInset, -444, ioInnerW, 398
     end
+    state.suiteReady, state.skinReady = ExportAvailability()
     local stringCard = AP.Row(nil, io, { "card", "advancedprofiles.stringCard.22", nil, { "Profile string",
-        "Paste the full profile string here, or use Export to create a string to copy.",
+        ExportHelp(state.suiteReady),
         stringCardX, stringCardY, stringCardW, stringCardH } })
     local actionsCard = AP.Row(nil, io, { "card", "advancedprofiles.actionsCard.23", nil, { "Export and import",
         "Choose where to import a profile, or export one to share or save.",
@@ -1427,12 +1346,22 @@ function ProfilesPage.ImportExport(state, io)
     local ioButtonW = max(140, min(240, floor((actionsCardW - 40 - buttonGap) / 2)))
     local exportKindW = min(280, max(180, stringCardW - 40))
     local exportKind = AP.Row(nil, stringCard, { "dropdown", "advancedprofiles.exportKind.24", nil,
-        { "Export kind", ProfileExportValues(), exportKindW, { searchable = true } },
+        { "Export kind", ProfileExportValues(state.suiteReady, state.skinReady), exportKindW, { searchable = true } },
         bind = function(exportKind)
         BindProfileControl(ctx, exportKind, "dropdown", "Export kind",
-            ExportKind,
+            function()
+                local available, skin = ExportAvailability()
+                if state.suiteReady ~= available or state.skinReady ~= skin then
+                    state.suiteReady, state.skinReady = available, skin
+                    local help = ExportHelp(available)
+                    stringCard.subtitle:SetText(help)
+                    AddProfileTooltip(stringCard.subtitle._msuf2HelpTarget, "Profile string", help)
+                    exportKind:SetValues(ProfileExportValues(available, skin))
+                end
+                return ExportKind(available, skin)
+            end,
             function(v)
-                SetExportKind(ctx, v or "all")
+                SetExportKind(ctx, v or "suite_all")
                 if v == "unitselection" and state.unitSelectionSection and W.FocusCollapsibleSection then
                     W.FocusCollapsibleSection(state.unitSelectionSection)
                 end
@@ -1440,19 +1369,34 @@ function ProfilesPage.ImportExport(state, io)
             ProfilesMeta("export.kind", "ephemeral"))
     end })
     local blob = AP.Row(nil, stringCard, { "textinput", "advancedprofiles.blob.25", nil, { "Profile string", max(220, stringCardW - 40) }, bind = function(blob)
+        -- Allow one extra letter so a too-large paste remains distinguishable from a valid maximum-size profile.
+        blob:SetMaxLetters(MSUF.ProfileIOImportLimits.encodedBytes + 1)
         blob._msuf2CommitOnBlur = false
         blob._msuf2RefreshTextOnChange = true
         BindProfileControl(ctx, blob, "textinput", "Profile string",
             function() return M.profileImportString or "" end,
-            function(value) M.profileImportString = tostring(value or "") end,
+            function(value)
+                if state.pasteInput and state.pasteInput.paste then return end
+                local text = PasteInput.Accept(state, value)
+                if text then M.profileImportString = text end
+            end,
             ProfilesMeta("import_export.buffer", "ephemeral", { anchor = blob._msuf2Title }), nil, false)
     end })
     state.observedText = blob:GetText() or ""
     blob:HookScript("OnTextChanged", function(_, userInput) PasteInput.TextChanged(state, userInput) end)
     blob:HookScript("OnEditFocusLost", function(self)
-        if not PasteInput.Busy(state) then M.profileImportString = self:GetText() or "" end
+        if not PasteInput.Finish(state.pasteInput) then return end
+        local text = PasteInput.Accept(state, self:GetText())
+        if text then M.profileImportString = text end
     end)
-    blob:HookScript("OnEscapePressed", function() PasteInput.Stop(state.pasteInput) end)
+    -- Escape restores the pre-edit draft. Never read that draft as the last paste block.
+    local escape = blob:GetScript("OnEscapePressed")
+    blob:SetScript("OnEscapePressed", function(self, ...)
+        local input, original = state.pasteInput, self._msuf2EditStartText
+        if input and not IsSecret(original) and original ~= nil then input.paste = nil end
+        PasteInput.Stop(input)
+        return escape(self, ...)
+    end)
     local export = ProfileButton(actionsCard, "Export", function()
         return ExportProfileString()
     end, nil, "export.generate", false, nil, nil, nil, ioButtonW)
@@ -1469,7 +1413,8 @@ function ProfilesPage.ImportExport(state, io)
             historyMode = "none",
             confirmRequired = true,
             customSetReason = "Runs a profile command with its own validation, history and refresh lifecycle.", set = function(value)
-                if PasteInput.Busy(state) or ImportUI.pending or BlockCombatAction() then return false end
+                if ImportUI.pending or BlockCombatAction() then return false end
+                if not PasteInput.Finish(state.pasteInput) then return false end
                 local payload, newName
                 if type(value) == "table" then
                     payload, newName = Trim(value.payload), Trim(value.profileName)
@@ -1477,6 +1422,7 @@ function ProfilesPage.ImportExport(state, io)
                     payload = Trim(value)
                 end
                 if payload ~= "" then
+                    if not PasteInput.Accept(state, payload) then return false end
                     M.profileImportString = payload
                     blob:SetText(payload)
                 end
@@ -1503,10 +1449,8 @@ function ProfilesPage.ImportExport(state, io)
         bind = AP.NativeInput })
     RegisterControl(importProfileName, ProfilesMeta("import.new_profile_name", "ephemeral"), "New profile name", "textinput")
     importProfileName._msuf2CommitOnBlur = false
-    M.TrackRefresh(ctx, function()
-        if importProfileName:HasFocus() then return end
-        importProfileName:SetText(tostring(M.profileImportNewName or ""))
-    end)
+    -- The field owns its draft until import succeeds. A picker refresh must not restore the last submitted name.
+    importProfileName:SetText(M.profileImportNewName or "")
     state.stringCard, state.actionsCard = stringCard, actionsCard
     state.stringCardW, state.actionsCardW, state.ioButtonW = stringCardW, actionsCardW, ioButtonW
     state.exportKind, state.exportKindW, state.blob = exportKind, exportKindW, blob
@@ -1522,7 +1466,7 @@ local IMPORT_PHASE_TEXT = {
     apply = "Applying profile... (%.1f s)",
 }
 
-local function FinishImport(state, name, suiteKind, ok, reason, stage)
+local function FinishImport(state, name, suiteKind, ok, reason, stage, job)
     local ctx = state.ctx
     if ok ~= true then
         if suiteKind then
@@ -1549,6 +1493,7 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage)
     RefreshAfterProfileChange(ctx)
     if name then
         M.profileImportNewName = ""
+        state.importProfileName:ClearFocus()
         state.importProfileName:SetText("")
     end
     M.ResumeUnitFrameSetupAfterImport()
@@ -1556,6 +1501,10 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage)
         ShowImportReloadPrompt(name)
     elseif not suiteKind then
         ShowImportReloadPrompt()
+    else
+        local module = job and (job.kind == "skin" and "Skinning" or job.id and MSUF.SuiteLink.ModuleTitle(job.id))
+        if module then PrintProfileMessage(nil, "Imported %s settings into the active profile.", Tr(module))
+        else PrintProfileMessage(nil, "Suite module imported into the active profile.") end
     end
     return true
 end
@@ -1570,15 +1519,33 @@ local function ImportSynchronously(state, text, name, suiteKind, suite, legacyRe
     return FinishImport(state, name, suiteKind, ok, reason, stage)
 end
 
-function ImportUI.SetBusy(state, busy)
+function ImportUI.ClearResult()
+    local state = ImportUI.result
+    if not state then return end
+    state.resultTask:Cancel()
+    state.resultTask, ImportUI.result = nil, nil
+    state.importProgress:Hide()
+    state.importModeHelp:Show()
+end
+
+function ImportUI.SetBusy(state, busy, success)
     state.import:SetEnabled(not busy)
     if state.legacyRetail then state.legacyRetail:SetEnabled(not busy and state.legacyRetailEnabled ~= false) end
     state.reviewImport:SetEnabled(not busy and M.profileImportCreateNew ~= true)
+    if success and state.actionsCard:IsVisible() then
+        state.resultTask = M.MenuRuntime:Schedule(PROGRESS_HOLD, ImportUI.ClearResult, "profile-import-feedback")
+        if state.resultTask then
+            ImportUI.result = state
+            ShowProfileProgress(state.importProgress, 100, M.Tr("Profile imported."))
+            return
+        end
+    end
     state.importModeHelp:SetShown(not busy)
     state.importProgress:SetShown(busy)
 end
 
 function ImportUI.Stop(state)
+    if not state or ImportUI.result == state then ImportUI.ClearResult() end
     local pending = ImportUI.pending
     if not pending or (state and pending.state ~= state) then return end
     if pending.running then
@@ -1587,10 +1554,11 @@ function ImportUI.Stop(state)
     end
     ImportUI.pending = nil
     if pending.task then pending.task:Cancel() end
-    ImportUI.SetBusy(pending.state, false)
+    ImportUI.SetBusy(pending.state, false, pending.done and pending.ok == true and not pending.interrupted)
 end
 
 function ImportUI.InputChanged(state, text)
+    if ImportUI.result == state then ImportUI.ClearResult() end
     local pending = ImportUI.pending
     if pending and pending.state == state and pending.text ~= text then ImportUI.Stop(state) end
 end
@@ -1600,9 +1568,9 @@ function ImportUI.Paint(pending)
     local progress = pending.state.importProgress
     local completed, total = job and job.completed or 0, job and job.total or 1
     local key = job and IMPORT_PHASE_TEXT[job.phase] or IMPORT_PHASE_TEXT.decode
-    progress.bar:SetMinMaxValues(0, total)
-    progress.bar:SetValue(completed)
-    T.SetTranslatedText(progress.label, M.Format(key, max(0, GetTime() - pending.started)))
+    -- Only a successful final apply can publish 100%.
+    local percent = min(99, floor(100 * completed / total))
+    ShowProfileProgress(progress, percent, M.Format(key, max(0, GetTime() - pending.started)))
 end
 
 function ImportUI.Advance(pending)
@@ -1626,6 +1594,11 @@ local function StepTurn(_, _, pending)
     pending.stepped = true
 end
 
+local function ImportNameChanged(pending)
+    local name = pending.state.importProfileName:GetText()
+    return IsSecret(name) or pending.name ~= Trim(name)
+end
+
 function ImportUI.Tick()
     local pending = ImportUI.pending
     if not pending then return end
@@ -1635,6 +1608,14 @@ function ImportUI.Tick()
         ImportUI.Stop(pending.state)
         return
     end
+    -- A paste can precede its notification, and Escape can restore a different name without user input.
+    if pending.job and pending.job.phase == "apply" then
+        local text = pending.state.blob:GetText()
+        if IsSecret(text) or text ~= pending.text or (pending.name and ImportNameChanged(pending)) then
+            ImportUI.Stop(pending.state)
+            return
+        end
+    end
     pending.running, pending.stepped = true, false
     -- The step runs in a turn of its own: a raise goes to the error handler with its own file:line, and the import stops
     -- here with nothing queued again.
@@ -1643,7 +1624,7 @@ function ImportUI.Tick()
     if not pending.stepped then return end
     if pending.done then
         ImportUI.Stop(pending.state)
-        FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage)
+        FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage, pending.job)
     elseif pending.interrupted then
         ImportUI.Stop(pending.state)
     else
@@ -1683,9 +1664,12 @@ local function ImportTargetName(state, rawName)
 end
 
 function ImportUI.Execute(state, rawName, synchronous)
-    if PasteInput.Busy(state) or ImportUI.pending or BlockCombatAction() then return false end
-    local text = state.blob:GetText()
-    if not text or text == "" then
+    if ImportUI.pending or BlockCombatAction() then return false end
+    if not PasteInput.Finish(state.pasteInput) then return false end
+    local text = PasteInput.Accept(state, state.blob:GetText())
+    if not text then return false end
+    ImportUI.ClearResult()
+    if text == "" then
         PrintProfileMessage("|cffff0000", "Import failed (empty string).")
         return false
     end
@@ -1759,7 +1743,7 @@ local function TrackImportMode(state, importModeHelp)
     M.TrackRefresh(state.ctx, function()
         local createNew = M.profileImportCreateNew == true
         importCreateNew:SetChecked(createNew)
-        state.reviewImport:SetEnabled(not createNew and not ImportUI.pending and not PasteInput.Busy(state))
+        state.reviewImport:SetEnabled(not createNew and not ImportUI.pending)
         if import.SetText then import:SetText(createNew and "Import new profile" or "Import to current profile") end
         if T.ApplyButtonRole then T.ApplyButtonRole(import, createNew and "success" or "danger") end
         W.SetControlShown(importProfileName, createNew)
@@ -1774,8 +1758,8 @@ end
 -- The closed header's badges and the import review follow the export kind and the import mode without the body.
 local function TrackImportBadges(state, io)
     local EXPORT_KIND_LABELS = {
-        all = SuiteExportAvailable() and "MSUF only" or "Full profile",
         suite_all = "MSUF + Suite",
+        ["suite_module:skin"] = "Skinning",
         unitframe = "Unit frames",
         unitselection = "Selected unit frames",
         castbar = "Castbars",
@@ -1787,8 +1771,10 @@ local function TrackImportBadges(state, io)
         local createNew = M.profileImportCreateNew == true
         M.ProfileWorkbenchUI.ImportChanged(M.profileImportString)
         if W.SetCollapsibleBadges then
-            local exportKindValue = ExportKind()
+            local available, skin = ExportAvailability()
+            local exportKindValue = ExportKind(available, skin)
             local exportLabel = EXPORT_KIND_LABELS[exportKindValue]
+            if exportKindValue == "all" and available then exportLabel = "MSUF only" end
             if not exportLabel and exportKindValue:match("^suite_module:") then
                 exportLabel = MSUF.SuiteLink.ModuleTitle(exportKindValue:sub(14))
             end
@@ -1804,26 +1790,6 @@ local function TrackImportBadges(state, io)
         M.TrackRefresh(state.ctx, RefreshImportBadges)
     end
 end
-local function BuildQuickModeToggle(state)
-    local input = state.pasteInput
-    local meta = ProfilesMeta("import_export.quick_mode", "ephemeral")
-    local toggle = AP.Row(nil, state.stringCard, { "switch", meta.controlId, nil,
-        { "Quick Mode", 20, state.ioWide and -394 or -336, max(160, state.stringCardW - 40) }, bind = AP.NativeInput })
-    RegisterControl(toggle, meta, "Quick Mode", "toggle")
-    state.AddProfileTooltip(toggle, "Quick Mode",
-        "Hides the profile text and pauses scrolling while you paste. Turn it off to edit the full string.")
-    input.quickToggle = toggle
-    toggle:SetChecked(false)
-    toggle:SetScript("OnClick", function(self)
-        if PasteInput.Busy(state) or ImportUI.pending or BlockCombatAction() then
-            self:SetChecked(input.quick == true)
-            return
-        end
-        PasteInput.SetQuick(input, not input.quick)
-        if input.quick then PasteInput.FocusQuick(input) end
-    end)
-end
-
 function ProfilesPage.ImportActions(state)
     local ctx, ioWide, stringCard, actionsCard = state.ctx, state.ioWide, state.stringCard, state.actionsCard
     local stringCardW, actionsCardW, ioButtonW = state.stringCardW, state.actionsCardW, state.ioButtonW
@@ -1833,16 +1799,16 @@ function ProfilesPage.ImportActions(state)
     local ProfileButton, PlaceActionRow = state.ProfileButton, state.PlaceActionRow
     import:SetScript("OnClick", function() return ImportUI.Execute(state) end)
     importProfileName:SetOnValueCommitted(function(value)
-        if PasteInput.Busy(state) or ImportUI.pending then return end
+        if ImportUI.pending then return end
         M.profileImportNewName = Trim(value or "")
         if M.profileImportCreateNew == true then ImportUI.Execute(state, value) end
     end)
-    importProfileName:HookScript("OnTextChanged", function(self, userInput)
+    importProfileName:HookScript("OnTextChanged", function(_, userInput)
         local pending = ImportUI.pending
-        if userInput and pending and pending.state == state and pending.name ~= Trim(self:GetText()) then ImportUI.Stop(state) end
+        if userInput and pending and pending.state == state and ImportNameChanged(pending) then ImportUI.Stop(state) end
     end)
     importCreateNew:SetScript("OnClick", function(self)
-        if PasteInput.Busy(state) or ImportUI.pending or BlockCombatAction() then
+        if ImportUI.pending or BlockCombatAction() then
             self:SetChecked(M.profileImportCreateNew == true)
             return
         end
@@ -1867,12 +1833,12 @@ function ProfilesPage.ImportActions(state)
     local fieldHeight = ioWide and 220 or 162
     state.pasteInput = WrapMultilineProfileInput(blob, stringCard, 20, -166, blobW, fieldHeight)
     state.pasteInput.state = state
-    BuildQuickModeToggle(state)
     PlaceActionRow(actionsCard, 20, import, export, -82)
     MoveWidget(wago, actionsCard, 20, -126, ioButtonW)
     local review = ProfileButton(actionsCard, "Review changes", function()
-        if not PasteInput.Busy(state) and not ImportUI.pending then
-            M.ProfileWorkbenchUI.ReviewImport(blob:GetText(), state.legacyRetailSource)
+        if not ImportUI.pending and PasteInput.Finish(state.pasteInput) then
+            local text = PasteInput.Accept(state, blob:GetText())
+            if text then M.ProfileWorkbenchUI.ReviewImport(text, state.legacyRetailSource) end
         end
     end, nil, "import.review", false, nil, nil, nil, ioButtonW)
     state.reviewImport = review

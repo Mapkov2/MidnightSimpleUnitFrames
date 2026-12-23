@@ -19,10 +19,9 @@ local ExportPublic = MSUF.ExportPublic
 --- C_EncodingUtil.DecompressString nor LibDeflate takes an output limit, so
 --- decodedBytes can only reject a result that was already built, and deflate
 --- expands up to 1032:1: an 8 MiB stream could inflate to about 8 GiB first.
---- 192 KiB bounds one inflate at about 198 MiB. A full profile export is about
---- 37 KB of deflate (the factory profile strings), and the menu's profile box
---- holds 200,000 characters (W.TextInput), at most 150,000 base64 bytes, so
---- every string a player can paste still fits.
+--- 192 KiB bounds one inflate at about 198 MiB. The menu accepts larger
+--- encoded strings (including multi-part Suite bundles). Each compressed
+--- Core payload still has to satisfy this separate limit.
 local MSUF_PROFILE_IMPORT_LIMITS = {
     encodedBytes = 8 * 1024 * 1024,
     compressedBytes = 192 * 1024,

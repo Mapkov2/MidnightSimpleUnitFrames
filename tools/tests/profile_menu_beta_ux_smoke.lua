@@ -4,6 +4,17 @@ local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocMetadata = true,
     beforeCore = MenuWorld.InstallNativeUnitInputs })
 local M, core = mw.M, mw.core
+local withSuite = flavor == "Mainline" or flavor == "Forever"
+local originalProfiles, originalModules = core.SuiteLink.Profiles, core.SuiteLink.ProfileModules
+local suite = {
+    Available = function() return true end,
+    Export = function() return "MSUFS2:frames\nmodules" end,
+    ExportModule = function(id) return "MSUFM2:" .. id end,
+}
+if withSuite then
+    core.SuiteLink.Profiles = function() return suite end
+    core.SuiteLink.ProfileModules = function() return { { id = "nameplates", title = "Nameplates" } } end
+end
 assert(mw:Select("profiles") ~= false)
 
 local function Drain()
@@ -68,10 +79,91 @@ assert(ioEntry.open and exports == 0 and M.profileImportString == before, "short
 core.PublicGlobals.MSUF_ExportSelectionToString = export
 
 local box = Control("import.export.buffer")
+local picker = Control("export.kind")
+local full = withSuite and "suite_all" or "all"
+assert(picker:GetValue() == full, flavor .. ": default export omits the active Suite or requires an absent one")
+assert(M.Search.RouteForTarget("profiles", "full profile").state.profileExportKind == "suite_all",
+    "full-profile search forces the Core-only choice")
+do
+    local help = "MSUF + Suite includes Nameplates and other Suite modules."
+    local plain = M.Search.RouteForTarget("profiles", "Nameplates", help)
+    assert(not plain or not plain.state.profileExportKind, "help text changed the export selection")
+    for _, query in ipairs({ "export nameplates", "Suite module: Nameplates", "Namensplaketten exportieren" }) do
+        local route = M.Search.RouteForTarget("profiles", query, help)
+        if withSuite then
+            assert(route and route.state.profileExportKind == "suite_module:nameplates"
+                and route.accordion["profiles:profiles_io"], "wrong export scope for " .. query)
+        else
+            assert(not route or not route.state.profileExportKind, "search selected unavailable Nameplates")
+        end
+    end
+end
+if withSuite then
+    assert(picker:TextFor("suite_all") == "MSUF + Suite" and picker:TextFor("all") == "MSUF only")
+    assert(picker.values[1].value == "suite_all" and picker.values[2].value == "all")
+    assert(Find(entry.wrapper, "MSUF + Suite includes Nameplates and other Suite modules."))
+    local status, message = M.ShowStatusFeedback
+    M.ShowStatusFeedback = function(text) message = text end
+    local function Generate(expected, label)
+        assert(Control("export.generate"):Click() and box:GetText() == expected, "wrong export payload for " .. label)
+        assert(message and message:find(label, 1, true), "copy feedback omitted " .. label)
+    end
+    Generate("MSUFS2:frames\nmodules", "MSUF + Suite")
+    local function Oversize(method, reason)
+        local original, previous = suite[method], box:GetText()
+        suite[method] = function() return nil, reason end
+        assert(not Control("export.generate"):Click() and box:GetText() == previous, "failed export changed the draft")
+        assert(message:find(reason, 1, true), "export failure hid the size refusal")
+        suite[method] = original
+    end
+    Oversize("Export", "Suite profile is too large")
+    picker._msuf2OnValueChanged("all")
+    Drain()
+    assert(box:GetText() == "MSUFS2:frames\nmodules", "changing export kind overwrote the current text")
+    core.PublicGlobals.MSUF_ExportSelectionToString = function(kind) assert(kind == "all") return "MSUF3:frames" end
+    Generate("MSUF3:frames", "MSUF only")
+    picker._msuf2OnValueChanged("suite_module:nameplates")
+    Drain()
+    Generate("MSUFM2:nameplates", "Nameplates")
+    Oversize("ExportModule", "Suite module profile is too large")
+    suite.BeginImport = function(text)
+        assert(text == "MSUFM2:nameplates")
+        return { phase = "apply", completed = 0, total = 1, id = "nameplates", Step = function() return true, true end }
+    end
+    assert(Control("import.execute"):Click())
+    Drain()
+    assert(message == "Imported Nameplates settings into the active profile.", "module import did not identify what was applied")
+    picker._msuf2OnValueChanged("suite_all")
+    Drain()
+    local function ChangeAvailability(available, expected)
+        local beforeChange = box:GetText()
+        suite.Available = function() return available end
+        assert(not Control("export.generate"):Click() and box:GetText() == beforeChange,
+            "export silently switched scope before the picker refreshed")
+        Drain()
+        assert(picker:GetValue() == expected and picker:TextFor(expected), "picker did not follow Suite availability")
+        assert((Find(entry.wrapper, "MSUF + Suite includes Nameplates and other Suite modules.") ~= nil) == available,
+            "stale Suite help")
+    end
+    ChangeAvailability(false, "all")
+    Generate("MSUF3:frames", "Full profile")
+    ChangeAvailability(true, "suite_all")
+    Generate("MSUFS2:frames\nmodules", "MSUF + Suite")
+    picker._msuf2OnValueChanged("all")
+    Drain()
+    ChangeAvailability(false, "all")
+    Generate("MSUF3:frames", "Full profile")
+    ChangeAvailability(true, "all")
+    Generate("MSUF3:frames", "MSUF only")
+    M.ShowStatusFeedback, core.PublicGlobals.MSUF_ExportSelectionToString = status, export
+    core.SuiteLink.Profiles, core.SuiteLink.ProfileModules = originalProfiles, originalModules
+    M.RequestRefresh()
+    Drain()
+end
 local selectionHint = "Choose which frames to include when exporting Selected unit frames."
 -- The closed section builds its switches on its first open.
 assert(M.Widgets.EnsureSectionContent(chooser) and Find(chooser, selectionHint), "unit-frame selection is not presented as export-only")
-assert(not Control("import.export.quick.mode"):GetChecked(), "quick mode replaced the default full editor")
+assert(not Find(ioSection, "Quick Mode"), "the profile editor still offers a hidden-text mode")
 
 local raw = "MSUFS3:MSUF3:" .. string.rep("A", 100000) .. "\r\nMSUFM1:MSUF3:É雪\r\nMSKIN1:" .. string.rep("B", 6000)
 box:SetText(raw)
@@ -170,6 +262,21 @@ assert(lists == 0, "a Core export enumerated the Suite catalog on refresh")
 core.SuiteLink.ProfileModules, core.SuiteLink.SkinAddOnEnabled = modules, skinEnabled
 core.SuiteLink.Profiles = suiteProfiles
 core.PublicGlobals.MSUF_ExportSelectionToString = export
+
+-- The old automatic "all" was written even when the player never touched the picker.
+local savedState = M.EnsurePersistentMenuState()
+local character = assert(mw.env.MSUF_GlobalDB.char[core.PublicGlobals.MSUF_GetCharKey()])
+local function LoadKind(version, kind)
+    character.menu2State = { version = version, profileExportKind = kind }
+    return M.EnsurePersistentMenuState().profileExportKind
+end
+assert(LoadKind(7, nil) == "suite_all", "missing selection inherited another character's partial export")
+assert(LoadKind(7, "all") == "suite_all", "the previous automatic Core default survived the upgrade")
+assert(LoadKind(7, "castbar") == "castbar" and LoadKind(7, "suite_module:nameplates") == "suite_module:nameplates")
+assert(LoadKind(savedState.version, "all") == "all", "explicit Core-only choice lost on reload")
+assert(LoadKind(savedState.version, nil) == "suite_all", "reset selection inherited the previous export kind")
+character.menu2State = savedState
+M.EnsurePersistentMenuState()
 
 -- An empty name creates nothing and says why.
 local createProfile, feedback, said, creates = core.PublicGlobals.MSUF_CreateProfile, M.ShowStatusFeedback, {}, 0
