@@ -70,7 +70,61 @@ end
 Settle()
 
 local A3, UF = core.MSUF_Auras3, core.UF
+do
+    local general = env.MSUF_DB.general
+    local oldBuckets, oldSafe, oldSafeSeconds = general.aurasCooldownTextUseBuckets,
+        general.aurasCooldownTextSafeColor, general.aurasCooldownTextSafeSeconds
+    local getFontColor = core.MSUF_GetConfiguredFontColor
+    core.MSUF_GetConfiguredFontColor = function() return 0.21, 0.32, 0.43 end
+    general.aurasCooldownTextUseBuckets, general.aurasCooldownTextSafeColor = true, nil
+    general.aurasCooldownTextSafeSeconds = 60
+    local lane = {}
+    A3._ClassicCompile.LaneSchema.GlobalTextColors(lane)
+    assert(lane.cooldownSafeR == 0.21 and lane.cooldownSafeG == 0.32 and lane.cooldownSafeB == 0.43,
+        "unset Safe timer color did not follow configured font color")
+    general.aurasCooldownTextSafeColor = { 0.2, 0.8, 0.3 }
+    A3._ClassicCompile.LaneSchema.GlobalTextColors(lane)
+    general.aurasCooldownTextUseBuckets, general.aurasCooldownTextSafeColor = oldBuckets, oldSafe
+    general.aurasCooldownTextSafeSeconds = oldSafeSeconds
+    core.MSUF_GetConfiguredFontColor = getFontColor
+end
 local frame = assert(UF.frames.target, "the target frame did not spawn")
+do
+    local buttons = A3._ClassicBackend.Buttons
+    local lane, button = frame._msufA3State.lanes.buff, frame._msufA3State.lanes.buff[1]
+    local oldConfig, oldSetter = lane.config, button.Cooldown.SetCooldownTextColor
+    local config = {}
+    for key, value in pairs(oldConfig) do config[key] = value end
+    config.showCooldown, config.showCooldownText, config.cooldownTextBuckets = true, true, true
+    config.cooldownSafeSeconds, config.cooldownWarningSeconds, config.cooldownUrgentSeconds = 60, 15, 5
+    config.cooldownNormalR, config.cooldownNormalG, config.cooldownNormalB = 0.21, 0.32, 0.43
+    config.cooldownSafeR, config.cooldownSafeG, config.cooldownSafeB = 0.2, 0.8, 0.3
+    config.cooldownWarnR, config.cooldownWarnG, config.cooldownWarnB = 1, 0.85, 0.2
+    lane.config = config
+    local painted = {}
+    button.Cooldown.SetCooldownTextColor = function(_, r, g, b) painted = { r, g, b } end
+    local function Paint(remaining)
+        button.Cooldown._msufA3TextColorPlain = nil
+        buttons.UpdateButton(lane, button, "target", {
+            auraInstanceID = 800000 + remaining, icon = 134400, duration = 100,
+            expirationTime = env.GetTime() + remaining, applications = 1,
+        })
+        return painted
+    end
+    local rgb = Paint(90)
+    assert(rgb[1] == 0.21 and rgb[2] == 0.32 and rgb[3] == 0.43,
+        "actual cooldown painter kept Safe color beyond Safe seconds")
+    rgb = Paint(30)
+    assert(rgb[1] == 0.2 and rgb[2] == 0.8 and rgb[3] == 0.3,
+        "actual cooldown painter lost configured Safe color")
+    rgb = Paint(10)
+    assert(rgb[1] == 1 and rgb[2] == 0.85 and rgb[3] == 0.2,
+        "actual cooldown painter lost Warning color")
+    lane.config = oldConfig
+    button.Cooldown.SetCooldownTextColor = oldSetter
+    button.Cooldown._msufA3TextColorPlain = nil
+    button.Cooldown._msufA3ColorApplied = nil
+end
 local layout = env.MSUF_DB.auras3.perUnit.target.layoutShared
 local function Update(event, payload) return UF.elements.Auras.Update(frame, event, "target", payload) end
 
@@ -98,6 +152,27 @@ auras = { Aura(true, 30), Aura(false, 30, "Magic") }
 local timed = auras
 Configure(true, "OVERLAY")
 Expect("Overlay", true, true)
+do
+    local tooltip, shownAuraID = env.GameTooltip, nil
+    local owner, ownerChecks = nil, 0
+    tooltip.SetOwner = function(_, frame) owner = frame end
+    tooltip.GetOwner = function() ownerChecks = ownerChecks + 1 return owner end
+    tooltip.SetUnitAuraByAuraInstanceID = function(_, _, auraID) shownAuraID = auraID end
+    local button = frame._msufA3State.lanes.debuff[1]
+    button:GetScript("OnEnter")(button)
+    assert(shownAuraID == timed[2].auraInstanceID, "hover did not show the current debuff tooltip")
+    ownerChecks = 0
+    auras = { Aura(true, 30), Aura(false, 30, "Magic") }
+    Update("ForceUpdate")
+    assert(button.auraInstanceID == auras[2].auraInstanceID and shownAuraID == auras[2].auraInstanceID,
+        "a hovered recycled aura button kept the previous tooltip")
+    assert(ownerChecks == 1, "tooltip ownership was checked for unrelated aura buttons")
+    button:GetScript("OnLeave")(button)
+    ownerChecks = 0
+    auras = timed
+    Update("ForceUpdate")
+    assert(ownerChecks == 0, "tooltip ownership was checked after the pointer left the button")
+end
 Configure(true, "BAR_ONLY")
 Expect("Bar Only", false, true)
 Update("UNIT_AURA", { updatedAuraInstanceIDs = { timed[1].auraInstanceID, timed[2].auraInstanceID } })

@@ -925,13 +925,18 @@ end
 function LaneSchema.GlobalTextColors(lane)
     local general = GetGeneralDB()
     local buckets = general and general.aurasCooldownTextUseBuckets == true
+    local normalR, normalG, normalB = 1, 1, 1
+    if MSUF.MSUF_GetConfiguredFontColor then
+        normalR, normalG, normalB = MSUF.MSUF_GetConfiguredFontColor()
+    end
+    lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB = normalR or 1, normalG or 1, normalB or 1
     lane.cooldownTextBuckets = buckets
-    lane.cooldownSafeR, lane.cooldownSafeG, lane.cooldownSafeB = 1, 1, 1
+    lane.cooldownSafeR, lane.cooldownSafeG, lane.cooldownSafeB = lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB
     lane.cooldownWarnR, lane.cooldownWarnG, lane.cooldownWarnB = 1, 0.85, 0.20
     lane.cooldownUrgentR, lane.cooldownUrgentG, lane.cooldownUrgentB = 1, 0.55, 0.10
     if buckets == true then
         lane.cooldownSafeR, lane.cooldownSafeG, lane.cooldownSafeB =
-            ReadGeneralColor("aurasCooldownTextSafeColor", 1, 1, 1)
+            ReadGeneralColor("aurasCooldownTextSafeColor", lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB)
         lane.cooldownWarnR, lane.cooldownWarnG, lane.cooldownWarnB =
             ReadGeneralColor("aurasCooldownTextWarningColor", 1, 0.85, 0.20)
         lane.cooldownUrgentR, lane.cooldownUrgentG, lane.cooldownUrgentB =

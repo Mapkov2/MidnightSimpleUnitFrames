@@ -68,7 +68,9 @@ local function AuraIndexByInstanceID(unit, auraInstanceID, filter)
     return nil
 end
 
+local hoveredAuraButton
 local function OnAuraEnter(button)
+    hoveredAuraButton = button
     if not (button and button:IsVisible() and GameTooltip and not GameTooltip:IsForbidden()) then return end
     local lane = button._msufA3Lane
     if not (lane and lane.config and lane.config.showTooltip and button.auraInstanceID) then return end
@@ -96,7 +98,15 @@ local function OnAuraEnter(button)
     end
 end
 
-local function OnAuraLeave()
+local function RefreshHoveredAuraTooltip(button)
+    if hoveredAuraButton == button and GameTooltip and not GameTooltip:IsForbidden()
+        and GameTooltip.GetOwner and GameTooltip:GetOwner() == button then
+        OnAuraEnter(button)
+    end
+end
+
+local function OnAuraLeave(button)
+    if not button or hoveredAuraButton == button then hoveredAuraButton = nil end
     if GameTooltip and not GameTooltip:IsForbidden() then GameTooltip:Hide() end
 end
 
@@ -557,6 +567,9 @@ local function CooldownTextRGB(cfg, remaining)
     if remaining <= (cfg.cooldownWarningSeconds or 15) then
         return cfg.cooldownWarnR or 1, cfg.cooldownWarnG or 0.85, cfg.cooldownWarnB or 0.20
     end
+    if remaining > (cfg.cooldownSafeSeconds or 60) then
+        return cfg.cooldownNormalR or 1, cfg.cooldownNormalG or 1, cfg.cooldownNormalB or 1
+    end
     return cfg.cooldownSafeR or 1, cfg.cooldownSafeG or 1, cfg.cooldownSafeB or 1
 end
 
@@ -751,6 +764,7 @@ local function UpdateButton(lane, button, unit, data)
     button.auraInstanceID = data.auraInstanceID
     button._msufA3WeaponEnchantSlot = data._msufA3WeaponEnchantSlot
     SetIcon(button, data.icon)
+    RefreshHoveredAuraTooltip(button)
     local cooldown = button.Cooldown
     if cooldown and cfg.showCooldown == true then
         UpdateCooldown(button, cooldown, unit, data)
@@ -776,6 +790,7 @@ local function UpdateButtonHeader(lane, button, data)
     button.auraInstanceID = data.auraInstanceID
     button._msufA3WeaponEnchantSlot = data._msufA3WeaponEnchantSlot
     SetIcon(button, data.icon)
+    RefreshHoveredAuraTooltip(button)
 end
 
 local function UpdateButtonCooldownOnly(lane, button, unit, data)
