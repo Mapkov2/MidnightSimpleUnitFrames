@@ -65,6 +65,7 @@ local oocInCombat = false
 local oocFrames = {}
 local oocFrameCount = 0
 local oocDriver
+local editModeAlphaFrames = setmetatable({}, { __mode = "k" })
 
 -- Stateless per-apply resolve: no per-frame ooc state can race the range
 -- writer, so refresh ordering across regen/range events cannot matter.
@@ -81,6 +82,33 @@ end
 -- (cfg.externalOoc); it composes this mul itself via CoreAlpha.
 UF.OocFadeMul = OocMul
 
+local function RefreshOocFrames(includeEditModeAlpha)
+  for frame in pairs(oocFrames) do
+    local poke = frame._msufUpdateGroupRangeConnection
+    if poke then
+      poke(frame, "MSUF_OOC")
+      if includeEditModeAlpha == true and editModeAlphaFrames[frame] then
+        Alpha.Update(frame, "MSUF_EDIT_MODE_ALPHA")
+      end
+    else
+      Alpha.Update(frame, "MSUF_OOC")
+    end
+  end
+  if includeEditModeAlpha == true then
+    for frame in pairs(editModeAlphaFrames) do
+      if not oocFrames[frame] then
+        local poke = frame._msufUpdateGroupRangeConnection
+        if poke then poke(frame, "MSUF_EDIT_MODE_ALPHA")
+        else Alpha.Update(frame, "MSUF_EDIT_MODE_ALPHA") end
+        -- GroupRangeFade owns the frame and range alpha, while this element
+        -- owns the configured health fill alpha. Refresh both lanes on entry.
+        if poke then Alpha.Update(frame, "MSUF_EDIT_MODE_ALPHA") end
+      end
+    end
+  end
+end
+UF.RefreshOocFadeFrames = RefreshOocFrames
+
 local function OocCombatFlip(entering)
   if oocInCombat == entering then
     return
@@ -92,15 +120,7 @@ local function OocCombatFlip(entering)
   -- would queue until regen and never show in combat. Alpha writes are not
   -- protected, so the direct per-frame update is combat-safe, cheaper (only
   -- tracked frames), and lands in the same frame as the regen event.
-  for frame in pairs(oocFrames) do
-    local poke = frame._msufUpdateGroupRangeConnection
-    if poke then
-      -- Group member: its composer owns the frame lane (min with range/offline).
-      poke(frame, "MSUF_OOC")
-    else
-      Alpha.Update(frame, "MSUF_OOC")
-    end
-  end
+  RefreshOocFrames()
 end
 
 local function OocSyncDriver()
@@ -406,6 +426,7 @@ local function CompileAlphaRuntime(frame, spec)
   end
   frame._msufAlphaRangeHealthLayer = healthLayer
   OocTrackFrame(frame, cfg ~= nil and cfg.oocFade == true)
+  editModeAlphaFrames[frame] = cfg and Clamp01(cfg.hpAlpha, 1) < 0.35 or nil
 end
 UF.CompileAlphaRuntime = CompileAlphaRuntime
 
@@ -667,6 +688,7 @@ function Alpha.Disable(frame)
   end
   Appearance.Configure(frame, nil)
   OocTrackFrame(frame, false)
+  editModeAlphaFrames[frame] = nil
   frame._msufAlphaLastFrame = nil
   frame._msufAlphaLastHP = nil
   frame._msufAlphaLastPrediction = nil

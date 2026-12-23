@@ -345,8 +345,8 @@ function State.Enter(key, opts)
         if provider ~= requestedProvider then return false end
         --- Already active: just switch unit
         if key then
-            unitKey = key
-            SyncLegacy()
+            if EM2.Popups and EM2.Popups.CloseAll then EM2.Popups.CloseAll() end
+            State.SetUnitKey(key)
             EM2.OnUnitChanged(key)
             PublishState()
         end
@@ -405,6 +405,7 @@ function State.Enter(key, opts)
         --- SyncAllUnitPreviewsAsync skip its duplicate visibility pass).
         SetAllOn()
         MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(true)
+        if MSUF.UF and MSUF.UF.RefreshOocFadeFrames then MSUF.UF.RefreshOocFadeFrames(true) end
 
         local function SyncUnitPreviewsAfterEnter()
             if not EntryPreviewReady() then return end
@@ -665,6 +666,7 @@ function State.ResumeExternalPreview()
     SyncLegacy()
     SetUnitPageOn()
     MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(true)
+    if MSUF.UF and MSUF.UF.RefreshOocFadeFrames then MSUF.UF.RefreshOocFadeFrames(true) end
     MSUF.Require("MSUF_SyncAllUnitPreviewsAsync", CALLER)()
     NotifyListeners()
     local resumeBridge = MSUF.Optional("MSUF_EllesmereEditMode_ResumePreview")
