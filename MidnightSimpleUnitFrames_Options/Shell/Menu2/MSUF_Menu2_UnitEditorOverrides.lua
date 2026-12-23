@@ -142,6 +142,12 @@ local BARS_TABLE_FIELDS = {
     barOutlineThickness = true, barOutlineLayer = true, barOutlineStrata = true, barOutlineTexture = true,
     barOutlineClassColor = true, barOutlineInside = true, slantedBarDirection = true,
 }
+-- What the Dispel and Purge borders show: their aura containers take it only from an aura refresh.
+local AURA_BORDER_FIELDS = {
+    dispelOutlineMode = true, dispelBorderTrigger = true, dispelBorderShowOn = true, purgeOutlineMode = true,
+    barOutlineThickness = true, barOutlineLayer = true, highlightBorderThickness = true,
+    hlPrioOrder = true, hlPrioEnabled = true, highlightPrioEnabled = true,
+}
 local OUTLINE_FONT_FIELDS = { boldText = true, noOutline = true, fontOutline = true }
 local NAME_FORMAT_FIELDS = {
     nameFormat = true, shortenNames = true, shortenNameMaxChars = true, shortenNameClipSide = true, shortenNameShowDots = true,
@@ -238,7 +244,7 @@ local function RefreshTargetScope(scope, kind, field)
     -- A reset or copy that turns the Dispel border on gives the frame its Aura sensor before the refresh.
     if field == "dispelOutlineMode" then M.GlobalBarsParts.EnsureUnitFrameAuraSensorsForScope(scope) end
     M.RequestUnitDomains(scope, "MSUF2_UNIT_BAR_STYLE", { applyUnit = true, preview = true })
-    if field == "dispelOutlineMode" or field == "dispelBorderTrigger" or field == "dispelBorderShowOn" or field == "purgeOutlineMode" then
+    if AURA_BORDER_FIELDS[field] then
         M.RequestGeneralDomains("MSUF2_UNIT_BAR_STYLE", { barsScope = scope, dispelPurgeBorder = true })
     elseif field == "slantedBarDirection" then
         M.RequestGeneralDomains("MSUF2_UNIT_BAR_STYLE", { barsScope = scope, roundedBars = true })
