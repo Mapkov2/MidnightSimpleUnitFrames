@@ -65,6 +65,25 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
 end })
 local A3 = h.core.MSUF_Auras3
 local Model, db = A3.MenuModel, A3.EnsureDB()
+-- A portrait lane uses the holder for icon geometry, but its Pandemic frame effect still binds to the owning health bar.
+do
+    local owner = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+    owner.Health = h.env.CreateFrame("StatusBar", nil, owner)
+    owner.hpBar = owner.Health
+    owner.Health:SetStatusBarTexture("x")
+    local holder = h.env.CreateFrame("Frame", nil, owner)
+    holder._msufUnitFrameOwner = owner
+    owner.MSUFPortraitHolder = holder
+    local resolved = A3.Runtime.CustomConfig.ResolveLaneParentFrame(owner, { anchorTarget = "portrait" })
+    assert(resolved == holder, "portrait lane geometry did not resolve its holder")
+    local button = h.env.CreateFrame("Button", nil, holder)
+    function button:AddPandemicRegion(region) self.pandemicRegion = region end
+    assert(A3.SpellIndicators.BindPandemicFrameEffect(button,
+        { type = "border", color = { 1, 0, 0, 1 } }, resolved),
+        "portrait Pandemic frame effect did not bind")
+    assert(owner._msufA3SpellIndicatorEffectButtons and owner._msufA3SpellIndicatorEffectButtons[button],
+        "portrait Pandemic frame effect did not register against its unit frame")
+end
 db.enabled = true
 
 -- The rendered frame after an event: every visible container with a scheduled update runs it and shows the unit's person.
@@ -309,6 +328,10 @@ for _, max in ipairs({ 8, 1 }) do
     focus.hpBar = focus.Health
     focus.Health:SetStatusBarTexture("x")
     focus.nameText = focus:CreateFontString()
+    local portraitHolder = h.env.CreateFrame("Frame", nil, focus)
+    portraitHolder._msufUnitFrameOwner = focus
+    focus.MSUFPortraitHolder = portraitHolder
+    focus.MSUFSpec = { portrait = { enabled = true, width = 40, height = 40 } }
     local function Named(name)
         focus.nameText:SetText(name)
         if focus._msufNameTextMirror then focus._msufNameTextMirror(focus) end
@@ -333,9 +356,9 @@ for _, max in ipairs({ 8, 1 }) do
         assert(live == max, ("%d DoT icons, %s: %d of them are on the frame"):format(max, when, live))
         assert(copied == 0, ("%d DoT icons, %s: the name is also copied to %d icons of a replaced container"):format(max, when, copied))
     end
-    db.showFocus = true
+    db.showFocus, h.env.MSUF_DB.focus.portraitMode = true, "LEFT"
     local item = Model.CustomContainer("focus", 4, true)
-    item.enabled, item.spellIDs, item.placed.max = true, {}, max
+    item.enabled, item.spellIDs, item.portraitIcon, item.portraitMaxIcons = true, {}, true, max
     assert(Model.AddCustomContainerSpell("focus", 4, 589, true), "the fixture needs a DoT")
     item.frame = { type = "namecolor", color = { 1, 0, 0, 1 }, onlyInPandemicWindow = true }
     Apply()
@@ -347,8 +370,15 @@ for _, max in ipairs({ 8, 1 }) do
     Apply()
     Named("Carol")
     Check("Carol", "after another color")
+    assert(focus.Auras.TargetDotPortrait
+        and focus.Auras.TargetDotPortrait._msufA3LayoutHost:GetParent() == portraitHolder,
+        "the DoT icon lane is not attached to the portrait")
     item.enabled = false
     Apply()
+    for button in pairs(buttons) do
+        assert(not (focus._msufA3SpellIndicatorEffectButtons or {})[button],
+            "off portrait container kept its Pandemic frame effect listed")
+    end
     Named("Dave")
     item.enabled = true
     Apply()

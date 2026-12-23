@@ -917,6 +917,7 @@ end
 --- read, or Lua OnUpdate participates in the visibility transition.
 function Runtime.BindPandemicFrameEffect(button, effect, parentFrame)
     if not (button and type(button.AddPandemicRegion) == "function" and parentFrame) then return false end
+    parentFrame = parentFrame._msufUnitFrameOwner or parentFrame
     effect = NormalizeFrameEffect(effect)
     if not effect then return false end
     if button._msufA3PandemicFrameEffectRegion then return true end

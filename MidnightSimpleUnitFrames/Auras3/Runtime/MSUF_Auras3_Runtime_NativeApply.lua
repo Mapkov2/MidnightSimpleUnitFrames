@@ -377,7 +377,7 @@ local function ReviveNativeLane(root, key, current, signature, retire, parentFra
     return parked
 end
 
-NativeApply.HideNormalLaneContainers = function(root, lanes, groupSlots)
+NativeApply.HideNormalLaneContainers = function(root, lanes, parentFrame, groupSlots)
     if not root then return end
     for i = 1, #NORMAL_LANE_ROOT_KEYS do
         local key = NORMAL_LANE_ROOT_KEYS[i]
@@ -385,14 +385,14 @@ NativeApply.HideNormalLaneContainers = function(root, lanes, groupSlots)
         if current then
             local lane = NativeApply.NormalLaneForRootKey(lanes, key)
             if not (lane and lane.enabled == true) or GroupSlotsOwnsLane(groupSlots, lane) then
-                RetireNativeLane(root, key, current)
+                RetireNativeLane(root, key, current, parentFrame)
             end
         end
     end
 end
 
 NativeApply.ApplyNormalLaneContainers = function(root, lanes, parentFrame, forceRecreate, groupSlots)
-    NativeApply.HideNormalLaneContainers(root, lanes, groupSlots)
+    NativeApply.HideNormalLaneContainers(root, lanes, parentFrame, groupSlots)
     if type(lanes) ~= "table" then return true, false end
     local ok, any = true, false
     local order = A3._normalAuraLaneOrder
@@ -675,7 +675,7 @@ local function HideState(frame)
     -- Park every owner: turning the unit's auras back on takes them back.
     for i = 1, #MANAGED_ROOT_KEYS do
         local key = MANAGED_ROOT_KEYS[i]
-        RetireNativeLane(root, key, root[key])
+        RetireNativeLane(root, key, root[key], frame)
     end
     SpellIndicatorsRuntime.HideAll(frame)
     root._msufA3Config = nil
@@ -755,7 +755,7 @@ local function ApplyConfig(frame, cfg, reason)
             then
                 A3._QueueDeferredAuraRuntime(cfg.unit, "AURAS3_REMINDER_CLICK_CAST")
             end
-            RetireNativeLane(root, key, root[key])
+            RetireNativeLane(root, key, root[key], frame)
         end
     end
     if not anyEffectRoot and SpellIndicatorsRuntime.HideAll(frame) == true
