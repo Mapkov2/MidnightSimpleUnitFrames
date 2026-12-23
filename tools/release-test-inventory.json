@@ -87,6 +87,14 @@
       ]
     },
     {
+      "test": "tools/tests/unit_secret_class_color_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_raid_manager_visibility_smoke.lua",
       "phase": "runtime",
       "clients": [
