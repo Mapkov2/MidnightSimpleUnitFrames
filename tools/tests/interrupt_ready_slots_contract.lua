@@ -344,3 +344,67 @@ for _, flavor in ipairs({ "TBC", "Mists" }) do
     assert(#w.errors == 0, table.concat(w.errors, "\n"))
 end
 print("PASS avenger's shield: an interrupt on Mists, none on TBC")
+
+-- Red means "on cooldown or not usable in this form": a character who knows no interrupt gets no mark on the castbar at all.
+local function CheckNoInterrupt(flavor, class, interrupt)
+    local w = World.New(root, { flavor = flavor, playerClass = class })
+    local core, e = w.core, w.env
+    core.Require("MSUF_EnsureDB", "no interrupt contract")(true)
+    e.MSUF_DB.gameplay.enablePlayerTotems = false
+    local learned, form, casts = false, true, 0
+    e.C_SpellBook.IsSpellKnown = function(id) return learned and id == interrupt end
+    e.C_SpellBook.IsSpellKnownOrInSpellBook = e.C_SpellBook.IsSpellKnown
+    e.C_Spell.IsSpellUsable = function(id) return learned and form and id == interrupt, false end
+    w.secretCasts, w.secretCooldowns = false, false
+    local style, events = nil, assert(w:Named("MSUF_InterruptReady_EventFrame"))
+    local function Setup()
+        local general = e.MSUF_DB.general
+        general.kickReadyShowTarget, general.kickReadyStyle = true, style
+        core.Castbars.Config.Invalidate()
+        core.Require("MSUF_Castbars_OnSettingsChanged", "no interrupt contract")()
+        w:Advance(.5)
+    end
+    local function Expect(frame, mark, why)
+        local box = frame.kickReadyBox
+        local shape = box and box:IsShown() and "box" or frame._kickReadyBorderTinted and "border"
+        local color = shape == "box" and box.fill.vertexColor or shape and frame._msufOutlineHost.backdropBorderColor
+        local seen = not shape and "no mark" or shape ~= style and "a " .. shape
+            or color[1] == 1 and color[2] == 0 and "red" or color[1] == 0 and color[2] == 1 and "green" or "another color"
+        assert(seen == mark, ("%s %s, %s style, %s: expected %s, got %s"):format(flavor, class, style, why, mark, seen))
+    end
+    local function Cast()
+        casts = casts + 1
+        local frame, guid = core.Castbars.Frames.Get("target"), "Cast-" .. casts
+        w:StartCast("target", "Fireball", 3, casts, { spellID = 133, guid = guid })
+        w:Fire(frame, "UNIT_SPELLCAST_START", "target", guid, 133, casts)
+        w:Advance(.2)
+        assert(frame:IsShown() and frame.MSUF_castActive, "the target castbar fixture is not on screen")
+        return frame
+    end
+    for _, choice in ipairs({ "border", "box" }) do
+        style, learned, form = choice, false, true
+        Setup()
+        local frame = Cast()
+        Expect(frame, "no mark", "no interrupt learned")
+        assert(not events.events.SPELL_UPDATE_COOLDOWN, "a character without an interrupt listens for cooldowns")
+        learned = true
+        w:Fire(events, "SPELLS_CHANGED")
+        Expect(frame, "green", "interrupt learned during the cast")
+        form = false
+        w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
+        Expect(frame, "red", "known interrupt in the wrong form")
+        Expect(Cast(), "red", "known interrupt in the wrong form, next cast")
+        learned = false
+        w:Fire(events, "SPELLS_CHANGED")
+        Expect(Cast(), "no mark", "interrupt unlearned")
+    end
+    -- The preview shows the look of the setting, whatever this character can cast.
+    local scene = core.GF.NewPreviewScene(e.CreateFrame("Frame", nil, e.UIParent))
+    scene:Activate()
+    Expect(scene:Castbar("target", { sample = { name = "Test", duration = 2, progress = .5, kickReady = true } }):Frame(), "green", "preview")
+    scene:Deactivate()
+    assert(#w.errors == 0, table.concat(w.errors, "\n"))
+end
+CheckNoInterrupt("Mainline", "DRUID", 106839)
+CheckNoInterrupt("Forever", "WARRIOR", 6552)
+print("PASS no interrupt: no mark, red only for an interrupt that cannot be used now, preview keeps its sample")

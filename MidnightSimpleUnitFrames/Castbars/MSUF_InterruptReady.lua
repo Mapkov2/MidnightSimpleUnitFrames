@@ -261,6 +261,7 @@ end
 local function InterruptAvailable(spellID, classToken, specKeyed)
     local pet = spellID == 19647
     if not KnowsInterrupt(spellID, pet, specKeyed and not IS_CLASSIC) then return false end
+    state.hasInterrupt = true
     -- Feral Charge and ranked Warrior interrupts have form or gear requirements.
     -- Keep resource starvation separate from availability, as Blizzard's
     -- action buttons do with IsSpellUsable's insufficientPower result.
@@ -329,12 +330,16 @@ local function ResolveInterruptSpellID()
         state.specID = specID
     end
 
+    -- A known interrupt that stance, form or gear block right now is "not
+    -- ready"; without any known interrupt the castbar shows no indicator.
+    state.hasInterrupt = false
     if not InterruptAvailable(spellID, classToken, specKeyed) then
         local petRank1 = classSpells and classSpells.PET_RANK_1
         spellID = SacrificedSpellLock(spellID) or (KnowsInterrupt(petRank1, true) and petRank1 or nil)
     end
     local secondarySpellID = SecondaryInterruptSpellID(classToken)
     if not spellID then spellID, secondarySpellID = secondarySpellID, nil end
+    if spellID then state.hasInterrupt = true end
     state.spellsResolved = true
 
     if previousSpellID and previousSpellID ~= spellID then
@@ -1231,7 +1236,7 @@ end
 --- Per-frame decorator entry. It never starts or stops casts; it only shows,
 --- hides, or recolors the indicator on frames that are already active.
 local function CreateFramePainter(MarkActiveIndicatorFrame, MarkInactiveIndicatorFrame,
-    MarkActiveFillFrame, MarkInactiveFillFrame, HideIndicator, RefreshTimeProjection)
+    MarkActiveFillFrame, MarkInactiveFillFrame, HideIndicator, RefreshTimeProjection, state)
 local function RefreshFrame(frame, castState, status, general, updateFillColor)
     if not frame then
         return
@@ -1289,9 +1294,13 @@ local function RefreshFrame(frame, castState, status, general, updateFillColor)
         return
     end
 
+    local isReady = ResolveStatus(status)
+    if not state.hasInterrupt then
+        HideIndicator(frame)
+        return
+    end
     MarkActiveIndicatorFrame(frame)
 
-    local isReady = ResolveStatus(status)
     local rawNotInterruptible = ResolveRawNotInterruptible(frame, castStateTable)
     local red, green, blue, alpha, cacheable = EvaluateIndicatorRGBA(isReady, rawNotInterruptible, general)
     local rawKey = cacheable and RawInterruptibleKey(rawNotInterruptible) or nil
@@ -1353,12 +1362,13 @@ end
 return RefreshFrame
 end
 local RefreshFrame = CreateFramePainter(MarkActiveIndicatorFrame, MarkInactiveIndicatorFrame,
-    MarkActiveFillFrame, MarkInactiveFillFrame, HideIndicator, RefreshTimeProjection)
+    MarkActiveFillFrame, MarkInactiveFillFrame, HideIndicator, RefreshTimeProjection, state)
 local function SampleCooldown(cooldown) return cooldown end
 local function IgnoreSampleRegistration() end
 function KickReady.CreateSamplePainter(status)
     local projection = status.projection
-    local project, setCount = CreateProjectionPainter(SampleCooldown, projection.cooldowns, { spellsResolved = true })
+    local sampleState = { spellsResolved = true, hasInterrupt = true }
+    local project, setCount = CreateProjectionPainter(SampleCooldown, projection.cooldowns, sampleState)
     local function HideSample(frame)
         HideTimeProjection(frame)
         HideIndicatorVisual(frame)
@@ -1379,7 +1389,7 @@ function KickReady.CreateSamplePainter(status)
         end
     end
     local paint = CreateFramePainter(IgnoreSampleRegistration, IgnoreSampleRegistration,
-        FillSample, IgnoreSampleRegistration, HideSample, project)
+        FillSample, IgnoreSampleRegistration, HideSample, project, sampleState)
     return function(frame, castState, general)
         setCount(#projection.cooldowns)
         frame.MSUF_durationObj = projection.duration
