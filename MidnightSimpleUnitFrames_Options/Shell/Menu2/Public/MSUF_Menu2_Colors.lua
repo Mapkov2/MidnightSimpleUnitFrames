@@ -149,6 +149,8 @@ local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
             local defaults = self._msuf2DefaultRGB
             if defaults.reset then
                 self._msuf2ResetColor(defaults.reset)
+                -- The mode or sample beside the swatch follows the reset.
+                M.RequestRefresh(ctx, "color-default")
                 return
             end
             self:SetRGB(defaults[1], defaults[2], defaults[3])

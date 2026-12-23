@@ -165,8 +165,11 @@ local POWER_TEXT_MODE = { path = "font.text_mode.power_text", kind = "dropdown",
 
 -- The aura cooldown timer colors: Safe follows the font color until it is set; Warning and Urgent replace it by time.
 local AURA_TIMER_COLORS = {
-    ColorRow("auras.color.aurasCooldownTextSafeColor", "Safe", "auras", { 1, 1, 1 }, M._ContextGetAuraSafeRGB,
-        M._ContextSetAuraSafeRGB),
+    ColorRow("auras.color.aurasCooldownTextSafeColor", "Safe", "auras",
+        { 1, 1, 1, current = M._ContextConfiguredGlobalFontRGB, reset = function()
+            G().aurasCooldownTextSafeColor = nil
+            ApplyAuraColors()
+        end }, M._ContextGetAuraSafeRGB, M._ContextSetAuraSafeRGB),
     TableColorRow("auras.color.aurasCooldownTextWarningColor", "Warning", "auras", "aurasCooldownTextWarningColor",
         { 1, 0.85, 0.20 }, ApplyAuraColors),
     TableColorRow("auras.color.aurasCooldownTextUrgentColor", "Urgent", "auras", "aurasCooldownTextUrgentColor",

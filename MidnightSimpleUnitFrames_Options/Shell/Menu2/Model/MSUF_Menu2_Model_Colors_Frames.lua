@@ -416,6 +416,11 @@ local CAST_COLORS = ApiColorRows("castbar", ApplyCastbarColors, {
     { "Cast Target Name Color", "GetCastbarTargetNameColor", "SetCastbarTargetNameColor", 1, 1, 1 },
     { "Unavailable fill color", "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902 },
 })
+-- The castbar text follows the default font color until it is set.
+CAST_COLORS.SetCastbarTextColor.default = { 1, 1, 1, current = function() return ApiRGB("GetGlobalFontColor", 1, 1, 1) end,
+    reset = function() ApiCall("ResetCastbarTextColorToGlobal") end }
+-- Until it is set, a target name takes the class color of the cast's target. A saved white would end that.
+CAST_COLORS.SetCastbarTargetNameColor.default.reset = function() ApiCall("ResetCastbarTargetNameColor") end
 local function CastGeneralColor(label, getName, setName, prefix, default, alpha)
     local dr, dg, db = default[1], default[2], default[3]
     return ColorRow("general." .. prefix, label, "castbar", default,
