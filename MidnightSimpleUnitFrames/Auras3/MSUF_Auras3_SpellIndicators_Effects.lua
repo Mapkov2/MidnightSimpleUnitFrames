@@ -157,8 +157,7 @@ local FRAME_GLOW_TEXTURE = "Interface\\AddOns\\" .. tostring(addonName or "Midni
 Runtime = A3.SpellIndicators
 local SetAssistAlpha
 local Round = config.Round
-local ClampNumber = config.ClampNumber
-local Clamp01 = config.Clamp01
+local ClampNumber, Clamp01 = config.ClampNumber, config.Clamp01
 local ResolveFrameStrata = config.ResolveFrameStrata
 local SyncFrameStrata = config.SyncFrameStrata
 local SpellIconBaseOffset = config.SpellIconBaseOffset
