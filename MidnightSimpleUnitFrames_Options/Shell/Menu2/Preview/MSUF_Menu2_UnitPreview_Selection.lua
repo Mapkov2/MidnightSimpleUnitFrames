@@ -246,14 +246,14 @@ end
 local function ReleaseStatusSamples(box)
     local covered = box._msuf2CoveredStatus
     for region, alpha in pairs(covered) do
-        if region:GetAlpha() == 0 then region:SetAlpha(alpha) end
+        PreviewHelpers.ReleasePreviewAlpha(region, alpha, 0)
         covered[region] = nil
     end
 end
 local function CoverSample(covered, region)
     if not region then return end
-    local alpha = region:GetAlpha()
-    if alpha > 0 then
+    local alpha = PreviewHelpers.ReadPreviewAlpha(region)
+    if alpha and alpha > 0 then
         covered[region] = alpha == region._msuf2DimAlpha and region._msuf2SampleAlpha or alpha
         region:SetAlpha(0)
     end

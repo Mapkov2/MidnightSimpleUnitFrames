@@ -444,7 +444,7 @@ function Stage.RenderCell(st, env)
                 if lanes[lane[1]] then scene[lane[3]] = lanes[lane[1]] end
             end
         end
-        scene.engineAlpha = frame and frame:GetAlpha() or 1
+        scene.engineAlpha = frame and M.PreviewHelpers.ReadPreviewAlpha(frame) or 1
         AliasCell(mock, frame)
         if self._msuf2PaintReady then self:_msuf2PaintReady() end
 end
@@ -601,7 +601,7 @@ function Stage.ConfigureStatusHandles(st, env)
             -- Keep every handle bound so the overlap picker still offers every alternative.
             row.slot = nil
             if bound then
-                row.alpha, row.slot = visual:GetAlpha(), i
+                row.alpha, row.slot = M.PreviewHelpers.ReadPreviewAlpha(visual), i
                 for j = 1, i - 1 do
                     local prior = rows[j]
                     if prior.slot and prior.anchor == row.anchor and prior.x == row.x and prior.y == row.y then

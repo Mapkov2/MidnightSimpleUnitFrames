@@ -8,7 +8,22 @@ local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 -- changes hit testing or asks the runtime to paint a different sample.
 local Smart = {}
 H.SmartPreview = Smart
-local Secret = MSUF.Util and MSUF.Util.IsSecret
+-- Engine samples can inherit a restricted Alpha aspect. Only plain
+-- readbacks are usable for comparisons, scaling and later restoration.
+local IsSecret = issecretvalue
+local function ReadAlpha(region)
+    local alpha = region:GetAlpha()
+    if not IsSecret(alpha) then return alpha end
+end
+H.ReadPreviewAlpha = ReadAlpha
+
+-- Only for temporary masks on our own samples. A newer readable paint wins.
+-- When readback is restricted, undo our mask with its original plain value.
+local function ReleaseAlpha(region, original, applied)
+    local current = ReadAlpha(region)
+    if not current or current == applied then region:SetAlpha(original) end
+end
+H.ReleasePreviewAlpha = ReleaseAlpha
 local families = { buff = "aura", debuff = "aura", external = "aura", auras = "aura", auraText = "aura",
     si = "aura", trackedBuff = "aura", dispelSymbol = "aura", nameText = "text", hpText = "text", powerText = "text" }
 local context = { text = true, power = true, portrait = true, health = true, border = true }
@@ -39,23 +54,24 @@ end
 local SAMPLE_TEXT = { "statusText", "statusGhostText", "statusAFKText", "statusDNDText", "statusConsumptionText" }
 local function FocusSample(box, sample, selected, x, y)
     if not sample then return end
-    if x and y and sample:IsShown() then
+    local shown = x and y and sample:IsShown()
+    if x and y and not IsSecret(shown) and shown then
         local sx, sy = sample:GetCenter()
         local k = sample:GetEffectiveScale() / selected:GetEffectiveScale()
         if sx and sy and math.abs(x - sx * k) * 2 < selected:GetWidth() + sample:GetWidth() * k
             and math.abs(y - sy * k) * 2 < selected:GetHeight() + sample:GetHeight() * k then
-            local alpha = sample:GetAlpha()
-            if alpha > 0.15 then
+            local alpha = ReadAlpha(sample)
+            if alpha and alpha > 0.15 then
                 sample._msuf2SampleAlpha = alpha
                 sample:SetAlpha(0.12)
-                sample._msuf2DimAlpha = sample:GetAlpha()
+                sample._msuf2DimAlpha = ReadAlpha(sample) or 0.12
             end
             box._msuf2DimmedSamples = true
             return
         end
     end
     if sample._msuf2SampleAlpha then
-        if sample:GetAlpha() == sample._msuf2DimAlpha then sample:SetAlpha(sample._msuf2SampleAlpha) end
+        ReleaseAlpha(sample, sample._msuf2SampleAlpha, sample._msuf2DimAlpha)
         sample._msuf2SampleAlpha, sample._msuf2DimAlpha = nil, nil
     end
 end
@@ -160,8 +176,8 @@ end
 local function Contrast(item, factor)
     local region = item.region
     if not region or item.dim == 1 and not item.effect then return end
-    local alpha = region:GetAlpha()
-    if Secret and Secret(alpha) then return end
+    local alpha = ReadAlpha(region)
+    if not alpha then return end
     if alpha ~= item.applied then
         item.base = alpha
     elseif item.factor == factor then
@@ -169,9 +185,12 @@ local function Contrast(item, factor)
     end
     if not item.base then return end
     local want = item.base * factor
-    if alpha ~= want then region:SetAlpha(want) end
-    -- Clients can quantize alpha. Compare against what was actually painted.
-    item.applied, item.factor = region:GetAlpha(), factor
+    if alpha ~= want then
+        region:SetAlpha(want)
+        -- Clients can quantize alpha. Read back only after a change.
+        alpha = ReadAlpha(region) or want
+    end
+    item.applied, item.factor = alpha, factor
 end
 function Smart.End(owner)
     local state = owner._smartPreview
@@ -182,7 +201,9 @@ function Smart.End(owner)
     Tidy(state)
     for i = 1, state.count do
         local item = state.rows[i]
-        Contrast(item, 1)
+        if item.applied and item.factor ~= 1 and item.applied ~= item.base then
+            ReleaseAlpha(item.region, item.base, item.applied)
+        end
         item.handle, item.region, item.near, item.applied, item.base = nil, nil, nil, nil, nil
     end
 end
@@ -594,8 +615,15 @@ end
 -- Reattach before engine layout/teardown so native caches and pooling retain their
 -- own parents/anchors. No listener, ticker or hook runs outside an open menu preview.
 function H.RestoreGroupSceneHandles(box, force, keepSpellSamples)
-    for region, alpha in pairs(box._msufMenuAlphaRegions or {}) do region:SetAlpha(alpha) end
-    for _, handle in ipairs(box._handleList or {}) do
+    local regions = box._msufMenuAlphaRegions
+    if regions then
+        for region, alpha in pairs(regions) do
+            ReleaseAlpha(region, alpha, region._msuf2LayerAlpha)
+            region._msuf2LayerAlpha, regions[region] = nil, nil
+        end
+    end
+    if not box._handleList then return end
+    for _, handle in ipairs(box._handleList) do
         local visual, geometry = handle._msufEngineVisual, handle._msufEngineGeometry
         if visual and geometry and geometry.active and (force or not handle._dragging)
             and not (keepSpellSamples and visual._msufMenuSpellSample) then
@@ -619,12 +647,15 @@ function H.RestoreGroupSceneHandles(box, force, keepSpellSamples)
 end
 
 function H.ApplyGroupSceneLayerAlpha(box, region, multiplier)
-    if not region then return end
+    if not region or multiplier == 1 then return end
+    local alpha = ReadAlpha(region)
+    if not alpha or alpha == 0 then return end
     local regions = box._msufMenuAlphaRegions
     if not regions then regions = {} box._msufMenuAlphaRegions = regions end
-    local alpha = region:GetAlpha()
     regions[region] = alpha
-    region:SetAlpha(alpha * multiplier)
+    local want = alpha * multiplier
+    region:SetAlpha(want)
+    region._msuf2LayerAlpha = want == 0 and 0 or ReadAlpha(region) or want
 end
 
 function H.BindPreviewAnimationButton(button, box, toggle, active, inCombat, setEnabled, reason)

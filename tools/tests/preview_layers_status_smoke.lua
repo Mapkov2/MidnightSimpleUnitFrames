@@ -1,9 +1,11 @@
 -- Standalone layer clicks and smart editor gestures on the real status samples.
 local root, flavor, mode = assert(arg[1]):gsub('\\','/'), arg[2] or 'Mainline', arg[3] or 'unit_layers'
 local MenuWorld = assert(loadfile(root .. '/tools/tests/menu_core_world.lua'))()
+local Secrets = dofile(root .. '/tools/tests/classpower_secrets.lua')
 local mw = MenuWorld.Open(root, flavor, { page = 'uf_player', clientScriptBindings = true,
     nativeButtonLifecycle = true, tocMetadata = true, beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
+        world.env.issecretvalue = Secrets.IsSecret
         local methods = world.widgets.Methods
         methods.GetLeft = function(r) return r.left or 0 end
         methods.GetBottom = function(r) return r.bottom or 0 end
@@ -192,6 +194,22 @@ local function animate(box, refresh, tick)
 end
 -- The editors manage contrast during a move. Legacy visibility preferences belong
 -- to standalone preview boxes and must not change which guides the editor offers.
+local menuPath = root .. '/MidnightSimpleUnitFrames_Options/Shell/Menu2/'
+local function watchAlpha(run)
+    local stop = Secrets.Watch({
+        menuPath .. 'MSUF_Menu2_Preview_Scenes.lua',
+        menuPath .. 'Preview/MSUF_Menu2_UnitPreview_Render.lua',
+        menuPath .. 'Preview/MSUF_Menu2_UnitPreview_Selection.lua',
+        menuPath .. 'Preview/MSUF_Menu2_GroupPreview_Frame.lua',
+        menuPath .. 'Preview/MSUF_Menu2_GroupPreview_Presentation.lua',
+        menuPath .. 'Preview/MSUF_Menu2_GroupPreview_Selection.lua',
+    }, { strict = true })
+    run()
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, '\n'))
+end
+local private = Secrets.New('number')
+local function unreadable() return private end
 local function exerciseSmartStatus(box, stage, active, handles, key, landmark)
     local H, smart = M.PreviewHelpers, M.PreviewHelpers.SmartPreview
     check(box._msuf2SmartEditor and not box._msuf2LayersButton, 'editor still offers manual preview layers')
@@ -225,7 +243,10 @@ local function exerciseSmartStatus(box, stage, active, handles, key, landmark)
     check(dimmed.hit and state.shown > 0 and state.markers[1]:IsShown(), 'matching bounds did not reveal a collision')
     smart.Update(box, 1000, 0)
     check(icon:GetAlpha() < alpha and not state.markers[1]:IsShown(), 'leaving the collision kept its marker')
-    smart.End(box)
+    local get = icon.GetAlpha
+    icon.GetAlpha = unreadable
+    watchAlpha(function() smart.End(box) end)
+    icon.GetAlpha = get
     check(not state.active and icon:GetAlpha() == alpha and leader:GetAlpha() == leaderAlpha,
         'status contrast did not recover after the move')
     local marker = state.markers[1]
@@ -298,11 +319,53 @@ elseif mode == 'group_layers' then
 elseif mode == 'unit_status' then
     local box, conf = unitSetup()
     local body = box.mock._body
+    watchAlpha(function()
+        local h = M.PreviewHelpers
+        local region = mw.env.CreateFrame('Frame', nil, mw.env.UIParent)
+        region:SetSize(30, 20)
+        region:SetAlpha(0.6)
+        local sample = { mock = { icons = { statusText = region } } }
+        region._previewLayerKey = 'hpText'
+        region.GetCenter = function() return 20, 10 end
+        local get = region.GetAlpha
+        region.GetAlpha = unreadable
+        h.SmartPreview.FocusSamples(sample, region)
+        h.ApplyGroupSceneLayerAlpha(sample, region, 0.5)
+        check(not sample._msufMenuAlphaRegions and get(region) == 0.6, 'unreadable sample was changed or cached')
+        region.GetAlpha = get
+        h.ApplyGroupSceneLayerAlpha(sample, region, 0.5)
+        check(get(region) == 0.3, 'readable sample did not dim')
+        h.RestoreGroupSceneHandles(sample)
+        check(get(region) == 0.6, 'sample did not restore')
+        h.ApplyGroupSceneLayerAlpha(sample, region, 0.5)
+        region:SetAlpha(0)
+        h.RestoreGroupSceneHandles(sample)
+        check(get(region) == 0, 'stale layer snapshot overwrote zero')
+        region:SetAlpha(0.6)
+        h.SmartPreview.FocusSamples(sample, region)
+        check(get(region) == 0.12, 'focus did not dim the sample')
+        region.GetAlpha = unreadable
+        h.SmartPreview.FocusSamples(sample, nil)
+        region.GetAlpha = get
+        check(get(region) == 0.6, 'restricted readback stranded the dimmed sample')
+    end)
     local fields = { 'raidTargetIcon', 'leaderIcon', 'levelText', 'combatStateIndicatorIcon', 'restingIndicatorIcon', 'incomingResIndicatorIcon' }
     check(U.GetStatusPreviewMode() == 'all', 'unit default status mode is all')
     local selectHandle, handles = mw.core.UFPreviewSelection.SelectHandle, box.statusHandles
     check(shown(body.leaderIcon) and not shown(body.assistIcon) and handles.assist:IsVisible(),
         'leader and assist share one position, with both handles available')
+    watchAlpha(function()
+        local leader, assist = body.leaderIcon, body.assistIcon
+        local getLeader, getAssist = leader.GetAlpha, assist.GetAlpha
+        local original = assert(box._msuf2CoveredStatus[assist])
+        leader.GetAlpha, assist.GetAlpha = unreadable, unreadable
+        selectHandle(handles.assist, true)
+        check(getLeader(leader) > 0, 'covered a sample with unknown opacity')
+        check(getAssist(assist) == original, 'restricted readback stranded the covered sample')
+        leader.GetAlpha, assist.GetAlpha = getLeader, getAssist
+    end)
+    box:RequestRefresh('SETTINGS'); settle()
+    selectHandle(nil, true)
     selectHandle(handles.assist, true)
     check(shown(body.assistIcon) and not shown(body.leaderIcon), 'select assist immediately at the shared leader position')
     selectHandle(nil, true)
@@ -355,6 +418,13 @@ elseif mode == 'unit_status' then
     check(choices[texture] and choices[cast], 'picker retains the texture and castbar hit targets')
     check(box._selectedHandle == handles.statusGhostText and shown(ghost) and not shown(dead),
         'picker changes the visible sample before a full repaint')
+    box._animationEnabled = true
+    box:RequestRefresh('SETTINGS'); settle()
+    local getDead = dead.GetAlpha
+    dead.GetAlpha = unreadable
+    watchAlpha(function() check(U.RefreshAnimation(box) ~= false, 'restricted animation tick failed') end)
+    dead.GetAlpha = getDead
+    box._animationEnabled = nil
     animate(box, function(reason) box:RequestRefresh(reason) end, function(b)
         local ok = U.RefreshAnimation(b)
         check(shown(ghost) and not shown(dead), 'animation preserves the selected ghost')
@@ -427,6 +497,13 @@ elseif mode == 'group_status' then
     editor:Refresh('SETTINGS'); settle()
     exerciseSmartStatus(editor, editor._stage, editor._textHandles.name, editor._handleList, 'status_raidMarker', 'status_leaderIcon')
     local cell = editor._msufGFRenderState.mock._cell
+    local getCell, getIcon = cell.GetAlpha, cell.leaderIcon.GetAlpha
+    cell.GetAlpha, cell.leaderIcon.GetAlpha = unreadable, unreadable
+    editor._msuf2RangeFadePreviewAlpha = 0.6
+    watchAlpha(function() editor:Refresh('SETTINGS') end)
+    editor._msuf2RangeFadePreviewAlpha = nil
+    cell.GetAlpha, cell.leaderIcon.GetAlpha = getCell, getIcon
+    editor:Refresh('SETTINGS'); settle()
     local function FirstBuff()
         for _, icon in ipairs(cell._msufGFFrameAuraPreviews or {}) do
             if shown(icon) and icon._sceneAuraLayoutHost == cell._msufGFFrameAuraPreviewHosts.buff then return icon end

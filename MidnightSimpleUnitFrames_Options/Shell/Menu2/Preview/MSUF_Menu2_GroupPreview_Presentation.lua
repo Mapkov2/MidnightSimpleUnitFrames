@@ -9,6 +9,7 @@ M.GroupRenderFactories.Presentation = function(runtime, layout, layers)
     RequireFields("GroupPresentation.Layout", layout, "SetFrameLevel TextHandleKeys TextSlotHandleKeys AuraLanes")
     RequireFields("GroupPresentation.Layers", layers, "IsOn Alpha")
     local M = runtime.Menu
+    local ReadAlpha = M.PreviewHelpers.ReadPreviewAlpha
     local SetPreviewFrameLevel, AURA_LANES = layout.SetFrameLevel, layout.AuraLanes
     local TEXT_HANDLE_KEYS, TEXT_SLOT_HANDLE_KEYS = layout.TextHandleKeys, layout.TextSlotHandleKeys
     local SceneLayerOn, SceneLayerAlpha = layers.IsOn, layers.Alpha
@@ -147,19 +148,27 @@ local function FinalizeVisibility(scene)
     local helpers = M.PreviewHelpers
     if frame then
         local textAlpha = SceneLayerAlpha(scene, "text")
-        for i = 1, #ENGINE_TEXT_FIELDS do
-            helpers.ApplyGroupSceneLayerAlpha(scene.box, frame[ENGINE_TEXT_FIELDS[i]], textAlpha)
+        if textAlpha ~= 1 then
+            for i = 1, #ENGINE_TEXT_FIELDS do
+                helpers.ApplyGroupSceneLayerAlpha(scene.box, frame[ENGINE_TEXT_FIELDS[i]], textAlpha)
+            end
         end
         helpers.ApplyGroupSceneLayerAlpha(scene.box, frame.targetPowerBar, SceneLayerAlpha(scene, "power"))
         local bar, trail = frame.targetPowerBar, frame.powerLossTrail
         if bar and trail and bar._msufChunkedLoss then
             local pool = trail._msufLossTrailPool
-            local alpha = bar:GetStatusBarTexture():GetAlpha() * bar:GetAlpha()
+            local source, scale = ReadAlpha(bar:GetStatusBarTexture()), ReadAlpha(bar)
+            local alpha = source and scale and source * scale
+            local shown = bar:IsShown()
+            local hidden = not issecretvalue(shown) and not shown
             for i = 1, pool and #pool or 1 do
                 local snapshot = pool and pool[i] or trail
-                local fill = snapshot:GetStatusBarTexture()
-                if fill:GetAlpha() ~= alpha then fill:SetAlpha(alpha) end
-                if not bar:IsShown() then snapshot:Hide() end
+                if alpha then
+                    local fill = snapshot:GetStatusBarTexture()
+                    local current = ReadAlpha(fill)
+                    if current and current ~= alpha then fill:SetAlpha(alpha) end
+                end
+                if hidden then snapshot:Hide() end
             end
         end
     end
@@ -178,21 +187,22 @@ local function FinalizeRangeFade(scene)
     local trail = mock._cell and mock._cell.healthLossTrail
     if trail and mock._health._msufChunkedLoss then
         local fill = trail:GetStatusBarTexture()
-        local alpha = mock._health:GetStatusBarTexture():GetAlpha() * healthMul
-        if fill:GetAlpha() ~= alpha then
-            fill:SetAlpha(alpha)
-        end
+        local source = ReadAlpha(mock._health:GetStatusBarTexture())
+        local alpha = source and source * healthMul
+        local current = alpha and ReadAlpha(fill)
+        if current and current ~= alpha then fill:SetAlpha(alpha) end
     end
     -- The engine paints each prediction bar at its configured opacity (the bar's alpha): the range fade scales it.
     for i = 1, #PREDICTION_BAR_FIELDS do
         local bar = mock[PREDICTION_BAR_FIELDS[i]]
         if bar and bar.SetAlpha then bar:SetAlpha((tonumber(bar._msufA) or 1) * healthMul) end
     end
-    if wholeFrameMul ~= 1 then
-        for i = 1, #(box._handleList or {}) do
+    if wholeFrameMul ~= 1 and box._handleList then
+        for i = 1, #box._handleList do
             local handle = box._handleList[i]
             if handle and handle.SetAlpha and handle.GetParent and handle:GetParent() ~= mock then
-                handle:SetAlpha((handle.GetAlpha and handle:GetAlpha() or 1) * wholeFrameMul)
+                local alpha = ReadAlpha(handle)
+                if alpha then handle:SetAlpha(alpha * wholeFrameMul) end
             end
         end
     end

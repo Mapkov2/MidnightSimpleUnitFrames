@@ -294,9 +294,10 @@ local function ShowStatusChoice(box, selected)
         if row.slot then
             local winner = choice and choice.slot == row.slot and index or row.slot
             local visual = handle._msufEngineVisual
-            if visual then
+            if visual and row.alpha then
                 local alpha = i == winner and row.alpha or 0
-                if visual:GetAlpha() ~= alpha then visual:SetAlpha(alpha) end
+                local current = PreviewHelpers.ReadPreviewAlpha(visual)
+                if current and current ~= alpha then visual:SetAlpha(alpha) end
             end
         end
     end

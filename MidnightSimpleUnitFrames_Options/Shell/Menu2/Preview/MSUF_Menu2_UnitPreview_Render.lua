@@ -378,7 +378,8 @@ function InstallStage.Refreshers(s)
         -- samples here, without re-reading settings or resolving placements.
         if st.sharedStatus then
             for region in pairs(box._msuf2CoveredStatus) do
-                if region:GetAlpha() ~= 0 then region:SetAlpha(0) end
+                local alpha = PreviewHelpers.ReadPreviewAlpha(region)
+                if alpha and alpha ~= 0 then region:SetAlpha(0) end
             end
         end
         Stage.AnimateClassPower(st)
