@@ -25,6 +25,11 @@ local max = math.max
 local type = type
 local tonumber = tonumber
 local tostring = tostring
+local CLASSIC_INDICATOR_LANE_KEYS
+if MSUF.Client.IsClassic then
+  CLASSIC_INDICATOR_LANE_KEYS = {}
+  for i = 1, 40 do CLASSIC_INDICATOR_LANE_KEYS[i] = "spellIndicator" .. i end
+end
 
 local function HideSpellFrameEffectPreview(visual)
   local owner = visual and visual._frameEffectOwner
@@ -92,7 +97,7 @@ local function ApplySpellFrameEffectPreview(visual, frame, slot)
     effect, frame) == true
 end
 
-local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample)
+local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample, useButtonDimensions)
   local visualType = slot and tostring(slot.visual or "none"):lower() or "none"
   local hiddenVisual = slot and slot.hiddenVisual == true
   local effectShown = ApplySpellFrameEffectPreview(visual, frame, slot)
@@ -103,9 +108,11 @@ local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample)
 
   local size = tonumber(slot.size) or 18
   if not (size >= 1) then size = 1 end
-  local width = tonumber(slot.width) or size
+  local widthValue, heightValue = slot.width, slot.height
+  if useButtonDimensions then widthValue, heightValue = slot.buttonWidth, slot.buttonHeight end
+  local width = tonumber(widthValue) or size
   if not (width >= 1) then width = 1 end
-  local height = tonumber(slot.height) or size
+  local height = tonumber(heightValue) or size
   if not (height >= 1) then height = 1 end
   local anchor = tostring(slot.anchor or "TOPLEFT"):upper()
   if not VALID_POINTS[anchor] then anchor = "TOPLEFT" end
@@ -115,6 +122,8 @@ local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample)
     x, y = visual._msufPreviewAuraX, visual._msufPreviewAuraY
     width, height = visual._msufPreviewAuraWidth or width, visual._msufPreviewAuraHeight or height
   end
+  local skinWidth, skinHeight = slot.width or size, slot.height or size
+  if useButtonDimensions then skinWidth, skinHeight = width, height end
   visual:ClearAllPoints()
   visual:SetSize(width, height)
   visual:SetPoint(anchor, frame, anchor, x, y)
@@ -152,7 +161,7 @@ local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample)
       A3.ApplyAuraIconShape(visual, "RECTANGLE", nil, texture, swipe)
     end
     A3.ApplyIconStyleSkinned(visual, nativeSwatch and slot.iconStyle or nil, size,
-      nativeSwatch and slot.iconShape or nil, slot.height or size, slot.width or size)
+      nativeSwatch and slot.iconShape or nil, skinHeight, skinWidth)
   end
 
   local barOnly = slot.showDurationBar == true and slot.durationBarDisplay == "BAR_ONLY"
@@ -208,7 +217,7 @@ local function ApplySpellIndicatorPreview(frame, kind, visual, slot, sample)
         visual._msufSkinShape = skinShape
         A3.ApplyAuraIconShape(visual, skinShape or "RECTANGLE", nil, texture, swipe)
       end
-      A3.ApplyIconStyleSkinned(visual, selectedValue1, size, skinShape, slot.height or size, slot.width or size)
+      A3.ApplyIconStyleSkinned(visual, selectedValue1, size, skinShape, skinHeight, skinWidth)
     end
   end
 
@@ -285,7 +294,26 @@ function GF.PreviewSpellIndicators(frame, kind, compiledSpec, unit, scene, sampl
     and A3.ResolveAuraPreviewConfig(frame, unit or (frame and (frame.MSUFUnitKey or "player")), PreviewAuraConfigSpec(frame, compiledSpec)) or nil
   local root = runtimeConfig and runtimeConfig.spellIndicators
   local slots = root and root.slots
-  if not (root and root.enabled == true and type(slots) == "table") or not PreviewLayerOn("si", scene) then
+  if not PreviewLayerOn("si", scene) then
+    GF.HideSpellIndicators(frame)
+    return false
+  end
+  if MSUF.Client.IsClassic and runtimeConfig and type(runtimeConfig.lanes) == "table" then
+    local used = 0
+    local lanes = runtimeConfig.lanes
+    for i = 1, #CLASSIC_INDICATOR_LANE_KEYS do
+      local lane = lanes[CLASSIC_INDICATOR_LANE_KEYS[i]]
+      if lane and lane.enabled == true then
+        used = used + 1
+        ApplySpellIndicatorPreview(frame, kind,
+          EnsureAuraPreview(frame, used, "_msufGFSpellIndicatorPreviews"), lane, sample, true)
+      end
+    end
+    local pool = frame._msufGFSpellIndicatorPreviews
+    for i = used + 1, pool and #pool or 0 do HideSpellIndicatorPreview(pool[i]) end
+    return used > 0
+  end
+  if not (root and root.enabled == true and type(slots) == "table") then
     GF.HideSpellIndicators(frame)
     return false
   end

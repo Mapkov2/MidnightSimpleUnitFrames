@@ -32,6 +32,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(world)
     methods.SetFlipBookFrameHeight = function(self, height) self.flipBookFrameHeight = height end
 end })
 local GF, A3 = h.GF, h.core.MSUF_Auras3
+local resolveAuraPreviewConfig = A3.ResolveAuraPreviewConfig
 GF.EnsureDB()
 local host = h.env.CreateFrame("Frame", nil, h.env.UIParent)
 host:SetSize(400, 300)
@@ -73,6 +74,45 @@ slot.iconEffect = "glow"
 GF.PreviewSpellIndicators(frame, "party", frame.MSUFSpec)
 GF.HideSpellIndicators(frame)
 assert(not Playing(), "hiding configured slots kept native animation alive")
+A3.ResolveAuraPreviewConfig = resolveAuraPreviewConfig
+if classic then
+    frame.MSUFSpec.spellIndicators = { enabled = true, style = { }, items = {
+        { includeSpellIDs = { [aura.spellId] = true }, icon = aura.icon,
+            placed = { type = "icon", size = 22, stylePadding = 4 } },
+    } }
+    A3.BumpRuntimeConfig()
+    local compiled = assert(A3.ResolveAuraPreviewConfig(frame, "party1", frame.MSUFSpec))
+    local lane = assert(compiled.lanes.spellIndicator1, "Classic resolver did not compile a group spell indicator lane")
+    assert(lane.width == lane.buttonWidth and lane.height == lane.buttonHeight,
+        "Classic resolver did not preserve the compiled group indicator dimensions")
+    local compiledWidth, compiledHeight = lane.width, lane.height
+    -- The compiler currently emits the same aggregate and button dimensions for
+    -- this one-slot item. Diverge them to guard the preview's button-size choice.
+    lane.width, lane.height = 91, 87
+    local originalWidth, originalHeight, originalButtonWidth, originalButtonHeight, originalIconStyle =
+        lane.width, lane.height, lane.buttonWidth, lane.buttonHeight, lane.iconStyle
+    local applySkinned = A3.ApplyIconStyleSkinned
+    local skinWidth, skinHeight
+    A3.ApplyIconStyleSkinned = function(icon, style, size, shape, height, width)
+        skinHeight, skinWidth = height, width
+        return applySkinned(icon, style, size, shape, height, width)
+    end
+    assert(GF.PreviewSpellIndicators(frame, "party", frame.MSUFSpec), "Classic compiled indicator lane was not previewed")
+    A3.ApplyIconStyleSkinned = applySkinned
+    local laneVisual = assert(frame._msufGFSpellIndicatorPreviews[1])
+    assert(laneVisual._texture:IsShown() and laneVisual._texture:GetTexture() == aura.icon,
+        "Classic preview ignored the compiled spell indicator icon")
+    assert(laneVisual:GetWidth() == lane.buttonWidth and laneVisual:GetHeight() == lane.buttonHeight,
+        "Classic preview ignored the compiled lane button dimensions")
+    assert(skinWidth == lane.buttonWidth and skinHeight == lane.buttonHeight,
+        "Classic icon skin painter did not receive the compiled button dimensions")
+    assert(lane.width == originalWidth and lane.height == originalHeight
+        and lane.buttonWidth == originalButtonWidth and lane.buttonHeight == originalButtonHeight
+        and lane.iconStyle == originalIconStyle,
+        "Classic preview mutated the compiled indicator lane")
+    lane.width, lane.height = compiledWidth, compiledHeight
+end
+assert(A3.ResolveAuraPreviewConfig == resolveAuraPreviewConfig, "configured preview test left a resolver stub installed")
 local sampleOwner = h.env.CreateFrame("Frame", nil, frame)
 local bar = GF.PreviewSpellSample(frame, sampleOwner,
     { enabled = true, visual = "bar", size = 24, width = 100, color = { 0.2, 0.4, 0.6, 0.8 } })
