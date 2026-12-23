@@ -1403,9 +1403,6 @@ local function ApplyToUnitFrame(f)
     ApplyPowerRoundedEdge(f, false)
     RefreshSpellIndicatorRoundedEdges(f, false)
     SetModernBorderEdgesSuppressed(f, false)
-    if SUPPRESS_NATIVE_OUTLINE then
-      if f and f.ForceUpdate then f:ForceUpdate("ROUNDED_OFF") end
-    end
     return
   end
 
