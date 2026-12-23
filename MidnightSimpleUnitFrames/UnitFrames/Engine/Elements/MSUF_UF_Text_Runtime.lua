@@ -805,7 +805,11 @@ local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
     and ((not hpSecret and hp == nil) or (not hpMaxSecret and hpMax == nil))
   local pctOverride, pctOverrideSet
   if needsPercent or colorNeedsPercent then
-    pctOverride, pctOverrideSet = ConsumeDispatchPercent(rt, "_dispatchHealthPercent", "_dispatchHealthPercentReady")
+    pctOverrideSet = rt._dispatchHealthPercentReady == true
+    if pctOverrideSet then
+      pctOverride = rt._dispatchHealthPercent
+      rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
+    end
   end
   if not healthTick or frame._msufTextHealthMaxReady ~= true or frame._msufTextHealthMaxUnit ~= unit then
     SeedCachedHealthMax(frame, unit, hpMax, hpMaxSecret)
@@ -1747,10 +1751,26 @@ local function UpdateGroupHealthPercentDecimal(frame, event, unit, hp, hpMax)
   if frame and frame._msufTextDirtyMask ~= nil then
     CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
   end
-  -- Consume Health's fresh dispatch percent in the original value pipeline.
-  -- Its native decimal formatter must keep ownership of rounding: the plain
-  -- percent writer's Lua quantization can differ at half-step boundaries.
-  return UpdateHealthRuntime(frame, event, unit or frame.MSUFUnitKey, hp, hpMax)
+  unit = unit or frame.MSUFUnitKey
+  local rt = frame._msufTextRuntime
+  -- The compiler admits one percent slot without value, missing or color
+  -- consumers. Keep the native decimal writer even for readable samples.
+  if rt and rt._dispatchHealthPercentReady == true and rt.healthHotFromPercent
+    and rt.healthUsesAbsorb ~= true and rt.healthPlain ~= true and event == "UNIT_HEALTH" then
+    local slot = rt.healthSlots[1]
+    local writer = slot.secretWriter
+    if writer then
+      local pct = rt._dispatchHealthPercent
+      rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
+      if frame._msufTextHealthMaxReady ~= true or frame._msufTextHealthMaxUnit ~= unit then
+        SeedCachedHealthMax(frame, unit, hpMax, issecretvalue(hpMax) == true)
+      end
+      rt._lastHpRaw, rt._lastHpMaxRaw, rt.healthMissing = hp, hpMax, nil
+      writer(slot, hp, hpMax, pct, true, rt)
+      return
+    end
+  end
+  return UpdateHealthRuntime(frame, event, unit, hp, hpMax)
 end
 
 function HealthText.SelectEventUpdate(frame, spec, event, update)

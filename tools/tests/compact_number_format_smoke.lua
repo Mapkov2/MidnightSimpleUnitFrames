@@ -165,6 +165,65 @@ local function CheckRuntime()
         checks = 0
     end
     local watched = { numbers, format, elements .. "Runtime.lua" }
+    -- The immediate group decimal route must consume exactly the current
+    -- sample, including a ready nil. Native formatting owns half-step rounding.
+    do
+        local frame = { MSUFUnitKey = "raid2", hpTextCenter = region }
+        local spec = { scope = "group" }
+        local rt = t.CompileTextRuntime(frame, spec, {
+            healthCenter = "PERCENT", healthPercentDecimals = 1, directLayout = true })
+        local element = registered.HealthText
+        local update = element.SelectEventUpdate(frame, spec, "UNIT_HEALTH", element.Update)
+        assert(update == element.UpdateGroupPercentDecimal)
+        local function Fire(pct, maximum)
+            rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = pct, true
+            update(frame, "UNIT_HEALTH", frame.MSUFUnitKey, nil, maximum)
+            assert(not rt._dispatchHealthPercentReady and not Secrets.IsSecret(rt._dispatchHealthPercent)
+                and rt._dispatchHealthPercent == nil, "decimal percent sample survived the event")
+        end
+        local stop = Secrets.Watch(watched, { strict = true })
+        reads = 0
+        Fire(secret, secret)
+        assert(Secrets.IsSecret(region.value) and Secrets.IsSecret(frame._msufTextHealthMax))
+        Fire(50.05)
+        assert(region.value == string.format("%.1f%%", 50.05))
+        Fire(nil)
+        assert(region.value == "0.0%" and reads == 0)
+        percentage = 31.25
+        update(frame, "UNIT_HEALTH", "raid2")
+        assert(reads == 1 and region.value == string.format("%.1f%%", percentage), "stale percent without a sample")
+        frame.MSUFUnitKey = "raid3"
+        Fire(secret, 4000)
+        assert(frame._msufTextHealthMaxUnit == "raid3" and frame._msufTextHealthMax == 4000)
+        local failures = stop()
+        assert(#failures == 0, table.concat(failures, "\n"))
+
+        local vm = 0
+        local function Count()
+            local source = debug.getinfo(2, "S").source
+            if source:find("/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/", 1, true) then vm = vm + 1 end
+        end
+        for _, value in ipairs({ secret, 49.95 }) do
+            local before = writes
+            vm, checks, reads = 0, 0, 0
+            debug.sethook(Count, "", 1)
+            Fire(value)
+            debug.sethook()
+            assert(writes == before + 1 and reads == 0, "missing decimal write or redundant native read")
+            print("group decimal percent", vm, "instructions", checks, "predicates")
+            assert(vm > 0 and vm <= (Secrets.IsSecret(value) and 80 or 95), "group decimal percent budget")
+            Check(1, "warm group decimal percent")
+
+            -- Without a handoff, read the current unit instead of replaying the sample.
+            vm, percentage = 0, value
+            debug.sethook(Count, "", 1)
+            update(frame, "UNIT_HEALTH", "raid3")
+            debug.sethook()
+            assert(writes == before + 2 and reads == 1, "decimal fallback needs one read and one write")
+            assert(vm > 0 and vm <= (Secrets.IsSecret(value) and 199 or 230), "group decimal fallback budget")
+            Check(4, "group decimal fallback")
+        end
+    end
     for _, group in ipairs({ true, false }) do
         local frame, rt = Compile(group, "PERCENT")
         local stopWatch = Secrets.Watch(watched, { strict = true })
