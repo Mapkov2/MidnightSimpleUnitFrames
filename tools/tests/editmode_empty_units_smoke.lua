@@ -37,6 +37,11 @@ local function Public(name) return core.PublicGlobals[name] or env[name] end
 for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
 Public("MSUF_InitProfiles")()
 local db = env.MSUF_DB
+local oldPlayerOocFade, oldPlayerOocAlpha = db.player.oocFadeEnabled, db.player.oocFadeAlpha
+local oldPlayerHPAlpha = db.player.hpBarAlpha
+local oldTargetHPAlpha = db.target.hpBarAlpha
+db.player.oocFadeEnabled, db.player.oocFadeAlpha, db.player.hpBarAlpha = true, 0, 0
+db.target.hpBarAlpha = 0
 local units = { "player", "target", "pet", "pettarget", "focus", "targettarget", "focustarget", "boss1", "boss2", "boss3", "arena1", "arena2" }
 for _, unit in ipairs(units) do
     if core.Client.SupportsUnit(unit) then
@@ -53,6 +58,10 @@ for kind, field in pairs({ player = "castbarPlayerTimeFormat", target = "castbar
     db.general[field] = CAST_FORMATS[kind]
 end
 core.UF.Factory.SpawnAll()
+assert(core.UF.frames.player:GetAlpha() == 0, "player was not faded before Edit Mode entry")
+local playerHealthTexture = core.UF.frames.player.hpBar:GetStatusBarTexture()
+assert(playerHealthTexture and playerHealthTexture:GetAlpha() == 0,
+    "player HP alpha did not start at zero before Edit Mode entry")
 local EM2 = Public("MSUF_EM2")
 local function settle()
     local scheduler = core.Scheduler.frame
@@ -65,6 +74,50 @@ local function settle()
 end
 assert(EM2.State.Enter("player"))
 settle()
+assert(core.UF.frames.player:GetAlpha() == 1,
+    "Edit Mode entry left the Player at its out-of-combat alpha without another setting apply")
+assert(playerHealthTexture:GetAlpha() == 0.35,
+    "Edit Mode entry did not raise the Player HP alpha to its 35 percent minimum without another setting apply")
+local targetHealthTexture = core.UF.frames.target.hpBar:GetStatusBarTexture()
+assert(targetHealthTexture and targetHealthTexture:GetAlpha() == 0.35,
+    "Edit Mode entry did not raise the non-OOC Target HP alpha to its 35 percent minimum")
+do
+    local auras = core.MSUF_Auras3
+    local defensive = auras.MenuModel.CustomContainer("player", 4, true)
+    local enabled, portraitIcon, spellIDs = defensive.enabled, defensive.portraitIcon, defensive.spellIDs
+    defensive.enabled, defensive.portraitIcon, defensive.spellIDs = true, true, "774"
+    auras.BumpRuntimeConfig()
+    core.UF.Config.RefreshUnit("player")
+    local resolve, received = auras.ResolveUnitFrameConfig, {}
+    auras.ResolveUnitFrameConfig = function(unit, spec)
+        if unit == "player" or unit == "target" then received[unit] = spec end
+        return resolve(unit, spec)
+    end
+    for _, unit in ipairs({ "player", "target" }) do
+        if core.Client.SupportsUnit(unit) then auras.EditMode.RefreshUnit(unit) end
+    end
+    auras.ResolveUnitFrameConfig = resolve
+    for _, unit in ipairs({ "player", "target" }) do
+        if core.Client.SupportsUnit(unit) then
+            local frame = core.UF.frames[unit]
+            assert(received[unit] == frame.MSUFSpec, unit .. ": aura Edit Mode did not resolve with the runtime frame spec")
+            local runtime = resolve(unit, frame.MSUFSpec)
+            local portraitLane = runtime and runtime.lanes
+                and (runtime.lanes.defensivePortrait or runtime.lanes.targetDotPortrait)
+            local laneGroup = auras.EditMode.groups[unit] and auras.EditMode.groups[unit].custom4
+            if unit == "player" then
+                assert(portraitLane, "test fixture did not compile Player Defensive portrait placement")
+            end
+            if portraitLane then
+                assert(not (laneGroup and laneGroup:IsShown()), unit .. ": portrait aura was also offered as a draggable normal lane")
+            end
+        end
+    end
+    defensive.enabled, defensive.portraitIcon, defensive.spellIDs = enabled, portraitIcon, spellIDs
+    auras.BumpRuntimeConfig()
+    core.UF.Config.RefreshUnit("player")
+    auras.EditMode.RefreshUnit("player")
+end
 
 local function Fraction(bar)
     local _, top = bar:GetMinMaxValues()
@@ -124,8 +177,51 @@ live.target = true
 Public("MSUF_EM2_ReforcePreviewFrames")()
 settle()
 Live("target")
+if core.Client.SupportsUnit("boss2") then
+    local disabled = core.UF.frames.boss2
+    disabled.MSUFSpec.enabled, disabled._msufDisabledByConfig = false, true
+    disabled:Hide()
+    Public("MSUF_EM2_ReforcePreviewFrames")()
+    core.UF.ApplyBossPreviewState(true, "disabled-frame-regression")
+    assert(not disabled:IsShown() and not disabled:IsMouseEnabled(),
+        "disabled boss frame flashed or accepted mouse input in Edit Mode: shown=" .. tostring(disabled:IsShown()) .. ", mouse=" .. tostring(disabled:IsMouseEnabled()) .. ", forced=" .. tostring(disabled._msufBossPreviewForced))
+    disabled.MSUFSpec.enabled, disabled._msufDisabledByConfig = true, nil
+    core.UF.ApplyBossPreviewState(true, "disabled-frame-regression-restore")
+end
 local animation = core.PreviewAnimation
 assert(animation.SetEnabled(true, "edit_mode"))
+do
+    local targetConf = db.target
+    local oldCombatEnabled, oldResurrectionEnabled = targetConf.showCombatStateIndicator, targetConf.showIncomingResIndicator
+    targetConf.showCombatStateIndicator, targetConf.showIncomingResIndicator = true, true
+    core.UF.Config.RefreshUnit("target")
+    local frame = core.UF.frames.target
+    local status = frame.MSUFSpec.status
+    assert(status.combat.enabled == true and status.incomingRes.enabled == true,
+        "enabled Motion status icons did not compile from the unit profile")
+    local oldCombat, oldResurrection, oldReady = status.combat, status.incomingRes, status.readyCheck
+    local combat = frame.combatStateIndicatorIcon or frame:CreateTexture(nil, "OVERLAY")
+    local resurrection = frame.incomingResIndicatorIcon or frame.resurrectIcon or frame:CreateTexture(nil, "OVERLAY")
+    local ready = frame.readyCheckIcon or frame:CreateTexture(nil, "OVERLAY")
+    frame.combatStateIndicatorIcon, frame.incomingResIndicatorIcon, frame.readyCheckIcon = combat, resurrection, ready
+    status.combat = { enabled = false }
+    status.incomingRes = { enabled = false }
+    status.readyCheck = { enabled = false }
+    combat:Show()
+    resurrection:Show()
+    ready:Show()
+    animation.ApplyUnitFrame(frame, 1, "target")
+    assert(not combat:IsShown() and not resurrection:IsShown() and not ready:IsShown(),
+        "Motion showed combat, resurrection, or ready-check icons disabled in the status spec")
+    status.combat, status.incomingRes, status.readyCheck = oldCombat, oldResurrection, oldReady
+    animation.ApplyUnitFrame(frame, 1, "target")
+    assert(oldCombat and oldCombat.enabled == true and combat:IsShown(),
+        "Motion did not show an enabled combat icon from the compiled unit settings")
+    targetConf.showCombatStateIndicator, targetConf.showIncomingResIndicator = oldCombatEnabled, oldResurrectionEnabled
+    core.UF.Config.RefreshUnit("target")
+    animation.SetEnabled(false)
+    assert(animation.SetEnabled(true, "edit_mode"))
+end
 settle()
 Live("target")
 if core.Client.SupportsUnit("arena1") then Live("arena1") end
@@ -209,6 +305,27 @@ if core.Client.SupportsUnit("boss1") then
     cb.Previews.SetBossCastbarTestMode(false)
     assert(bossPreview.statusBar.MSUF_hideFillTexture == true, "stopping boss test cast did not hide its fill")
 end
+if core.Client.SupportsUnit("boss1") then
+    local cb = core.Castbars
+    local savedIcon = db.general.showBossCastIcon
+    db.general.showBossCastIcon = false
+    cb.Config.Invalidate()
+    cb.Config.Compile()
+    cb.Previews.SetBossCastbarTestMode(true)
+    assert(animation.SetEnabled(true, "edit_mode"))
+    settle()
+    for index = 1, 5 do
+        local preview = assert(cb.Frames.Get("bossPreview", index), "missing animated boss castbar preview")
+        assert(preview.icon and not preview.icon:IsShown(),
+            "Motion or a test cast forced the disabled boss castbar icon visible")
+    end
+    assert(animation.SetEnabled(false))
+    cb.Previews.SetBossCastbarTestMode(false)
+    db.general.showBossCastIcon = savedIcon
+    cb.Config.Invalidate()
+    cb.Config.Compile()
+    cb.Previews.UpdatePlayerCastbarPreview()
+end
 local function Outside()
     for _, unit in ipairs(units) do
         local f = core.UF.frames[unit]
@@ -227,6 +344,10 @@ end
 EM2.State.Exit("save")
 settle()
 Outside()
+assert(core.UF.frames.player:GetAlpha() == 0, "Edit Mode exit did not restore the Player out-of-combat alpha")
+db.player.oocFadeEnabled, db.player.oocFadeAlpha = oldPlayerOocFade, oldPlayerOocAlpha
+db.player.hpBarAlpha = oldPlayerHPAlpha
+db.target.hpBarAlpha = oldTargetHPAlpha
 world:FireEvent("UNIT_TARGET", "pet")
 settle()
 Outside()
@@ -255,4 +376,52 @@ for field, symbol in pairs({ combatStateIndicatorIcon = "weapon_axes_crossed", i
     assert(icon:IsShown() and not icon:GetAtlas() and icon:GetTexture():find(symbol, 1, true)
         and table.concat(icon.texCoord, ",") == "0,1,0,1", "Motion replaced the chosen symbol: " .. symbol)
 end
-print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art, save and combat exit")
+EM2.State.Exit("save")
+db.player.hpBarAlpha = 0
+assert(EM2.State.Enter("player", { provider = "ellesmere" }), "external preview entry failed")
+settle()
+assert(core.UF.CompileAlphaRuntime, "missing alpha runtime compiler")
+core.UF.CompileAlphaRuntime(core.UF.frames.player, core.UF.frames.player.MSUFSpec)
+EM2.State.SuspendExternalPreview()
+core.UF.frames.player.hpBar:GetStatusBarTexture():SetAlpha(0)
+assert(EM2.State.ResumeExternalPreview(), "external preview resume failed")
+settle()
+assert(core.UF.frames.player.hpBar:GetStatusBarTexture():GetAlpha() == 0.35,
+    "external preview resume did not restore the Edit Mode HP alpha floor")
+EM2.State.Exit("save")
+db.player.hpBarAlpha = oldPlayerHPAlpha
+-- Unit Frames off also owns the fake Edit Mode samples. A late preview refresh
+-- must not show aura lanes or Player/Target/Focus castbars after entering Edit
+-- Mode with the system already stopped.
+db.general.castbarPlayerPreviewEnabled = true
+db.general.playerCastbarTestMode, db.general.targetCastbarTestMode, db.general.focusCastbarTestMode = true, true, true
+assert(core.Lifecycle.SetSystemWantedOff("unitframes", true), "Unit Frames off refused the Edit Mode sample check")
+assert(EM2.State.Enter("player"), "Unit Frames off preview setup could not enter Edit Mode")
+settle()
+local auraEdit = core.MSUF_Auras3.EditMode
+core.Castbars.Previews.UpdatePlayerCastbarPreview()
+for _, kind in ipairs({ "player", "target", "focus" }) do
+    local preview = core.Castbars.Frames.Get(kind .. "Preview")
+    assert(not (preview and preview:IsShown()), kind .. ": castbar sample appeared after entering Edit Mode with Unit Frames stopped")
+end
+core.Castbars.Previews.SetPlayerCastbarTestMode(true, true)
+core.Castbars.Previews.SetTargetCastbarTestMode(true, true)
+core.Castbars.Previews.SetFocusCastbarTestMode(true, true)
+core.Castbars.Previews.UpdatePlayerCastbarPreview()
+for unit, byKind in pairs(auraEdit.groups or {}) do
+    for kind, group in pairs(byKind) do
+        assert(not (group and group.IsShown and group:IsShown()), unit .. "/" .. tostring(kind) .. ": aura sample stayed visible after Unit Frames stopped")
+    end
+end
+core.MSUF_Auras3.RefreshEditPreview()
+for unit, byKind in pairs(auraEdit.groups or {}) do
+    for kind, group in pairs(byKind) do
+        assert(not (group and group.IsShown and group:IsShown()), unit .. "/" .. tostring(kind) .. ": aura sample returned from a refresh while Unit Frames were stopped")
+    end
+end
+core.Castbars.Previews.UpdatePlayerCastbarPreview()
+for _, kind in ipairs({ "player", "target", "focus" }) do
+    local preview = core.Castbars.Frames.Get(kind .. "Preview")
+    assert(not (preview and preview:IsShown()), kind .. ": castbar sample returned from a refresh while Unit Frames were stopped")
+end
+print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art, external resume, save and combat exit")

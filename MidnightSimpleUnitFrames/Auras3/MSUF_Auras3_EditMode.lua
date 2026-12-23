@@ -58,8 +58,12 @@ local function IsEditModeActive()
     return (EditState and EditState.active == true) or MSUF_UnitEditModeActive == true
 end
 
+local function UnitFramesOff()
+    return MSUF.Lifecycle.SystemOff("unitframes")
+end
+
 local function EditPreviewActive()
-    return IsEditModeActive() and PublicGlobals.MSUF_UnitPreviewActive == true
+    return not UnitFramesOff() and IsEditModeActive() and PublicGlobals.MSUF_UnitPreviewActive == true
 end
 
 --- Menu2's boss page keeps the out-of-menu boss frame preview alive; boss aura
@@ -74,6 +78,7 @@ local function ArenaPageAuraPreviewActive()
 end
 
 local function UnitPreviewActive(unit)
+    if UnitFramesOff() then return false end
     if EditPreviewActive() then return true end
     if unit == nil then return BossPageAuraPreviewActive() or ArenaPageAuraPreviewActive() end
     if (ARENA_UNITS[unit] == true or IsArenaScope(unit)) and ArenaPageAuraPreviewActive() then
@@ -171,6 +176,11 @@ local function RequestEditModeAurasRefresh(delay)
         if serial == editRefreshSerial then RunNextFrame(Step, EM) end
     end)
 end
+
+MSUF.Lifecycle.OnSystemStop("unitframes", function()
+    CancelQueuedEditRefresh()
+    EM.HideAll()
+end)
 
 local CoreRefreshAll = A3.RefreshAll
 function A3.RefreshAll(...)

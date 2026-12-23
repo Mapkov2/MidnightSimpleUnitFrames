@@ -367,6 +367,10 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
   local units = { kind .. "1", kind .. "2", kind .. "3", kind .. "4", kind .. "5" }
   -- The client publishes its fixed supported slot count before elements load.
   local count = kind == "boss" and 5 or (tonumber(MSUF.Client.MaxArenaOpponents) or 3)
+  local function PreviewFrameEnabled(frame)
+    local spec = frame and frame.MSUFSpec
+    return frame and frame._msufDisabledByConfig ~= true and not (spec and spec.enabled == false)
+  end
   local function ApplyFrames(active)
     -- A frame stopped with Unit Frames has no unit watch or visibility driver left: a sample shown on it would never hide.
     active = active and not MSUF.Lifecycle.SystemOff("unitframes")
@@ -375,7 +379,11 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
     for i = 1, count do
       local unit = units[i]
       local frame = frames and frames[unit]
-      if frame and active and UnitExistsPlain(unit) ~= true then
+      if frame and not PreviewFrameEnabled(frame) then
+        if frame.Hide then frame:Hide() end
+        if frame.EnableMouse then frame:EnableMouse(false) end
+        if clear(frame, true) then cleared = true end
+      elseif frame and active and UnitExistsPlain(unit) ~= true then
         frame:Show()
         if frame._msufAppearance then MSUF.UFVisuals.SetFrameAlpha(frame, 1)
         elseif frame.SetAlpha then frame:SetAlpha(1) end
@@ -402,7 +410,9 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
       local frame = frames[units[i]]
       if frame then
         sawFrame = true
-        if active then
+        if not PreviewFrameEnabled(frame) then
+          -- Disabled frames are intentionally hidden and need no sample lifecycle work.
+        elseif active then
           if frame[forcedKey] ~= true then return false end
           if frame.IsShown and not frame:IsShown() then return false end
         elseif frame[forcedKey] == true then return false end

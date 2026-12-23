@@ -175,6 +175,10 @@ local function GetPreviewFrame(unitKey)
 end
 
 local function ReforcePreviewFrame(frame, _, want)
+    local spec = frame.MSUFSpec
+    if frame._msufDisabledByConfig == true or (spec and spec.enabled == false) then
+        return
+    end
     if frame.ForceUpdate then frame:ForceUpdate("EM2_PREVIEW") end
     if want then
         frame:Show()

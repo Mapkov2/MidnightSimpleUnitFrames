@@ -219,17 +219,28 @@ local function PositionPreview(unit, frame)
     ApplyCastbarFrameLayer(frame, general, unit)
 end
 
-local function PositionPlayerCastbarPreview()
-    PositionPreview("player", Frames.playerPreview or CreatePreview("player"))
+local function UnitFramesPreviewAllowed()
+    local lifecycle = MSUF.Lifecycle
+    return not (lifecycle and lifecycle.SystemOff("unitframes"))
 end
 
-local function PositionTargetCastbarPreview()
-    PositionPreview("target", Frames.targetPreview or CreatePreview("target"))
+local function EditModeCastbarPreviewActive()
+    return UnitFramesPreviewAllowed() and MSUF_UnitEditModeActive == true
 end
 
-local function PositionFocusCastbarPreview()
-    PositionPreview("focus", Frames.focusPreview or CreatePreview("focus"))
+local function PositionUnitCastbarPreview(unit)
+    local frame = Frames.Get(unit .. "Preview")
+    if not UnitFramesPreviewAllowed() then
+        if frame then frame:Hide() end
+        return false
+    end
+    PositionPreview(unit, frame or CreatePreview(unit))
+    return true
 end
+
+local function PositionPlayerCastbarPreview() return PositionUnitCastbarPreview("player") end
+local function PositionTargetCastbarPreview() return PositionUnitCastbarPreview("target") end
+local function PositionFocusCastbarPreview() return PositionUnitCastbarPreview("focus") end
 
 local function ApplyPreviewCastText(frame, label)
     Utils.CapturePlayerSpellRank(frame, nil, Translate("Rank 4"))
@@ -369,7 +380,6 @@ local function StartPreviewTest(frame)
     if frame.icon then
         frame.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
         if frame._msufPickupIconShown then frame._msufPickupIconShown = false end
-        if frame.icon.Show then frame.icon:Show() end
     end
 
     Fade.Show(frame)
@@ -387,7 +397,7 @@ local function SetUnitTestMode(unit, enabled, transient)
     end
 
     local requested = transient and enabled == true or general[config.test] == true
-    local active = MSUF_UnitEditModeActive == true and requested
+    local active = EditModeCastbarPreviewActive() and requested
     local frame
     if unit == "player" and not (general.castbarPlayerPreviewEnabled and Frames.playerPreview) then
         Manager.InitSafePlayerCastbar()
@@ -451,7 +461,7 @@ local function SetPoolPreviewTestMode(preview, enabled, transient)
         general[preview.testModeKey] = enabled and true or false
     end
 
-    local active = MSUF_UnitEditModeActive == true
+    local active = EditModeCastbarPreviewActive()
         and (transient and enabled == true or general[preview.testModeKey] == true)
     if active then
         for index = 1, preview.maxFrames do preview:Create(index) end
@@ -478,10 +488,6 @@ Previews.SetBossCastbarTestMode = SetBossCastbarTestMode
 Publish("MSUF_SetBossCastbarTestMode", Previews.SetBossCastbarTestMode)
 Previews.SetArenaCastbarTestMode = SetArenaCastbarTestMode
 Publish("MSUF_SetArenaCastbarTestMode", Previews.SetArenaCastbarTestMode)
-
-local function EditModeCastbarPreviewActive()
-    return MSUF_UnitEditModeActive == true
-end
 
 local poolPreviewsPending = false
 
@@ -592,6 +598,7 @@ local function UpdatePlayerCastbarPreview()
     end
     UpdateCastbarTextures(true)
 end
+MSUF.Lifecycle.OnSystemStop("unitframes", UpdatePlayerCastbarPreview)
 
 --- Boss and arena castbar drags position their previews every tick: one
 --- shared callback instead of a new closure per call.
@@ -602,7 +609,7 @@ local function PositionPreviewFrame(frame, index)
 end
 
 local function PositionCastbarPreviewUnit(unit)
-    if MSUF_UnitEditModeActive ~= true or not EnsureGeneralDB().castbarPlayerPreviewEnabled then
+    if not EditModeCastbarPreviewActive() or not EnsureGeneralDB().castbarPlayerPreviewEnabled then
         return false
     end
 

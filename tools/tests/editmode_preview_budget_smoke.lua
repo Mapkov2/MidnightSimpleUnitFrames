@@ -62,7 +62,8 @@ c.PreviewAnimation.enabled = false
 EM.RefreshUnit("target")
 assert(icon.CooldownText:GetText() == static, "native animation stop left animated pixels")
 -- The real HUD mover resolves its current owner and writes only its displayed position.
-local cfg = assert(A3.ResolveUnitFrameConfig("target"))
+local frame = assert(c.UF.frames.target)
+local cfg = assert(A3.ResolveUnitFrameConfig("target", frame.MSUFSpec))
 local source = assert(cfg.lanes.buff)
 local savedX, savedY = source.x, source.y
 local resolve, metrics = A3.ResolveOutlineLaneOffset, A3.OutlineLaneMetrics

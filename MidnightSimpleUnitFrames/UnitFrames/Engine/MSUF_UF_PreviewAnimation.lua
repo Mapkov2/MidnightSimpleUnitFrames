@@ -537,19 +537,23 @@ end
 -- The status element owns the art: its texture cache does not see a write made here.
 local function ApplyStatus(frame, state)
   local pulse = 0.55 + (tonumber(state and state.pulse) or 0) * 0.45
+  local status = frame and frame.MSUFSpec and frame.MSUFSpec.status
+  local combatEnabled = status and status.combat and status.combat.enabled == true
+  local resurrectionEnabled = status and status.incomingRes and status.incomingRes.enabled == true
+  local readyEnabled = status and status.readyCheck and status.readyCheck.enabled == true
   local combat = frame and frame.combatStateIndicatorIcon
   if combat then
-    SetRegionShown(combat, true, pulse)
+    SetRegionShown(combat, combatEnabled, pulse)
   end
 
   local incoming = frame and (frame.incomingResIndicatorIcon or frame.resurrectIcon)
   if incoming then
-    SetRegionShown(incoming, (state and state.phase or 0) > 0.70, 0.88)
+    SetRegionShown(incoming, resurrectionEnabled and (state and state.phase or 0) > 0.70, 0.88)
   end
 
   local ready = frame and frame.readyCheckIcon
   if ready then
-    SetRegionShown(ready, (state and state.phase or 0) > 0.46 and (state and state.phase or 0) < 0.62, 0.88)
+    SetRegionShown(ready, readyEnabled and (state and state.phase or 0) > 0.46 and (state and state.phase or 0) < 0.62, 0.88)
   end
 end
 
@@ -873,7 +877,6 @@ local function ApplyCastbarPreviewFrame(frame, index, kind, label)
     if frame.timeText.SetAlpha then frame.timeText:SetAlpha(showTime and 1 or 0) end
     SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
   end
-  if frame.icon and frame.icon.Show then frame.icon:Show() end
   -- Spark creation, geometry, and visibility are owned by the cold castbar
   -- style pass. Preview animation only advances the fill and must not override
   -- the user's castbarShowSpark setting on every animation tick.

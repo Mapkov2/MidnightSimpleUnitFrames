@@ -98,7 +98,7 @@ function Preview:ShownInEditMode(general)
     -- Edit-mode preview flags live in SavedVariables for legacy integrations.
     -- A logout can bypass the normal Edit Mode exit and leave that flag true,
     -- so the runtime session state must remain the authority for visibility.
-    if MSUF_UnitEditModeActive ~= true or not general.castbarPlayerPreviewEnabled then
+    if MSUF.Lifecycle.SystemOff("unitframes") or MSUF_UnitEditModeActive ~= true or not general.castbarPlayerPreviewEnabled then
         return false
     end
     if KindDisabled(self.kind) then
@@ -112,6 +112,7 @@ end
 
 function Preview:Enabled()
     local general = GeneralDB()
+    if MSUF.Lifecycle.SystemOff("unitframes") then return false end
     -- The Menu2 castbar page's transient preview must survive texture and
     -- layout re-applies that funnel through Update, even while the persistent
     -- preview option is off.
