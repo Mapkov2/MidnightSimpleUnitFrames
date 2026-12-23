@@ -212,6 +212,25 @@ Check(M.ColorsPage.GetClassPowerSlotMode("COMBO_POINTS") == "ramp" and bars.clas
 bars.classPowerSlotColorModes.HOLY_POWER = nil
 Workspace.ResetToDefaults("class")
 Check(bars.classPowerSlotColorModes == nil, "class reset retained an empty slot map")
+-- Class resource measured from the cooldowns (Quick Setup, an Edit Mode step), then Reset: the factory place is measured from
+-- the player frame, so the next cooldown anchor stands where it does on a fresh profile.
+do
+    local viewer, container = env.CreateFrame("Frame", nil, env.UIParent), env.CreateFrame("Frame", nil, env.UIParent)
+    viewer:SetSize(304, 35)
+    viewer:Show()
+    local function Gap(place) return mw.core.CPFactoryShared.Core.CP_AboveCooldownGap(viewer, container, place, 4) end
+    defaults.bars.classPowerOffsetY = -41 -- the shipped place, which this world's defaults lack
+    local fresh = Gap(F.CopySnapshot(defaults.bars))
+    bars.classPowerAnchorToCooldown, bars.classPowerCooldownTopAnchor, bars.classPowerOffsetY = true, true, 12
+    M.ClearHistory()
+    Workspace.ResetToDefaults("class")
+    local reset = Gap(F.CopySnapshot(bars))
+    Check(reset == fresh, ("a reset class resource anchored to the cooldowns again stands %s px above them, a fresh one %s px")
+        :format(reset, fresh))
+    Check(M.Undo() and bars.classPowerCooldownTopAnchor and bars.classPowerOffsetY == 12,
+        "undo of the class reset lost the place above the cooldowns")
+    Workspace.ResetToDefaults("class")
+end
 -- Size copies respect the same global width gate as the Player Power slider.
 bars.detachedPowerBarWidthMode = "cooldown"
 db.player.detachedPowerBarWidth, db.player.detachedPowerBarSyncClassPower = 210, true

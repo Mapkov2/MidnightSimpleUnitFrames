@@ -75,7 +75,10 @@ local function KeysOf(kind)
     for path, key in pairs(M.ClassPowerPageParts.CLASSPOWER_SETTING_KEY_BY_PATH) do
         if Workspace.KindForPath(path) == kind then keys[key] = true end
     end
-    if kind == "power" then
+    if kind == "class" then
+        -- The factory offset is measured from the player frame: a later cooldown anchor converts it, as on a fresh profile.
+        keys["bars.classPowerCooldownTopAnchor"] = true
+    elseif kind == "power" then
         keys["player.detachedPowerBarShape"] = true
         keys["player.powerFontSize"] = true
         -- The outline slider also writes the attached bar's border; a free bar remembers its place on the screen.
