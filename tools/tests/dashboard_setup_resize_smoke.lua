@@ -343,7 +343,21 @@ end
 local _, suiteRight, suiteY = CheckButton("Suite Setup")
 local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
-CheckButton("Wago Profiles", 16)
+CheckButton("Check out MSUF Homepage", 16)
+do
+    local registry = core.PublicGlobals
+    local original, copied = registry.MSUF_ShowCopyLink
+    registry.MSUF_ShowCopyLink = function(_, url) copied = url end
+    local homepage, hasIcon = Button("Check out MSUF Homepage"), false
+    for _, region in ipairs({ homepage:GetRegions() }) do
+        if region:GetObjectType() == "Texture" and region:GetTexture() ==
+            "Interface/AddOns/MidnightSimpleUnitFrames/Media/MSUF_MinimapIcon.tga" then hasIcon = true end
+    end
+    assert(hasIcon, "Dashboard homepage icon")
+    homepage:Click()
+    registry.MSUF_ShowCopyLink = original
+    assert(copied == "https://msuf.dev/" and not Button("Wago Profiles"), "Dashboard homepage link")
+end
 CheckButton("Open Suite Modules", 16)
 needsSetup = false
 M.MarkMenuDataDirty("suite-completed")
@@ -432,9 +446,9 @@ for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     CheckChangelogTabs()
     local _, setupEdge, setupY = CheckButton("Redo Suite Setup")
     local presetLeft, _, presetY = CheckButton("Frame presets")
-    local _, _, wagoY = CheckButton("Wago Profiles")
+    local _, _, homepageY = CheckButton("Check out MSUF Homepage")
     assert(setupEdge + 8 == presetLeft and setupY == presetY, "setup buttons lost their row")
-    assert((wagoY < presetY) == (nextWidth - 44 < 506), "Wago wrapped at the wrong width")
+    assert((homepageY < presetY) == (nextWidth - 44 < 562), "Homepage wrapped at the wrong width")
     CheckButton("Open Suite Modules")
 end
 assert(M.cache.home == wide, "returning to a width class did not reuse its Dashboard")
@@ -493,7 +507,7 @@ assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelo
 CheckChangelog()
 assert(not Button("Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
 CheckButton("Frame presets")
-CheckButton("Wago Profiles")
+CheckButton("Check out MSUF Homepage")
 
 -- Fresh installs offer the compact frame setup on supported clients.
 local FL = core.FirstLoad6
@@ -532,7 +546,7 @@ SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload"), "standalone first run did not offer frame setup")
 Button("Open full settings"):Click()
 Settle()
-assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and Button("Wago Profiles"),
+assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and Button("Check out MSUF Homepage"),
     "leaving standalone setup did not return to the Dashboard")
 Arm("fresh", "pending")
 local function SceneTexts()

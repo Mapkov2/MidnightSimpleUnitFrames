@@ -783,12 +783,12 @@ local function OpenSuiteSetup()
     end
 end
 --- The setup card: Suite Setup (when the Suite is installed), the unit frame presets
---- and the community profiles on Wago.
+--- and the MSUF homepage.
 function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local root, x0, mainW = state.root, state.x0, state.mainW
     local canOpenSuite = MSUF.SuiteLink.CanOpenInstaller()
-    local suiteW, presetW, wagoW, gap = 168, 140, 150, 8
-    local widths = { presetW, wagoW }
+    local suiteW, presetW, homepageW, gap = 168, 140, 206, 8
+    local widths = { presetW, homepageW }
     if canOpenSuite then table.insert(widths, 1, suiteW) end
     local rowW = -gap
     for i = 1, #widths do rowW = rowW + widths[i] + gap end
@@ -828,13 +828,13 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
           help = "Choose a preset for your unit frames, or keep your current profile." },
         "Choose a preset for your unit frames, or keep your current profile.")
     placed[#placed + 1] = { presets, presetW }
-    local wago = Button(launcher, "Wago Profiles", 16, actionY, wagoW, 34,
-        function() CopyLink("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf") end,
-        nil, "guided_setup.browse_wago_profiles", "action",
-        { actionKey = "copy_wago_profiles_link",
-          keywords = { "Browse Wago profiles", "Wago profile imports" },
-          help = "Opens a copyable link to the MSUF profile imports on Wago." }, "Browse Wago profiles")
-    placed[#placed + 1] = { wago, wagoW }
+    local homepage = Button(launcher, "Check out MSUF Homepage", 16, actionY, homepageW, 34,
+        function() CopyLink("MSUF Homepage", "https://msuf.dev/") end,
+        nil, "guided_setup.homepage", "action",
+        { actionKey = "copy_msuf_homepage_link",
+          keywords = { "MSUF Homepage", "msuf.dev" },
+          help = "Copy the link to the MSUF homepage." }, "Copy the link to the MSUF homepage.")
+    placed[#placed + 1] = { homepage, homepageW }
     if wide then
         local right = 16
         for i = #placed, 1, -1 do
@@ -851,16 +851,16 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
             x = x + width + gap
         end
     end
-    local wagoIcon = PixelLayoutRegion(wago:CreateTexture(nil, "ARTWORK", nil, 3))
-    wagoIcon:SetTexture(ICON_DIR .. "Wago.png")
-    wagoIcon:SetSize(22, 22)
-    wagoIcon:SetPoint("LEFT", wago, "LEFT", 8, 0)
-    if wago._msuf2Label then
-        wago._msuf2Label:ClearAllPoints()
-        wago._msuf2Label:SetPoint("LEFT", wagoIcon, "RIGHT", 6, 0)
-        wago._msuf2Label:SetPoint("RIGHT", wago, "RIGHT", -10, 0)
-        wago._msuf2Label:SetJustifyH("CENTER")
-        WordWrap(wago._msuf2Label)
+    local homepageIcon = PixelLayoutRegion(homepage:CreateTexture(nil, "ARTWORK", nil, 3))
+    homepageIcon:SetTexture("Interface/AddOns/MidnightSimpleUnitFrames/Media/MSUF_MinimapIcon.tga")
+    homepageIcon:SetSize(22, 22)
+    homepageIcon:SetPoint("LEFT", homepage, "LEFT", 8, 0)
+    if homepage._msuf2Label then
+        homepage._msuf2Label:ClearAllPoints()
+        homepage._msuf2Label:SetPoint("LEFT", homepageIcon, "RIGHT", 6, 0)
+        homepage._msuf2Label:SetPoint("RIGHT", homepage, "RIGHT", -10, 0)
+        homepage._msuf2Label:SetJustifyH("CENTER")
+        WordWrap(homepage._msuf2Label)
     end
     if suite then
         local function RefreshSuiteLabel()

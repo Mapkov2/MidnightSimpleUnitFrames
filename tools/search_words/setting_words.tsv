@@ -1138,7 +1138,7 @@ menu2.home.dashboard.display.recovery.disclosure	expand, collapse, show more, de
 menu2.home.dashboard.display.recovery.factory.reset.all	wipe, erase, clear all, default everything, restore defaults, reset everything, nuke, start over, clean slate, fresh start, factory
 menu2.home.dashboard.display.recovery.print.help	export, print, paper, document, guide, manual, handout, write out, help sheet, printout, instructions, copy text, readme, printable
 menu2.home.dashboard.display.recovery.reset.positions	move back, default place, home, recenter, restore position, put back, reset layout, default spots, unstuck, lost frames, find frames
-menu2.home.dashboard.guided.setup.browse.wago.profiles	import, profile, share, presets, download, wago, export, community, load profile, setup, browse, sharing, profile library, get presets
+menu2.home.dashboard.guided.setup.homepage	homepage, website, msuf.dev, profile, login skins, presets, download, community, browse, sharing, profile library, get presets
 menu2.home.dashboard.scaling.disclosure	ui scale, zoom, resize, global scale, size multiplier, dpi, bigger ui, smaller ui, screen fit, proportions, overall scale, whole ui
 menu2.home.dashboard.scaling.global.ui.apply	confirm, save, commit, accept, go, use, activate, done, ok, finish, submit, make it stick, apply now, lock in
 menu2.home.dashboard.scaling.global.ui.percent	ui size, interface size, overall size, zoom, everything bigger, everything smaller, magnify, scaling, all scale, percent, global size
