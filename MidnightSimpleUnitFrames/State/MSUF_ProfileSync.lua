@@ -187,8 +187,11 @@ function Sync.Validate(groups)
     end
     return clean
 end
-local function Excluded(path,group,source,target)
+local function GroupExcluded(path, group)
     for _,excluded in ipairs(group.exclude) do if Fields.Overlaps(path,excluded) then return true end end
+    return false
+end
+local function VariantExcluded(path, source, target)
     for _,db in ipairs({source,target}) do
         local entries=db.profileVariants and db.profileVariants.entries or {}
         for _,entry in ipairs(entries) do
@@ -196,6 +199,9 @@ local function Excluded(path,group,source,target)
         end
     end
     return false
+end
+local function Excluded(path,group,source,target)
+    return GroupExcluded(path, group) or VariantExcluded(path, source, target)
 end
 -- Walk leaves even when a whole source table was inserted/deleted. Copying that
 -- parent wholesale would bypass excluded descendants in the receiving profile.
@@ -261,11 +267,15 @@ end
 -- A reset or import replaces the active profile on purpose; it stays in that
 -- profile. Re-basing makes only the edits after it reach the other members.
 function Sync.Rebase() Sync.Activate(true) end
-local function MemberTarget(profile)
+local function MemberTarget(profile, migrate)
     local schema = MSUF.DefaultsSchema
     local dormant = schema.HasCurrentSparseProfile(profile)
     local target = dormant and MSUF.ProfileNormalize.ResolveStoredProfile(profile, true) or profile
     if schema.IsQuarantinedProfile(target) then target = schema.QuarantineProfile(target) end
+    if migrate then
+        local migrations = MSUF.ProfileMigrations
+        if not schema.IsCurrentProfile(target) then target = migrations.PrepareBinding(target) or target end
+    end
     return target, dormant and target == profile
 end
 local function CopyChanges(target, group, source)
@@ -293,17 +303,226 @@ local function WriteField(target, field, source)
         Fields.Write(target, path, nil)
     end
 end
-local function ApplyMemberChanges(profile, group, source, changes, pending)
-    local target, restored, why
-    if pending then
-        target, restored = MemberTarget(profile)
-        changes, why = CopyChanges(target, group, source)
-        if not changes then return restored, why end
+local SCREEN_PLACE_MEMBER = { screenPositionMode = true, screenPositionHeight = true }
+local DETACHED_SCREEN_PLACE = {
+    detachedPowerBarOriginX = true, detachedPowerBarOriginY = true,
+    detachedPowerBarOffsetX = true, detachedPowerBarOffsetY = true,
+}
+local function ScreenPlaceFamily(key)
+    if DETACHED_SCREEN_PLACE[key] then return "detached" end
+    if Fields.ScreenPlace[key] then return "frame" end
+end
+local function ScaleScreenPositionChanges(changes, group, source, target, pending)
+    local scaled, variantPlaceRoot, blockedReferenceRoot = nil, {}, {}
+    local function MarkVariantPlaces(db)
+        local entries = db.profileVariants and db.profileVariants.entries or {}
+        for _, entry in ipairs(entries) do
+            for _, field in ipairs(entry.patch or {}) do
+                local path = field.path
+                if type(path) == "table" and #path == 2 then
+                    local family = ScreenPlaceFamily(path[2])
+                    if family then
+                        variantPlaceRoot[path[1]] = variantPlaceRoot[path[1]] or {}
+                        variantPlaceRoot[path[1]][family] = true
+                    end
+                    if family or SCREEN_PLACE_MEMBER[path[2]] then
+                        blockedReferenceRoot[path[1]] = true
+                    end
+                end
+            end
+        end
     end
+    MarkVariantPlaces(source)
+    MarkVariantPlaces(target)
+    local function BeginCopy(index)
+        if scaled then return end
+        scaled = {}
+        for i = 1, index - 1 do scaled[i] = changes[i] end
+    end
+    for _, path in ipairs(group.exclude) do
+        if #path == 2 and (Fields.ScreenPlace[path[2]] or SCREEN_PLACE_MEMBER[path[2]]) then
+            blockedReferenceRoot[path[1]] = true
+        end
+    end
+    for index, field in ipairs(changes) do
+        local path, key = field.path, field.path[#field.path]
+        local value = field.value
+        local family = #path == 2 and ScreenPlaceFamily(key)
+        if family and variantPlaceRoot[path[1]] and variantPlaceRoot[path[1]][family] then
+            BeginCopy(index)
+            scaled[index] = false
+        elseif #path == 2 and blockedReferenceRoot[path[1]] and SCREEN_PLACE_MEMBER[key] then
+            BeginCopy(index)
+            scaled[index] = false
+        elseif #path == 2 and not pending and SCREEN_PLACE_MEMBER[key] then
+            BeginCopy(index)
+            scaled[index] = false
+        elseif #path == 2 and Fields.ScreenPlace[key] and type(value) == "number" then
+            local root = path[1]
+            local sourceMode = Fields.Read(source, { root, "screenPositionMode" })
+            local targetMode = Fields.Read(target, { root, "screenPositionMode" })
+            local sourceHeight = Fields.Read(source, { root, "screenPositionHeight" })
+            local targetHeight = Fields.Read(target, { root, "screenPositionHeight" })
+            if (not pending or blockedReferenceRoot[root])
+                and sourceMode == "relativeHeight" and targetMode == "relativeHeight"
+                and type(sourceHeight) == "number" and type(targetHeight) == "number"
+                and sourceHeight >= 400 and sourceHeight <= 10000
+                and targetHeight >= 400 and targetHeight <= 10000 then
+                local adapted = { [key] = value }
+                if key == "detachedPowerBarOffsetX" or key == "detachedPowerBarOffsetY" then
+                    local originPath = { root, "detachedPowerBarOriginX" }
+                    local anchorPath = { root, "detachedPowerBarAnchorToClassPower" }
+                    local originDB = Excluded(originPath, group, source, target) and target or source
+                    local anchorDB = Excluded(anchorPath, group, source, target) and target or source
+                    adapted.detachedPowerBarOriginX = Fields.Read(originDB, originPath)
+                    adapted.detachedPowerBarAnchorToClassPower = Fields.Read(anchorDB, anchorPath)
+                end
+                Fields.ScaleScreenPlace(adapted, targetHeight / sourceHeight)
+                value = adapted[key]
+            end
+            if value ~= field.value then
+                BeginCopy(index)
+                scaled[index] = { path = path, value = value, remove = field.remove }
+            elseif scaled then
+                scaled[index] = field
+            end
+        elseif scaled then
+            scaled[index] = field
+        end
+    end
+    if not scaled then return changes end
+    local result = {}
+    for i = 1, #changes do if scaled[i] then result[#result + 1] = scaled[i] end end
+    return result
+end
+local function IsResourceMarkField(field)
+    local path = field and field.path
+    return path and path[1] == "bars" and path[2] == "resourceMarks"
+end
+local function HasResourceMarkExclusion(group)
+    for _, path in ipairs(group and group.exclude or {}) do
+        if type(path) == "table" and path[1] == "bars" and path[2] == "resourceMarks" then return true end
+    end
+    return false
+end
+local RESOURCE_MARK_IDENTITY = { "target", "resource", "mode", "value", "spellID", "spellName" }
+local function ResourceMarkIdentity(mark)
+    if type(mark) ~= "table" then return nil end
+    local parts = {}
+    local identified = false
+    for i = 1, #RESOURCE_MARK_IDENTITY do
+        local value = mark[RESOURCE_MARK_IDENTITY[i]]
+        if value ~= nil then identified = true end
+        parts[i] = tostring(value)
+    end
+    if not identified then return nil end
+    return table.concat(parts, "\031")
+end
+local function CompactResourceMarks(profile, expectedCount)
+    local bars = type(profile) == "table" and profile.bars
+    local marks = type(bars) == "table" and bars.resourceMarks
+    if type(marks) ~= "table" then return marks, 0 end
+    local indices, numericKeys = {}, {}
+    for index, mark in pairs(marks) do
+        if type(index) == "number" and index >= 1 and index % 1 == 0 then
+            numericKeys[#numericKeys + 1] = index
+            if (expectedCount == nil or index <= expectedCount) and type(mark) == "table" and next(mark) ~= nil then
+                indices[#indices + 1] = index
+            end
+        end
+    end
+    table.sort(indices)
+    local ordered = {}
+    for i = 1, #indices do ordered[i] = marks[indices[i]] end
+    for _, index in ipairs(numericKeys) do marks[index] = nil end
+    for i = 1, #ordered do marks[i] = ordered[i] end
+    return marks, #ordered
+end
+local function RemapResourceMarkVariantPaths(profile, previous, current, currentCount)
+    local variants = profile.profileVariants
+    local entries = type(variants) == "table" and variants.entries
+    if type(entries) ~= "table" or type(previous) ~= "table" or type(current) ~= "table" then return end
+    if currentCount >= #previous then return end
+    local mapped, ambiguous, oldOccurrences, newOccurrences = {}, {}, {}, {}
+    for oldIndex, mark in ipairs(previous) do
+        local key = ResourceMarkIdentity(mark)
+        if key then
+            local occurrences = oldOccurrences[key]
+            if not occurrences then
+                occurrences = {}
+                oldOccurrences[key] = occurrences
+            end
+            occurrences[#occurrences + 1] = oldIndex
+        else
+            ambiguous[oldIndex] = true
+        end
+    end
+    for index = 1, currentCount do
+        local mark = current[index]
+        local key = ResourceMarkIdentity(mark)
+        if key then
+            local occurrences = newOccurrences[key]
+            if not occurrences then
+                occurrences = {}
+                newOccurrences[key] = occurrences
+            end
+            occurrences[#occurrences + 1] = index
+        end
+    end
+    for key, oldIndices in pairs(oldOccurrences) do
+        local currentIndices = newOccurrences[key] or {}
+        for occurrence, oldIndex in ipairs(oldIndices) do
+            local nextIndex = currentIndices[occurrence]
+            if nextIndex then mapped[oldIndex] = nextIndex end
+        end
+    end
+    for _, entry in ipairs(entries) do
+        local patch = type(entry) == "table" and entry.patch
+        if type(patch) == "table" then
+            for index = #patch, 1, -1 do
+                local field = patch[index]
+                local path = type(field) == "table" and field.path
+                if type(path) == "table" and path[1] == "bars" and path[2] == "resourceMarks"
+                    and type(path[3]) == "number" then
+                    local nextIndex = mapped[path[3]]
+                    if nextIndex then
+                        path[3] = nextIndex
+                    elseif not ambiguous[path[3]] then
+                        table.remove(patch, index)
+                    end
+                end
+            end
+        end
+    end
+end
+local function HasResourceMarkVariantPaths(entries)
+    for _, entry in ipairs(entries or {}) do
+        for _, field in ipairs(type(entry) == "table" and entry.patch or {}) do
+            if IsResourceMarkField(field) and type(field.path[3]) == "number" then return true end
+        end
+    end
+    return false
+end
+local function ApplyMemberChanges(profile, group, source, changes, pending)
+    local target, restored, why, oldMarks, marksTouched
+    if pending then
+        target, restored = MemberTarget(profile, group.modules.castbars == true)
+        changes, why = CopyChanges(target, group, source)
+        if not changes then return restored, why, target end
+    end
+    if not target then target, restored = MemberTarget(profile, group.modules.castbars == true) end
+    changes = ScaleScreenPositionChanges(changes, group, source, target, pending ~= nil)
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
             if not target then target, restored = MemberTarget(profile) end
             if not Excluded(field.path, group, source, target) then
+                if IsResourceMarkField(field) and not marksTouched then
+                    marksTouched = true
+                    local bars = target.bars
+                    if type(bars) == "table" and type(bars.resourceMarks) == "table" then
+                        oldMarks = Fields.CopySnapshot(bars.resourceMarks)
+                    end
+                end
                 if pending then
                     field.target = target
                     pending[#pending + 1] = field
@@ -313,7 +532,7 @@ local function ApplyMemberChanges(profile, group, source, changes, pending)
             end
         end
     end
-    return restored
+    return restored, nil, target, oldMarks, marksTouched
 end
 
 function Sync.Flush(full, incoming)
@@ -335,14 +554,31 @@ function Sync.Flush(full, incoming)
         return true
     end
     local profiles=MSUF_GlobalDB.profiles
-    local restored
+    local restored, remapPending
     for _,group in ipairs(groups) do
         if group.members[MSUF_ActiveProfile] then
             for name in pairs(group.members) do
                 local target = profiles[name]
                 if not errorText and name ~= MSUF_ActiveProfile and type(target) == "table" then
                     local expanded
-                    expanded, errorText = ApplyMemberChanges(target, group, source, changes, pending)
+                    local member, oldMarks, marksTouched
+                    expanded, errorText, member, oldMarks, marksTouched = ApplyMemberChanges(target, group, source, changes, pending)
+                    local entries = member and member.profileVariants and member.profileVariants.entries
+                    if marksTouched and oldMarks and member and type(entries) == "table"
+                        and not HasResourceMarkExclusion(group) then
+                        local sourceBars = source.bars
+                        local sourceMarks = type(sourceBars) == "table" and sourceBars.resourceMarks
+                        local expectedCount = type(sourceMarks) == "table" and #sourceMarks or 0
+                        if expectedCount < #oldMarks and HasResourceMarkVariantPaths(entries) then
+                            if pending then
+                                remapPending = remapPending or {}
+                                remapPending[#remapPending + 1] = { member = member, oldMarks = oldMarks, expectedCount = expectedCount }
+                            elseif not errorText then
+                                local marks, count = CompactResourceMarks(member, expectedCount)
+                                RemapResourceMarkVariantPaths(member, oldMarks, marks, count)
+                            end
+                        end
+                    end
                     if expanded and name ~= incoming then
                         restored = restored or {}
                         restored[#restored + 1] = name
@@ -353,6 +589,10 @@ function Sync.Flush(full, incoming)
     end
     if pending and not errorText then
         for _, field in ipairs(pending) do WriteField(field.target, field, source) end
+        for _, record in ipairs(remapPending or {}) do
+            local marks, count = CompactResourceMarks(record.member, record.expectedCount)
+            RemapResourceMarkVariantPaths(record.member, record.oldMarks, marks, count)
+        end
     end
     if restored then MSUF.DefaultsSchema.CompactInactiveProfiles(MSUF_GlobalDB, restored) end
     if errorText then return false,errorText end

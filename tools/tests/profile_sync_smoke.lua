@@ -16,6 +16,7 @@ for _,name in ipairs({"ProfileFields","ProfileVariants","ProfileSync"}) do
     assert(loadfile(root.."/MidnightSimpleUnitFrames/State/MSUF_"..name..".lua"))("MSUF",NS)
 end
 local S,V=NS.ProfileSync,NS.ProfileVariants
+NS.ProfileMigrations = { Apply = function(profile) return profile end, PrepareBinding = function(profile) return profile end }
 -- The Class Resources keys of profile.bars, from the page sources.
 local OPTIONS="MidnightSimpleUnitFrames_Options/Shell/Menu2/"
 local SYNC_FILE="MidnightSimpleUnitFrames/State/MSUF_ProfileSync.lua"
@@ -318,6 +319,72 @@ end
 -- What the player removes in the active profile is gone in every linked one, without an empty table in its place. An
 -- excluded or variant-owned value inside it stays, and so does a list the active profile still has.
 do
+    local function Mark(value) return { target = "PLAYER", resource = "MANA", mode = "PERCENT", value = value, color = { 1, 1, 1 } } end
+    local first = { bars = { resourceMarks = { Mark(10), Mark(20), Mark(30) } } }
+    local second = { bars = { resourceMarks = { Mark(10), Mark(20), Mark(30) } } }
+    local third = { bars = { resourceMarks = { Mark(10), Mark(20), Mark(30) } }, profileVariants = {
+        version = 1, entries = { { name = "Raid", patch = {
+            { path = { "bars", "resourceMarks", 1, "color", 1 }, value = 0.2 },
+            { path = { "bars", "resourceMarks", 2, "color", 1 }, value = 1 },
+            { path = { "bars", "resourceMarks", 3, "color", 1 }, value = 0.4 },
+        } } },
+    } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second, Third = third }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Marks", members = { First = true, Second = true, Third = true }, modules = { resources = true } } }))
+    table.remove(first.bars.resourceMarks, 1)
+    assert(S.Flush())
+    local patch = third.profileVariants.entries[1].patch
+    assert(#patch == 2 and patch[1].path[3] == 1 and patch[2].path[3] == 2,
+        ("linked variant paths after removal: %s (%d)"):format(tostring(patch[1] and patch[1].path[3]), #patch))
+    assert(third.bars.resourceMarks[1].value == 20 and third.bars.resourceMarks[2].value == 30,
+        "linked resource marks did not compact before variant remapping")
+    V.Resolve(third, {})
+    assert(third.bars.resourceMarks[1].color[1] == 1 and third.bars.resourceMarks[2].color[1] == 0.4,
+        "linked variant did not recolor the surviving marks after remapping")
+end
+
+do
+    local function Mark(value) return { target = "PLAYER", resource = "MANA", mode = "PERCENT", value = value, color = { 1, 1, 1 } } end
+    local first = { bars = { resourceMarks = { Mark(10), Mark(20) } } }
+    local second = { bars = { resourceMarks = { Mark(10), Mark(20) } }, profileVariants = {
+        version = 1, entries = { { name = "Raid", patch = { { path = { "bars", "resourceMarks", 2, "color", 1 }, value = 1 } } } },
+    } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Marks", members = { First = true, Second = true }, modules = { resources = true } } }))
+    first.bars.resourceMarks[2].value = 22
+    assert(S.Flush())
+    local path = second.profileVariants.entries[1].patch[1].path
+    assert(path[3] == 2, "same-count resource edit deleted or shifted a variant path")
+    V.Resolve(second, {})
+    assert(second.bars.resourceMarks[2].value == 22 and second.bars.resourceMarks[2].color[1] == 1,
+        "same-count resource edit lost the variant's intended mark color")
+end
+
+-- Identical marks have no stable identity beyond occurrence order. When sync
+-- has no removal index, preserve the first surviving occurrences and drop any
+-- variant paths beyond the shorter list instead of recreating an empty mark.
+do
+    local function Mark() return { target = "PLAYER", resource = "MANA", mode = "PERCENT", value = 10, color = { 1, 1, 1 } } end
+    local first = { bars = { resourceMarks = { Mark(), Mark(), Mark() } } }
+    local second = { bars = { resourceMarks = { Mark(), Mark(), Mark() } }, profileVariants = {
+        version = 1, entries = { { name = "Raid", patch = {
+            { path = { "bars", "resourceMarks", 3, "color", 1 }, value = 0.4 },
+        } } },
+    } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Identical marks", members = { First = true, Second = true }, modules = { resources = true } } }))
+    table.remove(first.bars.resourceMarks, 3)
+    assert(S.Flush())
+    local patch = second.profileVariants.entries[1].patch
+    assert(#patch == 0, "an unidentifiable removed duplicate kept a stale variant path")
+    V.Resolve(second, {})
+    assert(#second.bars.resourceMarks == 2, "variant resolution recreated a removed duplicate mark")
+end
+
+do
     local function Linked()
         local function Mark(value) return {target="PLAYER",value=value,color={1,1,1}} end
         local function Color() return {r=.1,g=.2,b=.3} end
@@ -360,6 +427,138 @@ for _,key in ipairs(overlaps) do
 end
 for key in pairs(unitFrames) do
     assert(S.Owner({"bars",key})=="unitframes","the Unit Frames bar key bars."..key.." left the Unit Frames module")
+end
+-- A moved frame's coordinates and their screen-height reference form one
+-- value. A linked profile must not retain the old reference height.
+do
+    local first = { player = { offsetX = 0, offsetY = 0, screenPositionMode = "relativeHeight", screenPositionHeight = 1200 } }
+    local second = { player = { offsetX = 17, offsetY = 0, screenPositionMode = "relativeHeight", screenPositionHeight = 800 } }
+    local third = { player = { offsetX = 23, offsetY = 8, screenPositionMode = "relativeHeight", screenPositionHeight = 600 },
+        profileVariants = { version = 1, entries = { { name = "Own place", patch = {
+            { path = { "player", "offsetY" }, value = 19 },
+        } } } } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second, Third = third }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Frames", members = { First = true, Second = true, Third = true }, modules = { unitframes = true } } }))
+    first.player.offsetY = -0.298
+    assert(S.Flush())
+    assert(math.abs(second.player.offsetY - (-0.298 * 800 / 1200)) < 1e-8
+        and second.player.offsetX == 17 and second.player.screenPositionHeight == 800,
+        "sync changed the untouched axis or lost the target's screen-height reference")
+    assert(third.player.offsetY == 8 and third.player.offsetX == 23 and third.player.screenPositionHeight == 600,
+        "sync crossed a variant-owned place value or mixed another member's screen reference")
+    assert(S.Flush(true))
+    assert(second.player.offsetY == -0.298 and second.player.screenPositionHeight == 1200,
+        ("full sync did not copy the complete active screen place: %s/%s"):format(
+            tostring(second.player.offsetY), tostring(second.player.screenPositionHeight)))
+    assert(third.player.offsetY == 8 and third.player.offsetX == 23 and third.player.screenPositionHeight == 600,
+        "full sync changed a variant-owned place instead of leaving it local")
+end
+-- A variant can own a place coordinate that already equals the source. Its
+-- place root must still stay local even though that leaf is absent from Changes.
+do
+    local first = { player = { offsetX = 0, offsetY = -0.298, screenPositionMode = "relativeHeight", screenPositionHeight = 1200 } }
+    local third = { player = { offsetX = 23, offsetY = -0.298, screenPositionMode = "relativeHeight", screenPositionHeight = 600 },
+        profileVariants = { version = 1, entries = { { name = "Equal place", patch = {
+            { path = { "player", "offsetY" }, value = -0.298 },
+        } } } } }
+    MSUF_GlobalDB = { profiles = { First = first, Third = third }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Frames", members = { First = true, Third = true }, modules = { unitframes = true } } }))
+    assert(S.Flush(true))
+    assert(third.player.offsetX == 23 and third.player.offsetY == -0.298 and third.player.screenPositionHeight == 600,
+        "full sync changed a variant-owned place whose variant value equalled the source")
+end
+-- A group can exclude an axis whose stored value already equals the source;
+-- the exclusion still retains the target reference for scaling its sibling.
+do
+    local first = { player = { offsetX = 81, offsetY = 60, screenPositionMode = "relativeHeight", screenPositionHeight = 1200 } }
+    local second = { player = { offsetX = 81, offsetY = 4, screenPositionMode = "relativeHeight", screenPositionHeight = 600 } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({
+        { name = "Frames", members = { First = true, Second = true }, modules = { unitframes = true },
+            exclude = { { "player", "offsetX" } } },
+    }))
+    assert(S.Flush(true))
+    assert(second.player.offsetX == 81 and second.player.offsetY == 30 and second.player.screenPositionHeight == 600,
+        "an unchanged excluded X failed to retain the target reference for Y scaling")
+end
+-- An older stored member must run the same one-time migration as a profile
+-- switch before current settings are written into it.
+do
+    local schema = NS.DefaultsSchema
+    local oldCurrent = schema.IsCurrentProfile
+    local oldMigrations = NS.ProfileMigrations
+    local first = { general = { bossCastbarOffsetY = -2, current = true } }
+    local second = { general = { bossCastbarOffsetY = -46, current = false } }
+    local third = { general = { bossCastbarOffsetY = -2, _testBossMigration = true, current = false } }
+    schema.IsCurrentProfile = function(profile) return profile.general and profile.general.current == true end
+    local function Migrate(profile)
+        local general = profile.general
+        if general._testBossMigration ~= true then
+            general.bossCastbarOffsetY = (general.bossCastbarOffsetY or -46) + 44
+            general._testBossMigration = true
+        end
+        general.current = true
+        return profile
+    end
+    NS.ProfileMigrations = { Apply = Migrate, PrepareBinding = Migrate }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second, Third = third }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Castbars", members = { First = true, Second = true, Third = true }, modules = { castbars = true } } }))
+    first.general.bossCastbarOffsetY = -2
+    assert(S.Flush())
+    assert(second.general.bossCastbarOffsetY == -2 and second.general._testBossMigration == true,
+        "sync wrote into an old profile before its castbar position migration")
+    assert(third.general.bossCastbarOffsetY == -2, "sync repeated an already stamped castbar migration")
+    schema.IsCurrentProfile, NS.ProfileMigrations = oldCurrent, oldMigrations
+end
+do
+    local schema, migrations = NS.DefaultsSchema, NS.ProfileMigrations
+    local oldCurrent, calls = schema.IsCurrentProfile, 0
+    local first, second = { player = { width = 10 } }, { player = { width = 20 } }
+    schema.IsCurrentProfile = function() return false end
+    NS.ProfileMigrations = { PrepareBinding = function(profile) calls = calls + 1 return profile end }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Frames", members = { First = true, Second = true }, modules = { unitframes = true } } }))
+    first.player.width = 30
+    assert(S.Flush() and calls == 0, "an unrelated sync module ran the castbar migration")
+    schema.IsCurrentProfile, NS.ProfileMigrations = oldCurrent, migrations
+end
+do
+    local first = { player = { statusIcons = { raidMarker = { offsetY = 0 } } }, bars = { screenPositionMode = "relativeHeight",
+        screenPositionHeight = 1200, detachedPowerBarOriginX = 0, detachedPowerBarOriginY = 0,
+        detachedPowerBarOffsetX = 5, detachedPowerBarOffsetY = 6, detachedPowerBarAnchorToClassPower = false } }
+    local second = { player = { statusIcons = { raidMarker = { offsetY = 0 } } }, bars = { screenPositionMode = "relativeHeight",
+        screenPositionHeight = 800, detachedPowerBarOriginX = 30, detachedPowerBarOriginY = 9,
+        detachedPowerBarOffsetX = 5, detachedPowerBarOffsetY = 6, detachedPowerBarAnchorToClassPower = false } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Frames", members = { First = true, Second = true }, modules = { unitframes = true, resources = true } } }))
+    first.bars.detachedPowerBarOriginX = 99
+    first.player.statusIcons.raidMarker.offsetY = 13
+    assert(S.Flush())
+    assert(math.abs(second.bars.detachedPowerBarOriginX - 66) < 1e-8
+        and second.bars.detachedPowerBarOffsetX == 5,
+        "sync scaled a detached bar origin incorrectly or changed its unedited offset")
+    assert(second.player.statusIcons.raidMarker.offsetY == 13,
+        "sync height-scaled a nested status icon offset")
+end
+do
+    local first = { bars = { screenPositionMode = "relativeHeight", screenPositionHeight = 1200,
+        detachedPowerBarOriginX = 0, detachedPowerBarAnchorToClassPower = false } }
+    local second = { bars = { screenPositionMode = "relativeHeight", screenPositionHeight = 600,
+        detachedPowerBarOriginX = 90, detachedPowerBarAnchorToClassPower = false } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    assert(S.Replace({ { name = "Frames", members = { First = true, Second = true }, modules = { unitframes = true, resources = true },
+        exclude = { { "bars", "screenPositionHeight" } } } }))
+    first.bars.detachedPowerBarOriginX = 300
+    assert(S.Flush(true))
+    assert(second.bars.detachedPowerBarOriginX == 150 and second.bars.screenPositionHeight == 600,
+        "full sync failed to scale a detached origin when its shared reference was excluded")
 end
 -- "Only show my casts" of a custom group spell counts only together with its marker: sync and profile variants carry
 -- both. Every other private key stays behind.
