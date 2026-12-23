@@ -502,6 +502,9 @@ local PET_HOT_MISTS = {
     48438, 61295, 51945, 90361,           -- Wild Growth, Riptide, Earthliving, Spirit Mend
     77489, 119611, 132120,                -- Echo of Light, Renewing Mist, Enveloping Mist
 }
+local PET_HOT_FOREVER = {
+    408521, 1239242, 1239243,               -- Riptide ranks
+}
 local PET_HOT_RETAIL = {
     155777, 124682, 382024, 156322,        -- Germination, Enveloping Mist, Earthliving, Eternal Flame
     355941, 376788, 366155, 367364, 363502, -- Dream Breath, Reversion and their Echo auras, Dream Flight
@@ -520,6 +523,7 @@ local function GetPetHoTSpellIDs()
     if client.IsTBC or client.IsMists or (client.IsRetail and not client.IsForever) then
         AddPetHoTSpells(ids, PET_HOT_TBC)
     end
+    if client.IsForever then AddPetHoTSpells(ids, PET_HOT_FOREVER) end
     if client.IsMists or (client.IsRetail and not client.IsForever) then AddPetHoTSpells(ids, PET_HOT_MISTS) end
     if client.IsRetail and not client.IsForever then AddPetHoTSpells(ids, PET_HOT_RETAIL) end
     petHoTSpellIDs = ids

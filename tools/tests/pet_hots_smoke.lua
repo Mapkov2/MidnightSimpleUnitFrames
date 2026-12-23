@@ -22,6 +22,11 @@ local function CheckLane(lane, unit, onlyMine)
     assert(lane.unit == unit and lane.showCooldownText and lane.showCooldownSwipe)
     local ids = lane.includeSpellIDs or lane.candidateFilters.includeSpellIDs
     assert(ids[136] and ids[774] and ids[139], "missing baseline pet heals")
+    if core.Client.IsForever then
+        assert(ids[408521] and ids[1239242] and ids[1239243], "Forever Riptide pet HoT ranks are missing")
+    else
+        assert(not ids[408521] and not ids[1239242] and not ids[1239243], "Forever-only Riptide pet HoTs leaked to another client")
+    end
     assert(not ids[17] and not ids[1459], "unrelated buffs passed the HoT catalog")
     if core.Client.IsClassic then
         assert(lane.onlyMine == onlyMine and lane.harmful == false and lane.hidePermanent)
