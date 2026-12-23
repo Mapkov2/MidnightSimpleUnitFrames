@@ -1624,6 +1624,9 @@ do
     auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
     SetScale(0.8, 1)
     ResetUnit(1, "CENTER", -326, -180)
+    -- Edit Mode shows no Buffs for a unit whose auras are off, and the Player of a new profile has them off.
+    local aurasOn, playerOn = profile.enabled, profile.showPlayer
+    profile.enabled, profile.showPlayer = true, true
     auras.EditMode.groups.player = nil
     auras.EditMode.RefreshUnit("player")
     local group = auras.EditMode.groups.player.buff
@@ -1648,6 +1651,7 @@ do
     holder, state.y = ui, 120
     PlaceTarget(state.x, state.y)
     env.EssentialCooldownViewer = false
+    profile.enabled, profile.showPlayer = aurasOn, playerOn
 end
 
 -- Shift-click group: a drag of any member moves every member by its delta as one
