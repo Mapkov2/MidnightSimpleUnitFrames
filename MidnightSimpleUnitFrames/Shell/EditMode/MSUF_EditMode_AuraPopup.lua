@@ -512,7 +512,7 @@ local function ResetPosition()
         local currentY = ReadSpecValue(pf.unit, activeSpec, "y", shared)
         if currentX == activeSpec.defaultX and currentY == activeSpec.defaultY then return end
         UndoBeforeAuraChange(pf.unit)
-        local units = AffectedUnits(pf.unit, shared, spec)
+        local units = AffectedUnits(pf.unit, shared, activeSpec)
         for i = 1, #units do
             local placed = CustomPlaced(units[i], activeSpec, true)
             if placed then
@@ -528,7 +528,7 @@ local function ResetPosition()
     if not a2 then return end
     UndoBeforeAuraChange(pf.unit)
     local sh = Shared(true)
-        local units = AffectedUnits(pf.unit, sh, activeSpec)
+    local units = AffectedUnits(pf.unit, sh, activeSpec)
     local _, spec = ActiveGroup()
     for i = 1, #units do
         local layout, unitCfg = UnitLayout(units[i], true)

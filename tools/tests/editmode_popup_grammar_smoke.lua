@@ -391,6 +391,41 @@ if EM2.AuraPopup.Open("player") then
     EM2.Popups.CloseAll()
 end
 
+-- Custom containers use one position across all boss or arena slots, even with separate buff/debuff layouts.
+do
+    local a3, shared = core.MSUF_Auras3, db.auras3.shared
+    -- The world gives unknown globals a truthy stub. The popup must work with no global spec.
+    local oldSpec = rawget(env, "spec")
+    env.spec = false
+    for _, scope in ipairs({ "boss", "arena" }) do
+        local first = scope .. "1"
+        if core.Client.SupportsUnit(first) then
+            local key = scope .. "EditTogether"
+            local placed = assert(a3.MenuModel.CustomContainer(first, 1, true)).placed
+            local together, x, y = shared[key], placed.x, placed.y
+            shared[key], placed.x, placed.y = false, 29, -17
+            core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "custom1")
+            assert(EM2.AuraPopup.Open(first))
+            local request, calls = a3.RequestScope, {}
+            a3.RequestScope = function(unit, reason)
+                if reason == "EM2_AURA_POPUP_APPLY" then calls[unit] = (calls[unit] or 0) + 1 end
+                return request(unit, reason)
+            end
+            Click(Named("MSUF_EM2_AuraPopup")._resetPosBtn)
+            a3.RequestScope = request
+            Check(placed.x == 0 and placed.y == 0, scope .. " custom container position did not reset")
+            for i = 1, scope == "boss" and 5 or core.Client.MaxArenaOpponents do
+                local unit = scope .. i
+                Check(calls[unit] == 1, unit .. " did not receive exactly one shared custom container reset")
+            end
+            EM2.Popups.CloseAll()
+            shared[key], placed.x, placed.y = together, x, y
+            core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+        end
+    end
+    env.spec = oldSpec
+end
+
 -- A number past the limit, by a step or typed: the box shows the one that is saved, and the first minus counts down from it.
 local function CheckLimit(label, conf, key, box)
     local limit = conf[key]
