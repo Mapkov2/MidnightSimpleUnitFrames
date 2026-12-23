@@ -1977,8 +1977,8 @@ end)
 
 --- Refresh class power text font (called from UpdateAllFonts)
 CP.ApplyFontsPublic = function()
-    CP.outputs.Style()
     CPConfig.RefreshConfig()
+    CP.outputs.Style()
     if CP.visible then
         --- CP_ApplyFont re-applies on its own font-serial / apply-epoch stamps;
         --- every global font change advances one of them. It writes the count's

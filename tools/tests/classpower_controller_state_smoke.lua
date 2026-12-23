@@ -181,6 +181,26 @@ do
     assert(Near(r, .8) and Near(g, .8) and Near(b, .8), "ESSENCE reset did not return to its default")
 end
 print("classpower_controller_state_smoke: resource colors PASS")
+
+do
+    local t = Start("ROGUE", 1, World.PT.ComboPoints)
+    local apply = t.CP.ApplyFontsPublic
+    local config = assert(World.Upvalue(apply, "CPConfig"), "controller config test seam missing")
+    local refresh, style = config.RefreshConfig, t.CP.outputs.Style
+    local refreshed, targetStyleRan = false, false
+    config.RefreshConfig = function(...) refreshed = true return refresh(...) end
+    t.CP.outputs.Style = function(...)
+        assert(refreshed, "target class resource style ran before the new font size was compiled")
+        targetStyleRan = true
+        return style(...)
+    end
+    MSUF_DB.bars.classPowerFontSize = 27
+    local ok, err = pcall(apply)
+    config.RefreshConfig, t.CP.outputs.Style = refresh, style
+    assert(ok, err)
+    assert(targetStyleRan, "target class resource style did not run during the font refresh")
+end
+print("classpower_controller_state_smoke: target resource font refresh order PASS")
 do
     local t = Start("EVOKER", 3, 0, { showEbonMight = false })
     local builders = t.ns.Require("MSUF_CP_CONST", "resource style test").BuilderRegistry("MSUF_CP_CORE_BUILDERS")
