@@ -332,7 +332,35 @@ local function CompileDispelSensor(unit, frameSpec, groupMode, visual)
     }
 end
 
+-- The stripe marks a member with a debuff that the group's Debuffs filter lets through, whether or not the icons are shown.
+local function CompileDebuffStripe(group, lane)
+    if not (group and group.debuffStripeEnabled == true and lane) then return nil end
+    local edge = NormalizeDispelOverlayStyle(group.debuffStripeEdge)
+    return {
+        sensor = true,
+        kind = "debuffStripe",
+        unit = lane.unit,
+        enabled = true,
+        identityCandidateMode = lane.identityCandidateMode,
+        nativeFilter = lane.nativeFilter,
+        candidateFilters = lane.candidateFilters,
+        candidateFilterSignature = lane.candidateFilterSignature,
+        max = 1,
+        visual = "overlay",
+        target = "healthBar",
+        style = edge == "FULL" and "BOTTOM" or edge,
+        alpha = Clamp01(group.debuffStripeAlpha, 0.6),
+        thickness = ClampNumber(group.debuffStripeHeight, 3, 1, 32),
+        r = Clamp01(group.debuffStripeColorR, 0.8),
+        g = Clamp01(group.debuffStripeColorG, 0.2),
+        b = Clamp01(group.debuffStripeColorB, 0.2),
+        layer = 0,
+        strata = "AUTO",
+    }
+end
+
 return {
+    CompileDebuffStripe = CompileDebuffStripe,
     CompileDispelSensor = CompileDispelSensor,
 }
 end

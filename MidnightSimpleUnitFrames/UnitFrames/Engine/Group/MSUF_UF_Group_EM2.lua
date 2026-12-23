@@ -370,6 +370,7 @@ end
 local GetPositionCount = GetRequestedPreviewCount
 
 local FrameRectToUI = MSUF.Require("MSUF_UF_FrameRectToUI", EM2_FILE)
+local PointFraction = MSUF.Require("MSUF_UF_PointFraction", EM2_FILE)
 
 local function ExpandBounds(bounds, frame)
   local l, r, t, b = FrameRectToUI(frame)
@@ -1466,6 +1467,32 @@ function GroupPopup.GroupSectionForPage(pageKey, component)
   return GROUP_PAGE_SECTION[pageKey] or "layout"
 end
 
+--- The screen offsets of a fresh profile's place, counted from this group's own Anchor and Attach to instead.
+local function OffsetsFromOwnAnchor(kind, conf, x, y)
+  local gf, block = GF(), RuntimeAnchor(kind)
+  local parent = ResolveAnchorFrame(conf, block or _previewAnchors[kind])
+  if parent ~= UIParent then
+    local factory = MSUF.UF and MSUF.UF.Factory
+    local forbidden = parent and parent.IsForbidden and parent:IsForbidden()
+    if forbidden or not factory or not factory.AnchorRegionReadable or not factory.AnchorRegionReadable(parent) then
+      parent = UIParent
+    end
+  end
+  -- x and y belong to today's screen; bring the saved places there first, or the next refresh scales these two as well.
+  if parent == UIParent then MSUF.UF.Config.AdaptScreenPosition(conf) end
+  local _, _, w, h = gf.GetGridMetrics(kind, GetPositionCount(kind), nil, nil, kind == "raid")
+  if block then w, h = block:GetWidth(), block:GetHeight() end
+  -- Not FrameRectToUI: the group also hangs on a frame that is hidden just now.
+  local ul, ur, ut, ub = MSUF.Geometry.EditRect(UIParent)
+  local l, r, t, b = MSUF.Geometry.EditRect(parent)
+  if not l then l, r, t, b = ul, ur, ut, ub end
+  local fx, fy = PointFraction(gf.GetProfileDefault(kind, "anchorPoint") or gf.GetProfileDefault(kind, "point"))
+  local ox, oy = PointFraction(gf.GetAnchorPoint(conf))
+  x = x + ul + (ur - ul - w) * fx - l - (r - l - w) * ox
+  y = y + ub + (ut - ub - h) * fy - b - (t - b - h) * oy
+  return floor(x + 0.5), floor(y + 0.5)
+end
+
 local function GF_EM2_ResetPosition(kind)
   kind = NormalizeKind(kind)
   if not kind then return false end
@@ -1474,11 +1501,29 @@ local function GF_EM2_ResetPosition(kind)
   if not conf then return false end
   Dep("MSUF_EM_UndoBeforeChange")("gf", kind)
   -- A fresh profile's values for the shown keys; the stable grid mode keeps them as they are.
-  local gf = GF()
+  local gf, key = GF(), KIND_TO_KEY[kind]
   local xKey, yKey = PositionKeys(kind, conf)
   if kind == "priority" then
     conf[xKey], conf[yKey] = gf.PRIORITY_DEFAULTS[xKey], gf.PRIORITY_DEFAULTS[yKey]
+  elseif xKey == "offsetX" then
+    local x, y, screenMode, screenHeight = Dep("MSUF_GetDefaultUnitOffsets")(key)
+    if MSUF.Defaults.Get(key, "positionMode") ~= STABLE_GRID_POSITION_MODE then
+      -- Mythic Raid: its factory offsets are these defaults, shifted by the old grid mode.
+      x, y = gf.GetDefault(kind, "offsetX"), gf.GetDefault(kind, "offsetY")
+    end
+    -- These offsets are a place only together with the Attach to and the Anchor they were made for.
+    conf.relativePoint = nil
+    if kind ~= "party" and (conf.tier10Position or conf.tier20Position or conf.tier25Position or conf.tier40Position) then
+      -- The raid sizes with their own place count from both as well: those stay, and this place is given in their terms.
+      conf.offsetX, conf.offsetY = OffsetsFromOwnAnchor(kind, conf, x, y)
+    else
+      conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight = x, y, screenMode, screenHeight
+      conf.anchorFrame, conf.relativeTo, conf.anchorTo = nil, nil, nil
+      conf.anchorToFrame = gf.GetProfileDefault(kind, "anchorToFrame")
+      conf.point, conf.anchorPoint = gf.GetProfileDefault(kind, "point"), gf.GetProfileDefault(kind, "anchorPoint")
+    end
   else
+    -- A size tier's own place counts from the Anchor all sizes share, which stays.
     conf[xKey], conf[yKey] = gf.GetDefault(kind, xKey), gf.GetDefault(kind, yKey)
   end
   conf.positionMode = STABLE_GRID_POSITION_MODE
@@ -1492,7 +1537,6 @@ local function GF_EM2_ResetPosition(kind)
   GroupPopup.RefreshAfterPopupApply(kind)
   RefreshGFPositionUI(kind)
   GroupPopup.SetHUDStatus("Reset group position", "ok")
-  local key = KIND_TO_KEY[kind]
   if key and EM2.Focus and EM2.Focus.Pulse then
     EM2.Focus.Pulse(key, kind == "priority" and "placement" or "layout", nil, { source = "group-reset", duration = 0.32 })
   end

@@ -334,7 +334,11 @@ local function PrepareDispelSensorVisual(button, sensor, parentFrame, index, own
         region:SetAlpha(1)
         button:SetAlpha(Clamp01(sensor.alpha, 0.35))
         PrepareRoundedDispelOverlayRegion(parentFrame, region, button)
-        owner:AddDispelTypeTexture(region, GetSensorOverlayOptions(sensor._msufA3NativeVisualInputs))
+        if sensor.r then
+            region:SetVertexColor(sensor.r, sensor.g, sensor.b, 1)
+        else
+            owner:AddDispelTypeTexture(region, GetSensorOverlayOptions(sensor._msufA3NativeVisualInputs))
+        end
     end
     return true
 end

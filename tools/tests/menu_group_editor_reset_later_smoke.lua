@@ -3,6 +3,8 @@
 -- inspected then, with the count the adapter gives when it is asked directly. Every later paint in the session counts at once.
 -- Also: a page left or a window closed before that frame (nothing painted, the next show asks again), a part or scope changed
 -- before it, a frame turned off, combat, and a session without a factory profile.
+-- The other resets of the group editor (Reset size, a status icon's Reset selected, a part's Reset position) give the values of a
+-- fresh profile too, not the ones a missing key is filled with.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
@@ -141,4 +143,71 @@ s.mw:RunTimers()
 Check(ui.mod.adapter.ResetPart == nil and not Button(ui), "the part reset stays offered without a factory profile")
 ui:SelectPart("Member targets")
 Check(not Button(ui), "a part reset shows without a factory profile")
-print("PASS group part reset counts on the frame after the first open, of the part inspected then: " .. client)
+
+-- Reset size, every status icon's Reset selected and the Reset position of every part in the preview, each after a change.
+local function Values(from, path, out)
+    for key, value in pairs(from) do
+        if type(value) == "table" then Values(value, path .. key .. ".", out) else out[path .. key] = value end
+    end
+    -- Not a value of the reset: the first edit of an aura row hands the rows over to MSUF's own renderer.
+    out["auras.renderer"] = nil
+    return out
+end
+s = Boot()
+s.mw.core.GF.InvalidateConfCache()
+s.mw.core.GF.EnsureDB()
+local SB, wrong = s.M.PreviewSelectionBar, {}
+for _, scope in ipairs({ "party", "raid", s.mw.core.Client.SupportsGroupKind("mythicraid") and "mythicraid" or nil }) do
+    s.db["gf_" .. scope].enabled = true -- Mythic Raid ships turned off, which greys its resets
+    ui = Open(s, scope)
+    Check(ui:SelectPart("Whole group"), scope .. ": the editor has no whole group")
+    s.mw:RunTimers()
+    local conf, box = s.db["gf_" .. scope], ui.groupBox
+    local bar, fresh = box._msuf2SelectionBar, Values(conf, "", {})
+    local function CheckReset(what, press)
+        local before, moved = Values(conf, "", {}), false
+        for key, value in pairs(before) do moved = moved or fresh[key] ~= value end
+        Check(moved, scope .. " " .. what .. ": the change before the reset did not arrive")
+        press()
+        s.mw:RunTimers()
+        local after = Values(conf, "", {})
+        for key in pairs(fresh) do before[key] = true end
+        for key in pairs(before) do
+            if after[key] ~= fresh[key] then
+                wrong[#wrong + 1] = ("%s %s: %s is %s, a fresh profile has %s"):format(scope, what, key, tostring(after[key]), tostring(fresh[key]))
+            end
+        end
+        fresh = after
+    end
+    local function PressBar() World.FireScript(bar.resetButton, "OnClick", "LeftButton") end
+    Check(bar.sizeLook, scope .. ": the whole group shows no Reset size")
+    conf.width, conf.height = conf.width + 35, conf.height + 15
+    CheckReset("Reset size", PressBar)
+    local parts = 0
+    for name, handle in pairs(box._handles) do
+        if handle:IsShown() and SB.SelectHandle(box, handle) and not bar.sizeLook and bar.resetButton:IsEnabled() then
+            parts = parts + 1
+            box:NudgeHandleExact(name, 6, 4)
+            CheckReset("Reset position of " .. name, PressBar)
+        end
+    end
+    Check(parts >= 3, scope .. ": the preview offers only " .. parts .. " movable parts")
+    local icons = 0
+    for _, part in ipairs(ui.parts) do
+        for _, row in ipairs(part.settings) do
+            if row.control == "menu2.gf_indicators.group.status.selected.reset" then
+                local spec = row.status
+                icons = icons + 1
+                -- WoW Forever's Eating / Drinking Text is stored only once it is changed; its reset has to clear it again.
+                conf[spec.size] = (conf[spec.size] or spec.defaultSize) + 5
+                conf[spec.x], conf[spec.y] = (conf[spec.x] or 0) + 6, (conf[spec.y] or 0) + 4
+                Check(ui:Reveal(scope, part.key, row), scope .. ": no Reset selected for " .. spec.text)
+                CheckReset("Reset selected of " .. spec.text, function() ui.unitEditorWidgets[row.key]:Click("LeftButton") end)
+            end
+        end
+    end
+    Check(icons >= 10, scope .. ": the editor lists only " .. icons .. " status icons")
+end
+Check(#wrong == 0, "a reset of the group editor missed a fresh profile's value:\n  " .. table.concat(wrong, "\n  "))
+print("PASS group part reset counts on the frame after the first open, of the part inspected then, and every reset of the group editor "
+    .. "gives a fresh profile's values: " .. client)

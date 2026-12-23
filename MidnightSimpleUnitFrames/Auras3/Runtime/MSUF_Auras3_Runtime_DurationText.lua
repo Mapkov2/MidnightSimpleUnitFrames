@@ -159,7 +159,7 @@ local function ApplyFont(fs, size, lane)
     local fontPath, fontFlags, r, g, b, useShadow, fontKey = NativeFontSettings(A3, lane)
     fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     fontFlags = fontFlags or "OUTLINE"
-    size = ClampNumber(size, 12, 6, 40)
+    size = ClampNumber(size, 12, 6, 200)
     ApplyResolvedFont(fs, fontPath, size, fontFlags, fontKey)
     fs:SetTextColor(r or 1, g or 1, b or 1, 1)
     if useShadow then fs:SetShadowOffset(1, -1) else fs:SetShadowOffset(0, 0) end

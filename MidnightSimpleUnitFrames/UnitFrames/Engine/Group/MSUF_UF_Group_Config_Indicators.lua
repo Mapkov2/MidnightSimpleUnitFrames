@@ -63,6 +63,7 @@ end
 local NormalizeFrameStrata = MSUF.Require("MSUF_NormalizeFrameStrata", INDICATORS_FILE)
 
 local GeneralDB = MSUF.Require("MSUF_GetGeneralDB", INDICATORS_FILE)
+local ScopedValue = MSUF.UF.ConfigScopedValue
 
 local CI_SLOT_FIELDS = {
   { "TL", "TOPLEFT", 2, -2 },
@@ -215,7 +216,7 @@ function GF.CompileCornerIndicators(conf, kind)
     dispelSlots = dispelSlots,
     customSlots = customSlots,
     slotMap = slotMap,
-    aggroMode = (MSUF.UF.BarKeyOwned(conf, "aggroMode") and conf.aggroMode) or general.aggroMode or conf.aggroMode or "ALL",
+    aggroMode = ScopedValue(conf, general, "aggroMode", "ALL"),
     aggroR = Num(conf.ciAggroColorR, 1),
     aggroG = Num(conf.ciAggroColorG, 0.55),
     aggroB = Num(conf.ciAggroColorB, 0),

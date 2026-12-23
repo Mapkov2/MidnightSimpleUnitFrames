@@ -825,15 +825,16 @@ function GF.IsMythicRaidContext()
     local inRaid = (IsInRaid and IsInRaid()) or false
     if not inGroup and not inRaid then return false end
 
-    local raidDifficultyID = GetRaidDifficultyID and GetRaidDifficultyID() or nil
-    if raidDifficultyID == 16 then return true end
-
+    --- The raid difficulty setting stays on Mythic in battlegrounds, Raid Finder and
+    --- Heroic raids. It decides only outside, to prepare the layout before the raid.
     local _, instanceType, difficultyID = GetInstanceInfo()
-    if instanceType == "raid" and difficultyID == 16 then
-        return true
+    if instanceType == "none" then
+        difficultyID = GetRaidDifficultyID()
+    elseif instanceType ~= "raid" then
+        return false
     end
-
-    return false
+    --- Mythic, and Mythic Flex (DifficultyUtil.ID.RaidMythicFlexible).
+    return difficultyID == 16 or difficultyID == 233
 end
 
 function GF.GetLiveRaidKind()
@@ -942,6 +943,14 @@ else
     function GF.GetDefault(kind, key)
         return GetDefaultsTable(kind)[key]
     end
+end
+
+--- What a fresh profile holds for a key (a table as a copy): the factory profile's value, which often differs
+--- from GF.GetDefault, or the GF.GetDefault value GF.EnsureDB fills in. For resets, not for hot paths.
+function GF.GetProfileDefault(kind, key)
+    local value = MSUF.Defaults.Get(GF.GetConfigDBKey(kind), key)
+    if value == nil then return GF.GetDefault(kind, key) end
+    return value
 end
 
 local function ResetConfToDefaults(db, key, defaults)

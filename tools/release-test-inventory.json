@@ -606,6 +606,15 @@
       ]
     },
     {
+      "test": "tools/tests/restricted_mouse_focus_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla"
+      ]
+    },
+    {
       "test": "tools/tests/menu_group_color_independence_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -1356,6 +1365,17 @@
       "clients": [
         "Mainline",
         "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_debuff_stripe_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {
@@ -2812,6 +2832,17 @@
         "Mainline",
         "Vanilla",
         "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/group_spell_number_indicator_smoke.lua",
+      "phase": "group preview",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {

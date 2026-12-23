@@ -55,6 +55,17 @@ for _, key in ipairs({ "player", "target", "focus", "pet", "targettarget", "focu
         FRESH_PLACE[#FRESH_PLACE + 1] = { key = key, x = db[key].offsetX, y = db[key].offsetY, height = db[key].screenPositionHeight }
     end
 end
+-- The same for the groups. Mythic Raid is shipped in the older grid mode; showing it turns its offsets into the ones used here.
+local FRESH_GROUP, shippedProfile = {}, core.MSUF_CreateFactoryDefaultProfile()
+for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+    if core.Client.SupportsGroupKind(kind) then
+        local place = shippedProfile["gf_" .. kind]
+        core.GF.EnsureStableGridPosition(kind, nil, place)
+        core.UF.Config.AdaptScreenPosition(place, "UIParent")
+        FRESH_GROUP[#FRESH_GROUP + 1] = { kind = kind, x = place.offsetX, y = place.offsetY, height = place.screenPositionHeight,
+            anchor = core.GF.GetAnchorPoint(place), attach = place.anchorToFrame }
+    end
+end
 
 local function Settle() world.widgets:RunTimers() end
 local function Text(widget)
@@ -663,8 +674,24 @@ do
 end
 
 -- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
-for kind, defaultX in pairs({ party = -400, raid = -500 }) do
+for _, fresh in ipairs(FRESH_GROUP) do
+    local kind = fresh.kind
     local key, conf = "gf_" .. kind, core.GF.GetConf(kind)
+    -- Attached to the player frame and moved there, with another Anchor and an older profile's second anchor point. A group that hung
+    -- on another frame still carries the height of an older screen.
+    local function Move()
+        conf.offsetX, conf.offsetY, conf.screenPositionHeight = 37, 41, fresh.height and 1000
+        conf.anchorToFrame, conf.anchorPoint, conf.point, conf.relativePoint = "MSUF_player", "BOTTOMRIGHT", "BOTTOMRIGHT", "TOP"
+    end
+    local function CheckPlace(way)
+        local anchor = core.GF.GetAnchorPoint(conf)
+        Check(anchor == fresh.anchor and conf.relativePoint == nil and conf.anchorToFrame == fresh.attach,
+            ("%s: the %s reset left Anchor %s (second point %s) and Attach to %s, but a fresh profile's offsets count from %s of %s"):format(kind,
+            way, anchor, tostring(conf.relativePoint), tostring(conf.anchorToFrame or "Screen"), fresh.anchor, fresh.attach or "Screen"))
+        Check(math.abs(conf.offsetX - fresh.x) < 0.01 and math.abs(conf.offsetY - fresh.y) < 0.01
+            and conf.screenPositionHeight == fresh.height, ("%s: the %s reset stored %s, %s, a fresh profile has %s, %s"):format(kind, way,
+            tostring(conf.offsetX), tostring(conf.offsetY), tostring(fresh.x), tostring(fresh.y)))
+    end
     Check(conf == db[key], kind .. ": the group conf is not the profile's")
     SelectFrame(key)
     Click(sizeBtn)
@@ -672,20 +699,18 @@ for kind, defaultX in pairs({ party = -400, raid = -500 }) do
     Check(popup and popup:IsShown(), kind .. ": group popup did not open")
     if popup and popup:IsShown() then
         CheckSizeFields(kind, popup)
-        conf.offsetX, conf.offsetY = 37, 41
+        Move()
         Click(popup._resetPosBtn)
-        local popupX, popupY = conf.offsetX, conf.offsetY
+        CheckPlace("footer")
         EM2.HUD.RefreshControls(true)
         Click(popup._doneBtn)
         DispatchVisibility(popup, false)
         Check(sizeBtn:IsShown() and not EM2.Popups.IsAnyOpen(), kind .. ": Close stranded the size shortcut")
-        conf.offsetX, conf.offsetY = 37, 41
+        Move()
         EM2.State.SetUnitKey(key)
         EM2.Focus.SetSelection(key, nil, nil, { menu = false })
         EM2.HUD.ResetCurrentPosition()
-        Check(popupX == defaultX and popupY == 0, ("%s: the footer reset stored %s, %s"):format(kind, tostring(popupX), tostring(popupY)))
-        Check(conf.offsetX == popupX and conf.offsetY == popupY, ("%s: the toolbar reset stored %s, %s"):format(kind,
-            tostring(conf.offsetX), tostring(conf.offsetY)))
+        CheckPlace("toolbar")
     end
 end
 EM2.Popups.CloseAll()

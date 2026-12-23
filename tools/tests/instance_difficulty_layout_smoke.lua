@@ -174,4 +174,47 @@ if supportsMythic then
     env.MAX_BOSS_FRAMES = savedMaxBoss
 end
 
+-- The raid difficulty setting stays on Mythic in other content (Blizzard's ReadyCheck.lua asks the instance first).
+-- The shipped profile has the Mythic Raid layout off, so taking it there leaves the raid without frames.
+if supportsMythic then
+    GF.GetConf("mythicraid").enabled = false
+    local setting, instanceType, instanceDifficulty
+    env.GetRaidDifficultyID = function() return setting end
+    env.GetInstanceInfo = function() return "Place", instanceType, instanceDifficulty end
+    local function RaidFrames()
+        local count = 0
+        for key, live in pairs(GF.headers) do
+            if tostring(key):match("^raid%d*$") and live:IsVisible() then
+                for _, child in ipairs(h:Children(live)) do
+                    if child:GetAttribute("unit") and child:IsVisible() then count = count + 1 end
+                end
+            end
+        end
+        return count
+    end
+    local function Zone(kind, number)
+        instanceType, instanceDifficulty = kind, number
+        h:Event("PLAYER_ENTERING_WORLD", false, false)
+        h:RunTimers()
+        return GF.GetLiveRaidKind(), RaidFrames()
+    end
+    h:SetRaid(20)
+    for _, case in ipairs({
+        { "a battleground", 16, "pvp", 0, "raid", 20 },
+        { "Raid Finder", 16, "raid", 17, "raid", 20 },
+        { "a Heroic raid", 16, "raid", 15, "raid", 20 },
+        { "a Mythic raid", 14, "raid", 16, "mythicraid", 0 },
+        { "a Mythic Flex raid", 16, "raid", 233, "mythicraid", 0 },
+        { "the open world with the raid set to Mythic", 16, "none", 0, "mythicraid", 0 },
+        { "the open world with the raid set to Normal", 14, "none", 0, "raid", 20 },
+        { "the open world without a raid difficulty", nil, "none", 0, "raid", 20 },
+    }) do
+        setting = case[2]
+        local kind, frames = Zone(case[3], case[4])
+        assert(kind == case[5] and frames == case[6], string.format("%s must use the %s layout with %d frames, got %s with %d",
+            case[1], case[5], case[6], kind, frames))
+    end
+    assert(#h.violations == 0, table.concat(h.violations, "\n"))
+end
+
 print("PASS instance_difficulty_layout_smoke " .. flavor .. ": burst, real kind switches, retry, combat and native settle")

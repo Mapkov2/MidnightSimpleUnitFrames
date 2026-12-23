@@ -12,6 +12,7 @@ local tostring = tostring
 local type = type
 local Clamp01 = dependencies.Platform.Clamp01
 local ClampNumber = dependencies.Platform.ClampNumber
+local CompileDebuffStripe = dependencies.DispelConfig.CompileDebuffStripe
 local CompileDispelSensor = dependencies.DispelConfig.CompileDispelSensor
 local CompileGroupLane = dependencies.LaneConfig.CompileGroupLane
 local EnsureDB = dependencies.ConfigValues.EnsureDB
@@ -233,7 +234,8 @@ local function ResolveGroupFrameConfig(frame, unit)
         cfg.sensors.dispelOverlay = dispelOverlay
         cfg.sensors.dispelCorner = dispelCorner
         cfg.sensors.dispelSymbol = dispelSymbol
-        cfg.enabled = cfg.enabled == true
+        cfg.sensors.debuffStripe = CompileDebuffStripe(spec and spec.group, cfg.lanes.debuff)
+        cfg.enabled = cfg.enabled == true or cfg.sensors.debuffStripe ~= nil
             or (dispelBorder and dispelBorder.enabled == true)
             or (dispelOverlay and dispelOverlay.enabled == true)
             or (dispelCorner and dispelCorner.enabled == true)

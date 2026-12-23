@@ -371,7 +371,7 @@ local function MouseIsOverRaidManager(manager)
   if type(foci) ~= "table" then return false end
   for i = 1, #foci do
     local region = foci[i]
-    while type(region) == "table" and type(region.GetParent) == "function" do
+    while type(region) == "table" and type(region.GetParent) == "function" and MSUF.Secrets.CanAccessFrame(region) do
       if region == manager then return true end
       region = region:GetParent()
     end

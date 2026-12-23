@@ -1225,7 +1225,8 @@ local function CompileCoreAuras(kind, conf)
       or trackedBuffsEnabled == true
       or conf.dispelEnabled == true
       or conf.dispelOverlayEnabled == true
-      or conf.dispelSymbolEnabled == true,
+      or conf.dispelSymbolEnabled == true
+      or conf.debuffStripeEnabled == true,
     group = true,
     kind = kind,
     renderer = "NATIVE_12_1",
@@ -1654,7 +1655,7 @@ local function CompileBorderSpec(kind, conf, general)
     classColor = ScopedValue(conf, bars, "barOutlineClassColor", false) == true,
     highlightThickness = Num(highlightThickness, borderThickness),
     aggro = aggroBorderEnabled == true,
-    aggroMode = (BarKeyOwned(conf, "aggroMode") and conf.aggroMode) or general.aggroMode or conf.aggroMode or "ALL",
+    aggroMode = ScopedValue(conf, general, "aggroMode", "ALL"),
     aggroR = Num(general.hlAggroColorR or general.aggroBorderColorR or general.aggroBorderR, 1.00),
     aggroG = Num(general.hlAggroColorG or general.aggroBorderColorG or general.aggroBorderG, 0.55),
     aggroB = Num(general.hlAggroColorB or general.aggroBorderColorB or general.aggroBorderB, 0.00),

@@ -248,6 +248,27 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
         mana = 123
       end
     end
+    -- The member stays and changes to a role without a resource bar and back, also when a
+    -- settings change or a border refresh falls into that time.
+    for _, between in ipairs({ "nothing", "settings", "border" }) do
+      for _, newRole in ipairs({ "TANK", "DAMAGER" }) do
+        role = newRole
+        if between == "border" then
+          h.GF.RefreshVisuals("party", h.GF.DIRTY_BORDER)
+          h:RunDeferred()
+        end
+        h:Event("PLAYER_ROLES_ASSIGNED")
+        h:RunDeferred()
+        local member = assert(h.GF.FrameForUnit("party1"))
+        assert(member == first, "a role change replaced the party button")
+        CheckTexts(member, newRole .. " after a role change with " .. between .. " in between")
+        if newRole == "TANK" and between == "settings" then
+          conf.nameFontSize = conf.nameFontSize + 1
+          h.GF.RefreshAll()
+          h:RunDeferred()
+        end
+      end
+    end
     -- Walk through the portal to the inviter. A normal OOC world-entry pass
     -- must show the same group with current values before another roster event.
     location, hp, mana = leaderLocation, 1520, 413

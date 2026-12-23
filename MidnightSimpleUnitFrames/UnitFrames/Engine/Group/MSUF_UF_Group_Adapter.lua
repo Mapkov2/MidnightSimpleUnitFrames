@@ -835,7 +835,6 @@ function GF.RefreshFrameRoleOverlay(frame, withoutRoleIcon)
   local enabled = frame._msufGFRoleOverlayEnabled
   spec = GF.CompileSpec(frame._msufGFKind, frame, frame.MSUFUnitKey)
   if enabled == spec.power.enabled then return end
-  frame._msufTextLayoutRevision = nil
   local applied = UF.ApplyElementsToFrame(frame, ROLE_OVERLAY_ELEMENTS, spec, UNIT_CHANGED_REASON)
   if applied == true then frame._msufGFRoleOverlayEnabled = spec.power.enabled end
   if InCombat() then GF.MarkDirty(frame, GF.DIRTY_GEOMETRY + GF.DIRTY_LAYOUT) end

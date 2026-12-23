@@ -1488,6 +1488,8 @@ function Text.Apply(frame, spec)
     and frame._msufTextPowerEbonMight == powerEbonMight
     and layoutRevision ~= nil
     and frame._msufTextLayoutRevision == layoutRevision
+    -- The revision counts for the whole group, but each member's role decides about its power bar and text.
+    and frame._msufTextPowerEnabled == spec.power.enabled
   then
     RefreshAppliedTextColors(frame, spec, text)
     return
@@ -1587,6 +1589,7 @@ function Text.Apply(frame, spec)
   frame._msufTextApplySignature = signature
   frame._msufTextLayoutRevision = layoutRevision
   frame._msufTextPowerEbonMight = powerEbonMight
+  frame._msufTextPowerEnabled = spec and spec.power and spec.power.enabled
   frame._msufTextColorRevision = spec and spec._msufTextColorRevision
   frame._msufTextFontAttemptEpoch = fontEpoch
   frame._msufTextFontEpoch = fontsReady and fontEpoch or nil

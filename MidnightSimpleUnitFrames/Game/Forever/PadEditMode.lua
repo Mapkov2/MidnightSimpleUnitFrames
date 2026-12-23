@@ -297,11 +297,11 @@ end
 
 local function CollectCandidates(overlay)
     local list, visits = {}, 0
-    local isForbidden = UIParent.IsForbidden
+    local secrets = MSUF.Secrets
     local _, _, screenRight, screenTop = Kit.Rect(UIParent)
     local function Consider(frame, depth)
         visits = visits + 1
-        if visits > MAX_VISITS or frame == overlay or (isForbidden and isForbidden(frame)) or not frame:IsVisible() then
+        if visits > MAX_VISITS or frame == overlay or not secrets.CanAccessFrame(frame) or not secrets.PlainTrue(frame:IsVisible()) then
             return
         end
         local name = PlainName(frame)

@@ -402,7 +402,7 @@ function StatusIcons.ResetSelected()
     local gf = GF()
     for i = 1, #STATUS_ICON_RESET_FIELDS do
         local key = spec[STATUS_ICON_RESET_FIELDS[i]]
-        if key then conf[key] = gf and gf.GetDefault and gf.GetDefault(kind, key) or nil end
+        if key then conf[key] = gf.GetProfileDefault(kind, key) end
     end
     if spec.value == "levelText" then
         conf.levelTextDifficultyColor = gf and gf.GetDefault and gf.GetDefault(kind, "levelTextDifficultyColor") or nil

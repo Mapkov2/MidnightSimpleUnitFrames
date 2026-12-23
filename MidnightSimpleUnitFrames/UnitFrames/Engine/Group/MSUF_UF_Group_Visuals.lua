@@ -40,6 +40,8 @@ local IsUnitToken = UF.IsUnitToken
 local ReadConnectedCached = UF.ReadConnectedCached
 local ReadDeadCached = UF.ReadDeadCached
 local Clamp01 = UF.Clamp01
+-- Only the Classic aura scan publishes a stripe state to draw here. Elsewhere the stripe is a native Auras3 region.
+local DRAWS_DEBUFF_STRIPE = MSUF.Client.IsClassic == true
 
 local EMPTY_EVENTS = {}
 local VISUAL_HEALTH_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH" }
@@ -1222,7 +1224,7 @@ local function SpecNeedsGroupVisuals(spec)
     or cfg.targetIndicator == true
     or cfg.focusIndicator == true
     or cfg.deadBgEnabled == true
-    or cfg.debuffStripeEnabled == true
+    or (DRAWS_DEBUFF_STRIPE and cfg.debuffStripeEnabled == true)
     or cfg.nameBarEnabled == true
 end
 
@@ -1268,9 +1270,8 @@ local function CompileVisualRuntime(spec)
     -- Dispel overlays are native AuraButton regions owned by Auras3 GroupSlots.
     -- Keeping the retired texture follower here made an overlay-only profile
     -- retain GroupVisuals in every group-frame lifecycle plan despite having no
-    -- event or state producer. The legacy stripe remains here until it has the
-    -- same native owner.
-    cfg.runtimeOnAuraVisuals = cfg.debuffStripeEnabled == true and UpdateAuraDebuffStripeOnly or nil
+    -- event or state producer.
+    cfg.runtimeOnAuraVisuals = DRAWS_DEBUFF_STRIPE and cfg.debuffStripeEnabled == true and UpdateAuraDebuffStripeOnly or nil
   end
 end
 
