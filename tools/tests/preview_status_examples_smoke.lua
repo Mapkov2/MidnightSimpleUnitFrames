@@ -1,5 +1,6 @@
 -- Status examples use private scene configuration and never enable live PvP artwork.
 local root, flavor = assert(arg[1]):gsub('\\','/'), arg[2] or 'Mainline'
+local forever1602 = arg[3] == "1602"
 local MenuWorld = assert(loadfile(root .. '/tools/tests/menu_core_world.lua'))()
 local Rows = assert(loadfile(root .. '/tools/tests/menu_editor_unit_rows.lua'))()
 local flagged, warMode = false, false
@@ -17,6 +18,9 @@ local EMPTY_AURAS = {}
 local playerFFA, pvpTimerRunning, pvpTimerMs, pvpTimerValueReads = false, false, 0, 0
 local mw = MenuWorld.Open(root, flavor, { page = 'uf_target', clientScriptBindings = true,
     tocMetadata = true, beforeCore = function(world)
+        if flavor == "Forever" and forever1602 then
+            world.env.GetBuildInfo = function() return "1.60.2", "", "", 16002 end
+        end
         MenuWorld.InstallNativeUnitInputs(world)
         world.env.C_Secrets = setmetatable({
             ShouldAurasBeSecret = function() return false end,
@@ -100,6 +104,9 @@ local mw = MenuWorld.Open(root, flavor, { page = 'uf_target', clientScriptBindin
             IsWarModeActive = function() return warMode end,
         }
     end })
+if flavor == "Forever" then
+    assert((mw.core.Client.Interface >= 16002) == forever1602, "Forever test boot used the wrong interface version")
+end
 local M, U, UF, GF = mw.M, mw.core.UFPreview, mw.core.UF, mw.core.GF
 local failures, checks = {}, 0
 local function check(value, why)
@@ -183,6 +190,13 @@ if targetDriven then
                 data.classification = classification
                 mw.world:FireEvent("UNIT_CLASSIFICATION_CHANGED", unit)
                 check(shown(icon), unit .. " must show " .. classification)
+                if classification == "rare" then
+                    local expected = forever1602 and "nameplates-icon-elite-silver"
+                        or "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star"
+                    check(icon.atlas == expected, unit .. " rare classification atlas mismatch: " .. tostring(icon.atlas))
+                elseif classification == "rareelite" then
+                    check(icon.atlas == "nameplates-icon-elite-silver", unit .. " rareelite must use the silver atlas")
+                end
             end
             data.classification, data.level = "normal", -1
             local beforeLevels, beforeClasses = eliteLevelReads, eliteClassReads
