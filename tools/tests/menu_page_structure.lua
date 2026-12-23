@@ -129,9 +129,12 @@ end
 -- the portrait pick). The generator reported 5487 -> 5499 rows with no identity lost.
 -- The shipped motion preview label replaces the retired Advanced menu caption.
 -- The other row differences are dictionary references. Both sets of identities and their order are unchanged.
+-- 2026-12-23. Register the profile cleanup button in Profile Management.
+-- Only fields 6, 9 and 12 differ in rows 1781 and 1596. All identities,
+-- client masks and row positions match the prior hashes 1649619440 and 254687192.
 local indexes = {
-    { "", 5499, 1649619440, 1740 },
-    { "_Classic", 4807, 254687192, 1557 },
+    { "", 5499, 3616752744, 1740, 1781 },
+    { "_Classic", 4807, 1537755728, 1557, 1596 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
@@ -170,6 +173,10 @@ for _, row in ipairs(indexes) do
         "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data" .. row[1] .. ".lua")
     assert(tonumber(source:match("StaticIndexRecordCount = (%d+)")) == row[2], "static search control count changed")
     CheckMovedActions(decoded)
+    local cleanup = assert(decoded[row[5]])
+    assert(cleanup[1] == "profiles" and cleanup[2] == "Delete several profiles"
+        and cleanup[3] == "button" and cleanup[9] == "profiles_management",
+        "profile cleanup action lost its searchable section")
     local motion = assert(decoded[row[4]])
     assert(motion[1] == "opt_misc" and motion[2] == "Hide the motion preview in Edit Mode"
         and motion[4] == "general.hideAdvancedMenu"
