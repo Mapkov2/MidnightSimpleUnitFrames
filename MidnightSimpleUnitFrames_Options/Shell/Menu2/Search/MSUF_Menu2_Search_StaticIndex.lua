@@ -47,6 +47,15 @@ local function Translate(text)
     if type(translated) == "string" and translated ~= "" and translated ~= text then return translated end
     local left, right = text:match("^(.-) %- (.+)$")
     if left then return Translate(left) .. " - " .. Translate(right) end
+    if MSUF.LOCALE == "enUS" then return text end
+    -- Cold search stores the expanded English labels. Reuse the live controls'
+    -- templates so the selected language also determines argument order.
+    local subject = text:match("^Open (.+) settings$")
+    if subject then return M.Tr("Open %s settings"):format(M.Tr(subject)) end
+    subject = text:match("^Search for (.+)$")
+    if subject then return M.Tr("Search for %s"):format(M.Tr(subject)) end
+    subject = text:match("^(.+) / %% / None$")
+    if subject then return M.Tr(subject) .. " / % / " .. M.Tr("None") end
     return text
 end
 

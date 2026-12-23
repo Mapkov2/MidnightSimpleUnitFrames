@@ -45,37 +45,13 @@ T.editorRow.titled = T.editorRow.fieldTop + T.controlHeights.input + 2 * T.edito
 -- Owns reusable visual primitives, locale-aware labels, and skin helpers for the options UI.
 -- Page modules should call this layer instead of restyling frames ad hoc.
 T.collapseHintClickHideThreshold = T.collapseHintClickHideThreshold or 8
-local ENGLISH_LOCALES = { enUS = true, enGB = true }
 local LOCALE_ORDER = { "enUS", "enGB", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
-local function ActiveLocale()
-    return MSUF.GetEffectiveLocale()
-end
--- The effective locale is immutable for the session (MSUF.SetLocale requires a
--- reload), so the English check is resolved once instead of per tracked key.
-local activeLocaleIsEnglish
-local localeKeyCount = 0
-local MAX_TRACKED_LOCALE_KEYS = 8192 -- Diagnostics must not retain unlimited user/composed text.
+-- Bound diagnostics even for composed labels. The language is fixed until reload.
+local MAX_TRACKED_LOCALE_KEYS = 8192
 local localeKeys = M.localeKeys or {}
 M.localeKeys = localeKeys
-local function TrackLocaleKey(key, translated)
-    -- Locale coverage is collected while UI text is resolved. This gives diagnostics a cheap
-    -- way to list missing translations without a separate scan of every page file.
-    local keys = M.localeKeys
-    if not keys then
-        keys = {}
-        M.localeKeys = keys
-    end
-    localeKeys = keys
-    if keys[key] or localeKeyCount >= MAX_TRACKED_LOCALE_KEYS then return end
-    localeKeyCount = localeKeyCount + 1
-    keys[key] = true
-    if activeLocaleIsEnglish == nil then
-        activeLocaleIsEnglish = ENGLISH_LOCALES[ActiveLocale()] == true
-    end
-    if activeLocaleIsEnglish or translated then return end
-    M.missingLocaleKeys = M.missingLocaleKeys or {}
-    M.missingLocaleKeys[key] = true
-end
+local localeKeyCount = 0
+local activeLocaleIsEnglish
 function M.GetLocaleCoverage()
     local keys, missing = M.localeKeys or {}, M.missingLocaleKeys or {}
     local total, missingTotal, missingList = 0, 0, {}
@@ -89,9 +65,23 @@ function M.GetLocaleCoverage()
 end
 local function Tr(text)
     if type(text) ~= "string" then return text end
+    -- Track each key once, but pick up translations supplied later by Suite.
+    if localeKeys[text] or localeKeyCount >= MAX_TRACKED_LOCALE_KEYS then return MSUF.Translate(text) end
     local translated = MSUF.Translate(text)
-    if not localeKeys[text] and localeKeyCount < MAX_TRACKED_LOCALE_KEYS then
-        TrackLocaleKey(text, translated ~= text)
+    localeKeyCount = localeKeyCount + 1
+    localeKeys[text] = true
+    if translated ~= text then return translated end
+    if activeLocaleIsEnglish == nil then
+        local locale = MSUF.GetEffectiveLocale()
+        activeLocaleIsEnglish = locale == "enUS" or locale == "enGB"
+    end
+    if not activeLocaleIsEnglish then
+        local missing = M.missingLocaleKeys
+        if not missing then
+            missing = {}
+            M.missingLocaleKeys = missing
+        end
+        missing[text] = true
     end
     return translated
 end

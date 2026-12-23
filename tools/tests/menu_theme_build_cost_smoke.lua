@@ -342,5 +342,25 @@ do
     assert(not texture:IsShown() and plays == 100 and stops == 101)
     T.ReducedMotionEnabled = reduced
 end
+Case("translation coverage counts each key once without freezing its value", function()
+    local keys, tr = {}, M.Tr
+    for i = 1, 100 do keys[i] = "Locale coverage sample " .. i end
+    local total, missing = M.GetLocaleCoverage()
+    local vm = 0
+    local function Tick() vm = vm + 1 end
+    debug.sethook(Tick, "", 1)
+    for i = 1, #keys do tr(keys[i]) end
+    debug.sethook()
+    local first, firstMissing = M.GetLocaleCoverage()
+    assert(first == total + #keys and firstMissing == missing, "English fallback changed coverage")
+    local key = keys[1]
+    assert(tr(key) == key and tr(nil) == nil and tr(false) == false, "fallback or non-text input changed")
+    mw.core.AddLocale(mw.core.LOCALE, { [key] = "Late translation" })
+    assert(tr(key) == "Late translation", "late text hidden by coverage tracking")
+    local repeated, repeatedMissing = M.GetLocaleCoverage()
+    assert(repeated == first and repeatedMissing == firstMissing, "repeated labels changed coverage")
+    print("first 100 English labels: " .. vm .. " VM instructions")
+    assert(vm < 4600, "translation tracking repeated work: " .. vm)
+end)
 assert(#failures == 0, table.concat(failures, "\n"))
 print("PASS menu_theme_build_cost_smoke " .. flavor)
