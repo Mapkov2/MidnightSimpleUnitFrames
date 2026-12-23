@@ -54,8 +54,9 @@ local INTERRUPT_SPELLS = {
 }
 
 -- Spell-book membership handles spec and talent changes without spec shims.
-local SECONDARY_INTERRUPT_SPELLS = { PALADIN = 31935, WARRIOR = 386071 }
-local FOREVER_SHIELD_BASH_RANKS = { 1672, 1671, 72 }
+local SECONDARY_INTERRUPT_SPELLS = (IS_FOREVER or MSUF.Client.IsVanilla == true or MSUF.Client.IsTBC == true)
+    and {} or { PALADIN = 31935, WARRIOR = 386071 }
+local SHIELD_BASH_RANKS = MSUF.Client.IsTBC == true and { 29704, 1672, 1671, 72 } or { 1672, 1671, 72 }
 
 --- Classic clients: the Retail table names spells that do not exist there
 --- (Rebuke, Wind Shear, Counter Shot, Skull Bash on Vanilla/TBC), so each
@@ -286,10 +287,18 @@ local function SacrificedSpellLock(spellID)
     end
 end
 
+local function HasKnownShieldBash(classToken)
+    if not (SHARED_COOLDOWN_SPELLS and classToken == "WARRIOR") then return false end
+    for index = 1, #SHIELD_BASH_RANKS do
+        if KnowsInterrupt(SHIELD_BASH_RANKS[index]) then return true end
+    end
+    return false
+end
+
 local function SecondaryInterruptSpellID(classToken)
-    if IS_FOREVER and classToken == "WARRIOR" then
-        for index = 1, #FOREVER_SHIELD_BASH_RANKS do
-            local rank = FOREVER_SHIELD_BASH_RANKS[index]
+    if SHARED_COOLDOWN_SPELLS and classToken == "WARRIOR" then
+        for index = 1, #SHIELD_BASH_RANKS do
+            local rank = SHIELD_BASH_RANKS[index]
             if InterruptAvailable(rank, classToken) then return rank end
         end
         return nil
@@ -303,6 +312,7 @@ end
 local function ResolveInterruptSpellID()
     local previousSpellID = state.spellID
     local previousSecondarySpellID = state.secondarySpellID
+    local previousKnowsInterrupt = state.knowsInterrupt
     local classToken
     if UnitClass then
         local _, token = UnitClass("player")
@@ -326,12 +336,16 @@ local function ResolveInterruptSpellID()
         state.specID = specID
     end
 
+    local knowsPrimaryInterrupt = KnowsInterrupt(spellID, false, specKeyed and not IS_CLASSIC)
     if not InterruptAvailable(spellID, classToken, specKeyed) then
         local petRank1 = classSpells and classSpells.PET_RANK_1
         spellID = SacrificedSpellLock(spellID) or (KnowsInterrupt(petRank1, true) and petRank1 or nil)
     end
     local secondarySpellID = SecondaryInterruptSpellID(classToken)
+    local knowsInterrupt = knowsPrimaryInterrupt or KnowsInterrupt(secondarySpellID)
+        or HasKnownShieldBash(classToken)
     if not spellID then spellID, secondarySpellID = secondarySpellID, nil end
+    state.knowsInterrupt = knowsInterrupt
     state.spellsResolved = true
 
     if previousSpellID and previousSpellID ~= spellID then
@@ -341,7 +355,9 @@ local function ResolveInterruptSpellID()
         state.previousSecondarySpellID = previousSecondarySpellID
     end
 
-    if previousSpellID ~= spellID or previousSecondarySpellID ~= secondarySpellID then
+    if previousSpellID ~= spellID or previousSecondarySpellID ~= secondarySpellID
+        or previousKnowsInterrupt ~= knowsInterrupt
+    then
         spellSetGeneration = spellSetGeneration + 1
         InvalidateCooldownSnapshot()
         if ClearCooldownWake then ClearCooldownWake() end
@@ -1277,6 +1293,10 @@ local function RefreshFrame(frame, castState, status, general, updateFillColor)
         HideIndicator(frame)
         return
     end
+    if slotCount == 0 and state.knowsInterrupt ~= true and not frame._msufIsPreview then
+        HideIndicator(frame)
+        return
+    end
 
     if frame.isNotInterruptible == true
         or frame.MSUF_kickInterruptibleConfirmed == false
@@ -2040,7 +2060,9 @@ UpdateLifecycleEventRegistration = function(enabled)
     eventFrame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
     eventFrame:RegisterEvent("SPELLS_CHANGED")
     if state.classToken == "WARLOCK" then eventFrame:RegisterEvent("UNIT_PET") end
-    if IS_FOREVER and state.classToken == "WARRIOR" then eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") end
+    if SHARED_COOLDOWN_SPELLS and state.classToken == "WARRIOR" then
+        eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    end
     if state.classToken == "DRUID" or (SHARED_COOLDOWN_SPELLS and state.classToken == "WARRIOR") then
         eventFrame:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
     end

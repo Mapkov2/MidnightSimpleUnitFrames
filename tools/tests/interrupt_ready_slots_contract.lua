@@ -255,13 +255,84 @@ do
 end
 print("PASS demonology: Felguard and Felhunter interrupts follow the pet")
 
+do
+    local w = World.New(root, { flavor = "Mainline", playerClass = "DRUID" })
+    local core, e = w.core, w.env
+    core.Require("MSUF_EnsureDB", "interrupt availability lifecycle")(true)
+    local general = e.MSUF_DB.general
+    general.kickReadyShowTarget, general.enableTargetCastbar, general.kickReadyStyle = true, true, "box"
+    e.MSUF_DB.gameplay.enablePlayerTotems = false
+    core.Castbars.Config.Invalidate()
+    local learned, form = false, true
+    e.C_SpellBook.IsSpellKnown = function(id) return learned and id == 106839 end
+    e.C_SpellBook.IsSpellKnownOrInSpellBook = e.C_SpellBook.IsSpellKnown
+    e.C_Spell.IsSpellUsable = function(id) return learned and form and id == 106839, false end
+    w.secretCasts, w.secretCooldowns = false, false
+    local events = assert(w:Named("MSUF_InterruptReady_EventFrame"))
+    local token = {}
+    core.KickReady.Register(token, function() end, true)
+    core.Require("MSUF_Castbars_OnSettingsChanged", "interrupt availability lifecycle")()
+    w:Fire(events, "SPELLS_CHANGED")
+    assert(core.KickReady.SlotCount() == 0, "Druid without an interrupt resolved a spell")
+    local target, guid = core.Castbars.Frames.Get("target"), "NoInterrupt-Cast"
+    w:StartCast("target", "Fireball", 3, 1, { spellID = 133, guid = guid })
+    w:Fire(target, "UNIT_SPELLCAST_START", "target", guid, 133, 1)
+    w:Advance(.2)
+    assert(not (target.kickReadyBox and target.kickReadyBox:IsShown()) and not target._kickReadyBorderTinted,
+        "character with no interrupt received a red not-ready indicator")
+    assert(not events.events.SPELL_UPDATE_COOLDOWN, "character with no interrupt listened for cooldowns")
+    learned = true
+    w:Fire(events, "SPELLS_CHANGED")
+    assert(target.kickReadyBox and target.kickReadyBox:IsShown() and target.kickReadyBox.fill.vertexColor[2] == 1,
+        "learning a known interrupt did not refresh the active cast")
+    form = false
+    w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
+    assert(target.kickReadyBox:IsShown() and target.kickReadyBox.fill.vertexColor[1] == 1,
+        "an interrupt unavailable in the current form was not marked red")
+    learned = false
+    w:Fire(events, "SPELLS_CHANGED")
+    assert(not target.kickReadyBox:IsShown() and not target._kickReadyBorderTinted,
+        "unlearning an interrupt left a stale mark on the active cast")
+    core.KickReady.Unregister(token)
+    assert(#w.errors == 0, table.concat(w.errors, "\n"))
+end
+print("PASS interrupt availability changes refresh the active cast")
+
+do
+    local w = World.New(root, { flavor = "Vanilla", playerClass = "WARRIOR" })
+    local core, e = w.core, w.env
+    core.Require("MSUF_EnsureDB", "unavailable shield bash contract")(true)
+    local general = e.MSUF_DB.general
+    general.kickReadyShowTarget, general.enableTargetCastbar, general.kickReadyStyle = true, true, "box"
+    e.C_SpellBook.IsSpellKnown = function(id) return id == 72 end
+    e.C_Spell.IsSpellUsable = function(id) return id == 72 and false, false end
+    e.C_Spell.GetSpellName = function(id) return id == 72 and "Shield Bash" or "Unknown" end
+    core.Castbars.Config.Invalidate()
+    local token = {}
+    core.KickReady.Register(token, function() end, true)
+    local target = core.Castbars.Frames.CreateCastbarPreviewFrame("target", nil,
+        { parent = e.UIParent, width = 250, height = 30 })
+    target._msufIsPreview = false
+    target.MSUF_castActive = true
+    core.Castbars.KickReady.KickReady_RefreshFrame(target, { active = true, isNotInterruptible = false })
+    assert(target.kickReadyBox and target.kickReadyBox:IsShown(),
+        "known Shield Bash without a shield was hidden instead of marked unavailable")
+    core.KickReady.Unregister(token)
+end
+print("PASS known but unavailable interrupt shows red state")
+
 -- Forever resolves learned Shield Bash ranks independently of Pummel.
 local function CheckShieldBash(flavor)
     local w = World.New(root, { flavor = flavor, playerClass = "WARRIOR" })
     local core, e = w.core, w.env
     core.Require("MSUF_EnsureDB", "shield bash contract")(true)
+    local general = e.MSUF_DB.general
+    for _, key in ipairs({ "kickReadyShowTarget", "kickReadyShowFocus", "kickReadyShowBoss", "kickReadyShowArena",
+        "enableFocusKickIcon", "kickReadyShowNameplates" }) do general[key] = false end
+    core.Castbars.Config.records.focus.focusKickEnabled = false
+    core.Castbars.Config.Invalidate()
     local rank, shield, stance, rage, pummel = 72, true, true, true, false
-    local function IsShieldBash(id) return id == 72 or id == 1671 or id == 1672 end
+    local function IsShieldBash(id) return id == 72 or id == 1671 or id == 1672 or id == 29704 end
     e.C_SpellBook.IsSpellKnown = function(id)
         return (id == 72 and rank ~= nil) or id == rank or (id == 6552 and pummel)
     end
@@ -275,8 +346,20 @@ local function CheckShieldBash(flavor)
     local k, token = core.KickReady, {}
     k.Register(token, function() end, true)
     local events = assert(w:Named("MSUF_InterruptReady_EventFrame"))
-    if flavor ~= "Forever" then
-        assert(k.SlotCount() == 0 and not events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Forever handling leaked")
+    if flavor == "Vanilla" or flavor == "TBC" then
+        rank = flavor == "TBC" and 29704 or 72
+        w:Fire(events, "SPELLS_CHANGED")
+        assert(k.SlotCount() == 1 and k.Spell(1) == rank, flavor .. ": Shield Bash is missing")
+        assert(events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Shield Bash does not observe shield swaps")
+        shield = false
+        w:Fire(events, "PLAYER_EQUIPMENT_CHANGED", 17)
+        assert(k.SlotCount() == 0, flavor .. ": unequipping the shield retained Shield Bash")
+        shield, pummel = true, true
+        w:Fire(events, "SPELLS_CHANGED")
+        assert(k.SlotCount() == 2 and k.Spell(1) == 6552 and k.Spell(2) == rank,
+            flavor .. ": Pummel and Shield Bash must resolve independently")
+    elseif flavor ~= "Forever" then
+        assert(k.SlotCount() == 0 and not events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": Classic handling leaked")
         pummel = true
         w:Fire(events, "SPELLS_CHANGED")
         assert(k.SlotCount() == 1 and k.Spell(1) == 6552, flavor .. ": Pummel regressed")
@@ -315,8 +398,19 @@ local function CheckShieldBash(flavor)
         k.SetActive(token, false)
     end
     k.Unregister(token)
-    assert(not events.events.PLAYER_EQUIPMENT_CHANGED, "equipment listener leaked after disabling owners")
+    assert(not events.events.PLAYER_EQUIPMENT_CHANGED, flavor .. ": equipment listener leaked after disabling owners")
     assert(#w.errors == 0, table.concat(w.errors, "\n"))
 end
 for _, flavor in ipairs({ "Forever", "Mainline", "Vanilla", "TBC", "Mists" }) do CheckShieldBash(flavor) end
 print("PASS shield bash: Forever ranks, readiness, equipment, stance, Pummel coexistence and client isolation")
+do
+    local w = World.New(root, { flavor = "TBC", playerClass = "PALADIN" })
+    w.core.Require("MSUF_EnsureDB", "TBC Avengers Shield contract")(true)
+    w.env.C_SpellBook.IsSpellKnown = function(id) return id == 31935 end
+    local token = {}
+    w.core.KickReady.Register(token, function() end, true)
+    w:Fire(assert(w:Named("MSUF_InterruptReady_EventFrame")), "SPELLS_CHANGED")
+    assert(w.core.KickReady.SlotCount() == 0, "TBC Avenger's Shield was treated as an interrupt")
+    w.core.KickReady.Unregister(token)
+end
+print("PASS TBC Avenger's Shield is not an interrupt")
