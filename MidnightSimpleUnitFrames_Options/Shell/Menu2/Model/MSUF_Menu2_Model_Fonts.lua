@@ -466,8 +466,9 @@ function GroupName.Side()
     if GFNameUsesLocalScope("nameClipSide") then
         local side = GFNameScopeGet("nameClipSide")
         if side then return side end
-        -- With a name format the group names are cut on the All frames side until the group saves its own.
-        if not FontScopeGet("nameFormat") then return "RIGHT" end
+        -- Only the two custom cut formats inherit a missing side. LEGACY uses the group default.
+        local format = FontScopeGet("nameFormat")
+        if format ~= "CUT" and format ~= "ABBREV_CUT" then return "RIGHT" end
     end
     return SharedNameShorteningSide()
 end

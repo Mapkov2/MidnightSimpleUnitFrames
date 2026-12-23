@@ -523,6 +523,8 @@ do
         { "player", { shortenNameShowDots = false }, true, { shortenNameMaxChars = 8, fontOverride = true }, "ijklmnop" },
         { "party", { nameFormat = "CUT", shortenNameShowDots = true }, false, { nameShortenEnabled = false, nameMaxChars = 9,
             nameClipSide = "RIGHT", nameNoEllipsis = false, fontOverride = true }, "Abcdefghi.." },
+        { "party", { shortenNameShowDots = true }, true, { nameFormat = "LEGACY", nameShortenEnabled = true, nameMaxChars = 6,
+            nameNoEllipsis = false, fontOverride = true }, "Abcdef.." },
         -- Only a color turned the text style on: the length is still the group default 0 and no side is saved.
         { "party", { nameFormat = "CUT", shortenNameMaxChars = 12, shortenNameShowDots = false }, true, { nameMaxChars = 0,
             nameNoEllipsis = false, fontOverride = true }, "..klmnop" },
@@ -536,6 +538,10 @@ do
         M.SyncExternalHistoryState()
         local _, row, editor = Rows.Show(mw, scope, Length)
         assert(Names(scope) == expected and Names(second) ~= expected, scope .. " shows its names " .. Names(scope))
+        if scope == "party" then
+            local shown = M.UnitEditorRows.ScopedInvoker("editorFontScope", scope)(M.GlobalFontsParts.GroupName.Side)
+            assert(shown == mw.core.GF.CompileSpec(scope).text.nameShortenSide, "Party editor shows the wrong truncation side")
+        end
         local holder = assert(RowFrame(editor, row))
         ShowMore(holder)
         World.FireScript(holder.styleCopy, "OnClick", "LeftButton")
