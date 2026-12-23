@@ -867,10 +867,9 @@ local function ApplyCastbarPreviewFrame(frame, index, kind, label)
     if frame.timeText.SetAlpha then frame.timeText:SetAlpha(showTime and 1 or 0) end
     SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
   end
-  if frame.icon and frame.icon.Show then frame.icon:Show() end
-  -- Spark creation, geometry, and visibility are owned by the cold castbar
+  -- Icon and spark visibility, creation and geometry are owned by the cold castbar
   -- style pass. Preview animation only advances the fill and must not override
-  -- the user's castbarShowSpark setting on every animation tick.
+  -- the user's icon and castbarShowSpark settings on every animation tick.
   if frame.latencyBar then
     Dep("MSUF_PlayerCastbar_UpdateLatencyZone")(frame, false, duration)
   end

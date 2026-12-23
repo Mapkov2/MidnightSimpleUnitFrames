@@ -52,6 +52,8 @@ for kind, field in pairs({ player = "castbarPlayerTimeFormat", target = "castbar
     boss = "bossCastTimeFormat", arena = "arenaCastTimeFormat" }) do
     db.general[field] = CAST_FORMATS[kind]
 end
+local CAST_ICONS = { player = false, target = true, focus = true, boss = false, arena = true }
+db.general.castbarPlayerShowIcon, db.general.showBossCastIcon = false, false
 core.UF.Factory.SpawnAll()
 local EM2 = Public("MSUF_EM2")
 local function settle()
@@ -150,12 +152,18 @@ for _, change in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "aren
     end
 end
 local previews = core.Castbars.Frames
+local function CheckCastIcon(moment, kind, preview)
+    local icon = preview.icon
+    assert((icon:IsShown() and icon:GetParent():IsShown()) == CAST_ICONS[kind], kind .. " castbar, " .. moment
+        .. (CAST_ICONS[kind] and ": the icon is switched on but hidden" or ": the icon is switched off but shown"))
+end
 for kind, castFormat in pairs(CAST_FORMATS) do
     local pool = previews.indexed[kind .. "Preview"]
     local preview = pool and pool[1] or previews[kind .. "Preview"]
     local shown = preview and preview:IsShown()
     assert(shown or kind ~= "player", "no castbar preview for Motion")
     if shown then
+        CheckCastIcon("Motion", kind, preview)
         local text = preview.timeText:GetText()
         local _, numbers = text:gsub("%d+%.%d", "")
         assert(preview._msufCastTimeFormat == castFormat and numbers == (castFormat:find("_", 1, true) and 2 or 1),
@@ -186,6 +194,13 @@ settle()
 assert(animation.SetEnabled(false))
 settle()
 Sample("pet")
+for _, kind in ipairs({ "player", "target" }) do
+    local test = core.PublicGlobals[kind == "player" and "MSUF_SetPlayerCastbarTestMode" or "MSUF_SetTargetCastbarTestMode"]
+    test(true)
+    CheckCastIcon("test cast", kind, previews[kind .. "Preview"])
+    test(false)
+    CheckCastIcon("after the test cast", kind, previews[kind .. "Preview"])
+end
 -- A running boss castbar test cast in Edit Mode must keep its fill after popup/drag applies.
 if core.Client.SupportsUnit("boss1") then
     local cb = core.Castbars
@@ -196,6 +211,7 @@ if core.Client.SupportsUnit("boss1") then
     local bossPreview = assert(cb.Frames.Get("bossPreview", 1), "missing boss castbar preview 1")
     assert(bossPreview.statusBar.MSUF_hideFillTexture == true, "idle boss castbar preview did not hide its fill")
     cb.Previews.SetBossCastbarTestMode(true)
+    CheckCastIcon("test cast", "boss", bossPreview)
     assert(bossPreview.MSUF_testMode == true and bossPreview.statusBar.MSUF_hideFillTexture ~= true,
         "boss test cast did not reveal bar fill")
     cb.Core.ApplyCastbarUnitAndSync("boss")
