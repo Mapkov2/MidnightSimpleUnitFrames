@@ -19,6 +19,12 @@ local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor
   env.UnitExists = function(unit) if unit == "target" then return player.target ~= nil end return exists(unit) end
   env.UnitIsConnected = env.UnitExists
   env.UnitIsUnit = function(a, b) return env.UnitGUID(a) ~= nil and env.UnitGUID(a) == env.UnitGUID(b) end
+  -- WoW Forever's missing-buff reminders read the members' auras; nobody carries one here.
+  if flavor == "Forever" then
+    env.C_UnitAuras.GetUnitAuras = function() return {} end
+    env.C_UnitAuras.GetUnitAuraBySpellID = function() return nil end
+    env.UnitIsVisible = function() return true end
+  end
   -- The edit boxes of the frame popups.
   local Methods = harness.widgets.Methods
   for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets", "SetMaxLetters",
@@ -207,6 +213,41 @@ do
     core.PublicGlobals.MSUF_GF_RefreshPreviewAuras("raid")
     CheckSamples(label .. ", aura settings changed", forty)
   end
+end
+
+-- WoW Forever: the missing-buff reminders stand on the samples of the groups they are switched on for, and only there.
+if flavor == "Forever" then
+  assert(GF.RefreshBuffCoverage, "the missing-buff reminders did not load")
+  local party, raid = GF.GetConf("party"), GF.GetConf("raid")
+  local function Reminders(frame)
+    local holder = frame._msufBuffCoverage
+    return holder ~= nil and holder:IsShown() and holder.icons[1]:IsShown()
+  end
+  local function CheckReminders(when, raidOn)
+    local count, all = Count("party", Reminders)
+    Check(count == all, ("%s: missing-buff reminders on %d of %d party samples"):format(when, count, all))
+    count, all = Count("raid", Reminders)
+    Check(count == (raidOn and all or 0), ("%s: missing-buff reminders, %s for raids, on %d of %d raid samples"):format(
+      when, raidOn and "on" or "off", count, all))
+  end
+  local function Reopen(partyOn, raidOn)
+    EditMode(false)
+    party.buffCoverageEnabled, raid.buffCoverageEnabled = partyOn, raidOn
+    GF.RefreshAll()
+    Settle()
+    EditMode(true)
+  end
+  Reopen(true, false)
+  CheckReminders("Edit Mode opened", false)
+  party.nameFontSize = 17
+  GF.RefreshAll()
+  Settle()
+  CheckReminders("Name size changed", false)
+  Reopen(true, false)
+  CheckReminders("Edit Mode opened again", false)
+  Reopen(true, true)
+  CheckReminders("Reminders switched on for raids", true)
+  Reopen(false, false)
 end
 
 -- Group Frames switched off (Modules page): a player in a party gets no group block to drag, whether Edit Mode is open or opens later.
