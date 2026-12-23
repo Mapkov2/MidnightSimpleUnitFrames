@@ -1406,6 +1406,7 @@ local function HandleEmpowerEvent(frame, event, ...)
         if start then start(frame, castState, isUpdate) end
         return true
     elseif event == "UNIT_SPELLCAST_EMPOWER_STOP" then
+        if not frame.isEmpower then return true end
         if not ActiveCastBarIDMatches(frame, select(6, ...)) then return true end
         -- Keep the feedback deadline when INTERRUPTED arrives first.
         if frame.interruptFeedbackEndTime and GetTime() < frame.interruptFeedbackEndTime then
@@ -1562,12 +1563,13 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
         CaptureSentTarget(frame, eventUnit, select(2, ...))
         return
     end
-    if (frame._msufSentGUID or frame._msufConfirmedTargetGUID)
-        and (event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED") then
-        local guid = select(2, ...)
-        if not issecretvalue(guid) and guid ~= nil and guid ~= "" then
-            if guid == frame._msufSentGUID and eventUnit == frame._msufSentUnit then ClearPendingTarget(frame) end
-            if guid == frame._msufConfirmedTargetGUID and eventUnit == frame._msufConfirmedTargetUnit then ClearConfirmedTarget(frame) end
+    if event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
+        if frame._msufSentGUID or frame._msufConfirmedTargetGUID then
+            local guid = select(2, ...)
+            if not issecretvalue(guid) and guid ~= nil and guid ~= "" then
+                if guid == frame._msufSentGUID and eventUnit == frame._msufSentUnit then ClearPendingTarget(frame) end
+                if guid == frame._msufConfirmedTargetGUID and eventUnit == frame._msufConfirmedTargetUnit then ClearConfirmedTarget(frame) end
+            end
         end
     end
     -- Failed/interrupted spell spam and duplicate channel-stop events are common

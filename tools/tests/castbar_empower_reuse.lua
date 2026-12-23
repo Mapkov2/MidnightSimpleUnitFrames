@@ -104,19 +104,65 @@ for _, secret in ipairs({ false, true }) do
     CheckLateUpdate(501, nil)
     CheckLateUpdate(nil, 500)
     CheckLateUpdate(nil, nil)
+    world:StartCast("player", "Living Flame", 2, nil)
+    Fire("UNIT_SPELLCAST_START", nil)
+    assert(player.MSUF_castActive and not player.isEmpower, "normal cast without ID was not active")
+    Fire("UNIT_SPELLCAST_EMPOWER_STOP", nil)
+    assert(player:IsShown() and player.MSUF_castActive and not player.isEmpower,
+        "late ID-less empower STOP hid a normal cast")
+    world.casting.player = nil
+    Fire("UNIT_SPELLCAST_STOP", nil)
+    world:Advance(0.5)
     world:StartChannel("player", "Channel", 3, 502)
     Fire("UNIT_SPELLCAST_CHANNEL_START", 502)
     assert(player:IsShown() and player.MSUF_isChanneled == true, "channel reuse missing")
     world.channeling.player = nil
     Fire("UNIT_SPELLCAST_CHANNEL_STOP", 502)
-    world:StartChannel("player", "Fire Breath", 1.2, 503, { empowered = true, spellID = 357208 })
+    world.core.HostAPI.SetPlayerSpellCastColors("357208:FF0000,357209:0000FF")
+    local painted
+    local setColor = player.statusBar.SetStatusBarColor
+    function player.statusBar:SetStatusBarColor(red, green, blue, alpha)
+        painted = { red, green, blue, alpha }
+        return setColor(self, red, green, blue, alpha)
+    end
+    world:StartChannel("player", "Fire Breath", 1.2, 503,
+        { empowered = true, spellID = 357208, notInterruptible = false })
+    player.isNotInterruptible = true
+    player._msufActiveSpellID = 133
     Fire("UNIT_SPELLCAST_EMPOWER_START", 503)
-    assert(player:IsShown() and player.isEmpower == true and player._msufCountsDown == false, "empower reuse retained channel drain")
+    assert(player:IsShown() and player.isEmpower == true and player._msufCountsDown == false,
+        "empower reuse retained channel drain")
+    assert(player.isNotInterruptible ~= true,
+        "empower retained the previous cast's interruptibility")
+    if not secret then
+        assert(player._msufActiveSpellID == 357208,
+            "empower did not store its spell colour identity")
+        assert(painted and painted[1] == 1 and painted[2] == 0 and painted[3] == 0,
+            "empower START did not use its spell color")
+    end
     world:Advance(0.1)
     Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", 503)
     assert(player.isEmpower and player._msufActiveCastBarID == 503, "empower update lost the active cast")
+    world:StartChannel("player", "Next Empower", 1.2, 504,
+        { empowered = true, spellID = 357209, notInterruptible = true })
+    player.isNotInterruptible = false
+    player._msufActiveSpellID = 133
+    painted = nil
+    Fire("UNIT_SPELLCAST_EMPOWER_UPDATE", 504)
+    assert(player.isEmpower and player._msufActiveCastBarID == 504,
+        "replacement empower UPDATE did not take ownership")
+    if not secret then
+        assert(player.isNotInterruptible == true,
+            "replacement empower UPDATE retained the previous interruptibility")
+        assert(player._msufActiveSpellID == 357209,
+            "replacement empower UPDATE retained the previous spell color identity")
+        assert(painted and painted[1] == 0 and painted[2] == 0 and painted[3] == 1,
+            "replacement empower UPDATE did not use its spell color")
+    end
+    player.statusBar.SetStatusBarColor = setColor
+    world.core.HostAPI.SetPlayerSpellCastColors("")
     world.channeling.player = nil
-    Fire("UNIT_SPELLCAST_EMPOWER_STOP", 503)
+    Fire("UNIT_SPELLCAST_EMPOWER_STOP", 504)
     world:Advance(0.1)
     for _, key in ipairs(fields) do assert(player[key] == nil, "real empower stop retained " .. key) end
     -- An UPDATE without a live empowered cast is late. No STOP would end a bar that it opens.

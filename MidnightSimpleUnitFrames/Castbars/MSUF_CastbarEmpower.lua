@@ -539,6 +539,17 @@ local function PlayerCastbarEmpowerStart(frame, castState, isUpdate)
         if frame._msufActiveCastBarID ~= nil then isContinuation = false end
         frame._msufActiveCastBarID = liveID
     end
+    if not isContinuation then
+        local apiNotInterruptible
+        local spellID
+        if castState then
+            apiNotInterruptible = castState.apiNotInterruptibleRaw
+            spellID = castState.spellId
+        end
+        frame.isNotInterruptible = not issecretvalue(apiNotInterruptible) and apiNotInterruptible == true
+        frame._msufApiNotInterruptibleRaw = apiNotInterruptible
+        frame._msufActiveSpellID = spellID
+    end
     local spellName = castState and castState.spellName
     local icon = castState and castState.icon
     -- SecretWhenUnitSpellCastRestricted: only a plain missing name falls back.
