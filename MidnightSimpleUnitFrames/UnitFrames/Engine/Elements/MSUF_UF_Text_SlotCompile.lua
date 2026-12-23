@@ -375,7 +375,8 @@ local function CompileTextRuntime(frame, spec, text)
   rt.nameLegacyShortenDots = text.nameShortenDots ~= false
   rt.nameShortenStamp = rt.nameShortenMax > 0 and (rt.nameShortenMax .. ":" .. rt.nameShortenSide .. ":" .. (rt.nameShortenDots and "1" or "0")) or false
   local inline = text.inlineToT
-  if inline and inline.enabled == true and spec and spec.key == "target" then
+  -- Name refreshes from outside the element read this without asking whether the name line is shown.
+  if inline and inline.enabled == true and spec and spec.key == "target" and spec.showName ~= false then
     local inlineRt = rt.inlineToT
     if not inlineRt then
       inlineRt = {}

@@ -1,10 +1,17 @@
 -- A live unit frame shows the active profile's indicators after a profile switch and after Undo, like after a /reload.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), assert(arg[2])
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local targetOfTarget = "Tank"
 local mw = World.Open(root, flavor, {
     beforeCore = function(world)
         World.InstallNativeUnitInputs(world)
         local env = world.env
+        local exists, name = env.UnitExists, env.UnitName
+        env.UnitExists = function(unit) return unit == "targettarget" or exists(unit) end
+        env.UnitName = function(unit)
+            if unit == "targettarget" then return targetOfTarget end
+            return unit == "target" and "Boss" or name(unit)
+        end
         env.UnitDetailedThreatSituation = function() return false, 1, 50, 50, 1000 end
         env.UnitThreatPercentageOfLead = nil
         -- A happy hunter pet with 40 of 100 experience.
@@ -101,5 +108,58 @@ if UF.IsManagedUnit("boss1") then
         assert(env.MSUF_DB.boss.showBossNumberIndicator == shown)
         assert(Numbers() == (shown and "1 2" or "none none"), "the menu switch did not reach the boss numbers: " .. Numbers())
     end
+end
+
+-- The target of the target written behind the target's name belongs to the name line: it goes and comes with "Show Name"
+-- and always names the current target of the target.
+do
+    local function Line()
+        local out = {}
+        for _, key in ipairs({ "nameText", "totInlineSep", "totInlineText" }) do
+            local region = UF.frames.target[key]
+            if region and region:IsShown() then out[#out + 1] = tostring(region:GetText()):match("^%s*(.-)%s*$") end
+        end
+        return table.concat(out, " ")
+    end
+    local function Expect(name, expected, step)
+        targetOfTarget = name
+        local frame = UF.frames.target
+        if frame.events.UNIT_TARGET then frame:GetScript("OnEvent")(frame, "UNIT_TARGET", "target") end
+        mw:RunTimers()
+        assert(Line() == expected, ("%s: the target frame shows %q instead of %q"):format(step, Line(), expected))
+    end
+    local function ShowName(shown)
+        M.UnitPage.SetBool("target", "showName", shown, "MSUF2_SHOW_NAME_TEXT", { text = true, preview = true })
+        mw:RunTimers()
+        assert(env.MSUF_DB.target.showName == shown)
+    end
+    local db = env.MSUF_DB
+    db.target.enabled, db.target.showName = true, true
+    db.targettarget.showToTInTargetName, db.targettarget.totInlineSeparator = true, "|"
+    profiles.NameOn = env.CopyTable(db)
+    Login()
+    Expect("Healer", "Boss | Healer", "after login")
+    ShowName(false)
+    assert(Line() == "", "Show Name off left a piece of the name line: " .. Line())
+    Expect("Mage", "", "target of the target changed with Show Name off")
+    -- A nickname addon, and on Forever the choice of name parts, have every frame read its names again.
+    assert(core.API.Nicknames.RegisterProvider("probe", function() end, 1))
+    mw:RunTimers()
+    assert(Line() == "", "a nickname addon brought back a piece of the hidden name line: " .. Line())
+    if flavor == "Forever" then
+        M.GlobalFontsParts.Rows.characterNameParts.set("FIRST")
+        mw:RunTimers()
+        assert(env.MSUF_DB.general.characterNameParts == "FIRST")
+        assert(Line() == "", "the character name option brought back a piece of the hidden name line: " .. Line())
+    end
+    ShowName(true)
+    Expect("Rogue", "Boss | Rogue", "Show Name switched on")
+    db.target.showName = false
+    Login()
+    Switch("NameOn")
+    Expect("Priest", "Boss | Priest", "switch to a profile that shows the name")
+    env.MSUF_DB.targettarget.showToTInTargetName = false
+    Login()
+    assert(not UF.frames.target:IsElementEnabled("InlineToT"), "the inline name keeps working while its option is off")
 end
 print("PASS unit frame settings follow profile switch and Undo: " .. flavor)

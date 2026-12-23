@@ -1941,7 +1941,7 @@ local function ConfigureInlineToTDriver(frame, spec)
 end
 
 function InlineToT.IsEnabled(frame, spec)
-  return InlineEnabled(frame, spec)
+  return InlineEnabled(frame, spec) == true
 end
 
 function InlineToT.GetEvents()
