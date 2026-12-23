@@ -31,7 +31,7 @@ local active, eventsBound, elapsed, goeUntil
 local tickEnds, tickDurations, tickCount
 local hashes, visibleHashCount
 local seenGUID, seenRing, seenWrite, seenCount
-local cachedWidth, cachedHeight
+local cachedWidth, cachedHeight, fillReverse
 local layoutDirty, staticDirty, configDirty
 local showHashes, baseDuration, guardianOfEluneKnown
 local cachedVisual, visualVersion, lastCount
@@ -55,7 +55,7 @@ local function ResetTrackerState()
     tickEnds, tickDurations, tickCount = {}, {}, 0
     hashes, visibleHashCount = {}, 0
     seenGUID, seenRing, seenWrite, seenCount = {}, {}, 1, 0
-    cachedWidth, cachedHeight = 0, 0
+    cachedWidth, cachedHeight, fillReverse = 0, 0, false
     layoutDirty, staticDirty, configDirty = true, true, true
     showHashes, baseDuration, guardianOfEluneKnown = true, 7, false
     cachedVisual, visualVersion, lastCount = nil, -1, -1
@@ -105,8 +105,9 @@ local function PaintHash(pool, shown, bar, fraction, width, height, owner)
         local rounded = MSUF.RoundedSurface
         if rounded and rounded.ClipClassPowerOverlay then rounded.ClipClassPowerOverlay(owner, tex) end
     end
-    local x = fraction * width
-    if x > width - HASH_WIDTH then x = width - HASH_WIDTH end
+    local x, limit = fraction * width, width - HASH_WIDTH
+    if x > limit then x = limit end
+    if fillReverse then x = limit - x end
     tex:ClearAllPoints()
     if tex._msufIronfurHeight ~= height then
         tex._msufIronfurHeight = height
@@ -264,6 +265,7 @@ local function Update()
     if showHashes and tickCount > 0 and layoutDirty then
         cachedWidth = (bar.GetWidth and bar:GetWidth()) or 0
         cachedHeight = (bar.GetHeight and bar:GetHeight()) or 0
+        fillReverse = _cpDB.bars and _cpDB.bars.classPowerFillReverse == true
         layoutDirty = false
     end
     local width, height = cachedWidth, cachedHeight

@@ -106,7 +106,6 @@ local function AM_Create(playerFrame)
     local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, c))
     bar:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     bar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
-    bar:SetStatusBarTexture(GetBarTexture and GetBarTexture() or "Interface\\Buttons\\WHITE8x8")
     bar:SetMinMaxValues(0, 100)
     bar:SetValue(0)
     bar:SetFrameLevel(c:GetFrameLevel() + 1)
@@ -208,6 +207,18 @@ local function WriteText(cur, mx, curSecret, maxSecret)
     SetModeText(AM.text, AM._textMode, cur, mx, AM._textDelimiter, nil, nil, AM._textShort, AM._textHidePercent, pct, true)
 end
 
+--- Part of every layout: the shared texture may have changed with the profile
+--- or while the bar was hidden. An unchanged texture is not set again.
+local function AM_RefreshTexture()
+    if not AM.bar then return end
+    local texture = GetBarTexture and GetBarTexture() or "Interface\\Buttons\\WHITE8x8"
+    if AM._texture ~= texture then
+        AM._texture = texture
+        AM.bar:SetStatusBarTexture(texture)
+    end
+    ApplyRoundedSurface()
+end
+
 local function AM_Layout(playerFrame)
     if not AM.container then return end
     local b = _cpDB.bars or {}
@@ -243,7 +254,7 @@ local function AM_Layout(playerFrame)
         AM.container:SetPoint("TOPRIGHT", playerFrame, "BOTTOMRIGHT", -2 + oX, oY)
     end
     AM.container:SetHeight(h)
-    ApplyRoundedSurface()
+    AM_RefreshTexture()
     AM_ApplyText()
 end
 
@@ -288,12 +299,6 @@ local function AM_UpdateValue()
         AM._textStale = nil
         WriteText(cur, mx, curSecret, maxSecret)
     end
-end
-
-local function AM_RefreshTexture()
-    if not AM.bar then return end
-    AM.bar:SetStatusBarTexture(GetBarTexture and GetBarTexture() or "Interface\\Buttons\\WHITE8x8")
-    ApplyRoundedSurface()
 end
 
     Ownership = E.Ownership or MSUF.ClassPowerOwnership
