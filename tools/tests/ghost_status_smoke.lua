@@ -41,6 +41,7 @@ db.player.enabled, db.target.enabled = true, true
 UF.Config.Refresh()
 assert(UF.Factory.SpawnAll())
 local party = GF.GetConf("party")
+party.barBgColorMode = "class"
 party.enabled, party.deadBgEnabled, party.deadBgOffline = true, true, true
 party.deadBgR, party.deadBgG, party.deadBgB = .5, .25, .125
 GF.InvalidateCompiledSpecs()
@@ -72,6 +73,10 @@ local function Run(unit, frame, group)
     Check("died", DEAD, "UNIT_HEALTH", "UNIT_FLAGS")
     state[unit] = "ghost"
     Check("released the spirit", GHOST, "UNIT_FLAGS")
+    if group then
+      GF.RefreshGroupNames(unit)
+      Check("name refresh while a ghost", GHOST)
+    end
     Check("is a ghost on its health event", GHOST, "UNIT_HEALTH")
     Check("is a ghost on its maximum-health event", GHOST, "UNIT_MAXHEALTH")
   end

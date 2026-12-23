@@ -1094,6 +1094,8 @@ local function UpdateColorOnly(frame, event, unit)
 end
 
 local function UpdateIdentityBackground(frame)
+  -- A nickname refresh must not paint the class color over the group's death or offline tint.
+  if frame and frame._msufGFDeadBgState then return false end
   local health = frame and frame.MSUFSpec and frame.MSUFSpec.health
   if not (health and BackgroundColorMode(health) == "class" and ApplyBackgrounds) then return false end
   ApplyBackgrounds(frame, true, false)
