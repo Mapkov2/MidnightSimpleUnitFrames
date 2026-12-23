@@ -674,7 +674,7 @@ end
 
 local function IsPurgeBorderUnit(frame)
   local unit = frame and frame.MSUFUnitKey
-  return unit == "target" or unit == "focus" or unit == "targettarget" or unit == "pettarget"
+  return unit == "target" or unit == "focus"
 end
 
 local function TestScopeApplies(frame, scope)

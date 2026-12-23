@@ -337,6 +337,22 @@ if h.core.Client.IsClassic then
     UF.RefreshBorders("target")
 end
 
+-- "Preview purge border" for all frames shows the border only where the game can show it: on Target and Focus.
+do
+    local preview, wrong = h.core.PublicGlobals.MSUF_SetPurgeBorderTestMode, {}
+    preview(true, "shared")
+    for _, unit in ipairs(UF.unitOrder) do
+        local frame = unit == "target" and target or h.env.CreateFrame("Button", nil, h.env.UIParent)
+        frame.MSUFUnitKey = unit
+        assert(UF.ApplySpec(frame, UF.Config.RefreshUnit(unit), nil, { Health = true, Borders = true }))
+        local lit = UF.GetActiveBorderVisual(frame).source == "purge"
+        if lit ~= (unit == "target" or unit == "focus") then wrong[#wrong + 1] = unit .. (lit and " lights" or " stays dark") end
+    end
+    preview(false)
+    assert(#wrong == 0, "the Purge border belongs to Target and Focus, but in its preview " .. table.concat(wrong, ", "))
+    assert(UF.GetActiveBorderVisual(target).source ~= "purge", "the preview outlived its switch")
+end
+
 -- HP, its full background and inline Power paint on one owner rectangle.
 local function CheckBarOwner(frame, owner, label)
     local _, first, _, x = frame.hpBar:GetPoint(1)
