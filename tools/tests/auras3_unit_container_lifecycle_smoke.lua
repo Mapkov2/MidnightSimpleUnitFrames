@@ -181,6 +181,37 @@ do
     Drain()
     Restored("after combat")
     assert(player._msufA3EditModeAlpha == nil and focus._msufA3EditModeAlpha == nil, "the restore never finished")
+
+    -- 12.2 can withhold the Color capability from GetAlpha. A refused
+    -- restore would interrupt HideUnit before it hides the sample icons.
+    local path = h.world.root .. "/MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_EditMode_Drag.lua"
+    local setAlpha, restricted = pet.SetAlpha, Secrets.New("number")
+    function pet:SetAlpha(value)
+        assert(not Secrets.IsSecret(value), "replayed restricted aura alpha during Edit Mode exit")
+        setAlpha(self, value)
+    end
+    for _, combat in ipairs({ false, true }) do
+        local stop = Secrets.Watch(path, { strict = true })
+        function pet:GetAlpha()
+            self.GetAlpha = nil
+            return restricted
+        end
+        EditMode(true)
+        local buff = assert(groups.pet.buff)
+        assert(buff:IsShown(), "missing pet preview")
+        if combat then h:EnterCombat() end
+        EditMode(false)
+        assert(not buff:IsShown(), "aura sample remained visible on exit")
+        Restored("restricted alpha")
+        if combat then
+            h:LeaveCombat()
+            Drain()
+        end
+        local violations = stop()
+        assert(#violations == 0, table.concat(violations, "\n"))
+        assert(pet._msufA3EditModeAlpha == nil, "pet mouse restoration did not finish")
+    end
+    pet.SetAlpha = nil
 end
 
 -- Buff Reminder placeholders are siblings of their container on the unit frame. An edit that builds another

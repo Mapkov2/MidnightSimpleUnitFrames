@@ -1011,7 +1011,9 @@ local function SetRuntimeAuraHidden(unit, hidden)
     if hidden then
         pendingMouseRestore[unit] = nil
         if element._msufA3EditModeAlpha == nil and element.GetAlpha then
-            element._msufA3EditModeAlpha = element:GetAlpha()
+            -- Unit roots normally have full opacity. Lane settings live on their children.
+            -- A restricted 12.2 getter cannot be replayed by either exit path.
+            element._msufA3EditModeAlpha = MSUF.Secrets.SafeNumber(element:GetAlpha()) or 1
         end
         element:SetAlpha(0)
         SetRuntimeAuraMouse(element, true)
