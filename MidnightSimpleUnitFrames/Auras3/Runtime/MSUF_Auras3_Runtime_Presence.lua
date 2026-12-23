@@ -392,7 +392,11 @@ Presence.FlushScheduledGroupAuraPresenceRefreshAll = function()
     if A3._groupAuraPresenceRefreshAllPending ~= true then return false end
     -- A timer queued just before the pull must not leak cold map/instance reads
     -- into combat. Keep the merged request intact for PLAYER_REGEN_ENABLED.
-    if InCombat() then return false end
+    -- A roster change in the frame of the pull still moves the auras now, as one during the fight does.
+    if InCombat() then
+        if A3._groupAuraPresenceRefreshAllCheckIdentity == true then Presence.UpdateAllGroupAuraPresenceIdentityStates() end
+        return false
+    end
     A3._groupAuraPresenceRefreshAllPending = nil
     local checkIdentity = A3._groupAuraPresenceRefreshAllCheckIdentity == true
     local checkAssist = A3._groupAuraPresenceRefreshAllCheckAssist == true

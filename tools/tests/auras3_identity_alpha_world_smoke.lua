@@ -183,9 +183,10 @@ Run(false, function(h, Drain)
     h.env.UnitGUID = function(unit) return guid(seat[unit] or unit) end
     function h.widgets.Methods:UpdateAllAuras() reads[self] = (reads[self] or 0) + 1 end
     function h.widgets.Methods:GetOnUpdateMode() return 2 end -- a working container has its update scheduled right after a request
-    local function Roster(when, changed)
+    local function Roster(when, changed, beforeNextFrame)
         reads = {}
         h:Event("GROUP_ROSTER_UPDATE")
+        if beforeNextFrame then beforeNextFrame() end
         Drain()
         local lanes = {}
         for _, frame in ipairs(h.widgets.frames) do
@@ -210,6 +211,11 @@ Run(false, function(h, Drain)
     Roster("same members after the trade in combat", false)
     h:LeaveCombat()
     Roster("after combat", false)
+    -- The pull right after the roster event, still in the same frame: nothing else asks for the auras during the fight.
+    Trade()
+    Roster("raid2 and raid3 traded places as the fight started", true, function() h:EnterCombat() end)
+    h:LeaveCombat()
+    Roster("after that fight", false)
 end)
 
 print(("auras3_identity_alpha_world_smoke: OK (%d steps, %d alpha states, %d writes against %d)"):format(
