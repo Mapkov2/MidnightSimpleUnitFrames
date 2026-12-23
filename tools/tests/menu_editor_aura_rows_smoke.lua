@@ -219,15 +219,20 @@ local items = db.auras3.customContainers.perUnit.target.items
 if canEditReminder then
     local mode = Specs.RowAccess(Find("custom-container.reminder.enabled", "custom1_setup"), "target")
     local opacity = Specs.RowAccess(Find("custom-container.appearance.opacity", "custom1_style"), "target")
+    local iconHeight = Specs.RowAccess(Find("custom-container.layout.iconheightpercent", "custom1_layout"), "target")
+    local spaceAround = Specs.RowAccess(Find("style-padding", "custom1_style"), "target")
     local missing = Specs.RowAccess(Find("custom-container.reminder.opacity", "custom1_setup"), "target")
-    assert(opacity.enabled() and not missing.enabled(), "active mode opacity controls")
+    assert(opacity.enabled() and iconHeight.enabled() and spaceAround.enabled() and not missing.enabled(), "active mode opacity/layout controls")
     opacity.set(60)
     mode.set("reminder")
     assert(not opacity.enabled() and missing.enabled(), "fixed slots still offer the flowing lane opacity")
+    assert(not iconHeight.enabled() and not spaceAround.enabled(),
+        "fixed slots still offer icon height or space-around controls")
     missing.set(30)
     assert(opacity.get() == 60 and missing.get() == 30, "reminder overwrote active opacity")
     mode.set("active")
-    assert(opacity.enabled() and not missing.enabled() and opacity.get() == 60, "returning to active lost saved opacity")
+    assert(opacity.enabled() and iconHeight.enabled() and spaceAround.enabled()
+        and not missing.enabled() and opacity.get() == 60, "returning to active lost saved settings")
 end
 
 do

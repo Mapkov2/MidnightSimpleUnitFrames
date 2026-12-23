@@ -336,6 +336,9 @@ for _, spec in ipairs({ { "Max", "max", 0, 40, 8 }, { "Size", "size", 8, 128, 24
         local enabled, disabledReason
         if key == "perRow" then
             enabled, disabledReason = AuraRows.PerRowGate(function() return item.placed.growth end)
+        elseif key == "iconHeightPercent" then
+            enabled = function() return not Reminding(item) end
+            disabledReason = NeedActive(item)
         end
         return { kind = "slider", label = spec[1], min = spec[3], max = spec[4], step = 1,
             enabled = enabled, disabledReason = disabledReason,
@@ -392,7 +395,8 @@ Custom("style", "appearance.opacity", ALL, function(ctx, _, item, C, Apply)
         set = Contract(C, item, write),
         meta = CMeta(ctx, "appearance.opacity") }
 end)
-Number("style-padding", "Space around icons", 0, 16, "stylePadding", 0, nil, "AURAS3_CUSTOM_STYLE_PADDING")
+Number("style-padding", "Space around icons", 0, 16, "stylePadding", 0,
+    function(item) return not Reminding(item) end, "AURAS3_CUSTOM_STYLE_PADDING", nil, NeedActive)
 Choice("dispel-type-border", "Dispel-type Border", function() return CP().DEBUFF_TYPE_BORDER_MODE_VALUES end, "debuffTypeBorderMode", "OFF",
     "AURAS3_CUSTOM_DEBUFF_TYPE_BORDER")
 -- Animate new icons is a Mainline switch whose record falls back to the shared setting (7.0: AurasPage.BindAuraAnimation).
