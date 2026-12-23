@@ -110,13 +110,19 @@ local function ApplyDockLayout(skipControls)
     row2Frame:ClearAllPoints()
     DockUI.inspectorSelection:ClearAllPoints()
     hintFS:ClearAllPoints()
+    DockUI.historyContainer:SetScale(1)
     if DockUI.primaryContainer.SetScale then DockUI.primaryContainer:SetScale(1) end
     if vertical then
         DockUI.inspectorCompact = true
-        local historyHeight = LayoutClusterColumn(DockUI.historyContainer, DockUI.row2 or {})
-        local primaryHeight = LayoutClusterColumn(DockUI.primaryContainer, DockUI.row1 or {})
-        local totalHeight = min(screenH - 32, 38 + 34 + 28 + historyHeight + primaryHeight + 78)
-        hudFrame:SetSize(DOCK_VERTICAL_W, max(418, totalHeight))
+        local columnHeight = LayoutClusterColumn(DockUI.historyContainer, DockUI.row2 or {})
+            + LayoutClusterColumn(DockUI.primaryContainer, DockUI.row1 or {})
+        local headAndExit = 38 + 34 + 28 + 78
+        local dockHeight = max(418, min(screenH - 32, headAndExit + columnHeight))
+        hudFrame:SetSize(DOCK_VERTICAL_W, dockHeight)
+        -- On a low screen the tools shrink into what the frame picker, Discard and Done leave free.
+        local columnScale = min(1, (dockHeight - headAndExit) / columnHeight)
+        DockUI.historyContainer:SetScale(columnScale)
+        DockUI.primaryContainer:SetScale(columnScale)
         DockUI.AnchorDock(dock, edge)
 
         DockUI.grip:SetSize(58, 16)
