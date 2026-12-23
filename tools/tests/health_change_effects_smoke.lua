@@ -656,9 +656,18 @@ do
         Check(Near(body._msufEdgeRim.vr, body._msufEdgeRim.vg, body._msufEdgeRim.vb, PICKS.healthFxSplashColor),
             label .. ": the Liquid surface ignores the Splash color")
         Configure(conf, "smooth", "ghost", "none")
+        if label == "raid1" then conf.hpBarAlpha = 0.8 end
         Apply()
         local ghost = frame.healthGhostBar
         Check(Near(ghost.sr, ghost.sg, ghost.sb, PICKS.healthFxGhostColor), label .. ": Heal preview ignores its color")
+        if label == "raid1" then
+            local fill = ghost:GetStatusBarTexture()
+            Check(fill._msufFxStrength == 0.4 and ghost.sa == 1,
+                "the group ghost did not separate its 0.4 strength from the neutral status-bar color alpha")
+            Check(math.abs(fill:GetAlpha() - 0.32) < 1e-6,
+                "80% health opacity did not compose with the 40% ghost strength")
+            conf.hpBarAlpha = nil
+        end
     end
     -- A colour change alone reaches the group frame without a full compile, and so does its reset. A plain fill
     -- keeps the shared default palette, which no refresh may write.
@@ -698,7 +707,8 @@ local fillAlpha = single.healthLossTrail:GetStatusBarTexture():GetAlpha()
 Check(fillAlpha < 1, "health opacity did not reach the loss copy")
 Check(#(single._msufHealthFxRegions or {}) > 0, "no style parts are listed")
 for _, region in ipairs(single._msufHealthFxRegions) do
-    Check(region:GetAlpha() == fillAlpha, "a style part ignores health opacity")
+    Check(math.abs(region:GetAlpha() - fillAlpha * (region._msufFxStrength or 1)) < 1e-6,
+        "a style part loses its strength or health opacity")
 end
 target.hpBarAlpha = nil
 

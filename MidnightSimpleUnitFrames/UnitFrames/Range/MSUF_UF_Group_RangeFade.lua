@@ -902,11 +902,18 @@ local function ApplyDirectHealthRangeAlpha(frame, alpha, force)
   SetAlphaCached(bar, alpha, "_msufGFRangeHealth", force)
   -- The background's colour already writes the one opacity its texture has, so its own bar fades.
   SetAlphaCached(frame.healthBackgroundBar, alpha, "_msufGFRangeHealthBg", force)
+  -- The chunked/smooth loss trail is a sibling StatusBar, outside the group
+  -- health fill and FX texture list. It must compose with both HP and range.
+  SetAlphaCached(frame.healthLossTrail, alpha, "_msufGFRangeHealthLoss", force)
+  SetTextureAlpha(StatusTexture(frame.healthLossTrail), tonumber(frame._msufAlphaLastHP) or 1,
+    "_msufGFRangeHealthLossFill", force)
   -- Health change style parts (MSUF_UF_Elements_LossFx.lua) sit beside the bar.
   local parts = frame._msufHealthFxRegions
   if parts then
     alpha = alpha * (frame._msufAlphaLastHP or 1)
-    for i = 1, #parts do SetTextureAlpha(parts[i], alpha, "_msufGFRangeHealthFx", force) end
+    for i = 1, #parts do
+      SetTextureAlpha(parts[i], alpha * (tonumber(parts[i]._msufFxStrength) or 1), "_msufGFRangeHealthFx", force)
+    end
   end
 end
 
@@ -954,9 +961,14 @@ local function ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, 
   local parts = hpAlpha and frame._msufHealthFxRegions
   if parts then
     for i = 1, #parts do
-      applied = SetTextureAlphaFromBoolean(parts[i], value, hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+      local strength = tonumber(parts[i]._msufFxStrength) or 1
+      applied = SetTextureAlphaFromBoolean(parts[i], value,
+        hpAlpha * inAlpha * strength, hpAlpha * outAlpha * strength) or applied
     end
   end
+  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healthLossTrail), value,
+    hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+  SetAlphaCached(frame.healthLossTrail, 1, "_msufGFRangeHealthLoss")
   local predictionIn = predictionAlpha * inAlpha
   local predictionOut = predictionAlpha * outAlpha
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied

@@ -335,7 +335,10 @@ local function SetHealthChangeFxAlpha(frame, alpha, force)
   end
   local parts = frame._msufHealthFxRegions
   if parts and not frame._msufGFRangeHealthBoolOut then
-    for i = 1, #parts do SetAlphaCached(parts[i], alpha, "_msufAlphaHealthFx", force) end
+    for i = 1, #parts do
+      local region = parts[i]
+      SetAlphaCached(region, alpha * (tonumber(region._msufFxStrength) or 1), "_msufAlphaHealthFx", force)
+    end
   end
 end
 
@@ -434,7 +437,8 @@ local function SetHealthChangeFxRangeBoolean(frame, alpha)
   end
   local parts = frame._msufHealthFxRegions
   for i = 1, parts and #parts or 0 do
-    SetRangeBooleanAlpha(parts[i], frame, alpha, outAlpha, "_msufAlphaHealthFx")
+    local strength = tonumber(parts[i]._msufFxStrength) or 1
+    SetRangeBooleanAlpha(parts[i], frame, alpha * strength, outAlpha * strength, "_msufAlphaHealthFx")
   end
 end
 

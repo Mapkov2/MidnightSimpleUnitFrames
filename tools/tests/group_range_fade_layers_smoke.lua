@@ -69,7 +69,7 @@ function methods:GetAlpha()
 end
 
 local conf = GF.GetConf("raid")
-conf.hpBarAlpha, conf.hpBgAlpha, conf.rangeFadeAlpha, conf.healthGainStyle = 0.6, 0.5, 0.4, "sweep"
+conf.hpBarAlpha, conf.hpBgAlpha, conf.rangeFadeAlpha, conf.healthGainStyle, conf.healthLossStyle = 0.6, 0.5, 0.4, "sweep", "chunked"
 w.S.absorb, w.S.incoming = 0.3, 0.1
 GF.InvalidateCompiledSpecs("raid")
 assert(w.UF.ApplySpec(frame, GF.CompileSpec("raid", frame, "raid1"), "MSUF_APPLY", true))
@@ -89,6 +89,9 @@ local function Layers()
         healAbsorb = frame.healAbsorbBar:GetStatusBarTexture() }
     for i, part in ipairs(frame._msufHealthFxRegions) do out["part" .. i] = part end
     for name, region in pairs(out) do out[name] = shown[region] or 1 end
+    if frame.healthLossTrail then
+        out.loss = (shown[frame.healthLossTrail] or 1) * (shown[frame.healthLossTrail:GetStatusBarTexture()] or 1)
+    else out.loss = 1 end
     out.background = Background(frame)
     -- The bright edge of a shield larger than the missing health: its frames inside the member fade it.
     out.glow = 1
@@ -98,7 +101,7 @@ local function Layers()
 end
 local function Expect(label, factor)
     local now = Layers()
-    for name, own in pairs({ frame = 1, bar = 1, fill = 0.6, background = 0.5, incoming = 0.6,
+    for name, own in pairs({ frame = 1, bar = 1, fill = 0.6, loss = 0.6, background = 0.5, incoming = 0.6,
         absorb = 0.6, stripes = 0.6, healAbsorb = 0.6, glow = 0.6, part1 = 0.6 }) do
         local want = own
         if name ~= "frame" and name ~= "fill" then want = own * (factor or 1) end
@@ -170,6 +173,28 @@ for _, protected in ipairs({ true, false }) do
     writes = 0
     Apply("frame")
     assert(writes == first, "an unchanged refresh wrote more opacities: " .. first .. " -> " .. writes)
+end
+
+-- Per-style strength and a range fade are separate multipliers. Keep the
+-- fixture part's colour alpha neutral so this checks the runtime alpha path.
+do
+    local part = assert(frame._msufHealthFxRegions and frame._msufHealthFxRegions[1], "no health effect part to test")
+    local previousStrength = part._msufFxStrength
+    part._msufFxStrength = 0.8
+    conf.hpBarAlpha = 1
+    GF.InvalidateCompiledSpecs("raid")
+    assert(w.UF.ApplySpec(frame, GF.CompileSpec("raid", frame, "raid1"), "MSUF_APPLY", true))
+    Apply("health")
+    Range(false)
+    assert(math.abs((shown[part] or 1) - 0.32) < 1e-6,
+        "0.8 style strength did not compose with the 0.4 out-of-range fade")
+    Range(true)
+    assert(math.abs((shown[part] or 1) - 0.8) < 1e-6,
+        "the style strength did not return to 0.8 in range")
+    part._msufFxStrength = previousStrength
+    conf.hpBarAlpha = 0.6
+    GF.InvalidateCompiledSpecs("raid")
+    assert(w.UF.ApplySpec(frame, GF.CompileSpec("raid", frame, "raid1"), "MSUF_APPLY", true))
 end
 
 -- A member who joins later gets a new button that no settings change has painted again.

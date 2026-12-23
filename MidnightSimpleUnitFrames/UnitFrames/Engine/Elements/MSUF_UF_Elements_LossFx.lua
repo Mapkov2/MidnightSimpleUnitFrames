@@ -277,6 +277,17 @@ local function Register(frame, region, free)
   return region
 end
 
+local function SetStrengthVertexColor(region, r, g, b, strength)
+  region._msufFxStrength = strength
+  region:SetVertexColor(r, g, b, 1)
+end
+
+local function SetStrengthStatusBarColor(bar, r, g, b, strength)
+  local fill = bar:GetStatusBarTexture()
+  if fill then fill._msufFxStrength = strength end
+  bar:SetStatusBarColor(r, g, b, 1)
+end
+
 local function NewTexture(owner, frame, layer, sublevel, texture, blend, free)
   local region = PreparePixelLayoutLeaf(owner:CreateTexture(nil, layer, nil, sublevel))
   region:SetTexture(texture)
@@ -413,8 +424,8 @@ local function PrepareChunk(snapshot, frame)
   -- A light top and a dark bottom line make the piece read as a solid bar.
   local lit = NewTexture(piece, frame, "OVERLAY", 1, WHITE, nil, true)
   local shade = NewTexture(piece, frame, "OVERLAY", 1, WHITE, nil, true)
-  lit:SetVertexColor(1, 1, 1, 0.45)
-  shade:SetVertexColor(0, 0, 0, 0.55)
+  SetStrengthVertexColor(lit, 1, 1, 1, 0.45)
+  SetStrengthVertexColor(shade, 0, 0, 0, 0.55)
   lit:AddMaskTexture(cut)
   shade:AddMaskTexture(cut)
   local fall = AddGroup(snapshot, chunk:CreateAnimationGroup())
@@ -761,7 +772,7 @@ local function BindLiquid(snapshot, bar, frame, show, side, vertical, fx)
   AimLiquid(snapshot, bar, side, vertical)
   local colors = fx.colors or DEFAULT_FX_COLORS
   body:SetVertexColor(fx.lossR or 1, fx.lossG or 0.55, fx.lossB or 0.08, 1)
-  rim:SetVertexColor(colors.splashR, colors.splashG, colors.splashB, RIM_A)
+  SetStrengthVertexColor(rim, colors.splashR, colors.splashG, colors.splashB, RIM_A)
 end
 
 local function BindCopy(snapshot, bar, style, side, vertical, fx)
@@ -899,7 +910,7 @@ local function BindBand(gain, bar, frame, side, vertical, style, colors)
     band:SetWidth(BAND_WIDTH)
   end
   AimBand(band, bar, side, vertical)
-  band:SetVertexColor(colors[style.r], colors[style.g], colors[style.b], style.a)
+  SetStrengthVertexColor(band, colors[style.r], colors[style.g], colors[style.b], style.a)
   band:Show()
 end
 
@@ -916,7 +927,7 @@ local function BindGain(bar, frame, style, side, vertical, colors)
   gain._msufGainHold:SetDuration(style.hold)
   gain._msufGainFade:SetDuration(style.fade)
   if style.light then
-    light:SetVertexColor(colors[style.r], colors[style.g], colors[style.b], style.a)
+    SetStrengthVertexColor(light, colors[style.r], colors[style.g], colors[style.b], style.a)
     light:Show()
   else
     light:Hide()
@@ -955,7 +966,7 @@ local function BindGhost(bar, frame, texture, colors)
     ghost._msufFxFill = fill
   end
   AnchorMaskPastFill(ghost._msufFxPastMask, bar, bar:GetStatusBarTexture())
-  ghost:SetStatusBarColor(colors.ghostR, colors.ghostG, colors.ghostB, GHOST_A)
+  SetStrengthStatusBarColor(ghost, colors.ghostR, colors.ghostG, colors.ghostB, GHOST_A)
   MatchFillAxis(ghost, bar)
   SetLevel(ghost, math.max(0, (bar:GetFrameLevel() or 1) - 1))
   Common.CopyBarRange(ghost, bar)
@@ -1067,12 +1078,12 @@ local function BindEdge(bar, frame, style, side, vertical, colors)
     if part._msufEdgeMotion and part._msufEdgeMotion ~= motion then part._msufEdgeMotion:Stop() end
     part._msufEdgeMotion = motion
     if part.SetRotation then part:SetRotation(vertical and math.pi / 2 or 0) end
-    part:SetVertexColor(colors.flareR, colors.flareG, colors.flareB, 1)
+    SetStrengthVertexColor(part, colors.flareR, colors.flareG, colors.flareB, 1)
     part:Show()
   else
     AnchorMaskPastFill(host._msufEdgePast, bar, live)
     AimWave(part, bar, side, vertical)
-    part._msufEdgeRim:SetVertexColor(colors.splashR, colors.splashG, colors.splashB, RIM_A)
+    SetStrengthVertexColor(part._msufEdgeRim, colors.splashR, colors.splashG, colors.splashB, RIM_A)
   end
   host._msufEdgePart = part
   return host
