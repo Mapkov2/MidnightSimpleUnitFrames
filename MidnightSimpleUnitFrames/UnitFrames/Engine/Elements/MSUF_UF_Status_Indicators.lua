@@ -578,6 +578,11 @@ local function UpdateAFKTimerText(frame, status, cfg, state)
   end
   SetText(fs, text)
   SetShown(fs, true)
+  local alpha = (frame._msufAlphaLastFG or 1) * (fs._msufStatusAlpha or 1)
+  if fs._msufAlphaText ~= alpha then
+    fs:SetAlpha(alpha)
+    fs._msufAlphaText = alpha
+  end
   if status.testMode ~= true then
     if afkTimer.Attach then afkTimer.Attach(frame) end
   elseif afkTimer.Detach then

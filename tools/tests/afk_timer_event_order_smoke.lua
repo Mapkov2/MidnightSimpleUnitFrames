@@ -84,8 +84,17 @@ GroupFlags(unit)
 assert(frame.statusIndicatorText:IsShown() and frame.statusIndicatorText:GetText() == h.core.Translate("AFK"),
     "the group driver must paint AFK before the timer listener")
 Expect(frame, nil)
+frame._msufAlphaLastFG = 0.4
+frame.statusIndicatorText:SetAlpha(0.4)
 TimerFlags(unit)
 Expect(frame, "<1m")
+assert(math.abs(frame.statusAFKTimerText:GetAlpha() - 0.4) < 0.001,
+    flavor .. ": AFK duration ignored the frame foreground opacity")
+frame.MSUFSpec.status.alpha, frame._msufAlphaLastFG = 0.5, 0.8
+frame._msufAFKTimerLayout = nil
+h.core.UFStatusRuntime.UpdateStatusText(frame, frame.MSUFSpec.status, "MSUF_APPLY")
+assert(math.abs(frame.statusAFKTimerText:GetAlpha() - 0.4) < 0.001,
+    flavor .. ": changing status alpha left stale text-alpha cache after foreground composition")
 Expect(otherFrame, nil)
 assert(tickerStarts == 1, "the known start must arm exactly one ticker")
 now = 161
