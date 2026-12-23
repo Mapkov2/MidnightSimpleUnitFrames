@@ -58,19 +58,19 @@ Metadata.runtimeUpdateOwners = BuildNameSet(
 -- form one apply transaction: applying only the structure leaves the icons inert
 -- until a later status-specific settings refresh.
 local STATUS_APPLY_ELEMENTS =
-  "StatusIndicators RaidMarkerIndicator LeaderIndicator LevelIndicator " ..
+  "StatusIndicators RaidMarkerIndicator LeaderIndicator LevelIndicator BossNumberIndicator " ..
   "RaidGroupIndicator EliteIndicator StatusTextIndicator CombatIndicator " ..
   "RestingIndicator IncomingResIndicator PVPIndicator StanceIndicator"
 
 Metadata.defaultApplyMask = BuildNameSet(
-  "Health Power Text NameText HealthText PowerText Portrait " .. STATUS_APPLY_ELEMENTS .. " TempMaxHealth Prediction " ..
+  "Health Power Text NameText HealthText PowerText InlineToT Portrait " .. STATUS_APPLY_ELEMENTS .. " TempMaxHealth Prediction " ..
   "Borders LoadConditions Alpha RangeFade Auras Castbars ClassPower")
 
 -- ApplyService owns cross-module followers explicitly. Its frame apply uses this
 -- mask so Auras/Castbars/ClassPower are not queued a second time by bridge
 -- elements. Direct Factory/Profile applies keep defaultApplyMask above.
 Metadata.coordinatedApplyMask = BuildNameSet(
-  "Health Power Text NameText HealthText PowerText Portrait " .. STATUS_APPLY_ELEMENTS .. " TempMaxHealth Prediction " ..
+  "Health Power Text NameText HealthText PowerText InlineToT Portrait " .. STATUS_APPLY_ELEMENTS .. " TempMaxHealth Prediction " ..
   "Borders LoadConditions Alpha RangeFade")
 
 Metadata.refreshElementGroups = {

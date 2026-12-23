@@ -553,6 +553,7 @@
       "test": "tools/tests/unit_settings_follow_profile_smoke.lua",
       "phase": "menu",
       "clients": [
+        "Mainline",
         "Vanilla",
         "TBC",
         "Mists",

@@ -606,6 +606,7 @@ end
 function Text.UpdateInline(frame, event, unit)
   local rt = frame and frame._msufTextRuntime
   local inline = rt and rt.inlineToT
+  if frame and frame.IsShown and not frame:IsShown() then return end
   if not inline then
     if frame and (frame.totInlineSep or frame.totInlineText) then
       HideInline(frame)
@@ -1933,6 +1934,7 @@ local function ConfigureInlineToTDriver(frame, spec)
       local owner = inlineToTOwner
       local active = owner and owner._msufActiveElements
       if not (owner and active and active.InlineToT == true) then return end
+      if owner.IsShown and not owner:IsShown() then return end
       InlineToT.Update(owner, event, inlineToTUnit)
     end)
   end
@@ -1948,7 +1950,7 @@ local function ConfigureInlineToTDriver(frame, spec)
 end
 
 function InlineToT.IsEnabled(frame, spec)
-  return InlineEnabled(frame, spec)
+  return InlineEnabled(frame, spec) == true
 end
 
 function InlineToT.GetEvents()
@@ -1974,6 +1976,8 @@ function InlineToT.Disable(frame)
   SetShownCached(frame and frame.totInlineText, false)
   SetShownCached(frame and frame._msufInlineDotsFS, false)
   if frame then
+    local rt = frame._msufTextRuntime
+    if rt then rt.inlineToT = nil end
     frame._msufInlineRaw, frame._msufInlineText, frame._msufInlineStamp = nil, nil, nil
     frame._msufInlineActiveDots = nil
   end
