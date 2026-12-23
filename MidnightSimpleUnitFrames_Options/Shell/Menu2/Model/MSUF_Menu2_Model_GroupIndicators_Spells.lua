@@ -190,8 +190,23 @@ local function EnsureSpellSortOrder(siCfg, specKey, trackable)
         for i = 1, #(trackable or {}) do order[#order + 1] = trackable[i].name end
         siCfg.sortOrder[specKey] = order
     end
-    local order, seen = siCfg.sortOrder[specKey], {}
-    for i = 1, #order do seen[order[i]] = true end
+    local order, seen, byIndex, indices = siCfg.sortOrder[specKey], {}, {}, {}
+    for index, name in pairs(order) do
+        if type(index) == "number" and index >= 1 and index % 1 == 0 then
+            indices[#indices + 1] = index
+            if type(name) == "string" and name ~= "" then byIndex[index] = name end
+        end
+    end
+    table.sort(indices)
+    for i = 1, #indices do order[indices[i]] = nil end
+    local compact = 0
+    for i = 1, #indices do
+        local name = byIndex[indices[i]]
+        if name then
+            compact = compact + 1
+            order[compact], seen[name] = name, true
+        end
+    end
     for i = 1, #(trackable or {}) do
         local name = trackable[i] and trackable[i].name
         if name and not seen[name] then order[#order + 1], seen[name] = name, true end

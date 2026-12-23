@@ -28,4 +28,7 @@ assert(Visible(cfg.sortOrder.spec, shown) == "D,B,A,C", flavor .. ": a drop down
 local plain = { sortOrder = { spec = { "A", "B", "C", "D" } } }
 InsertSpellAt(plain, "spec", shown, "A", 4)
 assert(table.concat(plain.sortOrder.spec, ",") == "B,C,D,A", flavor .. ": the plain move changed")
+local linked = { sortOrder = { spec = { [1] = "A", [3] = "B", [4] = "C", [1000000000] = "D" } } }
+InsertSpellAt(linked, "spec", shown, "C", 1)
+assert(table.concat(linked.sortOrder.spec, ",") == "C,A,B,D", flavor .. ": a linked-profile order gap was not compacted before the move")
 print("menu_spell_order_hidden_smoke: PASS (" .. flavor .. ": drops up and down past hidden names)")
