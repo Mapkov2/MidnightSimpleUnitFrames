@@ -196,6 +196,13 @@ local function FinishOpen(request)
     if not pendingOpen and loadingPanel then loadingPanel:Hide() end
     if request.loading then Loading.inProgress = nil end
     if not request.opened then CancelFocus(request.focus) end
+    if request.shown and not pendingOpen then
+        local menu = MSUF.MSUF2
+        local frame = menu.frame
+        if not menu.activeKey and frame:IsShown() and not frame._msuf2Minimized then
+            menu.HideSlashMenuAndMinibar(frame)
+        end
+    end
 end
 
 local function OpenWindow(pageKey, afterOpen, focus)
@@ -207,11 +214,17 @@ local function OpenWindow(pageKey, afterOpen, focus)
     return result
 end
 
+-- A new visit, close or click on the visible rail wins over a queued page.
+local function VisitInterrupted(request, menu)
+    return request.session ~= menu._msuf2MenuSessionSerial
+        or request.shown and (menu.activeKey or not menu.frame:IsShown() or menu.frame._msuf2Minimized)
+end
+
 -- Keep the load, hidden build and first show in separate turns. A slash
 -- macro also needs to leave the secure click before it can load Options.
 local function AdvanceOpen(request)
     local menu = MSUF.MSUF2
-    if menu and menu._msuf2MenuSessionSerial ~= request.session then return end
+    if VisitInterrupted(request, menu) then return end
     if BlockConfigCombatLocked() then return end
     if request.paint then
         request.paint = nil
@@ -226,17 +239,24 @@ local function AdvanceOpen(request)
         return loaded == true
     end
     if request.window and not menu.frame then
-        menu.PrepareLauncherWindow()
-        return menu.frame ~= nil
+        request.reveal = menu.PrepareLauncherWindow()
+        return true
+    end
+    if request.window and request.reveal then
+        request.reveal, request.shown = nil, true
+        -- In Edit Mode the window shares the indicator's FULLSCREEN_DIALOG strata.
+        loadingPanel:SetFrameLevel(menu.MENU_POPUP_FRAME_LEVEL)
+        menu.ShowLauncherWindow()
+        request.session = menu._msuf2MenuSessionSerial
+        return menu.frame:IsShown()
     end
     -- A completion callback can issue another request of its own.
     pendingOpen = nil
     if request.message then
-        MSUF.SlashCommands.Dispatch(request.message)
+        request.opened = MSUF.SlashCommands.Dispatch(request.message) ~= false
     else
-        OpenWindow(request.pageKey, request.afterOpen, request.focus)
+        request.opened = OpenWindow(request.pageKey, request.afterOpen, request.focus) ~= false
     end
-    request.opened = true
 end
 
 -- RunEach passes a raised error to the client. Only a returned step can
@@ -263,6 +283,9 @@ local function QueueOpen(pageKey, afterOpen, focus, message, window)
     local scheduled = request ~= nil
     if request then
         if request.focus ~= focus then CancelFocus(request.focus) end
+        if VisitInterrupted(request, MSUF.MSUF2) then
+            request.reveal, request.shown = nil, nil
+        end
     else
         request = {}
         pendingOpen = request

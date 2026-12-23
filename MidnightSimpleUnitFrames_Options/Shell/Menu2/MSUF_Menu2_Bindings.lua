@@ -568,13 +568,20 @@ function M.BindSegment(ctx, segment, getValue, setValue, metadata)
                 return
             end
             M.Widgets.BeginSelectionMotion(self, self._msuf2Value)
-            local old
-            for _, item in ipairs(segment.buttons) do
-                if item._msuf2Value == before then old = item:GetText() break end
-            end
-            CaptureWidgetChange(ctx, segment, self:GetText(), function()
+            -- A view tab can finish a pending edit, but switching it writes no profile setting.
+            if metadata and metadata.classification == "ephemeral" and metadata.historyMode == "none"
+                and not metadata.settingKey and metadata.historyScope == nil then
+                if ctx and ctx.prepareNativeHistory then ctx.prepareNativeHistory() end
                 setValue(self._msuf2Value)
-            end, old)
+            else
+                local old
+                for _, item in ipairs(segment.buttons) do
+                    if item._msuf2Value == before then old = item:GetText() break end
+                end
+                CaptureWidgetChange(ctx, segment, self:GetText(), function()
+                    setValue(self._msuf2Value)
+                end, old)
+            end
             segment:SetValue(self._msuf2Value)
         end)
     end

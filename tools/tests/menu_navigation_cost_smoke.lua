@@ -143,8 +143,8 @@ local function Record(label, result)
     return result
 end
 Record('cold-keybind-load',coldLoad)
--- The first keybind must finish building the hidden shell before the
--- timer that captures the full profile and opens the first page.
+-- A launch publishes only the complete shell. The first page must not
+-- share the callback that takes the live history baseline.
 local function WaitForShell(world)
     for i=1,1000 do
         if world.M.frame or world:RunTimers(1)==0 then break end
@@ -157,9 +157,63 @@ assert(mw.core.History.RegisterHistoryProvider("launch-test",function()
     captures=captures+1
     return { color={0.85,0.81,0.71,0.8} }
 end,function() return true end))
-Record('cold-keybind-shell',Measure('cold-keybind-shell',function() WaitForShell(mw) end))
+local function WaitForVisit(world)
+    local menu = world.M
+    for _=1,1000 do
+        if menu.frame:IsShown() or world:RunTimers(1)==0 then break end
+    end
+    assert(menu.frame:IsShown() and not menu.activeKey and not menu.cache.home and Visible(coldSpinner),
+        "first page built in the same turn as OnShow history")
+end
+local function CountRows(menu)
+    local n=0
+    for _ in pairs(menu.navButtons or {}) do n=n+1 end
+    return n
+end
+local function CheckColdBuild()
+    local scope, decoded, turn = M.EditorCatalog.Scope, {}, 0
+    M.EditorCatalog.Scope = function(editor, tab, ...)
+        assert(not M.frame and not decoded[tab], "duplicate landing scope during launch")
+        decoded[tab] = turn
+        return scope(editor, tab, ...)
+    end
+    local waves, previous, busy = 0, 0, 0
+    for _=1,1000 do
+        if M.frame then break end
+        local before=frames
+        turn = turn + 1
+        assert(mw:RunTimers(1)==1 and Visible(coldSpinner), "lost queue or loading feedback during build")
+        if frames>before then busy=busy+1 end
+        local count=CountRows(M)
+        if count>previous then
+            assert(count-previous<=6, "entire navigation built in one turn")
+            waves=waves+1
+        end
+        previous=count
+        if not M.frame then
+            assert(not mw.core.PublicGlobals.MSUF_StandaloneOptionsWindow, "published an incomplete window")
+        end
+    end
+    M.EditorCatalog.Scope = scope
+    assert(decoded.player and decoded.party and decoded.player ~= decoded.party, "editor scopes must use separate loading turns")
+    assert(waves>=2 and busy>=4 and busy<=12, "first window did not use bounded build turns")
+    assert(M.frame==mw.core.PublicGlobals.MSUF_StandaloneOptionsWindow and not M.frame:IsShown())
+    for _,button in pairs(M.navButtons) do
+        assert(button._msuf2VisualRev==1,"navigation button was painted repeatedly before show")
+    end
+end
+Record('cold-keybind-shell',Measure('cold-keybind-shell',CheckColdBuild))
 assert(captures==0,"a hidden shell must not start a history session")
 assert(Visible(coldSpinner), "feedback ended at the hidden shell")
+local paints,refresh=0,M.frame.RefreshStatus
+M.frame.RefreshStatus=function(...)
+    paints=paints+1
+    return refresh(...)
+end
+Record('first-show',Measure('first-show',function() WaitForVisit(mw) end))
+M.frame.RefreshStatus=refresh
+assert(paints==1, "history and OnShow painted the same status twice")
+assert(captures==1, "the baseline must still be taken at Show")
 Record('first-open',Measure('first-open',Settle))
 assert(M.frame and M.frame:IsShown(), 'deferred first open did not show the window')
 assert(captures==1,"the first show needs exactly one history baseline")
@@ -241,6 +295,31 @@ end
 Click('home'); Settle()
 WarmPrepared('warm-open-home', function() mw.env.MSUF_Keybind_ToggleOptions(); Settle() end,
     function() mw.env.MSUF_Keybind_ToggleOptions(); Settle() end)
+-- Suite editor tabs change the visible workspace only. A setting still owns its undo step.
+do
+    local holder = mw.env.CreateFrame("Frame", nil, mw.win)
+    local tabs = { { value = "a", text = "A" }, { value = "b", text = "B" } }
+    local current, writes, captures, prepares = "a", 0, 0, 0
+    local ctx = { key = "home", refreshers = {}, prepareNativeHistory = function() prepares = prepares + 1 end }
+    local function Bind(class, extra)
+        local bar = M.Widgets.Segment(holder, "View", tabs, 200)
+        M.BindSegment(ctx, bar, function() return current end, function(v) current, writes = v, writes + 1 end,
+            M.ControlMeta("home", "suite", "fixture." .. class, class, extra))
+        return bar
+    end
+    local view = Bind("ephemeral", { historyMode = "none" })
+    local setting = Bind("setting", { historyScope = false })
+    local capture = M.CaptureHistory
+    M.CaptureHistory = function(...) captures = captures + 1; return capture(...) end
+    Record("view-tab", Measure("view-tab", function() MW.FireScript(view.buttons[2], "OnClick", "LeftButton") end))
+    MW.FireScript(view.buttons[2], "OnClick", "LeftButton")
+    assert(current == "b" and writes == 1 and prepares == 1, "view switch lost selection or edit finalization")
+    assert(captures == 0, "view-only tabs must not capture the profile")
+    MW.FireScript(setting.buttons[1], "OnClick", "LeftButton")
+    assert(current == "a" and captures == 1 and prepares == 2, "a real segment lost its undo capture")
+    M.CaptureHistory = capture
+    Settle()
+end
 -- These are round trips, with real deferred preview work and simulated
 -- widget-method calls included. They do not establish a client millisecond target.
 -- 343bd63d4, native same-point replacement: Misc 68,430 VM / 14.626 KB /
@@ -249,6 +328,64 @@ WarmPrepared('warm-open-home', function() mw.env.MSUF_Keybind_ToggleOptions(); S
 if flavor=='Mainline' then
     assert(results.opt_misc.vm<68000 and results.opt_misc.kb<14,'cached Misc navigation regressed')
     assert(results.opt_colors.kb<80,'cached Colors target rebinding regressed')
+end
+-- A partial build can be suspended in combat. A direct visit then finishes
+-- the very same shell, without a second named window or a stale callback.
+do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    other.env.C_AddOns.IsAddOnLoaded=function() return true,true end
+    local completed=0
+    assert(core.OpenOptionsFromLauncher("search",function() completed=completed+1 end))
+    for _=1,1000 do
+        if CountRows(menu)>0 or other:RunTimers(1)==0 then break end
+    end
+    local partial,rows=other.env.MSUF2_Window,CountRows(menu)
+    assert(partial and not partial:IsShown() and not menu.frame and rows>0 and Visible(coldSpinner))
+    assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
+    other:RunTimers()
+    assert(not Visible(coldSpinner) and CountRows(menu)==rows and not menu.frame and completed==0)
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    assert(menu.Open("home") and menu.frame==partial and menu.activeKey=="home")
+    other:RunTimers()
+    assert(completed==0 and menu.navButtons.home and menu.navButtons.profiles)
+end
+-- Navigation or close while the first page is queued belongs to the player.
+for _,action in ipairs({"close","direct","combat","minimize","refused"}) do
+    local other=MW.Open(root,flavor,{open=false,clientScriptBindings=true,beforeCore=Install})
+    local core,menu=other.core,other.M
+    other.env.C_AddOns.IsAddOnLoaded=function() return true,true end
+    local completed=0
+    assert(core.OpenOptionsFromLauncher("home",function() completed=completed+1 end))
+    if action=="direct" then menu.IsMSUFEditModeActive=function() return true end end
+    local off, scope = menu.LooksPage.Off, menu.EditorCatalog.Scope
+    if action == "refused" then
+        menu.LooksPage.Off = function() return true end
+        menu.EditorCatalog.Scope = function() error("launcher decoded a disabled editor") end
+    end
+    WaitForShell(other)
+    menu.LooksPage.Off, menu.EditorCatalog.Scope = off, scope
+    WaitForVisit(other)
+    if action=="direct" then
+        local panel=coldSpinner:GetParent()
+        assert(panel:GetFrameStrata()==menu.frame:GetFrameStrata() and panel:GetFrameLevel()>menu.frame:GetFrameLevel(),
+            "Edit Mode covered the loading indicator before the page opened")
+    end
+    assert(core.OpenOptionsFromLauncher("home",function() completed=completed+1 end))
+    if action=="direct" then assert(menu.Open("search"))
+    elseif action=="minimize" then menu.WindowParts.MinimizeSlashMenuWindow(menu.frame,true)
+    elseif action=="refused" then core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow=function() return false end
+    elseif action=="combat" then assert(core.Util.InCombat("PLAYER_REGEN_DISABLED"))
+    else other.env.MSUF_Keybind_ToggleOptions() end
+    other:RunTimers()
+    assert(completed==0 and not Visible(coldSpinner), "stale launcher took over an interrupted visit")
+    if action=="direct" then assert(menu.frame:IsShown() and menu.activeKey=="search")
+    elseif action=="minimize" then
+        assert(menu.minimizedBar:IsShown() and not menu.frame:IsShown())
+        menu.RestoreMinimizedSlashMenu()
+        other:RunTimers()
+        assert(menu.frame:IsShown() and menu.activeKey=="home" and not menu.minimizedBar:IsShown())
+    else assert(not menu.frame:IsShown() and not menu.activeKey) end
 end
 -- Options may already be loaded when the launcher builds its first
 -- window. Combat in the gap cancels the link and its completion callback.
@@ -331,13 +468,25 @@ do
     menu.PrepareLauncherWindow=Raise
     Failed(3)
     menu.PrepareLauncherWindow=prepare
+    local register,rows=menu.RegisterMenuChromeControl,0
+    menu.RegisterMenuChromeControl=function(button,id,...)
+        if errors==3 and id=="toolbar.page-back" then Raise() end
+        if id:match("^navigation%.") then
+            rows=rows+1
+            if rows==3 then Raise() end
+        end
+        return register(button,id,...)
+    end
+    Failed(4)
+    Failed(5)
+    menu.RegisterMenuChromeControl=register
     local open=core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow
     core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow=Raise
-    Failed(4)
+    Failed(6)
     core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow=open
     assert(not menu.frame:IsShown())
     core.OpenOptionsFromLauncher("home")
-    assert(menu.frame:IsShown())
+    assert(menu.frame:IsShown() and #menu.nav._msuf2NavCreated==#menu.navItems)
 end
 -- First slash search with Options preloaded shares the pending launcher.
 do
@@ -354,5 +503,15 @@ do
     assert(spinner==coldSpinner and Visible(spinner), "slash requests replaced or lost the spinner")
     other:RunTimers()
     assert(menu.frame:IsShown() and menu.activeKey=="search" and not Visible(spinner), "latest slash search did not settle")
+end
+-- Suite consumers can also build a standalone rail and use its buttons immediately.
+do
+    local rail = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+    rail:SetSize(240, 800)
+    M.BuildNavRail(rail)
+    assert(rail._msuf2NavCreated and M.navButtons.home and M.navButtons.opt_colors,
+        "a direct navigation build returned before its buttons were ready")
+    M.UpdateNav("opt_colors")
+    assert(M.navButtons.opt_colors._msuf2SelectionMotion.driver, "standalone selection motion was not installed")
 end
 print('menu_navigation_cost_smoke: ok '..flavor)

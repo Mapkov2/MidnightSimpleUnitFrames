@@ -12,7 +12,6 @@ local C_Timer = Parts.C_Timer
 local RawCTimer = MSUF.Optional("C_Timer") or C_Timer
 local EffectiveMenuScale = Parts.EffectiveMenuScale
 local EnsurePersistentMenuState = Parts.EnsurePersistentMenuState
-local ExportPublic = Parts.ExportPublic
 local FEEDBACK_COLOR_KEYS = Parts.FEEDBACK_COLOR_KEYS
 local FILE = Parts.FILE
 local HISTORY_STRIP_GAP, HISTORY_STRIP_H = Parts.HISTORY_STRIP_GAP, Parts.HISTORY_STRIP_H
@@ -159,7 +158,6 @@ local function BuildWindowShell()
     local WINDOW_W, WINDOW_H = Parts.WindowSize()
     local f = T.Panel(UIParent, "MSUF2_Window", T.colors.glassShell or T.colors.bg, T.colors.border)
     T.ApplySurface(f, "shell")
-    ExportPublic("MSUF_StandaloneOptionsWindow", f)
     f:SetSize(WINDOW_W, WINDOW_H)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     ApplyMenuFramePriority(f)
@@ -608,6 +606,7 @@ end
 
 local function BuildWindowChrome(state)
     local f = state.frame
+    if f.content then f.content:Hide() end
     local content = PixelLayoutRegion(CreateFrame("Frame", nil, f))
     content:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -40)
     content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, WINDOW_FOOTER_H)
@@ -621,7 +620,7 @@ local function BuildWindowChrome(state)
     f._msufNavRail = nav
     f._msufNavStack = nav
     M.nav = nav
-    BuildNav(nav)
+    local buildRows = BuildNav(nav, true)
     InstallSupportLinkStrip(f)
     -- Undo/redo for every page, under the page area; the page area ends above it.
     local historyStrip = T.Panel(content, nil, T.colors.glassStatus or T.colors.header, T.colors.borderSoft)
@@ -709,6 +708,7 @@ local function BuildWindowChrome(state)
     status.searchField = BuildHeaderSearch(status)
     nav.searchBox = status.searchField
     f.status = status
+    return buildRows
 end
 
 -- The header, as drawn: the profile line over Back/Forward on the left, the search field, the version line over
@@ -988,6 +988,7 @@ local function InstallWindowStatusRuntime(state)
         RefreshToolbarPageReset()
         if RefreshSeeNewFeaturesBadge then RefreshSeeNewFeaturesBadge() end
         LayoutWindowHeader(status)
+        self._msuf2StatusSession = M._msuf2MenuSessionSerial
     end
     local STATUS_EVENTS = {
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
@@ -1116,7 +1117,9 @@ local function InstallWindowLifecycle(state)
         M.StartHistorySession("menu")
         SetStatusEventsRegistered(true)
         EnsureEditModeUIHook()
-        if self.RefreshStatus then self:RefreshStatus() end
+        -- A new history baseline already updates the header. Restores and
+        -- refused captures can enter without a history notification.
+        if self._msuf2StatusSession ~= M._msuf2MenuSessionSerial then self:RefreshStatus() end
         if M.scrollFrame and M.scrollFrame._msuf2RefreshScrollBar then M.scrollFrame:_msuf2RefreshScrollBar() end
         M.LooksPage.FollowProfile()
         local activeEntry = M.activeKey and M.cache and M.cache[M.activeKey]

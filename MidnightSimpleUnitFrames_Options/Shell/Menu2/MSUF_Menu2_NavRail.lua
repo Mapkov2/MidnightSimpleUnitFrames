@@ -15,6 +15,7 @@ local floor = math.floor
 local max = math.max
 local abs = math.abs
 local NAV_W = 200
+local navW = NAV_W
 -- The folded rail (M.FitNavRail picks its width): icon-only page buttons, group titles drawn as rules.
 local NAV_MINI_BUTTON_W, NAV_MINI_RULE_W = 32, 28
 local function NavMini()
@@ -200,8 +201,7 @@ local function RetargetNavFold(driver)
     PaintNavFold(driver)
 end
 local function FinalizeNavMotion(parent, list, rows)
-    parent:_msuf2NavReflow()
-    M.RefreshNavAvailability()
+    if not M.RefreshNavAvailability() then parent:_msuf2NavReflow() end
     M.Widgets.AttachSelectionMotion(list, M.navButtons, true)
     local reflow = parent._msuf2NavReflow
     parent._msuf2NavReflow = function(self, animate)
@@ -221,7 +221,7 @@ local function FinalizeNavMotion(parent, list, rows)
         end
     end
 end
-local NAV_ITEM_BUTTON, NAV_HEADER_BUTTON = { nav = "item" }, { nav = "header" }
+local NAV_ITEM_BUTTON = { nav = "item", deferVisual = true, noSearch = true }
 -- A name wider than its row (a long translation) takes the row's right padding too, and past that
 -- the supporting text size, instead of ending in "...". Runs again on show: a cold font measures 0.
 local function FitNavLabel(btn)
@@ -235,7 +235,7 @@ local function FitNavLabel(btn)
     if over <= 8 then label:SetPoint("RIGHT", btn, "RIGHT", 0, 0)
     else T.ApplyMenuFont(label, 0, "supporting") end
 end
-local function CreateNavButton(parent, key, label, indent, availability)
+local function CreateNavButton(parent, key, label, indent, availability, icons)
     local btn = T.Button(parent, label, NavItemWidth(indent), NAV_BUTTON_H, NAV_ITEM_BUTTON)
     if btn._msuf2Label and btn._msuf2Label.SetFontObject and GameFontHighlight then
         btn._msuf2Label:SetFontObject(GameFontHighlight)
@@ -263,12 +263,13 @@ local function CreateNavButton(parent, key, label, indent, availability)
     btn._msuf2RawLabel = label
     btn._msuf2NavAvailability = availability
     M.AddTooltip(btn, NavTooltipTitle, NavTooltipBody, { hook = true, enabled = NavTooltipEnabled })
-    T.AttachNavIcon(btn, key, (indent or 0) > 0, NavIconsEnabled())
+    -- Attaching an icon already paints the finished button.
+    T.AttachNavIcon(btn, key, (indent or 0) > 0, icons)
+    if not btn._msuf2NavIcon then btn:RefreshVisual() end
     FitNavLabel(btn)
     btn:HookScript("OnShow", FitNavLabel)
     AttachNavMotion(btn)
     M.navButtons[key] = btn
-    if btn.RefreshVisual then btn.RefreshVisual(btn) end
     return btn
 end
 -- Availability answers ok, reason, hide. A dimmed row keeps its reason for a
@@ -670,6 +671,7 @@ local function CreateNavMenuButton(parent)
     btn._msuf2SkipHistoryCheckpoint = true
     btn._msuf2NavIconCentered = true
     T.AttachNavIcon(btn, "nav_menu", false, true)
+    if not btn._msuf2NavIcon then btn:RefreshVisual() end
     M.AddTooltip(btn, NavMenuTooltip, nil, { hook = true })
     btn:SetScript("OnClick", function()
         M.ToggleNavRail()
@@ -720,12 +722,14 @@ local function CreateNavBrand(parent)
     parent._msuf2BrandIcon = brandIcon
     parent._msuf2BrandTitle = brand
 end
-local function InstallNavReflow(parent, listScroll, list, created)
+local function InstallNavReflow(parent, listScroll, list, created, initialIcons)
     -- A group title without visible pages stays hidden: Combat and Interface
     -- without the Suite, or a group whose Suite addons are not installed.
     local groupHasPages = {}
     function parent:_msuf2NavReflow()
-        M.RefreshNavIconVisibility()
+        -- Newly created rows already have the current icons and anchors.
+        if initialIcons == nil or initialIcons ~= NavIconsEnabled() then M.RefreshNavIconVisibility() end
+        initialIcons = nil
         local mini = NavMini()
         for group in pairs(groupHasPages) do groupHasPages[group] = nil end
         for i = 1, #created do
@@ -767,6 +771,46 @@ local function InstallNavReflow(parent, listScroll, list, created)
         if listScroll._msuf2RefreshScrollBar then listScroll:_msuf2RefreshScrollBar() end
     end
 end
+local function AddNavRow(list, created, item, icons)
+    if item.title then
+        local id = item.id or item.title
+        if M.navHeaderState[id] == nil then M.navHeaderState[id] = true end
+        -- The title row is the group's fold toggle; the caret sits on the
+        -- right so the title keeps its alignment above the page rows.
+        local row = PixelLayoutRegion(CreateFrame("Button", nil, list))
+        row:SetSize(NavItemWidth(0) - 2, 18)
+        local title = NavFont(row, "GameFontNormalSmall", item.title, T.colors.navHeaderText or T.colors.muted)
+        title:SetJustifyH("LEFT")
+        title:SetSize(NavItemWidth(0) - 20, 18)
+        title:SetPoint("LEFT", row, "LEFT", 0, 0)
+        title._msuf2NavTitle = true
+        title._msuf2NavTitleId = id
+        title._msuf2RawLabel = item.title
+        local caret = PixelLayoutRegion(row:CreateTexture(nil, "OVERLAY"))
+        caret:SetSize(10, 10)
+        caret:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        caret:SetTexture(T.media.collapseArrow)
+        row._msuf2NavArrow = caret
+        row._msuf2NavTitleText = title
+        row._msuf2NavTitleId = id
+        row:SetScript("OnClick", NavTitleOnClick)
+        row:SetScript("OnEnter", NavTitleOnEnter)
+        row:SetScript("OnLeave", NavTitleOnLeave)
+        AttachNavMotion(row)
+        M.AddTooltip(row, NavTitleTooltip, nil, { hook = true, enabled = NavTitleTooltipEnabled })
+        ApplyNavHeaderVisual(row, M.navHeaderState[id] ~= false)
+        M.navTitles[id] = title
+        created[#created + 1] = { kind = "title", id = id, frame = row }
+    elseif item.key then
+        local indent = item.group and NAV_ITEM_INDENT or 0
+        local btn = CreateNavButton(list, item.key, item.label, indent, item.availability, icons)
+        if item.group then M.navGroupForKey[item.key] = item.group end
+        created[#created + 1] = { kind = "page", group = item.group, button = btn }
+    end
+end
+-- The launcher's existing queue advances this builder. A direct open can
+-- drain the same unfinished list synchronously without recreating rows.
+local ROWS_PER_TURN = 6
 local function CreateNavList(parent)
     local listScroll = PixelLayoutRegion(CreateFrame("ScrollFrame", nil, parent))
     listScroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -40)
@@ -777,49 +821,19 @@ local function CreateNavList(parent)
     parent._msuf2NavListScroll = listScroll
     parent._msuf2NavList = list
     T.StyleScrollFrame(listScroll, parent)
-    local created = {}
-    local navItems = CurrentNavItems()
-    for i = 1, #navItems do
-        local item = navItems[i]
-        if item.title then
-            local id = item.id or item.title
-            if M.navHeaderState[id] == nil then M.navHeaderState[id] = true end
-            -- The title row is the group's fold toggle; the caret sits on the
-            -- right so the title keeps its alignment above the page rows.
-            local row = PixelLayoutRegion(CreateFrame("Button", nil, list))
-            row:SetSize(NavItemWidth(0) - 2, 18)
-            local title = NavFont(row, "GameFontNormalSmall", item.title, T.colors.navHeaderText or T.colors.muted)
-            title:SetJustifyH("LEFT")
-            title:SetSize(NavItemWidth(0) - 20, 18)
-            title:SetPoint("LEFT", row, "LEFT", 0, 0)
-            title._msuf2NavTitle = true
-            title._msuf2NavTitleId = id
-            title._msuf2RawLabel = item.title
-            local caret = PixelLayoutRegion(row:CreateTexture(nil, "OVERLAY"))
-            caret:SetSize(10, 10)
-            caret:SetPoint("RIGHT", row, "RIGHT", -6, 0)
-            caret:SetTexture(T.media.collapseArrow)
-            row._msuf2NavArrow = caret
-            row._msuf2NavTitleText = title
-            row._msuf2NavTitleId = id
-            row:SetScript("OnClick", NavTitleOnClick)
-            row:SetScript("OnEnter", NavTitleOnEnter)
-            row:SetScript("OnLeave", NavTitleOnLeave)
-            AttachNavMotion(row)
-            M.AddTooltip(row, NavTitleTooltip, nil, { hook = true, enabled = NavTitleTooltipEnabled })
-            ApplyNavHeaderVisual(row, M.navHeaderState[id] ~= false)
-            M.navTitles[id] = title
-            created[#created + 1] = { kind = "title", id = id, frame = row }
-        elseif item.key then
-            local indent = item.group and NAV_ITEM_INDENT or 0
-            local btn = CreateNavButton(list, item.key, item.label, indent, item.availability)
-            if item.group then M.navGroupForKey[item.key] = item.group end
-            created[#created + 1] = { kind = "page", group = item.group, button = btn }
+    local created, items, first, icons = {}, CurrentNavItems(), 1, NavIconsEnabled()
+    return function()
+        local last = math.min(first + ROWS_PER_TURN - 1, #items)
+        while first <= last do
+            AddNavRow(list, created, items[first], icons)
+            first = first + 1
         end
+        if first <= #items then return true end
+        parent._msuf2NavCreated, parent._msuf2NavWidth = created, NAV_W
+        InstallNavReflow(parent, listScroll, list, created, icons)
+        FinalizeNavMotion(parent, list, created)
+        M.ApplyNavRailWidth(navW)
     end
-    parent._msuf2NavCreated, parent._msuf2NavWidth = created, NAV_W
-    InstallNavReflow(parent, listScroll, list, created)
-    FinalizeNavMotion(parent, list, created)
 end
 -- Below the full width the rail shows icons only. Names move into the
 -- buttons' tooltips, group titles become rules and every page shows, folded groups included.
@@ -865,7 +879,6 @@ end
 -- smallest window stage folds automatically and widening back above it opens the rail again.
 -- In that stage the menu button still peeks the rail open until the next click, resize or hide.
 local NAV_MINI_W, NAV_MINI_BELOW = 48, 1044
-local navW = NAV_W
 local navPeekFullW
 -- Window.lua's metrics: the rail width for this window width, applied to the rail; the page area gets the rest.
 function M.FitNavRail(windowW)
@@ -894,7 +907,7 @@ function M.ToggleNavRail()
         parts.RefreshWindowMetrics(frame)
     end
 end
-local function BuildNavRail(parent)
+local function BuildNavRail(parent, incremental)
     M.EnsurePersistentMenuState()
     M.nav = parent
     M.navButtons = {}
@@ -903,8 +916,10 @@ local function BuildNavRail(parent)
     M.navHeaderState = M.navHeaderState or {}
     M.MenuRuntime:SetQuiesceSettler("nav-rail-peek", function() navPeekFullW = nil end)
     CreateNavBrand(parent)
-    CreateNavList(parent)
-    M.ApplyNavRailWidth(navW)
+    local buildRows = CreateNavList(parent)
+    -- Only window construction owns a stepper. Direct callers use the buttons immediately.
+    if incremental then return buildRows end
+    while buildRows() do end
 end
 M.BuildNavRail = BuildNavRail
 function M.RefreshAdvancedNavVisibility()

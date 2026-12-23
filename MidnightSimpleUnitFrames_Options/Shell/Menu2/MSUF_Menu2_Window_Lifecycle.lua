@@ -322,30 +322,58 @@ local function CreateMinimizedBar(frame)
     return bar
 end
 
-local function BuildWindow()
-    if M.frame then return M.frame end
-    -- Before the shell reads its size: the screen-safe bounds follow the scale.
-    SeedMenuScaleForScreen()
-    -- Global Font opens on All frames: a preset or import carries its author's last tab.
-    M.GetGeneralDB()._fontScopeKey = nil
-    T.ApplyMenuAccent()
-    local state = BuildWindowShell()
-    InstallWindowInteractions(state)
-    BuildWindowChrome(state)
-    BuildWindowToolbar(state)
-    InstallWindowStatusRuntime(state)
-    InstallWindowLifecycle(state)
-    BuildWindowScrollHost(state)
-    local f = state.frame
-    M.frame = f
-    return f
+-- Only the complete, hidden window is published. If combat interrupts the
+-- launcher, the next safe visit resumes the same named frames.
+local building
+local function AdvanceWindow(launcher)
+    local state = building
+    if not state then
+        SeedMenuScaleForScreen()
+        -- A preset or import carries its author's last tab.
+        M.GetGeneralDB()._fontScopeKey = nil
+        T.ApplyMenuAccent()
+        state = BuildWindowShell()
+        InstallWindowInteractions(state)
+        building = state
+    elseif not state.buildRows then
+        state.buildRows = BuildWindowChrome(state)
+    else
+        -- Decode the two landing scopes on separate spinner frames. Parts owns the
+        -- normal editor cache. No page, search index or preview is built here.
+        if not state.navReady then
+            if state.buildRows() then return end
+            state.navReady = true
+            if launcher and not M.LooksPage.Off("units") then
+                M.EditorShell.Module("unitframes").adapter.Parts("player")
+                return
+            end
+        end
+        if launcher and not state.groupsReady and not M.LooksPage.Off("groups") then
+            state.groupsReady = true
+            M.EditorShell.Module("groupframes").adapter.Parts("party")
+            return
+        end
+        BuildWindowToolbar(state)
+        InstallWindowStatusRuntime(state)
+        InstallWindowLifecycle(state)
+        BuildWindowScrollHost(state)
+        M.frame = state.frame
+        Parts.ExportPublic("MSUF_StandaloneOptionsWindow", M.frame)
+        building = nil
+    end
 end
--- Launcher preparation stops at the hidden shell. Only Open chooses a
--- page and shows the frame, so history still captures the current profile.
+local function BuildWindow()
+    while not M.frame do AdvanceWindow() end
+    return M.frame
+end
 function M.PrepareLauncherWindow()
-    EnsurePersistentMenuState()
-    M.ApplyLocaleSelection()
-    BuildWindow()
+    if M.frame then return true end
+    if not building then
+        EnsurePersistentMenuState()
+        M.ApplyLocaleSelection()
+    end
+    AdvanceWindow(true)
+    return M.frame ~= nil
 end
 M.Assign(M, {
     RefreshDashboardEditModeButton = RefreshDashboardEditModeButton,
@@ -358,12 +386,7 @@ for name, windowAction in pairs({
 }) do
     M[name] = function(frame) return windowAction(frame or M.frame) end
 end
-function M.Open(pageKey)
-    if M.BlockCombatAction and M.BlockCombatAction() then return false end
-    local state = EnsurePersistentMenuState()
-    local firstOpen = not M.activeKey
-    local last = type(state.lastPage) == "string" and state.lastPage
-    local scope = type(state.lastScope) == "string" and state.lastScope
+local function ShowWindow(state, firstOpen)
     local x, y = tonumber(state.windowX), tonumber(state.windowTop)
     M.ApplyLocaleSelection()
     local f = BuildWindow()
@@ -388,6 +411,20 @@ function M.Open(pageKey)
     -- the visible page from the current MSUF_DB instead of reusing stale UI.
     M.MarkMenuDataDirty("menu-open")
     f:Show()
+end
+
+-- OnShow takes the undo baseline from the live profile. The launcher
+-- lets the complete shell paint before dispatching the requested page.
+function M.ShowLauncherWindow()
+    ShowWindow(EnsurePersistentMenuState(), true)
+end
+function M.Open(pageKey)
+    if M.BlockCombatAction and M.BlockCombatAction() then return false end
+    local state = EnsurePersistentMenuState()
+    local firstOpen = not M.activeKey
+    local last = type(state.lastPage) == "string" and state.lastPage
+    local scope = type(state.lastScope) == "string" and state.lastScope
+    if not firstOpen or not M.frame or not M.frame:IsShown() or M.frame._msuf2Minimized then ShowWindow(state, firstOpen) end
     -- Keep pending setup on an ordinary reopen, but let the first open resume a saved page.
     if pageKey == nil and not (firstOpen and last) then
         local firstLoad = MSUF.FirstLoad6
