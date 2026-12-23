@@ -277,6 +277,17 @@ local function MSUF_PrintHelp(includeDev)
 end
 PublishCompat("MSUF_PrintHelp", MSUF_PrintHelp)
 
+local function CanInspectInputFrame(frame)
+    if MSUF.Util.IsSecret(frame) or not frame then return false end
+    local forbidden = frame:IsForbidden()
+    if MSUF.Util.IsSecret(forbidden) or forbidden ~= false then return false end
+    local check = frame.CanBeAccessedInContext
+    if MSUF.Util.IsSecret(check) then return false end
+    if not check then return true end
+    local allowed = check(frame)
+    return not MSUF.Util.IsSecret(allowed) and allowed == true
+end
+
 local function MSUF_FrameDebugName(frame)
     if not frame then return "nil" end
     local name = frame.GetName and frame:GetName()
@@ -297,7 +308,7 @@ local function MSUF_PrintInputDebug()
         .. " SPACE=" .. tostring(GetBindingAction and GetBindingAction("SPACE") or "?"))
 
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-    print("Keyboard focus: " .. MSUF_FrameDebugName(focus))
+    print("Keyboard focus: " .. MSUF_FrameDebugName(CanInspectInputFrame(focus) and focus or nil))
 
     local st = Optional("MSUF_EditState")
     print("MSUF edit: active=" .. tostring(st and st.active)
@@ -314,11 +325,11 @@ local function MSUF_PrintInputDebug()
     while frame and scanned < 12000 do
         scanned = scanned + 1
         -- Blizzard's forbidden frames are part of the walk and raise on every other method.
-        local keyboard = not frame:IsForbidden() and frame.IsKeyboardEnabled and frame:IsKeyboardEnabled()
-        if keyboard then
+        local keyboard = CanInspectInputFrame(frame) and frame.IsKeyboardEnabled and frame:IsKeyboardEnabled()
+        if not MSUF.Util.IsSecret(keyboard) and keyboard then
             local shown = (not frame.IsShown) or frame:IsShown()
             local propagate = MSUF_SafeGetKeyboardPropagation(frame)
-            if shown or propagate == false then
+            if not MSUF.Util.IsSecret(shown) and not MSUF.Util.IsSecret(propagate) and (shown or propagate == false) then
                 found = found + 1
                 if found <= 20 then
                     print(string.format("%02d %s shown=%s propagate=%s strata=%s level=%s",

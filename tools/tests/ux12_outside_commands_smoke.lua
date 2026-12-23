@@ -146,12 +146,22 @@ do
             IsShown = Read(true), GetPropagateKeyboardInput = Read(false), GetFrameStrata = Read("DIALOG"), GetFrameLevel = Read(10) }
     end
     local blizzard, addon = Frame("FramePositionDelegate", true), Frame("SomeAddonDialog")
+    local restricted, marker = Frame("Restricted", true), {}
+    local isSecret = core.Util.IsSecret
+    core.Util.IsSecret = function(v) return v == marker or isSecret(v) end
+    restricted.IsForbidden = function() return marker end
+    local inaccessible = Frame("Inaccessible", true)
+    inaccessible.IsForbidden = function() return false end
+    inaccessible.CanBeAccessedInContext = function() return false end
     local enumerate = env.EnumerateFrames
     env.EnumerateFrames = function(previous)
         if previous == nil then return blizzard end
-        return previous == blizzard and addon or nil
+        if previous == blizzard then return restricted end
+        if previous == restricted then return inaccessible end
+        return previous == inaccessible and addon or nil
     end
     local ok, said = pcall(Run, "inputdebug")
+    core.Util.IsSecret = isSecret
     env.EnumerateFrames = enumerate
     assert(ok and Has(said, "01 SomeAddonDialog shown=true propagate=false strata=DIALOG level=10"),
         "/msuf inputdebug did not list the frame that takes the keys: " .. tostring(said))
