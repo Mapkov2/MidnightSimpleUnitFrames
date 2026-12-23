@@ -54,6 +54,7 @@ local function Meta(path, classification, settingKey)
         settingKey = settingKey,
     }
     if settingKey then meta.historyScope = false end
+    if classification == "ephemeral" then meta.historyMode = "none" end
     if path == "default-skin.skin" then meta.reapplySelection = true end
     -- Custom look reads the Buff example, but its setters update every appearance kind.
     if path:match("^custom%-look%.") and Model.ALL_APPEARANCE_KINDS then
@@ -610,6 +611,7 @@ local function NearestRow(P)
 end
 
 local function LayoutTiles(P, width, y, available)
+    P.tileCount = 0
     P.grid:SetWidth(width)
     local cols = max(1, floor((width + GAP) / (108 + GAP)))
     local cell = floor((width + GAP) / cols) - GAP
@@ -640,13 +642,31 @@ local function LayoutTiles(P, width, y, available)
             Place(tile, P.grid, n % cols * (cell + GAP), tile.offset, cell, step - GAP)
             tile.icon:SetPoint("TOP", tile, "TOP", 0, -inset)
             n = n + 1
+            P.filteredTiles[n] = tile
         end
     end
     P.grid:SetHeight(max(1, ceil(n / cols) * step - GAP))
     scroll:_msuf2RefreshScrollBar()
     if row then scroll:SetVerticalScroll(row * step) end
-    P.rowStep = step
+    P.rowStep, P.tileColumns, P.tileCount, P.tileViewport = step, cols, n, viewport
     return viewport
+end
+
+-- Keep the full grid for keyboard focus and search. Only create skin layers for rows in view,
+-- including the incoming row during a smooth wheel movement.
+local function PaintVisibleTiles(P)
+    local scroll, stamp = P.galleryScroll, P.galleryStamp
+    if not stamp or P.tileCount == 0 or not M.EditorPreview.Shown(scroll) or M.IsConfigCombatLocked() then return end
+    local y = max(0, M.AccessibleNumber(scroll:GetVerticalScroll(), 0))
+    local first = floor(y / P.rowStep) * P.tileColumns + 1
+    local last = min(P.tileCount, ceil((y + P.tileViewport) / P.rowStep) * P.tileColumns)
+    for i = first, last do
+        local tile = P.filteredTiles[i]
+        if tile.paintedStamp ~= stamp or tile.paintedSize ~= tile.size then
+            tile.paintedStamp, tile.paintedSize = stamp, tile.size
+            Page.PaintSample(tile.icon, nil, tile.size, tile.skinId)
+        end
+    end
 end
 
 local function BuildGallery(P)
@@ -663,8 +683,9 @@ local function BuildGallery(P)
         get = function() return P.family end,
         customSetReason = "Changes only the gallery filter.", set = function(value)
             P.family = value
-            P.Refresh()
+            P.tileCount = 0
             P.galleryScroll:SetVerticalScroll(0)
+            P.Refresh()
         end,
         meta = Meta("default-skin.family", "ephemeral") })
     P.familyBar._msuf2Title:Hide()
@@ -678,7 +699,8 @@ local function BuildGallery(P)
     end
     P.galleryScroll._msuf2ScrollBar:HookScript("OnMouseUp", SnapToRow)
     P.galleryScroll:HookScript("OnShow", SnapToRow)
-    P.tiles = {}
+    P.galleryScroll:HookScript("OnVerticalScroll", function() PaintVisibleTiles(P) end)
+    P.tiles, P.filteredTiles = {}, {}
     local list = Skins().List()
     for n = 1, #list do
         local item = list[n % #list + 1] -- No skin is the first dropdown item and the last picture.
@@ -711,14 +733,10 @@ local function LookStamp()
         c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1, g[1] or 0, g[2] or 0, g[3] or 0, g[4] or 1 }, ",")
 end
 local function RefreshGallery(P)
-    local selected, stamp = Page.DefaultSkin(), LookStamp()
-    for _, tile in ipairs(P.tiles) do
-        tile:SetActive(tile.skinId == selected)
-        if tile:IsShown() and (tile.paintedStamp ~= stamp or tile.paintedSize ~= tile.size) then
-            tile.paintedStamp, tile.paintedSize = stamp, tile.size
-            Page.PaintSample(tile.icon, nil, tile.size, tile.skinId)
-        end
-    end
+    local selected = Page.DefaultSkin()
+    for _, tile in ipairs(P.tiles) do tile:SetActive(tile.skinId == selected) end
+    P.galleryStamp = LookStamp()
+    PaintVisibleTiles(P)
 end
 
 --- The groups of "Where it applies": MSUF's aura types, then each module's
@@ -1621,9 +1639,9 @@ local function BuildIconSkins(ctx)
                         P.family = "ALL"
                         P.familyBar:SetValue("ALL")
                         Layout(P)
-                        RefreshGallery(P)
                     end
                     P.galleryScroll:SetVerticalScroll(tile.offset)
+                    RefreshGallery(P)
                     return tile
                 end
             end
@@ -1633,7 +1651,7 @@ local function BuildIconSkins(ctx)
     M.SetSearchTargetPrepare(default, Gallery)
     M.SetSearchTargetPrepare(P.familyBar, Gallery)
     function P.Refresh()
-        if M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry or not ctx.wrapper:IsVisible() then return end
+        if M.activeKey ~= PAGE or M.cache[PAGE] ~= ctx.entry or not M.EditorPreview.Shown(ctx.wrapper) then return end
         Page.view = P
         if P.tab == "look" then
             if CustomBorderActive() then P.revealCustom = nil end

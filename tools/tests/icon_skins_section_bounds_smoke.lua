@@ -276,6 +276,28 @@ for _, sample in ipairs(P.samples) do
 end
 Click(P.selector.buttons[1])
 CheckSelectedTab(1)
+-- Keep all labels, anchors and search targets. Only the visible rows need live skin layers.
+do
+    local scroll = P.galleryScroll
+    local last = P.tiles[#P.tiles - 1]
+    assert(P.tiles[1].paintedStamp and not last.paintedStamp, "first visit painted the whole gallery")
+    for y = 0, P.grid:GetHeight(), P.rowStep do
+        scroll:SetVerticalScroll(y)
+        World.FireScript(scroll, "OnVerticalScroll", y)
+    end
+    assert(last.paintedStamp, "scrolling left the last gallery row unpainted")
+    -- Parent Show can precede native visibility. The first row must paint without a scroll event.
+    local visible = scroll.IsVisible
+    scroll.IsVisible = function() return false end
+    P.tiles[1].paintedStamp = nil
+    Click(P.familyBar.buttons[2])
+    Click(P.familyBar.buttons[1])
+    scroll.IsVisible = visible
+    assert(P.tiles[1].paintedStamp and scroll:GetVerticalScroll() == 0, "filter change left the top row blank")
+    scroll:SetVerticalScroll(0)
+    World.FireScript(scroll, "OnVerticalScroll", 0)
+end
+
 -- The mock does not propagate parent visibility events to the scroll frame.
 for _, fraction in ipairs({ 0.75, 0.25 }) do
     local scroll = P.galleryScroll
