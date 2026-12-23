@@ -307,7 +307,8 @@ local function CP_RefreshEventBindings()
     local wantWarlockPred = CP.visible and profile.warlockPred == true
     local wantSpellSucceeded = CP.visible and profile.spellSucceeded == true
     local wantDisplayPower = CP.visible or AM.visible or watchForm
-    local wantRegen = CP.nativeAuraPending == true or CP.outputPending == true
+    local wantRegen = CP.containerVisibilityPending ~= nil
+        or CP.nativeAuraPending == true or CP.outputPending == true
         or (CP.autoHideActive and CP.visible)
         or CP.ebonSensorRetryPending == true
         or CP.ebonTextLayerRetryPending == true

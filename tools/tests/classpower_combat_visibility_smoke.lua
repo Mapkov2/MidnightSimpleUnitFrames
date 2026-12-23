@@ -46,6 +46,41 @@ end)
 h:LeaveCombat()
 assert(mirrored:GetAlpha() == 0, "Target Whirlwind leaked after combat")
 assert(container:GetAlpha() == 0, "Whirlwind stayed visible at combat exit")
+do
+    local function CurrentContainer()
+        for _, frame in ipairs(h.widgets.frames) do
+            if frame:GetName() == "MSUF_ClassPowerContainer" then return frame end
+        end
+        error("class resource container disappeared")
+    end
+    local function GuardCalls()
+        container = CurrentContainer()
+        local originalShown, originalHide, originalProtected = container.SetShown, container.Hide, container.IsProtected
+        container.IsProtected = function() return true end
+        container.SetShown = function() error("protected SetShown was reached in combat") end
+        container.Hide = function() error("protected Hide was reached in combat") end
+        return function()
+            container.SetShown, container.Hide, container.IsProtected = originalShown, originalHide, originalProtected
+        end
+    end
+    bars.classPowerHideOOC = false
+    h:EnterCombat()
+    local restore = GuardCalls()
+    assert(refresh() ~= false, "protected visible resource refresh failed")
+    restore()
+    h:LeaveCombat()
+    assert(container:IsShown(),
+        "deferred visible state was not applied after combat")
+
+    bars.showClassPower = false
+    h:EnterCombat()
+    restore = GuardCalls()
+    assert(refresh() ~= false, "protected hidden resource refresh failed")
+    restore()
+    h:LeaveCombat()
+    assert(not container:IsShown(),
+        "deferred hidden state was not applied after combat")
+end
 print("PASS class resource combat visibility without a power event")
 
 -- A detached bar can bind to Class Resource before its first visible frame.

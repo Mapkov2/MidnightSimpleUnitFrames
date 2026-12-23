@@ -755,6 +755,25 @@ end
 
 local CP_RefreshEventBindings
 
+--- A container is normally a plain child, but an external protected frame can
+--- make it a protected anchor target. Keep combat visibility changes queued in
+--- that case and apply the last requested state when lockdown ends.
+local function CP_SetContainerShown(shown)
+    local container = CP.container
+    if not container then return false end
+    shown = shown == true
+    local protected = container.IsProtected and container:IsProtected()
+    if InCombatLockdown and InCombatLockdown()
+        and (IsSecret and IsSecret(protected) or protected == true) then
+        CP.containerVisibilityPending = shown
+        if CP_RefreshEventBindings then CP_RefreshEventBindings() end
+        return false
+    end
+    CP.containerVisibilityPending = nil
+    container:SetShown(shown)
+    return true
+end
+
 -- Lazily allocate only the active class's native slots. No aura/cast event feed.
 function CP.SyncNativeAuras()
     if not CP.nativeAuras and PLAYER_CLASS == "WARRIOR" then
@@ -1184,7 +1203,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     CP_RunActiveUpdate(powerType, maxP)
 
     CP.container._msufAnchorOnly = nil
-    CP.container:SetShown(b.showClassPower ~= false)
+    CP_SetContainerShown(b.showClassPower ~= false)
     CP.SyncNativeAuras()
     if CP.augCompositeActive == true then
         --- Keep-alive only. The host is the Player Power bar, so its
@@ -1227,7 +1246,7 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
         if not maintainedAnchor then
             CP.container._msufAnchorOnly = nil
         end
-        CP.container:Hide()
+        CP_SetContainerShown(false)
     end
     CP.visible = false
     if CP.nativeAuras then CP.nativeAuras.Disable() end
@@ -1564,6 +1583,9 @@ local function ClassPowerOnRareEvent(event, arg1)
                 CP.ebonStyleRetryPending = nil
                 FullRefresh()
                 return
+            end
+            if CP.containerVisibilityPending ~= nil then
+                CP_SetContainerShown(CP.containerVisibilityPending)
             end
         end
         CP_RefreshEventBindings()
