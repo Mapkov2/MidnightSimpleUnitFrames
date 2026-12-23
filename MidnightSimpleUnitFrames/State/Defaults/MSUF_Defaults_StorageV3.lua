@@ -1,7 +1,7 @@
 -- V3 inherited-default presence masks and reversible codec operations.
 local _, MSUF = ...
 local Parts = MSUF.DefaultsSchemaParts
-local sparseV3Fields, sparseV3Owners, sparseV3Runs
+local sparseV3Fields, sparseV3Owners, fieldBytes
 local sparseV2Bits
 local sparseV2Symbols
 -- Additional typed defaults with exact presence and reusable logout scratch.
@@ -14,19 +14,25 @@ do
     function sparseV3.Initialize()
         if maskSize then return end
         local data = MSUF.DefaultsStorageData
-        sparseV3Fields, sparseV3Owners, sparseV3Runs = data.sparseV3Fields, data.sparseV3Owners, data.sparseV3Runs
+        sparseV3Fields, sparseV3Owners = data.sparseV3Fields, data.sparseV3Owners
+        -- A dense array avoids adding a hash part to each immutable field pair.
+        fieldBytes = {}
+        for id, field in ipairs(sparseV3Fields) do
+            fieldBytes[id] = #tostring(field[1]) + (type(field[2]) == "table" and 2 or #tostring(field[2])) + 4
+        end
+        local runs = data.sparseV3Runs
         for i, spec in ipairs(sparseV3Owners) do
-            spec.fields = {}
-            for _, run in ipairs(spec.runs) do
-                for _, id in ipairs(sparseV3Runs[run]) do spec.fields[#spec.fields + 1] = id end
+            if #spec.runs == 1 then
+                spec.fields = runs[spec.runs[1]]
+            else
+                spec.fields = {}
+                for _, run in ipairs(spec.runs) do
+                    for _, id in ipairs(runs[run]) do spec.fields[#spec.fields + 1] = id end
+                end
             end
             spec.offset = size
             tables[i] = false
-            for j, id in ipairs(spec.fields) do
-                local field = sparseV3Fields[id]
-                before[size + j] = false
-                field.bytes = #tostring(field[1]) + (type(field[2]) == "table" and 2 or #tostring(field[2])) + 4
-            end
+            for j = 1, #spec.fields do before[size + j] = false end
             size = size + #spec.fields
         end
         maskSize = math.ceil(size / 4)
@@ -75,12 +81,13 @@ do
         end
     end
     function sparseV3.Capture()
+        local fields, bytesById = sparseV3Fields, fieldBytes
         local count, bytes = 0, 0
         for i = 1, maskSize do nibbles[i] = 0 end
         for i, spec in ipairs(sparseV3Owners) do
             local owner = tables[i]
             for j, id in ipairs(spec.fields) do
-                local field = sparseV3Fields[id]
+                local field = fields[id]
                 local slot, value = spec.offset + j
                 if owner then value = owner[field[1]] end
                 if value == nil then before[slot] = absent else before[slot] = value end
@@ -88,7 +95,7 @@ do
                     local index = math.floor((slot - 1) / 4) + 1
                     nibbles[index] = nibbles[index] + sparseV2Bits[(slot - 1) % 4 + 1]
                     count = count + 1
-                    bytes = bytes + field.bytes
+                    bytes = bytes + bytesById[id]
                 end
             end
         end

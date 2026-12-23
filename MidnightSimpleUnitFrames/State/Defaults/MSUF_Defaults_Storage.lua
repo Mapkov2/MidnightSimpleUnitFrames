@@ -10,7 +10,7 @@ local scratchLists = Parts.scratchLists
 local scratchPath = Parts.scratchPath
 local scratchRefs = Parts.scratchRefs
 local sparseToken = Parts.sparseToken
-local sparseV2Fields, sparseV2Owners
+local sparseV2Fields, sparseV2Owners, sparseV2Bytes
 local sparseV3 = Parts.sparseV3
 -- V2 records only fields actually removed; unlike V1 it never reconstructs an
 -- absent optional field merely because its owner exists. The field pool and
@@ -34,9 +34,10 @@ local function InitializeSparse()
         for j = 1, #owner.fields do sparseV2Before[sparseV2Size + j] = false end
         sparseV2Size = sparseV2Size + #owner.fields
     end
+    sparseV2Bytes = {}
     for i = 1, #sparseV2Fields do
         local field = sparseV2Fields[i]
-        field.bytes = #field[1] + #tostring(field[2]) + 4
+        sparseV2Bytes[i] = #field[1] + #tostring(field[2]) + 4
     end
     sparseV2MaskSize = math.ceil(sparseV2Size / 4)
     for i = 1, sparseV2MaskSize do sparseV2Nibbles[i], sparseV2Pieces[i] = 0, "" end
@@ -246,19 +247,21 @@ function Schema.RestorePersistence(profile, translating)
 end
 
 local function CaptureSparseV2()
+    local fields, bytesById = sparseV2Fields, sparseV2Bytes
     local count, bytes = 0, 0
     for i = 1, sparseV2MaskSize do sparseV2Nibbles[i] = 0 end
     for i = 1, #sparseV2Owners do
         local spec, owner = sparseV2Owners[i], sparseV2Tables[i]
         for j = 1, #spec.fields do
-            local slot, field = spec.offset + j, sparseV2Fields[spec.fields[j]]
+            local slot, id = spec.offset + j, spec.fields[j]
+            local field = fields[id]
             local value
             if owner then value = owner[field[1]] end
             if value == nil then sparseV2Before[slot] = sparseV2Absent else sparseV2Before[slot] = value end
             if not field.retain and value == field[2] then
                 local index = math.floor((slot - 1) / 4) + 1
                 sparseV2Nibbles[index] = sparseV2Nibbles[index] + sparseV2Bits[(slot - 1) % 4 + 1]
-                count, bytes = count + 1, bytes + field.bytes
+                count, bytes = count + 1, bytes + bytesById[id]
             end
         end
     end
@@ -448,6 +451,7 @@ function Schema.Persist(globalDB)
 end
 
 
+Parts.AccountTableReferences = AccountTableReferences
 Parts.sparseV2Bits = sparseV2Bits
 Parts.sparseV2Marker = sparseV2Marker
 Parts.sparseV2Symbols = sparseV2Symbols
