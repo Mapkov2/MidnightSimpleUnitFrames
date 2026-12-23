@@ -31,6 +31,21 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
     harness.env.IsAltKeyDown = function() return false end
     harness.env.IsControlKeyDown = function() return false end
     harness.env.IsShiftKeyDown = function() return false end
+    -- Every unit stands at no health: a curve answers with its lowest point, a By health bar shows its Low color.
+    local function NewCurve()
+        local curve = { type = 0 }
+        function curve:SetType(value) self.type = value end
+        function curve:GetType() return self.type end
+        function curve:AddPoint(x, y) if x == 0 then self.low = y end end
+        function curve:Evaluate() return self.low end
+        return curve
+    end
+    local percent = harness.env.UnitHealthPercent
+    harness.env.C_CurveUtil = setmetatable({ CreateCurve = NewCurve, CreateColorCurve = NewCurve }, { __index = harness.env.C_CurveUtil })
+    harness.env.UnitHealthPercent = function(unit, predicted, curve)
+        if type(curve) == "table" and rawget(curve, "low") ~= nil then return curve.low end
+        return percent(unit, predicted, curve)
+    end
     if flavor == "Forever" then harness.env.GetUnitTotalModifiedMaxHealthPercent = function() return .25 end end
     harness.env.geterrorhandler = function()
         return function(message) boundaryErrors[#boundaryErrors + 1] = tostring(message) end
@@ -387,6 +402,90 @@ Case("all-frames-look", function()
         Settle()
         assert(painted(player) == value, field .. ": the reset left Player's old look")
     end
+end)
+Case("reset-bars-and-fonts", function()
+    -- A color mode and a background of a frame's own are bar values too: the button of All frames takes them back. One color for
+    -- every frame: the paint then says whose color it is, whatever the unit.
+    local g = env.MSUF_DB.general
+    local mode = g.barMode
+    local function AllFrames(value)
+        g.barMode = value
+        M.RequestGeneralDomains("TEST", { applyAll = false, colors = true })
+        Settle()
+    end
+    AllFrames("unified")
+    local function Look()
+        local parts = {}
+        for _, frame in ipairs({ player, group }) do
+            parts[#parts + 1] = ("%.2f %.2f %.2f"):format(Health(frame):GetStatusBarColor())
+            parts[#parts + 1] = ("%.2f %.2f %.2f"):format(assert(frame.hpBarBG, "no health background"):GetVertexColor())
+            local health = frame.MSUFSpec.health
+            parts[#parts + 1] = tostring(health.backgroundFillMode)
+            parts[#parts + 1] = ("%.2f %.2f %.2f"):format(health.gradientMidR, health.gradientMidG, health.gradientMidB)
+            parts[#parts + 1] = ("%.2f %.2f %.2f"):format(health.gradientHighR, health.gradientHighG, health.gradientHighB)
+        end
+        return table.concat(parts, "/")
+    end
+    local function Command()
+        local ui = Rows.Open(mw, "all frames")
+        return ui.mod.adapter.HeaderAction("all frames", ui)
+    end
+    local function Row(scope, key, value) Rows.Show(mw, scope, scope == "party" and "gf_party." .. key or scope .. "." .. key)._msuf2CommandAction.set(value) end
+    local function Background()
+        local ui = Rows.Open(mw, "player")
+        for _, color in ipairs(M.EditorSpecs.Palette(ui.partByKey["Whole frame"])({ unit = "player", ui = ui }).frame.getTargets()) do
+            if tostring(color.label):find(M.Tr("Background Color"), 1, true) then return color.setRGB(.6, .1, .1) end
+        end
+        error("the Player's colors offer no own background color")
+    end
+    -- By health on All frames: Party follows it with Low, Mid and High colors of its own.
+    local function Gradient()
+        local ui, picked = Rows.Open(mw, "party", "Health"), 0
+        for _, color in ipairs((M.EditorRows.PartPalette(ui, ui.partByKey.Health).targets())) do
+            for i, stop in ipairs({ "Low", "Mid", "High" }) do
+                if color.label == M.Tr(stop) then picked = picked + 1 color.setRGB(.1 * i, .2, .9) end
+            end
+        end
+        assert(picked == 3, "Party offers " .. picked .. " By health colors of its own")
+    end
+    local plain = Look()
+    assert(not Command().enabled(), "Reset bars and fonts is offered without an own value")
+    for _, choice in ipairs({
+        { "Player's own color scheme", Row, "player", "healthColorMode", "dark" },
+        { "Player's own background color", Background },
+        { "Party's own bar color mode", Row, "party", "gfBarMode", "dark" },
+        { "Party's own background fill", Row, "party", "barBgFillMode", "missing" },
+        { "Party's own background color", Row, "party", "barBgColorMode", "match_health" },
+        { "Party's own By health colors", Gradient },
+    }) do
+        if choice[2] == Gradient then
+            AllFrames("gradient")
+            plain = Look()
+        end
+        M.ClearHistory()
+        assert(M.BeginHistoryTransaction(choice[1], "release", nil), "history refused")
+        choice[2](unpack(choice, 3))
+        M.CommitHistoryTransaction()
+        Settle()
+        local own = Look()
+        assert(own ~= plain, choice[1] .. " did not reach the live frame")
+        local command, prompt, accept = Command(), M.ShowPrompt, nil
+        assert(command.enabled(), "Reset bars and fonts is greyed out although it could take back " .. choice[1])
+        M.ShowPrompt = function(_, spec) accept = spec.onAccept end
+        command.click()
+        M.ShowPrompt = prompt
+        assert(accept and accept(), "Reset bars and fonts did not run")
+        Settle()
+        assert(Look() == plain, "Reset bars and fonts kept " .. choice[1] .. ": " .. Look() .. ", expected " .. plain)
+        assert(not Command().enabled(), "Reset bars and fonts is still offered after it took back " .. choice[1])
+        assert(M.Undo(), "Reset bars and fonts has no undo step")
+        Settle()
+        assert(Look() == own, "Undo of Reset bars and fonts did not bring back " .. choice[1])
+        assert(M.Redo(), "Reset bars and fonts has no redo step")
+        Settle()
+        assert(Look() == plain, "Redo of Reset bars and fonts kept " .. choice[1])
+    end
+    AllFrames(mode)
 end)
 Case("border-test-modes", function()
     -- A failed check is raised after the loop: every kind still runs, and puts its mode and the compiler back, before the run stops.
