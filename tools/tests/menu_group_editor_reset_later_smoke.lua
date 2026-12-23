@@ -157,7 +157,8 @@ s = Boot()
 s.mw.core.GF.InvalidateConfCache()
 s.mw.core.GF.EnsureDB()
 local SB, wrong = s.M.PreviewSelectionBar, {}
-for _, scope in ipairs({ "party", "raid" }) do
+for _, scope in ipairs({ "party", "raid", s.mw.core.Client.SupportsGroupKind("mythicraid") and "mythicraid" or nil }) do
+    s.db["gf_" .. scope].enabled = true -- Mythic Raid ships turned off, which greys its resets
     ui = Open(s, scope)
     Check(ui:SelectPart("Whole group"), scope .. ": the editor has no whole group")
     s.mw:RunTimers()

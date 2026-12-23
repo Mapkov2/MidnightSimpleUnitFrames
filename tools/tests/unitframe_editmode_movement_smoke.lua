@@ -1242,6 +1242,91 @@ do
         env.MovementScaledAnchor = false
         EM2.Undo.Clear()
     end
+    -- The raid sizes share one Anchor, one Attach to and one screen height. A size with its own place stays where the player put it when
+    -- the place of the other sizes is reset, and that one goes where the reset puts it without such a size: to a fresh profile's place.
+    local function CheckReset(label, kind, block, tier, ShowCount)
+        local groupConf, saved = GF.GetConf(kind), {}
+        for key, value in pairs(groupConf) do saved[key] = value end
+        groupConf.layoutTiersEnabled, groupConf.frameScaleMode = true, "auto"
+        for _, other in ipairs({ "tier10", "tier20", "tier25", "tier40" }) do groupConf[other .. "Position"] = false end
+        local anchor = env.CreateFrame("Frame", "MovementResetAnchor", ui)
+        env.MovementResetAnchor = anchor
+        NativeGeometry(anchor)
+        anchor:SetSize(100, 40)
+        anchor:SetScale(0.8)
+        anchor:SetPoint("CENTER", ui, "BOTTOMLEFT", 900 / 0.8, 300 / 0.8)
+        local function Reset()
+            Public("MSUF_GF_EM2_ResetPosition")(kind) -- the toolbar's Reset and the popup's Reset position
+            world.widgets:RunTimers()
+        end
+        local function Place()
+            local x, y = CenterUI(block)
+            return ("%.0f, %.0f"):format(x, y), x, y
+        end
+        Reset()
+        local freshText, freshX, freshY = Place()
+        groupConf[tier .. "Position"], groupConf.screenPositionMode = true, "relativeHeight"
+        for _, case in ipairs({ { "TOPLEFT" }, { "LEFT", olderScreen = true }, { "BOTTOMRIGHT", "MovementResetAnchor" },
+            { "TOPRIGHT", "MovementResetAnchor", hidden = true } }) do
+            local where = ("%s, Anchor %s, Attach to %s%s: "):format(label, case[1], case[2] and "a frame" or "Screen",
+                case.hidden and " that is hidden" or "")
+            local height = case[2] and 1200 or ui:GetHeight()
+            groupConf.anchorPoint, groupConf.point, groupConf.anchorToFrame, groupConf.relativePoint = case[1], case[1], case[2], nil
+            groupConf.offsetX, groupConf.offsetY, groupConf.screenPositionHeight = 37, 41, height
+            groupConf[tier .. "X"], groupConf[tier .. "Y"] = 14, 4
+            anchor:SetShown(not case.hidden)
+            local own
+            if ShowCount then
+                ShowCount(10)
+                own = Place()
+                ShowCount(40)
+            end
+            -- A raid that was not on screen since the UI scale changed still carries the numbers of the other screen height.
+            if case.olderScreen then
+                groupConf.screenPositionHeight, groupConf[tier .. "X"], groupConf[tier .. "Y"] = height * 2, 28, 8
+            end
+            Reset()
+            local text, x, y = Place()
+            Check(math.abs(x - freshX) <= 1 and math.abs(y - freshY) <= 1, where .. "the reset block stands at " .. text
+                .. ", a fresh profile has it at " .. freshText)
+            Check(GF.GetAnchorPoint(groupConf) == case[1] and groupConf.anchorToFrame == case[2] and groupConf.screenPositionHeight == height
+                and groupConf[tier .. "X"] == 14 and groupConf[tier .. "Y"] == 4,
+                where .. "the reset changed what the own place of another raid size counts from")
+            if ShowCount then
+                ShowCount(10)
+                local after = Place()
+                Check(after == own, where .. "the 10 player layout with its own place jumped from " .. own .. " to " .. after)
+                ShowCount(40)
+            end
+        end
+        env.MovementResetAnchor = false
+        for key in pairs(groupConf) do if saved[key] == nil then groupConf[key] = nil end end
+        for key, value in pairs(saved) do groupConf[key] = value end
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+        EM2.Undo.Clear()
+    end
+    CheckReset("raid preview", "raid", logical, "tier10", function(count)
+        popup.previewSlider:GetScript("OnValueChanged")(popup.previewSlider, count)
+        local scheduler = core.Require("MSUF_Scheduler", "movement").frame
+        for _ = 1, 128 do
+            local update = scheduler:GetScript("OnUpdate")
+            if not update then break end
+            update(scheduler, 0.016)
+        end
+        world.widgets:RunTimers()
+    end)
+    if core.Client.SupportsGroupKind("mythicraid") then
+        local mythic = GF.GetConf("mythicraid")
+        local enabled = mythic.enabled
+        mythic.enabled = true
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+        local block = assert(EM2.Registry.Get("gf_mythicraid").getFrame()._msufGFLogicalAnchor, "mythic raid preview anchor missing")
+        NativeGeometry(block)
+        CheckReset("mythic raid preview", "mythicraid", block, "tier10")
+        mythic.enabled = enabled
+    end
     inRaid = true
     GF.InvalidateLayoutRoster()
     assert(GF.SetupHeader("raid", "raid"), "live raid header missing")
@@ -1254,6 +1339,7 @@ do
     popup.Sync()
     Check(popup.previewSlider:GetValue() == 40 and popup.previewSlider:GetAlpha() < 1, "live raid accepted a dummy count")
     CheckRaidSteps("live raid", live)
+    CheckReset("live raid", "raid", live, "tier40")
     -- The screen clamp of a live group anchor measures a scaled parent in UIParent units.
     do
         local clamp = Public("MSUF_UF_ClampAnchorOffsetOnScreen")

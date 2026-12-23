@@ -60,7 +60,8 @@ for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
         local place = shippedProfile["gf_" .. kind]
         core.GF.EnsureStableGridPosition(kind, nil, place)
         core.UF.Config.AdaptScreenPosition(place, "UIParent")
-        FRESH_GROUP[#FRESH_GROUP + 1] = { kind = kind, x = place.offsetX, y = place.offsetY, height = place.screenPositionHeight }
+        FRESH_GROUP[#FRESH_GROUP + 1] = { kind = kind, x = place.offsetX, y = place.offsetY, height = place.screenPositionHeight,
+            anchor = core.GF.GetAnchorPoint(place), attach = place.anchorToFrame }
     end
 end
 
@@ -571,9 +572,17 @@ end
 for _, fresh in ipairs(FRESH_GROUP) do
     local kind = fresh.kind
     local key, conf = "gf_" .. kind, core.GF.GetConf(kind)
-    -- A group that hung on another frame meanwhile still carries the height of an older screen.
-    local function Move() conf.offsetX, conf.offsetY, conf.screenPositionHeight = 37, 41, fresh.height and 1000 end
+    -- Attached to the player frame and moved there, with another Anchor and an older profile's second anchor point. A group that hung
+    -- on another frame still carries the height of an older screen.
+    local function Move()
+        conf.offsetX, conf.offsetY, conf.screenPositionHeight = 37, 41, fresh.height and 1000
+        conf.anchorToFrame, conf.anchorPoint, conf.point, conf.relativePoint = "MSUF_player", "BOTTOMRIGHT", "BOTTOMRIGHT", "TOP"
+    end
     local function CheckPlace(way)
+        local anchor = core.GF.GetAnchorPoint(conf)
+        Check(anchor == fresh.anchor and conf.relativePoint == nil and conf.anchorToFrame == fresh.attach,
+            ("%s: the %s reset left Anchor %s (second point %s) and Attach to %s, but a fresh profile's offsets count from %s of %s"):format(kind,
+            way, anchor, tostring(conf.relativePoint), tostring(conf.anchorToFrame or "Screen"), fresh.anchor, fresh.attach or "Screen"))
         Check(math.abs(conf.offsetX - fresh.x) < 0.01 and math.abs(conf.offsetY - fresh.y) < 0.01
             and conf.screenPositionHeight == fresh.height, ("%s: the %s reset stored %s, %s, a fresh profile has %s, %s"):format(kind, way,
             tostring(conf.offsetX), tostring(conf.offsetY), tostring(fresh.x), tostring(fresh.y)))
