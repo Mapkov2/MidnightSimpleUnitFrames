@@ -659,8 +659,15 @@ local function ApplyAfterPageReset(pageKey, info)
     FinishPageResetApply(pageKey, info)
 end
 local function ResetProfilePage()
-    -- A refused reset (variant recording, failed checkpoint) changed nothing: keep the history, claim nothing.
-    if MSUF.Require("MSUF_ResetProfile", FILE)(ActiveProfileName()) == false then return false end
+    -- A refused reset (variant recording, failed checkpoint) changed nothing. Keep
+    -- the history and tell the user why the confirmation did not take effect.
+    local reset, why = MSUF.Require("MSUF_ResetProfile", FILE)(ActiveProfileName())
+    if reset == false then
+        local message = why or "Reset unavailable"
+        if M.ShowStatusFeedback then M.ShowStatusFeedback(message, "danger", 1.8)
+        else MSUF.Chat("error", message) end
+        return false
+    end
     M.ClearHistory()
     ApplyAfterPageReset("profiles", PAGE_RESET_INFO.profiles)
     MSUF.Require("MSUF_ShowReloadRecommendedPopup", FILE)("The profile reset")

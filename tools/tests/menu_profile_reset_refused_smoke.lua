@@ -6,8 +6,8 @@ local mw = MenuWorld.Open(root, flavor, { beforeCore = MenuWorld.InstallNativeUn
 local M, core = mw.M, mw.core
 assert(M.Open("home"))
 mw:RunTimers()
-local cleared, prompts = 0, 0
-local clear, show = M.ClearHistory, M.ShowPrompt
+local cleared, prompts, refusalMessage = 0, 0, nil
+local clear, show, feedback = M.ClearHistory, M.ShowPrompt, M.ShowStatusFeedback
 M.ClearHistory = function(...)
     cleared = cleared + 1
     return clear(...)
@@ -16,13 +16,20 @@ M.ShowPrompt = function(...)
     prompts = prompts + 1
     return show(...)
 end
+M.ShowStatusFeedback = function(message, ...)
+    refusalMessage = message
+    return feedback(message, ...)
+end
 local Variants = assert(core.ProfileVariants, "no profile variants")
 local canMutate = Variants.CanMutateProfile
 Variants.CanMutateProfile = function() return false end
 assert(M.ResetPageToDefaults("profiles") == false, flavor .. ": a refused profile reset reported success")
 assert(cleared == 0, flavor .. ": a refused profile reset cleared the undo history")
 assert(prompts == 0, flavor .. ": a refused profile reset showed the reload prompt")
+assert(refusalMessage == "finish editing the variant first",
+    flavor .. ": a refused profile reset gave no reason in the menu status line")
 Variants.CanMutateProfile = canMutate
+M.ShowStatusFeedback = feedback
 
 -- The same for both delete dialogs; a deletion that ran still clears the history.
 local P = core.PublicGlobals
