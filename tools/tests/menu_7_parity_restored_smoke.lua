@@ -145,6 +145,9 @@ if client ~= "Vanilla" then
         "the Enable Focus button of Focus Target is not shown")
     Click(button)
     assert(db.focus.enabled == true and db.focustarget.enabled == true, "Enable did not turn Focus and Focus Target on")
+    assert(mw.M.Undo(), "Enable Focus did not create an undo step")
+    assert(db.focus.enabled == false and db.focustarget.enabled == false,
+        "one Undo did not restore both Focus and Focus Target")
     local function Listed(focus, focusTarget)
         db.focus.enabled, db.focustarget.enabled = focus, focusTarget
         local tab = Editor("focustarget")

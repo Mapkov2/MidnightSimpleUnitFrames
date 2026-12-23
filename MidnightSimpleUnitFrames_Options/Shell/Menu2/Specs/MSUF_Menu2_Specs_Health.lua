@@ -69,10 +69,17 @@ Specs.AddRow("unit.basics.enable_now", function(env)
         end,
         enabled = function() return true end,
         action = function()
-            if unit == "focustarget" and not UP.ReadBool("focus", "enabled", true) then
-                UP.SetBool("focus", "enabled", true, "MSUF2_FOCUSTARGET_PARENT_ENABLED", { preview = true })
+            local function EnableFrame()
+                if unit == "focustarget" and not UP.ReadBool("focus", "enabled", true) then
+                    UP.SetBool("focus", "enabled", true, "MSUF2_FOCUSTARGET_PARENT_ENABLED", { preview = true })
+                end
+                UP.SetBool(unit, "enabled", true, "MSUF2_FRAME_ENABLED", { preview = true })
             end
-            UP.SetBool(unit, "enabled", true, "MSUF2_FRAME_ENABLED", { preview = true })
+            if unit == "focustarget" then
+                M.RunWithHistory(M.Tr("Enable Focus"), "uf_focustarget:enable_focus", EnableFrame)
+            else
+                EnableFrame()
+            end
             M.RequestOrRefresh(ctx, "frame-basics-enable-now")
         end }
 end)
@@ -1191,6 +1198,9 @@ Specs.AddRow("menu2.opt.bars.global.scope.override.enabled", function(env)
                     preview = true, applyAll = false, bars = true,
                     barOutline = unit, dispelPurgeBorder = unit, barsScope = key,
                 })
+                if unit then
+                    M.RequestUnitDomains(key, "MSUF2_BARS_OVERRIDE", { applyUnit = true, preview = true })
+                end
             end
             if ui then ui.matchesDirty = true end
             M.RequestRefresh(ctx, "bars-scope-override")
