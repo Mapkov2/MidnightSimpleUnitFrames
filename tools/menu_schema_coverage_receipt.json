@@ -1,44 +1,44 @@
 {
   "clients": {
     "Forever": {
-      "declarations": 2656,
-      "initialDeclarations": 2538,
+      "declarations": 2655,
+      "initialDeclarations": 2537,
       "profileControls": 1930,
       "proven": 1930
     },
     "Mainline": {
-      "declarations": 2765,
-      "initialDeclarations": 2651,
+      "declarations": 2764,
+      "initialDeclarations": 2650,
       "profileControls": 2060,
       "proven": 2060
     },
     "Mists": {
-      "declarations": 2733,
-      "initialDeclarations": 2620,
+      "declarations": 2732,
+      "initialDeclarations": 2619,
       "profileControls": 2028,
       "proven": 2028
     },
     "TBC": {
-      "declarations": 2572,
-      "initialDeclarations": 2455,
+      "declarations": 2571,
+      "initialDeclarations": 2454,
       "profileControls": 1859,
       "proven": 1859
     },
     "Vanilla": {
-      "declarations": 2118,
-      "initialDeclarations": 2001,
+      "declarations": 2117,
+      "initialDeclarations": 2000,
       "profileControls": 1414,
       "proven": 1414
     }
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "47c31ac3ac0f6a054ee37a815604f939d8b03c618e54b3b15144e35a03c94f86",
+  "projectionSha256": "babc1da123a9362c2abefbb66e83662a459d604fbc41b008e30d6f66bc44211f",
   "projectionVersion": 2,
-  "sourceSha256": "9A4C6CF56F1A8628BC884AF48E0CADFCAECF5F770894D3DDA8DDD5548161CE65",
+  "sourceSha256": "7681BD4CD4391A65700F5689160E30C3C942AEA65A900B4BDD5A6EAAA9E969C4",
   "totals": {
-    "declarations": 12844,
-    "initialDeclarations": 12265,
+    "declarations": 12839,
+    "initialDeclarations": 12260,
     "profileControls": 9291,
     "proven": 9291
   },

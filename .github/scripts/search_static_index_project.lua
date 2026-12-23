@@ -856,6 +856,10 @@ local function Collect(M, Catalog, buildFailures)
     io.stderr:write(string.format("search static index: %d workspace views built from current menu controls\n", views))
 
     for _, record in ipairs(nativeEditorRecords or {}) do
+        -- A class absent on this client has no native drag row. Use the same
+        -- class names as the page builder for the editor-only entries too.
+        local token = record.controlId:match("^menu2%.gf_layout%.group%.sorting%.class_priority%.row%.(%a+)$")
+        if token then record.label = assert(LOCALIZED_CLASS_NAMES_MALE[token:upper()], token) end
         local current = built[BuiltKey(record)]
         if current then
             if record.settingKey == "general.anchorToCooldown" and record.fromEditor then current.nativeAnchor = true end

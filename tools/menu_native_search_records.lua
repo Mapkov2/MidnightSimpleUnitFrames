@@ -73,6 +73,13 @@ return function(flavor)
                 local decl = specs.Resolve(build, { ctx = { key = s.page, refreshers = {} }, setting = s,
                     unit = specs.UnitOf(s, specScope), scope = specScope, width = 300 })
                 local desc = decl and decl.row
+                -- The historical arrow pad supplied search terms as its caption.
+                -- Display the segment's actual title and keep those terms searchable.
+                if desc and desc[2] == "portraitBlizzardDirection" then
+                    row.editorAliases = row.editorAliases or {}
+                    row.editorAliases[row.label] = true
+                    row.label = desc[4][1]
+                end
                 -- These two outline lists are built only when the user expands the dropdown.
                 -- Capture the built-in choices from the real declaration without opening it at login.
                 if s.control == "menu2.opt.bars.global.outline.texture"

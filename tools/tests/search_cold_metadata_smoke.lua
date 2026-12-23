@@ -36,6 +36,20 @@ for _, case in ipairs(cases) do
 end
 -- The status anchor dropdown's choices contain BOTTOMRIGHT, unlike its label/path.
 local records = M.Search.StaticIndex.GetRecords()
+-- The generated index stores expanded English labels. A cold result must match
+-- the live control, including the translated argument and its word order.
+local expanded = {
+    [M.Tr("Blizzard frame direction")] = true,
+    [M.Tr("Evoker")] = true,
+    [M.Format("Open %s settings", M.Tr("AFK Text"))] = true,
+    [M.Format("Search for %s", M.Tr("Minimap"))] = true,
+    [M.Tr("Center") .. " - " .. M.Tr("HP value") .. " / % / " .. M.Tr("None")] = true,
+}
+for _, row in ipairs(records) do
+    assert(not row.label:find("<client_world stub>", 1, true), "test placeholder in search index")
+    expanded[row.label] = nil
+end
+for label in pairs(expanded) do error("missing localized search label: " .. label) end
 local choice
 for _, row in ipairs(records) do
     local key = row.exactTarget and row.exactTarget.settingKey or ""
