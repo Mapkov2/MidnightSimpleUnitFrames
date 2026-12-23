@@ -1425,6 +1425,48 @@ Case("party_cooldown_release", function()
     assert(db.auras3.customContainers.perUnit.target == nil, "Undo left newly created target custom containers")
 end)
 
+-- A separate edit releases a frame that the first brought to the shared value.
+-- Returning to the original majority restores projected slots and takes newly following frames along.
+Case("indicator_baseline", function()
+    local function Check(id, baseline, via)
+        local row = Row(id)
+        local access = Access(row)
+        local key = row.alias or id
+        local initial = row.initial
+        assert(baseline ~= initial)
+        local paths = {}
+        M.FrameDefaults.Slots(row, function(_, path) paths[#paths + 1] = path end)
+        db.general.frameDefaults = nil
+        for _, path in ipairs(paths) do Put(path, baseline) end
+        db.gf_raid[key] = initial
+        Announce()
+        M.ClearHistory()
+        assert(access.get() == baseline and Own.Owns(row, "gf_raid." .. key))
+        if via then
+            access.write(via)
+            assert(db.general.frameDefaults[id] == via and db.gf_raid[key] == initial)
+        end
+        access.write(initial)
+        assert(db.general.frameDefaults and db.general.frameDefaults[id] == initial and access.get() == initial,
+            "the initial value released a different majority")
+        assert(not Own.Owns(row, "gf_raid." .. key))
+        access.write(baseline)
+        assert(not db.general.frameDefaults or db.general.frameDefaults[id] == nil, "shared value not released")
+        local function Restored()
+            M.FrameDefaults.Slots(row, function(_, path, value)
+                assert(value == baseline, path .. " did not follow the restored majority")
+            end)
+        end
+        Restored()
+        assert(M.Undo() and db.general.frameDefaults[id] == initial)
+        assert(M.Redo())
+        Restored()
+    end
+    Check("leaderIconLayer", 4)
+    Check("leaderIconLayer", 2, 6)
+    Check("showLeaderIcon", false)
+end)
+
 local ran = 0
 for _, name in ipairs(order) do
     if not only or only == name then

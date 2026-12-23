@@ -106,11 +106,10 @@ local function Portrait(edit, scope, conf)
     end
 end
 
-local function IndicatorValue(edit, conf, key, factory)
+local function IndicatorValue(edit, conf, key)
     if not edit.project then return edit.value end
-    local value = edit.value
-    if edit.reset then value = factory end
-    return M.ControlSchema.ProjectedValue(conf, key, not edit.reset, value, not edit.first)
+    -- Restore projected slots. A frame that only just joined the shared value has no projection and follows this edit.
+    return M.ControlSchema.ProjectedValue(conf, key, not edit.reset, edit.value, not edit.first)
 end
 -- What a frame shows in a slot that is not saved, read as its page reads it: a text slot takes its frame's text size, a unit frame's
 -- name size the shared one, its indicators the older or shared key, then their own default. A write compares the saved value.
@@ -136,8 +135,7 @@ local function GroupChange(edit, field, scope)
         and conf.roleIconShowDPS == false then current = false end
     -- An unsaved group slot shows the group frames' own default (GF.EnsureDB fills it in), not the factory profile's.
     if not Change(edit, "gf_" .. scope .. "." .. key, current, MSUF.GF.GetDefault(scope, key), field.groupFallback) then return end
-    local factory = edit.factory["gf_" .. scope]
-    local value = IndicatorValue(edit, conf, key, factory and factory[key])
+    local value = IndicatorValue(edit, conf, key)
     if key == "showPower" then MSUF.GF.SetPowerTextEnabled(scope, value)
     elseif key == "roleIcon" then M.GroupPage.SetRoleIcon(conf, value)
     else conf[key] = value end
@@ -150,11 +148,11 @@ local function FrameChange(edit, field)
         edit.scope = scope
         local spec = field.indicator and M.UnitPage.FindStatusSpec(scope, field.indicator)
         if not field.indicator or spec and spec.value == field.indicator then
-            local conf, factory = edit.db[scope], edit.factory[scope]
+            local conf = edit.db[scope]
             if conf and key == "portraitMode" then Portrait(edit, scope, conf)
             elseif conf and Change(edit, scope .. "." .. key, Shown(edit, field, scope, key, conf[key], spec), FACTORY) then
                 if spec then
-                    local value = IndicatorValue(edit, conf, key, factory and factory[key])
+                    local value = IndicatorValue(edit, conf, key)
                     M.SetUnitValue(scope, key, value, "MSUF2_STATUS_INDICATOR", { preview = true, text = true })
                     M.UnitPage.RefreshStatusRuntime(scope, spec, true)
                 elseif field.part == "Portrait" then
@@ -330,24 +328,21 @@ local function Project(field, value, force, only, inspect, frame)
     local edit = { value = value, inspect = inspect, db = db, force = force, only = only, frame = frame, initial = field.initial,
         first = not general.frameDefaults or general.frameDefaults[field.id] == nil }
     if not force and not inspect then edit.own = M.FrameDefaultsOwn.Prepare(field) end
-    -- Only a previously absent shared key can release its recipients back to their own defaults: set back to its initial
-    -- value or to the value it showed then (what most frames used).
+    -- An unsaved indicator follows the value shown by most frames. Only returning to that value releases the edit.
     local defaults = general.frameDefaults or {}
     edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
     local shown = edit.project and edit.first and M.FrameDefaultsOwn.Value(field)
-    local initialReleases = field.nameSizeHeir ~= true
-    edit.project = edit.project and not (edit.first and (value == shown or initialReleases and value == field.initial))
+    edit.project = edit.project and not (edit.first and value == shown)
     if edit.project then
         local list = baselines[defaults] or {}
         baselines[defaults] = list
         if edit.first then list[field.id] = shown end
-        edit.reset = (value == list[field.id] or initialReleases and value == field.initial)
+        edit.reset = value == list[field.id]
             and M.ControlSchema.OriginalValue(defaults, field.id) == nil
         M.ControlSchema.ProjectedValue(defaults, field.id, not edit.reset, value, not edit.first)
     elseif not inspect then
         M.ControlSchema.ForgetProjection(defaults, field.id)
     end
-    edit.factory = edit.reset and M.UnitSectionsShared.FactoryProfile() or EMPTY
     if auraKeys[field.id] then Auras(edit, field)
     elseif castKeys[field.id] then Castbars(edit, field)
     else Frames(edit, field) end
@@ -449,7 +444,6 @@ local function Icons(icons, text)
             field.status = title
             if unit and title then
                 local nameSize = title == "Size" and (isText or unit.inlineName) and fields.nameFontSize
-                if nameSize then field.nameSizeHeir = true end
                 Inherits(field, nameSize)
                 Inherits(field, fields[unit["legacy" .. title]])
             end
