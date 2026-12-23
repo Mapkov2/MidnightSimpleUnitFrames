@@ -22,7 +22,8 @@ local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
 local OWN = {
     player = { castbarPlayerOffsetX = 77, castbarPlayerOffsetY = -240, castbarPlayerBarWidth = 420, castbarPlayerBarHeight = 30,
         castbarPlayerDetached = true, castbarPlayerIconZoom = 80, castbarPlayerMatchWidth = "utility", castbarPlayerShowTargetName = true,
-        castbarPlayerTargetNameFontSize = 22, showGCDBar = true, gcdBarDetached = true, gcdBarX = 12, gcdBarWidth = 333 },
+        castbarPlayerTargetNameFontSize = 22, showGCDBar = true, gcdBarDetached = true, gcdBarX = 12, gcdBarWidth = 333,
+        gcdBarColorEnabled = true, gcdBarColor = { .91, .12, .34 } },
     target = { castbarTargetOffsetY = 60, castbarTargetBarWidth = 350, enableTargetCastbar = false, castbarTargetBackend = "HIDE" },
     focus = { castbarFocusBarWidth = 300, enableFocusKickIcon = true, focusKickIconOffsetX = 55 },
     boss = { bossCastbarOffsetX = -40, bossCastbarWidth = 260 },
@@ -49,6 +50,24 @@ mw:RunTimers()
 for unit, keys in pairs(OWN) do Check(keys, false, "All frames reset took the castbar of " .. unit) end
 Check(SHARED, true, "All frames reset left a shared setting")
 assert(mw.env.MSUF_DB.auras3.shared.animateNewIcons == false, "All frames reset left the new icon animation")
+
+do
+    local db = mw.env.MSUF_DB
+    M.GlobalBarsParts.ApplySlantedPreset(M.cache.frame_defaults.editorUI.ctx)
+    assert(db.player.frameBarShape == "SLANTED" and db.gf_party.frameBarShape == "SLANTED",
+        "the real Slanted bars preset did not mark unit and group frames")
+    db.bars.slantedBarStrength = 0.63
+    assert(M.ResetPageToDefaults("frame_defaults"), "All frames reset failed after slanting bars")
+    mw:RunTimers()
+    local factoryProfile = core.MSUF_CreateFactoryDefaultProfile()
+    for _, scope in ipairs({ "player", "gf_party" }) do
+        local expected = factoryProfile[scope] and factoryProfile[scope].frameBarShape
+        assert(db[scope].frameBarShape == expected,
+            "All frames reset left the " .. scope .. " SLANTED override")
+    end
+    assert(db.bars.slantedBarStrength == factoryProfile.bars.slantedBarStrength,
+        "All frames reset left the slanted bar strength")
+end
 
 for unit in pairs(OWN) do
     Seed()

@@ -105,7 +105,7 @@ local BARS_TABLE_KEYS = KSW [[
     barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
     smoothPowerBar chunkedPowerBar realtimePowerText roundedFramesEnabled
     roundedUnitFrames
-    roundedGroupFrames roundedPowerBars roundedCastbars roundedClassResources roundedMouseover roundedCornerStrength powerBarTexture
+    roundedGroupFrames roundedPowerBars roundedCastbars roundedClassResources roundedMouseover roundedCornerStrength slantedBarStrength powerBarTexture
     powerBarBgTexture slantedBarsEnabled slantedBarDirection slantedUnitFrames slantedGroupFrames slantedPowerBars slantedMouseover
     slantedCastbars slantedClassResources
 ]]
@@ -153,6 +153,7 @@ for key in pairs(CASTBAR_GENERAL_KEYS) do
     if key:find("GCDBar", 1, true) or StartsWith(key, "gcdBar") then UNIT_CASTBAR_OWNER[key] = "player"
     elseif key:find("ocusKick", 1, true) then UNIT_CASTBAR_OWNER[key] = "focus" end
 end
+UNIT_CASTBAR_OWNER.gcdBarColorEnabled, UNIT_CASTBAR_OWNER.gcdBarColor = "player", "player"
 -- Edit Mode's own preview switches, not settings of the frame.
 local CASTBAR_VIEW_KEYS = KSW "castbarPlayerPreviewEnabled bossCastbarTestMode arenaCastbarTestMode"
 local function CastbarOwner(key)
@@ -460,6 +461,9 @@ local function ResetFrameDefaultsPage(db, defaults)
             or CASTBAR_GENERAL_KEYS[key] == true or (IsCastbarKey(key) and not IsColorKey(key))
     end)
     ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
+    for _, scope in ipairs(UNIT_AND_GROUP_RESET_KEYS) do
+        ResetUnitFiltered(db, defaults, scope, function(key) return key == "frameBarShape" end)
+    end
     ResetKeySet(db, defaults, FONT_ROOT_KEYS)
     for _, kind in ipairs({ "buff", "debuff", "playerDefensives", "targetDots", "externals" }) do
         ResetAuraAppearancePage(db, defaults, { appearanceKind = kind })
