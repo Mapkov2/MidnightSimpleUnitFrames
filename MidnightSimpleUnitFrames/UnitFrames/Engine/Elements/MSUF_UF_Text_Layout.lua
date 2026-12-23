@@ -1590,4 +1590,7 @@ function Text.Apply(frame, spec)
   frame._msufTextColorRevision = spec and spec._msufTextColorRevision
   frame._msufTextFontAttemptEpoch = fontEpoch
   frame._msufTextFontEpoch = fontsReady and fontEpoch or nil
+  if frame.MSUFUnitKey == "player" and frame._msufHealthTextMirror then
+    frame._msufHealthTextMirror(frame)
+  end
 end

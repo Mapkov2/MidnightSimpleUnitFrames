@@ -196,6 +196,10 @@ function Auxiliary:PaintHP(fraction)
     local PHP = self.PHP
     PHP._hp, PHP._maxHP, PHP._textMaxHP = nil, nil, nil
     self.health.Update("FULL_REFRESH")
+    if self.db.bars.playerHPBarTextEnabled ~= false and self.db.bars.playerHPBarUsePlayerText ~= false
+        and self.health.CopyPlayerTextSlots then
+        self.health.CopyPlayerTextSlots(self.owner)
+    end
     return self.PHP.frame, self.PHP
 end
 function Auxiliary:PaintMana(fraction)

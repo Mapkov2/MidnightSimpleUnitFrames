@@ -453,11 +453,14 @@ end
 
 local function CopyCompactText(playerFrame)
     if not (PHP.center and playerFrame) then return false end
-    local text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextCenter)
+    local source = playerFrame.hpTextCenter
+    local text, r, g, b, a, secretColor = ReadTextSlot(source)
     if IsSecretValue(text) ~= true and text == "" then
-        text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextRight)
+        source = playerFrame.hpTextRight
+        text, r, g, b, a, secretColor = ReadTextSlot(source)
         if IsSecretValue(text) ~= true and text == "" then
-            text, r, g, b, a, secretColor = ReadTextSlot(playerFrame.hpTextLeft)
+            source = playerFrame.hpTextLeft
+            text, r, g, b, a, secretColor = ReadTextSlot(source)
         end
     end
     ApplyCopiedTextColor(PHP.center, r, g, b, a, secretColor)
@@ -822,6 +825,7 @@ local function ApplyLayout(playerFrame)
     end
     PHP._classShapeKey = classShapeKey
     local edgeStamp = tostring(outline) .. ":" .. shape .. ":" .. tostring(classShaped)
+        .. ":" .. tostring(PHP.frame.GetFrameLevel and PHP.frame:GetFrameLevel() or 0)
     if PHP._edgeStamp ~= edgeStamp then
         PHP._edgeStamp = edgeStamp
         HideLegacyEdge()
@@ -1201,6 +1205,7 @@ end
         Create = Ensure,
         Update = Update,
         ApplyFont = ApplyFont,
+        CopyPlayerTextSlots = CopyPlayerTextSlots,
         Hide = Hide,
     }
 end

@@ -75,6 +75,60 @@ local function Apply()
     h:RunDeferred()
     Drain()
 end
+do
+    local playerConfig = h.UF.Config.GetDB().player
+    local oldMode, oldSeparator, oldEnabled = playerConfig.hpTextMode, playerConfig.hpTextSeparator, playerConfig.showHP
+    player:Hide()
+    playerConfig.hpTextMode, playerConfig.hpTextSeparator = "CURMAX", " / "
+    h.UF.Config.Refresh()
+    assert(h.UF.Apply("player"))
+    h:RunTimers()
+    h:RunDeferred()
+    assert(Text(PHP.right):find(" / ", 1, true), "hidden Player text format change did not refresh the independent bar")
+    playerConfig.showHP = false
+    h.UF.Config.Refresh()
+    assert(h.UF.Apply("player"))
+    h:RunTimers()
+    h:RunDeferred()
+    assert(Text(PHP.right) == "", "turning off hidden Player health text left a stale independent bar label")
+    playerConfig.hpTextMode, playerConfig.hpTextSeparator, playerConfig.showHP = oldMode, oldSeparator, oldEnabled
+    h.UF.Config.Refresh()
+    player:Show()
+    assert(h.UF.Apply("player"))
+    h:RunTimers()
+    h:RunDeferred()
+end
+do
+    local owner = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+    owner.hpBar = h.env.CreateFrame("StatusBar", nil, owner)
+    owner.hpTextRight = owner:CreateFontString()
+    owner.hpTextRight:SetText("720000 - 72.0%")
+    owner.hpTextRight:SetTextColor(0.23, 0.41, 0.67, 1)
+    local auxiliary = h.core.CPBuilders.NewAuxiliarySurface(owner)
+    local sampleBars = {}
+    for key, value in pairs(bars) do sampleBars[key] = value end
+    sampleBars.playerHPBarEnabled, sampleBars.playerHPBarTextEnabled, sampleBars.playerHPBarUsePlayerText = true, true, true
+    auxiliary:Configure(owner, {}, sampleBars, h.UF.Config.GetDB().player, "PRIEST", 1, 0, 1, 0, "MANA", true)
+    auxiliary:PaintHP(.74)
+    assert(auxiliary.PHP.right:GetText() == "720000 - 72.0%",
+        "preview extra health text did not copy the Player health text format")
+    local r, g, b = auxiliary.PHP.right:GetTextColor()
+    assert(r == 0.23 and g == 0.41 and b == 0.67,
+        "preview extra health text did not copy the Player health text color")
+end
+do
+    local oldOutline, oldOffset = bars.playerHPBarOutline, bars.playerHPBarFrameLevelOffset
+    bars.playerHPBarOutline, bars.playerHPBarFrameLevelOffset = 2, 7
+    Apply()
+    assert(PHP.borderHost and PHP.borderHost:GetFrameLevel() == PHP.frame:GetFrameLevel() + 2,
+        "initial extra health outline level is incorrect")
+    bars.playerHPBarFrameLevelOffset = 12
+    Apply()
+    assert(PHP.borderHost:GetFrameLevel() == PHP.frame:GetFrameLevel() + 2,
+        "extra health outline did not follow its bar after a Layer change")
+    bars.playerHPBarOutline, bars.playerHPBarFrameLevelOffset = oldOutline, oldOffset
+    Apply()
+end
 local function Same(label, source, bar)
     source, bar = source or player.hpTextRight, bar or PHP.right
     local wanted, copy = Text(source), Text(bar)
