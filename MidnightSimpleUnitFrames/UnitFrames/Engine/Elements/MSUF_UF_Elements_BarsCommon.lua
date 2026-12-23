@@ -1958,6 +1958,11 @@ end
 local function GroupRezzClassColor(unit, state, event)
   local group = MSUF.GF
   if not group or state.rezzClassUnit ~= unit then return false end
+  if event == "MSUF_GF_REZZ_HEALTH" and state.rezzClassUntil == false and state.rezzBindingChanged == true
+    and state.isPlayerKnown and not state.isPlayer then
+    state.rezzClassUnit, state.rezzHealthPending = nil, nil
+    return false
+  end
   local revision = group.healthClassRosterRevision or 0
   if state.rezzClassRosterRevision ~= revision then
     state.rezzClassUntil = false

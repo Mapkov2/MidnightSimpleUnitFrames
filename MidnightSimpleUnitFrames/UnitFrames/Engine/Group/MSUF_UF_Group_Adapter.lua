@@ -683,6 +683,12 @@ local function SuspendUnitBinding(frame)
   if visual then
     visual.MSUFUnitKey = nil
     visual.unitKey = nil
+    local state = visual._msufUnitState
+    if state then
+      state.rezzClassUnit, state.rezzClassUntil, state.rezzHealthPending = nil, nil, nil
+      state.rezzClassRosterRevision, state.rezzBindingChanged = nil, nil
+      state.rezzMemberGUID, state.rezzMemberName, state.rezzMemberRealm = nil, nil, nil
+    end
     DiscardDeferredHeaderOnShow(visual)
     NotifyGroupRangeUnitIdentity(visual)
   end
@@ -862,6 +868,13 @@ local function RunChildUnitRebind(_, _, self, visual, rawUnit, oldUnit, kind)
 
   if not (visual and visual.MSUFSpec) then
     ApplyUnitFrame(self, kind or "party", rawUnit, "UNIT_CHANGED")
+    return
+  end
+
+  local currentKind = kind or visual._msufGFKind or "party"
+  local currentBase = GF.CompileSpec(currentKind)
+  if currentBase and appliedSerial[visual] ~= currentBase._msufGFCompileSerial then
+    ApplyUnitFrame(self, currentKind, rawUnit, "UNIT_CHANGED")
     return
   end
 

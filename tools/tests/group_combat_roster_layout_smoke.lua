@@ -833,4 +833,81 @@ OpenWorldInvite("solo")
 OpenWorldRaidReinvite()
 CombatJoinGloss(false)
 CombatJoinGloss(true)
+
+-- A parked member frame must consume a group style change when the secure
+-- header reuses it for a new raid member during combat.
+do
+  local h = World("none", true)
+  local gf, conf = h.GF, h.GF.GetConf("raid")
+  h:SetRaid(6)
+  gf.RefreshAll()
+  h:RunDeferred()
+  local parked = assert(gf.FrameForUnit("raid5"), "missing initial raid5 frame")
+  h:SetRaid(4)
+  h:Event("GROUP_ROSTER_UPDATE")
+  h:RunDeferred()
+  assert(not gf.FrameForUnit("raid5"), "raid5 was not parked after leaving")
+  conf.nameFontSize = 20
+  gf.InvalidateCompiledSpecs("raid")
+  gf.RefreshAll()
+  h:RunDeferred()
+  h:EnterCombat()
+  h:SetRaid(6)
+  h:Event("GROUP_ROSTER_UPDATE")
+  h:RunDeferred()
+  local rebound = assert(gf.FrameForUnit("raid5"), "the returning raid5 member has no frame")
+  assert(rebound == parked, "the secure header did not reuse the parked raid5 frame")
+  assert(rebound.MSUFSpec.nameFontSize == 20,
+    ("a frame reused in combat kept name size %s instead of the current 20"):format(tostring(rebound.MSUFSpec.nameFontSize)))
+  local _, liveNameSize = rebound.nameText:GetFont()
+  assert(liveNameSize == 20,
+    ("a frame reused in combat still draws a %s-pixel name instead of 20"):format(tostring(liveNameSize)))
+  h:LeaveCombat()
+  h:RunDeferred()
+end
+
+-- The group setting decides whether power text follows a detached power bar.
+do
+  local h = World("none", false)
+  local gf, conf = h.GF, h.GF.GetConf("party")
+  conf.powerBarEnabled, conf.powerBarDetached = true, true
+  conf.showHPText, conf.textLeft, conf.textCenter, conf.textRight = true, "CURRENT", "CURRENT", "CURRENT"
+  conf.detachedPowerBarTextOnBar, conf.powerShowDamager = false, true
+  conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRight = "CURRENT", "CURRENT", "CURRENT"
+  gf.SetPowerTextEnabled("party", true)
+  gf.InvalidateCompiledSpecs("party")
+  gf.RefreshAll()
+  h:RunDeferred()
+  local frame = assert(gf.FrameForUnit("party1"), "missing party frame for detached power text")
+  local function AnchoredTo(region, relative)
+    for _, point in ipairs(region.points or {}) do
+      if point[2] == relative or point.relativeTo == relative then return true end
+    end
+    return false
+  end
+  local function FirstRelative(region)
+    local point = region and region.points and region.points[1]
+    return point and (point[2] or point.relativeTo)
+  end
+  assert(frame.MSUFSpec.text.anchorToBars == true, "detached power changed the shared group bar-anchor mode")
+  for _, textName in ipairs({ "hpTextLeft", "hpTextCenter", "hpTextRight" }) do
+    assert(AnchoredTo(frame[textName], frame.hpBar), textName .. " moved away from the health bar")
+  end
+  local nameRelative = FirstRelative(frame.nameText)
+  assert(frame.targetPowerBar and frame.powerTextRight and not AnchoredTo(frame.powerTextRight, frame.targetPowerBar),
+    "disabled Text on detached bar still anchors power text to the detached bar: anchorToBars="
+      .. tostring(frame.MSUFSpec.text.anchorToBars))
+  assert(AnchoredTo(frame.powerTextLeft, frame.hpBar) and AnchoredTo(frame.powerTextCenter, frame.hpBar),
+    "disabled Text on detached bar moved left/center power text away from health bar")
+  assert(FirstRelative(frame.nameText) == nameRelative, "name anchor changed with detached power text")
+  conf.detachedPowerBarTextOnBar = true
+  gf.InvalidateCompiledSpecs("party")
+  gf.RefreshAll()
+  h:RunDeferred()
+  assert(AnchoredTo(frame.powerTextRight, frame.targetPowerBar),
+    "enabled Text on detached bar did not anchor power text to the detached bar")
+  assert(AnchoredTo(frame.powerTextLeft, frame.targetPowerBar) and AnchoredTo(frame.powerTextCenter, frame.targetPowerBar),
+    "enabled Text on detached bar did not move left/center power text with the detached bar")
+  assert(FirstRelative(frame.nameText) == nameRelative, "name anchor changed when detached power text was enabled")
+end
 print("combat roster layout " .. flavor .. ": ok")
