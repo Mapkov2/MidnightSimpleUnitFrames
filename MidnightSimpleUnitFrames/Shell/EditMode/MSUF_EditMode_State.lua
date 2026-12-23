@@ -79,7 +79,8 @@ end
 --- Legacy global sync (contract with 30+ external files)
 local function SyncLegacy()
     local previewActive = active and not externalPreviewSuspended
-    if previewActive then SetEditModeOn() else SetEditModeOff() end
+    local changed = (previewActive and SetEditModeOn or SetEditModeOff)()
+    if changed then MSUF.UF.RefreshEditModeAlpha() end
     PublishCompat("MSUF_CurrentEditUnitKey", unitKey)
     local st = MSUF.Optional("MSUF_EditState")
     if st then

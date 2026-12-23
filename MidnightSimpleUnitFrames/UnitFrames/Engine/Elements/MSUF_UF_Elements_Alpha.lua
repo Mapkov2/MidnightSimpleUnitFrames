@@ -644,6 +644,22 @@ function Alpha.Update(frame, event)
   ApplyAlpha(frame, cfg, force)
 end
 
+-- Edit Mode shows every frame without the out-of-combat fade and with a visible health fill
+-- (OocMul, ConfiguredHPAlpha). Its shell calls this when that starts or ends, also at the combat edge.
+function UF.RefreshEditModeAlpha()
+  local list = UF.frameList
+  for i = 1, #list do
+    if list[i]._msufAlphaRuntimeCfg then Alpha.Update(list[i]) end
+  end
+  for frame in pairs(MSUF.GF.frames) do
+    local poke = frame._msufUpdateGroupRangeConnection
+    if poke and frame._msufAlphaRuntimeCfg then
+      Alpha.Update(frame)
+      poke(frame, "MSUF_OOC")
+    end
+  end
+end
+
 function Alpha.Disable(frame)
   if not frame then
     return
