@@ -45,8 +45,24 @@ local function GradientRGB(prefix)
     return tonumber(GradientScopeGet(prefix .. "R", 0)) or 0,
         tonumber(GradientScopeGet(prefix .. "G", 0)) or 0, tonumber(GradientScopeGet(prefix .. "B", 0)) or 0
 end
+local function SharedGradientRGB(prefix)
+    local general = G()
+    return tonumber(general[prefix .. "R"]) or 0, tonumber(general[prefix .. "G"]) or 0,
+        tonumber(general[prefix .. "B"]) or 0
+end
 local function SetGradientRGB(prefix, r, g, bcol, reason)
     M.GlobalPage.WriteBarRGB(GradientScopeSet, prefix, r, g, bcol, 0, 0, 0)
+    ApplyScopedBarGradientColors(reason)
+end
+local function ResetGradientRGB(prefix, reason)
+    local scope = CurrentBarsScope()
+    if scope == "shared" then
+        SetGradientRGB(prefix, 0, 0, 0, reason)
+        return
+    end
+    for _, channel in ipairs({ "R", "G", "B" }) do
+        GradientScopeSet(prefix .. channel, nil, nil, nil, 0)
+    end
     ApplyScopedBarGradientColors(reason)
 end
 -- The two gradient colors and their reset: the Colors page and the unit editor bind these same definitions.
@@ -60,7 +76,12 @@ local GRADIENT_RESET = { label = "Reset gradient colors", path = "bar_gradient.r
 -- position places the swatch on the page; the editor's row has none.
 local function GradientColorRow(kind, position)
     local def = GRADIENT_COLORS[kind]
-    return { "color", kind, { 0, 0, 0 }, { def.label }, domain = "barGradients", position = position, path = def.path,
+    return { "color", kind, { 0, 0, 0, current = function()
+            if CurrentBarsScope() == "shared" then return 0, 0, 0 end
+            return SharedGradientRGB(def.prefix)
+        end,
+            reset = function() ResetGradientRGB(def.prefix, "MSUF2_RESET_" .. def.reason) end },
+        { def.label }, domain = "barGradients", position = position, path = def.path,
         get = function() return GradientRGB(def.prefix) end,
         customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
         set = function(r, g, bcol) SetGradientRGB(def.prefix, r, g, bcol, def.reason) end }
@@ -292,6 +313,11 @@ local function DarkToneUsed()
         local own = db[unit] and db[unit].healthColorMode
         if type(own) == "string" and own:lower() == "dark" then return true end
     end
+    for _, scope in ipairs(M.GroupSpecs.SCOPE_VALUES or {}) do
+        local group = db["gf_" .. scope.value]
+        local own = group and group.gfBarMode
+        if type(own) == "string" and own:lower() == "dark" then return true end
+    end
     return false
 end
 local DARK_TONE = { path = "appearance.dark_mode_tone", kind = "slider", label = "Dark mode bar color", range = { 0, 100, 1 },
@@ -337,10 +363,12 @@ local HEALTH_GRADIENT = { path = "appearance.gradient.enabled", kind = "toggle",
     customSetReason = COMPOSITE, get = GradientOn, set = SetHealthGradientSwitch,
     tip = "Colors health bars by remaining HP% (Low / Mid / High). Turning this on switches Bar mode to Gradient.",
     tipLabel = true }
-local GRADIENT_STRENGTH = GradientRow(KeyRow({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength (%)",
+local GRADIENT_STRENGTH = KeyRow({ path = "appearance.gradient.strength", kind = "slider", label = "Health strength (%)",
     range = { 0, 1, 0.05 }, percent = true, source = G, key = "gradientStrength", default = 0.45, apply = ApplyUnitframeColorWithReload,
     tip = "How dark the health bar shade gets at its strongest edge. 0% shows no shade, 100% uses the full shade color.",
-    tipLabel = true }))
+    tipLabel = true })
+GRADIENT_STRENGTH.enabled = function() return G().enableGradient == true end
+GRADIENT_STRENGTH.turnOn = { "Health gradient", function() return G().enableGradient == true end }
 local GRADIENT_STOPS_RESET = GradientRow({ path = "appearance.gradient.reset", label = "Reset gradient", domain = "unitColors",
     action = ResetHealthGradientStops })
 
@@ -349,11 +377,19 @@ local GRADIENT_STOPS_RESET = GradientRow({ path = "appearance.gradient.reset", l
 local function SavedPowerBgMatch() return G().powerBarBgMatchBarColor == true end
 local function PowerBgMatch() return ApiValue("GetPowerBarBackgroundMatchHP", SavedPowerBgMatch) end
 local function PowerBgOwn() return not PowerBgMatch() end
+local function PowerBgDefaultRGB()
+    return MSUF.PublicGlobals.MSUF_GetBarBackgroundTintRGBA()
+end
+local function ResetPowerBgOverride()
+    local g = G()
+    g.powerBarBgColorR, g.powerBarBgColorG, g.powerBarBgColorB, g.powerBarBgColorA = nil, nil, nil, nil
+    ApplyColors()
+end
 local BAR_OVERLAY_COLORS = ApiColorRows("unitColors", ApplyColors, {
     { "Absorb Bar Color", "GetAbsorbOverlayColor", "SetAbsorbOverlayColor", 1, 1, 1 },
     { "Heal-Absorb / Negative Heal", "GetHealAbsorbOverlayColor", "SetHealAbsorbOverlayColor", 0.7, 0, 0 },
     { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0 },
-    { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.5, 0 },
+    { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.55, 0 },
 })
 -- The absorb bar's opacity is absorbBarOpacity (unit editor, Absorbs); this row's alpha never reaches the runtime.
 BAR_OVERLAY_COLORS.SetAbsorbOverlayColor.opacityLocked = true
@@ -363,6 +399,8 @@ BAR_OVERLAY_COLORS.SetHealAbsorbOverlayColor.runtimePreview = "healAbsorb"
 BAR_OVERLAY_COLORS.SetAggroBorderColor.runtimePreview = "aggro"
 BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.enabled = PowerBgOwn
 BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.turnOff = { "Power background matches HP", PowerBgOwn }
+BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.default.current = PowerBgDefaultRGB
+BAR_OVERLAY_COLORS.SetPowerBarBackgroundColor.default.reset = ResetPowerBgOverride
 -- The match switch writes through the API when it answers, else the saved key and the colors apply.
 local function WritePowerBgMatch(record, key, value)
     if not ApiCall("SetPowerBarBackgroundMatchHP", value) then

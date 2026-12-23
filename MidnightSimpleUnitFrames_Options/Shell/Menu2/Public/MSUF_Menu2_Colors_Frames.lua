@@ -256,18 +256,21 @@ function Build.Appearance(ctx, b)
         if M.BlockCombatAction() then return end
         M.EditorPilot.RevealResult("opt_colors", { controlId = modeMeta.controlId, settingKey = modeMeta.settingKey, editorScope = "all frames" })
     end)
-    local gradientEditControls = { gradientStrength, gradientStopsLabel, gradientLow, gradientMid, gradientHigh, gradientReset }
+    local gradientStopControls = { gradientStopsLabel, gradientLow, gradientMid, gradientHigh, gradientReset }
     if M.AddTooltip then
         M.AddTooltip(gradientStrength, strength.label, strength.tip, { hook = true, labelHit = true })
     end
     refreshBarModeControls = function()
-        -- The rows' own gates, the same the editor runs; the stops share the strength's.
+        -- Shade strength follows its own switch; the stop colors follow the bar's gradient mode.
         local current = mode.get()
         SetControlEnabled(unifiedColor, Parts.UNIFIED_COLOR.enabled())
         SetControlEnabled(darkColor, dark.enabled())
         SetControlEnabled(healthGradient, switch.enabled())
         if healthGradient and healthGradient.SetChecked then healthGradient:SetChecked(switch.get() == true) end
-        SetControlsEnabled(gradientEditControls, strength.enabled())
+        W.SetControlDisabledReason(gradientStrength,
+            W.TurnOnReason("Health gradient", function() return G().enableGradient == true end))
+        SetControlEnabled(gradientStrength, strength.enabled())
+        SetControlsEnabled(gradientStopControls, stops[1].enabled())
         if modeRow and modeRow.SetValue then modeRow:SetValue(current) end
         local own = #M.FrameDefaultsOwn.Frames(Parts.BAR_MODE_SETTING)
         ownModes:SetShown(own > 0)

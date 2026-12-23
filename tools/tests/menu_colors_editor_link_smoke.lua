@@ -209,10 +209,11 @@ local function FrameDark()
     return false
 end
 local function Stops(mode) return mode == "gradient" and GradientSwitchOn() end
+local function StrengthOn() return Saved("general.enableGradient") == true end
 local GATED = {
     { "general.unifiedBar", function(mode) return mode == "unified" end },
     { "appearance.gradient.enabled", function() return true end },
-    { "appearance.gradient.strength", Stops }, { "general.healthGradientLow", Stops }, { "general.healthGradientMid", Stops },
+    { "appearance.gradient.strength", StrengthOn }, { "general.healthGradientLow", Stops }, { "general.healthGradientMid", Stops },
     { "general.healthGradientHigh", Stops }, { "appearance.gradient.reset", Stops, action = true },
     { "appearance.dark_mode_tone", function(mode) return mode == "dark" or FrameDark() end },
 }
@@ -255,6 +256,28 @@ for _, button in ipairs(modeRow.buttons) do
     PickOnPage(button._msuf2Value)
     modes = modes + 1
     GatesAgree(button._msuf2Value, "")
+    local strength = assert(gated[3], client .. ": missing health strength gate")
+    local general = M.AdvancedPage.DB().general
+    local savedStrength = general.enableGradient
+    for _, enabled in ipairs({ false, true }) do
+        general.enableGradient = enabled
+        for _, refresh in ipairs(M.cache.opt_colors.refreshers or {}) do refresh() end
+        assert(mw:Select("opt_home") ~= false, client .. ": home page did not open for strength gate refresh")
+        mw:RunTimers()
+        ShowPage()
+        M.ColorsSetPainterCategory("unit")
+        mw:RunTimers()
+        assert(PageEnabled(strength.page) == enabled, client .. ": Health strength gate did not follow shade in " .. button._msuf2Value)
+        assert(strength.access.enabled() == enabled,
+            client .. ": editor Health strength gate did not follow shade in " .. button._msuf2Value)
+    end
+    general.enableGradient = savedStrength
+    for _, refresh in ipairs(M.cache.opt_colors.refreshers or {}) do refresh() end
+    assert(mw:Select("opt_home") ~= false)
+    mw:RunTimers()
+    ShowPage()
+    M.ColorsSetPainterCategory("unit")
+    mw:RunTimers()
 end
 assert(modes >= 3 and flips > 0, client .. ": the bar mode gate was never met (" .. modes .. " modes)")
 -- A frame's own Dark Mode keeps the dark tone editable while the global mode is another: the page slider answers as the editor's
@@ -272,9 +295,8 @@ for _, item in ipairs(gated) do
 end
 GatesAgree("class", " with a frame's own Dark Mode")
 frameConf.healthColorMode = nil
--- In Gradient mode the Health Gradient switch holds the strength and the stops: off greys them on the page and in the editor
--- alike, on frees them on both.
-local STOPS = { "appearance.gradient.strength", "general.healthGradientLow", "general.healthGradientMid", "general.healthGradientHigh" }
+-- In Gradient mode the Health Gradient switch holds the stop colors. Strength has its independent shade-switch gate above.
+local STOPS = { "general.healthGradientLow", "general.healthGradientMid", "general.healthGradientHigh" }
 local stops = {}
 for _, path in ipairs(STOPS) do
     local _, _, access = EditorRow(path)
@@ -388,6 +410,15 @@ local function CheckGroupHealth(scope)
     group.body:SetSize(1250, 540)
     group.inspectorPanel:SetSize(380, 2400)
     group:Layout()
+    local fallback
+    for _, row in ipairs(group.partByKey.Health.settings) do
+        if row.savedKey == "gf_" .. scope .. ".healthColorMode" then fallback = row end
+    end
+    assert(fallback and group:Reveal(scope, "Health", fallback), scope .. ": could not reveal Health color fallback")
+    local fallbackWidget = assert(group.currentRows.widgets[fallback.key] or group.unitEditorWidgets[fallback.key],
+        scope .. ": missing Health color fallback widget")
+    assert(fallbackWidget._msuf2AppliedEnabled == false and not fallbackWidget:IsEnabled(),
+        scope .. ": ineffective Health color fallback remained editable")
     local color
     for _, row in ipairs(group.partByKey.Health.settings) do if row.label == "Health bar color" then color = row end end
     assert(group:Reveal(scope, "Health", assert(color)))
@@ -408,6 +439,7 @@ local function CheckGroupHealth(scope)
     for mode, field in pairs({ dark = "darkBarGray", unified = "unifiedBarB", gradient = "healthGradientLowB", class = "barMode" }) do
         db = M.EnsureDB()
         db.general.barMode, db.general.enableHealthGradient = mode, true
+        db["gf_" .. scope].gfBarMode = mode
         mw.core.UF.Config.RefreshSettingsCache()
         group = assert(M.GroupEditor.Open(scope, "Health"))
         group:RefreshSelection()
@@ -423,8 +455,43 @@ local function CheckGroupHealth(scope)
         local defaults = assert(M.cache.frame_defaults.editorUI)
         assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames" and defaults.inspectedSetting.savedKey == "general." .. field,
             scope .. ": missed shared " .. field)
-        assert(db["gf_" .. scope].gfBarMode == "unified", "navigation changed the local mode")
+        assert(db["gf_" .. scope].gfBarMode == mode, "navigation changed the local mode")
     end
+    db = M.EnsureDB()
+    db.general.barMode, db["gf_" .. scope].gfBarMode = "class", "DARK"
+    mw.core.UF.Config.RefreshSettingsCache()
+    group = assert(M.GroupEditor.Open(scope, "Health"))
+    group:RefreshSelection()
+    mw:RunTimers()
+    local route
+    for _, entry in ipairs(group.entries) do
+        if entry.custom and entry.custom.route then route = group.currentRows.widgets[entry.custom.key] end
+    end
+    assert(route and route:IsVisible() and route._msuf2Label:GetText() == "Dark tone in All frames ›",
+        scope .. ": local Dark Mode did not expose the shared dark tone route")
+    World.FireScript(route, "OnClick", "LeftButton")
+    mw:RunTimers()
+    local defaults = assert(M.cache.frame_defaults.editorUI)
+    assert(M.activeKey == "frame_defaults" and defaults.scope == "all frames"
+        and defaults.inspectedSetting.savedKey == "general.darkBarGray",
+        scope .. ": local Dark Mode route missed the shared dark tone setting")
+    assert(db["gf_" .. scope].gfBarMode == "DARK", "local-mode navigation changed the group mode")
+    db.general.barMode, db["gf_" .. scope].gfBarMode = "dark", "GLOBAL"
+    mw.core.UF.Config.RefreshSettingsCache()
+    group = assert(M.GroupEditor.Open(scope, "Health"))
+    group:RefreshSelection()
+    mw:RunTimers()
+    route = nil
+    for _, entry in ipairs(group.entries) do
+        if entry.custom and entry.custom.route then route = group.currentRows.widgets[entry.custom.key] end
+    end
+    assert(route and route:IsVisible() and route._msuf2Label:GetText() == "Dark tone in All frames ›",
+        scope .. ": GLOBAL mode did not follow and expose the shared dark tone route")
+    World.FireScript(route, "OnClick", "LeftButton")
+    mw:RunTimers()
+    defaults = assert(M.cache.frame_defaults.editorUI)
+    assert(M.activeKey == "frame_defaults" and defaults.inspectedSetting.savedKey == "general.darkBarGray",
+        scope .. ": GLOBAL route missed the shared dark tone setting")
 end
 for _, item in ipairs(M.GroupSpecs.SCOPE_VALUES) do CheckGroupHealth(item.value) end
 print("menu_colors_editor_link_smoke " .. client .. ": Health loss glow and Power background matches HP written on the page are read by the"

@@ -93,6 +93,7 @@ local function CheckBarLook(ui)
     local prefix = "menu2.opt.colors.advanced."
     local modeId, enabledId = prefix .. "appearance.bar.mode", prefix .. "appearance.gradient.enabled"
     local g, target = db.general, db.target
+    local previousShade = g.enableGradient
     local previous = { g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode }
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient = "dark", true, false, false
     target.healthColorMode = "UNIFIED"
@@ -169,10 +170,20 @@ local function CheckBarLook(ui)
         return widget:IsEnabled()
     end
     for _, stop in ipairs({ "low", "mid", "high" }) do assert(ColorEnabled("general.health.gradient." .. stop)) end
-    assert(Control("appearance.gradient.strength"):IsEnabled())
+    -- The HP color stops and the shading strength have independent switches.
+    local function Shade(on)
+        local button = Part("Bar gradients", "menu2.opt.bars.global.gradient.enable.gradient")
+        if (g.enableGradient == true) ~= on then Click(button) end
+        assert((g.enableGradient == true) == on, "the bar shading switch did not change")
+        assert(Control("appearance.gradient.strength"):IsEnabled() == on,
+            "the shading strength did not follow its bar switch")
+    end
+    Shade(false)
+    assert(ColorEnabled("general.health.gradient.low"), "shading disabled the HP color stops")
+    Shade(true)
     toggle = Control("appearance.gradient.enabled")
     Click(toggle)
-    assert(not Control("appearance.gradient.strength"):IsEnabled(), "disabled gradient left its strength editable")
+    assert(Control("appearance.gradient.strength"):IsEnabled(), "disabling HP colors disabled bar shading")
     assert(not ColorEnabled("general.health.gradient.low"))
     mode = Control("appearance.bar.mode")
     Choose("unified")
@@ -203,6 +214,7 @@ local function CheckBarLook(ui)
     end
     assert(db.player.powerChunkedFill and db.player.powerSmoothFill == false)
     db.player.powerSmoothFill, db.player.powerChunkedFill = previousSmooth, previousChunked
+    g.enableGradient = previousShade
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode = unpack(previous, 1, 5)
     -- Choices too wide for their row are offered in a dropdown field that writes through the same segment (EditorRows' FitSegment).
     -- Exercise both layouts with explicit narrow and wide rows.

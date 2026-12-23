@@ -25,9 +25,9 @@ local GROUP_COLOR_KINDS = { "party", "raid", "mythicraid" }
 local GROUP_BAR_MODES = (M.GroupSpecs and M.GroupSpecs.GF_BAR_MODES)
     or ValueTextPairs("GLOBAL=Same as All frames|CLASS=Class Color|dark=Dark Mode|unified=Unified Color|GRADIENT=Health Gradient|" ..
         "HEALTHCLASSIC=Green to red|CLASSRED=Class to red|CUSTOM=Custom Color")
+local GROUP_HEALTH_MODES = ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom|DARK=Dark Mode|UNIFIED=Unified Color"
 -- Shipped profiles use both spellings accepted by the runtime. Display a
 -- valid option without rewriting the profile when the editor opens.
-local GROUP_HEALTH_MODES = ValueTextPairs "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom|DARK=Dark Mode|UNIFIED=Unified Color"
 local BAR_MODE_ALIASES = { healthclassic = "HEALTHCLASSIC", classred = "CLASSRED",
     class = "CLASS", gradient = "GRADIENT", custom = "CUSTOM", DARK = "dark", UNIFIED = "unified" }
 local function GroupDBConf(dbKey)
@@ -357,11 +357,11 @@ local function GroupColorRows(ctx, cardW, refreshState)
                 companionWrites = Schema.Fields(GROUP_COLOR_DB_KEYS, { "barBgColorMode", "barBgColorOverride" }).recordPaths,
                 set = function(r, g, b) Background("custom", r, g, b) end },
             { "dropdown", "healthColorMode", "CLASS", { "Health color fallback", GROUP_HEALTH_MODES, min(360, cardW - 32) },
-                position = { 12, -164 }, path = "group_frame.health.fallback_mode", reason = "MSUF2_GROUP_HEALTH_FALLBACK",
+                position = { 12, -164 }, path = "group_frame.health.fallback_mode", reason = M.Tr("Group frames use the effective bar mode."),
                 get = function()
                     local mode = GroupRead("healthColorMode", "CLASS")
                     return type(mode) == "string" and string.upper(mode) or "CLASS"
-                end },
+                end, enabled = function() return false end },
         },
         state = {
             { "switch", "deadBgEnabled", false, { "Dead / Offline Background", 12, -10, min(320, cardW - 32) },

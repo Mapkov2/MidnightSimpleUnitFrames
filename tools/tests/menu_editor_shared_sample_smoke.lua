@@ -1060,8 +1060,25 @@ do
         test:RunTimers()
         editor:SelectPart("Health", true)
         test:RunTimers()
-        local field = assert(editor.unitEditorWidgets[group and "menu2.opt.bars.global.textures.foreground"
-            or "menu2.uf_target.unit.basics.health_texture"])
+        local function OpenControl(ed, scopeName, controlId)
+            local partKey, found
+            for key, part in pairs(ed.partByKey) do
+                for _, field in ipairs(part.settings) do
+                    if field.control == controlId or field.key == controlId or field.savedKey == controlId then
+                        partKey, found = key, field
+                        break
+                    end
+                end
+                if found then break end
+            end
+            assert(found, "missing setting " .. controlId)
+            assert(ed:Reveal(scopeName, partKey, found), "reveal failed for " .. controlId)
+            test:RunTimers()
+            return assert(ed.unitEditorWidgets[found.key], "missing widget " .. found.key)
+        end
+        local field = OpenControl(editor, editor.scope, group and "menu2.opt.bars.global.textures.foreground"
+            or "menu2.uf_target.unit.basics.health_texture")
+        assert(field:IsVisible() and editor.homeKey == "Health bar", "wrong texture home")
         local box = group and editor.groupBox or editor.unitBox
         local function Sample()
             return group and box._scene:Group("party"):Frames()[1] or box._unitScene:Frame()
@@ -1119,22 +1136,6 @@ do
             menu.Widgets.CloseDropdown(true)
             test:RunTimers()
             assert(value == read(Sample()) and before == H.Literal(section), "close failed for " .. id)
-        end
-        local function OpenControl(ed, scopeName, controlId)
-            local partKey, found
-            for key, part in pairs(ed.partByKey) do
-                for _, field in ipairs(part.settings) do
-                    if field.control == controlId or field.key == controlId or field.savedKey == controlId then
-                        partKey, found = key, field
-                        break
-                    end
-                end
-                if found then break end
-            end
-            assert(found, "missing setting " .. controlId)
-            assert(ed:Reveal(scopeName, partKey, found), "reveal failed for " .. controlId)
-            test:RunTimers()
-            return assert(ed.unitEditorWidgets[found.key], "missing widget " .. found.key)
         end
         local function FindOption(owner, wantValue)
             for _, row in ipairs(test.world.widgets.frames) do

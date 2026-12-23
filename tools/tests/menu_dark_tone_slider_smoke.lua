@@ -77,6 +77,17 @@ Seed(FACTORY)
 local r0, g0, b0 = Painted()
 Check(Near(r0, 0.025) and Near(g0, 0.031) and Near(b0, 0.035), "factory tint is not what the runtime paints")
 Check(Slider():GetValue() == 4, "slider shows " .. tostring(Slider():GetValue()) .. ", not the painted brightness 4")
+local db = M.EnsureDB()
+db.general.barMode, db.general.darkMode, db.general.useClassColors = "class", false, true
+db.gf_party.gfBarMode = "DARK"
+M.Refresh()
+Settle()
+Check(Slider():IsEnabled(), "shared dark tone is disabled while only Party uses Dark Mode")
+db.gf_party.gfBarMode = nil
+M.Refresh()
+Settle()
+Check(not Slider():IsEnabled(), "shared dark tone stays enabled after Party stops using Dark Mode")
+Seed(FACTORY)
 local opened = Snapshot()
 M.Refresh()
 Settle()

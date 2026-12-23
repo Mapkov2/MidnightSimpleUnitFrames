@@ -24,6 +24,19 @@ local function Category(key)
     M.ColorsSetPainterCategory(key)
     Settle()
 end
+local function SetBarMode(value)
+    local row
+    for _, widget in ipairs(M.cache.opt_colors.searchWidgets) do
+        local record = widget._msuf2RuntimeControlRecord
+        if record and record.controlId:match("appearance%.bar%.mode$") then row = widget break end
+    end
+    assert(row, "missing global Bar mode control")
+    for _, button in ipairs(row.buttons or {}) do
+        if button._msuf2Value == value then MenuWorld.FireScript(button, "OnClick", "LeftButton") break end
+    end
+    Settle()
+    Check(row:GetValue() == value, "Bar mode did not select " .. value)
+end
 local function SectionSelected(id, expected)
     local section = M.cache.opt_colors.sections[id]
     Check(section ~= nil, "missing section " .. id)
@@ -36,6 +49,15 @@ local function SectionSelected(id, expected)
         parent = parent:GetParent()
     end
     Check(expected, "inactive category is still shown: " .. id)
+end
+local function ColorOwner(sectionId, label)
+    local section = M.cache.opt_colors.sections[sectionId]
+    if section then M.Widgets.EnsureSectionContent(section) end
+    local entry = section and section._msuf2CollapsibleEntry
+    while entry and entry.ancestorEntry do entry = entry.ancestorEntry end
+    for _, owner in ipairs(entry and entry._msuf2ColorContextOwners or {}) do
+        if owner._msuf2ColorLabel == label or owner._msuf2ColorLabel == M.Tr(label) then return owner end
+    end
 end
 local originalSurface = M.PreviewHelpers.NewRuntimeUnitSurface
 M.PreviewHelpers.NewRuntimeUnitSurface = function(...)
@@ -349,8 +371,13 @@ if mode == "resize" then
     opened = nil
     MenuWorld.FireScript(text, "OnClick", "LeftButton")
     local stale, value = choose, rows[2].value
+    M.editorBarsScope = "shared"
+    SetBarMode("unified")
     state.ShowCategory("unit")
     w:RunTimers(500)
+    menu.Widgets.OpenColorContextPicker = function(_, _, _, initial) opened = initial._msuf2ColorLabel end
+    Check(ColorOwner("colors_appearance", "Unified bar color"):IsEnabled(),
+        "Unit Unified color owner is still disabled in Unified mode")
     stale(value)
     Check(not opened, "a recycled paint target accepted the old category's choice")
     local function Target(region)
@@ -391,6 +418,14 @@ if mode == "resize" then
         end
         local color = SelectName(state.unitBoxes[1], "player")
         SelectName(state.unitBoxes[2], "npc")
+        local modes = menu.cache.opt_colors.sections.colors_font.textModes
+        local savedPlayerMode = modes.player:GetValue()
+        modes.player._msuf2CommandAction.set("CUSTOM")
+        w:RunTimers(500)
+        Check(not modes.npc:IsEnabled(), "NPC / Boss Name Color stayed enabled under Custom Player Name Color")
+        modes.player._msuf2CommandAction.set(savedPlayerMode)
+        w:RunTimers(500)
+        Check(modes.npc:IsEnabled(), "NPC / Boss Name Color did not re-enable after Custom Player Name Color")
         menu.Theme.PlayNeonFlash = flash
         Check(not color._msuf2Swatch.M:IsShown() and #color._msuf2ThreeDotTextures == 3, "missing default font color dots")
         MenuWorld.FireScript(color, "OnClick", "LeftButton")
@@ -431,7 +466,7 @@ if mode == "resize" then
         Rect(frame.hpBarBG, 100, 100, 100, 100)
         Rect(frame.hpBar:GetStatusBarTexture(), 100, 100, 60, 100)
         Expect(body, 180, background)
-        Expect(body, 120, fill)
+        Check(body._paintSpec and body._paintSpec.ownerLabel == fill, "health fill paint target lost its color owner label")
     end
     Health(mock.hpBG, mock._body, "Bar background tint", "Unified bar color")
     menu.scrollFrame:SetVerticalScroll(300)
@@ -441,8 +476,38 @@ if mode == "resize" then
         "group colors opened halfway down the previous category")
     local group = state.groupBox._mock
     local cell = group._cell
+    w.env.MSUF_DB.gf_party.gfBarMode = "unified"
+    M.Refresh()
+    Settle()
     Expect(Target(cell.MSUFBorderEdges.top), 105, "Group Border Color")
     Health(group, cell, "Background Color", "Health bar color")
+    local groupDB = w.env.MSUF_DB.gf_party
+    local oldHealth = { groupDB.healthCustomR, groupDB.healthCustomG, groupDB.healthCustomB }
+    groupDB.gfBarMode = "GLOBAL"
+    local groupTarget = Target(group)
+    menu.colorsBrushHex = "FF00FF"
+    opened, x, y = nil, 120, 150
+    MenuWorld.FireScript(groupTarget, "OnClick", "LeftButton")
+    menu.colorsBrushHex = nil
+    Settle()
+    Check(groupDB.healthCustomR == oldHealth[1] and groupDB.healthCustomG == oldHealth[2]
+        and groupDB.healthCustomB == oldHealth[3], "brush stored a hidden group health color while the group follows All frames")
+    state.ShowCategory("unit")
+    Settle()
+    local general = w.env.MSUF_DB.general
+    SetBarMode("class")
+    M.editorBarsScope = "shared"
+    local target = Target(state.unitBoxes[1].mock.hpBG)
+    local oldR, oldG, oldB = general.unifiedBarR, general.unifiedBarG, general.unifiedBarB
+    opened, x, y = nil, 120, 150
+    MenuWorld.FireScript(target, "OnClick", "LeftButton")
+    Check(not opened, "a disabled Unified bar color swatch opened the picker: " .. tostring(opened))
+    menu.colorsBrushHex = "FF00FF"
+    MenuWorld.FireScript(target, "OnClick", "LeftButton")
+    menu.colorsBrushHex = nil
+    Settle()
+    Check(general.unifiedBarR == oldR and general.unifiedBarG == oldG and general.unifiedBarB == oldB,
+        "brush stored a Unified color while the preview health bar follows Class color")
 end
 Check(#mw.world.reported == 0, "menu reported errors")
 print("menu_colors_preview_regressions_smoke " .. flavor .. " " .. mode .. ": " .. checks .. " checks pass")

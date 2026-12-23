@@ -604,6 +604,17 @@ local sharedHealth = {
     unified = "menu2.opt.colors.advanced.general.unified.bar",
     gradient = "menu2.opt.colors.advanced.general.health.gradient.low",
 }
+local function SharedHealthModeForGroup(scope)
+    local db = MSUF_DB
+    local conf = db and db["gf_" .. scope]
+    local mode = conf and conf.gfBarMode
+    mode = type(mode) == "string" and mode:lower() or nil
+    if not mode or mode == "" or mode == "global" then
+        mode = MSUF.UF.Config.GetSettingsCache().barMode
+        mode = type(mode) == "string" and mode:lower() or mode
+    end
+    return mode
+end
 -- Painted again with every control write, so the action is made once per scope.
 local syncLookActions, resetGroupActions, textColorActions = {}, {}, {}
 local function ResetSingleGroupScope(scope)
@@ -730,11 +741,13 @@ function adapter.Actions(part, scope, ui)
     if part.key == "Health" and IsGroupOwner(scope) then
         return { { label = "Shared health colors", palette = true, heading = "Health bar", route = function() return true end,
             routeLabel = function()
-                return MSUF.UF.Config.GetSettingsCache().barMode == "dark" and "Dark tone in All frames" or "Shared health colors in All frames"
+                return SharedHealthModeForGroup(scope) == "dark"
+                    and "Dark tone in All frames" or "Shared health colors in All frames"
             end,
             click = function()
                 if M.activeKey ~= PAGE or ui.scope ~= scope or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-                local control = sharedHealth[MSUF.UF.Config.GetSettingsCache().barMode] or "menu2.opt.colors.advanced.appearance.bar.mode"
+                local control = sharedHealth[SharedHealthModeForGroup(scope)]
+                    or "menu2.opt.colors.advanced.appearance.bar.mode"
                 return M.UnitEditorOverrides.RevealShared(ui, control)
             end } }
     end

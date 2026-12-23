@@ -289,7 +289,8 @@ end
 Specs.Late(function()
     local CP = M.ColorsPage
     local KINDS = { color = "color", dropdown = "dropdown", slider = "slider", switch = "toggle", flowToggle = "toggle" }
-    local GATES = { health = CP.GroupHealthColorEditable, deadBg = CP.GroupDeadBgOn, deadBgA = CP.GroupDeadBgOn,
+    local GATES = { health = CP.GroupHealthColorEditable, healthColorMode = function() return false end,
+        deadBg = CP.GroupDeadBgOn, deadBgA = CP.GroupDeadBgOn,
         deadBgOffline = CP.GroupDeadBgOn }
     -- The dead / offline rows name their switch; the health color waits for a bar mode, a value, not a switch.
     local DEAD_BG = W.TurnOnReason("Dead / Offline Background", CP.GroupDeadBgOn)
@@ -303,7 +304,8 @@ Specs.Late(function()
         end
         return text, label, "value"
     end
-    local REASONS = { health = HealthReason, deadBg = DEAD_BG, deadBgA = DEAD_BG, deadBgOffline = DEAD_BG }
+    local REASONS = { health = HealthReason, healthColorMode = function() return M.Tr("Group frames use the effective bar mode.") end,
+        deadBg = DEAD_BG, deadBgA = DEAD_BG, deadBgOffline = DEAD_BG }
     -- The modes and the dead / offline switch gate the rows below them; the editor repaints them after the write. The background
     -- color writes its mode as well (Custom tint), which the mode row above it shows: it repaints when that mode changes (follows).
     local DEPENDENTS = { gfBarMode = true, deadBgEnabled = true, barBgColorMode = true, bg = true }
