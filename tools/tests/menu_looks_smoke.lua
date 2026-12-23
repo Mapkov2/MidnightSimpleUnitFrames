@@ -188,6 +188,41 @@ for _, start in ipairs(starts) do
     end
 end
 
+-- Every setting an editor row saves is named as well: a profile holds only the keys somebody changed. saves: the row's access by key.
+local saves = {}
+do
+    local unnamed = {}
+    local function Name(path)
+        if type(path) == "table" then
+            for _, item in ipairs(path.keys or path) do Name(item) end
+        elseif path then
+            local class, rootKey = ClassOf(path)
+            if Rules.roots[rootKey] and not class then unnamed[path] = true end
+        end
+    end
+    local function Row(row, scope)
+        local access = M.EditorSpecs.Access(row, scope)
+        saves[row.key] = saves[row.key] or access
+        Name(row.key)
+        if access then
+            Name(access.declaration.setting)
+            Name(access.declaration.companionWrites)
+        end
+    end
+    for editor, prefix in pairs({ ["Unit frames"] = "", ["Party/Raid"] = "gf_" }) do
+        for _, scope in ipairs(M.EditorCatalog.Scopes(editor)) do
+            for _, part in ipairs(M.EditorCatalog.Scope(editor, scope)) do
+                for _, group in ipairs(part.groups) do
+                    for _, row in ipairs(group.rows) do
+                        if row.kind ~= "button" then Row(row, prefix .. scope) end
+                    end
+                end
+            end
+        end
+    end
+    Check(not next(unnamed), "no look rule names " .. tostring(next(unnamed)) .. ", which an editor row saves")
+end
+
 ------------------------------------------------------------------ applying
 -- Named here on their own, not through the rules: what a look must never change.
 local FIXED = {}
@@ -505,6 +540,80 @@ do
         Check(Looks.Apply("current", "groups"), name .. ": Current look refused")
         w:RunTimers()
         Check(BarTextures("party") == before, name .. ": Current look draws " .. BarTextures("party") .. ", not " .. before)
+    end
+end
+
+-- Highlight borders, their priority, gradients and the status icon style follow a look, also under keys no shipped profile holds.
+do
+    local function Drawn()
+        local drawn = {}
+        core.GF.InvalidateConfCache()
+        for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+            core.GF.InvalidateCompiledSpecs(kind)
+            local spec = core.GF.GetCompiledSpec(kind)
+            drawn[kind] = { thickness = spec.border.highlightThickness, priority = spec.border.prioEnabled,
+                order = table.concat(spec.border.prioOrder, " "), target = spec.group.targetIndicatorSize,
+                gradient = M.DeepCopy(spec.health.barGradient), power = M.DeepCopy(spec.power.barGradient),
+                powerText = spec.text.powerColorByType == true }
+        end
+        local player = core.UF.Config.CompileSpec("player", {}, false)
+        drawn.player = { thickness = player.border.highlightThickness, priority = player.border.prioEnabled,
+            midnight = player.status.useMidnight, resting = player.status.resting.size }
+        return drawn
+    end
+    -- A 7.x profile: Raid has one mark for all its own bar settings, Player a large rested icon.
+    local old = M.DeepCopy(factory)
+    local raid = old.gf_raid
+    raid.hlOverride, raid.highlightBorderThickness, raid.hlAggroSize = true, 6, 6
+    raid.gradientOverride, raid.gradientOverrideVersion, raid.gradientOverrideKeys = true, 2, { enableGradient = true }
+    raid.enableGradient = not factory.general.enableGradient
+    old.player.restedStateIndicatorSize = 60
+    -- All frames settings that All groups leaves alone: a group whose own value the look removes must not draw these.
+    local general = old.general
+    general.hlPrioOrder, general.colorPowerTextByType = { "purge", "aggro", "dispel", "bossTarget" }, not factory.general.colorPowerTextByType
+    general.gradientDirUp, general.gradientDirRight, general.gradientStrength = true, false, .9
+    general.powerGradientDirDown, general.powerGradientDirRight, general.powerGradientStrength = true, false, .2
+    general.healthBarGradientColorR, general.powerBarGradientColorB = .5, .7
+    Commit(factory)
+    local fresh = Drawn()
+    local groups = "party.target raid.thickness raid.gradient.enabled mythicraid.thickness mythicraid.priority mythicraid.order "
+        .. "mythicraid.gradient.enabled mythicraid.gradient.up mythicraid.gradient.strength mythicraid.gradient.r mythicraid.power.enabled "
+        .. "mythicraid.power.down mythicraid.power.strength mythicraid.power.b mythicraid.powerText"
+    for scope, frames in pairs({ units = { "party", "raid", "mythicraid", "player" }, groups = { "party", "raid", "mythicraid" } }) do
+        Commit(old)
+        saves["general.highlightBorderThickness"].command.set(7)
+        for _, key in ipairs({ "highlightPrioEnabled", "statusIconsUseMidnightStyle", "enableGradient", "enablePowerGradient" }) do
+            saves["general." .. key].command.set(true)
+        end
+        saves["gf_party.targetIndicatorSize"].command.set(6)
+        w:RunTimers()
+        local shared = Drawn()
+        if scope == "groups" then
+            M.GlobalPage.ScopeSetOverride("gf_party", "hlOverride", true)
+            saves["gf_party.highlightBorderThickness"].command.set(2)
+            saves["gf_party.enableGradient"].command.set(false)
+            w:RunTimers()
+        end
+        local edited = Drawn()
+        if scope == "groups" then
+            Check(edited.party.thickness == 2 and not edited.party.gradient.enabled and shared.party.thickness == 7
+                and shared.party.gradient.enabled, "Party's Saved bar style did not draw its own highlight border and gradient")
+        end
+        local changed = Diff(fresh, edited, nil, {})
+        for path in (groups .. " player.thickness player.priority player.midnight player.resting"):gmatch("%S+") do
+            Check(changed[path], scope .. ": the edit of " .. path .. " drew nothing")
+        end
+        Check(Looks.Apply("default", scope), "MSUF Default changed nothing on edited " .. scope)
+        w:RunTimers()
+        local drawn = Drawn()
+        for _, frame in ipairs(frames) do
+            local left = next(Diff(fresh[frame], drawn[frame], frame, {}))
+            Check(not left, "after MSUF Default on " .. scope .. " " .. tostring(left) .. " is not drawn as in a new profile")
+        end
+        Check(Looks.Apply("current", scope), "Current look refused on " .. scope)
+        w:RunTimers()
+        local lost = next(Diff(edited, Drawn(), nil, {}))
+        Check(not lost, "Current look on " .. scope .. " lost the edit of " .. tostring(lost))
     end
 end
 
