@@ -87,6 +87,8 @@ do -- A display variant belongs to the screen it was recorded on, and its width 
         Width(width, name .. " recorded")
     end
     Record("Laptop", own + 11)
+    world.Screen(1921, 1080, SMALLER_UI)
+    Width(own, "the adjacent pixel width should not match")
     world.Screen(2560, 1440, 768 / 1440)
     Width(own, "the laptop's variant on a larger screen of the same shape")
     Record("Desk", own + 22)

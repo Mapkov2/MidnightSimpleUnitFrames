@@ -202,7 +202,7 @@ function W.BeginDisplayLayout(name)
     if name == "" then return false, "Enter a layout name." end
     -- Two equal bounds are how older recordings stored 768 x the aspect ratio (V.Validate).
     schema.entries[#schema.entries + 1] = { name = name, patch = {}, conditions = {
-        display = { minWidth = width - 1, maxWidth = width + 1, minAspect = aspect - 0.01, maxAspect = aspect + 0.01 } } }
+        display = { minWidth = math.max(0, width - .5), maxWidth = math.min(32000, width + .5), minAspect = aspect - 0.01, maxAspect = aspect + 0.01 } } }
     local previous = db.profileVariants
     local replaced, replaceWhy = V.Replace(db, schema)
     if not replaced then return false, replaceWhy end
