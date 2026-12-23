@@ -90,12 +90,27 @@ local shown=table.concat({custom._msuf2CommandAction.get()},' ',1,3)
 assert(BarColor()==shown,'after the cast reset the Custom color swatch shows '..shown..' but the player castbar '..BarColor())
 custom._msuf2OnColorChanged(.31,.42,.53);Settle()
 assert(BarColor()=='0.31 0.42 0.53','the player castbar does not take its custom color: '..BarColor())
+local castBackground = assert(M.ResolveContextColorReferences('cast.background')[1])
+local castBorder = assert(M.ResolveContextColorReferences('cast.border')[1])
+castBackground.setRGB(.13,.24,.35);Settle()
+castBorder.setRGB(.27,.38,.49);Settle()
 MW.FireScript(reset,'OnClick','LeftButton');Settle()
 assert(BarColor()==classColor,'cast reset does not give the player castbar its class color back: '..BarColor())
 for _,part in ipairs({'Enabled','Mode','R','G','B'}) do
     local key='playerCastbarOverride'..part
     assert(General()[key]==factory.general[key],'cast reset left '..key..' at '..tostring(General()[key]))
 end
+assert(M.Undo());Settle()
+local br,bg,bb = castBackground.getRGB()
+local rr,rg,rb = castBorder.getRGB()
+assert(br==.13 and bg==.24 and bb==.35 and rr==.27 and rg==.38 and rb==.49,
+    ('one Undo after Reset castbar colors did not restore both prior picks: bg=%s,%s,%s border=%s,%s,%s'):format(
+        tostring(br), tostring(bg), tostring(bb), tostring(rr), tostring(rg), tostring(rb)))
+assert(M.Redo());Settle()
+br,bg,bb = castBackground.getRGB()
+rr,rg,rb = castBorder.getRGB()
+assert(br==.1 and bg==.1 and bb==.1 and rr==0 and rg==0 and rb==0,
+    'Redo after the castbar reset did not restore API default colors')
 local context=assert(M.ResolveContextColorReferences('cast.focus_override')[1])
 local saved=context.captureState()
 context.setRGB(.21,.32,.43);Settle()
@@ -182,6 +197,20 @@ local fontRed,status,picks=LevelRed(),M._statusTextColor,{}
 M.SyncExternalHistoryState()
 M.ColorsSetPainterCategory('unit');Settle()
 M.ColorsEnsureCategoryBuilt('colors_status_text');Settle()
+do
+    local player = Unit('player')
+    player.showLevelIndicator, player.levelIndicatorDifficultyColor = true, true
+    player.levelIndicatorColorR, player.levelIndicatorColorG, player.levelIndicatorColorB = .9, .1, .2
+    mw.core.UF.Config.Refresh()
+    assert(mw.core.UF.Apply('player'))
+    Control('status_text.color.unit')._msuf2OnValueChanged('player');Settle()
+    Control('status_text.color.indicator')._msuf2OnValueChanged('levelIndicator');Settle()
+    MW.FireScript(Control('status_text.color.reset'),'OnClick','LeftButton');Settle()
+    assert(player.levelIndicatorDifficultyColor == false and player.levelIndicatorColorR == nil,
+        'Follow font color re-enabled difficulty colors for the level indicator')
+    assert(LevelRed() == mw.core.UF.frames.player.MSUFSpec.textColor.r,
+        'Follow font color left the level text painted with a difficulty band')
+end
 for i=1,math.max(#status.units,#status.indicators) do
     local pick={unit=status.units[(i-1)%#status.units+1].value,prefix=status.indicators[(i-1)%#status.indicators+1].value,red=i/20}
     Control('status_text.color.unit')._msuf2OnValueChanged(pick.unit);Settle()
@@ -228,6 +257,17 @@ assert(bars.resourceMarks[1].color~=bars.resourceMarks[2].color,'Colors page res
 assert(M.Undo());Settle()
 assert(bars.resourceMarks[1].color[1]==.33 and bars.resourceMarks[2].color[2]==.44,'page reset Undo lost resource mark colors')
 bars.resourceMarks=nil
+do
+    local gameplay = M.EnsureDB().gameplay
+    gameplay.enableCombatCrosshair = true
+    gameplay.enableCombatCrosshairMeleeRangeColor = true
+    gameplay.meleeSpellPerClass = true
+    gameplay.meleeSpellID = 35395
+    M.SyncExternalHistoryState()
+    assert(M.ResetPageToDefaults('opt_colors'));Settle()
+    assert(gameplay.enableCombatCrosshairMeleeRangeColor == true,
+        'Colors page reset disabled Gameplay crosshair melee-range coloring')
+end
 for _,message in ipairs(mw.world.reported) do
     assert(message=='MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING',message)
     print('Fixture limitation: native Blizzard_AuraContainer is not installed in MenuWorld')

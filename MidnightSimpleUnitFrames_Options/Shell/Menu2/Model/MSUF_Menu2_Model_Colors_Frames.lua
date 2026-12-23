@@ -211,8 +211,8 @@ local function ResetBarColors()
 end
 
 -- The Castbar Text Colors card edits one castbar at a time (its "Editing:" selector, M._colorsCastbarDetailUnit), so four units
--- stay three swatches instead of twelve. An unset detail shows the shared castbar text color it inherits; the follow button
--- restores that. The editor's castbar part reads and writes the same colors through these.
+-- stay three swatches instead of twelve. Unset spell and time details inherit the shared castbar text color; the target name
+-- instead follows its shared target-name color or the class-color fallback. The follow button restores those defaults.
 function Parts.CastDetailUnit()
     local value = tostring(M._colorsCastbarDetailUnit or "player")
     if value == "target" or value == "focus" or value == "boss" or value == "arena" then return value end
@@ -225,8 +225,7 @@ function Parts.CastDetailRGB(suffix)
         if custom == true then return r, g, bcol end
     end
     if suffix == "TargetName" then
-        local r, g, bcol, custom = ApiRGB("GetCastbarTargetNameColor", 1, 1, 1)
-        if custom == true then return r, g, bcol end
+        return ApiRGB("GetCastbarTargetNameColor", 1, 1, 1)
     end
     return ApiRGB("GetCastbarTextColor", 1, 1, 1)
 end
@@ -245,26 +244,28 @@ function Parts.ResetCastDetailRGB()
 end
 
 local function ResetCastbarColors()
-    local g = G()
-    -- No reset API of its own: cleared before the API resets repaint the castbars.
-    ClearRGBAs(g, "castbarLatency")
-    local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
-    apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
-    apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
-    apiOwnsRefresh = ApiCall("ResetCastbarBackgroundColor") or apiOwnsRefresh
-    ClearRGBs(g, "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback", "castbarInterruptUnavailable")
-    ClearRGB(g, "castbarTargetName")
-    g.castbarInterruptUnavailableColor = nil
-    g.focusCastbarOverrideEnabled = false
-    g.focusCastbarOverrideColor = nil
-    g.gcdBarColorEnabled, g.gcdBarColor = false, nil
-    -- The player's castbar ships in the class color, so its override goes back to the shipped values, not to off.
-    for _, part in ipairs({ "Enabled", "Mode", "R", "G", "B" }) do
-        local key = "playerCastbarOverride" .. part
-        g[key] = MSUF.Defaults.Get("general", key)
-    end
-    g.kickReadyColor, g.kickNotReadyColor, g.castbarLastTickColor = nil, nil, nil
-    if not apiOwnsRefresh then ApplyCastbarColors() end
+    return M.RunWithHistory("Reset castbar colors", "colors:reset:castbar", function()
+        local g = G()
+        -- No reset API of its own: cleared before the API resets repaint the castbars.
+        ClearRGBAs(g, "castbarLatency")
+        local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
+        apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
+        apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
+        apiOwnsRefresh = ApiCall("ResetCastbarBackgroundColor") or apiOwnsRefresh
+        ClearRGBs(g, "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback", "castbarInterruptUnavailable")
+        ClearRGB(g, "castbarTargetName")
+        g.castbarInterruptUnavailableColor = nil
+        g.focusCastbarOverrideEnabled = false
+        g.focusCastbarOverrideColor = nil
+        g.gcdBarColorEnabled, g.gcdBarColor = false, nil
+        -- The player's castbar ships in the class color, so its override goes back to the shipped values, not to off.
+        for _, part in ipairs({ "Enabled", "Mode", "R", "G", "B" }) do
+            local key = "playerCastbarOverride" .. part
+            g[key] = MSUF.Defaults.Get("general", key)
+        end
+        g.kickReadyColor, g.kickNotReadyColor, g.castbarLastTickColor = nil, nil, nil
+        if not apiOwnsRefresh then ApplyCastbarColors() end
+    end)
 end
 
 -- ---- Row definitions (Model/MSUF_Menu2_Model_Colors.lua): the frame sections of the Colors page and the editor's rows ----

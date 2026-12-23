@@ -164,6 +164,7 @@ local MODULES_GENERAL_KEYS = KS("styleEnabled")
 local COLOR_GENERAL_KEYS = KSW [[gcdBarColorEnabled gcdBarColor focusCastbarOverrideEnabled playerCastbarOverrideEnabled playerCastbarOverrideMode
     npcClassColorBar npcTypeTarget npcTypeFocus npcTypeBoss npcTypeToT]]
 local COLOR_GAMEPLAY_KEYS = KS("combatStateColorSync")
+local COLOR_GAMEPLAY_EXCLUDED = KS("enableCombatCrosshairMeleeRangeColor", "shownGameplayColorsTip")
 local COLOR_BARS_KEYS = KS("classPowerComboPointColorMode", "classPowerSlotColorModes", "classPowerFullColorEnabled")
 local GROUP_COLOR_KEYS = KSW [[
     gfBarMode healthColorMode healthCustomR healthCustomG healthCustomB gfDarkR gfDarkG gfDarkB
@@ -404,7 +405,9 @@ local function ResetColorsPage(db, defaults)
     end)
     ReplaceRootTable(db, defaults, "classColors")
     ReplaceRootTable(db, defaults, "npcColors")
-    ResetRootFiltered(db, defaults, "gameplay", function(key) return COLOR_GAMEPLAY_KEYS[key] == true or IsColorKey(key) end)
+    ResetRootFiltered(db, defaults, "gameplay", function(key)
+        return COLOR_GAMEPLAY_KEYS[key] == true or (not COLOR_GAMEPLAY_EXCLUDED[key] and IsColorKey(key))
+    end)
     local extraColors = M.ResourceExtrasPage.ColorKeys()
     ResetRootFiltered(db, defaults, "bars", function(key)
         return COLOR_BARS_KEYS[key] == true or extraColors[key] == true
