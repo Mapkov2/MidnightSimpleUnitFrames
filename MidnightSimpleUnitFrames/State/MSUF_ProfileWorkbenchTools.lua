@@ -3,7 +3,7 @@ local W, F, V = MSUF.ProfileWorkbench, MSUF.ProfileFields, MSUF.ProfileVariants
 -- The factory's places count in its own screen height (WoW Forever): they are given in the height the profile's frame
 -- counts in. The profile's number has been rounded by every screen change since, so within rounding it is the default.
 local function PublicHeight(value)
-    if _G.issecretvalue and _G.issecretvalue(value) then return end
+    if MSUF.Util.IsSecret(value) then return end
     if type(value) == "number" and value >= 400 and value <= 10000 then return value end
 end
 local function FactoryDefaults(db)

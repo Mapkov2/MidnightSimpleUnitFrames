@@ -104,16 +104,16 @@ for _, name in ipairs({ "target.offsetX", "target.offsetY", "target.screenPositi
         tostring(change and change.effective), tostring(change and change.default)))
 end
 if flavor == "Forever" then
-    local party, getHeight, isSecret = env.MSUF_DB.gf_party, env.UIParent.GetHeight, env.issecretvalue
+    local party, getHeight, isSecret = env.MSUF_DB.gf_party, env.UIParent.GetHeight, core.Util.IsSecret
     local saved = party.screenPositionHeight
     party.screenPositionHeight = "unknown"
     assert(bench.Changes() and bench.InspectSetting("gf_party.offsetX"))
     local restricted = setmetatable({}, { __div = function() error("restricted height") end })
     env.UIParent.GetHeight = function() return restricted end
-    env.issecretvalue = function(value) return value == restricted or (isSecret and isSecret(value)) or false end
+    core.Util.IsSecret = function(value) return value == restricted or (isSecret and isSecret(value)) or false end
     party.screenPositionHeight = nil
     assert(bench.Changes() and bench.InspectSetting("gf_party.offsetX"))
-    party.screenPositionHeight, env.UIParent.GetHeight, env.issecretvalue = saved, getHeight, isSecret
+    party.screenPositionHeight, env.UIParent.GetHeight, core.Util.IsSecret = saved, getHeight, isSecret
 end
 local fresh = env.MSUF_DB.target.offsetX
 env.MSUF_DB.target.offsetX = fresh + 133
