@@ -130,6 +130,9 @@ local function ConcealNativeFrame(frame)
     elseif alpha > 0 then
         record.alpha = alpha
         frame:SetAlpha(0)
+    elseif record.alpha == nil then
+        -- Preserve an initially transparent bar if a later read is restricted.
+        record.alpha = 0
     end
     if frame:IsMouseEnabled() then
         record.mouse = true
@@ -140,7 +143,7 @@ NativeOwner.Conceal = ConcealNativeFrame
 
 local function RevealNativeFrame(frame, record)
     if record.alpha ~= nil then
-        frame:SetAlpha(record.alpha)
+        if record.alpha > 0 then frame:SetAlpha(record.alpha) end
         record.alpha = nil
     end
     if record.mouse then

@@ -170,7 +170,7 @@ do
         if initial == 1 then native.GetAlpha = Restricted end
         castbars.NativeOwner.Conceal(native)
         assert(getAlpha(native) == 0 and native:IsShown(), "managed bar was not concealed safely")
-        if initial == 0.42 then
+        if initial ~= 1 then
             native.GetAlpha = Restricted
             castbars.NativeOwner.Conceal(native)
         end
