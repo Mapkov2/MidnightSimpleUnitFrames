@@ -37,74 +37,90 @@ local function ReadGroupB36(data, groups, token)
     return group
 end
 
--- Each record carries the gap from the previous ID and the byte length
--- of its encoded successor. Skip unrelated records with two direct reads.
--- Indexed by the raw printable byte (33 to 126), without conversion.
--- The last tag is a gap extension and consumes one additional digit.
-local advance = {
-    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-    1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8,
-    1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8,
-    1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8,
-    9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4,
-    5, 6, 7, 8, 9, 10, 11, 12,
-}
-local recordSize = {
-    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5,
-    5, 5, 5, 5, 5, 5, 5, 5, nil, nil, nil, nil, nil, 2,
-}
+-- These tables mirror the record types in generate_aura_alias_catalog.py.
+-- One indexed read gives the ID increment and one gives the full record
+-- size, so the scan does not decode payloads for unrelated spells.
+local advance, recordSize, jump
+if commonIndex then
+    advance = {
+        nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+        nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 5, 1,
+        2, 3, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 3, 1,
+        1, 1, 2, 3, 1, 1, 1, 1, 1, 2, 2, 3, 4, 1, 2, 3,
+        4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7,
+        8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+        12, 2, 3, 4, 6, 10, 16, 12, 24, 36, 48, 60, 72, 84,
+    }
+    recordSize = {
+        nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+        nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2,
+        2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3,
+        3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+        4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    }
+    jump = {
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3,
+        3, 3, 4, 4, 5, 6, 7, 8, 9, 10, -1, -2, -2, -3, -3, -4,
+        74, 168, 74, 74, 7036, 15872, 24708, 33544, 42380, 7036, 15872, 7036, 7036,
+    }
+end
 
--- The directory skips empty regions, then locates a 94-ID page. All
--- offsets use three base-94 digits. See generate_aura_alias_catalog.py.
-local OFFSET_BIAS = 33 * (94 * 94 + 94 + 1)
+-- The directory omits empty regions. Each leaf holds 95 two-digit
+-- corrections relative to a base offset and a 94-byte stride per page.
+local TWO_BIAS = 33 * (94 + 1)
+local THREE_BIAS = 33 * (94 * 94 + 94 + 1)
+local BASE_BIAS = THREE_BIAS + 94 * 94 + TWO_BIAS
 local function Successor(index, data, spellID)
     local page = floor(spellID / 94)
     local region = floor(page / 94)
-    local a, b, c = byte(index, 1, 3)
-    if not c or region >= (a * 94 + b) * 94 + c - OFFSET_BIAS then return end
-    local pos = region * 3 + 4
-    a, b, c = byte(index, pos, pos + 2)
-    if not c then return end
-    local leaf = (a * 94 + b) * 94 + c - OFFSET_BIAS
-    if leaf <= 0 then return end
-    pos = leaf + page % 94 * 3 + 1
-    local d, e, f
+    local a, b = byte(index, 1, 2)
+    if not b or region >= a * 94 + b - TWO_BIAS then return end
+    local pos = region * 6 + 3
+    local c, d, e, f
     a, b, c, d, e, f = byte(index, pos, pos + 5)
     if not f then return end
-    local offset = (a * 94 + b) * 94 + c - OFFSET_BIAS + 1
-    local limit = (d * 94 + e) * 94 + f - OFFSET_BIAS
+    local leaf = (a * 94 + b) * 94 + c - THREE_BIAS
+    if leaf <= 0 then return end
+    local slot = page % 94
+    local base = (d * 94 + e) * 94 + f - BASE_BIAS + slot * 94
+    pos = leaf + slot * 2 + 1
+    a, b, c, d = byte(index, pos, pos + 3)
+    if not d then return end
+    local offset = base + a * 94 + b + 1
+    local limit = base + c * 94 + d + 94
     if offset < 1 or limit > #data then return end
     local id = page * 94 - 1
     local getByte, increments, sizes = byte, advance, recordSize
     while offset <= limit do
         local tag = getByte(data, offset)
         local gap = increments[tag]
-        if not gap then
-            if tag ~= 126 or offset >= limit then return end
-            id = id + getByte(data, offset + 1) - 33
-        else
-            id = id + gap
-            if id >= spellID then
-                if id > spellID then return end
-                if tag <= 64 then return id + floor((tag - 33) / 8) + 1 end
-                if tag <= 72 then return id - 1 end
-                if offset + sizes[tag] - 1 > limit then return end
-                local value = 0
-                for i = offset + 1, offset + sizes[tag] - 1 do
-                    value = value * 94 + byte(data, i) - 33
-                end
-                local distance = floor(value / 2) + 1
-                if value % 2 == 1 then return id - distance end
-                return id + distance
+        if not gap then return end
+        id = id + gap
+        if id >= spellID then
+            -- Skip tags cover holes. A run contains only consecutive
+            -- IDs with successor +1, including its final member.
+            if tag >= 120 then return end
+            if tag >= 114 then return spellID + 1 end
+            if id > spellID then return end
+            if tag <= 64 then return id + jump[tag - 32] end
+            local last = offset + sizes[tag] - 1
+            if last > limit then return end
+            a, b, c = getByte(data, offset + 1, last)
+            if c then
+                -- The first digit selects a nonempty region in the
+                -- reverse directory at the end of the index.
+                pos = (32 - a) * 2
+                d, e = getByte(index, pos, pos + 1)
+                if not e then return end
+                return ((d * 94 + e - TWO_BIAS) * 94 + b - 33) * 94 + c - 33
             end
+            local value = b and (a - 33) * 94 + b - 33 or a - 33
+            if tag <= 77 then return id + value + jump[tag - 32] end
+            return id + value - (b and 1800 or 20)
         end
         offset = offset + sizes[tag]
     end

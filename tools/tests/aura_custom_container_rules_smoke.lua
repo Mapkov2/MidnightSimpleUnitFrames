@@ -19,6 +19,27 @@ end })
 local A3 = w.core.MSUF_Auras3
 local Model, Custom, Values = A3.MenuModel, A3.Runtime.CustomConfig, A3.Runtime.ConfigValues
 
+-- Use a separate alias cache so this fixture cannot affect later custom lanes.
+-- The same-name groups come from the original Retail 12.1.0 SpellName export.
+if flavor == "Mainline" then
+    local catalog = assert(A3.AuraAliasCatalog)
+    local bytes = #catalog.common + #catalog.commonIndex + #catalog.localized + #catalog.localizedIndex
+    assert(bytes <= 710 * 1024, "Retail aura alias catalog grew beyond 710 KiB")
+    local aliases = { [835] = { 1258605, 42 } }
+    local isolated = { AuraAliasCatalog = catalog, AuraSpellIDAliases = aliases }
+    assert(loadfile(root .. "/MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_AuraAliases.lua"))("Core", { MSUF_Auras3 = isolated })
+    isolated.CompileCustomAuraAliases({ [835] = true, [1258605] = true, [15698] = true, [25878] = true, [2000000] = true })
+    assert(table.concat(aliases[835], ",") == "835,1258605,42", "explicit aliases must merge without duplicates")
+    assert(table.concat(aliases[1258605], ",") == "835,1258605", "cross-region lookup mutated the shared group")
+    assert(table.concat(aliases[15698], ",") == "15698,15699,15702", "first spell on an index page")
+    local run = aliases[25878]
+    assert(#run == 20 and not aliases[2000000], "consecutive aliases or missing region")
+    for i = 1, #run do assert(run[i] == 25864 + i, "unordered or incomplete alias run") end
+    isolated.CompileCustomAuraAliases({ [25865] = true, [25878] = true })
+    assert(aliases[25865] == run and aliases[25878] == run, "repeated lookup must reuse a decoded group")
+end
+
+
 do
     local auras = Model.EnsureDB()
     local shared = auras.shared
