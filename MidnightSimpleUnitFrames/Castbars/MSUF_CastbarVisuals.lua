@@ -730,7 +730,8 @@ end
 
 local function ApproxTimeTextReserve(frame, g, prefix, statusW)
     local size = ResolveTimeTextFontSize(g, prefix)
-    local format = tostring((frame and frame._msufCastTimeFormat) or DetailString(g, prefix, "TimeFormat", nil, "CURRENT") or "CURRENT"):upper()
+    local format = tostring(DetailString(g, prefix, "TimeFormat", nil, "CURRENT")
+        or (frame and frame._msufCastTimeFormat) or "CURRENT"):upper()
     local widthFactor = (format == "CURRENT" or format == "") and 3.2 or 6.8
     local reserve = math.floor(size * widthFactor + 8.5)
     local cap = math.floor((tonumber(statusW) or 250) * 0.45 + 0.5)
@@ -872,15 +873,14 @@ local function ApplyTimeTextLayout(frame, g, unit, prefix)
     local statusBar = frame and frame.statusBar
     if not (fs and statusBar) then return true end
     local show = ShowTimeForUnit(g, unit)
+    local size = ResolveTimeTextFontSize(g, prefix)
+    local fontReady = ApplyFont(fs, g, unit, prefix, "Time", size, "Time")
     fs:Show()
     fs:SetAlpha(show and 1 or 0)
     if not show then
         SetTextIfChanged(fs, "")
-        return true
+        return fontReady
     end
-
-    local size = ResolveTimeTextFontSize(g, prefix)
-    local fontReady = ApplyFont(fs, g, unit, prefix, "Time", size, "Time")
 
     if fs.SetMaxLines then fs:SetMaxLines(1) end
     if fs.SetWordWrap then fs:SetWordWrap(false) end

@@ -27,6 +27,8 @@ for _, unit in ipairs({ "player", "target" }) do
     g[prefix .. "TimeFontSize"], g[prefix .. "TimeFormat"] = 12, "CURRENT"
     g[prefix .. "SpellNameMaxWidth"] = 1000
     local frame = Frame(unit, 350)
+    frame._msufCastTimeFormat = "CURRENT"
+    g[prefix .. "TimeFormat"] = "ELAPSED_TOTAL"
 
     local function Paint(bar, timePosition, mode, offset, shown, timeOffset)
         g[showTime], g[prefix .. "TimePosition"] = shown ~= false, timePosition
@@ -39,8 +41,16 @@ for _, unit in ipairs({ "player", "target" }) do
         return bar.castText:GetWidth(), bar.statusBar:GetWidth()
     end
 
-    -- At 12pt, CURRENT reserves 46 units on the left for the timer in this fixture.
+    -- A settings pass uses the new format before the runtime copy refreshes.
+    g[prefix .. "TimeFormat"] = "CURRENT"
+    local oldFormatWidth = Paint(frame, "LEFT", "AUTO", 0)
+    frame._msufCastTimeFormat = "CURRENT"
+    g[prefix .. "TimeFormat"] = "ELAPSED_TOTAL"
     local textWidth, barWidth = Paint(frame, "LEFT", "AUTO", 0)
+    assert(textWidth < oldFormatWidth, unit .. " layout kept the old timer reserve after a format change")
+    g[prefix .. "TimeFormat"] = "CURRENT"
+    -- At 12pt, CURRENT reserves 46 units on the left for the timer in this fixture.
+    textWidth, barWidth = Paint(frame, "LEFT", "AUTO", 0)
     CheckAnchor(frame, 0, unit .. " with left timer")
     assert(textWidth > 0 and textWidth <= barWidth - 92, unit .. " auto fit overlaps the left timer")
 
@@ -63,9 +73,15 @@ for _, unit in ipairs({ "player", "target" }) do
     CheckAnchor(frame, -7, unit .. " without width limit")
     assert(textWidth >= 1000, unit .. " no-width-limit mode clipped the name")
 
-    textWidth, barWidth = Paint(frame, "LEFT", "AUTO", 0, false)
-    CheckAnchor(frame, 0, unit .. " with hidden timer")
+    local visibleTimeFont, visibleTimeSize, visibleTimeFlags = frame.timeText:GetFont()
+    local hiddenTime = Frame(unit, 350)
+    hiddenTime.timeText:SetFont("GameFontHighlight", 12)
+    textWidth, barWidth = Paint(hiddenTime, "LEFT", "AUTO", 0, false)
+    CheckAnchor(hiddenTime, 0, unit .. " with hidden timer")
     assert(textWidth > barWidth - 92, unit .. " hidden timer still consumes spell-name width")
+    local timeFont, timeSize, timeFlags = hiddenTime.timeText:GetFont()
+    assert(timeFont == visibleTimeFont and timeSize == visibleTimeSize and timeFlags == visibleTimeFlags,
+        unit .. " hidden time text did not receive the configured time font")
 
     Paint(frame, "LEFT", "AUTO", 0)
     local globalPreview = mw:OpenCastbarPreview()
