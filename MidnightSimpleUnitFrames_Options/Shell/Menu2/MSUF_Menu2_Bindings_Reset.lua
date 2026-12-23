@@ -460,6 +460,11 @@ local function ResetFrameDefaultsPage(db, defaults)
             or CASTBAR_GENERAL_KEYS[key] == true or (IsCastbarKey(key) and not IsColorKey(key))
     end)
     ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
+    -- The page's Slanted switch marks every frame, and its unset default draws the marked ones slanted.
+    for _, key in ipairs(UNIT_AND_GROUP_RESET_KEYS) do
+        local conf = db[key]
+        if conf and conf.frameBarShape == "SLANTED" then conf.frameBarShape = nil end
+    end
     ResetKeySet(db, defaults, FONT_ROOT_KEYS)
     for _, kind in ipairs({ "buff", "debuff", "playerDefensives", "targetDots", "externals" }) do
         ResetAuraAppearancePage(db, defaults, { appearanceKind = kind })

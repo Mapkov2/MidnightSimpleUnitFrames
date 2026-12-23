@@ -3,6 +3,7 @@
 -- frames. The question names three changed settings and says how many more there are. All frames also brings the shared font
 -- back on screen, in the Suite and in the swing timer, as the Fonts reset does; Undo, Redo and a session revert show theirs.
 -- Pet Target, which the shipped factory profile leaves out, goes back to what a new profile has.
+-- Its two frame shapes, Rounded and Slanted, both go back to square.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
@@ -49,6 +50,25 @@ mw:RunTimers()
 for unit, keys in pairs(OWN) do Check(keys, false, "All frames reset took the castbar of " .. unit) end
 Check(SHARED, true, "All frames reset left a shared setting")
 assert(mw.env.MSUF_DB.auras3.shared.animateNewIcons == false, "All frames reset left the new icon animation")
+
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local shapes = mw.env.MSUF_HostAPI.GetFrameShapes()
+    local function Shapes() return shapes.Get("unitFrames") .. " units, " .. shapes.Get("groupFrames") .. " groups" end
+    for _, case in ipairs({ { "rounded.rounded.frames.enabled", "rounded" }, { "slanted.enabled", "slanted" } }) do
+        local function Switch()
+            return Rows.Show(mw, "all frames", function(row) return row.control == "menu2.opt.bars.global." .. case[1] end)._msuf2CommandAction
+        end
+        assert(Shapes() == "square units, square groups" and Switch().get() == false, "the frames do not start square")
+        Switch().set(true)
+        mw:RunTimers()
+        assert(Shapes() == case[2] .. " units, " .. case[2] .. " groups", "the switch did not make the frames " .. case[2])
+        assert(M.ResetPageToDefaults("frame_defaults"))
+        mw:RunTimers()
+        assert(Shapes() == "square units, square groups" and Switch().get() == false,
+            flavor .. ": All frames reset left " .. Shapes() .. ", the switch " .. (Switch().get() and "on" or "off"))
+    end
+end
 
 for unit in pairs(OWN) do
     Seed()
