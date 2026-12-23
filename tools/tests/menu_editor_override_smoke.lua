@@ -104,6 +104,25 @@ end
 -- All frames opens on its first step (AF-B1); the title names the step, as a frame's home title names the home.
 assert(defaultsUI.inspectedKey == "Health" and defaultsUI.homeKey == "Bar color" and defaultsUI.partTitle:GetText() == M.Tr("Bar color"))
 assert(M.EditorPilot.Open("target") == ui and ui.inspectedKey == "Health")
+do
+    db.target.healthColorMode = "DARK"
+    db.gf_party.gfBarMode, db.gf_party.barBgColorMode, db.gf_party.barBgColorOverride = "gradient", "custom", true
+    M.SyncExternalHistoryState()
+    defaultsUI:RefreshSelection()
+    assert(defaultsUI.headerAction:IsEnabled(), "Reset bars and fonts was disabled with only own bar color modes left")
+    M.RunWithHistory("Reset bars and fonts", "framedefaults:reset-all-overrides", function()
+        M.GlobalBarsParts.ResetScopeOverrides(defaultsUI.ctx)
+    end)
+    assert(db.target.healthColorMode == nil, "Reset bars and fonts kept a unit health color mode")
+    assert(db.gf_party.gfBarMode == nil and db.gf_party.barBgColorMode == nil and db.gf_party.barBgColorOverride == nil,
+        "Reset bars and fonts kept a group bar mode or background override")
+    assert(M.Undo(), "own bar mode reset did not create an undo step")
+    assert(db.target.healthColorMode == "DARK" and db.gf_party.gfBarMode == "gradient"
+        and db.gf_party.barBgColorMode == "custom" and db.gf_party.barBgColorOverride == true,
+        "Undo did not restore the own unit and group bar color modes")
+    db.target.healthColorMode = nil
+    db.gf_party.gfBarMode, db.gf_party.barBgColorMode, db.gf_party.barBgColorOverride = nil, nil, nil
+end
 
 local function FindOn(editor, id)
     for _, part in ipairs(editor.parts) do
@@ -702,6 +721,22 @@ assert(inheritedChoice.value == "GLOBAL" and inheritedChoice.text == M.Format("S
 assert(not ui.actionsNote or not ui.actionsNote:IsShown(), "the old inheritance sentence came back")
 local _, ownLook = Find("menu2.opt.bars.global.scope.override.enabled")
 assert(not ownLook.basics and not ownLook.overrideSwitch and ownLook.label == "Use saved bar style")
+do
+    local access = assert(M.EditorSpecs.RowAccess(ownLook, "target"))
+    local request, applied
+    request, M.RequestUnitDomains = M.RequestUnitDomains, function(unit, reason, domains)
+        if unit == "target" and reason == "MSUF2_BARS_OVERRIDE" then applied = domains end
+        return request(unit, reason, domains)
+    end
+    local savedOverride = db.target.hlOverride
+    access.set(false)
+    mw:RunTimers()
+    M.RequestUnitDomains = request
+    assert(applied and applied.applyUnit == true and applied.preview == true,
+        "returning a unit to the shared bar style did not request its live unit refresh")
+    db.target.hlOverride = savedOverride
+    mw:RunTimers()
+end
 -- The unit editor's homes have no Basics or Full list tabs: a home shows all its settings.
 assert(not ui.allButton:IsShown() and not ui.basicButton:IsShown(), "tab label")
 db.general.barMode, db.target.healthColorMode = "class", "DARK"

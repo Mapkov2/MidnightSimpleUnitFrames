@@ -31,8 +31,15 @@ local function ResetScopeOverrides(ctx)
                 if entry and GP.IsFrameScope(key) then
                     entry.barStyle = nil
                     if GP.UNIT_SCOPE_KEYS[key] then
+                        M.ControlSchema.ForgetProjection(entry, "healthColorMode")
+                        entry.healthColorMode = nil
                         entry.healthBarTexture, entry.healthBarBackgroundTexture = nil, nil
                         entry.healthBarColorR, entry.healthBarColorG, entry.healthBarColorB = nil, nil, nil
+                    else
+                        for _, field in ipairs({ "gfBarMode", "barBgColorMode", "barBgColorOverride" }) do
+                            M.ControlSchema.ForgetProjection(entry, field)
+                            entry[field] = nil
+                        end
                     end
                 end
                 if entry and entry.slantedBarDirection ~= nil then
@@ -45,7 +52,7 @@ local function ResetScopeOverrides(ctx)
     -- A frame that follows the All frames Dispel border again needs its Aura sensor.
     Parts.EnsureUnitFrameAuraSensorsForScope("shared")
     M.RequestGeneralDomains("MSUF2_BARS_RESET_OVERRIDES", {
-        preview = true, applyAll = false, bars = true, barOutline = true, visual = true, roundedBars = resetDirections, dispelPurgeBorder = true,
+        preview = true, applyAll = false, bars = true, colors = true, barOutline = true, visual = true, roundedBars = resetDirections, dispelPurgeBorder = true,
         barsScope = "shared",
     })
     M.RequestRefresh(ctx, "bars-reset-overrides")
