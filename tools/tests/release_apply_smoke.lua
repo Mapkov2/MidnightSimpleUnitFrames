@@ -487,6 +487,42 @@ Case("reset-bars-and-fonts", function()
     end
     AllFrames(mode)
 end)
+Case("status-reset-selected", function()
+    -- Reset selected in the editor puts a status icon where a new profile has it, on the live frame too.
+    local target = assert(ns.UF.GetFrame("target"))
+    for _, icon in ipairs({
+        { "player", player, "raidmarker", "raidMarker", "raidTargetIcon" },
+        { "target", target, "raidmarker", "raidMarker", "raidTargetIcon" },
+        { "target", target, "eliteicon", "eliteIcon", "eliteIcon" },
+    }) do
+        local unit, frame, value, prefix = icon[1], icon[2], icon[3], icon[4]
+        local region, conf = assert(frame[icon[5]], unit .. " has no " .. value), env.MSUF_DB[unit]
+        local function Place()
+            local point, _, relative, x, y = region:GetPoint()
+            return ("%s px, %s to %s at %s/%s"):format(tostring(region:GetWidth()), tostring(point), tostring(relative), tostring(x), tostring(y))
+        end
+        local new = Place()
+        M.ClearHistory()
+        assert(M.BeginHistoryTransaction(value, "release", nil), "history refused")
+        conf[prefix .. "Size"], conf[prefix .. "OffsetX"], conf[prefix .. "OffsetY"] = 31, 5, 6
+        M.UnitPage.RefreshStatusRuntime(unit, M.UnitPage.CurrentStatusSpec(unit))
+        M.CommitHistoryTransaction()
+        Settle()
+        local own = Place()
+        assert(own ~= new, unit .. ": the own " .. value .. " did not reach the live frame")
+        Rows.Show(mw, unit, function(row, part)
+            return part.key == "status:" .. value and row.control == "menu2.uf_" .. unit .. ".unit.status.selected.reset"
+        end):Click("LeftButton")
+        Settle()
+        assert(Place() == new, ("Reset selected of %s on %s: %s, a new profile has %s"):format(value, unit, Place(), new))
+        assert(M.Undo(), "Reset selected has no undo step")
+        Settle()
+        assert(Place() == own, "Undo of Reset selected left " .. Place() .. ", expected " .. own)
+        assert(M.Redo(), "Reset selected has no redo step")
+        Settle()
+        assert(Place() == new, "Redo of Reset selected left " .. Place() .. ", expected " .. new)
+    end
+end)
 Case("border-test-modes", function()
     -- A failed check is raised after the loop: every kind still runs, and puts its mode and the compiler back, before the run stops.
     local failed

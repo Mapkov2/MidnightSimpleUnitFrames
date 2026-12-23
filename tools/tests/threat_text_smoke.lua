@@ -1213,8 +1213,8 @@ do
         Check(render:find('statusThreat = "threatIndicatorHolder"', 1, true), "the Options handle must use the native threat holder")
         -- The Threat % toggles are Specs rows (StatusOption) on the statusThreat indicator, which the Unit page lists
         -- only with the client fact (checked above), so they exist only where the status spec does. Color by threat
-        -- reads on while no own color is set (the shared status read, checked above), and clearing the selected
-        -- indicator resets both.
+        -- reads on while no own color is set (the shared status read, checked above). Reset selected of both is checked
+        -- on the painted scene below.
         local specs = Read(MENU .. "Specs/MSUF_Menu2_Specs_Text.lua")
         for _, contract in ipairs({
             'StatusOption("unit.status.threat.color_curve", "Color by threat",\n',
@@ -1231,8 +1231,6 @@ do
         end
         local section = Read(MENU .. "Model/MSUF_Menu2_Model_UnitStatusSection.lua")
         for _, contract in ipairs({
-            '    if spec.value == "statusThreat" then\n'
-                .. '        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil\n',
             '                if spec and spec.value == "statusThreat" and ReadStatusBool(unit, "threatIndicatorColorCurve")\n'
                 .. '                    and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then\n'
                 .. '                    return M._threatCurveColorReferences\n',
@@ -1291,6 +1289,17 @@ do
                 Paint()
                 Check(plate:IsShown() == variant[3], flavor .. ": native plate enable/override/default drift")
             end
+            -- Reset selected gives Color by threat and Background back.
+            db.general.threatIndicatorBackground = nil
+            db.target.threatIndicatorColorCurve, db.target.threatIndicatorBackground = false, false
+            Paint(); color = text.textColor
+            Check(color[1] == 0 and color[2] == .5 and not plate:IsShown(), flavor .. ": the Target's own Threat % look is not painted")
+            for _, control in ipairs(mw.M.UnitPage.STATUS_CONTROLS) do
+                if control.value == "statusThreat" then mw.M.UnitPage.ClearStatusSettings("target", control) end
+            end
+            Paint(); color = text.textColor
+            Check(color[1] == er and color[2] == eg and color[3] == eb and plate:IsShown(),
+                flavor .. ": Reset selected no longer restores Color by threat and Background")
             Check(frame.levelText == nil or frame.levelText._msufThreatPlate == nil, flavor .. ": Level acquired a threat plate")
         end
         box:Hide()

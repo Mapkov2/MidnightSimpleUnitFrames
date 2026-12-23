@@ -35,33 +35,30 @@ local function StatusPreviewEntries(spec)
     return STATUS_PREVIEW_ENTRIES[spec and spec.value]
 end
 UP.StatusPreviewEntries = StatusPreviewEntries
--- Clears the selected indicator's saved placement, look and options: the Reset selected button and its editor row.
+local STATUS_RESET_FIELDS = M.WordList "x y anchor layer size symbol iconStyle customIcon width"
+-- Reset selected (the button and its editor row): the indicator's saved placement, look and options go back to the unit's profile
+-- defaults. A field the defaults leave out is cleared; clearing the others too would show the runtime's fallbacks, which are other
+-- sizes and places than a new profile has.
 local function ClearStatusSettings(unit, spec)
     local conf = GetConf(unit)
-    if spec.inlineName then
-        conf[spec.x], conf[spec.y], conf[spec.anchor], conf[spec.layer] = nil, nil, nil, nil
-        conf[spec.size], conf.raidGroupNameStyle = nil, nil
-    else
-        conf[spec.x], conf[spec.y], conf[spec.anchor], conf[spec.size], conf[spec.layer] = nil, nil, nil, nil, nil
-        if spec.symbol then conf[spec.symbol] = nil end
-        if spec.iconStyle then conf[spec.iconStyle] = nil end
-        if spec.customIcon then conf[spec.customIcon] = nil end
-        if spec.width then conf[spec.width] = nil end
+    local function Reset(key) conf[key] = MSUF.Defaults.Get(unit, key) end
+    for _, field in ipairs(STATUS_RESET_FIELDS) do
+        if spec[field] then Reset(spec[field]) end
     end
+    if spec.inlineName then Reset("raidGroupNameStyle") end
     if spec.value == "level" then
-        conf.levelIndicatorDifficultyColor = nil
-        conf.levelIndicatorForeverBadge = nil
+        Reset("levelIndicatorDifficultyColor")
+        Reset("levelIndicatorForeverBadge")
     end
     if spec.value == "statusThreat" then
-        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil
+        Reset("threatIndicatorColorCurve")
+        Reset("threatIndicatorBackground")
     elseif spec.value == "statusPvp" then
-        if SupportsPVPFactionBadge(unit) then conf.pvpIndicatorShowOpenWorldFaction = nil end
-        if SupportsPVPCountdown(unit) then conf.pvpIndicatorCountdownEnabled = nil end
+        if SupportsPVPFactionBadge(unit) then Reset("pvpIndicatorShowOpenWorldFaction") end
+        if SupportsPVPCountdown(unit) then Reset("pvpIndicatorCountdownEnabled") end
     end
     if spec.colorPrefix then
-        conf[spec.colorPrefix .. "ColorR"] = nil
-        conf[spec.colorPrefix .. "ColorG"] = nil
-        conf[spec.colorPrefix .. "ColorB"] = nil
+        for _, channel in ipairs({ "R", "G", "B" }) do Reset(spec.colorPrefix .. "Color" .. channel) end
     end
 end
 UP.ClearStatusSettings = ClearStatusSettings
