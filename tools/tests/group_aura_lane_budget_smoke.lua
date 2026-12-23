@@ -74,6 +74,16 @@ end
 
 assert(A3.RequestUnit("raid"))
 CheckOwners()
+-- Native callbacks own a snapshot of the live lane, including any inherited layout.
+for _, frame in ipairs(frames) do
+    local owner = frame.Auras
+    local lanes = owner._msufA3Config.lanes
+    for _, lane in ipairs({ lanes.buff, lanes.debuff }) do
+        local copy = assert(owner[lane.rootKey]._msufA3NativeButtonConfigs[lane])
+        assert(copy ~= lane and copy.unit == lane.unit and copy.size == lane.size and copy.nativeFilter == lane.nativeFilter,
+            "native button lost the member's filter or geometry")
+    end
+end
 local oldCreates, oldFilters, oldBindings, oldEnables = creates, filterWrites, bindings, enables
 local oldLane = frames[1].Auras._msufA3Config.lanes.buff
 local count = 0
@@ -150,6 +160,19 @@ local function CheckLayouts()
     end
 end
 CheckLayouts()
+do
+    -- The first token can compile directly. Later tokens share just the layout
+    -- of this revision, never the filter hashes or per-button runtime state.
+    local second = frames[2].Auras._msufA3Config.lanes.buff
+    local last = frames[40].Auras._msufA3Config.lanes.buff
+    local layout = assert(getmetatable(second), "40 raid members retained separate copies of the buff layout")
+    assert(layout == getmetatable(last) and layout.__index.size == last.size and second ~= last)
+    assert(second.candidateFilters.excludeSpellIDs ~= last.candidateFilters.excludeSpellIDs)
+    local size, visual = last.size, last._msufA3NativeVisualInputs
+    second.size, second._msufA3NativeVisualInputs = size + 1, {}
+    assert(last.size == size and last._msufA3NativeVisualInputs == visual, "per-member writes leaked into a sibling lane")
+    second.size, second._msufA3NativeVisualInputs = size, visual
+end
 local retired = frames[40].Auras.Debuffs
 auras.debuff.enabled = false
 assert(A3.RequestUnit("raid"))
@@ -165,6 +188,17 @@ CheckLayouts()
 local firstBar, lastBar = frames[1].Auras._msufA3Config.lanes.buff, frames[40].Auras._msufA3Config.lanes.buff
 assert(firstBar.auraBarFill and firstBar.width == lastBar.width, "bar geometry did not update on all tokens")
 if firstBar.auraBarAppearance then assert(firstBar.auraBarAppearance ~= lastBar.auraBarAppearance) end
+
+auras.buff.auraBarStyle = { growth = "LEFT", combineDebuffs = true, iconPlacement = "OUTSIDE_LEFT" }
+auras.debuff.showAuraBars = true
+assert(A3.RequestUnit("raid"))
+for _, frame in ipairs(frames) do
+    local cfg = frame.Auras._msufA3Config
+    local buff, debuff = cfg.lanes.buff, cfg.lanes.debuff
+    local geometry = assert(cfg.nativeOwnerPlan.owners.GroupAuraFlow).flowGeometry
+    assert(geometry.max == buff.max + debuff.max and geometry.anchor == buff.anchor and geometry.size == buff.size,
+        "combined aura bar flow lost the member's layout")
+end
 
 -- Before layout reuse and skipping absent owners this same Lua 5.1 fixture
 -- cost 852040 / 887223 instructions including the widget stubs.

@@ -176,7 +176,7 @@ end
 
 -- Normalize the immutable group settings once per source, scope and revision.
 -- Keep unit filters, appearance overrides and the mutable lane table out of this cache.
-local function CompileGroupLaneLayout(source, spec, kind)
+local function CompileGroupLaneLayout(source, spec, kind, iconShape, requestedIconShape)
     local size = ClampNumber(source[spec.sizeKey] or source.iconSize, spec.defaultSize, 1, 256)
     local spacing = ClampNumber(source[spec.spacingKey] or source.spacing, 1, 0, 64)
     local perRow = ClampNumber(source[spec.perRowKey] or source.perRow, spec.defaultPerRow, 1, 40)
@@ -186,10 +186,22 @@ local function CompileGroupLaneLayout(source, spec, kind)
     local rawStrata = source[spec.strataKey]
     if issecretvalue(rawStrata) == true then rawStrata = nil end
     if rawStrata == nil then rawStrata = source.strata end
-    return {
+    local cooldownSwipeReverse = source[spec.swipeReverseKey]
+    if cooldownSwipeReverse == nil then cooldownSwipeReverse = source.cooldownSwipeReverse end
+    local showTooltip = source[spec.tooltipKey]
+    if showTooltip == nil then showTooltip = source.showTooltip end
+    local layout = {
+        kind = kind, rootKey = spec.rootKey,
+        showCooldownText = source[spec.showTextKey] ~= false,
+        showCooldownSwipe = source[spec.swipeKey] ~= false,
+        cooldownSwipeReverse = cooldownSwipeReverse == true,
+        sortReverse = source[spec.sortReverseKey] == true,
+        showDurationBar = source[spec.showDurationBarKey] == true or source.showDurationBar == true,
+        showStacks = source[spec.showStackKey] ~= false,
+        showTooltip = showTooltip ~= false,
         enabled = enabled == true,
         nativeFilter = NormalizeNativeFilterString(source[spec.filterKey], spec.filter),
-        max = maxCount, size = size, spacing = spacing, perRow = perRow,
+        max = Round(maxCount), size = size,
         iconZoom = ClampNumber(source[spec.iconZoomKey] or source.iconZoom, 100, 100, 200),
         x = Round(ClampNumber(source[spec.xKey], 0, -4096, 4096)),
         y = Round(ClampNumber(source[spec.yKey], 0, -4096, 4096)),
@@ -216,36 +228,38 @@ local function CompileGroupLaneLayout(source, spec, kind)
         stackX = ClampNumber(source[spec.stackXKey] or source.stackX, 0, -2000, 2000),
         stackY = ClampNumber(source[spec.stackYKey] or source.stackY, 0, -2000, 2000),
     }
+    local growthX, growthY, xSign, ySign, verticalGrowth = GroupGrowthParts(source[spec.growthXKey], source[spec.growthYKey])
+    local cols, rows = GridShape(maxCount, perRow, verticalGrowth)
+    MSUF.AuraConfig.StampLaneGeometry(layout, iconShape, requestedIconShape, spacing, size + spacing, Round(perRow), cols, rows,
+        growthX, growthY, xSign, ySign, verticalGrowth == true, ButtonAnchor(xSign, ySign))
+    layout.width = math_max(1, cols * size + math_max(cols - 1, 0) * spacing)
+    layout.height = math_max(1, rows * size + math_max(rows - 1, 0) * spacing)
+    if kind == "buff" or kind == "debuff" then
+        layout.showDurationBar = layout.showDurationBar and layout.durationBarDisplay == "OVERLAY"
+    end
+    return layout
 end
 
--- A cached layout never becomes a live lane. Copy only its normalized scalar
--- settings, leaving filters, geometry and per-button state private to this unit.
-local function NewGroupLane(source, spec, kind, layouts)
-    if not layouts then return CompileGroupLaneLayout(source, spec, kind) end
-    local layout = layouts[kind]
-    if not layout then
-        layout = CompileGroupLaneLayout(source, spec, kind)
-        layouts[kind] = layout
+-- Only a second token needs a template. Inherit the normalized scalars, never
+-- the first token's live lane. Each unit owns its filters, bars and visuals.
+local function NewGroupLane(source, spec, kind, layouts, iconShape, requestedIconShape)
+    if not layouts then return CompileGroupLaneLayout(source, spec, kind, iconShape, requestedIconShape) end
+    local template = layouts[kind]
+    if not template then
+        template = { __index = CompileGroupLaneLayout(source, spec, kind, iconShape, requestedIconShape), _msufA3GroupLayout = true }
+        layouts[kind] = template
     end
-    return {
-        enabled = layout.enabled, nativeFilter = layout.nativeFilter,
-        max = layout.max, size = layout.size, spacing = layout.spacing, perRow = layout.perRow,
-        x = layout.x, y = layout.y, iconZoom = layout.iconZoom,
-        anchor = layout.anchor, layer = layout.layer, strata = layout.strata, alpha = layout.alpha,
-        sortMethod = layout.sortMethod,
-        durationBarHeight = layout.durationBarHeight, durationBarDisplay = layout.durationBarDisplay,
-        durationBarPosition = layout.durationBarPosition, durationBarDirection = layout.durationBarDirection,
-        showAuraBorder = layout.showAuraBorder, showAuraSymbol = layout.showAuraSymbol,
-        cooldownSize = layout.cooldownSize, cooldownAnchor = layout.cooldownAnchor,
-        cooldownX = layout.cooldownX, cooldownY = layout.cooldownY, cooldownDecimalSeconds = layout.cooldownDecimalSeconds,
-        stackAnchor = layout.stackAnchor, stackSize = layout.stackSize, stackX = layout.stackX, stackY = layout.stackY,
-    }
+    return setmetatable({}, template)
 end
 
 local function CompileGroupLane(unit, source, kind, portraitShape, shared, inputs)
     local spec = GROUP_LANE_SPECS[kind]
     if not (spec and type(source) == "table") then return nil end
-    local lane = NewGroupLane(source, spec, kind, inputs and inputs.layouts)
+    -- Externals have their own Appearance (following Buffs until set).
+    local sharedLane = kind == "debuff" and "debuff" or kind == "external" and "externals" or "buff"
+    local iconShapeSource = Shape.SharedValue(shared, sharedLane)
+    local iconShape, requestedIconShape = Shape.Resolve(iconShapeSource, portraitShape)
+    local lane = NewGroupLane(source, spec, kind, inputs and inputs.layouts, iconShape, requestedIconShape)
     local candidateFilters, candidateFilterSignature
     if spec.includeHashKey then
         candidateFilters, candidateFilterSignature = CandidateFiltersFromIncludeAndExcludeSpellIDs(
@@ -269,14 +283,6 @@ local function CompileGroupLane(unit, source, kind, portraitShape, shared, input
         candidateFilters, candidateFilterSignature = AddFalseCandidateFilter(
             candidateFilters, candidateFilterSignature, "hideOnPartyFrames", true)
     end
-    -- Externals have their own Appearance (following Buffs until set).
-    local sharedLane = kind == "debuff" and "debuff" or kind == "external" and "externals" or "buff"
-    local iconShapeSource = Shape.SharedValue(shared, sharedLane)
-    local iconShape, requestedIconShape = Shape.Resolve(iconShapeSource, portraitShape)
-    local cooldownSwipeReverse = source[spec.swipeReverseKey]
-    if cooldownSwipeReverse == nil then cooldownSwipeReverse = source.cooldownSwipeReverse end
-    local showTooltip = source[spec.tooltipKey]
-    if showTooltip == nil then showTooltip = source.showTooltip end
     local nativeFilter = lane.nativeFilter
     -- Compile exact-ID identity access once: HELPFUL assistable, HARMFUL hostile.
     -- Exclude-only group debuffs stay neutral under Blizzard's 12.1 limitation.
@@ -307,30 +313,11 @@ local function CompileGroupLane(unit, source, kind, portraitShape, shared, input
         and type(UnitIsPlayerControlledOrGroupMember) ~= "function" then
         identityCandidateMode = "assist"
     end
-    local growthX, growthY, xSign, ySign, verticalGrowth = GroupGrowthParts(source[spec.growthXKey], source[spec.growthYKey])
-    local cols, rows = GridShape(lane.max, lane.perRow, verticalGrowth)
-    local size, spacing = lane.size, lane.spacing
-    MSUF.AuraConfig.StampLaneGeometry(lane, iconShape, requestedIconShape, spacing, size + spacing, Round(lane.perRow), cols, rows,
-        growthX, growthY, xSign, ySign, verticalGrowth == true, ButtonAnchor(xSign, ySign))
-    lane.kind, lane.rootKey, lane.unit = kind, spec.rootKey, unit
-    lane.max = Round(lane.max)
-    lane.width = math_max(1, cols * size + math_max(cols - 1, 0) * spacing)
-    lane.height = math_max(1, rows * size + math_max(rows - 1, 0) * spacing)
-    lane.appearanceKind = sharedLane
+    lane.unit, lane.appearanceKind = unit, sharedLane
     lane.candidateFilters, lane.candidateFilterSignature = candidateFilters, candidateFilterSignature
     lane.identityCandidateMode, lane.groupAccessGate = identityCandidateMode, identityCandidateMode ~= nil
-    lane.showCooldownText = source[spec.showTextKey] ~= false
-    lane.showCooldownSwipe = source[spec.swipeKey] ~= false
-    lane.cooldownSwipeReverse = cooldownSwipeReverse == true
-    lane.sortReverse = source[spec.sortReverseKey] == true
-    lane.showDurationBar = source[spec.showDurationBarKey] == true or source.showDurationBar == true
-    lane.showStacks = source[spec.showStackKey] ~= false
-    lane.showTooltip = showTooltip ~= false
-    if kind == "buff" or kind == "debuff" then
-        lane.showDurationBar = lane.showDurationBar and lane.durationBarDisplay == "OVERLAY"
-        if source[spec.showAuraBarsKey] == true then
-            MSUF.AuraConfig.ApplyAuraBarGeometry(lane, source[spec.auraBarFillKey], true, source[spec.auraBarStyleKey])
-        end
+    if (kind == "buff" or kind == "debuff") and source[spec.showAuraBarsKey] == true then
+        MSUF.AuraConfig.ApplyAuraBarGeometry(lane, source[spec.auraBarFillKey], true, source[spec.auraBarStyleKey])
     end
     return FinalizeLane(lane, sharedLane, inputs and inputs.signatures)
 end

@@ -18,6 +18,8 @@ local function CopyNativeConfig(container, config, inputs)
     if copy then return copy end
     copy = {}
     for key, value in pairs(config) do copy[key] = value end
+    local template = getmetatable(config)
+    if template and template._msufA3GroupLayout then setmetatable(copy, template) end
     copy._msufA3NativeVisualInputs = inputs
     configs[config] = copy
     configs[#configs + 1] = copy

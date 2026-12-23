@@ -128,6 +128,8 @@ local function CombinedAuraBarOwner(cfg)
     if not buff then return end
     local geometry = {}
     for key, value in pairs(buff) do geometry[key] = value end
+    local template = getmetatable(buff)
+    if template and template._msufA3GroupLayout then setmetatable(geometry, template) end
     geometry.combinedAuraBarFlow = true
     geometry.max = buff.max + debuff.max
     geometry.width, geometry.height = MSUF.AuraConfig.CombinedAuraBarBounds(buff, debuff)
