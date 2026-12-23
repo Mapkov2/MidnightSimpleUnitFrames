@@ -43,6 +43,14 @@ h:SetRaid(5)
 h:Event("GROUP_ROSTER_UPDATE")
 h:RunTimers()
 local frame = assert(GF.FrameForUnit("raid4"))
+-- Equal raid configurations reuse only the registered, frame-independent handlers.
+local peer = assert(GF.FrameForUnit("raid3"))
+for _, event in ipairs({ "UNIT_LEVEL", "UNIT_MAXHEALTH", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION",
+    "PARTY_MEMBER_ENABLE", "PARTY_MEMBER_DISABLE" }) do
+    assert(frame[event] and frame[event] == peer[event], "duplicated raid route for " .. event)
+end
+assert(frame._msufGroupLifecyclePlan and frame._msufGroupLifecyclePlan == peer._msufGroupLifecyclePlan,
+    "duplicated equivalent raid lifecycle plans")
 local health, attempts = assert(UF.elements.Health), 0
 local apply = health.Apply
 health.Apply = function(owner, ...)

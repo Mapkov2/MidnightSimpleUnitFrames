@@ -1161,6 +1161,7 @@ Health.UpdateValueGroupPercentLean = UpdateGroupPercentLean
 Health.UpdateValueGroupPercentText = UpdateGroupPercentText
 -- Static implementations are exposed on the element descriptor so Core can
 -- safely intern direct route prototypes without retaining frame-owned closures.
+Health.UpdateColorOnly = UpdateColorOnly
 Health.UpdateValueSinglePercent = UpdateSingle
 Health.UpdateValueSingleCurrent = UpdateSingleCurrent
 Health.UpdateValueSingleAbsolute = UpdateSingleAbsolute

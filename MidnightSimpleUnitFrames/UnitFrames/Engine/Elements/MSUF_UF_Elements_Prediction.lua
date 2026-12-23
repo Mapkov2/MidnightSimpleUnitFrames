@@ -1946,6 +1946,8 @@ function Prediction.SelectEventUpdate(frame, _spec, event)
   return UpdateFull
 end
 Prediction.NoDispatchUpdates = { [QueuePredictionDataEvent] = true }
+Prediction.UpdateFull = UpdateFull
+Prediction.QueuePredictionDataEvent = QueuePredictionDataEvent
 Prediction.UpdateGlowHealthFast = UpdateGlowHealthFast
 Prediction.UpdateFullHealthStripeFast = UpdateFullHealthStripeFast
 Prediction.UpdateMixedFollowHealthFast = UpdateMixedFollowHealthFast
