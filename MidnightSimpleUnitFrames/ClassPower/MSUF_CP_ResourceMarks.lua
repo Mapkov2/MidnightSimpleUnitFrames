@@ -406,7 +406,8 @@ end
 local function Target(rule)
     local player = E.GetPlayerFrame()
     if rule.target == "CLASS" then
-        if E.CP.isAuraPower or not E.CP.visible or type(E.CP.powerType) ~= "number" or not E.CP.bars[1] then return end
+        if E.CP.isAuraPower or not E.CP.visible or E.db.bars.showClassPower == false
+            or type(E.CP.powerType) ~= "number" or not E.CP.bars[1] then return end
         return E.CP.druidVisual or E.CP.container, E.CP.powerType, E.CP.powerToken, E.CP.bars
     elseif rule.target == "ALTMANA" then
         if E.AM.visible then return E.AM.bar, 0, "MANA" end
@@ -532,7 +533,9 @@ end
 -- bar that no longer shows their power type; show them again when it does. The
 -- full rebuild follows at combat end.
 local function Suspended(view)
-    if view.target == "CLASS" then return not E.CP.visible or E.CP.powerType ~= view.power end
+    if view.target == "CLASS" then
+        return not E.CP.visible or E.db.bars.showClassPower == false or E.CP.powerType ~= view.power
+    end
     if view.target == "ALTMANA" then return not E.AM.visible end
     local power = DisplayedPower(view.bar)
     return not Number(power) or power ~= view.power

@@ -181,4 +181,9 @@ Check(mark.shown and mark.points[1][4] == 100 and not second.shown, "a Mana mark
 combat = false
 marks.Disable()
 Check(not mark.shown and next(events.registered) == nil, "disable releases events and overlays")
+E.CP = { visible = true, isAuraPower = false, powerType = 3, powerToken = "ENERGY", bars = { bar }, container = bar }
+E.db.bars.showClassPower = false
+E.db.bars.resourceMarks = { { target = "CLASS", mode = "PERCENT", value = 50, mark = true } }
+marks.Refresh()
+Check(not created[1].marks[1].shown, "class resource mark remained visible after the Player class resource row was disabled")
 print("resource_mark_spell_cost_smoke: " .. checks .. " checks passed")
