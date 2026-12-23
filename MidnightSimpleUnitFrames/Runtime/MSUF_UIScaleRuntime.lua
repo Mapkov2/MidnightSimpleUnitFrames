@@ -143,6 +143,7 @@ local function FlushUnitframeReanchorAfterScale()
     RefreshGroupFrameGeometryAfterScale()
     local auras = MSUF.MSUF_Auras3
     if auras and auras.RefreshPixelLayout then auras.RefreshPixelLayout() end
+    MSUF.EditModeController.Ticker.RequestIdleSync()
 end
 local function ScheduleUnitframeReanchorAfterScale()
     if PublicGlobals.MSUF_ScaleReanchorPending then return end

@@ -130,6 +130,53 @@ if arg[3] == "edit" then
             assert(ns.History.GetHistoryState().activeSurfaces == surfaceCount, "lock leaked a history surface")
         end)
     end
+    Case("edit:boxes", function()
+        -- A box catches the mouse and carries the gold outline. It follows its frame when the menu beside Edit Mode,
+        -- MSUF's frame scale, the UI scale or the window size changes that frame.
+        assert(ns.Require("MSUF_SetMSUFEditModeDirect", "release edit")(true, "target"), "unlock refused")
+        h:RunDeferred()
+        local screen, wrong = env.UIParent, {}
+        local function ScreenRect(region)
+            local scale = region:GetEffectiveScale()
+            local left, bottom = region:GetLeft() * scale, region:GetBottom() * scale
+            return { left, bottom, left + region:GetWidth() * scale, bottom + region:GetHeight() * scale }
+        end
+        local function Box(key)
+            local box = em.Movers.Get(key)
+            return box and box:IsShown() and box
+        end
+        local function Step(label, change)
+            change()
+            h:RunDeferred()
+            for _, key in ipairs({ "target", "pet", "castbar_player" }) do
+                local have, off = ScreenRect(assert(Box(key), key .. " has no box")), 0
+                for i, edge in ipairs(ScreenRect(em.Registry.Get(key).getFrame())) do off = math.max(off, math.abs(have[i] - edge)) end
+                -- The attached power bar reaches 8 pixels past the frame.
+                if off > 9 then wrong[#wrong + 1] = ("%s: the box of %s is %.0f pixels off its frame"):format(label, key, off) end
+            end
+        end
+        Step("Edit Mode opened", function() end)
+        Step("Target made wider in the menu", function()
+            M.UnitFrameSize.Write({ key = "target" }, "w", env.MSUF_DB.target.width + 60)
+        end)
+        Step("Target of Target switched off in the menu", function() M.SetUnitValue("targettarget", "enabled", false) end)
+        if Box("targettarget") then wrong[#wrong + 1] = "the box of a frame that was switched off still catches the mouse" end
+        Step("Target's power bar detached in the menu", function() M.SetUnitValue("target", "powerBarDetached", true) end)
+        if not Box("power_target") then wrong[#wrong + 1] = "a power bar detached in the menu got no box to drag it" end
+        Step("MSUF Frame Scale changed", function() M.ApplyUnitFrameScaleSetting(0.8) end)
+        Step("the Suite changed the Global UI scale", function()
+            screen:SetSize(850 * 16 / 9, 850)
+            ns.Require("MSUF_SetGlobalUiScale", "release edit")(0.9, true)
+        end)
+        for i, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+            Step(event, function()
+                local height = ({ 960, 1125 })[i]
+                screen:SetSize(height * 16 / 9, height)
+                h:Event(event)
+            end)
+        end
+        assert(#wrong == 0, table.concat(wrong, "\n"))
+    end)
     assert(#h.violations == 0, "protected edit write: " .. tostring(h.violations[1]))
     assert(#failures == 0, table.concat(failures, "\n"))
     print("Edit Mode: " .. flavor .. " live unit/group unlock, move, nudge, undo and lock passed")

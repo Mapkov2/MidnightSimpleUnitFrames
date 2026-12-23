@@ -802,6 +802,8 @@ local function EnsureHUD()
     AttachDockHovers()
     DockUI.layoutEvents = DockUI.PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_HUD_LayoutEvents"))
     DockUI.layoutEvents:SetScript("OnEvent", function()
+        -- The frames take their new places in their own handlers of the same event.
+        EM2.Ticker.RequestIdleSync()
         if hudFrame and hudFrame:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
             ApplyDockLayout()
             DockUI.ScheduleLayoutSettle()

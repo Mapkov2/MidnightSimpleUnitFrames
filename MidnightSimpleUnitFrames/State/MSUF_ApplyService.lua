@@ -1037,6 +1037,8 @@ FlushApply = function()
         RefreshActiveBossPreview(wantPreview)
         if groupPreview then UI("RefreshGFNativePreviews", wantPreview) end
     end
+    -- Edit Mode's boxes are snapshots of the frames written above.
+    MSUF.EditModeController.Ticker.RequestIdleSync()
 end
 function Apply.QueueFlush()
     NoteWrite()
