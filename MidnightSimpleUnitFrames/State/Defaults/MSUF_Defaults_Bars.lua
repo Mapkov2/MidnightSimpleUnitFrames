@@ -255,7 +255,8 @@ local function MSUF_Defaults_Stage_SeedBarTextureDefaults(g)
     if g.healAbsorbBarTexture ~= nil and not _MSUF_IsValidStatusbarKey(g.healAbsorbBarTexture) then
         g.healAbsorbBarTexture = nil
     end
-    if g.tempMaxHealthTexture ~= nil and not _MSUF_IsValidStatusbarKey(g.tempMaxHealthTexture) then
+    if g.tempMaxHealthTexture ~= nil and g.tempMaxHealthTexture ~= ""
+        and not _MSUF_IsValidStatusbarKey(g.tempMaxHealthTexture) then
         g.tempMaxHealthTexture = "Solid"
     end
     MSUF.DefaultsSchema.SeedGeneral(g, "bars_21")

@@ -199,6 +199,7 @@ local MSUF_PROFILEIO_GENERAL_TEXTURE_WARNING_KEYS = {
     "castbarBackgroundTexture",
     "absorbBarTexture",
     "healAbsorbBarTexture",
+    "healPredictionBarTexture",
 }
 
 local MSUF_PROFILEIO_BARS_TEXTURE_WARNING_KEYS = {
@@ -211,12 +212,15 @@ local MSUF_PROFILEIO_BARS_TEXTURE_WARNING_KEYS = {
 }
 
 local MSUF_PROFILEIO_UNIT_TEXTURE_WARNING_KEYS = {
+    "healthBarTexture",
+    "healthBarBackgroundTexture",
     "barTexture",
     "barBackgroundTexture",
     "powerBarTexture",
     "powerBarBgTexture",
     "absorbBarTexture",
     "healAbsorbBarTexture",
+    "healPredictionBarTexture",
 }
 
 local MSUF_PROFILEIO_MEDIA_UNIT_SCOPE_KEYS = {
@@ -227,8 +231,12 @@ local MSUF_PROFILEIO_GROUP_TEXTURE_WARNING_KEYS = {
     "barTexture",
     "barBackgroundTexture",
     "barBgTexture",
+    "powerBarTexture",
+    "powerBarBgTexture",
     "absorbBarTexture",
     "healAbsorbBarTexture",
+    "healPredictionBarTexture",
+    "targetsBarTexture",
 }
 
 local function MSUF_ProfileIO_CollectProfileMediaWarnings(profile)
@@ -250,7 +258,7 @@ local function MSUF_ProfileIO_CollectProfileMediaWarnings(profile)
             MSUF_ProfileIO_CollectStatusbarTextureWarnings(scope, scopeKey, MSUF_PROFILEIO_UNIT_TEXTURE_WARNING_KEYS)
         end
     end
-    for _, scopeKey in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+    for _, scopeKey in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
         local scope = profile[scopeKey]
         if type(scope) == "table" then
             MSUF_ProfileIO_CollectStatusbarTextureWarnings(scope, scopeKey, MSUF_PROFILEIO_GROUP_TEXTURE_WARNING_KEYS)

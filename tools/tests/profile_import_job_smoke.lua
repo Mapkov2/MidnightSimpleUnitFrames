@@ -315,6 +315,38 @@ do
 end
 
 local subset = Fixture("base_msuf4_unitselection")
+do
+    local receiver = World()
+    local imported = receiver.core.PublicGlobals.MSUF_ImportFromString
+    local castbarOnly = Fixture("base_msuf4_castbar")
+    receiver.env.MSUF_DB.general.tempMaxHealthTexture = ""
+    receiver.env.MSUF_DB.general.castbarWidth = 317
+    assert(imported(castbarOnly), "castbar-only import failed")
+    assert(receiver.env.MSUF_DB.general.castbarWidth ~= 317, "castbar-only fixture did not apply")
+    assert(receiver.env.MSUF_DB.general.tempMaxHealthTexture == "",
+        "castbar-only import replaced the explicit same-as-foreground health texture")
+end
+do
+    local sender, receiver = World(), World()
+    local missingPath = "Interface\\MSUF_Test_Missing\\B35_17"
+    sender.env.MSUF_DB.player.healthBarTexture = missingPath
+    sender.env.MSUF_DB.gf_priority.powerBarTexture = missingPath
+    sender.env.MSUF_DB.general.healPredictionBarTexture = missingPath
+    local text = assert(sender.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
+    local isKnown = receiver.core.PublicGlobals.MSUF_IsKnownFileAsset
+    receiver.core.PublicGlobals.MSUF_IsKnownFileAsset = function(path)
+        if type(path) == "string" and path:find("MSUF_Test_Missing", 1, true) then return false end
+        return isKnown and isKnown(path)
+    end
+    assert(receiver.core.PublicGlobals.MSUF_ImportFromString(text), "media-warning profile import failed")
+    local warnings = assert(receiver.core.PublicGlobals.MSUF_ProfileIO_GetLastImportWarnings(),
+        "import did not publish missing-texture warnings")
+    local found = {}
+    for _, warning in ipairs(warnings) do found[warning.label] = warning.value end
+    assert(found["player.healthBarTexture"] == missingPath, "missing unit health texture was not reported")
+    assert(found["gf_priority.powerBarTexture"] == missingPath, "missing Priority power texture was not reported")
+    assert(found["general.healPredictionBarTexture"] == missingPath, "missing heal-prediction texture was not reported")
+end
 local live = assert(begin(Fixture("base_msuf4_castbar")))
 assert(not Prepare(live))
 async.env.MSUF_DB.focus.width = 173
