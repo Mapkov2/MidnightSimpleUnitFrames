@@ -23,7 +23,8 @@ local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
 local OWN = {
     player = { castbarPlayerOffsetX = 77, castbarPlayerOffsetY = -240, castbarPlayerBarWidth = 420, castbarPlayerBarHeight = 30,
         castbarPlayerDetached = true, castbarPlayerIconZoom = 80, castbarPlayerMatchWidth = "utility", castbarPlayerShowTargetName = true,
-        castbarPlayerTargetNameFontSize = 22, showGCDBar = true, gcdBarDetached = true, gcdBarX = 12, gcdBarWidth = 333 },
+        castbarPlayerTargetNameFontSize = 22, showGCDBar = true, gcdBarDetached = true, gcdBarX = 12, gcdBarWidth = 333,
+        gcdBarColorEnabled = true, gcdBarColor = { .9, .1, .1 } },
     target = { castbarTargetOffsetY = 60, castbarTargetBarWidth = 350, enableTargetCastbar = false, castbarTargetBackend = "HIDE" },
     focus = { castbarFocusBarWidth = 300, enableFocusKickIcon = true, focusKickIconOffsetX = 55 },
     boss = { bossCastbarOffsetX = -40, bossCastbarWidth = 260 },

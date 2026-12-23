@@ -148,7 +148,7 @@ local CASTBAR_GENERAL_KEYS = KSW [[
 ]]
 -- The frame a castbar key of the general table belongs to: the selected-frame export's rule, plus the timer bars and the
 -- GCD bar (both on Player > Castbar) and the focus interrupt icon (Focus > Castbar).
-local UNIT_CASTBAR_OWNER = { castbarTimers = "player" }
+local UNIT_CASTBAR_OWNER = { castbarTimers = "player", gcdBarColorEnabled = "player", gcdBarColor = "player" }
 for key in pairs(CASTBAR_GENERAL_KEYS) do
     if key:find("GCDBar", 1, true) or StartsWith(key, "gcdBar") then UNIT_CASTBAR_OWNER[key] = "player"
     elseif key:find("ocusKick", 1, true) then UNIT_CASTBAR_OWNER[key] = "focus" end
