@@ -644,6 +644,7 @@ IdentityTopology.UnregisterDirectIdentityRefreshContainer = function(container)
         A3._directIdentityGroupOwnerCounts = nil
         A3._groupAuraPresenceState = nil
         A3._groupAuraPresenceRefreshAllPending = nil
+        A3._groupAuraRosterIdentityPending = nil
         A3._groupAuraPresenceRefreshAllTimerPending = nil
         A3._groupAuraPresenceRefreshAllCheckIdentity = nil
         A3._groupAuraPresenceRefreshAllCheckAssist = nil

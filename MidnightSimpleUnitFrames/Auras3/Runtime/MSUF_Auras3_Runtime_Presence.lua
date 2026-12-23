@@ -390,9 +390,17 @@ end
 Presence.FlushScheduledGroupAuraPresenceRefreshAll = function()
     A3._groupAuraPresenceRefreshAllTimerPending = nil
     if A3._groupAuraPresenceRefreshAllPending ~= true then return false end
-    -- A timer queued just before the pull must not leak cold map/instance reads
-    -- into combat. Keep the merged request intact for PLAYER_REGEN_ENABLED.
-    if InCombat() then return false end
+    -- A roster event queued just before the pull still needs the combat-safe
+    -- identity and assist pass. Keep the full presence request for regen.
+    local roster = A3._groupAuraRosterIdentityPending
+    A3._groupAuraRosterIdentityPending = nil
+    if InCombat() then
+        if roster then
+            Presence.UpdateAllGroupAuraPresenceIdentityStates()
+            Identity.ScheduleGroupAuraAssistRefreshAll(true, false)
+        end
+        return false
+    end
     A3._groupAuraPresenceRefreshAllPending = nil
     local checkIdentity = A3._groupAuraPresenceRefreshAllCheckIdentity == true
     local checkAssist = A3._groupAuraPresenceRefreshAllCheckAssist == true

@@ -18,6 +18,7 @@ local function OracleSource()
     return source:sub(1, first - 1) .. source:sub(last + 1)
 end
 
+local hiddenGUID = {}
 local function Run(oracle, memberChange)
     local writes, flip, trail = 0, {}, {}
     local h = Harness.New(root, flavor, { beforeBoot = function(h)
@@ -28,7 +29,11 @@ local function Run(oracle, memberChange)
         h.env.C_AddOns.IsAddOnLoaded = function() return true end
         h.env.UnitCanAssist = function(_, unit) return not flip[unit] end
         -- Both clients have this function. It takes away the assist gates of helpful lanes, which the alpha runs are about.
-        if memberChange then h.env.UnitIsPlayerControlledOrGroupMember = function() return true end end
+        if memberChange then
+            h.env.UnitIsPlayerControlledOrGroupMember = function() return true end
+            local isSecret = h.env.issecretvalue
+            h.env.issecretvalue = function(value) return value == hiddenGUID or isSecret(value) end
+        end
         local M = h.widgets.Methods
         local function Noop() end
         for _, name in ipairs({ "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
@@ -183,9 +188,10 @@ Run(false, function(h, Drain)
     h.env.UnitGUID = function(unit) return guid(seat[unit] or unit) end
     function h.widgets.Methods:UpdateAllAuras() reads[self] = (reads[self] or 0) + 1 end
     function h.widgets.Methods:GetOnUpdateMode() return 2 end -- a working container has its update scheduled right after a request
-    local function Roster(when, changed)
+    local function Roster(when, changed, pull)
         reads = {}
         h:Event("GROUP_ROSTER_UPDATE")
+        if pull then h:EnterCombat() end
         Drain()
         local lanes = {}
         for _, frame in ipairs(h.widgets.frames) do
@@ -210,6 +216,43 @@ Run(false, function(h, Drain)
     Roster("same members after the trade in combat", false)
     h:LeaveCombat()
     Roster("after combat", false)
+    -- A pull can land between the roster event and its coalesced callback.
+    -- A second pull can catch the callback reserved by PLAYER_REGEN_ENABLED.
+    local position, mapReads = h.env.UnitPosition, 0
+    h.env.UnitPosition = function(...)
+        mapReads = mapReads + 1
+        if position then return position(...) end
+    end
+    local identity = h.core.MSUF_Auras3.Runtime.Identity
+    local assist, passes = identity.ScheduleGroupAuraAssistRefreshAll, 0
+    identity.ScheduleGroupAuraAssistRefreshAll = function(...)
+        passes = passes + 1
+        return assist(...)
+    end
+    Trade()
+    Roster("trade immediately before pull", true, true)
+    assert(mapReads == 0, "pre-pull roster did map work in combat")
+    h:LeaveCombat()
+    Trade()
+    Roster("trade during a short combat break", true, true)
+    assert(mapReads == 0, "a second pull let map work through")
+    assert(passes == 2, "each pending roster needs one assist pass")
+    h:LeaveCombat()
+    h:EnterCombat()
+    local readGUID = h.env.UnitGUID
+    h.env.UnitGUID = function(unit)
+        if unit == "raid2" then return hiddenGUID end
+        return readGUID(unit)
+    end
+    reads = {}
+    Drain()
+    h.env.UnitGUID = readGUID
+    assert(not next(reads) and passes == 2, "a pull without a new roster repeated the refresh")
+    assert(mapReads == 0, "a rapid pull ran the deferred map check")
+    h:LeaveCombat()
+    Drain()
+    assert(mapReads > 0, "combat dropped the pending map check")
+    Roster("settled after the pulls", false)
 end)
 
 print(("auras3_identity_alpha_world_smoke: OK (%d steps, %d alpha states, %d writes against %d)"):format(

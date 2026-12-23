@@ -164,7 +164,8 @@ end
 -- a portal+zone+world burst never allocates two post-combat timers.
 IdentityRefresh.FlushDeferredDirectIdentityColdWork = function()
     A3._directIdentityColdResumeTimerPending = nil
-    if InCombat() then return false end
+    -- Each queue guards its own cold work. Presence can also carry a roster
+    -- update that arrived between regen and another pull.
     local any = Presence.FlushScheduledGroupAuraPresenceRefreshAll()
     any = IdentityRefresh.FlushScheduledDirectIdentityRefreshAll() or any
     return any

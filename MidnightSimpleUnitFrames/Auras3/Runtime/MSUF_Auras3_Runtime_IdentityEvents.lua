@@ -159,10 +159,12 @@ local function OnEvent(frame, event, unit, arg2)
         -- identity path combat-live, but defer the new 6.07 map/other-
         -- instance reconciliation until OOC.
         if InCombat() then
+            A3._groupAuraRosterIdentityPending = nil
             Presence.UpdateAllGroupAuraPresenceIdentityStates()
             Presence.ScheduleGroupAuraPresenceRefreshAll(true, false)
             Identity.ScheduleGroupAuraAssistRefreshAll(true, false)
         else
+            A3._groupAuraRosterIdentityPending = true
             Presence.ScheduleGroupAuraPresenceRefreshAll(true, true)
         end
         return
