@@ -7,6 +7,7 @@
 
 local _, MSUF = ...
 local Castbars = MSUF.Require("MSUF", "Castbars/MSUF_PlayerCastbarRuntime.lua").Castbars
+local GCD = Castbars.GCD
 local Config = Castbars.Config
 local Fade = Castbars.Style.Fade
 local Bridge = Castbars.Bridge
@@ -1589,6 +1590,10 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
     if event == "UNIT_SPELLCAST_START"
         or event == "UNIT_SPELLCAST_CHANNEL_START"
         or event == "UNIT_SPELLCAST_EMPOWER_START" then
+        if GCD.invalidateInstantSpellActive then
+            local _, _, spellID = ...
+            GCD.InvalidateInstantSpell(spellID)
+        end
         frame._msufCastSucceeded = nil
         if frame._msufFadeDriver then Fade.Begin(frame) end
         if event ~= "UNIT_SPELLCAST_CHANNEL_START" then

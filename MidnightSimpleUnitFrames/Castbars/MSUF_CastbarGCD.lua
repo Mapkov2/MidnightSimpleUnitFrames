@@ -321,7 +321,7 @@ local spellIcons = {}
 local PlainNumber = RequireUtilsFunction("Castbar_PlainNumber")
 
 --- Resolves and caches name/icon for an instant spell. Returns nil for
---- hard-casts (and records them in the skip set).
+--- hard-casts; only spells with no GCD trigger enter the skip set.
 local function ResolveInstantSpell(spellID)
     local name = spellNames[spellID]
     if name ~= nil then return name, spellIcons[spellID] end
@@ -338,7 +338,6 @@ local function ResolveInstantSpell(spellID)
     local castTime = PlainNumber(info.castTime)
     if castTime == nil then return nil end
     if castTime > 0 then
-        spellSkip[spellID] = true
         return nil
     end
 
@@ -608,6 +607,7 @@ local function SyncRegistration()
         EditModeAPI.RefreshElement("MSUF.GCD", "bar")
     end
     local want = IsGCDBarEnabled() and GCDBarSupported() and not SystemOff("unitframes")
+    GCD.invalidateInstantSpellActive = want
     local g = GeneralDB()
     -- Settings can change during an instant. The detached surface was refreshed above.
     if want and activeFrame and activeFrame._msufGCDActive and not activeFrame._msufDetachedGCD
@@ -705,6 +705,20 @@ GCD.CreateSurface = function(parent, detached)
 end
 GCD.LayoutSurface = LayoutDetached
 GCD.SetDetachedPosition = SetDetachedPosition
+local function InvalidateInstantSpell(spellID)
+    if not IsGCDBarEnabled(GeneralDB()) then return end
+    spellID = PlainNumber(spellID)
+    if spellID then
+        spellNames[spellID], spellIcons[spellID], spellSkip[spellID] = nil, nil, nil
+        return
+    end
+    -- Midnight can hide the event's spellID. Forget only positive metadata in
+    -- place so a later successful event resolves the current cast state again.
+    for id in pairs(spellNames) do
+        spellNames[id], spellIcons[id] = nil, nil
+    end
+end
+GCD.InvalidateInstantSpell = InvalidateInstantSpell
 GCD.PaintSample = function(frame, g)
     if not frame._msufDetachedGCD then
         Castbars.Visuals.RefreshCastbarFrame(frame, "player", g)

@@ -64,7 +64,10 @@ local function New()
         w.starts, w.last = w.starts + 1, id
     end
     env.ResolveInstantSpell = Compile("ResolveInstantSpell", env)
-    w.fire, w.env = Compile("OnSucceeded", env), env
+    local onSucceeded = Compile("OnSucceeded", env)
+    w.invalidate = Compile("InvalidateInstantSpell", env)
+    w.fire = function(id) return onSucceeded(id) end
+    w.env = env
     return w
 end
 local function Budget(label, w, spell, unknown)
@@ -149,6 +152,37 @@ do
     assert(w.starts == 0 and not w.env.spellSkip[100], "inactive GCD permanently skipped a GCD spell")
     w.active = true w.fire(100)
     assert(w.starts == 1 and w.last == 100, "inactive first observation did not recover")
+end
+do
+    local w = New()
+    local info = w.env.C_Spell.GetSpellInfo(100)
+    info.castTime = 2000
+    w.active = true
+    w.fire(100)
+    assert(w.starts == 0 and not w.env.spellSkip[100], "hard cast was shown or permanently skipped")
+    info.castTime = 0
+    w.fire(100)
+    assert(w.starts == 1 and w.last == 100, "instant proc of a previously hard-cast spell was skipped")
+end
+do
+    local w = New()
+    local getInfo = w.env.C_Spell.GetSpellInfo
+    w.active = true
+    w.fire(100)
+    assert(w.starts == 1, "player instant did not start")
+    local info = w.env.C_Spell.GetSpellInfo(100)
+    info.castTime = 2000
+    w.invalidate(100)
+    w.fire(100)
+    assert(w.starts == 1 and w.env.spellNames[100] == nil,
+        "observed hard-cast reused positive instant metadata")
+    info.castTime = 0
+    w.fire(100)
+    assert(w.starts == 2 and w.env.spellNames[100] ~= nil,
+        "instant metadata did not recover after a hard-cast invalidation")
+    w.invalidate(Secrets.New("number"))
+    assert(next(w.env.spellNames) == nil and next(w.env.spellIcons) == nil,
+        "secret START spellID did not clear positive metadata in place")
 end
 do
     local w = New()
@@ -291,6 +325,27 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
             assert(frame.castText:GetText() == "Spell 100" and frame._msufStableDurationObj == stable,
                 "off-GCD event changed real spell/duration ownership")
             world:Advance(1.7)
+            if mode == "readable" and not secret and not offFirst then
+                -- A real hard-cast START carries an unreadable spellID on this
+                -- strict world. STOP may precede SUCCEEDED, so keep the marker
+                -- through STOP and prove the same previously cached ID is not
+                -- presented as an instant GCD.
+                world:StartCast("player", "Spell 100", 1, 77, { spellID = 100 })
+                world:Broadcast("UNIT_SPELLCAST_START", world:Payload("UNIT_SPELLCAST_START", "player", 77))
+                world:Broadcast("UNIT_SPELLCAST_STOP", world:Payload("UNIT_SPELLCAST_STOP", "player", 77))
+                local getInfo = env.C_Spell.GetSpellInfo
+                env.C_Spell.GetSpellInfo = function(id)
+                    local info = getInfo(id)
+                    if id == 100 then info.castTime = 2000 end
+                    return info
+                end
+                world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+                world:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 100)
+                assert(frame._msufGCDActive ~= true,
+                    "real START→STOP→SUCCEEDED reused a cached instant spell ID")
+                env.C_Spell.GetSpellInfo = getInfo
+                world:Advance(1.7)
+            end
             if mode ~= "readable" then
                 assert(frame._msufGCDActive ~= true, "previous unknown GCD did not finish")
                 world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
