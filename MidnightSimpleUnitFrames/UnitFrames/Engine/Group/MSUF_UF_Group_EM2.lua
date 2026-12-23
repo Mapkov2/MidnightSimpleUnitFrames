@@ -100,9 +100,10 @@ local function GetConf(kind)
   return gf.GetConf(kind)
 end
 
+--- Group Frames off this session: no group block exists that Edit Mode could place.
 local function KindEnabled(kind)
   local conf = GetConf(kind)
-  return conf and conf.enabled == true
+  return conf and conf.enabled == true and not MSUF.Lifecycle.SystemOff("groupframes")
 end
 
 --- Hard dependencies on exports of files that load before this one (Kernel Util,
@@ -306,7 +307,7 @@ end
 
 
 local function IsPreviewActive(kind)
-  if not (_em2Active and _previewShownByEM2 and ShouldShowPreviewKind(kind)) then
+  if not (_em2Active and _previewShownByEM2 and ShouldShowPreviewKind(kind)) or MSUF.Lifecycle.SystemOff("groupframes") then
     return false
   end
   if kind == "priority" then
@@ -967,6 +968,13 @@ local function HideGroupPreviewsAndMovers(gf, hidePopups)
   end
 end
 
+-- Group Frames turned off while Edit Mode is open: its group blocks leave with the frames.
+MSUF.Lifecycle.OnSystemStop("groupframes", function()
+  if not _em2Active then return end
+  HideGroupPreviewsAndMovers(GF(), true)
+  EM2.Movers.SyncAll()
+end)
+
 local function HidePreviewOnly()
   local gf = GF()
   _previewShownByEM2 = false
@@ -1157,8 +1165,7 @@ local function RegisterAdditionalMovers()
             return live and live.GetAdditionalEditPreviewFrame and live.GetAdditionalEditPreviewFrame(kind, prefix)
           end,
           isEnabled = function()
-            local conf = GetConf(kind)
-            return conf and conf.enabled == true and conf[prefix .. "Enabled"] == true
+            return KindEnabled(kind) and GetConf(kind)[prefix .. "Enabled"] == true
           end,
           getPosition = Capture, setPosition = Restore,
           extraControls = { Dimension("width", Translate("Width"), 20, 500), Dimension("height", Translate("Height"), 10, 200) },

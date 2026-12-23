@@ -148,6 +148,43 @@ do
   end
 end
 
+-- Group Frames switched off (Modules page): a player in a party gets no group block to drag, whether Edit Mode is open or opens later.
+-- The switch holds for the whole session, so this block stays the last one.
+do
+  local EM2 = core.PublicGlobals.MSUF_EM2
+  local party = GF.GetConf("party")
+  party.petsEnabled = true
+  EditMode(false)
+  h:SetRoster({ "player", "party1", "party2" })
+  h:Event("GROUP_ROSTER_UPDATE")
+  Settle()
+  EditMode(true)
+  local function Blocks()
+    local shown = {}
+    for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
+      local config, mover = EM2.Registry.Get(key), EM2.Movers.Get(key)
+      if config and (config.isEnabled() or mover and mover:IsShown() or config.peekFrame() and config.peekFrame():IsShown()) then
+        shown[#shown + 1] = key
+      end
+    end
+    for key, config in pairs(EM2.Registry.All()) do
+      local mover = EM2.Movers.Get(key)
+      if key:find("msuf_group_extras", 1, true) and (config.isEnabled() or mover and mover:IsShown()) then shown[#shown + 1] = key end
+    end
+    table.sort(shown)
+    return table.concat(shown, ", ")
+  end
+  assert(Blocks():find("gf_party", 1, true), "a player in a party has no party block in Edit Mode")
+  assert(core.Lifecycle.SetSystemWantedOff("groupframes", true), "the Modules switch was refused")
+  Settle()
+  Check(Blocks() == "", "Group Frames switched off while Edit Mode is open, still offered there: " .. Blocks())
+  local previews = #(GF._previewFrames.raid or {})
+  Check(previews == 0, previews .. " raid samples stay on screen with Group Frames off")
+  EditMode(false)
+  EditMode(true)
+  Check(Blocks() == "", "Edit Mode opened with Group Frames off, offered there: " .. Blocks())
+end
+
 assert(#h.eventErrors == 0, h.eventErrors[1])
 assert(#failures == 0, flavor .. ":\n  " .. table.concat(failures, "\n  "))
 print("editmode_group_samples_smoke: ok (" .. flavor .. ")")
