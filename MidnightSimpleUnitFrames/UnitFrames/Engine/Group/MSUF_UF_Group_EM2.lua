@@ -1318,6 +1318,8 @@ end
 --- header anchors without replacing the runtime's public functions.
 local function OnGroupRuntimeMutation(operation)
   RefreshEditModePreviewAfterRuntimeChange()
+  -- Another group size can bring another size layout, and the popup writes its boxes into the one that is shown.
+  if operation == "headerLayout" then SyncGFPopups() end
   if operation == "rebuildAll" and _em2Active and C_Timer then
     C_Timer.After(0.06, RefreshEditModePreviewAfterRuntimeChange)
     C_Timer.After(0.25, RefreshEditModePreviewAfterRuntimeChange)

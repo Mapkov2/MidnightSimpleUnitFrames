@@ -791,6 +791,8 @@ local function FlushHeaderLayoutSettle()
     pendingCombatBindings = nil
     did = GF.RefreshHeaderLayout()
     did = RefreshStartupVisuals() or did
+    -- Edit Mode shows samples where no real group frames are: joining or leaving a group swaps them.
+    if GF._groupEditActive then NotifyRuntimeObservers("headerLayout") end
   end
   if state == SETTLE.ROSTER then did = RefreshVisibleRosterState(ROSTER_IDENTITY_REASON) or did end
   if pendingCombatBindings then
