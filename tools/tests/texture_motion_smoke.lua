@@ -99,6 +99,33 @@ conf.healthTenths, conf.powerTenths = true, false
 Apply()
 assert(hp._msufTenths == grid and grid:IsShown() and not mana:IsShown())
 
+-- Reparenting a layer invalidates its cached frame level: SetParent can reset
+-- the holder level to its new parent's level even when the desired level is unchanged.
+do
+    local levelHolder = frame._msufTexLayers[1]
+    w.core.UF.EnsureHealthVisualRoot(frame)
+    local parent = assert(frame._msufHealthVisualRoot, "missing health visual root for follow-alpha test")
+    local originalSetParent = levelHolder.SetParent
+    function levelHolder:SetParent(newParent)
+        originalSetParent(self, newParent)
+        self:SetFrameLevel(newParent:GetFrameLevel())
+    end
+    conf.texLayerFollowFrameAlpha = false
+    Apply()
+    local independent = assert(frame._msufHealthIndependentVisualRoot, "missing independent visual root")
+    assert(levelHolder:GetParent() == independent, "follow-alpha off did not detach the layer from the alpha-following root")
+    local desired = assert(levelHolder._msufTexLayerLevel, "texture layer did not cache its desired level")
+    assert(levelHolder:GetFrameLevel() == desired, "detached texture layer did not restore its desired frame level")
+    conf.texLayerFollowFrameAlpha = true
+    Apply()
+    assert(levelHolder:GetParent() == parent, "follow-alpha on did not restore the visual-root parent")
+    assert(levelHolder:GetFrameLevel() == desired, "reparented texture layer retained a stale frame level")
+    levelHolder.SetParent = originalSetParent
+    levelHolder:SetParent(frame)
+    levelHolder._msufTexLayerLevel = nil
+    frame._msufHealthVisualRoot, frame._msufHealthIndependentVisualRoot = nil, nil
+end
+
 -- Splitting must punch through empty and full HP without touching power.
 do
     local methods, attached, writes = w.h.widgets.Methods, {}, 0

@@ -1103,6 +1103,14 @@ local function RestoreStatic(holder, tex)
   tex:SetAlpha(1)
 end
 
+local function SyncHolderParent(frame, holder, visualParent)
+  if not frame._msufHealthVisualRoot or not holder or holder:GetParent() == visualParent then return true end
+  if InCombatLockdown and InCombatLockdown() then return false end
+  holder:SetParent(visualParent)
+  holder._msufTexLayerLevel = nil
+  return true
+end
+
 local function ApplySlot(frame, conf, unitKey, slot, event)
   local keys = SLOT_KEYS[slot]
   local prefix = keys.prefix
@@ -1122,10 +1130,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
     visualParent = MSUF.UF.EnsureHealthVisualRoot(frame, true)
     if not visualParent then return end
   end
-  if frame._msufHealthVisualRoot and holder and holder:GetParent() ~= visualParent then
-    if InCombatLockdown and InCombatLockdown() then return end
-    holder:SetParent(visualParent)
-  end
+  if not SyncHolderParent(frame, holder, visualParent) then return end
   if not holder then
     if not holders then
       holders = {}
