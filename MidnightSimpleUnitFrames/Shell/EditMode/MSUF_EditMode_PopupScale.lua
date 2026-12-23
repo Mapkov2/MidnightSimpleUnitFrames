@@ -80,128 +80,144 @@ end
 
 local FrameRectToUIParent = MSUF.Geometry.PopupRect
 
-local function ClampVisualIntoScreen(left, top, visualW, visualH)
-    if not (UIParent and UIParent.GetWidth and UIParent.GetHeight) then return left, top end
-    local screenW = UIParent:GetWidth() or 0
-    local screenH = UIParent:GetHeight() or 0
-    visualW = max(1, tonumber(visualW) or 1)
-    visualH = max(1, tonumber(visualH) or 1)
-    left = max(0, min(tonumber(left) or 0, max(0, screenW - visualW)))
-    top = max(visualH, min(tonumber(top) or screenH, screenH))
-    return left, top
+-- Use the explicit shell size. Fitting the pixel-rounded rectangle can feed each
+-- scale change back into OnSizeChanged.
+-- Hidden shells have no placement yet. Fit to the viewport until their first layout.
+local function FitScale(frame, requested)
+    local w, h = frame:GetWidth(true), frame:GetHeight(true)
+    local scale = requested
+    if w and w > 0 then scale = min(scale, UIParent:GetWidth() / w) end
+    if h and h > 0 then scale = min(scale, UIParent:GetHeight() / h) end
+    if scale > 0 and frame:GetScale() ~= scale then frame:SetScale(scale) end
 end
 
---- Clamp the frame fully inside UIParent. SetClampedToScreen only kicks in
---- on drag/resize, not on a programmatic SetPoint after a scale change, so a
---- scaled-up popup can hang off-screen. We pull the TOPLEFT anchor offsets
---- (which live in the frame's own scaled coordinate space) back into view.
-local function ClampIntoScreen(frame, left, top)
-    if not (frame and UIParent and frame.GetWidth and frame.GetHeight) then return left, top end
-    local f2u = FrameScaleToUIParent(frame)
-    --- Screen extents in UIParent space.
-    local screenW = UIParent:GetWidth() or 0
-    local screenH = UIParent:GetHeight() or 0
-    --- Frame size in UIParent space.
-    local w = (frame:GetWidth() or 0) * f2u
-    local h = (frame:GetHeight() or 0) * f2u
-    --- Anchor is TOPLEFT relative to UIParent BOTTOMLEFT, offsets in frame space.
-    --- Convert to UIParent space, clamp, convert back.
-    local uLeft = (left or 0) * f2u
-    local uTop = (top or 0) * f2u
-    uLeft = max(0, min(uLeft, max(0, screenW - w)))
-    uTop = max(h, min(uTop, screenH))
-    return uLeft / f2u, uTop / f2u
+-- Keep a unit clear of clickable toolbar edges for pixel rounding.
+local function ToolbarRect(region)
+    if not (region and region:IsVisible()) then return end
+    local l, r, t, b = MSUF.Geometry.VisibleRect(region)
+    if l and r > l and t > b then return l - 1, r + 1, t + 1, b - 1 end
 end
 
-local function AnchorTopLeft(frame, left, top)
-    if not (frame and frame.GetLeft and frame.GetTop and frame.ClearAllPoints and frame.SetPoint) then return nil, nil end
-    left, top = left or frame:GetLeft(), top or frame:GetTop()
-    if not (left and top) then return nil, nil end
-    left, top = ClampIntoScreen(frame, left, top)
-    frame:ClearAllPoints()
-    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-    return left, top
-end
-
-local function AnchorTopLeftVisual(frame, uiLeft, uiTop)
-    if not (frame and frame.GetWidth and frame.GetHeight) then return nil, nil end
-    local scale = FrameScaleToUIParent(frame)
-    local visualW = (frame:GetWidth() or 0) * scale
-    local visualH = (frame:GetHeight() or 0) * scale
-    uiLeft, uiTop = ClampVisualIntoScreen(uiLeft, uiTop, visualW, visualH)
-    return AnchorTopLeft(frame, (uiLeft or 0) / scale, (uiTop or 0) / scale)
-end
-
--- The owner supplies the same frame or group container that the mover
--- outlines. The toolbar lies above the popups and would take their clicks, so
--- it stays clear too. All comparisons are in UIParent units, including scaled popups.
-local function PlaceBeside(frame, target)
-    if not target or target == UIParent then return end
-    local blocks = {}
-    local function Block(region)
-        local l, r, t, b = MSUF.Geometry.VisibleRect(region)
-        if not l or r <= l or t <= b then return end
-        blocks[#blocks + 1] = { l = l, r = r, t = t, b = b }
-        return l, r, t, b
+-- A popup must fit entirely on one side of each toolbar rectangle.
+local function Outside(visit, left, right, top, bottom, l, r, t, b)
+    if not l or l >= right or r <= left or t <= bottom or b >= top then
+        visit(left, right, top, bottom)
+        return
     end
-    local l, r, t, b = Block(target)
-    if not l then return end
-    local hud, row2 = MSUF.Optional("MSUF_EM2_HUD"), MSUF.Optional("MSUF_EM2_HUD_Row2")
-    if hud and hud:IsVisible() then Block(hud) end
-    if row2 and row2:IsVisible() then Block(row2) end
-    local scale = FrameScaleToUIParent(frame)
-    local w, h = frame:GetWidth() * scale, frame:GetHeight() * scale
-    local left, top = ReadPopupPos(frame)
-    left, top = left or frame:GetLeft(), top or frame:GetTop()
-    local x, y = ClampVisualIntoScreen(left and left * scale or (l + r - w) / 2,
-        top and top * scale or (t + b + h) / 2, w, h)
-    local function Overlap(cx, cy)
-        local area = 0
-        for _, block in ipairs(blocks) do
-            area = area + max(0, min(cx + w, block.r) - max(cx, block.l)) * max(0, min(cy, block.t) - max(cy - h, block.b))
+    if b > bottom then visit(left, right, b, bottom) end
+    if t < top then visit(left, right, top, t) end
+    if l > left then visit(left, l, top, bottom) end
+    if r < right then visit(r, right, top, bottom) end
+end
+
+-- Preview and release use the same placement. Sample the layout on open, reflow and
+-- grip press so moving the pointer needs neither frame queries nor temporary tables.
+local function CreatePlacement(frame, selection)
+    local layout = scaledFrames[frame]
+    local hudL, hudR, hudT, hudB
+    local screenW, screenH, baseW, baseH, requested, left, top
+    local l, r, t, b, rowL, rowR, rowT, rowB
+    local bestScale, bestArea, bestDistance, bestX, bestY
+    local x1, x2, y2, y1, scale, w, h, x, y
+
+    local function Try(cx, cy)
+        cx, cy = max(x1, min(cx, x2 - w)), min(y2, max(cy, y1 + h))
+        local area = l and max(0, min(cx + w, r) - max(cx, l)) * max(0, min(cy, t) - max(cy - h, b)) or 0
+        local dx, dy = cx - x, cy - y
+        local distance = dx * dx + dy * dy
+        if not bestScale or scale > bestScale or area < bestArea or area == bestArea and distance < bestDistance then
+            bestScale, bestArea, bestDistance, bestX, bestY = scale, area, distance, cx, cy
         end
         return area
     end
-    if Overlap(x, y) == 0 then
-        AnchorTopLeft(frame, x / scale, y / scale)
-        return false
-    end
 
-    -- Move only as far as needed. On a screen too small for any clear
-    -- side, the least covered area is at one of the four corners.
-    local bestX, bestY, bestArea, bestDistance
-    local function Try(cx, cy)
-        cx, cy = ClampVisualIntoScreen(cx, cy, w, h)
-        local overlap = Overlap(cx, cy)
-        local dx, dy = cx - x, cy - y
-        local distance = dx * dx + dy * dy
-        if not bestArea or overlap < bestArea or overlap == bestArea and distance < bestDistance then
-            bestX, bestY, bestArea, bestDistance = cx, cy, overlap, distance
+    local function Room(lowX, highX, highY, lowY)
+        scale = min(requested, (highX - lowX) / baseW, (highY - lowY) / baseH)
+        if bestScale and scale < bestScale then return end
+        x1, x2, y2, y1 = lowX, highX, highY, lowY
+        w, h = baseW * scale, baseH * scale
+        x = left or ((l and l + r or screenW) - w) / 2
+        y = top or ((l and t + b or screenH) + h) / 2
+        -- Within a usable region, keep the selected mover clear where possible.
+        if Try(x, y) == 0 then return end
+        local gap = 12
+        Try(l - gap - w, y)
+        Try(r + gap, y)
+        Try(x, t + gap + h)
+        Try(x, b - gap)
+        if bestArea > 0 then
+            Try(x1, y2)
+            Try(x2 - w, y2)
+            Try(x1, y1 + h)
+            Try(x2 - w, y1 + h)
         end
     end
-    local gap = 12
-    local xs, ys = { x }, { y }
-    for _, block in ipairs(blocks) do
-        xs[#xs + 1], xs[#xs + 2] = block.l - gap - w, block.r + gap
-        ys[#ys + 1], ys[#ys + 2] = block.t + gap + h, block.b - gap
-    end
-    for _, cx in ipairs(xs) do
-        for _, cy in ipairs(ys) do Try(cx, cy) end
-    end
-    if bestArea > 0 then
-        local right, upper = UIParent:GetWidth() - w, UIParent:GetHeight()
-        Try(0, upper)
-        Try(right, upper)
-        Try(0, h)
-        Try(right, h)
-    end
-    AnchorTopLeft(frame, bestX / scale, bestY / scale)
-    return true
-end
 
-local function CenterFrame(frame)
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    local function ClearRow(lowX, highX, highY, lowY)
+        Outside(Room, lowX, highX, highY, lowY, rowL, rowR, rowT, rowB)
+    end
+
+    function layout.Measure()
+        screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+        baseW, baseH = frame:GetWidth(true), frame:GetHeight(true)
+        if baseW <= 0 or baseH <= 0 or screenW <= 0 or screenH <= 0 then return end
+        local target = selection and not frame._msufEM2CenterOnShow and selection(frame)
+        l, r, t, b = MSUF.Geometry.VisibleRect(target ~= UIParent and target or nil)
+        if l and (r <= l or t <= b) then l = nil end
+        hudL, hudR, hudT, hudB = ToolbarRect(MSUF.Optional("MSUF_EM2_HUD"))
+        rowL, rowR, rowT, rowB = ToolbarRect(MSUF.Optional("MSUF_EM2_HUD_Row2"))
+        return baseW, baseH
+    end
+
+    function layout.Project(zoom, uiLeft, uiTop)
+        if frame._msufEM2CenterOnShow then uiLeft, uiTop = nil, nil end
+        if uiLeft and uiTop then
+            local right, bottom = uiLeft + baseW * zoom, uiTop - baseH * zoom
+            if uiLeft >= 0 and right <= screenW and bottom >= 0 and uiTop <= screenH
+                and (not l or right <= l or uiLeft >= r or uiTop <= b or bottom >= t)
+                and (not hudL or right <= hudL or uiLeft >= hudR or uiTop <= hudB or bottom >= hudT)
+                and (not rowL or right <= rowL or uiLeft >= rowR or uiTop <= rowB or bottom >= rowT) then
+                return uiLeft, uiTop, zoom
+            end
+        end
+        left, top, requested, bestScale = uiLeft, uiTop, zoom, nil
+        Outside(ClearRow, 0, screenW, screenH, 0, hudL, hudR, hudT, hudB)
+        if not bestScale then Room(0, screenW, screenH, 0) end
+        return bestX, bestY, bestScale
+    end
+
+    return function()
+        if not layout.Measure() then return end
+        local zoom = ReadScale()
+        local centered, drag = frame._msufEM2CenterOnShow, frame._msufEM2ScaleDrag
+        local uiLeft, uiTop
+        if drag then
+            uiLeft, uiTop = drag.uiLeft, drag.uiTop
+            drag.lastX, drag.lastY = nil, nil
+            drag.baseW, drag.baseH = baseW, baseH
+        elseif not centered then
+            uiLeft, uiTop = ReadPopupPos(frame)
+            if uiLeft and uiTop then
+                uiLeft, uiTop = uiLeft * zoom, uiTop * zoom
+            else
+                local currentLeft, _, currentTop = FrameRectToUIParent(frame)
+                uiLeft, uiTop = currentLeft, currentTop
+            end
+        end
+        local px, py, fitted = layout.Project(zoom, uiLeft, uiTop)
+        if frame:GetScale() ~= fitted then frame:SetScale(fitted) end
+        local actual = FrameScaleToUIParent(frame)
+        local anchor, relative, dx, dy = "TOPLEFT", "BOTTOMLEFT", px / actual, py / actual
+        if centered and px == (screenW - baseW * fitted) / 2 and py == (screenH + baseH * fitted) / 2 then
+            anchor, relative, dx, dy = "CENTER", "CENTER", 0, 0
+        end
+        local point, parent, rel, offX, offY = frame:GetPoint(1)
+        if point ~= anchor or parent ~= UIParent or rel ~= relative or offX ~= dx or offY ~= dy then
+            frame:ClearAllPoints()
+            frame:SetPoint(anchor, UIParent, relative, dx, dy)
+        end
+        return l ~= nil
+    end
 end
 
 local function ApplyProxyPriority(proxy, owner)
@@ -216,7 +232,6 @@ end
 local function EnsureScaleProxy(frame)
     if frame._msufEM2ScaleProxy then return frame._msufEM2ScaleProxy end
     local proxy = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent), true)
-    ApplyProxyPriority(proxy, frame)
     proxy:Hide()
 
     local fill = PixelLayoutRegion(proxy:CreateTexture(nil, "BACKGROUND"))
@@ -252,12 +267,9 @@ local function EnsureScaleProxy(frame)
 end
 
 local function ShowScaleProxy(frame, state, scale)
-    if not (frame and state) then return end
-    local proxy = EnsureScaleProxy(frame)
-    ApplyProxyPriority(proxy, frame)
-    local visualW = (state.baseW or 440) * scale
-    local visualH = (state.baseH or 292) * scale
-    local left, top = ClampVisualIntoScreen(state.uiLeft or 0, state.uiTop or 0, visualW, visualH)
+    local proxy = frame._msufEM2ScaleProxy
+    local left, top, fitted = scaledFrames[frame].Project(scale, state.uiLeft, state.uiTop)
+    local visualW, visualH = state.baseW * fitted, state.baseH * fitted
     proxy:ClearAllPoints()
     proxy:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
     proxy:SetSize(visualW, visualH)
@@ -275,10 +287,10 @@ local function HideScaleProxy(frame)
     end
 end
 
-local function ApplyScale(scale)
-    scale = ClampScale(scale)
-    for frame in pairs(scaledFrames) do
-        if frame and frame.SetScale then frame:SetScale(scale) end
+function EM2.RefitPopups(scale)
+    for frame, layout in pairs(scaledFrames) do
+        if frame:IsShown() then layout.Refit()
+        elseif scale then FitScale(frame, scale) end
     end
 end
 
@@ -304,63 +316,43 @@ function EM2.SetPopupScale(scale)
         end
     end
     WriteScale(scale)
-    ApplyScale(scale)
+    EM2.RefitPopups(scale)
     return scale
 end
 
 local function AttachPopupPlacement(frame, selection, finish)
-    local temporary
-    local function SavePosition()
-        if temporary or frame._msufEM2CenterOnShow then return end
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if left and top then WritePopupPos(frame, left, top) end
+    local Place = CreatePlacement(frame, selection)
+    local refitting
+    local function Refit()
+        if refitting or not frame:IsShown() then return end
+        refitting = true
+        local placed = Place()
+        refitting = nil
+        return placed
     end
-    frame._msufEM2SavePosition = SavePosition
-
-    --- Persist position when the user finishes dragging the popup.
+    scaledFrames[frame].Refit = Refit
+    frame:HookScript("OnSizeChanged", Refit)
     frame:HookScript("OnDragStop", function()
-        temporary = nil
-        SavePosition()
-    end)
-
-    frame:HookScript("OnShow", function(self)
-        self:SetScale(ReadScale())
-        if selection and not self._msufEM2CenterOnShow then
-            temporary = PlaceBeside(self, selection(self))
-            if temporary ~= nil then return end
+        if frame._msufEM2CenterOnShow then return end
+        local left, _, top = FrameRectToUIParent(frame)
+        if left and top then
+            local requested = ReadScale()
+            WritePopupPos(frame, left / requested, top / requested)
+            Refit()
         end
-        --- Restore the saved position, then re-clamp: a popup could have been
-        --- left off-screen, or the scale may have changed (via another popup)
-        --- while this one was hidden.
-        local function Place()
-            if not self:IsShown() then return end
-            if self._msufEM2CenterOnShow then
-                CenterFrame(self)
-                return
-            end
-            -- A mover not yet laid out on the first show can now have bounds.
-            if selection then
-                temporary = PlaceBeside(self, selection(self))
-                if temporary ~= nil then return end
-            end
-            local left, top = ReadPopupPos(self)
-            AnchorTopLeft(self, left, top)
-        end
-        C_Timer.After(0, Place)
     end)
-    frame:HookScript("OnHide", function(self)
-        finish(false)
-        if not selection then SavePosition() end
+    frame:HookScript("OnShow", function()
+        -- A mover not yet laid out on the first show can have bounds next frame.
+        if not Refit() and selection and not frame._msufEM2CenterOnShow then C_Timer.After(0, Refit) end
     end)
+    frame:HookScript("OnHide", function() finish(false) end)
 end
 
 function EM2.AttachPopupScaleGrip(frame, selection)
     if not (frame and frame.CreateTexture and frame.SetScale) or frame._msufEM2ScaleGrip then return frame end
 
-    scaledFrames[frame] = true
-    frame._msufEM2BaseW = frame.GetWidth and frame:GetWidth() or 440
-    frame._msufEM2BaseH = frame.GetHeight and frame:GetHeight() or 292
-    frame:SetScale(ReadScale())
+    scaledFrames[frame] = {}
+    FitScale(frame, ReadScale())
 
     local grip = PixelLayoutRegion(CreateFrame("Button", nil, frame))
     grip:SetSize(18, 18)
@@ -394,47 +386,43 @@ function EM2.AttachPopupScaleGrip(frame, selection)
         end
         local x, y = CursorPositionInUIParent()
         if not x then return end
-        local scaleW = (state.visualW + (x - state.cursorX)) / state.baseW
-        local scaleH = (state.visualH + (state.cursorY - y)) / state.baseH
-        local nextScale = (abs(scaleW - state.startScale) >= abs(scaleH - state.startScale)) and scaleW or scaleH
-        nextScale = ClampScale(nextScale)
-        frame._msufEM2PendingScale = nextScale
+        if x == state.lastX and y == state.lastY then return end
+        local firstSample = state.lastX == nil
+        state.lastX, state.lastY = x, y
+        local dw, dh = (x - state.cursorX) / state.baseW, (state.cursorY - y) / state.baseH
+        local delta = abs(dw) >= abs(dh) and dw or dh
+        -- Enlarging a fitted popup must never lower its preferred zoom.
+        local nextScale = ClampScale(state.startScale + delta)
+        if delta == 0 or delta > 0 and nextScale <= state.preferred then nextScale = state.preferred end
+        local pending = nextScale ~= state.preferred and nextScale or nil
+        if not firstSample and pending == state.pending then return end
+        state.pending = pending
         ShowScaleProxy(frame, state, nextScale)
     end
 
     local function begin(button)
         if button == "RightButton" then
-            local uiLeft, _, uiTop = FrameRectToUIParent(frame)
             EM2.SetPopupScale(DEFAULT_SCALE)
-            if frame._msufEM2CenterOnShow then CenterFrame(frame)
-            elseif uiLeft and uiTop then AnchorTopLeftVisual(frame, uiLeft, uiTop)
-            else AnchorTopLeft(frame) end
-            if frame._msufEM2SavePosition then frame._msufEM2SavePosition() end
             return
         end
         if button ~= "LeftButton" then return end
         local x, y = CursorPositionInUIParent()
         if not x then return end
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if not (left and top) then return end
         local uiLeft, _, uiTop = FrameRectToUIParent(frame)
-        local currentScale = ClampScale(frame.GetScale and frame:GetScale() or ReadScale())
-        local baseW = frame.GetWidth and frame:GetWidth() or frame._msufEM2BaseW or 440
-        local baseH = frame.GetHeight and frame:GetHeight() or frame._msufEM2BaseH or 292
+        if not (uiLeft and uiTop) then return end
+        local baseW, baseH = scaledFrames[frame].Measure()
+        if not baseW then return end
+        ApplyProxyPriority(EnsureScaleProxy(frame), frame)
         frame._msufEM2ScaleDrag = {
             cursorX = x,
             cursorY = y,
-            startScale = currentScale,
+            startScale = frame:GetScale(),
+            preferred = ReadScale(),
             baseW = baseW,
             baseH = baseH,
-            visualW = baseW * currentScale,
-            visualH = baseH * currentScale,
-            left = left,
-            top = top,
-            uiLeft = uiLeft or (left * currentScale),
-            uiTop = uiTop or (top * currentScale),
+            uiLeft = uiLeft,
+            uiTop = uiTop,
         }
-        frame._msufEM2PendingScale = currentScale
         MSUF.EditModeKinds.Attach("subframe", grip, update)
         update()
     end
@@ -442,19 +430,11 @@ function EM2.AttachPopupScaleGrip(frame, selection)
     finish = function(apply)
         local state = frame._msufEM2ScaleDrag
         frame._msufEM2FinishingScale = true
-        if state then update() end
+        if apply and state then update() end
         MSUF.EditModeKinds.Detach(grip)
-        frame._msufEM2ScaleDrag = nil
         HideScaleProxy(frame)
-        if apply and state then
-            --- Apply scale first so AnchorTopLeft/ClampIntoScreen see the new
-            --- scale and frame size when pulling the popup back on-screen.
-            EM2.SetPopupScale(frame._msufEM2PendingScale or state.startScale or ReadScale())
-            if frame._msufEM2CenterOnShow then CenterFrame(frame)
-            else AnchorTopLeftVisual(frame, state.uiLeft, state.uiTop) end
-            if frame._msufEM2SavePosition then frame._msufEM2SavePosition() end
-        end
-        frame._msufEM2PendingScale = nil
+        if apply and state and state.pending then EM2.SetPopupScale(state.pending) end
+        frame._msufEM2ScaleDrag = nil
         frame._msufEM2FinishingScale = nil
     end
 

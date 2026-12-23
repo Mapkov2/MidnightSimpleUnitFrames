@@ -234,6 +234,7 @@ local function ApplyDockLayout(skipControls)
         HUD.RefreshControls(true)
     end
     SetDockExpanded(true)
+    EM2.RefitPopups()
     if state.autoHide then ScheduleDockAutoHide() end
 end
 
@@ -870,9 +871,12 @@ local function SetLayoutEventsEnabled(enabled)
         DockUI.layoutEvents:SetScript("OnEvent", function()
             -- The frames take their new places in their own handlers of the same event.
             EM2.Ticker.RequestIdleSync()
-            if hudFrame and hudFrame:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+            if InCombatLockdown and InCombatLockdown() then return end
+            if hudFrame and hudFrame:IsShown() then
                 ApplyDockLayout()
                 DockUI.ScheduleLayoutSettle()
+            else
+                EM2.RefitPopups()
             end
         end)
     end

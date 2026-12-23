@@ -90,6 +90,51 @@ assert(math.abs(x - wanted.left) < .01 and math.abs(y - wanted.top) < .01, "lost
 Close(popup)
 assert(store[popupName] == wanted, "opening a popup rewrote the profile")
 
+-- Fitting an expanded popup is temporary, even when the viewport changes while it is open.
+do
+    ui.width, ui.height = 1365, 768
+    db.player.powerBarDetached = true
+    local saved = { left = 100, top = 950 }
+    store[popupName], db.general.editModePopupScale = saved, 1.5
+    Area(player, 950, 340, 250, 40, 1)
+    assert(em.UnitPopup.Open("player", player))
+    Shown(popup, player)
+    local function Fits()
+        assert(popup:GetWidth() * popup:GetScale() <= ui.width + .01)
+        assert(popup:GetHeight() * popup:GetScale() <= ui.height + .01)
+        assert(em.GetPopupScale() == 1.5 and store[popupName] == saved and saved.left == 100 and saved.top == 950)
+    end
+    Fits()
+    -- A scale change can report a pixel-rounded rectangle on the next layout pass.
+    -- The shell's explicit dimensions are unchanged, so fitting must settle immediately.
+    local scale = popup:GetScale()
+    local height = popup.GetHeight
+    popup.GetHeight = function(self, ignoreRect)
+        return height(self) + (ignoreRect and 0 or .4)
+    end
+    popup:GetScript("OnSizeChanged")(popup)
+    assert(popup:GetScale() == scale, "pixel rounding fed another scale change back into the popup")
+    popup.GetHeight = height
+    ui.width, ui.height = 960, 540
+    world:FireEvent("DISPLAY_SIZE_CHANGED")
+    Fits()
+    ui.width, ui.height = 2560, 1440
+    world:FireEvent("UI_SCALE_CHANGED")
+    Fits()
+    assert(popup:GetScale() == 1.5, "lost preferred zoom")
+    local _, _, _, left, top = popup:GetPoint(1)
+    assert(math.abs(left - saved.left) < .01 and math.abs(top - saved.top) < .01, "lost preferred position")
+    ui.width, ui.height = 1365, 768
+    world:FireEvent("DISPLAY_SIZE_CHANGED")
+    db.player.powerBarDetached = false
+    em.UnitPopup.Sync()
+    popup:GetScript("OnSizeChanged")(popup)
+    Fits()
+    assert(popup:GetScale() == 1.5, "collapsed popup did not regain preferred zoom")
+    Close(popup)
+    assert(store[popupName] == saved, "automatic fit saved a temporary position")
+end
+
 -- With no preference the popup can move to another side when the target
 -- touches an edge. A deliberate drag must still set a new preference.
 store[popupName] = nil
@@ -155,16 +200,17 @@ store[popupName], env.MSUF_EM2_HUD, env.MSUF_EM2_HUD_Row2 = before, nil, nil
 -- 1.15 (668) every button still has its own place on the screen; Done and Discard are not covered by a tool.
 do
     local AT = { TOP = 1, TOPLEFT = 1, TOPRIGHT = 1, BOTTOM = 0, BOTTOMLEFT = 0, BOTTOMRIGHT = 0 }
-    -- Lower edge, upper edge and scale in UIParent units, from the anchors, sizes and scales the toolbar really set.
-    local function Span(frame)
-        if frame == ui then return 0, ui.height, 1 end
-        local point, relative, relativePoint, _, y = frame:GetPoint(1)
-        local low, high = Span(relative or frame:GetParent())
-        local _, _, scale = Span(frame:GetParent())
-        scale = scale * frame:GetScale()
-        local height = frame:GetHeight() * scale
-        local bottom = low + (high - low) * (AT[relativePoint] or .5) + y * scale - height * (AT[point] or .5)
-        return bottom, bottom + height, scale
+    local AX = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, RIGHT = 1, TOPRIGHT = 1, BOTTOMRIGHT = 1 }
+    -- Derive the client bounds from the actual anchors, in UIParent units.
+    local function Span(frame, horizontal)
+        if frame == ui then return 0, horizontal and ui.width or ui.height, 1 end
+        local point, relative, relativePoint, dx, dy = frame:GetPoint(1)
+        local low, high = Span(relative or frame:GetParent(), horizontal)
+        local scale = frame:GetEffectiveScale() / ui:GetEffectiveScale()
+        local size = (horizontal and frame:GetWidth() or frame:GetHeight()) * scale
+        local at, offset = horizontal and AX or AT, horizontal and dx or dy
+        local start = low + (high - low) * (at[relativePoint] or .5) + offset * scale - size * (at[point] or .5)
+        return start, start + size, scale
     end
     local function Buttons(frame, found)
         for _, child in ipairs({ frame:GetChildren() }) do
@@ -192,6 +238,151 @@ do
     end
     local width, height = ui.width, ui.height
     local docks = em.HUDDock.EnsurePositionPopup()._dockButtons
+
+    -- Unlike the recorded fixture coordinates, these bounds follow each dock layout and the actual popup zoom.
+    local function BindEdges(frame)
+        frame.GetLeft = function(self) return (Span(self, true)) / (self:GetEffectiveScale() / ui:GetEffectiveScale()) end
+        frame.GetRight = function(self) return select(2, Span(self, true)) / (self:GetEffectiveScale() / ui:GetEffectiveScale()) end
+        frame.GetBottom = function(self) return (Span(self)) / (self:GetEffectiveScale() / ui:GetEffectiveScale()) end
+        frame.GetTop = function(self) return select(2, Span(self)) / (self:GetEffectiveScale() / ui:GetEffectiveScale()) end
+    end
+    local cross
+    for _, child in ipairs({ popup:GetChildren() }) do
+        if child:GetPoint(1) == "TOPRIGHT" and child:GetScript("OnClick") then cross = child end
+    end
+    assert(cross, "missing close button")
+    local function CheckClear(label)
+        local left, right = Span(popup, true)
+        local bottom, top = Span(popup)
+        assert(left >= -.01 and right <= ui.width + .01 and bottom >= -.01 and top <= ui.height + .01, label .. " escaped")
+        local x1, x2 = Span(cross, true)
+        local y1, y2 = Span(cross)
+        local cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        for _, block in ipairs({ hud, row2 }) do
+            local l, r = Span(block, true)
+            local b, t = Span(block)
+            assert(block:IsVisible() and (cx < l or cx > r or cy < b or cy > t), label .. " close click intercepted by " .. block:GetName())
+            assert(right <= l + .01 or left >= r - .01 or top <= b + .01 or bottom >= t - .01, label .. " overlaps " .. block:GetName())
+        end
+    end
+    local function Screen(w, h)
+        ui.width, ui.height = w, h
+        world:FireEvent("DISPLAY_SIZE_CHANGED")
+        world.widgets:RunTimers()
+    end
+    local uiScale, zoom, cursor, down = ui:GetScale(), em.GetPopupScale(), env.GetCursorPosition, env.IsMouseButtonDown
+    ui:SetScale(1)
+    env.MSUF_EM2_HUD, env.MSUF_EM2_HUD_Row2 = hud, row2
+    BindEdges(hud)
+    BindEdges(row2)
+    BindEdges(popup)
+    Screen(1365 + 1/3, 768)
+    db.player.powerBarDetached = true
+    local saved = { left = 0, top = 512 }
+    store[popupName], db.general.editModePopupScale = saved, 1.5
+    Area(player, 970, 330, 268, 42, 1)
+    assert(em.UnitPopup.Open("player", player))
+    Shown(popup, player)
+    CheckClear("detached")
+    local grip, pointer = popup._msufEM2ScaleGrip, 550
+    env.GetCursorPosition = function() return pointer, 10 end
+    env.IsMouseButtonDown = function() return true end
+    local function Drag(dx)
+        grip:GetScript("OnMouseDown")(grip, "LeftButton")
+        pointer = pointer + dx
+        grip:GetScript("OnMouseUp")(grip, "LeftButton")
+    end
+    local initial = popup:GetScale()
+    Drag(0)
+    assert(em.GetPopupScale() == 1.5 and popup:GetScale() == initial and saved.top == 512, "click changed preferred zoom")
+    Drag(56)
+    assert(em.GetPopupScale() == 1.5 and popup:GetScale() == initial, "a limited outward drag reduced the preferred zoom")
+    -- A larger viewport can restore the full zoom while the grip is still held.
+    grip:GetScript("OnMouseDown")(grip, "LeftButton")
+    pointer = pointer + 56
+    local activeDriver = core.EditModeDragDriver.GetFrame()
+    activeDriver:GetScript("OnUpdate")(activeDriver, .016)
+    Screen(2560, 1440)
+    activeDriver:GetScript("OnUpdate")(activeDriver, .016)
+    local previewWidth = popup._msufEM2ScaleProxy:GetWidth()
+    grip:GetScript("OnMouseUp")(grip, "LeftButton")
+    assert(popup:GetScale() == 1.5, "a larger viewport lost the preferred zoom")
+    assert(math.abs(previewWidth - popup:GetWidth() * popup:GetScale()) < .01, "held grip kept the old viewport")
+    Screen(1365 + 1/3, 768)
+    for step = 1, 2 do
+        Drag(-56)
+        assert(math.abs((initial - popup:GetScale()) * popup:GetWidth() - 56 * step) < .01, "grip ignored the visible size")
+        assert(math.abs(saved.top * em.GetPopupScale() - 768) < .01, "grip lost the preferred position")
+        CheckClear("resized")
+    end
+    grip:GetScript("OnMouseDown")(grip, "RightButton")
+    assert(em.GetPopupScale() == 1)
+    CheckClear("reset")
+    Screen(1280, 720)
+    em.SetPopupScale(1.5)
+    popup:GetScript("OnDragStart")(popup, "LeftButton")
+    popup:ClearAllPoints()
+    popup:SetPoint("TOPLEFT", ui, "BOTTOMLEFT", 80 / popup:GetScale(), 700 / popup:GetScale())
+    popup:GetScript("OnDragStop")(popup)
+    world.widgets:RunTimers()
+    assert(math.abs(store[popupName].left * 1.5 - 80) < .01 and math.abs(store[popupName].top * 1.5 - 700) < .01,
+        "moving clear of the HUD overwrote the requested drag position")
+    CheckClear("manual drag")
+    cross:GetScript("OnClick")(cross, "LeftButton")
+    assert(not popup:IsShown(), "click did not close the popup")
+    Close(popup)
+
+    db.player.powerBarDetached = false
+    em.SetPopupScale(1)
+    Screen(1920, 1080)
+    Area(player, 1100, 330, 268, 42, 1)
+    store[popupName] = { left = 310, top = 1068 }
+    assert(em.UnitPopup.Open("player", player))
+    Shown(popup, player)
+    CheckClear("normal")
+    em.HUD.SetMenuVisible(true)
+    Screen(1800, 1020)
+    em.HUD.SetMenuVisible(false)
+    CheckClear("resume")
+    world.widgets:RunTimers()
+    CheckClear("settled")
+    for _, edge in ipairs({ "BOTTOM", "LEFT", "RIGHT", "TOP" }) do
+        docks[edge]:GetScript("OnClick")(docks[edge], "LeftButton")
+        CheckClear(edge)
+        world.widgets:RunTimers()
+    end
+    Close(popup)
+
+    -- Growing beyond the space above the inspector moves the preview beside it, just like the final popup.
+    Screen(3840 / 2.25, 2160 / 2.25)
+    docks.LEFT:GetScript("OnClick")(docks.LEFT, "LeftButton")
+    world.widgets:RunTimers()
+    Area(player, 22, 912, 122, 24, 1)
+    store[popupName] = { left = 362, top = 936 }
+    assert(em.UnitPopup.Open("player", player))
+    Shown(popup, player)
+    grip:GetScript("OnMouseDown")(grip, "LeftButton")
+    pointer = pointer + .2 * popup:GetWidth()
+    local driver = core.EditModeDragDriver.GetFrame()
+    driver:GetScript("OnUpdate")(driver, .016)
+    local proxy = popup._msufEM2ScaleProxy
+    local pl, pr = Span(proxy, true)
+    local pb, pt = Span(proxy)
+    assert(proxy:IsShown() and math.abs(pr - pl - 1.2 * popup:GetWidth()) < .01 and popup:GetScale() == 1, "preview stuck in old region")
+    grip:GetScript("OnMouseUp")(grip, "LeftButton")
+    local fl, fr = Span(popup, true)
+    local fb, ft = Span(popup)
+    assert(math.abs(fl - pl) + math.abs(fr - pr) + math.abs(fb - pb) + math.abs(ft - pt) < .01, "preview differs from release")
+    CheckClear("side dock growth")
+    Close(popup)
+    for _, frame in ipairs({ hud, row2, popup }) do
+        frame.GetLeft, frame.GetRight, frame.GetBottom, frame.GetTop = nil, nil, nil, nil
+    end
+    ui:SetScale(uiScale)
+    db.general.editModePopupScale, store[popupName] = zoom, before
+    env.GetCursorPosition, env.IsMouseButtonDown = cursor, down
+    env.MSUF_EM2_HUD, env.MSUF_EM2_HUD_Row2 = nil, nil
+
     for _, side in ipairs({ "LEFT", "RIGHT" }) do
         for _, size in ipairs({ 1080, 768, 668 }) do
             ui.width, ui.height = size * 16 / 9, size
