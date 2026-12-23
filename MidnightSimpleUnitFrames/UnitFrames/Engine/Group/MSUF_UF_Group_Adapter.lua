@@ -531,6 +531,18 @@ local function SameApplied(frame, kind, unit, spec)
     and appliedPowerEnabled[frame] == (power and power.enabled == true)
 end
 
+--- Settings refreshed in place keep the compile serial. The frames such a refresh leaves out (free buttons and the
+--- samples of Edit Mode) drop their applied serial, so their next bind or preview paint applies them.
+function GF.ForgetUnrefreshedFrames(kind)
+  local editMode = MSUF_UnitEditModeActive == true
+  for i = 1, #GF.frameList do
+    local frame = GF.frameList[i]
+    if (GF.frames[frame] ~= true or (editMode and frame._msufGFIsPreviewFrame)) and (not kind or frame._msufGFKind == kind) then
+      appliedSerial[frame] = nil
+    end
+  end
+end
+
 local function NotifyGroupRangeUnitIdentity(frame)
   local update = frame and frame._msufUpdateGroupRangeFade
   if type(update) == "function" then

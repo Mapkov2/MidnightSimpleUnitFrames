@@ -924,7 +924,9 @@ end
 local function RefreshVisualsNow(kind, mask)
   local refreshedDomains = GF.RefreshCompiledSpecDomains
     and GF.RefreshCompiledSpecDomains(kind, mask) == true
-  if not refreshedDomains and GF.InvalidateCompiledSpecs then
+  if refreshedDomains then
+    GF.ForgetUnrefreshedFrames(kind)
+  elseif GF.InvalidateCompiledSpecs then
     GF.InvalidateCompiledSpecs(kind)
   end
   RefreshGroupBorderForMask(kind, mask)

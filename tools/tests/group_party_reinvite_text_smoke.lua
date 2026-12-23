@@ -248,6 +248,17 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
         mana = 123
       end
     end
+    -- The frame outline changes while the third button is free. The member who takes it shows the new one.
+    Roster({ "player", "party1", "party2" })
+    Roster({ "player", "party1" })
+    h.env.MSUF_DB.bars.barOutlineThickness = 6
+    h.core.ApplyService.RequestBarOutline("test", "shared")
+    h:RunDeferred()
+    Roster({ "player", "party1", "party2" })
+    for _, unit in ipairs({ "party1", "party2" }) do
+      local size = select(5, h.GF.FrameForUnit(unit).MSUFBorderEdges.top:GetPoint(1))
+      assert(size == 6, "Bar outline thickness 6, set before the member joined, shows as " .. tostring(size) .. " on " .. unit)
+    end
     -- Walk through the portal to the inviter. A normal OOC world-entry pass
     -- must show the same group with current values before another roster event.
     location, hp, mana = leaderLocation, 1520, 413
