@@ -58,7 +58,7 @@ Metadata.runtimeUpdateOwners = BuildNameSet(
 -- form one apply transaction: applying only the structure leaves the icons inert
 -- until a later status-specific settings refresh.
 local STATUS_APPLY_ELEMENTS =
-  "StatusIndicators RaidMarkerIndicator LeaderIndicator LevelIndicator " ..
+  "StatusIndicators RaidMarkerIndicator LeaderIndicator LevelIndicator BossNumberIndicator " ..
   "RaidGroupIndicator EliteIndicator StatusTextIndicator CombatIndicator " ..
   "RestingIndicator IncomingResIndicator PVPIndicator StanceIndicator"
 

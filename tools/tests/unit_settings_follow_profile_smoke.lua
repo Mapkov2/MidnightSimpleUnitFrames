@@ -78,4 +78,28 @@ for _, item in ipairs(INDICATORS) do
         Switch(first)
     end
 end
+
+-- The boss number is drawn at login, and its menu switch works on the live frames.
+if UF.IsManagedUnit("boss1") then
+    local function Numbers()
+        local out = {}
+        for index = 1, 2 do
+            local text = UF.frames["boss" .. index].bossNumberText
+            out[index] = text and text:IsShown() and tostring(text:GetText()) or "none"
+        end
+        return table.concat(out, " ")
+    end
+    env.MSUF_DB.boss.enabled, env.MSUF_DB.boss.showBossNumberIndicator = true, true
+    Login()
+    assert(Numbers() == "1 2", "the boss frames do not show their number after login: " .. Numbers())
+    local ui = assert(M.EditorPilot.Open("boss"))
+    mw:RunTimers()
+    local part = assert(ui.partByKey["status:bossNumber"])
+    for _, shown in ipairs({ false, true }) do
+        assert(M.UnitEditorRows.SetPresence(part.presence or part, ui.scope, shown))
+        mw:RunTimers()
+        assert(env.MSUF_DB.boss.showBossNumberIndicator == shown)
+        assert(Numbers() == (shown and "1 2" or "none none"), "the menu switch did not reach the boss numbers: " .. Numbers())
+    end
+end
 print("PASS unit frame settings follow profile switch and Undo: " .. flavor)
