@@ -236,7 +236,10 @@ local function RunWidthSources()
     player.detachedPowerBarSyncClassPower = false
     bars.detachedPowerBarWidthMode = "cooldown"
     core.UF.Config.Refresh()
-    Check(env.MSUF_EnsureCooldownWidthObservers() == false, "observer scan before Suite anchor exists")
+    local missingEssential = env.EssentialCooldownViewer
+    env.EssentialCooldownViewer = nil
+    Check(env.MSUF_EnsureCooldownWidthObservers(true) == false, "observer scan before Suite anchor exists")
+    env.EssentialCooldownViewer = missingEssential
     suiteAnchors.EssentialCooldownViewer = suiteEss
     suiteAnchors.UtilityCooldownViewer = suiteUti
     suiteAnchors.BuffIconCooldownViewer = suiteBuf

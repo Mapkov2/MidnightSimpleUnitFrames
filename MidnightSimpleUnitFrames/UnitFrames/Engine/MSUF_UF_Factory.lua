@@ -1224,7 +1224,14 @@ local function OnCooldownWidthSourceChanged(frame)
 end
 
 local function ObserveCooldownWidthFrame(frame, sourceBit, castbarOnly)
-  if not IsCooldownViewerAnchorFrameUsable(frame) or not frame.HookScript then return false end
+  if not frame then return false end
+  local forbidden = frame.IsForbidden and frame:IsForbidden()
+  if issecretvalue and issecretvalue(forbidden) then return false end
+  if forbidden then return false end
+  if not Factory.AnchorRegionReadable(frame) then return false end
+  local hookScript = frame.HookScript
+  if issecretvalue and issecretvalue(hookScript) then return false end
+  if not hookScript then return false end
   local stage = cooldownWidthHooked[frame] or 0
   if stage ~= 3 then
     if InCombat() and frame.IsProtected and frame:IsProtected() then

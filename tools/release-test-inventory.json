@@ -655,6 +655,14 @@
       ]
     },
     {
+      "test": "tools/tests/cooldown_viewer_late_enable_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/unitframe_screen_position_anchor_smoke.lua",
       "phase": "runtime",
       "arguments": [
