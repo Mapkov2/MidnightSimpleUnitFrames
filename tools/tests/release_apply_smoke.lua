@@ -328,6 +328,23 @@ Case("row-undo", function()
         Follows("general.cooldownAnchorLayoutY", Places, -100, "target")
         ns.SetCooldownAnchorEnabled(false, false)
         Settle()
+        -- One width mode for the detached power bars of Player, Target and Focus: each of them takes the width of the cooldowns.
+        local units = { "player", "target", "focus" }
+        local function Detach(on)
+            env.MSUF_DB.player.detachedPowerBarSyncClassPower = not on
+            for _, unit in ipairs(units) do
+                env.MSUF_DB[unit].powerBarDetached = on
+                M.RequestUnitDomains(unit, "TEST", { power = true })
+            end
+            Settle()
+        end
+        Detach(true)
+        Follows("bars.detachedPowerBarWidthMode", function()
+            local widths = {}
+            for i, unit in ipairs(units) do widths[i] = ("%s %g"):format(unit, ns.UF.GetFrame(unit).targetPowerBar:GetWidth()) end
+            return table.concat(widths, ", ")
+        end, "cooldown", "target")
+        Detach(false)
     end
     -- The class resources draw their copy on the Target frame, not the Target frame itself.
     assert(ns.Require("MSUF_ClassPower_Apply", "release apply")({ full = true }), "class resources refused to start")

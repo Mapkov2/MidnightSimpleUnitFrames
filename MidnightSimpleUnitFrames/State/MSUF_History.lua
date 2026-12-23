@@ -1274,6 +1274,8 @@ local BAR_HISTORY_FLAGS = KeyFlags({
     aggroBorder = "aggroOutlineMode",
     healthDivisions = "healthTenths",
     barGradients = "healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength",
+    -- Player, Target and Focus share this one, but a class resource step restores the Player frame only.
+    power = "detachedPowerBarWidthMode",
     visual = [[
         tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
         tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
