@@ -10143,7 +10143,12 @@
           "order": 33,
           "line": "    <Script file=\"{file}\"/>\n"
         }
-      ]
+      ],
+      "reviews": {
+        "tools/lua-global-reads.tsv": [
+          "PlaySoundFile\tapi\tOptional native file playback, checked at first use. Blizzard_PrivateAurasUI.lua on classic, classic_era and classic_anniversary."
+        ]
+      }
     },
     {
       "path": "MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_Movers.lua",

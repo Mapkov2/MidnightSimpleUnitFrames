@@ -404,6 +404,7 @@ end
 local API = {
     version = 1,
     OpenUnitFrameSetup = OpenUnitFrameSetup,
+    PlaySetupSound = MSUF.PlaySetupSound,
     QuickSetup = function(open) return MSUF.FirstLoad6.QuickSetup(open) end,
     ApplyUIScaleProfile = ApplyUIScaleProfile,
     SetResourceStack = SetResourceStack,

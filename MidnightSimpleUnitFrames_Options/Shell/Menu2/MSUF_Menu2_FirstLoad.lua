@@ -546,6 +546,11 @@ local function BuildUnitFrameSetup(ctx)
     local scene = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft)
     scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
     scene:SetWidth(width)
+    if scene:IsVisible() then
+        MSUF.PlaySetupSound()
+    else
+        scene:HookScript("OnShow", MSUF.PlaySetupSound)
+    end
     local choices, withSuite = SetupChoices()
     -- No step counter: the Suite Setup window that follows counts its own steps.
     Text(scene, T, "GameFontNormalLarge", "Set up your frames", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")

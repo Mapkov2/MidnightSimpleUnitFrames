@@ -7,8 +7,14 @@ local function Run()
     -- Counts calls reaching shared widget-fixture methods; native engine cost is not modeled.
     local natives, counting = 0, false
     local errors, originalMethods = {}, {}
+    local sounds = 0
     local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
     local h = Harness.New(root, "Mainline", { beforeBoot = function(harness)
+        harness.env.PlaySoundFile = function(_, channel)
+            assert(channel == "SFX")
+            sounds = sounds + 1
+            return true
+        end
         MW.ApplyCoreTocMetadata(harness.world)
         MW.InstallNativeUnitInputs(harness.world)
         harness.env.MAX_BOSS_FRAMES = 5
@@ -42,6 +48,7 @@ local function Run()
         end
     end })
     local c, H = mw.core, mw.core.History
+    assert(sounds == 1, "first setup was not greeted")
     local api, em = c.EditModeAPI, c.PublicGlobals.MSUF_EM2
     local captures, capture = 0, api._CaptureHistorySnapshot
     api._CaptureHistorySnapshot = function(...)
@@ -110,6 +117,9 @@ local function Run()
         end
         error("missing Edit Mode frame " .. name)
     end
+    local logo = NamedFrame("MSUF_EM2_LogoIntro")
+    assert(logo:IsShown() and not logo:GetScript("OnUpdate"), "logo must use a native animation")
+    assert(sounds == 1 and not c.HostAPI.PlaySetupSound(), "first Edit Mode entry and setup must share a sound")
     local hud = NamedFrame("MSUF_EM2_HUD")
     local grid = NamedFrame("MSUF_EM2_Grid")
     assert(hud:GetAlpha() == 0 and em.HUDDock.introArmed and not em.HUDDock.introPlaying,
@@ -157,6 +167,7 @@ local function Run()
     assert(H.Redo() and mw.env.MSUF_DB.player.offsetX == before + 10)
     assert(H.ResetHistorySession() and mw.env.MSUF_DB.player.offsetX == before)
     Bench("exit", function() em.State.Exit() end)
+    assert(not logo:IsShown(), "exit left the logo on screen")
     assert(not intro:IsPlaying() and not grid._msufEditEntryFade:IsPlaying()
         and not moverParent._msufEditEntryFade:IsPlaying(),
         "Edit Mode exit leaked entry fades")
@@ -187,6 +198,7 @@ local function Run()
         H.CaptureHistory("listener edit", "test.listener", function() external.x = 31 end)
     end))
     assert(c.PublicGlobals.MSUF_SetMSUFEditModeDirect(true, "player"))
+    assert(not logo:IsShown() and sounds == 1, "re-entering replayed the logo or sound")
     assert(external.x == 31)
     assert(H.Undo() and external.x == 7, "reentrant listener lost pre-edit external state")
     assert(H.Redo() and external.x == 31)
