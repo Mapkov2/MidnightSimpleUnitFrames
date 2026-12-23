@@ -132,6 +132,13 @@ local function CallFrameMethod(frame, key, ...)
   return true, method(frame, ...)
 end
 
+-- An accessible frame can still forbid questions about its scripts, like
+-- Blizzard's SmartNavigationSecureHelper. Classic has no forbidden aspects.
+local function AllowsScriptQuery(frame)
+  return not frame.HasAnyForbiddenAspects
+    or MSUF.Secrets.PlainFalse(frame:HasAnyForbiddenAspects(Enum.ForbiddenAspect.ScriptBindings))
+end
+
 local function DumpDrivers()
   local EnumerateFrames = EnumerateFrames
   if not EnumerateFrames then
@@ -143,12 +150,12 @@ local function DumpDrivers()
   while f do
     -- EnumerateFrames crosses every addon's objects. Treat each accessor as a
     -- foreign boundary so one forbidden/broken frame cannot abort diagnostics.
-    if MSUF.Secrets.CanAccessFrame(f) then
+    if MSUF.Secrets.CanAccessFrame(f) and AllowsScriptQuery(f) then
       local scriptOK, script = CallFrameMethod(f, "GetScript", "OnUpdate")
       if scriptOK and type(script) == "function" then
         armed = armed + 1
         local visibleOK, isVisible = CallFrameMethod(f, "IsVisible")
-        if visibleOK and isVisible == true then
+        if visibleOK and MSUF.Secrets.PlainTrue(isVisible) then
           visible = visible + 1
           if visible <= 40 then
             local nameOK, debugName = CallFrameMethod(f, "GetDebugName")
