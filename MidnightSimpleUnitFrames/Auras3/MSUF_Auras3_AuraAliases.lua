@@ -8,15 +8,12 @@ local catalog = A3.AuraAliasCatalog
 -- No catalog (camelot without a known Forever marker): resolve nothing.
 if type(catalog) ~= "table" then function A3.CompileCustomAuraAliases() end return end
 local common, localized = catalog.common, catalog.localized
-local isB89 = catalog.encoding == "b89"
+local commonIndex, localizedIndex = catalog.commonIndex, catalog.localizedIndex
 local width = catalog.width or 4
 local step = width + 1
-local find, sub, byte, char = string.find, string.sub, string.byte, string.char
+local find, sub, byte = string.find, string.sub, string.byte
 local floor, tonumber, pairs = math.floor, tonumber, pairs
 local digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-local B89_CHARS = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_`abcdefghijklmnopqrstuvwxyz{|"
-local B89_BANK = 704969
-local B89_MAX = B89_BANK * 3
 local resolved, commonGroups, localizedGroups = {}, {}, {}
 
 local function ReadGroupB36(data, groups, token)
@@ -40,72 +37,111 @@ local function ReadGroupB36(data, groups, token)
     return group
 end
 
-local function DecodeB89Line(data, groups, first)
-    local group = groups[first]
-    if group then return group end
-    group = {}
-    local cur = first
-    local b = byte(data, cur)
-    while b and b ~= 10 do
-        local bank = 0
-        if b >= 125 then
-            bank = (b - 124) * B89_BANK
-            cur = cur + 1
+-- Each record carries the gap from the previous ID and the byte length
+-- of its encoded successor. Skip unrelated records with two direct reads.
+-- Indexed by the raw printable byte (33 to 126), without conversion.
+-- The last tag is a gap extension and consumes one additional digit.
+local advance = {
+    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+    1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8,
+    1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8,
+    1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8,
+    9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4,
+    5, 6, 7, 8, 9, 10, 11, 12,
+}
+local recordSize = {
+    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+    nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5,
+    5, 5, 5, 5, 5, 5, 5, 5, nil, nil, nil, nil, nil, 2,
+}
+
+-- The directory skips empty regions, then locates a 94-ID page. All
+-- offsets use three base-94 digits. See generate_aura_alias_catalog.py.
+local OFFSET_BIAS = 33 * (94 * 94 + 94 + 1)
+local function Successor(index, data, spellID)
+    local page = floor(spellID / 94)
+    local region = floor(page / 94)
+    local a, b, c = byte(index, 1, 3)
+    if not c or region >= (a * 94 + b) * 94 + c - OFFSET_BIAS then return end
+    local pos = region * 3 + 4
+    a, b, c = byte(index, pos, pos + 2)
+    if not c then return end
+    local leaf = (a * 94 + b) * 94 + c - OFFSET_BIAS
+    if leaf <= 0 then return end
+    pos = leaf + page % 94 * 3 + 1
+    local d, e, f
+    a, b, c, d, e, f = byte(index, pos, pos + 5)
+    if not f then return end
+    local offset = (a * 94 + b) * 94 + c - OFFSET_BIAS + 1
+    local limit = (d * 94 + e) * 94 + f - OFFSET_BIAS
+    if offset < 1 or limit > #data then return end
+    local id = page * 94 - 1
+    local getByte, increments, sizes = byte, advance, recordSize
+    while offset <= limit do
+        local tag = getByte(data, offset)
+        local gap = increments[tag]
+        if not gap then
+            if tag ~= 126 or offset >= limit then return end
+            id = id + getByte(data, offset + 1) - 33
+        else
+            id = id + gap
+            if id >= spellID then
+                if id > spellID then return end
+                if tag <= 64 then return id + floor((tag - 33) / 8) + 1 end
+                if tag <= 72 then return id - 1 end
+                if offset + sizes[tag] - 1 > limit then return end
+                local value = 0
+                for i = offset + 1, offset + sizes[tag] - 1 do
+                    value = value * 94 + byte(data, i) - 33
+                end
+                local distance = floor(value / 2) + 1
+                if value % 2 == 1 then return id - distance end
+                return id + distance
+            end
         end
-        local b1, b2, b3 = byte(data, cur, cur + 2)
-        local d1 = b1 <= 90 and (b1 - 33) or (b1 - 36)
-        local d2 = b2 <= 90 and (b2 - 33) or (b2 - 36)
-        local d3 = b3 <= 90 and (b3 - 33) or (b3 - 36)
-        group[#group + 1] = bank + (d1 * 89 + d2) * 89 + d3
-        cur = cur + 3
-        b = byte(data, cur)
+        offset = offset + sizes[tag]
     end
-    groups[first] = group
+end
+
+local function ReadIndexedGroup(index, data, groups, spellID)
+    if not index or not data then return end
+    local cached = groups[spellID]
+    if cached then return cached end
+    local id = Successor(index, data, spellID)
+    if not id or id == spellID then return end
+    local group = { spellID }
+    local previous = spellID
+    local wrapped = false
+    while id ~= spellID do
+        -- A valid group is sorted cyclically and wraps only once.
+        if not id or id <= 0 or id == previous then return end
+        if id < previous then
+            if wrapped or id > spellID then return end
+            wrapped = true
+        elseif wrapped and id > spellID then
+            return
+        end
+        if groups[id] then return groups[id] end
+        group[#group + 1] = id
+        previous = id
+        id = Successor(index, data, id)
+    end
+    if wrapped then table.sort(group) end
+    groups[group[1]] = group
     return group
 end
 
-local function ReadGroupB89(data, groups, token, isPrefixed)
-    if not data then return end
-    local pos = 1
-    local at = find(data, token, pos, true)
-    while at do
-        local first
-        if isPrefixed then
-            first = at
-            while first > 1 and byte(data, first - 1) ~= 10 do first = first - 1 end
-        elseif at == 1 or byte(data, at - 1) < 125 then
-            first = at
-            while first > 1 and byte(data, first - 1) ~= 10 do first = first - 1 end
-            local p = first
-            while p < at do
-                p = p + (byte(data, p) >= 125 and 4 or 3)
-            end
-            if p ~= at then first = nil end
-        end
-        if first then return DecodeB89Line(data, groups, first) end
-        pos = at + 1
-        at = find(data, token, pos, true)
-    end
-end
-
-local function EncodeB89(spellID)
-    local bank = floor(spellID / B89_BANK)
-    local rem = spellID - bank * B89_BANK
-    local d3 = rem % 89 + 1
-    rem = floor(rem / 89)
-    local d2 = rem % 89 + 1
-    local d1 = floor(rem / 89) + 1
-    local tok = sub(B89_CHARS, d1, d1) .. sub(B89_CHARS, d2, d2) .. sub(B89_CHARS, d3, d3)
-    if bank == 0 then return tok, false end
-    return char(124 + bank) .. tok, true
-end
-
 local function ResolveSpellGroup(spellID)
-    if isB89 then
-        if spellID >= B89_MAX then return nil end
-        local token, isPrefixed = EncodeB89(spellID)
-        return ReadGroupB89(common, commonGroups, token, isPrefixed)
-            or ReadGroupB89(localized, localizedGroups, token, isPrefixed)
+    if commonIndex then
+        return ReadIndexedGroup(commonIndex, common, commonGroups, spellID)
+            or ReadIndexedGroup(localizedIndex, localized, localizedGroups, spellID)
     end
     if spellID >= 36 ^ width then return nil end
     local value, token = spellID, ""
