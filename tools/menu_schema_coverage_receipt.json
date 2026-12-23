@@ -33,9 +33,9 @@
   },
   "generatorVersion": "menu-schema-coverage/4",
   "issueCount": 0,
-  "projectionSha256": "148387b40177cf964d5a18b58e2ea483e629b4c7e7672cdcabefa0409a44208f",
+  "projectionSha256": "47c31ac3ac0f6a054ee37a815604f939d8b03c618e54b3b15144e35a03c94f86",
   "projectionVersion": 2,
-  "sourceSha256": "8817256BB80BAD44C4886F4481BB7FEA21889117182E04D07D2A637FB611B65F",
+  "sourceSha256": "9A4C6CF56F1A8628BC884AF48E0CADFCAECF5F770894D3DDA8DDD5548161CE65",
   "totals": {
     "declarations": 12844,
     "initialDeclarations": 12265,
