@@ -1238,6 +1238,9 @@ function Runtime:Stop(frame, reasonOrOptions)
     end
 
     if reason == REASON_STOPPED then
+        frame.isNotInterruptible, frame._msufApiNotInterruptibleRaw, frame.MSUF_kickInterruptibleConfirmed = nil, nil, nil
+        if castState then castState.isNotInterruptible, castState.apiNotInterruptibleRaw = nil, nil
+        end
         if frame.isEmpower then ClearEmpowerState(frame) end
         self:SetPhase(frame, self.Phase.IDLE)
         if frame.castTargetText then SetText(frame, "castTargetText", "") frame.castTargetText:Hide() end

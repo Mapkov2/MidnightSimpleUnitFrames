@@ -948,7 +948,7 @@ local function DefinePoolSettings(desc, Enabled, EnsureCastbars, SyncLifecycle)
 
                 if enabled then
                     if frame.UpdateAnchorBase then frame:UpdateAnchorBase() else frame:UpdateAnchor(true) end
-                    if UnitExists(frame.unit) then
+                    if not frame.interrupted and UnitExists(frame.unit) then
                         ShowState(frame)
                     end
                 else

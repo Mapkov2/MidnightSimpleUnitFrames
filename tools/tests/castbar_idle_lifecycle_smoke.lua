@@ -174,13 +174,32 @@ local function Run(flavor)
         world:StartCast("boss1", "Frostbolt", 10, 41)
         world:Fire(boss, "UNIT_SPELLCAST_START", world:Payload("UNIT_SPELLCAST_START", "boss1", 41))
         assert(boss.MSUF_castActive == true and boss:IsShown(), "new cast did not resume a stopped pool bar")
+        boss.isNotInterruptible = true
+        boss._msufApiNotInterruptibleRaw = true
+        boss.MSUF_kickInterruptibleConfirmed = nil
+        boss._msufCastState.isNotInterruptible = true
+        boss._msufCastState.apiNotInterruptibleRaw = true
         cb.Pools.Stop(boss)
         assert(calls == before + 1, "new cast was skipped by idle-stop reuse")
+        world:StartCast("boss1", "Replacement Frostbolt", 10, 43, { notInterruptible = false })
+        assert(cb.Pools.kinds.boss.RefreshFromUnit(boss, false),
+            "slot refresh without START did not read the replacement cast")
+        assert(boss.MSUF_castActive == true and boss.isNotInterruptible ~= true
+            and boss._msufCastState.isNotInterruptible == false,
+            "replacement cast inherited the previous occupant's interruptibility")
+        cb.Pools.Stop(boss)
+        world.casting.boss1 = nil
         ExpectStopped()
         world:StartCast("boss1", "Frostbolt", 10, 42)
         world:Fire(boss, "UNIT_SPELLCAST_START", world:Payload("UNIT_SPELLCAST_START", "boss1", 42))
         world:Fire(boss, "UNIT_SPELLCAST_INTERRUPTED", world:Payload("UNIT_SPELLCAST_INTERRUPTED", "boss1", 42))
         assert(boss.interrupted and boss:IsShown(), "fixture did not enter interrupt feedback")
+        world.casting.boss1 = nil
+        cb.Pools.ApplyBossCastbarsEnabled()
+        assert(boss.interrupted and boss:IsShown(), "settings pass erased active interrupt feedback")
+        world:Advance(5)
+        assert(not boss:IsShown() and not boss.interrupted,
+            "settings pass left an empty interrupted boss bar visible")
         cb.Pools.Stop(boss)
         ExpectStopped()
         world.casting.boss1 = nil
