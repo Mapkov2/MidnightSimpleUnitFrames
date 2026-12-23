@@ -14,6 +14,9 @@ local function InstallInputs(world)
         return fallback(env, name)
     end
     if mainline then MW.InstallNativeUnitInputs(world) end
+    if flavor == "Forever" then
+        world.env.C_Spell.DoesSpellExist = function(id) return id ~= 61304 end
+    end
     world.env.GetPhysicalScreenSize = function() return 2560, 1440 end
     world.env.GetScreenHeight = function() return 768 / world.env.UIParent:GetEffectiveScale() end
     world.widgets.Methods.GetEffectiveScale = function(frame)
@@ -106,6 +109,15 @@ for _, entry in ipairs(cases) do
         local preview, box = core.UFPreview, assert(core.UFPreview.active)
         local state = assert(box._msufPreviewScene)
         assert(state.complete and state.castPreviewVisible, "enabled castbar was not measured: " .. key)
+        if flavor == "Forever" and key == "player" then
+            local oldShow, oldDetached = general.showGCDBar, general.gcdBarDetached
+            general.showGCDBar, general.gcdBarDetached = true, true
+            preview.Refresh(box, "unsupported-forever-gcd")
+            assert(state.gcdDetachedEnabled ~= true and state.gcdDetachedVisible ~= true,
+                "Forever preview showed an imported GCD bar without spell support")
+            general.showGCDBar, general.gcdBarDetached = oldShow, oldDetached
+            preview.Refresh(box, "restore-unsupported-forever-gcd")
+        end
         assert(box._castScene and box._castScene:Frame():IsShown(), "runtime castbar scene missing: " .. key)
         do
             local scene, saved = box._castScene, general.castbarShowGlow

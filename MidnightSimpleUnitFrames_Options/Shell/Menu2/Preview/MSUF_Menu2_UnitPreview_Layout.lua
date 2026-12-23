@@ -3,6 +3,7 @@
 local _, MSUF = ...
 local MenuState = MSUF.MSUF2
 local RequireFields = MenuState.PreviewContracts.RequireFields
+local GCDBarSupported = MSUF.Require("MSUF_GCDBar_IsSupported", "MSUF_Menu2_UnitPreview_Layout.lua")
 local Layout = {}
 MSUF.UFPreviewLayout = Layout
 function Layout.Install(Stage, shared)
@@ -172,6 +173,7 @@ function Stage.ResolveFrameGeometry(st)
     end
     box._bossCastbarGap = 3
     local gcdDetachedEnabled = key == "player" and g.showGCDBar == true and g.gcdBarDetached == true
+        and GCDBarSupported() == true
     local gcdDetachedVisible = gcdDetachedEnabled and PreviewLayerWanted(box, "castbar")
     local gcdW = max(40, min(600, tonumber(g.gcdBarWidth) or 180))
     local gcdH = max(4, min(50, tonumber(g.gcdBarHeight) or 12))
