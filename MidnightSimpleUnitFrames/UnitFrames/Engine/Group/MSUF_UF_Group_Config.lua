@@ -57,9 +57,9 @@ end
 
 local NormalizeFrameOutlineStrata = Shared.NormalizeFrameOutlineStrata
 
-local function DynamicAuraScale(root)
+local function DynamicAuraScale(root, sampleCount)
   if type(root) ~= "table" or root.dynamicScale ~= true then return 1 end
-  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  local n = sampleCount or GetNumGroupMembers and GetNumGroupMembers() or 0
   if n <= 15 then return 1 end
   if n <= 25 then return 0.85 end
   return 0.70
@@ -509,8 +509,8 @@ local function StatusRegionDef(conf, enabled, key, resize)
   return StatusRegion(conf, enabled, resize, d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10])
 end
 
-local function CompileStatus(kind, conf)
-  local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind) or 1
+local function CompileStatus(kind, conf, sampleCount)
+  local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind, sampleCount) or 1
   local roleEnabled = conf.roleIcon == true
   local raidMarkerEnabled = conf.raidMarker == true
   local leaderEnabled = conf.leaderIcon == true
@@ -771,9 +771,9 @@ local function CompileDispelSymbol(conf, out)
   return out
 end
 
-local function NameBarHeight(kind, conf)
+local function NameBarHeight(kind, conf, sampleCount)
   if conf.nameBarEnabled ~= true then return 0 end
-  local _, height = GF.GetScaledFrameMetrics(kind)
+  local _, height = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil)
   return math.max(1, math.min(Num(conf.nameBarHeight, 14), math.max(1, height - 5)))
 end
 
@@ -816,7 +816,7 @@ local function FillGroupColors(group, conf, general)
   group.debuffStripeColorB = Num(conf.debuffStripeColorB, 0.2)
 end
 
-local function CompileGroupVisuals(kind, conf)
+local function CompileGroupVisuals(kind, conf, sampleCount)
   local general = ProfileSection("general")
   local hoverSize = general and general.highlightThickness
   if hoverSize == nil then
@@ -825,7 +825,7 @@ local function CompileGroupVisuals(kind, conf)
   local group = {
     kind = kind,
     nameBarEnabled = conf.nameBarEnabled == true,
-    nameBarHeight = NameBarHeight(kind, conf),
+    nameBarHeight = NameBarHeight(kind, conf, sampleCount),
     nameBarR = Num(conf.nameBarR, .05), nameBarG = Num(conf.nameBarG, .05), nameBarB = Num(conf.nameBarB, .05),
     nameBarAlpha = Clamp01(conf.nameBarAlpha, .95),
     rangeFadeEnabled = conf.rangeFadeEnabled == true,
@@ -1192,7 +1192,7 @@ local function MergeSpellIDHashes(primary, extra)
   return extra
 end
 
-local function CompileCoreAuras(kind, conf)
+local function CompileCoreAuras(kind, conf, sampleCount)
   local root = type(conf.auras) == "table" and conf.auras or nil
   local buff = root and type(root.buff) == "table" and root.buff or {}
   local debuff = root and type(root.debuff) == "table" and root.debuff or {}
@@ -1209,8 +1209,8 @@ local function CompileCoreAuras(kind, conf)
   local trackedBuffGrowthX, trackedBuffGrowthY = SplitAuraGrowth(buff.trackedGrowth or buff.growth, "RIGHTDOWN")
   local debuffGrowthX, debuffGrowthY = SplitAuraGrowth(debuff.growth, "RIGHTDOWN")
   local externalGrowthX, externalGrowthY = SplitAuraGrowth(externals.growth, "RIGHTDOWN")
-  local resizeScale = GF.GetResizeScale and GF.GetResizeScale(conf, kind) or 1
-  local dynamicScale = DynamicAuraScale(root)
+  local resizeScale = GF.GetResizeScale and GF.GetResizeScale(conf, kind, sampleCount) or 1
+  local dynamicScale = DynamicAuraScale(root, sampleCount)
   local auraScale = dynamicScale * (conf.autoScaleAurasOnResize == true and resizeScale or 1)
   local trackedScale = dynamicScale * (conf.autoScaleTrackedOnResize == true and resizeScale or 1)
   local defaultBuffSize = (kind == "raid" or kind == "mythicraid") and 16 or 22
@@ -1500,7 +1500,7 @@ local function ReplaceTableContents(dst, src)
   return dst
 end
 
-local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions)
+local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions, sampleCount)
   local format = general and general.nameFormat
   if FontKeyOwned(conf, "nameFormat") and conf.nameFormat ~= nil then format = conf.nameFormat end
   format = format and MSUF.UFText.ResolveNameFormat(format) or nil
@@ -1536,7 +1536,7 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     -- The name bar centres the name in its strip: like nameY below, the free
     -- offsets (default X 28 for the LEFT anchor) do not apply to it.
     nameX = conf.nameBarEnabled == true and 0 or Num(conf.nameOffsetX, 0),
-    nameY = conf.nameBarEnabled == true and (-math.max(0, NameBarHeight(kind, conf) - Num(conf.nameFontSize,
+    nameY = conf.nameBarEnabled == true and (-math.max(0, NameBarHeight(kind, conf, sampleCount) - Num(conf.nameFontSize,
         12)) / 2 + baselineOffset) or Num(conf.nameOffsetY, 0) + baselineOffset,
     nameRightInset = nameRightInset > 0 and rightHealthMode ~= "NONE" and nameRightInset or nil,
     nameLayer = Layer(conf.nameTextLayer, 5),
@@ -1715,7 +1715,8 @@ local function ResolveFontDomain(kind)
   return font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY
 end
 
-local function CompileSpecUncached(kind, frame, unit, conf)
+--- `sampleCount`: compile for a sample of that many members instead of the live group.
+local function CompileSpecUncached(kind, frame, unit, conf, sampleCount)
   kind = kind or "party"
   if not conf then
     if GF.EnsureDB then
@@ -1727,7 +1728,7 @@ local function CompileSpecUncached(kind, frame, unit, conf)
 
   local w, h = 80, 32
   if GF.GetScaledFrameMetrics then
-    w, h = GF.GetScaledFrameMetrics(kind)
+    w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil)
   else
     w, h = Num(conf.width, w), Num(conf.height, h)
   end
@@ -1744,15 +1745,16 @@ local function CompileSpecUncached(kind, frame, unit, conf)
   if type(nameTextOptions.nameColor) == "table" then
     nameTextOptions.nameColor.a = textAlpha
   end
-  local textSpec = CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions)
-  local status = CompileStatus(kind, conf)
-  local group = CompileGroupVisuals(kind, conf)
+  local textSpec = CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions, sampleCount)
+  local status = CompileStatus(kind, conf, sampleCount)
+  local group = CompileGroupVisuals(kind, conf, sampleCount)
   local alpha = Shared.CompileAlpha({}, conf, true)
   local portrait = CompilePortrait(kind, conf, h)
   local nameFontSize = Num(conf.nameFontSize, 12)
 
   return {
     _msufGFCompileSerial = GF._compiledSpecSerial or 1,
+    _msufGFSampleCount = sampleCount,
     _msufTextLayoutRevision = NextSpecDomainRevision("_msufTextLayoutRevision"),
     _msufTextColorRevision = NextSpecDomainRevision("_msufTextColorRevision"),
     _msufPowerVisualRevision = NextSpecDomainRevision("_msufPowerVisualRevision"),
@@ -1827,16 +1829,16 @@ local function CompileSpecUncached(kind, frame, unit, conf)
     border = CompileBorderSpec(kind, conf, general),
     alpha = alpha,
     portrait = portrait,
-    auras = CompileCoreAuras(kind, conf),
+    auras = CompileCoreAuras(kind, conf, sampleCount),
     group = group,
     groupLayout = {
       clickCastEnabled = conf.clickCastEnabled ~= false,
       hideInClientScene = conf.hideInClientScene ~= false,
       hideInHousing = conf.hideInHousing == true,
     },
-    cornerIndicators = GF.CompileCornerIndicators and GF.CompileCornerIndicators(conf, kind) or { enabled = false },
+    cornerIndicators = GF.CompileCornerIndicators and GF.CompileCornerIndicators(conf, kind, sampleCount) or { enabled = false },
     dispelSymbol = CompileDispelSymbol(conf),
-    spellIndicators = GF.CompileSpellIndicators and GF.CompileSpellIndicators(conf, kind) or { enabled = false, items = {} },
+    spellIndicators = GF.CompileSpellIndicators and GF.CompileSpellIndicators(conf, kind, sampleCount) or { enabled = false, items = {} },
   }
 end
 
@@ -1868,12 +1870,13 @@ local function RefreshFontDomain(kind, base, conf)
   base.showName = conf.showName ~= false
   base.showHealthText = conf.showHPText ~= false
   base.showPowerText = IsPowerTextEnabled(kind, conf)
-  base.text = ReplaceTableContents(base.text, CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions))
+  local sampleCount = base._msufGFSampleCount
+  base.text = ReplaceTableContents(base.text, CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions, sampleCount))
   -- RaidGroupIndicator is part of the font apply mask, but its font size lives
   -- below status instead of the regular text domain. Keep the shared compiled
   -- table in place so existing frame specs and the menu preview see the new
   -- value without invalidating/recompiling the full group spec on slider drag.
-  local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind) or 1
+  local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind, sampleCount) or 1
   local raidGroup = base.status and base.status.raidGroup
   if raidGroup then raidGroup.size = math.max(1, floor(Num(conf.groupNumberSize, 10) * resize + .5)) end
   local levelText = base.status and base.status.level
@@ -1950,7 +1953,7 @@ local function RefreshColorDomain(kind, base, conf)
   FillGroupColors(group, conf, general)
 
   if GF.CompileCornerIndicators then
-    base.cornerIndicators = ReplaceTableContents(base.cornerIndicators, GF.CompileCornerIndicators(conf, kind))
+    base.cornerIndicators = ReplaceTableContents(base.cornerIndicators, GF.CompileCornerIndicators(conf, kind, base._msufGFSampleCount))
   end
   base.dispelSymbol = CompileDispelSymbol(conf, base.dispelSymbol)
   BumpSpecDomain(base, "_msufTextColorRevision")
@@ -1973,10 +1976,13 @@ local function RefreshAggroDomain(kind, base, conf)
   local general = GeneralDB() or {}
   base.border = ReplaceTableContents(base.border, CompileBorderSpec(kind, conf, general))
   if GF.CompileCornerIndicators then
-    base.cornerIndicators = ReplaceTableContents(base.cornerIndicators, GF.CompileCornerIndicators(conf, kind))
+    base.cornerIndicators = ReplaceTableContents(base.cornerIndicators, GF.CompileCornerIndicators(conf, kind, base._msufGFSampleCount))
   end
   BumpSpecDomain(base, "_msufBorderVisualRevision")
 end
+
+-- The base spec an on-screen sample uses while its group size compiles differently from the live one, by live base.
+local sampleBases = setmetatable({}, { __mode = "k" })
 
 local function DomainMaskHas(mask, flag)
   mask = tonumber(mask) or 0
@@ -2015,6 +2021,7 @@ function GF.RefreshCompiledSpecDomains(kind, mask)
       RefreshBorderDomain(refreshKind, base, conf)
     end
     GF.RefreshFrameOverlayScope(base)
+    RefreshOne(refreshKind, sampleBases[base])
   end
 
   if kind then
@@ -2085,6 +2092,35 @@ local function StampCompiledSpec(kind, base)
   base._msufGFCompileSerial = compiledSpecSerialByKind[kind] or GF._compiledSpecSerial or 1
 end
 
+--- The live base itself while the live group is in the size step of a sample of `count` members.
+local function SampleBase(kind, live, conf, count)
+  local w, h, _, scale = GF.GetScaledFrameMetrics(kind, count, true)
+  local rosterStep = DynamicAuraScale(conf.auras, count)
+  if live.width == w and live.height == h and live.auras.rosterStep == rosterStep and GF.ResolveFrameScale(kind) == scale then
+    return live
+  end
+  local sample = sampleBases[live]
+  if not sample or sample.width ~= w or sample.height ~= h or sample.auras.rosterStep ~= rosterStep
+    or GF.ResolveFrameScale(kind, sample._msufGFSampleCount) ~= scale then
+    sample = CompileSpecUncached(kind, nil, nil, conf, count)
+    GF._compiledSpecSerial = GF._compiledSpecSerial + 1
+    sample._msufGFCompileSerial, sample._msufGFConf = GF._compiledSpecSerial, conf
+    sampleBases[live] = sample
+  end
+  return sample
+end
+
+--- Changes whenever a sample of `count` members needs its settings applied again, also if its frames keep their size.
+function GF.GetSampleSizeStep(kind, count)
+  return GF.ResolveFrameScale(kind, count) .. ":" .. DynamicAuraScale(GF.GetConf(kind).auras, count)
+end
+
+--- The base spec of the on-screen samples of `kind` while `count` of them show.
+function GF.GetSampleBaseSpec(kind, count)
+  local live = GF.CompileSpec(kind)
+  return SampleBase(kind, live, live._msufGFConf, count)
+end
+
 local function PatchFrameSpec(base, kind, frame, unit, conf)
   local metrics = frame._msufGFOverlayMetrics
   if not metrics then metrics = {} frame._msufGFOverlayMetrics = metrics end
@@ -2109,6 +2145,8 @@ local function PatchFrameSpec(base, kind, frame, unit, conf)
   elseif previewCount and not metrics.preview and frame._msufGFPreviewWidth then
     -- The on-screen grid has already resolved scaling, tier overrides and pixel rounding for the whole sample.
     metrics.width, metrics.height = frame._msufGFPreviewWidth, frame._msufGFPreviewHeight
+    base = SampleBase(kind, base, conf, previewCount)
+    metrics.base = base
   elseif previewCount and GF.GetLayoutTier and GF.GetLayoutTier(kind, previewCount) then
     metrics.width, metrics.height = GF.GetScaledFrameMetrics(kind, previewCount)
   else

@@ -80,7 +80,7 @@ end
 local function PreviewApplyKey(frame, kind, w, h, revision)
   local unit = (frame.GetAttribute and frame:GetAttribute("unit")) or frame.MSUFUnitKey or "player"
   return tostring(kind) .. "\030" .. tostring(unit) .. "\030" .. tostring(revision or PreviewApplyRevision(kind))
-    .. "\030" .. tostring(w) .. "\030" .. tostring(h)
+    .. "\030" .. tostring(w) .. "\030" .. tostring(h) .. "\030" .. tostring(frame._msufGFPreviewScene.sizeStep)
 end
 
 local function ApplyPreviewSpecIfNeeded(frame, kind, reason, w, h, dirtyMask, expectedRevision)

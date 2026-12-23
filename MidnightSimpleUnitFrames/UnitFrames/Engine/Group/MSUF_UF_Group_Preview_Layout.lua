@@ -160,6 +160,7 @@ local function PositionContainer(scene, count)
     _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups, nil, sampleScale)
   end
   if isolated then parent = parent or UIParent end
+  if not isolated then scene.sizeStep = GF.GetSampleSizeStep(kind, count) end
   local container, layout = EnsureContainer(scene, parent or UIParent)
 
   local containerW, containerH = max(posW or w or 1, 1), max(posH or h or 1, 1)

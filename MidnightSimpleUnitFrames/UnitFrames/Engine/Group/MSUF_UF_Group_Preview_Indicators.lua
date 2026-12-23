@@ -315,7 +315,7 @@ local function RefreshSceneSpellIndicators(scene)
   if type(GF.InvalidateCompiledSpecs) == "function" then GF.InvalidateCompiledSpecs(kind) end
   if not t.active[kind] then return false end
   local compile = GF.GetCompiledSpec or GF.CompileSpec
-  local spec = type(compile) == "function" and compile(kind) or nil
+  local spec = scene.default and GF.GetSampleBaseSpec(kind, GF.GetActivePreviewCount(kind)) or type(compile) == "function" and compile(kind) or nil
   local frames = t.frames[kind]
   if not (spec and frames) then return false end
 
