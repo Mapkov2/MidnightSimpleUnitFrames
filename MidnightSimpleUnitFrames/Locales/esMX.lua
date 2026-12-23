@@ -4,9 +4,11 @@
 --- Perf note:
 --- This file is an immediate no-op unless the active locale is esMX.
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("esMX")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "esMX") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("esMX")) or (MSUF.L or {})
 L["Show parts"] = "Mostrar partes"
 L["Hide parts"] = "Ocultar partes"
 L["Show only active parts"] = "Mostrar solo las partes activas"
@@ -8510,5 +8512,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "Solo selección"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "Oscurece el resto de la pantalla para editar solo el marco seleccionado. Tu diseño no cambia."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esMX", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esMX", LoadLocale)
 elseif MSUF.LOCALE == "esMX" then LoadLocale() end

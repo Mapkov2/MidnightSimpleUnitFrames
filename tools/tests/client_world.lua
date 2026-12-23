@@ -617,8 +617,20 @@ function World.New(root, flavor, options)
     end
     env.C_AddOns = {
         GetAddOnMetadata = function(_, field) return metadata[field] end,
-        IsAddOnLoaded = function() return false end,
-        LoadAddOn = function() return false, "MISSING" end,
+        IsAddOnLoaded = function(name)
+            return name == "MidnightSimpleUnitFrames_Locales" and world.localePaths ~= nil
+        end,
+        LoadAddOn = function(name)
+            if name ~= "MidnightSimpleUnitFrames_Locales" then return false, "MISSING" end
+            if not world.localePaths then
+                local toc = name .. "/" .. name .. "_" .. client.tocSuffix .. ".toc"
+                world.localePaths = World.Graph(root, toc, env.GetLocale(), client.isForever and "camelot" or client.gameType)
+                local parent = world.loading
+                world:LoadGraph(name, world.localePaths, {})
+                world.loading = parent
+            end
+            return true
+        end,
         IsAddOnLoadable = function() return false, "MISSING" end,
         GetAddOnEnableState = function() return 0 end,
         DoesAddOnExist = function(name) return shippedBlizzardAddOns[name] == true end,

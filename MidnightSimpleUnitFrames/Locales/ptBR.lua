@@ -8,9 +8,11 @@
 --- This file is an immediate no-op unless the active locale is ptBR.
 --- ============================================================================
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("ptBR")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "ptBR") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("ptBR")) or (MSUF.L or {})
 L["Show parts"] = "Mostrar partes"
 L["Hide parts"] = "Ocultar partes"
 L["Show only active parts"] = "Mostrar apenas partes ativas"
@@ -1827,7 +1829,7 @@ local MSUF_LOCALE_COVERAGE_ptBR = {
     ["Open Unit Auras for unit-frame aura icon sizing and filters. For group frames, use Group Frames > Buffs & Debuffs and custom buff/debuff controls."] = "Abra Auras de unidade para dimensionamento e filtros de ícones de aura de quadro unitário. Para quadros de grupo, use Quadros de grupo/raide > Bônus e penalidades e controles buff/debuff personalizados.",
     ["Open Unit Auras for unit-frame debuff filtering. For party/raid dispels, use Group Frames > Indicators and Group Frames > Buffs & Debuffs."] = "Abra Auras de unidade para filtrar penalidades dos quadros de unidade. Para dissipações de grupo/raide, use Quadros de grupo/raide > Ícones e Quadros de grupo/raide > Bônus e penalidades.",
     ["Open Unit Auras, select Player, enable Custom caps, then set Caps & Icons > Max Buffs to 0. Show Buffs is a shared master toggle, so it is locked outside Shared."] = "Abra Auras de unidade, selecione Jogador, ative Limites personalizados e defina Limites e ícones > Máximo de bônus como 0. Mostrar benefícios é uma alternância mestre compartilhada, portanto fica bloqueada fora de Compartilhado.",
-    ["Open Unit Auras. Check Display, Aura Filters & Sorting, Only Mine, boss aura filters, dispellable filters, and icon caps."] = "Auras de Unidade Aberta. Verifique Exibição, Filtros e Classificação de Aura, Somente Mina, filtros de aura de chefe, filtros dissipáveis ​​e tampas de ícones.",
+    ["Open Unit Auras. Check Display, Aura Filters & Sorting, Only Mine, boss aura filters, dispellable filters, and icon caps."] = "Auras de Unidade Aberta. Verifique Exibição, Filtros e Classificação de Aura, Somente Mina, filtros de aura de chefe, filtros dissipáveis e tampas de ícones.",
     ["Open that unit page and use Frame Basics > Enable. Boss frames also have Boss Layout options."] = "Abra a página dessa unidade e use Básico do quadro > Ativar. Os quadros de chefe também têm opções de Layout do chefe.",
     ["Open that unit page and use Frame Basics for width, height, and scale. Text size is in Global Style > Fonts or the unit Text section."] = "Abra a página da unidade e use o Frame Basics para largura, altura e escala. O tamanho do texto está em Estilo global > Fontes ou na seção Texto da unidade.",
     ["Open the matching unit page and use Load Conditions to control when player, target, focus, boss, or pet frames are shown."] = "Abra a página da unidade correspondente e use Condições de carregamento para controlar quando os quadros de jogador, alvo, foco, chefe ou ajudante são exibidos.",
@@ -8468,5 +8470,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "Só a seleção"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "Escurece o resto da tela para editar só o quadro selecionado. Seu layout não muda."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ptBR", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ptBR", LoadLocale)
 elseif MSUF.LOCALE == "ptBR" then LoadLocale() end

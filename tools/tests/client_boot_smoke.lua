@@ -36,6 +36,77 @@ for _, name in ipairs((World.Flavors(root))) do known[name] = true end
 Check(known[flavor] == true, "unknown flavor " .. flavor
     .. "; the matrix plus Forever covers: " .. table.concat((World.Flavors(root)), ", "))
 
+-- Exercise a saved override before Options can supply menu translations.
+do
+    local w = World.New(root, flavor, { locale = "enUS" })
+    local addon, companion = "MidnightSimpleUnitFrames", "MidnightSimpleUnitFrames_Locales"
+    local gameType = w.client.isForever and "camelot" or w.client.gameType
+    local paths = World.Graph(root, World.CoreTOC(w.client.tocSuffix), "enUS", gameType)
+    for _, path in ipairs(paths) do
+        Check(not path:match("/Locales/%a%a%u%u%.lua$"), "full pack in Core: " .. path)
+    end
+    w:LoadGraph(addon, paths, w.core)
+    local ns, env = w.core, w.env
+    local L = ns.L
+    env.MSUF_DB = { general = { menuLocale = "deDE" } }
+    Check(ns.FinalizeLocale() == "deDE" and not w.localePaths, "saved locale loaded the companion at login")
+    Check(L["Open MSUF"] ~= "Open MSUF" and L["EM_TOUR_DONE"] == "Fertig", "missing runtime translations")
+    Check(env.BINDING_NAME_MSUF_TOGGLE_OPTIONS == L["Open MSUF"] and ns.Translate(ns.COMBAT_REFUSAL) ~= ns.COMBAT_REFUSAL,
+        "binding or combat refusal not translated")
+    Check(L["MSUF_AURA_TIMER_MINUTE_SUFFIX"] ~= "MSUF_AURA_TIMER_MINUTE_SUFFIX"
+        and L["Continue"] ~= "Continue", "missing duration or shared Suite text")
+    Check(rawget(L, "Search all settings") == nil, "menu data at login")
+    local register, registrations = ns.RegisterLocaleLoader, 0
+    ns.RegisterLocaleLoader = function(locale, loader)
+        Check(locale == "deDE", "inactive pack reached registration: " .. locale)
+        registrations = registrations + 1
+        return register(locale, loader)
+    end
+    local load, calls = env.C_AddOns.LoadAddOn, 0
+    env.C_AddOns.LoadAddOn = function(name)
+        calls = calls + 1
+        Check(name == companion and not ns.EnsureFullLocaleLoaded(), "recursive locale load")
+        if calls == 1 then return false, "DISABLED" end
+        return load(name)
+    end
+    w.widgets:SetCombat(true)
+    Check(not ns.EnsureFullLocaleLoaded() and calls == 0, "loaded translations in combat")
+    w.widgets:SetCombat(false)
+    Check(not ns.EnsureFullLocaleLoaded() and ns.LocaleAddonLoadError == "DISABLED", "lost disabled reason")
+    Check(L["EM_TOUR_DONE"] == "Fertig", "failed load lost core translations")
+    local shared = ns.RegisterLocale("deDE")
+    shared.SuiteOnly, shared.DND = "Suite", "Nicht stören"
+    w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(w.client.tocSuffix), "enUS", gameType), w.options)
+    Check(not w:FirstFailure(), w:FirstFailure() and w:FirstFailure().message)
+    Check(ns.OptionsLODReady and w.localePaths and #w.localePaths == 12 and registrations == 1, "wrong companion load")
+    Check(ns.FinalizeLocale() == "deDE" and ns.EnsureFullLocaleLoaded() and calls == 2, "locale loaded twice")
+    Check(L == ns.L and L == ns.PublicGlobals.MSUF_L and L == ns.RegisterLocale("deDE")
+        and L == ns.LocaleRegistry.deDE and L.SuiteOnly == "Suite", "locale table replaced or cleared")
+    Check(L.DND == "Nicht stören", "identity entry erased a Suite translation")
+    Check(L["Search all settings"] == "Global suchen" and not ns.LocaleAddonLoadError, "missing German menu")
+end
+
+-- The client language ships with Options even when the companion is disabled.
+for _, saved in ipairs({ "deDE", "frFR" }) do
+    local w = World.New(root, flavor, { locale = "deDE" })
+    local gameType = w.client.isForever and "camelot" or w.client.gameType
+    local suffix, addon = w.client.tocSuffix, "MidnightSimpleUnitFrames"
+    w:LoadGraph(addon, World.Graph(root, World.CoreTOC(suffix), "deDE", gameType), w.core)
+    w.env.MSUF_DB = { general = { menuLocale = saved } }
+    local ns, calls, warned = w.core, 0, false
+    ns.FinalizeLocale()
+    local L = ns.L
+    ns.Chat = function(tone, message) warned = tone == "warn" and message:find("Locales", 1, true) end
+    w.env.C_AddOns.LoadAddOn = function() calls = calls + 1 return false, "DISABLED" end
+    w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(suffix), "deDE", gameType), w.options)
+    Check(not w:FirstFailure(), w:FirstFailure() and w:FirstFailure().message)
+    Check(ns.OptionsLODReady and ns.LocaleAddonLoaded and ns.LOCALE == "deDE"
+        and L == ns.L and L == ns.LocaleRegistry.deDE and L["Search all settings"] == "Global suchen",
+        "client language missing with disabled companion")
+    Check(calls == (saved == "deDE" and 0 or 1) and (not not warned) == (saved ~= "deDE"),
+        "wrong companion request or fallback warning")
+end
+
 local world = World.New(root, flavor)
 -- The display patch can differ from the interface version, even on a shared TOC.
 local patch = ({ Mainline = "12.2.0", Forever = "1.60.2", Vanilla = "1.15.9", TBC = "2.5.6", Mists = "5.5.4" })[flavor]
@@ -125,6 +196,7 @@ if flavor == "Mainline" then
 end
 
 world.core.FinalizeLocale()
+Check(world.core.LocaleAddonLoaded and not world.localePaths, "early Options load did not resolve the finalized language")
 -- Locale keys may retain legacy punctuation. Only the displayed values must be safe.
 for key, value in pairs(world.core.L) do
     if type(value) == "string" then

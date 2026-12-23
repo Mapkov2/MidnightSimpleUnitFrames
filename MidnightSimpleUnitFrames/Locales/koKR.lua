@@ -8,9 +8,11 @@
 --- This file is an immediate no-op unless the active locale is koKR.
 --- ============================================================================
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("koKR")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "koKR") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("koKR")) or (MSUF.L or {})
 L["Show parts"] = "구성 요소 표시"
 L["Hide parts"] = "구성 요소 숨기기"
 L["Show only active parts"] = "활성 구성 요소만 표시"
@@ -1830,7 +1832,7 @@ local MSUF_LOCALE_COVERAGE_koKR = {
     ["Open Group Frames > Health & Text > Range Fade. That controls party and raid out-of-range fading."] = "그룹 프레임 > 생명력 및 텍스트 > 거리 페이드를 엽니다. 파티 및 공격대 범위 외 페이딩을 제어합니다.",
     ["Open Group Frames > Health & Text. It controls health colors, bars, power bar, text, heal prediction, dispel overlay, debuff stripe, and range fade."] = "그룹 프레임 > 생명력 및 텍스트를 엽니다. 체력 색상, 바, 자원 바, 텍스트, 치유 예측, 무효화 오버레이, 디버프 스트라이프 및 거리 페이드를 제어합니다.",
     ["Open Group Frames > Indicators for status icons, role/leader/assist, ready check, focus glow, and other group-frame state indicators."] = "그룹 프레임 열기 > 상태 아이콘 표시기, role/leader/assist, 준비 확인, 주시 대상 강조 및 기타 그룹 프레임 상태 표시기를 엽니다.",
-    ["Open Group Frames > Layout and check the solo/player visibility options. That is where MSUF controls whether party-style frames appear when you are alone."] = "그룹 프레임 > 레이아웃을 열고 solo/player 가시성 옵션을 확인하세요. MSUF는 혼자 있을 때 파티 스타일의 프레임이 나타날지 여부를 제어하는 ​​곳입니다.",
+    ["Open Group Frames > Layout and check the solo/player visibility options. That is where MSUF controls whether party-style frames appear when you are alone."] = "그룹 프레임 > 레이아웃을 열고 solo/player 가시성 옵션을 확인하세요. MSUF는 혼자 있을 때 파티 스타일의 프레임이 나타날지 여부를 제어하는 곳입니다.",
     ["Open Group Frames > Layout for Smooth health fill. For group-frame power bars, open Group Frames > Health & Text > Power Bar > Smooth fill."] = "부드러운 상태 채우기를 위해 그룹 프레임 > 레이아웃을 엽니다. 그룹 프레임 자원 바의 경우 그룹 프레임 > 상태 및 텍스트 > 자원 바 > 부드러운 채우기를 엽니다.",
     ["Open Group Frames > Layout. Check enable/show behavior, player/solo visibility, layout mode, frame scaling, and anchoring."] = "그룹 프레임 > 레이아웃을 엽니다. 활성화/show 동작, player/solo 가시성, 레이아웃 모드, 프레임 크기 조정 및 고정을 확인하세요.",
     ["Open Group Frames > Layout. General/Layout controls frame width, height, spacing, columns, and growth; Frame Scaling controls scale behavior."] = "그룹 프레임 > 레이아웃을 엽니다. General/Layout는 프레임 너비, 높이, 간격, 열 및 성장을 제어합니다. 프레임 크기 조정은 크기 조정 동작을 제어합니다.",
@@ -5473,7 +5475,7 @@ L["HP & Visibility"] = "HP 및 가시성"
 L["HP color"] = "생명력 색상"
 L["HP color: Gradient"] = "HP 색상: 그라데이션"
 L["HP color: Off"] = "HP 색상: 꺼짐"
-L["HP color: Off; threshold still affects opacity or visibility"] = "HP 색상: 꺼짐; 임계값은 여전히 ​​불투명도나 가시성에 영향을 미칩니다."
+L["HP color: Off; threshold still affects opacity or visibility"] = "HP 색상: 꺼짐; 임계값은 여전히 불투명도나 가시성에 영향을 미칩니다."
 L["HP shape"] = "HP 모양"
 L["HP threshold"] = "HP 임계값"
 L["Health behavior"] = "생명력에 따른 동작"
@@ -8158,8 +8160,8 @@ L["Aggro, Dispel, outline"] = "위협 수준, 해제, 외곽선"
 L["Aggro and highlights"] = "위협 수준 및 강조"
 L["Highlight, border, icon"] = "강조, 테두리, 아이콘"
 L["Border, color, icon, stripe"] = "테두리, 색상, 아이콘, 줄무늬"
-L["Green to red"] = "녹색 → 빨간색"
-L["Class to red"] = "직업 색상 → 빨간색"
+L["Green to red"] = "녹색 -> 빨간색"
+L["Class to red"] = "직업 색상 -> 빨간색"
 L["Green at full health, yellow at half, red at zero."] = "생명력이 가득 차면 녹색, 절반이면 노란색, 0이면 빨간색입니다."
 L["Class color fades to red. Red classes pass through yellow."] = "직업 색상이 빨간색으로 바뀝니다. 빨간색 계열의 직업은 노란색을 거칩니다."
 L["Which buffs"] = "강화 효과 선택"
@@ -8437,5 +8439,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "선택 항목만"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "화면의 나머지를 어둡게 하고 선택한 프레임만 편집합니다. 레이아웃은 바뀌지 않습니다."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale)
 elseif MSUF.LOCALE == "koKR" then LoadLocale() end

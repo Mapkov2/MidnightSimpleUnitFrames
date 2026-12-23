@@ -50,7 +50,9 @@ local function InstallLoader(world)
         local ready = addon == options and loaded
         return ready, ready
     end
+    local loadCompanion = env.C_AddOns.LoadAddOn
     env.C_AddOns.LoadAddOn = function(addon)
+        if addon == "MidnightSimpleUnitFrames_Locales" then return loadCompanion(addon) end
         assert(addon == options and not loaded, "unexpected addon load")
         attempts = attempts + 1
         if not enabled then return false, "DISABLED" end

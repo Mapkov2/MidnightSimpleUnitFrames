@@ -1,9 +1,11 @@
 --- Midnight Simple Unit Frames - German (deDE)
 --- Contributor note: Translate UI strings by adding entries to this file.
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("deDE")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "deDE") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("deDE")) or (MSUF.L or {})
 L["Show parts"] = "Bauteile anzeigen"
 L["Hide parts"] = "Bauteile ausblenden"
 L["Show only active parts"] = "Nur aktive Bauteile anzeigen"
@@ -8633,5 +8635,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "Nur Auswahl"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "Dunkelt den restlichen Bildschirm ab, sodass du nur den ausgewählten Frame bearbeitest. Dein Layout bleibt unverändert."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("deDE", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("deDE", LoadLocale)
 elseif MSUF.LOCALE == "deDE" then LoadLocale() end

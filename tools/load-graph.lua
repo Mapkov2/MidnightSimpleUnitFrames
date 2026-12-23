@@ -18,7 +18,7 @@
 --      mention (a line gated to a third game type is still Mainline code): loading one would
 --      already cost Midnight start-up time.
 --   2. No Classic client loads the Retail Auras3 runtime; Classic has its own aura backend.
---   3. No client loads one Lua file twice, except core locale packs deliberately
+--   3. No client loads one Lua file twice, except Options locale packs deliberately
 --      referenced again by the companion for a missing saved-language loader.
 local LOCK = "tools/load-graph.lock"
 local MATRIX = "tools/classic-client-matrix.tsv"
@@ -137,11 +137,11 @@ local function CheckInvariants(clients, sections, unions)
                 problems[#problems + 1] = string.format("%s (%s) loads the Retail aura runtime %s; Classic selects its own aura backend",
                     client.view, section.addon, path)
             end
-            -- The companion deliberately reuses the core's conditional packs.
-            -- It loads only when a requested pack was absent from the core.
+            -- The companion deliberately reuses the Options addon's conditional packs.
+            -- It loads only for a saved language override.
             local sharedPack = section.addon == "MidnightSimpleUnitFrames_Locales"
                 and path:match("^MidnightSimpleUnitFrames/Locales/%a%a%u%u%.lua$")
-                and loadedBy[client.view][path] == "MidnightSimpleUnitFrames"
+                and loadedBy[client.view][path] == "MidnightSimpleUnitFrames_Options"
             if loadedBy[client.view][path] and not sharedPack then
                 problems[#problems + 1] = string.format("%s loads %s twice (%s and %s)", client.view, path,
                     loadedBy[client.view][path], section.addon)

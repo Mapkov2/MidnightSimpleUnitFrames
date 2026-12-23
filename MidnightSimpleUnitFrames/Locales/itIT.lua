@@ -8,9 +8,11 @@
 --- This file is an immediate no-op unless the active locale is itIT.
 --- ============================================================================
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("itIT")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "itIT") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("itIT")) or (MSUF.L or {})
 L["Show parts"] = "Mostra elementi"
 L["Hide parts"] = "Nascondi elementi"
 L["Show only active parts"] = "Mostra solo gli elementi attivi"
@@ -8535,5 +8537,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "Solo selezione"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "Oscura il resto dello schermo per modificare solo il riquadro selezionato. Il tuo layout resta invariato."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("itIT", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("itIT", LoadLocale)
 elseif MSUF.LOCALE == "itIT" then LoadLocale() end

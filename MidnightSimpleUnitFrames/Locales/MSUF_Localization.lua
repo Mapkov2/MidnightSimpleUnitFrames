@@ -4,14 +4,14 @@
 --- Single-locale localization scaffold:
 --- - MSUF.L: active translation table with fallback to the key itself.
 --- - MSUF.LOCALE: locale selected from SavedVariables at ADDON_LOADED.
---- - Locale files register cold loader functions while the addon files execute;
----   after SavedVariables are available, only the selected loader is run.
+--- - Core registers compact loaders for all possible saved languages.
+---   Options carries the client pack and requests the companion for overrides.
 --- - Changing locale requires ReloadUI.
 --- - MSUF.SetLocale(locale): records whether a reload is required. It never rebuilds
 ---   translation tables during play.
 ---
 --- Translator workflow:
---- - Add translations in the matching Locales/<locale>.lua file.
+--- - Edit Locales/<locale>.lua and run tools/generate_module_manifest.py --write.
 --- - Keys are the original English UI strings (the current UI text).
 ---
 --- Notes:
@@ -199,7 +199,9 @@ MSUF.LocaleRegistry = {}
 local LocaleLoaders = {}
 local LocaleFinalizers = {}
 local LocaleCallbacks = {}
-local localeFinalized = false
+MSUF.LocaleFinalized = false
+local loadingFullLocale = false
+local sharedLocale = false
 local localeFinalizing = false
 
 --- Defensive sink for third-party callers that try to register an inactive pack.
@@ -213,18 +215,39 @@ local function NormalizeLocale(locale)
 end
 
 function MSUF.RegisterLocale(locale)
-    if locale == MSUF.LOCALE then return L end
+    if locale == MSUF.LOCALE then
+        if MSUF.LocaleFinalized and not MSUF.LocaleAddonLoaded then sharedLocale = true end
+        return L
+    end
     return INACTIVE_LOCALE
 end
 
 function MSUF.RegisterLocaleLoader(locale, loader)
-    if localeFinalized or not MSUF.SUPPORTED_LOCALES[locale or ""] or type(loader) ~= "function" then return false end
+    if not MSUF.SUPPORTED_LOCALES[locale or ""] or type(loader) ~= "function" then return false end
+    if MSUF.LocaleFinalized then
+        -- The companion can also be loaded directly. Never retain its chunks.
+        if locale ~= MSUF.LOCALE or MSUF.LocaleAddonLoaded then return false end
+        -- Suite fills missing or untranslated entries between login and
+        -- Options. Preserve those translations when the pack repeats a key
+        -- verbatim. Actual Core translations still take precedence.
+        if sharedLocale then
+            local entries = {}
+            loader(entries)
+            for k, v in pairs(entries) do
+                if k ~= v or rawget(L, k) == nil then L[k] = v end
+            end
+        else
+            loader(L)
+        end
+        MSUF.LocaleAddonLoaded, MSUF.LocaleAddonLoadError = true, nil
+        return true
+    end
     LocaleLoaders[locale] = loader
     return true
 end
 
 function MSUF.RegisterLocaleFinalizer(loader)
-    if localeFinalized or type(loader) ~= "function" then return false end
+    if MSUF.LocaleFinalized or type(loader) ~= "function" then return false end
     LocaleFinalizers[#LocaleFinalizers + 1] = loader
     return true
 end
@@ -246,7 +269,7 @@ function MSUF.SetLocale(locale)
 end
 
 function MSUF.RegisterLocaleCallback(key, callback)
-    if localeFinalized or type(key) ~= "string" or type(callback) ~= "function" then return false end
+    if MSUF.LocaleFinalized or type(key) ~= "string" or type(callback) ~= "function" then return false end
     LocaleCallbacks[key] = callback
     return true
 end
@@ -278,6 +301,7 @@ MSUF.ExportPublic("MSUF_L", L)
 
 function MSUF.AddLocale(locale, dict)
     if locale ~= MSUF.LOCALE or type(dict) ~= "table" then return end
+    if MSUF.LocaleFinalized and not MSUF.LocaleAddonLoaded then sharedLocale = true end
     for k, v in pairs(dict) do
         if type(k) == "string" and type(v) == "string" then
             L[k] = v
@@ -290,33 +314,10 @@ local function Wipe(tableRef)
 end
 
 function MSUF.FinalizeLocale()
-    if localeFinalized or localeFinalizing then return MSUF.LOCALE end
+    if MSUF.LocaleFinalized or localeFinalizing then return MSUF.LOCALE end
     localeFinalizing = true
     MSUF.LOCALE = NormalizeLocale(SavedLocale())
-    if not LocaleLoaders[MSUF.LOCALE] then
-        local requested = MSUF.LOCALE
-        local addons = C_AddOns
-        local loadAddon = addons and addons.LoadAddOn
-        MSUF.LocaleAddonName = "MidnightSimpleUnitFrames_Locales"
-        if InCombatLockdown() then
-            MSUF.LocaleAddonLoaded, MSUF.LocaleAddonLoadError = false, "combat"
-        elseif loadAddon then
-            MSUF.LocaleAddonLoaded, MSUF.LocaleAddonLoadError = loadAddon(MSUF.LocaleAddonName)
-        else
-            MSUF.LocaleAddonLoaded, MSUF.LocaleAddonLoadError = false, "unavailable"
-        end
-        if not LocaleLoaders[requested] then
-            local fallback = NormalizeLocale(CLIENT_LOCALE)
-            MSUF.LOCALE = LocaleLoaders[fallback] and fallback or "enUS"
-            -- Runs before the language pack loads below, so this line prints in English.
-            MSUF.Chat("warn", "The menu language %s could not be loaded, so MSUF uses %s. Turn on "
-                .. "\"Midnight Simple Unit Frames - Locales\" in the AddOns list, then type /reload outside combat.",
-                MSUF.LOCALE_NAMES[requested] or requested, MSUF.LOCALE_NAMES[MSUF.LOCALE] or MSUF.LOCALE)
-        end
-    end
-    -- Companion chunks register synchronously before this seal. Nested
-    -- ADDON_LOADED callbacks cannot finalize twice while they are loading.
-    localeFinalized = true
+    MSUF.LocaleFinalized = true
     localeFinalizing = false
     Wipe(L)
     local meta = getmetatable(L)
@@ -324,17 +325,17 @@ function MSUF.FinalizeLocale()
         meta.__newindex = SkipIdentityWrite
     end
     local loader = LocaleLoaders[MSUF.LOCALE]
-    Wipe(LocaleLoaders)
+    LocaleLoaders = nil
     if type(loader) == "function" then loader() end
 
     for i = 1, #LocaleFinalizers do
         LocaleFinalizers[i]()
     end
-    Wipe(LocaleFinalizers)
+    LocaleFinalizers = nil
 
     MSUF.LocaleRegistry = { [MSUF.LOCALE] = L }
     for _, callback in pairs(LocaleCallbacks) do callback(MSUF.LOCALE) end
-    Wipe(LocaleCallbacks)
+    LocaleCallbacks = nil
     return MSUF.LOCALE
 end
 
@@ -349,9 +350,38 @@ if type(_G.CreateFrame) == "function" then
     end)
 end
 
---- Core TOCs select the client text locale. The companion registers every
---- pack only when a saved menu language has no loader; finalization executes
---- the selected pack and releases every inactive loader afterward.
-MSUF.LocaleAddonName = nil
-MSUF.LocaleAddonLoaded = nil
-MSUF.LocaleAddonLoadError = nil
+-- Options calls this before any menu file caches translated labels. The
+-- active pack writes into the same table used by Core and Suite throughout.
+MSUF.LocaleAddonName = "MidnightSimpleUnitFrames_Locales"
+function MSUF.EnsureFullLocaleLoaded(clientLoader)
+    if MSUF.LocaleAddonLoaded then return true end
+    if not MSUF.LocaleFinalized or loadingFullLocale then return false end
+    local client = NormalizeLocale(CLIENT_LOCALE)
+    local requested = MSUF.LOCALE
+    if requested ~= client or not clientLoader then
+        local inCombat = MSUF.HostAPIPlayerInCombat or InCombatLockdown
+        local loadAddon = C_AddOns and C_AddOns.LoadAddOn
+        if inCombat() then
+            MSUF.LocaleAddonLoadError = "combat"
+        elseif not loadAddon then
+            MSUF.LocaleAddonLoadError = "unavailable"
+        else
+            loadingFullLocale = true
+            local _, reason = loadAddon(MSUF.LocaleAddonName)
+            loadingFullLocale = false
+            if MSUF.LocaleAddonLoaded then return true end
+            MSUF.LocaleAddonLoadError = reason or "missing locale"
+        end
+        if not clientLoader then return false end
+        MSUF.Chat("warn", "The menu language %s could not be loaded, so MSUF uses %s. Turn on "
+            .. "\"Midnight Simple Unit Frames - Locales\" in the AddOns list, then type /reload outside combat.",
+            MSUF.LOCALE_NAMES[requested] or requested, MSUF.LOCALE_NAMES[client] or client)
+        MSUF.LOCALE = client
+        MSUF.LocaleRegistry[requested], MSUF.LocaleRegistry[client] = nil, L
+        local meta = getmetatable(L)
+        if meta and (meta.__newindex == nil or meta.__newindex == SkipIdentityWrite) then
+            meta.__newindex = IDENTITY_FREE_LOCALES[client] and SkipIdentityWrite or nil
+        end
+    end
+    return MSUF.RegisterLocaleLoader(client, clientLoader)
+end

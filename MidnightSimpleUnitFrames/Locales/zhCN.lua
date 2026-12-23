@@ -11,9 +11,11 @@
 -- Keep syntax checking, but silence duplicate-index noise from intentional translation repetition.
 ---@diagnostic disable: duplicate-index
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("zhCN")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "zhCN") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("zhCN")) or (MSUF.L or {})
 L["Show parts"] = "显示组件"
 L["Hide parts"] = "隐藏组件"
 L["Show only active parts"] = "仅显示启用的组件"
@@ -8599,5 +8601,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "仅显示所选"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "将屏幕其余部分变暗，只编辑所选框体。你的布局不会改变。"
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale)
 elseif MSUF.LOCALE == "zhCN" then LoadLocale() end

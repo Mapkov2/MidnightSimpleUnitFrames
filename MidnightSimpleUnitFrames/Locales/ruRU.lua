@@ -8,9 +8,11 @@
 --- This file is an immediate no-op unless the active locale is ruRU.
 --- ============================================================================
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("ruRU")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "ruRU") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("ruRU")) or (MSUF.L or {})
 L["Show parts"] = "Показать элементы"
 L["Hide parts"] = "Скрыть элементы"
 L["Show only active parts"] = "Показывать только активные элементы"
@@ -8183,8 +8185,8 @@ L["Aggro, Dispel, outline"] = "Угроза, рассеивание, конту�
 L["Aggro and highlights"] = "Угроза и подсветка"
 L["Highlight, border, icon"] = "Подсветка, рамка, значок"
 L["Border, color, icon, stripe"] = "Рамка, цвет, значок, полоса"
-L["Green to red"] = "Зелёный → красный"
-L["Class to red"] = "Класс → красный"
+L["Green to red"] = "Зелёный -> красный"
+L["Class to red"] = "Класс -> красный"
 L["Green at full health, yellow at half, red at zero."] = "Зелёный при полном здоровье, жёлтый при 50 %, красный при 0 %."
 L["Class color fades to red. Red classes pass through yellow."] = "Цвет класса переходит в красный. Для красных классов промежуточный цвет — жёлтый."
 L["Which buffs"] = "Какие усиления"
@@ -8462,5 +8464,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "Только выбранное"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "Затемняет остальной экран, чтобы менять только выбранный фрейм. Ваша раскладка не меняется."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale)
 elseif MSUF.LOCALE == "ruRU" then LoadLocale() end

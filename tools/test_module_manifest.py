@@ -151,6 +151,20 @@ class ModuleManifestTest(unittest.TestCase):
         self.assertEqual(before, (self.root / g.LOCALE_DIR / "deDE.lua").read_bytes())
         self.assertNotIn(g.LOCALE_DIR + "/deDE.lua", output)
 
+    def test_core_pack_projects_only_runtime_and_shared_values(self):
+        self.add(FLAGS[:], name="Locales/MSUF_CoreLocales.lua")
+        self.manifest["core_locale_dynamic_keys"] = ["EM_TOUR_DONE"]
+        self.manifest["core_locale_shared_keys"] = ["Continue"]
+        self.put(self.nested, b'-- Tr("Menu")\nMSUF.Chat("warn", "Hel" .. "lo")\nlocal x = L["Title"]\n')
+        self.put(g.LOCALE_DIR + "/enUS.lua", b'local help = { EM_TOUR_DONE = "Done", }\nL["Title"] = "Title"\n')
+        self.put(g.LOCALE_DIR + "/deDE.lua", b'L["Hello"] = "Hallo"\nL["Menu"] = "Optionen"\nL["Continue"] = "Weiter"\n')
+        pack = self.outputs()[g.CORE_PACK]
+        for word in (b"Hallo", b"Title", b"Done", b"Weiter"):
+            self.assertIn(word, pack)
+        self.assertNotIn(b"Optionen", pack)
+        self.put(g.LOCALE_DIR + "/deDE.lua", b'L["Hello"] = "Guten Tag"\n')
+        self.assertIn(b"Guten Tag", self.outputs()[g.CORE_PACK])
+
     def test_locale_lexer_accepts_lua_literals_and_ignores_comments(self):
         source = '''-- L["false"] = "bad"
 --[=[ ["false2"] = "bad" ]=]

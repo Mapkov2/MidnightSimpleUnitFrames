@@ -64,10 +64,21 @@ with a suggested Lua assignment for translators. Translations can be supplied
 later in their existing packs; generated stubs are never loaded, never inserted
 as fake translations, and never counted as completed translation work.
 
-The existing localization metatable already returns the key for an absent
-entry. That behavior, conditional locale parsing, saved menu-language selection
-and companion-addon loading stay unchanged. The companion contains four TOCs
-which reference the core packs; it has no second set of translation files.
+The four Core TOCs load only the generated `Locales/MSUF_CoreLocales.lua`
+subset. Its loaders share one key list. The client text locale cannot select
+them in the TOC, because a profile can override it after SavedVariables load.
+Core runs just that profile's loader at ADDON_LOADED and releases the rest.
+
+The generator searches the five Core graphs for literal translation calls,
+chat messages, command help and locale lookups. Add indirect keys such as
+Edit Mode labels to `core_locale_dynamic_keys` and text shared with Suite
+before Options opens to `core_locale_shared_keys`. Only translations found
+in the original packs enter the subset. Missing values use the key itself.
+
+Each Options TOC selects the full client pack before bootstrap. Only a saved
+language override needs the Locales companion. If it is unavailable, Options
+warns and uses the client pack. The active pack extends the same table already
+held by Core and Suite, including English wording overrides.
 
 The static lexer reads double/single quoted strings, Lua long strings, escaped
 characters and table entries, and excludes comments. The report has no timestamp
@@ -112,7 +123,7 @@ lexing and English-only additions. Stale-output probes first observe `--check`
 return 1 without writing, then `--write` repairs the output and `--check` returns
 0. Invalid client flags, anchors, cycles and unregistered Lua files fail closed.
 
-The generator emits 49 outputs and runs without Lua, Git, external sources or
+The generator emits 50 outputs and runs without Lua, Git, external sources or
 network access. The frozen `load-graph.lua` remains an independent compatible
 reader; both writers name the canonical Python generator in the lock header.
 

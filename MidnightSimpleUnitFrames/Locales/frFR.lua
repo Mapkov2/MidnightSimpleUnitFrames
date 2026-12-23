@@ -8,9 +8,11 @@
 --- This file is an immediate no-op unless the active locale is frFR.
 --- ============================================================================
 local MSUF = _G.MSUF_NS or _G.MSUF
-if not MSUF then return end
-local function LoadLocale()
-local L = (MSUF.RegisterLocale and MSUF.RegisterLocale("frFR")) or (MSUF.L or {})
+local addon, private = ...
+local options = addon == "MidnightSimpleUnitFrames_Options"
+if not MSUF or (not options and MSUF.LocaleFinalized and MSUF.LOCALE ~= "frFR") then return end
+local function LoadLocale(L)
+L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("frFR")) or (MSUF.L or {})
 L["Show parts"] = "Afficher les éléments"
 L["Hide parts"] = "Masquer les éléments"
 L["Show only active parts"] = "Afficher uniquement les éléments actifs"
@@ -8532,5 +8534,6 @@ L["Dims everything else while a popup is open.\nYour layout stays unchanged."] =
 L["Selected only"] = "Sélection seule"
 L["Dim the rest of the screen and edit only the selected frame. Your layout stays unchanged."] = "Assombrit le reste de l'écran pour ne modifier que le cadre sélectionné. Votre disposition reste inchangée."
 end
-if type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("frFR", LoadLocale)
+if options then private.clientLocaleLoader = LoadLocale
+elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("frFR", LoadLocale)
 elseif MSUF.LOCALE == "frFR" then LoadLocale() end

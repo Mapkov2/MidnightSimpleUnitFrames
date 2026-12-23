@@ -8,6 +8,15 @@ local main = _G.MSUF
 if type(main) ~= "table" or type(private) ~= "table" then return end
 
 main.OptionsAddonName = addonName
+-- A direct Options load can also precede the Core ADDON_LOADED callback.
+-- In that order the saved profile must win over the provisional client locale.
+local clientLoader = private.clientLocaleLoader
+private.clientLocaleLoader = nil
+if main.LocaleFinalized then
+    main.EnsureFullLocaleLoaded(clientLoader)
+else
+    main.RegisterLocaleCallback("Options", function() main.EnsureFullLocaleLoaded(clientLoader) end)
+end
 
 if private ~= main then
     setmetatable(private, {

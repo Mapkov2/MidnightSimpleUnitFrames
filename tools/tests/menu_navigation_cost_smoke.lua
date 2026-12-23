@@ -84,7 +84,10 @@ local function NativeMethods(world)
         local ready = addon == "MidnightSimpleUnitFrames_Options" and loaded
         return ready, ready
     end
+    world.core.FinalizeLocale()
+    local loadCompanion = world.env.C_AddOns.LoadAddOn
     world.env.C_AddOns.LoadAddOn = function(addon)
+        if addon == "MidnightSimpleUnitFrames_Locales" then return loadCompanion(addon) end
         assert(addon == "MidnightSimpleUnitFrames_Options", "unexpected demand load " .. tostring(addon))
         assert(not loaded, "Options loaded twice")
         loadGraph(world, addon, world.optionsPaths, world.options)
@@ -98,6 +101,7 @@ local function NativeMethods(world)
     assert(loadfile(root .. "/tools/tests/unit_scene_region_fixture.lua"))().Install(world.core)
     coldLoad = Measure("cold-keybind-load", world.env.MSUF_Keybind_ToggleOptions)
     assert(loaded and world.core.OptionsLODReady, "keybind did not demand-load Options")
+    assert(world.core.LocaleAddonLoaded, "cold keybind skipped menu translations")
     assert(not world.core.MSUF2.frame, "cold keybind built the window before its deferred open")
     -- MenuWorld's following automatic Options load is already satisfied by the
     -- real keybind -> OptionsLoader -> LoadAddOn boundary just measured.

@@ -13,6 +13,18 @@
 
 State\MSUF_Changelog.lua
 State\MSUF_ChangelogFull.lua
+..\MidnightSimpleUnitFrames\Locales\enUS.lua [AllowLoadTextLocale enUS, ptPT]
+..\MidnightSimpleUnitFrames\Locales\enGB.lua [AllowLoadTextLocale enGB]
+..\MidnightSimpleUnitFrames\Locales\deDE.lua [AllowLoadTextLocale deDE]
+..\MidnightSimpleUnitFrames\Locales\esES.lua [AllowLoadTextLocale esES]
+..\MidnightSimpleUnitFrames\Locales\esMX.lua [AllowLoadTextLocale esMX]
+..\MidnightSimpleUnitFrames\Locales\frFR.lua [AllowLoadTextLocale frFR]
+..\MidnightSimpleUnitFrames\Locales\itIT.lua [AllowLoadTextLocale itIT]
+..\MidnightSimpleUnitFrames\Locales\koKR.lua [AllowLoadTextLocale koKR]
+..\MidnightSimpleUnitFrames\Locales\ptBR.lua [AllowLoadTextLocale ptBR]
+..\MidnightSimpleUnitFrames\Locales\ruRU.lua [AllowLoadTextLocale ruRU]
+..\MidnightSimpleUnitFrames\Locales\zhCN.lua [AllowLoadTextLocale zhCN]
+..\MidnightSimpleUnitFrames\Locales\zhTW.lua [AllowLoadTextLocale zhTW]
 MSUF_OptionsLOD_Bootstrap.lua
 State\MSUF_SetupFramePresets.lua
 Shell\Menu2\MSUF_Menu2_Theme_Forever.lua
