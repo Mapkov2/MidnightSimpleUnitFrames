@@ -384,7 +384,7 @@ local function NotifyHistoryChanged(refreshMenu)
     MSUF.PublicGlobals.MSUF_EM_RefreshHistoryControls()
     if refreshMenu == true then QueueMenuRefresh() end
 end
-function M.SyncExternalHistoryState(discarded)
+function M.SyncExternalHistoryState(discarded, scope, preparing)
     NoteWrite()
     if HistoryBusy() then return false end
     if not historySessionActive then return false end
@@ -394,8 +394,11 @@ function M.SyncExternalHistoryState(discarded)
         historySessionSnapshot.externalEditMode = CaptureExternal(EditedElements())
         RefreshSessionDirty()
     else
-        SettleHistoryCursor()
-        SyncHistoryCursor()
+        -- Before an external write, only pending menu changes need settling.
+        -- The matching completion reads the new settings once.
+        local settled = SettleHistoryCursor()
+        if preparing and scope then return settled ~= false end
+        if not settled then SyncHistoryCursor(scope) end
     end
     NotifyHistoryChanged(false)
     return true
@@ -749,18 +752,6 @@ function M.MaterializeHistoryDefaults(path, initialize)
     -- Read-time defaults are no change of the player's: Undo all keeps them (a lost migration marker runs it again).
     ApplyChanges(cursor, sync, "after", nil, true)
 end
-SyncHistoryCursor = function()
-    local cursor = historySessionSnapshot
-    if type(cursor) ~= "table" then
-        historySessionSnapshot = SnapshotDB()
-        return
-    end
-    local drift = ProfileDiff(cursor, SnapshotDB(true))
-    if drift then
-        ApplyChanges(cursor, drift, "after")
-        historyCursorPartial = false
-    end
-end
 local retainedStacks = {}
 local function RetainedHistoryStacks()
     local undo, redo = EnsureHistoryStacks()
@@ -896,7 +887,7 @@ SettleHistoryCursor = function()
         return false
     end
     historyCursorPartial = false
-    if #drift == 0 then return end
+    if #drift == 0 then return true end
     ApplyChanges(cursor, drift, "after")
     local undo = EnsureHistoryStacks()
     local entry
@@ -905,13 +896,14 @@ SettleHistoryCursor = function()
         entry = undo[i]
     end
     entry = entry or undo[#undo]
-    if not entry then return end
+    if not entry then return true end
     local diff = entry.diff
     for i = 1, #drift do diff[#diff + 1] = drift[i] end
     entry.bytes = entry.bytes + TableBytes(drift, {})
     TrimHistoryToBudget(HISTORY_BYTE_BUDGET)
+    return true
 end
-local function CommitScopedDiff(label, source, before, pathRoot, pathKey, oldVal, newVal, strict)
+local function ScopedDiff(pathRoot, pathKey, oldVal, newVal, strict)
     diffOut, diffSeen = {}, {}
     diffStrictProfile = strict
     diffPath[1], diffPath[2] = pathRoot, pathKey
@@ -919,6 +911,10 @@ local function CommitScopedDiff(label, source, before, pathRoot, pathKey, oldVal
     local diff = ok and diffOut or nil
     diffOut, diffSeen = nil, nil
     for i = #diffPath, 1, -1 do diffPath[i] = nil end
+    return diff
+end
+local function CommitScopedDiff(label, source, before, pathRoot, pathKey, oldVal, newVal, strict)
+    local diff = ScopedDiff(pathRoot, pathKey, oldVal, newVal, strict)
     if not diff or #diff == 0 then return nil end
     ApplyChanges(before, diff, "after")
     if not historyCursorPartial then historyFirstUnsyncedStep = historyStepSerial + 1 end
@@ -935,6 +931,45 @@ local function ScopedProviderKey(before, scope)
         return nil
     end
     return key
+end
+local function SameProviderRoots(owners, key, roots)
+    if roots then
+        for root in pairs(roots) do if not owners or owners[root] ~= key then return false end end
+    end
+    if owners then
+        for root, owner in pairs(owners) do
+            if owner == key and not (roots and roots[root]) then return false end
+        end
+    end
+    return true
+end
+SyncHistoryCursor = function(scope)
+    local cursor = historySessionSnapshot
+    if type(cursor) ~= "table" then
+        historySessionSnapshot = SnapshotDB()
+        return
+    end
+    -- Use the same borrowed settings view as a scoped menu edit. An unknown
+    -- provider or a change in root ownership still requires a full comparison.
+    local key = scope and ScopedProviderKey(cursor, scope)
+    if key and not historyCursorPartial and not IsForeignProfileSnapshot(cursor) then
+        local value, valid = Providers.CaptureOne(key, false, true)
+        if valid and type(value) == "table" then
+            local roots, covered = Providers.CoveredRoots(key, value)
+            if covered and SameProviderRoots(cursor._msuf2HistoryOwners, key, roots) then
+                local changes = ScopedDiff("externalProviders", key, cursor.externalProviders[key], value, false)
+                if changes then
+                    if #changes > 0 then ApplyChanges(cursor, changes, "after") end
+                    return
+                end
+            end
+        end
+    end
+    local drift = ProfileDiff(cursor, SnapshotDB(true))
+    if drift then
+        ApplyChanges(cursor, drift, "after")
+        historyCursorPartial = false
+    end
 end
 local function PushScopedProviderHistory(label, source, before, providerKey)
     -- CommitScopedDiff copies new subtrees before retaining a change.

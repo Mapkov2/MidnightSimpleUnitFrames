@@ -94,12 +94,37 @@ do
         return true
     end, "provider:" .. key))
     assert(views == 3 and captures == 0, "scoped change materialized a second snapshot")
+    -- An in-game change between menu steps must survive both Undo and Redo.
+    -- Settling the previous scoped edit already compared the full profile.
+    local previous = captures
+    assert(H.SyncExternalHistoryState())
+    assert(captures == previous + 1, "settling a scoped edit captured every provider twice")
+    local priorViews = views
+    assert(H.SyncExternalHistoryState(false, "provider:" .. key, true))
+    assert(views == priorViews and captures == previous + 1, "an idle cursor needs no extra snapshot")
+    live.settings.offset = 15
+    assert(H.SyncExternalHistoryState(false, "provider:" .. key))
+    assert(views == priorViews + 1 and captures == previous + 1, "external change did not use one scoped view")
     local step = assert(H.historyUndo[#H.historyUndo])
     for _, change in ipairs(step.diff) do
         assert(change.after ~= live.settings.extra, "live data retained in the undo stack")
     end
     assert(H.Undo() and live.settings.size == 10 and live.settings.extra == nil)
+    assert(live.settings.offset == 15, "Undo took back the external position")
     assert(H.Redo() and live.settings.size == 11 and live.settings.extra.x == 1 and live.settings.enabled == false)
+    assert(live.settings.offset == 15, "Redo took back the external position")
+    local scope = "provider:" .. key
+    assert(H.CaptureHistory("Enable", "fixture", function()
+        live.settings.enabled = true
+        return true
+    end, scope))
+    previous = captures
+    assert(H.SyncExternalHistoryState(false, scope, true) and captures == previous + 1,
+        "an external edit did not settle the preceding scoped menu step exactly once")
+    live.settings.offset = 21
+    assert(H.SyncExternalHistoryState(false, scope))
+    assert(H.Undo() and not live.settings.enabled and live.settings.offset == 21)
+    assert(H.Redo() and live.settings.enabled and live.settings.offset == 21)
     H.EndHistorySession("view-test")
     H.ClearHistory()
     live.settings.bad = math.huge
@@ -159,6 +184,9 @@ value.amount = 4
 assert(H.RestoreGuidedTourRestorePoint(legacyRoot) and value.amount == 2, "old root-only snapshot lost its fallback")
 local partial = assert(H.CaptureGuidedTourRestorePoint())
 full = false
+local ownerReads = calls.full
+assert(H.SyncExternalHistoryState(false, "provider:legacy-full-owner"))
+assert(calls.full == ownerReads + 2, "a change of root ownership skipped the full comparison")
 beforeRoot = calls.root
 partial = assert(H.CaptureGuidedTourRestorePoint())
 assert(calls.root == beforeRoot + 1 and partial.profileDB.suiteModules.amount == 2, "partial provider hid root fallback")
