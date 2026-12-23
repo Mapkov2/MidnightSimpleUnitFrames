@@ -101,6 +101,13 @@ do -- A display variant belongs to the screen it was recorded on, and its width 
     Width(own + 11, "an older recording on its screen")
     world.Screen(1920, 1200, .64)
     Width(own, "an older recording on a screen of another shape")
+    -- A screen 768 pixels high is as wide as those numbers say.
+    world.Screen(1366, 768, .8)
+    Record("Small", own + 33)
+    world.Screen(1920, 1080, SMALLER_UI)
+    Width(own + 11, "the small laptop's variant on a larger screen of the same shape")
+    world.Screen(1366, 768, .7)
+    Width(own + 33, "back on the small laptop")
     Healthy(world)
 end
 
