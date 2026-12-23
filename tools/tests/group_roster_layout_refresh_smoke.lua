@@ -394,9 +394,41 @@ do
         Open()
         assert(Picture() == changed, ("Edit Mode open, %s:\n  %s\nopened after that:\n  %s"):format(label, changed, Picture()))
     end
+    -- Scale mode "By group size": a sample is as large as the frames of the group it shows, whatever group the player is in.
+    raid.layoutTiersEnabled = false
+    local saved = {}
+    local scaling = { enabled = true, width = 100, height = 40, spacing = 0, unitsPerColumn = 5, maxColumns = 8, frameScaleMode = "auto",
+        scaleAt10 = 100, scaleAt20 = 80, scaleAt25 = 70, scaleOver25 = 60 }
+    local samples = { { "party", 5, 100, 40 }, { "raid", 40, 60, 24 } }
+    if h.core.Client.SupportsGroupKind("mythicraid") then samples[3] = { "mythicraid", 20, 80, 32 } end
+    for index, sample in ipairs(samples) do
+        local conf = GF.GetConf(sample[1])
+        saved[index] = {}
+        for key, value in pairs(scaling) do saved[index][key], conf[key] = { conf[key] }, value end
+    end
+    for _, members in ipairs({ 1, 30 }) do
+        if members > 1 then h:SetRaid(members) else h:SetRoster({ "player" }) end
+        GF.RebuildAll()
+        Settle()
+        for _, sample in ipairs(samples) do
+            local kind, count, width, height = unpack(sample)
+            local frame, box = GF._previewFrames[kind][1], editMode.Movers.Get("gf_" .. kind)
+            local label = ("Edit Mode in a group of %d, %s sample of %d players: "):format(members, kind, count)
+            if kind == "raid" and members > 1 then
+                assert(not (frame and frame:IsShown()), label .. "drawn over the real raid")
+            else
+                assert(frame:IsShown() and frame:GetWidth() == width and frame:GetHeight() == height,
+                    ("%s%g x %g, not %d x %d"):format(label, frame:GetWidth(), frame:GetHeight(), width, height))
+                assert(box:GetWidth() == count / 5 * width and box:GetHeight() == 5 * height,
+                    ("%sthe box is %g x %g"):format(label, box:GetWidth(), box:GetHeight()))
+            end
+        end
+    end
+    for index, values in ipairs(saved) do
+        for key, value in pairs(values) do GF.GetConf(samples[index][1])[key] = value[1] end
+    end
     editMode.State.Exit("test")
     h:RunDeferred()
-    raid.layoutTiersEnabled = false
     for key in pairs(tiers) do raid[key] = nil end
 end
 
