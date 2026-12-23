@@ -178,6 +178,36 @@ Check(Dropdown(loss)._msuf2CommandAction.get() == "chunked", "the legacy chunked
 
 CheckDirections("verticalFillBars")
 
+-- A plain Player style still previews the chosen palette for every available effect row.
+do
+    local general = UF.Config.GetDB().general
+    local oldColors = {
+        general.healthFxSparkColorR, general.healthFxSparkColorG, general.healthFxSparkColorB,
+    }
+    local oldStyles = { conf.healthLossStyle, conf.healthGainStyle, conf.healthEdgeStyle,
+        conf.smoothFill, conf.chunkedFill, conf.emberFill, conf.healFlash }
+    general.healthFxSparkColorR, general.healthFxSparkColorG, general.healthFxSparkColorB = .21, .42, .84
+    conf.healthLossStyle, conf.healthGainStyle, conf.healthEdgeStyle = "smooth", "none", "none"
+    conf.smoothFill, conf.chunkedFill, conf.emberFill, conf.healFlash = false, false, nil, nil
+    local found
+    for _, row in ipairs(OpenList(loss)) do
+        if row._msuf2Value == "sparks" then found = row break end
+    end
+    local lane = found and LaneBar(found)
+    local frame = lane and lane.surface and lane.surface.scene and lane.surface.scene.frame
+    local colors = frame and frame._msufHealthLossFx and frame._msufHealthLossFx.colors
+    Check(colors and colors.sparkR == .21 and colors.sparkG == .42 and colors.sparkB == .84,
+        ("a plain Player style preview used factory colors instead of the selected Spark color: %s/%s/%s (db %s/%s/%s, row %s)")
+            :format(tostring(colors and colors.sparkR), tostring(colors and colors.sparkG), tostring(colors and colors.sparkB),
+                tostring(general.healthFxSparkColorR), tostring(general.healthFxSparkColorG), tostring(general.healthFxSparkColorB),
+                tostring(found and found._msuf2Value)))
+    M.Widgets.CloseDropdown(true)
+    Settle()
+    general.healthFxSparkColorR, general.healthFxSparkColorG, general.healthFxSparkColorB = unpack(oldColors)
+    conf.healthLossStyle, conf.healthGainStyle, conf.healthEdgeStyle = oldStyles[1], oldStyles[2], oldStyles[3]
+    conf.smoothFill, conf.chunkedFill, conf.emberFill, conf.healFlash = oldStyles[4], oldStyles[5], oldStyles[6], oldStyles[7]
+end
+
 -- The switch and the section both paint the current setting on the first click.
 do
     ui.inspectorPanel:SetSize(380, 2000)

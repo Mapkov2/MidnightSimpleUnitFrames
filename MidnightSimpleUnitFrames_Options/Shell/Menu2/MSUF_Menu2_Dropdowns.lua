@@ -800,7 +800,9 @@ local function ConfigureHealthChangePreview(spec, lane)
     conf.healthLossStyle = style.loss or loss or "smooth"
     conf.healthGainStyle = style.gain or gain or "none"
     conf.healthEdgeStyle = style.edge or edge or "none"
-    if common and common.ResolveHealthChange then common.ResolveHealthChange(conf, health) end
+    local database = MSUF_DB
+    local general = database and database.general
+    if common and common.ResolveHealthChange then common.ResolveHealthChange(conf, health, general) end
     spec.power.enabled = false
     spec.border = nil
     if spec.prediction then spec.prediction.enabled = false end
