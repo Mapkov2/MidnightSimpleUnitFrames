@@ -209,7 +209,7 @@ end
 
 local function NameRelativeAnchor(frame, anchor)
   local name = frame and frame.nameText
-  if not name then
+  if not name or (frame.MSUFSpec and frame.MSUFSpec.showName == false) then
     return nil
   end
 
@@ -325,6 +325,7 @@ local function LayoutRegion(region, frame, spec, cfg, isText, fontRole)
   if region.SetAlpha and region._msufStatusAlpha ~= alpha then
     region:SetAlpha(alpha)
     region._msufStatusAlpha = alpha
+    region._msufAlphaText = nil
   end
   AnchorRegion(region, frame, cfg)
 end

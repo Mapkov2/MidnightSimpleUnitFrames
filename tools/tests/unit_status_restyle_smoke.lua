@@ -42,9 +42,19 @@ local _, after = frame.levelText:GetPoint(1)
 assert(after ~= before, flavor .. ": the number did not move to the long name's edge")
 CheckBadge(frame, "beside a long name")
 frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = nil, nil
+frame = Apply({ showName = false, showLevelIndicator = true, levelIndicatorAnchor = "NAMERIGHT" })
+local point, relative, relativePoint = frame.levelText:GetPoint(1)
+assert(point == "RIGHT" and relative == frame and relativePoint == "RIGHT",
+    flavor .. ": level stayed attached to the hidden name instead of the frame edge")
 CheckBadge(Apply({ levelIndicatorAnchor = "TOPLEFT", levelIndicatorOffsetX = 9, levelIndicatorLayer = 3 }), "in a corner on another layer")
 CheckBadge(Apply({ levelIndicatorLayer = 15 }), "on a higher layer")
 assert((frame.levelBackdropRing ~= nil) == (flavor ~= "Forever"), flavor .. ": wrong badge art")
+frame = Apply({ nameFontSize = 18, levelIndicatorSize = 14, showLevelIndicator = true })
+local _, currentSize = frame.levelText:GetFont()
+assert(currentSize == 14, flavor .. ": level text followed the 18-point name instead of its own 14-point setting")
+frame = Apply({ nameFontSize = 20, levelIndicatorSize = 14 })
+local _, changedSize = frame.levelText:GetFont()
+assert(changedSize == 14, flavor .. ": a later name-size change overwrote level text size")
 
 -- A shown leader or assistant icon takes the other art as soon as only the Midnight switch changes.
 for _, shown in ipairs({ "leader", "assist" }) do

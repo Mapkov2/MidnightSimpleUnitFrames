@@ -211,6 +211,17 @@ bar = StatusSize(unitUI, "status:level", "target.levelIndicatorSize", "level")
 assert(tonumber(bar.editSize:GetText()) == 21 and db.levelIndicatorSize == nil)
 SubmitSize(bar, 27)
 assert(db.levelIndicatorSize == 27 and db.nameFontSize == 21)
+SubmitSize(bar, 14)
+assert(db.levelIndicatorSize == 14, "the level size control did not save its explicit size")
+local liveTarget = assert(mw.core.UF.frames.target, "the target unit frame is not live")
+local function LiveLevelSize()
+    local _, size = liveTarget.levelText:GetFont()
+    return size
+end
+assert(LiveLevelSize() == 14, "the menu size write did not apply to the live level text")
+M.UnitPage.SetNumber("target", "nameFontSize", 24, "MSUF2_NAME_SIZE", { preview = true })
+mw:RunTimers()
+assert(LiveLevelSize() == 14, "changing name size overwrote the explicit level size")
 if client == "Mainline" then
     mw.env.MSUF_DB.boss.enabled, mw.env.MSUF_DB.boss.showRaidMarker = true, true
     db.raidMarkerSize, mw.env.MSUF_DB.boss.raidMarkerSize = 29, 44
