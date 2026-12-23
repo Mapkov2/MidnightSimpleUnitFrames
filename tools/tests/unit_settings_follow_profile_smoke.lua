@@ -1,0 +1,81 @@
+-- A live unit frame shows the active profile's indicators after a profile switch and after Undo, like after a /reload.
+local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), assert(arg[2])
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local mw = World.Open(root, flavor, {
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.UnitDetailedThreatSituation = function() return false, 1, 50, 50, 1000 end
+        env.UnitThreatPercentageOfLead = nil
+        -- A happy hunter pet with 40 of 100 experience.
+        local function Happiness() return 3, 1.25, 0 end
+        if flavor == "Forever" then env.C_PetInfo = { GetPetHappiness = Happiness }
+        else env.C_PetInfo, env.GetPetHappiness = {}, Happiness end
+        env.HasPetUI = function() return true, true end
+        env.GetPetExperience = function() return 40, 100 end
+    end,
+    keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+})
+local M, core, env = mw.M, mw.core, mw.env
+local UF = core.UF
+local profiles, first = env.MSUF_GlobalDB.profiles, env.MSUF_ActiveProfile
+
+local INDICATORS = {
+    { element = "ThreatIndicator", label = "threat text", unit = "target", key = "showThreatIndicator",
+        x = "threatIndicatorOffsetX", field = "threatIndicatorText" },
+    { element = "PetHappinessIndicator", label = "pet happiness icon", unit = "pet", key = "showPetHappinessIndicator",
+        x = "petHappinessIndicatorOffsetX", field = "petHappinessIndicatorIcon" },
+    { element = "PetXPBar", label = "pet experience bar", unit = "pet", key = "showPetXPBar", x = "petXPBarOffsetX", field = "petXPBar" },
+}
+
+local function Login()
+    UF.Config.Refresh()
+    assert(UF.Factory.SpawnAll())
+    mw.world:FireEvent("PLAYER_ENTERING_WORLD")
+    mw:RunTimers()
+end
+local function Switch(name)
+    assert(env.MSUF_SwitchProfile(name))
+    mw:RunTimers()
+end
+local function Shown(item)
+    local region = UF.frames[item.unit][item.field]
+    return region ~= nil and region:IsShown()
+end
+local function Place(item)
+    local _, _, _, x = UF.frames[item.unit][item.field]:GetPoint(1)
+    return x
+end
+
+for _, item in ipairs(INDICATORS) do
+    if UF.elements[item.element] then
+        local unit, key = item.unit, item.key
+        env.MSUF_DB[unit].threatIndicatorBackground = false
+        env.MSUF_DB[unit].enabled, env.MSUF_DB[unit][key], env.MSUF_DB[unit][item.x] = true, false, 11
+        profiles.Shown = env.CopyTable(env.MSUF_DB)
+        profiles.Shown[unit][key], profiles.Shown[unit][item.x] = true, 47
+        Login()
+        assert(not Shown(item), item.label .. " is drawn although it is off")
+        Switch("Shown")
+        assert(Shown(item), "the new profile's " .. item.label .. " is missing after the profile switch")
+        local place = Place(item)
+        profiles[first][unit][key] = true
+        Switch(first)
+        assert(Place(item) == place - 36, item.label .. " kept the old profile's place")
+        env.MSUF_DB[unit][key] = false
+        Switch("Shown")
+        Switch(first)
+        assert(not Shown(item), item.label .. " of the old profile stayed on the frame")
+        -- Undo of the menu's own switch
+        Switch("Shown")
+        M.ClearHistory()
+        M.UnitPage.SetBool(unit, key, false, "MSUF2_STATUS_INDICATOR", { preview = true })
+        mw:RunTimers()
+        assert(env.MSUF_DB[unit][key] == false)
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(env.MSUF_DB[unit][key] == true and Shown(item), "Undo did not bring the " .. item.label .. " back")
+        Switch(first)
+    end
+end
+print("PASS unit frame settings follow profile switch and Undo: " .. flavor)

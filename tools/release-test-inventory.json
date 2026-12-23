@@ -542,6 +542,20 @@
       ]
     },
     {
+      "test": "tools/tests/unit_settings_follow_profile_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/menu_background_opacity_warning_smoke.lua",
       "phase": "menu",
       "clients": [
