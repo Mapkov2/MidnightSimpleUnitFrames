@@ -154,6 +154,34 @@ end
 print("classpower_controller_state_smoke: Tip of the Spear PASS")
 
 do
+    local t = Start("MAGE", 1, World.PT.MANA)
+    local builders = t.ns.Require("MSUF_CP_CONST", "resource color test").BuilderRegistry("MSUF_CP_CORE_BUILDERS")
+    local createColors = assert(builders.CONTROLLER_COLORS, "controller color builder fixture missing")
+    local colors = createColors({ _cpDB = MSUF_DB, POWER_TYPE_TOKENS = { [19] = "ESSENCE" } })
+    assert(colors and colors.ResolveClassPowerColor, "controller color resolver fixture missing")
+    local expected = {
+        ICICLES = { 0.50, 0.80, 1.00 }, TIP_OF_THE_SPEAR = { 0.60, 0.80, 0.20 },
+        SOUL_FRAGMENTS_VENG = { 0.34, 0.06, 0.46 }, WHIRLWIND = { 0.20, 0.80, 0.20 },
+    }
+    for token, color in pairs(expected) do
+        local r, g, b = colors.ResolveClassPowerColor(token)
+        assert(Near(r, color[1]) and Near(g, color[2]) and Near(b, color[3]),
+            "factory class resource color mismatch: " .. token)
+    end
+    MSUF_DB.general.powerColorOverrides = { ESSENCE = { .2, .3, .4 } }
+    colors.InvalidateCaches()
+    local r, g, b = colors.ResolveClassPowerColor("ESSENCE")
+    assert(Near(r, .2) and Near(g, .3) and Near(b, .4), "ESSENCE ignored its explicit power color override")
+    colors.InvalidateCaches()
+    r, g, b = colors.ResolveClassPowerColor(19)
+    assert(Near(r, .2) and Near(g, .3) and Near(b, .4), "numeric ESSENCE token ignored its explicit power color override")
+    MSUF_DB.general.powerColorOverrides = nil
+    colors.InvalidateCaches()
+    r, g, b = colors.ResolveClassPowerColor("ESSENCE")
+    assert(Near(r, .8) and Near(g, .8) and Near(b, .8), "ESSENCE reset did not return to its default")
+end
+print("classpower_controller_state_smoke: resource colors PASS")
+do
     local t = Start("EVOKER", 3, 0, { showEbonMight = false })
     local builders = t.ns.Require("MSUF_CP_CONST", "resource style test").BuilderRegistry("MSUF_CP_CORE_BUILDERS")
     local style = builders.CREATE_EBON_STYLE(t.CP, { bars = {}, colorByType = true }, function() return .8, .1, .2 end)

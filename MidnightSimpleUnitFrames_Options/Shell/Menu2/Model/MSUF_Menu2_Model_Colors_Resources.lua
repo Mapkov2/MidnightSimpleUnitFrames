@@ -94,10 +94,11 @@ for _, row in ipairs(ColorRows("CHARGED|Charged|0.60|0.20|0.80;SOUL_FRAGMENTS|So
     .. "SOUL_FRAGMENTS_META|Soul Fragments Meta|0.60|0.20|0.93;MAELSTROM_ABOVE_5|Maelstrom Above 5|1.00|0.50|0.00;"
     .. "ECLIPSE_SOLAR|Eclipse Solar|0.82|0.56|0.25;ECLIPSE_LUNAR|Eclipse Lunar|0.41|0.49|0.82;ECLIPSE_CA|Eclipse CA|0.30|1.00|0.43;"
     .. "STAGGER_GREEN|Stagger Green|0.52|1.00|0.52;STAGGER_YELLOW|Stagger Yellow|1.00|0.98|0.72;STAGGER_RED|Stagger Red|1.00|0.42|0.42;"
-    .. "SOUL_FRAGMENTS_VENG|Soul Fragments Veng|0.34|0.06|0.46;WHIRLWIND|Whirlwind|0.20|0.80|0.20;TIP_OF_THE_SPEAR|Tip of the Spear|0.60|0.80|0.20;"
-    .. "ICICLES|Icicles|0.50|0.80|1.00;EBON_MIGHT|Ebon Might|0.40|0.80|0.60")) do
+    .. "EBON_MIGHT|Ebon Might|0.40|0.80|0.60")) do
     CLASS_POWER_STATIC_DEFAULTS[row.key] = { row.dr, row.dg, row.db }
 end
+local resourceDefaults = MSUF.Require("MSUF_CP_CONST", "Shell/Menu2/Model/MSUF_Menu2_Model_Colors_Resources.lua").RESOURCE_COLOR_DEFAULTS or {}
+for token, color in pairs(resourceDefaults) do CLASS_POWER_STATIC_DEFAULTS[token] = color end
 local CLASS_POWER_POWER_DEFAULTS = KeyLabelMap("MAELSTROM=MAELSTROM|MAELSTROM_POWER=MAELSTROM|ASTRAL_POWER=LUNAR_POWER|AP_PREDICTION=LUNAR_POWER|"
     .. "INSANITY=INSANITY")
 local function ClassPowerDefaultRGB(token)

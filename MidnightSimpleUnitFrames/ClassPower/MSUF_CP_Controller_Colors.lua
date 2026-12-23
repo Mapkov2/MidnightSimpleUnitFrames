@@ -84,6 +84,13 @@ local function ResolveClassPowerColor(powerType)
         end
     end
 
+    local resourceDefaults = CPConst.RESOURCE_COLOR_DEFAULTS
+    local resourceDefault = token and resourceDefaults and resourceDefaults[token]
+    if resourceDefault then
+        _cachedColorR, _cachedColorG, _cachedColorB = resourceDefault[1], resourceDefault[2], resourceDefault[3]
+        return _cachedColorR, _cachedColorG, _cachedColorB
+    end
+
     --- Fallback: MSUF's own resource defaults, then Blizzard PowerBarColor
     local pbc = PowerBarColor
     local own = MSUF._PBCSnap
@@ -111,6 +118,10 @@ local function ResolveClassPowerColor(powerType)
     --- Hard fallback
     if token == "IRONFUR" then
         _cachedColorR, _cachedColorG, _cachedColorB = 1.00, 0.49, 0.04
+        return _cachedColorR, _cachedColorG, _cachedColorB
+    end
+    if token == "ESSENCE" then
+        _cachedColorR, _cachedColorG, _cachedColorB = 0.8, 0.8, 0.8
         return _cachedColorR, _cachedColorG, _cachedColorB
     end
     _cachedColorR, _cachedColorG, _cachedColorB = 1, 1, 1

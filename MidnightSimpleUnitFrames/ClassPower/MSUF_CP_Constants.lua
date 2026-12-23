@@ -9,6 +9,13 @@ local NotSecret = MSUF.Secrets.NotSecret
 local K = MSUF.Optional("MSUF_CP_CONST") or {}
 ExportPublic("MSUF_CP_CONST", K)
 
+K.RESOURCE_COLOR_DEFAULTS = {
+    ICICLES = { 0.50, 0.80, 1.00 },
+    TIP_OF_THE_SPEAR = { 0.60, 0.80, 0.20 },
+    SOUL_FRAGMENTS_VENG = { 0.34, 0.06, 0.46 },
+    WHIRLWIND = { 0.20, 0.80, 0.20 },
+}
+
 --- The builder registries the ClassPower files add their builders to. This
 --- file loads first in every client TOC, so it publishes all three; a file
 --- reads its registry with K.BuilderRegistry(name).
