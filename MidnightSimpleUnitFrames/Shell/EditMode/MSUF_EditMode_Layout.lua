@@ -163,6 +163,10 @@ local function TryApplyFramePoint(frame, point, anchor, relativePoint, x, y)
     if externalAnchor then
         rollbackPoints = CaptureFramePoints(frame)
         if not rollbackPoints then return false end
+        -- Keep the factory's live proxy during the drag. At combat start the
+        -- factory freezes that proxy, not a direct link to its provider.
+        local proxy = frame._msufUnitExternalAnchorProxy
+        if proxy and proxy._msufExternalAnchorSource == anchor then anchor = proxy end
     end
 
     ApplyFramePoint(frame, point, anchor, relativePoint, x, y)

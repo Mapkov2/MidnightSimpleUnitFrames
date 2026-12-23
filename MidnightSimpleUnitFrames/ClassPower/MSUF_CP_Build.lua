@@ -128,7 +128,8 @@ builders.BUILD = function(E)
         local c = PixelLayoutRegion(CreateFrame("Frame", "MSUF_ClassPowerContainer", playerFrame._msufHealthVisualRoot or playerFrame))
         -- Native pixel rounding (12.1.5); the pips anchor against this rect.
         SetRoundLayoutToNearestPixel(c, true)
-        c._msufOwnedAnchorRoot = true
+        -- Use the unit frame's anchor proxy. A direct attachment would
+        -- protect this resource when its form changes during combat.
         local b = _cpDB.bars or {}
         local levelOffset = CP_LevelOffset(b.classPowerFrameLevelOffset, 5)
         local layers = MSUF.UF and MSUF.UF.Layers

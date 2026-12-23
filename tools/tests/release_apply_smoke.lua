@@ -343,6 +343,23 @@ Case("row-undo", function()
         Follows("general.cooldownAnchorLayoutY", Places, -100, "target")
         ns.SetCooldownAnchorEnabled(false, false)
         Settle()
+        -- One width mode for the detached power bars of Player, Target and Focus: each of them takes the width of the cooldowns.
+        local units = { "player", "target", "focus" }
+        local function Detach(on)
+            env.MSUF_DB.player.detachedPowerBarSyncClassPower = not on
+            for _, unit in ipairs(units) do
+                env.MSUF_DB[unit].powerBarDetached = on
+                M.RequestUnitDomains(unit, "TEST", { power = true })
+            end
+            Settle()
+        end
+        Detach(true)
+        Follows("bars.detachedPowerBarWidthMode", function()
+            local widths = {}
+            for i, unit in ipairs(units) do widths[i] = ("%s %g"):format(unit, ns.UF.GetFrame(unit).targetPowerBar:GetWidth()) end
+            return table.concat(widths, ", ")
+        end, "cooldown", "target")
+        Detach(false)
     end
     -- The class resources draw their copy on the Target frame, not the Target frame itself.
     assert(ns.Require("MSUF_ClassPower_Apply", "release apply")({ full = true }), "class resources refused to start")
@@ -362,6 +379,42 @@ Case("row-undo", function()
     for i, key in ipairs({ "Width", "Height", "OffsetX", "OffsetY" }) do
         Follows("bars.targetClassPower" .. key, Copy, i * 10, "target")
     end
+end)
+Case("shared-power-width", function()
+    -- One width mode serves the detached power bars of Player, Target and Focus. Reset and Quick Setup of the class resources write
+    -- it as well: the bars of Target and Focus follow at once.
+    if not ns.Client.HostsCooldownManager then return end
+    local db, create, units = env.MSUF_DB, ns.MSUF_CreateFactoryDefaultProfile, { "player", "target", "focus" }
+    local factory, wide = M.DeepCopy(db), env.EssentialCooldownViewer:GetWidth()
+    ns.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
+    local function Detach(on, width)
+        for _, unit in ipairs(units) do
+            db[unit].powerBarDetached, db[unit].detachedPowerBarWidth = on, width
+            M.RequestUnitDomains(unit, "TEST", { power = true })
+        end
+    end
+    local function Widths(expected, when)
+        Settle()
+        for i = 2, 3 do
+            local width = ns.UF.GetFrame(units[i]).targetPowerBar:GetWidth()
+            assert(width == expected, ("the detached power bar of %s is %s wide after %s, expected %s"):format(units[i], width, when, expected))
+        end
+    end
+    Detach(true, 150)
+    Widths(150, "detaching it")
+    db.bars.detachedPowerBarWidthMode = "cooldown"
+    M.ClassPowerPageParts.ApplyDetachedPowerWidthMode()
+    Widths(wide, "Width mode Essential Cooldowns")
+    M.ClearHistory()
+    M.ClassPowerWorkspace.ResetToDefaults("power")
+    Widths(150, "Reset detached power bar")
+    ns.Require("MSUF2_ClassPowerQuickSetup", "release apply")()
+    M.HidePrompt("MSUF2_CLASSPOWER_QUICK_RESULT")
+    Widths(wide, "Quick Setup: Class Bar")
+    assert(M.Undo() and M.Undo(), "Undo refused")
+    ns.MSUF_CreateFactoryDefaultProfile, db.bars.detachedPowerBarWidthMode = create, nil
+    Detach(false, nil)
+    Settle()
 end)
 Case("all-frames-look", function()
     -- Set in All frames on Player's own value, and the reset of all own bar values, repaint the live frames that follow All frames.
