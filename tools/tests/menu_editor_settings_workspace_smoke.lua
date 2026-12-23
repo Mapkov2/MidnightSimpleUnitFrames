@@ -457,6 +457,40 @@ for index = 7, 1, -1 do
     _, group = card("party", "Buffs")
 end
 assert(blacklisted() == 0 and #group.lines == 0, "the card's Remove kept a spell")
+do
+    -- Until 6.5 a profile could hide whole categories. The menu has no switch for them, so their spells must be in the list.
+    local GF, party = mw.core.GF, db.gf_party.auras
+    local function Hidden(lane)
+        GF.InvalidateCompiledSpecs("party")
+        return GF.GetCompiledSpec("party").auras[lane .. "BlacklistHash"] or {}
+    end
+    party.buff.blacklistCats = { DESERTER = true, SATED = false }
+    party.debuff.blacklistCats = { SATED = true, NO_SUCH_CATEGORY = true }
+    party.debuff.blacklist.spells[57724] = true -- some old lists hold the spell as a number
+    GF.InvalidateConfCache()
+    GF.EnsureDB()
+    local sated = 0
+    for spellID in pairs(Hidden("debuff")) do
+        assert(party.debuff.blacklist.spells[tostring(spellID)], "the party debuffs hide " .. spellID .. ", but the list does not show it")
+        sated = sated + 1
+    end
+    assert(Hidden("debuff")[57724], "the old category no longer hides Sated")
+    local listed = Model.GroupBlacklistCount("party", "debuff")
+    assert(sated == listed, "the party debuffs hide " .. sated .. " auras, but the list has " .. listed)
+    Model.ClearGroupBlacklistSpells("party", "debuff")
+    assert(next(Hidden("debuff")) == nil, "the emptied party debuff list still hides auras")
+    _, group = card("party", "Buffs")
+    assert(#group.lines == 2 and Hidden("buff")[26013] and Hidden("buff")[71041], "the card does not list the two spells of the old category")
+    for left = 1, 0, -1 do
+        group.lines[1].act:Click("LeftButton")
+        mw:RunTimers()
+        _, group = card("party", "Buffs")
+        assert(#group.lines == left, "the card's Remove kept a spell of the old category")
+    end
+    GF.InvalidateConfCache()
+    GF.EnsureDB()
+    assert(blacklisted() == 0 and next(Hidden("buff")) == nil, "a removed spell of the old category came back")
+end
 -- Lists the card cannot add to by typing (presets and the live scan only) keep the button to the full editor and no box.
 local debuffs, taken = card("raid", "Debuffs")
 assert(not taken.input and not taken.add and debuffs:IsVisible(), "the raid debuff card offers a typed add")

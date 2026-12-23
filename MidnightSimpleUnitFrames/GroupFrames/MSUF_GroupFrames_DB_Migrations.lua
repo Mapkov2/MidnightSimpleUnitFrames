@@ -324,6 +324,18 @@ local function RepairAuraFilters(conf)
                 if type(g.blacklistCats) ~= "table" then g.blacklistCats = {} end
                 if type(g.blacklist) ~= "table" then g.blacklist = {} end
                 if type(g.blacklist.spells) ~= "table" then g.blacklist.spells = {} end
+                --- Menu2 lists single spells only: a category stays hidden, but as
+                --- entries the player can see and remove. Old lists hold number keys.
+                if next(g.blacklistCats) and gk ~= "externals" then
+                    local categories = AuraFilter().PUBLIC_AURA_PRESET_SPELLS
+                    for category, enabled in pairs(g.blacklistCats) do
+                        for spellID in pairs(enabled == true and categories[category] or {}) do
+                            g.blacklist.spells[spellID] = nil
+                            g.blacklist.spells[tostring(spellID)] = true
+                        end
+                    end
+                    g.blacklistCats = {}
+                end
                 if g.showDurationBar == nil then g.showDurationBar = false end
                 if g.durationBarHeight == nil then g.durationBarHeight = 2 end
                 if g.durationBarDisplay ~= "OVERLAY" then g.durationBarDisplay = "BAR_ONLY" end
