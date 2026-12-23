@@ -55,10 +55,17 @@ CheckLane(raid.lanes.petHoTs, "raidpet15", false)
 -- An aura style edit out of combat reaches the visible pet rows on the next frame, with one compile per edit and row.
 do
     local env, GF, model = world.env, core.GF, aura.MenuModel
-    local createFrame, row, header = env.CreateFrame, nil, nil
+    local createFrame, row, header, requestedHeaderParent, holderParents = env.CreateFrame, nil, nil, nil, {}
     env.CreateFrame = function(kind, name, parent, template, ...)
         local made = createFrame(kind, name, parent, template, ...)
+        if kind == "Frame" and name == nil and template == nil then holderParents[#holderParents + 1] = parent end
+        if template == "MSUF_GroupAdditionalUnitTemplate" then
+            made.Health = createFrame("StatusBar", nil, made)
+            made.Name = made.Health:CreateFontString()
+            made.Value = made.Health:CreateFontString()
+        end
         if template == "SecureGroupPetHeaderTemplate" and not row then
+            requestedHeaderParent = parent
             header, row = made, createFrame("Button", nil, made)
             row.Health = createFrame("StatusBar", nil, row)
             row.Name = row.Health:CreateFontString()
@@ -72,6 +79,9 @@ do
     GF.EnsureDB()
     local conf = GF.GetConf("party")
     conf.enabled, conf.petsEnabled, conf.petsHoTsEnabled = true, true, true
+    conf.targetsEnabled, conf.targetsAttach, conf.healerManaEnabled = true, false, true
+    env.GetNumGroupMembers = function() return 1 end
+    GF.GetUnitGroupRole = function(unit) return unit == "player" and "HEALER" or "DAMAGER" end
     GF.InvalidateConfCache()
     local member = createFrame("Button", nil, env.UIParent)
     member:SetSize(120, 40)
@@ -79,8 +89,26 @@ do
     member.MSUFUnitKey, member.unit = "party1", "party1"
     member.MSUFSpec = GF.CompileSpec("party", member, "party1")
     GF.TrackFrame(member, "party1")
+    world.widgets:SetCombat(false)
+    local petBattleHider = assert(core.UF.GetPetBattleFrameHider())
+    local getHider, requestedGetterResult = core.UF.GetPetBattleFrameHider, nil
+    core.UF.GetPetBattleFrameHider = function(...)
+        requestedGetterResult = getHider(...)
+        return requestedGetterResult
+    end
     GF.RefreshAdditionalGroups()
     world.widgets:RunTimers()
+    core.UF.GetPetBattleFrameHider = getHider
+    assert(requestedHeaderParent == petBattleHider,
+        "live party pet header creation did not use the pet-battle visibility hider: "
+            .. tostring(requestedHeaderParent) .. " ~= " .. tostring(petBattleHider)
+            .. " getter=" .. tostring(requestedGetterResult))
+    assert(#holderParents >= 3, "target, pet and healer-mana holders were not all created")
+    local protectedHolderCount = 0
+    for _, parent in ipairs(holderParents) do
+        if parent == petBattleHider then protectedHolderCount = protectedHolderCount + 1 end
+    end
+    assert(protectedHolderCount >= 3, "target, pet and healer-mana holders did not all use the pet-battle visibility hider")
     env.CreateFrame = createFrame
     local compiles, compile = 0, compiler.CompilePetHoTs
     compiler.CompilePetHoTs = function(...) compiles = compiles + 1 return compile(...) end

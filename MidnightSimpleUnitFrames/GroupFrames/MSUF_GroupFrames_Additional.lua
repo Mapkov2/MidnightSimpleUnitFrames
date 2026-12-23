@@ -426,11 +426,22 @@ function GF.AdditionalUnitOnLoad(button)
 end
 MSUF.ExportPublic("MSUF_GroupAdditionalUnitOnLoad", GF.AdditionalUnitOnLoad)
 
+local function AdditionalFrameParent()
+    local currentUF = MSUF.UF
+    local getPetBattleHider = currentUF and currentUF.GetPetBattleFrameHider
+    return getPetBattleHider and getPetBattleHider() or UIParent
+end
+local function SyncAdditionalFrameParent(frame, parent)
+    if frame and parent and frame:GetParent() ~= parent and not InCombat() then frame:SetParent(parent) end
+end
 local function Holder(key)
+    local parent = AdditionalFrameParent()
     local frame = holders[key]
     if not frame then
-        frame = MSUF.ExportPublic("MSUF_GroupAdditional_" .. key, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
+        frame = MSUF.ExportPublic("MSUF_GroupAdditional_" .. key, PixelLayoutRegion(CreateFrame("Frame", nil, parent)))
         holders[key] = frame
+    else
+        SyncAdditionalFrameParent(frame, parent)
     end
     return frame
 end
@@ -844,10 +855,13 @@ local function ApplyTargets(kind, conf, enabled)
     SyncTargetTicker()
 end
 local function PetHeader(key, name)
+    local parent = AdditionalFrameParent()
     local header = holders[key]
     if not header then
-        header = PixelLayoutRegion(CreateFrame("Frame", name, UIParent, "SecureGroupPetHeaderTemplate"))
+        header = PixelLayoutRegion(CreateFrame("Frame", name, parent, "SecureGroupPetHeaderTemplate"))
         holders[key] = header
+    else
+        SyncAdditionalFrameParent(header, parent)
     end
     return header
 end
