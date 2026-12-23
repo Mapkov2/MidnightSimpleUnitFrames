@@ -88,6 +88,7 @@ do
         SHARED_COOLDOWN_SPELLS = {
             SHAMAN = { 8050, 8056 },       -- Flame Shock, Frost Shock (rank 1)
         }
+        SECONDARY_INTERRUPT_SPELLS = {}    -- TBC's Avenger's Shield only dazes
         SHIELD_BASH_RANKS = client.IsTBC == true and { 29704, 1672, 1671, 72 } or { 1672, 1671, 72 }
     elseif client and client.IsMists == true then
         INTERRUPT_SPELLS = {

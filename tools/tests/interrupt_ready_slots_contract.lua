@@ -324,3 +324,23 @@ local function CheckShieldBash(flavor)
 end
 for _, flavor in ipairs({ "Forever", "Mainline", "Vanilla", "TBC", "Mists" }) do CheckShieldBash(flavor) end
 print("PASS shield bash: ranks, readiness, equipment, stance, Pummel coexistence and client isolation")
+
+-- Avenger's Shield exists in TBC but only dazes there; it interrupts on Mists and Retail.
+for _, flavor in ipairs({ "TBC", "Mists" }) do
+    local interrupts = flavor == "Mists"
+    local w = World.New(root, { flavor = flavor, playerClass = "PALADIN" })
+    w.core.Require("MSUF_EnsureDB", "avenger's shield contract")(true)
+    w.env.C_SpellBook.IsSpellKnown = function(id) return id == 31935 end
+    w.env.C_SpellBook.IsSpellKnownOrInSpellBook = w.env.C_SpellBook.IsSpellKnown
+    w.secretCooldowns = false
+    local k, token = w.core.KickReady, {}
+    k.Register(token, function() end, true)
+    local green, red = w.env.CreateColor(0, 1, 0, 1), w.env.CreateColor(1, 0, 0, 1)
+    assert((k.SelectColor(green, red) == green) == interrupts,
+        interrupts and flavor .. ": a Paladin's unused Avenger's Shield does not count as a ready interrupt"
+            or flavor .. ": a Paladin's Avenger's Shield is shown as a ready interrupt, but it cannot interrupt")
+    assert(k.SlotCount() == (interrupts and 1 or 0), flavor .. ": wrong number of tracked Paladin interrupts")
+    k.Unregister(token)
+    assert(#w.errors == 0, table.concat(w.errors, "\n"))
+end
+print("PASS avenger's shield: an interrupt on Mists, none on TBC")
