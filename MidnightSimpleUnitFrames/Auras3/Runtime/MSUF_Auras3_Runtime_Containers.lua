@@ -361,8 +361,7 @@ local function PriorityAuraGroupKey(lane, index)
     return ManagedAuraKey(lane) .. "_priority_" .. tostring(index)
 end
 
-local function ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel, overflow)
-    local width, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
+local function ManagedPriorityAuraGroupLayoutOptions(lane, index, width, height, spacing, overflow, vertical)
     local gap = overflow and index >= lane.max and OFFSCREEN_GAP or 0
     -- A last line with spare cells has to end behind that icon as well.
     local spare = gap > 0 and (lane.cols or lane.max) * (lane.rows or 1) > lane.max
@@ -371,8 +370,8 @@ local function ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel, overflo
         -- no spacing, while non-empty groups are packed by Blizzard in ascending
         -- layoutIndex order. elementSpacing must stay zero in view: the distance
         -- between these one-frame groups is owned by groupSpacing.
-        elementWidth = lane.verticalGrowth and width + gap or width,
-        elementHeight = lane.verticalGrowth and height or height + gap,
+        elementWidth = vertical and width + gap or width,
+        elementHeight = vertical and height or height + gap,
         elementSpacing = spare and gap or 0,
         lineSpacing = spacing,
         groupSpacing = spacing,
@@ -385,8 +384,11 @@ local function ApplyPriorityFlowGeometry(container, lane)
     local pixel = GridPixel(container)
     local keys = container._msufA3PriorityGroupKeys
     local overflow = #keys > lane.max
+    local vertical = dependencies.ButtonVisuals.PriorityColumn(lane)
+    local width, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
     for index = 1, #keys do
-        container:SetAuraGroupLayout(keys[index], ManagedPriorityAuraGroupLayoutOptions(lane, index, pixel, overflow))
+        local options = ManagedPriorityAuraGroupLayoutOptions(lane, index, width, height, spacing, overflow, vertical)
+        container:SetAuraGroupLayout(keys[index], options)
     end
     if pixel then pixelFlowOwners[container] = true end
     container._msufA3FlowPixel = pixel

@@ -722,7 +722,7 @@ local function VisibleIcons(container, active)
     return visible
 end
 
-for _, case in ipairs({ { 1, 4 }, { 1, 1, true }, { 2, 4 }, { 3, 3 }, { 3, 1, true }, { 4, 2 }, { 3, 2 }, { 5, 3 }, { 6, 4 } }) do
+for _, case in ipairs({ { 1, 4 }, { 1, 1, true }, { 2, 4 }, { 3, 3 }, { 3, 1, true }, { 4, 1 }, { 4, 2 }, { 3, 2 }, { 5, 3 }, { 6, 4 } }) do
     local max, perRow, vertical = case[1], case[2], case[3]
     local env = NewEnvironment()
     local parent = env.NewRegion("Frame", nil)
@@ -734,7 +734,7 @@ for _, case in ipairs({ { 1, 4 }, { 1, 1, true }, { 2, 4 }, { 3, 3 }, { 3, 1, tr
             if math.floor(bits / 2 ^ (i - 1)) % 2 == 1 then active[spellID], ordered[#ordered + 1] = true, spellID end
         end
         local visible = VisibleIcons(container, active)
-        local oneLine = vertical or max <= perRow
+        local oneLine = vertical or perRow == 1 or max <= perRow
         local least = oneLine and math.min(max, #ordered) or max < #PRIORITY_SPELLS and 1 or #ordered
         local label = name .. ", active " .. table.concat(ordered, " ")
         assert(#visible >= least and #visible <= max, label .. ": " .. #visible .. " icons in view")
@@ -744,6 +744,18 @@ for _, case in ipairs({ { 1, 4 }, { 1, 1, true }, { 2, 4 }, { 3, 3 }, { 3, 1, tr
             assert(icon.spell == ordered[i] and icon.x == col * 24 and icon.y == row * 24, label .. ": wrong place " .. i)
         end
     end
+end
+
+do
+    -- A column uses icon height even with horizontal growth and non-square icons.
+    local env = NewEnvironment({ secret = true })
+    local parent = env.NewRegion("Frame", nil)
+    local lane = PriorityLane(3, 1, false, { buttonHeight = 12, height = 36, spacing = 0 })
+    local container = assert(env.deps.NativeApply.ApplyLane(env.NewRegion("Frame", parent), lane, parent))
+    local active = { [101] = true, [103] = true, [104] = true, [106] = true }
+    local icons = VisibleIcons(container, active)
+    assert(#icons == 3 and icons[3].spell == 104 and icons[3].x == 0 and icons[3].y == 24,
+        "a non-square priority column lost a visible icon or exceeded Max")
 end
 
 do

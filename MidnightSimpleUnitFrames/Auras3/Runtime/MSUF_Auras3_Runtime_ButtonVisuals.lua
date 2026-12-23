@@ -38,6 +38,12 @@ local function GridGap(value, pixel)
     return value < 0 and -magnitude or magnitude
 end
 
+-- A horizontal layout with one cell per row is also a single column.
+-- Let the native flow count occupied cells before it wraps at Max.
+local function PriorityColumn(lane)
+    return lane.verticalGrowth or lane.cols == 1 and lane.max > 1
+end
+
 local function GridMetrics(lane, pixel, defaults)
     local size = lane.size or (defaults and defaults.iconSize) or 1
     local spacing = lane.spacing or (defaults and defaults.spacing) or 0
@@ -289,7 +295,7 @@ local function FlowPixelMetrics(container, lane)
     local pixel = GridPixel(container)
     local rawPadding = lane.padding or 0
     if lane.combinedAuraBarFlow then return nil, GridValue(rawPadding, pixel) end
-    if lane.customPriority and lane.verticalGrowth then
+    if lane.customPriority and PriorityColumn(lane) then
         local _, height, spacing = GridMetrics(lane, pixel, DEFAULT_SHARED)
         return lane.max * (height + spacing) - spacing + (pixel or 1) * 0.125, GridValue(rawPadding, pixel)
     end
@@ -364,9 +370,10 @@ local function SyncContainerGeometry(container, lane, parentFrame, forceGeometry
     -- maximumLineSize measures CONTENT extent; the host box (lane.width/height)
     -- already includes 2*padding, so strip it back out for the line limit.
     -- A priority column is one line of Max icons, so what follows its last place can leave the screen.
-    if lane.combinedAuraBarFlow or lane.customPriority and lane.verticalGrowth then
+    local column = lane.customPriority and PriorityColumn(lane)
+    if lane.combinedAuraBarFlow or column then
         local axis = AnchorUtil.FlowLayoutAxis
-        container:SetFlowLayoutAxis(lane.verticalGrowth and axis.Vertical or axis.Horizontal)
+        container:SetFlowLayoutAxis((column or lane.verticalGrowth) and axis.Vertical or axis.Horizontal)
     end
     if layoutHost and parentFrame and parentFrame.MSUFSpec and not parentFrame.MSUFNormalOutlineBounds
         and dependencies.Platform.OutlineIconLane(lane) and not dependencies.Platform.InCombat() then
@@ -996,11 +1003,8 @@ function ButtonVisuals.LayoutSample(button, lane, index)
 end
 ButtonVisuals.GridPixel = GridPixel
 ButtonVisuals.GridMetrics = GridMetrics
-
-local exports = {
-    PrepareAuraButton = PrepareAuraButton,
-    SyncContainerGeometry = SyncContainerGeometry,
-}
-for name, value in pairs(exports) do ButtonVisuals[name] = value end
+ButtonVisuals.PriorityColumn = PriorityColumn
+ButtonVisuals.PrepareAuraButton = PrepareAuraButton
+ButtonVisuals.SyncContainerGeometry = SyncContainerGeometry
 return ButtonVisuals
 end
