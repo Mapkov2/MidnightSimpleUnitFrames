@@ -372,7 +372,7 @@ local function PixelBand(size, step, zoom)
 end
 
 local function NotifyCastbarOutline(frame)
-  if not MSUF.Client.IsRetail or not frame or frame._msufPreviewScene then return end
+  if not frame or frame._msufPreviewScene then return end
   local unit = frame.MSUFUnitKey
   if unit ~= "player" and unit ~= "target" and unit ~= "focus" then return end
   local anchors = MSUF.Castbars and MSUF.Castbars.Anchors
@@ -674,7 +674,7 @@ end
 
 local function IsPurgeBorderUnit(frame)
   local unit = frame and frame.MSUFUnitKey
-  return unit == "target" or unit == "focus" or unit == "targettarget" or unit == "pettarget"
+  return unit == "target" or unit == "focus"
 end
 
 local function TestScopeApplies(frame, scope)

@@ -68,6 +68,18 @@ db.general.barOutlineColorR, db.general.barOutlineColorG, db.general.barOutlineC
 db.classColors = { MAGE = { r = .15, g = .65, b = .95 } }
 db.target.hlOverride, db.target.aggroOutlineMode = true, 1
 assert(UF.ApplySpec(target, UF.Config.RefreshUnit("target"), nil, { Health = true, Borders = true }))
+local anchors = h.env.MSUF.Castbars.Anchors
+local savedOutlineChanged = anchors.OnUnitframeOutlineChanged
+local outlineChanges = 0
+anchors.OnUnitframeOutlineChanged = function(frame)
+    if frame == target then outlineChanges = outlineChanges + 1 end
+end
+db.bars.barOutlineThickness = 8
+UF.elements.Borders.Apply(target, UF.Config.RefreshUnit("target"))
+assert(outlineChanges > 0, flavor .. " border changes did not notify castbar width anchors")
+anchors.OnUnitframeOutlineChanged = savedOutlineChanged
+db.bars.barOutlineThickness = 2
+UF.elements.Borders.Apply(target, UF.Config.RefreshUnit("target"))
 
 local function Check(frame, r, g, b, source)
     local actual = assert(UF.GetActiveBorderVisual(frame), "missing outline")
@@ -245,6 +257,7 @@ if h.core.Client.IsRetail then
     assert(#rectStop() == 0, "restricted geometry entered outline arithmetic")
     target.GetRect, target.GetEffectiveScale = nil, oldScale
     db.bars.barOutlineThickness = 2
+    UF.elements.Borders.Apply(target, UF.Config.RefreshUnit("target"))
     UF.RefreshBorders("target")
 end
 classes.target = "WARRIOR"
@@ -807,6 +820,24 @@ if flavor == "Mainline" then
     UF.RefreshBorders("target")
     assert(not target._msufRUFModernBorderSuppressed and target.MSUFBorderEdges.top:IsShown(),
         "returning to square style did not restore the current outline")
+end
+
+do
+    local setPurgePreview = h.core.Require("MSUF_SetPurgeBorderTestMode", "purge border preview contract")
+    setPurgePreview(true, "shared")
+    local expected = { target = true, focus = true, targettarget = false, pettarget = false }
+    for unit, shouldShow in pairs(expected) do
+        if h.core.Client.SupportsUnit(unit) then
+            local frame = h.env.CreateFrame("Button", nil, h.env.UIParent)
+            frame.MSUFUnitKey = unit
+            assert(UF.ApplySpec(frame, UF.Config.RefreshUnit(unit), nil, { Borders = true }),
+                unit .. ": purge preview spec failed")
+            local visual = UF.GetActiveBorderVisual(frame)
+            assert((visual and visual.source == "purge") == shouldShow,
+                unit .. ": purge preview did not match the live supported units")
+        end
+    end
+    setPurgePreview(false, "shared")
 end
 
 print("frame_outline_class_color_smoke: ok " .. flavor)
