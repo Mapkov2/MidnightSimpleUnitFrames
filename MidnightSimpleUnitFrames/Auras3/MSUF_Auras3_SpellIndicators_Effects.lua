@@ -503,9 +503,9 @@ function Runtime.HideReminderCastButtons(parentFrame)
     return false
 end
 
--- The effect lists stay: retiring a container takes its own buttons off them
--- (ReleaseContainerEffects), and a lane that is still shown keeps its effect.
 function Runtime.HideAll(parentFrame)
+    -- The effect lists stay: retiring a container takes its own buttons off them
+    -- (ReleaseContainerEffects), and a lane that is still shown keeps its effect.
     Runtime.HideMissing(parentFrame)
     return Runtime.HideReminderCastButtons(parentFrame)
 end
@@ -692,6 +692,15 @@ local function LayoutEdges(button, parentFrame, target, effect)
     if rounded and rounded(button, parentFrame, target, true, thickness, r, g, b, a,
         effect and effect.type == "pulse" and "ADD" or "BLEND") then
         for i = 1, 4 do edges[i]:Hide() end
+    end
+end
+
+function Runtime.RedrawRoundedEdges(button, parentFrame)
+    -- When a frame changes its shape, the rounded pass redraws its rounded edges before the
+    -- aura apply parks their container, so one that comes back can carry the other shape.
+    local rounded = button._msufRUFSpellIndicator
+    if rounded and rounded.shown and CanWriteEffectSurface(button._msufA3SpellIndicatorEffectRoot) then
+        LayoutEdges(button, parentFrame, SpellIndicatorHealthFill(parentFrame), button._msufA3FrameEffectApplied)
     end
 end
 

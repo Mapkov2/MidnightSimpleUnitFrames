@@ -422,7 +422,8 @@ end
 --- A parked container comes back with the effect surfaces its buttons built in
 --- initializeFrame, but retiring it dropped them from the frame's effect list
 --- (ReleaseContainerEffects). List them again, as initializeFrame did, so
---- RefreshFrameEffects and the rounded edges reach them. Addon tables only.
+--- RefreshFrameEffects and the rounded edges reach them, and bring the edges and
+--- the name up to the frame's current shape and unit.
 function Runtime.RelistContainerEffects(container, parentFrame)
     local laneButtons = container and container._msufA3LaneEffectButtons
     local slots = laneButtons or container and container._msufA3SpellIndicatorButtonSlots
@@ -435,6 +436,7 @@ function Runtime.RelistContainerEffects(container, parentFrame)
             local listed = parentFrame._msufA3SpellIndicatorEffectButtons or {}
             parentFrame._msufA3SpellIndicatorEffectButtons = listed
             listed[button] = true
+            Runtime.RedrawRoundedEdges(button, parentFrame)
             hasName = hasName or button._msufA3SpellIndicatorNameOverlay ~= nil
         end
     end

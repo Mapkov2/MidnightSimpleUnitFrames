@@ -15,8 +15,9 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         if addon ~= "MidnightSimpleUnitFrames_Options" then return loadGraph(self, addon, ...) end
     end
     h.env.C_AddOns.IsAddOnLoaded = function() return true end
+    h.env.MAX_BOSS_FRAMES, h.env.TotemFrame = 5, false -- without boss frames the core spawns no unit frames
+    h.env.UnitPowerMax = function() return 0 end
     h.env.INVSLOT_MAINHAND, h.env.INVSLOT_OFFHAND = 16, 17
-    h.env.MAX_BOSS_FRAMES = 5 -- without it the core spawns no unit frames
     h.env.UnitCanAssist = function(_, unit) return unit ~= "target" and unit ~= "focus" end
     local exists = h.env.UnitExists
     h.env.UnitExists = function(unit) return unit == "target" or unit == "focus" or exists(unit) end
@@ -291,19 +292,23 @@ for _, order in ipairs({ { "BUFF", 1459, "DEBUFF", 589 }, { "DEBUFF", 589, "BUFF
     assert(Listed().namecolor == before.namecolor, "the container turned on again was built anew")
     assert(overlay:GetText() == "Erin", "the overlay turned on again shows " .. overlay:GetText())
 end
--- Dots on target with a Name color effect that is only shown in the Pandemic window. The colored copies of the name are
--- children of the DoT icons, so no other effect container is on the frame. The native group builds its ten buttons once
--- and reuses them (Blizzard_CustomAuraContainer.lua). Several icons share one native group, a single one is a slot.
-for _, max in ipairs({ 8, 1 }) do
+-- The native group builds its ten buttons once and reuses them (Blizzard_CustomAuraContainer.lua). `run` gets the DoT
+-- icons, the buttons that carry an effect for the Pandemic window.
+local function WithNativeGroups(run)
     local M, buttons = h.widgets.Methods, {}
     local addSlot, addGroup = M.AddAuraSlot, M.AddAuraGroup
-    function M:AddPandemicRegion(region)
-        buttons[self], self.pandemicRegion = true, region
-    end
-    function M:ClearPandemicRegions() self.pandemicRegion = nil end
+    function M:AddPandemicRegion() buttons[self] = true end
+    function M:ClearPandemicRegions() end
     function M:AddAuraGroup(key, filter, options)
         for _ = 1, 10 do addSlot(self, key, filter, options) end
     end
+    run(buttons)
+    M.AddPandemicRegion, M.ClearPandemicRegions, M.AddAuraGroup = nil, nil, addGroup
+end
+-- Dots on target with a Name color effect that is only shown in the Pandemic window. The colored copies of the name are
+-- children of the DoT icons, so no other effect container is on the frame. Several icons share one native group, a
+-- single one is a slot.
+for _, max in ipairs({ 8, 1 }) do WithNativeGroups(function(buttons)
     local focus = Frame("focus")
     focus.Health = h.env.CreateFrame("StatusBar", nil, focus)
     focus.hpBar = focus.Health
@@ -363,8 +368,7 @@ for _, max in ipairs({ 8, 1 }) do
     Check("Frank", "next focus after that")
     item.enabled = false
     Apply()
-    M.AddPandemicRegion, M.ClearPandemicRegions, M.AddAuraGroup = nil, nil, addGroup
-end
+end) end
 -- A blacklist excludes individual auras. It must not hide an ordinary lane's entire effect on the opposite reaction.
 do
     local function Check(unit, kind)
@@ -581,4 +585,54 @@ do
     end
     assert(built > 0 and built < 40, built .. " containers were built for 60 updates that all failed")
 end
+
+-- A Border effect around a rounded frame is rounded too, also after a profile with square frames and back: the profile
+-- switch squares the border before it parks its container. Always on, the border is a container of its own; only in the
+-- Pandemic window it is on the DoT icons.
+local core, env = h.core, h.env
+assert(core.UF.Factory.SpawnAll(), "the unit frames did not spawn")
+-- The aura apply after a profile switch waits for the next frame. The range poll would keep the queues busy for ever.
+local function Settle()
+    h:RunDeferred(nil, function() core.Scheduler.CancelScheduled("MSUF_UF_RangeFade_Poll") end)
+end
+for _, only in ipairs({ true, false }) do WithNativeGroups(function()
+    local function DB() return env.MSUF_DB end
+    local function Switch(name)
+        assert(env.MSUF_SwitchProfile(name))
+        Settle()
+    end
+    local function Check(want, when)
+        local borders = 0
+        for button in pairs(core.UF.frames.target._msufA3SpellIndicatorEffectButtons) do
+            local square, rounded = button._msufA3SpellIndicatorEdges, button._msufRUFSpellIndicatorEdge
+            local got = (square[1]:IsShown() and "square" or "") .. (rounded and rounded:IsShown() and "rounded" or "")
+            assert(got == want, ("Border effect %s, %s: the border is %s, the frame is %s"):format(
+                only and "only in the Pandemic window" or "always on", when, got == "" and "gone" or got, want))
+            borders = borders + 1
+        end
+        assert(borders > 0, "the fixture needs a border on the target frame, " .. when)
+    end
+    local home, square = env.MSUF_ActiveProfile, only and "Square 1" or "Square 2"
+    local auras = A3.EnsureDB()
+    auras.enabled, auras.showTarget, auras.perUnit.target, auras.customContainers.perUnit.target = true, true, nil, nil
+    local item = Model.CustomContainer("target", 4, true)
+    item.enabled, item.spellIDs = true, {}
+    assert(Model.AddCustomContainerSpell("target", 4, 589, true), "the fixture needs a DoT")
+    item.frame = { type = "border", color = { 1, 0, 0, 1 }, thickness = 3, onlyInPandemicWindow = only }
+    core.FrameShapes.WriteRounded(DB().bars, "roundedFramesEnabled", false)
+    core.MSUF_CreateFactoryDefaultProfile = function() return core.MSUF_DeepCopy(DB()) end
+    assert(env.MSUF_CreateProfile(square))
+    core.FrameShapes.WriteRounded(DB().bars, "roundedFramesEnabled", true)
+    core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+    Model.Apply("target", "TEST")
+    Settle()
+    Check("rounded", "rounded frames")
+    Switch(square)
+    Check("square", "profile with square frames")
+    Switch(home)
+    Check("rounded", "back to the profile with rounded frames")
+    Switch(square)
+    Check("square", "profile with square frames again")
+    Switch(home)
+end) end
 print("auras3_unit_container_lifecycle_smoke " .. flavor .. ": OK")
