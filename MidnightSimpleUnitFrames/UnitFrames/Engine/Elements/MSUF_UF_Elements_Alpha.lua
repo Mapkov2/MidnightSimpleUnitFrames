@@ -264,6 +264,9 @@ local TEXT_ALPHA_FIELDS = {
   "powerTextRight",
   "totInlineSep",
   "totInlineText",
+  -- The dots behind a shortened name are strings of their own beside it.
+  "_msufNameDotsFS",
+  "_msufInlineDotsFS",
   "raidGroupNameText",
   "statusIndicatorText",
   "statusAFKTimerText",
@@ -301,8 +304,10 @@ local function SetStatusBarFillAlpha(bar, alpha, field, force)
 end
 
 local function SetTextLayerAlpha(frame, alpha, force)
-  for i = 1, #TEXT_ALPHA_FIELDS do
-    local region = frame and frame[TEXT_ALPHA_FIELDS[i]]
+  if not frame then return end
+  local fields = TEXT_ALPHA_FIELDS
+  for i = 1, #fields do
+    local region = frame[fields[i]]
     if region then
       -- A status text keeps the status opacity its layout wrote (_msufStatusAlpha).
       SetAlphaCached(region, alpha * (region._msufStatusAlpha or 1), "_msufAlphaText", force)

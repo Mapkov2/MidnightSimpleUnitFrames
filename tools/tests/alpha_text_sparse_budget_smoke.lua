@@ -97,7 +97,7 @@ assert(table.concat(seen, ",") == table.concat(fields, ","), "field lookup order
 assert(lazy.levelText.value == 0.3, "lazy field creation lost")
 apply(nil, 1)
 apply(false, 1)
-assert(#fields == 20, "text field inventory changed; review coverage")
+assert(#fields == 22, "text field inventory changed; review coverage")
 
 -- Real helper + real clamp, allocation-free native stand-in; include nil,
 -- sparse, and fully populated frames so a fast path cannot hide its trade.
@@ -132,7 +132,7 @@ local sparse = Budget("three text fields", 3)
 local dense = Budget("all text fields", #fields)
 if not measure then
   assert(absent == 0, "empty text fields still enter the generic alpha writer: " .. absent)
-  assert(empty <= 13575 and sparse <= 24897 and dense <= 89055, "text-layer VM budget exceeded")
+  assert(empty <= 10412 and sparse <= 21734 and dense <= 93440, "text-layer VM budget exceeded")
 end
 print((measure and "MEASURE" or "PASS") .. " alpha_text_sparse_budget: semantics, native writes and allocation; missing-writer calls " .. absent)
 

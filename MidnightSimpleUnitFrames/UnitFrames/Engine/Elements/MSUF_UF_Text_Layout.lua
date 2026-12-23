@@ -251,6 +251,12 @@ local function EnsureDotsFS(frame, key, template, layer)
   if fs.SetNonSpaceWrap then
     fs:SetNonSpaceWrap(false)
   end
+  -- Dots that appear after the frame's opacity was applied start with the opacity of the name.
+  local alpha = frame._msufAlphaLastFG
+  if alpha then
+    fs:SetAlpha(alpha)
+    fs._msufAlphaText = alpha
+  end
   frame[key] = fs
   SetTextLayer(fs, layer)
   return fs
