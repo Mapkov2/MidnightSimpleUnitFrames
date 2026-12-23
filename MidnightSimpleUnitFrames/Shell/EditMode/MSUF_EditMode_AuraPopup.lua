@@ -20,6 +20,7 @@ local GROUP_SPECS = {
         yKey = "buffGroupOffsetY",
         sizeKey = "buffGroupIconSize",
         spacingKey = "buffSpacing",
+        anchorKey = "buffAnchor",
         defaultX = 0,
         defaultY = 36,
         defaultSize = 26,
@@ -30,18 +31,19 @@ local GROUP_SPECS = {
         yKey = "debuffGroupOffsetY",
         sizeKey = "debuffGroupIconSize",
         spacingKey = "debuffSpacing",
+        anchorKey = "debuffAnchor",
         defaultX = 0,
         defaultY = 6,
         defaultSize = 26,
     },
     custom1 = { label = "Custom 1", customIndex = 1, xKey = "x", yKey = "y", sizeKey = "size", spacingKey = "spacing", defaultX = 0, defaultY = 0,
-        defaultSize = 24, defaultSpacing = 2 },
+        defaultSize = 24, defaultSpacing = 2, anchorKey = "anchor" },
     custom2 = { label = "Custom 2", customIndex = 2, xKey = "x", yKey = "y", sizeKey = "size", spacingKey = "spacing", defaultX = 0, defaultY = 0,
-        defaultSize = 24, defaultSpacing = 2 },
+        defaultSize = 24, defaultSpacing = 2, anchorKey = "anchor" },
     custom3 = { label = "Custom 3", customIndex = 3, xKey = "x", yKey = "y", sizeKey = "size", spacingKey = "spacing", defaultX = 0, defaultY = 0,
-        defaultSize = 24, defaultSpacing = 2 },
+        defaultSize = 24, defaultSpacing = 2, anchorKey = "anchor" },
     custom4 = { label = "Dots on target", customIndex = 4, xKey = "x", yKey = "y", sizeKey = "size", spacingKey = "spacing", defaultX = 0, defaultY = 0,
-        defaultSize = 24, defaultSpacing = 2 },
+        defaultSize = 24, defaultSpacing = 2, anchorKey = "anchor" },
 }
 
 local pf
@@ -182,7 +184,7 @@ local function RuntimeLayout(unit)
     return {}
 end
 
-local function CustomPlaced(unit, spec, create)
+local function CustomPlaced(unit, spec, create, auras)
     if not (spec and spec.customIndex) then return nil end
     local item
     if create then
@@ -191,7 +193,7 @@ local function CustomPlaced(unit, spec, create)
         item = model and type(model.CustomContainer) == "function"
             and model.CustomContainer(unit, spec.customIndex, true) or nil
     else
-        local auras = AurasDB(false)
+        auras = auras or AurasDB(false)
         local scope = AuraScope(unit)
         local root = auras and auras.customContainers
         local record = root and type(root.perUnit) == "table" and root.perUnit[scope] or nil
@@ -495,21 +497,34 @@ local function StepX(amount)
     return true
 end
 
+--- Where a fresh profile has this row. Its X and Y count from the row's corner: a row on another corner, or one
+--- the fresh profile does not place, takes the plain default of GROUP_SPECS.
+local function DefaultPosition(factory, unit, spec, current)
+    local config = factory.perUnit[unit]
+    local place = config and config.layout
+    if spec.customIndex then place = CustomPlaced(unit, spec, false, factory) end
+    local x, y = place and place[spec.xKey], place and place[spec.yKey]
+    if x and y and place[spec.anchorKey] == current[spec.anchorKey] then return x, y end
+    return spec.defaultX, spec.defaultY
+end
+
 local function ResetPosition()
     if Quick.BlockConfigCombatLocked() or not (pf and pf.unit) then return end
     local _, activeSpec = ActiveGroup()
+    local factory = MSUF.Defaults.Get(nil, "auras3")
     if activeSpec.customIndex then
         local shared = Shared(false) or {}
         local currentX = ReadSpecValue(pf.unit, activeSpec, "x", shared)
         local currentY = ReadSpecValue(pf.unit, activeSpec, "y", shared)
-        if currentX == activeSpec.defaultX and currentY == activeSpec.defaultY then return end
+        local x, y = DefaultPosition(factory, pf.unit, activeSpec, CustomPlaced(pf.unit, activeSpec, false) or {})
+        if currentX == x and currentY == y then return end
         UndoBeforeAuraChange(pf.unit)
         local units = AffectedUnits(pf.unit, shared)
         for i = 1, #units do
             local placed = CustomPlaced(units[i], activeSpec, true)
             if placed then
-                placed[activeSpec.xKey] = activeSpec.defaultX
-                placed[activeSpec.yKey] = activeSpec.defaultY
+                placed[activeSpec.xKey] = x
+                placed[activeSpec.yKey] = y
             end
         end
         ReapplyAuras(units)
@@ -526,8 +541,7 @@ local function ResetPosition()
         local layout, unitCfg = UnitLayout(units[i], true)
         if layout and unitCfg then
             unitCfg.overrideLayout = true
-            layout[spec.xKey] = spec.defaultX
-            layout[spec.yKey] = spec.defaultY
+            layout[spec.xKey], layout[spec.yKey] = DefaultPosition(factory, units[i], spec, layout)
         end
     end
     ReapplyAuras(units)

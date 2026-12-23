@@ -53,6 +53,20 @@ for _, key in ipairs({ "player", "target", "focus", "pet", "targettarget", "focu
         FRESH_PLACE[#FRESH_PLACE + 1] = { key = key, x = db[key].offsetX, y = db[key].offsetY, height = db[key].screenPositionHeight }
     end
 end
+-- And the aura rows: the saved table of a row, with the names of its X, its Y and the corner they are measured from.
+local function AuraRow(unit, kind)
+    if kind == "custom4" then return db.auras3.customContainers.perUnit[unit].items[4].placed, "x", "y", "anchor" end
+    return db.auras3.perUnit[unit].layout, kind .. "GroupOffsetX", kind .. "GroupOffsetY", kind .. "Anchor"
+end
+local FRESH_ROWS = {}
+for _, unit in ipairs({ "player", "target", "focus", "boss1", "boss5", "arena1", "arena3" }) do
+    if core.Client.SupportsUnit(unit) then
+        for _, kind in ipairs({ "buff", "debuff", unit == "player" and "custom4" or nil }) do
+            local row, x, y, corner = AuraRow(unit, kind)
+            FRESH_ROWS[#FRESH_ROWS + 1] = { unit = unit, kind = kind, x = row[x], y = row[y], corner = row[corner] }
+        end
+    end
+end
 
 local function Settle() world.widgets:RunTimers() end
 local function Text(widget)
@@ -610,6 +624,39 @@ do
     local x, y = core.PublicGlobals.MSUF_GetDefaultUnitOffsets("boss1")
     Check(x == 0 and y == 0, "MSUF_GetDefaultUnitOffsets has no number for boss1: " .. tostring(x) .. ", " .. tostring(y))
 end
+
+-- An aura row goes back to its place in a fresh profile, Boss 5 and Arena 3 with the popup of the first. A row on the corner older
+-- profiles have it on keeps the default that belongs to that corner.
+local OLD_CORNER = { buff = { "BOTTOMRIGHT", 0, 36 }, debuff = { "TOPLEFT", 0, 6 } }
+local function CheckRowReset(rows, corner, when)
+    for _, fresh in ipairs(rows) do
+        local row, x, y, anchor = AuraRow(fresh.unit, fresh.kind)
+        row[x], row[y], row[anchor] = 37, 41, corner or fresh.corner
+    end
+    for _, fresh in ipairs(rows) do
+        if not fresh.unit:match("[35]$") then
+            core.ExportPublic("MSUF_EM2_ActiveAuraGroup", fresh.kind)
+            assert(EM2.AuraPopup.Open(fresh.unit))
+            Click(Named("MSUF_EM2_AuraPopup")._resetPosBtn)
+            EM2.Popups.CloseAll()
+        end
+    end
+    for _, fresh in ipairs(rows) do
+        local row, x, y, anchor = AuraRow(fresh.unit, fresh.kind)
+        local wantX, wantY = fresh.x, fresh.y
+        if corner then wantX, wantY = OLD_CORNER[fresh.kind][2], OLD_CORNER[fresh.kind][3] end
+        Check(row[x] == wantX and row[y] == wantY and row[anchor] == (corner or fresh.corner), ("%s %s on %s: Reset position stored %s, %s "
+            .. "at %s, %s has %s, %s"):format(fresh.unit, fresh.kind, corner or fresh.corner, row[x], row[y], row[anchor], when, wantX, wantY))
+    end
+end
+CheckRowReset(FRESH_ROWS, nil, "a fresh profile")
+for kind, old in pairs(OLD_CORNER) do
+    local rows = {}
+    for _, fresh in ipairs(FRESH_ROWS) do if fresh.kind == kind then rows[#rows + 1] = fresh end end
+    CheckRowReset(rows, old[1], "that corner")
+end
+CheckRowReset(FRESH_ROWS, nil, "a fresh profile")
+core.ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)
 
 -- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
 for kind, defaultX in pairs({ party = -400, raid = -500 }) do
