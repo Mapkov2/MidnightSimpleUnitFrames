@@ -61,6 +61,243 @@ local function Drag(dx)
 end
 local function Percent() return general.slashMenuScale / 0.8 * 100 end
 
+-- Exercise the shipped scale setter and both viewport events while the menu is open.
+-- The stub models the native UIParent dimension change caused by SetScale.
+do
+    local oldW, oldH, oldScale = UIParent.width, UIParent.height, UIParent:GetScale()
+    local oldSetScale = UIParent.SetScale
+    local oldSavedW, oldSavedH, oldZoom = general.msuf2WindowW, general.msuf2WindowH, general.slashMenuScale
+    local physicalW, physicalH = 1920, 1080
+    local function Screen(w, h, z)
+        physicalW, physicalH = w, h
+        oldSetScale(UIParent, z)
+        UIParent.width, UIParent.height = w / z, h / z
+    end
+    UIParent.SetScale = function(self, z)
+        oldSetScale(self, z)
+        self.width, self.height = physicalW / z, physicalH / z
+    end
+    local function Fit(label)
+        local l, t, w, h = OwnRect(win)
+        local scale = Scale(win)
+        local sw, sh = UIParent.width, UIParent.height
+        assert(l * scale >= -.51 and t * scale <= sh + .51
+            and (l + w) * scale <= sw + .51 and (t - h) * scale >= -.51,
+            ("%s %s: %.2fx%.2f at %.3f, screen %.2fx%.2f"):format(client, label, w, h, scale, sw, sh))
+        local contentW, contentH = M.GetContentMetrics()
+        assert(contentW == math.max(420, w - M.FitNavRail(w) - 32) and contentH == math.max(320, h - 116),
+            label .. ": content metrics did not follow window size")
+    end
+    local function Preferred(label)
+        assert(general.msuf2WindowW == 1700 and general.msuf2WindowH == 860
+            and math.abs(general.slashMenuScale - .8) < .001, ("%s changed saved preferences: %s %s %s"):format(
+                label, tostring(general.msuf2WindowW), tostring(general.msuf2WindowH), tostring(general.slashMenuScale)))
+    end
+    Screen(1366, 768, .7)
+    general.msuf2WindowW, general.msuf2WindowH, general.slashMenuScale = 1700, 860, .8
+    win:SetSize(1700, 860)
+    M.ApplyMenuFrameScale(win)
+    mw:RunTimers()
+    Fit("before")
+    local apply = assert(mw.core.PublicGlobals.MSUF_SetGlobalUiScale)
+    apply(1.15, true)
+    Fit("scale smaller")
+    mw:Fire("UI_SCALE_CHANGED")
+    mw:RunTimers()
+    Fit("scale smaller")
+    Preferred("scale smaller")
+    apply(.7, true)
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "synchronous size restore failed")
+    mw:Fire("UI_SCALE_CHANGED")
+    mw:RunTimers()
+    Fit("scale larger")
+    Preferred("scale larger")
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "preferred size did not return")
+    Screen(1280, 720, 1)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    Fit("display smaller")
+    Preferred("display smaller")
+    Screen(3840, 2160, 1)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    Fit("display larger")
+    Preferred("display larger")
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "display expansion did not restore size")
+
+    local centerX, centerTop = win:GetLeft(), win:GetTop()
+    win.maximizeButton:Click()
+    mw:RunTimers()
+    local restore = assert(win._msuf2RestoreLayout)
+    Screen(1280, 720, 1.15)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    assert(win._msuf2WindowState == "maximized" and win._msuf2RestoreLayout == restore)
+    Fit("maximized smaller")
+    Screen(3840, 2160, 1)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    Fit("maximized larger")
+    win.maximizeButton:Click()
+    mw:RunTimers()
+    Fit("normal restored")
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "maximize lost restore size")
+
+    win.minimizeButton:Click()
+    mw:RunTimers()
+    assert(bar:IsShown() and not win:IsShown())
+    local status = assert(win.status)
+    assert(not (status.events and (status.events.UI_SCALE_CHANGED or status.events.DISPLAY_SIZE_CHANGED)),
+        "hidden menu still listens")
+    Screen(1280, 720, 1.15)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    bar.restoreButton:Click()
+    mw:RunTimers()
+    assert(win:IsShown() and not bar:IsShown())
+    Fit("minimized restored")
+    Preferred("minimized restored")
+    Screen(3840, 2160, 1)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    Fit("restored larger")
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860)
+    -- Restore from a maximized wide screen on a smaller viewport, then expand.
+    local previousMotion = M.Theme.ReducedMotionEnabled
+    M.Theme.ReducedMotionEnabled = function() return true end
+    Screen(3840, 2160, 1)
+    general.msuf2WindowW, general.msuf2WindowH, general.slashMenuScale = 1700, 860, .8
+    M.ApplyMenuFrameScale(win, true)
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 1372, 1680)
+    win.maximizeButton:Click()
+    mw:RunTimers()
+    Preferred("maximized")
+    Screen(1280, 720, 1.15)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    win.maximizeButton:Click()
+    mw:RunTimers()
+    Fit("restore after shrink")
+    Preferred("restore after shrink")
+    Screen(3840, 2160, 1)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    Fit("expand after restore")
+    assert(math.abs(win:GetLeft() - centerX) < .5 and math.abs(win:GetTop() - centerTop) < .5, "lost the default center")
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "restore lost preferred size")
+
+    local function FinishAnimation()
+        for _ = 1, 40 do
+            local state = win._msuf2WindowLayoutAnim
+            if not state then break end
+            World.FireScript(state.driver, "OnUpdate", .05)
+        end
+        assert(not win._msuf2WindowLayoutAnim, "animation did not settle")
+        mw:RunTimers()
+    end
+    M.Theme.ReducedMotionEnabled = function() return false end
+    win.maximizeButton:Click()
+    FinishAnimation()
+    win.maximizeButton:Click()
+    local animation = assert(win._msuf2WindowLayoutAnim)
+    mw:Fire("UI_SCALE_CHANGED")
+    assert(win._msuf2WindowLayoutAnim == animation, "unchanged viewport interrupted restore")
+    FinishAnimation()
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, ("animated restore lost size: %s %s saved %s %s"):format(
+        win:GetWidth(), win:GetHeight(), tostring(general.msuf2WindowW), tostring(general.msuf2WindowH)))
+    win.minimizeButton:Click()
+    FinishAnimation()
+    bar.restoreButton:Click()
+    animation = assert(win._msuf2WindowLayoutAnim)
+    mw:Fire("UI_SCALE_CHANGED")
+    assert(win._msuf2WindowLayoutAnim == animation, "unchanged viewport interrupted bar restore")
+    FinishAnimation()
+    assert(not win._msuf2PreMinimizeLayout and win:IsShown(), "bar restore did not finish")
+    win.maximizeButton:Click()
+    FinishAnimation()
+    win.maximizeButton:Click()
+    assert(win._msuf2WindowLayoutAnim)
+    Screen(1280, 720, 1.15)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    FinishAnimation()
+    Fit("viewport changed during restore")
+    Preferred("interrupted restore")
+    Screen(3840, 2160, 1)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    FinishAnimation()
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "interrupted restore lost size")
+    M.Theme.ReducedMotionEnabled = previousMotion
+
+    -- A temporary clamp moves the window, never its saved drag/zoom anchor.
+    local state = assert(M._persistentMenuState)
+    local oldSnap, oldX, oldTop = general.slashMenuSnapEnabled, state.windowX, state.windowTop
+    general.slashMenuSnapEnabled = false
+    win:_msuf2BeginWindowDrag()
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 1400, 1750)
+    win:_msuf2FinishWindowDrag(true)
+    general.slashMenuScale = .88
+    M.ApplyMenuFrameScale(win)
+    assert(state.windowX == 1400 and state.windowTop == 1750, "drag/zoom anchor was not saved")
+    for _, action in ipairs({ "minimize", "none", "close", "rail", "maximize" }) do
+        Screen(1280, 720, 1.15)
+        mw:Fire("DISPLAY_SIZE_CHANGED")
+        Fit("clamped drag")
+        if action == "minimize" then
+            win.minimizeButton:Click()
+            bar.restoreButton:Click()
+            Fit("restore without a display change")
+        elseif action == "close" then
+            M.HideSlashMenuAndMinibar()
+        elseif action == "rail" then
+            M.ToggleNavRail()
+            M.ToggleNavRail()
+        elseif action == "maximize" then
+            win.maximizeButton:Click()
+        end
+        mw:RunTimers()
+        assert(state.windowX == 1400 and state.windowTop == 1750, action .. " overwrote the drag/zoom anchor")
+        Screen(3840, 2160, 1)
+        mw:Fire("DISPLAY_SIZE_CHANGED")
+        if action == "close" then assert(M.Open("home")) end
+        if action == "maximize" then win.maximizeButton:Click() end
+        mw:RunTimers()
+        Fit("unclamped drag")
+        assert(win:GetLeft() == 1400 and win:GetTop() == 1750, action .. " kept the temporary anchor")
+        assert(win:GetWidth() == 1700 and win:GetHeight() == 860 and math.abs(Scale(win) - .88 * 1.08) < .001,
+            action .. " lost the preferred size or zoom")
+    end
+    general.slashMenuSnapEnabled, state.windowX, state.windowTop = oldSnap, oldX, oldTop
+
+    -- Returning control to Blizzard may not send a scale event.
+    local savedUI = general.UIScale
+    local function ProfileScale(value)
+        general.UIScale = { Enabled = value ~= nil, Scale = value or 1 }
+        assert(mw.core.PublicGlobals.MSUF_ApplyCurrentProfileGlobalUiScale())
+    end
+    ProfileScale(nil)
+    general.slashMenuScale = .8
+    Screen(1366, 768, 1.15)
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    ProfileScale(.7)
+    assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "profile takeover did not expand the menu")
+    ProfileScale(nil)
+    assert(UIParent:GetScale() == 1.15, "profile did not restore Blizzard scale")
+    Fit("profile off without scale event")
+    Preferred("profile off")
+    local version = M._msuf2LayoutVersion
+    mw:Fire("UI_SCALE_CHANGED")
+    mw:Fire("DISPLAY_SIZE_CHANGED")
+    mw:RunTimers()
+    assert(M._msuf2LayoutVersion == version, "duplicate scale events rebuilt the page")
+    general.UIScale = savedUI
+    UIParent.SetScale = oldSetScale
+    oldSetScale(UIParent, oldScale)
+    UIParent.width, UIParent.height = oldW, oldH
+    general.msuf2WindowW, general.msuf2WindowH, general.slashMenuScale = oldSavedW, oldSavedH, oldZoom
+    M.ApplyMenuFrameScale(win)
+    mw:RunTimers()
+end
+
 local checked = 0
 for _, screen in ipairs({ { 1920, 1080 }, { 1366, 768 } }) do
     UIParent.width, UIParent.height = screen[1], screen[2]

@@ -227,7 +227,6 @@ local function SaveWindowPosition(frame)
 end
 local function SaveWindowSize(frame)
     RefreshWindowMetrics(frame)
-    SaveWindowPosition(frame)
     local g = M.GetGeneralDB and M.GetGeneralDB()
     if type(g) ~= "table" then return end
     g.msuf2WindowW = WINDOW_W
@@ -258,7 +257,7 @@ local function WindowVisualScale(frame)
     return (frame:GetEffectiveScale() or uiScale) / uiScale
 end
 -- Moves the window back inside UIParent, in its own units; a window taller than the screen keeps its title bar in view.
-local function KeepWindowOnScreen(frame)
+local function KeepWindowOnScreen(frame, preferred)
     local parent = UIParent
     if not (frame and frame.GetLeft and parent and parent.GetWidth) then return false end
     local left, top, w, h = frame:GetLeft(), frame:GetTop(), frame:GetWidth(), frame:GetHeight()
@@ -266,7 +265,14 @@ local function KeepWindowOnScreen(frame)
     if not (left and top and w and h) or scale <= 0 then return false end
     local screenW, screenH = (parent:GetWidth() or 0) / scale, (parent:GetHeight() or 0) / scale
     if screenW <= 0 or screenH <= 0 then return false end
-    local x, y = max(0, min(left, screenW - w)), min(screenH, max(top, h))
+    -- A temporary clamp must be reversible when the display grows again.
+    local x, y = preferred and tonumber(preferred.windowX), preferred and tonumber(preferred.windowTop)
+    if not (x and y) then
+        x, y = left, top
+        -- Maximize/restore turns the default center into a fixed top-left anchor.
+        if preferred and frame:GetPoint(1) == "TOPLEFT" then x, y = (screenW - w) * .5, (screenH + h) * .5 end
+    end
+    x, y = max(0, min(x, screenW - w)), min(screenH, max(y, h))
     if math.abs(x - left) < 0.5 and math.abs(y - top) < 0.5 then return false end
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", x, y)
@@ -548,12 +554,14 @@ local function RestoreSlashMenuWindow(frame)
     ResetWindowState(frame)
     local restored = false
     if layout then
+        if layout.viewportChanged then layout.w, layout.h = ReadSavedWindowSize() end
         RefreshWindowControls(frame)
         restored = AnimateWindowLayout(frame, layout, {
             duration = WINDOW_RESTORE_ANIM_SECONDS,
             windowControl = true,
             onFinished = function()
-                ApplyWindowLayout(frame, layout, true)
+                ApplyWindowLayout(frame, layout, true, { source = "menu-scale" })
+                KeepWindowOnScreen(frame, layout.viewportChanged and M._persistentMenuState)
                 RefreshWindowControls(frame)
             end,
         })
@@ -565,16 +573,11 @@ local function RestoreSlashMenuWindow(frame)
     end
     return true
 end
-local function MaximizeSlashMenuWindow(frame)
-    if not frame then return false end
-    if frame._msuf2WindowState == "maximized" then return RestoreSlashMenuWindow(frame) end
-    SettlePendingZoom(frame)
-    frame._msuf2RestoreLayout = CaptureFrameLayout(frame)
-    frame._msuf2WindowState = "maximized"
+local function MaximizedWindowLayout(frame)
     local parent = UIParent
-    if not (parent and parent.GetWidth and parent.GetHeight) then return false end
+    if not (parent and parent.GetWidth and parent.GetHeight) then return nil end
     local screenW, screenH = parent:GetWidth() or 0, parent:GetHeight() or 0
-    if screenW <= 0 or screenH <= 0 then return false end
+    if screenW <= 0 or screenH <= 0 then return nil end
     local scale = WindowVisualScale(frame)
     if scale <= 0 then scale = 1 end
     local maxW, maxH = WindowMaxBounds()
@@ -585,13 +588,22 @@ local function MaximizeSlashMenuWindow(frame)
     local visualW = localW * scale
     local x = max(SNAP_SCREEN_MARGIN, floor((screenW - visualW) * 0.5 + 0.5))
     local yTop = screenH - SNAP_SCREEN_MARGIN
-    local target = { x = x / scale, yTop = yTop / scale, uiLeft = x, uiTop = yTop, w = localW, h = localH }
+    return { x = x / scale, yTop = yTop / scale, uiLeft = x, uiTop = yTop, w = localW, h = localH }
+end
+local function MaximizeSlashMenuWindow(frame)
+    if not frame then return false end
+    if frame._msuf2WindowState == "maximized" then return RestoreSlashMenuWindow(frame) end
+    SettlePendingZoom(frame)
+    frame._msuf2RestoreLayout = CaptureFrameLayout(frame)
+    frame._msuf2WindowState = "maximized"
+    local target = MaximizedWindowLayout(frame)
+    if not target then return false end
     RefreshWindowControls(frame)
     AnimateWindowLayout(frame, target, {
         duration = WINDOW_MAXIMIZE_ANIM_SECONDS,
         windowControl = true,
         onFinished = function()
-            ApplyWindowLayout(frame, target, true)
+            ApplyWindowLayout(frame, target, true, { source = "menu-scale" })
             RefreshWindowControls(frame)
         end,
     })
@@ -600,15 +612,24 @@ end
 local function RestoreMinimizedSlashMenu(frame, immediate)
     if not frame then frame = M.frame end
     if not frame then return false end
+    -- A first visit can be minimized before the launcher selects its page.
+    if not M.activeKey then return M.Open() end
     StopWindowLayoutAnimation(frame)
+    -- The viewport may have changed while the window was hidden.
+    local previousW, previousH = WINDOW_W, WINDOW_H
+    local target = frame._msuf2PreMinimizeLayout
+    if target and (target.screenW ~= UIParent:GetWidth() or target.screenH ~= UIParent:GetHeight()) then
+        ApplyMenuFrameScale(frame, true)
+        target = CaptureFrameLayout(frame)
+    end
+    target = target or CaptureFrameLayout(frame)
     local start = not immediate and M.minimizedBar and MinimizedBarTargetLayout(frame, M.minimizedBar) or nil
-    local target = frame._msuf2PreMinimizeLayout or CaptureFrameLayout(frame)
+    local sizeChanged = target and (math.abs(target.w - previousW) >= 1 or math.abs(target.h - previousH) >= 1)
     if M.minimizedBar and M.minimizedBar.Hide then M.minimizedBar:Hide() end
     frame._msuf2Minimized = nil
     frame._msuf2EditModeParked = nil
     ApplyMenuFramePriority(frame)
     if start and target then
-        local sizeChanged = math.abs((target.w or WINDOW_W) - WINDOW_W) >= 1 or math.abs((target.h or WINDOW_H) - WINDOW_H) >= 1
         local curW = frame.GetWidth and frame:GetWidth() or WINDOW_W
         local curH = frame.GetHeight and frame:GetHeight() or WINDOW_H
         if math.abs(curW - (target.w or WINDOW_W)) >= 1 or math.abs(curH - (target.h or WINDOW_H)) >= 1 then
@@ -625,10 +646,9 @@ local function RestoreMinimizedSlashMenu(frame, immediate)
                 frame._msuf2PreMinimizeLayout = nil
                 if frame.SetAlpha then frame:SetAlpha(1) end
                 if sizeChanged then
-                    ApplyWindowLayout(frame, target, true)
+                    ApplyWindowLayout(frame, target, true, { source = "menu-scale" })
                     M.RequestRefresh(nil, "menu-restore")
                 else
-                    SaveWindowSize(frame)
                     RequestBossPagePreviewForKey(M.activeKey)
                     RequestGroupPagePreviewForKey(M.activeKey)
                 end
@@ -640,6 +660,7 @@ local function RestoreMinimizedSlashMenu(frame, immediate)
         frame:Show()
         if frame.SetAlpha then frame:SetAlpha(1) end
         frame._msuf2PreMinimizeLayout = nil
+        if sizeChanged then RebuildActivePageForResize(frame, { source = "menu-scale" }) end
         M.RequestRefresh(nil, "menu-restore")
     end
     M.UpdateMenuCombatListener()
@@ -664,6 +685,7 @@ local function MinimizeSlashMenuWindow(frame, immediate)
     SettlePendingZoom(frame)
     StopWindowLayoutAnimation(frame)
     local start = CaptureFrameLayout(frame)
+    if start then start.screenW, start.screenH = UIParent:GetWidth(), UIParent:GetHeight() end
     frame._msuf2Minimized = true
     frame._msuf2EditModeParked = nil
     frame._msuf2PreMinimizeLayout = start
@@ -769,16 +791,17 @@ local function ApplySlashMenuSnap(frame)
     local start = CaptureFrameLayout(frame)
     if frame._msuf2WindowState == "maximized" then ResetWindowState(frame) end
     RefreshWindowControls(frame)
+    local function CommitSnap()
+        ApplyWindowLayout(frame, layout, true, { source = "snap" })
+        SaveWindowPosition(frame)
+        RefreshWindowControls(frame)
+    end
     if start and AnimateWindowLayout(frame, layout, {
         start = start,
         duration = WINDOW_SNAP_ANIM_SECONDS,
-        onFinished = function()
-            ApplyWindowLayout(frame, layout, true)
-            RefreshWindowControls(frame)
-        end,
+        onFinished = CommitSnap,
     }) then return true end
-    ApplyWindowLayout(frame, layout, true)
-    RefreshWindowControls(frame)
+    CommitSnap()
     return true
 end
 RebuildActivePageForResize = function(frame, options)
@@ -789,8 +812,12 @@ RebuildActivePageForResize = function(frame, options)
         and not activeExpander.disposed
         and (not activeExpander.pageKey or activeExpander.pageKey == key)
     local autoCompactIfNoFit = options.allowAutoCompact == true and options.shrinking == true
-    -- A temporary screen limit must leave the preferred dimensions intact.
-    if options.source ~= "menu-scale" then SaveWindowSize(frame) end
+    -- A reflow or a temporary screen limit must leave the preferred dimensions intact.
+    if not options.source or options.source == "menu-scale" then
+        RefreshWindowMetrics(frame)
+    else
+        SaveWindowSize(frame)
+    end
     -- Page selection reflows the retained entry for the new metrics. Its
     -- discrete layout slot changes only when the page needs another structure.
     M._msuf2LayoutVersion = (M._msuf2LayoutVersion or 0) + 1
@@ -1100,32 +1127,46 @@ function M.EnsureFixedPreviewExpansionRoom(expander, animate)
     frame._msuf2GrowingForFixedPreview = nil
     return applied == true
 end
-ApplyMenuFrameScale = function(frame)
+ApplyMenuFrameScale = function(frame, viewportChanged)
     if not (frame and frame.SetScale) then return end
     local g = M.GetGeneralDB()
+    local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+    if frame._msuf2ViewportW == screenW and frame._msuf2ViewportH == screenH then
+        if viewportChanged and frame._msuf2ViewportZoom == g.slashMenuScale then return end
+    elseif not viewportChanged and frame._msuf2ViewportW and not frame:IsShown() then
+        -- A closed menu did not receive display events.
+        viewportChanged = true
+    end
+    frame._msuf2ViewportW, frame._msuf2ViewportH, frame._msuf2ViewportZoom = screenW, screenH, g.slashMenuScale
     local previousW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local previousH = frame.GetHeight and frame:GetHeight() or WINDOW_H
     local previousScale, previousContentW = frame:GetScale(), CONTENT_W
-    frame:SetScale(EffectiveMenuScale(g.slashMenuScale))
+    if viewportChanged and frame._msuf2WindowLayoutAnim then SettleWindowLayoutAnimation(frame) end
+    local scale = EffectiveMenuScale(g.slashMenuScale)
+    if frame:GetScale() ~= scale then frame:SetScale(scale) end
     if frame.windowControls and frame.windowControls._msuf2CaptionGroup then RefreshWindowControls(frame) end
-    ApplyWindowResizeBounds(frame)
-    if frame:GetScale() < previousScale then
+    if viewportChanged and frame._msuf2WindowState == "maximized" then
+        if frame._msuf2RestoreLayout then frame._msuf2RestoreLayout.viewportChanged = true end
+        local layout = MaximizedWindowLayout(frame)
+        if layout then ApplyRawFrameLayout(frame, layout) end
+        ClampWindowSize(frame)
+    elseif viewportChanged or frame:GetScale() < previousScale then
         ClampWindowSize(frame, ReadSavedWindowSize())
     else
         ClampWindowSize(frame)
     end
-    KeepWindowOnScreen(frame)
+    KeepWindowOnScreen(frame, viewportChanged and frame._msuf2WindowState ~= "maximized" and M._persistentMenuState)
     local currentW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local currentH = frame.GetHeight and frame:GetHeight() or WINDOW_H
     if math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1 or CONTENT_W ~= previousContentW then
         -- Scaling can reduce the screen-safe local window bounds. Rebuild once
         -- so cached responsive pages use the new content width immediately.
-        RebuildActivePageForResize(frame, { source = "menu-scale" })
+        if frame:IsShown() then RebuildActivePageForResize(frame, { source = "menu-scale" }) end
     end
     if frame:GetScale() ~= previousScale then
         T.RefreshTabLayouts(true)
         -- The saved place is in the window's own units: a shown window keeps the place it has at the new scale after a reload.
-        if frame:IsShown() then SaveWindowPosition(frame) end
+        if frame:IsShown() and not viewportChanged then SaveWindowPosition(frame) end
     end
     if type(frame.RefreshMenuScaleControl) == "function" then frame:RefreshMenuScaleControl() end
 end

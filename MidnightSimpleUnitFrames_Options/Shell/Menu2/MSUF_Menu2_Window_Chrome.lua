@@ -993,7 +993,7 @@ local function InstallWindowStatusRuntime(state)
     local STATUS_EVENTS = {
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
         "PLAYER_ENTERING_WORLD", "PLAYER_DIFFICULTY_CHANGED",
-        "PLAYER_SPECIALIZATION_CHANGED", "UPDATE_BINDINGS",
+        "PLAYER_SPECIALIZATION_CHANGED", "UPDATE_BINDINGS", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
     }
     local function SetStatusEventsRegistered(registered)
         if (status._msuf2EventsRegistered == true) == (registered == true) then return end
@@ -1004,6 +1004,10 @@ local function InstallWindowStatusRuntime(state)
     status:SetScript("OnEvent", function(_, event)
         if not (f and f:IsShown()) then
             SetStatusEventsRegistered(false)
+            return
+        end
+        if event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
+            if not f._msuf2Minimized then ApplyMenuFrameScale(f, true) end
             return
         end
         if event == "PLAYER_REGEN_DISABLED" then
@@ -1151,6 +1155,8 @@ local function InstallWindowLifecycle(state)
             f:_msuf2CancelWindowInteractions()
         end
         if f._msuf2Closing then ResetWindowState(f, true) end
+        -- Only changes after hide should replace the retained size on reopen.
+        if not f._msuf2Minimized then f._msuf2ViewportW, f._msuf2ViewportH = UIParent:GetWidth(), UIParent:GetHeight() end
         SetStatusEventsRegistered(false)
         -- The dropdown and its focus veil are UIParent-owned modal surfaces.
         -- They must be torn down synchronously when their menu owner disappears;

@@ -290,16 +290,26 @@ end
     if blizzardUiParentScale and blizzardUiParentScale > 0 then return Clamp(blizzardUiParentScale, 0.3, 2.0) end
     return nil
 end
+-- Options may not be loaded. The visible menu owns its own viewport layout.
+local function RefreshVisibleMenuViewport()
+    if M.frame and M.frame:IsShown() and not M.frame._msuf2Minimized and M.ApplyMenuFrameScale then
+        M.ApplyMenuFrameScale(M.frame, true)
+    end
+end
 local function RestoreBlizzardUiScaleOnce()
     if type(UIParent_UpdateScale) == "function" then
+        local previousScale = UIParent and UIParent:GetScale()
         UIParent_UpdateScale()
+        if UIParent and UIParent:GetScale() ~= previousScale then RefreshVisibleMenuViewport() end
         do
 return true
 end
     end
     local scale = GetBlizzardCVarScale()
     if scale and UIParent and UIParent.SetScale then
+        local previousScale = UIParent:GetScale()
         UIParent.SetScale(UIParent, scale)
+        if UIParent:GetScale() ~= previousScale then RefreshVisibleMenuViewport() end
         do
 return true
 end
@@ -351,7 +361,10 @@ local function EnforceUIParentScale(scale)
     scale = Clamp(scale, 0.3, 1.5)
     if not (UIParent and UIParent.SetScale) then return end
     local current = UIParent.GetScale and tonumber(UIParent:GetScale()) or 0
-    if abs((current or 0) - scale) > 0.001 then UIParent:SetScale(scale) end
+    if abs((current or 0) - scale) > 0.001 then
+        UIParent:SetScale(scale)
+        RefreshVisibleMenuViewport()
+    end
     lastGlobalUiParentScale = scale
 end
 local function SetGlobalUiScale(scale, silent)
@@ -483,6 +496,7 @@ local function ApplyCurrentProfileGlobalUiScale()
         local current = GetCurrentGlobalUiScale()
         if baseline and current and abs(current - baseline) > 0.0001 then
             UIParent:SetScale(baseline)
+            RefreshVisibleMenuViewport()
             ScheduleUnitframeReanchorAfterScale()
         end
         -- Blizzard owns the scale again; the next takeover captures it anew.
