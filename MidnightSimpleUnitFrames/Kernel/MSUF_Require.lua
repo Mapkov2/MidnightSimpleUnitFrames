@@ -52,24 +52,24 @@ local ExportPublic = MSUF.ExportPublic
 --- global, including false/zero/wrong type, keeps its original precedence.
 --- A cleared public alias stays absent even if its registry snapshot remains.
 --- Only functions and tables count as cross-file dependencies.
-local function Resolve(name, namespace, explicit)
+local function Resolve(name, ...)
     if type(name) ~= "string" or name == "" then return nil end
-    local value, kind
-    if explicit then
-        if type(namespace) ~= "table" then return nil end
-        value = namespace[name]
-        kind = type(value)
-    else
-        value = _G[name]
-        kind = type(value)
-        if kind == "nil" then
-            local compat = MSUF.Compat
-            local legacy = compat and compat.LegacyGlobals
-            if not (legacy and legacy[name]) then
-                local owned = MSUF.PublicGlobals
-                value = owned and owned[name]
-                kind = type(value)
-            end
+    local source = _G
+    -- Only an omitted namespace permits the global and legacy registry lookup.
+    local count = select("#", ...)
+    if count > 0 then
+        source = ...
+        if type(source) ~= "table" then return nil end
+    end
+    local value = source[name]
+    local kind = type(value)
+    if kind == "nil" and count == 0 then
+        local compat = MSUF.Compat
+        local legacy = compat and compat.LegacyGlobals
+        if not (legacy and legacy[name]) then
+            local owned = MSUF.PublicGlobals
+            value = owned and owned[name]
+            kind = type(value)
         end
     end
     if kind == "function" or kind == "table" then return value end
@@ -79,7 +79,7 @@ end
 --- Hard dependency. Raises at the caller's line, naming the symbol and the
 --- file that declared the requirement.
 local function Require(name, context, ...)
-    local value = Resolve(name, (...), select("#", ...) > 0)
+    local value = Resolve(name, ...)
     if value ~= nil then return value end
     local where = context and (" required by " .. tostring(context)) or ""
     error("MSUF: missing required dependency '" .. tostring(name) .. "'" .. where
@@ -88,7 +88,7 @@ end
 
 --- Soft dependency. Returns nil instead of raising; the caller decides.
 local function Optional(name, context, ...)
-    return Resolve(name, (...), select("#", ...) > 0)
+    return Resolve(name, ...)
 end
 
 MSUF.Require = Require
