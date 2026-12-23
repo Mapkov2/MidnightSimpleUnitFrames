@@ -598,7 +598,7 @@ end
 
 -- Driver: UNIT_SPELLCAST_SUCCEEDED -> GCD bar
 local driver = MSUF.Lifecycle.OwnSystemFrame("unitframes", PixelLayoutRegion(CreateFrame("Frame", "MSUF_GCDBarDriver")))
-local succeededRegistered = false
+local succeededRegistered, startRegistered = false, false
 
 local function SyncRegistration()
     RefreshDetached(true)
@@ -607,8 +607,19 @@ local function SyncRegistration()
         EditModeAPI.RefreshElement("MSUF.GCD", "bar")
     end
     local want = IsGCDBarEnabled() and GCDBarSupported() and not SystemOff("unitframes")
-    GCD.invalidateInstantSpellActive = want
     local g = GeneralDB()
+    -- The player castbar normally invalidates cached instant metadata at
+    -- START. Its event handler is absent on Blizzard and hidden backends.
+    local needStart = want and DetachedWantedFromGeneral(g) and not Bridge.IsCastbarEnabledForUnit("player")
+    GCD.invalidateInstantSpellActive = want and not needStart
+    if needStart ~= startRegistered then
+        startRegistered = needStart
+        if needStart then
+            driver:RegisterUnitEvent("UNIT_SPELLCAST_START", "player", "vehicle")
+        else
+            driver:UnregisterEvent("UNIT_SPELLCAST_START")
+        end
+    end
     -- Settings can change during an instant. The detached surface was refreshed above.
     if want and activeFrame and activeFrame._msufGCDActive and not activeFrame._msufDetachedGCD
         and not activeFrame.MSUF_testMode and not BarOwnedByRealCast(activeFrame) then
@@ -685,6 +696,10 @@ driver:SetScript("OnEvent", function(_, event, _, _, spellID)
     end
     if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
         RefreshDetached()
+        return
+    end
+    if event == "UNIT_SPELLCAST_START" then
+        GCD.InvalidateInstantSpell(spellID)
         return
     end
     OnSucceeded(spellID)

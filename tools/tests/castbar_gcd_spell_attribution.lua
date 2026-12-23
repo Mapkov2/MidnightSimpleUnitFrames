@@ -263,6 +263,67 @@ Budget("unknown idle", New(), 100, "idle")
 Budget("unknown active", New(), 100, "active")
 -- Real event registration, shared StableDuration and native completion lifecycle.
 local World = dofile(root .. "/tools/tests/castbar_secret_world.lua")
+local function DetachedAttribution(world, driver)
+    local env, gcd = world.env, world.core.Castbars.GCD
+    local g = env.MSUF_DB.general
+    local apply = world.core.Require("MSUF_Castbars_OnSettingsChanged", "detached GCD ownership")
+    local original, castTime = env.C_Spell.GetSpellInfo, 0
+    env.C_Spell.GetSpellInfo = function(id)
+        local info = original(id)
+        if id == 100 then info.castTime = castTime end
+        return info
+    end
+    local invalidate, invalidations = gcd.InvalidateInstantSpell, 0
+    gcd.InvalidateInstantSpell = function(id)
+        invalidations = invalidations + 1
+        return invalidate(id)
+    end
+    g.gcdBarDetached, g.gcdBarCombatOnly = true, false
+    for _, backend in ipairs({ "BLIZZARD", "HIDE" }) do
+        g.castbarPlayerBackend = backend
+        apply()
+        local detached = assert(world:Named("MSUF_DetachedGCDBar"))
+        for _, unit in ipairs({ "player", "vehicle" }) do
+            local context = backend .. " " .. unit
+            castTime = 0
+            world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+            world:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", unit, nil, 100)
+            assert(detached._msufGCDActive, context .. " lost the instant proc")
+            world:Advance(1.7)
+            assert(not detached._msufGCDActive, context .. " instant did not finish")
+            invalidations, castTime = 0, 500
+            world:StartCast(unit, "Spell 100", .5, 88, { spellID = 100 })
+            if unit == "player" then
+                world:Broadcast("UNIT_SPELLCAST_START", unit, world.Secrets.New("string"), 100, 88)
+            else
+                world:Broadcast("UNIT_SPELLCAST_START", world:Payload("UNIT_SPELLCAST_START", unit, 88))
+            end
+            world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+            world:Advance(.5)
+            world.casting[unit] = nil
+            world:Broadcast("UNIT_SPELLCAST_STOP", world:Payload("UNIT_SPELLCAST_STOP", unit, 88))
+            world:Fire(driver, "UNIT_SPELLCAST_SUCCEEDED", unit, nil, 100)
+            assert(not detached._msufGCDActive, context .. " reused an instant proc for a hard cast")
+            assert(invalidations == 1, context .. " must invalidate the spell exactly once")
+            world:Advance(1.1)
+        end
+        g.castbarPlayerBackend = "MSUF"
+        apply()
+        assert(not driver.events.UNIT_SPELLCAST_START, "GCD driver kept a duplicate START listener")
+        invalidations = 0
+        world:StartCast("player", "Spell 100", .5, 89, { spellID = 100 })
+        world:Broadcast("UNIT_SPELLCAST_START", world:Payload("UNIT_SPELLCAST_START", "player", 89))
+        assert(invalidations == 1, "player castbar did not take back START handling")
+        world.casting.player = nil
+        world:Broadcast("UNIT_SPELLCAST_STOP", world:Payload("UNIT_SPELLCAST_STOP", "player", 89))
+        world:Advance(1.7)
+    end
+    g.castbarPlayerBackend, g.showGCDBar = "HIDE", false
+    apply()
+    assert(not driver.events.UNIT_SPELLCAST_START and not driver.events.UNIT_SPELLCAST_SUCCEEDED,
+        "disabled GCD kept cast listeners")
+    gcd.InvalidateInstantSpell, env.C_Spell.GetSpellInfo = invalidate, original
+end
 for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
     for _, secret in ipairs({ false, true }) do
         for _, offFirst in ipairs({ false, true }) do
@@ -367,6 +428,7 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
                 castbars.Player.PlayerCastbar_UpdateColorForInterruptible(frame)
                 assert(frame.statusBar._msufLastColorR ~= .25, "ordinary cast kept GCD color")
             end
+            if mode == "readable" and not secret and not offFirst then DetachedAttribution(world, driver) end
             assert(#world.errors == 0, table.concat(world.errors, "\n"))
         end
     end
