@@ -94,6 +94,7 @@ env.UnitClass = function(unit)
   local class = states[unit] and states[unit].class or "WARRIOR"
   return class, class, 1
 end
+env.UnitIsPlayer = function(unit) return unit == "player" or states[unit] ~= nil and states[unit].isPlayer == true end
 local aliases = {}
 env.UnitGUID = function(unit)
   local alias = aliases[unit]
@@ -856,6 +857,34 @@ local function CheckLoneShieldColor(frame)
   Apply(frame, false)
 end
 
+-- A class-colored background shows the class of the unit the frame has now: after a unit change and when the frame
+-- appears with another unit, which the unit watch does after the event that named the unit.
+local function CheckClassBackground(frame)
+  local unit = frame.MSUFUnitKey
+  local state, original = states[unit], db.general.barBgColorMode
+  db.general.barBgColorMode = "class"
+  state.isPlayer, state.class = true, "WARRIOR"
+  Apply(frame, true)
+  local function Check(class, label)
+    local wanted, r, g, b = env.RAID_CLASS_COLORS[class], frame.hpBarBG:GetVertexColor()
+    assert(math.abs(r - wanted.r) < 0.001 and math.abs(g - wanted.g) < 0.001 and math.abs(b - wanted.b) < 0.001,
+      ("%s %s: background %.2f/%.2f/%.2f is not the color of the %s it shows"):format(unit, label, r, g, b, class))
+  end
+  Check("WARRIOR", "first unit")
+  state.class = "MAGE"
+  if parents[unit] then
+    CheckIdentity(frame, "UNIT_TARGET", parents[unit])
+    Check("MAGE", "unit change")
+    state.class = "WARRIOR"
+  end
+  Visibility(frame, false)
+  Visibility(frame, true)
+  Check(state.class, "newly shown unit")
+  db.general.barBgColorMode = original
+  state.isPlayer, state.class = nil, nil
+  Apply(frame, false)
+end
+
 local function CheckFallbackColorWork(frame)
   local unit = frame.MSUFUnitKey
   local state = states[unit]
@@ -925,5 +954,7 @@ if flavor == "Forever" then
   CheckFallbackColorWork(first)
 end
 CheckLoneShieldColor(first)
+CheckClassBackground(first)
+CheckClassBackground(NewFrame("target"))
 
 print("pet_target_health_smoke: " .. flavor .. " passed")

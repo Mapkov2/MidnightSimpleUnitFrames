@@ -2067,6 +2067,7 @@ function UF.RunLeanIdentity(frame, event)
   else
     barPath(frame, event, unit)
   end
+  Compiler.RefreshIdentitySurface(frame)
   EndFrameEvent(frame)
   if frame._msufTooltipHovered then MSUF.Tooltips.RefreshUnit(frame, unit) end
   return true
