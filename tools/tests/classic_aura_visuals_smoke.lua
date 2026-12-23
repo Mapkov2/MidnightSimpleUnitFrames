@@ -1,8 +1,8 @@
 -- classic_aura_visuals_smoke.lua <repoRoot> <client>
 --
 -- Target auras on the Classic clients, drawn by the whole shipped core graph:
--- the Bar Only display of a duration bar, and the frame border that is redrawn
--- only when its dispel state changed.
+-- the Bar Only display of a duration bar, the frame border that is redrawn only
+-- when its dispel state changed, and the tooltip of the icon under the mouse.
 local root, flavor = assert(arg[1], "repository root argument missing"), assert(arg[2], "client argument missing")
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
 local world = World.New(root, flavor)
@@ -140,4 +140,33 @@ assert(redraws == 1 and frame._msufA3DispelActive == false, "a removed Magic deb
 auras[2] = magic
 Update("UNIT_AURA", { addedAuras = { magic } })
 assert(redraws == 2 and frame._msufA3DispelActive == true, "a new Magic debuff did not redraw the border once: " .. redraws)
+
+-- 3. The tooltip under the mouse follows the icon: another aura moves into its place, or the target changes --------
+-- As in the client, a shown tooltip asks its owner for an update five times a second (GameTooltip_OnUpdate).
+local tip, described = env.GameTooltip, nil
+local function Describe(self, _, id) described, self.shown = id, true end
+function tip:SetOwner(owner) self.owner, self.shown, described = owner, false, nil end
+function tip:Hide() self.owner, self.shown, described = nil, false, nil end
+tip.SetUnitAuraByAuraInstanceID = Describe
+local function Tick()
+    if tip.shown and tip.owner and tip.owner.UpdateTooltip then tip.owner:UpdateTooltip() end
+end
+local first, second, third = Aura(false, 30), Aura(false, 30), Aura(false, 30)
+auras = { first, second }
+Update("ForceUpdate")
+local hovered = frame._msufA3State.lanes.debuff[1]
+hovered:GetScript("OnEnter")(hovered)
+assert(tip.shown and described == first.auraInstanceID, "precondition: a hovered debuff shows no tooltip")
+auras = { second }
+Update("UNIT_AURA", { removedAuraInstanceIDs = { first.auraInstanceID } })
+Tick()
+assert(hovered.auraInstanceID == second.auraInstanceID, "precondition: the next debuff did not move under the mouse")
+assert(described == second.auraInstanceID, "the tooltip still describes the debuff that ran out")
+auras = { third }
+Update("ForceUpdate")
+Tick()
+assert(described == third.auraInstanceID, "the tooltip still describes a debuff of the old target")
+hovered:GetScript("OnLeave")(hovered)
+Tick()
+assert(not tip.shown, "the tooltip came back after the mouse left the icon")
 print("classic_aura_visuals_smoke: ok (" .. flavor .. ")")

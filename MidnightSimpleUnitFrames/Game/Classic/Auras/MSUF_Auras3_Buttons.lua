@@ -299,6 +299,8 @@ local function CreateAuraButton(lane, index)
 
     button:SetScript("OnEnter", OnAuraEnter)
     button:SetScript("OnLeave", OnAuraLeave)
+    -- GameTooltip asks its owner a few times a second: another aura can take the place under a resting mouse.
+    button.UpdateTooltip = OnAuraEnter
     ApplyButtonLayout(lane, button, index)
     button:Hide()
 
