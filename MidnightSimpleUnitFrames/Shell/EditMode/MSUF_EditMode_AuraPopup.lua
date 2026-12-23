@@ -8,7 +8,7 @@ local CALLER = "Shell/EditMode/MSUF_EditMode_AuraPopup.lua"
 local EM2 = MSUF.Optional("MSUF_EM2")
 if not EM2 then return end
 
-local max, min = math.max, math.min
+local max, min, floor = math.max, math.min, math.floor
 local Style = MSUF.Optional("MSUF_EM2_Menu2Style") or {}
 local Quick = EM2.QuickPopup or Style.QuickPopup
 if not Quick then return end
@@ -143,10 +143,11 @@ local function UnitLayout(unit, create)
     return (pu and pu.layout) or {}, pu
 end
 
-local function AffectedUnits(unit, shared)
-    if IsBoss(unit) and (not shared or shared.bossEditTogether ~= false) then
+local function AffectedUnits(unit, shared, spec)
+    local sharedCustomContainer = spec and spec.customIndex ~= nil
+    if IsBoss(unit) and (not shared or shared.bossEditTogether ~= false or sharedCustomContainer) then
         return { "boss1", "boss2", "boss3", "boss4", "boss5" }
-    elseif IsArena(unit) and (not shared or shared.arenaEditTogether ~= false) then
+    elseif IsArena(unit) and (not shared or shared.arenaEditTogether ~= false or sharedCustomContainer) then
         local units = {}
         for i = 1, tonumber(MAX_ARENA_FRAMES) or 3 do units[i] = "arena" .. i end
         return units
@@ -278,6 +279,13 @@ local function ReadBox(box, fallback, low, high)
     return v
 end
 
+local function ReadBoxFloat(box, fallback, low, high)
+    local value = tonumber(box and box:GetText()) or fallback or 0
+    if value ~= value then value = fallback or 0 end
+    if low then value = max(low, value) end
+    if high then value = min(high, value) end
+    return floor(value * 4 + 0.5) / 4
+end
 local function ApplyBossTogether()
     if Quick.BlockConfigCombatLocked() or not (pf and IsBoss(pf.unit)) then return end
     local sh = Shared(true)
@@ -297,7 +305,7 @@ local function ApplyArenaTogether()
 end
 
 local function ApplyCustom(unit, activeGroup, spec, shared)
-    local units = AffectedUnits(unit, shared)
+    local units = AffectedUnits(unit, shared, spec)
     local currentX = ReadSpecValue(unit, spec, "x", shared)
     local currentY = ReadSpecValue(unit, spec, "y", shared)
     local currentSize = ReadSpecValue(unit, spec, "size", shared)
@@ -306,7 +314,7 @@ local function ApplyCustom(unit, activeGroup, spec, shared)
     local displayX = ReadBox(pf.xBox, visibleX ~= nil and visibleX or currentX)
     local displayY = ReadBox(pf.yBox, visibleY ~= nil and visibleY or currentY)
     local spacing = ReadBox(pf.spacingBox, currentSpacing, 0, 64)
-    local size = ReadBox(pf.sizeBox, currentSize, 10, 80)
+    local size = Quick.IsBoxEdited(pf.sizeBox) and ReadBoxFloat(pf.sizeBox, currentSize, 8, 128) or currentSize
     local geometryChanged = currentSize ~= size or currentSpacing ~= spacing
     local x, y, positionChanged
     if not geometryChanged then
@@ -362,7 +370,7 @@ local function Apply()
     local sh = Shared(true)
     if not (a2 and sh) then return end
 
-    local units = AffectedUnits(pf.unit, sh)
+    local units = AffectedUnits(pf.unit, sh, spec)
     local sourceLayout = RuntimeLayout(pf.unit)
     local currentX = ReadValue(sourceLayout, sh, spec.xKey, spec.xKey, spec.defaultX)
     local currentY = ReadValue(sourceLayout, sh, spec.yKey, spec.yKey, spec.defaultY)
@@ -374,7 +382,7 @@ local function Apply()
     local displayX = ReadBox(pf.xBox, visibleX ~= nil and visibleX or currentX)
     local displayY = ReadBox(pf.yBox, visibleY ~= nil and visibleY or currentY)
     local spacing = ReadBox(pf.spacingBox, currentSpacing, 0, 64)
-    local size = ReadBox(pf.sizeBox, currentSize, 10, 80)
+    local size = Quick.IsBoxEdited(pf.sizeBox) and ReadBoxFloat(pf.sizeBox, currentSize, 10, 80) or currentSize
 
     local before = {}
     local geometryChanged = false
@@ -469,7 +477,7 @@ local function StepX(amount)
     if nextX == current then return false end
 
     UndoBeforeAuraChange(unit)
-    local units = AffectedUnits(unit, shared)
+    local units = AffectedUnits(unit, shared, spec)
     local moved = spec.customIndex and {}
     for i = 1, #units do
         local affected = units[i]
@@ -504,7 +512,7 @@ local function ResetPosition()
         local currentY = ReadSpecValue(pf.unit, activeSpec, "y", shared)
         if currentX == activeSpec.defaultX and currentY == activeSpec.defaultY then return end
         UndoBeforeAuraChange(pf.unit)
-        local units = AffectedUnits(pf.unit, shared)
+        local units = AffectedUnits(pf.unit, shared, spec)
         for i = 1, #units do
             local placed = CustomPlaced(units[i], activeSpec, true)
             if placed then
@@ -520,7 +528,7 @@ local function ResetPosition()
     if not a2 then return end
     UndoBeforeAuraChange(pf.unit)
     local sh = Shared(true)
-    local units = AffectedUnits(pf.unit, sh)
+        local units = AffectedUnits(pf.unit, sh, activeSpec)
     local _, spec = ActiveGroup()
     for i = 1, #units do
         local layout, unitCfg = UnitLayout(units[i], true)

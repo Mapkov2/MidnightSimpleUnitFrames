@@ -722,10 +722,22 @@ function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, ma
     end
     if changed == "width" then
         local w = pf.wBox and tonumber(pf.wBox:GetText())
-        if w then Quick.SetBoxText(pf.hBox, HeightFor(w)) end
+        if w then
+            local minWidth = math.max(minW, minH * ratio)
+            local maxWidth = math.min(maxW, maxH * ratio)
+            w = floor(math.max(minWidth, math.min(maxWidth, w)) + 0.5)
+            Quick.SetBoxText(pf.wBox, w)
+            Quick.SetBoxText(pf.hBox, HeightFor(w))
+        end
     elseif changed == "height" then
         local h = pf.hBox and tonumber(pf.hBox:GetText())
-        if h then Quick.SetBoxText(pf.wBox, WidthFor(h)) end
+        if h then
+            local minHeight = math.max(minH, minW / ratio)
+            local maxHeight = math.min(maxH, maxW / ratio)
+            h = floor(math.max(minHeight, math.min(maxHeight, h)) + 0.5)
+            Quick.SetBoxText(pf.hBox, h)
+            Quick.SetBoxText(pf.wBox, WidthFor(h))
+        end
     end
 end
 

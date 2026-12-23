@@ -12,6 +12,8 @@ for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumer
     "SetMaxLetters", "SetCursorPosition", "HighlightText", "SetAutoFocus", "ClearFocus" }) do
     world.widgets.Methods[name] = function() end
 end
+world.widgets.UIParent.IsForbidden = function() return false end
+world.widgets.UIParent.GetName = function(frame) return frame.name or frame.frameName end
 world.widgets.Methods.HasFocus = function() return false end
 env.UnitExists = function() return true end
 env.UnitIsConnected = function() return true end
@@ -402,15 +404,26 @@ local function CheckLimit(label, conf, key, box)
 end
 do
     local placed = assert(core.MSUF_Auras3.MenuModel.CustomContainer("player", 1, true)).placed
-    local size, spacing = placed.size, placed.spacing
-    placed.size, placed.spacing = 80, 64
+    local size, spacing, y = placed.size, placed.spacing, placed.y
+    placed.size, placed.spacing = 128, 64
     core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "custom1")
     assert(EM2.AuraPopup.Open("player"))
     local popup = Named("MSUF_EM2_AuraPopup")
     CheckLimit("custom aura size", placed, "size", popup.sizeBox)
     CheckLimit("custom aura spacing", placed, "spacing", popup.spacingBox)
     EM2.Popups.CloseAll()
-    placed.size, placed.spacing = size, spacing
+
+    placed.size, placed.y = 100, 0
+    assert(EM2.AuraPopup.Open("player"))
+    popup = Named("MSUF_EM2_AuraPopup")
+    popup.sizeBox:SetText("24.26")
+    popup.sizeBox:GetScript("OnEnterPressed")(popup.sizeBox)
+    Check(placed.size == 24.25, "custom aura typed size did not use the quarter-step")
+    popup.yBox:SetText("0")
+    Click(popup.yBox._msufPlus)
+    Check(placed.size == 24.25 and placed.y ~= 0, ("Y step rounded or changed custom aura size: %s / y %s"):format(tostring(placed.size), tostring(placed.y)))
+    EM2.Popups.CloseAll()
+    placed.size, placed.spacing, placed.y = size, spacing, y
     core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
 end
 
@@ -580,10 +593,38 @@ for _, fresh in ipairs(FRESH_PLACE) do
             tostring(conf.offsetX), tostring(conf.offsetY), tostring(fresh.x), tostring(fresh.y)))
     end
 end
--- Another addon that asks for a frame without a place of its own gets numbers to calculate with.
+-- A frame with no saved position uses a numeric fallback, and the actual Ellesmere clear-position callback restores the adapted factory place and its reference metadata.
 do
     local x, y = core.PublicGlobals.MSUF_GetDefaultUnitOffsets("boss1")
     Check(x == 0 and y == 0, "MSUF_GetDefaultUnitOffsets has no number for boss1: " .. tostring(x) .. ", " .. tostring(y))
+
+    local fresh
+    for _, item in ipairs(FRESH_PLACE) do if item.key == "player" then fresh = item break end end
+    local controller = EM2.ExternalProviders and EM2.ExternalProviders.Get and EM2.ExternalProviders.Get("ellesmere")
+    if fresh and fresh.height and controller then
+        local conf = db.player
+        local oldX, oldY = conf.offsetX, conf.offsetY
+        local oldMode, oldReference = conf.screenPositionMode, conf.screenPositionHeight
+        local oldHistoryIdentity, oldBridgeUndo, oldApplyKey, oldSyncProxy =
+            controller.HistoryIdentity, controller.BridgeUndoCall, controller.ApplyKey, controller.SyncProxy
+                conf.offsetX, conf.offsetY = 37, 41
+        conf.screenPositionMode, conf.screenPositionHeight = "relativeHeight", 999
+        controller.HistoryIdentity = function() return "unit", "player" end
+        controller.BridgeUndoCall = function() end
+        controller.ApplyKey, controller.SyncProxy = function() end, function() end
+        local expectedX, expectedY, expectedMode, expectedHeight = core.PublicGlobals.MSUF_GetDefaultUnitOffsets("player")
+        controller:ClearPosition("r25-player", { getConf = function() return conf end }, "player")
+        Check(math.abs(conf.offsetX - expectedX) < 0.01 and math.abs(conf.offsetY - expectedY) < 0.01
+            and conf.screenPositionMode == expectedMode and conf.screenPositionHeight == expectedHeight,
+            ("Ellesmere reset did not adapt and stamp its fresh place: %s, %s, %s, %s"):format(
+                tostring(conf.offsetX), tostring(conf.offsetY), tostring(conf.screenPositionMode), tostring(conf.screenPositionHeight)))
+        controller.HistoryIdentity, controller.BridgeUndoCall = oldHistoryIdentity, oldBridgeUndo
+        controller.ApplyKey, controller.SyncProxy = oldApplyKey, oldSyncProxy
+        conf.offsetX, conf.offsetY = oldX, oldY
+        conf.screenPositionMode, conf.screenPositionHeight = oldMode, oldReference
+    elseif flavor == "Forever" then
+        Check(false, "Ellesmere provider unavailable for fresh-place reset regression")
+    end
 end
 
 -- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
@@ -658,6 +699,27 @@ for _, case in ipairs({
     EM2.Popups.Open(key)
     CheckClicks(120, 30, "after a new size from the menu")
     Click(popup.ratioBtn)
+    EM2.Popups.CloseAll()
+end
+
+-- A locked size that reaches either dimension limit keeps the saved ratio.
+do
+    local key = "castbar_target"
+    local conf = db.general
+    conf[castbar.w], conf[castbar.h] = 120, 30
+    EM2.Popups.Open(key)
+    local popup = assert(Named("MSUF_EM2_CastPopup"))
+    Click(popup.ratioBtn)
+    popup.wBox:SetText("999")
+    popup.wBox:GetScript("OnEnterPressed")(popup.wBox)
+    Settle()
+    Check(conf[castbar.w] == 400 and conf[castbar.h] == 100,
+        ("castbar: width over the limit lost ratio: %s x %s"):format(tostring(conf[castbar.w]), tostring(conf[castbar.h])))
+    popup.hBox:SetText("999")
+    popup.hBox:GetScript("OnEnterPressed")(popup.hBox)
+    Settle()
+    Check(conf[castbar.w] == 400 and conf[castbar.h] == 100,
+        ("castbar: height over the limit lost ratio: %s x %s"):format(tostring(conf[castbar.w]), tostring(conf[castbar.h])))
     EM2.Popups.CloseAll()
 end
 
@@ -903,12 +965,99 @@ end
 EM2.HUD.ResetCurrentPosition()
 Check(resets == 1, "the toolbar Reset of a selected Suite element did not reset it")
 
+-- Picking a frame closes the list and restarts the toolbar's auto-hide deadline.
+do
+    local dock, state = EM2.HUDDock, EM2.HUDDock.EnsureDockState()
+    local oldAutoHide = state.autoHide
+    state.autoHide = true
+    dock.CancelAutoHide()
+    dock.SetDockExpanded(true)
+    local oldGetText, oldSetFocus = world.widgets.Methods.GetText, world.widgets.Methods.SetFocus
+    world.widgets.Methods.GetText = function(self) return self.text or "" end
+    world.widgets.Methods.SetFocus = function() end
+    EM2.HUD.ToggleFramePicker()
+    world.widgets.Methods.GetText, world.widgets.Methods.SetFocus = oldGetText, oldSetFocus
+    local framePicker, row
+    framePicker = dock.framePicker
+    for _, candidate in ipairs(framePicker and framePicker._rows or {}) do
+        if candidate._msufKey == "external:grammarsuite:chat" then row = candidate break end
+    end
+    Check(row ~= nil, "frame picker did not list the registered Suite element")
+    if row then
+        Click(row)
+        Settle()
+        Check(Named("MSUF_EM2_HUD"):GetAlpha() < 0.2,
+            "selecting a frame did not schedule toolbar auto-hide")
+    end
+    state.autoHide = oldAutoHide
+    if oldAutoHide then dock.SetDockExpanded(true) end
+end
+
+-- A free dock placed near the lower edge moves its status row above the toolbar.
+do
+    local dock, state = EM2.HUDDock, EM2.HUDDock.EnsureDockState()
+    local oldDock, oldFreeX, oldFreeY = state.dock, state.freeX, state.freeY
+    state.dock, state.freeX, state.freeY = "FREE", 0, -320
+    EM2.HUD.Show()
+    local row2 = assert(Named("MSUF_EM2_HUD_Row2"))
+    local point, relativeTo, relativePoint = row2:GetPoint(1)
+    Check(point == "BOTTOM" and relativeTo == Named("MSUF_EM2_HUD") and relativePoint == "TOP",
+        "the status row falls below a free toolbar placed near the screen bottom")
+    state.dock, state.freeX, state.freeY = oldDock, oldFreeX, oldFreeY
+    EM2.HUD.Show()
+end
+
+-- Opening Edit Mode while Options is already visible keeps the toolbar behind it.
+do
+    local addon, oldMenu = env.MSUF, env.MSUF.MSUF2
+    local menuOpen = true
+    EM2.HUD.Hide()
+    addon.MSUF2 = { frame = { IsShown = function() return menuOpen end } }
+    EM2.HUD.Show()
+    Check(not Named("MSUF_EM2_HUD"):IsShown() and EM2.HUDDock.menuPaused,
+        "opening Edit Mode over the visible options window showed the toolbar")
+    menuOpen = false
+    EM2.HUD.SetMenuVisible(false)
+    Check(Named("MSUF_EM2_HUD"):IsShown() and not EM2.HUDDock.menuPaused,
+        "closing Options did not resume the paused Edit Mode toolbar")
+    addon.MSUF2 = oldMenu
+end
+
 -- 4. Anchor: lit while set, names the frame by its shown name, right-click clears it.
 local anchorBtn = assert(ChildByText(hud, "Anchor"), "toolbar Anchor missing")
 EM2.HUD.RefreshControls(true)
 Check(anchorBtn._msufActive ~= true, "Anchor is lit without an anchor")
 Click(anchorBtn)
 local picker = assert(Public("MSUF_EnsureAnchorPicker")(), "anchor picker missing")
+local scaledAnchor = world.widgets:CreateFrame("Frame", "MSUF_GrammarScaledAnchor", ui)
+scaledAnchor.name = "MSUF_GrammarScaledAnchor"
+scaledAnchor._testRect, scaledAnchor._testScale = { 110, 75, 40, 20 }, 2
+scaledAnchor.GetEffectiveScale = function(self) return self._testScale end
+scaledAnchor.GetLeft = function(self) return self._testRect[1] end
+scaledAnchor.GetRight = function(self) return self._testRect[1] + self._testRect[3] end
+scaledAnchor.GetBottom = function(self) return self._testRect[2] end
+scaledAnchor.GetTop = function(self) return self._testRect[2] + self._testRect[4] end
+local oldFoci, oldFocus, oldReturnMenu = env.GetMouseFoci, env.GetMouseFocus, picker._returnMenu
+picker._returnMenu = function() end
+env.GetMouseFoci = function() return { scaledAnchor } end
+env.GetMouseFocus = function() return scaledAnchor end
+picker:Show()
+local pickerShow = picker:GetScript("OnShow")
+if pickerShow then pickerShow(picker) end
+local pickerUpdate = picker:GetScript("OnUpdate")
+if pickerUpdate then pickerUpdate(picker, 0.04) end
+local _, _, _, highlightX, highlightY = picker._highlight:GetPoint(1)
+Check(math.abs((highlightX or 0) - 220) < 0.01 and math.abs((highlightY or 0) - 150) < 0.01
+    and picker._highlight:GetWidth() == 80 and picker._highlight:GetHeight() == 40,
+    ("scaled anchor outline is not aligned to its hovered frame: %s, %s, %s, %s"):format(
+        tostring(highlightX), tostring(highlightY), tostring(picker._highlight:GetWidth()), tostring(picker._highlight:GetHeight())) .. " target=" .. tostring(picker._pickedName) .. " hover=" .. tostring(picker._hover:GetText()))
+scaledAnchor.CanBeAccessedInContext = function() return false end
+scaledAnchor.GetLeft = function() error("restricted anchor geometry was read") end
+picker._elapsed = 0
+if pickerUpdate then pickerUpdate(picker, 0.04) end
+Check(not picker._highlight:IsShown(), "the picker read geometry from a context-restricted anchor")
+picker:Hide()
+env.GetMouseFoci, env.GetMouseFocus, picker._returnMenu = oldFoci, oldFocus, oldReturnMenu
 picker._onPick("Grammar_chat")
 picker:Hide()
 Settle()
