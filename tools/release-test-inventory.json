@@ -51,6 +51,17 @@
       ]
     },
     {
+      "test": "tools/tests/editmode_frame_opacity_smoke.lua",
+      "phase": "edit",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/editmode_popup_grammar_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -2823,6 +2834,17 @@
       "clients": [
         "Mainline",
         "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/editmode_group_samples_smoke.lua",
+      "phase": "group preview",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {

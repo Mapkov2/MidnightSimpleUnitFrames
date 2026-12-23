@@ -57,6 +57,8 @@ for kind, field in pairs({ player = "castbarPlayerTimeFormat", target = "castbar
     boss = "bossCastTimeFormat", arena = "arenaCastTimeFormat" }) do
     db.general[field] = CAST_FORMATS[kind]
 end
+local CAST_ICONS = { player = false, target = true, focus = true, boss = false, arena = true }
+db.general.castbarPlayerShowIcon, db.general.showBossCastIcon = false, false
 core.UF.Factory.SpawnAll()
 assert(core.UF.frames.player:GetAlpha() == 0, "player was not faded before Edit Mode entry")
 local playerHealthTexture = core.UF.frames.player.hpBar:GetStatusBarTexture()
@@ -246,12 +248,18 @@ for _, change in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "aren
     end
 end
 local previews = core.Castbars.Frames
+local function CheckCastIcon(moment, kind, preview)
+    local icon = preview.icon
+    assert((icon:IsShown() and icon:GetParent():IsShown()) == CAST_ICONS[kind], kind .. " castbar, " .. moment
+        .. (CAST_ICONS[kind] and ": the icon is switched on but hidden" or ": the icon is switched off but shown"))
+end
 for kind, castFormat in pairs(CAST_FORMATS) do
     local pool = previews.indexed[kind .. "Preview"]
     local preview = pool and pool[1] or previews[kind .. "Preview"]
     local shown = preview and preview:IsShown()
     assert(shown or kind ~= "player", "no castbar preview for Motion")
     if shown then
+        CheckCastIcon("Motion", kind, preview)
         local text = preview.timeText:GetText()
         local _, numbers = text:gsub("%d+%.%d", "")
         assert(preview._msufCastTimeFormat == castFormat and numbers == (castFormat:find("_", 1, true) and 2 or 1),
@@ -282,6 +290,13 @@ settle()
 assert(animation.SetEnabled(false))
 settle()
 Sample("pet")
+for _, kind in ipairs({ "player", "target" }) do
+    local test = core.PublicGlobals[kind == "player" and "MSUF_SetPlayerCastbarTestMode" or "MSUF_SetTargetCastbarTestMode"]
+    test(true)
+    CheckCastIcon("test cast", kind, previews[kind .. "Preview"])
+    test(false)
+    CheckCastIcon("after the test cast", kind, previews[kind .. "Preview"])
+end
 -- A running boss castbar test cast in Edit Mode must keep its fill after popup/drag applies.
 if core.Client.SupportsUnit("boss1") then
     local cb = core.Castbars
@@ -292,6 +307,7 @@ if core.Client.SupportsUnit("boss1") then
     local bossPreview = assert(cb.Frames.Get("bossPreview", 1), "missing boss castbar preview 1")
     assert(bossPreview.statusBar.MSUF_hideFillTexture == true, "idle boss castbar preview did not hide its fill")
     cb.Previews.SetBossCastbarTestMode(true)
+    CheckCastIcon("test cast", "boss", bossPreview)
     assert(bossPreview.MSUF_testMode == true and bossPreview.statusBar.MSUF_hideFillTexture ~= true,
         "boss test cast did not reveal bar fill")
     cb.Core.ApplyCastbarUnitAndSync("boss")
@@ -390,6 +406,70 @@ assert(core.UF.frames.player.hpBar:GetStatusBarTexture():GetAlpha() == 0.35,
     "external preview resume did not restore the Edit Mode HP alpha floor")
 EM2.State.Exit("save")
 db.player.hpBarAlpha = oldPlayerHPAlpha
+settle()
+-- Motion animates only the status icons that are switched on; one that is switched off keeps its hidden texture.
+live.target, fighting = nil, nil
+world:FireEvent("PLAYER_TARGET_CHANGED")
+local function SwitchStatusIcons(on)
+    db.target.showCombatStateIndicator, db.target.showIncomingResIndicator = on, on
+    core.UF.Config.Refresh()
+    assert(core.UF.Apply("target"))
+    settle()
+end
+local function CheckMotionIcons(on, moment)
+    local target, shown = core.UF.frames.target, {}
+    for _ = 1, 80 do
+        driver:GetScript("OnUpdate")(driver, 0.1)
+        for _, field in ipairs({ "combatStateIndicatorIcon", "incomingResIndicatorIcon" }) do shown[field] = shown[field] or target[field]:IsShown() end
+    end
+    for field, seen in pairs(shown) do
+        assert(seen == on, field .. " was switched " .. (on and "on " or "off ") .. moment .. (on and ", but Motion never showed it" or ", but Motion showed it"))
+    end
+end
+SwitchStatusIcons(false)
+assert(EM2.State.Enter("target"))
+settle()
+assert(animation.SetEnabled(true, "edit_mode"))
+settle()
+CheckMotionIcons(false, "before Edit Mode")
+for _, on in ipairs({ true, false }) do
+    SwitchStatusIcons(on)
+    CheckMotionIcons(on, "while Motion runs")
+end
+EM2.State.Exit("save")
+settle()
+-- A unit frame that is switched off stays hidden in Edit Mode. The client evaluates its visibility driver only every
+-- 0.2 s (SecureStateDriver.lua), so each Show() of a preview pass would be on the screen until then.
+local off = {}
+local function SwitchOff(key, ...)
+    db[key].enabled = false
+    core.UF.Config.Refresh()
+    core.UF.Apply(key)
+    for _, unit in ipairs({ ... }) do off[#off + 1] = unit end
+end
+local function StaysHidden(moment)
+    for _, unit in ipairs(off) do
+        local f = core.UF.frames[unit]
+        assert(not f or not f:IsShown(), unit .. " is switched off, but its frame was shown " .. moment)
+        assert(not f or not f._msufBossPreviewForced and not f._msufPreviewAnimUnitRestore, unit .. " is switched off, but holds a sample " .. moment)
+    end
+end
+SwitchOff("pettarget", "pettarget")
+if core.Client.SupportsUnit("boss1") then SwitchOff("boss", "boss1", "boss2", "boss3", "boss4", "boss5") end
+assert(EM2.State.Enter("player"))
+settle()
+StaysHidden("when Edit Mode opened")
+Public("MSUF_RefreshAllIdentityColors")()
+settle()
+StaysHidden("by a colour change in Edit Mode")
+assert(core.UF.frames.targettarget:IsShown(), "a frame that is switched on lost its sample")
+SwitchOff("targettarget", "targettarget")
+Public("MSUF_RefreshAllIdentityColors")()
+settle()
+StaysHidden("after it was switched off in Edit Mode")
+EM2.State.Exit("save")
+settle()
+StaysHidden("when Edit Mode closed")
 -- Unit Frames off also owns the fake Edit Mode samples. A late preview refresh
 -- must not show aura lanes or Player/Target/Focus castbars after entering Edit
 -- Mode with the system already stopped.

@@ -377,6 +377,128 @@ do
     tanks.raid2, tanks.raid5 = nil, nil
 end
 
+-- MSUF Edit Mode is open while the group changes: it shows what it shows when it is opened in that group, the real frames
+-- of that kind and samples for every other one, and an open popup has the size of the raid layout it writes to.
+do
+    local public = h.core.PublicGlobals
+    local editMode, tiers = public.MSUF_EM2, { tier40Width = 60, tier40Height = 30, tier10Width = 120, tier10Height = 44 }
+    for _, name in ipairs({ "HasFocus", "SetNumeric", "SetTextInsets", "SetMaxLetters", "SetCursorPosition", "HighlightText",
+        "SetAutoFocus" }) do
+        h.widgets.Methods[name] = function() end
+    end
+    h.env.IsShiftKeyDown = function() return false end
+    h.env.IsControlKeyDown, h.env.IsAltKeyDown = h.env.IsShiftKeyDown, h.env.IsShiftKeyDown
+    party.enabled, raid.layoutTiersEnabled = true, true
+    for key, value in pairs(tiers) do raid[key] = value end
+    local function Picture()
+        local parts = {}
+        for _, kind in ipairs({ "party", "raid" }) do
+            local samples, live = 0, 0
+            for _, frame in ipairs(GF._previewFrames[kind] or {}) do samples = samples + (frame:IsShown() and 1 or 0) end
+            GF.ForEachHeader(kind, function(header)
+                for _, child in ipairs(header:IsShown() and h:Children(header) or {}) do live = live + (child:IsShown() and 1 or 0) end
+            end)
+            local box = editMode.Movers.Get("gf_" .. kind)
+            parts[#parts + 1] = ("%s: %d samples, %d real frames, box %g x %g"):format(kind, samples, live, box:GetWidth(), box:GetHeight())
+        end
+        return table.concat(parts, "; ")
+    end
+    local function Open()
+        assert(editMode.State.Enter("gf_party"), "Edit Mode did not open")
+        h:RunDeferred()
+        editMode.Movers.SyncAll() -- the samples come over several frames
+    end
+    h:SetRoster({ "player" })
+    Settle()
+    Open()
+    for _, case in ipairs({ { "joined a party", { "player", "party1", "party2" }, "party: 0 samples, 3 real frames" },
+        { "party grew", { "player", "party1", "party2", "party3" }, "party: 0 samples, 4 real frames" },
+        { "party became a raid", 10, "raid: 0 samples, 10 real frames" }, { "raid grew", 30, "raid: 0 samples, 30 real frames" },
+        { "left the raid", { "player" }, "raid: 40 samples, 0 real frames" } }) do
+        local label, members, expected = unpack(case)
+        public.MSUF_EM2_ShowGFPopup("raid")
+        if type(members) == "number" then h:SetRaid(members) else h:SetRoster(members) end
+        Settle()
+        local changed, popup = Picture(), nil
+        for _, frame in ipairs(h.widgets.frames) do
+            if frame.frameName == "MSUF_EM2_GFPopup_raid" then popup = frame end
+        end
+        local tier = members == 10 and "tier10" or "tier40"
+        assert(changed:find(expected, 1, true), ("Edit Mode open, %s: %s"):format(label, changed))
+        assert(tonumber(popup.wBox:GetText()) == tiers[tier .. "Width"] and tonumber(popup.hBox:GetText()) == tiers[tier .. "Height"],
+            ("Edit Mode open, %s: the raid popup shows %s x %s"):format(label, popup.wBox:GetText(), popup.hBox:GetText()))
+        editMode.State.Exit("test")
+        h:RunDeferred()
+        Open()
+        assert(Picture() == changed, ("Edit Mode open, %s:\n  %s\nopened after that:\n  %s"):format(label, changed, Picture()))
+    end
+    -- Scale mode "By group size": a sample is as large as the frames of the group it shows, whatever group the player is in, and
+    -- its block stands at the saved position. Party Frames shown beside a raid take the raid's step, and so do their samples.
+    raid.layoutTiersEnabled = false
+    local saved = {}
+    local scaling = { enabled = true, width = 100, height = 40, spacing = 0, unitsPerColumn = 5, maxColumns = 8, frameScaleMode = "auto",
+        scaleAt10 = 100, scaleAt20 = 80, scaleAt25 = 70, scaleOver25 = 60, anchorPoint = "TOPLEFT", point = "TOPLEFT",
+        offsetX = 40, offsetY = -60, positionMode = "GRID_BOUNDS_V2" }
+    local samples = { { "party", 5, 100, 40 }, { "raid", 40, 60, 24 } }
+    if h.core.Client.SupportsGroupKind("mythicraid") then samples[3] = { "mythicraid", 20, 80, 32 } end
+    for index, sample in ipairs(samples) do
+        local conf = GF.GetConf(sample[1])
+        saved[index] = {}
+        for key, value in pairs(scaling) do saved[index][key], conf[key] = { conf[key] }, value end
+    end
+    local oldDynamicScale = party.auras.dynamicScale
+    party.auras.dynamicScale = true
+    for _, case in ipairs({ { 1 }, { 30 }, { 30, { 2, 3, 4, 5 } } }) do
+        local members, peers = unpack(case)
+        party.showPartyInRaid = peers ~= nil
+        if peers then samples[1] = { "party", 5, 60, 24 } end
+        if members > 1 then h:SetRaid(members, peers) else h:SetRoster({ "player" }) end
+        GF.RebuildAll()
+        Settle()
+        for _, sample in ipairs(samples) do
+            local kind, count, width, height = unpack(sample)
+            local frame, box = GF._previewFrames[kind][1], editMode.Movers.Get("gf_" .. kind)
+            local label = ("Edit Mode in a group of %d%s, %s sample of %d players: "):format(members,
+                peers and " with Party Frames" or "", kind, count)
+            if kind == "raid" and members > 1 then
+                assert(not (frame and frame:IsShown()), label .. "drawn over the real raid")
+            else
+                assert(frame:IsShown() and frame:GetWidth() == width and frame:GetHeight() == height,
+                    ("%s%g x %g, not %d x %d"):format(label, frame:GetWidth(), frame:GetHeight(), width, height))
+                assert(box:GetWidth() == count / 5 * width and box:GetHeight() == 5 * height,
+                    ("%sthe box is %g x %g"):format(label, box:GetWidth(), box:GetHeight()))
+                assert(box:GetLeft() == 40 and box:GetTop() == h.env.UIParent:GetHeight() - 60,
+                    ("%sthe block stands at %g / %g"):format(label, box:GetLeft(), box:GetTop() - h.env.UIParent:GetHeight()))
+            end
+        end
+        local real = 0
+        GF.ForEachHeader("party", function(header)
+            for index, button in ipairs(header:IsShown() and h:Children(header) or {}) do
+                local sample = GF._previewFrames.party[index]
+                if button:IsShown() then
+                    real = real + 1
+                    assert(button.MSUFSpec.auras.rosterStep == 0.70
+                        and sample.MSUFSpec.auras.rosterStep == button.MSUFSpec.auras.rosterStep,
+                        "the party sample beside the raid used a five-member aura scale")
+                    assert(button:GetWidth() == sample:GetWidth() and button:GetHeight() == sample:GetHeight()
+                        and button:GetLeft() == sample:GetLeft() and button:GetTop() == sample:GetTop(),
+                        ("party frame %d beside the raid is %g x %g, its sample %g x %g or somewhere else"):format(index, button:GetWidth(),
+                            button:GetHeight(), sample:GetWidth(), sample:GetHeight()))
+                end
+            end
+        end)
+        assert(real == (peers and 5 or 0), ("%d real party frames in a group of %d"):format(real, members))
+    end
+    party.auras.dynamicScale = oldDynamicScale
+    party.showPartyInRaid = false
+    for index, values in ipairs(saved) do
+        for key, value in pairs(values) do GF.GetConf(samples[index][1])[key] = value[1] end
+    end
+    editMode.State.Exit("test")
+    h:RunDeferred()
+    for key in pairs(tiers) do raid[key] = nil end
+end
+
 -- The mouse rests on party1 while the group changes under it. The MSUF tooltip is text written on hover, so the
 -- roster pass has to write it again, and only for the button the mouse is still on.
 do

@@ -151,13 +151,16 @@ local function PositionContainer(scene, count)
     GF.EnsureStableGridPosition(kind, posCount, conf)
   end
   local parent = scene.t.anchor[kind]
-  local sampleScale = not isolated and kind == "raid" and parent and parent._msufGFLogicalPreviewAnchor
+  -- An Edit Mode sample has the scale of its own player count. Only Party Frames shown beside a raid follow the raid's size.
+  local sampleScale = not isolated and parent and parent._msufGFLogicalPreviewAnchor
+    and not (kind == "party" and GF.WantsLiveGroupHeader(kind))
   local _, _, posW, posH, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH =
     GF.GetGridMetrics(kind, count, groups, nil, sampleScale)
   if posCount ~= count then
     _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups, nil, sampleScale)
   end
   if isolated then parent = parent or UIParent end
+  if not isolated then scene.sizeStep = GF.GetSampleSizeStep(kind, count) end
   local container, layout = EnsureContainer(scene, parent or UIParent)
 
   local containerW, containerH = max(posW or w or 1, 1), max(posH or h or 1, 1)

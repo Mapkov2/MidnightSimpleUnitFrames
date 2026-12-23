@@ -437,9 +437,10 @@ end
 
 --- `kind` names the scope `conf` belongs to; callers that compile a scope pass
 --- it. Without it the scope is recovered from the conf table's identity.
-function GF.GetResizeScale(conf, kind)
+--- `sampleCount` reads the size of a sample of that many members.
+function GF.GetResizeScale(conf, kind, sampleCount)
     kind = kind or (conf == GF.GetConf("raid") and "raid" or conf == GF.GetConf("mythicraid") and "mythicraid" or "party")
-    local w, h = GF.GetScaledFrameMetrics(kind)
+    local w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil)
     local baseW, baseH = tonumber(conf.width) or 120, tonumber(conf.height) or 40
     return math_max(.25, math_min(3, w / math_max(1, baseW), h / math_max(1, baseH)))
 end
@@ -457,13 +458,13 @@ function GF.GetPriorityFrameMetrics(kind)
     return GF.ResolvePriorityFrameSize(conf, GF.GetScaledFrameMetrics(kind))
 end
 
-function GF.GetScaledPowerHeight(kind)
+function GF.GetScaledPowerHeight(kind, sampleCount)
     local conf = GF.GetConf(kind)
     if conf and conf.powerBarEnabled == false then return 0 end
     local raw = tonumber(conf and conf.powerHeight) or (IsRaidLikeKind(kind) and 4 or 6)
     if raw <= 0 then return 0 end
     if not conf then return raw end
-    local scale = conf._resolvedFrameScale or GF.ApplyFrameScale(kind) or 1
+    local scale = sampleCount and GF.ResolveFrameScale(kind, sampleCount) or conf._resolvedFrameScale or GF.ApplyFrameScale(kind) or 1
     return GF.ScaleValue(raw, scale, 1)
 end
 
@@ -518,12 +519,12 @@ function GF.ShouldShowPowerBarForUnit(kind, unit, conf)
     return GF.ShouldShowPowerBarForRole(kind, GF.GetUnitGroupRole(unit), conf, unit)
 end
 
-function GF.GetEffectivePowerHeight(kind, unit, role, conf)
+function GF.GetEffectivePowerHeight(kind, unit, role, conf, sampleCount)
     conf = conf or GF.GetConf(kind)
     if not GF.ShouldShowPowerBarForRole(kind, role or GF.GetUnitGroupRole(unit), conf, unit) then
         return 0
     end
-    return (GF.GetScaledPowerHeight and GF.GetScaledPowerHeight(kind)) or (tonumber(conf and conf.powerHeight) or 0)
+    return GF.GetScaledPowerHeight(kind, sampleCount)
 end
 
 local function GetRaidGroupLayoutParts(conf, count, preservedGroupCount)

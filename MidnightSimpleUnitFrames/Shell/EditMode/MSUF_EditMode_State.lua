@@ -79,7 +79,8 @@ end
 --- Legacy global sync (contract with 30+ external files)
 local function SyncLegacy()
     local previewActive = active and not externalPreviewSuspended
-    if previewActive then SetEditModeOn() else SetEditModeOff() end
+    local changed = (previewActive and SetEditModeOn or SetEditModeOff)()
+    if changed then MSUF.UF.RefreshOocFadeFrames(true) end
     PublishCompat("MSUF_CurrentEditUnitKey", unitKey)
     local st = MSUF.Optional("MSUF_EditState")
     if st then
@@ -405,7 +406,6 @@ function State.Enter(key, opts)
         --- SyncAllUnitPreviewsAsync skip its duplicate visibility pass).
         SetAllOn()
         MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(true)
-        if MSUF.UF and MSUF.UF.RefreshOocFadeFrames then MSUF.UF.RefreshOocFadeFrames(true) end
 
         local function SyncUnitPreviewsAfterEnter()
             if not EntryPreviewReady() then return end
@@ -666,7 +666,6 @@ function State.ResumeExternalPreview()
     SyncLegacy()
     SetUnitPageOn()
     MSUF.Require("MSUF_RefreshAllUnitVisibilityDrivers", CALLER)(true)
-    if MSUF.UF and MSUF.UF.RefreshOocFadeFrames then MSUF.UF.RefreshOocFadeFrames(true) end
     MSUF.Require("MSUF_SyncAllUnitPreviewsAsync", CALLER)()
     NotifyListeners()
     local resumeBridge = MSUF.Optional("MSUF_EllesmereEditMode_ResumePreview")

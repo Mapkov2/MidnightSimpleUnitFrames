@@ -144,6 +144,8 @@ local function CreateLaneStyleKeys()
 end
 
 local LANE_STYLE_KEYS = CreateLaneStyleKeys()
+--- Where the live frame draws a lane without a saved place (the Pet's until its first edit).
+local LANE_DEFAULTS = A3.LaneKeySchema.FallbackDefaults()
 
 local AURA_TEXT_ANCHOR_OK = {
     TOPLEFT = true, TOP = true, TOPRIGHT = true,
@@ -465,8 +467,8 @@ local function ReadGroupConfig(unit, kind)
     local layout = GetLayout(auras, unit, false)
     local ls = GetSharedLayout(auras, unit)
 
-    local x = layout and layout[spec.xKey] or 0
-    local y = layout and layout[spec.yKey] or 0
+    local x = layout and layout[spec.xKey] or LANE_DEFAULTS[spec.xKey]
+    local y = layout and layout[spec.yKey] or LANE_DEFAULTS[spec.yKey]
     local size = layout and layout[spec.sizeKey] or 26
     local iconZoom = layout and layout[spec.iconZoomKey] or 100
     local shapes = type(shared) == "table" and shared.appearanceIconShapes or nil
@@ -507,7 +509,8 @@ local function ReadGroupConfig(unit, kind)
         max = Clamp(maxN, 12, 0, 80),
         growth = growth,
         rowWrap = rowWrap,
-        show = not ls or ls[spec.showKey] ~= false,
+        -- The unit's own switch counts here too: a custom lane alone also brings the unit's preview up.
+        show = UnitEnabled(auras, unit) and (not ls or ls[spec.showKey] ~= false),
     }
 end
 

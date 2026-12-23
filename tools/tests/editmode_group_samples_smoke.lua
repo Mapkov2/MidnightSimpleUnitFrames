@@ -1,0 +1,292 @@
+-- The party and raid samples of Edit Mode show what the group frames will look like.
+-- Real load graph, Edit Mode opened over a solo player, settings applied the way the menu applies them.
+local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+local player = { health = 800 }
+local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor, { beforeBoot = function(harness)
+  MenuWorld.InstallNativeUnitInputs(harness.world)
+  local env = harness.env
+  env.MAX_BOSS_FRAMES = 5
+  env.GetCursorPosition = function() return 300, 400 end
+  env.UnitLevel = function() return 49 end
+  -- The player's health and raid marker, and who he has as his target.
+  env.UnitHealth, env.UnitHealthMax = function() return player.health end, function() return 1000 end
+  env.UnitHealthPercent = function(_, _, curve) return player.health / 1000 * (curve ~= nil and 100 or 1) end
+  env.GetRaidTargetIndex = function() return player.marker end
+  local guid, exists = env.UnitGUID, env.UnitExists
+  env.UnitGUID = function(unit) if unit == "target" then unit = player.target end return unit and guid(unit) end
+  env.UnitExists = function(unit) if unit == "target" then return player.target ~= nil end return exists(unit) end
+  env.UnitIsConnected = env.UnitExists
+  env.UnitIsUnit = function(a, b) return env.UnitGUID(a) ~= nil and env.UnitGUID(a) == env.UnitGUID(b) end
+  -- WoW Forever's missing-buff reminders read the members' auras; nobody carries one here.
+  if flavor == "Forever" then
+    env.C_UnitAuras.GetUnitAuras = function() return {} end
+    env.C_UnitAuras.GetUnitAuraBySpellID = function() return nil end
+    env.UnitIsVisible = function() return true end
+  end
+  -- The edit boxes of the frame popups.
+  local Methods = harness.widgets.Methods
+  for _, name in ipairs({ "EnableKeyboard", "SetPropagateKeyboardInput", "SetNumeric", "SetTextInsets", "SetMaxLetters",
+    "SetCursorPosition", "HighlightText", "SetAutoFocus", "ClearFocus" }) do Methods[name] = function() end end
+  Methods.HasFocus = function() return false end
+  -- The client runs OnShow and OnHide: there the engine gives a frame its unit events and takes them away.
+  local function SetShown(self, shown)
+    local changed = self.shown ~= shown
+    self.shown = shown
+    local handler = changed and self.scripts and self.scripts[shown and "OnShow" or "OnHide"]
+    if handler then harness.RunInsecure(handler, self) end
+  end
+  function Methods:Show() SetShown(self, true) end
+  function Methods:Hide() SetShown(self, false) end
+  function Methods:SetShown(shown) SetShown(self, shown == true) end
+end })
+local GF, core, db = h.GF, h.core, h.env.MSUF_DB
+local Apply = core.ApplyService
+
+local failures = {}
+local function Check(ok, message) if not ok then failures[#failures + 1] = message end end
+local function Settle() h:RunDeferred(5000) end
+local function EditMode(on)
+  assert(core.PublicGlobals.MSUF_SetMSUFEditModeDirect(on, "player") ~= false, "Edit Mode did not switch")
+  Settle()
+end
+-- How many samples of a kind show something, and how many samples there are.
+local function Count(kind, shows)
+  local frames, count = GF._previewFrames[kind], 0
+  for i = 1, #frames do if shows(frames[i]) then count = count + 1 end end
+  return count, #frames
+end
+
+GF.EnsureDB()
+GF.GetConf("party").enabled, GF.GetConf("raid").enabled = true, true
+GF.RefreshHeaderLayout()
+Settle()
+EditMode(true)
+assert(#GF._previewFrames.party == 5 and #GF._previewFrames.raid == 40, "Edit Mode does not show 5 party and 40 raid samples")
+
+-- The frame outline and the font refresh the compiled settings of the group in place.
+local function OutlineSize(frame) return (select(5, frame.MSUFBorderEdges.top:GetPoint(1))) end
+local function Monochrome(frame) return select(3, frame.nameText:GetFont()):find("MONOCHROME", 1, true) ~= nil end
+db.bars.barOutlineThickness = 6
+Apply.RequestBarOutline("test", "shared")
+Settle()
+for _, kind in ipairs({ "party", "raid" }) do
+  local count, all = Count(kind, function(frame) return OutlineSize(frame) == 6 end)
+  Check(count == all, ("Bar outline thickness 6 shows on %d of %d %s samples in Edit Mode"):format(count, all, kind))
+end
+db.general.fontMonochrome = true
+Apply.RequestFonts("test", "shared")
+Settle()
+for _, kind in ipairs({ "party", "raid" }) do
+  local count, all = Count(kind, Monochrome)
+  Check(count == all, ("The monochrome font shows on %d of %d %s samples in Edit Mode"):format(count, all, kind))
+end
+
+-- The samples are made-up members: what happens to the player behind them leaves them as they are.
+do
+  local function Member(frame)
+    local text = frame.hpTextCenter and frame.hpTextCenter:GetText() or "none"
+    local marker = frame.raidIcon:IsShown() and table.concat({ frame.raidIcon:GetTexCoord() }, ",") or "none"
+    return ("health %d %%, text %s, marker %s, %s"):format(frame.hpBar:GetValue() / select(2, frame.hpBar:GetMinMaxValues()) * 100 + 0.5,
+      text, marker, frame._msufGFTargetVisualShown and "marked as the target" or "not the target")
+  end
+  local function Members()
+    local members = {}
+    for _, kind in ipairs({ "party", "raid" }) do
+      for i, frame in ipairs(GF._previewFrames[kind]) do members[#members + 1] = kind .. " sample " .. i .. ": " .. Member(frame) end
+    end
+    return members
+  end
+  local before = Members()
+  local function After(what, event, ...)
+    if event then h:Event(event, ...) end
+    Settle()
+    local changed, first = 0
+    for i, member in ipairs(Members()) do
+      if member ~= before[i] then changed, first = changed + 1, first or (before[i] .. " -> " .. member) end
+    end
+    Check(changed == 0, ("%s changes %d of %d samples, %s"):format(what, changed, #before, tostring(first)))
+  end
+  player.health = 850
+  After("The player regenerates: this", "UNIT_HEALTH", "player")
+  player.health = 900
+  After("A member of the group comes online: this", "PARTY_MEMBER_ENABLE", "party1")
+  player.marker = 8
+  After("The player gets a raid marker: this", "RAID_TARGET_UPDATE")
+  player.target = "player"
+  After("The player targets himself: this", "PLAYER_TARGET_CHANGED")
+  GF.GetConf("party").targetIndicatorSize = 3
+  GF.GetConf("raid").targetIndicatorSize = 3
+  GF.RefreshAll()
+  After("The target highlight gets another size while the player is his own target: this")
+  player.health, player.marker, player.target = 800, nil, nil
+  h:Event("PLAYER_TARGET_CHANGED")
+end
+
+-- What sits on the raid samples has the size it gets in a raid of that many players: the samples show 40 players to a player alone.
+do
+  local raid = GF.GetConf("raid")
+  -- "Preview size" in the raid popup.
+  local function PreviewSize(count)
+    core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
+    for _, frame in ipairs(h.widgets.frames) do
+      if frame.frameName == "MSUF_EM2_GFPopup_raid" then
+        frame.previewSlider:SetValue(count)
+        frame.previewSlider:GetScript("OnValueChanged")(frame.previewSlider, count)
+      end
+    end
+    Settle()
+    assert(#GF._previewFrames.raid == count, "Preview size does not show " .. count .. " raid samples")
+  end
+  -- The icons a frame draws are the containers of its live auras or the painted stand-ins of its sample.
+  local function DebuffSize(frame)
+    for _, icon in ipairs(frame._msufGFFrameAuraPreviews or {}) do
+      if icon:IsShown() and icon._sceneAuraKind == "debuff" then return icon:GetWidth() end
+    end
+    return core.MSUF_Auras3.ResolveAuraPreviewConfig(frame, frame.MSUFUnitKey).lanes.debuff.size
+  end
+  local PARTS = {
+    { "the power bar", function(frame) return frame.powerBar:GetHeight() end },
+    { "the raid marker", function(frame) return frame.raidIcon:GetWidth() end },
+    { "the debuff icon", DebuffSize },
+    { "the outline", OutlineSize },
+  }
+  local function Sizes(frame)
+    local sizes = {}
+    for i, part in ipairs(PARTS) do sizes[i] = part[2](frame) end
+    return sizes
+  end
+  local function CheckSamples(label, live)
+    for i, part in ipairs(PARTS) do
+      local shown = GF._previewFrames.raid[1]
+      local count, all = Count("raid", function(frame) return part[2](frame) == live[i] end)
+      Check(count == all, ("%s: %s has the size of the real raid (%s) on %d of %d samples, the first shows %s"):format(
+        label, part[1], live[i], count, all, part[2](shown)))
+    end
+  end
+  local function RaidSizes(count)
+    EditMode(false)
+    h:SetRaid(count)
+    GF.RefreshAll()
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+    local sizes = Sizes(assert(GF.FrameForUnit("raid2"), "the raid has no frame for raid2"))
+    h:SetRoster({ "player" })
+    GF.RefreshAll()
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+    EditMode(true)
+    return sizes
+  end
+  raid.width, raid.height, raid.maxColumns = 100, 40, 8
+  raid.powerBarEnabled, raid.powerHeight, raid.raidMarker = true, 10, true
+  raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager = true, true, true
+  raid.scaleAt10, raid.scaleOver25 = 100, 70
+  for _, mode in ipairs({
+    { "Scale mode By group size", { frameScaleMode = "auto", autoScaleIndicatorsOnResize = true, autoScaleAurasOnResize = true } },
+    -- The frames keep their size and only their contents follow the group.
+    { "Scale mode By group size with one size for every group", { frameScaleMode = "auto", layoutTiersEnabled = true,
+      tier10Width = 100, tier10Height = 40, tier40Width = 100, tier40Height = 40 } },
+    { "Scale Icons for Large Groups", { dynamicScale = true } },
+  }) do
+    local label, settings = mode[1], mode[2]
+    raid.auras.dynamicScale, settings.dynamicScale = settings.dynamicScale == true, nil
+    for _, key in ipairs({ "frameScaleMode", "autoScaleIndicatorsOnResize", "autoScaleAurasOnResize", "layoutTiersEnabled" }) do
+      raid[key] = settings[key]
+    end
+    for key, value in pairs(settings) do raid[key] = value end
+    GF.RefreshAll()
+    local ten, forty = RaidSizes(10), RaidSizes(40)
+    assert(ten[1] ~= forty[1] or ten[3] ~= forty[3], label .. ": raids of 10 and 40 look the same here")
+    CheckSamples(label .. ", 40 players", forty)
+    PreviewSize(10)
+    CheckSamples(label .. ", Preview size 10", ten)
+    PreviewSize(40)
+    CheckSamples(label .. ", Preview size back at 40", forty)
+    db.bars.barOutlineThickness = db.bars.barOutlineThickness == 6 and 3 or 6
+    Apply.RequestBarOutline("test", "shared")
+    Settle()
+    forty[4] = db.bars.barOutlineThickness
+    CheckSamples(label .. ", outline changed", forty)
+    -- The menu's aura sliders repaint the icons of the samples alone while they are dragged.
+    core.PublicGlobals.MSUF_GF_RefreshPreviewAuras("raid")
+    CheckSamples(label .. ", aura settings changed", forty)
+  end
+end
+
+-- WoW Forever: the missing-buff reminders stand on the samples of the groups they are switched on for, and only there.
+if flavor == "Forever" then
+  assert(GF.RefreshBuffCoverage, "the missing-buff reminders did not load")
+  local party, raid = GF.GetConf("party"), GF.GetConf("raid")
+  local function Reminders(frame)
+    local holder = frame._msufBuffCoverage
+    return holder ~= nil and holder:IsShown() and holder.icons[1]:IsShown()
+  end
+  local function CheckReminders(when, raidOn)
+    local count, all = Count("party", Reminders)
+    Check(count == all, ("%s: missing-buff reminders on %d of %d party samples"):format(when, count, all))
+    count, all = Count("raid", Reminders)
+    Check(count == (raidOn and all or 0), ("%s: missing-buff reminders, %s for raids, on %d of %d raid samples"):format(
+      when, raidOn and "on" or "off", count, all))
+  end
+  local function Reopen(partyOn, raidOn)
+    EditMode(false)
+    party.buffCoverageEnabled, raid.buffCoverageEnabled = partyOn, raidOn
+    GF.RefreshAll()
+    Settle()
+    EditMode(true)
+  end
+  Reopen(true, false)
+  CheckReminders("Edit Mode opened", false)
+  party.nameFontSize = 17
+  GF.RefreshAll()
+  Settle()
+  CheckReminders("Name size changed", false)
+  Reopen(true, false)
+  CheckReminders("Edit Mode opened again", false)
+  Reopen(true, true)
+  CheckReminders("Reminders switched on for raids", true)
+  Reopen(false, false)
+end
+
+-- Group Frames switched off (Modules page): a player in a party gets no group block to drag, whether Edit Mode is open or opens later.
+-- The switch holds for the whole session, so this block stays the last one.
+do
+  local EM2 = core.PublicGlobals.MSUF_EM2
+  local party = GF.GetConf("party")
+  party.petsEnabled = true
+  EditMode(false)
+  h:SetRoster({ "player", "party1", "party2" })
+  h:Event("GROUP_ROSTER_UPDATE")
+  Settle()
+  EditMode(true)
+  local function Blocks()
+    local shown = {}
+    for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
+      local config, mover = EM2.Registry.Get(key), EM2.Movers.Get(key)
+      if config and (config.isEnabled() or mover and mover:IsShown() or config.peekFrame() and config.peekFrame():IsShown()) then
+        shown[#shown + 1] = key
+      end
+    end
+    for key, config in pairs(EM2.Registry.All()) do
+      local mover = EM2.Movers.Get(key)
+      if key:find("msuf_group_extras", 1, true) and (config.isEnabled() or mover and mover:IsShown()) then shown[#shown + 1] = key end
+    end
+    table.sort(shown)
+    return table.concat(shown, ", ")
+  end
+  assert(Blocks():find("gf_party", 1, true), "a player in a party has no party block in Edit Mode")
+  assert(core.Lifecycle.SetSystemWantedOff("groupframes", true), "the Modules switch was refused")
+  Settle()
+  Check(Blocks() == "", "Group Frames switched off while Edit Mode is open, still offered there: " .. Blocks())
+  local previews = #(GF._previewFrames.raid or {})
+  Check(previews == 0, previews .. " raid samples stay on screen with Group Frames off")
+  EditMode(false)
+  EditMode(true)
+  Check(Blocks() == "", "Edit Mode opened with Group Frames off, offered there: " .. Blocks())
+end
+
+assert(#h.eventErrors == 0, h.eventErrors[1])
+assert(#failures == 0, flavor .. ":\n  " .. table.concat(failures, "\n  "))
+print("editmode_group_samples_smoke: ok (" .. flavor .. ")")

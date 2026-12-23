@@ -210,16 +210,27 @@ local function PresetSystems(info)
         and manager:GetCopyOfPresetLayouts() or nil
     local preset = type(copies) == "table" and copies[index] or nil
     if type(preset) == "table" and type(preset.systems) == "table" then
-        return CopyTable(preset.systems, 0), preset.interfaceStyle
+        return preset.systems, preset.interfaceStyle
     end
     local em = EditModeManagerFrame
     local combined = type(em) == "table" and type(em.layoutInfo) == "table"
         and type(em.layoutInfo.layouts) == "table" and em.layoutInfo.layouts or nil
     local activePreset = combined and combined[index] or nil
     if type(activePreset) == "table" and type(activePreset.systems) == "table" then
-        return CopyTable(activePreset.systems, 0), activePreset.interfaceStyle
+        return activePreset.systems, activePreset.interfaceStyle
     end
     return nil
+end
+
+--- The saved layout of that name, and whether it was made for the UI of that
+--- style. Layouts without a style are keyboard ones (0).
+local function NamedLayout(layouts, name, interfaceStyle)
+    for i = 1, #layouts do
+        local layout = layouts[i]
+        if type(layout) == "table" and layout.layoutName == name then
+            return i, (layout.interfaceStyle or 0) == (interfaceStyle or 0)
+        end
+    end
 end
 
 --- Preset escape hatch: reactivate an existing layout with the wanted name,
@@ -246,20 +257,25 @@ local function EnsureEditableLayout(name)
     if type(info) ~= "table" or type(info.layouts) ~= "table" then return false, "no_layout_list" end
     if type(api.SetActiveLayout) ~= "function" then return false, "no_setactivelayout" end
     local presets = PresetCount()
-    for i = 1, #info.layouts do
-        local layout = info.layouts[i]
-        if type(layout) == "table" and layout.layoutName == name then
-            NoteOwnLayoutWrite()
-            api.SetActiveLayout(presets + i)
-            info.activeLayout = presets + i
-            cachedLayoutInfo = info
-            API._CaptureLateState(OWNER)
-            API.RefreshOwner(OWNER)
-            return true, "activated_existing"
-        end
+    local systems, interfaceStyle = PresetSystems(info)
+    local index, sameStyle = NamedLayout(info.layouts, name, interfaceStyle)
+    --- Blizzard refuses a name twice, so the other UI's layout keeps it and this one gets a number.
+    local base, number = name, 1
+    while index and not sameStyle do
+        number = number + 1
+        name = base .. " " .. number
+        index, sameStyle = NamedLayout(info.layouts, name, interfaceStyle)
+    end
+    if index then
+        NoteOwnLayoutWrite()
+        api.SetActiveLayout(presets + index)
+        info.activeLayout = presets + index
+        cachedLayoutInfo = info
+        API._CaptureLateState(OWNER)
+        API.RefreshOwner(OWNER)
+        return true, "activated_existing"
     end
     if not api.IsValidLayoutName(name) then return false, "invalid_name" end
-    local systems, interfaceStyle = PresetSystems(info)
     if not systems then return false, "no_preset_source" end
     local enumTypes = Enum.EditModeLayoutType or {}
     local counts = {}
@@ -276,7 +292,7 @@ local function EnsureEditableLayout(name)
         if (counts[layoutType] or 0) >= maxPerType then return false, "layout_cap" end
     end
     info.layouts[#info.layouts + 1] = {
-        layoutName = name, layoutType = layoutType, systems = systems,
+        layoutName = name, layoutType = layoutType, systems = CopyTable(systems, 0),
         interfaceStyle = interfaceStyle,
     }
     --- Save: the user's create-layout click, out of combat; a preset copy.

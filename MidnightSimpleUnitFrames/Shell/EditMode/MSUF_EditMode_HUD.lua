@@ -110,13 +110,19 @@ local function ApplyDockLayout(skipControls)
     row2Frame:ClearAllPoints()
     DockUI.inspectorSelection:ClearAllPoints()
     hintFS:ClearAllPoints()
+    DockUI.historyContainer:SetScale(1)
     if DockUI.primaryContainer.SetScale then DockUI.primaryContainer:SetScale(1) end
     if vertical then
         DockUI.inspectorCompact = true
-        local historyHeight = LayoutClusterColumn(DockUI.historyContainer, DockUI.row2 or {})
-        local primaryHeight = LayoutClusterColumn(DockUI.primaryContainer, DockUI.row1 or {})
-        local totalHeight = min(screenH - 32, 38 + 34 + 28 + historyHeight + primaryHeight + 78)
-        hudFrame:SetSize(DOCK_VERTICAL_W, max(418, totalHeight))
+        local columnHeight = LayoutClusterColumn(DockUI.historyContainer, DockUI.row2 or {})
+            + LayoutClusterColumn(DockUI.primaryContainer, DockUI.row1 or {})
+        local headAndExit = 38 + 34 + 28 + 78
+        local dockHeight = max(418, min(screenH - 32, headAndExit + columnHeight))
+        hudFrame:SetSize(DOCK_VERTICAL_W, dockHeight)
+        -- On a low screen the tools shrink into what the frame picker, Discard and Done leave free.
+        local columnScale = min(1, (dockHeight - headAndExit) / columnHeight)
+        DockUI.historyContainer:SetScale(columnScale)
+        DockUI.primaryContainer:SetScale(columnScale)
         DockUI.AnchorDock(dock, edge)
 
         DockUI.grip:SetSize(58, 16)
@@ -808,13 +814,6 @@ local function EnsureHUD()
     BuildHistoryRow()
     ApplyButtonRole(DockUI.positionBtn, "primary")
     AttachDockHovers()
-    DockUI.layoutEvents = DockUI.PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_HUD_LayoutEvents"))
-    DockUI.layoutEvents:SetScript("OnEvent", function()
-        if hudFrame and hudFrame:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
-            ApplyDockLayout()
-            DockUI.ScheduleLayoutSettle()
-        end
-    end)
     DockUI.AttachToolbar(hudFrame, row2Frame, ApplyDockLayout)
     if hudFrame.EnableKeyboard and hudFrame.SetScript then
         hudFrame:EnableKeyboard(true)
@@ -866,6 +865,17 @@ local function EnsureHUD()
 end
 
 local function SetLayoutEventsEnabled(enabled)
+    if enabled and not DockUI.layoutEvents then
+        DockUI.layoutEvents = DockUI.PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_HUD_LayoutEvents"))
+        DockUI.layoutEvents:SetScript("OnEvent", function()
+            -- The frames take their new places in their own handlers of the same event.
+            EM2.Ticker.RequestIdleSync()
+            if hudFrame and hudFrame:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+                ApplyDockLayout()
+                DockUI.ScheduleLayoutSettle()
+            end
+        end)
+    end
     local frame = DockUI.layoutEvents
     if not frame or frame._msufEnabled == (enabled == true) then return end
     frame._msufEnabled = enabled == true
@@ -1089,6 +1099,7 @@ end
 function HUD.Show()
     if DockUI.menuPaused then return true end
     if InCombatLockdown and InCombatLockdown() then return false end
+    SetLayoutEventsEnabled(true)
     local menuFrame = MSUF.MSUF2 and MSUF.MSUF2.frame
     if menuFrame and menuFrame:IsShown() then
         DockUI.menuPaused = true
@@ -1111,7 +1122,6 @@ function HUD.Show()
     DockUI.ScheduleLayoutSettle()
     selectionLastText = nil
     HUD.RefreshControls(true)
-    SetLayoutEventsEnabled(true)
     SetDockExpanded(true)
     if entering then DockUI.ArmDockIntro() end
     if EnsureDockState().autoHide then ScheduleDockAutoHide() end

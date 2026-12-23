@@ -625,6 +625,7 @@ local function FlushDirty()
     idleMoverDirty, idleHUDDirty = false, false
     if syncMovers then
         if EM2.Movers and EM2.Movers.SyncAll and (not EM2.Movers.IsShown or EM2.Movers.IsShown()) then EM2.Movers.SyncAll() end
+        EM2.Popups.Sync()
     end
     if syncHUD then
         if EM2.HUD and EM2.HUD.RefreshControls and (not EM2.HUD.IsShown or EM2.HUD.IsShown()) then EM2.HUD.RefreshControls() end

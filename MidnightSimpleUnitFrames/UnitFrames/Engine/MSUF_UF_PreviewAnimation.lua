@@ -343,19 +343,9 @@ local function SetRegionShown(region, shown, alpha)
   end
 end
 
-local function StoreRegionState(region)
-  if not region then return nil end
-  local state = { region = region }
-  if region.GetAlpha then state.alpha = region:GetAlpha() end
-  if region.IsShown then state.shown = region:IsShown() end
-  return state
-end
-
-local function RestoreRegionState(state)
-  local region = state and state.region
-  if not region then return end
-  if region.SetAlpha and state.alpha ~= nil then region:SetAlpha(state.alpha) end
-  if state.shown ~= nil then SetRegionShown(region, state.shown == true) end
+-- The status element keeps deciding while Motion paints: its last answer counts, not the icon Motion found at its start.
+local function RestoreStatusIcon(icon)
+  if icon then SetRegionShown(icon, icon._msufShown, icon._msufStatusAlpha) end
 end
 
 -- Unit preview samples change values and visibility. The live bars own their opacity.
@@ -534,7 +524,7 @@ local function RefreshUnitFrameRuntimeAfterPreview(frame)
   end
 end
 
--- The status element owns the art: its texture cache does not see a write made here.
+-- The status element owns the art, and its caches do not see a write made here: an icon switched off meanwhile is hidden here too.
 local function ApplyStatus(frame, state)
   local pulse = 0.55 + (tonumber(state and state.pulse) or 0) * 0.45
   local status = frame and frame.MSUFSpec and frame.MSUFSpec.status
@@ -634,9 +624,6 @@ local function StoreUnitFrameRestore(frame)
     nameStatusUnit = frame._msufNameStatusUnit,
     nameStatusHidden = frame._msufNameStatusHidden,
     previewNameText = frame._msufPreviewNameText,
-    combatIcon = StoreRegionState(frame.combatStateIndicatorIcon),
-    incomingResIcon = StoreRegionState(frame.incomingResIndicatorIcon or frame.resurrectIcon),
-    readyCheckIcon = StoreRegionState(frame.readyCheckIcon),
   }
   StoreTextRuntimeState(frame, restore)
   frame._msufPreviewAnimUnitRestore = restore
@@ -680,9 +667,9 @@ local function RestoreUnitFrame(frame, refreshRuntime)
   frame._msufNameStatusHidden = restore.nameStatusHidden
   RestoreFontStringState(restore.nameText)
   RestoreTextRuntimeState(restore)
-  RestoreRegionState(restore.combatIcon)
-  RestoreRegionState(restore.incomingResIcon)
-  RestoreRegionState(restore.readyCheckIcon)
+  RestoreStatusIcon(frame.combatStateIndicatorIcon)
+  RestoreStatusIcon(frame.incomingResIndicatorIcon or frame.resurrectIcon)
+  RestoreStatusIcon(frame.readyCheckIcon)
 
   frame._msufPreviewNameText = nil
   local power = MSUF.UF.Elements.Power
@@ -877,9 +864,9 @@ local function ApplyCastbarPreviewFrame(frame, index, kind, label)
     if frame.timeText.SetAlpha then frame.timeText:SetAlpha(showTime and 1 or 0) end
     SetTextIfChanged(frame.timeText, showTime and FormatCastbarPreviewTime(frame, kind, remaining, duration) or "")
   end
-  -- Spark creation, geometry, and visibility are owned by the cold castbar
+  -- Icon and spark visibility, creation and geometry are owned by the cold castbar
   -- style pass. Preview animation only advances the fill and must not override
-  -- the user's castbarShowSpark setting on every animation tick.
+  -- the user's icon and castbarShowSpark settings on every animation tick.
   if frame.latencyBar then
     Dep("MSUF_PlayerCastbar_UpdateLatencyZone")(frame, false, duration)
   end

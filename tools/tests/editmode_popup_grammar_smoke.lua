@@ -66,6 +66,20 @@ for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
             anchor = core.GF.GetAnchorPoint(place), attach = place.anchorToFrame }
     end
 end
+-- And the aura rows: the saved table of a row, with the names of its X, its Y and the corner they are measured from.
+local function AuraRow(unit, kind)
+    if kind == "custom4" then return db.auras3.customContainers.perUnit[unit].items[4].placed, "x", "y", "anchor" end
+    return db.auras3.perUnit[unit].layout, kind .. "GroupOffsetX", kind .. "GroupOffsetY", kind .. "Anchor"
+end
+local FRESH_ROWS = {}
+for _, unit in ipairs({ "player", "target", "focus", "boss1", "boss5", "arena1", "arena3" }) do
+    if core.Client.SupportsUnit(unit) then
+        for _, kind in ipairs({ "buff", "debuff", unit == "player" and "custom4" or nil }) do
+            local row, x, y, corner = AuraRow(unit, kind)
+            FRESH_ROWS[#FRESH_ROWS + 1] = { unit = unit, kind = kind, x = row[x], y = row[y], corner = row[corner] }
+        end
+    end
+end
 
 local function Settle() world.widgets:RunTimers() end
 local function Text(widget)
@@ -289,6 +303,32 @@ do
     CloseUnit()
     Check(buffs:IsShown() and not targetBuffs:IsShown(), "an aura preview hidden meanwhile came back with the others")
     auras.RefreshUnit("target")
+
+    -- Edit Mode offers the aura groups the live frame draws. Older profiles have the Buffs and Debuffs of a frame off as a whole:
+    -- its Defensive Buffs or a custom container must not bring them along.
+    for unit, case in pairs({ player = { flag = "showPlayer", kind = "custom4" }, focus = { flag = "showFocus", kind = "custom1" } }) do
+        if core.Client.SupportsUnit(unit) then
+            local Model, saved = core.MSUF_Auras3.MenuModel, db.auras3[case.flag]
+            local container = Model.CustomContainer(unit, tonumber(case.kind:match("%d")), true)
+            -- A portrait icon has no independent mover. Exercise the free-standing lane.
+            local enabled, portrait = container.enabled, container.portraitIcon
+            container.enabled, container.portraitIcon = true, false
+            for _, on in ipairs({ false, true }) do
+                db.auras3[case.flag] = on
+                core.MSUF_Auras3.BumpRuntimeConfig()
+                auras.RefreshUnit(unit)
+                local shown = {}
+                for kind, group in pairs(groups[unit]) do if group:IsShown() then shown[#shown + 1] = kind end end
+                table.sort(shown)
+                shown = table.concat(shown, " ")
+                Check(shown == (on and "buff " .. case.kind .. " debuff" or case.kind), ("%s with its Buffs and Debuffs %s: Edit Mode shows %s")
+                    :format(unit, on and "on" or "off", shown))
+            end
+            db.auras3[case.flag], container.enabled, container.portraitIcon = saved, enabled, portrait
+            core.MSUF_Auras3.BumpRuntimeConfig()
+            auras.RefreshUnit(unit)
+        end
+    end
 
     -- Boss 2-5 share the mover of Boss 1: the view leaves the whole stack uncovered.
     local bossCfg, boss = EM2.Registry.Get("boss"), EM2.Movers.Get("boss")
@@ -673,6 +713,39 @@ do
     end
 end
 
+-- An aura row goes back to its place in a fresh profile, Boss 5 and Arena 3 with the popup of the first. A row on the corner older
+-- profiles have it on keeps the default that belongs to that corner.
+local OLD_CORNER = { buff = { "BOTTOMRIGHT", 0, 36 }, debuff = { "TOPLEFT", 0, 6 } }
+local function CheckRowReset(rows, corner, when)
+    for _, fresh in ipairs(rows) do
+        local row, x, y, anchor = AuraRow(fresh.unit, fresh.kind)
+        row[x], row[y], row[anchor] = 37, 41, corner or fresh.corner
+    end
+    for _, fresh in ipairs(rows) do
+        if not fresh.unit:match("[35]$") then
+            core.ExportPublic("MSUF_EM2_ActiveAuraGroup", fresh.kind)
+            assert(EM2.AuraPopup.Open(fresh.unit))
+            Click(Named("MSUF_EM2_AuraPopup")._resetPosBtn)
+            EM2.Popups.CloseAll()
+        end
+    end
+    for _, fresh in ipairs(rows) do
+        local row, x, y, anchor = AuraRow(fresh.unit, fresh.kind)
+        local wantX, wantY = fresh.x, fresh.y
+        if corner then wantX, wantY = OLD_CORNER[fresh.kind][2], OLD_CORNER[fresh.kind][3] end
+        Check(row[x] == wantX and row[y] == wantY and row[anchor] == (corner or fresh.corner), ("%s %s on %s: Reset position stored %s, %s "
+            .. "at %s, %s has %s, %s"):format(fresh.unit, fresh.kind, corner or fresh.corner, row[x], row[y], row[anchor], when, wantX, wantY))
+    end
+end
+CheckRowReset(FRESH_ROWS, nil, "a fresh profile")
+for kind, old in pairs(OLD_CORNER) do
+    local rows = {}
+    for _, fresh in ipairs(FRESH_ROWS) do if fresh.kind == kind then rows[#rows + 1] = fresh end end
+    CheckRowReset(rows, old[1], "that corner")
+end
+CheckRowReset(FRESH_ROWS, nil, "a fresh profile")
+core.ExportPublic("MSUF_EM2_ActiveAuraGroup", nil)
+
 -- The group footer and the toolbar's Reset store the same value: a fresh profile's position.
 for _, fresh in ipairs(FRESH_GROUP) do
     local kind = fresh.kind
@@ -758,6 +831,30 @@ for _, case in ipairs({
     conf[widthKey], conf[heightKey] = 120, 30
     EM2.Popups.Open(key)
     CheckClicks(120, 30, "after a new size from the menu")
+    -- One size is half typed when a click with Shift, which leaves the cursor in its box, steps the other one: the lock counts.
+    -- The clicks above ended at 140x35.
+    local function StepWhileTyping(typed, extra, button, wide, high, when)
+        typed.HasFocus = function() return true end
+        typed.ClearFocus = function()
+            typed.HasFocus, typed.ClearFocus = nil, nil
+            typed:GetScript("OnEditFocusLost")(typed)
+        end
+        local set, writes = typed.SetText, 0
+        if extra then typed:SetText(tostring(tonumber(typed:GetText()) + extra)) end
+        typed.SetText = function(...) writes = writes + 1 return set(...) end
+        Click(button)
+        typed.SetText = nil
+        typed:GetScript("OnEnterPressed")(typed)
+        Settle()
+        Check(conf[widthKey] == wide and conf[heightKey] == high, ("%s: with Lock ratio on, %s made %sx%s, not %dx%d"):format(
+            key, when, tostring(conf[widthKey]), tostring(conf[heightKey]), wide, high))
+        return writes
+    end
+    StepWhileTyping(popup.hBox, 10, popup.wBox._msufPlus, 141, 35, "a half-typed height")
+    -- Writing the same number again would drop its selection: the next digits would join it instead of replacing it.
+    Check(StepWhileTyping(popup.hBox, nil, popup.wBox._msufMinus, 140, 35, "a step to the same height") == 0,
+        key .. ": a step rewrites the height it leaves as it is")
+    StepWhileTyping(popup.wBox, 40, popup.hBox._msufPlus, 144, 36, "a half-typed width")
     Click(popup.ratioBtn)
     EM2.Popups.CloseAll()
 end

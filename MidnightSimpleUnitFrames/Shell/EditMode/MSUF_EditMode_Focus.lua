@@ -456,6 +456,8 @@ function Focus.SetPopupFocus(key)
     return SyncVeil()
 end
 
+function Focus.GetPopupKey() return state.popupKey end
+
 function Focus.ClearPopupFocus()
     state.popupKey = nil
 end

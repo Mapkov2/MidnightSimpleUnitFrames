@@ -100,9 +100,10 @@ local function GetConf(kind)
   return gf.GetConf(kind)
 end
 
+--- Group Frames off this session: no group block exists that Edit Mode could place.
 local function KindEnabled(kind)
   local conf = GetConf(kind)
-  return conf and conf.enabled == true
+  return conf and conf.enabled == true and not MSUF.Lifecycle.SystemOff("groupframes")
 end
 
 --- Hard dependencies on exports of files that load before this one (Kernel Util,
@@ -306,7 +307,7 @@ end
 
 
 local function IsPreviewActive(kind)
-  if not (_em2Active and _previewShownByEM2 and ShouldShowPreviewKind(kind)) then
+  if not (_em2Active and _previewShownByEM2 and ShouldShowPreviewKind(kind)) or MSUF.Lifecycle.SystemOff("groupframes") then
     return false
   end
   if kind == "priority" then
@@ -502,7 +503,8 @@ local function SetFrameToBounds(frame, bounds)
   local h = max((bounds.t or 0) - (bounds.b or 0), 1)
   frame:SetSize(w, h)
   frame:ClearAllPoints()
-  frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", floor((bounds.l or 0) + 0.5), floor(((bounds.t or 0) - UIParent:GetHeight()) + 0.5))
+  -- Not rounded: a drag saves the way from this frame to the group's anchor, and every arrow key press starts a new one.
+  frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", bounds.l or 0, (bounds.t or 0) - UIParent:GetHeight())
   return true
 end
 
@@ -620,7 +622,7 @@ local function SyncContainer(kind)
   else
     if gf then
       gf.EnsureStableGridPosition(kind, positionCount, conf)
-      local layout = kind == "raid" and not UsesRuntimeAnchor(kind) and gf._previewLayoutFrame.raid
+      local layout = not UsesRuntimeAnchor(kind) and gf._previewLayoutFrame[kind]
       if layout then
         totalW, totalH = layout:GetWidth(), layout:GetHeight()
       else
@@ -973,6 +975,13 @@ local function HideGroupPreviewsAndMovers(gf, hidePopups)
   end
 end
 
+-- Group Frames turned off while Edit Mode is open: its group blocks leave with the frames.
+MSUF.Lifecycle.OnSystemStop("groupframes", function()
+  if not _em2Active then return end
+  HideGroupPreviewsAndMovers(GF(), true)
+  EM2.Movers.SyncAll()
+end)
+
 local function HidePreviewOnly()
   local gf = GF()
   _previewShownByEM2 = false
@@ -1163,8 +1172,7 @@ local function RegisterAdditionalMovers()
             return live and live.GetAdditionalEditPreviewFrame and live.GetAdditionalEditPreviewFrame(kind, prefix)
           end,
           isEnabled = function()
-            local conf = GetConf(kind)
-            return conf and conf.enabled == true and conf[prefix .. "Enabled"] == true
+            return KindEnabled(kind) and GetConf(kind)[prefix .. "Enabled"] == true
           end,
           getPosition = Capture, setPosition = Restore,
           extraControls = { Dimension("width", Translate("Width"), 20, 500), Dimension("height", Translate("Height"), 10, 200) },
@@ -1325,6 +1333,8 @@ end
 --- header anchors without replacing the runtime's public functions.
 local function OnGroupRuntimeMutation(operation)
   RefreshEditModePreviewAfterRuntimeChange()
+  -- Another group size can bring another size layout, and the popup writes its boxes into the one that is shown.
+  if operation == "headerLayout" then SyncGFPopups() end
   if operation == "rebuildAll" and _em2Active and C_Timer then
     C_Timer.After(0.06, RefreshEditModePreviewAfterRuntimeChange)
     C_Timer.After(0.25, RefreshEditModePreviewAfterRuntimeChange)
@@ -1480,8 +1490,14 @@ local function OffsetsFromOwnAnchor(kind, conf, x, y)
   end
   -- x and y belong to today's screen; bring the saved places there first, or the next refresh scales these two as well.
   if parent == UIParent then MSUF.UF.Config.AdaptScreenPosition(conf) end
-  local _, _, w, h = gf.GetGridMetrics(kind, GetPositionCount(kind), nil, nil, kind == "raid")
-  if block then w, h = block:GetWidth(), block:GetHeight() end
+  local layout = block or (not UsesRuntimeAnchor(kind) and gf._previewLayoutFrame[kind])
+  local w, h
+  if layout then
+    w, h = layout:GetWidth(), layout:GetHeight()
+  else
+    local _, _, width, height = gf.GetGridMetrics(kind, GetPositionCount(kind), nil, nil, true)
+    w, h = width, height
+  end
   -- Not FrameRectToUI: the group also hangs on a frame that is hidden just now.
   local ul, ur, ut, ub = MSUF.Geometry.EditRect(UIParent)
   local l, r, t, b = MSUF.Geometry.EditRect(parent)

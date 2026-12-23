@@ -117,7 +117,7 @@ function GF.ComputeFrameOverlay(kind, unitOrRole, metrics)
   else unit, role = unitOrRole, GF.GetUnitGroupRole(unitOrRole) end
   local powerHeight = 0
   if conf.powerBarEnabled ~= false then
-    powerHeight = GF.GetEffectivePowerHeight and GF.GetEffectivePowerHeight(kind, unit, role, conf) or Num(conf.powerHeight, 4)
+    powerHeight = GF.GetEffectivePowerHeight(kind, unit, role, conf, base._msufGFSampleCount)
   end
   local scope = scopes[base] or NewOverlayScope(base)
   local spec = metrics.spec

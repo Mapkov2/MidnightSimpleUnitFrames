@@ -151,6 +151,74 @@ Close(popup)
 assert(store[popupName] == kept, "keeping clear of the toolbar rewrote the saved place")
 store[popupName], env.MSUF_EM2_HUD, env.MSUF_EM2_HUD_Row2 = before, nil, nil
 
+-- Docked to a side the toolbar is one column of buttons as tall as the screen allows. At UI scale 1 (768 units) and
+-- 1.15 (668) every button still has its own place on the screen; Done and Discard are not covered by a tool.
+do
+    local AT = { TOP = 1, TOPLEFT = 1, TOPRIGHT = 1, BOTTOM = 0, BOTTOMLEFT = 0, BOTTOMRIGHT = 0 }
+    -- Lower edge, upper edge and scale in UIParent units, from the anchors, sizes and scales the toolbar really set.
+    local function Span(frame)
+        if frame == ui then return 0, ui.height, 1 end
+        local point, relative, relativePoint, _, y = frame:GetPoint(1)
+        local low, high = Span(relative or frame:GetParent())
+        local _, _, scale = Span(frame:GetParent())
+        scale = scale * frame:GetScale()
+        local height = frame:GetHeight() * scale
+        local bottom = low + (high - low) * (AT[relativePoint] or .5) + y * scale - height * (AT[point] or .5)
+        return bottom, bottom + height, scale
+    end
+    local function Buttons(frame, found)
+        for _, child in ipairs({ frame:GetChildren() }) do
+            if child:IsShown() and child ~= row2 then -- the selection row lies beside the column
+                if child:GetScript("OnClick") or child:GetScript("OnMouseUp") then
+                    local bottom, top = Span(child)
+                    found[#found + 1] = { bottom = bottom, top = top, text = child._label and child._label:GetText() or "?" }
+                end
+                Buttons(child, found)
+            end
+        end
+        return found
+    end
+    local function CheckColumn(label)
+        local column = Buttons(hud, {})
+        assert(#column >= 14, label .. ": only " .. #column .. " toolbar buttons found")
+        table.sort(column, function(a, b) return a.top > b.top end)
+        for i, button in ipairs(column) do
+            local below = column[i + 1]
+            assert(button.top <= ui.height and button.bottom >= 0, ("%s: the button %s is off the screen (%.0f to %.0f)")
+                :format(label, button.text, button.bottom, button.top))
+            assert(not below or below.top <= button.bottom + .01, below and ("%s: the button %s lies %.0f px over %s")
+                :format(label, below.text, below.top - button.bottom, button.text))
+        end
+    end
+    local width, height = ui.width, ui.height
+    local docks = em.HUDDock.EnsurePositionPopup()._dockButtons
+    for _, side in ipairs({ "LEFT", "RIGHT" }) do
+        for _, size in ipairs({ 1080, 768, 668 }) do
+            ui.width, ui.height = size * 16 / 9, size
+            docks.TOP:GetScript("OnClick")(docks.TOP, "LeftButton")
+            docks[side]:GetScript("OnClick")(docks[side], "LeftButton")
+            world.widgets:RunTimers()
+            CheckColumn(("%d units high, toolbar %s"):format(size, side))
+        end
+    end
+    ui.height = 1080
+    world:FireEvent("UI_SCALE_CHANGED")
+    world.widgets:RunTimers()
+    local _, _, scale = Span(em.HUDDock.positionBtn)
+    assert(scale == 1, "the side toolbar stays small although the screen has room for it")
+    ui.height = 668
+    world:FireEvent("UI_SCALE_CHANGED")
+    world.widgets:RunTimers()
+    CheckColumn("UI scale raised while the toolbar is docked at the side")
+    ui.width, ui.height = 1920, 1080
+    docks.TOP:GetScript("OnClick")(docks.TOP, "LeftButton")
+    world.widgets:RunTimers()
+    assert(em.HUDDock.historyContainer:GetScale() == 1, "Undo and Redo stay small after the toolbar went back to the top")
+    ui.width, ui.height = width, height
+    docks.TOP:GetScript("OnClick")(docks.TOP, "LeftButton")
+    world.widgets:RunTimers()
+end
+
 -- This fixture enters without PLAYER_LOGIN. Supply the registry's
 -- non-mutating lookup for the anonymous Priority frame editor.
 local strip = env.CreateFrame("Frame", nil, ui)
@@ -197,4 +265,60 @@ world.widgets:RunTimers()
 local _, _, _, px, py = popup:GetPoint()
 assert(px ~= store[popupName].left or py ~= store[popupName].top, "missed late layout")
 Close(popup)
+
+-- The toolbar stays where its handle was let go. It docks at an edge only when it was moved there, also on a screen
+-- that is barely larger than the bar: both ends of the bar are then close to the edges all the time.
+do
+    local dock, FRACTION = em.HUDDock, { TOP = { .5, 1 }, BOTTOM = { .5, 0 }, LEFT = { 0, .5 }, RIGHT = { 1, .5 }, CENTER = { .5, .5 } }
+    local function Place(axis, size, screen)
+        local point, _, _, x, y = hud:GetPoint(1)
+        return FRACTION[point][axis] * (screen - size) + (axis == 1 and x or y)
+    end
+    hud:SetScale(1)
+    hud.GetLeft = function(self) return Place(1, self.width, ui.width) end
+    hud.GetBottom = function(self) return Place(2, self.height, ui.height) end
+    hud.GetRight = function(self) return self:GetLeft() + self.width end
+    hud.GetTop = function(self) return self:GetBottom() + self.height end
+    hud.GetCenter = function(self) return self:GetLeft() + self.width / 2, self:GetBottom() + self.height / 2 end
+    local pointerX, pointerY, pressed
+    env.GetCursorPosition = function() return pointerX * ui:GetScale(), pointerY * ui:GetScale() end
+    env.IsMouseButtonDown = function() return pressed end
+    dock.EnsurePositionPopup()
+    -- toX and toY: how far the pointer goes, or the screen edge it goes to.
+    local function Drop(width, height, from, toX, toY)
+        ui.width, ui.height = width, height
+        local button = dock.positionPopup._dockButtons[from]
+        button:GetScript("OnClick")(button, "LeftButton")
+        world.widgets:RunTimers()
+        local left, top = hud:GetLeft(), hud:GetTop()
+        if from == "TOP" then pointerX, pointerY = left + 22, top - 34 else pointerX, pointerY = left + 41, top - 16 end
+        pressed = true
+        dock.grip:GetScript("OnDragStart")(dock.grip, "LeftButton")
+        pointerX = toX == "LEFT" and 0 or toX == "RIGHT" and width - 1 or pointerX + toX
+        pointerY = toY == "TOP" and height - 1 or toY == "BOTTOM" and 0 or pointerY + toY
+        Find("MSUF_EM2_TickerFrame"):GetScript("OnUpdate")(nil, .016)
+        pressed = false
+        local heldX, heldY = hud:GetCenter()
+        dock.grip:GetScript("OnDragStop")(dock.grip, "LeftButton")
+        world.widgets:RunTimers()
+        local x, y = hud:GetCenter()
+        return dock.EnsureDockState().dock, math.abs(x - heldX) < .01 and math.abs(y - heldY) < .01
+    end
+    -- 1365x768 is a 16:9 screen at UI scale 1. A hand does not move the mouse in a perfectly straight line.
+    for _, case in ipairs({
+        { 1365, 768, "TOP", 0, -350, "FREE" }, { 1365, 768, "TOP", 40, -350, "FREE" }, { 1365, 768, "TOP", -12, -350, "FREE" },
+        { 1365, 768, "TOP", 0, -670, "BOTTOM" }, { 1365, 768, "TOP", 3, 2, "TOP" },
+        { 1365, 768, "TOP", "LEFT", -350, "LEFT" }, { 1365, 768, "TOP", "RIGHT", -350, "RIGHT" },
+        { 1365, 768, "LEFT", 600, -10, "FREE" }, { 1365, 768, "LEFT", 600, "TOP", "TOP" }, { 1365, 768, "LEFT", 600, "BOTTOM", "BOTTOM" },
+        { 1920, 1080, "TOP", 0, -350, "FREE" }, { 1920, 1080, "TOP", 0, -980, "BOTTOM" },
+        { 1920, 1080, "TOP", -250, -350, "LEFT" }, { 1920, 1080, "TOP", 250, -350, "RIGHT" },
+    }) do
+        local width, height, from, toX, toY, expected = unpack(case)
+        local docked, stayed = Drop(width, height, from, toX, toY)
+        local where = ("UI %dx%d, toolbar taken from %s and moved by %s, %s"):format(width, height, from, toX, toY)
+        assert(docked == expected, ("%s: it ended at %s instead of %s"):format(where, docked, expected))
+        -- A side bar turns level when it is let go inside the screen, so its place has to change.
+        assert(docked ~= "FREE" or from == "LEFT" or stayed, where .. ": it left the place it was dropped at")
+    end
+end
 print("editmode_popup_placement_smoke " .. flavor .. ": pass")

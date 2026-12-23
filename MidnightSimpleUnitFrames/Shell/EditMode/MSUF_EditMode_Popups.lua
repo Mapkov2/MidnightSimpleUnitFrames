@@ -62,6 +62,15 @@ function Popups.CloseAll()
     if EM2.Focus and EM2.Focus.ClearPopupFocus then EM2.Focus.ClearPopupFocus() end
 end
 
+--- Repaints an open popup. A box writes its number back with the next step, so an old one would undo what the menu set.
+function Popups.Sync()
+    EM2.UnitPopup.Sync()
+    EM2.CastPopup.Sync()
+    EM2.AuraPopup.Sync(true)
+    EM2.ResourcePopup.Sync()
+    MSUF.Require("MSUF_EM2_SyncGFPopups", CALLER)()
+end
+
 function Popups.Open(key, anchorFrame)
     if type(key) ~= "string" or key == "" then return end
     local cfg = EM2.Registry and EM2.Registry.Get(key)

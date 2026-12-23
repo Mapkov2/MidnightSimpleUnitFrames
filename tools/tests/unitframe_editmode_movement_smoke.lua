@@ -725,7 +725,7 @@ do
 
         -- A drag selects the raid group like a mover drag does: the arrow keys
         -- and the toolbar's Reset leave the element selected before alone.
-        do
+        for _, popup in ipairs({ "castbar_player", "player" }) do
             local saved, right = {}, nil
             for k, v in pairs(raid) do saved[k] = v end
             for _, candidate in ipairs(world.widgets.frames) do
@@ -733,8 +733,8 @@ do
             end
             local playerX, playerY, castX = db.player.offsetX, db.player.offsetY, db.general.castbarPlayerOffsetX
             EM2.State.SetUnitKey("player")
-            EM2.Popups.Open("castbar_player")
-            Check(EM2.CastPopup.IsOpen(), "the castbar popup did not open")
+            EM2.Popups.Open(popup)
+            Check(EM2.Popups.IsAnyOpen(), "the popup did not open: " .. popup)
             cursorX, cursorY = Physical(sample)
             sample:GetScript("OnMouseDown")(sample, "LeftButton")
             cursorX, cursorY = cursorX + 40, cursorY + 16
@@ -755,7 +755,8 @@ do
             world.widgets:RunTimers()
             Check(raid.offsetX ~= draggedX + 1, "the toolbar's Reset missed the dragged raid group")
             Check(db.player.offsetX == playerX and db.player.offsetY == playerY and db.general.castbarPlayerOffsetX == castX,
-                "the arrow key or Reset changed the element selected before the raid drag")
+                "the arrow key or Reset changed the element whose popup was open before the raid drag: " .. popup)
+            EM2.Popups.CloseAll()
             for k in pairs(raid) do raid[k] = nil end
             for k, v in pairs(saved) do raid[k] = v end
             Public("MSUF_GF_EM2_ShowPreview")()
@@ -1339,6 +1340,35 @@ do
     popup.Sync()
     Check(popup.previewSlider:GetValue() == 40 and popup.previewSlider:GetAlpha() < 1, "live raid accepted a dummy count")
     CheckRaidSteps("live raid", live)
+    -- The position is saved again on every step of a drag, so a step that ends between two units must not shift the result.
+    do
+        local mover = EM2.Movers.Get("gf_raid")
+        raid.offsetX, raid.offsetY = 0, -220
+        for _, case in ipairs({ { 7, 13 }, { -25, -9 }, { 41, 5 } }) do
+            GF.RefreshGeometry("raid")
+            EM2.Movers.SyncAll()
+            local startX, startY, scale = raid.offsetX, raid.offsetY, ui:GetEffectiveScale()
+            local liveX, liveY = CenterUI(live)
+            mouseDown = true
+            cursorX, cursorY = Physical(mover)
+            mover:GetScript("OnMouseDown")(mover, "LeftButton")
+            for _ = 1, 2 do
+                cursorX, cursorY = cursorX + case[1] * scale / 2, cursorY + case[2] * scale / 2
+                for _ = 1, 3 do ticker:GetScript("OnUpdate")(ticker, .06) end
+            end
+            mouseDown = false
+            mover:GetScript("OnMouseUp")(mover, "LeftButton")
+            world.widgets:RunTimers()
+            local x, y = CenterUI(live)
+            Check(raid.offsetX - startX == case[1] and raid.offsetY - startY == case[2]
+                and math.abs(x - liveX - case[1]) < 0.001 and math.abs(y - liveY - case[2]) < 0.001,
+                ("live raid: the mouse moved by %d/%d, the saved position by %g/%g and the frames by %g/%g"):format(case[1], case[2],
+                    raid.offsetX - startX, raid.offsetY - startY, x - liveX, y - liveY))
+        end
+        raid.offsetX, raid.offsetY = -53, 0
+        GF.RefreshGeometry("raid")
+        EM2.Undo.Clear()
+    end
     CheckReset("live raid", "raid", live, "tier40")
     -- The screen clamp of a live group anchor measures a scaled parent in UIParent units.
     do
@@ -1709,6 +1739,9 @@ do
     auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
     SetScale(0.8, 1)
     ResetUnit(1, "CENTER", -326, -180)
+    -- Edit Mode shows no Buffs for a unit whose auras are off, and the Player of a new profile has them off.
+    local aurasOn, playerOn = profile.enabled, profile.showPlayer
+    profile.enabled, profile.showPlayer = true, true
     auras.EditMode.groups.player = nil
     auras.EditMode.RefreshUnit("player")
     local group = auras.EditMode.groups.player.buff
@@ -1733,6 +1766,7 @@ do
     holder, state.y = ui, 120
     PlaceTarget(state.x, state.y)
     env.EssentialCooldownViewer = false
+    profile.enabled, profile.showPlayer = aurasOn, playerOn
 end
 
 -- Shift-click group: a drag of any member moves every member by its delta as one
@@ -1906,6 +1940,42 @@ do
     player:SetScale(1)
     targetFrame:SetScale(1)
     EM2.Movers.SyncAll()
+
+    -- A raid block takes the same steps, also when its odd size puts its edges on half a pixel.
+    do
+        local raid, saved, wasInRaid = core.GF.GetConf("raid"), {}, inRaid
+        for _, key in ipairs({ "enabled", "width", "height", "spacing", "offsetX", "offsetY" }) do saved[key] = raid[key] end
+        raid.enabled, raid.width, raid.height, raid.spacing, raid.offsetX, raid.offsetY = true, 80, 33, 5, 0, 120
+        inRaid = false
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+        local block = assert(EM2.Registry.Get("gf_raid").getFrame()._msufGFLogicalAnchor, "group: no raid samples")
+        assert(block:GetLeft() % 1 == 0.5 and block:GetTop() % 1 == 0.5, "group: the raid block does not stand on half a pixel")
+        shift = true
+        Press("gf_raid")
+        shift = false
+        assert(EM2.Movers.GroupCount() == 4, "group: Shift-click did not add the raid")
+        for _, arrow in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+            local playerX, playerY = Physical(player)
+            local startX, startY = Physical(block)
+            for _ = 1, 5 do
+                Check(EM2.Nudge.By(arrow[1], arrow[2]), "group: the arrows were refused with a raid in it")
+                world.widgets:RunTimers()
+            end
+            local x, y = Physical(player)
+            local raidX, raidY = Physical(block)
+            local dx, dy = 5 * arrow[1], 5 * arrow[2]
+            Check(Near(x - playerX, dx) and Near(y - playerY, dy) and Near(raidX - startX, dx) and Near(raidY - startY, dy),
+                ("group: 5 arrow key presses (%d/%d) moved Player by %g/%g and the raid by %g/%g"):format(arrow[1], arrow[2],
+                    x - playerX, y - playerY, raidX - startX, raidY - startY))
+        end
+        shift = true
+        for _, key in ipairs({ "gf_raid", riderKey, riderKey }) do Press(key) end
+        shift, inRaid = false, wasInRaid
+        for key, value in pairs(saved) do raid[key] = value end
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+    end
 
     -- A Suite bar stands on the screen at its frame's measured spot and names that frame.
     local anchorRider = PlaceRider
@@ -2232,21 +2302,59 @@ do
         profile.showPet, profile.perUnit.pet = true, nil
         profile.shared.buffGroupOffsetX, profile.shared.buffGroupOffsetY = 0, 34
         profile.shared.debuffGroupOffsetX, profile.shared.debuffGroupOffsetY = 330, 34
+        profile.shared.buffGroupIconSize, profile.shared.debuffGroupIconSize = 28, 28
         local function PetLane(kind)
             auras.InvalidateUnitRuntimeConfig("pet")
             local lane = auras.ResolveUnitFrameConfig("pet").lanes[kind]
-            return lane.x, lane.y
+            return lane.x, lane.y, lane.size
         end
+        -- With a modifier held a click means the lane itself, not the list of everything under the pointer.
+        local modifier = env.IsModifierKeyDown
+        env.IsModifierKeyDown = function() return true end
         for _, kind in ipairs({ "debuff", "buff" }) do
             auras.EditMode.RefreshUnit("pet")
             local group = assert(auras.EditMode.groups.pet[kind], "a3 selection: pet auras missing")
             NativeGeometry(group)
+            NativeGeometry(group.Body)
             ClickAura(group)
+            -- The popup shows the lane as it stands in the game, and a typed Y moves it by that much and changes nothing else.
+            local popup
+            for _, widget in ipairs(world.widgets.frames) do
+                if widget.frameName == "MSUF_EM2_AuraPopup" then popup = widget end
+            end
+            local shown = EM2.AuraPopup.IsOpen() and popup._titleFS:GetText()
+            Check(shown == "Pet Auras", "a3 selection: a click on the pet's " .. kind .. "s opened " .. tostring(shown or "no popup"))
+            if shown == "Pet Auras" then
+                local x, y, size = PetLane(kind)
+                Check(tonumber(popup.sizeBox:GetText()) == size and tonumber(popup.spacingBox:GetText()) == 2,
+                    ("a3 selection: the pet's %ss have size %d and spacing 2, the popup shows %s and %s"):format(kind, size,
+                        popup.sizeBox:GetText(), popup.spacingBox:GetText()))
+                popup.yBox:SetText(tostring(tonumber(popup.yBox:GetText()) + 1))
+                popup.yBox:GetScript("OnEnterPressed")(popup.yBox)
+                local nextX, nextY, nextSize = PetLane(kind)
+                Check(nextX == x and nextY == y + 1 and nextSize == size,
+                    ("a3 selection: 1 px up in the popup took the pet's %ss from %d,%d at size %d to %d,%d at size %d")
+                        :format(kind, x, y, size, nextX, nextY, nextSize))
+                Check(EM2.Undo.DoUndo(), "a3 selection: the pet's popup step cannot be undone")
+                nextX, nextY = PetLane(kind)
+                Check(nextX == x and nextY == y, "a3 selection: undo lost the place of the pet's " .. kind .. "s")
+            end
             EM2.Popups.CloseAll()
             local laneX, laneY = PetLane(kind)
             EM2.Nudge.By(1, 0)
             local nextX, nextY = PetLane(kind)
             Check(nextX == laneX + 1 and nextY == laneY, ("a3 selection: one step right moved the pet's %ss from %d,%d to %d,%d")
+                :format(kind, laneX, laneY, nextX, nextY))
+        end
+        env.IsModifierKeyDown = modifier
+        -- So does the first drag, also when only the other lane has a saved place.
+        profile.perUnit.pet = nil
+        for _, kind in ipairs({ "debuff", "buff" }) do
+            local laneX, laneY = PetLane(kind)
+            auras.EditMode.RefreshUnit("pet")
+            ClickAura(auras.EditMode.groups.pet[kind], 12, 0)
+            local nextX, nextY = PetLane(kind)
+            Check(nextX == laneX + 12 and nextY == laneY, ("a3 selection: a drag to the right moved the pet's %ss from %d,%d to %d,%d")
                 :format(kind, laneX, laneY, nextX, nextY))
         end
     end
@@ -2737,6 +2845,33 @@ do
             popup.yBox:GetScript("OnEnterPressed")(popup.yBox)
             world.widgets:RunTimers()
         end)
+    end
+
+    -- The popup of a frame stays open while another element is dragged. Reset follows what the toolbar names.
+    do
+        local layout, playerConf, targetConf = profile.perUnit.target.layout, db.player, db.target
+        local function Place(conf) return conf.offsetX .. "," .. conf.offsetY end
+        for _, dragged in ipairs({ "target", "castbar_target", "aura" }) do
+            OnlyMovers("player") -- a click where movers overlap asks which one is meant
+            ClickMover("player")
+            EM2.Movers.SyncAll()
+            local kind, popup = EM2.HUDSelection.ResetTarget()
+            Check(EM2.UnitPopup.IsOpen() and kind == "popup" and popup:IsShown(), "Reset ignores the popup of the selected frame")
+            if dragged == "aura" then
+                auras.EditMode.RefreshUnit("target")
+                ClickAura(tBuff, 12, 0)
+            else
+                ClickMover(dragged, 40, 16)
+            end
+            local player, target, castX, buffX = Place(playerConf), Place(targetConf), db.general.castbarTargetOffsetX, layout.buffGroupOffsetX
+            EM2.HUD.ResetCurrentPosition()
+            world.widgets:RunTimers()
+            Check(Place(playerConf) == player, "Reset after a drag of " .. dragged .. " moved the Player, whose popup was still open")
+            Check((Place(targetConf) ~= target) == (dragged == "target")
+                and (db.general.castbarTargetOffsetX ~= castX) == (dragged == "castbar_target") and layout.buffGroupOffsetX == buffX,
+                "Reset did not put back the dragged element: " .. dragged)
+        end
+        EM2.Popups.CloseAll()
     end
     EM2.State.Exit()
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,

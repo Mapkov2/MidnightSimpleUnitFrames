@@ -691,6 +691,8 @@ function GF.SetPriorityOption(key, value)
   if conf[key] == value then return true end
   conf[key] = value
   RequestRefresh("option-" .. key)
+  -- An open Edit Mode popup would write the X and Y it was opened with over this.
+  MSUF.EditModeController.Ticker.RequestIdleSync()
   return true
 end
 
