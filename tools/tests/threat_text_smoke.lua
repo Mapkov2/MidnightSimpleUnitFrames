@@ -1231,8 +1231,13 @@ do
         end
         local section = Read(MENU .. "Model/MSUF_Menu2_Model_UnitStatusSection.lua")
         for _, contract in ipairs({
+            '    local function Restore(key)\n'
+                .. '        if not key then return end\n'
+                .. '        conf[key] = MSUF.Defaults.Get(unit, key)\n'
+                .. '    end',
             '    if spec.value == "statusThreat" then\n'
-                .. '        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil\n',
+                .. '        Restore("threatIndicatorColorCurve")\n'
+                .. '        Restore("threatIndicatorBackground")\n',
             '                if spec and spec.value == "statusThreat" and ReadStatusBool(unit, "threatIndicatorColorCurve")\n'
                 .. '                    and M._threatCurveColorReferences and #M._threatCurveColorReferences > 0 then\n'
                 .. '                    return M._threatCurveColorReferences\n',

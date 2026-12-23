@@ -38,30 +38,38 @@ UP.StatusPreviewEntries = StatusPreviewEntries
 -- Clears the selected indicator's saved placement, look and options: the Reset selected button and its editor row.
 local function ClearStatusSettings(unit, spec)
     local conf = GetConf(unit)
+    local function Restore(key)
+        if not key then return end
+        conf[key] = MSUF.Defaults.Get(unit, key)
+    end
+    Restore(spec.x)
+    Restore(spec.y)
+    Restore(spec.anchor)
+    Restore(spec.size)
+    Restore(spec.layer)
     if spec.inlineName then
-        conf[spec.x], conf[spec.y], conf[spec.anchor], conf[spec.layer] = nil, nil, nil, nil
-        conf[spec.size], conf.raidGroupNameStyle = nil, nil
+        Restore("raidGroupNameStyle")
     else
-        conf[spec.x], conf[spec.y], conf[spec.anchor], conf[spec.size], conf[spec.layer] = nil, nil, nil, nil, nil
-        if spec.symbol then conf[spec.symbol] = nil end
-        if spec.iconStyle then conf[spec.iconStyle] = nil end
-        if spec.customIcon then conf[spec.customIcon] = nil end
-        if spec.width then conf[spec.width] = nil end
+        Restore(spec.symbol)
+        Restore(spec.iconStyle)
+        Restore(spec.customIcon)
+        Restore(spec.width)
     end
     if spec.value == "level" then
-        conf.levelIndicatorDifficultyColor = nil
-        conf.levelIndicatorForeverBadge = nil
+        Restore("levelIndicatorDifficultyColor")
+        Restore("levelIndicatorForeverBadge")
     end
     if spec.value == "statusThreat" then
-        conf.threatIndicatorColorCurve, conf.threatIndicatorBackground = nil, nil
+        Restore("threatIndicatorColorCurve")
+        Restore("threatIndicatorBackground")
     elseif spec.value == "statusPvp" then
-        if SupportsPVPFactionBadge(unit) then conf.pvpIndicatorShowOpenWorldFaction = nil end
-        if SupportsPVPCountdown(unit) then conf.pvpIndicatorCountdownEnabled = nil end
+        if SupportsPVPFactionBadge(unit) then Restore("pvpIndicatorShowOpenWorldFaction") end
+        if SupportsPVPCountdown(unit) then Restore("pvpIndicatorCountdownEnabled") end
     end
     if spec.colorPrefix then
-        conf[spec.colorPrefix .. "ColorR"] = nil
-        conf[spec.colorPrefix .. "ColorG"] = nil
-        conf[spec.colorPrefix .. "ColorB"] = nil
+        Restore(spec.colorPrefix .. "ColorR")
+        Restore(spec.colorPrefix .. "ColorG")
+        Restore(spec.colorPrefix .. "ColorB")
     end
 end
 UP.ClearStatusSettings = ClearStatusSettings
