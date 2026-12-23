@@ -673,6 +673,21 @@ do
     local world, core, _, Settle, prompts, Live = Login({})
     local Lifecycle, UF, env = core.Lifecycle, core.UF, world.env
     Check(#prompts == 0, "a profile switch that changed no switch prompted")
+    -- An activation may apply a variant before the Suite rejects a native setting.
+    -- Neither apply may permanently stop a running system or offer a reload.
+    local previous = env.MSUF_ActiveProfile
+    env.MSUFSuite = { OnMSUFProfileChanged = function(name)
+        Check(name == "Off", "unexpected second attempt during rollback")
+        core.ProfileRuntime.Apply("SUITE_PROFILE_VARIANT_ACTIVATE", false)
+        return false, "refused"
+    end }
+    Check(env.MSUF_SwitchProfile("Off") == false and env.MSUF_ActiveProfile == previous,
+        "the refused profile remained selected")
+    env.MSUFSuite = nil
+    Settle()
+    Check(not Lifecycle.SystemOff("unitframes") and not Lifecycle.SystemOff("groupframes")
+        and UF.frames.player:IsShown() and core.GF.headers.party:IsShown() and #prompts == 0,
+        "a refused profile stopped a running system or prompted for reload")
     world:EnterCombat()
     Check(env.MSUF_SwitchProfile("Off") == true, "the switch to the off profile failed in combat")
     Check(not Lifecycle.SystemOff("unitframes") and not Lifecycle.SystemOff("groupframes") and #prompts == 0,

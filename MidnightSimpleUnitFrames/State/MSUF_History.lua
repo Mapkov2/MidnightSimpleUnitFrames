@@ -286,6 +286,7 @@ local function CaptureExternal(keys)
         return api._CaptureHistorySnapshot(keys)
     end
 end
+local snapshotProfiles = setmetatable({}, { __mode = "k" })
 local function SnapshotDB(view, keys)
     local externalProviders, externalRoots = Providers.Capture(not view)
     if not externalProviders then return nil end
@@ -296,7 +297,7 @@ local function SnapshotDB(view, keys)
     elseif MSUF.ProfileVariants then profileDB=MSUF.ProfileVariants.BaseSnapshot(M.EnsureDB(),true,externalRoots)
     else profileDB=DeepCopy(M.EnsureDB()) end
     if type(profileDB)~="table" then return nil end
-    return {
+    local snapshot = {
         _msuf2HistoryState = true,
         profileDB = profileDB,
         profileRouting = SnapshotProfileRouting(),
@@ -304,17 +305,11 @@ local function SnapshotDB(view, keys)
         externalProviders = externalProviders,
         _msuf2HistoryOwners = externalRoots,
     }
-end
-local snapshotProfiles = setmetatable({}, { __mode = "k" })
-local SnapshotUnstampedDB = SnapshotDB
-SnapshotDB = function(view, keys)
-    local snapshot = SnapshotUnstampedDB(view, keys)
     local runtime = MSUF.ProfileRuntime
-    if type(snapshot) == "table" and runtime and runtime.Identity then
-        snapshotProfiles[snapshot] = runtime.Identity()
-    end
+    if runtime and runtime.Identity then snapshotProfiles[snapshot] = runtime.Identity() end
     return snapshot
 end
+local guidedProfile
 local function IsForeignProfileSnapshot(snapshot)
     local runtime = MSUF.ProfileRuntime
     if type(snapshot) ~= "table" or not (runtime and runtime.IsCurrentIdentity) then return false end
@@ -331,10 +326,49 @@ local function StackHoldsForeignSnapshot(stack)
     end
     return false
 end
-function M.RebaseHistoryForProfileChange()
+function M.RebaseHistoryForProfileChange(originalGeneration)
     NoteWrite()
     UI("ProfileChange")
     if IsConfigCombatLocked() then return false end
+    if guidedProfile and not MSUF.ProfileRuntime.IsCurrentIdentity(guidedProfile) then guidedProfile = nil end
+    local retainedProviders
+    if originalGeneration and not ProfileSystemNeedsInit() then
+        -- Only a rejected selection returns to its original binding. Keep the
+        -- retained steps, never a prepared gesture or an exported snapshot.
+        local current = MSUF.ProfileRuntime.Identity()
+        local pending = deferredHistoryCommit or historyTransaction
+        local function Renew(snapshot)
+            local old = snapshotProfiles[snapshot]
+            if not old or old.generation ~= originalGeneration or old.db ~= current.db or old.name ~= current.name then return end
+            if snapshot == historySessionSnapshot or pending and pending.before == snapshot then
+                -- Preserve writes already made but retire every old gesture handle.
+                local cursor = {}
+                for key, value in pairs(snapshot) do cursor[key] = value end
+                if snapshot == historySessionSnapshot then
+                    historySessionSnapshot = cursor
+                    retainedProviders = cursor.externalProviders
+                end
+                if pending and pending.before == snapshot then
+                    deferredHistoryCommit = { label = pending.label, source = pending.source, before = cursor }
+                    historyTransaction = nil
+                end
+                snapshot = cursor
+            end
+            snapshotProfiles[snapshot] = current
+        end
+        local function RenewStacks(undo, redo)
+            for i = 1, #undo do Renew(undo[i]) end
+            for i = 1, #redo do Renew(redo[i]) end
+        end
+        Renew(historySessionBaseSnapshot)
+        if pending and pending.before ~= historySessionSnapshot then Renew(pending.before) end
+        Renew(historySessionSnapshot)
+        RenewStacks(EnsureHistoryStacks())
+        for _, marker in pairs(historySurfaceMarkers) do
+            Renew(marker.point)
+            RenewStacks(marker.undo, marker.redo)
+        end
+    end
     local foreign = (deferredHistoryCommit and IsForeignProfileSnapshot(deferredHistoryCommit.before))
         or (historyTransaction and IsForeignProfileSnapshot(historyTransaction.before))
         or IsForeignProfileSnapshot(historySessionBaseSnapshot)
@@ -347,8 +381,9 @@ function M.RebaseHistoryForProfileChange()
         local undo, redo = EnsureHistoryStacks()
         foreign = StackHoldsForeignSnapshot(undo) or StackHoldsForeignSnapshot(redo)
     end
-    if not foreign then return true end
-    return RebaseHistoryToActiveProfile()
+    if foreign then return RebaseHistoryToActiveProfile() end
+    if retainedProviders then Providers.RenewCursor(retainedProviders) end
+    return true
 end
 local function HistoryProfileDB(snapshot)
     if type(snapshot) == "table" and snapshot._msuf2HistoryState == true then return snapshot.profileDB end
@@ -1559,9 +1594,9 @@ local function ChangedElements(changes)
     end
     return keys or false
 end
-local function RunHistoryRestore(snapshot, reason, source, restore, trustProfile, changes)
+local function RunHistoryRestore(snapshot, reason, source, restore, changes)
     if type(snapshot) ~= "table" then return false end
-    if trustProfile ~= true and IsForeignProfileSnapshot(snapshot) then return false, "profile_mismatch" end
+    if IsForeignProfileSnapshot(snapshot) then return false, "profile_mismatch" end
     historyRestoring = true
     local elements = ChangedElements(changes)
     local ok, why = Providers.Transaction(snapshot, reason, source, SnapshotDB, restore, elements)
@@ -1570,25 +1605,28 @@ local function RunHistoryRestore(snapshot, reason, source, restore, trustProfile
     if why == "history_snapshot_failed" then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
     return ok, why
 end
-local function ApplyHistorySnapshot(snapshot, reason, source, trustProfile, changes)
-    return RunHistoryRestore(snapshot, reason, source, RestoreHistorySnapshot, trustProfile, changes)
-end
 -- A whole-profile snapshot pair with no menu caller: the history contract smokes (core and Suite)
 -- capture and restore through it. The menu itself goes through Undo and Redo.
 function M.CaptureGuidedTourRestorePoint()
     if IsConfigCombatLocked() then return nil end
     local snapshot = SnapshotDB()
     if not snapshot then return nil end
-    snapshot._msuf2GuidedProfileName = tostring(_G.MSUF_ActiveProfile or "Default")
+    guidedProfile = snapshotProfiles[snapshot]
+    snapshot._msuf2GuidedProfileName = guidedProfile.name
+    snapshot._msuf2GuidedGeneration = guidedProfile.generation
     return snapshot
 end
 function M.RestoreGuidedTourRestorePoint(snapshot)
     if IsConfigCombatLocked() then return false end
-    local expectedProfile = type(snapshot) == "table" and tostring(snapshot._msuf2GuidedProfileName or "") or ""
-    local activeProfile = tostring(_G.MSUF_ActiveProfile or "Default")
-    if expectedProfile == "" or activeProfile ~= expectedProfile then return false, "profile_mismatch" end
+    -- A copied provider payload has no weak-key stamp. Its source binding
+    -- must still be current, even if a replacement has the same name.
+    if type(snapshot) ~= "table" or not MSUF.ProfileRuntime.IsCurrentIdentity(guidedProfile)
+        or snapshot._msuf2GuidedProfileName ~= guidedProfile.name or snapshot._msuf2GuidedGeneration ~= guidedProfile.generation then
+        return false, "profile_mismatch"
+    end
+    snapshotProfiles[snapshot] = snapshotProfiles[snapshot] or guidedProfile
     SettleHistoryCursor()
-    local ok, why = ApplyHistorySnapshot(snapshot, "MSUF2_GUIDED_TOUR_RESTORE", "guided_tour:restore_point", true)
+    local ok, why = RunHistoryRestore(snapshot, "MSUF2_GUIDED_TOUR_RESTORE", "guided_tour:restore_point", RestoreHistorySnapshot)
     if ok and historySessionActive then SyncHistoryCursor() end
     return ok, why
 end
@@ -1712,8 +1750,11 @@ function M.FlushDeferredHistory(afterSnapshot)
     if pushed and M.MarkMenuDataDirty then M.MarkMenuDataDirty("history") end
     return pushed, afterSnapshot
 end
+local function IsCurrentPreparedHistory(prepared)
+    return type(prepared) == "table" and prepared._msuf2PreparedHistory == true and not IsForeignProfileSnapshot(prepared.before)
+end
 function M.DeferPreparedHistory(prepared)
-    if historyRestoring or type(prepared) ~= "table" or prepared._msuf2PreparedHistory ~= true then return false end
+    if historyRestoring or not IsCurrentPreparedHistory(prepared) then return false end
     return DeferHistoryCommit(prepared.label, prepared.source, prepared.before)
 end
 function M.StartHistorySession(surface)
@@ -1848,7 +1889,7 @@ end
 local function RestoreBulk(cursor, reason, source, restore, changes, skipped, discardExternal)
     local restoreChanges = changes
     if discardExternal then restoreChanges = false end
-    if not skipped then return RunHistoryRestore(cursor, reason, source, restore, false, restoreChanges) end
+    if not skipped then return RunHistoryRestore(cursor, reason, source, restore, restoreChanges) end
     local rollback, keys
     local function RestoreWithRejoin(snapshot, why, origin, restoreAll, elements)
         -- A returning element was absent from the transaction's initial capture.
@@ -1867,7 +1908,7 @@ local function RestoreBulk(cursor, reason, source, restore, changes, skipped, di
         for key in pairs(keys) do cursor.externalEditMode.elements[key] = live.elements[key] end
         return true
     end
-    local ok, why = RunHistoryRestore(cursor, reason, source, RestoreWithRejoin, false, restoreChanges)
+    local ok, why = RunHistoryRestore(cursor, reason, source, RestoreWithRejoin, restoreChanges)
     return ok, why, skipped
 end
 local function ForgetSkippedDiscard(skipped)
@@ -1971,8 +2012,7 @@ function M.PrepareHistoryChange(label, source)
 end
 function M.BeginPreparedHistory(prepared)
     if M.BlockCombatAction() or HistoryBusy() or not historySessionActive then return nil end
-    if type(prepared) ~= "table" or prepared._msuf2PreparedHistory ~= true
-        or IsForeignProfileSnapshot(prepared.before) then return nil end
+    if not IsCurrentPreparedHistory(prepared) then return nil end
     historyTransaction = {
         label = prepared.label,
         source = prepared.source,
@@ -1987,10 +2027,10 @@ end
 -- The open transaction's token of any kind (nil when none): a reader that must answer alike for all its writes keys on it.
 function M.OpenHistoryTransaction() return historyTransaction end
 function M.CommitPreparedHistory(prepared)
-    if historyRestoring or type(prepared) ~= "table" or prepared._msuf2PreparedHistory ~= true then return false end
+    if historyRestoring or not IsCurrentPreparedHistory(prepared) then return false end
     NoteWrite()
     if IsConfigCombatLocked() then
-        M.DeferPreparedHistory(prepared)
+        DeferHistoryCommit(prepared.label, prepared.source, prepared.before)
         return false
     end
     local pushed = PushHistory(prepared.label, prepared.source, prepared.before, SnapshotDB(true))
@@ -2071,6 +2111,10 @@ function M.ResetHistorySession()
 end
 function M.ClearHistory()
     if IsConfigCombatLocked() then return false end
+    -- Older Suite callbacks clear history while the profile can still be refused.
+    -- CommitSelection rebases the session after the final decision.
+    local runtime = MSUF.ProfileRuntime
+    if runtime and runtime.PendingSelection and runtime.PendingSelection() then return false end
     deferredHistoryCommit = nil
     historyCursorPartial = false
     historySessionChanges = 0
@@ -2139,7 +2183,7 @@ local function ApplyHistoryEntry(entry, field, reason)
     end
     local replaced = {}
     ApplyChanges(cursor, entry.diff, field, replaced)
-    local ok, why = ApplyHistorySnapshot(cursor, reason, entry.source, false, entry.diff)
+    local ok, why = RunHistoryRestore(cursor, reason, entry.source, RestoreHistorySnapshot, entry.diff)
     if not ok then
         RevertChanges(cursor, entry.diff, replaced, field)
         return ok, why

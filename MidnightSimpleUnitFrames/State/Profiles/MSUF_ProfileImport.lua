@@ -821,28 +821,65 @@ local function StageNewImport(plan)
     return candidate ~= nil, why, not candidate and "decode" or nil
 end
 
-local function RollbackNewImport(name, previous, profiles)
-    if MSUF_ActiveProfile == name and type(profiles[previous]) == "table" then MSUF_SwitchProfile(previous) end
-    if MSUF_ActiveProfile ~= previous or MSUF_ProfileIO_NotifySuiteLifecycle("delete", name) == false then return end
+local SwitchProfile = Parts.SwitchProfile
+
+-- A new profile can be refused after the original profile was compacted.
+-- Rebind it through the normal switch with its original selection.
+function MSUF.ProfileRuntime.CaptureImportSelection(target)
+    local selection = MSUF.ProfileRuntime.PendingSelection()
+    if not selection then
+        local chars = type(MSUF_GlobalDB) == "table" and MSUF_GlobalDB.char
+        local char = type(chars) == "table" and chars[MSUF.PublicGlobals.MSUF_GetCharKey()]
+        selection = { name = MSUF_ActiveProfile or "Default" }
+        if MSUF.ProfileWorkbench then selection.generation = MSUF.ProfileRuntime.Identity().generation end
+        if type(char) == "table" then selection.setup = char.pendingFrameSetup end
+        if Variants then selection.manual, selection.equipped = Variants.GetSelection() end
+    end
+    local restorePoints = target and MSUF.ProfileWorkbench and MSUF.ProfileWorkbench.CaptureImportPoints(target)
+    return selection.name, function()
+        local ok, why = SwitchProfile(selection.name, nil, selection)
+        if ok and restorePoints then restorePoints() end
+        return ok, why
+    end
+end
+
+local function RollbackNewImport(name, previous, profiles, restore)
+    if MSUF_ActiveProfile == name and type(profiles[previous]) == "table" then
+        local ok, why = restore()
+        if not ok then return false, "Could not restore profile '" .. previous .. "'. " .. tostring(why or "") end
+    end
+    if MSUF_ActiveProfile ~= previous then return false, "Could not restore profile '" .. previous .. "'." end
+    local removed, why = MSUF_ProfileIO_NotifySuiteLifecycle("delete", name)
+    if removed == false then return false, "Could not remove incomplete profile '" .. name .. "'. " .. tostring(why or "") end
     profiles[name] = nil
+    return true
 end
 
 local function ApplyNewImport(name, plan)
-    local previous = MSUF_ActiveProfile or "Default"
+    local previous, restore = MSUF.ProfileRuntime.CaptureImportSelection()
     local created = MSUF_CreateProfile(name)
     local profiles = type(MSUF_GlobalDB) == "table" and MSUF_GlobalDB.profiles or nil
     if created ~= true or type(profiles) ~= "table" or type(profiles[name]) ~= "table" then
         return false, "could not create profile", "create"
     end
-    MSUF_SwitchProfile(name)
-    if MSUF_ActiveProfile ~= name then
-        RollbackNewImport(name, previous, profiles)
-        return false, "could not switch profile", "switch"
+    -- The initial switch stays provisional until the Workbench accepts the checkpoint.
+    local runtime = MSUF.ProfileRuntime
+    local outer = MSUF.ProfileWorkbench and runtime.BeginProfileImport()
+    local ok, why, stage = MSUF_SwitchProfile(name)
+    if not ok or MSUF_ActiveProfile ~= name then
+        ok, why, stage = false, why or "could not switch profile", "switch"
+    else
+        ok, why = ImportTx.Finish(plan)
     end
-    local ok, why = ImportTx.Finish(plan)
-    if ok then return true end
-    RollbackNewImport(name, previous, profiles)
-    return false, why
+    if not ok then
+        local restored, detail = RollbackNewImport(name, previous, profiles, restore)
+        if not restored then
+            why, stage = detail, "rollback"
+            ImportTx.Refuse(why)
+        end
+    end
+    if outer then runtime.EndProfileImport(outer) end
+    return ok, why, stage
 end
 
 local function MSUF_ImportIntoNewProfile(name, str, legacyRetail)

@@ -10,7 +10,7 @@ local pendingApply, deferFrame
 --- import). Undo history and the Edit Mode session snapshot carry an Identity()
 --- stamp and refuse a restore that IsCurrentIdentity() rejects, so a restore
 --- only ever writes back into the profile it was taken from.
-local profileGeneration = 0
+local profileGeneration, restoredGeneration = 0, nil
 
 local function MSUF_ProfileIO_Identity()
     return { name = _G.MSUF_ActiveProfile, db = _G.MSUF_DB, generation = profileGeneration }
@@ -23,11 +23,12 @@ end
 
 --- Runs before the active profile table or its contents are replaced: an open
 --- MSUF Edit Mode session ends against the profile it edited.
-local function MSUF_ProfileIO_BeforeActiveProfileMutation()
+local function MSUF_ProfileIO_BeforeActiveProfileMutation(restoreGeneration)
     local menu = MSUF.MSUF2
     if menu and menu.CloseColorPickerForProfileChange then menu.CloseColorPickerForProfileChange() end
     if menu and menu.CloseQuickSetupForProfileChange then menu.CloseQuickSetupForProfileChange() end
-    profileGeneration = profileGeneration + 1
+    local previous = profileGeneration
+    profileGeneration, restoredGeneration = previous + 1, restoreGeneration
     local auras = MSUF.MSUF_Auras3
     -- In combat auras apply the new profile at combat end; lanes compiled
     -- meanwhile keep the current icon look (Auras3/MSUF_Auras3_IconSkins.lua).
@@ -38,6 +39,7 @@ local function MSUF_ProfileIO_BeforeActiveProfileMutation()
     if type(state) == "table" and type(state.ExitForProfileChange) == "function" then
         state.ExitForProfileChange()
     end
+    return previous
 end
 
 --- After the mutation the Menu2 history is rebased onto the new profile. The
@@ -46,7 +48,9 @@ end
 local function MSUF_ProfileIO_RebaseHistory()
     local history = MSUF.History
     local rebase = type(history) == "table" and history.RebaseHistoryForProfileChange or nil
-    if type(rebase) == "function" then rebase() end
+    local origin = restoredGeneration
+    restoredGeneration = nil
+    if type(rebase) == "function" then rebase(origin) end
 end
 
 local function MSUF_ProfileIO_SafeMSUFScale()
@@ -129,6 +133,18 @@ local function MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll)
     MSUF_ProfileIO_RunFrameScaleApply()
     return true
 end
+-- Frame shutdown lasts until reload. A nested Suite variant apply or a staged
+-- import must not stop systems or change the locale before the final decision.
+local importDepth, pendingEffects = 0, false
+local function CommitSelection()
+    if not pendingEffects or importDepth > 0 or MSUF.ProfileRuntime.PendingSelection() then return end
+    pendingEffects = false
+    if pendingApply then return end -- the existing combat driver owns the final apply
+    MSUF.Lifecycle.ApplyProfileSystems()
+    MSUF_ProfileIO_RebaseHistory()
+    MSUF_ProfileIO_CheckLocaleReload()
+end
+
 --- Runtime dependency order after a profile becomes active. The sequence
 --- below is the only place this order is written down; each step assumes the
 --- earlier ones already ran on the new MSUF_DB:
@@ -151,13 +167,13 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll) then
         return
     end
-    -- A Unit/Group Frames switch the new profile changed stops or prompts before the rebuild below.
-    MSUF.Lifecycle.ApplyProfileSystems()
+    pendingEffects = importDepth > 0 or MSUF.ProfileRuntime.PendingSelection() ~= nil
+    if not pendingEffects then MSUF.Lifecycle.ApplyProfileSystems() end
     -- Importing into a new profile first switches to its factory defaults.
     -- Merge that intermediate aura pass with the final profile on the next frame.
     local auras = MSUF.MSUF_Auras3
     if reason == "PROFILE_SWITCH" and auras and auras.QueueProfileRefresh then auras.QueueProfileRefresh() end
-    MSUF_ProfileIO_RebaseHistory()
+    if not pendingEffects then MSUF_ProfileIO_RebaseHistory() end
     if MSUF.ProfileVariants then MSUF.ProfileVariants.ResolveCurrent() end
     if MSUF.ProfileSync then MSUF.ProfileSync.Activate()
         MSUF.ProfileSync.RefreshEvents() end
@@ -221,10 +237,20 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     -- next edit, so it has to show the settings that are active now, also in the box the cursor stands in.
     MSUF.EditModeController.QuickPopup.DiscardFocusedEdits()
     MSUF.EditModeController.RefreshAfterHistoryRestore(reason)
-    MSUF_ProfileIO_CheckLocaleReload()
+    if not pendingEffects then MSUF_ProfileIO_CheckLocaleReload() end
 end
 
 MSUF.ProfileRuntime = {
+    CommitSelection = CommitSelection,
+    BeginProfileImport = function()
+        local outer = importDepth
+        importDepth = outer + 1
+        return outer
+    end,
+    EndProfileImport = function(outer)
+        importDepth = outer
+        CommitSelection()
+    end,
     Apply = MSUF_ProfileIO_PostProfileRuntimeApply,
     BeforeMutation = MSUF_ProfileIO_BeforeActiveProfileMutation,
     Identity = MSUF_ProfileIO_Identity,

@@ -451,8 +451,12 @@ function Variants.SwitchesUnitFrame(root)
 end
 
 -- A refused profile switch restores the selection without toggling it or applying twice.
+function Variants.GetSelection()
+    return manual, equipmentVariant
+end
+
 function Variants.ExchangeSelection(selected, equipped)
-    local previous, previousEquipment = manual, equipmentVariant
+    local previous, previousEquipment = Variants.GetSelection()
     manual, equipmentVariant, equipmentDB = selected, equipped, equipped and MSUF_DB
     return previous, previousEquipment
 end

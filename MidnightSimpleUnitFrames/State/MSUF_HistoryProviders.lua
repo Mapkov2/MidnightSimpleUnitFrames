@@ -29,7 +29,8 @@ function Providers.Register(key, capture, restore, metadata)
         if names ~= nil and (type(names) ~= "table" or getmetatable(names) ~= nil) then return false end
         if not IsFunction(metadata.covers) or (metadata.merge ~= nil and not IsFunction(metadata.merge)) then return false end
         if metadata.view ~= nil and not IsFunction(metadata.view) then return false end
-        provider.view = metadata.view
+        if metadata.renew ~= nil and not IsFunction(metadata.renew) then return false end
+        provider.view, provider.renew = metadata.view, metadata.renew
         provider.roots, provider.aliases = {}, {}
         provider.covers, provider.merge = metadata.covers, metadata.merge
         for root, claimed in pairs(roots or {}) do
@@ -64,6 +65,17 @@ function Providers.ResolveKey(key)
     if type(key) ~= "string" or key == "" then return nil end
     if registry[key] then return key end
     return aliases[key]
+end
+-- A coordinated rollback may change a provider's session token. Only the
+-- active owner can validate that token against its retained cursor.
+function Providers.RenewCursor(values)
+    for key, value in pairs(values) do
+        local provider = registry[key]
+        if provider and provider.renew then
+            MSUF.RunEach(TURN, Turn, provider.renew, value)
+            turnOK, turnResult = false, nil
+        end
+    end
 end
 function Providers.CoveredRoots(key, value)
     local provider = registry[key]

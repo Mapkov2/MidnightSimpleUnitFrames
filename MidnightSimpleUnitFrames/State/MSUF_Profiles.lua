@@ -94,12 +94,19 @@ local function UpdateWorkbenchOwner(source, destination)
     local workbench = MSUF.ProfileWorkbench
     if workbench then workbench.RenameOrDeleteProfilePoints(source, destination) end
 end
-local function PrepareProfileMutation(rebindOnly)
+local pendingSwitch
+local function PrepareProfileMutation(selection, restoreGeneration)
     local beforeMutation = MSUF.ProfileRuntime.BeforeMutation
-    if beforeMutation and not rebindOnly then beforeMutation() end
+    local generation = beforeMutation and beforeMutation(restoreGeneration)
+    if selection then
+        if not pendingSwitch then selection.generation = generation end
+    elseif pendingSwitch then
+        -- An intervening reset or import invalidates the original history.
+        pendingSwitch.generation = nil
+    end
     if Variants then Variants.Restore() end
 end
-local function BeforeProfileSwitch(incoming, previous)
+local function BeforeProfileSwitch(incoming, previous, restore)
     -- Only a visible menu owns a running preview. Preserve old profile data on a background switch.
     local menu = MSUF.MSUF2
     if menu and menu.frame and menu.frame:IsShown() then MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB) end
@@ -110,7 +117,7 @@ local function BeforeProfileSwitch(incoming, previous)
         local ok,why=ProfileSync.Flush(nil, incoming)
         if not ok then ProfileSync.Report("Profile sync skipped (%s).", why) end
     end
-    PrepareProfileMutation()
+    PrepareProfileMutation(previous, restore and restore.generation)
     if Variants then
         local manual, equipped = Variants.ExchangeSelection()
         if previous then previous.manual, previous.equipped = manual, equipped end
@@ -190,7 +197,7 @@ local MSUF_ProfileIO_NotifySuiteProfileChanged
 function MSUF.PublicGlobals.MSUF_InitProfiles(startup)
     if Variants and Variants.IsRecording() then return end
     -- A rebind to a different profile passes BeforeProfileSwitch below.
-    PrepareProfileMutation(true)
+    if Variants then Variants.Restore() end
     local previousActive = type(MSUF_ActiveProfile) == "string" and MSUF_ActiveProfile or nil
     local previousDB = type(MSUF_DB) == "table" and MSUF_DB or nil
     local legacyDB = startup and startup.legacyDB or MSUF_DB
@@ -359,32 +366,75 @@ local function BindProfile(name, profile, previous)
     ApplyProfileRuntime("PROFILE_SWITCH", false)
 end
 
-local function RestoreSwitch(previous)
+local function CommitSwitch()
+    pendingSwitch = nil
+    MSUF.ProfileRuntime.CommitSelection()
+end
+local function CaptureBinding(key, char)
+    local binding = { name = MSUF_ActiveProfile, db = MSUF_DB, key = key, char = char }
+    if type(char) == "table" then binding.active, binding.setup = char.activeProfile, char.pendingFrameSetup end
+    return binding
+end
+local function RestoreBinding(previous)
     -- Undo the binding without flushing the refused target into its sync group.
-    PrepareProfileMutation()
+    PrepareProfileMutation(nil, previous.generation)
     local char = previous.char
     if type(char) == "table" then char.activeProfile, char.pendingFrameSetup = previous.active, previous.setup end
     MSUF_GlobalDB.char[previous.key] = char
     BindProfile(previous.name, previous.db, previous)
 end
+local function RestoreSwitch(previous, resync)
+    local fallback
+    if resync then
+        -- A late delete veto comes after every store accepted the fallback.
+        fallback = CaptureBinding(previous.key, MSUF_GlobalDB.char[previous.key])
+        if Variants then fallback.manual, fallback.equipped = Variants.GetSelection() end
+    end
+    RestoreBinding(previous)
+    local ok, why
+    if resync then
+        ok, why = MSUF.SuiteLink.NotifyProfileChanged(previous.name, "PROFILE_SWITCH")
+        -- A refused return leaves the Suite on the last accepted binding.
+        if ok == false and why then RestoreBinding(fallback) end
+    end
+    CommitSwitch()
+    return ok, why
+end
 
 -- Combat coalesces notifications. The last target still belongs to the first
 -- unconfirmed switch, whose original binding is the one the Suite retained.
 MSUF_ProfileIO_NotifySuiteProfileChanged = (function()
-    local pendingReason, pendingName, pendingSwitch, Notify
+    local pendingReason, pendingName, Notify
+    function MSUF.ProfileRuntime.PendingSelection() return pendingSwitch end
     local function FlushPending()
-        if pendingReason then Notify(pendingReason, pendingName, pendingSwitch) end
+        if not pendingReason then return end
+        -- An older Suite suppresses both its own switch and its rollback. At
+        -- regen its selected name tells us which binding it actually kept.
+        if pendingSwitch and pendingSwitch.suiteSelection and not MSUF.Util.InCombat() then
+            pendingReason, pendingName = nil, nil
+            local selected = pendingSwitch.suiteSelection()
+            if selected == pendingSwitch.name and selected ~= MSUF_ActiveProfile then
+                RestoreSwitch(pendingSwitch)
+            else
+                CommitSwitch()
+            end
+            return
+        end
+        Notify(pendingReason, pendingName, pendingSwitch)
     end
     Notify = function(reason, name, previous, deleting)
         if MSUF.Util.InCombat() then
             pendingReason, pendingName = reason, name
-            pendingSwitch = pendingSwitch or previous
             MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", "MSUF_PROFILES_SUITE_NOTIFY", FlushPending, nil, true)
             return true
         end
         if reason == "PROFILE_SWITCH" then previous = pendingSwitch or previous end
-        pendingReason, pendingName, pendingSwitch = nil, nil, nil
-        local ok, refusal = MSUF.SuiteLink.NotifyProfileChanged(name, reason)
+        local ok, refusal, suiteSelection = MSUF.SuiteLink.NotifyProfileChanged(name, reason)
+        if pendingReason and previous and suiteSelection and not deleting then
+            previous.suiteSelection = suiteSelection
+            return true
+        end
+        pendingReason, pendingName = nil, nil
         -- Suppressed sync, an uninitialized Suite and unsupported legacy names have no refusal.
         if ok == false and refusal and previous then
             RestoreSwitch(previous)
@@ -394,20 +444,18 @@ MSUF_ProfileIO_NotifySuiteProfileChanged = (function()
         if deleting then
             local accepted, why = MSUF_ProfileIO_NotifySuiteLifecycle("delete", deleting)
             if accepted == false then
-                RestoreSwitch(previous)
-                if ok then
-                    local restored, failure = MSUF.SuiteLink.NotifyProfileChanged(previous.name, reason)
-                    if restored == false and failure then return false, failure end
-                end
+                local restored, failure = RestoreSwitch(previous, ok)
+                if restored == false and failure then return false, failure end
                 return false, why
             end
         end
+        if pendingSwitch then CommitSwitch() end
         if reason == "PROFILE_SWITCH" then ProfileChat("ok", "Switched to profile '%s'.", name) end
         return true
     end
     return Notify
 end)()
-local function SwitchProfile(name, deleting)
+local function SwitchProfile(name, deleting, restore)
     if Variants and not Variants.CanMutateProfile() then return false,"finish editing the variant first" end
     local profiles, chars = MSUF_ProfileIO_EnsureProfileRoots()
     if not name or type(profiles[name]) ~= "table" then
@@ -419,10 +467,8 @@ local function SwitchProfile(name, deleting)
     if not charKey then return false, "character identity unavailable" end
     local previous = MSUF_ActiveProfile
     local char = type(chars[charKey]) == "table" and chars[charKey] or {}
-    local rollback = (deleting or MSUF.SuiteLink.IsLoaded()) and {
-        name = previous, db = MSUF_DB, key = charKey, char = chars[charKey], active = char.activeProfile, setup = char.pendingFrameSetup,
-    }
-    local prepared, why = BeforeProfileSwitch(name, rollback)
+    local rollback = MSUF.SuiteLink.IsLoaded() and CaptureBinding(charKey, chars[charKey])
+    local prepared, why = BeforeProfileSwitch(name, rollback, restore)
     if not prepared then return false, why end
     chars[charKey] = char
     if MSUF_ProfileIO_TranslateProfileToCurrent then
@@ -433,14 +479,16 @@ local function SwitchProfile(name, deleting)
     end
     local boundProfile = profiles[name]
     if MSUF.ProfileMigrations then boundProfile = MSUF.ProfileMigrations.PrepareBinding(boundProfile) end
-    char.pendingFrameSetup = nil
+    char.pendingFrameSetup = restore and restore.setup
     char.activeProfile = name
-    BindProfile(name, boundProfile)
+    if rollback and not pendingSwitch then pendingSwitch = rollback end
+    BindProfile(name, boundProfile, restore)
     local accepted, refusal = MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_SWITCH", name, rollback, deleting)
     if not accepted then return false, refusal end
     if not deleting and previous and previous ~= name then MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, previous) end
     return true
  end
+Parts.SwitchProfile = SwitchProfile
 function MSUF_SwitchProfile(name)
     return SwitchProfile(name)
 end
@@ -754,23 +802,19 @@ end
 --- not load there. On Forever the specProfileMap key is therefore the active
 --- talent group index (1 primary, 2 secondary); every other client keeps specID.
 local IS_FOREVER = MSUF.Client.IsForever == true
-local function MSUF_GetCharMeta()
-    local _, chars = MSUF_ProfileIO_EnsureProfileRoots()
+local function MSUF_GetCharMeta(create)
     GetCharKey = GetCharKey or MSUF.Require("MSUF_GetCharKey", "State/MSUF_Profiles.lua")
     local charKey = GetCharKey()
     if not charKey then return nil end
-    local char = chars[charKey]
-    if type(char) ~= "table" then
-        char = {}
-        chars[charKey] = char
-    end
-    if char.specAutoSwitch == nil then
-        char.specAutoSwitch = false
-    end
-    if type(char.specProfileMap) ~= "table" then
-        char.specProfileMap = {}
-    end
-     return char
+    -- Menu reads and specialization events must not create history changes.
+    local chars = type(MSUF_GlobalDB) == "table" and MSUF_GlobalDB.char
+    local char = type(chars) == "table" and chars[charKey]
+    if type(char) == "table" then return char end
+    if not create then return nil end
+    local _, owners = MSUF_ProfileIO_EnsureProfileRoots()
+    char = {}
+    owners[charKey] = char
+    return char
 end
 function MSUF.PublicGlobals.MSUF_IsSpecAutoSwitchEnabled()
     local char = MSUF_GetCharMeta()
@@ -779,7 +823,7 @@ function MSUF.PublicGlobals.MSUF_IsSpecAutoSwitchEnabled()
 end
 ExportPublic("MSUF_IsSpecAutoSwitchEnabled", MSUF.PublicGlobals.MSUF_IsSpecAutoSwitchEnabled)
 function MSUF.PublicGlobals.MSUF_SetSpecAutoSwitchEnabled(enabled)
-    local char = MSUF_GetCharMeta()
+    local char = MSUF_GetCharMeta(true)
     if not char then return false end
     char.specAutoSwitch = (enabled == true)
     if char.specAutoSwitch then
@@ -791,8 +835,7 @@ function MSUF.PublicGlobals.MSUF_SetSpecAutoSwitchEnabled(enabled)
 ExportPublic("MSUF_SetSpecAutoSwitchEnabled", MSUF.PublicGlobals.MSUF_SetSpecAutoSwitchEnabled)
 function MSUF.PublicGlobals.MSUF_GetSpecProfile(specID)
     local char = MSUF_GetCharMeta()
-    if not char then return nil end
-    if type(specID) ~= "number" then  return nil end
+    if not char or type(char.specProfileMap) ~= "table" or type(specID) ~= "number" then return nil end
     local v = char.specProfileMap[specID]
     if type(v) ~= "string" or v == "" then
          return nil
@@ -801,9 +844,10 @@ function MSUF.PublicGlobals.MSUF_GetSpecProfile(specID)
 end
 ExportPublic("MSUF_GetSpecProfile", MSUF.PublicGlobals.MSUF_GetSpecProfile)
 function MSUF.PublicGlobals.MSUF_SetSpecProfile(specID, profileName)
-    local char = MSUF_GetCharMeta()
+    if type(specID) ~= "number" then return end
+    local char = MSUF_GetCharMeta(true)
     if not char then return false end
-    if type(specID) ~= "number" then  return end
+    if type(char.specProfileMap) ~= "table" then char.specProfileMap = {} end
     --- "None" clears unless a real profile owns the name (the contract of
     --- MSUF_SetDefaultProfileForNewCharacters).
     if type(profileName) ~= "string" or profileName == ""
@@ -866,8 +910,7 @@ local function MSUF_RunAfterCombat_SpecProfile(fn)
  end
 function MSUF.PublicGlobals.MSUF_ApplySpecProfileIfEnabled(reason)
     local char = MSUF_GetCharMeta()
-    if not char then return end
-    if char.specAutoSwitch ~= true then  return end
+    if not char or char.specAutoSwitch ~= true or type(char.specProfileMap) ~= "table" then return end
     GetPlayerSpecID = GetPlayerSpecID or MSUF.Require("MSUF_GetPlayerSpecID", "State/MSUF_Profiles.lua")
     local specID = GetPlayerSpecID()
     if type(specID) ~= "number" then  return end

@@ -176,7 +176,8 @@ end
 local function RegisterHistoryProvider(id, provider)
     if provider.Capture and provider.Restore and not provider.historyRegistered then
         local ownership = provider.OwnsSnapshot and { roots = provider.OwnsRoots, covers = provider.OwnsSnapshot,
-            aliases = provider.HistoryAliases, merge = provider.MergeRoots, view = provider.CaptureHistoryView }
+            aliases = provider.HistoryAliases, merge = provider.MergeRoots, view = provider.CaptureHistoryView,
+            renew = provider.RenewHistory }
         provider.historyRegistered = MSUF.History.RegisterHistoryProvider("workbench:" .. id,
             provider.Capture, provider.Restore, ownership)
         provider.historyOwnership = ownership ~= nil
@@ -237,6 +238,25 @@ end
 local function ProfileName()
     return Fields.ProfileName(Database())
 end
+-- A Suite import can still fail after its automatic point displaced older
+-- ones. Keep just the point references until the other stores commit.
+function W.CaptureImportPoints(name)
+    local saved = Stored()
+    if not saved or #saved.points == 0 then return end
+    local kept = {}
+    for i = 1, math.min(#saved.points, MAX_POINTS) do kept[i] = saved.points[i] end
+    return function()
+        if Stored() ~= saved then return end
+        local points = saved.points
+        if not points[1] or points[1].profile ~= name or not points[1].automatic then return end
+        for i = 2, #points do
+            if points[i] ~= kept[i - 1] then return end
+        end
+        table.remove(points, 1)
+        for i = #points + 1, #kept do points[i] = kept[i] end
+    end
+end
+
 function W.Checkpoint(label, automatic)
     local ok, why = W.CanEdit()
     if not ok then return false, why end

@@ -187,9 +187,9 @@ function Link.NotifyProfileChanged(name, reason)
         -- still on another profile proves a refusal.
         local suite = Suite()
         local db = suite and suite.Database
-        if db and suite.RootDB and not suite.suppressProfileSync and db.IsProfileName and db.IsProfileName(name)
-            and db.GetActiveProfileName and db.GetActiveProfileName() ~= name then
-            return false, "Profile provider failed."
+        if db and suite.RootDB and db.IsProfileName and db.IsProfileName(name) and db.GetActiveProfileName then
+            if suite.suppressProfileSync then return false, nil, db.GetActiveProfileName end
+            if db.GetActiveProfileName() ~= name then return false, "Profile provider failed." end
         end
     end
     return ok, refusal
