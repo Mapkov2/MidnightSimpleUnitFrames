@@ -54,6 +54,17 @@ for _, scope in ipairs({ "party", "raid" }) do
     local conf = h.GF.GetConf(scope)
     conf.enabled, conf.showPlayer = true, true
     conf.ciEnabled, conf.ciSlotTL, conf.aggroMode = true, "aggro", "ALL"
+    local general = h.env.MSUF_DB.general
+    local savedGeneralMode, savedGroupMode, savedGroupOverrides = general.aggroMode, conf.aggroMode, conf.hlOverride
+    general.aggroMode, conf.aggroMode, conf.hlOverride = "TANK", "ALL", nil
+    local compiled = h.GF.CompileSpecFromConf(scope, conf)
+    assert(compiled.border.aggroMode == "TANK" and compiled.cornerIndicators.aggroMode == "TANK",
+        scope .. ": All frames role filter did not reach border and corner indicators")
+    conf.aggroMode, conf.barStyle = "HEALER", { aggroMode = true }
+    compiled = h.GF.CompileSpecFromConf(scope, conf)
+    assert(compiled.border.aggroMode == "HEALER" and compiled.cornerIndicators.aggroMode == "HEALER",
+        scope .. ": explicit group role filter did not override All frames")
+    general.aggroMode, conf.aggroMode, conf.hlOverride, conf.barStyle = savedGeneralMode, savedGroupMode, savedGroupOverrides, nil
     unit = scope .. "1"
     h.GF.RefreshHeaderLayout()
     if scope == "raid" then

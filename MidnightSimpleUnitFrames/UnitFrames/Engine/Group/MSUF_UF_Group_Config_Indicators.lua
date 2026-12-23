@@ -215,7 +215,7 @@ function GF.CompileCornerIndicators(conf, kind)
     dispelSlots = dispelSlots,
     customSlots = customSlots,
     slotMap = slotMap,
-    aggroMode = conf.aggroMode or general.aggroMode or "ALL",
+    aggroMode = (MSUF.UF.BarKeyOwned(conf, "aggroMode") and conf.aggroMode) or general.aggroMode or conf.aggroMode or "ALL",
     aggroR = Num(conf.ciAggroColorR, 1),
     aggroG = Num(conf.ciAggroColorG, 0.55),
     aggroB = Num(conf.ciAggroColorB, 0),
