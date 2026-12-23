@@ -20,16 +20,19 @@ local GLOSS_OFF = { file = "msuf_skin_gloss_top", enabled = false }
 local function Shadow(alpha)
     return { kind = "band", file = "msuf_skin_shadow_outer", outer = 4, inner = 0, color = { 0, 0, 0, alpha }, tint = false }
 end
-local function RoundShadow(alpha)
-    return { kind = "quad", file = "msuf_skin_shadow_round", extent = 5, color = { 0, 0, 0, alpha }, tint = false }
-end
 local function Line(px, place, color, tint)
     return { kind = "line", px = px, place = place, color = color, tint = tint }
 end
 
+-- Built-in layers are read-only. Styles keep their own tint and geometry.
+local SHADOW_LIGHT, SHADOW_MEDIUM, SHADOW_DARK, SHADOW_HEAVY = Shadow(0.5), Shadow(0.6), Shadow(0.7), Shadow(0.8)
+local ROUND_SHADOW = { kind = "quad", file = "msuf_skin_shadow_round", extent = 5, color = { 0, 0, 0, 0.8 }, tint = false }
+local OUTLINE, INSET = Line(1, "outside"), Line(1, "inside")
+local CRESCENT_OFF = { file = GLOSS_CRESCENT, enabled = false }
+
 -- Shadow: soft outer shadow, inner vignette, frame line.
 Skins.Register("SHADOW1", {
-    text = "Glossy Shadow",
+    family = "Shadow", text = "Glossy Shadow",
     gloss = { file = GLOSS_CRESCENT, enabled = true },
     layers = {
         { kind = "band", file = "msuf_skin_shadow_soft", outer = 4, inner = 10 },
@@ -37,13 +40,13 @@ Skins.Register("SHADOW1", {
     },
 })
 Skins.Register("SHADOW2", {
-    text = "Inner Shade",
-    gloss = { file = GLOSS_CRESCENT, enabled = false },
+    family = "Shadow", text = "Inner Shade",
+    gloss = CRESCENT_OFF,
     layers = { { kind = "band", file = "msuf_skin_shadow_hard", outer = 0, inner = 13 } },
 })
 Skins.Register("SHADOW3", {
-    text = "Inner & Outer Shade",
-    gloss = { file = GLOSS_CRESCENT, enabled = false },
+    family = "Shadow", text = "Inner & Outer Shade",
+    gloss = CRESCENT_OFF,
     layers = {
         { kind = "band", file = "msuf_skin_shadow_outer", outer = 4, inner = 0 },
         { kind = "band", file = "msuf_skin_shadow_hard", outer = 0, inner = 13 },
@@ -56,13 +59,13 @@ Skins.Register("SHADOW3", {
     },
 })
 Skins.Register("SHADOW4", {
-    text = "Glossy Hairline",
+    family = "Shadow", text = "Glossy Hairline",
     gloss = { file = "msuf_skin_gloss_sheen", enabled = true },
-    layers = { Line(1, "inside") },
+    layers = { INSET },
 })
 Skins.Register("SHADOW5", {
-    text = "Soft Edge Shadow",
-    gloss = { file = GLOSS_CRESCENT, enabled = false },
+    family = "Shadow", text = "Soft Edge Shadow",
+    gloss = CRESCENT_OFF,
     layers = { { kind = "band", file = "msuf_skin_shadow_ring", outer = 3.75, inner = 5 } },
 })
 
@@ -71,8 +74,8 @@ local function Dark(id, text, band, inner, dim)
     local layers = {}
     if dim then layers[#layers + 1] = { kind = "dim", alpha = dim } end
     layers[#layers + 1] = { kind = "band", file = band, outer = 0, inner = inner }
-    layers[#layers + 1] = Line(1, "outside")
-    Skins.Register(id, { text = text, gloss = { file = GLOSS_CRESCENT, enabled = false }, layers = layers })
+    layers[#layers + 1] = OUTLINE
+    Skins.Register(id, { family = "Dark", text = text, gloss = CRESCENT_OFF, layers = layers })
 end
 Dark("DARK1", "Crisp Vignette", "msuf_skin_vignette_crisp", 9)
 Dark("DARK2", "Soft Vignette", "msuf_skin_vignette_soft", 14)
@@ -83,21 +86,25 @@ Dark("DARK5", "Crisp Dim Vignette", "msuf_skin_vignette_crisp", 9, 0.20)
 -- Frame: opaque frames over the icon edge, with drop shadow and top gloss.
 local function Frame(id, text, band, outer, inner, color, shadow, gloss)
     local layers = {}
-    if shadow then layers[#layers + 1] = Shadow(shadow) end
+    if shadow then layers[#layers + 1] = shadow end
     layers[#layers + 1] = { kind = "band", file = band, outer = outer, inner = inner, color = color }
-    Skins.Register(id, { text = text, color = WHITE, gloss = gloss or GLOSS_OFF, layers = layers })
+    Skins.Register(id, { family = "Frame", text = text, color = WHITE, gloss = gloss or GLOSS_OFF, layers = layers })
 end
-Frame("FRAME_SLIM", "Slim Bezel", "msuf_skin_frame_slim", 0.5, 2.5, nil, 0.7, GLOSS_TOP)
-Frame("FRAME_BOLD", "Wide Bezel", "msuf_skin_frame_bold", 1, 4, nil, 0.8, GLOSS_TOP)
-Frame("FRAME_DOUBLE", "Double Dark Trim", "msuf_skin_frame_double", 0.7, 2.9, { 0, 0, 0, 1 }, 0.5)
-Frame("FRAME_DOUBLE_LIGHT", "Double Light Trim", "msuf_skin_frame_double", 0.7, 2.9, WHITE, 0.6)
-Frame("FRAME_BEVEL", "Beveled Trim", "msuf_skin_frame_bevel", 0.5, 3, nil, 0.6, GLOSS_TOP)
-Frame("FRAME_DARK", "Recessed Bezel", "msuf_skin_frame_dark", 1, 7, nil, 0.7)
-Frame("FRAME_CLEAN", "Straight Bezel", "msuf_skin_frame_clean", 0.8, 5, nil, 0.5)
-Frame("FRAME_ROUNDED", "Rounded Bezel", "msuf_skin_frame_rounded", 2, 3.5, nil, 0.8, GLOSS_TOP)
-Frame("FRAME_STEEL", "Brushed Steel Bezel", "msuf_skin_frame_steel", 2, 3.5, { 0.78, 0.8, 0.84, 1 }, 0.6)
+Frame("FRAME_SLIM", "Slim Bezel", "msuf_skin_frame_slim", 0.5, 2.5, nil, SHADOW_DARK, GLOSS_TOP)
+Frame("FRAME_BOLD", "Wide Bezel", "msuf_skin_frame_bold", 1, 4, nil, SHADOW_HEAVY, GLOSS_TOP)
+Frame("FRAME_DOUBLE", "Double Dark Trim", "msuf_skin_frame_double", 0.7, 2.9, { 0, 0, 0, 1 }, SHADOW_LIGHT)
+Frame("FRAME_DOUBLE_LIGHT", "Double Light Trim", "msuf_skin_frame_double", 0.7, 2.9, WHITE, SHADOW_MEDIUM)
+Frame("FRAME_BEVEL", "Beveled Trim", "msuf_skin_frame_bevel", 0.5, 3, nil, SHADOW_MEDIUM, GLOSS_TOP)
+Frame("FRAME_DARK", "Recessed Bezel", "msuf_skin_frame_dark", 1, 7, nil, SHADOW_DARK)
+Frame("FRAME_CLEAN", "Straight Bezel", "msuf_skin_frame_clean", 0.8, 5, nil, SHADOW_LIGHT)
+Frame("FRAME_ROUNDED", "Rounded Bezel", "msuf_skin_frame_rounded", 2, 3.5, nil, SHADOW_HEAVY, GLOSS_TOP)
+Frame("FRAME_STEEL", "Brushed Steel Bezel", "msuf_skin_frame_steel", 2, 3.5, { 0.78, 0.8, 0.84, 1 }, SHADOW_MEDIUM)
 
 -- Metal: one grey bevelled frame, coloured per metal.
+local METAL_LAYERS = {
+    SHADOW_DARK,
+    { kind = "band", file = "msuf_skin_metal_frame", outer = 1, inner = 4 },
+}
 local METALS = {
     { "METAL_SILVER", "Polished Bezel - Cool Silver", { 0.86, 0.88, 0.92, 1 } },
     { "METAL_GOLD", "Polished Bezel - Warm Gold", { 1.0, 0.8, 0.32, 1 } },
@@ -116,44 +123,41 @@ local METALS = {
 for i = 1, #METALS do
     local metal = METALS[i]
     Skins.Register(metal[1], {
-        text = metal[2],
+        family = "Metal", text = metal[2],
         color = metal[3],
         gloss = GLOSS_TOP,
-        layers = {
-            Shadow(0.7),
-            { kind = "band", file = "msuf_skin_metal_frame", outer = 1, inner = 4 },
-        },
+        layers = METAL_LAYERS,
     })
 end
 
 -- Pixel: crisp lines, no gloss.
 local function Pixel(id, text, layers)
-    Skins.Register(id, { text = text, gloss = GLOSS_OFF, layers = layers })
+    Skins.Register(id, { family = "Pixel", text = text, gloss = GLOSS_OFF, layers = layers })
 end
-Pixel("PIXEL", "Single-Line Outline", { Line(1, "outside") })
+Pixel("PIXEL", "Single-Line Outline", { OUTLINE })
 Pixel("PIXEL_THICK", "Thick Pixel Outline", { Line(2, "outside") })
-Pixel("PIXEL_EDGE", "Inset Pixel Outline", { Line(1, "outside"), Line(1, "inside", { 1, 1, 1, 0.35 }, false) })
-Pixel("PIXEL_GLOW", "Shadowed Pixel Outline", { Shadow(0.6), Line(1, "outside") })
+Pixel("PIXEL_EDGE", "Inset Pixel Outline", { OUTLINE, Line(1, "inside", { 1, 1, 1, 0.35 }, false) })
+Pixel("PIXEL_GLOW", "Shadowed Pixel Outline", { SHADOW_MEDIUM, OUTLINE })
 Pixel("DREAM", "Feathered Inset", {
     { kind = "band", file = "msuf_skin_vignette_soft", outer = 0, inner = 14, color = { 0, 0, 0, 0.5 } },
-    Line(1, "inside"),
+    INSET,
 })
 Pixel("BORDERLESS", "No Trim", {})
 
 -- Blizzard: the game's own button art, referenced by atlas or path.
 Skins.Register("BLIZZARD_MODERN", {
-    text = "Blizzard Retail Button",
+    family = "Blizzard", text = "Blizzard Retail Button",
     atlas = "UI-HUD-ActionBar-IconFrame",
     gloss = GLOSS_OFF,
     layers = { { kind = "atlas", atlas = "UI-HUD-ActionBar-IconFrame", extent = 0.5, color = WHITE, tint = false } },
 })
 Skins.Register("BLIZZARD_CLASSIC", {
-    text = "Blizzard Classic Button",
+    family = "Blizzard", text = "Blizzard Classic Button",
     gloss = GLOSS_OFF,
     layers = { { kind = "quad", path = "Interface\\Buttons\\UI-Quickslot2", extent = 13.3, color = WHITE, tint = false } },
 })
 Skins.Register("COOLDOWN_MANAGER", {
-    text = "Blizzard Cooldown Frame",
+    family = "Blizzard", text = "Blizzard Cooldown Frame",
     shape = "ROUNDED",
     atlas = "UI-HUD-CoolDownManager-IconOverlay",
     gloss = GLOSS_OFF,
@@ -165,14 +169,14 @@ Skins.Register("COOLDOWN_MANAGER", {
 
 -- Glass: rounded icons (MSUF's rounded mask) with a glass edge.
 Skins.Register("GLASS", {
-    text = "Slim Glass Rim",
+    family = "Glass", text = "Slim Glass Rim",
     shape = "ROUNDED",
     color = WHITE,
     gloss = GLOSS_GLASS,
     layers = { { kind = "quad", file = "msuf_skin_glass_ring", extent = 2 } },
 })
 Skins.Register("GLASS_THICK", {
-    text = "Wide Glass Rim",
+    family = "Glass", text = "Wide Glass Rim",
     shape = "ROUNDED",
     color = WHITE,
     gloss = GLOSS_GLASS,
@@ -182,11 +186,11 @@ Skins.Register("GLASS_THICK", {
 -- Round: ring, gear and orb looks for circular icons.
 local function Round(id, text, file, extent, color)
     Skins.Register(id, {
-        text = text,
+        family = "Round", text = text,
         shape = "CIRCLE",
         color = color,
         gloss = GLOSS_DOME,
-        layers = { RoundShadow(0.8), { kind = "quad", file = file, extent = extent } },
+        layers = { ROUND_SHADOW, { kind = "quad", file = file, extent = extent } },
     })
 end
 Round("RING", "Segmented Ring", "msuf_skin_ring_segmented", 4, { 0.86, 0.86, 0.9, 1 })
@@ -199,7 +203,7 @@ Round("ORB_THIN", "Slim Orb Rim", "msuf_skin_orb_thin", 4, WHITE)
 
 -- Hex: MSUF's own hexagon edge (the one the Hexagon icon shape uses).
 Skins.Register("HEX", {
-    text = "Gilded Hex Frame",
+    family = "Round", text = "Gilded Hex Frame",
     shape = "HEXAGON",
     color = { 0.95, 0.82, 0.5, 1 },
     gloss = GLOSS_OFF,
@@ -208,12 +212,4 @@ Skins.Register("HEX", {
           tint = false },
         { kind = "quad", path = MSUF_MEDIA .. "ClassPower\\pip_hex_edge.tga", extent = 0.5 },
     },
-})
-
--- Gallery families: the Icon Skins page filters the gallery by these.
-Skins.AssignFamilies({
-    { "SHADOW", "Shadow" }, { "DARK", "Dark" }, { "FRAME", "Frame" }, { "METAL", "Metal" },
-    { "PIXEL", "Pixel" }, { "DREAM", "Pixel" }, { "BORDERLESS", "Pixel" }, { "GLASS", "Glass" },
-    { "RING", "Round" }, { "GEAR", "Round" }, { "ORB", "Round" }, { "HEX", "Round" },
-    { "BLIZZARD", "Blizzard" }, { "COOLDOWN_MANAGER", "Blizzard" },
 })
