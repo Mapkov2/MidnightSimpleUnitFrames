@@ -1255,6 +1255,35 @@ do
     popup.Sync()
     Check(popup.previewSlider:GetValue() == 40 and popup.previewSlider:GetAlpha() < 1, "live raid accepted a dummy count")
     CheckRaidSteps("live raid", live)
+    -- The position is saved again on every step of a drag, so a step that ends between two units must not shift the result.
+    do
+        local mover = EM2.Movers.Get("gf_raid")
+        raid.offsetX, raid.offsetY = 0, -220
+        for _, case in ipairs({ { 7, 13 }, { -25, -9 }, { 41, 5 } }) do
+            GF.RefreshGeometry("raid")
+            EM2.Movers.SyncAll()
+            local startX, startY, scale = raid.offsetX, raid.offsetY, ui:GetEffectiveScale()
+            local liveX, liveY = CenterUI(live)
+            mouseDown = true
+            cursorX, cursorY = Physical(mover)
+            mover:GetScript("OnMouseDown")(mover, "LeftButton")
+            for _ = 1, 2 do
+                cursorX, cursorY = cursorX + case[1] * scale / 2, cursorY + case[2] * scale / 2
+                for _ = 1, 3 do ticker:GetScript("OnUpdate")(ticker, .06) end
+            end
+            mouseDown = false
+            mover:GetScript("OnMouseUp")(mover, "LeftButton")
+            world.widgets:RunTimers()
+            local x, y = CenterUI(live)
+            Check(raid.offsetX - startX == case[1] and raid.offsetY - startY == case[2]
+                and math.abs(x - liveX - case[1]) < 0.001 and math.abs(y - liveY - case[2]) < 0.001,
+                ("live raid: the mouse moved by %d/%d, the saved position by %g/%g and the frames by %g/%g"):format(case[1], case[2],
+                    raid.offsetX - startX, raid.offsetY - startY, x - liveX, y - liveY))
+        end
+        raid.offsetX, raid.offsetY = -53, 0
+        GF.RefreshGeometry("raid")
+        EM2.Undo.Clear()
+    end
     -- The screen clamp of a live group anchor measures a scaled parent in UIParent units.
     do
         local clamp = Public("MSUF_UF_ClampAnchorOffsetOnScreen")
