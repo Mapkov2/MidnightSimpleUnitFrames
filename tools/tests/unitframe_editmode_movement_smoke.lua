@@ -42,6 +42,23 @@ env.BreakUpLargeNumbers = tostring
 local physicalHeight = 1440
 env.GetPhysicalScreenSize = function() return 2560, physicalHeight end
 env.C_PetInfo = { GetPetHappiness = function() return 3, 1.25, 0 end }
+local focusCreations = 0
+local createFrame = env.CreateFrame
+env.CreateFrame = function(kind, name, ...)
+    if name == "MSUF_FocusCastbarPreview" then focusCreations = focusCreations + 1 end
+    local frame = createFrame(kind, name, ...)
+    if name == "MSUF_ClassPowerContainer" then env[name] = frame end
+    return frame
+end
+if arg[2] == "Mists" then
+    env.UnitClass = function() return "Druid", "DRUID", 11 end
+    env.GetSpecialization = function() return 2 end
+    env.GetShapeshiftFormID = function() return nil end
+    env.UnitHasVehicleUI = function() return false end
+    env.UnitInVehicle = function() return false end
+    env.PlayerVehicleHasComboPoints = function() return false end
+    env.UnitPowerType = function() return 0, "MANA" end
+end
 world:Boot()
 local failure = world:FirstFailure()
 assert(not failure, failure and failure.message)
@@ -2699,6 +2716,75 @@ do
     local _, _, _, _, _, cast = EM2.Snap.GetFrameEdgesUI(castbarFrame)
     Check(below > cast and Gaps() == ("%d px"):format(below - cast + .5), "distance: castbar preview shows " .. Gaps())
     Release(castbarFrame)
+    EM2.Movers.SyncAll()
+    ClickMover("target")
+    local view = EM2.HUDDock.inspectorView
+    view:GetScript("OnClick")(view, "LeftButton")
+    world.widgets:RunTimers()
+    Check(EM2.Movers.SelectionOnly() and not castbarMover:IsVisible() and castbarFrame:IsVisible(),
+        "Selected only did not expose the castbar preview beneath its mover")
+    Hold(castbarFrame, nil, 15, -12)
+    local general = db.general
+    local midX, midY = general.castbarTargetOffsetX, general.castbarTargetOffsetY
+    cursorX, cursorY = cursorX + 11, cursorY - 6
+    Release(castbarFrame)
+    Check(general.castbarTargetOffsetX == midX + 11 and general.castbarTargetOffsetY == midY - 6,
+        "castbar: release discarded the last move")
+    Hold(castbarFrame, nil, 12, 0)
+    midX = general.castbarTargetOffsetX
+    cursorX, mouseDown = cursorX + 9, false
+    ticker:GetScript("OnUpdate")(ticker, .016)
+    Check(not castbarFrame.isDragging and not history.IsHistoryCapturing() and general.castbarTargetOffsetX == midX + 9,
+        "castbar: a missed MouseUp did not finish on the next tick")
+    cursorX = cursorX + 31
+    local nextTick = ticker:GetScript("OnUpdate")
+    if nextTick then nextTick(ticker, .016) end
+    Release(castbarFrame)
+    Check(general.castbarTargetOffsetX == midX + 9, "castbar: later motion or a late MouseUp changed the endpoint")
+    view:GetScript("OnClick")(view, "LeftButton")
+    -- SIZE has no current switch. Exercise its shared handler before the first tick.
+    local sizing = env.MSUF_EditModeSizing
+    env.MSUF_EditModeSizing = true
+    local undoCount = history.GetHistoryState().undoCount
+    mouseDown = true
+    castbarFrame:GetScript("OnMouseDown")(castbarFrame, "LeftButton")
+    cursorX, cursorY = cursorX + 13, cursorY + 9
+    Release(castbarFrame)
+    env.MSUF_EditModeSizing = sizing
+    Check(general.castbarTargetBarWidth == castbarFrame.dragStartWidth + 13
+        and general.castbarTargetBarHeight == castbarFrame.dragStartHeight + 9,
+        "castbar: release discarded a resize before the first tick")
+    Check(history.GetHistoryState().undoCount == undoCount + 1 and not castbarFrame.isDragging
+        and not castbarFrame._msufCastbarHistoryDrag, "castbar: release did not commit exactly one resize")
+    undoCount = history.GetHistoryState().undoCount
+    Hold(castbarFrame, nil, 0, 0)
+    cursorX = cursorX + 2
+    Release(castbarFrame)
+    Check(not castbarFrame.dragMoved and history.GetHistoryState().undoCount == undoCount,
+        "castbar: a shaky click created a move")
+    Hold(castbarFrame, nil, 12, 0)
+    local last = general.castbarTargetOffsetX
+    castbarFrame:Hide()
+    castbarFrame:GetScript("OnHide")(castbarFrame)
+    Check(not castbarFrame.isDragging and not history.IsHistoryCapturing(), "castbar: hiding left a drag open")
+    castbarFrame:Show()
+    castbarFrame:GetScript("OnShow")(castbarFrame)
+    cursorX = cursorX + 44
+    Release(castbarFrame)
+    Check(general.castbarTargetOffsetX == last, "castbar: stale release after re-show moved the bar")
+    for _, stop in ipairs({ "OnMouseUp", "OnUpdate" }) do
+        Hold(castbarFrame, nil, 12, 0)
+        last = general.castbarTargetOffsetX
+        cursorX = cursorX + 22
+        local lock = Public("MSUF_IsConfigCombatLocked")
+        Check(lock("PLAYER_REGEN_DISABLED") and not env.InCombatLockdown(), "castbar: combat edge setup failed")
+        if stop == "OnMouseUp" then castbarFrame:GetScript(stop)(castbarFrame, "LeftButton")
+        else ticker:GetScript(stop)(ticker, .016) end
+        Check(not castbarFrame.isDragging and not history.IsHistoryCapturing() and general.castbarTargetOffsetX == last,
+            "castbar: " .. stop .. " crossed the combat edge or left a drag open")
+        lock("PLAYER_REGEN_ENABLED")
+        Release(castbarFrame)
+    end
     tBuff:Show()
     -- Two selected frames move together: neither is the other's neighbour.
     OnlyMovers("player", "target")
@@ -2877,5 +2963,115 @@ do
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
         "a3 group: Edit Mode exit left group or ticker OnUpdate active")
 end
+-- An inactive Mists Druid resource keeps its editor anchor even while hidden.
+if arg[2] == "Mists" then
+    EM2.State.Exit()
+    db.general.editModeSnapEnabled = false
+    db.bars.showClassPower = true
+    Public("MSUF_ClassPower_Apply")()
+    assert(EM2.State.Enter("player"))
+    world.widgets:RunTimers()
+    local resource = assert(Public("MSUF_ClassPowerContainer"), "Mists Druid resource missing")
+    NativeGeometry(resource)
+    Check(resource._msufAnchorOnly == true and not resource:IsShown(), "Mists Druid: expected inactive resource anchor")
+    local cfg = assert(EM2.Registry.Get("classpower"))
+    local mover = assert(EM2.Movers.Get("classpower"))
+    NativeGeometry(mover)
+    EM2.Movers.SyncKey("classpower")
+    local x, y = CenterUI(resource)
+    local mx, my = CenterUI(mover)
+    Check(cfg.getFrame() == resource and mover:IsShown() and Near(mx, x) and math.abs(my-y) <= 8,
+        "Mists Druid: mover does not cover inactive resource anchor")
+    world.widgets:AdvanceTime(1)
+    cursorX, cursorY = Physical(mover)
+    mouseDown = true
+    local started = mover:GetScript("OnMouseDown")(mover, "LeftButton")
+    Check(started == true, "Mists Druid: resource drag rejected")
+    if started then
+        cursorX, cursorY = cursorX + 31, cursorY + 17
+        local update = ticker:GetScript("OnUpdate")
+        if update then update(ticker, .016) end
+        mouseDown = false
+        mover:GetScript("OnMouseUp")(mover, "LeftButton")
+        world.widgets:RunTimers()
+        local fx, fy = CenterUI(resource)
+        Check(Near(fx, x + 31) and Near(fy, y + 17), "Mists Druid: inactive resource did not move by +31/+17")
+    end
+    mouseDown = false
+    EM2.State.Exit()
+end
+
+-- Every preview entry point must respect the client's focus support.
+if arg[2] == "Vanilla" or arg[2] == "TBC" then
+    EM2.State.Exit()
+    db.general.editModeSnapEnabled = false
+    db.general.castbarPlayerPreviewEnabled = true
+    db.general.castbarFocusOffsetX, db.general.castbarFocusOffsetY = 120, 100
+    assert(EM2.State.Enter("player"))
+    local function CheckFocus(label)
+        world.widgets:RunTimers()
+        local f = core.Castbars.Frames.Get("focusPreview")
+        local m = EM2.Movers.Get("castbar_focus")
+        if arg[2] == "Vanilla" then
+            Check(not f and focusCreations == 0 and not (m and m:IsShown()),
+                "Vanilla focus: " .. label .. " created a preview or shown mover")
+        else
+            Check(f and f:IsShown() and m and m:IsShown(), "TBC focus: " .. label .. " missing preview or mover")
+        end
+    end
+    for _, detached in ipairs({ false, true }) do
+        db.general.castbarFocusDetached = detached
+        Public("MSUF_UpdatePlayerCastbarPreview")()
+        EM2.Movers.SyncAll()
+        CheckFocus("update")
+        local page = Public("MSUF_ApplyCastbarPagePreviewState")
+        local result = page("focus")
+        Check((result == "focus") == (arg[2] == "TBC"), "focus page preview returned wrong result")
+        EM2.Movers.SyncAll()
+        CheckFocus("page")
+        page(nil)
+        Public("MSUF_SetFocusCastbarTestMode")(true)
+        EM2.Movers.SyncAll()
+        CheckFocus("test mode")
+        local positioned = Public("MSUF_PositionCastbarPreviewUnit")("focus")
+        Check((positioned == true) == (arg[2] == "TBC"), "focus positioning returned wrong result")
+        CheckFocus("position")
+        core.Castbars.Previews.PositionFocusCastbarPreview()
+        CheckFocus("focus position")
+        Public("MSUF_SetFocusCastbarTestMode")(false)
+    end
+    -- The supported Vanilla target and TBC focus still respond to a real drag.
+    local unit = arg[2] == "Vanilla" and "target" or "focus"
+    local cap = unit == "target" and "Target" or "Focus"
+    db.general["castbar" .. cap .. "Detached"] = true
+    db.general["castbar" .. cap .. "OffsetX"], db.general["castbar" .. cap .. "OffsetY"] = 120, 100
+    Public("MSUF_Set" .. cap .. "CastbarTestMode")(true)
+    world.widgets:RunTimers()
+    EM2.Movers.SyncAll()
+    local f = assert(core.Castbars.Frames.Get(unit .. "Preview"))
+    local m = assert(EM2.Movers.Get("castbar_" .. unit))
+    NativeGeometry(f)
+    NativeGeometry(m)
+    local x, y = CenterUI(f)
+    world.widgets:AdvanceTime(1)
+    cursorX, cursorY = Physical(m)
+    mouseDown = true
+    local started = m:GetScript("OnMouseDown")(m, "LeftButton")
+    Check(started == true, unit .. ": supported castbar drag rejected")
+    if started then
+        cursorX, cursorY = cursorX + 31, cursorY + 17
+        local update = ticker:GetScript("OnUpdate")
+        if update then update(ticker, .016) end
+        mouseDown = false
+        m:GetScript("OnMouseUp")(m, "LeftButton")
+        world.widgets:RunTimers()
+        local fx, fy = CenterUI(f)
+        Check(Near(fx, x + 31) and Near(fy, y + 17), unit .. ": supported castbar did not follow drag")
+    end
+    mouseDown = false
+    Public("MSUF_Set" .. cap .. "CastbarTestMode")(false)
+    EM2.State.Exit()
+end
+
 assert(#failures==0,"unitframe_editmode_movement_smoke failed:\n"..table.concat(failures,"\n"))
 print("unitframe_editmode_movement_smoke: PASS ("..checks.." checks)")

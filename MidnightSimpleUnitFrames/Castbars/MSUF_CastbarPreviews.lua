@@ -134,6 +134,7 @@ local function GetDesiredPreviewSize(unit, frame)
 end
 
 local function CreatePreview(unit)
+    if not MSUF.Client.SupportsUnit(unit) then return nil end
     local config = PREVIEW_UNITS[unit]
     local existing = Frames.Get(unit .. "Preview")
     if existing then return existing end

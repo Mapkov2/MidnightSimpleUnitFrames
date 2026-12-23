@@ -15,15 +15,12 @@ local CASTBAR_PREVIEW_DRAG_APPLY_INTERVAL = 0.05
 
 local GeneralDB = Utils.EnsureCastbarGeneralDB
 
-local function InCombat()
-    return InCombatLockdown and InCombatLockdown()
-end
-
 --- Kernel Util and the Edit Mode shell (EM2, the nudge target, the castbar
 --- popup, the undo history) load before this file. MSUF_EM_UndoBeforeChange
 --- stays late-bound: the external Edit Mode provider hooks it at run time.
 local FILE = "Castbars/MSUF_CastbarPreviewEdit.lua"
 local Require = MSUF.Require
+local IsConfigCombatLocked = Require("MSUF_IsConfigCombatLocked", FILE)
 local Round = Require("MSUF_RoundOffset", FILE)
 local UndoBeginChange = Require("MSUF_EM_UndoBeginChange", FILE)
 local UndoCommitChange = Require("MSUF_EM_UndoCommitChange", FILE)
@@ -84,7 +81,7 @@ local function PulsePreview(unit)
 
     -- Keyed by the unit's config: a newer pulse replaces the pending one, and Edit Mode exit drops it.
     EM2.State.After(config, 8, function()
-        if not MSUF_UnitEditModeActive or InCombat() then
+        if not MSUF_UnitEditModeActive or IsConfigCombatLocked() then
             return
         end
 
@@ -115,7 +112,7 @@ local function RegisterPreviewNudgeTarget(frame, unit, config)
             return MSUF_UnitEditModeActive and frame.IsShown and frame:IsShown()
         end,
         Nudge = function(_, deltaX, deltaY)
-            if not MSUF_UnitEditModeActive or InCombat() then
+            if not MSUF_UnitEditModeActive or IsConfigCombatLocked() then
                 return
             end
 
@@ -143,10 +140,10 @@ local function UsesWidthSource(general, unit)
     return widthSource == "unitframe" or widthSource == "essential" or widthSource == "utility"
 end
 
---- One preview press's drag follow (a new closure per press, as before):
---- move or size the bar's settings with the cursor, snapped in Edit Mode.
+--- The driver and MouseUp share one cursor-to-settings calculation per preview.
 local function PreviewDragUpdate(unit, config)
-    return function(dragFrame, elapsed)
+    local lastDeltaX, lastDeltaY
+    return function(dragFrame, elapsed, releasing)
         if not dragFrame.isDragging then
             MSUF.EditModeKinds.Detach(dragFrame)
             return
@@ -157,17 +154,16 @@ local function PreviewDragUpdate(unit, config)
         local deltaX = currentCursorX / scale - (dragFrame.dragStartCursorX or currentCursorX / scale)
         local deltaY = currentCursorY / scale - (dragFrame.dragStartCursorY or currentCursorY / scale)
 
-        if not dragFrame.dragMoved and math.abs(deltaX) + math.abs(deltaY) < 6 then
-            return
-        end
-
         if not dragFrame.dragMoved then
+            if math.abs(deltaX) + math.abs(deltaY) < 6 then return end
             dragFrame.dragMoved = true
 
             dragFrame._msufCastbarHistoryDrag = UndoBeginChange("castbar", unit, "Move") == true
-            if dragFrame.dragMode == "MOVE" and EM2 and EM2.Snap then
+            if dragFrame.dragMode == "MOVE" and EM2 and EM2.Snap and (not releasing or EM2.Snap.IsEnabled()) then
                 EM2.Snap.BeginGaps({ mover = dragFrame, bar = dragFrame, key = "castbar_" .. unit })
             end
+        elseif releasing and deltaX == lastDeltaX and deltaY == lastDeltaY then
+            return
         end
 
         local liveGeneral = GeneralDB()
@@ -194,13 +190,16 @@ local function PreviewDragUpdate(unit, config)
                 snappedDeltaX = snappedX - (dragFrame._snapStartCX or 0)
                 snappedDeltaY = snappedY - (dragFrame._snapStartCY or 0)
             end
-            if snap then snap.ShowGaps(snappedDeltaX, snappedDeltaY) end
+            if snap and not releasing then snap.ShowGaps(snappedDeltaX, snappedDeltaY) end
 
             local toBar = dragFrame._msufDragToBarScale or 1
             liveGeneral[config.x] = Round((dragFrame.dragStartOffsetX or 0) + snappedDeltaX * toBar)
             liveGeneral[config.y] = Round((dragFrame.dragStartOffsetY or 0) + snappedDeltaY * toBar)
         end
 
+        -- MouseUp applies the final values once, after detaching the driver.
+        if releasing then return end
+        lastDeltaX, lastDeltaY = deltaX, deltaY
         Config.Invalidate()
         if dragFrame.dragMode == "MOVE" and PositionPreviewOnly(unit) then
             dragFrame._msufPreviewApplyAcc = CASTBAR_PREVIEW_DRAG_APPLY_INTERVAL
@@ -217,7 +216,7 @@ end
 
 --- The preview's OnMouseDown: the Edit Mode nudge target, the right-click
 --- position popup and the start of a move or size drag.
-local function PreviewMouseDown(unit, config)
+local function PreviewMouseDown(unit, config, tick)
     return function(self, button)
         if MSUF_UnitEditModeActive then
             RegisterPreviewNudgeTarget(self, unit, config)
@@ -226,14 +225,14 @@ local function PreviewMouseDown(unit, config)
         if button == "RightButton" then
             if MSUF_UnitEditModeActive
                 and not MSUF_EditModeSizing
-                and not InCombat()
+                and not IsConfigCombatLocked()
             then
                 OpenCastbarPositionPopup(unit, self)
             end
             return
         end
 
-        if button ~= "LeftButton" or not MSUF_UnitEditModeActive or InCombat() then
+        if button ~= "LeftButton" or not MSUF_UnitEditModeActive or IsConfigCombatLocked() then
             return
         end
 
@@ -282,45 +281,37 @@ local function PreviewMouseDown(unit, config)
             self._snapHH = (top - bottom) * 0.5 * frameScale / uiScale
         end
 
-        MSUF.EditModeKinds.Attach("castbar", self, PreviewDragUpdate(unit, config))
+        MSUF.EditModeKinds.Attach("castbar", self, tick)
     end
 end
 
---- The preview's OnMouseUp: end the drag, apply it and commit its undo step;
---- a click without a drag opens the position popup.
-local function PreviewMouseUp(unit)
+--- Only a release takes a final sample. Hiding keeps the last previewed settings.
+local function PreviewDragStop(unit, update)
     return function(self, button)
-        if button ~= "LeftButton" then
-            return
-        end
+        if not self.isDragging or (button and button ~= "LeftButton") then return end
 
+        local released = button == "LeftButton" and MSUF_UnitEditModeActive and self:IsVisible() and not IsConfigCombatLocked()
+        if released then update(self, 0, true) end
         local moved = self.dragMoved
-        if self.isDragging then
-            self.isDragging = false
-            MSUF.EditModeKinds.Detach(self)
-            self._msufPreviewApplyAcc = nil
-            self._msufPopupSyncAcc = nil
+        self.isDragging = false
+        MSUF.EditModeKinds.Detach(self)
+        self._msufPreviewApplyAcc = nil
+        self._msufPopupSyncAcc = nil
 
-            local snap = EM2 and EM2.Snap
-            if snap and snap.HideGuides then
-                snap.HideGuides()
-            end
-        end
-
-        PulsePreview(unit)
-        if moved then
-            Config.Invalidate()
-            ApplyUnitAndSync(unit)
+        local snap = EM2 and EM2.Snap
+        if snap and snap.HideGuides then snap.HideGuides() end
+        if released then
+            if moved then Config.Invalidate() end
+            PulsePreview(unit)
+            if moved then ApplyUnitAndSync(unit) end
         end
         if self._msufCastbarHistoryDrag then
             self._msufCastbarHistoryDrag = nil
-            UndoCommitChange()
+            -- Shared history defers the pending step at the combat edge.
+            if MSUF_UnitEditModeActive then UndoCommitChange() end
         end
 
-        if not moved
-            and MSUF_UnitEditModeActive
-            and not InCombat()
-        then
+        if released and not moved then
             local picker, movers = EM2 and EM2.OverlapPicker, EM2 and EM2.Movers
             if picker and movers and picker.TryOpen(movers.Get("castbar_" .. unit), self, function(anchor)
                 OpenCastbarPositionPopup(unit, anchor)
@@ -342,8 +333,20 @@ local function SetupCastbarPreviewEditHandlers(frame, unit)
     frame:SetFrameStrata("DIALOG")
     frame:EnableMouse(true)
 
-    frame:SetScript("OnMouseDown", PreviewMouseDown(unit, config))
-    frame:SetScript("OnMouseUp", PreviewMouseUp(unit))
+    local update = PreviewDragUpdate(unit, config)
+    local stop = PreviewDragStop(unit, update)
+    local function Tick(self, elapsed)
+        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+            stop(self, "LeftButton")
+        elseif not MSUF_UnitEditModeActive or IsConfigCombatLocked() then
+            stop(self)
+        else
+            update(self, elapsed)
+        end
+    end
+    frame:SetScript("OnMouseDown", PreviewMouseDown(unit, config, Tick))
+    frame:SetScript("OnMouseUp", stop)
+    frame:HookScript("OnHide", stop)
 end
 
 PreviewEdit.SetupCastbarPreviewEditHandlers = SetupCastbarPreviewEditHandlers

@@ -184,7 +184,7 @@ end
 
 local function ResourceMoverBounds(frame, above)
     if not frame then return nil end
-    local l, r, t, b = FrameRectToUI(frame)
+    local l, r, t, b = MSUF.Geometry.EditRect(frame)
     if not l then return nil end
     local extra = max(0, 16 - (t - b))
     if above then t = t + extra else b = b - extra end
