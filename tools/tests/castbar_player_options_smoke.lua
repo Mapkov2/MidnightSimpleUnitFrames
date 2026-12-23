@@ -411,15 +411,27 @@ Check(target ~= nil, "range composition was not exercised")
 env.MSUF_UnitEditModeActive = true
 g.castbarPlayerShowSpellRank = false
 C.Config.Compile("style")
-C.Previews.SetPlayerCastbarTestMode(true, true)
+local hideTicks = C.ChannelTicks.PlayerChannelHasteMarkers_Hide
+local tickHides = 0
+C.ChannelTicks.PlayerChannelHasteMarkers_Hide = function(...)
+    tickHides = tickHides + 1
+    return hideTicks(...)
+end
 local testPreview = C.Frames.playerPreview or player
+testPreview._msufPlayerChannelTickRuntimeActive = true
+C.Previews.SetPlayerCastbarTestMode(true, true)
 Check(testPreview.MSUF_testMode == true, "player test preview did not start")
+testPreview.latencyText = testPreview.statusBar:CreateFontString(nil, "OVERLAY")
+testPreview.latencyText:Show()
+Check(tickHides == 1, "player test cast did not clear kicked-channel tick markers")
+C.ChannelTicks.PlayerChannelHasteMarkers_Hide = hideTicks
 g.castbarPlayerShowSpellRank = true
 C.Config.Compile("style")
 C.Utils.RefreshCastbarSpellNameText(testPreview)
 Check(not ranked or testPreview.castText.text:find("Rank 4", 1, true), "running player test preview did not acquire rank")
 C.Previews.SetPlayerCastbarTestMode(false, true)
 Check(testPreview == player and testPreview.MSUF_testMode == nil, "a test on the live player castbar did not stop")
+Check(not testPreview.latencyText:IsShown(), "stopped test cast retained latency text")
 env.MSUF_UnitEditModeActive = false
 -- Leaving Edit Mode during a real cast: the disable call must not paint the preview onto the live bar.
 g.castbarPlayerPreviewEnabled = false
@@ -472,6 +484,28 @@ end
 local function GCDBarShown()
     return player:IsShown() and player._msufGCDActive == true and player.castText.text:find("1449", 1, true) ~= nil
 end
+local updateGCDColor = C.Player.PlayerCastbar_UpdateColorForInterruptible
+local gcdInterruptibility, gcdColorCalls
+gcdColorCalls = 0
+C.Player.PlayerCastbar_UpdateColorForInterruptible = function(frame)
+    gcdColorCalls = gcdColorCalls + 1
+    gcdInterruptibility = frame.isNotInterruptible
+    return updateGCDColor(frame)
+end
+world:StartCast("player", "Blocked cast", 2, 101,
+    { spellID = 133, guid = "Cast-NotInterruptible", notInterruptible = true })
+world:Fire(player, "UNIT_SPELLCAST_START", "player", "Cast-NotInterruptible", 133, 101)
+Check(player.isNotInterruptible == true, "non-interruptible cast precondition was not established")
+world.casting.player = nil
+world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "Cast-NotInterruptible", 133, 101)
+world:Advance(.5)
+Check(player.isNotInterruptible == nil, "stopped cast retained its GCD interrupt color")
+gcdInterruptibility, gcdColorCalls = nil, 0
+Instant()
+Check(gcdColorCalls > 0 and gcdInterruptibility ~= true,
+    "instant GCD kept the prior cast's not-interruptible color")
+C.Player.PlayerCastbar_UpdateColorForInterruptible = updateGCDColor
+world:Advance(1.5)
 local function Kick(stopFirst)
     Cast("Kicked", "Kicked recipient")
     world:Advance(.5)
@@ -588,6 +622,15 @@ do
     end
     local width = g.castbarPlayerBarWidth
     g.castbarShowLatencyText, g.castbarShowChannelTicks = true, true
+    g.castbarFadeEnabled, g.castbarShowLatency = false, true
+    applySettings()
+    KickedChannel()
+    Check(player.MSUF_isChanneled == nil, "a kicked channel left channel state on the player bar")
+    Instant()
+    Check(ShownTicks() == 0, "the GCD bar shows tick lines from the kicked channel")
+    ChangeWidth()
+    Check(ShownTicks() == 0, "a castbar option change restored tick lines from the kicked channel on the GCD bar")
+    world:Advance(1.5)
     for _, option in ipairs({ "zone and text", "fade", "text only" }) do
         g.castbarFadeEnabled, g.castbarShowLatency = option == "fade", option ~= "text only"
         applySettings()

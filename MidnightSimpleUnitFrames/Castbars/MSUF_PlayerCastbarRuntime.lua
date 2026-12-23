@@ -1284,6 +1284,8 @@ local function ShowInterruptFeedback(frame, label)
     if not frame or not frame.statusBar then return end
 
     MarkPlayerStateInactive(frame)
+    frame.MSUF_isChanneled = nil
+    HideChannelHasteMarkers(frame)
     frame._msufSoftResyncToken = (frame._msufSoftResyncToken or 0) + 1
     frame._msufSoftResyncScheduledToken = nil
     ClearPendingPlayerInterrupt(frame)

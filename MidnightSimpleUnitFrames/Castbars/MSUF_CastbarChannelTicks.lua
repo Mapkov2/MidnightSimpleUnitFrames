@@ -39,50 +39,57 @@ local MAX_AUTO_TICK_COUNT = HAS_ERA_SPELL_DATA and 15 or 12
 -- Fixed tick counts keep their number of ticks under haste; interval entries
 -- gain ticks when the channel duration grows. Unknown channels deliberately
 -- retain the legacy five-line layout instead of losing their markers.
-local CHANNEL_TICK_DATA = {
-    -- Evoker
-    [356995] = { ticks = 4, modSpell = 1219723, modTicks = 5 }, -- Disintegrate / Azure Celerity
-    -- Priest
-    [15407] = { ticks = 6 }, -- Mind Flay
-    [48045] = { ticks = 6 }, -- Mind Sear
-    [64843] = { ticks = 4 }, -- Divine Hymn
-    [47757] = { ticks = 3, modSpell = 193134, modTicks = 4 }, -- Penance (Heal) / Castigation
-    [47758] = { ticks = 3, modSpell = 193134, modTicks = 4 }, -- Penance (Damage) / Castigation
-    [373129] = { ticks = 3 }, -- Dark Reprimand (Damage)
-    [400171] = { ticks = 3 }, -- Dark Reprimand (Heal)
-    -- Mage
-    [5143] = { ticks = 5 }, -- Arcane Missiles
-    [12051] = { ticks = 6 }, -- Evocation
-    [205021] = { ticks = 5 }, -- Ray of Frost
-    -- Druid
-    [740] = { ticks = 4 }, -- Tranquility
-    -- Demon Hunter
-    [198013] = { tickInterval = 0.2 }, -- Eye Beam
-    [473728] = { tickInterval = 0.2 }, -- Void Ray
-    [212084] = { ticks = 10 }, -- Fel Devastation
-    -- Warlock
-    [198590] = { ticks = 5 }, -- Drain Soul
-    [755] = { ticks = 5 }, -- Health Funnel
-    [234153] = { ticks = 5 }, -- Drain Life
-    -- Death Knight
-    [206931] = { ticks = 3 }, -- Blooddrinker
-    -- Monk
-    [113656] = { ticks = 4 }, -- Fists of Fury
-    [115175] = { ticks = 12 }, -- Soothing Mist
-    [443028] = { ticks = 4 }, -- Celestial Conduit
-    -- Racial
-    [291944] = { ticks = 6 }, -- Regeneratin'
-}
-
--- Classic Era spell data has one spell ID per rank. Only five IDs above exist
--- there, and all five tick differently (Mind Flay 3 times, Health Funnel 10),
--- so WoW Forever and Classic Era use their own table keyed by every rank. Counts
--- are SpellDuration / EffectAuraPeriod of the channel's periodic effect in the
--- client DB of WoW Forever build 1.60.1.69876, identical to Era where the ID
--- exists; an ID that only one of the two clients knows is never the active
--- spell on the other. Evocation (a regeneration buff) and Tame Beast (a single
--- pulse) keep the default layout.
-if HAS_ERA_SPELL_DATA then
+local CHANNEL_TICK_DATA
+if not HAS_ERA_SPELL_DATA then
+    local three = { ticks = 3 }
+    local four = { ticks = 4 }
+    local five = { ticks = 5 }
+    local six = { ticks = 6 }
+    local penance = { ticks = 3, modSpell = 193134, modTicks = 4 }
+    local beam = { tickInterval = 0.2 }
+    CHANNEL_TICK_DATA = {
+        -- Evoker
+        [356995] = { ticks = 4, modSpell = 1219723, modTicks = 5 }, -- Disintegrate / Azure Celerity
+        -- Priest
+        [15407] = six, -- Mind Flay
+        [48045] = six, -- Mind Sear
+        [64843] = four, -- Divine Hymn
+        [47757] = penance, -- Penance (Heal) / Castigation
+        [47758] = penance, -- Penance (Damage) / Castigation
+        [373129] = three, -- Dark Reprimand (Damage)
+        [400171] = three, -- Dark Reprimand (Heal)
+        -- Mage
+        [5143] = five, -- Arcane Missiles
+        [12051] = six, -- Evocation
+        [205021] = five, -- Ray of Frost
+        -- Druid
+        [740] = four, -- Tranquility
+        -- Demon Hunter
+        [198013] = beam, -- Eye Beam
+        [473728] = beam, -- Void Ray
+        [212084] = { ticks = 10 }, -- Fel Devastation
+        -- Warlock
+        [198590] = five, -- Drain Soul
+        [755] = five, -- Health Funnel
+        [234153] = five, -- Drain Life
+        -- Death Knight
+        [206931] = three, -- Blooddrinker
+        -- Monk
+        [113656] = four, -- Fists of Fury
+        [115175] = { ticks = 12 }, -- Soothing Mist
+        [443028] = four, -- Celestial Conduit
+        -- Racial
+        [291944] = six, -- Regeneratin'
+    }
+else
+    -- Classic Era spell data has one spell ID per rank. Only five IDs above exist
+    -- there, and all five tick differently (Mind Flay 3 times, Health Funnel 10),
+    -- so WoW Forever and Classic Era use their own table keyed by every rank. Counts
+    -- are SpellDuration / EffectAuraPeriod of the channel's periodic effect in the
+    -- client DB of WoW Forever build 1.60.1.69876, identical to Era where the ID
+    -- exists; an ID that only one of the two clients knows is never the active
+    -- spell on the other. Evocation (a regeneration buff) and Tame Beast (a single
+    -- pulse) keep the default layout.
     CHANNEL_TICK_DATA = {}
     local ERA_CHANNEL_TICKS = {
         [3] = {

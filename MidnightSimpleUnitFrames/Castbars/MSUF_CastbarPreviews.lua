@@ -5,6 +5,7 @@ local Castbars = MSUF.Require("MSUF", "Castbars/MSUF_CastbarPreviews.lua").Castb
 local Config = Castbars.Config
 local Fade = Castbars.Style.Fade
 local Anchors = Castbars.Anchors
+local ChannelTicks = Castbars.ChannelTicks
 local Backend = Castbars.Backend
 local Core = Castbars.Core
 local Driver = Castbars.Driver
@@ -259,6 +260,7 @@ local function ClearPreviewTest(frame, unit)
     end
     ResetCastbarGlowFade(frame)
     if frame.latencyBar then frame.latencyBar:Hide() end
+    if frame.latencyText then frame.latencyText:Hide() end
 
     SetTextIfChanged(frame.timeText, "")
     if frame.castText then
@@ -350,6 +352,9 @@ end
 
 local function StartPreviewTest(frame)
     if not (frame and frame.statusBar) then return end
+    if frame._msufPlayerChannelTickRuntimeActive then
+        ChannelTicks.PlayerChannelHasteMarkers_Hide(frame)
+    end
 
     frame.MSUF_testMode = true
     frame._msufTestActive = true
