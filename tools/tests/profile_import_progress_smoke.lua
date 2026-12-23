@@ -111,10 +111,21 @@ core.ProfileImportReview.BeginImport = function(...)
     return job
 end
 
+-- Stubs only expose a widget's own shown bit. Native visibility includes parents.
+local function Visible(widget)
+    while widget do
+        if not widget:IsShown() then return false end
+        widget = widget:GetParent()
+    end
+    return true
+end
 local function CheckPaste()
     local scroll = box:GetParent()
     local host = scroll:GetParent()
     local paste = assert(Progress(host), "profile input is missing paste feedback")
+    assert(paste.spinner and paste.spinner.template == "SpinnerTemplate", "paste requires native animation")
+    assert(progress.spinner and progress.spinner.template == "SpinnerTemplate", "import requires native animation")
+    assert(not Visible(paste.spinner) and not Visible(progress.spinner))
     local raw = "MSUFS3:" .. string.rep("A", 40000) .. "\r\nMSUF3:" .. string.rep("B", 8000) .. "\r\nMSUFSKIN:" .. string.rep("C", 2000)
     local changes, scrollWrites, textWrites, offset = 0, 0, 0, 0
     -- The widget model does not derive focus or viewport height from input and anchors.
@@ -135,10 +146,26 @@ local function CheckPaste()
     scroll.GetVerticalScroll = function() return offset end
 
     box:SetFocus()
+    local function Key(event,key) MenuWorld.FireScript(box,event,key) end
+    Key("OnKeyDown","LCTRL")
+    assert(Visible(paste.spinner) and not paste.panel:IsShown(), "no early feedback before Ctrl+V")
+    Key("OnKeyDown","C")
+    assert(not Visible(paste.spinner), "copy left paste feedback running")
+    Key("OnKeyDown","RCTRL")
+    Key("OnKeyUp","RCTRL")
+    assert(not Visible(paste.spinner), "unreleased modifier feedback")
+    Key("OnKeyDown","LCTRL")
+    Key("OnKeyDown","V")
+    assert(Visible(paste.spinner) and paste.panel:IsShown() and paste.bar:GetValue()==0, "missing pre-paste status")
+    Drain()
+    assert(not Visible(paste.spinner), "empty clipboard left feedback running")
+    Key("OnKeyDown","LCTRL")
+    Key("OnKeyDown","V")
     box:SetText(raw)
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -300, 1, 12)
     MenuWorld.FireScript(box, "OnTextChanged", false)
-    assert(paste:IsShown() and paste.bar:GetValue() == 1, "paste-only callback did not start visible feedback")
+    Key("OnKeyUp","LCTRL")
+    assert(Visible(paste.spinner) and paste.bar:GetValue() == 1, "paste-only callback did not start visible feedback")
     assert(M.profileImportString == raw and box:GetText() == raw, "paste changed the raw Suite separators")
     MenuWorld.FireScript(box, "OnTextChanged", true)
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -450, 1, 12)
@@ -170,7 +197,7 @@ local function CheckPaste()
 
     Text(box, raw .. "DDEEFF")
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -800, 1, 12)
-    assert(paste:IsShown())
+    assert(Visible(paste.spinner), "bulk input without a key did not show the spinner")
     MenuWorld.FireScript(host, "OnHide")
     Drain()
     assert(not paste:IsShown() and scrollWrites == 1, "hidden editor ran a stale paste callback")
@@ -217,12 +244,17 @@ local function CheckQuickMode()
     assert(highlights == 1, "quick mode did not select the existing text for replacement")
 
     local raw = "MSUFS3:MSUF3:" .. string.rep("A", 102000) .. "\r\nMSUFM1:MSUF3:É雪\r\nMSKIN1:" .. string.rep("B", 7000)
+    local paste = Progress(host)
+    MenuWorld.FireScript(box,"OnKeyDown","LCTRL")
+    assert(Visible(paste.spinner), "quick paste feedback went off-screen with the editor")
     Text(box, raw)
+    assert(Visible(paste.spinner) and paste.panel:IsShown(), "quick paste did not start")
     MenuWorld.FireScript(box, "OnCursorChanged", 0, -900, 1, 12)
     Drain()
     assert(M.profileImportString == raw and box:GetText() == raw and begun == 0 and prompts == 0 and db.player.width == oldWidth,
         "quick paste changed the multiline string or applied a profile")
     assert(scrollWrites == 0 and textWrites == 1, "quick paste scrolled or rewrote the native field")
+    assert(not Visible(paste.spinner), "quick paste did not release its spinner")
     MenuWorld.FireScript(host, "OnMouseDown", "LeftButton")
     assert(highlights == 2, "quick paste area did not select text for replacement")
 

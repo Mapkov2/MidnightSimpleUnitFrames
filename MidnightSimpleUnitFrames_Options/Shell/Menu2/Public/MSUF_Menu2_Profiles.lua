@@ -252,20 +252,27 @@ local function StyleProfileInput(editBox, width, height, multiline)
     return editBox
 end
 local function CreateProfileProgress(parent)
-    local progress = T.Panel(parent, nil, T.colors.coreShadow, T.colors.borderSoft)
+    local progress = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    progress:Hide()
     progress:SetHeight(46)
-    progress.label = T.Font(progress, "GameFontHighlightSmall", "", T.colors.text)
-    progress.label:SetPoint("TOPLEFT", progress, "TOPLEFT", 10, -8)
+    local panel = T.Panel(progress, nil, T.colors.coreShadow, T.colors.borderSoft)
+    panel:SetAllPoints(progress)
+    progress.panel = panel
+    progress.spinner = CreateFrame("Frame", nil, progress, "SpinnerTemplate")
+    progress.spinner:SetSize(30, 30)
+    progress.spinner:SetPoint("LEFT", progress, "LEFT", 8, 0)
+    progress.spinner:SetFrameLevel(panel:GetFrameLevel() + 1)
+    progress.label = T.Font(panel, "GameFontHighlightSmall", "", T.colors.text)
+    progress.label:SetPoint("TOPLEFT", progress, "TOPLEFT", 46, -8)
     progress.label:SetPoint("TOPRIGHT", progress, "TOPRIGHT", -10, -8)
     progress.label:SetJustifyH("LEFT")
-    progress.bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, progress))
-    progress.bar:SetPoint("BOTTOMLEFT", progress, "BOTTOMLEFT", 10, 9)
+    progress.bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, panel))
+    progress.bar:SetPoint("BOTTOMLEFT", progress, "BOTTOMLEFT", 46, 9)
     progress.bar:SetPoint("BOTTOMRIGHT", progress, "BOTTOMRIGHT", -10, 9)
     progress.bar:SetHeight(7)
     progress.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     local color = T.colors.accent
     progress.bar:SetStatusBarColor(color[1], color[2], color[3])
-    progress:Hide()
     return progress
 end
 
@@ -273,7 +280,7 @@ local PasteInput = {}
 local PASTE_FEEDBACK_SECONDS = 0.35
 
 function PasteInput.Release(input)
-    if PasteInput.active == input and not input.scrollTask and not input.hideTask then
+    if PasteInput.active == input and not input.armed and not input.scrollTask and not input.hideTask then
         PasteInput.active = nil
     end
 end
@@ -282,7 +289,7 @@ function PasteInput.Stop(input)
     if not input then return end
     if input.scrollTask then input.scrollTask:Cancel() end
     if input.hideTask then input.hideTask:Cancel() end
-    input.scrollTask, input.hideTask = nil, nil
+    input.scrollTask, input.hideTask, input.armed = nil, nil, nil
     input.cursorTop, input.cursorHeight, input.receiving, input.waitForPaint = nil, nil, nil, nil
     input.progress:Hide()
     PasteInput.Release(input)
@@ -331,16 +338,51 @@ function PasteInput.Queue(input)
     end
 end
 
+-- The client owns the paste. A modifier can arrive a frame before V, while
+-- OnTextChanged can arrive only after the entire clipboard has been inserted.
+-- Prime just the ring. Do not claim a paste for Ctrl+A or Ctrl+C.
+function PasteInput.Disarm(input)
+    if not input.armed then return end
+    input.armed = nil
+    input.progress:Hide()
+    PasteInput.Release(input)
+end
+
+function PasteInput.Show(input, value)
+    if input.hideTask then input.hideTask:Cancel() end
+    input.hideTask, input.armed = nil, nil
+    local progress = input.progress
+    if not progress.panel:IsShown() then progress.panel:Show() end
+    progress.bar:SetValue(value)
+    progress:Show()
+    PasteInput.active = input
+end
+
+function PasteInput.KeyDown(input, key)
+    if input.receiving or not input.host:IsVisible() then return end
+    if key == "LCTRL" or key == "RCTRL" or key == "LMETA" or key == "RMETA" then
+        if input.progress:IsShown() then return end
+        input.armed = true
+        PasteInput.active = input
+        input.progress.panel:Hide()
+        input.progress:Show()
+    elseif (key == "V" and (input.armed or IsControlKeyDown())) or (key == "INSERT" and IsShiftKeyDown()) then
+        PasteInput.Show(input, 0)
+        -- Covers an empty clipboard, unchanged contents or a rejected paste.
+        input.hideTask = M.MenuRuntime:Schedule(PASTE_FEEDBACK_SECONDS, input.hide, "profile-paste-feedback")
+        if not input.hideTask then input.hide() end
+    else
+        PasteInput.Disarm(input)
+    end
+end
+
 function PasteInput.Receive(input, previous, text)
     local delta = math.abs(#text - #previous)
     -- Bulk insertion can arrive without a key event. A single UTF-8 letter
     -- can change the byte length by up to four.
     if #text < 32 or (delta > 0 and delta <= 4) or not input or not input.host:IsVisible() then return end
-    if input.hideTask then input.hideTask:Cancel() end
-    input.hideTask, input.receiving, input.waitForPaint = nil, true, true
-    T.SetTranslatedText(input.progress.label, M.Tr("Updating profile string..."))
-    input.progress.bar:SetValue(1)
-    input.progress:Show()
+    input.receiving, input.waitForPaint = true, true
+    PasteInput.Show(input, 1)
     PasteInput.Queue(input)
 end
 
@@ -419,6 +461,7 @@ function PasteInput.Attach(editBox, scroll, host)
     progress:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -26, 6)
     progress:SetFrameLevel(scroll:GetFrameLevel() + 3)
     progress.bar:SetMinMaxValues(0, 2)
+    T.SetTranslatedText(progress.label, M.Tr("Updating profile string..."))
     local input = { host = host, scroll = scroll, progress = progress, editBox = editBox }
     input.flush = function() PasteInput.Flush(input) end
     input.hide = function()
@@ -426,14 +469,18 @@ function PasteInput.Attach(editBox, scroll, host)
         progress:Hide()
         PasteInput.Release(input)
     end
+    local function Disarm() PasteInput.Disarm(input) end
+    editBox:HookScript("OnKeyDown", function(_, key) PasteInput.KeyDown(input, key) end)
+    editBox:HookScript("OnKeyUp", Disarm)
+    editBox:HookScript("OnEditFocusLost", Disarm)
     host:HookScript("OnHide", function() PasteInput.Stop(input) end)
     host:SetScript("OnMouseDown", function(_, button)
         if input.quick and button == "LeftButton" then PasteInput.FocusQuick(input) end
     end)
     editBox:SetScript("OnCursorChanged", function(_, _, cursorY, _, cursorH)
-        if input.quick or not host:IsVisible() then return end
+        if input.quick or (not input.scrollTask and not host:IsVisible()) then return end
         input.cursorTop, input.cursorHeight = -(tonumber(cursorY) or 0), tonumber(cursorH) or 0
-        PasteInput.Queue(input)
+        if not input.scrollTask then PasteInput.Queue(input) end
     end)
     return input
 end
