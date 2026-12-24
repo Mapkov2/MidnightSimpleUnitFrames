@@ -238,16 +238,16 @@ end
 local function ProfileName()
     return Fields.ProfileName(Database())
 end
--- A Suite import can still fail after its automatic point displaced older
+-- A restore or import can fail after its automatic point displaced older
 -- ones. Keep just the point references until the other stores commit.
-function W.CaptureImportPoints(name)
-    local saved = Stored()
-    if not saved or #saved.points == 0 then return end
+local function CapturePoints(saved, name, pending)
     local kept = {}
     for i = 1, math.min(#saved.points, MAX_POINTS) do kept[i] = saved.points[i] end
-    return function()
+    return function(expectedCount)
         if Stored() ~= saved then return end
         local points = saved.points
+        -- Only undo our insertion and its evictions, never a provider's later edit.
+        if pending and (points[1] ~= pending or #points ~= expectedCount) then return end
         if not points[1] or points[1].profile ~= name or not points[1].automatic then return end
         for i = 2, #points do
             if points[i] ~= kept[i - 1] then return end
@@ -257,7 +257,12 @@ function W.CaptureImportPoints(name)
     end
 end
 
-function W.Checkpoint(label, automatic)
+function W.CaptureImportPoints(name)
+    local saved = Stored()
+    if saved and #saved.points > 0 then return CapturePoints(saved, name) end
+end
+
+local function Checkpoint(label, automatic, provisional)
     local ok, why = W.CanEdit()
     if not ok then return false, why end
     local snapshot, reason, bytes = W.Snapshot()
@@ -280,6 +285,7 @@ function W.Checkpoint(label, automatic)
             between = previous
         end
     end
+    local undo = provisional and CapturePoints(saved, point.profile, point)
     table.insert(saved.points, 1, point)
     local total = 0
     for i = #saved.points, MAX_POINTS + 1, -1 do table.remove(saved.points, i) end
@@ -288,7 +294,11 @@ function W.Checkpoint(label, automatic)
         total = total - (saved.points[#saved.points].bytes or MAX_BYTES)
         table.remove(saved.points)
     end
-    return true, point.id
+    return true, point.id, undo, #saved.points
+end
+function W.Checkpoint(label, automatic)
+    local ok, id = Checkpoint(label, automatic)
+    return ok, id
 end
 function W.Points(metadataOnly)
     local result = {}
@@ -376,7 +386,7 @@ function W.ApplySnapshot(snapshot, label)
     -- before the checkpoint or any provider restore touches live settings.
     local normalized, normalizeWhy = MSUF.ProfileImportReview.PrepareSnapshot(candidate.core)
     if not normalized then return false, normalizeWhy or "Invalid restore point." end
-    local checkpoint, checkpointWhy = W.Checkpoint(label or "Before profile change", true)
+    local checkpoint, checkpointWhy, undoCheckpoint, pointCount = Checkpoint(label or "Before profile change", true, true)
     if not checkpoint then return false, checkpointWhy end
     local prepared = MSUF.History.PrepareHistoryChange(label, "profile-workbench")
     local completed, failure = false, nil
@@ -403,8 +413,12 @@ function W.ApplySnapshot(snapshot, label)
         local rollback = RestoreProviders(before)
         Fields.StripExternal(before.core)
         rollback = MSUF.ProfileImportReview.Commit(before.core, true) and rollback
-        if nativeAttempted then MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot() end
-        return false, rollback and failure or "Profile provider rollback failed. Use the saved restore point."
+        if nativeAttempted then
+            rollback = MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot() and rollback
+        end
+        if not rollback then return false, "Profile provider rollback failed. Use the saved restore point." end
+        undoCheckpoint(pointCount)
+        return false, failure or "Profile provider failed."
     end
     MSUF.History.CommitPreparedHistory(prepared)
     return true

@@ -244,8 +244,22 @@ W.RegisterProvider("test", {
 })
 local restore = assert(W.Snapshot())
 restore.providers.test.color = 2
-assert(W.ApplySnapshot(restore, "Provider failure") == false)
-assert(external.color == 1, "failed provider is rolled back")
+do
+    local kept = { unpack(savedPoints) }
+    assert(W.ApplySnapshot(restore, "Provider failure") == false)
+    assert(external.color == 1, "failed provider is rolled back")
+    assert(#savedPoints == #kept, "a refused restore added a point")
+    for i, point in ipairs(kept) do
+        assert(savedPoints[i] == point, "a refused restore displaced a point")
+    end
+    -- If the provider refuses both writes, the automatic point is the user's recovery path.
+    external.color = 2
+    local ok, why = W.ApplySnapshot(restore, "Failed rollback")
+    assert(ok == false and why:find("rollback failed", 1, true))
+    assert(savedPoints[1].automatic and savedPoints[1].label == "Failed rollback"
+        and savedPoints[1].snapshot.providers.test.color == 2, "a failed rollback lost its recovery point")
+    external.color = 1
+end
 -- A restored version belongs to the active profile; its sync members keep their shared provider settings.
 do
     local S, active = mw.core.ProfileSync, mw.env.MSUF_ActiveProfile
@@ -676,5 +690,65 @@ do
     variants.Restore()
     db.profileVariants = original
     variants.ResolveCurrent()
+end
+-- An exception and a normal refusal both use the same rollback path.
+do
+    local W, db = mw.core.ProfileWorkbench, mw.env.MSUF_DB
+    local points = mw.env.MSUF_GlobalDB.global.profileWorkbench.points
+    -- Emulate the client's secureexecuterange boundary for the two deliberate errors.
+    local runEach, raised = mw.core.RunEach, {}
+    mw.core.RunEach = function(list, fn, ...)
+        for key, value in next, list do
+            local ok, err = pcall(fn, key, value, ...)
+            if not ok then raised[#raised + 1] = tostring(err) end
+        end
+    end
+    local action
+    W.RegisterProvider("rollback-check", {
+        Capture = function() return { active = false } end,
+        Restore = function(value)
+            if value.active then return action() end
+            return true
+        end,
+    })
+    local proposed = assert(W.Snapshot())
+    proposed.providers["rollback-check"].active = true
+    local latest = points[1]
+    action = function() error("deliberate provider exception") end
+    local ok, why = W.ApplySnapshot(proposed, "Provider exception")
+    assert(ok == false and why == "Profile provider failed." and points[1] == latest,
+        "successful rollback referred to a missing recovery point")
+
+    -- A provider can change the point list before refusing the new state.
+    local removed
+    action = function()
+        removed = points[#points]
+        assert(W.DeletePoint(removed.id))
+        return false
+    end
+    assert(not W.ApplySnapshot(proposed, "Concurrent delete") and removed)
+    for _, point in ipairs(points) do assert(point ~= removed, "rollback undid an explicit deletion") end
+
+    assert(#raised == 1 and raised[1]:find("deliberate provider exception", 1, true))
+    if mw.core.Client.SupportsBlizzardEditMode then
+        local globals = mw.core.PublicGlobals
+        local apply = globals.MSUF_BlizzardEditMode_ApplyProfileSnapshot
+        local calls = 0
+        db.general.blizzardEditModeSnapshot = { bags = { x = 5 } }
+        local moved = assert(W.Snapshot())
+        moved.core.general.blizzardEditModeSnapshot.bags.x = 35
+        globals.MSUF_BlizzardEditMode_ApplyProfileSnapshot = function()
+            calls = calls + 1
+            if calls == 1 then error("deliberate partial native write") end
+            return false
+        end
+        local accepted, failure = W.ApplySnapshot(moved, "Native recovery")
+        globals.MSUF_BlizzardEditMode_ApplyProfileSnapshot = apply
+        assert(not accepted and calls == 2 and failure:find("rollback failed", 1, true))
+        assert(points[1].label == "Native recovery" and points[1].snapshot.core.general.blizzardEditModeSnapshot.bags.x == 5,
+            "a rejected native rollback lost its recovery point")
+        assert(#raised == 2 and raised[2]:find("deliberate partial native write", 1, true))
+    end
+    mw.core.RunEach = runEach
 end
 print("profile_workbench_smoke: " .. flavor .. " passed")
