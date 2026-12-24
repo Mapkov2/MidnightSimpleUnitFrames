@@ -23,6 +23,8 @@ local STOP = "|r"
 
 local Tr = MSUF.Translate
 
+MSUF.WebsiteURL = "https://msuf.dev"
+
 --- One shared accessor, MSUF.GetAddonVersion from Game/Shared/Initialize.lua:
 --- the version is resolved once from the TOC this client loaded, so no consumer
 --- asks a TOC again.
@@ -41,11 +43,11 @@ local function WriteWelcome(write, chat, moveHint)
     end
     write(chat, line)
     local patch = MSUF.Client.GameVersion
-    local thanks = BRAND .. Tr("Thank you for using MSUF.") .. STOP
+    local website = BRAND .. format(Tr("Check out the website %s"), ACCENT .. MSUF.WebsiteURL) .. STOP
     if patch then
-        thanks = BRAND_SOFT .. format(Tr("Welcome to Patch %s"), patch) .. STOP .. " - " .. thanks
+        website = BRAND_SOFT .. format(Tr("Welcome to Patch %s"), patch) .. STOP .. " - " .. website
     end
-    write(chat, thanks)
+    write(chat, website)
     --- `/msuf` closes its own color and reopens the muted one, so the rest of the
     --- hint keeps a single color regardless of how the client nests |r.
     local slash = ACCENT .. "/msuf" .. STOP .. MUTED

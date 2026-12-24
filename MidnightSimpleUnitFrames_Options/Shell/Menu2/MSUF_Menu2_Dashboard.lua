@@ -783,12 +783,12 @@ local function OpenSuiteSetup()
     end
 end
 --- The setup card: Suite Setup (when the Suite is installed), the unit frame presets
---- and the community profiles on Wago.
+--- and links to msuf.dev and Wago.
 function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local root, x0, mainW = state.root, state.x0, state.mainW
     local canOpenSuite = MSUF.SuiteLink.CanOpenInstaller()
-    local suiteW, presetW, wagoW, gap = 168, 140, 150, 8
-    local widths = { presetW, wagoW }
+    local suiteW, presetW, websiteW, wagoW, gap = 168, 140, 104, 150, 8
+    local widths = { presetW, websiteW, wagoW }
     if canOpenSuite then table.insert(widths, 1, suiteW) end
     local rowW = -gap
     for i = 1, #widths do rowW = rowW + widths[i] + gap end
@@ -828,6 +828,13 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
           help = "Choose a preset for your unit frames, or keep your current profile." },
         "Choose a preset for your unit frames, or keep your current profile.")
     placed[#placed + 1] = { presets, presetW }
+    local website = Button(launcher, "msuf.dev", 16, actionY, websiteW, 34,
+        function() CopyLink("msuf.dev", MSUF.WebsiteURL) end,
+        nil, "guided_setup.website", "action",
+        { actionKey = "copy_website_link",
+          keywords = { "website", "Skin Studio", "profiles", MSUF.WebsiteURL },
+          help = "Copy the MSUF website link." }, "Copy the MSUF website link.")
+    placed[#placed + 1] = { website, websiteW }
     local wago = Button(launcher, "Wago Profiles", 16, actionY, wagoW, 34,
         function() CopyLink("Wago MSUF Profiles", "https://wago.io/search/imports/wow/msuf") end,
         nil, "guided_setup.browse_wago_profiles", "action",

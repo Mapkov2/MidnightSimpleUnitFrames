@@ -246,13 +246,14 @@ env.MSUFSuite = nil
 local lines = {}
 env.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) lines[#lines + 1] = text end }
 exports.MSUF_ShowWelcomeMessage()
-assert(#lines == 3 and Has(lines[1], "Midnight") and Has(lines[2], "Thank you for using MSUF.")
+assert(#lines == 3 and Has(lines[1], "Midnight") and Has(lines[2], "Check out the website ") and Has(lines[2], "https://msuf.dev")
     and Has(lines[3], "to open the menu."), "incomplete welcome")
 env.MSUF_DB.general.showWelcomeMessage = false
 assert(not exports.MSUF_ShowWelcomeMessage(false) and #lines == 3, "welcome ignored its toggle")
 core.Client.GameVersion = nil
 exports.MSUF_ShowWelcomeMessage()
-assert(#lines == 6 and not Has(lines[5], "Patch") and Has(lines[5], "Thank you"), "missing version invented a patch")
+assert(#lines == 6 and not Has(lines[5], "Patch") and Has(lines[5], "Check out the website ")
+    and Has(lines[5], "https://msuf.dev"), "missing version changed the website greeting")
 
 core.FirstLoad6:GetState().moveHint = true
 exports.MSUF_ShowWelcomeMessage()
