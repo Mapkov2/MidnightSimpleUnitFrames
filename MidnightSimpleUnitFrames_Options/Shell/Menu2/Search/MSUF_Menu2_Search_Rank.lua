@@ -61,7 +61,10 @@ local function LocaleWords()
     return localeLists
 end
 
-local stems = {}
+-- A failed word split creates many unique fragments. Bound their lifetime while
+-- the menu stays open without evicting any posting, label or ranked result.
+local MAX_QUERY_FORMS = 1024
+local stems, formCount = {}, 0
 local function Stem(w)
     local known = stems[w]
     if known then return known end
@@ -77,6 +80,7 @@ local function Stem(w)
         elseif sub(w, -1) == "s" and not find(w, "[sui]s$") then s = sub(w, 1, -2) end
     end
     stems[w] = s
+    formCount = formCount + 1
     return s
 end
 Rank.Stem = Stem
@@ -373,7 +377,7 @@ function Rank.Advance(job, due, deadline)
         job.row, job.sharedLabels = nil, nil
         -- The setting dictionary and per-word build caches are no longer
         -- needed. Queries use the same small, fresh caches as on reopen.
-        settingWords, stems, roots = nil, {}, {}
+        settingWords, stems, roots, formCount = nil, {}, {}, 0
         job.bytes = {}
         job.packAt, job.sorted, job.byLen = 1, {}, {}
     end
@@ -488,8 +492,7 @@ end
 
 -- Only a split whose two words meet in one row counts ("hptext"); "afkempower" stays one unknown word.
 local function Together(index, a, b)
-    -- A split names two single words. Avoid decoding either for a missing half.
-    if not index.post[a] or not index.post[b] then return false end
+    if not index.post[b] then return false end
     local pa, pb = Post(index, a), Post(index, b)
     if #pa > #pb then pa, pb = pb, pa end
     local rows = {}
@@ -501,8 +504,11 @@ end
 local function Glued(index, w)
     if #w < 5 then return nil end
     for k = 2, #w - 2 do
-        local a, b = Stem(sub(w, 1, k)), Stem(sub(w, k + 1))
-        if Together(index, a, b) then return a, b end
+        local a = Stem(sub(w, 1, k))
+        if index.post[a] then
+            local b = Stem(sub(w, k + 1))
+            if Together(index, a, b) then return a, b end
+        end
     end
 end
 
@@ -538,6 +544,9 @@ local function QueryGroups(index, normalized, job, deadline)
     if job and job.nearLen then
         words, stemmed, groups, wantsSwitch = job.words, job.stemmed, job.groups, job.wantsSwitch
     else
+        if formCount >= MAX_QUERY_FORMS then
+            stems, roots, abbreviationPatterns, formCount = {}, {}, {}, 0
+        end
         words, stemmed, groups, wantsSwitch = {}, {}, {}, false
         for word in Spaced(normalized):gmatch("[%w\128-\255]+") do
             -- A lone letter says nothing ("pet s"), except the axes and numbers.
@@ -690,6 +699,6 @@ end
 
 --- Word caches filled while building and querying (word forms, setting words, synonyms); rebuilt on next use.
 function Rank.ReleaseCaches()
-    stems, roots, abbreviationPatterns, settingWords, synonyms = {}, {}, {}, nil, nil
+    stems, roots, abbreviationPatterns, settingWords, synonyms, formCount = {}, {}, {}, nil, nil, 0
     localeLists, localeKey = { stop = {}, intent = {}, weak = {} }, nil
 end

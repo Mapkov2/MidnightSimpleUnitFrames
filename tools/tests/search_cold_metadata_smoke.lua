@@ -97,4 +97,26 @@ assert(Promoted("shared diagnostic phrase") == "diag.second" and Promoted("where
 assert(M.RegisterSearchProvider("phrase-test", nil))
 Ready()
 assert(not Promoted("shared diagnostic phrase"))
+-- A long open session can see thousands of different misses. Guessed word splits
+-- must not accumulate forever, and rotating the word forms must not change hits.
+do
+    local ns = { MSUF2 = { Search = { Text = { SearchEffectiveLocale = function() return "deDE" end } } } }
+    local file = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua"
+    assert(loadfile(file))("Options", ns)
+    local rank = ns.MSUF2.Search.Rank
+    local record = { label = "Alpha", labelNorm = "alpha", key = "test", hint = "", haystack = "charlie bravo", kind = "toggle" }
+    local index = rank.New({ record })
+    assert(rank.Advance(index))
+    local function Retained()
+        collectgarbage("collect")
+        collectgarbage("collect")
+        return collectgarbage("count")
+    end
+    assert(rank.Search(index, "charliebravo", 1)[1] == record)
+    local before = Retained()
+    for i = 1, 3000 do assert(#rank.Search(index, "qwert" .. i .. "probe", 1) == 0) end
+    assert(Retained() - before < 512, "search retained the full history of unmatched word fragments")
+    assert(rank.Search(index, "charliebravo", 1)[1] == record and rank.Search(index, "alpha", 1)[1] == record)
+end
+
 print("search_cold_metadata_smoke " .. flavor .. ": cold choices, keywords and help found; warm search retained")

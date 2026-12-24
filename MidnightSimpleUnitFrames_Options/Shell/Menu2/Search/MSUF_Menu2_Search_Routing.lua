@@ -884,6 +884,8 @@ local function ResolveSearchTarget(pageKey, exactTarget, route)
 end
 local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route, exactTarget)
     if SearchCombatLocked() or not (M.frame and M.frame:IsShown()) then return false, false, false end
+    -- Exact preparation may add state or open another section. Leave the shared provider route untouched.
+    if type(route) == "table" and route.providerSection then route = { accordion = { [route.providerSection] = true } } end
     pageKey, exactTarget, route = ResolveSearchTarget(pageKey, exactTarget, route)
     if pageKey == false then return false, false, false end
     if exactTarget and not M.SupportsSearchTarget(pageKey, exactTarget.settingKey, exactTarget.prepareKind, exactTarget.prepareValue) then

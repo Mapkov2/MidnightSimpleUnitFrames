@@ -896,13 +896,18 @@ local function QueryScope(rec, target)
     return Search.ResolveExactPreparation(contracts, target.querySettingKey)
 end
 
+-- Page fields can live on the shared descriptor. Keep them on query-local copies.
+local function CopySearchResult(record)
+    local result = {}
+    for key, value in pairs(record) do result[key] = value end
+    return setmetatable(result, getmetatable(record))
+end
+
 local function ScopedQueryResult(rec, target)
     if not target then return rec end
     if target.suggestOff then
         -- A placement request can require turning a switch off. Keep the hint local to this query.
-        local result = {}
-        for k, v in pairs(rec) do result[k] = v end
-        setmetatable(result, getmetatable(rec))
+        local result = CopySearchResult(rec)
         result.answer = rec.label .. "  >  " .. M.Tr("Off")
         return result
     end
@@ -927,9 +932,7 @@ local function ScopedQueryResult(rec, target)
     then
         return rec
     end
-    local result, exact = {}, {}
-    for k, v in pairs(rec) do result[k] = v end
-    setmetatable(result, getmetatable(rec))
+    local result, exact = CopySearchResult(rec), {}
     for k, v in pairs(rec.exactTarget) do exact[k] = v end
     exact.settingKey, exact.prepareKind, exact.prepareValue = setting, kind, value
     if target.editorScope then exact.editorScope = target.editorScope end
@@ -1745,8 +1748,7 @@ local function GuidedResults(query)
     elseif first == "pulse" then answer = M.Tr("Turn this on to flash the spell icon in the middle of the screen when its cooldown ends.")
     elseif first == "sound" then answer = M.Tr("Choose a spell, then pick the sound to play when it is ready again.")
     elseif first == "light" then answer = M.Tr("Turn this on to highlight the icon while the spell is ready.") end
-    local result = {}
-    for k, v in pairs(lead) do result[k] = v end
+    local result = CopySearchResult(lead)
     result.answer, result.exactQueryHit = answer or lead.answer, true
     local rows = { result }
     for i = 1, #choices do

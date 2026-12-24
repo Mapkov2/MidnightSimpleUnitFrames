@@ -75,6 +75,7 @@ local function BuildPageInfo()
                 group = "",
                 groupNorm = "",
             }
+            entry.recordMeta = { __index = entry }
             info[pageKey] = entry
         end
         return entry
@@ -429,11 +430,10 @@ local function DecodeLine(decoder, line)
             end
         end
         local count = #records + 1
-        records[count] = { count, static = true, tokenLimit = CONTROL_TOKEN_LIMIT, exactTarget = target,
+        records[count] = setmetatable({ count, static = true, tokenLimit = CONTROL_TOKEN_LIMIT, exactTarget = target,
             key = pageKey, kind = kind ~= "" and kind or "control", searchIdentity = searchIdentity,
             label = labelInfo[1], labelNorm = labelInfo[2], sourceLabelNorm = labelInfo[3],
-            hint = hintInfo[1], hintNorm = hintInfo[2], haystack = haystack,
-            title = page.title, titleNorm = page.titleNorm, group = page.group, groupNorm = page.groupNorm }
+            hint = hintInfo[1], hintNorm = hintInfo[2], haystack = haystack }, page.recordMeta)
     end
 end
 

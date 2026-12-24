@@ -327,6 +327,34 @@ local function ProviderText(parts, expanded)
     return table.concat(parts, " ", 1, n)
 end
 
+-- Shared for this collection only. Exact targets and provider actions remain private to each result.
+local function ProviderPage(expanded, info)
+    local meta = expanded[info]
+    if not meta then
+        meta = { __index = {
+            title = info.title, group = info.group, titleNorm = "", groupNorm = NormalizeSearchText(info.group),
+            tokenLimit = SEARCH_CONTROL_MAX_TOKENS, provided = true,
+        } }
+        expanded[info] = meta
+    end
+    return meta
+end
+
+local function ProviderRoute(expanded, pageKey, sectionId)
+    local routes = expanded[2]
+    if not routes then
+        routes = {}
+        expanded[2] = routes
+    end
+    local path = pageKey .. ":" .. sectionId
+    local route = routes[path]
+    if not route then
+        route = { accordion = { [path] = true }, providerSection = path }
+        routes[path] = route
+    end
+    return route
+end
+
 function SearchProviders.Record(row, info, expanded)
     local label = SearchProviders.Text(row.label)
     -- A coordinate slider has a real destination despite its one-letter axis label.
@@ -373,14 +401,14 @@ function SearchProviders.Record(row, info, expanded)
     if #haystackText > SEARCH_CONTROL_HAYSTACK_MAX_LEN then
         haystackText = SearchText.Utf8BytePrefix(haystackText, SEARCH_CONTROL_HAYSTACK_MAX_LEN)
     end
-    local rec = {
-        key = info.key, label = label, kind = kind, hint = hint, title = info.title, group = info.group,
-        labelNorm = labelNorm, titleNorm = "", groupNorm = NormalizeSearchText(info.group),
+    -- Providers may separate result metadata from temporary indexing inputs (e.g. lists of synonyms).
+    local metadata = type(row.searchResultData) == "table" and row.searchResultData or row
+    local rec = setmetatable({
+        key = info.key, label = label, kind = kind, hint = hint, labelNorm = labelNorm,
         hintNorm = NormalizeSearchText(hint), haystack = NormalizeSearchText(haystackText),
-        tokenLimit = SEARCH_CONTROL_MAX_TOKENS, answer = help, provided = true,
-        anchorFallback = anchorText or label,
-        providerRow = row, sectionId = sectionId, controlId = controlId,
-    }
+        answer = help, anchorFallback = anchorText or label,
+        providerRow = metadata, sectionId = sectionId, controlId = controlId,
+    }, ProviderPage(expanded, info))
     if row.searchSourceLabel and row.searchSourceLabel ~= label then
         local source = SearchProviders.Text(row.searchSourceLabel)
         if source then rec.sourceLabelNorm = NormalizeSearchText(source) end
@@ -396,7 +424,10 @@ function SearchProviders.Record(row, info, expanded)
         rec.exactTarget = { pageKey = info.key, controlId = controlId, settingKey = settingKey,
             sectionId = sectionId, label = label, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
     end
-    if sectionId then rec.route = { accordion = { [info.key .. ":" .. sectionId] = true } } end
+    if sectionId then
+        if metadata ~= row then rec.route = ProviderRoute(expanded, info.key, sectionId)
+        else rec.route = { accordion = { [info.key .. ":" .. sectionId] = true } } end
+    end
     return rec
 end
 
@@ -553,6 +584,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
     local walk = job and job.collect
     if not walk then
         walk = { cache = { pages = {}, records = {}, pageKeys = {}, rows = 0, skipped = 0 }, names = {}, n = 1, expanded = { {} } }
+        walk.shared = {}
         walk.serial = SEARCH_STATE.dirtySerial
         walk.due = function() return SearchIndexBuild.Due(walk.deadline) end
         for name in pairs(SEARCH_STATE.providers) do walk.names[#walk.names + 1] = name end
@@ -568,7 +600,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
                 entry.failed = true
                 if entry.begin then
                     walk.step = walk.step or entry.begin()
-                    if type(walk.step) == "function" then rows, done = walk.step(walk.due)
+                    if type(walk.step) == "function" then rows, done = walk.step(walk.due, walk.shared)
                     else done = true end
                 else
                     rows, done = entry.collect(), true
@@ -674,7 +706,9 @@ local function OptionalCallback(value)
 end
 
 --- Registers, replaces (same name) or with a nil function removes a provider.
---- An optional begin() returns step(due), which returns a row batch or nil
+--- An optional begin() returns step(due, shared). A fresh shared table belongs to
+--- this collection only. Siblings may exchange batches under a private table key.
+--- A step returns a row batch or nil
 --- and a completion flag. Batches share the original per-provider row cap.
 --- Abandoning a build releases its step; a new build calls begin() again.
 function M.RegisterSearchProvider(name, collect, contextChanged, begin)
