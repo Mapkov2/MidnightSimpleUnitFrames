@@ -8,57 +8,45 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "667FA51F2ED8C184826D992678636379794583977C1147EEA427EEE5007B45ED",
-    currentVersion = "8.0.0-beta7",
+    sourceSha256 = "5FE1976364D5DF7883CAB0291ECCC24D710D528DE942744B740171DB9D72384B",
+    currentVersion = "8.0.0-beta8",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta7",
+    rangeLabel = "7.0.51 -> 8.0.0-beta8",
     entries = {
         {
-            version = "8.0.0-beta7",
-            date = "2026-12-23",
+            version = "8.0.0-beta8",
+            date = "2026-12-24",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Compare frame settings at a glance. Hover over an individual frame override to compare it with All Frames. Related settings now sit under short section headings.",
+                            text = "Preview your setup before installing it. Compare frame presets and preview Suite modules before choosing quick or full setup. You can also keep your current profile.",
                             linkless = true,
                         },
                         {
-                            text = "Find your way back after a search. The editor highlights the selected row and returns to your previous scroll position when you clear the search.",
+                            text = "Choose what travels with a profile. Macros and Suite action bar key bindings are optional. Review them before importing. Existing macros with the same name are skipped.",
                             linkless = true,
                         },
                         {
-                            text = "Import large profiles with progress feedback. MSUF processes long pastes in smaller batches. If a profile switch is refused, it restores the previous selection, history and running modules.",
+                            text = "Try the new Modern Raid UI defaults. New and reset profiles use class colors with contrasting names. The darker preset remains available.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Menus and setup",
+                    title = "Frames and menus",
                     bullets = {
-                        "The Dashboard now links to the MSUF homepage at https://msuf.dev/ for shared profiles and login skins. Wago profiles remain available in setup and on the Profiles page.",
-                        "Try the Modern MSUF theme or keep the original Midnight Blue. The font list now includes five Gilroy weights and ITC Avant Garde Gothic Book.",
-                        "The menu stays on screen after display or scale changes. Opening it for the first time shows a localized loading message.",
-                        "Resetting castbar colors leaves unrelated options alone. Health gradients, shading and frame colors now keep their individual settings.",
+                        "Edit Mode shows screen dimensions when positioning unit frames, groups and castbars. Group pet frames can show incoming heals.",
+                        "Adjust the final tick of a channel and check the result in the castbar preview.",
+                        "The Dashboard button for https://msuf.dev/ shows the Suite logo when Suite is loaded and the MSUF logo otherwise.",
                     },
                 },
                 {
-                    title = "Edit Mode and previews",
+                    title = "Beta testing",
                     bullets = {
-                        "Moving a scaled group or nudging an aura now records the same position you see on screen. Undo also covers focus interrupt preview adjustments.",
-                        "Resizing a frame repositions its attached castbar. Changing anchor mode preserves the player castbar position.",
-                        "Edit Mode popups fit the available space and keep their position when you change their scale. Releasing a preview handle applies the last movement.",
-                    },
-                },
-                {
-                    title = "Frames, auras and resources",
-                    bullets = {
-                        "Group frames refresh layout, names and range backgrounds after roster changes. Decimal raid health percentages reuse the current health reading.",
-                        "Rounded aura borders retry when restrictions lift. Resetting shared aura positions now reaches every boss and arena frame.",
-                        "Interrupt indicators respond to stance and spell rank changes. Interrupted channels clear their markers, and cast times reserve space for the selected number format.",
-                        "Detached power text follows its bar. Disabling the class resource bar also hides cost markers, and independent bars update when frame scale changes.",
+                        "Back up your profiles before testing. Some automated checks for backup history, profile defaults, frame positions and group previews are still failing. Please include your game version and preset when reporting a problem.",
                     },
                 },
             },

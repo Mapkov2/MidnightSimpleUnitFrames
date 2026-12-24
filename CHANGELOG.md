@@ -1,5 +1,28 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta8 - 2026-12-24
+
+Changes since 8.0.0 Beta 7.
+
+### Highlights
+
+- **Preview your setup before installing it.** Compare frame presets and preview Suite modules before choosing quick or full setup. You can also keep your current profile.
+<!-- msuf-menu-link: none -->
+- **Choose what travels with a profile.** Macros and Suite action bar key bindings are optional. Review them before importing. Existing macros with the same name are skipped.
+<!-- msuf-menu-link: none -->
+- **Try the new Modern Raid UI defaults.** New and reset profiles use class colors with contrasting names. The darker preset remains available.
+<!-- msuf-menu-link: none -->
+
+### Frames and menus
+
+- Edit Mode shows screen dimensions when positioning unit frames, groups and castbars. Group pet frames can show incoming heals.
+- Adjust the final tick of a channel and check the result in the castbar preview.
+- The Dashboard button for https://msuf.dev/ shows the Suite logo when Suite is loaded and the MSUF logo otherwise.
+
+### Beta testing
+
+- Back up your profiles before testing. Some automated checks for backup history, profile defaults, frame positions and group previews are still failing. Please include your game version and preset when reporting a problem.
+
 ## 8.0.0-beta7 - 2026-12-23
 
 Changes since 8.0.0 Beta 6.
