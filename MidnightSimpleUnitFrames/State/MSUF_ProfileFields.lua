@@ -333,31 +333,29 @@ end
 -- "cycle" (a table inside itself) or "limits".
 function Fields.CopySnapshot(value, budget)
     budget=budget or {count=0,limit=131072,maxDepth=32,bytes=0,maxBytes=8388608}
-    -- Only this cold copy owns the counters until it returns. Publish them
-    -- together so external profile captures keep the same cumulative budget.
-    local count, bytes = budget.count, budget.bytes or 0
+    -- Keep per-entry counters in registers. Nested copies return both counters even on rejection.
     local limit, maxDepth, maxBytes = budget.limit or 131072, budget.maxDepth or 32, budget.maxBytes or 8388608
     local huge = math.huge
     local type, pairs, getmetatable = type, pairs, getmetatable
     local why
-    local function Copy(entry,depth,seen)
-        local type, lower, upper = type, -huge, huge
+    local function Copy(entry,depth,seen,count,bytes)
+        local type, lower, upper, limit, maxBytes = type, -huge, huge, limit, maxBytes
         local kind=type(entry)
         if kind=="string" then
             bytes=bytes+#entry
             if bytes>maxBytes then why="limits"
-                return nil,false end
-            return entry,true
+                return nil,false,count,bytes end
+            return entry,true,count,bytes
         end
-        if entry==nil or kind=="boolean" or kind=="number" and entry > lower and entry < upper then return entry,true end
+        if entry==nil or kind=="boolean" or kind=="number" and entry > lower and entry < upper then return entry,true,count,bytes end
         if kind=="number" then why="number"
-            return nil,false end
+            return nil,false,count,bytes end
         if kind~="table" or getmetatable(entry)~=nil then why="value"
-            return nil,false end
+            return nil,false,count,bytes end
         if seen[entry] then why="cycle"
-            return nil,false end
+            return nil,false,count,bytes end
         if depth>=maxDepth then why="limits"
-            return nil,false end
+            return nil,false,count,bytes end
         seen[entry]=true
         local out={}
         for key,item in pairs(entry) do
@@ -365,33 +363,33 @@ function Fields.CopySnapshot(value, budget)
             if keyKind == "string" then bytes = bytes + #key
             elseif keyKind ~= "boolean" and not (keyKind == "number" and key > lower and key < upper) then
                 why = keyKind == "number" and "number" or "value"
-                return nil, false
+                return nil, false, count, bytes
             end
             count=count+1
             if count>limit or bytes>maxBytes then why="limits"
-                return nil,false end
+                return nil,false,count,bytes end
             local itemKind = type(item)
             if itemKind ~= "boolean" then
                 if itemKind == "number" then
                     if not (item > lower and item < upper) then why = "number"
-                        return nil, false end
+                        return nil, false, count, bytes end
                 elseif itemKind == "table" then
                     local valid
-                    item, valid = Copy(item, depth + 1, seen)
-                    if not valid then return nil, false end
+                    item, valid, count, bytes = Copy(item, depth + 1, seen, count, bytes)
+                    if not valid then return nil, false, count, bytes end
                 elseif itemKind == "string" then
                     bytes = bytes + #item
                     if bytes > maxBytes then why = "limits"
-                        return nil, false end
+                        return nil, false, count, bytes end
                 else why = "value"
-                    return nil, false end
+                    return nil, false, count, bytes end
             end
             out[key]=item
         end
         seen[entry]=nil
-        return out,true
+        return out,true,count,bytes
     end
-    local copy,valid=Copy(value,0,{})
+    local copy, valid, count, bytes = Copy(value, 0, {}, budget.count, budget.bytes or 0)
     budget.count, budget.bytes = count, bytes
     return copy,valid,why
 end

@@ -29,11 +29,17 @@ local small, valid = F.CopySnapshot({ text = { [0] = false } }, used)
 assert(valid and small.text[0] == false and used.count == 3 and used.bytes == 5)
 assert(select(3, F.CopySnapshot({ x = 1 }, used)) == "limits")
 assert(F.CopySnapshot({ [0] = false })[0] == false)
+local nested = { count = 2, bytes = 3, maxBytes = 8 }
+local _, validNested, why = F.CopySnapshot({ a = { b = "1234" } }, nested)
+assert(not validNested and why == "limits" and nested.count == 4 and nested.bytes == 9)
+local total = { count = 0, bytes = 0 }
+local mixed = assert(F.CopySnapshot({ a = { b = "x" }, c = { d = "yz" }, flag = false }, total))
+assert(total.count == 5 and total.bytes == 11 and mixed.flag == false)
 local calls = 0
 local file = assert(io.open(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileFields.lua", "rb"))
 local source = file:read("*a"):gsub("\r\n", "\n")
 file:close()
-local pos = assert(source:find("local function Copy(entry,depth,seen)", 1, true))
+local pos = assert(source:find("local function Copy(entry,depth,seen,count,bytes)", 1, true))
 local _, copyLine = source:sub(1, pos):gsub("\n", "\n")
 copyLine = copyLine + 1
 for pass = 1, 2 do
