@@ -28,6 +28,7 @@ core.SuiteLink.GetChangelog = function()
         } } } }
     end
 end
+core.SuiteLink.IsLoaded = function() return installed end
 core.SuiteLink.CanOpenInstaller = function() return installed end
 core.SuiteLink.CanContinueSetup = function() return installed end
 local previewCapable = true
@@ -343,17 +344,22 @@ end
 local _, suiteRight, suiteY = CheckButton("Suite Setup")
 local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
+local function CheckHomepageLogo(button, expected)
+    for _, region in ipairs({ button:GetRegions() }) do
+        if region:GetObjectType() == "Texture" and region:GetTexture() == expected then
+            assert(region:IsShown() and region:GetWidth() >= 22 and region:GetHeight() >= 22, "hidden homepage logo")
+            return
+        end
+    end
+    error("missing homepage logo: " .. expected)
+end
 CheckButton("Check out MSUF Homepage", 16)
 do
     local registry = core.PublicGlobals
     local original, copied = registry.MSUF_ShowCopyLink
     registry.MSUF_ShowCopyLink = function(_, url) copied = url end
-    local homepage, hasIcon = Button("Check out MSUF Homepage"), false
-    for _, region in ipairs({ homepage:GetRegions() }) do
-        if region:GetObjectType() == "Texture" and region:GetTexture() ==
-            "Interface/AddOns/MidnightSimpleUnitFrames/Media/MSUF_MinimapIcon.tga" then hasIcon = true end
-    end
-    assert(hasIcon, "Dashboard homepage icon")
+    local homepage = Button("Check out MSUF Homepage")
+    CheckHomepageLogo(homepage, [[Interface\AddOns\MSUF_Suite\Media\SuiteIcon.tga]])
     homepage:Click()
     registry.MSUF_ShowCopyLink = original
     assert(copied == "https://msuf.dev/" and not Button("Wago Profiles"), "Dashboard homepage link")
@@ -508,6 +514,7 @@ CheckChangelog()
 assert(not Button("Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
 CheckButton("Frame presets")
 CheckButton("Check out MSUF Homepage")
+CheckHomepageLogo(Button("Check out MSUF Homepage"), [[Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga]])
 
 -- Fresh installs offer the compact frame setup on supported clients.
 local FL = core.FirstLoad6

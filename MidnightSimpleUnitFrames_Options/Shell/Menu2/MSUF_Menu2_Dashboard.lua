@@ -851,8 +851,8 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
             x = x + width + gap
         end
     end
-    local homepageIcon = PixelLayoutRegion(homepage:CreateTexture(nil, "ARTWORK", nil, 3))
-    homepageIcon:SetTexture("Interface/AddOns/MidnightSimpleUnitFrames/Media/MSUF_MinimapIcon.tga")
+    local homepageIcon = PixelLayoutRegion(homepage:CreateTexture(nil, "OVERLAY", nil, 3))
+    homepageIcon:SetTexture(MSUF.SuiteLink.IsLoaded() and [[Interface\AddOns\MSUF_Suite\Media\SuiteIcon.tga]] or T.media.logo)
     homepageIcon:SetSize(22, 22)
     homepageIcon:SetPoint("LEFT", homepage, "LEFT", 8, 0)
     if homepage._msuf2Label then
