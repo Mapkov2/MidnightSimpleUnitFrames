@@ -22,6 +22,42 @@ local Looks, Rules, Fields = M.Looks, M.LookRules, core.ProfileFields
 local function Check(ok, message) if not ok then error(client .. ": " .. message, 2) end return ok end
 -- The fixture writes the active profile raw; a menu writer announces it (ApplyService.NoteWrite) before a repaint.
 local function Wrote() core.ApplyService.NoteWrite() end
+do
+    local first = M.FramePicture.Create(env.UIParent, 160, 60)
+    local second = M.FramePicture.Create(env.UIParent, 160, 60)
+    local function Paint(picture, sample)
+        Check(picture:Paint("party", nil, 1, sample, 0), "party picture did not paint")
+        return picture.root.units.party
+    end
+    local scene = Paint(first)
+    first:Rest()
+    local compile, paints = scene.Compile, 0
+    scene.Compile = function(self)
+        paints = paints + 1
+        return compile(self)
+    end
+    Paint(first)
+    scene.Compile = compile
+    Check(paints == 1 and scene:Frame():IsShown(), "restored party picture painted " .. paints .. " times")
+    local original = scene.spec
+    local align, x = original.text.nameAnchor, original.text.nameX
+    local other = Paint(second, { leftName = true })
+    Check(other.spec.text.nameX == 3 and original.text.nameAnchor == align and original.text.nameX == x,
+        "an aligned sample changed the ordinary group preview")
+    Check(Paint(second).spec == original, "unchanged group members recompiled the same spec")
+    Wrote()
+    Check(Paint(first).spec ~= original, "announced write reused the previous group spec")
+    local _, _, _, measured = M.FramePicture.Size("player")
+    Check(first:Paint("player") and first.root.units.player.spec == measured, "unit was compiled again after sizing")
+    local trial = M.CopyPlan.NewTrial()
+    local width = measured.width
+    trial.player.width = width + 37
+    Check(first:Paint("player", trial) and first.root.units.player.spec.width == width + 37, "private width missing")
+    Check(measured.width == width and first:Paint("player") and first.root.units.player.spec == measured,
+        "private picture overwrote the current profile's size")
+    first:Hide()
+    second:Hide()
+end
 local function Profile() return core.ProfileVariants.BaseSnapshot(env.MSUF_DB, true) end
 
 -- The look of a changed path: the class of its first prefix a rule names.

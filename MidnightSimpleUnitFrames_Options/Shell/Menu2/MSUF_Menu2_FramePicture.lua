@@ -107,26 +107,29 @@ local function CompileSpec(scope, db, out)
     return unit and MSUF.UF.Config.CompileSpec(unit, out, false, Profile(db))
 end
 
--- A slot's spec of the active profile stays exact while no announced write moved ApplyService.writeSerial, the profile
--- table and the engine's config serial are the same and no history write is open: the reuse rule of UnitScene's
--- Scene:Compile. Each reader of a scope keeps its own slot, so a spec one scene adjusts after its compile is never
--- handed to another. Another profile (a look being tried, a copy's private profile) always compiles and is never kept;
--- its compile may fill the slot's own table, so the slot lets go of it first.
-local function CompileInto(slot, scope, db, out, sample)
-    if db ~= nil then
-        slot.spec = nil
-        return CompileSpec(scope, db, out)
+-- The size pass and ordinary pictures read the same live spec. A left-aligned group sample
+-- has a separate text layout. Private profiles always compile in their own output table.
+local sizeSlots = { live = {}, other = {}, left = {} }
+local function PictureSpec(scope, db, leftName)
+    local slots = db and sizeSlots.other or leftName and sizeSlots.left or sizeSlots.live
+    local slot = slots[scope]
+    if not slot then
+        slot = { out = {} }
+        slots[scope] = slot
     end
+    if db then return CompileSpec(scope, db, slot.out) end
     local apply, history = MSUF.ApplyService, MSUF.History
     local stamp = apply and history and not history.IsHistoryWriteOpen() and apply.writeSerial or nil
     local profile, serial = M.EnsureDB(), MSUF.UF.Config.serial
-    if stamp and slot.spec and slot.stamp == stamp and slot.profile == profile and slot.serial == serial
-        and slot.sample == sample then
+    if stamp and slot.spec and slot.stamp == stamp and slot.profile == profile and slot.serial == serial then
         return slot.spec
     end
     slot.spec = nil
-    local spec = CompileSpec(scope, db, out)
-    slot.spec, slot.stamp, slot.profile, slot.serial, slot.sample = spec, stamp, profile, serial, sample
+    local spec = CompileSpec(scope, nil, slot.out)
+    if leftName and spec and spec.text then
+        spec.text.nameAnchor, spec.text.nameX = "LEFT", 3
+    end
+    slot.spec, slot.stamp, slot.profile, slot.serial = spec, stamp, profile, serial
     return spec
 end
 
@@ -136,18 +139,9 @@ local function CastbarShown(scope, db)
     return fields ~= nil and general ~= nil and general[fields.enable] ~= false
 end
 
--- Per scope: the active profile's slot, and the output table every other profile compiles into.
-local sizeSlots = { live = {}, other = {} }
---- The frame's own size in a profile (nil db: the active one), its castbar line included, and the frame's height without
---- it; nil when the client has no such frame. Also the compiled spec (kept until the next compile of that scope).
+--- Size including the castbar, height without it, and a read-only spec. Nil for an unsupported frame.
 function FramePicture.Size(scope, db)
-    local slots = db == nil and sizeSlots.live or sizeSlots.other
-    local slot = slots[scope]
-    if not slot then
-        slot = { out = {} }
-        slots[scope] = slot
-    end
-    local spec = CompileInto(slot, scope, db, slot.out)
+    local spec = PictureSpec(scope, db)
     if not spec then return nil end
     return spec.width, spec.height + (CastbarShown(scope, db) and CAST_GAP + CAST_HEIGHT or 0), spec.height, spec
 end
@@ -240,14 +234,21 @@ local function SceneFor(self, scope)
     units[scope] = scene
     scene.elementMask = MASK
     local picture = self
-    local slot = {}
+    local private
     function scene:Compile()
         local db = picture.db
         local frame = self:Frame()
-        self.spec = CompileInto(slot, scope, db, self.spec, picture.sample)
-        if isGroup and picture.sample and picture.sample.leftName and self.spec and self.spec.text then
-            local text = self.spec.text
-            text.nameAnchor, text.nameX = "LEFT", 3
+        local leftName = isGroup and picture.sample and picture.sample.leftName
+        if db then
+            -- Never pass a shared live spec as the compiler's mutable output.
+            self.spec = CompileSpec(scope, db, private and self.spec or nil)
+            private = true
+            if leftName and self.spec and self.spec.text then
+                self.spec.text.nameAnchor, self.spec.text.nameX = "LEFT", 3
+            end
+        else
+            private = nil
+            self.spec = PictureSpec(scope, nil, leftName)
         end
         local conf = self.spec and (isGroup and Profile(db)[MSUF.GF.GetConfigDBKey(scope)] or Profile(db)[self.spec.key])
         frame._msufRUFDirectionConfig, frame._msufRUFScopeGroup = conf, isGroup or nil
@@ -303,13 +304,16 @@ function Picture:Paint(scope, db, scale, sample, offsetY)
         local power = spec and spec.power
         pad = math.max(1, tonumber(power and power.detachedOutline) or 0, tonumber(power and power.borderThickness) or 0)
     end
-    if not self.root:IsActive() then self.root:Activate() end
+    if not self.root:IsActive() then
+        -- Activation replays wanted scenes. Paint once, after installing this picture's sample and level.
+        scene.want = nil
+        self.root:Activate()
+    end
     local want = sample and Prepare(sample) or SAMPLES[scope]
     if scene.override ~= want then scene:SetSample(want, true) end
     -- The scene's text, border and icon levels count from its base: above the picture, so a popup high in its strata
     -- does not draw over them.
     scene.level = self.body:GetFrameLevel() + 1
-    scene.want = true
     scene:Show()
     local frame = scene:Frame()
     local x, y = 0, offsetY
