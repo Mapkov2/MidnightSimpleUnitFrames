@@ -16,16 +16,16 @@ $revision = Get-CheckRevision $root
 [IO.File]::WriteAllText($log, "fast-check $Owner; $revision`n", $utf8)
 Write-Output $revision
 $start = Get-Date
-$results = New-Object 'System.Collections.Generic.List[string]'
+$passed = 0
 $fail = 0
 function Step([string]$Name, [scriptblock]$Body) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { $output = & $Body 2>&1 | Out-String; $code = $LASTEXITCODE }
     finally { $ErrorActionPreference = $previous }
-    if ($code -ne 0) { $script:fail++ }
+    if ($code -ne 0) { $script:fail++; Write-Output "FAIL $Name" }
+    else { $script:passed++ }
     [IO.File]::AppendAllText($log, "=== $Name ($code)`n$output`n", $utf8)
-    $script:results.Add(("{0} {1}" -f $(if ($code -eq 0) { 'PASS' } else { 'FAIL' }), $Name))
 }
 # Internal release worker mode: its worker already owns the same slot. All
 # standalone invocations still acquire/release their own slot normally.
@@ -45,6 +45,6 @@ try {
     }
     Step 'ratchet' { & $Python tools/quality_ratchet.py --check --luac $Luac }
 } finally { Pop-Location; if (-not $InheritedSlot) { Exit-CheckSlot $Slot $Owner } }
-$results | ForEach-Object { $_ }
+"PASS $passed fast checks"
 "fast-check: $fail failed, {0:N0} s, details in $log" -f ((Get-Date) - $start).TotalSeconds
 exit $fail

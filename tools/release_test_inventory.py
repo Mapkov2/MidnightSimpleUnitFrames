@@ -24,14 +24,23 @@ def discover(root):
 
 def check(root, inventory=None, tests=None):
     data = inventory if inventory is not None else json.loads((root / 'tools/release-test-inventory.json').read_text())
-    problems, run = [], set()
+    problems, run, commands = [], set(), set()
     if data.get('version') != 1: problems.append('invalid inventory version')
     for row in data.get('runs', []):
         path = row.get('test', '')
         if not test_path(path) or not (root / path).is_file(): problems.append('missing/invalid executable test: ' + path)
         if row.get('phase') not in PHASES: problems.append('unknown execution phase: ' + path)
-        if any(c not in {'Mainline','Vanilla','TBC','Mists','Forever'} for c in row.get('clients', [])):
-            problems.append('unknown client: ' + path)
+        # Match the runner's default tail as well as explicit {client} arguments.
+        for client in row.get('clients') or ['']:
+            if client not in {'Mainline','Vanilla','TBC','Mists','Forever'} and row.get('clients'):
+                problems.append('unknown client: ' + path)
+                continue
+            default = ['{root}', '{client}'] if client else ['{root}']
+            args = default if row.get('phase') == 'fast' else row.get('arguments', default)
+            command = (row.get('phase'), path, tuple(str(a).replace('{client}', client) for a in args))
+            if command in commands:
+                problems.append(f"duplicate invocation: {path} {' '.join(command[2])}")
+            commands.add(command)
         run.add(path)
     excluded = data.get('excluded', {})
     for path, reason in excluded.items():
@@ -50,6 +59,6 @@ def main():
     args = parser.parse_args()
     problems, run, excluded = check(args.root)
     for problem in problems: print('FAIL ' + problem)
-    print(f'Test inventory: {run} executed scripts, {excluded} excluded helpers/contracts, {len(problems)} failures')
+    print(f'Test inventory: {run} registered scripts, {excluded} excluded helpers/contracts, {len(problems)} failures')
     return bool(problems)
 if __name__ == '__main__': raise SystemExit(main())

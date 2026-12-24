@@ -206,15 +206,6 @@
       ]
     },
     {
-      "test": "tools/tests/menu_unit_tooltip_suite_link_smoke.lua",
-      "phase": "runtime",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "Forever"
-      ]
-    },
-    {
       "test": "tools/tests/unitframe_appearance_menu_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -249,17 +240,6 @@
     },
     {
       "test": "tools/tests/castbar_options_menu_smoke.lua",
-      "phase": "runtime",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "TBC",
-        "Mists",
-        "Forever"
-      ]
-    },
-    {
-      "test": "tools/tests/castbar_player_pickup_icon_smoke.lua",
       "phase": "runtime",
       "clients": [
         "Mainline",
@@ -502,17 +482,6 @@
       ]
     },
     {
-      "test": "tools/tests/classpower_pip_layout_smoke.lua",
-      "phase": "runtime",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "TBC",
-        "Mists",
-        "Forever"
-      ]
-    },
-    {
       "test": "tools/tests/classpower_altmana_text_smoke.lua",
       "phase": "menu",
       "clients": [
@@ -595,25 +564,6 @@
         "Vanilla",
         "TBC",
         "Mists"
-      ]
-    },
-    {
-      "test": "tools/tests/combat_timer_chat_anchor_smoke.lua",
-      "phase": "runtime",
-      "clients": [
-        "Mainline",
-        "Forever",
-        "Vanilla",
-        "TBC",
-        "Mists"
-      ]
-    },
-    {
-      "test": "tools/tests/group_raid_manager_visibility_smoke.lua",
-      "phase": "runtime",
-      "clients": [
-        "Mainline",
-        "Forever"
       ]
     },
     {
@@ -788,21 +738,6 @@
     },
     {
       "test": "tools/tests/bars_material_preview_smoke.lua",
-      "phase": "menu",
-      "clients": [
-        "Mainline",
-        "Vanilla",
-        "TBC",
-        "Mists",
-        "Forever"
-      ],
-      "arguments": [
-        "{root}",
-        "{client}"
-      ]
-    },
-    {
-      "test": "tools/tests/frame_outline_class_color_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
@@ -1404,10 +1339,6 @@
     },
     {
       "test": "tools/tests/auras3_unit_presence_smoke.lua",
-      "phase": "runtime"
-    },
-    {
-      "test": "tools/tests/aura_externals_appearance_smoke.lua",
       "phase": "runtime"
     },
     {
