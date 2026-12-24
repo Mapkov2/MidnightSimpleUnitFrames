@@ -104,8 +104,7 @@ function fresh.Shell(db)
         --- English/German use MSUF's highly readable UI face. Other locales
         --- retain Blizzard's locale-specific glyph coverage.
         g.fontKey = MSUF_Defaults_GetGlobalFontDefault()
-        --- Fresh installs use MSUF's bundled, tint-neutral premium bar surface.
-        MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.FactoryGBarTexture, true)
+        MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.FactoryGBarTexture)
         MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.FreshUnitTooltipProvider)
         MSUF.DefaultsSchema.Fill(g, MSUF.DefaultsSchema.Values.FactoryG_msufPreviewDragHintExperienced, true)
         -- Start previews clean; the Guides layer is an explicit user choice.
@@ -169,18 +168,6 @@ local function MSUF_Defaults_ApplyFreshInstallOverrides(db)
     fresh.EnsureFreshGroupAuraNativeRenderer(db.gf_party)
     fresh.EnsureFreshGroupAuraNativeRenderer(db.gf_raid)
     fresh.EnsureFreshGroupAuraNativeRenderer(db.gf_mythicraid)
-    --- Factory profiles keep every frame's health coloring linked to the
-    --- shared Global Style instead of carrying per-frame color overrides.
-    for _, key in ipairs(MSUF_DEFAULTS_TEXT_SCOPE_KEYS) do
-        if type(db[key]) == "table" then
-            db[key].healthColorMode = nil
-        end
-    end
-    for _, key in ipairs(MSUF_DEFAULTS_GROUP_SCOPE_KEYS) do
-        if type(db[key]) == "table" then
-            db[key].gfBarMode = nil
-        end
-    end
     --- Factory-only dispel-symbol policy. "Symbol detects" is owned by the
     --- Unit/Group frame roots, not by the Aura lane filter tables. Override
     --- every scope carried by the factory snapshot so a stale local value
@@ -233,46 +220,50 @@ local function MSUF_Defaults_MuteForeverHealth(profileDB, freshFactory)
     g._msufForeverMutedHealth_v1 = true
 end
 
-local function MSUF_Defaults_CreateFactoryProfile()
-    -- State/MSUF_ProfileCodec.lua loads before any profile is created.
-    local tbl = MSUF.DecodeShippedCompactString(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
-    if not tbl then  return nil end
-    if MSUF.Client.IsForever then
-        if tbl.addon ~= "MSUF" or tonumber(tbl.fmt) ~= 2
-            or type(tbl.msuf6) ~= "table" or tonumber(tbl.msuf6.schema) ~= 600 then
-            return nil
+-- Keep the dark preset available in Options. Only new and reset profiles receive the class palette.
+local function ApplyModernFactoryStyle(db)
+    local g = db.general
+    MSUF.DefaultsSchema.SeedGeneral(g, "base_01")
+    g.barMode, g.useClassColors, g.darkMode = "class", true, false
+    MSUF.ApplyMutedClassColors(db)
+    -- Class-coloured names on the same health fill have no contrast.
+    g.nameClassColor, g.nameColorMode = false, "DEFAULT"
+    for _, key in ipairs(MSUF_DEFAULTS_TEXT_SCOPE_KEYS) do
+        local conf = db[key]
+        if type(conf) == "table" then
+            conf.healthColorMode = nil
+            if conf.nameColorMode == "CLASS" then conf.nameColorMode, conf.nameClassColor = "DEFAULT", false end
         end
-        local native = tbl.msuf6.payload
-        if type(native) ~= "table" then return nil end
-        local out = {}
-        MSUF_Defaults_DeepCopy(out, native)
-        out.general = out.general or {}
-        out.general._msufFactoryProfileApplied = true
-        out.general.fontKey = MSUF_Defaults_GetGlobalFontDefault()
-        out.general.menuFontKey = MSUF_Defaults_GetMenuFontDefault()
-        -- Current factory choices must not be replayed against stored profiles.
-        out.bars = out.bars or {}
+    end
+    for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
+        local conf = db[key]
+        if type(conf) == "table" then
+            conf.gfBarMode, conf.healthColorMode = nil, nil
+            conf.nameColorMode, conf.nameClassColor = "DEFAULT", false
+        end
+    end
+end
+
+local function MSUF_Defaults_CreateFactoryProfile()
+    local tbl = MSUF.DecodeShippedCompactString(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
+    local payload = MSUF_Defaults_GetProfilePayload(tbl)
+    if not payload then return nil end
+    local out = {}
+    MSUF_Defaults_DeepCopy(out, payload)
+    out.general = out.general or {}
+    out.bars = out.bars or {}
+    out.general._msufFactoryProfileApplied = true
+    ApplyModernFactoryStyle(out)
+    if MSUF.Client.IsForever then
+        fresh.Shell(out)
         out.bars.manaRegenPause, out.bars.manaGainPulse = true, true
         return MSUF.ProfileMigrations.Apply(out)
     end
-    local payload = MSUF_Defaults_GetProfilePayload(tbl)
-    if type(payload) ~= "table" then  return nil end
-
-    local out = {}
-    MSUF_Defaults_DeepCopy(out, payload)
-    --- The portable payload predates the Focus Target frame and has no table for
-    --- it. A current export carries that frame in its native 6.0 section, so take
-    --- it from there instead of falling back to the code defaults.
-    if out.focustarget == nil and type(tbl.msuf6) == "table" and type(tbl.msuf6.payload) == "table"
-        and type(tbl.msuf6.payload.focustarget) == "table" then
-        out.focustarget = {}
-        MSUF_Defaults_DeepCopy(out.focustarget, tbl.msuf6.payload.focustarget)
-    end
+    out.general._msufForeverMutedHealth_v1 = nil
+    out._msufForeverManaTickDefault_v1, out._msufForeverFiveSecondDefault_v1 = nil, nil
+    out.bars.manaRegenPause, out.bars.manaGainPulse = false, false
     MSUF_Defaults_ApplyFreshInstallOverrides(out)
-    --- The compact factory snapshot intentionally remains portable to older
-    --- releases and therefore still contains Aura2 compatibility data. Fresh
-    --- 6.0 profiles use the explicit native factory variant, never that
-    --- compatibility payload or the migration-only hard-cut geometry.
+    -- Use the client-specific native Aura model for new profiles.
     out.auras = nil
     out.auras2 = nil
     out.auras3 = MSUF_Defaults_CreateFactoryUnitAuras()
@@ -302,16 +293,12 @@ local function MSUF_Defaults_CreateFactoryProfile()
         auraShared.appearanceIconShapes = shapes
         MSUF.DefaultsSchema.Fill(shapes, MSUF.DefaultsSchema.Values.CorePlayerDefensives003)
     end
-    -- Classic factory policy runs only after the authored unit/group aura
-    -- owners exist. New/reset profiles get it; saved layouts and the legacy
-    -- sparse-owner repair keep their original geometry. Midnight is unchanged.
-    if IS_CLASSIC_FAMILY or (MSUF.Client.IsForever) then
+    -- Classic retains its resource, threat and aura rules with the shared HUD geometry.
+    if IS_CLASSIC_FAMILY then
         out.bars.powerBarHeight = 7
-        out.bars.classPowerHeight = 8
         out.bars.showAltMana = true
         out.bars.altManaHeight = 6
-        -- Class power ends 11 px below the 40 px player frame. Leave a gap
-        -- before the optional mana bar so druid forms can show both resources.
+        -- Leave room for secondary mana with form resources shown.
         out.bars.altManaOffsetY = -14
         for _, key in ipairs({ "player", "target", "focus", "pet", "boss", "arena" }) do
             local conf = out[key]
@@ -319,16 +306,6 @@ local function MSUF_Defaults_CreateFactoryProfile()
                 conf.powerBarHeight = (key == "player" or key == "target") and 7 or 6
             end
         end
-
-        local raid = out.gf_raid
-        raid.width, raid.height, raid.spacing = 110, 44, 4
-        raid.unitsPerColumn, raid.maxColumns = 5, 8
-        raid.preserveRaidGroups = true
-        raid.growth, raid.groupGrowth = "DOWN", "RIGHT"
-        raid.point, raid.relativePoint = "TOPLEFT", nil
-        raid.anchorToFrame = "UIParent"
-        raid.offsetX, raid.offsetY = 24, -160
-        raid.positionMode = "GRID_BOUNDS_V2"
 
         for _, key in ipairs({ "gf_party", "gf_raid" }) do
             local conf = out[key]
@@ -372,8 +349,6 @@ local function MSUF_Defaults_CreateFactoryProfile()
             shared.debuffSortMethod = "DEFAULT"
         end
     end
-    out.general = out.general or {}
-    out.general._msufFactoryProfileApplied = true
     out._msufFactoryPlayerDefensivesEnabled_v1 = MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
     return MSUF.ProfileMigrations.Apply(out)
 end

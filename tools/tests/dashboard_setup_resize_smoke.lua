@@ -343,7 +343,23 @@ end
 local _, suiteRight, suiteY = CheckButton("Suite Setup")
 local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
-CheckButton("Wago Profiles", 16)
+do
+    local _, edge = CheckButton("msuf.dev")
+    local wagoLeft = CheckButton("Wago Profiles", 16)
+    assert(edge + 8 == wagoLeft, "MSUF and Wago links must be adjacent")
+    Button("msuf.dev"):Click()
+    local popup
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame:GetName() == "MSUF_CopyLinkPopup" then popup = frame break end
+    end
+    assert(popup, "website did not open the link dialog")
+    MenuWorld.FireVisibilityScripts(popup)
+    MenuWorld.FireScript(popup, "OnShow")
+    assert(popup:IsShown() and popup._msufEditBox:GetText() == "https://msuf.dev", "website link is not ready to copy")
+    Button("Wago Profiles"):Click()
+    assert(popup._msufEditBox:GetText() == "https://wago.io/search/imports/wow/msuf", "Wago kept the MSUF link")
+    popup:Hide()
+end
 CheckButton("Open Suite Modules", 16)
 needsSetup = false
 M.MarkMenuDataDirty("suite-completed")
@@ -432,9 +448,11 @@ for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     CheckChangelogTabs()
     local _, setupEdge, setupY = CheckButton("Redo Suite Setup")
     local presetLeft, _, presetY = CheckButton("Frame presets")
+    local _, _, websiteY = CheckButton("msuf.dev")
     local _, _, wagoY = CheckButton("Wago Profiles")
     assert(setupEdge + 8 == presetLeft and setupY == presetY, "setup buttons lost their row")
-    assert((wagoY < presetY) == (nextWidth - 44 < 506), "Wago wrapped at the wrong width")
+    assert((websiteY < presetY) == (nextWidth - 44 < 460), "website wrapped at the wrong width")
+    assert((wagoY < presetY) == (nextWidth - 44 < 618), "Wago wrapped at the wrong width")
     CheckButton("Open Suite Modules")
 end
 assert(M.cache.home == wide, "returning to a width class did not reuse its Dashboard")
@@ -493,6 +511,7 @@ assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelo
 CheckChangelog()
 assert(not Button("Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
 CheckButton("Frame presets")
+CheckButton("msuf.dev")
 CheckButton("Wago Profiles")
 
 -- Fresh installs offer the compact frame setup on supported clients.
@@ -513,7 +532,7 @@ Arm("fresh", "pending")
 assert(Owed(), "standalone fresh frame setup is missing")
 if core.Client.IsRetail then
     SelectHome(true)
-    local nextStep = assert(Button("Next"), "automatic first run did not offer Next")
+    local nextStep = assert(Button("Quick setup"), "automatic first run did not offer Quick setup")
     nextStep:Click()
     Settle()
     SelectHome(true)
@@ -554,7 +573,7 @@ Button("Frame presets"):Click()
 Settle()
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload") and Button("Import a profile") and Button("Wago Profiles")
     and Button("Open full settings"), "the Frame Presets button did not open the no-Suite setup")
-assert(not Button("Preview a complete layout") and not Button("Continue with these frames"),
+assert(not Button("Customize frames") and not Button("Continue with these frames"),
     "the Suite-only buttons showed without the Suite")
 local sceneText = SceneTexts()
 assert(not sceneText:find("Suite", 1, true) and not sceneText:find("1 / 2", 1, true),
@@ -607,7 +626,7 @@ core.SlashCommands.Dispatch("firstload")
 assert(FL:GetState().installReason == "debug_forced_fresh", "/msuf firstload did not replay the setup with a Suite installed")
 assert(FL:ShouldShowDashboard() and FL:IsFirstRunPending(), "the debug reset must re-arm the setup on every client")
 SelectHome(true)
-assert(M.IsUnitFrameSetupActive() and Button("Preview a complete layout") and Button("Continue with these frames"),
+assert(M.IsUnitFrameSetupActive() and Button("Full setup") and Button("Customize frames"),
     "fresh install with the Suite did not show the frame setup")
 assert(not Button("Apply and reload"), "the Suite setup must continue to the Suite, not end in Done")
 assert(Button("Open full settings"), "setup has no exit"):Click()
@@ -712,14 +731,14 @@ do
     assert(mw.env.MSUFSuite == previous)
     previewCapable = false
     SelectHome(true)
-    assert(not Button("Preview a complete layout") and Button("Continue with these frames"),
+    assert(not Button("Customize frames") and Button("Continue with these frames"),
         "an older Suite must keep the frame-first route without an unsafe preview")
     previewCapable = true
     SelectHome(true)
 end
 local callsBefore = installerCalls
-local fullLayout = assert(Button("Preview a complete layout"))
-assert(Button("Continue with these frames"), "the frame-first route disappeared with Suite")
+local fullLayout = assert(Button("Full setup"))
+assert(Button("Customize frames"), "the frame-first route disappeared with Suite")
 fullLayout:Click()
 Settle()
 assert(installerCalls == callsBefore + 1 and not M.IsUnitFrameSetupActive(), "full-layout choice did not open the normal Suite installer")
@@ -789,7 +808,7 @@ assert(styled.player.healthColorMode == "DARK"
     "global frame preset failed to apply independent group and unit styles")
 assert(reloads == 3 and cues == 3, "a completed compact setup did not reload once")
 
--- Only Continue applies the frames immediately. Preview stages both colors without an import.
+-- Saving custom frames applies them before Suite setup. Preview stages both colors without an import.
 installed, needsSetup = true, true
 local suitePresets, importProfile, continueSetup =
     core.SuiteLink.SetupFramePresets, mw.env.MSUF_ImportIntoNewProfile, core.SuiteLink.ContinueSetup
@@ -808,8 +827,8 @@ core.SuiteLink.ContinueSetup = function(onBack, key)
 end
 -- exit, unit pick, stored unit mode, group pick, stored group mode (the group editor's spelling).
 for _, case in ipairs({
-    { "Preview a complete layout", "class", "CLASS", "unified", "unified" },
-    { "Continue with these frames", "unified", "UNIFIED", "dark", "dark" },
+    { "Full setup", "class", "CLASS", "unified", "unified" },
+    { "Customize frames", "unified", "UNIFIED", "dark", "dark" },
 }) do
     local exit, unitPick, unitMode, groupPick, groupMode = unpack(case)
     assert(M.Open("home"))
@@ -825,8 +844,17 @@ for _, case in ipairs({
     mw.env.MSUF_DB.player.healthColorMode, mw.env.MSUF_DB.gf_party.gfBarMode = "DARK", "CLASS"
     assert(Button(exit), "missing " .. exit):Click()
     Settle()
+    if exit == "Customize frames" then
+        for i = 1, 2 do
+            assert(Button("Next"), "frame details step " .. i):Click()
+            Settle()
+        end
+        assert(#imported == 0, "customization committed before confirmation")
+        assert(Button("Save frames and continue")):Click()
+        Settle()
+    end
     assert(not M.IsUnitFrameSetupActive())
-    if exit == "Preview a complete layout" then
+    if exit == "Full setup" then
         assert(#imported == 0 and mw.env.MSUF_DB.player.healthColorMode == "DARK"
             and mw.env.MSUF_DB.gf_party.gfBarMode == "CLASS", "Preview wrote to the active profile")
         assert(staged.unit == unitPick and staged.group == groupPick and staged.onBack == M.OpenUnitFrameSetup)
@@ -848,7 +876,7 @@ for _, choice in ipairs({ "current", "default" }) do
     Settle()
     SelectStyle("Preset", choice)
     local before = #handed
-    assert(Button("Preview a complete layout")):Click()
+    assert(Button("Full setup")):Click()
     Settle()
     assert(#handed == before + 1 and handed[#handed] == "installer:" .. choice,
         choice .. " frame selection was mistaken for a Dashboard launch: " .. tostring(handed[#handed]))
@@ -868,7 +896,7 @@ do
         return widget._msuf2OnValueChanged and widget._msuf2Title:GetText() == M.Tr("Preset")
     end))
     assert(dropdown:GetValue() == "Suite Test Preset", "Back discarded the newly previewed preset")
-    assert(Button("Preview a complete layout")):Click()
+    assert(Button("Full setup")):Click()
     Settle()
     assert(#created == 1 and #switched == 1 and #imported == 1, "preview changed profiles")
     M.frame:Hide()

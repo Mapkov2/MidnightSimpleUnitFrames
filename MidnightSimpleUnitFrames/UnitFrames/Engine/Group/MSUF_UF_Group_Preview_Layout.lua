@@ -79,11 +79,11 @@ function GF.GetActivePreviewCount(kind, frame)
   return DefaultPreviewCount(kind)
 end
 
-local function VisiblePreviewCount(kind, count)
+local function VisiblePreviewCount(kind, count, conf)
   count = floor((tonumber(count) or 0) + 0.5)
   if count < 1 then return count end
   if GF.GetVisibleLayoutCount then
-    return GF.GetVisibleLayoutCount(kind, count)
+    return GF.GetVisibleLayoutCount(kind, count, conf)
   end
   return count
 end
@@ -93,7 +93,7 @@ local function GetPositionCount(scene)
   local previewCount = ActivePreviewCount(scene)
   if previewCount then return previewCount end
 
-  local conf = GF.GetConf and GF.GetConf(kind) or {}
+  local conf = scene.choiceConf or (GF.GetConf and GF.GetConf(kind)) or {}
   if kind == "party" then
     local n = GetNumSubgroupMembers and (GetNumSubgroupMembers() or 0) or 0
     if n > 0 and conf.showPlayer ~= false then
@@ -137,7 +137,7 @@ end
 --- menu edits match the real layout as closely as possible.
 local function PositionContainer(scene, count)
   local kind, isolated = scene.kind, not scene.default
-  local conf = GF.GetConf and GF.GetConf(kind) or {}
+  local conf = scene.choiceConf or (GF.GetConf and GF.GetConf(kind)) or {}
   -- A layout that keeps the raid groups apart sizes itself by the groups the live roster fills unless it is told how
   -- many there are; a scene reads no roster, so it lays out the configured number.
   local groups
@@ -152,12 +152,12 @@ local function PositionContainer(scene, count)
   end
   local parent = scene.t.anchor[kind]
   -- An Edit Mode sample has the scale of its own player count. Only Party Frames shown beside a raid follow the raid's size.
-  local sampleScale = not isolated and parent and parent._msufGFLogicalPreviewAnchor
+  local sampleScale = scene.choiceConf ~= nil or not isolated and parent and parent._msufGFLogicalPreviewAnchor
     and not (kind == "party" and GF.WantsLiveGroupHeader(kind))
   local _, _, posW, posH, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH =
-    GF.GetGridMetrics(kind, count, groups, nil, sampleScale)
+    GF.GetGridMetrics(kind, count, groups, nil, sampleScale, scene.choiceConf)
   if posCount ~= count then
-    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups, nil, sampleScale)
+    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups, nil, sampleScale, scene.choiceConf)
   end
   if isolated then parent = parent or UIParent end
   if not isolated then scene.sizeStep = GF.GetSampleSizeStep(kind, count) end
@@ -252,8 +252,7 @@ local function PlacePreviewFrame(frame, layout, index, w, h, spacing, growth, up
   end
 end
 
-local function SetPreservedPreviewPoint(frame, layout, index, w, h, spacing, growth, primary, blockW, blockH)
-  local conf = layout and layout._msufGFKind and GF.GetConf and GF.GetConf(layout._msufGFKind)
+local function SetPreservedPreviewPoint(frame, layout, index, w, h, spacing, growth, primary, blockW, blockH, conf)
   if not primary then
     local upc = floor((tonumber(conf and conf.unitsPerColumn) or 5) + 0.5)
     if upc < 1 then upc = 1 end
@@ -291,8 +290,8 @@ local function SetPreservedPreviewPoint(frame, layout, index, w, h, spacing, gro
   end
 end
 
-local function PositionPreviewFrame(frame, layout, index, kind, w, h, spacing, growth, upc, primary, blockW, blockH)
-  local conf = GF.GetConf and GF.GetConf(kind) or nil
+local function PositionPreviewFrame(frame, layout, index, kind, w, h, spacing, growth, upc, primary, blockW, blockH, conf)
+  conf = conf or (GF.GetConf and GF.GetConf(kind))
   local groupGrowth = conf and conf.groupGrowth
   local posKey = tostring(layout) .. "\030" .. index .. "\030" .. kind
     .. "\030" .. tostring(w) .. "\030" .. tostring(h) .. "\030" .. tostring(spacing)
@@ -304,7 +303,7 @@ local function PositionPreviewFrame(frame, layout, index, kind, w, h, spacing, g
   frame._msufGFPreviewPositionKey = posKey
   frame:ClearAllPoints()
   if IsRaidLikeKind(kind) and conf and conf.preserveRaidGroups == true then
-    SetPreservedPreviewPoint(frame, layout, index, w, h, spacing, growth, primary, blockW, blockH)
+    SetPreservedPreviewPoint(frame, layout, index, w, h, spacing, growth, primary, blockW, blockH, conf)
   else
     PlacePreviewFrame(frame, layout, index, w, h, spacing, growth, upc, groupGrowth)
   end

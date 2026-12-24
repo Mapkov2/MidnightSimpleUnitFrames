@@ -176,6 +176,8 @@ local function ResolveClassColor(db, token)
   return Shared.FallbackClassColor()
 end
 
+Config.ResolveClassColor = ResolveClassColor
+
 local NPC_COLOR_DEFAULTS = {
   friendly = { 0, 1, 0 },
   neutral = { 1, 1, 0 },
@@ -1863,7 +1865,7 @@ end
 local function CompileUnitBindings(out, unit, key, general, bars, barOnly)
   out.auras = out.auras or {}
   local A3 = MSUF.MSUF_Auras3
-  out.auras.enabled = (not barOnly and A3 and A3.UnitFrameAuraEnabled and A3.UnitFrameAuraEnabled(unit) == true)
+  out.auras.enabled = (not barOnly and A3 and A3.UnitFrameAuraEnabled and A3.UnitFrameAuraEnabled(unit, out) == true)
     or (out.border and out.border.dispel == true)
     or (out.border and out.border.purge == true and (unit == "target" or unit == "focus"))
     or (out.dispelOverlay and out.dispelOverlay.enabled == true)

@@ -8,7 +8,14 @@ local w = C.NewWorld(root, flavor, 'Defaults-Realm', function(world)
 end)
 C.Login(w, {})
 local ns, P = w.core, w.core.PublicGlobals
-local function Expected(row, id, mode) return S.clients[flavor][mode][id] or row[mode] end
+-- The sparse storage dictionaries depend on the historical schema. Keep current
+-- factory changes separate so neither repairs nor persisted values are redefined.
+local modern = assert(loadfile(root .. '/tools/fixtures/defaults/modern_factory.lua'))()
+local clientFactory = modern[flavor] or modern.Classic
+local function Expected(row, id, mode)
+    local current = mode == 'factory' and (clientFactory[id] or modern.shared[id])
+    return current or S.clients[flavor][mode][id] or row[mode]
+end
 local function Get(owner, path)
     for _, key in ipairs(path) do
         if type(owner) ~= 'table' then return nil end

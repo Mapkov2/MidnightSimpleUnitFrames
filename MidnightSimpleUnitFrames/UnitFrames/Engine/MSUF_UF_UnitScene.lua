@@ -681,6 +681,17 @@ function Scene:Conceal()
 end
 
 --- A new sample (merged over the unit's own; nil restores it).
+-- A discarded preset must not be pinned by the reusable scene's compile cache.
+function Scene:ClearChoice()
+  self:Hide()
+  self.choiceProfile, self.choiceCompiled, self.db, self.unitDB = nil, nil, nil, nil
+  self.inputs, self.savedInputs, self.spec = nil, nil, nil
+  if self.frame then
+    self.frame:ClearAllPoints()
+    self.frame.MSUFSpec, self.frame._msufScenePlaced = nil, nil
+  end
+end
+
 function Scene:SetSample(sample, noRefresh)
   self.override = type(sample) == "table" and sample or nil
   self.sample = Merge(SAMPLES[FamilyOf(self.unit)], self.override)

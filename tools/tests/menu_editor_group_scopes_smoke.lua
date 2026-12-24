@@ -258,7 +258,7 @@ for _, tab in ipairs(companionTabs) do
             World.FireScript(host, "OnSizeChanged", width, height)
             assert(Sample(ui):GetParent():GetScale() < 1, tab .. "/" .. owner .. " sample left the narrow column")
             assert(ui.basicButton:IsVisible() and ui.allButton:IsVisible())
-            local expected = tab == "pets" and 5 or 4
+            local expected = tab == "pets" and 6 or 4
             local basics = 0
             for _, e in ipairs(ui.entries) do
                 if e.setting then

@@ -110,6 +110,8 @@
     <Script file="MSUF_Menu2_Window_Chrome.lua"/>
     <Script file="MSUF_Menu2_Window_Lifecycle.lua"/>
     <Script file="MSUF_Menu2_API.lua"/>
+    <Script file="MSUF_Menu2_SetupModuleData.lua"/>
+    <Script file="MSUF_Menu2_SetupPreview.lua"/>
     <Script file="MSUF_Menu2_FirstLoad.lua"/>
     <Script file="MSUF_Menu2_Dashboard.lua"/>
     <Script file="MSUF_Menu2_Changelog.lua"/>

@@ -204,9 +204,13 @@ for _, case in ipairs({ { "deDE", "deDE" }, { "deDE", "frFR" }, { "enUS", "deDE"
 end
 
 local world = World.New(root, flavor)
--- The display patch can differ from the interface version, even on a shared TOC.
+-- Exercise the shared build fixture. Forever also tests a newer display patch on the older shared TOC.
 local patch = ({ Mainline = "12.2.0", Forever = "1.60.2", Vanilla = "1.15.9", TBC = "2.5.6", Mists = "5.5.4" })[flavor]
-world.env.GetBuildInfo = function() return patch, "00000", "2026-01-01", world.client.interface end
+if flavor == "Forever" then
+    world.env.GetBuildInfo = function() return patch, "00000", "2026-01-01", world.client.interface end
+else
+    Check(world.env.GetBuildInfo() == patch, flavor .. ": wrong simulated patch")
+end
 world:Boot()
 
 -- The client leaves out an addon as out of date when its TOC does not list the client's interface number.
@@ -256,7 +260,9 @@ do
     world.core.PublicGlobals.MSUF_ShowWelcomeMessage()
     local greeting = table.concat(output, "\n")
     Check(greeting:find("Welcome to Patch " .. patch, 1, true), flavor .. ": wrong game patch in " .. greeting)
-    Check(greeting:find("Thank you for using MSUF.", 1, true), flavor .. ": missing thanks")
+    local line = output[2]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    Check(#output == 3 and line == "Welcome to Patch " .. patch .. " - Check out the website https://msuf.dev",
+        flavor .. ": wrong website greeting in " .. greeting)
     Check(greeting:find("/msuf", 1, true), flavor .. ": missing slash command")
     Check(not greeting:find("·", 1, true) and not greeting:find("•", 1, true), flavor .. ": unreadable separator")
 end

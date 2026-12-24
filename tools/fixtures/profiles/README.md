@@ -14,6 +14,14 @@ prototype gate is not invoked. Historical expected files are read-only.
 factory/repair schema on all five clients and rejects deliberate provider
 mutations. Roundtrip contracts remain additional checks.
 
+The original files in `golden/` remain the reference for stored profiles and
+full imports. The entries marked `modernFactory` also read `modern/<id>.golden`
+for a fresh Modern Raid UI profile, including a new Default after pre-6
+archival. A literal `<inherit>` removes an old override so the underlying
+reference applies again. Partial imports start from that new layout. The
+January 2026 import records the new grid migration deltas alongside its
+offsets, retaining the same position after subtracting the deltas.
+
 The corpus excludes only the new account `_pre70ProfileBackup` from its
 historical account-key view: it duplicates profiles and has its own exact-byte
 and validation contracts (`profile_rollback_backup_smoke.lua` and

@@ -64,13 +64,11 @@ end
 --- Existing installs are NOT overwritten. This only runs when MSUF_DB was
 --- created empty in this session.
 --- ---
---- Current factory default profile (v46).
 --- Player defensives are a product-level factory invariant. Keep this true for
 --- future factory payload replacements unless the requested baseline explicitly
 --- calls for defensive tracking to start disabled.
 local MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED = true
---- Forever has its own authored factory export. Other clients retain the
---- shared baseline from State/Defaults/MSUF_Defaults_Shell.lua.
+--- Core and the standalone picker share the client-specific Modern Raid UI export.
 local MSUF_FACTORY_DEFAULT_PROFILE_COMPACT = MSUF.Client.IsForever
     and MSUF.MSUF_FOREVER_FACTORY_DEFAULT_PROFILE_COMPACT
     or MSUF.MSUF_FACTORY_DEFAULT_PROFILE_COMPACT
@@ -107,15 +105,11 @@ local function MSUF_Defaults_DeepCopy(dst, src)
     end
  end
 local function MSUF_Defaults_GetProfilePayload(tbl)
-    if type(tbl) ~= "table" then
-        return nil
-    end
-    --- Current exports wrap profile data as a snapshot. Older/tooling exports may
-    --- decode directly to the profile table; keep both valid for factory defaults.
-    if tbl.addon == "MSUF" and tonumber(tbl.fmt) == 2 and type(tbl.payload) == "table" then
-        return tbl.payload
-    end
-    return tbl
+    if type(tbl) ~= "table" or tbl.addon ~= "MSUF" or tonumber(tbl.fmt) ~= 2 then return nil end
+    -- Shipped native snapshots can be standalone or nested in a portable export.
+    local native = tbl.msuf6 or tbl
+    if type(native) ~= "table" or tonumber(native.schema) ~= 600 or type(native.payload) ~= "table" then return nil end
+    return native.payload
 end
 
 --- Portrait values have changed names more than once. Normalize them before

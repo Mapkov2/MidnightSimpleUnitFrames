@@ -1122,12 +1122,17 @@ local goldenCache = {}
 
 -- Golden lines that apply to one client: { [full path] = literal }, and the
 -- reference choices ("@overlay <subtree>" lines) as a set.
-local function ReadGolden(root, id, client)
-    local cacheKey = id .. "\0" .. client
+local function ReadGolden(root, id, client, modern)
+    local cacheKey = (modern and "modern:" or "") .. id .. "\0" .. client
     if goldenCache[cacheKey] then return goldenCache[cacheKey].lines, nil, goldenCache[cacheKey].choices end
-    local text = ReadFile(root .. "/" .. FIXTURES .. "/golden/" .. id .. ".golden")
+    local text = ReadFile(root .. "/" .. FIXTURES .. (modern and "/modern/" or "/golden/") .. id .. ".golden")
     if not text then return nil, "missing golden file golden/" .. id .. ".golden" end
     local lines, choices, section = {}, {}, nil
+    if modern then
+        local historical, reason, references = ReadGolden(root, id, client)
+        if not historical then return nil, reason end
+        lines, choices = Copy(historical), references
+    end
     for line in text:gsub("\r\n", "\n"):gmatch("[^\n]+") do
         if line:sub(1, 1) ~= "#" then
             local header = line:match("^%[([%w_]+)%]$")
@@ -1139,7 +1144,7 @@ local function ReadGolden(root, id, client)
             elseif section == "common" or section == client then
                 local path, literal = line:match("^(.-) = (.*)$")
                 if not path then return nil, "unreadable golden line: " .. line end
-                lines[path] = literal
+                if modern and literal == "<inherit>" then lines[path] = nil else lines[path] = literal end
             end
         end
     end
@@ -1149,8 +1154,8 @@ end
 
 -- The expected map of a self-contained subtree (no reference of its own) of
 -- another golden file, e.g. the factory entry's first-login Default.
-local function GoldenSubtree(root, id, client, name)
-    local lines, problem = ReadGolden(root, id, client)
+local function GoldenSubtree(root, id, client, name, modern)
+    local lines, problem = ReadGolden(root, id, client, modern)
     assert(lines, problem)
     local map = {}
     for path, literal in pairs(lines) do
@@ -1173,6 +1178,12 @@ local function ReferenceMap(run, name, reference, expectedByName, useSecond)
         return ReferenceMap(run, name, reference.choice[useSecond and 2 or 1], expectedByName, false)
     end
     local function Recorded(other)
+        -- Full profile imports retain their historical defaults. A partial selection
+        -- starts from the new factory, just like creating or resetting a profile.
+        if name:match('^profile%["Import hist_') or name:match('^profile%["Import base_.*factory"%]')
+                or name == 'profile["Import base_modern_dark"]' then
+            return GoldenSubtree(run.root, "factory", run.flavor, other)
+        end
         return Copy(assert(expectedByName[other], name .. ": reference " .. other .. " was not recorded before it"))
     end
     if reference.record then return Recorded(reference.record) end
@@ -1185,7 +1196,7 @@ local function ReferenceMap(run, name, reference, expectedByName, useSecond)
     if fallback and fallback.record then
         map = Overlay(map, Recorded(fallback.record))
     elseif fallback then
-        map = Overlay(map, GoldenSubtree(run.root, fallback.golden, run.flavor, fallback.subtree))
+        map = Overlay(map, GoldenSubtree(run.root, fallback.golden, run.flavor, fallback.subtree, run.entry.modernFactory))
     end
     return map
 end
@@ -1371,7 +1382,7 @@ end
 
 -- Compare one run with its golden file. Returns a list of differences.
 function Corpus.Check(root, entry, run)
-    local lines, problem, choices = ReadGolden(root, entry.id, run.flavor)
+    local lines, problem, choices = ReadGolden(root, entry.id, run.flavor, entry.modernFactory)
     if not lines then return { problem } end
     choices = choices or {}
     return (Compare(run, lines, function(name) return choices[name] == true end))

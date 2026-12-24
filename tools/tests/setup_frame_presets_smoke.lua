@@ -33,8 +33,8 @@ local function Choose(picker, value)
     picker:SetValue(value)
     picker._msuf2OnValueChanged(value)
 end
-local function Click()
-    local labels = link.CanContinueSetup() and { "Continue with these frames", "Continue to Suite" } or { "Apply and reload", "Done" }
+local function Click(label)
+    local labels = label and { label } or { "Apply and reload", "Done" }
     local button = assert(Find(M.cache.home.wrapper, function(widget)
         if widget:GetObjectType() ~= "Button" or not widget:IsShown() then return false end
         for _, name in ipairs(labels) do
@@ -49,18 +49,89 @@ local function Click()
     mw:RunTimers()
 end
 
+local function SaveCustomFrames()
+    local before = env.MSUF_ActiveProfile
+    Click("Customize frames")
+    Click("Next")
+    Click("Next")
+    assert(before == env.MSUF_ActiveProfile, "details committed without confirmation")
+    Click("Save frames and continue")
+end
+
 local db = env.MSUF_GlobalDB
 local owner = core.GetCharacterProfileKey()
 local original = env.MSUF_DB.player.width
 assert(env.MSUF_ActiveProfile == "Default" and env.MSUF_ProfileWasUnboundAtLogin == true)
+-- Core boots before Options. Fresh login and the creator used by New and Reset must agree
+-- with the recommended standalone HUD while leaving the user's global scale alone.
+local function CheckModernFactory(profile)
+    local g, player, bars = profile.general, profile.player, profile.bars
+    assert(player.width == 209 and player.height == 33 and profile.target.width == 209, "factory lost Modern Raid UI frames")
+    assert(player.powerBarDetached and player.detachedPowerBarAnchorToClassPower and player.detachedPowerBarWidth == 290)
+    assert(bars.classPowerWidth == 290 and bars.classPowerHeight == 7 and not bars.classPowerAnchorToCooldown)
+    assert(g.castbarPlayerDetached and g.castbarPlayerOffsetY == -221 and not g.castbarPlayerAnchorToUtility)
+    local height = env.UIParent.GetHeight
+    env.UIParent.GetHeight = function() return 768 end
+    for _, key in ipairs({ "player", "target", "gf_raid", "gf_mythicraid" }) do
+        core.UF.Config.AdaptScreenPosition(profile[key], "UIParent")
+    end
+    env.UIParent.GetHeight = height
+    assert(player.offsetX - player.width / 2 + 2 + bars.classPowerOffsetX == -bars.classPowerWidth / 2,
+        "class resource moved off center when adopting the current UI height")
+    assert(profile.target.offsetX == 268.5 and profile.gf_raid.offsetY == -218, "author screen scale changed the layout")
+    assert(profile.gf_party.width == 156 and profile.gf_raid.unitsPerColumn * profile.gf_raid.maxColumns >= 40)
+    local raid = profile.gf_raid
+    assert(raid.anchorToFrame == "UIParent" and raid.preserveRaidGroups and raid.unitsPerColumn == 5 and raid.maxColumns == 8)
+    assert(raid.offsetX + 8 * raid.width + 7 * raid.spacing < 1280 and -raid.offsetY + 5 * raid.height + 4 * raid.spacing < 720)
+    local boss = profile.boss
+    local bossX = core.UF.Config.BossLayoutOffset(boss, 2)
+    assert(boss.point == "TOPRIGHT" and 1024 + bossX - boss.width > raid.offsetX + 8 * raid.width + 7 * raid.spacing,
+        "boss stack overlaps the rightmost group on a narrow screen")
+    if flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists" then
+        assert(bars.showAltMana and bars.altManaHeight == 6 and bars.altManaOffsetY == -14)
+        assert(player.powerBarHeight == 7 and profile.target.powerBarHeight == 7)
+        for _, group in ipairs({ profile.gf_party, raid }) do
+            assert(group.threatTextSize == 11 and group.powerBarEnabled and group.powerShowDamager)
+            assert(group.auras.debuff.max == 3 and group.auras.debuff.perRow == 3 and group.auras.debuff.dispelBorderMode == "SYMBOL")
+        end
+        local target = profile.auras3.perUnit.target
+        assert(target.layoutShared.maxDebuffs == 8 and target.layoutShared.debuffGrowthX == "LEFT")
+    end
+    assert(g.barMode == "class" and g.useClassColors == true and g.darkMode == false)
+    assert(g.nameClassColor == false and profile.gf_party.nameColorMode == "DEFAULT" and profile.gf_raid.nameColorMode == "DEFAULT")
+    for _, scope in ipairs({ "player", "target", "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
+        assert(profile[scope].healthColorMode ~= "DARK" and profile[scope].gfBarMode ~= "dark", scope .. " forces dark bars")
+    end
+    local mage, original = profile.classColors.MAGE, env.RAID_CLASS_COLORS.MAGE
+    assert(mage and mage.r == original.r * .75 and mage.g == original.g * .75 and mage.b == original.b * .75)
+    assert(g.UIScale.Enabled == false and g.UIScale.Scale == 1 and g.globalUiScalePreset == "auto" and g.globalUiScaleValue == nil)
+    assert(not g.blizzardEditModeSnapshot, "factory inherited the preset author's Blizzard layout")
+end
+CheckModernFactory(env.MSUF_DB)
+local factory = assert(core.MSUF_CreateFactoryDefaultProfile())
+CheckModernFactory(factory)
+factory.general.useClassColors, factory.general.barMode, factory.general.darkMode = false, "dark", true
+factory.classColors.MAGE.r = .123
+core.PublicGlobals.MSUF_NormalizeProfileDefaults(factory, true)
+assert(factory.general.useClassColors == false and factory.general.barMode == "dark" and factory.classColors.MAGE.r == .123)
+CheckModernFactory(env.MSUF_DB)
+local decode = core.DecodeShippedCompactString
+for _, bad in ipairs({ { addon = "MSUF", fmt = 2, schema = 601 }, { addon = "other", fmt = 2, schema = 600 },
+    { addon = "MSUF", fmt = 1, schema = 600 }, { addon = "MSUF", fmt = 2, msuf6 = { schema = 599, payload = {} } } }) do
+    bad.payload = {}
+    core.DecodeShippedCompactString = function() return bad end
+    assert(not core.MSUF_CreateFactoryDefaultProfile(), "accepted invalid factory data")
+end
+core.DecodeShippedCompactString = decode
 local state = first:GetState()
 -- On an established account, a new character can have Default without ever choosing it.
-local normal, continued, preview = 0, nil, nil
+local normal, continued, preview, staged, unavailable = 0
 link.CanOpenInstaller = function() return true end
 link.CanContinueSetup = function() return true end
 link.CanPreviewSetup = function() return true end
 link.OpenInstaller = function(key, request)
-    if request then preview = key else normal = normal + 1 end
+    if unavailable then return false end
+    if request then preview, staged = key, request else normal = normal + 1 end
     return true
 end
 link.ContinueSetup = function(_, key)
@@ -92,16 +163,33 @@ local function CheckFirstRun()
     end
     local picker = Picker()
     assert(picker:GetValue() == "First layout", "first setup silently kept Default")
-    Click()
+    unavailable = true
+    Click("Quick setup")
+    assert(mw.win:IsShown() and M.IsUnitFrameSetupActive() and not preview, "refused Suite handoff closed setup")
+    unavailable = nil
+    Click("Quick setup")
+    assert(preview == "a" and staged.quick and staged.onInstall and staged.onImport and staged.onLater)
+    assert(state.status == "pending" and env.MSUF_ActiveProfile == "Default")
+    -- ClientWorld only tracks the locale add-on. MenuWorld has mounted Options here.
+    local loaded = env.C_AddOns.IsAddOnLoaded
+    env.C_AddOns.IsAddOnLoaded = function(name)
+        return name == "MidnightSimpleUnitFrames_Options" or loaded(name)
+    end
+    staged.onBack()
+    mw:RunTimers()
+    env.C_AddOns.IsAddOnLoaded = loaded
+    assert(mw.win:IsShown() and M.IsUnitFrameSetupActive(), "Suite Back lost frame setup")
+    Click("Full setup")
+    assert(not staged.quick)
     assert(preview == "a" and not continued, "implicit frames locked the Suite layout")
     assert(env.MSUF_ActiveProfile == "Default" and state.status == "pending", "opening Suite changed Core")
     picker = Picker()
     Choose(picker, "current")
-    Click()
+    SaveCustomFrames()
     assert(continued == "kept" and env.MSUF_ActiveProfile == "Default", "explicit Current was ignored")
     picker = Picker()
     Choose(picker, "Second layout")
-    Click()
+    SaveCustomFrames()
     assert(continued == "b" and env.MSUF_ActiveProfile == "Second layout", "explicit preset lost in handoff")
     assert(core.PublicGlobals.MSUF_SwitchProfile("Default"))
     link.SetupFramePresets = function() end

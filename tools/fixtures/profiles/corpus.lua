@@ -40,7 +40,7 @@ end
 
 return {
     -- First: the SavedVariables entries take a fresh install's values from it.
-    { id = "factory", kind = "factory", clients = EVERY, imports = IMPORTS },
+    { id = "factory", modernFactory = true, kind = "factory", clients = EVERY, imports = IMPORTS },
     { id = "sv_retail_rev16_17", kind = "sv", file = "tools/fixtures/profiles/sv/sv_retail_rev16_17.lua",
         clients = RETAIL, login = "Char16-Realm03" },
     { id = "sv_ptr_rev13", kind = "sv", file = "tools/fixtures/profiles/sv/sv_ptr_rev13.lua",
@@ -49,9 +49,9 @@ return {
         clients = RETAIL, login = "Char01-Realm01" },
     { id = "sv_xptr_rev15", kind = "sv", file = "tools/fixtures/profiles/sv/sv_xptr_rev15.lua",
         clients = RETAIL, login = "Char01-Realm01" },
-    { id = "sv_pre6_feb", kind = "sv", file = "tools/fixtures/profiles/sv/sv_pre6_feb.lua",
+    { id = "sv_pre6_feb", modernFactory = true, kind = "sv", file = "tools/fixtures/profiles/sv/sv_pre6_feb.lua",
         clients = RETAIL, login = "Char01-Realm01" },
-    { id = "sv_pre6_mar", kind = "sv", file = "tools/fixtures/profiles/sv/sv_pre6_mar.lua",
+    { id = "sv_pre6_mar", modernFactory = true, kind = "sv", file = "tools/fixtures/profiles/sv/sv_pre6_mar.lua",
         clients = RETAIL, login = "Char10-Realm01" },
     { id = "sv_forever_beta_rev17", kind = "sv", file = "tools/fixtures/profiles/sv/sv_forever_beta_rev17.lua",
         clients = { "Forever", "Mainline" }, login = "Char01-Realm01" },

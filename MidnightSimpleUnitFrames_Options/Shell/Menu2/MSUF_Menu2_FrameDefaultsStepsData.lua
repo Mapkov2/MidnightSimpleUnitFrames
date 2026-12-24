@@ -93,7 +93,7 @@ rules["Castbar"] = {
     ["Castbar/Castbar"] = "frame.defaults.shared.cast.@height icon name time",
 }
 rules["Channel ticks"] = {
-    ["Castbar/Channel ticks"] = "opt.castbar.global.behavior.castbar.@accent.last.tick show.channel.ticks",
+    ["Castbar/Channel ticks"] = "opt.castbar.global.behavior.castbar.@accent.last.tick show.channel.ticks channel.tick.sound",
 }
 rules["Frame shape"] = {
     ["Border and shape/Rounded corners"] = "opt.bars.global.rounded.rounded.@castbars class.resources corner.strength frames.enabled group.frames "

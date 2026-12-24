@@ -174,6 +174,10 @@ local function HomesLead(partKey, head, rows, editor)
     if not switch then return 0 end
     local where = ui.scope .. "/" .. partKey .. " " .. head
     local section = assert(Homes.SectionOf(ui.homes, part, switch), where .. ": the switch has no section")
+    if head == "castbarShowChannelTicks" then
+        local sound = assert(byName.castbarChannelTickSound, "missing player tick sound")
+        assert(Homes.SectionOf(ui.homes, part, sound) == section, "tick sound missing from Channel ticks")
+    end
     assert(ui:Reveal(ui.scope, partKey, switch))
     World.OpenSections(ui)
     local listed, heading, at = {}, nil, nil

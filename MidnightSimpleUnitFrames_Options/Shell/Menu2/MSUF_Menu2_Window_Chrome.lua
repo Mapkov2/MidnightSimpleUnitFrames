@@ -1046,6 +1046,11 @@ local function InstallWindowShortcuts(f)
             RestoreWindowKeyboardPropagation(self)
             return
         end
+        if M.setupPreviewKey then
+            local handled = M.setupPreviewKey(key)
+            if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not handled) end
+            return
+        end
         -- Keep Escape available to dialogs that rely on the game binding for cancellation.
         if key == "ESCAPE" and not M.previewHandleDriver and not M.PreviewHelpers.PreviewPopupOpen()
             and not MSUF.UI.HasOpenPrompt() and StaticPopup_IsAnyDialogShown() ~= true then

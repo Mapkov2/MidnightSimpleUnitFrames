@@ -51,6 +51,11 @@ local function ReleasePreviewFrame(scene, frames, index)
   frames[index] = nil
   DeactivatePreviewFrame(frame)
 
+  if scene.choiceConf then
+    local metrics = frame._msufGFOverlayMetrics
+    if metrics then metrics.base, metrics.conf, metrics.priority = nil, nil, nil end
+    frame._msufGFSpec, frame._msufGFSpecBase = nil, nil
+  end
   frame._msufGFPreviewScene = nil
   frame._msufPreviewLevelBase = nil
   frame._msufGFPreviewPooled = true
@@ -186,7 +191,7 @@ end
 local function PreparePreviewFrame(scene, index, layout, w, h, spacing, growth, upc, primary, blockW, blockH)
   local frame = EnsurePreviewFrame(scene, index, layout)
   SetPreviewFrameSize(frame, w, h)
-  PositionPreviewFrame(frame, layout, index, scene.kind, w, h, spacing, growth, upc, primary, blockW, blockH)
+  PositionPreviewFrame(frame, layout, index, scene.kind, w, h, spacing, growth, upc, primary, blockW, blockH, scene.choiceConf)
   if MSUF.Client.IsRetail then
     frame._msufBorderPreviewZoom = scene.scale
     MSUF.UF.elements.Borders.RefreshPixelGeometry(frame)

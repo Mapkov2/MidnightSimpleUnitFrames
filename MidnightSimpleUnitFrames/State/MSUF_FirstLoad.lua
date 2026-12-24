@@ -708,7 +708,13 @@ function FirstLoad.QuickSetup(open)
             MSUF.OpenOptionsFromLauncher("home", function() MSUF.MSUF2.OpenSetupImport() end)
         end,
     }
-    suiteLaunch = function() return open(session) end
+    suiteLaunch = function()
+        -- New Suites can stage an explicit quick or full installation from
+        -- the common picker. Keep the existing launcher for older hosts.
+        if MSUF.SuiteLink.CanPreviewSetup and MSUF.SuiteLink.CanPreviewSetup()
+            and MSUF.OpenOptionsFromLauncher and MSUF.OpenOptionsFromLauncher("home") ~= false then return true end
+        return open(session)
+    end
     return true
 end
 

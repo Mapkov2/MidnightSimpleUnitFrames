@@ -123,6 +123,8 @@ local function PreviewHealthColor(frame, class, hpPct)
   elseif mode == "custom" or mode == "unified" or mode == "dark" then
     return health.r or 0.1, health.g or 0.6, health.b or 0.9
   end
+  local scene = frame and (frame._msufGFPreviewScene or frame._msufPreviewScene)
+  if scene and scene.choiceProfile then return MSUF.UF.Config.ResolveClassColor(scene.choiceProfile, class) end
   return ClassColor(class)
 end
 

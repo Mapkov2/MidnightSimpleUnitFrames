@@ -1275,8 +1275,13 @@ function Health.PaintSample(frame, unit, hp, hpMax, animate)
     if health.gradientPreset then frame._msufGradStashAt = nil
     else frame._msufGradStashAt = GetTime and GetTime() or 0 end
   else
-    -- The background is painted from the sample below: its live refresh reads the unit's own health.
-    ApplyRuntimeColor(frame, "MSUF_SAMPLE", unit, hp, hpMax, true, true, true)
+    local scene, state = frame._msufPreviewScene, frame._msufUnitState
+    if scene and scene.choiceProfile and health and health.mode == "class" and state and state.isPlayer and state.classToken then
+      C.ApplyStatusColor(bar, UF.Config.ResolveClassColor(scene.choiceProfile, state.classToken))
+    else
+      -- The background is painted from the sample below: its live refresh reads the unit's own health.
+      ApplyRuntimeColor(frame, "MSUF_SAMPLE", unit, hp, hpMax, true, true, true)
+    end
   end
   if ApplyBackgrounds then
     local dynamic = frame._msufHealthBgDynamic

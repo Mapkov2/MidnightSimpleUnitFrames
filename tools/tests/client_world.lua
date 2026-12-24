@@ -601,8 +601,10 @@ function World.New(root, flavor, options)
     env.WOW_PROJECT_BURNING_CRUSADE_CLASSIC = PROJECT_ID_VALUES.WOW_PROJECT_BURNING_CRUSADE_CLASSIC
     env.WOW_PROJECT_MISTS_CLASSIC = PROJECT_ID_VALUES.WOW_PROJECT_MISTS_CLASSIC
     env.WOW_PROJECT_ID = client.projectID
+    local interface = client.interface
+    local patch = ("%d.%d.%d"):format(math.floor(interface / 10000), math.floor(interface / 100) % 100, interface % 100)
     env.GetBuildInfo = function()
-        return "test", "00000", "2026-01-01", client.interface
+        return patch, "00000", "2026-01-01", interface
     end
     local metadata = { ["X-MSUF-Client"] = client.token }
     -- Blizzard addons this client family ships. Only the ones MSUF asks about at

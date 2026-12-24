@@ -305,22 +305,22 @@ function GF.GetLayoutGroupCount(kind)
 end
 --- `count` is the member count a layout is drawn for: previews and Edit Mode
 --- pass their sample count, nil means the live roster.
-function GF.GetLayoutTier(kind, count)
-    local conf = GF.GetConf(kind)
+function GF.GetLayoutTier(kind, count, conf)
+    conf = conf or GF.GetConf(kind)
     if kind == "party" or conf.layoutTiersEnabled ~= true then return nil end
     local n = tonumber(count) or GF.GetLayoutGroupCount(kind)
     return n <= 10 and "tier10" or n <= 20 and "tier20" or n <= 25 and "tier25" or "tier40"
 end
 function GF.ResolveLayoutGrowth(kind, conf, count)
     conf = conf or GF.GetConf(kind)
-    local tier = GF.GetLayoutTier(kind, count)
+    local tier = GF.GetLayoutTier(kind, count, conf)
     local value = tier and conf[tier .. "Growth"]
     if value == "UP" or value == "DOWN" or value == "LEFT" or value == "RIGHT" then return value end
     return conf.growth or "DOWN"
 end
 
-function GF.ResolveFrameScale(kind, count)
-    local conf = GF.GetConf(kind)
+function GF.ResolveFrameScale(kind, count, conf)
+    conf = conf or GF.GetConf(kind)
     if not conf then return 1 end
     local mode = conf.frameScaleMode or "off"
     if mode == "off" then return 1 end
@@ -365,17 +365,17 @@ function GF.ScaleFrameValue(kind, value, minValue)
     return GF.ScaleValue(value, scale, minValue)
 end
 
-function GF.GetScaledFrameMetrics(kind, count, readOnly)
-    local conf = GF.GetConf(kind)
+function GF.GetScaledFrameMetrics(kind, count, readOnly, conf)
+    conf = conf or GF.GetConf(kind)
     local isRaidLike = IsRaidLikeKind(kind)
     if not conf then
         return isRaidLike and 80 or 120, isRaidLike and 32 or 40, 1, 1
     end
     -- A read-only sample can select a scale breakpoint without replacing the live scale.
-    local scale = readOnly and GF.ResolveFrameScale(kind, count) or GF.ApplyFrameScale(kind)
+    local scale = readOnly and GF.ResolveFrameScale(kind, count, conf) or GF.ApplyFrameScale(kind)
     local w = GF.ScaleValue(tonumber(conf.width) or (isRaidLike and 80 or 120), scale, 1)
     local h = GF.ScaleValue(tonumber(conf.height) or (isRaidLike and 32 or 40), scale, 1)
-    local tier = GF.GetLayoutTier(kind, count)
+    local tier = GF.GetLayoutTier(kind, count, conf)
     if tier then
         local tw, th = tonumber(conf[tier .. "Width"]), tonumber(conf[tier .. "Height"])
         if tw and tw > 0 then w = math_floor(math_max(20, math_min(500, tw)) + .5) end
@@ -396,7 +396,7 @@ function GF.ResolveGroupPositionKeys(kind, conf, count, useSavedPosition)
         and not (IsInGroup and IsInGroup()) then
         return nil, nil, true
     end
-    local tier = GF.GetLayoutTier(kind, count)
+    local tier = GF.GetLayoutTier(kind, count, conf)
     if tier and conf[tier .. "Position"] == true then return tier .. "X", tier .. "Y", false end
     return "offsetX", "offsetY", false
 end
@@ -426,7 +426,7 @@ end
 --- width or height when it sets one (non-zero), the base size otherwise.
 function GF.ResolveGroupSizeKeys(kind, conf, count)
     conf = conf or GF.GetConf(kind)
-    local tier = GF.GetLayoutTier(kind, count)
+    local tier = GF.GetLayoutTier(kind, count, conf)
     local widthKey, heightKey = "width", "height"
     if tier then
         if (tonumber(conf[tier .. "Width"]) or 0) > 0 then widthKey = tier .. "Width" end
@@ -440,7 +440,7 @@ end
 --- `sampleCount` reads the size of a sample of that many members.
 function GF.GetResizeScale(conf, kind, sampleCount)
     kind = kind or (conf == GF.GetConf("raid") and "raid" or conf == GF.GetConf("mythicraid") and "mythicraid" or "party")
-    local w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil)
+    local w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil, conf)
     local baseW, baseH = tonumber(conf.width) or 120, tonumber(conf.height) or 40
     return math_max(.25, math_min(3, w / math_max(1, baseW), h / math_max(1, baseH)))
 end
@@ -458,13 +458,13 @@ function GF.GetPriorityFrameMetrics(kind)
     return GF.ResolvePriorityFrameSize(conf, GF.GetScaledFrameMetrics(kind))
 end
 
-function GF.GetScaledPowerHeight(kind, sampleCount)
-    local conf = GF.GetConf(kind)
+function GF.GetScaledPowerHeight(kind, sampleCount, conf)
+    conf = conf or GF.GetConf(kind)
     if conf and conf.powerBarEnabled == false then return 0 end
     local raw = tonumber(conf and conf.powerHeight) or (IsRaidLikeKind(kind) and 4 or 6)
     if raw <= 0 then return 0 end
     if not conf then return raw end
-    local scale = sampleCount and GF.ResolveFrameScale(kind, sampleCount) or conf._resolvedFrameScale or GF.ApplyFrameScale(kind) or 1
+    local scale = sampleCount and GF.ResolveFrameScale(kind, sampleCount, conf) or conf._resolvedFrameScale or GF.ApplyFrameScale(kind) or 1
     return GF.ScaleValue(raw, scale, 1)
 end
 
@@ -524,7 +524,7 @@ function GF.GetEffectivePowerHeight(kind, unit, role, conf, sampleCount)
     if not GF.ShouldShowPowerBarForRole(kind, role or GF.GetUnitGroupRole(unit), conf, unit) then
         return 0
     end
-    return GF.GetScaledPowerHeight(kind, sampleCount)
+    return GF.GetScaledPowerHeight(kind, sampleCount, conf)
 end
 
 local function GetRaidGroupLayoutParts(conf, count, preservedGroupCount)
@@ -587,10 +587,10 @@ end
 
 --- `blockSpan`: blocks the live roster spans, gaps included. Without it the head count
 --- estimates them, which is short as soon as a subgroup is not full.
-function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale)
-    local conf = GF.GetConf(kind)
+function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale, conf)
+    conf = conf or GF.GetConf(kind)
     local tierCount = (tonumber(count) or 0) > 0 and count or nil
-    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount, sampleScale)
+    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount, sampleScale, conf)
     local growth = GF.ResolveLayoutGrowth(kind, conf, tierCount)
 
     count = tonumber(count) or 0
@@ -622,14 +622,14 @@ function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockS
     return dx, dy, totalW, totalH, w, h, sp, growth, upc, count, firstDX, firstDY, primary, groups, blockColumns, blockW, blockH
 end
 
-function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale)
-    local conf = GF.GetConf(kind)
+function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale, conf)
+    conf = conf or GF.GetConf(kind)
     if IsRaidLikeKind(kind) and conf.preserveRaidGroups == true and GF.GetPreservedRaidGridMetrics then
-        return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale)
+        return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale, conf)
     end
 
     local tierCount = (tonumber(count) or 0) > 0 and count or nil
-    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount, sampleScale)
+    local w, h, sp = GF.GetScaledFrameMetrics(kind, tierCount, sampleScale, conf)
     local growth = GF.ResolveLayoutGrowth(kind, conf, tierCount)
     local upc = math_floor((tonumber(conf.unitsPerColumn) or 5) + 0.5)
     if upc < 1 then upc = 1 elseif upc > 40 then upc = 40 end
@@ -678,7 +678,7 @@ function GF.EnsureStableGridPosition(kind, count, conf, preservedGroupCount)
     local pinnedCount = tonumber(conf.positionMigrationCount)
     local dx, dy = conf.positionMigrationDX, conf.positionMigrationDY
     if type(dx) ~= "number" or type(dy) ~= "number" then
-        dx, dy = GF.GetGridMetrics(kind, pinnedCount or count, preservedGroupCount)
+        dx, dy = GF.GetGridMetrics(kind, pinnedCount or count, preservedGroupCount, nil, true, conf)
     end
     local fallbackX = IsRaidLikeKind(kind) and -500 or -400
     conf.offsetX = (tonumber(conf.offsetX) or fallbackX) - (tonumber(dx) or 0)
@@ -718,7 +718,7 @@ function GF.MigrateGroupPositionToGridCenter(conf, kind)
     if not conf then return end
     if conf.positionMode == LEGACY_GRID_POSITION_MODE or conf.positionMode == STABLE_GRID_POSITION_MODE then return end
     local migrationCount = GetMigrationCount(kind, conf)
-    local dx, dy = GF.GetGridMetrics(kind, migrationCount)
+    local dx, dy = GF.GetGridMetrics(kind, migrationCount, nil, nil, true, conf)
     conf.offsetX = (conf.offsetX or (IsRaidLikeKind(kind) and -500 or -400)) + dx
     conf.offsetY = (conf.offsetY or 0) + dy
     conf.positionMode = LEGACY_GRID_POSITION_MODE

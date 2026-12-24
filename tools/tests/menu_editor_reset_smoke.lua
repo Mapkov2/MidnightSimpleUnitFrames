@@ -239,7 +239,8 @@ if case == "read-raise" or case == "read-logout" then
     M.UnitEditorReset.Count(sliderUi, sliderPart)
     return
 end
-for _, case in ipairs({ { "player", "player.nameFontSize", 20 }, { "all frames", "general.castbarOutlineThickness", 3 } }) do
+db.pettarget.enabled, db.pettarget.showName = true, true
+for _, case in ipairs({ { "pettarget", "pettarget.nameFontSize", 20 }, { "all frames", "general.castbarOutlineThickness", 3 } }) do
     local scope, path, value = case[1], case[2], case[3]
     SavedValue(path, true, nil)
     M.UnitEditorAuraRows.Release()
@@ -369,7 +370,7 @@ accept = GroupPrompt()
 assert(accept() == true, "the confirmed group part reset refused")
 mw:RunTimers()
 assert(Pristine("gf_party") and Edited("gf_raid"), "the group part reset left a field changed, or reached another group")
-assert(db.gf_party.centerSolo == nil, "the group part reset did not clear the key the factory leaves absent")
+assert(db.gf_party.centerSolo == factory.gf_party.centerSolo, "the group part reset lost the factory value for centerSolo")
 assert(db.gf_party.width == width + 11 and db.gf_party.offsetX == offsetX + 7, "the group part reset moved the frame the preview places")
 assert(db.gf_party.hpBarAlpha == .31, "the group part reset reached another part")
 assert(gui.resetPart and not gui.resetPart:IsShown(), "the group part kept its button after the reset")
@@ -432,7 +433,20 @@ do
         end
         error("no shared editor setting " .. id)
     end
-    Access("Cooldown text", "cooldownDecimalSeconds")
+    local function SameBaseline(part, id, value)
+        -- Modern Raid UI ships distinct sizes and timer cutoffs per frame.
+        -- Give this shared-edit scenario one known starting value.
+        M.FrameDefaultsOwn.Release(defaults.partByKey[part].settings)
+        for _, row in ipairs(defaults.partByKey[part].settings) do
+            if row.id == id then
+                M.FrameDefaults.Project(row, value, true)
+                M.ApplyService.NoteWrite()
+                return
+            end
+        end
+        error("no baseline for " .. id)
+    end
+    SameBaseline("Cooldown text", "cooldownDecimalSeconds", 3)
     local function Buff(unit) return db.auras3.perUnit[unit].layoutShared end
     local exceptionUnit = M.SupportsFrameScope("focus") and "focus" or "target"
     local function CheckValues(baseline, exception)
@@ -448,6 +462,7 @@ do
     Buff("player").buffCooldownDecimalSeconds = 3
     Buff(exceptionUnit).buffCooldownDecimalSeconds = 6
     db.gf_party.auras.buff.cooldownDecimalSeconds = 3
+    db.gf_party.spellIndicators.style.cooldownDecimalSeconds = 3
     if M.SupportsFrameScope("boss") then
         Buff("boss1").buffCooldownDecimalSeconds = 3
         Buff("boss2").buffCooldownDecimalSeconds = 6
@@ -584,7 +599,8 @@ do
         local field
         for _, row in ipairs(defaults.partByKey.Name.settings) do if row.id == "nameFontSize" then field = row end end
         local localField = { savedKey = "player.nameFontSize", kind = "slider" }
-        db.player.nameFontSize, db.target.nameFontSize = 14, 33
+        SameBaseline("Name", "nameFontSize", 14)
+        db.target.nameFontSize = 33
         Access("Name", "nameFontSize").write(19)
         defaults:RefreshSelection()
         local _, chips = OwnBlock("Name", "nameFontSize")

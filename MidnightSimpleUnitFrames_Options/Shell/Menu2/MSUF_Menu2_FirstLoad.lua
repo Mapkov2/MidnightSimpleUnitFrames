@@ -103,7 +103,16 @@ end
 
 local setupRequested, chosenPreset, previewLayout, suggested = false, nil, nil, false
 local unitStyle, groupStyle = "profile", "profile"
-local castChoice, partyChoice, quickStep
+local castChoice, partyChoice, quickStep, fullStep, details
+local DETAILS = {
+    { "Unit frames", { "Player", "player" }, { "Target", "target" }, { "Target of Target", "targettarget" },
+        { "Pet", "pet" }, { "Focus", "focus" }, { "Boss Frames", "boss" } },
+    { "Resources", { "Power Bar", "player", "showPowerBar" }, { "Class Power", "bars", "showClassPower" },
+        { "Player Castbar", "player", "cast" }, { "Target Castbar", "target", "cast" },
+        { "Focus Castbar", "focus", "cast" }, { "Boss Castbar", "boss", "cast" } },
+    { "Group frames", { "Party Frames", "gf_party" }, { "Raid Frames", "gf_raid" },
+        { "Mythic Raid", "gf_mythicraid" }, { "Show player", "gf_party", "showPlayer" } },
+}
 -- The same choices and words as Suite Setup's health bar colors. Unified uses the profile's unified color.
 local STYLES = {
     { value = "profile", label = "Profile colors" },
@@ -121,6 +130,7 @@ local GRADIENT = {
 
 local function ResetChoices(preset)
     castChoice, partyChoice, quickStep = nil, nil, nil
+    fullStep, details = nil, nil
     chosenPreset, previewLayout, unitStyle, groupStyle, suggested = preset, nil, "profile", "profile", false
 end
 
@@ -189,13 +199,15 @@ local function SetupChoices()
         { value = "default", label = "MSUF Default", name = "MSUF Default", translate = false },
     }
     local presets = MSUF.SuiteLink.SetupFramePresets()
-    local function AddPresets(list)
+    local fresh = FirstSetup(Lifecycle():GetState())
+    local function AddPresets(list, standalone)
         local recommended
         for _, preset in ipairs(list) do
             if type(preset.compact) == "string" and preset.compact ~= "" then
                 if preset.recommended or not recommended then recommended = preset.name end
                 choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
-                    compact = preset.compact, key = preset.key, translate = false }
+                    compact = preset.compact, key = preset.key, translate = false,
+                    factory = standalone and fresh and preset.key == "preMidnight" }
             end
         end
         return recommended
@@ -203,11 +215,9 @@ local function SetupChoices()
     local recommended = presets and AddPresets(presets)
     -- Missing preset data in an installed Suite cannot drive its full preview.
     local withSuite = MSUF.SuiteLink.CanContinueSetup() and (not presets or recommended ~= nil)
-    if not recommended then recommended = AddPresets(M.StandaloneFramePresets()) end
+    if not recommended then recommended = AddPresets(M.StandaloneFramePresets(), true) end
     if not chosenPreset or suggested then
-        local firstLoad = Lifecycle()
-        suggested = FirstSetup(firstLoad and firstLoad:GetState())
-            and ActiveProfileName() == "Default" and recommended ~= nil
+        suggested = fresh and ActiveProfileName() == "Default" and recommended ~= nil
         chosenPreset = suggested and recommended or "current"
     end
     return choices, withSuite
@@ -219,7 +229,8 @@ local function ApplySetupPreset(preset, copyCurrent)
     while taken[name] do
         name, index = preset.name .. " " .. index, index + 1
     end
-    if preset.compact then return MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, preset.compact) end
+    -- The recommended first-run layout includes factory colors and client defaults missing from the raw export.
+    if preset.compact and not preset.factory then return MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, preset.compact) end
     local created
     if copyCurrent then
         created = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
@@ -235,10 +246,22 @@ end
 local function PaintChoices(db, unitStyle, groupStyle)
     local general = db.general
     if castChoice ~= nil then
-        general.castbarPlayerBackend = castChoice and "MSUF" or "BLIZZARD"
+        general.castbarPlayerBackend = castChoice and "MSUF" or "FORCE_OFF"
         general.enablePlayerCastbar = castChoice
     end
     if partyChoice ~= nil and db.gf_party then db.gf_party.enabled = partyChoice end
+    if details then
+        for field, value in pairs(details.fields) do
+            local key, option = field[2], field[3]
+            if option == "cast" then
+                local cast = M.UnitPage.CASTBAR_FIELDS[key]
+                general[cast.enable] = value
+                general[cast.backend] = value and "MSUF" or "HIDE"
+            elseif db[key] then
+                db[key][option or "enabled"] = value
+            end
+        end
+    end
     for _, key in ipairs(GROUP_KEYS) do
         local group = db[key]
         if group then
@@ -278,6 +301,7 @@ end
 
 local function ChangedChoices()
     return castChoice ~= nil or partyChoice ~= nil or unitStyle ~= "profile" or groupStyle ~= "profile"
+        or (details and next(details.fields) ~= nil)
 end
 
 local function SetSetupColors()
@@ -312,7 +336,7 @@ local function ApplySetupChoices(choices)
 end
 
 local function CompleteSetup()
-    local quick = quickStep ~= nil
+    local quick = quickStep ~= nil or fullStep ~= nil
     ResetChoices("current")
     local firstLoad = Lifecycle()
     if firstLoad and (quick or not firstLoad:IsTerminal()) then
@@ -327,6 +351,8 @@ local function FinishUnitFrameSetup(choices, openSuite)
     if not ok then return end
     CompleteSetup()
     if openSuite and not openSuite(presetKey) then
+        -- The requested frame save succeeded. Discard its controls before reporting the failed handoff.
+        InvalidateHome()
         M.ShowStatusFeedback(Tr("Suite Setup unavailable"), "danger", 3)
         return
     end
@@ -337,12 +363,30 @@ local function FinishUnitFrameSetup(choices, openSuite)
     if not openSuite then ReloadUI() end
 end
 
-local function PreviewFullLayout(choices)
+local LeaveUnitFrameSetup
+local function PreviewFullLayout(choices, quick)
     if BlockedByCombat() then return end
     for _, preset in ipairs(choices) do
         if preset.value == chosenPreset then
             local staged = { unit = unitStyle, group = groupStyle, onBack = M.OpenUnitFrameSetup,
                 layout = previewLayout, onInstall = CompleteSetup }
+            -- Quick skips Suite's review page. An existing profile must always get that review.
+            if quick and preset.key then
+                staged.quick, staged.frameNotice = true, MSUF.FirstLoad6.FrameNotice()
+                staged.onBack = function()
+                    if not MSUF.Util.InCombat() then M.OpenUnitFrameSetup() end
+                end
+                staged.onLater = function()
+                    MSUF.OpenOptionsFromLauncher("home", LeaveUnitFrameSetup)
+                end
+                staged.onImport = function()
+                    MSUF.OpenOptionsFromLauncher("home", M.OpenSetupImport)
+                end
+                staged.onInstall = function()
+                    ResetChoices("current")
+                    CallLifecycle(Lifecycle(), "Complete", "unitframes", true)
+                end
+            end
             if not MSUF.SuiteLink.OpenInstaller(preset.key or preset.value, staged) then
                 M.ShowStatusFeedback(Tr("Suite Setup unavailable"), "danger", 3)
                 return
@@ -357,7 +401,7 @@ end
 
 local function ContinueUnitFrameSetup(choices, withSuite)
     -- Only an explicit frame choice should lock the frames on the Suite page.
-    if suggested and withSuite and MSUF.SuiteLink.CanPreviewSetup() then
+    if not fullStep and suggested and withSuite and MSUF.SuiteLink.CanPreviewSetup() then
         return PreviewFullLayout(choices)
     end
     FinishUnitFrameSetup(choices, withSuite and function(presetKey)
@@ -365,7 +409,7 @@ local function ContinueUnitFrameSetup(choices, withSuite)
     end or nil)
 end
 
-local function LeaveUnitFrameSetup()
+LeaveUnitFrameSetup = function()
     setupRequested = false
     ResetChoices(nil)
     local firstLoad = Lifecycle()
@@ -407,6 +451,31 @@ local function BuildColorChoices(scene, width, top, repaint)
     return top - (sideBySide and 50 or 98)
 end
 
+local function Draft(item)
+    if item.value == "current" then return MSUF.ProfileFields.CopySnapshot(M.EnsureDB()) end
+    local review = MSUF.ProfileImportReview
+    if item.factory or item.value == "default" then
+        local factory = review.Factory()
+        return factory and review.PrepareSnapshot(factory)
+    end
+    return review.Prepare(item.compact, MSUF.ProfileVariants.BaseSnapshot(M.EnsureDB(), true))
+end
+
+local function TryPreset(choices, picker, suite, repaint)
+    local function Prepare(item)
+        local db = Draft(item)
+        if db and db.general then PaintChoices(db, unitStyle, groupStyle) end
+        return db
+    end
+    M.OpenSetupPreview(choices, chosenPreset, suite, Prepare, function(item)
+        if chosenPreset ~= item.value then
+            chosenPreset, previewLayout, suggested = item.value, nil, false
+            if picker then picker:SetValue(chosenPreset) end
+            if repaint then repaint() end
+        end
+    end)
+end
+
 -- The page width of the smallest window (900 wide) less the scene's side margins: the scene is laid out once, so
 -- one built in a wider window must still fit after the window is made smaller.
 local SCENE_MAX_WIDTH = 612
@@ -414,10 +483,10 @@ local SCENE_MAX_WIDTH = 612
 -- Read-only sample frames use the same staged profile and frame painters as Looks.
 local function SetupSample(scene, width, choices, top)
     local column = floor((width - 56) / 3)
-    local keys = { default = "default" }
-    for _, choice in ipairs(choices) do
-        if choice.key then keys[choice.value] = choice.key end
-    end
+    local keys = {}
+    for _, choice in ipairs(choices) do keys[choice.value] = choice end
+    local cachedKey, cachedDraft
+    scene:HookScript("OnHide", function() cachedKey, cachedDraft = nil, nil end)
     local pictures = {}
     for index, scope in ipairs({ "player", "target", "party" }) do
         local picture = M.FramePicture.Create(scene, column, 104)
@@ -430,7 +499,11 @@ local function SetupSample(scene, width, choices, top)
         -- initialize profiles while FramePicture is using a sample database.
         if not MSUF.Lifecycle.Bound then return end
         local key = value or chosenPreset
-        local source = key == "current" and M.EnsureDB() or keys[key] and M.Looks.Stage(keys[key])
+        if key ~= cachedKey then
+            cachedKey = key
+            cachedDraft = key ~= "current" and keys[key] and Draft(keys[key]) or nil
+        end
+        local source = key == "current" and M.EnsureDB() or cachedDraft
         local db = source and MSUF.ProfileFields.CopySnapshot(source)
         if db and db.general then PaintChoices(db, units or unitStyle, groups or groupStyle) end
         for scope, picture in pairs(pictures) do
@@ -484,6 +557,87 @@ local function PresetShortcuts(panel, choices, width, picker, repaint)
     end
 end
 
+local function StartDetails()
+    details, fullStep = { fields = {}, initial = { castChoice, partyChoice, unitStyle, groupStyle } }, 1
+    InvalidateHome()
+end
+
+local function DetailAvailable(field)
+    local key = field[2]
+    if key == "gf_mythicraid" then return MSUF.Client.SupportsGroupKind("mythicraid") end
+    if key == "bars" or key == "gf_party" or key == "gf_raid" then return true end
+    return MSUF.Client.SupportsUnit(key)
+end
+
+local function DetailControl(scene, field, x, y, width)
+    local items = { { value = "preset", label = "Profile" }, { value = "on", label = "On" }, { value = "off", label = "Off" } }
+    scene._msuf2ContentX, scene._msuf2CursorY = x, y
+    local control = M.Widgets.Dropdown(scene, field[1], items, width)
+    local value = details.fields[field]
+    if field[1] == "Player Castbar" then value = castChoice end
+    if field[1] == "Party Frames" then value = partyChoice end
+    control:SetValue(value == nil and "preset" or value and "on" or "off")
+    control:SetOnValueChanged(function(mode)
+        local choice
+        if mode ~= "preset" then choice = mode == "on" end
+        if field[1] == "Player Castbar" then castChoice = choice
+        elseif field[1] == "Party Frames" then partyChoice = choice
+        else details.fields[field] = choice end
+    end)
+end
+
+local function FrameDetails(ctx, scene, width, choices, withSuite)
+    local T, page = M.Theme, DETAILS[fullStep]
+    local inner, left = width - 40, 20 - width / 2
+    local half = floor((inner - 10) / 2)
+    Text(scene, T, "GameFontNormalLarge", page[1], T.colors.text, "TOPLEFT", 20, -18, inner - 64, "LEFT")
+    Text(scene, T, "GameFontHighlight", fullStep .. " / " .. #DETAILS, T.colors.muted, "TOPRIGHT", -20, -20, 64, "RIGHT")
+    local name = Text(scene, T, "GameFontHighlight", "", T.colors.muted, "TOPLEFT", 20, -52, inner, "LEFT")
+    local function RefreshName()
+        for _, item in ipairs(choices) do
+            if item.value == chosenPreset then name:SetText(item.label) end
+        end
+    end
+    RefreshName()
+    local y = -82
+    local paired, column = width >= 490, 0
+    for i = 2, #page do
+        if DetailAvailable(page[i]) then
+            DetailControl(scene, page[i], 20 + column * (half + 10), y, paired and half or inner)
+            if paired and column == 0 then column = 1 else column, y = 0, y - 52 end
+        end
+    end
+    if column == 1 then y = y - 52 end
+    if fullStep == #DETAILS then
+        y = BuildColorChoices(scene, width, y)
+    end
+    local note = withSuite and fullStep == #DETAILS and "Save frames first, then choose Suite modules."
+        or "Preview only. Nothing is saved."
+    local hint = Text(scene, T, "GameFontHighlightSmall", note, T.colors.muted, "TOPLEFT", 20, y, inner, "LEFT")
+    y = y - max(26, hint:GetStringHeight() or 0) - 8
+    CreateFooterButton(scene, T, "Try on", "TOPLEFT", left, y, inner,
+        function() TryPreset(choices, nil, withSuite, RefreshName) end, "setup_try")
+    y = y - 40
+    CreateFooterButton(scene, T, "Back", "TOPLEFT", left, y, half, function()
+        if fullStep == 1 then
+            castChoice, partyChoice, unitStyle, groupStyle = unpack(details.initial, 1, 4)
+            fullStep, details = nil, nil
+        else
+            fullStep = fullStep - 1
+        end
+        InvalidateHome()
+    end, "setup_back")
+    local label = fullStep < #DETAILS and "Next" or withSuite and "Save frames and continue" or "Apply and reload"
+    CreateFooterButton(scene, T, label, "TOPLEFT", 5, y, half, function()
+        if fullStep == #DETAILS then return ContinueUnitFrameSetup(choices, withSuite) end
+        fullStep = fullStep + 1
+        InvalidateHome()
+    end, "setup_step")
+    scene:SetHeight(52 - y)
+    ctx:SetContentHeight(88 - y)
+    return true
+end
+
 local function StandaloneSetup(ctx, scene, width, choices, top)
     local T, W = M.Theme, M.Widgets
     local inner = width - 40
@@ -506,20 +660,34 @@ local function StandaloneSetup(ctx, scene, width, choices, top)
     W.BindDropdownPreview(picker, repaint)
     if width >= 490 then PresetShortcuts(first, choices, width, picker, repaint) end
     local bottom = SetupFeatures(second, width, BuildColorChoices(second, width, -4, repaint), repaint) - 6
+    local summary = Text(second, T, "GameFontHighlight", "", T.colors.text, "TOPLEFT", 20, bottom, inner, "LEFT")
+    bottom = bottom - 26
+    local function UpdateSummary()
+        for _, item in ipairs(choices) do
+            if item.value == chosenPreset then summary:SetText(item.label) break end
+        end
+        repaint()
+    end
     local function ShowStep(nextPage)
         quickStep = nextPage and 2 or 1
         first:SetShown(not nextPage)
         second:SetShown(nextPage)
         step:SetText(nextPage and "2 / 2" or "1 / 2")
-        repaint()
+        UpdateSummary()
     end
-    CreateFooterButton(first, T, "Wago Profiles", "TOPLEFT", left, -109, half, BrowseSetupProfiles, "setup_wago")
-    CreateFooterButton(first, T, "Import a profile", "TOPLEFT", 5, -109, half, M.OpenSetupImport, "setup_import")
-    CreateFooterButton(first, T, "Skip", "TOPLEFT", left, -151, half, LeaveUnitFrameSetup, "setup_skip")
-    local nextStep = CreateFooterButton(first, T, "Next", "TOPLEFT", 5, -151, half, function() ShowStep(true) end, "setup_next")
+    CreateFooterButton(first, T, "Try on", "TOPLEFT", left, -98, half,
+        function() TryPreset(choices, picker, false, repaint) end, "setup_try")
+    CreateFooterButton(first, T, "Full setup", "TOPLEFT", 5, -98, half, StartDetails, "setup_full")
+    CreateFooterButton(first, T, "Wago Profiles", "TOPLEFT", left, -134, half, BrowseSetupProfiles, "setup_wago")
+    CreateFooterButton(first, T, "Import a profile", "TOPLEFT", 5, -134, half, M.OpenSetupImport, "setup_import")
+    CreateFooterButton(first, T, "Skip", "TOPLEFT", left, -173, half, LeaveUnitFrameSetup, "setup_skip")
+    local nextStep = CreateFooterButton(first, T, "Quick setup", "TOPLEFT", 5, -173, half, function() ShowStep(true) end, "setup_next")
     local hint = Text(second, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
         T.colors.muted, "TOPLEFT", 20, bottom, inner, "LEFT")
     bottom = bottom - max(28, hint:GetStringHeight() or 0) - 12
+    CreateFooterButton(second, T, "Try on", "TOPLEFT", left, bottom, inner,
+        function() TryPreset(choices, picker, false, UpdateSummary) end, "setup_try_options")
+    bottom = bottom - 36
     CreateFooterButton(second, T, "Back", "TOPLEFT", left, bottom, half, function() ShowStep(false) end, "setup_back")
     local apply = CreateFooterButton(second, T, "Apply and reload", "TOPLEFT", 5, bottom, half,
         function() FinishUnitFrameSetup(choices) end, "setup_continue")
@@ -527,7 +695,7 @@ local function StandaloneSetup(ctx, scene, width, choices, top)
         T.ApplyNeonEdge(nextStep, "ambient", { variant = "card" })
         T.ApplyNeonEdge(apply, "ambient", { variant = "card" })
     end
-    local height = 112 - top + max(151, -bottom) + 52
+    local height = 112 - top + max(173, -bottom) + 52
     scene:SetHeight(height)
     ctx:SetContentHeight(height + 36)
     second:SetHeight(52 - bottom)
@@ -552,6 +720,7 @@ local function BuildUnitFrameSetup(ctx)
         scene:HookScript("OnShow", MSUF.PlaySetupSound)
     end
     local choices, withSuite = SetupChoices()
+    if fullStep then return FrameDetails(ctx, scene, width, choices, withSuite) end
     -- No step counter: the Suite Setup window that follows counts its own steps.
     Text(scene, T, "GameFontNormalLarge", "Set up your frames", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
     local body = Text(scene, T, "GameFontHighlight",
@@ -566,9 +735,16 @@ local function BuildUnitFrameSetup(ctx)
         return StandaloneSetup(ctx, scene, width, choices, y)
     end
     scene._msuf2ContentX, scene._msuf2CursorY = 20, y
-    local picker = W.Dropdown(scene, "Preset", choices, min(360, width - 40))
+    local picker = W.Dropdown(scene, "Preset", choices, width - 40)
     picker:SetValue(chosenPreset)
-    picker:SetOnValueChanged(function(value) chosenPreset, previewLayout, suggested = value, nil, false end)
+    local quick
+    local function UpdateRoute()
+        if quick then quick:SetEnabled(chosenPreset ~= "current" and chosenPreset ~= "default") end
+    end
+    picker:SetOnValueChanged(function(value)
+        chosenPreset, previewLayout, suggested = value, nil, false
+        UpdateRoute()
+    end)
     -- Profiles can change while the setup card is cached.
     local shownProfile = ActiveProfileName()
     M.TrackRefresh(ctx, function()
@@ -580,34 +756,35 @@ local function BuildUnitFrameSetup(ctx)
     end)
 
     y = BuildColorChoices(scene, width, y - 50)
-    local hint = Text(scene, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
-        T.colors.muted, "TOPLEFT", 20, y, width - 40, "LEFT")
-    y = y - max(22, hint:GetStringHeight() or 22) - 12
-    local innerWidth = width - 40
-    local halfWidth = floor((innerWidth - 10) / 2)
-    local settings = CreateFooterButton(scene, T, "Open full settings", "TOPLEFT", 20 - width / 2, y,
-        innerWidth, LeaveUnitFrameSetup, "setup_leave")
-    settings:SetHeight(T.controlHeights.buttonHero)
-    settings._msuf2HeightRole = "buttonHero"
-    CreateFooterButton(scene, T, "Wago Profiles", "TOPLEFT", 20 - width / 2, y - 40, halfWidth,
-        BrowseSetupProfiles, "setup_wago")
-    CreateFooterButton(scene, T, "Import a profile", "TOPLEFT", 30 - width / 2 + halfWidth, y - 40, innerWidth - halfWidth - 10,
-        M.OpenSetupImport, "setup_import")
-    local top, primary = y - 80
     local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
-    if withPreview then
-        primary = CreateFooterButton(scene, T, "Preview a complete layout", "TOPLEFT", 20 - width / 2,
-            top, innerWidth, function() PreviewFullLayout(choices) end, "setup_full_layout")
-        primary:SetHeight(T.controlHeights.buttonHero)
-        primary._msuf2HeightRole = "buttonHero"
-        top = top - 40
+    local note = withPreview and "Quick setup uses a preset. Full setup includes modules and UI scale."
+        or "Presets and new colors are saved in a new profile."
+    local hint = Text(scene, T, "GameFontHighlightSmall", note, T.colors.muted, "TOPLEFT", 20, y, width - 40, "LEFT")
+    y = y - max(22, hint:GetStringHeight() or 22) - 12
+    local innerWidth, left = width - 40, 20 - width / 2
+    local halfWidth = floor((innerWidth - 10) / 2)
+    local function Action(label, id, callback, column)
+        local button = CreateFooterButton(scene, T, label, "TOPLEFT", column == 2 and 5 or left, y,
+            column and halfWidth or innerWidth, callback, id)
+        if column ~= 1 then y = y - 38 end
+        return button
     end
-    local nextButton = CreateFooterButton(scene, T, withSuite and "Continue with these frames" or "Apply and reload",
-        "TOPLEFT", 20 - width / 2, top, innerWidth, function() ContinueUnitFrameSetup(choices, withSuite) end, "setup_continue")
-    nextButton:SetHeight(T.controlHeights.buttonHero)
-    nextButton._msuf2HeightRole = "buttonHero"
-    if T.ApplyNeonEdge then T.ApplyNeonEdge(primary or nextButton, "ambient", { variant = "card" }) end
-    local height = -y + (withPreview and 172 or 132)
+    local try = Action("Try on", "setup_try", function() TryPreset(choices, picker, withSuite, UpdateRoute) end)
+    if T.ApplyNeonEdge then T.ApplyNeonEdge(try, "ambient", { variant = "card" }) end
+    if withPreview then
+        quick = Action("Quick setup", "setup_quick", function() PreviewFullLayout(choices, true) end, 1)
+        Action("Full setup", "setup_full_layout", function() PreviewFullLayout(choices) end, 2)
+        UpdateRoute()
+        Action("Customize frames", "setup_details", StartDetails)
+    else
+        Action("Full setup", "setup_full", StartDetails, 1)
+        Action(withSuite and "Continue with these frames" or "Apply and reload", "setup_continue",
+            function() ContinueUnitFrameSetup(choices, withSuite) end, 2)
+    end
+    Action("Wago Profiles", "setup_wago", BrowseSetupProfiles, 1)
+    Action("Import a profile", "setup_import", M.OpenSetupImport, 2)
+    Action("Open full settings", "setup_leave", LeaveUnitFrameSetup)
+    local height = 16 - y
     scene:SetHeight(height)
     ctx:SetContentHeight(height + 36)
     return true
