@@ -208,4 +208,19 @@ Check(M.Redo() and M.ResetHistorySession(), "Redo or Undo all after the resize r
 w:RunTimers()
 general = env.MSUF_DB.general
 Check(general.msuf2WindowW == width and general.msuf2WindowH == height, "Undo all wrote the window size back")
+-- An identical first pick confirms the click without freezing Current look or adding an undo step.
+for _, kind in ipairs({ "units", "groups" }) do
+    local key = suiteRoot and "modernDark" or "default"
+    Commit(M.DeepCopy(assert(Looks.Stage(key))))
+    local page = Check(M.LooksPage.Select(kind), "could not open " .. kind)
+    w:RunTimers()
+    local original, status = Profile(), M.frame.status
+    local serial, count = status._msuf2FeedbackSerial or 0, M.GetHistoryState().sessionUndoCount
+    World.FireScript(page.cards[suiteRoot and 3 or 2], "OnClick", "LeftButton")
+    Check((status._msuf2FeedbackSerial or 0) > serial and status.feedbackText:GetText() == "This look already matches your settings.",
+        kind .. ": identical preset gave no feedback")
+    w:RunTimers()
+    Check(not Looks.Before() and M.GetHistoryState().sessionUndoCount == count, kind .. ": identical preset changed history")
+    Same(original, kind .. ": identical preset")
+end
 print(("history_look_session_smoke %s: ok (%s)"):format(client, suiteRoot and "Suite looks" or "made-up looks"))

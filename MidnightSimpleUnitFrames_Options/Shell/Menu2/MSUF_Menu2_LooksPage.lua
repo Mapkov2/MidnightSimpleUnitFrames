@@ -188,7 +188,12 @@ local function NewCard(ui, info)
     card.before:SetMaxLines(2)
     card:SetScript("OnClick", function()
         -- Record the paint on the entry so a pending menu refresh can reuse it.
-        if Looks.Apply(info.key, ui.kind) then M.RunEntryRefreshers(ui.ctx.entry, { force = true }) end
+        local applied, alreadyMatches = Looks.Apply(info.key, ui.kind)
+        if applied then
+            M.RunEntryRefreshers(ui.ctx.entry, { force = true })
+        elseif alreadyMatches then
+            M.ShowStatusFeedback("This look already matches your settings.", "info", 2)
+        end
     end)
     return card
 end

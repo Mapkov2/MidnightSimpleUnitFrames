@@ -571,6 +571,7 @@ function Looks.Apply(key, scope)
     end
     local previous = scope == "units" and M.GetGeneralDB().fontKey
     local original = previous and (Looks.PreviousFont() or previous)
+    local alreadyMatches
     local done = M.RunWithHistory(Looks.Label(scope, key), "looks:" .. scope .. ":" .. key, function()
         local changed = Looks.Merge(M.EnsureDB(), look, scope == "groups")
         -- Bind a fresh copy of the original edits to the restored unit styles on every return.
@@ -578,7 +579,10 @@ function Looks.Apply(key, scope)
             MSUF.HistoryProviders.Restore(before, "PROFILE_LOOK", "looks:units:current")
         end
         -- A pick equal to the settings still moves Selected once a look was picked (the step holds only the selection).
-        if changed == 0 and not Before() then return false end
+        if changed == 0 and not Before() then
+            alreadyMatches = true
+            return false
+        end
         -- Inside the step, so the step's after state holds the new selection.
         before = first or before
         before.picked[scope] = key
@@ -587,5 +591,5 @@ function Looks.Apply(key, scope)
         if scope == "units" then UpdateFontOffer(key, previous, original) end
         return true
     end)
-    return done ~= false
+    return done ~= false, alreadyMatches
 end
