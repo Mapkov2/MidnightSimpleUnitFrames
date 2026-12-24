@@ -47,7 +47,6 @@ C_GameRules	namespace	Blizzard helper table/native namespace; upstream/live:Bliz
 C_Housing	namespace	Blizzard housing namespace; upstream/live and upstream/forever:Blizzard_Game/Mainline/EventImplementation.lua reads C_Housing.IsInsideHouseOrPlot; the group runtime probes namespace/method before use (absent on clients without housing)
 C_IncomingSummon	namespace	Blizzard C_* namespace
 C_Item	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_ArtifactUI/Blizzard_ArtifactPerks.lua:355 defines or uses this global
-C_Macro	namespace	Blizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit
 C_NamePlate	namespace	Blizzard C_* namespace the harness does not model; already reviewed in client-boot-globals.tsv (*)
 C_PaperDollInfo	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_AuraContainer/Blizzard_AuraButton.lua:101 defines or uses this global
 C_PartyInfo	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_Calendar/Mainline/Blizzard_Calendar.lua:932 defines or uses this global
@@ -87,7 +86,6 @@ CopyTable	api	Blizzard client API
 CreateColor	api	Blizzard SharedXML color constructor; upstream/live:Blizzard_SharedXMLBase/Color.lua:3, used for native curve color points
 CreateFont	api	Blizzard UI/client API; upstream/live:Blizzard_SharedXML/FontableFrameMixin.lua:120 defines or uses this global
 CreateFrame	api	Blizzard client API
-CreateMacro	api	Blizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit
 CreateUnitHealPredictionCalculator	api	Blizzard client API the harness does not model; already reviewed in client-boot-globals.tsv (*)
 CurveConstants	table	Blizzard CurveConstants table; already reviewed in client-boot-globals.tsv (*)
 CustomAuraContainerItemEnchantmentPlacement	constant	Blizzard constant/shared value; upstream/live:Blizzard_AuraContainer/Blizzard_AuraContainerShared.lua:214 defines or uses this global
@@ -141,27 +139,21 @@ GetCurrentKeyBoardFocus	api	Blizzard client API the harness does not model
 GetCursorPosition	api	Blizzard client API the harness does not model
 GetFramerate	api	Blizzard UI/client API; upstream/live:Blizzard_FramerateFrame/Classic/FramerateFrame.lua:22 defines or uses this global
 GetInstanceInfo	api	Blizzard client API the harness does not model
-GetInventoryItemID	api	Blizzard inventory lookup used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
 GetInventoryItemTexture	api	Blizzard UI/client API; upstream/live:Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua:276 defines or uses this global
 GetItemIcon	api	Blizzard UI/client API; upstream/classic:Blizzard_DeprecatedItemScript/Deprecated_ItemScript.lua:16 defines or uses this global
 GetLocale	api	Blizzard client API
-GetMacroInfo	api	Blizzard_MacroUI/Blizzard_MacroUI.lua uses this macro API or limit
 GetMaxLevelForExpansionLevel	api	Blizzard client API the harness does not model
 GetMaxLevelForPlayerExpansion	api	Blizzard client API the harness does not model
 GetMaxPlayerLevel	api	Blizzard client API the harness does not model
 GetMaximumExpansionLevel	api	Blizzard client API the harness does not model
-GetMirrorTimerInfo	api	Native mirror timer snapshot; verified loaded MirrorTimer.lua on all client branches (2026-11-10)
-GetMirrorTimerProgress	api	Native remaining mirror time; checked for secret and nonfinite values before arithmetic
 GetMouseFoci	api	Blizzard client API
 GetMouseFocus	api	Blizzard client API
 GetNetStats	api	Blizzard client API the harness does not model; already reviewed in client-boot-globals.tsv (*)
 GetNormalizedRealmName	api	Blizzard client API
 GetNumArenaOpponentSpecs	api	Blizzard client API the harness does not model
 GetNumGroupMembers	api	Blizzard client API
-GetNumMacros	api	Blizzard_MacroUI/Blizzard_MacroUI.lua uses this macro API or limit
 GetNumSubgroupMembers	api	Blizzard client API the harness does not model
 GetNumTalentTabs	api	Blizzard client API
-GetPVPTimer	api	Forever native player PvP timer; reviewed loaded call in Gethe bebcb6bf309cf41b41bd74f8ca651e6a105b2676 Blizzard_UnitFrame/Mainline/PlayerFrame.lua
 GetPetExperience	api	Blizzard pet experience API used by the Classic Pet XP bar; already reviewed in client-boot-globals.tsv (Vanilla,TBC,Mists)
 GetPetHappiness	api	Blizzard UI/client API; upstream/classic:Blizzard_UnitFrame/Classic/PetFrame.lua:169 defines or uses this global
 GetPhysicalScreenSize	api	Blizzard client API the harness does not model
@@ -210,7 +202,6 @@ HideUIPanel	api	Blizzard client API
 INTERRUPTED	constant	Blizzard UI constant the harness does not model; already reviewed in client-boot-globals.tsv (*)
 INVSLOT_MAINHAND	constant	Blizzard UI constant the harness does not model; already reviewed in client-boot-globals.tsv (Mainline,Forever)
 INVSLOT_OFFHAND	constant	Blizzard UI constant the harness does not model; already reviewed in client-boot-globals.tsv (Mainline,Forever)
-INVSLOT_RANGED	constant	Blizzard ranged equipment slot used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
 InCombatLockdown	api	Blizzard client API
 InputIconTextureSetUtility	namespace	Blizzard helper table/native namespace; upstream/forever:Blizzard_SharedXML/Shared/InputIcons/InputIconTexture.lua:556 defines or uses this global
 InputUtil	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_SharedXML/InputUtil.lua:2 defines or uses this global
@@ -237,10 +228,8 @@ LOGOUT	constant	Blizzard Classic logout label; upstream/classic_era Blizzard_Gam
 LOG_OUT	constant	Blizzard constant/shared value; upstream/live:Blizzard_GameMenu/Shared/GameMenuFrame.lua:231 defines or uses this global
 LibStub	thirdparty	LibStub, the embedded library registry every Ace-style library asks for
 MACROS	constant	Blizzard constant/shared value; upstream/live:Blizzard_ClickBindingUI/Blizzard_ClickBindingUI.lua:313 defines or uses this global
-MAX_ACCOUNT_MACROS	constant	Blizzard_MacroUI/Blizzard_MacroUI.lua (Classic) uses this macro API or limit
 MAX_ARENA_ENEMIES	constant	Blizzard constant/shared value; upstream/live:Blizzard_Deprecated_ArenaUI/Deprecated_ArenaUI.lua:6 defines or uses this global
 MAX_BOSS_FRAMES	constant	Blizzard UI constant the harness does not model; already reviewed in client-boot-globals.tsv (*)
-MAX_CHARACTER_MACROS	constant	Blizzard_MacroUI/Blizzard_MacroUI.lua (Classic) uses this macro API or limit
 MOONKIN_FORM	constant	Blizzard constant/shared value; upstream/classic:Blizzard_FrameXMLBase/Classic/Constants.lua:390 defines or uses this global
 MSCB_ApplyFontsFromMSUF	thirdparty	Existing optional addon integration probe in Runtime/MSUF_FontRuntime.lua; preserved _G.MSCB_ApplyFontsFromMSUF behavior, availability checked before use
 MSUF_EditModeSizing	vestigial	no file defines this global any more; both reads are truth tests, so the castbar preview drag never enters its SIZE mode
@@ -250,10 +239,6 @@ MiniAurasApi	thirdparty	third-party addon global MSUF probes to detect that addo
 MiniCCApi	thirdparty	Existing optional addon integration probe in Integrations/MSUF_Integration_MiniAuras.lua; preserved _G.MiniCCApi behavior, availability checked before use
 Minimap	frame	Blizzard UI frame or font object; upstream/live:Blizzard_Minimap/Mainline/Minimap.xml:178 defines or uses this global
 MinimapCluster	frame	Blizzard UI frame or font object; upstream/live:Blizzard_Minimap/Mainline/Minimap.xml:3 defines or uses this global
-MirrorTimer1	frame	Classic native mirror timer 1; optional on Mainline, alpha retained in side table
-MirrorTimer2	frame	Classic native mirror timer 2; optional on Mainline, alpha retained in side table
-MirrorTimer3	frame	Classic native mirror timer 3; optional on Mainline, alpha retained in side table
-MirrorTimerContainer	frame	Mainline and Forever native timer container; optional on Classic, only individual timer alpha is changed
 MouseIsOver	api	Blizzard UI/client API; upstream/classic:Blizzard_UIParent/Shared/UIParent.lua:530 defines or uses this global
 NO	constant	Blizzard UI constant, enum or shared string
 NSAPI	thirdparty	Existing optional addon integration probe in Integrations/MSUF_Integration_NSRTNicknames.lua; preserved _G.NSAPI behavior, availability checked before use
@@ -265,7 +250,6 @@ PartyFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFr
 PetBattleFrameHider	frame	Blizzard UI frame or object MSUF reads
 PixelUtil	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_SharedXML/PixelUtil.lua:1 defines or uses this global
 PlaySound	api	Blizzard client API the harness does not model; already reviewed in client-boot-globals.tsv (*)
-PlaySoundFile	api	Optional native file playback, checked at first use. Blizzard_PrivateAurasUI.lua on classic, classic_era and classic_anniversary.
 PlayerBottomManagedFrameContainer	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/PlayerFrame.xml:467 defines or uses this global
 PlayerCastingBarFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UIPanels_Game/Mainline/CastingBarFrame.xml:468 defines or uses this global
 PlayerFrameBottomManagedFramesContainer	frame	Blizzard UI frame or font object; upstream/classic:Blizzard_UnitFrame/Classic/PlayerFrame.xml:381 defines or uses this global
@@ -311,7 +295,6 @@ StaticPopup_ShowCustomGenericConfirmation	api	Blizzard client API
 StaticPopup_ShowCustomGenericInputBox	api	Blizzard client API
 TARGET	constant	Blizzard constant/shared value; upstream/live:Blizzard_UnitPopupShared/UnitPopupSharedButtonMixins.lua:299 defines or uses this global
 TextureKitConstants	constant	Blizzard UI constant, enum or shared string
-TimerTracker	frame	Native countdown timer list on all client branches; only the matching unprotected bar child is hidden
 TotemFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TotemFrame.xml:57 defines or uses this global
 UIErrorsFrame	frame	Blizzard UI frame or object MSUF reads
 UIPanelWindows	namespace	Blizzard helper table/native namespace; upstream/live:Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:82 defines or uses this global
@@ -399,10 +382,8 @@ UnitSpellHaste	api	Blizzard UI/client API; upstream/forever:Blizzard_UIPanels_Ga
 UnitSpellTargetClass	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (*)
 UnitSpellTargetName	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit; already reviewed in client-boot-globals.tsv (*)
 UnitStagger	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnitThreatPercentageOfLead	unit	Blizzard tank lead percentage reviewed in client-boot-globals.tsv (Vanilla,TBC,Forever)
 UnitThreatSituation	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
 UnitWatchRegistered	unit	Blizzard unit-state API; the harness answers it with a stub instead of a live unit
-UnregisterAttributeDriver	api	Blizzard secure attribute-driver API paired with RegisterAttributeDriver; removes the owned boss/arena right-click driver outside combat
 UnregisterStateDriver	api	Blizzard client API
 UnregisterUnitWatch	api	Blizzard client API
 UtilityCooldownViewer	frame	Blizzard UI frame or font object; upstream/live:Blizzard_CooldownViewer/CooldownViewer.xml:309 defines or uses this global
@@ -420,7 +401,6 @@ canaccesstable	luaenv	Blizzard secret-table access predicate; upstream/live:Bliz
 canaccessvalue	luaenv	Optional access check cached by Theme; guarded by type before use, with issecretvalue fallback; already reviewed in client-boot-globals.tsv (*)
 date	luaenv	Blizzard Lua environment function; upstream/live:Blizzard_FrameXMLUtil/GameTimeUtil.lua:78 defines or uses this global
 debugprofilestop	api	Blizzard millisecond profiling clock (FrameScriptDocumentation on live, classic, classic_era and forever); the sliced Menu2 search index build probes it and runs unsliced without it
-debugstack	luaenv	Blizzard Lua environment function; upstream/live:Blizzard_ScriptErrors/Blizzard_ScriptErrors.lua:59 uses this global
 floor	luaenv	math.floor, which WoW also publishes as a global
 geterrorhandler	luaenv	WoW's error-handler accessor, read by an embedded library
 hasanysecretvalues	luaenv	12.x secret-value API the harness does not model; already reviewed in client-boot-globals.tsv (*)
@@ -433,3 +413,23 @@ secureexecuterange	api	Blizzard client API (Blizzard_SharedXMLBase CallbackRegis
 strmatch	luaenv	string.match, which WoW also publishes as a global
 time	luaenv	WoW's time() global (there is no os table in the client)
 wipe	luaenv	WoW's table-clearing global
+GetPVPTimer	api	Forever native player PvP timer; reviewed loaded call in Gethe bebcb6bf309cf41b41bd74f8ca651e6a105b2676 Blizzard_UnitFrame/Mainline/PlayerFrame.lua
+debugstack	luaenv	Blizzard Lua environment function; upstream/live:Blizzard_ScriptErrors/Blizzard_ScriptErrors.lua:59 uses this global
+GetInventoryItemID	api	Blizzard inventory lookup used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
+INVSLOT_RANGED	constant	Blizzard ranged equipment slot used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
+UnitThreatPercentageOfLead	unit	Blizzard tank lead percentage reviewed in client-boot-globals.tsv (Vanilla,TBC,Forever)
+PlaySoundFile	api	Optional native file playback, checked at first use. Blizzard_PrivateAurasUI.lua on classic, classic_era and classic_anniversary.
+UnregisterAttributeDriver	api	Blizzard secure attribute-driver API paired with RegisterAttributeDriver; removes the owned boss/arena right-click driver outside combat
+C_Macro	namespace	Blizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit
+CreateMacro	api	Blizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit
+GetMacroInfo	api	Blizzard_MacroUI/Blizzard_MacroUI.lua uses this macro API or limit
+GetNumMacros	api	Blizzard_MacroUI/Blizzard_MacroUI.lua uses this macro API or limit
+MAX_ACCOUNT_MACROS	constant	Blizzard_MacroUI/Blizzard_MacroUI.lua (Classic) uses this macro API or limit
+MAX_CHARACTER_MACROS	constant	Blizzard_MacroUI/Blizzard_MacroUI.lua (Classic) uses this macro API or limit
+GetMirrorTimerInfo	api	Native mirror timer snapshot; verified loaded MirrorTimer.lua on all client branches (2026-11-10)
+GetMirrorTimerProgress	api	Native remaining mirror time; checked for secret and nonfinite values before arithmetic
+MirrorTimerContainer	frame	Mainline and Forever native timer container; optional on Classic, only individual timer alpha is changed
+MirrorTimer1	frame	Classic native mirror timer 1; optional on Mainline, alpha retained in side table
+MirrorTimer2	frame	Classic native mirror timer 2; optional on Mainline, alpha retained in side table
+MirrorTimer3	frame	Classic native mirror timer 3; optional on Mainline, alpha retained in side table
+TimerTracker	frame	Native countdown timer list on all client branches; only the matching unprotected bar child is hidden

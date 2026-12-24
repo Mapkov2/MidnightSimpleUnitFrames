@@ -15714,7 +15714,17 @@
         "Mists",
         "TBC"
       ],
-      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua"
+      "after": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua",
+      "reviews": {
+        "tools/lua-global-reads.tsv": [
+          "C_Macro\tnamespace\tBlizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit",
+          "CreateMacro\tapi\tBlizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit",
+          "GetMacroInfo\tapi\tBlizzard_MacroUI/Blizzard_MacroUI.lua uses this macro API or limit",
+          "GetNumMacros\tapi\tBlizzard_MacroUI/Blizzard_MacroUI.lua uses this macro API or limit",
+          "MAX_ACCOUNT_MACROS\tconstant\tBlizzard_MacroUI/Blizzard_MacroUI.lua (Classic) uses this macro API or limit",
+          "MAX_CHARACTER_MACROS\tconstant\tBlizzard_MacroUI/Blizzard_MacroUI.lua (Classic) uses this macro API or limit"
+        ]
+      }
     },
     {
       "path": "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua",
