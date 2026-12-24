@@ -194,6 +194,10 @@ local function AddFilterChoices(part, lane, add)
 end
 local function AddGroupEditorRows(scope, prefix, lookup, Part, Add)
     AddGroupStatusMarkerParts(scope, prefix, Part, Add)
+    Add(Part("Pet frames"), { control = "menu2.gf_layout.group.field.petshealprediction",
+        key = prefix .. "petsHealPrediction", page = "gf_layout", section = "group_pets",
+        prepareKind = "groupScope", prepareValue = scope, label = "Show incoming pet heals",
+        kind = "toggle", basics = true, group = "shown" })
     local function AddBar(name, row) Add(Part(name), row) end
     M.GroupFrameAppearance.Add(scope, AddBar)
     M.EditorSpecs.AddGroupBarSettings(scope, AddBar)

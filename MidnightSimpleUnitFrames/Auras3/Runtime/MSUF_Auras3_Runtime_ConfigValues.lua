@@ -184,6 +184,8 @@ local function NormalizeDurationBarDisplay(value, fallback)
 end
 
 local function EnsureDB()
+    local model = A3.MenuModel
+    if model and model.editorReadProfile then return model.EnsureDB() end
     if A3.EnsureDB then
         local auras, shared = A3.EnsureDB()
         if type(auras) == "table" then
@@ -461,11 +463,16 @@ local _iconStyleCompiled, _iconStyleCompiledGen = {}, nil
 local function SharedIconStyle(kind)
     kind = NormalizeAppearanceKind(kind)
     local gen = A3._runtimeConfigGen or 1
-    if _iconStyleCompiledGen ~= gen then
+    local draft = A3.MenuModel and A3.MenuModel.editorReadProfile
+    local cache
+    if draft then
+        cache = draft.previewIconStyles or {}
+        draft.previewIconStyles = cache
+    elseif _iconStyleCompiledGen ~= gen then
         _iconStyleCompiled, _iconStyleCompiledGen = {}, gen
-    elseif _iconStyleCompiled[kind] then
-        return _iconStyleCompiled[kind]
     end
+    cache = cache or _iconStyleCompiled
+    if cache[kind] then return cache[kind] end
     local _, shared = EnsureDB()
     local styles = type(shared.appearanceIconStyles) == "table" and shared.appearanceIconStyles or nil
     local source = type(styles) == "table" and styles[kind] or nil
@@ -525,8 +532,8 @@ local function SharedIconStyle(kind)
         style.shadowEnabled and "S" or "s", style.shadowSize,
         style.shadowR, style.shadowG, style.shadowB, style.shadowA,
     }, ":")
-    _iconStyleCompiled[kind] = IconSkins and IconSkins.Attach(style, source, IconSkins.CommittedDefault(shared)) or style
-    return _iconStyleCompiled[kind]
+    cache[kind] = IconSkins and IconSkins.Attach(style, source, IconSkins.CommittedDefault(shared)) or style
+    return cache[kind]
 end
 
 local function AddFalseCandidateFilter(candidateFilters, candidateFilterSignature, field, enabled)

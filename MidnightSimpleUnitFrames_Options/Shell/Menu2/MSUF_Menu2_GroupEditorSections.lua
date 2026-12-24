@@ -112,7 +112,7 @@ local common = {
     ["Heal Prediction"] = "healPredAllHealers healPredAnchorMode healPredictionBarOpacity",
     Auras = "renderer dynamicScale",
     Lane = "size max perRow spacing anchor growth showCooldown showStacks",
-    pets = "petsWidth petsHeight petsMaxCount petsColumns petsHoTsEnabled",
+    pets = "petsWidth petsHeight petsMaxCount petsColumns petsHealPrediction petsHoTsEnabled",
     friendlyBoss = "friendlyBossHealerOnly friendlyBossWidth friendlyBossHeight friendlyBossColumns",
     Priority = "maxFrames autoTanks growth unitsPerColumn spacing",
 }

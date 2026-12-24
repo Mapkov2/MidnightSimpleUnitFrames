@@ -198,10 +198,10 @@ end
 
 --- Resolve the effective health-color model once per compile. Runtime visual
 --- code receives concrete mode/color fields instead of profile fallback logic.
-local function ResolveHealthVisual(conf, out)
+local function ResolveHealthVisual(conf, out, draft)
   conf = conf or {}
-  local cache = SettingsCache()
-  local general = GeneralDB()
+  local cache = not draft and SettingsCache()
+  local general = draft or GeneralDB()
   local mode = NormalizeHealthMode(conf.gfBarMode)
   local fixed = conf
   if not mode then
@@ -404,12 +404,12 @@ local ResolveTextSlotHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol
 
 local GetRole = GF.GetUnitGroupRole
 
-local function EffectivePowerHeight(kind, unit, role, conf)
+local function EffectivePowerHeight(kind, unit, role, conf, sampleCount)
   if conf.powerBarEnabled == false then
     return 0
   end
   if GF.GetEffectivePowerHeight then
-    return GF.GetEffectivePowerHeight(kind, unit, role, conf)
+    return GF.GetEffectivePowerHeight(kind, unit, role, conf, sampleCount)
   end
   return Num(conf.powerHeight, 4)
 end
@@ -773,7 +773,7 @@ end
 
 local function NameBarHeight(kind, conf, sampleCount)
   if conf.nameBarEnabled ~= true then return 0 end
-  local _, height = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil)
+  local _, height = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil, conf)
   return math.max(1, math.min(Num(conf.nameBarHeight, 14), math.max(1, height - 5)))
 end
 
@@ -1717,7 +1717,7 @@ local function ResolveFontDomain(kind)
 end
 
 --- `sampleCount`: compile for a sample of that many members instead of the live group.
-local function CompileSpecUncached(kind, frame, unit, conf, sampleCount)
+local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft)
   kind = kind or "party"
   if not conf then
     if GF.EnsureDB then
@@ -1729,19 +1729,19 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount)
 
   local w, h = 80, 32
   if GF.GetScaledFrameMetrics then
-    w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil)
+    w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil, conf)
   else
     w, h = Num(conf.width, w), Num(conf.height, h)
   end
 
   local role = GetRole(unit)
-  local powerHeight = EffectivePowerHeight(kind, unit, role, conf)
+  local powerHeight = EffectivePowerHeight(kind, unit, role, conf, sampleCount)
   local texture = ResolveTexture(GF.ResolveBarTexture, kind, conf)
   local bgTexture = ResolveTexture(GF.ResolveBarBgTexture, kind, conf)
   local font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = ResolveFontDomain(kind)
 
-  local general = GeneralDB() or {}
-  local healthVisual = ResolveHealthVisual(conf)
+  local general = draft or GeneralDB() or {}
+  local healthVisual = ResolveHealthVisual(conf, nil, draft)
   local nameTextOptions = ResolveNameTextOptions(kind, conf)
   if type(nameTextOptions.nameColor) == "table" then
     nameTextOptions.nameColor.a = textAlpha
@@ -2125,7 +2125,7 @@ function GF.GetSampleBaseSpec(kind, count)
   return SampleBase(kind, live, live._msufGFConf, count)
 end
 
-local function PatchFrameSpec(base, kind, frame, unit, conf)
+local function PatchFrameSpec(base, kind, frame, unit, conf, choice)
   local metrics = frame._msufGFOverlayMetrics
   if not metrics then metrics = {} frame._msufGFOverlayMetrics = metrics end
   metrics.base, metrics.conf = base, conf
@@ -2146,6 +2146,8 @@ local function PatchFrameSpec(base, kind, frame, unit, conf)
   metrics.priority = priority and (sample or GF.GetPriorityConf()) or nil
   if metrics.priority and GF.GetPriorityFrameMetrics then
     metrics.width, metrics.height = GF.GetPriorityFrameMetrics(kind)
+  elseif choice and frame._msufGFPreviewWidth then
+    metrics.width, metrics.height = frame._msufGFPreviewWidth, frame._msufGFPreviewHeight
   elseif previewCount and not metrics.preview and frame._msufGFPreviewWidth then
     -- The on-screen grid has already resolved scaling, tier overrides and pixel rounding for the whole sample.
     metrics.width, metrics.height = frame._msufGFPreviewWidth, frame._msufGFPreviewHeight
@@ -2165,7 +2167,7 @@ end
 --- into a generic unit-frame spec for the shared UF engine.
 function GF.CompileSpec(kind, frame, unit, scene)
   if scene and scene.choiceSpec then
-    return PatchFrameSpec(scene.choiceSpec, kind, frame, unit, scene.choiceConf)
+    return PatchFrameSpec(scene.choiceSpec, kind, frame, unit, scene.choiceConf, true)
   end
   kind = kind or "party"
   local base = compiledSpecCache[kind]
@@ -2200,8 +2202,8 @@ function GF.DynamicAuraScaleStale(kind)
 end
 
 --- The base spec of kind compiled now from conf, uncached (the menu's picture of a profile that is not applied).
-function GF.CompileSpecFromConf(kind, conf)
-  return CompileSpecUncached(kind, nil, nil, conf)
+function GF.CompileSpecFromConf(kind, conf, sampleCount, draft)
+  return CompileSpecUncached(kind, nil, nil, conf, sampleCount, draft)
 end
 
 function GF.GetCompiledSpec(kind, frame, unit)

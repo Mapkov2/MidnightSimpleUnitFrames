@@ -529,6 +529,8 @@ local function IsGroupFrame(frame)
 end
 
 local function EnsureRootDB()
+    local model = A3.MenuModel
+    if model and model.editorReadProfile then return model.EnsureDB() end
     local db = MSUF_DB
     if type(db) ~= "table" then
         db = {}
@@ -1670,8 +1672,9 @@ function A3.ResolveAuraPreviewConfig(frame, unit, frameSpec)
     return FrameAuraConfig(frame, unit or (frame and frame.MSUFUnitKey))
 end
 
-function A3.UnitFrameAuraEnabled(unit)
-    local cfg = A3.ResolveUnitFrameConfig(unit)
+function A3.UnitFrameAuraEnabled(unit, spec)
+    -- A draft's compiled lanes belong to its spec, never to the live unit cache.
+    local cfg = A3.ResolveUnitFrameConfig(unit, A3.MenuModel and A3.MenuModel.editorReadProfile and spec or nil)
     return cfg and cfg.enabled == true
 end
 

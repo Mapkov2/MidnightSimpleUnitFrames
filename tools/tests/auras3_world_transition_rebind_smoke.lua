@@ -78,7 +78,8 @@ local function BuildWorld(interface, retail)
     return transition, NewOwner, Count, a3
 end
 
-for _, interface in ipairs({ 120105, 120107 }) do
+-- First native rebind, last 12.1 patch and the 12.2 full-rebuild path.
+for _, interface in ipairs({ 120105, 120107, 120200 }) do
     local transition, Owner, Count, a3 = BuildWorld(interface)
     local group, unit = Owner(true, true, true), Owner(false, true, false)
     local changed, harmful = Owner(true, true, true), Owner(true, false, true)

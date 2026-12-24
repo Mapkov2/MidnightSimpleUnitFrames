@@ -337,8 +337,9 @@ function A3.IconStylePreviewForKind(kind)
     return SharedIconStyle(kind)
 end
 
-function A3.UnitFrameAuraEnabled(unit)
-    local cfg = A3.ResolveUnitFrameConfig(unit)
+function A3.UnitFrameAuraEnabled(unit, spec)
+    -- A draft's compiled lanes belong to its spec, never to the live unit cache.
+    local cfg = A3.ResolveUnitFrameConfig(unit, A3.MenuModel and A3.MenuModel.editorReadProfile and spec or nil)
     return cfg and cfg.enabled == true or false
 end
 

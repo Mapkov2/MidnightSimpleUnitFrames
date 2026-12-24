@@ -370,7 +370,8 @@ local GF_COPY_CATEGORIES = {
             tier20Growth tier25Width tier25Height tier25Growth tier40Width tier40Height tier40Growth
             targetsEnabled targetsWidth targetsHeight targetsX targetsY targetsTextSize targetsColumns
             targetsSpacing targetsBarTexture targetsColorMode targetsColorR targetsColorG targetsColorB targetsAttach targetsAttachPoint
-            petsEnabled petsHoTsEnabled petsHoTsOnlyMine petsWidth petsHeight petsX petsY petsTextSize petsColumns petsMaxCount friendlyBossEnabled
+            petsEnabled petsHealPrediction petsHoTsEnabled petsHoTsOnlyMine petsWidth petsHeight petsX petsY petsTextSize petsColumns petsMaxCount
+            friendlyBossEnabled
             friendlyBossWidth friendlyBossHeight friendlyBossX friendlyBossY friendlyBossTextSize friendlyBossColumns
             healerManaEnabled healerManaWidth healerManaHeight healerManaX healerManaY healerManaTextSize
             targetsIncludePlayer friendlyBossHealerOnly healerManaShowValue healerManaTextR healerManaTextG

@@ -171,6 +171,7 @@ local PARTY_DEFAULTS = {
     targetsAttach = false,
     targetsAttachPoint = "RIGHT", --- LEFT / RIGHT / TOP / BOTTOM
     petsEnabled = false,
+    petsHealPrediction = false,
     petsHoTsEnabled = false,
     petsHoTsOnlyMine = false,
     petsMaxCount = 40,

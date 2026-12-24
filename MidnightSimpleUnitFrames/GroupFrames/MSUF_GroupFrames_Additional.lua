@@ -180,6 +180,7 @@ local function PaintValue(button, event, revived)
             button._msufMaxHP = maxHP
             button._msufMaxHPPlain = not maxSecret
             button.Health:SetMinMaxValues(0, maxHP)
+            if button._msufPetHealActive then button._msufPetHeal:SetMinMaxValues(0, maxHP) end
             maxChanged = true
         end
     end
@@ -199,8 +200,36 @@ local function PaintValue(button, event, revived)
         PaintColors(button, button._msufAdditionalKind or "party", button._msufAdditionalPrefix or "pets", nil, nil, unit, hp, maxHP, event, true)
     end
 end
+-- The health texture moves the origin. Clip the full-scale incoming bar at
+-- the pet's right edge without doing arithmetic on health or healing values.
+local function PaintPetHeal(button)
+    local bar = button._msufPetHeal
+    local incoming = UnitGetIncomingHeals(button.unit)
+    if issecretvalue(incoming) ~= true and incoming == nil then incoming = 0 end
+    bar:SetValue(incoming)
+end
+
+local function PetHealBar(button, maximum, width)
+    local bar = button._msufPetHeal
+    if not bar then
+        local clip = CreateFrame("Frame", nil, button.Health)
+        clip:SetAllPoints()
+        clip:SetClipsChildren(true)
+        bar = CreateFrame("StatusBar", nil, clip)
+        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        bar:SetStatusBarColor(.22, 1, .52, .55)
+        button._msufPetHeal = bar
+    end
+    local fill = button.Health:GetStatusBarTexture()
+    bar:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+    bar:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT")
+    bar:SetWidth(width)
+    bar:SetMinMaxValues(0, maximum)
+    return bar
+end
+
 -- Identity path: everything, for a new unit, name, connection or target.
-local function PaintIdentity(button, event)
+local function PaintIdentity(button, event, binding)
     local unit = button.unit
     if not unit then return end
     local hp, maxHP = UnitHealth(unit), UnitHealthMax(unit)
@@ -210,6 +239,10 @@ local function PaintIdentity(button, event)
     button.Health:SetMinMaxValues(0, maxHP)
     button.Health:SetValue(hp)
     button._msufEmpty = not hpSecret and hp == 0
+    if button._msufPetHealActive and not binding then
+        button._msufPetHeal:SetMinMaxValues(0, maxHP)
+        PaintPetHeal(button)
+    end
     button.Name:SetText(ReadDisplayName(unit))
     PaintColors(button, button._msufAdditionalKind or "party", button._msufAdditionalPrefix or "pets", nil, nil, unit, hp, maxHP, event or "UNIT_NAME_UPDATE")
 end
@@ -231,17 +264,34 @@ local function BindPetHoTEvents(button)
     if classicAuras then button:UnregisterEvent("UNIT_AURA") end
     local unit = button.unit
     local owner = button._msufAdditionalColorUnit
-    if not (unit and owner and button:GetParent()._msufPetHoTSize and button:IsVisible()) then return end
-    button:RegisterUnitEvent("UNIT_PET", owner)
+    local header = button:GetParent()
+    if button._msufPetHealActive then
+        button:UnregisterEvent("UNIT_HEAL_PREDICTION")
+        button._msufPetHealActive = nil
+        button._msufPetHeal:Hide()
+    end
+    if not (unit and (header._msufPetHealWidth or header._msufPetHoTSize) and button:IsVisible()) then return end
+    if header._msufPetHealWidth then
+        local bar = PetHealBar(button, button._msufMaxHP, header._msufPetHealWidth)
+        button._msufPetHealActive = true
+        button:RegisterUnitEvent("UNIT_HEAL_PREDICTION", unit)
+        PaintPetHeal(button)
+        bar:Show()
+    end
+    if owner then button:RegisterUnitEvent("UNIT_PET", owner) end
+    if not header._msufPetHoTSize then return end
     if classicAuras then button:RegisterUnitEvent("UNIT_AURA", unit) end
 end
 
 local function OnUnitEvent(button, event, unit, updateInfo)
     if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         PaintValue(button, event)
+    elseif event == "UNIT_HEAL_PREDICTION" then
+        if button._msufPetHealActive then PaintPetHeal(button) end
     elseif event == "UNIT_AURA" then
         A3.HandleUnitAura(button, event, unit, updateInfo)
     elseif event == "UNIT_PET" then
+        if button._msufPetHealActive then PaintIdentity(button, event) end
         RefreshPetHoTs(button, true)
     else
         PaintIdentity(button, event)
@@ -260,7 +310,7 @@ local function BindHealth(button, unit)
         button:UnregisterEvent(UNIT_EVENTS[i])
         if listen then button:RegisterUnitEvent(UNIT_EVENTS[i], unit) end
     end
-    if unit then PaintIdentity(button, "UNIT_NAME_UPDATE") else button.Name:SetText("") end
+    if unit then PaintIdentity(button, "UNIT_NAME_UPDATE", true) else button.Name:SetText("") end
     if button._msufAdditionalPrefix == "pets" then
         BindPetHoTEvents(button)
         RefreshPetHoTs(button)
@@ -270,7 +320,7 @@ local function HealthAttribute(button, name, unit)
     if name == "unit" then BindHealth(button, unit) end
 end
 local function HealthShown(button)
-    PaintIdentity(button, "UNIT_NAME_UPDATE")
+    PaintIdentity(button, "UNIT_NAME_UPDATE", true)
     if button._msufAdditionalPrefix == "pets" then
         BindPetHoTEvents(button)
         RefreshPetHoTs(button, true)
@@ -278,6 +328,11 @@ local function HealthShown(button)
 end
 
 local function PetHidden(button)
+    if button._msufPetHealActive then
+        button:UnregisterEvent("UNIT_HEAL_PREDICTION")
+        button._msufPetHealActive = nil
+        button._msufPetHeal:Hide()
+    end
     button:UnregisterEvent("UNIT_PET")
     if classicAuras then button:UnregisterEvent("UNIT_AURA") end
 end
@@ -602,6 +657,11 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
             -floor((i - 1) / spec.columns) * (spec.height + spec.spacing))
         button.Health:SetMinMaxValues(0, 100)
         button.Health:SetValue(80 - (i % 4) * 10)
+        if prefix == "pets" and GF.GetConf(kind).petsHealPrediction then
+            local bar = PetHealBar(button, 100, button:GetWidth())
+            bar:SetValue(18)
+            bar:Show()
+        elseif button._msufPetHeal then button._msufPetHeal:Hide() end
         PaintColors(button, kind, prefix, "HUNTER", (80 - (i % 4) * 10) / 100)
         if prefix == "healerMana" then
             if not button.Value then
@@ -714,6 +774,7 @@ local function Restyle(button, kind, conf, prefix)
     if button._msufStyleSerial == styleSerial and button._msufAdditionalKind == kind then return end
     StyleHealth(button, kind, conf, prefix)
     button._msufStyleSerial = styleSerial
+    return true
 end
 local function Watch(button, on)
     if (button._msufWatched == true) == on then return end
@@ -883,6 +944,10 @@ local function ConfigurePetHeader(header, kind, conf, width, height, units, rows
     header._msufAdditionalKind, header._msufAdditionalPrefix = kind, "pets"
     local size, limit, reservedWidth
     if conf.petsHoTsEnabled == true then size, limit, reservedWidth = A3.GetGroupPetHoTGeometry(width, height) end
+    local healWidth = conf.petsHealPrediction and UnitGetIncomingHeals and width or nil
+    local previousWidth = header._msufPetHealWidth
+    local eventsChanged = (previousWidth == nil) ~= (healWidth == nil) or (header._msufPetHoTSize == nil) ~= (size == nil)
+    header._msufPetHealWidth = healWidth
     header._msufPetHoTSize, header._msufPetHoTLimit = size, limit
     header._msufPetHoTReservedWidth = reservedWidth
     header._msufPetHoTOnlyMine = conf.petsHoTsOnlyMine == true
@@ -901,13 +966,22 @@ local function ConfigurePetHeader(header, kind, conf, width, height, units, rows
             child:SetSize(width, height)
             child._msufW, child._msufH = width, height
         end
-        Restyle(child, kind, conf, "pets")
+        local restyled = Restyle(child, kind, conf, "pets")
         ReservePetHoTSpace(child, reservedWidth or 0)
         local unit = child:GetAttribute("unit")
         if child.unit ~= unit then
             BindHealth(child, unit)
         else
-            BindPetHoTEvents(child)
+            -- OnShow and the secure unit attribute already reseed identity changes.
+            if eventsChanged then
+                BindPetHoTEvents(child)
+            elseif child._msufPetHealActive then
+                if restyled then
+                    PetHealBar(child, child._msufMaxHP, width)
+                elseif previousWidth ~= healWidth then
+                    child._msufPetHeal:SetWidth(width)
+                end
+            end
             RefreshPetHoTs(child, refreshIdentity)
         end
     end

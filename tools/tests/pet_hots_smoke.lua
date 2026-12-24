@@ -110,6 +110,36 @@ do
     end
     assert(protectedHolderCount >= 3, "target, pet and healer-mana holders did not all use the pet-battle visibility hider")
     env.CreateFrame = createFrame
+    do
+        local getHeals, width = env.UnitGetIncomingHeals, conf.petsWidth
+        local reads, writes, amount = 0, 0, 38
+        env.UnitGetIncomingHeals = function(unit)
+            assert(unit == "partypet1")
+            reads = reads + 1
+            return amount
+        end
+        conf.petsHealPrediction = true
+        GF.RefreshAdditionalGroups()
+        local heal = assert(row._msufPetHeal)
+        assert(reads == 1 and heal:GetValue() == amount and row.events.UNIT_HEAL_PREDICTION)
+        for _, name in ipairs({ "Hide", "SetPoint", "SetWidth", "SetMinMaxValues", "SetValue", "Show" }) do
+            local original = heal[name]
+            heal[name] = function(...) writes = writes + 1 return original(...) end
+        end
+        for i = 1, 10 do GF.RefreshAdditionalGroups(false) end
+        assert(reads == 1 and writes == 0, "unchanged pet refresh repainted prediction")
+        amount = 86
+        row:GetScript("OnAttributeChanged")(row, "unit", "partypet1")
+        GF.RefreshAdditionalGroups(true)
+        assert(reads == 2 and heal:GetValue() == amount, "same-token pet replacement must reseed once")
+        conf.petsWidth = 147
+        GF.RefreshAdditionalGroups()
+        assert(heal:GetWidth() == 147 and reads == 2, "geometry change reread prediction or left the old width")
+        conf.petsHealPrediction, conf.petsWidth = false, width
+        GF.RefreshAdditionalGroups()
+        assert(not heal:IsShown() and not row.events.UNIT_HEAL_PREDICTION and row.events.UNIT_PET)
+        env.UnitGetIncomingHeals = getHeals
+    end
     local compiles, compile = 0, compiler.CompilePetHoTs
     compiler.CompilePetHoTs = function(...) compiles = compiles + 1 return compile(...) end
     local first = assert(row and row._msufPetHoTConfig, "the visible pet row has no HoT lane")
@@ -157,4 +187,31 @@ assert(calls[#calls].unit == "raidpet1")
 button:GetScript("OnAttributeChanged")(button, "unit", nil)
 assert(calls[#calls].unit == nil and not button.events.UNIT_PET and not button.events.UNIT_AURA)
 aura.ConfigureGroupPetHoTs = configure
+local reads, heal = 0, 25
+world.env.UnitGetIncomingHeals = function(unit)
+    assert(unit == button.unit)
+    reads = reads + 1
+    return heal
+end
+host._msufPetHoTSize, host._msufPetHealWidth = nil, 100
+local bind, event = button:GetScript("OnAttributeChanged"), button:GetScript("OnEvent")
+bind(button, "unit", "partypet1")
+assert(reads == 1 and button.events.UNIT_HEAL_PREDICTION)
+local bar = button._msufPetHeal
+assert(bar:GetValue() == 25)
+for i = 1, 50 do event(button, "UNIT_HEALTH", button.unit) end
+assert(reads == 1, "health events read incoming heals")
+heal = nil
+event(button, "UNIT_HEAL_PREDICTION", button.unit)
+assert(bar:GetValue() == 0)
+heal = 12
+bind(button, "unit", "raidpet1")
+assert(reads == 3 and bar == button._msufPetHeal and bar:GetValue() == 12)
+button:GetScript("OnHide")(button)
+assert(not button.events.UNIT_HEAL_PREDICTION and not bar:IsShown())
+button:GetScript("OnShow")(button)
+assert(button.events.UNIT_HEAL_PREDICTION and bar:IsShown())
+host._msufPetHealWidth = nil
+bind(button, "unit", nil)
+assert(not button.events.UNIT_HEAL_PREDICTION and not bar:IsShown())
 print("Pet HoT scope, filtering, duration and group rebinding passed for " .. flavor)

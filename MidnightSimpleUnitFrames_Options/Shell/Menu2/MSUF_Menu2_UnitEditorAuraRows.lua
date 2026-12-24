@@ -306,7 +306,7 @@ local function ReadProfile(sharedSample)
             snapshot[root] = type(source) == "table" and Mirror(source, type(held) == "table" and held or {}) or source
         end
         -- The copy is as a new one again: the model normalizes it and seeds its defaults anew, though its tables are the old ones.
-        snapshot.normalized = nil
+        snapshot.normalized, snapshot.previewIconStyles = nil, nil
         M.AurasParts.Model.InvalidateDefaultSeedCache()
         -- Marked current last: a rewrite that raised half way is done again by the next read.
         sampleOnly = lean
