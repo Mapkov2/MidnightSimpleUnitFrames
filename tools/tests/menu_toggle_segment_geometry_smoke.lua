@@ -24,6 +24,21 @@ local hover, fill, hit = button._msuf2ToggleRowHover, button._msuf2ToggleHoverFi
 assert(not hover:IsShown() and not fill:IsShown(), "idle toggle has visible hover artwork")
 World.FireScript(hit, "OnEnter")
 assert(hover:IsShown() and fill:IsShown(), "hover feedback missing")
+local function CheckOutline(control, bounds, visible)
+    local edges = control._msuf2HoverEdges
+    assert(edges and #edges == 4, "missing settings hover outline")
+    for _, line in ipairs(edges) do
+        assert(line:IsShown() == visible and select(2, line:GetPoint(1)) == bounds, "wrong hover bounds or visibility")
+        if visible then assert(line:GetVertexColor() == T.colors.accent[1], "stale hover accent") end
+    end
+end
+CheckOutline(button, hit, true)
+local accent = T.colors.accent
+local oldAccent = accent[1]
+accent[1] = .8123
+T.StyleCheckmark(button)
+CheckOutline(button, hit, true)
+accent[1] = oldAccent
 local edge = T.colors.checkActiveEdge
 local old = edge[1]
 edge[1] = .9123
@@ -32,6 +47,7 @@ assert(hover:GetVertexColor() == .9123, "same-state restyle retained old hover p
 edge[1] = old
 World.FireScript(hit, "OnLeave")
 assert(not hover:IsShown() and not fill:IsShown(), "leave retained hover art")
+CheckOutline(button, hit, false)
 button:SetChecked(true)
 W.SetControlEnabled(button, false)
 T.StyleCheckmark(button)
@@ -45,6 +61,7 @@ W.SetControlEnabled(button, true)
 World.FireScript(hit, "OnEnter")
 World.FireScript(button, "OnHide")
 assert(not hover:IsShown(), "hide retained hover art")
+CheckOutline(button, hit, false)
 -- Settings controls in the real Menu2 widget graph.
 local dropdown = W.Dropdown(section, "Long dropdown field label", {
     { value = "one", text = "A translated selection", icon = 134400 },
@@ -164,6 +181,10 @@ W.CloseDropdown({ immediate = true })
 -- within the row and restores both steppers when the layout has space.
 local numeric = W.Slider(section, "Höhe der Ressourcenleiste", -1000, 1000, 0.25, 260)
 local numberBox, minus, plus = numeric.editBox, numeric.minusButton, numeric.plusButton
+World.FireScript(numeric, "OnEnter")
+CheckOutline(numeric, numeric, true)
+World.FireScript(numeric, "OnLeave")
+CheckOutline(numeric, numeric, false)
 assert(numberBox._msuf2FontRole == button._msuf2Label._msuf2FontRole,
     "numeric value uses a different font role than checkbox text")
 assert(numberBox:GetHeight() == dropdown:GetHeight() and minus:GetHeight() == dropdown:GetHeight()
@@ -441,6 +462,14 @@ do
     end
     db.muteMenuSounds = false
     local switch = W.SwitchAt(section, "Sound", 16, -80, 120)
+    World.FireScript(switch._msuf2LabelHit, "OnEnter")
+    CheckOutline(switch, switch._msuf2LabelHit, true)
+    World.FireScript(switch._msuf2LabelHit, "OnLeave")
+    CheckOutline(switch, switch._msuf2LabelHit, false)
+    World.FireScript(switch._msuf2LabelHit, "OnEnter")
+    World.FireScript(switch, "OnHide")
+    switch:_msuf2RefreshSwitchVisual()
+    CheckOutline(switch, switch._msuf2LabelHit, false)
     for _, control in ipairs({ button, switch }) do
         control:SetScript("OnClick", function() end)
         CheckClick(control, 1, "control")

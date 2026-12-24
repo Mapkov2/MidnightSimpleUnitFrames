@@ -290,7 +290,7 @@ end
 local switchOffRehueChecked
 local function RefreshSwitchVisual(button, hover)
     if not button then return end
-    if MSUF.MenuSkin then MSUF.MenuSkin.TrackPaint(button, RefreshSwitchVisual, hover) end
+    if MSUF.MenuSkin then MSUF.MenuSkin.TrackPaint(button, RefreshSwitchVisual) end
     if not switchOffRehueChecked then
         switchOffRehueChecked = true
         if T.MenuAccentRehueLiteral then
@@ -303,6 +303,7 @@ local function RefreshSwitchVisual(button, hover)
     local pressed = button._msuf2SwitchPressed and true or false
     local checked = button.GetChecked and button:GetChecked()
     local enabled = not button.IsEnabled or button:IsEnabled()
+    T.PaintControlHover(button, button._msuf2LabelHit or button, enabled and hover)
     local motion = W.BeginSwitchMotion(button, checked)
     local onBg, onEdge, onKnob = SwitchOnColors()
     local bg = checked and onBg or SWITCH_BG_OFF
@@ -364,6 +365,11 @@ local SWITCH_CONTROL_HOOKS = {
         RefreshSwitchVisual(self)
     end,
     OnClick = function(self) RefreshSwitchVisual(self) end,
+    OnHide = function(self)
+        self._msuf2SwitchHovered, self._msuf2SwitchPressed = nil, nil
+        if self.UnlockHighlight then self:UnlockHighlight() end
+        T.PaintControlHover(self, nil, false)
+    end,
     OnEnable = RefreshSwitchVisual,
     OnDisable = function(self)
         self._msuf2SwitchHovered = nil
@@ -461,7 +467,8 @@ local function CreateToggle(section, label, x, y, labelWidth)
         local enabled = not (self.IsEnabled and not self:IsEnabled())
         if not enabled then show = false end
         local target = show and (down and 0.160 or 0.110) or 0
-        local rowTarget = show and (down and 0.075 or 0.050) or 0
+        T.PaintControlHover(self, self._msuf2LabelHit or self, show)
+        local rowTarget = show and (down and 0.110 or 0.075) or 0
         local c = T.colors.checkActiveEdge or T.colors.accent
         -- Both hover textures are painted inline: this runs on every hover and press.
         if tex then

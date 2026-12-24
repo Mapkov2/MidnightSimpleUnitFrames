@@ -137,6 +137,44 @@ local function UpdateSliderThumb(slider)
     thumb:SetPoint("CENTER", slider, "LEFT", T.SliderThumbX(slider, SliderValuePercent(slider)), 0)
     if thumb.Show then thumb:Show() end
 end
+-- Anchor to the hit area so wrapped labels and resized fields keep their outline.
+function T.PaintControlHover(control, bounds, show)
+    local edges = control._msuf2HoverEdges
+    if not show then
+        if edges and edges.visible then
+            edges.visible = nil
+            for i = 1, 4 do edges[i]:Hide() end
+        end
+        return
+    end
+    if not edges then
+        edges = {}
+        control._msuf2HoverEdges = edges
+        for i = 1, 4 do
+            local line = PixelLayoutLeaf(control:CreateTexture(nil, "OVERLAY", nil, 6))
+            line:SetColorTexture(1, 1, 1, 0.9)
+            if i <= 2 then
+                local side = i == 1 and "TOP" or "BOTTOM"
+                line:SetHeight(1)
+                line:SetPoint(side .. "LEFT", bounds, side .. "LEFT")
+                line:SetPoint(side .. "RIGHT", bounds, side .. "RIGHT")
+            else
+                local side = i == 3 and "LEFT" or "RIGHT"
+                line:SetWidth(1)
+                line:SetPoint("TOP" .. side, bounds, "TOP" .. side, 0, -1)
+                line:SetPoint("BOTTOM" .. side, bounds, "BOTTOM" .. side, 0, 1)
+            end
+            edges[i] = line
+        end
+    end
+    local c = T.colors.accent
+    for i = 1, 4 do
+        edges[i]:SetVertexColor(c[1], c[2], c[3])
+        if not edges.visible then edges[i]:Show() end
+    end
+    edges.visible = true
+end
+
 local SLIDER_STYLE_HOOKS = {
     OnEnter = function(self)
         self._msuf2SliderHovered = true
@@ -153,6 +191,12 @@ local SLIDER_STYLE_HOOKS = {
     OnMouseUp = function(self)
         self._msuf2SliderActive = nil
         T.StyleSlider(self)
+    end,
+    OnHide = function(self)
+        if self._msuf2SliderHovered or self._msuf2SliderActive then
+            self._msuf2SliderHovered, self._msuf2SliderActive = nil, nil
+            T.StyleSlider(self)
+        end
     end,
     OnDisable = function(self)
         self._msuf2SliderActive = nil
@@ -228,6 +272,7 @@ function T.StyleSlider(slider)
     slider._msuf2SliderVisual = painted
     for i = 1, 10 do painted[i] = signature[i] end
     slider._msuf2SliderVisualReady = true
+    if slider._msuf2ControlKind == "slider" then T.PaintControlHover(slider, slider, enabled and hovered) end
     if slider._msufTrack then
         local surface = T.colors.coreSurface or { 0.014, 0.038, 0.072, 1 }
         local trackBase = SLIDER_SCRATCH.base
