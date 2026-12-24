@@ -1640,9 +1640,10 @@ local function CreateHealthGradientCurve(lr, lg, lb, mr, mg, mb, hr, hg, hb)
     end
 
     local curve = C_CurveUtil.CreateColorCurve()
-    curve:AddPoint(0, CreateColor(lr, lg, lb, 1))
-    curve:AddPoint(0.5, CreateColor(mr, mg, mb, 1))
-    curve:AddPoint(1, CreateColor(hr, hg, hb, 1))
+    local low, mid, high = CreateColor(lr, lg, lb, 1), CreateColor(mr, mg, mb, 1), CreateColor(hr, hg, hb, 1)
+    curve:AddPoint(0, low)
+    curve:AddPoint(0.5, mid)
+    curve:AddPoint(1, high)
 
     -- Numeric curves return native scalar values instead of allocating a
     -- ColorMixin on every health event. Only configured (non-secret) stops are
@@ -1652,8 +1653,13 @@ local function CreateHealthGradientCurve(lr, lg, lb, mr, mg, mb, hr, hg, hb)
       local curveType = curve.GetType and curve:GetType()
       channels = { r = lr, g = lg, b = lb }
       if MSUF.Client.SecretCaps then
-        -- A numeric channel has Scalar, not Color. Evaluate the shared RGB
-        -- curve once. Public samples still use the compiled linear reader.
+        -- Reuse the same color stops for Health's 0..100 value. Unit and
+        -- calculator readers still supply a fraction to the original curve.
+        local percentCurve = C_CurveUtil.CreateColorCurve()
+        percentCurve:AddPoint(0, low)
+        percentCurve:AddPoint(50, mid)
+        percentCurve:AddPoint(100, high)
+        channels.percentCurve = percentCurve
         channels.ReadUnit = function(unit)
           local color = curve:Evaluate(UnitHealthPercent(unit, true))
           return color.r, color.g, color.b, true

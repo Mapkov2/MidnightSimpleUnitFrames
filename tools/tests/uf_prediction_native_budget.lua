@@ -25,9 +25,19 @@ env.dofile = function(target)
     end
     return result
 end
-local chunk = assert(loadstring(source, "@" .. path))
+-- The frozen harness also runs without its queue adapter. Pin the complete
+-- drain here, including the health event and the native payload write.
+local chunk = assert(loadstring(source .. "\nreturn results, PRINT", "@" .. path))
 setfenv(chunk, env)
-chunk()
+local results, measure = chunk()
+if not measure then
+    local limits = { ["group protected queued"] = 574, ["unit protected queued"] = 537,
+        ["group plain overflow"] = 448, ["unit plain overflow"] = 485 }
+    for _, result in ipairs(results) do
+        local limit = limits[result.label]
+        if limit then assert(result.k <= limit, result.label .. " budget exceeded: " .. result.k) end
+    end
+end
 
 -- Check the sample and the glow's field reread after the bar setter.
 -- A warm range with no maximum input must not add another check.

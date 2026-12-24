@@ -414,6 +414,7 @@ ExportPublic("MSUF_GetEffectiveHealthBarBackgroundTintRGBA", MSUF_GetEffectiveHe
 local MSUF_RefreshHealthBarBackgroundColor
 local RefreshHealthGradientBackgroundCompiled
 local RefreshHealthGradientBackgroundValue
+local hasCaps, caps = MSUF.Client.HasSecretCaps, MSUF.Client.SecretCaps
 
 -- Configuration/texture owners call this after applying a spec. Reuse one
 -- frame-owned plan; no tables or closures are created by a health value tick.
@@ -449,6 +450,7 @@ local function CompileHealthBackgroundPlan(frame)
     plan.texture, plan.alpha = frame.hpBarBG, MSUF_Clamp01(alpha)
     plan.readPercent, plan.readOpaque = readPercent, readOpaque
     local ch = frame._msufHealthGradientChannels
+    plan.percentCurve = ch and ch.percentCurve
     plan.linearPercent = ch and ch.linear == true
     if ch and ch.rCurve and ch.gCurve and not ch.bCurve and not ch.gFromR and not ch.bFromR and not ch.bFromG then
         plan.rc, plan.gc, plan.constB = ch.rCurve, ch.gCurve, ch.b
@@ -581,8 +583,17 @@ RefreshHealthGradientBackgroundValue = function(frame, event, unit, hp, maxHP, c
             end
             if type(r) ~= "number" or type(gg) ~= "number" then return false end
         else
-            r, gg, b = plan.readOpaque(unit, hp)
-            if MSUF_HasAnySecretColor(r, gg, b) == true then
+            local curve = plan.percentCurve
+            -- Only this lane receives Health's fresh 0..100 sample. Keep
+            -- qualified results opaque all the way to the native color sink.
+            local scalar = curve and hasCaps(hp, caps.Scalar)
+            if scalar then
+                local color = curve:Evaluate(hp)
+                r, gg, b = color.r, color.g, color.b
+            else
+                r, gg, b = plan.readOpaque(unit, hp)
+            end
+            if scalar or MSUF_HasAnySecretColor(r, gg, b) == true then
                 plan.texture:SetVertexColor(r, gg, b, plan.alpha)
                 frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = nil, nil, nil, nil
                 return true

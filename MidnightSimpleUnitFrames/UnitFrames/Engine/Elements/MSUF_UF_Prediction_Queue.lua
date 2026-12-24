@@ -33,7 +33,7 @@ local function CancelQueuedPrediction(frame)
   frame._msufPredictionDirtyMask = nil
   -- Every caller hides or re-renders the glow (Apply, Suspend, offline).
   frame._msufPredictionGlowDeferred = nil
-  if predictionWriteCount == 0 and predictionReadHead > predictionReadCount and predictionDriverArmed then
+  if predictionWriteCount == 0 and predictionReadCount == 0 and predictionDriverArmed then
     if predictionDriverPersistent then
       predictionDriver:Hide()
     elseif predictionDriver and predictionDriver.SetScript then
@@ -82,14 +82,20 @@ local function QueuePredictionDataEvent(frame, event)
     end
   end
 
+  local sync = PublicGlobals.MSUF_GF_PredictionSync
   local mask = frame._msufPredictionDirtyMask
   if not mask then
     frame._msufPredictionDirtyMask = bit
-  elseif (mask % (bit * 2)) < bit then
-    frame._msufPredictionDirtyMask = mask + bit
+  else
+    if mask ~= bit and (mask % (bit * 2)) < bit then
+      frame._msufPredictionDirtyMask = mask + bit
+    end
+    -- Only enqueue sets a dirty mask. The driver already owns this frame
+    -- until it consumes or cancels that mask, unless sync takes it over.
+    if sync ~= true then return end
   end
   -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
-  if PublicGlobals.MSUF_GF_PredictionSync == true then
+  if sync == true then
     frame._msufPredictionQueued = nil
     local syncMask = frame._msufPredictionDirtyMask
     frame._msufPredictionDirtyMask = nil
@@ -129,19 +135,28 @@ end
 
 -- hot path: kept whole (perf rule)
 FlushPredictionQueue = function()
-  local first = predictionReadHead
-  if first > predictionReadCount then
+  local first, last = predictionReadHead, predictionReadCount
+  -- A writer raised after committing the cursor. Complete only an outstanding
+  -- health edge, never the failed bar write. Apply/Disable clear the flag.
+  if last ~= 0 then
+    local interrupted = predictionReadQueue[first - 1]
+    predictionReadQueue[first - 1] = nil
+    if interrupted and interrupted._msufPredictionGlowDeferred then
+      interrupted._msufPredictionGlowDeferred = nil
+      UpdateGlowHealthFast(interrupted, "UNIT_HEALTH", interrupted.MSUFUnitKey)
+    end
+  end
+  if first > last then
     predictionReadQueue, predictionWriteQueue = predictionWriteQueue, predictionReadQueue
-    predictionReadCount = predictionWriteCount
+    first, last = 1, predictionWriteCount
+    predictionReadCount = last
     predictionWriteCount = 0
-    first = 1
   end
   local batch = predictionReadQueue
 
   -- Enqueue/cancel keep the sealed batch dense; only this drain removes entries.
-  for i = first, predictionReadCount do
+  for i = first, last do
     local frame = batch[i]
-    batch[i] = nil
     -- Commit before a writer can raise; the armed driver resumes the remaining
     -- batch next tick without replaying the failed item.
     predictionReadHead = i + 1
@@ -166,6 +181,7 @@ FlushPredictionQueue = function()
       frame._msufPredictionGlowDeferred = nil
       UpdateGlowHealthFast(frame, "UNIT_HEALTH", frame.MSUFUnitKey)
     end
+    batch[i] = nil
   end
 
   -- Nonzero while a writer is running, including its last item. A writer

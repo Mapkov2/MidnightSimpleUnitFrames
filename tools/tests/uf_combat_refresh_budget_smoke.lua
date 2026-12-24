@@ -207,7 +207,16 @@ local function maximumRefresh(secret)
         end
     end
     batch()
+    w:StartCounting()
     local cost = instructions(batch)
+    local counts = w:StopCounting()
+    print(("max shield %s secret=%s vm=%d detailed=%d shields=%d"):format(flavor, tostring(secret), cost,
+        counts.UnitGetDetailedHealPrediction or 0, counts.UnitGetTotalAbsorbs or 0))
+    assert(counts.UnitGetTotalAbsorbs == 40, "max or the restriction-sensitive drain lost its shield")
+    if secret then
+        assert(counts.UnitGetDetailedHealPrediction == 20 and counts.SetAlphaFromBoolean == 20,
+            "queued shield and maximum duplicated the protected glow")
+    end
     -- 32,900 plain / 27,660 protected with the repeated plan lookup.
     assert(cost <= (secret and 27450 or 32700), "max-health plan budget exceeded")
 
@@ -231,6 +240,36 @@ local function maximumRefresh(secret)
 end
 maximumRefresh(false)
 maximumRefresh(true)
+
+-- Interrupt each native write before the overflow alpha is committed.
+for _, failHolder in ipairs({ false, true }) do
+    S.secret, S.absorb, S.pct = true, 0, .7
+    w:Prime(frame, unit)
+    local shield = frame.absorbBar
+    local old, put, writes, fills = shield.SetValue, holder.SetValue, 0, 0
+    holder.SetValue = function(self, ...)
+        fills = fills + 1
+        if failHolder and fills == 2 then error("interrupted payload") end
+        return put(self, ...)
+    end
+    S.absorb = .5
+    w:StartCounting()
+    fire("UNIT_ABSORB_AMOUNT_CHANGED")
+    fire("UNIT_MAXHEALTH")
+    shield.SetValue = function(self, ...)
+        writes = writes + 1
+        if not failHolder then error("interrupted payload") end
+        return old(self, ...)
+    end
+    local ok, err = pcall(update, widget, 1 / 60)
+    assert(not ok and err:find("interrupted payload", 1, true) and widget:IsShown())
+    update(widget, 1 / 60)
+    shield.SetValue, holder.SetValue = old, put
+    local counts = w:StopCounting()
+    assert(writes == 1 and fills == (failHolder and 2 or 1) and not widget:IsShown() and not frame._msufPredictionGlowDeferred
+        and counts.UnitGetDetailedHealPrediction == 1 and counts.SetAlphaFromBoolean == 1,
+        "an interrupted drain lost the maximum glow or replayed the failed writer")
+end
 
 -- The old shield notification remains a dependency if a later heal changes
 -- the side-anchored overflow before the native batch drains.
@@ -304,13 +343,14 @@ w:StartCounting()
 drain()
 assert(w:StopCounting().UnitGetTotalAbsorbs == 1, "failed max update lost the batch")
 
-local function measureShield(secret)
+local function measureShield(secret, duplicate)
     S.secret, S.absorb = secret, .6
     w:Prime(frame, unit)
     local function batch()
         for i = 1, 20 do
             S.pct = .61 + (i % 20) / 100
             fire("UNIT_ABSORB_AMOUNT_CHANGED")
+            if duplicate then fire("UNIT_ABSORB_AMOUNT_CHANGED") end
             fire("UNIT_HEALTH")
             drain()
             assert(holder._msufShown)
@@ -328,6 +368,36 @@ local function measureShield(secret)
     return cost
 end
 local plain, protected = measureShield(false), measureShield(true)
+local duplicate = measureShield(true, true)
+print(("duplicate shield %s vm=%d"):format(flavor, duplicate))
+assert(duplicate <= 11650, "duplicate shield event route budget exceeded")
+
+-- A solitary heal changes its own bar and invalidates the plain glow key.
+-- Mixed and following layouts must still go through their complete plans.
+for _, case in ipairs({
+    { "UNIT_HEAL_PREDICTION", "UnitGetIncomingHeals", "incomingHealBar" },
+    { "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UnitGetTotalHealAbsorbs", "healAbsorbBar" },
+}) do
+    S.secret, S.incoming = true, .2
+    w:Prime(frame, unit)
+    assert(not frame._msufPredictionFollowAbsorb and frame[case[3]]._msufMaxReady)
+    local function batch()
+        for i = 1, 20 do
+            frame._msufGlowTickBucket, frame._msufGlowTickUnit = 70, unit
+            fire(case[1])
+            drain()
+            assert(not frame._msufGlowTickBucket and not frame._msufGlowTickUnit)
+        end
+    end
+    batch()
+    w:StartCounting()
+    local cost = instructions(batch)
+    local calls = w:StopCounting()
+    print(("single prediction %s %s vm=%d"):format(flavor, case[1], cost))
+    assert(calls[case[2]] == 20 and calls.SetValue == 20 and not calls.UnitHealthMax
+        and not calls.UnitGetTotalAbsorbs and not calls.UnitGetDetailedHealPrediction, "unexpected single-bar work")
+    assert(cost <= 3900, "single prediction plan budget exceeded")
+end
 
 -- The compiled unit route must forward payloads and still resolve a missing
 -- token for each recipient if an earlier callback changed the frame binding.

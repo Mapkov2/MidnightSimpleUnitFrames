@@ -1,23 +1,66 @@
 -- The shield of a unit whose health and absorb are protected values, read back
 -- through opaque numbers that only this test can resolve.
--- Usage: lua uf_prediction_shield_smoke.lua <repoRoot> <flavor>
+-- Usage: lua uf_prediction_shield_smoke.lua <repoRoot> <flavor> [legacy]
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
 local MAX, SHIELD = World.MAX_HEALTH, 30000
 
-local w
+local w, directHealer, detailHealer
 local payload, alphaReads, hostile = {}, 0, false
-local function Opaque(number)
+-- PTR 12.2 build 71601. Only the simulator can resolve these values.
+local caps = flavor == "Mainline" and arg[3] ~= "legacy" and { Scalar = 2, Toggle = 16, Color = 32 }
+local tags, allowToggle, allowPercent = {}, true, true
+local function Opaque(number, cap)
     local value = w.Secrets.New(type(number))
-    payload[value] = number
+    payload[value], tags[value] = number, cap
     return value
 end
 
 w = World.New(root, flavor, { beforeFile = function(path, env)
+    if caps and path:find("Game/Shared/Initialize.lua", 1, true) then
+        env.GetBuildInfo = function() return "12.2.0", "71601", "", 120200 end
+        env.Enum.SecretCapability = caps
+        env.hasallsecretcaps = function(value, cap) return tags[value] == cap end
+        local readPercent = env.UnitHealthPercent
+        env.UnitHealthPercent = function(unit, predicted, curve)
+            local value = readPercent(unit, predicted, curve)
+            if w and w.S.secret then
+                local sample = w.S.predicted or w.S.pct
+                payload[value] = curve and curve:Evaluate(sample) or sample
+                if allowPercent or curve ~= env.CurveConstants.ScaleTo100 then tags[value] = caps.Scalar end
+            end
+            return value
+        end
+        -- Use separate numeric curves for the RGB channels. The shared
+        -- client converts a scalar to an alpha through its linear ramp.
+        env.C_CurveUtil.CreateColorCurve = function()
+            local r, g, b = World.NewCurve(), World.NewCurve(), World.NewCurve()
+            return {
+                AddPoint = function(_, x, c)
+                    r:AddPoint(x, c.r); g:AddPoint(x, c.g); b:AddPoint(x, c.b)
+                end,
+                Evaluate = function(_, x)
+                    if not env.issecretvalue(x) then return env.CreateColor(r:Evaluate(x), g:Evaluate(x), b:Evaluate(x), 1) end
+                    local sample = payload[x] or w.S.pct
+                    return { r = Opaque(r:Evaluate(sample), caps.Color), g = Opaque(g:Evaluate(sample), caps.Color),
+                        b = Opaque(b:Evaluate(sample), caps.Color) }
+                end,
+            }
+        end
+    end
     if not path:find("MSUF_UF_Elements_Prediction.lua", 1, true) then return end
     env.UnitCanAttack = function() return hostile end
     env.Enum.PlayerSwingType = { MainHand = 0, OffHand = 1, Ranged = 2 } -- a hostile target checks its range on Forever
+    local incoming, detailed = env.UnitGetIncomingHeals, env.UnitGetDetailedHealPrediction
+    env.UnitGetIncomingHeals = function(unit, ...)
+        directHealer = select(1, ...)
+        return incoming(unit, ...)
+    end
+    env.UnitGetDetailedHealPrediction = function(unit, healer, calc)
+        detailHealer = healer
+        return detailed(unit, healer, calc)
+    end
     -- The client clamps the shield to the missing health.
     local newCalculator = env.CreateUnitHealPredictionCalculator
     env.CreateUnitHealPredictionCalculator = function()
@@ -26,7 +69,8 @@ w = World.New(root, flavor, { beforeFile = function(path, env)
         function calculator:GetDamageAbsorbs()
             if not (w and w.S.secret) then return read(self) end
             local missing = math.floor((1 - w.S.pct) * MAX + 0.5)
-            return Opaque(math.min(w.S.absorb * MAX, missing)), Opaque(w.S.absorb * MAX > missing)
+            return Opaque(math.min(w.S.absorb * MAX, missing), caps and caps.Scalar),
+                Opaque(w.S.absorb * MAX > missing, caps and allowToggle and caps.Toggle)
         end
         return calculator
     end
@@ -34,11 +78,12 @@ w = World.New(root, flavor, { beforeFile = function(path, env)
     env.UnitHealthPercent = function(unit, predicted, curve)
         if not (w and w.S.secret and curve) then return percent(unit, predicted, curve) end
         alphaReads = alphaReads + 1
-        return Opaque(curve:Evaluate(w.S.pct))
+        return Opaque(curve:Evaluate(w.S.pct), caps and caps.Scalar)
     end
 end })
 local UF, S, frame = w.UF, w.S, w.single
 local ANCHOR = UF.Shared.ABSORB_ANCHOR
+if caps then assert(w.core.Client.SecretCaps == caps, "missing 12.2 capability client") end
 
 local function Check(condition, message) if not condition then error(flavor .. ": " .. message, 2) end end
 
@@ -58,6 +103,18 @@ local setShield = shield.SetValue
 shield.SetValue = function(self, value, ...)
     shieldAmount, shieldWrites = payload[value], shieldWrites + 1
     return setShield(self, value, ...)
+end
+
+-- Reapply the same frame across both healer scopes, including the mixed clamp.
+for _, all in ipairs({ false, true, false }) do
+    directHealer, detailHealer = "unread", "unread"
+    Configure({ healPredAllHealers = all, healPredAnchorMode = ANCHOR.LEFT, absorbAnchorMode = ANCHOR.FOLLOW_HP,
+        fullHealthAbsorbStripe = false, overAbsorbOverlay = true }, .8)
+    local expected = not all and "player" or nil
+    Check(directHealer == expected and detailHealer == expected, "different healer scopes on shield refresh")
+    detailHealer = "unread"
+    w:Fire(frame, "target", "UNIT_HEALTH")
+    Check(detailHealer == expected, "health update retained the previous healer scope")
 end
 
 -- A new target keeps the token "target": the full-health stripe must follow the new unit's health.
@@ -120,6 +177,15 @@ Configure({ healPredAnchorMode = ANCHOR.FOLLOW_HP, absorbAnchorMode = ANCHOR.FOL
     fullHealthAbsorbStripe = false, overAbsorbOverlay = false }, 0.5)
 local _, followRel = shield:GetPoint(1)
 Check(followRel == healTex, "follow/follow shield did not chain to incoming heal bar")
+w.core.ExportPublic("MSUF_GF_PredictionSync", true)
+S.secret = false
+for _, amount in ipairs({ 0, .1 }) do
+    S.incoming = amount
+    w:Fire(frame, "target", "UNIT_HEAL_PREDICTION")
+    local _, anchor = shield:GetPoint(1)
+    Check(anchor == (amount == 0 and hpTex or healTex), "a heal-only update lost the shield anchor")
+end
+w.core.ExportPublic("MSUF_GF_PredictionSync", nil)
 
 -- The bright edge of a shield larger than the missing health has the opacity of its shield, also after a health change.
 -- What the player sees is the product up to the unit frame; the client resolves what the addon may not read.
@@ -127,6 +193,10 @@ local shown, methods = {}, w.h.widgets.Methods
 local function Resolve(value) if w.Secrets.IsSecret(value) then return payload[value] end return value end
 function methods:SetAlpha(alpha) self.alpha, shown[self] = alpha, Resolve(alpha) end
 function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
+    if caps and (self == frame.overAbsorbGlow or self == w.group.overAbsorbGlow) then
+        assert(not w.Secrets.IsSecret(value) or tags[value] == caps.Toggle, "untagged secret boolean reached glow")
+        assert(not w.Secrets.IsSecret(whenTrue) or tags[whenTrue] == caps.Color, "secret scalar reached glow alpha")
+    end
     if Resolve(value) then shown[self] = Resolve(whenTrue) else shown[self] = Resolve(whenFalse) end
 end
 stripe.SetAlpha = nil
@@ -174,5 +244,65 @@ for _, case in ipairs({ { overlay = true, percent = 0.9 }, { overlay = false, pe
     UF.ApplyRangeModifier(frame, 1)
     Opacity(0.5, true)
     Glow(name .. " with absorbs kept visible", 1)
+end
+if caps then
+    local stop = w.Secrets.Watch({
+        root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Prediction.lua",
+        root .. "/MidnightSimpleUnitFrames/Runtime/MSUF_BarBackgroundRuntime.lua",
+    }, { strict = true })
+    Configure({ healPredAnchorMode = ANCHOR.RIGHT, absorbAnchorMode = ANCHOR.RIGHT,
+        overAbsorbOverlay = true, fullHealthAbsorbStripe = false }, .5)
+    Check(Seen(frame.overAbsorbGlow) == 0, "ordinary shield lit the overflow edge")
+    S.pct = .9
+    for _, allowed in ipairs({ true, false, true }) do
+        allowToggle = allowed
+        w:Fire(frame, "target", "UNIT_HEALTH")
+        Check(Seen(frame.overAbsorbGlow) == (allowed and 1 or 0), "12.2 overflow permission transition")
+    end
+    -- Actual raid routing, with MAXHEALTH between enqueue and the native drain.
+    local raid = w.group
+    w.h:EnterCombat()
+    w:Prime(raid, "raid1")
+    -- The bar and its gradient use predicted health. The calculator can see
+    -- a different value. Losing Scalar must fall back to the unit reader.
+    for _, allowed in ipairs({ true, false, true }) do
+        allowPercent = allowed
+        for _, percent in ipairs({ 0, .17, .5, .82, 1 }) do
+            S.predicted = percent
+            w:StartCounting()
+            w:Fire(raid, "raid1", "UNIT_HEALTH")
+            local calls = w:StopCounting()
+            local r, g, b = raid._msufHealthGradientChannels.ReadUnit("raid1")
+            local bg = raid.hpBarBG
+            Check(tags[bg.vr] == caps.Color and tags[bg.vg] == caps.Color and tags[bg.vb] == caps.Color,
+                "gradient lost its native color capabilities")
+            Check(math.abs(payload[bg.vr] - payload[r]) < 1e-8 and math.abs(payload[bg.vg] - payload[g]) < 1e-8
+                and math.abs(payload[bg.vb] - payload[b]) < 1e-8, "protected gradient changed at " .. percent)
+            -- This fixture counts the glow's separate step through alphaReads.
+            Check(calls.UnitHealthPercent == (allowed and 2 or 3), "unexpected gradient health reads: " .. tostring(calls.UnitHealthPercent))
+        end
+    end
+    S.predicted = nil
+    for _, allowed in ipairs({ true, false, true }) do
+        allowToggle = allowed
+        w:StartCounting()
+        w:Fire(raid, "raid1", "UNIT_ABSORB_AMOUNT_CHANGED")
+        w:Fire(raid, "raid1", "UNIT_MAXHEALTH")
+        local driver
+        for _, widget in ipairs(w.h.widgets.frames) do
+            local update = widget.scripts and widget.scripts.OnUpdate
+            if update and debug.getinfo(update, "S").source:find("MSUF_UF_Prediction_Queue.lua", 1, true) then driver = widget end
+        end
+        assert(driver and driver:IsShown())
+        driver.scripts.OnUpdate(driver, 1 / 60)
+        local calls = w:StopCounting()
+        Check(calls.UnitGetTotalAbsorbs == 2 and calls.UnitGetDetailedHealPrediction == 1, "wrong 12.2 raid refresh count")
+        Check(raid.overAbsorbGlowBar:IsShown() == allowed and raid.absorbBar:IsShown()
+            and not raid._msufPredictionGlowDeferred and not driver:IsShown(), "stale raid glow or missing shield")
+    end
+    w.h:LeaveCombat()
+    Check(#w.h.violations == 0, "protected write")
+    local violations = stop()
+    Check(#violations == 0, table.concat(violations, "\n"))
 end
 print("PASS uf_prediction_shield_smoke " .. flavor)

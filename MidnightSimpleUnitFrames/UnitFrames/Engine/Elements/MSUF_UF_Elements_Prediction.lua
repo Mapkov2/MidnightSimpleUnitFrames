@@ -27,8 +27,9 @@ local UnitIsConnected = UnitIsConnected
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitHealthPercent = MSUF.Client.HealthAlpha or UnitHealthPercent
-local caps = MSUF.Client.SecretCaps
-local UnitGetIncomingHeals = UnitGetIncomingHeals
+local caps, hasCaps = MSUF.Client.SecretCaps, MSUF.Client.HasSecretCaps
+local function NoPrediction() return nil end
+local UnitGetIncomingHeals = UnitGetIncomingHeals or NoPrediction
 local UnitGetTotalAbsorbs = UnitGetTotalAbsorbs
 local UnitGetTotalHealAbsorbs = UnitGetTotalHealAbsorbs
 local CreateUnitHealPredictionCalculator = CreateUnitHealPredictionCalculator
@@ -135,7 +136,7 @@ local BAR_VALUE_CACHE_FIELDS = { "_msufMaxReady", "_msufMaxPlain", "_msufValuePl
 local PREDICTION_DISABLE_FIELDS = {
   "_msufPredictionNeedsHealth",
   "_msufPredictionHealActive",
-  "_msufPredictionAllHealers",
+  "_msufPredictionHealerUnit",
   "_msufPredictionAbsorbActive",
   "_msufPredictionHealAbsorbActive",
   "_msufPredictionEventPlans",
@@ -346,18 +347,15 @@ end
 -- Keep these reads as direct returns so protected payloads are never inspected
 -- by Lua before StatusBar:SetValue consumes them.
 local function ReadIncomingHeals(frame, unit)
-  if not UnitGetIncomingHeals then return nil end
-  if frame._msufPredictionAllHealers == true then
-    return UnitGetIncomingHeals(unit)
-  end
-  return UnitGetIncomingHeals(unit, PREDICTION_HEALER_UNIT)
+  local healer = frame._msufPredictionHealerUnit
+  if healer then return UnitGetIncomingHeals(unit, healer) end
+  return UnitGetIncomingHeals(unit)
 end
 
 -- Bind direct unit reads once. The configurable reader also accepts a frame
 -- for the mixed-layout calculator, which still owns its original signature.
-local function NoAbsorbs() return nil end
-local ReadAbsorb = UnitGetTotalAbsorbs or NoAbsorbs
-local ReadHealAbsorbs = UnitGetTotalHealAbsorbs or NoAbsorbs
+local ReadAbsorb = UnitGetTotalAbsorbs or NoPrediction
+local ReadHealAbsorbs = UnitGetTotalHealAbsorbs or NoPrediction
 local function ReadDamageAbsorbs(_frame, unit)
   return ReadAbsorb(unit)
 end
@@ -384,15 +382,11 @@ local function ReadMixedFollowAbsorbs(frame, unit)
   if not (calc and UnitGetDetailedHealPrediction) then
     return ReadAbsorb(unit)
   end
-  if frame._msufPredictionAllHealers == true then
-    UnitGetDetailedHealPrediction(unit, nil, calc)
-  else
-    UnitGetDetailedHealPrediction(unit, PREDICTION_HEALER_UNIT, calc)
-  end
+  UnitGetDetailedHealPrediction(unit, frame._msufPredictionHealerUnit, calc)
   local getAbsorb = calc.GetDamageAbsorbs or calc.GetTotalDamageAbsorbs
   if getAbsorb then
     local amount = getAbsorb(calc)
-    if not caps or not issecretvalue(amount) or MSUF.Client.HasSecretCaps(amount, caps.Scalar) then return amount end
+    if not caps or not issecretvalue(amount) or hasCaps(amount, caps.Scalar) then return amount end
     -- The flat clamped tuple can be opaque. The total is a documented Scalar.
     return calc:GetTotalDamageAbsorbs()
   end
@@ -596,13 +590,9 @@ local function ShowProtectedOverAbsorb(frame, holder, unit, stripeEnabled, unitP
       overAbsorbPartialCurve = curve
     end
   end
-  if frame._msufPredictionAllHealers == true then
-    UnitGetDetailedHealPrediction(unit, nil, calc)
-  else
-    UnitGetDetailedHealPrediction(unit, PREDICTION_HEALER_UNIT, calc)
-  end
+  UnitGetDetailedHealPrediction(unit, frame._msufPredictionHealerUnit, calc)
   local _, clamped = calc:GetDamageAbsorbs()
-  if caps and issecretvalue(clamped) and not MSUF.Client.HasSecretCaps(clamped, caps.Toggle) then return false end
+  if caps and issecretvalue(clamped) and not hasCaps(clamped, caps.Toggle) then return false end
   if curve then
     glow:SetAlphaFromBoolean(clamped, UnitHealthPercent(unit, true, curve), 0)
   else
@@ -653,42 +643,34 @@ local function ShowFullHealthStripe(frame, holder, unit)
   end
 end
 
-local function WriteOverAbsorbPayload(frame, holder, reverse, absorb, absorbSecret, refreshFullHealthAlpha)
-  if not holder then holder = PositionOverAbsorbGlow(frame, reverse) end
-  if not holder then return nil end
-  local payload = absorb
-  if not absorbSecret and (type(payload) ~= "number" or payload <= 0) then payload = 0 end
-  if absorbSecret or refreshFullHealthAlpha == true
-    or holder._msufOverAbsorbValuePlain ~= true or holder._msufOverAbsorbValue ~= payload then
-    holder:SetValue(payload)
-    if absorbSecret then
-      holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = nil, nil
-    else
-      holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = payload, true
-    end
-  end
-  return holder
-end
-
 -- Existing budget-sensitive painter: no extra phase dispatch on exported Update.
 -- hot path: kept whole (perf rule)
 local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refreshFullHealthAlpha,
-  writeAbsorbValue, knownAbsorbSecret, unitPublic)
-  if not frame then return end
+  writeAbsorbValue, absorbSecret, unitPublic)
   if refreshFullHealthAlpha == true then frame._msufPredictionFullHealthAlphaDirty = true end
-  local overAbsorbEnabled = frame._msufPredictionOverAbsorbOverlay == true
-  local fullHealthStripeEnabled = frame._msufPredictionFullHealthStripe == true
+  local overAbsorbEnabled = frame._msufPredictionOverAbsorbOverlay
+  local fullHealthStripeEnabled = frame._msufPredictionFullHealthStripe
   if not (overAbsorbEnabled or fullHealthStripeEnabled) then
     HideOverAbsorbGlow(frame)
     return
   end
-  local absorbSecret = knownAbsorbSecret
   if absorbSecret == nil then absorbSecret = issecretvalue(absorb) == true end
-  local reverse = frame._msufPredictionHpReverse == true
+  local reverse = frame._msufPredictionHpReverse
   local hpBar = frame.hpBar or frame.Health
   local holder = frame.overAbsorbGlowBar
   if writeAbsorbValue == true then
-    holder = WriteOverAbsorbPayload(frame, holder, reverse, absorb, absorbSecret, refreshFullHealthAlpha)
+    if not holder then holder = PositionOverAbsorbGlow(frame, reverse) end
+    if holder and absorbSecret then
+      holder:SetValue(absorb)
+      holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = nil, nil
+    elseif holder then
+      local payload = absorb
+      if type(payload) ~= "number" or payload <= 0 then payload = 0 end
+      if refreshFullHealthAlpha == true or holder._msufOverAbsorbValuePlain ~= true or holder._msufOverAbsorbValue ~= payload then
+        holder:SetValue(payload)
+        holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = payload, true
+      end
+    end
   end
   if not fullHealthStripeEnabled then
     if not absorbSecret and (type(absorb) ~= "number" or absorb <= 0) then HideOverAbsorbGlow(frame) return end
@@ -703,8 +685,7 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
       end
       return
     end
-  end
-  if fullHealthStripeEnabled then
+  else
     local knownZero = writeAbsorbValue == true
       and not absorbSecret
       and (type(absorb) ~= "number" or absorb <= 0)
@@ -756,11 +737,6 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
   local hpSecret, maxSecret
   -- Without a stripe the protected branch above already returned.
   hp, maxHP, hpSecret, maxSecret = ReadHealthForOverAbsorb(frame, unit, hp, maxHP, not fullHealthStripeEnabled)
-  if not (fullHealthStripeEnabled and writeAbsorbValue ~= true)
-    and not absorbSecret and (type(absorb) ~= "number" or absorb <= 0) then
-    HideOverAbsorbGlow(frame)
-    return
-  end
   if not (holder and hpBar
       and holder._msufOverAbsorbReverse == reverse
       and holder._msufOverAbsorbAnchor == hpBar) then
@@ -866,6 +842,7 @@ local function ClearPredictionCache(frame)
     CancelQueuedPrediction(frame)
   end
   frame._msufPredictionDirtyMask = nil
+  frame._msufPredictionGlowDeferred = nil
   frame._msufPredictionCacheReady = nil
   frame._msufPredictionCacheUnit = nil
   frame._msufPredictionCacheCfg = nil
@@ -942,7 +919,7 @@ local function CompilePredictionRuntime(frame, cfg, spec)
   local mixedFollowClamp = MixedFollowNeedsClamp(cfg, healMode, absorbMode)
   frame._msufPredictionRuntimeCfg = cfg
   frame._msufPredictionFrameWidth = tonumber(spec and spec.width) or nil
-  frame._msufPredictionHpReverse = hpReverse
+  frame._msufPredictionHpReverse = hpReverse or false
   -- Fill axis for HP: overlays anchor along the same axis (see LayoutBar /
   -- LayoutHealAbsorbBar / PositionOverAbsorbGlow). reverse still flips direction
   -- within the axis; vertical only swaps which axis is the fill axis.
@@ -960,7 +937,9 @@ local function CompilePredictionRuntime(frame, cfg, spec)
   frame._msufPredictionAbsorbReverse = ReverseForMode(absorbMode, hpReverse)
   frame._msufPredictionMask = PredictionMask(cfg)
   frame._msufPredictionHealActive = cfg.heal == true
-  frame._msufPredictionAllHealers = cfg.healAllHealers == true
+  -- Select the optional player filter once for the incoming-heal
+  -- reader and both calculators. The all-healers setting omits it.
+  frame._msufPredictionHealerUnit = cfg.healAllHealers ~= true and PREDICTION_HEALER_UNIT or nil
   frame._msufPredictionAbsorbActive = cfg.absorb == true
   frame._msufPredictionHealAbsorbActive = cfg.healAbsorb == true
   frame._msufPredictionNeedsHealth = NeedsHealthEvent(cfg)
@@ -1362,7 +1341,7 @@ UpdateGlowHealthFast = function(frame, event, unit, seedHP, seedMaxHP)
   if frame._msufPredictionAbsorbSecret == true then
     local holder = frame.overAbsorbGlowBar
     if holder and frame._msufPredictionOverAbsorbOverlay == true
-      and holder._msufOverAbsorbReverse == (frame._msufPredictionHpReverse == true)
+      and holder._msufOverAbsorbReverse == frame._msufPredictionHpReverse
       and holder._msufOverAbsorbAnchor == (frame.hpBar or frame.Health) then
       frame._msufPredictionFullHealthAlphaDirty = true
       -- Only a correctly positioned holder can leave its protected glow
@@ -1536,11 +1515,13 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
     absorb = readAbsorb(frame, unit)
     frame._msufPredictionAbsorb = absorb
     absorbSecret = issecretvalue(absorb) == true
-    frame._msufPredictionAbsorbSecret = absorbSecret and true or nil
-    local absorbPositive = not absorbSecret and type(absorb) == "number" and absorb > 0
-    frame._msufPredictionHealthVisualActive = (absorbPositive
-      or (absorbSecret and (frame._msufPredictionFullHealthStripe == true
-        or frame._msufPredictionOverAbsorbOverlay == true))) and true or nil
+    if absorbSecret then
+      frame._msufPredictionAbsorbSecret = true
+      frame._msufPredictionHealthVisualActive = frame._msufPredictionFullHealthStripe or frame._msufPredictionOverAbsorbOverlay or nil
+    else
+      frame._msufPredictionAbsorbSecret = nil
+      frame._msufPredictionHealthVisualActive = type(absorb) == "number" and absorb > 0 or nil
+    end
   end
   if refreshHealAbsorb then
     frame._msufPredictionHealAbsorb = ReadHealAbsorbs(unit)
@@ -1587,8 +1568,6 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
     ShowValue(frame.absorbBar, maxHP, absorb, maxSecret, absorbSecret)
     if frame._msufPredictionOverAbsorbOverlay == true
       or frame._msufPredictionFullHealthStripe == true then
-      -- This settles the glow from fresh inputs: a deferred health tick is done.
-      frame._msufPredictionGlowDeferred = nil
       local glowAbsorb = frame._msufPredictionAbsorb
       if refreshAbsorb == true and frame._msufPredictionMixedFollowClamp == true then
         glowAbsorb = ReadAbsorb(unit)
@@ -1596,19 +1575,36 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       -- SetValue can dispatch another update before the glow reads its input.
       local glowAbsorbSecret = issecretvalue(glowAbsorb) == true
       local holder = frame.overAbsorbGlowBar
-      local knownInactive = refreshAbsorb == true
+      local knownInactive = not glowAbsorbSecret and refreshAbsorb == true
         and frame._msufPredictionFullHealthStripe ~= true
-        and not glowAbsorbSecret
         and (type(glowAbsorb) ~= "number" or glowAbsorb <= 0)
         and (holder == nil or (holder._msufShown == false
           and holder._msufOverAbsorbValuePlain == true
           and (type(holder._msufOverAbsorbValue) ~= "number"
             or holder._msufOverAbsorbValue <= 0)))
-      if not knownInactive then
+      -- The actual bars already have their new maximum and amounts. Only
+      -- the protected edge may share this frame's pending shield paint.
+      -- Keep the queued reads: restrictions can change before the drain.
+      if glowAbsorbSecret and frame._msufPredictionQueued and event == "UNIT_MAXHEALTH"
+          and holder and holder._msufOverAbsorbGlowGated and (frame._msufPredictionDirtyMask or 0) % 4 >= 2
+          and holder._msufOverAbsorbAnchor == (frame.hpBar or frame.Health)
+          and holder._msufOverAbsorbReverse == frame._msufPredictionHpReverse
+          and not frame._msufPredictionMixedFollowClamp and not frame._msufPredictionFullHealthStripe
+          and frame._msufPredictionOverAbsorbOverlay and CanDeferAbsorbGlow() then
+        -- Keep the native presence gate current even if the queued writer
+        -- fails before reaching the edge. Only the alpha follows the queue.
+        frame._msufPredictionGlowDeferred = true
+        frame._msufPredictionFullHealthAlphaDirty = true
+        holder:SetValue(glowAbsorb)
+        holder._msufOverAbsorbValue, holder._msufOverAbsorbValuePlain = nil, nil
+      elseif not knownInactive then
         UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, glowAbsorb,
           event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION", refreshAbsorb == true, glowAbsorbSecret,
           cacheUnit ~= nil)
       end
+      -- Commit only after native writes return. A reentrant enqueue owns
+      -- its own pending edge, even if it arrived inside SetValue.
+      if not frame._msufPredictionQueued then frame._msufPredictionGlowDeferred = nil end
     end
   end
 
@@ -1828,15 +1824,36 @@ UpdateBoundPredictionData = function(frame, mask)
   local unit = frame.MSUFUnitKey
   local cfg = frame._msufPredictionRuntimeCfg
   local plans = frame._msufPredictionEventPlans
-  local plan = type(mask) == "number" and plans and plans[mask]
+  local event = PREDICTION_DIRTY_PLAN_KEYS[mask]
+  local plan = event and plans and plans[mask]
   if not plan
     or not cfg
     or frame._msufPredictionDisabled == true
     or frame._msufPredictionCacheReady ~= true
     or frame._msufPredictionCacheUnit ~= unit
     or frame._msufPredictionCacheCfg ~= cfg then
-    local event = type(mask) == "number" and PREDICTION_DIRTY_PLAN_KEYS[mask] or mask
-    return UpdateFull(frame, event, unit, nil, nil, true)
+    return UpdateFull(frame, event or mask, unit, nil, nil, true)
+  end
+
+  -- Only a seeded, independent bar can skip the multi-bar plan. A shield
+  -- following an incoming heal still needs its layout and glow updated.
+  local bar
+  if mask == 1 and not plan[PLAN_SHOW_ABSORB] then
+    bar = frame.incomingHealBar
+  elseif mask == 4 then
+    bar = frame.healAbsorbBar
+  end
+  if bar and bar._msufMaxReady == true then
+    local value
+    if mask == 1 then
+      value = ReadIncomingHeals(frame, unit)
+      frame._msufPredictionIncoming = value
+    else
+      value = ReadHealAbsorbs(unit)
+      frame._msufPredictionHealAbsorb = value
+    end
+    frame._msufGlowTickBucket, frame._msufGlowTickUnit = nil, nil
+    return ShowValue(bar, nil, value, false)
   end
 
   return ApplyPredictionValues(frame, cfg, unit, unit, nil, nil, nil,
@@ -1852,14 +1869,14 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
     local cfg = frame._msufPredictionRuntimeCfg
     local plans = frame._msufPredictionEventPlans
     -- The writer is already bound. Only check that this mask has a plan.
-    if type(mask) ~= "number" or not plans or not plans[mask]
+    local event = PREDICTION_DIRTY_PLAN_KEYS[mask]
+    if not event or not plans or not plans[mask]
       or not cfg
       or frame._msufPredictionDisabled == true
       or frame._msufPredictionCacheReady ~= true
       or frame._msufPredictionCacheUnit ~= unit
       or frame._msufPredictionCacheCfg ~= cfg then
-      local event = type(mask) == "number" and PREDICTION_DIRTY_PLAN_KEYS[mask] or mask
-      return UpdateFull(frame, event, unit, nil, nil, true)
+      return UpdateFull(frame, event or mask, unit, nil, nil, true)
     end
 
     local absorb = ReadAbsorb(unit)
@@ -1867,7 +1884,7 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
     local absorbSecret = issecretvalue(absorb) == true
     if absorbSecret then
       frame._msufPredictionAbsorbSecret = true
-      frame._msufPredictionHealthVisualActive = (fullStripe or frame._msufPredictionOverAbsorbOverlay == true) and true or nil
+      frame._msufPredictionHealthVisualActive = fullStripe or frame._msufPredictionOverAbsorbOverlay or nil
     else
       frame._msufPredictionAbsorbSecret = nil
       frame._msufPredictionHealthVisualActive = type(absorb) == "number" and absorb > 0 or nil
@@ -1899,16 +1916,16 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
         absorb = frame._msufPredictionAbsorb
       end
       absorbSecret = issecretvalue(absorb) == true
-      frame._msufPredictionGlowDeferred = nil
       local holder = frame.overAbsorbGlowBar
-      local knownInactive = not frame._msufPredictionFullHealthStripe and not absorbSecret
-        and (type(absorb) ~= "number" or absorb <= 0)
-        and (holder == nil or (holder._msufShown == false
-          and holder._msufOverAbsorbValuePlain == true
-          and (type(holder._msufOverAbsorbValue) ~= "number" or holder._msufOverAbsorbValue <= 0)))
-      if not knownInactive then
+      -- Only a known zero on an already empty, hidden edge can skip the paint.
+      if absorbSecret or frame._msufPredictionFullHealthStripe
+        or not ((type(absorb) ~= "number" or absorb <= 0)
+          and (holder == nil or (holder._msufShown == false
+            and holder._msufOverAbsorbValuePlain == true
+            and (type(holder._msufOverAbsorbValue) ~= "number" or holder._msufOverAbsorbValue <= 0)))) then
         UpdateOverAbsorbGlow(frame, cfg, unit, nil, maxHP, absorb, false, true, absorbSecret, true)
       end
+      if not frame._msufPredictionQueued then frame._msufPredictionGlowDeferred = nil end
     end
   end
 end
@@ -2040,6 +2057,16 @@ DeactivatePredictionLifecycle = function(frame)
   if count < 0 then count = 0 end
   Prediction._msufActiveLifecycleCount = count
   SyncPredictionWorldEvent()
+end
+
+-- A sole prediction listener consumes only the frame and event. Its writer
+-- resolves the bound unit when it runs, so it needs no unit-routing wrapper.
+if UF.RouteCompiler then
+  local function CompileDataRoute(_, _, list)
+    if #list == 2 and list[1] == QueuePredictionDataEvent then return QueuePredictionDataEvent end
+  end
+  UF.RouteCompiler.Cache.sharedRoutes[QueuePredictionDataEvent] = true
+  UF.RegisterRoute("prediction", CompileDataRoute, 20, PREDICTION_DATA_EVENT_BITS)
 end
 
 Prediction.Routes = { events = true, identity = true }

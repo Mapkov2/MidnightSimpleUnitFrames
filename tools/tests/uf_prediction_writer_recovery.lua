@@ -97,6 +97,14 @@ local function Recovery(persistent)
     assert(w.writes == writes and not w:Armed(), "sealed item replayed after synchronous takeover")
     w.env.MSUF.PublicGlobals.MSUF_GF_PredictionSync = false
 
+    -- A duplicate still has to hand its pending work to the sync writer.
+    w.queue(syncSecond, "UNIT_ABSORB_AMOUNT_CHANGED")
+    w.env.MSUF.PublicGlobals.MSUF_GF_PredictionSync = true
+    w.queue(syncSecond, "UNIT_ABSORB_AMOUNT_CHANGED")
+    assert(w.writes == writes + 1 and w.calls[#w.calls] == "syncSecond:2")
+    assert(w:Tick() and w.writes == writes + 1 and not w:Armed(), "duplicate sync takeover replayed")
+    w.env.MSUF.PublicGlobals.MSUF_GF_PredictionSync = false
+
     -- Work queued by a writer belongs to the next rendered frame.
     local extra, producer = w:Frame("extra"), w:Frame("producer")
     producer.enqueue = function() w.queue(extra, "UNIT_HEAL_PREDICTION") end
@@ -165,7 +173,7 @@ end
 -- Calls/native writes and allocation are also pinned independently of VM cost.
 local BASELINE = { [1] = 93.5, [2] = 70.25, [40] = 48.1625 }
 local MODE_BASELINE = {
-    duplicate = { 88.25, 3, 1, 1 }, coalesced = { 110.25, 4, 1, 1 }, cancel = { 92, 3, 2, 0 },
+    duplicate = { 80, 3, 1, 1 }, coalesced = { 103, 4, 1, 1 }, cancel = { 92, 3, 2, 0 },
     sync = { 30, 1, 0, 1 }, simple = { 13, 1, 0, 1 }, reentrant = { 120, 4, 2, 1.5 },
 }
 local function Budget(size, mode)
