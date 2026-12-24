@@ -1050,7 +1050,7 @@ function PainterBuild.Palette(state)
     local paletteLabel = Label(paletteSection, "My colors", 16, -62, 96, T.colors.dim, "GameFontNormalSmall")
     paletteLabel:SetJustifyH("LEFT")
     local paletteX = 96
-    for i = 1, PALETTE_SLOTS do
+    local function NewSlot(i)
         local slot = PixelLayoutRegion(CreateFrame("Button", nil, paletteSection))
         slot:SetSize(26, 16)
         slot:SetPoint("TOPLEFT", paletteSection, "TOPLEFT", paletteX + 16 + (i - 1) * 32, -60)
@@ -1076,30 +1076,37 @@ function PainterBuild.Palette(state)
         if slot._msuf2RuntimeControlRecord then M.ControlSchema.Owned(slot, "colors", "menuState") end
         slot:Hide()
         paletteSlots[i] = slot
+        return slot
+    end
+    -- Hidden catalog builds enumerate every possible slot. Live pages only need the occupied ones.
+    if ctx.hiddenBuild or (ctx.entry and ctx.entry.hiddenBuild) then
+        for i = 1, PALETTE_SLOTS do NewSlot(i) end
+    end
+    local seen = {}
+    local function AddSwatches(list, shown)
+        if type(list) ~= "table" then return shown end
+        for i = 1, #list do
+            if shown >= PALETTE_SLOTS then break end
+            local hex = list[i]
+            local r, g, b = PaletteHexToRGB(hex)
+            if r and not seen[hex] then
+                seen[hex] = true
+                shown = shown + 1
+                local slot = paletteSlots[shown] or NewSlot(shown)
+                slot._msuf2Hex = hex
+                if slot._msuf2Fill.SetColorTexture then slot._msuf2Fill:SetColorTexture(r, g, b, 1)
+                else slot._msuf2Fill:SetVertexColor(r, g, b, 1) end
+                slot:Show()
+            end
+        end
+        return shown
     end
     local function RefreshPaletteSlots()
         local store = PaletteStore()
-        local shown, seen = 0, {}
-        local function AddSwatches(list)
-            if type(list) ~= "table" then return end
-            for i = 1, #list do
-                if shown >= PALETTE_SLOTS then return end
-                local hex = list[i]
-                local r, g, b = PaletteHexToRGB(hex)
-                if r and not seen[hex] then
-                    seen[hex] = true
-                    shown = shown + 1
-                    local slot = paletteSlots[shown]
-                    slot._msuf2Hex = hex
-                    if slot._msuf2Fill.SetColorTexture then slot._msuf2Fill:SetColorTexture(r, g, b, 1)
-                    else slot._msuf2Fill:SetVertexColor(r, g, b, 1) end
-                    slot:Show()
-                end
-            end
-        end
-        AddSwatches(store and store.saved)
-        AddSwatches(store and store.recent)
-        for i = shown + 1, PALETTE_SLOTS do
+        for hex in pairs(seen) do seen[hex] = nil end
+        local shown = AddSwatches(store and store.saved, 0)
+        shown = AddSwatches(store and store.recent, shown)
+        for i = shown + 1, #paletteSlots do
             paletteSlots[i]._msuf2Hex = nil
             paletteSlots[i]:Hide()
         end

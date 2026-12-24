@@ -399,6 +399,17 @@ local function ResetUnitframeColors()
     g.npcClassColorBar = nil
     ApplyUnitframeColorWithReload()
 end
+-- The closed section badge and the bound swatch read the same color.
+function Parts.ReadSchemaColor(row)
+    if row.get then return row.get() end
+    local key, default = row[2], row[3]
+    if row.apiGet then
+        if row.arg then return ApiRGB(row.apiGet, default[1], default[2], default[3], row.arg) end
+        return ApiRGB(row.apiGet, default[1], default[2], default[3])
+    end
+    if row.source then return TableRGB(row.source(), key, default[1], default[2], default[3]) end
+    return GeneralRGB(key, default[1], default[2], default[3])
+end
 -- The declaration of one row of SchemaRows; the editor binds the same one for a row it serves from its own spec.
 local function SchemaRowSpec(row, kind)
     local key, default = row[2], row[3]
@@ -411,10 +422,7 @@ local function SchemaRowSpec(row, kind)
                 source = row.source, apply = row.apply, defaultSource = function() return default end }
     if kind == "color" then
         if not spec.get then
-            spec.get = function()
-                if row.source then return TableRGB(row.source(), key, default[1], default[2], default[3]) end
-                return GeneralRGB(key, default[1], default[2], default[3])
-            end
+            spec.get = function() return Parts.ReadSchemaColor(row) end
         end
         if not spec.set then
             spec.customSetReason = "Executes the existing composite command, conversion or selection-dependent policy."

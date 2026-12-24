@@ -28,7 +28,6 @@ local ReadNameColor = Parts.ReadNameColor
 local RegisterControl = Parts.RegisterControl
 local ResetAt = Parts.ResetAt
 local RowColorAt = Parts.RowColorAt
-local Schema = Parts.Schema
 local SchemaRows = Parts.SchemaRows
 local SetControlEnabled = Parts.SetControlEnabled
 local T = Parts.T
@@ -117,9 +116,10 @@ function Build.Aura(ctx, b)
     M.TrackRefresh(ctx, RefreshColorSamples)
 end
 function Build.Portrait(ctx, b)
-    local portrait = ColorsSection(b, "colors_portrait", "Portrait Colors", 180, false)
-    for i, row in ipairs(Parts.PORTRAIT_COLORS) do RowColorAt(ctx, portrait, row, 12, -10 - (i - 1) * 36) end
-    ResetAt(portrait, Parts.PORTRAIT_RESET, 12, -118, 170)
+    Parts.SwatchSection(ctx, b, "colors_portrait", "Portrait Colors", 180, Parts.PORTRAIT_COLORS, function(portrait, rows)
+        for i, row in ipairs(rows) do RowColorAt(ctx, portrait, row, 12, -10 - (i - 1) * 36) end
+        ResetAt(portrait, Parts.PORTRAIT_RESET, 12, -118, 170)
+    end)
 end
 local function OpenFontsTextColors()
     if W.CloseDropdown then W.CloseDropdown() end
@@ -138,8 +138,7 @@ local function OpenFontsTextColors()
     end
     return true
 end
-function Build.Font(ctx, b)
-    local font = ColorsSection(b, "colors_font", "Text Colors", 296, false)
+local function FillFont(ctx, font, custom)
     local fontW = font._msuf2Width or ctx.width or 720
     -- Keep the actual color owner for picker, palette brush, reset and undo.
     local defaultColor = RowColorAt(ctx, font, Parts.GLOBAL_FONT_COLOR, 12, -10)
@@ -210,22 +209,18 @@ function Build.Font(ctx, b)
             { powerModeDropdown, power.label, power.tip },
         }) do M.AddTooltip(row[1], TrText(row[2]), TrText(row[3]), { hook = true }) end
     end
-    local nameCustomColor = SchemaRows(ctx, font, { { "color", "nameCustom", { 1, 1, 1 }, { "Custom name color" },
-        path = "font.name_custom.color", domain = "fontColors", position = { 12, -166 }, get = ReadNameColor,
-        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
-            companionWrites = { "general.nameColorMode", "general.nameClassColor" },
-            set = function(r, g2, b2)
-            local g = G()
-            g.nameColorR, g.nameColorG, g.nameColorB = r, g2, b2
-            -- Choosing a color is the intent to use it, so the mode follows.
-            if g.nameColorMode ~= "CUSTOM" then
-                g.nameColorMode = "CUSTOM"
-                g.nameClassColor = false
-                if nameModeDropdown and nameModeDropdown.SetValue then nameModeDropdown:SetValue("CUSTOM") end
-            end
-            ApplySharedFontTextColors("MSUF2_NAME_CUSTOM_COLOR")
-        end,
-    } }).nameCustom
+    custom.set = function(r, g2, b2)
+        local g = G()
+        g.nameColorR, g.nameColorG, g.nameColorB = r, g2, b2
+        -- Choosing a color is the intent to use it, so the mode follows.
+        if g.nameColorMode ~= "CUSTOM" then
+            g.nameColorMode = "CUSTOM"
+            g.nameClassColor = false
+            if nameModeDropdown and nameModeDropdown.SetValue then nameModeDropdown:SetValue("CUSTOM") end
+        end
+        ApplySharedFontTextColors("MSUF2_NAME_CUSTOM_COLOR")
+    end
+    local nameCustomColor = SchemaRows(ctx, font, { custom }).nameCustom
     refreshNameCustomColor = function()
         SetControlEnabled(nameCustomColor, G().nameColorMode == "CUSTOM")
     end
@@ -245,14 +240,20 @@ function Build.Font(ctx, b)
     RegisterControl(openFonts, Meta("font.open_text_colors", "navigation", { navigationKey = "opt_fonts" }), "Global Font > Text Colors", "button")
     Owned(openFonts, "fontColors")
 end
+function Build.Font(ctx, b)
+    local custom = { "color", "nameCustom", { 1, 1, 1 }, { "Custom name color" },
+        path = "font.name_custom.color", domain = "fontColors", position = { 12, -166 }, get = ReadNameColor,
+        customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
+        companionWrites = { "general.nameColorMode", "general.nameClassColor" } }
+    Parts.SwatchSection(ctx, b, "colors_font", "Text Colors", 296, { Parts.GLOBAL_FONT_COLOR, custom },
+        function(body) FillFont(ctx, body, custom) end)
+end
 -- Canonical surface for the per-indicator status text colors. Unit > Status
 -- reaches the same three keys through its ::: text shortcut only; it no longer
 -- carries a swatch of its own. Frame and indicator are picked one at a time so
 -- the eight indicators across seven frames stay a single swatch. An indicator
 -- with no stored color shows the font color it currently inherits.
-function Build.StatusText(ctx, b)
-    local statusText = Schema.Section(
-        b:CollapsibleSection("colors_status_text", "Status Text Colors", M._threatCurveColor and 550 or 410, false), "colors")
+local function FillStatusText(ctx, statusText, specs)
     local statusTextW = statusText._msuf2Width or ctx.width or 720
     local function StatusTextUnit()
         local value = tostring(M._colorsStatusTextUnit or "player")
@@ -324,17 +325,6 @@ function Build.StatusText(ctx, b)
     LabelAt(statusText, "Level Difficulty Colors", 12, -240, statusTextW - 28, "GameFontNormal", T.colors.accent)
     LabelAt(statusText, "Shared by every unit and group frame that colors its level by difficulty.",
         12, -260, statusTextW - 28, "GameFontHighlightSmall", T.colors.muted)
-    local function Palette(rows, y, apply)
-        local specs = {}
-        for i, row in ipairs(rows) do
-            specs[i] = { "color", row[1], { row[3], row[4], row[5] }, { row[2] },
-                path = row[6], domain = "fontColors", position = { 12 + ((i - 1) % 2) * 330, y - floor((i - 1) / 2) * 36 },
-                apply = apply,
-            }
-        end
-        SchemaRows(ctx, statusText, specs)
-    end
-    Palette(M._levelDifficultyColor, -290, ApplyColors)
     -- Threat % colors. Global like the level bands: every Threat % text that
     -- colors itself by threat (Status icons > Threat % > Color by threat) blends
     -- between these three. Only the clients offering the threat text build them.
@@ -342,30 +332,33 @@ function Build.StatusText(ctx, b)
         LabelAt(statusText, "Threat % Colors", 12, -410, statusTextW - 28, "GameFontNormal", T.colors.accent)
         LabelAt(statusText, "Blended from low to high threat on every frame that colors its threat text by threat.",
             12, -430, statusTextW - 28, "GameFontHighlightSmall", T.colors.muted)
+    end
+    SchemaRows(ctx, statusText, specs)
+end
+function Build.StatusText(ctx, b)
+    local specs = {}
+    local function Palette(rows, y, apply)
+        for i, row in ipairs(rows) do
+            specs[#specs + 1] = { "color", row[1], { row[3], row[4], row[5] }, { row[2] },
+                path = row[6], domain = "fontColors", position = { 12 + ((i - 1) % 2) * 330, y - floor((i - 1) / 2) * 36 },
+                apply = apply,
+            }
+        end
+    end
+    Palette(M._levelDifficultyColor, -290, ApplyColors)
+    if M._threatCurveColor then
         Palette(M._threatCurveColor, -460, function() M._ApplyThreatCurveColors() end)
     end
+    Parts.SwatchSection(ctx, b, "colors_status_text", "Status Text Colors", M._threatCurveColor and 550 or 410, specs,
+        function(body, rows) FillStatusText(ctx, body, rows) end)
 end
-function Build.Classes(ctx, b)
-    local tokens = ColorAPI().CLASS_TOKENS
-    if not (type(tokens) == "table" and #tokens > 0) then tokens = COLOR_DATA.CLASS_TOKENS end
-    local classRows = max(1, floor((#tokens + 3) / 4))
-    local classResetY = -36 - (classRows * 36)
-    local classHeight = max(190, math.abs(classResetY) + 48)
-    local classColors = ColorsSection(b, "colors_classes", "Class Bar Colors", classHeight, false)
+local function FillClasses(ctx, classColors, rows, classResetY)
     LabelAt(classColors, "Choose an override bar color per class.", 12, -8, 540, "GameFontHighlightSmall", T.colors.muted)
     local classW = classColors._msuf2Width or ctx.width or 720
     local classColW = max(142, floor((classW - 24) / 4))
     local classLabelW = max(76, min(112, classColW - 62))
-    local rows = {}
-    for i, token in ipairs(tokens) do
-        local r, g, bcol = ClassDefaultRGB(token)
-        rows[i] = { "color", token, { r, g, bcol }, { COLOR_DATA.CLASS_LABELS[token] or token },
-            position = { 12 + ((i - 1) % 4) * classColW, -34 - floor((i - 1) / 4) * 36, classLabelW, 44 },
-            path = "class_bar.token." .. tostring(token), get = function() return ClassColorRGB(token) end,
-            customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(red, green, blue)
-                if ApiCall("SetClassColor", token, red, green, blue) then M.RefreshActiveHealthBackgroundInlinePreview()
-                else ApplyUnitframeColorWithReload() end
-            end }
+    for i, row in ipairs(rows) do
+        row.position = { 12 + ((i - 1) % 4) * classColW, -34 - floor((i - 1) / 4) * 36, classLabelW, 44 }
     end
     SchemaRows(ctx, classColors, rows)
     Owned(ButtonAt(classColors, "Reset all class colors", 12, classResetY, 190, function()
@@ -379,4 +372,24 @@ function Build.Classes(ctx, b)
         MSUF.ApplyMutedClassColors(DB(), true)
         ApplyUnitframeColorWithReload()
     end, "class_bar.muted"), "unitColors")
+end
+function Build.Classes(ctx, b)
+    local tokens = ColorAPI().CLASS_TOKENS
+    if not (type(tokens) == "table" and #tokens > 0) then tokens = COLOR_DATA.CLASS_TOKENS end
+    local classRows = max(1, floor((#tokens + 3) / 4))
+    local classResetY = -36 - (classRows * 36)
+    local classHeight = max(190, math.abs(classResetY) + 48)
+    local rows = {}
+    for i, token in ipairs(tokens) do
+        local r, g, bcol = ClassDefaultRGB(token)
+        rows[i] = { "color", token, { r, g, bcol }, { COLOR_DATA.CLASS_LABELS[token] or token },
+            path = "class_bar.token." .. tostring(token), get = function() return ClassColorRGB(token) end,
+            customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(red, green, blue)
+                if ApiCall("SetClassColor", token, red, green, blue) then M.RefreshActiveHealthBackgroundInlinePreview()
+                else ApplyUnitframeColorWithReload() end
+            end }
+    end
+    Parts.SwatchSection(ctx, b, "colors_classes", "Class Bar Colors", classHeight, rows, function(body, specs)
+        FillClasses(ctx, body, specs, classResetY)
+    end)
 end

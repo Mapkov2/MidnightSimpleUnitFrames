@@ -7,7 +7,6 @@ local Parts = M.AdvancedColorsParts
 local FILE = "Shell/Menu2/Public/MSUF_Menu2_Colors.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local ApiCall = Parts.ApiCall
-local ApiRGB = Parts.ApiRGB
 local ApiValue = Parts.ApiValue
 local ApplyUnitframeColorWithReload = Parts.ApplyUnitframeColorWithReload
 local CP = Parts.CP
@@ -65,15 +64,16 @@ local function FindCollapsibleEntryFor(frame)
         parent = parent.GetParent and parent:GetParent()
     end
 end
-local function ColorMatchesDefault(control)
-    local defaults = control and control._msuf2DefaultRGB
-    if not defaults or not control.GetRGB then return true end
-    local r, g, b = control:GetRGB()
+local function MatchesRGB(defaults, r, g, b)
     local dr, dg, db = defaults[1], defaults[2], defaults[3]
     if defaults.current then dr, dg, db = defaults.current() end
     return math.abs((tonumber(r) or 1) - dr) < COLOR_DEFAULT_EPS
         and math.abs((tonumber(g) or 1) - dg) < COLOR_DEFAULT_EPS
         and math.abs((tonumber(b) or 1) - db) < COLOR_DEFAULT_EPS
+end
+local function ColorMatchesDefault(control)
+    local defaults = control and control._msuf2DefaultRGB
+    return not defaults or not control.GetRGB or MatchesRGB(defaults, control:GetRGB())
 end
 local function ApplySectionModifiedBadge(entry)
     if not (entry and entry.body) or type(W.SetCollapsibleBadges) ~= "function" then return end
@@ -310,17 +310,40 @@ local LATER_SECTION = { shell = function(body) Schema.Section(body, "colors") en
 local function LaterColorsSection(b, id, title, height, open, fill)
     return b:LazyCollapsibleSection(id, title, height, open, fill, LATER_SECTION)
 end
+-- Until first expansion only the header needs the model. Once built, the
+-- swatches own the count, including picker changes between page refreshes.
+function Parts.SwatchSection(ctx, builder, id, title, height, rows, fill)
+    local function BuildBody(body, entry)
+        entry._msuf2ModifiedColorCount = 0
+        fill(body, rows)
+        rows = nil
+        ApplySectionModifiedBadge(entry)
+    end
+    local body = LaterColorsSection(builder, id, title, height, false, BuildBody)
+    if rows then
+        local entry = body._msuf2CollapsibleEntry
+        M.TrackRefresh(ctx, function()
+            if not rows then return end
+            local count = 0
+            for i = 1, #rows do
+                local row = rows[i]
+                local defaults = row.default or row[3]
+                if defaults and not MatchesRGB(defaults, Parts.ReadSchemaColor(row)) then count = count + 1 end
+            end
+            entry._msuf2ModifiedColorCount = count
+            ApplySectionModifiedBadge(entry)
+        end)
+    end
+    return body
+end
 local Build = {}
 -- Only the reaction/type sections use this row policy. Existing API fallbacks,
 -- central input/history binding and canonical swatch completion keep their owners.
 local UnitColorRows = { bind = function(ctx, control, row, kind)
     local key, defaults = row[2], row[3]
     local function Get()
+        if kind == "color" then return Parts.ReadSchemaColor(row) end
         if row.get then return row.get() end
-        if kind == "color" then
-            if row.arg then return ApiRGB(row.apiGet, defaults[1], defaults[2], defaults[3], row.arg) end
-            return ApiRGB(row.apiGet, defaults[1], defaults[2], defaults[3])
-        end
         return ApiValue(row.apiGet, function() return G()[key] ~= false end, row.arg)
     end
     local function Set(value, green, blue, alpha)

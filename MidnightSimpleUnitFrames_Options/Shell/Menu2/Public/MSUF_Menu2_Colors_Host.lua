@@ -53,17 +53,15 @@ end
 -- Colors entry view and was the single largest chunk of the entry frame; its
 -- later stages hold only default-collapsed sections, so they can fill in
 -- below the visible content without moving anything the user already sees.
--- Its first stage builds the Appearance body only: the other two headers
--- defer their bodies, and a stage of their own builds any still missing, so
--- every closed header counts its modified colors. Added to the next stage,
--- they made it the heaviest frame after the click.
+-- Collapsed swatch sections read their modified counts without creating controls.
 local COLOR_CATEGORY_BUILDERS = {
     accessibility = function(ctx, inner) M.ProfileWorkbenchUI.Colors(ctx, inner) end,
     unit = function(ctx, inner)
         Build.Appearance(ctx, inner)
-        local later = { Build.BarColors(ctx, inner), Build.BarGradients(ctx, inner) }
+        Build.BarColors(ctx, inner)
+        local gradients = Build.BarGradients(ctx, inner)
         return function()
-            for i = 1, #later do W.EnsureSectionContent(later[i]) end
+            W.EnsureSectionContent(gradients)
             return function()
                 Build.Background(ctx, inner)
                 Build.Font(ctx, inner)
@@ -296,7 +294,11 @@ local function BuildColors(ctx)
     local function ActivateCategory(categoryKey) Host.Activate(H, categoryKey) end
     local function EnsureCategory(sectionId)
         local categoryKey = CategoryForSection(sectionId)
-        if categoryKey then Host.Ensure(H, categoryKey, true) end
+        if not categoryKey then return end
+        Host.Ensure(H, categoryKey, true)
+        -- Exact requests need the bound controls even when the header is closed.
+        local sections = ctx.entry and ctx.entry.sections
+        if sections and sections[sectionId] then W.EnsureSectionContent(sections[sectionId]) end
     end
     if painter then painter.OnCategory = ActivateCategory end
     -- Normal and maximized pages are cached separately. External color/search

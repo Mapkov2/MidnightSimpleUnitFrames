@@ -296,44 +296,30 @@ function Build.Unit(ctx, b)
     local tap = MSUF.Client.SupportsTapDenied == true
     local rightX, down = stacked and 12 or 360, stacked and (#COLOR_DATA.NPC_ROWS + (tap and 1 or 0)) * 36 or 0
     local resetY = stacked and -(62 + down + (tap and 3 or 2) * 28) or -190
-    local unit = ColorsSection(b, "colors_unit", "Unit frame colors", 40 - resetY, false)
     -- One UnitColorRows row built on its own; the result is the widget.
     local function UnitRow(parent, row) return Schema.Build(ctx, parent, { row }, UnitColorRows)[row[2]] end
-    local function NPCColors(section, values, columns, xStep, y, yStep)
+    local function NPCRows(values, columns, xStep, y, yStep)
         local rows = {}
         for i, value in ipairs(values) do
             rows[i] = { "color", value.key, { value.dr, value.dg, value.db }, { value.label },
                 position = { 12 + ((i - 1) % columns) * xStep, y - floor((i - 1) / columns) * yStep },
                 apiGet = "GetNPCColor", apiSet = "SetNPCColor", arg = value.key, path = "npc.color." .. tostring(value.key) }
         end
-        return Schema.Build(ctx, section, rows, UnitColorRows)
+        return rows
     end
-    NPCColors(unit, COLOR_DATA.NPC_ROWS, 1, 0, -10, 36)
+    local reactions = NPCRows(COLOR_DATA.NPC_ROWS, 1, 0, -10, 36)
     -- Any saved pet color replaces the reaction color of the pet's health bar, so the default is none.
     local petDefault = { 0, 0.8, 0, reset = function()
         ClearRGB(G(), "petFrameColor")
         ApplyUnitframeColorWithReload()
     end }
-    local petColor = UnitRow(unit, { "color", "pet", petDefault, { "Pet Frame Color" }, position = { rightX, -10 - down },
-        apiGet = "GetPetFrameColor", apiSet = "SetPetFrameColor", path = "api.SetPetFrameColor" })
-    local function RefreshPetColorControl() SetControlEnabled(petColor, G().petFrameUsePlayerClassColor ~= true) end
-    local petPlayerClass = UnitRow(unit, { "flowToggle", "petPlayerClass", false, { "Use player's class color for Pet Frame" }, { rightX, -54 - down },
-        path = "unit.pet.use_player_class_color", get = function() return G().petFrameUsePlayerClassColor == true end,
-        write = { source = G, boolean = true, after = function()
-                M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
-                RefreshPetColorControl()
-            end } --[[schema setter: AdvancedColors.7]] })
-    M.TrackRefresh(ctx, RefreshPetColorControl)
-    RefreshPetColorControl()
-    if M.AddTooltip then M.AddTooltip(petPlayerClass, "Use player's class color for Pet Frame",
-        "Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.", { hook = true }) end
-    UnitRow(unit, { "flowToggle", "npcClassColorBar", false,
-        { "Friendly NPC class colors on HP bars (Class Color mode only)" }, { rightX, -82 - down }, path = "npc.class_color_bar",
-        get = function() return ApiValue("GetNPCClassColorBar", function() return G().npcClassColorBar == true end) end,
-        apiSet = "SetNPCClassColorBar" })
+    local pet = { "color", "pet", petDefault, { "Pet Frame Color" }, position = { rightX, -10 - down },
+        apiGet = "GetPetFrameColor", apiSet = "SetPetFrameColor", path = "api.SetPetFrameColor" }
+    reactions[#reactions + 1] = pet
+    local tapped
     -- Tagged colors read their own stored kind: the general getter falls back to enemy red.
-    if MSUF.Client.SupportsTapDenied == true then
-        local tappedColor = UnitRow(unit, { "color", "tapped", { 0.5, 0.5, 0.5 }, { "Tagged by others" }, position = { 12, -154 },
+    if tap then
+        tapped = { "color", "tapped", { 0.5, 0.5, 0.5 }, { "Tagged by others" }, position = { 12, -154 },
             path = "npc.color.tapped",
             get = function()
                 local colors = DB().npcColors
@@ -348,59 +334,85 @@ function Build.Unit(ctx, b)
                     db.npcColors.tapped = { r = r, g = g, b = c }
                     ApplyUnitframeColorWithReload()
                 end
-            end })
-        UnitRow(unit, { "flowToggle", "tappedGray", true, { "Gray out mobs tagged by others" }, { rightX, -110 - down }, path = "npc.tap_denied_gray",
-            get = function() return G().tapDeniedGray ~= false end,
-            write = { source = G, boolean = true, after = function(value)
-                    ApplyUnitframeColorWithReload() SetControlEnabled(tappedColor, value)
-                end } --[[schema setter: AdvancedColors.9]], tip = { "Gray out mobs tagged by others",
-                "A mob another player hit first gives you no loot or experience. Its health bar and name turn gray, like on the default target frame.",
-                { hook = true } } })
-        M.TrackRefresh(ctx, function() SetControlEnabled(tappedColor, G().tapDeniedGray ~= false) end)
-        SetControlEnabled(tappedColor, G().tapDeniedGray ~= false)
+            end }
+        reactions[#reactions + 1] = tapped
     end
-    Owned(ButtonAt(unit, "Reset unit frame colors", 12, resetY, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
-    local npcType = ColorsSection(b, "colors_npc_type", "NPC Type Colors", 330, false)
-    local npcControls, npcMaster = {}, nil
-    local function RefreshNPCTypeControls(enabled)
-        if enabled == nil then enabled = npcMaster and npcMaster:GetChecked() and true or false end
-        SetControlsEnabled(npcControls, enabled)
-    end
-    local function NPCTypeToggle(label, x, y, apiGet, apiSet, key, apiArg)
-        npcControls[#npcControls + 1] = UnitRow(npcType, { "flowToggle", key, true, { label }, { x, y },
-            apiGet = apiGet, apiSet = apiSet, arg = apiArg, path = "npc_type.option." .. tostring(key) })
-    end
-    NPCTypeToggle("Color HP bar (Class Color mode only)", 32, -38, "GetNPCTypeColorBar", "SetNPCTypeColorBar", "npcTypeColorBar")
-    NPCTypeToggle("Color name text", 32, -62, "GetNPCTypeColorText", "SetNPCTypeColorText", "npcTypeColorText")
-    npcMaster = UnitRow(npcType, { "switch", "master", false, { "NPC Type Colors", 12, -10, 260 }, path = "npc_type.enabled",
-        get = function() return ApiValue("GetNPCColorMode", function() return G().npcColorMode end) == "type" end,
-        customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-        write = { source = G, convert = function(v) return v and "type" or "reaction" end,
-            call = function(record, key, mode)
-                if not ApiCall("SetNPCColorMode", mode) then
-                    record[key] = mode
-                    ApplyUnitframeColorWithReload()
-                end
-            end,
-            after = function(mode) RefreshNPCTypeControls(mode == "type") end
-        } --[[schema setter: H4.AdvancedColors.10]] })
-    LabelAt(npcType, "Apply to:", 12, -94, 120, "GameFontNormalSmall", T.colors.muted)
-    local units = ColorAPI().NPC_TYPE_UNITS
-    if not (type(units) == "table" and #units > 0) then
-        units = M.KeyLabelRows [[npcTypeTarget=Target
+    Parts.SwatchSection(ctx, b, "colors_unit", "Unit frame colors", 40 - resetY, reactions, function(unit, rows)
+        local controls = Schema.Build(ctx, unit, rows, UnitColorRows)
+        local petColor = controls.pet
+        local function RefreshPetColorControl() SetControlEnabled(petColor, G().petFrameUsePlayerClassColor ~= true) end
+        local petPlayerClass = UnitRow(unit, { "flowToggle", "petPlayerClass", false, { "Use player's class color for Pet Frame" }, { rightX, -54 - down },
+            path = "unit.pet.use_player_class_color", get = function() return G().petFrameUsePlayerClassColor == true end,
+            write = { source = G, boolean = true, after = function()
+                    M.RequestUnitDomains("pet", "MSUF2_PET_PLAYER_CLASS_COLOR", { preview = true })
+                    RefreshPetColorControl()
+                end } --[[schema setter: AdvancedColors.7]] })
+        M.TrackRefresh(ctx, RefreshPetColorControl)
+        RefreshPetColorControl()
+        if M.AddTooltip then M.AddTooltip(petPlayerClass, "Use player's class color for Pet Frame",
+            "Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.", { hook = true }) end
+        UnitRow(unit, { "flowToggle", "npcClassColorBar", false,
+            { "Friendly NPC class colors on HP bars (Class Color mode only)" }, { rightX, -82 - down }, path = "npc.class_color_bar",
+            get = function() return ApiValue("GetNPCClassColorBar", function() return G().npcClassColorBar == true end) end,
+            apiSet = "SetNPCClassColorBar" })
+        if tapped then
+            local tappedColor = controls.tapped
+            UnitRow(unit, { "flowToggle", "tappedGray", true, { "Gray out mobs tagged by others" }, { rightX, -110 - down }, path = "npc.tap_denied_gray",
+                get = function() return G().tapDeniedGray ~= false end,
+                write = { source = G, boolean = true, after = function(value)
+                        ApplyUnitframeColorWithReload()
+                        SetControlEnabled(tappedColor, value)
+                    end } --[[schema setter: AdvancedColors.9]], tip = { "Gray out mobs tagged by others",
+                    "A mob another player hit first gives you no loot or experience. Its health bar and name turn gray, like on the default target frame.",
+                    { hook = true } } })
+            M.TrackRefresh(ctx, function() SetControlEnabled(tappedColor, G().tapDeniedGray ~= false) end)
+            SetControlEnabled(tappedColor, G().tapDeniedGray ~= false)
+        end
+        Owned(ButtonAt(unit, "Reset unit frame colors", 12, resetY, 190, ResetUnitframeColors, "unitframe.reset"), "unitColors")
+    end)
+    local types = NPCRows(COLOR_DATA.NPC_TYPE_ROWS, 2, 330, -174, 38)
+    Parts.SwatchSection(ctx, b, "colors_npc_type", "NPC Type Colors", 330, types, function(npcType, rows)
+        local npcControls, npcMaster = {}, nil
+        local function RefreshNPCTypeControls(enabled)
+            if enabled == nil then enabled = npcMaster and npcMaster:GetChecked() and true or false end
+            SetControlsEnabled(npcControls, enabled)
+        end
+        local function NPCTypeToggle(label, x, y, apiGet, apiSet, key, apiArg)
+            npcControls[#npcControls + 1] = UnitRow(npcType, { "flowToggle", key, true, { label }, { x, y },
+                apiGet = apiGet, apiSet = apiSet, arg = apiArg, path = "npc_type.option." .. tostring(key) })
+        end
+        NPCTypeToggle("Color HP bar (Class Color mode only)", 32, -38, "GetNPCTypeColorBar", "SetNPCTypeColorBar", "npcTypeColorBar")
+        NPCTypeToggle("Color name text", 32, -62, "GetNPCTypeColorText", "SetNPCTypeColorText", "npcTypeColorText")
+        npcMaster = UnitRow(npcType, { "switch", "master", false, { "NPC Type Colors", 12, -10, 260 }, path = "npc_type.enabled",
+            get = function() return ApiValue("GetNPCColorMode", function() return G().npcColorMode end) == "type" end,
+            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+            write = { source = G, convert = function(v) return v and "type" or "reaction" end,
+                call = function(record, key, mode)
+                    if not ApiCall("SetNPCColorMode", mode) then
+                        record[key] = mode
+                        ApplyUnitframeColorWithReload()
+                    end
+                end,
+                after = function(mode) RefreshNPCTypeControls(mode == "type") end
+            } --[[schema setter: H4.AdvancedColors.10]] })
+        LabelAt(npcType, "Apply to:", 12, -94, 120, "GameFontNormalSmall", T.colors.muted)
+        local units = ColorAPI().NPC_TYPE_UNITS
+        if not (type(units) == "table" and #units > 0) then
+            units = M.KeyLabelRows [[npcTypeTarget=Target
 npcTypeFocus=Focus
 npcTypeBoss=Boss
 npcTypeToT=Target of Target]]
-    end
-    for i, info in ipairs(units) do
-        NPCTypeToggle(info.label or info.key, 32 + ((i - 1) % 2) * 180, -114 - floor((i - 1) / 2) * 24,
-            "GetNPCTypePerUnit", "SetNPCTypePerUnit", info.key, info.key)
-    end
-    local typeColors = NPCColors(npcType, COLOR_DATA.NPC_TYPE_ROWS, 2, 330, -174, 38)
-    for _, row in ipairs(COLOR_DATA.NPC_TYPE_ROWS) do npcControls[#npcControls + 1] = typeColors[row.key] end
-    Owned(ButtonAt(npcType, "Reset NPC Type Colors", 12, -292, 190,
-        function() ResetNPCColors("ResetNPCTypeColors") end, "npc_type.reset"), "unitColors")
-    M.TrackRefresh(ctx, RefreshNPCTypeControls)
+        end
+        for i, info in ipairs(units) do
+            NPCTypeToggle(info.label or info.key, 32 + ((i - 1) % 2) * 180, -114 - floor((i - 1) / 2) * 24,
+                "GetNPCTypePerUnit", "SetNPCTypePerUnit", info.key, info.key)
+        end
+        local typeColors = Schema.Build(ctx, npcType, rows, UnitColorRows)
+        for _, row in ipairs(COLOR_DATA.NPC_TYPE_ROWS) do npcControls[#npcControls + 1] = typeColors[row.key] end
+        Owned(ButtonAt(npcType, "Reset NPC Type Colors", 12, -292, 190,
+            function() ResetNPCColors("ResetNPCTypeColors") end, "npc_type.reset"), "unitColors")
+        M.TrackRefresh(ctx, RefreshNPCTypeControls)
+    end)
 end
 
 -- Colors that write one shared setting used by unit AND group frames get a
@@ -454,8 +466,12 @@ end
 function Build.BarColors(ctx, b)
     -- The section's body is as wide as the page, up to the form's width (the page builder's rule).
     local stacked = math.min(b.width or ctx.width or 720, M.formContentMaxWidth or 980) < BAR_TWO_COLUMNS
-    return LaterColorsSection(b, "colors_bar_colors", "Bar and prediction colors",
-        stacked and 460 + BAR_STACK + #HEALTH_FX_COLOR_ROWS / 2 * 36 or 460, false,
+    local colors = Parts.BAR_COLORS
+    local rows = { colors.heal, colors.healthLoss, colors.purge, colors.outline, colors.powerLoss }
+    for _, row in ipairs(Parts.BAR_OVERLAY_COLORS) do rows[#rows + 1] = row end
+    for _, row in ipairs(colors.fx) do rows[#rows + 1] = row end
+    return Parts.SwatchSection(ctx, b, "colors_bar_colors", "Bar and prediction colors",
+        stacked and 460 + BAR_STACK + #HEALTH_FX_COLOR_ROWS / 2 * 36 or 460, rows,
         function(barColors) FillBarColors(ctx, barColors, stacked) end)
 end
 
@@ -545,35 +561,18 @@ function Build.Castbar(ctx, b)
 end
 
 function Build.Highlight(ctx, b)
-    local highlight = ColorsSection(b, "colors_highlight", "Highlight Colors", 154, false)
-    SchemaRows(ctx, highlight, { Parts.HighlightColorRow({ 12, -10 }), BossHighlightRow({ 12, -66 }) })
-    local texLayer = ColorsSection(b, "colors_texture_layer", "Texture Layer Colors", 340, false)
+    local function Fill(body, rows) SchemaRows(ctx, body, rows) end
+    Parts.SwatchSection(ctx, b, "colors_highlight", "Highlight Colors", 154,
+        { Parts.HighlightColorRow({ 12, -10 }), BossHighlightRow({ 12, -66 }) }, Fill)
+    local layers = {}
     for i, slot in ipairs(Parts.TEXTURE_LAYER_SLOTS) do
-        SchemaRows(ctx, texLayer, Parts.TextureLayerColorRows(slot, -10 - (i - 1) * 108))
+        local pair = Parts.TextureLayerColorRows(slot, -10 - (i - 1) * 108)
+        for _, row in ipairs(pair) do layers[#layers + 1] = row end
     end
+    Parts.SwatchSection(ctx, b, "colors_texture_layer", "Texture Layer Colors", 340, layers, Fill)
 end
-function Build.Gameplay(ctx, b)
-    local gameplay = ColorsSection(b, "colors_gameplay", "Combat Feedback", 310, false)
-    local colors = SchemaRows(ctx, gameplay, {
-        { "color", "combatTimerColor", { 1, 1, 1 }, { "Combat timer text color" }, position = { 12, -10 },
-            path = "table.combatTimerColor", source = Gameplay, apply = ApplyGameplayColors },
-        { "color", "combatStateEnterColor", { 1, 1, 1 }, { "Combat Enter text color" }, position = { 12, -46 },
-            path = "gameplay.combat_enter_color", source = Gameplay,
-            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
-            companionWrites = { "gameplay.combatStateLeaveColor" },
-            set = function(r, g, c)
-                local gp = Gameplay()
-                SetTableRGB(gp, "combatStateEnterColor", r, g, c)
-                if gp.combatStateColorSync then SetTableRGB(gp, "combatStateLeaveColor", r, g, c) end
-                ApplyGameplayColors()
-            end },
-        { "color", "combatStateLeaveColor", { 0.7, 0.7, 0.7 }, { "Combat Leave text color" }, position = { 12, -82 },
-            path = "table.combatStateLeaveColor", source = Gameplay, apply = ApplyGameplayColors },
-        { "color", "crosshairInRangeColor", { 0, 1, 0 }, { "Crosshair in-range color" }, position = { 12, -142 },
-            path = "table.crosshairInRangeColor", source = Gameplay, apply = ApplyGameplayColors },
-        { "color", "crosshairOutRangeColor", { 1, 0, 0 }, { "Crosshair out-of-range color" }, position = { 12, -178 },
-            path = "table.crosshairOutRangeColor", source = Gameplay, apply = ApplyGameplayColors },
-    })
+local function FillGameplay(ctx, gameplay, rows)
+    local colors = SchemaRows(ctx, gameplay, rows)
     SchemaRows(ctx, gameplay, {
         { "flowToggle", "combatStateColorSync", false, { "Sync" }, { 360, -82 },
             path = "gameplay.combat_state_color_sync", source = Gameplay, apply = function()
@@ -596,6 +595,31 @@ function Build.Gameplay(ctx, b)
     M.BindGateGroup(ctx, nil, {
         { controls = colors.combatStateLeaveColor, on = function() return not (Gameplay().combatStateColorSync == true) end },
     })
+end
+function Build.Gameplay(ctx, b)
+    local rows = {
+        { "color", "combatTimerColor", { 1, 1, 1 }, { "Combat timer text color" }, position = { 12, -10 },
+            path = "table.combatTimerColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "combatStateEnterColor", { 1, 1, 1 }, { "Combat Enter text color" }, position = { 12, -46 },
+            path = "gameplay.combat_enter_color", source = Gameplay,
+            customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
+            companionWrites = { "gameplay.combatStateLeaveColor" },
+            set = function(r, g, c)
+                local gp = Gameplay()
+                SetTableRGB(gp, "combatStateEnterColor", r, g, c)
+                if gp.combatStateColorSync then SetTableRGB(gp, "combatStateLeaveColor", r, g, c) end
+                ApplyGameplayColors()
+            end },
+        { "color", "combatStateLeaveColor", { 0.7, 0.7, 0.7 }, { "Combat Leave text color" }, position = { 12, -82 },
+            path = "table.combatStateLeaveColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "crosshairInRangeColor", { 0, 1, 0 }, { "Crosshair in-range color" }, position = { 12, -142 },
+            path = "table.crosshairInRangeColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "crosshairOutRangeColor", { 1, 0, 0 }, { "Crosshair out-of-range color" }, position = { 12, -178 },
+            path = "table.crosshairOutRangeColor", source = Gameplay, apply = ApplyGameplayColors },
+    }
+    Parts.SwatchSection(ctx, b, "colors_gameplay", "Combat Feedback", 310, rows, function(body, specs)
+        FillGameplay(ctx, body, specs)
+    end)
 end
 
 -- The painter paints through the real bound controls of the sections below

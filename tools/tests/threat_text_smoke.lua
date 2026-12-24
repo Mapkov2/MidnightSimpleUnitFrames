@@ -1335,7 +1335,7 @@ do
     end
     for _, contract in ipairs({
         'indicators[#indicators + 1] = { value = "threatIndicator", text = "Threat %" }',
-        'b:CollapsibleSection("colors_status_text", "Status Text Colors", M._threatCurveColor and 550 or 410, false)',
+        'Parts.SwatchSection(ctx, b, "colors_status_text", "Status Text Colors", M._threatCurveColor and 550 or 410, specs,',
         'LabelAt(statusText, "Threat % Colors", 12, -410,',
         'Palette(M._threatCurveColor, -460, function() M._ApplyThreatCurveColors() end)',
     }) do

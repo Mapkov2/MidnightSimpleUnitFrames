@@ -31,6 +31,24 @@ end
 assert(mw:Select("opt_colors") ~= false)
 Settle()
 local page = M.cache.opt_colors
+-- A closed section shows the live modified count before it owns any controls.
+local bars = page.sections.colors_bar_colors._msuf2CollapsibleEntry
+local classes = page.sections.colors_classes._msuf2CollapsibleEntry
+Check(not bars.open and not bars._msuf2DefaultColorControls, "closed bar swatches were built")
+Check(not classes.open and not classes._msuf2DefaultColorControls, "closed class swatches were built")
+local general = M.AdvancedPage.DB().general
+local previous = general.healPredictionColorR
+local function RefreshBadges()
+    for _, refresh in ipairs(page.refreshers) do refresh() end
+end
+general.healPredictionColorR = .35
+RefreshBadges()
+Check(bars._msuf2ModifiedBadgeCount == 1, "closed bar badge missed an override")
+M.Widgets.EnsureSectionContent(page.sections.colors_bar_colors)
+Check(bars._msuf2ModifiedBadgeCount == 1 and bars._msuf2DefaultColorControls, "building the controls counted an override twice")
+general.healPredictionColorR = previous
+RefreshBadges()
+Check(bars._msuf2ModifiedBadgeCount == 0, "bar badge survived a reset")
 for _, category in ipairs({ "unit", "group", "cast", "auras", "resources" }) do
     M.ColorsSetPainterCategory(category)
     Settle()
@@ -42,6 +60,25 @@ for _, category in ipairs({ "unit", "group", "cast", "auras", "resources" }) do
     Settle()
 end
 
+-- Slots appear when saved or recent colors first exist, and keep their brush and reset behavior.
+do
+    local db = M.EnsureDB()
+    local saved = db.menu2ColorPicker
+    local function Slot(i)
+        local record = M.RuntimeControlCatalog.Get(M.ControlMeta("opt_colors", "advanced", "preview.palette.slot." .. i).controlId)
+        return record and record.widget
+    end
+    Check(not Slot(1), "an empty palette allocated a button")
+    db.menu2ColorPicker = { saved = { "123456" }, recent = { "123456", "ff8800" } }
+    RefreshBadges()
+    local first = assert(Slot(1), "no slot for a newly saved color")
+    Check(first:IsShown() and Slot(2)._msuf2Hex == "ff8800" and not Slot(3), "palette order or duplicate removal changed")
+    first:GetScript("OnClick")(first, "LeftButton")
+    Check(M.colorsBrushHex == "123456", "a new palette slot did not arm its brush")
+    db.menu2ColorPicker = saved
+    RefreshBadges()
+    Check(not first:IsShown() and not M.colorsBrushHex, "emptying the palette left a button or brush")
+end
 local swatches, checked = {}, 0
 for id, section in pairs(page.sections) do
     local entry = section._msuf2CollapsibleEntry
