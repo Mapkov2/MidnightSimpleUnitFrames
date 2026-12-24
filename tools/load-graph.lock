@@ -396,7 +396,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mainline MidnightSimpleUnitFrames_Options (297 files)
+@ Mainline MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -526,6 +526,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Chrome.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Lifecycle.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupModuleData.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupPreview.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FirstLoad.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dashboard.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Changelog.lua
@@ -673,6 +675,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Sea
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Transfer.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_WorkbenchRouting.lua
@@ -1106,7 +1109,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Forever MidnightSimpleUnitFrames_Options (297 files)
+@ Forever MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -1236,6 +1239,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Chrome.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Lifecycle.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupModuleData.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupPreview.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FirstLoad.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dashboard.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Changelog.lua
@@ -1383,6 +1388,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Sea
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Transfer.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_WorkbenchRouting.lua
@@ -1757,7 +1763,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Vanilla MidnightSimpleUnitFrames_Options (296 files)
+@ Vanilla MidnightSimpleUnitFrames_Options (299 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -1886,6 +1892,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Chrome.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Lifecycle.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupModuleData.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupPreview.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FirstLoad.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dashboard.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Changelog.lua
@@ -2033,6 +2041,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Sea
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Transfer.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_WorkbenchRouting.lua
@@ -2405,7 +2414,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mists MidnightSimpleUnitFrames_Options (296 files)
+@ Mists MidnightSimpleUnitFrames_Options (299 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -2534,6 +2543,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Chrome.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Lifecycle.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupModuleData.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupPreview.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FirstLoad.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dashboard.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Changelog.lua
@@ -2681,6 +2692,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Sea
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Transfer.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_WorkbenchRouting.lua
@@ -3055,7 +3067,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ TBC MidnightSimpleUnitFrames_Options (296 files)
+@ TBC MidnightSimpleUnitFrames_Options (299 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -3184,6 +3196,8 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Chrome.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Window_Lifecycle.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_API.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupModuleData.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupPreview.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_FirstLoad.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Dashboard.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Changelog.lua
@@ -3331,6 +3345,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_Profiles_Sea
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Cleanup.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Transfer.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Workbench.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_WorkbenchRouting.lua

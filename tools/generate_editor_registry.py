@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import runpy
 
-from editor_catalog import CASTBAR_PARTS, castbar_part, render_catalog
+from editor_catalog import CASTBAR_PARTS, castbar_part, refresh_factory_defaults, render_catalog
 from menu_schema_coverage import INDEXES, index_data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -146,10 +146,22 @@ def render_routes(parts):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--keymap", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--keymap", type=Path)
+    source.add_argument("--factory-only", action="store_true", help="Refresh reset values of the shipped 8.0 catalog")
     parser.add_argument("--reference", type=Path, help="Checkout of the native menu used to audit the keymap")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    if args.factory_only:
+        dst = ROOT / CATALOG_OUTPUT
+        current = dst.read_text(encoding="utf-8")
+        text = "\n".join(refresh_factory_defaults(current, order_tabs, lua)) + "\n"
+        if args.check:
+            assert text == current, f"stale {CATALOG_OUTPUT}"
+        else:
+            dst.write_text(text, encoding="utf-8", newline="\n")
+        print(f"PASS {CATALOG_OUTPUT}")
+        return
     snapshot = args.keymap.resolve().parent
     workflow = snapshot if (snapshot / "registry/check_keymap.py").is_file() else snapshot.parent
     if args.keymap.resolve() != snapshot / "keymap.tsv":

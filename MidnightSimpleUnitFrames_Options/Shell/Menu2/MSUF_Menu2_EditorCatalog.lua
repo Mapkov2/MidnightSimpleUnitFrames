@@ -43,7 +43,6 @@ castbar
 menu2.gf_layout.group.field.
 barsHighlightTab
 bars_highlight
-portrait
 timer_bars
 height
 texture_layer
@@ -51,20 +50,21 @@ unitTextureLayer
 segment
 modes
 positive
+portrait
 Anchor
 status_icons
 party
 scaling
 fonts_text_style
 heal
-general
 custom4_style
 bars_outline
+general
 negative
-power
 gf_~.auras.renderer
 raid
 Debuffs
+power
 width
 Buffs
 arena.hlOverride
@@ -85,33 +85,31 @@ unitStatus
 Height
 unit
 gf_indicators
-advanced
 Texture
+battle
 ]==]
 local dictLongBlobs = {
     ["!"] = [==[
-battle
 countdown
 fonts_name_power_colors
 breath
 fatigue
 feign
 Whole frame
-Power
+Name and texts
 Vertical offset
 Bar height (0 = full)
-Name and texts
+Power
+Health
 basic
 resources
 Width
 dragrow
-Portrait
 Down
-Enable
 Left
 Right
 Borders and highlights
-Health
+Enable
 Health gradient
 Power gradient
 castbar_gcd
@@ -122,18 +120,19 @@ cast
 general.castbarTimers.breath.
 general.castbarTimers.fatigue.
 general.castbarTimers.feign.
+Portrait
 bars_slanted
 colors_bar_colors
 arena.fontOverride
 colors_auras
+Castbar
 Outline style
 Text size
+auras3_styling
 castbar_interrupt_ready
 colors_castbar
-auras3_styling
-castbar_focus_kick
 Auras
-Castbar
+castbar_focus_kick
 Texture layer
 aura_style_appearance_debuff_icon_style
 Background opacity
@@ -175,9 +174,9 @@ NPC / Boss Name Color
 Name format
 No Ellipsis (truncate without ..)
 Over-absorb overlay
+Player Name Color
 ]==],
     ["#"] = [==[
-Player Name Color
 Power gloss
 Power gloss strength
 Power strength
@@ -194,6 +193,7 @@ Show positive absorbs
 Text opacity
 Text shadow
 Truncation style
+castbar_behavior
 menu2.opt.bars.global.absorb.heal.prediction.all.healers
 menu2.opt.bars.global.absorb.heal.prediction.anchor
 menu2.opt.bars.global.absorb.heal.prediction.enabled
@@ -273,7 +273,6 @@ schema:opt_bars:menu2.opt.bars.global.gradient.power.direction.left
 schema:opt_bars:menu2.opt.bars.global.gradient.power.direction.right
 X offset
 Y offset
-castbar_behavior
 castbar_textures
 menu2.opt.fonts.global.colors.player.name
 menu2.opt.fonts.global.text.style.outline
@@ -295,7 +294,6 @@ menu2.auras3_styling.auras.style.appearance.icon-style.
 menu2.opt.colors.advanced.api.set.
 Border Thickness
 colors_texture_layer
-menu2.opt.castbar.global.behavior.castbar.
 menu2.opt.castbar.global.timers.battle.time.
 menu2.opt.castbar.global.timers.breath.time.
 menu2.opt.castbar.global.timers.countdown.time.
@@ -303,6 +301,7 @@ menu2.opt.castbar.global.timers.fatigue.time.
 menu2.opt.castbar.global.timers.feign.time.
 Hide Blizzard timer bar
 Low timer warning
+Shake & Fill Direction
 Timer background texture
 Timer bar texture
 Timer label X offset
@@ -317,12 +316,14 @@ Timer time size
 Timer time text font
 Use own timer bar size
 Warning threshold (%)
+menu2.opt.castbar.global.behavior.castbar.
 menu2.opt.castbar.global.interrupt.ready.kick.ready.show.
 Background texture
 Follow Blizzard's Essential Cooldowns
 Interrupt Ready
 Interrupt and latency
 Status indicator style
+auraStyleContainer
 auras3.shared.appearanceIconShapes.
 colors_bar_gradients
 colors_font
@@ -341,18 +342,18 @@ menu2.opt.castbar.global.timers.feign.label.
 menu2.opt.colors.advanced.auras.cooldown.
 menu2.opt.colors.advanced.bar.
 menu2.opt.colors.advanced.bar.gradient.
+sSolid
 uf_arena
 Border Alpha (%)
 Defensive Buffs
 Editing:
 Icon Border
 Icon Shadow
-Name Shortening
-Shadow Alpha (%)
 ]==],
     ["&"] = [==[
+Name Shortening
+Shadow Alpha (%)
 Shadow Size
-Shake & Fill Direction
 ^auras3%.shared%.appearanceIconStyles%.[%a]+%.styleBorderColor$
 ^auras3%.shared%.appearanceIconStyles%.[%a]+%.styleBorderEnabled$
 ^auras3%.shared%.appearanceIconStyles%.[%a]+%.styleBorderStyle$
@@ -361,8 +362,6 @@ Shake & Fill Direction
 ^auras3%.shared%.appearanceIconStyles%.[%a]+%.styleShadowEnabled$
 ^auras3%.shared%.appearanceIconStyles%.[%a]+%.styleShadowSize$
 ^general%.
-auraStyleContainer
-auras3.shared.
 castbar_empowered
 castbar_filters
 castbar_name_shortening
@@ -378,6 +377,7 @@ menu2.opt.colors.advanced.portrait.
 sRECTANGLE
 Bar textures (SharedMedia)
 Class resources
+Fade castbars in and out
 Focus interrupt tracker
 GCD bar: show spell name + icon
 GCD bar: show time text
@@ -398,6 +398,7 @@ Separate GCD horizontal position
 Separate GCD opacity (percent)
 Separate GCD vertical position
 Show GCD bar for instant casts
+Show Weapon Enchants on Player
 Show castbar with Focus Kick icon
 Show on Arena castbars
 Show on Boss castbars
@@ -408,12 +409,16 @@ Unit frames
 Use opposite fill direction for target
 aura_style_appearance_buff_animation
 aura_style_appearance_buff_appearance_shape
+aura_style_appearance_buff_native_flow
 aura_style_appearance_debuff_appearance_shape
 aura_style_appearance_debuff_blizzard_aura_frames
+auras3.shared.
 auras3.shared.animateNewIcons
+auras3.shared.showWeaponEnchants
 colors_highlight
 general.aurasCooldownTextSafeColor
 general.barOutlineColorA
+general.castbarFadeEnabled
 general.castbarOpositeDirectionTarget
 general.colorHealthTextByHealth
 general.colorPowerTextByType
@@ -431,13 +436,13 @@ general.gcdBarHeight
 general.gcdBarIdle
 general.gcdBarOpacity
 general.gcdBarWidth
+]==],
+    ["("] = [==[
 general.gcdBarX
 general.gcdBarY
 general.gradientStrength
 general.hpPowerTextSelectedKey
 general.kickReadyShowArena
-]==],
-    ["("] = [==[
 general.kickReadyShowBoss
 general.kickReadyShowFocus
 general.kickReadyShowTarget
@@ -446,12 +451,15 @@ general.showGCDBarSpell
 general.showGCDBarTime
 menu2.auras3_buffs.auras.style.appearance.blizzard-aura-frames.
 menu2.auras3_buffs.auras.style.appearance.buff.animate-new-icons|menu2.auras3_debuffs.auras.style.appearance.debuff.animate-new-icons|menu2.auras3_styling.auras.style.appearance.debuff.animate-new-icons|menu2.auras3_styling.auras.style.appearance.playerdefensives.animate-new-icons|menu2.auras3_styling.auras.style.appearance.targetdots.animate-new-icons|menu2.
+menu2.auras3_buffs.auras.style.appearance.native-flow.weapon-enchants
 menu2.auras3_styling.auras.style.appearance.blizzard-aura-frames.
 menu2.auras3_styling.auras.style.appearance.buff.animate-new-icons
+menu2.auras3_styling.auras.style.appearance.native-flow.weapon-enchants
 menu2.opt.bars.global.scope.
 menu2.opt.bars.global.textures.background
 menu2.opt.bars.global.textures.foreground
 menu2.opt.bars.global.textures.power.
+menu2.opt.castbar.global.behavior.castbar.fade.enabled
 menu2.opt.castbar.global.behavior.castbar.interrupt.
 menu2.opt.castbar.global.behavior.castbar.oposite.direction.
 menu2.opt.castbar.global.empowered.empower.stage.
@@ -498,6 +506,7 @@ menu2.uf_focus.unit.anchoring.cooldown_manager|menu2.uf_focustarget.unit.anchori
 menu2.uf_focus.unit.status.midnight_style|menu2.uf_focustarget.unit.status.midnight_style|menu2.uf_pet.unit.status.midnight_style|menu2.uf_pettarget.unit.status.midnight_style|menu2.uf_player.unit.status.midnight_style|menu2.uf_target.unit.status.midnight_style|menu2.uf_targettarget.unit.status.midnight_style
 menu2.uf_pet.unit.
 menu2.uf_pettarget.unit.
+advanced
 Layer (0-30)
 mythicraid
 class
@@ -506,14 +515,16 @@ auras3.customContainers.perUnit.~.items.1.placed.
 auras3.customContainers.perUnit.~.items.2.placed.
 auras3.customContainers.perUnit.~.items.3.placed.
 groupSizingTab
-~.nameFormat
 Size
+menu2.uf_~.unit.portrait.
+~.nameFormat
 gf_~.auras.debuff.
 icon
 gf_~.auras.buff.
 gf_~.auras.externals.
 menu2.gf_layout.group.portrait.
-transparency
+]==],
+    [")"] = [==[
 debuff_filters
 spell
 buff_filters
@@ -522,23 +533,18 @@ custom1_style
 custom2_style
 custom3_style
 friendly_bosses
-power_bar
-]==],
-    [")"] = [==[
 buff_bars
 sorting
 gf_~
 profile
-unitPortraitTab
-border
-combat
 debuff_bars
-placement
+power_bar
 Icon Zoom (%)
-Position
 healer_mana
-unitAlphaTab
+Position
 Text Size
+placement
+transparency
 menu2.gf_auras.auras.group-style.lane.debuff.
 menu2.gf_auras.auras.group-style.lane.externals.
 party_buff_style
@@ -552,8 +558,8 @@ menu2.uf_~.unit.status.selected.enabled
 menu2.uf_~.unit.status.selected.size
 Decimals below sec
 buff_coverage
-geometry
 party_externals_style
+combat
 custom4_setup
 gf_bars
 gf_~.spellIndicators.style.
@@ -575,12 +581,13 @@ who_appears
 Horizontal position
 Lane Padding
 Vertical position
+border
 boss.fontOverride
 classPowerStyleTab
 focus.fontOverride
 focustarget.fontOverride
+geometry
 layout_advanced
-name
 party_buff_filters
 pet.fontOverride
 pettarget.fontOverride
@@ -589,6 +596,8 @@ target.fontOverride
 targettarget.fontOverride
 textinput
 time
+unitAlphaTab
+unitPortraitTab
 Fill Mode
 Group size scale (%)
 Show Cooldown Swipe
@@ -601,22 +610,21 @@ Swipe Direction
 aura_style_custom_4_cooldown
 auras3.perUnit.~.layoutShared.
 auras3.perUnit.~1.layoutShared.
+]==],
+    ["*"] = [==[
 custom4_layout
+name
 player.fontOverride
 Sort By
 auras3.customContainers.perUnit.~.items.1.filters.
 auras3.customContainers.perUnit.~.items.2.filters.
 auras3.customContainers.perUnit.~.items.3.filters.
 classpower_detached_power_text
-dragon
 load_conditions
-]==],
-    ["*"] = [==[
 menu2.uf_~.unit.load_condition.
 party_debuff_filters
 Growth
 Show Timer on Icon
-frame_basics
 gf_~.classOrder
 party_buff_bars
 party_targets
@@ -626,9 +634,11 @@ party_targets
 aura_style_custom_4_full_frame
 classpower_behavior
 classpower_player_hp_text
+frame_basics
 indicators
 menu2.classpower.advanced.behavior.
 menu2.gf_auras.auras.group-workspace.lane.buff.filters.native.
+menu2.uf_~.unit.power.
 party_debuff_bars
 Cast target text
 Castbar icon
@@ -667,7 +677,6 @@ menu2.classpower.advanced.~.hp.layout.
 menu2.gf_auras.auras.group-workspace.lane.debuff.bars.
 menu2.gf_auras.auras.group-workspace.lane.debuff.filters.native.
 menu2.uf_~.unit.dispel.symbol.
-menu2.uf_~.unit.portrait.
 party_buff_layout
 party_externals_layout
 unit_dispel_symbol
@@ -688,17 +697,14 @@ custom3_setup
 dispelSymbol
 menu2.classpower.advanced.layout.
 menu2.classpower.advanced.~.hp.text.
+]==],
+    ["+"] = [==[
 menu2.gf_auras.auras.group-workspace.lane.buff.layout.
 menu2.gf_auras.auras.group-workspace.lane.debuff.layout.
 menu2.gf_auras.group.spell.placed.
 menu2.opt.colors.advanced.class.power.resource.slots.slot.
-menu2.uf_~.unit.power.
 party_debuff_layout
 ~.fontKey
-Background
-Border thickness
-]==],
-    ["+"] = [==[
 Cooldown X
 Cooldown Y
 Delimiter
@@ -778,21 +784,21 @@ classpower_display
 ~.powerGradientDirUp
 ~.powerGradientStrength
 ~.purgeOutlineMode
+]==],
+    [","] = [==[
 ~.shortenNames
 ~.slantedBarDirection
 ~.tempMaxHealthBackgroundOpacity
 ~.tempMaxHealthColor
 ~.tempMaxHealthEnabled
 ~.tempMaxHealthOpacity
-]==],
-    [","] = [==[
 ~.tempMaxHealthTexture
 ~.textBackdrop
 1_rules
 2_rules
 3_rules
-Foreground
-Smooth fill
+Background
+Border thickness
 Spacing
 Spells
 Width mode
@@ -813,6 +819,7 @@ classpower_alt_mana_text
 custom1_layout
 custom2_layout
 custom3_layout
+dragon
 inline_text
 menu2.classpower.advanced.alternative.mana.text.
 menu2.gf_auras.auras.group-workspace.lane.externals.layout.
@@ -821,12 +828,11 @@ menu2.gf_~.group.placement.
 menu2.uf_~.unit.~_target_highlight.
 ~.bossTargetHighlightEnabled
 Enable filters
-Fade in (seconds)
-Fade out (seconds)
 Fill Direction
 Important
 Raid combat
 Show cast spell icon in portrait
+Smooth fill
 Spell indicators
 Visible
 ^gf%_[^.]+%.spellIndicators%.specs%.[^.]+%.[^.]+%.
@@ -841,7 +847,6 @@ menu2.classpower.advanced.druid.forms.arrangement.
 menu2.opt.colors.advanced.group.frame.color.
 menu2.uf_~.unit.basics.
 name_bar
-range_fade
 tier10
 tier20
 tier25
@@ -861,18 +866,17 @@ Fill Color Mode
 Growth Direction
 Member frame
 Non-Player Auras
-Only show on mouseover
 Outline Color
 Outline Color Mode
 Outline Thickness
 Show as Bars
 Texture 1
+]==],
+    ["-"] = [==[
 Texture 2
 Texture 3
 Use MSUF
 aura_style_arena_buff_cooldown
-]==],
-    ["-"] = [==[
 aura_style_arena_buff_duration_bar
 aura_style_arena_buff_full_frame
 aura_style_arena_debuff_cooldown
@@ -954,12 +958,12 @@ menu2.uf_~.auras.style.lane.buff.full-frame.thickness
 menu2.uf_~.auras.style.lane.buff.full-frame.type
 menu2.uf_~.auras.style.lane.buff.iconzoom
 menu2.uf_~.auras.style.lane.buff.showcooldownswipe
+]==],
+    ["."] = [==[
 menu2.uf_~.auras.style.lane.buff.showcooldowntext
 menu2.uf_~.auras.style.lane.buff.showstackcount
 menu2.uf_~.auras.style.lane.buff.showtooltip
 menu2.uf_~.auras.style.lane.buff.stack-anchor
-]==],
-    ["."] = [==[
 menu2.uf_~.auras.style.lane.buff.stacktextoffsetx
 menu2.uf_~.auras.style.lane.buff.stacktextoffsety
 menu2.uf_~.auras.style.lane.buff.stacktextsize
@@ -994,8 +998,8 @@ menu2.uf_~.auras.style.lane.debuff.stylepadding
 menu2.uf_~.unit.castbar.
 menu2.uf_~.unit.trinket.
 pvp_trinket
+statusThreat
 ~.portraitCastSpellIcon
-~.portraitMode
 Add custom buff
 Bar display
 Bar fill
@@ -1010,6 +1014,7 @@ Cooldown text
 Crowd control
 Duration bar
 External defensive
+Foreground
 Format
 Hide % sign
 Hide out of combat
@@ -1021,6 +1026,7 @@ Open Priority Frames for Move pinned player down
 Open Priority Frames for Move pinned player up
 Open Priority Frames for Remove pinned player
 Reset
+Short numbers
 Show HoTs
 Stack anchor
 Stack count
@@ -1039,14 +1045,14 @@ aura_style_arena_debuff_stack
 aura_style_boss_buff_stack
 aura_style_boss_debuff_stack
 aura_style_custom_1_duration_bar
+]==],
+    ["/"] = [==[
 aura_style_custom_1_frame_basics
 aura_style_custom_1_stack
 aura_style_custom_2_duration_bar
 aura_style_custom_2_frame_basics
 aura_style_custom_2_stack
 aura_style_custom_3_duration_bar
-]==],
-    ["/"] = [==[
 aura_style_custom_3_frame_basics
 aura_style_custom_3_stack
 aura_style_focus_buff_stack
@@ -1126,14 +1132,12 @@ menu2.uf_~.unit.castbar.feature.msuf2_castbar_icon
 menu2.uf_~.unit.castbar.feature.msuf2_castbar_text
 menu2.uf_~.unit.castbar.feature.msuf2_castbar_time
 menu2.uf_~.unit.castbar.portrait_cast_icon
+]==],
+    ["0"] = [==[
 menu2.uf_~.unit.castbar.use_msuf
 menu2.uf_~.unit.dispel.overlay.
 range
-statusThreat
 unit_dispel_overlay
-~.enabled
-]==],
-    ["0"] = [==[
 Add buff
 Alignment
 Also include nameplate-only
@@ -1142,6 +1146,8 @@ Cooldown Anchor
 Cooldown Font
 Effect Layer (0-30)
 Enable Castbar
+Fade in (seconds)
+Fade out (seconds)
 Frame height for this raid size (0 = base)
 Frame width for this raid size (0 = base)
 Growth direction
@@ -1149,8 +1155,6 @@ Hide when empty
 Hide when full
 Hunter
 Icon Scale (%)
-Keep Absorbs + Prediction Visible
-Keep text + portrait visible
 Manual scale (%)
 Manual text width
 Manual width
@@ -1160,21 +1164,19 @@ Pet limit
 Placement
 Priest
 Raid In Combat
-Reverse order
 Scale Mode
 Scale auras with frame dimensions
 Scale indicators with frame dimensions
 Scale tracked buffs with frame dimensions
 Selected slot size
 Shaman
-Short numbers
-Show Power Text
 Show names on a strip above the health bar
 Sort roles across entire raid
 Stack Anchor
 Stack Font
 Text X
 Text Y
+Text on detached bar
 Use class priority
 Use custom settings for this scope
 Warlock
@@ -1217,10 +1219,10 @@ auras3.perUnit.~.layoutShared.buffFrameEffectType
 auras3.perUnit.~.layoutShared.buffShowCooldownSwipe
 auras3.perUnit.~.layoutShared.buffShowCooldownText
 auras3.perUnit.~.layoutShared.buffShowStackCount
-auras3.perUnit.~.layoutShared.buffShowTooltip
-auras3.perUnit.~.layoutShared.buffStackCountAnchor
 ]==],
     ["1"] = [==[
+auras3.perUnit.~.layoutShared.buffShowTooltip
+auras3.perUnit.~.layoutShared.buffStackCountAnchor
 auras3.perUnit.~.layoutShared.debuffCooldownDecimalSeconds
 auras3.perUnit.~.layoutShared.debuffCooldownSwipeReverse
 auras3.perUnit.~.layoutShared.debuffCooldownTextAnchor
@@ -1304,10 +1306,10 @@ menu2.gf_layout.group.field.autoscaletrackedonresize
 menu2.gf_layout.group.field.framescalemanual
 menu2.gf_layout.group.field.framescalemode
 menu2.gf_layout.group.field.friendlybosscolumns
-menu2.gf_layout.group.field.friendlybossenabled
-menu2.gf_layout.group.field.friendlybossheight
 ]==],
     ["2"] = [==[
+menu2.gf_layout.group.field.friendlybossenabled
+menu2.gf_layout.group.field.friendlybossheight
 menu2.gf_layout.group.field.friendlybosstextsize
 menu2.gf_layout.group.field.friendlybosswidth
 menu2.gf_layout.group.field.friendlybossx
@@ -1364,30 +1366,28 @@ menu2.uf_~.unit.castbar.spell_text_manual_width
 menu2.uf_~.unit.castbar.spell_text_width_mode
 menu2.uf_~.unit.castbar.width_mode
 menu2.uf_~.unit.inline_text.
+menu2.uf_~.unit.range_fade.
 menu2.uf_~.unit.text.hp.slot.
-menu2.uf_~.unit.transparency.hpbaralpha
+menu2.uf_~.unit.text.name.size
 opacity
+range_fade
 statusPetXP
 statusPvp
 target
 uf_target
-~.hpBarAlpha
-~.showPowerBar
+unitStatusIndicator
+~.detachedPowerBarTextOnBar
+~.enabled
+~.nameFontSize
+~.portraitMode
 ~.stateIconsTestMode
 Add custom group spell indicator
 Additive glow
-Affects
 Any removable type
-Attach to frame point
 Aura type
 Bind item
-Border art
-Border direction
 Change opacity below threshold
-Chunked power loss
-Class portrait style
 Click the icon to cast the spell
-Clickable portrait
 Clip to rounded frame
 Collapse empty preserved raid groups
 Color above threshold
@@ -1405,13 +1405,10 @@ Detached height
 Detached layer
 Detached width
 Edge softness
-Embed into health
 Enable Texture Layer
 Enchant duration (minutes)
 Exclude hidden groups from group size
-Fade frame out of combat
 Fade in when shown
-Fill border into frame gap
 Follow frame transparency
 Glow missing icons
 Gradient
@@ -1419,37 +1416,33 @@ Grey out placeholders
 HP threshold
 Height (0 = auto)
 Highlights
+Keep Absorbs + Prediction Visible
 Keep showing during combat
+Keep text + portrait visible
 Layer offset
 Max portrait icons
 Mirror horizontally
 Mirror vertically
 Nameplate-only
 Non-player auras
+Only show on mouseover
 Only show what I can apply myself
 Opacity below threshold
-Out of Combat Opacity
-Out of range
 Overlay alignment
 Placeholder opacity
 Placeholder tint
-Portrait anchor point
-Portrait background
-Portrait edge softness
 Portrait opacity
-Portrait zoom
 Removable by group
+Reverse order
 Show HP Text
 Show Name
+Show Power Text
 Show buff coverage icons
 Show by health
 Show cooldown text on portrait
-Show power bar
 Size mode
-Size override
 Source color
 Specific icon override
-Text on detached bar
 Texture (SharedMedia)
 Texture region
 Track the Main Hand enchant
@@ -1459,8 +1452,6 @@ Use blessing priorities
 Use portrait position while portrait is off
 Use raid size overrides
 Visual style for this indicator
-Zoom center X
-Zoom center Y
 ^gf%_[^.]+%.
 auras3.customContainers.perUnit.~.items.4.enabled
 auras3.customContainers.perUnit.~.items.4.portraitCooldownText
@@ -1480,8 +1471,6 @@ dstripe
 gf_~.buffCoverageBlessingDPS1
 gf_~.buffCoverageBlessingDPS2
 gf_~.buffCoverageBlessingDPS3
-]==],
-    ["4"] = [==[
 gf_~.buffCoverageBlessingDRUID
 gf_~.buffCoverageBlessingHUNTER
 gf_~.buffCoverageBlessingHealer1
@@ -1491,6 +1480,8 @@ gf_~.buffCoverageBlessingMAGE
 gf_~.buffCoverageBlessingPALADIN
 gf_~.buffCoverageBlessingPRIEST
 gf_~.buffCoverageBlessingPriorities
+]==],
+    ["4"] = [==[
 gf_~.buffCoverageBlessingROGUE
 gf_~.buffCoverageBlessingSHAMAN
 gf_~.buffCoverageBlessingTank1
@@ -1567,8 +1558,6 @@ menu2.opt.colors.advanced.group.frame.health.
 menu2.uf_~.auras.custom-container.custom1.
 menu2.uf_~.auras.custom-container.custom1.ordering.
 menu2.uf_~.auras.custom-container.custom2.
-]==],
-    ["5"] = [==[
 menu2.uf_~.auras.custom-container.custom2.ordering.
 menu2.uf_~.auras.custom-container.custom3.
 menu2.uf_~.auras.custom-container.custom3.ordering.
@@ -1578,6 +1567,8 @@ menu2.uf_~.auras.custom-container.filters.crowdcontrol
 menu2.uf_~.auras.custom-container.filters.dispellableany
 menu2.uf_~.auras.custom-container.filters.enabled
 menu2.uf_~.auras.custom-container.filters.externaldefensive
+]==],
+    ["5"] = [==[
 menu2.uf_~.auras.custom-container.filters.includedispellable
 menu2.uf_~.auras.custom-container.filters.includenameplateonly
 menu2.uf_~.auras.custom-container.filters.notcancelable
@@ -1599,23 +1590,15 @@ menu2.uf_~.auras.custom-container.setup.enabled
 menu2.uf_~.auras.custom-container.setup.name
 menu2.uf_~.auras.unit-workspace.lane.debuff.filters.non-player
 menu2.uf_~.unit.anchoring.custom.
-menu2.uf_~.unit.basics.enabled
 menu2.uf_~.unit.castbar.detail.
 menu2.uf_~.unit.castbar.detail.msuf2_castbar_target_name_align
 menu2.uf_~.unit.castbar.detail.msuf2_castbar_target_name_position
 menu2.uf_~.unit.castbar.detail.msuf2_castbar_target_name_size
-menu2.uf_~.unit.portrait.enabled
-menu2.uf_~.unit.portrait.portraitshape
-menu2.uf_~.unit.portrait.position
-menu2.uf_~.unit.power.show
-menu2.uf_~.unit.status.indicator.
+menu2.uf_~.unit.power.detachedpowerbartextonbar
 menu2.uf_~.unit.status.selected.customicon
 menu2.uf_~.unit.status.selected.iconstyle
 menu2.uf_~.unit.text.advanced.
-menu2.uf_~.unit.text.name.mouseover.fadein
-menu2.uf_~.unit.text.name.mouseover.fadeout
-menu2.uf_~.unit.text.power.separator
-menu2.uf_~.unit.text.power.show
+menu2.uf_~.unit.text.hp.separator
 menu2.uf_~.unit.text.power.slot.
 menu2.uf_~.unit.texture_layer.alpha
 menu2.uf_~.unit.texture_layer.anchor
@@ -1649,55 +1632,48 @@ menu2.uf_~.unit.texture_layer.mirrorv
 menu2.uf_~.unit.texture_layer.roundedclip
 menu2.uf_~.unit.texture_layer.texture
 menu2.uf_~.unit.texture_layer.width
-menu2.uf_~.unit.transparency.alpha_exclude_prediction_bars
-menu2.uf_~.unit.transparency.alpha_exclude_text_portrait
 menu2.uf_~.unit.transparency.hpbgalpha
-menu2.uf_~.unit.transparency.powerbaralpha
-menu2.uf_~.unit.transparency.powerbarbgalpha
-]==],
-    ["6"] = [==[
 mythicraid_buff_blacklist
+n0.84999999999999998
 party_buff_blacklist
 raid_buff_blacklist
 statusPetHappiness
 unitCastbarTab
-unitStatusIndicator
-~.alphaExcludePredictionBars
-~.alphaExcludeTextPortrait
 ~.anchorFrameName
 ~.assistIconCustomIcon
 ~.detachedPowerBarFrameLevelOffset
 ~.detachedPowerBarHeight
-~.detachedPowerBarTextOnBar
 ~.detachedPowerBarWidth
 ~.hpBgAlpha
-~.nameTextMouseoverFadeIn
-~.nameTextMouseoverFadeOut
-~.portraitShape
-~.powerBarAlpha
-~.powerBarBgAlpha
+~.hpTextSeparator
 ~.powerBarDetached
-~.powerSmoothFill
-~.powerTextSeparator
-~.showPowerText
+~.showPowerBar
+~.showThreatIndicator
 3D rotation
 Add enemy debuff
 Advanced reset selected status indicator
 Advanced status indicator layer
 Advanced status indicator test mode
+]==],
+    ["6"] = [==[
 Alt mana bar
-Always show dragon artwork
 Anchor Point
 Any dispel / steal type
 Any dispel type
 Applicable and Cast by Me
 Applicable by me
+Attach to frame point
 Auto-blacklist from Debuffs
 BG opacity
 Background Color
 Blizzard Raid Manager
+Border art
+Border direction
 Cast by Me
 Center slot
+Chunked power loss
+Class portrait style
+Clickable portrait
 Combo point colors
 Custom Anchor Frame
 Custom color
@@ -1709,13 +1685,9 @@ Dispellable / stealable by group
 Dispellable by Group
 Dispellable by group
 Dispellable by me
-Dragon horizontal shift
-Dragon level above portrait
-Dragon size
-Dragon vertical shift
-Elite and rare dragon
-Enable Range Fade
-Flip dragon left to right
+Embed into health
+Fade frame out of combat
+Fill border into frame gap
 Force Blizzard frame on
 Foreground texture
 Health loss
@@ -1725,24 +1697,28 @@ Hide left % sign
 Hide right % sign
 Inline color
 Inline separator
-Keep enemy dragons in instances
 Name layer
+Out of Combat Opacity
 Out of combat and no target
+Out of range
 Overlay detects
 Overlay style
+Portrait anchor point
+Portrait background
+Portrait edge softness
+Portrait zoom
 Power bar border
 Power height
 Power value
 Preserve raid groups
-Raid group style
 Reset selected
 Resource marks
 Right slot
 Show DoTs at portrait position
 Show Target of Target text inline
 Show on current health only
-]==],
-    ["7"] = [==[
+Show power bar
+Size override
 Stack spacing
 Status indicator anchor
 Status indicator layer
@@ -1754,6 +1730,8 @@ Symbol set
 Symbol size
 Symbol spacing
 Width override
+Zoom center X
+Zoom center Y
 ^bars%.classPowerFullColorEnabled%.[^.]+$
 ^general%.classPowerBgColorOverrides%.[^.]+$
 ^gf%_[^.]+%.ciCustom[^.]+$
@@ -1763,6 +1741,8 @@ arena_layout
 aura_style_custom_4_animation
 auras3.customContainers.perUnit.~.items.1
 auras3.customContainers.perUnit.~.items.1.placed.sortMethod
+]==],
+    ["7"] = [==[
 auras3.customContainers.perUnit.~.items.2
 auras3.customContainers.perUnit.~.items.2.placed.sortMethod
 auras3.customContainers.perUnit.~.items.3
@@ -1828,8 +1808,6 @@ auras3.perUnit.~1.layout.buffStackTextSize
 auras3.perUnit.~1.layout.buffStylePadding
 auras3.perUnit.~1.layout.debuffCooldownTextOffsetX
 auras3.perUnit.~1.layout.debuffCooldownTextOffsetY
-]==],
-    ["8"] = [==[
 auras3.perUnit.~1.layout.debuffCooldownTextSize
 auras3.perUnit.~1.layout.debuffDurationBarHeight
 auras3.perUnit.~1.layout.debuffIconZoom
@@ -1850,6 +1828,8 @@ auras3.perUnit.~1.layoutShared.buffFrameEffectType
 auras3.perUnit.~1.layoutShared.buffShowCooldownSwipe
 auras3.perUnit.~1.layoutShared.buffShowCooldownText
 auras3.perUnit.~1.layoutShared.buffShowStackCount
+]==],
+    ["8"] = [==[
 auras3.perUnit.~1.layoutShared.buffShowStealable
 auras3.perUnit.~1.layoutShared.buffShowTooltip
 auras3.perUnit.~1.layoutShared.buffStackCountAnchor
@@ -1915,8 +1895,6 @@ menu2.gf_auras.auras.group-style.lane.buff.showdurationbar
 menu2.gf_auras.auras.group-style.lane.debuff.showdurationbar
 menu2.gf_auras.auras.group-workspace.
 menu2.gf_auras.auras.group-workspace.lane.buff.
-]==],
-    ["9"] = [==[
 menu2.gf_auras.auras.group-workspace.lane.debuff.
 menu2.gf_auras.group.spell.multi_spec.
 menu2.gf_layout.group.color.
@@ -1937,6 +1915,8 @@ menu2.opt.colors.advanced.group.frame.background.
 menu2.opt.colors.advanced.group.frame.state.dead.offline.
 menu2.opt.fonts.global.scope.override.enabled
 menu2.uf_~.auras.custom-container.appearance.
+]==],
+    ["9"] = [==[
 menu2.uf_~.auras.custom-container.custom4.dots.
 menu2.uf_~.auras.custom-container.custom4.ordering.
 menu2.uf_~.auras.custom-container.custom4.ordering.sort-direction
@@ -2002,8 +1982,6 @@ menu2.uf_~.auras.unit-workspace.lane.debuff.blacklist.add-preset-set
 menu2.uf_~.auras.unit-workspace.lane.debuff.blacklist.add-preset-spell
 menu2.uf_~.auras.unit-workspace.lane.debuff.filters.
 menu2.uf_~.auras.unit-workspace.lane.debuff.filters.crowdcontrol
-]==],
-    [":"] = [==[
 menu2.uf_~.auras.unit-workspace.lane.debuff.filters.dispellableany
 menu2.uf_~.auras.unit-workspace.lane.debuff.filters.enabled
 menu2.uf_~.auras.unit-workspace.lane.debuff.filters.hide-permanent
@@ -2024,90 +2002,66 @@ menu2.uf_~.auras.unit-workspace.lane.debuff.layout.icon-size
 menu2.uf_~.auras.unit-workspace.lane.debuff.layout.layer
 menu2.uf_~.auras.unit-workspace.lane.debuff.layout.max-icons
 menu2.uf_~.auras.unit-workspace.lane.debuff.layout.per-row
+]==],
+    [":"] = [==[
 menu2.uf_~.auras.unit-workspace.lane.debuff.layout.show-as-bars
 menu2.uf_~.auras.unit-workspace.lane.debuff.layout.spacing
 menu2.uf_~.auras.unit-workspace.lane.debuff.layout.visible
 menu2.uf_~.unit.anchoring.
 menu2.uf_~.unit.basics.enable_now
+menu2.uf_~.unit.basics.enabled
 menu2.uf_~.unit.basics.force_blizzard_frame
+menu2.uf_~.unit.portrait.enabled
 menu2.uf_~.unit.portrait.portraitalpha
-menu2.uf_~.unit.portrait.portraitbgenabled
-menu2.uf_~.unit.portrait.portraitblizzardelite
-menu2.uf_~.unit.portrait.portraitborderart
-menu2.uf_~.unit.portrait.portraitborderdirection
-menu2.uf_~.unit.portrait.portraitborderstyle
-menu2.uf_~.unit.portrait.portraitborderthickness
-menu2.uf_~.unit.portrait.portraitclassstyle
-menu2.uf_~.unit.portrait.portraitclickable
-menu2.uf_~.unit.portrait.portraitdetachedpoint
-menu2.uf_~.unit.portrait.portraitdetachedto
-menu2.uf_~.unit.portrait.portraitdragonartwork
-menu2.uf_~.unit.portrait.portraitdragonflip
-menu2.uf_~.unit.portrait.portraitdragonininstances
-menu2.uf_~.unit.portrait.portraitdragonlevel
-menu2.uf_~.unit.portrait.portraitdragonscale
-menu2.uf_~.unit.portrait.portraitdragonx
-menu2.uf_~.unit.portrait.portraitdragony
-menu2.uf_~.unit.portrait.portraitedgesoftness
-menu2.uf_~.unit.portrait.portraitfillborder
 menu2.uf_~.unit.portrait.portraitleveloffset
 menu2.uf_~.unit.portrait.portraitoverlayalign
-menu2.uf_~.unit.portrait.portraitpanx
-menu2.uf_~.unit.portrait.portraitpany
 menu2.uf_~.unit.portrait.portraitplacement
-menu2.uf_~.unit.portrait.portraitrender
 menu2.uf_~.unit.portrait.portraitsizemode
-menu2.uf_~.unit.portrait.portraitsizeoverride
-menu2.uf_~.unit.portrait.portraitzoom
+menu2.uf_~.unit.portrait.position
 menu2.uf_~.unit.power.detached
 menu2.uf_~.unit.power.detachedpowerbarframeleveloffset
 menu2.uf_~.unit.power.detachedpowerbarheight
-menu2.uf_~.unit.power.detachedpowerbartextonbar
 menu2.uf_~.unit.power.detachedpowerbarwidth
-menu2.uf_~.unit.power.embedpowerbarintohealth
-menu2.uf_~.unit.power.powerchunkedfill
-menu2.uf_~.unit.power.powersmoothfill
+menu2.uf_~.unit.power.show
 menu2.uf_~.unit.preview.selection.
-menu2.uf_~.unit.range_fade.alpha
-menu2.uf_~.unit.range_fade.enabled
-menu2.uf_~.unit.range_fade.layer_mode
+menu2.uf_~.unit.status.
 menu2.uf_~.unit.status.advanced.reset
+menu2.uf_~.unit.status.indicator.
+menu2.uf_~.unit.status.indicator.threat
 menu2.uf_~.unit.status.level.
 menu2.uf_~.unit.status.placement.msuf2_status_adv_layer
 menu2.uf_~.unit.status.placement.msuf2_status_layer
 menu2.uf_~.unit.status.preview.msuf2_status_adv_test
 menu2.uf_~.unit.status.preview.msuf2_status_test
 menu2.uf_~.unit.status.pvp.
-menu2.uf_~.unit.status.raid_group.style
 menu2.uf_~.unit.status.selected.
 menu2.uf_~.unit.status.selected.anchor
 menu2.uf_~.unit.status.threat.
+menu2.uf_~.unit.text.hp.
 menu2.uf_~.unit.text.hp.decimals
-menu2.uf_~.unit.text.hp.mouseover
-menu2.uf_~.unit.text.hp.mouseover.fadein
-menu2.uf_~.unit.text.hp.mouseover.fadeout
-menu2.uf_~.unit.text.hp.reverse
-menu2.uf_~.unit.text.hp.separator
+menu2.uf_~.unit.text.hp.full_value_short
+menu2.uf_~.unit.text.hp.mouseover.
 menu2.uf_~.unit.text.hp.show
-]==],
-    [";"] = [==[
-menu2.uf_~.unit.text.name.mouseover
+menu2.uf_~.unit.text.name.
+menu2.uf_~.unit.text.name.mouseover.fadein
+menu2.uf_~.unit.text.name.mouseover.fadeout
 menu2.uf_~.unit.text.name.show
-menu2.uf_~.unit.text.name.size
-menu2.uf_~.unit.text.power.mouseover
-menu2.uf_~.unit.text.power.mouseover.fadein
-menu2.uf_~.unit.text.power.mouseover.fadeout
+menu2.uf_~.unit.text.power.
+menu2.uf_~.unit.text.power.mouseover.
+menu2.uf_~.unit.text.power.separator
+menu2.uf_~.unit.text.power.show
+menu2.uf_~.unit.transparency.
+menu2.uf_~.unit.transparency.alpha_exclude_prediction_bars
+menu2.uf_~.unit.transparency.alpha_exclude_text_portrait
 menu2.uf_~.unit.transparency.fade_in_on_show
-menu2.uf_~.unit.transparency.ooc_fade_alpha
-menu2.uf_~.unit.transparency.ooc_fade_enabled
+menu2.uf_~.unit.transparency.hpbaralpha
+menu2.uf_~.unit.transparency.powerbaralpha
+menu2.uf_~.unit.transparency.powerbarbgalpha
 menu2.uf_~.unit.~_frames.
 menu2.uf_~.unit.~_layout.mode
 menu2.uf_~.unit.~_layout.spacing
 mythicraid_debuff_blacklist
 n0.34999999403953552
-n0.80000001192092896
-n0.84999999999999998
-n0.90000003576278687
 party_buff_behavior
 party_debuff_behavior
 party_debuff_blacklist
@@ -2126,69 +2080,37 @@ statusIncomingRes
 statusResting
 statusText
 threatText
+~.alphaExcludePredictionBars
+~.alphaExcludeTextPortrait
 ~.classTextIndicatorLayer
 ~.detachedPowerBarShape
-~.embedPowerBarIntoHealth
 ~.fadeInOnShow
 ~.healthBarGradientColorB
 ~.healthTextDecimals
-~.hpTextMouseover
-~.hpTextMouseoverFadeIn
-~.hpTextMouseoverFadeOut
-~.hpTextReverse
-~.hpTextSeparator
+~.hpBarAlpha
+~.hpFullValueShort
+]==],
+    [";"] = [==[
 ~.loadCondHideNoTarget
 ~.loadCondHideOutOfCombatNoTarget
-~.nameFontSize
-~.nameTextMouseover
-~.oocFadeAlpha
-~.oocFadeEnabled
+~.nameTextMouseoverFadeIn
+~.nameTextMouseoverFadeOut
 ~.portraitAlpha
-~.portraitBgEnabled
-~.portraitBlizzardElite
-~.portraitBorderArt
-~.portraitBorderDirection
-~.portraitBorderStyle
-~.portraitBorderThickness
-~.portraitClassStyle
-~.portraitClickable
-~.portraitDetachedPoint
-~.portraitDetachedTo
-~.portraitDragonArtwork
-~.portraitDragonFlip
-~.portraitDragonInInstances
-~.portraitDragonLevel
-~.portraitDragonScale
-~.portraitDragonX
-~.portraitDragonY
-~.portraitEdgeSoftness
-~.portraitFillBorder
 ~.portraitLevelOffset
 ~.portraitOverlayAlign
-~.portraitPanX
-~.portraitPanY
 ~.portraitPlacement
-~.portraitRender
 ~.portraitSizeMode
-~.portraitSizeOverride
-~.portraitZoom
-~.powerChunkedFill
+~.powerBarAlpha
+~.powerBarBgAlpha
+~.powerSmoothFill
 ~.powerTextCenter
 ~.powerTextCenterHidePercentSymbol
 ~.powerTextLayer
-]==],
-    ["<"] = [==[
-~.powerTextMouseover
-~.powerTextMouseoverFadeIn
-~.powerTextMouseoverFadeOut
-~.raidGroupNameStyle
-~.rangeFadeAlpha
-~.rangeFadeEnabled
-~.rangeFadeLayerMode
+~.powerTextSeparator
 ~.showName
 ~.showPetHappinessIndicator
 ~.showPetXPBar
-~.showThreatIndicator
+~.showPowerText
 ~.texLayer2AnchorTarget
 ~.texLayer2TargetOnly
 ~.texLayer3AnchorTarget
@@ -2201,4366 +2123,4317 @@ threatText
 }
 local blocks = {
     [=[
-@i	`,,	`3u	`9M	@!	@#	@)	`-Y	@;	@#	`.I				
-		`3u	`9N	@!	@#	@)	`-Y	@;	@#	`*d				
-		`3u	`9O	@!	@#	@)	`-Y	@;	@#	`*e				
-@g	`,,	`3v	`9y	@!	@#	@)	`-a	@;	@#	`6=				
-		`3v	`9z	@!	@#	@)	`-a	@;	@#	`*d				
-		`3v	`9{	@!	@#	@)	`-a	@;	@#	`*e				
+@i	`,2	`3l	`98	@!	@#	@)	`-a	@;	@#	`.M				
+		`3l	`99	@!	@#	@)	`-a	@;	@#	`*m				
+		`3l	`9:	@!	@#	@)	`-a	@;	@#	`*n				
+@f	`,2	`3m	`9e	@!	@#	@)	`-e	@;	@#	`5z				
+		`3m	`9f	@!	@#	@)	`-e	@;	@#	`*m				
+		`3m	`9g	@!	@#	@)	`-e	@;	@#	`*n				
 ]=],
     [=[
-@i	`,,	`3q	`9M	@!	@#	@)	`-Y	@;	@#	`.I				
-		`3q	`9N	@!	@#	@)	`-Y	@;	@#	`*d				
-		`3q	`9O	@!	@#	@)	`-Y	@;	@#	`*e				
+@i	`,2	`3h	`98	@!	@#	@)	`-a	@;	@#	`.M				
+		`3h	`99	@!	@#	@)	`-a	@;	@#	`*m				
+		`3h	`9:	@!	@#	@)	`-a	@;	@#	`*n				
 ]=],
     [=[
-@g	`,,	`3r	`9z	@!	@#	@)	`-a	@;	@#	`*d				
-		`3r	`9{	@!	@#	@)	`-a	@;	@#	`*e				
+@f	`,2	`3i	`9f	@!	@#	@)	`-e	@;	@#	`*m				
+		`3i	`9g	@!	@#	@)	`-e	@;	@#	`*n				
 ]=],
     [=[
-@g	`,,	`3r	`9y	@!	@#	@)	`-a	@;	@#	`6=				
+@f	`,2	`3i	`9e	@!	@#	@)	`-e	@;	@#	`5z				
 ]=],
     [=[
-`,m	`,,	`,2reminderEnchantItem	`4{reminder.enchant-item.set	@!	`0S	@)	`/:	@;	@#	`2q				
-`,n	`,,	`,3reminderEnchantItem	`4}reminder.enchant-item.set	@!	`0T	@)	`/;	@;	@#	`2q				
-`,o	`,,	`,4reminderEnchantItem	`5#reminder.enchant-item.set	@!	`0U	@)	`/<	@;	@#	`2q				
+`,r	`,2	`,8reminderEnchantItem	`4rreminder.enchant-item.set	@!	`0U	@)	`/A	@;	@#	`2v				
+`,s	`,2	`,9reminderEnchantItem	`4treminder.enchant-item.set	@!	`0V	@)	`/B	@;	@#	`2v				
+`,t	`,2	`,:reminderEnchantItem	`4vreminder.enchant-item.set	@!	`0W	@)	`/C	@;	@#	`2v				
 ]=],
     [=[
-`!O	@5	@e	`4H	@6	@#	@>	`6!	@;	@A	`.I				
-		@e	`4I	@6	@#	@>	`6!	@;	@A	`*d				
-		@e	`4J	@6	@#	@>	`6!	@;	@A	`*e				
-		@e	`4K	@6	@#	@>	`;0	@;	@A	`*d				
-		@e	`4L	@6	@#	@>	`;0	@;	@A	`*e				
+`!N	@5	@d	`4>	@6	@#	@>	`5i	@;	@A	`.M				
+		@d	`4?	@6	@#	@>	`5i	@;	@A	`*m				
+		@d	`4A	@6	@#	@>	`5i	@;	@A	`*n				
+		@d	`4B	@6	@#	@>	`:a	@;	@A	`*m				
+		@d	`4C	@6	@#	@>	`:a	@;	@A	`*n				
 ]=],
     [=[
-`)I	@7	@1hideMythicGroupsFiveToEight	@Khidemythicgroupsfivetoeight	@-	`)^	@<	`(f	@&	@,	Hide groups 5–8 in Mythic raids				
+`)O	@7	@1hideMythicGroupsFiveToEight	@Khidemythicgroupsfivetoeight	@-	`)g	@<	`(o	@&	@,	Hide groups 5–8 in Mythic raids				
 ]=],
     [=[
-`3$	@5	`71	`/Fcolor	@{	ci			@F	@,	Custom Color				
-		`71	`/Fspell_ids	@{	ci			`)g	@,	Spell IDs (comma-separated)				
-		`72mode$	`/Fmode	@{	ci			@(	@,	When				
-		`3kciSlot[^.]+$	`/Fcategory	@{	ci			@(	@,	Selected Slot Indicator				
-	@7	`72filter$	`/Ffilter	@{	ci			@(	@,	Filter				
-`!9	@:	^gf_%a+%.gfDark[RGB]$	`4zcolor	@G	`/8	@I	@,	@F	@:	Health bar color				
-Name	@:	`3knameBarB$	`9$namebar	@-	`,^			@F	@,	Strip color				
-`!+	@5	@1powerChunkedFill	@Kpowerchunkedfill	@-	@d			@&	@,	`2u				
-		@1powerSmoothFill	@Kpowersmoothfill	@-	@d			@&	@,	`,*				
-`,N	@:	`,Pcolor$	`,Ccolor	@6	si			@;	@6	Selected Spell Color				
-		`.nalpha$	`/Dalpha	@6	si			@$	@,	Tint Alpha				
-		`.ncolor$	`/Dcolor	@6	si			@;	@6	Health bar highlight color				
-		`)Dalpha	`)Ealpha	@6	`)6			@$	@,	@k				
-	@H	`73layer$	`,Clayer	@6	si			@$	@,	`(e	@H			
-		`.nlayer$	`/Dlayer	@6	si			@$	@,	`0*	@H			
-	@5	`3kspellIndicators$	`9#selector	@6				@(	@,	Multi-Spec Entry				
-		`73multiSpecs$	`9#tracked	@6	si			@&	@,	Track selected multi spec				
-		`.m	`8|container-selector	@6	@#	@>	`*a	@S	@A	Container				
-		`.m	`8}tool-selector	@6	@#	@>	`)a	@S	@A	Edit				
-		`.m	`9!tool-selector	@6	@#	@>	`*z	@S	@A	Edit				
-		`.m	`4Gtool-selector	@6	@#	@>	`*b	@S	@A	Edit				
-		`.m	`,Cspell_ids	@6	si			`)g	@,	Aura Spell IDs				
-		`,Paura$	`-bselected_aura	@6				@(	@,	Choose spell				
-		`,Pframe$	`,Cframe.type	@6	si			@(	@,	`)L				
-		`.npriority$	`/Dpriority	@6	si			@$	@,	`)N				
-		`.nthickness$	`/Dthickness	@6	si			@$	@,	Border / Glow Thickness				
-		`,Pplaced$	`,Cplaced.type	@6	si			@(	@,	Display as				
-		`*gbarSmoothFill$	`*wbarsmoothfill	@6	si			@&	@,	`,*				
-		`*gbarTimerX$	`*wbartimerx	@6	si			@$	@,	Timer X				
-		`*gbarTimerY$	`*wbartimery	@6	si			@$	@,	Timer Y				
-		`*ggrowth$	`*wgrowth	@6	si			@(	@,	`*$				
-		`*giconEffect$	`*wiconeffect	@6	si			@(	@,	Icon Effect				
-		`)DcooldownDecimalSeconds	`)Ecooldowndecimalseconds	@6	`)6			@$	@,	`)=				
-		`)DcooldownSwipeReverse	`)Ecooldownswipereverse	@6	`)6			@(	@,	`)p				
-		`)DcooldownX	`)Ecooldownx	@6	`)6			@$	@,	`+!				
-		`)DcooldownY	`)Ecooldowny	@6	`)6			@$	@,	`+#				
-		`)DdurationBarDirection	`)Edurationbardirection	@6	`)6			@(	@,	`)i				
-		`)DdurationBarDisplay	`)Edurationbardisplay	@6	`)6			@(	@,	`)H				
-		`)DstackX	`)Estackx	@6	`)6			@$	@,	`+,				
+`3$	@5	`6w	`/Lcolor	@{	ci			@F	@,	Custom Color				
+		`6w	`/Lspell_ids	@{	ci			`)n	@,	Spell IDs (comma-separated)				
+		`6xmode$	`/Lmode	@{	ci			@(	@,	When				
+		`3bciSlot[^.]+$	`/Lcategory	@{	ci			@(	@,	Selected Slot Indicator				
+	@7	`6xfilter$	`/Lfilter	@{	ci			@(	@,	Filter				
+`!.	@:	^gf_%a+%.gfDark[RGB]$	`4qcolor	@G	`/>	@I	@,	@F	@:	Health bar color				
+Name	@:	`3bnameBarB$	`8lnamebar	@-	`,e			@F	@,	Strip color				
+`!-	@5	@1powerChunkedFill	@Kpowerchunkedfill	@-	@g			@&	@,	`63				
+		@1powerSmoothFill	@Kpowersmoothfill	@-	@g			@&	@,	`,S				
+`,T	@:	`,Vcolor$	`,Jcolor	@6	si			@;	@6	Selected Spell Color				
+		`.talpha$	`/Jalpha	@6	si			@$	@,	Tint Alpha				
+		`.tcolor$	`/Jcolor	@6	si			@;	@6	Health bar highlight color				
+		`)Jalpha	`)Kalpha	@6	`)<			@$	@,	@k				
+	@H	`6ylayer$	`,Jlayer	@6	si			@$	@,	`(n	@H			
+		`.tlayer$	`/Jlayer	@6	si			@$	@,	`0.	@H			
+	@5	`3bspellIndicators$	`8kselector	@6				@(	@,	Multi-Spec Entry				
+		`6ymultiSpecs$	`8ktracked	@6	si			@&	@,	Track selected multi spec				
+		`.s	`8hcontainer-selector	@6	@#	@>	`*j	@R	@A	Container				
+		`.s	`8itool-selector	@6	@#	@>	`)h	@R	@A	Edit				
+		`.s	`8jtool-selector	@6	@#	@>	`+(	@R	@A	Edit				
+		`.s	`4=tool-selector	@6	@#	@>	`*k	@R	@A	Edit				
+		`.s	`,Jspell_ids	@6	si			`)n	@,	Aura Spell IDs				
+		`,Vaura$	`-fselected_aura	@6				@(	@,	Choose spell				
+		`,Vframe$	`,Jframe.type	@6	si			@(	@,	`)R				
+		`.tpriority$	`/Jpriority	@6	si			@$	@,	`)T				
+		`.tthickness$	`/Jthickness	@6	si			@$	@,	Border / Glow Thickness				
+		`,Vplaced$	`,Jplaced.type	@6	si			@(	@,	Display as				
+		`*pbarSmoothFill$	`+$barsmoothfill	@6	si			@&	@,	`,S				
+		`*pbarTimerX$	`+$bartimerx	@6	si			@$	@,	Timer X				
+		`*pbarTimerY$	`+$bartimery	@6	si			@$	@,	Timer Y				
+		`*pgrowth$	`+$growth	@6	si			@(	@,	`*/				
+		`*piconEffect$	`+$iconeffect	@6	si			@(	@,	Icon Effect				
+		`)JcooldownDecimalSeconds	`)Kcooldowndecimalseconds	@6	`)<			@$	@,	`)D				
+		`)JcooldownSwipeReverse	`)Kcooldownswipereverse	@6	`)<			@(	@,	`)y				
+		`)JcooldownX	`)Kcooldownx	@6	`)<			@$	@,	`+*				
+		`)JcooldownY	`)Kcooldowny	@6	`)<			@$	@,	`++				
+		`)JdurationBarDirection	`)Kdurationbardirection	@6	`)<			@(	@,	`)r				
+		`)JdurationBarDisplay	`)Kdurationbardisplay	@6	`)<			@(	@,	`)N				
+		`)JstackX	`)Kstackx	@6	`)<			@$	@,	`+2				
 ]=],
     [=[
-		`)DstackY	`)Estacky	@6	`)6			@$	@,	`+-				
-	@7	`,P%_msufCustomOnlyOwnExplicit$	`,Conly_mine	@6	si			@&	@,	Only show my casts				
-		`,PautoBlacklist$	`,Cauto_blacklist	@6	si			@&	@,	Hide duplicate Buff icon				
-		`,Penabled$	`,Cenabled	@6	si			@&	@,	Show this spell				
-		`*gbarShowTimer$	`*wbarshowtimer	@6	si			@&	@,	Show Timer Text				
-		`)DshowCooldownSwipe	`)Eshowcooldownswipe	@6	`)6			@&	@,	`)k				
-		`)DshowCooldownText	`)Eshowcooldowntext	@6	`)6			@&	@,	`)l				
-		`)DshowDurationBar	`)Eshowdurationbar	@6	`)6			@&	@,	`)m				
-		`)DshowStacks	`)Eshowstacks	@6	`)6			@&	@,	`)n				
-		`)DshowTooltip	`)Eshowtooltip	@6	`)6			@&	@,	`)o				
-	@4	`*ganchor$	`*wanchor	@6	si			@(	@,	@V				
-		`*gbarTimerAnchor$	`*wbartimeranchor	@6	si			@(	@,	Timer Anchor				
-		`*gbarWidth$	`*wbarwidth	@6	si			@$	@,	Bar Width	@h			
-		`*gsize$	`*wsize	@6	si			@$	@,	`(n	@4			
-		`)DcooldownAnchor	`)Ecooldownanchor	@6	`)6			@(	@,	`0(				
-		`)DcooldownSize	`)Ecooldownsize	@6	`)6			@$	@,	`0)	@4			
-		`)DdurationBarHeight	`)Edurationbarheight	@6	`)6			@$	@,	@y	@P			
-		`)DdurationBarPosition	`)Edurationbarposition	@6	`)6			@(	@,	`).				
-		`)DstackAnchor	`)Estackanchor	@6	`)6			@(	@,	`0J				
-		`)DstackSize	`)Estacksize	@6	`)6			@$	@,	`0K	@4			
+		`)JstackY	`)Kstacky	@6	`)<			@$	@,	`+3				
+	@7	`,V%_msufCustomOnlyOwnExplicit$	`,Jonly_mine	@6	si			@&	@,	Only show my casts				
+		`,VautoBlacklist$	`,Jauto_blacklist	@6	si			@&	@,	Hide duplicate Buff icon				
+		`,Venabled$	`,Jenabled	@6	si			@&	@,	Show this spell				
+		`*pbarShowTimer$	`+$barshowtimer	@6	si			@&	@,	Show Timer Text				
+		`)JshowCooldownSwipe	`)Kshowcooldownswipe	@6	`)<			@&	@,	`)t				
+		`)JshowCooldownText	`)Kshowcooldowntext	@6	`)<			@&	@,	`)u				
+		`)JshowDurationBar	`)Kshowdurationbar	@6	`)<			@&	@,	`)v				
+		`)JshowStacks	`)Kshowstacks	@6	`)<			@&	@,	`)w				
+		`)JshowTooltip	`)Kshowtooltip	@6	`)<			@&	@,	`)x				
+	@4	`*panchor$	`+$anchor	@6	si			@(	@,	@V				
+		`*pbarTimerAnchor$	`+$bartimeranchor	@6	si			@(	@,	Timer Anchor				
+		`*pbarWidth$	`+$barwidth	@6	si			@$	@,	Bar Width	@h			
+		`*psize$	`+$size	@6	si			@$	@,	`(v	@4			
+		`)JcooldownAnchor	`)Kcooldownanchor	@6	`)<			@(	@,	`0,				
+		`)JcooldownSize	`)Kcooldownsize	@6	`)<			@$	@,	`0-	@4			
+		`)JdurationBarHeight	`)Kdurationbarheight	@6	`)<			@$	@,	@y	@O			
+		`)JdurationBarPosition	`)Kdurationbarposition	@6	`)<			@(	@,	`)4				
+		`)JstackAnchor	`)Kstackanchor	@6	`)<			@(	@,	`0K				
+		`)JstackSize	`)Kstacksize	@6	`)<			@$	@,	`0L	@4			
 ]=],
     [=[
-`!O	@5	`3{	`4Q	@-	@t			@(	@,	`+(				
-		`3|	`4R	@-	@t			@(	@,	`++				
-		`3}	`4S	@-	@t			@(	@,	`+.				
-		`4!	`4T	@-	@t			@(	@,	Druid				
-		`4#	`4X	@-	@t			@(	@,	`01				
-		`4$	`4U	@-	@t			@(	@,	`+(				
-		`4&	`4V	@-	@t			@(	@,	`++				
-		`4(	`4W	@-	@t			@(	@,	`+.				
-		`4)	`4Y	@-	@t			@(	@,	Mage				
-		`4*	`4Z	@-	@t			@(	@,	`09				
-		`4+	`4^	@-	@t			@(	@,	`0<				
-		`4,	`4_	@-	@t			@&	@,	`3e				
-		`4-	`4a	@-	@t			@(	@,	Rogue				
-		`4.	`4b	@-	@t			@(	@,	`0E				
-		`4/	`4c	@-	@t			@(	@,	`+(				
-		`40	`4d	@-	@t			@(	@,	`++				
-		`41	`4e	@-	@t			@(	@,	`+.				
-		`42	`4f	@-	@t			@(	@,	`0P				
-		`43	`4g	@-	@t			@(	@,	`0Q				
-		`44	`4h	@-	`)>			@&	@,	`3<				
-		`46	`4j	@-	`)>			@&	@,	`36				
-	@7	`45	`4i	@-	`)>			@&	@,	`3S				
+`!N	@5	`3r	`4H	@-	@t			@(	@,	`+.				
+		`3s	`4I	@-	@t			@(	@,	`+1				
+		`3t	`4J	@-	@t			@(	@,	`+4				
+		`3u	`4K	@-	@t			@(	@,	Druid				
+		`3v	`4O	@-	@t			@(	@,	`07				
+		`3w	`4L	@-	@t			@(	@,	`+.				
+		`3x	`4M	@-	@t			@(	@,	`+1				
+		`3y	`4N	@-	@t			@(	@,	`+4				
+		`3z	`4P	@-	@t			@(	@,	Mage				
+		`3{	`4Q	@-	@t			@(	@,	`0=				
+		`3|	`4R	@-	@t			@(	@,	`0A				
+		`3}	`4S	@-	@t			@&	@,	`3Z				
+		`4!	`4T	@-	@t			@(	@,	Rogue				
+		`4#	`4U	@-	@t			@(	@,	`0H				
+		`4$	`4V	@-	@t			@(	@,	`+.				
+		`4&	`4W	@-	@t			@(	@,	`+1				
+		`4(	`4X	@-	@t			@(	@,	`+4				
+		`4)	`4Y	@-	@t			@(	@,	`0R				
+		`4*	`4Z	@-	@t			@(	@,	`0S				
+		`4+	`4^	@-	`)E			@&	@,	`3:				
+		`4-	`4a	@-	`)E			@&	@,	`33				
+	@7	`4,	`4_	@-	`)E			@&	@,	`3O				
 ]=],
     [=[
-`!O	@H	@1buffCoverageLayer	@Kbuffcoveragelayer	@-	`)>			@$	@,	`.^	@H			
-	@5	@1buffCoverageBlessings	@Kbuffcoverageblessings	@-	`)>			@&	@,	Paladin blessings				
-		@1buffCoverageIntellect	@Kbuffcoverageintellect	@-	`)>			@&	@,	Arcane Intellect				
-		@1buffCoverageSpirit	@Kbuffcoveragespirit	@-	`)>			@&	@,	Divine Spirit				
-		@1buffCoverageStamina	@Kbuffcoveragestamina	@-	`)>			@&	@,	Power Word: Fortitude				
-		@1buffCoverageThorns	@Kbuffcoveragethorns	@-	`)>			@&	@,	Thorns				
-		@1buffCoverageWild	@Kbuffcoveragewild	@-	`)>			@&	@,	Mark of the Wild				
-		@1buffCoverageX	@Kbuffcoveragex	@-	`)>			@$	@,	Horizontal offset				
-		@1buffCoverageY	@Kbuffcoveragey	@-	`)>			@$	@,	`!,				
-	@7	@1buffCoverageThornsTankOnly	@Kbuffcoveragethornstankonly	@-	`)>			@&	@,	Thorns only on tanks				
-	@4	@1buffCoverageAnchor	@Kbuffcoverageanchor	@-	`)>			@(	@,	Icon anchor				
-		@1buffCoverageSize	@Kbuffcoveragesize	@-	`)>			@$	@,	Icon size	@4			
+`!N	@H	@1buffCoverageLayer	@Kbuffcoveragelayer	@-	`)E			@$	@,	`.d	@H			
+	@5	@1buffCoverageBlessings	@Kbuffcoverageblessings	@-	`)E			@&	@,	Paladin blessings				
+		@1buffCoverageIntellect	@Kbuffcoverageintellect	@-	`)E			@&	@,	Arcane Intellect				
+		@1buffCoverageSpirit	@Kbuffcoveragespirit	@-	`)E			@&	@,	Divine Spirit				
+		@1buffCoverageStamina	@Kbuffcoveragestamina	@-	`)E			@&	@,	Power Word: Fortitude				
+		@1buffCoverageThorns	@Kbuffcoveragethorns	@-	`)E			@&	@,	Thorns				
+		@1buffCoverageWild	@Kbuffcoveragewild	@-	`)E			@&	@,	Mark of the Wild				
+		@1buffCoverageX	@Kbuffcoveragex	@-	`)E			@$	@,	Horizontal offset				
+		@1buffCoverageY	@Kbuffcoveragey	@-	`)E			@$	@,	`!+				
+	@7	@1buffCoverageThornsTankOnly	@Kbuffcoveragethornstankonly	@-	`)E			@&	@,	Thorns only on tanks				
+	@4	@1buffCoverageAnchor	@Kbuffcoverageanchor	@-	`)E			@(	@,	Icon anchor				
+		@1buffCoverageSize	@Kbuffcoveragesize	@-	`)E			@$	@,	Icon size	@4			
 ]=],
     [=[
-`+&	@5	`1L	`1{	@-	`(|	@<	`(f	@$	@,	`+)				
-		`1Q	`2$	@-	`(|	@<	`(f	@$	@,	`)T				
-		`1R	`2&	@-	`(|	@<	`(f	@$	@,	`)V				
-		`1^	`21	@-	`(h	@<	`(f	@$	@,	`+)				
-		`1d	`26	@-	`(h	@<	`(f	@$	@,	`0:				
-		`1g	`29	@-	`(h	@<	`(f	@$	@,	`)T				
-		`1h	`2:	@-	`(h	@<	`(f	@$	@,	`)V				
-	@7	`1M	`1|	@-	`(|	@<	`(f	@&	@,	`!5				
-		`1_	`22	@-	`(h	@<	`(f	@&	@,	`!5				
-		`1b	`24	@-	`(h	@<	`(f	@&	@,	`.f				
-		`1c	`25	@-	`(h	@<	`(f	@&	@,	`)M				
-	@4	`1N	`1}	@-	`(|	@<	`(f	@$	@,	@y	@P			
-		`1O	`2!	@-	`(|	@<	`(f	@$	@,	`!J				
-		`1P	`2#	@-	`(|	@<	`(f	@$	@,	`!1	@h			
-		`1a	`23	@-	`(h	@<	`(f	@$	@,	@y	@P			
-		`1e	`27	@-	`(h	@<	`(f	@$	@,	`!J				
-		`1f	`28	@-	`(h	@<	`(f	@$	@,	`!1	@h			
-`,r	@4	`1J	`1y	@-	@Y	@<	`(f	@$	@,	`05				
-		`1K	`1z	@-	@Y	@<	`(f	@(	@,	`0?				
-		`/>	`2/	@-	@Y	@<	`(f	@$	@,	@y	@P			
-		`/A	`2B	@-	@Y	@<	`(f	@$	@,	`!1	@h			
-Name	@7	`1Y	`20	@-	`,^	@<	`(f	@&	@,	`0H				
-`!+	@5	`1W	`2-	@-	`)/	@<	`(f	@$	@,	`)T				
-		`1X	`2.	@-	`)/	@<	`(f	@$	@,	`)V				
-	@7	`1S	`2)	@-	`)/	@<	`(f	@&	@,	`!5				
-	@4	`1T	`2*	@-	`)/	@<	`(f	@$	@,	@y	@P			
-		`1U	`2+	@-	`)/	@<	`(f	@$	@,	`!J				
-		`1V	`2,	@-	`)/	@<	`(f	@$	@,	`!1	@h			
-`,N	@5	`*T	`1t	@6				@;	@6	`2k				
-@w	@C	`4:	`1u	@{	`)d	`4=	mythicraid_levelText	@&	@,	`*f				
-`)I	@5	`47	`4k	@-	`)^	@<	`(f	@&	@,	`2z				
-		`48	`4l	@-	@Y	@<	`(f	@&	@,	`31				
-		`1m	`2?	@-	`)#	@<	`(f	@&	@,	`0N				
-		`1n	`4n	@-	`)#	@<	`(f	@&	@,	`0I				
-	@7	`49	`4m	@-	@Y	@<	`(f	@&	@,	`3g				
-	@4	`1G	`1v	@-	@Y	@<	`(f	@&	@,	`0A	@4			
-		`1H	`1w	@-	@Y	@<	`(f	@&	@,	`0B	@4			
-		`1I	`1x	@-	@Y	@<	`(f	@&	@,	`0C	@4			
-		`1i	`2;	@-	@Y	@<	`(f	@$	@,	`)j				
-		`1j	`2<	@-	@Y	@<	`(f	@$	@,	`)j				
-		`1k	`2=	@-	@Y	@<	`(f	@$	@,	`)j				
-		`1l	`2>	@-	@Y	@<	`(f	@$	@,	`)j				
-		`/?	`2A	@-	@Y	@<	`(f	@$	@,	`,+				
+`+-	@5	`1N	`1}	@-	`)+	@<	`(o	@$	@,	`+/				
+		`1S	`2(	@-	`)+	@<	`(o	@$	@,	`)Z				
+		`1T	`2)	@-	`)+	@<	`(o	@$	@,	`)_				
+		`1a	`23	@-	`(q	@<	`(o	@$	@,	`+/				
+		`1f	`28	@-	`(q	@<	`(o	@$	@,	`0>				
+		`1i	`2;	@-	`(q	@<	`(o	@$	@,	`)Z				
+		`1j	`2<	@-	`(q	@<	`(o	@$	@,	`)_				
+	@7	`1O	`2!	@-	`)+	@<	`(o	@&	@,	`!7				
+		`1b	`24	@-	`(q	@<	`(o	@&	@,	`!7				
+		`1d	`26	@-	`(q	@<	`(o	@&	@,	`.l				
+		`1e	`27	@-	`(q	@<	`(o	@&	@,	`)S				
+	@4	`1P	`2#	@-	`)+	@<	`(o	@$	@,	@y	@O			
+		`1Q	`2$	@-	`)+	@<	`(o	@$	@,	`!J				
+		`1R	`2&	@-	`)+	@<	`(o	@$	@,	`!1	@h			
+		`1c	`25	@-	`(q	@<	`(o	@$	@,	@y	@O			
+		`1g	`29	@-	`(q	@<	`(o	@$	@,	`!J				
+		`1h	`2:	@-	`(q	@<	`(o	@$	@,	`!1	@h			
+`,w	@4	`1L	`1{	@-	@Y	@<	`(o	@$	@,	`09				
+		`1M	`1|	@-	@Y	@<	`(o	@(	@,	`0C				
+		`/E	`21	@-	@Y	@<	`(o	@$	@,	@y	@O			
+		`/G	`2D	@-	@Y	@<	`(o	@$	@,	`!1	@h			
+Name	@7	`1^	`22	@-	`,e	@<	`(o	@&	@,	`0I				
+`!-	@5	`1Y	`2/	@-	`)3	@<	`(o	@$	@,	`)Z				
+		`1Z	`20	@-	`)3	@<	`(o	@$	@,	`)_				
+	@7	`1U	`2+	@-	`)3	@<	`(o	@&	@,	`!7				
+	@4	`1V	`2,	@-	`)3	@<	`(o	@$	@,	@y	@O			
+		`1W	`2-	@-	`)3	@<	`(o	@$	@,	`!J				
+		`1X	`2.	@-	`)3	@<	`(o	@$	@,	`!1	@h			
+`,T	@5	`*b	`1v	@6				@;	@6	`2r				
+@w	@C	`41	`1w	@{	`)k	`44	mythicraid_levelText	@&	@,	`*o				
+`)O	@5	`4.	`4b	@-	`)g	@<	`(o	@&	@,	`2z				
+		`4/	`4c	@-	@Y	@<	`(o	@&	@,	`30				
+		`1o	`2B	@-	`)-	@<	`(o	@&	@,	`0P				
+		`1p	`4e	@-	`)-	@<	`(o	@&	@,	`0J				
+	@7	`40	`4d	@-	@Y	@<	`(o	@&	@,	`3_				
+	@4	`1I	`1x	@-	@Y	@<	`(o	@&	@,	`0D	@4			
+		`1J	`1y	@-	@Y	@<	`(o	@&	@,	`0E	@4			
+		`1K	`1z	@-	@Y	@<	`(o	@&	@,	`0F	@4			
+		`1k	`2=	@-	@Y	@<	`(o	@$	@,	`)s				
+		`1l	`2>	@-	@Y	@<	`(o	@$	@,	`)s				
+		`1m	`2?	@-	@Y	@<	`(o	@$	@,	`)s				
+		`1n	`2A	@-	@Y	@<	`(o	@$	@,	`)s				
+		`/F	`2C	@-	@Y	@<	`(o	@$	@,	`,1				
 ]=],
     [=[
-`!O	@5	@e	`*4raid	@6	@#	@>	`)a	@&	@A	Raid				
-		@e	`*4raidincombat	@6	@#	@>	`)a	@&	@A	`0=				
-		@e	`*4raidplayer	@6	@#	@>	`)a	@&	@A	`6G				
-		@e	`*Zraid	@6	@#	@>	`*#	@&	@A	Raid				
-		@e	`*Zraid-player-dispellable	@6	@#	@>	`*#	@&	@A	`6W				
-		@e	`*Zraidincombat	@6	@#	@>	`*#	@&	@A	`0=				
+`!N	@5	@d	`*=raid	@6	@#	@>	`)h	@&	@A	Raid				
+		@d	`*=raidincombat	@6	@#	@>	`)h	@&	@A	`0B				
+		@d	`*=raidplayer	@6	@#	@>	`)h	@&	@A	`6(				
+		@d	`*hraid	@6	@#	@>	`*.	@&	@A	Raid				
+		@d	`*hraid-player-dispellable	@6	@#	@>	`*.	@&	@A	`6>				
+		@d	`*hraidincombat	@6	@#	@>	`*.	@&	@A	`0B				
 ]=],
     [=[
-`!O	@5	`(qauraBarFill	`*uaura-bar-fill	@6	@#	@>	`**	@(	@A	`,J				
-		`(qauraBarStyle	`*?bar-growth	@6	@#	@>	`**	@(	@A	`,q				
-		`8VmaxDuration	`4Fmax-duration	@6	@#	@>	`)a	@$	@A	`*L				
-		`(oauraBarFill	`*vaura-bar-fill	@6	@#	@>	`*5	@(	@A	`,J				
-		`(oauraBarStyle	`*Ybar-growth	@6	@#	@>	`*5	@(	@A	`,q				
-		`8XmaxDuration	`1smax-duration	@6	@#	@>	`*#	@$	@A	`*L				
-		@e	`)9animate-new-icons	@6	aura_style_group_party_buff_animation	@>	`)4	@&	@#	`!f				
-		@e	`)2animate-new-icons	@6	aura_style_group_party_debuff_animation	@>	`)5	@&	@#	`!f				
-		@e	`)3animate-new-icons	@6	aura_style_group_party_externals_animation	@>	`)A	@&	@#	`!f				
-		@e	`*?bar-texture	@6	@#	@>	`**	@(	@A	`,g				
-		@e	`*?combine-debuff-bars	@6	@#	@>	`**	@&	@A	`3!				
-		@e	`*?fill-color	@6	@#	@>	`**	@F	@A	`,f				
-		@e	`*?fill-color-mode	@6	@#	@>	`**	@(	@A	`,p				
-		@e	`*?icon-position	@6	@#	@>	`**	@(	@A	`,h				
-		@e	`*?icon-size	@6	@#	@>	`**	@(	@A	`,i				
-		@e	`*?icon-spacing	@6	@#	@>	`**	@(	@A	`,j				
-		@e	`*?outline-color	@6	@#	@>	`**	@F	@A	`,u				
-		@e	`*?outline-color-mode	@6	@#	@>	`**	@(	@A	`,v				
-		@e	`*?outline-style	@6	@#	@>	`**	@(	@A	`!I				
-		@e	`*?outline-thickness	@6	@#	@>	`**	@(	@A	`,w				
-		@e	`*4bigdefensive	@6	@#	@>	`)a	@&	@A	Big Defensive				
-		@e	`*4bigdefensiveplayer	@6	@#	@>	`)a	@&	@A	Big Defensive by Me				
-		@e	`*4externaldefensive	@6	@#	@>	`)a	@&	@A	External Defensive				
-		@e	`*4externaldefensiveplayer	@6	@#	@>	`)a	@&	@A	External Defensive by Me				
-		@e	`*4msuf-group-highlights-v1	@6	@#	@>	`)a	@&	@A	MSUF Highlights				
-		@e	`*4player	@6	@#	@>	`)a	@&	@A	`6M				
-		@e	`*Ybar-texture	@6	@#	@>	`*5	@(	@A	`,g				
-		@e	`*Yfill-color	@6	@#	@>	`*5	@F	@A	`,f				
-		@e	`*Yfill-color-mode	@6	@#	@>	`*5	@(	@A	`,p				
-		@e	`*Yicon-position	@6	@#	@>	`*5	@(	@A	`,h				
-		@e	`*Yicon-size	@6	@#	@>	`*5	@(	@A	`,i				
-		@e	`*Yicon-spacing	@6	@#	@>	`*5	@(	@A	`,j				
-		@e	`*Youtline-color	@6	@#	@>	`*5	@F	@A	`,u				
-		@e	`*Youtline-color-mode	@6	@#	@>	`*5	@(	@A	`,v				
-		@e	`*Youtline-style	@6	@#	@>	`*5	@(	@A	`!I				
-		@e	`*Youtline-thickness	@6	@#	@>	`*5	@(	@A	`,w				
-		@e	`*Zcrowd-control	@6	@#	@>	`*#	@&	@A	Crowd Control				
-		@e	`*Zdispellable	@6	@#	@>	`*#	@&	@A	Any Dispel Type				
-		@e	`*Znonplayer	@6	@#	@>	`*#	@&	@A	`,s				
-		@e	`*Zplayer	@6	@#	@>	`*#	@&	@A	`6M				
+`!N	@5	`({auraBarFill	`+!aura-bar-fill	@6	@#	@>	`*2	@(	@A	`,O				
+		`({auraBarStyle	`*Jbar-growth	@6	@#	@>	`*2	@(	@A	`,v				
+		`8BmaxDuration	`4<max-duration	@6	@#	@>	`)h	@$	@A	`*V				
+		`(yauraBarFill	`+#aura-bar-fill	@6	@#	@>	`*?	@(	@A	`,O				
+		`(yauraBarStyle	`*gbar-growth	@6	@#	@>	`*?	@(	@A	`,v				
+		`8DmaxDuration	`1umax-duration	@6	@#	@>	`*.	@$	@A	`*V				
+		@d	`)?animate-new-icons	@6	aura_style_group_party_buff_animation	@>	`):	@&	@#	`!e				
+		@d	`)8animate-new-icons	@6	aura_style_group_party_debuff_animation	@>	`);	@&	@#	`!e				
+		@d	`)9animate-new-icons	@6	aura_style_group_party_externals_animation	@>	`)F	@&	@#	`!e				
+		@d	`*Jbar-texture	@6	@#	@>	`*2	@(	@A	`,l				
+		@d	`*Jcombine-debuff-bars	@6	@#	@>	`*2	@&	@A	`3!				
+		@d	`*Jfill-color	@6	@#	@>	`*2	@F	@A	`,k				
+		@d	`*Jfill-color-mode	@6	@#	@>	`*2	@(	@A	`,u				
+		@d	`*Jicon-position	@6	@#	@>	`*2	@(	@A	`,m				
+		@d	`*Jicon-size	@6	@#	@>	`*2	@(	@A	`,n				
+		@d	`*Jicon-spacing	@6	@#	@>	`*2	@(	@A	`,o				
+		@d	`*Joutline-color	@6	@#	@>	`*2	@F	@A	`,y				
+		@d	`*Joutline-color-mode	@6	@#	@>	`*2	@(	@A	`,z				
+		@d	`*Joutline-style	@6	@#	@>	`*2	@(	@A	`!I				
+		@d	`*Joutline-thickness	@6	@#	@>	`*2	@(	@A	`,{				
+		@d	`*=bigdefensive	@6	@#	@>	`)h	@&	@A	Big Defensive				
+		@d	`*=bigdefensiveplayer	@6	@#	@>	`)h	@&	@A	Big Defensive by Me				
+		@d	`*=externaldefensive	@6	@#	@>	`)h	@&	@A	External Defensive				
+		@d	`*=externaldefensiveplayer	@6	@#	@>	`)h	@&	@A	External Defensive by Me				
+		@d	`*=msuf-group-highlights-v1	@6	@#	@>	`)h	@&	@A	MSUF Highlights				
+		@d	`*=player	@6	@#	@>	`)h	@&	@A	`61				
+		@d	`*gbar-texture	@6	@#	@>	`*?	@(	@A	`,l				
+		@d	`*gfill-color	@6	@#	@>	`*?	@F	@A	`,k				
+		@d	`*gfill-color-mode	@6	@#	@>	`*?	@(	@A	`,u				
+		@d	`*gicon-position	@6	@#	@>	`*?	@(	@A	`,m				
+		@d	`*gicon-size	@6	@#	@>	`*?	@(	@A	`,n				
+		@d	`*gicon-spacing	@6	@#	@>	`*?	@(	@A	`,o				
+		@d	`*goutline-color	@6	@#	@>	`*?	@F	@A	`,y				
+		@d	`*goutline-color-mode	@6	@#	@>	`*?	@(	@A	`,z				
+		@d	`*goutline-style	@6	@#	@>	`*?	@(	@A	`!I				
+		@d	`*goutline-thickness	@6	@#	@>	`*?	@(	@A	`,{				
+		@d	`*hcrowd-control	@6	@#	@>	`*.	@&	@A	Crowd Control				
+		@d	`*hdispellable	@6	@#	@>	`*.	@&	@A	Any Dispel Type				
+		@d	`*hnonplayer	@6	@#	@>	`*.	@&	@A	`,x				
+		@d	`*hplayer	@6	@#	@>	`*.	@&	@A	`61				
 ]=],
     [=[
-		@e	`$jgf_auras.auras.spell.style.animate-new-icons	@6	`)6			@&	@#	`!f				
-	@7	`(qfilterToken	`*4all	@6	@#	@>	`)a	@&	@A	All				
-		`(qshowAuraBars	`*ushow-as-bars	@6	@#	@>	`**	@&	@A	`,x				
-		`8W	`8z	@6	`-<	@>	`)4	@&	@A	`*&				
-		`(ofilterToken	`*Zall	@6	@#	@>	`*#	@&	@A	All				
-		`(oshowAuraBars	`*vshow-as-bars	@6	@#	@>	`*5	@&	@A	`,x				
-		`8Y	`8{	@6	`->	@>	`)5	@&	@A	`*&				
-`)I	@5	`*)	`9(	@-	`)#			`!2	@,	Evoker				
+		@d	`$kgf_auras.auras.spell.style.animate-new-icons	@6	`)<			@&	@#	`!e				
+	@7	`({filterToken	`*=all	@6	@#	@>	`)h	@&	@A	All				
+		`({showAuraBars	`+!show-as-bars	@6	@#	@>	`*2	@&	@A	`,|				
+		`8C	`8f	@6	`-A	@>	`):	@&	@A	`*0				
+		`(yfilterToken	`*hall	@6	@#	@>	`*.	@&	@A	All				
+		`(yshowAuraBars	`+#show-as-bars	@6	@#	@>	`*?	@&	@A	`,|				
+		`8E	`8g	@6	`-C	@>	`);	@&	@A	`*0				
+`)O	@5	`*1	`8n	@-	`)-			`!2	@,	Evoker				
 ]=],
     [=[
-`,N	@5	`*T	`1t	@6				@;	@6	Tracked spell Rejuvenation				
-		`*T	`4M	@6				@;	@6	Tracked spell Regrowth				
-		`*T	`4N	@6				@;	@6	`2k				
+`,T	@5	`*b	`1v	@6				@;	@6	Tracked spell Rejuvenation				
+		`*b	`4D	@6				@;	@6	Tracked spell Regrowth				
+		`*b	`4E	@6				@;	@6	`2r				
 ]=],
     [=[
-`,N	@5	`*T	`1t	@6				@;	@6	Tracked spell Blessing of Protection				
-		`*T	`4M	@6				@;	@6	Tracked spell Blessing of Sacrifice				
-		`*T	`4N	@6				@;	@6	Tracked spell Blessing of Freedom				
+`,T	@5	`*b	`1v	@6				@;	@6	Tracked spell Blessing of Protection				
+		`*b	`4D	@6				@;	@6	Tracked spell Blessing of Sacrifice				
+		`*b	`4E	@6				@;	@6	Tracked spell Blessing of Freedom				
 ]=],
     [=[
-@w	@:	@1threatTextColorCurve	`):threattextcolorcurve	@{	`)d	`4>	`;G	@&	@,	Color by threat				
-	@C	@1threatTextBackground	`):threattextbackground	@{	`)d	`4>	`;G	@&	@,	`*|				
+@w	@:	@1threatTextColorCurve	`)Athreattextcolorcurve	@{	`)k	`45	`:t	@&	@,	Color by threat				
+	@C	@1threatTextBackground	`)Athreattextbackground	@{	`)k	`45	`:t	@&	@,	`,/				
 ]=],
     [=[
-`+&	@5	`1L	`1{	@-	`(|			@$	@,	`+)				
-		`1Q	`2$	@-	`(|			@$	@,	`)T				
-		`1R	`2&	@-	`(|			@$	@,	`)V				
-	@7	`1M	`1|	@-	`(|			@&	@,	`!5				
-	@4	`1N	`1}	@-	`(|			@$	@,	@y	@P			
-		`1O	`2!	@-	`(|			@$	@,	`!J				
-		`1P	`2#	@-	`(|			@$	@,	`!1	@h			
-`,N	@5	`*T	`1t	@6				@;	@6	Tracked spell Hand of Protection				
-		`*T	`4M	@6				@;	@6	Tracked spell Hand of Sacrifice				
-		`*T	`4N	@6				@;	@6	Tracked spell Hand of Freedom				
+`+-	@5	`1N	`1}	@-	`)+			@$	@,	`+/				
+		`1S	`2(	@-	`)+			@$	@,	`)Z				
+		`1T	`2)	@-	`)+			@$	@,	`)_				
+	@7	`1O	`2!	@-	`)+			@&	@,	`!7				
+	@4	`1P	`2#	@-	`)+			@$	@,	@y	@O			
+		`1Q	`2$	@-	`)+			@$	@,	`!J				
+		`1R	`2&	@-	`)+			@$	@,	`!1	@h			
+`,T	@5	`*b	`1v	@6				@;	@6	Tracked spell Hand of Protection				
+		`*b	`4D	@6				@;	@6	Tracked spell Hand of Sacrifice				
+		`*b	`4E	@6				@;	@6	Tracked spell Hand of Freedom				
 ]=],
     [=[
-`+&	@7	@1friendlyBossHealerOnly	@Kfriendlybosshealeronly	@-	`(|			@&	@,	Only while you are a healer				
-`3;	@7	@1bossTargetHighlightEnabled	`$3	@+	@M	@L	@T	@(	@*	`!i				
+`+-	@7	@1friendlyBossHealerOnly	@Kfriendlybosshealeronly	@-	`)+			@&	@,	Only while you are a healer				
+`38	@7	@1bossTargetHighlightEnabled	`$2	@+	@M	@L	@S	@(	@*	`!h				
 ]=],
     [=[
-`,N	@5	`*T	`-btile.slot.4	@6				@;	@6	`2k				
+`,T	@5	`*b	`-ftile.slot.4	@6				@;	@6	`2r				
 ]=],
     [=[
-`+&	@5	`1^	`21	@-	`(h			@$	@,	`+)				
-		`1d	`26	@-	`(h			@$	@,	`0:				
-		`1g	`29	@-	`(h			@$	@,	`)T				
-		`1h	`2:	@-	`(h			@$	@,	`)V				
-	@7	`1_	`22	@-	`(h			@&	@,	`!5				
-		`1b	`24	@-	`(h			@&	@,	`.f				
-		`1c	`25	@-	`(h			@&	@,	`)M				
-	@4	`1a	`23	@-	`(h			@$	@,	@y	@P			
-		`1e	`27	@-	`(h			@$	@,	`!J				
-		`1f	`28	@-	`(h			@$	@,	`!1	@h			
-`,r	@4	`1J	`1y	@-	@Y	`(l	@_	@$	@,	`05				
-		`1K	`1z	@-	@Y	`(l	@_	@(	@,	`0?				
-		`/>	`2/	@-	@Y	`(l	@_	@$	@,	@y	@P			
-		`/A	`2B	@-	@Y	`(l	@_	@$	@,	`!1	@h			
-Name	@7	`1Y	`20	@-	`,^			@&	@,	`0H				
-`!+	@5	`1W	`2-	@-	`)/			@$	@,	`)T				
-		`1X	`2.	@-	`)/			@$	@,	`)V				
-	@7	`1S	`2)	@-	`)/			@&	@,	`!5				
-	@4	`1T	`2*	@-	`)/			@$	@,	@y	@P			
-		`1U	`2+	@-	`)/			@$	@,	`!J				
-		`1V	`2,	@-	`)/			@$	@,	`!1	@h			
+`+-	@5	`1a	`23	@-	`(q			@$	@,	`+/				
+		`1f	`28	@-	`(q			@$	@,	`0>				
+		`1i	`2;	@-	`(q			@$	@,	`)Z				
+		`1j	`2<	@-	`(q			@$	@,	`)_				
+	@7	`1b	`24	@-	`(q			@&	@,	`!7				
+		`1d	`26	@-	`(q			@&	@,	`.l				
+		`1e	`27	@-	`(q			@&	@,	`)S				
+	@4	`1c	`25	@-	`(q			@$	@,	@y	@O			
+		`1g	`29	@-	`(q			@$	@,	`!J				
+		`1h	`2:	@-	`(q			@$	@,	`!1	@h			
+`,w	@4	`1L	`1{	@-	@Y	`(u	@b	@$	@,	`09				
+		`1M	`1|	@-	@Y	`(u	@b	@(	@,	`0C				
+		`/E	`21	@-	@Y	`(u	@b	@$	@,	@y	@O			
+		`/G	`2D	@-	@Y	`(u	@b	@$	@,	`!1	@h			
+Name	@7	`1^	`22	@-	`,e			@&	@,	`0I				
+`!-	@5	`1Y	`2/	@-	`)3			@$	@,	`)Z				
+		`1Z	`20	@-	`)3			@$	@,	`)_				
+	@7	`1U	`2+	@-	`)3			@&	@,	`!7				
+	@4	`1V	`2,	@-	`)3			@$	@,	@y	@O			
+		`1W	`2-	@-	`)3			@$	@,	`!J				
+		`1X	`2.	@-	`)3			@$	@,	`!1	@h			
 ]=],
     [=[
-`)I	@5	`1m	`2?	@-	`)#			@&	@,	`0N				
+`)O	@5	`1o	`2B	@-	`)-			@&	@,	`0P				
 ]=],
     [=[
-`)I	@4	`1G	`1v	@-	@Y	`(l	@_	@&	@,	`0A	@4			
-		`1H	`1w	@-	@Y	`(l	@_	@&	@,	`0B	@4			
-		`1I	`1x	@-	@Y	`(l	@_	@&	@,	`0C	@4			
-		`1i	`2;	@-	@Y	`(l	`,a	@$	@,	`)j				
-		`1j	`2<	@-	@Y	`(l	`,b	@$	@,	`)j				
-		`1k	`2=	@-	@Y	`(l	`,c	@$	@,	`)j				
-		`1l	`2>	@-	@Y	`(l	`,d	@$	@,	`)j				
-		`/?	`2A	@-	@Y	`(l	@_	@$	@,	`,+				
+`)O	@4	`1I	`1x	@-	@Y	`(u	@b	@&	@,	`0D	@4			
+		`1J	`1y	@-	@Y	`(u	@b	@&	@,	`0E	@4			
+		`1K	`1z	@-	@Y	`(u	@b	@&	@,	`0F	@4			
+		`1k	`2=	@-	@Y	`(u	`,f	@$	@,	`)s				
+		`1l	`2>	@-	@Y	`(u	`,g	@$	@,	`)s				
+		`1m	`2?	@-	@Y	`(u	`,h	@$	@,	`)s				
+		`1n	`2A	@-	@Y	`(u	`,i	@$	@,	`)s				
+		`/F	`2C	@-	@Y	`(u	@b	@$	@,	`,1				
 ]=],
     [=[
-`)I	@5	`1n	`4n	@-	`)#	@<	@f	@&	@,	`0I				
+`)O	@5	`1p	`4e	@-	`)-	@<	@e	@&	@,	`0J				
 ]=],
     [=[
-`!O	@5	`(qdurationBarDisplay	`)9durationbardisplay	@6	`-<	@>	`)4	@(	@A	`)H				
-		`(odurationBarDisplay	`)2durationbardisplay	@6	`->	@>	`)5	@(	@A	`)H				
-		@e	`4Fonly-mine	@6	@#	@>	`)a	@&	@A	`)M				
-		@e	`1snon-player	@6	@#	@>	`*#	@&	@A	`,s				
-		@e	`1sonly-mine	@6	@#	@>	`*#	@&	@A	`)M				
-	@7	`8W	`8z	@6	`-<	@>	`)4	@&	@A	`)m				
-		`8Y	`8{	@6	`->	@>	`)5	@&	@A	`)m				
-`)I	@5	`*)	`9(	@-				`!2	@,	<client_world stub>				
+`!N	@5	`({durationBarDisplay	`)?durationbardisplay	@6	`-A	@>	`):	@(	@A	`)N				
+		`(ydurationBarDisplay	`)8durationbardisplay	@6	`-C	@>	`);	@(	@A	`)N				
+		@d	`4<only-mine	@6	@#	@>	`)h	@&	@A	`)S				
+		@d	`1unon-player	@6	@#	@>	`*.	@&	@A	`,x				
+		@d	`1uonly-mine	@6	@#	@>	`*.	@&	@A	`)S				
+	@7	`8C	`8f	@6	`-A	@>	`):	@&	@A	`)v				
+		`8E	`8g	@6	`-C	@>	`);	@&	@A	`)v				
+`)O	@5	`*1	`8n	@-				`!2	@,	<client_world stub>				
 ]=],
     [=[
-`)I	@5	`47	`4k	@-	`)^	@<	@f	@&	@,	`2z				
+`)O	@5	`4.	`4b	@-	`)g	@<	@e	@&	@,	`2z				
 ]=],
     [=[
-`)I	@5	`48	`4l	@-	@Y	`(l	@_	@&	@,	`31				
+`)O	@5	`4/	`4c	@-	@Y	`(u	@b	@&	@,	`30				
 ]=],
     [=[
-`)I	@7	`49	`4m	@-	@Y	`(l	@_	@&	@,	`3g				
+`)O	@7	`40	`4d	@-	@Y	`(u	@b	@&	@,	`3_				
 ]=],
     [=[
-`)I	@5	`4<	@Ksmallraidasparty	@-	`)^	@<	@X	@&	@,	`3d				
+`)O	@5	`43	@Ksmallraidasparty	@-	`)g	@<	@X	@&	@,	`3Y				
 ]=],
     [=[
-`!+	@5	@1raidManagerMode	`4Praid_manager	@-	@_			@(	@,	`6L				
-`)I	@5	`8b	@Kpreserveraidgroups	@-	`)^			@&	@,	`6v				
+`!-	@5	@1raidManagerMode	`4Graid_manager	@-	@b			@(	@,	`6.				
+`)O	@5	`8J	@Kpreserveraidgroups	@-	`)g			@&	@,	`6^				
 ]=],
     [=[
-`!O	@H	`(qlayer	`*ulayer	@6	@#	@>	`*a	@$	@A	`(e	@H			
-		`(olayer	`*vlayer	@6	@#	@>	`*z	@$	@A	`(e	@H			
-		`(rlayer	`,Blayer	@6	@#	@>	`*b	@$	@A	`(e	@H			
-	@5	`(qcooldownDecimalSeconds	`)9cooldowndecimalseconds	@6	`-;	@>	`)4	@$	@A	`)=				
-		`(qcooldownSwipeReverse	`)9cooldown-swipe-direction	@6	`-;	@>	`)4	@(	@A	`)p				
-		`(qcooldownX	`)9cooldownx	@6	`-;	@>	`)4	@$	@A	`+!				
-		`(qcooldownY	`)9cooldowny	@6	`-;	@>	`)4	@$	@A	`+#				
-		`(qdurationBarDirection	`)9durationbardirection	@6	`-<	@>	`)4	@(	@A	`)i				
-		`(qgrowth	`*ugrowth	@6	@#	@>	`*a	@(	@A	`*$				
-		`(qmax	`*umax	@6	@#	@>	`*a	@$	@A	Max				
-		`(qperRow	`*uperrow	@6	@#	@>	`*a	@$	@A	`*:				
-		`(qsortMethod	`)9sortmethod	@6	@#	@>	`;5	@(	@A	`)w				
-		`(qsortReverse	`)9sort-direction	@6	@#	@>	`;5	@(	@A	`*9				
-		`(qstackX	`)9stackx	@6	`/(	@>	`)4	@$	@A	`+,				
-		`(qstackY	`)9stacky	@6	`/(	@>	`)4	@$	@A	`+-				
-		`(ocooldownDecimalSeconds	`)2cooldowndecimalseconds	@6	`-=	@>	`)5	@$	@A	`)=				
-		`(ocooldownSwipeReverse	`)2cooldown-swipe-direction	@6	`-=	@>	`)5	@(	@A	`)p				
-		`(ocooldownX	`)2cooldownx	@6	`-=	@>	`)5	@$	@A	`+!				
-		`(ocooldownY	`)2cooldowny	@6	`-=	@>	`)5	@$	@A	`+#				
-		`(odurationBarDirection	`)2durationbardirection	@6	`->	@>	`)5	@(	@A	`)i				
-		`(ogrowth	`*vgrowth	@6	@#	@>	`*z	@(	@A	`*$				
-		`(omax	`*vmax	@6	@#	@>	`*z	@$	@A	Max				
-		`(operRow	`*vperrow	@6	@#	@>	`*z	@$	@A	`*:				
-		`(osortMethod	`)2sortmethod	@6	@#	@>	`;6	@(	@A	`)w				
-		`(osortReverse	`)2sort-direction	@6	@#	@>	`;6	@(	@A	`*9				
-		`(ostackX	`)2stackx	@6	`/*	@>	`)5	@$	@A	`+,				
-		`(ostackY	`)2stacky	@6	`/*	@>	`)5	@$	@A	`+-				
-		`(rcooldownDecimalSeconds	`)3cooldowndecimalseconds	@6	`-?	@>	`)A	@$	@A	`)=				
-		`(rcooldownSwipeReverse	`)3cooldown-swipe-direction	@6	`-?	@>	`)A	@(	@A	`)p				
-		`(rcooldownX	`)3cooldownx	@6	`-?	@>	`)A	@$	@A	`+!				
-		`(rcooldownY	`)3cooldowny	@6	`-?	@>	`)A	@$	@A	`+#				
-		`(rdurationBarDirection	`)3durationbardirection	@6	`/+	@>	`)A	@(	@A	`)i				
-		`(rdurationBarDisplay	`)3durationbardisplay	@6	`/+	@>	`)A	@(	@A	`)H				
-		`(rgrowth	`,Bgrowth	@6	@#	@>	`*b	@(	@A	`*$				
-		`(rmax	`,Bmax	@6	@#	@>	`*b	@$	@A	Max				
-		`(rperRow	`,Bperrow	@6	@#	@>	`*b	@$	@A	`*:				
-		`(rsortMethod	`)3sortmethod	@6	@#	@>	`;8	@(	@A	`)w				
-		`(rsortReverse	`)3sort-direction	@6	@#	@>	`;8	@(	@A	`*9				
+`!N	@H	`({layer	`+!layer	@6	@#	@>	`*j	@$	@A	`(n	@H			
+		`(ylayer	`+#layer	@6	@#	@>	`+(	@$	@A	`(n	@H			
+		`(|layer	`,Ilayer	@6	@#	@>	`*k	@$	@A	`(n	@H			
+	@5	`({cooldownDecimalSeconds	`)?cooldowndecimalseconds	@6	`-?	@>	`):	@$	@A	`)D				
+		`({cooldownSwipeReverse	`)?cooldown-swipe-direction	@6	`-?	@>	`):	@(	@A	`)y				
+		`({cooldownX	`)?cooldownx	@6	`-?	@>	`):	@$	@A	`+*				
+		`({cooldownY	`)?cooldowny	@6	`-?	@>	`):	@$	@A	`++				
+		`({durationBarDirection	`)?durationbardirection	@6	`-A	@>	`):	@(	@A	`)r				
+		`({growth	`+!growth	@6	@#	@>	`*j	@(	@A	`*/				
+		`({max	`+!max	@6	@#	@>	`*j	@$	@A	Max				
+		`({perRow	`+!perrow	@6	@#	@>	`*j	@$	@A	`*E				
+		`({sortMethod	`)?sortmethod	@6	@#	@>	`:c	@(	@A	`*&				
+		`({sortReverse	`)?sort-direction	@6	@#	@>	`:c	@(	@A	`*D				
+		`({stackX	`)?stackx	@6	`/.	@>	`):	@$	@A	`+2				
+		`({stackY	`)?stacky	@6	`/.	@>	`):	@$	@A	`+3				
+		`(ycooldownDecimalSeconds	`)8cooldowndecimalseconds	@6	`-B	@>	`);	@$	@A	`)D				
+		`(ycooldownSwipeReverse	`)8cooldown-swipe-direction	@6	`-B	@>	`);	@(	@A	`)y				
+		`(ycooldownX	`)8cooldownx	@6	`-B	@>	`);	@$	@A	`+*				
+		`(ycooldownY	`)8cooldowny	@6	`-B	@>	`);	@$	@A	`++				
+		`(ydurationBarDirection	`)8durationbardirection	@6	`-C	@>	`);	@(	@A	`)r				
+		`(ygrowth	`+#growth	@6	@#	@>	`+(	@(	@A	`*/				
+		`(ymax	`+#max	@6	@#	@>	`+(	@$	@A	Max				
+		`(yperRow	`+#perrow	@6	@#	@>	`+(	@$	@A	`*E				
+		`(ysortMethod	`)8sortmethod	@6	@#	@>	`:d	@(	@A	`*&				
+		`(ysortReverse	`)8sort-direction	@6	@#	@>	`:d	@(	@A	`*D				
+		`(ystackX	`)8stackx	@6	`/0	@>	`);	@$	@A	`+2				
+		`(ystackY	`)8stacky	@6	`/0	@>	`);	@$	@A	`+3				
+		`(|cooldownDecimalSeconds	`)9cooldowndecimalseconds	@6	`-D	@>	`)F	@$	@A	`)D				
+		`(|cooldownSwipeReverse	`)9cooldown-swipe-direction	@6	`-D	@>	`)F	@(	@A	`)y				
+		`(|cooldownX	`)9cooldownx	@6	`-D	@>	`)F	@$	@A	`+*				
+		`(|cooldownY	`)9cooldowny	@6	`-D	@>	`)F	@$	@A	`++				
+		`(|durationBarDirection	`)9durationbardirection	@6	`/1	@>	`)F	@(	@A	`)r				
+		`(|durationBarDisplay	`)9durationbardisplay	@6	`/1	@>	`)F	@(	@A	`)N				
+		`(|growth	`,Igrowth	@6	@#	@>	`*k	@(	@A	`*/				
+		`(|max	`,Imax	@6	@#	@>	`*k	@$	@A	Max				
+		`(|perRow	`,Iperrow	@6	@#	@>	`*k	@$	@A	`*E				
+		`(|sortMethod	`)9sortmethod	@6	@#	@>	`:f	@(	@A	`*&				
+		`(|sortReverse	`)9sort-direction	@6	@#	@>	`:f	@(	@A	`*D				
 ]=],
     [=[
-		`(rstackX	`)3stackx	@6	`/,	@>	`)A	@$	@A	`+,				
-		`(rstackY	`)3stacky	@6	`/,	@>	`)A	@$	@A	`+-				
-	@7	`8VhidePermanent	`4Fhide-permanent	@6	@#	@>	`)a	@&	@A	`*K				
-		`(qshowCooldown	`)9showcooldown	@6	`0V	@>	`)4	@&	@A	`)l				
-		`(qshowCooldownSwipe	`)9showcooldownswipe	@6	`0V	@>	`)4	@&	@A	`)k				
-		`(qshowStacks	`)9showstacks	@6	`/(	@>	`)4	@&	@A	`)n				
-		`(qshowTooltip	`)9showtooltip	@6	`0V	@>	`)4	@&	@A	`)o				
-		`8XhidePermanent	`1shide-permanent	@6	@#	@>	`*#	@&	@A	`*K				
-		`(oenabled	`9!enabled	@6	@#	@>	`*z	@&	@A	`,O				
-		`(oshowCooldown	`)2showcooldown	@6	`/)	@>	`)5	@&	@A	`)l				
-		`(oshowCooldownSwipe	`)2showcooldownswipe	@6	`/)	@>	`)5	@&	@A	`)k				
-		`(oshowStacks	`)2showstacks	@6	`/*	@>	`)5	@&	@A	`)n				
-		`(oshowTooltip	`)2showtooltip	@6	`/)	@>	`)5	@&	@A	`)o				
-		`8Z	`8}enabled	@6	@#	@>	`*a	@&	@A	`,O				
-		`8Z	`8|root.enabled	@6	@#	@>	`*a	@&	@A	Enable group auras				
-		`(rautoBlacklistBuffs	`4Gauto-blacklist-buffs	@6	@#	@>	`*b	@&	@A	Auto-blacklist from Buffs				
-		`(renabled	`4Genabled	@6	@#	@>	`*b	@&	@A	`,O				
-		`(rshowCooldown	`)3showcooldown	@6	`0W	@>	`)A	@&	@A	`)l				
-		`(rshowCooldownSwipe	`)3showcooldownswipe	@6	`0W	@>	`)A	@&	@A	`)k				
-		`(rshowDurationBar	`)3showdurationbar	@6	`/+	@>	`)A	@&	@A	`)m				
-		`(rshowStacks	`)3showstacks	@6	`/,	@>	`)A	@&	@A	`)n				
-		`(rshowTooltip	`)3showtooltip	@6	`0W	@>	`)A	@&	@A	`)o				
-	@4	`(qanchor	`*uanchor	@6	@#	@>	`*a	@(	@A	@V				
-		`(qcooldownAnchor	`)9cooldownanchor	@6	`-;	@>	`)4	@(	@A	`0(				
-		`(qcooldownSize	`)9cooldownsize	@6	`-;	@>	`)4	@$	@A	`0)	@4			
-		`(qdurationBarHeight	`)9durationbarheight	@6	`-<	@>	`)4	@$	@A	@y	@P			
-		`(qdurationBarPosition	`)9durationbarposition	@6	`-<	@>	`)4	@(	@A	`).				
-		`(qiconScale	`*uicon-scale	@6	@#	@>	`*a	@$	@A	`02				
-		`(qiconZoom	`)9iconzoom	@6	`0V	@>	`)4	@$	@A	`)-				
-		`(qsize	`*usize	@6	@#	@>	`*a	@$	@A	`(n	@4			
-		`(qspacing	`*uspacing	@6	@#	@>	`*a	@$	@A	Gap				
-		`(qstackAnchor	`)9stackanchor	@6	`/(	@>	`)4	@(	@A	`0J				
-		`(qstackSize	`)9stacksize	@6	`/(	@>	`)4	@$	@A	`0K	@4			
-		`(oanchor	`*vanchor	@6	@#	@>	`*z	@(	@A	@V				
-		`(ocooldownAnchor	`)2cooldownanchor	@6	`-=	@>	`)5	@(	@A	`0(				
-		`(ocooldownSize	`)2cooldownsize	@6	`-=	@>	`)5	@$	@A	`0)	@4			
-		`(odurationBarHeight	`)2durationbarheight	@6	`->	@>	`)5	@$	@A	@y	@P			
+		`(|stackX	`)9stackx	@6	`/2	@>	`)F	@$	@A	`+2				
+		`(|stackY	`)9stacky	@6	`/2	@>	`)F	@$	@A	`+3				
+	@7	`8BhidePermanent	`4<hide-permanent	@6	@#	@>	`)h	@&	@A	`*U				
+		`({showCooldown	`)?showcooldown	@6	`0X	@>	`):	@&	@A	`)u				
+		`({showCooldownSwipe	`)?showcooldownswipe	@6	`0X	@>	`):	@&	@A	`)t				
+		`({showStacks	`)?showstacks	@6	`/.	@>	`):	@&	@A	`)w				
+		`({showTooltip	`)?showtooltip	@6	`0X	@>	`):	@&	@A	`)x				
+		`8DhidePermanent	`1uhide-permanent	@6	@#	@>	`*.	@&	@A	`*U				
+		`(yenabled	`8jenabled	@6	@#	@>	`+(	@&	@A	`,U				
+		`(yshowCooldown	`)8showcooldown	@6	`//	@>	`);	@&	@A	`)u				
+		`(yshowCooldownSwipe	`)8showcooldownswipe	@6	`//	@>	`);	@&	@A	`)t				
+		`(yshowStacks	`)8showstacks	@6	`/0	@>	`);	@&	@A	`)w				
+		`(yshowTooltip	`)8showtooltip	@6	`//	@>	`);	@&	@A	`)x				
+		`8F	`8ienabled	@6	@#	@>	`*j	@&	@A	`,U				
+		`8F	`8hroot.enabled	@6	@#	@>	`*j	@&	@A	Enable group auras				
+		`(|autoBlacklistBuffs	`4=auto-blacklist-buffs	@6	@#	@>	`*k	@&	@A	Auto-blacklist from Buffs				
+		`(|enabled	`4=enabled	@6	@#	@>	`*k	@&	@A	`,U				
+		`(|showCooldown	`)9showcooldown	@6	`0Y	@>	`)F	@&	@A	`)u				
+		`(|showCooldownSwipe	`)9showcooldownswipe	@6	`0Y	@>	`)F	@&	@A	`)t				
+		`(|showDurationBar	`)9showdurationbar	@6	`/1	@>	`)F	@&	@A	`)v				
+		`(|showStacks	`)9showstacks	@6	`/2	@>	`)F	@&	@A	`)w				
+		`(|showTooltip	`)9showtooltip	@6	`0Y	@>	`)F	@&	@A	`)x				
+	@4	`({anchor	`+!anchor	@6	@#	@>	`*j	@(	@A	@V				
+		`({cooldownAnchor	`)?cooldownanchor	@6	`-?	@>	`):	@(	@A	`0,				
+		`({cooldownSize	`)?cooldownsize	@6	`-?	@>	`):	@$	@A	`0-	@4			
+		`({durationBarHeight	`)?durationbarheight	@6	`-A	@>	`):	@$	@A	@y	@O			
+		`({durationBarPosition	`)?durationbarposition	@6	`-A	@>	`):	@(	@A	`)4				
+		`({iconScale	`+!icon-scale	@6	@#	@>	`*j	@$	@A	`08				
+		`({iconZoom	`)?iconzoom	@6	`0X	@>	`):	@$	@A	`)2				
+		`({size	`+!size	@6	@#	@>	`*j	@$	@A	`(v	@4			
+		`({spacing	`+!spacing	@6	@#	@>	`*j	@$	@A	Gap				
+		`({stackAnchor	`)?stackanchor	@6	`/.	@>	`):	@(	@A	`0K				
+		`({stackSize	`)?stacksize	@6	`/.	@>	`):	@$	@A	`0L	@4			
+		`(yanchor	`+#anchor	@6	@#	@>	`+(	@(	@A	@V				
+		`(ycooldownAnchor	`)8cooldownanchor	@6	`-B	@>	`);	@(	@A	`0,				
+		`(ycooldownSize	`)8cooldownsize	@6	`-B	@>	`);	@$	@A	`0-	@4			
+		`(ydurationBarHeight	`)8durationbarheight	@6	`-C	@>	`);	@$	@A	@y	@O			
 ]=],
     [=[
-		`(odurationBarPosition	`)2durationbarposition	@6	`->	@>	`)5	@(	@A	`).				
-		`(oiconScale	`*vicon-scale	@6	@#	@>	`*z	@$	@A	`02				
-		`(oiconZoom	`)2iconzoom	@6	`/)	@>	`)5	@$	@A	`)-				
-		`(osize	`*vsize	@6	@#	@>	`*z	@$	@A	`(n	@4			
-		`(ospacing	`*vspacing	@6	@#	@>	`*z	@$	@A	Gap				
-		`(ostackAnchor	`)2stackanchor	@6	`/*	@>	`)5	@(	@A	`0J				
-		`(ostackSize	`)2stacksize	@6	`/*	@>	`)5	@$	@A	`0K	@4			
-		@1auras.dynamicScale	`$jgf_auras.auras.group-style.root.dynamicscale	@6	aura_style_group_party_buff_large_groups	@>	`)4	@&	@A	Scale Icons for Large Groups				
-		`(ranchor	`,Banchor	@6	@#	@>	`*b	@(	@A	@V				
-		`(rcooldownAnchor	`)3cooldownanchor	@6	`-?	@>	`)A	@(	@A	`0(				
-		`(rcooldownSize	`)3cooldownsize	@6	`-?	@>	`)A	@$	@A	`0)	@4			
-		`(rdurationBarHeight	`)3durationbarheight	@6	`/+	@>	`)A	@$	@A	@y	@P			
-		`(rdurationBarPosition	`)3durationbarposition	@6	`/+	@>	`)A	@(	@A	`).				
-		`(riconScale	`,Bicon-scale	@6	@#	@>	`*b	@$	@A	`02				
-		`(riconZoom	`)3iconzoom	@6	`0W	@>	`)A	@$	@A	`)-				
-		`(rsize	`,Bsize	@6	@#	@>	`*b	@$	@A	`(n	@4			
-		`(rspacing	`,Bspacing	@6	@#	@>	`*b	@$	@A	Gap				
-		`(rstackAnchor	`)3stackanchor	@6	`/,	@>	`)A	@(	@A	`0J				
-		`(rstackSize	`)3stacksize	@6	`/,	@>	`)A	@$	@A	`0K	@4			
-`3$	@:	@1ciAlpha	`$jgf_indicators.group.corner.alpha	@{	ci			@$	@,	Alpha				
-	@H	@1ciLayer	`):cilayer	@{	ci			@$	@,	`(e	@H			
-	@5	@1ciSlotBL	`/Ebl	@{	ci			@(	@,	Bottom Left Indicator				
-		@1ciSlotBR	`/Ebr	@{	ci			@(	@,	Bottom Right Indicator				
-		@1ciSlotC	`/Ec	@{	ci			@(	@,	Center Indicator				
-		@1ciSlotTL	`/Etl	@{	ci			@(	@,	Top Left Indicator				
-		@1ciSlotTR	`/Etr	@{	ci			@(	@,	Top Right Indicator				
-	@7	@1ciEnabled	`):cienabled	@{	ci			@&	@,	Corner Indicators				
-	@4	@1ciSize	`):cisize	@{	ci			@$	@,	Icon Size	@4			
-`!T	@:	@1dispelOverlayAlpha	`)Fdispeloverlayalpha	`)C	`,V			@$	@,	`!U				
-		@1dispelSymbolAlpha	`)Fdispelsymbolalpha	`)C	`*r			@$	@,	`7*				
-	@H	@1dispelOverlayLayer	`)Fdispeloverlaylayer	`)C	`,V			@$	@,	`0*	@H			
-		@1dispelSymbolLayer	`)Fdispelsymbollayer	`)C	`*r			@$	@,	`0*	@H			
-	@5	`(odispelBorderMode	`)2dispel-border-mode	@6	`/)	@>	`)5	@(	@A	`*I				
-		@1debuffStripeEdge	`)Fdebuffstripeedge	`)C	`3z			@(	@,	Stripe edge				
-		@1dispelBorderTrigger	`#^	@+	@M	@L	@T	@(	@*	`!n				
-		@1dispelOutlineMode	`#W	@+	@M	@L	@T	@(	@*	`!m				
+		`(ydurationBarPosition	`)8durationbarposition	@6	`-C	@>	`);	@(	@A	`)4				
+		`(yiconScale	`+#icon-scale	@6	@#	@>	`+(	@$	@A	`08				
+		`(yiconZoom	`)8iconzoom	@6	`//	@>	`);	@$	@A	`)2				
+		`(ysize	`+#size	@6	@#	@>	`+(	@$	@A	`(v	@4			
+		`(yspacing	`+#spacing	@6	@#	@>	`+(	@$	@A	Gap				
+		`(ystackAnchor	`)8stackanchor	@6	`/0	@>	`);	@(	@A	`0K				
+		`(ystackSize	`)8stacksize	@6	`/0	@>	`);	@$	@A	`0L	@4			
+		@1auras.dynamicScale	`$kgf_auras.auras.group-style.root.dynamicscale	@6	aura_style_group_party_buff_large_groups	@>	`):	@&	@A	Scale Icons for Large Groups				
+		`(|anchor	`,Ianchor	@6	@#	@>	`*k	@(	@A	@V				
+		`(|cooldownAnchor	`)9cooldownanchor	@6	`-D	@>	`)F	@(	@A	`0,				
+		`(|cooldownSize	`)9cooldownsize	@6	`-D	@>	`)F	@$	@A	`0-	@4			
+		`(|durationBarHeight	`)9durationbarheight	@6	`/1	@>	`)F	@$	@A	@y	@O			
+		`(|durationBarPosition	`)9durationbarposition	@6	`/1	@>	`)F	@(	@A	`)4				
+		`(|iconScale	`,Iicon-scale	@6	@#	@>	`*k	@$	@A	`08				
+		`(|iconZoom	`)9iconzoom	@6	`0Y	@>	`)F	@$	@A	`)2				
+		`(|size	`,Isize	@6	@#	@>	`*k	@$	@A	`(v	@4			
+		`(|spacing	`,Ispacing	@6	@#	@>	`*k	@$	@A	Gap				
+		`(|stackAnchor	`)9stackanchor	@6	`/2	@>	`)F	@(	@A	`0K				
+		`(|stackSize	`)9stacksize	@6	`/2	@>	`)F	@$	@A	`0L	@4			
+`3$	@:	@1ciAlpha	`$kgf_indicators.group.corner.alpha	@{	ci			@$	@,	Alpha				
+	@H	@1ciLayer	`)Acilayer	@{	ci			@$	@,	`(n	@H			
+	@5	@1ciSlotBL	`/Kbl	@{	ci			@(	@,	Bottom Left Indicator				
+		@1ciSlotBR	`/Kbr	@{	ci			@(	@,	Bottom Right Indicator				
+		@1ciSlotC	`/Kc	@{	ci			@(	@,	Center Indicator				
+		@1ciSlotTL	`/Ktl	@{	ci			@(	@,	Top Left Indicator				
+		@1ciSlotTR	`/Ktr	@{	ci			@(	@,	Top Right Indicator				
+	@7	@1ciEnabled	`)Acienabled	@{	ci			@&	@,	Corner Indicators				
+	@4	@1ciSize	`)Acisize	@{	ci			@$	@,	Icon Size	@4			
+`!S	@:	@1dispelOverlayAlpha	`)Ldispeloverlayalpha	`)I	`,_			@$	@,	`!T				
+		@1dispelSymbolAlpha	`)Ldispelsymbolalpha	`)I	`*{			@$	@,	`6n				
+	@H	@1dispelOverlayLayer	`)Ldispeloverlaylayer	`)I	`,_			@$	@,	`0.	@H			
+		@1dispelSymbolLayer	`)Ldispelsymbollayer	`)I	`*{			@$	@,	`0.	@H			
+	@5	`(ydispelBorderMode	`)8dispel-border-mode	@6	`//	@>	`);	@(	@A	`*S				
+		@1debuffStripeEdge	`)Ldebuffstripeedge	`)I	`3q			@(	@,	Stripe edge				
+		@1dispelBorderTrigger	`#^	@+	@M	@L	@S	@(	@*	`!m				
+		@1dispelOutlineMode	`#W	@+	@M	@L	@S	@(	@*	`!l				
 ]=],
     [=[
-		@1dispelOverlayOnHealth	`)Fdispeloverlayonhealth	`)C	`,V			@&	@,	`6}				
-		@1dispelOverlayPreview	`)Fdispeloverlaypreview	`)C	`,V			@&	@,	Runtime Preview: live GroupFrames				
-		@1dispelOverlayStyle	`)Fdispeloverlaystyle	`)C	`,V			@(	@,	`6r				
-		@1dispelOverlayTrigger	`)Fdispeloverlaytrigger	`)C	`,V			@(	@,	`6q				
-		@1dispelSymbolGrowth	`)Fdispelsymbolgrowth	`)C	`*r			@(	@,	Grow				
-		@1dispelSymbolMode	`)Fdispelsymbolmode	`)C	`*r			@(	@,	Show				
-		@1dispelSymbolStyle	`)Fdispelsymbolstyle	`)C	`*r			@(	@,	`7+				
-		@1dispelSymbolTrigger	`)Fdispelsymboltrigger	`)C	`*r			@(	@,	`7)				
-	@7	@1debuffStripeEnabled	`)Fdebuffstripeenabled	`)C	`3z			@&	@,	Debuff Stripe				
-		@1dispelBorderShowOn	`#Z	@+	@M	@L	@T	@(	@*	`#0				
-		@1dispelOverlayEnabled	`)Fdispeloverlayenabled	`)C	`,V			@&	@,	`6T				
-		@1dispelSymbolEnabled	`)Fdispelsymbolenabled	`)C	`*r			@&	@,	`6U				
-	@4	@1debuffStripeHeight	`)Fdebuffstripeheight	`)C	`3z			@$	@,	Stripe height	@P			
-		@1dispelSymbolAnchor	`)Fdispelsymbolanchor	`)C	`*r			@(	@,	`7(				
-		@1dispelSymbolSize	`)Fdispelsymbolsize	`)C	`*r			@$	@,	`7,	@4			
-		@1dispelSymbolSpacing	`)Fdispelsymbolspacing	`)C	`*r			@$	@,	`7-				
-`!9	`!:	@1gradientDirDown	`$#	@+	@=			@;	@*	`!4				
-		@1gradientDirLeft	`$$	@+	@=			@;	@*	`!6				
-		@1gradientDirRight	`$&	@+	@=			@;	@*	`!7				
+		@1dispelOverlayOnHealth	`)Ldispeloverlayonhealth	`)I	`,_			@&	@,	`6e				
+		@1dispelOverlayPreview	`)Ldispeloverlaypreview	`)I	`,_			@&	@,	Runtime Preview: live GroupFrames				
+		@1dispelOverlayStyle	`)Ldispeloverlaystyle	`)I	`,_			@(	@,	`6S				
+		@1dispelOverlayTrigger	`)Ldispeloverlaytrigger	`)I	`,_			@(	@,	`6R				
+		@1dispelSymbolGrowth	`)Ldispelsymbolgrowth	`)I	`*{			@(	@,	Grow				
+		@1dispelSymbolMode	`)Ldispelsymbolmode	`)I	`*{			@(	@,	Show				
+		@1dispelSymbolStyle	`)Ldispelsymbolstyle	`)I	`*{			@(	@,	`6o				
+		@1dispelSymbolTrigger	`)Ldispelsymboltrigger	`)I	`*{			@(	@,	`6m				
+	@7	@1debuffStripeEnabled	`)Ldebuffstripeenabled	`)I	`3q			@&	@,	Debuff Stripe				
+		@1dispelBorderShowOn	`#Z	@+	@M	@L	@S	@(	@*	`#/				
+		@1dispelOverlayEnabled	`)Ldispeloverlayenabled	`)I	`,_			@&	@,	`6;				
+		@1dispelSymbolEnabled	`)Ldispelsymbolenabled	`)I	`*{			@&	@,	`6<				
+	@4	@1debuffStripeHeight	`)Ldebuffstripeheight	`)I	`3q			@$	@,	Stripe height	@O			
+		@1dispelSymbolAnchor	`)Ldispelsymbolanchor	`)I	`*{			@(	@,	`6l				
+		@1dispelSymbolSize	`)Ldispelsymbolsize	`)I	`*{			@$	@,	`6p	@4			
+		@1dispelSymbolSpacing	`)Ldispelsymbolspacing	`)I	`*{			@$	@,	`6q				
+`!.	`!8	@1gradientDirDown	`$#	@+	@=			@;	@*	`!3				
+		@1gradientDirLeft	`$$	@+	@=			@;	@*	`!4				
+		@1gradientDirRight	`$&	@+	@=			@;	@*	`!5				
 		@1gradientDirUp	`#Q	@+	@=			@;	@*	Up				
-	@:	@1absorbBarOpacity	`#H	@+	@8	@9	@U	@$	@*	@k				
-		@1colorHealthTextByHealth	`#q	@/	`!$			@(	@/	`!V				
+	@:	@1absorbBarOpacity	`#H	@+	@8	@9	@T	@$	@*	@k				
+		@1colorHealthTextByHealth	`#q	@/	`!#			@(	@/	`!U				
 		@1healAbsorbBarOpacity	`#A	@+	@8	@9	@c	@$	@*	@k				
 		@1healPredictionBarOpacity	`#:	@+	@8	@9	@^	@$	@*	@k				
-		@1hpBarAlpha	@Khpbaralpha	@-	`(t	`,W	`)*	@$	@,	`,)				
-		@1hpBgAlpha	@Khpbgalpha	@-	`(t	`,W	`)*	@$	@,	`*|				
-		@1tempMaxHealthBackgroundOpacity	`#i	@+	@v			@$	@*	`!S				
-		@1tempMaxHealthColor	`#j	@+	@v			@F	@*	`!y				
-		@1tempMaxHealthOpacity	`#l	@+	@v			@$	@*	`!U				
-	@5	@1fullHealthAbsorbStripe	`#E	@+	@8	@9	@U	@&	@*	`!q				
-		@1gradientStrength	`#R	@+	@=			@$	@*	`!W				
-		@1healPredAllHealers	`#5	@+	@8	@9	@^	@&	@*	`!w				
-		@1healthEdgeStyle	@Khealthedgestyle	@-	@_			@(	@,	Fill edge				
-		@1healthGainStyle	@Khealthgainstyle	@-	@_			@(	@,	Heal				
-		@1healthGlossStrength	`#L	@+	@=			@$	@*	`!t				
-		@1healthLossStyle	@Khealthlossstyle	@-	@_			@(	@,	`6g				
+		@1hpBarAlpha	@Khpbaralpha	@-	`)7	`,a	`)G	@$	@,	`.^				
+		@1hpBgAlpha	@Khpbgalpha	@-	`)7	`,a	`)G	@$	@,	`,/				
+		@1tempMaxHealthBackgroundOpacity	`#i	@+	@v			@$	@*	`!R				
+		@1tempMaxHealthColor	`#j	@+	@v			@F	@*	`!x				
+		@1tempMaxHealthOpacity	`#l	@+	@v			@$	@*	`!T				
+	@5	@1fullHealthAbsorbStripe	`#E	@+	@8	@9	@T	@&	@*	`!p				
+		@1gradientStrength	`#R	@+	@=			@$	@*	`!V				
+		@1healPredAllHealers	`#5	@+	@8	@9	@^	@&	@*	`!v				
+		@1healthEdgeStyle	@Khealthedgestyle	@-	@b			@(	@,	Fill edge				
+		@1healthGainStyle	@Khealthgainstyle	@-	@b			@(	@,	Heal				
+		@1healthGlossStrength	`#L	@+	@=			@$	@*	`!s				
+		@1healthLossStyle	@Khealthlossstyle	@-	@b			@(	@,	`6G				
 ]=],
     [=[
-		@1hpFullValueShort	@Khpfullvalueshort	@-	@C	@.	hp	@&	@,	`0F				
-		@1overAbsorbOverlay	`#I	@+	@8	@9	@U	@&	@*	`!}				
-	@7	@1enableGradient	`#O	@+	@=			@&	@*	`!:				
-		@1healAbsorbEnabled	`#=	@+	@8	@9	@c	@&	@*	`#/				
-		@1healPredEnabled	`#7	@+	@8	@9	@^	@&	@*	`#-				
-		@1healthGlossEnabled	`#K	@+	@=			@&	@*	`!s				
-		@1tempMaxHealthEnabled	`#k	@+	@v			@&	@*	`#.				
-	@4	@1absorbAnchorMode	`#C	@+	@8	@9	@U	@(	@*	@V				
-		@1absorbBarHeight	`#F	@+	@8	@9	@U	@$	@*	`!-	@P			
-		@1absorbBarOffsetY	`#G	@+	@8	@9	@U	@$	@*	`!,	y			
+		@1hpFullValueShort	@Khpfullvalueshort	@-	@C	@.	hp	@&	@,	`.k				
+		@1overAbsorbOverlay	`#I	@+	@8	@9	@T	@&	@*	`!|				
+	@7	@1enableGradient	`#O	@+	@=			@&	@*	`!8				
+		@1healAbsorbEnabled	`#=	@+	@8	@9	@c	@&	@*	`#.				
+		@1healPredEnabled	`#7	@+	@8	@9	@^	@&	@*	`#,				
+		@1healthGlossEnabled	`#K	@+	@=			@&	@*	`!r				
+		@1tempMaxHealthEnabled	`#k	@+	@v			@&	@*	`#-				
+	@4	@1absorbAnchorMode	`#C	@+	@8	@9	@T	@(	@*	@V				
+		@1absorbBarHeight	`#F	@+	@8	@9	@T	@$	@*	`!,	@O			
+		@1absorbBarOffsetY	`#G	@+	@8	@9	@T	@$	@*	`!+	y			
 		@1healAbsorbAnchorMode	`#<	@+	@8	@9	@c	@(	@*	@V				
-		@1healAbsorbBarHeight	`#>	@+	@8	@9	@c	@$	@*	`!-	@P			
-		@1healAbsorbBarOffsetY	`#?	@+	@8	@9	@c	@$	@*	`!,	y			
+		@1healAbsorbBarHeight	`#>	@+	@8	@9	@c	@$	@*	`!,	@O			
+		@1healAbsorbBarOffsetY	`#?	@+	@8	@9	@c	@$	@*	`!+	y			
 		@1healPredAnchorMode	`#6	@+	@8	@9	@^	@(	@*	@V				
-		@1healPredictionBarHeight	`#8	@+	@8	@9	@^	@$	@*	`!-	@P			
-		@1healPredictionBarOffsetY	`#9	@+	@8	@9	@^	@$	@*	`!,	y			
-		@1hpTextCenterFontSize	`2Csize	@-	@C	@.	hp	@$	@,	`0D				
-	@C	@1absorbBarTexture	`#J	@+	@8	@9	@U	@(	@*	@}				
-		@1absorbTextMode	`#D	@+	@8	@9	@U	@&	@*	`#1				
-		@1barTexture	`(0	@+	@=			@(	@*	`&=				
-		@1barTextureOverride	`9,	@+				@&	@*	`0O				
-		@1healAbsorbBarTexture	`#B	@+	@8	@9	@c	@(	@*	@}				
-		@1healPredictionBarTexture	`#;	@+	@8	@9	@^	@(	@*	@}				
+		@1healPredictionBarHeight	`#8	@+	@8	@9	@^	@$	@*	`!,	@O			
+		@1healPredictionBarOffsetY	`#9	@+	@8	@9	@^	@$	@*	`!+	y			
+		@1hpTextCenterFontSize	`2Esize	@-	@C	@.	hp	@$	@,	`0G				
+	@C	@1absorbBarTexture	`#J	@+	@8	@9	@T	@(	@*	@|				
+		@1absorbTextMode	`#D	@+	@8	@9	@T	@&	@*	`#0				
+		@1barTexture	`(7	@+	@=			@(	@*	`&<				
+		@1barTextureOverride	`8r	@+				@&	@*	`0Q				
+		@1healAbsorbBarTexture	`#B	@+	@8	@9	@c	@(	@*	@|				
+		@1healPredictionBarTexture	`#;	@+	@8	@9	@^	@(	@*	@|				
 		@1healthTextDecimals	@Khealthtextdecimals	@-	@C	@.	hp	@&	@,	`3(				
-		@1hpTextCenterAbsorbIcon	`2Cabsorb	@-	@C	@.	hp	@S	@,	Absorb				
-		@1hpTextCenterHidePercentSymbol	`2Chide_percent	@-	@C	@.	hp	@&	@,	`.X				
-		@1hpTextReverse	@Khptextreverse	@-	@C	@.	hp	@&	@,	`0>				
-		@1tempMaxHealthTexture	`#m	@+	@v			@(	@*	@}				
-`3;	@:	@1barOutlineClassColor	`#b	@+	@b			@&	@*	`!j				
-		@1barOutlineColorA	`#c	@+	@b			@F	@*	`!o				
-	@H	@1barOutlineLayer	`#e	@+	@b			@$	@*	`!p	@H			
-		@1targetIndicatorLayer	`):targetindicatorlayer	@{	`*2			@$	@,	`.^	@H			
-	@5	@1aggroMode	`#U	@+	@M	@L	@T	@(	@*	`!r				
-		@1aggroOutlineMode	`#V	@+	@M	@L	@T	@(	@*	`!e				
-		@1barOutlineInside	`#d	@+	@b			@&	@*	`!x				
-		@1barOutlineThickness	`#g	@+	@b			@$	@*	`!g				
-		@1groupBorderPadding	`):groupborderpadding	@{	`*2			@$	@,	Padding				
-		@1highlightBorderThickness	`#Y	@+	@M	@L	@T	@$	@*	`!u				
-		@1hlPrioOrder	`#a	@+	@M	@L	`!?	`!2	@*	`!v				
-		@1powerBarBorderThickness	@Kpowerbarborderthickness	@-	@d			@$	@,	`*}				
-		@1purgeOutlineMode	`#X	@+	@M	@L	@T	@(	@*	`#(				
+		@1hpTextCenterAbsorbIcon	`2Eabsorb	@-	@C	@.	hp	@R	@,	Absorb				
+		@1hpTextCenterHidePercentSymbol	`2Ehide_percent	@-	@C	@.	hp	@&	@,	`.a				
+		@1hpTextReverse	@Khptextreverse	@-	@C	@.	hp	@&	@,	`3K				
+		@1tempMaxHealthTexture	`#m	@+	@v			@(	@*	@|				
+`38	@:	@1barOutlineClassColor	`#b	@+	@a			@&	@*	`!i				
+		@1barOutlineColorA	`#c	@+	@a			@F	@*	`!n				
+	@H	@1barOutlineLayer	`#e	@+	@a			@$	@*	`!o	@H			
+		@1targetIndicatorLayer	`)Atargetindicatorlayer	@{	`*;			@$	@,	`.d	@H			
+	@5	@1aggroMode	`#U	@+	@M	@L	@S	@(	@*	`!q				
+		@1aggroOutlineMode	`#V	@+	@M	@L	@S	@(	@*	`!d				
+		@1barOutlineInside	`#d	@+	@a			@&	@*	`!w				
+		@1barOutlineThickness	`#g	@+	@a			@$	@*	`!f				
+		@1groupBorderPadding	`)Agroupborderpadding	@{	`*;			@$	@,	Padding				
+		@1highlightBorderThickness	`#Y	@+	@M	@L	@S	@$	@*	`!t				
+		@1hlPrioOrder	`#a	@+	@M	@L	`!=	`!2	@*	`!u				
+		@1powerBarBorderThickness	@Kpowerbarborderthickness	@-	@g			@$	@,	`,0				
+		@1purgeOutlineMode	`#X	@+	@M	@L	@S	@(	@*	`#&				
 ]=],
     [=[
-		@1targetIndicatorSize	`):targetindicatorsize	@{	`*2			@$	@,	`$B				
-	@7	@1groupBorderEnabled	`):groupborderenabled	@{	`*2			@&	@,	Group Border				
-		@1highlightPrioEnabled	`#_	@+	@M	@L	`!?	@&	@*	`!k				
-		@1hlFocusEnabled	`):hlfocusenabled	@{	`*2			@&	@,	Focus Highlight				
-		@1powerBarBorderEnabled	@Kpowerbarborderenabled	@-	@d			@&	@,	`6s				
-		@1targetIndicator	`):targetindicator	@{	`*2			@&	@,	Target Highlight				
-	@4	@1groupBorderSize	`):groupbordersize	@{	`*2			@$	@,	`$B	@4			
-		@1hlFocusSize	`):hlfocussize	@{	`*2			@$	@,	`$B	@4			
-	@C	@1barOutlineTexture	`#f	@+	@b	`!^	`!d	@(	@*	`!I				
-		@1fontOutline	`$0	@/	@Z			@S	@/	`!Y				
-`,r	@:	@1offlineAlpha	@Kofflinealpha	@-	`/z			@$	@,	Offline				
-		@1oocFadeAlpha	@Koocfadealpha	@-	`(t	`,W	ooc	@$	@,	`3F				
-	@5	@1alphaExcludePredictionBars	@Kalphaexcludepredictionbars	@-	`(t	`,W	`)*	@&	@,	`03				
-		@1sortAlphabeticalWithinRole	@Ksortalphabeticalwithinrole	@-	`)#			@&	@,	Alphabetize names within roles				
-	@4	@1tier10Height	@Ktier10height	@-	@Y	`(l	`,a	@$	@,	`0,	@P			
-		@1tier10Width	@Ktier10width	@-	@Y	`(l	`,a	@$	@,	`0-	@h			
-		@1tier20Height	@Ktier20height	@-	@Y	`(l	`,b	@$	@,	`0,	@P			
-		@1tier20Width	@Ktier20width	@-	@Y	`(l	`,b	@$	@,	`0-	@h			
-		@1tier25Height	@Ktier25height	@-	@Y	`(l	`,c	@$	@,	`0,	@P			
-		@1tier25Width	@Ktier25width	@-	@Y	`(l	`,c	@$	@,	`0-	@h			
-		@1tier40Height	@Ktier40height	@-	@Y	`(l	`,d	@$	@,	`0,	@P			
-		@1tier40Width	@Ktier40width	@-	@Y	`(l	`,d	@$	@,	`0-	@h			
-Name	@:	@1fontShadowOpacity	`$!	@/	@Z			@$	@/	`#+				
-		@1fontTextAlpha	`#z	@/	@Z			@S	@/	`#2				
-		@1nameBarAlpha	@Knamebaralpha	@-	`,^			@$	@,	Strip opacity				
-		@1nameColorMode	`$/	@/	`!$			@(	@/	`#!				
-		@1nameNpcClassColor	`#s	@/	`!$			@(	@/	`!z				
-	@H	@1nameTextLayer	@Knametextlayer	@-	@C	@.	@|	@$	@,	`6o	@H			
-		@1textLayer	@Ktextlayer	@-	@C	@.	@|	@$	@,	HP layer	@H			
-	@5	@1_msufGFNameTruncationOverride	`96	@/				@&	@/	`0O				
-		`1Z	`#u	@/	@u			@(	@/	`!{				
-		`1Z	`#v	@/	@u			@$	@/	`!X				
-		`1Z	`#w	@/	@u			@&	@/	`!|				
-		`1Z	`#x	@/	@u			@S	@/	`#4				
-		@1nameMaxChars	`#t	@/	@u			@&	@/	`#,				
-	@7	@1hideNameOnDeadOffline	@Khidenameondeadoffline	@-	@C	@.	`)_	@&	@,	Hide name on dead/offline				
-		@1showHPText	@Kshowhptext	@-	@C	@.	hp	@&	@,	`3Q				
-		@1showName	@Kshowname	@-	@C	@.	`)_	@&	@,	`3R				
+		@1targetIndicatorSize	`)Atargetindicatorsize	@{	`*;			@$	@,	`$A				
+	@7	@1groupBorderEnabled	`)Agroupborderenabled	@{	`*;			@&	@,	Group Border				
+		@1highlightPrioEnabled	`#_	@+	@M	@L	`!=	@&	@*	`!j				
+		@1hlFocusEnabled	`)Ahlfocusenabled	@{	`*;			@&	@,	Focus Highlight				
+		@1powerBarBorderEnabled	@Kpowerbarborderenabled	@-	@g			@&	@,	`6X				
+		@1targetIndicator	`)Atargetindicator	@{	`*;			@&	@,	Target Highlight				
+	@4	@1groupBorderSize	`)Agroupbordersize	@{	`*;			@$	@,	`$A	@4			
+		@1hlFocusSize	`)Ahlfocussize	@{	`*;			@$	@,	`$A	@4			
+	@C	@1barOutlineTexture	`#f	@+	@a	`!Z	`!c	@(	@*	`!I				
+		@1fontOutline	`$/	@/	@Z			@R	@/	`!X				
+`,w	@:	@1offlineAlpha	@Kofflinealpha	@-	`0$			@$	@,	Offline				
+		@1oocFadeAlpha	@Koocfadealpha	@-	`)7	`,a	ooc	@$	@,	`6O				
+	@5	@1alphaExcludePredictionBars	@Kalphaexcludepredictionbars	@-	`)7	`,a	`)G	@&	@,	`39				
+		@1sortAlphabeticalWithinRole	@Ksortalphabeticalwithinrole	@-	`)-			@&	@,	Alphabetize names within roles				
+	@4	@1tier10Height	@Ktier10height	@-	@Y	`(u	`,f	@$	@,	`02	@O			
+		@1tier10Width	@Ktier10width	@-	@Y	`(u	`,f	@$	@,	`03	@h			
+		@1tier20Height	@Ktier20height	@-	@Y	`(u	`,g	@$	@,	`02	@O			
+		@1tier20Width	@Ktier20width	@-	@Y	`(u	`,g	@$	@,	`03	@h			
+		@1tier25Height	@Ktier25height	@-	@Y	`(u	`,h	@$	@,	`02	@O			
+		@1tier25Width	@Ktier25width	@-	@Y	`(u	`,h	@$	@,	`03	@h			
+		@1tier40Height	@Ktier40height	@-	@Y	`(u	`,i	@$	@,	`02	@O			
+		@1tier40Width	@Ktier40width	@-	@Y	`(u	`,i	@$	@,	`03	@h			
+Name	@:	@1fontShadowOpacity	`$!	@/	@Z			@$	@/	`#*				
+		@1fontTextAlpha	`#z	@/	@Z			@R	@/	`#1				
+		@1nameBarAlpha	@Knamebaralpha	@-	`,e			@$	@,	Strip opacity				
+		@1nameColorMode	`$.	@/	`!#			@(	@/	`!}				
+		@1nameNpcClassColor	`#s	@/	`!#			@(	@/	`!y				
+	@H	@1nameTextLayer	@Knametextlayer	@-	@C	@.	`(m	@$	@,	`6N	@H			
+		@1textLayer	@Ktextlayer	@-	@C	@.	`(m	@$	@,	HP layer	@H			
+	@5	@1_msufGFNameTruncationOverride	`8|	@/				@&	@/	`0Q				
+		`1_	`#u	@/	@u			@(	@/	`!z				
+		`1_	`#v	@/	@u			@$	@/	`!W				
+		`1_	`#w	@/	@u			@&	@/	`!{				
+		`1_	`#x	@/	@u			@R	@/	`#3				
+		@1nameMaxChars	`#t	@/	@u			@&	@/	`#+				
+	@7	@1hideNameOnDeadOffline	@Khidenameondeadoffline	@-	@C	@.	`*#	@&	@,	Hide name on dead/offline				
+		@1showHPText	@Kshowhptext	@-	@C	@.	hp	@&	@,	`3L				
+		@1showName	@Kshowname	@-	@C	@.	`*#	@&	@,	`3M				
 ]=],
     [=[
-	@4	@1fontBaselineOffset	`#y	@/	@Z			@$	@/	`!h				
-		@1nameAnchor	@Knameanchor	@-	@C	@.	`)_	@(	@,	@V				
-		@1nameBarHeight	@Knamebarheight	@-	`,^			@$	@,	Strip height	@P			
-		@1nameFontSize	@Knamefontsize	@-	@C	@.	`)_	@$	@,	`(n				
-	@C	@1barBackgroundTexture	`(/	@+	@=			@(	@*	`$^				
-		@1fontKey	`!c	@/	`!_			@(	@/	`*J				
-		@1fontMonochrome	`#{	@/	@Z			@S	@/	`#)				
-		@1fontShadowDistance	`#|	@/	@Z			@S	@/	`#*				
-		@1textBackdrop	`#}	@/	@Z			@S	@/	`#3				
-		@1textCenter	`2Cmode	@-	@C	@.	hp	@(	@,	HP value				
-		@1textDelimiter	@Ktextdelimiter	@-	@C	@.	hp	@(	@,	`+$				
-`!3	@C	@1alphaExcludeTextPortrait	@Kalphaexcludetextportrait	@-	`(t	`,W	`)*	@&	@,	`04				
-`!+	`!;	@1powerGradientDirDown	`$(	@+	@=			@;	@*	`!4				
-		@1powerGradientDirLeft	`$)	@+	@=			@;	@*	`!6				
-		@1powerGradientDirRight	`$*	@+	@=			@;	@*	`!7				
+	@4	@1fontBaselineOffset	`#y	@/	@Z			@$	@/	`!g				
+		@1nameAnchor	@Knameanchor	@-	@C	@.	`*#	@(	@,	@V				
+		@1nameBarHeight	@Knamebarheight	@-	`,e			@$	@,	Strip height	@O			
+		@1nameFontSize	@Knamefontsize	@-	@C	@.	`*#	@$	@,	`(v				
+	@C	@1barBackgroundTexture	`(6	@+	@=			@(	@*	`$^				
+		@1fontKey	`!b	@/	`!^			@(	@/	`*T				
+		@1fontMonochrome	`#{	@/	@Z			@R	@/	`#(				
+		@1fontShadowDistance	`#|	@/	@Z			@R	@/	`#)				
+		@1textBackdrop	`#}	@/	@Z			@R	@/	`#2				
+		@1textCenter	`2Emode	@-	@C	@.	hp	@(	@,	HP value				
+		@1textDelimiter	@Ktextdelimiter	@-	@C	@.	hp	@(	@,	`+,				
+`!C	@C	@1alphaExcludeTextPortrait	@Kalphaexcludetextportrait	@-	`)7	`,a	`)G	@&	@,	`3;				
+`!-	`!9	@1powerGradientDirDown	`$(	@+	@=			@;	@*	`!3				
+		@1powerGradientDirLeft	`$)	@+	@=			@;	@*	`!4				
+		@1powerGradientDirRight	`$*	@+	@=			@;	@*	`!5				
 		@1powerGradientDirUp	`#S	@+	@=			@;	@*	Up				
-	@:	@1colorPowerTextByType	`#r	@/	`!$			@(	@/	`!Z				
-	@H	@1detachedPowerBarFrameLevelOffset	@Kdetachedpowerbarframeleveloffset	@-	@d			@$	@,	`3+	@H			
-		@1powerTextLayer	@Kpowertextlayer	@-	@C	@.	@|	@$	@,	Power layer	@H			
-	@5	@1embedPowerBarIntoHealth	@Kembedpowerbarintohealth	@-	@d			@&	@,	`3.				
-		@1powerBarDetached	@Kpowerbardetached	@-	@d			@&	@,	`3)				
-		@1powerFullValueShort	`9)full_value_short	@-	@C	@.	@d	@&	@,	`0F				
-		@1powerGlossStrength	`#N	@+	@=			@$	@*	`#$				
-		@1powerGradientStrength	`#T	@+	@=			@$	@*	`#&				
-	@7	@1enablePowerGradient	`#P	@+	@=			@&	@*	`!;				
-		@1healerManaShowValue	@Khealermanashowvalue	@-	`)/			@&	@,	Show mana amount				
-		@1powerBarEnabled	@Kpowerbarenabled	@-	@d			@&	@,	Show Power Bar				
-		@1powerGlossEnabled	`#M	@+	@=			@&	@*	`##				
-		@1powerShowDamager	@Kpowershowdamager	@-	@d			@&	@,	DPS				
-		@1powerShowHealer	@Kpowershowhealer	@-	@d			@&	@,	Healer				
-		@1powerShowTank	@Kpowershowtank	@-	@d			@&	@,	Tank				
-		@1showPower	`9)show	@-	@C	@.	@d	@&	@,	`0G				
-	@4	@1detachedPowerBarHeight	@Kdetachedpowerbarheight	@-	@d			@$	@,	`3*	@P			
-		@1detachedPowerBarWidth	@Kdetachedpowerbarwidth	@-	@d			@$	@,	`3,	@h			
-		@1powerHeight	@Kpowerheight	@-	@d			@$	@,	`6t	@P			
-		@1powerTextCenterFontSize	`4psize	@-	@C	@.	@d	@$	@,	`0D				
-	@C	@1detachedPowerBarTextOnBar	@Kdetachedpowerbartextonbar	@-	@d			@&	@,	`3^				
-		@1powerTextCenter	`4pmode	@-	@C	@.	@d	@(	@,	`6u				
+	@:	@1colorPowerTextByType	`#r	@/	`!#			@(	@/	`!Y				
+	@H	@1detachedPowerBarFrameLevelOffset	@Kdetachedpowerbarframeleveloffset	@-	@g			@$	@,	`3+	@H			
+		@1powerTextLayer	@Kpowertextlayer	@-	@C	@.	`(m	@$	@,	Power layer	@H			
+	@5	@1embedPowerBarIntoHealth	@Kembedpowerbarintohealth	@-	@g			@&	@,	`6B				
+		@1powerBarDetached	@Kpowerbardetached	@-	@g			@&	@,	`3)				
+		@1powerFullValueShort	`8ofull_value_short	@-	@C	@.	@g	@&	@,	`.k				
+		@1powerGlossStrength	`#N	@+	@=			@$	@*	`##				
+		@1powerGradientStrength	`#T	@+	@=			@$	@*	`#$				
+	@7	@1enablePowerGradient	`#P	@+	@=			@&	@*	`!9				
+		@1healerManaShowValue	@Khealermanashowvalue	@-	`)3			@&	@,	Show mana amount				
+		@1powerBarEnabled	@Kpowerbarenabled	@-	@g			@&	@,	Show Power Bar				
+		@1powerGlossEnabled	`#M	@+	@=			@&	@*	`#!				
+		@1powerShowDamager	@Kpowershowdamager	@-	@g			@&	@,	DPS				
+		@1powerShowHealer	@Kpowershowhealer	@-	@g			@&	@,	Healer				
+		@1powerShowTank	@Kpowershowtank	@-	@g			@&	@,	Tank				
+		@1showPower	`8oshow	@-	@C	@.	@g	@&	@,	`3N				
+	@4	@1detachedPowerBarHeight	@Kdetachedpowerbarheight	@-	@g			@$	@,	`3*	@O			
+		@1detachedPowerBarWidth	@Kdetachedpowerbarwidth	@-	@g			@$	@,	`3,	@h			
+		@1powerHeight	@Kpowerheight	@-	@g			@$	@,	`6Y	@O			
+		@1powerTextCenterFontSize	`4gsize	@-	@C	@.	@g	@$	@,	`0G				
+	@C	@1detachedPowerBarTextOnBar	@Kdetachedpowerbartextonbar	@-	@g			@&	@,	`0O				
+		@1powerTextCenter	`4gmode	@-	@C	@.	@g	@(	@,	`6Z				
 ]=],
     [=[
-		@1powerTextCenterHidePercentSymbol	`4phide_percent	@-	@C	@.	@d	@&	@,	`.X				
-		@1powerTextDelimiter	@Kpowertextdelimiter	@-	@C	@.	@d	@(	@,	`+$				
-Range fade	@:	@1rangeFadeAlpha	@Krangefadealpha	@-	`/z			@$	@,	`3G				
-	@5	@1rangeFadeLayerMode	@Krangefadelayermode	@-	`/z			@S	@,	`2m				
-	@7	@1rangeFadeEnabled	@Krangefadeenabled	@-	`/z			@&	@,	Range Fade				
-`,N	@5	`1ospec	`-bspec	@6	si			@(	@,	Spec				
-	@7	`1oenabled	`-benabled	@6	si			@&	@,	Show spell indicators				
-	@4	`1oiconScale	`-bicon_scale	@6	`)6			@$	@,	`02				
-		`1oiconZoom	`-bicon_zoom	@6	`)6			@$	@,	`)-				
-@w	@:	@1levelTextDifficultyColor	`):leveltextdifficultycolor	@{	`)d	`4>	levelText	@&	@,	Color by level difficulty				
-	@H	@1assistIconLayer	`-clayer.extended	@{	`)d	@.	@|	@$	@,	`.^	@H			
-		@1groupNumberLayer	`):groupnumberlayer	@{	`*2			@$	@,	`.^	@H			
-	@5	@1assistIcon	`1u	@{	`)d	@.	`!/	@&	@,	`*f				
-		@1assistIconCustomIcon	`-ccustomicon	@{	`)d	@.	`!/	@(	@,	Custom icon				
-		@1assistIconStyle	`-ciconstyle	@{	`)d	@.	`!/	@(	@,	`&F				
-		@1assistIconX	`$jgf_indicators.group.status.advanced.reset	@{	`)d	@.	@|	@;	@{	`6x				
-		@1groupNumberStyle	`):groupnumberstyle	@{	`*2			@(	@,	Style				
-	@7	@1roleIconShowDPS	`):roleiconshowdps	@{	`)d	@.	`!/	@&	@,	DPS				
-		@1roleIconShowHealer	`):roleiconshowhealer	@{	`)d	@.	`!/	@&	@,	Healer				
-		@1roleIconShowTank	`):roleiconshowtank	@{	`)d	@.	`!/	@&	@,	Tank				
-		@1showGroupNumber	`):showgroupnumber	@{	`*2			@&	@,	Group Number				
-	@4	`8U	`-canchor	@{	`)d	@.	`!/	@(	@,	@V				
-		`8U	`-creset	@{	`)d	@.	`!/	@;	@{	`6x				
-		@1assistIconSize	`-csize	@{	`)d	@.	`!/	@$	@,	`(n	@4			
-		@1groupNumberAnchor	`):groupnumberanchor	@{	`*2			@(	@,	@V				
-		@1groupNumberSize	`):groupnumbersize	@{	`*2			@$	@,	`(n	@4			
-`)I	@5	`8^	`4Pframe_provider	@-	@_			@(	@,	Frames used in this scope				
-		`8^	`$jgf_layout.group.scope.use_msuf_now	@-	@_			@;	@,	`,|				
-		@1centerSolo	@Kcentersolo	@-	`)^	@<	@X	@&	@,	Center party frames while solo				
-		`*)	`*Adeathknight	@-	`)#			`!2	@,	Death Knight				
-		`*)	`*Ademonhunter	@-	`)#			`!2	@,	Demon Hunter				
-		`*)	`*Adruid	@-	`)#			`!2	@,	Druid				
-		`*)	`*Ahunter	@-	`)#			`!2	@,	`01				
-		`*)	`*Amage	@-	`)#			`!2	@,	Mage				
-		`*)	`*Amonk	@-	`)#			`!2	@,	Monk				
-		`*)	`*Apaladin	@-	`)#			`!2	@,	`09				
-		`*)	`*Apriest	@-	`)#			`!2	@,	`0<				
+		@1powerTextCenterHidePercentSymbol	`4ghide_percent	@-	@C	@.	@g	@&	@,	`.a				
+		@1powerTextDelimiter	@Kpowertextdelimiter	@-	@C	@.	@g	@(	@,	`+,				
+Range fade	@:	@1rangeFadeAlpha	@Krangefadealpha	@-	`0$			@$	@,	`6Q				
+	@5	@1rangeFadeLayerMode	@Krangefadelayermode	@-	`0$			@R	@,	Affects				
+	@7	@1rangeFadeEnabled	@Krangefadeenabled	@-	`0$			@&	@,	Range Fade				
+`,T	@5	`1qspec	`-fspec	@6	si			@(	@,	Spec				
+	@7	`1qenabled	`-fenabled	@6	si			@&	@,	Show spell indicators				
+	@4	`1qiconScale	`-ficon_scale	@6	`)<			@$	@,	`08				
+		`1qiconZoom	`-ficon_zoom	@6	`)<			@$	@,	`)2				
+@w	@:	@1levelTextDifficultyColor	`)Aleveltextdifficultycolor	@{	`)k	`45	levelText	@&	@,	Color by level difficulty				
+	@H	@1assistIconLayer	`-glayer.extended	@{	`)k	@.	`(m	@$	@,	`.d	@H			
+		@1groupNumberLayer	`)Agroupnumberlayer	@{	`*;			@$	@,	`.d	@H			
+	@5	@1assistIcon	`1w	@{	`)k	@.	`!/	@&	@,	`*o				
+		@1assistIconCustomIcon	`-gcustomicon	@{	`)k	@.	`!/	@(	@,	Custom icon				
+		@1assistIconStyle	`-giconstyle	@{	`)k	@.	`!/	@(	@,	`&F				
+		@1assistIconX	`$kgf_indicators.group.status.advanced.reset	@{	`)k	@.	`(m	@;	@{	`6_				
+		@1groupNumberStyle	`)Agroupnumberstyle	@{	`*;			@(	@,	Style				
+	@7	@1roleIconShowDPS	`)Aroleiconshowdps	@{	`)k	@.	`!/	@&	@,	DPS				
+		@1roleIconShowHealer	`)Aroleiconshowhealer	@{	`)k	@.	`!/	@&	@,	Healer				
+		@1roleIconShowTank	`)Aroleiconshowtank	@{	`)k	@.	`!/	@&	@,	Tank				
+		@1showGroupNumber	`)Ashowgroupnumber	@{	`*;			@&	@,	Group Number				
+	@4	`8A	`-ganchor	@{	`)k	@.	`!/	@(	@,	@V				
+		`8A	`-greset	@{	`)k	@.	`!/	@;	@{	`6_				
+		@1assistIconSize	`-gsize	@{	`)k	@.	`!/	@$	@,	`(v	@4			
+		@1groupNumberAnchor	`)Agroupnumberanchor	@{	`*;			@(	@,	@V				
+		@1groupNumberSize	`)Agroupnumbersize	@{	`*;			@$	@,	`(v	@4			
+`)O	@5	`8G	`4Gframe_provider	@-	@b			@(	@,	Frames used in this scope				
+		`8G	`$kgf_layout.group.scope.use_msuf_now	@-	@b			@;	@,	`-$				
+		@1centerSolo	@Kcentersolo	@-	`)g	@<	@X	@&	@,	Center party frames while solo				
+		`*1	`*Kdeathknight	@-	`)-			`!2	@,	Death Knight				
+		`*1	`*Kdemonhunter	@-	`)-			`!2	@,	Demon Hunter				
+		`*1	`*Kdruid	@-	`)-			`!2	@,	Druid				
+		`*1	`*Khunter	@-	`)-			`!2	@,	`07				
+		`*1	`*Kmage	@-	`)-			`!2	@,	Mage				
+		`*1	`*Kmonk	@-	`)-			`!2	@,	Monk				
+		`*1	`*Kpaladin	@-	`)-			`!2	@,	`0=				
 ]=],
     [=[
-		`*)	`*Arogue	@-	`)#			`!2	@,	Rogue				
-		`*)	`*Ashaman	@-	`)#			`!2	@,	`0E				
-		`*)	`*Awarlock	@-	`)#			`!2	@,	`0P				
-		`*)	`*Awarrior	@-	`)#			`!2	@,	`0Q				
-		`/=	`2(down	@-	`)^			@;	@,	Growth: Down				
-		`/=	`2(left	@-	`)^			@;	@,	Growth: Left				
-		`/=	`2(right	@-	`)^			@;	@,	Growth: Right				
-		`/=	`2(up	@-	`)^			@;	@,	Growth: Up				
-		@1maxColumns	@Kmaxcolumns	@-	`)^			@$	@,	Max columns				
-		@1playerFirstInRole	@Kplayerfirstinrole	@-	`)#			@&	@,	Player first in role				
-		@1reverseFill	@Kreversefill	@-	@_			@&	@,	Reverse fill direction				
-		`4;	`4odamager	@-	`)#			`!2	@,	DPS				
-		`4;	`4ohealer	@-	`)#			`!2	@,	Healer				
-		`4;	`4otank	@-	`)#			`!2	@,	Tank				
-		@1slantedBarDirection	`#h	@+	`!E			@(	@*	`!l				
-		@1sortByRole	@Ksortbyrole	@-	`)#			@&	@,	Sort by Role				
-		@1sortMode	@Ksortmode	@-	`)#			@(	@,	Sort Mode				
-		@1tier10Growth	@Ktier10growth	@-	@Y	`(l	`,a	@(	@,	`0.				
-		@1tier10X	@Ktier10x	@-	@Y	`(l	`,a	@$	@,	`)T				
-		@1tier10Y	@Ktier10y	@-	@Y	`(l	`,a	@$	@,	`)V				
-		@1tier20Growth	@Ktier20growth	@-	@Y	`(l	`,b	@(	@,	`0.				
-		@1tier20X	@Ktier20x	@-	@Y	`(l	`,b	@$	@,	`)T				
-		@1tier20Y	@Ktier20y	@-	@Y	`(l	`,b	@$	@,	`)V				
-		@1tier25Growth	@Ktier25growth	@-	@Y	`(l	`,c	@(	@,	`0.				
-		@1tier25X	@Ktier25x	@-	@Y	`(l	`,c	@$	@,	`)T				
-		@1tier25Y	@Ktier25y	@-	@Y	`(l	`,c	@$	@,	`)V				
-		@1tier40Growth	@Ktier40growth	@-	@Y	`(l	`,d	@(	@,	`0.				
-		@1tier40X	@Ktier40x	@-	@Y	`(l	`,d	@$	@,	`)T				
-		@1tier40Y	@Ktier40y	@-	@Y	`(l	`,d	@$	@,	`)V				
-		`8c	@Kunitspercolumn	@-	`)^			@$	@,	Units per column				
-	@7	@1clickCastEnabled	@Kclickcastenabled	@-	@_			@&	@,	Click casting / Clique				
-		`8_	@Kenabled	@-	@_			@&	@,	`!5				
-		@1fadeInOnShow	@Kfadeinonshow	@-	`(t	`,W	`)*	@&	@,	`33				
-		@1hideInClientScene	@Khideinclientscene	@-	@_			@&	@,	Hide during client scene				
-		@1hideInHousing	@Khideinhousing	@-	@_			@&	@,	Hide in Housing				
-		@1hideOfflineDelay	@Khideofflinedelay	@-	@_			@$	@,	Hide offline after				
-		@1hideOfflineEnabled	@Khideofflineenabled	@-	@_			@&	@,	Offline Members				
-		@1hideOfflineInCombat	@Khideofflineincombat	@-	@_			@&	@,	Hide offline in combat				
-		@1offlineFadeEnabled	@Kofflinefadeenabled	@-	`/z			@&	@,	Fade offline members				
-		@1oocFadeEnabled	@Koocfadeenabled	@-	`(t	`,W	ooc	@&	@,	`32				
+		`*1	`*Kpriest	@-	`)-			`!2	@,	`0A				
+		`*1	`*Krogue	@-	`)-			`!2	@,	Rogue				
+		`*1	`*Kshaman	@-	`)-			`!2	@,	`0H				
+		`*1	`*Kwarlock	@-	`)-			`!2	@,	`0R				
+		`*1	`*Kwarrior	@-	`)-			`!2	@,	`0S				
+		`/D	`2*down	@-	`)g			@;	@,	Growth: Down				
+		`/D	`2*left	@-	`)g			@;	@,	Growth: Left				
+		`/D	`2*right	@-	`)g			@;	@,	Growth: Right				
+		`/D	`2*up	@-	`)g			@;	@,	Growth: Up				
+		@1maxColumns	@Kmaxcolumns	@-	`)g			@$	@,	Max columns				
+		@1playerFirstInRole	@Kplayerfirstinrole	@-	`)-			@&	@,	Player first in role				
+		@1reverseFill	@Kreversefill	@-	@b			@&	@,	Reverse fill direction				
+		`42	`4fdamager	@-	`)-			`!2	@,	DPS				
+		`42	`4fhealer	@-	`)-			`!2	@,	Healer				
+		`42	`4ftank	@-	`)-			`!2	@,	Tank				
+		@1slantedBarDirection	`#h	@+	`!D			@(	@*	`!k				
+		@1sortByRole	@Ksortbyrole	@-	`)-			@&	@,	Sort by Role				
+		@1sortMode	@Ksortmode	@-	`)-			@(	@,	Sort Mode				
+		@1tier10Growth	@Ktier10growth	@-	@Y	`(u	`,f	@(	@,	`04				
+		@1tier10X	@Ktier10x	@-	@Y	`(u	`,f	@$	@,	`)Z				
+		@1tier10Y	@Ktier10y	@-	@Y	`(u	`,f	@$	@,	`)_				
+		@1tier20Growth	@Ktier20growth	@-	@Y	`(u	`,g	@(	@,	`04				
+		@1tier20X	@Ktier20x	@-	@Y	`(u	`,g	@$	@,	`)Z				
+		@1tier20Y	@Ktier20y	@-	@Y	`(u	`,g	@$	@,	`)_				
+		@1tier25Growth	@Ktier25growth	@-	@Y	`(u	`,h	@(	@,	`04				
+		@1tier25X	@Ktier25x	@-	@Y	`(u	`,h	@$	@,	`)Z				
+		@1tier25Y	@Ktier25y	@-	@Y	`(u	`,h	@$	@,	`)_				
+		@1tier40Growth	@Ktier40growth	@-	@Y	`(u	`,i	@(	@,	`04				
+		@1tier40X	@Ktier40x	@-	@Y	`(u	`,i	@$	@,	`)Z				
+		@1tier40Y	@Ktier40y	@-	@Y	`(u	`,i	@$	@,	`)_				
+		`8K	@Kunitspercolumn	@-	`)g			@$	@,	Units per column				
+	@7	@1clickCastEnabled	@Kclickcastenabled	@-	@b			@&	@,	Click casting / Clique				
+		`8H	@Kenabled	@-	@b			@&	@,	`!7				
+		@1fadeInOnShow	@Kfadeinonshow	@-	`)7	`,a	`)G	@&	@,	`31				
+		@1hideInClientScene	@Khideinclientscene	@-	@b			@&	@,	Hide during client scene				
+		@1hideInHousing	@Khideinhousing	@-	@b			@&	@,	Hide in Housing				
+		@1hideOfflineDelay	@Khideofflinedelay	@-	@b			@$	@,	Hide offline after				
+		@1hideOfflineEnabled	@Khideofflineenabled	@-	@b			@&	@,	Offline Members				
+		@1hideOfflineInCombat	@Khideofflineincombat	@-	@b			@&	@,	Hide offline in combat				
+		@1offlineFadeEnabled	@Kofflinefadeenabled	@-	`0$			@&	@,	Fade offline members				
 ]=],
     [=[
-		@1showPlayer	@Kshowplayer	@-	@_			@&	@,	Show player				
-		@1showSolo	@Kshowsolo	@-	@_			@&	@,	Show while solo				
-	@4	@1anchorPoint	@Kanchorpoint	@-	`.o			@(	@,	`6D				
-		`1F	`4Oclear	@-	`.o			@;	@,	Clear				
-		`1F	`4Opick	@-	`.o			@;	@,	Pick				
-		`1F	`4Ovalue	@-	`.o			`)g	@,	`6P				
-		`1F	@Kanchortoframe	@-	`.o			@(	@,	Anchor To				
-		@1tier10Position	@Ktier10position	@-	@Y	`(l	`,a	@&	@,	`08				
-		@1tier20Position	@Ktier20position	@-	@Y	`(l	`,b	@&	@,	`08				
-		@1tier25Position	@Ktier25position	@-	@Y	`(l	`,c	@&	@,	`08				
-		@1tier40Position	@Ktier40position	@-	@Y	`(l	`,d	@&	@,	`08				
+		@1oocFadeEnabled	@Koocfadeenabled	@-	`)7	`,a	ooc	@&	@,	`6C				
+		@1showPlayer	@Kshowplayer	@-	@b			@&	@,	Show player				
+		@1showSolo	@Kshowsolo	@-	@b			@&	@,	Show while solo				
+	@4	@1anchorPoint	@Kanchorpoint	@-	`.u			@(	@,	`6#				
+		`1H	`4Fclear	@-	`.u			@;	@,	Clear				
+		`1H	`4Fpick	@-	`.u			@;	@,	Pick				
+		`1H	`4Fvalue	@-	`.u			`)n	@,	`67				
+		`1H	@Kanchortoframe	@-	`.u			@(	@,	Anchor To				
+		@1tier10Position	@Ktier10position	@-	@Y	`(u	`,f	@&	@,	`0<				
+		@1tier20Position	@Ktier20position	@-	@Y	`(u	`,g	@&	@,	`0<				
+		@1tier25Position	@Ktier25position	@-	@Y	`(u	`,h	@&	@,	`0<				
+		@1tier40Position	@Ktier40position	@-	@Y	`(u	`,i	@&	@,	`0<				
 ]=],
     [=[
-`!O	@5	`3{	`4Q	@-	@t	@<	@X	@(	@,	`+(				
-		`3|	`4R	@-	@t	@<	@X	@(	@,	`++				
-		`3}	`4S	@-	@t	@<	@X	@(	@,	`+.				
-		`4!	`4T	@-	@t	@<	@X	@(	@,	Druid				
-		`4#	`4X	@-	@t	@<	@X	@(	@,	`01				
-		`4$	`4U	@-	@t	@<	@X	@(	@,	`+(				
-		`4&	`4V	@-	@t	@<	@X	@(	@,	`++				
-		`4(	`4W	@-	@t	@<	@X	@(	@,	`+.				
-		`4)	`4Y	@-	@t	@<	@X	@(	@,	Mage				
-		`4*	`4Z	@-	@t	@<	@X	@(	@,	`09				
-		`4+	`4^	@-	@t	@<	@X	@(	@,	`0<				
-		`4,	`4_	@-	@t	@<	@X	@&	@,	`3e				
-		`4-	`4a	@-	@t	@<	@X	@(	@,	Rogue				
-		`4.	`4b	@-	@t	@<	@X	@(	@,	`0E				
-		`4/	`4c	@-	@t	@<	@X	@(	@,	`+(				
-		`40	`4d	@-	@t	@<	@X	@(	@,	`++				
-		`41	`4e	@-	@t	@<	@X	@(	@,	`+.				
-		`42	`4f	@-	@t	@<	@X	@(	@,	`0P				
-		`43	`4g	@-	@t	@<	@X	@(	@,	`0Q				
-		`44	`4h	@-	`)>	@<	@X	@&	@,	`3<				
-		`46	`4j	@-	`)>	@<	@X	@&	@,	`36				
-	@7	`45	`4i	@-	`)>	@<	@X	@&	@,	`3S				
+`!N	@5	`3r	`4H	@-	@t	@<	@X	@(	@,	`+.				
+		`3s	`4I	@-	@t	@<	@X	@(	@,	`+1				
+		`3t	`4J	@-	@t	@<	@X	@(	@,	`+4				
+		`3u	`4K	@-	@t	@<	@X	@(	@,	Druid				
+		`3v	`4O	@-	@t	@<	@X	@(	@,	`07				
+		`3w	`4L	@-	@t	@<	@X	@(	@,	`+.				
+		`3x	`4M	@-	@t	@<	@X	@(	@,	`+1				
+		`3y	`4N	@-	@t	@<	@X	@(	@,	`+4				
+		`3z	`4P	@-	@t	@<	@X	@(	@,	Mage				
+		`3{	`4Q	@-	@t	@<	@X	@(	@,	`0=				
+		`3|	`4R	@-	@t	@<	@X	@(	@,	`0A				
+		`3}	`4S	@-	@t	@<	@X	@&	@,	`3Z				
+		`4!	`4T	@-	@t	@<	@X	@(	@,	Rogue				
+		`4#	`4U	@-	@t	@<	@X	@(	@,	`0H				
+		`4$	`4V	@-	@t	@<	@X	@(	@,	`+.				
+		`4&	`4W	@-	@t	@<	@X	@(	@,	`+1				
+		`4(	`4X	@-	@t	@<	@X	@(	@,	`+4				
+		`4)	`4Y	@-	@t	@<	@X	@(	@,	`0R				
+		`4*	`4Z	@-	@t	@<	@X	@(	@,	`0S				
+		`4+	`4^	@-	`)E	@<	@X	@&	@,	`3:				
+		`4-	`4a	@-	`)E	@<	@X	@&	@,	`33				
+	@7	`4,	`4_	@-	`)E	@<	@X	@&	@,	`3O				
 ]=],
     [=[
-`)I	@5	`47	`4k	@-	`)^			@&	@,	`2z				
-		`1n	`4n	@-	`)#			@&	@,	`0I				
+`)O	@5	`4.	`4b	@-	`)g			@&	@,	`2z				
+		`1p	`4e	@-	`)-			@&	@,	`0J				
 ]=],
     [=[
-`+&	@5	`1L	`1{	@-	`(|	@<	@X	@$	@,	`+)				
-		`1Q	`2$	@-	`(|	@<	@X	@$	@,	`)T				
-		`1R	`2&	@-	`(|	@<	@X	@$	@,	`)V				
-	@7	`1M	`1|	@-	`(|	@<	@X	@&	@,	`!5				
-	@4	`1N	`1}	@-	`(|	@<	@X	@$	@,	@y	@P			
-		`1O	`2!	@-	`(|	@<	@X	@$	@,	`!J				
-		`1P	`2#	@-	`(|	@<	@X	@$	@,	`!1	@h			
+`+-	@5	`1N	`1}	@-	`)+	@<	@X	@$	@,	`+/				
+		`1S	`2(	@-	`)+	@<	@X	@$	@,	`)Z				
+		`1T	`2)	@-	`)+	@<	@X	@$	@,	`)_				
+	@7	`1O	`2!	@-	`)+	@<	@X	@&	@,	`!7				
+	@4	`1P	`2#	@-	`)+	@<	@X	@$	@,	@y	@O			
+		`1Q	`2$	@-	`)+	@<	@X	@$	@,	`!J				
+		`1R	`2&	@-	`)+	@<	@X	@$	@,	`!1	@h			
 ]=],
     [=[
-`!O	@5	@e	`4H	@6	@#	@>	`6#	@;	@A	`.I				
-		@e	`4I	@6	@#	@>	`6#	@;	@A	`*d				
-		@e	`4J	@6	@#	@>	`6#	@;	@A	`*e				
-		@e	`4K	@6	@#	@>	`;7	@;	@A	`*d				
-		@e	`4L	@6	@#	@>	`;7	@;	@A	`*e				
-`3$	@:	@1ciAggroColorR	`,Yci.aggro.color	@G	`/9	@I	@,	@F	@:	Corner aggro color				
-`!T	@:	@1debuffStripeAlpha	`4xdebuff.stripe.alpha	@G	`-_	@I	@,	@$	@:	Debuff stripe opacity				
-		@1debuffStripeColorR	`,Ydebuff.stripe.color	@G	`-_	@I	@,	@F	@:	Debuff stripe color				
-`+&	@5	`1^	`21	@-	`(h	@<	@X	@$	@,	`+)				
-		`1d	`26	@-	`(h	@<	@X	@$	@,	`0:				
-		`1g	`29	@-	`(h	@<	@X	@$	@,	`)T				
-		`1h	`2:	@-	`(h	@<	@X	@$	@,	`)V				
-	@7	`1_	`22	@-	`(h	@<	@X	@&	@,	`!5				
-		`1b	`24	@-	`(h	@<	@X	@&	@,	`.f				
-		`1c	`25	@-	`(h	@<	@X	@&	@,	`)M				
-	@4	`1a	`23	@-	`(h	@<	@X	@$	@,	@y	@P			
-		`1e	`27	@-	`(h	@<	@X	@$	@,	`!J				
-		`1f	`28	@-	`(h	@<	@X	@$	@,	`!1	@h			
-`!9	@:	@1healthColorMode	`4zfallback.mode	@G	`1>	@I	@,	@(	@:	Health color fallback				
-		@1healthGradientHighR	`4yhigh	@G	`/8	@I	@,	@F	@:	High				
-		@1healthGradientLowR	`4ylow	@G	`/8	@I	@,	@F	@:	Low				
-		@1healthGradientMidR	`4ymid	@G	`/8	@I	@,	@F	@:	Mid				
-`3;	@:	@1groupBorderA	`4xgroup.border.a	@G	`/9	@I	@,	@$	@:	Group border opacity				
-		@1groupBorderR	`,Ygroup.border	@G	`/9	@I	@,	@F	@:	Group Border Color				
-		@1hlFocusColorR	`,Yhl.focus.color	@G	`/9	@I	@,	@F	@:	Focus Highlight Color				
-	@5	@1portraitBorderArt	`(sportraitborderart	@-	@N	@.	`))	@(	~	`2r				1
-		@1portraitBorderDirection	`(sportraitborderdirection	@-	@N	@.	`))	@(	~	`2s				1
-		@1portraitBorderStyle	`(sportraitborderstyle	@-	@N	@.	`))	@(	~	Border				1
-		@1portraitBorderThickness	`(sportraitborderthickness	@-	@N	@.	`))	@$	~	`*}				1
-		@1portraitFillBorder	`(sportraitfillborder	@-	@N	@.	`))	@&	~	`34				1
-`,r	@:	@1barBgColorMode	`94color.mode	@G	`1>	@I	@,	@(	@:	`6K				
-		@1bgR	`,Ybg	@G	`1>	@I	@,	@F	@:	`6K				
-		@1deadBgA	`4xdead.bg.a	@G	`-_	@I	@,	@$	@:	Dead/offline opacity				
-		@1deadBgR	`,Ydead.bg	@G	`-_	@I	@,	@F	@:	`0&				
-	@5	@1barBgFillMode	`94fill.mode	@G	`1>	@I	@,	@(	@:	Background Fill				
-		@1deadBgOffline	`95include.offline	@G	`-_	@I	@,	@&	@:	Also tint offline members				
-	@7	@1deadBgEnabled	`95enabled	@G	`-_	@I	@,	@&	@:	Dead / Offline Background				
-	@4	`1J	`1y	@-	@Y	@<	@X	@$	@,	`05				
-		`1K	`1z	@-	@Y	@<	@X	@(	@,	`0?				
-		`/>	`2/	@-	@Y	@<	@X	@$	@,	@y	@P			
+`!N	@5	@d	`4>	@6	@#	@>	`5k	@;	@A	`.M				
+		@d	`4?	@6	@#	@>	`5k	@;	@A	`*m				
+		@d	`4A	@6	@#	@>	`5k	@;	@A	`*n				
+		@d	`4B	@6	@#	@>	`:e	@;	@A	`*m				
+		@d	`4C	@6	@#	@>	`:e	@;	@A	`*n				
+`3$	@:	@1ciAggroColorR	`,cci.aggro.color	@G	`/?	@I	@,	@F	@:	Corner aggro color				
+`!S	@:	@1debuffStripeAlpha	`4odebuff.stripe.alpha	@G	`-d	@I	@,	@$	@:	Debuff stripe opacity				
+		@1debuffStripeColorR	`,cdebuff.stripe.color	@G	`-d	@I	@,	@F	@:	Debuff stripe color				
+`+-	@5	`1a	`23	@-	`(q	@<	@X	@$	@,	`+/				
+		`1f	`28	@-	`(q	@<	@X	@$	@,	`0>				
+		`1i	`2;	@-	`(q	@<	@X	@$	@,	`)Z				
+		`1j	`2<	@-	`(q	@<	@X	@$	@,	`)_				
+	@7	`1b	`24	@-	`(q	@<	@X	@&	@,	`!7				
+		`1d	`26	@-	`(q	@<	@X	@&	@,	`.l				
+		`1e	`27	@-	`(q	@<	@X	@&	@,	`)S				
+	@4	`1c	`25	@-	`(q	@<	@X	@$	@,	@y	@O			
+		`1g	`29	@-	`(q	@<	@X	@$	@,	`!J				
+		`1h	`2:	@-	`(q	@<	@X	@$	@,	`!1	@h			
+`!.	@:	@1healthColorMode	`4qfallback.mode	@G	`1A	@I	@,	@(	@:	Health color fallback				
+		@1healthGradientHighR	`4phigh	@G	`/>	@I	@,	@F	@:	High				
+		@1healthGradientLowR	`4plow	@G	`/>	@I	@,	@F	@:	Low				
+		@1healthGradientMidR	`4pmid	@G	`/>	@I	@,	@F	@:	Mid				
+`38	@:	@1groupBorderA	`4ogroup.border.a	@G	`/?	@I	@,	@$	@:	Group border opacity				
+		@1groupBorderR	`,cgroup.border	@G	`/?	@I	@,	@F	@:	Group Border Color				
+		@1hlFocusColorR	`,chl.focus.color	@G	`/?	@I	@,	@F	@:	Focus Highlight Color				
+	@5	@1portraitBorderArt	`(}portraitborderart	@-	@U	@.	`)a	@(	~	`6/				1
+		@1portraitBorderDirection	`(}portraitborderdirection	@-	@U	@.	`)a	@(	~	`60				1
+		@1portraitBorderStyle	`(}portraitborderstyle	@-	@U	@.	`)a	@(	~	Border				1
+		@1portraitBorderThickness	`(}portraitborderthickness	@-	@U	@.	`)a	@$	~	`,0				1
+		@1portraitFillBorder	`(}portraitfillborder	@-	@U	@.	`)a	@&	~	`6D				1
+`,w	@:	@1barBgColorMode	`8zcolor.mode	@G	`1A	@I	@,	@(	@:	`6-				
+		@1bgR	`,cbg	@G	`1A	@I	@,	@F	@:	`6-				
+		@1deadBgA	`4odead.bg.a	@G	`-d	@I	@,	@$	@:	Dead/offline opacity				
+		@1deadBgR	`,cdead.bg	@G	`-d	@I	@,	@F	@:	`0+				
+	@5	@1barBgFillMode	`8zfill.mode	@G	`1A	@I	@,	@(	@:	Background Fill				
+		@1deadBgOffline	`8{include.offline	@G	`-d	@I	@,	@&	@:	Also tint offline members				
+	@7	@1deadBgEnabled	`8{enabled	@G	`-d	@I	@,	@&	@:	Dead / Offline Background				
+	@4	`1L	`1{	@-	@Y	@<	@X	@$	@,	`09				
+		`1M	`1|	@-	@Y	@<	@X	@(	@,	`0C				
+		`/E	`21	@-	@Y	@<	@X	@$	@,	@y	@O			
 ]=],
     [=[
-		@1targetsHeight	@Ktargetsheight	@-	`*+	@<	@X	@$	@,	@y	@P			
-		@1targetsWidth	@Ktargetswidth	@-	`*+	@<	@X	@$	@,	`!1	@h			
-		`/A	`2B	@-	@Y	@<	@X	@$	@,	`!1	@h			
-Name	@7	`1Y	`20	@-	`,^	@<	@X	@&	@,	`0H				
-	@4	@1targetsTextSize	@Ktargetstextsize	@-	`*+	@<	@X	@$	@,	`!J				
-`!3	@:	@1portraitAlpha	`(sportraitalpha	@-	@N	@.	`),	@$	~	`3N				1
-		@1portraitBgColorA	`(sportraitbgcolora	@-	@N	@.	@|	@$	~	`!S				1
-		@1portraitBgColorMode	`(sportraitbgcolormode	@-	@N	@.	@|	@(	~	`0&				1
-		@1portraitBgColorR	`(sportraitbgcolor	@-	@N	@.	@|	@F	~	Portrait Background Color				
-	@5	@1portraitCastSpellIcon	`(sportraitcastspellicon	@-	@N	@.	@|	@&	~	`,M				1
-		@1portraitClassStyle	`(sportraitclassstyle	@-	@N	@.	@|	@(	~	`2v				1
-		@1portraitClickable	`(sportraitclickable	@-	@N	@.	@_	@&	~	`2x				1
-		@1portraitDetachedTo	`(sportraitdetachedto	@-	@N	@.	`),	@(	~	`2o				1
-		@1portraitEdgeSoftness	`(sportraitedgesoftness	@-	@N	@.	`))	@$	~	`3M				1
-		`8a	`(senabled	@-	@N			@&	~	`!3				1
-		`8a	`(sposition	@-	@N	@.	@_	@S	~	`).				1
-		@1portraitModelInstanceCombat	`(sportraitmodelinstancecombat	@-	@N	@.	@_	@&	~	Keep 3D in instanced combat				1
-		@1portraitModelRotation	`(sportraitmodelrotation	@-	@N	@.	`)?	@$	~	`6<				1
-		@1portraitOverlayAlign	`(sportraitoverlayalign	@-	@N	@.	`),	@(	~	`3H				1
-		@1portraitPanX	`(sportraitpanx	@-	@N	@.	`)?	@$	~	`3i				1
-		@1portraitPanY	`(sportraitpany	@-	@N	@.	`)?	@$	~	`3j				1
-		@1portraitPlacement	`(sportraitplacement	@-	@N	@.	`),	@(	~	`0;				1
-		@1portraitRender	`(sportraitrender	@-	@N	@.	@_	@(	~	Render				1
-		@1portraitShape	`(sportraitshape	@-	@N	@.	`))	@(	~	Shape				1
-	@7	@1portraitBgEnabled	`(sportraitbgenabled	@-	@N	@.	@|	@&	~	`3L				1
-	@4	@1portraitDetachedPoint	`(sportraitdetachedpoint	@-	@N	@.	`),	@(	~	`3K				1
-		@1portraitHeight	`(sportraitheight	@-	@N	@.	`)?	@$	~	`6h	@P			1
-		@1portraitLevelOffset	`(sportraitleveloffset	@-	@N	@.	`),	@$	~	`3=				1
-		@1portraitOffsetX	`9&portrait_offset_x	@-				`)g	@-	Party Portrait X Offset	x			1
-		@1portraitOffsetY	`9&portrait_offset_y	@-				`)g	@-	Party Portrait Y Offset	y			1
-		@1portraitSizeMode	`(sportraitsizemode	@-	@N	@.	`)?	@S	~	`3W				1
-		@1portraitSizeOverride	`(sportraitsizeoverride	@-	@N	@.	`)?	@$	~	`3X				1
-		@1portraitWidth	`(sportraitwidth	@-	@N	@.	`)?	@$	~	`7.	@h			1
+		@1targetsHeight	@Ktargetsheight	@-	`*3	@<	@X	@$	@,	@y	@O			
+		@1targetsWidth	@Ktargetswidth	@-	`*3	@<	@X	@$	@,	`!1	@h			
+		`/G	`2D	@-	@Y	@<	@X	@$	@,	`!1	@h			
+Name	@7	`1^	`22	@-	`,e	@<	@X	@&	@,	`0I				
+	@4	@1targetsTextSize	@Ktargetstextsize	@-	`*3	@<	@X	@$	@,	`!J				
+`!C	@:	@1portraitAlpha	`(}portraitalpha	@-	@U	@.	`)6	@$	~	`3I				1
+		@1portraitBgColorA	`(}portraitbgcolora	@-	@U	@.	`(m	@$	~	`!R				1
+		@1portraitBgColorMode	`(}portraitbgcolormode	@-	@U	@.	`(m	@(	~	`0+				1
+		@1portraitBgColorR	`(}portraitbgcolor	@-	@U	@.	`(m	@F	~	Portrait Background Color				
+	@5	@1portraitCastSpellIcon	`(}portraitcastspellicon	@-	@U	@.	`(m	@&	~	`,R				1
+		@1portraitClassStyle	`(}portraitclassstyle	@-	@U	@.	`(m	@(	~	`64				1
+		@1portraitClickable	`(}portraitclickable	@-	@U	@.	@b	@&	~	`65				1
+		@1portraitDetachedTo	`(}portraitdetachedto	@-	@U	@.	`)6	@(	~	`6*				1
+		@1portraitEdgeSoftness	`(}portraitedgesoftness	@-	@U	@.	`)a	@$	~	`6V				1
+		`8I	`(}enabled	@-	@U			@&	~	`!C				1
+		`8I	`(}position	@-	@U	@.	@b	@R	~	`)4				1
+		@1portraitModelInstanceCombat	`(}portraitmodelinstancecombat	@-	@U	@.	@b	@&	~	Keep 3D in instanced combat				1
+		@1portraitModelRotation	`(}portraitmodelrotation	@-	@U	@.	`)f	@$	~	`5y				1
+		@1portraitOverlayAlign	`(}portraitoverlayalign	@-	@U	@.	`)6	@(	~	`3F				1
+		@1portraitPanX	`(}portraitpanx	@-	@U	@.	`)f	@$	~	`6s				1
+		@1portraitPanY	`(}portraitpany	@-	@U	@.	`)f	@$	~	`6t				1
+		@1portraitPlacement	`(}portraitplacement	@-	@U	@.	`)6	@(	~	`0?				1
+		@1portraitRender	`(}portraitrender	@-	@U	@.	@b	@(	~	Render				1
+		@1portraitShape	`(}portraitshape	@-	@U	@.	`)a	@(	~	Shape				1
+	@7	@1portraitBgEnabled	`(}portraitbgenabled	@-	@U	@.	`(m	@&	~	`6U				1
+	@4	@1portraitDetachedPoint	`(}portraitdetachedpoint	@-	@U	@.	`)6	@(	~	`6T				1
+		@1portraitHeight	`(}portraitheight	@-	@U	@.	`)f	@$	~	`6H	@O			1
+		@1portraitLevelOffset	`(}portraitleveloffset	@-	@U	@.	`)6	@$	~	`3<				1
+		@1portraitOffsetX	`8mportrait_offset_x	@-				`)n	@-	Party Portrait X Offset	x			1
+		@1portraitOffsetY	`8mportrait_offset_y	@-				`)n	@-	Party Portrait Y Offset	y			1
+		@1portraitSizeMode	`(}portraitsizemode	@-	@U	@.	`)f	@R	~	`3R				1
+		@1portraitSizeOverride	`(}portraitsizeoverride	@-	@U	@.	`)f	@$	~	`6g				1
+		@1portraitWidth	`(}portraitwidth	@-	@U	@.	`)f	@$	~	`6r	@h			1
 ]=],
     [=[
-		@1portraitZoom	`(sportraitzoom	@-	@N	@.	`)?	@$	~	`3O				1
-`!+	@:	@1healerManaTextR	`&6group.frame.healer.mana.text.color	@G	colors_group_frames_healer_mana	@I	@,	@F	@:	Text color				
-	@5	`1W	`2-	@-	`)/	@<	@X	@$	@,	`)T				
-		`1X	`2.	@-	`)/	@<	@X	@$	@,	`)V				
-	@7	`1S	`2)	@-	`)/	@<	@X	@&	@,	`!5				
-	@4	`1T	`2*	@-	`)/	@<	@X	@$	@,	@y	@P			
-		`1U	`2+	@-	`)/	@<	@X	@$	@,	`!J				
-		`1V	`2,	@-	`)/	@<	@X	@$	@,	`!1	@h			
-@w	@C	`4:	`1u	@{	`)d	`4=	party_levelText	@&	@,	`*f				
-`)I	@:	@1targetR	`,Ytarget	@G	`/9	@I	@,	@F	@:	Target Highlight Color				
-		@1targetsColorR	`9$targetscolor	@-	`*+	@<	@X	@F	@,	`6Q				
+		@1portraitZoom	`(}portraitzoom	@-	@U	@.	`)f	@$	~	`6W				1
+`!-	@:	@1healerManaTextR	`&5group.frame.healer.mana.text.color	@G	colors_group_frames_healer_mana	@I	@,	@F	@:	Text color				
+	@5	`1Y	`2/	@-	`)3	@<	@X	@$	@,	`)Z				
+		`1Z	`20	@-	`)3	@<	@X	@$	@,	`)_				
+	@7	`1U	`2+	@-	`)3	@<	@X	@&	@,	`!7				
+	@4	`1V	`2,	@-	`)3	@<	@X	@$	@,	@y	@O			
+		`1W	`2-	@-	`)3	@<	@X	@$	@,	`!J				
+		`1X	`2.	@-	`)3	@<	@X	@$	@,	`!1	@h			
+@w	@C	`41	`1w	@{	`)k	`44	party_levelText	@&	@,	`*o				
+`)O	@:	@1targetR	`,ctarget	@G	`/?	@I	@,	@F	@:	Target Highlight Color				
+		@1targetsColorR	`8ltargetscolor	@-	`*3	@<	@X	@F	@,	`68				
 ]=],
     [=[
-`)I	@5	@1gfBarMode	`4zmode	@G	`/8	@I	@,	@(	@:	Bar Color Mode				
-		`4<	@Ksmallraidas~	@-	`)^	@<	@X	@&	@,	`3d				
-		`1m	`2?	@-	`)#	@<	@X	@&	@,	`0N				
-		@1targetsAttach	@Ktargetsattach	@-	`*+	@<	@X	@&	@,	Attach to member frames				
-		@1targetsAttachPoint	@Ktargetsattachpoint	@-	`*+	@<	@X	@(	@,	Side				
-		@1targetsBarTexture	@Ktargetsbartexture	@-	`*+	@<	@X	@(	@,	Bar texture				
-		@1targetsColorMode	@Ktargetscolormode	@-	`*+	@<	@X	@(	@,	Bar color				
-		@1targetsColumns	@Ktargetscolumns	@-	`*+	@<	@X	@$	@,	`+)				
-		@1targetsIncludePlayer	@Ktargetsincludeplayer	@-	`*+	@<	@X	@&	@,	Include your own target				
-		@1targetsSpacing	@Ktargetsspacing	@-	`*+	@<	@X	@$	@,	Gap				
-		@1targetsX	@Ktargetsx	@-	`*+	@<	@X	@$	@,	`)T				
-		@1targetsY	@Ktargetsy	@-	`*+	@<	@X	@$	@,	`)V				
+`)O	@5	@1gfBarMode	`4qmode	@G	`/>	@I	@,	@(	@:	Bar Color Mode				
+		`43	@Ksmallraidas~	@-	`)g	@<	@X	@&	@,	`3Y				
+		`1o	`2B	@-	`)-	@<	@X	@&	@,	`0P				
+		@1targetsAttach	@Ktargetsattach	@-	`*3	@<	@X	@&	@,	Attach to member frames				
+		@1targetsAttachPoint	@Ktargetsattachpoint	@-	`*3	@<	@X	@(	@,	Side				
+		@1targetsBarTexture	@Ktargetsbartexture	@-	`*3	@<	@X	@(	@,	Bar texture				
+		@1targetsColorMode	@Ktargetscolormode	@-	`*3	@<	@X	@(	@,	Bar color				
+		@1targetsColumns	@Ktargetscolumns	@-	`*3	@<	@X	@$	@,	`+/				
+		@1targetsIncludePlayer	@Ktargetsincludeplayer	@-	`*3	@<	@X	@&	@,	Include your own target				
+		@1targetsSpacing	@Ktargetsspacing	@-	`*3	@<	@X	@$	@,	Gap				
+		@1targetsX	@Ktargetsx	@-	`*3	@<	@X	@$	@,	`)Z				
+		@1targetsY	@Ktargetsy	@-	`*3	@<	@X	@$	@,	`)_				
 ]=],
     [=[
-`)I	@7	@1showPartyInRaid	@Kshow~inraid	@-	`)^	@<	@X	@&	@,	Show Party Frames in Raid				1
-		@1targetsEnabled	@Ktargetsenabled	@-	`*+	@<	@X	@&	@,	`!5				
-	@4	`1G	`1v	@-	@Y	@<	@X	@&	@,	`0A	@4			
-		`1H	`1w	@-	@Y	@<	@X	@&	@,	`0B	@4			
-		`1I	`1x	@-	@Y	@<	@X	@&	@,	`0C	@4			
-		`1i	`2;	@-	@Y	@<	@X	@$	@,	`)j				
-		`1j	`2<	@-	@Y	@<	@X	@$	@,	`)j				
-		`1k	`2=	@-	@Y	@<	@X	@$	@,	`)j				
-		`1l	`2>	@-	@Y	@<	@X	@$	@,	`)j				
-		`/?	`2A	@-	@Y	@<	@X	@$	@,	`,+				
+`)O	@7	@1showPartyInRaid	@Kshow~inraid	@-	`)g	@<	@X	@&	@,	Show Party Frames in Raid				1
+		@1targetsEnabled	@Ktargetsenabled	@-	`*3	@<	@X	@&	@,	`!7				
+	@4	`1I	`1x	@-	@Y	@<	@X	@&	@,	`0D	@4			
+		`1J	`1y	@-	@Y	@<	@X	@&	@,	`0E	@4			
+		`1K	`1z	@-	@Y	@<	@X	@&	@,	`0F	@4			
+		`1k	`2=	@-	@Y	@<	@X	@$	@,	`)s				
+		`1l	`2>	@-	@Y	@<	@X	@$	@,	`)s				
+		`1m	`2?	@-	@Y	@<	@X	@$	@,	`)s				
+		`1n	`2A	@-	@Y	@<	@X	@$	@,	`)s				
+		`/F	`2C	@-	@Y	@<	@X	@$	@,	`,1				
 ]=],
     [=[
-`+&	Pins	`)q	`$jgf_~.group.pins.clear_all	`)$	`)S			@;	`)&	Open Priority Frames for Clear all Priority Frame pins				
-		`)q	`4qdown	`)$	`)S			@;	`)&	`.b				
-		`)q	`4qremove	`)$	`)S			@;	`)&	`.d				
-		`)q	`4qup	`)$	`)S			@;	`)&	`.c				
-		`)q	`4rdown	`)$	`)S			@;	`)&	`.b				
-		`)q	`4rremove	`)$	`)S			@;	`)&	`.d				
-		`)q	`4rup	`)$	`)S			@;	`)&	`.c				
-		`)q	`4sdown	`)$	`)S			@;	`)&	`.b				
-		`)q	`4sremove	`)$	`)S			@;	`)&	`.d				
-		`)q	`4sup	`)$	`)S			@;	`)&	`.c				
-		`)q	`4tdown	`)$	`)S			@;	`)&	`.b				
-		`)q	`4tremove	`)$	`)S			@;	`)&	`.d				
-		`)q	`4tup	`)$	`)S			@;	`)&	`.c				
-		`)q	`4udown	`)$	`)S			@;	`)&	`.b				
-		`)q	`4uremove	`)$	`)S			@;	`)&	`.d				
-		`)q	`4uup	`)$	`)S			@;	`)&	`.c				
-`,r	@4	`/>	`,Dheight	`)$	`),			@$	`)&	Priority frame height (0 inherits)	@P			1
-		`/A	`,Dwidth	`)$	`),			@$	`)&	Priority frame width (0 inherits)	@h			1
-`)I	@5	@1autoTanks	`9*auto_tanks	`)$	`)S			@&	`)&	Include tanks automatically				1
-		`/=	`,Dgrowth	`)$	`),			@S	`)&	`*$				1
-		@1maxFrames	`9*max_frames	`)$	`)S			@S	`)&	Visible slots				1
-		`8c	`,Dunitspercolumn	`)$	`),			@$	`)&	Frames per row or column				1
-	@7	`8_	`$jgf_~.group.overview.enabled	`)$	overview			@&	`)&	Enable Priority Frames				1
-	@4	@1anchorMode	`,Dmode	`)$	`),			@(	`)&	`0;				1
-		@1attachGap	`,Dattach_gap	`)$	`),			@$	`)&	Attachment gap				1
-		@1attachOffset	`,Dattach_offset	`)$	`),			@$	`)&	Alignment offset				1
-		`/?	`,Dspacing	`)$	`),			@$	`)&	Frame spacing				1
+`+-	Pins	`)z	`$kgf_~.group.pins.clear_all	`).	`)Y			@;	`)/	Open Priority Frames for Clear all Priority Frame pins				
+		`)z	`4hdown	`).	`)Y			@;	`)/	`.g				
+		`)z	`4hremove	`).	`)Y			@;	`)/	`.i				
+		`)z	`4hup	`).	`)Y			@;	`)/	`.h				
+		`)z	`4idown	`).	`)Y			@;	`)/	`.g				
+		`)z	`4iremove	`).	`)Y			@;	`)/	`.i				
+		`)z	`4iup	`).	`)Y			@;	`)/	`.h				
+		`)z	`4jdown	`).	`)Y			@;	`)/	`.g				
+		`)z	`4jremove	`).	`)Y			@;	`)/	`.i				
+		`)z	`4jup	`).	`)Y			@;	`)/	`.h				
+		`)z	`4kdown	`).	`)Y			@;	`)/	`.g				
+		`)z	`4kremove	`).	`)Y			@;	`)/	`.i				
+		`)z	`4kup	`).	`)Y			@;	`)/	`.h				
+		`)z	`4ldown	`).	`)Y			@;	`)/	`.g				
+		`)z	`4lremove	`).	`)Y			@;	`)/	`.i				
+		`)z	`4lup	`).	`)Y			@;	`)/	`.h				
+`,w	@4	`/E	`,Kheight	`).	`)6			@$	`)/	Priority frame height (0 inherits)	@O			1
+		`/G	`,Kwidth	`).	`)6			@$	`)/	Priority frame width (0 inherits)	@h			1
+`)O	@5	@1autoTanks	`8pauto_tanks	`).	`)Y			@&	`)/	Include tanks automatically				1
+		`/D	`,Kgrowth	`).	`)6			@R	`)/	`*/				1
+		@1maxFrames	`8pmax_frames	`).	`)Y			@R	`)/	Visible slots				1
+		`8K	`,Kunitspercolumn	`).	`)6			@$	`)/	Frames per row or column				1
+	@7	`8H	`$kgf_~.group.overview.enabled	`).	overview			@&	`)/	Enable Priority Frames				1
+	@4	@1anchorMode	`,Kmode	`).	`)6			@(	`)/	`0?				1
+		@1attachGap	`,Kattach_gap	`).	`)6			@$	`)/	Attachment gap				1
+		@1attachOffset	`,Kattach_offset	`).	`)6			@$	`)/	Alignment offset				1
+		`/F	`,Kspacing	`).	`)6			@$	`)/	Frame spacing				1
 ]=],
     [=[
-`!O	@5	`3{	`4Q	@-	@t	@<	@f	@(	@,	`+(				
-		`3|	`4R	@-	@t	@<	@f	@(	@,	`++				
-		`3}	`4S	@-	@t	@<	@f	@(	@,	`+.				
-		`4!	`4T	@-	@t	@<	@f	@(	@,	Druid				
-		`4#	`4X	@-	@t	@<	@f	@(	@,	`01				
-		`4$	`4U	@-	@t	@<	@f	@(	@,	`+(				
-		`4&	`4V	@-	@t	@<	@f	@(	@,	`++				
-		`4(	`4W	@-	@t	@<	@f	@(	@,	`+.				
-		`4)	`4Y	@-	@t	@<	@f	@(	@,	Mage				
-		`4*	`4Z	@-	@t	@<	@f	@(	@,	`09				
-		`4+	`4^	@-	@t	@<	@f	@(	@,	`0<				
-		`4,	`4_	@-	@t	@<	@f	@&	@,	`3e				
-		`4-	`4a	@-	@t	@<	@f	@(	@,	Rogue				
-		`4.	`4b	@-	@t	@<	@f	@(	@,	`0E				
-		`4/	`4c	@-	@t	@<	@f	@(	@,	`+(				
-		`40	`4d	@-	@t	@<	@f	@(	@,	`++				
-		`41	`4e	@-	@t	@<	@f	@(	@,	`+.				
-		`42	`4f	@-	@t	@<	@f	@(	@,	`0P				
-		`43	`4g	@-	@t	@<	@f	@(	@,	`0Q				
-		`44	`4h	@-	`)>	@<	@f	@&	@,	`3<				
-		`46	`4j	@-	`)>	@<	@f	@&	@,	`36				
-	@7	`45	`4i	@-	`)>	@<	@f	@&	@,	`3S				
+`!N	@5	`3r	`4H	@-	@t	@<	@e	@(	@,	`+.				
+		`3s	`4I	@-	@t	@<	@e	@(	@,	`+1				
+		`3t	`4J	@-	@t	@<	@e	@(	@,	`+4				
+		`3u	`4K	@-	@t	@<	@e	@(	@,	Druid				
+		`3v	`4O	@-	@t	@<	@e	@(	@,	`07				
+		`3w	`4L	@-	@t	@<	@e	@(	@,	`+.				
+		`3x	`4M	@-	@t	@<	@e	@(	@,	`+1				
+		`3y	`4N	@-	@t	@<	@e	@(	@,	`+4				
+		`3z	`4P	@-	@t	@<	@e	@(	@,	Mage				
+		`3{	`4Q	@-	@t	@<	@e	@(	@,	`0=				
+		`3|	`4R	@-	@t	@<	@e	@(	@,	`0A				
+		`3}	`4S	@-	@t	@<	@e	@&	@,	`3Z				
+		`4!	`4T	@-	@t	@<	@e	@(	@,	Rogue				
+		`4#	`4U	@-	@t	@<	@e	@(	@,	`0H				
+		`4$	`4V	@-	@t	@<	@e	@(	@,	`+.				
+		`4&	`4W	@-	@t	@<	@e	@(	@,	`+1				
+		`4(	`4X	@-	@t	@<	@e	@(	@,	`+4				
+		`4)	`4Y	@-	@t	@<	@e	@(	@,	`0R				
+		`4*	`4Z	@-	@t	@<	@e	@(	@,	`0S				
+		`4+	`4^	@-	`)E	@<	@e	@&	@,	`3:				
+		`4-	`4a	@-	`)E	@<	@e	@&	@,	`33				
+	@7	`4,	`4_	@-	`)E	@<	@e	@&	@,	`3O				
 ]=],
     [=[
-`!O	@5	@e	`*4~	@6	@#	@>	`)a	@&	@A	Raid				
-		@e	`*4~incombat	@6	@#	@>	`)a	@&	@A	`0=				
-		@e	`*4~player	@6	@#	@>	`)a	@&	@A	`6G				
-		@e	`*Z~	@6	@#	@>	`*#	@&	@A	Raid				
-		@e	`*Z~-player-dispellable	@6	@#	@>	`*#	@&	@A	`6W				
-		@e	`*Z~incombat	@6	@#	@>	`*#	@&	@A	`0=				
+`!N	@5	@d	`*=~	@6	@#	@>	`)h	@&	@A	Raid				
+		@d	`*=~incombat	@6	@#	@>	`)h	@&	@A	`0B				
+		@d	`*=~player	@6	@#	@>	`)h	@&	@A	`6(				
+		@d	`*h~	@6	@#	@>	`*.	@&	@A	Raid				
+		@d	`*h~-player-dispellable	@6	@#	@>	`*.	@&	@A	`6>				
+		@d	`*h~incombat	@6	@#	@>	`*.	@&	@A	`0B				
 ]=],
     [=[
-`+&	@5	`1L	`1{	@-	`(|	@<	@f	@$	@,	`+)				
-		`1Q	`2$	@-	`(|	@<	@f	@$	@,	`)T				
-		`1R	`2&	@-	`(|	@<	@f	@$	@,	`)V				
-	@7	`1M	`1|	@-	`(|	@<	@f	@&	@,	`!5				
-	@4	`1N	`1}	@-	`(|	@<	@f	@$	@,	@y	@P			
-		`1O	`2!	@-	`(|	@<	@f	@$	@,	`!J				
-		`1P	`2#	@-	`(|	@<	@f	@$	@,	`!1	@h			
+`+-	@5	`1N	`1}	@-	`)+	@<	@e	@$	@,	`+/				
+		`1S	`2(	@-	`)+	@<	@e	@$	@,	`)Z				
+		`1T	`2)	@-	`)+	@<	@e	@$	@,	`)_				
+	@7	`1O	`2!	@-	`)+	@<	@e	@&	@,	`!7				
+	@4	`1P	`2#	@-	`)+	@<	@e	@$	@,	@y	@O			
+		`1Q	`2$	@-	`)+	@<	@e	@$	@,	`!J				
+		`1R	`2&	@-	`)+	@<	@e	@$	@,	`!1	@h			
 ]=],
     [=[
-`!O	@5	@e	`4H	@6	@#	@>	`6$	@;	@A	`.I				
-		@e	`4I	@6	@#	@>	`6$	@;	@A	`*d				
-		@e	`4J	@6	@#	@>	`6$	@;	@A	`*e				
-		@e	`4K	@6	@#	@>	`;:	@;	@A	`*d				
-		@e	`4L	@6	@#	@>	`;:	@;	@A	`*e				
-`+&	@5	`1^	`21	@-	`(h	@<	@f	@$	@,	`+)				
-		`1d	`26	@-	`(h	@<	@f	@$	@,	`0:				
-		`1g	`29	@-	`(h	@<	@f	@$	@,	`)T				
-		`1h	`2:	@-	`(h	@<	@f	@$	@,	`)V				
-	@7	`1_	`22	@-	`(h	@<	@f	@&	@,	`!5				
-		`1b	`24	@-	`(h	@<	@f	@&	@,	`.f				
-		`1c	`25	@-	`(h	@<	@f	@&	@,	`)M				
-	@4	`1a	`23	@-	`(h	@<	@f	@$	@,	@y	@P			
-		`1e	`27	@-	`(h	@<	@f	@$	@,	`!J				
-		`1f	`28	@-	`(h	@<	@f	@$	@,	`!1	@h			
-`,r	@4	`1J	`1y	@-	@Y	@<	@f	@$	@,	`05				
-		`1K	`1z	@-	@Y	@<	@f	@(	@,	`0?				
-		`/>	`2/	@-	@Y	@<	@f	@$	@,	@y	@P			
-		`/A	`2B	@-	@Y	@<	@f	@$	@,	`!1	@h			
-Name	@7	`1Y	`20	@-	`,^	@<	@f	@&	@,	`0H				
-`!+	@5	`1W	`2-	@-	`)/	@<	@f	@$	@,	`)T				
-		`1X	`2.	@-	`)/	@<	@f	@$	@,	`)V				
-		@1~ManagerMode	`4P~_manager	@-	@_			@(	@,	`6L				
-	@7	`1S	`2)	@-	`)/	@<	@f	@&	@,	`!5				
-	@4	`1T	`2*	@-	`)/	@<	@f	@$	@,	@y	@P			
-		`1U	`2+	@-	`)/	@<	@f	@$	@,	`!J				
-		`1V	`2,	@-	`)/	@<	@f	@$	@,	`!1	@h			
-@w	@C	`4:	`1u	@{	`)d	`4=	raid_levelText	@&	@,	`*f				
+`!N	@5	@d	`4>	@6	@#	@>	`5l	@;	@A	`.M				
+		@d	`4?	@6	@#	@>	`5l	@;	@A	`*m				
+		@d	`4A	@6	@#	@>	`5l	@;	@A	`*n				
+		@d	`4B	@6	@#	@>	`:h	@;	@A	`*m				
+		@d	`4C	@6	@#	@>	`:h	@;	@A	`*n				
+`+-	@5	`1a	`23	@-	`(q	@<	@e	@$	@,	`+/				
+		`1f	`28	@-	`(q	@<	@e	@$	@,	`0>				
+		`1i	`2;	@-	`(q	@<	@e	@$	@,	`)Z				
+		`1j	`2<	@-	`(q	@<	@e	@$	@,	`)_				
+	@7	`1b	`24	@-	`(q	@<	@e	@&	@,	`!7				
+		`1d	`26	@-	`(q	@<	@e	@&	@,	`.l				
+		`1e	`27	@-	`(q	@<	@e	@&	@,	`)S				
+	@4	`1c	`25	@-	`(q	@<	@e	@$	@,	@y	@O			
+		`1g	`29	@-	`(q	@<	@e	@$	@,	`!J				
+		`1h	`2:	@-	`(q	@<	@e	@$	@,	`!1	@h			
+`,w	@4	`1L	`1{	@-	@Y	@<	@e	@$	@,	`09				
+		`1M	`1|	@-	@Y	@<	@e	@(	@,	`0C				
+		`/E	`21	@-	@Y	@<	@e	@$	@,	@y	@O			
+		`/G	`2D	@-	@Y	@<	@e	@$	@,	`!1	@h			
+Name	@7	`1^	`22	@-	`,e	@<	@e	@&	@,	`0I				
+`!-	@5	`1Y	`2/	@-	`)3	@<	@e	@$	@,	`)Z				
+		`1Z	`20	@-	`)3	@<	@e	@$	@,	`)_				
+		@1~ManagerMode	`4G~_manager	@-	@b			@(	@,	`6.				
+	@7	`1U	`2+	@-	`)3	@<	@e	@&	@,	`!7				
+	@4	`1V	`2,	@-	`)3	@<	@e	@$	@,	@y	@O			
+		`1W	`2-	@-	`)3	@<	@e	@$	@,	`!J				
+		`1X	`2.	@-	`)3	@<	@e	@$	@,	`!1	@h			
+@w	@C	`41	`1w	@{	`)k	`44	raid_levelText	@&	@,	`*o				
 ]=],
     [=[
-`)I	@5	`48	`4l	@-	@Y	@<	@f	@&	@,	`31				
-		`8b	@Kpreserve~groups	@-	`)^			@&	@,	`6v				
-		`4<	@Ksmall~asparty	@-	`)^	@<	@X	@&	@,	`3d				
-		`1m	`2?	@-	`)#	@<	@f	@&	@,	`0N				
-		`1n	@Ksortrolesacross~	@-	`)#	@<	@f	@&	@,	`0I				
-	@7	`49	`4m	@-	@Y	@<	@f	@&	@,	`3g				
-	@4	`1G	`1v	@-	@Y	@<	@f	@&	@,	`0A	@4			
-		`1H	`1w	@-	@Y	@<	@f	@&	@,	`0B	@4			
-		`1I	`1x	@-	@Y	@<	@f	@&	@,	`0C	@4			
-		`1i	`2;	@-	@Y	@<	@f	@$	@,	`)j				
-		`1j	`2<	@-	@Y	@<	@f	@$	@,	`)j				
-		`1k	`2=	@-	@Y	@<	@f	@$	@,	`)j				
-		`1l	`2>	@-	@Y	@<	@f	@$	@,	`)j				
-		`/?	`2A	@-	@Y	@<	@f	@$	@,	`,+				
+`)O	@5	`4/	`4c	@-	@Y	@<	@e	@&	@,	`30				
+		`8J	@Kpreserve~groups	@-	`)g			@&	@,	`6^				
+		`43	@Ksmall~asparty	@-	`)g	@<	@X	@&	@,	`3Y				
+		`1o	`2B	@-	`)-	@<	@e	@&	@,	`0P				
+		`1p	@Ksortrolesacross~	@-	`)-	@<	@e	@&	@,	`0J				
+	@7	`40	`4d	@-	@Y	@<	@e	@&	@,	`3_				
+	@4	`1I	`1x	@-	@Y	@<	@e	@&	@,	`0D	@4			
+		`1J	`1y	@-	@Y	@<	@e	@&	@,	`0E	@4			
+		`1K	`1z	@-	@Y	@<	@e	@&	@,	`0F	@4			
+		`1k	`2=	@-	@Y	@<	@e	@$	@,	`)s				
+		`1l	`2>	@-	@Y	@<	@e	@$	@,	`)s				
+		`1m	`2?	@-	@Y	@<	@e	@$	@,	`)s				
+		`1n	`2A	@-	@Y	@<	@e	@$	@,	`)s				
+		`/F	`2C	@-	@Y	@<	@e	@$	@,	`,1				
 ]=],
     [=[
-`!O	@5	`&d	`(-	`!M	`&_	`&.	buff	@&	@#	`!f		`(+uf_arena.auras.style.lane.buff.animate-new-icons|menu2.uf_arena.auras.style.lane.debuff.animate-new-icons|menu2.uf_boss.auras.style.lane.buff.animate-new-icons|menu2.uf_boss.auras.style.lane.debuff.animate-new-icons|menu2.uf_focus.auras.style.lane.buff.animate-new-icons|menu2.uf_focus.auras.style.lane.debuff.animate-new-icons|menu2.uf_pet.auras.style.lane.buff.animate-new-icons|menu2.uf_pet.auras.style.lane.debuff.animate-new-icons|menu2.uf_player.auras.style.lane.buff.animate-new-icons|menu2.uf_player.auras.style.lane.debuff.animate-new-icons|menu2.uf_target.auras.style.lane.buff.animate-new-icons|menu2.uf_target.auras.style.lane.debuff.animate-new-icons		f
-`!P	Empowered Casts	@2empowerColorStages	`$jopt.castbar.global.empowered.empower.color.stages	@3	`&0			@&	@3	Add color to stages (Empowered casts)				t
-		@2empowerStageBlink	`(4blink	@3	`&0			@&	@3	Add stage blink (Empowered casts)				t
-		@2empowerStageBlinkTime	`(4blink.time	@3	`&0			@$	@3	Stage blink time (sec)				n0.25
+`!N	@5	`&g	`(3	`!K	`&a	`$d	buff	@&	@#	`!e		`(0uf_arena.auras.style.lane.buff.animate-new-icons|menu2.uf_arena.auras.style.lane.debuff.animate-new-icons|menu2.uf_boss.auras.style.lane.buff.animate-new-icons|menu2.uf_boss.auras.style.lane.debuff.animate-new-icons|menu2.uf_focus.auras.style.lane.buff.animate-new-icons|menu2.uf_focus.auras.style.lane.debuff.animate-new-icons|menu2.uf_pet.auras.style.lane.buff.animate-new-icons|menu2.uf_pet.auras.style.lane.debuff.animate-new-icons|menu2.uf_player.auras.style.lane.buff.animate-new-icons|menu2.uf_player.auras.style.lane.debuff.animate-new-icons|menu2.uf_target.auras.style.lane.buff.animate-new-icons|menu2.uf_target.auras.style.lane.debuff.animate-new-icons		f
+`!H	Empowered Casts	@2empowerColorStages	`$kopt.castbar.global.empowered.empower.color.stages	@3	`&/			@&	@3	Add color to stages (Empowered casts)				t
+		@2empowerStageBlink	`(<blink	@3	`&/			@&	@3	Add stage blink (Empowered casts)				t
+		@2empowerStageBlinkTime	`(<blink.time	@3	`&/			@$	@3	Stage blink time (sec)				n0.25
 ]=],
     [=[
-`!O	@5	`&d	`(-	`!M	`&_	`&.	buff	@&	@#	`!f		`(+uf_boss.auras.style.lane.buff.animate-new-icons|menu2.uf_boss.auras.style.lane.debuff.animate-new-icons|menu2.uf_focus.auras.style.lane.buff.animate-new-icons|menu2.uf_focus.auras.style.lane.debuff.animate-new-icons|menu2.uf_pet.auras.style.lane.buff.animate-new-icons|menu2.uf_pet.auras.style.lane.debuff.animate-new-icons|menu2.uf_player.auras.style.lane.buff.animate-new-icons|menu2.uf_player.auras.style.lane.debuff.animate-new-icons|menu2.uf_target.auras.style.lane.buff.animate-new-icons|menu2.uf_target.auras.style.lane.debuff.animate-new-icons		1
-`!.	`$|	@2characterNameParts	`(Wname.shortening.character.name.parts	@/	@u			@S	@/	Character names (all frames)				1
-@w	@5	`$i	`(_midnight_style	uf_boss	@W	@.	`!/	@&	boss	`$c		`(b		1
-`!*	@4	`$g	`(^cooldown_manager	uf_boss	`$1			@&	boss	`$_		`(a		f
+`!N	@5	`&g	`(3	`!K	`&a	`$d	buff	@&	@#	`!e		`(0uf_boss.auras.style.lane.buff.animate-new-icons|menu2.uf_boss.auras.style.lane.debuff.animate-new-icons|menu2.uf_focus.auras.style.lane.buff.animate-new-icons|menu2.uf_focus.auras.style.lane.debuff.animate-new-icons|menu2.uf_pet.auras.style.lane.buff.animate-new-icons|menu2.uf_pet.auras.style.lane.debuff.animate-new-icons|menu2.uf_player.auras.style.lane.buff.animate-new-icons|menu2.uf_player.auras.style.lane.debuff.animate-new-icons|menu2.uf_target.auras.style.lane.buff.animate-new-icons|menu2.uf_target.auras.style.lane.debuff.animate-new-icons		t
+	@7	`&h	`(4	`!K	`&c	`$d	buff	@&	@#	`&T		`(1		f
+`!H	`$J	`&l	`(9	@3	`#4			@&	@3	`&>				f
+`!*	`&!	@2characterNameParts	`(cname.shortening.character.name.parts	@/	@u			@R	@/	Character names (all frames)				1
+@w	@5	`$j	`(hmidnight_style	uf_boss	@W	@.	`!/	@&	boss	`$c		`(j		1
+`!)	@4	`$h	`(gcooldown_manager	uf_boss	`$0			@&	boss	`$_		`(i		f
 ]=],
     [=[
-@w	@5	`$i	`(cstatus.midnight_style	uf_pet	@W	@.	`!/	@&	pet	`$c		`(dstatus.midnight_style|menu2.uf_player.unit.status.midnight_style|menu2.uf_target.unit.status.midnight_style|menu2.uf_targettarget.unit.status.midnight_style		1
-`!*	@4	`$g	`(canchoring.cooldown_manager	uf_pet	`$1			@&	pet	`$_		`(danchoring.cooldown_manager|menu2.uf_player.unit.anchoring.cooldown_manager|menu2.uf_target.unit.anchoring.cooldown_manager|menu2.uf_targettarget.unit.anchoring.cooldown_manager		f
+@w	@5	`$j	`(kstatus.midnight_style	uf_pet	@W	@.	`!/	@&	pet	`$c		`(lstatus.midnight_style|menu2.uf_player.unit.status.midnight_style|menu2.uf_target.unit.status.midnight_style|menu2.uf_targettarget.unit.status.midnight_style		1
+`!)	@4	`$h	`(kanchoring.cooldown_manager	uf_pet	`$0			@&	pet	`$_		`(lanchoring.cooldown_manager|menu2.uf_player.unit.anchoring.cooldown_manager|menu2.uf_target.unit.anchoring.cooldown_manager|menu2.uf_targettarget.unit.anchoring.cooldown_manager		f
 ]=],
     [=[
-@w	@5	`$i	`(Z	`$v	@W	@.	`!/	@&	arena	`$c		`(b		1
-`!*	@4	`$g	`(Y	`$v	`$1			@&	arena	`$_		`(a		f
+@w	@5	`$j	`(f	`$x	@W	@.	`!/	@&	arena	`$c		`(j		1
+`!)	@4	`$h	`(e	`$x	`$0			@&	arena	`$_		`(i		f
 ]=],
     [=[
-@w	@5	`$i	`(Z	`$v	@W	@.	`!/	@&	arena	`$c		`(_midnight_style|menu2.uf_focus.unit.status.midnight_style|menu2.uf_focustarget.unit.status.midnight_style|menu2.uf_pet.unit.status.midnight_style|menu2.uf_pettarget.unit.status.midnight_style|menu2.uf_player.unit.status.midnight_style|menu2.uf_target.unit.status.midnight_style|menu2.uf_targettarget.unit.status.midnight_style		1
-`!*	@4	`$g	`(Y	`$v	`$1			@&	arena	`$_		`(^cooldown_manager|menu2.uf_focus.unit.anchoring.cooldown_manager|menu2.uf_focustarget.unit.anchoring.cooldown_manager|menu2.uf_pet.unit.anchoring.cooldown_manager|menu2.uf_pettarget.unit.anchoring.cooldown_manager|menu2.uf_player.unit.anchoring.cooldown_manager|menu2.uf_target.unit.anchoring.cooldown_manager|menu2.uf_targettarget.unit.anchoring.cooldown_manager		f
+@w	@5	`$j	`(f	`$x	@W	@.	`!/	@&	arena	`$c		`(hmidnight_style|menu2.uf_focus.unit.status.midnight_style|menu2.uf_focustarget.unit.status.midnight_style|menu2.uf_pet.unit.status.midnight_style|menu2.uf_pettarget.unit.status.midnight_style|menu2.uf_player.unit.status.midnight_style|menu2.uf_target.unit.status.midnight_style|menu2.uf_targettarget.unit.status.midnight_style		1
+`!)	@4	`$h	`(e	`$x	`$0			@&	arena	`$_		`(gcooldown_manager|menu2.uf_focus.unit.anchoring.cooldown_manager|menu2.uf_focustarget.unit.anchoring.cooldown_manager|menu2.uf_pet.unit.anchoring.cooldown_manager|menu2.uf_pettarget.unit.anchoring.cooldown_manager|menu2.uf_player.unit.anchoring.cooldown_manager|menu2.uf_target.unit.anchoring.cooldown_manager|menu2.uf_targettarget.unit.anchoring.cooldown_manager		f
 ]=],
     [=[
-`!9	`&E	@2bossTargetOutlineMode	`$3	@+	@M	@L	@T	@(	@*	`!i				
-`$b	`$a	`(!	`$Zboss	@3	`!K			@&	@3	`&V				f
+`!.	`&E	@2bossTargetOutlineMode	`$2	@+	@M	@L	@S	@(	@*	`!h				
+`$b	`$a	`()	`$Zboss	@3	`!L			@&	@3	`&W				f
 ]=],
     [=[
-`$b	`$a	`&}	`$Zarena	@3	`!K			@&	@3	`&U				f
+`$b	`$a	`((	`$Zarena	@3	`!L			@&	@3	`&V				f
 ]=],
     [=[
-`$b	Focus Kick	`&p	`&4enable.focus.kick.icon	@3	`!N			@&	@3	`&?				f
-		@2focusKickIconHeight	`(6height	@3	`!N			@$	@3	@y	@P			1
-		`&q	`(7x	@3	`!N			@$	@3	`$+	x			1
-		`&q	`&4reset.position	@3	`!N			@;	@3	`&L	x			
-		@2focusKickIconOffsetY	`(7y	@3	`!N			@$	@3	`$,	y			1
-		@2focusKickIconWidth	`(6width	@3	`!N			@$	@3	`!1	@h			1
-		@2focusKickShowCastbar	`&4focus.kick.show.castbar	@3	`!N			@&	@3	`&T				f
-		@2focusKickTextSize	`&4text	@3	`!N			@$	@3	`!J				1
-	`$a	`(#	`$Zfocus	@3	`!K			@&	@3	`&W				f
+`$b	Focus Kick	`&u	`&3enable.focus.kick.icon	@3	`!O			@&	@3	`&?				f
+		@2focusKickIconHeight	`(>height	@3	`!O			@$	@3	@y	@O			1
+		`&v	`(?x	@3	`!O			@$	@3	`$+	x			1
+		`&v	`&3reset.position	@3	`!O			@;	@3	`&L	x			
+		@2focusKickIconOffsetY	`(?y	@3	`!O			@$	@3	`$,	y			1
+		@2focusKickIconWidth	`(>width	@3	`!O			@$	@3	`!1	@h			1
+		@2focusKickShowCastbar	`&3focus.kick.show.castbar	@3	`!O			@&	@3	`&U				f
+		@2focusKickTextSize	`&3text	@3	`!O			@$	@3	`!J				1
+	`$a	`(*	`$Zfocus	@3	`!L			@&	@3	`&X				f
 ]=],
     [=[
-Absorb and heal prediction	Absorb	@2absorbAnchorMode	`#C	@+	@8	@9	@U	@(	@*	@V				
-		@2absorbBarHeight	`#F	@+	@8	@9	@U	@$	@*	`!-	@P			
-		@2absorbBarOffsetY	`#G	@+	@8	@9	@U	@$	@*	`!,	y			
-		@2absorbBarOpacity	`#H	@+	@8	@9	@U	@$	@*	@k				
-		@2absorbBarTexture	`#J	@+	@8	@9	@U	@(	@*	@}				
-		@2absorbTextMode	`#D	@+	@8	@9	@U	@&	@*	`#1				
-		@2fullHealthAbsorbStripe	`#E	@+	@8	@9	@U	@&	@*	`!q				
-		@2healPredAllHealers	`#5	@+	@8	`!^	`!d	@&	@*	`!w				
-		@2overAbsorbOverlay	`#I	@+	@8	@9	@U	@&	@*	`!}				
+`!N	@7	`&h	`(4	`!K	`&c	`$d	buff	@&	@#	`&T		`(1		1
+`!H	`$J	`&l	`(9	@3	`#4			@&	@3	`&>				1
+]=],
+    [=[
+Absorb and heal prediction	Absorb	@2absorbAnchorMode	`#C	@+	@8	@9	@T	@(	@*	@V				
+		@2absorbBarHeight	`#F	@+	@8	@9	@T	@$	@*	`!,	@O			
+		@2absorbBarOffsetY	`#G	@+	@8	@9	@T	@$	@*	`!+	y			
+		@2absorbBarOpacity	`#H	@+	@8	@9	@T	@$	@*	@k				
+		@2absorbBarTexture	`#J	@+	@8	@9	@T	@(	@*	@|				
+		@2absorbTextMode	`#D	@+	@8	@9	@T	@&	@*	`#0				
+		@2fullHealthAbsorbStripe	`#E	@+	@8	@9	@T	@&	@*	`!p				
+		@2healPredAllHealers	`#5	@+	@8	`!Z	`!c	@&	@*	`!v				
+		@2overAbsorbOverlay	`#I	@+	@8	@9	@T	@&	@*	`!|				
 	Heal absorb	@2healAbsorbAnchorMode	`#<	@+	@8	@9	@c	@(	@*	@V				
-		@2healAbsorbBarHeight	`#>	@+	@8	@9	@c	@$	@*	`!-	@P			
-		@2healAbsorbBarOffsetY	`#?	@+	@8	@9	@c	@$	@*	`!,	y			
+		@2healAbsorbBarHeight	`#>	@+	@8	@9	@c	@$	@*	`!,	@O			
+		@2healAbsorbBarOffsetY	`#?	@+	@8	@9	@c	@$	@*	`!+	y			
 		@2healAbsorbBarOpacity	`#A	@+	@8	@9	@c	@$	@*	@k				
-		@2healAbsorbBarTexture	`#B	@+	@8	@9	@c	@(	@*	@}				
-		@2healAbsorbEnabled	`#=	@+	@8	@9	@c	@&	@*	`#/				
+		@2healAbsorbBarTexture	`#B	@+	@8	@9	@c	@(	@*	@|				
+		@2healAbsorbEnabled	`#=	@+	@8	@9	@c	@&	@*	`#.				
 	Heal prediction	@2healPredAnchorMode	`#6	@+	@8	@9	@^	@(	@*	@V				
-		@2healPredEnabled	`#7	@+	@8	@9	@^	@&	@*	`#-				
-		@2healPredictionBarHeight	`#8	@+	@8	@9	@^	@$	@*	`!-	@P			
-		@2healPredictionBarOffsetY	`#9	@+	@8	@9	@^	@$	@*	`!,	y			
+		@2healPredEnabled	`#7	@+	@8	@9	@^	@&	@*	`#,				
+		@2healPredictionBarHeight	`#8	@+	@8	@9	@^	@$	@*	`!,	@O			
+		@2healPredictionBarOffsetY	`#9	@+	@8	@9	@^	@$	@*	`!+	y			
 		@2healPredictionBarOpacity	`#:	@+	@8	@9	@^	@$	@*	@k				
-		@2healPredictionBarTexture	`#;	@+	@8	@9	@^	@(	@*	@}				
-`!O	@:	`&$	`$=stylebordercolor-alpha	`$;	`$:			@$	@#	`$w				
-		`&$	`$>stylebordercolor-alpha	`$<	`!R			@$	@#	`$w				
-		`&$	`$?stylebordercolor-alpha	`!M	`!R			@$	@#	`$w				
-		`&*	`$=styleshadowcolor-alpha	`$;	`$:			@$	@#	`$}				
-		`&*	`$>styleshadowcolor-alpha	`$<	`!R			@$	@#	`$}				
-		`&*	`$?styleshadowcolor-alpha	`!M	`!R			@$	@#	`$}				
-		`&f	`&8safe.color	@G	`!H	@I	@#	@F	@:	Safe				
-		`&f	`&6auras.reset	@G	`!H	@I	@#	@;	@:	Reset aura colors				
-		@2aurasCooldownTextUrgentColor	`&8urgent.color	@G	`!H	@I	@#	@F	@:	Urgent				
-		@2aurasCooldownTextWarningColor	`&8warning.color	@G	`!H	@I	@#	@F	@:	Warning				
-	@5	`&(	`$=border-style	`$;	`$:			@(	@#	`$9				
-		`&(	`$>border-style	`$<	`!R			@(	@#	`$9				
-		`&(	`$?border-style	`!M	`!R			@(	@#	`$9				
-		`&)	`$=styleborderthickness	`$;	`$:			@$	@#	`$B				
-		`&)	`$>styleborderthickness	`$<	`!R			@$	@#	`$B				
-		`&)	`$?styleborderthickness	`!M	`!R			@$	@#	`$B				
-	@7	`&&	`$=styleborderenabled	`$;	`$:			@&	@#	`$z				
-		`&&	`$>styleborderenabled	`$<	`!R			@&	@#	`$z				
-		`&&	`$?styleborderenabled	`!M	`!R			@&	@#	`$z				
+		@2healPredictionBarTexture	`#;	@+	@8	@9	@^	@(	@*	@|				
+`!N	@:	`&&	`$<stylebordercolor-alpha	`$:	`$9			@$	@#	`$y				
+		`&&	`$=stylebordercolor-alpha	`$;	`!Q			@$	@#	`$y				
+		`&&	`$>stylebordercolor-alpha	`!K	`!Q			@$	@#	`$y				
+		`&+	`$<styleshadowcolor-alpha	`$:	`$9			@$	@#	`&#				
+		`&+	`$=styleshadowcolor-alpha	`$;	`!Q			@$	@#	`&#				
+		`&+	`$>styleshadowcolor-alpha	`!K	`!Q			@$	@#	`&#				
+		`&j	`&7safe.color	@G	`!G	@I	@#	@F	@:	Safe				
+		`&j	`&5auras.reset	@G	`!G	@I	@#	@;	@:	Reset aura colors				
+		@2aurasCooldownTextUrgentColor	`&7urgent.color	@G	`!G	@I	@#	@F	@:	Urgent				
+		@2aurasCooldownTextWarningColor	`&7warning.color	@G	`!G	@I	@#	@F	@:	Warning				
+	@5	`&)	`$<border-style	`$:	`$9			@(	@#	`$8				
+		`&)	`$=border-style	`$;	`!Q			@(	@#	`$8				
+		`&)	`$>border-style	`!K	`!Q			@(	@#	`$8				
+		`&*	`$<styleborderthickness	`$:	`$9			@$	@#	`$A				
+		`&*	`$=styleborderthickness	`$;	`!Q			@$	@#	`$A				
+		`&*	`$>styleborderthickness	`!K	`!Q			@$	@#	`$A				
+	@7	`&(	`$<styleborderenabled	`$:	`$9			@&	@#	`$|				
+		`&(	`$=styleborderenabled	`$;	`!Q			@&	@#	`$|				
+		`&(	`$>styleborderenabled	`!K	`!Q			@&	@#	`$|				
 ]=],
     [=[
-		`&+	`$=styleshadowenabled	`$;	`$:			@&	@#	`${				
-		`&+	`$>styleshadowenabled	`$<	`!R			@&	@#	`${				
-		`&+	`$?styleshadowenabled	`!M	`!R			@&	@#	`${				
-		`&/showWeaponEnchants	`$jauras3_styling.auras.style.appearance.native-flow.weapon-enchants	`!M	aura_style_appearance_buff_native_flow	`&.	buff	@&	@#	Show Weapon Enchants on Player		`$jauras3_buffs.auras.style.appearance.native-flow.weapon-enchants		1
-	@4	`&,	`$=styleshadowsize	`$;	`$:			@$	@#	`&!	@4			
-		`&,	`$>styleshadowsize	`$<	`!R			@$	@#	`&!	@4			
-		`&,	`$?styleshadowsize	`!M	`!R			@$	@#	`&!	@4			
-	@C	@2aurasCooldownTextSafeSeconds	`$ssafe.seconds	@G	`!H	@I	@#	@$	@G	Safe seconds				1
-		@2aurasCooldownTextUrgentSeconds	`$surgent.seconds	@G	`!H	@I	@#	@$	@G	Urgent <= sec				1
-		@2aurasCooldownTextUseBuckets	`$scolor.by.time	@G	`!H	@I	@#	@&	@G	Color by time				1
-		@2aurasCooldownTextWarningSeconds	`$swarning.seconds	@G	`!H	@I	@#	@$	@G	Warning <= sec				1
-`!8	@:	@2aggroBorderA	`$treset	@G	`!F	@I	@z	@;	@:	Reset Bar Colors				
-		@2aggroBorderB	`$Aaggro.border.color	@G	`!F	@I	@z	@F	@:	Aggro Border Color				
-		`&g	`$toutline.color	@G	`!F	@I	@z	@F	@:	Bar Outline Color				
-		@2highlightColor	`&6highlight.mouseover.color	@G	`&e	@I	@z	@F	@:	Mouseover highlight color				
-		@2hlPurgeColorB	`$tpurge.border.color	@G	`!F	@I	@z	@F	@:	Purge Border Color				
-@i	@5	`$dbuff	`$kbuff.auras3-icon-shape	`!M	`&a			@(	@#	Buff Icon Shape		`$jauras3_buffs.auras.style.lane.buff.auras3-icon-shape		`&<
-	@7	`&/hideBlizzardBuffFrame	`(,hide-buffs	`!M	`&c			@&	@#	Hide Blizzard Buff Frame		`(*hide-buffs|menu2.auras3_debuffs.auras.style.appearance.blizzard-aura-frames.hide-buffs		f
-`!P	Filtering & Feedback	@2castbarHideLongCasts	`(5long.casts	@3	`&1			@&	@3	Hide casts longer than 5 minutes				1
-		@2castbarHideTradeSkills	`(5trade.skills	@3	`&1			@&	@3	Hide profession casts				f
-		@2castbarShowPushback	`$jopt.castbar.global.filters.castbar.show.pushback	@3	`&1			@&	@3	Show cast pushback				f
-	`$|	@2castbarSpellNameMaxLen	`(Fmax.len	@3	`&2			@$	@3	`!X				1
-		@2castbarSpellNameReservedSpace	`(Freserved.space	@3	`&2			@$	@3	Reserved space				1
-		@2castbarSpellNameShortening	`$jopt.castbar.global.name.shortening.shorten	@3	`&2			@&	@3	Spell name shortening				1
+		`&,	`$<styleshadowenabled	`$:	`$9			@&	@#	`$}				
+		`&,	`$=styleshadowenabled	`$;	`!Q			@&	@#	`$}				
+		`&,	`$>styleshadowenabled	`!K	`!Q			@&	@#	`$}				
+	@4	`&-	`$<styleshadowsize	`$:	`$9			@$	@#	`&$	@4			
+		`&-	`$=styleshadowsize	`$;	`!Q			@$	@#	`&$	@4			
+		`&-	`$>styleshadowsize	`!K	`!Q			@$	@#	`&$	@4			
+	@C	@2aurasCooldownTextSafeSeconds	`$tsafe.seconds	@G	`!G	@I	@#	@$	@G	Safe seconds				1
+		@2aurasCooldownTextUrgentSeconds	`$turgent.seconds	@G	`!G	@I	@#	@$	@G	Urgent <= sec				1
+		@2aurasCooldownTextUseBuckets	`$tcolor.by.time	@G	`!G	@I	@#	@&	@G	Color by time				1
+		@2aurasCooldownTextWarningSeconds	`$twarning.seconds	@G	`!G	@I	@#	@$	@G	Warning <= sec				1
+`!6	@:	@2aggroBorderA	`$ureset	@G	`!E	@I	@z	@;	@:	Reset Bar Colors				
+		@2aggroBorderB	`$?aggro.border.color	@G	`!E	@I	@z	@F	@:	Aggro Border Color				
+		`&k	`$uoutline.color	@G	`!E	@I	@z	@F	@:	Bar Outline Color				
+		@2highlightColor	`&5highlight.mouseover.color	@G	`&i	@I	@z	@F	@:	Mouseover highlight color				
+		@2hlPurgeColorB	`$upurge.border.color	@G	`!E	@I	@z	@F	@:	Purge Border Color				
+@i	@5	`$ebuff	`$lbuff.auras3-icon-shape	`!K	`&b			@(	@#	Buff Icon Shape		`$kauras3_buffs.auras.style.lane.buff.auras3-icon-shape		`&;
+	@7	`&fhideBlizzardBuffFrame	`(2hide-buffs	`!K	`&e			@&	@#	Hide Blizzard Buff Frame		`(/hide-buffs|menu2.auras3_debuffs.auras.style.appearance.blizzard-aura-frames.hide-buffs		f
+`!H	Filtering & Feedback	@2castbarHideLongCasts	`(=long.casts	@3	`&0			@&	@3	Hide casts longer than 5 minutes				1
+		@2castbarHideTradeSkills	`(=trade.skills	@3	`&0			@&	@3	Hide profession casts				f
+		@2castbarShowPushback	`$kopt.castbar.global.filters.castbar.show.pushback	@3	`&0			@&	@3	Show cast pushback				f
+	`&!	@2castbarSpellNameMaxLen	`(Nmax.len	@3	`&1			@$	@3	`!W				1
+		@2castbarSpellNameReservedSpace	`(Nreserved.space	@3	`&1			@$	@3	Reserved space				1
+		@2castbarSpellNameShortening	`$kopt.castbar.global.name.shortening.shorten	@3	`&1			@&	@3	Spell name shortening				1
+	`$J	@2castbarFillDirection	`$Yfill.direction	@3	`#4			@(	@3	Castbar fill direction				sLTR
+		`&m	`(;target	@3	`#4			@&	@3	`&_				f
+		@2castbarShakeStrength	`$Yshake.strength	@3	`#4			@$	@3	Shake strength				n8
+		@2castbarUnifiedDirection	`$Yunified.direction	@3	`#4			@&	@3	Always use fill direction for all casts				f
 ]=],
     [=[
-	`&#	@2castbarFadeEnabled	`$Dfade.enabled	@3	`$-			@&	@3	Fade castbars in and out				1
-		@2castbarFillDirection	`$Dfill.direction	@3	`$-			@(	@3	Castbar fill direction				sLTR
-		`&h	`(3target	@3	`$-			@&	@3	`&^				f
-		@2castbarShakeStrength	`$Dshake.strength	@3	`$-			@$	@3	Shake strength				n8
-		@2castbarUnifiedDirection	`$Dunified.direction	@3	`$-			@&	@3	Always use fill direction for all casts				f
-	`&Y	@2castbarArtworkEnabled	`(Genabled	@3	`$.			@&	@3	Castbar artwork				1
-		@2castbarArtworkNamePanel	`(Gname.panel	@3	`$.			@&	@3	Show dark cast name panel				1
-		@2castbarBackgroundTexture	`$lbackground.texture	@3	`$.			@(	@3	Castbar background texture				sSolid
-		@2castbarOutlineThickness	`$loutline.thickness	@3	`$.			@$	@3	Outline thickness				1
-		@2castbarShowGlow	`$mglow	@3	`$.			@&	@3	Show castbar glow effect				f
-		@2castbarShowSpark	`$mspark	@3	`$.			@&	@3	Show spark (leading edge highlight)				f
-		@2castbarSparkOverflow	`$lspark.overflow	@3	`$.			@&	@3	Spark extends beyond bar				t
-		@2castbarTexture	`$ltexture	@3	`$.			@(	@3	Castbar texture				sMSUF Lucent
-	@:	@2castbarBgA	`&9bg	@G	`!L	@I	`!A	@F	@:	Castbar background color				
-		@2castbarBorderA	`&9border	@G	`!L	@I	`!A	@F	@:	Castbar border color				
-		@2castbarFontB	`(Htext.color	@G	`!L	@I	`!A	@F	@:	Castbar text color				
-		@2castbarInterruptFeedbackB	`(Ifeedback.cast.color	@G	`!L	@I	`!A	@F	@:	Interrupt color (all castbars)				
-		@2castbarInterruptUnavailableB	`(Iunavailable.cast.color	@G	`!L	@I	`!A	@F	@:	Unavailable fill color				
-		@2castbarInterruptUnavailableColor	`(Qreset	@G	`!L	@I	`!A	@;	@:	Reset castbar colors				
-		@2castbarInterruptibleB	`$Ainterruptible.cast.color	@G	`!L	@I	`!A	@F	@:	Interruptible cast color				
-		@2castbarLatencyA	`&9latency	@G	`!L	@I	`!A	@F	@:	Latency zone color				
-		@2castbarNonInterruptibleB	`$Anon.interruptible.cast.color	@G	`!L	@I	`!A	@F	@:	Non-interruptible cast color				
-		@2kickNotReadyColor	`(Snot.ready.color	@G	`!L	@I	`!A	@F	@:	Not ready color (kick on cooldown)				
-		@2kickReadyColor	`(Sready.color	@G	`!L	@I	`!A	@F	@:	Ready color (kick available)				
-Channel ticks	`&#	@2castbarAccentLastTick	`$Daccent.last.tick	@3	`$-			@&	@3	Highlight last channel tick				1
-		@2castbarShowChannelTicks	`$Dshow.channel.ticks	@3	`$-			@&	@3	Spell-specific channel tick markers				f
+	`&Z	@2castbarArtworkEnabled	`(Oenabled	@3	`$-			@&	@3	Castbar artwork				1
+		@2castbarArtworkNamePanel	`(Oname.panel	@3	`$-			@&	@3	Show dark cast name panel				1
+		@2castbarBackgroundTexture	`$mbackground.texture	@3	`$-			@(	@3	Castbar background texture				`$w
+		@2castbarOutlineThickness	`$moutline.thickness	@3	`$-			@$	@3	Outline thickness				1
+		@2castbarShowGlow	`$nglow	@3	`$-			@&	@3	Show castbar glow effect				f
+		@2castbarShowSpark	`$nspark	@3	`$-			@&	@3	Show spark (leading edge highlight)				f
+		@2castbarSparkOverflow	`$mspark.overflow	@3	`$-			@&	@3	Spark extends beyond bar				t
+		@2castbarTexture	`$mtexture	@3	`$-			@(	@3	Castbar texture				`$w
+	@:	@2castbarBgA	`&8bg	@G	`!M	@I	`!>	@F	@:	Castbar background color				
+		@2castbarBorderA	`&8border	@G	`!M	@I	`!>	@F	@:	Castbar border color				
+		@2castbarFontB	`(Ptext.color	@G	`!M	@I	`!>	@F	@:	Castbar text color				
+		@2castbarInterruptFeedbackB	`(Qfeedback.cast.color	@G	`!M	@I	`!>	@F	@:	Interrupt color (all castbars)				
+		@2castbarInterruptUnavailableB	`(Qunavailable.cast.color	@G	`!M	@I	`!>	@F	@:	Unavailable fill color				
+		@2castbarInterruptUnavailableColor	`(Yreset	@G	`!M	@I	`!>	@;	@:	Reset castbar colors				
+		@2castbarInterruptibleB	`$?interruptible.cast.color	@G	`!M	@I	`!>	@F	@:	Interruptible cast color				
+		@2castbarLatencyA	`&8latency	@G	`!M	@I	`!>	@F	@:	Latency zone color				
+		@2castbarNonInterruptibleB	`$?non.interruptible.cast.color	@G	`!M	@I	`!>	@F	@:	Non-interruptible cast color				
+		@2kickNotReadyColor	`(^not.ready.color	@G	`!M	@I	`!>	@F	@:	Not ready color (kick on cooldown)				
+		@2kickReadyColor	`(^ready.color	@G	`!M	@I	`!>	@F	@:	Ready color (kick available)				
+Channel ticks	`$J	@2castbarAccentLastTick	`$Yaccent.last.tick	@3	`#4			@&	@3	Highlight last channel tick				f
+		@2castbarShowChannelTicks	`$Yshow.channel.ticks	@3	`#4			@&	@3	Spell-specific channel tick markers				f
+@f	@5	`$edebuff	`$ldebuff.auras3-icon-shape	`!K	`&d			@(	@#	Debuff Icon Shape		`$kauras3_debuffs.auras.style.lane.debuff.auras3-icon-shape		`&;
+	@7	`&fhideBlizzardDebuffFrame	`(2hide-debuffs	`!K	`&e			@&	@#	Hide Blizzard Debuff Frame		`(/hide-debuffs|menu2.auras3_debuffs.auras.style.appearance.blizzard-aura-frames.hide-debuffs		f
 ]=],
     [=[
-@g	@5	`$ddebuff	`$kdebuff.auras3-icon-shape	`!M	`&b			@(	@#	Debuff Icon Shape		`$jauras3_debuffs.auras.style.lane.debuff.auras3-icon-shape		`&<
-	@7	`&/hideBlizzardDebuffFrame	`(,hide-debuffs	`!M	`&c			@&	@#	Hide Blizzard Debuff Frame		`(*hide-debuffs|menu2.auras3_debuffs.auras.style.appearance.blizzard-aura-frames.hide-debuffs		f
-`$x	@5	`$dplayerDefensives	`$kplayerdefensives.auras3-icon-shape	`!M	`&a			@(	@#	Player Defensives Icon Shape				sFOLLOW_PORTRAIT
-`!T	@5	`&k	`(Kcolor	@G	`!H	@I	@#	@F	@_	Bleed color				
-		`&k	`(Kenabled	@G	`!H	@I	@#	@&	@_	Bleed custom				1
-		`&l	`(Lcolor	@G	`!H	@I	@#	@F	@_	Curse color				
-		`&l	`(Lenabled	@G	`!H	@I	@#	@&	@_	Curse custom				1
-		`&m	`(Mcolor	@G	`!H	@I	@#	@F	@_	Disease color				
-		`&m	`(Menabled	@G	`!H	@I	@#	@&	@_	Disease custom				1
-		`&n	`(Ncolor	@G	`!H	@I	@#	@F	@_	Magic color				
-		`&n	`(Nenabled	@G	`!H	@I	@#	@&	@_	Magic custom				1
-		`&o	`(Ocolor	@G	`!H	@I	@#	@F	@_	Poison color				
-		`&o	`(Oenabled	@G	`!H	@I	@#	@&	@_	Poison custom				1
-`$4	@5	`$dtargetDots	`$ktargetdots.auras3-icon-shape	`!M	`&b			@(	@#	Dots on Target Icon Shape				`&<
-Frame shape	Rounded Texture	@DroundedCastbars	`$6castbars	@+	`$5			@&	@*	Castbars				f
-		@DroundedClassResources	`$6class.resources	@+	`$5			@&	@*	`&>				f
-		@DroundedCornerStrength	`$6corner.strength	@+	`$5			@$	@*	Corner rounding				n3
-		@DroundedFramesEnabled	`$6frames.enabled	@+	`$5			@&	@*	Rounded frame texture				
-		@DroundedGroupFrames	`$6group.frames	@+	`$5			@&	@*	`&D				t
-		@DroundedMouseover	`$6mouseover	@+	`$5			@&	@*	`&I				t
-		@DroundedPowerBars	`$6power.bars	@+	`$5			@&	@*	`&K				t
-		@DroundedUnitFrames	`$6unit.frames	@+	`$5			@&	@*	`&Z				t
-	Slanted Bars	^[^.]+%.frameBarShape$	`$7apply.preset	@+	`!E			@;	@*	Apply slanted bars to all frames				
-		@DslantedBarDirection	`#h	@+	`!E			@(	@*	`!l				
-		@DslantedBarsEnabled	`$7enabled	@+	`!E			@&	@*	Enable slanted bars				
-		@DslantedCastbars	`$7castbars	@+	`!E			@&	@*	Castbars				1
-		@DslantedClassResources	`$7class.resources	@+	`!E			@&	@*	`&>				1
-		@DslantedGroupFrames	`$7groups	@+	`!E			@&	@*	`&D				
-		@DslantedMouseover	`$7mouseover	@+	`!E			@&	@*	`&I				1
-		@DslantedPowerBars	`$7power	@+	`!E			@&	@*	`&K				1
-		@DslantedUnitFrames	`$7units	@+	`!E			@&	@*	`&Z				
-GCD bar	Player	`&s	`(8	@3	`!<			@&	@3	`&N				f
+`$z	@5	`$eplayerDefensives	`$lplayerdefensives.auras3-icon-shape	`!K	`&b			@(	@#	Player Defensives Icon Shape				sFOLLOW_PORTRAIT
+`!S	@5	`&p	`(Scolor	@G	`!G	@I	@#	@F	@b	Bleed color				
+		`&p	`(Senabled	@G	`!G	@I	@#	@&	@b	Bleed custom				1
+		`&q	`(Tcolor	@G	`!G	@I	@#	@F	@b	Curse color				
+		`&q	`(Tenabled	@G	`!G	@I	@#	@&	@b	Curse custom				1
+		`&r	`(Ucolor	@G	`!G	@I	@#	@F	@b	Disease color				
+		`&r	`(Uenabled	@G	`!G	@I	@#	@&	@b	Disease custom				1
+		`&s	`(Vcolor	@G	`!G	@I	@#	@F	@b	Magic color				
+		`&s	`(Venabled	@G	`!G	@I	@#	@&	@b	Magic custom				1
+		`&t	`(Wcolor	@G	`!G	@I	@#	@F	@b	Poison color				
+		`&t	`(Wenabled	@G	`!G	@I	@#	@&	@b	Poison custom				1
+`$3	@5	`$etargetDots	`$ltargetdots.auras3-icon-shape	`!K	`&d			@(	@#	Dots on Target Icon Shape				`&;
+Frame shape	Rounded Texture	@DroundedCastbars	`$5castbars	@+	`$4			@&	@*	Castbars				f
+		@DroundedClassResources	`$5class.resources	@+	`$4			@&	@*	`&=				f
+		@DroundedCornerStrength	`$5corner.strength	@+	`$4			@$	@*	Corner rounding				n3
+		@DroundedFramesEnabled	`$5frames.enabled	@+	`$4			@&	@*	Rounded frame texture				
+		@DroundedGroupFrames	`$5group.frames	@+	`$4			@&	@*	`&D				f
+		@DroundedMouseover	`$5mouseover	@+	`$4			@&	@*	`&I				t
+		@DroundedPowerBars	`$5power.bars	@+	`$4			@&	@*	`&K				f
+		@DroundedUnitFrames	`$5unit.frames	@+	`$4			@&	@*	`&^				f
+	Slanted Bars	^[^.]+%.frameBarShape$	`$6apply.preset	@+	`!D			@;	@*	Apply slanted bars to all frames				
+		@DslantedBarDirection	`#h	@+	`!D			@(	@*	`!k				
+		@DslantedBarsEnabled	`$6enabled	@+	`!D			@&	@*	Enable slanted bars				
+		@DslantedCastbars	`$6castbars	@+	`!D			@&	@*	Castbars				f
+		@DslantedClassResources	`$6class.resources	@+	`!D			@&	@*	`&=				f
+		@DslantedGroupFrames	`$6groups	@+	`!D			@&	@*	`&D				
+		@DslantedMouseover	`$6mouseover	@+	`!D			@&	@*	`&I				t
+		@DslantedPowerBars	`$6power	@+	`!D			@&	@*	`&K				t
+		@DslantedUnitFrames	`$6units	@+	`!D			@&	@*	`&^				
+GCD bar	Player	`&x	`(A	@3	`!:			@&	@3	`&N				f
+		`&y	`(B	@3	`!:			@&	@3	`&J				f
+		`&z	`(C	@3	`!:			@$	@3	`&M	@O			1
+		`&{	`(D	@3	`!:			@&	@3	`&H				f
+		`&|	`(E	@3	`!:			@$	@3	`&Q				n100
+		`&}	`(F	@3	`!:			@$	@3	`&O	@h			1
+		`(!	`(G	@3	`!:			@$	@3	`&P				n0
+		`(#	`(H	@3	`!:			@$	@3	`&R				n-180
+		`(,	`(I	@3	`!:			@&	@3	`&S				f
+		`(-	`(J	@3	`!:			@&	@3	`&A				t
 ]=],
     [=[
-		`&t	`(9	@3	`!<			@&	@3	`&J				f
-		`&u	`(:	@3	`!<			@$	@3	`&M	@P			1
-		`&v	`(;	@3	`!<			@&	@3	`&H				f
-		`&w	`(<	@3	`!<			@$	@3	`&Q				n100
-		`&x	`(=	@3	`!<			@$	@3	`&O	@h			1
-		`&y	`(>	@3	`!<			@$	@3	`&P				n0
-		`&z	`(?	@3	`!<			@$	@3	`&R				n-180
-		`(&	`(A	@3	`!<			@&	@3	`&S				f
-		`((	`(B	@3	`!<			@&	@3	`&A				t
-		`()	`(C	@3	`!<			@&	@3	`&B				t
-`!9	Bar Animation + Text Accuracy	@DrealtimePowerText	`$jopt.bars.global.power.realtime.text	@+	bars_power			@&	@*	Realtime power text				t
-	Bar Colors	`&-healthGradient[^.]+B$	`&7reset	@G	`$2	@I	@z	@;	@:	Reset gradient				
-		@2barMode	`(Jbar.mode	@G	`$2	@I	@z	@S	@:	Bar mode				
-		@2darkBarGray	`(Jdark.mode.tone	@G	`$2	@I	@z	@$	@G	Dark mode bar color				
-		@2enableHealthGradient	`&7enabled	@G	`$2	@I	@z	@&	@G	Health Gradient				t
-		`&{	`&7strength	@G	`$2	@I	@z	@$	@G	`!W				n0.45000000000000001
-		@2healthGradientHighB	`&:high	@G	`$2	@I	@z	@F	@:	High				
-		@2healthGradientLowB	`&:low	@G	`$2	@I	@z	@F	@:	Low				
-		@2healthGradientMidB	`&:mid	@G	`$2	@I	@z	@F	@:	Mid				
-		@2unifiedBarB	`&6general.unified.bar	@G	`$2	@I	@z	@F	@:	Unified bar color				
-	Frame Outline	@DbarOutlineClassColor	`#b	@+	@b			@&	@*	`!j				
-		@DbarOutlineInside	`#d	@+	@b			@&	@*	`!x				
-		@DbarOutlineLayer	`#e	@+	@b			@$	@*	`!p	@H			
-		@DbarOutlineTexture	`#f	@+	@b	`!^	`!d	@(	@*	`!I				
-		@DbarOutlineThickness	`#g	@+	@b			@$	@*	`!g				
-		`&g	`#c	@+	@b			@F	@*	`!o				
-	`!:	@2gradientDirDown	`$#	@+	@=			@;	@*	`!4				
-		@2gradientDirLeft	`$$	@+	@=			@;	@*	`!6				
-		@2gradientDirRight	`$&	@+	@=			@;	@*	`!7				
+		`(.	`(K	@3	`!:			@&	@3	`&B				t
+`!.	Bar Animation + Text Accuracy	@DrealtimePowerText	`$kopt.bars.global.power.realtime.text	@+	bars_power			@&	@*	Realtime power text				t
+	Bar Colors	`&.healthGradient[^.]+B$	`&6reset	@G	`$1	@I	@z	@;	@:	Reset gradient				
+		@2barMode	`(Rbar.mode	@G	`$1	@I	@z	@R	@:	Bar mode				
+		@2darkBarGray	`(Rdark.mode.tone	@G	`$1	@I	@z	@$	@G	Dark mode bar color				
+		@2enableHealthGradient	`&6enabled	@G	`$1	@I	@z	@&	@G	Health Gradient				f
+		`($	`&6strength	@G	`$1	@I	@z	@$	@G	`!V				n0.45000000000000001
+		@2healthGradientHighB	`&9high	@G	`$1	@I	@z	@F	@:	High				
+		@2healthGradientLowB	`&9low	@G	`$1	@I	@z	@F	@:	Low				
+		@2healthGradientMidB	`&9mid	@G	`$1	@I	@z	@F	@:	Mid				
+		@2unifiedBarB	`&5general.unified.bar	@G	`$1	@I	@z	@F	@:	Unified bar color				
+	Frame Outline	@DbarOutlineClassColor	`#b	@+	@a			@&	@*	`!i				
+		@DbarOutlineInside	`#d	@+	@a			@&	@*	`!w				
+		@DbarOutlineLayer	`#e	@+	@a			@$	@*	`!o	@H			
+		@DbarOutlineTexture	`#f	@+	@a	`!Z	`!c	@(	@*	`!I				
+		@DbarOutlineThickness	`#g	@+	@a			@$	@*	`!f				
+		`&k	`#c	@+	@a			@F	@*	`!n				
+	`!8	@2gradientDirDown	`$#	@+	@=			@;	@*	`!3				
+		@2gradientDirLeft	`$$	@+	@=			@;	@*	`!4				
+		@2gradientDirRight	`$&	@+	@=			@;	@*	`!5				
 		@2gradientDirUp	`#Q	@+	@=			@;	@*	Up				
-	`&E	@2aggroMode	`#U	@+	@M	@L	@T	@(	@*	`!r				
-		@2aggroOutlineMode	`#V	@+	@M	@L	@T	@(	@*	`!e				
-		@2dispelBorderShowOn	`#Z	@+	@M	@L	@T	@(	@*	`#0				
-		@2dispelBorderTrigger	`#^	@+	@M	@L	@T	@(	@*	`!n				
-		@2dispelOutlineMode	`#W	@+	@M	@L	@T	@(	@*	`!m				
-		@2highlightBorderThickness	`#Y	@+	@M	@L	@T	@$	@*	`!u				
-		@2highlightPrioEnabled	`#_	@+	@M	@L	`!?	@&	@*	`!k				
-		@2hlPrioOrder	`#a	@+	@M	@L	`!?	`!2	@*	`!v				
-		@2purgeOutlineMode	`#X	@+	@M	@L	@T	@(	@*	`#(				
-	Maximum Health Loss	@2tempMaxHealthBackgroundOpacity	`#i	@+	@v			@$	@*	`!S				
-		@2tempMaxHealthColor	`#j	@+	@v			@F	@*	`!y				
-		@2tempMaxHealthEnabled	`#k	@+	@v			@&	@*	`#.				
-		@2tempMaxHealthOpacity	`#l	@+	@v			@$	@*	`!U				
-]=],
-    [=[
-		@2tempMaxHealthTexture	`#m	@+	@v			@(	@*	@}				
-	Overrides	@j	`(.overrides.reset	@+				@;	@*	Reset all bar overrides				
-	`!;	@2powerGradientDirDown	`$(	@+	@=			@;	@*	`!4				
-		@2powerGradientDirLeft	`$)	@+	@=			@;	@*	`!6				
-		@2powerGradientDirRight	`$*	@+	@=			@;	@*	`!7				
+	`&E	@2aggroMode	`#U	@+	@M	@L	@S	@(	@*	`!q				
+		@2aggroOutlineMode	`#V	@+	@M	@L	@S	@(	@*	`!d				
+		@2dispelBorderShowOn	`#Z	@+	@M	@L	@S	@(	@*	`#/				
+		@2dispelBorderTrigger	`#^	@+	@M	@L	@S	@(	@*	`!m				
+		@2dispelOutlineMode	`#W	@+	@M	@L	@S	@(	@*	`!l				
+		@2highlightBorderThickness	`#Y	@+	@M	@L	@S	@$	@*	`!t				
+		@2highlightPrioEnabled	`#_	@+	@M	@L	`!=	@&	@*	`!j				
+		@2hlPrioOrder	`#a	@+	@M	@L	`!=	`!2	@*	`!u				
+		@2purgeOutlineMode	`#X	@+	@M	@L	@S	@(	@*	`#&				
+	Maximum Health Loss	@2tempMaxHealthBackgroundOpacity	`#i	@+	@v			@$	@*	`!R				
+		@2tempMaxHealthColor	`#j	@+	@v			@F	@*	`!x				
+		@2tempMaxHealthEnabled	`#k	@+	@v			@&	@*	`#-				
+		@2tempMaxHealthOpacity	`#l	@+	@v			@$	@*	`!T				
+		@2tempMaxHealthTexture	`#m	@+	@v			@(	@*	@|				
+	Overrides	@j	`(5overrides.reset	@+				@;	@*	Reset all bar overrides				
+	`!9	@2powerGradientDirDown	`$(	@+	@=			@;	@*	`!3				
+		@2powerGradientDirLeft	`$)	@+	@=			@;	@*	`!4				
+		@2powerGradientDirRight	`$*	@+	@=			@;	@*	`!5				
 		@2powerGradientDirUp	`#S	@+	@=			@;	@*	Up				
-	Textures	@DpowerBarBgTexture	`(1background	@+	@=			@(	@*	Power background texture				s
-		@DpowerBarTexture	`(1foreground	@+	@=			@(	@*	Power bar texture				s
-		@2barBackgroundTexture	`(/	@+	@=			@(	@*	`$^				
-		@2barTexture	`(0	@+	@=			@(	@*	`&=				
-		@2enableGradient	`#O	@+	@=			@&	@*	`!:				
-		@2enablePowerGradient	`#P	@+	@=			@&	@*	`!;				
-		`&{	`#R	@+	@=			@$	@*	`!W				
-		@2healthGlossEnabled	`#K	@+	@=			@&	@*	`!s				
-		@2healthGlossStrength	`#L	@+	@=			@$	@*	`!t				
-		@2powerGlossEnabled	`#M	@+	@=			@&	@*	`##				
-		@2powerGlossStrength	`#N	@+	@=			@$	@*	`#$				
-		@2powerGradientStrength	`#T	@+	@=			@$	@*	`#&				
-	@:	@2absorbBarColorA	`$Aabsorb.overlay.color	@G	`!F	@I	@z	@F	@:	Absorb Bar Color				
-		`&i	`(Rhp.text	@G	`$f			@(	@G	`!V				
-		@2healAbsorbBarColorA	`$Aheal.absorb.overlay.color	@G	`!F	@I	@z	@F	@:	Heal-Absorb / Negative Heal				
-		@2healPredictionColorR	`&6prediction.heal.color	@G	`!F	@I	@z	@F	@:	Positive Heal Prediction				
-		@2healthFxEmberColorR	`$8ember.color	@G	`!F	@I	@z	@F	@:	Ember				
-		@2healthFxFlareColorR	`$8flare.color	@G	`!F	@I	@z	@F	@:	Flare				
-		@2healthFxFlashColorR	`$8flash.color	@G	`!F	@I	@z	@F	@:	Green flash				
-		@2healthFxGhostColorR	`$8ghost.color	@G	`!F	@I	@z	@F	@:	Heal preview				
-		@2healthFxGlowColorR	`$8glow.color	@G	`!F	@I	@z	@F	@:	Golden glow				
-		@2healthFxSparkColorR	`$8spark.color	@G	`!F	@I	@z	@F	@:	Sparks				
-		@2healthFxSplashColorR	`$8splash.color	@G	`!F	@I	@z	@F	@:	Splash				
-		@2healthFxSweepColorR	`$8sweep.color	@G	`!F	@I	@z	@F	@:	Light sweep				
-		@2healthLossColorR	`$thealth.loss.color	@G	`!F	@I	@z	@F	@:	Health loss glow				
-	@C	`&|	`(.selector	@+				@S	@*	`$y				sshared
-`$b	`$a	@2kickReadyAnchor	`$jopt.castbar.global.interrupt.ready.placement.kick.ready.anchor	@3	`!K			@(	@3	@V				sRIGHT
-		@2kickReadyAutoSize	`&5auto.size	@3	`!K			@&	@3	Auto-size to castbar height	@4			1
-		@2kickReadyOffsetX	`(Dx	@3	`!K			@$	@3	`$+	x			1
-		@2kickReadyOffsetY	`(Dy	@3	`!K			@$	@3	`$,	y			1
-]=],
-    [=[
-		@2kickReadyShowNameplates	`$Znameplates	@3	`!K			@&	@3	Show on enemy nameplates (MSUF Suite)				1
-		`($	`$Ztarget	@3	`!K			@&	@3	`&X				f
-		@2kickReadySize	`&5size	@3	`!K			@$	@3	Indicator size	@4			1
-		@2kickReadyStyle	`&5style	@3	`!K			@(	@3	`&F				sborder
-		@2kickReadyTimeMarker	`(Emarker	@3	`!K			@&	@3	Show interrupt availability markers				f
-		@2kickReadyTimeSegment	`(Esegment	@3	`!K			@&	@3	Shade cast time after interrupts recover				1
-	`&#	@2castbarInterruptFeedbackDuration	`(2feedback.duration	@3	`$-			@$	@3	Interrupt display duration (sec)				n0.5
-		@2castbarInterruptShake	`(2shake	@3	`$-			@&	@3	Shake on interrupt				1
-	`&Y	@2castbarShowLatency	`$mlatency	@3	`$.			@&	@3	Show latency indicator				1
-		@2castbarShowLatencyText	`$mlatency.text	@3	`$.			@&	@3	Show network latency in milliseconds				1
-`!.	`&C	@2fontKey	`!c	@/	`!_			@(	@/	`&C				
-	`$|	`$h	`#u	@/	@u			@(	@/	`!{				
-		`$h	`#v	@/	@u			@$	@/	`!X				
-		`$h	`#w	@/	@u			@&	@/	`!|				
-		`$h	`#x	@/	@u			@S	@/	`#4				
-		shortenNames	`#t	@/	@u			@&	@/	`#,				
-	Overrides	`!G	`(Xoverrides.reset	@/				@;	@/	Reset all font overrides				
-	Selection	@2_fontScopeKey	`(Xselector	@/				@S	@/	`$y				starget
-	Text Colors	`&i	`#q	@/	`!$			@(	@/	`!V				
-		`&j	`#r	@/	`!$			@(	@/	`!Z				
-		@2nameClassColor	`$/	@/	`!$			@(	@/	`#!				
-		@2nameNpcClassColor	`#s	@/	`!$			@(	@/	`!z				
-	Text Style	@2boldText	`$0	@/	@Z			@S	@/	`!Y				
-		@2fontBaselineOffset	`#y	@/	@Z			@$	@/	`!h				
-		@2fontMonochrome	`#{	@/	@Z			@S	@/	`#)				
-		@2fontShadowDistance	`#|	@/	@Z			@S	@/	`#*				
-		@2fontShadowOpacity	`$!	@/	@Z			@$	@/	`#+				
-		@2fontTextAlpha	`#z	@/	@Z			@S	@/	`#2				
-		@2textBackdrop	`#}	@/	@Z			@S	@/	`#3				
-	@:	`&r	`$Aglobal.font.color	@G	`$f	@I	@z	@F	@:	Global font color				
-		`&r	`&6font.use.palette	@G	`$f	@I	@z	@;	@:	Use font palette				
-`!3	@:	@2portraitBgColorA	`&;reset	@G	`&3	@I	@z	@;	@:	Reset portrait colors				
-`!+	@:	`&j	`(Rpower.text	@G	`$f			@(	@G	`!Z				
-		@2powerBarBgColorA	`$Apower.bar.background.color	@G	`!F	@I	@z	@F	@:	Power Bar Background Color				
-		@2powerBarBgMatchBarColor	`(Pbackground.match.health	@G	`!F	@I	@z	@&	@G	Power background matches HP				1
-		@2powerColorMode	`&6power.color.by.class	@G	colors_power	@I	`!0	@&	@:	Power bar color by class				1
-]=],
-    [=[
-		@2powerLossColorR	`(Ploss.color	@G	`!F	@I	@z	@F	@:	Power loss glow				
-	@C	`&|	`$uscope.selector	@G	`$e			@S	@:	`$y				sshared
-`!Q	@:	@2texLayer2ColorR	`(Ucolor	@G	`$C	@I	@z	@F	@:	Texture layer color 2				
-		@2texLayer3ColorR	`(Vcolor	@G	`$C	@I	@z	@F	@:	Texture layer color 3				
-		@2texLayerColorR	`(Tcolor	@G	`$C	@I	@z	@F	@:	Texture layer color				
-	@5	@2texLayer2Gradient2R	`(Ugradient.color	@G	`$C	@I	@z	@F	@:	Texture layer gradient end 2				
-		@2texLayer3Gradient2R	`(Vgradient.color	@G	`$C	@I	@z	@F	@:	Texture layer gradient end 3				
-		@2texLayerGradient2R	`(Tgradient.color	@G	`$C	@I	@z	@F	@:	Texture layer gradient end				
-Timer bars	Battleground	`!=backgroundTexture	`!abackground.texture	@3	@O	@.	`!!	@(	`!!	`$L				1
-		`!=enabled	`!aenabled	@3	@O	@.	`!!	@&	`!!	`!5				1
-		`!=height	`!aheight	@3	@O	@.	`!!	@$	`!!	@y	@P			1
-		`!=hideBlizzard	`!ahide.blizzard	@3	@O	@.	`!!	@&	`!!	`$J				1
-		`!=labelPosition	`$nposition	@3	@O	@.	`!!	@(	`!!	`$P				1
-		`!=labelSize	`$nsize	@3	@O	@.	`!!	@$	`!!	`$Q	@4			1
-		`!=labelX	`$nx	@3	@O	@.	`!!	@$	`!!	`$N				1
-		`!=labelY	`$ny	@3	@O	@.	`!!	@$	`!!	`$O				1
-		`!=lowWarning	`!alow.warning	@3	@O	@.	`!!	@&	`!!	`$K				1
-		`!=ownSize	`!aown.size	@3	@O	@.	`!!	@&	`!!	`$X	@4			1
-		`!=showUnderNumbers	`!ashow.under.numbers	@3	@O	@.	`!!	@&	`!!	`&G				1
-		`!=texture	`!atexture	@3	@O	@.	`!!	@(	`!!	`$M				1
-		`!=timeFont	`$Efont	@3	@O	@.	`!!	@(	`!!	`$W				1
-		`!=timeFormat	`$Eformat	@3	@O	@.	`!!	@(	`!!	`$T				1
-		`!=timePosition	`$Eposition	@3	@O	@.	`!!	@(	`!!	`$U				1
-		`!=timeSize	`$Esize	@3	@O	@.	`!!	@$	`!!	`$V	@4			1
-		`!=timeX	`$Ex	@3	@O	@.	`!!	@$	`!!	`$R				1
-		`!=timeY	`$Ey	@3	@O	@.	`!!	@$	`!!	`$S				1
-		`!=warningPercent	`!awarning.percent	@3	@O	@.	`!!	@$	`!!	`$Y				1
-		`!=width	`!awidth	@3	@O	@.	`!!	@$	`!!	`!1	@h			1
-		`!=x	`!ax	@3	@O	@.	`!!	@$	`!!	`$+				1
-		`!=y	`!ay	@3	@O	@.	`!!	@$	`!!	`$,				1
-	Breath	`!BbackgroundTexture	`#nbackground.texture	@3	@O	@.	`!&	@(	`!&	`$L				1
-		`!Benabled	`#nenabled	@3	@O	@.	`!&	@&	`!&	`!5				1
-		`!Bheight	`#nheight	@3	@O	@.	`!&	@$	`!&	@y	@P			1
-		`!BhideBlizzard	`#nhide.blizzard	@3	@O	@.	`!&	@&	`!&	`$J				1
-		`!BlabelPosition	`$oposition	@3	@O	@.	`!&	@(	`!&	`$P				1
-		`!BlabelSize	`$osize	@3	@O	@.	`!&	@$	`!&	`$Q	@4			1
-		`!BlabelX	`$ox	@3	@O	@.	`!&	@$	`!&	`$N				1
-]=],
-    [=[
-		`!BlabelY	`$oy	@3	@O	@.	`!&	@$	`!&	`$O				1
-		`!BlowWarning	`#nlow.warning	@3	@O	@.	`!&	@&	`!&	`$K				1
-		`!BownSize	`#nown.size	@3	@O	@.	`!&	@&	`!&	`$X	@4			1
-		`!Btexture	`#ntexture	@3	@O	@.	`!&	@(	`!&	`$M				1
-		`!BtimeFont	`$Ffont	@3	@O	@.	`!&	@(	`!&	`$W				1
-		`!BtimeFormat	`$Fformat	@3	@O	@.	`!&	@(	`!&	`$T				1
-		`!BtimePosition	`$Fposition	@3	@O	@.	`!&	@(	`!&	`$U				1
-		`!BtimeSize	`$Fsize	@3	@O	@.	`!&	@$	`!&	`$V	@4			1
-		`!BtimeX	`$Fx	@3	@O	@.	`!&	@$	`!&	`$R				1
-		`!BtimeY	`$Fy	@3	@O	@.	`!&	@$	`!&	`$S				1
-		`!BwarningPercent	`#nwarning.percent	@3	@O	@.	`!&	@$	`!&	`$Y				1
-		`!Bwidth	`#nwidth	@3	@O	@.	`!&	@$	`!&	`!1	@h			1
-		`!Bx	`#nx	@3	@O	@.	`!&	@$	`!&	`$+				1
-		`!By	`#ny	@3	@O	@.	`!&	@$	`!&	`$,				1
-	Countdown	`!>backgroundTexture	`!bbackground.texture	@3	@O	@.	`!#	@(	`!#	`$L				1
-		`!>enabled	`!benabled	@3	@O	@.	`!#	@&	`!#	`!5				1
-		`!>height	`!bheight	@3	@O	@.	`!#	@$	`!#	@y	@P			1
-		`!>hideBlizzard	`!bhide.blizzard	@3	@O	@.	`!#	@&	`!#	`$J				1
-		`!>labelPosition	`$pposition	@3	@O	@.	`!#	@(	`!#	`$P				1
-		`!>labelSize	`$psize	@3	@O	@.	`!#	@$	`!#	`$Q	@4			1
-		`!>labelX	`$px	@3	@O	@.	`!#	@$	`!#	`$N				1
-		`!>labelY	`$py	@3	@O	@.	`!#	@$	`!#	`$O				1
-		`!>lowWarning	`!blow.warning	@3	@O	@.	`!#	@&	`!#	`$K				1
-		`!>ownSize	`!bown.size	@3	@O	@.	`!#	@&	`!#	`$X	@4			1
-		`!>showUnderNumbers	`!bshow.under.numbers	@3	@O	@.	`!#	@&	`!#	`&G				1
-		`!>texture	`!btexture	@3	@O	@.	`!#	@(	`!#	`$M				1
-		`!>timeFont	`$Gfont	@3	@O	@.	`!#	@(	`!#	`$W				1
-		`!>timeFormat	`$Gformat	@3	@O	@.	`!#	@(	`!#	`$T				1
-		`!>timePosition	`$Gposition	@3	@O	@.	`!#	@(	`!#	`$U				1
-		`!>timeSize	`$Gsize	@3	@O	@.	`!#	@$	`!#	`$V	@4			1
-		`!>timeX	`$Gx	@3	@O	@.	`!#	@$	`!#	`$R				1
-		`!>timeY	`$Gy	@3	@O	@.	`!#	@$	`!#	`$S				1
-		`!>warningPercent	`!bwarning.percent	@3	@O	@.	`!#	@$	`!#	`$Y				1
-		`!>width	`!bwidth	@3	@O	@.	`!#	@$	`!#	`!1	@h			1
-		`!>x	`!bx	@3	@O	@.	`!#	@$	`!#	`$+				1
-		`!>y	`!by	@3	@O	@.	`!#	@$	`!#	`$,				1
-	Fatigue	`!CbackgroundTexture	`#obackground.texture	@3	@O	@.	`!(	@(	`!(	`$L				1
-		`!Cenabled	`#oenabled	@3	@O	@.	`!(	@&	`!(	`!5				1
-		`!Cheight	`#oheight	@3	@O	@.	`!(	@$	`!(	@y	@P			1
-		`!ChideBlizzard	`#ohide.blizzard	@3	@O	@.	`!(	@&	`!(	`$J				1
-		`!ClabelPosition	`$qposition	@3	@O	@.	`!(	@(	`!(	`$P				1
-		`!ClabelSize	`$qsize	@3	@O	@.	`!(	@$	`!(	`$Q	@4			1
-]=],
-    [=[
-		`!ClabelX	`$qx	@3	@O	@.	`!(	@$	`!(	`$N				1
-		`!ClabelY	`$qy	@3	@O	@.	`!(	@$	`!(	`$O				1
-		`!ClowWarning	`#olow.warning	@3	@O	@.	`!(	@&	`!(	`$K				1
-		`!CownSize	`#oown.size	@3	@O	@.	`!(	@&	`!(	`$X	@4			1
-		`!Ctexture	`#otexture	@3	@O	@.	`!(	@(	`!(	`$M				1
-		`!CtimeFont	`$Hfont	@3	@O	@.	`!(	@(	`!(	`$W				1
-		`!CtimeFormat	`$Hformat	@3	@O	@.	`!(	@(	`!(	`$T				1
-		`!CtimePosition	`$Hposition	@3	@O	@.	`!(	@(	`!(	`$U				1
-		`!CtimeSize	`$Hsize	@3	@O	@.	`!(	@$	`!(	`$V	@4			1
-		`!CtimeX	`$Hx	@3	@O	@.	`!(	@$	`!(	`$R				1
-		`!CtimeY	`$Hy	@3	@O	@.	`!(	@$	`!(	`$S				1
-		`!CwarningPercent	`#owarning.percent	@3	@O	@.	`!(	@$	`!(	`$Y				1
-		`!Cwidth	`#owidth	@3	@O	@.	`!(	@$	`!(	`!1	@h			1
-		`!Cx	`#ox	@3	@O	@.	`!(	@$	`!(	`$+				1
-		`!Cy	`#oy	@3	@O	@.	`!(	@$	`!(	`$,				1
-	Feign Death	`!DbackgroundTexture	`#pbackground.texture	@3	@O	@.	`!)	@(	`!)	`$L				1
-		`!Denabled	`#penabled	@3	@O	@.	`!)	@&	`!)	`!5				1
-		`!Dheight	`#pheight	@3	@O	@.	`!)	@$	`!)	@y	@P			1
-		`!DhideBlizzard	`#phide.blizzard	@3	@O	@.	`!)	@&	`!)	`$J				1
-		`!DlabelPosition	`$rposition	@3	@O	@.	`!)	@(	`!)	`$P				1
-		`!DlabelSize	`$rsize	@3	@O	@.	`!)	@$	`!)	`$Q	@4			1
-		`!DlabelX	`$rx	@3	@O	@.	`!)	@$	`!)	`$N				1
-		`!DlabelY	`$ry	@3	@O	@.	`!)	@$	`!)	`$O				1
-		`!DlowWarning	`#plow.warning	@3	@O	@.	`!)	@&	`!)	`$K				1
-		`!DownSize	`#pown.size	@3	@O	@.	`!)	@&	`!)	`$X	@4			1
-		`!Dtexture	`#ptexture	@3	@O	@.	`!)	@(	`!)	`$M				1
-		`!DtimeFont	`$Ifont	@3	@O	@.	`!)	@(	`!)	`$W				1
-		`!DtimeFormat	`$Iformat	@3	@O	@.	`!)	@(	`!)	`$T				1
-		`!DtimePosition	`$Iposition	@3	@O	@.	`!)	@(	`!)	`$U				1
-		`!DtimeSize	`$Isize	@3	@O	@.	`!)	@$	`!)	`$V	@4			1
-		`!DtimeX	`$Ix	@3	@O	@.	`!)	@$	`!)	`$R				1
-		`!DtimeY	`$Iy	@3	@O	@.	`!)	@$	`!)	`$S				1
-		`!DwarningPercent	`#pwarning.percent	@3	@O	@.	`!)	@$	`!)	`$Y				1
-		`!Dwidth	`#pwidth	@3	@O	@.	`!)	@$	`!)	`!1	@h			1
-		`!Dx	`#px	@3	@O	@.	`!)	@$	`!)	`$+				1
-		`!Dy	`#py	@3	@O	@.	`!)	@$	`!)	`$,				1
-]=],
-    [=[
-@i	@:	`14	`-r	@!	`-#	@)	@?	@$	@#	@k				
-		`14	`-s	@!	`-#	@)	@?	@F	@#	`)G				
-	@H	`81	`-t	@!	`-#	@)	@?	@$	@#	`(e	@H			
-]=],
-    [=[
-@i	@5	`82	`-u	@!	`-#	@)	@?	@$	@#	`)N				
-		`83	`-v	@!	`-#	@)	@?	@$	@#	`)O				
-		`84	`-w	@!	`-#	@)	@?	@(	@#	`)L				
-]=],
-    [=[
-@i	@7	`15	`*B	@!	`-!	@)	@?	@&	@#	`*&				
-]=],
-    [=[
-@g	@:	`16	`.3	@!	`-)	@)	@B	@$	@#	@k				
-		`16	`.4	@!	`-)	@)	@B	@F	@#	`)G				
-	@H	`8C	`.5	@!	`-)	@)	@B	@$	@#	`(e	@H			
-]=],
-    [=[
-@g	@5	`8D	`.6	@!	`-)	@)	@B	@$	@#	`)N				
-		`8E	`.7	@!	`-)	@)	@B	@$	@#	`)O				
-		`8F	`.8	@!	`-)	@)	@B	@(	@#	`)L				
-]=],
-    [=[
-@g	@7	`17	`*C	@!	`-&	@)	@B	@&	@#	`*&				
-]=],
-    [=[
-@i	@5	`7pmaxDuration	`9X	@!	@#	@)	`(w	@$	@#	`*L				
-		`*ObigDefensive	`9P	@!	@#	@)	`(w	@&	@#	`.N				
-		`*Ocancelable	`9Q	@!	@#	@)	`(w	@&	@#	`.O				
-		`*OdispellableAny	`9R	@!	@#	@)	`(w	@&	@#	`6E				
-		`*OexternalDefensive	`9T	@!	@#	@)	`(w	@&	@#	`.V				
-		`*OincludeDispellable	`9V	@!	@#	@)	`(w	@&	@#	`6V				
-		`*OnotCancelable	`9Y	@!	@#	@)	`(w	@&	@#	`.a				
-		`*Oraid	`9a	@!	@#	@)	`(w	@&	@#	`6H				
-		`*OraidInCombat	`9b	@!	@#	@)	`(w	@&	@#	`,L				
-		`)tbuffAuraBarFill	`9d	@!	@#	@)	`)!	@(	@#	`,J				
-		`*=	`9A	@!	@#	@)	`)!	@(	@#	`,q				
-		`*=	`9B	@!	@#	@)	`)!	@(	@#	`,g				
-		`*=	`9C	@!	@#	@)	`)!	@&	@#	`3!				
-		`*=	`9D	@!	@#	@)	`)!	@F	@#	`,f				
-		`*=	`9E	@!	@#	@)	`)!	@(	@#	`,p				
-		`*=	`9F	@!	@#	@)	`)!	@(	@#	`,h				
-		`*=	`9G	@!	@#	@)	`)!	@(	@#	`,i				
-		`*=	`9H	@!	@#	@)	`)!	@(	@#	`,j				
-		`*=	`9I	@!	@#	@)	`)!	@F	@#	`,u				
-		`*=	`9J	@!	@#	@)	`)!	@(	@#	`,v				
-		`*=	`9K	@!	@#	@)	`)!	@(	@#	`!I				
-		`*=	`9L	@!	@#	@)	`)!	@(	@#	`,w				
-]=],
-    [=[
-@i	@7	`*Oenabled	`9S	@!	@#	@)	`(w	@&	@#	`,G				
-		`*OincludeNameplateOnly	`9W	@!	@#	@)	`(w	@&	@#	`0$				
-		`*OonlyImportant	`9^	@!	@#	@)	`(w	@&	@#	`,K				
-		`7r	`9_	@!	@#	@)	`(w	@&	@#	`)M				
-		`)tbuffShowAuraBars	`9k	@!	@#	@)	`)!	@&	@#	`,x				
-]=],
-    [=[
-@g	@5	`7qmaxDuration	`:)	@!	@#	@)	`(u	@$	@#	`*L				
-		`+1crowdControl	`9}	@!	@#	@)	`(u	@&	@#	`.T				
-		`+1dispellableAny	`:!	@!	@#	@)	`(u	@&	@#	`6F				
-		`+1includeDispellable	`:&	@!	@#	@)	`(u	@&	@#	`6X				
-		`+1nonPlayer	`:*	@!	@#	@)	`(u	@&	@#	`3C				
-		`+1raid	`:.	@!	@#	@)	`(u	@&	@#	`6Y				
-		`+1raidInCombat	`:/	@!	@#	@)	`(u	@&	@#	`,L				
-		`)tdebuffAuraBarFill	`:1	@!	@#	@)	`)+	@(	@#	`,J				
-		`*P	`9n	@!	@#	@)	`)+	@(	@#	`,q				
-		`*P	`9o	@!	@#	@)	`)+	@(	@#	`,g				
-		`*P	`9p	@!	@#	@)	`)+	@F	@#	`,f				
-		`*P	`9q	@!	@#	@)	`)+	@(	@#	`,p				
-		`*P	`9r	@!	@#	@)	`)+	@(	@#	`,h				
-		`*P	`9s	@!	@#	@)	`)+	@(	@#	`,i				
-		`*P	`9t	@!	@#	@)	`)+	@(	@#	`,j				
-		`*P	`9u	@!	@#	@)	`)+	@F	@#	`,u				
-		`*P	`9v	@!	@#	@)	`)+	@(	@#	`,v				
-		`*P	`9w	@!	@#	@)	`)+	@(	@#	`!I				
-		`*P	`9x	@!	@#	@)	`)+	@(	@#	`,w				
-]=],
-    [=[
-@g	@7	`+1enabled	`:#	@!	@#	@)	`(u	@&	@#	`,G				
-		`+1includeNameplateOnly	`:(	@!	@#	@)	`(u	@&	@#	`0$				
-		`+1onlyImportant	`:,	@!	@#	@)	`(u	@&	@#	`,K				
-		`3w	`:-	@!	@#	@)	`(u	@&	@#	`)M				
-		`)tdebuffShowAuraBars	`:8	@!	@#	@)	`)+	@&	@#	`,x				
-]=],
-    [=[
-`,m	@5	`(ianimateNewIcons	`/G	@!	aura_style_custom_1_animation	@)	`(y	@&	@#	`!f				
-	@4	`(iiconHeightPercent	`/l	@!	@#	@)	`,<	@$	@#	`+*				
-`,n	@5	`(janimateNewIcons	`/G	@!	aura_style_custom_2_animation	@)	`(z	@&	@#	`!f				
-	@4	`(jiconHeightPercent	`/l	@!	@#	@)	`,=	@$	@#	`+*				
-`,o	@5	`(kanimateNewIcons	`/G	@!	aura_style_custom_3_animation	@)	`({	@&	@#	`!f				
-	@4	`(kiconHeightPercent	`/l	@!	@#	@)	`,>	@$	@#	`+*				
-]=],
+]=],
+    [=[
+	Textures	@DpowerBarBgTexture	`(8background	@+	@=			@(	@*	Power background texture				`$w
+		@DpowerBarTexture	`(8foreground	@+	@=			@(	@*	Power bar texture				`$w
+		@2barBackgroundTexture	`(6	@+	@=			@(	@*	`$^				
+		@2barTexture	`(7	@+	@=			@(	@*	`&<				
+		@2enableGradient	`#O	@+	@=			@&	@*	`!8				
+		@2enablePowerGradient	`#P	@+	@=			@&	@*	`!9				
+		`($	`#R	@+	@=			@$	@*	`!V				
+		@2healthGlossEnabled	`#K	@+	@=			@&	@*	`!r				
+		@2healthGlossStrength	`#L	@+	@=			@$	@*	`!s				
+		@2powerGlossEnabled	`#M	@+	@=			@&	@*	`#!				
+		@2powerGlossStrength	`#N	@+	@=			@$	@*	`##				
+		@2powerGradientStrength	`#T	@+	@=			@$	@*	`#$				
+	@:	@2absorbBarColorA	`$?absorb.overlay.color	@G	`!E	@I	@z	@F	@:	Absorb Bar Color				
+		`&n	`(Zhp.text	@G	`$g			@(	@G	`!U				
+		@2healAbsorbBarColorA	`$?heal.absorb.overlay.color	@G	`!E	@I	@z	@F	@:	Heal-Absorb / Negative Heal				
+		@2healPredictionColorR	`&5prediction.heal.color	@G	`!E	@I	@z	@F	@:	Positive Heal Prediction				
+		@2healthFxEmberColorR	`$7ember.color	@G	`!E	@I	@z	@F	@:	Ember				
+		@2healthFxFlareColorR	`$7flare.color	@G	`!E	@I	@z	@F	@:	Flare				
+		@2healthFxFlashColorR	`$7flash.color	@G	`!E	@I	@z	@F	@:	Green flash				
+		@2healthFxGhostColorR	`$7ghost.color	@G	`!E	@I	@z	@F	@:	Heal preview				
+		@2healthFxGlowColorR	`$7glow.color	@G	`!E	@I	@z	@F	@:	Golden glow				
+		@2healthFxSparkColorR	`$7spark.color	@G	`!E	@I	@z	@F	@:	Sparks				
+		@2healthFxSplashColorR	`$7splash.color	@G	`!E	@I	@z	@F	@:	Splash				
+		@2healthFxSweepColorR	`$7sweep.color	@G	`!E	@I	@z	@F	@:	Light sweep				
+		@2healthLossColorR	`$uhealth.loss.color	@G	`!E	@I	@z	@F	@:	Health loss glow				
+	@C	`(&	`(5selector	@+				@R	@*	`${				splayer
+`$b	`$a	@2kickReadyAnchor	`$kopt.castbar.global.interrupt.ready.placement.kick.ready.anchor	@3	`!L			@(	@3	@V				sRIGHT
+		@2kickReadyAutoSize	`&4auto.size	@3	`!L			@&	@3	Auto-size to castbar height	@4			1
+		@2kickReadyOffsetX	`(Lx	@3	`!L			@$	@3	`$+	x			1
+		@2kickReadyOffsetY	`(Ly	@3	`!L			@$	@3	`$,	y			1
+		@2kickReadyShowNameplates	`$Znameplates	@3	`!L			@&	@3	Show on enemy nameplates (MSUF Suite)				f
+		`(+	`$Ztarget	@3	`!L			@&	@3	`&Y				f
+		@2kickReadySize	`&4size	@3	`!L			@$	@3	Indicator size	@4			1
+		@2kickReadyStyle	`&4style	@3	`!L			@(	@3	`&F				sfill
+]=],
+    [=[
+		@2kickReadyTimeMarker	`(Mmarker	@3	`!L			@&	@3	Show interrupt availability markers				f
+		@2kickReadyTimeSegment	`(Msegment	@3	`!L			@&	@3	Shade cast time after interrupts recover				f
+	`$J	@2castbarInterruptFeedbackDuration	`(:feedback.duration	@3	`#4			@$	@3	Interrupt display duration (sec)				n0.5
+		@2castbarInterruptShake	`(:shake	@3	`#4			@&	@3	Shake on interrupt				f
+	`&Z	@2castbarShowLatency	`$nlatency	@3	`$-			@&	@3	Show latency indicator				1
+		@2castbarShowLatencyText	`$nlatency.text	@3	`$-			@&	@3	Show network latency in milliseconds				f
+`!*	`&C	@2fontKey	`!b	@/	`!^			@(	@/	`&C				
+	`&!	`$i	`#u	@/	@u			@(	@/	`!z				
+		`$i	`#v	@/	@u			@$	@/	`!W				
+		`$i	`#w	@/	@u			@&	@/	`!{				
+		`$i	`#x	@/	@u			@R	@/	`#3				
+		shortenNames	`#t	@/	@u			@&	@/	`#+				
+	Overrides	`!F	`(doverrides.reset	@/				@;	@/	Reset all font overrides				
+	Selection	@2_fontScopeKey	`(dselector	@/				@R	@/	`${				1
+	Text Colors	`&n	`#q	@/	`!#			@(	@/	`!U				
+		`&o	`#r	@/	`!#			@(	@/	`!Y				
+		@2nameClassColor	`$.	@/	`!#			@(	@/	`!}				
+		@2nameNpcClassColor	`#s	@/	`!#			@(	@/	`!y				
+	Text Style	@2boldText	`$/	@/	@Z			@R	@/	`!X				
+		@2fontBaselineOffset	`#y	@/	@Z			@$	@/	`!g				
+		@2fontMonochrome	`#{	@/	@Z			@R	@/	`#(				
+		@2fontShadowDistance	`#|	@/	@Z			@R	@/	`#)				
+		@2fontShadowOpacity	`$!	@/	@Z			@$	@/	`#*				
+		@2fontTextAlpha	`#z	@/	@Z			@R	@/	`#1				
+		@2textBackdrop	`#}	@/	@Z			@R	@/	`#2				
+	@:	`&w	`$?global.font.color	@G	`$g	@I	@z	@F	@:	Global font color				
+		`&w	`&5font.use.palette	@G	`$g	@I	@z	@;	@:	Use font palette				
+`!C	@:	@2portraitBgColorA	`&:reset	@G	`&2	@I	@z	@;	@:	Reset portrait colors				
+`!-	@:	`&o	`(Zpower.text	@G	`$g			@(	@G	`!Y				
+		@2powerBarBgColorA	`$?power.bar.background.color	@G	`!E	@I	@z	@F	@:	Power Bar Background Color				
+		@2powerBarBgMatchBarColor	`(Xbackground.match.health	@G	`!E	@I	@z	@&	@G	Power background matches HP				1
+		@2powerColorMode	`&5power.color.by.class	@G	colors_power	@I	`!0	@&	@:	Power bar color by class				spower
+		@2powerLossColorR	`(Xloss.color	@G	`!E	@I	@z	@F	@:	Power loss glow				
+	@C	`(&	`$vscope.selector	@G	`$f			@R	@:	`${				splayer
+`!P	@:	@2texLayer2ColorR	`(acolor	@G	`$B	@I	@z	@F	@:	Texture layer color 2				
+		@2texLayer3ColorR	`(bcolor	@G	`$B	@I	@z	@F	@:	Texture layer color 3				
+]=],
+    [=[
+		@2texLayerColorR	`(_color	@G	`$B	@I	@z	@F	@:	Texture layer color				
+	@5	@2texLayer2Gradient2R	`(agradient.color	@G	`$B	@I	@z	@F	@:	Texture layer gradient end 2				
+		@2texLayer3Gradient2R	`(bgradient.color	@G	`$B	@I	@z	@F	@:	Texture layer gradient end 3				
+		@2texLayerGradient2R	`(_gradient.color	@G	`$B	@I	@z	@F	@:	Texture layer gradient end				
+Timer bars	Battleground	`!;backgroundTexture	`!_background.texture	@3	@N	@.	@}	@(	@}	`$K				1
+		`!;enabled	`!_enabled	@3	@N	@.	@}	@&	@}	`!7				1
+		`!;height	`!_height	@3	@N	@.	@}	@$	@}	@y	@O			1
+		`!;hideBlizzard	`!_hide.blizzard	@3	@N	@.	@}	@&	@}	`$H				1
+		`!;labelPosition	`$oposition	@3	@N	@.	@}	@(	@}	`$O				1
+		`!;labelSize	`$osize	@3	@N	@.	@}	@$	@}	`$P	@4			1
+		`!;labelX	`$ox	@3	@N	@.	@}	@$	@}	`$M				1
+		`!;labelY	`$oy	@3	@N	@.	@}	@$	@}	`$N				1
+		`!;lowWarning	`!_low.warning	@3	@N	@.	@}	@&	@}	`$I				1
+		`!;ownSize	`!_own.size	@3	@N	@.	@}	@&	@}	`$W	@4			1
+		`!;showUnderNumbers	`!_show.under.numbers	@3	@N	@.	@}	@&	@}	`&G				1
+		`!;texture	`!_texture	@3	@N	@.	@}	@(	@}	`$L				1
+		`!;timeFont	`$Cfont	@3	@N	@.	@}	@(	@}	`$V				1
+		`!;timeFormat	`$Cformat	@3	@N	@.	@}	@(	@}	`$S				1
+		`!;timePosition	`$Cposition	@3	@N	@.	@}	@(	@}	`$T				1
+		`!;timeSize	`$Csize	@3	@N	@.	@}	@$	@}	`$U	@4			1
+		`!;timeX	`$Cx	@3	@N	@.	@}	@$	@}	`$Q				1
+		`!;timeY	`$Cy	@3	@N	@.	@}	@$	@}	`$R				1
+		`!;warningPercent	`!_warning.percent	@3	@N	@.	@}	@$	@}	`$X				1
+		`!;width	`!_width	@3	@N	@.	@}	@$	@}	`!1	@h			1
+		`!;x	`!_x	@3	@N	@.	@}	@$	@}	`$+				1
+		`!;y	`!_y	@3	@N	@.	@}	@$	@}	`$,				1
+	Breath	`!?backgroundTexture	`#nbackground.texture	@3	@N	@.	`!$	@(	`!$	`$K				1
+		`!?enabled	`#nenabled	@3	@N	@.	`!$	@&	`!$	`!7				1
+		`!?height	`#nheight	@3	@N	@.	`!$	@$	`!$	@y	@O			1
+		`!?hideBlizzard	`#nhide.blizzard	@3	@N	@.	`!$	@&	`!$	`$H				1
+		`!?labelPosition	`$pposition	@3	@N	@.	`!$	@(	`!$	`$O				1
+		`!?labelSize	`$psize	@3	@N	@.	`!$	@$	`!$	`$P	@4			1
+		`!?labelX	`$px	@3	@N	@.	`!$	@$	`!$	`$M				1
+		`!?labelY	`$py	@3	@N	@.	`!$	@$	`!$	`$N				1
+		`!?lowWarning	`#nlow.warning	@3	@N	@.	`!$	@&	`!$	`$I				1
+		`!?ownSize	`#nown.size	@3	@N	@.	`!$	@&	`!$	`$W	@4			1
+		`!?texture	`#ntexture	@3	@N	@.	`!$	@(	`!$	`$L				1
+		`!?timeFont	`$Dfont	@3	@N	@.	`!$	@(	`!$	`$V				1
+		`!?timeFormat	`$Dformat	@3	@N	@.	`!$	@(	`!$	`$S				1
+]=],
+    [=[
+		`!?timePosition	`$Dposition	@3	@N	@.	`!$	@(	`!$	`$T				1
+		`!?timeSize	`$Dsize	@3	@N	@.	`!$	@$	`!$	`$U	@4			1
+		`!?timeX	`$Dx	@3	@N	@.	`!$	@$	`!$	`$Q				1
+		`!?timeY	`$Dy	@3	@N	@.	`!$	@$	`!$	`$R				1
+		`!?warningPercent	`#nwarning.percent	@3	@N	@.	`!$	@$	`!$	`$X				1
+		`!?width	`#nwidth	@3	@N	@.	`!$	@$	`!$	`!1	@h			1
+		`!?x	`#nx	@3	@N	@.	`!$	@$	`!$	`$+				1
+		`!?y	`#ny	@3	@N	@.	`!$	@$	`!$	`$,				1
+	Countdown	`!<backgroundTexture	`!abackground.texture	@3	@N	@.	`!!	@(	`!!	`$K				1
+		`!<enabled	`!aenabled	@3	@N	@.	`!!	@&	`!!	`!7				1
+		`!<height	`!aheight	@3	@N	@.	`!!	@$	`!!	@y	@O			1
+		`!<hideBlizzard	`!ahide.blizzard	@3	@N	@.	`!!	@&	`!!	`$H				1
+		`!<labelPosition	`$qposition	@3	@N	@.	`!!	@(	`!!	`$O				1
+		`!<labelSize	`$qsize	@3	@N	@.	`!!	@$	`!!	`$P	@4			1
+		`!<labelX	`$qx	@3	@N	@.	`!!	@$	`!!	`$M				1
+		`!<labelY	`$qy	@3	@N	@.	`!!	@$	`!!	`$N				1
+		`!<lowWarning	`!alow.warning	@3	@N	@.	`!!	@&	`!!	`$I				1
+		`!<ownSize	`!aown.size	@3	@N	@.	`!!	@&	`!!	`$W	@4			1
+		`!<showUnderNumbers	`!ashow.under.numbers	@3	@N	@.	`!!	@&	`!!	`&G				1
+		`!<texture	`!atexture	@3	@N	@.	`!!	@(	`!!	`$L				1
+		`!<timeFont	`$Efont	@3	@N	@.	`!!	@(	`!!	`$V				1
+		`!<timeFormat	`$Eformat	@3	@N	@.	`!!	@(	`!!	`$S				1
+		`!<timePosition	`$Eposition	@3	@N	@.	`!!	@(	`!!	`$T				1
+		`!<timeSize	`$Esize	@3	@N	@.	`!!	@$	`!!	`$U	@4			1
+		`!<timeX	`$Ex	@3	@N	@.	`!!	@$	`!!	`$Q				1
+		`!<timeY	`$Ey	@3	@N	@.	`!!	@$	`!!	`$R				1
+		`!<warningPercent	`!awarning.percent	@3	@N	@.	`!!	@$	`!!	`$X				1
+		`!<width	`!awidth	@3	@N	@.	`!!	@$	`!!	`!1	@h			1
+		`!<x	`!ax	@3	@N	@.	`!!	@$	`!!	`$+				1
+		`!<y	`!ay	@3	@N	@.	`!!	@$	`!!	`$,				1
+	Fatigue	`!AbackgroundTexture	`#obackground.texture	@3	@N	@.	`!&	@(	`!&	`$K				1
+		`!Aenabled	`#oenabled	@3	@N	@.	`!&	@&	`!&	`!7				1
+		`!Aheight	`#oheight	@3	@N	@.	`!&	@$	`!&	@y	@O			1
+		`!AhideBlizzard	`#ohide.blizzard	@3	@N	@.	`!&	@&	`!&	`$H				1
+		`!AlabelPosition	`$rposition	@3	@N	@.	`!&	@(	`!&	`$O				1
+		`!AlabelSize	`$rsize	@3	@N	@.	`!&	@$	`!&	`$P	@4			1
+		`!AlabelX	`$rx	@3	@N	@.	`!&	@$	`!&	`$M				1
+		`!AlabelY	`$ry	@3	@N	@.	`!&	@$	`!&	`$N				1
+		`!AlowWarning	`#olow.warning	@3	@N	@.	`!&	@&	`!&	`$I				1
+		`!AownSize	`#oown.size	@3	@N	@.	`!&	@&	`!&	`$W	@4			1
+		`!Atexture	`#otexture	@3	@N	@.	`!&	@(	`!&	`$L				1
+		`!AtimeFont	`$Ffont	@3	@N	@.	`!&	@(	`!&	`$V				1
+]=],
+    [=[
+		`!AtimeFormat	`$Fformat	@3	@N	@.	`!&	@(	`!&	`$S				1
+		`!AtimePosition	`$Fposition	@3	@N	@.	`!&	@(	`!&	`$T				1
+		`!AtimeSize	`$Fsize	@3	@N	@.	`!&	@$	`!&	`$U	@4			1
+		`!AtimeX	`$Fx	@3	@N	@.	`!&	@$	`!&	`$Q				1
+		`!AtimeY	`$Fy	@3	@N	@.	`!&	@$	`!&	`$R				1
+		`!AwarningPercent	`#owarning.percent	@3	@N	@.	`!&	@$	`!&	`$X				1
+		`!Awidth	`#owidth	@3	@N	@.	`!&	@$	`!&	`!1	@h			1
+		`!Ax	`#ox	@3	@N	@.	`!&	@$	`!&	`$+				1
+		`!Ay	`#oy	@3	@N	@.	`!&	@$	`!&	`$,				1
+	Feign Death	`!BbackgroundTexture	`#pbackground.texture	@3	@N	@.	`!(	@(	`!(	`$K				1
+		`!Benabled	`#penabled	@3	@N	@.	`!(	@&	`!(	`!7				1
+		`!Bheight	`#pheight	@3	@N	@.	`!(	@$	`!(	@y	@O			1
+		`!BhideBlizzard	`#phide.blizzard	@3	@N	@.	`!(	@&	`!(	`$H				1
+		`!BlabelPosition	`$sposition	@3	@N	@.	`!(	@(	`!(	`$O				1
+		`!BlabelSize	`$ssize	@3	@N	@.	`!(	@$	`!(	`$P	@4			1
+		`!BlabelX	`$sx	@3	@N	@.	`!(	@$	`!(	`$M				1
+		`!BlabelY	`$sy	@3	@N	@.	`!(	@$	`!(	`$N				1
+		`!BlowWarning	`#plow.warning	@3	@N	@.	`!(	@&	`!(	`$I				1
+		`!BownSize	`#pown.size	@3	@N	@.	`!(	@&	`!(	`$W	@4			1
+		`!Btexture	`#ptexture	@3	@N	@.	`!(	@(	`!(	`$L				1
+		`!BtimeFont	`$Gfont	@3	@N	@.	`!(	@(	`!(	`$V				1
+		`!BtimeFormat	`$Gformat	@3	@N	@.	`!(	@(	`!(	`$S				1
+		`!BtimePosition	`$Gposition	@3	@N	@.	`!(	@(	`!(	`$T				1
+		`!BtimeSize	`$Gsize	@3	@N	@.	`!(	@$	`!(	`$U	@4			1
+		`!BtimeX	`$Gx	@3	@N	@.	`!(	@$	`!(	`$Q				1
+		`!BtimeY	`$Gy	@3	@N	@.	`!(	@$	`!(	`$R				1
+		`!BwarningPercent	`#pwarning.percent	@3	@N	@.	`!(	@$	`!(	`$X				1
+		`!Bwidth	`#pwidth	@3	@N	@.	`!(	@$	`!(	`!1	@h			1
+		`!Bx	`#px	@3	@N	@.	`!(	@$	`!(	`$+				1
+		`!By	`#py	@3	@N	@.	`!(	@$	`!(	`$,				1
+]=],
+    [=[
+@i	@:	`16	`-v	@!	`-)	@)	@?	@$	@#	@k				
+		`16	`-w	@!	`-)	@)	@?	@F	@#	`)M				
+	@H	`7w	`-x	@!	`-)	@)	@?	@$	@#	`(n	@H			
+]=],
+    [=[
+@i	@5	`7x	`-y	@!	`-)	@)	@?	@$	@#	`)T				
+		`7y	`-z	@!	`-)	@)	@?	@$	@#	`)U				
+		`7z	`-{	@!	`-)	@)	@?	@(	@#	`)R				
+]=],
+    [=[
+@i	@7	`17	`*L	@!	`-(	@)	@?	@&	@#	`*0				
+]=],
+    [=[
+@f	@:	`18	`.7	@!	`--	@)	@B	@$	@#	@k				
+		`18	`.8	@!	`--	@)	@B	@F	@#	`)M				
+	@H	`8.	`.9	@!	`--	@)	@B	@$	@#	`(n	@H			
+]=],
+    [=[
+@f	@5	`8/	`.:	@!	`--	@)	@B	@$	@#	`)T				
+		`80	`.;	@!	`--	@)	@B	@$	@#	`)U				
+		`81	`.<	@!	`--	@)	@B	@(	@#	`)R				
+]=],
+    [=[
+@f	@7	`19	`*M	@!	`-+	@)	@B	@&	@#	`*0				
+]=],
+    [=[
+@i	@5	`7XmaxDuration	`9D	@!	@#	@)	`)$	@$	@#	`*V				
+		`*YbigDefensive	`9;	@!	@#	@)	`)$	@&	@#	`.R				
+		`*Ycancelable	`9<	@!	@#	@)	`)$	@&	@#	`.S				
+		`*YdispellableAny	`9=	@!	@#	@)	`)$	@&	@#	`6$				
+		`*YexternalDefensive	`9?	@!	@#	@)	`)$	@&	@#	`.Z				
+		`*YincludeDispellable	`9B	@!	@#	@)	`)$	@&	@#	`6=				
+		`*YnotCancelable	`9E	@!	@#	@)	`)$	@&	@#	`.f				
+		`*Yraid	`9I	@!	@#	@)	`)$	@&	@#	`6)				
+		`*YraidInCombat	`9J	@!	@#	@)	`)$	@&	@#	`,Q				
+		`)}buffAuraBarFill	`9L	@!	@#	@)	`),	@(	@#	`,O				
+		`*H	`9,	@!	@#	@)	`),	@(	@#	`,v				
+		`*H	`9-	@!	@#	@)	`),	@(	@#	`,l				
+		`*H	`9.	@!	@#	@)	`),	@&	@#	`3!				
+		`*H	`9/	@!	@#	@)	`),	@F	@#	`,k				
+		`*H	`90	@!	@#	@)	`),	@(	@#	`,u				
+		`*H	`91	@!	@#	@)	`),	@(	@#	`,m				
+		`*H	`92	@!	@#	@)	`),	@(	@#	`,n				
+		`*H	`93	@!	@#	@)	`),	@(	@#	`,o				
+		`*H	`94	@!	@#	@)	`),	@F	@#	`,y				
+		`*H	`95	@!	@#	@)	`),	@(	@#	`,z				
+		`*H	`96	@!	@#	@)	`),	@(	@#	`!I				
+		`*H	`97	@!	@#	@)	`),	@(	@#	`,{				
+]=],
+    [=[
+@i	@7	`*Yenabled	`9>	@!	@#	@)	`)$	@&	@#	`,N				
+		`*YincludeNameplateOnly	`9C	@!	@#	@)	`)$	@&	@#	`0*				
+		`*YonlyImportant	`9G	@!	@#	@)	`)$	@&	@#	`,P				
+		`7Z	`9H	@!	@#	@)	`)$	@&	@#	`)S				
+		`)}buffShowAuraBars	`9S	@!	@#	@)	`),	@&	@#	`,|				
+]=],
+    [=[
+@f	@5	`7YmaxDuration	`9o	@!	@#	@)	`)!	@$	@#	`*V				
+		`+7crowdControl	`9i	@!	@#	@)	`)!	@&	@#	`.X				
+		`+7dispellableAny	`9j	@!	@#	@)	`)!	@&	@#	`6&				
+		`+7includeDispellable	`9m	@!	@#	@)	`)!	@&	@#	`6?				
+		`+7nonPlayer	`9p	@!	@#	@)	`)!	@&	@#	`3B				
+		`+7raid	`9t	@!	@#	@)	`)!	@&	@#	`6A				
+		`+7raidInCombat	`9u	@!	@#	@)	`)!	@&	@#	`,Q				
+		`)}debuffAuraBarFill	`9w	@!	@#	@)	`)0	@(	@#	`,O				
+		`*Z	`9V	@!	@#	@)	`)0	@(	@#	`,v				
+		`*Z	`9W	@!	@#	@)	`)0	@(	@#	`,l				
+		`*Z	`9X	@!	@#	@)	`)0	@F	@#	`,k				
+		`*Z	`9Y	@!	@#	@)	`)0	@(	@#	`,u				
+		`*Z	`9Z	@!	@#	@)	`)0	@(	@#	`,m				
+		`*Z	`9^	@!	@#	@)	`)0	@(	@#	`,n				
+		`*Z	`9_	@!	@#	@)	`)0	@(	@#	`,o				
+		`*Z	`9a	@!	@#	@)	`)0	@F	@#	`,y				
+		`*Z	`9b	@!	@#	@)	`)0	@(	@#	`,z				
+		`*Z	`9c	@!	@#	@)	`)0	@(	@#	`!I				
+		`*Z	`9d	@!	@#	@)	`)0	@(	@#	`,{				
+]=],
+    [=[
+@f	@7	`+7enabled	`9k	@!	@#	@)	`)!	@&	@#	`,N				
+		`+7includeNameplateOnly	`9n	@!	@#	@)	`)!	@&	@#	`0*				
+		`+7onlyImportant	`9r	@!	@#	@)	`)!	@&	@#	`,P				
+		`3n	`9s	@!	@#	@)	`)!	@&	@#	`)S				
+		`)}debuffShowAuraBars	`:!	@!	@#	@)	`)0	@&	@#	`,|				
+]=],
+    [=[
+`,r	@5	`(ranimateNewIcons	`/M	@!	aura_style_custom_1_animation	@)	`)(	@&	@#	`!e				
+	@4	`(riconHeightPercent	`/r	@!	@#	@)	`,C	@$	@#	`+0				
+`,s	@5	`(sanimateNewIcons	`/M	@!	aura_style_custom_2_animation	@)	`))	@&	@#	`!e				
+	@4	`(siconHeightPercent	`/r	@!	@#	@)	`,D	@$	@#	`+0				
+`,t	@5	`(tanimateNewIcons	`/M	@!	aura_style_custom_3_animation	@)	`)*	@&	@#	`!e				
+	@4	`(ticonHeightPercent	`/r	@!	@#	@)	`,E	@$	@#	`+0				
+]=],
+    [=[
+`$3	@:	`+6pandemicBorderAlpha	`-hborder-opacity	@!	`,7	@)	@_	@$	@#	Border Opacity				
+		`+6pandemicColor	`-hcolor	@!	`,7	@)	@_	@F	@#	`)M				
+		`+6pandemicTintAlpha	`-htint-opacity	@!	`,7	@)	@_	@$	@#	Tint Opacity				
+	@5	`75	`/M	@!	`6{	@)	@_	@&	@#	`!e				
+		`+6pandemicBlend	`-hblend	@!	`,7	@)	@_	@(	@#	Blend				
+		`+6pandemicPadding	`8}pandemicpadding	@!	`,7	@)	@_	@$	@#	Padding				
+		`+6pandemicStyle	`-hstyle	@!	`,7	@)	@_	@(	@#	Style				
+		`+6pandemicThickness	`8}pandemicthickness	@!	`,7	@)	@_	@$	@#	`)U				
+	@7	`7(frame.onlyInPandemicWindow	`$kuf_~.auras.custom-container.effect.only-during-pandemic-window	@!	`*7	@)	@_	@&	@#	Only during Pandemic window				
+		`+6pandemicEnabled	`-henabled	@!	`,7	@)	@_	@&	@#	Show Pandemic State				
+	@4	`7B	`/r	@!	@#	@)	`*!	@$	@#	`+0				
+]=],
+    [=[
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`!F	
+]=],
     [=[
-`$4	@:	`+0pandemicBorderAlpha	`-dborder-opacity	@!	`,1	@)	@a	@$	@#	Border Opacity				
-		`+0pandemicColor	`-dcolor	@!	`,1	@)	@a	@F	@#	`)G				
-		`+0pandemicTintAlpha	`-dtint-opacity	@!	`,1	@)	@a	@$	@#	Tint Opacity				
-	@5	`7J	`/G	@!	`75	@)	@a	@&	@#	`!f				
-		`+0pandemicBlend	`-dblend	@!	`,1	@)	@a	@(	@#	Blend				
-		`+0pandemicPadding	`97pandemicpadding	@!	`,1	@)	@a	@$	@#	Padding				
-		`+0pandemicStyle	`-dstyle	@!	`,1	@)	@a	@(	@#	Style				
-		`+0pandemicThickness	`97pandemicthickness	@!	`,1	@)	@a	@$	@#	`)O				
-	@7	`7<frame.onlyInPandemicWindow	`$juf_~.auras.custom-container.effect.only-during-pandemic-window	@!	`*/	@)	@a	@&	@#	Only during Pandemic window				
-		`+0pandemicEnabled	`-denabled	@!	`,1	@)	@a	@&	@#	Show Pandemic State				
-	@4	`7V	`/l	@!	@#	@)	`)u	@$	@#	`+*				
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@j	
 ]=],
     [=[
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`!G	
+@i	@5	`7u	`-o	@!	`-(	@)	@?	@(	@#	`)N				
 ]=],
     [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@j	
+@i	@7	`17	`*L	@!	`-(	@)	@?	@&	@#	`)v				
+@f	@5	`8,	`.0	@!	`-+	@)	@B	@(	@#	`)N				
+		auras3.perUnit.~4.filters.debuffs.nonPlayer	`57	@!	@#	@)	`)!	@&	@#	`,x				
 ]=],
     [=[
-@i	@5	`8/	`-k	@!	`-!	@)	@?	@(	@#	`)H				
+@f	@7	`19	`*M	@!	`-+	@)	@B	@&	@#	`)v				
 ]=],
     [=[
-@i	@7	`15	`*B	@!	`-!	@)	@?	@&	@#	`)m				
-@g	@5	`8A	`.,	@!	`-&	@)	@B	@(	@#	`)H				
-		auras3.perUnit.~4.filters.debuffs.nonPlayer	`5A	@!	@#	@)	`(u	@&	@#	`,s				
+@i	@7	`7Z	`9F	@!	@#	@)	`)$	@&	@#	`)S				
 ]=],
     [=[
-@g	@7	`17	`*C	@!	`-&	@)	@B	@&	@#	`)m				
+@f	@7	`3n	`9q	@!	@#	@)	`)!	@&	@#	`)S				
 ]=],
     [=[
-@i	@7	`7r	`9Z	@!	@#	@)	`(w	@&	@#	`)M				
+@i	@5	`7g	`.+	@!	`,W	@)	@?	@$	@#	`)^				
+		`7q	`-q	@!	`-&	@)	@?	@$	@#	`)D				
+		`7r	`-m	@!	`-&	@)	@?	@(	@#	`)y				
+		`7t	`-n	@!	`-(	@)	@?	@(	@#	`)r				
 ]=],
     [=[
-@g	@7	`3w	`:+	@!	@#	@)	`(u	@&	@#	`)M				
+@i	@5	`8&	`/x	@!	`,W	@)	@?	@(	@#	`.p				
 ]=],
     [=[
-@i	@5	`7{	`.&	@!	`,Q	@)	@?	@$	@#	`)U				
-		`8+	`-m	@!	`,}	@)	@?	@$	@#	`)=				
-		`8,	`-i	@!	`,}	@)	@?	@(	@#	`)p				
-		`8.	`-j	@!	`-!	@)	@?	@(	@#	`)i				
+@i	@7	`7{	`-}	@!	`,W	@)	@?	@&	@#	`)t				
+		`7}	`.#	@!	`.y	@)	@?	@&	@#	`)w				
+		`8!	`/y	@!	`,W	@)	@?	@&	@#	`.e				
+		`8#	`.$	@!	`,W	@)	@?	@&	@#	`)x				
 ]=],
     [=[
-@i	@5	`8;	`/r	@!	`,Q	@)	@?	@(	@#	`.j				
+@i	@4	`7^	`-r	@!	`-&	@)	@?	@$	@#	X	x			
+		`7_	`-s	@!	`-&	@)	@?	@$	@#	Y	y			
+		`7a	`-t	@!	`-&	@)	@?	@$	@#	`)5				
+		`7b	`-u	@!	`-(	@)	@?	@$	@#	@y	@O			
 ]=],
     [=[
-@i	@7	`85	`-y	@!	`,Q	@)	@?	@&	@#	`)k				
-		`87	`-{	@!	`.s	@)	@?	@&	@#	`)n				
-		`88	`/s	@!	`,Q	@)	@?	@&	@#	`._				
-		`89	`-|	@!	`,Q	@)	@?	@&	@#	`)o				
+@i	@4	`7c	`-|	@!	`,W	@)	@?	@$	@#	`)2				
 ]=],
     [=[
-@i	@4	`7s	`-n	@!	`,}	@)	@?	@$	@#	X	x			
-		`7t	`-o	@!	`,}	@)	@?	@$	@#	Y	y			
-		`7u	`-p	@!	`,}	@)	@?	@$	@#	`)1				
-		`7v	`-q	@!	`-!	@)	@?	@$	@#	@y	@P			
+@i	@4	`7d	`.(	@!	`.y	@)	@?	@$	@#	X	x			
+		`7e	`.)	@!	`.y	@)	@?	@$	@#	Y	y			
+		`7f	`.*	@!	`.y	@)	@?	@$	@#	`)5				
+		`7s	`-l	@!	`-&	@)	@?	@(	@#	@V				
+		`7v	`-p	@!	`-(	@)	@?	@(	@#	`)4				
+		`8$	`.&	@!	`.y	@)	@?	@(	@#	@V				
+	@C	`7|	`.!	@!	`,W	@)	@?	@&	@#	`)u				
 ]=],
     [=[
-@i	@4	`7w	`-x	@!	`,Q	@)	@?	@$	@#	`)-				
+`*A	@7	@2showArenaCastTargetName	`2Z	@!	@J	@.	`)#	@&	~	`*A				1
 ]=],
     [=[
-@i	@4	`7x	`.!	@!	`.s	@)	@?	@$	@#	X	x			
-		`7y	`.#	@!	`.s	@)	@?	@$	@#	Y	y			
-		`7z	`.$	@!	`.s	@)	@?	@$	@#	`)1				
-		`8-	`-h	@!	`,}	@)	@?	@(	@#	@V				
-		`80	`-l	@!	`-!	@)	@?	@(	@#	`).				
-		`8:	`-}	@!	`.s	@)	@?	@(	@#	@V				
-	@C	`86	`-z	@!	`,Q	@)	@?	@&	@#	`)l				
+`!H	@7	@2enableArenaCastbar	`0!	@!	@J	@.	@b	@;	~	`-$				
+		`((	`2F	@3	`!L			@&	@3	`&V				f
 ]=],
     [=[
-`*6	@7	@2showArenaCastTargetName	`2X	@!	@J	@.	`(v	@&	~	`*6				1
+`*B	@5	`.L	`/}	@!	@J	@.	`(z	@&	~	`,R		`$kuf_arena.unit.portrait.portraitcastspellicon		1
+	@7	@2showArenaCastIcon	`/z	@!	@J	@.	`(z	@&	~	`*B				1
 ]=],
     [=[
-`!P	@7	@2enableArenaCastbar	`/x	@!	@J	@.	@_	@;	~	`,|				
-		`&}	`2D	@3	`!K			@&	@3	`&U				f
+`*C	@7	@2showArenaCastName	`/{	@!	@J	@.	`)#	@&	~	`*C				1
 ]=],
     [=[
-`*7	@5	`.G	`/w	@!	@J	@.	`(p	@&	~	`,M		`$juf_arena.unit.portrait.portraitcastspellicon		1
-	@7	@2showArenaCastIcon	`/t	@!	@J	@.	`(p	@&	~	`*7				1
+`*R	@7	@2showArenaCastTime	`/|	@!	@J	@.	`)o	@&	~	`*R				1
 ]=],
     [=[
-`*8	@7	@2showArenaCastName	`/u	@!	@J	@.	`(v	@&	~	`*8				1
+@f	@5	`7p	`.G	@!	`-,	@)	@B	@$	@#	`)^				
+		`8(	`.2	@!	`-*	@)	@B	@$	@#	`)D				
+		`8)	`.-	@!	`-*	@)	@B	@(	@#	`)y				
+		`8+	`./	@!	`-+	@)	@B	@(	@#	`)r				
 ]=],
     [=[
-`*H	@7	@2showArenaCastTime	`/v	@!	@J	@.	`)h	@&	~	`*H				1
+@f	@5	`87	`..	@!	`-,	@)	@B	@(	@#	`*S				
 ]=],
     [=[
-@g	@5	`8*	`.C	@!	`-(	@)	@B	@$	@#	`)U				
-		`8<	`..	@!	`-$	@)	@B	@$	@#	`)=				
-		`8=	`.)	@!	`-$	@)	@B	@(	@#	`)p				
-		`8?	`.+	@!	`-&	@)	@B	@(	@#	`)i				
+@f	@7	`82	`.>	@!	`-,	@)	@B	@&	@#	`)t				
+		`84	`.A	@!	`.z	@)	@B	@&	@#	`)w				
+		`85	`.B	@!	`-,	@)	@B	@&	@#	`)x				
 ]=],
     [=[
-@g	@5	`8L	`.*	@!	`-(	@)	@B	@(	@#	`*I				
+@f	@4	`7h	`.3	@!	`-*	@)	@B	@$	@#	X	x			
+		`7i	`.4	@!	`-*	@)	@B	@$	@#	Y	y			
+		`7j	`.5	@!	`-*	@)	@B	@$	@#	`)5				
+		`7k	`.6	@!	`-+	@)	@B	@$	@#	@y	@O			
 ]=],
     [=[
-@g	@7	`8G	`.:	@!	`-(	@)	@B	@&	@#	`)k				
-		`8I	`.<	@!	`.t	@)	@B	@&	@#	`)n				
-		`8J	`.=	@!	`-(	@)	@B	@&	@#	`)o				
+@f	@4	`7l	`.=	@!	`-,	@)	@B	@$	@#	`)2				
 ]=],
     [=[
-@g	@4	`7|	`./	@!	`-$	@)	@B	@$	@#	X	x			
-		`7}	`.0	@!	`-$	@)	@B	@$	@#	Y	y			
-		`8!	`.1	@!	`-$	@)	@B	@$	@#	`)1				
-		`8#	`.2	@!	`-&	@)	@B	@$	@#	@y	@P			
+@f	@4	`7m	`.D	@!	`.z	@)	@B	@$	@#	X	x			
+		`7n	`.E	@!	`.z	@)	@B	@$	@#	Y	y			
+		`7o	`.F	@!	`.z	@)	@B	@$	@#	`)5				
+		`8*	`.,	@!	`-*	@)	@B	@(	@#	@V				
+		`8-	`.1	@!	`-+	@)	@B	@(	@#	`)4				
+		`86	`.C	@!	`.z	@)	@B	@(	@#	@V				
+	@C	`83	`.?	@!	`-,	@)	@B	@&	@#	`)u				
 ]=],
     [=[
-@g	@4	`8$	`.9	@!	`-(	@)	@B	@$	@#	`)-				
+`6h	@4	~.spacing	`:_	@!	`6z			@$	~	Arena spacing				n-96
 ]=],
     [=[
-@g	@4	`8&	`.?	@!	`.t	@)	@B	@$	@#	X	x			
-		`8(	`.A	@!	`.t	@)	@B	@$	@#	Y	y			
-		`8)	`.B	@!	`.t	@)	@B	@$	@#	`)1				
-		`8>	`.(	@!	`-$	@)	@B	@(	@#	@V				
-		`8B	`.-	@!	`-&	@)	@B	@(	@#	`).				
-		`8K	`.>	@!	`.t	@)	@B	@(	@#	@V				
-	@C	`8H	`.;	@!	`-(	@)	@B	@&	@#	`)l				
+@w	@H	~.trinketLayer	`.Ilayer	@!	`.J			@$	~	`.d	@H			1
 ]=],
     [=[
-`7!	@4	~.spacing	`;/	@!	`74			@$	~	Arena spacing				n-96
+@w	@7	~.showTrinket	`.Ishow	@!	`.J			@&	~	Show PvP trinket				t
 ]=],
     [=[
-@w	@H	~.trinketLayer	`.Elayer	@!	`.F			@$	~	`.^	@H			1
+@w	@4	~.trinketAnchor	`.Ianchor	@!	`.J			@(	~	@V				sRIGHT
+		~.trinketOffsetX	`.Ioffset_x	@!	`.J			@$	~	`$+	x			1
+		~.trinketOffsetY	`.Ioffset_y	@!	`.J			@$	~	`$,	y			1
+		~.trinketSize	`.Isize	@!	`.J			@$	~	`(v	@4			1
 ]=],
     [=[
-@w	@7	~.showTrinket	`.Eshow	@!	`.F			@&	~	Show PvP trinket				t
+`!)	@5	~.bossLayoutMode	`:^	@!	`6z			@R	~	Arena frame layout				
 ]=],
     [=[
-@w	@4	~.trinketAnchor	`.Eanchor	@!	`.F			@(	~	@V				sRIGHT
-		~.trinketOffsetX	`.Eoffset_x	@!	`.F			@$	~	`$+	x			1
-		~.trinketOffsetY	`.Eoffset_y	@!	`.F			@$	~	`$,	y			1
-		~.trinketSize	`.Esize	@!	`.F			@$	~	`(n	@4			1
+`!)	@7	`:y	`:V	@!	`)7	`)p	`)G	@&	~	`31				1
 ]=],
     [=[
-`!*	@5	~.bossLayoutMode	`;.	@!	`74			@S	~	Arena frame layout				
+@i	@H	`*tbuffLayer	`9P	@!	@#	@)	`)V	@$	@#	`(n	@H			
 ]=],
     [=[
-`!*	@7	`;K	`;*	@!	`(t	`)0	`)*	@&	~	`33				1
+@i	@5	`)}buffGrowthX	`9M	@!	@#	@)	`)V	@(	@#	`*/				
+		`)}buffPerRow	`9R	@!	@#	@)	`)V	@$	@#	`*E				
+		`)}buffSortMethod	`9)	@!	@#	@)	`1:	@(	@#	`*&				
+		`)}buffSortReverse	`9(	@!	@#	@)	`1:	@(	@#	`*D				
 ]=],
     [=[
-`!3	@5	`;^	`:A	@!	@N	`)(	`))	@&	~	`6b				1
+@i	@5	`)}maxBuffs	`9Q	@!	@#	@)	`)V	@$	@#	Max				
+	@7	`7XhidePermanent	`9A	@!	@#	@)	`)$	@&	@#	`*U				
 ]=],
     [=[
-@i	@H	`*kbuffLayer	`9h	@!	@#	@)	`)P	@$	@#	`(e	@H			
+@i	@7	`)}showBuffs	`9U	@!	@#	@)	`)V	@&	@#	`,U				
+	@4	`*tbuffAnchor	`9K	@!	@#	@)	`)V	@(	@#	@V				
 ]=],
     [=[
-@i	@5	`)tbuffGrowthX	`9e	@!	@#	@)	`)P	@(	@#	`*$				
-		`)tbuffPerRow	`9j	@!	@#	@)	`)P	@$	@#	`*:				
-		`)tbuffSortMethod	`9=	@!	@#	@)	`18	@(	@#	`)w				
-		`)tbuffSortReverse	`9<	@!	@#	@)	`18	@(	@#	`*9				
+@i	@4	`*tbuffGroupIconSize	`9O	@!	@#	@)	`)V	@$	@#	`(v	@4			
+		`*tbuffIconHeightPercent	`9N	@!	@#	@)	`)V	@$	@#	`+0				
 ]=],
     [=[
-@i	@5	`)tmaxBuffs	`9i	@!	@#	@)	`)P	@$	@#	Max				
-	@7	`7phidePermanent	`9U	@!	@#	@)	`(w	@&	@#	`*K				
+@i	@4	`*tbuffSpacing	`9T	@!	@#	@)	`)V	@$	@#	Gap				
 ]=],
     [=[
-@i	@7	`)tshowBuffs	`9m	@!	@#	@)	`)P	@&	@#	`,O				
-	@4	`*kbuffAnchor	`9c	@!	@#	@)	`)P	@(	@#	@V				
+`*A	@5	@2~CastTargetNameAlign	`5:	@!	@J	@.	`)#	@(	~	`0)				1
 ]=],
     [=[
-@i	@4	`*kbuffGroupIconSize	`9g	@!	@#	@)	`)P	@$	@#	`(n	@4			
-		`*kbuffIconHeightPercent	`9f	@!	@#	@)	`)P	@$	@#	`+*				
+`*A	@4	@2~CastTargetNameFontSize	`5<	@!	@J	@.	`)#	@$	~	`(v				1
+		@2~CastTargetNamePosition	`5;	@!	@J	@.	`)#	@(	~	`*F				1
+`!H	@H	@2~CastFrameLevelOffset	`2W	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2~CastbarBackend	`2V	@!	@J			@&	~	`0/				
 ]=],
     [=[
-@i	@4	`*kbuffSpacing	`9l	@!	@#	@)	`)P	@$	@#	Gap				
+`!H	@4	@2~CastbarHeight	`2X	@!	@J	@.	@b	@$	~	@y	@O			1
+		@2~CastbarMatchWidth	`2a	@!	@J	@.	@b	@(	~	`,3	@h			1
+		@2~CastbarWidth	`2Y	@!	@J	@.	@b	@$	~	`0;	@h			1
+`*B	@H	@2~CastIconFrameLevelOffset	`2L	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2~CastIconBorderStyle	`2J	@!	@J	@.	`(z	@(	~	`$8				1
+		@2~CastIconBorderThickness	`2K	@!	@J	@.	`(z	@$	~	`,0				
 ]=],
     [=[
-`*6	@5	@2~CastTargetNameAlign	`5E	@!	@J	@.	`(v	@(	~	`0#				1
+`*B	@4	@2~CastIconPosition	`2M	@!	@J	@.	`(z	@(	~	`)4				1
+		@2~CastIconSize	`2N	@!	@J	@.	`(z	@$	~	`(v	@4			1
+		@2~CastIconSpacing	`2O	@!	@J	@.	`(z	@$	~	`,1				1
+		@2~CastIconZoom	`2P	@!	@J	@.	`(z	@$	~	`)2				1
 ]=],
     [=[
-`*6	@4	@2~CastTargetNameFontSize	`5G	@!	@J	@.	`(v	@$	~	`(n				1
-		@2~CastTargetNamePosition	`5F	@!	@J	@.	`(v	@(	~	`*;				1
-`!P	@H	@2~CastFrameLevelOffset	`2U	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2~CastbarBackend	`2T	@!	@J			@&	~	`0+				
+`*C	@4	@2~CastSpellNameFontSize	`2R	@!	@J	@.	`)#	@$	~	`(v				1
+		@2~CastSpellNameMaxWidth	`2^	@!	@J	@.	`(m	@$	~	`0:	@h			1
+		@2~CastSpellNamePosition	`2Q	@!	@J	@.	`)#	@(	~	`*F				1
+	@C	@2~CastSpellNameTruncate	`2_	@!	@J	@.	`(m	@(	~	`0T				
 ]=],
     [=[
-`!P	@4	@2~CastbarHeight	`2V	@!	@J	@.	@_	@$	~	@y	@P			1
-		@2~CastbarMatchWidth	`2^	@!	@J	@.	@_	@(	~	`,-	@h			1
-		@2~CastbarWidth	`2W	@!	@J	@.	@_	@$	~	`07	@h			1
-`*7	@H	@2~CastIconFrameLevelOffset	`2J	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2~CastIconBorderStyle	`2H	@!	@J	@.	`(p	@(	~	`$9				1
-		@2~CastIconBorderThickness	`2I	@!	@J	@.	`(p	@$	~	`*}				
+`*R	@4	@2~CastTimeFontSize	`2U	@!	@J	@.	`)o	@$	~	`(v				1
+		@2~CastTimePosition	`2T	@!	@J	@.	`)o	@(	~	`*F				1
+	@C	@2~CastTimeFormat	`2S	@!	@J	@.	`)o	@(	~	`._				1
 ]=],
     [=[
-`*7	@4	@2~CastIconPosition	`2K	@!	@J	@.	`(p	@(	~	`).				1
-		@2~CastIconSize	`2L	@!	@J	@.	`(p	@$	~	`(n	@4			1
-		@2~CastIconSpacing	`2M	@!	@J	@.	`(p	@$	~	`,+				1
-		@2~CastIconZoom	`2N	@!	@J	@.	`(p	@$	~	`)-				1
+@f	@H	`*tdebuffLayer	`9{	@!	@#	@)	`)X	@$	@#	`(n	@H			
 ]=],
     [=[
-`*8	@4	@2~CastSpellNameFontSize	`2P	@!	@J	@.	`(v	@$	~	`(n				1
-		@2~CastSpellNameMaxWidth	`2Y	@!	@J	@.	@|	@$	~	`06	@h			1
-		@2~CastSpellNamePosition	`2O	@!	@J	@.	`(v	@(	~	`*;				1
-	@C	@2~CastSpellNameTruncate	`2Z	@!	@J	@.	@|	@(	~	`0R				
+@f	@5	`)}debuffGrowthX	`9x	@!	@#	@)	`)X	@(	@#	`*/				
+		`)}debuffPerRow	`9}	@!	@#	@)	`)X	@$	@#	`*E				
+		`)}debuffSortMethod	`9+	@!	@#	@)	`1G	@(	@#	`*&				
+		`)}debuffSortReverse	`9*	@!	@#	@)	`1G	@(	@#	`*D				
 ]=],
     [=[
-`*H	@4	@2~CastTimeFontSize	`2S	@!	@J	@.	`)h	@$	~	`(n				1
-		@2~CastTimePosition	`2R	@!	@J	@.	`)h	@(	~	`*;				1
-	@C	@2~CastTimeFormat	`2Q	@!	@J	@.	`)h	@(	~	`.W				1
+@f	@5	`)}maxDebuffs	`9|	@!	@#	@)	`)X	@$	@#	Max				
+	@7	`7YhidePermanent	`9l	@!	@#	@)	`)!	@&	@#	`*U				
 ]=],
     [=[
-@g	@H	`*kdebuffLayer	`:5	@!	@#	@)	`)R	@$	@#	`(e	@H			
+@f	@7	`)}showDebuffs	`:$	@!	@#	@)	`)X	@&	@#	`,U				
+	@4	`*tdebuffAnchor	`9v	@!	@#	@)	`)X	@(	@#	@V				
 ]=],
     [=[
-@g	@5	`)tdebuffGrowthX	`:2	@!	@#	@)	`)R	@(	@#	`*$				
-		`)tdebuffPerRow	`:7	@!	@#	@)	`)R	@$	@#	`*:				
-		`)tdebuffSortMethod	`9?	@!	@#	@)	`1E	@(	@#	`)w				
-		`)tdebuffSortReverse	`9>	@!	@#	@)	`1E	@(	@#	`*9				
+@f	@4	`*tdebuffGroupIconSize	`9z	@!	@#	@)	`)X	@$	@#	`(v	@4			
+		`*tdebuffIconHeightPercent	`9y	@!	@#	@)	`)X	@$	@#	`+0				
 ]=],
     [=[
-@g	@5	`)tmaxDebuffs	`:6	@!	@#	@)	`)R	@$	@#	Max				
-	@7	`7qhidePermanent	`:$	@!	@#	@)	`(u	@&	@#	`*K				
+@f	@4	`*tdebuffSpacing	`:#	@!	@#	@)	`)X	@$	@#	Gap				
 ]=],
     [=[
-@g	@7	`)tshowDebuffs	`::	@!	@#	@)	`)R	@&	@#	`,O				
-	@4	`*kdebuffAnchor	`:0	@!	@#	@)	`)R	@(	@#	@V				
+`!)	@5	~.rightClickFocusInCombat	`,dright_click_focus_in_combat	@!	`*:			@&	~	Right-click focus in combat				f
 ]=],
     [=[
-@g	@4	`*kdebuffGroupIconSize	`:4	@!	@#	@)	`)R	@$	@#	`(n	@4			
-		`*kdebuffIconHeightPercent	`:3	@!	@#	@)	`)R	@$	@#	`+*				
+`$3	@5	`3e	`-iportrait-icon	@!	@#	@)	`)H	@&	@#	`6c				1
+		`3f	`-iportrait-max-icons	@!	@#	@)	`)H	@$	@#	`3=				1
+	@7	`7)	`-iauto-blacklist-debuffs	@!	@#	@)	`)H	@&	@#	`6+				1
+		`3c	`-ienabled	@!	@#	@)	`)H	@&	@#	`*o				1
 ]=],
     [=[
-@g	@4	`*kdebuffSpacing	`:9	@!	@#	@)	`)R	@$	@#	Gap				
+`$3	@4	`3g	`-iportrait-position-when-disabled	@!	@#	@)	`)H	@&	@#	`3^				1
+	@C	`3d	`-iportrait-cooldown-text	@!	@#	@)	`)H	@&	@#	`3Q				1
 ]=],
     [=[
-`!*	@5	~.rightClickFocusInCombat	`,Zright_click_focus_in_combat	@!	`*(			@&	~	Right-click focus in combat				1
+`!6	@5	~.powerBarBorderThickness	`*>powerbarborderthickness	@!	`)1			@$	~	`,0				
 ]=],
     [=[
-`$4	@5	`3n	`-eportrait-icon	@!	@#	@)	`)B	@&	@#	`6{				1
-		`3o	`-eportrait-max-icons	@!	@#	@)	`)B	@$	@#	`3>				1
-	@7	`7=	`-eauto-blacklist-debuffs	@!	@#	@)	`)B	@&	@#	`6I				1
-		`3l	`-eenabled	@!	@#	@)	`)B	@&	@#	`*f				1
+`!6	@7	~.powerBarBorderEnabled	`*>powerbarborderenabled	@!	`)1			@&	~	`6X				
 ]=],
     [=[
-`$4	@4	`3p	`-eportrait-position-when-disabled	@!	@#	@)	`)B	@&	@#	`3f				1
-	@C	`3m	`-eportrait-cooldown-text	@!	@#	@)	`)B	@&	@#	`3U				1
+`!.	@:	~.healthColorMode	`,dhealth_color_mode	@!	`*:			@(	~	Health Color Scheme				1
 ]=],
     [=[
-`!3	@5	`.H	`5H	@!	@N			@&	~	`!3				sOFF
-		`.H	`5J	@!	@N	@.	@_	@S	~	`).				sOFF
+`!.	@H	~.hpTextLayer	`5Ahptextlayer	@!	@C	@.	`(m	@$	~	HP layer	@H			1
+	@5	~.healthEdgeStyle	`,dhealth_edge_style	@!	`*:			@(	~	Fill edge				1
+		~.healthGainStyle	`,dhealth_gain_style	@!	`*:			@(	~	Heal				1
+		~.healthLossStyle	`,dhealth_loss_style	@!	`*:			@(	~	`6G				1
 ]=],
     [=[
-`!.	@4	`;U	`;$	@!	@C	@.	`)_	@$	~	`(n				1
+`!.	@4	~.hpTextCenterFontSize	`2dsize	@!	@C	@.	hp	@$	~	`0G				
 ]=],
     [=[
-`!8	@5	~.powerBarBorderThickness	`*ypowerbarborderthickness	@!	`(}			@$	~	`*}				
+`!.	@C	~.hpTextCenterAbsorbIcon	`2dabsorb	@!	@C	@.	hp	@R	~	Absorb				
+		~.hpTextCenterHidePercentSymbol	`2dhide_percent	@!	@C	@.	hp	@&	~	`.a				
+		~.hpTextMouseover	`:Fmouseover	@!	@C	@.	hp	@&	~	`3C				f
+		~.hpTextMouseoverFadeIn	`:Ifadein	@!	@C	@.	hp	@$	~	`00				n0
+		~.hpTextMouseoverFadeOut	`:Ifadeout	@!	@C	@.	hp	@$	~	`01				n0
+		~.hpTextReverse	`:Freverse	@!	@C	@.	hp	@&	~	`3K				f
 ]=],
     [=[
-`!8	@7	~.powerBarBorderEnabled	`*ypowerbarborderenabled	@!	`(}			@&	~	`6s				
+`!*	@H	~.nameTextLayer	`5Anametextlayer	@!	@C	@.	`(m	@$	~	`6N	@H			1
 ]=],
     [=[
-`!9	@:	~.healthColorMode	`,Zhealth_color_mode	@!	`*(			@(	~	Health Color Scheme				1
+`!*	@4	~.nameTextAnchor	`:Kanchor	@!	@C	@.	`*#	@(	~	@V				
+	@C	~.nameTextMouseover	`:Kmouseover	@!	@C	@.	`*#	@&	~	`3C				f
 ]=],
     [=[
-`!9	@H	~.hpTextLayer	`5Ohptextlayer	@!	@C	@.	@|	@$	~	HP layer	@H			1
-	@5	~.healthEdgeStyle	`,Zhealth_edge_style	@!	`*(			@(	~	Fill edge				1
-		~.healthGainStyle	`,Zhealth_gain_style	@!	`*(			@(	~	Heal				1
-		~.healthLossStyle	`,Zhealth_loss_style	@!	`*(			@(	~	`6g				1
-		~.hpFullValueShort	`$juf_~.unit.text.hp.full_value_short	@!	@C	@.	hp	@&	~	`0F				1
-	@4	~.hpTextCenterFontSize	`2asize	@!	@C	@.	hp	@$	~	`0D				
+`!*	@C	~.textCenter	`2dmode	@!	@C	@.	hp	@(	~	HP value				
 ]=],
     [=[
-`!9	@C	~.hpTextCenterAbsorbIcon	`2aabsorb	@!	@C	@.	hp	@S	~	Absorb				
-		~.hpTextCenterHidePercentSymbol	`2ahide_percent	@!	@C	@.	hp	@&	~	`.X				
+`!C	@:	~.portraitBgAlpha	`(wportraitbgalpha	@!	@U	@.	`(m	@$	~	`!R				1
+		~.portraitBgColorMode	`(wportraitbgcolormode	@!	@U	@.	`(m	@(	~	`0+				1
+	@H	~.portraitDragonLayer	`(wportraitdragonlayer	@!	@U	`)q	`,F	@(	~	Dragon draw order	@H			1
+	@5	~.portraitBlizzardCorner	`(wportraitblizzardcorner	@!	@U	`)q	`)a	@&	~	Gold corner connector				1
+		~.portraitBlizzardDirection	`(wportraitblizzarddirection	@!	@U	`)q	`)a	@R	~	Blizzard portrait ring frame direction mirror corner top bottom left right automatic				sAUTO
+		~.portraitBlizzardElite	`(wportraitblizzardelite	@!	@U	`)q	`)a	@&	~	Elite and rare dragon				f
+		~.portraitBorderArt	`(wportraitborderart	@!	@U	@.	`)a	@(	~	`6/				sFLAT
+		~.portraitBorderDirection	`(wportraitborderdirection	@!	@U	@.	`)a	@(	~	`60				sUP
+		~.portraitBorderStyle	`(wportraitborderstyle	@!	@U	@.	`)a	@(	~	Border				sNONE
+		~.portraitBorderThickness	`(wportraitborderthickness	@!	@U	@.	`)a	@$	~	`,0				n2
+		~.portraitClassStyle	`(wportraitclassstyle	@!	@U	@.	`(m	@(	~	`64				sBLIZZARD
+		~.portraitClickable	`(wportraitclickable	@!	@U	`)q	@b	@&	~	`65				f
+		~.portraitDetachedTo	`(wportraitdetachedto	@!	@U	@.	`)6	@(	~	`6*				sLEFT
+		~.portraitDragonArtwork	`(wportraitdragonartwork	@!	@U	`)q	`,F	@&	~	Always show dragon artwork				f
+		~.portraitDragonFlip	`(wportraitdragonflip	@!	@U	`)q	`,F	@&	~	Flip dragon left to right				f
+		~.portraitDragonInInstances	`(wportraitdragonininstances	@!	@U	`)q	`,F	@&	~	Keep enemy dragons in instances				t
+		~.portraitDragonLevel	`(wportraitdragonlevel	@!	@U	`)q	`,F	@$	~	Dragon level above portrait				n1
+		~.portraitDragonX	`(wportraitdragonx	@!	@U	`)q	`,F	@$	~	Dragon horizontal shift				n0
+		~.portraitDragonY	`(wportraitdragony	@!	@U	`)q	`,F	@$	~	Dragon vertical shift				n0
+		~.portraitEdgeSoftness	`(wportraitedgesoftness	@!	@U	`)q	`)a	@$	~	`6V				n0
+		~.portraitFillBorder	`(wportraitfillborder	@!	@U	@.	`)a	@&	~	`6D				f
+		~.portraitFlip	`(wportraitflip	@!	@U	`)q	`(m	@&	~	Flip portrait left to right				f
+		~.portraitInnerShadow	`(wportraitinnershadow	@!	@U	`)q	`(m	@$	~	Inset shadow strength				n0
 ]=],
     [=[
-`!.	@H	~.nameTextLayer	`5Onametextlayer	@!	@C	@.	@|	@$	~	`6o	@H			1
+`!C	@5	~.portraitModelRotation	`(wportraitmodelrotation	@!	@U	@.	`)f	@$	~	`5y				1
 ]=],
     [=[
-`!.	@4	~.nameTextAnchor	`$juf_~.unit.text.name.anchor	@!	@C	@.	`)_	@(	~	@V				
+`!C	@5	~.portraitPanX	`(wportraitpanx	@!	@U	@.	`)f	@$	~	`6s				n0
+		~.portraitPanY	`(wportraitpany	@!	@U	@.	`)f	@$	~	`6t				n0
 ]=],
     [=[
-`!.	@C	~.textCenter	`2amode	@!	@C	@.	hp	@(	~	HP value				
+`!C	@5	~.portraitRender	`(wportraitrender	@!	@U	@.	@b	@(	~	Render				s2D
+		~.portraitShape	`(wportraitshape	@!	@U	@.	`)a	@(	~	Shape				sSQUARE
+	@7	~.portraitBgEnabled	`(wportraitbgenabled	@!	@U	@.	`(m	@&	~	`6U				f
+	@4	~.portraitDetachedPoint	`(wportraitdetachedpoint	@!	@U	@.	`)6	@(	~	`6T				sRIGHT
+		~.portraitDragonScale	`(wportraitdragonscale	@!	@U	`)q	`,F	@$	~	Dragon size				n100
+		~.portraitHeight	`(wportraitheight	@!	@U	@.	`)f	@$	~	`6H	@O			1
 ]=],
     [=[
-`!3	@:	~.portraitBgAlpha	`*_portraitbgalpha	@!	@N	@.	@|	@$	~	`!S				1
-		~.portraitBgColorMode	`*_portraitbgcolormode	@!	@N	@.	@|	@(	~	`0&				1
-	@H	~.portraitDragonLayer	`*_portraitdragonlayer	@!	@N	`)(	`)|	@(	~	Dragon draw order	@H			1
-	@5	~.portraitBlizzardCorner	`*_portraitblizzardcorner	@!	@N	`)(	`))	@&	~	Gold corner connector				1
-		~.portraitBlizzardDirection	`*_portraitblizzarddirection	@!	@N	`)(	`))	@S	~	Blizzard portrait ring frame direction mirror corner top bottom left right automatic				1
+`!C	@4	~.portraitSizeOverride	`(wportraitsizeoverride	@!	@U	@.	`)f	@$	~	`6g				n0
+		~.portraitWidth	`(wportraitwidth	@!	@U	@.	`)f	@$	~	`6r	@h			1
+		~.portraitZoom	`(wportraitzoom	@!	@U	@.	`)f	@$	~	`6W				n100
 ]=],
     [=[
-`!3	@5	~.portraitFlip	`*_portraitflip	@!	@N	`)(	@|	@&	~	Flip portrait left to right				1
-		~.portraitInnerShadow	`*_portraitinnershadow	@!	@N	`)(	@|	@$	~	Inset shadow strength				1
+`!-	@H	`;2	`5Apowertextlayer	@!	@C	@.	`(m	@$	~	Power text layer	@H			1
+	@5	~.embedPowerBarIntoHealth	`*>embedpowerbarintohealth	@!	`)1			@&	~	`6B				t
 ]=],
     [=[
-`!3	@5	~.portraitModelRotation	`*_portraitmodelrotation	@!	@N	@.	`)?	@$	~	`6<				1
+`!-	@5	~.powerChunkedFill	`*>powerchunkedfill	@!	`)1			@&	~	`63				f
+		~.powerFullValueShort	`:Ofull_value_short	@!	@C	@.	@g	@&	~	`.k				1
+		`;/	`*>powersmoothfill	@!	`)1			@&	~	`,S				f
+	@7	~.powerHideMissingResource	`*>powerhidemissingresource	@!	`)1			@&	~	Hide when resource is missing				1
+		`5w	`*>enable_now	@!	`)1			@;	~	Show Power				
 ]=],
     [=[
-`!3	@4	~.portraitHeight	`*_portraitheight	@!	@N	@.	`)?	@$	~	`6h	@P			1
+`!-	@4	~.powerBarHeight	`*>powerbarheight	@!	`)1			@$	~	Power bar height	@O			1
+		~.powerTextCenterFontSize	`5Csize	@!	@C	@.	@g	@$	~	`0G				
 ]=],
     [=[
-`!3	@4	~.portraitWidth	`*_portraitwidth	@!	@N	@.	`)?	@$	~	`7.	@h			1
+`!-	@C	`;0	`5Cmode	@!	@C	@.	@g	@(	~	`6Z				
+		`;1	`5Chide_percent	@!	@C	@.	@g	@&	~	`.a				
+		~.powerTextMouseover	`:Omouseover	@!	@C	@.	@g	@&	~	`3C				f
+		~.powerTextMouseoverFadeIn	`:Pfadein	@!	@C	@.	@g	@$	~	`00				n0
+		~.powerTextMouseoverFadeOut	`:Pfadeout	@!	@C	@.	@g	@$	~	`01				n0
 ]=],
     [=[
-`!+	@H	`;}	`5Opowertextlayer	@!	@C	@.	@|	@$	~	Power text layer	@H			1
+@w	@:	~.levelIndicatorDifficultyColor	`:<difficulty_color	@!	@W	@.	`!/	@&	~	Level Difficulty Colors				1
 ]=],
     [=[
-`!+	@5	~.powerFullValueShort	`$juf_~.unit.text.power.full_value_short	@!	@C	@.	@d	@&	~	`0F				1
+@w	@5	`5p	`:Creset	@!	@W	@.	`!/	@;	~	Reset selected status indicator				
 ]=],
     [=[
-`!+	@7	~.powerHideMissingResource	`*ypowerhidemissingresource	@!	`(}			@&	~	Hide when resource is missing				1
-		`2i	`*yenable_now	@!	`(}			@;	~	Show Power				
+@w	@5	~.levelIndicatorForeverBadge	`:<forever_badge	@!	@W	@x	level	@&	~	Round Level Badge				1
+		~.raidGroupNameStyle	`:8raid_group.style	@!	@W	@.	`!/	@(	~	Raid group style				sPAREN
 ]=],
     [=[
-`!+	@4	~.powerBarHeight	`*ypowerbarheight	@!	`(}			@$	~	Power bar height	@P			1
-		~.powerTextCenterFontSize	`5Tsize	@!	@C	@.	@d	@$	~	`0D				
+@w	@7	~.showClassTextIndicator	`)B	@!	@W	@x	classText	@&	~	`)=				
 ]=],
     [=[
-`!+	@C	`;{	`5Tmode	@!	@C	@.	@d	@(	~	`6u				
-		`;|	`5Thide_percent	@!	@C	@.	@d	@&	~	`.X				
+@w	@7	~.showLevelIndicator	`)B	@!	@W	@x	level	@&	~	`)=				
 ]=],
     [=[
-@w	@:	~.levelIndicatorDifficultyColor	`:mdifficulty_color	@!	@W	@.	`!/	@&	~	Level Difficulty Colors				1
+@w	@7	~.showRaceIndicator	`)B	@!	@W	@x	raceText	@&	~	`)=				
 ]=],
     [=[
-@w	@5	`6-	`:treset	@!	@W	@.	`!/	@;	~	Reset selected status indicator				
+@w	@7	~.showRaidMarker	`)B	@!	@W	@x	`:j	@&	~	`)=				
 ]=],
     [=[
-@w	@5	~.levelIndicatorForeverBadge	`:mforever_badge	@!	@W	@x	level	@&	~	Round Level Badge				1
+@w	@7	~.statusAFKTextEnabled	`)B	@!	@W	@x	`:k	@&	~	`)=				
+		~.statusAFKTimerEnabled	`)B	@!	@W	@x	`:l	@&	~	`)=				
+		~.statusDNDTextEnabled	`)B	@!	@W	@x	`:o	@&	~	`)=				
+		~.statusDeadTextEnabled	`)B	@!	@W	@x	`:s	@&	~	`)=				
+		~.statusGhostTextEnabled	`)B	@!	@W	@x	`:p	@&	~	`)=				
 ]=],
     [=[
-@w	@7	~.showClassTextIndicator	`);	@!	@W	@x	classText	@&	~	`)7				
+@w	@4	~.classTextIndicatorSize	`)C	@!	@W	@x	classText	@$	~	`)>				
 ]=],
     [=[
-@w	@7	~.showLevelIndicator	`);	@!	@W	@x	level	@&	~	`)7				
+@w	@4	~.levelIndicatorSize	`)C	@!	@W	@x	level	@$	~	`)>	@4			
 ]=],
     [=[
-@w	@7	~.showRaceIndicator	`);	@!	@W	@x	raceText	@&	~	`)7				
+@w	@4	~.raceIndicatorSize	`)C	@!	@W	@x	raceText	@$	~	`)>	@4			
 ]=],
     [=[
-@w	@7	~.showRaidMarker	`);	@!	@W	@x	`;<	@&	~	`)7				
+@w	@4	~.raidMarkerSize	`)C	@!	@W	@x	`:j	@$	~	`)>	@4			
+		~.statusAFKTextSize	`)C	@!	@W	@x	`:k	@$	~	`)>				
+		~.statusAFKTimerSize	`)C	@!	@W	@x	`:l	@$	~	`)>				
+		~.statusDNDTextSize	`)C	@!	@W	@x	`:o	@$	~	`)>				
+		~.statusGhostTextSize	`)C	@!	@W	@x	`:p	@$	~	`)>				
+		~.statusTextSize	`)C	@!	@W	@x	`:s	@$	~	`)>				
 ]=],
     [=[
-@w	@7	~.statusAFKTextEnabled	`);	@!	@W	@x	`;=	@&	~	`)7				
-		~.statusAFKTimerEnabled	`);	@!	@W	@x	`;>	@&	~	`)7				
-		~.statusDNDTextEnabled	`);	@!	@W	@x	`;B	@&	~	`)7				
-		~.statusDeadTextEnabled	`);	@!	@W	@x	`;F	@&	~	`)7				
-		~.statusGhostTextEnabled	`);	@!	@W	@x	`;C	@&	~	`)7				
+`!P	`,}	~.texLayerAlpha	`5D	@!	@P	@Q	`*O	@$	~	@k				
+		~.texLayerAnchor	`5E	@!	@P	@Q	`*O	@(	~	@V				
 ]=],
     [=[
-@w	@4	~.classTextIndicatorSize	`)<	@!	@W	@x	classText	@$	~	`)8				
+`!P	`,}	~.texLayerBlendMode	`5H	@!	@P	@Q	`*4	@&	~	`2s				
+		~.texLayerColorMode	`5I	@!	@P	@Q	`*O	@(	~	`2|				
+		~.texLayerColorTreatment	`5J	@!	@P	@Q	`*O	@(	~	`3S				
+		~.texLayerCropMode	`5L	@!	@P	@Q	`*4	@(	~	`3V				
+		~.texLayerCustomTexturePath	`5O	@!	@P	@Q	`*O	`)n	~	`3&				
+		~.texLayerEdgeSoftness	`5P	@!	@P	@Q	`*4	@$	~	`3-				
+		~.texLayerEnabled	`5Q	@!	@P	@Q	`*O	@&	~	`3.				
+		~.texLayerFollowFrameAlpha	`5R	@!	@P	@Q	`*4	@&	~	`32				
+		~.texLayerGradientDirDown	`5S	@!	@P	@Q	`*4	@;	~	`!3				
+		~.texLayerGradientDirLeft	`5T	@!	@P	@Q	`*4	@;	~	`!4				
+		~.texLayerGradientDirRight	`5U	@!	@P	@Q	`*4	@;	~	`!5				
+		~.texLayerGradientDirUp	`5V	@!	@P	@Q	`*4	@;	~	Up				
+		~.texLayerGradientEnabled	`5W	@!	@P	@Q	`*4	@&	~	`34				
+		~.texLayerHealthAboveMode	`5X	@!	@P	@Q	`,,	@(	~	`2{				
+		~.texLayerHealthCondition	`5Y	@!	@P	@Q	`,,	@(	~	`3P				
+		~.texLayerHealthLowAlpha	`5Z	@!	@P	@Q	`,,	@$	~	`3E				
+		~.texLayerHealthLowAlphaEnabled	`5^	@!	@P	@Q	`,,	@&	~	`2w				
+		~.texLayerHealthThreshold	`5_	@!	@P	@Q	`,,	@$	~	`36				
+		~.texLayerHeight	`5a	@!	@P	@Q	`*O	@$	~	`37	@O			
+		~.texLayerLevel	`5b	@!	@P	@Q	`*4	@$	~	`(n				
+		~.texLayerMirrorH	`5c	@!	@P	@Q	`*4	@&	~	`3>				
+		~.texLayerMirrorV	`5d	@!	@P	@Q	`*4	@&	~	`3?				
+		~.texLayerRoundedClip	`5e	@!	@P	@Q	`*4	@&	~	`2y				
 ]=],
     [=[
-@w	@4	~.levelIndicatorSize	`)<	@!	@W	@x	level	@$	~	`)8	@4			
+`!P	`,}	~.texLayerTexture	`5f	@!	@P	@Q	`*O	@(	~	`3U				
+		~.texLayerVisibility	`5K	@!	@P	@Q	`,,	@(	~	`2}				
+		~.texLayerWidth	`5g	@!	@P	@Q	`*O	@$	~	`!1	@h			
+	`-!	~.texLayer2Alpha	`5D	@!	@P	@Q	`*P	@$	~	@k				
+		~.texLayer2Anchor	`5E	@!	@P	@Q	`*P	@(	~	@V				
 ]=],
     [=[
-@w	@4	~.raceIndicatorSize	`)<	@!	@W	@x	raceText	@$	~	`)8	@4			
+`!P	`-!	~.texLayer2BlendMode	`5H	@!	@P	@Q	`*5	@&	~	`2s				
+		~.texLayer2ColorMode	`5I	@!	@P	@Q	`*P	@(	~	`2|				
+		~.texLayer2ColorTreatment	`5J	@!	@P	@Q	`*P	@(	~	`3S				
+		~.texLayer2CropMode	`5L	@!	@P	@Q	`*5	@(	~	`3V				
+		~.texLayer2CustomTexturePath	`5O	@!	@P	@Q	`*P	`)n	~	`3&				
+		~.texLayer2EdgeSoftness	`5P	@!	@P	@Q	`*5	@$	~	`3-				
+		~.texLayer2Enabled	`5Q	@!	@P	@Q	`*P	@&	~	`3.				
+		~.texLayer2FollowFrameAlpha	`5R	@!	@P	@Q	`*5	@&	~	`32				
+		~.texLayer2GradientDirDown	`5S	@!	@P	@Q	`*5	@;	~	`!3				
+		~.texLayer2GradientDirLeft	`5T	@!	@P	@Q	`*5	@;	~	`!4				
+		~.texLayer2GradientDirRight	`5U	@!	@P	@Q	`*5	@;	~	`!5				
+		~.texLayer2GradientDirUp	`5V	@!	@P	@Q	`*5	@;	~	Up				
+		~.texLayer2GradientEnabled	`5W	@!	@P	@Q	`*5	@&	~	`34				
+		~.texLayer2HealthAboveMode	`5X	@!	@P	@Q	`,-	@(	~	`2{				
+		~.texLayer2HealthCondition	`5Y	@!	@P	@Q	`,-	@(	~	`3P				
+		~.texLayer2HealthLowAlpha	`5Z	@!	@P	@Q	`,-	@$	~	`3E				
+		~.texLayer2HealthLowAlphaEnabled	`5^	@!	@P	@Q	`,-	@&	~	`2w				
+		~.texLayer2HealthThreshold	`5_	@!	@P	@Q	`,-	@$	~	`36				
+		~.texLayer2Height	`5a	@!	@P	@Q	`*P	@$	~	`37	@O			
+		~.texLayer2Level	`5b	@!	@P	@Q	`*5	@$	~	`(n				
+		~.texLayer2MirrorH	`5c	@!	@P	@Q	`*5	@&	~	`3>				
+		~.texLayer2MirrorV	`5d	@!	@P	@Q	`*5	@&	~	`3?				
+		~.texLayer2RoundedClip	`5e	@!	@P	@Q	`*5	@&	~	`2y				
 ]=],
     [=[
-@w	@4	~.raidMarkerSize	`)<	@!	@W	@x	`;<	@$	~	`)8	@4			
-		~.statusAFKTextSize	`)<	@!	@W	@x	`;=	@$	~	`)8				
-		~.statusAFKTimerSize	`)<	@!	@W	@x	`;>	@$	~	`)8				
-		~.statusDNDTextSize	`)<	@!	@W	@x	`;B	@$	~	`)8				
-		~.statusGhostTextSize	`)<	@!	@W	@x	`;C	@$	~	`)8				
-		~.statusTextSize	`)<	@!	@W	@x	`;F	@$	~	`)8				
+`!P	`-!	~.texLayer2Texture	`5f	@!	@P	@Q	`*P	@(	~	`3U				
+		~.texLayer2Visibility	`5K	@!	@P	@Q	`,-	@(	~	`2}				
+		~.texLayer2Width	`5g	@!	@P	@Q	`*P	@$	~	`!1	@h			
+	`-#	~.texLayer3Alpha	`5D	@!	@P	@Q	`*Q	@$	~	@k				
+		~.texLayer3Anchor	`5E	@!	@P	@Q	`*Q	@(	~	@V				
 ]=],
     [=[
-`!Q	`,y	~.texLayerAlpha	`5U	@!	@Q	@R	`*E	@$	~	@k				
-		~.texLayerAnchor	`5V	@!	@Q	@R	`*E	@(	~	@V				
+`!P	`-#	~.texLayer3BlendMode	`5H	@!	@P	@Q	`*6	@&	~	`2s				
+		~.texLayer3ColorMode	`5I	@!	@P	@Q	`*Q	@(	~	`2|				
+		~.texLayer3ColorTreatment	`5J	@!	@P	@Q	`*Q	@(	~	`3S				
+		~.texLayer3CropMode	`5L	@!	@P	@Q	`*6	@(	~	`3V				
+		~.texLayer3CustomTexturePath	`5O	@!	@P	@Q	`*Q	`)n	~	`3&				
+		~.texLayer3EdgeSoftness	`5P	@!	@P	@Q	`*6	@$	~	`3-				
+		~.texLayer3Enabled	`5Q	@!	@P	@Q	`*Q	@&	~	`3.				
+		~.texLayer3FollowFrameAlpha	`5R	@!	@P	@Q	`*6	@&	~	`32				
+		~.texLayer3GradientDirDown	`5S	@!	@P	@Q	`*6	@;	~	`!3				
+		~.texLayer3GradientDirLeft	`5T	@!	@P	@Q	`*6	@;	~	`!4				
+		~.texLayer3GradientDirRight	`5U	@!	@P	@Q	`*6	@;	~	`!5				
+		~.texLayer3GradientDirUp	`5V	@!	@P	@Q	`*6	@;	~	Up				
+		~.texLayer3GradientEnabled	`5W	@!	@P	@Q	`*6	@&	~	`34				
+		~.texLayer3HealthAboveMode	`5X	@!	@P	@Q	`,.	@(	~	`2{				
+		~.texLayer3HealthCondition	`5Y	@!	@P	@Q	`,.	@(	~	`3P				
+		~.texLayer3HealthLowAlpha	`5Z	@!	@P	@Q	`,.	@$	~	`3E				
+		~.texLayer3HealthLowAlphaEnabled	`5^	@!	@P	@Q	`,.	@&	~	`2w				
+		~.texLayer3HealthThreshold	`5_	@!	@P	@Q	`,.	@$	~	`36				
+		~.texLayer3Height	`5a	@!	@P	@Q	`*Q	@$	~	`37	@O			
+		~.texLayer3Level	`5b	@!	@P	@Q	`*6	@$	~	`(n				
+		~.texLayer3MirrorH	`5c	@!	@P	@Q	`*6	@&	~	`3>				
+		~.texLayer3MirrorV	`5d	@!	@P	@Q	`*6	@&	~	`3?				
+		~.texLayer3RoundedClip	`5e	@!	@P	@Q	`*6	@&	~	`2y				
 ]=],
     [=[
-`!Q	`,y	~.texLayerBlendMode	`5Y	@!	@Q	@R	`*,	@&	~	`2l				
-		~.texLayerColorMode	`5Z	@!	@Q	@R	`*E	@(	~	`2|				
-		~.texLayerColorTreatment	`5^	@!	@Q	@R	`*E	@(	~	`3Y				
-		~.texLayerCropMode	`5a	@!	@Q	@R	`*,	@(	~	`3a				
-		~.texLayerCustomTexturePath	`5d	@!	@Q	@R	`*E	`)g	~	`3&				
-		~.texLayerEdgeSoftness	`5e	@!	@Q	@R	`*,	@$	~	`3-				
-		~.texLayerEnabled	`5f	@!	@Q	@R	`*E	@&	~	`3/				
-		~.texLayerFollowFrameAlpha	`5g	@!	@Q	@R	`*,	@&	~	`35				
-		~.texLayerGradientDirDown	`5h	@!	@Q	@R	`*,	@;	~	`!4				
-		~.texLayerGradientDirLeft	`5i	@!	@Q	@R	`*,	@;	~	`!6				
-		~.texLayerGradientDirRight	`5j	@!	@Q	@R	`*,	@;	~	`!7				
-		~.texLayerGradientDirUp	`5k	@!	@Q	@R	`*,	@;	~	Up				
-		~.texLayerGradientEnabled	`5l	@!	@Q	@R	`*,	@&	~	`37				
-		~.texLayerHealthAboveMode	`5m	@!	@Q	@R	`,$	@(	~	`2{				
-		~.texLayerHealthCondition	`5n	@!	@Q	@R	`,$	@(	~	`3T				
-		~.texLayerHealthLowAlpha	`5o	@!	@Q	@R	`,$	@$	~	`3E				
-		~.texLayerHealthLowAlphaEnabled	`5p	@!	@Q	@R	`,$	@&	~	`2t				
-		~.texLayerHealthThreshold	`5q	@!	@Q	@R	`,$	@$	~	`39				
-		~.texLayerHeight	`5r	@!	@Q	@R	`*E	@$	~	`3:	@P			
-		~.texLayerLevel	`5s	@!	@Q	@R	`*,	@$	~	`(e				
-		~.texLayerMirrorH	`5t	@!	@Q	@R	`*,	@&	~	`3?				
-		~.texLayerMirrorV	`5u	@!	@Q	@R	`*,	@&	~	`3A				
-		~.texLayerRoundedClip	`5v	@!	@Q	@R	`*,	@&	~	`2y				
+`!P	`-#	~.texLayer3Texture	`5f	@!	@P	@Q	`*Q	@(	~	`3U				
+		~.texLayer3Visibility	`5K	@!	@P	@Q	`,.	@(	~	`2}				
+		~.texLayer3Width	`5g	@!	@P	@Q	`*Q	@$	~	`!1	@h			
+`!)	@:	~.oocFadeAlpha	`:Sooc_fade_alpha	@!	`)7	`)p	ooc	@$	~	`6O				n0.5
 ]=],
     [=[
-`!Q	`,y	~.texLayerTexture	`5w	@!	@Q	@R	`*E	@(	~	`3_				
-		~.texLayerVisibility	`5_	@!	@Q	@R	`,$	@(	~	`2}				
-		~.texLayerWidth	`5x	@!	@Q	@R	`*E	@$	~	`!1	@h			
-	`,z	~.texLayer2Alpha	`5U	@!	@Q	@R	`*F	@$	~	@k				
-		~.texLayer2Anchor	`5V	@!	@Q	@R	`*F	@(	~	@V				
+`!)	@5	~.verticalFillBars	`,dfill_direction	@!	`*:			@(	~	`,O				
 ]=],
     [=[
-`!Q	`,z	~.texLayer2BlendMode	`5Y	@!	@Q	@R	`*-	@&	~	`2l				
-		~.texLayer2ColorMode	`5Z	@!	@Q	@R	`*F	@(	~	`2|				
-		~.texLayer2ColorTreatment	`5^	@!	@Q	@R	`*F	@(	~	`3Y				
-		~.texLayer2CropMode	`5a	@!	@Q	@R	`*-	@(	~	`3a				
-		~.texLayer2CustomTexturePath	`5d	@!	@Q	@R	`*F	`)g	~	`3&				
-		~.texLayer2EdgeSoftness	`5e	@!	@Q	@R	`*-	@$	~	`3-				
-		~.texLayer2Enabled	`5f	@!	@Q	@R	`*F	@&	~	`3/				
-		~.texLayer2FollowFrameAlpha	`5g	@!	@Q	@R	`*-	@&	~	`35				
-		~.texLayer2GradientDirDown	`5h	@!	@Q	@R	`*-	@;	~	`!4				
-		~.texLayer2GradientDirLeft	`5i	@!	@Q	@R	`*-	@;	~	`!6				
-		~.texLayer2GradientDirRight	`5j	@!	@Q	@R	`*-	@;	~	`!7				
-		~.texLayer2GradientDirUp	`5k	@!	@Q	@R	`*-	@;	~	Up				
-		~.texLayer2GradientEnabled	`5l	@!	@Q	@R	`*-	@&	~	`37				
-		~.texLayer2HealthAboveMode	`5m	@!	@Q	@R	`,&	@(	~	`2{				
-		~.texLayer2HealthCondition	`5n	@!	@Q	@R	`,&	@(	~	`3T				
-		~.texLayer2HealthLowAlpha	`5o	@!	@Q	@R	`,&	@$	~	`3E				
-		~.texLayer2HealthLowAlphaEnabled	`5p	@!	@Q	@R	`,&	@&	~	`2t				
-		~.texLayer2HealthThreshold	`5q	@!	@Q	@R	`,&	@$	~	`39				
-		~.texLayer2Height	`5r	@!	@Q	@R	`*F	@$	~	`3:	@P			
-		~.texLayer2Level	`5s	@!	@Q	@R	`*-	@$	~	`(e				
-		~.texLayer2MirrorH	`5t	@!	@Q	@R	`*-	@&	~	`3?				
-		~.texLayer2MirrorV	`5u	@!	@Q	@R	`*-	@&	~	`3A				
-		~.texLayer2RoundedClip	`5v	@!	@Q	@R	`*-	@&	~	`2y				
+`!)	@7	~.loadCondHideInCombat	`*-loadcondhideincombat	@!	`*,			@&	~	In combat				
+		~.loadCondHideInGroup	`*-loadcondhideingroup	@!	`*,			@&	~	In group				
+		~.loadCondHideInHousing	`*-loadcondhideinhousing	@!	`*,			@&	~	Housing				
+		~.loadCondHideInInstance	`*-loadcondhideininstance	@!	`*,			@&	~	In instance				
+		~.loadCondHideInVehicle	`*-loadcondhideinvehicle	@!	`*,			@&	~	In vehicle				
+		~.loadCondHideMounted	`*-loadcondhidemounted	@!	`*,			@&	~	Mounted				
 ]=],
     [=[
-`!Q	`,z	~.texLayer2Texture	`5w	@!	@Q	@R	`*F	@(	~	`3_				
-		~.texLayer2Visibility	`5_	@!	@Q	@R	`,&	@(	~	`2}				
-		~.texLayer2Width	`5x	@!	@Q	@R	`*F	@$	~	`!1	@h			
-	`,{	~.texLayer3Alpha	`5U	@!	@Q	@R	`*G	@$	~	@k				
-		~.texLayer3Anchor	`5V	@!	@Q	@R	`*G	@(	~	@V				
+`!)	@7	~.loadCondHideOutOfCombat	`*-loadcondhideoutofcombat	@!	`*,			@&	~	Out of combat				
 ]=],
     [=[
-`!Q	`,{	~.texLayer3BlendMode	`5Y	@!	@Q	@R	`*.	@&	~	`2l				
-		~.texLayer3ColorMode	`5Z	@!	@Q	@R	`*G	@(	~	`2|				
-		~.texLayer3ColorTreatment	`5^	@!	@Q	@R	`*G	@(	~	`3Y				
-		~.texLayer3CropMode	`5a	@!	@Q	@R	`*.	@(	~	`3a				
-		~.texLayer3CustomTexturePath	`5d	@!	@Q	@R	`*G	`)g	~	`3&				
-		~.texLayer3EdgeSoftness	`5e	@!	@Q	@R	`*.	@$	~	`3-				
-		~.texLayer3Enabled	`5f	@!	@Q	@R	`*G	@&	~	`3/				
-		~.texLayer3FollowFrameAlpha	`5g	@!	@Q	@R	`*.	@&	~	`35				
-		~.texLayer3GradientDirDown	`5h	@!	@Q	@R	`*.	@;	~	`!4				
-		~.texLayer3GradientDirLeft	`5i	@!	@Q	@R	`*.	@;	~	`!6				
-		~.texLayer3GradientDirRight	`5j	@!	@Q	@R	`*.	@;	~	`!7				
-		~.texLayer3GradientDirUp	`5k	@!	@Q	@R	`*.	@;	~	Up				
-		~.texLayer3GradientEnabled	`5l	@!	@Q	@R	`*.	@&	~	`37				
-		~.texLayer3HealthAboveMode	`5m	@!	@Q	@R	`,(	@(	~	`2{				
-		~.texLayer3HealthCondition	`5n	@!	@Q	@R	`,(	@(	~	`3T				
-		~.texLayer3HealthLowAlpha	`5o	@!	@Q	@R	`,(	@$	~	`3E				
-		~.texLayer3HealthLowAlphaEnabled	`5p	@!	@Q	@R	`,(	@&	~	`2t				
-		~.texLayer3HealthThreshold	`5q	@!	@Q	@R	`,(	@$	~	`39				
-		~.texLayer3Height	`5r	@!	@Q	@R	`*G	@$	~	`3:	@P			
-		~.texLayer3Level	`5s	@!	@Q	@R	`*.	@$	~	`(e				
-		~.texLayer3MirrorH	`5t	@!	@Q	@R	`*.	@&	~	`3?				
-		~.texLayer3MirrorV	`5u	@!	@Q	@R	`*.	@&	~	`3A				
-		~.texLayer3RoundedClip	`5v	@!	@Q	@R	`*.	@&	~	`2y				
+`!)	@7	~.loadCondHideResting	`*-loadcondhideresting	@!	`*,			@&	~	Resting				
+		~.loadCondHideSolo	`*-loadcondhidesolo	@!	`*,			@&	~	Solo				
+		~.loadCondHideStealthed	`*-loadcondhidestealthed	@!	`*,			@&	~	Stealthed				
+		~.loadCondShowWhenInjured	`*-loadcondshowwheninjured	@!	`*,			@&	~	Show only below 100% health				
+		~.oocFadeEnabled	`:Sooc_fade_enabled	@!	`)7	`)p	ooc	@&	~	`6C				f
 ]=],
     [=[
-`!Q	`,{	~.texLayer3Texture	`5w	@!	@Q	@R	`*G	@(	~	`3_				
-		~.texLayer3Visibility	`5_	@!	@Q	@R	`,(	@(	~	`2}				
-		~.texLayer3Width	`5x	@!	@Q	@R	`*G	@$	~	`!1	@h			
+`!)	@4	`5o	`58clear	@!	`$0			@;	@z	Clear				
+		`5o	`58pick	@!	`$0			@;	@z	Pick				
+		`5o	`58value	@!	`$0			`)n	@z	`67				
+		~.anchorToUnitframe	`:&anchor_to	@!	`$0			@(	~	Anchor To				
+		~.point	`:&anchor_point	@!	`$0			@(	~	`6#				
 ]=],
     [=[
-`!*	@5	~.verticalFillBars	`,Zfill_direction	@!	`*(			@(	~	`,J				
+`!P	`,}	`;<	`5F	@!	@P	@Q	`*O	@(	~	`,j				
 ]=],
     [=[
-`!*	@7	~.loadCondHideInCombat	`*!loadcondhideincombat	@!	`)}			@&	~	In combat				
-		~.loadCondHideInGroup	`*!loadcondhideingroup	@!	`)}			@&	~	In group				
-		~.loadCondHideInHousing	`*!loadcondhideinhousing	@!	`)}			@&	~	Housing				
-		~.loadCondHideInInstance	`*!loadcondhideininstance	@!	`)}			@&	~	In instance				
-		~.loadCondHideInVehicle	`*!loadcondhideinvehicle	@!	`)}			@&	~	In vehicle				
-		~.loadCondHideMounted	`*!loadcondhidemounted	@!	`)}			@&	~	Mounted				
+`!P	`,}	`;=	`5M	@!	@P	@Q	`,,	@&	~	`,q				
 ]=],
     [=[
-`!*	@7	~.loadCondHideOutOfCombat	`*!loadcondhideoutofcombat	@!	`)}			@&	~	Out of combat				
+`!P	`-!	`;8	`5F	@!	@P	@Q	`*P	@(	~	`,j				
 ]=],
     [=[
-`!*	@7	~.loadCondHideResting	`*!loadcondhideresting	@!	`)}			@&	~	Resting				
-		~.loadCondHideSolo	`*!loadcondhidesolo	@!	`)}			@&	~	Solo				
-		~.loadCondHideStealthed	`*!loadcondhidestealthed	@!	`)}			@&	~	Stealthed				
-		~.loadCondShowWhenInjured	`*!loadcondshowwheninjured	@!	`)}			@&	~	Show only below 100% health				
+`!P	`-!	`;9	`5M	@!	@P	@Q	`,-	@&	~	`,q				
 ]=],
     [=[
-`!*	@4	`6,	`5Bclear	@!	`$1			@;	@z	Clear				
-		`6,	`5Bpick	@!	`$1			@;	@z	Pick				
-		`6,	`5Bvalue	@!	`$1			`)g	@z	`6P				
-		~.anchorToUnitframe	`:;anchor_to	@!	`$1			@(	~	Anchor To				
-		~.point	`:;anchor_point	@!	`$1			@(	~	`6D				
+`!P	`-#	`;:	`5F	@!	@P	@Q	`*Q	@(	~	`,j				
 ]=],
     [=[
-`!Q	`,y	`<3	`5W	@!	@Q	@R	`*E	@(	~	`,e				
+`!P	`-#	`;;	`5M	@!	@P	@Q	`,.	@&	~	`,q				
 ]=],
     [=[
-`!Q	`,y	`<4	`5b	@!	@Q	@R	`,$	@&	~	`,l				
+`!)	@7	`;!	`*-loadcondhidenotarget	@!	`*,			@&	~	No target				
 ]=],
     [=[
-`!Q	`,z	`</	`5W	@!	@Q	@R	`*F	@(	~	`,e				
+`!)	@7	`;#	`*-loadcondhideoutofcombatnotarget	@!	`*,			@&	~	`6P				
 ]=],
     [=[
-`!Q	`,z	`<0	`5b	@!	@Q	@R	`,&	@&	~	`,l				
+`!*	@7	`;4	`:N	@!	@C	@.	`*#	@&	~	`3M				t
 ]=],
     [=[
-`!Q	`,{	`<1	`5W	@!	@Q	@R	`*G	@(	~	`,e				
+`!-	@H	`5q	`:3	@!	`)1			@$	~	`3+	@H			1
 ]=],
     [=[
-`!Q	`,{	`<2	`5b	@!	@Q	@R	`,(	@&	~	`,l				
+`!-	@5	`5v	`:2	@!	`)1			@&	~	`3)				
 ]=],
     [=[
-`!*	@7	`;S	`*!loadcondhidenotarget	@!	`)}			@&	~	No target				
+`!-	@4	`5r	`:4	@!	`)1			@$	~	`3*	@O			1
+		`5s	`:5	@!	`)1			@$	~	`3,	@h			
 ]=],
     [=[
-`!*	@7	`;T	`*!loadcondhideoutofcombatnotarget	@!	`)}			@&	~	`6p				
+`!-	@C	`;3	`:Q	@!	@C	@.	@g	@(	~	`+,				s-
 ]=],
     [=[
-`!+	@H	`6.	`:a	@!	`(}			@$	~	`3+	@H			1
+`!)	@:	~.rangeFadeAlpha	`2calpha	@!	`2g			@$	~	`6Q				n0.40000000000000002
 ]=],
     [=[
-`!+	@5	`68	`:_	@!	`(}			@&	~	`3)				
+`!)	@5	~.rangeFadeLayerMode	`2clayer_mode	@!	`2g			@R	~	Affects				sframe
 ]=],
     [=[
-`!+	@4	`6/	`:b	@!	`(}			@$	~	`3*	@P			1
-		`61	`:d	@!	`(}			@$	~	`3,	@h			
+`!)	@7	~.rangeFadeEnabled	`2cenabled	@!	`2g			@&	~	Enable Range Fade				t
 ]=],
     [=[
-`!+	@C	`60	`:c	@!	`(}			@&	~	`3^				1
+`!*	@C	`;$	`:L	@!	@C	@.	`*#	@$	~	`00				n0
+		`;&	`:M	@!	@C	@.	`*#	@$	~	`01				n0
 ]=],
     [=[
-@w	@5	`6-	`:l	@!	@W	@.	@|	@;	~	`6>				
+`!C	@:	`;(	`:,	@!	@U	@.	`)6	@$	~	`3I				n100
 ]=],
     [=[
-`!9	@C	`;M	`:w	@!	@C	@.	hp	@&	~	`3(				f
+`!C	@5	`;*	`:.	@!	@U	@.	`)6	@(	~	`3F				sLEFT
 ]=],
     [=[
-`!9	@C	`;N	`:x	@!	@C	@.	hp	@&	~	`,t				f
-		`;O	`:y	@!	@C	@.	hp	@$	~	`,H				n0
-		`;P	`:z	@!	@C	@.	hp	@$	~	`,I				n0
-		`;Q	`:{	@!	@C	@.	hp	@&	~	`0>				f
-		`;R	`:|	@!	@C	@.	hp	@(	~	`+$				s-
+`!C	@5	`;+	`:/	@!	@U	@.	`)6	@(	~	`0?				sATTACHED
 ]=],
     [=[
-`!.	@7	~.showHP	`:}	@!	@C	@.	hp	@&	~	`3Q				t
-		`<+	`;#	@!	@C	@.	`)_	@&	~	`3R				t
+`!C	@4	`;)	`:-	@!	@U	@.	`)6	@$	~	`3<				n7
+		`;,	`:0	@!	@U	`)q	`)f	@R	~	`3R				sUNIFORM
 ]=],
     [=[
-`!.	@C	`;V	`;!	@!	@C	@.	`)_	@&	~	`,t				f
+`!-	@7	`5w	`:6	@!	`)1			@&	~	`6f				f
+		`;7	`:R	@!	@C	@.	@g	@&	~	`3N				f
 ]=],
     [=[
-`!3	@:	`;Y	`:>	@!	@N	@.	`),	@$	~	`3N				n100
+`!-	@C	`2m	`5=	@!	`)1			@&	~	`0O				1
 ]=],
     [=[
-`!3	@5	`;_	`:B	@!	@N	@.	`))	@(	~	`2r				sFLAT
-		`;a	`:C	@!	@N	@.	`))	@(	~	`2s				sUP
-		`;b	`:D	@!	@N	@.	`))	@(	~	Border				sNONE
-		`;c	`:E	@!	@N	@.	`))	@$	~	`*}				n2
-		`;d	`:F	@!	@N	@.	@|	@(	~	`2v				sBLIZZARD
-		`;e	`:G	@!	@N	`)(	@_	@&	~	`2x				f
-		`;g	`:I	@!	@N	@.	`),	@(	~	`2o				sLEFT
-		`;h	`:J	@!	@N	`)(	`)|	@&	~	`6C				f
-		`;i	`:K	@!	@N	`)(	`)|	@&	~	`6d				f
-		`;j	`:L	@!	@N	`)(	`)|	@&	~	`6n				t
-		`;k	`:M	@!	@N	`)(	`)|	@$	~	`6^				n1
-		`;m	`:O	@!	@N	`)(	`)|	@$	~	`6Z				n0
-		`;n	`:P	@!	@N	`)(	`)|	@$	~	`6a				n0
-		`;o	`:Q	@!	@N	`)(	`))	@$	~	`3M				n0
-		`;p	`:R	@!	@N	@.	`))	@&	~	`34				f
+@w	@5	`5p	`:9	@!	@W	@.	`(m	@;	~	`5{				
 ]=],
     [=[
-`!3	@5	`;r	`:T	@!	@N	@.	`),	@(	~	`3H				sLEFT
-		`;s	`:U	@!	@N	@.	`)?	@$	~	`3i				n0
-		`;t	`:V	@!	@N	@.	`)?	@$	~	`3j				n0
-		`;u	`:W	@!	@N	@.	`),	@(	~	`0;				sATTACHED
-		`;v	`:X	@!	@N	@.	@_	@(	~	Render				s2D
+`!)	@5	`;>	`:*	@!	`*:			@&	~	`6E				f
 ]=],
     [=[
-`!3	@7	`;Z	`:?	@!	@N	@.	@|	@&	~	`3L				f
-	@4	`;f	`:H	@!	@N	@.	`),	@(	~	`3K				sRIGHT
-		`;l	`:N	@!	@N	`)(	`)|	@$	~	`6_				n100
+`!*	@7	~.showHP	`:J	@!	@C	@.	hp	@&	~	`3L				t
 ]=],
     [=[
-`!3	@4	`;q	`:S	@!	@N	@.	`),	@$	~	`3=				n7
-		`;w	`:Y	@!	@N	`)(	`)?	@S	~	`3W				sUNIFORM
-		`;x	`:Z	@!	@N	@.	`)?	@$	~	`3X				n0
+`!)	@7	`2n	`:(	@!	`*:			@;	~	`!7				
 ]=],
     [=[
-`!3	@4	`;y	`:^	@!	@N	@.	`)?	@$	~	`3O				n100
+`,r	@:	`-Zcolor	`/h	@!	`-5	@)	`)(	@F	@#	`)M				
+		`-ZtintAlpha	`/j	@!	`-5	@)	`)(	@$	@#	@k				
+		`(ralpha	`/^	@!	`/!	@)	`)(	@$	@#	@k				
+		`(rreminderAlpha	`53	@!	`.v	@)	`*v	@$	@#	`3G				
+		`(rreminderColor	`5,	@!	`.v	@)	`*v	@F	@#	`3H				
+	@H	`-Zlayer	`/i	@!	`-5	@)	`)(	@$	@#	`(n	@H			
+		`,8layer	`/s	@!	@#	@)	`,C	@$	@#	`(n	@H			
+	@5	`6|	`4rsetup.reset	@!	@#	@)	`*v	@;	@#	`.j				
+		`6|	`4rwhitelist.add	@!	@#	@)	`/A	@;	@#	`0(				
+		`,8auraType	`54	@!	@#	@)	`*v	@(	@#	`2u				
+		`*(bigDefensive	`4x	@!	@#	@)	`1B	@&	@#	`.R				
+		`*(cancelable	`4y	@!	@#	@)	`1B	@&	@#	`.S				
+		`*(crowdControl	`4z	@!	@#	@)	custom1_filters|DEBUFF	@&	@#	`.X				
+		`*(dispellableAny	`4{	@!	@#	@)	`*u	@&	@#	`2t				
+		`*(externalDefensive	`4}	@!	@#	@)	`1B	@&	@#	`.Z				
+		`*(includeDispellable	`5!	@!	@#	@)	`*u	@&	@#	`3J				
+		`*(maxDuration	`/o	@!	@#	@)	`*u	@$	@#	`*V				
+		`*(notCancelable	`5$	@!	@#	@)	`1B	@&	@#	`.f				
+		`*(raid	`5)	@!	@#	@)	`*u	@&	@#	Raid				
+		`*(raidInCombat	`5*	@!	@#	@)	`*u	@&	@#	`,Q				
+		`-Zpriority	`/k	@!	`-5	@)	`)(	@$	@#	`)T				
+		`-Zthickness	`/l	@!	`-5	@)	`)(	@$	@#	`)U				
+		`-Ztype	`/m	@!	`-5	@)	`)(	@(	@#	`)R				
+		`,8name	`56	@!	@#	@)	`*v	`)n	@#	`3#				
+		`(rcooldownDecimalSeconds	`/Q	@!	`,4	@)	`)(	@$	@#	`)D				
+		`(rcooldownSwipeReverse	`/f	@!	`,4	@)	`)(	@(	@#	`.q				
+		`(rcooldownX	`/S	@!	`,4	@)	`)(	@$	@#	`+*				
+		`(rcooldownY	`/T	@!	`,4	@)	`)(	@$	@#	`++				
 ]=],
     [=[
-`!+	@5	`;J	`:e	@!	`(}			@&	~	`3.				t
+`,r	@5	`(rdurationBarDirection	`/V	@!	`.}	@)	`)(	@(	@#	`.O				
+		`(rdurationBarDisplay	`/W	@!	`.}	@)	`)(	@(	@#	`.N				
+		`(rgrowth	`/q	@!	@#	@)	`,C	@(	@#	`*/				
+		`(rmax	`/t	@!	@#	@)	`,C	@$	@#	Max				
+		`(rperRow	`/u	@!	@#	@)	`,C	@$	@#	`*E				
+		`(rreminderClickCast	`5+	@!	`.v	@)	`*v	@&	@#	`2x				
+		`(rreminderDesaturate	`5-	@!	`.v	@)	`*v	@&	@#	`35				
+		`6}	`4sbuff-sort-method	@!	@#	@)	custom1_behavior|BUFF	@(	@#	`*&				
+		`6}	`4sdebuff-sort-method	@!	@#	@)	custom1_behavior|DEBUFF	@(	@#	`*&				
+		`(rsortReverse	`4ssort-direction	@!	@#	@)	custom1_behavior	@(	@#	`*D				1
+		`(rstackX	`/c	@!	`/#	@)	`)(	@$	@#	`+2				
+		`(rstackY	`/d	@!	`/#	@)	`)(	@$	@#	`+3				
+		`(rstylePadding	`/e	@!	`/!	@)	`)(	@$	@#	`)^				
+	@7	`,8enabled	`55	@!	@#	@)	`*v	@&	@#	`*o				
+		`*(enabled	`4|	@!	@#	@)	`*u	@&	@#	`,N				
+		`*(hidePermanent	`/n	@!	@#	@)	`*u	@&	@#	`*U				
+		`*(includeNameplateOnly	`5#	@!	@#	@)	`*u	@&	@#	`3A				
+		`*(onlyImportant	`5&	@!	@#	@)	`*u	@&	@#	`,P				
+		`*(onlyMine	`5(	@!	@#	@)	`*u	@&	@#	`)S				
+		`(rreminderEnabled	`5.	@!	@#	@)	`*v	@(	@#	`)N				
+		`(rreminderOnlyCastable	`52	@!	`.v	@)	`*v	@&	@#	`3D				
+		`(rshowCooldown	`/P	@!	`,4	@)	`)(	@&	@#	`.W				
+		`(rshowCooldownSwipe	`/O	@!	`,4	@)	`)(	@&	@#	`.V				
+		`(rshowDurationBar	`/U	@!	`.}	@)	`)(	@&	@#	`.Y				
+		`(rshowStacks	`/a	@!	`/#	@)	`)(	@&	@#	`.n				
+		`(rshowTooltip	`/g	@!	`/!	@)	`)(	@&	@#	`.r				
+	@4	`(ranchor	`/p	@!	@#	@)	`,C	@(	@#	@V				
+		`(rcooldownAnchor	`/N	@!	`,4	@)	`)(	@(	@#	`.T				
+		`(rcooldownSize	`/R	@!	`,4	@)	`)(	@$	@#	`.U	@4			
+		`(rdurationBarHeight	`/Y	@!	`.}	@)	`)(	@$	@#	`.P	@O			
+		`(rdurationBarPosition	`/X	@!	`.}	@)	`)(	@(	@#	`.Q				
+		`(riconZoom	`/Z	@!	`/!	@)	`)(	@$	@#	`)2				
+		`(rsize	`/v	@!	@#	@)	`,C	@$	@#	`(v	@4			
+		`(rspacing	`/w	@!	@#	@)	`,C	@$	@#	Gap				
+		`(rstackAnchor	`/_	@!	`/#	@)	`)(	@(	@#	`.m				
+		`(rstackSize	`/b	@!	`/#	@)	`)(	@$	@#	`.o	@4			
+`,s	@:	`-^color	`/h	@!	`-6	@)	`))	@F	@#	`)M				
+		`-^tintAlpha	`/j	@!	`-6	@)	`))	@$	@#	@k				
+		`(salpha	`/^	@!	`/&	@)	`))	@$	@#	@k				
+		`(sreminderAlpha	`53	@!	`.w	@)	`*x	@$	@#	`3G				
+		`(sreminderColor	`5,	@!	`.w	@)	`*x	@F	@#	`3H				
+	@H	`-^layer	`/i	@!	`-6	@)	`))	@$	@#	`(n	@H			
+		`,9layer	`/s	@!	@#	@)	`,D	@$	@#	`(n	@H			
+	@5	`7!	`4tsetup.reset	@!	@#	@)	`*x	@;	@#	`.j				
+		`7!	`4twhitelist.add	@!	@#	@)	`/B	@;	@#	`0(				
 ]=],
     [=[
-`!+	@5	`;z	`:f	@!	`(}			@&	~	`2u				f
+		`,9auraType	`54	@!	@#	@)	`*x	@(	@#	`2u				
+		`*)bigDefensive	`4x	@!	@#	@)	`1C	@&	@#	`.R				
+		`*)cancelable	`4y	@!	@#	@)	`1C	@&	@#	`.S				
+		`*)crowdControl	`4z	@!	@#	@)	custom2_filters|DEBUFF	@&	@#	`.X				
+		`*)dispellableAny	`4{	@!	@#	@)	`*w	@&	@#	`2t				
+		`*)externalDefensive	`4}	@!	@#	@)	`1C	@&	@#	`.Z				
+		`*)includeDispellable	`5!	@!	@#	@)	`*w	@&	@#	`3J				
+		`*)maxDuration	`/o	@!	@#	@)	`*w	@$	@#	`*V				
+		`*)notCancelable	`5$	@!	@#	@)	`1C	@&	@#	`.f				
+		`*)raid	`5)	@!	@#	@)	`*w	@&	@#	Raid				
+		`*)raidInCombat	`5*	@!	@#	@)	`*w	@&	@#	`,Q				
+		`-^priority	`/k	@!	`-6	@)	`))	@$	@#	`)T				
+		`-^thickness	`/l	@!	`-6	@)	`))	@$	@#	`)U				
+		`-^type	`/m	@!	`-6	@)	`))	@(	@#	`)R				
+		`,9name	`56	@!	@#	@)	`*x	`)n	@#	`3#				
+		`(scooldownDecimalSeconds	`/Q	@!	`,5	@)	`))	@$	@#	`)D				
+		`(scooldownSwipeReverse	`/f	@!	`,5	@)	`))	@(	@#	`.q				
+		`(scooldownX	`/S	@!	`,5	@)	`))	@$	@#	`+*				
+		`(scooldownY	`/T	@!	`,5	@)	`))	@$	@#	`++				
 ]=],
     [=[
-`!+	@5	`69	`:g	@!	`(}			@&	~	`,*				f
+`,s	@5	`(sdurationBarDirection	`/V	@!	`/$	@)	`))	@(	@#	`.O				
+		`(sdurationBarDisplay	`/W	@!	`/$	@)	`))	@(	@#	`.N				
+		`(sgrowth	`/q	@!	@#	@)	`,D	@(	@#	`*/				
+		`(smax	`/t	@!	@#	@)	`,D	@$	@#	Max				
+		`(sperRow	`/u	@!	@#	@)	`,D	@$	@#	`*E				
+		`(sreminderClickCast	`5+	@!	`.w	@)	`*x	@&	@#	`2x				
+		`(sreminderDesaturate	`5-	@!	`.w	@)	`*x	@&	@#	`35				
+		`7#	`4ubuff-sort-method	@!	@#	@)	custom2_behavior|BUFF	@(	@#	`*&				
+		`7#	`4udebuff-sort-method	@!	@#	@)	custom2_behavior|DEBUFF	@(	@#	`*&				
+		`(ssortReverse	`4usort-direction	@!	@#	@)	custom2_behavior	@(	@#	`*D				1
+		`(sstackX	`/c	@!	`/(	@)	`))	@$	@#	`+2				
+		`(sstackY	`/d	@!	`/(	@)	`))	@$	@#	`+3				
+		`(sstylePadding	`/e	@!	`/&	@)	`))	@$	@#	`)^				
+	@7	`,9enabled	`55	@!	@#	@)	`*x	@&	@#	`*o				
+		`*)enabled	`4|	@!	@#	@)	`*w	@&	@#	`,N				
+		`*)hidePermanent	`/n	@!	@#	@)	`*w	@&	@#	`*U				
+		`*)includeNameplateOnly	`5#	@!	@#	@)	`*w	@&	@#	`3A				
+		`*)onlyImportant	`5&	@!	@#	@)	`*w	@&	@#	`,P				
+		`*)onlyMine	`5(	@!	@#	@)	`*w	@&	@#	`)S				
+		`(sreminderEnabled	`5.	@!	@#	@)	`*x	@(	@#	`)N				
+		`(sreminderOnlyCastable	`52	@!	`.w	@)	`*x	@&	@#	`3D				
+		`(sshowCooldown	`/P	@!	`,5	@)	`))	@&	@#	`.W				
+		`(sshowCooldownSwipe	`/O	@!	`,5	@)	`))	@&	@#	`.V				
+		`(sshowDurationBar	`/U	@!	`/$	@)	`))	@&	@#	`.Y				
+		`(sshowStacks	`/a	@!	`/(	@)	`))	@&	@#	`.n				
+		`(sshowTooltip	`/g	@!	`/&	@)	`))	@&	@#	`.r				
+	@4	`(sanchor	`/p	@!	@#	@)	`,D	@(	@#	@V				
+		`(scooldownAnchor	`/N	@!	`,5	@)	`))	@(	@#	`.T				
+		`(scooldownSize	`/R	@!	`,5	@)	`))	@$	@#	`.U	@4			
+		`(sdurationBarHeight	`/Y	@!	`/$	@)	`))	@$	@#	`.P	@O			
+		`(sdurationBarPosition	`/X	@!	`/$	@)	`))	@(	@#	`.Q				
+		`(siconZoom	`/Z	@!	`/&	@)	`))	@$	@#	`)2				
+		`(ssize	`/v	@!	@#	@)	`,D	@$	@#	`(v	@4			
+		`(sspacing	`/w	@!	@#	@)	`,D	@$	@#	Gap				
+		`(sstackAnchor	`/_	@!	`/(	@)	`))	@(	@#	`.m				
+		`(sstackSize	`/b	@!	`/(	@)	`))	@$	@#	`.o	@4			
+`,t	@:	`-_color	`/h	@!	`-7	@)	`)*	@F	@#	`)M				
+		`-_tintAlpha	`/j	@!	`-7	@)	`)*	@$	@#	@k				
+		`(talpha	`/^	@!	`/*	@)	`)*	@$	@#	@k				
+		`(treminderAlpha	`53	@!	`.x	@)	`*z	@$	@#	`3G				
+		`(treminderColor	`5,	@!	`.x	@)	`*z	@F	@#	`3H				
+	@H	`-_layer	`/i	@!	`-7	@)	`)*	@$	@#	`(n	@H			
+		`,:layer	`/s	@!	@#	@)	`,E	@$	@#	`(n	@H			
+	@5	`7$	`4vsetup.reset	@!	@#	@)	`*z	@;	@#	`.j				
+		`7$	`4vwhitelist.add	@!	@#	@)	`/C	@;	@#	`0(				
 ]=],
     [=[
-`!+	@C	`<!	`;&	@!	@C	@.	@d	@&	~	`,t				f
-		`<#	`;(	@!	@C	@.	@d	@$	~	`,H				n0
-		`<$	`;)	@!	@C	@.	@d	@$	~	`,I				n0
+		`,:auraType	`54	@!	@#	@)	`*z	@(	@#	`2u				
+		`**bigDefensive	`4x	@!	@#	@)	`1D	@&	@#	`.R				
+		`**cancelable	`4y	@!	@#	@)	`1D	@&	@#	`.S				
+		`**crowdControl	`4z	@!	@#	@)	custom3_filters|DEBUFF	@&	@#	`.X				
+		`**dispellableAny	`4{	@!	@#	@)	`*y	@&	@#	`2t				
+		`**externalDefensive	`4}	@!	@#	@)	`1D	@&	@#	`.Z				
+		`**includeDispellable	`5!	@!	@#	@)	`*y	@&	@#	`3J				
+		`**maxDuration	`/o	@!	@#	@)	`*y	@$	@#	`*V				
+		`**notCancelable	`5$	@!	@#	@)	`1D	@&	@#	`.f				
+		`**raid	`5)	@!	@#	@)	`*y	@&	@#	Raid				
+		`**raidInCombat	`5*	@!	@#	@)	`*y	@&	@#	`,Q				
+		`-_priority	`/k	@!	`-7	@)	`)*	@$	@#	`)T				
+		`-_thickness	`/l	@!	`-7	@)	`)*	@$	@#	`)U				
+		`-_type	`/m	@!	`-7	@)	`)*	@(	@#	`)R				
+		`,:name	`56	@!	@#	@)	`*z	`)n	@#	`3#				
+		`(tcooldownDecimalSeconds	`/Q	@!	`,6	@)	`)*	@$	@#	`)D				
+		`(tcooldownSwipeReverse	`/f	@!	`,6	@)	`)*	@(	@#	`.q				
+		`(tcooldownX	`/S	@!	`,6	@)	`)*	@$	@#	`+*				
+		`(tcooldownY	`/T	@!	`,6	@)	`)*	@$	@#	`++				
 ]=],
     [=[
-@w	@5	`<&	`:s	@!	@W	@.	`!/	@(	~	`6w				sPAREN
+`,t	@5	`(tdurationBarDirection	`/V	@!	`/)	@)	`)*	@(	@#	`.O				
+		`(tdurationBarDisplay	`/W	@!	`/)	@)	`)*	@(	@#	`.N				
+		`(tgrowth	`/q	@!	@#	@)	`,E	@(	@#	`*/				
+		`(tmax	`/t	@!	@#	@)	`,E	@$	@#	Max				
+		`(tperRow	`/u	@!	@#	@)	`,E	@$	@#	`*E				
+		`(treminderClickCast	`5+	@!	`.x	@)	`*z	@&	@#	`2x				
+		`(treminderDesaturate	`5-	@!	`.x	@)	`*z	@&	@#	`35				
+		`7&	`4wbuff-sort-method	@!	@#	@)	custom3_behavior|BUFF	@(	@#	`*&				
+		`7&	`4wdebuff-sort-method	@!	@#	@)	custom3_behavior|DEBUFF	@(	@#	`*&				
+		`(tsortReverse	`4wsort-direction	@!	@#	@)	custom3_behavior	@(	@#	`*D				1
+		`(tstackX	`/c	@!	`/+	@)	`)*	@$	@#	`+2				
+		`(tstackY	`/d	@!	`/+	@)	`)*	@$	@#	`+3				
+		`(tstylePadding	`/e	@!	`/*	@)	`)*	@$	@#	`)^				
+	@7	`,:enabled	`55	@!	@#	@)	`*z	@&	@#	`*o				
+		`**enabled	`4|	@!	@#	@)	`*y	@&	@#	`,N				
+		`**hidePermanent	`/n	@!	@#	@)	`*y	@&	@#	`*U				
+		`**includeNameplateOnly	`5#	@!	@#	@)	`*y	@&	@#	`3A				
+		`**onlyImportant	`5&	@!	@#	@)	`*y	@&	@#	`,P				
+		`**onlyMine	`5(	@!	@#	@)	`*y	@&	@#	`)S				
+		`(treminderEnabled	`5.	@!	@#	@)	`*z	@(	@#	`)N				
+		`(treminderOnlyCastable	`52	@!	`.x	@)	`*z	@&	@#	`3D				
+		`(tshowCooldown	`/P	@!	`,6	@)	`)*	@&	@#	`.W				
+		`(tshowCooldownSwipe	`/O	@!	`,6	@)	`)*	@&	@#	`.V				
+		`(tshowDurationBar	`/U	@!	`/)	@)	`)*	@&	@#	`.Y				
+		`(tshowStacks	`/a	@!	`/+	@)	`)*	@&	@#	`.n				
+		`(tshowTooltip	`/g	@!	`/*	@)	`)*	@&	@#	`.r				
+	@4	`(tanchor	`/p	@!	@#	@)	`,E	@(	@#	@V				
+		`(tcooldownAnchor	`/N	@!	`,6	@)	`)*	@(	@#	`.T				
+		`(tcooldownSize	`/R	@!	`,6	@)	`)*	@$	@#	`.U	@4			
+		`(tdurationBarHeight	`/Y	@!	`/)	@)	`)*	@$	@#	`.P	@O			
+		`(tdurationBarPosition	`/X	@!	`/)	@)	`)*	@(	@#	`.Q				
+		`(ticonZoom	`/Z	@!	`/*	@)	`)*	@$	@#	`)2				
+		`(tsize	`/v	@!	@#	@)	`,E	@$	@#	`(v	@4			
+		`(tspacing	`/w	@!	@#	@)	`,E	@$	@#	Gap				
+		`(tstackAnchor	`/_	@!	`/+	@)	`)*	@(	@#	`.m				
+		`(tstackSize	`/b	@!	`/+	@)	`)*	@$	@#	`.o	@4			
 ]=],
     [=[
-`!*	@:	`;W	`;+	@!	`(t	`)0	ooc	@$	~	`3F				n0.5
+`!)	@7	`2n	`:)	@!	`*:			@&	~	`!7				t
 ]=],
     [=[
-`!*	@5	`<5	`:=	@!	`*(			@&	~	`6e				f
+`!.	@:	`:|	`:W	@!	`)7	`)p	`)G	@$	~	`.^				`5j
 ]=],
     [=[
-`!*	@7	`;X	`;,	@!	`(t	`)0	ooc	@&	~	`32				f
+`!.	@5	`:}	`:H	@!	@C	@.	hp	@&	~	`.k				t
 ]=],
     [=[
-`!+	@C	`6:	`5R	@!	@C	@.	@d	@(	~	`+$				s-
+`!.	@C	`:{	`:G	@!	@C	@.	hp	@&	~	`3(				t
 ]=],
     [=[
-`!*	@:	`<(	`:i	@!	`,_			@$	~	`3G				n0.40000000000000002
+`!C	@5	`2p	`:+	@!	@U			@&	~	`!C				sOFF
+		`2p	`:1	@!	@U	@.	@b	@R	~	`)4				sOFF
 ]=],
     [=[
-`!*	@5	`<*	`:k	@!	`,_			@S	~	`2m				sframe
+`!.	@:	`5t	`5h	@!	`)7	`)p	`)G	@$	~	`,/				n0.90000000000000002
 ]=],
     [=[
-`!*	@7	`<)	`:j	@!	`,_			@&	~	`6c				t
+`!.	@C	`5u	`5B	@!	@C	@.	hp	@(	~	`+,				s - 
 ]=],
     [=[
-`!.	@C	`63	`5P	@!	@C	@.	`)_	@$	~	`,H				n0
-		`64	`5Q	@!	@C	@.	`)_	@$	~	`,I				n0
+`!H	@7	~.showInterrupt	`.Hshow_interrupt	@!	@J	@.	@b	@&	~	Show interrupt				t
+		~.showInterruptSource	`.Hshow_interrupt_source	@!	@J	`5n	@b	@&	~	Show interrupter name				f
 ]=],
     [=[
-`!3	@5	`65	`5I	@!	@N	@.	`))	@(	~	Shape				sSQUARE
+`!S	@:	~.unitDispelOverlayAlpha	`0#unitdispeloverlayalpha	@!	`0&			@$	~	`!T				
+		~.unitDispelSymbolAlpha	`*iunitdispelsymbolalpha	@!	`*l			@$	~	`6n				
+	@H	~.unitDispelSymbolLayer	`*iunitdispelsymbollayer	@!	`*l			@$	~	`0.	@H			
+	@5	~.unitDispelOverlayOnHealth	`0#unitdispeloverlayonhealth	@!	`0&			@&	~	`6e				
+		~.unitDispelOverlayStyle	`0#unitdispeloverlaystyle	@!	`0&			@(	~	`6S				
+		~.unitDispelOverlayTrigger	`0#unitdispeloverlaytrigger	@!	`0&			@(	~	`6R				
+		~.unitDispelSymbolGrowth	`*iunitdispelsymbolgrowth	@!	`*l			@(	~	Grow				
+		~.unitDispelSymbolMode	`*iunitdispelsymbolmode	@!	`*l			@(	~	Show				
+		~.unitDispelSymbolStrata	`*iunitdispelsymbolstrata	@!	`*l			@(	~	Symbol strata				
+		~.unitDispelSymbolStyle	`*iunitdispelsymbolstyle	@!	`*l			@(	~	`6o				
+		~.unitDispelSymbolTrigger	`*iunitdispelsymboltrigger	@!	`*l			@(	~	`6m				
+	@7	~.unitDispelOverlayEnabled	`0#enabled	@!	`0&			@&	~	`6;				
+		~.unitDispelSymbolEnabled	`*ienabled	@!	`*l			@&	~	`6<				
+	@4	~.unitDispelSymbolAnchor	`*iunitdispelsymbolanchor	@!	`*l			@(	~	`6l				
+		~.unitDispelSymbolSize	`*iunitdispelsymbolsize	@!	`*l			@$	~	`6p	@4			
+		~.unitDispelSymbolSpacing	`*iunitdispelsymbolspacing	@!	`*l			@$	~	`6q				
 ]=],
     [=[
-`!*	@7	`/}	`:<	@!	`*(			@;	~	`!5				
+`,r	@5	`(rdebuffTypeBorderMode	`2I	@!	`/!	@)	custom1_style|DEBUFF	@(	@#	`*S				
 ]=],
     [=[
-`,m	@:	`-Vcolor	`/b	@!	`-1	@)	`(y	@F	@#	`)G				
-		`-VtintAlpha	`/d	@!	`-1	@)	`(y	@$	@#	@k				
-		`(ialpha	`/U	@!	`.x	@)	`(y	@$	@#	@k				
-		`(ireminderAlpha	`5<	@!	`.p	@)	`*m	@$	@#	`3I				
-		`(ireminderColor	`55	@!	`.p	@)	`*m	@F	@#	`3J				
-	@H	`-Vlayer	`/c	@!	`-1	@)	`(y	@$	@#	`(e	@H			
-		`,2layer	`/m	@!	@#	@)	`,<	@$	@#	`(e	@H			
-	@5	`76	`4{setup.reset	@!	@#	@)	`*m	@;	@#	`.e				
-		`76	`4{whitelist.add	@!	@#	@)	`/:	@;	@#	`0!				
-		`,2auraType	`5=	@!	@#	@)	`*m	@(	@#	`2p				
-		`)xbigDefensive	`5&	@!	@#	@)	`1?	@&	@#	`.N				
-		`)xcancelable	`5(	@!	@#	@)	`1?	@&	@#	`.O				
-		`)xcrowdControl	`5)	@!	@#	@)	custom1_filters|DEBUFF	@&	@#	`.T				
-		`)xdispellableAny	`5*	@!	@#	@)	`*l	@&	@#	`2n				
-		`)xexternalDefensive	`5,	@!	@#	@)	`1?	@&	@#	`.V				
-		`)xincludeDispellable	`5-	@!	@#	@)	`*l	@&	@#	`3P				
-		`)xmaxDuration	`/i	@!	@#	@)	`*l	@$	@#	`*L				
-		`)xnotCancelable	`5/	@!	@#	@)	`1?	@&	@#	`.a				
-		`)xraid	`52	@!	@#	@)	`*l	@&	@#	Raid				
-		`)xraidInCombat	`53	@!	@#	@)	`*l	@&	@#	`,L				
-		`-Vpriority	`/e	@!	`-1	@)	`(y	@$	@#	`)N				
-		`-Vthickness	`/f	@!	`-1	@)	`(y	@$	@#	`)O				
-		`-Vtype	`/g	@!	`-1	@)	`(y	@(	@#	`)L				
-		`,2name	`5?	@!	@#	@)	`*m	`)g	@#	`3#				
-		`(icooldownDecimalSeconds	`/K	@!	`,.	@)	`(y	@$	@#	`)=				
-		`(icooldownSwipeReverse	`/_	@!	`,.	@)	`(y	@(	@#	`.k				
-		`(icooldownX	`/M	@!	`,.	@)	`(y	@$	@#	`+!				
-		`(icooldownY	`/N	@!	`,.	@)	`(y	@$	@#	`+#				
+`,s	@5	`(sdebuffTypeBorderMode	`2I	@!	`/&	@)	custom2_style|DEBUFF	@(	@#	`*S				
 ]=],
     [=[
-`,m	@5	`(idurationBarDirection	`/P	@!	`.w	@)	`(y	@(	@#	`.K				
-		`(idurationBarDisplay	`/Q	@!	`.w	@)	`(y	@(	@#	`.J				
-		`(igrowth	`/k	@!	@#	@)	`,<	@(	@#	`*$				
-		`(imax	`/n	@!	@#	@)	`,<	@$	@#	Max				
-		`(iperRow	`/o	@!	@#	@)	`,<	@$	@#	`*:				
-		`(ireminderClickCast	`54	@!	`.p	@)	`*m	@&	@#	`2w				
-		`(ireminderDesaturate	`56	@!	`.p	@)	`*m	@&	@#	`38				
-		`77	`4|buff-sort-method	@!	@#	@)	custom1_behavior|BUFF	@(	@#	`)w				
-		`77	`4|debuff-sort-method	@!	@#	@)	custom1_behavior|DEBUFF	@(	@#	`)w				
-		`(isortReverse	`4|sort-direction	@!	@#	@)	custom1_behavior	@(	@#	`*9				1
-		`(istackX	`/Y	@!	`.y	@)	`(y	@$	@#	`+,				
-		`(istackY	`/Z	@!	`.y	@)	`(y	@$	@#	`+-				
-		`(istylePadding	`/^	@!	`.x	@)	`(y	@$	@#	`)U				
-	@7	`,2enabled	`5>	@!	@#	@)	`*m	@&	@#	`*f				
-		`)xenabled	`5+	@!	@#	@)	`*l	@&	@#	`,G				
-		`)xhidePermanent	`/h	@!	@#	@)	`*l	@&	@#	`*K				
-		`)xincludeNameplateOnly	`5.	@!	@#	@)	`*l	@&	@#	`3B				
-		`)xonlyImportant	`50	@!	@#	@)	`*l	@&	@#	`,K				
-		`)xonlyMine	`51	@!	@#	@)	`*l	@&	@#	`)M				
-		`(ireminderEnabled	`57	@!	@#	@)	`*m	@(	@#	`)H				
-		`(ireminderOnlyCastable	`5;	@!	`.p	@)	`*m	@&	@#	`3D				
-		`(ishowCooldown	`/J	@!	`,.	@)	`(y	@&	@#	`.S				
-		`(ishowCooldownSwipe	`/I	@!	`,.	@)	`(y	@&	@#	`.R				
-		`(ishowDurationBar	`/O	@!	`.w	@)	`(y	@&	@#	`.U				
-		`(ishowStacks	`/W	@!	`.y	@)	`(y	@&	@#	`.h				
-		`(ishowTooltip	`/a	@!	`.x	@)	`(y	@&	@#	`.l				
-	@4	`(ianchor	`/j	@!	@#	@)	`,<	@(	@#	@V				
-		`(icooldownAnchor	`/H	@!	`,.	@)	`(y	@(	@#	`.P				
-		`(icooldownSize	`/L	@!	`,.	@)	`(y	@$	@#	`.Q	@4			
-		`(idurationBarHeight	`/S	@!	`.w	@)	`(y	@$	@#	`.L	@P			
-		`(idurationBarPosition	`/R	@!	`.w	@)	`(y	@(	@#	`.M				
-		`(iiconZoom	`/T	@!	`.x	@)	`(y	@$	@#	`)-				
-		`(isize	`/p	@!	@#	@)	`,<	@$	@#	`(n	@4			
-		`(ispacing	`/q	@!	@#	@)	`,<	@$	@#	Gap				
-		`(istackAnchor	`/V	@!	`.y	@)	`(y	@(	@#	`.g				
-		`(istackSize	`/X	@!	`.y	@)	`(y	@$	@#	`.i	@4			
-`,n	@:	`-Wcolor	`/b	@!	`-2	@)	`(z	@F	@#	`)G				
-		`-WtintAlpha	`/d	@!	`-2	@)	`(z	@$	@#	@k				
-		`(jalpha	`/U	@!	`.{	@)	`(z	@$	@#	@k				
-		`(jreminderAlpha	`5<	@!	`.q	@)	`*o	@$	@#	`3I				
-		`(jreminderColor	`55	@!	`.q	@)	`*o	@F	@#	`3J				
-	@H	`-Wlayer	`/c	@!	`-2	@)	`(z	@$	@#	`(e	@H			
-		`,3layer	`/m	@!	@#	@)	`,=	@$	@#	`(e	@H			
-	@5	`78	`4}setup.reset	@!	@#	@)	`*o	@;	@#	`.e				
-		`78	`4}whitelist.add	@!	@#	@)	`/;	@;	@#	`0!				
+`,t	@5	`(tdebuffTypeBorderMode	`2I	@!	`/*	@)	custom3_style|DEBUFF	@(	@#	`*S				
 ]=],
     [=[
-		`,3auraType	`5=	@!	@#	@)	`*o	@(	@#	`2p				
-		`)ybigDefensive	`5&	@!	@#	@)	`1A	@&	@#	`.N				
-		`)ycancelable	`5(	@!	@#	@)	`1A	@&	@#	`.O				
-		`)ycrowdControl	`5)	@!	@#	@)	custom2_filters|DEBUFF	@&	@#	`.T				
-		`)ydispellableAny	`5*	@!	@#	@)	`*n	@&	@#	`2n				
-		`)yexternalDefensive	`5,	@!	@#	@)	`1A	@&	@#	`.V				
-		`)yincludeDispellable	`5-	@!	@#	@)	`*n	@&	@#	`3P				
-		`)ymaxDuration	`/i	@!	@#	@)	`*n	@$	@#	`*L				
-		`)ynotCancelable	`5/	@!	@#	@)	`1A	@&	@#	`.a				
-		`)yraid	`52	@!	@#	@)	`*n	@&	@#	Raid				
-		`)yraidInCombat	`53	@!	@#	@)	`*n	@&	@#	`,L				
-		`-Wpriority	`/e	@!	`-2	@)	`(z	@$	@#	`)N				
-		`-Wthickness	`/f	@!	`-2	@)	`(z	@$	@#	`)O				
-		`-Wtype	`/g	@!	`-2	@)	`(z	@(	@#	`)L				
-		`,3name	`5?	@!	@#	@)	`*o	`)g	@#	`3#				
-		`(jcooldownDecimalSeconds	`/K	@!	`,/	@)	`(z	@$	@#	`)=				
-		`(jcooldownSwipeReverse	`/_	@!	`,/	@)	`(z	@(	@#	`.k				
-		`(jcooldownX	`/M	@!	`,/	@)	`(z	@$	@#	`+!				
-		`(jcooldownY	`/N	@!	`,/	@)	`(z	@$	@#	`+#				
+`$3	@:	`7,	`/h	@!	`*7	@)	@_	@F	@#	`)M				
+		`70	`/j	@!	`*7	@)	@_	@$	@#	@k				
+		`73	`/^	@!	`+5	@)	@_	@$	@#	@k				
+	@H	`7-	`/i	@!	`*7	@)	@_	@$	@#	`(n	@H			
+		`72	`/s	@!	@#	@)	`*!	@$	@#	`(n	@H			
+	@5	`/:	`9!add	@!	@#	@)	`8<	@;	@#	Track DoT				
+		`/:	`9!custom-id.add	@!	@#	@)	`8<	@;	@#	Add Custom ID				
+		`/:	`9&	@!	@#	@)	`)H	@;	@#	`.j				
+		`7+	`/o	@!	@#	@)	`1F	@$	@#	`*V				
+		`7.	`/k	@!	`*7	@)	@_	@$	@#	`)T				
+		`7/	`/l	@!	`*7	@)	@_	@$	@#	`)U				
+		`71	`/m	@!	`*7	@)	@_	@(	@#	`)R				
+		`77	`/Q	@!	`){	@)	@_	@$	@#	`)D				
+		`79	`/f	@!	`){	@)	@_	@(	@#	`.q				
+		`7:	`/S	@!	`){	@)	@_	@$	@#	`+*				
+		`7;	`/T	@!	`){	@)	@_	@$	@#	`++				
+		`+6debuffTypeBorderMode	`2I	@!	`+5	@)	@_	@(	@#	`*S				
+		`7<	`/V	@!	`*q	@)	@_	@(	@#	`.O				
+		`7=	`/W	@!	`*q	@)	@_	@(	@#	`.N				
+		`7A	`/q	@!	@#	@)	`*!	@(	@#	`*/				
+		`7D	`/t	@!	@#	@)	`*!	@$	@#	Max				
+		`7E	`/u	@!	@#	@)	`*!	@$	@#	`*E				
+		`7L	`9#debuff-sort-method	@!	@#	@)	`1E	@(	@#	`*&				
+		`7M	`9$	@!	@#	@)	`1E	@(	@#	`*D				1
+		`7Q	`/c	@!	`*r	@)	@_	@$	@#	`+2				
+		`7R	`/d	@!	`*r	@)	@_	@$	@#	`+3				
+		`7S	`/e	@!	`+5	@)	@_	@$	@#	`)^				
 ]=],
     [=[
-`,n	@5	`(jdurationBarDirection	`/P	@!	`.z	@)	`(z	@(	@#	`.K				
-		`(jdurationBarDisplay	`/Q	@!	`.z	@)	`(z	@(	@#	`.J				
-		`(jgrowth	`/k	@!	@#	@)	`,=	@(	@#	`*$				
-		`(jmax	`/n	@!	@#	@)	`,=	@$	@#	Max				
-		`(jperRow	`/o	@!	@#	@)	`,=	@$	@#	`*:				
-		`(jreminderClickCast	`54	@!	`.q	@)	`*o	@&	@#	`2w				
-		`(jreminderDesaturate	`56	@!	`.q	@)	`*o	@&	@#	`38				
-		`79	`5!buff-sort-method	@!	@#	@)	custom2_behavior|BUFF	@(	@#	`)w				
-		`79	`5!debuff-sort-method	@!	@#	@)	custom2_behavior|DEBUFF	@(	@#	`)w				
-		`(jsortReverse	`5!sort-direction	@!	@#	@)	custom2_behavior	@(	@#	`*9				1
-		`(jstackX	`/Y	@!	`.|	@)	`(z	@$	@#	`+,				
-		`(jstackY	`/Z	@!	`.|	@)	`(z	@$	@#	`+-				
-		`(jstylePadding	`/^	@!	`.{	@)	`(z	@$	@#	`)U				
-	@7	`,3enabled	`5>	@!	@#	@)	`*o	@&	@#	`*f				
-		`)yenabled	`5+	@!	@#	@)	`*n	@&	@#	`,G				
-		`)yhidePermanent	`/h	@!	@#	@)	`*n	@&	@#	`*K				
-		`)yincludeNameplateOnly	`5.	@!	@#	@)	`*n	@&	@#	`3B				
-		`)yonlyImportant	`50	@!	@#	@)	`*n	@&	@#	`,K				
-		`)yonlyMine	`51	@!	@#	@)	`*n	@&	@#	`)M				
-		`(jreminderEnabled	`57	@!	@#	@)	`*o	@(	@#	`)H				
-		`(jreminderOnlyCastable	`5;	@!	`.q	@)	`*o	@&	@#	`3D				
-		`(jshowCooldown	`/J	@!	`,/	@)	`(z	@&	@#	`.S				
-		`(jshowCooldownSwipe	`/I	@!	`,/	@)	`(z	@&	@#	`.R				
-		`(jshowDurationBar	`/O	@!	`.z	@)	`(z	@&	@#	`.U				
-		`(jshowStacks	`/W	@!	`.|	@)	`(z	@&	@#	`.h				
-		`(jshowTooltip	`/a	@!	`.{	@)	`(z	@&	@#	`.l				
-	@4	`(janchor	`/j	@!	@#	@)	`,=	@(	@#	@V				
-		`(jcooldownAnchor	`/H	@!	`,/	@)	`(z	@(	@#	`.P				
-		`(jcooldownSize	`/L	@!	`,/	@)	`(z	@$	@#	`.Q	@4			
-		`(jdurationBarHeight	`/S	@!	`.z	@)	`(z	@$	@#	`.L	@P			
-		`(jdurationBarPosition	`/R	@!	`.z	@)	`(z	@(	@#	`.M				
-		`(jiconZoom	`/T	@!	`.{	@)	`(z	@$	@#	`)-				
-		`(jsize	`/p	@!	@#	@)	`,=	@$	@#	`(n	@4			
-		`(jspacing	`/q	@!	@#	@)	`,=	@$	@#	Gap				
-		`(jstackAnchor	`/V	@!	`.|	@)	`(z	@(	@#	`.g				
-		`(jstackSize	`/X	@!	`.|	@)	`(z	@$	@#	`.i	@4			
-`,o	@:	`-Xcolor	`/b	@!	`-3	@)	`({	@F	@#	`)G				
-		`-XtintAlpha	`/d	@!	`-3	@)	`({	@$	@#	@k				
-		`(kalpha	`/U	@!	`/!	@)	`({	@$	@#	@k				
-		`(kreminderAlpha	`5<	@!	`.r	@)	`*q	@$	@#	`3I				
-		`(kreminderColor	`55	@!	`.r	@)	`*q	@F	@#	`3J				
-	@H	`-Xlayer	`/c	@!	`-3	@)	`({	@$	@#	`(e	@H			
-		`,4layer	`/m	@!	@#	@)	`,>	@$	@#	`(e	@H			
-	@5	`7:	`5#setup.reset	@!	@#	@)	`*q	@;	@#	`.e				
-		`7:	`5#whitelist.add	@!	@#	@)	`/<	@;	@#	`0!				
+`$3	@7	`7*	`/n	@!	@#	@)	`1F	@&	@#	`*U				
+		`7F	`/P	@!	`){	@)	@_	@&	@#	`.W				
+		`7G	`/O	@!	`){	@)	@_	@&	@#	`.V				
+		`7H	`/U	@!	`*q	@)	@_	@&	@#	`.Y				
+		`7I	`/a	@!	`*r	@)	@_	@&	@#	`.n				
+		`7J	`/g	@!	`+5	@)	@_	@&	@#	`.r				
+	@4	`74	`/p	@!	@#	@)	`*!	@(	@#	@V				
+		`76	`/N	@!	`){	@)	@_	@(	@#	`.T				
+		`78	`/R	@!	`){	@)	@_	@$	@#	`.U	@4			
+		`7>	`/Y	@!	`*q	@)	@_	@$	@#	`.P	@O			
+		`7?	`/X	@!	`*q	@)	@_	@(	@#	`.Q				
+		`7C	`/Z	@!	`+5	@)	@_	@$	@#	`)2				
+		`7K	`/v	@!	@#	@)	`*!	@$	@#	`(v	@4			
+		`7N	`/w	@!	@#	@)	`*!	@$	@#	Gap				
+		`7O	`/_	@!	`*r	@)	@_	@(	@#	`.m				
+		`7P	`/b	@!	`*r	@)	@_	@$	@#	`.o	@4			
 ]=],
     [=[
-		`,4auraType	`5=	@!	@#	@)	`*q	@(	@#	`2p				
-		`)zbigDefensive	`5&	@!	@#	@)	`1B	@&	@#	`.N				
-		`)zcancelable	`5(	@!	@#	@)	`1B	@&	@#	`.O				
-		`)zcrowdControl	`5)	@!	@#	@)	custom3_filters|DEBUFF	@&	@#	`.T				
-		`)zdispellableAny	`5*	@!	@#	@)	`*p	@&	@#	`2n				
-		`)zexternalDefensive	`5,	@!	@#	@)	`1B	@&	@#	`.V				
-		`)zincludeDispellable	`5-	@!	@#	@)	`*p	@&	@#	`3P				
-		`)zmaxDuration	`/i	@!	@#	@)	`*p	@$	@#	`*L				
-		`)znotCancelable	`5/	@!	@#	@)	`1B	@&	@#	`.a				
-		`)zraid	`52	@!	@#	@)	`*p	@&	@#	Raid				
-		`)zraidInCombat	`53	@!	@#	@)	`*p	@&	@#	`,L				
-		`-Xpriority	`/e	@!	`-3	@)	`({	@$	@#	`)N				
-		`-Xthickness	`/f	@!	`-3	@)	`({	@$	@#	`)O				
-		`-Xtype	`/g	@!	`-3	@)	`({	@(	@#	`)L				
-		`,4name	`5?	@!	@#	@)	`*q	`)g	@#	`3#				
-		`(kcooldownDecimalSeconds	`/K	@!	`,0	@)	`({	@$	@#	`)=				
-		`(kcooldownSwipeReverse	`/_	@!	`,0	@)	`({	@(	@#	`.k				
-		`(kcooldownX	`/M	@!	`,0	@)	`({	@$	@#	`+!				
-		`(kcooldownY	`/N	@!	`,0	@)	`({	@$	@#	`+#				
+@w	@5	`2q	`:?	@!	@W	@.	`(m	@&	~	`5}				1
+		`2q	`:A	@!	@W	@.	`!/	@&	~	`6k				1
 ]=],
     [=[
-`,o	@5	`(kdurationBarDirection	`/P	@!	`.}	@)	`({	@(	@#	`.K				
-		`(kdurationBarDisplay	`/Q	@!	`.}	@)	`({	@(	@#	`.J				
-		`(kgrowth	`/k	@!	@#	@)	`,>	@(	@#	`*$				
-		`(kmax	`/n	@!	@#	@)	`,>	@$	@#	Max				
-		`(kperRow	`/o	@!	@#	@)	`,>	@$	@#	`*:				
-		`(kreminderClickCast	`54	@!	`.r	@)	`*q	@&	@#	`2w				
-		`(kreminderDesaturate	`56	@!	`.r	@)	`*q	@&	@#	`38				
-		`7;	`5$buff-sort-method	@!	@#	@)	custom3_behavior|BUFF	@(	@#	`)w				
-		`7;	`5$debuff-sort-method	@!	@#	@)	custom3_behavior|DEBUFF	@(	@#	`)w				
-		`(ksortReverse	`5$sort-direction	@!	@#	@)	custom3_behavior	@(	@#	`*9				1
-		`(kstackX	`/Y	@!	`/#	@)	`({	@$	@#	`+,				
-		`(kstackY	`/Z	@!	`/#	@)	`({	@$	@#	`+-				
-		`(kstylePadding	`/^	@!	`/!	@)	`({	@$	@#	`)U				
-	@7	`,4enabled	`5>	@!	@#	@)	`*q	@&	@#	`*f				
-		`)zenabled	`5+	@!	@#	@)	`*p	@&	@#	`,G				
-		`)zhidePermanent	`/h	@!	@#	@)	`*p	@&	@#	`*K				
-		`)zincludeNameplateOnly	`5.	@!	@#	@)	`*p	@&	@#	`3B				
-		`)zonlyImportant	`50	@!	@#	@)	`*p	@&	@#	`,K				
-		`)zonlyMine	`51	@!	@#	@)	`*p	@&	@#	`)M				
-		`(kreminderEnabled	`57	@!	@#	@)	`*q	@(	@#	`)H				
-		`(kreminderOnlyCastable	`5;	@!	`.r	@)	`*q	@&	@#	`3D				
-		`(kshowCooldown	`/J	@!	`,0	@)	`({	@&	@#	`.S				
-		`(kshowCooldownSwipe	`/I	@!	`,0	@)	`({	@&	@#	`.R				
-		`(kshowDurationBar	`/O	@!	`.}	@)	`({	@&	@#	`.U				
-		`(kshowStacks	`/W	@!	`/#	@)	`({	@&	@#	`.h				
-		`(kshowTooltip	`/a	@!	`/!	@)	`({	@&	@#	`.l				
-	@4	`(kanchor	`/j	@!	@#	@)	`,>	@(	@#	@V				
-		`(kcooldownAnchor	`/H	@!	`,0	@)	`({	@(	@#	`.P				
-		`(kcooldownSize	`/L	@!	`,0	@)	`({	@$	@#	`.Q	@4			
-		`(kdurationBarHeight	`/S	@!	`.}	@)	`({	@$	@#	`.L	@P			
-		`(kdurationBarPosition	`/R	@!	`.}	@)	`({	@(	@#	`.M				
-		`(kiconZoom	`/T	@!	`/!	@)	`({	@$	@#	`)-				
-		`(ksize	`/p	@!	@#	@)	`,>	@$	@#	`(n	@4			
-		`(kspacing	`/q	@!	@#	@)	`,>	@$	@#	Gap				
-		`(kstackAnchor	`/V	@!	`/#	@)	`({	@(	@#	`.g				
-		`(kstackSize	`/X	@!	`/#	@)	`({	@$	@#	`.i	@4			
+`!*	@4	`2o	`2e	@!	@C	@.	`*#	@$	~	`(v				n12
 ]=],
     [=[
-`!+	@7	`2i	`5K	@!	`(}			@&	~	`3V				t
+@w	@H	`:w	`:=	@!	@W	@.	`(m	@$	~	`5|	@H			
+		`:w	`:>	@!	@W	@.	`!/	@$	~	`6j	@H			
 ]=],
     [=[
-`!*	@7	`/}	`5C	@!	`*(			@&	~	`!5				t
+@w	@4	~.classTextIndicatorAnchor	`:D	@!	@W	@.	`!/	@(	~	`6i				
 ]=],
     [=[
-`!P	@7	~.showInterrupt	`.Dshow_interrupt	@!	@J	@.	@_	@&	~	Show interrupt				t
-		~.showInterruptSource	`.Dshow_interrupt_source	@!	@J	`6(	@_	@&	~	Show interrupter name				f
+`!-	@:	`;-	`:X	@!	`)7	`)p	`)G	@$	~	`.^				n1
 ]=],
     [=[
-`!T	@:	~.unitDispelOverlayAlpha	`/yunitdispeloverlayalpha	@!	`/|			@$	~	`!U				
-		~.unitDispelSymbolAlpha	`*^unitdispelsymbolalpha	@!	`*c			@$	~	`7*				
-	@H	~.unitDispelSymbolLayer	`*^unitdispelsymbollayer	@!	`*c			@$	~	`0*	@H			
-	@5	~.unitDispelOverlayOnHealth	`/yunitdispeloverlayonhealth	@!	`/|			@&	~	`6}				
-		~.unitDispelOverlayStyle	`/yunitdispeloverlaystyle	@!	`/|			@(	~	`6r				
-		~.unitDispelOverlayTrigger	`/yunitdispeloverlaytrigger	@!	`/|			@(	~	`6q				
-		~.unitDispelSymbolGrowth	`*^unitdispelsymbolgrowth	@!	`*c			@(	~	Grow				
-		~.unitDispelSymbolMode	`*^unitdispelsymbolmode	@!	`*c			@(	~	Show				
-		~.unitDispelSymbolStrata	`*^unitdispelsymbolstrata	@!	`*c			@(	~	Symbol strata				
-		~.unitDispelSymbolStyle	`*^unitdispelsymbolstyle	@!	`*c			@(	~	`7+				
-		~.unitDispelSymbolTrigger	`*^unitdispelsymboltrigger	@!	`*c			@(	~	`7)				
-	@7	~.unitDispelOverlayEnabled	`/yenabled	@!	`/|			@&	~	`6T				
-		~.unitDispelSymbolEnabled	`*^enabled	@!	`*c			@&	~	`6U				
-	@4	~.unitDispelSymbolAnchor	`*^unitdispelsymbolanchor	@!	`*c			@(	~	`7(				
-		~.unitDispelSymbolSize	`*^unitdispelsymbolsize	@!	`*c			@$	~	`7,	@4			
-		~.unitDispelSymbolSpacing	`*^unitdispelsymbolspacing	@!	`*c			@$	~	`7-				
+`!-	@:	`;.	`:Y	@!	`)7	`)p	`)G	@$	~	`,/				`5j
 ]=],
     [=[
-`,m	@5	`(idebuffTypeBorderMode	`2G	@!	`.x	@)	custom1_style|DEBUFF	@(	@#	`*I				
+`!)	@5	`:u	`:T	@!	`)7	`)p	`)G	@&	~	`39				f
 ]=],
     [=[
-`,n	@5	`(jdebuffTypeBorderMode	`2G	@!	`.{	@)	custom2_style|DEBUFF	@(	@#	`*I				
+`!)	@C	`:v	`:U	@!	`)7	`)p	`)G	@&	~	`3;				f
 ]=],
     [=[
-`,o	@5	`(kdebuffTypeBorderMode	`2G	@!	`/!	@)	custom3_style|DEBUFF	@(	@#	`*I				
+@w	@5	~.raidMarkerCustomIcon	`5>	@!	@W	@.	`!/	@(	~	`3T				1
+		~.raidMarkerIconStyle	`5?	@!	@W	@.	`!/	@(	~	`3a				1
 ]=],
     [=[
-`$4	@:	`7A	`/b	@!	`*/	@)	@a	@F	@#	`)G				
-		`7E	`/d	@!	`*/	@)	@a	@$	@#	@k				
-		`7H	`/U	@!	`+/	@)	@a	@$	@#	@k				
-	@H	`7B	`/c	@!	`*/	@)	@a	@$	@#	`(e	@H			
-		`7G	`/m	@!	@#	@)	`)u	@$	@#	`(e	@H			
-	@5	`/4	`98add	@!	@#	@)	`8Q	@;	@#	Track DoT				
-		`/4	`98custom-id.add	@!	@#	@)	`8Q	@;	@#	Add Custom ID				
-		`/4	`9;	@!	@#	@)	`)B	@;	@#	`.e				
-		`7?	`/i	@!	@#	@)	`1D	@$	@#	`*L				
-		`7C	`/e	@!	`*/	@)	@a	@$	@#	`)N				
-		`7D	`/f	@!	`*/	@)	@a	@$	@#	`)O				
-		`7F	`/g	@!	`*/	@)	@a	@(	@#	`)L				
-		`7L	`/K	@!	`)r	@)	@a	@$	@#	`)=				
-		`7N	`/_	@!	`)r	@)	@a	@(	@#	`.k				
-		`7O	`/M	@!	`)r	@)	@a	@$	@#	`+!				
-		`7P	`/N	@!	`)r	@)	@a	@$	@#	`+#				
-		`+0debuffTypeBorderMode	`2G	@!	`+/	@)	@a	@(	@#	`*I				
-		`7Q	`/P	@!	`*h	@)	@a	@(	@#	`.K				
-		`7R	`/Q	@!	`*h	@)	@a	@(	@#	`.J				
-		`7U	`/k	@!	@#	@)	`)u	@(	@#	`*$				
-		`7X	`/n	@!	@#	@)	`)u	@$	@#	Max				
-		`7Y	`/o	@!	@#	@)	`)u	@$	@#	`*:				
-		`7d	`99debuff-sort-method	@!	@#	@)	`1C	@(	@#	`)w				
-		`7e	`9:	@!	@#	@)	`1C	@(	@#	`*9				1
-		`7i	`/Y	@!	`*i	@)	@a	@$	@#	`+,				
-		`7j	`/Z	@!	`*i	@)	@a	@$	@#	`+-				
-		`7k	`/^	@!	`+/	@)	@a	@$	@#	`)U				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T				
 ]=],
     [=[
-`$4	@7	`7>	`/h	@!	@#	@)	`1D	@&	@#	`*K				
-		`7Z	`/J	@!	`)r	@)	@a	@&	@#	`.S				
-		`7^	`/I	@!	`)r	@)	@a	@&	@#	`.R				
-		`7_	`/O	@!	`*h	@)	@a	@&	@#	`.U				
-		`7a	`/W	@!	`*i	@)	@a	@&	@#	`.h				
-		`7b	`/a	@!	`+/	@)	@a	@&	@#	`.l				
-	@4	`7I	`/j	@!	@#	@)	`)u	@(	@#	@V				
-		`7K	`/H	@!	`)r	@)	@a	@(	@#	`.P				
-		`7M	`/L	@!	`)r	@)	@a	@$	@#	`.Q	@4			
-		`7S	`/S	@!	`*h	@)	@a	@$	@#	`.L	@P			
-		`7T	`/R	@!	`*h	@)	@a	@(	@#	`.M				
-		`7W	`/T	@!	`+/	@)	@a	@$	@#	`)-				
-		`7c	`/p	@!	@#	@)	`)u	@$	@#	`(n	@4			
-		`7f	`/q	@!	@#	@)	`)u	@$	@#	Gap				
-		`7g	`/V	@!	`*i	@)	@a	@(	@#	`.g				
-		`7h	`/X	@!	`*i	@)	@a	@$	@#	`.i	@4			
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@j	
+		`+E	`#c	@+	@a			@F	@*	`!n			@j	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@j	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@j	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@j	
+		`+F	`#d	@+	@a			@&	@*	`!w			@j	
+		`+I	`#g	@+	@a			@$	@*	`!f			@j	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@j	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@j	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@j	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@j	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@j	
+`!H	@:	`8=	`2Greset	@G	`1?	@I	`!>	@;	@:	Follow shared color				
+		`8=	`2Gspell.name	@G	`1?	@I	`!>	@F	@:	Spell text color				
+		@2~CastTargetNameColorB	`2Gtarget.name	@G	`1?	@I	`!>	@F	@:	Target text color				
+		@2~CastTimeColorB	`2Gtime	@G	`1?	@I	`!>	@F	@:	Cast time color				
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@j	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@j	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@j	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@j	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@j	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@j	
+		`+^	`#Q	@+	@=			@;	@*	Up			@j	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@j	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`!F	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@j	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@j	
+		`:z	`$vhealth.color	@G	`$f	@I	@z	@F	@:	Health gradient color				
+		`:z	`$vreset	@G	`$f	@I	@z	@;	@:	Reset gradient colors				
+		`,$	`#i	@+	@v			@$	@*	`!R			@j	
+		`,&	`#j	@+	@v			@F	@*	`!x			@j	
+		`,)	`#l	@+	@v			@$	@*	`!T			@j	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@j	
+		`+_	`#R	@+	@=			@$	@*	`!V			@j	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@j	
+		`+o	`#L	@+	@=			@$	@*	`!s			@j	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@j	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@j	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@j	
+		`+n	`#K	@+	@=			@&	@*	`!r			@j	
+		`,(	`#k	@+	@v			@&	@*	`#-			@j	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@j	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@j	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@j	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@j	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@j	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@j	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@j	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@j	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@j	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@j	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@j	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@j	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@j	
+		`,*	`#m	@+	@v			@(	@*	@|			@j	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`!F	
 ]=],
     [=[
-@w	@5	`2j	`:p	@!	@W	@.	@|	@&	~	`6A				1
-		`2j	`:q	@!	@W	@.	`!/	@&	~	`7&				1
+		`+V	`#z	@/	@Z			@R	@/	`#1			`!F	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`!F	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`!F	
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`!F	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`!F	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`!F	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`!F	
+		`(x	`#u	@/	@u			@(	@/	`!z			`!F	
+		`(x	`#v	@/	@u			@$	@/	`!W			`!F	
+		`(x	`#w	@/	@u			@&	@/	`!{			`!F	
+		`(x	`#x	@/	@u			@R	@/	`#3			`!F	
+		`,!	`#t	@/	@u			@&	@/	`#+			`!F	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`!F	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@j	
+		`+y	`$)	@+	@=			@;	@*	`!4			@j	
+		`+z	`$*	@+	@=			@;	@*	`!5			@j	
+		`+{	`#S	@+	@=			@;	@*	Up			@j	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`!F	
+		~.powerBarGradientColorB	`$vpower.color	@G	`$f	@I	@z	@F	@:	Power gradient color				
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@j	
+		`+|	`#T	@+	@=			@$	@*	`#$			@j	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@j	
+		`+v	`#M	@+	@=			@&	@*	`#!			@j	
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@j	
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@j	
 ]=],
     [=[
-@w	@H	`;H	`:n	@!	@W	@.	@|	@$	~	`6?	@H			
-		`;H	`:o	@!	@W	@.	`!/	@$	~	`7$	@H			
+`!6	@5	~.hlOverride	`8r	@+				@&	@*	`0Q				
+`!*	@C	~.fontOverride	`8|	@/				@&	@/	`0Q				
 ]=],
     [=[
-@w	@4	~.classTextIndicatorAnchor	`:u	@!	@W	@.	`!/	@(	~	`7#				
+@w	@7	`5x	`:;	@!	@W	`2l	`.K	@&	@!	Threat %				1
 ]=],
     [=[
-`!+	@7	`6;	`5S	@!	@C	@.	@d	@&	~	`0G				f
+@w	@:	~.threatIndicatorColorCurve	`:Ecolor_curve	@!	@W	@x	`.K	@&	~	Threat % Colors				1
+	@5	~.threatIndicatorBackground	`:Ebackground	@!	@W	@x	`.K	@&	~	Threat % Background				1
 ]=],
     [=[
-`!9	@:	`2h	`2b	@!	`(t	`)0	`)*	@$	~	`,)				n1
+@w	@7	`5x	`)B	@!	@W	@x	`.K	@&	~	`)=				
+	@4	~.threatIndicatorSize	`)C	@!	@W	@x	`.K	@$	~	`)>	@4			
 ]=],
     [=[
-`!9	@:	`62	`5{	@!	`(t	`)0	`)*	@$	~	`*|				`;3
+@i	@:	`16	`-v	@!	`-0	@)	@?	@$	@#	@k				
+		`16	`-w	@!	`-0	@)	@?	@F	@#	`)M				
+	@H	`7w	`-x	@!	`-0	@)	@?	@$	@#	`(n	@H			
 ]=],
     [=[
-`!+	@:	`66	`5|	@!	`(t	`)0	`)*	@$	~	`,)				n1
-		`67	`5}	@!	`(t	`)0	`)*	@$	~	`*|				`;3
+@i	@5	`7x	`-y	@!	`-0	@)	@?	@$	@#	`)T				
+		`7y	`-z	@!	`-0	@)	@?	@$	@#	`)U				
+		`7z	`-{	@!	`-0	@)	@?	@(	@#	`)R				
 ]=],
     [=[
-`!*	@5	`6*	`5y	@!	`(t	`)0	`)*	@&	~	`03				f
+@i	@7	`17	`*L	@!	`-/	@)	@?	@&	@#	`*0				
+@f	@:	`18	`.7	@!	`-4	@)	@B	@$	@#	@k				
+		`18	`.8	@!	`-4	@)	@B	@F	@#	`)M				
+	@H	`8.	`.9	@!	`-4	@)	@B	@$	@#	`(n	@H			
 ]=],
     [=[
-`!*	@C	`6+	`5z	@!	`(t	`)0	`)*	@&	~	`04				f
+@f	@5	`8/	`.:	@!	`-4	@)	@B	@$	@#	`)T				
+		`80	`.;	@!	`-4	@)	@B	@$	@#	`)U				
+		`81	`.<	@!	`-4	@)	@B	@(	@#	`)R				
 ]=],
     [=[
-@w	@5	~.raidMarkerCustomIcon	`5M	@!	@W	@.	`!/	@(	~	`3Z				1
-		~.raidMarkerIconStyle	`5N	@!	@W	@.	`!/	@(	~	`3h				1
+@f	@7	`19	`*M	@!	`-2	@)	@B	@&	@#	`*0				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)b	
 ]=],
     [=[
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J				
+@i	@5	`7u	`-o	@!	`-/	@)	@?	@(	@#	`)N				
 ]=],
     [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@j	
-		`+>	`#c	@+	@b			@F	@*	`!o			@j	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@j	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@j	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@j	
-		`+?	`#d	@+	@b			@&	@*	`!x			@j	
-		`+C	`#g	@+	@b			@$	@*	`!g			@j	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@j	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@j	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@j	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@j	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@j	
-`!P	@:	`8R	`2Ereset	@G	`1=	@I	`!A	@;	@:	Follow shared color				
-		`8R	`2Espell.name	@G	`1=	@I	`!A	@F	@:	Spell text color				
-		@2~CastTargetNameColorB	`2Etarget.name	@G	`1=	@I	`!A	@F	@:	Target text color				
-		@2~CastTimeColorB	`2Etime	@G	`1=	@I	`!A	@F	@:	Cast time color				
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@j	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@j	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@j	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@j	
-		`+S	`$$	@+	@=			@;	@*	`!6			@j	
-		`+T	`$&	@+	@=			@;	@*	`!7			@j	
-		`+U	`#Q	@+	@=			@;	@*	Up			@j	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@j	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`!G	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@j	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@j	
-		`;L	`$uhealth.color	@G	`$e	@I	@z	@F	@:	Health gradient color				
-		`;L	`$ureset	@G	`$e	@I	@z	@;	@:	Reset gradient colors				
-		`+z	`#i	@+	@v			@$	@*	`!S			@j	
-		`+{	`#j	@+	@v			@F	@*	`!y			@j	
-		`+}	`#l	@+	@v			@$	@*	`!U			@j	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@j	
-		`+V	`#R	@+	@=			@$	@*	`!W			@j	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@j	
-		`+i	`#L	@+	@=			@$	@*	`!t			@j	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@j	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@j	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@j	
-		`+h	`#K	@+	@=			@&	@*	`!s			@j	
-		`+|	`#k	@+	@v			@&	@*	`#.			@j	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@j	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@j	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@j	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@j	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@j	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@j	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@j	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@j	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@j	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@j	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@j	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@j	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@j	
-		`,!	`#m	@+	@v			@(	@*	@}			@j	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`!G	
+@i	@7	`17	`*L	@!	`-/	@)	@?	@&	@#	`)v				
+@f	@5	`8,	`.0	@!	`-2	@)	@B	@(	@#	`)N				
+	@7	`3n	`57	@!	@#	@)	`)!	@&	@#	`,x				
 ]=],
     [=[
-		`+P	`#z	@/	@Z			@S	@/	`#2			`!G	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`!G	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`!G	
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`!G	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`!G	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`!G	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`!G	
-		`(m	`#u	@/	@u			@(	@/	`!{			`!G	
-		`(m	`#v	@/	@u			@$	@/	`!X			`!G	
-		`(m	`#w	@/	@u			@&	@/	`!|			`!G	
-		`(m	`#x	@/	@u			@S	@/	`#4			`!G	
-		`+x	`#t	@/	@u			@&	@/	`#,			`!G	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`!G	
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@j	
-		`+s	`$)	@+	@=			@;	@*	`!6			@j	
-		`+t	`$*	@+	@=			@;	@*	`!7			@j	
-		`+u	`#S	@+	@=			@;	@*	Up			@j	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`!G	
-		~.powerBarGradientColorB	`$upower.color	@G	`$e	@I	@z	@F	@:	Power gradient color				
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@j	
-		`+v	`#T	@+	@=			@$	@*	`#&			@j	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@j	
-		`+p	`#M	@+	@=			@&	@*	`##			@j	
-`!*	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@j	
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@j	
+@f	@7	`19	`*M	@!	`-2	@)	@B	@&	@#	`)v				
 ]=],
     [=[
-`!8	@5	~.hlOverride	`9,	@+				@&	@*	`0O				
-`!.	@C	~.fontOverride	`96	@/				@&	@/	`0O				
+`!6	@5	@2~TargetHighlightStyle	`,Lstyle	@!	`,A			@(	~	Highlight style				
 ]=],
     [=[
-`!9	@:	`2h	`2b	@!	`(t	`)0	`)*	@$	~	`,)				n0.80000000000000004
-`!3	@5	`;^	`:A	@!	@N	`)(	`))	@&	~	`6b				f
+`!6	@5	~.~TargetIndicatorDirection	`,L~targetindicatordirection	@!	`,A			@(	~	Arrow direction				1
+		~.~TargetIndicatorLayout	`,L~targetindicatorlayout	@!	`,A			@(	~	Marker layout				1
 ]=],
     [=[
-@w	@:	~.threatIndicatorColorCurve	`:vcolor_curve	@!	@W	@x	`/{	@&	~	Threat % Colors				1
-	@5	~.threatIndicatorBackground	`:vbackground	@!	@W	@x	`/{	@&	~	Threat % Background				1
-	@7	`<.	`5Lthreat	@!	@W	`6)	`/{	@&	@!	Threat %				1
-		`<.	`);	@!	@W	@x	`/{	@&	~	`)7				
-	@4	~.threatIndicatorSize	`)<	@!	@W	@x	`/{	@$	~	`)8	@4			
+`!6	@7	~.~TargetHighlightEnabled	`8q~.target.mode	@+	@M	@L	@S	@(	@*	`!h			@l	
+		~.~TargetMultipleOnly	`,Lmultiple_only	@!	`,A			@&	~	Only highlight with multiple boss frames				1
+	@4	~.~TargetIndicatorAnchor	`,L~targetindicatoranchor	@!	`,A			@(	~	Marker anchor				1
+		~.~TargetIndicatorOffsetX	`,L~targetindicatoroffsetx	@!	`,A			@$	~	Marker X offset	x			1
+		~.~TargetIndicatorOffsetY	`,L~targetindicatoroffsety	@!	`,A			@$	~	Marker Y offset	y			1
+		~.~TargetIndicatorSize	`,L~targetindicatorsize	@!	`,A			@$	~	Marker size	@4			1
 ]=],
     [=[
-@i	@:	`14	`-r	@!	`-,	@)	@?	@$	@#	@k				
-		`14	`-s	@!	`-,	@)	@?	@F	@#	`)G				
-	@H	`81	`-t	@!	`-,	@)	@?	@$	@#	`(e	@H			
+@i	@5	`7g	`.+	@!	`,X	@)	@?	@$	@#	`)^				
+		`7q	`-q	@!	`-.	@)	@?	@$	@#	`)D				
+		`7r	`-m	@!	`-.	@)	@?	@(	@#	`)y				
+		`7t	`-n	@!	`-/	@)	@?	@(	@#	`)r				
 ]=],
     [=[
-@i	@5	`82	`-u	@!	`-,	@)	@?	@$	@#	`)N				
-		`83	`-v	@!	`-,	@)	@?	@$	@#	`)O				
-		`84	`-w	@!	`-,	@)	@?	@(	@#	`)L				
+@i	@5	`8&	`/x	@!	`,X	@)	@?	@(	@#	`.p				
 ]=],
     [=[
-@i	@7	`15	`*B	@!	`-+	@)	@?	@&	@#	`*&				
-@g	@:	`16	`.3	@!	`-0	@)	@B	@$	@#	@k				
-		`16	`.4	@!	`-0	@)	@B	@F	@#	`)G				
-	@H	`8C	`.5	@!	`-0	@)	@B	@$	@#	`(e	@H			
+@i	@7	`7{	`-}	@!	`,X	@)	@?	@&	@#	`)t				
+		`7}	`.#	@!	`.{	@)	@?	@&	@#	`)w				
+		`8!	`/y	@!	`,X	@)	@?	@&	@#	`.e				
+		`8#	`.$	@!	`,X	@)	@?	@&	@#	`)x				
 ]=],
     [=[
-@g	@5	`8D	`.6	@!	`-0	@)	@B	@$	@#	`)N				
-		`8E	`.7	@!	`-0	@)	@B	@$	@#	`)O				
-		`8F	`.8	@!	`-0	@)	@B	@(	@#	`)L				
+@i	@4	`7^	`-r	@!	`-.	@)	@?	@$	@#	X	x			
+		`7_	`-s	@!	`-.	@)	@?	@$	@#	Y	y			
+		`7a	`-t	@!	`-.	@)	@?	@$	@#	`)5				
+		`7b	`-u	@!	`-/	@)	@?	@$	@#	@y	@O			
 ]=],
     [=[
-@g	@7	`17	`*C	@!	`-.	@)	@B	@&	@#	`*&				
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)W	
+@i	@4	`7c	`-|	@!	`,X	@)	@?	@$	@#	`)2				
 ]=],
     [=[
-@i	@5	`8/	`-k	@!	`-+	@)	@?	@(	@#	`)H				
+@i	@4	`7d	`.(	@!	`.{	@)	@?	@$	@#	X	x			
+		`7e	`.)	@!	`.{	@)	@?	@$	@#	Y	y			
+		`7f	`.*	@!	`.{	@)	@?	@$	@#	`)5				
+		`7s	`-l	@!	`-.	@)	@?	@(	@#	@V				
+		`7v	`-p	@!	`-/	@)	@?	@(	@#	`)4				
+		`8$	`.&	@!	`.{	@)	@?	@(	@#	@V				
+	@C	`7|	`.!	@!	`,X	@)	@?	@&	@#	`)u				
 ]=],
     [=[
-@i	@7	`15	`*B	@!	`-+	@)	@?	@&	@#	`)m				
-@g	@5	`8A	`.,	@!	`-.	@)	@B	@(	@#	`)H				
-	@7	`3w	`5A	@!	@#	@)	`(u	@&	@#	`,s				
+`*A	@7	@2showBossCastTargetName	`2Z	@!	@J	@.	`)#	@&	~	`*A				1
 ]=],
     [=[
-@g	@7	`17	`*C	@!	`-.	@)	@B	@&	@#	`)m				
+`!H	@7	@2enableBossCastbar	`0!	@!	@J	@.	@b	@;	~	`-$				
+		`()	`2F	@3	`!L			@&	@3	`&W				f
 ]=],
     [=[
-`!*	@7	`;K	`;*	@!	`(t	`)0	`)*	@&	~	`33				f
+`*B	@5	`.L	`/}	@!	@J	@.	`(z	@&	~	`,R		`$kuf_boss.unit.portrait.portraitcastspellicon		1
+	@7	@2showBossCastIcon	`/z	@!	@J	@.	`(z	@&	~	`*B				1
 ]=],
     [=[
-`!9	@:	`2h	`2b	@!	`(t	`)0	`)*	@$	~	`,)				`;4
+`*C	@7	@2showBossCastName	`/{	@!	@J	@.	`)#	@&	~	`*C				1
 ]=],
     [=[
-`!8	@5	@2~TargetHighlightStyle	`,Estyle	@!	`,:			@(	~	Highlight style				
+`*R	@7	@2showBossCastTime	`/|	@!	@J	@.	`)o	@&	~	`*R				1
 ]=],
     [=[
-`!8	@5	~.~TargetIndicatorDirection	`,E~targetindicatordirection	@!	`,:			@(	~	Arrow direction				1
-		~.~TargetIndicatorLayout	`,E~targetindicatorlayout	@!	`,:			@(	~	Marker layout				1
+@f	@5	`7p	`.G	@!	`-3	@)	@B	@$	@#	`)^				
+		`8(	`.2	@!	`-1	@)	@B	@$	@#	`)D				
+		`8)	`.-	@!	`-1	@)	@B	@(	@#	`)y				
+		`8+	`./	@!	`-2	@)	@B	@(	@#	`)r				
 ]=],
     [=[
-`!8	@7	~.~TargetHighlightEnabled	`9+~.target.mode	@+	@M	@L	@T	@(	@*	`!i			@l	
-		~.~TargetMultipleOnly	`,Emultiple_only	@!	`,:			@&	~	Only highlight with multiple boss frames				1
-	@4	~.~TargetIndicatorAnchor	`,E~targetindicatoranchor	@!	`,:			@(	~	Marker anchor				1
-		~.~TargetIndicatorOffsetX	`,E~targetindicatoroffsetx	@!	`,:			@$	~	Marker X offset	x			1
-		~.~TargetIndicatorOffsetY	`,E~targetindicatoroffsety	@!	`,:			@$	~	Marker Y offset	y			1
-		~.~TargetIndicatorSize	`,E~targetindicatorsize	@!	`,:			@$	~	Marker size	@4			1
+@f	@5	`87	`..	@!	`-3	@)	@B	@(	@#	`*S				
 ]=],
     [=[
-@i	@5	`7{	`.&	@!	`,R	@)	@?	@$	@#	`)U				
-		`8+	`-m	@!	`-*	@)	@?	@$	@#	`)=				
-		`8,	`-i	@!	`-*	@)	@?	@(	@#	`)p				
-		`8.	`-j	@!	`-+	@)	@?	@(	@#	`)i				
+@f	@7	`82	`.>	@!	`-3	@)	@B	@&	@#	`)t				
+		`84	`.A	@!	`.|	@)	@B	@&	@#	`)w				
+		`85	`.B	@!	`-3	@)	@B	@&	@#	`)x				
 ]=],
     [=[
-@i	@5	`8;	`/r	@!	`,R	@)	@?	@(	@#	`.j				
+@f	@4	`7h	`.3	@!	`-1	@)	@B	@$	@#	X	x			
+		`7i	`.4	@!	`-1	@)	@B	@$	@#	Y	y			
+		`7j	`.5	@!	`-1	@)	@B	@$	@#	`)5				
+		`7k	`.6	@!	`-2	@)	@B	@$	@#	@y	@O			
 ]=],
     [=[
-@i	@7	`85	`-y	@!	`,R	@)	@?	@&	@#	`)k				
-		`87	`-{	@!	`.u	@)	@?	@&	@#	`)n				
-		`88	`/s	@!	`,R	@)	@?	@&	@#	`._				
-		`89	`-|	@!	`,R	@)	@?	@&	@#	`)o				
+@f	@4	`7l	`.=	@!	`-3	@)	@B	@$	@#	`)2				
 ]=],
     [=[
-@i	@4	`7s	`-n	@!	`-*	@)	@?	@$	@#	X	x			
-		`7t	`-o	@!	`-*	@)	@?	@$	@#	Y	y			
-		`7u	`-p	@!	`-*	@)	@?	@$	@#	`)1				
-		`7v	`-q	@!	`-+	@)	@?	@$	@#	@y	@P			
+@f	@4	`7m	`.D	@!	`.|	@)	@B	@$	@#	X	x			
+		`7n	`.E	@!	`.|	@)	@B	@$	@#	Y	y			
+		`7o	`.F	@!	`.|	@)	@B	@$	@#	`)5				
+		`8*	`.,	@!	`-1	@)	@B	@(	@#	@V				
+		`8-	`.1	@!	`-2	@)	@B	@(	@#	`)4				
+		`86	`.C	@!	`.|	@)	@B	@(	@#	@V				
+	@C	`83	`.?	@!	`-3	@)	@B	@&	@#	`)u				
 ]=],
     [=[
-@i	@4	`7w	`-x	@!	`,R	@)	@?	@$	@#	`)-				
+`6h	@4	~.spacing	`:_	@!	`89			@$	~	Boss spacing				n-58
 ]=],
     [=[
-@i	@4	`7x	`.!	@!	`.u	@)	@?	@$	@#	X	x			
-		`7y	`.#	@!	`.u	@)	@?	@$	@#	Y	y			
-		`7z	`.$	@!	`.u	@)	@?	@$	@#	`)1				
-		`8-	`-h	@!	`-*	@)	@?	@(	@#	@V				
-		`80	`-l	@!	`-+	@)	@?	@(	@#	`).				
-		`8:	`-}	@!	`.u	@)	@?	@(	@#	@V				
-	@C	`86	`-z	@!	`,R	@)	@?	@&	@#	`)l				
+@w	@H	`;?	`:=	@!	@W	@.	`(m	@$	~	`5|	@H			
+		`;?	`:>	@!	@W	@.	`!/	@$	~	`6j	@H			
 ]=],
     [=[
-`*6	@7	@2showBossCastTargetName	`2X	@!	@J	@.	`(v	@&	~	`*6				1
+@w	@7	~.showBossNumberIndicator	`)B	@!	@W	@x	`88	@&	~	`)=				
 ]=],
     [=[
-`!P	@7	@2enableBossCastbar	`/x	@!	@J	@.	@_	@;	~	`,|				
-		`(!	`2D	@3	`!K			@&	@3	`&V				f
+@w	@4	~.~NumberIndicatorAnchor	`:D	@!	@W	@.	`!/	@(	~	`6i				
+		~.~NumberIndicatorSize	`)C	@!	@W	@x	`88	@$	~	`)>	@4			
 ]=],
     [=[
-`*7	@5	`.G	`/w	@!	@J	@.	`(p	@&	~	`,M		`$juf_boss.unit.portrait.portraitcastspellicon		1
-	@7	@2showBossCastIcon	`/t	@!	@J	@.	`(p	@&	~	`*7				1
+`!)	@5	~.rangeFadeUpdateRate	`2cupdate_rate	@!	`2g			@$	~	Updates per second				1
 ]=],
     [=[
-`*8	@7	@2showBossCastName	`/u	@!	@J	@.	`(v	@&	~	`*8				1
+`!)	@5	~.~LayoutMode	`:^	@!	`89			@R	~	Boss frame layout				
 ]=],
     [=[
-`*H	@7	@2showBossCastTime	`/v	@!	@J	@.	`)h	@&	~	`*H				1
+`!)	@7	`:y	`:V	@!	`)7	`)p	`)G	@&	~	`31				f
 ]=],
     [=[
-@g	@5	`8*	`.C	@!	`-/	@)	@B	@$	@#	`)U				
-		`8<	`..	@!	`--	@)	@B	@$	@#	`)=				
-		`8=	`.)	@!	`--	@)	@B	@(	@#	`)p				
-		`8?	`.+	@!	`-.	@)	@B	@(	@#	`)i				
+@w	@7	~.showEliteIcon	`)B	@!	@W	@x	eliteicon	@&	~	`)=				
 ]=],
     [=[
-@g	@5	`8L	`.*	@!	`-/	@)	@B	@(	@#	`*I				
+@w	@4	~.eliteIconSize	`)C	@!	@W	@x	eliteicon	@$	~	`)>	@4			
 ]=],
     [=[
-@g	@7	`8G	`.:	@!	`-/	@)	@B	@&	@#	`)k				
-		`8I	`.<	@!	`.v	@)	@B	@&	@#	`)n				
-		`8J	`.=	@!	`-/	@)	@B	@&	@#	`)o				
+@w	@5	~.eliteIconCustomIcon	`5>	@!	@W	@.	`!/	@(	~	`3T				
+		~.eliteIconStyle	`5?	@!	@W	@.	`!/	@(	~	`3a				
 ]=],
     [=[
-@g	@4	`7|	`./	@!	`--	@)	@B	@$	@#	X	x			
-		`7}	`.0	@!	`--	@)	@B	@$	@#	Y	y			
-		`8!	`.1	@!	`--	@)	@B	@$	@#	`)1				
-		`8#	`.2	@!	`-.	@)	@B	@$	@#	@y	@P			
+`!-	@:	`;.	`:Y	@!	`)7	`)p	`)G	@$	~	`,/				n0.80000001192092896
 ]=],
     [=[
-@g	@4	`8$	`.9	@!	`-/	@)	@B	@$	@#	`)-				
+`!)	@5	`:u	`:T	@!	`)7	`)p	`)G	@&	~	`39				t
 ]=],
     [=[
-@g	@4	`8&	`.?	@!	`.v	@)	@B	@$	@#	X	x			
-		`8(	`.A	@!	`.v	@)	@B	@$	@#	Y	y			
-		`8)	`.B	@!	`.v	@)	@B	@$	@#	`)1				
-		`8>	`.(	@!	`--	@)	@B	@(	@#	@V				
-		`8B	`.-	@!	`-.	@)	@B	@(	@#	`).				
-		`8K	`.>	@!	`.v	@)	@B	@(	@#	@V				
-	@C	`8H	`.;	@!	`-/	@)	@B	@&	@#	`)l				
+`!)	@C	`:v	`:U	@!	`)7	`)p	`)G	@&	~	`3;				t
 ]=],
     [=[
-`7!	@4	~.spacing	`;/	@!	`8N			@$	~	Boss spacing				n-96
+`!-	@:	`;-	`:X	@!	`)7	`)p	`)G	@$	~	`.^				n0.90000003576278687
 ]=],
     [=[
-@w	@H	`<6	`:n	@!	@W	@.	@|	@$	~	`6?	@H			
-		`<6	`:o	@!	@W	@.	`!/	@$	~	`7$	@H			
+`!*	@4	`2o	`2e	@!	@C	@.	`*#	@$	~	`(v				n11
 ]=],
     [=[
-@w	@7	~.showBossNumberIndicator	`);	@!	@W	@x	`8M	@&	~	`)7				
+`!6	@:	@2~TargetHighlightColor	`&5table.~.target.highlight.color	@G	`&i	@I	@z	@F	@:	Boss target highlight color				
+		`+D	`#b	@+	@a			@&	@*	`!i			@l	
+		`+E	`#c	@+	@a			@F	@*	`!n			@l	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@l	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@l	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@l	
+		`+F	`#d	@+	@a			@&	@*	`!w			@l	
+		`+I	`#g	@+	@a			@$	@*	`!f			@l	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@l	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@l	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@l	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@l	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@l	
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@l	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@l	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@l	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@l	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@l	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@l	
+		`+^	`#Q	@+	@=			@;	@*	Up			@l	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@l	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)b	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@l	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@l	
+		`,$	`#i	@+	@v			@$	@*	`!R			@l	
+		`,&	`#j	@+	@v			@F	@*	`!x			@l	
+		`,)	`#l	@+	@v			@$	@*	`!T			@l	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@l	
+		`+_	`#R	@+	@=			@$	@*	`!V			@l	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@l	
+		`+o	`#L	@+	@=			@$	@*	`!s			@l	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@l	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@l	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@l	
+		`+n	`#K	@+	@=			@&	@*	`!r			@l	
+		`,(	`#k	@+	@v			@&	@*	`#-			@l	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@l	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@l	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@l	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@l	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@l	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@l	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@l	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@l	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@l	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@l	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@l	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@l	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@l	
+		`,*	`#m	@+	@v			@(	@*	@|			@l	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)b	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)b	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)b	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)b	
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)b	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)b	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)b	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)b	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)b	
 ]=],
     [=[
-@w	@4	~.~NumberIndicatorAnchor	`:u	@!	@W	@.	`!/	@(	~	`7#				
-		~.~NumberIndicatorSize	`)<	@!	@W	@x	`8M	@$	~	`)8	@4			
+		`(x	`#v	@/	@u			@$	@/	`!W			`)b	
+		`(x	`#w	@/	@u			@&	@/	`!{			`)b	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)b	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)b	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)b	
+`!C	@:	~.portraitBgColorB	`&:background.color	@G	`&2	@I	@z	@F	@:	`0+				
+		~.portraitBorderColorB	`&:border.color	@G	`&2	@I	@z	@F	@:	Border custom color				
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@l	
+		`+y	`$)	@+	@=			@;	@*	`!4			@l	
+		`+z	`$*	@+	@=			@;	@*	`!5			@l	
+		`+{	`#S	@+	@=			@;	@*	Up			@l	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)b	
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@l	
+		`+|	`#T	@+	@=			@$	@*	`#$			@l	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@l	
+		`+v	`#M	@+	@=			@&	@*	`#!			@l	
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@l	
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@l	
 ]=],
     [=[
-`!*	@5	~.rangeFadeUpdateRate	`$juf_~.unit.range_fade.update_rate	@!	`,_			@$	~	Updates per second				1
+@w	@7	~.statusConsumptionTextEnabled	`)B	@!	@W	@x	`:n	@&	~	`)=				
+	@4	~.statusConsumptionTextSize	`)C	@!	@W	@x	`:n	@$	~	`)>				
 ]=],
     [=[
-`!*	@5	~.~LayoutMode	`;.	@!	`8N			@S	~	Boss frame layout				
+@i	@:	`,<	`-v	@!	`-:	@)	@?	@$	@#	@k				
+		`,<	`-w	@!	`-:	@)	@?	@F	@#	`)M				
+	@H	`0w	`-x	@!	`-:	@)	@?	@$	@#	`(n	@H			
+	@5	`0x	`-y	@!	`-:	@)	@?	@$	@#	`)T				
+		`0y	`-z	@!	`-:	@)	@?	@$	@#	`)U				
+		`0z	`-{	@!	`-:	@)	@?	@(	@#	`)R				
+	@7	`,=	`*L	@!	`-9	@)	@?	@&	@#	`*0				
+@f	@:	`,>	`.7	@!	`->	@)	@B	@$	@#	@k				
+		`,>	`.8	@!	`->	@)	@B	@F	@#	`)M				
+	@H	`1,	`.9	@!	`->	@)	@B	@$	@#	`(n	@H			
+	@5	`1-	`.:	@!	`->	@)	@B	@$	@#	`)T				
+		`1.	`.;	@!	`->	@)	@B	@$	@#	`)U				
+		`1/	`.<	@!	`->	@)	@B	@(	@#	`)R				
+	@7	`,?	`*M	@!	`-<	@)	@B	@&	@#	`*0				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)d	
 ]=],
     [=[
-@w	@7	~.showEliteIcon	`);	@!	@W	@x	eliteicon	@&	~	`)7				
+@i	@5	`7TmaxDuration	`9D	@!	@#	@)	`)$	@$	@#	`*V				
+		`*WbigDefensive	`9;	@!	@#	@)	`)$	@&	@#	`.R				
+		`*Wcancelable	`9<	@!	@#	@)	`)$	@&	@#	`.S				
+		`*WdispellableAny	`9=	@!	@#	@)	`)$	@&	@#	`6$				
+		`*WexternalDefensive	`9?	@!	@#	@)	`)$	@&	@#	`.Z				
+		`*WincludeDispellable	`9B	@!	@#	@)	`)$	@&	@#	`6=				
+		`*WnotCancelable	`9E	@!	@#	@)	`)$	@&	@#	`.f				
+		`*Wraid	`9I	@!	@#	@)	`)$	@&	@#	`6)				
+		`*WraidInCombat	`9J	@!	@#	@)	`)$	@&	@#	`,Q				
+		`)|buffAuraBarFill	`9L	@!	@#	@)	`),	@(	@#	`,O				
+		`*G	`9,	@!	@#	@)	`),	@(	@#	`,v				
+		`*G	`9-	@!	@#	@)	`),	@(	@#	`,l				
+		`*G	`9.	@!	@#	@)	`),	@&	@#	`3!				
+		`*G	`9/	@!	@#	@)	`),	@F	@#	`,k				
+		`*G	`90	@!	@#	@)	`),	@(	@#	`,u				
+		`*G	`91	@!	@#	@)	`),	@(	@#	`,m				
+		`*G	`92	@!	@#	@)	`),	@(	@#	`,n				
+		`*G	`93	@!	@#	@)	`),	@(	@#	`,o				
+		`*G	`94	@!	@#	@)	`),	@F	@#	`,y				
+		`*G	`95	@!	@#	@)	`),	@(	@#	`,z				
+		`*G	`96	@!	@#	@)	`),	@(	@#	`!I				
+		`*G	`97	@!	@#	@)	`),	@(	@#	`,{				
+	@7	`*Wenabled	`9>	@!	@#	@)	`)$	@&	@#	`,N				
+		`*WincludeNameplateOnly	`9C	@!	@#	@)	`)$	@&	@#	`0*				
+		`*WonlyImportant	`9G	@!	@#	@)	`)$	@&	@#	`,P				
+		`7V	`9H	@!	@#	@)	`)$	@&	@#	`)S				
+		`)|buffShowAuraBars	`9S	@!	@#	@)	`),	@&	@#	`,|				
+@f	@5	`7UmaxDuration	`9o	@!	@#	@)	`)!	@$	@#	`*V				
+		`,;crowdControl	`9i	@!	@#	@)	`)!	@&	@#	`.X				
+		`,;dispellableAny	`9j	@!	@#	@)	`)!	@&	@#	`6&				
+		`,;includeDispellable	`9m	@!	@#	@)	`)!	@&	@#	`6?				
+		`,;raid	`9t	@!	@#	@)	`)!	@&	@#	`6A				
+		`,;raidInCombat	`9u	@!	@#	@)	`)!	@&	@#	`,Q				
+		`)|debuffAuraBarFill	`9w	@!	@#	@)	`)0	@(	@#	`,O				
+		`*X	`9V	@!	@#	@)	`)0	@(	@#	`,v				
+		`*X	`9W	@!	@#	@)	`)0	@(	@#	`,l				
+		`*X	`9X	@!	@#	@)	`)0	@F	@#	`,k				
+		`*X	`9Y	@!	@#	@)	`)0	@(	@#	`,u				
+		`*X	`9Z	@!	@#	@)	`)0	@(	@#	`,m				
+		`*X	`9^	@!	@#	@)	`)0	@(	@#	`,n				
+		`*X	`9_	@!	@#	@)	`)0	@(	@#	`,o				
+		`*X	`9a	@!	@#	@)	`)0	@F	@#	`,y				
+		`*X	`9b	@!	@#	@)	`)0	@(	@#	`,z				
+		`*X	`9c	@!	@#	@)	`)0	@(	@#	`!I				
+		`*X	`9d	@!	@#	@)	`)0	@(	@#	`,{				
+	@7	`,;enabled	`9k	@!	@#	@)	`)!	@&	@#	`,N				
+		`,;includeNameplateOnly	`9n	@!	@#	@)	`)!	@&	@#	`0*				
+		`,;onlyImportant	`9r	@!	@#	@)	`)!	@&	@#	`,P				
+		`0Z	`9s	@!	@#	@)	`)!	@&	@#	`)S				
+		`)|debuffShowAuraBars	`:!	@!	@#	@)	`)0	@&	@#	`,|				
 ]=],
     [=[
-@w	@4	~.eliteIconSize	`)<	@!	@W	@x	eliteicon	@$	~	`)8	@4			
+@f	@5	`7W	`9p	@!	@#	@)	`)!	@&	@#	`3B				
 ]=],
     [=[
-@w	@5	~.eliteIconCustomIcon	`5M	@!	@W	@.	`!/	@(	~	`3Z				
-		~.eliteIconStyle	`5N	@!	@W	@.	`!/	@(	~	`3h				
+@w	@7	~.pvpIndicatorShowOpenWorldFaction	`:Bopen_world_faction	@!	@W	@x	`2i	@&	~	Faction Symbol Without PvP Flag				1
 ]=],
     [=[
-`!9	@:	`62	`5{	@!	`(t	`)0	`)*	@$	~	`*|				`;2
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@m	
 ]=],
     [=[
-`!+	@:	`66	`5|	@!	`(t	`)0	`)*	@$	~	`,)				`;4
-		`67	`5}	@!	`(t	`)0	`)*	@$	~	`*|				`;2
+@i	@5	`0u	`-o	@!	`-9	@)	@?	@(	@#	`)N				
 ]=],
     [=[
-`!*	@5	`6*	`5y	@!	`(t	`)0	`)*	@&	~	`03				t
+@i	@7	`,=	`*L	@!	`-9	@)	@?	@&	@#	`)v				
+@f	@5	`1*	`.0	@!	`-<	@)	@B	@(	@#	`)N				
 ]=],
     [=[
-`!*	@C	`6+	`5z	@!	`(t	`)0	`)*	@&	~	`04				t
+@f	@7	`,?	`*M	@!	`-<	@)	@B	@&	@#	`)v				
 ]=],
     [=[
-`!+	@7	`6;	`5S	@!	@C	@.	@d	@&	~	`0G				t
+@i	@7	`7V	`9F	@!	@#	@)	`)$	@&	@#	`)S				
 ]=],
     [=[
-`!8	@:	@2~TargetHighlightColor	`&6table.~.target.highlight.color	@G	`&e	@I	@z	@F	@:	Boss target highlight color				
-		`+=	`#b	@+	@b			@&	@*	`!j			@l	
-		`+>	`#c	@+	@b			@F	@*	`!o			@l	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@l	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@l	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@l	
-		`+?	`#d	@+	@b			@&	@*	`!x			@l	
-		`+C	`#g	@+	@b			@$	@*	`!g			@l	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@l	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@l	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@l	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@l	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@l	
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@l	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@l	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@l	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@l	
-		`+S	`$$	@+	@=			@;	@*	`!6			@l	
-		`+T	`$&	@+	@=			@;	@*	`!7			@l	
-		`+U	`#Q	@+	@=			@;	@*	Up			@l	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@l	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)W	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@l	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@l	
-		`+z	`#i	@+	@v			@$	@*	`!S			@l	
-		`+{	`#j	@+	@v			@F	@*	`!y			@l	
-		`+}	`#l	@+	@v			@$	@*	`!U			@l	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@l	
-		`+V	`#R	@+	@=			@$	@*	`!W			@l	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@l	
-		`+i	`#L	@+	@=			@$	@*	`!t			@l	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@l	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@l	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@l	
-		`+h	`#K	@+	@=			@&	@*	`!s			@l	
-		`+|	`#k	@+	@v			@&	@*	`#.			@l	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@l	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@l	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@l	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@l	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@l	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@l	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@l	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@l	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@l	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@l	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@l	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@l	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@l	
-		`,!	`#m	@+	@v			@(	@*	@}			@l	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)W	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)W	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)W	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)W	
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)W	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)W	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)W	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)W	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)W	
+@f	@7	`0Z	`9q	@!	@#	@)	`)!	@&	@#	`)S				
 ]=],
     [=[
-		`(m	`#v	@/	@u			@$	@/	`!X			`)W	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)W	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)W	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)W	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)W	
-`!3	@:	~.portraitBgColorB	`&;background.color	@G	`&3	@I	@z	@F	@:	`0&				
-		~.portraitBorderColorB	`&;border.color	@G	`&3	@I	@z	@F	@:	Border custom color				
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@l	
-		`+s	`$)	@+	@=			@;	@*	`!6			@l	
-		`+t	`$*	@+	@=			@;	@*	`!7			@l	
-		`+u	`#S	@+	@=			@;	@*	Up			@l	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)W	
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@l	
-		`+v	`#T	@+	@=			@$	@*	`#&			@l	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@l	
-		`+p	`#M	@+	@=			@&	@*	`##			@l	
-`!*	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@l	
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@l	
+@f	@7	`0Z	`57	@!	@#	@)	`)!	@&	@#	`,x				
 ]=],
     [=[
-@w	@7	~.statusConsumptionTextEnabled	`);	@!	@W	@x	`;A	@&	~	`)7				
-	@4	~.statusConsumptionTextSize	`)<	@!	@W	@x	`;A	@$	~	`)8				
+@i	@5	`0g	`.+	@!	`,Y	@)	@?	@$	@#	`)^				
+		`0q	`-q	@!	`-8	@)	@?	@$	@#	`)D				
+		`0r	`-m	@!	`-8	@)	@?	@(	@#	`)y				
+		`0t	`-n	@!	`-9	@)	@?	@(	@#	`)r				
 ]=],
     [=[
-@i	@:	`,6	`-r	@!	`-6	@)	@?	@$	@#	@k				
-		`,6	`-s	@!	`-6	@)	@?	@F	@#	`)G				
-	@H	`0u	`-t	@!	`-6	@)	@?	@$	@#	`(e	@H			
-	@5	`0v	`-u	@!	`-6	@)	@?	@$	@#	`)N				
-		`0w	`-v	@!	`-6	@)	@?	@$	@#	`)O				
-		`0x	`-w	@!	`-6	@)	@?	@(	@#	`)L				
-	@7	`,7	`*B	@!	`-5	@)	@?	@&	@#	`*&				
-@g	@:	`,8	`.3	@!	`-:	@)	@B	@$	@#	@k				
-		`,8	`.4	@!	`-:	@)	@B	@F	@#	`)G				
-	@H	`1*	`.5	@!	`-:	@)	@B	@$	@#	`(e	@H			
-	@5	`1+	`.6	@!	`-:	@)	@B	@$	@#	`)N				
-		`1,	`.7	@!	`-:	@)	@B	@$	@#	`)O				
-		`1-	`.8	@!	`-:	@)	@B	@(	@#	`)L				
-	@7	`,9	`*C	@!	`-8	@)	@B	@&	@#	`*&				
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)Y	
+@i	@5	`3k	`/x	@!	`,Y	@)	@?	@(	@#	`.p				
 ]=],
     [=[
-@i	@5	`7lmaxDuration	`9X	@!	@#	@)	`(w	@$	@#	`*L				
-		`*MbigDefensive	`9P	@!	@#	@)	`(w	@&	@#	`.N				
-		`*Mcancelable	`9Q	@!	@#	@)	`(w	@&	@#	`.O				
-		`*MdispellableAny	`9R	@!	@#	@)	`(w	@&	@#	`6E				
-		`*MexternalDefensive	`9T	@!	@#	@)	`(w	@&	@#	`.V				
-		`*MincludeDispellable	`9V	@!	@#	@)	`(w	@&	@#	`6V				
-		`*MnotCancelable	`9Y	@!	@#	@)	`(w	@&	@#	`.a				
-		`*Mraid	`9a	@!	@#	@)	`(w	@&	@#	`6H				
-		`*MraidInCombat	`9b	@!	@#	@)	`(w	@&	@#	`,L				
-		`)sbuffAuraBarFill	`9d	@!	@#	@)	`)!	@(	@#	`,J				
-		`*<	`9A	@!	@#	@)	`)!	@(	@#	`,q				
-		`*<	`9B	@!	@#	@)	`)!	@(	@#	`,g				
-		`*<	`9C	@!	@#	@)	`)!	@&	@#	`3!				
-		`*<	`9D	@!	@#	@)	`)!	@F	@#	`,f				
-		`*<	`9E	@!	@#	@)	`)!	@(	@#	`,p				
-		`*<	`9F	@!	@#	@)	`)!	@(	@#	`,h				
-		`*<	`9G	@!	@#	@)	`)!	@(	@#	`,i				
-		`*<	`9H	@!	@#	@)	`)!	@(	@#	`,j				
-		`*<	`9I	@!	@#	@)	`)!	@F	@#	`,u				
-		`*<	`9J	@!	@#	@)	`)!	@(	@#	`,v				
-		`*<	`9K	@!	@#	@)	`)!	@(	@#	`!I				
-		`*<	`9L	@!	@#	@)	`)!	@(	@#	`,w				
-	@7	`*Menabled	`9S	@!	@#	@)	`(w	@&	@#	`,G				
-		`*MincludeNameplateOnly	`9W	@!	@#	@)	`(w	@&	@#	`0$				
-		`*MonlyImportant	`9^	@!	@#	@)	`(w	@&	@#	`,K				
-		`7n	`9_	@!	@#	@)	`(w	@&	@#	`)M				
-		`)sbuffShowAuraBars	`9k	@!	@#	@)	`)!	@&	@#	`,x				
-@g	@5	`7mmaxDuration	`:)	@!	@#	@)	`(u	@$	@#	`*L				
-		`,5crowdControl	`9}	@!	@#	@)	`(u	@&	@#	`.T				
-		`,5dispellableAny	`:!	@!	@#	@)	`(u	@&	@#	`6F				
-		`,5includeDispellable	`:&	@!	@#	@)	`(u	@&	@#	`6X				
-		`,5raid	`:.	@!	@#	@)	`(u	@&	@#	`6Y				
-		`,5raidInCombat	`:/	@!	@#	@)	`(u	@&	@#	`,L				
-		`)sdebuffAuraBarFill	`:1	@!	@#	@)	`)+	@(	@#	`,J				
-		`*N	`9n	@!	@#	@)	`)+	@(	@#	`,q				
-		`*N	`9o	@!	@#	@)	`)+	@(	@#	`,g				
-		`*N	`9p	@!	@#	@)	`)+	@F	@#	`,f				
-		`*N	`9q	@!	@#	@)	`)+	@(	@#	`,p				
-		`*N	`9r	@!	@#	@)	`)+	@(	@#	`,h				
-		`*N	`9s	@!	@#	@)	`)+	@(	@#	`,i				
-		`*N	`9t	@!	@#	@)	`)+	@(	@#	`,j				
-		`*N	`9u	@!	@#	@)	`)+	@F	@#	`,u				
-		`*N	`9v	@!	@#	@)	`)+	@(	@#	`,v				
-		`*N	`9w	@!	@#	@)	`)+	@(	@#	`!I				
-		`*N	`9x	@!	@#	@)	`)+	@(	@#	`,w				
-	@7	`,5enabled	`:#	@!	@#	@)	`(u	@&	@#	`,G				
-		`,5includeNameplateOnly	`:(	@!	@#	@)	`(u	@&	@#	`0$				
-		`,5onlyImportant	`:,	@!	@#	@)	`(u	@&	@#	`,K				
-		`0X	`:-	@!	@#	@)	`(u	@&	@#	`)M				
-		`)sdebuffShowAuraBars	`:8	@!	@#	@)	`)+	@&	@#	`,x				
+@i	@7	`0{	`-}	@!	`,Y	@)	@?	@&	@#	`)t				
+		`0}	`.#	@!	`/,	@)	@?	@&	@#	`)w				
+		`3j	`/y	@!	`,Y	@)	@?	@&	@#	`.e				
+		`1!	`.$	@!	`,Y	@)	@?	@&	@#	`)x				
 ]=],
     [=[
-@g	@5	`7o	`:*	@!	@#	@)	`(u	@&	@#	`3C				
+@i	@4	`0^	`-r	@!	`-8	@)	@?	@$	@#	X	x			
+		`0_	`-s	@!	`-8	@)	@?	@$	@#	Y	y			
+		`0a	`-t	@!	`-8	@)	@?	@$	@#	`)5				
+		`0b	`-u	@!	`-9	@)	@?	@$	@#	@y	@O			
 ]=],
     [=[
-@w	@7	~.pvpIndicatorShowOpenWorldFaction	`:ropen_world_faction	@!	@W	@x	`2e	@&	~	Faction Symbol Without PvP Flag				1
+@i	@4	`0c	`-|	@!	`,Y	@)	@?	@$	@#	`)2				
 ]=],
     [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@m	
+@i	@4	`0d	`.(	@!	`/,	@)	@?	@$	@#	X	x			
+		`0e	`.)	@!	`/,	@)	@?	@$	@#	Y	y			
+		`0f	`.*	@!	`/,	@)	@?	@$	@#	`)5				
+		`0s	`-l	@!	`-8	@)	@?	@(	@#	@V				
+		`0v	`-p	@!	`-9	@)	@?	@(	@#	`)4				
+		`1#	`.&	@!	`/,	@)	@?	@(	@#	@V				
+	@C	`0|	`.!	@!	`,Y	@)	@?	@&	@#	`)u				
+`*A	@5	@2castbarFocusTargetNameAlign	`5:	@!	@J	@.	`)#	@(	~	`0)				1
+	@7	@2castbarFocusShowTargetName	`2Z	@!	@J	@.	`)#	@&	~	`*A				1
+	@4	@2castbarFocusTargetNameFontSize	`5<	@!	@J	@.	`)#	@$	~	`(v				1
+		@2castbarFocusTargetNamePosition	`5;	@!	@J	@.	`)#	@(	~	`*F				1
+`!H	@H	@2castbarFocusFrameLevelOffset	`2W	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2castbarFocusBackend	`2V	@!	@J			@&	~	`0/				
+	@7	@2enableFocusCastbar	`0!	@!	@J	@.	@b	@;	~	`-$				
+		`(*	`2F	@3	`!L			@&	@3	`&X				f
 ]=],
     [=[
-@i	@5	`0s	`-k	@!	`-5	@)	@?	@(	@#	`)H				
+`!H	@4	@2castbarFocusBarHeight	`2X	@!	@J	@.	@b	@$	~	@y	@O			1
+		@2castbarFocusBarWidth	`2Y	@!	@J	@.	@b	@$	~	`0;	@h			1
+		@2castbarFocusMatchWidth	`2a	@!	@J	@.	@b	@(	~	`,3	@h			1
+`*B	@H	@2castbarFocusIconFrameLevelOffset	`2L	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2castbarFocusIconBorderStyle	`2J	@!	@J	@.	`(z	@(	~	`$8				1
+		@2castbarFocusIconBorderThickness	`2K	@!	@J	@.	`(z	@$	~	`,0				
+		`.L	`/}	@!	@J	@.	`(z	@&	~	`,R		`$kuf_focus.unit.portrait.portraitcastspellicon		1
+	@7	@2castbarFocusShowIcon	`/z	@!	@J	@.	`(z	@&	~	`*B				1
+	@4	@2castbarFocusIconPosition	`2M	@!	@J	@.	`(z	@(	~	`)4				1
+		@2castbarFocusIconSize	`2N	@!	@J	@.	`(z	@$	~	`(v	@4			1
+		@2castbarFocusIconSpacing	`2O	@!	@J	@.	`(z	@$	~	`,1				1
+		@2castbarFocusIconZoom	`2P	@!	@J	@.	`(z	@$	~	`)2				1
+`*C	@7	@2castbarFocusShowSpellName	`/{	@!	@J	@.	`)#	@&	~	`*C				1
+	@4	@2castbarFocusSpellNameFontSize	`2R	@!	@J	@.	`)#	@$	~	`(v				1
+		@2castbarFocusSpellNameMaxWidth	`2^	@!	@J	@.	`(m	@$	~	`0:	@h			1
+		@2castbarFocusSpellNamePosition	`2Q	@!	@J	@.	`)#	@(	~	`*F				1
+	@C	@2castbarFocusSpellNameTruncate	`2_	@!	@J	@.	`(m	@(	~	`0T				
+`*R	@7	@2showFocusCastTime	`/|	@!	@J	@.	`)o	@&	~	`*R				1
+	@4	@2castbarFocusTimeFontSize	`2U	@!	@J	@.	`)o	@$	~	`(v				1
+		@2castbarFocusTimePosition	`2T	@!	@J	@.	`)o	@(	~	`*F				1
+	@C	@2castbarFocusTimeFormat	`2S	@!	@J	@.	`)o	@(	~	`._				1
 ]=],
     [=[
-@i	@7	`,7	`*B	@!	`-5	@)	@?	@&	@#	`)m				
-@g	@5	`1(	`.,	@!	`-8	@)	@B	@(	@#	`)H				
+@f	@5	`0p	`.G	@!	`-=	@)	@B	@$	@#	`)^				
+		`1$	`.2	@!	`-;	@)	@B	@$	@#	`)D				
+		`1&	`.-	@!	`-;	@)	@B	@(	@#	`)y				
+		`1)	`./	@!	`-<	@)	@B	@(	@#	`)r				
 ]=],
     [=[
-@g	@7	`,9	`*C	@!	`-8	@)	@B	@&	@#	`)m				
+@f	@5	`15	`..	@!	`-=	@)	@B	@(	@#	`*S				
 ]=],
     [=[
-@i	@7	`7n	`9Z	@!	@#	@)	`(w	@&	@#	`)M				
+@f	@7	`10	`.>	@!	`-=	@)	@B	@&	@#	`)t				
+		`12	`.A	@!	`/-	@)	@B	@&	@#	`)w				
+		`13	`.B	@!	`-=	@)	@B	@&	@#	`)x				
 ]=],
     [=[
-@g	@7	`0X	`:+	@!	@#	@)	`(u	@&	@#	`)M				
+@f	@4	`0h	`.3	@!	`-;	@)	@B	@$	@#	X	x			
+		`0i	`.4	@!	`-;	@)	@B	@$	@#	Y	y			
+		`0j	`.5	@!	`-;	@)	@B	@$	@#	`)5				
+		`0k	`.6	@!	`-<	@)	@B	@$	@#	@y	@O			
 ]=],
     [=[
-@g	@7	`0X	`5A	@!	@#	@)	`(u	@&	@#	`,s				
+@f	@4	`0l	`.=	@!	`-=	@)	@B	@$	@#	`)2				
 ]=],
     [=[
-@i	@5	`0e	`.&	@!	`,S	@)	@?	@$	@#	`)U				
-		`0o	`-m	@!	`-4	@)	@?	@$	@#	`)=				
-		`0p	`-i	@!	`-4	@)	@?	@(	@#	`)p				
-		`0r	`-j	@!	`-5	@)	@?	@(	@#	`)i				
+@f	@4	`0m	`.D	@!	`/-	@)	@B	@$	@#	X	x			
+		`0n	`.E	@!	`/-	@)	@B	@$	@#	Y	y			
+		`0o	`.F	@!	`/-	@)	@B	@$	@#	`)5				
+		`1(	`.,	@!	`-;	@)	@B	@(	@#	@V				
+		`1+	`.1	@!	`-<	@)	@B	@(	@#	`)4				
+		`14	`.C	@!	`/-	@)	@B	@(	@#	@V				
+	@C	`11	`.?	@!	`-=	@)	@B	@&	@#	`)u				
 ]=],
     [=[
-@i	@5	`3t	`/r	@!	`,S	@)	@?	@(	@#	`.j				
+Focus kick	@7	`&u	`4menable.~.kick.icon	@3	`!O			@&	@3	`&?				f
+		@2~KickShowCastbar	`4m~.kick.show.castbar	@3	`!O			@&	@3	`&U				f
+	@4	@2~KickIconHeight	`8sheight	@3	`!O			@$	@3	@y	@O			1
+		`8?	`4mreset.position	@3	`!O			@;	@3	`&L	x			
+		`8?	`8tx	@3	`!O			@$	@3	`$+	x			1
+		@2~KickIconOffsetY	`8ty	@3	`!O			@$	@3	`$,	y			1
+		@2~KickIconWidth	`8swidth	@3	`!O			@$	@3	`!1	@h			1
+		@2~KickTextSize	`4mtext	@3	`!O			@$	@3	`!J				1
 ]=],
     [=[
-@i	@7	`0y	`-y	@!	`,S	@)	@?	@&	@#	`)k				
-		`0{	`-{	@!	`/$	@)	@?	@&	@#	`)n				
-		`3s	`/s	@!	`,S	@)	@?	@&	@#	`._				
-		`0|	`-|	@!	`,S	@)	@?	@&	@#	`)o				
+`!)	@7	`2n	`$kuf_~target.unit.basics.enable_now	uf_~target	`*:			@;	~target	`!7				
 ]=],
     [=[
-@i	@4	`0Y	`-n	@!	`-4	@)	@?	@$	@#	X	x			
-		`0Z	`-o	@!	`-4	@)	@?	@$	@#	Y	y			
-		`0^	`-p	@!	`-4	@)	@?	@$	@#	`)1				
-		`0_	`-q	@!	`-5	@)	@?	@$	@#	@y	@P			
+@w	@7	~.showPvpIndicator	`)B	@!	@W	@x	`2i	@&	~	`)=				
 ]=],
     [=[
-@i	@4	`0a	`-x	@!	`,S	@)	@?	@$	@#	`)-				
+@w	@7	~.showRaidGroupInName	`)B	@!	@W	@x	`:i	@&	~	`)=				
 ]=],
     [=[
-@i	@4	`0b	`.!	@!	`/$	@)	@?	@$	@#	X	x			
-		`0c	`.#	@!	`/$	@)	@?	@$	@#	Y	y			
-		`0d	`.$	@!	`/$	@)	@?	@$	@#	`)1				
-		`0q	`-h	@!	`-4	@)	@?	@(	@#	@V				
-		`0t	`-l	@!	`-5	@)	@?	@(	@#	`).				
-		`0}	`-}	@!	`/$	@)	@?	@(	@#	@V				
-	@C	`0z	`-z	@!	`,S	@)	@?	@&	@#	`)l				
-`*6	@5	@2castbarFocusTargetNameAlign	`5E	@!	@J	@.	`(v	@(	~	`0#				1
-	@7	@2castbarFocusShowTargetName	`2X	@!	@J	@.	`(v	@&	~	`*6				1
-	@4	@2castbarFocusTargetNameFontSize	`5G	@!	@J	@.	`(v	@$	~	`(n				1
-		@2castbarFocusTargetNamePosition	`5F	@!	@J	@.	`(v	@(	~	`*;				1
-`!P	@H	@2castbarFocusFrameLevelOffset	`2U	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2castbarFocusBackend	`2T	@!	@J			@&	~	`0+				
-	@7	@2enableFocusCastbar	`/x	@!	@J	@.	@_	@;	~	`,|				
-		`(#	`2D	@3	`!K			@&	@3	`&W				f
+@w	@4	~.pvpIndicatorSize	`)C	@!	@W	@x	`2i	@$	~	`)>	@4			
 ]=],
     [=[
-`!P	@4	@2castbarFocusBarHeight	`2V	@!	@J	@.	@_	@$	~	@y	@P			1
-		@2castbarFocusBarWidth	`2W	@!	@J	@.	@_	@$	~	`07	@h			1
-		@2castbarFocusMatchWidth	`2^	@!	@J	@.	@_	@(	~	`,-	@h			1
-`*7	@H	@2castbarFocusIconFrameLevelOffset	`2J	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2castbarFocusIconBorderStyle	`2H	@!	@J	@.	`(p	@(	~	`$9				1
-		@2castbarFocusIconBorderThickness	`2I	@!	@J	@.	`(p	@$	~	`*}				
-		`.G	`/w	@!	@J	@.	`(p	@&	~	`,M		`$juf_focus.unit.portrait.portraitcastspellicon		1
-	@7	@2castbarFocusShowIcon	`/t	@!	@J	@.	`(p	@&	~	`*7				1
-	@4	@2castbarFocusIconPosition	`2K	@!	@J	@.	`(p	@(	~	`).				1
-		@2castbarFocusIconSize	`2L	@!	@J	@.	`(p	@$	~	`(n	@4			1
-		@2castbarFocusIconSpacing	`2M	@!	@J	@.	`(p	@$	~	`,+				1
-		@2castbarFocusIconZoom	`2N	@!	@J	@.	`(p	@$	~	`)-				1
-`*8	@7	@2castbarFocusShowSpellName	`/u	@!	@J	@.	`(v	@&	~	`*8				1
-	@4	@2castbarFocusSpellNameFontSize	`2P	@!	@J	@.	`(v	@$	~	`(n				1
-		@2castbarFocusSpellNameMaxWidth	`2Y	@!	@J	@.	@|	@$	~	`06	@h			1
-		@2castbarFocusSpellNamePosition	`2O	@!	@J	@.	`(v	@(	~	`*;				1
-	@C	@2castbarFocusSpellNameTruncate	`2Z	@!	@J	@.	@|	@(	~	`0R				
-`*H	@7	@2showFocusCastTime	`/v	@!	@J	@.	`)h	@&	~	`*H				1
-	@4	@2castbarFocusTimeFontSize	`2S	@!	@J	@.	`)h	@$	~	`(n				1
-		@2castbarFocusTimePosition	`2R	@!	@J	@.	`)h	@(	~	`*;				1
-	@C	@2castbarFocusTimeFormat	`2Q	@!	@J	@.	`)h	@(	~	`.W				1
+@w	@4	~.raidGroupNameSize	`)C	@!	@W	@x	`:i	@$	~	`)>	@4			
 ]=],
     [=[
-@g	@5	`0n	`.C	@!	`-9	@)	@B	@$	@#	`)U				
-		`1!	`..	@!	`-7	@)	@B	@$	@#	`)=				
-		`1#	`.)	@!	`-7	@)	@B	@(	@#	`)p				
-		`1&	`.+	@!	`-8	@)	@B	@(	@#	`)i				
+@i	@H	`*sbuffLayer	`9P	@!	@#	@)	`)V	@$	@#	`(n	@H			
 ]=],
     [=[
-@g	@5	`13	`.*	@!	`-9	@)	@B	@(	@#	`*I				
+@i	@5	`)|buffGrowthX	`9M	@!	@#	@)	`)V	@(	@#	`*/				
+		`)|buffPerRow	`9R	@!	@#	@)	`)V	@$	@#	`*E				
+		`)|buffSortMethod	`9)	@!	@#	@)	`1:	@(	@#	`*&				
+		`)|buffSortReverse	`9(	@!	@#	@)	`1:	@(	@#	`*D				
 ]=],
     [=[
-@g	@7	`1.	`.:	@!	`-9	@)	@B	@&	@#	`)k				
-		`10	`.<	@!	`/&	@)	@B	@&	@#	`)n				
-		`11	`.=	@!	`-9	@)	@B	@&	@#	`)o				
+@i	@5	`)|maxBuffs	`9Q	@!	@#	@)	`)V	@$	@#	Max				
+	@7	`7ThidePermanent	`9A	@!	@#	@)	`)$	@&	@#	`*U				
 ]=],
     [=[
-@g	@4	`0f	`./	@!	`-7	@)	@B	@$	@#	X	x			
-		`0g	`.0	@!	`-7	@)	@B	@$	@#	Y	y			
-		`0h	`.1	@!	`-7	@)	@B	@$	@#	`)1				
-		`0i	`.2	@!	`-8	@)	@B	@$	@#	@y	@P			
+@i	@7	`)|showBuffs	`9U	@!	@#	@)	`)V	@&	@#	`,U				
+	@4	`*sbuffAnchor	`9K	@!	@#	@)	`)V	@(	@#	@V				
 ]=],
     [=[
-@g	@4	`0j	`.9	@!	`-9	@)	@B	@$	@#	`)-				
+@i	@4	`*sbuffGroupIconSize	`9O	@!	@#	@)	`)V	@$	@#	`(v	@4			
+		`*sbuffIconHeightPercent	`9N	@!	@#	@)	`)V	@$	@#	`+0				
 ]=],
     [=[
-@g	@4	`0k	`.?	@!	`/&	@)	@B	@$	@#	X	x			
-		`0l	`.A	@!	`/&	@)	@B	@$	@#	Y	y			
-		`0m	`.B	@!	`/&	@)	@B	@$	@#	`)1				
-		`1$	`.(	@!	`-7	@)	@B	@(	@#	@V				
-		`1)	`.-	@!	`-8	@)	@B	@(	@#	`).				
-		`12	`.>	@!	`/&	@)	@B	@(	@#	@V				
-	@C	`1/	`.;	@!	`-9	@)	@B	@&	@#	`)l				
+@i	@4	`*sbuffSpacing	`9T	@!	@#	@)	`)V	@$	@#	Gap				
 ]=],
     [=[
-Focus kick	@7	`&p	`4venable.~.kick.icon	@3	`!N			@&	@3	`&?				f
-		@2~KickShowCastbar	`4v~.kick.show.castbar	@3	`!N			@&	@3	`&T				f
-	@4	@2~KickIconHeight	`9-height	@3	`!N			@$	@3	@y	@P			1
-		`8T	`4vreset.position	@3	`!N			@;	@3	`&L	x			
-		`8T	`9.x	@3	`!N			@$	@3	`$+	x			1
-		@2~KickIconOffsetY	`9.y	@3	`!N			@$	@3	`$,	y			1
-		@2~KickIconWidth	`9-width	@3	`!N			@$	@3	`!1	@h			1
-		@2~KickTextSize	`4vtext	@3	`!N			@$	@3	`!J				1
+@f	@H	`*sdebuffLayer	`9{	@!	@#	@)	`)X	@$	@#	`(n	@H			
 ]=],
     [=[
-`!*	@7	`/}	`$juf_~target.unit.basics.enable_now	uf_~target	`*(			@;	~target	`!5				
+@f	@5	`)|debuffGrowthX	`9x	@!	@#	@)	`)X	@(	@#	`*/				
+		`)|debuffPerRow	`9}	@!	@#	@)	`)X	@$	@#	`*E				
+		`)|debuffSortMethod	`9+	@!	@#	@)	`1G	@(	@#	`*&				
+		`)|debuffSortReverse	`9*	@!	@#	@)	`1G	@(	@#	`*D				
 ]=],
     [=[
-@w	@7	~.showPvpIndicator	`);	@!	@W	@x	`2e	@&	~	`)7				
+@f	@5	`)|maxDebuffs	`9|	@!	@#	@)	`)X	@$	@#	Max				
+	@7	`7UhidePermanent	`9l	@!	@#	@)	`)!	@&	@#	`*U				
 ]=],
     [=[
-@w	@7	~.showRaidGroupInName	`);	@!	@W	@x	`;;	@&	~	`)7				
+@f	@7	`)|showDebuffs	`:$	@!	@#	@)	`)X	@&	@#	`,U				
+	@4	`*sdebuffAnchor	`9v	@!	@#	@)	`)X	@(	@#	@V				
 ]=],
     [=[
-@w	@4	~.pvpIndicatorSize	`)<	@!	@W	@x	`2e	@$	~	`)8	@4			
+@f	@4	`*sdebuffGroupIconSize	`9z	@!	@#	@)	`)X	@$	@#	`(v	@4			
+		`*sdebuffIconHeightPercent	`9y	@!	@#	@)	`)X	@$	@#	`+0				
 ]=],
     [=[
-@w	@4	~.raidGroupNameSize	`)<	@!	@W	@x	`;;	@$	~	`)8	@4			
+@f	@4	`*sdebuffSpacing	`:#	@!	@#	@)	`)X	@$	@#	Gap				
 ]=],
     [=[
-@i	@H	`*jbuffLayer	`9h	@!	@#	@)	`)P	@$	@#	`(e	@H			
+@w	@5	`2q	`:?	@!	@W	@.	`(m	@&	~	`5}				f
+		`2q	`:A	@!	@W	@.	`!/	@&	~	`6k				f
 ]=],
     [=[
-@i	@5	`)sbuffGrowthX	`9e	@!	@#	@)	`)P	@(	@#	`*$				
-		`)sbuffPerRow	`9j	@!	@#	@)	`)P	@$	@#	`*:				
-		`)sbuffSortMethod	`9=	@!	@#	@)	`18	@(	@#	`)w				
-		`)sbuffSortReverse	`9<	@!	@#	@)	`18	@(	@#	`*9				
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@m	
+		`+E	`#c	@+	@a			@F	@*	`!n			@m	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@m	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@m	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@m	
+		`+F	`#d	@+	@a			@&	@*	`!w			@m	
+		`+I	`#g	@+	@a			@$	@*	`!f			@m	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@m	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@m	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@m	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@m	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@m	
+`!H	@:	@2~CastbarOverrideColor	`8u	@G	`!M	@I	`!>	@F	@:	Focus interruptible cast color				
+	@7	`8>	`8v	@G	`!M	@I	`!>	@&	@:	Focus override				1
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@m	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@m	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@m	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@m	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@m	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@m	
+		`+^	`#Q	@+	@=			@;	@*	Up			@m	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@m	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)d	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@m	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@m	
+		`,$	`#i	@+	@v			@$	@*	`!R			@m	
+		`,&	`#j	@+	@v			@F	@*	`!x			@m	
+		`,)	`#l	@+	@v			@$	@*	`!T			@m	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@m	
+		`+_	`#R	@+	@=			@$	@*	`!V			@m	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@m	
+		`+o	`#L	@+	@=			@$	@*	`!s			@m	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@m	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@m	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@m	
+		`+n	`#K	@+	@=			@&	@*	`!r			@m	
+		`,(	`#k	@+	@v			@&	@*	`#-			@m	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@m	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@m	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@m	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@m	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@m	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@m	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@m	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@m	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@m	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@m	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@m	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@m	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@m	
+		`,*	`#m	@+	@v			@(	@*	@|			@m	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)d	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)d	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)d	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)d	
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)d	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)d	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)d	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)d	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)d	
 ]=],
     [=[
-@i	@5	`)smaxBuffs	`9i	@!	@#	@)	`)P	@$	@#	Max				
-	@7	`7lhidePermanent	`9U	@!	@#	@)	`(w	@&	@#	`*K				
+		`(x	`#v	@/	@u			@$	@/	`!W			`)d	
+		`(x	`#w	@/	@u			@&	@/	`!{			`)d	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)d	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)d	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)d	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@m	
+		`+y	`$)	@+	@=			@;	@*	`!4			@m	
+		`+z	`$*	@+	@=			@;	@*	`!5			@m	
+		`+{	`#S	@+	@=			@;	@*	Up			@m	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)d	
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@m	
+		`+|	`#T	@+	@=			@$	@*	`#$			@m	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@m	
+		`+v	`#M	@+	@=			@&	@*	`#!			@m	
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@m	
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@m	
 ]=],
     [=[
-@i	@7	`)sshowBuffs	`9m	@!	@#	@)	`)P	@&	@#	`,O				
-	@4	`*jbuffAnchor	`9c	@!	@#	@)	`)P	@(	@#	@V				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)e	
 ]=],
     [=[
-@i	@4	`*jbuffGroupIconSize	`9g	@!	@#	@)	`)P	@$	@#	`(n	@4			
-		`*jbuffIconHeightPercent	`9f	@!	@#	@)	`)P	@$	@#	`+*				
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@n	
 ]=],
     [=[
-@i	@4	`*jbuffSpacing	`9l	@!	@#	@)	`)P	@$	@#	Gap				
+`!)	@7	focus.enabled	`:(	@!	`*:			@;	~	`!7				
 ]=],
     [=[
-@g	@H	`*jdebuffLayer	`:5	@!	@#	@)	`)R	@$	@#	`(e	@H			
+`!H	@5	`.L	`(wportraitcastspellicon	@!	@U	@.	`(m	@&	~	`,R				1
 ]=],
     [=[
-@g	@5	`)sdebuffGrowthX	`:2	@!	@#	@)	`)R	@(	@#	`*$				
-		`)sdebuffPerRow	`:7	@!	@#	@)	`)R	@$	@#	`*:				
-		`)sdebuffSortMethod	`9?	@!	@#	@)	`1E	@(	@#	`)w				
-		`)sdebuffSortReverse	`9>	@!	@#	@)	`1E	@(	@#	`*9				
+`!.	@:	`:|	`:W	@!	`)7	`)p	`)G	@$	~	`.^				n1
+		`5t	`5h	@!	`)7	`)p	`)G	@$	~	`,/				`5j
 ]=],
     [=[
-@g	@5	`)smaxDebuffs	`:6	@!	@#	@)	`)R	@$	@#	Max				
-	@7	`7mhidePermanent	`:$	@!	@#	@)	`(u	@&	@#	`*K				
+`!.	@5	`:}	`:H	@!	@C	@.	hp	@&	~	`.k				1
 ]=],
     [=[
-@g	@7	`)sshowDebuffs	`::	@!	@#	@)	`)R	@&	@#	`,O				
-	@4	`*jdebuffAnchor	`:0	@!	@#	@)	`)R	@(	@#	@V				
+`!.	@C	`:{	`:G	@!	@C	@.	hp	@&	~	`3(				f
+		`5u	`5B	@!	@C	@.	hp	@(	~	`+,				s-
 ]=],
     [=[
-@g	@4	`*jdebuffGroupIconSize	`:4	@!	@#	@)	`)R	@$	@#	`(n	@4			
-		`*jdebuffIconHeightPercent	`:3	@!	@#	@)	`)R	@$	@#	`+*				
+`!*	@4	`2o	`2e	@!	@C	@.	`*#	@$	~	`(v				1
 ]=],
     [=[
-@g	@4	`*jdebuffSpacing	`:9	@!	@#	@)	`)R	@$	@#	Gap				
+`!C	@5	`2p	`:+	@!	@U			@&	~	`!C				1
+		`2p	`:1	@!	@U	@.	@b	@R	~	`)4				1
 ]=],
     [=[
-@w	@5	`2j	`:p	@!	@W	@.	@|	@&	~	`6A				f
-		`2j	`:q	@!	@W	@.	`!/	@&	~	`7&				f
+`!)	@7	`2n	`:)	@!	`*:			@&	~	`!7				f
 ]=],
     [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@m	
-		`+>	`#c	@+	@b			@F	@*	`!o			@m	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@m	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@m	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@m	
-		`+?	`#d	@+	@b			@&	@*	`!x			@m	
-		`+C	`#g	@+	@b			@$	@*	`!g			@m	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@m	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@m	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@m	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@m	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@m	
-`!P	@:	@2~CastbarOverrideColor	`9/	@G	`!L	@I	`!A	@F	@:	Focus interruptible cast color				
-	@7	`8S	`90	@G	`!L	@I	`!A	@&	@:	Focus override				1
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@m	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@m	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@m	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@m	
-		`+S	`$$	@+	@=			@;	@*	`!6			@m	
-		`+T	`$&	@+	@=			@;	@*	`!7			@m	
-		`+U	`#Q	@+	@=			@;	@*	Up			@m	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@m	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)Y	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@m	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@m	
-		`+z	`#i	@+	@v			@$	@*	`!S			@m	
-		`+{	`#j	@+	@v			@F	@*	`!y			@m	
-		`+}	`#l	@+	@v			@$	@*	`!U			@m	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@m	
-		`+V	`#R	@+	@=			@$	@*	`!W			@m	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@m	
-		`+i	`#L	@+	@=			@$	@*	`!t			@m	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@m	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@m	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@m	
-		`+h	`#K	@+	@=			@&	@*	`!s			@m	
-		`+|	`#k	@+	@v			@&	@*	`#.			@m	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@m	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@m	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@m	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@m	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@m	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@m	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@m	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@m	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@m	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@m	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@m	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@m	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@m	
-		`,!	`#m	@+	@v			@(	@*	@}			@m	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)Y	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)Y	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)Y	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)Y	
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)Y	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)Y	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)Y	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)Y	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)Y	
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@n	
+		`+E	`#c	@+	@a			@F	@*	`!n			@n	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@n	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@n	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@n	
+		`+F	`#d	@+	@a			@&	@*	`!w			@n	
+		`+I	`#g	@+	@a			@$	@*	`!f			@n	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@n	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@n	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@n	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@n	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@n	
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@n	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@n	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@n	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@n	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@n	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@n	
+		`+^	`#Q	@+	@=			@;	@*	Up			@n	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@n	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)e	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@n	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@n	
+		`,$	`#i	@+	@v			@$	@*	`!R			@n	
+		`,&	`#j	@+	@v			@F	@*	`!x			@n	
+		`,)	`#l	@+	@v			@$	@*	`!T			@n	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@n	
+		`+_	`#R	@+	@=			@$	@*	`!V			@n	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@n	
+		`+o	`#L	@+	@=			@$	@*	`!s			@n	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@n	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@n	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@n	
+		`+n	`#K	@+	@=			@&	@*	`!r			@n	
+		`,(	`#k	@+	@v			@&	@*	`#-			@n	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@n	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@n	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@n	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@n	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@n	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@n	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@n	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@n	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@n	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@n	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@n	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@n	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@n	
+		`,*	`#m	@+	@v			@(	@*	@|			@n	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)e	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)e	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)e	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)e	
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)e	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)e	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)e	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)e	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)e	
+		`(x	`#v	@/	@u			@$	@/	`!W			`)e	
+		`(x	`#w	@/	@u			@&	@/	`!{			`)e	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)e	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)e	
 ]=],
     [=[
-		`(m	`#v	@/	@u			@$	@/	`!X			`)Y	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)Y	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)Y	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)Y	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)Y	
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@m	
-		`+s	`$)	@+	@=			@;	@*	`!6			@m	
-		`+t	`$*	@+	@=			@;	@*	`!7			@m	
-		`+u	`#S	@+	@=			@;	@*	Up			@m	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)Y	
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@m	
-		`+v	`#T	@+	@=			@$	@*	`#&			@m	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@m	
-		`+p	`#M	@+	@=			@&	@*	`##			@m	
-`!*	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@m	
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@m	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)e	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@n	
+		`+y	`$)	@+	@=			@;	@*	`!4			@n	
+		`+z	`$*	@+	@=			@;	@*	`!5			@n	
+		`+{	`#S	@+	@=			@;	@*	Up			@n	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)e	
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@n	
+		`+|	`#T	@+	@=			@$	@*	`#$			@n	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@n	
+		`+v	`#M	@+	@=			@&	@*	`#!			@n	
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@n	
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@n	
 ]=],
     [=[
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)Z	
+@i	@:	`,<	`-v	@!	`-G	@)	@?	@$	@#	@k				
+		`,<	`-w	@!	`-G	@)	@?	@F	@#	`)M				
+	@H	`0w	`-x	@!	`-G	@)	@?	@$	@#	`(n	@H			
+	@5	`0x	`-y	@!	`-G	@)	@?	@$	@#	`)T				
+		`0y	`-z	@!	`-G	@)	@?	@$	@#	`)U				
+		`0z	`-{	@!	`-G	@)	@?	@(	@#	`)R				
+	@7	`,=	`*L	@!	`-F	@)	@?	@&	@#	`*0				
+@f	@:	`,>	`.7	@!	`-K	@)	@B	@$	@#	@k				
+		`,>	`.8	@!	`-K	@)	@B	@F	@#	`)M				
+	@H	`1,	`.9	@!	`-K	@)	@B	@$	@#	`(n	@H			
+	@5	`1-	`.:	@!	`-K	@)	@B	@$	@#	`)T				
+		`1.	`.;	@!	`-K	@)	@B	@$	@#	`)U				
+		`1/	`.<	@!	`-K	@)	@B	@(	@#	`)R				
+	@7	`,?	`*M	@!	`-I	@)	@B	@&	@#	`*0				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)i	
 ]=],
     [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@n	
+@w	@7	`;5	`::~_happiness	@!	@W	`2l	`5m	@&	@!	Pet Happiness				t
+		`;5	`)B	@!	@W	@x	`5m	@&	~	`)=				
+	@4	~.~HappinessIndicatorSize	`)C	@!	@W	@x	`5m	@$	~	`)>	@4			
 ]=],
     [=[
-`!*	@7	focus.enabled	`:<	@!	`*(			@;	~	`!5				
-		`/}	`5C	@!	`*(			@&	~	`!5				f
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@o	
 ]=],
     [=[
-`!P	@5	`.G	`*_portraitcastspellicon	@!	@N	@.	@|	@&	~	`,M				1
+@i	@5	`0u	`-o	@!	`-F	@)	@?	@(	@#	`)N				
+	@7	`,=	`*L	@!	`-F	@)	@?	@&	@#	`)v				
+@f	@5	`1*	`.0	@!	`-I	@)	@B	@(	@#	`)N				
+	@7	`,?	`*M	@!	`-I	@)	@B	@&	@#	`)v				
+@w	@7	`;6	`::~_xp	@!	@W	`2l	`2h	@&	@!	Pet XP Bar				1
+		`;6	`)B	@!	@W	@x	`2h	@&	~	`)=				
+	@4	~.~XPBarSize	`)C	@!	@W	@x	`2h	@$	~	`)>	@4			
+		~.~XPBarWidth	`:8placement.msuf2_~_xp_width	@!	@W	@x	`2h	@$	~	Pet XP bar width	@h			1
 ]=],
     [=[
-`!3	@5	`.H	`5H	@!	@N			@&	~	`!3				1
-		`.H	`5J	@!	@N	@.	@_	@S	~	`).				1
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@o	
+		`+E	`#c	@+	@a			@F	@*	`!n			@o	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@o	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@o	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@o	
+		`+F	`#d	@+	@a			@&	@*	`!w			@o	
+		`+I	`#g	@+	@a			@$	@*	`!f			@o	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@o	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@o	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@o	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@o	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@o	
+@i	@5	`0g	`.+	@!	`,Z	@)	@?	@$	@#	`)^				
+		`0q	`-q	@!	`-E	@)	@?	@$	@#	`)D				
+		`0r	`-m	@!	`-E	@)	@?	@(	@#	`)y				
+		`0t	`-n	@!	`-F	@)	@?	@(	@#	`)r				
+		`3k	`/x	@!	`,Z	@)	@?	@(	@#	`.p				
+	@7	`0{	`-}	@!	`,Z	@)	@?	@&	@#	`)t				
+		`0}	`.#	@!	`/3	@)	@?	@&	@#	`)w				
+		`3j	`/y	@!	`,Z	@)	@?	@&	@#	`.e				
+		`1!	`.$	@!	`,Z	@)	@?	@&	@#	`)x				
+	@4	`0^	`-r	@!	`-E	@)	@?	@$	@#	X	x			
+		`0_	`-s	@!	`-E	@)	@?	@$	@#	Y	y			
+		`0a	`-t	@!	`-E	@)	@?	@$	@#	`)5				
+		`0b	`-u	@!	`-F	@)	@?	@$	@#	@y	@O			
+		`0c	`-|	@!	`,Z	@)	@?	@$	@#	`)2				
+		`0d	`.(	@!	`/3	@)	@?	@$	@#	X	x			
+		`0e	`.)	@!	`/3	@)	@?	@$	@#	Y	y			
+		`0f	`.*	@!	`/3	@)	@?	@$	@#	`)5				
+		`0s	`-l	@!	`-E	@)	@?	@(	@#	@V				
+		`0v	`-p	@!	`-F	@)	@?	@(	@#	`)4				
+		`1#	`.&	@!	`/3	@)	@?	@(	@#	@V				
+	@C	`0|	`.!	@!	`,Z	@)	@?	@&	@#	`)u				
+@f	@5	`0p	`.G	@!	`-J	@)	@B	@$	@#	`)^				
+		`1$	`.2	@!	`-H	@)	@B	@$	@#	`)D				
+		`1&	`.-	@!	`-H	@)	@B	@(	@#	`)y				
+		`1)	`./	@!	`-I	@)	@B	@(	@#	`)r				
+		`15	`..	@!	`-J	@)	@B	@(	@#	`*S				
+	@7	`10	`.>	@!	`-J	@)	@B	@&	@#	`)t				
+		`12	`.A	@!	`/4	@)	@B	@&	@#	`)w				
+		`13	`.B	@!	`-J	@)	@B	@&	@#	`)x				
+	@4	`0h	`.3	@!	`-H	@)	@B	@$	@#	X	x			
+		`0i	`.4	@!	`-H	@)	@B	@$	@#	Y	y			
+		`0j	`.5	@!	`-H	@)	@B	@$	@#	`)5				
+		`0k	`.6	@!	`-I	@)	@B	@$	@#	@y	@O			
+		`0l	`.=	@!	`-J	@)	@B	@$	@#	`)2				
+		`0m	`.D	@!	`/4	@)	@B	@$	@#	X	x			
+		`0n	`.E	@!	`/4	@)	@B	@$	@#	Y	y			
+		`0o	`.F	@!	`/4	@)	@B	@$	@#	`)5				
+		`1(	`.,	@!	`-H	@)	@B	@(	@#	@V				
+		`1+	`.1	@!	`-I	@)	@B	@(	@#	`)4				
+		`14	`.C	@!	`/4	@)	@B	@(	@#	@V				
+	@C	`11	`.?	@!	`-J	@)	@B	@&	@#	`)u				
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@o	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@o	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@o	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@o	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@o	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@o	
+		`+^	`#Q	@+	@=			@;	@*	Up			@o	
 ]=],
     [=[
-`!+	@7	`2i	`5K	@!	`(}			@&	~	`3V				f
+	@:	@2~FrameUsePlayerClassColor	`,duse_player_class_color	@!	`*:			@&	~	Player Class Color				1
+		`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@o	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)i	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@o	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@o	
+		`,$	`#i	@+	@v			@$	@*	`!R			@o	
+		`,&	`#j	@+	@v			@F	@*	`!x			@o	
+		`,)	`#l	@+	@v			@$	@*	`!T			@o	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@o	
+		`+_	`#R	@+	@=			@$	@*	`!V			@o	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@o	
+		`+o	`#L	@+	@=			@$	@*	`!s			@o	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@o	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@o	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@o	
+		`+n	`#K	@+	@=			@&	@*	`!r			@o	
+		`,(	`#k	@+	@v			@&	@*	`#-			@o	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@o	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@o	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@o	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@o	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@o	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@o	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@o	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@o	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@o	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@o	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@o	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@o	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@o	
+		`,*	`#m	@+	@v			@(	@*	@|			@o	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)i	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)i	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)i	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)i	
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)i	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)i	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)i	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)i	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)i	
+		`(x	`#v	@/	@u			@$	@/	`!W			`)i	
+		`(x	`#w	@/	@u			@&	@/	`!{			`)i	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)i	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)i	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)i	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@o	
+		`+y	`$)	@+	@=			@;	@*	`!4			@o	
+		`+z	`$*	@+	@=			@;	@*	`!5			@o	
+		`+{	`#S	@+	@=			@;	@*	Up			@o	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)i	
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@o	
+		`+|	`#T	@+	@=			@$	@*	`#$			@o	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@o	
+		`+v	`#M	@+	@=			@&	@*	`#!			@o	
 ]=],
     [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@n	
-		`+>	`#c	@+	@b			@F	@*	`!o			@n	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@n	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@n	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@n	
-		`+?	`#d	@+	@b			@&	@*	`!x			@n	
-		`+C	`#g	@+	@b			@$	@*	`!g			@n	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@n	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@n	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@n	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@n	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@n	
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@n	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@n	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@n	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@n	
-		`+S	`$$	@+	@=			@;	@*	`!6			@n	
-		`+T	`$&	@+	@=			@;	@*	`!7			@n	
-		`+U	`#Q	@+	@=			@;	@*	Up			@n	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@n	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)Z	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@n	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@n	
-		`+z	`#i	@+	@v			@$	@*	`!S			@n	
-		`+{	`#j	@+	@v			@F	@*	`!y			@n	
-		`+}	`#l	@+	@v			@$	@*	`!U			@n	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@n	
-		`+V	`#R	@+	@=			@$	@*	`!W			@n	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@n	
-		`+i	`#L	@+	@=			@$	@*	`!t			@n	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@n	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@n	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@n	
-		`+h	`#K	@+	@=			@&	@*	`!s			@n	
-		`+|	`#k	@+	@v			@&	@*	`#.			@n	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@n	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@n	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@n	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@n	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@n	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@n	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@n	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@n	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@n	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@n	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@n	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@n	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@n	
-		`,!	`#m	@+	@v			@(	@*	@}			@n	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)Z	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)Z	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)Z	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)Z	
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)Z	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)Z	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)Z	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)Z	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)Z	
-		`(m	`#v	@/	@u			@$	@/	`!X			`)Z	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)Z	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)Z	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)Z	
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@o	
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@o	
+		~.~HoTsEnabled	`:Zhots	@!	`:g			@&	~	`.l				1
+		~.~HoTsOnlyMine	`:Zhots_only_mine	@!	`:g			@&	~	`)S				1
 ]=],
     [=[
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)Z	
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@n	
-		`+s	`$)	@+	@=			@;	@*	`!6			@n	
-		`+t	`$*	@+	@=			@;	@*	`!7			@n	
-		`+u	`#S	@+	@=			@;	@*	Up			@n	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)Z	
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@n	
-		`+v	`#T	@+	@=			@$	@*	`#&			@n	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@n	
-		`+p	`#M	@+	@=			@&	@*	`##			@n	
-`!*	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@n	
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@n	
+`!*	@7	~.showHP	`:J	@!	@C	@.	hp	@&	~	`3L				f
+	@4	`2o	`2e	@!	@C	@.	`*#	@$	~	`(v				n10
 ]=],
     [=[
-@i	@:	`,6	`-r	@!	`-C	@)	@?	@$	@#	@k				
-		`,6	`-s	@!	`-C	@)	@?	@F	@#	`)G				
-	@H	`0u	`-t	@!	`-C	@)	@?	@$	@#	`(e	@H			
-	@5	`0v	`-u	@!	`-C	@)	@?	@$	@#	`)N				
-		`0w	`-v	@!	`-C	@)	@?	@$	@#	`)O				
-		`0x	`-w	@!	`-C	@)	@?	@(	@#	`)L				
-	@7	`,7	`*B	@!	`-B	@)	@?	@&	@#	`*&				
-@g	@:	`,8	`.3	@!	`-G	@)	@B	@$	@#	@k				
-		`,8	`.4	@!	`-G	@)	@B	@F	@#	`)G				
-	@H	`1*	`.5	@!	`-G	@)	@B	@$	@#	`(e	@H			
-	@5	`1+	`.6	@!	`-G	@)	@B	@$	@#	`)N				
-		`1,	`.7	@!	`-G	@)	@B	@$	@#	`)O				
-		`1-	`.8	@!	`-G	@)	@B	@(	@#	`)L				
-	@7	`,9	`*C	@!	`-E	@)	@B	@&	@#	`*&				
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)b	
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)j	
 ]=],
     [=[
-@w	@7	`<,	`5L~_happiness	@!	@W	`6)	`6&	@&	@!	Pet Happiness				t
-		`<,	`);	@!	@W	@x	`6&	@&	~	`)7				
-	@4	~.~HappinessIndicatorSize	`)<	@!	@W	@x	`6&	@$	~	`)8	@4			
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@p	
 ]=],
     [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@o	
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@p	
+		`+E	`#c	@+	@a			@F	@*	`!n			@p	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@p	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@p	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@p	
+		`+F	`#d	@+	@a			@&	@*	`!w			@p	
+		`+I	`#g	@+	@a			@$	@*	`!f			@p	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@p	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@p	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@p	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@p	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@p	
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@p	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@p	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@p	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@p	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@p	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@p	
+		`+^	`#Q	@+	@=			@;	@*	Up			@p	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@p	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)j	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@p	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@p	
 ]=],
     [=[
-@i	@5	`0s	`-k	@!	`-B	@)	@?	@(	@#	`)H				
-	@7	`,7	`*B	@!	`-B	@)	@?	@&	@#	`)m				
-@g	@5	`1(	`.,	@!	`-E	@)	@B	@(	@#	`)H				
-	@7	`,9	`*C	@!	`-E	@)	@B	@&	@#	`)m				
-@w	@7	`<-	`5L~_xp	@!	@W	`6)	`2d	@&	@!	Pet XP Bar				1
-		`<-	`);	@!	@W	@x	`2d	@&	~	`)7				
-	@4	~.~XPBarSize	`)<	@!	@W	@x	`2d	@$	~	`)8	@4			
-		~.~XPBarWidth	`$juf_~.unit.status.placement.msuf2_~_xp_width	@!	@W	@x	`2d	@$	~	Pet XP bar width	@h			1
+`!.	@:	`,$	`#i	@+	@v			@$	@*	`!R			@p	
+		`,&	`#j	@+	@v			@F	@*	`!x			@p	
+		`,)	`#l	@+	@v			@$	@*	`!T			@p	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@p	
+		`+_	`#R	@+	@=			@$	@*	`!V			@p	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@p	
+		`+o	`#L	@+	@=			@$	@*	`!s			@p	
 ]=],
     [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@o	
-		`+>	`#c	@+	@b			@F	@*	`!o			@o	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@o	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@o	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@o	
-		`+?	`#d	@+	@b			@&	@*	`!x			@o	
-		`+C	`#g	@+	@b			@$	@*	`!g			@o	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@o	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@o	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@o	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@o	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@o	
-@i	@5	`0e	`.&	@!	`,T	@)	@?	@$	@#	`)U				
-		`0o	`-m	@!	`-A	@)	@?	@$	@#	`)=				
-		`0p	`-i	@!	`-A	@)	@?	@(	@#	`)p				
-		`0r	`-j	@!	`-B	@)	@?	@(	@#	`)i				
-		`3t	`/r	@!	`,T	@)	@?	@(	@#	`.j				
-	@7	`0y	`-y	@!	`,T	@)	@?	@&	@#	`)k				
-		`0{	`-{	@!	`/-	@)	@?	@&	@#	`)n				
-		`3s	`/s	@!	`,T	@)	@?	@&	@#	`._				
-		`0|	`-|	@!	`,T	@)	@?	@&	@#	`)o				
-	@4	`0Y	`-n	@!	`-A	@)	@?	@$	@#	X	x			
-		`0Z	`-o	@!	`-A	@)	@?	@$	@#	Y	y			
-		`0^	`-p	@!	`-A	@)	@?	@$	@#	`)1				
-		`0_	`-q	@!	`-B	@)	@?	@$	@#	@y	@P			
-		`0a	`-x	@!	`,T	@)	@?	@$	@#	`)-				
-		`0b	`.!	@!	`/-	@)	@?	@$	@#	X	x			
-		`0c	`.#	@!	`/-	@)	@?	@$	@#	Y	y			
-		`0d	`.$	@!	`/-	@)	@?	@$	@#	`)1				
-		`0q	`-h	@!	`-A	@)	@?	@(	@#	@V				
-		`0t	`-l	@!	`-B	@)	@?	@(	@#	`).				
-		`0}	`-}	@!	`/-	@)	@?	@(	@#	@V				
-	@C	`0z	`-z	@!	`,T	@)	@?	@&	@#	`)l				
-@g	@5	`0n	`.C	@!	`-F	@)	@B	@$	@#	`)U				
-		`1!	`..	@!	`-D	@)	@B	@$	@#	`)=				
-		`1#	`.)	@!	`-D	@)	@B	@(	@#	`)p				
-		`1&	`.+	@!	`-E	@)	@B	@(	@#	`)i				
-		`13	`.*	@!	`-F	@)	@B	@(	@#	`*I				
-	@7	`1.	`.:	@!	`-F	@)	@B	@&	@#	`)k				
-		`10	`.<	@!	`/.	@)	@B	@&	@#	`)n				
-		`11	`.=	@!	`-F	@)	@B	@&	@#	`)o				
-	@4	`0f	`./	@!	`-D	@)	@B	@$	@#	X	x			
-		`0g	`.0	@!	`-D	@)	@B	@$	@#	Y	y			
-		`0h	`.1	@!	`-D	@)	@B	@$	@#	`)1				
-		`0i	`.2	@!	`-E	@)	@B	@$	@#	@y	@P			
-		`0j	`.9	@!	`-F	@)	@B	@$	@#	`)-				
-		`0k	`.?	@!	`/.	@)	@B	@$	@#	X	x			
-		`0l	`.A	@!	`/.	@)	@B	@$	@#	Y	y			
-		`0m	`.B	@!	`/.	@)	@B	@$	@#	`)1				
-		`1$	`.(	@!	`-D	@)	@B	@(	@#	@V				
-		`1)	`.-	@!	`-E	@)	@B	@(	@#	`).				
-		`12	`.>	@!	`/.	@)	@B	@(	@#	@V				
-	@C	`1/	`.;	@!	`-F	@)	@B	@&	@#	`)l				
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@o	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@o	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@o	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@o	
-		`+S	`$$	@+	@=			@;	@*	`!6			@o	
-		`+T	`$&	@+	@=			@;	@*	`!7			@o	
-		`+U	`#Q	@+	@=			@;	@*	Up			@o	
+`!.	@5	`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@p	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@p	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@p	
+		`+n	`#K	@+	@=			@&	@*	`!r			@p	
+		`,(	`#k	@+	@v			@&	@*	`#-			@p	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@p	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@p	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@p	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@p	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@p	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@p	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@p	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@p	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@p	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@p	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@p	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@p	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@p	
 ]=],
     [=[
-	@:	@2~FrameUsePlayerClassColor	`,Zuse_player_class_color	@!	`*(			@&	~	Player Class Color				1
-		`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@o	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)b	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@o	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@o	
-		`+z	`#i	@+	@v			@$	@*	`!S			@o	
-		`+{	`#j	@+	@v			@F	@*	`!y			@o	
-		`+}	`#l	@+	@v			@$	@*	`!U			@o	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@o	
-		`+V	`#R	@+	@=			@$	@*	`!W			@o	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@o	
-		`+i	`#L	@+	@=			@$	@*	`!t			@o	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@o	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@o	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@o	
-		`+h	`#K	@+	@=			@&	@*	`!s			@o	
-		`+|	`#k	@+	@v			@&	@*	`#.			@o	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@o	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@o	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@o	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@o	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@o	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@o	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@o	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@o	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@o	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@o	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@o	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@o	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@o	
-		`,!	`#m	@+	@v			@(	@*	@}			@o	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)b	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)b	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)b	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)b	
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)b	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)b	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)b	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)b	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)b	
-		`(m	`#v	@/	@u			@$	@/	`!X			`)b	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)b	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)b	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)b	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)b	
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@o	
-		`+s	`$)	@+	@=			@;	@*	`!6			@o	
-		`+t	`$*	@+	@=			@;	@*	`!7			@o	
-		`+u	`#S	@+	@=			@;	@*	Up			@o	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)b	
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@o	
-		`+v	`#T	@+	@=			@$	@*	`#&			@o	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@o	
-		`+p	`#M	@+	@=			@&	@*	`##			@o	
+`!.	@C	`,*	`#m	@+	@v			@(	@*	@|			@p	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)j	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)j	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)j	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)j	
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)j	
 ]=],
     [=[
-`!*	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@o	
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@o	
-		~.~HoTsEnabled	`;-hots	@!	`;9			@&	~	`.f				1
-		~.~HoTsOnlyMine	`;-hots_only_mine	@!	`;9			@&	~	`)M				1
+`!*	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)j	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)j	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)j	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)j	
+		`(x	`#v	@/	@u			@$	@/	`!W			`)j	
+		`(x	`#w	@/	@u			@&	@/	`!{			`)j	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)j	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)j	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)j	
 ]=],
     [=[
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)c	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@p	
+		`+y	`$)	@+	@=			@;	@*	`!4			@p	
+		`+z	`$*	@+	@=			@;	@*	`!5			@p	
+		`+{	`#S	@+	@=			@;	@*	Up			@p	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)j	
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@p	
+		`+|	`#T	@+	@=			@$	@*	`#$			@p	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@p	
+		`+v	`#M	@+	@=			@&	@*	`#!			@p	
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@p	
+		`;>	`:*	@!				@&	~	`6E				f
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@p	
 ]=],
     [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@p	
+`6!	@7	@DshowShadowMana	`*<shadow	@0	`*8	@E	`(p	@&	@0	Show Insanity bar (Shadow)				1
+`,p	@:	@DarcaneWindowColor	`4;color	@G	`3p	@I	`!0	@F	@*	Arcane window bar				
+		@DarcaneWindowSoulColor	`4;soul.color	@G	`3p	@I	`!0	@F	@*	Arcane Soul phase bar				
+		@DarcaneWindowWarnColor	`4;warn.color	@G	`3p	@I	`!0	@F	@*	Arcane window warning text				
+		@DchargedComboPointBgAlpha	`1scharged.bg.alpha	@0	`)W	`)c	`2f	@$	@0	Empowered BG opacity				1
+	@5	@DarcaneWindowWarnLastGCD	`8Tlast.gcd	@0	`/<	@E	`)&	@&	@*	Warn during the last global cooldown				1
+		@DarcaneWindowWarnSeconds	`8Tseconds	@0	`/<	@E	`)&	@$	@*	Arcane window warning (seconds)				1
+		@DchargedComboPointBgMode	`1tcharged.bg	@0	`)W	`)c	`!0	@(	@0	Empowered point background				1
+		@DignorePainTimeMarker	`$kclasspower.advanced.resource.extras.ignore.pain.time.marker	@0	`8:	@E	`)&	@&	@*	Ignore Pain time marker				1
+	@7	@DguardianIronfurShowHashLines	`*<ironfur.hashes	@0	`*8	@E	`(p	@&	@0	Show Ironfur cast markers				1
+		@DshowArcaneWindow	`8Zarcane.window	@0	`/<	@E	`)&	@&	@*	Arcane Surge window timer				1
+		@DshowChargedComboPoints	`*<charged	@0	`*8	@E	`(p	@&	@0	Show empowered combo points				1
+		@DshowEbonMight	`*<ebon	@0	`*8	@E	`(p	@&	@0	Show Ebon Might duration (Aug)				1
+		@DshowEleMaelstrom	`*<ele	@0	`*8	@E	`(p	@&	@0	Show Maelstrom bar (Ele)				1
+		@DshowGuardianIronfur	`*<ironfur	@0	`*8	@E	`(p	@&	@0	Show Ironfur tracker (Guardian)				1
+		@DshowIgnorePain	`8Zignore.pain	@0	`8:	@E	`)&	@&	@*	Ignore Pain duration				1
+		@DshowSweepingStrikes	`*<sweeping	@0	`*8	@E	`(p	@&	@0	Show Sweeping Strikes (Arms)				1
+	@4	@DresourceExtraHeight	`8Xheight	@0	`1>	@E	`)&	@$	@*	Resource bar height	@O			1
+		@DresourceExtraOffsetX	`8Yx	@0	`1>	@E	`)&	@$	@*	Resource bar X offset	x			1
+		@DresourceExtraOffsetY	`8Yy	@0	`1>	@E	`)&	@$	@*	Resource bar Y offset	y			1
+		@DresourceExtraWidth	`8Xwidth	@0	`1>	@E	`)&	@$	@*	Resource bar width	@h			1
+	@C	@DarcaneWindowText	`8Stext	@0	`/<	@E	`)&	@(	@*	Arcane window text				1
+		@DarcaneWindowTextFrom	`8Stext.from	@0	`/<	@E	`)&	@$	@*	Show the time from (seconds left, 0 = always)				1
 ]=],
     [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@p	
-		`+>	`#c	@+	@b			@F	@*	`!o			@p	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@p	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@p	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@p	
-		`+?	`#d	@+	@b			@&	@*	`!x			@p	
-		`+C	`#g	@+	@b			@$	@*	`!g			@p	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@p	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@p	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@p	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@p	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@p	
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@p	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@p	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@p	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@p	
-		`+S	`$$	@+	@=			@;	@*	`!6			@p	
-		`+T	`$&	@+	@=			@;	@*	`!7			@p	
-		`+U	`#Q	@+	@=			@;	@*	Up			@p	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@p	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)c	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@p	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@p	
-		`2h	`2b	@!	`(t	`)0	`)*	@$	~	`,)				1
-		`62	`5{	@!	`(t	`)0	`)*	@$	~	`*|				1
-		`+z	`#i	@+	@v			@$	@*	`!S			@p	
-		`+{	`#j	@+	@v			@F	@*	`!y			@p	
-		`+}	`#l	@+	@v			@$	@*	`!U			@p	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@p	
-		`+V	`#R	@+	@=			@$	@*	`!W			@p	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@p	
-		`+i	`#L	@+	@=			@$	@*	`!t			@p	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@p	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@p	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@p	
-		`+h	`#K	@+	@=			@&	@*	`!s			@p	
-		`+|	`#k	@+	@v			@&	@*	`#.			@p	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@p	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@p	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@p	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@p	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@p	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@p	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@p	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@p	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@p	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@p	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@p	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@p	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@p	
-		`;M	`:w	@!	@C	@.	hp	@&	~	`3(				1
-		`;N	`:x	@!	@C	@.	hp	@&	~	`,t				1
-		`;O	`:y	@!	@C	@.	hp	@$	~	`,H				1
-		`;P	`:z	@!	@C	@.	hp	@$	~	`,I				1
-		`;Q	`:{	@!	@C	@.	hp	@&	~	`0>				1
-		`;R	`:|	@!	@C	@.	hp	@(	~	`+$				1
-		`,!	`#m	@+	@v			@(	@*	@}			@p	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)c	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)c	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)c	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)c	
+`,p	@5	@DdruidBearResourceOrder1	`,bbear1	@0	`*^	@E	`(p	@(	@0	Bear Form: first				1
+		@DdruidBearResourceOrder2	`,bbear2	@0	`*^	@E	`(p	@(	@0	Bear Form: second				1
+		@DdruidCatResourceOrder1	`,bcat1	@0	`*^	@E	`(p	@(	@0	Cat Form: first				1
+		@DdruidCatResourceOrder2	`,bcat2	@0	`*^	@E	`(p	@(	@0	Cat Form: second				1
+		@DdruidCatResourceOrder3	`,bcat3	@0	`*^	@E	`(p	@(	@0	Cat Form: third				1
+		@DdruidFormResourceLayout	`,benabled	@0	`*^	@E	`(p	@&	@0	Arrange resources per form				1
+	@4	@DdruidFormResourceGap	`,bgap	@0	`*^	@E	`(p	@$	@0	Gap between bars				1
+@w	@7	~.pvpIndicatorCountdownEnabled	`:Bcountdown	@!	@W	@x	`2i	@&	~	Show PvP countdown				1
 ]=],
     [=[
-	@7	~.showHP	`:}	@!	@C	@.	hp	@&	~	`3Q				1
-		`<+	`;#	@!	@C	@.	`)_	@&	~	`3R				1
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)c	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)c	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)c	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)c	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)c	
-		`(m	`#v	@/	@u			@$	@/	`!X			`)c	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)c	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)c	
-		`;V	`;!	@!	@C	@.	`)_	@&	~	`,t				1
-		`63	`5P	@!	@C	@.	`)_	@$	~	`,H				1
-		`64	`5Q	@!	@C	@.	`)_	@$	~	`,I				1
-		`+x	`#t	@/	@u			@&	@/	`#,			`)c	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)c	
-`!3	@:	`;Y	`:>	@!	@N	@.	`),	@$	~	`3N				1
+@i	@:	`,<	`-v	@!	`-N	@)	@?	@$	@#	@k				
+		`,<	`-w	@!	`-N	@)	@?	@F	@#	`)M				
+	@H	`0w	`-x	@!	`-N	@)	@?	@$	@#	`(n	@H			
+	@5	`0x	`-y	@!	`-N	@)	@?	@$	@#	`)T				
+		`0y	`-z	@!	`-N	@)	@?	@$	@#	`)U				
+		`0z	`-{	@!	`-N	@)	@?	@(	@#	`)R				
+	@7	`,=	`*L	@!	`-M	@)	@?	@&	@#	`*0				
+`!H	@4	@2castbarPlayerAnchorToUtility	`.Hutility_anchor	@!	@J	`5n	@b	@&	~	Below · Utility cooldown viewer				
+`,p	@4	@DclassPowerAnchorToCooldown	`*<anchor	@0	`*8	@E	`(p	@&	@0	Anchor to Essential Cooldown				1
+@f	@:	`,>	`.7	@!	`-R	@)	@B	@$	@#	@k				
+		`,>	`.8	@!	`-R	@)	@B	@F	@#	`)M				
+	@H	`1,	`.9	@!	`-R	@)	@B	@$	@#	`(n	@H			
+	@5	`7W	`9hnon~	@!	@#	@)	`)!	@&	@#	`3B				
+		`1-	`.:	@!	`-R	@)	@B	@$	@#	`)T				
+		`1.	`.;	@!	`-R	@)	@B	@$	@#	`)U				
+		`1/	`.<	@!	`-R	@)	@B	@(	@#	`)R				
+	@7	`,?	`*M	@!	`-P	@)	@B	@&	@#	`*0				
+`$z	@5	`75	`/M	@!	`6{	@)	@_	@&	@#	`!e				
+	@4	`7B	`/r	@!	@#	@)	`*!	@$	@#	`+0				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`*$	
+`6a	@5	`+8spellID	`*espell.id	@0	`*_	@E	`)&	`)n	`*N	Spell ID, link or name				
 ]=],
     [=[
-`!3	@5	`;_	`:B	@!	@N	@.	`))	@(	~	`2r				1
-		`;a	`:C	@!	@N	@.	`))	@(	~	`2s				1
-		`;b	`:D	@!	@N	@.	`))	@(	~	Border				1
-		`;c	`:E	@!	@N	@.	`))	@$	~	`*}				1
-		`;d	`:F	@!	@N	@.	@|	@(	~	`2v				1
-		`;e	`:G	@!	@N	`)(	@_	@&	~	`2x				1
-		`;g	`:I	@!	@N	@.	`),	@(	~	`2o				1
-		`;h	`:J	@!	@N	`)(	`)|	@&	~	`6C				1
-		`;i	`:K	@!	@N	`)(	`)|	@&	~	`6d				1
-		`;j	`:L	@!	@N	`)(	`)|	@&	~	`6n				1
-		`;k	`:M	@!	@N	`)(	`)|	@$	~	`6^				1
-		`;m	`:O	@!	@N	`)(	`)|	@$	~	`6Z				1
-		`;n	`:P	@!	@N	`)(	`)|	@$	~	`6a				1
-		`;o	`:Q	@!	@N	`)(	`))	@$	~	`3M				1
-		`;p	`:R	@!	@N	@.	`))	@&	~	`34				1
-		`;r	`:T	@!	@N	@.	`),	@(	~	`3H				1
-		`;s	`:U	@!	@N	@.	`)?	@$	~	`3i				1
-		`;t	`:V	@!	@N	@.	`)?	@$	~	`3j				1
-		`;u	`:W	@!	@N	@.	`),	@(	~	`0;				1
-		`;v	`:X	@!	@N	@.	@_	@(	~	Render				1
-		`65	`5I	@!	@N	@.	`))	@(	~	Shape				1
-	@7	`;Z	`:?	@!	@N	@.	@|	@&	~	`3L				1
-	@4	`;f	`:H	@!	@N	@.	`),	@(	~	`3K				1
-		`;l	`:N	@!	@N	`)(	`)|	@$	~	`6_				1
-		`;q	`:S	@!	@N	@.	`),	@$	~	`3=				1
-		`;w	`:Y	@!	@N	`)(	`)?	@S	~	`3W				1
-		`;x	`:Z	@!	@N	@.	`)?	@$	~	`3X				1
-		`;y	`:^	@!	@N	@.	`)?	@$	~	`3O				1
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@p	
-		`+s	`$)	@+	@=			@;	@*	`!6			@p	
-		`+t	`$*	@+	@=			@;	@*	`!7			@p	
-		`+u	`#S	@+	@=			@;	@*	Up			@p	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)c	
-		`66	`5|	@!	`(t	`)0	`)*	@$	~	`,)				1
-		`67	`5}	@!	`(t	`)0	`)*	@$	~	`*|				1
-	@5	`;J	`:e	@!	`(}			@&	~	`3.				1
-		`;z	`:f	@!	`(}			@&	~	`2u				1
-		`+q	`#N	@+	@=			@$	@*	`#$			@p	
-		`+v	`#T	@+	@=			@$	@*	`#&			@p	
-		`69	`:g	@!	`(}			@&	~	`,*				1
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@p	
-		`+p	`#M	@+	@=			@&	@*	`##			@p	
-		`2i	`5K	@!	`(}			@&	~	`3V				1
-		`6;	`5S	@!	@C	@.	@d	@&	~	`0G				1
-	@C	`<!	`;&	@!	@C	@.	@d	@&	~	`,t				1
-		`<#	`;(	@!	@C	@.	@d	@$	~	`,H				1
-		`<$	`;)	@!	@C	@.	@d	@$	~	`,I				1
-		`6:	`5R	@!	@C	@.	@d	@(	~	`+$				1
-@w	@5	`<&	`:s	@!	@W	@.	`!/	@(	~	`6w				1
-`!*	@:	`;W	`;+	@!	`(t	`)0	ooc	@$	~	`3F				1
-		`<(	`:i	@!	`,_			@$	~	`3G				1
-	@5	`6*	`5y	@!	`(t	`)0	`)*	@&	~	`03				1
-		`<*	`:k	@!	`,_			@S	~	`2m				1
-		`+y	`#h	@+	`!E			@(	@*	`!l			@p	
-		`<5	`:=	@!				@&	~	`6e				1
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@p	
-		`/}	`5C	@!	`*(			@&	~	`!5				1
+`*C	@7	@2castbarPlayerShowSpellRank	`.Hshow_spell_rank	@!	@J	@.	`)#	@&	~	Show spell rank				1
+`,p	@:	@DmanaRegenSparkAlpha	`8Walpha	@0	`-c	@E	`)&	@$	@*	Mana tick glow				1
+	@5	@DmanaGainPulse	`8Ugain.pulse	@0	`-c	@E	`)&	@&	@*	Mana return pulse				1
+		@DmanaRegenPause	`8Vpause	@0	`-c	@E	`)&	@&	@*	Regeneration pause after spending				1
+		@DmanaRegenStyle	`8Vstyle	@0	`-c	@E	`)&	@(	@*	Mana regeneration display				1
+	@4	@DmanaRegenSparkWidth	`8Wwidth	@0	`-c	@E	`)&	@$	@*	Mana tick width	@h			1
 ]=],
     [=[
-`!*	@7	`;X	`;,	@!	`(t	`)0	ooc	@&	~	`32				1
-		`<)	`:j	@!	`,_			@&	~	`6c				1
-	@C	`6+	`5z	@!	`(t	`)0	`)*	@&	~	`04				1
+`,p	@7	@DruneShowTime	`*<rune	@0	`*8	@E	`(p	@&	@0	Show rune time (per rune)				1
 ]=],
     [=[
-`6B	@7	@DshowShadowMana	`*3shadow	@0	`*0	@E	`(g	@&	@0	Show Insanity bar (Shadow)				1
-`,k	@:	@DarcaneWindowColor	`4Ecolor	@G	`3y	@I	`!0	@F	@*	Arcane window bar				
-		@DarcaneWindowSoulColor	`4Esoul.color	@G	`3y	@I	`!0	@F	@*	Arcane Soul phase bar				
-		@DarcaneWindowWarnColor	`4Ewarn.color	@G	`3y	@I	`!0	@F	@*	Arcane window warning text				
-		@DchargedComboPointBgAlpha	`1qcharged.bg.alpha	@0	`)Q	`)X	`2c	@$	@0	Empowered BG opacity				1
-	@5	@DarcaneWindowWarnLastGCD	`8llast.gcd	@0	`/6	@E	`(x	@&	@*	Warn during the last global cooldown				1
-		@DarcaneWindowWarnSeconds	`8lseconds	@0	`/6	@E	`(x	@$	@*	Arcane window warning (seconds)				1
-		@DchargedComboPointBgMode	`1rcharged.bg	@0	`)Q	`)X	`!0	@(	@0	Empowered point background				1
-		@DignorePainTimeMarker	`$jclasspower.advanced.resource.extras.ignore.pain.time.marker	@0	`8O	@E	`(x	@&	@*	Ignore Pain time marker				1
-	@7	@DguardianIronfurShowHashLines	`*3ironfur.hashes	@0	`*0	@E	`(g	@&	@0	Show Ironfur cast markers				1
-		@DshowArcaneWindow	`8rarcane.window	@0	`/6	@E	`(x	@&	@*	Arcane Surge window timer				1
-		@DshowChargedComboPoints	`*3charged	@0	`*0	@E	`(g	@&	@0	Show empowered combo points				1
-		@DshowEbonMight	`*3ebon	@0	`*0	@E	`(g	@&	@0	Show Ebon Might duration (Aug)				1
-		@DshowEleMaelstrom	`*3ele	@0	`*0	@E	`(g	@&	@0	Show Maelstrom bar (Ele)				1
-		@DshowGuardianIronfur	`*3ironfur	@0	`*0	@E	`(g	@&	@0	Show Ironfur tracker (Guardian)				1
-		@DshowIgnorePain	`8rignore.pain	@0	`8O	@E	`(x	@&	@*	Ignore Pain duration				1
-		@DshowSweepingStrikes	`*3sweeping	@0	`*0	@E	`(g	@&	@0	Show Sweeping Strikes (Arms)				1
-	@4	@DresourceExtraHeight	`8pheight	@0	`1<	@E	`(x	@$	@*	Resource bar height	@P			1
-		@DresourceExtraOffsetX	`8qx	@0	`1<	@E	`(x	@$	@*	Resource bar X offset	x			1
-		@DresourceExtraOffsetY	`8qy	@0	`1<	@E	`(x	@$	@*	Resource bar Y offset	y			1
-		@DresourceExtraWidth	`8pwidth	@0	`1<	@E	`(x	@$	@*	Resource bar width	@h			1
-	@C	@DarcaneWindowText	`8ktext	@0	`/6	@E	`(x	@(	@*	Arcane window text				1
-		@DarcaneWindowTextFrom	`8ktext.from	@0	`/6	@E	`(x	@$	@*	Show the time from (seconds left, 0 = always)				1
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@q	
 ]=],
     [=[
-`,k	@5	@DdruidBearResourceOrder1	`,Xbear1	@0	`*Q	@E	`(g	@(	@0	Bear Form: first				1
-		@DdruidBearResourceOrder2	`,Xbear2	@0	`*Q	@E	`(g	@(	@0	Bear Form: second				1
-		@DdruidCatResourceOrder1	`,Xcat1	@0	`*Q	@E	`(g	@(	@0	Cat Form: first				1
-		@DdruidCatResourceOrder2	`,Xcat2	@0	`*Q	@E	`(g	@(	@0	Cat Form: second				1
-		@DdruidCatResourceOrder3	`,Xcat3	@0	`*Q	@E	`(g	@(	@0	Cat Form: third				1
-		@DdruidFormResourceLayout	`,Xenabled	@0	`*Q	@E	`(g	@&	@0	Arrange resources per form				1
-	@4	@DdruidFormResourceGap	`,Xgap	@0	`*Q	@E	`(g	@$	@0	Gap between bars				1
-@w	@7	~.pvpIndicatorCountdownEnabled	`:rcountdown	@!	@W	@x	`2e	@&	~	Show PvP countdown				1
+@i	@5	`0u	`-o	@!	`-M	@)	@?	@(	@#	`)N				
+	@7	`,=	`*L	@!	`-M	@)	@?	@&	@#	`)v				
+@f	@5	`1*	`.0	@!	`-P	@)	@B	@(	@#	`)N				
+	@7	`0Z	`9hnon-~	@!	@#	@)	`)!	@&	@#	`,x				
+		`,?	`*M	@!	`-P	@)	@B	@&	@#	`)v				
 ]=],
     [=[
-@i	@:	`,6	`-r	@!	`-J	@)	@?	@$	@#	@k				
-		`,6	`-s	@!	`-J	@)	@?	@F	@#	`)G				
-	@H	`0u	`-t	@!	`-J	@)	@?	@$	@#	`(e	@H			
-	@5	`0v	`-u	@!	`-J	@)	@?	@$	@#	`)N				
-		`0w	`-v	@!	`-J	@)	@?	@$	@#	`)O				
-		`0x	`-w	@!	`-J	@)	@?	@(	@#	`)L				
-	@7	`,7	`*B	@!	`-I	@)	@?	@&	@#	`*&				
-`!P	@4	@2castbarPlayerAnchorToUtility	`.Dutility_anchor	@!	@J	`6(	@_	@&	~	Below · Utility cooldown viewer				
-`,k	@4	@DclassPowerAnchorToCooldown	`*3anchor	@0	`*0	@E	`(g	@&	@0	Anchor to Essential Cooldown				1
-@g	@:	`,8	`.3	@!	`-N	@)	@B	@$	@#	@k				
-		`,8	`.4	@!	`-N	@)	@B	@F	@#	`)G				
-	@H	`1*	`.5	@!	`-N	@)	@B	@$	@#	`(e	@H			
-	@5	`7o	`9|non~	@!	@#	@)	`(u	@&	@#	`3C				
-		`1+	`.6	@!	`-N	@)	@B	@$	@#	`)N				
-		`1,	`.7	@!	`-N	@)	@B	@$	@#	`)O				
-		`1-	`.8	@!	`-N	@)	@B	@(	@#	`)L				
-	@7	`,9	`*C	@!	`-L	@)	@B	@&	@#	`*&				
-`$x	@5	`7J	`/G	@!	`75	@)	@a	@&	@#	`!f				
-	@4	`7V	`/l	@!	@#	@)	`)u	@$	@#	`+*				
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)v	
-`6y	@5	`+2spellID	`*Wspell.id	@0	`*R	@E	`(x	`)g	`*D	Spell ID, link or name				
-]=],
-    [=[
-`*8	@7	@2castbarPlayerShowSpellRank	`.Dshow_spell_rank	@!	@J	@.	`(v	@&	~	Show spell rank				1
-`,k	@:	@DmanaRegenSparkAlpha	`8oalpha	@0	`-^	@E	`(x	@$	@*	Mana tick glow				1
-	@5	@DmanaGainPulse	`8mgain.pulse	@0	`-^	@E	`(x	@&	@*	Mana return pulse				1
-		@DmanaRegenPause	`8npause	@0	`-^	@E	`(x	@&	@*	Regeneration pause after spending				1
-		@DmanaRegenStyle	`8nstyle	@0	`-^	@E	`(x	@(	@*	Mana regeneration display				1
-	@4	@DmanaRegenSparkWidth	`8owidth	@0	`-^	@E	`(x	@$	@*	Mana tick width	@h			1
-]=],
-    [=[
-`,k	@7	@DruneShowTime	`*3rune	@0	`*0	@E	`(g	@&	@0	Show rune time (per rune)				1
-]=],
-    [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@q	
-]=],
-    [=[
-@i	@5	`0s	`-k	@!	`-I	@)	@?	@(	@#	`)H				
-	@7	`,7	`*B	@!	`-I	@)	@?	@&	@#	`)m				
-@g	@5	`1(	`.,	@!	`-L	@)	@B	@(	@#	`)H				
-	@7	`0X	`9|non-~	@!	@#	@)	`(u	@&	@#	`,s				
-		`,9	`*C	@!	`-L	@)	@B	@&	@#	`)m				
-]=],
-    [=[
-`6B	@5	@DaltManaSmoothFill	`8dsmooth.fill	@0	classpower_alt_mana_behavior	@E	`)K	@&	@0	`,*				1
-	@7	@DaltManaHideOOC	`8eout.of.combat	@0	`19	@E	`)K	@&	@0	`.Y				1
-		@DaltManaHideWhenEmpty	`8fempty	@0	`19	@E	`)K	@&	@0	`0/				1
-		@DaltManaHideWhenFull	`8ffull	@0	`19	@E	`)K	@&	@0	`00				1
-		@DaltManaIndependentVisibility	`8eindependent	@0	`19	@E	`)K	@&	@0	`.Z				1
-		@DaltManaTextEnabled	`,Aenabled	@0	`,;	@E	`)K	@&	@0	Show power text				1
-		@DshowAltMana	`8denabled	@0	`-Z	@E	`)K	@&	@0	Show mana bar (dual resource)				1
-	@4	@DaltManaHeight	`/Bheight	@0	`-Z	@E	`)K	@$	@0	@y	@P			1
-		@DaltManaOffsetX	`/Bx	@0	`-Z	@E	`)K	@$	@0	`$+	x			1
-		@DaltManaOffsetY	`/By	@0	`-Z	@E	`)K	@$	@0	`$,	y			1
-		@DaltManaTextAnchor	`,Aanchor	@0	`,;	@E	`)K	@(	@0	`).				1
-		@DaltManaTextOffsetX	`,Ax	@0	`,;	@E	`)K	@$	@0	`0L	x			1
-		@DaltManaTextOffsetY	`,Ay	@0	`,;	@E	`)K	@$	@0	`0M	y			1
-		@DaltManaTextSize	`,Asize	@0	`,;	@E	`)K	@$	@0	`!J				1
-		@DaltManaWidth	`/Bwidth	@0	`-Z	@E	`)K	@$	@0	`6S	@h			1
-		@DaltManaWidthMode	`/Bwidth.mode	@0	`-Z	@E	`)K	@(	@0	`,-				1
-	@C	@DaltManaTextHidePercentSymbol	`,Aalt.mana.text.hide.percent.symbol	@0	`,;	@E	`)K	@&	@0	`.X				
-		@DaltManaTextMode	`,Amode	@0	`,;	@E	`)K	@(	@0	`.W				1
-		@DaltManaTextSeparator	`,Asep	@0	`,;	@E	`)K	@(	@0	`+$				1
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@q	
-		`+>	`#c	@+	@b			@F	@*	`!o			@q	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@q	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@q	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@q	
-		`+?	`#d	@+	@b			@&	@*	`!x			@q	
-		`+C	`#g	@+	@b			@$	@*	`!g			@q	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@q	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@q	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@q	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@q	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@q	
-@i	@5	`0e	`.&	@!	`//	@)	@?	@$	@#	`)U				
-		`0o	`-m	@!	`-H	@)	@?	@$	@#	`)=				
-		`0p	`-i	@!	`-H	@)	@?	@(	@#	`)p				
-		`0r	`-j	@!	`-I	@)	@?	@(	@#	`)i				
-	@7	`0y	`-y	@!	`//	@)	@?	@&	@#	`)k				
-		`0{	`-{	@!	`/0	@)	@?	@&	@#	`)n				
-		`0|	`-|	@!	`//	@)	@?	@&	@#	`)o				
-	@4	`0Y	`-n	@!	`-H	@)	@?	@$	@#	X	x			
-		`0Z	`-o	@!	`-H	@)	@?	@$	@#	Y	y			
-		`0^	`-p	@!	`-H	@)	@?	@$	@#	`)1				
-		`0_	`-q	@!	`-I	@)	@?	@$	@#	@y	@P			
-		`0a	`-x	@!	`//	@)	@?	@$	@#	`)-				
-		`0b	`.!	@!	`/0	@)	@?	@$	@#	X	x			
-		`0c	`.#	@!	`/0	@)	@?	@$	@#	Y	y			
-		`0d	`.$	@!	`/0	@)	@?	@$	@#	`)1				
-]=],
-    [=[
-		`0q	`-h	@!	`-H	@)	@?	@(	@#	@V				
-		`0t	`-l	@!	`-I	@)	@?	@(	@#	`).				
-		`0}	`-}	@!	`/0	@)	@?	@(	@#	@V				
-	@C	`0z	`-z	@!	`//	@)	@?	@&	@#	`)l				
-`*6	@5	@2castbarPlayerTargetNameAlign	`5E	@!	@J	@.	`(v	@(	~	`0#				1
-	@7	@2castbarPlayerShowTargetName	`2X	@!	@J	@.	`(v	@&	~	`*6				1
-	@4	@2castbarPlayerTargetNameFontSize	`5G	@!	@J	@.	`(v	@$	~	`(n				1
-		@2castbarPlayerTargetNamePosition	`5F	@!	@J	@.	`(v	@(	~	`*;				1
-`!P	@:	@2~CastbarOverrideB	`9/	@G	`!L	@I	`!A	@F	@:	`6Q				
-	@H	@2castbarPlayerFrameLevelOffset	`2U	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2castbarPlayerBackend	`.Dprovider	@!	@J	`6(	@_	@(	~	Castbar provider				
-		@2~CastbarOverrideMode	`(Q~.override.mode	@G	`!L	@I	`!A	@(	@G	Mode				1
-	@7	@2castbarPlayerBackendBeforeHide	`2T	@!	@J			@&	~	`0+				
-		@2enablePlayerCastbar	`/x	@!	@J	@.	@_	@;	~	`,|				
-		`8S	`90	@G	`!L	@I	`!A	@&	@G	Player override				1
-	@4	@2castbarPlayerBarHeight	`2V	@!	@J	@.	@_	@$	~	@y	@P			1
-		@2castbarPlayerBarWidth	`2W	@!	@J	@.	@_	@$	~	`07	@h			1
-		@2castbarPlayerMatchWidth	`2^	@!	@J	@.	@_	@(	~	`,-	@h			1
-`*7	@H	@2castbarPlayerIconFrameLevelOffset	`2J	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2castbarPlayerIconBorderStyle	`2H	@!	@J	@.	`(p	@(	~	`$9				1
-		@2castbarPlayerIconBorderThickness	`2I	@!	@J	@.	`(p	@$	~	`*}				
-		`.G	`/w	@!	@J	@.	`(p	@&	~	`,M		`$juf_player.unit.portrait.portraitcastspellicon		1
-	@7	@2castbarPlayerShowIcon	`/t	@!	@J	@.	`(p	@&	~	`*7				1
-	@4	@2castbarPlayerIconPosition	`2K	@!	@J	@.	`(p	@(	~	`).				1
-		@2castbarPlayerIconSize	`2L	@!	@J	@.	`(p	@$	~	`(n	@4			1
-		@2castbarPlayerIconSpacing	`2M	@!	@J	@.	`(p	@$	~	`,+				1
-		@2castbarPlayerIconZoom	`2N	@!	@J	@.	`(p	@$	~	`)-				1
-`*8	@7	@2castbarPlayerShowSpellName	`/u	@!	@J	@.	`(v	@&	~	`*8				1
-	@4	@2castbarPlayerSpellNameFontSize	`2P	@!	@J	@.	`(v	@$	~	`(n				1
-		@2castbarPlayerSpellNameMaxWidth	`2Y	@!	@J	@.	@|	@$	~	`06	@h			1
-		@2castbarPlayerSpellNamePosition	`2O	@!	@J	@.	`(v	@(	~	`*;				1
-	@C	@2castbarPlayerSpellNameTruncate	`2Z	@!	@J	@.	@|	@(	~	`0R				
-`*H	@7	@2showPlayerCastTime	`/v	@!	@J	@.	`)h	@&	~	`*H				1
-	@4	@2castbarPlayerTimeFontSize	`2S	@!	@J	@.	`)h	@$	~	`(n				1
-		@2castbarPlayerTimePosition	`2R	@!	@J	@.	`)h	@(	~	`*;				1
-	@C	@2castbarPlayerTimeFormat	`2Q	@!	@J	@.	`)h	@(	~	`.W				1
-`,k	@:	@DclassPowerBgAlpha	`1qbg	@0	`)Q	`)X	`2c	@$	@0	`6J				1
-]=],
-    [=[
-		@DclassPowerColorByType	`1rcolor	@0	`)Q	`)X	`!0	@&	@0	Color by resource type				1
-		@DclassPowerComboPointColorMode	`8t	@0	`)Q	`)X	`!0	@(	@0	`6O				
-		@DclassPowerEmptyAlpha	`1qempty	@0	`)Q	`)X	`2c	@$	@0	Empty %				1
-		@DclassPowerFilledAlpha	`1qfilled	@0	`)Q	`)X	`2c	@$	@0	Filled %				1
-	@H	@DclassPowerFrameLevelOffset	`*slevel	@0	`+4	@E	`(g	@$	@0	Class Resource layer	@H			1
-		@DclassPowerTextLayer	`4Blayer	@0	`)Q	`)X	@C	@$	@0	Class Resource text layer	@H			1
-	@5	`7/	`4wcolor	@G	`)J	@I	`!0	@F	@:	Full				
-		`7/	`4wreset	@G	`)J	@I	`!0	@;	@:	Reset full				
-		^bars%.classPowerSlotColorModes%.[^.]+$	`93mode	@G	`)J	@I	`!0	@(	@G	Resource slot mode				
-		`&-classPowerBgColorOverrides%.[A-Z0-9_]+$	`91background.color	@G	`)J	@I	`!0	@F	@:	`*|				
-		`70	`92background	@G	`)J	@I	`!0	@;	@:	Reset bg				
-		`70	`92foreground	@G	`)J	@I	`!0	@;	@:	Reset color				
-		`&-classPowerColorOverrides%.[^.]+$	`93reset	@G	`)J	@I	`!0	@;	@:	Reset slots				
-		@DclassPowerFillReverse	`*3reverse	@0	`*0	@E	`(g	@&	@0	Fill right-to-left				1
-		@DclassPowerOutline	`4Aoutline	@0	`)Q	`)X	pips	@$	@0	`!Y				1
-		@DclassPowerShape	`*sshape	@0	`+4	@E	`(g	@(	@0	Class Resource shape				1
-		@DclassPowerShapeAlign	`*sshape.alignment	@0	`+4	@E	`(g	@S	@0	Shape alignment				1
-		@DclassPowerSlotColorModes.COMBO_POINTS	`8t	@0	`)Q	@E	`(g	@(	@0	`6O				
-		@DclassPowerSmoothFill	`*3smooth	@0	`*0	@E	`(g	@&	@0	`,*				1
-		@DclassPowerSyncPlayerPowerOOC	`4Csync.~.power.ooc	@0	`/7	@E	`(g	@&	@0	Hide player power with Class Resource				1
-		@DmanaUpcomingCost	`8mupcoming.cost	@0	`-^	@E	`(x	@&	@*	Mana spend preview				1
-		`*SAP_PREDICTION	`91foreground.color	@G	`)J	@I	`!0	@F	@:	`)G				
-		`*SARCANE_CHARGES_1	`*x1	@G	`)J	@I	`!0	@F	@:	1				
-		`*SARCANE_CHARGES_2	`*x2	@G	`)J	@I	`!0	@F	@:	2				
-		`*SARCANE_CHARGES_3	`*x3	@G	`)J	@I	`!0	@F	@:	3				
-		`*SARCANE_CHARGES_4	`*x4	@G	`)J	@I	`!0	@F	@:	4				
-		`*SCHI_5	`*x5	@G	`)J	@I	`!0	@F	@:	5				
-		`*SCHI_6	`*x6	@G	`)J	@I	`!0	@F	@:	6				
-		`*SCOMBO_POINTS_7	`*x7	@G	`)J	@I	`!0	@F	@:	7				
-		`*SMAELSTROM_10	`*x10	@G	`)J	@I	`!0	@F	@:	10				
-		`*SMAELSTROM_8	`*x8	@G	`)J	@I	`!0	@F	@:	8				
-		`*SMAELSTROM_9	`*x9	@G	`)J	@I	`!0	@F	@:	9				
-		@2classPowerPreviewAnimate	`8yanimation.toggle	@0				@&	@0	Animate Preview				1
-	@7	@DclassPowerBearVisibility	`1pbear	@0	`*Q	@E	`(g	@(	@0	Bear Form				1
-]=],
-    [=[
-		@DclassPowerCasterVisibility	`1pcaster	@0	`*Q	@E	`(g	@(	@0	Caster Form				1
-		@DclassPowerCatVisibility	`1pcat	@0	`*Q	@E	`(g	@(	@0	Cat Form				1
-		@DclassPowerFullColorEnabled	`4wenabled	@G	`)J	@I	`!0	@&	@G	Full resource color				
-		@DclassPowerHideOOC	`4Cout.of.combat	@0	`/7	@E	`(g	@&	@0	`.Y				1
-		@DclassPowerHideWhenEmpty	`8vempty	@0	`/7	@E	`(g	@&	@0	`0/				1
-		@DclassPowerHideWhenFull	`8vfull	@0	`/7	@E	`(g	@&	@0	`00				1
-		@DclassPowerIndependentVisibility	`4Cindependent	@0	`/7	@E	`(g	@&	@0	`.Z				1
-		@DclassPowerMoonkinVisibility	`1pmoonkin	@0	`*Q	@E	`(g	@(	@0	Moonkin Form				1
-		@DclassPowerShowPrediction	`*3prediction	@0	`*0	@E	`(g	@&	@0	Show resource prediction				1
-		@DresourceExtraHideOOC	`8sout.of.combat	@0	`8P	@E	`(x	@&	@0	`.Y				1
-		@DresourceExtraIndependentVisibility	`8sindependent	@0	`8P	@E	`(x	@&	@0	`.Z				1
-		@DshowClassPower	`*senabled	@0	`+4	@E	`(g	@&	@0	Class Resource				1
-		@2classPowerPreviewGuidesEnabled	`8ylayer.guides	@0				@&	@0	Guides preview layer				1
-	@4	@DclassPowerCooldownTopAnchor	`$jclasspower.advanced.quick.setup.class.bar	@0		@E	`(g	@;	@0	Quick Setup: Class Bar				
-		@DclassPowerFontSize	`4Bfont	@0	`)Q	`)X	@C	@$	@0	Font size				1
-		@DclassPowerGap	`4Agap	@0	`)Q	`)X	pips	@$	@0	Pip gap				1
-		@DclassPowerHeight	`*sheight	@0	`+4	@E	`(g	@$	@0	@y	@P			1
-		@DclassPowerOffsetX	`*sx	@0	`+4	@E	`(g	@$	@0	Offset X	x			1
-		@DclassPowerOffsetY	`*sy	@0	`+4	@E	`(g	@$	@0	Offset Y	y			1
-		@DclassPowerTextOffsetX	`8ux	@0	`)Q	`)X	@C	@$	@0	`0L	x			1
-		@DclassPowerTextOffsetY	`8uy	@0	`)Q	`)X	@C	@$	@0	`0M	y			1
-		@DclassPowerTickWidth	`4Aseparator	@0	`)Q	`)X	pips	@$	@0	Separator	@h			1
-		@DclassPowerWidth	`*swidth	@0	`+4	@E	`(g	@$	@0	`!1	@h			1
-		@DclassPowerWidthMode	`*swidth.mode	@0	`+4	@E	`(g	@(	@0	`,-				1
-	@C	@DclassPowerBgTexture	`1rbg.tex	@0	`)Q	`)X	`!0	@(	@0	`$^				1
-		@DclassPowerShowText	`*3text	@0	`*0	@E	`(g	@&	@0	Show resource text				1
-		@DclassPowerTextMode	`4Bmode	@0	`)Q	`)X	@C	@(	@0	Resource text				1
-		@DclassPowerTexture	`1rfg.tex	@0	`)Q	`)X	`!0	@(	@0	`6f				1
-`,m	@5	`,2reminderEnchantDurationMinutes	`58	@!	`0S	@)	`/:	@$	@#	`30				
-		`,2reminderEnchantMainHand	`59	@!	`0S	@)	`/:	@&	@#	`3b				
-		`,2reminderEnchantOffHand	`5:	@!	`0S	@)	`/:	@&	@#	`3c				
-`,n	@5	`,3reminderEnchantDurationMinutes	`58	@!	`0T	@)	`/;	@$	@#	`30				
-]=],
-    [=[
-		`,3reminderEnchantMainHand	`59	@!	`0T	@)	`/;	@&	@#	`3b				
-		`,3reminderEnchantOffHand	`5:	@!	`0T	@)	`/;	@&	@#	`3c				
-`,o	@5	`,4reminderEnchantDurationMinutes	`58	@!	`0U	@)	`/<	@$	@#	`30				
-		`,4reminderEnchantMainHand	`59	@!	`0U	@)	`/<	@&	@#	`3b				
-		`,4reminderEnchantOffHand	`5:	@!	`0U	@)	`/<	@&	@#	`3c				
-@g	@5	`0n	`.C	@!	`-M	@)	@B	@$	@#	`)U				
-		`1!	`..	@!	`-K	@)	@B	@$	@#	`)=				
-		`1#	`.)	@!	`-K	@)	@B	@(	@#	`)p				
-		`1&	`.+	@!	`-L	@)	@B	@(	@#	`)i				
-		`13	`.*	@!	`-M	@)	@B	@(	@#	`*I				
-	@7	`1.	`.:	@!	`-M	@)	@B	@&	@#	`)k				
-		`10	`.<	@!	`/1	@)	@B	@&	@#	`)n				
-		`11	`.=	@!	`-M	@)	@B	@&	@#	`)o				
-	@4	`0f	`./	@!	`-K	@)	@B	@$	@#	X	x			
-		`0g	`.0	@!	`-K	@)	@B	@$	@#	Y	y			
-		`0h	`.1	@!	`-K	@)	@B	@$	@#	`)1				
-		`0i	`.2	@!	`-L	@)	@B	@$	@#	@y	@P			
-		`0j	`.9	@!	`-M	@)	@B	@$	@#	`)-				
-		`0k	`.?	@!	`/1	@)	@B	@$	@#	X	x			
-		`0l	`.A	@!	`/1	@)	@B	@$	@#	Y	y			
-		`0m	`.B	@!	`/1	@)	@B	@$	@#	`)1				
-		`1$	`.(	@!	`-K	@)	@B	@(	@#	@V				
-		`1)	`.-	@!	`-L	@)	@B	@(	@#	`).				
-		`12	`.>	@!	`/1	@)	@B	@(	@#	@V				
-	@C	`1/	`.;	@!	`-M	@)	@B	@&	@#	`)l				
-`$x	@:	`7A	`/b	@!	`*/	@)	@a	@F	@#	`)G				
-		`7E	`/d	@!	`*/	@)	@a	@$	@#	@k				
-		`7H	`/U	@!	`+/	@)	@a	@$	@#	@k				
-	@H	`7B	`/c	@!	`*/	@)	@a	@$	@#	`(e	@H			
-		`7G	`/m	@!	@#	@)	`)u	@$	@#	`(e	@H			
-	@5	`/4	`$juf_~.auras.custom-container.custom4.defensives.custom-id.add	@!	@#	@)	custom4_defensives	@;	@#	`0!				
-		`/4	`9;	@!	@#	@)	`)B	@;	@#	`.e				
-		`7?	`/i	@!	@#	@)	`1D	@$	@#	`*L				
-		`7C	`/e	@!	`*/	@)	@a	@$	@#	`)N				
-		`7D	`/f	@!	`*/	@)	@a	@$	@#	`)O				
-		`7F	`/g	@!	`*/	@)	@a	@(	@#	`)L				
-		`7L	`/K	@!	`)r	@)	@a	@$	@#	`)=				
-		`7N	`/_	@!	`)r	@)	@a	@(	@#	`.k				
-		`7O	`/M	@!	`)r	@)	@a	@$	@#	`+!				
-		`7P	`/N	@!	`)r	@)	@a	@$	@#	`+#				
-		`7Q	`/P	@!	`*h	@)	@a	@(	@#	`.K				
-		`7R	`/Q	@!	`*h	@)	@a	@(	@#	`.J				
-		`7U	`/k	@!	@#	@)	`)u	@(	@#	`*$				
-		`7X	`/n	@!	@#	@)	`)u	@$	@#	Max				
-		`7Y	`/o	@!	@#	@)	`)u	@$	@#	`*:				
-		`7d	`99buff-sort-method	@!	@#	@)	`1C	@(	@#	`)w				
-		`7e	`9:	@!	@#	@)	`1C	@(	@#	`*9				1
-		`7i	`/Y	@!	`*i	@)	@a	@$	@#	`+,				
-		`7j	`/Z	@!	`*i	@)	@a	@$	@#	`+-				
-		`7k	`/^	@!	`+/	@)	@a	@$	@#	`)U				
-		`3n	`-fportrait-icon	@!	@#	@)	`)B	@&	@#	Show buffs at portrait position				1
-		`3o	`-fportrait-max-icons	@!	@#	@)	`)B	@$	@#	`3>				1
-]=],
-    [=[
-	@7	`7<autoBlacklistPlayerBuffs	`-fauto-blacklist	@!	@#	@)	`)B	@&	@#	Auto-blacklist from player buffs				1
-		`3l	`-fenabled	@!	@#	@)	`)B	@&	@#	`*f				1
-		`7>	`/h	@!	@#	@)	`1D	@&	@#	`*K				
-		`7Z	`/J	@!	`)r	@)	@a	@&	@#	`.S				
-		`7^	`/I	@!	`)r	@)	@a	@&	@#	`.R				
-		`7_	`/O	@!	`*h	@)	@a	@&	@#	`.U				
-		`7a	`/W	@!	`*i	@)	@a	@&	@#	`.h				
-		`7b	`/a	@!	`+/	@)	@a	@&	@#	`.l				
-	@4	`7I	`/j	@!	@#	@)	`)u	@(	@#	@V				
-		`7K	`/H	@!	`)r	@)	@a	@(	@#	`.P				
-		`7M	`/L	@!	`)r	@)	@a	@$	@#	`.Q	@4			
-		`7S	`/S	@!	`*h	@)	@a	@$	@#	`.L	@P			
-		`7T	`/R	@!	`*h	@)	@a	@(	@#	`.M				
-		`7W	`/T	@!	`+/	@)	@a	@$	@#	`)-				
-		`7c	`/p	@!	@#	@)	`)u	@$	@#	`(n	@4			
-		`7f	`/q	@!	@#	@)	`)u	@$	@#	Gap				
-		`7g	`/V	@!	`*i	@)	@a	@(	@#	`.g				
-		`7h	`/X	@!	`*i	@)	@a	@$	@#	`.i	@4			
-		`3p	`-fportrait-position-when-disabled	@!	@#	@)	`)B	@&	@#	`3f				1
-	@C	`3m	`-fportrait-cooldown-text	@!	@#	@)	`)B	@&	@#	`3U				1
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@q	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@q	
-		~.unitDispelSymbolX	`:hdispel_symbol_offset_x	@!				`)g	@!	UnitFrame Dispel Symbol Offset X				
-		~.unitDispelSymbolY	`:hdispel_symbol_offset_y	@!				`)g	@!	UnitFrame Dispel Symbol Offset Y				
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@q	
-Extra health bar	@:	@D~HPBarBgAlpha	`/Cbg.alpha	@0	`/5	@E	hp	@$	@0	`6J				1
-		@D~HPBarColorMode	`/Ccolor	@0	`/5	@E	hp	@(	@0	HP color				1
-	@H	@D~HPBarFrameLevelOffset	`*Xlayer	@0	`*>	@E	hp	@$	@0	Frame layer	@H			1
-	@5	@D~HPBarOutline	`/Coutline	@0	`/5	@E	hp	@$	@0	`!Y				1
-		@D~HPBarShape	`*Xshape	@0	`*>	@E	hp	@(	@0	HP shape				1
-		@D~HPBarSmoothFill	`*Xsmooth	@0	`*>	@E	hp	@&	@0	`,*				1
-	@7	@D~HPBarEnabled	`$jclasspower.advanced.~.hp.enabled	@0	`*>	@E	hp	@&	@0	Extra Health Bar				1
-		@D~HPBarHideOOC	`8wout.of.combat	@0	`1;	@E	hp	@&	@0	`.Y				1
-		@D~HPBarHideWhenEmpty	`8xempty	@0	`1;	@E	hp	@&	@0	`0/				1
-		@D~HPBarHideWhenFull	`8xfull	@0	`1;	@E	hp	@&	@0	`00				1
-		@D~HPBarIndependentVisibility	`8windependent	@0	`1;	@E	hp	@&	@0	`.Z				1
-		@D~HPBarTextEnabled	`*tenabled	@0	`*1	@E	hp	@&	@0	Show HP text				1
-	@4	@D~HPBarAnchor	`*Xanchor	@0	`*>	@E	hp	@(	@0	@V				1
-		@D~HPBarGap	`*Xgap	@0	`*>	@E	hp	@$	@0	Gap				1
-		@D~HPBarHeight	`*Xheight	@0	`*>	@E	hp	@$	@0	@y	@P			1
-		@D~HPBarOffsetX	`*Xx	@0	`*>	@E	hp	@$	@0	Offset X	x			1
-		@D~HPBarOffsetY	`*Xy	@0	`*>	@E	hp	@$	@0	Offset Y	y			1
-]=],
-    [=[
-		@D~HPBarOrbSize	`*Xorb.size	@0	`*>	@E	hp	@$	@0	Orb size	@4			1
-		@D~HPBarTextOffsetX	`*tx	@0	`*1	@E	hp	@$	@0	`0L	x			1
-		@D~HPBarTextOffsetY	`*ty	@0	`*1	@E	hp	@$	@0	`0M	y			1
-		@D~HPBarTextSize	`*tsize	@0	`*1	@E	hp	@$	@0	`!J				1
-		@D~HPBarWidth	`*Xmanual.width	@0	`*>	@E	hp	@$	@0	`6S	@h			1
-		@D~HPBarWidthMode	`*Xwidth.mode	@0	`*>	@E	hp	@(	@0	`,-				1
-	@C	@D~HPBarBgTexture	`/Cbg	@0	`/5	@E	hp	@(	@0	`$^				1
-		@D~HPBarTextCenter	`*tcenter	@0	`*1	@E	hp	@(	@0	`6N				1
-		@D~HPBarTextCenterHidePercentSymbol	`4Dcenter.hide.percent.symbol	@0	`*1	@E	hp	@&	@0	`6i				
-		@D~HPBarTextLeft	`*tleft	@0	`*1	@E	hp	@(	@0	Left slot				1
-		@D~HPBarTextLeftHidePercentSymbol	`4Dleft.hide.percent.symbol	@0	`*1	@E	hp	@&	@0	`6j				
-		@D~HPBarTextReverse	`*treverse	@0	`*1	@E	hp	@&	@0	`0>				1
-		@D~HPBarTextRight	`*tright	@0	`*1	@E	hp	@(	@0	`6z				1
-		@D~HPBarTextRightHidePercentSymbol	`4Dright.hide.percent.symbol	@0	`*1	@E	hp	@&	@0	`6k				
-		@D~HPBarTextSeparator	`*tsep	@0	`*1	@E	hp	@(	@0	`+$				1
-		@D~HPBarTexture	`/Cfg	@0	`/5	@E	hp	@(	@0	`6f				1
-		@D~HPBarUsePlayerText	`*tuse.~.text	@0	`*1	@E	hp	@&	@0	Use Player HP text				1
-GCD bar	@:	`&w	`(<	@3	`!<			@$	@3	`&Q				n100
-	@5	`&t	`(9	@3	`!<			@&	@3	`&J				f
-		`&v	`(;	@3	`!<			@&	@3	`&H				f
-		`&y	`(>	@3	`!<			@$	@3	`&P				n0
-		`&z	`(?	@3	`!<			@$	@3	`&R				n-180
-	@7	`&s	`(8	@3	`!<			@&	@3	`&N				f
-		`(&	`(A	@3	`!<			@&	@3	`&S				f
-		`((	`(B	@3	`!<			@&	@3	`&A				t
-		`()	`(C	@3	`!<			@&	@3	`&B				t
-	@4	`&u	`(:	@3	`!<			@$	@3	`&M	@P			1
-		`&x	`(=	@3	`!<			@$	@3	`&O	@h			1
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@q	
-		`+S	`$$	@+	@=			@;	@*	`!6			@q	
-		`+T	`$&	@+	@=			@;	@*	`!7			@q	
-		`+U	`#Q	@+	@=			@;	@*	Up			@q	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@q	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)v	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@q	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@q	
-		`+z	`#i	@+	@v			@$	@*	`!S			@q	
-		`+{	`#j	@+	@v			@F	@*	`!y			@q	
-		`+}	`#l	@+	@v			@$	@*	`!U			@q	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@q	
-		`+V	`#R	@+	@=			@$	@*	`!W			@q	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@q	
-		`+i	`#L	@+	@=			@$	@*	`!t			@q	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@q	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@q	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@q	
-		`+h	`#K	@+	@=			@&	@*	`!s			@q	
-		`+|	`#k	@+	@v			@&	@*	`#.			@q	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@q	
-]=],
-    [=[
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@q	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@q	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@q	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@q	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@q	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@q	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@q	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@q	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@q	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@q	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@q	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@q	
-		`,!	`#m	@+	@v			@(	@*	@}			@q	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)v	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)v	
-		`+m	`(Wcolors.~.name	@/	`!$			@(	@/	`#!			`)v	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)v	
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)v	
-	@C	`+D	`*Voutline	@0	`){	@E	@d	@S	@0	Player text outline				
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)v	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)v	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)v	
-		`(m	`#v	@/	@u			@$	@/	`!X			`)v	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)v	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)v	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)v	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)v	
-Player power bar	@H	`6.	`*Ulayer	@0	`+3	@E	@d	@$	@0	Player Power layer	@H			1
-		`6.	`:a	@!	`(}			@$	~	`3+	@H			1
-	@5	@DdetachedPowerBarOutline	`8gtextures.outline	@0	classpower_detached_power_textures	@E	@d	@$	@0	Power bar outline				
-		`;I	`*sindependent.powerbar.shape	@0	`+3	@E	@d	@(	@0	Powerbar shape (independent)				
-		`;I	`*ydetached_shape	@!	`(}			@(	~	Detached shape				
-		~.detachedPowerBarSyncClassPower	`*ydetachedpowerbarsyncclasspower	@!	`(}			@&	~	Sync width to Class Resource		`*Usync		1
-		`68	`8genabled	@0	`+3	@E	@d	@&	@0	Detached player power				
-		`68	`:_	@!	`(}			@&	~	`3)				
-		~.~PowerSource	`*yresource_source	@!	`(}			@(	~	Mana / Automatic displayed resource		`*Uresource.source		1
-	@7	@D~PowerHideOOC	`8iout.of.combat	@0	`1:	@E	@d	@&	@0	`.Y				1
-		@D~PowerHideWhenEmpty	`8jempty	@0	`1:	@E	@d	@&	@0	`0/				1
-		@D~PowerHideWhenFull	`8jfull	@0	`1:	@E	@d	@&	@0	`00				1
-		@D~PowerIndependentVisibility	`8iindependent	@0	`1:	@E	@d	@&	@0	`.Z				1
-	@4	@DdetachedPowerBarWidthMode	`*Umode	@0	`+3	@E	@d	@(	@0	`,-				1
-		~.detachedPowerBarAnchorToClassPower	`*ydetachedpowerbaranchortoclasspower	@!	`(}			@&	~	Anchor to Class Resource		`*Uanchor		1
-		`6/	`*Uheight	@0	`+3	@E	@d	@$	@0	`6t	@P			1
-		`6/	`:b	@!	`(}			@$	~	`3*	@P			1
-]=],
-    [=[
-		~.detachedPowerBarOffsetX	`*Ux	@0	`+3	@E	@d	@$	@0	Power X	x			1
-		~.detachedPowerBarOffsetY	`*Uy	@0	`+3	@E	@d	@$	@0	Power Y	y			1
-		`61	`*Uwidth	@0	`+3	@E	@d	@$	@0	Power width	@h			
-		`61	`:d	@!	`(}			@$	~	`3,	@h			
-		~.detachedPowerOrbSize	`*ydetachedpowerorbsize	@!	`(}			@$	~	Orb size	@4	`*Uorb.size		1
-	@C	`60	`*Von.bar	@0	`){	@E	@d	@&	@0	Power text on bar				1
-		`60	`:c	@!	`(}			@&	~	`3^				1
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@q	
-		`+s	`$)	@+	@=			@;	@*	`!6			@q	
-		`+t	`$*	@+	@=			@;	@*	`!7			@q	
-		`+u	`#S	@+	@=			@;	@*	Up			@q	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)v	
-	@H	`;}	`*Vlayer	@0	`){	@E	@d	@$	@0	Player Power text layer	@H			1
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@q	
-		`+v	`#T	@+	@=			@$	@*	`#&			@q	
-		`69	`*Usmooth.fill	@0	`+3	@E	@d	@&	@0	`,*				f
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@q	
-		`+p	`#M	@+	@=			@&	@*	`##			@q	
-	@4	~.powerFontSize	`*Vsize	@0	`){	@E	@d	@$	@0	Power text size				
-		~.powerOffsetX	`*Vx	@0	`){	@E	@d	@$	@0	`0L	x			1
-		~.powerOffsetY	`*Vy	@0	`){	@E	@d	@$	@0	`0M	y			1
-		~.powerTextCenterOffsetX	`8hx	@0	`){	@E	@d	@$	@0	Slot X	x			
-		~.powerTextCenterOffsetY	`8hy	@0	`){	@E	@d	@$	@0	Slot Y	y			
-	@C	`;{	`*Vcenter	@0	`){	@E	@d	@(	@0	`6N				sNONE
-		`;|	`4?center.hide.percent.symbol	@0	`){	@E	@d	@&	@0	`6i				
-		~.powerTextLeft	`*Vleft	@0	`){	@E	@d	@(	@0	Left slot				sNONE
-		~.powerTextLeftHidePercentSymbol	`4?left.hide.percent.symbol	@0	`){	@E	@d	@&	@0	`6j				
-		~.powerTextMode	`*Vpreset	@0	`){	@E	@d	@(	@0	Power text				
-		~.powerTextRight	`*Vright	@0	`){	@E	@d	@(	@0	`6z				sCURPERCENT
-		~.powerTextRightHidePercentSymbol	`4?right.hide.percent.symbol	@0	`){	@E	@d	@&	@0	`6k				
-		`6:	`5R	@!	@C	@.	@d	@(	~	`+$		`*Vsep		s-
-`6y	@5	`3x	`*Wadd	@0	`*R	@E	`(x	@;	`*D	Add resource mark				
-		`3x	`*Wremove	@0	`*R	@E	`(x	@;	`*D	Remove resource mark				
-		`3x	`$jcolors.advanced.resource.extras.marks.color	@G	colors_resource_marks	@I	`!0	@F	`*D	Mark and threshold color				
-		`+2direction	`*Wdirection	@0	`*R	@E	`(x	@(	`*D	Threshold direction				
-		`+2mark	`*Wmark	@0	`*R	@E	`(x	@&	`*D	Show resource mark				
-		`+2mode	`*Wmode	@0	`*R	@E	`(x	@(	`*D	Value mode				
-		`+2resource	`*Wresource	@0	`*R	@E	`(x	@(	`*D	Power type				
-		`+2target	`*Wtarget	@0	`*R	@E	`(x	@(	`*D	Resource bar				
-		`+2threshold	`*Wthreshold	@0	`*R	@E	`(x	@&	`*D	Change color at threshold				
-]=],
-    [=[
-		`+2value	`*Wvalue	@0	`*R	@E	`(x	@$	`*D	Resource value				
-	@4	`+2width	`*Wwidth	@0	`*R	@E	`(x	@$	`*D	Mark width	@h			
-@w	@7	~.showRestingIndicator	`);	@!	@W	@x	`;E	@&	~	`)7				
-		~.showStanceIndicator	`);	@!	@W	@x	stance	@&	~	`)7				
-	@4	~.restedStateIndicatorSize	`)<	@!	@W	@x	`;E	@$	~	`)8	@4			
-		~.stanceIndicatorSize	`)<	@!	@W	@x	stance	@$	~	`)8	@4			
-`!*	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@q	
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@q	
-]=],
-    [=[
-`!.	@C	`63	`5P	@!	@C	@.	`)_	@$	~	`,H				`;1
-		`64	`5Q	@!	@C	@.	`)_	@$	~	`,I				`;1
-`!3	@5	`.H	`5H	@!	@N			@&	~	`!3				sLEFT
-		`.H	`5J	@!	@N	@.	@_	@S	~	`).				sLEFT
-		`65	`5I	@!	@N	@.	`))	@(	~	Shape				sBLIZZARD
-]=],
-    [=[
-@w	@5	`6-	`5M	@!	@W	@.	`!/	@(	~	`3Z				
-		~.assistIconStyle	`5N	@!	@W	@.	`!/	@(	~	`3h				
-		~.combatStateIndicatorSymbol	`:tsymbol	@!	@W	@.	`!/	@(	~	Status indicator symbol				
-	@7	~.showCombatStateIndicator	`);	@!	@W	@x	`;?	@&	~	`)7				
-		~.showIncomingResIndicator	`);	@!	@W	@x	`;D	@&	~	`)7				
-		~.showLeaderIcon	`);	@!	@W			@&	~	`)7				
-	@4	~.bossNumberIndicatorAnchor	`:l	@!	@W	@.	@|	@;	~	`6>				
-		~.combatStateIndicatorSize	`)<	@!	@W	@x	`;?	@$	~	`)8	@4			
-		~.incomingResIndicatorSize	`)<	@!	@W	@x	`;D	@$	~	`)8	@4			
-		~.leaderIconSize	`)<	@!	@W			@$	~	`)8	@4			
-]=],
-    [=[
-@i	@:	`,6	`-r	@!	`-Q	@)	@?	@$	@#	@k				
-		`,6	`-s	@!	`-Q	@)	@?	@F	@#	`)G				
-	@H	`0u	`-t	@!	`-Q	@)	@?	@$	@#	`(e	@H			
-	@5	`0v	`-u	@!	`-Q	@)	@?	@$	@#	`)N				
-		`0w	`-v	@!	`-Q	@)	@?	@$	@#	`)O				
-		`0x	`-w	@!	`-Q	@)	@?	@(	@#	`)L				
-	@7	`,7	`*B	@!	`-P	@)	@?	@&	@#	`*&				
-@g	@:	`,8	`.3	@!	`-U	@)	@B	@$	@#	@k				
-		`,8	`.4	@!	`-U	@)	@B	@F	@#	`)G				
-	@H	`1*	`.5	@!	`-U	@)	@B	@$	@#	`(e	@H			
-	@5	`1+	`.6	@!	`-U	@)	@B	@$	@#	`)N				
-		`1,	`.7	@!	`-U	@)	@B	@$	@#	`)O				
-		`1-	`.8	@!	`-U	@)	@B	@(	@#	`)L				
-	@7	`,9	`*C	@!	`-S	@)	@B	@&	@#	`*&				
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)e	
-]=],
-    [=[
-`!8	@7	`,F	`9+boss.~.mode	@+	@M	@L	@T	@(	@*	`!i			@r	
-]=],
-    [=[
-@i	@5	`0s	`-k	@!	`-P	@)	@?	@(	@#	`)H				
-	@7	`,7	`*B	@!	`-P	@)	@?	@&	@#	`)m				
-@g	@5	`1(	`.,	@!	`-S	@)	@B	@(	@#	`)H				
-	@7	`,9	`*C	@!	`-S	@)	@B	@&	@#	`)m				
-]=],
-    [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@r	
-		`+>	`#c	@+	@b			@F	@*	`!o			@r	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@r	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@r	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@r	
-		`+?	`#d	@+	@b			@&	@*	`!x			@r	
-		`+C	`#g	@+	@b			@$	@*	`!g			@r	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@r	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@r	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@r	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@r	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@r	
-@i	@5	`0e	`.&	@!	`,U	@)	@?	@$	@#	`)U				
-		`0o	`-m	@!	`-O	@)	@?	@$	@#	`)=				
-		`0p	`-i	@!	`-O	@)	@?	@(	@#	`)p				
-		`0r	`-j	@!	`-P	@)	@?	@(	@#	`)i				
-		`3t	`/r	@!	`,U	@)	@?	@(	@#	`.j				
-	@7	`0y	`-y	@!	`,U	@)	@?	@&	@#	`)k				
-		`0{	`-{	@!	`/2	@)	@?	@&	@#	`)n				
-		`3s	`/s	@!	`,U	@)	@?	@&	@#	`._				
-		`0|	`-|	@!	`,U	@)	@?	@&	@#	`)o				
-	@4	`0Y	`-n	@!	`-O	@)	@?	@$	@#	X	x			
-		`0Z	`-o	@!	`-O	@)	@?	@$	@#	Y	y			
-		`0^	`-p	@!	`-O	@)	@?	@$	@#	`)1				
-		`0_	`-q	@!	`-P	@)	@?	@$	@#	@y	@P			
-		`0a	`-x	@!	`,U	@)	@?	@$	@#	`)-				
-		`0b	`.!	@!	`/2	@)	@?	@$	@#	X	x			
-		`0c	`.#	@!	`/2	@)	@?	@$	@#	Y	y			
-		`0d	`.$	@!	`/2	@)	@?	@$	@#	`)1				
-		`0q	`-h	@!	`-O	@)	@?	@(	@#	@V				
-		`0t	`-l	@!	`-P	@)	@?	@(	@#	`).				
-		`0}	`-}	@!	`/2	@)	@?	@(	@#	@V				
-	@C	`0z	`-z	@!	`,U	@)	@?	@&	@#	`)l				
-`*6	@5	@2castbarTargetTargetNameAlign	`5Dmsuf2_castbar_~_name_align	@!	@J	@.	`(v	@(	~	`0#				1
-	@7	@2castbarTargetShowTargetName	`.Dshow_~_name	@!	@J	@.	`(v	@&	~	`*6				1
-	@4	@2castbarTargetTargetNameFontSize	`5Dmsuf2_castbar_~_name_size	@!	@J	@.	`(v	@$	~	`(n				1
-		@2castbarTargetTargetNamePosition	`5Dmsuf2_castbar_~_name_position	@!	@J	@.	`(v	@(	~	`*;				1
-`!P	@:	@2castbarTargetNameB	`(H~.name.color	@G	`!L	@I	`!A	@F	@:	Cast Target Name Color				
-	@H	@2castbarTargetFrameLevelOffset	`2U	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	`&h	`(3~	@3	`$-			@&	@3	`&^				f
-		@2castbarTargetBackend	`2T	@!	@J			@&	~	`0+				
-	@7	@2enableTargetCastbar	`/x	@!	@J	@.	@_	@;	~	`,|				
-		`($	`2D	@3	`!K			@&	@3	`&X				f
-	@4	@2castbarTargetBarHeight	`2V	@!	@J	@.	@_	@$	~	@y	@P			1
-		@2castbarTargetBarWidth	`2W	@!	@J	@.	@_	@$	~	`07	@h			1
-		@2castbarTargetMatchWidth	`2^	@!	@J	@.	@_	@(	~	`,-	@h			1
-`*7	@H	@2castbarTargetIconFrameLevelOffset	`2J	@!	@J	@.	@|	@$	~	`(e	@H			1
-	@5	@2castbarTargetIconBorderStyle	`2H	@!	@J	@.	`(p	@(	~	`$9				1
-]=],
-    [=[
-		@2castbarTargetIconBorderThickness	`2I	@!	@J	@.	`(p	@$	~	`*}				
-		`.G	`/w	@!	@J	@.	`(p	@&	~	`,M		`$juf_target.unit.portrait.portraitcastspellicon		1
-	@7	@2castbarTargetShowIcon	`/t	@!	@J	@.	`(p	@&	~	`*7				1
-	@4	@2castbarTargetIconPosition	`2K	@!	@J	@.	`(p	@(	~	`).				1
-		@2castbarTargetIconSize	`2L	@!	@J	@.	`(p	@$	~	`(n	@4			1
-		@2castbarTargetIconSpacing	`2M	@!	@J	@.	`(p	@$	~	`,+				1
-		@2castbarTargetIconZoom	`2N	@!	@J	@.	`(p	@$	~	`)-				1
-`*8	@7	@2castbarTargetShowSpellName	`/u	@!	@J	@.	`(v	@&	~	`*8				1
-	@4	@2castbarTargetSpellNameFontSize	`2P	@!	@J	@.	`(v	@$	~	`(n				1
-		@2castbarTargetSpellNameMaxWidth	`2Y	@!	@J	@.	@|	@$	~	`06	@h			1
-		@2castbarTargetSpellNamePosition	`2O	@!	@J	@.	`(v	@(	~	`*;				1
-	@C	@2castbarTargetSpellNameTruncate	`2Z	@!	@J	@.	@|	@(	~	`0R				
-`*H	@7	@2showTargetCastTime	`/v	@!	@J	@.	`)h	@&	~	`*H				1
-	@4	@2castbarTargetTimeFontSize	`2S	@!	@J	@.	`)h	@$	~	`(n				1
-		@2castbarTargetTimePosition	`2R	@!	@J	@.	`)h	@(	~	`*;				1
-	@C	@2castbarTargetTimeFormat	`2Q	@!	@J	@.	`)h	@(	~	`.W				1
-]=],
-    [=[
-@g	@5	`0n	`.C	@!	`-T	@)	@B	@$	@#	`)U				
-		`1!	`..	@!	`-R	@)	@B	@$	@#	`)=				
-		`1#	`.)	@!	`-R	@)	@B	@(	@#	`)p				
-		`1&	`.+	@!	`-S	@)	@B	@(	@#	`)i				
-		`13	`.*	@!	`-T	@)	@B	@(	@#	`*I				
-	@7	`1.	`.:	@!	`-T	@)	@B	@&	@#	`)k				
-		`10	`.<	@!	`/3	@)	@B	@&	@#	`)n				
-		`11	`.=	@!	`-T	@)	@B	@&	@#	`)o				
-	@4	`0f	`./	@!	`-R	@)	@B	@$	@#	X	x			
-		`0g	`.0	@!	`-R	@)	@B	@$	@#	Y	y			
-		`0h	`.1	@!	`-R	@)	@B	@$	@#	`)1				
-		`0i	`.2	@!	`-S	@)	@B	@$	@#	@y	@P			
-		`0j	`.9	@!	`-T	@)	@B	@$	@#	`)-				
-		`0k	`.?	@!	`/3	@)	@B	@$	@#	X	x			
-		`0l	`.A	@!	`/3	@)	@B	@$	@#	Y	y			
-		`0m	`.B	@!	`/3	@)	@B	@$	@#	`)1				
-		`1$	`.(	@!	`-R	@)	@B	@(	@#	@V				
-		`1)	`.-	@!	`-S	@)	@B	@(	@#	`).				
-		`12	`.>	@!	`/3	@)	@B	@(	@#	@V				
-	@C	`1/	`.;	@!	`-T	@)	@B	@&	@#	`)l				
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@r	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@r	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@r	
-]=],
-    [=[
-`$4	@5	`3n	`-gportrait-icon	@!	@#	@)	`)B	@&	@#	`6{				1
-		`3o	`-gportrait-max-icons	@!	@#	@)	`)B	@$	@#	`3>				1
-	@7	`7=	`-gauto-blacklist-debuffs	@!	@#	@)	`)B	@&	@#	`6I				1
-		`3l	`-genabled	@!	@#	@)	`)B	@&	@#	`*f				1
-]=],
-    [=[
-`$4	@4	`3p	`-gportrait-position-when-disabled	@!	@#	@)	`)B	@&	@#	`3f				1
-	@C	`3m	`-gportrait-cooldown-text	@!	@#	@)	`)B	@&	@#	`3U				1
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@r	
-		`+S	`$$	@+	@=			@;	@*	`!6			@r	
-		`+T	`$&	@+	@=			@;	@*	`!7			@r	
-		`+U	`#Q	@+	@=			@;	@*	Up			@r	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@r	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)e	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@r	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@r	
-		`+z	`#i	@+	@v			@$	@*	`!S			@r	
-		`+{	`#j	@+	@v			@F	@*	`!y			@r	
-		`+}	`#l	@+	@v			@$	@*	`!U			@r	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@r	
-		`+V	`#R	@+	@=			@$	@*	`!W			@r	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@r	
-		`+i	`#L	@+	@=			@$	@*	`!t			@r	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@r	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@r	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@r	
-		`+h	`#K	@+	@=			@&	@*	`!s			@r	
-		`+|	`#k	@+	@v			@&	@*	`#.			@r	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@r	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@r	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@r	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@r	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@r	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@r	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@r	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@r	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@r	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@r	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@r	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@r	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@r	
-		`,!	`#m	@+	@v			@(	@*	@}			@r	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)e	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)e	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)e	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)e	
-	@7	~~.showToTInTargetName	`2_show_~_of_~	@!	`,?			@&	~	`6|				f
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)e	
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)e	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)e	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)e	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)e	
-		`(m	`#v	@/	@u			@$	@/	`!X			`)e	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)e	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)e	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)e	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)e	
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@r	
-		`+s	`$)	@+	@=			@;	@*	`!6			@r	
-		`+t	`$*	@+	@=			@;	@*	`!7			@r	
-		`+u	`#S	@+	@=			@;	@*	Up			@r	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)e	
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@r	
-		`+v	`#T	@+	@=			@$	@*	`#&			@r	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@r	
-		`+p	`#M	@+	@=			@&	@*	`##			@r	
-]=],
-    [=[
-`!Q	`,y	`<3	`5X	@!	@Q	@R	`*E	@(	~	`,e				
-		`<4	`5c	@!	@Q	@R	`,$	@&	~	`,l				
-	`,z	`</	`5X	@!	@Q	@R	`*F	@(	~	`,e				
-		`<0	`5c	@!	@Q	@R	`,&	@&	~	`,l				
-	`,{	`<1	`5X	@!	@Q	@R	`*G	@(	~	`,e				
-		`<2	`5c	@!	@Q	@R	`,(	@&	~	`,l				
-`!*	@:	~~.totInlineColorMode	`2_color	@!	`,?			@(	~	`6l				sAUTO
-	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@r	
-		~~.totInlineCustomSeparator	`2_custom_separator	@!	`,?			`)g	~	`6R				
-		~~.totInlineSeparator	`2_separator	@!	`,?			@(	~	`6m				
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@r	
-		`;S	`*!loadcondhideno~	@!	`)}			@&	~	No target				
-		`;T	`*!loadcondhideoutofcombatno~	@!	`)}			@&	~	`6p				
-]=],
-    [=[
-`!.	@C	`*{	`!c	@/	`!_			@(	@/	`*J			`)f	
-]=],
-    [=[
-`!8	@7	`,F	`$3	@+	@M	@L	@T	@(	@*	`!i			@s	
-]=],
-    [=[
-`!8	@:	`+=	`#b	@+	@b			@&	@*	`!j			@s	
-		`+>	`#c	@+	@b			@F	@*	`!o			@s	
-	@H	`+A	`#e	@+	@b			@$	@*	`!p	@H		@s	
-	@5	`+;	`#U	@+	@M	@L	@T	@(	@*	`!r			@s	
-		`+<	`#V	@+	@M	@L	@T	@(	@*	`!e			@s	
-		`+?	`#d	@+	@b			@&	@*	`!x			@s	
-		`+C	`#g	@+	@b			@$	@*	`!g			@s	
-		`+j	`#Y	@+	@M	@L	@T	@$	@*	`!u			@s	
-		`+l	`#a	@+	@M	@L	`!?	`!2	@*	`!v			@s	
-		`+w	`#X	@+	@M	@L	@T	@(	@*	`#(			@s	
-	@7	`+k	`#_	@+	@M	@L	`!?	@&	@*	`!k			@s	
-	@C	`+B	`#f	@+	@b	`!^	`!d	@(	@*	`!I			@s	
-`!T	@5	`+H	`#^	@+	@M	@L	@T	@(	@*	`!n			@s	
-		`+I	`#W	@+	@M	@L	@T	@(	@*	`!m			@s	
-	@7	`+G	`#Z	@+	@M	@L	@T	@(	@*	`#0			@s	
-`!9	`!:	`+R	`$#	@+	@=			@;	@*	`!4			@s	
-		`+S	`$$	@+	@=			@;	@*	`!6			@s	
-		`+T	`$&	@+	@=			@;	@*	`!7			@s	
-		`+U	`#Q	@+	@=			@;	@*	Up			@s	
-	@:	`+8	`#H	@+	@8	@9	@U	@$	@*	@k			@s	
-		`+E	`#q	@/	`!$			@(	@/	`!V			`)f	
-		`+Z	`#A	@+	@8	@9	@c	@$	@*	@k			@s	
-		`+f	`#:	@+	@8	@9	@^	@$	@*	@k			@s	
-		`+z	`#i	@+	@v			@$	@*	`!S			@s	
-		`+{	`#j	@+	@v			@F	@*	`!y			@s	
-		`+}	`#l	@+	@v			@$	@*	`!U			@s	
-	@5	`+Q	`#E	@+	@8	@9	@U	@&	@*	`!q			@s	
-		`+V	`#R	@+	@=			@$	@*	`!W			@s	
-		`+a	`#5	@+	@8	@9	@^	@&	@*	`!w			@s	
-		`+i	`#L	@+	@=			@$	@*	`!t			@s	
-		`+o	`#I	@+	@8	@9	@U	@&	@*	`!}			@s	
-	@7	`+_	`#=	@+	@8	@9	@c	@&	@*	`#/			@s	
-		`+c	`#7	@+	@8	@9	@^	@&	@*	`#-			@s	
-		`+h	`#K	@+	@=			@&	@*	`!s			@s	
-		`+|	`#k	@+	@v			@&	@*	`#.			@s	
-	@4	`+5	`#C	@+	@8	@9	@U	@(	@*	@V			@s	
-		`+6	`#F	@+	@8	@9	@U	@$	@*	`!-	@P		@s	
-		`+7	`#G	@+	@8	@9	@U	@$	@*	`!,	y		@s	
-		`+W	`#<	@+	@8	@9	@c	@(	@*	@V			@s	
-		`+X	`#>	@+	@8	@9	@c	@$	@*	`!-	@P		@s	
-		`+Y	`#?	@+	@8	@9	@c	@$	@*	`!,	y		@s	
-		`+b	`#6	@+	@8	@9	@^	@(	@*	@V			@s	
-		`+d	`#8	@+	@8	@9	@^	@$	@*	`!-	@P		@s	
-		`+e	`#9	@+	@8	@9	@^	@$	@*	`!,	y		@s	
-	@C	`+9	`#J	@+	@8	@9	@U	@(	@*	@}			@s	
-		`+:	`#D	@+	@8	@9	@U	@&	@*	`#1			@s	
-		`+^	`#B	@+	@8	@9	@c	@(	@*	@}			@s	
-		`+g	`#;	@+	@8	@9	@^	@(	@*	@}			@s	
-		`,!	`#m	@+	@v			@(	@*	@}			@s	
-`!.	@:	`+O	`$!	@/	@Z			@$	@/	`#+			`)f	
-		`+P	`#z	@/	@Z			@S	@/	`#2			`)f	
-		`+m	`$/	@/	`!$			@(	@/	`#!			`)f	
-		`+n	`#s	@/	`!$			@(	@/	`!z			`)f	
-	@7	~.showToTInTargetName	`2Fshow_target_of_target	`2g	`,?			@&	`2f	`6|				f
-	@4	`+L	`#y	@/	@Z			@$	@/	`!h			`)f	
-		`;U	`;$	@!	@C	@.	`)_	@$	~	`(n				n11
-	@C	`+D	`$0	@/	@Z			@S	@/	`!Y			`)f	
-		`+M	`#{	@/	@Z			@S	@/	`#)			`)f	
-		`+N	`#|	@/	@Z			@S	@/	`#*			`)f	
-		`(m	`#u	@/	@u			@(	@/	`!{			`)f	
-]=],
-    [=[
-		`(m	`#v	@/	@u			@$	@/	`!X			`)f	
-		`(m	`#w	@/	@u			@&	@/	`!|			`)f	
-		`(m	`#x	@/	@u			@S	@/	`#4			`)f	
-		`+x	`#t	@/	@u			@&	@/	`#,			`)f	
-		`,#	`#}	@/	@Z			@S	@/	`#3			`)f	
-`!+	`!;	`+r	`$(	@+	@=			@;	@*	`!4			@s	
-		`+s	`$)	@+	@=			@;	@*	`!6			@s	
-		`+t	`$*	@+	@=			@;	@*	`!7			@s	
-		`+u	`#S	@+	@=			@;	@*	Up			@s	
-	@:	`+F	`#r	@/	`!$			@(	@/	`!Z			`)f	
-	@5	`+q	`#N	@+	@=			@$	@*	`#$			@s	
-		`+v	`#T	@+	@=			@$	@*	`#&			@s	
-	@7	`+K	`#P	@+	@=			@&	@*	`!;			@s	
-		`+p	`#M	@+	@=			@&	@*	`##			@s	
-]=],
-    [=[
-`!*	@:	~.totInlineColorMode	`2Fcolor	`2g	`,?			@(	`2f	`6l				sAUTO
-	@5	`+y	`#h	@+	`!E			@(	@*	`!l			@s	
-		~.totInlineCustomSeparator	`2Fcustom_separator	`2g	`,?			`)g	`2f	`6R				
-		~.totInlineSeparator	`2Fseparator	`2g	`,?			@(	`2f	`6m				
-	@7	`+J	`#O	@+	@=			@&	@*	`!:			@s	
+`6!	@5	@DaltManaSmoothFill	`8Lsmooth.fill	@0	classpower_alt_mana_behavior	@E	`)Q	@&	@0	`,S				1
+	@7	@DaltManaHideOOC	`8Mout.of.combat	@0	`1;	@E	`)Q	@&	@0	`.b				1
+		@DaltManaHideWhenEmpty	`8Nempty	@0	`1;	@E	`)Q	@&	@0	`05				1
+		@DaltManaHideWhenFull	`8Nfull	@0	`1;	@E	`)Q	@&	@0	`06				1
+		@DaltManaIndependentVisibility	`8Mindependent	@0	`1;	@E	`)Q	@&	@0	`.c				1
+		@DaltManaTextEnabled	`,Henabled	@0	`,B	@E	`)Q	@&	@0	Show power text				1
+		@DshowAltMana	`8Lenabled	@0	`-b	@E	`)Q	@&	@0	Show mana bar (dual resource)				1
+	@4	@DaltManaHeight	`/Hheight	@0	`-b	@E	`)Q	@$	@0	@y	@O			1
+		@DaltManaOffsetX	`/Hx	@0	`-b	@E	`)Q	@$	@0	`$+	x			1
+		@DaltManaOffsetY	`/Hy	@0	`-b	@E	`)Q	@$	@0	`$,	y			1
+		@DaltManaTextAnchor	`,Hanchor	@0	`,B	@E	`)Q	@(	@0	`)4				1
+		@DaltManaTextOffsetX	`,Hx	@0	`,B	@E	`)Q	@$	@0	`0M	x			1
+		@DaltManaTextOffsetY	`,Hy	@0	`,B	@E	`)Q	@$	@0	`0N	y			1
+		@DaltManaTextSize	`,Hsize	@0	`,B	@E	`)Q	@$	@0	`!J				1
+		@DaltManaWidth	`/Hwidth	@0	`-b	@E	`)Q	@$	@0	`6:	@h			1
+		@DaltManaWidthMode	`/Hwidth.mode	@0	`-b	@E	`)Q	@(	@0	`,3				1
+	@C	@DaltManaTextHidePercentSymbol	`,Halt.mana.text.hide.percent.symbol	@0	`,B	@E	`)Q	@&	@0	`.a				
+		@DaltManaTextMode	`,Hmode	@0	`,B	@E	`)Q	@(	@0	`._				1
+		@DaltManaTextSeparator	`,Hsep	@0	`,B	@E	`)Q	@(	@0	`+,				1
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@q	
+		`+E	`#c	@+	@a			@F	@*	`!n			@q	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@q	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@q	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@q	
+		`+F	`#d	@+	@a			@&	@*	`!w			@q	
+		`+I	`#g	@+	@a			@$	@*	`!f			@q	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@q	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@q	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@q	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@q	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@q	
+@i	@5	`0g	`.+	@!	`/5	@)	@?	@$	@#	`)^				
+		`0q	`-q	@!	`-L	@)	@?	@$	@#	`)D				
+		`0r	`-m	@!	`-L	@)	@?	@(	@#	`)y				
+		`0t	`-n	@!	`-M	@)	@?	@(	@#	`)r				
+	@7	`0{	`-}	@!	`/5	@)	@?	@&	@#	`)t				
+		`0}	`.#	@!	`/6	@)	@?	@&	@#	`)w				
+		`1!	`.$	@!	`/5	@)	@?	@&	@#	`)x				
+	@4	`0^	`-r	@!	`-L	@)	@?	@$	@#	X	x			
+		`0_	`-s	@!	`-L	@)	@?	@$	@#	Y	y			
+		`0a	`-t	@!	`-L	@)	@?	@$	@#	`)5				
+		`0b	`-u	@!	`-M	@)	@?	@$	@#	@y	@O			
+		`0c	`-|	@!	`/5	@)	@?	@$	@#	`)2				
+		`0d	`.(	@!	`/6	@)	@?	@$	@#	X	x			
+		`0e	`.)	@!	`/6	@)	@?	@$	@#	Y	y			
+		`0f	`.*	@!	`/6	@)	@?	@$	@#	`)5				
+]=],
+    [=[
+		`0s	`-l	@!	`-L	@)	@?	@(	@#	@V				
+		`0v	`-p	@!	`-M	@)	@?	@(	@#	`)4				
+		`1#	`.&	@!	`/6	@)	@?	@(	@#	@V				
+	@C	`0|	`.!	@!	`/5	@)	@?	@&	@#	`)u				
+`*A	@5	@2castbarPlayerTargetNameAlign	`5:	@!	@J	@.	`)#	@(	~	`0)				1
+	@7	@2castbarPlayerShowTargetName	`2Z	@!	@J	@.	`)#	@&	~	`*A				1
+	@4	@2castbarPlayerTargetNameFontSize	`5<	@!	@J	@.	`)#	@$	~	`(v				1
+		@2castbarPlayerTargetNamePosition	`5;	@!	@J	@.	`)#	@(	~	`*F				1
+`!H	@:	@2~CastbarOverrideB	`8u	@G	`!M	@I	`!>	@F	@:	`68				
+	@H	@2castbarPlayerFrameLevelOffset	`2W	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2castbarPlayerBackend	`.Hprovider	@!	@J	`5n	@b	@(	~	Castbar provider				
+		@2~CastbarOverrideMode	`(Y~.override.mode	@G	`!M	@I	`!>	@(	@G	Mode				1
+	@7	@2castbarPlayerBackendBeforeHide	`2V	@!	@J			@&	~	`0/				
+		@2enablePlayerCastbar	`0!	@!	@J	@.	@b	@;	~	`-$				
+		`8>	`8v	@G	`!M	@I	`!>	@&	@G	Player override				1
+	@4	@2castbarPlayerBarHeight	`2X	@!	@J	@.	@b	@$	~	@y	@O			1
+		@2castbarPlayerBarWidth	`2Y	@!	@J	@.	@b	@$	~	`0;	@h			1
+		@2castbarPlayerMatchWidth	`2a	@!	@J	@.	@b	@(	~	`,3	@h			1
+`*B	@H	@2castbarPlayerIconFrameLevelOffset	`2L	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2castbarPlayerIconBorderStyle	`2J	@!	@J	@.	`(z	@(	~	`$8				1
+		@2castbarPlayerIconBorderThickness	`2K	@!	@J	@.	`(z	@$	~	`,0				
+		`.L	`/}	@!	@J	@.	`(z	@&	~	`,R		`$kuf_player.unit.portrait.portraitcastspellicon		1
+	@7	@2castbarPlayerShowIcon	`/z	@!	@J	@.	`(z	@&	~	`*B				1
+	@4	@2castbarPlayerIconPosition	`2M	@!	@J	@.	`(z	@(	~	`)4				1
+		@2castbarPlayerIconSize	`2N	@!	@J	@.	`(z	@$	~	`(v	@4			1
+		@2castbarPlayerIconSpacing	`2O	@!	@J	@.	`(z	@$	~	`,1				1
+		@2castbarPlayerIconZoom	`2P	@!	@J	@.	`(z	@$	~	`)2				1
+`*C	@7	@2castbarPlayerShowSpellName	`/{	@!	@J	@.	`)#	@&	~	`*C				1
+	@4	@2castbarPlayerSpellNameFontSize	`2R	@!	@J	@.	`)#	@$	~	`(v				1
+		@2castbarPlayerSpellNameMaxWidth	`2^	@!	@J	@.	`(m	@$	~	`0:	@h			1
+		@2castbarPlayerSpellNamePosition	`2Q	@!	@J	@.	`)#	@(	~	`*F				1
+	@C	@2castbarPlayerSpellNameTruncate	`2_	@!	@J	@.	`(m	@(	~	`0T				
+`*R	@7	@2showPlayerCastTime	`/|	@!	@J	@.	`)o	@&	~	`*R				1
+	@4	@2castbarPlayerTimeFontSize	`2U	@!	@J	@.	`)o	@$	~	`(v				1
+		@2castbarPlayerTimePosition	`2T	@!	@J	@.	`)o	@(	~	`*F				1
+	@C	@2castbarPlayerTimeFormat	`2S	@!	@J	@.	`)o	@(	~	`._				1
+`,p	@:	@DclassPowerBgAlpha	`1sbg	@0	`)W	`)c	`2f	@$	@0	`6,				1
+]=],
+    [=[
+		@DclassPowerColorByType	`1tcolor	@0	`)W	`)c	`!0	@&	@0	Color by resource type				1
+		@DclassPowerComboPointColorMode	`8_	@0	`)W	`)c	`!0	@(	@0	`66				
+		@DclassPowerEmptyAlpha	`1sempty	@0	`)W	`)c	`2f	@$	@0	Empty %				1
+		@DclassPowerFilledAlpha	`1sfilled	@0	`)W	`)c	`2f	@$	@0	Filled %				1
+	@H	@DclassPowerFrameLevelOffset	`*|level	@0	`+:	@E	`(p	@$	@0	Class Resource layer	@H			1
+		@DclassPowerTextLayer	`48layer	@0	`)W	`)c	@C	@$	@0	Class Resource text layer	@H			1
+	@5	`6u	`4ncolor	@G	`)P	@I	`!0	@F	@:	Full				
+		`6u	`4nreset	@G	`)P	@I	`!0	@;	@:	Reset full				
+		^bars%.classPowerSlotColorModes%.[^.]+$	`8ymode	@G	`)P	@I	`!0	@(	@G	Resource slot mode				
+		`&.classPowerBgColorOverrides%.[A-Z0-9_]+$	`8wbackground.color	@G	`)P	@I	`!0	@F	@:	`,/				
+		`6v	`8xbackground	@G	`)P	@I	`!0	@;	@:	Reset bg				
+		`6v	`8xforeground	@G	`)P	@I	`!0	@;	@:	Reset color				
+		`&.classPowerColorOverrides%.[^.]+$	`8yreset	@G	`)P	@I	`!0	@;	@:	Reset slots				
+		@DclassPowerFillReverse	`*<reverse	@0	`*8	@E	`(p	@&	@0	Fill right-to-left				1
+		@DclassPowerOutline	`47outline	@0	`)W	`)c	pips	@$	@0	`!X				1
+		@DclassPowerShape	`*|shape	@0	`+:	@E	`(p	@(	@0	Class Resource shape				1
+		@DclassPowerShapeAlign	`*|shape.alignment	@0	`+:	@E	`(p	@R	@0	Shape alignment				1
+		@DclassPowerSlotColorModes.COMBO_POINTS	`8_	@0	`)W	@E	`(p	@(	@0	`66				
+		@DclassPowerSmoothFill	`*<smooth	@0	`*8	@E	`(p	@&	@0	`,S				1
+		@DclassPowerSyncPlayerPowerOOC	`49sync.~.power.ooc	@0	`/=	@E	`(p	@&	@0	Hide player power with Class Resource				1
+		@DmanaUpcomingCost	`8Uupcoming.cost	@0	`-c	@E	`)&	@&	@*	Mana spend preview				1
+		`*aAP_PREDICTION	`8wforeground.color	@G	`)P	@I	`!0	@F	@:	`)M				
+		`*aARCANE_CHARGES_1	`+&1	@G	`)P	@I	`!0	@F	@:	1				
+		`*aARCANE_CHARGES_2	`+&2	@G	`)P	@I	`!0	@F	@:	2				
+		`*aARCANE_CHARGES_3	`+&3	@G	`)P	@I	`!0	@F	@:	3				
+		`*aARCANE_CHARGES_4	`+&4	@G	`)P	@I	`!0	@F	@:	4				
+		`*aCHI_5	`+&5	@G	`)P	@I	`!0	@F	@:	5				
+		`*aCHI_6	`+&6	@G	`)P	@I	`!0	@F	@:	6				
+		`*aCOMBO_POINTS_7	`+&7	@G	`)P	@I	`!0	@F	@:	7				
+		`*aMAELSTROM_10	`+&10	@G	`)P	@I	`!0	@F	@:	10				
+		`*aMAELSTROM_8	`+&8	@G	`)P	@I	`!0	@F	@:	8				
+		`*aMAELSTROM_9	`+&9	@G	`)P	@I	`!0	@F	@:	9				
+		@2classPowerPreviewAnimate	`8eanimation.toggle	@0				@&	@0	Animate Preview				1
+	@7	@DclassPowerBearVisibility	`1rbear	@0	`*^	@E	`(p	@(	@0	Bear Form				1
+]=],
+    [=[
+		@DclassPowerCasterVisibility	`1rcaster	@0	`*^	@E	`(p	@(	@0	Caster Form				1
+		@DclassPowerCatVisibility	`1rcat	@0	`*^	@E	`(p	@(	@0	Cat Form				1
+		@DclassPowerFullColorEnabled	`4nenabled	@G	`)P	@I	`!0	@&	@G	Full resource color				
+		@DclassPowerHideOOC	`49out.of.combat	@0	`/=	@E	`(p	@&	@0	`.b				1
+		@DclassPowerHideWhenEmpty	`8bempty	@0	`/=	@E	`(p	@&	@0	`05				1
+		@DclassPowerHideWhenFull	`8bfull	@0	`/=	@E	`(p	@&	@0	`06				1
+		@DclassPowerIndependentVisibility	`49independent	@0	`/=	@E	`(p	@&	@0	`.c				1
+		@DclassPowerMoonkinVisibility	`1rmoonkin	@0	`*^	@E	`(p	@(	@0	Moonkin Form				1
+		@DclassPowerShowPrediction	`*<prediction	@0	`*8	@E	`(p	@&	@0	Show resource prediction				1
+		@DresourceExtraHideOOC	`8^out.of.combat	@0	`8;	@E	`)&	@&	@0	`.b				1
+		@DresourceExtraIndependentVisibility	`8^independent	@0	`8;	@E	`)&	@&	@0	`.c				1
+		@DshowClassPower	`*|enabled	@0	`+:	@E	`(p	@&	@0	Class Resource				1
+		@2classPowerPreviewGuidesEnabled	`8elayer.guides	@0				@&	@0	Guides preview layer				1
+	@4	@DclassPowerCooldownTopAnchor	`$kclasspower.advanced.quick.setup.class.bar	@0		@E	`(p	@;	@0	Quick Setup: Class Bar				
+		@DclassPowerFontSize	`48font	@0	`)W	`)c	@C	@$	@0	Font size				1
+		@DclassPowerGap	`47gap	@0	`)W	`)c	pips	@$	@0	Pip gap				1
+		@DclassPowerHeight	`*|height	@0	`+:	@E	`(p	@$	@0	@y	@O			1
+		@DclassPowerOffsetX	`*|x	@0	`+:	@E	`(p	@$	@0	Offset X	x			1
+		@DclassPowerOffsetY	`*|y	@0	`+:	@E	`(p	@$	@0	Offset Y	y			1
+		@DclassPowerTextOffsetX	`8ax	@0	`)W	`)c	@C	@$	@0	`0M	x			1
+		@DclassPowerTextOffsetY	`8ay	@0	`)W	`)c	@C	@$	@0	`0N	y			1
+		@DclassPowerTickWidth	`47separator	@0	`)W	`)c	pips	@$	@0	Separator	@h			1
+		@DclassPowerWidth	`*|width	@0	`+:	@E	`(p	@$	@0	`!1	@h			1
+		@DclassPowerWidthMode	`*|width.mode	@0	`+:	@E	`(p	@(	@0	`,3				1
+	@C	@DclassPowerBgTexture	`1tbg.tex	@0	`)W	`)c	`!0	@(	@0	`$^				1
+		@DclassPowerShowText	`*<text	@0	`*8	@E	`(p	@&	@0	Show resource text				1
+		@DclassPowerTextMode	`48mode	@0	`)W	`)c	@C	@(	@0	Resource text				1
+		@DclassPowerTexture	`1tfg.tex	@0	`)W	`)c	`!0	@(	@0	`6F				1
+`,r	@5	`,8reminderEnchantDurationMinutes	`5/	@!	`0U	@)	`/A	@$	@#	`3/				
+		`,8reminderEnchantMainHand	`50	@!	`0U	@)	`/A	@&	@#	`3W				
+		`,8reminderEnchantOffHand	`51	@!	`0U	@)	`/A	@&	@#	`3X				
+`,s	@5	`,9reminderEnchantDurationMinutes	`5/	@!	`0V	@)	`/B	@$	@#	`3/				
+]=],
+    [=[
+		`,9reminderEnchantMainHand	`50	@!	`0V	@)	`/B	@&	@#	`3W				
+		`,9reminderEnchantOffHand	`51	@!	`0V	@)	`/B	@&	@#	`3X				
+`,t	@5	`,:reminderEnchantDurationMinutes	`5/	@!	`0W	@)	`/C	@$	@#	`3/				
+		`,:reminderEnchantMainHand	`50	@!	`0W	@)	`/C	@&	@#	`3W				
+		`,:reminderEnchantOffHand	`51	@!	`0W	@)	`/C	@&	@#	`3X				
+@f	@5	`0p	`.G	@!	`-Q	@)	@B	@$	@#	`)^				
+		`1$	`.2	@!	`-O	@)	@B	@$	@#	`)D				
+		`1&	`.-	@!	`-O	@)	@B	@(	@#	`)y				
+		`1)	`./	@!	`-P	@)	@B	@(	@#	`)r				
+		`15	`..	@!	`-Q	@)	@B	@(	@#	`*S				
+	@7	`10	`.>	@!	`-Q	@)	@B	@&	@#	`)t				
+		`12	`.A	@!	`/7	@)	@B	@&	@#	`)w				
+		`13	`.B	@!	`-Q	@)	@B	@&	@#	`)x				
+	@4	`0h	`.3	@!	`-O	@)	@B	@$	@#	X	x			
+		`0i	`.4	@!	`-O	@)	@B	@$	@#	Y	y			
+		`0j	`.5	@!	`-O	@)	@B	@$	@#	`)5				
+		`0k	`.6	@!	`-P	@)	@B	@$	@#	@y	@O			
+		`0l	`.=	@!	`-Q	@)	@B	@$	@#	`)2				
+		`0m	`.D	@!	`/7	@)	@B	@$	@#	X	x			
+		`0n	`.E	@!	`/7	@)	@B	@$	@#	Y	y			
+		`0o	`.F	@!	`/7	@)	@B	@$	@#	`)5				
+		`1(	`.,	@!	`-O	@)	@B	@(	@#	@V				
+		`1+	`.1	@!	`-P	@)	@B	@(	@#	`)4				
+		`14	`.C	@!	`/7	@)	@B	@(	@#	@V				
+	@C	`11	`.?	@!	`-Q	@)	@B	@&	@#	`)u				
+`$z	@:	`7,	`/h	@!	`*7	@)	@_	@F	@#	`)M				
+		`70	`/j	@!	`*7	@)	@_	@$	@#	@k				
+		`73	`/^	@!	`+5	@)	@_	@$	@#	@k				
+	@H	`7-	`/i	@!	`*7	@)	@_	@$	@#	`(n	@H			
+		`72	`/s	@!	@#	@)	`*!	@$	@#	`(n	@H			
+	@5	`/:	`$kuf_~.auras.custom-container.custom4.defensives.custom-id.add	@!	@#	@)	custom4_defensives	@;	@#	`0(				
+		`/:	`9&	@!	@#	@)	`)H	@;	@#	`.j				
+		`7+	`/o	@!	@#	@)	`1F	@$	@#	`*V				
+		`7.	`/k	@!	`*7	@)	@_	@$	@#	`)T				
+		`7/	`/l	@!	`*7	@)	@_	@$	@#	`)U				
+		`71	`/m	@!	`*7	@)	@_	@(	@#	`)R				
+		`77	`/Q	@!	`){	@)	@_	@$	@#	`)D				
+		`79	`/f	@!	`){	@)	@_	@(	@#	`.q				
+		`7:	`/S	@!	`){	@)	@_	@$	@#	`+*				
+		`7;	`/T	@!	`){	@)	@_	@$	@#	`++				
+		`7<	`/V	@!	`*q	@)	@_	@(	@#	`.O				
+		`7=	`/W	@!	`*q	@)	@_	@(	@#	`.N				
+		`7A	`/q	@!	@#	@)	`*!	@(	@#	`*/				
+		`7D	`/t	@!	@#	@)	`*!	@$	@#	Max				
+		`7E	`/u	@!	@#	@)	`*!	@$	@#	`*E				
+		`7L	`9#buff-sort-method	@!	@#	@)	`1E	@(	@#	`*&				
+		`7M	`9$	@!	@#	@)	`1E	@(	@#	`*D				1
+		`7Q	`/c	@!	`*r	@)	@_	@$	@#	`+2				
+		`7R	`/d	@!	`*r	@)	@_	@$	@#	`+3				
+		`7S	`/e	@!	`+5	@)	@_	@$	@#	`)^				
+		`3e	`-jportrait-icon	@!	@#	@)	`)H	@&	@#	Show buffs at portrait position				1
+		`3f	`-jportrait-max-icons	@!	@#	@)	`)H	@$	@#	`3=				1
+]=],
+    [=[
+	@7	`7(autoBlacklistPlayerBuffs	`-jauto-blacklist	@!	@#	@)	`)H	@&	@#	Auto-blacklist from player buffs				1
+		`3c	`-jenabled	@!	@#	@)	`)H	@&	@#	`*o				1
+		`7*	`/n	@!	@#	@)	`1F	@&	@#	`*U				
+		`7F	`/P	@!	`){	@)	@_	@&	@#	`.W				
+		`7G	`/O	@!	`){	@)	@_	@&	@#	`.V				
+		`7H	`/U	@!	`*q	@)	@_	@&	@#	`.Y				
+		`7I	`/a	@!	`*r	@)	@_	@&	@#	`.n				
+		`7J	`/g	@!	`+5	@)	@_	@&	@#	`.r				
+	@4	`74	`/p	@!	@#	@)	`*!	@(	@#	@V				
+		`76	`/N	@!	`){	@)	@_	@(	@#	`.T				
+		`78	`/R	@!	`){	@)	@_	@$	@#	`.U	@4			
+		`7>	`/Y	@!	`*q	@)	@_	@$	@#	`.P	@O			
+		`7?	`/X	@!	`*q	@)	@_	@(	@#	`.Q				
+		`7C	`/Z	@!	`+5	@)	@_	@$	@#	`)2				
+		`7K	`/v	@!	@#	@)	`*!	@$	@#	`(v	@4			
+		`7N	`/w	@!	@#	@)	`*!	@$	@#	Gap				
+		`7O	`/_	@!	`*r	@)	@_	@(	@#	`.m				
+		`7P	`/b	@!	`*r	@)	@_	@$	@#	`.o	@4			
+		`3g	`-jportrait-position-when-disabled	@!	@#	@)	`)H	@&	@#	`3^				1
+	@C	`3d	`-jportrait-cooldown-text	@!	@#	@)	`)H	@&	@#	`3Q				1
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@q	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@q	
+		~.unitDispelSymbolX	`:7dispel_symbol_offset_x	@!				`)n	@!	UnitFrame Dispel Symbol Offset X				
+		~.unitDispelSymbolY	`:7dispel_symbol_offset_y	@!				`)n	@!	UnitFrame Dispel Symbol Offset Y				
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@q	
+Extra health bar	@:	@D~HPBarBgAlpha	`/Ibg.alpha	@0	`/;	@E	hp	@$	@0	`6,				1
+		@D~HPBarColorMode	`/Icolor	@0	`/;	@E	hp	@(	@0	HP color				1
+	@H	@D~HPBarFrameLevelOffset	`*flayer	@0	`*I	@E	hp	@$	@0	Frame layer	@H			1
+	@5	@D~HPBarOutline	`/Ioutline	@0	`/;	@E	hp	@$	@0	`!X				1
+		@D~HPBarShape	`*fshape	@0	`*I	@E	hp	@(	@0	HP shape				1
+		@D~HPBarSmoothFill	`*fsmooth	@0	`*I	@E	hp	@&	@0	`,S				1
+	@7	@D~HPBarEnabled	`$kclasspower.advanced.~.hp.enabled	@0	`*I	@E	hp	@&	@0	Extra Health Bar				1
+		@D~HPBarHideOOC	`8cout.of.combat	@0	`1=	@E	hp	@&	@0	`.b				1
+		@D~HPBarHideWhenEmpty	`8dempty	@0	`1=	@E	hp	@&	@0	`05				1
+		@D~HPBarHideWhenFull	`8dfull	@0	`1=	@E	hp	@&	@0	`06				1
+		@D~HPBarIndependentVisibility	`8cindependent	@0	`1=	@E	hp	@&	@0	`.c				1
+		@D~HPBarTextEnabled	`*}enabled	@0	`*9	@E	hp	@&	@0	Show HP text				1
+	@4	@D~HPBarAnchor	`*fanchor	@0	`*I	@E	hp	@(	@0	@V				1
+		@D~HPBarGap	`*fgap	@0	`*I	@E	hp	@$	@0	Gap				1
+		@D~HPBarHeight	`*fheight	@0	`*I	@E	hp	@$	@0	@y	@O			1
+		@D~HPBarOffsetX	`*fx	@0	`*I	@E	hp	@$	@0	Offset X	x			1
+		@D~HPBarOffsetY	`*fy	@0	`*I	@E	hp	@$	@0	Offset Y	y			1
+]=],
+    [=[
+		@D~HPBarOrbSize	`*forb.size	@0	`*I	@E	hp	@$	@0	Orb size	@4			1
+		@D~HPBarTextOffsetX	`*}x	@0	`*9	@E	hp	@$	@0	`0M	x			1
+		@D~HPBarTextOffsetY	`*}y	@0	`*9	@E	hp	@$	@0	`0N	y			1
+		@D~HPBarTextSize	`*}size	@0	`*9	@E	hp	@$	@0	`!J				1
+		@D~HPBarWidth	`*fmanual.width	@0	`*I	@E	hp	@$	@0	`6:	@h			1
+		@D~HPBarWidthMode	`*fwidth.mode	@0	`*I	@E	hp	@(	@0	`,3				1
+	@C	@D~HPBarBgTexture	`/Ibg	@0	`/;	@E	hp	@(	@0	`$^				1
+		@D~HPBarTextCenter	`*}center	@0	`*9	@E	hp	@(	@0	`62				1
+		@D~HPBarTextCenterHidePercentSymbol	`4:center.hide.percent.symbol	@0	`*9	@E	hp	@&	@0	`6I				
+		@D~HPBarTextLeft	`*}left	@0	`*9	@E	hp	@(	@0	Left slot				1
+		@D~HPBarTextLeftHidePercentSymbol	`4:left.hide.percent.symbol	@0	`*9	@E	hp	@&	@0	`6J				
+		@D~HPBarTextReverse	`*}reverse	@0	`*9	@E	hp	@&	@0	`3K				1
+		@D~HPBarTextRight	`*}right	@0	`*9	@E	hp	@(	@0	`6b				1
+		@D~HPBarTextRightHidePercentSymbol	`4:right.hide.percent.symbol	@0	`*9	@E	hp	@&	@0	`6K				
+		@D~HPBarTextSeparator	`*}sep	@0	`*9	@E	hp	@(	@0	`+,				1
+		@D~HPBarTexture	`/Ifg	@0	`/;	@E	hp	@(	@0	`6F				1
+		@D~HPBarUsePlayerText	`*}use.~.text	@0	`*9	@E	hp	@&	@0	Use Player HP text				1
+GCD bar	@:	`&|	`(E	@3	`!:			@$	@3	`&Q				n100
+	@5	`&y	`(B	@3	`!:			@&	@3	`&J				f
+		`&{	`(D	@3	`!:			@&	@3	`&H				f
+		`(!	`(G	@3	`!:			@$	@3	`&P				n0
+		`(#	`(H	@3	`!:			@$	@3	`&R				n-180
+	@7	`&x	`(A	@3	`!:			@&	@3	`&N				f
+		`(,	`(I	@3	`!:			@&	@3	`&S				f
+		`(-	`(J	@3	`!:			@&	@3	`&A				t
+		`(.	`(K	@3	`!:			@&	@3	`&B				t
+	@4	`&z	`(C	@3	`!:			@$	@3	`&M	@O			1
+		`&}	`(F	@3	`!:			@$	@3	`&O	@h			1
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@q	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@q	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@q	
+		`+^	`#Q	@+	@=			@;	@*	Up			@q	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@q	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`*$	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@q	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@q	
+		`5t	`5h	@!	`)7	`)p	`)G	@$	~	`,/				n0.82999999999999996
+		`,$	`#i	@+	@v			@$	@*	`!R			@q	
+		`,&	`#j	@+	@v			@F	@*	`!x			@q	
+		`,)	`#l	@+	@v			@$	@*	`!T			@q	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@q	
+		`+_	`#R	@+	@=			@$	@*	`!V			@q	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@q	
+		`+o	`#L	@+	@=			@$	@*	`!s			@q	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@q	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@q	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@q	
+		`+n	`#K	@+	@=			@&	@*	`!r			@q	
+]=],
+    [=[
+		`,(	`#k	@+	@v			@&	@*	`#-			@q	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@q	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@q	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@q	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@q	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@q	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@q	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@q	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@q	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@q	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@q	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@q	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@q	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@q	
+		`,*	`#m	@+	@v			@(	@*	@|			@q	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`*$	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`*$	
+		`+s	`(ccolors.~.name	@/	`!#			@(	@/	`!}			`*$	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`*$	
+	@7	`;4	`:N	@!	@C	@.	`*#	@&	~	`3M				f
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`*$	
+	@C	`+J	`*doutline	@0	`*+	@E	@g	@R	@0	Player text outline				
+		`+S	`#{	@/	@Z			@R	@/	`#(			`*$	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`*$	
+		`(x	`#u	@/	@u			@(	@/	`!z			`*$	
+		`(x	`#v	@/	@u			@$	@/	`!W			`*$	
+		`(x	`#w	@/	@u			@&	@/	`!{			`*$	
+		`(x	`#x	@/	@u			@R	@/	`#3			`*$	
+		`,!	`#t	@/	@u			@&	@/	`#+			`*$	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`*$	
+Player power bar	@H	`5q	`*clayer	@0	`+9	@E	@g	@$	@0	Player Power layer	@H			1
+		`5q	`:3	@!	`)1			@$	~	`3+	@H			1
+	@5	@DdetachedPowerBarOutline	`8Otextures.outline	@0	classpower_detached_power_textures	@E	@g	@$	@0	Power bar outline				
+		`:x	`*|independent.powerbar.shape	@0	`+9	@E	@g	@(	@0	Powerbar shape (independent)				
+		`:x	`*>detached_shape	@!	`)1			@(	~	Detached shape				
+		~.detachedPowerBarSyncClassPower	`*>detachedpowerbarsyncclasspower	@!	`)1			@&	~	Sync width to Class Resource		`*csync		f
+		`5v	`8Oenabled	@0	`+9	@E	@g	@&	@0	Detached player power				
+		`5v	`:2	@!	`)1			@&	~	`3)				
+		~.~PowerSource	`*>resource_source	@!	`)1			@(	~	Mana / Automatic displayed resource		`*cresource.source		1
+	@7	@D~PowerHideOOC	`8Qout.of.combat	@0	`1<	@E	@g	@&	@0	`.b				1
+		@D~PowerHideWhenEmpty	`8Rempty	@0	`1<	@E	@g	@&	@0	`05				1
+		@D~PowerHideWhenFull	`8Rfull	@0	`1<	@E	@g	@&	@0	`06				1
+		@D~PowerIndependentVisibility	`8Qindependent	@0	`1<	@E	@g	@&	@0	`.c				1
+	@4	@DdetachedPowerBarWidthMode	`*cmode	@0	`+9	@E	@g	@(	@0	`,3				1
+]=],
+    [=[
+		~.detachedPowerBarAnchorToClassPower	`*>detachedpowerbaranchortoclasspower	@!	`)1			@&	~	Anchor to Class Resource		`*canchor		t
+		`5r	`*cheight	@0	`+9	@E	@g	@$	@0	`6Y	@O			1
+		`5r	`:4	@!	`)1			@$	~	`3*	@O			1
+		~.detachedPowerBarOffsetX	`*cx	@0	`+9	@E	@g	@$	@0	Power X	x			1
+		~.detachedPowerBarOffsetY	`*cy	@0	`+9	@E	@g	@$	@0	Power Y	y			1
+		`5s	`*cwidth	@0	`+9	@E	@g	@$	@0	Power width	@h			
+		`5s	`:5	@!	`)1			@$	~	`3,	@h			
+		~.detachedPowerOrbSize	`*>detachedpowerorbsize	@!	`)1			@$	~	Orb size	@4	`*corb.size		1
+	@C	`2m	`*don.bar	@0	`*+	@E	@g	@&	@0	Power text on bar				t
+		`2m	`5=	@!	`)1			@&	~	`0O				t
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@q	
+		`+y	`$)	@+	@=			@;	@*	`!4			@q	
+		`+z	`$*	@+	@=			@;	@*	`!5			@q	
+		`+{	`#S	@+	@=			@;	@*	Up			@q	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`*$	
+	@H	`;2	`*dlayer	@0	`*+	@E	@g	@$	@0	Player Power text layer	@H			1
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@q	
+		`+|	`#T	@+	@=			@$	@*	`#$			@q	
+		`;/	`*csmooth.fill	@0	`+9	@E	@g	@&	@0	`,S				f
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@q	
+		`+v	`#M	@+	@=			@&	@*	`#!			@q	
+	@4	~.powerFontSize	`*dsize	@0	`*+	@E	@g	@$	@0	Power text size				
+		~.powerOffsetX	`*dx	@0	`*+	@E	@g	@$	@0	`0M	x			1
+		~.powerOffsetY	`*dy	@0	`*+	@E	@g	@$	@0	`0N	y			1
+		~.powerTextCenterOffsetX	`8Px	@0	`*+	@E	@g	@$	@0	Slot X	x			
+		~.powerTextCenterOffsetY	`8Py	@0	`*+	@E	@g	@$	@0	Slot Y	y			
+	@C	`;0	`*dcenter	@0	`*+	@E	@g	@(	@0	`62				sCURRENT
+		`;1	`46center.hide.percent.symbol	@0	`*+	@E	@g	@&	@0	`6I				
+		~.powerTextLeft	`*dleft	@0	`*+	@E	@g	@(	@0	Left slot				sNONE
+		~.powerTextLeftHidePercentSymbol	`46left.hide.percent.symbol	@0	`*+	@E	@g	@&	@0	`6J				
+		~.powerTextMode	`*dpreset	@0	`*+	@E	@g	@(	@0	Power text				
+		~.powerTextRight	`*dright	@0	`*+	@E	@g	@(	@0	`6b				sNONE
+		~.powerTextRightHidePercentSymbol	`46right.hide.percent.symbol	@0	`*+	@E	@g	@&	@0	`6K				
+		`;3	`:Q	@!	@C	@.	@g	@(	~	`+,		`*dsep		s-
+`6a	@5	`3o	`*eadd	@0	`*_	@E	`)&	@;	`*N	Add resource mark				
+		`3o	`*eremove	@0	`*_	@E	`)&	@;	`*N	Remove resource mark				
+		`3o	`$kcolors.advanced.resource.extras.marks.color	@G	colors_resource_marks	@I	`!0	@F	`*N	Mark and threshold color				
+		`+8direction	`*edirection	@0	`*_	@E	`)&	@(	`*N	Threshold direction				
+		`+8mark	`*emark	@0	`*_	@E	`)&	@&	`*N	Show resource mark				
+]=],
+    [=[
+		`+8mode	`*emode	@0	`*_	@E	`)&	@(	`*N	Value mode				
+		`+8resource	`*eresource	@0	`*_	@E	`)&	@(	`*N	Power type				
+		`+8target	`*etarget	@0	`*_	@E	`)&	@(	`*N	Resource bar				
+		`+8threshold	`*ethreshold	@0	`*_	@E	`)&	@&	`*N	Change color at threshold				
+		`+8value	`*evalue	@0	`*_	@E	`)&	@$	`*N	Resource value				
+	@4	`+8width	`*ewidth	@0	`*_	@E	`)&	@$	`*N	Mark width	@h			
+@w	@7	~.showRestingIndicator	`)B	@!	@W	@x	`:r	@&	~	`)=				
+		~.showStanceIndicator	`)B	@!	@W	@x	stance	@&	~	`)=				
+	@4	~.restedStateIndicatorSize	`)C	@!	@W	@x	`:r	@$	~	`)>	@4			
+		~.stanceIndicatorSize	`)C	@!	@W	@x	stance	@$	~	`)>	@4			
+`!)	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@q	
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@q	
+]=],
+    [=[
+`!.	@C	`5u	`5B	@!	@C	@.	hp	@(	~	`+,				s | 
+]=],
+    [=[
+`!*	@C	`;$	`:L	@!	@C	@.	`*#	@$	~	`00				`:b
+		`;&	`:M	@!	@C	@.	`*#	@$	~	`01				`:b
+`!C	@:	`;(	`:,	@!	@U	@.	`)6	@$	~	`3I				n28
+	@5	`;*	`:.	@!	@U	@.	`)6	@(	~	`3F				sCENTER
+		`;+	`:/	@!	@U	@.	`)6	@(	~	`0?				sOVERLAY
+	@4	`;)	`:-	@!	@U	@.	`)6	@$	~	`3<				n2
+		`;,	`:0	@!	@U	`)q	`)f	@R	~	`3R				sSEPARATE
+]=],
+    [=[
+`!-	@7	`5w	`:6	@!	`)1			@&	~	`6f				t
+		`;7	`:R	@!	@C	@.	@g	@&	~	`3N				t
+@w	@5	`5p	`5>	@!	@W	@.	`!/	@(	~	`3T				
+		~.assistIconStyle	`5?	@!	@W	@.	`!/	@(	~	`3a				
+		~.combatStateIndicatorSymbol	`:Csymbol	@!	@W	@.	`!/	@(	~	Status indicator symbol				
+	@7	~.showCombatStateIndicator	`)B	@!	@W	@x	`:m	@&	~	`)=				
+		~.showIncomingResIndicator	`)B	@!	@W	@x	`:q	@&	~	`)=				
+		~.showLeaderIcon	`)B	@!	@W			@&	~	`)=				
+	@4	~.bossNumberIndicatorAnchor	`:9	@!	@W	@.	`(m	@;	~	`5{				
+		~.combatStateIndicatorSize	`)C	@!	@W	@x	`:m	@$	~	`)>	@4			
+		~.incomingResIndicatorSize	`)C	@!	@W	@x	`:q	@$	~	`)>	@4			
+		~.leaderIconSize	`)C	@!	@W			@$	~	`)>	@4			
+]=],
+    [=[
+@w	@7	`5x	`:;	@!	@W	`2l	`.K	@&	@!	Threat %				t
+]=],
+    [=[
+@i	@:	`,<	`-v	@!	`-U	@)	@?	@$	@#	@k				
+		`,<	`-w	@!	`-U	@)	@?	@F	@#	`)M				
+	@H	`0w	`-x	@!	`-U	@)	@?	@$	@#	`(n	@H			
+	@5	`0x	`-y	@!	`-U	@)	@?	@$	@#	`)T				
+		`0y	`-z	@!	`-U	@)	@?	@$	@#	`)U				
+		`0z	`-{	@!	`-U	@)	@?	@(	@#	`)R				
+	@7	`,=	`*L	@!	`-T	@)	@?	@&	@#	`*0				
+@f	@:	`,>	`.7	@!	`-Y	@)	@B	@$	@#	@k				
+		`,>	`.8	@!	`-Y	@)	@B	@F	@#	`)M				
+	@H	`1,	`.9	@!	`-Y	@)	@B	@$	@#	`(n	@H			
+	@5	`1-	`.:	@!	`-Y	@)	@B	@$	@#	`)T				
+		`1.	`.;	@!	`-Y	@)	@B	@$	@#	`)U				
+		`1/	`.<	@!	`-Y	@)	@B	@(	@#	`)R				
+	@7	`,?	`*M	@!	`-W	@)	@B	@&	@#	`*0				
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)l	
+]=],
+    [=[
+`!6	@7	`,M	`8qboss.~.mode	@+	@M	@L	@S	@(	@*	`!h			@r	
+]=],
+    [=[
+@i	@5	`0u	`-o	@!	`-T	@)	@?	@(	@#	`)N				
+	@7	`,=	`*L	@!	`-T	@)	@?	@&	@#	`)v				
+@f	@5	`1*	`.0	@!	`-W	@)	@B	@(	@#	`)N				
+	@7	`,?	`*M	@!	`-W	@)	@B	@&	@#	`)v				
+]=],
+    [=[
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@r	
+		`+E	`#c	@+	@a			@F	@*	`!n			@r	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@r	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@r	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@r	
+		`+F	`#d	@+	@a			@&	@*	`!w			@r	
+		`+I	`#g	@+	@a			@$	@*	`!f			@r	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@r	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@r	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@r	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@r	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@r	
+@i	@5	`0g	`.+	@!	`,^	@)	@?	@$	@#	`)^				
+		`0q	`-q	@!	`-S	@)	@?	@$	@#	`)D				
+		`0r	`-m	@!	`-S	@)	@?	@(	@#	`)y				
+		`0t	`-n	@!	`-T	@)	@?	@(	@#	`)r				
+		`3k	`/x	@!	`,^	@)	@?	@(	@#	`.p				
+	@7	`0{	`-}	@!	`,^	@)	@?	@&	@#	`)t				
+		`0}	`.#	@!	`/8	@)	@?	@&	@#	`)w				
+		`3j	`/y	@!	`,^	@)	@?	@&	@#	`.e				
+		`1!	`.$	@!	`,^	@)	@?	@&	@#	`)x				
+	@4	`0^	`-r	@!	`-S	@)	@?	@$	@#	X	x			
+		`0_	`-s	@!	`-S	@)	@?	@$	@#	Y	y			
+		`0a	`-t	@!	`-S	@)	@?	@$	@#	`)5				
+		`0b	`-u	@!	`-T	@)	@?	@$	@#	@y	@O			
+		`0c	`-|	@!	`,^	@)	@?	@$	@#	`)2				
+		`0d	`.(	@!	`/8	@)	@?	@$	@#	X	x			
+		`0e	`.)	@!	`/8	@)	@?	@$	@#	Y	y			
+		`0f	`.*	@!	`/8	@)	@?	@$	@#	`)5				
+		`0s	`-l	@!	`-S	@)	@?	@(	@#	@V				
+		`0v	`-p	@!	`-T	@)	@?	@(	@#	`)4				
+		`1#	`.&	@!	`/8	@)	@?	@(	@#	@V				
+	@C	`0|	`.!	@!	`,^	@)	@?	@&	@#	`)u				
+`*A	@5	@2castbarTargetTargetNameAlign	`59msuf2_castbar_~_name_align	@!	@J	@.	`)#	@(	~	`0)				1
+	@7	@2castbarTargetShowTargetName	`.Hshow_~_name	@!	@J	@.	`)#	@&	~	`*A				1
+	@4	@2castbarTargetTargetNameFontSize	`59msuf2_castbar_~_name_size	@!	@J	@.	`)#	@$	~	`(v				1
+		@2castbarTargetTargetNamePosition	`59msuf2_castbar_~_name_position	@!	@J	@.	`)#	@(	~	`*F				1
+`!H	@:	@2castbarTargetNameB	`(P~.name.color	@G	`!M	@I	`!>	@F	@:	Cast Target Name Color				
+	@H	@2castbarTargetFrameLevelOffset	`2W	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	`&m	`(;~	@3	`#4			@&	@3	`&_				f
+		@2castbarTargetBackend	`2V	@!	@J			@&	~	`0/				
+	@7	@2enableTargetCastbar	`0!	@!	@J	@.	@b	@;	~	`-$				
+		`(+	`2F	@3	`!L			@&	@3	`&Y				f
+	@4	@2castbarTargetBarHeight	`2X	@!	@J	@.	@b	@$	~	@y	@O			1
+		@2castbarTargetBarWidth	`2Y	@!	@J	@.	@b	@$	~	`0;	@h			1
+		@2castbarTargetMatchWidth	`2a	@!	@J	@.	@b	@(	~	`,3	@h			1
+`*B	@H	@2castbarTargetIconFrameLevelOffset	`2L	@!	@J	@.	`(m	@$	~	`(n	@H			1
+	@5	@2castbarTargetIconBorderStyle	`2J	@!	@J	@.	`(z	@(	~	`$8				1
+]=],
+    [=[
+		@2castbarTargetIconBorderThickness	`2K	@!	@J	@.	`(z	@$	~	`,0				
+		`.L	`/}	@!	@J	@.	`(z	@&	~	`,R		`$kuf_target.unit.portrait.portraitcastspellicon		1
+	@7	@2castbarTargetShowIcon	`/z	@!	@J	@.	`(z	@&	~	`*B				1
+	@4	@2castbarTargetIconPosition	`2M	@!	@J	@.	`(z	@(	~	`)4				1
+		@2castbarTargetIconSize	`2N	@!	@J	@.	`(z	@$	~	`(v	@4			1
+		@2castbarTargetIconSpacing	`2O	@!	@J	@.	`(z	@$	~	`,1				1
+		@2castbarTargetIconZoom	`2P	@!	@J	@.	`(z	@$	~	`)2				1
+`*C	@7	@2castbarTargetShowSpellName	`/{	@!	@J	@.	`)#	@&	~	`*C				1
+	@4	@2castbarTargetSpellNameFontSize	`2R	@!	@J	@.	`)#	@$	~	`(v				1
+		@2castbarTargetSpellNameMaxWidth	`2^	@!	@J	@.	`(m	@$	~	`0:	@h			1
+		@2castbarTargetSpellNamePosition	`2Q	@!	@J	@.	`)#	@(	~	`*F				1
+	@C	@2castbarTargetSpellNameTruncate	`2_	@!	@J	@.	`(m	@(	~	`0T				
+`*R	@7	@2showTargetCastTime	`/|	@!	@J	@.	`)o	@&	~	`*R				1
+	@4	@2castbarTargetTimeFontSize	`2U	@!	@J	@.	`)o	@$	~	`(v				1
+		@2castbarTargetTimePosition	`2T	@!	@J	@.	`)o	@(	~	`*F				1
+	@C	@2castbarTargetTimeFormat	`2S	@!	@J	@.	`)o	@(	~	`._				1
+]=],
+    [=[
+@f	@5	`0p	`.G	@!	`-X	@)	@B	@$	@#	`)^				
+		`1$	`.2	@!	`-V	@)	@B	@$	@#	`)D				
+		`1&	`.-	@!	`-V	@)	@B	@(	@#	`)y				
+		`1)	`./	@!	`-W	@)	@B	@(	@#	`)r				
+		`15	`..	@!	`-X	@)	@B	@(	@#	`*S				
+	@7	`10	`.>	@!	`-X	@)	@B	@&	@#	`)t				
+		`12	`.A	@!	`/9	@)	@B	@&	@#	`)w				
+		`13	`.B	@!	`-X	@)	@B	@&	@#	`)x				
+	@4	`0h	`.3	@!	`-V	@)	@B	@$	@#	X	x			
+		`0i	`.4	@!	`-V	@)	@B	@$	@#	Y	y			
+		`0j	`.5	@!	`-V	@)	@B	@$	@#	`)5				
+		`0k	`.6	@!	`-W	@)	@B	@$	@#	@y	@O			
+		`0l	`.=	@!	`-X	@)	@B	@$	@#	`)2				
+		`0m	`.D	@!	`/9	@)	@B	@$	@#	X	x			
+		`0n	`.E	@!	`/9	@)	@B	@$	@#	Y	y			
+		`0o	`.F	@!	`/9	@)	@B	@$	@#	`)5				
+		`1(	`.,	@!	`-V	@)	@B	@(	@#	@V				
+		`1+	`.1	@!	`-W	@)	@B	@(	@#	`)4				
+		`14	`.C	@!	`/9	@)	@B	@(	@#	@V				
+	@C	`11	`.?	@!	`-X	@)	@B	@&	@#	`)u				
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@r	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@r	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@r	
+]=],
+    [=[
+`$3	@5	`3e	`-kportrait-icon	@!	@#	@)	`)H	@&	@#	`6c				1
+		`3f	`-kportrait-max-icons	@!	@#	@)	`)H	@$	@#	`3=				1
+	@7	`7)	`-kauto-blacklist-debuffs	@!	@#	@)	`)H	@&	@#	`6+				1
+		`3c	`-kenabled	@!	@#	@)	`)H	@&	@#	`*o				1
+]=],
+    [=[
+`$3	@4	`3g	`-kportrait-position-when-disabled	@!	@#	@)	`)H	@&	@#	`3^				1
+	@C	`3d	`-kportrait-cooldown-text	@!	@#	@)	`)H	@&	@#	`3Q				1
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@r	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@r	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@r	
+		`+^	`#Q	@+	@=			@;	@*	Up			@r	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@r	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)l	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@r	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@r	
+		`,$	`#i	@+	@v			@$	@*	`!R			@r	
+		`,&	`#j	@+	@v			@F	@*	`!x			@r	
+		`,)	`#l	@+	@v			@$	@*	`!T			@r	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@r	
+		`+_	`#R	@+	@=			@$	@*	`!V			@r	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@r	
+		`+o	`#L	@+	@=			@$	@*	`!s			@r	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@r	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@r	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@r	
+		`+n	`#K	@+	@=			@&	@*	`!r			@r	
+		`,(	`#k	@+	@v			@&	@*	`#-			@r	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@r	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@r	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@r	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@r	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@r	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@r	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@r	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@r	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@r	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@r	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@r	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@r	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@r	
+		`,*	`#m	@+	@v			@(	@*	@|			@r	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)l	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)l	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)l	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)l	
+	@7	~~.showToTInTargetName	`2bshow_~_of_~	@!	`,G			@&	~	`6d				t
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)l	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)l	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)l	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)l	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)l	
+		`(x	`#v	@/	@u			@$	@/	`!W			`)l	
+		`(x	`#w	@/	@u			@&	@/	`!{			`)l	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)l	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)l	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)l	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@r	
+		`+y	`$)	@+	@=			@;	@*	`!4			@r	
+		`+z	`$*	@+	@=			@;	@*	`!5			@r	
+		`+{	`#S	@+	@=			@;	@*	Up			@r	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)l	
+]=],
+    [=[
+`!-	@5	`+w	`#N	@+	@=			@$	@*	`##			@r	
+		`+|	`#T	@+	@=			@$	@*	`#$			@r	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@r	
+		`+v	`#M	@+	@=			@&	@*	`#!			@r	
+	@C	`2m	`5=	@!	`)1			@&	~	`0O				f
+]=],
+    [=[
+`!P	`,}	`;<	`5G	@!	@P	@Q	`*O	@(	~	`,j				
+		`;=	`5N	@!	@P	@Q	`,,	@&	~	`,q				
+	`-!	`;8	`5G	@!	@P	@Q	`*P	@(	~	`,j				
+		`;9	`5N	@!	@P	@Q	`,-	@&	~	`,q				
+	`-#	`;:	`5G	@!	@P	@Q	`*Q	@(	~	`,j				
+		`;;	`5N	@!	@P	@Q	`,.	@&	~	`,q				
+`!)	@:	~~.totInlineColorMode	`2bcolor	@!	`,G			@(	~	`6L				sTOT_NAME
+	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@r	
+		~~.totInlineCustomSeparator	`2bcustom_separator	@!	`,G			`)n	~	`69				
+		~~.totInlineSeparator	`2bseparator	@!	`,G			@(	~	`6M				
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@r	
+		`;!	`*-loadcondhideno~	@!	`*,			@&	~	No target				
+		`;#	`*-loadcondhideoutofcombatno~	@!	`*,			@&	~	`6P				
+]=],
+    [=[
+`!*	@C	`+)	`!b	@/	`!^			@(	@/	`*T			`)m	
+]=],
+    [=[
+`!6	@7	`,M	`$2	@+	@M	@L	@S	@(	@*	`!h			@s	
+]=],
+    [=[
+`!6	@:	`+D	`#b	@+	@a			@&	@*	`!i			@s	
+		`+E	`#c	@+	@a			@F	@*	`!n			@s	
+	@H	`+G	`#e	@+	@a			@$	@*	`!o	@H		@s	
+	@5	`+B	`#U	@+	@M	@L	@S	@(	@*	`!q			@s	
+		`+C	`#V	@+	@M	@L	@S	@(	@*	`!d			@s	
+		`+F	`#d	@+	@a			@&	@*	`!w			@s	
+		`+I	`#g	@+	@a			@$	@*	`!f			@s	
+		`+p	`#Y	@+	@M	@L	@S	@$	@*	`!t			@s	
+		`+r	`#a	@+	@M	@L	`!=	`!2	@*	`!u			@s	
+		`+}	`#X	@+	@M	@L	@S	@(	@*	`#&			@s	
+	@7	`+q	`#_	@+	@M	@L	`!=	@&	@*	`!j			@s	
+	@C	`+H	`#f	@+	@a	`!Z	`!c	@(	@*	`!I			@s	
+`!S	@5	`+N	`#^	@+	@M	@L	@S	@(	@*	`!m			@s	
+		`+O	`#W	@+	@M	@L	@S	@(	@*	`!l			@s	
+	@7	`+M	`#Z	@+	@M	@L	@S	@(	@*	`#/			@s	
+`!.	`!8	`+X	`$#	@+	@=			@;	@*	`!3			@s	
+		`+Y	`$$	@+	@=			@;	@*	`!4			@s	
+		`+Z	`$&	@+	@=			@;	@*	`!5			@s	
+		`+^	`#Q	@+	@=			@;	@*	Up			@s	
+	@:	`+>	`#H	@+	@8	@9	@T	@$	@*	@k			@s	
+		`+K	`#q	@/	`!#			@(	@/	`!U			`)m	
+		`+d	`#A	@+	@8	@9	@c	@$	@*	@k			@s	
+		`+l	`#:	@+	@8	@9	@^	@$	@*	@k			@s	
+		`,$	`#i	@+	@v			@$	@*	`!R			@s	
+		`,&	`#j	@+	@v			@F	@*	`!x			@s	
+		`,)	`#l	@+	@v			@$	@*	`!T			@s	
+	@5	`+W	`#E	@+	@8	@9	@T	@&	@*	`!p			@s	
+		`+_	`#R	@+	@=			@$	@*	`!V			@s	
+		`+g	`#5	@+	@8	@9	@^	@&	@*	`!v			@s	
+		`+o	`#L	@+	@=			@$	@*	`!s			@s	
+		`+u	`#I	@+	@8	@9	@T	@&	@*	`!|			@s	
+	@7	`+f	`#=	@+	@8	@9	@c	@&	@*	`#.			@s	
+		`+i	`#7	@+	@8	@9	@^	@&	@*	`#,			@s	
+		`+n	`#K	@+	@=			@&	@*	`!r			@s	
+		`,(	`#k	@+	@v			@&	@*	`#-			@s	
+	@4	`+;	`#C	@+	@8	@9	@T	@(	@*	@V			@s	
+		`+<	`#F	@+	@8	@9	@T	@$	@*	`!,	@O		@s	
+		`+=	`#G	@+	@8	@9	@T	@$	@*	`!+	y		@s	
+		`+a	`#<	@+	@8	@9	@c	@(	@*	@V			@s	
+		`+b	`#>	@+	@8	@9	@c	@$	@*	`!,	@O		@s	
+		`+c	`#?	@+	@8	@9	@c	@$	@*	`!+	y		@s	
+		`+h	`#6	@+	@8	@9	@^	@(	@*	@V			@s	
+		`+j	`#8	@+	@8	@9	@^	@$	@*	`!,	@O		@s	
+		`+k	`#9	@+	@8	@9	@^	@$	@*	`!+	y		@s	
+	@C	`+?	`#J	@+	@8	@9	@T	@(	@*	@|			@s	
+		`+A	`#D	@+	@8	@9	@T	@&	@*	`#0			@s	
+		`+e	`#B	@+	@8	@9	@c	@(	@*	@|			@s	
+		`+m	`#;	@+	@8	@9	@^	@(	@*	@|			@s	
+		`,*	`#m	@+	@v			@(	@*	@|			@s	
+`!*	@:	`+U	`$!	@/	@Z			@$	@/	`#*			`)m	
+		`+V	`#z	@/	@Z			@R	@/	`#1			`)m	
+		`+s	`$.	@/	`!#			@(	@/	`!}			`)m	
+		`+t	`#s	@/	`!#			@(	@/	`!y			`)m	
+	@7	~.showToTInTargetName	`2Hshow_target_of_target	`2k	`,G			@&	`2j	`6d				t
+	@4	`+R	`#y	@/	@Z			@$	@/	`!g			`)m	
+	@C	`+J	`$/	@/	@Z			@R	@/	`!X			`)m	
+		`+S	`#{	@/	@Z			@R	@/	`#(			`)m	
+		`+T	`#|	@/	@Z			@R	@/	`#)			`)m	
+		`(x	`#u	@/	@u			@(	@/	`!z			`)m	
+		`(x	`#v	@/	@u			@$	@/	`!W			`)m	
+]=],
+    [=[
+		`(x	`#w	@/	@u			@&	@/	`!{			`)m	
+		`(x	`#x	@/	@u			@R	@/	`#3			`)m	
+		`,!	`#t	@/	@u			@&	@/	`#+			`)m	
+		`,+	`#}	@/	@Z			@R	@/	`#2			`)m	
+`!-	`!9	`+x	`$(	@+	@=			@;	@*	`!3			@s	
+		`+y	`$)	@+	@=			@;	@*	`!4			@s	
+		`+z	`$*	@+	@=			@;	@*	`!5			@s	
+		`+{	`#S	@+	@=			@;	@*	Up			@s	
+	@:	`+L	`#r	@/	`!#			@(	@/	`!Y			`)m	
+	@5	`+w	`#N	@+	@=			@$	@*	`##			@s	
+		`+|	`#T	@+	@=			@$	@*	`#$			@s	
+	@7	`+Q	`#P	@+	@=			@&	@*	`!9			@s	
+		`+v	`#M	@+	@=			@&	@*	`#!			@s	
+`!)	@:	~.totInlineColorMode	`2Hcolor	`2k	`,G			@(	`2j	`6L				sTOT_NAME
+	@5	`,#	`#h	@+	`!D			@(	@*	`!k			@s	
+		~.totInlineCustomSeparator	`2Hcustom_separator	`2k	`,G			`)n	`2j	`69				
+		~.totInlineSeparator	`2Hseparator	`2k	`,G			@(	`2j	`6M				
+	@7	`+P	`#O	@+	@=			@&	@*	`!8			@s	
 ]=],
 }
 local scopeBlocks = {
@@ -6579,16 +6452,16 @@ local scopeBlocks = {
         ["priority"] = {50,31},
     },
     ["Unit frames"] = {
-        ["all frames"] = {56,1,60,17,61,19,57,2,62,25,63,27,64,31,65,31,66,31,67,31,68,31,69,31,70,31,71,31,72,31,73,31,58,4,59,8},
-        ["player"] = {245,28,248,31,249,2,115,2,84,3,299,3,297,2,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,157,31,158,31,236,31,159,31,160,31,161,31,162,31,163,31,164,31,165,31,237,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,176,31,177,31,219,31,178,31,179,31,180,31,181,31,235,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,306,28,307,28,328,31,329,31,330,31,331,31,332,31,333,31,220,31,221,31,222,31,223,31,224,31,225,31,334,31,335,31,336,31,337,31,338,31,339,31,226,31,294,31,260,29,116,29,259,29,195,31,196,31,197,31,198,31,199,31,200,31,201,31,202,31,203,31,204,31,205,31,206,31,207,31,208,31,209,31,210,31,211,31,227,31,212,31,324,31,325,31,326,31,327,31,364,1,367,14,368,17,369,19,365,2,370,28,366,3,371,31,372,31,373,31,374,31,375,31,376,31,377,31,378,31,379,31,380,31,228,31,229,31,290,31,381,31,291,31,382,31,292,31,293,31},
-        ["target"] = {245,28,248,31,249,2,115,2,84,3,85,3,299,3,300,3,297,2,301,3,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,157,31,158,31,236,31,159,31,160,31,161,31,162,31,163,31,164,31,165,31,237,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,176,31,177,31,219,31,178,31,179,31,180,31,181,31,190,31,191,31,192,31,193,31,306,28,307,28,328,31,329,31,330,31,331,31,332,31,333,31,220,31,221,31,222,31,223,31,224,31,225,31,334,31,335,31,336,31,337,31,338,31,339,31,226,31,294,31,260,29,116,29,259,29,195,31,196,31,197,31,198,31,199,31,200,31,201,31,202,31,203,31,204,31,205,31,206,31,207,31,208,31,209,31,210,31,211,31,227,31,212,31,308,28,213,31,214,31,215,31,216,31,324,31,325,31,326,31,327,31,287,31,288,31,228,31,229,31,290,31,381,31,291,31,382,31,292,31,293,31,250,14,384,19,385,28,383,3,386,31,387,31,230,31,231,31,232,31,388,31,233,31,389,31,234,31,390,31,340,31,391,31},
-        ["focus"] = {245,28,248,31,116,25,249,2,115,2,84,3,85,3,250,10,302,19,303,24,306,24,304,24,308,24,307,24,305,24,260,25,328,27,309,27,329,27,310,27,330,27,311,27,331,27,312,27,332,27,313,27,333,27,314,27,228,27,315,27,220,27,230,27,221,27,222,27,231,27,223,27,224,27,232,27,225,27,334,27,316,27,335,27,317,27,336,27,318,27,337,27,319,27,338,27,320,27,339,27,321,27,229,27,233,27,136,27,234,27,137,27,322,27,290,27,138,27,291,27,226,27,340,27,292,27,219,27,227,27,323,27,293,27,298,3,341,31,342,31,259,25,140,27,141,27,142,27,143,27,195,27,144,27,196,27,145,27,197,27,139,27,146,27,198,27,217,27,147,27,199,27,148,27,200,27,149,27,150,27,201,27,218,27,202,27,151,27,203,27,152,27,204,27,190,27,153,27,205,27,191,27,206,27,154,27,207,27,155,27,238,27,192,27,156,27,193,27,157,27,208,27,213,27,158,27,236,27,194,27,159,27,289,27,160,27,209,27,161,27,287,27,162,27,324,27,163,27,325,27,164,27,165,27,237,27,166,27,288,27,167,27,326,27,168,27,327,27,169,27,170,27,182,27,171,27,183,27,172,27,184,27,173,27,185,27,174,27,186,27,175,27,187,27,176,27,210,27,214,27,215,27,211,27,177,27,178,27,188,27,179,27,189,27,180,27,212,27,216,27,181,27,299,3,300,3,297,2,301,3},
-        ["pet"] = {245,28,248,31,249,2,115,2,84,3,299,3,300,3,352,14,353,19,354,28,351,3,355,31,356,31,244,31,357,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,157,31,158,31,236,31,159,31,160,31,161,31,162,31,163,31,164,31,165,31,237,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,176,31,177,31,219,31,178,31,179,31,180,31,181,31,235,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,190,31,191,31,192,31,193,31,346,31,347,31,194,31,306,28,307,28,328,31,329,31,330,31,331,31,332,31,333,31,220,31,221,31,222,31,223,31,224,31,225,31,334,31,335,31,336,31,337,31,338,31,339,31,226,31,294,31,260,29,116,29,259,29,195,31,196,31,197,31,198,31,199,31,200,31,201,31,202,31,203,31,204,31,205,31,206,31,207,31,208,31,209,31,210,31,211,31,227,31,212,31,308,28,213,31,214,31,215,31,216,31,240,31,217,31,218,31,241,31,242,31,243,31},
-        ["targettarget"] = {245,28,248,31,249,2,115,2,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,157,31,158,31,236,31,159,31,160,31,161,31,162,31,163,31,164,31,165,31,237,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,176,31,177,31,219,31,178,31,179,31,180,31,181,31,235,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,190,31,191,31,192,31,193,31,346,31,347,31,194,31,260,29,116,29,259,29,195,31,196,31,197,31,198,31,199,31,200,31,201,31,202,31,203,31,204,31,205,31,206,31,207,31,208,31,209,31,210,31,211,31,227,31,212,31,213,31,214,31,215,31,216,31,240,31,217,31,218,31,241,31,242,31,243,31,324,31,325,31,326,31,327,31,287,31,288,31,289,31,393,19,392,3,394,31,395,31,348,31,238,31,396,31},
-        ["focustarget"] = {245,28,248,31,116,25,239,25,249,2,115,2,259,25,140,27,141,27,142,27,143,27,195,27,144,27,196,27,145,27,197,27,139,27,146,27,198,27,217,27,147,27,199,27,148,27,200,27,149,27,150,27,201,27,218,27,202,27,151,27,203,27,152,27,204,27,190,27,153,27,205,27,191,27,206,27,154,27,207,27,155,27,238,27,192,27,156,27,193,27,157,27,208,27,213,27,158,27,236,27,194,27,159,27,289,27,160,27,209,27,161,27,287,27,162,27,324,27,163,27,325,27,164,27,165,27,237,27,166,27,288,27,167,27,326,27,168,27,327,27,169,27,170,27,182,27,171,27,183,27,172,27,184,27,173,27,185,27,174,27,186,27,175,27,187,27,176,27,210,27,214,27,215,27,211,27,177,27,178,27,188,27,179,27,189,27,180,27,212,27,216,27,181,27,344,19,346,27,240,27,347,27,241,27,348,27,235,27,242,27,345,27,243,27,343,3,349,31,350,31},
-        ["pettarget"] = {245,28,248,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,157,31,158,31,236,31,159,31,160,31,161,31,162,31,163,31,164,31,165,31,237,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,176,31,177,31,219,31,178,31,179,31,180,31,181,31,235,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,190,31,191,31,192,31,193,31,346,31,347,31,194,31,359,19,358,3,360,31,361,31,116,31,362,31,115,31,363,31,324,31,325,31,326,31,327,31,287,31,288,31,289,31},
-        ["boss"] = {245,28,248,31,256,16,91,16,257,16,92,16,258,16,260,17,116,17,259,17,261,19,140,19,262,19,141,19,263,19,117,19,264,19,118,19,265,19,119,19,266,19,120,19,267,19,121,19,268,19,122,19,269,19,123,19,270,19,124,19,271,19,228,19,125,19,272,19,126,19,273,19,127,19,274,19,128,19,220,19,230,19,221,19,222,19,231,19,223,19,224,19,232,19,225,19,129,19,275,19,130,19,276,19,131,19,277,19,132,19,278,19,133,19,279,19,134,19,280,19,229,19,233,19,136,19,234,19,137,19,142,19,290,19,143,19,195,19,144,19,196,19,145,19,197,19,139,19,146,19,198,19,217,19,147,19,199,19,148,19,200,19,149,19,138,19,150,19,201,19,218,19,202,19,151,19,203,19,152,19,204,19,291,19,190,19,153,19,205,19,191,19,206,19,154,19,207,19,155,19,226,19,294,19,192,19,156,19,193,19,157,19,208,19,213,19,281,19,158,19,282,19,194,19,159,19,289,19,160,19,209,19,235,19,283,19,161,19,287,19,162,19,163,19,164,19,165,19,166,19,288,19,167,19,168,19,169,19,284,19,170,19,182,19,171,19,183,19,172,19,184,19,173,19,185,19,174,19,186,19,175,19,187,19,176,19,210,19,214,19,292,19,215,19,285,19,135,19,211,19,177,19,286,19,219,19,227,19,178,19,188,19,179,19,189,19,180,19,212,19,216,19,181,19,293,19,250,2,251,3,80,3,252,3,81,3,253,3,82,3,254,3,83,3,255,3,295,31,296,31,249,2,115,2,84,3,85,3},
-        ["arena"] = {74,1,80,1,75,1,81,1,76,1,84,1,77,1,82,1,78,1,83,1,79,1,85,1,87,19,88,24,91,24,89,24,92,24,90,24,140,25,141,25,117,25,93,25,118,25,94,25,119,25,95,25,120,25,96,25,121,25,97,25,122,25,98,25,123,25,99,25,124,25,100,25,228,25,125,25,101,25,126,25,102,25,127,25,103,25,128,25,220,25,230,25,221,25,222,25,231,25,223,25,224,25,232,25,225,25,129,25,104,25,130,25,105,25,131,25,106,25,132,25,107,25,133,25,108,25,134,25,109,25,229,25,233,25,136,25,234,25,137,25,142,25,240,25,143,25,195,25,144,25,196,25,145,25,197,25,139,25,146,25,198,25,217,25,147,25,199,25,148,25,200,25,149,25,138,25,150,25,201,25,218,25,202,25,151,25,203,25,152,25,204,25,241,25,190,25,153,25,205,25,191,25,206,25,154,25,207,25,155,25,226,25,238,25,192,25,156,25,193,25,157,25,208,25,213,25,110,25,158,25,236,25,111,25,194,25,159,25,160,25,209,25,244,25,235,25,161,25,162,25,163,25,164,25,112,25,165,25,237,25,166,25,167,25,168,25,169,25,113,25,170,25,182,25,171,25,183,25,172,25,184,25,173,25,185,25,174,25,186,25,175,25,187,25,176,25,210,25,214,25,242,25,114,25,215,25,135,25,211,25,177,25,219,25,227,25,115,25,178,25,188,25,179,25,189,25,180,25,212,25,216,25,181,25,243,25,86,3,246,31,247,31,245,28,248,31,116,25,239,25},
+        ["all frames"] = {56,1,60,17,61,19,57,2,62,25,63,27,64,29,65,31,66,31,67,31,68,31,69,31,70,31,71,31,72,31,73,31,74,31,58,4,59,8},
+        ["player"] = {236,28,239,31,85,3,290,3,288,2,138,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,229,31,157,31,158,31,159,31,160,31,161,31,162,31,163,31,230,31,164,31,165,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,206,31,277,31,176,31,177,31,178,31,179,31,231,31,227,31,180,31,181,31,182,31,183,31,184,31,185,31,186,31,187,31,297,28,298,28,319,31,320,31,321,31,322,31,323,31,324,31,207,31,208,31,209,31,210,31,211,31,212,31,325,31,326,31,327,31,328,31,329,31,330,31,213,31,214,31,215,31,216,31,217,31,204,31,205,31,315,31,316,31,317,31,318,31,362,1,365,14,366,17,367,19,363,2,368,28,364,3,369,31,370,31,371,31,372,31,373,31,374,31,375,31,376,31,377,31,378,31,220,31,221,31,379,31,285,31,380,31,281,31,381,31,282,31,283,31},
+        ["target"] = {236,28,239,31,85,3,86,3,290,3,291,3,288,2,292,3,138,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,229,31,157,31,158,31,159,31,160,31,161,31,162,31,163,31,230,31,164,31,165,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,206,31,277,31,176,31,177,31,178,31,179,31,188,31,189,31,190,31,191,31,192,31,193,31,194,31,195,31,297,28,298,28,319,31,320,31,321,31,322,31,323,31,324,31,207,31,208,31,209,31,210,31,211,31,212,31,325,31,326,31,327,31,328,31,329,31,330,31,213,31,214,31,215,31,216,31,217,31,204,31,299,28,218,31,205,31,315,31,316,31,317,31,318,31,278,31,279,31,220,31,221,31,379,31,285,31,380,31,281,31,381,31,282,31,283,31,240,12,241,14,242,14,384,19,382,2,385,28,383,3,386,31,387,31,222,31,223,31,224,31,388,31,225,31,389,31,226,31,390,31,284,31,391,31,331,31,392,31},
+        ["focus"] = {236,28,239,31,85,3,86,3,241,10,240,10,242,10,293,19,294,24,297,24,295,24,299,24,298,24,296,24,319,27,300,27,320,27,301,27,321,27,302,27,322,27,303,27,323,27,304,27,324,27,305,27,220,27,306,27,207,27,222,27,208,27,209,27,223,27,210,27,211,27,224,27,212,27,325,27,307,27,326,27,308,27,327,27,309,27,328,27,310,27,329,27,311,27,330,27,312,27,221,27,225,27,136,27,226,27,137,27,313,27,214,27,218,27,215,27,216,27,219,27,228,27,217,27,284,27,281,27,331,27,282,27,206,27,213,27,314,27,283,27,289,3,332,31,333,31,138,27,139,27,140,27,141,27,142,27,143,27,144,27,205,27,188,27,145,27,196,27,146,27,197,27,147,27,148,27,198,27,149,27,199,27,150,27,200,27,151,27,189,27,152,27,190,27,153,27,201,27,191,27,154,27,202,27,155,27,192,27,156,27,229,27,203,27,157,27,280,27,158,27,159,27,278,27,160,27,315,27,161,27,316,27,162,27,163,27,230,27,164,27,279,27,165,27,317,27,166,27,318,27,167,27,168,27,180,27,169,27,181,27,170,27,182,27,171,27,183,27,172,27,184,27,173,27,185,27,174,27,193,27,194,27,204,27,175,27,277,27,176,27,186,27,177,27,187,27,178,27,195,27,179,27,290,3,291,3,288,2,292,3},
+        ["pet"] = {236,28,239,31,85,3,290,3,291,3,347,14,348,19,349,28,346,3,350,31,351,31,235,31,352,31,138,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,229,31,157,31,158,31,159,31,160,31,161,31,162,31,163,31,230,31,164,31,165,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,206,31,277,31,176,31,177,31,178,31,179,31,231,31,227,31,180,31,181,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,190,31,191,31,192,31,193,31,194,31,195,31,337,31,196,31,197,31,198,31,199,31,200,31,232,31,201,31,202,31,203,31,233,31,234,31,297,28,298,28,319,31,320,31,321,31,322,31,323,31,324,31,207,31,208,31,209,31,210,31,211,31,212,31,325,31,326,31,327,31,328,31,329,31,330,31,213,31,214,31,215,31,216,31,217,31,204,31,299,28,218,31,219,31,353,31},
+        ["targettarget"] = {236,28,239,31,138,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,229,31,157,31,158,31,159,31,160,31,161,31,162,31,163,31,230,31,164,31,165,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,206,31,277,31,176,31,177,31,178,31,179,31,231,31,227,31,180,31,181,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,190,31,191,31,192,31,193,31,194,31,195,31,337,31,196,31,197,31,198,31,199,31,200,31,232,31,201,31,202,31,203,31,233,31,234,31,214,31,215,31,216,31,217,31,204,31,218,31,219,31,353,31,315,31,316,31,317,31,318,31,278,31,279,31,280,31,343,31,394,19,393,3,395,31,396,31},
+        ["focustarget"] = {236,28,239,31,138,27,139,27,140,27,141,27,142,27,143,27,144,27,205,27,188,27,145,27,196,27,146,27,197,27,147,27,148,27,198,27,149,27,199,27,150,27,200,27,151,27,189,27,152,27,190,27,153,27,201,27,191,27,154,27,202,27,155,27,192,27,156,27,229,27,203,27,157,27,280,27,158,27,159,27,278,27,160,27,315,27,161,27,316,27,162,27,163,27,230,27,164,27,279,27,165,27,317,27,166,27,318,27,167,27,168,27,180,27,169,27,181,27,170,27,182,27,171,27,183,27,172,27,184,27,173,27,185,27,174,27,193,27,194,27,204,27,175,27,277,27,176,27,186,27,177,27,187,27,178,27,195,27,179,27,335,19,337,27,338,27,339,27,340,27,341,27,342,27,231,27,232,27,227,27,233,27,336,27,343,27,234,27,334,3,344,31,345,31},
+        ["pettarget"] = {236,28,239,31,138,31,139,31,140,31,141,31,142,31,143,31,144,31,145,31,146,31,147,31,148,31,149,31,150,31,151,31,152,31,153,31,154,31,155,31,156,31,229,31,157,31,158,31,159,31,160,31,161,31,162,31,163,31,230,31,164,31,165,31,166,31,167,31,168,31,169,31,170,31,171,31,172,31,173,31,174,31,175,31,206,31,277,31,176,31,177,31,178,31,179,31,231,31,227,31,180,31,181,31,182,31,183,31,184,31,185,31,186,31,187,31,188,31,189,31,190,31,191,31,192,31,193,31,194,31,195,31,337,31,196,31,197,31,198,31,199,31,200,31,232,31,201,31,202,31,203,31,233,31,234,31,355,19,354,3,356,31,338,31,357,31,339,31,358,31,340,31,359,31,341,31,360,31,342,31,361,31,205,31,315,31,316,31,317,31,318,31,278,31,279,31,280,31,343,31},
+        ["boss"] = {236,28,239,31,248,16,92,16,249,16,93,16,250,16,251,19,138,19,252,19,139,19,253,19,117,19,254,19,118,19,255,19,119,19,256,19,120,19,257,19,121,19,258,19,122,19,259,19,123,19,260,19,124,19,261,19,220,19,125,19,262,19,126,19,263,19,127,19,264,19,128,19,207,19,222,19,208,19,209,19,223,19,210,19,211,19,224,19,212,19,129,19,265,19,130,19,266,19,131,19,267,19,132,19,268,19,133,19,269,19,134,19,270,19,221,19,225,19,136,19,226,19,137,19,140,19,214,19,218,19,141,19,215,19,142,19,216,19,143,19,219,19,144,19,205,19,188,19,285,19,145,19,196,19,146,19,197,19,147,19,217,19,148,19,198,19,149,19,199,19,150,19,200,19,151,19,284,19,281,19,189,19,152,19,190,19,153,19,201,19,191,19,154,19,202,19,155,19,192,19,271,19,156,19,272,19,203,19,157,19,280,19,158,19,227,19,273,19,159,19,278,19,160,19,161,19,162,19,163,19,164,19,279,19,165,19,166,19,167,19,274,19,168,19,180,19,169,19,181,19,170,19,182,19,171,19,183,19,172,19,184,19,173,19,185,19,174,19,193,19,282,19,194,19,275,19,135,19,204,19,175,19,276,19,206,19,213,19,277,19,176,19,186,19,177,19,187,19,178,19,195,19,179,19,283,19,241,2,240,2,242,2,243,3,81,3,244,3,82,3,245,3,83,3,246,3,84,3,247,3,286,31,287,31,85,3,86,3},
+        ["arena"] = {75,1,81,1,76,1,82,1,77,1,85,1,78,1,83,1,79,1,84,1,80,1,86,1,88,19,89,24,92,24,90,24,93,24,91,24,138,25,139,25,117,25,94,25,118,25,95,25,119,25,96,25,120,25,97,25,121,25,98,25,122,25,99,25,123,25,100,25,124,25,101,25,220,25,125,25,102,25,126,25,103,25,127,25,104,25,128,25,207,25,222,25,208,25,209,25,223,25,210,25,211,25,224,25,212,25,129,25,105,25,130,25,106,25,131,25,107,25,132,25,108,25,133,25,109,25,134,25,110,25,221,25,225,25,136,25,226,25,137,25,140,25,214,25,218,25,141,25,215,25,142,25,216,25,143,25,219,25,144,25,205,25,188,25,228,25,145,25,196,25,146,25,197,25,147,25,217,25,148,25,198,25,149,25,199,25,150,25,200,25,151,25,231,25,232,25,189,25,152,25,190,25,153,25,201,25,191,25,154,25,202,25,155,25,192,25,111,25,156,25,229,25,112,25,203,25,157,25,158,25,235,25,227,25,159,25,160,25,161,25,162,25,113,25,163,25,230,25,164,25,165,25,166,25,167,25,114,25,168,25,180,25,169,25,181,25,170,25,182,25,171,25,183,25,172,25,184,25,173,25,185,25,174,25,193,25,233,25,115,25,194,25,135,25,204,25,175,25,206,25,213,25,116,25,176,25,186,25,177,25,187,25,178,25,195,25,179,25,234,25,87,3,237,31,238,31,236,28,239,31},
     },
 }
 local scopeNames = {

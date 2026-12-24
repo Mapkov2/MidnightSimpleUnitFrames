@@ -918,6 +918,43 @@ def render_catalog(keymap, indexes, flags, order_tabs, lua, reference=None):
             print(f"{place[0]}/{place[1]} {client}: {raw} native views, {shown} visible rows")
     add_factory_defaults(visible)
     add_page_rows(visible)
+    yield from serialize_catalog(visible, slot_types, order_tabs, lua)
+
+
+def refresh_factory_defaults(text, order_tabs, lua):
+    """Reuse the shipped 8.0 control audit when only the factory changes."""
+    short = text.split("local dictShortBlob = [==[\n")[1].split("\n]==]")[0]
+    dictionary = {"@" + key: value for key, value in zip(DICT_ALPHABET, short.splitlines())}
+    for high, blob in re.findall(r'\["(.)"\] = \[==\[\n(.*?)\n\]==\],', text, re.S):
+        dictionary.update({"`" + high + key: value for key, value in zip(DICT_ALPHABET, blob.splitlines())})
+    blocks = re.findall(r'    \[=\[\n(.*?)\n\]=\],', text, re.S)
+    visits = text.split("local scopeBlocks = {\n")[1].split("local scopeNames")[0]
+    scopes = defaultdict(dict)
+    for editor, tabs in re.findall(r'^    \["(.*?)"\] = \{\n(.*?)^    \},', visits, re.M | re.S):
+        for tab, indices in re.findall(r'\["(.*?)"\] = \{([0-9,]+)\}', tabs):
+            entries = scopes[editor, tab]
+            sequence = iter(map(int, indices.split(",")))
+            part = group = None
+            for index, mask in zip(sequence, sequence):
+                for number, line in enumerate(blocks[index - 1].splitlines()):
+                    row = re.sub(r"@.|`..", lambda m: dictionary[m[0]], line).split("\t")
+                    assert len(row) == 15
+                    part, group = row[0] or part, row[1] or group
+                    fields = [v.replace("~", tab) if i in (0, 1, 2, 7) else v for i, v in enumerate(row[2:])]
+                    if fields[-1]:
+                        fields[-1] = "1"  # exact scalar with no factory value until projected below
+                    for bit, client in enumerate(CLIENTS):
+                        if mask & (1 << bit):
+                            entries[client, index, number, tab] = part, group, tuple(fields)
+    names = text.split("local scopeNames = {\n")[1].split("\n}")[0]
+    expected = {(editor, tab) for editor, tabs in re.findall(r'\["(.*?)"\] = \{(.*?)\}', names)
+                for tab in json.loads("[" + tabs + "]")}
+    assert scopes and set(scopes) == expected
+    add_factory_defaults(scopes)
+    yield from serialize_catalog(scopes, {}, order_tabs, lua)
+
+
+def serialize_catalog(visible, slot_types, order_tabs, lua):
     blocks, by_editor = scope_blocks(visible, slot_types)
     cold_visits = by_editor.get("Unit frames", {}).get("all frames", ())
     priority_indices = [cold_visits[i] for i in range(0, len(cold_visits), 2)]
