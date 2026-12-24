@@ -446,6 +446,7 @@ do
         { "durationbardisplay$", { "BAR_ONLY", "OVERLAY" } }, { "durationbarposition$", { "BOTTOM", "TOP" } },
         { "durationbardirection$", { "REMAINING", "ELAPSED" } }, { "bordermode$", { "OFF", "SYMBOL" } },
         { "stealablestyle$", { "BORDER_ICON", "BORDER" } }, { "frameeffecttype$", { "none", "border" } },
+        { "^styleskin$", { "CUSTOM", "DEFAULT" } },
         { "^styleborderstyle$", { "SOLID", "GLOW" } }, { "^blizzardorganizationtype$", { "default", "byType" } },
         { "^blizzarddispelmode$", { "allDispellable", "playerDispellable" } }, { "^renderer$", { "NATIVE_12_1", "CUSTOM" } },
         { "^spec$", { "auto", "multi" } }, { "^filtertoken$", { "ALL", "Raid" } },

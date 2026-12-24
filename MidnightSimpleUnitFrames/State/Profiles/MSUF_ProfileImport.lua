@@ -362,6 +362,11 @@ local function ValidateImport(decoded, mode, legacyRetail)
         local reason = auraReason or "invalid profile data"
         return nil, reason, ImportFailedLine("Import failed: %s", reason)
     end
+    -- Retain the attachment for the initiating menu job only. The enclosing Suite import can still roll back.
+    local transfer = MSUF.ProfileMacroTransfer
+    if transfer and transfer.importing and not external and isSnapshot and selected.kind == "all" then
+        transfer.incoming, transfer.importing = decoded.macros, nil
+    end
     return { profile = selected, isSnapshot = isSnapshot, auraClient = auraClient, legacyRetail = legacy }
 end
 
@@ -865,7 +870,7 @@ local function ApplyNewImport(name, plan)
     -- The initial switch stays provisional until the Workbench accepts the checkpoint.
     local runtime = MSUF.ProfileRuntime
     local outer = MSUF.ProfileWorkbench and runtime.BeginProfileImport()
-    local ok, why, stage = MSUF_SwitchProfile(name)
+    local ok, why, stage = SwitchProfile(name, nil, nil, true)
     if not ok or MSUF_ActiveProfile ~= name then
         ok, why, stage = false, why or "could not switch profile", "switch"
     else

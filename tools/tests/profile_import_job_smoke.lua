@@ -47,6 +47,7 @@ local cases = {
 }
 for _, case in ipairs(cases) do
     local text, name = Fixture(case[1]), case[2]
+    local applied = #async.runtimeApplies
     local job = assert(begin(text, name))
     assert(job.completed == 0 and job.phase == "decode")
     local done, ok, reason, stage = Prepare(job)
@@ -59,6 +60,10 @@ for _, case in ipairs(cases) do
     if name then expected, expectedReason, expectedStage = api.MSUF_ImportIntoNewProfile(name, text)
     else expected, expectedReason, expectedStage = api.MSUF_ImportFromString(text) end
     assert(ok == expected and reason == expectedReason and stage == expectedStage, case[1] .. ": return changed")
+    if name and ok then
+        assert(#async.runtimeApplies == applied + 1 and async.runtimeApplies[applied + 1] == "PROFILE_IMPORT",
+            case[1] .. ": rendered temporary factory settings during import")
+    end
     assert(H.Literal(async.env.MSUF_GlobalDB) == H.Literal(sync.env.MSUF_GlobalDB),
         case[1] .. ": staged import persisted different settings")
     assert(async.env.MSUF_DB == async.env.MSUF_GlobalDB.profiles[async.env.MSUF_ActiveProfile])
@@ -293,7 +298,11 @@ do
     local before, reason, total = workbench.Snapshot()
     assert(before and total == 8 * 1024 * 1024 - 1024, reason)
     local blob = ("B"):rep(60000)
-    local text = 'return {addon="MSUF",fmt=2,schema=600,kind="all",payload={general={},player={width=399},extra="' .. blob .. '"}}'
+    -- Transfer the same full profile shape. A sparse replacement can free
+    -- more than the blob adds when factory defaults grow.
+    local sender = World()
+    sender.env.MSUF_DB.player.width, sender.env.MSUF_DB.extra = 399, blob
+    local text = assert(sender.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
     local import = world.core.PublicGlobals.MSUF_ImportFromString
     local width, saved = db.player.width, H.Literal(world.env.MSUF_GlobalDB)
     captures = 0

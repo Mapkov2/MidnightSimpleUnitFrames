@@ -357,13 +357,15 @@ function MSUF_CreateProfile(name)
     ProfileChat("ok", "Created new profile '%s'.", name)
     return true
  end
-local function BindProfile(name, profile, previous)
+local function BindProfile(name, profile, previous, importTarget)
     MSUF_ActiveProfile, MSUF_DB = name, profile
     if previous and Variants then Variants.ExchangeSelection(previous.manual, previous.equipped) end
     if MSUF.Castbars then MSUF.Castbars.Config.Invalidate() end
     MSUF.PublicGlobals.MSUF_GF_InvalidateConfCache()
     MSUF_ProfileIO_RunEnsureDB(false, true)
-    ApplyProfileRuntime("PROFILE_SWITCH", false)
+    -- A new import binds a factory table only to receive the staged settings.
+    -- Applying it would detach frames until reload, even if the import rolls back.
+    if not importTarget then ApplyProfileRuntime("PROFILE_SWITCH", false) end
 end
 
 local function CommitSwitch()
@@ -455,7 +457,7 @@ MSUF_ProfileIO_NotifySuiteProfileChanged = (function()
     end
     return Notify
 end)()
-local function SwitchProfile(name, deleting, restore)
+local function SwitchProfile(name, deleting, restore, importTarget)
     if Variants and not Variants.CanMutateProfile() then return false,"finish editing the variant first" end
     local profiles, chars = MSUF_ProfileIO_EnsureProfileRoots()
     if not name or type(profiles[name]) ~= "table" then
@@ -482,7 +484,7 @@ local function SwitchProfile(name, deleting, restore)
     char.pendingFrameSetup = restore and restore.setup
     char.activeProfile = name
     if rollback and not pendingSwitch then pendingSwitch = rollback end
-    BindProfile(name, boundProfile, restore)
+    BindProfile(name, boundProfile, restore, importTarget)
     local accepted, refusal = MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_SWITCH", name, rollback, deleting)
     if not accepted then return false, refusal end
     if not deleting and previous and previous ~= name then MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, previous) end
