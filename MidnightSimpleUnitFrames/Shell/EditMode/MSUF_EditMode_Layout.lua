@@ -806,6 +806,7 @@ local function ApplyPointerDrag(d, elapsed, final)
         if type(nextCY) == "number" then snapCY = nextCY end
     end
 
+    local alignedX, alignedY = snapCX, snapCY
     local screenW = UIParent:GetWidth() or d.screenW or 0
     local screenH = UIParent:GetHeight() or d.screenH or 0
     if members then
@@ -820,6 +821,9 @@ local function ApplyPointerDrag(d, elapsed, final)
     local positioned = d.rides or d.strategy:applyDrag(d, snapCX, snapCY, sc, "preview", frameScale)
     --- The mover is only feedback. Never let it outrun the real preview or
     --- leave a detached overlay behind when a protected/runtime move fails.
+    if d.snapEnabled and (not positioned or alignedX ~= snapCX or alignedY ~= snapCY) then
+        EM2.Snap.ClearBlockedGuides(not positioned or abs(alignedX - snapCX) > 0.001, not positioned or abs(alignedY - snapCY) > 0.001)
+    end
     if not positioned then return end
     if d.isAuraGroup then d.lastTargetCX, d.lastTargetCY = snapCX, snapCY end
     if d.rides and d.isGroupFrame and not d.groupHistory and d.mover._msufGFEM2DragSourceFrame then

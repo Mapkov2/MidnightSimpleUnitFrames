@@ -1902,6 +1902,10 @@ do
         return false
     end
     local function Selected(key) return Mover(key)._brd:GetFrameLevel() == 511 end
+    local function Follows(key)
+        local dashes = Mover(key)._msufFollower
+        return dashes and dashes:IsShown()
+    end
     local shiftHint = "Shift-click to select multiple frames, then drag them together."
 
     Press("player")
@@ -1914,6 +1918,21 @@ do
         "group: Shift-click did not add the frames: " .. EM2.Movers.GroupCount())
     Check(EM2.State.GetUnitKey() == riderKey, "group: the last Shift-click is not the lead")
     Check(Selected("player") and Selected("target") and Selected(riderKey), "group: a member lacks the selected look")
+    Check(Follows("player") and Follows("target") and not Follows(riderKey), "group: lead and follower outlines")
+    Check(not Mover("player")._brd:IsShown() and Mover(riderKey)._brd:IsShown(), "group: overlapping outlines")
+    do
+        local overlay = Mover("player")._msufFollower
+        Check(overlay and not overlay:IsMouseEnabled() and not overlay:GetScript("OnUpdate"), "group: passive follower")
+        if overlay then
+            local resize = overlay:GetScript("OnSizeChanged")
+            resize(overlay, 164, 40)
+            local count, first = #overlay.lines, overlay.lines[1]
+            resize(overlay, 20, 12)
+            Check(count > 8 and not overlay.lines[count]:IsShown(), "group: stale dash after shrinking")
+            resize(overlay, 164, 40)
+            Check(#overlay.lines == count and overlay.lines[1] == first and overlay.lines[count]:IsShown(), "group: dash reuse")
+        end
+    end
     Check(HintShown("3 selected. Drag or use arrows to move them all, Esc clears."), "group: the hint lacks the count")
     shift = false
 
@@ -1953,6 +1972,8 @@ do
     local rx, ry = Physical(rider)
     local playerX, targetX = playerConf.offsetX, targetConf.offsetX
     Press("player", 40, 20)
+    Check(not Follows("player") and Follows("target") and Follows(riderKey), "group: grabbed member did not become lead")
+    Check(Mover("player")._brd:IsShown() and not Mover(riderKey)._brd:IsShown(), "group: lead outline not restored")
     local nx, ny = Physical(core.UF.frames.target)
     Check(Near(nx, tx + 40) and Near(ny, ty + 20), "group: the other unit frame did not follow the drag")
     local mx, my = Physical(player)
@@ -2074,6 +2095,7 @@ do
     env.GetMouseFoci = function() return { env.WorldFrame } end
     world.widgets:FireEvent("GLOBAL_MOUSE_DOWN", "LeftButton")
     Check(EM2.Movers.GroupCount() == 0, "group: a click on empty space kept the group")
+    Check(not Follows("player") and not Follows("target"), "group: stale follower after deselection")
     -- With the options menu open the toolbar is hidden, the movers are not.
     shift = false
     Press("player")
@@ -2273,6 +2295,9 @@ do
         if dx then
             cursorX, cursorY = cursorX + dx, cursorY + dy
             group:GetScript("OnDragStart")(group, "LeftButton")
+            if group._msufA3TickerGroupDrag then
+                Check(group._msufA3SelectionRole == "lead", "a3 group: grabbed aura needs a solid border")
+            end
             ticker:GetScript("OnUpdate")(ticker, .016)
             cursorY = cursorY + (slip or 0)
         end
@@ -2421,6 +2446,7 @@ do
     Check(EM2.Movers.GroupCount() == 2 and tBuff._msufA3Grouped and tDebuff._msufA3Grouped,
         "a3 group: Shift-click did not group Target Buffs + Target Debuffs: " .. EM2.Movers.GroupCount())
     Check(not (EM2.AuraPopup and EM2.AuraPopup.IsOpen()), "a3 group: Shift-click left AuraPopup open")
+    Check(tBuff._msufA3SelectionRole == "follower" and tDebuff._msufA3SelectionRole == "lead", "a3 group: role after Shift")
     ClickMover("castbar_target")
     Check(EM2.Movers.GroupCount() == 3, "a3 group: Shift-click did not add castbar_target: " .. EM2.Movers.GroupCount())
     shift = false

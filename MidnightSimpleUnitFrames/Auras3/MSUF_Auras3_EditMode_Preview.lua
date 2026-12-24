@@ -415,15 +415,18 @@ local function RefreshSignature(unit, kind, cfg, metrics, textCfg, lane, frameSi
         .. "\030" .. tostring(textCfg and textCfg.debuffBorderMode)
 end
 
-local function ApplyGroupSelectionVisual(group, specColor, chrome, grouped, th)
+local function ApplyGroupSelectionVisual(group, specColor, chrome, role)
     if not group then return end
     local color = specColor or group._msufA3SpecColor or {}
-    if grouped == true and chrome ~= false and type(th) == "table" then
+    if role or group._msufFollower then
+        MSUF.EditModeController.Movers.ShowFollower(group, chrome ~= false and role == "follower")
+    end
+    if role and chrome ~= false then
         if group.SetBackdropBorderColor then
-            group:SetBackdropBorderColor(th.titleR or 1, th.titleG or 0.82, th.titleB or 0, 1)
+            group:SetBackdropBorderColor(0.42, 0.81, 1, role == "lead" and 1 or 0)
         end
         if group.Header and group.Header.SetBackdropColor then
-            group.Header:SetBackdropColor(th.titleR or 1, th.titleG or 0.82, th.titleB or 0, 0.85)
+            group.Header:SetBackdropColor(0.12, 0.42, 0.65, 0.90)
         end
         return
     end
@@ -435,11 +438,11 @@ local function ApplyGroupSelectionVisual(group, specColor, chrome, grouped, th)
     end
 end
 
-local function PaintGroupSelection(group, selected, th)
+local function PaintGroupSelection(group, selected, role)
     if not group then return end
     group._msufA3Grouped = selected == true or nil
-    group._msufA3GroupTheme = selected == true and th or nil
-    ApplyGroupSelectionVisual(group, group._msufA3SpecColor, group._msufA3ChromeMode ~= false, selected == true, th)
+    group._msufA3SelectionRole = role
+    ApplyGroupSelectionVisual(group, group._msufA3SpecColor, group._msufA3ChromeMode ~= false, role)
 end
 
 --- Edit mode shows draggable chrome (header, tinted backdrop, mouse). The boss
@@ -450,7 +453,7 @@ local function ApplyGroupChrome(group, spec, chrome)
     group._msufA3ChromeMode = chrome
     if group.Header then group.Header:SetShown(chrome) end
     if group.SetBackdropColor then group:SetBackdropColor(0.02, 0.03, 0.08, chrome and 0.28 or 0) end
-    ApplyGroupSelectionVisual(group, spec and spec.color, chrome, group._msufA3Grouped == true, group._msufA3GroupTheme)
+    ApplyGroupSelectionVisual(group, spec and spec.color, chrome, group._msufA3SelectionRole)
     local interactive = chrome == true
     group:EnableMouse(interactive)
     if group.SetMouseClickEnabled then group:SetMouseClickEnabled(interactive) end

@@ -31,6 +31,7 @@ function Snap.IsEnabled()
 end
 function Snap.SetEnabled(v)
     enabled = v and true or false
+    if not enabled then Snap.ClearBlockedGuides(true, true) end
     local g = SnapGeneral()
     if g then g.editModeSnapEnabled = enabled end
 end
@@ -58,12 +59,12 @@ local function GuideAccent()
     return ThemeColor("accent", guideAccentFallback)
 end
 
-local function GetGuide()
+local function GetGuide(axis)
     if not guideParent then
         guideParent = PixelLayoutRegion(CreateFrame("Frame", "MSUF_EM2_SnapGuides", UIParent))
         guideParent:SetAllPoints(UIParent)
         guideParent:SetFrameStrata("FULLSCREEN")
-        guideParent:SetFrameLevel(500)
+        guideParent:SetFrameLevel(512)
     end
     local g = table.remove(guidePool)
     if not g then
@@ -74,7 +75,7 @@ local function GetGuide()
     g:SetAlpha(1)
     g._msufGuideFade = nil
     g:Show()
-    activeGuides[#activeGuides + 1] = g
+    activeGuides[axis] = g
     return g
 end
 
@@ -112,6 +113,12 @@ end
 
 local function ReleaseGuide(g, fade)
     if not g then return end
+    g.position, g.span = nil, nil
+    if g.target then
+        g.marker:Hide()
+        g.marker:ClearAllPoints()
+        g.target, g.edge = nil, nil
+    end
     if fade then
         g._msufGuideFade = 0.12
         fadingGuides[#fadingGuides + 1] = g
@@ -126,7 +133,7 @@ local function ReleaseGuide(g, fade)
 end
 
 local function ClearActiveGuides(fade)
-    for i = #activeGuides, 1, -1 do
+    for i = 1, 2 do
         local g = activeGuides[i]
         ReleaseGuide(g, fade == true)
         activeGuides[i] = nil
@@ -165,22 +172,59 @@ function Snap.HideGuides(immediate)
     end
 end
 
-local function ShowVGuide(x)
-    x = floor((tonumber(x) or 0) + 0.5)
-    x = max(0, min(UIParent:GetWidth() or x, x))
-    local g = GetGuide()
-    g:ClearAllPoints()
-    g:SetSize(1, UIParent:GetHeight())
-    g:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, 0)
+-- Each axis has its own winner. Attach a short gold stroke to its exact
+-- edge (or centre) without measuring the target a second time.
+local verticalStart = { "TOPLEFT", "TOP", "TOPRIGHT" }
+local verticalEnd = { "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
+local horizontalStart = { "BOTTOMLEFT", "LEFT", "TOPLEFT" }
+local horizontalEnd = { "BOTTOMRIGHT", "RIGHT", "TOPRIGHT" }
+
+local function UpdateGuide(axis, position, span, target, edge)
+    local g = activeGuides[axis]
+    if not position then
+        if g then
+            ReleaseGuide(g, false)
+            activeGuides[axis] = nil
+        end
+        return
+    end
+    if not g then g = GetGuide(axis) end
+    local vertical = axis == 1
+    if g.position ~= position or g.span ~= span then
+        g.position, g.span = position, span
+        g:ClearAllPoints()
+        g:SetSize(vertical and 1 or span, vertical and span or 1)
+        g:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", vertical and position or 0, vertical and 0 or position)
+    end
+    if g.target == target and g.edge == edge then return end
+    g.target, g.edge = target, edge
+    local marker = g.marker
+    if not marker then
+        marker = PixelLayoutRegion(guideParent:CreateTexture(nil, "OVERLAY", nil, 1))
+        marker:SetColorTexture(1, 0.79, 0.27, 1)
+        g.marker = marker
+    end
+    marker:ClearAllPoints()
+    if not target then
+        marker:Hide()
+        return
+    end
+    if vertical then
+        marker:SetWidth(3)
+        marker:SetPoint("TOP", target, verticalStart[edge])
+        marker:SetPoint("BOTTOM", target, verticalEnd[edge])
+    else
+        marker:SetHeight(3)
+        marker:SetPoint("LEFT", target, horizontalStart[edge])
+        marker:SetPoint("RIGHT", target, horizontalEnd[edge])
+    end
+    marker:Show()
 end
 
-local function ShowHGuide(y)
-    y = floor((tonumber(y) or 0) + 0.5)
-    y = max(0, min(UIParent:GetHeight() or y, y))
-    local g = GetGuide()
-    g:ClearAllPoints()
-    g:SetSize(UIParent:GetWidth(), 1)
-    g:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, y)
+-- A screen boundary can stop one axis while the other remains aligned.
+function Snap.ClearBlockedGuides(blockedX, blockedY)
+    if blockedX and activeGuides[1] then UpdateGuide(1) end
+    if blockedY and activeGuides[2] then UpdateGuide(2) end
 end
 
 local GetFrameEdgesUI = MSUF.Geometry.Edges
@@ -354,8 +398,6 @@ end
 function Snap.Apply(cx, cy, hw, hh, dragKey, moving)
     if not Snap.IsEnabled() then return cx, cy end
 
-    ClearActiveGuides(false)
-
     local movers = EM2.Movers and EM2.Movers.All()
     if not movers then return cx, cy end
 
@@ -370,6 +412,7 @@ function Snap.Apply(cx, cy, hw, hh, dragKey, moving)
     local bestDX, bestDistX = nil, THRESH + 1
     local bestDY, bestDistY = nil, THRESH + 1
     local snapEdgeX, snapEdgeY
+    local targetX, targetY, edgeX, edgeY
 
     --- Also snap to screen center
     local uiW = UIParent:GetWidth() or 1
@@ -409,24 +452,26 @@ function Snap.Apply(cx, cy, hw, hh, dragKey, moving)
                 targetXEdges[1], targetXEdges[2], targetXEdges[3] = tL, tCX, tR
                 targetYEdges[1], targetYEdges[2], targetYEdges[3] = tB, tCY, tT
                 for _, de in ipairs(dxEdges) do
-                    for _, te in ipairs(targetXEdges) do
+                    for j, te in ipairs(targetXEdges) do
                         local d = abs(de - te)
                         if d < bestDistX then
                             bestDistX = d
                             bestDX = te - de
                             snapEdgeX = te
+                            targetX, edgeX = mover, j
                         end
                     end
                 end
 
                 --- 3?3 Y edge pairs
                 for _, de in ipairs(dyEdges) do
-                    for _, te in ipairs(targetYEdges) do
+                    for j, te in ipairs(targetYEdges) do
                         local d = abs(de - te)
                         if d < bestDistY then
                             bestDistY = d
                             bestDY = te - de
                             snapEdgeY = te
+                            targetY, edgeY = mover, j
                         end
                     end
                 end
@@ -434,17 +479,13 @@ function Snap.Apply(cx, cy, hw, hh, dragKey, moving)
         end
     end
 
-    --- Apply snaps
-    local snappedX = cx
-    local snappedY = cy
-    if bestDX and bestDistX <= THRESH then
-        snappedX = cx + bestDX
-        if snapEdgeX then ShowVGuide(snapEdgeX) end
+    if not bestDX and not bestDY then
+        if activeGuides[1] or activeGuides[2] then ClearActiveGuides(false) end
+        return cx, cy
     end
-    if bestDY and bestDistY <= THRESH then
-        snappedY = cy + bestDY
-        if snapEdgeY then ShowHGuide(snapEdgeY) end
-    end
-
-    return snappedX, snappedY
+    if bestDistX > THRESH then bestDX, snapEdgeX = nil, nil end
+    if bestDistY > THRESH then bestDY, snapEdgeY = nil, nil end
+    UpdateGuide(1, snapEdgeX and max(0, min(uiW, floor(snapEdgeX + 0.5))), uiH, targetX, edgeX)
+    UpdateGuide(2, snapEdgeY and max(0, min(uiH, floor(snapEdgeY + 0.5))), uiW, targetY, edgeY)
+    return cx + (bestDX or 0), cy + (bestDY or 0)
 end

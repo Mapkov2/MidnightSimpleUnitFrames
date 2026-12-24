@@ -424,7 +424,7 @@ local function CreateGroupAdapter(paintSelection, showOnly)
             local group = ResolveAuraGroup(key)
             return group ~= nil and group.IsShown and group:IsShown() and group._msufA3ChromeMode ~= false or false
         end,
-        Repaint = function(key, selected, th)
+        Repaint = function(key, selected, role)
             if not paintSelection then return end
             local unit, kind = ParseAuraGroupKey(key)
             if not (unit and kind and EM.groups) then return end
@@ -433,16 +433,16 @@ local function CreateGroupAdapter(paintSelection, showOnly)
             if BOSS_UNITS[unit] and shared and (shared.bossEditTogether ~= false or sharedCustomContainer) then
                 for i = 1, 5 do
                     local g = EM.groups["boss" .. i] and EM.groups["boss" .. i][kind]
-                    if g then paintSelection(g, selected, th) end
+                    if g then paintSelection(g, selected, role) end
                 end
             elseif ARENA_UNITS[unit] and shared and (shared.arenaEditTogether ~= false or sharedCustomContainer) then
                 for i = 1, MAX_ARENA_FRAMES do
                     local g = EM.groups["arena" .. i] and EM.groups["arena" .. i][kind]
-                    if g then paintSelection(g, selected, th) end
+                    if g then paintSelection(g, selected, role) end
                 end
             else
                 local g = EM.groups[unit] and EM.groups[unit][kind]
-                if g then paintSelection(g, selected, th) end
+                if g then paintSelection(g, selected, role) end
             end
         end,
         BeginDrag = BeginGroupMemberDrag,
@@ -590,6 +590,7 @@ BeginAuraGroupDrag = function(self, fromMotion)
         end
         self._dragging = true
         self._msufA3TickerGroupDrag = true
+        movers.SetAuraDragLead(auraKey)
         self._msufEM2EndDrag = EndAuraGroupDrag
         activeTickerAuraGroup = self
         if pressedGroup == self then pressedGroup = nil end
@@ -650,6 +651,7 @@ EndAuraGroupDrag = function(self, button, suppressClick)
 
     if self._msufA3TickerGroupDrag then
         self._msufA3TickerGroupDrag = nil
+        EM2.Movers.SetAuraDragLead(nil)
         self._msufEM2EndDrag = nil
         self._dragging = false
         if activeTickerAuraGroup == self then activeTickerAuraGroup = nil end

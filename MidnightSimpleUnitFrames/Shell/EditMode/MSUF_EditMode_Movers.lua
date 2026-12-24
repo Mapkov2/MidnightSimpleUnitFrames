@@ -347,6 +347,69 @@ Movers.SelectDragged = SelectDraggedMover
 --- move all members together (Ticker.BeginDrag, Ticker.NudgeGroup).
 local group, groupSize, pressLead, joinedOnPress, groupEvents = nil, 0, nil, nil, nil
 local auraAdapter
+local auraDragLead
+
+-- Dashed followers use only Edit Mode chrome. Size changes reflow the strokes,
+-- while translation and drag ticks need no updates.
+local function SizeDashes(frame, width, height)
+    if not frame:IsShown() then
+        frame.w = nil
+        return
+    end
+    if width <= 0 or height <= 0 then return end
+    if frame.w == width and frame.h == height then return end
+    frame.w, frame.h = width, height
+    local lines, used = frame.lines, 0
+    for side = 1, 4 do
+        local horizontal = side <= 2
+        local span = horizontal and width or height
+        local count = min(10, max(2, math.floor(span / 16 + 0.5)))
+        local gap = min(5, span / (count * 3))
+        local length = (span - (count - 1) * gap) / count
+        for i = 0, count - 1 do
+            used = used + 1
+            local line = lines[used]
+            if not line then
+                line = PixelLayoutLeaf(frame:CreateTexture(nil, "OVERLAY"))
+                line:SetColorTexture(0.42, 0.81, 1, 1)
+                lines[used] = line
+            end
+            local offset = i * (length + gap)
+            line:ClearAllPoints()
+            line:SetSize(horizontal and length or 1, horizontal and 1 or length)
+            line:SetPoint("TOPLEFT", frame, "TOPLEFT", horizontal and offset or (side == 3 and 0 or width - 1),
+                horizontal and (side == 1 and 0 or 1 - height) or -offset)
+            line:Show()
+        end
+    end
+    for i = used + 1, #lines do lines[i]:Hide() end
+end
+
+function Movers.ShowFollower(owner, show, level)
+    local frame = owner._msufFollower
+    if not show then
+        if frame and frame:IsShown() then frame:Hide() end
+        return
+    end
+    if not frame then
+        frame = PixelLayoutLeaf(CreateFrame("Frame", nil, owner))
+        frame.lines = {}
+        if level then frame:SetFrameLevel(level) end
+        frame:SetAllPoints(owner)
+        frame:SetScript("OnSizeChanged", SizeDashes)
+        owner._msufFollower = frame
+    elseif frame:IsShown() then
+        return
+    else
+        frame:Show()
+    end
+    if not frame.w then SizeDashes(frame, frame:GetWidth(), frame:GetHeight()) end
+end
+
+local function SelectionRole(key)
+    if key == (auraDragLead or selectionKey) then return "lead" end
+    if group and group[key] then return "follower" end
+end
 
 function Movers.SetAuraGroupAdapter(adapter) auraAdapter = adapter end
 function Movers.GetAuraGroupAdapter() return auraAdapter end
@@ -367,12 +430,23 @@ local function Repaint(key)
     if mover and mover:IsShown() then
         mover:UpdateLabelVisibility()
     elseif auraAdapter and auraAdapter.HasKey(key) then
-        auraAdapter.Repaint(key, group ~= nil and group[key] == true, T())
+        auraAdapter.Repaint(key, group ~= nil and group[key] == true, SelectionRole(key))
     end
+end
+
+-- Dragging an aura already in a group keeps the toolbar selection intact.
+function Movers.SetAuraDragLead(key)
+    local previous = auraDragLead or selectionKey
+    auraDragLead = key
+    local current = key or selectionKey
+    if previous == current then return end
+    if previous then Repaint(previous) end
+    if current then Repaint(current) end
 end
 
 local function DropGroup()
     local members = group
+    auraDragLead = nil
     group, groupSize, joinedOnPress = nil, 0, nil
     EM2.HUDSelection.UpdateGroupList(moverParent, group, groupSize)
     if groupEvents then groupEvents:UnregisterEvent("GLOBAL_MOUSE_DOWN") end
@@ -471,7 +545,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
         local t = T()
         moverVisualState[self] = nil
         self._bg:SetColorTexture(t.bgR+0.05, t.bgG+0.05, t.bgB+0.08, 0.75)
-        MSUF.BorderStyles.PaintLineBorder(self._brd, t.titleR, t.titleG, t.titleB, 0.80)
+        if not SelectionRole(key) then MSUF.BorderStyles.PaintLineBorder(self._brd, t.titleR, t.titleG, t.titleB, 0.80) end
         if self._label:IsShown() then self._label:SetTextColor(1, 1, 1, 1) end
         if EM2.Focus and EM2.Focus.SetHover then
             EM2.Focus.SetHover(key, nil, nil, { source = "mover" })
@@ -506,7 +580,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
             local sample = frame and frame._msufPreviewAnimUnitRestore
             above = showLabel and sample and sample.editLabel ~= nil or false
         end
-        local selected = (key == selectionKey or group ~= nil and group[key] == true) and not self._dragging
+        local selected = self._dragging and "lead" or SelectionRole(key)
         local faint = previewMode and cfg.externalPublicElement and not selected and not self._dragging
         local cached = moverVisualState[self]
         if cached and cached.text == labelText and cached.showLabel == showLabel and cached.visibleBox == visibleBox
@@ -534,13 +608,19 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
             cached.faint = faint
         end
         if cached.visibleBox ~= visibleBox or cached.selected ~= selected then
-            -- Only lift the outline. The mover and its click order stay put,
-            -- and a drag still shows only the moving preview.
-            self._brd:SetFrameLevel(selected and 511 or max(0, self:GetFrameLevel() - 1))
-            if selected then
-                MSUF.BorderStyles.PaintLineBorder(self._brd, th.titleR, th.titleG, th.titleB, 1)
-            else
-                MSUF.BorderStyles.PaintLineBorder(self._brd, th.edgeR, th.edgeG, th.edgeB, visibleBox and 0.60 or 0)
+            -- Raise only the outline. Click order and input stay on the original mover.
+            local follower = selected == "follower"
+            if follower or self._msufFollower then
+                Movers.ShowFollower(self, follower, 511)
+                self._brd:SetShown(not follower)
+            end
+            if not selected or not cached.selected then
+                self._brd:SetFrameLevel(selected and 511 or max(0, self:GetFrameLevel() - 1))
+                if selected then
+                    MSUF.BorderStyles.PaintLineBorder(self._brd, 0.42, 0.81, 1, 1)
+                else
+                    MSUF.BorderStyles.PaintLineBorder(self._brd, th.edgeR, th.edgeG, th.edgeB, visibleBox and 0.60 or 0)
+                end
             end
             cached.selected = selected
         end
@@ -893,7 +973,9 @@ end
 
 function Movers.Hide()
     if group then DropGroup() end
-    onlySelection, selectionKey = nil, nil
+    local previous = selectionKey
+    onlySelection, selectionKey, auraDragLead = nil, nil, nil
+    if previous and auraAdapter and auraAdapter.HasKey(previous) then Repaint(previous) end
     ShadeAround(nil)
     if moverParent then
         U.StopEntryFade(moverParent)

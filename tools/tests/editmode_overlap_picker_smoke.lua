@@ -123,6 +123,62 @@ assert(unitMover._brd:GetFrameLevel() < unitLevel and suiteMover._brd:GetFrameLe
 em.Movers.MarkSelection(nil)
 assert(suiteMover._brd:GetFrameLevel() < suiteLevel and not unitMover._label:IsShown(), "stale selection or duplicate label")
 
+-- X and Y can align to different stationary frames. Neither screen centre
+-- nor a member travelling with the drag is an element target.
+do
+    local snap = em.Snap
+    local all, enabled = em.Movers.All, snap.IsEnabled()
+    local targets = { player = unitMover, [suiteKey] = suiteMover }
+    em.Movers.All = function() return targets end
+    snap.SetEnabled(true)
+    Bounds(suiteMover, 400, 250, 100, 40)
+    local l, _, _, b = snap.GetFrameEdgesUI(unitMover)
+    local _, cx, _, _, _, top = snap.GetFrameEdgesUI(suiteMover)
+    local function Markers()
+        local x, y
+        for _, frame in ipairs(world.widgets.frames) do
+            if frame.frameName == "MSUF_EM2_SnapGuides" then
+                for _, g in ipairs({ frame:GetRegions() }) do
+                    if g.target and g.marker and g.marker:IsShown() then
+                        if g:GetWidth() == 1 then x = g else y = g end
+                    end
+                end
+            end
+        end
+        return x, y
+    end
+    local x, y = snap.Apply(l + 11, top - 8, 10, 9, "drag")
+    local gx, gy = Markers()
+    assert(x == l + 10 and y == top - 9, "alignment changed drag geometry")
+    assert(gx and gx.target == unitMover and gx.edge == 1, "wrong X edge")
+    assert(gy and gy.target == suiteMover and gy.edge == 3, "wrong Y edge")
+    local marker = gx.marker
+    snap.Apply(l + 12, top - 7, 10, 9, "drag")
+    assert(Markers() == gx and gx.marker == marker, "unchanged guide recreated")
+    snap.ClearBlockedGuides(false, true)
+    gx, gy = Markers()
+    assert(gx and not gy, "blocked Y axis kept its marker or removed X")
+    snap.Apply(l + 11, top - 8, 10, 9, "drag", { player = true })
+    gx, gy = Markers()
+    local point, parent, anchor = gy.marker:GetPoint()
+    assert(not gx and gy.target == suiteMover and point == "LEFT" and parent == suiteMover and anchor == "TOPLEFT",
+        "a reused guide kept the moving member or the old axis as its target")
+    snap.Apply(cx + 1, b + 1, 10, 9, "drag")
+    gx, gy = Markers()
+    assert(gx and gx.target == suiteMover and gx.edge == 2 and gy and gy.target == unitMover, "centre / target switch")
+    snap.Apply(ui:GetWidth()/2, ui:GetHeight()/2, 10, 9, "drag")
+    gx, gy = Markers()
+    assert(not gx and not gy, "screen centre retained a target")
+    snap.Apply(l + 11, top - 8, 10, 9, "drag")
+    snap.HideGuides()
+    gx, gy = Markers()
+    assert(not gx and not gy, "target outlived drag")
+    snap.SetEnabled(enabled)
+    snap.HideGuides(true)
+    em.Movers.All = all
+    Bounds(suiteMover, 400, 100, 100, 40)
+end
+
 local function Fire(frame, script, button)
     return assert(frame:GetScript(script), script)(frame, button)
 end
