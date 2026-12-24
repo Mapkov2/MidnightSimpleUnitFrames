@@ -593,13 +593,13 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "d554d4088a161cb0aaf5feb73367d85279413c8ca32bab9990674b5da0c0fec1",
-          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-10: Optional scene.elementMask narrows which elements ApplySceneSpec paints for compact Party/Raid preview tiles in SharedFrameSample, and RefreshScene also calls RoundedFrames.Apply to release leftover masks when rounded/slanted turns off; no element painter changed. 2026-12-20. The unit scene recompiles when its draft changes and passes the temporary texture settings to TextureLayer.PaintSample. The runtime element painters remain shared."
+          "source_sha256": "3d7d5d86e003040cf1fac5755590e5f05be311f6c3bcc8c400320e3d23bc9dbe",
+          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-10: Optional scene.elementMask narrows which elements ApplySceneSpec paints for compact Party/Raid preview tiles in SharedFrameSample, and RefreshScene also calls RoundedFrames.Apply to release leftover masks when rounded/slanted turns off; no element painter changed. 2026-12-20. The unit scene recompiles when its draft changes and passes the temporary texture settings to TextureLayer.PaintSample. The runtime element painters remain shared. 2026-12-24. ClearChoice releases the hidden scene, transient preset inputs and frame references after try-on. The runtime painters are unchanged."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "a0ea5a823ac531ce58fb4a5d1231a31b5275f561881bbd0edac22e1ce2565d87",
-          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset. 2026-12-23. Group fixtures supply status variants and visibility to UFStatusRuntime.PaintIconSample and use the runtime scene for PvP regions. 2026-12-23. Only the comment about refreshing sample identity changed."
+          "source_sha256": "ee8c8667aaceb08ebed00033eba2955553618b60e8c128adc96127b9b5e09728",
+          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset. 2026-12-23. Group fixtures supply status variants and visibility to UFStatusRuntime.PaintIconSample and use the runtime scene for PvP regions. 2026-12-23. Only the comment about refreshing sample identity changed. 2026-12-24. The group sample resolves class colors from the selected preview profile through UF.Config.ResolveClassColor. The normal ClassColor path remains the default."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
@@ -807,8 +807,8 @@
         },
         {
           "file": "Public/MSUF_Menu2_Colors_Text.lua",
-          "source_sha256": "b095834b8492198fd1bd08ece87c4ac2e738e644294a61a63dd15244ee327ff9",
-          "review_note": "2026-12-23. The three timer labels display the active font or bucket colors. The aura runtime receives changes through ApplyAuraColors."
+          "source_sha256": "1bc418924ecf7db622f60aeeb8d7313773844523af180906df24f773da72fc72",
+          "review_note": "2026-12-23. The three timer labels display the active font or bucket colors. The aura runtime receives changes through ApplyAuraColors. 2026-12-24. The darker class colors button calls ApplyMutedClassColors and the existing unit-frame refresh. No separate preview renderer was added."
         },
         {
           "file": "Model/MSUF_Menu2_Model_Colors_Text.lua",
