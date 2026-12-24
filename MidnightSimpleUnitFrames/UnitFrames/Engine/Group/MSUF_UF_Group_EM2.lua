@@ -1654,6 +1654,15 @@ function GroupPopup.SyncOffsetBox(quick, box, key, value)
   box._msufGFOffsetKey = key
 end
 
+local function GroupPixelFrame(mode)
+  if not IsPreviewActive(mode) or UsesRuntimeAnchor(mode) then return nil end
+  local gf = GF()
+  if not (gf and gf._previewActive and gf._previewActive[mode]) then return nil end
+  local frames = gf._previewFrames and gf._previewFrames[mode]
+  local frame = frames and frames[1]
+  if frame and frame.IsShown and frame:IsShown() and frame.GetEffectiveScale then return frame end
+end
+
 --- Repaints the boxes from the shown frame and the shown tier's keys.
 function GroupPopup.Sync(popup)
   local mode = popup._msufGFMode
@@ -1669,8 +1678,18 @@ function GroupPopup.Sync(popup)
   local widthKey, heightKey = SizeKeys(mode, conf)
   GroupPopup.SyncOffsetBox(quick, popup.xBox, xKey, tonumber(conf[xKey]) or defaultX)
   GroupPopup.SyncOffsetBox(quick, popup.yBox, yKey, tonumber(conf[yKey]) or defaultY)
-  quick.SetBoxText(popup.wBox, conf[widthKey] or (isRaid and 80 or 120))
-  quick.SetBoxText(popup.hBox, conf[heightKey] or (isRaid and 32 or 40))
+  local shownWidth = conf[widthKey] or (isRaid and 80 or 120)
+  local shownHeight = conf[heightKey] or (isRaid and 32 or 40)
+  quick.SetBoxText(popup.wBox, shownWidth)
+  quick.SetBoxText(popup.hBox, shownHeight)
+  local member = GroupPixelFrame(mode)
+  local memberWidth, memberHeight
+  if member then memberWidth, memberHeight = member:GetWidth(), member:GetHeight() end
+  if not (memberWidth and memberWidth > 0 and memberHeight and memberHeight > 0) then
+    local width, height = GF().GetScaledFrameMetrics(mode, GetPositionCount(mode), true, conf)
+    memberWidth, memberHeight, member = width or shownWidth, height or shownHeight, UIParent
+  end
+  quick.PaintScreenSize(popup, member, memberWidth, memberHeight)
 end
 
 --- Applies, selects the matching component and opens its Menu2 page and section.
@@ -1836,6 +1855,7 @@ function GroupPopup.BuildControls(popup)
     { label = "Width", key = "wBox", onChanged = function() GroupPopup.ApplySize(popup, "width") end },
     { label = "Height", key = "hBox", onChanged = function() GroupPopup.ApplySize(popup, "height") end },
   }, { height = cardHeight, boxWidth = 64, controlsRightInset = 88, hoverWash = true })
+  Q.AddScreenSizeReadout(popup, sizeCard)
   popup.ratioBtn = Q.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32,
     function(checked) Q.LockSizeRatio(popup, checked) end, { hoverWash = true })
 

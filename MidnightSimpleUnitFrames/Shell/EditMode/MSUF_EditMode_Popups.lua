@@ -610,8 +610,11 @@ function Sync(committedX)
     local x, y, width, height = FramePositionValues(frame)
     Quick.SetBoxText(pf.xBox,x ~= nil and x or San(conf.offsetX,0), committedX)
     Quick.SetBoxText(pf.yBox,y ~= nil and y or San(conf.offsetY,0))
-    Quick.SetBoxText(pf.wBox,conf.width or width or (frame and frame:GetWidth()) or 250)
-    Quick.SetBoxText(pf.hBox,conf.height or height or (frame and frame:GetHeight()) or 40)
+    local shownWidth = conf.width or width or (frame and frame:GetWidth()) or 250
+    local shownHeight = conf.height or height or (frame and frame:GetHeight()) or 40
+    Quick.SetBoxText(pf.wBox, shownWidth)
+    Quick.SetBoxText(pf.hBox, shownHeight)
+    Quick.PaintScreenSize(pf, frame, shownWidth, shownHeight)
     if pf.detachBtn and pf.detachBtn.SetCheckedVisual then
         local canDetach = CanDetachPower(key)
         local detachedOn = canDetach and conf.powerBarDetached == true
@@ -908,6 +911,7 @@ local function Build()
         { label = "Width", key = "wBox", onChanged = function() ApplySize("width") end },
         { label = "Height", key = "hBox", onChanged = function() ApplySize("height") end },
     }, { height = 132, boxWidth = 64, controlsRightInset = 88 })
+    Quick.AddScreenSizeReadout(pf, sizeCard)
     pf.ratioBtn = Quick.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32, ToggleSizeRatio, toggleOpts)
 
     WirePopupFocus(Quick.ButtonAt(pf, "Power", 20, -204, 124, 34, function() OpenMenu2Page(nil, "powerbar") end), "powerbar")

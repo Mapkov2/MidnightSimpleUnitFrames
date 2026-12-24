@@ -251,6 +251,31 @@ end
 
 function Quick.Tr(text) return Tr(text) end
 function Quick.FS(parent, role, color) return FS(parent, role, color) end
+function Quick.AddScreenSizeReadout(owner, parent)
+    local text = FS(parent, "caption", C.title)
+    text:SetPoint("LEFT", parent._titleFS, "RIGHT", 8, 0)
+    text:SetPoint("RIGHT", parent, "RIGHT", -12, 0)
+    text:SetJustifyH("RIGHT")
+    text:SetWordWrap(false)
+    owner.screenSizeText = text
+    return text
+end
+
+function Quick.PaintScreenSize(owner, frame, width, height)
+    local text = owner and owner.screenSizeText
+    if not text then return end
+    local getPixelSize = MSUF.Optional("MSUF_GetPhysicalPixelSize")
+    local step = frame and getPixelSize and getPixelSize(frame, 1)
+    local value = step and step > 0 and width and height
+        and Tr("Screen size: %d × %d px"):format(floor(width / step + 0.5), floor(height / step + 0.5)) or ""
+    if text:GetText() ~= value then text:SetText(value) end
+    if value ~= "" then
+        if not text:IsShown() then text:Show() end
+    elseif text:IsShown() then
+        text:Hide()
+    end
+end
+
 function Quick.GetStep() return GetStep() end
 
 function Quick.San(value, fallback)

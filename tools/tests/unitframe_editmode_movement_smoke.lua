@@ -195,6 +195,16 @@ local function Check(ok,message)
     checks=checks+1
     if not ok then failures[#failures+1]=message end
 end
+-- Measure the target, independent of popup zoom and the readout's pixel helper.
+local function CheckScreenSize(popup, region, label)
+    local scale = region:GetEffectiveScale() * physicalHeight / 768
+    local width = math.floor(region:GetWidth() * scale + 0.5)
+    local height = math.floor(region:GetHeight() * scale + 0.5)
+    local text = popup.screenSizeText
+    local expected = ("%d × %d px"):format(width, height)
+    Check(text and text:IsShown() and text:GetText():find(expected, 1, true),
+        label .. ": expected " .. expected .. ", got " .. tostring(text and text:GetText()))
+end
 local function Near(a,b) return math.abs(a-b)<=1.2 end
 local function Physical(region)
     local x,y=region:GetCenter()
@@ -977,6 +987,7 @@ do
             FlushSlider()
             world.widgets:RunTimers()
             local f10 = GF._previewFrames.raid[1]
+            CheckScreenSize(popup, f10, "10-player raid member")
             local s10 = f10:GetEffectiveScale() / world.widgets.UIParent:GetEffectiveScale()
             Check(math.abs(f10:GetWidth() * s10 - 100) < 0.5 and math.abs(f10:GetHeight() * s10 - 40) < 0.5,
                 "auto-scaled 10-player raid sample had the wrong effective size")
@@ -993,6 +1004,7 @@ do
                 local first = frames[1]
                 local scale = first:GetEffectiveScale() / ui:GetEffectiveScale()
                 local label = ("raid sample %dx%d: "):format(w, h)
+                CheckScreenSize(popup, first, "raid member " .. w .. "x" .. h)
                 local _, _, _, _, y = frames[2]:GetPoint()
                 Check(first:GetWidth() * scale == w and first:GetHeight() * scale == h, label .. "wrong effective size")
                 Check(first.MSUFSpec.width == w and first.MSUFSpec.height == h, label .. "button spec differs from its grid")
@@ -1486,6 +1498,7 @@ do
     Check(tonumber(p.xBox:GetText()) == -140, "typed X did not settle")
     Commit(p.wBox, 210)
     Commit(p.hBox, 34)
+    CheckScreenSize(p, unit, "committed player size")
     Check(tonumber(p.xBox:GetText()) == -140 and settings.width == 210 and settings.height == 34,
         "resizing lost the center X just entered in this popup")
     EM2.UnitPopup.Close()
@@ -1508,6 +1521,7 @@ do
     physicalHeight = 900
     SetScale(0.3, 0.8)
     p = ResetUnit(0.8, "RIGHT", -53, -103)
+    CheckScreenSize(p, unit, "scaled player")
     local scalePixel = 768 / physicalHeight / 0.3
     local x, y = CenterUI(unit)
     Click(p.xBox, 1)
@@ -1533,6 +1547,26 @@ do
     physicalHeight = 1080
     SetScale(1, 1)
     p = ResetUnit(1, "CENTER", -326, -180)
+    CheckScreenSize(p, unit, "1080p player")
+    local popupScale = p:GetScale()
+    p:SetScale(0.75)
+    EM2.UnitPopup.Sync()
+    CheckScreenSize(p, unit, "smaller popup")
+    p:SetScale(popupScale)
+    local readout = p.screenSizeText
+    if readout then
+        local paint, writes = readout.SetText, 0
+        readout.SetText = function(self, value)
+            writes = writes + 1
+            paint(self, value)
+        end
+        EM2.UnitPopup.Sync()
+        readout.SetText = paint
+        Check(writes == 0, "sync repainted an unchanged screen size")
+    end
+    Click(p.wBox, 1)
+    CheckScreenSize(p, unit, "width step")
+    Click(p.wBox, -1)
     CheckSizeSteps("player width", p.wBox, unit)
     CheckSizeSteps("player height", p.hBox, unit)
     -- A move between two size steps is no rounding error: the next size step does not take it back.
@@ -1563,9 +1597,11 @@ do
     local bar = assert(cast.Frames and cast.Frames.Get("targetPreview") or env.MSUF_TargetCastbarPreview)
     NativeGeometry(bar)
     EM2.CastPopup.Sync()
+    CheckScreenSize(Popup("MSUF_EM2_CastPopup"), bar, "target castbar preview")
     CrossZero("target castbar preview", Popup("MSUF_EM2_CastPopup"), bar)
     SetScale(0.64, 1)
     CheckSizeSteps("target castbar height", Popup("MSUF_EM2_CastPopup").hBox, bar)
+    CheckScreenSize(Popup("MSUF_EM2_CastPopup"), bar, "rescaled castbar preview")
     SetScale(768 / physicalHeight, 1)
     EM2.CastPopup.Close()
 

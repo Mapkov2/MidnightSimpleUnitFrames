@@ -136,7 +136,7 @@ local function CastbarFrame(unit)
     end
 end
 
-local function EffectiveSize(g, unit)
+local function EffectiveSize(g, unit, frame)
     local fn = CastbarProviders.desiredSize
     if fn == nil then
         fn = MSUF.Require("MSUF_GetCastbarDesiredSize", CALLER)
@@ -145,7 +145,7 @@ local function EffectiveSize(g, unit)
     if MSUF.Client.IsRetail and (unit == "player" or unit == "target" or unit == "focus") then
         fn = MSUF.Castbars.Anchors.GetSingleCastbarLayoutSize
     end
-    local w, h = fn(unit, g, CastbarFrame(unit), ManualWidth(g, unit), ManualHeight(g, unit))
+    local w, h = fn(unit, g, frame or CastbarFrame(unit), ManualWidth(g, unit), ManualHeight(g, unit))
     if w and h then return floor(w + 0.5), floor(h + 0.5) end
     return floor(ManualWidth(g, unit) + 0.5), floor(ManualHeight(g, unit) + 0.5)
 end
@@ -342,8 +342,9 @@ function Sync(committedX)
     local g, unit = General(), pf.unit
     local xKey, yKey = OffsetKeys(unit)
     local dx, dy = DefaultOffsets(unit)
-    local w, h = EffectiveSize(g, unit)
-    local x, y = FramePositionValues(CastbarFrame(unit))
+    local frame = CastbarFrame(unit)
+    local w, h = EffectiveSize(g, unit, frame)
+    local x, y = FramePositionValues(frame)
 
     if pf._titleFS then pf._titleFS:SetText(string.format(Quick.Tr("%s Castbar"), Quick.Tr(UnitLabel(unit)))) end
     Quick.SetButtonText(pf.unitCastbarBtn, Quick.Tr("Open %s settings"):format(Quick.Tr(UnitLabel(unit))))
@@ -351,6 +352,7 @@ function Sync(committedX)
     Quick.SetBoxText(pf.yBox, y ~= nil and y or Quick.San(yKey and g[yKey], dy))
     Quick.SetBoxText(pf.wBox, w)
     Quick.SetBoxText(pf.hBox, h)
+    Quick.PaintScreenSize(pf, frame, w, h)
     if pf.detachBtn and pf.detachBtn.SetCheckedVisual then
         local dKey = DetachedKey(unit)
         local utility = unit == "player" and g.castbarPlayerAnchorToUtility == true
@@ -394,6 +396,7 @@ local function Build()
         { label = "Width", key = "wBox", onChanged = function() ApplySize("width") end },
         { label = "Height", key = "hBox", onChanged = function() ApplySize("height") end },
     }, { height = 132, boxWidth = 64, controlsRightInset = 88, hoverWash = true, hoverKey = opts.hoverKey })
+    Quick.AddScreenSizeReadout(pf, sizeCard)
     pf.ratioBtn = Quick.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32, ToggleSizeRatio, ButtonOpts())
     pf.detachBtn = Quick.ToggleAt(pf, "Detach castbar from unit frame", 160, -204, 240, 30, ApplyDetach,
         ButtonOpts(function() if pf and pf:IsShown() then Sync() end end))
