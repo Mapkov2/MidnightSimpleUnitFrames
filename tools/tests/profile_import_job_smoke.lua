@@ -11,6 +11,41 @@ end
 local function Fixture(id)
     return C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. id .. ".txt")
 end
+-- An import into a new profile replaces even settings that a partial string
+-- never mentions. Apply the final profile's aura style, not the old profile's.
+if flavor == "Mainline" or flavor == "Forever" then
+    local provider, resets = "GAME", 0
+    local w = C.NewWorld(root, flavor, "Tester-Realm", function(world)
+        world.env.AuraContainerInbound = {
+            SetTooltipBackdrop = function() provider = "MSUF" end,
+            ResetTooltipStyle = function() provider, resets = "GAME", resets + 1 end,
+        }
+    end)
+    local function Drain()
+        for _ = 1, 6 do
+            local frame = w.core.Scheduler.frame
+            local tick = frame:GetScript("OnUpdate")
+            if tick then tick(frame, .02) end
+            w.widgets:RunTimers(1000)
+        end
+    end
+    C.Login(w, {})
+    Drain()
+    w.env.MSUF_DB.general.unitTooltipProvider = "MSUF"
+    w.core.MSUF_Auras3.RefreshAll()
+    Drain()
+    assert(provider == "MSUF")
+    local initial = resets
+    local text = Fixture("base_msuf4_castbar")
+    assert(w.core.PublicGlobals.MSUF_ImportFromString(text))
+    Drain()
+    assert(provider == "MSUF" and resets == initial, "an in-place castbar import changed the tooltip")
+    assert(w.core.PublicGlobals.MSUF_ImportIntoNewProfile("Castbar", text))
+    Drain()
+    assert(w.env.MSUF_DB.general.unitTooltipProvider == "GAME" and provider == "GAME" and resets == initial + 1,
+        "new profile retained the previous aura tooltip after a partial import")
+    assert(#C.Errors(w) == 0)
+end
 -- How many chat lines after the first `from` ones give the reason.
 local function Said(world, from, reason)
     local count = 0

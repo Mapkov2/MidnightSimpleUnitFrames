@@ -169,8 +169,7 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     end
     pendingEffects = importDepth > 0 or MSUF.ProfileRuntime.PendingSelection() ~= nil
     if not pendingEffects then MSUF.Lifecycle.ApplyProfileSystems() end
-    -- Importing into a new profile first switches to its factory defaults.
-    -- Merge that intermediate aura pass with the final profile on the next frame.
+    -- Imports schedule their own aura work once the final settings are committed.
     local auras = MSUF.MSUF_Auras3
     if reason == "PROFILE_SWITCH" and auras and auras.QueueProfileRefresh then auras.QueueProfileRefresh() end
     if not pendingEffects then MSUF_ProfileIO_RebaseHistory() end

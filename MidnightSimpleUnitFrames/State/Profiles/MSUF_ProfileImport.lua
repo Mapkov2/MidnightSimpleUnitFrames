@@ -97,9 +97,11 @@ local function MSUF_ProfileIO_AuraImportScopes(payload)
 end
 --- After a profile import we must explicitly refresh Auras/Auras3 so the live UI matches without /reload.
 --- Keep this scoped (Auras only) to avoid unintended regressions in other modules.
-local function MSUF_ProfileIO_PostImportApply_Auras(kind, payload)
-    if not payload then  return end
-    local scopes, full = MSUF_ProfileIO_AuraImportScopes(payload)
+local function MSUF_ProfileIO_PostImportApply_Auras(payload, newProfile)
+    -- A new target also replaces settings outside a partial import. Refresh
+    -- once after the checkpoint accepts it, using the final active profile.
+    local scopes, full = nil, newProfile
+    if not full then scopes, full = MSUF_ProfileIO_AuraImportScopes(payload) end
     if not full and not scopes then  return end
     local a3 = MSUF and MSUF.MSUF_Auras3
     if not full and scopes then
@@ -728,7 +730,7 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     if ProfileSync then ProfileSync.Rebase() end
     if not plan.isSnapshot then
         MSUF.ProfileIOCompleteFirstLoadImport()
-        MSUF_ProfileIO_PostImportApply_Auras("all", payload)
+        MSUF_ProfileIO_PostImportApply_Auras(payload, plan.newProfile)
         MSUF_ProfileIO_PostImportApply_GroupFrames("all", payload)
         MSUF_ProfileIO_PostImportApply_UnitAlphas("all", payload)
         if not plan.skipNativeLayout then ApplyImportedBlizzardLayout(payload, true) end
@@ -737,7 +739,7 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
         ImportTx.ReportKeptVariants(plan)
         return true
     end
-    MSUF_ProfileIO_PostImportApply_Auras(plan.snapshotKind, payload)
+    MSUF_ProfileIO_PostImportApply_Auras(payload, plan.newProfile)
     MSUF_ProfileIO_PostImportApply_GroupFrames(plan.snapshotKind, payload)
     MSUF_ProfileIO_PostImportApply_UnitAlphas(kind, payload)
     if not plan.skipNativeLayout then ApplyImportedBlizzardLayout(payload, not plan.preserveIdentity) end
@@ -874,6 +876,7 @@ local function ApplyNewImport(name, plan)
     if not ok or MSUF_ActiveProfile ~= name then
         ok, why, stage = false, why or "could not switch profile", "switch"
     else
+        plan.newProfile = true
         ok, why = ImportTx.Finish(plan)
     end
     if not ok then
@@ -999,7 +1002,7 @@ local function MSUF_ProfileIO_OverwriteProfile(profileKey, plan)
         if ProfileSync then ProfileSync.Rebase() end
         MSUF.ProfileIOCompleteFirstLoadImport()
         MSUF_ProfileIO_EnsureUnitframeAlphaDB()
-        MSUF_ProfileIO_PostImportApply_Auras("all", target)
+        MSUF_ProfileIO_PostImportApply_Auras(target)
         MSUF_ProfileIO_PostImportApply_GroupFrames("all", target)
         MSUF_ProfileIO_PostImportApply_UnitAlphas("all", target)
         ApplyImportedBlizzardLayout(plan.payload, true)
