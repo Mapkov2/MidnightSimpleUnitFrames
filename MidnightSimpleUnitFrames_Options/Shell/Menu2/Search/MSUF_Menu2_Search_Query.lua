@@ -177,6 +177,17 @@ local function AppendSearchKeywords(pageKey, list)
 end
 
 local function AddPageLocalizedSearchKeywords(parts, pageKey)
+    -- The transfer picker and its switches are built lazily inside the Profiles card.
+    if pageKey == "profiles" then
+        AddSearchText(parts, "Macros only")
+        AddSearchText(parts, "Include general macros")
+        AddSearchText(parts, "Include character macros")
+        local profiles = MSUF.SuiteLink.Profiles()
+        if profiles and profiles.CaptureBindings and profiles.Available() then
+            AddSearchText(parts, "Key bindings only")
+            AddSearchText(parts, "Include action bar key bindings")
+        end
+    end
     local list = SEARCH_PAGE_LOCALIZED_KEYWORDS[pageKey]
     if type(list) ~= "table" then return end
     for i = 1, #list do AddSearchText(parts, list[i]) end

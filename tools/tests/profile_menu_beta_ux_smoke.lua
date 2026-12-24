@@ -8,12 +8,32 @@ local withSuite = flavor == "Mainline" or flavor == "Forever"
 local originalProfiles, originalModules = core.SuiteLink.Profiles, core.SuiteLink.ProfileModules
 local suite = {
     Available = function() return true end,
+    CaptureBindings = function() return { Q = "ACTIONBUTTON1" } end,
+    OfferBindings = function() return true end,
     Export = function() return "MSUFS2:frames\nmodules" end,
     ExportModule = function(id) return "MSUFM2:" .. id end,
 }
 if withSuite then
     core.SuiteLink.Profiles = function() return suite end
     core.SuiteLink.ProfileModules = function() return { { id = "nameplates", title = "Nameplates" } } end
+end
+-- Profile transfers live in a folded card. A search from Home must find them before that card exists.
+do
+    local api = M.Search._CoreAPI
+    api.GetSearchRecords()
+    for _ = 1, 1000 do
+        if #mw.world.widgets.timers == 0 then break end
+        mw:RunTimers(1000)
+    end
+    local function FindProfile(label)
+        for rank, record in ipairs(api.SearchPages(label)) do
+            if rank > 6 then break end
+            if record.key == "profiles" then return true end
+        end
+        return false
+    end
+    assert(FindProfile("Macros only"), "macro export missing from cold search")
+    assert(FindProfile("Key bindings only") == withSuite, "key export search ignored Suite availability")
 end
 assert(mw:Select("profiles") ~= false)
 
@@ -81,6 +101,15 @@ core.PublicGlobals.MSUF_ExportSelectionToString = export
 local box = Control("import.export.buffer")
 local picker = Control("export.kind")
 local full = withSuite and "suite_all" or "all"
+assert(picker:TextFor("macros") == "Macros only")
+assert(M.Search.RouteForTarget("profiles", "export macros").state.profileExportKind == "macros")
+local keyRoute = M.Search.RouteForTarget("profiles", "export keybinds")
+if withSuite then
+    assert(picker:TextFor("bindings") == "Key bindings only" and keyRoute.state.profileExportKind == "bindings")
+else
+    assert(not keyRoute or not keyRoute.state.profileExportKind)
+    for _, row in ipairs(picker.values) do assert(row.value ~= "bindings") end
+end
 assert(picker:GetValue() == full, flavor .. ": default export omits the active Suite or requires an absent one")
 assert(M.Search.RouteForTarget("profiles", "full profile").state.profileExportKind == "suite_all",
     "full-profile search forces the Core-only choice")

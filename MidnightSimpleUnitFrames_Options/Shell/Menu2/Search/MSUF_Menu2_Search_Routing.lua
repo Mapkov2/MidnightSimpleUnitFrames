@@ -472,6 +472,8 @@ COMBO_POINTS=combo points|combo point
 ]]
 
 local PROFILE_EXPORT_TERMS = SearchTermRows [[
+macros=macros only|export macros|macro export|nur makros|makros exportieren
+bindings=key bindings only|export key bindings|export keybinds|keybind export|nur tastenbelegungen|tastenbelegungen exportieren
 unitframe=export unitframe|export unitframes|unitframe export|unitframes export
 castbar=export castbar|export castbars|castbar export|castbars export
 colors=export colors|export colours|colors export|colours export
@@ -548,15 +550,22 @@ gameplay_crosshair=combat crosshair|crosshair|targeting|mouse
 local function SearchRouteGlobalPage(route, pageKey, normalized, query)
     if pageKey == "profiles" then
         -- A result's help text may describe a different export than the one the player asked for.
-        local exportKind = SearchFirstMatch(NormalizeSearchText(query or ""), PROFILE_EXPORT_TERMS)
-        if exportKind == "suite_module:nameplates" then
+        local requested = NormalizeSearchText(query or "")
+        local exportKind = SearchFirstMatch(requested, PROFILE_EXPORT_TERMS)
+        if requested == NormalizeSearchText(M.Tr("Macros only")) then exportKind = "macros"
+        elseif requested == NormalizeSearchText(M.Tr("Key bindings only")) then exportKind = "bindings" end
+        if exportKind == "suite_module:nameplates" or exportKind == "bindings" then
             local profiles = MSUF.SuiteLink.Profiles()
-            if not (profiles and profiles.Available and profiles.Available() and MSUF.SuiteLink.ModuleTitle("nameplates")) then
+            if not (profiles and profiles.Available and profiles.Available())
+                or (exportKind == "bindings" and not profiles.CaptureBindings)
+                or (exportKind == "suite_module:nameplates" and not MSUF.SuiteLink.ModuleTitle("nameplates")) then
                 exportKind = nil
             end
         end
-        if exportKind then
-            SearchRouteSetState(route, "profileExportKind", exportKind)
+        if exportKind then SearchRouteSetState(route, "profileExportKind", exportKind) end
+        if exportKind or requested == NormalizeSearchText(M.Tr("Include general macros"))
+            or requested == NormalizeSearchText(M.Tr("Include character macros"))
+            or requested == NormalizeSearchText(M.Tr("Include action bar key bindings")) then
             SearchRouteOpenAccordion(route, pageKey, "profiles_io")
         end
         local importCreateNew = SearchFirstMatch(normalized, PROFILE_IMPORT_TERMS)

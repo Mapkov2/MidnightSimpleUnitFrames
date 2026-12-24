@@ -310,7 +310,16 @@ local function MSUF_ExportSelectionToString(kind, selectedUnits)
     if not snap then return nil end
     local exportSnap, wagoExport = MSUF_ProfileIO_MakeWagoSnapshot(snap)
     if wagoExport then
-        return MSUF.PublicGlobals.MSUF_EncodeCompactTableMSUF3(exportSnap)
+        -- Menu exports only. Keep the optional attachment outside both saved profile payloads.
+        local transfer = MSUF.ProfileMacroTransfer
+        if transfer and transfer.outgoing then
+            exportSnap.macros, transfer.outgoing = transfer.outgoing, nil
+        end
+        local text = MSUF.PublicGlobals.MSUF_EncodeCompactTableMSUF3(exportSnap)
+        if exportSnap.macros and #text > 6 + 4 * math.ceil(MSUF.ProfileIOImportLimits.compressedBytes / 3) then
+            return nil, "Profile with macros is too large."
+        end
+        return text
     end
     return _G.MSUF_EncodeCompactTable(snap)
 end

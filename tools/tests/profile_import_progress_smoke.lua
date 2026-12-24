@@ -827,6 +827,181 @@ if flavor == "Forever" then
     assert(not retailSource:GetChecked(), "legacy source followed an unrelated new paste")
 end
 
+local function CheckTransfers()
+    M.RequestRefresh(assert(contexts[box]), "profile-transfer-test")
+    Drain()
+    local general = Control("import.export.general.macros")
+    for _, suffix in ipairs({ "general.macros", "character.macros", "bindings" }) do
+        local widget = Control("import.export." .. suffix)
+        local _, target = M.RuntimeControlCatalog.ResolveExactTarget("profiles", {
+            controlId = widget._msuf2RuntimeControlRecord.controlId,
+        })
+        assert(target == widget and widget:IsVisible(), "profile transfer search target missing: " .. suffix)
+    end
+    local character = Control("import.export.character.macros")
+    local bindings = Control("import.export.bindings")
+    local export, create = Control("export.generate"), Control("import.create.new.mode")
+    local active, reads, writes, offers = env.MSUF_ActiveProfile, 0, 0, 0
+    local max, rows = 3, {
+        [1] = { "General", 134400, "#showtooltip\n/say hello" }, [2] = { "Keep", 17, "/say old" },
+        [4] = { "Char", 23, "/say character" },
+    }
+    env.MAX_ACCOUNT_MACROS, env.MAX_CHARACTER_MACROS = max, 1
+    env.Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = max, MAX_CHARACTER_MACROS = 1 } }
+    env.C_Macro = { GetSelectedMacroIcon = function(i) return rows[i][2] end }
+    local a, c = 2, 1
+    env.GetNumMacros = function() reads = reads + 1 return a, c end
+    env.GetMacroInfo = function(i) return rows[i][1], 999, rows[i][3] end
+    env.CreateMacro = function(name, icon, body, perCharacter)
+        assert(not core.Util.InCombat() and (perCharacter and c < 1 or not perCharacter and a < max))
+        if perCharacter then c = c + 1 else a = a + 1 end
+        local i = perCharacter and max + c or a
+        rows[i], writes = { name, icon, body }, writes + 1
+        return i
+    end
+    local emulator = dofile(root .. "/tools/tests/encoding_util_emulator.lua")
+    env.C_EncodingUtil = emulator.New()
+    env.Enum.CompressionMethod, env.Enum.CompressionLevel = emulator.CompressionMethod, emulator.CompressionLevel
+    local Decode = core.PublicGlobals.MSUF_TryDecodeCompactString
+    local Encode = core.PublicGlobals.MSUF_EncodeCompactTableMSUF3
+    local consent, reload
+    M.ShowPrompt = function(key, spec)
+        if key == "MSUF2_IMPORT_MACROS" then consent = spec
+        else assert(key == "MSUF2_IMPORT_RELOAD_PROMPT", key) reload = true end
+    end
+    local function Export(kind)
+        M.profileExportKind = kind
+        assert(export:Click(), kind)
+        return assert(Decode(box:GetText():match("(MSUF[34]:[^\n]+)")), kind)
+    end
+    assert(not general:GetChecked() and not character:GetChecked())
+    assert(not Export("all").macros and reads == 0, "default export read macros")
+    general:Click()
+    assert(not Export("unitframe").macros and reads == 0, "partial export read macros")
+    local full = Export("all")
+    assert(full.macros.general[1].icon == 134400 and not full.macros.character and not full.payload.macros)
+    assert(not core.ProfileMacroTransfer and not Decode(env.MSUF_ExportSelectionToString("all")).macros,
+        "an unrelated export inherited the opt-in")
+    character:Click()
+    local both = Export("macros")
+    assert(both.macros.character[1].name == "Char" and not both.payload and not both.keys)
+    assert(not create:IsEnabled() and not Control("import.review"):IsEnabled())
+    M.profileImportCreateNew = true
+    assert(import:Click() and consent and writes == 0 and not reload, "standalone import did not wait for consent")
+    consent = nil
+    a, c, rows = 1, 0, { { "keep", 7, "/say local" } }
+    assert(import:Click() and consent)
+    core.Util.InCombat("PLAYER_REGEN_DISABLED")
+    assert(not consent.canAnswer("onAccept") and writes == 0)
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    consent.onAccept()
+    assert(writes == 2 and rows[1][3] == "/say local" and rows[2][2] == 134400
+        and rows[2][3] == "#showtooltip\n/say hello" and rows[4][1] == "Char")
+    assert(import:Click())
+    consent.onAccept()
+    assert(writes == 2 and env.MSUF_ActiveProfile == active and not reload, "duplicate, full tab or profile mutation")
+    consent = nil
+    both.macros.character[1].body = string.rep("a", 256)
+    Text(box, "MSUFX1:" .. Encode(both))
+    assert(not import:Click() and not consent and writes == 2, "malformed macro accepted")
+    -- Re-encode malformed records through the same byte-string codec as a real paste.
+    local function PasteMacros(list, wanted)
+        consent = nil
+        Text(box, "MSUFX1:" .. Encode({ kind = "macros", macros = { general = list } }))
+        local ok = import:Click()
+        assert((ok == true) == wanted and (consent ~= nil) == wanted and writes == 2, "macro validation mismatch")
+    end
+    local function Row(name, body, icon)
+        return { name = name, body = body, icon = icon or 134400 }
+    end
+    local valid = Row(string.rep("\195\164", 16), string.rep("\240\159\140\159", 255))
+    PasteMacros({ valid }, true)
+    env.MSUF_ActiveProfile = "Other"
+    consent.onAccept()
+    env.MSUF_ActiveProfile = active
+    assert(writes == 2, "an old macro confirmation wrote to a different profile")
+    PasteMacros({ valid }, true)
+    core.Util.InCombat("PLAYER_REGEN_DISABLED")
+    consent.onAccept()
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    assert(writes == 2, "combat started after prompt validation")
+    PasteMacros({ [2] = valid }, false)
+    PasteMacros({ valid, valid, valid, valid }, false)
+    PasteMacros({ valid, Row(string.rep("x", 17), "") }, false)
+    PasteMacros({ Row("macro", "x\0y") }, false)
+    PasteMacros({ Row("macro", "", 0) }, false)
+    PasteMacros({ Row("macro", "", 1.5) }, false)
+    for _, malformed in ipairs({ "\128", "\192\128", "\224\128\128", "\237\160\128", "\240\159", "\244\144\128\128", "\255" }) do
+        PasteMacros({ Row("macro", "/say " .. malformed) }, false)
+        PasteMacros({ Row(malformed, "") }, false)
+    end
+    a, c = 0, 0
+    M.profileExportKind = "macros"
+    assert(not export:Click(), "empty tabs produced a standalone string that cannot be imported")
+    assert(not Export("all").macros, "full profile should omit an empty attachment")
+    a, c = 2, 1
+    -- Filter each tab independently on input, including a malformed tab we did not request.
+    character:Click()
+    Text(box, "MSUFX1:" .. Encode(both))
+    assert(import:Click() and consent and consent.text:find("2") and consent.text:find("0"))
+    consent = nil
+    character:Click()
+    M.profileImportCreateNew = false
+    character:Click()
+    general:Click()
+    local standalone = Export("macros")
+    assert(standalone.macros.general and standalone.macros.character, "standalone default must include both tabs")
+    local packet = Export("all")
+    assert(not packet.macros and create:IsEnabled())
+    packet.macros = full.macros
+    Text(box, Encode(packet))
+    assert(import:Click())
+    Drain()
+    assert(not consent and reload and writes == 2 and not M.EnsureDB().macros, "unchecked import applied or stored macros")
+    reload = nil
+    general:Click()
+    assert(import:Click() and not general:IsEnabled())
+    Drain()
+    assert(consent and not reload and general:IsEnabled(), "full profile did not offer macros before reload")
+    consent.onCancel()
+    assert(reload and writes == 2, "declining macros skipped the reload question")
+    consent, reload = nil, nil
+    local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local previous = env.issecretvalue
+    env.issecretvalue = secrets.IsSecret
+    local watch = secrets.Watch(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Profiles_Transfer.lua", { strict = true })
+    local name = rows[1][1]
+    rows[1][1] = secrets.New("string")
+    assert(not export:Click())
+    rows[1][1] = name
+    local violations = watch()
+    env.issecretvalue = previous
+    assert(#violations == 0, table.concat(violations, "\n"))
+    general:Click()
+    local suite = {
+        Available = function() return true end,
+        CaptureBindings = function() return { Q = "ACTIONBUTTON1" } end,
+        OfferBindings = function(keys) assert(keys.Q == "ACTIONBUTTON1") offers = offers + 1 return true end,
+        Export = function(options)
+            assert(options.includeBindings == false)
+            return "MSUFS2:" .. env.MSUF_ExportSelectionToString("all") .. "\nMSUFM1:modules"
+        end,
+    }
+    core.SuiteLink.Profiles = function() return suite end
+    M.RequestRefresh(assert(contexts[box]), "profile-transfer-test")
+    Drain()
+    assert(bindings:IsEnabled() and bindings:GetChecked())
+    bindings:Click()
+    local keys = Export("bindings")
+    assert(keys.keys.Q and not keys.macros and not keys.payload and import:Click() and offers == 1)
+    assert(not consent and not reload and env.MSUF_ActiveProfile == active)
+    character:Click()
+    local bundle = Export("suite_all")
+    assert(bundle.macros.character and not bundle.macros.general and not core.ProfileMacroTransfer)
+    core.SuiteLink.Profiles = oldSuite
+end
+CheckTransfers()
+
 local script = assert(arg[0], "script path required")
 local raise = "profile_import_progress_smoke.lua:" .. Kit.LineOf(script, "-- raise: " .. "import") .. ": injected profile step error"
 Kit.Child(script, { root, flavor, baseline or "", "import-raise" }, raise)

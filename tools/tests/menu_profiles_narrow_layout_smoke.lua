@@ -173,7 +173,7 @@ local function Switch(entry, label)
     Walk(entry.wrapper)
     return assert(found, flavor .. ": no switch " .. label)
 end
-local SHARED_SWITCHES = { "Include Blizzard Edit Mode layout", "Target" }
+local SHARED_SWITCHES = { "Include Blizzard Edit Mode layout", "Include general macros", "Include character macros", "Target" }
 
 CheckWidth(1700, "regular window")
 local regular = M.cache.profiles

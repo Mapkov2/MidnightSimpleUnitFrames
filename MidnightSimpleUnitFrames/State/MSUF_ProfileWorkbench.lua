@@ -471,12 +471,12 @@ local function ReviewImportedSnapshot(snapshot)
     if review then review.importOptions = { MSUF.ProfileImportReview.ImportOptions() } end
     return review, why
 end
-function W.ReviewImport(text, legacyRetail)
+function W.ReviewImport(text, legacyRetail, includeBindings)
     local before, why = W.Snapshot()
     if not before then return nil, why end
     for id, provider in pairs(providers) do
         if provider.AcceptsImport and provider.AcceptsImport(text) then
-            local incoming, reason = Invoke(id, "PrepareImport", text)
+            local incoming, reason = Invoke(id, "PrepareImport", text, includeBindings)
             if not incoming then return nil, reason end
             local candidate = before.core
             if incoming.coreText then

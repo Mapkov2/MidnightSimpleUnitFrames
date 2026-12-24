@@ -128,6 +128,11 @@ local function ProfileExportValues(suiteReady, skinReady)
     else
         values[#values + 1] = { value = "all", text = "Full profile" }
     end
+    values[#values + 1] = { value = "macros", text = "Macros only" }
+    local profiles = SuiteProfiles()
+    if suiteReady and profiles.CaptureBindings then
+        values[#values + 1] = { value = "bindings", text = "Key bindings only" }
+    end
     for _, item in ipairs(CORE_EXPORT_TYPES) do
         values[#values + 1] = item
     end
@@ -136,7 +141,8 @@ end
 -- The saved kind, or the first one offered while its Suite part is off.
 local function ExportKind(suiteReady, skinReady)
     local saved = M.profileExportKind
-    if saved == "all" then return saved end
+    if saved == "all" or saved == "macros" then return saved end
+    if saved == "bindings" and suiteReady and SuiteProfiles().CaptureBindings then return saved end
     for _, item in ipairs(CORE_EXPORT_TYPES) do
         if saved == item.value then return saved end
     end
@@ -147,11 +153,13 @@ local function ExportKind(suiteReady, skinReady)
     elseif id and MSUF.SuiteLink.ModuleTitle(id) then return saved end
     return "suite_all"
 end
+local Transfer = M.ProfileTransfer
 local function SuiteExport(kind)
     local profiles = SuiteProfiles()
     if not profiles then return nil, "MSUF Suite is not available" end
-    if kind == "suite_all" then return profiles.Export() end
-    return profiles.ExportModule(kind:sub(14))
+    local options = { includeBindings = M.profileIncludeBindings ~= false }
+    if kind == "suite_all" then return profiles.Export(options) end
+    return profiles.ExportModule(kind:sub(14), options)
 end
 local function SuiteImportKind(text)
     if type(text) ~= "string" then return nil end
@@ -162,7 +170,13 @@ end
 local function UpdateLegacyRetailSource(state, text)
     local toggle = state.legacyRetail
     if not toggle then return end
-    local enabled = not SuiteImportKind(text or state.blob:GetText())
+    text = text or state.blob:GetText()
+    local standalone = Transfer.IsStandalone(text)
+    if state.standalone ~= standalone then
+        state.standalone = standalone
+        if state.syncMode then state.syncMode() end
+    end
+    local enabled = not standalone and not SuiteImportKind(text)
     if not enabled then
         state.legacyRetailSource = nil
         toggle:SetChecked(false)
@@ -766,9 +780,8 @@ function ProfilesPage.Prepare(ctx)
                 return false
             end
         end
-        local value, reason
-        if suiteKind then value, reason = SuiteExport(kind)
-        else value = MSUF.Require("MSUF_ExportSelectionToString", FILE)(kind, selected) end
+        local export = suiteKind and SuiteExport or MSUF.Require("MSUF_ExportSelectionToString", FILE)
+        local value, reason = Transfer.Export(kind, selected, export)
         if type(value) ~= "string" then
             if reason then PrintProfileMessage("|cffff0000", "Export failed: %s", Tr(tostring(reason)))
             elseif M.ShowStatusFeedback then M.ShowStatusFeedback("Export failed", "danger", 1.8) end
@@ -780,6 +793,7 @@ function ProfilesPage.Prepare(ctx)
         local blob = state.blob
         if blob then
             if blob:GetText() ~= value then blob:SetText(value) end
+            PasteInput.Changed(state, value)
             blob:SetFocus()
             blob:HighlightText()
         end
@@ -1331,10 +1345,10 @@ function ProfilesPage.ImportExport(state, io)
     if ioWide then
         stringCardX, stringCardY, stringCardW, stringCardH = ioInset, -42, floor((ioInnerW - ioGap) * 0.56), 440
         actionsCardX, actionsCardY, actionsCardW, actionsCardH = stringCardX + stringCardW + ioGap, -42,
-            ioInnerW - stringCardW - ioGap, 398
+            ioInnerW - stringCardW - ioGap, 480
     else
         stringCardX, stringCardY, stringCardW, stringCardH = ioInset, -42, ioInnerW, 384
-        actionsCardX, actionsCardY, actionsCardW, actionsCardH = ioInset, -444, ioInnerW, 398
+        actionsCardX, actionsCardY, actionsCardW, actionsCardH = ioInset, -444, ioInnerW, 480
     end
     state.suiteReady, state.skinReady = ExportAvailability()
     local stringCard = AP.Row(nil, io, { "card", "advancedprofiles.stringCard.22", nil, { "Profile string",
@@ -1466,7 +1480,7 @@ local IMPORT_PHASE_TEXT = {
     apply = "Applying profile... (%.1f s)",
 }
 
-local function FinishImport(state, name, suiteKind, ok, reason, stage, job)
+local function FinishImport(state, name, suiteKind, ok, reason, stage, job, transfer)
     local ctx = state.ctx
     if ok ~= true then
         if suiteKind then
@@ -1497,10 +1511,8 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage, job)
         state.importProfileName:SetText("")
     end
     M.ResumeUnitFrameSetupAfterImport()
-    if name then
-        ShowImportReloadPrompt(name)
-    elseif not suiteKind then
-        ShowImportReloadPrompt()
+    if name or not suiteKind then
+        Transfer.Finish(transfer, name, ShowImportReloadPrompt)
     else
         local module = job and (job.kind == "skin" and "Skinning" or job.id and MSUF.SuiteLink.ModuleTitle(job.id))
         if module then PrintProfileMessage(nil, "Imported %s settings into the active profile.", Tr(module))
@@ -1509,14 +1521,13 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage, job)
     return true
 end
 
-local function ImportSynchronously(state, text, name, suiteKind, suite, legacyRetail)
-    local ok, reason, stage
-    if suiteKind == "full" then ok, reason = suite.Import(name, text)
-    elseif suiteKind and name then ok, reason = suite.ImportModuleIntoNew(name, text)
-    elseif suiteKind then ok, reason = suite.ImportModule(text)
-    elseif name then ok, reason, stage = MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, text, legacyRetail)
-    else ok, reason, stage = MSUF.Require("MSUF_ImportFromString", FILE)(text, legacyRetail) end
-    return FinishImport(state, name, suiteKind, ok, reason, stage)
+local function ImportNow(_, _, request, text, name, suiteKind, suite, legacyRetail)
+    local bindings = M.profileIncludeBindings ~= false
+    if suiteKind == "full" then request.ok, request.reason = suite.Import(name, text, bindings)
+    elseif suiteKind and name then request.ok, request.reason = suite.ImportModuleIntoNew(name, text, bindings)
+    elseif suiteKind then request.ok, request.reason = suite.ImportModule(text, bindings)
+    elseif name then request.ok, request.reason, request.stage = MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, text, legacyRetail)
+    else request.ok, request.reason, request.stage = MSUF.Require("MSUF_ImportFromString", FILE)(text, legacyRetail) end
 end
 
 function ImportUI.ClearResult()
@@ -1530,8 +1541,9 @@ end
 
 function ImportUI.SetBusy(state, busy, success)
     state.import:SetEnabled(not busy)
+    state.syncTransfer(busy)
     if state.legacyRetail then state.legacyRetail:SetEnabled(not busy and state.legacyRetailEnabled ~= false) end
-    state.reviewImport:SetEnabled(not busy and M.profileImportCreateNew ~= true)
+    state.reviewImport:SetEnabled(not busy and not state.standalone and M.profileImportCreateNew ~= true)
     if success and state.actionsCard:IsVisible() then
         state.resultTask = M.MenuRuntime:Schedule(PROGRESS_HOLD, ImportUI.ClearResult, "profile-import-feedback")
         if state.resultTask then
@@ -1577,7 +1589,7 @@ function ImportUI.Advance(pending)
     if pending.job then
         pending.done, pending.ok, pending.reason, pending.stage = pending.job:Step()
     else
-        pending.job, pending.reason, pending.stage = pending.begin(pending.text, pending.name, pending.legacyRetail)
+        pending.job, pending.reason, pending.stage = pending.begin(pending.text, pending.name, pending.option)
         pending.done = not pending.job
     end
 end
@@ -1588,7 +1600,6 @@ function ImportUI.SettleStep(ok, pending)
 end
 
 -- MSUF.RunEach's one item: stepped only once the step returned.
-local ONE = { true }
 local function StepTurn(_, _, pending)
     ImportUI.Advance(pending)
     pending.stepped = true
@@ -1619,12 +1630,12 @@ function ImportUI.Tick()
     pending.running, pending.stepped = true, false
     -- The step runs in a turn of its own: a raise goes to the error handler with its own file:line, and the import stops
     -- here with nothing queued again.
-    MSUF.RunEach(ONE, StepTurn, pending)
+    Transfer.Run(pending.transfer, StepTurn, pending)
     ImportUI.SettleStep(pending.stepped, pending)
     if not pending.stepped then return end
     if pending.done then
         ImportUI.Stop(pending.state)
-        FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage, pending.job)
+        FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage, pending.job, pending.transfer)
     elseif pending.interrupted then
         ImportUI.Stop(pending.state)
     else
@@ -1642,8 +1653,10 @@ function ImportUI.Queue()
 end
 
 function ImportUI.Start(state, text, name, suiteKind, begin, legacyRetail)
-    local pending = { state = state, text = text, name = name, suiteKind = suiteKind, begin = begin, legacyRetail = legacyRetail,
+    local pending = { state = state, text = text, name = name, suiteKind = suiteKind, begin = begin, option = legacyRetail,
+        transfer = Transfer.Begin(suiteKind),
         started = GetTime(), identity = MSUF.ProfileRuntime.Identity(), entry = M.cache.profiles }
+    if suiteKind then pending.option = M.profileIncludeBindings ~= false end
     ImportUI.pending = pending
     ImportUI.Paint(pending)
     ImportUI.SetBusy(state, true)
@@ -1676,6 +1689,8 @@ function ImportUI.Execute(state, rawName, synchronous)
     PasteInput.Stop(state.pasteInput)
     -- Keep the same payload available for re-import after a page refresh.
     M.profileImportString = text
+    local standalone = Transfer.Standalone(text)
+    if standalone ~= nil then return standalone end
     local name
     if M.profileImportCreateNew == true then
         name = ImportTargetName(state, rawName)
@@ -1697,68 +1712,57 @@ function ImportUI.Execute(state, rawName, synchronous)
     local begin = suite and suite.BeginImport or (not suiteKind and MSUF.ProfileImportReview.BeginImport)
     local legacyRetail = not suiteKind and state.legacyRetailSource
     if not synchronous and begin then return ImportUI.Start(state, text, name, suiteKind, begin, legacyRetail) end
-    return ImportSynchronously(state, text, name, suiteKind, suite, legacyRetail)
+    local request = Transfer.Begin(suiteKind) or {}
+    Transfer.Run(request, ImportNow, request, text, name, suiteKind, suite, legacyRetail)
+    return FinishImport(state, name, suiteKind, request.ok, request.reason, request.stage, nil, request)
 end
 
 function ImportUI.Build(state)
     local card = state.actionsCard
     local progress = CreateProfileProgress(card)
-    progress:SetPoint("TOPLEFT", card, "TOPLEFT", 20, -328)
-    progress:SetPoint("TOPRIGHT", card, "TOPRIGHT", -20, -328)
+    progress:SetPoint("TOPLEFT", card, "TOPLEFT", 20, -410)
+    progress:SetPoint("TOPRIGHT", card, "TOPRIGHT", -20, -410)
     state.importProgress = progress
     card:HookScript("OnHide", function() ImportUI.Stop(state) end)
 end
 M.MenuRuntime:SetQuiesceSettler("profile-import", function() ImportUI.Stop() end)
---- Blizzard Edit Mode data is opt-in per session for BOTH directions
---- (never exported by default). The switch drives the two ProfileIO
---- flags directly; nothing is persisted across reloads.
-local function BuildEditModeToggle(state)
-    local actionsCard, actionsCardW, AddProfileTooltip = state.actionsCard, state.actionsCardW, state.AddProfileTooltip
-    local includeBlizzEM = AP.Row(nil, actionsCard, { "switch", ProfilesMeta("import_export.blizzard_edit_mode").controlId, nil,
-        { "Include Blizzard Edit Mode layout", 20, -292, max(220, actionsCardW - 40) }, bind = AP.NativeInput })
-    RegisterControl(includeBlizzEM, ProfilesMeta("import_export.blizzard_edit_mode", "ephemeral"),
-        "Include Blizzard Edit Mode layout", "toggle")
-    AddProfileTooltip(includeBlizzEM, "Include Blizzard Edit Mode layout",
-        "Off (default): profile strings never carry or change the Blizzard Edit Mode arrangement. On: full-profile exports include it and imports apply it.")
-    local function SyncBlizzEMFlag()
-        local on = M.profileIncludeBlizzardEM == true
-        includeBlizzEM:SetChecked(on)
-        MSUF.Require("MSUF_Profiles_SetExportBlizzardEditMode", FILE)(on)
-        MSUF.Require("MSUF_Profiles_SetImportBlizzardEditMode", FILE)(on)
+local function BuildTransferToggles(state)
+    local function Add(path, label, y, help)
+        local meta = ProfilesMeta("import_export." .. path, "ephemeral")
+        local widget = AP.Row(nil, state.actionsCard, { "switch", meta.controlId, nil,
+            { label, 20, y, max(220, state.actionsCardW - 40) }, bind = AP.NativeInput })
+        RegisterControl(widget, meta, label, "toggle")
+        state.AddProfileTooltip(widget, label, help)
+        return widget
     end
-    includeBlizzEM:SetScript("OnClick", function(self)
-        if BlockCombatAction() then
-            self:SetChecked(M.profileIncludeBlizzardEM == true)
-            return
-        end
-        M.profileIncludeBlizzardEM = not (M.profileIncludeBlizzardEM == true)
-        SyncBlizzEMFlag()
-    end)
-    -- Every width has its own page tree: a restored one reads the shared value again.
-    M.TrackRefresh(state.ctx, SyncBlizzEMFlag)
+    Transfer.Build(state, Add, function() return ImportUI.pending ~= nil end)
 end
 -- The mode switch repaints the import button and the help line.
 local function TrackImportMode(state, importModeHelp)
     local import, importCreateNew, importProfileName = state.import, state.importCreateNew, state.importProfileName
-    M.TrackRefresh(state.ctx, function()
-        local createNew = M.profileImportCreateNew == true
-        importCreateNew:SetChecked(createNew)
-        state.reviewImport:SetEnabled(not createNew and not ImportUI.pending)
-        if import.SetText then import:SetText(createNew and "Import new profile" or "Import to current profile") end
+    state.syncMode = function()
+        local single = state.standalone
+        local createNew = not single and M.profileImportCreateNew == true
+        importCreateNew:SetChecked(M.profileImportCreateNew == true)
+        importCreateNew:SetEnabled(not single)
+        state.reviewImport:SetEnabled(not single and not createNew and not ImportUI.pending)
+        if import.SetText then import:SetText(single and "Import" or createNew and "Import new profile" or "Import to current profile") end
         if T.ApplyButtonRole then T.ApplyButtonRole(import, createNew and "success" or "danger") end
         W.SetControlShown(importProfileName, createNew)
         if not createNew and importProfileName.HasFocus and importProfileName:HasFocus() then importProfileName:ClearFocus() end
         if importModeHelp then
-            importModeHelp:SetText(createNew
+            importModeHelp:SetText(single and "Only the selected data will be imported. Your profiles stay unchanged." or createNew
                 and "Imports into a separate profile. Your current profile remains available."
                 or "Warning: importing now changes the active profile. Export or copy it first if you need a backup.")
         end
-    end)
+    end
+    M.TrackRefresh(state.ctx, state.syncMode)
+    state.syncMode()
 end
 -- The closed header's badges and the import review follow the export kind and the import mode without the body.
 local function TrackImportBadges(state, io)
     local EXPORT_KIND_LABELS = {
-        suite_all = "MSUF + Suite",
+        suite_all = "MSUF + Suite", macros = "Macros only", bindings = "Key bindings only",
         ["suite_module:skin"] = "Skinning",
         unitframe = "Unit frames",
         unitselection = "Selected unit frames",
@@ -1808,7 +1812,7 @@ function ProfilesPage.ImportActions(state)
         if userInput and pending and pending.state == state and ImportNameChanged(pending) then ImportUI.Stop(state) end
     end)
     importCreateNew:SetScript("OnClick", function(self)
-        if ImportUI.pending or BlockCombatAction() then
+        if state.standalone or ImportUI.pending or BlockCombatAction() then
             self:SetChecked(M.profileImportCreateNew == true)
             return
         end
@@ -1819,7 +1823,7 @@ function ProfilesPage.ImportActions(state)
             1.2) end
         if M.RequestRefresh then M.RequestRefresh(ctx, "profiles-import-mode") elseif M.Refresh then M.Refresh(ctx) end
     end)
-    BuildEditModeToggle(state)
+    BuildTransferToggles(state)
     local browse = function()
         MSUF.Require("MSUF_ShowCopyLink", FILE)("Wago MSUF Profiles", WAGO_PROFILES_URL)
     end
@@ -1836,7 +1840,7 @@ function ProfilesPage.ImportActions(state)
     PlaceActionRow(actionsCard, 20, import, export, -82)
     MoveWidget(wago, actionsCard, 20, -126, ioButtonW)
     local review = ProfileButton(actionsCard, "Review changes", function()
-        if not ImportUI.pending and PasteInput.Finish(state.pasteInput) then
+        if not state.standalone and not ImportUI.pending and PasteInput.Finish(state.pasteInput) then
             local text = PasteInput.Accept(state, blob:GetText())
             if text then M.ProfileWorkbenchUI.ReviewImport(text, state.legacyRetailSource) end
         end
@@ -1863,7 +1867,7 @@ function ProfilesPage.ImportActions(state)
         "For full MSUF profile strings from Retail. Not available for Suite bundles or partial imports.")
     UpdateLegacyRetailSource(state)
     local importModeHelp = AP.Row(nil, actionsCard, { "text", "advancedprofiles.importModeHelp.30", nil,
-        { "", 20, -336, max(220, actionsCardW - 40), T.colors.muted } })
+        { "", 20, -418, max(220, actionsCardW - 40), T.colors.muted } })
     if importModeHelp and importModeHelp.SetWordWrap then importModeHelp:SetWordWrap(true) end
     state.importModeHelp = importModeHelp
     ImportUI.Build(state)
@@ -1877,7 +1881,7 @@ function ProfilesPage.ImportSection(state)
         state.io = io
         TrackImportBadges(state, io)
     end
-    state.b:LazyCollapsibleSection("profiles_io", "Import & Export", state.ioWide and 504 or 866, false, function(io)
+    state.b:LazyCollapsibleSection("profiles_io", "Import & Export", state.ioWide and 546 or 948, false, function(io)
         ProfilesPage.ImportExport(state, io)
         ProfilesPage.ImportActions(state)
     end, { shell = Shell, deferOpen = true })

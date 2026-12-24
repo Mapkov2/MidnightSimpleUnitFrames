@@ -332,7 +332,7 @@ end
 function UI.ReviewImport(text, legacyRetailSource)
     if M.profileImportCreateNew == true then return false end
     text = text or ""
-    local review, why = W.ReviewImport(text, legacyRetailSource)
+    local review, why = W.ReviewImport(text, legacyRetailSource, M.profileIncludeBindings ~= false)
     M.profileImportString = text
     state.reviewSource, state.reviewProfile = text, M.EnsureDB()
     state.review, state.change, state.reviewPage = review, 1, "profiles"
