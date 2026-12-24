@@ -32,8 +32,8 @@ end
 
 Data.KEYWORDS = {
     home = "dashboard start support links quick navigation edit mode move drag frames unitframe unit frames reset positions ui scale menu scale " ..
-        "msuf frame scale profiles wago discord discord link patreon github curseforge paypal ko-fi slash command addon options minimap help " ..
-        "recover recovery display recovery factory reset print help support search scaling",
+        "msuf frame scale profiles homepage website msuf.dev discord discord link patreon github curseforge paypal ko-fi slash command " ..
+        "addon options minimap help recover recovery display recovery factory reset print help support search scaling",
     changelog = "see new features changelog change log release notes patch notes latest changes build notes whats new what is new",
     uf_player = UnitKeywords("player", "player"),
     uf_target = UnitKeywords("target", "target"),
@@ -130,7 +130,7 @@ for _, row in ipairs({
     "DASHBOARD_RECOVERY_KEYWORDS|MSUF2_SEARCH_DASHBOARD_RECOVERY_KEYWORDS",
     "DASHBOARD_DISCORD_KEYWORDS|MSUF2_SEARCH_DASHBOARD_DISCORD_KEYWORDS",
     "DASHBOARD_SUPPORT_KEYWORDS|MSUF2_SEARCH_DASHBOARD_SUPPORT_KEYWORDS",
-    "DASHBOARD_WAGO_KEYWORDS|MSUF2_SEARCH_DASHBOARD_WAGO_KEYWORDS",
+    "DASHBOARD_HOMEPAGE_KEYWORDS|MSUF2_SEARCH_DASHBOARD_HOMEPAGE_KEYWORDS",
     "DASHBOARD_SCALING_KEYWORDS|MSUF2_SEARCH_DASHBOARD_SCALING_KEYWORDS",
     "DASHBOARD_CHANGELOG_KEYWORDS|MSUF2_SEARCH_DASHBOARD_CHANGELOG_KEYWORDS",
 }) do

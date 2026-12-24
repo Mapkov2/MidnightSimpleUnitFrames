@@ -3,9 +3,9 @@
 ## Notes: Lightweight unitframes with MSUF Edit Mode.
 ## Author: Mapko
 ## Category: MSUF
-## Version: 8.0.0-beta6 [AllowLoadGameType standard]
-## Version: 8.0.0-beta6 [ExcludeLoadGameType standard]
-## X-MSUF-Version-Forever: 8.0.0-beta6
+## Version: 8.0.0-beta7 [AllowLoadGameType standard]
+## Version: 8.0.0-beta7 [ExcludeLoadGameType standard]
+## X-MSUF-Version-Forever: 8.0.0-beta7
 ## SavedVariables: MSUF_DB, MSUF_GlobalDB
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
 ## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, Blizzard_AuraContainer, Blizzard_PingUI, Blizzard_GamepadInputStack, EllesmereUI, Grid2, Details, MapkoSkin

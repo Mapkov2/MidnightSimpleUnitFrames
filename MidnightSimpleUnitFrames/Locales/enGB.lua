@@ -724,6 +724,9 @@ L["The Wago button opens a copyable search link. Importing stays on the Profiles
 L["Use sliders for exact scale changes. Apply commits the selected value; Revert returns to the active value."] = "Use sliders for exact scale changes. Apply commits the selected value; Revert returns to the active value."
 L["Wago profile hub"] = "Wago profile hub"
 L["Wago profile imports"] = "Wago profile imports"
+L["Check out MSUF Homepage"] = "Check out MSUF Homepage"
+L["MSUF Homepage"] = "MSUF Homepage"
+L["Copy the link to the MSUF homepage."] = "Copy the link to the MSUF homepage."
 L["Wago Profiles"] = "Wago Profiles"
 --- END MSUF runtime coverage
 
@@ -2971,7 +2974,6 @@ L["New features & changes: %d"] = "New features & changes: %d"
 L["Bug fixes: %d"] = "Bug fixes: %d"
 L["Performance improvements: %d"] = "Performance improvements: %d"
 L["Check out the website %s"] = "Check out the website %s"
-L["Copy the MSUF website link."] = "Copy the MSUF website link."
 L["msuf.dev"] = "msuf.dev"
 L["Type %s to open the menu."] = "Type %s to open the menu."
 
@@ -5894,7 +5896,7 @@ L["MSUF2_SEARCH_DASHBOARD_DISCORD_KEYWORDS"] = "discord discord link copy discor
 L["MSUF2_SEARCH_DASHBOARD_RECOVERY_KEYWORDS"] = "dashboard display recovery discord discord link copy discord link print help factory reset fullreset reset all recovery tools support help bug report feedback lost menu recover menu"
 L["MSUF2_SEARCH_DASHBOARD_SCALING_KEYWORDS"] = "dashboard scaling ui scale menu scale msuf frame scale msuf menu scale bigger smaller resize window options too big options too small zoom apply revert"
 L["MSUF2_SEARCH_DASHBOARD_SUPPORT_KEYWORDS"] = "support links support msuf support development donate donation patreon paypal ko-fi kofi github repository source code copy support link"
-L["MSUF2_SEARCH_DASHBOARD_WAGO_KEYWORDS"] = "wago profiles wago profile hub browse wago profiles share wago profiles wago link"
+L["MSUF2_SEARCH_DASHBOARD_HOMEPAGE_KEYWORDS"] = "msuf.dev msuf homepage website homepage"
 L["MSUF2_SEARCH_DEBUFF_STRIPE_KEYWORDS"] = "debuff stripe debuff strip stripe edge stripe height stripe opacity thin colored stripe colored stripe for debuffs debuff filter stripe raid debuff stripe party debuff stripe"
 L["MSUF2_SEARCH_DISPEL_DEBUFF_KEYWORDS"] = "dispel debuffs dispell debuffs dispellable debuffs show dispellable debuffs only dispellable debuffs where is dispel where is dispel border where is dispel glow how do i highlight dispels highlight dispellable debuffs why does dispel border not show why is dispel glow not showing magic debuff curse debuff poison debuff disease debuff bleed debuff any debuff any dispel-type debuff dispellable by me class cannot dispel non healer dispel border warrior dispel highlight cleanse debuffs decurse debuffs remove curse remove poison remove disease remove magic dispel border detects dispel test type healer dispel highlight raid dispels party dispels"
 L["MSUF2_SEARCH_DISPEL_OVERLAY_KEYWORDS"] = "dispel overlay unitframe dispel overlay group dispel overlay party dispel overlay raid dispel overlay health bar tint tint health bar for debuff overlay style overlay opacity show on current health only colored health bar dispel color health bar on dispel dispel color overlay"

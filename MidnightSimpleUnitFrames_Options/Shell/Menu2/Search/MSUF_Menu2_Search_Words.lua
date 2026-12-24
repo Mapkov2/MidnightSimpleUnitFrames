@@ -2505,8 +2505,8 @@ menu2.home.dashboard.display.recovery.print.help	export, print, paper, document,
 	copy text, readme, printable
 menu2.home.dashboard.display.recovery.reset.positions	move back, default place, home, recenter, restore position, put back, reset layout, default spots, unstuck
 	lost frames, find frames
-menu2.home.dashboard.guided.setup.browse.wago.profiles	import, profile, share, presets, download, wago, export, community, load profile, setup, browse, sharing
-	profile library, get presets
+menu2.home.dashboard.guided.setup.homepage	homepage, website, msuf.dev, profile, login skins, presets, download, community, browse, sharing, profile library
+	get presets
 menu2.home.dashboard.scaling.disclosure	ui scale, zoom, resize, global scale, size multiplier, dpi, bigger ui, smaller ui, screen fit, proportions
 	overall scale, whole ui
 menu2.home.dashboard.scaling.global.ui.apply	confirm, save, commit, accept, go, use, activate, done, ok, finish, submit, make it stick, apply now, lock in

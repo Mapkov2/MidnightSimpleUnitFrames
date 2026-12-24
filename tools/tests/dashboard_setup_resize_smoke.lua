@@ -343,22 +343,20 @@ end
 local _, suiteRight, suiteY = CheckButton("Suite Setup")
 local presetLeft, _, presetY = CheckButton("Frame presets")
 assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
+CheckButton("Check out MSUF Homepage", 16)
 do
-    local _, edge = CheckButton("msuf.dev")
-    local wagoLeft = CheckButton("Wago Profiles", 16)
-    assert(edge + 8 == wagoLeft, "MSUF and Wago links must be adjacent")
-    Button("msuf.dev"):Click()
-    local popup
-    for _, frame in ipairs(mw.world.widgets.frames) do
-        if frame:GetName() == "MSUF_CopyLinkPopup" then popup = frame break end
+    local registry = core.PublicGlobals
+    local original, copied = registry.MSUF_ShowCopyLink
+    registry.MSUF_ShowCopyLink = function(_, url) copied = url end
+    local homepage, hasIcon = Button("Check out MSUF Homepage"), false
+    for _, region in ipairs({ homepage:GetRegions() }) do
+        if region:GetObjectType() == "Texture" and region:GetTexture() ==
+            "Interface/AddOns/MidnightSimpleUnitFrames/Media/MSUF_MinimapIcon.tga" then hasIcon = true end
     end
-    assert(popup, "website did not open the link dialog")
-    MenuWorld.FireVisibilityScripts(popup)
-    MenuWorld.FireScript(popup, "OnShow")
-    assert(popup:IsShown() and popup._msufEditBox:GetText() == "https://msuf.dev", "website link is not ready to copy")
-    Button("Wago Profiles"):Click()
-    assert(popup._msufEditBox:GetText() == "https://wago.io/search/imports/wow/msuf", "Wago kept the MSUF link")
-    popup:Hide()
+    assert(hasIcon, "Dashboard homepage icon")
+    homepage:Click()
+    registry.MSUF_ShowCopyLink = original
+    assert(copied == "https://msuf.dev/" and not Button("Wago Profiles"), "Dashboard homepage link")
 end
 CheckButton("Open Suite Modules", 16)
 needsSetup = false
@@ -448,11 +446,9 @@ for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     CheckChangelogTabs()
     local _, setupEdge, setupY = CheckButton("Redo Suite Setup")
     local presetLeft, _, presetY = CheckButton("Frame presets")
-    local _, _, websiteY = CheckButton("msuf.dev")
-    local _, _, wagoY = CheckButton("Wago Profiles")
+    local _, _, homepageY = CheckButton("Check out MSUF Homepage")
     assert(setupEdge + 8 == presetLeft and setupY == presetY, "setup buttons lost their row")
-    assert((websiteY < presetY) == (nextWidth - 44 < 460), "website wrapped at the wrong width")
-    assert((wagoY < presetY) == (nextWidth - 44 < 618), "Wago wrapped at the wrong width")
+    assert((homepageY < presetY) == (nextWidth - 44 < 562), "Homepage wrapped at the wrong width")
     CheckButton("Open Suite Modules")
 end
 assert(M.cache.home == wide, "returning to a width class did not reuse its Dashboard")
@@ -511,8 +507,7 @@ assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelo
 CheckChangelog()
 assert(not Button("Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
 CheckButton("Frame presets")
-CheckButton("msuf.dev")
-CheckButton("Wago Profiles")
+CheckButton("Check out MSUF Homepage")
 
 -- Fresh installs offer the compact frame setup on supported clients.
 local FL = core.FirstLoad6
@@ -551,7 +546,7 @@ SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload"), "standalone first run did not offer frame setup")
 Button("Open full settings"):Click()
 Settle()
-assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and Button("Wago Profiles"),
+assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and Button("Check out MSUF Homepage"),
     "leaving standalone setup did not return to the Dashboard")
 Arm("fresh", "pending")
 local function SceneTexts()

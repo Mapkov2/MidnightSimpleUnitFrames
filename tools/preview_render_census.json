@@ -444,7 +444,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_View.lua",
-          "source_sha256": "4abb25532e3298f0d3aa763c95bc06b49909a3aba704e0c8383891f7f95f1573"
+          "source_sha256": "3a197c658de2684e619a2c479440ba870af3a90cd26885854904922da9ac9191",
+          "review_note": "2026-12-23. The mouse release passes the button to the existing pan handler for the final position. Rendering stays with the same engine."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Native.lua",
@@ -456,7 +457,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleDrag.lua",
-          "source_sha256": "c87ec21a02bc0a573429da36ff452edb3210256ec42057883c76bfb6de7611f0"
+          "source_sha256": "43b87c3fbe92abca390ea2de0c51d9b37a5eb94ee422d60e9677a0b0a3021fd8",
+          "review_note": "2026-12-23. The mouse release passes the button to the existing pan handler for the final position. Rendering stays with the same engine."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_HandleView.lua",
@@ -566,7 +568,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_View.lua",
-          "source_sha256": "e460279388d9a8e8431cf166d309974558c023a17c18c3125efde619bde383a8"
+          "source_sha256": "fda34fb4d970a96bb456142ce29f41497aeac5df44700c396324c0f49192c270",
+          "review_note": "2026-12-23. The mouse release passes the button to the existing pan handler for the final position. Rendering stays with the same engine."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Specs.lua",
@@ -623,7 +626,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Input.lua",
-          "source_sha256": "d505a91085df07ce7e722dca55af8c1536bc4107adf5935ee4f2c21fa862f93a"
+          "source_sha256": "30d01dabb540a89fa5eb5b1260e477dc5e3f618601578c3d0cfd3fb4c306f9ae",
+          "review_note": "2026-12-23. The mouse release passes the button to the existing pan handler for the final position. Rendering stays with the same engine."
         }
       ],
       "review_note": "2026-12-17 Target reuses the Player class resource scene with separate bounds and editor handles. 2026-12-16 menu rebuild: ResolveInputs passes the smart-editor flag to the scene (scene.editorSample); no menu-side preview drawing added. Before: 2026-11-01: removed unused pre-scene colour/model graph; moved unchanged castbar composition to its existing owner; bound animation readers to the runtime namespace with forward-load handling. Historical render counts retained. 2026-11-01: target-name visibility getter shared with the footprint pass through the Castbar namespace. 2026-11-01: unchanged composition bodies split into named planning/layout/presentation owners; every added support source pinned; historical counts unchanged. 2026-12-03: the editor supplies a private aura configuration to the existing unit scene. The shared sample uses the native aura workbench; bar-only scenes skip aura setup. Existing unit-frame painting remains runtime-owned. 2026-12-06: re-reviewed the file and its changed support sources against their pinned versions. Render: aura sample count, status sample variants (raid marker, PvP badge) and the part-zoom hooks are scene inputs and view state; the scene still paints through the runtime factories. Model: PlayerPvpSample is data. View and View_Handles: layer rail repaint moved into PaintLayerRail, picker and Open settings controls removed. Presentation: the class resource scene now also calls the shared auxiliary painter (Preview/MSUF_Menu2_ResourceExtrasPreview.lua, which only configures the runtime NewAuxiliarySurface and paints through it; that new file adds no texture or painter of its own). Selection: PaintHandle is the former selection-chrome loop body moved out unchanged, plus status sample cycling as menu state. Input: Escape ends the part zoom and a handle click materializes the zoomed view. UnitScene (runtime): the temp max health sample goes through the element's ApplySample and the editor aura hooks are gone. Existing unit-frame painting remains runtime-owned. 2026-12-06 prevsel: the sample-effect layers follow the part the editor inspects (box._msuf2SampleSections) before the old page's open sections; no painter changed. 2026-12-06 w2menu (B2/B3 review fixes): arrow-key handling checks combat lockdown and routes the keyboard propagate through PreviewHelpers.SetKeyboardPropagate (no SetPropagateKeyboardInput in combat); render output unchanged; independently reviewed. 2026-12-10: Detached castbars and class resources project the applied live centers, widths and scale into preview coordinates. The stand-in is a scene anchor. UnitScene compiles the live spec against its own cached inputs and uses UF.ApplySceneSpec and element sample painters. Lazy handle gears, records and live-input refresh scheduling belong to the editor. Detached-anchor replays cover Mainline and Forever. The pet XP preview lists the runtime PetXPBar element only after registration. Registration requires the Classic family adapter and GetPetExperience. 2026-12-15. The inspector measures the runtime regions and maps focus, dragging, visibility and zoom. UnitScene applies the border mask and propagates a failed apply. Castbar and GCD use their scene and surface factories. Extra health and mana use CPBuilders.NewAuxiliarySurface. Selection borders and isolated sample opacity are editor affordances. 2026-12-23. The existing preview hides a region only after a readable alpha check.",

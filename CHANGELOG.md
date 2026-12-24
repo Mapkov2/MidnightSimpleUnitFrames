@@ -1,5 +1,38 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta7 - 2026-12-23
+
+Changes since 8.0.0 Beta 6.
+
+### Highlights
+
+- **Compare frame settings at a glance.** Hover over an individual frame override to compare it with All Frames. Related settings now sit under short section headings.
+<!-- msuf-menu-link: none -->
+- **Find your way back after a search.** The editor highlights the selected row and returns to your previous scroll position when you clear the search.
+<!-- msuf-menu-link: none -->
+- **Import large profiles with progress feedback.** MSUF processes long pastes in smaller batches. If a profile switch is refused, it restores the previous selection, history and running modules.
+<!-- msuf-menu-link: none -->
+
+### Menus and setup
+
+- The Dashboard now links to the MSUF homepage at https://msuf.dev/ for shared profiles and login skins. Wago profiles remain available in setup and on the Profiles page.
+- Try the Modern MSUF theme or keep the original Midnight Blue. The font list now includes five Gilroy weights and ITC Avant Garde Gothic Book.
+- The menu stays on screen after display or scale changes. Opening it for the first time shows a localized loading message.
+- Resetting castbar colors leaves unrelated options alone. Health gradients, shading and frame colors now keep their individual settings.
+
+### Edit Mode and previews
+
+- Moving a scaled group or nudging an aura now records the same position you see on screen. Undo also covers focus interrupt preview adjustments.
+- Resizing a frame repositions its attached castbar. Changing anchor mode preserves the player castbar position.
+- Edit Mode popups fit the available space and keep their position when you change their scale. Releasing a preview handle applies the last movement.
+
+### Frames, auras and resources
+
+- Group frames refresh layout, names and range backgrounds after roster changes. Decimal raid health percentages reuse the current health reading.
+- Rounded aura borders retry when restrictions lift. Resetting shared aura positions now reaches every boss and arena frame.
+- Interrupt indicators respond to stance and spell rank changes. Interrupted channels clear their markers, and cast times reserve space for the selected number format.
+- Detached power text follows its bar. Disabling the class resource bar also hides cost markers, and independent bars update when frame scale changes.
+
 ## 8.0.0-beta6 - 2026-12-22
 
 Changes since 8.0.0 Beta 5.
