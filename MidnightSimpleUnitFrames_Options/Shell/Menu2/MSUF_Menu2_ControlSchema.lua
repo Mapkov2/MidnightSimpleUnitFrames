@@ -318,6 +318,7 @@ local ACTION_TARGETS = {
                 "general.kickReadyColor", "general.kickNotReadyColor", "general.castbarLastTickColor",
                 "general.gcdBarColorEnabled", "general.gcdBarColor",
                 "general.focusCastbarOverrideEnabled", "general.focusCastbarOverrideColor" })),
+    apply_muted_class_colors = { "classColors" },
     reset_class_colors = {
         "classColors",
     },

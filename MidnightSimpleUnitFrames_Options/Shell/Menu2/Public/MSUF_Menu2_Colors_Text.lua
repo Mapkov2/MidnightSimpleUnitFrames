@@ -375,4 +375,8 @@ function Build.Classes(ctx, b)
             ApplyUnitframeColorWithReload()
         end
     end, "class_bar.reset_all"), "unitColors")
+    Owned(ButtonAt(classColors, "Darker class colors", 214, classResetY, 220, function()
+        MSUF.ApplyMutedClassColors(DB(), true)
+        ApplyUnitframeColorWithReload()
+    end, "class_bar.muted"), "unitColors")
 end

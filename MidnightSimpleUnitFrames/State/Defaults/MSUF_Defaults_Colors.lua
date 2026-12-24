@@ -2,6 +2,18 @@
 local _, MSUF = ...
 local Parts = MSUF.DefaultsParts
 local IS_CLASSIC_FAMILY = Parts.IS_CLASSIC_FAMILY
+-- Bake the tint into ordinary, editable class overrides once. A menu pick replaces existing colors, seeding keeps them.
+function MSUF.ApplyMutedClassColors(profile, replace)
+    if not RAID_CLASS_COLORS then return end
+    local colors = profile.classColors or {}
+    for token, color in pairs(RAID_CLASS_COLORS) do
+        if replace or colors[token] == nil then
+            colors[token] = { r = color.r * .75, g = color.g * .75, b = color.b * .75 }
+        end
+    end
+    profile.classColors = colors
+end
+
 local barColorStages = {}
 function barColorStages.Background(profileDB, g)
     MSUF.DefaultsSchema.SeedGeneral(g, "base_01")

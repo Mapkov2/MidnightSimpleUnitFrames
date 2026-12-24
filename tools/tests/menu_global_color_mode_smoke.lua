@@ -190,6 +190,41 @@ end
 local REACTIONS, TYPES = "friendly neutral enemy dead tapped", "npcBoss npcMiniboss npcCaster npcMelee npcRegular"
 ResetOwnColors("colors_unit", "unitframe.reset", REACTIONS, TYPES)
 ResetOwnColors("colors_npc_type", "npc_type.reset", TYPES, REACTIONS)
+-- The palette is one undoable edit. Its source is always the client's colors, even after a manual edit or a second click.
+do
+    M.Widgets.EnsureSectionContent(assert(M.cache.opt_colors.sections.colors_classes))
+    local function Pick(path)
+        local id = M.ControlMeta("opt_colors", "advanced", path).controlId
+        local widget = assert(M.RuntimeControlCatalog.Get(id), "missing " .. path).widget
+        MenuWorld.FireScript(widget, "OnClick", "LeftButton")
+        Settle()
+    end
+    local source = mw.env.RAID_CLASS_COLORS.MAGE
+    local red, green, blue = source.r, source.g, source.b
+    local custom = { r = .11, g = .22, b = .33 }
+    M.EnsureDB().classColors = { MAGE = custom }
+    M.ClearHistory()
+    Pick("class_bar.muted")
+    local function CheckPalette(factor)
+        local r, g, b = mw.core.UFBarTextCommon.ClassColorForToken("MAGE")
+        Check(r == red * factor and g == green * factor and b == blue * factor, "wrong class tint in the runtime cache")
+        Check(source.r == red and source.g == green and source.b == blue, "changed Blizzard colors")
+    end
+    CheckPalette(.75)
+    for token, color in pairs(mw.env.RAID_CLASS_COLORS) do
+        local stored = M.EnsureDB().classColors[token]
+        Check(stored and stored.r == color.r * .75 and stored.g == color.g * .75 and stored.b == color.b * .75, "wrong tint for " .. token)
+    end
+    Pick("class_bar.muted")
+    CheckPalette(.75)
+    Check(M.Undo(), "palette was not undoable")
+    Settle()
+    Check(M.EnsureDB().classColors.MAGE.r == .11, "palette undo lost the custom color")
+    Check(M.Redo(), "palette was not redoable")
+    Settle()
+    Pick("class_bar.reset_all")
+    CheckPalette(1)
+end
 Exercise("page", PageModeControl)
 Exercise("editor", EditorModeControl)
 -- A later step on one frame's own mode (recorded under that frame's root, as its Health control does) is taken back alone: the

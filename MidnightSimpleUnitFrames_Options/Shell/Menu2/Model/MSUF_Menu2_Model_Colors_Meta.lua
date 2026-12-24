@@ -114,6 +114,7 @@ local COLOR_ACTION_BY_PATH = {
     ["bar.reset"] = { "reset_bar_colors" },
     ["castbar.reset"] = { "reset_castbar_colors" },
     ["class_bar.reset_all"] = { "reset_class_colors" },
+    ["class_bar.muted"] = { "apply_muted_class_colors" },
     ["font.use_palette"] = { "reset_global_font_color" },
     ["gameplay.reset"] = { "reset_gameplay_colors" },
     ["npc_type.reset"] = { "reset_npc_type_colors" },
