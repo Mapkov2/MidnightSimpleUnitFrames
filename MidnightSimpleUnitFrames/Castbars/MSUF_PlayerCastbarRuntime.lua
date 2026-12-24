@@ -311,6 +311,7 @@ local function UpdateChannelHasteMarkers(frame, force)
 end
 
 local function HideChannelHasteMarkers(frame)
+    if frame._msufTickTimer then ChannelTicks.StopSound(frame) end
     local fn = ChannelTicks.PlayerChannelHasteMarkers_Hide
     if fn then fn(frame) end
 end
@@ -993,6 +994,7 @@ local function ApplyActiveCast(
 
     if isChannel then
         UpdateChannelHasteMarkers(frame, true)
+        ChannelTicks.StartSound(frame, startMS, endMS, spellSequenceID)
     end
 end
 
@@ -1112,6 +1114,7 @@ local function StopPlayerCastbar(frame, hardHide)
     frame._msufLastDurationObj = nil
     ClearActiveCastIdentity(frame)
     frame._msufActiveCastUnit = nil
+    if frame._msufTickTimer then ChannelTicks.StopSound(frame) end
     if not Config.fadeEnabled then HideChannelHasteMarkers(frame) end
 
     if Runtime.CB_ResetStateOnStop then
@@ -1390,8 +1393,8 @@ local function HandleEmpowerEvent(frame, event, ...)
         -- A late UPDATE has no empowered cast to show, and no STOP would end the bar it opens. isEmpowered is NeverSecret.
         if isUpdate and not (castState and castState.isEmpowered == true) then return true end
         -- A preceding channel's deferred stop yields to Empower. Release its
-        -- textures once, including recovery through an Empower update.
-        if frame._msufPlayerChannelTickRuntimeActive == true then
+        -- visuals and sound independently, including recovery through an update.
+        if frame._msufPlayerChannelTickRuntimeActive == true or frame._msufTickTimer then
             HideChannelHasteMarkers(frame)
         end
         if not isUpdate then ClearPendingPlayerInterrupt(frame) end

@@ -230,6 +230,12 @@ local function AddSources(parts, scope, sources)
                             savedKey = scope .. ".healthBarColor", group = "look", section = setting.section,
                             kind = "color", color = true, label = "Health bar color", barField = "healthBarColor" }
                     end
+                    if setting.savedKey == "general.castbarAccentLastTick" then
+                        local id = M.EditorSpecs.CastbarFontControl("castbarChannelTickSound")
+                        part.settings[#part.settings + 1] = { key = id, control = id, page = row.page, section = row.section,
+                            kind = "toggle", group = group.id, label = "Play a sound on channel ticks",
+                            savedKey = "general.castbarChannelTickSound", basics = true, scalarReset = true }
+                    end
                     M.UnitEditorRows.AddTextSlots(part, setting)
                     local test = M.EditorSpecs.BorderTestSetting(control, scope)
                     if test then part.settings[#part.settings + 1] = test end

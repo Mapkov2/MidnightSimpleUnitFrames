@@ -184,6 +184,7 @@ local function RegisterGeneral()
             tip = "Shows tick separators on the Player castbar while channeling.\n\nSupported spells use their actual tick count, including "
                 .. "supported talent and channel-duration changes. Unsupported channels keep five evenly spaced fallback lines. Custom "
                 .. "channel tick settings override the automatic layout.\n\nThe markers are event-driven and add no recurring channel polling." },
+        { "castbarChannelTickSound", "flowToggle", false, "Play a sound on channel ticks", "MSUF2_CASTBAR_TICK_SOUND" },
         { "castbarAccentLastTick", "flowToggle", false, "Highlight last channel tick", "MSUF2_CASTBAR_LAST_TICK",
             after = GP.RequestCastPreviewRefresh, gate = GATES.ticks },
     })

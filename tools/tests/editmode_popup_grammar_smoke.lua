@@ -113,6 +113,39 @@ local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or
 local function LineText(line) return line and line:IsShown() and line._label:GetText() or nil end
 local function Field(widget, name) return widget and widget[name] end
 
+-- Search opens the castbar popup before the deferred Edit Mode entry has run.
+local function FinishEntry()
+    local scheduler = core.Scheduler.frame
+    for i = 1, 16 do
+        Settle()
+        local tick = scheduler:GetScript("OnUpdate")
+        if not tick then return end
+        tick(scheduler, 0.016)
+    end
+end
+for _, route in ipairs({ "direct", "cancel", "settled" }) do
+    assert(EM2.State.Enter("castbar_player"))
+    if route == "settled" then FinishEntry() end
+    assert(EM2.CastPopup.Open("player"))
+    local frames = core.Castbars.Frames
+    local function CheckLive()
+        local player = frames.player
+        assert(not player or not (player.MSUF_testMode or player._msufTestActive), "popup put a test on the live player castbar")
+    end
+    CheckLive()
+    assert(frames.playerPreview and frames.playerPreview.MSUF_testMode, "popup did not test the preview bar")
+    FinishEntry()
+    if route == "cancel" then
+        EM2.State.CancelAll()
+    else
+        EM2.CastPopup.Close()
+        EM2.State.Exit("save")
+    end
+    FinishEntry()
+    CheckLive()
+    assert(not frames.playerPreview:IsShown(), "player castbar preview stayed visible after exit")
+end
+
 assert(EM2.State.Enter("player"))
 Settle()
 local hud = assert(Named("MSUF_EM2_HUD"), "toolbar missing")

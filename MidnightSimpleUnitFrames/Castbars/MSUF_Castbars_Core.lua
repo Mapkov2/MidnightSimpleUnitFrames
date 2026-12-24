@@ -551,7 +551,7 @@ Core.ResolveCastbarIconFrameLevel = ResolveCastbarIconFrameLevel
 
 -- The castbar occupies one universal user-layer slot. Its children retain
 -- their established detail ordering inside that slot.
-local function ApplyCastbarFrameLayer(frame, general, forcedUnit)
+local function ApplyCastbarFrameLayer(frame, general, forcedUnit, previewBase)
     if not frame then return end
     local unit = NormalizeCastbarUnit(forcedUnit) or NormalizeCastbarUnit(frame.unit)
     if not unit then return end
@@ -561,8 +561,12 @@ local function ApplyCastbarFrameLayer(frame, general, forcedUnit)
     SyncCastbarFrameStrata(frame, anchor, unit)
     local layers = MSUF.UF and MSUF.UF.Layers
     local rootLevel = layers and layers.ElementLevel and layers.ElementLevel(layer, 0, 0) or layer
-    local statusLevel = rootLevel + 1
     local iconLevel = ResolveCastbarIconFrameLevel(unit, general)
+    if previewBase then
+        rootLevel = rootLevel + previewBase
+        if iconLevel then iconLevel = iconLevel + previewBase end
+    end
+    local statusLevel = rootLevel + 1
     SetCastbarFrameLevel(frame, rootLevel)
     SetCastbarFrameLevel(frame.statusBar, statusLevel)
     SetCastbarFrameLevel(frame._msufPCIconHost, iconLevel or (statusLevel + 3))

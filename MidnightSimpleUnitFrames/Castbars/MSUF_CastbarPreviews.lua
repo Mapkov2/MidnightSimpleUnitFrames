@@ -400,7 +400,10 @@ local function SetUnitTestMode(unit, enabled, transient)
     local requested = transient and enabled == true or general[config.test] == true
     local active = EditModeCastbarPreviewActive() and requested
     local frame
-    if unit == "player" and not (general.castbarPlayerPreviewEnabled and Frames.playerPreview) then
+    -- Search can open the castbar popup before the editor has built its preview frames.
+    local editor = MSUF.EditModeController
+    local editing = editor and editor.State.IsActive()
+    if unit == "player" and not editing and not (general.castbarPlayerPreviewEnabled and Frames.playerPreview) then
         Manager.InitSafePlayerCastbar()
         frame = Frames.player
     else

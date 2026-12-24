@@ -125,7 +125,7 @@ function Surface.Paint(scene)
   end
   C.KickReady.KickReady_ApplyLayout(frame)
   scene.paintTarget(frame, sample)
-  C.Core.ApplyCastbarFrameLayer(frame, g, scene.key)
+  C.Core.ApplyCastbarFrameLayer(frame, g, scene.key, opts.levelBase)
   local fraction, total = Progress(scene)
   C.Core.ApplyCastbarSparkVisual(frame, g)
   if scene.key == "player" then

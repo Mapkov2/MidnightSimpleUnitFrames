@@ -129,7 +129,7 @@ else
     }
     if IS_FOREVER then
         -- Three bolts including the one at channel start, so two periods.
-        local penanceTicks = { ticks = 2 }
+        local penanceTicks = { ticks = 2, initialBolt = true }
         for channelID, requestID in pairs(PENANCE_REQUEST_ID) do
             CHANNEL_TICK_DATA[channelID] = penanceTicks
             CHANNEL_TICK_DATA[requestID] = penanceTicks
@@ -181,6 +181,11 @@ local function PlayerKnowsSpell(spellID)
     return issecretvalue(known) ~= true and known == true
 end
 
+local function FixedTickCount(data, knows)
+    if data.modSpell and knows(data.modSpell) then return data.modTicks end
+    return data.ticks
+end
+
 local function CreateAutomaticMarkerLayout(PlayerKnowsSpell)
 return function(frame)
     local tickData = CHANNEL_TICK_DATA[ActiveSpellID(frame)]
@@ -195,10 +200,7 @@ return function(frame)
             tickCount = math.floor((duration / tickData.tickInterval) + 0.0001)
         end
     else
-        tickCount = tickData.ticks
-        if tickData.modSpell and tickData.modTicks and PlayerKnowsSpell(tickData.modSpell) then
-            tickCount = tickData.modTicks
-        end
+        tickCount = FixedTickCount(tickData, PlayerKnowsSpell)
     end
 
     tickCount = PlainNumber(tickCount)
@@ -213,6 +215,77 @@ return function(frame)
 end
 end
 local AutomaticMarkerLayout = CreateAutomaticMarkerLayout(PlayerKnowsSpell)
+
+-- Only real, recognized player channels have an audible cadence. Never
+-- sonify the visual fallback or user-positioned decorative separators.
+local function TickSoundEnabled()
+    local db = Config.Read()
+    return db and db.general and db.general.castbarChannelTickSound == true
+end
+
+function ChannelTicks.StopSound(frame)
+    local timer = frame._msufTickTimer
+    if timer then
+        timer:Cancel()
+        frame._msufTickTimer = nil
+    end
+end
+
+local function SoundTick(frame)
+    frame._msufTickTimer = nil
+    if not frame.MSUF_isChanneled or not frame:IsVisible() or not TickSoundEnabled() then return end
+    local now, finish = GetTime(), frame._msufTickFinish
+    if now > finish + .1 then return end
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON, "SFX")
+    -- Anchor to the channel clock, skipping missed beats after a stall.
+    local step = frame._msufTickStep
+    local start = frame._msufTickStart
+    local nextBeat = math.max(frame._msufTickNext + 1, math.floor((now - start) / step + .0001) + 1)
+    frame._msufTickNext = nextBeat
+    local due = start + nextBeat * step
+    if due <= finish then
+        frame._msufTickTimer = C_Timer.NewTimer(due - now, frame._msufTickCallback)
+    end
+end
+
+function ChannelTicks.StartSound(frame, startMS, endMS, sequenceID)
+    if not TickSoundEnabled() then
+        if frame._msufTickTimer then ChannelTicks.StopSound(frame) end
+        return
+    end
+    local data = not frame.isEmpower and CHANNEL_TICK_DATA[ActiveSpellID(frame)]
+    local start, finish = PlainNumber(startMS), PlainNumber(endMS)
+    if not data or not start or not finish or finish <= start then
+        if frame._msufTickTimer then ChannelTicks.StopSound(frame) end
+        return
+    end
+    -- Visual markers are capped. Audio follows the spell's actual periods,
+    -- leaving any partial interval at the end of the cast silent.
+    local duration = (finish - start) / 1000
+    local step = data.tickInterval or duration / FixedTickCount(data, PlayerKnowsSpell)
+    local count = math.floor(duration / step + .0001)
+    start = start / 1000
+    finish = start + count * step
+    -- Timing can be corrected mid-channel. Only the cast identity owns the first bolt.
+    local sequence = PlainNumber(sequenceID)
+    local same = frame._msufTickData == data and frame._msufTickSequence == sequence
+        and (sequence ~= nil or frame._msufTickStart == start)
+    if frame._msufTickTimer then
+        if same and frame._msufTickFinish == finish and frame._msufTickStep == step then return end
+        ChannelTicks.StopSound(frame)
+    end
+    local now = GetTime()
+    if finish <= now or step < .05 then return end
+    local nextBeat = math.max(same and frame._msufTickNext or 1, math.floor((now - start) / step + .0001) + 1)
+    if nextBeat > count then return end
+    frame._msufTickStart, frame._msufTickData, frame._msufTickSequence = start, data, sequence
+    frame._msufTickStep, frame._msufTickFinish, frame._msufTickNext = step, finish, nextBeat
+    if data.initialBolt and not same and nextBeat == 1 and frame:IsVisible() then
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON, "SFX")
+    end
+    if not frame._msufTickCallback then frame._msufTickCallback = function() SoundTick(frame) end end
+    frame._msufTickTimer = C_Timer.NewTimer(start + nextBeat * step - now, frame._msufTickCallback)
+end
 
 local function CreateTickConfig(AutomaticMarkerLayout)
 return function(frame)

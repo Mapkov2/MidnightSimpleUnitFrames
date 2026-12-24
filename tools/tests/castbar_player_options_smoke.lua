@@ -411,6 +411,78 @@ Check(target ~= nil, "range composition was not exercised")
 env.MSUF_UnitEditModeActive = true
 g.castbarPlayerShowSpellRank = false
 C.Config.Compile("style")
+do
+    local timer, sound, kit, clock = env.C_Timer.NewTimer, env.PlaySound, env.SOUNDKIT, env.GetTime
+    local now, fired, pending = 0, 0
+    env.GetTime = function() return now end
+    env.SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 1 }
+    env.PlaySound = function(id) assert(id == 1); fired = fired + 1 end
+    env.C_Timer.NewTimer = function(delay, fn)
+        assert(not pending and delay > 0)
+        pending = { when = now + delay, fn = fn, Cancel = function() pending = nil end }
+        return pending
+    end
+    local f = { _msufActiveSpellID = 15407, MSUF_isChanneled = true, IsVisible = function() return true end }
+    C.ChannelTicks.StartSound(f, 0, 3000)
+    Check(not pending, "tick sound default")
+    g.castbarChannelTickSound = true
+    C.Config.Compile()
+    C.ChannelTicks.StartSound(f, 0, 3000)
+    while pending and fired < 10 do
+        local tick = pending
+        pending, now = nil, tick.when
+        tick.fn()
+    end
+    Check(fired > 0 and fired <= 6 and math.abs(now - 3) < .001, "channel audio cadence")
+    C.ChannelTicks.StartSound(f, 3000, 6000)
+    C.ChannelTicks.StopSound(f)
+    Check(not pending, "channel sound survived interruption")
+    f._msufActiveSpellID = 999999
+    C.ChannelTicks.StartSound(f, 3000, 6000)
+    Check(not pending, "fallback markers made sounds")
+    if flavor == "Forever" or flavor == "Mainline" then
+        local first = flavor == "Forever"
+        f._msufActiveSpellID = first and 402261 or 198013
+        f._msufPlainTotal = 3
+        fired, now = 0, 3
+        C.ChannelTicks.StartSound(f, 3000, 6000, 31)
+        C.ChannelTicks.StartSound(f, 3000, 6000, 31)
+        Check(fired == (first and 1 or 0), "initial bolt missing or replayed on update")
+        Check(pending and math.abs(pending.when - (first and 4.5 or 3.2)) < .001, "sound inherited the visual cap")
+        if first then
+            now = 3.25
+            C.ChannelTicks.StartSound(f, 3100, 6000, 31)
+            Check(fired == 1 and math.abs(pending.when - 4.55) < .001, "time correction replayed the initial bolt")
+            local tick = pending
+            pending, now = nil, tick.when
+            tick.fn()
+            C.ChannelTicks.StartSound(f, 3200, 6000, 31)
+            Check(fired == 2 and math.abs(pending.when - 6) < .001, "time correction replayed a completed pulse")
+        end
+        while pending and fired < 20 do
+            local tick = pending
+            pending, now = nil, tick.when
+            tick.fn()
+        end
+        Check(fired == (first and 3 or 15) and not pending, "audible channel pulse count")
+        now, fired = 7, 0
+        C.ChannelTicks.StartSound(f, 7000, 9750, 32)
+        if first then
+            Check(fired == 1, "new channel missed its initial bolt")
+        else
+            while pending and fired < 20 do
+                local tick = pending
+                pending, now = nil, tick.when
+                tick.fn()
+            end
+            Check(fired == 13 and math.abs(now - 9.6) < .001, "partial period changed sound timing")
+        end
+        C.ChannelTicks.StopSound(f)
+    end
+    g.castbarChannelTickSound = false
+    C.Config.Compile()
+    env.C_Timer.NewTimer, env.PlaySound, env.SOUNDKIT, env.GetTime = timer, sound, kit, clock
+end
 local hideTicks = C.ChannelTicks.PlayerChannelHasteMarkers_Hide
 local tickHides = 0
 C.ChannelTicks.PlayerChannelHasteMarkers_Hide = function(...)
@@ -691,6 +763,20 @@ do
 end
 g.showGCDBar, g.castbarFadeEnabled = false, true
 applySettings()
+if flavor == "Mainline" or flavor == "Forever" then
+    g.castbarShowChannelTicks, g.castbarChannelTickSound = false, true
+    C.Config.Compile()
+    StartChannel("Audio-only", "Mind Flay", 132, 15407)
+    Check(player._msufTickTimer and not player._msufPlayerChannelTickRuntimeActive, "audio-only channel did not start")
+    world:StartChannel("player", "Fire Breath", 1.2, 133, { empowered = true, spellID = 357208 })
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "Empower-audio", 357208, 133)
+    Check(player.isEmpower and not player._msufTickTimer, "empower inherited an audio-only timer")
+    world.channeling.player = nil
+    world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "Empower-audio", 357208, true, nil, 133)
+    g.castbarChannelTickSound = false
+    C.Config.Compile()
+    world:Advance(.5)
+end
 local violations = stopWatch()
 Check(#violations == 0, table.concat(violations, "\n"))
 Check(#world.errors == 0, table.concat(world.errors, "\n"))
