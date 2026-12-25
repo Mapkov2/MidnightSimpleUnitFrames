@@ -2,7 +2,7 @@
 -- The shared castbar look, the power gradient direction, the status icon style and the new icon animation go back with All
 -- frames. The question names three changed settings and says how many more there are. All frames also brings the shared font
 -- back on screen, in the Suite and in the swing timer, as the Fonts reset does; Undo, Redo and a session revert show theirs.
--- Pet Target, which the shipped factory profile leaves out, goes back to what a new profile has.
+-- Pet Target goes back to what a new profile has, including inherited texture defaults and screen-relative placement.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
@@ -16,7 +16,8 @@ local M, core = mw.M, mw.core
 assert(M.Open("home"))
 mw:RunTimers()
 local g = mw.env.MSUF_DB.general
-local factory = core.MSUF_CreateFactoryDefaultProfile().general
+local fresh = core.MSUF_CreateFactoryDefaultProfile()
+local factory, animation = fresh.general, fresh.auras3.shared.animateNewIcons
 local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
 
 local OWN = {
@@ -44,12 +45,12 @@ local function Check(keys, reset, why)
 end
 
 Seed()
-mw.env.MSUF_DB.auras3.shared.animateNewIcons = true
+mw.env.MSUF_DB.auras3.shared.animateNewIcons = not animation
 assert(M.ResetPageToDefaults("frame_defaults"))
 mw:RunTimers()
 for unit, keys in pairs(OWN) do Check(keys, false, "All frames reset took the castbar of " .. unit) end
 Check(SHARED, true, "All frames reset left a shared setting")
-assert(mw.env.MSUF_DB.auras3.shared.animateNewIcons == false, "All frames reset left the new icon animation")
+assert(mw.env.MSUF_DB.auras3.shared.animateNewIcons == animation, "All frames reset left the new icon animation")
 
 do
     local db = mw.env.MSUF_DB
@@ -90,7 +91,20 @@ local _, lines = listed:gsub("\n", "")
 assert(lines == 3 and listed:match("\nand %d+ more$"), "the question hides further changes:\n" .. listed)
 
 local function CheckPetTarget(want, why)
-    local saved, wrong = mw.env.MSUF_DB.pettarget, {}
+    local saved, wrong = M.DeepCopy(mw.env.MSUF_DB.pettarget), {}
+    -- Compare the reset at the current screen height. Undo must restore the exact saved values.
+    if want == newPetTarget then
+        local filled = core.PublicGlobals.MSUF_NormalizeProfileDefaults({ pettarget = M.DeepCopy(saved) }, true).pettarget
+        for key in pairs(want) do
+            if key:match("^texLayer") and saved[key] == nil then saved[key] = filled[key] end
+        end
+        if want.screenPositionMode == "relativeHeight" then
+            want = M.DeepCopy(want)
+            local height = mw.env.UIParent:GetHeight()
+            core.ProfileFields.ScaleScreenPlace(want, height / want.screenPositionHeight)
+            want.screenPositionHeight = height
+        end
+    end
     for key, value in pairs(want) do
         if type(value) ~= "table" and saved[key] ~= value then wrong[#wrong + 1] = key end
     end
