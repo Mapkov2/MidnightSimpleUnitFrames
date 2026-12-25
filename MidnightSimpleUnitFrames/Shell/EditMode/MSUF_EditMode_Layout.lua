@@ -507,8 +507,9 @@ local function ApplyGroupDragPosition(d, centerX, centerY, uiScale)
     local bar = d.bar
     -- An external shell can report a release without moving its proxy. Match
     -- its half-pixel threshold before detaching Priority or starting history.
+    -- An arrow key step is exact and can be smaller than that at a small UI scale.
     local atOrigin
-    if not d.lastGroupTargetCX or d.restoreAttachment then
+    if (not d.lastGroupTargetCX or d.restoreAttachment) and not d.exactStep then
         local threshold = 0.5 / (uiScale or d.uiScale)
         atOrigin = abs(centerX - d.startCX) <= threshold and abs(centerY - d.startCY) <= threshold
         if atOrigin then
@@ -1347,6 +1348,7 @@ function Ticker.NudgeGroup(lead, members, dx, dy)
     for i = 1, #items do
         local d = items[i]
         if not d.rides then
+            d.exactStep = true
             SetActiveDragFlags(d, true)
             d.strategy:applyDrag(d, d.startCX + dx, d.startCY + dy, d.uiScale, "preview")
             SetActiveDragFlags(d, false)

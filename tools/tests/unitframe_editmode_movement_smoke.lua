@@ -2044,6 +2044,21 @@ do
                 ("group: 5 arrow key presses (%d/%d) moved Player by %g/%g and the raid by %g/%g"):format(arrow[1], arrow[2],
                     x - playerX, y - playerY, raidX - startX, raidY - startY))
         end
+        -- At the 4K scale one step is smaller than the jitter a mouse release may leave.
+        ui:SetScale(768 / 2160)
+        EM2.Movers.SyncAll()
+        for _, step in ipairs({ 1, -1 }) do
+            local playerX, raidX = playerConf.offsetX, raid.offsetX
+            for _ = 1, 5 do
+                Check(EM2.Nudge.By(step, 0), "group: the arrows were refused at the 4K scale")
+                world.widgets:RunTimers()
+            end
+            Check(playerConf.offsetX == playerX + 5 * step and raid.offsetX == raidX + 5 * step,
+                ("group: 5 arrow key presses at the 4K scale moved Player by %g and the raid by %g"):format(
+                    playerConf.offsetX - playerX, raid.offsetX - raidX))
+        end
+        ui:SetScale(1)
+        EM2.Movers.SyncAll()
         shift = true
         for _, key in ipairs({ "gf_raid", riderKey, riderKey }) do Press(key) end
         shift, inRaid = false, wasInRaid
