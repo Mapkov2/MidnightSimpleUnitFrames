@@ -173,6 +173,22 @@ local function Scenario(flavor, style, restricted)
         host.visible,independent=true,false
         helper.Refresh();Gain()
         Check(tick.duration and tick.parent==host,"visible Player frame lost its pulse")
+        -- The real hide rule: out of combat only it writes the bars' alpha, whatever Mana does.
+        function methods:RegisterEvent(k) self.events[k]=true end
+        assert(loadfile(root.."/MidnightSimpleUnitFrames/ClassPower/MSUF_CP_Visibility.lua"))("MSUF",ns)
+        bars.resourceExtraHideOOC=true
+        local function Both(value,message) Check(five.alpha==value and tick.alpha==value,message) end
+        local function Regen(event) for _,f in ipairs(frames) do if f.events[event] then f.scripts.OnEvent(f,event) end end end
+        helper.Refresh()
+        Both(0,"refresh showed markers that are hidden out of combat")
+        Gain();Both(0,"a mana gain showed markers that are hidden out of combat")
+        Fire("UNIT_SPELLCAST_SUCCEEDED","cast",42);Both(0,"a cast showed markers that are hidden out of combat")
+        Regen("PLAYER_REGEN_DISABLED");combat=true
+        Both(1,"combat did not show the markers");Gain();Both(1,"a mana gain in combat hid the markers")
+        combat=false;Regen("PLAYER_REGEN_ENABLED")
+        Gain();Both(0,"the first mana gain after combat showed the markers again")
+        bars.resourceExtraHideOOC=nil
+        helper.Refresh();Both(1,"the markers stayed hidden without the rule")
         ns.ResourceVisibility=nil
         helper.Refresh()
     end

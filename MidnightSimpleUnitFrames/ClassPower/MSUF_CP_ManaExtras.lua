@@ -138,6 +138,8 @@ local function LayoutMarker(bar, host, key)
 end
 local function MarkerAlpha()
     if not (state.rule or state.ticks) or not state.fullCurve or not UnitPowerPercent then return end
+    -- Out of combat the hide rule owns the bars' alpha (MSUF_CP_Visibility.lua).
+    if state.hideOOC and not InCombatLockdown() then return end
     local alpha = UnitPowerPercent("player", 0, true, state.fullCurve)
     if E.NotSecret(alpha) and type(alpha) ~= "number" then return end
     for _, bar in ipairs(state.markers) do
@@ -654,6 +656,7 @@ Refresh = function()
     state.rule=regenTimers and b.manaRegenPause==true
     state.ticks=regenTimers and b.manaGainPulse==true
     state.preview=b.manaUpcomingCost==true
+    state.hideOOC=b.resourceExtraHideOOC==true
     local host=ResolveHost()
     if host==false then
         Disable()
