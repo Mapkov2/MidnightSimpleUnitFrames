@@ -435,8 +435,7 @@ end
 --- tab stops eating clicks at the left screen edge. An expanded invisible panel
 --- keeps its toggles so the user can still collapse it; the toggle hook hands them
 --- back to click-through afterwards. EnableMouse is protected once the frame is,
---- so a combat request parks the wanted state for regen -- the alpha write already
---- did the visible half.
+--- so a combat request parks the wanted state for regen.
 local function ApplyRaidManagerMouse(manager, enabled)
   if not (manager and MouseScriptable(manager)) then
     return
@@ -482,6 +481,12 @@ local function ApplyRaidManagerMouse(manager, enabled)
   raidManagerPendingMouse = nil
 end
 
+--- The tab fades only with its mouse: while a fight keeps that on, the tab stays on screen instead of taking clicks unseen.
+local function ApplyHiddenRaidManager(manager, gamepadLit, shortcutLit)
+  ApplyRaidManagerMouse(manager, shortcutLit)
+  manager:SetAlpha((gamepadLit or shortcutLit or raidManagerPendingMouse == false) and 1 or 0)
+end
+
 --- A collapse click fades a MOUSEOVER panel and hands a HIDDEN panel's toggles
 --- back to click-through.
 local function RaidManagerOnToggleClick()
@@ -510,7 +515,9 @@ end
 
 --- Blizzard's expansion shows displayFrame. Listen there for the Suite's Raid
 --- Manager shortcut and Blizzard's gamepad binding, which holds its own function
---- reference. Closing the display gives visibility and mouse handling back to the mode.
+--- reference. An open panel is visible in every mode, because its buttons (Leave Party
+--- among them) take clicks at alpha 0 as well. Closing the display gives visibility
+--- and mouse handling back to the mode.
 local function RaidManagerGamepadUIActive()
   local inputUtil = InputUtil
   return type(inputUtil) == "table" and type(inputUtil.IsGamepadUIEnabled) == "function"
@@ -522,24 +529,20 @@ local function RaidManagerDisplayOnShow()
   if not manager or raidManagerEffectiveMode == "SHOW" or manager.collapsed ~= false then return end
   if RaidManagerGamepadUIActive() then
     raidManagerExpandedBy = "gamepad"
-  elseif raidManagerMode ~= "HIDDEN" then
+  else
     raidManagerExpandedBy = "shortcut"
     ApplyRaidManagerMouse(manager, true)
-  else
-    return
   end
   manager:SetAlpha(1)
 end
 
 local function RaidManagerDisplayOnHide()
   local manager = CompactRaidFrameManager
-  local expandedBy = raidManagerExpandedBy
-  if not (manager and expandedBy) then return end
+  if not (manager and raidManagerExpandedBy) then return end
   raidManagerExpandedBy = nil
-  if raidManagerEffectiveMode == "SHOW" then return end
-  if raidManagerEffectiveMode == "MOUSEOVER" and MouseIsOverRaidManager(manager) then return end
+  if raidManagerEffectiveMode == "HIDDEN" then return ApplyHiddenRaidManager(manager, false, false) end
+  if raidManagerEffectiveMode == "SHOW" or MouseIsOverRaidManager(manager) then return end
   manager:SetAlpha(0)
-  if expandedBy == "shortcut" and raidManagerEffectiveMode == "HIDDEN" then ApplyRaidManagerMouse(manager, false) end
 end
 
 local raidManagerDisplayHooked = false
@@ -569,8 +572,7 @@ local function KeepRaidContainerOpaque(lowered)
 end
 
 --- The single owner of the tab's visibility. Every mode resolves to a plain
---- alpha + mouse pair, so switching between them is always fully reversible and never
---- needs a protected call for the part the user actually sees.
+--- alpha + mouse pair, so switching between them is always fully reversible.
 ---   AUTO      gone while MSUF owns the live group frames, untouched otherwise
 ---   SHOW      always visible, even with MSUF group frames on
 ---   MOUSEOVER invisible until hovered
@@ -590,23 +592,16 @@ local function ApplyRaidManagerMode()
   raidManagerEffectiveMode = mode
   -- The toggle hook hands a collapsed HIDDEN panel's toggles back to click-through.
   if mode == "HIDDEN" then EnsureRaidManagerHooks(manager) end
-  if IS_CLASSIC_FAMILY then
-    KeepRaidContainerOpaque(mode ~= "SHOW")
-  elseif mode ~= "SHOW" then
-    EnsureRaidManagerDisplayHooks(manager)
-  end
-  -- An open gamepad panel stays lit until it closes (RaidManagerDisplayOnHide).
-  if raidManagerDisplayHooked and mode ~= "SHOW" and manager.collapsed == false and RaidManagerGamepadUIActive() then
-    raidManagerExpandedBy = "gamepad"
+  if IS_CLASSIC_FAMILY then KeepRaidContainerOpaque(mode ~= "SHOW") end
+  if mode ~= "SHOW" then EnsureRaidManagerDisplayHooks(manager) end
+  -- An open panel stays lit until it closes (RaidManagerDisplayOnHide).
+  if raidManagerDisplayHooked and mode ~= "SHOW" and manager.collapsed == false then
+    raidManagerExpandedBy = RaidManagerGamepadUIActive() and "gamepad" or raidManagerExpandedBy or "shortcut"
   end
   local gamepadLit = raidManagerExpandedBy == "gamepad" and mode ~= "SHOW"
-  local shortcutLit = raidManagerExpandedBy == "shortcut" and raidManagerMode == "AUTO"
+  local shortcutLit = raidManagerExpandedBy == "shortcut"
 
-  if mode == "HIDDEN" then
-    manager:SetAlpha((gamepadLit or shortcutLit) and 1 or 0)
-    ApplyRaidManagerMouse(manager, shortcutLit)
-    return
-  end
+  if mode == "HIDDEN" then return ApplyHiddenRaidManager(manager, gamepadLit, shortcutLit) end
   ApplyRaidManagerMouse(manager, true)
   if mode == "MOUSEOVER" then
     EnsureRaidManagerHooks(manager)
@@ -616,12 +611,14 @@ local function ApplyRaidManagerMode()
   manager:SetAlpha(1)
 end
 
---- Menu entry point. The alpha half lands immediately even in combat, so the dropdown
---- always looks like it did something.
+--- Menu entry point. In combat a tab that cannot drop its mouse hides once the fight is over.
 function GF.ApplyBlizzardRaidManagerMode()
   ApplyRaidManagerMode()
   return raidManagerMode
 end
+
+--- The Suite's Raid Manager shortcut asks this first: "Always hidden" keeps the panel closed.
+function GF.IsRaidManagerHidden() return raidManagerMode == "HIDDEN" end
 
 local BASE_EVENTS = {
   "ADDON_LOADED",
@@ -861,10 +858,7 @@ local function FlushPending()
     end
     pendingHide[frame] = nil
   end
-  if raidManagerPendingMouse ~= nil then
-    local wanted = raidManagerPendingMouse
-    ApplyRaidManagerMouse(CompactRaidFrameManager, wanted)
-  end
+  if raidManagerPendingMouse ~= nil then ApplyRaidManagerMode() end
 end
 
 local function OnEvent(self, event, arg1)

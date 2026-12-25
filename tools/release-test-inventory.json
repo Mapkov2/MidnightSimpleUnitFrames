@@ -118,7 +118,8 @@
       "phase": "runtime",
       "clients": [
         "Mainline",
-        "Forever"
+        "Forever",
+        "Vanilla"
       ]
     },
     {
