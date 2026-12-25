@@ -156,8 +156,8 @@ local function Helpers(K)
     local function Register(id, build, o)
         local gate = o.gate
         if type(gate) ~= "function" then gate = K.gate[gate] end
-        Specs.AddRow(id, function()
-            local row = build()
+        Specs.AddRow(id, function(env)
+            local row = build(env)
             local kind = ROW_KIND[row[1]]
             return { kind = kind, row = row, enabled = gate, dependents = o.dependents, beforeBind = row.beforeBind,
                 reason = o.reason or K.reason[o.needs], value = o.value, spec = function() return (o.declare or Declaration)(row, kind) end }
@@ -171,13 +171,23 @@ local function Helpers(K)
             local path = prefix .. "." .. def[2]
             local rowNeeds = def.needs
             if rowNeeds == nil then rowNeeds = needs end
-            K.Add(path, function()
+            K.Add(path, function(env)
                 local row = { def[1], def[2], def[3], def.args and def.args() or def[4], field = def.field, policy = def.policy,
                     apply = def.apply, labelKey = def.labelKey, meta = Meta(path) }
                 row.get, row.set = Page.RowAccessors(NO_PAGE, row, source, apply)
                 if def.powerSlot then
                     row.beforeBind = function(control)
                         control._msuf2TextFormat = Specs.TextFormat("player", true, def.field .. "HidePercentSymbol")
+                    end
+                elseif def.title then
+                    row.beforeBind = function(control)
+                        local label = row[4][1]
+                        M.TrackRefresh(env.ctx, function()
+                            local nextLabel = def.title()
+                            if label == nextLabel then return end
+                            label = nextLabel
+                            M.Theme.SetTranslatedText(control._msuf2Title, M.Tr(label))
+                        end)
                     end
                 elseif def.followsBars then
                     row.beforeBind = function(control) control._msuf2EmptyChoice = FollowsBarTexture end
@@ -251,8 +261,8 @@ local function RegisterClassResource(K)
     K.Controls("layout", "bars", A.ApplyClassPower, {
         { "dropdown", "shape", "BAR", { "Class Resource shape", SHAPES }, field = "classPowerShape", gate = "cp", dependents = true },
         -- The title follows the shape, the id label does not.
-        { "slider", "height", 4, nil, field = "classPowerHeight", gate = "cpPlayer", needs = "cpPlayer", labelKey = "Height",
-            args = function() return { A.NormalizeClassPowerShape(A.Bars().classPowerShape) == "BAR" and "Height" or "Pip size", 2, 30, 1 } end },
+        { "slider", "height", 4, { "Height", 2, 30, 1 }, field = "classPowerHeight", gate = "cpPlayer", needs = "cpPlayer",
+            title = function() return A.NormalizeClassPowerShape(A.Bars().classPowerShape) == "BAR" and "Height" or "Pip size" end },
         { "dropdown", "widthMode", "player", { "Width mode", WIDTH_MODES }, field = "classPowerWidthMode", apply = A.ApplyClassPowerSource,
             help = "Auto fit pips is active only for Circle, Diamond and Hex. It uses pip count x pip size plus gaps.",
             gate = "cpPlayer", needs = "cpPlayer", dependents = true },
@@ -744,15 +754,21 @@ local function RegisterMarks(K)
         A.ApplyClassPower()
     end
     -- The value slider's range follows the rule's power; the spell box is for Spell mode only.
-    local function BeforeBind(key)
+    local function BeforeBind(key, ctx)
         return function(widget)
             if key == "spellID" then
                 widget:SetMaxLetters(255)
                 return
             end
-            widget._msuf2Refreshing = true
-            widget:SetMinMaxValues(0, Extras.SliderMax(Rule()))
-            widget._msuf2Refreshing = nil
+            local maximum
+            M.TrackRefresh(ctx, function()
+                local nextMax = Extras.SliderMax(Rule())
+                if nextMax == maximum then return end
+                maximum = nextMax
+                widget._msuf2Refreshing = true
+                widget:SetMinMaxValues(0, maximum)
+                widget._msuf2Refreshing = nil
+            end)
         end
     end
     local function Contract(row, key)
@@ -796,7 +812,7 @@ local function RegisterMarks(K)
             reason = W.ReasonChain(NoMark, W.SetValueReason("Value mode", key == "spellID" and "Spell minimum cost (out of combat)" or nil,
                 ModeFits))
         end
-        K.Register(ControlId("resource_extras." .. path), function()
+        K.Register(ControlId("resource_extras." .. path), function(env)
             local row = { def[1], key, def[3], def[4], commitOnBlur = def.commitOnBlur, tip = def.tip, meta = Extras.Meta(path),
                 scope = "resourceMarks" }
             local paths = { "bars.resourceMarks.{selected}." .. key }
@@ -805,7 +821,7 @@ local function RegisterMarks(K)
             row.setting.resolve = function() return "bars.resourceMarks." .. tostring(Extras.MarkIndex(A.Bars)) .. "." .. key end
             row.get = function() return Read(row, key) end
             Contract(row, key)
-            if valueRow then row.beforeBind = BeforeBind(key) end
+            if valueRow then row.beforeBind = BeforeBind(key, env.ctx) end
             return row
         end, { gate = gate, reason = reason, dependents = key == "mode" or key == "target" or key == "resource", declare = Extras.Declaration })
     end

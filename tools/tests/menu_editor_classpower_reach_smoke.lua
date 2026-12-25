@@ -55,6 +55,59 @@ do
     assert(low == 2 and high == 30)
     print("PASS class resource size endpoints")
 end
+do
+    local function Field(part, path)
+        local id = M.ControlMeta("classpower", "advanced", path).controlId
+        for _, row in ipairs(part.settings) do
+            if row.control == id then return reveal(part, row) end
+        end
+        error("missing " .. id)
+    end
+    local height = Field(resource, "layout.height")
+    local function SizeTitle(value)
+        Field(resource, "layout.shape")._msuf2OnValueChanged(value)
+        mw:RunTimers()
+        assert(Field(resource, "layout.height") == height)
+        return height._msuf2Title:GetText()
+    end
+    local pip, bar = SizeTitle("CIRCLE"), SizeTitle("BAR")
+    assert(pip == M.Tr("Pip size") and bar == M.Tr("Height"), "class resource titles: " .. pip .. "/" .. bar)
+    local marks = assert(ui.partByKey["Resource marks"])
+    local function Mark(key) return Field(marks, "resource_extras.marks." .. key) end
+    local extras, source = M.ResourceExtrasPage, M.AdvancedPage.Bars
+    local oldMax, oldType = mw.env.UnitPowerMax, mw.env.UnitPowerType
+    mw.env.UnitPowerType = function() return 0, "MANA" end
+    mw.env.UnitPowerMax = function(_, power) return power == 0 and 250000 or 120 end
+    extras.AddMark(source)
+    local slider = Mark("value")
+    local function Range(expected)
+        mw:RunTimers()
+        local _, high = slider:GetMinMaxValues()
+        assert(high == expected, "resource range ended at " .. high .. " instead of " .. expected)
+    end
+    Range(100)
+    Mark("mode")._msuf2OnValueChanged("ABSOLUTE")
+    Range(250000)
+    local box = slider.editBox
+    World.FireScript(box, "OnEditFocusGained")
+    box:SetText("125000")
+    World.FireScript(box, "OnEnterPressed")
+    World.FireScript(box, "OnEditFocusLost")
+    assert(slider:GetValue() == 125000)
+    World.FireScript(slider, "OnValueChanged", slider:GetValue())
+    assert(extras.MarkRule(source).value == 125000)
+    extras.AddMark(source)
+    ui:RefreshSelection()
+    Range(100)
+    extras.RemoveMark(source)
+    ui:RefreshSelection()
+    Range(250000)
+    Mark("mode")._msuf2OnValueChanged("PERCENT")
+    Range(100)
+    extras.RemoveMark(source)
+    mw.env.UnitPowerMax, mw.env.UnitPowerType = oldMax, oldType
+    print("PASS resource mark ranges and class resource size titles")
+end
 local found = 0
 for _, setting in ipairs(resource.settings) do
     if setting.control == "menu2.classpower.advanced.style.resources.combo.color" then
