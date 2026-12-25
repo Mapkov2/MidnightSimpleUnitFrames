@@ -322,7 +322,7 @@ end
 local function Ensure(host)
     HideSamples()
     state.host=host
-    if not host._msufManaExtrasSizeHook and host.HookScript then
+    if E.RequestRefresh and not host._msufManaExtrasSizeHook and host.HookScript then
         host._msufManaExtrasSizeHook=true
         host:HookScript("OnSizeChanged",function(self) if state.host==self and E.RequestRefresh then E.RequestRefresh() end end)
     end
@@ -717,7 +717,7 @@ end
 local function IsPending() return state.pending end
     E = boundE
     state = {}
-    events = CreateFrame("Frame")
+    events = E.events or CreateFrame("Frame")
     events:SetScript("OnEvent", OnEvent)
     return { Refresh = Refresh, Disable = Disable, PowerChanged = PowerChanged, IsPending = IsPending,
         PaintSample = function(host)

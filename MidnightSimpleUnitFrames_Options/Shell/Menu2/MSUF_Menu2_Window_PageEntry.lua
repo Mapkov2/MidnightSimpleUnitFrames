@@ -339,7 +339,10 @@ M.Assign(M, {
 })
 
 function M.DisposePageHeader(entry)
-    local records = type(entry) == "table" and entry.pageHeaders or nil
+    if type(entry) ~= "table" then return end
+    -- Discarded wrappers can still retain their entry through widget scripts.
+    if entry.barsPainter or entry.extrasPainter then entry.barsPainter, entry.extrasPainter = nil, nil end
+    local records = entry.pageHeaders
     if type(records) ~= "table" or #records == 0 then return end
     local active = M.scrollFrame and M.scrollFrame._msuf2StickyPageHeaders
     if type(active) == "table" then

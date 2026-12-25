@@ -75,6 +75,16 @@ end
 -- three levels above; marks go over both.
 local OVERLAY_LEVEL = 4
 
+-- The native bar outlives a discarded preview. Only the sample view owns its colour callback.
+local function SampleColorHook(view, callback)
+    view.colorHook = callback
+    local ref = setmetatable({ callback }, { __mode = "v" })
+    return function(...)
+        local paint = ref[1]
+        if paint then paint(...) end
+    end
+end
+
 -- Bound by MSUF.CPBuilders.ResourceMarks: its options table and the state
 -- of the one helper the resource-extras lifecycle builds per session.
 function MSUF.CPBuilders.ResourceMarks(boundE)
@@ -257,8 +267,7 @@ local function View(bar)
     view.r, view.g, view.b, view.a = bar:GetStatusBarColor()
     if not Number(view.r) or not Number(view.g) or not Number(view.b) then view.r, view.g, view.b = 1, 1, 1 end
     if not Number(view.a) then view.a = 1 end
-    -- The bar's owner keeps painting its base colour; follow it.
-    hooksecurefunc(bar, "SetStatusBarColor", function(_, r, g, b, a)
+    local function OnColor(_, r, g, b, a)
         if view.writing then return end
         -- The owner painted over the threshold colour.
         view.pr = nil
@@ -271,7 +280,8 @@ local function View(bar)
         -- A live Stagger tier write is followed by PaintStagger with the same
         -- sample. Reading here would paint twice, first with the old maximum.
         if view.enabled and (view ~= staggerView or E.sample) then Paint(view) end
-    end)
+    end
+    hooksecurefunc(bar, "SetStatusBarColor", E.sample and SampleColorHook(view, OnColor) or OnColor)
     return view
 end
 local function RestoreColor(view)
@@ -322,7 +332,7 @@ local function Overlay(host)
             overlay.formVisual, E.CP.druidMarkVisual = visual, visual
         end
         overlays[host] = overlay
-        if host.HookScript then
+        if E.RequestRefresh and host.HookScript then
             host:HookScript("OnSizeChanged", function()
                 if overlay.used and E.RequestRefresh then E.RequestRefresh() end
             end)

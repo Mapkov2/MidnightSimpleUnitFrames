@@ -113,8 +113,8 @@ end
 -- the cost is one test.
 local HAS_EXTRA_AURAS = MSUF.Client.IsRetail == true and MSUF.Client.IsForever ~= true
 local NONE, carrier = {}, {}
-local aux
-function Extras.ClearOnFrame()
+-- Each cached editor has its own Player scene. A painter's children stay on that scene for its lifetime.
+function Extras.ClearOnFrame(aux)
     if not (aux and aux.painted) then return end
     aux.painted, aux.example, aux.owner._msufSceneResourceExtra = nil, nil, nil
     aux:Configure(aux.owner, aux.CP, NONE, aux.player, aux.class, 1, 0, 1, 0, "MANA", true)
@@ -141,7 +141,7 @@ end
 -- The editor's part switch: the preview repaints when the part shows an example or the painter still has one up. A profile's own
 -- extras look the same on every part, so a switch between two parts without an example repaints nothing.
 function Extras.PartChanged(ui, part)
-    local box = ui.unitBox
+    local box, aux = ui.unitBox, ui.ctx.entry.extrasPainter
     if box and ui.scope == "player" and (part.key == "Class resource" or part.key == "Resource marks" or aux and aux.example) then
         box:RequestRefresh("MSUF2_UNIT_EDITOR_EXTRAS")
     end
@@ -150,13 +150,16 @@ end
 -- resource example never changes them, on every Player part. The marks of their parts find them on the frame
 -- (EditorPreview REGION_PARTS).
 -- UnitPreview_Layout measures these same regions for Fit, including their text offsets.
-local barsAux, barsShown
-local function PaintBars(frame, cp, bars, player, specIndex)
+local function PaintBars(entry, frame, cp, bars, player, specIndex)
     -- With both off, one paint hides what an earlier one showed; after it nothing runs.
     local wanted = bars.playerHPBarEnabled == true or bars.showAltMana == true
-    if not (wanted or barsShown) then return end
-    barsShown = wanted
-    barsAux = barsAux or MSUF.CPBuilders.NewAuxiliarySurface(frame)
+    local barsAux = entry.barsPainter
+    if not (wanted or barsAux and barsAux.shown) then return end
+    if not barsAux then
+        barsAux = MSUF.CPBuilders.NewAuxiliarySurface(frame)
+        entry.barsPainter = barsAux
+    end
+    barsAux.shown = wanted
     local _, class = UnitClass("player")
     local powerType, token = UnitPowerType("player")
     barsAux:Configure(frame, cp, bars, player, class, specIndex, 0, 1, powerType or 0, token or "MANA", true)
@@ -176,12 +179,13 @@ function Extras.PaintOnFrame(st)
     local part = ui.scope == "player" and ui.inspectedKey
     local bars, player = st.bars, st.conf or NONE
     if ui.scope == "player" then
-        PaintBars(st.mock._body, box._cpScene and box._cpScene.CP, bars, player, st.cpSpec and st.cpSpec.specIndex or 1)
+        PaintBars(entry, st.mock._body, box._cpScene and box._cpScene.CP, bars, player, st.cpSpec and st.cpSpec.specIndex or 1)
     end
     local effect, state = "marks", "active"
     if part == "Class resource" then effect, state = Extras.Selection() end
     local example = part == "Resource marks" or part == "Class resource" and effect ~= "own"
-    if not (part and (example or MSUF.CPBuilders.ResourceExtrasWanted(bars))) then return Extras.ClearOnFrame() end
+    local aux = entry.extrasPainter
+    if not (part and (example or MSUF.CPBuilders.ResourceExtrasWanted(bars))) then return Extras.ClearOnFrame(aux) end
     local class, powerType, token, pain, arcane
     carrier._resourceExtraExample = nil
     if example and effect ~= "marks" then
@@ -198,7 +202,10 @@ function Extras.PaintOnFrame(st)
     if not HAS_EXTRA_AURAS then pain, arcane = false, false end
     local seconds, soul = Extras.ArcaneSample(carrier, tonumber(bars.arcaneWindowWarnSeconds) or 3)
     local frame = st.mock._body
-    aux = aux or MSUF.CPBuilders.NewAuxiliarySurface(frame)
+    if not aux then
+        aux = MSUF.CPBuilders.NewAuxiliarySurface(frame)
+        entry.extrasPainter = aux
+    end
     local cp, count = box._cpScene and box._cpScene.CP, box._cpSample or NONE
     aux.sample.hp, aux.sample.mana, aux.sample.power = .74, .68, .72
     aux:Configure(frame, cp, bars, player, class, st.cpSpec and st.cpSpec.specIndex or 1, count.count or 0, count.maximum or 1,

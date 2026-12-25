@@ -251,6 +251,18 @@ do
     CheckFit(1)
     Bars({ playerHPBarOffsetX = 1000, playerHPBarOffsetY = -1000, altManaOffsetX = -1000 })()
     local fit = CheckFit(-1)
+    local motion = M.Theme.ReducedMotionEnabled
+    M.Theme.ReducedMotionEnabled = function() return true end
+    for _, layout in ipairs({ "maximized", "restored" }) do
+        M.frame.maximizeButton:Click() mw:RunTimers()
+        local active = M.cache.uf_editor.editorUI.unitBox
+        for _, key in ipairs({ "_msufSceneExtraHealth", "_msufSceneAltMana" }) do
+            local parent = assert(active.mock._body[key], layout .. ": missing " .. key)
+            while parent and parent ~= active do parent = parent:GetParent() end
+            assert(parent == active, layout .. ": " .. key .. " belongs to another preview")
+        end
+    end
+    M.Theme.ReducedMotionEnabled = motion
     Bars({ playerHPBarEnabled = false, showAltMana = false })()
     assert(body:GetScale() > fit, client .. ": hidden resource bars still shrink Fit")
     bars.playerHPBarOffsetX, bars.playerHPBarOffsetY, bars.altManaOffsetX, bars.altManaOffsetY = nil, nil, nil, nil
@@ -391,6 +403,20 @@ do
 end
 for _, key in ipairs({ "kickReadyStyle", "kickReadyOffsetX", "kickReadyOffsetY", "kickReadyShowTarget" }) do SetKick(key, nil) end
 
+-- Native frames outlive an invalidated page. Their scripts must not keep either sample painter alive.
+do
+    bars.playerHPBarEnabled = true
+    bars.resourceMarks = { { enabled = true, target = "PLAYER", mode = "PERCENT", value = 45, mark = true } }
+    local player = assert(M.EditorPilot.Open("player", "Resource marks"))
+    player.unitBox:RequestRefresh("SETTINGS") mw:RunTimers()
+    local entry = M.cache.uf_editor
+    local painters = setmetatable({ assert(entry.barsPainter), assert(entry.extrasPainter) }, { __mode = "v" })
+    collectgarbage("collect")
+    assert(painters[1] and painters[2], "the active preview lost a painter")
+    M.InvalidatePage("uf_editor")
+    collectgarbage("collect")
+    assert(not next(painters), "a discarded preview retained a painter")
+end
 assert(checked > 0, client .. ": no moved key was checked")
 print(("PASS unit editor preview X/Y %s: %d key states, %d typed castbar strip values (dispel symbol: %s; dragon: %s)"):format(client,
     checked, typed, table.concat(symbolScopes, " "), table.concat(dragonScopes, " ")))
