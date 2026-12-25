@@ -166,7 +166,11 @@ do
 end
 presets[#presets + 1] = { key = "made", compact = madeCompact }
 local suitePresets = core.SuiteLink.SetupFramePresets
-core.SuiteLink.SetupFramePresets = function() return presets end
+-- The synthetic looks are compact payloads, not entries for the dashboard's full catalog.
+core.SuiteLink.SetupFramePresets = function(options)
+    if options and (options.key or options.keysOnly) then return presets end
+    return suitePresets(options)
+end
 local keys = { "default", "made" }
 for _, key in ipairs(suiteLooks) do keys[#keys + 1] = key end
 
