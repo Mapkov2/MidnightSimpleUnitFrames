@@ -76,6 +76,7 @@ Castbar	Castbar	Castbar	general.frameDefaults.castIcon	menu2.frame.defaults.shar
 Castbar	Castbar	Castbar	general.frameDefaults.castName	menu2.frame.defaults.shared.cast.name	1 2 3 4 5
 Castbar	Castbar	Castbar	general.frameDefaults.castTime	menu2.frame.defaults.shared.cast.time	1 2 3 4 5
 Castbar	Channel ticks	Channel ticks	general.castbarAccentLastTick	menu2.opt.castbar.global.behavior.castbar.accent.last.tick	1 2 3 4 5
+Castbar	Channel ticks	Channel ticks	general.castbarChannelTickSound	menu2.opt.castbar.global.behavior.castbar.channel.tick.sound	1 2 3 4 5
 Castbar	Channel ticks	Channel ticks	general.castbarShowChannelTicks	menu2.opt.castbar.global.behavior.castbar.show.channel.ticks	1 2 3 4 5
 Border and shape	Rounded corners	Frame shape	bars.roundedCastbars	menu2.opt.bars.global.rounded.rounded.castbars	1 2 3 4 5
 Border and shape	Rounded corners	Frame shape	bars.roundedClassResources	menu2.opt.bars.global.rounded.rounded.class.resources	1 2 3 4 5
