@@ -119,15 +119,6 @@ local function InvalidateTextCache(fontString)
     if fontString and fontString._msufLastText ~= nil then fontString._msufLastText = nil end
 end
 
-local function MaskHas(mask, flag)
-    return type(mask) == "number" and (mask % (flag * 2)) >= flag
-end
-
-local function MaskAdd(mask, flag)
-    if MaskHas(mask, flag) then return mask end
-    return mask + flag
-end
-
 -- MSUF_CastbarUtils.lua loads first and owns the shared OnUpdate teardown;
 -- harnesses that load this file standalone load Utils first.
 local DisableFrameOnUpdate = Utils.Castbar_DisableFrameOnUpdate
@@ -507,11 +498,12 @@ function Runtime:PrepareWork(frame)
     local timerDriven = frame.MSUF_timerDriven == true
     local durationSnapshotUnsafe = frame._msufDurationSnapshotUnsafe == true
 
-    if isChanneled then mask = MaskAdd(mask, WORK_CHANNEL) end
-    if isEmpower then mask = MaskAdd(mask, WORK_EMPOWER) end
-    if not timerDriven or not durationObj then
-        mask = MaskAdd(mask, WORK_DURATION_FALLBACK)
-    end
+    -- RefreshWorkConfig returns either 0 or WORK_GLOW. Track that bit
+    -- while adding each other flag once, including the shared fallback.
+    local glowTick = mask == WORK_GLOW
+    if isChanneled then mask = mask + WORK_CHANNEL end
+    if isEmpower then mask = mask + WORK_EMPOWER end
+    local fallback = not timerDriven or not durationObj
     local canUseNativeText = not isChanneled
         and not isEmpower
         and timerDriven
@@ -525,7 +517,7 @@ function Runtime:PrepareWork(frame)
             -- The client owns the text cadence; no Lua text work bit.
         else
             DisableNativeTimeText(frame)
-            mask = MaskAdd(mask, WORK_TIME_TEXT)
+            mask = mask + WORK_TIME_TEXT
         end
     else
         DisableNativeTimeText(frame)
@@ -543,7 +535,8 @@ function Runtime:PrepareWork(frame)
         and durationObj ~= nil
         and frame._msufCastLifecycleOwned == true
         and (not (frame.timeText and castTimeEnabled) or frame._msufNativeTimeBound == true)
-    if nativeSecretDurationOwned and MaskHas(mask, WORK_GLOW) then
+    if nativeSecretDurationOwned and glowTick then
+        glowTick = false
         mask = mask - WORK_GLOW
     end
 
@@ -551,21 +544,22 @@ function Runtime:PrepareWork(frame)
     if canUseNativeText
         and not durationSnapshotUnsafe
         and not Utils.nativeGlowUnsupported
-        and MaskHas(mask, WORK_GLOW)
+        and glowTick
         and TryStartNativeGlow(frame)
     then
         mask = mask - WORK_GLOW
+        glowTick = false
         nativeGlowActive = true
     end
 
-    if not nativeSecretDurationOwned
+    if fallback or (not nativeSecretDurationOwned
         and not isChanneled
         and not isEmpower
         and timerDriven
         and (frame._msufPlainEndTime == nil
-            or frame._msufNativeCompletionUnsafe == true)
+            or frame._msufNativeCompletionUnsafe == true))
     then
-        mask = MaskAdd(mask, WORK_DURATION_FALLBACK)
+        mask = mask + WORK_DURATION_FALLBACK
     end
 
     local unitNeedsFailsafe = frame.unit ~= "player"
@@ -576,11 +570,11 @@ function Runtime:PrepareWork(frame)
             or frame._msufDurationSnapshotUnsafe == true
             or frame._msufNativeTextUnsafe == true
         )
-    if unitNeedsFailsafe then mask = MaskAdd(mask, WORK_UNIT_FAILSAFE) end
+    if unitNeedsFailsafe then mask = mask + WORK_UNIT_FAILSAFE end
 
     local hadAnyGlow = hadGlowTick or frame._msufNativeGlowActive == true
     frame._msufCastbarWorkMask = mask
-    frame._msufCastbarGlowTick = MaskHas(mask, WORK_GLOW) or nil
+    frame._msufCastbarGlowTick = glowTick or nil
     frame._msufNativeGlowActive = nativeGlowActive
     if hadAnyGlow and frame._msufCastbarGlowTick ~= true and not nativeGlowActive then
         local resetGlow = Utils.ResetCastbarGlowFade

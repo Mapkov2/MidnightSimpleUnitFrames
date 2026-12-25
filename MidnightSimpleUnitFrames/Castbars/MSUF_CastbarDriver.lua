@@ -255,11 +255,6 @@ local toPlainIsSecret = issecretvalue
 -- harnesses that load the driver standalone load Utils first.
 local ToPlainNumber = Utils.Castbar_PlainNumber
 
-local function ToPlainBool(value)
-    if value == nil then return false end
-    return value == true or value == 1 or value == "true"
-end
-
 --- Tri-state read for lifecycle decisions: true/false only when the client
 --- handed us an ordinary value. The 12.x client exposes no unwrapper for secret
 --- values, so a secret stays `nil` == "unknown" and every caller must treat that
@@ -289,13 +284,17 @@ local function FillEmpoweredLikeCast(state)
 end
 
 local function CastStateActive(state)
-    return state ~= nil and ToPlainBool(state.active) == true
+    -- Engine-owned lifecycle flag. Preserve the legacy numeric/string forms.
+    local value = state and state.active
+    return value == true or value == 1 or value == "true"
 end
 
 local function CastStateHasSpell(state)
     -- The name is SecretWhenUnitSpellCastRestricted: a secret name is a cast
     -- with a spell and is never compared, not even with nil.
-    return CastStateActive(state) and (toPlainIsSecret(state.spellName) or state.spellName ~= nil)
+    if not CastStateActive(state) then return false end
+    local name = state.spellName
+    return toPlainIsSecret(name) or name ~= nil
 end
 
 local function GetRemainingFromStatusBar(frame)
@@ -529,10 +528,11 @@ local function StoreActiveStateIdentity(frame, state)
 
     if CastStateActive(state) then
         frame._msufActiveSeq = state.spellSequenceID
-        return
+        return true
     end
 
     frame._msufActiveSeq = nil
+    return false
 end
 
 --- castBarID is NeverSecret. A terminal event that names another cast bar than
@@ -598,8 +598,9 @@ local function RefreshFromEngine(frame, event)
     if frame.interrupted then return end
 
     local state = BuildState(frame)
-    StoreActiveStateIdentity(frame, state)
-    if not CastStateHasSpell(state) and CastbarAlreadyIdle(frame) then
+    local active = StoreActiveStateIdentity(frame, state)
+    local name = active and state.spellName
+    if (not active or (not toPlainIsSecret(name) and name == nil)) and CastbarAlreadyIdle(frame) then
         PublishState(frame, state, event)
         return state, false
     end
@@ -767,6 +768,7 @@ local function AdvanceCastToken(frame)
 end
 
 local function InvalidateTargetFocusState(frame)
+    frame._msufChannelStartAt = nil
     ClearStopExpectation(frame)
     ClearStartRetry(frame)
     AdvanceCastToken(frame)
@@ -1129,7 +1131,13 @@ local function OnCastStart(frame, event)
     frame.interrupted = nil
     frame.isNotInterruptible = false
     frame.MSUF_kickInterruptibleConfirmed = nil
+    local style = Config.revision
     local state = RefreshFromEngine(frame, event)
+    if event == "UNIT_SPELLCAST_CHANNEL_START" and style == Config.revision and token == frame._msufCastToken
+        and frame.MSUF_isChanneled and not frame._msufDurationSnapshotUnsafe then
+        frame._msufChannelStartAt = GetTime()
+        frame._msufChannelStartStyle = style
+    end
 
     if not CastStateHasSpell(state) and not (state and state.longCastFiltered) then
         EnsureDriverCallbacks(frame)
@@ -1178,9 +1186,71 @@ local function OnChannelStop(frame, _, eventUnit, interruptedBy, castBarID)
     ScheduleStopConfirmation(frame, "CHANNEL")
 end
 
+-- A channel may report success immediately after its start. The engine
+-- reuses its state table. Keep the old fields on this stack across the read.
+local HasSecrets = hasanysecretvalues
+local function RefreshChannelSuccess(frame, event)
+    local engine = CastbarEngine()
+    local old = engine and engine.GetState and engine:GetState(frame.unit)
+    if not (old and old.active and old.castType == "CHANNEL" and frame.MSUF_timerDriven
+        and frame.MSUF_isChanneled and frame.MSUF_castActive and frame:IsShown()
+        and not frame.interrupted and not frame._msufFadeDriver and not Config.fadeEnabled
+        and frame._msufChannelStartStyle == Config.revision and not frame._msufDurationSnapshotUnsafe
+        and HasSecrets) then return false end
+    local id, startMS, endMS = old.castBarID, old.startTimeMS, old.endTimeMS
+    local name, text, icon, spell = old.spellName, old.text, old.icon, old.spellId
+    local wasLocked, empowered = old.apiNotInterruptibleRaw, old.isEmpowered
+    local state = BuildState(frame)
+    local duration = state and state.durationObj
+    if not (duration and state.active and state.castType == "CHANNEL"
+        and state.unit == frame.unit
+        and duration.GetRemainingDuration and duration.GetTotalDuration) then return false end
+    -- Identity alone cannot validate a native timer snapshot after Assign.
+    local remaining, total = duration:GetRemainingDuration(), duration:GetTotalDuration()
+    local newID, newStart, newEnd = state.castBarID, state.startTimeMS, state.endTimeMS
+    local newName, newText, newIcon, newSpell = state.spellName, state.text, state.icon, state.spellId
+    local locked, newEmpowered = state.apiNotInterruptibleRaw, state.isEmpowered
+    if HasSecrets(id, startMS, endMS, name, text, icon, spell, wasLocked,
+        newID, newStart, newEnd, newName, newText, newIcon, newSpell, locked, remaining, total,
+        empowered, newEmpowered) ~= false then return false end
+    if empowered or newEmpowered or type(id) ~= "number" or id ~= frame._msufActiveCastBarID or id ~= frame._msufActiveSeq
+        or not startMS or not endMS or not name
+        or newID ~= id or newStart ~= startMS or newEnd ~= endMS or newName ~= name
+        or newText ~= text or newIcon ~= icon or newSpell ~= spell or not remaining or not total
+        or remaining ~= frame._msufRemaining or total ~= frame._msufPlainTotal then return false end
+
+    -- Keep the native bar bound to the same mutable timer. A different
+    -- incoming object must still update its contents, including its rate.
+    local bound = frame.MSUF_durationObj
+    if duration ~= bound and (not bound or bound ~= frame._msufStableDurationObj
+        or not bound.Assign) then return false end
+    if frame.PrepareForCast then frame:PrepareForCast() end
+    -- RetainDuration checks the method type and returns the bound object
+    -- only on successful reuse. A replacement needs the normal bind path.
+    if duration ~= bound and Runtime:RetainDuration(frame, duration) ~= bound then return false end
+    -- SetTimerDuration snapshots the timer. Refresh that snapshot even
+    -- when only the rate changed between START and SUCCEEDED.
+    if not Runtime:ApplyTimer(frame.statusBar, bound, frame._msufStripeReverseFill, true, true) then return false end
+    frame._msufLastDurationObj = duration
+    frame._msufApiNotInterruptibleRaw = locked
+    if locked ~= wasLocked or Utils.Castbar_ShouldUseInterruptUnavailableColor(frame) then
+        Utils.CB_ApplyColor(frame, state)
+    elseif KickReady.KickReady_RefreshFrame then
+        KickReady.KickReady_RefreshFrame(frame, state)
+    end
+    UpdateCastTargetText(frame, state)
+    PublishState(frame, state, event)
+    return true
+end
+
 local function OnCastSucceeded(frame, event)
     InvalidateBuildState(frame.unit)
     if frame.unit ~= "player" then
+        local start = frame._msufChannelStartAt
+        if start then
+            frame._msufChannelStartAt = nil
+            if start == GetTime() and RefreshChannelSuccess(frame, event) then return end
+        end
         RefreshFromEngine(frame, event)
         return
     end
@@ -1273,6 +1343,7 @@ local function HandleDriverEvent(frame, event, eventUnit, _castID, _spellID, int
         end
     end
     event = NormalizeEventForUnit(frame, event)
+    if event ~= "UNIT_SPELLCAST_SUCCEEDED" then frame._msufChannelStartAt = nil end
     local handler = CAST_EVENT_HANDLERS[event]
     if handler then handler(frame, event, eventUnit, interruptedBy, castBarID) end
 end
