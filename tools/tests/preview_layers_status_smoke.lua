@@ -539,6 +539,20 @@ elseif mode == 'group_status' then
     for _, field in ipairs(fields) do
         check(shown(cell[field]) == (field ~= 'summonIcon'), 'group smart restore: ' .. field)
     end
+    ui:SelectPart('Whole group')
+    mw:RunTimers()
+    local buff, reads = editor._handles.buff, 0
+    function cell.leaderIcon:GetAlpha()
+        reads = reads + 1
+        return getIcon(self)
+    end
+    buff:Click('LeftButton')
+    mw:RunTimers()
+    check(buff:IsShown() and editor._selectedHandle == buff, 'buff click missed the preview handle')
+    ui:SelectPart('Whole group')
+    mw:RunTimers()
+    cell.leaderIcon.GetAlpha = getIcon
+    check(not editor._selectedHandle and reads == 0, 'buff selection and return reread the leader opacity ' .. reads .. ' times')
 else error('unknown mode ' .. tostring(mode)) end
 print(string.format('preview layers/status %s %s: %d checks, %d failures', flavor, mode, checks, #failures))
 assert(#failures == 0, table.concat(failures, '\n'))

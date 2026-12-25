@@ -282,13 +282,12 @@ local function PaintHandleSelectionVisual(handle, selected, guidesOn)
 end
 -- A picker selection can change without painting another frame. Preserve the
 -- engine's alpha for the chosen sample and restore the first when it leaves.
-local function ShowStatusChoice(box, selected)
-    local sample = box._msufGFCellSample
-    local rows = sample and sample.statusRegions
+local function ShowStatusChoice(box, rows, index)
     if not rows then return end
     local handles = box._msufGFRenderState.statusHandles
-    local index = selected and selected._msufGFStatusIndex
     local choice = rows[index]
+    local defaultRows = not index and rows
+    local ReadAlpha = PreviewHelpers.ReadPreviewAlpha
     for i = 1, #rows do
         local row, handle = rows[i], handles[i]
         if row.slot then
@@ -296,11 +295,13 @@ local function ShowStatusChoice(box, selected)
             local visual = handle._msufEngineVisual
             if visual and row.alpha then
                 local alpha = i == winner and row.alpha or 0
-                local current = PreviewHelpers.ReadPreviewAlpha(visual)
-                if current and current ~= alpha then visual:SetAlpha(alpha) end
+                local current = ReadAlpha(visual)
+                if not current then defaultRows = nil
+                elseif current ~= alpha then visual:SetAlpha(alpha) end
             end
         end
     end
+    return defaultRows
 end
 -- only / other: the one or two handles whose selection or hover state changed
 -- (avoids scanning all ~49 handles when guides visibility stayed unchanged).
@@ -309,7 +310,7 @@ local function RefreshHandleSelection(box, only, other)
     local selected = box._selectedHandle
     local guidesOn = not box._msuf2HideSelectionHighlight and
         (box._msuf2SmartEditor and "active" or box.layerVisibility and box.layerVisibility.guides == true)
-    local clearedHidden = false
+    local partial = only or other
     if selected and selected.IsShown and not selected:IsShown() then
         -- A lane can temporarily contain no samples (Maximum = 0).
         -- Changing parts cancels this key just like leaving the list editor.
@@ -319,20 +320,26 @@ local function RefreshHandleSelection(box, only, other)
         end
         selected = nil
         box._selectedHandle, box._msuf2PickedDrag = nil, nil
-        clearedHidden = true
+        partial = nil
     end
     local resumed = ResumeSelection(box)
-    if resumed then selected = resumed end
+    if resumed then selected, partial = resumed, nil end
     if box._msuf2Group and not M.previewHandleDriver then PreviewHelpers.PreviewGroup(box) end
-    if box._msuf2SmartEditor and (not only and not other or box._msufGFStatusChoice ~= selected) then
+    if box._msuf2SmartEditor and (not partial or box._msufGFStatusChoice ~= selected) then
         box._msufGFStatusChoice = selected
-        ShowStatusChoice(box, selected)
+        local sample = box._msufGFCellSample
+        local rows = sample and sample.statusRegions
+        local index = selected and selected._msufGFStatusIndex
+        -- Only a selection change can reuse a fully applied default stack. A repaint rebinds the same rows.
+        if not partial or index or box._msufGFDefaultStatusRows ~= rows then
+            box._msufGFDefaultStatusRows = ShowStatusChoice(box, rows, index)
+        end
         PreviewHelpers.SmartPreview.FocusSamples(box, selected)
     end
     if PreviewHelpers.RefreshSelectedLayerButtons then
         PreviewHelpers.RefreshSelectedLayerButtons(box, selected, "_layerButtons")
     end
-    if (only or other) and box._msufGFSelectionGuidesOn == guidesOn and not clearedHidden and not resumed then
+    if partial and box._msufGFSelectionGuidesOn == guidesOn then
         if only then PaintHandleSelectionVisual(only, selected, guidesOn) end
         if other and other ~= only then PaintHandleSelectionVisual(other, selected, guidesOn) end
     else

@@ -435,8 +435,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Selection.lua",
-          "source_sha256": "e9294db55b127fd76b999cdb9628be5472c55f97e3f02cbdb12c3876656c40ab",
-          "review_note": "2026-12-23. Position resets use profile defaults. Selection fades read alpha through the shared preview helper."
+          "source_sha256": "3d94adbee79e986e7f74c92dedf1e6918a7f6f873f89af6aedccccb1c374ebdc",
+          "review_note": "2026-12-23. Position resets use profile defaults. Selection fades read alpha through the shared preview helper. 2026-12-26. Only partial selections with unchanged default status rows skip the scan. Status changes, unreadable alpha and full paints invalidate reuse."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Layers.lua",
