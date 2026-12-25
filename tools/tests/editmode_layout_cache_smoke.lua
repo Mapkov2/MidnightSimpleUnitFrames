@@ -387,7 +387,8 @@ local function CheckLayoutSwitch(flavor)
     end
     local server, writes, echo = { activeLayout = 4, layouts = { Layout("Mine", 0, 5), Layout("Other", -212, 9) } }, 0, nil
     env.Enum = setmetatable({ EditModeSystem = { Minimap = 2, ChatFrame = 4, MicroMenu = 13 },
-        EditModePresetLayoutsMeta = { NumValues = 3 } }, { __index = env.Enum })
+        EditModePresetLayoutsMeta = { NumValues = 3 },
+        EditModeMinimapSetting = { HeaderUnderneath = 0, RotateMinimap = 1, Size = 2 } }, { __index = env.Enum })
     env.C_EditMode = {
         GetLayouts = function() return Copy(server) end,
         SaveLayouts = function(info)
@@ -447,6 +448,21 @@ local function CheckLayoutSwitch(flavor)
     assert(X(2) == -212 and server.layouts[2].systems[1].settings[1].value == 9 and writes == 0,
         flavor .. ": Discard wrote the entry layout into the active one: " .. X(2))
     assert(warnings == 0, "a layout switch alone was reported as a failed restore")
+    -- Nothing edited: the map's rotation belongs to whoever set it (a Suite minimap turns the map itself).
+    local turned = {}
+    cluster.SetRotateMinimap = function(_, on) turned[#turned + 1] = on end
+    server.layouts[1].systems[1].settings[2] = { setting = 1, value = 0 }
+    Switch(4)
+    Enter()
+    em.State.CancelAll()
+    assert(#turned == 0, flavor .. ": Discard set a rotation nobody changed")
+    Enter()
+    for _, control in ipairs(external.GetRecord(key).extraControls) do
+        if control.id == "rotate" then assert(control.set(true) ~= false) end
+    end
+    assert(turned[#turned] == true, "the rotation toggle did nothing")
+    em.State.CancelAll()
+    assert(turned[#turned] == false, flavor .. ": Discard kept an edited rotation")
     -- An edit of the first layout is not undone in the second one, and is undone after the switch back.
     Switch(4)
     Enter()

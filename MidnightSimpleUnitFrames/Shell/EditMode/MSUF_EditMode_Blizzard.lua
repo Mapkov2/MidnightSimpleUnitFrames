@@ -1051,8 +1051,8 @@ local function Restore(systemId, state)
     if changed then ApplySettingsTo(entry, rest) end
     --- Save: a moved anchor or a changed non-staged setting; nothing staged.
     if moved or changed then SaveLayouts(api, info) end
-    -- ApplyAnchorVisual divides offsets by the current scale.
-    if type(rest) == "table" then ApplyVisual(systemId, entry) end
+    -- ApplyAnchorVisual divides offsets by the current scale. An unchanged setting stays with whoever set it since.
+    if changed then ApplyVisual(systemId, entry) end
     ApplyAnchorVisual(systemId, anchor.point, anchor.relativeTo, anchor.relativePoint, x, y)
     OfferReload(staged)
     StoreSnapshot(systemId, entry)
