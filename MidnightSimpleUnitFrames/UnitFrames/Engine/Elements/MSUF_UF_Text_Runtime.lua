@@ -1403,6 +1403,10 @@ local function InlineEnabled(frame, spec)
 end
 
 local function BuildGFHotHealthTextFromPercent(frame, rt)
+  if rt then
+    rt.healthSecretPctFS = nil
+    rt.healthSecretPctPattern = nil
+  end
   if not (rt
     and (rt.healthCombinedAbsorbSlotCount or 0) == 0
     and rt.healthValueSlotCount == 1
@@ -1417,16 +1421,36 @@ local function BuildGFHotHealthTextFromPercent(frame, rt)
   if not (slot and (slot.plainWriter or slot.secretWriter or slot.writer)) then
     return nil
   end
+  local secretFS, secretPattern
+  if slot.secretCode == 5 and slot.secretWriter and slot.fs then
+    secretPattern = slot.secretBakedPattern or slot.secretPattern
+    if secretPattern then
+      secretFS = slot.fs
+      if rt.healthUsesAbsorb ~= true and (rt.healthPercentDecimals or 0) < 1 then
+        rt.healthSecretPctFS = secretFS
+        rt.healthSecretPctPattern = secretPattern
+      end
+    end
+  end
   ClearGFHotHealthKeys(rt)
   return function(frame, event, unit, pct, pctSecret)
     if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
-    -- Only a percent can be present in this slot. A protected sample
-    -- always invalidates the public key and goes to the current writer.
+    -- All public matches require a non-nil HP key, including the general
+    -- writer. Invalidate it just as the decimal-only writer does.
     if pctSecret then
-      ClearGFHotHealthKeys(rt)
-      rt.healthMissing, rt._lastHpRaw, rt._lastHpMaxRaw = nil, nil, nil
-      local writer = slot.secretWriter or slot.writer
-      if writer then writer(slot, nil, nil, pct, true, rt, false, false, true) end
+      rt._msufGFHotHealthHP = nil
+      rt.healthMissing = nil
+      rt._lastHpRaw = nil
+      rt._lastHpMaxRaw = nil
+      if secretFS then
+        secretFS._aText = nil
+        secretFS._aTextPlain = nil
+        secretFS._aFmtP = nil
+        secretFS:SetFormattedText(secretPattern, pct)
+      else
+        local writer = slot.secretWriter or slot.writer
+        if writer then writer(slot, nil, nil, pct, true, rt, false, false, true) end
+      end
       return
     end
     local key = PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
@@ -1701,6 +1725,8 @@ function HealthText.GetUnitlessEvents(frame, spec)
 end
 
 UpdateHealthTextValues = function(frame, event, unit, hp, hpMax)
+  -- A direct text refresh supersedes a pending outer group sample.
+  if frame and frame._msufGroupPercentCurrent then frame._msufGroupPercentCurrent = nil end
   if frame and frame._msufTextDirtyMask ~= nil then
     CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
   end
@@ -1810,6 +1836,7 @@ function HealthText.SelectEventUpdate(frame, spec, event, update)
 end
 
 HealthText.Update = UpdateHealthTextAll
+HealthText.UpdateHealthTextValues = UpdateHealthTextValues
 -- Core may share this static event route across identical group frames.
 HealthText.UpdateGroupPercentDecimal = UpdateGroupHealthPercentDecimal
 

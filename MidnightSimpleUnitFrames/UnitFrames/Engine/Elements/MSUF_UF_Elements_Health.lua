@@ -445,6 +445,8 @@ function Health.Apply(frame, spec)
   frame._msufHealthBackgroundColorMode = backgroundColorMode
   frame._msufHealthBackgroundColorDynamic = backgroundDynamic
   frame._msufHealthBackgroundGradient = backgroundGradient
+  frame._msufGroupPercentCurrent = nil
+  frame._msufHealthHasGradient = mode == "gradient" or backgroundGradient
   frame._msufHealthBackgroundRefresh = backgroundGradient and RefreshHealthGradientBackground
     or RefreshHealthBarBackgroundColor
   frame._msufHealthBackgroundRefreshValue = frame._msufHealthBackgroundRefresh
@@ -721,7 +723,7 @@ if UnitHealthPercent and SCALE_100 then
     -- lane below owns its deferred-text contract; this lane must still hand
     -- the very same payload to immediate single-frame text consumers.
     local pct = UnitHealthPercent(unit, true, SCALE_100)
-    local pctSecret = issecretvalue(pct) == true
+    local pctSecret = issecretvalue(pct)
     if not pctSecret and (type(pct) ~= "number" or pct ~= pct or (pct - pct) ~= 0) then pct = 0 end
     local healthTick = event == "UNIT_HEALTH"
     local animate = healthTick or event == "MSUF_DEPENDENT_TARGET_POLL"
@@ -742,7 +744,9 @@ if UnitHealthPercent and SCALE_100 then
         bar._msufInterpolating = nil
       end
       if pctSecret then
-        bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
+        if bar._msufHealthPercentValue ~= nil then
+          bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
+        end
       else
         bar._msufHealthPercentValue, bar._msufHealthPercentUnit = pct, unit
       end
@@ -750,11 +754,17 @@ if UnitHealthPercent and SCALE_100 then
     if frame._msufHealthBackgroundNeedsValue == true then
       local bgBar = frame.healthBackgroundBar
       if bgBar and pctSecret and REVERSE_TO_100 and bgBar._msufHealthMissingMinMax == 100 then
-        local bgInterp = animate and bar._msufSmoothInterp
-        if bgInterp and bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
         local missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
-        if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
-        bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
+        local bgInterp = animate and bar._msufSmoothInterp
+        if bgInterp then
+          if bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
+          if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
+        else
+          bgBar:SetValue(missing)
+        end
+        if bgBar._msufHealthMissingValue ~= nil then
+          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
+        end
       else
         SetHealthBackgroundValue(frame, unit, pct, pctSecret, animate)
       end
@@ -786,11 +796,13 @@ if UnitHealthPercent and SCALE_100 then
       end
       -- Reject ordinary alive/opaque ticks before the single-frame notifier.
       -- Visible gone labels and health-refresh owners retain every transition.
-      if frame._msufUpdateStatusTextIndicator and (healthTick or frame._msufIsGroupFrame == true)
-        and (frame._msufIsGroupFrame == true or frame._msufStatusTextHealthRefresh == true
-          or frame._msufStatusTextValue == "DEAD" or frame._msufStatusTextValue == "GHOST"
-          or frame._msufStatusTextValue == "OFFLINE" or (not pctSecret and pct <= 0)) then
-        NotifyHealthState(frame, event, unit, pct, pctSecret)
+      if frame._msufUpdateStatusTextIndicator and (healthTick or frame._msufIsGroupFrame == true) then
+        local statusVal = frame._msufStatusTextValue
+        if frame._msufIsGroupFrame == true or frame._msufStatusTextHealthRefresh == true
+          or (statusVal ~= nil and (statusVal == "DEAD" or statusVal == "GHOST" or statusVal == "OFFLINE"))
+          or (not pctSecret and pct <= 0) then
+          NotifyHealthState(frame, event, unit, pct, pctSecret)
+        end
       end
     end
     return pct, nil, true
@@ -890,108 +902,7 @@ end
 -- Switching it at the boundary leaves compiled UNIT_HEALTH routes unchanged.
 local readGroupHealth = UnitHealthPercent
 
--- Fold the group percent write, runtime-color gate, and steady status update
--- into one pass. Text-free/deferred routes use it directly; the immediate
--- percent-text wrapper below publishes its result only to that consumer.
--- hot path: kept whole (perf rule)
-local function UpdateGroupPercentLean(frame, event, unit)
-  unit = unit or frame.MSUFUnitKey
-  local bar = frame and frame.hpBar
-  if not (bar and unit) then return end
-  local healthTick = event == "UNIT_HEALTH"
-  local pct = readGroupHealth(unit, true, SCALE_100)
-  local secret = issecretvalue(pct) == true
-  if not secret and (type(pct) ~= "number" or pct ~= pct or (pct - pct) ~= 0) then pct = 0 end
-  if bar._msufMinMax ~= 100 then
-    bar:SetMinMaxValues(0, 100)
-    bar._msufMinMax = 100
-  end
-  if secret
-    or bar._msufHealthPercentValue ~= pct
-    or bar._msufHealthPercentUnit ~= unit then
-    local interp = healthTick and bar._msufSmoothInterp
-    if interp then
-      bar:SetValue(pct, interp)
-      bar._msufInterpolating = true
-    else
-      bar:SetValue(pct)
-      bar._msufInterpolating = nil
-    end
-    if secret then
-      bar._msufHealthPercentValue = nil
-      bar._msufHealthPercentUnit = nil
-    else
-      bar._msufHealthPercentValue = pct
-      bar._msufHealthPercentUnit = unit
-    end
-  end
-  if frame._msufHealthBackgroundNeedsValue == true then
-    local bgBar = frame.healthBackgroundBar
-    if bgBar then
-      local missing, bgSecret
-      if not secret then
-        missing = 100 - pct
-        if missing < 0 then missing = 0 elseif missing > 100 then missing = 100 end
-      elseif REVERSE_TO_100 then
-        missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
-        bgSecret = true
-      else
-        missing = 0
-      end
-      if bgBar._msufHealthMissingMinMax ~= 100 then
-        bgBar:SetMinMaxValues(0, 100)
-        bgBar._msufHealthMissingMinMax = 100
-      end
-      if bgSecret or bgBar._msufHealthMissingValue ~= missing or bgBar._msufHealthMissingUnit ~= unit then
-        local bgInterp = healthTick and bar._msufSmoothInterp
-        if bgInterp and bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
-        if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
-        if bgSecret then
-          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
-        else
-          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = missing, unit
-        end
-      end
-    end
-  end
-
-  -- A background-only health gradient can stay on the folded group lane: its
-  -- native curve is independent of the foreground color, so refresh it before
-  -- the alive/static foreground early return. Match-health waits until after a
-  -- dynamic foreground repaint and is therefore handled by ApplyRuntimeColor.
-  local backgroundApplied
-  if healthTick
-    and frame._msufHealthBackgroundGradient == true
-    and frame._msufHealthRuntimeGradient ~= true then
-    local refresh = frame._msufHealthBackgroundRefreshValue or RefreshHealthBarBackgroundColor
-    backgroundApplied = refresh(frame, event, unit, pct, 100, nil, nil, true, secret) == true
-  end
-
-  -- UNIT_HEALTH text writers are deferred dirty markers and immediately
-  -- discard dispatch payloads. For the common alive/static-color member there
-  -- is likewise no status or dead-background consumer, so finish at the bar
-  -- write instead of entering the generic color/status handoff. Identity,
-  -- connection, gradient, gone-state, and smoothing semantics above remain
-  -- unchanged. A name hidden on death keeps the notifier: this tick can be the
-  -- only sign of the resurrection.
-  if healthTick
-    and frame._msufHealthRuntimeGradient ~= true
-    and frame._msufHealthStatusGone ~= true
-    and frame._msufStatusTextValue == nil
-    and frame._msufNameStatusHidden ~= true
-    and (secret or pct > 0) then
-    local goneState = frame._msufUpdateGroupVisualsGoneState
-    if goneState then
-      if not secret and frame._msufGFDeadBgState == false and frame._msufGFDeadBgOffline ~= true then
-        return pct, nil, true
-      end
-      local seedHP
-      if not secret then seedHP = pct end
-      goneState(frame, event, unit, seedHP)
-    end
-    return pct, nil, true
-  end
-
+local function FinishGroupPercentTail(frame, event, unit, pct, secret, healthTick, backgroundApplied)
   if (not backgroundApplied or frame._msufHealthRuntimeColorEnabled ~= false)
     and frame._msufHealthRuntimeColorUpdateEnabled ~= false
     and (not healthTick or RuntimeColorOnHealthEvent(frame, pct, secret, event, backgroundApplied)) then
@@ -1017,7 +928,134 @@ local function UpdateGroupPercentLean(frame, event, unit)
   else
     NotifyHealthState(frame, event, unit, pct, secret)
   end
-  return pct, nil, true
+end
+
+local function FinishGroupSecretPostBar(frame, event, unit, pct)
+  local backgroundApplied = false
+  if frame._msufHealthBackgroundGradient == true and frame._msufHealthRuntimeGradient ~= true then
+    local refresh = frame._msufHealthBackgroundRefreshValue or RefreshHealthBarBackgroundColor
+    backgroundApplied = refresh(frame, event, unit, pct, 100, nil, nil, true, true) == true
+  end
+  if frame._msufHealthRuntimeGradient ~= true and frame._msufHealthStatusGone ~= true
+    and frame._msufStatusTextValue == nil and frame._msufNameStatusHidden ~= true then
+    local goneState = frame._msufUpdateGroupVisualsGoneState
+    if goneState then goneState(frame, event, unit, nil) end
+    return
+  end
+  FinishGroupPercentTail(frame, event, unit, pct, true, true, backgroundApplied)
+end
+
+-- Fold the group percent write, runtime-color gate, and steady status update
+-- into one pass. Text-free/deferred routes use it directly; the immediate
+-- percent-text wrapper below publishes its result only to that consumer.
+-- hot path: kept whole (perf rule)
+local function UpdateGroupPercentSample(frame, event, unit, seeded, pct, secret)
+  unit = unit or frame.MSUFUnitKey
+  local bar = frame and frame.hpBar
+  if not (bar and unit) then return end
+  local healthTick = event == "UNIT_HEALTH"
+  if not seeded then
+    pct = readGroupHealth(unit, true, SCALE_100)
+    secret = issecretvalue(pct)
+  end
+  if not secret and (type(pct) ~= "number" or pct ~= pct or (pct - pct) ~= 0) then pct = 0 end
+  if bar._msufMinMax ~= 100 then
+    bar:SetMinMaxValues(0, 100)
+    bar._msufMinMax = 100
+  end
+  if secret
+    or bar._msufHealthPercentValue ~= pct
+    or bar._msufHealthPercentUnit ~= unit then
+    local interp = healthTick and bar._msufSmoothInterp
+    if interp then
+      bar:SetValue(pct, interp)
+      bar._msufInterpolating = true
+    else
+      bar:SetValue(pct)
+      bar._msufInterpolating = nil
+    end
+    if secret then
+      if bar._msufHealthPercentValue ~= nil then
+        bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
+      end
+    else
+      bar._msufHealthPercentValue = pct
+      bar._msufHealthPercentUnit = unit
+    end
+  end
+  if frame._msufHealthBackgroundNeedsValue == true then
+    local bgBar = frame.healthBackgroundBar
+    if bgBar then
+      if secret and REVERSE_TO_100 then
+        local missing = UnitHealthPercent(unit, true, REVERSE_TO_100)
+        if bgBar._msufHealthMissingMinMax ~= 100 then
+          bgBar:SetMinMaxValues(0, 100)
+          bgBar._msufHealthMissingMinMax = 100
+        end
+        local bgInterp = healthTick and bar._msufSmoothInterp
+        if bgInterp then
+          if bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
+          if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
+        else
+          bgBar:SetValue(missing)
+        end
+        if bgBar._msufHealthMissingValue ~= nil then
+          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
+        end
+      else
+        local missing = not secret and (100 - pct) or 0
+        if missing < 0 then missing = 0 elseif missing > 100 then missing = 100 end
+        if bgBar._msufHealthMissingMinMax ~= 100 then
+          bgBar:SetMinMaxValues(0, 100)
+          bgBar._msufHealthMissingMinMax = 100
+        end
+        if bgBar._msufHealthMissingValue ~= missing or bgBar._msufHealthMissingUnit ~= unit then
+          local bgInterp = healthTick and bar._msufSmoothInterp
+          if bgInterp then
+            if bar._msufLossFx and bar._msufChunkedLoss ~= true then bgInterp = bar._msufLiveGlide end
+            if bgInterp then bgBar:SetValue(missing, bgInterp) else bgBar:SetValue(missing) end
+          else
+            bgBar:SetValue(missing)
+          end
+          bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = missing, unit
+        end
+      end
+    end
+  end
+
+  local backgroundApplied
+  if healthTick
+    and frame._msufHealthBackgroundGradient == true
+    and frame._msufHealthRuntimeGradient ~= true then
+    local refresh = frame._msufHealthBackgroundRefreshValue or RefreshHealthBarBackgroundColor
+    backgroundApplied = refresh(frame, event, unit, pct, 100, nil, nil, true, secret) == true
+  end
+
+  if healthTick
+    and frame._msufHealthRuntimeGradient ~= true
+    and frame._msufHealthStatusGone ~= true
+    and frame._msufStatusTextValue == nil
+    and frame._msufNameStatusHidden ~= true
+    and (secret or pct > 0) then
+    local goneState = frame._msufUpdateGroupVisualsGoneState
+    if goneState then
+      if not secret and frame._msufGFDeadBgState == false and frame._msufGFDeadBgOffline ~= true then
+        return pct, nil, true, secret
+      end
+      local seedHP
+      if not secret then seedHP = pct end
+      goneState(frame, event, unit, seedHP)
+    end
+    return pct, nil, true, secret
+  end
+
+  FinishGroupPercentTail(frame, event, unit, pct, secret, healthTick, backgroundApplied or false)
+  return pct, nil, true, secret
+end
+
+-- Public event handlers may be called with arbitrary event payloads.
+local function UpdateGroupPercentLean(frame, event, unit)
+  return UpdateGroupPercentSample(frame, event, unit)
 end
 
 -- Native API and curve availability are fixed when this module loads. Bind
@@ -1585,6 +1623,95 @@ if UF.RouteCompiler then
     return BuildUnitRoute(barFn, textFn, predictionFn, visualsFn, routeUnitless)
   end
 
+  -- A nested update, rebinding or in-place text compilation retires the
+  -- outer sample. Never override a value queued by another writer.
+  local function BuildGroupSyncPercentRoute(predictionFn, textFn)
+    return function(self, ev, unit)
+      local u = unit or self.MSUFUnitKey
+      local bar = self.hpBar
+      if not (bar and u) then
+        if self._msufPredictionHealthVisualActive == true then predictionFn(self, ev, u) end
+        return textFn(self, ev, u)
+      end
+      local rt = self._msufHealthSample
+      self._msufGroupPercentCurrent = true
+      local pct = readGroupHealth(u, true, SCALE_100)
+      local secret = issecretvalue(pct)
+      if secret and ev == "UNIT_HEALTH" and not bar._msufSmoothInterp then
+        if bar._msufMinMax ~= 100 then
+          bar:SetMinMaxValues(0, 100)
+          bar._msufMinMax = 100
+        end
+        bar:SetValue(pct)
+        bar._msufInterpolating = nil
+        if bar._msufHealthPercentValue ~= nil then
+          bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
+        end
+        if self._msufHealthBackgroundNeedsValue == true then
+          local bgBar = self.healthBackgroundBar
+          if bgBar then
+            if bar._msufSmoothInterp then
+              SetHealthBackgroundValue(self, u, pct, true, true)
+            else
+              local missing = UnitHealthPercent(u, true, REVERSE_TO_100)
+              if bgBar._msufHealthMissingMinMax ~= 100 then
+                bgBar:SetMinMaxValues(0, 100)
+                bgBar._msufHealthMissingMinMax = 100
+              end
+              bgBar:SetValue(missing)
+              if bgBar._msufHealthMissingValue ~= nil then
+                bgBar._msufHealthMissingValue, bgBar._msufHealthMissingUnit = nil, nil
+              end
+            end
+          end
+        end
+        if self._msufHealthHasGradient == true
+          or self._msufHealthStatusGone == true
+          or self._msufStatusTextValue ~= nil
+          or self._msufNameStatusHidden == true
+          or self._msufUpdateGroupVisualsGoneState then
+          FinishGroupSecretPostBar(self, ev, u, pct)
+        end
+      else
+        local skippedMax, skippedReady
+        pct, skippedMax, skippedReady, secret = UpdateGroupPercentSample(self, ev, u, true, pct, secret)
+      end
+      if self._msufPredictionHealthVisualActive == true then predictionFn(self, ev, u) end
+      if not self._msufGroupPercentCurrent then return end
+      self._msufGroupPercentCurrent = nil
+      if issecretvalue(u) or u ~= self.MSUFUnitKey then return end
+      if rt ~= self._msufHealthSample then return textFn(self, ev, u) end
+      if rt and rt == self._msufTextRuntime and not rt._dispatchHealthPercentReady then
+        if self._msufTextDirtyMask == nil then
+          local fs = secret and rt.healthSecretPctFS
+          if fs then
+            rt._msufGFHotHealthHP = nil
+            rt.healthMissing = nil
+            rt._lastHpRaw = nil
+            rt._lastHpMaxRaw = nil
+            fs._aText = nil
+            fs._aTextPlain = nil
+            fs._aFmtP = nil
+            fs:SetFormattedText(rt.healthSecretPctPattern, pct)
+            local mirror = self._msufHealthTextMirror
+            if mirror then mirror(self) end
+            return
+          end
+          local hotPct = rt.healthHotFromPercent
+          if hotPct then
+            hotPct(self, ev, u, pct, secret)
+            local mirror = self._msufHealthTextMirror
+            if mirror then mirror(self) end
+            return
+          end
+        elseif rt.healthHotFromPercent then
+          rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = pct, true
+        end
+      end
+      textFn(self, ev, u)
+    end
+  end
+
   -- UNIT_HEALTH is the dominant group-frame event. Health passes every value
   -- needed by its text/prediction/visual followers, so the steady route has no
   -- shared unit-state consumer and must not enter the generic dispatch protocol.
@@ -1619,6 +1746,32 @@ if UF.RouteCompiler then
           end
         end
         if visualsFn then visualsFn(self, ev, u, hp, hpMax, percentReady) end
+      end
+    end
+
+    -- The standard percent writer consumes its sample on this stack.
+    -- Decimal and custom writers retain their existing dispatch contract.
+    if predictionGated and barFn == UpdateGroupPercentText and UnitHealthPercent
+      and SCALE_100 and textFn and not textDirtyGated and not visualsFn then
+      local element = UF.elements.HealthText
+      if REVERSE_TO_100 and element and textFn == element.UpdateHealthTextValues then
+        return BuildGroupSyncPercentRoute(predictionFn, textFn)
+      end
+      return function(self, ev, unit)
+        local u = unit or self.MSUFUnitKey
+        local pct, _, ready = UpdateGroupPercentLean(self, ev, u)
+        if ready then
+          local rt = self._msufHealthSample
+          if rt then
+            rt._dispatchHealthPercent = pct
+            rt._dispatchHealthPercentReady = true
+          end
+          if self._msufPredictionHealthVisualActive == true then predictionFn(self, ev, u) end
+          textFn(self, ev, u)
+        else
+          if self._msufPredictionHealthVisualActive == true then predictionFn(self, ev, u, nil, nil) end
+          textFn(self, ev, u, nil, nil)
+        end
       end
     end
 

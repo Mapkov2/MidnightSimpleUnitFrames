@@ -332,6 +332,8 @@ local function CompileHealthRuntime(frame, rt, spec, text)
   rt._lastHealthTextHP = nil
   rt._lastHealthTextMax = nil
   rt._lastHealthTextMissing = nil
+  frame._msufGroupPercentCurrent = nil
+  rt.healthSecretPctFS, rt.healthSecretPctPattern = nil, nil
   rt._lastAbsorbTextValue = nil
   rt.healthAbsorb = nil
   rt._dispatchHealthTextHP = nil
