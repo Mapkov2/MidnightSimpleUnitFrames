@@ -1,4 +1,4 @@
---- Menu2 window control buttons.
+--- Menu2 window control buttons and their transition visuals.
 ---
 --- Classic Glass uses thin Windows-style caption glyphs.
 --- The other looks retain the authored segmented control and glyph atlas.
@@ -303,3 +303,75 @@ end
 M.CreateWindowControlButton = CreateWindowControlButton
 M.CreateWindowControlGroup = CreateWindowControlGroup
 M.RefreshWindowControls = RefreshWindowControls
+
+local function SetWindowAnimationClipping(frame, state, active)
+    if not (frame and state and frame.SetClipsChildren) then return end
+    if active then
+        if state.clippingApplied then return end
+        state.restoreClipsChildren = frame.DoesClipChildren and frame:DoesClipChildren() or false
+        state.clippingApplied = true
+        frame:SetClipsChildren(true)
+    elseif state.clippingApplied then
+        state.clippingApplied = nil
+        frame:SetClipsChildren(state.restoreClipsChildren == true)
+    end
+end
+-- Only this small sibling moves. Its parent shields the invisible menu controls
+-- without changing the input state of any retained page or its children.
+local function PrepareWindowPreview(frame, driver, state)
+    local shell = driver.preview
+    if not shell then
+        shell = PixelLayoutRegion(CreateFrame("Frame", nil, driver))
+        driver.preview = shell
+        shell.rim = shell:CreateTexture(nil, "BACKGROUND")
+        shell.rim:SetAllPoints()
+        shell.fill = shell:CreateTexture(nil, "BORDER")
+        shell.fill:SetPoint("TOPLEFT", 1, -1)
+        shell.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+        shell.logo = shell:CreateTexture(nil, "ARTWORK")
+        shell.logo:SetTexture(T.media.logo)
+        shell.logo:SetPoint("CENTER")
+        shell.logo:SetAlpha(0.16)
+        shell.title = T.Font(shell, "GameFontDisableSmall", "", T.colors.accent)
+        shell.title:SetPoint("TOPLEFT", 12, -8)
+        shell.title:SetPoint("TOPRIGHT", -12, -8)
+        shell.title:SetJustifyH("LEFT")
+        shell.title:SetWordWrap(false)
+    end
+    local bg, accent = T.colors.glassShell or T.colors.bg, T.colors.accent
+    shell.rim:SetColorTexture(accent[1], accent[2], accent[3], 0.62)
+    shell.fill:SetColorTexture(bg[1], bg[2], bg[3], 0.96)
+    shell.title:SetText(frame.title:GetText())
+    shell.title:SetTextColor(accent[1], accent[2], accent[3])
+    driver:SetScale(frame:GetScale())
+    driver:SetAllPoints(frame)
+    M.ApplyMenuPopupFramePriority(driver)
+    driver:EnableMouse(true)
+    driver:EnableMouseWheel(true)
+    state.preview = shell
+    shell:Show()
+end
+local function StopWindowLayoutAnimation(frame)
+    local state = frame and frame._msuf2WindowLayoutAnim
+    if not state then return end
+    frame._msuf2WindowLayoutAnim = nil
+    local driver = state.driver
+    driver:SetScript("OnUpdate", nil)
+    driver:Hide()
+    if state.preview then
+        state.preview:Hide()
+        driver:EnableMouse(false)
+        driver:EnableMouseWheel(false)
+        driver:ClearAllPoints()
+        frame:SetAlpha(1)
+        if state.crossfadeBar then state.crossfadeBar:SetAlpha(1) end
+    else
+        SetWindowAnimationClipping(frame, state, false)
+    end
+end
+
+local Parts = M.WindowParts or {}
+M.WindowParts = Parts
+Parts.SetWindowAnimationClipping = SetWindowAnimationClipping
+Parts.PrepareWindowPreview = PrepareWindowPreview
+Parts.StopWindowLayoutAnimation = StopWindowLayoutAnimation

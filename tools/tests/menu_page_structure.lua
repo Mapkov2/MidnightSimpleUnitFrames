@@ -21,7 +21,8 @@ local groups = {
     { "MSUF_Menu2_EditorRoutes" },
     { "Model/MSUF_Menu2_Model_GroupIndicators", "Tools/MSUF_Menu2_Tools_GroupIndicators", "Spells",
         "Tools/MSUF_Menu2_Tools_GroupIndicators_Spells", "Model/MSUF_Menu2_Model_GroupIndicators_SpellControls" },
-    { "MSUF_Menu2_Window", "Chrome", "Lifecycle" },
+    { "MSUF_Menu2_WindowControls", "MSUF_Menu2_Window", "MSUF_Menu2_Window_Chrome", "MSUF_Menu2_Window_Lifecycle",
+        document = "MSUF_Menu2.xml" },
     { "Model/MSUF_Menu2_Model_Colors_Meta", "Model/MSUF_Menu2_Model_Colors", "Public/MSUF_Menu2_Colors",
         "Model/MSUF_Menu2_Model_Colors_Text", "Public/MSUF_Menu2_Colors_Text", "Model/MSUF_Menu2_Model_Colors_Frames",
         "Public/MSUF_Menu2_Colors_Frames", "Public/MSUF_Menu2_Colors_Host", "Model/MSUF_Menu2_Model_Colors_Group",
@@ -37,12 +38,13 @@ local groups = {
     { "Model/MSUF_Menu2_Model_Unit", "Model/MSUF_Menu2_Model_UnitCopy", "Tools/MSUF_Menu2_Tools_Unit", document = "MSUF_Menu2_AfterSearch.xml" },
 }
 for _, group in ipairs(groups) do
-    local document = group.document or group[1] == "MSUF_Menu2_Window" and "MSUF_Menu2.xml"
-        or group[1]:find("Bars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml" or "MSUF_Menu2_AfterGroupPreview.xml"
+    local document = group.document or group[1]:find("Bars", 1, true) and "MSUF_Menu2_AfterUnitPreview.xml"
+        or "MSUF_Menu2_AfterGroupPreview.xml"
     local manifest, previous = Read(base .. document):gsub("\\", "/"), 0
     for index = 1, #group do
         local name = group[index]
-        local path = (index > 1 and name:find("/", 1, true) and name or group[1] .. (index == 1 and "" or "_" .. name)) .. ".lua"
+        if index > 1 and not name:find("/", 1, true) and not name:match("^MSUF_Menu2_") then name = group[1] .. "_" .. name end
+        local path = name .. ".lua"
         local source = Read(base .. path)
         local _, lines = source:gsub("\n", "")
         assert(lines <= 1200, path .. ": " .. lines .. " lines exceed responsibility budget 1200")
