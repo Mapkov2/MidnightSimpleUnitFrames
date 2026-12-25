@@ -922,8 +922,8 @@ local copyButton = assert(editor.headerAction)
 assert(copyButton._msuf2ControlSchema.id == "menu2.swingtimers.swing.copy.button")
 assert(copyButton._msuf2ControlSchema.owner == copyButton, "Copy To action must have its real button owner")
 local copyHooks = 0
-copyButton:HookScript("OnClick", function(self) assert(self == copyButton); copyHooks = copyHooks + 1 end)
 copyButton:SetScript("OnClick", function(self, button, down) return self, button, down end)
+copyButton:HookScript("OnClick", function(self) assert(self == copyButton); copyHooks = copyHooks + 1 end)
 local copySelf, copyMouse, copyDown = copyButton._msuf2ControlSchema.action({}, "RightButton", true)
 assert(copySelf == copyButton and copyMouse == "RightButton" and copyDown == true and copyHooks == 1,
     "minimal current native action lost owner, inputs, returns or separate hook")
