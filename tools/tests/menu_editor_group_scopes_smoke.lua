@@ -311,7 +311,7 @@ local function Width(scope)
     error("missing width " .. scope)
 end
 -- List rows: every part is shown in the two pooled rows as the list scrolls, so one walk checks a reused row against its
--- part. A switch the group refuses is greyed with a reason, an off part reads muted and nothing else does.
+-- part. Blocked labels are muted. A switchable part that is off keeps a readable label and a muted symbol.
 local function WalkList(scope, visit)
     local muted, adapter, offRows = M.Theme.colors.muted, ui.mod.adapter, 0
     -- A turned-off group mutes every entry but the one that holds its switch.
@@ -325,18 +325,18 @@ local function WalkList(scope, visit)
         for _, row in ipairs(ui.listRows) do
             local hit, label = row:IsVisible() and row.hit, row._msuf2Label
             if hit and not hit.setting then
-                -- A home row without a switch of its own (hit.noSwitch) reads its frame's state only; a counted one (Status
-                -- icons) is muted also while nothing in it is on. A label never tinted keeps the text colour.
                 local c = label.msufTextColor
-                local off = not hit.noSwitch and adapter.Presence(hit.part, scope, hit.switch) == false
-                local reads = off or gated and hit.part ~= ui.partByKey["Whole group"]
+                local on
+                if not hit.noSwitch then on = adapter.Presence(hit.part, scope, hit.switch) end
+                local off = on == false
+                local locked = gated and hit.part ~= ui.partByKey["Whole group"] and not hit.part.outsideFrame
+                local disabled = locked or on ~= nil and adapter.CanToggle and not adapter.CanToggle(hit.part, scope, hit.switch)
                 local isMuted = c ~= nil and c[1] == muted[1] and c[2] == muted[2] and c[3] == muted[3]
-                if hit.home and hit.home.count then
-                    assert(isMuted or not reads, "a counted home of a turned-off group is not muted: " .. hit.home.key .. " " .. scope)
-                else
-                    assert((c or hit.home) and isMuted == reads,
-                        "list label colour does not follow the switch: " .. tostring(hit.text or hit.home and hit.home.key) .. " " .. scope)
-                end
+                local name = tostring(hit.text or hit.home and hit.home.key) .. " " .. scope
+                assert((c or hit.home) and isMuted == (not not disabled), "list label colour does not follow availability: " .. name)
+                local symbolOff = off
+                if hit.home and hit.home.count and not hit.home.fold then symbolOff = not row.countOn end
+                assert((not not row.off) == (symbolOff or not not locked), "list symbol does not follow the switch: " .. name)
                 if off then offRows = offRows + 1 end
                 if row.presence and row.presence:IsShown() then visit(hit.part.key, row.presence) end
             end
