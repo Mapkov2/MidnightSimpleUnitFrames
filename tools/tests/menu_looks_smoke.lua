@@ -1088,6 +1088,13 @@ do
         left, right = l, r
         Check(top == 0 and bottom == 0, "portrait changed the vertical hit area")
     end
+    local target = M.EnsureDB().target
+    local shapes = { conf.portraitShape, target.portraitShape }
+    local modes = { conf.portraitSizeMode, target.portraitSizeMode }
+    local placements = { conf.portraitPlacement, target.portraitPlacement }
+    conf.portraitSizeMode, target.portraitSizeMode = "UNIFORM", "UNIFORM"
+    conf.portraitPlacement, target.portraitPlacement = "ATTACHED", "ATTACHED"
+    if core.Client.IsVanilla then conf.portraitShape = "BLIZZARD" end
     local mode, size = conf.portraitMode, conf.portraitSizeOverride
     conf.portraitMode, conf.portraitSizeOverride = "LEFT", 192
     Wrote()
@@ -1100,7 +1107,8 @@ do
     local _, _, above, below = M.FramePicture.PortraitOutside(playerSpec, playerSpec.height)
     -- Classic Era draws the Blizzard portrait's gold ring outside the portrait (the runtime's ring inflation, thickness 2).
     local p, padX, padY = playerSpec.portrait, 0, 0
-    if core.Client.IsVanilla and p.shape == "BLIZZARD" then
+    if core.Client.IsVanilla then
+        Check(p.shape == "BLIZZARD", "the Era preview lost its Blizzard portrait")
         padX, padY = core.UF.elements.Portrait.RingInflation(p, p, 2)
         Check(padX > 0 and padY > 0, "the Era Blizzard portrait ring has no reach")
     end
@@ -1109,8 +1117,6 @@ do
     Check(above == extra + offset and below == extra - offset, "the preview lost the portrait's vertical reach")
     conf.portraitMode, conf.portraitSizeOverride = mode, size
     -- The column checks below count the portrait alone: square portraits draw no ring outside on any client.
-    local target = M.EnsureDB().target
-    local shapes = { conf.portraitShape, target.portraitShape }
     conf.portraitShape, target.portraitShape = "SQUARE", "SQUARE"
     -- Its column makes room for it instead: Target's 96 wide left portrait stays out of a 340 wide Player, also moved
     -- 100 further left by its X offset.
@@ -1158,6 +1164,8 @@ do
     conf.width, conf.portraitMode, conf.portraitSizeOverride, conf.portraitOffsetX = widths[1], mode, size, pX
     target.portraitMode = tMode
     conf.portraitShape, target.portraitShape = shapes[1], shapes[2]
+    conf.portraitSizeMode, target.portraitSizeMode = modes[1], modes[2]
+    conf.portraitPlacement, target.portraitPlacement = placements[1], placements[2]
     Wrote()
     units.preview.Refresh()
 end
