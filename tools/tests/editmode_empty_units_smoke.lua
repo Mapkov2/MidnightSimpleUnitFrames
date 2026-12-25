@@ -48,6 +48,7 @@ for _, unit in ipairs(units) do
         local conf = db[unit:match("^boss") or unit:match("^arena") or unit]
         conf.enabled = true
         if unit == "targettarget" then conf.showName = false end
+        if unit == "boss1" or unit == "arena2" then conf.hpBarAlpha = 0.6 end
     end
 end
 db.target.powerHideMissingResource = true
@@ -277,6 +278,8 @@ for _, change in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "aren
         settle()
         local f = core.UF.frames[unit]
         assert(f._msufBossPreviewForced or f._msufArenaPreviewForced, unit .. ": missing sample on departure")
+        local fill = f.hpBar:GetStatusBarTexture():GetAlpha()
+        assert(fill == 0.6, ("%s: the sample's health fill is at %d %% after an opponent event, not 60 %%"):format(unit, fill * 100))
     end
 end
 local previews = core.Castbars.Frames

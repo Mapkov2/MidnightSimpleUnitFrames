@@ -115,7 +115,13 @@ function UF.ResolveArenaPreviewHealthColor(frame, pct, classToken)
   return ResolvePreviewHealthColor(frame, pct, classToken or false)
 end
 
-local function SetBarPreview(bar, value, maxValue, r, g, b, a)
+-- The opacity the player set for the health fill; an opponent event paints the samples without the Alpha element.
+local function HealthSampleAlpha(frame)
+  local spec = frame.MSUFSpec
+  return UF.elements.Alpha.ConfiguredHPAlpha(spec and spec.alpha)
+end
+
+local function SetBarPreview(bar, value, maxValue, r, g, b, a, fillAlpha)
   if not bar then
     return
   end
@@ -141,7 +147,7 @@ local function SetBarPreview(bar, value, maxValue, r, g, b, a)
     -- A missing boss can leave the health-only range/alpha lane at zero. The
     -- synthetic preview must explicitly make that fill visible, otherwise its
     -- correct red RGB is present but the frame still appears black.
-    fill:SetAlpha(1)
+    fill:SetAlpha(fillAlpha or 1)
     fill._msufAlphaHealth = nil
     fill._msufAlphaStatusTexture = nil
   end
@@ -221,7 +227,7 @@ local function ApplyBossPreviewFrameData(frame, index)
   end
 
   local r, g, b, a = ResolveBossPreviewHealthColor(frame, hp / hpMax)
-  SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a)
+  SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a, HealthSampleAlpha(frame))
   UF.elements.Health.PaintSampleBackgroundValue(frame, hp / hpMax)
   frame._msufAlphaLastHP = nil
   SetBarPreview(frame.targetPowerBar or frame.powerBar or frame.Power, power, powerMax, 0.05, 0.64, 0.92)
@@ -354,7 +360,7 @@ local function ApplyArenaPreviewFrameData(frame, index)
   end
 
   local r, g, b, a = ResolveArenaPreviewHealthColor(frame, pct / 100, classToken)
-  SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a)
+  SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a, HealthSampleAlpha(frame))
   UF.elements.Health.PaintSampleBackgroundValue(frame, hp / hpMax)
   frame._msufAlphaLastHP = nil
   SetBarPreview(frame.targetPowerBar or frame.powerBar or frame.Power, power, powerMax, 0.05, 0.64, 0.92)

@@ -485,6 +485,7 @@ local function ConfiguredHPAlpha(cfg)
   end
   return hp
 end
+Alpha.ConfiguredHPAlpha = ConfiguredHPAlpha
 
 local function ResetFrameLayers(frame, force)
   if not frame then
