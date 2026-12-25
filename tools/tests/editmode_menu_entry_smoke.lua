@@ -212,6 +212,33 @@ if route == "focus" then
         assert(M.activeKey == "gameplay" and section._msuf2CollapsibleEntry.open and section:IsVisible()
             and core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, key .. " did not reveal its options")
     end
+
+    -- Entered beside the open window, Edit Mode marks the whole frame it starts on, whatever part the last session ended with.
+    em.Popups.CloseAll()
+    em.State.Exit()
+    Settle()
+    em.Focus.SetSelection("player", "auras", "buff", { menu = false })
+    local start = assert(em.Registry.Get("target"))
+    start.getFrame, start.isEnabled = function() return cast end, function() return true end
+    assert(M.frame:IsShown() and em.State.Enter("target") and em.HUDDock.menuPaused)
+    em.Movers.Show()
+    local key, component = em.Focus.GetSelection()
+    assert(key == "target" and component == nil, "Edit Mode started on Target > " .. tostring(component))
+    assert(em.Movers.Get("target")._brd:GetFrameLevel() == 511, "the frame Edit Mode started on has no outline")
+
+    -- "Only show this" on the element of another module pauses the unit samples until its popup closes, beside the window too.
+    local at = { x = 0, y = 0 }
+    assert(core.EditModeAPI.RegisterElement("test.chat", { id = "window", label = "Chat", getFrame = function() return cast end,
+        captureState = function() return at end, restoreState = function() end, movePosition = function() end,
+        getPosition = function() return at.x, at.y end, setPosition = function() return true end }))
+    assert(em.HUD.UnitPageActive() and em.ExternalPopup.Open("external:test.chat:window"), "fixture: no samples or no popup")
+    em.Focus.SetSelection("external:test.chat:window", nil, nil, { menu = false })
+    em.Movers.SetSelectionOnly(true, true)
+    assert(not em.HUD.UnitPageActive(), "the samples lie over the only element on show")
+    em.Popups.CloseAll()
+    em.HUD.RefreshControls()
+    assert(em.HUD.UnitPageActive(), "the unit samples stayed off after the popup had closed")
+    em.State.Exit()
 elseif route == "quick" then
     local scope = M.SupportsFrameScope("boss") and "boss" or "target"
     assert(em.State.Enter("player"))

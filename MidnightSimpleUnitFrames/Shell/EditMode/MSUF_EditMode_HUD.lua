@@ -972,15 +972,12 @@ local function UpdateSelectionPreview(key)
 end
 
 function HUD.RefreshControls(force)
-    if not hudFrame then return end
-    local visible = force or hudFrame:IsShown()
-    -- The movers stay on screen while the menu hides the toolbar.
+    local visible = hudFrame and (force or hudFrame:IsShown())
+    -- The movers stay on screen while the menu hides the toolbar or keeps it from being built.
     if not visible and not DockUI.menuPaused then return end
     local key, component, slot = CurrentFocusSelection()
-    if visible then
-        UpdateSelectionPreview(key)
-        RefreshPreviewCluster()
-    end
+    UpdateSelectionPreview(key)
+    if visible then RefreshPreviewCluster() end
     if EM2.Movers and EM2.Movers.MarkSelection then
         local moverKey = key
         if component == "auras" and slot and EM2.Movers.GetAuraGroupAdapter then
@@ -1112,6 +1109,7 @@ function HUD.Show()
     local menuFrame = MSUF.MSUF2 and MSUF.MSUF2.frame
     if menuFrame and menuFrame:IsShown() then
         DockUI.menuPaused = true
+        HUD.RefreshControls()
         return true
     end
     -- A new HUD session re-resolves the optional cooldown getters (HUD_Selection).

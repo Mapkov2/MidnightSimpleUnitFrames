@@ -157,7 +157,7 @@ end
 function Selection.LayoutGroupList()
     if not list or not list.active then return end
     local kit, dock = EM2.HUDKit, EM2.HUDDock
-    local state, th = dock.state, kit.TH
+    local state, th = dock.EnsureDockState(), kit.TH
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
     local inset = margin
     if state.dock == "TOP" then inset = inset + state.edgeOffset + kit.DOCK_HORIZONTAL_H + dock.inspectorH + 22 end

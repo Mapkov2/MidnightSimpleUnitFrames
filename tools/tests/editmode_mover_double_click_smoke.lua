@@ -49,9 +49,15 @@ local function DoubleClick()
     Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton") Fire("OnDoubleClick", "LeftButton")
 end
 
+-- Edit Mode entered with the options window open: no toolbar was ever built, the movers beside the window work.
+assert(em.HUD.Show() and em.HUDDock.menuPaused and not env.MSUF_EM2_HUD, "fixture: the open window did not park the first toolbar")
 -- A single click selects and opens the quick popup only; it never opens the editor.
 Fire("OnMouseDown", "LeftButton") Fire("OnMouseUp", "LeftButton") Fire("OnClick", "LeftButton")
 assert(opened == 0 and begins == 1, "a single click opened the editor or began two drags")
+assert(edge:GetFrameLevel() == 511, "a click beside the open options window did not mark the frame")
+em.HUDSelection.UpdateGroupList(env.UIParent, { player = true, target = true, focus = true, pet = true }, 4)
+assert(not em.HUDDock.groupList:IsShown(), "the group list covers the open options window")
+em.HUDSelection.UpdateGroupList(env.UIParent, nil, 0)
 
 begins, skew = 0, skew + 5
 DoubleClick()

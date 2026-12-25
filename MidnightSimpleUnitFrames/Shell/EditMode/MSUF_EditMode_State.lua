@@ -380,8 +380,9 @@ function State.Enter(key, opts)
     --- Show grid + HUD + focus synchronously for instant visual feedback.
     if ownsNativeShell then
         if EM2.Grid   and EM2.Grid.Show   then EM2.Grid.Show()   end
-        if EM2.HUD    and EM2.HUD.Show    then EM2.HUD.Show()    end
+        -- The HUD marks the focused frame when it shows.
         if EM2.Focus  and EM2.Focus.Show  then EM2.Focus.Show(unitKey) end
+        if EM2.HUD    and EM2.HUD.Show    then EM2.HUD.Show()    end
     end
 
     local function EntryPreviewReady()

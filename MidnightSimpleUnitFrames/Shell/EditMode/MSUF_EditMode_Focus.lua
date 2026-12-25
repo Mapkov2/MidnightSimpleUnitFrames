@@ -510,7 +510,8 @@ end
 
 function Focus.Show(key)
     state.active = true
-    if key then state.key = NormalizeKey(key) end
+    -- A session starts on the whole frame, not on the part the last one ended with.
+    if key then state.key, state.component, state.slot = NormalizeKey(key), nil, nil end
     return SyncVeil()
 end
 

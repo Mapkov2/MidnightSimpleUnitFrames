@@ -1260,10 +1260,10 @@ local function InstallHUDToggle()
   HUD._msufGFBridgeWrapped = true
   local origShow = HUD.Show
   HUD.Show = function(...)
-    origShow(...)
+    local shown = origShow(...)
     if not _gfButton then
       local hf = MSUF.Optional("MSUF_EM2_HUD")
-      if not hf then return end
+      if not hf then return shown end
       local slot = MSUF.Optional("MSUF_EM2_HUD_PreviewAddonSlot")
       local parent = slot or hf
       if type(SharedUI.Button) == "function" then
@@ -1322,6 +1322,7 @@ local function InstallHUDToggle()
       if EM2.HUDDock then EM2.HUDDock.AttachDockHover(_gfButton) end
     end
     UpdateGFButton()
+    return shown
   end
 
   if EM2.State and EM2.State.IsActive and EM2.State.IsActive() then
