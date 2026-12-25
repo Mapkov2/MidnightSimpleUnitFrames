@@ -10,9 +10,10 @@ local function Session(general, provider)
     local env = setmetatable({}, { __index = _G })
     env._G, env.UIParent, env.WorldFrame = env, {}, {}
     env.issecretvalue = function() return false end
-    env.InCombatLockdown = function() return false end
+    env.InCombatLockdown = function() return session.combat == true end
     env.MSUF_DB = { general = general }
     env.MSUF_GlobalDB = {}
+    env.MSUFSuite = { Installer = { IsOpen = function() return session.busy end } }
     env.C_AddOns = { IsAddOnLoaded = function(name) return name == provider, name == provider end }
     env.C_Timer = { After = function(_, callback) session.timers[#session.timers + 1] = callback end }
     env.geterrorhandler = function() return function(message) session.reports[#session.reports + 1] = message end end
@@ -42,7 +43,7 @@ local function Session(general, provider)
     end }
     local bind
     local ns = { Client = { Family = "Mainline", HostsCooldownManager = true },
-        Util = { InCombat = function() return false end }, Optional = function() end,
+        Util = { InCombat = env.InCombatLockdown }, Optional = function() end,
         ExportPublic = function(_, value) return value end, Translate = function(text) return text end,
         EventBus = { Register = function(_, _, key, callback) if key == "MSUF_LIFECYCLE_BIND" then bind = callback end end,
             Unregister = Noop, UnregisterAll = Noop },
@@ -54,7 +55,8 @@ local function Session(general, provider)
         if name == "MSUF_InitProfiles" then return Noop end
         if name == "MSUF_UI" then
             return { HidePrompt = function(key) session.open[key] = nil end,
-                ShowPrompt = function(key) session.open[key], session.prompts[#session.prompts + 1] = true, key end }
+                IsPromptShown = function(key) return session.open[key] ~= nil end,
+                ShowPrompt = function(key, spec) session.open[key], session.prompts[#session.prompts + 1] = spec, key end }
         end
         error("unexpected dependency " .. name)
     end
@@ -62,6 +64,7 @@ local function Session(general, provider)
         "Integrations/MSUF_Integration_ThirdPartyAnchors.lua" }) do
         setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/" .. path)), env)("MidnightSimpleUnitFrames", ns)
     end
+    ns.Castbars = { Config = { Invalidate = Noop } }
     session.ns = ns
     bind(nil, "MidnightSimpleUnitFrames")
     for i = 1, #session.frames do
@@ -105,6 +108,81 @@ for _, groupsOff in ipairs({ false, true }) do
     Quiet("the installer asked about the cooldown layout", false, SUITE, Finished)
 end
 assert(Prompt({ anchorToCooldown = true }, nil, StopUnitFrames) == nil, "the delayed warning ignored the switch")
+-- Re-entering setup parks an unanswered question. A signal while still open
+-- (Apply, back into a new session) must never restore it over that session.
+for _, accept in ipairs({ false, true }) do
+    local key, session = "MSUF_COOLDOWN_ANCHOR_CONSENT", Session({}, SUITE)
+    session.Drain()
+    assert(session.open[key], "no initial choice")
+    local opened = assert(session.callbacks["MSUFSuite.Installer.Opened"], "missing installer reopen callback")
+    session.busy = true
+    opened()
+    Finished(session)
+    assert(not session.open[key] and session.ns.GetCooldownAnchorConsentDecision(SUITE) == nil, "setup covered or auto-answered")
+    session.busy = false
+    Finished(session)
+    Finished(session)
+    assert(session.open[key] and #session.prompts == 2, "one unanswered choice must return")
+    if accept then session.open[key].onAccept() else session.open[key].onCancel() end
+    opened()
+    Finished(session)
+    assert(not session.open[key] and #session.prompts == 2, "answered choice came back")
+    assert(session.ns.GetCooldownAnchorConsentDecision(SUITE) == (accept and "accepted" or "declined"))
+end
+-- The delayed missing-bar warning can arrive before or during setup.
+for _, before in ipairs({ true, false }) do
+    local key = "MSUF_COOLDOWN_ANCHOR_MISSING"
+    local general = { anchorToCooldown = true }
+    local session = Session(general)
+    if before then session.Drain() end
+    session.busy = true
+    session.callbacks["MSUFSuite.Installer.Opened"]()
+    session.Drain()
+    Finished(session)
+    assert(not session.open[key], "missing-bar warning covered setup")
+    session.busy = false
+    Finished(session)
+    assert(session.open[key], "parked missing-bar warning never returned")
+    session.open[key] = nil -- explicitly closed
+    session.callbacks["MSUFSuite.Installer.Opened"]()
+    Finished(session)
+    assert(not session.open[key], "dismissed warning was repeated")
+    session = Session(general)
+    session.busy = true
+    session.Drain()
+    general.anchorToCooldown = false
+    session.busy = false
+    Finished(session)
+    assert(not session.open[key], "warning ignored the new profile")
+end
+do
+    local key = "MSUF_COOLDOWN_ANCHOR_CONSENT"
+    local session = Session({}, SUITE)
+    session.Drain()
+    session.ns.SetFrameSetupVisible(true)
+    Finished(session)
+    assert(not session.open[key], "a handoff from Suite covered Core setup")
+    session.ns.SetFrameSetupVisible(false)
+    assert(session.open[key], "leaving Core setup lost the parked choice")
+end
+do
+    local key = "MSUF_COOLDOWN_ANCHOR_MISSING"
+    local session = Session({ anchorToCooldown = true })
+    session.busy = true
+    session.Drain()
+    session.combat, session.busy = true, false
+    Finished(session)
+    assert(not session.open[key], "combat opened a deferred missing-bar warning")
+    for _, frame in ipairs(session.frames) do
+        if frame.events.PLAYER_REGEN_ENABLED then
+            frame.callback(frame, "PLAYER_REGEN_ENABLED")
+            assert(not session.open[key] and frame.events.PLAYER_REGEN_ENABLED, "combat race lost pending warning")
+            session.combat = false
+            frame.callback(frame, "PLAYER_REGEN_ENABLED")
+        end
+    end
+    assert(session.open[key], "warning did not return after combat")
+end
 -- A question already on screen closes with the frames it is about, and nobody answered it.
 for key, provider in pairs({ MSUF_COOLDOWN_ANCHOR_CONSENT = SUITE, MSUF_COOLDOWN_ANCHOR_MISSING = "none" }) do
     local session = Session({ anchorToCooldown = provider ~= SUITE }, provider)

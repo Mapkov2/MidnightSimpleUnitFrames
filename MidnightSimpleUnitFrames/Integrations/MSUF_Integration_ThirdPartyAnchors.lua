@@ -166,7 +166,12 @@ local UI = MSUF.Require("MSUF_UI", FILE)
 --- Warn only after it has had time to resolve so login order does not create a
 --- false positive for Skiron, Coolinator or EllesmereUI.
 local COOLDOWN_MISSING_ANCHOR_WARNING_DELAY = 4.25
-local missingAnchorWarningShown = false
+local missingAnchorWarning -- nil until needed, then "pending" or "shown"
+local frameSetupVisible = false
+
+local function SetupBusy()
+    return frameSetupVisible or MSUF.SuiteLink.InstallerBusy()
+end
 
 local function Tr(text)
     local translate = MSUF.Translate
@@ -221,6 +226,7 @@ local function RefreshAutomaticCooldownAnchorConsumers(reanchor)
 end
 
 local function HideCooldownConsentPrompts()
+    cooldownConsentPromptProviderId = nil
     UI.HidePrompt(COOLDOWN_CONSENT_POPUP)
 end
 
@@ -242,7 +248,6 @@ local function RefreshAutomaticCooldownProvider(notify)
     -- client that could host one.
     if providerId ~= nil and cooldownAnchorClientSupported then cooldownAnchorSupported = true end
     if changed then
-        cooldownConsentPromptProviderId = nil
         HideCooldownConsentPrompts()
         for frame in pairs(brokenAnchorFrames) do brokenAnchorFrames[frame] = nil end
     end
@@ -344,7 +349,6 @@ function MSUF.SetCooldownAnchorEnabled(enabled, rememberDecision, position, orig
 
     local providerId = MSUF.GetAutomaticCooldownAnchorProvider()
     if rememberDecision ~= false and providerId then RememberCooldownConsent(providerId, enabled) end
-    cooldownConsentPromptProviderId = nil
     cooldownConsentPromptAfterCombat = false
     HideCooldownConsentPrompts()
     RefreshAutomaticCooldownAnchorConsumers(changed)
@@ -427,7 +431,7 @@ local function MaybeShowCooldownConsent()
     -- Consent offers the Cooldown Manager layout; a client that cannot host
     -- the anchor has nothing to ask about.
     if not cooldownAnchorSupported then return false end
-    if MSUF.SuiteLink.InstallerBusy() then return false end
+    if SetupBusy() then return false end
     if not providerId or cooldownConsentPromptProviderId == providerId then return false end
     local general = GeneralDB()
     if type(general) ~= "table" then return false end
@@ -957,12 +961,21 @@ local function ForeverCooldownManagerUnavailable()
 end
 
 local function ShowMissingCooldownAnchorWarning()
-    if missingAnchorWarningShown or MSUF.Lifecycle.SystemOff("unitframes") then return false end
+    if missingAnchorWarning == "shown" or MSUF.Lifecycle.SystemOff("unitframes") then return false end
     local general = GeneralDB()
     if not MSUF.IsCooldownAnchorEnabled(general) then return false end
     if MSUF.GetActiveCooldownAnchorProvider() then return false end
     if ForeverCooldownManagerUnavailable() then return false end
-    missingAnchorWarningShown = true
+    if SetupBusy() then
+        missingAnchorWarning = "pending"
+        return false
+    end
+    if InCombat() then
+        missingAnchorWarning = "pending"
+        watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return false
+    end
+    missingAnchorWarning = "shown"
 
     -- Blizzard's generic confirmation: Escape and Cancel only close it.
     UI.ShowPrompt(COOLDOWN_MISSING_ANCHOR_POPUP, {
@@ -970,6 +983,31 @@ local function ShowMissingCooldownAnchorWarning()
         cancel = CANCEL or Tr("Cancel"), onAccept = OpenCooldownAnchorSetting,
     })
     return true
+end
+
+-- Either setup can hand off to the other without completing. Only restore
+-- unanswered prompts, checking the active profile and provider again.
+local function SuspendAnchorPrompts()
+    HideCooldownConsentPrompts()
+    if missingAnchorWarning == "shown" and UI.IsPromptShown(COOLDOWN_MISSING_ANCHOR_POPUP) then
+        missingAnchorWarning = "pending"
+        UI.HidePrompt(COOLDOWN_MISSING_ANCHOR_POPUP)
+    end
+end
+
+local function ResumeAnchorPrompts()
+    if SetupBusy() then return end
+    if missingAnchorWarning == "pending" then
+        missingAnchorWarning = nil
+        ShowMissingCooldownAnchorWarning()
+    end
+    MaybeShowCooldownConsent()
+end
+
+function MSUF.SetFrameSetupVisible(visible)
+    if not cooldownAnchorClientSupported or frameSetupVisible == visible then return end
+    frameSetupVisible = visible
+    if visible then SuspendAnchorPrompts() else ResumeAnchorPrompts() end
 end
 
 local function ScheduleMissingCooldownAnchorWarning()
@@ -1300,14 +1338,14 @@ watcher:SetScript("OnEvent", function(self, event, addon)
     if event == "PLAYER_REGEN_ENABLED" then
         if InCombat() then return end
         self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-        local showCooldownConsent = cooldownConsentPromptAfterCombat
+        local resumePrompts = cooldownConsentPromptAfterCombat or missingAnchorWarning == "pending"
         local refreshSuite = suiteCooldownSourceHookPending or suiteCooldownRefreshAfterCombat
         local refreshArcUI = arcUIRefreshAfterCombat
         local refreshSkiron = skironSourceHookPending or skironProxyRefreshAfterCombat
         local refreshCoolinator = coolinatorSourceHookPending or coolinatorRefreshAfterCombat
         local refreshEllesmere = ellesmereCooldownRefreshAfterCombat
         cooldownConsentPromptAfterCombat = false
-        if not showCooldownConsent and not refreshSuite and not refreshArcUI and not refreshSkiron
+        if not resumePrompts and not refreshSuite and not refreshArcUI and not refreshSkiron
             and not refreshCoolinator and not refreshEllesmere then return end
         suiteCooldownSourceHookPending = false
         suiteCooldownRefreshAfterCombat = false
@@ -1323,7 +1361,7 @@ watcher:SetScript("OnEvent", function(self, event, addon)
         if refreshSkiron then MSUF.RunEach(one, regen.skiron) end
         if refreshCoolinator then MSUF.RunEach(one, regen.coolinator) end
         if refreshEllesmere then ScheduleEllesmereCooldownAnchorResolve() end
-        if showCooldownConsent then MaybeShowCooldownConsent() end
+        if resumePrompts then ResumeAnchorPrompts() end
         return
     end
     -- The consent prompt comes last: a raising Suite query then skips nothing
@@ -1352,6 +1390,7 @@ watcher:SetScript("OnEvent", function(self, event, addon)
 end)
 
 if cooldownAnchorClientSupported and EventRegistry then
-    EventRegistry:RegisterCallback("MSUFSuite.Installer.Finished", MaybeShowCooldownConsent, "MidnightSimpleUnitFrames")
+    EventRegistry:RegisterCallback("MSUFSuite.Installer.Opened", SuspendAnchorPrompts, "MidnightSimpleUnitFrames")
+    EventRegistry:RegisterCallback("MSUFSuite.Installer.Finished", ResumeAnchorPrompts, "MidnightSimpleUnitFrames")
     EnsureSuiteAnchorChangedCallback()
 end
