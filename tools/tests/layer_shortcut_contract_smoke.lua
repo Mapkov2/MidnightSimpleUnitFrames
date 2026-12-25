@@ -464,6 +464,23 @@ do
     Check(Visible(popup) == unrelated.id and not popup._more:IsShown() and popup._back:IsShown(), "search was scoped")
     Click(FirstDataRow(popup)._plus)
     Check(writes[#writes][1] == unrelated.id and writes[#writes][2] == 26 and popup._searching, "search step used a stale target")
+    -- Russian: small letters find a name with a capital, here and in the spell lists.
+    local capital, small = "\208\166\208\181\208\187\209\140", "\209\134\208\181\208\187\209\140"
+    local label = unrelated.label
+    unrelated.label = capital
+    M.RefreshLayerOverviewContext()
+    for _, query in ipairs({ small, capital }) do
+        Search(query)
+        Check(Visible(popup) == unrelated.id, "a Cyrillic capital hid the layer from " .. query)
+    end
+    unrelated.label = label
+    M.RefreshLayerOverviewContext()
+    local query, spells = M.AuraControls.FilterSpellEntries({ { text = capital, spellID = 17 }, { text = "Shield", spellID = 18 } }, small)
+    Check(query == small and #spells == 1 and spells[1].spellID == 17, "a Cyrillic capital hid the spell from its list")
+    Search("test-enemy")
+    Check(Visible(popup) == "", "a hyphen matched a dot in a layer ID")
+    local _, matches = M.AuraControls.FilterSpellEntries({ { text = "A+B" }, { text = "A B" } }, "+")
+    Check(#matches == 1 and matches[1].text == "A+B", "a literal plus matched every spell")
     Search("not-a-real-layer")
     Check(Visible(popup) == "", "empty search leaked old rows")
     Click(popup._back)

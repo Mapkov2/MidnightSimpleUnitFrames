@@ -148,10 +148,11 @@ local function ReviewRows(ctx, section, width)
     local review = state.reviewPage == PAGE and state.review
     if not review then return end
     local values = {}
-    local query = (state.changeQuery or ""):lower()
+    local normalize = M.Search.Text.FoldSearchCase
+    local query = normalize(state.changeQuery)
     for i, change in ipairs(review.changes) do
         local label = Label(change)
-        if query == "" or label:lower():find(query, 1, true) then
+        if query == "" or normalize(label):find(query, 1, true) then
             values[#values + 1] = { value = i, text = M.Format(change.selected and "Accept: %s" or "Keep: %s", label), translate = false }
             if #values >= 100 then break end
         end

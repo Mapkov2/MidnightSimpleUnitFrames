@@ -157,12 +157,13 @@ end
 --- name or spell ID contains it (every entry for an empty query).
 local function FilterSpellEntries(entries, searchValue)
     local query = tostring(searchValue or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
-    local visible = {}
+    local visible, normalize = {}, M.Search.Text.FoldSearchCase
+    local wanted = normalize(query)
     for i = 1, #entries do
         local entry = entries[i]
-        local haystack = (tostring(entry.text or "") .. " "
-            .. tostring(entry.spellID or entry.value or "")):lower()
-        if query == "" or haystack:find(query, 1, true) then visible[#visible + 1] = entry end
+        if query == "" or normalize(tostring(entry.text or "") .. " " .. tostring(entry.spellID or entry.value or "")):find(wanted, 1, true) then
+            visible[#visible + 1] = entry
+        end
     end
     return query, visible
 end

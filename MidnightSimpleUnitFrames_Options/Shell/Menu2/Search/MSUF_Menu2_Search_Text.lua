@@ -146,6 +146,14 @@ UTF_FOLD["\195\159"] = "ss"
 for from, to in pairs(SEARCH_TEXT_FOLDS) do UTF_FOLD[from] = to end
 for i = 1, #SEARCH_UTF_PUNCTUATION do UTF_FOLD[SEARCH_UTF_PUNCTUATION[i]] = " " end
 
+-- Literal filters keep punctuation in names, setting keys and spell searches.
+function Text.FoldSearchCase(text)
+    text = tostring(text or "")
+    -- The Latin and Cyrillic folds use two-byte letters. Skip the punctuation folds.
+    if text:find("[\195\208\209]") then text = text:gsub("[\195\208\209][\128-\191]", UTF_FOLD) end
+    return string.lower(text)
+end
+
 local NORMALIZED_TEXT_CACHE_LIMIT = 4096
 local NORMALIZED_TEXT_CACHE_MAX_SOURCE_LEN = 256
 -- Two generations: a full cache becomes the previous one instead of being

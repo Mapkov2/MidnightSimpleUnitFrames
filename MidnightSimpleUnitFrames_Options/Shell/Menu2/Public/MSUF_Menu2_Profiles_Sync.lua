@@ -51,10 +51,11 @@ local function Save(ctx,groups) return VariantPage.Result(ctx,Sync.Replace(group
 local function Exclusions(state,section,group,groups,y,width)
     local input=VariantPage.Input(section,"Find a setting to exclude","sync.field.search",20,y,width,state.keepDraft)
     local function Values()
-        local query=tostring(input:GetText() or ""):lower()
+        local normalize=M.Search.Text.FoldSearchCase
+        local query=normalize(input:GetText())
         local out={{value="",text="Choose a setting"}}
         for _,field in ipairs(FieldCatalog()) do
-            if group.modules[field.module] and (query=="" or field.label:lower():find(query,1,true)) then
+            if group.modules[field.module] and (query=="" or normalize(field.label):find(query,1,true)) then
                 out[#out+1]={value=field.id,text=field.label}
                 if #out>=101 then break end
             end

@@ -216,7 +216,8 @@ local function BuildPredefinedDefensives(C, section, inner, predefined, predefin
     local function RefreshPredefined()
         local enabledCount = 0
         local visibleCount = 0
-        local query = tostring(search.value or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        local normalize = M.Search.Text.FoldSearchCase
+        local query = normalize(search.value):match("^%s*(.-)%s*$")
         for i = 1, #predefined do
             local entry = predefined[i]
             local enabled = Model.PlayerDefensiveSpellEnabled(unit, entry.spellID)
@@ -224,7 +225,7 @@ local function BuildPredefinedDefensives(C, section, inner, predefined, predefin
             local switch = predefinedSwitches[i]
             if switch then switch:SetChecked(enabled) end
             local icon = predefinedIcons[i]
-            local haystack = (tostring(entry.text or "") .. " " .. tostring(entry.spellID or "")):lower()
+            local haystack = query ~= "" and normalize(tostring(entry.text or "") .. " " .. tostring(entry.spellID or ""))
             local shown = query == "" or haystack:find(query, 1, true) ~= nil
             if shown then
                 local y = -(visibleCount * 30)

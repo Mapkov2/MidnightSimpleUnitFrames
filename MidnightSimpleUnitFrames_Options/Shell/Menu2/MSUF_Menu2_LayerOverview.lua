@@ -1120,9 +1120,10 @@ local function LayerSteps(layers, selected, focused, context, notice)
     return steps
 end
 
+-- The menu search's folding: string.lower leaves Cyrillic and accented capitals as they are.
 local function SearchMatches(row, query)
-    local haystack = table.concat({ row.area or "", row.scope or "", row.label or "", row.settingKey or "", row.id or "",
-        AreaLabel(row.area), Tr(row.scope), Tr(row.label), tostring(row.layer or row.strata or "") }, " "):lower()
+    local haystack = M.Search.Text.FoldSearchCase(table.concat({ row.area or "", row.scope or "", row.label or "", row.settingKey or "", row.id or "",
+        AreaLabel(row.area), Tr(row.scope), Tr(row.label), tostring(row.layer or row.strata or "") }, " "))
     for token in query:gmatch("%S+") do
         if not haystack:find(token, 1, true) then return false end
     end
@@ -1486,7 +1487,7 @@ RebuildPopupRows = function(popup, preserveScroll, editedID)
     local changed = (selected and selected.id) ~= (popup._selected and popup._selected.id)
     if changed then popup._depth = 1 end
     popup._selected, popup._context = selected, context
-    local query = tostring(popup._search:GetText() or ""):lower():match("^%s*(.-)%s*$")
+    local query = M.Search.Text.FoldSearchCase(popup._search:GetText()):match("^%s*(.-)%s*$")
     local searching = query ~= ""
     popup._searching = searching
     local steps, depth
