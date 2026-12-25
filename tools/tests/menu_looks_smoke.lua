@@ -470,8 +470,10 @@ do
         for _, suffix in ipairs({ "IndependentVisibility", "HideWhenEmpty", "HideWhenFull", "HideOOC" }) do kept[prefix .. suffix] = true end
     end
     for key, value in pairs(kept) do bars[key] = value end
-    bars.classPowerTexture = "Solid"
+    local defaultTexture = Looks.Stage("default").bars.classPowerTexture
+    bars.classPowerTexture = defaultTexture == "Solid" and "Blizzard" or "Solid"
     Check(Looks.Apply("default", "units"), "Default did not apply to a custom resource")
+    Check(M.EnsureDB().bars.classPowerTexture == defaultTexture, "Default kept the custom resource texture")
     for key, value in pairs(kept) do Check(M.EnsureDB().bars[key] == value, "Default changed " .. key) end
     M.EnsureDB().bars.classPowerCatVisibility = 2
     Check(Looks.Apply("current", "units") and M.EnsureDB().bars.classPowerCatVisibility == 2, "Current look reset Cat Form")
@@ -562,9 +564,12 @@ do
     local look = BarTextures("party")
     local old = M.DeepCopy(factory)
     old.gf_party.barTexture, old.gf_party.barBgTexture, old.gf_party._barTextureOverrideMigrated = "Flat", "Flat", nil
+    old.general.barTexture = "Blizzard"
     for name, start in pairs({ ["An older profile with own Party textures"] = function() Commit(old) end,
         ["Party's Saved bar style"] = function()
             Commit(factory)
+            M.EnsureDB().gf_party.barTexture = "Blizzard"
+            M.EnsureDB().general.barTexture = "Blizzard"
             M.GlobalPage.ScopeSetOverride("gf_party", "hlOverride", true)
         end }) do
         start()
