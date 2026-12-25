@@ -376,8 +376,7 @@ local function InstallMenuScaleControl(f)
         if M.RefreshDashboardMenuScale then M.RefreshDashboardMenuScale() end
         return true
     end
-    -- Keep the drag value locally so external writes cannot flicker mid-drag;
-    -- the window scale itself is only committed on release.
+    -- Keep the preview local until release so external writes cannot flicker mid-drag.
     local dragValue
     local function SetValueFromCursor()
         local target = SliderCursorPercent(slider, Percent)
@@ -389,30 +388,32 @@ local function InstallMenuScaleControl(f)
         end
         return true
     end
+    local function StopDrag(cancel)
+        if M.stopSliderDrag == StopDrag then M.stopSliderDrag = nil end
+        slider._msuf2MenuScaleDragging, slider._msuf2SliderActive, dragValue = nil, nil, nil
+        slider:SetScript("OnUpdate", nil)
+        if cancel == true then
+            T.StyleSlider(slider)
+            Refresh()
+        end
+    end
     local function FinishDrag(self, button)
-        if button and button ~= "LeftButton" then return end
-        if not self._msuf2MenuScaleDragging then return end
+        if not self._msuf2MenuScaleDragging or button and button ~= "LeftButton" then return end
         SetValueFromCursor()
         local target = dragValue
-        self._msuf2MenuScaleDragging, self._msuf2SliderActive = nil, nil
-        dragValue = nil
-        self:SetScript("OnUpdate", nil)
+        StopDrag()
         T.StyleSlider(self)
         Commit(target or self:GetValue())
     end
     local function FollowScaleCursor(self)
-        if not self._msuf2MenuScaleDragging then
-            self:SetScript("OnUpdate", nil)
-            return
-        end
-        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
-            return FinishDrag(self)
-        end
+        if not self._msuf2MenuScaleDragging then return self:SetScript("OnUpdate", nil) end
+        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return FinishDrag(self) end
         SetValueFromCursor()
     end
     local function BeginDrag(self, button)
         if button and button ~= "LeftButton" then return end
         self._msuf2MenuScaleDragging, self._msuf2SliderActive = true, true
+        M.stopSliderDrag = StopDrag
         if not SetValueFromCursor() then
             Refresh()
             dragValue = Percent(self:GetValue())
@@ -452,11 +453,7 @@ local function InstallMenuScaleControl(f)
     hit:SetScript("OnMouseWheel", OnScaleWheel)
     control:EnableMouseWheel(true)
     control:SetScript("OnMouseWheel", OnScaleWheel)
-    slider:HookScript("OnHide", function(self)
-        self._msuf2MenuScaleDragging, self._msuf2SliderActive, self._msuf2SliderHovered = nil, nil, nil
-        dragValue = nil
-        self:SetScript("OnUpdate", nil)
-    end)
+    slider:HookScript("OnHide", StopDrag)
     WireMenuScaleControl(f, control, label, slider, hit, Percent, Refresh, Commit, UpdateVisual)
 end
 

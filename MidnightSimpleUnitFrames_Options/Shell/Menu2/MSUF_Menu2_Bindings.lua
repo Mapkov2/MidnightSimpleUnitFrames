@@ -516,18 +516,20 @@ function M.BindSlider(ctx, slider, getValue, setValue, metadata)
             return SliderText(self, self._msuf2HistoryValue or tonumber(getValue()) or self:GetValue())
         end, SliderText(self, tonumber(getValue()) or self:GetValue()))
         -- Every tick writes through CaptureWidgetChange: the transaction is announced.
-        if M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
-            self._msuf2HistoryTransaction = true
-        end
+        local started, token = M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true)
+        if started then self._msuf2HistoryTransaction, self._msuf2HistoryToken = true, token end
     end
     local function CommitSliderHistory(self)
-        if not self._msuf2HistoryTransaction then return end
-        self._msuf2HistoryTransaction = nil
+        local token = self._msuf2HistoryToken
+        if not token then return end
+        self._msuf2HistoryTransaction, self._msuf2HistoryToken = nil, nil
         -- Keep the transaction open through the complete native MouseUp event.
         -- Some Slider implementations deliver their final OnValueChanged after
         -- OnMouseUp; committing on the next event tick folds that value into the
         -- same single Undo/Redo step without any recurring timer or idle work.
-        MenuTimer.After(0, function() M.CommitHistoryTransaction() end)
+        MenuTimer.After(0, function()
+            if M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
+        end)
     end
     slider._msuf2BeginSliderHistory = BeginSliderHistory
     slider._msuf2CommitSliderHistory = CommitSliderHistory

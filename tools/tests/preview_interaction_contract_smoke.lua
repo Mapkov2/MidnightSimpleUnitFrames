@@ -750,6 +750,117 @@ do
         Leave(edit, "click elsewhere")
         assert(Player(first)[key] == value, key .. " typed without a switch was not saved")
     end
+    -- A slider still held when the profile changes lets go: the new profile keeps its own value.
+    do
+        Box("nameFontSize")
+        local slider = Rows.Show(mw, "player", rows.nameFontSize)
+        local old, new = Player(first).nameFontSize, Player(second).nameFontSize
+        cursorX, mouseDown = slider:GetLeft() + slider:GetWidth() * 0.6, true
+        MenuWorld.FireScript(slider, "OnMouseDown", "LeftButton")
+        local dragged = Player(first).nameFontSize
+        assert(slider._msuf2HistoryTransaction == true, "Suite expects a boolean during the slider transaction")
+        assert(dragged ~= old and dragged ~= new, "the pressed slider wrote nothing")
+        Switch(second)
+        local held = slider:GetScript("OnUpdate")
+        if held then held(slider, 0) end
+        mouseDown = false
+        MenuWorld.FireScript(slider, "OnMouseUp", "LeftButton")
+        Settle()
+        assert(Player(second).nameFontSize == new, "a held slider wrote " .. tostring(Player(second).nameFontSize) .. " into the new profile")
+        assert(not slider:GetScript("OnUpdate") and not slider._msuf2HistoryTransaction)
+        assert(slider:GetValue() == new, "the released slider shows " .. tostring(slider:GetValue()))
+        Switch(first)
+        assert(Player(first).nameFontSize == dragged, "the old profile lost the dragged value")
+
+        -- A second press can reach the new profile before the old release timer runs.
+        cursorX, mouseDown = slider:GetLeft() + slider:GetWidth() * 0.4, true
+        MenuWorld.FireScript(slider, "OnMouseDown", "LeftButton")
+        assert(core.Require("MSUF_SwitchProfile", "test")(second))
+        mouseDown = false
+        MenuWorld.FireScript(slider, "OnMouseUp", "LeftButton")
+        assert(Player(second).nameFontSize == new)
+        cursorX, mouseDown = slider:GetLeft() + slider:GetWidth() * 0.5, true
+        MenuWorld.FireScript(slider, "OnMouseDown", "LeftButton")
+        local token = assert(core.History.OpenHistoryTransaction())
+        Settle()
+        assert(M.IsHistoryTransactionActive(token), "the previous profile's release ended the new drag")
+        cursorX = slider:GetLeft() + slider:GetWidth() * 0.72
+        MenuWorld.FireScript(slider, "OnUpdate", 0)
+        mouseDown = false
+        MenuWorld.FireScript(slider, "OnMouseUp", "LeftButton")
+        Settle()
+        assert(Player(second).nameFontSize ~= new and #M.historyUndo == 1 and M.Undo())
+        Settle()
+        assert(Player(second).nameFontSize == new, "one Undo did not restore the new profile's value")
+        Switch(first)
+    end
+    -- A context variant reapplies the same profile. Its slider step must still finish.
+    do
+        local inGroup, inInstance = env.IsInGroup, env.IsInInstance
+        local grouped = false
+        env.IsInGroup = function() return grouped end
+        env.IsInInstance = function() return false, "none" end
+        local db = M.EnsureDB()
+        assert(core.ProfileVariants.Replace(db, { version = 1, entries = {
+            { name = "Grouped", enabled = true, conditions = { context = "world" },
+                patch = { { path = { "target", "width" }, value = 251 } } },
+        } }))
+        Settle()
+        Box("nameFontSize")
+        local slider = Rows.Show(mw, "player", rows.nameFontSize)
+        local old, before = db.player.nameFontSize, #M.historyUndo
+        cursorX, mouseDown = slider:GetLeft() + slider:GetWidth() * 0.3, true
+        MenuWorld.FireScript(slider, "OnMouseDown", "LeftButton")
+        assert(db.player.nameFontSize ~= old and db.target.width ~= 251)
+        grouped = true
+        mw.world:FireEvent("GROUP_ROSTER_UPDATE")
+        Settle()
+        assert(M.EnsureDB() == db and db.target.width == 251, "variant did not apply to the current profile")
+        mouseDown = false
+        MenuWorld.FireScript(slider, "OnMouseUp", "LeftButton")
+        Settle()
+        assert(not core.History.OpenHistoryTransaction(), "a variant change left the slider transaction open")
+        assert(#M.historyUndo == before + 1 and M.Undo())
+        Settle()
+        assert(db.player.nameFontSize == old, "Undo lost the original slider value")
+        local shown = db.player.showName
+        Rows.Show(mw, "player", "player.showName"):Click("LeftButton")
+        Settle()
+        assert(db.player.showName ~= shown and #M.historyUndo == before + 1 and M.Undo(), "toggle did not get its own step")
+        Settle()
+        assert(db.player.showName == shown)
+        assert(core.ProfileVariants.Replace(db, nil))
+        env.IsInGroup, env.IsInInstance = inGroup, inInstance
+        Settle()
+    end
+    -- Menu scale previews the drag, then commits only on release, even if OnUpdate has not run yet.
+    do
+        local slider, hit = M.frame.menuScaleSlider, M.frame.menuScaleControl.sliderHit
+        local function General(name) return env.MSUF_GlobalDB.profiles[name].general end
+        local before, other = General(first).slashMenuScale, General(second).slashMenuScale
+        General(first).slashMenuScale, General(second).slashMenuScale = 1, 1.2
+        M.frame.RefreshMenuScaleControl()
+        slider:SetWidth(100)
+        for _, tick in ipairs({ false, true }) do
+            cursorX, mouseDown = 40, true
+            MenuWorld.FireScript(hit, "OnMouseDown", "LeftButton")
+            assert(slider:GetValue() ~= 100 and slider:GetScript("OnUpdate"))
+            Switch(second)
+            if tick then MenuWorld.FireScript(slider, "OnUpdate", 0) end
+            mouseDown = false
+            MenuWorld.FireScript(hit, "OnMouseUp", "LeftButton")
+            Settle()
+            assert(General(second).slashMenuScale == 1.2, "a held menu scale changed the new profile")
+            assert(not slider:GetScript("OnUpdate") and not slider._msuf2MenuScaleDragging)
+            local shown = slider:GetValue()
+            M.frame.RefreshMenuScaleControl()
+            assert(shown == slider:GetValue(), "the footer still shows the cancelled drag")
+            Switch(first)
+            assert(General(first).slashMenuScale == 1, "a cancelled menu scale drag committed")
+        end
+        General(first).slashMenuScale, General(second).slashMenuScale = before, other
+        M.frame.RefreshMenuScaleControl()
+    end
     -- The name for a new profile is a draft of no profile: a switch leaves it in its box.
     assert(M.SelectPage("profiles")); Settle()
     local draft = assert(M.RuntimeControlCatalog.Get(M.ControlMeta("profiles", "advanced", "draft.create_copy_name").controlId)).widget

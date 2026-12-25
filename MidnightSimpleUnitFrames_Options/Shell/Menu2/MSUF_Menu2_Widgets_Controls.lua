@@ -1330,6 +1330,7 @@ local function WireSliderPointerInput(slider, minus, plus)
         end
     end
     local function StopSliderInteraction()
+        if M.stopSliderDrag == StopSliderInteraction then M.stopSliderDrag = nil end
         slider:SetScript("OnUpdate", nil)
         slider._msuf2SliderActive = nil
         if type(slider._msuf2CommitSliderHistory) == "function" then slider:_msuf2CommitSliderHistory() end
@@ -1339,11 +1340,7 @@ local function WireSliderPointerInput(slider, minus, plus)
     -- thumb drag: the press must keep following the cursor until release
     -- instead of jumping once on the down-click.
     local function FollowCursorWhileHeld()
-        if not slider._msuf2SliderActive then
-            slider:SetScript("OnUpdate", nil)
-            return
-        end
-        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+        if not slider._msuf2SliderActive or IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
             StopSliderInteraction()
             return
         end
@@ -1356,6 +1353,7 @@ local function WireSliderPointerInput(slider, minus, plus)
         T.CommitFocusedInput()
         if type(slider._msuf2BeginSliderHistory) == "function" then slider:_msuf2BeginSliderHistory() end
         slider._msuf2SliderActive = true
+        M.stopSliderDrag = StopSliderInteraction
         SetValueFromCursor()
         slider:SetScript("OnUpdate", FollowCursorWhileHeld)
     end)

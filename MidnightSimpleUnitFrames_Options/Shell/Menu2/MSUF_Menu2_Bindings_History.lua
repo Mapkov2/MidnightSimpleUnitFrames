@@ -147,6 +147,7 @@ function handlers.NotifyHistoryChanged()
     if M.frame and M.frame.RefreshStatus then M.frame.RefreshStatus(M.frame) end
 end
 function handlers.ProfileChange()
+    if M.stopSliderDrag then M.stopSliderDrag(true) end
     M.CloseOutlineOverview()
     M.LayerOverview.CloseForProfileChange()
     if M.CopyDialog then M.CopyDialog.Close() end
