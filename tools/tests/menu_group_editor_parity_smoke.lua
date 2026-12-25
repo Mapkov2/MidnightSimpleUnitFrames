@@ -119,6 +119,17 @@ Check(button._msuf2Label:GetText() == "Reset all groups" and shown[1] == "Reset 
     "the group editor's reset does not say Reset all groups: " .. tostring(button._msuf2Label:GetText()))
 -- The reset belongs to the whole of Group Frames: another scope's tab and a part of the priority frames keep the button.
 Check(ui:SetScope("priority") and HomeReset(), "the Priority frames lost the Reset page")
+do
+    local binding, propagate = ui.priorityTools.binding
+    function binding:SetPropagateKeyboardInput(on) propagate = on end
+    for _, key in ipairs({ "ESCAPE", "F8" }) do
+        World.FireScript(binding, "OnClick", "LeftButton")
+        World.FireScript(binding, "OnKeyDown", key)
+        Check(propagate == false, "captured key propagated: " .. key)
+        World.FireScript(binding, "OnKeyDown", "B")
+        Check(propagate == true, "idle binding capture swallowed a key")
+    end
+end
 Check(ui:SetScope("raid"), "the Raid scope did not open")
 button = HomeReset()
 Check(not ui.resetPart or not ui.resetPart:IsShown(), "a part that holds no changed value offers a per-part reset")

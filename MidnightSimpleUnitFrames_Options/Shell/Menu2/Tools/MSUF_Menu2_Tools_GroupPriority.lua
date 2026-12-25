@@ -219,8 +219,9 @@ local function BuildBindingCapture(ctx, parent, x, y, width, compact)
         end
     end)
     button:SetScript("OnKeyDown", function(_, key)
-        if button.SetPropagateKeyboardInput then button:SetPropagateKeyboardInput(not listening) end
-        if listening then CommitKey(key) end
+        local captured = listening
+        if captured then CommitKey(key) end
+        if button.SetPropagateKeyboardInput then button:SetPropagateKeyboardInput(not captured) end
     end)
     button:HookScript("OnMouseDown", function(_, mouseButton)
         if not listening or mouseButton == "LeftButton" or mouseButton == "RightButton" then return end
