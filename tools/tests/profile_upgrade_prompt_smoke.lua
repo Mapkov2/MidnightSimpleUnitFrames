@@ -86,11 +86,19 @@ world.widgets:ClearTimers()
 assert(prompt and prompt:IsShown() and prompt._msufPromptText:GetText():find("Raid", 1, true))
 assert(attempts == 0 and not loaded, "login eagerly loaded Options")
 local openProfiles = prompt._msufPromptButtons[1]
-openProfiles:Click()
+local function ColdClick()
+    local before = attempts
+    openProfiles:Click()
+    assert(attempts == before and not menu.frame and prompt:IsShown(), "click synchronously loaded Options")
+    for _ = 1, 1000 do
+        if attempts ~= before or world.widgets:RunTimers(1) == 0 then break end
+    end
+end
+ColdClick()
 assert(attempts == 1 and record.status == "pending" and prompt:IsShown(), "load refusal consumed the warning")
 
 enabled = true
-openProfiles:Click()
+ColdClick()
 assert(attempts == 2 and loaded and not menu.frame and record.status == "pending", "first click did not defer the cold window build")
 -- Model lockdown at the deferred click without dispatching unrelated frame updates.
 world.widgets.inCombat = true
@@ -103,6 +111,7 @@ menu.SelectPage = function(page)
     return false
 end
 openProfiles:Click()
+world.widgets:RunTimers()
 assert(record.status == "pending" and prompt:IsShown(), "failed Profiles navigation consumed the warning")
 menu.SelectPage = selectPage
 openProfiles:Click()
