@@ -20,6 +20,7 @@ local PLAYER_HEALTH_TRAIL_COPIES = 4
 local SnapBarInterpolation = C.SnapBarInterpolation
 local SetBarSmoothing = C.SetBarSmoothing
 local ApplyHealthStatusColor = C.ApplyHealthStatusColor
+local SetFillColor = C.SetFillColor
 local ApplyBackgrounds = C.ApplyBackgrounds
 local ApplyBarGradient = C.ApplyBarGradient
 local PrepareHealthGradientCurve = C.PrepareHealthGradientCurve
@@ -74,11 +75,10 @@ local function SetColor(frame, force)
   local r = health and health.r or 0.1
   local g = health and health.g or 0.75
   local b = health and health.b or 0.1
-  local a = health and health.alpha or 1
-  if force or bar._msufR ~= r or bar._msufG ~= g or bar._msufB ~= b or bar._msufA ~= a then
-    bar:SetStatusBarColor(r, g, b, a)
-    bar._msufR, bar._msufG, bar._msufB, bar._msufA = r, g, b, a
-    bar._msufStatusR, bar._msufStatusG, bar._msufStatusB, bar._msufStatusA = nil, nil, nil, nil
+  if force or bar._msufR ~= r or bar._msufG ~= g or bar._msufB ~= b then
+    SetFillColor(bar, r, g, b)
+    bar._msufR, bar._msufG, bar._msufB = r, g, b
+    bar._msufStatusR = nil
   end
   frame._msufHealthStatusGone = nil
 end

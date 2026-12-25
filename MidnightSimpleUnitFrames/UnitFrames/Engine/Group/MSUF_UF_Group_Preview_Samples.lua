@@ -82,7 +82,7 @@ local function SetBar(bar, value, maxValue, animate, r, g, b, a, isolated)
     if not animate then bar._msufDirectValuePlain = nil end
     MSUF.UFBarTextCommon.SetBarValuePlain(bar, value or 0, animate == true)
   elseif bar.SetValue then bar:SetValue(value or 0, animate == true and bar._msufSmoothInterp or nil) end
-  if bar.SetStatusBarColor then bar:SetStatusBarColor(r or 1, g or 1, b or 1, a or 1) end
+  if bar.SetStatusBarColor then bar:SetStatusBarColor(r or 1, g or 1, b or 1, a or bar._msufFillAlpha or 1) end
   if bar.Show then bar:Show() end
 end
 
@@ -340,7 +340,7 @@ local function PaintPreviewHealth(frame, hp, hpMax, animState, class, hpPct, iso
     bar:SetMinMaxValues(0, hpMax)
     if not animState then bar._msufDirectValuePlain = nil end
     MSUF.UFBarTextCommon.SetBarValuePlain(bar, hp, animate)
-    bar:SetStatusBarColor(PreviewHealthColor(frame, class, hpPct))
+    MSUF.UFBarTextCommon.SetFillColor(bar, PreviewHealthColor(frame, class, hpPct))
     bar:Show()
     health.PaintSampleBackgroundValue(frame, hp / hpMax, animate)
     health.PaintSampleBackground(frame, hp / hpMax)

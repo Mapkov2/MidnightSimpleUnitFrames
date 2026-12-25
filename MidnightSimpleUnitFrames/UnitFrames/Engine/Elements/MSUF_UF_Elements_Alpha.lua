@@ -363,7 +363,10 @@ local function SetHealthChangeFxAlpha(frame, alpha, force)
 end
 
 local function ApplyCoreHealthFillAlpha(frame, alpha, force)
-  SetStatusBarFillAlpha(frame.hpBar or frame.Health, alpha, "_msufAlphaHealth", force)
+  local bar = frame.hpBar or frame.Health
+  -- Every later colour write carries this opacity along (SetFillColor in MSUF_UF_Elements_BarsCommon.lua).
+  if bar then bar._msufFillAlpha, bar._msufFillRangeFrame = alpha, nil end
+  SetStatusBarFillAlpha(bar, alpha, "_msufAlphaHealth", force)
   SetHealthChangeFxAlpha(frame, alpha, force)
   local gloss = frame.hpGloss
   if gloss then
@@ -449,6 +452,11 @@ local function SetStatusBarFillRangeBoolean(bar, frame, alpha, field)
   SetRangeBooleanAlpha(bar and bar._msufFillOverlay, frame, alpha, outAlpha, field)
 end
 
+-- A range the client keeps to itself has no number a colour write could carry: the fill asks for it again after each one.
+function UF.RepeatHealthFillRange(frame, bar)
+  SetStatusBarFillRangeBoolean(bar, frame, bar._msufFillAlpha, "_msufAlphaHealth")
+end
+
 local function SetHealthChangeFxRangeBoolean(frame, alpha)
   local trail = frame.healthLossTrail
   local pool = trail and trail._msufLossTrailPool
@@ -520,7 +528,11 @@ local function ApplyRangeBooleanAlpha(frame, cfg, force)
     end
   else
     SetFrameAlpha(frame, oocMul)
-    SetStatusBarFillRangeBoolean(frame.hpBar or frame.Health, frame, hp, "_msufAlphaHealth")
+    local bar = frame.hpBar or frame.Health
+    if bar then
+      bar._msufFillAlpha, bar._msufFillRangeFrame = hp, frame
+      UF.RepeatHealthFillRange(frame, bar)
+    end
     SetHealthChangeFxRangeBoolean(frame, hp)
     local gloss = frame.hpGloss
     if gloss then

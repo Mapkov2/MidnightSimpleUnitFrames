@@ -183,12 +183,19 @@ local function SetStatusTexture(bar, texture)
   end
 end
 
-local function ApplyStatusColor(bar, r, g, b, a)
+-- A texture has one opacity and the colour writes it too: the fill's colour carries the one the Alpha element set.
+function Common.SetFillColor(bar, r, g, b)
+  bar:SetStatusBarColor(r, g, b, bar._msufFillAlpha or 1)
+  local frame = bar._msufFillRangeFrame
+  if frame then UF.RepeatHealthFillRange(frame, bar) end
+end
+
+local function ApplyStatusColor(bar, r, g, b)
   if bar then
-    r, g, b, a = r or 1, g or 1, b or 1, a or 1
-    if bar._msufStatusR ~= r or bar._msufStatusG ~= g or bar._msufStatusB ~= b or bar._msufStatusA ~= a then
-      bar:SetStatusBarColor(r, g, b, a)
-      bar._msufStatusR, bar._msufStatusG, bar._msufStatusB, bar._msufStatusA = r, g, b, a
+    r, g, b = r or 1, g or 1, b or 1
+    if bar._msufStatusR ~= r or bar._msufStatusG ~= g or bar._msufStatusB ~= b then
+      Common.SetFillColor(bar, r, g, b)
+      bar._msufStatusR, bar._msufStatusG, bar._msufStatusB = r, g, b
     end
   end
 end
@@ -2153,8 +2160,8 @@ local function ApplyHealthStatusColor(bar, frame, unit, hp, maxHP, calc, event, 
     -- pipeline; never inspect or retain the resulting RGB values.
     local classColor = C_ClassColor_GetClassColor and C_ClassColor_GetClassColor(r)
     if classColor then
-      bar:SetStatusBarColor(classColor:GetRGB())
-      bar._msufStatusR, bar._msufStatusG, bar._msufStatusB, bar._msufStatusA = nil, nil, nil, nil
+      Common.SetFillColor(bar, classColor:GetRGB())
+      bar._msufStatusR = nil
       return true
     end
     r, g, b, raw = 0.12, 0.62, 0.95, nil -- per-event path: literal stays inline (LOADK); mirrors UF.Shared.FallbackClassColor()
@@ -2163,8 +2170,8 @@ local function ApplyHealthStatusColor(bar, frame, unit, hp, maxHP, calc, event, 
     if issecretvalue(r) == true or issecretvalue(g) == true or issecretvalue(b) == true then
       -- Restricted curve results cannot participate in Lua comparisons. Pass
       -- them straight through and invalidate the plain-value cache.
-      bar:SetStatusBarColor(r, g, b, 1)
-      bar._msufStatusR, bar._msufStatusG, bar._msufStatusB, bar._msufStatusA = nil, nil, nil, nil
+      Common.SetFillColor(bar, r, g, b)
+      bar._msufStatusR = nil
     else
       -- Native curve APIs also return ordinary RGB outside restricted combat.
       -- Those values are safe to dedupe just like every other status color.
