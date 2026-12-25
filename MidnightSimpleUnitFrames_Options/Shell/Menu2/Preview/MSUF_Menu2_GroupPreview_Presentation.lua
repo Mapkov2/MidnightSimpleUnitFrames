@@ -160,7 +160,7 @@ local function FinalizeVisibility(scene)
             local source, scale = ReadAlpha(bar:GetStatusBarTexture()), ReadAlpha(bar)
             local alpha = source and scale and source * scale
             local shown = bar:IsShown()
-            local hidden = not issecretvalue(shown) and not shown
+            local hidden = not RenderState.issecretvalue(shown) and not shown
             for i = 1, pool and #pool or 1 do
                 local snapshot = pool and pool[i] or trail
                 if alpha then

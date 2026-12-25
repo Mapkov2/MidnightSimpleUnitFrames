@@ -422,7 +422,7 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Presentation.lua",
-          "source_sha256": "2bcbf5e6b8f374c56e461fa574df620f063bb6ec72d5b8df668bff7861fc2fb3",
+          "source_sha256": "e48dd9fb6bce1decea9dd8c5e1d6e7d6bd0f72632fd845c774e55021d359904c",
           "review_note": "2026-12-23. The group preview combines readable alpha values and skips restricted visibility. The same engine bars and snapshot textures supply the sample. 2026-12-25. The shortening dots of a name take the layer alpha of the name."
         },
         {
