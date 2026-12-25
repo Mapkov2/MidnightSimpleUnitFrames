@@ -10,6 +10,25 @@ local db = M.EnsureDB()
 local function settle() mw:RunTimers(20000) end
 -- The global anchor moved from All frames to every unit frame's Whole frame > Position (AF-B1); the player page shows it.
 local scope = "player"
+-- The controls install their own focus handlers after skinning the input.
+do
+    local function CheckFocus(box, label)
+        local function Check(color, state)
+            local edge = box._msuf2EditEdges[1].colorTexture
+            assert(edge[1] == color[1] and edge[2] == color[2] and edge[3] == color[3], label .. ": wrong rim " .. state)
+        end
+        Check(M.Theme.colors.borderSoft, "before focus")
+        World.FireScript(box, "OnEditFocusGained")
+        Check(M.Theme.colors.accent, "while focused")
+        World.FireScript(box, "OnEditFocusLost")
+        Check(M.Theme.colors.borderSoft, "after blur")
+    end
+    CheckFocus(Rows.Show(mw, scope, "player.highlightBorderThickness").editBox, "slider")
+    CheckFocus(Rows.Show(mw, scope, "player.offsetX"), "position")
+    CheckFocus(Rows.Show(mw, scope, function(row)
+        return row.savedKey == "player.anchorFrameName" and row.kind == "textinput"
+    end), "custom anchor")
+end
 local ui = Rows.Open(mw, scope, "Whole frame")
 local align, origin = "general.cooldownAnchorPosition", "general.cooldownAnchorLayoutY"
 local function available(key)

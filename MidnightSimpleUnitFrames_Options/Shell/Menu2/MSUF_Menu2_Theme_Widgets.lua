@@ -488,6 +488,11 @@ local EDIT_BOX_HOOKS = {
     OnDisable = function(self) PaintEditBox(self, false) end,
     OnShow = function(self) PaintEditBox(self, self.HasFocus and self:HasFocus()) end,
 }
+-- SetScript drops the hooks of its script, so the paint goes back on behind the owner's handler.
+local function EditBoxSetScript(self, script, handler)
+    self._msuf2RawEditSetScript(self, script, handler)
+    if EDIT_BOX_HOOKS[script] then self:HookScript(script, EDIT_BOX_HOOKS[script]) end
+end
 function T.SkinEditBox(editBox)
     if not editBox or editBox._msuf2EditSkinned then return editBox end
     editBox._msuf2EditSkinned = true
@@ -503,6 +508,7 @@ function T.SkinEditBox(editBox)
     editBox._msuf2PaintEditBox = PaintEditBox
     T.StyleFontString(fontString, T.colors.text, 1)
     for script, handler in pairs(EDIT_BOX_HOOKS) do editBox:HookScript(script, handler) end
+    editBox._msuf2RawEditSetScript, editBox.SetScript = editBox.SetScript, EditBoxSetScript
     PaintEditBox(editBox, false)
     return editBox
 end
