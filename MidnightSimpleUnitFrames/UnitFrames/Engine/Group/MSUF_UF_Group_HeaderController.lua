@@ -27,7 +27,7 @@ GF.HeaderRecipes = {
     steps = { INITIAL_KEYS, "version", { "oUF-headerType", "_msufPriorityHeader" }, "ping", "initial",
       VISIBILITY_KEYS, PRIORITY_SORT_KEYS, GEOMETRY_KEYS },
   },
-  pets = { ignore = true, steps = { PET_KEYS } },
+  pets = { ignore = true, topologyKeys = GROUP_TOPOLOGY_KEYS, steps = { PET_KEYS } },
 }
 
 local function Different(cache, key, value)

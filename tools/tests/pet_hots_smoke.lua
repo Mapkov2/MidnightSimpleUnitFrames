@@ -140,6 +140,20 @@ do
         assert(not heal:IsShown() and not row.events.UNIT_HEAL_PREDICTION and row.events.UNIT_PET)
         env.UnitGetIncomingHeals = getHeals
     end
+    do
+        -- Blizzard's header only adds anchors to its shown children: a new row length has to take the old ones away first.
+        local clears, clear, columns = 0, row.ClearAllPoints, conf.petsColumns
+        row.ClearAllPoints = function(...) clears = clears + 1 return clear(...) end
+        GF.RefreshAdditionalGroups()
+        assert(clears == 0, "an unchanged pet refresh moved the rows")
+        for step, value in ipairs({ 4, 1 }) do
+            conf.petsColumns = value
+            GF.RefreshAdditionalGroups()
+            assert(clears == step, "a pet row kept the anchor of its old place after a new row length")
+        end
+        conf.petsColumns, row.ClearAllPoints = columns, clear
+        GF.RefreshAdditionalGroups()
+    end
     local compiles, compile = 0, compiler.CompilePetHoTs
     compiler.CompilePetHoTs = function(...) compiles = compiles + 1 return compile(...) end
     local first = assert(row and row._msufPetHoTConfig, "the visible pet row has no HoT lane")
