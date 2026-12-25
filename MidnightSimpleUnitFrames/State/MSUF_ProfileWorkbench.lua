@@ -345,7 +345,7 @@ function W.Rollback(snapshot)
     Fields.StripExternal(candidate)
     return MSUF.ProfileImportReview.Commit(candidate)
 end
-RestoreProviders = function(snapshot)
+RestoreProviders = function(snapshot, variants)
     local prepared, owned = {}, nil
     for id, value in pairs(snapshot.providers or {}) do
         local roots, valid = MSUF.HistoryProviders.CoveredRoots("workbench:" .. id, value)
@@ -372,6 +372,11 @@ RestoreProviders = function(snapshot)
         if not valid then return false, "Profile provider failed." end
         local ok, why = Invoke(id, "Restore", copy)
         if not ok then return false, why end
+        -- Only this restore's staged variants can follow a provider's schema change.
+        if variants and providers[id].MigrateVariants then
+            ok, why = Invoke(id, "MigrateVariants", copy, variants)
+            if not ok then return false, why end
+        end
     end
     return Fields.RestoreExternal(Database(), snapshot.core, owned)
 end
@@ -398,7 +403,7 @@ function W.ApplySnapshot(snapshot, label)
     local function Apply()
         -- Pending edits reach the sync members before a provider writes; the restored settings stay in this profile.
         MSUF.ProfileSync.Flush()
-        local restored, restoreWhy = RestoreProviders(candidate)
+        local restored, restoreWhy = RestoreProviders(candidate, normalized.profileVariants)
         if not restored then failure = restoreWhy return end
         local committed
         committed, failure = MSUF.ProfileImportReview.Commit(normalized, true)

@@ -119,4 +119,36 @@ local skinSnapshot = assert(W.Snapshot())
 persisted.accent = 2
 assert(W.ApplySnapshot(skinSnapshot, "Skin restore"))
 assert(persisted.accent == 1)
+-- Identical tracking-only raid patches have different meanings before and after the XP parent switch.
+do
+    local variants, db = core.ProfileVariants, env.MSUF_DB
+    local step = Support.MigrationStep(suiteRoot, "NS.MigrateBlizzardBars")
+    local point = assert(W.Snapshot())
+    local provider = point.providers.suiteSkin
+    local xp = provider.suite.modules.xpBar
+    xp.hideBlizzard, xp.hideBlizzardTracking = false, false
+    provider.edited.xpBar = { hideBlizzard = true, hideBlizzardTracking = true }
+    point.core.profileVariants = { version = 1, entries = { { name = "Raid", conditions = { context = "raid" },
+        patch = { { path = { "suiteModules", "xpBar", "hideBlizzardTracking" }, value = true } } } } }
+    local function CheckRaid(hidden)
+        assert(variants.Resolve(db, { location = "raid" }))
+        assert(#db.profileVariants.entries[1].patch == (hidden and 2 or 1), "wrong number of restored switches")
+        local bars = Suite.DB.suite.modules.xpBar
+        assert(bars.hideBlizzard == hidden and bars.hideBlizzardTracking, "restored raid used the wrong XP switch")
+        variants.Restore()
+        assert(bars.hideBlizzard == false and bars.hideBlizzardTracking == false, "raid switches leaked into the base")
+    end
+    provider.suite.revision = step
+    assert(W.ApplySnapshot(point, "New raid"))
+    CheckRaid(false)
+    assert(core.History.ClearHistory())
+    provider.suite.revision = step - 1
+    assert(W.ApplySnapshot(point, "Old raid"))
+    CheckRaid(true)
+    assert(#point.core.profileVariants.entries[1].patch == 1 and provider.suite.revision == step - 1, "restore edited the point")
+    assert(core.History.Undo())
+    CheckRaid(false)
+    assert(core.History.Redo())
+    CheckRaid(true)
+end
 print("profile_workbench_suite_smoke: full module state, review, undo and skin restoration passed")
