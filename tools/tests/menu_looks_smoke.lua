@@ -182,6 +182,8 @@ own.player.showPowerBar, own.player.opacityEnabled, own.bars.showPlayerPowerBar 
 local ownParty = own.gf_party
 ownParty.powerBarEnabled, ownParty.powerShowHealer, ownParty.opacityEnabled = false, false, false
 own.general.dispelOutlineMode, ownParty.dispelOutlineMode = 1, 0
+own.general.cooldownAnchorPosition, own.general.cooldownAnchorLayoutY = "BOTTOM", -167.5
+own.general.cooldownAnchorLayoutPlayerY, own.general.cooldownAnchorLayoutTargetY = -8, 8
 -- Absorbs switched off are one choice in two keys; the defaults pass of an import reads the mode and rewrites the switch.
 for _, conf in ipairs({ own.general, own.player, ownParty }) do conf.enableAbsorbBar, conf.absorbTextMode = false, 1 end
 ownParty.barStyle = ownParty.barStyle or {}
@@ -286,6 +288,7 @@ for _, key in ipairs({ "general.unitDispelOverlayEnabled", "general.unitDispelSy
     "general.enableAbsorbBar", "general.absorbTextMode",
     "general.dispelBorderEnabled", "general.hlDispelBorderEnabled", "general.castbarPlayerBarWidth",
     "general.castbarPlayerOffsetX", "general.castbarTargetDetached",
+    "general.cooldownAnchorPosition", "general.cooldownAnchorLayoutY", "general.cooldownAnchorLayoutPlayerY", "general.cooldownAnchorLayoutTargetY",
     "general.enablePlayerCastbar", "general.bossCastbarOffsetY", "general.anchorToCooldown", "general.unitTooltipMode", "general.editModeSnapEnabled",
     "general.msuf2WindowW", "bars.classPowerWidth", "bars.classPowerOffsetY", "bars.showClassPower", "bars.playerHPBarEnabled",
     "auras3.perUnit.player.filters", "auras3.perUnit.target.layout.buffAnchor", "auras3.shared.maxBuffs", "auras3.customContainers",

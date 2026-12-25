@@ -119,6 +119,7 @@ look ^fullHealthAbsorb ^aggro ^highlight ^bossTarget ^npc ^dark ^unified ^classB
 look ^classPowerBgColorOverrides ^useBarBorder$ ^useClassColors$ ^useCustomFontColor$ ^textBackdrop$ ^noOutline$ ^boldText$
 look ^shortenName ^numberAbbrevStyle$ ^colorHealthText ^colorPowerText ^show ^statusIndicators%. ^combatState ^incomingRes
 look ^leader ^level ^pvp ^raidGroupName ^rested ^kick ^auraFontSize$ ^rangeFade ^hlAggroSize$ ^hlPrio ^slanted ^statusIconsUseMidnightStyle$
+keep ^cooldownAnchorPosition$ ^cooldownAnchorLayoutY$ ^cooldownAnchorLayoutPlayerY$ ^cooldownAnchorLayoutTargetY$
 ]],
     bars = [[
 keep ^_ ^powerBarHeight$ ^altManaHeight$ ^altManaOffsetX$ ^altManaOffsetY$ ^altManaWidth$ ^altManaWidthMode$
