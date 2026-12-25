@@ -33,6 +33,10 @@ end
 -- Build each dropdown once. Renaming a field must leave its selected
 -- value visible, and the undo step names the frame, the same field name and the choice the field shows.
 do
+    -- Exercise both target and point transitions independently of the shipped layout.
+    db.player.anchorFrameName, db.player.anchorToUnitframe, db.player.point = nil, "GLOBAL", "CENTER"
+    db.gf_raid.anchorPoint = client == "Mainline" and "CENTER" or "TOPLEFT"
+    db.player.cooldownAnchorFrameTop, db.target.cooldownAnchorFrameTop = false, false
     local feedback, previous = nil, M.ShowHistoryFeedback
     M.ShowHistoryFeedback = function(label) feedback = label end
     for _, scope in ipairs({ "raid", "player" }) do
