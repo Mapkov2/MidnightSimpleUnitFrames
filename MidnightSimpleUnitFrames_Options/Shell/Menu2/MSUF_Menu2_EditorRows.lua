@@ -255,7 +255,7 @@ local function PaletteTarget(ui, part, setting, access, covers)
     if gradient then
         target.captureState = gradient.captureState
         function target.restoreState(state) if Restorable() then gradient.restoreState(state) end end
-    elseif painted then
+    elseif painted and painted.captureState and painted.restoreState then
         -- A painter hands the picker its own capture and restores it in the row's scope, as the page's palette does.
         function target.captureState() return Specs.Run(decl, painted.captureState) end
         function target.restoreState(state) if Restorable() then Specs.RunWrite(decl, painted.restoreState, state) end end

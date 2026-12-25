@@ -4,6 +4,7 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 local Parts = M.GroupIndicatorsParts
 local C_Timer = Parts.C_Timer
+local Conf = Parts.Conf
 local ControlMeta = Parts.ControlMeta
 local CurrentAuraColor = Parts.CurrentAuraColor
 local CurrentScope = Parts.CurrentScope
@@ -23,6 +24,7 @@ local QueueSpellIndicators = Parts.QueueSpellIndicators
 local RefreshGFPreview = Parts.RefreshGFPreview
 local SPELL_INDICATORS_121_PTR_DISABLED = Parts.SPELL_INDICATORS_121_PTR_DISABLED
 local Schema = Parts.Schema
+local SpellConfigFor = Parts.SpellConfigFor
 local SpellIndicators = Parts.SpellIndicators
 local StepMeta = Parts.StepMeta
 local floor = Parts.floor
@@ -286,6 +288,79 @@ local function FrameDefaults(frame)
     frame.layer = tonumber(frame.layer) or 0
     frame.strata = frame.strata or "AUTO"
 end
+local function CaptureSpellColorState(kind, conf, specKey, auraName)
+    local si = type(conf and conf.spellIndicators) == "table" and conf.spellIndicators or nil
+    local specs = si and rawget(si, "specs")
+    local specTbl = type(specs) == "table" and specKey and rawget(specs, specKey) or nil
+    local saved = type(specTbl) == "table" and auraName and rawget(specTbl, auraName)
+    return {
+        kind = kind, conf = conf, hadSI = si ~= nil,
+        hadSpecs = type(specs) == "table", hadSpec = type(specTbl) == "table",
+        specKey = specKey, auraName = auraName,
+        saved = type(saved) == "table" and M.DeepCopy(saved) or saved,
+    }
+end
+local function RestoreSpellColorState(state)
+    if type(state) ~= "table" or Conf(state.kind) ~= state.conf then return end
+    local conf = state.conf
+    if not state.hadSI then
+        conf.spellIndicators = nil
+    else
+        local si = type(conf.spellIndicators) == "table" and conf.spellIndicators or nil
+        if si then
+            local specs = rawget(si, "specs")
+            if not state.hadSpecs then
+                si.specs = nil
+            elseif type(specs) == "table" and state.specKey then
+                if not state.hadSpec then
+                    specs[state.specKey] = nil
+                else
+                    local specTbl = rawget(specs, state.specKey)
+                    if type(specTbl) == "table" and state.auraName then
+                        specTbl[state.auraName] = type(state.saved) == "table" and M.DeepCopy(state.saved) or state.saved
+                    end
+                end
+            end
+        end
+    end
+    QueueSpellIndicators(state.kind)
+end
+local function BuildSpellColorTargets(label, isFrame)
+    return function()
+        local kind = CurrentScope()
+        local conf = Conf(kind)
+        local specKey, auraName = EffectiveSpellSpec(kind), CurrentSpellAura(kind)
+        local fallbackColor = CurrentAuraColor(kind)
+        return {{
+            label = label,
+            captureState = function() return CaptureSpellColorState(kind, conf, specKey, auraName) end,
+            restoreState = RestoreSpellColorState,
+            getRGB = function()
+                local cfg = Conf(kind) == conf and SpellConfigFor(kind, specKey, auraName, false) or nil
+                local owner = isFrame and (cfg and type(cfg.frame) == "table" and cfg.frame or nil) or cfg
+                local color = owner and type(owner.color) == "table" and owner.color or fallbackColor
+                return color[1] or 1, color[2] or 1, color[3] or 1
+            end,
+            setRGB = function(r, g, bcol)
+                if Conf(kind) ~= conf then return end
+                local cfg = SpellConfigFor(kind, specKey, auraName, true)
+                if cfg then
+                    if isFrame then
+                        if type(cfg.frame) ~= "table" then cfg.frame = { type = "none", layer = 0, strata = "AUTO" } end
+                        local frame = cfg.frame
+                        -- Same order as the Tint opacity slider, which keeps both in step.
+                        local alpha = frame.alpha or (frame.color and frame.color[4]) or 0.8
+                        frame.color = { r, g, bcol, alpha }
+                    else
+                        local alpha = type(cfg.color) == "table" and cfg.color[4] or 1
+                        cfg.color = { r, g, bcol, alpha }
+                    end
+                    QueueSpellIndicators(kind)
+                end
+            end,
+        }}
+    end
+end
 -- The Selected Spell Color and Health bar highlight color shortcuts: the context color options the editor opens through its own
 -- button.
 local function SpellColorOptions()
@@ -295,25 +370,7 @@ local function SpellColorOptions()
         tooltipTitle = "Selected spell color",
         tooltipText = "The selected spell color is shared by its bar, square, and icon glow.",
         historySource = "menu:group-spell-indicator-color",
-        getTargets = function()
-            local kind = CurrentScope()
-            return {{
-                label = "Selected spell color",
-                getRGB = function()
-                    local cfg = CurrentSpellConfig(kind, false)
-                    local color = cfg and type(cfg.color) == "table" and cfg.color or CurrentAuraColor(kind)
-                    return color[1] or 1, color[2] or 1, color[3] or 1
-                end,
-                setRGB = function(r, g, bcol)
-                    local cfg = CurrentSpellConfig(kind, true)
-                    if cfg then
-                        local alpha = type(cfg.color) == "table" and cfg.color[4] or 1
-                        cfg.color = { r, g, bcol, alpha }
-                        QueueSpellIndicators(kind)
-                    end
-                end,
-            }}
-        end,
+        getTargets = BuildSpellColorTargets("Selected spell color", false),
     }
 end
 local function FrameColorOptions()
@@ -321,26 +378,7 @@ local function FrameColorOptions()
         title = "Health bar highlight",
         tooltipTitle = "Health bar highlight",
         historySource = "menu:group-spell-frame-color",
-        getTargets = function()
-            local kind = CurrentScope()
-            return {{
-                label = "Health bar highlight",
-                getRGB = function()
-                    local frame = FrameEffectConfig(kind, false)
-                    local color = frame and frame.color or CurrentAuraColor(kind)
-                    return color[1] or 1, color[2] or 1, color[3] or 1
-                end,
-                setRGB = function(r, g, bcol)
-                    local frame = FrameEffectConfig(kind, true)
-                    if frame then
-                        -- Same order as the Tint opacity slider, which keeps both in step.
-                        local alpha = frame.alpha or (frame.color and frame.color[4]) or 0.8
-                        frame.color = { r, g, bcol, alpha }
-                    end
-                    QueueSpellIndicators(kind)
-                end,
-            }}
-        end,
+        getTargets = BuildSpellColorTargets("Health bar highlight", true),
     }
 end
 -- The Tint opacity slider shows percent, keeps a fraction, and moves the color's own alpha with it.

@@ -566,7 +566,9 @@ local function NudgeMembers(box, members, dx, dy, reason)
     for handle in pairs(members) do
         if not RidesOnMember(box, handle, members) then
             local x, y = ReadHandleOffsets(handle)
+            handle._msuf2GroupNudge = true
             local ndx, ndy = Preview.ActiveHandleDelta(handle, dx, dy)
+            handle._msuf2GroupNudge = nil
             wrote = WriteHandleOffsets(handle, x + ndx, y + ndy, reason) or wrote
         end
     end

@@ -644,6 +644,10 @@ local function ResetSingleGroupScope(scope)
                 -- Raid and Mythic Raid share one aura set: the partner takes the reset part and keeps its own layout.
                 local partner = (scope == "raid" and "mythicraid") or (scope == "mythicraid" and "raid") or nil
                 if partner then M.GroupPage.MirrorSharedGroupAuras(scope, partner, { auras = true, aurastyle = true }) end
+                local si = gf and gf.SpellIndicators
+                if si and si.InvalidateRuntimeCaches then si.InvalidateRuntimeCaches() end
+                local a3 = MSUF and MSUF.MSUF_Auras3
+                if a3 and a3.BumpRuntimeConfig then a3.BumpRuntimeConfig() end
                 M.GroupPage.QueueGF(scope, "geometry")
                 M.GroupPage.QueueGF(scope, "visual")
                 M.GroupPage.QueueGF(scope, "font")

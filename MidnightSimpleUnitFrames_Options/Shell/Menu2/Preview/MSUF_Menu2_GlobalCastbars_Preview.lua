@@ -517,7 +517,8 @@ local function KickPlacementSpec(preview)
         styled = function() return G().kickReadyStyle == "box" end,
         enabled = function()
             local p, frame = preview.kickPlacement, preview.frame
-            return p ~= nil and frame ~= nil and p.frame == frame.kickReadyBox and p.frame:IsVisible() and kickSpec.styled()
+            return preview.part ~= "GCD bar"
+                and p ~= nil and frame ~= nil and p.frame == frame.kickReadyBox and p.frame:IsVisible() and kickSpec.styled()
                 and not M.IsConfigCombatLocked() and not MSUF.Util.InCombat()
         end,
         read = function()

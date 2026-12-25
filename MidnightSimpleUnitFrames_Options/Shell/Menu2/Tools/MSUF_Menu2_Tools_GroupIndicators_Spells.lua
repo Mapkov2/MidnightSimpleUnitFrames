@@ -257,6 +257,7 @@ local function SpellTilePendingDragOnUpdate(tile)
     tile._grid:OnDragStart(tile)
 end
 local function SpellTileOnMouseDown(tile, button)
+    tile._suppressNextClick = nil
     if button ~= "LeftButton" or tile._isAddTile then return end
     tile._pendingDrag = true
     tile._dragStartCursorX, tile._dragStartCursorY = GetCursorPosition()
@@ -271,10 +272,14 @@ local function SpellTileInputMouseUp(tile, button)
     end
 end
 local function SpellTileOnHide(tile)
+    tile._suppressNextClick = nil
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(tile) then GameTooltip:Hide() end
     StopSpellTilePendingDrag(tile)
     if tile._dragged then
         tile:StopMovingOrSizing()
         tile._dragged = false
+        local strata = tile._grid and tile._grid.frame and tile._grid.frame.GetFrameStrata and tile._grid.frame:GetFrameStrata()
+        if issecretvalue(strata) ~= true and strata then tile:SetFrameStrata(strata) end
         local preview = M.GroupPreview
         if preview and type(preview.UpdateSpellDropTarget) == "function" then preview.UpdateSpellDropTarget(false) end
     end

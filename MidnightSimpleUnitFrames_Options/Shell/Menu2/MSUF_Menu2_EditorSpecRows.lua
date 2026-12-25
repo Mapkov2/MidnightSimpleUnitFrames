@@ -114,9 +114,13 @@ local function ButtonRow(parent, setting, decl, ctx, width, Active, Enabled, sam
     local declaration = Specs.Declaration(ctx, decl)
     declaration.owner = button
     local function Allowed() return Active() and not M.IsConfigCombatLocked() and Enabled() end
-    local function Guard(fn, writes)
+    local function Guard(fn, writes, restore)
         return function(...)
-            if not Allowed() then return end
+            if restore then
+                if M.IsConfigCombatLocked() then return end
+            elseif not Allowed() then
+                return
+            end
             if writes and sample then sample() end
             if not writes then return Specs.Run(decl, fn, ...) end
             local result = Specs.RunWrite(decl, fn, ...)

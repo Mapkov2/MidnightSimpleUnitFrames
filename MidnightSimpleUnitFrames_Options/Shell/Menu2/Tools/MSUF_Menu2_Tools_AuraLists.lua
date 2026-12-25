@@ -94,14 +94,21 @@ local function Build(unit, selected, width)
     return entry
 end
 
--- Built views by "<window layout slot>|<scope>_<list>": the normal and the maximized window each keep their own copy, built at
--- that state's width. They are the page's layout variants too, so a page invalidation (a theme or profile change) retires all
--- of them and the next show builds the list again.
+-- Built views by "<window layout slot>|<scope>_<list>[|<auraType>]": the normal and the maximized window each keep their own copy, built at
+-- that state's width. Custom 1-3 also key by BUFF/DEBUFF so switching aura type swaps to a view with matching labels and tooltips.
 local views = {}
+local function AuraTypeKey(unit, selected)
+    if GROUPS[unit] then return "" end
+    local slot = tonumber(selected:match("^custom([1-3])$"))
+    if not slot then return "" end
+    local model = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.MenuModel
+    local item = model and model.CustomContainer and model.CustomContainer(unit, slot, false)
+    return item and item.auraType == "DEBUFF" and "|DEBUFF" or "|BUFF"
+end
 --- The view of unit's selected list in the window's current state, built at width the first time. Showing another view moves
 --- the page's search registrations to it.
 function Tool.Show(unit, selected, width)
-    local id = M.CurrentPageLayoutSlot(KEY) .. "|" .. unit .. "_" .. selected
+    local id = M.CurrentPageLayoutSlot(KEY) .. "|" .. unit .. "_" .. selected .. AuraTypeKey(unit, selected)
     local view = views[id]
     if view and not view._msuf2Invalidated and M.cache[KEY] == view then return view end
     M.SearchBridge.ClearSearchRegistryPage(KEY)

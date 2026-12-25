@@ -197,6 +197,7 @@ PlacedSwitch("reminder.desaturate", "Grey out missing auras", "reminderDesaturat
             "and separate the two states by opacity or tint alone." })
 Custom("setup", "reminder.color", CUSTOMS, function(ctx, _, item, _, Apply)
     return { kind = "color", label = "Missing aura tint",
+        enabled = function() return Reminding(item) end, disabledReason = NeedReminder(item),
         get = function()
             local c = type(item.placed.reminderColor) == "table" and item.placed.reminderColor or nil
             return c and c[1] or 1, c and c[2] or 1, c and c[3] or 1
@@ -448,7 +449,8 @@ local function BarReason(item)
     return W.ReasonChain(NeedActive(item), W.TurnOnReason("Duration bar", function() return item.placed.showDurationBar == true end))
 end
 Custom("style", "appearance.duration-bar", ALL, function(ctx, _, item, C, Apply)
-    return { kind = "toggle", label = "Duration bar", enabled = function() return not Reminding(item) end, disabledReason = NeedActive(item),
+    return { kind = "toggle", label = "Duration bar", dependents = true,
+        enabled = function() return not Reminding(item) end, disabledReason = NeedActive(item),
         get = function() return item.placed.showDurationBar == true end,
         set = Strict(C, item, Apply, "AURAS3_CUSTOM_DURATION_BAR"),
         meta = CMeta(ctx, "appearance.duration-bar") }
@@ -480,6 +482,7 @@ Custom("style", "appearance.pandemic.blend", ALL, function(ctx, _, item, C, Appl
 end)
 Custom("style", "appearance.pandemic.color", ALL, function(ctx, _, item, _, Apply)
     return { kind = "color", label = "Color",
+        enabled = function() return PandemicOn(item) end, disabledReason = PandemicReason(item),
         get = function()
             local color = item.placed.pandemicColor or { 1, 0.24, 0.08 }
             return color[1] or 1, color[2] or 0.24, color[3] or 0.08

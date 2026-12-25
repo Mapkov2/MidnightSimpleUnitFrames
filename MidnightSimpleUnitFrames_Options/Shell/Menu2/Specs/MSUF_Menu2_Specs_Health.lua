@@ -515,6 +515,7 @@ Specs.AddRow("unit.power.powerbarborderthickness", function(env)
     local function BorderOn() return Border.Enabled(unit) end
     return { kind = "slider", reason = W.ReasonChain(PowerReason(unit), W.TurnOnReason("Power bar border", BorderOn)),
         enabled = function() return PowerOn(unit) and BorderOn() end,
+        dependents = unit == "player" or nil, follows = unit == "player" and BorderOn or nil,
         row = { "slider", "borderSize", 1, { "Border thickness", 0, unit == "player" and 8 or 6, 1, env.width },
             get = function() return Border.Thickness(unit) end,
             companionWrites = { "bars.detachedPowerBarOutline", unit .. ".powerBarBorderEnabled" },
@@ -1237,8 +1238,7 @@ Specs.AddRow(COLORS .. "bar.gradient.reset", function(env)
                 meta = meta, actionKey = meta.actionKey, setting = M.ControlSchema.FromMeta(meta), settingPath = meta.settingKey }
         end,
         action = function()
-            M.EditorRows.FrameGradient(env.unit, "health").setRGB(0, 0, 0)
-            M.EditorRows.FrameGradient(env.unit, "power").setRGB(0, 0, 0)
+            Specs.Bars.Invoker(env.unit)(C.ResetGradientColors)
             M.RequestRefresh(nil, "advanced-colors-button")
         end }
 end)

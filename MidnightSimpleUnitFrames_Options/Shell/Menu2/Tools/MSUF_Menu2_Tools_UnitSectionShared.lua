@@ -779,19 +779,37 @@ function Shared.MakeDragSortRows(parent, defs, opts)
             self:SetBackdropBorderColor(c[1], c[2], c[3], c[4] or 1)
         end
     end
+    local function StopDrag(self)
+        self._msuf2Dragging = nil
+        if self.StopMovingOrSizing then self:StopMovingOrSizing() end
+        local old = self._msuf2OldStrata
+        self._msuf2OldStrata = nil
+        if self.SetFrameStrata and old then self:SetFrameStrata(old) end
+    end
     local function OnDragStart(self)
         local row = self._msuf2DragRow
         if not DragAllowed(row) then return end
         if GameTooltip then GameTooltip:Hide() end
         self._msuf2OldStrata = self.GetFrameStrata and self:GetFrameStrata() or nil
         if self.SetFrameStrata then self:SetFrameStrata("TOOLTIP") end
+        self._msuf2Dragging = true
         self:StartMoving()
     end
+    local function OnHide(self)
+        if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        if not self._msuf2Dragging then return end
+        StopDrag(self)
+        local row = self._msuf2DragRow
+        if row then
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, SlotY(row.slotIndex))
+        end
+    end
     local function OnDragStop(self)
+        if not self._msuf2Dragging then return end
         local row = self._msuf2DragRow
         if not row then return end
-        if self.StopMovingOrSizing then self:StopMovingOrSizing() end
-        if self.SetFrameStrata and self._msuf2OldStrata then self:SetFrameStrata(self._msuf2OldStrata) end
+        StopDrag(self)
         local _, centerY = self:GetCenter()
         local top = holder:GetTop()
         local active, bestSlot, bestDist = holder._activeCount or rowCount, 1, math.huge
@@ -844,6 +862,7 @@ function Shared.MakeDragSortRows(parent, defs, opts)
         frame:SetScript("OnLeave", OnLeave)
         frame:SetScript("OnDragStart", OnDragStart)
         frame:SetScript("OnDragStop", OnDragStop)
+        frame:SetScript("OnHide", OnHide)
         RegisterOwnedControl(frame, opts, "row." .. tostring(def.key or i), def.label or tostring(def.key or i), "dragrow", "action")
         local row = { frame = frame, key = def.key or "", slotIndex = i, def = def }
         frame._msuf2DragRow, holder.rows[i] = row, row

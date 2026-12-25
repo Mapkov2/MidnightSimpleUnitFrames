@@ -36,10 +36,10 @@ local function StyleBossUpdateRate(updateRate, unit)
     end
     local function PaintBossRateValue(value)
         local editBox = updateRate.editBox
-        local text = editBox and editBox.GetFontString and editBox:GetFontString()
+        local target = editBox and (editBox.SetTextColor and editBox or editBox.GetFontString and editBox:GetFontString())
         local colors = T.colors
         local color = colors and ((tonumber(value) or 0) > 0 and (colors.warning or colors.accent2) or colors.text)
-        if text and color and text.SetTextColor then text:SetTextColor(color[1], color[2], color[3], color[4] or 1) end
+        if target and color and target.SetTextColor then target:SetTextColor(color[1], color[2], color[3], color[4] or 1) end
     end
     if updateRate.HookScript then
         updateRate:HookScript("OnMouseUp", function(self)

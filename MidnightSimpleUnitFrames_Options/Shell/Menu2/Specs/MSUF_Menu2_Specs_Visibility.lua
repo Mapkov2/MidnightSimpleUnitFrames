@@ -54,7 +54,8 @@ Specs.AddRow("unit.range_fade.enabled", function(env)
 end)
 Specs.AddRow("unit.range_fade.alpha", function(env)
     local UP = M.UnitPage
-    local row = RangeRow(env.ctx, env.unit, "range_fade.alpha", "rangeFadeAlpha", "slider", { "", 0, 1, 0.05, env.width }, "range", "MSUF2_RANGE_FADE_ALPHA")
+    local row = RangeRow(env.ctx, env.unit, "range_fade.alpha", "rangeFadeAlpha", "slider",
+        { "Out of range", 0, 1, 0.05, env.width }, "range", "MSUF2_RANGE_FADE_ALPHA")
     row.meta.label = "Out of range"
     row.get = function() return UP.ReadNumber(env.unit, row[2], row[3]) end
     return { kind = "slider", row = row, beforeBind = M.UsePercentInput, enabled = RangeOn, reason = RangeReason(env.unit) }

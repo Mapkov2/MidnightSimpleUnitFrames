@@ -90,10 +90,10 @@ local function UseDB(db)
     end
 end
 
-local function CompileSpec(scope, db, out)
+local function CompileSpec(scope, db, out, baseKind)
     if scope == "priority" then
         local gf = MSUF.GF
-        local kind = gf.GetPriorityBaseKind() or "party"
+        local kind = baseKind or gf.GetPriorityBaseKind() or "party"
         local conf = db and db.gf_priority or gf.GetPriorityConf()
         local base = CompileGroupSpec(kind, db)
         local width, height = gf.ResolvePriorityFrameSize(conf, base.width, base.height)
@@ -121,15 +121,17 @@ local function PictureSpec(scope, db, leftName)
     local apply, history = MSUF.ApplyService, MSUF.History
     local stamp = apply and history and not history.IsHistoryWriteOpen() and apply.writeSerial or nil
     local profile, serial = M.EnsureDB(), MSUF.UF.Config.serial
-    if stamp and slot.spec and slot.stamp == stamp and slot.profile == profile and slot.serial == serial then
+    local baseKind = scope == "priority" and (MSUF.GF.GetPriorityBaseKind() or "party") or nil
+    if stamp and slot.spec and slot.stamp == stamp and slot.profile == profile and slot.serial == serial
+        and slot.baseKind == baseKind then
         return slot.spec
     end
     slot.spec = nil
-    local spec = CompileSpec(scope, nil, slot.out)
+    local spec = CompileSpec(scope, nil, slot.out, baseKind)
     if leftName and spec and spec.text then
         spec.text.nameAnchor, spec.text.nameX = "LEFT", 3
     end
-    slot.spec, slot.stamp, slot.profile, slot.serial = spec, stamp, profile, serial
+    slot.spec, slot.stamp, slot.profile, slot.serial, slot.baseKind = spec, stamp, profile, serial, baseKind
     return spec
 end
 
@@ -250,7 +252,7 @@ local function SceneFor(self, scope)
             private = nil
             self.spec = PictureSpec(scope, nil, leftName)
         end
-        local conf = self.spec and (isGroup and Profile(db)[MSUF.GF.GetConfigDBKey(scope)] or Profile(db)[self.spec.key])
+        local conf = self.spec and Profile(db)[self.spec.key]
         frame._msufRUFDirectionConfig, frame._msufRUFScopeGroup = conf, isGroup or nil
         return self.spec
     end

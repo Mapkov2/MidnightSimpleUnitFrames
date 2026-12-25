@@ -345,19 +345,20 @@ end
 
 local function CornerRows()
     local on = { "ciEnabled", false }
-    local function CustomOn(scope)
-        local group = Group(scope)
+    local function CustomGroupOn(group)
         if not GP.Bool(group, "ciEnabled", false) then return false end
         local field, fallback = CornerField()
         return GP.Val(group, field, fallback) == "custom"
     end
+    local function CustomOn(scope) return CustomGroupOn(Group(scope)) end
     local function SlotName(slot)
         for _, item in ipairs(GP.CI_SLOT_VALUES) do if item.value == slot then return M.Tr(item.text or slot) end end
         return slot
     end
     -- The Custom spell rows edit the slot chosen last in the slot list: a greyed one names that slot and the choice it needs (C8-05).
     local function CustomReason()
-        if CustomOn(GP.CurrentScope()) or not GP.Bool(Group(GP.CurrentScope()), "ciEnabled", false) then return nil end
+        local group = GP.CurrentScope()
+        if not GP.Bool(group, "ciEnabled", false) or CustomGroupOn(group) then return nil end
         local custom = "custom"
         for _, item in ipairs(GP.CICategoryValues()) do if item.value == "custom" then custom = item.text or custom end end
         return M.Widgets.SetValueReason(M.Format("%s indicator", SlotName(GP.CurrentCISlot())), custom)()

@@ -282,6 +282,9 @@ function Stage.ResolveInputs(st)
     st.runtimeText = runtimeSpec and runtimeSpec.text
     st.runtimeClassPower = runtimeSpec and runtimeSpec.classPower
     box.key = key
+    if box.handleAuraCustom4 then
+        box.handleAuraCustom4._label = key == "player" and "Defensive Buffs" or "Dots on target"
+    end
     if Deps.SyncLiveStateDriver then Deps.SyncLiveStateDriver(box, key) end
     if panel and panel._msufRefreshUnitTextControls and not SKIP_CONTROL_REFRESH_REASONS[reason] and not box._refreshingControls then
         box._refreshingControls = true

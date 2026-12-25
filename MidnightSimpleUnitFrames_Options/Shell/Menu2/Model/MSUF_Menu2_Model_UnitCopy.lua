@@ -131,6 +131,7 @@ local COPY_FRAME_BASIC_FIELDS = WL [[
     gradientOverride gradientOverrideVersion gradientOverrideKeys
     healthBarGradientColorR healthBarGradientColorG healthBarGradientColorB
     powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB
+    barBgColorOverride bgR bgG bgB
 ]]
 local COPY_TRANSPARENCY_FIELDS = WL [[
     opacityEnabled

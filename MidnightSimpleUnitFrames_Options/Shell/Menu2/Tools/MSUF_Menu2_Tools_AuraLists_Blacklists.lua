@@ -636,16 +636,19 @@ end
 local function BoundAura(ctx, parent, row) return AurasPage.Row(ctx, parent, row, "groups") end
 local function CreatePresetReaders(lane)
     local function PresetValues() return Model.GroupBlacklistPresetValues(lane) end
-    -- Classic opens on the lane's default preset while the picked one is not in
-    -- this lane's list (the list starts with a category header that has no value).
-    local classicDefault = M.CLASSIC_AURA_FILTERS_REDUCED == true and (lane == "debuff" and "SATED" or "RAID_BUFFS") or nil
+    -- Fall back to the lane's default preset (or first non-header entry) when
+    -- the shared selection is missing or belongs to the other lane; the list
+    -- starts with a category header that has no value.
+    local laneDefault = lane == "debuff" and "SATED" or "RAID_BUFFS"
     local function CurrentPreset()
         local values = PresetValues()
         local key = M.auraBlacklistPreset
-        if classicDefault then key = key or classicDefault end
-        for i = 1, #values do if values[i].value == key then return key end end
-        if classicDefault then return values[1] and values[1].value or classicDefault end
-        return values[1] and values[1].value
+        if key ~= nil then
+            for i = 1, #values do if values[i].value == key then return key end end
+        end
+        for i = 1, #values do if values[i].value == laneDefault then return laneDefault end end
+        for i = 1, #values do if values[i].value ~= nil then return values[i].value end end
+        return M.CLASSIC_AURA_FILTERS_REDUCED == true and laneDefault or nil
     end
     local function PresetSpellValues() return Model.GroupBlacklistSpellValues(lane, CurrentPreset()) end
     return PresetValues, CurrentPreset, PresetSpellValues

@@ -54,15 +54,30 @@ local function SetGradientRGB(prefix, r, g, bcol, reason)
     M.GlobalPage.WriteBarRGB(GradientScopeSet, prefix, r, g, bcol, 0, 0, 0)
     ApplyScopedBarGradientColors(reason)
 end
+local function ClearScopedGradientRGB(scope, prefix)
+    local db = M.EnsureDB()
+    for _, entryKey in ipairs(M.GlobalPage.ScopeDBKeys(scope) or {}) do
+        local entry = db and db[entryKey]
+        if type(entry) == "table" then
+            local legacy = type(entry.gradientOverrideKeys) == "table" and entry.gradientOverrideKeys or nil
+            local mark
+            if entry.hlOverride == true then mark = false end
+            for _, channel in ipairs({ "R", "G", "B" }) do
+                local key = prefix .. channel
+                entry[key] = nil
+                if legacy then legacy[key] = nil end
+                M.GlobalPage.SetBarKeyOwner(entry, key, mark)
+            end
+        end
+    end
+end
 local function ResetGradientRGB(prefix, reason)
     local scope = CurrentBarsScope()
     if scope == "shared" then
         SetGradientRGB(prefix, 0, 0, 0, reason)
         return
     end
-    for _, channel in ipairs({ "R", "G", "B" }) do
-        GradientScopeSet(prefix .. channel, nil, nil, nil, 0)
-    end
+    ClearScopedGradientRGB(scope, prefix)
     ApplyScopedBarGradientColors(reason)
 end
 -- The two gradient colors and their reset: the Colors page and the unit editor bind these same definitions.
@@ -87,8 +102,13 @@ local function GradientColorRow(kind, position)
         set = function(r, g, bcol) SetGradientRGB(def.prefix, r, g, bcol, def.reason) end }
 end
 local function ResetGradientColors()
+    local scope = CurrentBarsScope()
     for _, def in pairs(GRADIENT_COLORS) do
-        M.GlobalPage.WriteBarRGB(GradientScopeSet, def.prefix, 0, 0, 0, 0, 0, 0)
+        if scope == "shared" then
+            M.GlobalPage.WriteBarRGB(GradientScopeSet, def.prefix, 0, 0, 0, 0, 0, 0)
+        else
+            ClearScopedGradientRGB(scope, def.prefix)
+        end
     end
     ApplyScopedBarGradientColors("MSUF2_RESET_GRADIENT_COLORS")
 end

@@ -281,15 +281,20 @@ function Auras.DragOffsets(handle, x, y)
     handle._msufAuraDragX = x
     handle._msufAuraDragY = y
     local visual = handle._msufAuraDragVisual or (box.auraPreviewVisuals and box.auraPreviewVisuals[kind])
-    local moved = SetDragPoint(handle, "Handle", handle, dx, dy)
-    if not moved and (dx ~= 0 or dy ~= 0) then moved = MoveFrameBy(handle, dx, dy) end
+    local moved = false
     if visual then
         local ratio = visual:GetEffectiveScale() / box.mock:GetEffectiveScale()
         if not SetDragPoint(handle, "Visual", visual, dx / ratio, dy / ratio) and (dx ~= 0 or dy ~= 0) then
-            moved = MoveFrameBy(visual, dx / ratio, dy / ratio) or moved
+            moved = MoveFrameBy(visual, dx / ratio, dy / ratio)
         else
             moved = true
         end
+    end
+    local anchoredToVisual = visual ~= nil and handle.GetPoint and select(2, handle:GetPoint(1)) == visual
+    if not anchoredToVisual then
+        local handleMoved = SetDragPoint(handle, "Handle", handle, dx, dy)
+        if not handleMoved and (dx ~= 0 or dy ~= 0) then handleMoved = MoveFrameBy(handle, dx, dy) end
+        moved = moved or handleMoved == true
     end
     return moved == true
 end

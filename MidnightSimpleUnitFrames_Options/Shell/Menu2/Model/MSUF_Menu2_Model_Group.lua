@@ -435,7 +435,9 @@ local GF_COPY_CATEGORIES = {
     { key = "dstripe", label = "Debuff stripe", prefix = WL [[debuffStripe]],
         colors = WL [[debuffStripeAlpha debuffStripeColorR debuffStripeColorG debuffStripeColorB]] },
     { key = "features", label = "Corner/Spell", colors = WL [[ciAggroColorR ciAggroColorG ciAggroColorB]],
-        keys = WL [[ciEnabled ciAlpha]], tables = WL [[spellIndicators]], prefix = WL [[ci]] },
+        keys = WL [[ciEnabled ciSize ciAlpha ciLayer ciStrata
+            ciSlotTL ciSlotTR ciSlotBL ciSlotBR ciSlotC ciCustomTL ciCustomTR ciCustomBL ciCustomBR ciCustomC]],
+        tables = WL [[spellIndicators]], prefix = WL [[ci]] },
 }
 local function DeepCopy(value)
     local gf = GF()
@@ -899,7 +901,7 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
     for key in pairs(allowTables) do dstConf[key] = DeepCopy(srcConf[key]) or {} end
     if #allowPrefixes > 0 then
         for key, value in pairs(srcConf) do
-            if type(key) == "string" and not GF_COPY_EXCLUDE[key] and key ~= "hlOverride" and key ~= "hlAggroSize" then
+            if type(key) == "string" and not allowKeys[key] and not GF_COPY_EXCLUDE[key] and key ~= "hlOverride" and key ~= "hlAggroSize" then
                 for _, prefix in ipairs(allowPrefixes) do
                     if key:sub(1, #prefix) == prefix then dstConf[key] = DeepCopy(value) break end
                 end

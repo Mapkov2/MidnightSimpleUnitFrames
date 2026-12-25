@@ -113,6 +113,7 @@ for _, def in ipairs(ROWS) do
             if kind == "dropdown" then row.write.fallback = default end
         end
         return { kind = kind, row = row, beforeBind = def.percent and M.UsePercentInput or nil,
+            dependents = key == "unitDispelSymbolMode" or nil,
             value = def.allMode and { "Show", "One per dispel type" } or nil,
             enabled = function(u)
             if ReadValue(u, def.master, false) ~= true then return false end

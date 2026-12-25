@@ -42,6 +42,24 @@ local function Check(label, widget)
     held, released = Drag(widget, 8)
     assert(env.MSUF_DB.boss.rangeFadeUpdateRate == 8, label .. ": the second drag did not write the rate")
     assert(held == 1 and released == 1, label .. ": the prompt opened again in the same menu session")
+
+    -- R2ST-14: Real WoW EditBox inherits FontInstance directly (SetTextColor on editBox, no GetFontString).
+    local eb = assert(widget.editBox, label .. ": missing updateRate.editBox")
+    local origGetFS, origSetColor = eb.GetFontString, eb.SetTextColor
+    local paintedColor
+    eb.GetFontString = nil
+    eb.SetTextColor = function(_, r, g, b, a) paintedColor = { r, g, b, a } end
+    widget:SetValue(5)
+    World.FireScript(widget, "OnValueChanged", 5)
+    local warn = M.Theme.colors and (M.Theme.colors.warning or M.Theme.colors.accent2)
+    assert(paintedColor and warn and paintedColor[1] == warn[1] and paintedColor[2] == warn[2] and paintedColor[3] == warn[3],
+        label .. ": R2ST-14 EditBox warning color was not painted directly on editBox")
+    widget:SetValue(0)
+    World.FireScript(widget, "OnValueChanged", 0)
+    local normal = M.Theme.colors and M.Theme.colors.text
+    assert(paintedColor and normal and paintedColor[1] == normal[1] and paintedColor[2] == normal[2] and paintedColor[3] == normal[3],
+        label .. ": R2ST-14 EditBox normal color was not restored directly on editBox")
+    eb.GetFontString, eb.SetTextColor = origGetFS, origSetColor
 end
 
 assert(M.Open("uf_boss"))

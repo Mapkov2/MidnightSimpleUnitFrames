@@ -113,7 +113,7 @@ function Rows.OpenPainter(holder, options, Guard)
         local dest = {}
         for field, value in pairs(t) do
             local writes = field == "set" or field == "setRGB" or field == "setColorMode" or field == "restoreState"
-            dest[field] = type(value) == "function" and Guard(value, writes) or value
+            dest[field] = type(value) == "function" and Guard(value, writes, field == "restoreState") or value
         end
         targets[i] = dest
     end

@@ -262,7 +262,8 @@ for _, def in ipairs(ROWS) do
         if needs then
             reason = Bars.ChainReason(GB, def.needsLabel, function() return GB.BarScopeGet(needs, false) == true end)
         end
-        return { kind = kind, switch = kind == "toggle" or nil, options = GlossOptions(GB), reason = reason,
+        return { kind = kind, switch = kind == "toggle" or nil, dependents = not needs or nil,
+            options = GlossOptions(GB), reason = reason,
             row = { kind, key, default, slider and { label, def.range[1], def.range[2], def.range[3] } or { label },
                 path = path, reason = applyReason, tip = tip, percent = slider or nil },
             enabled = function()

@@ -51,6 +51,8 @@ local function SyncStrip(preview)
     if on then M.PreviewSelectionBar.Refresh(host) end
 end
 local function Release(p)
+    local drag = p.drag
+    if p.id == "kick" and drag then SetBarPoint(p, drag.startX, drag.startY) end
     Cancel(p)
     if p.selected then p.selected.mark:Hide() p.selected = nil end
     if not MSUF.Util.InCombat() then
@@ -60,10 +62,20 @@ local function Release(p)
     p.canvas.placement = nil
     SyncStrip(p.preview)
 end
-function Preview.RefreshPlacement(preview)
-    local p = preview.timerCanvas.placement
+local function RefreshCanvasPlacement(canvas)
+    local p = canvas and canvas.placement
     if not p then return end
-    if Active(p) then Cancel(p) else Release(p) end
+    if Active(p) then
+        local drag = p.drag
+        if p.id == "kick" and drag then SetBarPoint(p, drag.startX, drag.startY) end
+        Cancel(p)
+    else
+        Release(p)
+    end
+end
+function Preview.RefreshPlacement(preview)
+    RefreshCanvasPlacement(preview.timerCanvas)
+    RefreshCanvasPlacement(preview.castRow)
 end
 local function Restore(grip)
     local p = grip.placement
@@ -283,7 +295,12 @@ function Preview.LayoutEditorKick(preview)
             p = CreatePlacement(preview, box, preview.castRow, spec.xMax, spec.yMax, spec)
             p.id, p.ratioX, p.ratioY, box._msuf2Placement = "kick", 1, 1, p
         end
+        local old = preview.castRow and preview.castRow.placement
+        if old and old ~= p then Release(old) end
         preview.kickPlacement, preview.castRow.placement = p, p
+    elseif preview.castRow and preview.castRow.placement then
+        Release(preview.castRow.placement)
+        return
     end
     SyncStrip(preview)
 end

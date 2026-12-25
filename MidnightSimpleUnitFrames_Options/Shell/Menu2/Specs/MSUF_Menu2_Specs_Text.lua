@@ -595,7 +595,7 @@ StatusOption("unit.status.pvp.countdown", "Show PvP countdown", "Show the remain
 -- Reset selected: clears the selected indicator's saved placement, look and options in one undo step.
 Specs.AddRow("unit.status.selected.reset", function(env)
     local unit, UP = env.unit, M.UnitPage
-    return { kind = "button", invoke = StatusInvoke(env), row = { "button", "status.selected.reset", nil, { "Reset selected" } },
+    return { kind = "button", dependents = true, invoke = StatusInvoke(env), row = { "button", "status.selected.reset", nil, { "Reset selected" } },
         spec = function(ctx)
             local meta = UP.ControlMeta(ctx, "status.selected.reset", "action")
             return { id = meta.controlId, kind = "button", labelKey = "Reset selected status indicator", scope = unit, applyDomain = "unitStatus",
