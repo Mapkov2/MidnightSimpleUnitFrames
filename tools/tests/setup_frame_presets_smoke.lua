@@ -196,15 +196,16 @@ local function CheckFirstRun()
 end
 if flavor == "Mainline" or flavor == "Forever" then CheckFirstRun() end
 link.SetupFramePresets = function() return { { name = "Missing payload" } } end
+local choiceCount = #M.StandaloneFramePresets() + 2
 local fallback = Picker()
-assert(#fallback.values == 12, "empty Suite catalog suppressed standalone presets")
+assert(#fallback.values == choiceCount, "empty Suite catalog suppressed standalone presets")
 link.CanOpenInstaller = function() return false end
 link.CanContinueSetup = function() return false end
 link.CanPreviewSetup = function() return false end
 link.SetupFramePresets = function() end
 env.ReloadUI = function() end
 local picker = Picker()
-assert(#picker.values == 12, "standalone setup has only " .. #picker.values .. " choices")
+assert(#picker.values == choiceCount, "standalone setup has only " .. #picker.values .. " choices")
 -- Core alone knows its built-in names, its own SharedMedia names and files: every texture a preset names must be one of them.
 local ART = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Presets\\"
 local drawn = {}

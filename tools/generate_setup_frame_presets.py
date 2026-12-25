@@ -2,12 +2,16 @@
 import argparse
 import base64
 import json
+import os
+import shutil
 from pathlib import Path
 import re
 import textwrap
 import zlib
 
 import cbor2
+
+from generate_setup_module_preview import lua_run
 
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = b"Interface\\AddOns\\MSUF_Suite\\Media\\"
@@ -59,6 +63,44 @@ def suite_textures(suite):
     return {name.encode(): MEDIA + path.replace("\\\\", "\\").encode() for name, path in rows}
 
 
+def fit_unit_details(suite, stem, db):
+    """Run the same unit detail fitter with the standalone frame dimensions."""
+    layout = "preMidnight" if stem == "PreMidnightForever" else stem[0].lower() + stem[1:]
+    # Pass only the fields read by the offline fitter. Keep the original order
+    # of exported keys and insert new keys deterministically across Lua VMs.
+    fields = {k: db[k] for k in (b"player", b"pet", b"boss", b"target")}
+    keys = (b"bossCastbarHeight", b"castbarTargetBarHeight", b"castbarTargetIconSize", b"castbarTargetIconOffsetY",
+            b"bossCastSpellNamePosition", b"castbarTargetSpellNamePosition", b"castbarPlayerOffsetY", b"castbarPlayerBarHeight")
+    fields[b"general"] = {k: db[b"general"][k] for k in keys if k in db[b"general"]}
+    units = db[b"auras3"][b"perUnit"]
+    fields[b"auras3"] = {b"perUnit": units}
+    payload = base64.b64encode(cbor2.dumps(fields)).decode("ascii")
+    script = """
+local codec = dofile("tools/tests/encoding_util_emulator.lua").New()
+local suite = {}
+assert(loadfile(arg[1] .. "/MSUF_Suite/Core/InstallerProfiles.lua"))("MSUF_Suite", suite)
+local frames = codec.DeserializeCBOR(codec.DecodeBase64([[DATA]]))
+suite.InstallerProfiles.FitUnitDetails(frames, arg[2])
+print(codec.EncodeBase64(codec.SerializeCBOR({units=frames.auras3.perUnit, general=frames.general})))
+"""
+    lua = os.environ.get("MSUF_LUA51") or shutil.which("lua")
+    if not lua:
+        raise SystemExit("Set MSUF_LUA51 to Lua 5.1 to rebuild standalone presets")
+    result = lua_run(lua, script.replace("DATA", payload), str(suite.resolve()), layout)
+    fitted = cbor2.loads(base64.b64decode(result))
+    for key, value in sorted(fitted[b"general"].items()):
+        if value != db[b"general"].get(key):
+            db[b"general"][key] = value
+    for unit, lane in sorted(fitted[b"units"].items()):
+        original = units.setdefault(unit, {})
+        for key in (b"layout", b"layoutShared"):
+            if key in lane and lane[key] != original.get(key):
+                original.setdefault(key, {}).update(sorted(lane[key].items()))
+        for key in (b"overrideLayout", b"overrideSharedLayout"):
+            if key in lane:
+                original[key] = lane[key]
+
+
 def frames(suite, stem, output):
     textures = suite_textures(suite)
     source = (suite / "MSUF_Suite_Presets" / (stem + "Factory.lua")).read_text(encoding="utf-8-sig")
@@ -73,6 +115,7 @@ def frames(suite, stem, output):
     if full[b"kind"] != b"all" or b"suite" in full[b"payload"]:
         raise ValueError(f"{field} is not a full frame preset")
     standalone_frames(full[b"payload"])
+    fit_unit_details(suite, stem, full[b"payload"])
     if stem in ("PreMidnight", "PreMidnightForever"):
         # A standalone HUD has no surrounding Suite panels or authored desktop size.
         # Fit eight groups of five on the smaller Modern Raid UI grid.
