@@ -381,7 +381,8 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
       local frame = frames and frames[unit]
       if frame and not PreviewFrameEnabled(frame) then
         if frame.Hide then frame:Hide() end
-        if frame.EnableMouse then frame:EnableMouse(false) end
+        -- A frame that a profile variant holds hidden returns without a reload and has to take clicks then.
+        if frame._msufDisabledByConfig == true and frame.EnableMouse then frame:EnableMouse(false) end
         if clear(frame, true) then cleared = true end
       elseif frame and active and UnitExistsPlain(unit) ~= true then
         frame:Show()

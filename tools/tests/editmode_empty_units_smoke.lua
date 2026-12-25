@@ -190,6 +190,38 @@ if core.Client.SupportsUnit("boss2") then
     disabled.MSUFSpec.enabled, disabled._msufDisabledByConfig = true, nil
     core.UF.ApplyBossPreviewState(true, "disabled-frame-regression-restore")
 end
+do
+    -- A profile variant holds the frames hidden while a preview opens and closes: they return clickable.
+    local variants, instance = core.ProfileVariants, "none"
+    env.IsInInstance = function() return instance ~= "none", instance end
+    local function Zone(kind)
+        instance = kind
+        world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+        world:FireEvent("ZONE_CHANGED_NEW_AREA")
+        settle()
+    end
+    for _, family in ipairs({ "boss", "arena" }) do
+        if core.Client.SupportsUnit(family .. "1") then
+            EM2.State.Exit("save")
+            settle()
+            assert(variants.Replace(db, { version = 1, entries = { { name = "Raid", conditions = { context = "raid" },
+                patch = { { path = { family, "enabled" }, value = false } } } } }))
+            local frame = core.UF.frames[family .. "2"]
+            Zone("raid")
+            assert(frame._msufVariantOff == true, client .. ": the variant did not switch " .. family .. " off")
+            assert(EM2.State.Enter("player"))
+            settle()
+            EM2.State.Exit("save")
+            settle()
+            Zone("none")
+            assert(frame.MSUFSpec.enabled ~= false and frame:IsMouseEnabled(),
+                client .. ": " .. family .. " came back from a profile variant without its mouse")
+            assert(variants.Replace(db, { version = 1, entries = {} }))
+            assert(EM2.State.Enter("player"))
+            settle()
+        end
+    end
+end
 local animation = core.PreviewAnimation
 assert(animation.SetEnabled(true, "edit_mode"))
 do
