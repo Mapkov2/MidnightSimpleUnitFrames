@@ -780,6 +780,8 @@ end
 local function HasHigherOrModalOverlayOpen()
     local popups = EM2.Popups
     if popups and popups.IsAnyOpen and popups.IsAnyOpen() then return true end
+    local layoutDialog = EM2.BlizzardLayoutDialog
+    if layoutDialog and layoutDialog.IsShown and layoutDialog:IsShown() then return true end
     local cf = MSUF.Optional("MSUF_EM2_CancelConfirm")
     if cf and cf.IsShown and cf:IsShown() then return true end
     local anchorPicker = MSUF.Optional("MSUF_AnchorPicker")

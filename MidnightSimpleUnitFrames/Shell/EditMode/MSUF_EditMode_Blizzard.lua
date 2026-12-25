@@ -366,6 +366,7 @@ local function OpenLayoutDialog()
             y = 190, frameLevel = 960,
             hoverSource = "blizzard-layout-dialog",
         })
+        EM2.BlizzardLayoutDialog = layoutDialog
         local body = Quick.FS(layoutDialog, "body")
         body:SetPoint("TOPLEFT", layoutDialog, "TOPLEFT", 20, -52)
         body:SetPoint("TOPRIGHT", layoutDialog, "TOPRIGHT", -20, -52)
@@ -1050,8 +1051,9 @@ local function Restore(systemId, state)
     if changed then ApplySettingsTo(entry, rest) end
     --- Save: a moved anchor or a changed non-staged setting; nothing staged.
     if moved or changed then SaveLayouts(api, info) end
-    ApplyAnchorVisual(systemId, anchor.point, anchor.relativeTo, anchor.relativePoint, x, y)
+    -- ApplyAnchorVisual divides offsets by the current scale.
     if type(rest) == "table" then ApplyVisual(systemId, entry) end
+    ApplyAnchorVisual(systemId, anchor.point, anchor.relativeTo, anchor.relativePoint, x, y)
     OfferReload(staged)
     StoreSnapshot(systemId, entry)
     if reload then NoteReloadPending() end
@@ -1151,10 +1153,9 @@ local function ApplyProfileSnapshot(commitImportedStaged)
         local systemId, entry = applied[i][1], applied[i][2]
         local anchor = entry.anchorInfo
         -- ApplyAnchorVisual divides offsets by the current scale.
-        if systemId == systemEnum.LossOfControl then ApplyVisual(systemId, entry) end
+        ApplyVisual(systemId, entry)
         ApplyAnchorVisual(systemId, anchor.point, anchor.relativeTo, anchor.relativePoint,
             tonumber(anchor.offsetX) or 0, tonumber(anchor.offsetY) or 0)
-        if systemId ~= systemEnum.LossOfControl then ApplyVisual(systemId, entry) end
         StoreSnapshot(systemId, entry)
     end
     -- Finish the explicitly imported settings before offering a reload click.

@@ -1052,7 +1052,7 @@ local function ResourceWidth(kind, conf, frame)
     return floor(frame:GetWidth() + 0.5)
 end
 
-function ResourcePopup.Sync()
+function ResourcePopup.Sync(committed)
     if not (resourceFrame and resourceFrame:IsShown()) then return end
     local cfg, conf = ResourceConfig()
     if not (cfg and conf) then return end
@@ -1063,8 +1063,8 @@ function ResourcePopup.Sync()
     end
     resourceFrame._titleFS:SetText(cfg.resourceKind == "classpower" and Tr("Class resource")
         or (U.ElementLabel and U.ElementLabel(resourceFrame.resourceKey, cfg)) or Tr("Detached power bar"))
-    Quick.SetBoxText(resourceFrame.xBox, conf[cfg.subframeOffsetXKey] or 0)
-    Quick.SetBoxText(resourceFrame.yBox, conf[cfg.subframeOffsetYKey] or (cfg.resourceKind == "power" and -4 or 0))
+    Quick.SetBoxText(resourceFrame.xBox, conf[cfg.subframeOffsetXKey] or 0, committed)
+    Quick.SetBoxText(resourceFrame.yBox, conf[cfg.subframeOffsetYKey] or (cfg.resourceKind == "power" and -4 or 0), committed)
     local isPlayerPower = cfg.resourceKind == "power" and cfg.resourceUnit == "player"
     local isOrb = isPlayerPower and IsPlayerDetachedOrb(cfg.resourceUnit, conf)
     resourceFrame.whRow:SetShown(not isOrb)
@@ -1085,7 +1085,8 @@ function ResourcePopup.Sync()
 end
 
 -- resetPlayer: "Reset position" below the player frame. The power bar's toggles pass their own state here.
-local function ApplyResource(resetPlayer)
+-- resetX/resetY: exact saved coordinates from "Reset position" so fractional defaults are preserved.
+local function ApplyResource(resetPlayer, resetX, resetY)
     if BlockConfigCombatLocked() then return end
     local cfg, conf = ResourceConfig()
     if not (cfg and conf) then return end
@@ -1093,8 +1094,11 @@ local function ApplyResource(resetPlayer)
     local xKey, yKey = cfg.subframeOffsetXKey, cfg.subframeOffsetYKey
     local oldX = tonumber(conf[xKey]) or 0
     local oldY = tonumber(conf[yKey]) or (kind == "power" and -4 or 0)
-    local x = ResourceValue(resourceFrame.xBox:GetText(), oldX, -3000, 3000)
-    local y = ResourceValue(resourceFrame.yBox:GetText(), oldY, -3000, 3000)
+    local x = resetX ~= nil and resetX
+        or (Quick.IsBoxEdited(resourceFrame.xBox) and ResourceValue(resourceFrame.xBox:GetText(), oldX, -3000, 3000) or oldX)
+    local y = resetY ~= nil and resetY
+        or (Quick.IsBoxEdited(resourceFrame.yBox) and ResourceValue(resourceFrame.yBox:GetText(), oldY, -3000, 3000) or oldY)
+    local committed = resetX ~= nil or resetY ~= nil
     local frame = cfg.getFrame and cfg.getFrame()
     if not frame then
         ResourcePopup.Close()
@@ -1126,7 +1130,7 @@ local function ApplyResource(resetPlayer)
         changed = changed or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
             or (not isOrb and sync ~= (conf.detachedPowerBarSyncClassPower ~= false))
     end
-    if not changed then return ResourcePopup.Sync() end
+    if not changed then return ResourcePopup.Sync(committed) end
     UndoBeforeChange(cfg.historyCategory, cfg.historyKey)
     conf[xKey], conf[yKey] = x, y
     if orbChanged then conf.detachedPowerOrbSize = orbSize end
@@ -1164,7 +1168,7 @@ local function ApplyResource(resetPlayer)
         if not ApplySettingsForKeySafe(cfg.resourceUnit) then ApplyAllSettingsSafe() end
         ApplyPowerLayoutForUnitKey(cfg.resourceUnit, true)
     end
-    ResourcePopup.Sync()
+    ResourcePopup.Sync(committed)
     SyncMovers()
     RefreshUFPreview("EM2_RESOURCE_POPUP_APPLY", cfg.resourceUnit or "player")
 end
@@ -1210,9 +1214,7 @@ local function BuildResourcePopup()
                 local onPlayer = cfg.resourceKind == "classpower" and conf.classPowerAnchorToCooldown ~= true
                 local y = cfg.resourceKind == "power" and -4
                     or onPlayer and MSUF.Defaults.Get("bars", "classPowerOffsetY") or 0
-                resourceFrame.xBox:SetText("0")
-                resourceFrame.yBox:SetText(tostring(y))
-                ApplyResource(onPlayer)
+                ApplyResource(onPlayer, 0, y)
             end,
         })
     end
