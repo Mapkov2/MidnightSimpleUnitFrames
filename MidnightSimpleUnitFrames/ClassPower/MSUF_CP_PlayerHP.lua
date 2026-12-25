@@ -516,7 +516,7 @@ local function ApplyFont()
     fontPath = ResolveSafeFontPath(fontPath, size, fontFlags, general and general.fontKey)
     local fontEpoch = tonumber(MSUF_FontApplyEpoch) or 0
     local stamp = tostring(fontPath) .. ":" .. tostring(size) .. ":" .. tostring(fontFlags)
-        .. ":" .. tostring(fontEpoch)
+        .. ":" .. tostring(fontEpoch) .. ":" .. tostring(UsePlayerText(b))
     if PHP._fontStamp == stamp then return end
     for _, fs in pairs({ PHP.left, PHP.center, PHP.right }) do
         if fs.SetFont then

@@ -270,8 +270,11 @@ local function Finish()
     Fire("UNIT_HEALTH")
     Drain()
     assert(Text(PHP.right) == "", "the player text replaced the bar's own text")
+    local r, g, b = PHP.right:GetTextColor()
+    assert(r == 1 and g == 1 and b == 1, "the bar's own text kept the player text's colour")
     bars.playerHPBarUsePlayerText = true
     Apply()
+    Same("copy switched on again")
     bars.playerHPBarEnabled = false
     Apply()
     assert(player._msufHealthTextMirror == nil, "a hidden bar still copies")
