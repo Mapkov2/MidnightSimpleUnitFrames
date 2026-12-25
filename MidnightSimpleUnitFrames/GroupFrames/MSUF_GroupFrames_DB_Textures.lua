@@ -186,7 +186,7 @@ local BLIZZARD_STATE_TEXTURE = "Interface\\CharacterFrame\\UI-StateIcon"
 local BLIZZARD_PVP_TEXTURES = {
     Alliance = "Interface\\TargetingFrame\\UI-PVP-Alliance",
     Horde = "Interface\\TargetingFrame\\UI-PVP-Horde",
-    FFA = "Interface\\TargetingFrame\\UI-PVP-Alliance",
+    FFA = "Interface\\TargetingFrame\\UI-PVP-FFA",
 }
 
 local CUSTOM_STYLES = {

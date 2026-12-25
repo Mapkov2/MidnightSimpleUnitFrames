@@ -13,7 +13,7 @@ MSUF.UFModuleFactories.StatusIndicatorArt = function(
 local ApplyRoleTexture = StatusApplyRoleTexture
 local ApplyStatusIconPackTexture = StatusApplyStatusIconPackTexture
 local IS_FOREVER = MSUF.Client.IsForever == true
-local FOREVER_RARE_USES_SILVER = IS_FOREVER and (MSUF.Client.Interface or 0) >= 16002
+local RARE_USES_SILVER = MSUF.Client.Family == "Classic" or IS_FOREVER and (MSUF.Client.Interface or 0) >= 16002
 -- A skull level on Forever can also mean a high-level normal NPC.
 local EliteFallbackUnitLevel = not IS_FOREVER and UnitLevel
 
@@ -116,7 +116,7 @@ local function ApplyPVPTexture(tex, atlas)
   if not (tex and atlas) then
     return false
   end
-  if tex.SetAtlas then
+  if AtlasAvailable(tex, atlas) then
     SetAtlas(tex, atlas)
     return true
   end
@@ -290,9 +290,9 @@ end
 
 local function EliteAtlas(state)
   -- Match the active client: elite/worldboss use gold, rare elite uses silver,
-  -- and rare uses silver on Forever 1.60.2+ versus the Retail star elsewhere.
+  -- and rare uses silver on Classic, which has no star, and Forever 1.60.2+.
   if state == "RARE" then
-    if FOREVER_RARE_USES_SILVER then return "nameplates-icon-elite-silver" end
+    if RARE_USES_SILVER then return "nameplates-icon-elite-silver" end
     return "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star"
   elseif state == "RAREELITE" then
     return "nameplates-icon-elite-silver"

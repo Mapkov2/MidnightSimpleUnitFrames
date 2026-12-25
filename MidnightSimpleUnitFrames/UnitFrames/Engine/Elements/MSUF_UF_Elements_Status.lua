@@ -126,6 +126,7 @@ Media.PVP_ATLAS_BY_FACTION = { Horde = Media.PVP_HORDE_ATLAS, Alliance = Media.P
 Media.PVP_TEXTURE_BY_ATLAS = {
   [Media.PVP_HORDE_ATLAS] = "Interface\\TargetingFrame\\UI-PVP-Horde",
   [Media.PVP_ALLIANCE_ATLAS] = "Interface\\TargetingFrame\\UI-PVP-Alliance",
+  [Media.PVP_FFA_ATLAS] = "Interface\\TargetingFrame\\UI-PVP-FFA",
 }
 -- These are the complete symbol identifiers written by native MSUF 5.5.
 -- Never synthesize a texture path for an unknown value: WoW renders a missing
