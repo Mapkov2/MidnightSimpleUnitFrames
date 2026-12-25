@@ -85,7 +85,7 @@ Metadata.refreshElementGroups = {
     "Health Power Text NameText HealthText PowerText InlineToT Portrait " ..
     "StatusIndicators LevelIndicator EliteIndicator StatusTextIndicator CombatIndicator " ..
     "RestingIndicator IncomingResIndicator PVPIndicator StanceIndicator " ..
-    "TempMaxHealth Prediction Borders"),
+    "TempMaxHealth Prediction Borders ThreatIndicator"),
   text = BuildNameList("Text NameText HealthText PowerText InlineToT"),
   borders = BuildNameList("Borders Power"),
   reverseFill = BuildNameList("Health Power TempMaxHealth Prediction"),

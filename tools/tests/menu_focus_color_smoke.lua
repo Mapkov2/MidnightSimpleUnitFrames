@@ -318,6 +318,44 @@ do
     assert(gameplay.enableCombatCrosshairMeleeRangeColor == true,
         'Colors page reset disabled Gameplay crosshair melee-range coloring')
 end
+-- The Target preview also builds the threat curve. Undo on Resources must work without that preview.
+if mw.core.Client.SupportsThreatText then
+    local live = MW.Open(root, flavor, { keepFlush = true, clientScriptBindings = true, tocMetadata = true, beforeCore = function(world)
+        MW.InstallNativeUnitInputs(world)
+        world.env.UnitDetailedThreatSituation = function() return false, 1, 100, 100, 1 end
+        world.env.UnitExists = function() return true end
+    end })
+    local menu, uf = live.M, live.core.UF
+    live.core.MSUF_CreateFactoryDefaultProfile = function() return live.core.ProfileFields.CopySnapshot(factory) end
+    if not uf.frames.target then assert(uf.Factory.SpawnAll()) end
+    local target = assert(uf.frames.target)
+    local function Paint(red, action)
+        live:RunTimers(20000)
+        uf.elements.ThreatIndicator.Update(target, "UNIT_THREAT_LIST_UPDATE")
+        live:RunTimers(20000)
+        local text = assert(target.threatIndicatorText)
+        assert(text:IsShown() and text.textColor[1] == red, action .. " left the wrong threat color")
+    end
+    assert(live:Select("opt_colors") ~= false)
+    menu.ColorsSetPainterCategory("unit")
+    menu.ColorsEnsureCategoryBuilt("colors_status_text")
+    Paint(1, "default")
+    local id = menu.ControlMeta("opt_colors", "advanced", "threat.curve.high").controlId
+    menu.RuntimeControlCatalog.Get(id).widget._msuf2OnColorChanged(0, 0, 1)
+    Paint(0, "pick")
+    menu.ColorsSetPainterCategory("resources")
+    live:RunTimers(20000)
+    assert(menu.Undo())
+    Paint(1, "Undo on Resources")
+    assert(menu.Redo())
+    Paint(0, "Redo on Resources")
+    assert(menu.ResetPageToDefaults("opt_colors"))
+    Paint(1, "Reset on Resources")
+    for _, message in ipairs(live.world.reported) do
+        assert(message == "MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING", message)
+    end
+    print("PASS threat color on Resources " .. flavor)
+end
 for _,message in ipairs(mw.world.reported) do
     assert(message=='MSUF Auras3: Blizzard_AuraContainer is not loaded: MISSING',message)
     print('Fixture limitation: native Blizzard_AuraContainer is not installed in MenuWorld')
