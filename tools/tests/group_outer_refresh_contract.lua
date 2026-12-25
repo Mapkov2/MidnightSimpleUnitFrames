@@ -171,6 +171,17 @@ Case("visual", function()
     local did, success = GF.RefreshVisuals("raid", GF.DIRTY_ALL)
     assert(did and success and attempts == before + 1, "visual refresh skipped the child")
 end)
+-- The loading screen's own repaint uses a new compile; the scan after it must not build the same frames again.
+Case("loading-screen", function()
+    for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA" }) do
+        h:Event("PLAYER_ENTERING_WORLD", false, false)
+        h:RunTimers()
+        local before = attempts
+        h:Event(event)
+        h:RunTimers()
+        assert(attempts == before, event .. " after a loading screen built an unchanged raid frame again")
+    end
+end)
 for _, route in ipairs({ "layout", "refresh", "refreshAll", "rebuild", "roster", "visibility" }) do
     Case("regen-" .. route, function()
         GF.RefreshAll()

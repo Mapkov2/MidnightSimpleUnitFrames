@@ -588,6 +588,10 @@ function GF.ApplyStructureSpec(frame, spec, reason, mask)
   if UF.ApplySpec(frame, spec, reason or UNIT_STRUCTURE_REASON, mask or BASIC_GROUP_MASK) ~= true then return false end
   GF.RebindGroupHotRuntime(frame, spec)
   frame._msufGFRoleOverlayEnabled = spec.power.enabled
+  -- A whole visual pass applied this compile: the next header scan has nothing left to build.
+  if appliedSerial[frame] and (mask == GF.Metadata.MASK_VISUAL or mask == true) then
+    appliedSerial[frame], appliedPowerEnabled[frame] = spec._msufGFCompileSerial, spec.power.enabled == true
+  end
   return true
 end
 
