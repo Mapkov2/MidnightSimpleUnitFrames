@@ -854,6 +854,17 @@ local function FrameChanges(info)
     if not (info and ui and ui.scope == info.unit and ui.parts) then return end
     local factory, profile = FactoryDefaults(info.unit), M.EnsureDB()
     if not factory then return end
+    local target, own = factory[info.unit], profile[info.unit]
+    if type(target) == "table" and target.screenPositionMode == "relativeHeight" and type(own) == "table" then
+        -- Resolve each place as on the next compile. A screen change may still be pending for the saved frame.
+        local config, current = MSUF.UF.Config, setmetatable({}, { __index = own })
+        config.AdaptScreenPosition(target, config.ResolveAnchorSettings(target, profile.general))
+        config.AdaptScreenPosition(current, config.ResolveAnchorSettings(own, profile.general))
+        for key in pairs(MSUF.ProfileFields.ScreenPlace) do
+            local value, now = target[key], current[key]
+            if type(value) == "number" and type(now) == "number" and math.abs(value - now) < 1e-6 then target[key] = own[key] end
+        end
+    end
     local reset, changes, seen = M.UnitEditorReset, {}, {}
     local prefix = info.unit .. "."
     local function Owned(path)

@@ -20,6 +20,79 @@ local fresh = core.MSUF_CreateFactoryDefaultProfile()
 local factory, animation = fresh.general, fresh.auras3.shared.animateNewIcons
 local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
 
+-- Opening the page and changing screen height can rescale untouched offsets, including rounding on a second move.
+do
+    assert(mw:Select("uf_pettarget"))
+    local screen, height = mw.env.UIParent, mw.env.UIParent:GetHeight()
+    local show, prompt = M.ShowPrompt
+    M.ShowPrompt = function(_, spec) prompt = spec return true end
+    local function Untouched()
+        local pet = mw.env.MSUF_DB.pettarget
+        local before = M.DeepCopy(pet)
+        assert(M.ShowPageResetConfirm("uf_pettarget"))
+        assert(prompt.text == M.BuildPageResetWarning("uf_pettarget"), flavor .. ": untouched Pet Target at " .. screen:GetHeight() .. ":\n" .. prompt.text)
+        assert(core.ProfileFields.Equal(pet, before), "the question changed Pet Target")
+        prompt.onCancel()
+    end
+    for _, h in ipairs({ height, 768, 1440, height }) do
+        screen:SetHeight(h)
+        Untouched()
+        core.UF.Config.CompileSpec("pettarget", {}, false)
+        Untouched()
+    end
+
+    if flavor == "Forever" then
+        local db, config = mw.env.MSUF_DB, core.UF.Config
+        local function Compare(unit, moved)
+            local page = "uf_" .. unit
+            assert(mw:Select(page))
+            config.CompileSpec(unit, {}, false)
+            local conf = db[unit]
+            local before = M.DeepCopy(conf)
+            M.SyncExternalHistoryState()
+            assert(M.ShowPageResetConfirm(page))
+            assert(db[unit] == conf and core.ProfileFields.Equal(conf, before), "the question changed " .. unit)
+            local text = prompt.text
+            prompt.onAccept()
+            mw:RunTimers()
+            config.CompileSpec(unit, {}, false)
+            for _, axis in ipairs({ "X", "Y" }) do
+                local key = "offset" .. axis
+                local old, new = before[key], db[unit][key]
+                assert((math.abs(old - new) >= 1e-6) == moved, unit .. " " .. axis .. " unexpected reset " .. old .. " > " .. new)
+                local said = tonumber(text:match("Anchor " .. axis .. "   %S+ > (%S+)"))
+                assert(moved and said and math.abs(said - new) < 1e-6 or not moved and not said,
+                    unit .. " " .. axis .. " reset " .. old .. " > " .. new .. ", question:\n" .. text)
+            end
+        end
+        -- A 6.50 upgrade clears the reference, which attached frames never regain.
+        config.PreserveUpgradePositions(db)
+        for _, unit in ipairs({ "focus", "pet", "targettarget" }) do
+            assert(not db[unit].screenPositionHeight)
+            Compare(unit, false)
+        end
+        db.focus.anchorToUnitframe, db.focus.anchorFrameName = "FREE", nil
+        db.focus.offsetX, db.focus.offsetY = -600, 300
+        Compare("focus", true)
+
+        -- The reset keeps the global anchor but replaces the frame's own anchor.
+        config.CompileSpec("pettarget", {}, false)
+        local anchor = db.general.anchorName
+        mw.env.ResetAnchor = mw.env.CreateFrame("Frame", "ResetAnchor", screen)
+        db.general.anchorName = "ResetAnchor"
+        Compare("pettarget", true)
+        db.general.anchorName = anchor
+        config.CompileSpec("pettarget", {}, false)
+        db.pettarget.anchorToUnitframe, db.pettarget.offsetX = "player", 10
+        screen:SetHeight(768)
+        Compare("pettarget", true)
+        screen:SetHeight(height)
+        config.CompileSpec("pettarget", {}, false)
+    end
+
+    M.ShowPrompt = show
+end
+
 local OWN = {
     player = { castbarPlayerOffsetX = 77, castbarPlayerOffsetY = -240, castbarPlayerBarWidth = 420, castbarPlayerBarHeight = 30,
         castbarPlayerDetached = true, castbarPlayerIconZoom = 80, castbarPlayerMatchWidth = "utility", castbarPlayerShowTargetName = true,
@@ -126,10 +199,12 @@ local question = asked
 accept()
 mw:RunTimers()
 CheckPetTarget(newPetTarget, "Reset page")
+local restored = mw.env.MSUF_DB.pettarget
+assert(question:find("   111 > " .. restored.offsetX, 1, true) and question:find("   222 > " .. restored.offsetY, 1, true),
+    flavor .. ": the question does not name the moved Pet Target and its reset position:\n" .. question)
 assert(M.Undo())
 mw:RunTimers()
 CheckPetTarget(ownPetTarget, "Undo of Reset page")
-assert(question:find("   111 > " .. newPetTarget.offsetX, 1, true), flavor .. ": the question does not name the moved Pet Target:\n" .. question)
 
 -- The Edit Mode reset stores the same fresh place for a castbar on its frame, and 0/0 for a player castbar on the
 -- Utility row, which only Retail and Forever have.
