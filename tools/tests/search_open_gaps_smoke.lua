@@ -300,6 +300,19 @@ anchorEditor = OpenResult(anchor, "player anchor", "uf_editor")
 assert(anchorEditor.inspectedSetting.savedKey == "player.point"
     and anchorEditor.inspectedSetting.control == "menu2.uf_player.unit.anchoring.anchor_point",
     "the normal Anchor row did not return after cooldown following was turned off")
+-- The rule of the row decides, not the switch alone: a unit that keeps its own points leads to them, a unit attached to
+-- the cooldowns by name leads to Attach to.
+db.general.anchorToCooldown = true
+anchorEditor = OpenResult(ResultFor("pet anchor", "pet.point"), "pet anchor", "uf_editor")
+assert(anchorEditor.scope == "pet" and anchorEditor.inspectedSetting.savedKey == "pet.point",
+    "the pet's Anchor Point result led to " .. tostring(anchorEditor.inspectedSetting.savedKey))
+db.general.anchorToCooldown = false
+local attached = db.player.anchorToUnitframe
+db.player.anchorToUnitframe = "EssentialCooldownViewer"
+anchorEditor = OpenResult(ResultFor("player anchor", "player.point"), "player anchor", "uf_editor")
+assert(anchorEditor.scope == "player" and anchorEditor.inspectedSetting.savedKey == "player.anchorToUnitframe",
+    "the Anchor Point result of a player frame attached to the cooldowns did not lead to Attach to")
+db.player.anchorToUnitframe = attached
 end
 local accordions = M.GetPersistentMenuStateTable("accordionState")
 accordions["profiles:profiles_management"] = false

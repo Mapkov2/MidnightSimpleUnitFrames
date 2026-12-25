@@ -346,7 +346,7 @@ local function AvailablePrerequisite(page, exact)
         and unitPage.ReadBool("focus", "enabled", true) and unitPage.ReadBool("focustarget", "enabled", true) then
         prerequisite = { settingKey = "focustarget.enabled", controlId = "menu2.uf_focustarget.unit.basics.enabled" }
     elseif unit and (settingKey == unit .. ".point" or settingKey == unit .. ".relativePoint")
-        and unitPage.ReadGeneralBool("anchorToCooldown", false) then
+        and not M.EditorSpecs.AnchorPointsEditable(unit) then
         prerequisite = { settingKey = unit .. ".anchorToUnitframe", controlId = "menu2." .. page .. ".unit.anchoring.anchor_to" }
     end
     if not prerequisite then return page, exact end
