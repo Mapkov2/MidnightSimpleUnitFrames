@@ -165,12 +165,14 @@ local function HoldsNothing(value)
     return true
 end
 -- The colors of a settings table are its keys named ...Color and the entries of ...ColorOverrides; with all, every entry is one.
-local function DropEmptiedColors(owner, all)
+local function DropEmptiedColors(owner, all, allowString)
     for key, value in pairs(type(owner) == "table" and owner or {}) do
         if type(value) == "table" then
             local name = tostring(key)
             if name:find("ColorOverrides$") then DropEmptiedColors(value, true)
             elseif (all or name:find("Color$")) and HoldsNothing(value) then owner[key] = nil end
+        elseif all and not (allowString and type(value) == "string") then
+            owner[key] = nil
         end
     end
 end
@@ -182,7 +184,7 @@ local function DropEmptiedEntries(profile)
     end
     DropEmptiedColors(profile.bars)
     DropEmptiedColors(profile.general)
-    DropEmptiedColors(profile.classColors, true)
+    DropEmptiedColors(profile.classColors, true, true)
     DropEmptiedColors(profile.npcColors, true)
 end
 -- State schema is independent of the schema-600 wire/storage contract read by 6.50.
@@ -426,6 +428,7 @@ local function MSUF_Defaults_IsCurrentProfileDB(db)
     end
     local g = db.general
     if type(g.fontKey) ~= "string" or g.fontKey == ""
+        or type(g.fontColor) ~= "string"
         or g._msufBossCastbarPhysicalEdgeAnchor_v1 ~= true
         or db.shortenNames == nil
         or db.bars.barBackgroundAlpha == nil

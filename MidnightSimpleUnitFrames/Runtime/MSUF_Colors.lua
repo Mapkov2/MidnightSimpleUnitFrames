@@ -69,7 +69,7 @@ ExportPublic("MSUF_GetNPCReactionColor", function(kind)
     end
     db.npcColors = db.npcColors or {}
     local t = db.npcColors[kind]
-    if t and t.r and t.g and t.b then
+    if type(t) == "table" and t.r and t.g and t.b then
         return t.r, t.g, t.b
     end
     return defaultR, defaultG, defaultB
@@ -87,7 +87,7 @@ ExportPublic("MSUF_GetClassBarColor", function(classToken)
     end
     db.classColors = db.classColors or {}
     local override = db.classColors[classToken]
-    if override and override.r and override.g and override.b then
+    if type(override) == "table" and override.r and override.g and override.b then
         return override.r, override.g, override.b
     end
     if type(override) == "string" and DEFAULT_FONT_COLORS and DEFAULT_FONT_COLORS[override] then
@@ -817,9 +817,13 @@ end
 local CLASS_TOKENS = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 local function GetClassColor(token)
     local db = MSUF_DB
-    if db and db.classColors and db.classColors[token] then
-        local t = db.classColors[token]
+    local t = db and type(db.classColors) == "table" and db.classColors[token]
+    if type(t) == "table" then
         return t.r or 1, t.g or 1, t.b or 1
+    end
+    if type(t) == "string" and DEFAULT_FONT_COLORS and DEFAULT_FONT_COLORS[t] then
+        local c = DEFAULT_FONT_COLORS[t]
+        return c[1], c[2], c[3]
     end
     local rc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
     if rc then return rc.r, rc.g, rc.b end
@@ -920,8 +924,8 @@ local NPC_TYPE_UNITS = {
 
 local function GetNPCColor(kind)
     local db = MSUF_DB
-    if db and db.npcColors and db.npcColors[kind] then
-        local t = db.npcColors[kind]
+    local t = db and type(db.npcColors) == "table" and db.npcColors[kind]
+    if type(t) == "table" then
         return t.r or 0, t.g or 1, t.b or 0
     end
     local def = { friendly={0,1,0}, neutral={1,1,0}, enemy={0.85,0.10,0.10}, dead={0.4,0.4,0.4},

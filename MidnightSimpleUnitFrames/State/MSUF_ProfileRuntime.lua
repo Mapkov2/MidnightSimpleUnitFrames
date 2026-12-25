@@ -171,7 +171,7 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if not pendingEffects then MSUF.Lifecycle.ApplyProfileSystems() end
     -- Imports schedule their own aura work once the final settings are committed.
     local auras = MSUF.MSUF_Auras3
-    if reason == "PROFILE_SWITCH" and auras and auras.QueueProfileRefresh then auras.QueueProfileRefresh() end
+    if applyAll ~= true and auras and auras.QueueProfileRefresh then auras.QueueProfileRefresh() end
     if not pendingEffects then MSUF_ProfileIO_RebaseHistory() end
     if MSUF.ProfileVariants then MSUF.ProfileVariants.ResolveCurrent() end
     if MSUF.ProfileSync then MSUF.ProfileSync.Activate()
