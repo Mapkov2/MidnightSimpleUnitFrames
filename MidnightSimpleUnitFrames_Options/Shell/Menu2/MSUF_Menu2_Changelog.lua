@@ -97,12 +97,12 @@ local function SelectChangelog(offset)
     return true
 end
 
-local function AddSourceTabs(root, contentWidth, y, source)
+local function AddSourceTabs(root, contentWidth, title, source)
     local tabWidth = math.min(164, math.floor((contentWidth - 8) / 2))
     for index, tab in ipairs({ { key = "msuf", label = "MSUF" }, { key = "suite", label = "MSUF Suite" } }) do
         local tabKey = tab.key
         local button = T.Button(root, tab.label, tabWidth, 30)
-        button:SetPoint("TOPLEFT", root, "TOPLEFT", 18 + (index - 1) * (tabWidth + 8), y)
+        button:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 18 - T.spacing.lg + (index - 1) * (tabWidth + 8), -8)
         if T.CenterButtonLabel then T.CenterButtonLabel(button) end
         if source == tabKey and T.SkinPrimaryButton then T.SkinPrimaryButton(button) end
         button:SetScript("OnClick", function()
@@ -111,17 +111,31 @@ local function AddSourceTabs(root, contentWidth, y, source)
             if SelectChangelog() then M.MarkChangelogSeen(tabKey) end
         end)
     end
-    return y - 42
 end
 
--- Wrapped left-aligned release text; returns the height it needs.
-local function FlowText(fs, width)
-    fs:SetWidth(width)
-    fs:SetJustifyH("LEFT")
-    if fs.SetWordWrap then fs:SetWordWrap(true) end
-    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
-    if fs.SetSpacing then fs:SetSpacing(3) end
-    return max(14, (fs.GetStringHeight and fs:GetStringHeight()) or 0, (fs.GetHeight and fs:GetHeight()) or 0)
+-- Headers scroll to their position with all earlier notes collapsed.
+local function LayoutChangelog(ctx, rows)
+    local inset = T.spacing.lg
+    local width = max(280, max(320, tonumber(ctx.width) or 760) - 2 * inset)
+    local y, headerY = -inset
+    for _, row in ipairs(rows) do
+        local item, fs = row.item, row.text
+        item:SetPoint("TOPLEFT", ctx.wrapper, "TOPLEFT", row.x, y)
+        if fs then
+            local w = width - row.narrower
+            fs:SetWidth(w)
+            local height = max(14, (fs.GetStringHeight and fs:GetStringHeight()) or 0, (fs.GetHeight and fs:GetHeight()) or 0)
+            if item ~= fs then item:SetSize(w, height) end
+            y = y - height
+        else
+            item:SetWidth(width)
+            headerY = headerY or y
+            row.offset = max(0, -headerY - 8)
+            headerY, y = headerY - 42, y - 42
+        end
+        y = y - row.gap
+    end
+    ctx:SetContentHeight(math.abs(y) + 36)
 end
 
 local function BuildFullChangelog(ctx)
@@ -132,25 +146,24 @@ local function BuildFullChangelog(ctx)
     local width = max(320, tonumber(ctx.width) or 760)
     local inset = T.spacing.lg
     local contentWidth = max(280, width - 2 * inset)
-    local y = -inset
-
-    local function AddText(text, template, color, x, availableWidth, gap, role)
-        local fs = T.Font(root, template or "GameFontHighlightSmall", text, color or T.colors.text, role)
-        fs:SetPoint("TOPLEFT", root, "TOPLEFT", x or 18, y)
-        local height = FlowText(fs, max(80, availableWidth or contentWidth))
-        y = y - height - (gap or 6)
-        return fs, height
+    local rows, layoutWidth = {}
+    local function Layout()
+        if layoutWidth == ctx.width then return end
+        layoutWidth = ctx.width
+        LayoutChangelog(ctx, rows)
     end
+    ctx:AddResizeCallback(Layout)
 
-    local function AddLinkedText(text, link, x, availableWidth, gap)
-        local button = PixelLayoutRegion(CreateFrame("Button", nil, root))
-        button:SetPoint("TOPLEFT", root, "TOPLEFT", x or 18, y)
-        local linkWidth = max(80, availableWidth or contentWidth)
-        button:SetWidth(linkWidth)
-        local fs = T.Font(button, "GameFontHighlightSmall", text, T.colors.accent2 or T.colors.warning, "body")
+    local function AddText(text, template, color, x, availableWidth, gap, role, link)
+        local button = link and PixelLayoutRegion(CreateFrame("Button", nil, root))
+        local fs = T.Font(button or root, template, text, color, role)
+        fs:SetJustifyH("LEFT")
+        if fs.SetWordWrap then fs:SetWordWrap(true) end
+        if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(true) end
+        if fs.SetSpacing then fs:SetSpacing(3) end
+        rows[#rows + 1] = { item = button or fs, text = fs, x = x, narrower = contentWidth - availableWidth, gap = gap }
+        if not button then return fs end
         fs:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-        local height = FlowText(fs, linkWidth)
-        button:SetHeight(height)
         local PaintFeatureLink = T.StyleFeatureLink(button, fs) or nil
         button:SetScript("OnClick", function()
             if not OpenMenuLink(link) and type(M.ShowStatusFeedback) == "function" then
@@ -166,14 +179,11 @@ local function BuildFullChangelog(ctx)
         if type(M.AddTooltip) == "function" then
             M.AddTooltip(button, Tr(link.label or link.query or ""), Tr("Opens and highlights this feature's setting."), { hook = true })
         end
-        y = y - height - (gap or 7)
         return button
     end
 
-    AddText("Changelog", "GameFontNormalHuge", T.colors.title or T.colors.text, inset, contentWidth, 8, "title")
-    if suiteData then
-        y = AddSourceTabs(root, contentWidth, y, source)
-    end
+    local title = AddText("Changelog", "GameFontNormalHuge", T.colors.title or T.colors.text, inset, contentWidth, suiteData and 50 or 8, "title")
+    if suiteData then AddSourceTabs(root, contentWidth, title, source) end
     if source == "msuf" then
         AddText("Browse releases from 6.02 onward. Highlight links open the matching feature directly in the MSUF menu.",
             "GameFontHighlightSmall", T.colors.muted, inset, contentWidth, 18, "body")
@@ -181,8 +191,7 @@ local function BuildFullChangelog(ctx)
 
     if not data then
         AddText("No release notes bundled with this build.", "GameFontHighlight", T.colors.muted, inset, contentWidth, 10, "body")
-        ctx:SetContentHeight(math.abs(y) + 36)
-        return
+        return Layout()
     end
 
     local entries = data.entries
@@ -198,24 +207,23 @@ local function BuildFullChangelog(ctx)
     if not selectedFound then selectedVersion = tostring(entries[1].version or "") end
     M[selectedField] = selectedVersion
 
-    local earlierNotesHeight = 0
     for entryIndex = 1, #entries do
         local entry = entries[entryIndex]
         if type(entry) == "table" then
             local version = tostring(entry.version or "")
-            local headerOffset = max(0, -y - earlierNotesHeight - 8)
             local date = tostring(entry.date or "")
             local selected = version == selectedVersion
             local detail = type(entry.title) == "string" and entry.title ~= "" and entry.title or date
             local heading = detail ~= "" and (version .. "  -  " .. detail) or version
             local header = T.Button(root, heading, contentWidth, 34)
-            header:SetPoint("TOPLEFT", root, "TOPLEFT", inset, y)
+            local row = { item = header, x = inset, gap = 0 }
+            rows[#rows + 1] = row
             if T.CenterButtonLabel then T.CenterButtonLabel(header) end
             if selected and T.SkinPrimaryButton then T.SkinPrimaryButton(header) end
             header:SetScript("OnClick", function()
                 if M.BlockCombatAction() or M[selectedField] == version then return end
                 M[selectedField] = version
-                SelectChangelog(headerOffset)
+                SelectChangelog(row.offset)
             end)
             if type(M.RegisterSearchWidget) == "function" then
                 local token = version:gsub("[^%w]+", "_"):lower()
@@ -232,10 +240,8 @@ local function BuildFullChangelog(ctx)
                     historyMode = "none",
                 })
             end
-            y = y - 42
 
             if selected and type(entry.sections) == "table" then
-                local notesTop = y
                 for sectionIndex = 1, #entry.sections do
                     local section = entry.sections[sectionIndex]
                     if type(section) == "table" and type(section.bullets) == "table" and #section.bullets > 0 then
@@ -248,25 +254,21 @@ local function BuildFullChangelog(ctx)
                             local dot = PixelLayoutRegion(root:CreateTexture(nil, "ARTWORK"))
                             -- Title, dot and text step in by the grid: the dot spacing.md after the title's edge, the text spacing.sm after it.
                             dot:SetSize(T.spacing.xs, T.spacing.xs)
-                            dot:SetPoint("TOPLEFT", root, "TOPLEFT", 2 * inset + T.spacing.md, y - 6)
                             local dotColor = isHighlights and T.colors.accent2 or T.colors.accent
                             dot:SetColorTexture(dotColor[1], dotColor[2], dotColor[3], 0.95)
-                            if link then
-                                AddLinkedText(text, link, 56, contentWidth - 56, 7)
-                            else
-                                AddText(text, "GameFontHighlightSmall", T.colors.text, 56, contentWidth - 56, 7, "body")
-                            end
+                            local color = link and (T.colors.accent2 or T.colors.warning) or T.colors.text
+                            local item = AddText(text, "GameFontHighlightSmall", color, 56, contentWidth - 56, 7, "body", link)
+                            dot:SetPoint("TOPLEFT", item, "TOPLEFT", 2 * inset + T.spacing.md - 56, -6)
                         end
-                        y = y - 4
+                        rows[#rows].gap = rows[#rows].gap + 4
                     end
                 end
-                y = y - 8
-                earlierNotesHeight = notesTop - y
+                rows[#rows].gap = rows[#rows].gap + 8
             end
         end
     end
 
-    ctx:SetContentHeight(math.abs(y) + 36)
+    Layout()
 end
 
 local function CurrentChangelogVersion(source)

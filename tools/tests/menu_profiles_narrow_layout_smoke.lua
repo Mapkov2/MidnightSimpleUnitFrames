@@ -180,6 +180,41 @@ local regular = M.cache.profiles
 for _, label in ipairs(SHARED_SWITCHES) do
     assert(not Switch(regular, label):GetChecked(), flavor .. ": " .. label .. " starts on")
 end
+-- Two widths of the same layout share one page: it fits the narrower one as well, also with the rail unfolded.
+for _, step in ipairs({ { 1636, 1446 }, { 1240, 1030 }, { 903, 900 } }) do
+    CheckWidth(step[1], "window before narrowing")
+    local shared = M.cache.profiles
+    CheckWidth(step[2], "window narrowed within one layout")
+    assert(M.cache.profiles == shared, flavor .. ": two widths of one layout built two pages")
+end
+CheckWidth(1700, "regular window")
+-- The texts of these pages keep one page for every width.
+for _, key in ipairs({ "changelog", "misc" }) do
+    local entry, originalHeight, firstText
+    for _, windowWidth in ipairs({ 1700, 1100, 1700 }) do
+        contentWidth = windowWidth - 232
+        assert(M.SelectPage(key), key .. " did not open")
+        mw:RunTimers()
+        local wrapper = assert(M.cache[M.activeKey], key .. " has no page " .. tostring(M.activeKey)).wrapper
+        local Rect, _, texts = Resolver(wrapper), Collect(wrapper)
+        if key == "changelog" then
+            if not entry then
+                entry, firstText = M.cache.changelog, assert(texts[1])
+                originalHeight = entry.contentHeight
+                local height = firstText:GetStringHeight()
+                function firstText:GetStringHeight() return self:GetWidth() < 1000 and height + 60 or height end
+            else
+                assert(M.cache.changelog == entry, "resizing rebuilt the changelog")
+                if windowWidth == 1100 then assert(entry.contentHeight > originalHeight, "wrapped notes did not increase scroll height")
+                else assert(entry.contentHeight == originalHeight, "widening left the notes too tall") end
+            end
+        end
+        for _, text in ipairs(texts) do
+            local over = Rect(text).right - Rect(wrapper).right
+            assert(over <= 0.5, ("%s: %s in a %d wide window cuts '%s' by %d"):format(flavor, key, windowWidth, text:GetText(), over))
+        end
+    end
+end
 CheckWidth(1059, "narrow window")
 assert(M.cache.profiles ~= regular, flavor .. ": the narrow window kept the page built for the regular one")
 -- Switches the narrow page turns on are shared values: the regular page must show them when it comes back.

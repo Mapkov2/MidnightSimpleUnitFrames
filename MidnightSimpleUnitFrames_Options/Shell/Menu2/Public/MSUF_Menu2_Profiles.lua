@@ -602,6 +602,7 @@ local function WrapMultilineProfileInput(editBox, card, x, y, width, height)
     scroll:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", -26, 8)
     StyleProfileInput(editBox, max(160, width - 34), height - 16, true)
     editBox:SetParent(scroll)
+    editBox._msuf2ContextLayoutParent = nil -- a new page width must not hang the box on its card again
     editBox:ClearAllPoints()
     editBox:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
     scroll:SetScrollChild(editBox)
@@ -853,7 +854,7 @@ function ProfilesPage.Prepare(ctx)
             pill._msuf2Edge:SetVertexColor(color.border[1], color.border[2], color.border[3], color.border[4] or 1)
         end
     end
-    state.ctx, state.b, state.contentW = ctx, b, contentW
+    state.ctx, state.b, state.contentW = ctx, b, M.ProfilesLayoutWidth(contentW) or contentW
     state.buttonH, state.buttonGap = buttonH, buttonGap
     state.AddProfileTooltip, state.PlaceActionRow, state.ProfileButton = AddProfileTooltip, PlaceActionRow, ProfileButton
     state.ConfigLocked, state.ExportProfileString = ConfigLocked, ExportProfileString
@@ -874,8 +875,8 @@ function ProfilesPage.Hero(state)
     local hero = T.Panel(b.parent, nil, T.colors.glassStatus or T.colors.header, T.colors.borderSoft)
     if T.ApplySurface then T.ApplySurface(hero, "status") end
     hero:SetPoint("TOPLEFT", b.parent, "TOPLEFT", b.x, b.y)
-    hero:SetSize(contentW, heroH)
-    hero._msuf2Width = contentW
+    hero:SetSize(b.width, heroH)
+    hero._msuf2Width = b.width
     b.y = b.y - heroH - 10
     if ctx.SetContentHeight then ctx:SetContentHeight(math.abs(b.y) + 28) end
 
@@ -1837,6 +1838,7 @@ function ProfilesPage.ImportActions(state)
     local fieldHeight = ioWide and 220 or 162
     state.pasteInput = WrapMultilineProfileInput(blob, stringCard, 20, -166, blobW, fieldHeight)
     state.pasteInput.state = state
+    ctx:AddResizeCallback(function() blob:SetWidth(max(160, state.pasteInput.host:GetWidth() - 34)) end)
     PlaceActionRow(actionsCard, 20, import, export, -82)
     MoveWidget(wago, actionsCard, 20, -126, ioButtonW)
     local review = ProfileButton(actionsCard, "Review changes", function()

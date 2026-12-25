@@ -85,6 +85,12 @@ local VARIANT_SLOTS = { normal = {}, maximized = {} }
 -- The page widths (the window's content width less the 32 gutter) at which the Profiles page lays itself out
 -- differently: specialization columns, management cards, hero stack, import columns (Public/MSUF_Menu2_Profiles.lua).
 local PROFILES_WIDTH_EDGES = { 640, 720, 760, 980, 1120, 1180, 1380 }
+-- The page is laid out for the lower edge of its step, so it also fits when the window gets narrower within the step.
+function M.ProfilesLayoutWidth(content)
+    for i = #PROFILES_WIDTH_EDGES, 1, -1 do
+        if content >= PROFILES_WIDTH_EDGES[i] then return PROFILES_WIDTH_EDGES[i] end
+    end
+end
 -- Only discrete changes in page structure need another tree. Size commits
 -- within a structure reflow its existing native frames instead of retiring them.
 local function ResponsiveLayoutClass(key)
@@ -108,11 +114,7 @@ local function ResponsiveLayoutClass(key)
     elseif key == "gf_bars" or key:match("^uf_") then
         return width < 832 and "compact" or "columns"
     elseif key == "profiles" then
-        local steps, content = 0, width - 32
-        for i = 1, #PROFILES_WIDTH_EDGES do
-            if content >= PROFILES_WIDTH_EDGES[i] then steps = steps + 1 end
-        end
-        return "step" .. steps
+        return "step" .. (M.ProfilesLayoutWidth(width - 32) or 0)
     end
     return "fixed"
 end
@@ -211,7 +213,7 @@ ResizePageSurface = function(frame, width, oldWidth)
     end
     for i = 1, #regions do
         local region = regions[i]
-        if region:GetObjectType() == "FontString" and region:GetWidth() >= oldWidth - 64 then
+        if region:GetObjectType() == "FontString" and region:GetWidth() >= oldWidth - 72 then
             region:SetWidth(math.max(1, region:GetWidth() + delta))
         end
     end
