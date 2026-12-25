@@ -497,6 +497,58 @@ do
     editMode.State.Exit("test")
     h:RunDeferred()
     for key in pairs(tiers) do raid[key] = nil end
+    -- Combat closes Edit Mode: the live block stands where it stands outside Edit Mode, in the fight and after it.
+    local function Place()
+        local point, _, _, x, y = GF.anchors.party:GetPoint(1)
+        return ("%s %g/%g"):format(point, x, y)
+    end
+    local place = { showSolo = true, centerSolo = true, offsetX = -400, offsetY = 100 }
+    for key, value in pairs(place) do place[key], party[key] = { party[key] }, value end
+    h:SetRoster({ "player" })
+    GF.RebuildAll()
+    Settle()
+    assert(Place() == "CENTER 0/0", "the solo block is not centered: " .. Place())
+    for _, case in ipairs({ "", " with the preview off", " which hears the pull first" }) do
+        Open()
+        if case ~= "" then assert(public.MSUF_GF_EM2_ResetPosition("party")) end
+        if case == " with the preview off" then public.MSUF_GF_EM2_HidePreview() end
+        h:RunDeferred()
+        assert(case == "" or Place() ~= "CENTER 0/0", "Edit Mode does not show the saved place")
+        if case == " which hears the pull first" then
+            for index, frame in ipairs(h.widgets.frames) do
+                local handler = frame:GetScript("OnEvent")
+                if handler and debug.getinfo(handler, "S").source:find("MSUF_EditMode_State", 1, true) then
+                    table.insert(h.widgets.frames, 1, table.remove(h.widgets.frames, index))
+                    break
+                end
+            end
+        end
+        for fight = 1, 2 do
+            h:EnterCombat()
+            h:RunDeferred()
+            assert(Place() == "CENTER 0/0",
+                ("Edit Mode%s closed by combat, fight %d: the solo block stands at %s"):format(case, fight, Place()))
+            h:LeaveCombat()
+            h:RunDeferred()
+            assert(Place() == "CENTER 0/0",
+                ("Edit Mode%s closed by combat, after fight %d: the solo block stands at %s"):format(case, fight, Place()))
+        end
+    end
+    party.showSolo, party.centerSolo = false, false
+    h:SetRoster({ "player", "party1", "party2" })
+    Settle()
+    local function Clamp() return tostring(GF.anchors.party._msufGFScreenClampKey):match("^%a+") end
+    assert(Clamp() == "footprint", "the party block is not held on the screen")
+    Open()
+    h:EnterCombat()
+    h:RunDeferred()
+    h:LeaveCombat()
+    h:RunDeferred()
+    assert(Clamp() == "footprint", "Edit Mode closed by combat: only the anchor of the party block is held on the screen")
+    for key, value in pairs(place) do party[key] = value[1] end
+    h:SetRoster({ "player" })
+    GF.RebuildAll()
+    Settle()
 end
 
 -- The mouse rests on party1 while the group changes under it. The MSUF tooltip is text written on hover, so the

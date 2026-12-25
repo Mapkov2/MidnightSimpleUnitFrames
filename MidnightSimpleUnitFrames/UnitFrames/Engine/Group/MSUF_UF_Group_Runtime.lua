@@ -1140,8 +1140,11 @@ local function RuntimeOnEvent(self, event, unit)
     -- A preview retires its scope's live header (PreviewSuppressesHeader), and
     -- combat hides every preview. Hand the block back to the live header now:
     -- REGEN_DISABLED fires before InCombatLockdown() is true, and once lockdown
-    -- begins the header could not come back before regen.
-    if GF.HidePreviewsForCombat() == true then
+    -- begins the header could not come back before regen. The fight closes Edit Mode
+    -- after this, so the header takes its place outside Edit Mode already now.
+    local editing = GF._groupEditActive
+    GF._groupEditActive = nil
+    if GF.HidePreviewsForCombat() == true or editing then
       SetupWantedHeaders(nil, true)
     end
     StartGroupRosterCombat()

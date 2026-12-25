@@ -1106,9 +1106,8 @@ local function ExitEditMode()
   if gf then gf._groupEditActive = nil end
   HideGroupPreviewsAndMovers(gf, true)
 
-  if gf then
-    RefreshGroupGeometry(gf)
-  end
+  -- Combat closes Edit Mode and refuses the refresh: the layout alone runs before the lockdown, else after the fight.
+  if gf and not RefreshGroupGeometry(gf) then gf.RefreshHeaderLayout() end
 end
 
 -- Independent extra blocks use the existing public mover adapter: drag, nudge,
