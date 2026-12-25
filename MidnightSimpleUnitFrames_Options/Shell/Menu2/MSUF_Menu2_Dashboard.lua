@@ -107,6 +107,7 @@ local function ShowFactoryResetConfirm(kind)
                 "Suite profile may follow MSUF back to Default. The UI will reload."),
         accept = M.Tr("Reset"),
         cancel = CANCEL or M.Tr("Cancel"),
+        keepOpenOnAccept = true,
         onAccept = function()
             if M.BlockCombatAction and M.BlockCombatAction() then return end
             if suiteReset then

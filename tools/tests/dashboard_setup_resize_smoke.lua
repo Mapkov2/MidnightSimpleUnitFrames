@@ -498,6 +498,20 @@ do
     asked = Answer("MSUF Factory Reset")
     assert(staged == 0 and asked.accept == M.Tr("Reset") and asked.cancel == M.Tr("Cancel"),
         "the factory reset question must offer Reset and Cancel and wait for the answer")
+    -- Gamepad UI: MSUF's own frame asks. The client blocks a ReloadUI whose click has already closed its dialog.
+    if flavor == "Forever" then
+        local pad, question, open = mw.world.core.PadNavigation
+        local isGamepadUI, reload = pad.IsGamepadUI, mw.env.ReloadUI
+        pad.IsGamepadUI = function() return true end
+        M.StageFactoryReset = function() return true end
+        M.ShowPrompt = function(...) question = showPrompt(...) return question end
+        mw.env.ReloadUI = function() open = question:IsShown() == true end
+        Button("MSUF Factory Reset"):Click()
+        question._msufPromptButtons[1]:Click()
+        assert(open, "the factory reset closed its question before the reload")
+        question:Hide()
+        pad.IsGamepadUI, mw.env.ReloadUI = isGamepadUI, reload
+    end
     M.StageFactoryReset = stage
     commands.ResetPositions, M.ShowPrompt = resetPositions, showPrompt
     M.SetMenuStateValue("dashboardRecoveryOpen", false)
