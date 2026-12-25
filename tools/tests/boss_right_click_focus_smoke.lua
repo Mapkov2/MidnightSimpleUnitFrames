@@ -157,32 +157,41 @@ if supported then
     M.EnsureDB()[scope].enabled = true
     local toggle = Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
     local set = toggle._msuf2CommandAction.set
-    set(true)
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "editor row did not enable focus")
-    set(false)
-    -- Returning an initially unset switch to its default restores the sparse profile.
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == nil, "editor row left an explicit default")
-    assert(toggle._msuf2CommandAction.get() == false, "editor row did not disable focus")
+    local function CheckOptOut(expected)
+        assert(M.EnsureDB()[scope].rightClickFocusInCombat == expected, "unexpected starting opt-out")
+        set(true)
+        assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "editor row did not enable focus")
+        set(false)
+        assert(M.EnsureDB()[scope].rightClickFocusInCombat == expected, "editor changed the original opt-out")
+        assert(toggle._msuf2CommandAction.get() == false, "editor row did not disable focus")
 
-    -- The factory profile has no value for this key, so the part reset puts the key back to absent (as 7.0's section reset did),
-    -- which the row reads as off, and one Undo brings the saved value back.
-    local ui, Reset = Rows.Open(mw, scope), M.UnitEditorReset
-    local part = assert(ui.partByKey["Whole frame"], "no Whole frame part")
-    Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
-    local quiet = Reset.Count(ui, part)
-    set(true)
-    assert(Reset.Count(ui, part) == quiet + 1, "the part reset does not count the focus option")
-    local prompt, shown = M.ShowPrompt, nil
-    M.ShowPrompt = function(_, spec) shown = spec end
-    assert(Reset.Prompt(ui, part), "the part reset lists no change")
-    M.ShowPrompt = prompt
-    assert(shown.text:find("Right-click focus in combat", 1, true), "the part reset does not name the focus option")
+        local ui, Reset = Rows.Open(mw, scope), M.UnitEditorReset
+        local part = assert(ui.partByKey["Whole frame"], "no Whole frame part")
+        Rows.Show(mw, scope, scope .. ".rightClickFocusInCombat")
+        local quiet = Reset.Count(ui, part)
+        set(true)
+        assert(Reset.Count(ui, part) == quiet + 1, "the part reset does not count the focus option")
+        local prompt, shown = M.ShowPrompt, nil
+        M.ShowPrompt = function(_, spec) shown = spec end
+        assert(Reset.Prompt(ui, part), "the part reset lists no change")
+        M.ShowPrompt = prompt
+        assert(shown.text:find("Right-click focus in combat", 1, true), "the part reset does not name the focus option")
+        M.SyncExternalHistoryState()
+        assert(shown.onAccept() == true, "the part reset refused")
+        assert(M.EnsureDB()[scope].rightClickFocusInCombat == expected, "part reset lost the factory opt-out")
+        assert(toggle._msuf2CommandAction.get() == false, "the part reset left the focus option on")
+        assert(Reset.Count(ui, part) == quiet, "the part reset still counts the focus option")
+        assert(M.Undo(), "the part reset left no undo step")
+        mw:RunTimers()
+        assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "one Undo did not bring the focus option back")
+    end
+    -- Modern Raid UI stores false. The earlier factory left the same switch absent.
+    local factory = M.UnitSectionsShared.FactoryProfile()[scope]
+    assert(factory.rightClickFocusInCombat == false)
+    CheckOptOut(false)
+    M.EnsureDB()[scope].rightClickFocusInCombat = nil
+    factory.rightClickFocusInCombat = nil
     M.SyncExternalHistoryState()
-    assert(shown.onAccept() == true, "the part reset refused")
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == nil, "the part reset did not clear the focus option")
-    assert(Reset.Count(ui, part) == quiet, "the part reset still counts the focus option")
-    assert(M.Undo(), "the part reset left no undo step")
-    mw:RunTimers()
-    assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "one Undo did not bring the focus option back")
+    CheckOptOut(nil)
 end
 print(scope .. " right-click focus: PASS (" .. flavor .. ")")
