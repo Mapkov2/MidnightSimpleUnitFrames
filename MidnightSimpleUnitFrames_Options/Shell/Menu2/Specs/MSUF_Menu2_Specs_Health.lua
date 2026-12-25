@@ -1238,7 +1238,9 @@ Specs.AddRow(COLORS .. "bar.gradient.reset", function(env)
                 meta = meta, actionKey = meta.actionKey, setting = M.ControlSchema.FromMeta(meta), settingPath = meta.settingKey }
         end,
         action = function()
-            Specs.Bars.Invoker(env.unit)(C.ResetGradientColors)
+            -- Like the picker beside it, each lane resets the color this frame shows: its own, or the shared one it follows.
+            M.EditorRows.FrameGradient(env.unit, "health").setRGB(0, 0, 0)
+            M.EditorRows.FrameGradient(env.unit, "power").setRGB(0, 0, 0)
             M.RequestRefresh(nil, "advanced-colors-button")
         end }
 end)

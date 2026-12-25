@@ -422,6 +422,14 @@ do
         Reset()
         assert(Compiled("arena", "health").r == 0 and Compiled("arena", "power").r == 0, "reset ignored the separate owners")
         assert(db.general[key] == .24 and db.general.powerBarGradientColorR == 0, "reset crossed lanes")
+        -- The default: an Arena frame without any color of its own shows, picks and resets the shared colors.
+        db.arena.barStyle, db.arena.hlOverride = nil, nil
+        Pick("arena", "health").setRGB(.61, .62, .63)
+        Pick("arena", "power").setRGB(.64, .65, .66)
+        mw:RunTimers()
+        assert(db.general[key] == .61 and Compiled("arena", "health").r == .61, "a following Arena did not pick the shared color")
+        Reset()
+        assert(db.general[key] == 0 and db.general.powerBarGradientColorR == 0, "a following Arena kept the picked shared colors")
     end
 end
 assert(totals.dots > 0 and totals.reached > 0, client .. ": the walk met no color dots")
