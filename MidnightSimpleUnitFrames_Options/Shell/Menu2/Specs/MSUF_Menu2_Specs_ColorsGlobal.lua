@@ -43,15 +43,15 @@ end
 
 -- One swatch as ColorValueAt leaves it: the row's declaration under its owner scope (a row without a label key carries none)
 -- and the row's gate. A row outside the opt_colors ids carries its own meta.
-local function Swatch(row)
+local function Swatch(row, invoker)
     local reason, meta = row.reason or GateReason(row), row.meta
     -- The picker's greyed opacity and live-frame dummy, as RowColorAt gives them on the page.
     local picker = (row.opacityLocked or row.runtimePreview) and function(control)
         control._msuf2ColorOpacityLocked, control._msuf2RuntimePreview = row.opacityLocked, row.runtimePreview
     end or nil
-    local function Resolve()
+    local function Resolve(env)
         local m = meta and meta() or M.AdvancedColorsParts.RowMeta(row)
-        return { kind = "color", enabled = row.enabled, reason = reason, value = row.value, dependents = row.dependents,
+        return { kind = "color", invoke = invoker and invoker(env.unit), enabled = row.enabled, reason = reason, value = row.value, dependents = row.dependents,
             beforeBind = picker,
             state = SwatchState(m.controlId), row = { "color", m.controlId, nil, { row.label } },
             spec = function()
@@ -62,9 +62,10 @@ local function Swatch(row)
     end
     if meta then Specs.AddRow(meta().controlId, Resolve) else Add(row.path, Resolve) end
 end
-local function Swatches(rows)
-    for _, row in ipairs(rows) do Swatch(row) end
+local function Swatches(rows, invoker)
+    for _, row in ipairs(rows) do Swatch(row, invoker) end
 end
+local function CastDetailInvoker(unit) return M.UnitEditorRows.ScopedInvoker("editorCastDetailUnit", unit) end
 
 Specs.Late(function()
     local C = M.AdvancedColorsParts
@@ -83,9 +84,9 @@ Specs.Late(function()
     Swatches(C.AURA_TIMER_COLORS)
     for _, rows in ipairs(C.DISPEL_ROWS) do Swatch(rows.color) end
     Swatches(C.PORTRAIT_COLORS)
-    -- The castbar's own override colors and the text colors of the castbar its selector names.
+    -- The castbar's own override colors and the text colors of the edited frame's castbar.
     Swatches({ C.PLAYER_OVERRIDE_COLOR, C.FOCUS_OVERRIDE_COLOR, C.GCD_OVERRIDE_COLOR })
-    Swatches(C.CAST_DETAIL_COLORS)
+    Swatches(C.CAST_DETAIL_COLORS, CastDetailInvoker)
 end, { rows = { "menu2.opt.colors" } })
 
 -- The Class Power Colors swatches of the resource the menu has selected, and the additional resource colors and the mark color
@@ -255,13 +256,13 @@ Specs.Late(function()
     Reset(rows.resetBackground)
     Reset(rows.resetSlots)
     Reset(rows.resetFull)
-    -- Follow shared color returns the text colors of the castbar the page's selector names to the shared one: a selector-dependent
-    -- button that only search navigates to, and no undo step of its own.
+    -- Follow shared color returns the text colors of the edited frame's castbar to the shared one: a button that only search
+    -- navigates to, and no undo step of its own.
     local follow = C.CAST_DETAIL_RESET
-    Add(follow.path, function()
+    Add(follow.path, function(env)
         local meta = C.Meta(follow.path, "ephemeral")
         meta.searchIndexed = true
-        return { kind = "button", row = { "button", meta.controlId, nil, { follow.label } },
+        return { kind = "button", invoke = CastDetailInvoker(env.unit), row = { "button", meta.controlId, nil, { follow.label } },
             spec = function()
                 return { id = meta.controlId, kind = "button", labelKey = follow.label, scope = "colors", applyDomain = follow.domain,
                     meta = meta, actionKey = meta.actionKey, setting = Schema.FromMeta(meta), settingPath = meta.settingKey,

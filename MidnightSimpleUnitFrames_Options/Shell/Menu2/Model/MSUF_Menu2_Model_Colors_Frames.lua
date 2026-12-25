@@ -233,8 +233,9 @@ end
 -- The Castbar Text Colors card edits one castbar at a time (its "Editing:" selector, M._colorsCastbarDetailUnit), so four units
 -- stay three swatches instead of twelve. Unset spell and time details inherit the shared castbar text color; the target name
 -- instead follows its shared target-name color or the class-color fallback. The follow button restores those defaults.
+-- A frame's editor names its own castbar while it reads or writes (editorCastDetailUnit).
 function Parts.CastDetailUnit()
-    local value = tostring(M._colorsCastbarDetailUnit or "player")
+    local value = tostring(M.editorCastDetailUnit or M._colorsCastbarDetailUnit or "player")
     if value == "target" or value == "focus" or value == "boss" or value == "arena" then return value end
     return "player"
 end

@@ -223,8 +223,7 @@ local function PaletteTarget(ui, part, setting, access, covers)
     if ui.mod.id == "unitframes" and scope ~= "all frames" then
         local key, control = setting.savedKey or "", setting.control or ""
         local shared = key:find("^general%.") or key:find("^general%.", 1, true)
-            or control:find("%.class%.power%.full%.resource%.color$") or control:find("%.castbar%.text%.color%.")
-            or control:find("%.portrait%.%a+%.color$")
+            or control:find("%.class%.power%.full%.resource%.color$") or control:find("%.portrait%.%a+%.color$")
         local lane = control:match("%.bar%.gradient%.(%a+)%.color$")
         if lane then
             gradient = Rows.FrameGradient(scope, lane)

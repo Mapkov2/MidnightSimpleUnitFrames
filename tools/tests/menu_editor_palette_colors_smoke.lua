@@ -99,8 +99,7 @@ local function CheckHomeColors(ui, part, where)
                 World.FireScript(dots, "OnClick", "LeftButton")
                 local label = offered[s].decl.colorLabel or s.label
                 local shared = s.savedKey:match("^general%.") or s.savedKey:find("^general%.", 1, true)
-                    or s.control:match("%.class%.power%.full%.resource%.color$") or s.control:match("%.castbar%.text%.color%.")
-                    or s.control:match("%.portrait%.%a+%.color$")
+                    or s.control:match("%.class%.power%.full%.resource%.color$") or s.control:match("%.portrait%.%a+%.color$")
         if s.control:match("%.bar%.gradient%.%a+%.color$") then shared = not M.EnsureDB()[ui.scope].hlOverride end
                 if shared and ui.mod.id == "unitframes" then label = label .. " (all frames)" end
                 local owner

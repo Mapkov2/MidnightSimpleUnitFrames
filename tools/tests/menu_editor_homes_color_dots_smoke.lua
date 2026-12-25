@@ -430,6 +430,33 @@ do
         assert(db.general[key] == .61 and Compiled("arena", "health").r == .61, "a following Arena did not pick the shared color")
         Reset()
         assert(db.general[key] == 0 and db.general.powerBarGradientColorR == 0, "a following Arena kept the picked shared colors")
+
+        -- The Arena castbar's text colors belong to Arena, whichever castbar the Colors page has selected.
+        local Specs, castRows = M.EditorSpecs, {}
+        for _, row in ipairs(assert(arena.partByKey.Castbar).settings) do
+            local name = row.control:match("%.castbar%.text%.color%.(.+)$")
+            if name then
+                castRows[name] = Specs.Resolve(assert(Specs.Row(row, "arena")),
+                    { unit = Specs.UnitOf(row, "arena"), scope = "arena", setting = row, ctx = {}, ui = arena })
+            end
+        end
+        for name, suffix in pairs({ ["spell.name"] = "SpellName", time = "Time", ["target.name"] = "TargetName" }) do
+            local decl = assert(castRows[name], "missing Arena castbar color " .. name)
+            local own, player = "arenaCast" .. suffix .. "ColorR", "castbarPlayer" .. suffix .. "ColorR"
+            assert(not decl.enabled or Specs.Run(decl, decl.enabled), "Arena's " .. name .. " color is greyed out")
+            local captured = Specs.CaptureColor(decl)
+            Specs.RunWrite(decl, decl.spec({}).set, .71, .72, .73)
+            assert(db.general[own] == .71 and db.general[player] == nil, "Arena's " .. name .. " color was saved for another castbar")
+            assert(Specs.Run(decl, decl.spec({}).get) == .71, "Arena's " .. name .. " swatch shows another castbar")
+            Specs.RestoreColor(decl, captured)
+            assert(db.general[own] == nil, "Cancel kept Arena's " .. name .. " color")
+            Specs.RunWrite(decl, decl.spec({}).set, .71, .72, .73)
+        end
+        db.general.castbarPlayerSpellNameColorR, db.general.castbarPlayerSpellNameColorG, db.general.castbarPlayerSpellNameColorB = .1, .2, .3
+        Specs.RunWrite(castRows.reset, castRows.reset.action)
+        assert(db.general.arenaCastSpellNameColorR == nil and db.general.arenaCastTimeColorR == nil
+            and db.general.arenaCastTargetNameColorR == nil, "Follow shared color kept Arena's own castbar text colors")
+        assert(db.general.castbarPlayerSpellNameColorR == .1, "Arena's Follow shared color cleared the Player castbar's color")
     end
 end
 assert(totals.dots > 0 and totals.reached > 0, client .. ": the walk met no color dots")
