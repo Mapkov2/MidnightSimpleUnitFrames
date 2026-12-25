@@ -18,9 +18,9 @@ local Handle = {}
 Handle.__index = Handle
 
 -- Client script bindings (opt-in, options.clientScriptBindings): HookScript
--- adds a separate post-call binding that a later SetScript keeps, and
--- GetScript returns only the base handler. The shared stubs fold hooks into
--- the base handler instead, so a SetScript after a HookScript drops the hook.
+-- without a handler becomes the handler, a later hook runs after it, and
+-- SetScript drops the hooks of its script. GetScript returns only the base
+-- handler here; the shared stubs and the client fold the hooks into it.
 local function FireScript(frame, name, ...)
     local base = frame.scripts and frame.scripts[name]
     local result
@@ -73,12 +73,16 @@ local function FireVisibilityScripts(frame)
 end
 MenuWorld.FireVisibilityScripts = FireVisibilityScripts
 local function InstallClientScriptBindings(Methods, nativeButtons)
-    Methods.SetScript = function(self, name, handler) self.scripts[name] = handler end
+    Methods.SetScript = function(self, name, handler)
+        self.scripts[name] = handler
+        if self._clientHooks then self._clientHooks[name] = nil end
+    end
     Methods.GetScript = function(self, name) return self.scripts[name] end
     Methods.HasScript = function(self, name)
         return self.scripts[name] ~= nil or (self._clientHooks and self._clientHooks[name] ~= nil)
     end
     Methods.HookScript = function(self, name, handler)
+        if self.scripts[name] == nil then self.scripts[name] = handler return true end
         self._clientHooks = self._clientHooks or {}
         local hooks = self._clientHooks[name]
         if not hooks then

@@ -20,6 +20,25 @@ local M = mw.M
 assert(M.Open("home"))
 mw:RunTimers()
 
+-- A page button may record its own change. The automatic checkpoint must keep its result and add no duplicate.
+do
+    local button = M.Theme.Button(M.scrollChild, "Gradient", 80, 20)
+    local general = mw.env.MSUF_DB.general
+    M.CheckpointHistory("Setup", "test:setup")
+    local before = M.GetHistoryState().undoCount
+    button:SetScript("OnClick", function()
+        M.RunWithHistory("Own step", "test:own", function() general.darkMode = not general.darkMode end)
+        return false, "handled"
+    end)
+    local result, reason = button:Click()
+    assert(result == false and reason == "handled", "the checkpoint lost the click result")
+    assert(M.GetHistoryState().undoCount == before + 1, "a button with its own history must record exactly one step")
+    button:SetScript("OnClick", function() end)
+    button:Click()
+    assert(M.GetHistoryState().undoCount == before + 1 and M.Undo(), "an unchanged click added an undo step")
+    mw:RunTimers()
+end
+
 local function Db() return mw.env.MSUF_DB end
 local function Saved(key)
     local owner, field = key:match("^([^.]+)%.(.+)$")
@@ -291,6 +310,20 @@ local function CheckUndo(ui, pad, label, history)
     -- The directions above were written behind the history's back; this step makes them the state undo returns to.
     M.CheckpointHistory("Gradient pad smoke setup", "smoke:gradient-pad")
     Refresh(ui)
+    local opacity
+    if label == "player/Health/health" then
+        local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+        local slider = Rows.Show(mw, "player", "player.hpBarAlpha")
+        local before = M.GetHistoryState().undoCount
+        opacity = slider:GetValue() == 0.6 and 0.8 or 0.6
+        World.FireScript(slider, "OnMouseDown", "LeftButton")
+        slider:SetValue(opacity)
+        World.FireScript(slider, "OnValueChanged", opacity, true)
+        World.FireScript(slider, "OnMouseUp", "LeftButton")
+        mw:RunTimers()
+        assert(Db().player.hpBarAlpha == opacity and M.GetHistoryState().undoCount == before + 1, "missing slider step")
+        PadFrame(ui, pad)
+    end
     local undos = M.GetHistoryState().undoCount
     Press(ui, pad, "left")
     local after = State(pad)
@@ -300,6 +333,7 @@ local function CheckUndo(ui, pad, label, history)
     assert(M.historyUndo[#M.historyUndo].label == "<", label .. ": the undo step is not named by the glyph")
     assert(M.Undo(), label .. ": nothing to undo")
     mw:RunTimers()
+    if opacity then assert(Db().player.hpBarAlpha == opacity, "undoing the arrow reverted the earlier slider") end
     SameState(State(pad), { up = true }, label .. ": undo did not restore the directions")
     SameState(Lit(Now(ui, pad)), { up = true }, label .. ": the pad did not follow the undo")
     assert(M.Redo(), label .. ": nothing to redo")

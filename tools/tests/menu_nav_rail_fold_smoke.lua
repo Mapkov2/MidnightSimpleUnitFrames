@@ -40,9 +40,7 @@ local function IconCentered(btn)
     local point = btn._msuf2NavIcon and btn._msuf2NavIcon:GetPoint(1)
     return point == "CENTER"
 end
-local function RunHooks(frame, name)
-    for _, hook in ipairs(frame._clientHooks and frame._clientHooks[name] or {}) do hook(frame) end
-end
+local RunHooks = World.FireScript
 local selection = assert(nav._msuf2NavList._msuf2SelectionMotions, "the rail has no selection")[1]
 local surface = selection.driver.art
 local function PillFits()

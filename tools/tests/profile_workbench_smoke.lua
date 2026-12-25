@@ -533,7 +533,13 @@ for _, widget in ipairs(page.searchWidgets) do
 end
 assert(draft, "the pooled draft input is missing")
 draft:SetText("Pooled draft")
-local draftHooks = #draft._clientHooks.OnTextChanged
+-- The first hook of a script without a handler becomes the handler.
+local function DraftHandlers()
+    local hooks = draft._clientHooks and draft._clientHooks.OnTextChanged
+    return draft:GetScript("OnTextChanged"), hooks and #hooks or 0
+end
+local draftHandler, draftHooks = DraftHandlers()
+assert(draftHandler, "the draft input follows no typing")
 local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 MW.FireScript(draft, "OnTextChanged", true)
 local setText, draftWrites = draft.SetText, 0
@@ -544,7 +550,8 @@ end
 Control("version.save"):Click()
 mw:RunTimers()
 assert(draftWrites == 0 and draft:GetText() == "Pooled draft", "an unchanged draft was rewritten and lost its cursor state")
-assert(#draft._clientHooks.OnTextChanged == draftHooks, "pooled input accumulated text-change handlers")
+local handlerNow, hooksNow = DraftHandlers()
+assert(handlerNow == draftHandler and hooksNow == draftHooks, "pooled input accumulated text-change handlers")
 draft.SetText = setText
 -- Deleting a restore point asks first; only the answer deletes it.
 local function HasPoint(id)

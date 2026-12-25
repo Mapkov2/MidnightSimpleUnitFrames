@@ -765,6 +765,18 @@ function T.CommitFocusedInput()
         focus:ClearFocus()
     end
 end
+-- The click checkpoint snapshots the whole profile, so it is opt-in
+-- (_msuf2HistoryCheckpoint, set from T.Button's opts.history).
+local function ButtonHistoryCheckpoint(self, ...)
+    if self._msuf2SkipHistoryCheckpoint then return ... end
+    local checkpoint = M.CheckpointHistory
+    local label = self._msuf2HistoryLabel
+        or (self.GetText and self:GetText())
+        or "MSUF2 button"
+    if label == "" then label = "MSUF2 button" end
+    checkpoint(label, self._msuf2HistorySource or ("button:" .. tostring(self)))
+    return ...
+end
 local function ButtonClickProxy(self, ...)
     if not self._msuf2AllowCombatClick then
         local blocked = M.BlockCombatAction() and true or false
@@ -775,7 +787,10 @@ local function ButtonClickProxy(self, ...)
     if handler then
         -- Nav items play their own sound after accepting the destination.
         if not self._msuf2NavItem then M.Widgets.PlayMenuClickSound() end
-        return handler(self, ...)
+        if not self._msuf2HistoryCheckpoint then return handler(self, ...) end
+        -- Settle a scoped edit before the handler writes, or its undo step absorbs the click.
+        if not self._msuf2SkipHistoryCheckpoint then M.SyncExternalHistoryState(false, "button", true) end
+        return ButtonHistoryCheckpoint(self, handler(self, ...))
     end
 end
 local function ButtonSetScript(self, scriptType, handler)
@@ -808,17 +823,6 @@ local BUTTON_STYLE_HOOKS = {
         ButtonRefreshVisual(self)
     end,
 }
--- The click checkpoint snapshots the whole profile, so it is opt-in
--- (_msuf2HistoryCheckpoint, set from T.Button's opts.history).
-local function ButtonHistoryCheckpoint(self)
-    if self._msuf2HistoryCheckpoint ~= true or self._msuf2SkipHistoryCheckpoint then return end
-    local checkpoint = M.CheckpointHistory
-    local label = self._msuf2HistoryLabel
-        or (self.GetText and self:GetText())
-        or "MSUF2 button"
-    if label == "" then label = "MSUF2 button" end
-    checkpoint(label, self._msuf2HistorySource or ("button:" .. tostring(self)))
-end
 -- A button without an explicit opts.history opts in only as page content:
 -- a page handler may write settings without recording history itself. Core
 -- widgets that record history (sliders, segments, dropdowns, scope bars) or
@@ -881,7 +885,6 @@ function T.Button(parent, text, width, height, opts)
     btn.SetText, btn.GetText = ButtonSetText, ButtonGetText
     btn.SetActive, btn.RefreshVisual, btn.SetEnabled = ButtonSetActive, ButtonRefreshVisual, ButtonSetEnabled
     for script, handler in pairs(BUTTON_STYLE_HOOKS) do btn:SetScript(script, handler) end
-    if btn._msuf2HistoryCheckpoint then btn:HookScript("OnClick", ButtonHistoryCheckpoint) end
     local initialActive = opts and opts.active == true or false
     btn._msuf2Active = initialActive
     if not (opts and opts.deferVisual) then
