@@ -1415,6 +1415,10 @@ function GroupRangeFade.Update(frame, event, unit, inRange)
       RefreshSettledRange(frame)
     end
     changed = true
+  elseif event == "MSUF_GF_ONSHOW" and (frame._msufGFHideOfflineEnabled or frame._msufGFOfflineFadeEnabled) then
+    -- A hidden frame gets no UNIT_CONNECTION: read the offline state again.
+    frame._msufGFOfflineGone = nil
+    changed = true
   elseif RANGE_SETTLE_EVENT[event] then
     if event ~= "PLAYER_REGEN_ENABLED" or rangeSettleAfterCombat == true then
       QueueRangeSettle(event == "PLAYER_ENTERING_WORLD" and 0.2 or 0)

@@ -707,6 +707,31 @@ local function OfflineWait()
     h:RunTimers()
     Hidden("Mage", true, "party event of another member with unreadable identities")
 
+    -- Alt-Z or a cinematic hides every frame, and a hidden frame gets no UNIT_CONNECTION.
+    HideAfter(0)
+    local function WhileHidden(name, connected)
+        for _, child in ipairs(children) do child:GetScript("OnHide")(child) end
+        members[FrameOf(name):GetAttribute("unit")][3] = connected
+        for _, child in ipairs(children) do child:GetScript("OnShow")(child) end
+    end
+    secret = false
+    Connect("Mage", true)
+    Connect("Mage", false)
+    Hidden("Mage", true, "offline before the interface was hidden")
+    WhileHidden("Mage", true)
+    assert(FrameOf("Mage"):GetAlpha() ~= 0, "member who came back while the interface was hidden stayed hidden")
+    WhileHidden("Mage", false)
+    Hidden("Mage", true, "member who dropped while the interface was hidden")
+
+    -- Without an offline option a show has nothing to read again.
+    local offlineFade = conf.offlineFadeEnabled
+    conf.offlineFadeEnabled = false
+    HideAfter(nil)
+    local mageFrame = FrameOf("Mage")
+    assert(h.UF.elements.GroupRangeFade.Update(mageFrame, "MSUF_GF_ONSHOW", mageFrame.MSUFUnitKey) ~= true,
+        "a show without an offline option painted the opacity again")
+    conf.offlineFadeEnabled = offlineFade
+
     HideAfter(nil)
     conf.offlineAlpha = offlineAlpha
     scheduler.ScheduleAfter, scheduler.CancelScheduled, h.widgets.GetTime = scheduleAfter, cancelScheduled, worldTime
