@@ -332,15 +332,16 @@ local MSUF_DEFAULT_BOSS_OFFSET_Y = MSUF.DefaultsSchema.Values.UnitFrames.boss.of
 local MSUF_DEFAULT_ARENA_OFFSET_X = MSUF.DefaultsSchema.Values.UnitFrames.arena.offsetX
 local MSUF_DEFAULT_ARENA_OFFSET_Y = MSUF.DefaultsSchema.Values.UnitFrames.arena.offsetY
 
---- A fresh profile's place for this frame, scaled to this screen, with the reference height its offsets belong to.
-local function MSUF_GetDefaultUnitOffsets(unit)
-    local Get = MSUF.Defaults.Get
-    local place = { offsetX = Get(unit, "offsetX") or 0, offsetY = Get(unit, "offsetY") or 0,
-        screenPositionMode = Get(unit, "screenPositionMode"), screenPositionHeight = Get(unit, "screenPositionHeight") }
-    MSUF.UF.Config.AdaptScreenPosition(place, "UIParent")
-    return place.offsetX, place.offsetY, place.screenPositionMode, place.screenPositionHeight
+local PLACE_KEYS = { "offsetX", "offsetY", "anchorFrameName", "anchorToUnitframe", "point", "relativePoint",
+    "screenPositionMode", "screenPositionHeight" }
+--- Gives `conf` a fresh profile's place for this frame: the offsets, the frame and the corners they count from, and where that is
+--- the screen, scaled to this one with the reference height they belong to.
+local function MSUF_ResetFramePlace(scope, conf)
+    for _, key in ipairs(PLACE_KEYS) do conf[key] = MSUF.Defaults.Get(scope, key) end
+    MSUF.UF.Config.AdaptScreenPosition(conf, conf.anchorFrameName, conf.anchorToUnitframe)
+    return conf
 end
-ExportPublic("MSUF_GetDefaultUnitOffsets", MSUF_GetDefaultUnitOffsets)
+ExportPublic("MSUF_ResetFramePlace", MSUF_ResetFramePlace)
 
 --- Legal unit-frame size range. Single source of truth for every conf.width/
 --- conf.height writer (Edit Mode popup) and renderer (options unit preview

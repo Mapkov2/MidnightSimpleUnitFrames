@@ -323,6 +323,17 @@ function Util.ApplySettingsForKeySafe(key)
     return false
 end
 
+--- A frame cannot go back beside its factory anchor, its own or the global one, while that one hangs on it.
+function Util.CanResetUnitPosition(key)
+    local UF, Get = MSUF.UF, MSUF.Defaults.Get
+    local name, unit = UF.Config.ResolveAnchorSettings({
+        anchorFrameName = Get(key, "anchorFrameName"), anchorToUnitframe = Get(key, "anchorToUnitframe"),
+    }, MSUF_DB.general)
+    local anchor
+    if name then anchor = UF.Factory.ResolveNamedAnchor(name) else anchor = UF.frames[unit] end
+    return not anchor or UF.Factory.IsAnchorCandidateAllowed(anchor, key)
+end
+
 Util.Tr = MSUF.Translate
 
 function Util.SharedUI()

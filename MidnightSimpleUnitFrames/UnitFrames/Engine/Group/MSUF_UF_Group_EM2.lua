@@ -1522,7 +1522,8 @@ local function GF_EM2_ResetPosition(kind)
   if kind == "priority" then
     conf[xKey], conf[yKey] = gf.PRIORITY_DEFAULTS[xKey], gf.PRIORITY_DEFAULTS[yKey]
   elseif xKey == "offsetX" then
-    local x, y, screenMode, screenHeight = Dep("MSUF_GetDefaultUnitOffsets")(key)
+    local place = Dep("MSUF_ResetFramePlace")(key, {})
+    local x, y = place.offsetX, place.offsetY
     if MSUF.Defaults.Get(key, "positionMode") ~= STABLE_GRID_POSITION_MODE then
       -- Mythic Raid: its factory offsets are these defaults, shifted by the old grid mode.
       x, y = gf.GetDefault(kind, "offsetX"), gf.GetDefault(kind, "offsetY")
@@ -1533,7 +1534,7 @@ local function GF_EM2_ResetPosition(kind)
       -- The raid sizes with their own place count from both as well: those stay, and this place is given in their terms.
       conf.offsetX, conf.offsetY = OffsetsFromOwnAnchor(kind, conf, x, y)
     else
-      conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight = x, y, screenMode, screenHeight
+      conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight = x, y, place.screenPositionMode, place.screenPositionHeight
       conf.anchorFrame, conf.relativeTo, conf.anchorTo = nil, nil, nil
       conf.anchorToFrame = gf.GetProfileDefault(kind, "anchorToFrame")
       conf.point, conf.anchorPoint = gf.GetProfileDefault(kind, "point"), gf.GetProfileDefault(kind, "anchorPoint")

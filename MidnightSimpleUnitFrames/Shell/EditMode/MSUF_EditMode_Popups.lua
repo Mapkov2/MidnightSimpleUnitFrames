@@ -784,10 +784,13 @@ local function ResetPosition()
     local key = CK(pf.unit)
     local conf = key and Conf(key)
     if not conf then return end
+    if not U.CanResetUnitPosition(key) then
+        SetHUDStatus("Reset unavailable", "warn")
+        return
+    end
     UndoBeforeChange("unit", key)
     pf._placedX = nil
-    conf.offsetX, conf.offsetY, conf.screenPositionMode, conf.screenPositionHeight =
-        MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
+    MSUF.Require("MSUF_ResetFramePlace", CALLER)(key, conf)
     if not ApplySettingsForKeySafe(key) then ApplyAllSettingsSafe() end
     if pf.parent and pf.parent.ForceUpdate then pf.parent:ForceUpdate("EM2_UNIT_POPUP_RESETPOS") end
     SyncMovers()

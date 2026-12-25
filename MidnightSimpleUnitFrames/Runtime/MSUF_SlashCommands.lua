@@ -69,7 +69,7 @@ end
 --- profile a new install, a new profile and "reset profile" start from). A
 --- hand-kept copy of these values had drifted far from it.
 local MSUF_RESET_UNITS = { "player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss", "arena" }
-local MSUF_RESET_FRAME_KEYS = { "width", "height", "offsetX", "offsetY", "showName", "showHP", "showPower" }
+local MSUF_RESET_FRAME_KEYS = { "width", "height", "showName", "showHP", "showPower" }
 local MSUF_RESET_GROUP_KEYS = { "spacing", "bossLayoutMode" }
 local MSUF_RESET_GROUP_UNITS = { boss = true, arena = true }
 --- Pet target is off by default and the reset always turns it off; every other
@@ -79,26 +79,6 @@ local function MSUF_ResetCopyKeys(target, source, keys)
     for i = 1, #keys do
         local value = source[keys[i]]
         if value ~= nil then target[keys[i]] = value end
-    end
-end
-local MSUF_RESET_ANCHOR_UNITS = { "player", "target", "focus", "focustarget", "pet", "pettarget", "targettarget", "boss", "arena" }
-local function MSUF_ResetPositionAnchorsToScreen()
-    local db = MSUF_DB
-    if type(db) ~= "table" then return end
-
-    db.general = db.general or {}
-    local g = db.general
-    g.anchorToCooldown = false
-    MSUF.Castbars.Config.Invalidate()
-    g.anchorName = "UIParent"
-
-    for i = 1, #MSUF_RESET_ANCHOR_UNITS do
-        local unit = MSUF_RESET_ANCHOR_UNITS[i]
-        local conf = db[unit]
-        if type(conf) == "table" then
-            conf.anchorFrameName = nil
-            conf.anchorToUnitframe = "GLOBAL"
-        end
     end
 end
 --- Full reset intentionally clears SavedVariables references and asks for a
@@ -671,9 +651,7 @@ function Commands.ResetPositions()
             if not (client and client.SupportsUnit) or client.SupportsUnit(unit) then
                 db[unit] = db[unit] or {}
                 local t = db[unit]
-                -- The factory's offsets belong to its own screen height: scale them and take over the reference.
-                MSUF.UF.Config.AdaptScreenPosition(defaults, "UIParent")
-                t.screenPositionMode, t.screenPositionHeight = defaults.screenPositionMode, defaults.screenPositionHeight
+                MSUF.Require("MSUF_ResetFramePlace", "Runtime/MSUF_SlashCommands.lua")(unit, t)
                 MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_FRAME_KEYS)
                 if MSUF_RESET_GROUP_UNITS[unit] then MSUF_ResetCopyKeys(t, defaults, MSUF_RESET_GROUP_KEYS) end
                 if MSUF_RESET_FORCES_ENABLED[unit] or t.enabled == nil then
@@ -681,7 +659,9 @@ function Commands.ResetPositions()
                 end
             end
         end
-        MSUF_ResetPositionAnchorsToScreen()
+        db.general = db.general or {}
+        db.general.anchorToCooldown, db.general.anchorName = false, "UIParent"
+        MSUF.Castbars.Config.Invalidate()
     end
     MSUF_Chat_RunApplyAllSettings()
     -- UnitFrames/Engine/MSUF_UF_Factory.lua loads after this file.

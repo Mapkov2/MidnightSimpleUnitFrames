@@ -1148,6 +1148,7 @@ local function ResolveAnchorSettings(conf, general)
 
   return nil, anchorToUnitframe, false
 end
+Config.ResolveAnchorSettings = ResolveAnchorSettings
 
 local function CompileUnitPortrait(out, conf, general)
   out.portrait = out.portrait or {}

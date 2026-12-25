@@ -80,9 +80,14 @@ for _, height in ipairs({ 1080, 768 }) do
         core.UF.Config.Refresh()
         for _, unit in ipairs({ "player", "target", "focus", "pet", "targettarget" }) do
             local want, got = factory[unit], env.MSUF_DB[unit]
-            local factor = want.screenPositionMode == "relativeHeight" and height / want.screenPositionHeight or 1
+            -- A place beside another frame does not follow the screen height.
+            local beside = want.anchorToUnitframe == "player" or want.anchorToUnitframe == "target"
+            local factor = not beside and want.screenPositionMode == "relativeHeight" and height / want.screenPositionHeight or 1
             assert(math.abs(got.offsetX - want.offsetX * factor) < 0.01 and math.abs(got.offsetY - want.offsetY * factor) < 0.01,
                 ("reset %d put %s at %s/%s on a screen of height %d"):format(round, unit, got.offsetX, got.offsetY, height))
+            for _, key in ipairs({ "anchorFrameName", "anchorToUnitframe", "point", "relativePoint" }) do
+                assert(got[key] == want[key], ("reset %d left %s's %s at %s, not %s"):format(round, unit, key, tostring(got[key]), tostring(want[key])))
+            end
         end
     end
 end

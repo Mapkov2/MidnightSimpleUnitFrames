@@ -47,13 +47,31 @@ ui.width, ui.height, ui.left, ui.bottom = 1366, 768, 0, 0
 -- WoW Forever ships places for a 1440 pixel high screen and moves them on first use. The party place belongs to this screen here,
 -- so an Undo below cannot bring the larger numbers of the same place back.
 if db.gf_party.screenPositionHeight then db.gf_party.screenPositionHeight = ui.height end
--- Where a fresh profile has the unit frames on this screen, before anything moves them.
+-- Where a fresh profile has the unit frames on this screen, before anything moves them: the offsets with what they count from.
 core.UF.Config.Refresh()
 local FRESH_PLACE = {}
+local function PlaceBase(conf)
+    return ("%s of %s %s|%s"):format(tostring(conf.point), tostring(conf.relativePoint), tostring(conf.anchorFrameName),
+        tostring(conf.anchorToUnitframe))
+end
 for _, key in ipairs({ "player", "target", "focus", "pet", "targettarget", "focustarget", "pettarget", "boss", "arena" }) do
     if core.Client.SupportsUnit(key) then
-        FRESH_PLACE[#FRESH_PLACE + 1] = { key = key, x = db[key].offsetX, y = db[key].offsetY, height = db[key].screenPositionHeight }
+        local conf = db[key]
+        FRESH_PLACE[#FRESH_PLACE + 1] = { key = key, x = conf.offsetX, y = conf.offsetY, height = conf.screenPositionHeight, base = PlaceBase(conf) }
     end
+end
+-- Another place: moved, counted from other corners of another frame, with the height of an older screen.
+local function Displace(fresh)
+    local conf = db[fresh.key]
+    conf.offsetX, conf.offsetY, conf.anchorFrameName, conf.anchorToUnitframe = 37, 41, nil, "GLOBAL"
+    conf.point, conf.relativePoint, conf.screenPositionHeight = "BOTTOM", "TOP", fresh.height and 1000
+end
+local function CheckFresh(fresh, way)
+    local conf = db[fresh.key]
+    core.UF.Config.Refresh()
+    Check(math.abs(conf.offsetX - fresh.x) < 0.01 and math.abs(conf.offsetY - fresh.y) < 0.01 and PlaceBase(conf) == fresh.base
+        and conf.screenPositionHeight == fresh.height, ("%s: the %s reset stored %s, %s from %s, a fresh profile has %s, %s from %s"):format(
+        fresh.key, way, tostring(conf.offsetX), tostring(conf.offsetY), PlaceBase(conf), tostring(fresh.x), tostring(fresh.y), fresh.base))
 end
 -- The same for the groups. Mythic Raid is shipped in the older grid mode; showing it turns its offsets into the ones used here.
 local FRESH_GROUP, shippedProfile = {}, core.MSUF_CreateFactoryDefaultProfile()
@@ -319,6 +337,7 @@ do
 
     -- Aura previews of other elements would lie over the uncovered frame.
     local auras, shade = core.MSUF_Auras3.EditMode, nil
+    db.auras3.perUnit.player.layoutShared.showBuffs = true -- the shipped Forever profile leaves them out
     for _, unit in ipairs({ "player", "target" }) do auras.RefreshUnit(unit) end
     local groups = auras.groups
     local buffs, debuffs, targetBuffs = groups.player.buff, groups.player.debuff, groups.target.buff
@@ -697,56 +716,88 @@ if raidPopup and raidPopup:IsShown() then
 end
 EM2.Popups.CloseAll()
 
--- A unit frame goes back to the place a fresh profile has on this screen, from its footer and from the toolbar.
+-- A unit frame goes back to the place a fresh profile has on this screen: from its footer, from the toolbar, from the clear-position
+-- callback of the EllesmereUI shell and with /msuf reset.
 for _, fresh in ipairs(FRESH_PLACE) do
-    local key, conf = fresh.key, db[fresh.key]
     for _, way in ipairs({ "footer", "toolbar" }) do
-        SelectFrame(key)
-        if way == "footer" then assert(EM2.Popups.Open(key)) end
-        conf.offsetX, conf.offsetY = 37, 41
-        -- A frame that hung on another frame meanwhile still carries the height of an older screen.
-        if fresh.height then conf.screenPositionHeight = 1000 end
+        SelectFrame(fresh.key)
+        if way == "footer" then assert(EM2.Popups.Open(fresh.key)) end
+        Displace(fresh)
         Click(way == "footer" and unitPopup._resetPosBtn or resetBtn)
         EM2.Popups.CloseAll()
-        core.UF.Config.Refresh()
-        Check(math.abs(conf.offsetX - fresh.x) < 0.01 and math.abs(conf.offsetY - fresh.y) < 0.01
-            and conf.screenPositionHeight == fresh.height, ("%s: the %s reset stored %s, %s, a fresh profile has %s, %s"):format(key, way,
-            tostring(conf.offsetX), tostring(conf.offsetY), tostring(fresh.x), tostring(fresh.y)))
+        CheckFresh(fresh, way)
     end
 end
--- A frame with no saved position uses a numeric fallback, and the actual Ellesmere clear-position callback restores the adapted factory place and its reference metadata.
-do
-    local x, y = core.PublicGlobals.MSUF_GetDefaultUnitOffsets("boss1")
-    Check(x == 0 and y == 0, "MSUF_GetDefaultUnitOffsets has no number for boss1: " .. tostring(x) .. ", " .. tostring(y))
-
-    local fresh
-    for _, item in ipairs(FRESH_PLACE) do if item.key == "player" then fresh = item break end end
-    local controller = EM2.ExternalProviders and EM2.ExternalProviders.Get and EM2.ExternalProviders.Get("ellesmere")
-    if fresh and fresh.height and controller then
-        local conf = db.player
-        local oldX, oldY = conf.offsetX, conf.offsetY
-        local oldMode, oldReference = conf.screenPositionMode, conf.screenPositionHeight
-        local oldHistoryIdentity, oldBridgeUndo, oldApplyKey, oldSyncProxy =
-            controller.HistoryIdentity, controller.BridgeUndoCall, controller.ApplyKey, controller.SyncProxy
-                conf.offsetX, conf.offsetY = 37, 41
-        conf.screenPositionMode, conf.screenPositionHeight = "relativeHeight", 999
-        controller.HistoryIdentity = function() return "unit", "player" end
-        controller.BridgeUndoCall = function() end
-        controller.ApplyKey, controller.SyncProxy = function() end, function() end
-        local expectedX, expectedY, expectedMode, expectedHeight = core.PublicGlobals.MSUF_GetDefaultUnitOffsets("player")
-        controller:ClearPosition("r25-player", { getConf = function() return conf end }, "player")
-        Check(math.abs(conf.offsetX - expectedX) < 0.01 and math.abs(conf.offsetY - expectedY) < 0.01
-            and conf.screenPositionMode == expectedMode and conf.screenPositionHeight == expectedHeight,
-            ("Ellesmere reset did not adapt and stamp its fresh place: %s, %s, %s, %s"):format(
-                tostring(conf.offsetX), tostring(conf.offsetY), tostring(conf.screenPositionMode), tostring(conf.screenPositionHeight)))
-        controller.HistoryIdentity, controller.BridgeUndoCall = oldHistoryIdentity, oldBridgeUndo
-        controller.ApplyKey, controller.SyncProxy = oldApplyKey, oldSyncProxy
-        conf.offsetX, conf.offsetY = oldX, oldY
-        conf.screenPositionMode, conf.screenPositionHeight = oldMode, oldReference
-    elseif flavor == "Forever" then
-        Check(false, "Ellesmere provider unavailable for fresh-place reset regression")
+local controller = EM2.ExternalProviders.Get("ellesmere")
+Check((controller ~= nil) == (flavor == "Mainline" or flavor == "Forever"), "the EllesmereUI shell is on the wrong client")
+if controller then
+    local undo, apply, sync = controller.BridgeUndoCall, controller.ApplyKey, controller.SyncProxy
+    controller.BridgeUndoCall, controller.ApplyKey, controller.SyncProxy = function() end, function() end, function() end
+    for _, fresh in ipairs(FRESH_PLACE) do
+        Displace(fresh)
+        controller:ClearPosition("test-" .. fresh.key, { getConf = function() return db[fresh.key] end }, fresh.key)
+        CheckFresh(fresh, "EllesmereUI")
+    end
+    controller.BridgeUndoCall, controller.ApplyKey, controller.SyncProxy = undo, apply, sync
+end
+for _, fresh in ipairs(FRESH_PLACE) do Displace(fresh) end
+core.SlashCommands.ResetPositions()
+for _, fresh in ipairs(FRESH_PLACE) do CheckFresh(fresh, "/msuf") end
+-- The frame beside which a fresh profile has this one hangs on it now: the reset of this one alone would tie the two to each other.
+-- It is refused and leaves no undo step; /msuf reset moves both.
+for _, fresh in ipairs(FRESH_PLACE) do
+    local key, parent = fresh.key, core.Defaults.Get(fresh.key, "anchorToUnitframe")
+    if core.UF.frames[parent] then
+        local unit = core.UF.frames[key] and key or key .. "1"
+        Displace(fresh)
+        db[parent].anchorFrameName, db[parent].anchorToUnitframe = nil, unit
+        for _, moved in ipairs({ key, parent }) do assert(EM2.Util.ApplySettingsForKeySafe(moved)) end
+        local ways = { footer = function() Click(unitPopup._resetPosBtn) end, toolbar = function() Click(resetBtn) end }
+        if controller then
+            ways.EllesmereUI = function()
+                controller:ClearPosition("test-" .. key, { popupType = "unit", getConf = function() return db[key] end }, key)
+            end
+        end
+        for way, run in pairs(ways) do
+            SelectFrame(key)
+            if way == "footer" then assert(EM2.Popups.Open(key)) end
+            local steps, x = core.History.GetHistoryState().undoCount, db[key].offsetX
+            run()
+            EM2.Popups.CloseAll()
+            Check(db[key].offsetX == x and db[key].anchorToUnitframe == "GLOBAL" and db[parent].anchorToUnitframe == unit
+                and core.History.GetHistoryState().undoCount == steps, ("%s: the %s reset ties it and %s to each other"):format(key, way, parent))
+        end
+        core.SlashCommands.ResetPositions()
+        CheckFresh(fresh, "/msuf")
+        Check(select(2, core.UF.frames[unit]:GetPoint(1)) == core.UF.frames[parent], key .. ": /msuf reset left it on another frame than " .. parent)
     end
 end
+-- Focus Target goes back beside the global anchor. One that hangs on the frame refuses its reset the same way.
+local globalAnchor, globalCount = env.CreateFrame("Frame", "Grammar_GlobalAnchor", ui), 0
+env.Grammar_GlobalAnchor = globalAnchor
+for _, fresh in ipairs(FRESH_PLACE) do
+    local key = fresh.key
+    if core.Defaults.Get(key, "anchorToUnitframe") == "GLOBAL" and not core.Defaults.Get(key, "anchorFrameName") then
+        globalCount = globalCount + 1
+        Displace(fresh)
+        db[key].anchorFrameName, db.general.anchorName = "UIParent", "Grammar_GlobalAnchor"
+        assert(EM2.Util.ApplySettingsForKeySafe(key))
+        SelectFrame(key)
+        globalAnchor:ClearAllPoints()
+        globalAnchor:SetPoint("CENTER", core.UF.frames[key], "CENTER", 0, 0)
+        local steps, x = core.History.GetHistoryState().undoCount, db[key].offsetX
+        Click(resetBtn)
+        Check(db[key].offsetX == x and db[key].anchorFrameName == "UIParent" and core.History.GetHistoryState().undoCount == steps,
+            key .. ": the reset ties it and the global anchor to each other")
+        globalAnchor:ClearAllPoints()
+        globalAnchor:SetPoint("CENTER", ui, "CENTER", 0, 0)
+        Click(resetBtn)
+        Check(db[key].offsetX ~= x and db[key].anchorFrameName == nil,
+            key .. ": the reset beside a global anchor of its own does nothing")
+    end
+end
+assert(globalCount > 0, "no frame uses the global anchor in a fresh profile")
+core.SlashCommands.ResetPositions()
 
 -- An aura row goes back to its place in a fresh profile, Boss 5 and Arena 3 with the popup of the first. A row on the corner older
 -- profiles have it on keeps the default that belongs to that corner.
@@ -767,7 +818,7 @@ local function CheckRowReset(rows, corner, when)
     for _, fresh in ipairs(rows) do
         local row, x, y, anchor = AuraRow(fresh.unit, fresh.kind)
         local wantX, wantY = fresh.x, fresh.y
-        if corner then wantX, wantY = OLD_CORNER[fresh.kind][2], OLD_CORNER[fresh.kind][3] end
+        if corner and corner ~= fresh.corner then wantX, wantY = OLD_CORNER[fresh.kind][2], OLD_CORNER[fresh.kind][3] end
         Check(row[x] == wantX and row[y] == wantY and row[anchor] == (corner or fresh.corner), ("%s %s on %s: Reset position stored %s, %s "
             .. "at %s, %s has %s, %s"):format(fresh.unit, fresh.kind, corner or fresh.corner, row[x], row[y], row[anchor], when, wantX, wantY))
     end

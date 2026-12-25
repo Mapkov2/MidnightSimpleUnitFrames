@@ -330,6 +330,7 @@ function Controller:ClearPosition(externalKey, cfg, key)
     local defaults = type(create) == "function" and create() or nil
     local conf = cfg and cfg.getConf and cfg.getConf() or nil
     if type(defaults) ~= "table" or type(conf) ~= "table" then return end
+    if self:IsUnitConfig(cfg) and not EM2.Util.CanResetUnitPosition(key) then return end
     self:BridgeUndoCall(MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER), category, historyKey)
     if cfg.subframeOffsetXKey then
         local source = cfg.resourceKind == "classpower" and defaults.bars or defaults[cfg.resourceUnit]
@@ -348,9 +349,7 @@ function Controller:ClearPosition(externalKey, cfg, key)
         local defaultGeneral = defaults.general or {}
         conf[fields.x], conf[fields.y] = defaultGeneral[fields.x], defaultGeneral[fields.y]
     else
-        local defaultX, defaultY, mode, screenHeight = MSUF.Require("MSUF_GetDefaultUnitOffsets", CALLER)(key)
-        conf.offsetX, conf.offsetY = defaultX, defaultY
-        conf.screenPositionMode, conf.screenPositionHeight = mode, screenHeight
+        MSUF.Require("MSUF_ResetFramePlace", CALLER)(key, conf)
     end
     self.sessionDirty = true
     self:ApplyKey(key)
