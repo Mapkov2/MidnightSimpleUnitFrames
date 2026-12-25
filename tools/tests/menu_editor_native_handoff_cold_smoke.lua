@@ -50,6 +50,13 @@ local textureUI = assert(M.EditorPilot.Open("target"))
 textureUI.body:SetSize(1250, 540)
 textureUI.inspectorPanel:SetSize(380, 470)
 textureUI:Layout()
+do
+    local mode = assert(textureUI.unitEditorWidgets["menu2.uf_target.unit.basics.health_color_mode"])
+    assert(mode._msuf2TileFace and #mode.buttons > 0, "missing Target health color choices")
+    for _, tile in ipairs(mode.buttons) do
+        assert(tile.sample and tile._msuf2VisualRev == 1, "Target health tile missing or painted twice before interaction")
+    end
+end
 textureUI:RefreshSelection()
 local rows, textureOwner = {}, {}
 for slot, key in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do

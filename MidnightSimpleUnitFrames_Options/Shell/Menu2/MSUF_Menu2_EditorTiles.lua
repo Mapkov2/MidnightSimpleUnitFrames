@@ -23,9 +23,9 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- ---------------------------------------------------------------------------------------------------------------
 
 -- A choice button with its name at the bottom and room for a picture above it.
-local function Tile(parent, text, height)
+local function Tile(parent, text, height, deferVisual)
     local role = height == CHIP_H and "control" or "editorTile"
-    local tile = T.Button(parent, text or "", 80, height, { history = false, noSearch = true, tab = true, fontRole = role })
+    local tile = T.Button(parent, text or "", 80, height, { history = false, noSearch = true, tab = true, fontRole = role, deferVisual = deferVisual })
     tile._msuf2Picture = true
     local label = tile._msuf2Label
     label:ClearAllPoints()
@@ -132,10 +132,10 @@ local function ChoiceFace(opts)
         for _, item in ipairs(ordered) do
             if not (opts.follow and Key(item.value) == opts.follow) then
                 local name = opts.names and (opts.names[item.value] or opts.names[Key(item.value)])
-                local tile = Tile(widget, name or item.text or tostring(item.value), height)
+                -- The first bound value paints both the choice and its sample.
+                local tile = Tile(widget, name or item.text or tostring(item.value), height, true)
                 tile._msuf2Value = item.value
                 Part(tile, widget)
-                if opts.paint then opts.paint(tile, item.value, widget) end
                 -- A dropdown hands its pick to the binding; a segment's binding sets each button's click itself (BindSegment).
                 tile:SetScript("OnClick", function(self)
                     if widget._msuf2OnOption then widget._msuf2OnOption(self._msuf2Value) end
