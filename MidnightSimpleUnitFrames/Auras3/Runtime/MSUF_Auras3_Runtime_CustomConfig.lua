@@ -807,6 +807,8 @@ local function CompileCustomLanePresentations(lane, entry, index, frameSpec, pla
             includeSpellIDs = includeSpellIDs,
             maxDuration = lane.candidateFilters and lane.candidateFilters.maxDuration,
             nativeFilter = lane.nativeFilter,
+            -- The effect shows on the units its icons show on. Fixed reminder slots keep their own rule.
+            identityCandidateMode = not reminderItems and (lane.identityCandidateMode or "neutral") or nil,
             placed = { type = "none", anchor = layoutPlaced.anchor or "TOPRIGHT", x = 0, y = 0, size = 1 },
             frame = styleFrame,
             layer = entry.layer or 9,

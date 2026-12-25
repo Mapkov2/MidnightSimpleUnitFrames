@@ -118,6 +118,16 @@ local function Reminder(max, castable, filters)
     return Container("player", { 1459, 22812 }, filters,
         { max = max, reminderEnabled = true, reminderOnlyCastable = castable })
 end
+-- The Full-Frame effect of a container is gated like its icons, and like its slots in reminder mode.
+for _, case in ipairs({ { 57723, false, "neutral" }, { 123456, false, "assist" }, { 57723, true, "assist" } }) do
+    local spell, reminder, mode = case[1], case[2], case[3]
+    Container("target", { spell }, nil, { reminderEnabled = reminder }).frame = { type = "border" }
+    local slots, _, lane = Slots("target")
+    Equal((lane or slots["reminder_1_" .. spell]).identityCandidateMode, mode, "icons of " .. spell)
+    Equal(slots["ufcustom_effect:1"].identityCandidateMode, mode,
+        "Full-Frame effect of " .. spell .. (reminder and " as a reminder" or ""))
+end
+Model.ResetCustomContainer("target", 1)
 local item = Reminder(1, true)
 local slots, keys, lane = Slots()
 Equal(keys, "reminder_1_22812", "Max 1 with an unknown spell first")

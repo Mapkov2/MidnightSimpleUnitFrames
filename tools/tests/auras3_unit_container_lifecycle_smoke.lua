@@ -47,7 +47,13 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         self.nativeReads = (self.nativeReads or 0) + 1
         Request(self)
     end
-    h.env.Enum = setmetatable({ OnUpdateMode = { Disabled = 0, RunWhenVisibleOnce = 2 } }, { __index = h.env.Enum })
+    h.env.Enum = setmetatable({ OnUpdateMode = { Disabled = 0, RunWhenVisibleOnce = 2 },
+        SecrecyLevel = { NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2 } }, { __index = h.env.Enum })
+    -- Sated and Arcane Intellect are never secret.
+    h.env.C_Secrets = setmetatable({ GetSpellAuraSecrecy = function(spellID)
+        assert(spellID < 2 ^ 31, "bad argument #1 to 'GetSpellAuraSecrecy' (outside of expected range)")
+        return (spellID == 57723 or spellID == 1459) and 0 or 2
+    end }, { __index = h.env.C_Secrets })
     function M:GetOnUpdateMode() return self.nativeMode or 0 end
     function M:SetEnabled(enabled)
         self.nativeEnabled = enabled
@@ -467,22 +473,18 @@ do
 end
 -- Blizzard matches a never-secret debuff (Sated, Exhaustion) by spell ID on friendly units too, every other debuff only on
 -- enemies. So a list that names one stays on for friends, and a list without one, which can show nothing there, is off.
+-- Buffs the other way round: only a never-secret one can show on an enemy, and its frame effect with it.
 do
-    local SATED, OTHER, MISTYPED = 57723, 589, 5772457723
-    h.env.Enum = setmetatable({ SecrecyLevel = { NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2 } }, { __index = h.env.Enum })
-    h.env.C_Secrets = setmetatable({ GetSpellAuraSecrecy = function(spellID)
-        assert(spellID < 2 ^ 31, "bad argument #1 to 'GetSpellAuraSecrecy' (outside of expected range)")
-        return spellID == SATED and 0 or 2
-    end }, { __index = h.env.C_Secrets })
-    local function Check(unit, spells, expected)
+    local SATED, INTELLECT, OTHER, MISTYPED = 57723, 1459, 589, 5772457723
+    local function Check(unit, spells, expected, auraType)
         local frame, item = Frame(unit), Model.CustomContainer(unit, 1, true)
         Model.CustomContainer(unit, 2, true).enabled = false
-        item.enabled, item.auraType, item.placed.reminderEnabled = true, "DEBUFF", false
+        item.enabled, item.auraType, item.placed.reminderEnabled = true, auraType or "DEBUFF", false
         item.spellIDs, item.frame = table.concat(spells, ", "), { type = "border", thickness = 3 }
         Enable(frame)
         for what, key in pairs({ icons = "CustomAuras1", ["frame effect"] = "SpellIndicators" }) do
             local container = frame.Auras[key]
-            assert((container:IsEnabled() and container:GetAlpha() > 0) == expected, ("%s of the debuff list %s on %s: expected %s"):format(
+            assert((container:IsEnabled() and container:GetAlpha() > 0) == expected, ("%s of the list %s on %s: expected %s"):format(
                 what, item.spellIDs, unit, expected and "on" or "off"))
         end
     end
@@ -490,6 +492,8 @@ do
     Check("player", { OTHER, SATED }, true)
     Check("player", { OTHER, MISTYPED }, false)
     Check("target", { OTHER }, true)
+    Check("target", { INTELLECT }, true, "BUFF")
+    Check("target", { OTHER }, false, "BUFF")
 
     -- The same for the corner marks of a party member.
     local conf = h.GF.GetConf("party")

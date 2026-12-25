@@ -452,7 +452,8 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
         candidateFilters = candidateFilters,
         candidateFilterSignature = candidateFilterSignature,
         groupHelpfulExempt = groupHelpfulExempt == true or nil,
-        identityCandidateMode = IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt, item.allowAnyAura),
+        identityCandidateMode = item.identityCandidateMode
+            or IdentityCandidateMode(nativeFilter, candidateFilters, groupHelpfulExempt, item.allowAnyAura),
         visual = visual,
         hiddenVisual = hiddenVisual == true,
         -- Buff Reminder. The placeholder is an MSUF-owned frame one level
