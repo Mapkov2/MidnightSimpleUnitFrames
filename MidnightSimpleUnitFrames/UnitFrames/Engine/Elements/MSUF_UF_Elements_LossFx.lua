@@ -280,12 +280,14 @@ end
 local function SetStrengthVertexColor(region, r, g, b, strength)
   region._msufFxStrength = strength
   region:SetVertexColor(r, g, b, 1)
+  region:SetAlpha(strength)
 end
 
 local function SetStrengthStatusBarColor(bar, r, g, b, strength)
   local fill = bar:GetStatusBarTexture()
   if fill then fill._msufFxStrength = strength end
   bar:SetStatusBarColor(r, g, b, 1)
+  if fill then fill:SetAlpha(strength) end
 end
 
 local function NewTexture(owner, frame, layer, sublevel, texture, blend, free)

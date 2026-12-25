@@ -660,6 +660,10 @@ do
         Apply()
         local ghost = frame.healthGhostBar
         Check(Near(ghost.sr, ghost.sg, ghost.sb, PICKS.healthFxGhostColor), label .. ": Heal preview ignores its color")
+        if label == "target" then
+            Check(math.abs(ghost:GetStatusBarTexture():GetAlpha() - 0.4) < 1e-6,
+                "full health opacity shows the heal preview at full strength")
+        end
         if label == "raid1" then
             local fill = ghost:GetStatusBarTexture()
             Check(fill._msufFxStrength == 0.4 and ghost.sa == 1,
