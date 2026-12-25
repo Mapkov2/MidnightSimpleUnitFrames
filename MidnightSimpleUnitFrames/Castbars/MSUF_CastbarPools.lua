@@ -558,6 +558,9 @@ local function DefinePoolBars(desc, pool, ApplyLayout, UpdateAnchor, UpdateAncho
         -- A lifecycle refresh owns the current unit token. Release any stale
         -- interrupt hold before Cast() rebuilds (or clears) that unit state.
         if frame.interrupted then StopCastbar(frame) end
+        -- The token may name another unit now: the interrupt state of the cast before does not pass to its cast.
+        frame.isNotInterruptible = false
+        frame.MSUF_kickInterruptibleConfirmed = nil
 
         -- Probe the shared same-frame cast-state cache before touching
         -- geometry. Units can exist while no cast is active; in that dominant

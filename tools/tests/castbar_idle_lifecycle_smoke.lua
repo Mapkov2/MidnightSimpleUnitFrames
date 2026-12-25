@@ -187,6 +187,20 @@ local function Run(flavor)
         assert(boss.MSUF_castActive == true and boss.isNotInterruptible ~= true
             and boss._msufCastState.isNotInterruptible == false,
             "replacement cast inherited the previous occupant's interruptibility")
+        -- A slot that passes to a unit which already casts: neither STOP nor START reaches the running bar.
+        world:Fire(boss, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "boss1")
+        world:StartCast("boss1", "Next Unit's Frostbolt", 10, 44, { notInterruptible = false })
+        assert(cb.Pools.kinds.boss.RefreshFromUnit(boss, false), "slot change did not read the next unit's cast")
+        assert(boss.isNotInterruptible ~= true and boss._msufCastState.isNotInterruptible == false,
+            "a running bar kept the previous unit's interruptibility")
+        -- The same cast, locked while it runs, stays locked through a pass.
+        world.casting.boss1.notInterruptible = true
+        world:Fire(boss, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "boss1")
+        assert(cb.Pools.kinds.boss.RefreshFromUnit(boss, false), "pass over the running cast")
+        do
+            local raw = boss.isNotInterruptible == true or boss._msufApiNotInterruptibleRaw
+            assert(raw == true or world.Secrets.IsSecret(raw), "a pass lost the lock of the running cast")
+        end
         cb.Pools.Stop(boss)
         world.casting.boss1 = nil
         ExpectStopped()
