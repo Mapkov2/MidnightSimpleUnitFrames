@@ -108,7 +108,7 @@ local function SyncIconDetailLevels(layers, handle)
         baseLevel + (layers.AURA_TEXT_LEVEL_OFFSET or 8))
 end
 
-local ENGINE_TEXT_FIELDS = { "nameText", "hpTextLeft", "hpTextCenter", "hpTextRight",
+local ENGINE_TEXT_FIELDS = { "nameText", "_msufNameDotsFS", "hpTextLeft", "hpTextCenter", "hpTextRight",
     "powerTextLeft", "powerTextCenter", "powerTextRight" }
 -- Shown state and layer alpha of the handles that follow a settings layer.
 local function FinalizeVisibility(scene)

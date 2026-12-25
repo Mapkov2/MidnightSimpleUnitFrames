@@ -145,6 +145,8 @@ local function groupSetup()
     conf.enabled, conf.portraitMode, conf.portraitRender = true, 'LEFT', 'CLASS'
     for _, key in ipairs({ 'showName', 'showHPText', 'showPowerText', 'showPower', 'roleIcon', 'leaderIcon',
         'raidMarker', 'readyCheckIcon', 'summonIcon' }) do conf[key] = true end
+    -- Without a name format the dots of a cut name are a region of their own.
+    conf.fontOverride, conf.nameFormat, conf.nameShortenEnabled, conf.nameMaxChars, conf.nameNoEllipsis = true, nil, true, 6, false
     mw.core.GF.InvalidateCompiledSpecs('party')
     local box = M.GroupPreview.CreateNative(mw.env.UIParent, { width = 760, key = 'gf_layout' })
     box:Show(); box._stage:SetSize(600,220); box:Refresh('SETTINGS'); settle()
@@ -174,7 +176,7 @@ local function unitRegions(box, key)
 end
 local function groupRegions(box, key)
     local body, result = box._msufGFRenderState.mock._cell, {}
-    local fields = { text = { 'nameText', 'hpText', 'hpTextLeft', 'hpTextCenter', 'powerText', 'powerTextLeft', 'powerTextCenter' },
+    local fields = { text = { 'nameText', '_msufNameDotsFS', 'hpText', 'hpTextLeft', 'hpTextCenter', 'powerText', 'powerTextLeft', 'powerTextCenter' },
         power = { 'targetPowerBar' }, portrait = { 'MSUFPortraitHolder' },
         status = { 'roleIcon', 'leaderIcon', 'assistIcon', 'raidTargetIcon', 'readyCheckIcon', 'summonIcon',
             'incomingResIndicatorIcon', 'pvpIndicatorIcon', 'phaseIcon', 'raidGroupNameText', 'levelText',

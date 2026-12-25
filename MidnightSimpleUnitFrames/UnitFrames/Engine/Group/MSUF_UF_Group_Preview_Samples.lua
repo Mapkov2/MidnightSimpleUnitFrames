@@ -154,6 +154,9 @@ local function ClearPreviewTexts(frame)
   -- Use the runtime writer so its cached glyph value agrees with the region.
   -- Clearing only the native text would make an unchanged sample skip repaint.
   for i = 1, #PREVIEW_TEXT_REGIONS do MSUF.UFText.SetTextCached(frame[PREVIEW_TEXT_REGIONS[i]], "") end
+  -- The older shortening dots are a region of their own; the next name brings them back.
+  local dots = frame._msufNameDotsFS
+  if dots and dots._msufShown then MSUF.UFText.SetShownCached(dots, false) end
 end
 
 local function ApplyPreviewText(frame, hp, hpMax, power, powerMax, class, absorb, isolated)

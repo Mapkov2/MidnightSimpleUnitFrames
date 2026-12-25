@@ -666,6 +666,14 @@ function Text.PaintSampleInline(frame, name)
   Text.SetInlineTextColor(frame, color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1)
 end
 
+-- The older shortening dots are a region of their own: they go and come back with the name.
+local function SetNameShown(frame, shown)
+  frame.nameText._msufShown = nil
+  SetShownCached(frame.nameText, shown)
+  local dots = frame._msufNameDotsFS
+  if dots and dots._msufShown == not shown then SetShownCached(dots, shown) end
+end
+
 function Text.UpdateName(frame, event, unit)
   local frameUnit = frame and frame.MSUFUnitKey
   unit = unit or frameUnit
@@ -684,8 +692,7 @@ function Text.UpdateName(frame, event, unit)
     if type(previewName) == "string" and previewName ~= "" then
       frame._msufNameStatusUnit = nil
       frame._msufNameStatusHidden = nil
-      frame.nameText._msufShown = nil
-      SetShownCached(frame.nameText, true)
+      SetNameShown(frame, true)
       if rt and rt.nameLegacyTruncation == true then
         previewName = rt.nameFormatter(previewName, rt.nameLegacyShortenMax, rt.nameLegacyShortenDots,
             rt.nameShortenSide, frame, rt.nameFormat)
@@ -727,16 +734,14 @@ function Text.UpdateName(frame, event, unit)
         if hidden then
           frame._msufNameTextUnit = nil
           SetNameTextCached(frame, "")
-          frame.nameText._msufShown = nil
-          SetShownCached(frame.nameText, false)
+          SetNameShown(frame, false)
           return
         end
       else
         frame._msufNameStatusUnit = nil
         frame._msufNameStatusHidden = nil
       end
-      frame.nameText._msufShown = nil
-      SetShownCached(frame.nameText, true)
+      SetNameShown(frame, true)
       if frame._msufNameTextUnit == unit
         and frame.nameText._msufShown == true
         and (event == "UNIT_CONNECTION"
@@ -766,8 +771,7 @@ function Text.UpdateName(frame, event, unit)
   frame._msufNameStatusHidden = nil
   frame._msufNameTextUnit = nil
   SetNameTextCached(frame, "")
-  frame.nameText._msufShown = nil
-  SetShownCached(frame.nameText, false)
+  SetNameShown(frame, false)
 end
 
 --- The sample name of a preview scene frame (UF.ApplySceneSpec), which holds no unit: the preview branch of
@@ -781,8 +785,7 @@ function Text.PaintSampleName(frame, previewName)
   frame._msufNameStatusUnit = nil
   frame._msufNameStatusHidden = nil
   frame._msufNameTextUnit = nil
-  nameText._msufShown = nil
-  SetShownCached(nameText, true)
+  SetNameShown(frame, true)
   if rt and rt.nameLegacyTruncation == true then
     previewName = rt.nameFormatter(previewName, rt.nameLegacyShortenMax, rt.nameLegacyShortenDots,
             rt.nameShortenSide, frame, rt.nameFormat)

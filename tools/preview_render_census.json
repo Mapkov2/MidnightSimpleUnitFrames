@@ -422,8 +422,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Presentation.lua",
-          "source_sha256": "a0349d8d728b8e0b787301ed8ec9ff97241d7ee348574efa8d9229758deb88e2",
-          "review_note": "2026-12-23. The group preview combines readable alpha values and skips restricted visibility. The same engine bars and snapshot textures supply the sample."
+          "source_sha256": "2bcbf5e6b8f374c56e461fa574df620f063bb6ec72d5b8df668bff7861fc2fb3",
+          "review_note": "2026-12-23. The group preview combines readable alpha values and skips restricted visibility. The same engine bars and snapshot textures supply the sample. 2026-12-25. The shortening dots of a name take the layer alpha of the name."
         },
         {
           "file": "Preview/MSUF_Menu2_GroupPreview_Model.lua",
@@ -598,8 +598,8 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "ee8c8667aaceb08ebed00033eba2955553618b60e8c128adc96127b9b5e09728",
-          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset. 2026-12-23. Group fixtures supply status variants and visibility to UFStatusRuntime.PaintIconSample and use the runtime scene for PvP regions. 2026-12-23. Only the comment about refreshing sample identity changed. 2026-12-24. The group sample resolves class colors from the selected preview profile through UF.Config.ResolveClassColor. The normal ClassColor path remains the default."
+          "source_sha256": "c454670f8f5f2b4df3453059b0d7888fd019f71a034f3cec9cc65c3d5485b079",
+          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset. 2026-12-23. Group fixtures supply status variants and visibility to UFStatusRuntime.PaintIconSample and use the runtime scene for PvP regions. 2026-12-23. Only the comment about refreshing sample identity changed. 2026-12-24. The group sample resolves class colors from the selected preview profile through UF.Config.ResolveClassColor. The normal ClassColor path remains the default. 2026-12-25. The role sample uses UFStatusRuntime.PaintIconSample for stock art too. The PvP sample comes from the sample's own compiled status instead of a second scene apply. The shortening dots hide with the name."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",

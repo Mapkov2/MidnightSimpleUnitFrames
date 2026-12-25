@@ -37,6 +37,7 @@ local function Run(scope, setup)
   local conf = GF.GetConf(scope)
   conf.enabled, conf.showName, conf.showHPText, conf.showPowerText = true, true, false, false
   conf.hideNameOnDeadOffline, conf.statusText, conf.gfBarMode = setup.hide, setup.statusText, setup.barMode
+  h.env.MSUF_DB.shortenNames = setup.shorten == true
   Refresh()
   if scope == "party" then h:SetRoster({ "player", "party1" }) else h:SetRaid(5) end
   h:Event("GROUP_ROSTER_UPDATE")
@@ -50,6 +51,11 @@ local function Run(scope, setup)
     if (text ~= "") ~= shown then
       failures[#failures + 1] = ("%s, %s: the name is %s after the member %s"):format(unit, setup.label,
         shown and "still hidden" or "still shown", step)
+    end
+    -- Without a name format the dots of a cut name are a region of their own.
+    local dots = frame._msufNameDotsFS
+    if (dots ~= nil and dots:IsShown()) ~= (setup.shorten == true and shown) then
+      failures[#failures + 1] = ("%s, %s: the dots do not follow the name after the member %s"):format(unit, setup.label, step)
     end
   end
   local hidden = not setup.hide
@@ -80,6 +86,8 @@ for _, scope in ipairs({ "party", "raid" }) do
   Run(scope, { label = "without status text", hide = true, statusText = false, barMode = "class" })
   Run(scope, { label = "without status text, dark bars", hide = true, statusText = false, barMode = "dark" })
   Run(scope, { label = "option off", hide = false, statusText = true, barMode = "class" })
+  Run(scope, { label = "shortened names", hide = true, statusText = true, barMode = "class", shorten = true })
+  Run(scope, { label = "shortened names, option off", hide = false, statusText = true, barMode = "class", shorten = true })
 end
 if failures[1] then error("'Hide name on dead/offline' does not follow the member:\n" .. table.concat(failures, "\n"), 0) end
 print(flavor .. " group hidden name: ok")
