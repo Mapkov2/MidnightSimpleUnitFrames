@@ -51,10 +51,14 @@ world:LoadGraph("MidnightSimpleUnitFrames", World.Graph(root, World.CoreTOC(worl
 local failure = world:FirstFailure()
 assert(not failure, failure and (failure.file .. ": " .. failure.message))
 local core = world.core
-world:LoadSavedVariables("MidnightSimpleUnitFrames", { MSUF_GlobalDB = {
-    profiles = { Auras = { _msufProfileSchema = core.ProfilePolicy.CurrentSchema, general = {},
+local function Profile(general)
+    return { _msufProfileSchema = core.ProfilePolicy.CurrentSchema, general = general,
         auras3 = { enabled = true, showTarget = true, shared = {}, perUnit = { target = {
-            layout = {}, filters = {}, layoutShared = { showBuffs = true, showDebuffs = true } } } } } },
+            layout = {}, filters = {}, layoutShared = { showBuffs = true, showDebuffs = true } } } } }
+end
+world:LoadSavedVariables("MidnightSimpleUnitFrames", { MSUF_GlobalDB = {
+    profiles = { Auras = Profile({}), Green = Profile({ aurasCooldownTextUseBuckets = false, useCustomFontColor = true,
+        fontColorCustomR = 0, fontColorCustomG = 1, fontColorCustomB = 0 }) },
     char = { ["Tester-Realm"] = { activeProfile = "Auras" } },
 } })
 world:FireEvent("PLAYER_LOGIN")
@@ -263,4 +267,31 @@ rawset(shown._msufA3DurationBar, "SetStatusBarColor", function(_, r, g, b) barCo
 Configure(true, "OVERLAY")
 assert(countdown == "0/1/0", "the countdown ignores the default font color: " .. tostring(countdown))
 assert(barColor == "0/1/0", "the duration bar ignores the default font color: " .. tostring(barColor))
+-- A new default font color shows at once, without the next aura event; the same color again costs no scan.
+local scans, getSlots = 0, env.C_UnitAuras.GetAuraSlots
+env.C_UnitAuras.GetAuraSlots = function(...) scans = scans + 1 return getSlots(...) end
+local function Push(r, g, b)
+    scans = 0
+    core._colorsAPI.SetGlobalFontColor(r, g, b)
+    Settle()
+end
+Push(1, 0, 0)
+assert(countdown == "1/0/0" and barColor == "1/0/0", "running timers kept the old font color: " .. countdown .. " " .. barColor)
+Push(1, 0, 0)
+assert(scans == 0, "the same font color scanned the auras " .. scans .. " times")
+-- Another profile paints its own color; picking the old profile's color there is a change again.
+assert(env.MSUF_SwitchProfile("Green"))
+Settle()
+assert(countdown == "0/1/0", "the other profile's font color did not reach the running timers: " .. countdown)
+Push(1, 0, 0)
+assert(countdown == "1/0/0", "the old profile's font color picked in the new one stayed off: " .. countdown)
+-- A scoped apply can see an intermediate picker color before the queued color push runs.
+core._colorsAPI.SetGlobalFontColor(0, 0, 1)
+A3.RequestScope("target")
+assert(countdown == "0/0/1", "target did not compile the intermediate color")
+Push(1, 0, 0)
+assert(countdown == "1/0/0", "target kept the intermediate font color after cancel: " .. countdown)
+Push(1, 0, 0)
+assert(scans == 0, "the settled color kept scanning auras")
+env.C_UnitAuras.GetAuraSlots = getSlots
 print("classic_aura_visuals_smoke: ok (" .. flavor .. ")")

@@ -719,7 +719,9 @@ end
 
 local SortAuras, SortAurasID, SortComparator
 local frameSpecConfigCache = setmetatable and setmetatable({}, { __mode = "k" }) or {}
-local function ResetFrameSpecConfigCache()
+local fontR, fontG, fontB
+local function ResetFrameSpecConfigCache(fullRefresh)
+    if fullRefresh then fontR = nil end
     frameSpecConfigCache = setmetatable and setmetatable({}, { __mode = "k" }) or {}
 end
 --- Drops only the configs one unit compiled from its frame specs, so a scoped
@@ -922,6 +924,12 @@ function LaneSchema.Ordering(lane, sortOrder, sortReverse)
     lane.reorderOnUpdate = SORT_REORDERS_ON_UPDATE[sortOrder] == true
 end
 
+function LaneSchema.FontColorChanged()
+    if fontR == nil then return false end
+    local r, g, b = MSUF.MSUF_GetConfiguredFontColor()
+    return r ~= fontR or g ~= fontG or b ~= fontB
+end
+
 --- The global text colours (Colors page): the countdown colour buckets with
 --- their thresholds, which Retail applies to every lane too
 --- (BuildAuraDurationStyle, Auras3/Runtime/MSUF_Auras3_Runtime_DurationText.lua),
@@ -932,6 +940,12 @@ function LaneSchema.GlobalTextColors(lane)
     local normalR, normalG, normalB = 1, 1, 1
     if MSUF.MSUF_GetConfiguredFontColor then
         normalR, normalG, normalB = MSUF.MSUF_GetConfiguredFontColor()
+        -- A scoped recompile between picker changes can leave mixed colors until the next full apply.
+        if fontR == nil then
+            fontR, fontG, fontB = normalR, normalG, normalB
+        elseif fontR ~= normalR or fontG ~= normalG or fontB ~= normalB then
+            fontR = false
+        end
     end
     lane.cooldownNormalR, lane.cooldownNormalG, lane.cooldownNormalB = normalR or 1, normalG or 1, normalB or 1
     lane.cooldownTextBuckets = buckets

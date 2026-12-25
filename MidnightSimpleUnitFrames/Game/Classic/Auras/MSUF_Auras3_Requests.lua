@@ -200,7 +200,7 @@ end
 local function RefreshAllNow()
     A3.BumpRuntimeConfig()
     A3._runtimeConfigCache = nil
-    Compile.ResetFrameSpecConfigCache()
+    Compile.ResetFrameSpecConfigCache(true)
     RequestUnitNow("*")
     return true
 end
@@ -285,6 +285,11 @@ function A3.ApplyFontsFromGlobal(scope, reason)
     local didWork = A3.RefreshAll() == true
     A3._NotifyAuraColdpathPreview(reason or "AURAS3_CLASSIC_FONT_VISUALS", "shared")
     return didWork
+end
+
+function A3.RefreshNativeVisuals()
+    if not Compile.LaneSchema.FontColorChanged() then return false end
+    return A3.ApplyFontsFromGlobal()
 end
 
 --- Applies the queue collected while combat blocked aura runtime work. The
