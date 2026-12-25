@@ -151,4 +151,28 @@ do
     assert(core.History.Redo())
     CheckRaid(true)
 end
+-- Opening a previously inactive Suite profile may migrate its paired Core raid patch.
+do
+    local profiles = env.MSUF_GlobalDB.profiles
+    local legacy = { general = {}, profileVariants = { version = 1, entries = { {
+        name = "Raid", conditions = { context = "raid" }, patch = {
+            { path = { "suiteModules", "xpBar", "hideBlizzard" }, value = false },
+            { path = { "suiteModules", "xpBar", "hideBlizzardTracking" }, value = true },
+        },
+    } } } }
+    profiles.Legacy = legacy
+    assert(Suite.Database.Create("Legacy", true))
+    local store = Suite.Database.GetProfile("Legacy").suite
+    local step = Support.MigrationStep(suiteRoot, "NS.MigrateBlizzardBars")
+    store.revision = step - 1
+    local variants = core.ProfileVariants
+    local excluded = assert(variants.BaseSnapshot(legacy, true, { suiteModules = true }))
+    assert(not excluded.suiteModules and store.revision == step - 1, "excluded provider was opened")
+    local copy = assert(variants.BaseSnapshot(legacy, true))
+    local source = legacy.profileVariants.entries[1].patch
+    local patch = copy.profileVariants.entries[1].patch
+    assert(store.revision >= step and source[1].value == true and not legacy.suiteModules)
+    assert(patch[1].value == true and patch[2].value == true, "copy lost the migrated XP switch")
+    assert(patch ~= source and copy.suiteModules.xpBar ~= store.modules.xpBar, "copy retained a source reference")
+end
 print("profile_workbench_suite_smoke: full module state, review, undo and skin restoration passed")

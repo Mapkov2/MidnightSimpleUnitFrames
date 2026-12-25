@@ -367,17 +367,28 @@ end
 -- Snapshots export the base even while the live table carries active overrides.
 -- Do not add a setting to partial exports that did not include it in the first place.
 function Variants.BaseSnapshot(db, include, excluded)
-    if db == activeDB then CaptureEdits() end
     -- A complete trusted profile includes the schema/entry/path wrappers around
     -- already validated bounded values; their nesting is not value nesting.
     local budget={count=0,limit=131072,maxDepth=32,bytes=0,maxBytes=8388608}
+    local capture, external = Fields.CaptureExternal
+    if db == activeDB then
+        CaptureEdits()
+    elseif db ~= MSUF_DB and capture then
+        -- Opening an inactive provider can migrate this profile's own variants.
+        external = {}
+        if not capture(db,external,budget,excluded) then return nil, "an add-on part of the profile could not be copied" end
+    end
     local copy, valid, problem = Fields.CopySnapshot(db,budget)
     if not valid then return nil, SNAPSHOT_PROBLEMS[problem] or "profile exceeds snapshot limits" end
-    if Fields.CaptureExternal and not Fields.CaptureExternal(db,copy,budget,excluded) then return nil, "an add-on part of the profile could not be copied" end
-    if db == activeDB then
-        RestoreInto(copy)
+    if external then
+        for root, value in pairs(external) do copy[root] = value end
+    elseif capture and not capture(db,copy,budget,excluded) then
+        return nil, "an add-on part of the profile could not be copied"
     end
-    for root in pairs(excluded or NO_ENTRIES) do copy[root] = nil end
+    if db == activeDB then RestoreInto(copy) end
+    if excluded then
+        for root in pairs(excluded) do copy[root] = nil end
+    end
     if include == false then copy.profileVariants=nil end
     return copy
 end

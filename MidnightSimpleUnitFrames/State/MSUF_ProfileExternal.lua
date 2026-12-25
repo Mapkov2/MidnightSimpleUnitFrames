@@ -41,11 +41,10 @@ function Fields.ExternalOwner(path)
 end
 function Fields.ExternalRoots() return roots end
 function Fields.CaptureExternal(db,copy,budget,excluded)
-    if not Fields.ProfileName(db) then return true end
-    for root in pairs(providers) do
-        local source=not (excluded and excluded[root]) and Fields.ProfileRoot(db,root,true)
+    for root, provider in pairs(providers) do
+        local name = not (excluded and excluded[root]) and Fields.ProfileName(db)
+        local source = name and provider.Resolve(name, true)
         if source then
-            local provider=providers[root]
             if provider.Snapshot then
                 local valid
                 source,valid=provider.Snapshot(source)
