@@ -214,16 +214,14 @@ local function CollectGroupOutline(rows, name, label, sizeKey, enabledKey, defau
     local colors = M.ResolveContextColorReferences({ "group." .. name }, {})[1]
     for _, item in ipairs(GP.SCOPE_VALUES) do
         local scope = item.value
+        local invoke = M.UnitEditorRows.ScopedInvoker("editorGroupColorScope", "gf_" .. scope)
         rows[#rows + 1] = {
             id = "core.group." .. name .. "." .. scope, group = label, label = item.text, min = 1, max = limit,
             getWidth = function() return Num(scope, sizeKey, defaultSize) end,
             setWidth = function(value) return Set(scope, sizeKey, value, "visual") end,
             widthEnabled = function() return Bool(scope, enabledKey, name ~= "border") end,
-            getColor = colors and colors.getRGB,
-            setColor = colors and function(r, g, b)
-                local _, _, _, a = colors.getRGB()
-                return colors.setRGB(r, g, b, a)
-            end,
+            getColor = colors and function() return invoke(colors.getRGB) end,
+            setColor = colors and function(r, g, b) return invoke(colors.setRGB, r, g, b) end,
         }
     end
 end

@@ -84,6 +84,16 @@ if supported then
     raid.barStyle.barOutlineThickness = nil
     assert(not raidRow.batch() and mythicRow.batch(), "All outlines takes a raid size without its own width, or misses one with it")
 end
+-- The group's own outlines keep a color each as well: a row reads and writes the group it names.
+for name, prefix in pairs({ border = "groupBorder", target = "target", focus = "hlFocusColor" }) do
+    local field = prefix .. "R"
+    db.gf_party[field], raid[field], mythic[field] = .1, .2, .3
+    local row = outlines["core.group." .. name .. ".raid"]
+    assert(row.getColor() == .2, "the Raid " .. name .. " row shows another group's color")
+    row.setColor(.9, .1, .1)
+    mw:RunTimers()
+    assert(db.gf_party[field] == .1 and raid[field] == .9 and mythic[field] == .3, "a Raid " .. name .. " color reached another group")
+end
 M.CloseOutlineOverview()
 
 Fresh("gf_party", true)
