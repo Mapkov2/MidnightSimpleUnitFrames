@@ -123,7 +123,6 @@ do
     lane.config = oldConfig
     button.Cooldown.SetCooldownTextColor = oldSetter
     button.Cooldown._msufA3TextColorPlain = nil
-    button.Cooldown._msufA3ColorApplied = nil
 end
 local layout = env.MSUF_DB.auras3.perUnit.target.layoutShared
 local function Update(event, payload) return UF.elements.Auras.Update(frame, event, "target", payload) end
@@ -244,4 +243,24 @@ for scope, spec in pairs({
     assert(visual.borderTrigger == "DISPEL_TYPE" and visual.overlayTrigger == "BY_ME" and visual.symbol.trigger == "BY_ME",
         scope .. ": Dispellable by group shows " .. visual.overlayTrigger .. " as overlay and " .. visual.symbol.trigger .. " as symbol")
 end
+
+-- 3. Color by time off: countdown and duration bar take the default font color --------------------------------
+local general = env.MSUF_DB.general
+local shown = frame._msufA3State.lanes.buff[1]
+local countdown, count = nil, { GetObjectType = function() return "FontString" end }
+function count:SetTextColor(r, g, b) countdown = r .. "/" .. g .. "/" .. b end
+-- These clients color the countdown through its text region alone.
+rawset(shown.Cooldown, "SetCooldownTextColor", false)
+rawset(shown.Cooldown, "SetTextColor", false)
+shown.Cooldown.GetNumRegions, shown.Cooldown.GetRegions = function() return 1 end, function() return count end
+local function FontColor(r, g, b)
+    general.useCustomFontColor, general.fontColorCustomR, general.fontColorCustomG, general.fontColorCustomB = true, r, g, b
+end
+general.aurasCooldownTextUseBuckets = false
+FontColor(0, 1, 0)
+local barColor
+rawset(shown._msufA3DurationBar, "SetStatusBarColor", function(_, r, g, b) barColor = r .. "/" .. g .. "/" .. b end)
+Configure(true, "OVERLAY")
+assert(countdown == "0/1/0", "the countdown ignores the default font color: " .. tostring(countdown))
+assert(barColor == "0/1/0", "the duration bar ignores the default font color: " .. tostring(barColor))
 print("classic_aura_visuals_smoke: ok (" .. flavor .. ")")

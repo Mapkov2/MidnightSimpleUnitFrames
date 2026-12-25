@@ -6,7 +6,6 @@ if not select(2, ...).Client.IsClassic then return end
 local _, MSUF = ...
 local FILE = "Game/Classic/Auras/MSUF_Auras3_Visuals.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
-local GetGeneralDB = MSUF.Require("MSUF_GetGeneralDB", FILE)
 local A3 = MSUF.MSUF_Auras3
 -- Auras3/MSUF_Auras3_IconSkins.lua loads with the shared icon definitions, before
 -- this backend (nil only in partial test loads).
@@ -519,9 +518,7 @@ local function DurationBar(button, cfg)
         bar:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", inset, inset)
         bar:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
     end
-    local general = GetGeneralDB()
-    local color = general and general.aurasCooldownTextSafeColor
-    local r, g, b = Color(color, 1, 1, 1, 0.95)
+    local r, g, b = A3.GetDurationBarColor()
     bar:SetStatusBarColor(r, g, b, 0.95)
     return bar
 end

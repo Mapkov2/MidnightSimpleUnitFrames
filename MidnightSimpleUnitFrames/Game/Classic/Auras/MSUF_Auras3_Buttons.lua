@@ -183,7 +183,7 @@ local function PositionButton(lane, button, index)
 end
 
 local CooldownTextRegion
-local ResetCooldownTextColor
+local PaintCooldownBaseColor
 
 local function CooldownTextLayoutCustom(cfg)
     if not cfg then return false end
@@ -249,9 +249,7 @@ local function ApplyButtonLayout(lane, button, index)
             button.Cooldown:SetCountdownMillisecondsThreshold(cfg.cooldownDecimalSeconds or 0)
         end
         ApplyCooldownTextLayout(button.Cooldown, button, cfg)
-        if cfg.cooldownTextBuckets ~= true and ResetCooldownTextColor then
-            ResetCooldownTextColor(button.Cooldown)
-        end
+        if cfg.cooldownTextBuckets ~= true then PaintCooldownBaseColor(button.Cooldown, cfg) end
         if button.Cooldown.SetSwipeColor then
             if cfg.cooldownSwipeDarken == true then
                 button.Cooldown:SetSwipeColor(0, 0, 0, 0.78)
@@ -596,33 +594,7 @@ CooldownTextRegion = function(cooldown)
     return nil
 end
 
-local function MarkCooldownTextColor(cooldown, region, r, g, b)
-    if region.GetTextColor and not region._msufA3BaseTextR then
-        region._msufA3BaseTextR, region._msufA3BaseTextG, region._msufA3BaseTextB, region._msufA3BaseTextA = region:GetTextColor()
-    end
-    region:SetTextColor(r, g, b, 1)
-    region._msufA3ColorApplied = true
-    if cooldown then cooldown._msufA3ColorApplied = true end
-end
-
-ResetCooldownTextColor = function(cooldown)
-    if not (cooldown and cooldown._msufA3ColorApplied == true) then return end
-    local region = cooldown._msufA3TextRegion
-    if region and region.SetTextColor and region._msufA3ColorApplied == true then
-        region:SetTextColor(region._msufA3BaseTextR or 1, region._msufA3BaseTextG or 1, region._msufA3BaseTextB or 1, region._msufA3BaseTextA or 1)
-        region._msufA3ColorApplied = nil
-    elseif cooldown.SetCooldownTextColor then
-        cooldown:SetCooldownTextColor(1, 1, 1, 1)
-    elseif cooldown.SetTextColor then
-        cooldown:SetTextColor(1, 1, 1, 1)
-    end
-    cooldown._msufA3ColorApplied = nil
-    cooldown._msufA3TextColorPlain = nil
-    cooldown._msufA3TextR, cooldown._msufA3TextG, cooldown._msufA3TextB = nil, nil, nil
-    if cooldown._msufA3BucketConfig then TrackCooldownBucket(cooldown, nil, nil) end
-end
-
---- Paints one bucket colour on the countdown text, once per change.
+--- Paints one colour on the countdown text, once per change.
 local function PaintCooldownTextColor(cooldown, r, g, b)
     if cooldown._msufA3TextColorPlain == true
         and cooldown._msufA3TextR == r
@@ -632,24 +604,21 @@ local function PaintCooldownTextColor(cooldown, r, g, b)
     end
     if cooldown.SetCooldownTextColor then
         cooldown:SetCooldownTextColor(r, g, b, 1)
-        cooldown._msufA3ColorApplied = true
-        cooldown._msufA3TextColorPlain = true
-        cooldown._msufA3TextR, cooldown._msufA3TextG, cooldown._msufA3TextB = r, g, b
-        return
-    end
-    if cooldown.SetTextColor then
+    elseif cooldown.SetTextColor then
         cooldown:SetTextColor(r, g, b, 1)
-        cooldown._msufA3ColorApplied = true
-        cooldown._msufA3TextColorPlain = true
-        cooldown._msufA3TextR, cooldown._msufA3TextG, cooldown._msufA3TextB = r, g, b
-        return
+    else
+        local region = CooldownTextRegion(cooldown)
+        if not region then return end
+        region:SetTextColor(r, g, b, 1)
     end
-    local region = CooldownTextRegion(cooldown)
-    if region then
-        MarkCooldownTextColor(cooldown, region, r, g, b)
-        cooldown._msufA3TextColorPlain = true
-        cooldown._msufA3TextR, cooldown._msufA3TextG, cooldown._msufA3TextB = r, g, b
-    end
+    cooldown._msufA3TextColorPlain = true
+    cooldown._msufA3TextR, cooldown._msufA3TextG, cooldown._msufA3TextB = r, g, b
+end
+
+--- Color by time off: the countdown takes the default font color, as on Retail.
+PaintCooldownBaseColor = function(cooldown, cfg)
+    if cooldown._msufA3BucketConfig then TrackCooldownBucket(cooldown, nil, nil) end
+    PaintCooldownTextColor(cooldown, cfg.cooldownNormalR or 1, cfg.cooldownNormalG or 1, cfg.cooldownNormalB or 1)
 end
 
 --- Time alone moves a countdown through the colour buckets, with no aura
