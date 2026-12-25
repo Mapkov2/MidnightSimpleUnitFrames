@@ -209,9 +209,37 @@ assert(d.general.gcdBarColorEnabled and d.general.gcdBarColor[2]==0.5 and d.gene
     "GCD color did not sync with Castbars")
 assert(e.general.gcdBarColorEnabled==nil and e.general.gcdBarColor==nil,"GCD color leaked to a Colors-only profile")
 
+assert(loadfile(root.."/MidnightSimpleUnitFrames/State/MSUF_ProfileExternal.lua"))("MSUF",NS)
+
+-- Opening an inactive provider can migrate the variant that owns the very first edit.
+do
+    local patch = { { path = { "suiteModules", "xpBar", "hideBlizzardTracking" }, value = true } }
+    local first, second = {}, { profileVariants = { version = 1, entries = { { name = "Raid", patch = patch } } } }
+    MSUF_GlobalDB = { profiles = { First = first, Second = second }, global = {} }
+    MSUF_ActiveProfile, MSUF_DB = "First", first
+    local source, target = { xpBar = { hideBlizzard = false } }, { xpBar = { hideBlizzard = false } }
+    local opens = 0
+    NS.ProfileFields.RegisterExternal("suiteModules", {
+        Owner = function(path) return "suite:" .. path[2] end,
+        Resolve = function(name)
+            if name == "First" then return source end
+            opens = opens + 1
+            if #patch == 1 then patch[2] = { path = { "suiteModules", "xpBar", "hideBlizzard" }, value = true } end
+            return target
+        end,
+    })
+    local link = { name = "XP", members = { First = true, Second = true }, modules = { ["suite:xpBar"] = true } }
+    assert(S.Replace({ link }))
+    source.xpBar.hideBlizzardTracking = true
+    assert(S.Flush() and opens == 0, "an excluded edit opened the inactive provider")
+    source.xpBar.hideBlizzard = true
+    assert(S.Flush() and #patch == 2 and target.xpBar.hideBlizzard == false, "the first edit escaped a migrated variant")
+    source.xpBar.width = 475
+    assert(S.Flush() and target.xpBar.width == 475 and opens == 2, "an unrelated edit was blocked or opened the provider twice")
+end
+
 -- The Suite keeps its settings in its own store. A long text there (mail templates) is a valid setting:
 -- it never stops the sync of another module and reaches a member that shares its own module whole.
-assert(loadfile(root.."/MidnightSimpleUnitFrames/State/MSUF_ProfileExternal.lua"))("MSUF",NS)
 local suite={}
 NS.ProfileFields.RegisterExternal("suiteModules",{Resolve=function(name) return suite[name] end,
     Owner=function(path) return "suite:"..path[2] end})

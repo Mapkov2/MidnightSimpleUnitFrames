@@ -297,6 +297,10 @@ function Fields.Write(db, path, value)
         if type(owner)~="table" and value~=nil then owner={}
             db[path[1]]=owner end
     end
+    Fields.WriteInRoot(owner, path, value)
+end
+
+function Fields.WriteInRoot(owner, path, value)
     if type(owner)~="table" then return end
     for i = 2, #path - 1 do
         local child = owner[path[i]]

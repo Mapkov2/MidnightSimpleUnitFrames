@@ -191,17 +191,16 @@ local function GroupExcluded(path, group)
     for _,excluded in ipairs(group.exclude) do if Fields.Overlaps(path,excluded) then return true end end
     return false
 end
-local function VariantExcluded(path, source, target)
-    for _,db in ipairs({source,target}) do
-        local entries=db.profileVariants and db.profileVariants.entries or {}
-        for _,entry in ipairs(entries) do
-            for _,field in ipairs(entry.patch or {}) do if Fields.Overlaps(path,field.path) then return true end end
-        end
+local function VariantExcluded(path, db)
+    local entries = db.profileVariants and db.profileVariants.entries
+    if not entries then return false end
+    for _, entry in ipairs(entries) do
+        for _, field in ipairs(entry.patch or {}) do if Fields.Overlaps(path, field.path) then return true end end
     end
     return false
 end
-local function Excluded(path,group,source,target)
-    return GroupExcluded(path, group) or VariantExcluded(path, source, target)
+local function Excluded(path, group, source, target)
+    return GroupExcluded(path, group) or VariantExcluded(path, source) or VariantExcluded(path, target)
 end
 -- Walk leaves even when a whole source table was inserted/deleted. Copying that
 -- parent wholesale would bypass excluded descendants in the receiving profile.
@@ -290,9 +289,11 @@ local function CopyChanges(target, group, source)
     if not member then return nil, why end
     return Changes(member, source, true)
 end
-local function WriteField(target, field, source)
+local function WriteField(target, field, source, owner)
     local path, value = field.path, field.value
-    Fields.Write(target, path, type(value) == "table" and Fields.CopySnapshot(value) or value)
+    value = type(value) == "table" and Fields.CopySnapshot(value) or value
+    if owner then Fields.WriteInRoot(owner, path, value)
+    else Fields.Write(target, path, value) end
     if not field.remove then return end
     -- The members share one list of changes. Drop empty list items up to the shared root.
     path = Fields.Copy(path)
@@ -510,12 +511,14 @@ local function HasSharedChange(changes, group)
     return false
 end
 local function ApplyMemberChanges(profile, group, source, changes, pending)
-    local why, oldMarks, marksTouched
+    local why, oldMarks, marksTouched, resolvedRoot
     local target, restored = MemberTarget(profile, group.modules.castbars == true)
     if pending then
         changes, why = CopyChanges(target, group, source)
         if not changes then return restored, why, target end
     end
+    local entries = target.profileVariants and target.profileVariants.entries
+    local isExternal = entries and entries[1] and Fields.IsExternal
     changes = ScaleScreenPositionChanges(changes, group, source, target, pending ~= nil)
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
@@ -530,6 +533,13 @@ local function ApplyMemberChanges(profile, group, source, changes, pending)
                 if pending then
                     field.target = target
                     pending[#pending + 1] = field
+                elseif isExternal and field.path[1] ~= resolvedRoot and isExternal(field.path[1]) then
+                    -- Opening the provider for the first eligible edit can migrate the member's variants.
+                    local owner = Fields.ProfileRoot(target, field.path[1], not field.remove)
+                    if owner then
+                        resolvedRoot = field.path[1]
+                        if not VariantExcluded(field.path, target) then WriteField(target, field, source, owner) end
+                    end
                 else
                     WriteField(target, field, source)
                 end
