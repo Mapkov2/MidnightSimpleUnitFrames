@@ -130,6 +130,19 @@ do
         "full copy kept a sparse member's override or list tail")
     assert(member.player.healthBarColorR == nil and member.player.healthBarColorG == 0.66 and member.player.healthBarColorB == 0.47,
         "full copy must retain only the sparse member's variant and excluded colors")
+    -- Without an edit of a shared module a linked profile stays packed: repacking replaces its child tables.
+    local packed = incoming.general
+    assert(sync.Flush() and incoming.general == packed, "a flush without an edit unpacked a linked profile")
+    assert(sync.Replace({ { name = "Link", members = { [activeName] = true, Override1 = true, Override2 = true },
+        modules = { unitframes = true, resources = true } } }))
+    assert(sync.Flush(true))
+    packed = incoming.general
+    outgoing.gameplay.enableCombatTimer = not outgoing.gameplay.enableCombatTimer
+    local owner, asked = sync.Owner, 0
+    sync.Owner = function(path) asked = asked + 1; return owner(path) end
+    assert(sync.Flush() and incoming.general == packed, "an edit of an unshared module unpacked a linked profile")
+    sync.Owner = owner
+    assert(asked == 1, "one edit is checked once per linked profile instead of once: " .. asked)
     assert(sync.Replace({}))
 end
 -- Linked profiles of earlier versions can hold the emptied tables of removed marks and colors. They are no entries: the

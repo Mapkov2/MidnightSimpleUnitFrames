@@ -503,18 +503,22 @@ local function HasResourceMarkVariantPaths(entries)
     end
     return false
 end
+local function HasSharedChange(changes, group)
+    for _, field in ipairs(changes) do
+        if group.modules[Sync.Owner(field.path)] then return true end
+    end
+    return false
+end
 local function ApplyMemberChanges(profile, group, source, changes, pending)
-    local target, restored, why, oldMarks, marksTouched
+    local why, oldMarks, marksTouched
+    local target, restored = MemberTarget(profile, group.modules.castbars == true)
     if pending then
-        target, restored = MemberTarget(profile, group.modules.castbars == true)
         changes, why = CopyChanges(target, group, source)
         if not changes then return restored, why, target end
     end
-    if not target then target, restored = MemberTarget(profile, group.modules.castbars == true) end
     changes = ScaleScreenPositionChanges(changes, group, source, target, pending ~= nil)
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
-            if not target then target, restored = MemberTarget(profile) end
             if not Excluded(field.path, group, source, target) then
                 if IsResourceMarkField(field) and not marksTouched then
                     marksTouched = true
@@ -557,9 +561,12 @@ function Sync.Flush(full, incoming)
     local restored, remapPending
     for _,group in ipairs(groups) do
         if group.members[MSUF_ActiveProfile] then
+            local shared = pending or HasSharedChange(changes, group)
             for name in pairs(group.members) do
                 local target = profiles[name]
-                if not errorText and name ~= MSUF_ActiveProfile and type(target) == "table" then
+                -- Without a shared change a member stays packed: unpacking and repacking it costs a whole migration.
+                if not errorText and name ~= MSUF_ActiveProfile and type(target) == "table"
+                    and (shared or not MSUF.DefaultsSchema.HasCurrentSparseProfile(target)) then
                     local expanded
                     local member, oldMarks, marksTouched
                     expanded, errorText, member, oldMarks, marksTouched = ApplyMemberChanges(target, group, source, changes, pending)
