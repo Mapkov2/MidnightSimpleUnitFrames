@@ -161,6 +161,46 @@ for index, mode in ipairs({ "AUTO", "TARGET_NAME", "TOT_NAME" }) do
     assert(cr == expectedR and cg == expectedG and cb == expectedB,
         "inline Target of Target name lost the custom name color in " .. mode .. " mode")
 end
+-- B2-1: InlineToT driver validates compound RegisterUnitEvent filters, rejects foreign units, and suspends on Target hide.
+do
+    local inlineElem = assert(core.UF.elements.InlineToT, "B2-1: InlineToT element missing")
+    frame.unit = "target"
+    frame.MSUFUnitKey = "target"
+    frame._msufActiveElements = frame._msufActiveElements or {}
+    frame._msufActiveElements.InlineToT = true
+    local beforeCount = #mw.world.widgets.frames
+    assert(inlineElem.Apply(frame, frame.MSUFSpec) == true, "B2-1: InlineToT.Apply did not configure driver")
+    local driver = assert(mw.world.widgets.frames[beforeCount + 1], "B2-1: inline ToT driver frame was not created")
+    -- Stub IsEventRegistered returns (true, nil), simulating rejected compound filter fallback: driver must unregister.
+    assert(not next(driver.events or {}), "B2-1: rejected compound RegisterUnitEvent fallback was not unregistered")
+    -- Simulate client accepting the compound unit filter: verify foreign unit rejection and hide/show lifecycle.
+    driver.IsEventRegistered = function(self, ev)
+        if self.events and self.events[ev] then return true, "targettarget" end
+        return false, nil
+    end
+    assert(inlineElem.Apply(frame, frame.MSUFSpec) == true)
+    assert(driver.events and driver.events.UNIT_NAME_UPDATE == true, "B2-1: accepted compound filter did not stay registered")
+    local beforeText = frame.totInlineText:GetText()
+    local savedInlineName = inlineName
+    inlineName = "ForeignLeakName"
+    driver:GetScript("OnEvent")(driver, "UNIT_NAME_UPDATE", "raid22")
+    assert(frame.totInlineText:GetText() == beforeText,
+        "B2-1: foreign unit token raid22 updated inline Target-of-Target name")
+    driver:GetScript("OnEvent")(driver, "UNIT_NAME_UPDATE", Secrets.New("string"))
+    assert(frame.totInlineText:GetText() == beforeText,
+        "B2-1: secret unit token updated inline Target-of-Target name")
+    driver:GetScript("OnEvent")(driver, "UNIT_NAME_UPDATE", "targettarget")
+    assert(frame.totInlineText:GetText() == "ForeignLeakName",
+        "B2-1: valid targettarget unit token did not update inline Target-of-Target name")
+    inlineName = savedInlineName
+    frame:Hide()
+    World.FireScript(frame, "OnHide")
+    assert(not next(driver.events or {}), "B2-1: hiding target frame left inline ToT driver events registered")
+    frame:Show()
+    World.FireScript(frame, "OnShow")
+    assert(driver.events and driver.events.UNIT_NAME_UPDATE == true, "B2-1: showing target frame did not rebind inline ToT driver")
+    inlineElem.Disable(frame)
+end
 db.targettarget.showToTInTargetName = false
 Paint()
 assert(frame._msufNameAnchorTextActive ~= true and not frame.totInlineSep:IsShown(),

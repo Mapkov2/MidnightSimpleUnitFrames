@@ -1012,7 +1012,8 @@ do
                 local width, height = 8 * w + 7 * 3, 5 * h + 4 * 3
                 Check(layout:GetWidth() == width and layout:GetHeight() == height, label .. "wrong sample block")
                 Check(logical:GetWidth() == width and logical:GetHeight() == height, label .. "wrong mover anchor")
-                Check(raid._resolvedFrameScale == 1 and GF.ResolveFrameScale("raid") == 1, label .. "overwrote the solo scale")
+                Check(raid._resolvedFrameScale == nil and GF.ScaleFrameValue("raid", 100) == 100 and GF.ResolveFrameScale("raid") == 1,
+                    label .. "overwrote the solo scale")
             end
             CheckGrid(70, 28)
             raid.layoutTiersEnabled = true

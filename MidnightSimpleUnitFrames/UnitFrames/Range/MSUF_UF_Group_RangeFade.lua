@@ -958,17 +958,19 @@ end
 
 local function ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, predictionAlpha)
   local applied = false
-  local parts = hpAlpha and frame._msufHealthFxRegions
-  if parts then
-    for i = 1, #parts do
-      local strength = tonumber(parts[i]._msufFxStrength) or 1
-      applied = SetTextureAlphaFromBoolean(parts[i], value,
-        hpAlpha * inAlpha * strength, hpAlpha * outAlpha * strength) or applied
+  if hpAlpha then
+    local parts = frame._msufHealthFxRegions
+    if parts then
+      for i = 1, #parts do
+        local strength = tonumber(parts[i]._msufFxStrength) or 1
+        applied = SetTextureAlphaFromBoolean(parts[i], value,
+          hpAlpha * inAlpha * strength, hpAlpha * outAlpha * strength) or applied
+      end
     end
+    applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healthLossTrail), value,
+      hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+    SetAlphaCached(frame.healthLossTrail, 1, "_msufGFRangeHealthLoss")
   end
-  applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healthLossTrail), value,
-    hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
-  SetAlphaCached(frame.healthLossTrail, 1, "_msufGFRangeHealthLoss")
   local predictionIn = predictionAlpha * inAlpha
   local predictionOut = predictionAlpha * outAlpha
   applied = SetTextureAlphaFromBoolean(StatusTexture(frame.incomingHealBar), value, predictionIn, predictionOut) or applied

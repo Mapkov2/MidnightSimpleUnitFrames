@@ -298,6 +298,20 @@ Range(true)
 Apply("frame", false)
 local spec = frame.MSUFSpec
 assert(shown[frame.hpBar] == 0.5)
+
+-- B1-1: Prediction-only refresh calls RecomposePredictionAlpha(frame) with hpAlpha == nil.
+-- While Affects Health boolean range fade is active, healthLossTrail must not arithmetic-crash on nil hpAlpha.
+do
+    conf.healthFadeEnabled = false
+    Apply("health", true)
+    for _, protected in ipairs({ false, true }) do
+        secret = protected
+        Range(false)
+        w.UF.RefreshPredictionBars("gf_raid", nil, true)
+        assert(frame._msufGFRangeHealthBoolIn ~= nil, "boolean health range state should stay armed")
+    end
+    Range(true)
+end
 for _, key in ipairs({ "healthFadeEnabled", "targetIndicator", "focusIndicator", "deadBgEnabled", "debuffStripeEnabled", "nameBarEnabled" }) do
     spec.group[key] = false
 end

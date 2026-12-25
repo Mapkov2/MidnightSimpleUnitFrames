@@ -1921,6 +1921,7 @@ local InlineToT = {}
 local inlineToTDriver
 local inlineToTOwner
 local inlineToTUnit
+local inlineToTEvents
 
 local function InlineToTNeedsColorEvents(inline)
   return inline and ((inline.colorMode and inline.colorMode ~= "DEFAULT")
@@ -1932,13 +1933,48 @@ local function InlineToTNeedsColorEvents(inline)
     or inline.totNameNpcClassColor == true)
 end
 
-local function ClearInlineToTDriver(owner)
-  if owner ~= nil and inlineToTOwner ~= owner then return end
+local function UnbindInlineToTDriver()
   if inlineToTDriver and inlineToTDriver.UnregisterAllEvents then
     inlineToTDriver:UnregisterAllEvents()
   end
+end
+
+local function BindInlineToTDriver()
+  if not (inlineToTDriver and inlineToTOwner and inlineToTUnit and inlineToTEvents) then return end
+  inlineToTDriver:UnregisterAllEvents()
+  local checkRegistered = inlineToTDriver.IsEventRegistered
+  for i = 1, #inlineToTEvents do
+    local ev = inlineToTEvents[i]
+    inlineToTDriver:RegisterUnitEvent(ev, inlineToTUnit)
+    if checkRegistered then
+      local reg, filter = checkRegistered(inlineToTDriver, ev)
+      if not (reg and issecretvalue(filter) ~= true and filter == inlineToTUnit) then
+        inlineToTDriver:UnregisterEvent(ev)
+      end
+    end
+  end
+end
+
+local function OnInlineToTOwnerHide(self)
+  if inlineToTOwner == self then
+    UnbindInlineToTDriver()
+  end
+end
+
+local function OnInlineToTOwnerShow(self)
+  if inlineToTOwner ~= self then return end
+  local active = self._msufActiveElements
+  if active and active.InlineToT == true then
+    BindInlineToTDriver()
+  end
+end
+
+local function ClearInlineToTDriver(owner)
+  if owner ~= nil and inlineToTOwner ~= owner then return end
+  UnbindInlineToTDriver()
   inlineToTOwner = nil
   inlineToTUnit = nil
+  inlineToTEvents = nil
 end
 
 local function ConfigureInlineToTDriver(frame, spec)
@@ -1950,21 +1986,28 @@ local function ConfigureInlineToTDriver(frame, spec)
   if not inlineToTDriver then
     if type(CreateFrame) ~= "function" then return false end
     inlineToTDriver = CreateFrame("Frame")
-    inlineToTDriver:SetScript("OnEvent", function(_, event)
+    inlineToTDriver:SetScript("OnEvent", function(_, event, unit)
       local owner = inlineToTOwner
       local active = owner and owner._msufActiveElements
       if not (owner and active and active.InlineToT == true) then return end
       if owner.IsShown and not owner:IsShown() then return end
-      InlineToT.Update(owner, event, inlineToTUnit)
+      if issecretvalue(unit) == true or (unit ~= nil and unit ~= inlineToTUnit) then return end
+      InlineToT.Update(owner, event, unit or inlineToTUnit)
     end)
   end
+  if not frame._msufInlineToTLifecycleHooked and frame.HookScript then
+    frame._msufInlineToTLifecycleHooked = true
+    frame:HookScript("OnHide", OnInlineToTOwnerHide)
+    frame:HookScript("OnShow", OnInlineToTOwnerShow)
+  end
 
-  inlineToTDriver:UnregisterAllEvents()
   inlineToTOwner = frame
   inlineToTUnit = inline.unit or "targettarget"
-  local events = InlineToTNeedsColorEvents(inline) and EventLists.INLINE_COLOR_UNITLESS_EVENTS or EventLists.INLINE_NAME_UNITLESS_EVENTS
-  for i = 1, #events do
-    inlineToTDriver:RegisterUnitEvent(events[i], inlineToTUnit)
+  inlineToTEvents = InlineToTNeedsColorEvents(inline) and EventLists.INLINE_COLOR_UNITLESS_EVENTS or EventLists.INLINE_NAME_UNITLESS_EVENTS
+  if frame.IsShown and not frame:IsShown() then
+    UnbindInlineToTDriver()
+  else
+    BindInlineToTDriver()
   end
   return true
 end

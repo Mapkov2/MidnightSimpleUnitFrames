@@ -339,12 +339,15 @@ function GF.ResolveFrameScale(kind, count, conf)
     return s26 / 100
 end
 
+-- Transient runtime frame-scale cache keyed by conf table (never written into saved profiles).
+local resolvedFrameScale = setmetatable({}, { __mode = "k" })
+
 function GF.ApplyFrameScale(kind)
     local conf = GF.GetConf(kind)
     if not conf then return 1 end
     local s = GF.ResolveFrameScale(kind)
     if not IsDefaultsConf(kind, conf) then
-        conf._resolvedFrameScale = s
+        resolvedFrameScale[conf] = s
     end
     return s
 end
@@ -361,18 +364,20 @@ end
 
 function GF.ScaleFrameValue(kind, value, minValue)
     local conf = GF.GetConf(kind)
-    local scale = (conf and conf._resolvedFrameScale) or GF.ApplyFrameScale(kind) or 1
+    local scale = (conf and resolvedFrameScale[conf]) or GF.ApplyFrameScale(kind) or 1
     return GF.ScaleValue(value, scale, minValue)
 end
 
 function GF.GetScaledFrameMetrics(kind, count, readOnly, conf)
-    conf = conf or GF.GetConf(kind)
+    local liveConf = GF.GetConf(kind)
+    local foreignConf = conf ~= nil and conf ~= liveConf
+    conf = conf or liveConf
     local isRaidLike = IsRaidLikeKind(kind)
     if not conf then
         return isRaidLike and 80 or 120, isRaidLike and 32 or 40, 1, 1
     end
-    -- A read-only sample can select a scale breakpoint without replacing the live scale.
-    local scale = readOnly and GF.ResolveFrameScale(kind, count, conf) or GF.ApplyFrameScale(kind)
+    -- A read-only sample or non-live conf resolves scale without replacing the live scale cache.
+    local scale = (readOnly or foreignConf) and GF.ResolveFrameScale(kind, count, conf) or GF.ApplyFrameScale(kind)
     local w = GF.ScaleValue(tonumber(conf.width) or (isRaidLike and 80 or 120), scale, 1)
     local h = GF.ScaleValue(tonumber(conf.height) or (isRaidLike and 32 or 40), scale, 1)
     local tier = GF.GetLayoutTier(kind, count, conf)
@@ -459,12 +464,15 @@ function GF.GetPriorityFrameMetrics(kind)
 end
 
 function GF.GetScaledPowerHeight(kind, sampleCount, conf)
-    conf = conf or GF.GetConf(kind)
+    local liveConf = GF.GetConf(kind)
+    local foreignConf = conf ~= nil and conf ~= liveConf
+    conf = conf or liveConf
     if conf and conf.powerBarEnabled == false then return 0 end
     local raw = tonumber(conf and conf.powerHeight) or (IsRaidLikeKind(kind) and 4 or 6)
     if raw <= 0 then return 0 end
     if not conf then return raw end
-    local scale = sampleCount and GF.ResolveFrameScale(kind, sampleCount, conf) or conf._resolvedFrameScale or GF.ApplyFrameScale(kind) or 1
+    local scale = (sampleCount or foreignConf) and GF.ResolveFrameScale(kind, sampleCount, conf)
+        or resolvedFrameScale[conf] or GF.ApplyFrameScale(kind) or 1
     return GF.ScaleValue(raw, scale, 1)
 end
 
