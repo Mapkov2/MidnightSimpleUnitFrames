@@ -543,7 +543,7 @@ function BoxBuild.Handles(box, s)
     for i = 1, #STATUS_PREVIEW do
         local spec = STATUS_PREVIEW[i]
         box.statusHandles[spec.id] = MakeHandle(box, spec.id, { x = spec.x, y = spec.y, defaultX = spec.defaultX or 0, defaultY = spec.defaultY or 0,
-            statusRefresh = spec.refresh, section = "status" }, spec.label, spec.color)
+            statusRefresh = spec.refresh, section = "status", heirOf = spec.heirOf }, spec.label, spec.color)
     end
 end
 function BoxBuild.Scripts(box)

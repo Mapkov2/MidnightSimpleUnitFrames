@@ -113,8 +113,9 @@ end
 local function ReadStoredOffset(fields, key, store, conf, general)
     if not key then return nil end
     local value = store and store[key]
-    if value == nil and fields.text then
-        local alias = Preview.LegacyTextOffsetAlias(key)
+    if value == nil and (fields.text or fields.section == "status") then
+        local alias = fields.text and Preview.LegacyTextOffsetAlias(key)
+        if fields.heirOf then alias = fields.heirOf .. (key == fields.x and "OffsetX" or "OffsetY") end
         if alias then value = conf and conf[alias] end
         if value == nil then value = general and general[key] end
         if value == nil and alias then value = general and general[alias] end
@@ -517,12 +518,14 @@ local function MemberKeyed(members, key)
     return false
 end
 local function StatusAnchor(box, key)
-    local conf = UnitDB(box.key)
     local specs = MSUF.UFPreviewSpecs.StatusPreview
     for i = 1, #specs do
-        if specs[i].id == key then return conf[specs[i].anchor] or specs[i].defaultAnchor end
+        local spec = specs[i]
+        if spec.id == key then
+            return M2.UnitPage.ReadStatusString(box.key, spec.anchor, spec.defaultAnchor, spec.heirOf and spec.heirOf .. "Anchor")
+        end
     end
-    return conf.raidGroupNameAnchor or "NAMERIGHT"
+    return M2.UnitPage.ReadStatusString(box.key, "raidGroupNameAnchor", "NAMERIGHT")
 end
 local function CarrierKey(box, key, fields)
     if fields and fields.suffixX then return "castbar" end
@@ -561,16 +564,23 @@ local function RidesOnMember(box, handle, members)
     end
     return false
 end
+-- Capture all destinations first. A status can inherit its starting position from another member.
+local nudgeTargets = {}
 local function NudgeMembers(box, members, dx, dy, reason)
-    local wrote = false
+    local wrote, count = false, 0
     for handle in pairs(members) do
         if not RidesOnMember(box, handle, members) then
             local x, y = ReadHandleOffsets(handle)
             handle._msuf2GroupNudge = true
             local ndx, ndy = Preview.ActiveHandleDelta(handle, dx, dy)
             handle._msuf2GroupNudge = nil
-            wrote = WriteHandleOffsets(handle, x + ndx, y + ndy, reason) or wrote
+            nudgeTargets[count + 1], nudgeTargets[count + 2], nudgeTargets[count + 3] = handle, x + ndx, y + ndy
+            count = count + 3
         end
+    end
+    for i = 1, count, 3 do
+        wrote = WriteHandleOffsets(nudgeTargets[i], nudgeTargets[i + 1], nudgeTargets[i + 2], reason) or wrote
+        nudgeTargets[i], nudgeTargets[i + 1], nudgeTargets[i + 2] = nil, nil, nil
     end
     return wrote
 end

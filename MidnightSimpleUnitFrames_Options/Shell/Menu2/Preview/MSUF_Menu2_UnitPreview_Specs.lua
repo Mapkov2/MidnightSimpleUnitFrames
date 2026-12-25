@@ -22,7 +22,7 @@ local function StatusRows(rows)
             defaultLayer = tonumber(c[8]), defaultSize = tonumber(c[9]), defaultAnchor = c[10],
             defaultX = tonumber(c[11]), defaultY = tonumber(c[12]), text = c[13], color = Color(c[14]),
             label = c[15], refresh = c[16], defaultShow = c[17] == "false" and false or nil, allowed = Allowed(c[18]),
-            customIcon = c[19] ~= "" and c[19] or nil,
+            customIcon = c[19] ~= "" and c[19] or nil, heirOf = c[20],
         }
     end
     return out
@@ -54,13 +54,13 @@ specs.StatusPreview = StatusRows(table.concat({
     "statusText|statusDeadTextEnabled|statusTextSize|statusTextAnchor|statusTextOffsetX|statusTextOffsetY|statusTextLayer|"
         .. "7|16|CENTER|0|0|DEAD|0.68,0.70,0.74|Dead / Offline text|MSUF_RequestStatusTextRefresh||",
     "statusGhostText|statusGhostTextEnabled|statusGhostTextSize|statusGhostTextAnchor|statusGhostTextOffsetX|statusGhostTextOffsetY|"
-        .. "statusGhostTextLayer|7|16|CENTER|0|0|GHOST|0.68,0.70,0.74|Ghost text|MSUF_RequestStatusTextRefresh||",
+        .. "statusGhostTextLayer|7|16|CENTER|0|0|GHOST|0.68,0.70,0.74|Ghost text|MSUF_RequestStatusTextRefresh||||statusText",
     "statusAFKText|statusAFKTextEnabled|statusAFKTextSize|statusAFKTextAnchor|statusAFKTextOffsetX|statusAFKTextOffsetY|statusAFKTextLayer|"
-        .. "7|16|CENTER|0|0|AFK|0.68,0.70,0.74|AFK text|MSUF_RequestStatusTextRefresh|false|",
+        .. "7|16|CENTER|0|0|AFK|0.68,0.70,0.74|AFK text|MSUF_RequestStatusTextRefresh|false|||statusText",
     "statusAFKTimer|statusAFKTimerEnabled|statusAFKTimerSize|statusAFKTimerAnchor|statusAFKTimerOffsetX|statusAFKTimerOffsetY|statusAFKTimerLayer|"
         .. "7|12|CENTER|0|-14|5m|0.55,0.75,0.62|AFK timer|MSUF_RequestStatusTextRefresh|false|",
     "statusDNDText|statusDNDTextEnabled|statusDNDTextSize|statusDNDTextAnchor|statusDNDTextOffsetX|statusDNDTextOffsetY|statusDNDTextLayer|"
-        .. "7|16|CENTER|0|0|DND|0.68,0.70,0.74|DND text|MSUF_RequestStatusTextRefresh|false|",
+        .. "7|16|CENTER|0|0|DND|0.68,0.70,0.74|DND text|MSUF_RequestStatusTextRefresh|false|||statusText",
     "statusCombat|showCombatStateIndicator|combatStateIndicatorSize|combatStateIndicatorAnchor|combatStateIndicatorOffsetX|combatStateIndicatorOffsetY|"
         .. "combatStateIndicatorLayer|7|18|TOPLEFT|0|0|C|1.0,0.22,0.16|Combat icon|MSUF_RequestStatusCombatIndicatorRefresh||player target|"
         .. "combatStateIndicatorCustomIcon",

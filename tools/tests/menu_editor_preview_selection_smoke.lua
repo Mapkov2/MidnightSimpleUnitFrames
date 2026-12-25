@@ -721,6 +721,65 @@ end
 if only == nil or only == 6 then
     local ui, box = OpenEditor("unit", "player")
     local conf = mw.env.MSUF_DB.player
+    local general = mw.env.MSUF_DB.general
+    local preview, selection = mw.core.UFPreview, mw.core.UFPreviewSelection
+    local function Position(id, x, y)
+        local handle = assert(box.statusHandles[id])
+        local a, b = preview.ReadSelectionCoordinates(box, handle)
+        assert(a == x and b == y, ("%s: expected %d/%d, got %s/%s"):format(id, x, y, a, b))
+    end
+    conf.statusTextOffsetX, conf.statusTextOffsetY = 30, -10
+    for _, id in ipairs({ "statusGhostText", "statusAFKText", "statusDNDText" }) do
+        conf[id .. "OffsetX"], conf[id .. "OffsetY"] = nil, nil
+        Position(id, 30, -10)
+    end
+    if client == "Forever" then Position("statusConsumptionText", 0, 0) end
+    conf.restedStateIndicatorOffsetX, conf.restedStateIndicatorOffsetY = nil, nil
+    general.restedStateIndicatorOffsetX, general.restedStateIndicatorOffsetY = 0, 0
+    conf.showRestingIndicator, conf.statusGhostTextEnabled = true, true
+    box:RequestRefresh("SETTINGS") mw:RunTimers()
+    local function Nudge(id, x, y)
+        Position(id, x, y)
+        assert(preview.NudgeHandle("player", id, 1, 0))
+        Position(id, x + 1, y)
+    end
+    Nudge("statusGhostText", 30, -10)
+    assert(conf.statusGhostTextOffsetX == 31 and conf.statusTextOffsetX == 30, "moving Ghost moved Dead")
+    Nudge("statusResting", 0, 0)
+    assert(conf.restedStateIndicatorOffsetX == 1 and general.restedStateIndicatorOffsetX == 0)
+    conf.levelIndicatorAnchor, general.levelIndicatorAnchor = nil, "TOPLEFT"
+    assert(not selection.RidesOnMember(box, box.statusHandles.level, { [box.handleName] = true }))
+
+    conf.statusGhostTextOffsetX, conf.statusGhostTextOffsetY = nil, nil
+    conf.statusDeadTextEnabled, conf.statusGhostTextAnchor = true, "TOP"
+    box:RequestRefresh("SETTINGS") mw:RunTimers()
+    local dead, ghost = box.statusHandles.statusText, box.statusHandles.statusGhostText
+    local helpers = M.PreviewHelpers
+    selection.SelectHandle(dead, true)
+    assert(helpers.TogglePreviewGroup(box, ghost, function(h) selection.SelectHandle(h, true) end))
+    local members = assert(helpers.PreviewGroup(box))
+    -- Exercise the order where the inherited value changes first, regardless of the Lua table layout.
+    local function DeadFirst(_, previous)
+        if previous == nil then return dead, true end
+        if previous == dead then return ghost, true end
+    end
+    local ordered = mw.env.pairs
+    mw.env.pairs = function(t)
+        if t == members then return DeadFirst, t, nil end
+        return ordered(t)
+    end
+    M.CheckpointHistory("Setup", "test:group")
+    local steps = #M.historyUndo
+    assert(selection.NudgeSelectedDelta(box, 5, 0))
+    mw.env.pairs = ordered
+    Position("statusText", 35, -10)
+    Position("statusGhostText", 35, -10)
+    assert(#M.historyUndo == steps + 1 and M.Undo(), "the group did not move in one undo step")
+    assert(mw.env.MSUF_DB.player.statusTextOffsetX == 30 and mw.env.MSUF_DB.player.statusGhostTextOffsetX == nil)
+end
+if only == nil or only == 6 then
+    local ui, box = OpenEditor("unit", "player")
+    local conf = mw.env.MSUF_DB.player
     conf.statusDeadTextEnabled, conf.statusGhostTextEnabled = true, true
     conf.statusTextAnchor, conf.statusGhostTextAnchor = "CENTER", "CENTER"
     conf.statusTextOffsetX, conf.statusTextOffsetY = 0, 0
