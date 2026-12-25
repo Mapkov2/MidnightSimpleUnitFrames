@@ -350,7 +350,6 @@ local function ApplyNameShortening(reason)
         end
     elseif UNIT_SCOPE_KEYS[scope] then
         M.RequestUnitDomains(scope, reason or "MSUF2_SHORTEN_NAMES", { text = true, preview = true })
-        if scope == "targettarget" then M.RequestUnitDomains("target", reason or "MSUF2_SHORTEN_NAMES", { text = true, preview = true }) end
     end
 end
 local function CurrentFontScopeCanEdit()
@@ -373,7 +372,7 @@ local function GFNameScopeSet(key, value)
     for i = 1, #(keys or {}) do
         local scopeKey = keys[i]
         db[scopeKey] = db[scopeKey] or {}
-        if M.editorFontScope then GP.SetFontKeyOwner(db[scopeKey], key, true) end
+        GP.SetFontKeyOwner(db[scopeKey], key, true)
         db[scopeKey][key] = value
         db[scopeKey].nameShortenOverride = nil
         db[scopeKey]._msufGFNameTruncationOverride = nil

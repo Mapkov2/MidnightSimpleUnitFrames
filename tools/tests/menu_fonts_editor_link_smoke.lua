@@ -561,6 +561,26 @@ assert(mw.core.UF.Config.GetSpec("target").text.nameShortenMax == 14
     and not mw.core.UF.FontKeyOwned(db.target, "shortenNameMaxChars"),
     client .. ": Target did not return to the shared length after releasing its version 6 setting")
 
+-- "Same as All frames" once gave the group's name format back; a format picked on the page is the group's own again.
+db.gf_party.fontOverride, db.gf_party.fontStyle, db.gf_party.nameFormat = true, { nameFormat = false }, nil
+OpenPage("gf_party")
+Drive(PageControl("name.shortening.format"), "ABBREV")
+Settle()
+mw.core.GF.InvalidateCompiledSpecs("party")
+local partyFormat = mw.core.GF.CompileSpec("party").text.nameFormat
+assert(PageValue("name.shortening.format") == "ABBREV" and partyFormat == "ABBREV",
+    client .. ": Party's name format picked on the page is not used: " .. tostring(partyFormat))
+
+-- The target frame draws the Target of Target's name inline: a new name color of that unit reaches it at once.
+mw.core.UF.Factory.SpawnAll()
+db.targettarget.showToTInTargetName, db.targettarget.fontOverride, db.targettarget.nameColorMode = true, true, "DEFAULT"
+mw.core.UF.Config.Refresh()
+OpenPage("targettarget")
+Drive(PageControl("colors.player.name"), "CLASS")
+Settle()
+assert(mw.core.UF.Config.GetSpec("target").text.inlineToT.totNameClassColor == true,
+    client .. ": the Target of Target's new name color did not reach its name in the target frame")
+
 print("menu_fonts_editor_link_smoke " .. client .. ": the Fonts page and the editor read each other's Baseline, Text opacity,"
     .. " Outline, Rendering, Text shadow, Shadow distance and opacity, text colour modes, a unit's and a group scope's name"
     .. " shortening and name format under one saved key and one undo step; Reset on either side clears what the other turned on;"

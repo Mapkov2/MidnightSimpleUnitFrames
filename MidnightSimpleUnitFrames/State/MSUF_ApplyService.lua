@@ -719,6 +719,10 @@ local function ApplyFontRuntime(opt, unitFramesApplied, castbarRefreshPending, c
             MSUF.PublicGlobals.MSUF_RefreshAllPowerTextColors(unitScope)
         end
     end
+    -- The target frame draws the Target of Target's name inline.
+    if unitScope == "targettarget" and MSUF_DB.targettarget.showToTInTargetName == true then
+        MSUF.PublicGlobals.MSUF_ForceTextLayoutForUnitKey("target")
+    end
     RefreshGroupFonts(scope)
 end
 local function ApplyBarRuntime(opt, unitFramesApplied, castbarRefreshPending)
