@@ -216,13 +216,20 @@ local function FocusKickShape(general)
 end
 
 -- A shaped icon's border: the shared shape ring where the square icon draws its
--- four edges (2 px, inside the icon). The edges stay tinted while hidden, so the
--- ring takes their colour when it is drawn.
-local ringStyle = { borderEnabled = true, borderThickness = 2, borderPlacement = "inner" }
+-- four edges (2 px, inside the icon). It keeps the colour last painted on the
+-- edges (white before the first paint): a ready colour can be secret, and
+-- GetVertexColor would return it without the capability SetVertexColor needs.
+local ringStyle = { borderEnabled = true, borderThickness = 2, borderPlacement = "inner",
+    borderR = 1, borderG = 1, borderB = 1, borderA = 1 }
 
 local function SetEdgeColor(red, green, blue, alpha)
     if not (iconFrame and iconFrame.edges) then return end
     alpha = alpha or 1
+    local ring = ringStyle
+    ring.borderR = red
+    ring.borderG = green
+    ring.borderB = blue
+    ring.borderA = alpha
 
     for index = 1, #iconFrame.edges do
         iconFrame.edges[index]:SetVertexColor(red, green, blue, alpha)
@@ -249,7 +256,6 @@ local function ApplyFocusKickShape(frame, general, edges)
     if not (edges and frame._msufA3AuraShapeMask) then return end
     local shaped = shape ~= shapes.RECTANGLE
     for index = 1, #edges do edges[index]:SetShown(not shaped) end
-    ringStyle.borderR, ringStyle.borderG, ringStyle.borderB, ringStyle.borderA = edges[1]:GetVertexColor()
     shapes.ApplyBorderRings(frame, shaped and ringStyle or nil, shape)
     SetBorderColor = shaped and SetEdgeAndRingColor or SetEdgeColor
 end

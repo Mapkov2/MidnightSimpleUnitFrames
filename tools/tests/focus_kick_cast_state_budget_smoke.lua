@@ -151,11 +151,20 @@ assert(loadfile(root .. "/MidnightSimpleUnitFrames/UnitFrames/Effects/MSUF_UF_Ro
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_CastbarRounded.lua"))("MidnightSimpleUnitFrames", ns)
 ns.MSUF_Auras3 = {}
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_IconShape.lua"))("MidnightSimpleUnitFrames", ns)
+-- 12.2: the ready colour of a hidden cast is secret. SetVertexColor takes it (Color capability) and marks the
+-- region: from then on GetVertexColor returns secrets without that capability, which SetVertexColor refuses.
+local HIDDEN, READ_BACK = {}, {}
 local function Track(region)
     function region:AddMaskTexture(mask) self.mask = mask end
     function region:RemoveMaskTexture() self.mask = nil end
-    function region:SetVertexColor(r, g, b, a) self.color = { r, g, b, a } end
-    function region:GetVertexColor() local c = self.color or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4] end
+    function region:SetVertexColor(r, g, b, a)
+        Check(r ~= READ_BACK, "a hidden colour read back from a region was painted again")
+        self.color, self.hidden = { r, g, b, a }, self.hidden or r == HIDDEN
+    end
+    function region:GetVertexColor()
+        if self.hidden then return READ_BACK, READ_BACK, READ_BACK, READ_BACK end
+        local c = self.color or { 1, 1, 1, 1 } return c[1], c[2], c[3], c[4]
+    end
     function region:SetShown(shown) self.visible = shown and true or false end
     return region
 end
@@ -183,6 +192,23 @@ Check(#rings == 2 and rings[1].shown and rings[2].shown, "the ring is not the 2 
 Check(rings[1].color and rings[1].color[1] == 0.2 and rings[1].color[2] == 1, "the ring is not in the ready colour")
 apply({ active = true, icon = 136243, isNotInterruptible = true })
 Check(rings[2].color[1] == 0.6 and icon.edges[1].color[1] == 0.6, "the not-interruptible grey did not tint the ring")
+
+-- A focus cast with a hidden ready colour, a layout change while it shows, then the kick (red, shake, layout).
+local kickReady = _G.MSUF.Castbars.KickReady
+local readyColor = kickReady.KickReady_EvaluateRGBA
+kickReady.KickReady_EvaluateRGBA = function() return HIDDEN, HIDDEN, HIDDEN, 1 end
+apply(state)
+general.focusKickIconWidth = 48
+Check(Anchors(function() apply(state) end) > 0, "a changed width was not applied")
+Check(rings[1].color[1] == HIDDEN and rings[2].color[1] == HIDDEN, "the new layout lost the hidden ready colour")
+_G.MSUF.Castbars.FocusKick.FocusKick_PlayInterruptFeedback()
+for _ = 1, 6 do
+    local queued = pending
+    pending = {}
+    for index = 1, #queued do queued[index]() end
+end
+Check(icon._msufFocusKickLayoutValid == true, "the layout after the shake was not restored")
+kickReady.KickReady_EvaluateRGBA = readyColor
 
 local createFrame = _G.CreateFrame
 _G.CreateFrame = function(_, name) return Owner(Widget(name)) end
