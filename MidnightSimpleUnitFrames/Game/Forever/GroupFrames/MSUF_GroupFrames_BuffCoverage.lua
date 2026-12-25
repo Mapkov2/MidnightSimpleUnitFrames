@@ -69,11 +69,11 @@ local BUFFS_BY_CLASS = {
     },
     PALADIN = {
         -- One paladin blessing of any kind, normal or greater: Might, Wisdom,
-        -- Kings, Salvation, Light and Sanctuary.
+        -- Kings and Light.
         { key = "Blessings", need = "all", texture = 135906, ids = {
-            1038, 19740, 19742, 19834, 19835, 19836, 19837, 19838, 19850, 19852,
-            19853, 19854, 19977, 19978, 19979, 20217, 20911, 25290, 25291, 25782,
-            25890, 25894, 25895, 25898, 25899, 25916, 25918, 26650, 1213408 } },
+            19740, 19742, 19834, 19835, 19836, 19837, 19838, 19850, 19852, 19853,
+            19854, 20217, 25290, 25291, 25782, 25894, 25898, 25916, 25918, 26650,
+            1213408 } },
     },
     PRIEST = {
         -- Power Word: Fortitude and Prayer of Fortitude.

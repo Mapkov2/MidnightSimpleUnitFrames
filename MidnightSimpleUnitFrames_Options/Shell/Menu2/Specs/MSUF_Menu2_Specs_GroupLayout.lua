@@ -240,10 +240,12 @@ local function Row(env, e)
     else
         decl.reason = function() return M.Tr(e.only or "Raid frames only") end
     end
-    if e.meta then
+    if e.meta or e.read then
         decl.spec = function(ctx)
-            row.meta = GP().ControlMeta(ctx, "field." .. e[2])
-            e.meta(row.meta, decl)
+            if e.meta then
+                row.meta = GP().ControlMeta(ctx, "field." .. e[2])
+                e.meta(row.meta, decl)
+            end
             local spec = Schema.GroupSpec(ctx, row, decl.kind)
             if e.read then spec.get = function() return e.read(GP().Conf(env.unit:sub(4))) end end
             return spec

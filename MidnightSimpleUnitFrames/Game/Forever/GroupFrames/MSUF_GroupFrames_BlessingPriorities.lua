@@ -14,7 +14,7 @@ local DEFAULTS = {
     buffCoverageBlessingHealer1 = 2,
     buffCoverageBlessingHealer2 = 0,
     buffCoverageBlessingHealer3 = 0,
-    buffCoverageBlessingDPS1 = 4,
+    buffCoverageBlessingDPS1 = 0,
     buffCoverageBlessingDPS2 = 0,
     buffCoverageBlessingDPS3 = 0,
     buffCoverageBlessingWARRIOR = 0,
@@ -30,13 +30,14 @@ local DEFAULTS = {
 B.Defaults = DEFAULTS
 -- Rank IDs already established by the Forever buff-coverage catalog. Unknown
 -- variants retain the legacy any-blessing behavior, never a guessed family.
+-- WoW Forever has no Salvation, Light or Sanctuary: a saved 4, 5 or 6 counts as no choice.
 local SPELLS = {
     { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 25782, 25916 },
     { 19742, 19850, 19852, 19853, 19854, 25290, 25894, 25918 },
-    { 20217, 25898, 1213408 }, { 1038, 25895 }, { 19977, 19978, 19979, 25890, 26650 }, { 20911, 25899 },
+    { 20217, 25898, 1213408 },
 }
--- File IDs for Might, Wisdom, Kings, Salvation, Light, and Sanctuary.
-local TEXTURES = { 135906, 135970, 135995, 135967, 135943, 136051 }
+-- File IDs for Might, Wisdom and Kings.
+local TEXTURES = { 135906, 135970, 135995 }
 local bySpell, known, readable, observed = {}, {}, {}, {}
 for family = 1, #SPELLS do
     for _, spell in ipairs(SPELLS[family]) do bySpell[spell] = family end
@@ -64,7 +65,7 @@ end
 local function Secret(value) return issecretvalue and issecretvalue(value) == true end
 
 function B.Init(state)
-    state.blessings, state.blessingInstances = { 0, 0, 0, 0, 0, 0 }, {}
+    state.blessings, state.blessingInstances = { 0, 0, 0 }, {}
 end
 function B.Reset(state)
     for i = 1, #SPELLS do state.blessings[i] = 0 end

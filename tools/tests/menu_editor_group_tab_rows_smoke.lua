@@ -137,6 +137,21 @@ for _, name in ipairs(groups) do
     Set("enabled", false)
     assert(Writes("enabled", "scope.use_msuf_now", Click("Whole group", "scope.use_msuf_now")) == true, "Use MSUF left " .. group .. " off")
 end
+-- WoW Forever has no Salvation, Light or Sanctuary: such a saved choice shows as no choice, a blessing it has keeps its name.
+if client == "Forever" then
+    conf = M.GroupPage.Conf("party")
+    conf.buffCoverageEnabled, conf.buffCoverageBlessingPriorities = true, true
+    for _, suffix in ipairs({ "Tank1", "DPS1", "ROGUE" }) do
+        local key = "buffCoverageBlessing" .. suffix
+        for saved, label in pairs({ [3] = "Blessing of Kings", [4] = "Follow role / any blessing", [6] = "Follow role / any blessing" }) do
+            conf[key] = saved
+            local shown = Rows.Show(w, "party", "gf_party." .. key)._msuf2Label:GetText()
+            assert(shown == M.Tr(label), "the saved blessing " .. saved .. " of " .. suffix .. " shows as " .. tostring(shown))
+        end
+        conf[key] = nil
+    end
+    conf.buffCoverageEnabled, conf.buffCoverageBlessingPriorities = nil, nil
+end
 -- A real unit pick resolves the current focus. Ignore the minibar, keep waiting on an invalid click and preserve undo.
 local button, _, unitUI = Rows.Show(w, "target", function(row) return row.control:match("%.anchoring%.custom%.pick$") end)
 local function StartPick()

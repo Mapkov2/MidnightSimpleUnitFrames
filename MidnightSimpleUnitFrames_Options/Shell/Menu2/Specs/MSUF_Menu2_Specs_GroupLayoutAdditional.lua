@@ -74,13 +74,12 @@ end
 local BLESSING_CHOICES = {
     { value = 0, text = "Follow role / any blessing" },
     { value = 1, text = "Blessing of Might" }, { value = 2, text = "Blessing of Wisdom" },
-    { value = 3, text = "Blessing of Kings" }, { value = 4, text = "Blessing of Salvation" },
-    { value = 5, text = "Blessing of Light" }, { value = 6, text = "Blessing of Sanctuary" },
+    { value = 3, text = "Blessing of Kings" },
 }
 -- The blessing rows: the roles, the labels of the three choices, the first choice of each role and the class exceptions.
 local BLESSING_ROLES = { "Tank", "Healer", "DPS" }
 local BLESSING_RANKS = { "First choice", "Second choice", "Third choice" }
-local FIRST_BLESSING = { Tank = 3, Healer = 2, DPS = 4 }
+local FIRST_BLESSING = { Tank = 3, Healer = 2 }
 local BLESSING_CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local function BlessingDefault(role, rank) return rank == 1 and FIRST_BLESSING[role] or 0 end
 -- The client's own class name; the token is the fallback.
@@ -183,7 +182,13 @@ local DETAILS = {
 for _, e in ipairs(DETAILS) do e.domain, e.enabled = "visual", BUFF_ON end
 local BLESSING_ON = On("buffCoverageBlessingPriorities")
 local function Blessing(key, default, label)
-    return { "dropdown", key, default, label, domain = "visual", enabled = BLESSING_ON, values = function() return BLESSING_CHOICES end }
+    return { "dropdown", key, default, label, domain = "visual", enabled = BLESSING_ON, values = function() return BLESSING_CHOICES end,
+        -- A blessing WoW Forever no longer has reads as no choice, as in MSUF_GroupFrames_BlessingPriorities.lua.
+        read = function(conf)
+            local value = conf[key]
+            if value == nil then return default end
+            return type(value) == "number" and value >= 1 and value <= 3 and value == floor(value) and value or 0
+        end }
 end
 
 -- HP and power text: the switch, the delimiter and the short numbers are plain rows (the HP text has reverse order and decimals too), and

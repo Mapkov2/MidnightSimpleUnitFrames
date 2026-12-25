@@ -163,9 +163,18 @@ if flavor == "Forever" and kind == "raid" then
     for slot, texture in ipairs({ 136078, 136104, 135932, 135906, 135987, 135898 }) do
         assert(icons[slot]:GetTexture() == texture, "missing buff coverage artwork at slot " .. slot)
     end
-    for family, texture in ipairs({ 135906, 135970, 135995, 135967, 135943, 136051 }) do
-        assert(GF.BlessingPriorities.Texture(family) == texture, "missing artwork for blessing priority " .. family)
+    local policy = GF.BlessingPriorities
+    for family, texture in ipairs({ 135906, 135970, 135995 }) do
+        assert(policy.Texture(family) == texture, "missing artwork for blessing priority " .. family)
     end
+    -- The client has no Salvation, Light or Sanctuary: nobody may be asked for one, by default or by an old saved choice.
+    conf.buffCoverageEnabled, conf.buffCoverageBlessingPriorities, conf.buffCoverageBlessingTank1 = true, true, 6
+    policy.Sync()
+    policy.RefreshKnown()
+    assert(policy.Desired(conf, "HEALER") == 2, "the healer's first choice is no longer Wisdom")
+    assert(policy.Desired(conf, "DAMAGER") == nil and policy.Desired(conf, "TANK") == nil, "a blessing the client no longer has is asked for")
+    conf.buffCoverageEnabled, conf.buffCoverageBlessingPriorities, conf.buffCoverageBlessingTank1 = nil, nil, nil
+    policy.Sync()
     h.env.C_Spell = spellAPI
     local mage = assert(GF.FrameForUnit("raid1"))
     conf.buffCoverageEnabled, conf.buffCoverageCombat, conf.buffCoverageIntellect = true, true, true
