@@ -760,6 +760,9 @@ local function AttachDockHovers()
     AttachDockHover(exitBtn)
     AttachDockHover(cancelAllBtn)
     AttachDockHover(DockUI.positionBtn)
+    AttachDockHover(DockUI.inspectorSelection)
+    AttachDockHover(DockUI.inspectorSize)
+    AttachDockHover(DockUI.inspectorView)
     for _, cluster in ipairs(DockUI.row1) do
         AttachDockHover(cluster)
         for _, item in ipairs(cluster._dockItems or {}) do AttachDockHover(item) end

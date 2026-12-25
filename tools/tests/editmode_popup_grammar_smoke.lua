@@ -560,9 +560,8 @@ if classpower then
         Check(popup and Text(popup.syncBtn) == "Same width as class resource", "class resource: Sync class caption stays")
         Check(popup and Text(popup.anchorBtn) == "Attach to class resource", "class resource: Anchor class caption stays")
 
-        -- Reset: a fresh profile's place below the player frame, or directly on the cooldown row.
+        -- Reset: a fresh profile's place on the player frame, or directly on the cooldown row.
         local freshY = assert(core.MSUF_CreateFactoryDefaultProfile()).bars.classPowerOffsetY
-        Check(freshY < 0, "fixture: the shipped class resource is not below the top of the player frame: " .. tostring(freshY))
         local function Place()
             local bars = env.MSUF_DB.bars
             return ("%s, %s, %s"):format(bars.classPowerOffsetX, bars.classPowerOffsetY, tostring(bars.classPowerCooldownTopAnchor))
@@ -583,14 +582,17 @@ if classpower then
             local place = Reset(true, run)
             Check(place == "0, 0, true", label .. " reset on the cooldown row stored " .. place)
             place = Reset(false, run)
-            Check(place == ("0, %d, nil"):format(freshY), label .. " reset below the player frame stored " .. place)
+            Check(place == ("0, %s, nil"):format(freshY), label .. " reset on the player frame stored " .. place)
             Public("MSUF_EM_UndoUndo")()
             Check(Place() == "3, -25, true", label .. " reset, undone: " .. Place())
-            -- The fresh place typed by hand: the reset only drops its marker, one undo step of its own.
-            place = Reset(false, run, 0, freshY)
-            Check(place == ("0, %d, nil"):format(freshY), label .. " reset at the fresh place stored " .. place)
+            -- The fresh place typed by hand (the box takes whole numbers): the reset only drops its marker, one undo step of its own.
+            local get = core.Defaults.Get
+            core.Defaults.Get = function(scope, key) if key == "classPowerOffsetY" then return -41 end return get(scope, key) end
+            place = Reset(false, run, 0, -41)
+            core.Defaults.Get = get
+            Check(place == "0, -41, nil", label .. " reset at the fresh place stored " .. place)
             Public("MSUF_EM_UndoUndo")()
-            Check(Place() == ("0, %d, true"):format(freshY), label .. " reset at the fresh place, undone: " .. Place())
+            Check(Place() == "0, -41, true", label .. " reset at the fresh place, undone: " .. Place())
         end
         local bars = env.MSUF_DB.bars
         local width, height, mode = bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode
@@ -1155,29 +1157,54 @@ end
 EM2.HUD.ResetCurrentPosition()
 Check(resets == 1, "the toolbar Reset of a selected Suite element did not reset it")
 
--- Picking a frame closes the list and restarts the toolbar's auto-hide deadline.
+-- Every way the list closes restarts the toolbar's auto-hide deadline, with a pick or without one.
 do
     local dock, state = EM2.HUDDock, EM2.HUDDock.EnsureDockState()
     local oldAutoHide = state.autoHide
     state.autoHide = true
-    dock.CancelAutoHide()
-    dock.SetDockExpanded(true)
     local oldGetText, oldSetFocus = world.widgets.Methods.GetText, world.widgets.Methods.SetFocus
     world.widgets.Methods.GetText = function(self) return self.text or "" end
     world.widgets.Methods.SetFocus = function() end
-    EM2.HUD.ToggleFramePicker()
-    world.widgets.Methods.GetText, world.widgets.Methods.SetFocus = oldGetText, oldSetFocus
-    local framePicker, row
-    framePicker = dock.framePicker
-    for _, candidate in ipairs(framePicker and framePicker._rows or {}) do
-        if candidate._msufKey == "external:grammarsuite:chat" then row = candidate break end
-    end
-    Check(row ~= nil, "frame picker did not list the registered Suite element")
-    if row then
-        Click(row)
+    local toolbar = Named("MSUF_EM2_HUD")
+    for _, case in ipairs({ { "ToggleFramePicker", true }, { "ToggleFramePicker" }, { "ToggleMenuPicker" } }) do
+        dock.CancelAutoHide()
+        dock.SetDockExpanded(true)
+        EM2.HUD[case[1]]()
+        local list, row = dock.framePicker, nil
+        -- The client runs OnHide inside Hide.
+        list.Hide = function(self)
+            world.widgets.Methods.Hide(self)
+            self:GetScript("OnHide")(self)
+        end
+        -- The pointer rests in the list while the deadline of the button it came from passes.
+        list.mouseOver = true
+        dock.ScheduleDockAutoHide()
         Settle()
-        Check(Named("MSUF_EM2_HUD"):GetAlpha() < 0.2,
-            "selecting a frame did not schedule toolbar auto-hide")
+        Check(toolbar:GetAlpha() == 1, "the toolbar faded behind its open list")
+        list.mouseOver = false
+        for _, candidate in ipairs(list._rows) do
+            if candidate._msufKey == "external:grammarsuite:chat" then row = candidate end
+        end
+        Check(row ~= nil, "frame picker did not list the registered Suite element")
+        if case[2] then Click(row) else list:Hide() end
+        Settle()
+        Check(toolbar:GetAlpha() < 0.2, case[1] .. (case[2] and ": a pick" or ": closing without a pick")
+            .. " did not schedule toolbar auto-hide")
+        list.Hide = nil
+    end
+    world.widgets.Methods.GetText, world.widgets.Methods.SetFocus = oldGetText, oldSetFocus
+    -- A pointer that leaves a button fast can skip the bar around it.
+    for name, button in pairs({
+        ["frame settings"] = dock.inspectorSelection, ["Size and position"] = dock.inspectorSize,
+        ["Selected only"] = dock.inspectorView,
+    }) do
+        dock.SetDockExpanded(true)
+        for _, hook in ipairs({ "OnEnter", "OnLeave" }) do
+            local script = button:GetScript(hook)
+            if script then script(button) end
+        end
+        Settle()
+        Check(toolbar:GetAlpha() < 0.2, name .. ": leaving the button did not schedule toolbar auto-hide")
     end
     state.autoHide = oldAutoHide
     if oldAutoHide then dock.SetDockExpanded(true) end

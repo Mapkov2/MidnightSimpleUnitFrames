@@ -88,7 +88,6 @@ local function SelectFrameFromPicker(key)
         auras.Open(key)
         HUD.SetStatus(string.format(HelpText("Selected %s"), auras.Label(key)), "ok")
         HUD.RefreshControls()
-        ScheduleDockAutoHide()
         return
     end
     if EM2.State and EM2.State.SetUnitKey then EM2.State.SetUnitKey(key) end
@@ -105,7 +104,6 @@ local function SelectFrameFromPicker(key)
     local cfg = EM2.Registry and EM2.Registry.Get and EM2.Registry.Get(key) or nil
     HUD.SetStatus(string.format(HelpText("Selected %s"), EM2.Util.ElementLabel(key, cfg)), "ok")
     HUD.RefreshControls()
-    ScheduleDockAutoHide()
 end
 
 --- The inspector row's picker: jump straight into a frame's settings page and do
@@ -227,6 +225,8 @@ local function EnsureFramePicker()
         self:SetScript("OnUpdate", nil)
         self._search:SetText("")
         self._search:ClearFocus()
+        -- An open list keeps the toolbar visible, so the wait starts again here.
+        ScheduleDockAutoHide()
     end)
     DockUI.framePicker = picker
     return picker

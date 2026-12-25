@@ -1320,6 +1320,7 @@ local function InstallHUDToggle()
       _gfButton:SetScript("OnLeave", function()
         if GameTooltip and not GameTooltip:IsForbidden() then GameTooltip:Hide() end
       end)
+      if EM2.HUDDock then EM2.HUDDock.AttachDockHover(_gfButton) end
     end
     UpdateGFButton()
   end
