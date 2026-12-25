@@ -774,7 +774,8 @@ local function GlobalState()
     ui.Scale = DirectClamp(ui.Scale, 0.3, 1.5)
     return g, ui
 end
-local function OpenSuiteSetup()
+local function OpenSetup()
+    if not MSUF.SuiteLink.CanOpenInstaller() then return M.OpenUnitFrameSetup() end
     if M.BlockCombatAction and M.BlockCombatAction() then return end
     if MSUF.SuiteLink.OpenInstaller() == true then
         if M.frame and M.frame:IsShown() then M.HideSlashMenuAndMinibar(M.frame) end
@@ -782,14 +783,11 @@ local function OpenSuiteSetup()
         M.ShowStatusFeedback(M.Tr("Suite Setup unavailable"), "danger", 1.4, true)
     end
 end
---- The setup card: Suite Setup (when the Suite is installed), the unit frame presets
---- and the MSUF homepage.
-function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
+-- One entry for new and existing installations. Resolve the installer on click.
+function Dashboard.BuildSetupLauncher(state, mainTop)
     local root, x0, mainW = state.root, state.x0, state.mainW
-    local canOpenSuite = MSUF.SuiteLink.CanOpenInstaller()
-    local suiteW, presetW, homepageW, gap = 168, 140, 206, 8
-    local widths = { presetW, homepageW }
-    if canOpenSuite then table.insert(widths, 1, suiteW) end
+    local setupW, homepageW, gap = 140, 206, 8
+    local widths = { setupW, homepageW }
     local rowW = -gap
     for i = 1, #widths do rowW = rowW + widths[i] + gap end
     local wide = mainW >= rowW + 300
@@ -803,31 +801,20 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
     local launcher = Card(root, "", x0, mainTop, mainW, launcherH, T.colors.panel2, T.colors.borderSoft)
     Kicker(launcher, "Get started", 16, -14)
     local titleInset = wide and rowW + 32 or 16
-    local titleText = canOpenSuite and "Set up the MSUF Suite, pick a frame preset or start from a community profile"
-        or "Pick a frame preset or start from a community profile"
+    local titleText = "Pick a frame preset or start from a community profile"
     local title = Label(launcher, "GameFontNormal", titleText, T.colors.text, 16, -34,
         mainW - 16 - titleInset, "LEFT")
     title:SetPoint("TOPRIGHT", launcher, "TOPRIGHT", -titleInset, -34)
     T.SetTranslatedText(title, M.Tr(titleText))
     WordWrap(title)
     local actionY = wide and -31 or -88
-    local placed = {}
-    local suite
-    if canOpenSuite then
-        suite = Button(launcher, "Suite Setup", 16, actionY, suiteW, 34,
-            OpenSuiteSetup, nil, "suite.setup", "ephemeral",
-            { help = "Opens Suite Setup: profile, modules and UI scaling." },
-            "Opens Suite Setup: profile, modules and UI scaling.")
-        suite._msuf2Label:SetWidth(suiteW - 16)
-        WordWrap(suite._msuf2Label)
-        placed[#placed + 1] = { suite, suiteW }
-    end
-    local presets = Button(launcher, "Frame presets", 16, actionY, presetW, 34, M.OpenUnitFrameSetup,
+    local help = MSUF.SuiteLink.CanOpenInstaller() and "Opens Suite Setup: profile, modules and UI scaling."
+        or "Choose a preset for your unit frames, or keep your current profile."
+    local setup = Button(launcher, "Setup", 16, actionY, setupW, 34, OpenSetup,
         nil, "dashboard.frame_presets", "ephemeral",
-        { keywords = { "Unit frame presets", "Choose a preset", "Frame setup" },
-          help = "Choose a preset for your unit frames, or keep your current profile." },
-        "Choose a preset for your unit frames, or keep your current profile.")
-    placed[#placed + 1] = { presets, presetW }
+        { keywords = { "Frame presets", "Unit frame presets", "Choose a preset", "Frame setup", "Suite Setup", "Redo Suite Setup" },
+          help = help }, help)
+    local placed = { { setup, setupW } }
     local homepage = Button(launcher, "Check out MSUF Homepage", 16, actionY, homepageW, 34,
         function() CopyLink("MSUF Homepage", "https://msuf.dev/") end,
         nil, "guided_setup.homepage", "action",
@@ -861,14 +848,6 @@ function Dashboard.BuildSetupLauncher(state, mainTop, ctx)
         homepage._msuf2Label:SetPoint("RIGHT", homepage, "RIGHT", -10, 0)
         homepage._msuf2Label:SetJustifyH("CENTER")
         WordWrap(homepage._msuf2Label)
-    end
-    if suite then
-        local function RefreshSuiteLabel()
-            local overview = M.GetSuiteOverview()
-            suite:SetText(M.Tr(overview and overview.needsSetup == false and "Redo Suite Setup" or "Suite Setup"), true)
-        end
-        ctx:AddRefresher(RefreshSuiteLabel)
-        RefreshSuiteLabel()
     end
     return launcherH
 end

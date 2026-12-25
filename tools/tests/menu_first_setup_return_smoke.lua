@@ -3,12 +3,21 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+local exists, hidden = nil, Secrets.New("boolean")
 local greetings = 0
 local function Open(saved)
     return MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
         beforeCore = function(world)
             MenuWorld.InstallNativeUnitInputs(world)
             local env = world.env
+            local nativeExists, secret = env.UnitExists, env.issecretvalue
+            env.issecretvalue = function(value) return Secrets.IsSecret(value) or secret(value) end
+            env.UnitExists = function(unit)
+                if unit == "target" and exists ~= nil then return exists end
+                return nativeExists(unit)
+            end
+            env.SetPortraitTexture = function(texture, unit) texture.setupPortraitUnit = unit end
             env.PlaySoundFile = function(path, channel)
                 assert(path == "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\MSUF_MoonwellLight.mp3" and channel == "SFX")
                 greetings = greetings + 1
@@ -48,12 +57,120 @@ local M, env, first = mw.M, mw.env, mw.core.FirstLoad6
 env.ReloadUI = function() end
 local seeded = env.MSUF_DB.general.slashMenuScale
 assert(seeded < 0.8, "the first menu does not fit itself to a 768 unit screen")
+-- MenuWorld opens Options without dispatching the real addon bind phase.
+mw.core.Lifecycle.Bound = true
 M.InvalidatePage("home")
 M.SelectPage("home")
 mw:RunTimers()
 assert(greetings == 1, "opening or rebuilding the first setup must play exactly one greeting")
 local suggested, steps = Preset(mw), Button(mw, "home", "Skip") ~= nil
 assert(suggested ~= "current", "no recommended layout")
+local function Inline(suite)
+    local view = assert(M.setupPreview, "the installer is missing its interactive scene")
+    assert(view:IsVisible() and view.inline and view.db and view.root:IsActive(), "inactive preset scene")
+    assert(not M.setupPreviewKey and not view.panel:IsShown(), "inline preview intercepted keyboard input")
+    assert((view.modules ~= nil) == suite, "incorrect module visibility")
+    assert(view.root.units.player:IsActive() and view.root.units.target:IsActive())
+    return view
+end
+local toolbarLevel
+local function CheckToolbar(view)
+    local level = view.panel:GetFrameLevel()
+    local top = view:GetFrameLevel() + 2 + mw.core.UF.Layers.ElementLevel(30, 30, 31)
+    assert(view.panel:IsVisible() and level > top, "try-on toolbar below preview elements")
+    assert(not toolbarLevel or toolbarLevel == level, "try-on toolbar level drifted on remount")
+    toolbarLevel = level
+end
+do
+    -- The shared widget stub only stores the parent. A parent change can also reset child levels.
+    local view = Inline(false)
+    local setParent = view.SetParent
+    function view:SetParent(parent)
+        local changed = self:GetParent() ~= parent
+        setParent(self, parent)
+        if changed then self.panel:SetFrameLevel(parent:GetFrameLevel() + 2) end
+    end
+end
+MenuWorld.FireVisibilityScripts(M.setupPreview)
+local beforeScale = M.setupPreview.db
+for i = 1, 7 do mw.core.EventBus:Publish("CONFIG_APPLIED", "MSUF_ApplyCastbarUnitAndSync") end
+assert(Inline(false).db == beforeScale, "live configuration replaced the staged draft")
+mw.core.EventBus:Publish("PLAYER_ENTERING_WORLD")
+assert(Inline(false).db == beforeScale, "world entry imported the same draft twice")
+for i = 1, 3 do mw.core.EventBus:Publish("UI_SCALE_CHANGED") end
+assert(Inline(false).db == beforeScale, "scale burst rebuilt a draft for intermediate sizes")
+mw.core.Scheduler.frame:GetScript("OnUpdate")()
+assert(Inline(false).db ~= beforeScale, "scale change did not rebuild the visible draft")
+-- Each named preset opens directly without first selecting it or saving.
+local scene = Button(mw, "home", "Try on"):GetParent():GetParent()
+local catalog = M.StandaloneFramePresets()
+assert(#catalog >= 10 and #scene.layoutCards == #catalog and scene:GetWidth() == 940 and scene:GetHeight() == 500)
+assert(scene.layoutPreview.canvas:GetWidth() == 312 and scene.brand:GetText() == M.Tr("Setup"))
+-- Compare against a separately installed profile, not a second preview.
+-- The other world owns its own emulated SavedVariables and client bindings.
+local installed = Open({ PlaySoundFile = function() return true end })
+local api = installed.core.PublicGlobals
+local fields = { "enabled", "width", "height", "offsetX", "offsetY", "point", "relativePoint", "anchorToUnitframe",
+    "anchorFrameName", "portraitMode", "portraitRender", "portraitSizeOverride", "portraitOffsetX", "portraitOffsetY",
+    "portraitShape", "healthColorMode", "gfBarMode", "showPowerBar", "powerBarDetached", "showPlayer", "growth",
+    "spacing", "frameBarShape", "showName", "showHP" }
+local function CheckImport(item, draft)
+    local name = "Preview " .. item.key
+    if item.factory then
+        assert(api.MSUF_CreateProfile(name) and api.MSUF_SwitchProfile(name))
+    else
+        assert(api.MSUF_ImportIntoNewProfile(name, item.compact))
+    end
+    for _, key in ipairs({ "player", "target", "targettarget", "boss", "focus", "pet", "gf_party", "gf_raid", "gf_mythicraid" }) do
+        local a, b = draft[key], installed.env.MSUF_DB[key]
+        assert((a ~= nil) == (b ~= nil), item.key .. "." .. key)
+        if a then
+            for _, field in ipairs(fields) do
+                assert(a[field] == b[field], item.key .. "." .. key .. "." .. field .. " differs after import")
+            end
+        end
+    end
+end
+for index, row in ipairs(scene.layoutCards) do
+    local watch
+    if catalog[index].key == "blizzard" and (flavor == "Mainline" or flavor == "Forever") then
+        exists = hidden
+        watch = Secrets.Watch(root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_SetupPreview.lua",
+            { strict = true, secretCalls = { "UnitExists" } })
+    else
+        exists = true
+    end
+    row.try:Click()
+    if watch then
+        local violations = watch()
+        assert(#violations == 0, table.concat(violations, "\n"))
+    end
+    local room = M.setupPreview
+    assert(not room.inline and room.index == index + 2 and room.db and not room.modules, "wrong standalone trial")
+    CheckToolbar(room)
+    local item = room.choices[room.index]
+    assert(item.key == catalog[index].key, "catalog and trial order differ")
+    CheckImport(item, room.db)
+    for key, sample in pairs(room.root.units) do
+        if sample:IsActive() then
+            local frame, spec = sample:Frame(), sample.spec.portrait
+            assert(frame:GetWidth() == sample.spec.width and frame:GetHeight() == sample.spec.height, item.key .. "." .. key .. " dimensions")
+            local holder = frame.MSUFPortraitHolder
+            local visible = holder and holder:IsShown() or false
+            assert(visible == spec.enabled, room.choices[room.index].label .. " / " .. key .. " portrait visibility")
+            if visible then
+                if spec.render == "2D" and (key == "player" or key == "target") then
+                    local wanted = key == "target" and not watch and "target" or "player"
+                    assert(frame.portrait.setupPortraitUnit == wanted, item.key .. " missing native " .. wanted .. " portrait for " .. key)
+                end
+                assert(holder:GetWidth() > 0 and holder:GetHeight() > 0 and holder:GetNumPoints() > 0)
+                assert(frame._msufPortraitModelActive or frame.portrait:IsShown(), key .. " portrait has no image")
+            end
+        end
+    end
+    exists = nil
+    assert(M.setupPreviewKey("ESCAPE") and Preset(mw) == suggested)
+end
 local originalDB = env.MSUF_DB
 local raid = originalDB.gf_raid
 local tiers, oldWidth, oldHeight, oldScale = raid.layoutTiersEnabled, raid.tier40Width, raid.tier40Height, raid._resolvedFrameScale
@@ -91,7 +208,7 @@ assert(preview.index == startIndex and #preview.choices >= 12)
 assert(M.setupPreviewKey("LEFT"))
 assert(M.setupPreviewKey("RIGHT"))
 assert(M.setupPreviewKey("ESCAPE"))
-assert(not preview:IsShown() and not preview.root:IsActive() and not preview.db and not M.setupPreviewKey)
+assert(Inline(false) == preview and not preview.choices, "Escape did not restore the embedded scene")
 assert(env.MSUF_DB == originalDB and Preset(mw) == suggested)
 assert(raid._resolvedFrameScale == .1234, "preview wrote the active raid scale")
 assert(mw.core.ProfileFields.Equal(originalDB, savedBefore), "preview changed live profile fields")
@@ -125,16 +242,51 @@ if mw.core.Client.IsRetail then
     local link = mw.core.SuiteLink
     local can, present, presets = link.CanPreviewSetup, link.CanContinueSetup, link.SetupFramePresets
     link.CanPreviewSetup, link.CanContinueSetup = function() return true end, function() return true end
-    link.SetupFramePresets = M.StandaloneFramePresets
+    -- With no Suite payload the host supplies raw presets. These need the
+    -- cold projection hints, including the fitted portrait and art layers.
+    link.SetupFramePresets = function() return nil end
     assert(M.OpenUnitFrameSetup())
     mw:RunTimers()
+    Inline(true)
     assert(Button(mw, "home", "Try on")):Click()
+    CheckToolbar(preview)
     local tested = 0
     for i = 1, #preview.choices do
         local item = preview.choices[preview.index]
         if item.key then
             tested = tested + 1
             assert(preview.modules and #preview.modules > 0 and preview.slots[1]:IsShown(), item.key)
+            local scene = preview.modules
+            assert(preview.count == (scene.raid and scene.raid.count or 5) and preview.boss == (scene.boss ~= nil), item.key)
+            for _, key in ipairs({ "player", "target", "focus", "pet", "boss1", "targettarget" }) do
+                local rect = scene[key == "boss1" and "boss" or key]
+                local unit = preview.root.units[key]
+                if rect and unit and unit:IsActive() then
+                    local frame = unit:Frame()
+                    assert(frame:GetWidth() == rect.width and frame:GetHeight() == rect.height, item.key .. " fitted " .. key)
+                end
+            end
+            if item.key == "nexus" then
+                assert(preview.db.boss.portraitWidth == 26, "Nexus boss portrait fit")
+            elseif item.key == "glow" then
+                local player = preview.db.player
+                assert(player.texLayer2Width == 188 and player.texLayer2Height == 39, "Glow health border fit")
+                assert(player.texLayer3Width == 133 and player.texLayer3Height == 17, "Glow power border fit")
+                assert(player.detachedPowerBarWidth == 128 and player.detachedPowerBarHeight == 12, "Glow power fit")
+            elseif item.key == "yulu" then
+                assert(preview.db.boss.portraitSizeOverride == 28, "Yulu boss portrait fit")
+                for _, key in ipairs({ "player", "target" }) do
+                    local row, sign = preview.db[key], key == "player" and -1 or 1
+                    assert(row.portraitWidth == 40 and row.portraitHeight == 40 and row.portraitSizeOverride == 40,
+                        key .. " portrait must use the same 1365 x 768 fit as the frame")
+                    assert(row.portraitOffsetX == sign * 90 and row.portraitOffsetY == -7, key .. " portrait origin")
+                    assert(row.texLayerWidth == 185 and row.texLayerHeight == 51 and row.texLayerOffsetX == sign * 23
+                        and row.texLayerOffsetY == -7, key .. " portrait artwork")
+                end
+            end
+            if scene.w1 then
+                assert(preview.anchors.w1.parts[1]:GetHeight() == scene.w1.config.barHeight, item.key .. " cached meter")
+            end
             preview.moduleButton:Click()
             assert(not preview.moduleLayer:IsShown())
             preview.moduleButton:Click()
@@ -144,10 +296,38 @@ if mw.core.Client.IsRetail then
         end
         assert(M.setupPreviewKey("RIGHT"))
     end
-    assert(tested >= 10 and privateRoot == preview.root)
+    assert(tested == #catalog and privateRoot == preview.root)
     assert(M.setupPreviewKey("ESCAPE"))
+    -- The Suite supplies a compact already fitted for this exact viewport.
+    -- The nearest reference size in the cold catalog is 1536 x 864.
+    local width, height = env.UIParent.GetWidth, env.UIParent.GetHeight
+    env.UIParent.GetWidth, env.UIParent.GetHeight = function() return 1506 end, function() return 847 end
+    local supplied
+    for _, item in ipairs(catalog) do
+        if item.key == "yulu" then
+            local envelope = assert(mw.core.PublicGlobals.MSUF_TryDecodeCompactString(item.compact))
+            local row = envelope.payload.player
+            row.width, row.height, row.portraitWidth, row.portraitOffsetX = 146, 36, 44, -100
+            supplied = { { name = item.name, key = item.key, recommended = true,
+                compact = assert(mw.core.PublicGlobals.MSUF_EncodeCompactTable(envelope)) } }
+        end
+    end
+    link.SetupFramePresets = function() return assert(supplied) end
+    assert(M.OpenUnitFrameSetup(supplied[1].name))
+    mw:RunTimers()
+    local function Exact()
+        local row = preview.db.player
+        assert(row.width == 146 and row.height == 36 and row.portraitWidth == 44 and row.portraitOffsetX == -100,
+            "a nearest-size hint overwrote the exact Suite fit")
+    end
+    Inline(true)
+    Exact()
+    assert(Button(mw, "home", "Try on")):Click()
+    Exact()
+    assert(M.setupPreviewKey("ESCAPE"))
+    env.UIParent.GetWidth, env.UIParent.GetHeight = width, height
     link.CanPreviewSetup, link.CanContinueSetup, link.SetupFramePresets = can, present, presets
-    assert(M.OpenUnitFrameSetup())
+    assert(M.OpenUnitFrameSetup(suggested))
     mw:RunTimers()
 end
 assert(Button(mw, "home", "Import a profile")):Click()

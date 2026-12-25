@@ -34,7 +34,48 @@ local harness = dofile(root .. "/tools/tests/suite_installer_harness.lua")
 local sizes = {SIZES}
 local hints = {player=true, target=true, focus=true, pet=true, targettarget=true,
     resource=true, playerPower=true, playerCast=true, targetCast=true, focusCast=true,
-    party=true, party1=true, boss=true, mainSwing=true, offSwing=true, combatTime=true}
+    party=true, party1=true, raid=true, playerDefensives=true, boss=true, mainSwing=true, offSwing=true, combatTime=true}
+-- Keep a display-only subset. Never serialize whole module settings or bindings.
+local fieldsByModule = {
+    damageMeter="bgColor bgAlpha barHeight barSpacing barAlpha barColor classColors rank showNames showValues showTitle headerVisible headerOutside headerColor headerAlpha headerHeight leftSize rightSize headerFontSize",
+    actionbars="buttonShape iconZoom", minimap="shape styleTexture styleAlpha infoClock",
+    objectives="backgroundColor backgroundOpacity campaignColor entrySize",
+    chat="panelColor panelAlpha fontSize", xpBar="customPanel xpTextSize",
+    playerAuras="iconZoom", cooldownManager="globalZoom ess_zoom uti_zoom def_zoom ext_zoom",
+}
+local frameArt = "portraitWidth portraitHeight portraitSizeOverride portraitOffsetX portraitOffsetY "
+    .. "texLayerWidth texLayerHeight texLayerOffsetX texLayerOffsetY "
+    .. "texLayer2Width texLayer2Height texLayer3Width texLayer3Height "
+    .. "powerBarHeight detachedPowerBarWidth detachedPowerBarHeight detachedPowerBarOffsetX detachedPowerBarOffsetY"
+local function style(item, fitted)
+    local c, values = item.config or {}, {}
+    if item.module == "frames" and fitted[item.key] then
+        local row = fitted[item.key]
+        for name in frameArt:gmatch("%S+") do
+            if type(row[name]) == "number" then values[name] = row[name] end
+        end
+    end
+    local function take(name) values[name] = c[name] end
+    for name in (fieldsByModule[item.module] or ""):gmatch("%S+") do take(name) end
+    if item.module == "actionbars" then
+        take(item.key.."RoundButtons")
+        take(item.key.."Keybind")
+    end
+    if item.kind == "meter" then take(item.key.."Type") end
+    if item.module == "dataTexts" then
+        local prefix = "bar"..item.key:sub(5)
+        for _, name in ipairs({"BackgroundEnabled","BackgroundColor","BackgroundOpacity","FontSize"}) do take(prefix..name) end
+        for i=1,12 do
+            take(prefix.."Slot"..i)
+            take(prefix.."Slot"..i.."Hidden")
+        end
+    end
+    if item.kind == "icons" then
+        take("borderSize")
+        take("borderColor")
+    end
+    return values
+end
 local function include(item)
     return item.module ~= "frames" or hints[item.key] or item.key:match("^boss%d") and not item.key:match("buff$")
 end
@@ -51,24 +92,26 @@ local function project(S, profile, frames, key, w, h)
     local function layout(n)
         return S.InstallerPreviewModel.Build(profile, frames, key, nil, {width=w, height=h, raid=n})
     end
-    local scene = layout(5)
-    for _, count in ipairs({20, 40}) do
-        local grid = layout(count).raid
-        if grid then
-            grid.key = count == 20 and "raid20" or "raid"
-            scene[#scene+1], scene[grid.key] = grid, grid
-        end
+    local scene, fitted, configs = layout(nil)
+    -- Preserve the installer's initial composition. Alternate group sizes
+    -- are user choices, never evidence that a preset starts in a raid.
+    if scene.raid then
+        local party = layout(5).party
+        if party then scene[#scene+1], scene.party = party, party end
     end
-    return scene
+    return scene, fitted, configs
 end
 local function emit(S, profile, frames, key, w, h)
-    local scene = project(S, profile, frames, key, w, h)
-    if verify then return verify(S, key, scene) end
+    local scene, fitted, configs = project(S, profile, frames, key, w, h)
+    if verify then return verify(S, key, scene, style, include, fitted, configs) end
     local right = project(S, profile, frames, key, w+4, h)
     local down = project(S, profile, frames, key, w, h+4)
     print("view", key, S.Client.isForever and 2 or 1, w, h, scene.externalFrames and 1 or 0)
     for _, item in ipairs(scene) do
-        if include(item) or item.key == "raid" or item.key == "raid20" then
+        if include(item) then
+            for name,value in pairs(style(item, fitted)) do
+                print("style",item.key,name,type(value),value)
+            end
             local x = anchor(item.x, (right[item.key] or item).x)
             local y = anchor(item.y, (down[item.key] or item).y)
             print("rect", item.key, item.module, item.kind, item.label, x, y,
@@ -122,7 +165,96 @@ end
 local fields = {"key","module","kind","label","x","y","width","height","count","columns","rows",
     "iconWidth","iconHeight","gap","cellWidth","cellHeight","artwork","compassArt","fillColor"}
 local checked, modules, anchorCount = 0, 0, 0
-local function verify(S, key, scene)
+-- Cross-check full rows, not just the owning frame or the first two
+-- examples. These assertions run for each projection on both clients.
+local function verifyFit(S, key, scene, frames, configs)
+    local function clear(x, y, w, h, r, name)
+        assert(x >= -1 and y >= -1 and x+w <= scene.width+1 and y+h <= scene.height+1, key .. " clipped " .. name)
+        assert(not r or x+w <= r.x+.01 or x >= r.x+r.width-.01 or y+h <= r.y+.01 or y >= r.y+r.height-.01,
+            key .. " " .. name .. " overlaps " .. (r and r.key or ""))
+    end
+    local c = configs.groupBloodlust
+    if c and c.enabled then
+        local k = c.scale / 100
+        assert(c.point == 1, key .. " group indicator anchor")
+        for _, r in ipairs(scene) do clear(c.x*k, -c.y*k, c.width*k, c.height*k, r, "groupBloodlust") end
+    end
+    c = configs.targetDistance
+    if not S.Client.isForever and c and c.enabled and c.attachTarget and scene.target then
+        local t, k = scene.target, c.scale / 100
+        local x, y = t.x + (t.width - c.width*k)/2 + c.attachX*k, t.y + t.height - c.attachY*k
+        for _, r in ipairs(scene) do clear(x, y, c.width*k, (c.fontSize+8)*k, r, "targetDistance") end
+    end
+    local meter = configs.damageMeter
+    if scene.w2 and meter then
+        assert(meter.w1Type ~= meter.w2Type or meter.w1Session ~= meter.w2Session, key .. " duplicate meters")
+    end
+    local units = frames.auras3.perUnit
+    local function pair(unit, r)
+        local lane = assert(units[unit], key .. " missing " .. unit .. " layout")
+        local row, shared = lane.layout, lane.layoutShared
+        assert(lane.overrideLayout and lane.overrideSharedLayout, key .. " inherited " .. unit .. " rows")
+        local function bounds(kind, count)
+            local size = row[kind .. "GroupIconSize"]
+            local width = size*count + row[kind .. "Spacing"]*(count-1)
+            local x = r.x + row[kind .. "GroupOffsetX"]
+            if row[kind .. "Anchor"] == "TOPRIGHT" then x = x + r.width - width end
+            return {key=unit .. kind, x=x, y=r.y - row[kind .. "GroupOffsetY"], width=width, height=size}
+        end
+        local b = bounds("buff", shared.maxBuffs)
+        local d = bounds("debuff", shared.maxDebuffs)
+        clear(b.x,b.y,b.width,b.height,d,b.key)
+        for _, bar in ipairs({b,d}) do
+            clear(bar.x,bar.y,bar.width,bar.height,r,bar.key)
+            clear(bar.x,bar.y,bar.width,bar.height,scene.focus,bar.key)
+            if unit:match("^boss") then
+                if key == "blizzard" then
+                    assert(bar.x+bar.width < r.x, "boss auras cover name or portrait")
+                else
+                    assert(bar.x >= r.x and bar.x+bar.width <= r.x+r.width, key .. " aura outside boss column")
+                end
+                for i=1,5 do
+                    clear(bar.x,bar.y,bar.width,bar.height,scene["boss"..i.."Cast"],bar.key)
+                end
+            end
+        end
+    end
+    if scene.pet then pair("pet", scene.pet) end
+    if key == "wayfarer" then pair("player", scene.player) end
+    if key == "centered" then
+        local row = units.player.layout
+        for _, name in ipairs({"buff", "debuff"}) do
+            local y = scene.player.y - row[name .. "GroupOffsetY"]
+            local size = row[name .. "GroupIconSize"]
+            assert(y >= scene.playerCast.y + scene.playerCast.height + 1 and y + size <= scene.resource.y - 1,
+                "player aura must fit between cast and resource")
+        end
+    end
+    if key == "deck" or key == "centered" or key == "glow" or key == "cinematic" or key == "nexus" or key == "yulu" then
+        local g = frames.general
+        assert(g.castbarTargetIconOffsetY == 0 and g.castbarTargetIconSize <= scene.targetCast.height,
+            key .. " target spell icon outside cast " .. tostring(g.castbarTargetIconSize) .. "/" .. scene.targetCast.height .. " y=" .. tostring(g.castbarTargetIconOffsetY))
+    end
+    if key == "blizzard" then
+        pair("target", scene.target)
+        -- A second line here occupies the next boss name or the target aura lane.
+        assert(frames.general.bossCastSpellNamePosition == "LEFT", "boss cast label outside its row")
+        assert(frames.general.castbarTargetSpellNamePosition == "LEFT", "target cast label in aura lane")
+        assert(meter.w1Height >= 50 and meter.w2Height >= 50, "meter shorter than the settings minimum")
+        local t, frame = scene.target, frames.target
+        local size = frame.portraitSizeOverride
+        local x = t.x + t.width + frame.portraitOffsetX
+        local y = t.y + (t.height - size)/2 - frame.portraitOffsetY
+        for _, name in ipairs({"w1","w2","quests"}) do
+            clear(x-8, y-8, size+16, size+16, scene[name], "target portrait border")
+        end
+    end
+    if key == "blizzard" or key == "yulu" then
+        for i=1,5 do pair("boss"..i, i == 1 and scene.boss or scene["boss"..i]) end
+    end
+end
+local function verify(S, key, scene, style, include, fitted, configs)
+    verifyFit(S, key, scene, fitted, configs)
     local read = readers[S.Client.isForever and 2 or 1]
     local view = assert(read(key, scene.width, scene.height), key)
     assert(math.abs(view.referenceWidth-scene.width)<.00001 and math.abs(view.referenceHeight-scene.height)<.00001)
@@ -130,6 +262,12 @@ local function verify(S, key, scene)
     local n = 0
     for _, original in ipairs(scene) do
         local item = view[original.key]
+        assert(not include(original) or item, key .. " missing anchor " .. original.key)
+        if item then
+            for name,value in pairs(style(original, fitted)) do
+                assert(item.config and item.config[name]==value, key .. "." .. original.key .. "." .. name)
+            end
+        end
         if original.module ~= "frames" then
             n, modules = n+1, modules+1
             assert(view[n] and view[n] == item, key .. " missing " .. original.key)
@@ -189,11 +327,12 @@ function M.SetupModulePreview(key, width, height)
     local catalog = MSUF.PublicGlobals.MSUF_TryDecodeCompactString(compact)
     if not catalog then return end
     local view = Nearest(catalog[MSUF.Client.IsForever and 2 or 1], width, height)
+    local styles = catalog[4]
     local scene = { width = width, height = height, referenceWidth = view[1],
         referenceHeight = view[2], externalFrames = view[3] }
     for _, index in ipairs(view[4]) do
         local r = catalog[3][index]
-        local item = { key = r[1], module = r[2], kind = r[3], label = r[4],
+        local item = { key = r[1], config = styles[r[22]], module = r[2], kind = r[3], label = r[4],
             x = r[7] + width * r[5] / 2, y = r[8] + height * r[6] / 2,
             width = r[9], height = r[10], count = r[11] or nil, columns = r[12] or nil,
             rows = r[13] or nil, iconWidth = r[14] or nil, iconHeight = r[15] or nil,
@@ -225,18 +364,34 @@ def sample(output):
         tag, *fields = line.split("\t")
         if tag == "view":
             key, client, w, h, external = fields
-            views = result.setdefault(key, [[], []])[int(client) - 1]
+            clients = result.setdefault(key, [[], [], {}])
+            views, styles = clients[int(client) - 1], clients[2]
+            config = {}
             rects = []
             views.append([number(w), number(h), external == "1", rects])
+        elif tag == "style":
+            item, name, kind, value = fields
+            if kind == "boolean":
+                value = value == "true"
+            elif kind == "number":
+                value = number(value)
+            elif kind == "string":
+                value = value.encode()
+            else:
+                raise ValueError(line)
+            config[name.encode()] = value
         elif tag == "rect" and len(fields) == 21:
             row = [False if value == "nil" else number(value) if 4 <= i < 18 else value.encode()
                    for i, value in enumerate(fields)]
+            if config:
+                row.append(styles.setdefault(tuple(sorted(config.items())), len(styles) + 1))
+                config = {}
             while row[-1] is False:
                 row.pop()
             rects.append(tuple(row))
         else:
             raise ValueError(line)
-    if not result or any(len(views) != len(VIEWS) for clients in result.values() for views in clients):
+    if not result or any(len(views) != len(VIEWS) for clients in result.values() for views in clients[:2]):
         raise ValueError("Incomplete Suite setup samples")
     return result
 
@@ -244,10 +399,11 @@ def sample(output):
 def compact(clients):
     rows = {}
     packed = []
-    for views in clients:
+    for views in clients[:2]:
         packed.append([[w, h, external, [rows.setdefault(row, len(rows) + 1) for row in rects]]
                        for w, h, external, rects in views])
     packed.append(list(rows))
+    packed.append([dict(style) for style in clients[2]])
     payload = zlib.compress(cbor2.dumps(packed), level=9, wbits=-15)
     return "MSUF3:" + base64.b64encode(payload).decode("ascii")
 

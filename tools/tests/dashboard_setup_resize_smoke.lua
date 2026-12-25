@@ -108,7 +108,7 @@ end
 local function CheckSearch()
     local wrapper = M.cache.home.wrapper
     local hero = assert(Find(wrapper, function(child) return child._msuf2SearchGreeting ~= nil end), "missing greeting card")
-    local launcher = assert(Button("Frame presets")):GetParent()
+    local launcher = assert(Button("Setup")):GetParent()
     assert(select(5, hero:GetPoint()) - hero:GetHeight() >= select(5, launcher:GetPoint()) + 8,
         "the greeting must be above setup on the regular dashboard")
     assert(not Find(wrapper, function(child) return child._msuf2SearchPlaceholder ~= nil end),
@@ -341,9 +341,8 @@ do
     general.slashMenuScale = oldScale
     M.ApplyMenuFrameScale(mw.win)
 end
-local _, suiteRight, suiteY = CheckButton("Suite Setup")
-local presetLeft, _, presetY = CheckButton("Frame presets")
-assert(suiteRight + 8 == presetLeft and presetY == suiteY, "Suite Setup and Frame Presets must sit next to each other")
+CheckButton("Setup")
+assert(not Button("Frame presets") and not Button("Suite Setup"), "duplicate setup launchers")
 local function CheckHomepageLogo(button, expected)
     for _, region in ipairs({ button:GetRegions() }) do
         if region:GetObjectType() == "Texture" and region:GetTexture() == expected then
@@ -368,8 +367,9 @@ CheckButton("Open Suite Modules", 16)
 needsSetup = false
 M.MarkMenuDataDirty("suite-completed")
 SelectHome()
-CheckButton("Redo Suite Setup")
-Button("Redo Suite Setup"):Click()
+CheckButton("Setup")
+assert(not Button("Redo Suite Setup"), "setup title changed on an existing installation")
+Button("Setup"):Click()
 assert(installerCalls == 1 and not mw.win:IsShown(), "Redo did not open the installer and hide the menu")
 assert(M.Open("home"))
 Settle()
@@ -450,11 +450,10 @@ for _, nextWidth in ipairs({ 830, 630, 540, 428, 1040 }) do
     CheckScaling()
     CheckChangelog()
     CheckChangelogTabs()
-    local _, setupEdge, setupY = CheckButton("Redo Suite Setup")
-    local presetLeft, _, presetY = CheckButton("Frame presets")
-    local _, _, homepageY = CheckButton("Check out MSUF Homepage")
-    assert(setupEdge + 8 == presetLeft and setupY == presetY, "setup buttons lost their row")
-    assert((homepageY < presetY) == (nextWidth - 44 < 562), "Homepage wrapped at the wrong width")
+    local _, setupEdge, setupY = CheckButton("Setup")
+    local homeLeft, _, homepageY = CheckButton("Check out MSUF Homepage")
+    assert((homepageY < setupY) == (nextWidth - 44 < 386), "Homepage wrapped at the wrong width")
+    if homepageY == setupY then assert(setupEdge + 8 == homeLeft, "setup action drifted") end
     CheckButton("Open Suite Modules")
 end
 assert(M.cache.home == wide, "returning to a width class did not reuse its Dashboard")
@@ -512,7 +511,7 @@ SelectHome(true)
 assert(not Button("MSUF Changelog") and not Button("Suite Changelog"), "changelog tabs appeared without Suite")
 CheckChangelog()
 assert(not Button("Suite Setup") and not Button("Redo Suite Setup"), "Suite setup appeared without Suite")
-CheckButton("Frame presets")
+CheckButton("Setup")
 CheckButton("Check out MSUF Homepage")
 CheckHomepageLogo(Button("Check out MSUF Homepage"), [[Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga]])
 
@@ -543,7 +542,7 @@ if core.Client.IsRetail then
     Settle()
     Button("Skip"):Click()
     Settle()
-    assert(not Owed() and Button("Frame presets"), "skipping quick setup did not return to the dashboard")
+    assert(not Owed() and Button("Setup"), "skipping quick setup did not return to the dashboard")
     assert(mw.env.MSUF_ActiveProfile == originalProfile and not FL:GetState().moveHint, "skip applied a profile or hint")
     Arm("fresh", "pending")
 end
@@ -553,7 +552,7 @@ SelectHome(true)
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload"), "standalone first run did not offer frame setup")
 Button("Open full settings"):Click()
 Settle()
-assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and Button("Check out MSUF Homepage"),
+assert(not M.IsUnitFrameSetupActive() and Button("Setup") and Button("Check out MSUF Homepage"),
     "leaving standalone setup did not return to the Dashboard")
 Arm("fresh", "pending")
 local function SceneTexts()
@@ -571,7 +570,7 @@ local function SceneTexts()
     Collect(M.cache.home.wrapper)
     return table.concat(texts, "\n")
 end
-Button("Frame presets"):Click()
+Button("Setup"):Click()
 Settle()
 assert(M.IsUnitFrameSetupActive() and Button("Apply and reload") and Button("Import a profile") and Button("Wago Profiles")
     and Button("Open full settings"), "the Frame Presets button did not open the no-Suite setup")
@@ -602,7 +601,7 @@ assert(not M.IsUnitFrameSetupActive() and reloads == 1 and cues == 1,
     "standalone setup did not finish with a reload and the level-up cue")
 assert(FL:GetState().status == "completed", "Apply and reload must complete the setup lifecycle")
 SelectHome(true)
-assert(Button("Frame presets") and not Button("Apply and reload"), "reopening the menu still shows completed setup")
+assert(Button("Setup") and not Button("Apply and reload"), "reopening the menu still shows completed setup")
 for _, status in ipairs({ "pending", "active", "later", "completed", "dismissed" }) do
     for _, withSuite in ipairs({ false, true }) do
         installed = withSuite
@@ -613,7 +612,7 @@ end
 installed = true
 Arm("upgrade", "pending", "saved_profiles_schema")
 SelectHome(true)
-assert(not M.IsUnitFrameSetupActive() and Button("Frame presets") and not Button("Continue with these frames"),
+assert(not M.IsUnitFrameSetupActive() and Button("Setup") and not Button("Continue with these frames"),
     "an upgrade showed the setup scene")
 assert(FL:GetState().status == "pending" and FL:GetState().installKind == "upgrade", "an upgrade record was rewritten")
 Arm("fresh", "pending")
@@ -636,12 +635,10 @@ Settle()
 assert(FL:GetState().status == "dismissed" and not Owed(), "leaving the setup must persist and return to the dashboard")
 assert(mw.env.MSUF_ActiveProfile == originalProfile and general.msufUiScale == originalScale,
     "leaving setup changed the existing profile or scale")
-assert(Button("Frame presets"), "frame presets could not reopen"):Click()
+assert(Button("Setup")):Click()
+assert(installerCalls == 2 and not mw.win:IsShown(), "completed setup did not open the same installer")
+assert(M.Open("home"))
 Settle()
-assert(M.IsUnitFrameSetupActive() and Button("Import a profile") and Button("Wago Profiles"), "frame presets lost a profile action")
-assert(Button("Open full settings")):Click()
-Settle()
-assert(not M.IsUnitFrameSetupActive() and Button("Frame presets"), "setup did not return to the dashboard")
 installed = true
 mw.env.MSUFSuite = {}
 FL:Dismiss("scale-check")

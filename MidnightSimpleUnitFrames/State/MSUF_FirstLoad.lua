@@ -698,6 +698,8 @@ function FirstLoad.QuickSetup(open)
     if not open then return false end
     local session = {
         quick = true,
+        -- Options can finish loading the language pack after this offer.
+        modeLabels = function() return MSUF.Translate("Quick setup"), MSUF.Translate("Full setup") end,
         frameNotice = FirstLoad.FrameNotice(),
         onBack = function()
             if state.status == "pending" then FirstLoad:DeferForSession("dashboard") end
@@ -708,13 +710,9 @@ function FirstLoad.QuickSetup(open)
             MSUF.OpenOptionsFromLauncher("home", function() MSUF.MSUF2.OpenSetupImport() end)
         end,
     }
-    suiteLaunch = function()
-        -- New Suites can stage an explicit quick or full installation from
-        -- the common picker. Keep the existing launcher for older hosts.
-        if MSUF.SuiteLink.CanPreviewSetup and MSUF.SuiteLink.CanPreviewSetup()
-            and MSUF.OpenOptionsFromLauncher and MSUF.OpenOptionsFromLauncher("home") ~= false then return true end
-        return open(session)
-    end
+    -- Use the Suite installer directly. Opening Home first would add a
+    -- second preset picker in front of the one that owns the pending install.
+    suiteLaunch = function() return open(session) end
     return true
 end
 

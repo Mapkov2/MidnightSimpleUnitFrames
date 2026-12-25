@@ -206,7 +206,8 @@ local function SetupChoices()
             if type(preset.compact) == "string" and preset.compact ~= "" then
                 if preset.recommended or not recommended then recommended = preset.name end
                 choices[#choices + 1] = { value = preset.name, label = preset.name, name = preset.name,
-                    compact = preset.compact, key = preset.key, translate = false,
+                    compact = preset.compact, key = preset.key, translate = false, standalone = standalone,
+                    samples = preset.samples,
                     factory = standalone and fresh and preset.key == "preMidnight" }
             end
         end
@@ -461,62 +462,24 @@ local function Draft(item)
     return review.Prepare(item.compact, MSUF.ProfileVariants.BaseSnapshot(M.EnsureDB(), true))
 end
 
-local function TryPreset(choices, picker, suite, repaint)
-    local function Prepare(item)
-        local db = Draft(item)
-        if db and db.general then PaintChoices(db, unitStyle, groupStyle) end
-        return db
-    end
-    M.OpenSetupPreview(choices, chosenPreset, suite, Prepare, function(item)
+local function Prepare(item, units, groups)
+    local db = Draft(item)
+    if db and db.general then PaintChoices(db, units or unitStyle, groups or groupStyle) end
+    return db
+end
+
+local function TryPreset(choices, picker, suite, repaint, initial)
+    M.OpenSetupPreview(choices, initial or chosenPreset, suite, Prepare, function(item)
         if chosenPreset ~= item.value then
             chosenPreset, previewLayout, suggested = item.value, nil, false
             if picker then picker:SetValue(chosenPreset) end
-            if repaint then repaint() end
         end
-    end)
+        repaint()
+    end, repaint)
 end
 
--- The page width of the smallest window (900 wide) less the scene's side margins: the scene is laid out once, so
--- one built in a wider window must still fit after the window is made smaller.
+-- Keep this cached page inside the narrowest desktop content area.
 local SCENE_MAX_WIDTH = 612
-
--- Read-only sample frames use the same staged profile and frame painters as Looks.
-local function SetupSample(scene, width, choices, top)
-    local column = floor((width - 56) / 3)
-    local keys = {}
-    for _, choice in ipairs(choices) do keys[choice.value] = choice end
-    local cachedKey, cachedDraft
-    scene:HookScript("OnHide", function() cachedKey, cachedDraft = nil, nil end)
-    local pictures = {}
-    for index, scope in ipairs({ "player", "target", "party" }) do
-        local picture = M.FramePicture.Create(scene, column, 104)
-        picture:SetPoint("TOPLEFT", scene, "TOPLEFT", 20 + (index - 1) * (column + 8), top)
-        picture:SetClipsChildren(true)
-        pictures[scope] = picture
-    end
-    local function Repaint(value, units, groups)
-        -- The scene reads live class colors. Before binding, that read can
-        -- initialize profiles while FramePicture is using a sample database.
-        if not MSUF.Lifecycle.Bound then return end
-        local key = value or chosenPreset
-        if key ~= cachedKey then
-            cachedKey = key
-            cachedDraft = key ~= "current" and keys[key] and Draft(keys[key]) or nil
-        end
-        local source = key == "current" and M.EnsureDB() or cachedDraft
-        local db = source and MSUF.ProfileFields.CopySnapshot(source)
-        if db and db.general then PaintChoices(db, units or unitStyle, groups or groupStyle) end
-        for scope, picture in pairs(pictures) do
-            picture:SetShown(db ~= nil)
-            if db then
-                picture:Paint(scope, db)
-                local conf = db[scope == "party" and "gf_party" or scope]
-                picture:SetMuted(conf and conf.enabled == false)
-            end
-        end
-    end
-    return Repaint, pictures
-end
 
 local function SetupFeatures(panel, width, y, repaint)
     local items = { { value = "preset", label = "Profile" }, { value = "on", label = "On" }, { value = "off", label = "Off" } }
@@ -535,26 +498,6 @@ local function SetupFeatures(panel, width, y, repaint)
     panel._msuf2ContentX, panel._msuf2CursorY = paired and size + 32 or 20, paired and y or y - 48
     Choice("Party", partyChoice, function(value) partyChoice = value end)
     return y - (paired and 50 or 98)
-end
-
-local function PresetShortcuts(panel, choices, width, picker, repaint)
-    local size = floor((width - 56) / 3)
-    for index = 1, 3 do
-        local item = choices[index + 2]
-        if item then
-            local pick = M.Theme.Button(panel, item.name, size, 30)
-            pick:SetPoint("TOPLEFT", panel, "TOPLEFT", 20 + (index - 1) * (size + 8), -58)
-            pick._msuf2SkipHistoryCheckpoint = true
-            pick:SetScript("OnEnter", function() repaint(item.value) end)
-            pick:SetScript("OnLeave", function() repaint() end)
-            pick:SetScript("OnClick", function()
-                if BlockedByCombat() then return end
-                picker:SetValue(item.value)
-                chosenPreset, suggested = item.value, false
-                repaint()
-            end)
-        end
-    end
 end
 
 local function StartDetails()
@@ -638,114 +581,156 @@ local function FrameDetails(ctx, scene, width, choices, withSuite)
     return true
 end
 
-local function StandaloneSetup(ctx, scene, width, choices, top)
-    local T, W = M.Theme, M.Widgets
-    local inner = width - 40
-    local half = floor((inner - 10) / 2)
-    local left = 20 - width / 2
-    local repaint, pictures = SetupSample(scene, width, choices, top)
-    local step = Text(scene, T, "GameFontHighlight", "1 / 2", T.colors.muted, "TOPRIGHT", -20, -20, 66, "RIGHT")
-    local first, second = CreateFrame("Frame", nil, scene), CreateFrame("Frame", nil, scene)
-    for _, panel in ipairs({ first, second }) do
-        panel:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, top - 112)
-        panel:SetSize(width, 220)
-        panel._msuf2ContentX, panel._msuf2CursorY = 20, -4
-    end
-    local picker = W.Dropdown(first, "Preset", choices, inner)
-    picker:SetValue(chosenPreset)
-    picker:SetOnValueChanged(function(value)
-        chosenPreset, suggested = value, false
-        repaint()
-    end)
-    W.BindDropdownPreview(picker, repaint)
-    if width >= 490 then PresetShortcuts(first, choices, width, picker, repaint) end
-    local bottom = SetupFeatures(second, width, BuildColorChoices(second, width, -4, repaint), repaint) - 6
-    local summary = Text(second, T, "GameFontHighlight", "", T.colors.text, "TOPLEFT", 20, bottom, inner, "LEFT")
-    bottom = bottom - 26
-    local function UpdateSummary()
-        for _, item in ipairs(choices) do
-            if item.value == chosenPreset then summary:SetText(item.label) break end
+-- Use the Suite installer's two columns, step header and preset rows.
+-- The surrounding Menu2 page owns visibility, keyboard focus and the import return.
+local Setup = M.SetupPreview
+local Pixel = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
+local function Label(parent, font, x, y, w, h)
+    local label = Text(parent, M.Theme, font, "", M.Theme.colors.text, "TOPLEFT", x, y, w, "LEFT")
+    label:SetHeight(h)
+    return label
+end
+
+local function Pane(parent, x, y, w, h)
+    local panel = M.Theme.Panel(parent, nil, M.Theme.colors.panel, M.Theme.colors.borderSoft)
+    panel:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, y)
+    panel:SetSize(w, h)
+    return panel
+end
+
+local function SetupButton(parent, x, y, width, caption, click)
+    local button = M.Theme.Button(parent, caption, width, 19, { noSearch = true, history = false })
+    button:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", x, y)
+    button._msuf2SkipHistoryCheckpoint = true
+    button.caption = button._msuf2Label
+    button:SetScript("OnClick", function() if not BlockedByCombat() then click() end end)
+    return button
+end
+
+local function PresetCard(parent, x, y, click)
+    local row = SetupButton(parent, x, y, 508, "", click)
+    row.title = row.caption
+    row.mark = Label(row, "GameFontNormalSmall", 388, -1, 105, 17)
+    return row
+end
+
+local function PresetBrowser(scene, choices, suite)
+    local panel = Setup.PreviewPanel(scene, Pane, Label, Pixel, CreateFrame)
+    scene.layoutPreview = panel
+    panel.title:SetText(Tr("Preview"))
+    local canvas = panel.canvas
+    local buttons, byKey = {}, {}
+    local picker, quick
+    local unavailable = Text(canvas, M.Theme, "GameFontHighlight", "Import failed.", M.Theme.colors.muted,
+        "CENTER", 0, 0, 296, "CENTER")
+    unavailable:Hide()
+    local name = Label(panel, "GameFontNormal", 14, -229, 312, 22)
+    local hint = Label(panel, "GameFontHighlightSmall", 14, -254, 312, 38)
+    hint:SetText(Tr("Preview only. Nothing is saved."))
+    local function Repaint(value, units, groups)
+        if not canvas:IsVisible() or not MSUF.Lifecycle.Bound or MSUF.Util.InCombat() then return end
+        if M.setupPreviewKey then return end
+        local key = value or chosenPreset
+        local item = byKey[key]
+        local db = item and Prepare(item, units, groups)
+        local modules = suite and item and item.key and M.SetupModulePreview(item.key, UIParent:GetWidth(), UIParent:GetHeight()) or nil
+        if modules and item.samples then item.samples.FromPreset(modules, item) end
+        unavailable:SetShown(not M.RenderSetupPreview(canvas, db, modules, Repaint, item and item.standalone))
+        name:SetText(item and item.label or "")
+        for id, button in pairs(buttons) do
+            button:SetActive(id == key)
+            button.mark:SetText(id == chosenPreset and Tr("Selected") or "")
         end
-        repaint()
+        if quick then quick:SetEnabled(byKey[chosenPreset].key ~= nil) end
     end
-    local function ShowStep(nextPage)
-        quickStep = nextPage and 2 or 1
-        first:SetShown(not nextPage)
-        second:SetShown(nextPage)
-        step:SetText(nextPage and "2 / 2" or "1 / 2")
-        UpdateSummary()
+    local function Choose(value)
+        chosenPreset, previewLayout, suggested = value, nil, false
+        picker:SetValue(value)
+        Repaint()
     end
-    CreateFooterButton(first, T, "Try on", "TOPLEFT", left, -98, half,
-        function() TryPreset(choices, picker, false, repaint) end, "setup_try")
-    CreateFooterButton(first, T, "Full setup", "TOPLEFT", 5, -98, half, StartDetails, "setup_full")
-    CreateFooterButton(first, T, "Wago Profiles", "TOPLEFT", left, -134, half, BrowseSetupProfiles, "setup_wago")
-    CreateFooterButton(first, T, "Import a profile", "TOPLEFT", 5, -134, half, M.OpenSetupImport, "setup_import")
-    CreateFooterButton(first, T, "Skip", "TOPLEFT", left, -173, half, LeaveUnitFrameSetup, "setup_skip")
-    local nextStep = CreateFooterButton(first, T, "Quick setup", "TOPLEFT", 5, -173, half, function() ShowStep(true) end, "setup_next")
-    local hint = Text(second, T, "GameFontHighlightSmall", "Presets and new colors are saved in a new profile.",
-        T.colors.muted, "TOPLEFT", 20, bottom, inner, "LEFT")
-    bottom = bottom - max(28, hint:GetStringHeight() or 0) - 12
-    CreateFooterButton(second, T, "Try on", "TOPLEFT", left, bottom, inner,
-        function() TryPreset(choices, picker, false, UpdateSummary) end, "setup_try_options")
-    bottom = bottom - 36
-    CreateFooterButton(second, T, "Back", "TOPLEFT", left, bottom, half, function() ShowStep(false) end, "setup_back")
-    local apply = CreateFooterButton(second, T, "Apply and reload", "TOPLEFT", 5, bottom, half,
-        function() FinishUnitFrameSetup(choices) end, "setup_continue")
-    if T.ApplyNeonEdge then
-        T.ApplyNeonEdge(nextStep, "ambient", { variant = "card" })
-        T.ApplyNeonEdge(apply, "ambient", { variant = "card" })
+    CreateFooterButton(panel, M.Theme, "Try on", "TOPLEFT", -156, -296,
+        312, function() TryPreset(choices, picker, suite, Repaint) end, "setup_try")
+    scene.layoutCards = {}
+    for _, item in ipairs(choices) do
+        local id = item.value
+        byKey[id] = item
+        if item.key then
+            local row = Setup.PresetRow(scene, #scene.layoutCards + 1, PresetCard, SetupButton, item.label,
+                function() Choose(id) end, function() TryPreset(choices, picker, suite, Repaint, id) end)
+            row:HookScript("OnEnter", function() Repaint(id) end)
+            row:HookScript("OnLeave", function() Repaint() end)
+            buttons[id] = row
+            scene.layoutCards[#scene.layoutCards + 1] = row
+        end
     end
-    local height = 112 - top + max(173, -bottom) + 52
-    scene:SetHeight(height)
-    ctx:SetContentHeight(height + 36)
-    second:SetHeight(52 - bottom)
-    ShowStep(quickStep == 2)
-    M.TrackRefresh(ctx, function()
-        if scene:IsVisible() and pictures.player.db == nil then repaint() end
-    end)
-    return true
+    if not byKey[chosenPreset] then chosenPreset, previewLayout, suggested = "current", nil, false end
+    scene._msuf2ContentX, scene._msuf2CursorY = 36, -92
+    picker = M.Widgets.Dropdown(scene, "Preset", choices, 508)
+    picker:SetValue(chosenPreset)
+    picker:SetOnValueChanged(Choose)
+    M.Widgets.BindDropdownPreview(picker, Repaint)
+    canvas:SetScript("OnShow", function() Repaint() end)
+    local function Ready(button)
+        quick = button
+        if quick then quick:SetEnabled(byKey[chosenPreset].key ~= nil) end
+        Repaint()
+    end
+    return picker, Repaint, Ready
+end
+
+local function SetupShown()
+    MSUF.SetFrameSetupVisible(true)
+    MSUF.PlaySetupSound()
+end
+
+local function SetupHidden()
+    MSUF.SetFrameSetupVisible(false)
 end
 
 local function BuildUnitFrameSetup(ctx)
     local automatic = not setupRequested or quickStep ~= nil
     setupRequested = true
-    local T, W = M.Theme, M.Widgets
-    local width = min(SCENE_MAX_WIDTH, max(280, (ctx.width or 760) - 24))
+    local T = M.Theme
+    local available = max(280, (ctx.width or 760) - 24)
     local scene = T.Panel(ctx.wrapper, nil, T.colors.panel2, T.colors.borderSoft)
-    scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -18)
-    scene:SetWidth(width)
-    if scene:IsVisible() then
-        MSUF.PlaySetupSound()
-    else
-        scene:HookScript("OnShow", MSUF.PlaySetupSound)
-    end
+    scene:SetPoint("TOP", ctx.wrapper, "TOP", 0, -12)
+    scene:HookScript("OnShow", SetupShown)
+    scene:HookScript("OnHide", SetupHidden)
+    if scene:IsVisible() then SetupShown() end
     local choices, withSuite = SetupChoices()
-    if fullStep then return FrameDetails(ctx, scene, width, choices, withSuite) end
-    -- No step counter: the Suite Setup window that follows counts its own steps.
-    Text(scene, T, "GameFontNormalLarge", "Set up your frames", T.colors.text, "TOPLEFT", 20, -18, width - 98, "LEFT")
-    local body = Text(scene, T, "GameFontHighlight",
-        "Choose a preset, then set health bar colors for unit frames and group frames.",
-        T.colors.muted, "TOPLEFT", 20, -54, width - 40, "LEFT")
+    if fullStep then
+        local width = min(SCENE_MAX_WIDTH, available)
+        scene:SetWidth(width)
+        return FrameDetails(ctx, scene, width, choices, withSuite)
+    end
+    local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
+    local first = Lifecycle():GetState()
+    local guided = automatic and not withSuite and MSUF.Client.IsRetail and FirstSetup(first)
+        and first.installReason ~= "debug_forced_fresh"
+    if guided then quickStep = quickStep or 1 end
+    local stacked = available < 660
+    local width = stacked and 580 or 940
+    scene:SetSize(width, 500)
+    local scale = min(1, available / width)
+    scene:SetScale(scale)
+    Setup.Header(scene, Label, guided and 2 or 1)
+    scene.title:SetText(Tr("Choose a preset"))
+    if guided then scene.step:SetText(quickStep .. " / 2") end
+    for i, segment in ipairs(scene.progress) do
+        segment:SetColorTexture(unpack(i <= (quickStep or 1) and T.colors.accent or T.colors.borderSoft))
+    end
+    local picker, repaint, ready = PresetBrowser(scene, choices, withSuite)
+    if stacked then
+        scene.layoutPreview:ClearAllPoints()
+        scene.layoutPreview:SetPoint("TOP", scene, "BOTTOM", 0, -10)
+    end
     local notice = MSUF.FirstLoad6.FrameNotice()
-    if notice then body:SetText(notice) end
-    local y = -64 - max(18, body:GetStringHeight() or 18)
-    local state = Lifecycle():GetState()
-    if automatic and not withSuite and MSUF.Client.IsRetail and FirstSetup(state)
-        and state.installReason ~= "debug_forced_fresh" then
-        return StandaloneSetup(ctx, scene, width, choices, y)
+    if notice and guided and quickStep == 1 then
+        scene.body:ClearAllPoints()
+        scene.body:SetPoint("TOPLEFT", scene, "TOPLEFT", 36, -350)
+        scene.body:SetSize(508, 42)
+        scene.body:SetText(notice)
     end
-    scene._msuf2ContentX, scene._msuf2CursorY = 20, y
-    local picker = W.Dropdown(scene, "Preset", choices, width - 40)
-    picker:SetValue(chosenPreset)
-    local quick
-    local function UpdateRoute()
-        if quick then quick:SetEnabled(chosenPreset ~= "current" and chosenPreset ~= "default") end
-    end
-    picker:SetOnValueChanged(function(value)
-        chosenPreset, previewLayout, suggested = value, nil, false
-        UpdateRoute()
-    end)
-    -- Profiles can change while the setup card is cached.
     local shownProfile = ActiveProfileName()
     M.TrackRefresh(ctx, function()
         local active = ActiveProfileName()
@@ -753,40 +738,55 @@ local function BuildUnitFrameSetup(ctx)
         shownProfile = active
         choices[1].label = Tr("Current profile") .. "  -  " .. active
         picker:SetValues(choices)
+        repaint()
     end)
-
-    y = BuildColorChoices(scene, width, y - 50)
-    local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
-    local note = withPreview and "Quick setup uses a preset. Full setup includes modules and UI scale."
-        or "Presets and new colors are saved in a new profile."
-    local hint = Text(scene, T, "GameFontHighlightSmall", note, T.colors.muted, "TOPLEFT", 20, y, width - 40, "LEFT")
-    y = y - max(22, hint:GetStringHeight() or 22) - 12
-    local innerWidth, left = width - 40, 20 - width / 2
-    local halfWidth = floor((innerWidth - 10) / 2)
     local function Action(label, id, callback, column)
-        local button = CreateFooterButton(scene, T, label, "TOPLEFT", column == 2 and 5 or left, y,
-            column and halfWidth or innerWidth, callback, id)
-        if column ~= 1 then y = y - 38 end
-        return button
+        local x = column == 2 and 294 or 36
+        return CreateFooterButton(scene, T, label, "TOPLEFT", x - width / 2, column and -457 or -412,
+            column and 250 or 508, callback, id)
     end
-    local try = Action("Try on", "setup_try", function() TryPreset(choices, picker, withSuite, UpdateRoute) end)
-    if T.ApplyNeonEdge then T.ApplyNeonEdge(try, "ambient", { variant = "card" }) end
-    if withPreview then
+    local function Step(step)
+        quickStep = step
+        InvalidateHome()
+    end
+    if not guided or quickStep == 2 then
+        local controls = CreateFrame("Frame", nil, scene)
+        local compact = available < 490 and not guided and not withPreview
+        local controlWidth = compact and 460 or 548
+        controls:SetSize(controlWidth, 108)
+        controls:SetPoint("TOP", scene, "TOPLEFT", 290, -344)
+        controls._msuf2ContentX = 20
+        local y = BuildColorChoices(controls, controlWidth, 0, repaint)
+        if guided then SetupFeatures(controls, 548, y, repaint) end
+    end
+    local quick
+    if guided then
+        if quickStep == 1 then
+            Action("Quick setup", "setup_next", function() Step(2) end, 1)
+            Action("Full setup", "setup_full", StartDetails, 2)
+        else
+            Action("Back", "setup_back", function() Step(1) end, 1)
+            Action("Apply and reload", "setup_continue", function() FinishUnitFrameSetup(choices) end, 2)
+        end
+    elseif withPreview then
         quick = Action("Quick setup", "setup_quick", function() PreviewFullLayout(choices, true) end, 1)
         Action("Full setup", "setup_full_layout", function() PreviewFullLayout(choices) end, 2)
-        UpdateRoute()
         Action("Customize frames", "setup_details", StartDetails)
     else
         Action("Full setup", "setup_full", StartDetails, 1)
         Action(withSuite and "Continue with these frames" or "Apply and reload", "setup_continue",
             function() ContinueUnitFrameSetup(choices, withSuite) end, 2)
     end
-    Action("Wago Profiles", "setup_wago", BrowseSetupProfiles, 1)
-    Action("Import a profile", "setup_import", M.OpenSetupImport, 2)
-    Action("Open full settings", "setup_leave", LeaveUnitFrameSetup)
-    local height = 16 - y
-    scene:SetHeight(height)
-    ctx:SetContentHeight(height + 36)
+    if not guided or quickStep == 1 then
+        local parent = stacked and scene.layoutPreview or scene
+        local x, y = stacked and -156 or 108, stacked and -401 or -457
+        CreateFooterButton(parent, T, "Wago Profiles", "TOPLEFT", x, y, 152, BrowseSetupProfiles, "setup_wago")
+        CreateFooterButton(parent, T, "Import a profile", "TOPLEFT", x + 160, y, 152, M.OpenSetupImport, "setup_import")
+        CreateFooterButton(scene.layoutPreview, T, guided and "Skip" or "Open full settings", "TOPLEFT",
+            -156, -344, 312, LeaveUnitFrameSetup, "setup_leave")
+    end
+    ctx:SetContentHeight((stacked and 940 or 500) * scale + 24)
+    ready(quick)
     return true
 end
 

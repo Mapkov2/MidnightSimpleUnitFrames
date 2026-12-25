@@ -404,6 +404,12 @@ end
 local API = {
     version = 1,
     OpenUnitFrameSetup = OpenUnitFrameSetup,
+    -- Only an opened installer may demand Options. Older hosts have no scene provider.
+    GetSetupPreview = function()
+        if PlayerInCombat() then return end
+        if not MSUF.OptionsLODReady and not MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded("setup preview") then return end
+        return MSUF.MSUF2.SetupPreview
+    end,
     PlaySetupSound = MSUF.PlaySetupSound,
     QuickSetup = function(open) return MSUF.FirstLoad6.QuickSetup(open) end,
     ApplyUIScaleProfile = ApplyUIScaleProfile,
