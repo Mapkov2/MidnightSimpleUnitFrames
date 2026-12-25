@@ -124,7 +124,9 @@ end
 
 local function ReminderCastButtonOnLeave(self)
     local tooltip = GameTooltip
-    if tooltip and tooltip:IsOwned(self) then tooltip:Hide() end
+    if tooltip and not (tooltip.IsForbidden and tooltip:IsForbidden()) and tooltip:IsOwned(self) then
+        tooltip:Hide()
+    end
 end
 
 local function EnsureReminderCastButton(store, parentFrame, slot)
@@ -137,6 +139,7 @@ local function EnsureReminderCastButton(store, parentFrame, slot)
         button:RegisterForClicks("AnyUp", "AnyDown")
         button:SetScript("OnEnter", ReminderCastButtonOnEnter)
         button:SetScript("OnLeave", ReminderCastButtonOnLeave)
+        button:SetScript("OnHide", ReminderCastButtonOnLeave)
         store[slot.slotKey] = button
     end
     return button

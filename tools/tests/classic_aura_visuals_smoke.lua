@@ -172,6 +172,23 @@ do
     auras = timed
     Update("ForceUpdate")
     assert(ownerChecks == 0, "tooltip ownership was checked after the pointer left the button")
+
+    -- B2-4: OnLeave must never hide another frame's tooltip, and hiding a hovered button must release ownership.
+    local hides = 0
+    local origHide = tooltip.Hide
+    tooltip.Hide = function(self) hides = hides + 1 owner = nil if origHide then return origHide(self) end end
+    button:GetScript("OnEnter")(button)
+    local foreign = env.CreateFrame("Frame")
+    tooltip:SetOwner(foreign, "ANCHOR_RIGHT")
+    hides = 0
+    button:GetScript("OnLeave")(button)
+    assert(hides == 0 and owner == foreign, "B2-4: OnLeave hid a tooltip owned by another frame")
+    button:GetScript("OnEnter")(button)
+    assert(owner == button, "B2-4: hover did not reclaim tooltip ownership")
+    hides = 0
+    button:GetScript("OnHide")(button)
+    assert(hides == 1 and owner == nil, "B2-4: OnHide did not release owned GameTooltip")
+    tooltip.Hide = origHide
 end
 Configure(true, "BAR_ONLY")
 Expect("Bar Only", false, true)

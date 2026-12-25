@@ -70,10 +70,10 @@ end
 
 local hoveredAuraButton
 local function OnAuraEnter(button)
-    hoveredAuraButton = button
     if not (button and button:IsVisible() and GameTooltip and not GameTooltip:IsForbidden()) then return end
     local lane = button._msufA3Lane
     if not (lane and lane.config and lane.config.showTooltip and button.auraInstanceID) then return end
+    hoveredAuraButton = button
     GameTooltip:SetOwner(button, "ANCHOR_CURSOR")
     if button._msufA3WeaponEnchantSlot then
         if GameTooltip.SetInventoryItem then GameTooltip:SetInventoryItem("player", button._msufA3WeaponEnchantSlot) end
@@ -106,8 +106,12 @@ local function RefreshHoveredAuraTooltip(button)
 end
 
 local function OnAuraLeave(button)
-    if not button or hoveredAuraButton == button then hoveredAuraButton = nil end
-    if GameTooltip and not GameTooltip:IsForbidden() then GameTooltip:Hide() end
+    if not button or hoveredAuraButton ~= button then return end
+    hoveredAuraButton = nil
+    if GameTooltip and not GameTooltip:IsForbidden()
+        and GameTooltip.GetOwner and GameTooltip:GetOwner() == button then
+        GameTooltip:Hide()
+    end
 end
 
 local function ApplyFont(fs, size)
@@ -237,6 +241,7 @@ local function ApplyButtonLayout(lane, button, index)
     else
         button:EnableMouse(cfg.showTooltip == true)
     end
+    if cfg.showTooltip ~= true and hoveredAuraButton == button then OnAuraLeave(button) end
     if button.Cooldown then
         if button.Cooldown.SetDrawSwipe then button.Cooldown:SetDrawSwipe(cfg.showCooldown == true and cfg.showCooldownSwipe ~= false) end
         if button.Cooldown.SetHideCountdownNumbers then button.Cooldown:SetHideCountdownNumbers(cfg.showCooldownText == false) end
@@ -309,6 +314,7 @@ local function CreateAuraButton(lane, index)
 
     button:SetScript("OnEnter", OnAuraEnter)
     button:SetScript("OnLeave", OnAuraLeave)
+    button:SetScript("OnHide", OnAuraLeave)
     ApplyButtonLayout(lane, button, index)
     button:Hide()
 
@@ -385,6 +391,7 @@ local function ShowButton(button)
 end
 
 local function HideButton(button)
+    if hoveredAuraButton == button then OnAuraLeave(button) end
     HideButtonVisual(button)
     -- ClearLane intentionally invalidates auraInstanceID before reaching this
     -- helper. Always hide here so a stale/missing visibility marker cannot
@@ -882,6 +889,7 @@ end
 --- Retail's missing placeholder does), so a render allocates nothing.
 local NO_AURA = { applications = 0 }
 local function ShowMissingIndicator(lane, button, unit)
+    if hoveredAuraButton == button then OnAuraLeave(button) end
     button.auraInstanceID = nil
     button._msufA3WeaponEnchantSlot = nil
     SetIcon(button, lane.config.icon)
