@@ -1277,6 +1277,9 @@ local function RequestRefresh(refreshIdentity)
     if timer and timer.After then timer.After(0, RunQueuedRefresh) else RunQueuedRefresh() end
 end
 GF.RequestAdditionalGroupsRefresh = RequestRefresh
+function GF.RequestAttachedTargetsRefresh()
+    if attachOn then RequestRefresh() end
+end
 function GF.RequestAdditionalGroupsKind(kind)
     if (kind or "party") ~= activeKind then RequestRefresh() end
 end

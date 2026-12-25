@@ -1003,6 +1003,8 @@ function GF.AdoptHeaderChild(child, header)
   if header and header._msufGFPriorityHeader == true then child._msufGFPriorityFrame = true end
   if kind then child._msufGFKind = kind end
   InstallChildAttrHook(child, kind)
+  -- An attached target bar hangs on this button, and the pass that builds the bars may have run before this birth.
+  if header == GF.headers.party and GF.RequestAttachedTargetsRefresh then GF.RequestAttachedTargetsRefresh() end
   return true
 end
 

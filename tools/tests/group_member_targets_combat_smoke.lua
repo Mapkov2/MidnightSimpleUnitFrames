@@ -227,6 +227,53 @@ do
     targetNames.party1target = nil
 end
 
+-- In an instance the header waits for the end of the fight, and the client tells the additional groups first (they registered
+-- first): the member who joined in the fight is born after their pass and still gets a bar. Without attached bars the birth
+-- asks for no second pass.
+for round, attached in ipairs({ true, false }) do
+    conf.targetsAttach = attached
+    Refresh()
+    local refresh, passes = GF.RefreshAdditionalGroups, 0
+    GF.RefreshAdditionalGroups = function(...) passes = passes + 1 return refresh(...) end
+    local frames, runtime, additional = h.widgets.frames, nil, nil
+    for i, candidate in ipairs(frames) do
+        local handler = candidate.scripts and candidate.scripts.OnEvent
+        local source = handler and debug.getinfo(handler, "S").source or ""
+        if source:find("MSUF_UF_Group_Runtime.lua", 1, true) then runtime = i end
+        if source:find("MSUF_GroupFrames_Additional.lua", 1, true) then additional = additional or i end
+    end
+    assert(runtime and additional, "fixture: the two event frames are missing")
+    local first, last = math.min(runtime, additional), math.max(runtime, additional)
+    local inInstance, runtimeFrame, additionalFrame = env.IsInInstance, frames[runtime], frames[additional]
+    frames[first], frames[last] = additionalFrame, runtimeFrame
+    env.IsInInstance = function() return true, "party" end
+    h:Event("PLAYER_ENTERING_WORLD")
+    h:RunTimers()
+    h:EnterCombat()
+    h:SetRoster({ "player", "party1", "party2", "party3", round == 2 and "party4" or nil })
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    passes = 0
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(attached or passes == 1, "without attached bars the end of the fight ran " .. passes .. " passes")
+    local count = 0
+    for _, member in ipairs(Members()) do
+        local unit = member:GetAttribute("unit")
+        if unit and unit ~= "player" then
+            count = count + 1
+            assert(not attached or Bound(member), unit .. " joined in an instance fight and has no attached target bar after it")
+        end
+    end
+    assert(count == 2 + round, "fixture: " .. count .. " party members after the instance fight")
+    env.IsInInstance, frames[runtime], frames[additional] = inInstance, runtimeFrame, additionalFrame
+    GF.RefreshAdditionalGroups = refresh
+    h:SetRoster({ "player", "party1", "party2" })
+    h:Event("PLAYER_ENTERING_WORLD")
+    conf.targetsAttach = true
+    Refresh()
+end
+
 -- An arena team is a raid group for the roster APIs and a party for the frames (Blizzard's ShouldShowArenaParty). Its member
 -- targets stay, attached or separate, also with "Use Party layout for raids up to 5 players": raid units on the frames then.
 do
