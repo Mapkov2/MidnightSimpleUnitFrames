@@ -800,7 +800,11 @@ end
 for _, key in ipairs(suiteRoot and keys or { "default", "made", "wayfarer" }) do
     Commit(Looks.Stage(key))
     local wanted = GroupArt()
-    local want, _, wantShadow = GroupFont()
+    local want, sourceFlags, sourceShadow = GroupFont()
+    -- A source Slug font masks the saved shadow switch. All groups keeps the destination font.
+    local source = M.EnsureDB()
+    local wantShadow = core.UF.FontScopedValue(source.gf_party, source.general, "textBackdrop", true)
+    Check(sourceShadow == (wantShadow and not sourceFlags:upper():find("SLUG", 1, true)), key .. ": incorrect source shadow")
     Commit(factory)
     local font, _, flags = M.EnsureDB().general.fontKey, GroupFont()
     wantShadow = wantShadow and not flags:upper():find("SLUG", 1, true)
