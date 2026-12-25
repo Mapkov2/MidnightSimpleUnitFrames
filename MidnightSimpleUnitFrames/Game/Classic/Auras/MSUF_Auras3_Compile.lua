@@ -422,7 +422,9 @@ local function NormalizeDispelTrigger(value, fallback)
         return "ANY_DEBUFF"
     elseif value == "PLAYER_CAST" or value == "CAST_BY_ME" or value == "MY_DEBUFF" then
         return "PLAYER_CAST"
-    elseif value == "BY_ME" or value == "PLAYER" or value == "DISPELLABLE_BY_ME" then
+    elseif value == "BY_ME" or value == "PLAYER" or value == "DISPELLABLE_BY_ME"
+        -- These clients know no filter for what the group can dispel: by group is by me here.
+        or value == "BY_RAID" or value == "RAID" or value == "GROUP" or value == "BY_GROUP" then
         return "BY_ME"
     end
     return fallback or "BY_ME"

@@ -232,4 +232,16 @@ assert(redraws == 1 and frame._msufA3DispelActive == false, "a removed Magic deb
 auras[2] = magic
 Update("UNIT_AURA", { addedAuras = { magic } })
 assert(redraws == 2 and frame._msufA3DispelActive == true, "a new Magic debuff did not redraw the border once: " .. redraws)
+-- "Dispellable by group" keeps its meaning beside a border on any dispel type. These clients have no filter for what the
+-- group can dispel: overlay and symbol then follow what the player can dispel, as the border does.
+local anyBorder, symbol = { dispel = true, dispelTrigger = "DISPEL_TYPE" }, { enabled = true, trigger = "BY_RAID" }
+for scope, spec in pairs({
+    unit = { border = anyBorder, dispelOverlay = { enabled = true, trigger = "BY_RAID" }, dispelSymbol = symbol },
+    group = { scope = "group", border = anyBorder,
+        group = { dispelOverlayEnabled = true, dispelOverlayTrigger = "BY_RAID", dispelSymbol = symbol } },
+}) do
+    local visual = A3._ClassicCompile.CompileFrameAuraVisual(spec)
+    assert(visual.borderTrigger == "DISPEL_TYPE" and visual.overlayTrigger == "BY_ME" and visual.symbol.trigger == "BY_ME",
+        scope .. ": Dispellable by group shows " .. visual.overlayTrigger .. " as overlay and " .. visual.symbol.trigger .. " as symbol")
+end
 print("classic_aura_visuals_smoke: ok (" .. flavor .. ")")
