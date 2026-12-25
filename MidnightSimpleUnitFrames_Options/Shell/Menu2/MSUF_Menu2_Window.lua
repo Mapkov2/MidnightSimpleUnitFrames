@@ -533,10 +533,21 @@ local function ApplyWindowLayout(frame, layout, rebuild, rebuildOptions)
     return true
 end
 -- Back to the plain "normal" state with no saved restore geometry; `closing`
--- also forgets the minimize bookkeeping.
+-- also forgets the minimize bookkeeping, while a maximized window stays maximized for the next opening.
 local function ResetWindowState(frame, closing)
-    frame._msuf2WindowState = "normal"
-    frame._msuf2RestoreLayout = nil
+    -- Until a zoom commits, the real window still has its previous geometry.
+    local anim = closing and frame._msuf2WindowLayoutAnim
+    if anim and anim.preview and not anim.committed and not anim.crossfadeBar and not anim.fromBar then
+        if frame._msuf2WindowState == "normal" then
+            frame._msuf2WindowState, frame._msuf2RestoreLayout = "maximized", anim.target
+        else
+            frame._msuf2WindowState = "normal"
+        end
+    end
+    if not closing or frame._msuf2WindowState ~= "maximized" then
+        frame._msuf2WindowState = "normal"
+        frame._msuf2RestoreLayout = nil
+    end
     if closing then
         frame._msuf2PreMinimizeLayout = nil
         frame._msuf2Minimized = nil
@@ -1147,8 +1158,9 @@ ApplyMenuFrameScale = function(frame, viewportChanged)
     local scale = EffectiveMenuScale(g.slashMenuScale)
     if frame:GetScale() ~= scale then frame:SetScale(scale) end
     if frame.windowControls and frame.windowControls._msuf2CaptionGroup then RefreshWindowControls(frame) end
-    if viewportChanged and frame._msuf2WindowState == "maximized" then
-        if frame._msuf2RestoreLayout then frame._msuf2RestoreLayout.viewportChanged = true end
+    local maximized = frame._msuf2WindowState == "maximized"
+    if maximized and (viewportChanged or frame:GetScale() ~= previousScale) then
+        if viewportChanged and frame._msuf2RestoreLayout then frame._msuf2RestoreLayout.viewportChanged = true end
         local layout = MaximizedWindowLayout(frame)
         if layout then ApplyRawFrameLayout(frame, layout) end
         ClampWindowSize(frame)
@@ -1157,7 +1169,7 @@ ApplyMenuFrameScale = function(frame, viewportChanged)
     else
         ClampWindowSize(frame)
     end
-    KeepWindowOnScreen(frame, viewportChanged and frame._msuf2WindowState ~= "maximized" and M._persistentMenuState)
+    KeepWindowOnScreen(frame, viewportChanged and not maximized and M._persistentMenuState)
     local currentW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local currentH = frame.GetHeight and frame:GetHeight() or WINDOW_H
     if math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1 or CONTENT_W ~= previousContentW then
@@ -1168,7 +1180,7 @@ ApplyMenuFrameScale = function(frame, viewportChanged)
     if frame:GetScale() ~= previousScale then
         T.RefreshTabLayouts(true)
         -- The saved place is in the window's own units: a shown window keeps the place it has at the new scale after a reload.
-        if frame:IsShown() and not viewportChanged then SaveWindowPosition(frame) end
+        if frame:IsShown() and not viewportChanged and not maximized then SaveWindowPosition(frame) end
     end
     if type(frame.RefreshMenuScaleControl) == "function" then frame:RefreshMenuScaleControl() end
 end

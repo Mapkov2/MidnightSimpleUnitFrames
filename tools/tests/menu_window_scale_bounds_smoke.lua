@@ -268,6 +268,52 @@ do
     end
     general.slashMenuSnapEnabled, state.windowX, state.windowTop = oldSnap, oldX, oldTop
 
+    -- A maximized window stays maximized when it is closed and opened again or gets another menu scale, and its button
+    -- brings the player's own size and place back.
+    general.slashMenuScale = .8
+    M.ApplyMenuFrameScale(win)
+    local own = { win:GetLeft(), win:GetTop() }
+    local savedX, savedTop = state.windowX, state.windowTop
+    for _, action in ipairs({ "close", "scale" }) do
+        win.maximizeButton:Click()
+        mw:RunTimers()
+        local full = win:GetWidth()
+        if action == "close" then
+            M.HideSlashMenuAndMinibar()
+            assert(M.Open("home"))
+        else
+            general.slashMenuScale = .72
+            M.ApplyMenuFrameScale(win)
+            mw:RunTimers()
+            assert(state.windowX == savedX and state.windowTop == savedTop, "a new menu scale saved the place of the maximized window")
+        end
+        assert(win._msuf2WindowState == "maximized" and win:GetWidth() >= full,
+            ("%s: %s left the maximized window %s and %d wide, it was %d"):format(client, action, win._msuf2WindowState, win:GetWidth(), full))
+        Fit("maximized after " .. action)
+        general.slashMenuScale = .8
+        M.ApplyMenuFrameScale(win)
+        win.maximizeButton:Click()
+        mw:RunTimers()
+        assert(win:GetWidth() == 1700 and win:GetHeight() == 860 and math.abs(win:GetLeft() - own[1]) < .5
+            and math.abs(win:GetTop() - own[2]) < .5, ("%s: %s lost the player's window size or place"):format(client, action))
+    end
+
+    -- Close during the preview, on either side of the geometry commit.
+    for _, action in ipairs({ "maximize", "restore", "minimize" }) do
+        if action ~= "maximize" then win.maximizeButton:Click() end
+        M.Theme.ReducedMotionEnabled = function() return false end
+        if action == "minimize" then win.minimizeButton:Click() else win.maximizeButton:Click() end
+        local animation = assert(win._msuf2WindowLayoutAnim)
+        World.FireScript(animation.driver, "OnUpdate", action == "maximize" and .26 or .08)
+        M.HideSlashMenuAndMinibar()
+        M.Theme.ReducedMotionEnabled = function() return true end
+        assert(M.Open("home"))
+        assert(win._msuf2WindowState == "maximized", "closing during " .. action .. " lost the maximized window")
+        win.maximizeButton:Click()
+        mw:RunTimers()
+        assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "closing during " .. action .. " lost the restore size")
+    end
+
     -- Returning control to Blizzard may not send a scale event.
     local savedUI = general.UIScale
     local function ProfileScale(value)
