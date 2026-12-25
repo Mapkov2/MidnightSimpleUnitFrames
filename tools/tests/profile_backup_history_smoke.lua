@@ -42,22 +42,26 @@ assert(restored ~= snapshots[2].entry.data and restored.future ~= snapshots[2].e
 restored.future.version = 99
 assert(H.Literal(bucket) == bytes, "editing restored profile mutated history")
 assert(not schema.RestoreProfileBackup("Future", "unknown"), "unknown backup key accepted")
--- Upgrade the previous one-entry layout without losing its original snapshot.
-account._newerRevisionBackups.Legacy = { revision = 18, data = Copy(snapshots[2].entry.data) }
-account.profiles.Legacy = Copy(snapshots[4].entry.data)
-schema.RestorePersistence(account.profiles.Legacy)
-assert(#account._newerRevisionBackups.Legacy.order == 2, "legacy backup was not retained on upgrade")
 local identity = bucket.identity
 assert(world.core.PublicGlobals.MSUF_RenameProfile("Future", "Renamed"))
 assert(account._newerRevisionBackups.Renamed == bucket and bucket.identity == identity, "rename lost profile identity/history")
 assert(account._newerRevisionBackups.Future == nil, "rename left stale named history")
 assert(world.core.PublicGlobals.MSUF_DeleteProfile("Renamed"))
 assert(world.core.PublicGlobals.MSUF_CreateProfile("Renamed"))
+-- Model a complete newer profile, not a sparse payload with a mismatched revision.
+local _, status = schema.RestorePersistence(account.profiles.Renamed)
+assert(status ~= "rejected", "new profile cannot be decoded")
 account.profiles.Renamed._msufDefaultsRevision = 21
 schema.RestorePersistence(account.profiles.Renamed)
 assert(account._newerRevisionBackups.Renamed.identity ~= identity, "recreated profile reused deleted identity")
 local archived = assert(schema.RestoreProfileBackup("Recovered", snapshots[2].key))
 assert(H.Literal(archived) == originals[2], "deleted profile history cannot be restored")
+-- Keep unrelated copies out of the account budget until the archived snapshot has been checked.
+-- Upgrade the previous one-entry layout without losing its original snapshot.
+account._newerRevisionBackups.Legacy = { revision = 18, data = Copy(snapshots[2].entry.data) }
+account.profiles.Legacy = Copy(snapshots[4].entry.data)
+schema.RestorePersistence(account.profiles.Legacy)
+assert(#account._newerRevisionBackups.Legacy.order == 2, "legacy backup was not retained on upgrade")
 account.profiles.LegacyRestore = Copy(world.env.MSUF_DB)
 account._newerRevisionBackups.LegacyRestore = { revision = 18, data = Copy(snapshots[2].entry.data) }
 assert(H.Literal(assert(schema.RestoreProfileBackup("LegacyRestore"))) == originals[2], "legacy snapshot cannot be restored before upgrade")
