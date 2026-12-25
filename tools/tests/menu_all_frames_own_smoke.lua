@@ -131,6 +131,8 @@ Case("page", function()
     local saved = db.general.frameDefaults
     assert(not (saved and saved.nameFontSize ~= nil), "the profile saved an All frames name size")
     -- Target of Target's name size is apart from what most frames use: its row is own, Player's follows.
+    db.targettarget.enabled = true
+    M.SyncExternalHistoryState()
     local ui = Editor("targettarget")
     local part, own = Find(ui.parts, "targettarget.nameFontSize")
     assert(own, "no Target of Target name size row")
@@ -139,7 +141,13 @@ Case("page", function()
     local _, follows = Find(units.Parts("player"), "player.nameFontSize")
     assert(follows and Own.Side(follows, "player") == false, "Player follows an unsaved All frames value but is own")
     local _, party = Find(M.EditorShell.Module("groupframes").adapter.Parts("party"), "gf_party.nameFontSize")
-    assert(party and Own.Side(party, "gf_party") == true, "Party's own name size follows")
+    assert(party and Own.Side(party, "gf_party") == false, "Party follows the shared name size but is own")
+    local savedParty = db.gf_party.nameFontSize
+    db.gf_party.nameFontSize = 23
+    Announce()
+    assert(Own.Side(party, "gf_party") == true, "Party's own name size follows")
+    db.gf_party.nameFontSize = savedParty
+    Announce()
     -- A status row: its field comes from the status catalog, built for that row alone.
     local _, marker = Find(units.Parts("player"), "player.showRaidMarker")
     assert(marker and marker.section == "status_icons", "no Player raid marker status row")
@@ -159,10 +167,10 @@ Case("page", function()
     local steps = Steps()
     World.FireScript(holder.styleDefault, "OnClick", "LeftButton")
     mw:RunTimers()
-    assert(Value("targettarget.nameFontSize") == 14 and Steps() == steps + 1,
+    assert(Value("targettarget.nameFontSize") == 11 and Steps() == steps + 1,
         "the All frames button did not write the value most frames use in one step: " .. tostring(Value("targettarget.nameFontSize")))
     -- It saves the value it wrote as the All frames value (Project): the row then follows and shows no button.
-    assert(Own.Side(own, "targettarget") == false and db.general.frameDefaults.nameFontSize == 14 and not holder.styleDefault:IsShown(),
+    assert(Own.Side(own, "targettarget") == false and db.general.frameDefaults.nameFontSize == 11 and not holder.styleDefault:IsShown(),
         "Target of Target follows All frames but is still own")
     assert(M.Undo())
     mw:RunTimers()
@@ -195,9 +203,10 @@ Case("vote", function()
     local marker = Access(Row("raidMarkerSize"))
     assert(marker.get() == 14, "a fresh profile shows raid marker size " .. tostring(marker.get()) .. ", not what most frames use (14)")
     assert(OwnScopes(Row("raidMarkerSize")) == (mythic and "mythicraid" or ""), "own raid marker frames: " .. OwnScopes(Row("raidMarkerSize")))
-    -- The group frames' factory name size is smaller, Target of Target's too: those are the own frames.
+    -- Modern Raid UI ships 11 for Player, Target and the groups. Pet and Target of Target are smaller.
     local name = Row("nameFontSize")
-    assert(Access(name).get() == 14 and OwnScopes(name) == (mythic and "mythicraid " or "") .. "party raid targettarget",
+    local larger = (M.SupportsFrameScope("arena") and "arena " or "") .. (M.SupportsFrameScope("focus") and "focus focustarget " or "")
+    assert(Access(name).get() == 11 and OwnScopes(name) == larger .. "pet pettarget targettarget",
         "own name size frames: " .. OwnScopes(name))
     -- The aura icon size: the own frames are exactly those with a slot (saved or not) apart from the shown value, per slot.
     local icon = Row("groupIconSize")
@@ -210,6 +219,22 @@ Case("vote", function()
         apart[frame.scope] = nil
     end
     assert(not next(apart), "a frame apart from All frames is not listed as own: " .. tostring(next(apart)))
+    if client == "Forever" then
+        -- Player and Target vote 24, Focus and Boss 34. Ties prefer the initial value.
+        assert(shown == 24 and icon.initial == 24, "Forever icon tie did not keep 24")
+        local layout = db.auras3.perUnit.target.layout
+        local before, debuff = layout.buffGroupIconSize, layout.debuffGroupIconSize
+        layout.buffGroupIconSize = 34
+        layout.debuffGroupIconSize = 34
+        M.UnitEditorAuraRows.Invalidate()
+        Announce()
+        shown = Access(icon).get()
+        assert(shown == 34, "Target did not break the icon tie")
+        layout.buffGroupIconSize, layout.debuffGroupIconSize = before, debuff
+        M.UnitEditorAuraRows.Invalidate()
+        Announce()
+        assert(Access(icon).get() == 24, "the restored icon tie did not return to 24")
+    end
     assert(shown ~= icon.initial, "the aura icon size shows its initial value " .. tostring(shown) .. ", not what most frames use")
 end)
 
@@ -284,10 +309,24 @@ Case("globals", function()
     end
 end)
 
+-- A profile with the old shared text sizes. Keep Party and Raid apart even when the shipped preset matches Player.
+local function TextSizes()
+    if db.general.frameDefaults then db.general.frameDefaults.nameFontSize = nil end
+    db.general.nameFontSize, db.general.hpFontSize = 14, 14
+    for _, scope in ipairs({ "player", "target", "pet", "pettarget", "focus", "focustarget", "boss", "arena", "targettarget" }) do
+        local conf = db[scope]
+        if conf then
+            conf.nameFontSize = scope == "targettarget" and 10 or 14
+            conf.hpFontSize, conf.hpTextRightFontSize = 14, nil
+        end
+    end
+    db.gf_party.nameFontSize, db.gf_raid.nameFontSize = 12, 12
+    M.SyncExternalHistoryState()
+end
+
 Case("factory", function()
-    -- A slot the profile never saved shows what its frame draws: a group frame's own default (Raid's name size 10, where the
-    -- factory profile says 12), a unit frame's factory value. Party's and Raid's name size (and Mythic raid's raid marker size) are
-    -- apart ab Werk: own before any edit, untouched and unsaved through an edit, written by a release.
+    TextSizes()
+    -- A missing group slot uses its group default (Raid 10, shipped 11), remains unsaved on edit and is written by a release.
     local function Check(id, odd)
         local row = Row(id)
         local access = Access(row)
@@ -344,6 +383,7 @@ Case("factory", function()
 end)
 
 Case("inherit", function()
+    TextSizes()
     -- Every slot votes with the value its page shows and is own exactly when that is apart; an edit then moves the others only.
     local function Check(id, value, PageValue, need)
         local row = Row(id)
@@ -462,10 +502,11 @@ Case("inherit", function()
 end)
 
 Case("edit", function()
-    -- Party and Raid own their factory name size; Target gets a value of its own.
+    TextSizes()
+    -- Party and Raid own their name size. Give Target a separate value too.
     local row = Row("nameFontSize")
     local access = Access(row)
-    -- An unsaved slot whose factory value is the All frames value follows.
+    -- The unsaved Pet name size inherits the shared text size and follows.
     db.target.nameFontSize, db.pet.nameFontSize = 30, nil
     M.SyncExternalHistoryState()
     local party, raid = Value("gf_party.nameFontSize"), Value("gf_raid.nameFontSize")
@@ -529,10 +570,22 @@ Case("release", function()
     assert(M.Undo())
     mw:RunTimers()
     M.FrameDefaults.Slots(row, function(_, path, value) assert(value == kept[path], "Undo lost " .. path) end)
-    assert(Own.Release({ Row("cooldownDecimalSeconds") }, "raid") == false and Steps() == steps, "a release of nothing own made a step")
+    local decimals = Row("cooldownDecimalSeconds")
+    if client == "Forever" then
+        assert(OwnScopes(decimals) == "party pet raid" and Own.Release({ decimals }, "raid"))
+        assert(OwnScopes(decimals) == "party pet" and Steps() == steps + 1, "Raid did not release its own decimals alone")
+        steps = steps + 1
+    end
+    assert(Own.Release({ decimals }, "raid") == false and Steps() == steps, "a release of nothing own made a step")
+    if client == "Forever" then
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(OwnScopes(decimals) == "party pet raid", "Undo lost Raid's decimals")
+    end
 end)
 
 Case("drag", function()
+    TextSizes()
     local ui = Editor("all frames")
     local row
     for _, s in ipairs(ui.partByKey.Name.settings) do if s.id == "nameFontSize" then row = s end end
@@ -670,6 +723,11 @@ Case("family", function()
     if not boss and not arena then return print("family: " .. client .. " has no boss or arena frames") end
     local row = Row("cooldownDecimalSeconds")
     local access = Access(row)
+    if client == "Forever" then
+        -- Start the family edit with no pre-existing Pet or group spell indicator overrides.
+        assert(OwnScopes(row) == "party pet raid" and Own.Release({ row }))
+        assert(OwnScopes(row) == "", "the initial release left own decimals")
+    end
     local shown = access.get()
     local function Path(unit) return "auras3.perUnit." .. unit .. ".layoutShared.buffCooldownDecimalSeconds" end
     local function Set(unit, value)
@@ -792,12 +850,19 @@ end)
 Case("castfont", function()
     Catalog()
     local spell, time = globals["general.castbarSpellNameFontSize"], globals["general.castbarTimeFontSize"]
-    assert(OwnScopes(spell) == "" and OwnScopes(time) == "", "a fresh profile owns castbar text sizes")
+    local fresh = (M.SupportsFrameScope("boss") and "boss " or "") .. (M.SupportsFrameScope("focus") and "focus " or "") .. "player target"
+    assert(OwnScopes(spell) == fresh and OwnScopes(time) == "", "unexpected factory castbar sizes: " .. OwnScopes(spell))
     local g = db.general
     local keys = { "fontSize", "castbarSpellNameFontSize", "castbarTimeFontSize", "castbarPlayerSpellNameFontSize",
-        "castbarTargetSpellNameFontSize", "castbarPlayerTimeFontSize", "castbarTargetTimeFontSize" }
+        "castbarTargetSpellNameFontSize", "castbarPlayerTimeFontSize", "castbarTargetTimeFontSize", "castbarFocusSpellNameFontSize",
+        "castbarFocusTimeFontSize", "bossCastSpellNameFontSize", "bossCastTimeFontSize" }
     local kept = {}
-    for i, k in ipairs(keys) do kept[i] = g[k] end
+    for i, k in ipairs(keys) do
+        kept[i] = g[k]
+        if i > 3 then g[k] = nil end
+    end
+    M.SyncExternalHistoryState()
+    assert(OwnScopes(spell) == "" and OwnScopes(time) == "", "inherited castbar text sizes are own")
     -- Player's spell size is the one it shows anyway (the font size), Target's is its own; the times alike against a shared 12.
     g.fontSize, g.castbarSpellNameFontSize, g.castbarTimeFontSize = 14, 0, 12
     g.castbarPlayerSpellNameFontSize, g.castbarTargetSpellNameFontSize = 14, 18
@@ -1032,6 +1097,7 @@ end)
 -- An indicator text without a size of its own has its frame's name size, a Ghost, AFK or DND text without a value of its own the
 -- Dead / Offline text's: their rows show a write of that row as a fresh read does.
 Case("heirs", function()
+    TextSizes()
     Catalog()
     local function Shown()
         local list = {}
@@ -1154,6 +1220,8 @@ end
 Case("framepage", function()
     local g = db.general
     local kept = Copy(db)
+    -- Inherit the name format so its compound row does not take the first dot ahead of Name size.
+    db.gf_party.fontOverride, db.gf_party.fontStyle = false, nil
     g.barMode, g.darkMode, g.useClassColors, g.healthGlossEnabled, g.healthGlossStrength = "dark", true, false, true, 30
     for _, page in ipairs({
         { scope = "target", conf = "target", rows = {
