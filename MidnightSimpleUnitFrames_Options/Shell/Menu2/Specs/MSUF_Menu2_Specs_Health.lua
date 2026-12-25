@@ -76,7 +76,8 @@ Specs.AddRow("unit.basics.enable_now", function(env)
                 UP.SetBool(unit, "enabled", true, "MSUF2_FRAME_ENABLED", { preview = true })
             end
             if unit == "focustarget" then
-                M.RunWithHistory(M.Tr("Enable Focus"), "uf_focustarget:enable_focus", EnableFrame)
+                -- Two units change: a source that names one of them would restore that one only.
+                M.RunWithHistory(M.Tr("Enable Focus"), "menu:enable_focus", EnableFrame)
             else
                 EnableFrame()
             end

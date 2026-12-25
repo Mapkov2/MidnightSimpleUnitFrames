@@ -12,7 +12,7 @@
 --    saved key and view of the 7.0 control), open the editor on their scope and on a part that lists the control.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = World.Open(root, client, { open = false, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+local mw = World.Open(root, client, { open = false, keepFlush = true, clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = World.InstallNativeUnitInputs })
 local M = mw.M
 local GLOBAL = "all frames"
@@ -148,6 +148,8 @@ if client ~= "Vanilla" then
     assert(mw.M.Undo(), "Enable Focus did not create an undo step")
     assert(db.focus.enabled == false and db.focustarget.enabled == false,
         "one Undo did not restore both Focus and Focus Target")
+    mw:RunTimers()
+    assert(mw.core.UF.Config.GetSpec("focus").enabled == false, "Undo of Enable Focus did not reach the Focus frame")
     local function Listed(focus, focusTarget)
         db.focus.enabled, db.focustarget.enabled = focus, focusTarget
         local tab = Editor("focustarget")
