@@ -175,6 +175,11 @@ if flavor == "Forever" then
     Check(texture == normalIcon, "a completed crate quest still overrode the icon")
 end
 
+for spell, castName in pairs({ [423341] = "Khaz Algar Mining", [471013] = "Midnight Mining" }) do
+    Cast(castName, "Sealed Dispatch", spell)
+    Check(texture == 132784, castName .. " kept the spell icon on an ore named like its item")
+end
+
 local previousItemReads = itemReads
 local genericGUID = Cast("Opening", "Sealed Dispatch", 214058)
 Check(texture == 132784, "a public object name with a matching item must resolve an unlisted opening cast")

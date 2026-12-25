@@ -66,6 +66,8 @@ do
         [1221363] = true, [1269930] = true, [1308379] = true,
         [2366] = true, [2368] = true, [2369] = true, [2371] = true, [3570] = true,
         [11993] = true, [28695] = true, [50300] = true, [74519] = true, [110413] = true,
+        -- Khaz Algar and Midnight Mining: unlike the other gather casts they have a name of their own.
+        [423341] = true, [471013] = true,
     }
     -- Object 645233 / item 271431 (Forever) and object 171938 / item 11583.
     -- Both items use INV_Misc_Food_19. These are localized object names.
