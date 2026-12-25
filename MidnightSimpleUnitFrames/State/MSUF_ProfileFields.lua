@@ -260,6 +260,10 @@ end
 
 -- Only a switch that started unset can return to nil. Track the physical record across row rebuilds and Undo.
 local unsetSwitches = setmetatable({}, { __mode = "k" })
+function Fields.UnsetSwitchDefault(record, key)
+    local unset = unsetSwitches[record]
+    return unset and unset[key]
+end
 function Fields.SwitchValue(record, key, value, default, read, ...)
     local own, unset = record[key], unsetSwitches[record]
     if own ~= nil then

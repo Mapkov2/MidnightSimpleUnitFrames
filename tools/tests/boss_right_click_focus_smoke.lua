@@ -184,11 +184,20 @@ if supported then
         assert(M.Undo(), "the part reset left no undo step")
         mw:RunTimers()
         assert(M.EnsureDB()[scope].rightClickFocusInCombat == true, "one Undo did not bring the focus option back")
+        assert(toggle._msuf2CommandAction.get() == true, "Undo still shows the focus option off")
+        assert(M.Redo(), "the part reset could not Redo")
+        mw:RunTimers()
+        assert(M.EnsureDB()[scope].rightClickFocusInCombat == expected, "Redo changed the opt-out")
+        assert(toggle._msuf2CommandAction.get() == false, "Redo still shows the focus option on")
     end
     -- Modern Raid UI stores false. The earlier factory left the same switch absent.
     local factory = M.UnitSectionsShared.FactoryProfile()[scope]
     assert(factory.rightClickFocusInCombat == false)
     CheckOptOut(false)
+    -- An older profile can lack the switch even though the installed factory now supplies false.
+    M.EnsureDB()[scope].rightClickFocusInCombat = nil
+    M.SyncExternalHistoryState()
+    CheckOptOut(nil)
     M.EnsureDB()[scope].rightClickFocusInCombat = nil
     factory.rightClickFocusInCombat = nil
     M.SyncExternalHistoryState()

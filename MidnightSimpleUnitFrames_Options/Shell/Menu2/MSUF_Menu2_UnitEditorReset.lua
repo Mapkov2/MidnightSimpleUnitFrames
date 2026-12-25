@@ -169,6 +169,14 @@ local function Active(ui, part, scope, db)
     return M.activeKey == ui.ctx.key and ui.scope == scope and ui.partByKey[ui.inspectedKey] == part
         and ui.body:IsVisible() and M.EnsureDB() == db and not M.IsConfigCombatLocked()
 end
+local function WroteDefault(db, change)
+    local record, field = Parent(db, change.setting.savedKey)
+    local saved = record and rawget(record, field)
+    if saved == change.default then return true end
+    -- A switch that started unset can return to absence. Verify both its origin and what the row now shows.
+    return saved == nil and change.binding.kind == "toggle"
+        and MSUF.ProfileFields.UnsetSwitchDefault(record, field) == change.default and change.binding.get() == change.default
+end
 -- One setter call per change; changes.done counts the changes a write has started on.
 local function Write(changes, db)
     for i, change in ipairs(changes) do
@@ -187,7 +195,7 @@ local function Write(changes, db)
                 record[field] = nil
             end
         end
-        if not ok or Read(db, key) ~= change.default then
+        if not ok or not WroteDefault(db, change) then
             -- Restore completed native edits in reverse dependency order if a setter refuses the operation.
             for j = i, 1, -1 do
                 local prior = changes[j]
