@@ -578,6 +578,44 @@ Check(gcdColorCalls > 0 and gcdInterruptibility ~= true,
     "instant GCD kept the prior cast's not-interruptible color")
 C.Player.PlayerCastbar_UpdateColorForInterruptible = updateGCDColor
 world:Advance(1.5)
+do
+    -- No other end of a cast may color the GCD bar after it: a fade-out, an interrupt by movement, an empowered cast.
+    local override, plain = g.playerCastbarOverrideEnabled, nil
+    local function CheckGCDColor(case)
+        world:Advance(1.5)
+        Instant()
+        local bar = player.statusBar
+        local color = bar._msufLastColorR .. "/" .. bar._msufLastColorG .. "/" .. bar._msufLastColorB
+        plain = plain or color
+        Check(player._msufGCDActive == true and color == plain, "the GCD bar after " .. case .. " has the color " .. color)
+        world:Advance(1.5)
+    end
+    g.playerCastbarOverrideEnabled = false
+    C.Player.SetSpellColors("357208:0000FF")
+    for _, fade in ipairs({ false, true }) do
+        g.castbarFadeEnabled = fade
+        applySettings()
+        CheckGCDColor("no cast")
+        for _, event in ipairs({ "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED" }) do
+            world:StartCast("player", "Blocked cast", 2, 101, { spellID = 133, guid = "Blocked", notInterruptible = true })
+            world:Fire(player, "UNIT_SPELLCAST_START", "player", "Blocked", 133, 101)
+            world.casting.player = nil
+            local bar = event == "UNIT_SPELLCAST_STOP" and 101 or nil
+            world:Fire(player, event, "player", "Blocked", 133, bar, 101)
+            CheckGCDColor("a blocked cast that ended with " .. event)
+        end
+        if flavor == "Mainline" or flavor == "Forever" then
+            world:StartChannel("player", "Blocked empower", 1.2, 120, { empowered = true, spellID = 357208, notInterruptible = true })
+            world:Fire(player, "UNIT_SPELLCAST_EMPOWER_START", "player", "Empower", 357208, 120)
+            world.channeling.player = nil
+            world:Fire(player, "UNIT_SPELLCAST_EMPOWER_STOP", "player", "Empower", 357208, true, nil, 120)
+            CheckGCDColor("an empowered cast")
+        end
+    end
+    C.Player.SetSpellColors("")
+    g.playerCastbarOverrideEnabled, g.castbarFadeEnabled = override, false
+    applySettings()
+end
 local function Kick(stopFirst)
     Cast("Kicked", "Kicked recipient")
     world:Advance(.5)

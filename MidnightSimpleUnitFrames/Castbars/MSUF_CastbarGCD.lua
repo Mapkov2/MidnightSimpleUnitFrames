@@ -582,6 +582,9 @@ local function StartGCDBar(frame, spellName, iconID, durationObj, general)
         ApplyTexts(frame, nil, nil, "")
     end
 
+    -- An empowered, faded or interrupted cast leaves these, and the painter reads them.
+    frame._msufActiveSpellID = nil
+    frame.isNotInterruptible = nil
     PaintGCDColor(frame, g)
 
     if frame._msufDetachedGCD then
