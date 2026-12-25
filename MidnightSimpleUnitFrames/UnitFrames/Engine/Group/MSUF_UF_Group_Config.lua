@@ -2129,7 +2129,7 @@ local function PatchFrameSpec(base, kind, frame, unit, conf, choice)
   local metrics = frame._msufGFOverlayMetrics
   if not metrics then metrics = {} frame._msufGFOverlayMetrics = metrics end
   metrics.base, metrics.conf = base, conf
-  metrics.preview = frame._msufPreviewScope == true
+  metrics.preview = frame._msufGFIsPreviewFrame == true
   local shell = frame._msufSecureShell or frame
   local previewCount = (frame._msufGFIsPreviewFrame or shell._msufGFIsPreviewFrame) and GF.GetActivePreviewCount
     and GF.GetActivePreviewCount(kind, frame) or nil
@@ -2148,7 +2148,7 @@ local function PatchFrameSpec(base, kind, frame, unit, conf, choice)
     metrics.width, metrics.height = GF.GetPriorityFrameMetrics(kind)
   elseif choice and frame._msufGFPreviewWidth then
     metrics.width, metrics.height = frame._msufGFPreviewWidth, frame._msufGFPreviewHeight
-  elseif previewCount and not metrics.preview and frame._msufGFPreviewWidth then
+  elseif previewCount and not frame._msufPreviewScope and frame._msufGFPreviewWidth then
     -- The on-screen grid has already resolved scaling, tier overrides and pixel rounding for the whole sample.
     metrics.width, metrics.height = frame._msufGFPreviewWidth, frame._msufGFPreviewHeight
     base = SampleBase(kind, base, conf, previewCount)

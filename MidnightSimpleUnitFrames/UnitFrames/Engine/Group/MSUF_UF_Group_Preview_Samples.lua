@@ -190,26 +190,10 @@ local function ApplyPreviewText(frame, hp, hpMax, power, powerMax, class, absorb
       rt.powerNeedsPercent, rt)
 end
 
-local function ApplyRoleIcon(frame, kind, role)
-  if not frame.roleIcon then return end
-  local status = frame.MSUFSpec and frame.MSUFSpec.status
-  if not (GF.GetRoleTexture and status and MSUF.UFStatusRuntime.RoleVisible(status.role, role)) then
-    frame.roleIcon:Hide()
-    return
-  end
-  if status.role.customIcon and status.role.customIcon ~= "" then
-    MSUF.UFStatusRuntime.PaintIconSample(frame.roleIcon, status.role, status, "role", role)
-    frame.roleIcon:Show()
-    return
-  end
-  local path, l, r, t, b = GF.GetRoleTexture(kind, role, status.role.style)
-  if path then
-    frame.roleIcon:SetTexture(path)
-    frame.roleIcon:SetTexCoord(l or 0, r or 1, t or 0, b or 1)
-    frame.roleIcon:Show()
-  else
-    frame.roleIcon:Hide()
-  end
+local function ApplyRoleIcon(frame, role)
+  local status, runtime = frame.MSUFSpec and frame.MSUFSpec.status, MSUF.UFStatusRuntime
+  SetShown(frame.roleIcon, status and runtime.RoleVisible(status.role, role)
+    and runtime.PaintIconSample(frame.roleIcon, status.role, status, "role", role))
 end
 
 --- Every region this seeds belongs to the Status layer, so one gate at the top
@@ -236,7 +220,7 @@ end
 
 local function StatusOn(status, key)
   local cfg = status and status[key]
-  return cfg ~= nil and (cfg.enabled == true or (key == "pvp" and cfg.configuredEnabled == true))
+  return cfg ~= nil and cfg.enabled == true
 end
 
 local function PaintConfiguredStatusIcon(region, status, key, kind, variant, sampleShown)
@@ -249,7 +233,7 @@ local function PaintConfiguredStatusIcon(region, status, key, kind, variant, sam
   end
 end
 
-local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
+local function ApplyPreviewStatus(frame, index, role, scene, sample)
   local regions = sample and sample.statusRegions
   if regions then
     local status, runtime = frame.MSUFSpec.status, MSUF.UFStatusRuntime
@@ -284,7 +268,7 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
     HidePreviewStatus(frame)
     return
   end
-  ApplyRoleIcon(frame, kind, role)
+  ApplyRoleIcon(frame, role)
   -- A switched-off icon keeps its texture on the pooled frame, so the setting decides, not the texture.
   local status = frame.MSUFSpec and frame.MSUFSpec.status
   PaintConfiguredStatusIcon(frame.leaderIcon, status, "leader", "leader", nil, index == 1)
@@ -293,22 +277,7 @@ local function ApplyPreviewStatus(frame, kind, index, role, scene, sample)
   PaintConfiguredStatusIcon(frame.readyCheckIcon, status, "readyCheck", "readyCheck", "ready", index == 1 or index == 3)
   PaintConfiguredStatusIcon(frame.resurrectIcon or frame.incomingResIndicatorIcon,
     status, "incomingRes", "incomingRes", "resurrect", index == 3)
-  if status and status.pvp and status.pvp.configuredEnabled == true
-    and not (frame.pvpIcon or frame.pvpIndicatorIcon) then
-    local statusLayer = MSUF.UF.elements and MSUF.UF.elements.StatusIndicators
-    if statusLayer and statusLayer.SceneApply then
-      local previewSpec, previewStatus, previewPvp = {}, {}, {}
-      for key, value in pairs(frame.MSUFSpec) do previewSpec[key] = value end
-      for key, value in pairs(status) do previewStatus[key] = value end
-      for key, value in pairs(status.pvp) do previewPvp[key] = value end
-      previewPvp.enabled = true
-      previewStatus.pvp = previewPvp
-      previewSpec.status = previewStatus
-      statusLayer.SceneApply(frame, previewSpec)
-    end
-  end
-  local pvpIcon = frame.pvpIcon or frame.pvpIndicatorIcon
-  PaintConfiguredStatusIcon(pvpIcon, status, "pvp", "pvp", "Alliance", index == 2)
+  PaintConfiguredStatusIcon(frame.pvpIcon or frame.pvpIndicatorIcon, status, "pvp", "pvp", "Alliance", index == 2)
   PaintConfiguredStatusIcon(frame.phaseIcon, status, "phase", "phase", "phase", index == 4)
   if frame.layerStatusText then
     MSUF.UFStatusRuntime.PaintLayerStatus(frame, frame.MSUFSpec.status, index == 4, false)
@@ -555,7 +524,7 @@ local function ApplyPreviewData(frame, slot, kind, scene)
     local threat = MSUF.UF.elements and MSUF.UF.elements.ThreatIndicator
     if threat and threat.Update then threat.Update(frame, "MSUF_PREVIEW") end
   end
-  ApplyPreviewStatus(frame, kind, index, role, scene, sample)
+  ApplyPreviewStatus(frame, index, role, scene, sample)
   if animState and not (sample and sample.statusRegions) and frame.combatStateIndicatorIcon and PreviewLayerOn("status", scene) then
     if frame.combatStateIndicatorIcon.SetAlpha then frame.combatStateIndicatorIcon:SetAlpha(0.55 + ((animState.pulse or 0) * 0.45)) end
     frame.combatStateIndicatorIcon:Show()

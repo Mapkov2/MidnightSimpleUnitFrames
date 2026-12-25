@@ -150,8 +150,21 @@ party.auras.enabled, party.auras.renderer = true, "CUSTOM"
 do
     local oldTank, oldHealer, oldDamager = raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager
     raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager = true, true, false
-    GF.InvalidateCompiledSpecs("raid")
-    GF.ShowPreview("raid", 6, { immediate = true })
+    -- New samples show the same status icons on their first paint as on every later one.
+    local function StatusIcons()
+        GF.InvalidateCompiledSpecs("raid")
+        GF.ShowPreview("raid", 6, { immediate = true })
+        local shown = {}
+        for index, frame in ipairs(GF._previewFrames.raid) do
+            for _, field in ipairs({ "roleIcon", "leaderIcon", "assistIcon", "raidIcon", "readyCheckIcon", "resurrectIcon",
+                "pvpIcon", "phaseIcon" }) do
+                if frame[field] and frame[field]:IsShown() then shown[#shown + 1] = index .. field end
+            end
+        end
+        return table.concat(shown, " ")
+    end
+    local first, later = StatusIcons(), StatusIcons()
+    Check(first ~= "" and first == later, "the first paint shows " .. first .. ", the next one " .. later)
     for _, frame in ipairs(GF._previewFrames.raid or {}) do
         local role = GF.PreviewSampleRole(frame)
         if role == "DAMAGER" then
@@ -325,6 +338,22 @@ do
                 "the repainted preview ignored the custom status icon for " .. icon[1] .. ": shown="
                     .. tostring(region and region:IsShown()) .. " texture=" .. tostring(region and region:GetTexture())
                     .. " expected=" .. icon[5] .. " cfg=" .. tostring(member.MSUFSpec.status.pvp.customIcon))
+            for _, path in ipairs({ "", icon[5] }) do
+                party[icon[4]] = path
+                Repaint()
+            end
+            Check(region:GetTexture() == icon[5], "a custom icon removed and set again did not come back for " .. icon[1])
+        end
+        do
+            -- The PvP sample follows its size and place outside a PvP context too.
+            local place, before = { pvpIconSize = 30, pvpIconAnchor = "BOTTOMRIGHT", pvpIconX = -5, pvpIconY = 7 }, {}
+            for key, value in pairs(place) do before[key], party[key] = party[key], value end
+            Repaint()
+            local pvp = frames[2].pvpIcon or frames[2].pvpIndicatorIcon
+            local point, _, _, x, y = pvp:GetPoint(1)
+            Check(pvp:GetWidth() == 30 and point == "BOTTOMRIGHT" and x == -5 and y == 7,
+                ("the PvP sample is %g wide at %s %g/%g"):format(pvp:GetWidth(), point, x, y))
+            for key in pairs(place) do party[key] = before[key] end
         end
         for i, icon in ipairs(customIcons) do party[icon[1]], party[icon[4]] = customSaved[i][1], customSaved[i][2] end
         Repaint()
