@@ -345,6 +345,10 @@ local function CheckPilot()
     local oldFirst, oldSecond = dragList.rows[1].key, dragList.rows[2].key
     dragList.GetTop = function() return 100 end
     first.GetCenter = function() return 0, 63 end
+    local priorOrder = core.ProfileFields.CopySnapshot(db.general.hlPrioOrder)
+    World.FireScript(first, "OnDragStop")
+    assert(core.ProfileFields.Equal(priorOrder, db.general.hlPrioOrder), "a drag stop without a start wrote the priority order")
+    World.FireScript(first, "OnDragStart")
     World.FireScript(first, "OnDragStop")
     assert(db.general.hlPrioOrder[1] == oldSecond and db.general.hlPrioOrder[2] == oldFirst)
     -- The palette's picker belongs to its part (the color has no row of its own): it writes until the part is left.
