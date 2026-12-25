@@ -1432,6 +1432,7 @@ local CPEvents = assert(CP_CallBuilder(CPCoreBuilders, "CONTROLLER_EVENTS", {
 }), "MSUF_CP_Controller_Events.lua must load first")
 CP_SetStructuralEventsBound = CPEvents.SetStructuralEventsBound
 CP_RefreshEventBindings = CPEvents.RefreshEventBindings
+CP.RefreshEventBindings = CP_RefreshEventBindings
 CP_ShouldUseFrequentPowerEvents = CPEvents.ShouldUseFrequentPowerEvents
 CP_ShouldUseLiteBindings = CPEvents.ShouldUseLiteBindings
 

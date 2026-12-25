@@ -47,6 +47,8 @@ local function CaptureStyle()
 
     local style = {
         texture = supplied and supplied.texture,
+        orientation = supplied and supplied.orientation or "HORIZONTAL",
+        reverse = supplied and supplied.reverse == true or false,
         barR = supplied and supplied.barR,
         barG = supplied and supplied.barG,
         barB = supplied and supplied.barB,
@@ -194,7 +196,18 @@ local function SampleSlotMutable() return not InCombat() end
 --- every media, colour, font and offset change would stay invisible until
 --- the next /reload, because the slot is created exactly once per session.
 --- A denied restyle waits for PLAYER_REGEN_ENABLED (ebonStyleRetryPending).
-local function ApplyGloss(bar, style)
+local appliedOrientation, appliedReverse
+local function ApplyBarStyle(bar, style)
+    if appliedOrientation ~= style.orientation then
+        bar:SetOrientation(style.orientation)
+        appliedOrientation, appliedReverse = style.orientation, nil
+    end
+    if appliedReverse ~= style.reverse then
+        bar:SetReverseFill(style.reverse)
+        appliedReverse = style.reverse
+    end
+    bar:SetStatusBarTexture(style.texture)
+    bar:SetStatusBarColor(style.barR, style.barG, style.barB, style.barA)
     if style.barGloss then
         MSUF.UFBarTextCommon.ApplyBarGloss(CP, bar, style.barGloss, "ebonGloss", style.barA)
     end
@@ -209,11 +222,7 @@ local function RefreshStyle()
     end
     CP.ebonStyleRetryPending = nil
     local style = CaptureStyle()
-    if bar then
-        bar:SetStatusBarTexture(style.texture)
-        bar:SetStatusBarColor(style.barR, style.barG, style.barB, style.barA)
-        ApplyGloss(bar, style)
-    end
+    if bar then ApplyBarStyle(bar, style) end
     if text then
         if style.fontPath and style.fontSize then
             text:SetFont(style.fontPath, style.fontSize, style.fontFlags or "")
@@ -264,12 +273,11 @@ local function SetActive(active)
 
                 local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
                 bar:SetAllPoints(button)
-                bar:SetStatusBarTexture(style.texture)
+                appliedOrientation = nil
+                ApplyBarStyle(bar, style)
                 bar:SetMinMaxValues(0, 1)
                 bar:SetValue(0)
-                bar:SetStatusBarColor(style.barR, style.barG, style.barB, style.barA)
                 CP.ebonNativeBar = bar
-                ApplyGloss(bar, style)
                 button:SetDurationBar(bar, GetDurationBarOptions())
 
                 local textOwner = PixelLayoutRegion(CreateFrame("Frame", nil, button))

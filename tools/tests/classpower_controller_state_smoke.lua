@@ -231,6 +231,77 @@ do
     assert(style().textR == .8)
     MSUF_DB.player = {}
     assert(style().textR == .8)
+
+    local player = t.ns.UF.GetFrame("player")
+    local host = CreateFrame("StatusBar", nil, player)
+    local power = {}
+    player.targetPowerBar, player.MSUFSpec, t.CP._pf = host, { power = power }, player
+    local function Frame(kind, name, parent)
+        local f = CreateFrame(kind, name, parent)
+        function f:SetOrientation(axis) self.axis, self.flips = axis, (self.flips or 0) + 1 end
+        function f:SetReverseFill(reversed) self.reversed, self.edges = reversed, (self.edges or 0) + 1 end
+        return f
+    end
+    local function Sensor(parent, _, _, initialize)
+        local slot = CreateFrame("Frame", nil, parent)
+        function slot:SetDurationBar(bar)
+            assert(bar.axis == "VERTICAL" and bar.reversed == true, "wrong direction at native registration")
+        end
+        function slot:SetDurationText() end
+        initialize(slot)
+        return slot
+    end
+    local ebon = builders.EBON_MIGHT({ CP = t.CP, EBON = { SPELL_ID = 395152 }, GetStyle = style,
+        GetHost = function() return host end, CreateFrame = Frame, CreateSensor = Sensor })
+    power.vertical, power.reverse = true, true
+    assert(ebon.SetActive(true))
+    local bar = t.CP.ebonNativeBar
+    assert(ebon.RefreshStyle() and bar.flips == 1 and bar.edges == 1, "unchanged direction rewritten")
+    for _, dir in ipairs({ "bt", "lr", "rl", "tb" }) do
+        power.vertical, power.reverse = dir == "bt" or dir == "tb", dir == "rl" or dir == "tb"
+        assert(ebon.RefreshStyle())
+        assert(bar.axis == (power.vertical and "VERTICAL" or "HORIZONTAL") and bar.reversed == power.reverse, dir)
+    end
+    local oldCombat = InCombatLockdown
+    InCombatLockdown = function() return true end
+    power.vertical, power.reverse = false, false
+    assert(not ebon.RefreshStyle() and t.CP.ebonStyleRetryPending and bar.axis == "VERTICAL" and bar.reversed)
+    InCombatLockdown = oldCombat
+    assert(ebon.RefreshStyle() and not t.CP.ebonStyleRetryPending and bar.axis == "HORIZONTAL" and not bar.reversed)
+    host._msufPowerShapeActive, host._msufPowerOrientation = true, "VERTICAL"
+    assert(ebon.RefreshStyle() and bar.axis == "VERTICAL", "detached shape lost its native axis")
+    power.fillOverride = true
+    assert(ebon.RefreshStyle() and bar.axis == "HORIZONTAL", "explicit direction lost to shape")
+end
+do
+    local t = Start("EVOKER", 3, 0, { showEbonMight = true, showClassPower = true }, {
+        afterCollaborators = function()
+            local player = MSUF_NS.UF.GetFrame("player")
+            player.targetPowerBar = CreateFrame("StatusBar", nil, player)
+            player.MSUFSpec = { power = {} }
+            local auras = MSUF_NS.Require("MSUF_Auras3", "Ebon mount")
+            function auras.CreateClassPowerAuraSensor(host, _, _, initialize)
+                local slot = CreateFrame("Frame", nil, host)
+                function slot:SetDurationText() end
+                function slot:SetDurationBar(bar)
+                    function bar:SetOrientation(axis) self.seen = axis end
+                end
+                initialize(slot)
+                return slot
+            end
+        end,
+    })
+    local player = t.ns.UF.GetFrame("player")
+    local mount = t.ns.Require("MSUF_ClassPower_MountEbonMight", "Ebon mount")
+    local combat = InCombatLockdown
+    InCombatLockdown = function() return true end
+    player.MSUFSpec.power.vertical = true
+    assert(mount(player.targetPowerBar))
+    assert(t.CP.ebonStyleRetryPending and t.eventFrame.events.PLAYER_REGEN_ENABLED, "mount lost combat-end restyle")
+    InCombatLockdown = combat
+    t.onEvent(t.eventFrame, "PLAYER_REGEN_ENABLED")
+    assert(t.CP.ebonNativeBar.seen == "VERTICAL" and not t.CP.ebonStyleRetryPending)
+    assert(not t.eventFrame.events.PLAYER_REGEN_ENABLED, "mount left regen bound")
 end
 print("classpower_controller_state_smoke: Ebon Might PASS")
 

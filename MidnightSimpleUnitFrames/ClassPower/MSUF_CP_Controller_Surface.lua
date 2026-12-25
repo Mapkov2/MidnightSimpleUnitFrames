@@ -101,6 +101,11 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
     return function()
     local playerFrame = CP._pf or CoreUnitFrame("player")
     local powerSpec = playerFrame and playerFrame.MSUFSpec and playerFrame.MSUFSpec.power or nil
+    local host = playerFrame and playerFrame.targetPowerBar
+    local orientation = powerSpec and powerSpec.vertical and "VERTICAL" or "HORIZONTAL"
+    if host and host._msufPowerShapeActive and not (powerSpec and powerSpec.fillOverride) then
+        orientation = host._msufPowerOrientation or orientation
+    end
     local p = MSUF_DB and MSUF_DB.player or nil
     local general = MSUF_DB and MSUF_DB.general or nil
     local b = _cpDB.bars or {}
@@ -141,6 +146,7 @@ local function CreateEbonStyle(CP, _cpDB, ResolveClassPowerColor)
             barR = r, barG = g, barB = blue,
             barA = tonumber(powerSpec and powerSpec.alpha) or 1,
             barGloss = powerSpec and powerSpec.barGloss,
+            orientation = orientation, reverse = powerSpec and powerSpec.reverse == true,
             fontPath = fontPath, fontSize = fontSize, fontFlags = fontFlags,
             textR = textR, textG = textG, textB = textB, textA = textA,
             textLevel = CP.GetEbonTextLevel(),
@@ -161,7 +167,11 @@ local function CP_MountEbonMight(bar)
     if bar then CP.ebonHost = bar end
     if CP.augCompositeActive ~= true then return false end
     if type(CP.SetEbonSensorActive) ~= "function" then return false end
-    return CP.SetEbonSensorActive(true) == true
+    -- Power can remount independently of the ClassPower apply that normally binds regen.
+    local pending = CP.ebonStyleRetryPending == true
+    local mounted = CP.SetEbonSensorActive(true) == true
+    if pending ~= (CP.ebonStyleRetryPending == true) then CP.RefreshEventBindings() end
+    return mounted
 end
 
 local function CP_ShouldMaintainHiddenAnchor(forEditMode)
