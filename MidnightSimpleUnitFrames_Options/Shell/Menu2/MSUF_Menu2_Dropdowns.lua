@@ -1037,6 +1037,12 @@ local function SampleField(owner, item)
     end
 end
 
+-- A composite choice can replace an override even when it has the field's current value.
+local function ReapplySelection(owner)
+    local options = owner._msuf2CommandAction and owner._msuf2CommandAction.bindingOptions
+    return options and options.reapplySelection
+end
+
 local function DrawDropdownSample()
     local owner, item = dropdownOwner, trial.pending
     trial.task, trial.pending = nil, nil
@@ -1044,7 +1050,7 @@ local function DrawDropdownSample()
     local current = owner._msuf2DropdownListValue
     if current == nil then current = owner.value end
     local value = DropdownItemValue(item)
-    if value == current or (value ~= nil and (not owner:IsVisible() or M.IsConfigCombatLocked())) then
+    if (value == current and not ReapplySelection(owner)) or (value ~= nil and (not owner:IsVisible() or M.IsConfigCombatLocked())) then
         item, value = nil, nil
     end
     if value == trial.shown then return end
@@ -1628,7 +1634,7 @@ function W.Dropdown(section, label, values, width, opts)
         -- Save the new committed caption without tearing down the scene.
         local sampling = self == dropdownOwner and trial.shown ~= nil
         if sampling then trial.caption = nil end
-        if sampling and value ~= trial.shown then
+        if sampling and (value ~= trial.shown or ReapplySelection(self)) then
             SampleField(self, trial.item)
         else
             PaintFieldArt(self, selectedItem)

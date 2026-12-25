@@ -61,7 +61,6 @@ local function KeepManualSize(unit, slot)
     if conf[prefix .. "SizeMode"] == "MANUAL" or (conf[prefix .. "SizeMode"] == nil and conf[prefix .. "ResponsiveSize"] ~= true) then return end
     UP.SetString(unit, prefix .. "SizeMode", "MANUAL", REASON, OPTS)
     UP.SetBool(unit, prefix .. "ResponsiveSize", false, REASON, OPTS)
-    Refresh(unit)
 end
 
 -- Toggles and sliders write their value as is; the text kinds fall back to the row's default.
@@ -73,10 +72,11 @@ end
 -- is the unit setter named by the kind and then the layer refresh.
 -- extra: values (a dropdown's own list) or choices (its name in M.TextureLayerChoices),
 -- slider = { low, high, step, whole }, get / set (a composite row), reason / companion (what that composite names),
--- convert (a write that maps the value first), afterSet (runs after the layer refresh),
+-- convert (a write that maps the value first), afterSet (runs before the layer refresh),
 -- master (the Enabled switch, gated by the frame only), dependents (a write re-reads the sibling rows),
 -- enabled (the rule that enables the row, besides the slot being on), why (the reason that rule gives, function(unit, slot)),
--- commitOnBlur, tip.
+-- commitOnBlur, tip, reapply (picking the shown value again writes it too), preview (what hovering a choice draws,
+-- function(conf, slot's prefix, value)).
 local function ValueRow(slot, tab, path, base, kind, default, label, extra)
     extra = extra or {}
     Specs.AddRow(("unit.texture_layer.%s\031%d_%s"):format(path, slot, tab), function(env)
@@ -87,6 +87,7 @@ local function ValueRow(slot, tab, path, base, kind, default, label, extra)
         local args = slider and { label, slider[1], slider[2], slider[3], env.width } or { label, values, env.width }
         local row = { kind, base, default, args, meta = Meta(env.ctx, slot, path, base, unit, slider and slider[4] and 1),
             scope = unit, domain = "textureLayer", commitOnBlur = extra.commitOnBlur, tip = extra.tip }
+        row.meta.reapplySelection = extra.reapply
         row.customSetReason = "Writes the texture-layer slot bound to this build and refreshes that selected layer."
         row.get = function()
             if extra.get then return extra.get(unit, slot) end
@@ -104,12 +105,13 @@ local function ValueRow(slot, tab, path, base, kind, default, label, extra)
             local call = extra.convert and UP.SetString or kind == "toggle" and UP.SetBool or kind == "slider" and UP.SetNumber or UP.SetString
             row.write = { call = call, args = { REASON, OPTS }, convert = extra.convert, fallback = TextFallback(kind, default),
                 after = function()
-                    Refresh(unit)
                     if extra.afterSet then extra.afterSet(unit, slot) end
+                    Refresh(unit)
                 end } --[[schema setter: H4.UnitTextureLayer.1, H4.UnitTextureLayer.3]]
             if extra.convert then row.customSetReason = COMPOSITE end
         end
         return { kind = kind, row = row, values = values, dependents = extra.dependents, switch = extra.switch,
+            previewChoice = extra.preview and function(conf, value) extra.preview(conf, SLOT_PREFIXES[slot], value) end or nil,
             beforeBind = slider and (slider[4] and WholeNumber or M.UsePercentInput) or nil,
             enabled = not extra.master and function()
                 return On(unit, slot) and (not extra.enabled or extra.enabled(unit, slot))
@@ -130,6 +132,16 @@ local function SetCustomPath(unit, slot, value)
     end
     UP.SetString(unit, SLOT_PREFIXES[slot] .. "SourceMode", mode, REASON, OPTS)
     UP.SetString(unit, SLOT_PREFIXES[slot] .. "CustomTexturePath", path, REASON, OPTS)
+end
+-- A texture picked from the list is the one drawn: a bundled MSUF texture or an own path gives way to it.
+local function UseMediaTexture(unit, slot)
+    local conf, prefix = M.UnitPage.GetConf(unit), SLOT_PREFIXES[slot]
+    local mode = conf[prefix .. "SourceMode"]
+    if (not mode or mode == "SHAREDMEDIA") and (conf[prefix .. "CustomTexturePath"] or "") == "" then return end
+    SetCustomPath(unit, slot, "")
+end
+local function PreviewMediaTexture(conf, prefix, value)
+    conf[prefix .. "SourceMode"], conf[prefix .. "Texture"] = "SHAREDMEDIA", value
 end
 -- Combat state and Current target only share the legacy TARGET visibility: each one retires it on its own write.
 local function ReadVisibility(unit, slot)
@@ -234,7 +246,8 @@ for slot = 1, 3 do
     -- Setup
     ValueRow(slot, "setup", "enabled", "Enabled", "toggle", false, "Enable Texture Layer", { master = true, dependents = true })
     ValueRow(slot, "setup", "texture", "Texture", "dropdown", "", "Texture",
-        { values = function() return M.StatusBarTextureItems("Same as bar texture") end })
+        { values = function() return M.StatusBarTextureItems("Same as bar texture") end, dependents = true, reapply = true,
+            afterSet = UseMediaTexture, preview = PreviewMediaTexture })
     ValueRow(slot, "setup", "customtexturepath", "CustomTexturePath", "textinput", "", "Custom texture path",
         { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode" })
     ValueRow(slot, "setup", "colormode", "ColorMode", "dropdown", "CUSTOM", "Color mode", {

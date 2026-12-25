@@ -144,6 +144,54 @@ for i, part in ipairs({"Texture layer", "Texture 2", "Texture 3"}) do
     Widget("Motion")._msuf2OnValueChanged("NONE")
     mw:RunTimers()
     assert(conf[prefix .. "Motion"] == "NONE")
+    -- A texture picked from the list is drawn, whatever the slot drew before.
+    local Drawn = mw.core.TextureLayer.ResolveLayerTexture
+    local function Pick(value, name)
+        local before = Drawn(conf, prefix)
+        Widget("Texture")._msuf2OnValueChanged(value)
+        mw:RunTimers()
+        assert(Drawn(conf, prefix) == Drawn({ [prefix .. "Texture"] = value }, prefix) and Drawn(conf, prefix) ~= before,
+            prefix .. " " .. name .. " -> '" .. value .. "' is not drawn")
+    end
+    for _, mode in ipairs({ "PACK", "CUSTOM", "none" }) do
+        for _, value in ipairs({ "Flat", "" }) do
+            conf[prefix .. "SourceMode"], conf[prefix .. "CustomTexturePath"] = mode ~= "none" and mode or nil, "Interface\\Own\\Art"
+            conf[prefix .. "Texture"] = ""
+            ui:RefreshSelection()
+            Pick(value, mode)
+        end
+    end
+    conf[prefix .. "SourceMode"], conf[prefix .. "CustomTexturePath"] = "ATLAS", ""
+    Widget("Texture")._msuf2OnValueChanged("Flat")
+    mw:RunTimers()
+    assert(conf[prefix .. "SourceMode"] == "SHAREDMEDIA", prefix .. ": an atlas still wins over the pick")
+    -- One undo step brings an MSUF texture back.
+    M.UnitPage.TexturePresets(ui.ctx, "player", i).ApplyPackTexture("RUNEBLADE")
+    mw:RunTimers()
+    local pack, steps = Drawn(conf, prefix), #M.historyUndo
+    local dropdown = Widget("Texture")
+    dropdown:Click("LeftButton")
+    local choice
+    for _, row in ipairs(mw.world.widgets.frames) do
+        if row._msuf2Owner == dropdown and row:IsVisible() and row._msuf2Value == "" then choice = row break end
+    end
+    World.FireScript(assert(choice, prefix .. ": missing inherited choice"), "OnEnter")
+    mw:RunTimers()
+    local draft = assert(ui.unitBox._msuf2ChoiceProfile, prefix .. ": no hover preview")
+    assert(Drawn(draft.player, prefix) == Drawn({}, prefix) and Drawn(conf, prefix) == pack, prefix .. ": hover touched the wrong texture")
+    ui:RefreshSelection()
+    mw:RunTimers()
+    assert(ui.unitBox._msuf2ChoiceProfile, prefix .. ": refresh dropped the open preview")
+    local popup = choice:GetParent():GetParent():GetParent()
+    World.FireScript(popup, "OnKeyDown", "ESCAPE")
+    mw:RunTimers()
+    assert(not ui.unitBox._msuf2ChoiceProfile and Drawn(conf, prefix) == pack and #M.historyUndo == steps,
+        prefix .. ": Escape kept the trial or edited the profile")
+    Pick("Flat", "RUNEBLADE")
+    assert(#M.historyUndo == steps + 1 and M.Undo(), prefix .. ": not one undo step")
+    mw:RunTimers()
+    conf = M.EnsureDB().player
+    assert(Drawn(conf, prefix) == pack, prefix .. ": Undo lost the MSUF texture")
 end
 do
     local rows = dofile(root .. "/tools/tests/menu_editor_unit_rows.lua")
