@@ -357,7 +357,7 @@ end
 
 -- The Player row keeps its legacy search ID, but the outline belongs to Text
 -- style. It must work even with power attached or power text turned off.
-do
+local function CheckPlayerOutline()
     local function Outline(scope)
         local ui = frameEditor(scope, "Text settings")
         local key = scope == "party" and "gf_party.fontOutline" or scope .. ".boldText"
@@ -373,17 +373,22 @@ do
         error(scope .. " is missing its text outline")
     end
     local player = db.player
+    -- Start with the shared outline and attached power. Modern Raid UI ships with its own outline and detached power.
     local oldOverride, oldDetached, oldText = player.fontOverride, player.powerBarDetached, player.showPowerText
+    local oldStyle, oldBold, oldNone = player.fontStyle, player.boldText, player.noOutline
+    player.fontOverride, player.fontStyle, player.boldText, player.noOutline = false, nil, nil, nil
     local target, group = M.GlobalPage.FontOutlineGetFor("target"), M.GlobalPage.FontOutlineGetFor("gf_party")
-    assert(not oldDetached)
+    player.powerBarDetached = false
+    M.SyncExternalHistoryState()
     local widget, holder = Outline("player")
     assert(widget._msuf2CommandAction.controlId == "menu2.classpower.advanced.detached.power.text.outline")
     local initial = widget:GetValue()
+    assert(initial == "OUTLINE" and player.powerBarDetached == false)
     World.FireScript(widget.buttons[3], "OnClick", "LeftButton")
     mw:RunTimers()
     assert(widget:GetValue() == "NONE" and M.GlobalPage.FontOutlineGetFor("player") == "NONE")
-    assert(player.fontStyle and player.fontStyle.boldText and player.fontStyle.noOutline and player.fontOverride == oldOverride)
-    assert(player.powerBarDetached == oldDetached and player.showPowerText == oldText)
+    assert(player.fontStyle and player.fontStyle.boldText and player.fontStyle.noOutline and player.fontOverride == false)
+    assert(player.powerBarDetached == false and player.showPowerText == oldText)
     assert(Outline("target"):GetValue() == target and Outline("party"):GetValue() == group)
     player.powerBarDetached, player.showPowerText = true, false
     widget, holder = Outline("player")
@@ -392,7 +397,10 @@ do
     mw:RunTimers()
     assert(widget:GetValue() == initial and not holder.styleDefault:IsShown())
     player.powerBarDetached, player.showPowerText = oldDetached, oldText
+    player.fontOverride, player.fontStyle, player.boldText, player.noOutline = oldOverride, oldStyle, oldBold, oldNone
+    M.SyncExternalHistoryState()
 end
+CheckPlayerOutline()
 
 local function stored()
     local record = db.auras3.customContainers.perUnit.target
@@ -816,6 +824,8 @@ local _, _, _, ex = enable:GetPoint()
 assert(py == -50 and px < ex or py == -412 and math.abs(px - ex) < 20, "crosshair controls overlap the preview")
 -- A disabled percent option should lead to the first editable prerequisite.
 do
+    db.player.powerBarDetached = false
+    M.SyncExternalHistoryState()
     local ui = frameEditor("player", "Power")
     local function Power(key)
         for _, row in ipairs(ui.partByKey.Power.settings) do
