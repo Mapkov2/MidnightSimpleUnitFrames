@@ -490,6 +490,7 @@ local function ListSwitch(row)
     switch.knob:SetSize(12, 12)
     switch.hasPill = PrepareListSwitchTexture(switch.edge, trackTex) and PrepareListSwitchTexture(switch.track, trackTex)
     switch.hasKnob = PrepareListSwitchTexture(switch.knob, knobTex)
+    switch:SetScript("OnMouseDown", T.CommitFocusedInput)
     switch:SetScript("OnClick", ToggleHit)
     switch:SetScript("OnEnter", OnListSwitchEnter)
     switch:SetScript("OnLeave", OnListSwitchLeave)
@@ -609,6 +610,7 @@ local function MakeRow(ui, parent)
     -- PaintListRow sets the width: a long label wraps inside the row, whose height came from the same width.
     row._msuf2Label:SetPoint("LEFT", row, "LEFT", 8, 0)
     row._msuf2Label:SetWordWrap(true)
+    row:SetScript("OnMouseDown", T.CommitFocusedInput)
     row:SetScript("OnClick", OpenHit)
     row:HookScript("OnEnter", HoverRow)
     row:HookScript("OnLeave", LeaveRow)
@@ -752,6 +754,7 @@ end
 -- the inspector's full list that has one row (SetFolds `section`) looks the same without the caret.
 local function HeadingFrame(parent, heading, role)
     local frame = CreateFrame("Button", nil, parent)
+    frame:SetScript("OnMouseDown", T.CommitFocusedInput)
     frame:SetHeight(16)
     -- One unit is under a pixel at small menu scales: the Pixel region snaps the rule to whole pixels, so none is lost.
     frame.rule = Pixel(frame:CreateTexture(nil, "BORDER"))
@@ -794,7 +797,6 @@ function Panels.HomeLink(parent)
     button.title:SetWordWrap(false)
     button._msuf2Label = button.title
     button.SetEnabled = T.ApplyButtonEnabled
-    button:SetScript("OnMouseDown", T.CommitFocusedInput)
     return button, HOME_HEAD_SLOT
 end
 -- Groups of the parts list and sections of the inspector open and close with the menu's fold motion: the accordion curve of

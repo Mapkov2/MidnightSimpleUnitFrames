@@ -442,6 +442,7 @@ function Stage.BindDragStart(st)
         if ConfigCombatLocked() then return end
         if button and button ~= "LeftButton" then return end
         if not handle or handle._dragging or box._dragFrame._handle then return end
+        st.T.CommitFocusedInput()
         handle._suppressNextClick = nil
         if button == "LeftButton" and IsControlKeyDown and IsControlKeyDown() and StartPan(box._stage, box, button) then
             handle._suppressNextClick = true

@@ -70,6 +70,7 @@ local function LinkLabel(button)
     return (adapter and adapter.PartLabel and adapter.PartLabel(part, ui.scope)) or part.label or part.key
 end
 local function Press(button, mouse)
+    M.Theme.CommitFocusedInput()
     local sample = button.sample
     if mouse == "LeftButton" then M.PreviewHelpers.PickPreviewOverlap(sample, button, sample.links, LinkLabel, nil, true) end
 end

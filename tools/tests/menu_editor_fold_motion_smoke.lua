@@ -8,12 +8,12 @@
 -- inspector" below. All frames lists its ten steps (AF-B1), the last parts list with folding groups: none is left to fold.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local shiftDown = false
+local shiftDown, focus = false, nil
 local mw = World.Open(root, client, {
     beforeCore = function(world)
         World.InstallNativeUnitInputs(world)
         local env = world.env
-        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.GetCurrentKeyBoardFocus = function() return focus end
         env.IsControlKeyDown = function() return false end
         env.IsShiftKeyDown = function() return shiftDown end
         env.GetCursorPosition = function() return 360, 240 end
@@ -666,6 +666,67 @@ end
 local layer, text = SectionOfField("powerTextLayer"), SectionOfField("detachedPowerBarTextOnBar")
 assert(layer and layer == text, "the detached bar's text layer is listed under " .. tostring(layer and layer.id)
     .. ", its text under " .. tostring(text and text.id))
+-- A pointer press has to finish a typed number while its inspector row is still visible.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local function TypeNumber(slider)
+        local box, set = slider.editBox, slider.SetValue
+        function slider:SetValue(value)
+            local old = self:GetValue()
+            set(self, value)
+            if old ~= value then World.FireScript(self, "OnValueChanged", value) end
+        end
+        function box:ClearFocus()
+            focus = nil
+            World.FireScript(self, "OnEditFocusLost")
+        end
+        assert(slider:IsEnabled() and slider:IsVisible())
+        local typed = slider._msuf2CommandAction.get() + 1
+        focus = box
+        World.FireScript(box, "OnEditFocusGained")
+        box:SetText(tostring(typed))
+        return typed
+    end
+    local function Click(button)
+        World.FireScript(assert(button), "OnMouseDown", "LeftButton")
+        World.FireScript(button, "OnMouseUp", "LeftButton")
+        World.FireScript(button, "OnClick", "LeftButton")
+        mw:RunTimers()
+    end
+    local slider, _, editor = Rows.Show(mw, "player", "player.highlightBorderThickness")
+    local row
+    for _, item in ipairs(editor.listRows) do
+        if item:IsShown() and item.hit and item.hit.home and item.hit.home.key ~= editor.homeKey then row = item break end
+    end
+    local home, typed = editor.homeKey, TypeNumber(slider)
+    Click(row)
+    assert(editor.homeKey ~= home, "the list click did not change parts")
+    Homes.Open(editor, home)
+    mw:RunTimers()
+    assert(focus == nil and slider._msuf2CommandAction.get() == typed, "the parts list discarded the typed number")
+
+    local height, _, player = Rows.Show(mw, "player", "bars.classPowerHeight")
+    local link
+    for _, holder in pairs(player.currentRows.widgets) do
+        local line = holder.needsLine
+        if line and line.goal and line:IsVisible() and line.goal.key:find("layout.width.mode", 1, true) then link = line break end
+    end
+    typed = TypeNumber(height)
+    Click(link)
+    assert(focus == nil and M.EnsureDB().bars.classPowerHeight == typed, "the reason link discarded the typed number")
+
+    M.EnsureDB().gf_party.enabled = true
+    local count, _, party = Rows.Show(mw, "party", "gf_party.unitsPerColumn")
+    local icon
+    for _, handle in ipairs(party.groupBox._handleList) do
+        if handle._key == "status_roleIcon" and handle:IsShown() then icon = handle break end
+    end
+    typed = TypeNumber(count)
+    shiftDown = client == "Mainline" or client == "Forever"
+    Click(icon)
+    shiftDown = false
+    assert(focus == nil and M.EnsureDB().gf_party.unitsPerColumn == typed, "the group preview discarded the typed number")
+end
 print(("menu_editor_fold_motion_smoke %s: groups and sections fold along the accordion curve at no layout per frame; %d full lists "
     .. "show their headings as folding sections (%d multi-row, %d one-row) and no row under a folded one; %d homes and %d long lists start on "
     .. "their lead, %d short ones open"):format(client, swept, folding, singles, starts, longs, shorts))

@@ -331,6 +331,7 @@ function Rows.NeedsLine(holder, link, text, goal, ui, widget)
     if not link then
         link = CreateFrame("Button", nil, holder)
         link:SetFrameLevel(holder:GetFrameLevel() + 8)
+        link:SetScript("OnMouseDown", T.CommitFocusedInput)
         link.caption = T.Font(link, "GameFontHighlightSmall", "", T.colors.muted, "control")
         link.caption:SetPoint("RIGHT", link, "RIGHT", 0, 0)
         link:SetScript("OnEnter", function(self) if self.goal then self.caption:SetTextColor(1, 1, 1, 1) end end)
