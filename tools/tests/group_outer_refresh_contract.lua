@@ -15,6 +15,9 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         if h.priorityRoleActive and unit == "raid1" then return "TANK" end
         return role(unit)
     end
+    h.env.UnitClass = function() if h.playerSpec then return "Paladin", "PALADIN", 2 end return "Warrior", "WARRIOR", 1 end
+    h.env.GetSpecialization = function() return h.playerSpec end
+    h.env.C_SpecializationInfo.GetSpecialization = h.env.GetSpecialization
     h.env.AbbreviateNumbers, h.env.AbbreviateLargeNumbers, h.env.BreakUpLargeNumbers = tostring, tostring, tostring
     if arg[3] and arg[3] ~= "-" then
         local load = h.world.LoadFile
@@ -265,6 +268,23 @@ Case("priority", function()
     conf.enabled, conf.autoTanks = false, false
     h.priorityRoleActive = false
     GF.RefreshHeaderLayout()
+end)
+Case("specialization", function()
+    -- Spell Icons on Automatic follow every change of the specialization, also to one whose list the profile already holds.
+    -- WoW Forever and Classic Era know one list per class.
+    if h.core.Client.IsForever or not (h.core.Client.IsRetail or h.core.Client.IsMists) then return end
+    local icons = GF.GetConf("raid").spellIndicators
+    icons.enabled, icons.spec = true, "auto"
+    GF.RefreshSpellIndicatorSeedEvents()
+    for _, wanted in ipairs({ "HolyPaladin", "RetributionPaladin", "HolyPaladin" }) do
+        h.playerSpec = wanted == "HolyPaladin" and 1 or 3
+        h:Event("PLAYER_SPECIALIZATION_CHANGED", "player")
+        h:RunTimers()
+        local compiled = frame.MSUFSpec.spellIndicators
+        assert(compiled.activeSpec == wanted, "Automatic shows the icons of " .. tostring(compiled.activeSpec) .. " to a " .. wanted)
+    end
+    h.playerSpec, icons.enabled = nil, false
+    GF.RefreshSpellIndicatorSeedEvents()
 end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")

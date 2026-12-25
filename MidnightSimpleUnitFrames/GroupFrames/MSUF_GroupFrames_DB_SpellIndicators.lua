@@ -132,6 +132,21 @@ local function FillMissingSpecDefaults(siCfg, specKey)
     return changed
 end
 
+local function RefreshSpellIndicators()
+    local siModule = GetSpellIndicatorModule()
+    siModule.InvalidateRuntimeCaches()
+    local dirty = GF.DIRTY_AURAS or GF.DIRTY_ALL or 0x3F
+    -- Seeding touches only spell-indicator/aura config. Keep the refresh
+    -- masked so first-login spec defaults do not replay every group element.
+    if GF.MarkAllDirty then
+        GF.MarkAllDirty(dirty)
+    elseif GF.RefreshVisuals and not (InCombatLockdown and InCombatLockdown()) then
+        GF.RefreshVisuals(nil, dirty)
+    end
+    if GF.RefreshPreviewBox then GF.RefreshPreviewBox() end
+    if GF._RequestOptionsResync then GF._RequestOptionsResync() end
+end
+
 function GF.SeedSpellIndicatorDefaultsForSpec(specKey)
     local SI = GetSpellIndicatorModule()
     if not (SI.SpecDefaults and SI.SpecDefaults[specKey]) then return false end
@@ -169,27 +184,19 @@ function GF.SeedSpellIndicatorDefaultsForSpec(specKey)
         end
     end
 
-    if changed then
-        local siModule = GetSpellIndicatorModule()
-        siModule.InvalidateRuntimeCaches()
-        local dirty = GF.DIRTY_AURAS or GF.DIRTY_ALL or 0x3F
-        -- Seeding touches only spell-indicator/aura config. Keep the refresh
-        -- masked so first-login spec defaults do not replay every group element.
-        if GF.MarkAllDirty then
-            GF.MarkAllDirty(dirty)
-        elseif GF.RefreshVisuals and not (InCombatLockdown and InCombatLockdown()) then
-            GF.RefreshVisuals(nil, dirty)
-        end
-        if GF.RefreshPreviewBox then GF.RefreshPreviewBox() end
-        if GF._RequestOptionsResync then GF._RequestOptionsResync() end
-    end
+    if changed then RefreshSpellIndicators() end
     return changed
 end
 
+-- Automatic follows the specialization: another one needs the refresh too when its list was seeded long ago or it has none.
+local shownSpec
 function GF.SeedCurrentSpecSpellIndicatorDefaults()
-    local specKey = GetCurrentSpellIndicatorSpecKey()
-    if not specKey then return false end
-    return GF.SeedSpellIndicatorDefaultsForSpec(specKey)
+    local specKey = GetCurrentSpellIndicatorSpecKey() or false
+    local switched = shownSpec ~= nil and shownSpec ~= specKey
+    shownSpec = specKey
+    if specKey and GF.SeedSpellIndicatorDefaultsForSpec(specKey) then return true end
+    if switched then RefreshSpellIndicators() end
+    return false
 end
 
 ExportPublic("MSUF_GF_SeedSpellIndicatorDefaultsForSpec", GF.SeedSpellIndicatorDefaultsForSpec)
