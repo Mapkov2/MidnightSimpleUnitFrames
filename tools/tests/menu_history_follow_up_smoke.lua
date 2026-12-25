@@ -5,15 +5,18 @@
 local root = assert(arg and arg[1], "repository root required"):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MW.Open(root, flavor, { keepFlush = true, beforeCore = MW.InstallNativeUnitInputs })
+local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+local mw = MW.Open(root, flavor, { keepFlush = true, beforeCore = function(world)
+    MW.InstallNativeUnitInputs(world)
+    local env = world.env
+    env.C_EncodingUtil = codec.New()
+    env.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel }, { __index = env.Enum })
+end })
 mw:Fire("PLAYER_LOGIN")
 local M, env, core = mw.M, mw.env, mw.core
 env.UnitPower, env.UnitPowerMax = function() return 50 end, function() return 100 end
 assert(M.Open("opt_misc") ~= false, "the menu did not open")
 mw:RunTimers()
-
-local factory = M.DeepCopy(env.MSUF_DB)
-core.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
 
 local QUIET = { preview = false, applyAll = false, notify = false }
 local function General() return env.MSUF_DB.general end
@@ -32,6 +35,74 @@ end
 local function Reset(page)
     assert(M.ResetPageToDefaults(page), "the page reset was refused: " .. page)
     mw:RunTimers()
+end
+
+-- The shipped factory omits Gameplay. A page reset must restore the whole fresh profile section in one history step.
+do
+    local g = core.MSUF_EnsureGameplayDefaults()
+    local fresh = M.DeepCopy(g)
+    assert(fresh.enablePlayerTotems == true and fresh.combatTimerClickThrough == true, "unexpected fresh Gameplay switches")
+    assert(fresh.crosshairThickness == 2 and fresh.playerTotemsIconSize == 24, "unexpected fresh Gameplay sizes")
+    assert(fresh.cooldownIcons == false and fresh.combatOffsetY == -200, "unexpected fresh Gameplay defaults")
+    local function Changes(expected)
+        local changes = assert(core.ProfileWorkbench.Changes())
+        local first = changes[1]
+        assert(#changes == expected, "expected " .. expected .. " changes, got " .. #changes
+            .. (first and " starting with " .. table.concat(first.path, ".") .. " = " .. tostring(first.effective) or ""))
+        for _, change in ipairs(changes) do
+            local path = change.path
+            assert(path[1] == "gameplay" and change.default == core.ProfileFields.Read({ gameplay = fresh }, path)
+                and change.effective == core.ProfileFields.Read(env.MSUF_DB, path), "unexpected change: " .. table.concat(path, "."))
+        end
+    end
+    Changes(0)
+    -- Older page resets saved a current profile without the shell's cooldown switch.
+    g.cooldownIcons = nil
+    assert(core.MSUF_EnsureGameplayDefaults().cooldownIcons == false, "an older Gameplay reset left the cooldown default missing")
+    Changes(0)
+    g.cooldownIcons = true
+    assert(core.MSUF_EnsureGameplayDefaults().cooldownIcons == true, "an explicit cooldown override was lost")
+    Changes(1)
+    g.cooldownIcons = false
+    g.enablePlayerTotems, g.combatTimerClickThrough = false, false
+    g.crosshairThickness, g.playerTotemsIconSize, g.combatOffsetY = 5, 32, -137
+    g.combatTimerColor[1] = 0.25
+    local edited = M.DeepCopy(g)
+    assert(core.ProfileFields.Equal(core.MSUF_EnsureGameplayDefaults(), edited), "default fill overwrote saved Gameplay values")
+    assert(mw:Select("gameplay"))
+    for _, section in pairs(M.cache.gameplay.sections) do
+        local entry = section._msuf2CollapsibleEntry
+        if entry and not entry.open then
+            entry.SetOpenImmediate(true)
+            M.Widgets.EnsureSectionContent(section)
+        end
+    end
+    Fresh()
+    local function Check(key, expected)
+        local _, control = M.RuntimeControlCatalog.FindBySettingKey("gameplay." .. key, "gameplay")
+        assert(control, "missing Gameplay control " .. key)
+        local shown
+        if type(expected) == "boolean" then shown = control:GetChecked() else shown = control:GetValue() end
+        assert(shown == expected, key .. " shows " .. tostring(shown) .. " instead of " .. tostring(expected))
+        assert(env.MSUF_DB.gameplay[key] == expected, key .. " stored the wrong value")
+    end
+    local function CheckPage(expected, count)
+        Changes(count)
+        assert(core.ProfileFields.Equal(env.MSUF_DB.gameplay, expected), "Gameplay does not match the saved snapshot")
+        Check("enablePlayerTotems", expected.enablePlayerTotems)
+        Check("combatTimerClickThrough", expected.combatTimerClickThrough)
+        Check("crosshairThickness", expected.crosshairThickness)
+        Check("playerTotemsIconSize", expected.playerTotemsIconSize)
+        Check("combatOffsetY", expected.combatOffsetY)
+    end
+    CheckPage(edited, 6)
+    Reset("gameplay")
+    CheckPage(fresh, 0)
+    Step("Undo")
+    CheckPage(edited, 6)
+    Step("Redo")
+    CheckPage(fresh, 0)
+    assert(mw:Select("opt_misc"))
 end
 
 -- A held slider or an open color picker owns the cursor: Undo and Redo wait for its commit, so each step keeps its own change.

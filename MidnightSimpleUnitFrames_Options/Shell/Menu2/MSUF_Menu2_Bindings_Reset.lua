@@ -453,6 +453,7 @@ local function ResetClassPowerPage(db, defaults)
     db.player.playerPowerSource = defaultPlayer.playerPowerSource
 end
 local function ResetGameplayPage(db, defaults)
+    MSUF.MSUF_EnsureGameplayDefaults(defaults)
     ReplaceRootTable(db, defaults, "gameplay")
 end
 local function ResetModulesPage(db, defaults)

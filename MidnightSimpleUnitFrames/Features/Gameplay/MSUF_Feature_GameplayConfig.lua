@@ -39,23 +39,22 @@ local function ClampPositive(g, key, default, minValue, maxValue)
 end
 local gameplayDBCache
 
-local function EnsureGameplayDefaults()
-    -- Defaults are intentionally centralized so Menu2 and runtime all
-    -- agree on missing-field behavior after profile import or version migration.
-    -- State/MSUF_Profiles.lua and State/MSUF_Defaults.lua load ahead of this
-    -- file. The lifecycle already bound the real client at ADDON_LOADED;
-    -- standalone fixtures resolve their State providers at use.
-    local db = MSUF_DB
-    if (not MSUF.Lifecycle or not MSUF.Lifecycle.Bound)
-        and (type(db) ~= "table" or type(MSUF_ActiveProfile) ~= "string") then
-        Require("MSUF_InitProfiles", FILE)()
+local function EnsureGameplayDefaults(profile)
+    -- Comparisons and page resets fill a detached copy. Only a live lookup may bind a profile or publish the cache.
+    local db = profile
+    if db == nil then
         db = MSUF_DB
-    end
-    if type(db) ~= "table" then
-        -- Run the Defaults bootstrap instead of assigning a bare table here: a
-        -- hand-rolled MSUF_DB would carry neither the defaults nor the profile binding.
-        Require("MSUF_EnsureDB", FILE)()
-        db = MSUF_DB
+        if (not MSUF.Lifecycle or not MSUF.Lifecycle.Bound)
+            and (type(db) ~= "table" or type(MSUF_ActiveProfile) ~= "string") then
+            Require("MSUF_InitProfiles", FILE)()
+            db = MSUF_DB
+        end
+        if type(db) ~= "table" then
+            -- Run the Defaults bootstrap instead of assigning a bare table here: a
+            -- hand-rolled MSUF_DB would carry neither the defaults nor the profile binding.
+            Require("MSUF_EnsureDB", FILE)()
+            db = MSUF_DB
+        end
     end
     if type(db.gameplay) ~= "table" then
         db.gameplay = {}
@@ -67,6 +66,7 @@ local function EnsureGameplayDefaults()
     Default(g, "combatOffsetX", 0)
     Default(g, "combatOffsetY", -200)
     Default(g, "enableCombatTimer", false)
+    Default(g, "cooldownIcons", false)
     Default(g, "lockCombatTimer", false)
     Default(g, "combatTimerClickThrough", true)
     Default(g, "combatTimerAnchor", "none")
@@ -115,7 +115,7 @@ local function EnsureGameplayDefaults()
 
     Default(g, "shownGameplayColorsTip", false)
 
-    gameplayDBCache = g
+    if profile == nil then gameplayDBCache = g end
     return g
 end
 

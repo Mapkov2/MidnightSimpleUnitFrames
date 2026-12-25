@@ -36,6 +36,7 @@ local function FactoryDefaults(db)
     if MSUF.GF and MSUF.GF.RepairGroupDB then MSUF.GF.RepairGroupDB(defaults) end
     local classPower = MSUF.ClassPowerConfig
     if classPower and classPower.ApplyDefaultsToProfile then classPower.ApplyDefaultsToProfile(defaults) end
+    MSUF.MSUF_EnsureGameplayDefaults(defaults)
     RepairFactoryAuraDefaults(defaults)
     local screen
     for root, conf in pairs(defaults or {}) do
