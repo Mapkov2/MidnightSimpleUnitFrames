@@ -34,6 +34,22 @@ ui.body:SetSize(1250, 540)
 ui.inspectorPanel:SetSize(380, 470)
 ui:Layout()
 local part = assert(ui.partByKey["Opacity"])
+do
+    local portrait = assert(ui.partByKey.Portrait)
+    local mode, enabled, shared = db.target.portraitMode, db.target.portraitBgEnabled, db.general.portraitBgColorA
+    db.target.portraitMode, db.target.portraitBgEnabled, db.general.portraitBgColorA = "LEFT", true, 0.4
+    local opacity
+    for _, row in ipairs(portrait.settings) do
+        if row.savedKey == "target.portraitBgAlpha" then opacity = M.EditorSpecs.RowAccess(row, "target") end
+    end
+    assert(db.target.portraitBgAlpha == nil and opacity.get() == 40, "portrait opacity ignored the shared color")
+    local count = M.UnitEditorReset.Count(ui, portrait)
+    db.target.portraitBgAlpha = 85
+    assert(opacity.get() == 85 and M.UnitEditorReset.Count(ui, portrait) == count + 1, "reset missed own portrait opacity")
+    db.target.portraitBgAlpha = 0
+    assert(opacity.get() == 0, "transparent portrait background lost its override")
+    db.target.portraitMode, db.target.portraitBgEnabled, db.general.portraitBgColorA, db.target.portraitBgAlpha = mode, enabled, shared, nil
+end
 for _, scope in ipairs({ "all frames", "target" }) do
     for _, candidatePart in ipairs(ui.mod.adapter.Parts(scope)) do
         for _, record in ipairs(candidatePart.settings) do

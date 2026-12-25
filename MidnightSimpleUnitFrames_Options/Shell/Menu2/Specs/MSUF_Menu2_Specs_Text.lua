@@ -890,7 +890,11 @@ local PORTRAIT_ROWS = {
     { "portraitBgColorMode", "dropdown", "CUSTOM", "Background color", "bgColorModes", "MSUF2_PORTRAIT_BG_COLOR_MODE", "background",
         normalize = function(value) return MSUF.UF.Shared.NormalizePortraitBgColorMode(value) end,
         tip = "Custom uses the Portrait Background Color. Class color tints players; NPCs keep the custom color." },
-    { "portraitBgAlpha", "slider", 85, "Background opacity", { 0, 100, 1 }, "MSUF2_PORTRAIT_BG_ALPHA", "background" },
+    { "portraitBgAlpha", "slider", 85, "Background opacity", { 0, 100, 1 }, "MSUF2_PORTRAIT_BG_ALPHA", "background",
+        read = function(unit)
+            local alpha = MSUF.UF.Shared.PortraitBgAlpha(PConf(unit).portraitBgAlpha, M.UnitPage.GetGeneral().portraitBgColorA)
+            return math.floor(alpha * 100 + 0.5)
+        end },
     { "portraitCastSpellIcon", "toggle", false, "Show cast spell icon in portrait", nil, "MSUF2_PORTRAIT_CAST_ICON", "active" },
     { "portraitFlip", "toggle", false, "Flip portrait left to right", nil, "MSUF2_PORTRAIT_FLIP", "active" },
     { "portraitInnerShadow", "slider", 0, "Inset shadow strength", { 0, 100, 1 }, "MSUF2_PORTRAIT_SHADOW", "square",
@@ -957,7 +961,7 @@ for _, def in ipairs(PORTRAIT_ROWS) do
             meta = Meta(env.ctx, unit, "portrait." .. key, key), tip = def.tip and Specs.Tip(label, def.tip) or nil }
         if slider then
             row[4] = { label, list[1], list[2], list[3], 280 }
-            row.get = function() return UP.ReadNumber(unit, key, default) end
+            row.get = def.read and function() return def.read(unit) end or function() return UP.ReadNumber(unit, key, default) end
             row.write = { call = UP.SetNumber, args = { reason, { preview = true } } } --[[schema setter: UnitFrameVisuals.PortraitRows]]
         elseif kind == "toggle" then
             row[4] = { label, 16, 0, 0 }
