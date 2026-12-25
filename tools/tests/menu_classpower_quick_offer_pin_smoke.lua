@@ -103,6 +103,44 @@ do
     assert(Offers(prompts) == 0, "a profile that already answered the offer was offered again")
 end
 
+-- A disabled class bar must be applied before the setup chooses the layout and result.
+do
+    local mw = World.Open(root, client, { keepFlush = true, beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.UnitClass = function() return "Rogue", "ROGUE", 4 end
+        env.UnitPowerType = function() return 3, "ENERGY" end
+        local create = env.CreateFrame
+        env.CreateFrame = function(kind, name, ...)
+            local frame = create(kind, name, ...)
+            if name == "MSUF_ClassPowerContainer" then env[name] = frame end
+            return frame
+        end
+    end, nativeButtonLifecycle = true, clientScriptBindings = true, tocMetadata = true })
+    local core, env, result = mw.core, mw.env
+    local viewer = env.CreateFrame("Frame", "EssentialCooldownViewer", env.UIParent)
+    viewer:SetSize(300, 40)
+    viewer:SetPoint("CENTER")
+    viewer:Show()
+    env.EssentialCooldownViewer = viewer
+    local player = env.CreateFrame("Button", "MSUF_player", env.UIParent)
+    player:SetSize(275, 40)
+    player:SetPoint("CENTER")
+    player:Show()
+    core.UF.frames.player = player
+    env.MSUF_UFCore_NotifyConfigChanged = function() return true end
+    function mw.M.ShowPrompt(key, options)
+        if key == "MSUF2_CLASSPOWER_QUICK_RESULT" then result = options.text end
+    end
+    env.MSUF_DB.bars.showClassPower = false
+    core.PublicGlobals.MSUF_ClassPower_Apply({ full = true, cdm = true })
+    mw:RunTimers()
+    assert(not (env.MSUF_ClassPowerContainer and env.MSUF_ClassPowerContainer:IsShown()))
+    core.PublicGlobals.MSUF2_ClassPowerQuickSetup()
+    assert(result:find("Class Power is now positioned", 1, true), "quick setup read the old class bar visibility")
+    assert(env.MSUF_DB.player.detachedPowerBarAnchorToClassPower == true, "setup detached player power from the class bar")
+end
+
 -- The result window stays open over a closed menu, a fight and a profile switch.
 do
     local mw = World.Open(root, client, { beforeCore = function(world)

@@ -257,9 +257,15 @@ local function ApplyQuickSetup()
     quickSetupUndoSnapshot = QuickSnapshot()
     QuickApplyPhase1(offsets)
     ApplyClassPower()
+    QuickRefreshAll("ClassPowerQuickSetup")
+    -- The layout decision needs the newly enabled bar, not its visibility before the queued apply.
+    if ecv then M.ApplyService.Flush() end
     local popupText
     if ecv and not QuickClassPowerVisible() then
-        if not retail then QuickApplyPhase2NoCP(QuickCalcDPBAboveCDMNoCP(ecv)) end
+        if not retail then
+            QuickApplyPhase2NoCP(QuickCalcDPBAboveCDMNoCP(ecv))
+            QuickRefreshAll("ClassPowerQuickSetup")
+        end
         popupText = "Quick Setup applied!\n\nYour spec has no visible class\nresource bar right now.\n\nPlayer Power follows above\nEssential Cooldowns.\nIf "
             .. "you respec, Class Resources will\nappear automatically."
     elseif ecv then
@@ -272,7 +278,6 @@ local function ApplyQuickSetup()
         popupText = "Quick Setup applied!\n\nClass Power is detached and\npositioned at screen center.\n\nEssential Cooldowns not detected.\nPlayer Power is "
             .. "detached and\nattached below it.\n\nUse Edit Mode for fine-tuning."
     end
-    QuickRefreshAll("ClassPowerQuickSetup")
     ShowQuickSetupResult(popupText)
 end
 local function ExecuteQuickSetup()
