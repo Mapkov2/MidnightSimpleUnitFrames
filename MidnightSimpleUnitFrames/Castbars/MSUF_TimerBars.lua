@@ -421,6 +421,7 @@ SyncEvents = function()
         end
     end
 end
+local timerBarsModule
 Apply = function()
     local wanted = Bars.GetEnabled()
     local started = wanted and not enabled
@@ -446,6 +447,7 @@ Apply = function()
         SyncDriver()
         SyncNative()
     end
+    if timerBarsModule then timerBarsModule.__msufEnabled = enabled end
     if started then QueueNative() end
 end
 Bars.Apply = Apply
@@ -516,14 +518,16 @@ local function Shutdown()
     MSUF.EventBus:Unregister("CONFIG_APPLIED", "TimerBars")
     for _, id in ipairs(Bars.Order) do Clear(Bars.States[id]) end
     SyncNative()
+    if timerBarsModule then timerBarsModule.__msufEnabled = false end
 end
 local function EditChanged(value)
     editing = value == true and not MSUF.Util.InCombat()
     if enabled then Apply() end
 end
 MSUF.Require("MSUF_RegisterAnyEditModeListener", FILE)(EditChanged)
-MSUF.MSUF_RegisterModule("TimerBars", { order = 76, IsEnabled = Bars.GetEnabled,
-    Enable = Apply, Disable = Apply, RefreshSettings = Apply, Shutdown = Shutdown })
+timerBarsModule = { order = 76, IsEnabled = Bars.GetEnabled,
+    Enable = Apply, Disable = Apply, RefreshSettings = Apply, Shutdown = Shutdown }
+MSUF.MSUF_RegisterModule("TimerBars", timerBarsModule)
 -- Login starts the timers past the module registry, so its pass sees no change to undo on a stop.
 MSUF.Lifecycle.OnSystemStop("unitframes", Apply)
 driver:SetScript("OnEvent", OnEvent)

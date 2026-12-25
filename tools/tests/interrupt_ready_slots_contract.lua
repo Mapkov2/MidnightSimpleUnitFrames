@@ -289,10 +289,24 @@ do
     w:Fire(events, "UPDATE_SHAPESHIFT_FORM")
     assert(target.kickReadyBox:IsShown() and target.kickReadyBox.fill.vertexColor[1] == 1,
         "an interrupt unavailable in the current form was not marked red")
+    -- B1-4: Fill style must also tint unavailable when a known interrupt is blocked by form.
+    e.MSUF_DB.general.kickReadyStyle = "fill"
+    core.Castbars.Config.Invalidate()
+    local _, _, _, _, readyBool, useTint = core.Castbars.Utils.Castbar_GetInterruptUnavailableTintArgs(target)
+    assert(useTint == true and readyBool == false,
+        "B1-4: fill style did not mark a form-blocked known interrupt as unavailable")
+    e.MSUF_DB.general.kickReadyStyle = "box"
+    core.Castbars.Config.Invalidate()
     learned = false
     w:Fire(events, "SPELLS_CHANGED")
     assert(not target.kickReadyBox:IsShown() and not target._kickReadyBorderTinted,
         "unlearning an interrupt left a stale mark on the active cast")
+    e.MSUF_DB.general.kickReadyStyle = "fill"
+    core.Castbars.Config.Invalidate()
+    assert(core.Castbars.Utils.Castbar_GetInterruptUnavailableTintArgs(target) == nil,
+        "B1-4: fill style tinted unavailable when no interrupt is known")
+    e.MSUF_DB.general.kickReadyStyle = "box"
+    core.Castbars.Config.Invalidate()
     core.KickReady.Unregister(token)
     assert(#w.errors == 0, table.concat(w.errors, "\n"))
 end

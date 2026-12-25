@@ -363,9 +363,7 @@ if type(AreAnyCastbarsEnabled) ~= "function" then
             return true
         end
 
-        local general = GeneralDB()
-        return general.enableFocusKickIcon == true
-            and not (Config.Read() and Config.Read().focus and Config.Read().focus.enabled == false)
+        return false
     end
 end
 Bridge.AreAnyCastbarsEnabled = AreAnyCastbarsEnabled

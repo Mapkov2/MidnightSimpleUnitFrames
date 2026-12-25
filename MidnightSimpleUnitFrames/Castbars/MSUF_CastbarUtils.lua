@@ -632,13 +632,15 @@ Publish("MSUF_ResolveInterruptUnavailableCastColor", Utils.ResolveInterruptUnava
 local function GetInterruptUnavailableTintArgs(frame)
     if not ShouldUseInterruptUnavailableColor(frame) then return nil end
     if not (C_CurveUtil and type(C_CurveUtil.EvaluateColorFromBoolean) == "function") then return nil end
-    if type(KickReady.KickReady_GetSpellID) == "function" and not KickReady.KickReady_GetSpellID() then return nil end
 
     local readyBool
     if type(KickReady.KickReady_GetReadyBoolForTint) == "function" then
         readyBool = KickReady.KickReady_GetReadyBoolForTint()
-    elseif type(KickReady.KickReady_IsReady) == "function" then
-        readyBool = KickReady.KickReady_IsReady()
+    else
+        if type(KickReady.KickReady_GetSpellID) == "function" and not KickReady.KickReady_GetSpellID() then return nil end
+        if type(KickReady.KickReady_IsReady) == "function" then
+            readyBool = KickReady.KickReady_IsReady()
+        end
     end
     if not CanUseBooleanTintValue(readyBool) then return nil end
 

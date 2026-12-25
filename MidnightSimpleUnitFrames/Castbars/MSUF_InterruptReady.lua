@@ -1749,6 +1749,9 @@ function KickReady.KickReady_GetSpellID()
 end
 
 function KickReady.KickReady_GetReadyBoolForTint()
+    if not FeatureEnabled() then return nil end
+    if not state.spellsResolved then ResolveInterruptSpellID() end
+    if not state.spellID and state.knowsInterrupt ~= true then return nil end
     return InterruptReadyBoolForTint()
 end
 
