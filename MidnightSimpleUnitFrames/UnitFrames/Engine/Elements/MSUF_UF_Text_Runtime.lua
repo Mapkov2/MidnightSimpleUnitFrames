@@ -805,6 +805,8 @@ local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
     and ((not hpSecret and hp == nil) or (not hpMaxSecret and hpMax == nil))
   local pctOverride, pctOverrideSet
   if needsPercent or colorNeedsPercent then
+    -- A fallback read or unit change also bypasses the percent-only writer.
+    rt._msufGFHotHealthHP = nil
     pctOverrideSet = rt._dispatchHealthPercentReady == true
     if pctOverrideSet then
       pctOverride = rt._dispatchHealthPercent
@@ -1418,7 +1420,16 @@ local function BuildGFHotHealthTextFromPercent(frame, rt)
   ClearGFHotHealthKeys(rt)
   return function(frame, event, unit, pct, pctSecret)
     if pctSecret == nil then pctSecret = issecretvalue(pct) == true end
-    local key = not pctSecret and PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
+    -- Only a percent can be present in this slot. A protected sample
+    -- always invalidates the public key and goes to the current writer.
+    if pctSecret then
+      ClearGFHotHealthKeys(rt)
+      rt.healthMissing, rt._lastHpRaw, rt._lastHpMaxRaw = nil, nil, nil
+      local writer = slot.secretWriter or slot.writer
+      if writer then writer(slot, nil, nil, pct, true, rt, false, false, true) end
+      return
+    end
+    local key = PercentCacheKeyFromValue(pct, rt.healthPercentDecimals)
     if key == false then
       ClearGFHotHealthKeys(rt)
     elseif rt._msufGFHotHealthHP == key and rt._msufGFHotHealthMax == false then
@@ -1429,7 +1440,8 @@ local function BuildGFHotHealthTextFromPercent(frame, rt)
     end
     rt.healthMissing = nil
     rt._lastHpRaw, rt._lastHpMaxRaw = nil, nil
-    WriteGFHotSlot(slot, nil, nil, pct, pctSecret or pct ~= nil, rt, false, false, pctSecret)
+    local writer = slot.plainWriter or slot.writer
+    if writer then writer(slot, nil, nil, pct, pct ~= nil, rt) end
   end
 end
 
@@ -1765,6 +1777,9 @@ local function UpdateGroupHealthPercentDecimal(frame, event, unit, hp, hpMax)
       if frame._msufTextHealthMaxReady ~= true or frame._msufTextHealthMaxUnit ~= unit then
         SeedCachedHealthMax(frame, unit, hpMax, issecretvalue(hpMax) == true)
       end
+      -- This writer bypasses the public percent cache. Its next reader
+      -- must repaint even when the new value matches the old key.
+      rt._msufGFHotHealthHP = nil
       rt._lastHpRaw, rt._lastHpMaxRaw, rt.healthMissing = hp, hpMax, nil
       writer(slot, hp, hpMax, pct, true, rt)
       return

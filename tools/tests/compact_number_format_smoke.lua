@@ -223,6 +223,23 @@ local function CheckRuntime()
             assert(vm > 0 and vm <= (Secrets.IsSecret(value) and 199 or 230), "group decimal fallback budget")
             Check(4, "group decimal fallback")
         end
+        stop = Secrets.Watch(watched, { strict = true })
+        local maximum = element.SelectEventUpdate(frame, spec, "UNIT_MAXHEALTH", element.Update)
+        local function MaxHealth()
+            rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = 50, true
+            maximum(frame, "UNIT_MAXHEALTH", frame.MSUFUnitKey)
+            assert(region.value == "50.0%", "stale percent after a direct decimal write")
+        end
+        MaxHealth()
+        Fire(75, 1000)
+        assert(region.value == "75.0%")
+        MaxHealth()
+        percentage = 75
+        update(frame, "UNIT_HEALTH", frame.MSUFUnitKey)
+        assert(region.value == "75.0%")
+        MaxHealth()
+        failures = stop()
+        assert(#failures == 0, table.concat(failures, "\n"))
     end
     for _, group in ipairs({ true, false }) do
         local frame, rt = Compile(group, "PERCENT")
@@ -253,6 +270,22 @@ local function CheckRuntime()
         local before = writes
         for _, p in ipairs({ 49.6, 49.9, 50 }) do rt.healthHotFromPercent(frame, "UNIT_HEALTH", frame.MSUFUnitKey, p) end
         assert(region.value == "50%" and writes == before + 2, "percent display or dedupe changed")
+        -- A protected paint must invalidate the last public result, even if
+        -- the next readable value rounds to the same text as before.
+        before = writes
+        local paint = rt.healthHotFromPercent
+        local unit = frame.MSUFUnitKey
+        paint(frame, "UNIT_HEALTH", unit, secret)
+        paint(frame, "UNIT_HEALTH", unit, secret)
+        assert(writes == before + 2 and Secrets.IsSecret(region.value))
+        paint(frame, "UNIT_HEALTH", unit, 50)
+        paint(frame, "UNIT_HEALTH", unit, 50)
+        assert(writes == before + 3 and region.value == "50%", "public percent was stale after a secret")
+        percentage = 75
+        t.UpdateHealth(frame, "UNIT_CONNECTION", unit)
+        assert(region.value == "75%")
+        paint(frame, "UNIT_HEALTH", unit, 50)
+        assert(region.value == "50%", "fallback writer left a stale percent key")
         frame, rt = Compile(group, "CURPERCENT")
         for _, hp in ipairs({ true, false }) do
             local paint = hp and rt.healthHot or rt.powerHot
