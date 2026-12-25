@@ -449,6 +449,44 @@ do
     checked = checked + 1
 end
 
+-- 5 The size grip is the player's own act: the place where it leaves the window is saved with the size, from the default center and
+-- from a maximized window. A later display change then keeps that place too.
+do
+    local state = assert(M._persistentMenuState)
+    local cursorY = 400
+    env.GetCursorPosition = function() return cursorX, cursorY end
+    for _, maximized in ipairs({ false, true }) do
+        UIParent.width, UIParent.height = 1920, 1080
+        general.msuf2WindowW, general.msuf2WindowH, general.slashMenuScale = 1700, 860, 0.8
+        M.ApplyMenuFrameScale(win)
+        win:SetSize(1700, 860)
+        win:ClearAllPoints()
+        win:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        state.windowX, state.windowTop = nil, nil
+        if maximized then
+            win.maximizeButton:Click()
+            mw:RunTimers()
+            assert(win._msuf2WindowState == "maximized" and not state.windowX, "maximize saved a place")
+        end
+        local width, left, top = win:GetWidth(), win:GetLeft(), win:GetTop()
+        World.FireScript(win.resizeGrip, "OnMouseDown", "LeftButton")
+        cursorX, cursorY = cursorX - 200, cursorY + 60
+        World.FireScript(win.resizeGrip, "OnMouseUp", "LeftButton")
+        mw:RunTimers()
+        assert(win:GetWidth() < width and general.msuf2WindowW == win:GetWidth(), "the grip did not resize the window")
+        assert(win:GetLeft() == left and win:GetTop() == top, "the grip moved the window's top left corner")
+        assert(state.windowX == left and state.windowTop == top, ("%s: the grip saved the size but not the place (%s, %s)"):format(
+            maximized and "maximized" or "never dragged", tostring(state.windowX), tostring(state.windowTop)))
+        UIParent.height = 1070
+        mw:Fire("DISPLAY_SIZE_CHANGED")
+        mw:RunTimers()
+        assert(win:GetLeft() == left, "a display change moved the resized window to the center")
+        checked = checked + 1
+    end
+    env.GetCursorPosition = function() return cursorX, 400 end
+    state.windowX, state.windowTop = nil, nil
+end
+
 -- Drive the rendered preview at two frame rates. Guard both logical geometry
 -- and the exact time to completion, including a long frame halfway through.
 do

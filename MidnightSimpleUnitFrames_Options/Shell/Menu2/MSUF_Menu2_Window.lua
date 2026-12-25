@@ -817,6 +817,8 @@ RebuildActivePageForResize = function(frame, options)
         RefreshWindowMetrics(frame)
     else
         SaveWindowSize(frame)
+        -- The grip moves the window's edges: a reload puts it where the player left it, dragged before or not.
+        if options.source == "resize-grip" then SaveWindowPosition(frame) end
     end
     -- Page selection reflows the retained entry for the new metrics. Its
     -- discrete layout slot changes only when the page needs another structure.
