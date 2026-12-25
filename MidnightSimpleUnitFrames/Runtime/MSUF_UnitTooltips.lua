@@ -517,7 +517,8 @@ local function ShowUnitInfoTooltip(unit, fallbackName, owner)
                 specName = MSUF_UnitInfo_PlainString(sName)
             end
         end
-        if specName and classLoc then
+        -- WoW Forever has one specialization per class, named like the class.
+        if specName and classLoc and specName ~= classLoc then
             line3 = string.format("%s %s", specName, classLoc)
         elseif specName then
             line3 = specName

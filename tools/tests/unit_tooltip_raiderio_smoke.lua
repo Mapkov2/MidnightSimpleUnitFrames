@@ -36,6 +36,12 @@ local function Boot(flavor, withRaiderIO, ptr)
         postCalls = {}, drawn = {}, guid = SECRET, players = { party1 = true }, modifier = false,
         names = { party1 = "Alice", target = "Hogger" },
     }
+    -- One specialization per class on Forever, named like the class (ChrSpecialization 1.60.1).
+    local spec = env.C_SpecializationInfo
+    if flavor == "Mainline" or flavor == "Forever" then
+        spec.GetSpecialization = function() return 1 end
+        spec.GetSpecializationInfo = function() return 1, flavor == "Forever" and "Warrior" or "Protection" end
+    end
     -- The unit frames capture UnitExists while they load.
     env.UnitExists = function(unit) return state.names[unit] ~= nil end
     env.UnitName = function(unit) return state.names[unit] end
@@ -265,6 +271,11 @@ local function RunWithoutRaiderIO(flavor)
     Check(api.SetUnitFrameTooltipSetting("unitTooltipProvider", "MSUF"), "could not choose the custom tooltip")
     Check(Tooltips.ShowUnit(frame, "party1") and styled and styled.name and styled.line2,
         "the custom panel did not offer its own title and body to Suite")
+    state.names.player, state.players.player = "Aldor", true
+    world.env.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+    Check(Tooltips.ShowUnit(frame, "player"), flavor .. ": no custom panel for the player")
+    local class = styled.line3:GetText()
+    Check(class == (flavor == "Mainline" and "Protection Warrior" or "Warrior"), flavor .. ": the player's panel reads " .. tostring(class))
     Check(api.SetUnitFrameTooltipPanelStyler(nil), "panel styler could not unsubscribe")
     Check(api.SetUnitFrameTooltipSetting("unitTooltipMode", "NEVER") and Tooltips.hoverInert,
         "the moved options did not apply to unit hover behavior")
