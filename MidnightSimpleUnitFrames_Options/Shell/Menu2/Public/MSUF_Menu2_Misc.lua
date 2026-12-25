@@ -518,6 +518,7 @@ function MiscSection.MenuAccent(s)
                 meta = Meta("setting.menuBackgroundOpacity"), domain = "global",
                 beforeBind = function(opacity)
                     if opacity.SetValueFormatter then opacity:SetValueFormatter(function(v) return M.Format("%d%%", v) end) end
+                    opacity:SetValueParser(function(text) return tonumber((text:gsub("%%%s*$", ""))) end)
                 end },
         }, ROW_OPTIONS)["setting.menuBackgroundOpacity"]
         W.MoveWidget(opacity, menuBehavior, 14, -406, 250, "LEFT")

@@ -60,6 +60,27 @@ local function Check(label, widget)
     assert(paintedColor and normal and paintedColor[1] == normal[1] and paintedColor[2] == normal[2] and paintedColor[3] == normal[3],
         label .. ": R2ST-14 EditBox normal color was not restored directly on editBox")
     eb.GetFontString, eb.SetTextColor = origGetFS, origSetColor
+
+    local setValue = widget.SetValue
+    function widget:SetValue(value)
+        setValue(self, value)
+        World.FireScript(self, "OnValueChanged", self:GetValue())
+    end
+    local function Enter(text, expected)
+        World.FireScript(eb, "OnEditFocusGained")
+        eb:SetText(text)
+        World.FireScript(eb, "OnEnterPressed")
+        World.FireScript(eb, "OnEditFocusLost")
+        mw:RunTimers()
+        assert(env.MSUF_DB.boss.rangeFadeUpdateRate == expected, "wrong boss rate after " .. text)
+    end
+    Enter("12", 12)
+    Enter("13 / sec", 13)
+    Enter("abc", 13)
+    Enter("abc7", 13)
+    Enter("5.5", 6)
+    Enter("Standard", 0)
+    widget.SetValue = setValue
 end
 
 assert(M.Open("uf_boss"))

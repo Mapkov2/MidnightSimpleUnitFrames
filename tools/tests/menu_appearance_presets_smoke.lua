@@ -198,6 +198,8 @@ style.set('violet')
 assert(style.get() == 'violet' and general.mapkoSkinMenus == false,
     'a menu accent could not take ownership from the external renderer')
 CheckSuite()
+local parse = assert(opacity.widget._msuf2ValueParser, 'background opacity cannot parse its percent suffix')
+assert(parse('90%') == 90 and parse('90abc%') == nil)
 opacity.set(89)
 assert(opacity.get() == 89 and general.menuBackgroundOpacity == 89)
 

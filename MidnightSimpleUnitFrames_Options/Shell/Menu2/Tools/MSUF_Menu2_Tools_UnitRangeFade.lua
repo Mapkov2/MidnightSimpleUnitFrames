@@ -30,8 +30,8 @@ local function StyleBossUpdateRate(updateRate, unit)
     if updateRate.SetValueFormatter then updateRate:SetValueFormatter(BossUpdateRateValue) end
     if updateRate.SetValueParser then
         updateRate:SetValueParser(function(value)
-            if tostring(value or ""):lower():find("standard", 1, true) then return 0 end
-            return tonumber(value) or 0
+            if value:lower():match("^%s*standard%s*$") then return 0 end
+            return tonumber((value:gsub("%s*/%s*sec%s*$", "")))
         end)
     end
     local function PaintBossRateValue(value)
