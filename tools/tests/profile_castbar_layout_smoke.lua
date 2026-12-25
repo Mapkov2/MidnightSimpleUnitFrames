@@ -34,6 +34,9 @@ local function Author(draft)
         general[prefix .. "SpellNameTruncate"] = spec.widthMode
         general[prefix .. "SpellNameMaxWidth"] = 100
         db[spec.unit].width = draft and 350 or 270
+        -- Manual castbars have their own width, independent of the unit frame.
+        general[prefix .. "MatchWidth"] = nil
+        general[prefix .. "BarWidth"] = draft and 400 or 300
     end
 end
 
@@ -55,7 +58,7 @@ local function CheckAnchor(frame, spec, expectedX, hasTimer, label)
         assert(frame.timeText:GetAlpha() == 0, context .. " inherited the timer visibility")
     end
     if spec.widthMode == "CLIP" then
-        assert(width <= 100, context .. " lost its manual width limit")
+        assert(width == 100, context .. " lost its manual width limit")
     end
 end
 
@@ -66,6 +69,9 @@ local function CheckLayout(name, draft)
         local prefix, general = spec.prefix, profile.general
         local x = draft and spec.draftX or spec.controlX
         assert(profile[spec.unit].width == (draft and 350 or 270), name .. " lost the unit-frame width")
+        assert(general[prefix .. "MatchWidth"] == nil and general[prefix .. "BarWidth"] == (draft and 400 or 300),
+            name .. " lost the manual castbar width")
+        assert(general[prefix .. "TimeFormat"] == spec.timeFormat, name .. " lost the cast timer format")
         assert(general[spec.timer] == draft and general[prefix .. "TextOffsetX"] == x, name .. " lost saved castbar values")
         assert(general[prefix .. "SpellNamePosition"] == "CENTER" and general[prefix .. "SpellNameTruncate"] == spec.widthMode,
             name .. " changed the spell-name settings")
