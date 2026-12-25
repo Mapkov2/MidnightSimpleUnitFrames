@@ -1331,6 +1331,8 @@ for path, reference in pairs({
     ["table.kickNotReadyColor"] = "cast.kick_not_ready",
     ["table.castbarLastTickColor"] = "cast.last_tick",
     ["api.SetInterruptUnavailableCastColor"] = "cast.interrupt_unavailable",
+    ["api.SetPowerBarBackgroundColor"] = "bar.power_background",
+    ["api.SetPetFrameColor"] = "unit.pet",
     ["bar_gradient.health.color"] = "gradient.health",
     ["bar_gradient.power.color"] = "gradient.power",
     ["portrait.border_color"] = "portrait.border",

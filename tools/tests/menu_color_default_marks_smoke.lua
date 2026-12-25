@@ -261,6 +261,21 @@ do
     Settle()
 end
 
+-- The picker's Cancel leaves a color that was never set unset. Saved, the power background would stop following the bar
+-- background and the pet frame would leave its class or reaction color.
+for name, key in pairs({ ["colors_bar_colors/Power Bar Background Color"] = "powerBarBgColorR",
+    ["colors_unit/Pet Frame Color"] = "petFrameColorR" }) do
+    local control = Swatch(name)
+    Check(general[key] == nil, name .. " is saved before the test")
+    local state = control._msuf2CaptureColorState and control:_msuf2CaptureColorState()
+    Check(state, name .. " has no undo state: Cancel saves the shown color")
+    Pick(control, .8, .2, .3)
+    Check(general[key] == .8, "the pick did not save " .. name)
+    control:_msuf2RestoreColorState(state)
+    Settle()
+    Check(general[key] == nil and not control._msuf2ColorModified, "Cancel saved the shown color of " .. name)
+end
+
 -- Castbar colors. The player's own color is picked only in its Custom mode.
 general.playerCastbarOverrideMode = "CUSTOM"
 M.RequestRefresh(nil, "test")
