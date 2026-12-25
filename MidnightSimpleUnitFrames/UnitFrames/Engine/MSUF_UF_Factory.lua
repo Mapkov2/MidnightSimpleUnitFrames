@@ -321,6 +321,7 @@ local function RetryApply(unit)
   return false
 end
 
+local placedRowEdge
 local function ResolveConfig(refresh)
   local config = UF.Config
   if not (config) then
@@ -329,6 +330,7 @@ local function ResolveConfig(refresh)
   end
   if refresh then
     config.Refresh()
+    placedRowEdge = config.SharedRowEdge()
   end
   return config
 end
@@ -715,6 +717,13 @@ end
 -- on every unit frame without invalidating/recompiling specs or re-applying all elements.
 local LATE_ANCHOR_APPLY_MASK = {}
 
+-- A new Player or Target height moves every frame that stands above or below the cooldown row. The menu resizes the live
+-- frame before its queued apply, so both ask here; a frame that keeps its place is not written again.
+function Factory.SyncSharedRow()
+  if not UF.spawned or placedRowEdge == UF.Config.SharedRowEdge() then return true end
+  return Factory.ForceReanchor(nil, true)
+end
+
 function Factory.Apply(unit, applyMask)
   if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   if InCombat() then return DeferApply(unit) end
@@ -724,7 +733,8 @@ function Factory.Apply(unit, applyMask)
 
   local units = unit and UF.UnitsForConfigKey and UF.UnitsForConfigKey(unit)
   if unit and not units then return true end
-  return ApplyBatch({ unit = unit, units = units or UF.unitOrder, config = config, applyMask = applyMask, applied = true })
+  local aligned = not unit or Factory.SyncSharedRow() ~= false
+  return ApplyBatch({ unit = unit, units = units or UF.unitOrder, config = config, applyMask = applyMask, applied = true }) and aligned
 end
 
 local function ForceFramePosition(frame, spec, placement)
@@ -735,12 +745,12 @@ local function ForceFramePosition(frame, spec, placement)
   return true
 end
 
-function Factory.ForceReanchor(unit)
+function Factory.ForceReanchor(unit, keepPositionCache)
   -- This is deliberately separate from ApplyPosition's hot comparison path.
   -- Zoning/recovery callers invalidate once; normal config applies stay O(1)
   -- and avoid querying live protected-frame anchors.
   if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
-  InvalidatePositionCache(unit)
+  if not keepPositionCache then InvalidatePositionCache(unit) end
   if InCombat() then return DeferApply(unit) end
   if not UF.spawned then return Factory.SpawnAll() end
 

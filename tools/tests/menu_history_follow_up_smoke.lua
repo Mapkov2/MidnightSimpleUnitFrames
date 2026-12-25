@@ -287,4 +287,44 @@ do
         "Undo wiped minimapPos when minimapIconDB started absent")
 end
 
+-- Above or below the cooldown row every frame that follows it stands on the Player and Target height: Undo and Redo move all of them.
+if core.Client.HostsCooldownManager then
+    local UF, db = core.UF, env.MSUF_DB
+    local row = env.CreateFrame("Frame", "EssentialCooldownViewer", env.UIParent)
+    row:SetSize(300, 40)
+    row:SetPoint("CENTER")
+    env.EssentialCooldownViewer = row
+    db.general.anchorToCooldown, db.general.cooldownAnchorPosition = true, "TOP"
+    for _, unit in ipairs({ "player", "target" }) do
+        db[unit].height, db[unit].anchorFrameName, db[unit].anchorToUnitframe = 40, nil, "GLOBAL"
+    end
+    assert(UF.Factory.ForceReanchor() ~= false, "the frames were not placed")
+    Fresh()
+    local function Target()
+        local _, _, _, _, y = UF.GetFrame("target"):GetPoint()
+        return y
+    end
+    local before, player = Target(), UF.GetFrame("player")
+    local place, writes = player.SetPoint, 0
+    player.SetPoint = function(...) writes = writes + 1 return place(...) end
+    M.UnitFrameSize.Write({ key = "player" }, "h", 160)
+    -- Combat may start before the queued apply runs: the resized frame already stands where that apply leaves it.
+    local immediate = Target()
+    mw:RunTimers()
+    player.SetPoint = place
+    local after = Target()
+    assert(after ~= before, "the Player height did not move the Target frame")
+    assert(immediate == after, "the row stayed behind the live Player height until the queued apply")
+    assert(writes == 1, "one Player height placed the Player frame " .. writes .. " times")
+    Step("Undo")
+    assert(Target() == before, "Undo of the Player height left the Target frame at " .. Target() .. " instead of " .. before)
+    Step("Redo")
+    assert(Target() == after, "Redo of the Player height left the Target frame behind")
+    -- The Copy window writes a height without the size field.
+    db.focus.height = 90
+    M.UnitPage.CopyUnitSettings("focus", "player", { layout = true })
+    mw:RunTimers()
+    assert(Target() ~= after and db.player.height == 90, "a copied Player height left the Target frame at " .. Target())
+end
+
 print("menu_history_follow_up_smoke (" .. flavor .. "): ok")

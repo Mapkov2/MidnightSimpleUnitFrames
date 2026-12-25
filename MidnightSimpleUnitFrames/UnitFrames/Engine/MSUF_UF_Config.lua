@@ -2045,6 +2045,14 @@ ExportPublic("MSUF_GetArenaLayoutDelta", function(index, conf)
   return BossLayoutDelta(conf, index, DEFAULTS.arena)
 end)
 
+--- The edge that frames above or below the cooldown row keep from it, nil with every other alignment. The Player and Target
+--- height is part of it, and it is part of the compiled place of every frame that follows the row.
+function Config.SharedRowEdge()
+  local general = Config.GetDB().general
+  local selected = IsGlobalCooldownAnchorEnabled(general) and general.cooldownAnchorPosition
+  return (selected == "TOP" or selected == "BOTTOM") and CooldownRowEdge(general, selected) or nil
+end
+
 function Config.RefreshUnit(unit)
   if not (unit and UF.IsManagedUnit and UF.IsManagedUnit(unit)) then
     return nil
