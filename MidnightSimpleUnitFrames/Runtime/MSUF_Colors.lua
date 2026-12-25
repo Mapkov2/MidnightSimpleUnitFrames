@@ -1036,8 +1036,8 @@ end
 local function GetPowerBarBackgroundColor()
     local g = _general()
     if g and (g.powerBarBgColorR == nil or g.powerBarBgColorG == nil or g.powerBarBgColorB == nil) then
-        local getBarBackground = MSUF.PublicGlobals and MSUF.PublicGlobals.MSUF_GetBarBackgroundTintRGBA
-        if getBarBackground then return getBarBackground() end
+        -- The color as saved: Dark Mode darkens it when it paints, never what the swatch shows and stores.
+        return GetClassBarBgColor()
     end
     return _getRGBA("powerBarBgColorR", "powerBarBgColorG", "powerBarBgColorB", "powerBarBgColorA", 0, 0, 0, 1)
 end

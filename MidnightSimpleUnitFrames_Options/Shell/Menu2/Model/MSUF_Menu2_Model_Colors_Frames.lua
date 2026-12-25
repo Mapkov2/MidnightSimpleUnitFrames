@@ -399,7 +399,7 @@ local function SavedPowerBgMatch() return G().powerBarBgMatchBarColor == true en
 local function PowerBgMatch() return ApiValue("GetPowerBarBackgroundMatchHP", SavedPowerBgMatch) end
 local function PowerBgOwn() return not PowerBgMatch() end
 local function PowerBgDefaultRGB()
-    return MSUF.PublicGlobals.MSUF_GetBarBackgroundTintRGBA()
+    return ApiRGB("GetClassBarBgColor", 0, 0, 0)
 end
 local function ResetPowerBgOverride()
     local g = G()

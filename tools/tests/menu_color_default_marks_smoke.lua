@@ -236,6 +236,22 @@ do
     Settle()
     Check(general.powerBarBgColorR == .8 and Shows(power, .8, .2, .3),
         "Undo did not restore the own power background")
+    -- Dark Mode darkens the color when it paints: an edit of the opacity alone must not darken it a second time.
+    local oldDark, oldCustom = general.darkMode, general.darkBgCustomColor
+    general.barMode, general.darkMode, general.darkBgCustomColor = "dark", true, false
+    general.powerBarBgColorR, general.powerBarBgColorG, general.powerBarBgColorB, general.powerBarBgColorA = nil, nil, nil, nil
+    M.RequestRefresh(nil, "test-power-background-dark")
+    Settle()
+    local Painted = core.PublicGlobals.MSUF_GetPowerBarBackgroundTintRGBA
+    local pr, pg, pb = Painted()
+    Check(pr > 0 and pr < .18, "Dark Mode does not darken the inherited power background")
+    Check(not power._msuf2ColorModified, "an unset power background is marked as modified in Dark Mode")
+    r, g, b = power:GetRGB()
+    power._msuf2OnColorChanged(r, g, b, .5)
+    Settle()
+    local nr, ng, nb, na = Painted()
+    Check(nr == pr and ng == pg and nb == pb and na == .5, "an opacity edit darkened the power background twice")
+    general.darkMode, general.darkBgCustomColor = oldDark, oldCustom
     general.barMode = oldMode
     general.powerBarBgMatchBarColor = oldMatch
     general.classBarBgR, general.classBarBgG, general.classBarBgB = oldBackground[1], oldBackground[2], oldBackground[3]
