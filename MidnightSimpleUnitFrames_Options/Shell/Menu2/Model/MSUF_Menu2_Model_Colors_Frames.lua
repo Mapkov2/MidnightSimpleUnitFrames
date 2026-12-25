@@ -54,21 +54,22 @@ local function SetGradientRGB(prefix, r, g, bcol, reason)
     M.GlobalPage.WriteBarRGB(GradientScopeSet, prefix, r, g, bcol, 0, 0, 0)
     ApplyScopedBarGradientColors(reason)
 end
+local function ClearGradientRGB(entry, prefix)
+    if type(entry) ~= "table" then return end
+    local legacy = type(entry.gradientOverrideKeys) == "table" and entry.gradientOverrideKeys or nil
+    local mark
+    if entry.hlOverride == true then mark = false end
+    for _, channel in ipairs({ "R", "G", "B" }) do
+        local key = prefix .. channel
+        entry[key] = nil
+        if legacy then legacy[key] = nil end
+        M.GlobalPage.SetBarKeyOwner(entry, key, mark)
+    end
+end
 local function ClearScopedGradientRGB(scope, prefix)
     local db = M.EnsureDB()
     for _, entryKey in ipairs(M.GlobalPage.ScopeDBKeys(scope) or {}) do
-        local entry = db and db[entryKey]
-        if type(entry) == "table" then
-            local legacy = type(entry.gradientOverrideKeys) == "table" and entry.gradientOverrideKeys or nil
-            local mark
-            if entry.hlOverride == true then mark = false end
-            for _, channel in ipairs({ "R", "G", "B" }) do
-                local key = prefix .. channel
-                entry[key] = nil
-                if legacy then legacy[key] = nil end
-                M.GlobalPage.SetBarKeyOwner(entry, key, mark)
-            end
-        end
+        ClearGradientRGB(db and db[entryKey], prefix)
     end
 end
 local function ResetGradientRGB(prefix, reason)
@@ -119,6 +120,7 @@ local function BossHighlightRow(position)
 end
 Parts.BossHighlightRow, Parts.GRADIENT_RESET = BossHighlightRow, GRADIENT_RESET
 Parts.GradientColorRow, Parts.ResetGradientColors = GradientColorRow, ResetGradientColors
+Parts.ClearGradientRGB = ClearGradientRGB
 
 -- The dark tone slider reads and writes through the engine's own dark color
 -- rule. A profile can store a tinted darkBarR/G/B (the Suite factory profiles

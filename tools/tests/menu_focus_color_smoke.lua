@@ -188,6 +188,45 @@ assert(Unit('player').texLayerEnabled==true and Unit('player').texLayerOffsetX==
 assert(M.Undo());Settle()
 CheckArena('Colors page reset Undo',.373,.563)
 assert(Unit('pet').texLayer3Gradient2G==.75 and Painted()==.125,'page reset Undo lost the texture layer color: '..tostring(Painted()))
+-- Reset both gradient swatches and their per-frame ownership in the same step, including the second raid size.
+do
+    M.ColorsSetPainterCategory('unit')
+    M.ColorsEnsureCategoryBuilt('colors_bar_gradients')
+    Settle()
+    local selector=Control('bar_gradient.scope.selector')._msuf2ControlSchema
+    for _,scope in ipairs({'target','gf_party','gf_raid'}) do
+        selector.set(scope)
+        Settle()
+        Control('bar_gradient.health.color')._msuf2OnColorChanged(.9,.1,.2)
+        Control('bar_gradient.power.color')._msuf2OnColorChanged(.1,.9,.2)
+        Settle()
+    end
+    selector.set('shared')
+    Settle()
+    local function Gradients(reset)
+        for _,scope in ipairs({'target','gf_party','gf_raid','gf_mythicraid'}) do
+            local entry=Unit(scope)
+            for prefix,rgb in pairs({healthBarGradientColor={.9,.1,.2},powerBarGradientColor={.1,.9,.2}}) do
+                for i,channel in ipairs({'R','G','B'}) do
+                    local key=prefix..channel
+                    local own=entry.barStyle and entry.barStyle[key]
+                    if reset then
+                        assert(entry[key]==factory[scope][key] and own==nil,'Colors page reset left '..scope..'.'..key)
+                    else
+                        assert(entry[key]==rgb[i] and own==true,'missing scoped gradient '..scope..'.'..key)
+                    end
+                end
+            end
+        end
+    end
+    Gradients(false)
+    assert(M.ResetPageToDefaults('opt_colors'))
+    Settle()
+    Gradients(true)
+    assert(M.Undo())
+    Settle()
+    Gradients(false)
+end
 -- Status Text Colors store one color per frame and indicator. The picks below reach every frame and every indicator.
 Unit('player').showLevelIndicator,Unit('player').levelIndicatorDifficultyColor=true,false
 mw.core.UF.Config.Refresh()
