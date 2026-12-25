@@ -25,7 +25,7 @@ local function Run(preserveRaidGroups)
         conf.anchorFrameName, conf.screenPositionMode = nil, nil
         conf.unitsPerColumn, conf.maxColumns, conf.spacing = 5, 8, 4
     end
-    party.showSolo, party.centerSolo = false, false
+    party.showSolo, party.centerSolo, party.showPlayer = false, false, true
     party.offsetX, party.offsetY, party.width, party.height, party.growth = -260, -60, 140, 40, "DOWN"
     raid.layoutTiersEnabled, raid.preserveRaidGroups = true, preserveRaidGroups
     raid.tier10Position, raid.tier10X, raid.tier10Y = true, 30, 40
