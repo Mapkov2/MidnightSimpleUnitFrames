@@ -60,6 +60,15 @@ local function Drag(dx)
     slider:GetScript("OnMouseUp")(slider, "LeftButton")
 end
 local function Percent() return general.slashMenuScale / 0.8 * 100 end
+local function FinishAnimation()
+    for _ = 1, 40 do
+        local state = win._msuf2WindowLayoutAnim
+        if not state then break end
+        World.FireScript(state.driver, "OnUpdate", .05)
+    end
+    assert(not win._msuf2WindowLayoutAnim, "animation did not settle")
+    mw:RunTimers()
+end
 
 -- Exercise the shipped scale setter and both viewport events while the menu is open.
 -- The stub models the native UIParent dimension change caused by SetScale.
@@ -185,15 +194,6 @@ do
     assert(math.abs(win:GetLeft() - centerX) < .5 and math.abs(win:GetTop() - centerTop) < .5, "lost the default center")
     assert(win:GetWidth() == 1700 and win:GetHeight() == 860, "restore lost preferred size")
 
-    local function FinishAnimation()
-        for _ = 1, 40 do
-            local state = win._msuf2WindowLayoutAnim
-            if not state then break end
-            World.FireScript(state.driver, "OnUpdate", .05)
-        end
-        assert(not win._msuf2WindowLayoutAnim, "animation did not settle")
-        mw:RunTimers()
-    end
     M.Theme.ReducedMotionEnabled = function() return false end
     win.maximizeButton:Click()
     FinishAnimation()
@@ -501,7 +501,7 @@ do
     local state = assert(M._persistentMenuState)
     local cursorY = 400
     env.GetCursorPosition = function() return cursorX, cursorY end
-    for _, maximized in ipairs({ false, true }) do
+    local function CheckGrip(maximized, initialClip)
         UIParent.width, UIParent.height = 1920, 1080
         general.msuf2WindowW, general.msuf2WindowH, general.slashMenuScale = 1700, 860, 0.8
         M.ApplyMenuFrameScale(win)
@@ -515,10 +515,21 @@ do
             assert(win._msuf2WindowState == "maximized" and not state.windowX, "maximize saved a place")
         end
         local width, left, top = win:GetWidth(), win:GetLeft(), win:GetTop()
+        if initialClip ~= nil then win:SetClipsChildren(initialClip) end
         World.FireScript(win.resizeGrip, "OnMouseDown", "LeftButton")
         cursorX, cursorY = cursorX - 200, cursorY + 60
+        if initialClip ~= nil then World.FireScript(win._msuf2ResizeProxy, "OnUpdate", .016) end
         World.FireScript(win.resizeGrip, "OnMouseUp", "LeftButton")
-        mw:RunTimers()
+        if initialClip ~= nil then
+            local anim = assert(win._msuf2WindowLayoutAnim, "grip release skipped the resize animation")
+            assert(not anim.preview and win:DoesClipChildren(), "animated resize did not clip the window")
+            FinishAnimation()
+            assert(win:DoesClipChildren() == initialClip, "resize did not restore the previous clipping state")
+            assert(not anim.driver:IsShown() and not anim.driver:GetScript("OnUpdate"), "resize driver kept running")
+        else
+            assert(not win._msuf2WindowLayoutAnim, "reduced motion animated the grip release")
+            mw:RunTimers()
+        end
         assert(win:GetWidth() < width and general.msuf2WindowW == win:GetWidth(), "the grip did not resize the window")
         assert(win:GetLeft() == left and win:GetTop() == top, "the grip moved the window's top left corner")
         assert(state.windowX == left and state.windowTop == top, ("%s: the grip saved the size but not the place (%s, %s)"):format(
@@ -529,6 +540,15 @@ do
         assert(win:GetLeft() == left, "a display change moved the resized window to the center")
         checked = checked + 1
     end
+    CheckGrip(false)
+    CheckGrip(true)
+    -- Animated resize clips the actual window, unlike the title buttons' separate preview.
+    local previousMotion, previousClip = M.Theme.ReducedMotionEnabled, win:DoesClipChildren()
+    M.Theme.ReducedMotionEnabled = function() return false end
+    CheckGrip(false, false)
+    CheckGrip(false, true)
+    win:SetClipsChildren(previousClip)
+    M.Theme.ReducedMotionEnabled = previousMotion
     env.GetCursorPosition = function() return cursorX, 400 end
     state.windowX, state.windowTop = nil, nil
 end
