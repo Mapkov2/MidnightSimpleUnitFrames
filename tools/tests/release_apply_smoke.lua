@@ -571,6 +571,49 @@ Case("all-frames-look", function()
         assert(painted(player) == value, field .. ": the reset left Player's old look")
     end
 end)
+Case("priority-look", function()
+    -- Undo, Redo and a copied look reach the pinned frames on screen, whatever group the menu remembers.
+    local conf, remembered = GF.GetPriorityConf(), M.gfScope
+    local enabled, texture = conf.enabled, env.MSUF_DB.player.healthBarTexture
+    conf.enabled = true
+    assert(GF.TogglePriorityUnit("party1"))
+    Settle()
+    local function Shown() return Health(assert(GF.headers.priority:GetAttribute("child1"), "no pinned frame")):GetStatusBarTexture():GetTexture() end
+    local function Saved() return GF.CompileSpec(GF.GetPriorityBaseKind(), { _msufGFPriorityFrame = true }, "party1").texture end
+    local function Follows(when, before)
+        Settle()
+        assert(Shown() == Saved(), "the pinned frame kept its old texture after " .. when)
+        assert((Shown() == before) == (when == "Undo"), when .. " changed nothing")
+    end
+    M.gfScope = "raid"
+    local before, widget = Shown(), Rows.Show(mw, "priority", "gf_priority.barTexture")
+    M.ClearHistory()
+    widget._msuf2OnValueChanged("Blizzard")
+    Follows("the pick", before)
+    assert(M.Undo(), "Undo refused")
+    Follows("Undo", before)
+    assert(M.Redo(), "Redo refused")
+    Follows("Redo", before)
+    assert(M.Undo(), "Undo refused")
+    Settle()
+    -- A step that only moves the pinned frames repaints nobody.
+    local spacing, revision = conf.spacing, GF.priorityAppearanceRevision
+    M.CaptureHistory("Frame spacing", "test:gf_priority:spacing", function() conf.spacing = (spacing or 0) + 9 return true end, "gf_priority.spacing")
+    assert(M.Undo(), "Undo refused")
+    Settle()
+    assert(conf.spacing == spacing, "Undo kept the new spacing")
+    M.GroupPage.CopyPrioritySettings("party", "priority", { general = true })
+    Settle()
+    assert(GF.priorityAppearanceRevision == revision, "a layout step repainted the group")
+    conf.spacing = spacing
+    env.MSUF_DB.player.healthBarTexture = "Blizzard"
+    M.CopyPlan.Run({ { "player", "priority" } }, {}, "Copy")
+    Follows("the copy from Player", before)
+    conf.barTexture, env.MSUF_DB.player.healthBarTexture, conf.enabled, M.gfScope = nil, texture, enabled, remembered
+    GF.TogglePriorityUnit("party1")
+    GF.RebuildAll()
+    Settle()
+end)
 Case("reset-bars-and-fonts", function()
     -- A color mode and a background of a frame's own are bar values too: the button of All frames takes them back. One color for
     -- every frame: the paint then says whose color it is, whatever the unit.

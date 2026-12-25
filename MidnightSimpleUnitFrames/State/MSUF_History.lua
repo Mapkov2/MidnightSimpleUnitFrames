@@ -1358,6 +1358,7 @@ local BAR_HISTORY_FLAGS = KeyFlags({
 })
 local function BarHistoryFlag(key, scope)
     if type(key) ~= "string" then return end
+    if scope == "gf_priority" and MSUF.GF.IsPriorityAppearanceKey(key) then return "priorityAppearance" end
     local own = scope == "general" and GENERAL_HISTORY_FLAGS[key] or BAR_HISTORY_FLAGS[key]
     if own then return own end
     local lower = key:lower()
@@ -1397,7 +1398,7 @@ local function ResyncRuntimeSettings(db, before)
         end
     end
     local flags = { preview = true, applyAll = false, notify = false }
-    local changed, divisions = false, nil
+    local changed, divisions, pinned = false, nil, false
     local function Compare(scope, fields, other)
         -- A frame draws only the values it owns. A choice equal to the value it already stores changes just its mark in barStyle,
         -- and the switch for the whole frame turns every stored value on or off.
@@ -1406,7 +1407,9 @@ local function ResyncRuntimeSettings(db, before)
         for key, value in pairs(fields) do
             local flag = BarHistoryFlag(key, scope)
             if flag and (switched or not DeepEqual(value, other and other[key])) then
-                if flag == "healthDivisions" then
+                if flag == "priorityAppearance" then
+                    pinned = true
+                elseif flag == "healthDivisions" then
                     divisions = divisions and divisions ~= scope and "*" or scope
                 else
                     flags[flag], changed = true, true
@@ -1421,6 +1424,7 @@ local function ResyncRuntimeSettings(db, before)
     if db.shortenNames ~= before.shortenNames then flags.fonts, changed = true, true end
     -- Undo bypasses the dropdown. Reapply the same unit masks and decorator state.
     if divisions then MSUF.RoundedSurfaceKit.RefreshHealthDivisions(divisions) end
+    if pinned then MSUF.GF.RefreshPriorityAppearance() end
     if changed then ApplyService.RequestGeneralDomains("MSUF2_HISTORY_BAR_SETTINGS", flags) end
     return castbarsQueued
 end

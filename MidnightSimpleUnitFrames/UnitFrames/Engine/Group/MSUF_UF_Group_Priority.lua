@@ -626,9 +626,16 @@ local appearance = {
   barOutlineTexture = "media", barOutlineThickness = 8, barOutlineLayer = 30, barOutlineStrata = "strata",
   barOutlineClassColor = "boolean", barOutlineInside = "boolean", barOutlineColor = "color", barOutlineColorA = "alpha",
 }
+function GF.IsPriorityAppearanceKey(key) return appearance[key] ~= nil end
 function GF.HasPriorityAppearance(conf)
   for key in pairs(appearance) do if conf[key] ~= nil then return true end end
   return false
+end
+
+-- The pinned frames keep a compiled look of their own: a changed one is drawn with the group that carries them.
+function GF.RefreshPriorityAppearance()
+  GF.priorityAppearanceRevision = (GF.priorityAppearanceRevision or 0) + 1
+  GF.RefreshVisuals(GF.GetPriorityBaseKind() or "party", GF.DIRTY_COLOR + GF.DIRTY_BORDER)
 end
 
 function GF.SetPriorityOption(key, value)
@@ -655,9 +662,7 @@ function GF.SetPriorityOption(key, value)
     end
     if conf[key] == value then return true end
     conf[key] = value
-    GF.priorityAppearanceRevision = (GF.priorityAppearanceRevision or 0) + 1
-    local base = GF.GetPriorityBaseKind() or "party"
-    GF.RefreshVisuals(base, GF.DIRTY_COLOR + GF.DIRTY_BORDER)
+    GF.RefreshPriorityAppearance()
     return true
   end
   if key == "enabled" or key == "autoTanks" then

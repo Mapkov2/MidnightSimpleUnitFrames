@@ -245,7 +245,9 @@ local function WidgetHistorySource(ctx, widget, suffix)
     local kind = widget and (widget._msuf2ControlKind or widget.GetObjectType and widget:GetObjectType()) or "control"
     local tail = tostring(key) .. ":" .. tostring(kind) .. ":" .. tostring(suffix or WidgetHistoryLabel(ctx, widget))
     if tostring(key):match("^gf_") then
-        local scope = M.GroupPage and M.GroupPage.CurrentScope and M.GroupPage.CurrentScope() or M.gfScope or "party"
+        -- The Priority page names no group of its own: its steps must not carry the group the menu remembers.
+        local scope = key == "gf_priority" and "priority"
+            or M.GroupPage and M.GroupPage.CurrentScope and M.GroupPage.CurrentScope() or M.gfScope or "party"
         return "group:" .. tostring(scope) .. ":" .. tail
     end
     if tostring(key):match("^auras3") then return "auras:" .. tostring(M.auraScope or "shared") .. ":" .. tail end

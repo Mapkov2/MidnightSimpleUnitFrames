@@ -840,7 +840,7 @@ local function CopyPrioritySettings(src, dst, scopes, db)
     end
     if db then return true end
     if into then
-        gf.priorityAppearanceRevision = (gf.priorityAppearanceRevision or 0) + 1
+        if scopes.health or scopes.bar then gf.RefreshPriorityAppearance() end
         gf:RequestPriorityApply("copy")
     elseif unit then
         M.RequestUnitDomains(dst, "MSUF2_COPY_UNIT", { applyUnit = true, preview = true })
