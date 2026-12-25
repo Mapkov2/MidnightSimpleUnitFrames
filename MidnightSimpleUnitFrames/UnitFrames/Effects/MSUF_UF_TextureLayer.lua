@@ -327,7 +327,7 @@ local wantUnitTargetPet = false
 local wantBossEvents = false
 local wantArenaEvents = false
 local RefreshUnitTextureLayers
-local RefreshDynamicTextureLayers
+local RefreshDynamicTextureLayers, RefreshDynamicMask
 local ApplyHealthStateFrame
 local DYNAMIC_MASK_FIELDS = {
   "_msufTexLayerRegenMask",
@@ -341,6 +341,7 @@ local DYNAMIC_MASK_FIELDS = {
   "_msufTexLayerUnitTargetFocusColorMask",
   "_msufTexLayerUnitTargetPetMask",
   "_msufTexLayerUnitTargetPetColorMask",
+  "_msufTexLayerPetColorMask",
   "_msufTexLayerBossMask",
   "_msufTexLayerBossColorMask",
   "_msufTexLayerArenaMask",
@@ -375,6 +376,7 @@ local function DriverOnEvent(_, event, unit)
   elseif event == "UNIT_PET" then
     RefreshDynamicTextureLayers("_msufTexLayerUnitTargetPetMask",
       "_msufTexLayerUnitTargetPetColorMask")
+    RefreshDynamicMask("_msufTexLayerPetColorMask", true)
   elseif event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
     RefreshDynamicTextureLayers("_msufTexLayerBossMask", "_msufTexLayerBossColorMask")
   elseif event == "ARENA_OPPONENT_UPDATE" then
@@ -390,7 +392,8 @@ local function SyncDriverEvents()
   Surface.SetEvent("TextureLayer", "identity", "UNIT_TARGET", wantUnitTargetTarget or wantUnitTargetFocus,
     wantUnitTargetTarget and "target" or "focus", wantUnitTargetTarget and wantUnitTargetFocus and "focus" or nil)
   Surface.SetEvent("TextureLayer", "pet", "UNIT_TARGET", wantUnitTargetPet, "pet")
-  Surface.SetEvent("TextureLayer", "identity", "UNIT_PET", wantUnitTargetPet)
+  Surface.SetEvent("TextureLayer", "identity", "UNIT_PET",
+    wantUnitTargetPet or dynamicFrameCounts._msufTexLayerPetColorMask > 0, "player")
   Surface.SetEvent("TextureLayer", "identity", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", wantBossEvents)
   Surface.SetEvent("TextureLayer", "identity", "ARENA_OPPONENT_UPDATE", wantArenaEvents)
 end
@@ -407,7 +410,7 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   local unitTargetTargetMask, unitTargetFocusMask, unitTargetPetMask, bossMask = 0, 0, 0, 0
   local targetColorMask, focusColorMask = 0, 0
   local unitTargetTargetColorMask, unitTargetFocusColorMask, unitTargetPetColorMask, bossColorMask = 0, 0, 0, 0
-  local arenaMask, arenaColorMask = 0, 0
+  local arenaMask, arenaColorMask, petColorMask = 0, 0, 0
   local healthMask, healthColorMask, healthDirectGradientMask = 0, 0, 0
   local bossUnit = unitKey:match("^boss") ~= nil
   local arenaUnit = unitKey:match("^arena") ~= nil
@@ -476,6 +479,9 @@ local function CompileDynamicMasks(frame, unitKey, conf)
           unitTargetPetColorMask = AddMaskBit(unitTargetPetColorMask, bit)
         end
       end
+      if unitKey == "pet" and colorMode == "CLASS" and not targetOnly then
+        petColorMask = AddMaskBit(petColorMask, bit)
+      end
       if bossUnit and (targetOnly or classColor) then
         if targetOnly then
           bossMask = AddMaskBit(bossMask, bit)
@@ -506,6 +512,7 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   frame._msufTexLayerUnitTargetPetMask = unitTargetPetMask > 0 and unitTargetPetMask or nil
   frame._msufTexLayerUnitTargetPetColorMask = unitTargetPetColorMask > 0
     and unitTargetPetColorMask or nil
+  frame._msufTexLayerPetColorMask = petColorMask > 0 and petColorMask or nil
   frame._msufTexLayerBossMask = bossMask > 0 and bossMask or nil
   frame._msufTexLayerBossColorMask = bossColorMask > 0 and bossColorMask or nil
   frame._msufTexLayerArenaMask = arenaMask > 0 and arenaMask or nil
@@ -1536,7 +1543,7 @@ local function RecomputeDriverNeeds(frames)
   SyncDriverEvents()
 end
 
-local function RefreshDynamicMask(maskField, colorOnly, event)
+RefreshDynamicMask = function(maskField, colorOnly, event)
   local frames = dynamicFrameLists[maskField]
   local count = dynamicFrameCounts[maskField] or 0
   if not frames or count == 0 then return false end

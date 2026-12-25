@@ -462,4 +462,35 @@ do
     w.core.History.ResyncSetterOnlySettings(before)
     assert(Split(), "redo left the raid health whole")
 end
+-- UNIT_PET puts another unit behind the pet frame: a class colored layer takes its color, also when no pet was out before.
+do
+    local env, UF, pet = w.env, w.core.UF, nil
+    local exists, class = env.UnitExists, env.UnitClass
+    env.UnitExists = function(unit) if unit == "pet" then return pet ~= nil end return exists(unit) end
+    env.UnitClass = function(unit) if unit == "pet" then return pet, pet end return class(unit) end
+    db.classColors = { WARRIOR = { r = 0.7, g = 0.6, b = 0.4 }, MAGE = { r = 0.2, g = 0.7, b = 0.9 } }
+    db.pet.texLayerEnabled, db.pet.texLayerColorMode = true, "CLASS"
+    local own = env.CreateFrame("Button", "MSUF_pet", env.UIParent)
+    own.MSUFUnitKey = "pet"
+    UF.AttachFrame(own, { scope = "single" })
+    UF.frames.pet = own
+    UF.Config.Refresh()
+    UF.ApplySpec(own, UF.Config.GetSpec("pet"), "MSUF_APPLY", true)
+    layers.Refresh("pet")
+    for _, token in ipairs({ "WARRIOR", "MAGE" }) do
+        pet = token
+        w.h:Event("UNIT_PET", "player")
+        assert(own._msufTexLayers[1]._msufTexLayerBaseR == db.classColors[token].r, "the pet's layer kept the old class color: " .. token)
+    end
+    local read, reads = env.UnitClass, 0
+    env.UnitClass = function(unit) if unit == "pet" then reads = reads + 1 end return read(unit) end
+    w.h:Event("UNIT_TARGET", "pet")
+    assert(reads == 0, "a new target of the pet repainted the pet's own layer")
+    db.pet.texLayerEnabled = false
+    layers.Refresh("pet")
+    reads = 0
+    w.h:Event("UNIT_PET", "player")
+    assert(reads == 0, "a disabled layer still follows a new pet")
+    env.UnitExists, env.UnitClass, UF.frames.pet, db.classColors = exists, class, nil, nil
+end
 print("PASS idle texture motion and fixed tenths", flavor)
