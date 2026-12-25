@@ -24,6 +24,7 @@ modeBuilders.IRONFUR = function(E)
 --- controller's state and helpers.
 local CP, CPK, CP_CheckAutoHide, EnsureMainText, ApplyFont, _cpDB
 local GetTime, C_SpellBook = E.GetTime or GetTime, E.C_SpellBook or C_SpellBook
+local NotSecret = E.NotSecret or MSUF.Secrets.NotSecret
 local tostring, type = tostring, type
 
 --- Tracker state. ResetTrackerState gives every build a fresh copy.
@@ -78,7 +79,7 @@ local function ClearSeenGUIDs()
 end
 
 local function CastGUIDSeen(guid)
-    if not guid then return false end
+    if not NotSecret(guid) or not guid then return false end
     if seenGUID[guid] then return true end
     if seenCount >= MAX_TRACKED_CASTS then
         local old = seenRing[seenWrite]
@@ -319,6 +320,7 @@ local function OnTrackerEvent(_, event, unit, castGUID, spellID)
         return
     end
     if event ~= "UNIT_SPELLCAST_SUCCEEDED" or unit ~= "player" then return end
+    if not NotSecret(spellID) then return end
     if spellID ~= IRONFUR_SPELL and spellID ~= MANGLE_SPELL and spellID ~= FRENZIED_REGENERATION then return end
     if CastGUIDSeen(castGUID) then return end
     local now = GetTime()

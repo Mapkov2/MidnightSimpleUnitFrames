@@ -540,6 +540,7 @@ do
     --- Secret-safe contract: Tip is derived exclusively from successful
     --- player casts. No aura lookup, UNIT_AURA parsing, polling, or OnUpdate.
     local function OnTipOfTheSpearSpellCast(spellID)
+        if not NotSecret(spellID) then return end
         local isRelevant = spellID == TIP.KILL_COMMAND
             or spellID == TIP.TAKEDOWN
             or TIP.SPENDERS[spellID] == true

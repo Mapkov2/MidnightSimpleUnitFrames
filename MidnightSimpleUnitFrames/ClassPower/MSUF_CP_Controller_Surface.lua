@@ -194,7 +194,6 @@ local function CP_EnsureHiddenAnchorGeometry(playerFrame, cpHeight, forEditMode)
 
     if CP.container then
         CP.container._msufAnchorOnly = true
-        CP.container:Hide()
     end
     return true
 end

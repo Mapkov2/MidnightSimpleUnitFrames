@@ -1242,13 +1242,13 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
     CP_StopCentralTick()
     local maintainedAnchor = CP.EnsureHiddenAnchor(
         playerFrame, cpHeight, CP_CanEditInactiveClassResource())
+    CP.visible = false
     if CP.container then
         if not maintainedAnchor then
             CP.container._msufAnchorOnly = nil
         end
         CP_SetContainerShown(false)
     end
-    CP.visible = false
     if CP.nativeAuras then CP.nativeAuras.Disable() end
     if not maintainedAnchor then CP.RefreshDetachedPower(playerFrame, nil) end
     CP.powerType = nil

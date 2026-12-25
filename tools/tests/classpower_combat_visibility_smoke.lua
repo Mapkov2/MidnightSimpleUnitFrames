@@ -2,11 +2,12 @@
 local root = assert(arg[1]):gsub("\\", "/")
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
+local inVehicle = false
 local h = Harness.New(root, "Mainline", { beforeBoot = function(h)
     MenuWorld.InstallNativeUnitInputs(h.world)
     h.env.C_SpecializationInfo.GetSpecialization = function() return 2 end -- Fury
     h.env.UnitAffectingCombat = function() return false end
-    h.env.UnitHasVehicleUI = function() return false end
+    h.env.UnitHasVehicleUI = function() return inVehicle end
 end })
 
 local bars = h.UF.Config.GetDB().bars
@@ -80,6 +81,43 @@ do
     h:LeaveCombat()
     assert(not container:IsShown(),
         "deferred hidden state was not applied after combat")
+
+    -- B1-3: Turning off ALL ClassPower features in combat (including Target Class Power)
+    -- runs SyncControllerEvents(false) and must keep PLAYER_REGEN_ENABLED bound to flush the deferred hide.
+    bars.showClassPower = true
+    bars.showTargetClassPower = false
+    refresh()
+    assert(container:IsShown(), "class resource did not show before all-features-off combat hide")
+    bars.showClassPower = false
+    h:EnterCombat()
+    restore = GuardCalls()
+    assert(refresh() ~= false, "protected all-features-off combat hide failed")
+    restore()
+    h:LeaveCombat()
+    assert(not container:IsShown(),
+        "B1-3: deferred hidden state was stranded after SyncControllerEvents(false) in combat")
+    bars.showTargetClassPower = true
+
+    -- B1-2: Hidden anchor maintenance in combat (detached power anchored to Class Power)
+    -- must never call protected container:Hide() directly while in combat lockdown.
+    local playerConf = h.UF.Config.GetDB().player
+    playerConf.powerBarDetached = true
+    playerConf.detachedPowerBarAnchorToClassPower = true
+    bars.showClassPower = true
+    bars.showTargetClassPower = false
+    refresh()
+    assert(container:IsShown(), "class resource did not show before hidden-anchor combat hide")
+    inVehicle = true
+    h:EnterCombat()
+    restore = GuardCalls()
+    assert(refresh() ~= false, "B1-2: hidden anchor geometry called protected Hide in combat")
+    restore()
+    h:LeaveCombat()
+    assert(not container:IsShown(), "B1-2/B1-3: hidden anchor container did not hide after combat")
+    inVehicle = false
+    playerConf.powerBarDetached = false
+    playerConf.detachedPowerBarAnchorToClassPower = false
+    bars.showTargetClassPower = true
 end
 print("PASS class resource combat visibility without a power event")
 

@@ -229,7 +229,8 @@ local function CP_RefreshEventBindings()
             or bars.druidFormResourceLayout == true)
 
     if not CP.visible and not AM.visible and not PHP.visible then
-        local wantAugLifecycleRegen = CP.augLifecycleRetryPending == true
+        local wantAugLifecycleRegen = CP.containerVisibilityPending ~= nil
+            or CP.augLifecycleRetryPending == true
             or CP.augLifecycleDisablePending == true
             or CP.ebonSensorRetryPending == true
             or CP.ebonTextLayerRetryPending == true
@@ -351,6 +352,9 @@ local function SyncControllerEvents(active)
         for event in pairs(_cpBoundEvents) do
             _cpBoundEvents[event] = nil
             _cpBoundUnits[event] = nil
+        end
+        if CP.containerVisibilityPending ~= nil then
+            CP_SetEventBound(eventFrame, "PLAYER_REGEN_ENABLED", true)
         end
         return false
     end
