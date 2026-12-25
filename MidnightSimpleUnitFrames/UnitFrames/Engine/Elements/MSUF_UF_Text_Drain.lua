@@ -143,6 +143,9 @@ FlushDirtyText = function()
           -- the authoritative value at drain time rather than reusing a cache
           -- that may predate the dirty window.
           frame._msufTextHealthMaxReady = nil
+          -- A bar-only repaint in the window leaves a sample no text read.
+          rt._dispatchHealthPercent = nil
+          rt._dispatchHealthPercentReady = nil
           local bar = frame.hpBar or frame.Health
           local pct = bar and bar._msufHealthPercentValue
           local percentFn = rt.healthHotFromPercent

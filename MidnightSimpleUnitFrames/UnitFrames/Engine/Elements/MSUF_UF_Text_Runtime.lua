@@ -1201,17 +1201,13 @@ local function DrainHealthCurrentText(frame, unit, pct, percentReady)
 
   local pctSecret = false
   if rt.healthNeedsPercent == true then
-    if percentReady ~= true and rt._dispatchHealthPercentReady == true then
-      pct, percentReady = rt._dispatchHealthPercent, true
-    end
-    rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
     -- A deferred update needs the current unit state. Only the drain's latest
     -- public bar cache can replace this read; no opaque event value is retained.
     if percentReady ~= true then pct = HealthPercent(unit) end
     pctSecret = issecretvalue(pct) == true
     if percentReady ~= true and not pctSecret and pct == nil then
       -- Preserve the general writer's retry when an invalid native sample was
-      -- sanitized to nil. A ready dispatch sample, even nil, is authoritative.
+      -- sanitized to nil.
       pct = HealthPercent(unit)
       pctSecret = issecretvalue(pct) == true
     end

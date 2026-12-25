@@ -5,6 +5,14 @@ local flavor = assert(arg[2], "client flavor required")
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
 local world = World.New(root, flavor)
 local UF, GF = world.UF, world.GF
+-- The timer queue of the shared world runs an entry once. Running tickers (the delayed text) stay here.
+local tickers = {}
+world.env.C_Timer.NewTicker = function(_, callback)
+    local ticker = { callback = callback }
+    function ticker:Cancel() self.callback = nil end
+    tickers[#tickers + 1] = ticker
+    return ticker
+end
 local db = UF.Config.GetDB()
 local flat = "Interface\\Buttons\\WHITE8x8"
 local custom = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Bars\\MSUF_Lucent_v2.tga"
@@ -104,6 +112,63 @@ local function CheckGroup(frame, kind, unit)
 end
 
 CheckGroup(world.group, "raid", "raid1")
+-- The refresh that ends the dead tint paints the bar and no text. Its health
+-- sample must not reach the percent text of the next health event, nor the
+-- delayed text of a value with a percent.
+do
+    local S, conf, secrets = world.S, GF.GetConf("raid"), world.Secrets
+    local tint, slot, shown, New = conf.deadBgEnabled, conf.textCenter, conf.showHPText, secrets.New
+    conf.deadBgEnabled, conf.showHPText = true, true
+    local function Roster() world.h:Event("GROUP_ROSTER_UPDATE") end
+    local function Show(text)
+        conf.textCenter = text
+        GF.InvalidateCompiledSpecs("raid")
+        GF.RefreshHeaderLayout()
+        Roster()
+        world.h:RunTimers()
+        return assert(GF.FrameForUnit("raid1"))
+    end
+    -- Dead, back to life in an event that paints no text, then the health event.
+    local function Return(frame, refresh)
+        S.dead, S.pct = true, 0
+        world:Fire(frame, "raid1", "UNIT_HEALTH")
+        S.dead, S.pct = false, 1
+        refresh()
+    end
+    local frame = Show("PERCENT")
+    local function Flags() world:Fire(frame, "raid1", "UNIT_FLAGS") end
+    for _, refresh in ipairs({ function() Roster() world.h:RunTimers() end, Flags }) do
+        Return(frame, refresh)
+        S.pct = 0.4
+        world:Fire(frame, "raid1", "UNIT_HEALTH")
+        assert(frame.hpBar.value == 40 and frame.hpTextCenter.text == "40%",
+            ("raid1 shows %s%% on the bar and %s as text"):format(tostring(frame.hpBar.value), tostring(frame.hpTextCenter.text)))
+    end
+    -- Protected health, all events within one wait: every value of the text is younger than the last event.
+    local born, count, painted = {}, 0, nil
+    secrets.New = function(kind)
+        local value = New(kind)
+        count = count + 1
+        born[value] = count
+        return value
+    end
+    S.secret = true
+    frame = Show("CURPERCENT")
+    frame.hpTextCenter.SetFormattedText = function(_, _, ...) painted = { ... } end
+    Return(frame, Flags)
+    local last = count
+    world:Fire(frame, "raid1", "UNIT_HEALTH")
+    for _, ticker in ipairs(tickers) do if ticker.callback then ticker.callback() end end
+    assert(painted and #painted == 2, "raid1 painted no value with a percent")
+    for index, value in ipairs(painted) do
+        assert((born[value] or 0) > last, "raid1 paints a value from before its last health event: " .. index)
+    end
+    frame.hpTextCenter.SetFormattedText, secrets.New, S.secret = nil, New, false
+    conf.deadBgEnabled, conf.textCenter, conf.showHPText = tint, slot, shown
+    GF.InvalidateCompiledSpecs("raid")
+    GF.RefreshHeaderLayout()
+    world.h:RunTimers()
+end
 GF.GetConf("party").enabled = true
 GF.RefreshHeaderLayout()
 world.h:SetRoster({ "player", "party1" })

@@ -1624,7 +1624,7 @@ if UF.RouteCompiler then
   end
 
   -- A nested update, rebinding or in-place text compilation retires the
-  -- outer sample. Never override a value queued by another writer.
+  -- outer sample.
   local function BuildGroupSyncPercentRoute(predictionFn, textFn)
     return function(self, ev, unit)
       local u = unit or self.MSUFUnitKey
@@ -1681,7 +1681,11 @@ if UF.RouteCompiler then
       self._msufGroupPercentCurrent = nil
       if issecretvalue(u) or u ~= self.MSUFUnitKey then return end
       if rt ~= self._msufHealthSample then return textFn(self, ev, u) end
-      if rt and rt == self._msufTextRuntime and not rt._dispatchHealthPercentReady then
+      if rt and rt == self._msufTextRuntime then
+        -- A bar-only repaint (dead tint, status label) leaves a sample no text read. This pass read the unit itself.
+        if rt._dispatchHealthPercentReady then
+          rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
+        end
         if self._msufTextDirtyMask == nil then
           local fs = secret and rt.healthSecretPctFS
           if fs then
