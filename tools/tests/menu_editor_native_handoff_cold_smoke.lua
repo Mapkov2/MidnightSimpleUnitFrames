@@ -133,6 +133,64 @@ assert(ui:SetScope("player"))
 choosePack(items[1].value)
 assert(mw.core.ProfileFields.Equal(snapshot, db), "a stale texture picker wrote to Target")
 M.Widgets.OpenDropdown = originalDropdown
+do
+    assert(ui:SetScope("target") and ui:SelectPart("Texture 2"))
+    local owner = ui.homes and ui.currentRows.widgets["actions:Texture 2"].box.buttons[1] or ui.actionButtons[1]
+    local function Pick(value)
+        for _, row in ipairs(mw.world.widgets.frames) do
+            if row._msuf2Owner == owner and row._msuf2Value == value and row:IsVisible() then
+                row:Click("LeftButton")
+                return
+            end
+        end
+        error("missing preset choice " .. value)
+    end
+    local texture = M.TextureLayerPackItems[2]
+    local before = M.GetHistoryState().undoCount
+    owner:Click("LeftButton")
+    Pick(3)
+    assert(M.Widgets.IsDropdownOpen(owner), "MSUF textures closed without opening its list")
+    Pick(texture.value)
+    assert(not M.Widgets.IsDropdownOpen() and db.texLayer2CustomTexturePath == texture.texturePreview)
+    assert(M.GetHistoryState().undoCount == before + 1)
+    M.Undo()
+    mw:RunTimers()
+    assert(db.texLayer2CustomTexturePath == snapshot.texLayer2CustomTexturePath)
+    owner:Click("LeftButton")
+    assert(M.Widgets.IsDropdownOpen(owner))
+    owner:Click("LeftButton")
+    assert(not M.Widgets.IsDropdownOpen())
+    local list, propagate
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame._msuf2DropdownList then list = frame break end
+    end
+    local original, combat = list.SetPropagateKeyboardInput, mw.env.InCombatLockdown
+    list.SetPropagateKeyboardInput = function(_, value)
+        assert(not mw.env.InCombatLockdown(), "keyboard propagation changed in combat")
+        propagate = value
+    end
+    local function Key(key)
+        propagate = nil
+        World.FireScript(list, "OnKeyDown", key)
+        return propagate
+    end
+    for _, key in ipairs({ "ENTER", "SPACE" }) do
+        owner:Click("LeftButton")
+        assert(propagate == true and Key("END") == false)
+        assert(Key(key) == false, key .. " propagated while opening MSUF textures")
+        assert(M.Widgets.IsDropdownOpen(owner) and Key("W") == true)
+        assert(Key("ESCAPE") == false and not M.Widgets.IsDropdownOpen())
+        owner:Click("LeftButton")
+        assert(Key("HOME") == false and Key(key) == false and not M.Widgets.IsDropdownOpen())
+        assert(M.Undo())
+        mw:RunTimers()
+    end
+    owner:Click("LeftButton")
+    Pick(3)
+    mw.env.InCombatLockdown = function() return true end
+    assert(Key("ENTER") == nil and not M.Widgets.IsDropdownOpen())
+    mw.env.InCombatLockdown, list.SetPropagateKeyboardInput = combat, original
+end
 print("Three texture slots, twelve gradient arrows, layer endpoints and scoped presets passed for " .. client)
 
 local function MarkerControl(editor, partName, control, marker)

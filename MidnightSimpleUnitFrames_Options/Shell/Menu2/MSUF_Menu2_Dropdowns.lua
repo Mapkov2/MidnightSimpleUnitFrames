@@ -1137,12 +1137,16 @@ DropdownKeyDown = function(self, key)
     local handled = dropdownOwner and (key == "ESCAPE" or key == "UP" or key == "DOWN"
         or key == "LEFT" or key == "RIGHT" or key == "TAB"
         or key == "HOME" or key == "END" or key == "ENTER" or key == "SPACE")
+    if handled and (key == "ENTER" or key == "SPACE") then
+        -- Opening the next list resets propagation, so consume this press after the selection.
+        ActivateDropdownRow()
+        if self.SetPropagateKeyboardInput and not (InCombatLockdown and InCombatLockdown()) then self:SetPropagateKeyboardInput(false) end
+        return
+    end
     if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(not handled) end
     if not handled then return end
     if key == "ESCAPE" then
         CloseDropdown(true)
-    elseif key == "ENTER" or key == "SPACE" then
-        ActivateDropdownRow()
     else
         MoveDropdownSelection(self, key)
     end
@@ -1211,14 +1215,16 @@ local function DropdownRow(index)
         if not dropdownOwner or owner ~= dropdownOwner or self._msuf2DropdownDisabled or CloseIfCombatBlocked() then return end
         W.PlayMenuClickSound()
         local value = self._msuf2Value
-        if owner then
-            if owner._msuf2DropdownListSelect then
-                if trial.buttonText then PreviewDropdownFocus(nil, nil, nil, true) end
-                owner._msuf2DropdownListSelect(value, self._msuf2Item)
-            else
-                owner:SetValue(value)
-                if owner._msuf2OnValueChanged then owner._msuf2OnValueChanged(value) end
-            end
+        local pick = owner._msuf2DropdownListSelect
+        if pick then
+            if trial.buttonText then PreviewDropdownFocus(nil, nil, nil, true) end
+            -- Consume this list before the callback can open another, but keep its hover preview until the choice is saved.
+            owner._msuf2DropdownListSelect = nil
+            pick(value, self._msuf2Item)
+            if dropdownOwner ~= owner or owner._msuf2DropdownListSelect then return end
+        elseif owner._msuf2DropdownField then
+            owner:SetValue(value)
+            if owner._msuf2OnValueChanged then owner._msuf2OnValueChanged(value) end
         end
         HideDropdownItemTooltip(self)
         CloseDropdown()
@@ -1551,7 +1557,7 @@ function W.BindDropdownPreview(owner, paint)
 end
 function W.OpenDropdown(owner, values, currentValue, onSelect)
     if not owner or CloseIfCombatBlocked() then return false end
-    if dropdownOwner == owner and dropdownFrame and dropdownFrame:IsShown() then
+    if dropdownOwner == owner and owner._msuf2DropdownListSelect and dropdownFrame and dropdownFrame:IsShown() then
         CloseDropdown()
         return false
     end
