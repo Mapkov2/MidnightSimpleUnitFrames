@@ -179,7 +179,7 @@ function MiscSection.Binders(s)
         if path == "setting.menuAppearancePreset" then
             companions = { "general.menuAccent", "general.menuAccentTintSurfaces", "general.mapkoSkinMenus" }
         elseif path == "setting.menuAccent" then
-            companions = { "general.mapkoSkinMenus" }
+            companions = { "general.mapkoSkinMenus", "general.menuAppearancePreset" }
         elseif path == "tooltips.provider" or path == "tooltips.anchor" then
             companions = { "general.unitTooltipProvider", "general.unitTooltipAnchor",
                 "general.disableUnitInfoTooltips", "general.unitInfoTooltipStyle" }
@@ -365,6 +365,12 @@ local function ReadAccentMode()
     if IsAccentMode(mode) then return mode end
     return "midnight"
 end
+-- An unset or old "midnight" preset reads as Modern or as Blue depending on the accent: settle it before the accent changes.
+local function KeepMenuMaterial()
+    local general = M.GetGeneralDB()
+    if T.IsMenuMaterial(general.menuAppearancePreset) then return end
+    SetG("menuAppearancePreset", T.GetMenuAppearancePreset(general), "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
+end
 local function UseCustomAccent(pickingColor)
     -- An unset skin follows the accent. Only an explicit skin or a swatch edit needs a saved opt-out.
     if ReadAccentMode() == "custom" and ReadGBool("mapkoSkinMenus", pickingColor == true) then
@@ -416,6 +422,7 @@ function MiscSection.MenuAccent(s)
         ReadAccentMode,
         { write = { call = SetG, keyOnly = true, args = { "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS },
             convert = function(value) return IsAccentMode(value) and value or "midnight" end,
+            before = KeepMenuMaterial,
             after = function() UseCustomAccent() RefreshAccentSwatchEnabled() AccentReloadCheck() end
         } --[[schema setter: J5.Misc.Accent]] },
         "setting.menuAccent")
@@ -492,6 +499,7 @@ function MiscSection.MenuAccent(s)
                     SetG("menuAccentTintSurfaces", false, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
                 elseif IsAccentMode(value) then
                     -- Legacy color presets keep the chosen materials and saved custom color.
+                    KeepMenuMaterial()
                     SetG("menuAccent", value, "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
                 elseif value ~= "mapkoSkin" or not MenuSkinAvailable() then
                     return

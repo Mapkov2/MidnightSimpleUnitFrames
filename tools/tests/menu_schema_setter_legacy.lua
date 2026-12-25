@@ -1522,6 +1522,7 @@ end]====],
                 end]====] },
     ["J5.Misc.Accent"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Public/MSUF_Menu2_Misc.lua", source = [====[set = function(value)
             if not IsAccentMode(value) then value = "midnight" end
+            KeepMenuMaterial()
             SetG("menuAccent", value, "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS)
             RefreshAccentSwatchEnabled()
             AccentReloadCheck()

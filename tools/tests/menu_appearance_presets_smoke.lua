@@ -59,6 +59,24 @@ end
 for _, value in ipairs({'modernMSUF', 'midnightBlue', 'classicGlass', 'midnightDark'}) do
     assert(theme.GetMenuAppearancePreset({menuAppearancePreset = value}) == value)
 end
+-- An accent recolors the menu, it never swaps the material, whatever an older profile stored.
+for _, preset in ipairs({ false, 'midnight' }) do
+    for _, before in ipairs({ 'midnight', 'ember' }) do
+        for _, pick in ipairs({ accent, style }) do
+            general.menuAppearancePreset, general.menuAccent = preset or nil, before
+            local shown = theme.GetMenuAppearancePreset(general)
+            pick.set('jade')
+            assert(general.menuAccent == 'jade' and theme.GetMenuAppearancePreset(general) == shown,
+                ('an accent changed the material: preset %s, accent %s, %s -> %s'):format(tostring(preset or nil), before, shown,
+                    theme.GetMenuAppearancePreset(general)))
+        end
+        general.menuAppearancePreset, general.menuAccent = preset or nil, before
+        local shown = theme.GetMenuAppearancePreset(general)
+        accent.set('midnight')
+        assert(theme.GetMenuAppearancePreset(general) == shown, 'the default accent changed the material')
+    end
+end
+general.menuAppearancePreset, general.menuAccent = nil, 'custom'
 assert(choices[1].text == M.Tr('Modern MSUF Skin') and choices[2].text == M.Tr('Midnight Blue'))
 local skinToggle = assert(bound['general.mapkoSkinMenus'])
 general.mapkoSkinMenus = nil
