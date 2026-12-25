@@ -211,6 +211,17 @@ do
     assert(LevelRed() == mw.core.UF.frames.player.MSUFSpec.textColor.r,
         'Follow font color left the level text painted with a difficulty band')
 end
+if mw.core.Client.SupportsThreatText then
+    local target = Unit('target')
+    target.showThreatIndicator, target.threatIndicatorColorCurve = true, nil
+    target.threatIndicatorColorR, target.threatIndicatorColorG, target.threatIndicatorColorB = .9, .1, .2
+    Control('status_text.color.unit')._msuf2OnValueChanged('target');Settle()
+    Control('status_text.color.indicator')._msuf2OnValueChanged('threatIndicator');Settle()
+    MW.FireScript(Control('status_text.color.reset'),'OnClick','LeftButton');Settle()
+    mw.core.UF.Config.Refresh()
+    local threat = mw.core.UF.Config.GetSpec('target').status.threat
+    assert(threat.colorR == nil and threat.colorCurve ~= true, 'Follow font color switched the threat colors on')
+end
 for i=1,math.max(#status.units,#status.indicators) do
     local pick={unit=status.units[(i-1)%#status.units+1].value,prefix=status.indicators[(i-1)%#status.indicators+1].value,red=i/20}
     Control('status_text.color.unit')._msuf2OnValueChanged(pick.unit);Settle()

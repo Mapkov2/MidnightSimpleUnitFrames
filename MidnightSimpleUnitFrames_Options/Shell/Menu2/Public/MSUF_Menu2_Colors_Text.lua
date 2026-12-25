@@ -315,6 +315,7 @@ local function FillStatusText(ctx, statusText, specs)
         local conf, prefix = StatusTextConf(), StatusTextPrefix()
         conf[prefix .. "ColorR"], conf[prefix .. "ColorG"], conf[prefix .. "ColorB"] = nil, nil, nil
         if prefix == "levelIndicator" then conf.levelIndicatorDifficultyColor = false end
+        if prefix == "threatIndicator" then conf.threatIndicatorColorCurve = false end
         ApplyStatusTextColors()
     end, "status_text.color.reset"), "fontColors")
     -- Level difficulty palette. Global on purpose: the bands mean the same on
