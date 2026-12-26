@@ -8,45 +8,38 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "5FE1976364D5DF7883CAB0291ECCC24D710D528DE942744B740171DB9D72384B",
-    currentVersion = "8.0.0-beta8",
+    sourceSha256 = "260CE8F128607DAA1C213BCA902726A64ECA12D37D397FDCF8084761C3762A7B",
+    currentVersion = "8.0.0-beta9",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta8",
+    rangeLabel = "7.0.51 -> 8.0.0-beta9",
     entries = {
         {
-            version = "8.0.0-beta8",
-            date = "2026-12-24",
+            version = "8.0.0-beta9",
+            date = "2026-12-26",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Preview your setup before installing it. Compare frame presets and preview Suite modules before choosing quick or full setup. You can also keep your current profile.",
+                            text = "Copying an inactive profile now keeps its migrated variants.",
                             linkless = true,
                         },
                         {
-                            text = "Choose what travels with a profile. Macros and Suite action bar key bindings are optional. Review them before importing. Existing macros with the same name are skipped.",
+                            text = "Party and raid frames return to their saved positions when combat closes Edit Mode.",
                             linkless = true,
                         },
                         {
-                            text = "Try the new Modern Raid UI defaults. New and reset profiles use class colors with contrasting names. The darker preset remains available.",
+                            text = "Resetting frame positions keeps attached frames next to their anchors.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Frames and menus",
+                    title = "Frames and auras",
                     bullets = {
-                        "Edit Mode shows screen dimensions when positioning unit frames, groups and castbars. Group pet frames can show incoming heals.",
-                        "Adjust the final tick of a channel and check the result in the castbar preview.",
-                        "The Dashboard button for https://msuf.dev/ shows the Suite logo when Suite is loaded and the MSUF logo otherwise.",
-                    },
-                },
-                {
-                    title = "Beta testing",
-                    bullets = {
-                        "Back up your profiles before testing. Some automated checks for backup history, profile defaults, frame positions and group previews are still failing. Please include your game version and preset when reporting a problem.",
+                        "Group spell icons now follow specialization changes. Health percentages refresh when a group member is revived.",
+                        "On Classic, the dispel highlight no longer flags debuffs your group cannot remove. On WoW Forever, buff reminders skip unavailable blessings.",
                     },
                 },
             },

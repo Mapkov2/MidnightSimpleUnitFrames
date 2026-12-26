@@ -1,5 +1,23 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta9 - 2026-12-26
+
+Changes since 8.0.0 Beta 8.
+
+### Highlights
+
+- Copying an inactive profile now keeps its migrated variants.
+<!-- msuf-menu-link: none -->
+- Party and raid frames return to their saved positions when combat closes Edit Mode.
+<!-- msuf-menu-link: none -->
+- Resetting frame positions keeps attached frames next to their anchors.
+<!-- msuf-menu-link: none -->
+
+### Frames and auras
+
+- Group spell icons now follow specialization changes. Health percentages refresh when a group member is revived.
+- On Classic, the dispel highlight no longer flags debuffs your group cannot remove. On WoW Forever, buff reminders skip unavailable blessings.
+
 ## 8.0.0-beta8 - 2026-12-24
 
 Changes since 8.0.0 Beta 7.

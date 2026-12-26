@@ -8,26 +8,23 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "5FE1976364D5DF7883CAB0291ECCC24D710D528DE942744B740171DB9D72384B",
-    currentVersion = "8.0.0-beta8",
+    sourceSha256 = "260CE8F128607DAA1C213BCA902726A64ECA12D37D397FDCF8084761C3762A7B",
+    currentVersion = "8.0.0-beta9",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta8",
+    rangeLabel = "7.0.51 -> 8.0.0-beta9",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-beta8	2026-12-24	
+E	8.0.0-beta9	2026-12-26	
 S	Highlights
-L	Preview your setup before installing it. Compare frame presets and preview Suite modules before choosing quick or full setup. You can also keep your current profile.
-L	Choose what travels with a profile. Macros and Suite action bar key bindings are optional. Review them before importing. Existing macros with the same name are skipped.
-L	Try the new Modern Raid UI defaults. New and reset profiles use class colors with contrasting names. The darker preset remains available.
-S	Frames and menus
-B	Edit Mode shows screen dimensions when positioning unit frames, groups and castbars. Group pet frames can show incoming heals.
-B	Adjust the final tick of a channel and check the result in the castbar preview.
-B	The Dashboard button for https://msuf.dev/ shows the Suite logo when Suite is loaded and the MSUF logo otherwise.
-S	Beta testing
-B	Back up your profiles before testing. Some automated checks for backup history, profile defaults, frame positions and group previews are still failing. Please include your game version and preset when reporting a problem.
+L	Copying an inactive profile now keeps its migrated variants.
+L	Party and raid frames return to their saved positions when combat closes Edit Mode.
+L	Resetting frame positions keeps attached frames next to their anchors.
+S	Frames and auras
+B	Group spell icons now follow specialization changes. Health percentages refresh when a group member is revived.
+B	On Classic, the dispel highlight no longer flags debuffs your group cannot remove. On WoW Forever, buff reminders skip unavailable blessings.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
