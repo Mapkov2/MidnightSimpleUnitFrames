@@ -185,6 +185,27 @@ for _, amount in ipairs({ 0, .1 }) do
     local _, anchor = shield:GetPoint(1)
     Check(anchor == (amount == 0 and hpTex or healTex), "a heal-only update lost the shield anchor")
 end
+-- Offline hides every bar at once, also when the health colour has read the connection first, and reads no amounts.
+local general = UF.Config.GetDB().general
+local barMode = general.barMode
+for _, mode in ipairs({ "class", "unified" }) do
+    general.barMode = mode
+    Configure({ absorbAnchorMode = ANCHOR.RIGHT }, S.pct)
+    S.secret, S.connected = false, true
+    w:Prime(frame, "target")
+    Check(shield:IsShown() and frame.incomingHealBar:IsShown(), mode .. ": an online unit shows no shield or heal")
+    S.connected = false
+    w:StartCounting()
+    w:Fire(frame, "target", "UNIT_CONNECTION", false)
+    local calls = w:StopCounting()
+    Check(not shield:IsShown() and not frame.incomingHealBar:IsShown() and not frame.overAbsorbGlowBar:IsShown(),
+        mode .. ": an offline unit kept its shield or heal")
+    Check(not calls.UnitGetTotalAbsorbs and not calls.UnitGetIncomingHeals, mode .. ": an offline unit's amounts were read")
+    S.connected = true
+    w:Fire(frame, "target", "UNIT_CONNECTION", true)
+    Check(shield:IsShown() and frame.incomingHealBar:IsShown(), mode .. ": the shield or heal did not return")
+end
+general.barMode = barMode
 w.core.ExportPublic("MSUF_GF_PredictionSync", nil)
 
 -- The bright edge of a shield larger than the missing health has the opacity of its shield, also after a health change.

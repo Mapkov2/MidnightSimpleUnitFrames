@@ -1438,8 +1438,10 @@ function Prediction.UpdateConnectionState(frame, event, unit, seedHP, seedMaxHP)
     and frame._msufDispatchActive == true
     and state.dispatchToken == frame._msufDispatchToken
     and state.connectedKnown == true
-  local connected = connectedKnown and state.connected or nil
-  if not connectedKnown and UnitIsConnected then
+  local connected
+  if connectedKnown then
+    connected = state.connected
+  elseif UnitIsConnected then
     connected = UnitIsConnected(unit)
     if issecretvalue(connected) == true or connected == nil then
       connected = nil
