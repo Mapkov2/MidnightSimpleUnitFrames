@@ -415,16 +415,20 @@ local function WantsBarRuntime(opts)
         or opts.bossTargetBorder == true
         or opts.highlightPriority == true)
 end
-local function RefreshActiveBossPreview(reason)
-    local bossPageActive = MSUF.PublicGlobals.MSUF2_BossUnitframePreviewActive == true
-    local editPreviewActive = _G.MSUF_UnitEditModeActive == true
-        and (MSUF.PublicGlobals.MSUF_BossTestMode == true or MSUF.PublicGlobals.MSUF_PreviewTestMode == true)
-    if not bossPageActive and not editPreviewActive then return end
-    if bossPageActive then
-        MSUF.PublicGlobals.MSUF_ApplyBossUnitframePreviewState(true, reason or "MSUF2_BOSS_PREVIEW")
-        return
+-- The live elements write "no unit" over an open sample, so every apply ends by painting it again.
+local function RefreshActiveOpponentPreviews(reason)
+    local globals = MSUF.PublicGlobals
+    local editMode = _G.MSUF_UnitEditModeActive == true
+    if globals.MSUF2_BossUnitframePreviewActive == true then
+        globals.MSUF_ApplyBossUnitframePreviewState(true, reason or "MSUF2_BOSS_PREVIEW")
+    elseif editMode and (globals.MSUF_BossTestMode == true or globals.MSUF_PreviewTestMode == true) then
+        globals.MSUF_SyncBossUnitframePreviewWithUnitEdit()
     end
-    MSUF.PublicGlobals.MSUF_SyncBossUnitframePreviewWithUnitEdit()
+    if globals.MSUF2_ArenaUnitframePreviewActive == true then
+        globals.MSUF_ApplyArenaUnitframePreviewState(true, reason or "MSUF2_ARENA_PREVIEW")
+    elseif editMode and (globals.MSUF_ArenaTestMode == true or globals.MSUF_PreviewTestMode == true) then
+        globals.MSUF_SyncArenaUnitframePreviewWithUnitEdit()
+    end
 end
 local MaskHas = MSUF.PublicGlobals.MSUF_UF_MaskHas
 local function AddDirty(mask, flag)
@@ -1040,7 +1044,7 @@ FlushApply = function()
     WipeTable(pendingAlphaUnits)
     if wantPreview then
         UI("RefreshUnitPreview", wantPreview)
-        RefreshActiveBossPreview(wantPreview)
+        RefreshActiveOpponentPreviews(wantPreview)
         if groupPreview then UI("RefreshGFNativePreviews", wantPreview) end
     end
     -- Edit Mode's boxes are snapshots of the frames written above.
@@ -1394,7 +1398,7 @@ function Apply.ApplyPowerLayout(unit, detachedPowerBar, refreshTextures)
     return ApplyPowerLayoutForUnit(unit)
 end
 Apply.Flush = FlushApply
-Apply.RefreshActiveBossPreview = RefreshActiveBossPreview
+Apply.RefreshActiveOpponentPreviews = RefreshActiveOpponentPreviews
 Apply.UnitKeys = UNIT_KEYS
 
 function Apply.RequestClassPower(reason, runtimeOpts, applyFlags)

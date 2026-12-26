@@ -293,6 +293,13 @@ local function ApplyFonts(loginPass, onlyKey, skipUnitFrames, skipCastbars, skip
     MSUF.EventBus:Publish("CONFIG_APPLIED", "MSUF_UpdateAllFonts")
 end
 
+-- No apply flush follows a font recovery or the later probe, so they repaint an open boss or arena sample themselves.
+local function RepaintOpenSamples()
+    -- State/MSUF_ApplyService.lua loads after this file, and a media refresh can apply fonts while the core is still loading.
+    local applyService = MSUF.ApplyService
+    if applyService then applyService.RefreshActiveOpponentPreviews() end
+end
+
 _MSUF_RunFontProbe = function(expectedGeneration)
     if expectedGeneration and expectedGeneration ~= _fontSettle.generation then return end
     _fontSettle.pending = false
@@ -308,6 +315,7 @@ _MSUF_RunFontProbe = function(expectedGeneration)
         _MSUF_BumpFontApplyEpoch()
         _fontSettle.active = false
         ApplyFonts(_fontSettle.loginProbe)
+        RepaintOpenSamples()
 
         if generation ~= _fontSettle.generation then
             _MSUF_ScheduleFontProbe()
@@ -351,7 +359,8 @@ RequestFontRecovery = function(reason)
         _MSUF_DeferFontRecoveryAfterCombat(true)
         return false
     end
-    return ApplyFonts(reason == "PLAYER_ENTERING_WORLD")
+    ApplyFonts(reason == "PLAYER_ENTERING_WORLD")
+    RepaintOpenSamples()
 end
 local function UpdateAllFonts(...)
     return ApplyFonts(false, ...)

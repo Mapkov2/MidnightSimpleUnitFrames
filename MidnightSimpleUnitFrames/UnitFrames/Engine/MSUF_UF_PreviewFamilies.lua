@@ -21,6 +21,8 @@ local REFRESH_ELEMENTS = { "LoadConditions", "Health", "Power", "Prediction", "T
 local ALPHA_ELEMENTS = { "Alpha" }
 local BOSS_PREVIEW_ABSORB = 125000
 local LoadConditions = assert(UF.elements.LoadConditions, "MSUF: missing required dependency 'LoadConditions' required by PreviewFamilies")
+-- The samples paint regions of live elements, so they write through the caches those elements read.
+local ShownPlain, ApplyText = MSUF.Apply.ShownPlain, MSUF.Apply.Text
 local RefreshHealthAlpha = LoadConditions.UpdateHealthVisibility
 local refreshKind = type(RefreshHealthAlpha)
 assert(refreshKind == "function", "MSUF: missing required dependency 'LoadConditions.UpdateHealthVisibility' required by PreviewFamilies")
@@ -29,19 +31,6 @@ local function BossPreviewCombatLocked()
   return (InCombatLockdown and InCombatLockdown())
     or (UnitAffectingCombat and UnitAffectingCombat("player"))
     or PublicGlobals.MSUF_InCombat == true
-end
-
-local function SetShown(frame, shown)
-  if not frame then
-    return
-  end
-  if frame.SetShown then
-    frame:SetShown(shown == true)
-  elseif shown then
-    frame:Show()
-  else
-    frame:Hide()
-  end
 end
 
 -- Fixed per-slot identities keep the preview deterministic across sessions.
@@ -131,6 +120,9 @@ local function SetBarPreview(bar, value, maxValue, r, g, b, a, fillAlpha)
   if bar.SetValue then
     bar:SetValue(value)
   end
+  -- The live value writers skip a range or value they believe is still on the bar.
+  bar._msufMinMax, bar._msufHealthPercentUnit, bar._msufHealthValueUnit = nil, nil, nil
+  bar._msufPowerPercentValue, bar._msufPowerValueUnit = nil, nil
   if bar.SetStatusBarColor then
     bar:SetStatusBarColor(r, g, b, a or 1)
     -- Runtime color writers cache both the configured and resolved colors.
@@ -151,7 +143,19 @@ local function SetBarPreview(bar, value, maxValue, r, g, b, a, fillAlpha)
     fill._msufAlphaHealth = nil
     fill._msufAlphaStatusTexture = nil
   end
-  SetShown(bar, true)
+  ShownPlain(bar, true)
+end
+
+local previewLevel = {}
+-- Name and level follow their options; the status element also colors the level by its difficulty.
+local function PaintPreviewIdentity(frame, name, level)
+  local spec = frame.MSUFSpec
+  if frame.nameText and spec.showName ~= false then
+    ApplyText(frame.nameText, name)
+    ShownPlain(frame.nameText, true)
+  end
+  previewLevel.level = level
+  MSUF.UFStatusRuntime.PaintSampleIdentityTexts(frame, spec.status, previewLevel)
 end
 
 local function BossPreviewPercent(unit)
@@ -166,24 +170,10 @@ local function ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
   if not frame then
     return
   end
-  if frame.nameText then
-    -- Five narrow Edit Mode frames share the same label and health row.
-    local slot = state.unitPage and state.editMode and frame.MSUFUnitKey:match("^boss(%d+)$")
-    frame.nameText:SetText(slot and MSUF.Translate("Boss") .. " " .. slot or MSUF.Translate("Boss Preview"))
-    SetShown(frame.nameText, true)
-  end
-  if frame.levelText then
-    frame.levelText:SetText("??")
-    SetShown(frame.levelText, true)
-    -- The preview boss is a "??" unit, so it takes the top difficulty band.
-    local status = frame.MSUFSpec and frame.MSUFSpec.status
-    local levelCfg = status and status.level
-    local statusRuntime = MSUF and MSUF.UFStatusRuntime
-    if levelCfg and levelCfg.difficultyColor == true
-      and statusRuntime and statusRuntime.ApplyLevelDifficultyColor then
-      statusRuntime.ApplyLevelDifficultyColor(frame.levelText, frame, nil, nil, levelCfg, 1)
-    end
-  end
+  -- Five narrow Edit Mode frames share the same label and health row.
+  local slot = state.unitPage and state.editMode and frame.MSUFUnitKey:match("^boss(%d+)$")
+  -- The preview boss is a "??" unit, so it takes the top difficulty band.
+  PaintPreviewIdentity(frame, slot and MSUF.Translate("Boss") .. " " .. slot or MSUF.Translate("Boss Preview"), -1)
 
   local text = MSUF and MSUF.UFText
   local rt = frame._msufTextRuntime
@@ -230,7 +220,7 @@ local function ApplyBossPreviewFrameData(frame, index)
   SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a, HealthSampleAlpha(frame))
   UF.elements.Health.PaintSampleBackgroundValue(frame, hp / hpMax)
   frame._msufAlphaLastHP = nil
-  SetBarPreview(frame.targetPowerBar or frame.powerBar or frame.Power, power, powerMax, 0.05, 0.64, 0.92)
+  if frame.MSUFSpec.power.enabled then SetBarPreview(frame.targetPowerBar, power, powerMax, 0.05, 0.64, 0.92) end
   if UF.ApplyPredictionPreview then UF.ApplyPredictionPreview(frame, BossPreviewPercent(frame.MSUFUnitKey)) end
   ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
 end
@@ -262,6 +252,10 @@ local function BuildClearFrame(forcedKey, handoffReason, boss)
       local rt = frame._msufTextRuntime
       if rt then rt.healthAbsorb, rt._lastAbsorbTextValue = nil, nil end
     end
+
+    -- An absent opponent hides its level again, one that is already there paints its own.
+    local spec = frame.MSUFSpec
+    MSUF.UFStatusRuntime.UpdateIdentityTexts(frame, spec and spec.status)
 
     local healthBar = frame.hpBar or frame.Health
     InvalidateBossPreviewBar(healthBar, restoreVisuals)
@@ -298,31 +292,22 @@ local function ArenaPreviewPowerPercent()
   return 100
 end
 
-local function ArenaPreviewLevelLabel()
+local function ArenaPreviewLevel()
     local cap = type(GetMaxLevelForPlayerExpansion) == "function" and tonumber(GetMaxLevelForPlayerExpansion()) or nil
     local playerCap = type(GetMaxPlayerLevel) == "function" and tonumber(GetMaxPlayerLevel()) or nil
-    local maxLevel = cap and playerCap and math.min(cap, playerCap) or cap or playerCap
-    return maxLevel and tostring(maxLevel) or "??"
+    return cap and playerCap and math.min(cap, playerCap) or cap or playerCap or -1
 end
 
 local function ApplyArenaPreviewText(frame, hp, hpMax, power, powerMax, classToken)
   if not frame then
     return
   end
-  if frame.nameText then
-    local names = LOCALIZED_CLASS_NAMES_MALE
-    local label = (type(names) == "table" and names[classToken]) or MSUF.Translate("Arena Preview")
-    frame.nameText:SetText(label)
-    SetShown(frame.nameText, true)
-  end
-  if frame.levelText then
-    -- Opponents are max level on every arena client: 70 on TBC, 90 on Mists
-    -- and Midnight. Ask the client instead of carrying one expansion's cap,
-    -- the way GameRulesUtil.GetEffectiveMaxLevelForPlayer does (a capped
-    -- player level, such as a Classic pre-patch, wins).
-    frame.levelText:SetText(ArenaPreviewLevelLabel())
-    SetShown(frame.levelText, true)
-  end
+  local names = LOCALIZED_CLASS_NAMES_MALE
+  -- Opponents are max level on every arena client: 70 on TBC, 90 on Mists
+  -- and Midnight. Ask the client instead of carrying one expansion's cap,
+  -- the way GameRulesUtil.GetEffectiveMaxLevelForPlayer does (a capped
+  -- player level, such as a Classic pre-patch, wins).
+  PaintPreviewIdentity(frame, (type(names) == "table" and names[classToken]) or MSUF.Translate("Arena Preview"), ArenaPreviewLevel())
 
   local text = MSUF and MSUF.UFText
   local rt = frame._msufTextRuntime
@@ -363,7 +348,7 @@ local function ApplyArenaPreviewFrameData(frame, index)
   SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a, HealthSampleAlpha(frame))
   UF.elements.Health.PaintSampleBackgroundValue(frame, hp / hpMax)
   frame._msufAlphaLastHP = nil
-  SetBarPreview(frame.targetPowerBar or frame.powerBar or frame.Power, power, powerMax, 0.05, 0.64, 0.92)
+  if frame.MSUFSpec.power.enabled then SetBarPreview(frame.targetPowerBar, power, powerMax, 0.05, 0.64, 0.92) end
   ApplyArenaPreviewText(frame, hp, hpMax, power, powerMax, classToken)
 end
 

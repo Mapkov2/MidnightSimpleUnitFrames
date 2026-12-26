@@ -402,7 +402,10 @@ local function RestoreStatusBarState(state, frame, role)
     bar:SetMinMaxValues(state.minValue, maxValue)
   end
   if bar.SetValue and value ~= nil then bar:SetValue(value) end
-  if state.shown ~= nil then SetRegionShown(bar, state.shown == true) end
+  local shown = state.shown
+  -- The power element keeps deciding while Motion paints; its last answer counts, not the state Motion found at its start.
+  if role == "power" and bar._msufShown ~= nil then shown = bar._msufShown end
+  if shown ~= nil then SetRegionShown(bar, shown == true) end
 end
 
 -- Unit samples leave text opacity to the live fade owner.
@@ -420,7 +423,10 @@ local function RestoreFontStringState(state)
   if not (fontString and fontString.SetText) then return end
   fontString._aText, fontString._aTextPlain, fontString._aFmtP = nil, nil, nil
   fontString:SetText(MSUF.Secrets.ValueOrDefault(state.text, ""))
-  if state.shown ~= nil then SetRegionShown(fontString, state.shown == true) end
+  -- As with the power bar: a text switched off meanwhile stays hidden.
+  local shown = fontString._msufShown
+  if shown == nil then shown = state.shown end
+  if shown ~= nil then SetRegionShown(fontString, shown == true) end
 end
 
 local function StoreTextSlotStates(slots, count)
@@ -692,15 +698,15 @@ function PA.ReleaseOpponentSample(frame)
   if name then name._aText, name._aTextPlain, name._aFmtP = nil, nil, nil end
   if not MSUF.Secrets.UnitExistsPlain(frame.MSUFUnitKey) then
     if name then name:SetText("") end
-    if frame.levelText then frame.levelText:SetText("") end
   end
   RefreshUnitFrameRuntimeAfterPreview(frame)
 end
 
-local function RestoreUnitAnimationFrames(refreshRuntime)
+-- The snapshots hold the sample's texts, so the live writers follow: a unit that is already there keeps its own.
+local function RestoreUnitAnimationFrames()
   local any = false
   for frame in pairs(unitFrameRestoreFrames) do
-    any = RestoreUnitFrame(frame, refreshRuntime) or any
+    any = RestoreUnitFrame(frame, true) or any
   end
   return any
 end
@@ -1241,7 +1247,7 @@ StopDriver = function(clearEnabled, forceCombatStop)
     ClearEditModePreviewFlags()
   end
   RestoreCastbarPreviewFrames()
-  RestoreUnitAnimationFrames(combatEditModeStop)
+  RestoreUnitAnimationFrames()
   if clearEnabled ~= false then
     if not stoppedInCombat then
       RefreshAfterDriverStop(stoppedSource)

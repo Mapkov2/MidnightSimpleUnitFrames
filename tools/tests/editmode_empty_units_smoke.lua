@@ -13,7 +13,9 @@ env.RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r 
     ROGUE = { r = 1, g = 0.96, b = 0.41 }, PRIEST = { r = 1, g = 1, b = 1 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
     DRUID = { r = 1, g = 0.49, b = 0.04 }, DEATHKNIGHT = { r = 0.77, g = 0.12, b = 0.23 } }
 env.UnitExists = function(u) return live[u] end
-env.UnitName = function(u) if live[u] then return "Real" .. u end end
+-- 12.2 hides an opponent's name and level from addons in restricted content.
+local restricted
+env.UnitName = function(u) if live[u] then return restricted and secrets.New("string") or "Real" .. u end end
 env.UnitIsConnected = env.UnitExists
 env.UnitHealth = function(u) return live[u] and 800 or 0 end
 env.UnitHealthMax = function(u) return live[u] and 1000 or 0 end
@@ -22,7 +24,7 @@ env.UnitPower = function(u) return live[u] and 50 or 0 end
 env.UnitPowerMax = function(u) return live[u] and 100 or 0 end
 env.UnitPowerPercent = function(u) return live[u] and 50 or 0 end
 env.UnitHasPowerType = function(u) return live[u] == true end
-env.UnitLevel = function(u) return live[u] and 60 or 0 end
+env.UnitLevel = function(u) return live[u] and (restricted and secrets.New("number") or 60) or 0 end
 env.AbbreviateLargeNumbers = tostring
 env.AbbreviateNumbers = tostring
 env.BreakUpLargeNumbers = tostring
@@ -554,6 +556,158 @@ for _, on in ipairs({ true, false }) do
 end
 EM2.State.Exit("save")
 settle()
+-- A boss or arena sample shows only what the options show, and the live opponent after it starts clean:
+-- the page preview and Edit Mode, with Motion, closed by hand, by combat, or by the opponent itself.
+do
+    local FAMILIES = {}
+    for _, family in ipairs({ { "boss", "INSTANCE_ENCOUNTER_ENGAGE_UNIT", "Boss" }, { "arena", "ARENA_OPPONENT_UPDATE", "Arena" } }) do
+        if core.Client.SupportsUnit(family[1] .. "1") then FAMILIES[#FAMILIES + 1] = family end
+    end
+    local optionsOn
+    local function Options(on)
+        if optionsOn == on then return end
+        optionsOn = on
+        for _, family in ipairs(FAMILIES) do
+            local conf = db[family[1]]
+            conf.showName, conf.showLevelIndicator, conf.showPowerBar = on, on, on
+        end
+        core.UF.Config.Refresh()
+        for _, family in ipairs(FAMILIES) do assert(core.UF.Apply(family[1])) end
+        settle()
+    end
+    local function Visit(family, present)
+        local unit = family[1] .. "1"
+        live[unit] = present or nil
+        world:FireEvent(family[2], unit, present and "seen" or "cleared")
+        settle()
+        core.UF.frames[unit]:SetShown(present)
+        if present then core.UF.RunLeanIdentity(core.UF.frames[unit], family[2]) end
+        settle()
+    end
+    local function Regions(family, on, moment)
+        local unit = family[1] .. "1"
+        local f = core.UF.frames[unit]
+        for _, field in ipairs({ "nameText", "levelText", "targetPowerBar" }) do
+            assert(f[field]:IsShown() == on, ("%s.%s is switched %s, but it is %s %s"):format(
+                unit, field, on and "on" or "off", on and "hidden" or "shown", moment))
+            assert(f[field]._msufShown == on, ("%s.%s: the shown state its element keeps is wrong %s"):format(unit, field, moment))
+        end
+    end
+    local function Page(family, on)
+        Public("MSUF_Apply" .. family[3] .. "UnitframePreviewState")(on, "MSUF2_" .. family[1]:upper() .. (on and "_PAGE" or "_PAGE_OFF"))
+        settle()
+    end
+    local ROUTES = {
+        { "the page preview", page = true },
+        { "the page preview with Motion", page = true, motion = true },
+        { "combat closed the page preview", page = true, combat = true },
+        { "the opponent met the open page preview", page = true, met = true },
+        { "the opponent met the page preview with Motion", page = true, motion = true, met = true },
+        { "combat closed the page preview with Motion on a met opponent", page = true, motion = true, met = true, combat = true },
+        { "Edit Mode" },
+        { "Edit Mode with Motion", motion = true },
+        { "combat closed Edit Mode with Motion", motion = true, combat = true },
+    }
+    local function Each(run, ...)
+        for _, family in ipairs(FAMILIES) do run(family, ...) end
+    end
+    local function CheckLive(family, options, moment)
+        local unit = family[1] .. "1"
+        local f = core.UF.frames[unit]
+        Regions(family, options == "on", moment)
+        assert(math.abs(Fraction(f.hpBar) - 0.8) < 0.001, unit .. ": the health bar keeps the sample's range " .. moment)
+        if options == "on" then
+            assert(Fraction(f.targetPowerBar) == 0.5, unit .. ": the power bar keeps the sample's range " .. moment)
+            assert(f.nameText:GetText() == "Real" .. unit, unit .. ": name '" .. tostring(f.nameText:GetText()) .. "' " .. moment)
+            assert(f.levelText:GetText() == "60", unit .. ": level '" .. tostring(f.levelText:GetText()) .. "' " .. moment)
+        end
+        if client ~= "Mainline" then return end
+        restricted = true
+        Visit(family, true)
+        assert(not f.levelText:IsShown(), unit .. ": a sample level stands for an unreadable one " .. moment)
+        assert(f.nameText:IsShown() == (options == "on"), unit .. ": name switch ignored for a secret name " .. moment)
+        assert(options ~= "on" or secrets.IsSecret(f.nameText:GetText()), unit .. ": a sample name stands for a secret one " .. moment)
+        restricted = nil
+    end
+    for _, options in ipairs(#FAMILIES > 0 and { "on", "off", "off while open" } or {}) do
+        for _, route in ipairs(ROUTES) do
+            local moment = ("after %s, options %s"):format(route[1], options)
+            -- The opponent of the last pull left its name, level and values in the writers' caches.
+            Options(true)
+            Each(Visit, true)
+            Each(Visit, false)
+            if options == "off" then Options(false) end
+            if route.page then Each(Page, true) else assert(EM2.State.Enter("player")); settle() end
+            if route.motion then
+                assert(animation.SetEnabled(true, route.page and "page" or "edit_mode"))
+                settle()
+            end
+            Each(Regions, options ~= "off", "in the sample, " .. moment)
+            if options == "off while open" then Options(false) end
+            if route.met then Each(Visit, true) end
+            if route.combat then
+                world:EnterCombat()
+                if route.page then
+                    for _, family in ipairs(FAMILIES) do Public("MSUF_Clear" .. family[3] .. "UnitframePreviewForCombat")() end
+                end
+                settle()
+            elseif route.page then
+                if route.motion then animation.SetEnabled(false) end
+                -- The page is still open here, so nothing but the end of Motion hands the frame back.
+                if route.met and options == "on" then
+                    Each(function(family)
+                        local unit = family[1] .. "1"
+                        local name = core.UF.frames[unit].nameText:GetText()
+                        assert(name == "Real" .. unit, unit .. ": name '" .. tostring(name) .. "' " .. moment .. ", page still open")
+                    end)
+                end
+                Each(Page, false)
+            else
+                EM2.State.Exit("save")
+                settle()
+            end
+            if not route.met then Each(Visit, true) end
+            Each(CheckLive, options, moment)
+            Each(Visit, false)
+            if route.combat then world:LeaveCombat(); settle() end
+        end
+    end
+    Options(true)
+    -- An applied option or a font pass runs the live elements over an open sample; the sample stands again after it.
+    local APPLIES = {
+        { "an applied frame option", function(family)
+            core.ApplyService.RequestUnitDomains(family[1], "TEST_FRAME", { applyUnit = true, preview = true })
+        end },
+        { "an applied level option", function(family)
+            core.ApplyService.RequestUnitDomains(family[1], "TEST_LEVEL", { text = true, fonts = true, preview = true })
+        end },
+        { "a font recovery and its later probe", function() Public("MSUF_RequestFontRecovery")() end },
+    }
+    local function Sample(family)
+        local f = core.UF.frames[family[1] .. "1"]
+        return ("name '%s', level '%s' %s, health %.2f, power %.2f"):format(tostring(f.nameText:GetText()),
+            tostring(f.levelText:GetText()), f.levelText:IsShown() and "shown" or "hidden", Fraction(f.hpBar), Fraction(f.targetPowerBar))
+    end
+    for _, apply in ipairs(APPLIES) do
+        for _, place in ipairs({ "page", "Edit Mode" }) do
+            for _, family in ipairs(FAMILIES) do
+                local closed = Sample(family)
+                if place == "page" then Page(family, true) else assert(EM2.State.Enter("player")); settle() end
+                local open = Sample(family)
+                assert(open ~= closed, family[1] .. ": no sample on the " .. place)
+                apply[2](family)
+                settle()
+                assert(Sample(family) == open, ("%s sample on the %s after %s: %s, was %s"):format(
+                    family[1], place, apply[1], Sample(family), open))
+                if place == "page" then Page(family, false) else EM2.State.Exit("save"); settle() end
+                closed = Sample(family)
+                apply[2](family)
+                settle()
+                assert(Sample(family) == closed, ("%s: %s painted a sample although the %s is closed"):format(family[1], apply[1], place))
+            end
+        end
+    end
+end
 -- A unit frame that is switched off stays hidden in Edit Mode. The client evaluates its visibility driver only every
 -- 0.2 s (SecureStateDriver.lua), so each Show() of a preview pass would be on the screen until then.
 local off = {}
@@ -720,4 +874,4 @@ for _, kind in ipairs({ "player", "target", "focus" }) do
     local preview = core.Castbars.Frames.Get(kind .. "Preview")
     assert(not (preview and preview:IsShown()), kind .. ": castbar sample returned from a refresh while Unit Frames were stopped")
 end
-print("PASS " .. client .. ": empty unit samples, live target changes, chosen status art, external resume, save and combat exit")
+print("PASS " .. client .. ": empty unit samples, opponent samples per options, live target changes, chosen status art, external resume, save and combat exit")
