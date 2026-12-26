@@ -176,6 +176,9 @@ local function CreateAnchorPicker()
     local topPanel = PixelLayoutRegion(CreateFrame("Frame", nil, ov, "BackdropTemplate"))
     topPanel:SetPoint("TOP", ov, "TOP", 0, -92)
     topPanel:SetSize(760, 96)
+    -- Above both toolbar rows (level 1200), below popups; the overlay itself stays under them.
+    topPanel:SetFrameStrata("TOOLTIP")
+    topPanel:SetFrameLevel(1250)
     PixelLayoutRegion(topPanel, "SetBackdrop", {
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Buttons\\WHITE8X8",

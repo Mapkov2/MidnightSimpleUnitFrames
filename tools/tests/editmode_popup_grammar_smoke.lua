@@ -1297,6 +1297,13 @@ EM2.HUD.RefreshControls(true)
 Check(anchorBtn._msufActive ~= true, "Anchor is lit without an anchor")
 Click(anchorBtn)
 local picker = assert(Public("MSUF_EnsureAnchorPicker")(), "anchor picker missing")
+local toolbar = Named("MSUF_EM2_HUD")
+-- The second row sits one level above the toolbar.
+Check(picker._topPanel:GetFrameStrata() == toolbar:GetFrameStrata()
+    and picker._topPanel:GetFrameLevel() > toolbar:GetFrameLevel() + 1
+    and picker:GetFrameStrata() == "FULLSCREEN_DIALOG",
+    ("the toolbar covers the anchor picker's instructions: %s %s under %s %s"):format(picker._topPanel:GetFrameStrata(),
+        picker._topPanel:GetFrameLevel(), toolbar:GetFrameStrata(), toolbar:GetFrameLevel()))
 local scaledAnchor = world.widgets:CreateFrame("Frame", "MSUF_GrammarScaledAnchor", ui)
 scaledAnchor.name = "MSUF_GrammarScaledAnchor"
 scaledAnchor._testRect, scaledAnchor._testScale = { 110, 75, 40, 20 }, 2
