@@ -17,7 +17,18 @@ local CORE = {
     -- Profile messages in chat
     "That profile name is too long. Choose a shorter one.", "Copied '%s' to '%s'.", "Renamed '%s' to '%s'.",
 }
-local MENU = {}
+local MENU = {
+    -- Editor tiles, layer overview, preview bar and window
+    "By health", "One color", "Incoming rez", "PvP flag", "Race", "Same on all frames", "Click: this frame follows All frames again.",
+    "Click: this frame follows All frames again. Right-click: show it in All frames.",
+    "Click: this frame follows All frames again. Right-click: Set in All frames or Copy to…", "Pick color", "Dwarf", "Battle", "Drinking",
+    "Unit Texture Layers", "Unit Status", "Group Status", "Group Bars", "Group Auras", "Global Bars", "Suite DataTexts", "Suite Minimap",
+    "Suite Nameplates", "Suite HUD", "Puts the selected part back to its default position.",
+    "Puts this frame back to its default width and height.", "Custom preview background",
+    "Choose a solid color. Changes are shown live in every preview.", "Drag to move", "Collapse", "Grid and snap", "Keep selected",
+    "Sample icon", "Sample: %s", "Steps the preview through this icon's variants. Only the preview changes; no setting is saved.",
+    "X/Y: Move & resize (top right)", "Shift-click to select multiple elements, then drag them together.",
+}
 
 local function Formats(text)
     local list = {}
