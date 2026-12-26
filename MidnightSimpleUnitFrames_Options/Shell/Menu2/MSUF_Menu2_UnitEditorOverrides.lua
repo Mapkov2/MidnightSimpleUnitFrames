@@ -566,6 +566,7 @@ local function PromoteToDefault(sourceScope, kind, field)
             g.nameFormat = mode
             GP.DB().shortenNames = mode == "CUT" or mode == "ABBREV_CUT"
             if NameLimit(mode) then
+                maxChars = math.max(maxChars, M.GlobalFontsParts.UnitName.MIN)
                 g.shortenNameMaxChars, g.shortenNameClipSide, g.shortenNameShowDots = maxChars, clipSide, not noEllipsis
             end
         elseif field == "nameColorMode" or field == "nameClassColor" then
