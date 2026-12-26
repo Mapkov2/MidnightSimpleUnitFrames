@@ -1171,6 +1171,7 @@ function M.CreateMenuPopupPanel(parent, opts)
     end
     if opts.priority ~= false then M.ApplyPopupFramePriority(panel) end
     if opts.mouse ~= false and panel.EnableMouse then panel:EnableMouse(true) end
+    if theme.TrackMenuPopup then theme.TrackMenuPopup(panel) end
     return panel
 end
 M.Noop = M.Noop or M.Fallbacks.Noop
@@ -1435,6 +1436,7 @@ local function EnsureCopyLinkPopup()
         self._msufUrl = nil
     end)
     frame:Hide()
+    if M.Theme and M.Theme.TrackMenuPopup then M.Theme.TrackMenuPopup(frame) end
     copyLinkPopup = frame
     return frame
 end

@@ -262,6 +262,14 @@ RefreshMenuFonts = function(root, seen, force)
     if root.GetRegions then RefreshMenuFontRegions(force, root:GetRegions()) end
     if root.GetChildren then RefreshMenuFontChildren(seen, force, root:GetChildren()) end
 end
+-- Menu popups stand on UIParent, outside the window's own frames.
+local menuPopups = {}
+function T.TrackMenuPopup(popup) menuPopups[#menuPopups + 1] = popup end
+local function RefreshPendingPopup(popup)
+    if not popup._msuf2PendingMenuFont then return end
+    popup._msuf2PendingMenuFont = nil
+    T.RefreshMenuFonts(popup, false, true)
+end
 function T.RefreshMenuFonts(root, force, preserveCache)
     if preserveCache ~= true then T.ClearMenuFontCache() end
     local seen = {}
@@ -272,6 +280,16 @@ function T.RefreshMenuFonts(root, force, preserveCache)
     seen.deferHidden = not force and M.GetGeneralDB().menuFontKey == "GLOBAL"
     RefreshMenuFonts(M.frame, seen, force == true)
     RefreshMenuFonts(M.minimizedBar, seen, force == true)
+    for _, popup in ipairs(menuPopups) do
+        local pending = seen.deferHidden and not popup:IsShown()
+        popup._msuf2PendingMenuFont = pending or nil
+        if not pending then
+            RefreshMenuFonts(popup, seen, force == true)
+        elseif not popup._msuf2MenuFontHooked then
+            popup._msuf2MenuFontHooked = true
+            popup:HookScript("OnShow", RefreshPendingPopup)
+        end
+    end
     if T.RefreshTabLayouts then T.RefreshTabLayouts() end
 end
 function T.RefreshMenuFontStrings(fontStrings, force, preserveCache)
