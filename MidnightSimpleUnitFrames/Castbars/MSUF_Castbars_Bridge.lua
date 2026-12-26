@@ -202,13 +202,13 @@ local function SetNativeFrameSuppressed(frame, suppressed, forceOff)
     if not frame then return false end
 
     local record = nativeRecords[frame]
-    local unit = "player"
 
     if suppressed then
         record = record or {}
         nativeRecords[frame] = record
         if not record.suppressed then
-            record.unit = frame.unit or unit
+            local unit = frame.unit
+            record.unit = not IsSecret(unit) and type(unit) == "string" and unit ~= "" and unit or nil
             EnsureNativeHideGuard(frame, record)
             if not forceOff and type(frame.UnregisterAllEvents) == "function" then
                 frame:UnregisterAllEvents()
@@ -233,12 +233,11 @@ local function SetNativeFrameSuppressed(frame, suppressed, forceOff)
     -- writes unit, spellID, casting and the other cast fields from MSUF code,
     -- every later cast reads them tainted (CastingBarMixin:OnEvent) and its
     -- OnShow lays out the bottom managed container, where ExtraActionButton1
-    -- is protected. The bar's unit never changed, so Blizzard takes over from
-    -- the next cast; a cast already running at the release stays unshown
-    -- (SetUnit's PLAYER_ENTERING_WORLD resync is Blizzard code). Only a
-    -- CastingBarMixin bar (it has SetUnit) is known to want exactly these.
-    if type(frame.SetUnit) == "function" then
-        local castUnit = record.unit or unit
+    -- is protected. Only restore a CastingBarMixin bar still bound to the
+    -- same unit. An external owner can clear or replace it during suppression.
+    -- Blizzard takes over on the next cast, without a SetUnit resync.
+    local castUnit = frame.unit
+    if type(frame.SetUnit) == "function" and record.unit and not IsSecret(castUnit) and castUnit == record.unit then
         local events = record.forceOffEvents
         if record.detached or events then
             for index = 1, #NATIVE_CAST_EVENTS do
@@ -248,6 +247,7 @@ local function SetNativeFrameSuppressed(frame, suppressed, forceOff)
         end
         if record.detached or record.forceOffWorldEvent then frame:RegisterEvent("PLAYER_ENTERING_WORLD") end
     end
+    record.unit = nil
     record.detached = nil
     record.forceOff = nil
     record.forceOffEvents = nil

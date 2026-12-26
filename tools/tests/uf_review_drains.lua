@@ -631,6 +631,7 @@ Case("native-owner-pending", function()
     local cb = h.core.Castbars
     local frame = h.env.CreateFrame("Frame")
     h.env.PlayerCastingBarFrame = frame
+    frame.unit = "player"
     frame.SetUnit = function() end
     cb.Backend.Set("player", "MSUF", h.env.MSUF_DB.general)
     cb.Config.Invalidate()
