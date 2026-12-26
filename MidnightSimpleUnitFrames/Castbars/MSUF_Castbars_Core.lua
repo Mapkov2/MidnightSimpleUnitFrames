@@ -740,36 +740,49 @@ Core.UpdateCastbarVisuals_Immediate = UpdateCastbarVisuals
 Publish("MSUF_UpdateCastbarVisuals_Immediate", Core.UpdateCastbarVisuals_Immediate)
 
 local CASTBAR_SYNC_UNITS = { "player", "target", "focus", "boss", "arena" }
-local appliedHideLongCasts
+local appliedHideLongCasts, appliedHideTradeSkills
 
-local function RefreshFilteredCastbar(frame)
+local function FilterAffectsState(state, durationChanged, professionChanged)
+    if not state then return false end
+    if durationChanged and state.longCastFiltered then return true end
+    if not professionChanged then return false end
+    if state.filterReason == "PROFESSION" then return true end
+    local trade, cast = state.isTradeskill, state.hasTradeCast
+    return (not IsSecret(trade) and trade == true) or (not IsSecret(cast) and cast == true)
+end
+
+local function RefreshFilteredCastbar(frame, durationChanged, professionChanged)
     if not (frame and frame._msufDriverBackendEnabled) then return end
     local state = Castbars.Engine:GetState(frame.unit)
-    if frame.MSUF_castActive or (state and state.longCastFiltered) then
-        Castbars.Driver.ShowState(frame)
+    if (durationChanged and frame.MSUF_castActive)
+        or FilterAffectsState(state, durationChanged, professionChanged and frame._msufDriverEventsRegistered) then
+        Castbars.Engine:Invalidate(frame.unit)
+        local current = Castbars.Engine:BuildState(frame.unit, frame)
+        if frame.MSUF_castActive or current.active then Castbars.Driver.ShowState(frame, current) end
     end
 end
 
-local function ApplyLongCastFilter(general, pools)
-    local enabled = general.castbarHideLongCasts ~= false
-    if enabled == appliedHideLongCasts then return end
-    appliedHideLongCasts = enabled
-    Castbars.Engine:Invalidate()
+local function ApplyCastFilters(general, pools)
+    local hideLong, hideTrade = general.castbarHideLongCasts ~= false, general.castbarHideTradeSkills == true
+    local durationChanged, professionChanged = hideLong ~= appliedHideLongCasts, hideTrade ~= appliedHideTradeSkills
+    if not durationChanged and not professionChanged then return end
+    appliedHideLongCasts, appliedHideTradeSkills = hideLong, hideTrade
     local player = Frames.player
     if player and player._msufPlayerEventsRegistered then
         local playerState = Castbars.Engine:GetState("player")
         local vehicleState = Castbars.Engine:GetState("vehicle")
-        if player.MSUF_castActive or (playerState and playerState.longCastFiltered)
-            or (vehicleState and vehicleState.longCastFiltered) then
+        if (durationChanged and player.MSUF_castActive)
+            or FilterAffectsState(playerState, durationChanged, professionChanged)
+            or FilterAffectsState(vehicleState, durationChanged, professionChanged) then
             Castbars.Player.PlayerCastbar_Cast(player)
         end
     end
-    RefreshFilteredCastbar(Frames.target)
-    RefreshFilteredCastbar(Frames.focus)
+    RefreshFilteredCastbar(Frames.target, durationChanged, professionChanged)
+    RefreshFilteredCastbar(Frames.focus, durationChanged, professionChanged)
     for poolIndex = 1, #pools do
         local frames = pools[poolIndex].Castbars()
         for index = 1, frames and #frames or 0 do
-            RefreshFilteredCastbar(frames[index])
+            RefreshFilteredCastbar(frames[index], durationChanged, professionChanged)
         end
     end
 end
@@ -786,8 +799,9 @@ local function ApplyAllCastbarsAndSync(current)
     end
 
     BumpCastbarVisualRevisions()
+    -- Target text reads the engine during layout. Resolve filter changes first and share that sample.
+    ApplyCastFilters(general, pools)
     ApplyAllCastbarVisuals(general)
-    ApplyLongCastFilter(general, pools)
 
     for index = 1, #CASTBAR_SYNC_UNITS do
         local unitKey = CASTBAR_SYNC_UNITS[index]

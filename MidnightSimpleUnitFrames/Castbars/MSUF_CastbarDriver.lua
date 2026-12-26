@@ -1569,7 +1569,7 @@ local function InstallDriverCastMethods(frame)
 
         if spellName and (durationObj or ApplyFallbackActiveDuration(self, state, isChannel)) then
             ShowActiveCast(self, state, durationObj, isChannel, spellName, label, icon)
-        elseif state and state.longCastFiltered then
+        elseif state and state.filterReason then
             if self.kickReadyBox then self.kickReadyBox:Hide() end
             StopDriverFrame(self, "HARDHIDE", true)
         else

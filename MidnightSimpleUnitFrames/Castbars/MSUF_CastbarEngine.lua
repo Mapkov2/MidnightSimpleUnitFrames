@@ -140,25 +140,27 @@ function Engine:GetState(unit)
 end
 
 local function ApplyIdentity(state)
-    local generation = Engine._generation[state.unit] or 0
-    if generation == 0 and state.active == true then
+    local unit, active = state.unit, state.active == true
+    local generation = Engine._generation[unit] or 0
+    if generation == 0 and active then
         generation = 1
-        Engine._generation[state.unit] = generation
+        Engine._generation[unit] = generation
     end
 
-    local sequenceID = type(state.castBarID) == "number" and state.castBarID or generation
+    local castBarID = active and type(state.castBarID) == "number" and state.castBarID or nil
+    local sequenceID = castBarID or generation
     state.spellSequenceID = sequenceID
     local identity = state.identity
     if not identity then
         identity = {}
         state.identity = identity
     end
-    identity.unit = state.unit
+    identity.unit = unit
     identity.castType = state.castType
-    identity.castBarID = type(state.castBarID) == "number" and state.castBarID or nil
+    identity.castBarID = castBarID
     identity.generation = generation
     identity.sequenceID = sequenceID
-    identity.active = state.active == true
+    identity.active = active
     return identity
 end
 
@@ -231,6 +233,7 @@ local function ResetState(state, unit)
     state.delayTimeMS = nil
     state.isTradeskill = nil
     state.longCastFiltered = nil
+    state.filterReason = nil
     state.isEmpowered = nil
     state.numEmpowerStages = nil
     state.startTimeMS = nil
@@ -247,10 +250,11 @@ local function ResetState(state, unit)
     state._msufInactiveNormalized = true
 end
 
-local function BuildInactiveState(state, unit, longCastFiltered)
+local function BuildInactiveState(state, unit, longCastFiltered, filter)
     -- Idle units already have a normalized state.
     if state._msufInactiveNormalized ~= true then ResetState(state, unit) end
     state.longCastFiltered = longCastFiltered
+    state.filterReason = filter
     ApplyIdentity(state)
     return state
 end
@@ -280,6 +284,8 @@ function Engine:BuildState(unit, previousState)
     -- below; declare them here so that poll never writes globals.
     local isEmpowered, numEmpowerStages
     local name, text, icon, startTimeMS, endTimeMS, isTradeskill, castID, apiNotInterruptible, spellId, castBarID, delayTimeMS = UnitCastingInfo(unit)
+    -- Keep the cast's profession flag even when a channel replaces it or is filtered too.
+    state.hasTradeCast = isTradeskill
     local filter = name and CastFilter(isTradeskill, startTimeMS, endTimeMS)
     if name and not filter then
         ResetState(state, unit)
@@ -311,8 +317,10 @@ function Engine:BuildState(unit, previousState)
         ApplyIdentity(state)
         return state
     elseif filter == "DURATION" then
-        return BuildInactiveState(state, unit, true)
+        return BuildInactiveState(state, unit, true, filter)
     end
+
+    local castFilter = filter
 
     name, text, icon, startTimeMS, endTimeMS, isTradeskill, apiNotInterruptible, spellId, isEmpowered, numEmpowerStages, castBarID = UnitChannelInfo(unit)
     filter = name and CastFilter(isTradeskill, startTimeMS, endTimeMS)
@@ -344,7 +352,7 @@ function Engine:BuildState(unit, previousState)
         return state
     end
 
-    return BuildInactiveState(state, unit, filter == "DURATION" or nil)
+    return BuildInactiveState(state, unit, filter == "DURATION" or nil, filter or castFilter)
 end
 
 -- Canonical resolver: gates on state.active and caches on the state.
