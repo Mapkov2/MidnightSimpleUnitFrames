@@ -490,6 +490,7 @@ L["NAME"] = "NAME"
 
 L["msuf.dev"] = "msuf.dev"
 
+L["Standard"] = "Standard"
 -- Translations can write straight to the live table.
 L = live or L
 L["Show parts"] = "Bauteile anzeigen"
@@ -9203,7 +9204,6 @@ L["Colors follow this frame's effective health color scheme."] = "Die Farben ric
 L["Castbar text follows All frames until this text gets its own color."] = "Der Text der Zauberleiste übernimmt die Farbe aus „Alle Frames“, bis du hier eine eigene Farbe wählst."
 L["Turns off Own text style on every unit and group scope, so they all use All frames again."] = "Schaltet „Eigener Textstil“ für alle Unit Frames und Gruppen aus, sodass sie wieder „Alle Frames“ folgen."
 L["Priority Frames alignment shift"] = "Ausrichtungsversatz der Prioritätsframes"
-L["Standard"] = "Standard"
 L["%d / sec"] = "%d / Sek."
 L["Smart search"] = "Intelligente Suche"
 L["Search examples"] = "Suchbeispiele"

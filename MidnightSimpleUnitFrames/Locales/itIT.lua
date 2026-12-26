@@ -431,6 +431,7 @@ L["Chat"] = "Chat"
 
 L["msuf.dev"] = "msuf.dev"
 
+L["Standard"] = "Standard"
 -- Translations can write straight to the live table.
 L = live or L
 L["Show parts"] = "Mostra elementi"
@@ -9107,7 +9108,6 @@ L["Colors follow this frame's effective health color scheme."] = "I colori seguo
 L["Castbar text follows All frames until this text gets its own color."] = "Il testo della barra di lancio usa il colore di «Tutti i riquadri» finché non gli assegni un colore specifico."
 L["Turns off Own text style on every unit and group scope, so they all use All frames again."] = "Disattiva Stile del testo proprio per tutte le unità e i gruppi, che tornano a usare Tutti i riquadri."
 L["Priority Frames alignment shift"] = "Scostamento dei riquadri prioritari"
-L["Standard"] = "Standard"
 L["%d / sec"] = "%d / s"
 L["Smart search"] = "Ricerca intelligente"
 L["Search examples"] = "Esempi di ricerca"

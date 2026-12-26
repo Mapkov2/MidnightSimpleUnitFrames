@@ -358,6 +358,7 @@ L["Aa 123"] = "Aa 123"
 
 L["msuf.dev"] = "msuf.dev"
 
+L["Suite HUD"] = "Suite HUD"
 -- Translations can write straight to the live table.
 L = live or L
 L["Show parts"] = "구성 요소 표시"
@@ -8992,7 +8993,6 @@ L["Global Bars"] = "전체 바"
 L["Suite DataTexts"] = "Suite 데이터 텍스트"
 L["Suite Minimap"] = "Suite 미니맵"
 L["Suite Nameplates"] = "Suite 이름표"
-L["Suite HUD"] = "Suite HUD"
 L["Puts the selected part back to its default position."] = "선택한 요소를 기본 위치로 되돌립니다."
 L["Puts this frame back to its default width and height."] = "이 프레임을 기본 너비와 높이로 되돌립니다."
 L["Custom preview background"] = "사용자 지정 미리보기 배경"
