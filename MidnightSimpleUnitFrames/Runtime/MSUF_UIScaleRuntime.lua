@@ -203,6 +203,8 @@ local function ApplyMsufScale(scale, onlyChanged)
     if onlyChanged and not changed then return end
     local a3 = MSUF and MSUF.MSUF_Auras3
     if a3 and type(a3.RefreshEditPreview) == "function" then a3.RefreshEditPreview() end
+    -- The totem preview stands on UIParent and copies the player frame's scale.
+    if MSUF.MSUF_PlayerTotems_RescalePreview then MSUF.MSUF_PlayerTotems_RescalePreview() end
     ScheduleUnitframeReanchorAfterScale()
 end
 local function GetCurrentGlobalUiScale()

@@ -423,10 +423,9 @@ do
         previewFrame = PixelLayoutRegion(CreateFrame("Frame", "MSUF_PlayerTotemsPreviewFrame", UIParent))
         previewFrame:SetFrameStrata("MEDIUM")
         previewFrame:SetFrameLevel(200)
-        previewFrame:SetSize(BLIZZ_TOTEM_BASE_SIZE, BLIZZ_TOTEM_BASE_SIZE)
 
         previewButton = PixelLayoutRegion(CreateFrame("Button", nil, previewFrame, "TotemButtonTemplate"))
-        previewButton:SetAllPoints(previewFrame)
+        previewButton:SetSize(BLIZZ_TOTEM_BASE_SIZE, BLIZZ_TOTEM_BASE_SIZE)
         previewButton.layoutIndex = 1
         previewButton.slot = 0
         previewButton:EnableMouse(false)
@@ -447,7 +446,7 @@ do
         end
 
         local overlay = PixelLayoutRegion(CreateFrame("Button", nil, previewFrame))
-        overlay:SetAllPoints(previewFrame)
+        overlay:SetAllPoints(previewButton)
         overlay:SetFrameLevel(previewFrame:GetFrameLevel() + 20)
         overlay:EnableMouse(false)
         overlay:Hide()
@@ -567,16 +566,21 @@ do
 
         -- Every Blizzard TotemFrame rebuild now reaches this function too, so the button
         -- decoration only runs when the preview is opened or the icon size actually changed.
-        local scale = _TotemIconScale(g)
+        -- The live TotemFrame is a child of the player frame and takes its scale; the preview is not.
+        local playerFrame = MSUF.UF.frames.player
+        local scale = _TotemIconScale(g) * (playerFrame and playerFrame:GetScale() or 1)
         if firstApply or frame._msufAppliedIconScale ~= scale then
             frame._msufAppliedIconScale = scale
-            frame:SetSize(BLIZZ_TOTEM_BASE_SIZE, BLIZZ_TOTEM_BASE_SIZE)
             frame:SetScale(scale)
         end
 
         if previewButton then
             if firstApply then
-                previewButton:SetAllPoints(frame)
+                -- TotemFrame with one icon: Blizzard's layout keeps its padding around it (Classic has none).
+                local left, top = TotemFrame.leftPadding or 0, TotemFrame.topPadding or 0
+                frame:SetSize(BLIZZ_TOTEM_BASE_SIZE + left, BLIZZ_TOTEM_BASE_SIZE + top)
+                previewButton:ClearAllPoints()
+                previewButton:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -top)
                 previewButton.layoutIndex = 1
                 previewButton.slot = 0
                 if previewButton.Icon and previewButton.Icon.Cooldown then previewButton.Icon.Cooldown:Hide() end
@@ -711,6 +715,11 @@ do
     function MSUF.MSUF_PlayerTotems_TogglePreview()
         previewWanted = not previewWanted
         _RefreshBlizzardTotems()
+    end
+
+    -- The live TotemFrame takes a new frame scale from its parent, only an open preview has to follow.
+    function MSUF.MSUF_PlayerTotems_RescalePreview()
+        if previewFrame and previewFrame._msufPreviewActive then _ApplyPreview(_GetGameplayDB()) end
     end
 
     function MSUF.MSUF_PlayerTotems_IsPreviewActive()

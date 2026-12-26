@@ -227,6 +227,7 @@ function World.New(root, flavor, options)
     local h = Harness.New(root, flavor, { beforeBoot = function(harness)
         local env = harness.env
         env.MAX_BOSS_FRAMES = 5
+        env.TotemFrame = false -- the stand-in frame has no native anchors to take over
         local rosterExists, rosterConnected = env.UnitExists, env.UnitIsConnected
         local function Wrap(name, fn)
             env[name] = function(...) Count(name) return fn(...) end

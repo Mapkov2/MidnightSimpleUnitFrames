@@ -2,6 +2,7 @@ local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local cursorX, cursorY = 0, 0
 local w = World.Open(root, flavor, { page = "gameplay", beforeCore = function(world)
+    World.InstallNativeUnitInputs(world)
     world.env.TotemFrame = false
     world.env.GetCursorPosition = function() return cursorX, cursorY end
 end })
@@ -166,6 +167,82 @@ gameplay.enablePlayerTotems = false
 core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
 assert(env.TotemFrame:GetScale() == 0.9)
 print("PASS Totem icon size range")
+
+-- The sample icon lies where Blizzard's layout puts the first live icon: inside TotemFrame's padding (none on Classic),
+-- and as large as the MSUF frame scale makes the live one, also when that scale changes under an open preview.
+do
+    local live = env.TotemFrame
+    local frames, list, savedPlayer = core.UF.frames, core.UF.frameList, core.UF.frames.player
+    local player = env.CreateFrame("Frame", nil, env.UIParent)
+    frames.player, list[#list + 1] = player, player
+    live:SetScale(1)
+    gameplay.playerTotemsAnchorFrom, gameplay.playerTotemsAnchorTo = "TOPLEFT", "BOTTOMLEFT"
+    gameplay.playerTotemsIconSize, gameplay.playerTotemsOffsetX, gameplay.playerTotemsOffsetY = 24, 80, -30
+    if core.MSUF_PlayerTotems_IsPreviewActive() then core.MSUF_PlayerTotems_TogglePreview() end
+    gameplay.enablePlayerTotems = false
+    core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+    live:SetScale(1)
+    gameplay.enablePlayerTotems = true
+    -- A scale change follows an open preview only: the live TotemFrame stays as it is, before the feature takes it and after.
+    local function ScaleLeavesLive(label, scale)
+        live:SetScale(.6)
+        local parent, points, managedFlag = live:GetParent(), live:GetNumPoints(), live.ignoreFramePositionManager
+        local point, relativeTo, relativePoint, x, y = live:GetPoint(1)
+        core.PublicGlobals.MSUF_ApplyMsufScale(scale)
+        local newPoint, newRelativeTo, newRelativePoint, newX, newY = live:GetPoint(1)
+        assert(live:GetScale() == .6 and live:GetParent() == parent and live.ignoreFramePositionManager == managedFlag
+            and live:GetNumPoints() == points and newPoint == point and newRelativeTo == relativeTo
+            and newRelativePoint == relativePoint and newX == x and newY == y, label .. ": a scale change touched the live TotemFrame")
+        live:SetScale(1)
+    end
+    local closed = sample:GetScale()
+    ScaleLeavesLive("feature on, no preview", 1.5)
+    assert(sample:GetScale() == closed and not sample:IsShown(), "a scale change worked on a closed preview")
+    core.MSUF_PlayerTotems_TogglePreview()
+    ScaleLeavesLive("preview open", 1.2)
+    assert(math.abs(sample:GetScale() - 24 / 37 * 1.2) < .01, "the open preview did not follow the scale")
+    core.MSUF_PlayerTotems_TogglePreview()
+    gameplay.enablePlayerTotems = false
+    core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+    live:SetScale(1)
+    gameplay.enablePlayerTotems = true
+    -- Left and top edge and the size of an icon against the player frame, in UIParent units.
+    local function Icon(frame, left, top, parentScale)
+        local _, relativeTo, _, x, y = frame:GetPoint(1)
+        assert(relativeTo == player)
+        local s = frame:GetScale() * parentScale
+        return (x + left) * s, (y + top) * s, 37 * s
+    end
+    local button
+    for _, frame in ipairs({ sample:GetChildren() }) do if frame ~= overlay then button = frame end end
+    for _, pad in ipairs({ { 15, -2 }, {} }) do
+        live.leftPadding, live.topPadding = pad[1], pad[2]
+        player:SetScale(1)
+        core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+        core.MSUF_PlayerTotems_TogglePreview()
+        for _, scale in ipairs({ 1, 1.5, .8 }) do
+            core.PublicGlobals.MSUF_ApplyMsufScale(scale)
+            assert(player:GetScale() == scale, "the fixture player frame did not take the MSUF frame scale")
+            local point, relativeTo, _, x, y = button:GetPoint(1)
+            assert(point == "TOPLEFT" and relativeTo == sample and button:GetWidth() == 37 and button:GetHeight() == 37,
+                "the sample icon is not placed by TotemFrame's padding")
+            assert(sample:GetWidth() == 37 + (pad[1] or 0) and sample:GetHeight() == 37 + (pad[2] or 0),
+                "the sample is not as large as TotemFrame with one icon")
+            local wantX, wantY, wantSize = Icon(live, pad[1] or 0, -(pad[2] or 0), scale)
+            local gotX, gotY, gotSize = Icon(sample, x, y, 1)
+            assert(math.abs(wantX - gotX) < .01 and math.abs(wantY - gotY) < .01 and math.abs(wantSize - gotSize) < .01,
+                ("frame scale %s: the sample icon is at %.1f/%.1f size %.1f, the live one at %.1f/%.1f size %.1f"):format(
+                    scale, gotX, gotY, gotSize, wantX, wantY, wantSize))
+        end
+        assert(overlay.allPoints == button, "the drag area is not the sample icon")
+        core.PublicGlobals.MSUF_ApplyMsufScale(1)
+        core.MSUF_PlayerTotems_TogglePreview()
+    end
+    gameplay.enablePlayerTotems = false
+    core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+    frames.player, list[#list] = savedPlayer, nil
+    print("PASS Totem preview at the live icon")
+end
 
 -- The menu queues a shared apply. It can land on either side of the combat event.
 local scheduler, widgets = core.Scheduler, w.world.widgets
