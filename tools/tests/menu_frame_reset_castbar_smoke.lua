@@ -260,6 +260,25 @@ end
 Shown(Arial)
 local kept, unrelated = Shown(M.ResetPageToDefaults, "opt_bars")
 assert(kept == arial and unrelated == 0, flavor .. ": the Bars reset did font work")
+-- The Bars reset also takes a frame's own shield textures and highlight order.
+do
+    local scopes, new = { "player", "boss", "gf_party", "gf_raid" }, core.MSUF_CreateFactoryDefaultProfile()
+    local own = { absorbBarTexture = "Own shield", healAbsorbBarTexture = "Own heal absorb", highlightPrioEnabled = true,
+        highlightPrioOrder = { "purge", "dispel", "aggro" }, hlPrioOrder = { "purge", "dispel", "aggro" } }
+    for _, scope in ipairs(scopes) do
+        for key, value in pairs(own) do mw.env.MSUF_DB[scope][key] = M.DeepCopy(value) end
+    end
+    M.SyncExternalHistoryState()
+    Shown(M.ResetPageToDefaults, "opt_bars")
+    for _, scope in ipairs(scopes) do
+        for key, value in pairs(own) do
+            local now, want = mw.env.MSUF_DB[scope][key], (new[scope] or {})[key]
+            assert(not core.ProfileFields.Equal(now, value) and (now == nil or want == nil or core.ProfileFields.Equal(now, want)),
+                flavor .. ": the Bars reset kept " .. scope .. "." .. key)
+        end
+    end
+    Shown(Arial)
+end
 Expect(own, "All frames reset", M.ResetPageToDefaults, "frame_defaults")
 Expect(arial, "Undo of the All frames reset", M.Undo)
 Expect(own, "Redo of the All frames reset", M.Redo)

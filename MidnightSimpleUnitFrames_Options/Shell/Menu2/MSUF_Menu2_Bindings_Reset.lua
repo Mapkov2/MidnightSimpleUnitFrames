@@ -70,8 +70,8 @@ end
 -- General-root bars keys beyond BARS_SCOPE_KEYS: the Bars page resets the general
 -- root through the union of both sets.
 local BARS_GENERAL_KEYS = KSW [[
-    showSelfHealPrediction absorbBarTexture healAbsorbBarTexture bossTargetOutlineMode bossTargetHighlightEnabled
-    highlightPrioEnabled highlightPrioOrder roundedFramesEnabled roundedUnitFrames roundedGroupFrames
+    showSelfHealPrediction bossTargetOutlineMode bossTargetHighlightEnabled
+    roundedFramesEnabled roundedUnitFrames roundedGroupFrames
     roundedPowerBars roundedCastbars roundedClassResources roundedMouseover
     healthLossColorR healthLossColorG healthLossColorB powerLossColorR powerLossColorG powerLossColorB
     healthFxEmberColorR healthFxEmberColorG healthFxEmberColorB healthFxSparkColorR healthFxSparkColorG
@@ -86,13 +86,13 @@ local BARS_SCOPE_KEYS = KSW [[
     healthBarBackgroundTexture powerBarTexture powerBarBgTexture powerFillDirection verticalFillBars reverseFillBars reverseFill healthTenths powerTenths
     powerGradientDirection powerGradientDirRight powerGradientDirLeft powerGradientDirUp powerGradientDirDown
     hlOverride barStyle healthBarTexture hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
-    enableAbsorbBar absorbTextMode absorbAnchorMode
+    enableAbsorbBar absorbTextMode absorbAnchorMode absorbBarTexture healAbsorbBarTexture
     absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY
     healPredEnabled healPredAllHealers healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY healPredictionBarOpacity healPredictionBarTexture
     overAbsorbOverlay fullHealthAbsorbStripe absorbBarOpacity healAbsorbBarOpacity barOutlineThickness barOutlineLayer barOutlineStrata
     barOutlineTexture barOutlineInside highlightBorderThickness hlAggroSize
     aggroOutlineMode dispelOutlineMode dispelBorderTrigger dispelBorderShowOn
-    purgeOutlineMode hlPrioEnabled hlPrioOrder enableGradient enablePowerGradient gradientStrength powerGradientStrength
+    purgeOutlineMode hlPrioEnabled hlPrioOrder highlightPrioEnabled highlightPrioOrder enableGradient enablePowerGradient gradientStrength powerGradientStrength
     gradientDirection gradientDirRight gradientDirLeft gradientDirUp gradientDirDown powerSmoothFill powerChunkedFill
     barOutlineClassColor barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
     frameBarShape slantedBarDirection aggroMode tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity

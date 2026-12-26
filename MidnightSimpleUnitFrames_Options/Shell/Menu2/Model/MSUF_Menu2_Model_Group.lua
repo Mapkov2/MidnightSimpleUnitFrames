@@ -593,7 +593,7 @@ local HIGHLIGHT_SKIP = M.KeySetFromWords [[
 for _, key in ipairs(HEALTH_GATED) do HIGHLIGHT_SKIP[key] = true end
 for _, key in ipairs(GROUP_FILL) do HIGHLIGHT_SKIP[key] = true end
 local GF_BARS_GATED_COPY_EXTRA = WL [[
-    absorbBarTexture healAbsorbBarTexture hlHoverSize hlAggroEnabled hlDispelEnabled highlightPrioEnabled highlightPrioOrder
+    hlHoverSize hlAggroEnabled hlDispelEnabled
     powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection
     healthBarGradientColorR healthBarGradientColorG healthBarGradientColorB powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB
 ]]
