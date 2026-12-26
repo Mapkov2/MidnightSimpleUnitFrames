@@ -57,7 +57,7 @@ local MENU = {
     "While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs.",
     "Icon scale (%)", "Icon effect", "Timer anchor", "Scale mode", "Mythic Raid frames only", "Raid frames only", "Party frames only",
     "Not None", "Not Custom Priority", "Not Fill bar", "Not Blizzard ring", "Not Use castbar position", "2D or 3D portrait",
-    "Castbar border or box", "Circle / Diamond / Hex", "Bar / Round / Crystal", "Specific spec", "Custom spell",
+    "Circle / Diamond / Hex", "Bar / Round / Crystal", "Specific spec", "Custom spell",
     "Only Target and Focus frames support it.", "Colors follow this frame's effective health color scheme.",
     "Castbar text follows All frames until this text gets its own color.",
     "Turns off Own text style on every unit and group scope, so they all use All frames again.", "Priority Frames alignment shift", "Standard",

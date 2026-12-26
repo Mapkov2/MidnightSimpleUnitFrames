@@ -106,4 +106,12 @@ for _,unit in ipairs({'target','focus','boss','arena'}) do
     end
 end
 print('PASS kick-fill preview keeps the cast colors of target, focus, boss and arena')
+-- The border style draws on the castbar outline: it builds no box frame.
+g.kickReadyStyle='border';C.Config.Invalidate()
+local bare=sceneRoot:Castbar('target',{sample={name='Test',duration=2,progress=.5,kickReady=true}})
+assert(not bare:Frame().kickReadyBox,'the border style created the unused interrupt-ready box')
+g.kickReadyStyle='box';C.Config.Invalidate();bare:Refresh()
+assert(bare:Frame().kickReadyBox and bare:Frame().kickReadyBox:IsShown(),'the box style lost its box')
+g.kickReadyStyle='border';C.Config.Invalidate();bare:Refresh()
+assert(not bare:Frame().kickReadyBox:IsShown(),'the box stayed after switching to the border style')
 sceneRoot:Deactivate()

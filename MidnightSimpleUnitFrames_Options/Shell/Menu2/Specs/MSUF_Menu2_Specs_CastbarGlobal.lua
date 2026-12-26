@@ -31,7 +31,8 @@ local function RefreshGCDLayout() GP.Provider("MSUF_GCDBar_RefreshLayout")() end
 -- The gates the page syncs after its sections build.
 local function NameShorteningOn() return (tonumber(GP.ReadG("castbarSpellNameShortening", 0)) or 0) == 1 end
 local function NameplatesRunning() return MSUF.KickReady.HasConsumers() end
-local function KickFill() return GP.ReadG("kickReadyStyle", "border") == "fill" end
+-- Only the box has a size and a place; the border and the fill draw on the castbar itself.
+local function KickBox() return GP.ReadG("kickReadyStyle", "border") == "box" end
 -- Only a toggle this client builds can turn the indicator on.
 local function KickOn()
     for unit, key in pairs(KICK_TOGGLES) do
@@ -53,6 +54,7 @@ local function BuildGates()
     local function Gate(label, isOn) return { enabled = isOn, reason = W.TurnOnReason(label, isOn) } end
     local master = Gate("Show GCD bar for instant casts", Flag("showGCDBar", false))
     local detached = Gate("Place GCD bar separately", Flag("gcdBarDetached", false))
+    local needsBox = W.SetValueReason("Indicator style", "Color box next to cast", function() return not KickOn() or KickBox() end)
     return {
         spark = Gate("Spark (leading edge highlight)", Flag("castbarShowSpark", false)),
         artwork = Gate("Castbar artwork", Flag("castbarArtworkEnabled", false)),
@@ -64,13 +66,10 @@ local function BuildGates()
         gcdDetached = { enabled = function() return master.enabled() and detached.enabled() end,
             reason = W.ReasonChain(master.reason, detached.reason) },
         kick = { enabled = KickOn },
-        kickNoFill = { enabled = function() return KickOn() and not KickFill() end,
-            reason = W.SetValueReason("Indicator style", "Castbar border or box", function() return not KickOn() or not KickFill() end) },
-        kickSize = { enabled = function() return KickOn() and not KickFill() and not GP.ReadGBool("kickReadyAutoSize", true) end,
-            reason = W.ReasonChain(
-                W.SetValueReason("Indicator style", "Castbar border or box", function() return not KickOn() or not KickFill() end),
-                W.TurnOffReason("Auto-size to castbar height",
-                    function() return not KickOn() or KickFill() or not GP.ReadGBool("kickReadyAutoSize", true) end)) },
+        kickBox = { enabled = function() return KickOn() and KickBox() end, reason = needsBox },
+        kickSize = { enabled = function() return KickOn() and KickBox() and not GP.ReadGBool("kickReadyAutoSize", true) end,
+            reason = W.ReasonChain(needsBox, W.TurnOffReason("Auto-size to castbar height",
+                function() return not KickOn() or not KickBox() or not GP.ReadGBool("kickReadyAutoSize", true) end)) },
         nameplates = { enabled = NameplatesRunning, reason = NameplatesReason },
     }
 end
@@ -320,7 +319,7 @@ local function RegisterFocusKick()
 end
 
 local function RegisterInterruptReady()
-    local kick, noFill = GATES.kick, GATES.kickNoFill
+    local kick, box = GATES.kick, GATES.kickBox
     -- A kick toggle gates the indicator rows beside it, so a write re-reads them (dependents).
     local toggles = {}
     for _, info in ipairs({ { "target", "Show on Target castbar" }, { "focus", "Show on Focus castbar" },
@@ -338,7 +337,7 @@ local function RegisterInterruptReady()
         { "kickReadySize", "slider", 16, "Indicator size", "MSUF2_KICK_READY_SIZE", range = { 8, 32, 1 }, after = GP.RequestCastPreviewRefresh,
             gate = GATES.kickSize },
         { "kickReadyAutoSize", "flowToggle", true, "Auto-size to castbar height", "MSUF2_KICK_READY_AUTO", after = GP.ApplyKickReady,
-            dependents = true, gate = noFill },
+            dependents = true, gate = box },
     })
     AddRows("interrupt_ready.placement", {
         { "kickReadyTimeMarker", "flowToggle", false, "Show interrupt availability markers", "MSUF2_KICK_TIME_MARKER",
@@ -346,9 +345,9 @@ local function RegisterInterruptReady()
         { "kickReadyTimeSegment", "flowToggle", false, "Shade cast time after interrupts recover", "MSUF2_KICK_TIME_SEGMENT",
             after = GP.ApplyKickReady, gate = kick },
         { "kickReadyAnchor", "dropdown", "RIGHT", "Anchor", "MSUF2_KICK_READY_ANCHOR",
-            values = M.ValueTextList("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM", "Bottom"), gate = noFill },
-        { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = noFill },
-        { "kickReadyOffsetY", "slider", 0, "Y", "MSUF2_KICK_READY_Y", range = { -50, 50, 1 }, gate = noFill },
+            values = M.ValueTextList("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM", "Bottom"), gate = box },
+        { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = box },
+        { "kickReadyOffsetY", "slider", 0, "Y", "MSUF2_KICK_READY_Y", range = { -50, 50, 1 }, gate = box },
     })
 end
 

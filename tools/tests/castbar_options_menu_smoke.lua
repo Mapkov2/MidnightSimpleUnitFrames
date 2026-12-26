@@ -606,6 +606,35 @@ local function CheckEditorDetails()
     end
     CheckGate("castbarShowSpark", "castbarSparkOverflow")
     CheckGate("castbarArtworkEnabled", "castbarArtworkNamePanel")
+    -- Size, anchor and offsets only move the interrupt-ready box: the other two styles grey them out, name the box style and
+    -- keep the saved values.
+    do
+        local keys = { "kickReadyShowTarget", "kickReadyStyle", "kickReadyAutoSize", "kickReadySize", "kickReadyAnchor",
+            "kickReadyOffsetX", "kickReadyOffsetY" }
+        local kept = {}
+        for i, key in ipairs(keys) do kept[i] = g[key] end
+        g.kickReadyShowTarget, g.kickReadyAutoSize, g.kickReadySize = true, false, 28
+        g.kickReadyAnchor, g.kickReadyOffsetX, g.kickReadyOffsetY = "TOP", 42, -33
+        local part = ui.partByKey["Interrupt and latency"]
+        for _, style in ipairs({ "border", "box", "fill" }) do
+            g.kickReadyStyle = style
+            for i = 3, #keys do
+                local access = M.EditorSpecs.RowAccess(assert(M.UnitEditorRows.PartField(part, keys[i]), keys[i]), "all frames")
+                assert(access.enabled() == (style == "box"), keys[i] .. " has the wrong gate in style " .. style)
+                local text, switch, kind = access.decl.reason()
+                assert(style == "box" and switch == nil or switch == "Indicator style" and kind == "value",
+                    keys[i] .. " does not name the style it needs in style " .. style)
+                assert(style == "box" or text:find(M.Tr("Color box next to cast"), 1, true),
+                    keys[i] .. " names a style that ignores it: " .. tostring(text))
+            end
+            assert(g.kickReadyAutoSize == false and g.kickReadySize == 28 and g.kickReadyAnchor == "TOP" and g.kickReadyOffsetX == 42
+                and g.kickReadyOffsetY == -33, "a style that ignores the box changed its saved values")
+        end
+        g.kickReadyStyle, g.kickReadyAutoSize = "box", true
+        local size = M.EditorSpecs.RowAccess(M.UnitEditorRows.PartField(part, "kickReadySize"), "all frames")
+        assert(not size.enabled() and select(2, size.decl.reason()) == "Auto-size to castbar height", "Auto-size no longer greys the box size")
+        for i, key in ipairs(keys) do g[key] = kept[i] end
+    end
     -- Exercise the real quick picker and count the owners it passes to the color dialog.
     local owners, picker = nil, M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(_, items) owners = items end

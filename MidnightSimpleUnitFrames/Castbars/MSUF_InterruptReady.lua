@@ -1756,12 +1756,13 @@ end
 
 function KickReady.KickReady_ApplyLayout(frame)
     local general = GeneralDB()
-    if IndicatorStyle(general) == "fill" then
+    local style = IndicatorStyle(general)
+    if style == "fill" then
         HideIndicatorVisual(frame)
         return
     end
 
-    if frame and ShouldShow(general, frame.unit) then
+    if style == "box" and frame and ShouldShow(general, frame.unit) then
         ApplyBoxLayout(frame, general)
     end
 end

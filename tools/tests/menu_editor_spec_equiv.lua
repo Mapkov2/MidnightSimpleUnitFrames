@@ -709,7 +709,7 @@ local STATES = {
         db.general.kickReadyShowTarget, db.general.kickReadyStyle = true, "fill"
     end },
     { name = "castbar kick ready own size", match = "interrupt%.ready%.", set = function(_, db)
-        db.general.kickReadyShowTarget, db.general.kickReadyAutoSize = true, false
+        db.general.kickReadyShowTarget, db.general.kickReadyStyle, db.general.kickReadyAutoSize = true, "box", false
     end },
     { name = "castbar timers own place", match = "castbar%.global%.timers%.", set = function(_, db)
         local timers = {}
