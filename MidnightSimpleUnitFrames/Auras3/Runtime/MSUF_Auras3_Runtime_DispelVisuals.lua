@@ -190,6 +190,13 @@ function DS.Options(style, inputs)
     return DS.options
 end
 
+-- A fight allows no shaped region, and a sealed one takes no shape later: the frame rebuilds its containers afterwards.
+local function QueueShapeAfterCombat(parentFrame)
+    if parentFrame._msufA3PendingTintMask or not MSUF.RoundedSurfaceKit.IsCombatLocked() then return end
+    parentFrame._msufA3PendingTintMask = true
+    A3._QueueDeferredAuraRuntime(IsGroupFrame(parentFrame) and parentFrame._msufGFKind or parentFrame.MSUFUnitKey, "AURAS3_TINT_MASK")
+end
+
 -- Live native regions must be prepared before AddDispelTypeTexture seals their
 -- layout. This one-shot bridge never retains the region: later rounded-setting
 -- changes recreate the native sensor instead of touching a forbidden object.
@@ -198,7 +205,10 @@ local function PrepareRoundedDispelOverlayRegion(parentFrame, region, owner)
     -- RoundedFrames publishes and clears its callbacks as the feature toggles.
     local callback = MSUF.Public.RoundedUF_PrepareDispelOverlay
     if type(callback) ~= "function" then return false end
-    return callback(parentFrame, region, owner) == true
+    if callback(parentFrame, region, owner) == true then return true end
+    local kit = MSUF.RoundedSurfaceKit
+    if kit.RoundedFrameEnabled(parentFrame) or kit.HealthGapPath(parentFrame) then QueueShapeAfterCombat(parentFrame) end
+    return false
 end
 
 -- Native border regions are initialized once, then sealed by Blizzard. Keep
@@ -209,6 +219,7 @@ local function PrepareDispelSensorBorder(button, sensor, parentFrame, owner)
     local prepare = MSUF.Public.RoundedUF_PrepareDispelBorder
     local regions = type(prepare) == "function" and prepare(parentFrame, button, thickness) or nil
     if not regions then
+        if prepare and MSUF.RoundedSurfaceKit.RoundedFrameEnabled(parentFrame) then QueueShapeAfterCombat(parentFrame) end
         regions = {}
         for i = 1, 4 do
             local edge = PixelLayoutRegion(button:CreateTexture(nil, "OVERLAY"))

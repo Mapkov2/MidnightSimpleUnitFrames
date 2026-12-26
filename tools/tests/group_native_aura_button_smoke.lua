@@ -1,5 +1,6 @@
 -- The native aura buttons of a party frame: the dispel icon and the dispel corner lie on the Layer the player chose,
--- and only the buffs of the player's own unit frame take a right-click.
+-- only the buffs of the player's own unit frame take a right-click, and a dispel display that a fight built takes the
+-- shape of its frame when the fight is over.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 
@@ -21,11 +22,12 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
         "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection",
         "SetFlowLayoutMaximumLineSize", "SetIcon", "ClearIcon", "SetDurationCooldown", "ClearDurationCooldown", "SetDurationBar",
         "ClearDurationBar", "SetDurationText", "ClearDurationText", "SetApplicationCount", "ClearApplicationCount",
-        "AddDispelTypeTexture", "ClearDispelTypeTextures", "SetDispelTypeText", "ClearDispelTypeText" }) do
+        "ClearDispelTypeTextures", "SetDispelTypeText", "ClearDispelTypeText" }) do
         M[name] = Noop
     end
     function M:SetMouseClickEnabled(enabled) self.clicks = enabled end
     function M:SetCancelAuraButtons(buttons) self.cancel = buttons end
+    function M:AddDispelTypeTexture(region) region:GetParent().sealed = region end
     -- The native container builds its buttons at once and keeps them for as long as it lives.
     function M:AddAuraSlot(_, _, options) options.initializeFrame(env.CreateFrame("Button", nil, self)) end
     function M:AddAuraGroup(_, _, options)
@@ -122,4 +124,57 @@ for _, button in ipairs(Buffs(player)) do
     if button.clicks and button.cancel == "RightButtonUp" then cancelable = cancelable + 1 end
 end
 assert(cancelable > 0, "the player's unit frame lost the right-click that cancels a buff")
+
+-- The client seals the regions of a native button, so one built in a fight can only be replaced.
+local bars = h.env.MSUF_DB.bars
+bars.roundedFramesEnabled, bars.roundedGroupFrames = true, true
+h.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+-- Aura icons and symbols have rebuilt their container after a fight already, so only the displays on the bar are on here.
+conf.dispelSymbolEnabled, conf.ciEnabled, conf.auras.enabled = false, false, false
+conf.dispelOverlayEnabled, conf.debuffStripeEnabled, conf.dispelEnabled, conf.hlDispelEnabled = true, true, true, true
+Apply()
+local function Shaped(unit)
+    local shaped, square = 0, 0
+    for _, host in ipairs(Buttons(Member(unit), function(button)
+        return button._msufA3DispelSensor == "overlay" or button._msufA3DispelSensor == "border"
+    end)) do
+        local region = host._msufA3DispelSensorRegion or host.sealed
+        local fits = host._msufA3DispelSensor == "overlay" and #region.masks > 0
+            or host._msufA3DispelSensor == "border" and region.texture ~= "Interface\\Buttons\\WHITE8X8"
+        if fits then shaped = shaped + 1 else square = square + 1 end
+    end
+    return shaped, square
+end
+local shaped, square = Shaped("party1")
+assert(shaped == 3 and square == 0, ("party1 has %d shaped and %d square dispel displays"):format(shaped, square))
+local function Settle()
+    h:RunTimers()
+    h:RunDeferred()
+end
+local function Roster(...)
+    h:SetRoster({ "player", ... })
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+end
+local function ShapedAfterFight(unit)
+    shaped, square = Shaped(unit)
+    assert(shaped + square == 3, unit .. " has no dispel displays during the fight")
+    h:LeaveCombat()
+    Settle()
+    shaped, square = Shaped(unit)
+    assert(shaped == 3 and square == 0, ("after the fight %s keeps %d square dispel displays"):format(unit, square))
+    assert(not Member(unit)._msufA3PendingTintMask, unit .. " still waits for its shape")
+end
+h:EnterCombat()
+Roster("party1", "party2")
+ShapedAfterFight("party2")
+-- A member who left before the end of that fight brings the unshaped displays into the next one.
+h:EnterCombat()
+Roster("party1", "party2", "party3")
+Roster("party1", "party2")
+h:LeaveCombat()
+Settle()
+h:EnterCombat()
+Roster("party1", "party2", "party3")
+ShapedAfterFight("party3")
 print("group_native_aura_button_smoke " .. flavor .. ": PASS")

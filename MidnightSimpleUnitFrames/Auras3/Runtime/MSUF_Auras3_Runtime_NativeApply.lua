@@ -721,7 +721,12 @@ local function ApplyConfig(frame, cfg, reason)
     -- A late native button can first request a mask during lockdown.
     -- Leave its tint hidden until the queued, out-of-combat initialization.
     local forceRecreate = frame._msufA3PendingTintMask == true and not MSUF.RoundedSurfaceKit.IsCombatLocked()
-    if forceRecreate then frame._msufA3PendingTintMask = nil end
+    if forceRecreate then
+        frame._msufA3PendingTintMask = nil
+    elseif frame._msufA3PendingTintMask then
+        -- The frame was out of use when its last fight ended, and that queue is spent.
+        A3._QueueDeferredAuraRuntime(group and frame._msufGFKind or cfg.unit, "AURAS3_TINT_MASK")
+    end
     local ok = true
     local lanesOk = true
     lanesOk = NativeApply.ApplyNormalLaneContainers(root, lanes, frame, forceRecreate, groupSlots)
