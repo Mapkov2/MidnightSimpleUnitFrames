@@ -12,6 +12,7 @@ MSUF.MSUF2 = M
 local Schema = M.ControlSchema
 local GP = M.GroupPage or {}
 local Tr = M.TranslateText or M.Tr
+local ceil = math.ceil
 local floor = math.floor
 local max = math.max
 local min = math.min
@@ -237,9 +238,24 @@ end)
 function Parts.OutlineWarning(scope)
     if not (Bool(scope, "targetIndicator", true) and Bool(scope, "enabled", false)) then return end
     local border = GF().GetCompiledSpec(scope).border
-    if border.enabled and border.a > 0 and not border.textureInside
-        and border.layer > MSUF.UF.Layers.ClampLayer(Val(scope, "targetIndicatorLayer"), 0)
-        and border.thickness >= max(1, min(8, floor(Num(scope, "targetIndicatorSize", 2) + 0.5))) then
+    -- The highlight is read live: the note repaints before the queued apply compiles a new size or style.
+    local size = max(1, min(8, floor(Num(scope, "targetIndicatorSize", 2) + 0.5)))
+    local reach = border.textureInside and 0 or border.thickness
+    if Val(scope, "targetIndicatorStyle") == "GRADIENT" then
+        -- Twice as wide; drawn inside a square frame and outside any other shape. Border art straddles the frame edge,
+        -- or lies inside it as a whole when kept on the frame; every other outline lies outside.
+        size = size * 2
+        local styles = MSUF.BorderStyles
+        local square = MSUF.RoundedSurfaceKit.ResolveFrameStyle({ _msufIsGroupFrame = true, _msufGFKind = scope }) == "SQUARE"
+        if border.textureMode == styles.FRAME_BORDER then
+            local edge = styles.EdgeSize(border.textureKey, border.thickness)
+            reach = not border.textureInside and ceil(edge / 2) or square and edge or 0
+        elseif square then
+            reach = 0
+        end
+    end
+    if border.enabled and border.a > 0 and border.thickness > 0 and reach >= size
+        and border.layer > MSUF.UF.Layers.ClampLayer(Val(scope, "targetIndicatorLayer"), 0) then
         return M.Format("The frame outline can cover the target highlight. Set the target highlight layer to %d or higher.", border.layer),
             border.layer
     end

@@ -116,23 +116,28 @@ function Highlight.Refresh()
   return true
 end
 
-local function ConfigureGradientTexture(tex, direction)
+local function ConfigureGradientTexture(tex, direction, r, g, b, alpha)
   if not tex then return end
   local orientation = (direction == "up" or direction == "down") and "VERTICAL" or "HORIZONTAL"
-  local minA, maxA = 0, 0.78
+  local minA, maxA = 0, alpha
   if direction == "left" or direction == "down" then minA, maxA = maxA, minA end
   tex:SetTexture(WHITE8)
   if tex.SetBlendMode then tex:SetBlendMode("BLEND") end
   if tex.SetGradient and CreateColor then
-    tex:SetGradient(orientation, CreateColor(cfgR, cfgG, cfgB, minA), CreateColor(cfgR, cfgG, cfgB, maxA))
+    tex:SetGradient(orientation, CreateColor(r, g, b, minA), CreateColor(r, g, b, maxA))
   elseif tex.SetGradientAlpha then
-    tex:SetGradientAlpha(orientation, cfgR, cfgG, cfgB, minA, cfgR, cfgG, cfgB, maxA)
+    tex:SetGradientAlpha(orientation, r, g, b, minA, r, g, b, maxA)
   elseif tex.SetColorTexture then
-    tex:SetColorTexture(cfgR, cfgG, cfgB, 0.62)
+    tex:SetColorTexture(r, g, b, 0.62)
   end
 end
 
-local function EnsureGradient(hb)
+--- Paints the soft gradient inside the edges of a host frame. The group target highlight draws its own host with it.
+function Highlight.PaintGradient(hb, size, r, g, b, alpha)
+  if hb._msufGradientSize == size and hb._msufGradientR == r and hb._msufGradientG == g
+    and hb._msufGradientB == b and hb._msufGradientAlpha == alpha then
+    return
+  end
   local gradient = hb._msufGradient
   if not gradient then
     gradient = {}
@@ -149,22 +154,25 @@ local function EnsureGradient(hb)
     gradient.down:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", 0, 0)
     hb._msufGradient = gradient
   end
-  gradient.left:SetWidth(cfgSize)
-  gradient.right:SetWidth(cfgSize)
-  gradient.up:SetHeight(cfgSize)
-  gradient.down:SetHeight(cfgSize)
+  gradient.left:SetWidth(size)
+  gradient.right:SetWidth(size)
+  gradient.up:SetHeight(size)
+  gradient.down:SetHeight(size)
   for direction, tex in pairs(gradient) do
-    ConfigureGradientTexture(tex, direction)
+    ConfigureGradientTexture(tex, direction, r, g, b, alpha)
     tex:Show()
   end
+  hb._msufGradientSize, hb._msufGradientR, hb._msufGradientG = size, r, g
+  hb._msufGradientB, hb._msufGradientAlpha = b, alpha
 end
 
-local function HideGradient(hb)
+function Highlight.HideGradient(hb)
   local gradient = hb and hb._msufGradient
   if type(gradient) ~= "table" then return end
   for _, tex in pairs(gradient) do
     if tex and tex.Hide then tex:Hide() end
   end
+  hb._msufGradientSize = nil
 end
 
 local function EnsureBorderEdges(hb)
@@ -212,9 +220,9 @@ end
 local function ApplyHighlightVisual(hb)
   if cfgStyle == "GRADIENT" and hb.CreateTexture then
     HideBorderEdges(hb)
-    EnsureGradient(hb)
+    Highlight.PaintGradient(hb, cfgSize, cfgR, cfgG, cfgB, 0.78)
   elseif hb.CreateTexture then
-    HideGradient(hb)
+    Highlight.HideGradient(hb)
     EnsureBorderEdges(hb)
   end
 end

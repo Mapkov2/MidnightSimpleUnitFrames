@@ -266,6 +266,29 @@ local function PrepareUnitEdges(frame, enabled, edgesKey, shownKey, layer, size,
   frame[shownKey] = false
 end
 
+local function ResetHostAlpha(host)
+  if host._msufTargetSecretAlpha then
+    host:SetAlpha(1)
+    host._msufTargetSecretAlpha = nil
+  end
+end
+
+--- The soft gradient stays painted and its host shows it: an alpha write on its textures would undo their fade.
+local function ShowTargetGradient(frame, show, secretShow)
+  local host = frame._msufGFTargetHighlightHost
+  if not host then return end
+  if secretShow then
+    SetShown(host, true)
+    host:SetAlphaFromBoolean(show, 1, 0)
+    host._msufTargetSecretAlpha = true
+    frame._msufGFTargetVisualShown = nil
+    return
+  end
+  ResetHostAlpha(host)
+  SetShown(host, show)
+  frame._msufGFTargetVisualShown = show
+end
+
 local function UpdateUnitEdges(frame, cfg, enabled, unit, edgesKey, shownKey, showOverride, indicatorKind)
   if not (frame and cfg) then
     if frame then frame[shownKey] = false end
@@ -301,6 +324,9 @@ local function UpdateUnitEdges(frame, cfg, enabled, unit, edgesKey, shownKey, sh
     local connected, connectedKnown = ReadConnectedCached(frame, frame.MSUFUnitKey)
     if connectedKnown == true and connected == false then show, secretShow = false, false end
   end
+  if indicatorKind == "target" and cfg.targetIndicatorGradient == true then
+    return ShowTargetGradient(frame, show, secretShow)
+  end
   local rounded = Public.RoundedUF_OnGroupIndicatorChanged
   if rounded and rounded(frame, indicatorKind, show) then
     if secretShow then
@@ -334,6 +360,18 @@ local function UpdateUnitEdges(frame, cfg, enabled, unit, edgesKey, shownKey, sh
   SetEdgesShown(frame[edgesKey], show)
 end
 
+local function PrepareTargetGradient(frame, cfg, host)
+  local size, r, g, b = cfg.targetIndicatorSize, cfg.targetR, cfg.targetG, cfg.targetB
+  HideEdges(frame.MSUFGFTargetEdges)
+  local rounded = Public.RoundedUF_OnGroupIndicatorPrepared
+  if rounded and rounded(frame, "target", true, true, size, r, g, b, 1) then
+    MSUF.Highlight.HideGradient(host)
+  else
+    MSUF.Highlight.PaintGradient(host, size, r, g, b, 1)
+  end
+  ShowTargetGradient(frame, false)
+end
+
 local function PrepareTarget(frame, cfg)
   local enabled = cfg and cfg.targetIndicator == true
   local host = frame and frame._msufGFTargetHighlightHost
@@ -354,7 +392,12 @@ local function PrepareTarget(frame, cfg)
       host._msufTargetStrata = strata
     end
   end
-  if host then SetShown(host, enabled == true) end
+  if enabled and cfg.targetIndicatorGradient == true then return PrepareTargetGradient(frame, cfg, host) end
+  if host then
+    ResetHostAlpha(host)
+    MSUF.Highlight.HideGradient(host)
+    SetShown(host, enabled == true)
+  end
   PrepareUnitEdges(frame, enabled,
     "MSUFGFTargetEdges", "_msufGFTargetVisualShown", 7, cfg and cfg.targetIndicatorSize or 2,
     cfg and cfg.targetR or 1, cfg and cfg.targetG or 1, cfg and cfg.targetB or 1, "target")

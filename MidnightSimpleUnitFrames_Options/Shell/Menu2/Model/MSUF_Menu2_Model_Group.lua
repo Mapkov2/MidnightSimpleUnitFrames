@@ -909,6 +909,7 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
         end
     end
     if scopes.highlight then
+        dstConf.targetIndicatorStyle = srcConf.targetIndicatorStyle
         dstConf.targetIndicatorSize = srcConf.targetIndicatorSize
         dstConf.targetIndicatorLayer = srcConf.targetIndicatorLayer
         if scopes.health then dstConf.hlOverride = srcConf.hlOverride end

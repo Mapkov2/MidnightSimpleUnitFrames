@@ -1743,6 +1743,8 @@ menu2.gf_indicators.group.field.targetindicatorlayer	z order, stacking, depth, f
 	priority, stacking order
 menu2.gf_indicators.group.field.targetindicatorsize	width, thick, thin, outline size, frame width, edge size, pixels, line width, thicker, thinner
 	outline width, edge width, heavier, lighter, stroke size
+menu2.gf_indicators.group.field.targetindicatorstyle	glow, soft, fade, shine, look, mouseover look, fuzzy edge, plain line, more visible, type, appearance
+	solid, blurred
 menu2.gf_indicators.group.field.threattextbackground	backdrop, box, plate, behind, back panel, shade, dark box, fill, panel, bg, tint, backing, behind number
 	number box
 menu2.gf_indicators.group.field.threattextcolorcurve	recolor, red, yellow, gradient, tint, heat, warning hues, aggro hues, hue shift, traffic light, palette

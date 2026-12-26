@@ -738,6 +738,7 @@ menu2.gf_indicators.group.field.showgroupnumber	subgroup, group id, group label,
 menu2.gf_indicators.group.field.targetindicator	glow, outline, selected, selection, border, marker, lock on, halo, focus ring, pick, chosen, aim, current mark, spotlight
 menu2.gf_indicators.group.field.targetindicatorlayer	z order, stacking, depth, front, back, on top, below, above, draw order, level, raise, lower, overlap, priority, stacking order
 menu2.gf_indicators.group.field.targetindicatorsize	width, thick, thin, outline size, frame width, edge size, pixels, line width, thicker, thinner, outline width, edge width, heavier, lighter, stroke size
+menu2.gf_indicators.group.field.targetindicatorstyle	glow, soft, fade, shine, look, mouseover look, fuzzy edge, plain line, more visible, type, appearance, solid, blurred
 menu2.gf_indicators.group.field.threattextbackground	backdrop, box, plate, behind, back panel, shade, dark box, fill, panel, bg, tint, backing, behind number, number box
 menu2.gf_indicators.group.field.threattextcolorcurve	recolor, red, yellow, gradient, tint, heat, warning hues, aggro hues, hue shift, traffic light, palette, danger tint, shade shift, red yellow green
 menu2.gf_indicators.group.status.advanced.reset	default, restore, revert, undo, factory, clear, back to default, reset all, defaults, restore defaults, undo changes, original, start over, clear changes

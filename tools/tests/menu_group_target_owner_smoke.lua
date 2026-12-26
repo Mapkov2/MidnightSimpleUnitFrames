@@ -204,20 +204,27 @@ Check(party.targetIndicatorLayer == 3 and not HasOutlineWarning(M.cache.gf_edito
 Check(M.Undo(), "Set layer left nothing to undo")
 Settle()
 Check(not party.targetIndicatorLayer and HasOutlineWarning(M.cache.gf_editor.editorUI, 3), "Set layer is not one undo step")
-local function TargetSlider(scope, key)
+local function TargetWidget(scope, key, kind)
     local _, ui, part = Select(scope)
     for _, row in ipairs(part.settings) do
-        if row.kind == "slider" and row.savedKey == "gf_" .. scope .. "." .. key then
-            Check(ui:Reveal(scope, part.key, row), "target slider did not reveal " .. key)
+        if row.kind == kind and row.savedKey == "gf_" .. scope .. "." .. key then
+            Check(ui:Reveal(scope, part.key, row), "target " .. kind .. " did not reveal " .. key)
             return ui.unitEditorWidgets[row.key]
         end
     end
-    error("missing target slider " .. key)
+    error("missing target " .. kind .. " " .. key)
 end
+local function TargetSlider(scope, key) return TargetWidget(scope, key, "slider") end
 local FireScript = World.FireScript
 local sizeSlider = TargetSlider("party", "targetIndicatorSize")
 Check(sizeSlider:GetValue() == 2, "old profiles need the default size")
 Check(HasOutlineWarning(ui, 3), "the default thickness is not above the outline")
+-- The note answers the written value at once, before the queued runtime apply compiles it.
+local function Note() return HasOutlineWarning(M.cache.gf_editor.editorUI, 3) end
+FireScript(sizeSlider, "OnValueChanged", 5)
+Check(not Note(), "a thicker highlight kept the warning")
+FireScript(sizeSlider, "OnValueChanged", 2)
+Check(Note(), "a thinner highlight did not bring the warning back")
 FireScript(sizeSlider, "OnValueChanged", 5)
 local layerSlider = TargetSlider("party", "targetIndicatorLayer")
 Check(layerSlider:GetValue() == 0, "old profiles need the default layer")
@@ -229,9 +236,47 @@ Check(party.targetIndicatorSize == 5 and party.targetIndicatorLayer == 3, "targe
 Check(not raid.targetIndicatorSize and not raid.targetIndicatorLayer, "party target sliders changed another scope")
 Check(M.GroupPage.CopyGroupSettings("party", "raid", { highlight = true }), "could not copy the target highlight settings")
 Check(raid.targetIndicatorSize == 5 and raid.targetIndicatorLayer == 3, "copied highlight lost the party values")
+-- The style is the group's own: solid border until chosen, copied with the highlight. The gradient lies inside a square
+-- frame, clear of a plain outline; border art reaches inside, and other shapes draw it outside like the outline.
+party.targetIndicatorLayer = nil
+party.targetIndicatorSize = nil
+Reopen("party")
+local style = TargetWidget("party", "targetIndicatorStyle", "dropdown")
+Check(style:GetValue() == "BORDER" and Note(), "old profiles need the solid border")
+style._msuf2OnValueChanged("GRADIENT")
+Check(not Note(), "choosing the soft gradient kept the solid border's warning")
+style._msuf2OnValueChanged("BORDER")
+Check(Note(), "going back to the solid border lost its warning")
+style._msuf2OnValueChanged("GRADIENT")
+Settle()
+Check(party.targetIndicatorStyle == "GRADIENT" and raid.targetIndicatorStyle == nil, "the style did not write the party setting alone")
+party.targetIndicatorSize = nil
+Check(not HasOutlineWarning(select(2, Reopen("party")), 3), "a soft gradient lies clear of the outline")
+local function GradientWarning(shape, thickness, texture, inside)
+    party.frameBarShape, party.barOutlineThickness, party.barOutlineTexture, party.barOutlineInside = shape, thickness, texture, inside
+    return HasOutlineWarning(select(2, Reopen("party")), 3)
+end
+Check(not GradientWarning("ROUNDED", 2), "a thin outline leaves the outer half of a rounded gradient visible")
+Check(GradientWarning("ROUNDED", 4), "an outline as wide as the rounded gradient covers it")
+Check(GradientWarning(nil, 2, "BORDER:BLIZZARD"), "border art covers a square gradient")
+Check(GradientWarning(nil, 2, "BORDER:BLIZZARD", true), "border art kept on the frame covers a square gradient")
+Check(not GradientWarning(nil, 0, "BORDER:BLIZZARD"), "border art of an outline without thickness is not drawn")
+Check(GradientWarning("ROUNDED", 2, "BORDER:BLIZZARD"), "border art covers a rounded gradient")
+Check(not GradientWarning("ROUNDED", 2, "BORDER:BLIZZARD", true), "border art kept on the frame lies clear of a rounded gradient")
+Check(not GradientWarning(nil, 2), "the warning outlived the border art")
+toggle = select(1, Select("party"))
+toggle:Click()
+Settle()
+Check(not TargetWidget("party", "targetIndicatorStyle", "dropdown"):IsEnabled(), "the style stays usable while the highlight is off")
+Select("party"):Click()
+Settle()
+Check(TargetWidget("party", "targetIndicatorStyle", "dropdown"):IsEnabled(), "the style did not come back with the highlight")
+Check(M.GroupPage.CopyGroupSettings("party", "raid", { highlight = true }) and raid.targetIndicatorStyle == "GRADIENT",
+    "copied highlight lost the style")
+party.targetIndicatorStyle = nil
 party.targetIndicatorSize, party.targetIndicatorLayer = nil, nil
 Check(M.GroupPage.CopyGroupSettings("party", "raid", { highlight = true }), "could not copy defaults from a sparse group profile")
-Check(not raid.targetIndicatorSize and not raid.targetIndicatorLayer, "copying defaults did not clear the destination values")
+Check(not raid.targetIndicatorSize and not raid.targetIndicatorLayer and not raid.targetIndicatorStyle, "copying defaults did not clear the destination values")
 raid.borderEnabled, raid.targetIndicator = true, true
 db.bars.barOutlineLayer = 4
 -- Highlight-only copy preserves Raid's master flag and marks Party's individual outline overrides instead.

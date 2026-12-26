@@ -822,6 +822,8 @@ local function CompileGroupVisuals(kind, conf, sampleCount)
   if hoverSize == nil then
     hoverSize = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlHoverSize") or conf.hlHoverSize
   end
+  local targetGradient = conf.targetIndicatorStyle == "GRADIENT"
+  local targetSize = math.max(1, math.min(8, floor(Num(conf.targetIndicatorSize, 2) + 0.5)))
   local group = {
     kind = kind,
     nameBarEnabled = conf.nameBarEnabled == true,
@@ -838,7 +840,9 @@ local function CompileGroupVisuals(kind, conf, sampleCount)
     healthFadeAlpha = Clamp01(conf.healthFadeAlpha, 0.45),
     hoverHighlightSize = Num(hoverSize, 1),
     targetIndicator = conf.targetIndicator ~= false,
-    targetIndicatorSize = math.max(1, math.min(8, floor(Num(conf.targetIndicatorSize, 2) + 0.5))),
+    targetIndicatorGradient = targetGradient,
+    -- A gradient fades to nothing: at twice the width it is as visible as the solid border.
+    targetIndicatorSize = targetGradient and targetSize * 2 or targetSize,
     targetIndicatorLayer = Layer(conf.targetIndicatorLayer, 0),
     focusIndicator = conf.hlFocusEnabled ~= false,
     focusSize = Num(conf.hlFocusSize, 2),

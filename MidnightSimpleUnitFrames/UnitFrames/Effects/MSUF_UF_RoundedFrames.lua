@@ -158,8 +158,8 @@ local function SE_ApplyGroupFrameShellVisuals(f)
   HideLegacyShell(f and f._msufRoundedGFShell)
 end
 
-local function SetRoundedMouseoverStackColor(owner, baseEdge, poolKey, r, g, b, a)
-  if _mouseoverStyle ~= "GRADIENT" then
+local function SetRoundedStyleStackColor(gradient, owner, baseEdge, poolKey, r, g, b, a)
+  if not gradient then
     return SetRoundedEdgeStackColor(owner, baseEdge, poolKey, r, g, b, a)
   end
   local stack = owner and owner[poolKey]
@@ -244,7 +244,7 @@ local function ApplyUnitRoundedHoverEdge(f, enabled)
   local thickness = _mouseoverSize
   ApplyRoundedEdgeStack(f, container, edge, anchor, thickness, "_msufRUF_HoverEdgeStack", "_msufRUF_MaskedTextures", "OVERLAY", 7)
   local r, g, b, a = ResolveMouseoverEdgeColor()
-  SetRoundedMouseoverStackColor(f, edge, "_msufRUF_HoverEdgeStack", r, g, b, a)
+  SetRoundedStyleStackColor(_mouseoverStyle == "GRADIENT", f, edge, "_msufRUF_HoverEdgeStack", r, g, b, a)
   container:Hide()
   return edge
 end
@@ -560,7 +560,11 @@ local function ApplyGroupRoundedIndicator(f, kind, enabled, shown, thickness, r,
       "_msufRGF_MaskedTextures", "OVERLAY", kind == "target" and 7 or 6) then
     return false
   end
-  SetRoundedEdgeStackColor(f, edge, stackKey, state.r or 1, state.g or 1, state.b or 1, state.a or 1)
+  -- A soft gradient target is shown and hidden by its host (Group_Visuals): its rings stay up and keep their own fade.
+  local gradient = kind == "target" and f.MSUFSpec.group.targetIndicatorGradient == true
+  if gradient then SetRoundedEdgeStackAlpha(f, edge, stackKey, 1) end
+  SetRoundedStyleStackColor(gradient, f, edge, stackKey, state.r or 1, state.g or 1, state.b or 1, state.a or 1)
+  if gradient then return true end
   if secretShown then
     if not SetRoundedEdgeStackAlphaFromBoolean(f, edge, stackKey, shown) then
       HideRoundedEdgeStack(f, edge, stackKey)
@@ -587,7 +591,10 @@ local function PrepareCurrentGroupRoundedIndicators(f)
   if f._msufGFTargetHighlightHost then
     local targetHandled = ApplyGroupRoundedIndicator(f, "target", cfg.targetIndicator == true,
       f._msufGFTargetVisualShown == true, cfg.targetIndicatorSize or 2, cfg.targetR or 1, cfg.targetG or 1, cfg.targetB or 1, 1)
-    if targetHandled then HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges) end
+    if targetHandled then
+      HideGroupIndicatorSquareEdges(f.MSUFGFTargetEdges)
+      MSUF.Highlight.HideGradient(f._msufGFTargetHighlightHost)
+    end
   end
 
   local focusSize = math.max(1, math.floor((tonumber(cfg.focusSize) or 2) + 0.5))
@@ -943,7 +950,7 @@ local function ApplyGroupRoundedHoverEdge(f, enabled)
   if not ApplyRoundedEdgeStack(f, container, edge, parent, _mouseoverSize,
       "_msufRGF_HoverEdgeStack", "_msufRGF_MaskedTextures", "OVERLAY", 7) then return edge end
   local r, g, b, a = ResolveMouseoverEdgeColor()
-  SetRoundedMouseoverStackColor(f, edge, "_msufRGF_HoverEdgeStack", r, g, b, a)
+  SetRoundedStyleStackColor(_mouseoverStyle == "GRADIENT", f, edge, "_msufRGF_HoverEdgeStack", r, g, b, a)
   container:Hide()
   return edge
 end

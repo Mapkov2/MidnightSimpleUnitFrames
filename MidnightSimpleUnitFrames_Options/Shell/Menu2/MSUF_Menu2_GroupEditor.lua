@@ -198,6 +198,12 @@ local function AddGroupEditorRows(scope, prefix, lookup, Part, Add)
         key = prefix .. "petsHealPrediction", page = "gf_layout", section = "group_pets",
         prepareKind = "groupScope", prepareValue = scope, label = "Show incoming pet heals",
         kind = "toggle", basics = true, group = "shown" })
+    local target = lookup["Target Highlight"]
+    if target then
+        Add(target, { control = "menu2.gf_indicators.group.field.targetindicatorstyle", key = prefix .. "targetIndicatorStyle",
+            page = "gf_indicators", section = target.presence.section, prepareKind = "groupScope", prepareValue = scope,
+            label = "Style", kind = "dropdown", group = target.presence.group })
+    end
     local function AddBar(name, row) Add(Part(name), row) end
     M.GroupFrameAppearance.Add(scope, AddBar)
     M.EditorSpecs.AddGroupBarSettings(scope, AddBar)

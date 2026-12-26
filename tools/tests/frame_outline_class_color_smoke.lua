@@ -440,14 +440,15 @@ do
     local frames = { [main] = "raid1", [copy] = "raid1", [GF.FrameForUnit("raid2")] = "raid2" }
     assert(copy ~= main and copy.MSUFUnitKey == "raid1", "no second frame of the tank")
     local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Visuals.lua", { strict = true })
-    for unit, event in pairs({ target = "PLAYER_TARGET_CHANGED", focus = "PLAYER_FOCUS_CHANGED" }) do
+    local function CheckHighlight(unit, event, gradient)
         local edges = unit == "target" and "MSUFGFTargetEdges" or "MSUFGFFocusEdges"
         local function Step(shows, hiddenCompare, clicked)
             watched[unit], secretCompare = shows, hiddenCompare == true
             if clicked then clicked:GetScript("OnMouseDown")(clicked, "LeftButton") end
             h:Event(event)
             for frame, member in pairs(frames) do
-                local edge = frame[edges].top
+                -- The soft gradient stays painted: its host shows and hides it.
+                local edge = gradient and frame._msufGFTargetHighlightHost or frame[edges].top
                 assert((edge:IsShown() and edge:GetAlpha() == 1) == (member == shows),
                     ("%s %s%s: wrong highlight on %s"):format(unit, tostring(shows), hiddenCompare and " (secret)" or "",
                         frame == copy and "the priority frame" or member))
@@ -465,6 +466,17 @@ do
         watched[unit], secretCompare = nil, false
         h:Event(event)
     end
+    CheckHighlight("focus", "PLAYER_FOCUS_CHANGED")
+    CheckHighlight("target", "PLAYER_TARGET_CHANGED")
+    for _, style in ipairs({ "GRADIENT", "BORDER" }) do
+        raid.targetIndicatorStyle = style
+        GF.InvalidateCompiledSpecs("raid")
+        GF.RefreshVisuals("raid", GF.DIRTY_VISUAL)
+        assert(GF.RefreshPriorityFrames("highlight style test") == true)
+        h:RunTimers()
+        CheckHighlight("target", "PLAYER_TARGET_CHANGED", style == "GRADIENT")
+    end
+    raid.targetIndicatorStyle = nil
     local misused = stop()
     assert(#misused == 0, misused[1])
     raid.targetIndicator, raid.focusIndicator, priority.enabled, tank = hadTarget, hadFocus, false, nil
@@ -552,6 +564,59 @@ renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", true)
 assert(partyMember.MSUFBorderOverlay:GetFrameLevel() < highlightHost:GetFrameLevel(),
     "an explicitly higher target layer must win over the lower aggro layer")
 renderThreat(partyMember, "UNIT_THREAT_SITUATION_UPDATE", "party1", false)
+-- The soft gradient replaces the solid edges on the selected member and goes back without a trace.
+do
+    local function SetStyle(style, size, shape)
+        party.targetIndicatorStyle, party.targetIndicatorSize, party.frameBarShape = style, size, shape
+        GF.InvalidateCompiledSpecs("party")
+        GF.RefreshVisuals("party", GF.DIRTY_VISUAL)
+        h.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+        h:RunTimers()
+    end
+    SetStyle("GRADIENT")
+    local glow = assert(highlightHost._msufGradient, "soft gradient was not painted")
+    assert(highlightHost:IsShown() and glow.up:IsShown() and not highlight:IsShown(), "soft gradient did not replace the solid border")
+    assert(glow.up:GetHeight() == 4 and glow.left:GetWidth() == 4, "the default soft gradient must be twice the border thickness")
+    local paints, setGradient = 0, glow.up.SetGradient
+    glow.up.SetGradient = function(...) paints = paints + 1; return setGradient(...) end
+    partyMember.MSUFSpec.group.targetIndicatorGradient = true
+    UF.elements.GroupVisuals.Apply(partyMember)
+    assert(paints == 0 and highlightHost:IsShown(), "an unchanged soft gradient was painted again")
+    glow.up.SetGradient = setGradient
+    -- A secret "not the target" hides the host through its alpha; both a readable target and a new layout undo that.
+    local groupVisuals, cfg, secret = UF.elements.GroupVisuals, partyMember.MSUFSpec.group, Secrets.New("boolean")
+    highlightHost.SetAlphaFromBoolean = function(self, _, _, alphaIfFalse) self:SetAlpha(alphaIfFalse) end
+    cfg.runtimeOnTarget(partyMember, cfg, secret)
+    assert(highlightHost:GetAlpha() == 0, "the secret did not reach the soft gradient")
+    cfg.runtimeOnTarget(partyMember, cfg, true)
+    assert(highlightHost:IsShown() and highlightHost:GetAlpha() == 1, "a readable target kept the secret alpha")
+    cfg.runtimeOnTarget(partyMember, cfg, secret)
+    cfg.targetIndicatorGradient = nil
+    groupVisuals.Apply(partyMember)
+    assert(highlight:IsShown() and highlightHost:GetAlpha() == 1, "the solid border kept the gradient's secret alpha")
+    highlightHost.SetAlphaFromBoolean = nil
+    SetStyle("GRADIENT", 8)
+    assert(glow.up:GetHeight() == 16, "the soft gradient ignored the thickness")
+    SetStyle("GRADIENT", 2, "ROUNDED")
+    local rings = assert(partyMember._msufRGFTargetEdgeStack, "a rounded frame has no soft gradient")
+    assert(rings._msufCount == 4 and rings[4]:IsShown() and highlightHost:IsShown(), "rounded soft gradient has the wrong rings")
+    assert(not glow.up:IsShown() and not highlight:IsShown(), "a rounded frame kept the square highlight")
+    local function Alpha(i) return (select(4, rings[i]:GetVertexColor())) end
+    assert(Alpha(1) == 1 and Alpha(2) == .75 and Alpha(4) == .25, "rounded soft gradient does not fade outward")
+    selectedPartyTarget = "none"
+    h:Event("PLAYER_TARGET_CHANGED")
+    assert(not highlightHost:IsShown(), "clearing the target left the soft gradient visible")
+    selectedPartyTarget = "party1"
+    h:Event("PLAYER_TARGET_CHANGED")
+    assert(highlightHost:IsShown(), "selecting the member again did not show the soft gradient")
+    SetStyle("BORDER", 2, "ROUNDED")
+    assert(rings._msufCount == 2 and rings[1]:IsShown() and Alpha(2) == 1, "the rounded solid border kept the fade")
+    SetStyle("GRADIENT", 2)
+    assert(not rings[1]:IsShown() and glow.up:IsShown() and highlightHost:IsShown(), "a square frame kept the rounded soft gradient")
+    SetStyle("unknown", 5)
+    assert(highlight:IsShown() and highlight:GetHeight() == 5 and not glow.up:IsShown(), "an unknown style is not the solid border")
+    party.targetIndicatorStyle = nil
+end
 selectedPartyTarget = "none"
 h:Event("PLAYER_TARGET_CHANGED")
 selectedPartyTarget = nil

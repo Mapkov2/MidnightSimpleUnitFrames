@@ -327,7 +327,7 @@ rules["Show power bar border"] = {
     ["Power bar/Border"] = "gf_layout.group.field.@powerbarborderenabled powerbarborderthickness",
 }
 rules["Target Highlight"] = {
-    ["Borders and highlights/Target highlight"] = "gf_indicators.group.field.@targetindicator targetindicatorlayer targetindicatorsize",
+    ["Borders and highlights/Target highlight"] = "gf_indicators.group.field.@targetindicator targetindicatorlayer targetindicatorsize targetindicatorstyle",
 }
 rules["Frame Outline"] = {
     ["Borders and highlights/Outline"] = "gf_priority.group.appearance.baroutlineclasscolor gf_priority.group.appearance.baroutlinecolor "

@@ -42,6 +42,7 @@ local GP, Bars, Icons, CustomOwner, P
 -- The value lists only these rows offer (they load before the group models, so the lists are built here, not read from them).
 local VT = M.ValueTextList
 local GROUP_NUMBER_STYLES = VT("PAREN", "(2)", "BRACKET", "[2]", "NONE", "2")
+local TARGET_STYLES = VT("BORDER", "Solid border", "GRADIENT", "Soft gradient")
 local DISPEL_TRIGGERS = VT("BORDER", "Same as dispel border", "BY_ME", "Dispellable by me",
     "BY_RAID", "Dispellable by group", "DISPEL_TYPE", "Any dispel type")
 local DISPEL_SYMBOL_MODES = VT("TOP", "Highest priority only", "ALL", "One per dispel type")
@@ -314,6 +315,7 @@ local function IndicatorRows()
     local number = { "showGroupNumber", false }
     local rows = {
         { "toggle", "targetIndicator", true, { "Target Highlight" }, switch = true, alwaysOn = true },
+        { "dropdown", "targetIndicatorStyle", "BORDER", { "Style", TARGET_STYLES }, on = { "targetIndicator", true } },
         { "slider", "targetIndicatorSize", 2, { "Border thickness", 1, 8, 1 }, scope = true, on = { "targetIndicator", true } },
         { "slider", "targetIndicatorLayer", 0, { "Layer (0-30)", 0, 30, 1 }, scope = true, on = { "targetIndicator", true } },
         { "toggle", "showGroupNumber", false, { "Group Number" }, switch = true, alwaysOn = true },
