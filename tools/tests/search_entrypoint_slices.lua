@@ -294,6 +294,11 @@ do
     Expect("swapped group spells", "uf_target buff 34914", "uf_target buff 17", "gf_auras party:debuff 17",
         "gf_indicators party:Corner indicators:TL 774")
     lane.blacklist, party.ciCustomTL = blacklist, corner
+    party.ciCustomC = { spells = "139" }
+    Expect("the center corner slot", "uf_target buff 34914", "uf_target buff 17", "gf_indicators party:Corner indicators:C 139")
+    party.ciCustomC.spells = "774"
+    Expect("another center spell", "uf_target buff 34914", "uf_target buff 17", "gf_indicators party:Corner indicators:C 774")
+    party.ciCustomC = nil
 
     local list1, list2 = "uf_target buff 34914", "uf_target buff 17"
     local dots = M.PageDescriptor("uf_boss") and "boss" or "target"

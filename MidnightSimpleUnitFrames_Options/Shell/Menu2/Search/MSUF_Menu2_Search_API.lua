@@ -52,7 +52,7 @@ local UNIT_SCOPES = {
     { db = "boss1", page = "uf_boss" },
     { db = "arena1", page = "uf_arena" },
 }
-local CORNER_SLOTS = { "TL", "TR", "BL", "BR" }
+local CORNER_SLOTS = { "TL", "TR", "BL", "BR", "C" }
 local DEBUFF_PRESETS = { SATED = true, DESERTER = true, CHALLENGE_DEBUFFS = true }
 local HEALER_PRESETS = {
     PRESERVATION_EVOKER = true, AUGMENTATION_EVOKER = true, RESTO_DRUID = true,
