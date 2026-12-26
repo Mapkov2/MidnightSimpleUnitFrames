@@ -257,6 +257,34 @@ do
     assert(General().focusKickIconOffsetX == 41, "Undo did not restore the focus-kick preview nudge")
     Step("Redo")
     assert(General().focusKickIconOffsetX == 42, "Redo did not restore the focus-kick preview nudge")
+    -- The icon and its preview take a shape or width from Undo and Redo as they do from the page that changed it.
+    local icon = castbars.Frames.Get("focusKick")
+    local function Shaped(frame)
+        return frame.icon.masks ~= nil and #frame.icon.masks > 0
+    end
+    for key, case in pairs({
+        focusKickIconShape = { "RECTANGLE", "CIRCLE", Shaped, [false] = false, [true] = true },
+        focusKickIconWidth = { 40, 77, function(frame) return frame:GetWidth() end, [false] = 40, [true] = 77 },
+    }) do
+        local function Paints(what, changed)
+            assert(General()[key] == case[changed and 2 or 1], what .. " did not restore " .. key)
+            for name, frame in pairs({ icon = icon, preview = preview }) do
+                local seen = case[3](frame)
+                assert(seen == case[changed], what .. " left " .. key .. " of the " .. name .. " at " .. tostring(seen))
+            end
+        end
+        Set(key, case[1])
+        castbars.FocusKick.UpdateFocusKickIconOptions()
+        Fresh()
+        Set(key, case[2])
+        castbars.FocusKick.UpdateFocusKickIconOptions()
+        mw:RunTimers()
+        Paints("The page", true)
+        for _, name in ipairs({ "Undo", "Redo" }) do
+            Once(name)
+            Paints(name, name == "Redo")
+        end
+    end
     setPreviewEnabled(false)
     Fresh()
     Reset("uf_focus")

@@ -1275,12 +1275,8 @@ local function FlushApplyServiceNow()
     end
     return false
 end
--- The focus castbar step refreshes its look only: the icon's cast listener, the hidden castbar and the readiness follow here.
-local function RefreshFocusInterrupt()
-    local castbars = MSUF.Castbars
-    castbars.FocusDriver.FocusKickDriver_ForceUpdate()
-    castbars.KickReady.KickReady_RefreshAll(true)
-end
+local FOCUS_INTERRUPT_SETTINGS = { "enableFocusKickIcon", "focusKickShowCastbar", "focusKickIconShape", "focusKickIconWidth",
+    "focusKickIconHeight", "focusKickIconOffsetX", "focusKickIconOffsetY", "focusKickTextSize" }
 -- Settings of general, or of the root an entry names.
 local SETTER_ONLY_SETTINGS = {
     msufUiScale = { "MSUF_ApplyMsufScale", "scale" },
@@ -1439,7 +1435,7 @@ local function CaptureSetterOnlySettings()
     local g = db and db.general
     if type(g) ~= "table" then return values end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
-    values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
+    for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do values[key] = g[key] end
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
     values.groupProviders = UI("CaptureGroupProviders")
@@ -1460,10 +1456,13 @@ local function ResyncSetterOnlySettings(before, source)
     -- The timer bars only listen for config changes while one is on: the first one back on starts them here.
     if before.timerBars == false and MSUF.TimerBars.GetEnabled() then MSUF.TimerBars.Apply() end
     local castbarsQueued = before.castbarBackends and ResyncRuntimeSettings(db, before)
-    -- Backend changes and castbar history already refresh both settings through the castbar bridge.
-    local focusChanged = before.enableFocusKickIcon ~= g.enableFocusKickIcon or before.focusKickShowCastbar ~= g.focusKickShowCastbar
+    -- Backend changes and castbar history already refresh these settings through the castbar bridge.
+    local focusChanged = false
+    for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do focusChanged = focusChanged or before[key] ~= g[key] end
     if focusChanged and not castbarsQueued and not (ApplyService.RequestCastbars and HistoryFeatureFromSource(source) == "castbar") then
-        RefreshFocusInterrupt()
+        -- The focus castbar step refreshes its look only: the icon with its cast listener, the hidden castbar and the readiness follow here.
+        MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions()
+        MSUF.Castbars.KickReady.KickReady_RefreshAll(true)
     end
     local all, buffs, debuffs = BlizzardAuraSettings(db)
     if all ~= before.hideBlizzardAuraFrames or buffs ~= before.hideBlizzardBuffFrame or debuffs ~= before.hideBlizzardDebuffFrame then
