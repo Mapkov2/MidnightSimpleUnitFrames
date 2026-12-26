@@ -1012,6 +1012,10 @@ local function WritePowerValueSlots(frame, event, unit, rt, power, powerMax, nee
       end
     end
     powerPercentKnown = powerPercentSecret or powerPercent ~= nil
+    -- A fallback paint replaces the same slot as the direct percent writer.
+    if rt.powerHotFromPercent and rt._msufGFHotPower ~= nil then
+      rt._msufGFHotPower = not powerPercentSecret and PercentCacheKeyFromValue(powerPercent, 0) or nil
+    end
   end
   for i = 1, count do
     local slot = slots[i]
@@ -1123,6 +1127,7 @@ local function UpdatePowerRuntime(frame, event, unit, power, powerMax, powerType
     if needsMax and powerMax == nil then powerMax = 1 end
     local pctOverride, pctOverrideSet
     if needsPercent then
+      if rt.powerHotFromPercent then rt._msufGFHotPower = nil end
       pctOverride, pctOverrideSet = ConsumeDispatchPercent(rt, "_dispatchPowerPercent", "_dispatchPowerPercentReady")
     end
     if nativeSecrets and (issecretvalue(power) == true or issecretvalue(powerMax) == true) then
@@ -1545,7 +1550,8 @@ local function BuildGFHotPowerTextFromPercent(frame, rt)
       rt._msufGFHotPower = key
       rt._msufGFHotPowerMax = false
     end
-    rt._lastPowerRaw, rt._lastPowerMaxRaw = nil, nil
+    -- The plain value writer must not reuse its key after this paint.
+    rt._lastPowerRaw, rt._lastPowerMaxRaw, rt._lastPowerTextPower = nil, nil, nil
     WriteGFHotSlot(slot, nil, nil, pct, pctSecret or pct ~= nil, rt, false, false, pctSecret)
   end
 end
@@ -1724,11 +1730,6 @@ function HealthText.GetUnitlessEvents(frame, spec)
 end
 
 UpdateHealthTextValues = function(frame, event, unit, hp, hpMax)
-  -- A direct text refresh supersedes a pending outer group sample.
-  if frame and frame._msufGroupPercentCurrent then frame._msufGroupPercentCurrent = nil end
-  if frame and frame._msufTextDirtyMask ~= nil then
-    CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
-  end
   local rt = frame and frame._msufTextRuntime
   local mirror = frame and frame._msufHealthTextMirror
   if rt and rt.healthColorByClass == true and event ~= "UNIT_HEALTH" and event ~= "MSUF_DEPENDENT_TARGET_POLL" then
@@ -1737,6 +1738,11 @@ UpdateHealthTextValues = function(frame, event, unit, hp, hpMax)
       if mirror then mirror(frame) end
       return
     end
+  end
+  -- Only a value refresh supersedes queued health text or an outer group sample.
+  if frame and frame._msufGroupPercentCurrent then frame._msufGroupPercentCurrent = nil end
+  if frame and frame._msufTextDirtyMask ~= nil then
+    CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
   end
   local percentFn = rt and rt.healthHotFromPercent
   if percentFn then
