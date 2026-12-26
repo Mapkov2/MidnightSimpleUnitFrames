@@ -571,15 +571,24 @@ end
 -- portraitOverlayAlign are not among them, they also choose the look (a portrait that fills the bar).
 local PLACES = { point = true, relativePoint = true, portraitDetachedPoint = true, portraitDetachedTo = true,
     targetsAttachPoint = true, attachGap = true, playerHPBarGap = true, minimapPos = true }
--- So do tier25X, petsY and detachedPowerBarOriginX. Growth directions and the portrait's zoom center end in X and Y,
--- too, but place nothing.
-local function IsPlace(name)
+-- Suite's CDM.SLOTS use <slot>_x and <slot>_y directly in the module settings.
+local CDM_SLOTS = { ess = true, uti = true, def = true, ext = true, buf = true, bar = true,
+    c1 = true, c2 = true, c3 = true, c4 = true, c5 = true, c6 = true }
+-- Frame coordinates include tier25X, petsY and detachedPowerBarOriginX. Growth directions and portrait zoom
+-- centers also end in X and Y but do not place a frame.
+local function IsPlace(name, change)
+    local path = change.path
+    if change.provider and #path == 5 and path[1] == "suiteSkin" and path[2] == "suite"
+        and path[3] == "modules" and path[4] == "cooldownManager" then
+        local slot = name:match("^([a-z0-9]+)_[xy]$")
+        if slot then return CDM_SLOTS[slot] end
+    end
     return PLACES[name] or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
 end
 function W.Preserve(review, kind, preserve)
     for _, change in ipairs(review.changes) do
         local name = tostring(change.path[#change.path])
-        local key = kind == "positions" and IsPlace(name) and "position" or name:lower()
+        local key = kind == "positions" and IsPlace(name, change) and "position" or name:lower()
         local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true)
                 or change.path[#change.path - 1] == "nameplates" and (name == "boldText" or name == "noOutline" or name == "textBackdrop"))
             or kind == "positions" and (key:find("offset", 1, true) or key:find("anchor", 1, true)
