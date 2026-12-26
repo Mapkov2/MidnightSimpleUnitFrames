@@ -606,6 +606,8 @@ function Runtime.SyncReminderCastButtons(parentFrame, slotRoot, container)
             button:SetAttribute("type", castItem and "item" or "spell")
             button:SetAttribute("spell", not castItem and spellID or nil)
             button:SetAttribute("item", castItem)
+            -- An oil or stone asks for a weapon: Blizzard's button then picks this slot.
+            button:SetAttribute("target-slot", castItem and slot.enchantInventorySlot or nil)
             button:SetAttribute("unit", slot.castUnit)
             button._msufA3CastSpellID = not castItem and spellID or nil
             button._msufA3CastItemID = slot.castItemID

@@ -280,6 +280,15 @@ do
     assert(player.Auras.SpellIndicators == first, "the first container was not taken back")
     Shown("1459 21562 6673 mainHand offHand", "after the edits are undone")
     Enchants(2, "after the edits are undone")
+
+    -- An oil goes on the weapon of the icon that is clicked.
+    item.reminderEnchantItem = 224107
+    Apply()
+    local buttons = player._msufA3ReminderCastButtons
+    for key, weapon in pairs({ mainHand = 16, offHand = 17, ["1459"] = false }) do
+        local button = assert(buttons["msuf_si_" .. (weapon and "reminderench_1_" or "reminder_1_") .. key], "no click button for " .. key)
+        assert(button:GetAttribute("target-slot") == (weapon or nil), key .. " aims at " .. tostring(button:GetAttribute("target-slot")))
+    end
 end
 -- Frame effects of two containers on one unit. Rebuilding one container drops only its own buttons from the frame's
 -- effect list, so the other's Name color overlay keeps following the name. A name change while an overlay's container
