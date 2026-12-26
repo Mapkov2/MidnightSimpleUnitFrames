@@ -136,6 +136,18 @@ local MENU = {
     "Replaces all built-in swing bars while enabled. Turning it off restores their previous visibility.", "Damage done", "Damage per second",
     "Healing done", "Healing per second", "Damage taken", "Avoidable damage taken", "Enemy damage taken", "This change",
     "Player Blizzard castbar", "Pick custom anchor", "Reset class resource colors",
+    -- Search help questions and answers
+    "How do I unlock or move frames?", "How do I undo a change?", "How do I change the breath, fatigue, or other timer bars?",
+    "Boss frames normally appear only during boss encounters. Enable Boss in Frames > Unit Frames and use Move & resize (Edit Mode, top right) to test or position them outside combat.",
+    "Click Move & resize (Edit Mode, top right), select a frame, and drag it. Use Frames > Unit Frames > Whole frame > Position only for exact anchor and X/Y fine-tuning.",
+    "Use Frames > Unit Frames for per-unit castbars and Frames > Unit Frames > All frames > Castbar for shared textures, fill direction, ticks, and interrupt options.",
+    "Open Frames > Unit Frames > All frames. Texture, Bar color (gradient), and Border and shape control shared bar styling, or customize per frame in Unit Frames.",
+    "Shared absorb and heal prediction settings live in Frames > Unit Frames > All frames > Absorbs and effects. For Party or Raid frames, open Frames > Group Frames.",
+    "Use Undo and Redo in the strip under every page. Shift-click Undo, or click Undo all, to take back every change made since the MSUF menu was opened.",
+    "Open Frames > Unit Frames > Player > Castbar > Timer bars. Breath, Fatigue, Feign death, Battle start, and Group countdown each have their own part with size, texture, label, and a switch to hide Blizzard's bar.",
+    "Opens: Dashboard (use Move & resize, top right, to move frames)", "Undo and Redo sit under every page",
+    "Opens: Frames > Unit Frames > All frames > Castbar", "Opens: Frames > Unit Frames > All frames > Texture",
+    "Opens: Frames > Unit Frames > All frames > Absorbs and effects", "Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath",
 }
 -- The menu builds these from another label ("Show ...", "Reset " .. page), so no code string holds them.
 local BUILT = { "On enemy nameplates (MSUF Suite)", "Group number", "Eating / drinking text", "Reset Priority frames" }
