@@ -1134,10 +1134,17 @@ local function BindManaRow(row, unit)
     end
     return true
 end
+local manaRolesActive = false
 local function ApplyMana(kind, conf, enabled, refreshIdentity)
     local holder = Holder("HealerMana")
     local rows = 0
-    if enabled and conf.healerManaEnabled == true then
+    -- Keep listening with zero healers so the first new healer can appear.
+    local wantMana = enabled and conf.healerManaEnabled == true
+    if wantMana ~= manaRolesActive then
+        if wantMana then events:RegisterEvent("ROLE_CHANGED_INFORM") else events:UnregisterEvent("ROLE_CHANGED_INFORM") end
+        manaRolesActive = wantMana
+    end
+    if wantMana then
         local raid, count = IsInRaid(), GetNumGroupMembers()
         if count == 0 then count = 1 end
         local width, height = Geometry(conf, "healerMana", 1)
@@ -1230,8 +1237,10 @@ local function RefreshTargetIdentities()
     end
 end
 
-function GF.RefreshAdditionalGroups(refreshIdentity)
+function GF.RefreshAdditionalGroups(refreshIdentity, manaOnly)
     if SystemOff("groupframes") then return end
+    -- A direct refresh (notably regen) also consumes a pending role-only pass.
+    if refreshQueued == "mana" then refreshQueued = false end
     local combat = InCombat()
     if not combat then GF.EnsureDB() end
     local kind = GF.GetLiveGroupKind() or "party"
@@ -1242,6 +1251,7 @@ function GF.RefreshAdditionalGroups(refreshIdentity)
     local enabled = conf.enabled == true and (IsInGroup() or conf.showSolo == true)
         and not (hiddenByEnvironment and hiddenByEnvironment(kind))
     ApplyMana(kind, conf, enabled, refreshIdentity)
+    if manaOnly then return end
     if combat then
         if refreshIdentity then
             RefreshPetHeaderHoTs(holders.Pets)
@@ -1263,16 +1273,22 @@ function GF.RefreshAdditionalGroups(refreshIdentity)
 end
 -- Roster storms and settings changes fold into one pass on the next frame.
 local function RunQueuedRefresh()
+    if not refreshQueued then return end
+    local manaOnly = refreshQueued == "mana"
     refreshQueued = false
     local refreshIdentity = rosterRefreshQueued
     rosterRefreshQueued = false
-    GF.RefreshAdditionalGroups(refreshIdentity)
+    GF.RefreshAdditionalGroups(refreshIdentity, manaOnly)
 end
-local function RequestRefresh(refreshIdentity)
+local function RequestRefresh(refreshIdentity, manaOnly)
     if SystemOff("groupframes") then return end
     if refreshIdentity then rosterRefreshQueued = true end
-    if refreshQueued then return end
-    refreshQueued = true
+    -- Broader requests win in either order, without scheduling a second pass.
+    if refreshQueued then
+        if not manaOnly then refreshQueued = "all" end
+        return
+    end
+    refreshQueued = manaOnly and "mana" or "all"
     local timer = C_Timer
     if timer and timer.After then timer.After(0, RunQueuedRefresh) else RunQueuedRefresh() end
 end
@@ -1295,7 +1311,7 @@ local function OnEvent(_, event)
         if pending then GF.RefreshAdditionalGroups() end
         return
     end
-    RequestRefresh(event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD")
+    RequestRefresh(event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD", event == "ROLE_CHANGED_INFORM")
 end
 events:SetScript("OnEvent", OnEvent)
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
