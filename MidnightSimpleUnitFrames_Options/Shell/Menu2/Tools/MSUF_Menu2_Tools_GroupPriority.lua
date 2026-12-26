@@ -75,7 +75,7 @@ local function FormatBindingKey(key)
     for modifier in key:gmatch("(%u+)%-") do
         parts[#parts + 1] = modifier:sub(1, 1) .. modifier:sub(2):lower()
     end
-    parts[#parts + 1] = key:match("[^%-]+$") or key
+    parts[#parts + 1] = key:match("[^%-]+$") or "-" -- "SHIFT--": the minus key ends in the separator
     return table.concat(parts, " + ")
 end
 

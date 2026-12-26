@@ -6,7 +6,8 @@
 --      Class Resource width and its undo reach a detached power bar;
 --   5. the group layout rows of another frame kind and the spell indicator colours name why they are greyed;
 --      Party Hide permanent is greyed under MSUF Highlights, which leaves it out;
---   6. every bar row of every unit frame set to another value and back again leaves the whole profile as it was.
+--   6. the Priority Frames hotkey button names the minus key;
+--   7. every bar row of every unit frame set to another value and back again leaves the whole profile as it was.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
@@ -24,7 +25,6 @@ do
     assert(r == 1 and g == 0.55 and b == 0, "Aggro border color swatch shows a different unset default")
     r, g, b = M.GlobalPage.PriorityColor("aggro")
     assert(r == 1 and g == 0.55 and b == 0, "Aggro priority color shows a different unset default")
-end
     -- The Boss Target row wears the color of the border the frame draws.
     local general, saved = DB.general, DB.general.bossTargetHighlightColor
     M.ContextColorReferenceFactories["highlight.boss_target"]().setRGB(0.1, 0.9, 0.3)
@@ -34,6 +34,7 @@ end
     r, g, b = M.GlobalPage.PriorityColor("bossTarget")
     assert(r == 1 and g == 0.82 and b == 0, "Boss Target priority color lost its default")
     general.bossTargetHighlightColor = saved
+end
 -- Every check runs; the failures are reported together at the end.
 local failures = {}
 local function Check(ok, message) if not ok then failures[#failures + 1] = message end end
@@ -317,7 +318,45 @@ if raid then
     Greyed(Row(raid, "raid", "Whole group", LAYOUT .. "centersolo"), "Party frames only", "Raid centersolo")
 end
 
--- 6. Every bar row of every unit frame set to another value and back again leaves the whole profile as it was: a value
+-- 6. The Priority Frames hotkey button: the client writes Shift and the minus key as "SHIFT--".
+do
+    local bound, down, asked = nil, {}, nil
+    env.IsShiftKeyDown = function() return down.shift == true end
+    env.IsControlKeyDown = function() return down.ctrl == true end
+    env.IsAltKeyDown = function() return down.alt == true end
+    env.GetBindingKey = function(command) if command == "MSUF_PRIORITY_TOGGLE" then return bound end end
+    env.GetBindingAction = function(key) return key == "ALT--" and "JUMP" or "" end
+    env.SetBinding = function(key, command)
+        if command then bound = key elseif bound == key then bound = nil end
+        return true
+    end
+    env.SaveBindings = function() end
+    env.BINDING_NAME_JUMP = "Jump"
+    env.GetCurrentBindingSet = function() return 1 end
+    assert(M.Open("gf_priority"), "Priority Frames did not open")
+    mw:RunTimers()
+    local button
+    local function Find(frame)
+        local record = frame._msuf2ControlSchema
+        if record and tostring(record.id):find("binding.capture", 1, true) then button = frame end
+        for _, child in ipairs({ frame:GetChildren() }) do Find(child) end
+    end
+    Find(M.frame)
+    assert(button, "no hotkey button on Priority Frames")
+    local show = M.ShowPrompt
+    M.ShowPrompt = function(_, spec) asked = spec.text end
+    for _, case in ipairs({ { "G", "G" }, { "-", "-" }, { "G", "Shift + G", "shift" }, { "-", "Shift + -", "shift" },
+        { "-", "Shift + Ctrl + -", "shift", "ctrl" }, { "-", nil, "alt" } }) do
+        down = { [case[3] or 0] = true, [case[4] or 0] = true }
+        button:GetScript("OnClick")(button, "LeftButton")
+        button:GetScript("OnKeyDown")(button, case[1])
+        if case[2] then Check(button:GetText() == case[2], "the hotkey button reads " .. tostring(button:GetText()) .. ", not " .. case[2]) end
+    end
+    Check(asked and asked:find("Alt + - ", 1, true) == 1, "the question about a taken key reads " .. tostring(asked))
+    M.ShowPrompt = show
+end
+
+-- 7. Every bar row of every unit frame set to another value and back again leaves the whole profile as it was: a value
 --    written back to what the frame inherits hands the key back to All frames.
 local function Diff(a, b, path)
     if type(a) ~= "table" or type(b) ~= "table" then return a ~= b and path .. "=" .. tostring(b) or nil end
