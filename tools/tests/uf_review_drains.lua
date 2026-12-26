@@ -283,6 +283,36 @@ for _, shape in ipairs({ "square", "rounded" }) do
             assert(bar:GetLeft() == left[name] - 6, name .. " castbar kept the left edge of the old frame outline: "
                 .. bar:GetLeft() .. " instead of " .. left[name] - 6)
         end)
+        -- The texts and the artwork follow the new width too: a full refresh finds nothing left to change.
+        local general = db.general
+        general.castbarTargetShowTargetName, general.castbarArtworkEnabled = true, true
+        general.castbarPlayerSpellNamePosition, general.castbarTargetSpellNamePosition = "BELOW", "BELOW"
+        cb.Core.ApplyAllCastbarsAndSync()
+        h:RunTimers()
+        local function Widths(bar)
+            local art = bar._msufCastbarArtwork
+            return { bar.castText:GetWidth(), bar.castTargetText:GetWidth(), art and art.name and art.name:GetWidth() or 0,
+                bar.statusBar:GetWidth(), outer = bar:GetWidth() }
+        end
+        local before = {}
+        Bars(function(name, bar) before[name] = Widths(bar) end)
+        for _, unit in ipairs(units) do
+            db[unit].width = 120
+            h.core.ApplyService.RequestUnit(unit, "MENU_TEST", { applyUnit = true })
+        end
+        h:RunTimers()
+        db.bars.barOutlineThickness = 4
+        h.core.ApplyService.RequestBarOutline("MSUF2_BAR_OUTLINE")
+        h:RunTimers()
+        Bars(function(name, bar)
+            local synced = Widths(bar)
+            assert(synced.outer < before[name].outer, name .. " castbar did not shrink with its frame")
+            cb.Visuals.RefreshCastbarFrame(bar)
+            for index, part in ipairs({ "spell name", "target name", "name panel", "status bar" }) do
+                local want = Widths(bar)[index]
+                assert(synced[index] == want, name .. " castbar kept a stale " .. part .. " width: " .. synced[index] .. " instead of " .. want)
+            end
+        end)
     end)
 end
 

@@ -1054,6 +1054,14 @@ local function NeedsUnitframeSpanPosition(bar, g, unit)
     return HasUnitframeSpan(bar) or UnitframeSpan(g, unit, GetUnitframe(unit), bar) ~= nil
 end
 
+local function RefreshCastbarVisualFollowers(frame, unit, general)
+    if not frame then return end
+    -- Castbars/MSUF_CastbarVisuals.lua owns the refresh (the Classic compat
+    -- wraps it); its detail-layout fallback never ran after the file loaded.
+    Visuals.RefreshCastbarFrame(frame)
+    Core.ApplyCastbarSparkVisual(frame, general)
+end
+
 --- The player castbar and its preview take the full size and layout.
 local function ApplyPlayerCastbarEffectiveSize(g)
     local frame = Frames.player
@@ -1071,6 +1079,8 @@ local function ApplyPlayerCastbarEffectiveSize(g)
     if utility or NeedsUnitframeSpanPosition(preview, g, "player") then
         ApplyPlayerCastbarPosition(preview, g)
     end
+    RefreshCastbarVisualFollowers(frame, "player", g)
+    RefreshCastbarVisualFollowers(preview, "player", g)
     return true
 end
 
@@ -1102,8 +1112,8 @@ local function ApplyTargetFocusCastbarPosition(frame, g, unit)
     return true
 end
 
---- Target and focus: the live bar gets its outer size (the status bar keeps
---- the icon's square), the preview the full layout.
+--- Target and focus: the live bar gets its outer size, the preview the full
+--- layout; the visual refresh fits the status bar, icon and texts to it.
 local function ApplyTargetFocusCastbarEffectiveSize(unit, g)
     local frame, preview = TargetFocusCastbar(unit)
     local target = frame or preview
@@ -1118,10 +1128,7 @@ local function ApplyTargetFocusCastbarEffectiveSize(unit, g)
     if frame and (followsOutline or NeedsUnitframeSpanPosition(frame, g, unit)) then
         ApplyTargetFocusCastbarPosition(frame, g, unit)
     end
-    if frame and SetOuterSize(frame, w, h) and frame.statusBar then
-        local barH = (frame.GetHeight and frame:GetHeight()) or h or 18
-        SetWidth(frame.statusBar, math.max(1, (w or 240) - barH - 1))
-    end
+    SetOuterSize(frame, w, h)
     if preview then
         local position = unit == "target" and Previews.PositionTargetCastbarPreview or Previews.PositionFocusCastbarPreview
         if position and (followsOutline or NeedsUnitframeSpanPosition(preview, g, unit)) then
@@ -1130,6 +1137,8 @@ local function ApplyTargetFocusCastbarEffectiveSize(unit, g)
             ApplyPlayerCastbarSizeAndLayout(preview, g, w, h, preserveWidth)
         end
     end
+    RefreshCastbarVisualFollowers(frame, unit, g)
+    RefreshCastbarVisualFollowers(preview, unit, g)
     return true
 end
 
@@ -1253,14 +1262,6 @@ local function ReanchorTargetOrFocusCastbarBase(unit)
     if preview then ApplyPlayerCastbarSizeAndLayout(preview, g, width, desiredHeight, preserveWidth) end
 
     return frame, PlaceCastbarPreview(unit, preview, positionPreview), g
-end
-
-local function RefreshCastbarVisualFollowers(frame, unit, general)
-    if not frame then return end
-    -- Castbars/MSUF_CastbarVisuals.lua owns the refresh (the Classic compat
-    -- wraps it); its detail-layout fallback never ran after the file loaded.
-    Visuals.RefreshCastbarFrame(frame)
-    Core.ApplyCastbarSparkVisual(frame, general)
 end
 
 local function ReanchorTargetCastBarBase()
