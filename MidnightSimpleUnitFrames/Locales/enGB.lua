@@ -637,6 +637,25 @@ local MSUF_LOCALE_COVERAGE_enGB = {
 }
 for k, v in pairs(MSUF_LOCALE_COVERAGE_enGB) do
     if L[k] == nil or L[k] == k then L[k] = v end
+L["Embedded power bar"] = "Embedded power bar"
+L["Copy size to…"] = "Copy size to…"
+L["Same width as class resource"] = "Same width as class resource"
+L["Attach to class resource"] = "Attach to class resource"
+L["Open Castbar settings"] = "Open Castbar settings"
+L["Open Aura Style settings"] = "Open Aura Style settings"
+L["Edit Mode was closed by combat."] = "Edit Mode was closed by combat."
+L["Reset the position of the selected frame,\nor of the part in the open popup. Size stays unchanged."] = "Reset the position of the selected frame,\nor of the part in the open popup. Size stays unchanged."
+L["Discard everything changed since Edit Mode was switched on,\noptions settings included, and leave Edit Mode."] = "Discard everything changed since Edit Mode was switched on,\noptions settings included, and leave Edit Mode."
+L["Attach all unit frames to the\nEssential Cooldown Manager."] = "Attach all unit frames to the\nEssential Cooldown Manager."
+L["Left-click: pick a frame that all unit frames attach to.\nPicking one stops attaching them to the Cooldown Manager."] = "Left-click: pick a frame that all unit frames attach to.\nPicking one stops attaching them to the Cooldown Manager."
+L["Unit frames are attached to %s.\nLeft-click: pick another frame.\nRight-click: clear the anchor (back to the screen)."] = "Unit frames are attached to %s.\nLeft-click: pick another frame.\nRight-click: clear the anchor (back to the screen)."
+L["Nothing to reset for this frame."] = "Nothing to reset for this frame."
+L["Reset this part in its popup."] = "Reset this part in its popup."
+L["This frame's position is locked."] = "This frame's position is locked."
+L["Tooltip - Frame"] = "Tooltip - Frame"
+L["Tooltip bounds"] = "Tooltip bounds"
+L["Tooltip settings"] = "Tooltip settings"
+L["Managed by its addon"] = "Managed by its addon"
 end
 
 L["|cffffd700MSUF:|r Group Frames reset to defaults."] = "|cffffd700MSUF:|r Group Frames reset to defaults."

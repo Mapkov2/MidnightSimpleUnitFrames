@@ -4556,6 +4556,13 @@
       ]
     },
     {
+      "test": "tools/tests/locale_visible_strings_smoke.lua",
+      "phase": "menu",
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
       "test": "tools/tests/search_locale_words_slot_smoke.lua",
       "phase": "menu",
       "clients": [
