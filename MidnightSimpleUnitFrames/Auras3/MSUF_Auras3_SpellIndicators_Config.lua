@@ -494,7 +494,9 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
         -- Only the static border/shadow object inside this dedicated compiled
         -- appearance is shared with normal Auras. Preview and runtime consume
         -- the same slot, so no surface can silently fall back to Buff Style.
-        iconStyle = visual ~= "number" and visual ~= "none" and appearance and appearance.iconStyle or nil,
+        iconStyle = visual ~= "number" and visual ~= "none" and (appearance and appearance.iconStyle or item.iconStyle) or nil,
+        -- A Buff Reminder's placeholder wears its container's style too: the preview shows it on every icon.
+        missingIconStyle = item.iconStyle,
         -- Group scopes own their look through the shared Spell Icon Style.
         -- Unit-side items (Buff Reminder slots) carry their container's own
         -- resolved shape and zoom instead, since no style object applies.

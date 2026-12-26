@@ -792,6 +792,8 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
         AppendReminderEnchantItems(lane, entry, index, items, GridOffset, placedCount,
             alpha, desaturate, tint, clickCast)
     end
+    -- Spells and enchants alike wear the border, shadow and skin of their row.
+    for i = 1, #items do items[i].iconStyle = lane.iconStyle end
     -- Empty still means reminder mode: nil would bring back the flowing lane with the hidden spells.
     return items
 end

@@ -260,7 +260,7 @@ local function EnsureMissingFrame(parentFrame, slot)
     local frame = parentFrame._msufA3SpellIndicatorMissingFrames[slot.slotKey]
     if not frame then
         frame = PixelLayoutRegion(CreateFrame("Frame", nil, parentFrame._msufHealthVisualRoot or parentFrame))
-        frame._tex = PixelLayoutRegion(frame:CreateTexture(nil, "OVERLAY"))
+        frame._tex = PixelLayoutRegion(frame:CreateTexture(nil, "ARTWORK"))
         frame._tex:SetAllPoints(frame)
         frame._label = PixelLayoutRegion(frame:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
         frame._label:SetPoint("CENTER", frame, "CENTER", 0, 0)
@@ -317,6 +317,8 @@ local function SyncMissingFrame(parentFrame, slot, button, ownerContainer)
         -- reframe the art the moment the aura came up.
         local inset = A3.IconShape.IconZoomInset(ClampNumber(slot.iconZoom, 100, 100, 200))
         tex:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
+        A3.ApplyIconStylePreview(frame, slot.missingIconStyle, slot.size or 1, slot.iconShape,
+            slot.height or slot.size or 1, slot.width or slot.size or 1)
         if slot.enchantSlot then
             -- No AuraButton can ever cover an enchant placeholder, so the icon
             -- carries both states itself and joins the shared event owner.

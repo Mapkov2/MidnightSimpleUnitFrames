@@ -311,6 +311,23 @@ do
     local weapon = player._msufA3SpellIndicatorMissingFrames.msuf_si_reminderench_1_mainHand
     local swipe = assert(weapon._msufA3EnchantCooldown, "the running enchant has no swipe")
     assert(weapon._label:GetParent():GetFrameLevel() > swipe:GetFrameLevel(), "the swipe covers the timer of the enchant")
+
+    -- Every reminder icon, there or missing, wears the icon border of its aura kind.
+    local shared = db.shared
+    local styles = shared.appearanceIconStyles
+    shared.appearanceIconStyles = { buff = { styleBorderEnabled = true, styleBorderThickness = 2 } }
+    A3.BumpRuntimeConfig()
+    Apply()
+    for key, placeholder in pairs(player._msufA3SpellIndicatorMissingFrames) do
+        assert(not placeholder:IsShown() or placeholder._msufA3StyleBorder and placeholder._msufA3StyleBorder:IsShown(),
+            "the missing icon of " .. key .. " has no border")
+    end
+    for _, slot in ipairs(A3.ResolveUnitFrameConfig("player").spellIndicators.slots) do
+        assert(slot.iconStyle and slot.iconStyle.borderEnabled, "the running icon of " .. slot.slotKey .. " has no border")
+    end
+    shared.appearanceIconStyles = styles
+    A3.BumpRuntimeConfig()
+    Apply()
 end
 -- Frame effects of two containers on one unit. Rebuilding one container drops only its own buttons from the frame's
 -- effect list, so the other's Name color overlay keeps following the name. A name change while an overlay's container
