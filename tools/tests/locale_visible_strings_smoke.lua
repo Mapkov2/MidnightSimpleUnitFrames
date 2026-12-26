@@ -54,6 +54,8 @@ local MENU = {
     "Castbar text follows All frames until this text gets its own color.",
     "Turns off Own text style on every unit and group scope, so they all use All frames again.", "Priority Frames alignment shift", "Standard",
     "%d / sec",
+    -- Search
+    "Smart search", "Search examples", "Still indexing menu pages…", "Action", "MSUF menu",
 }
 
 local function Formats(text)

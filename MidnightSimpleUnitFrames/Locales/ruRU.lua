@@ -9099,6 +9099,11 @@ L["Turns off Own text style on every unit and group scope, so they all use All f
 L["Priority Frames alignment shift"] = "Смещение приоритетных рамок"
 L["Standard"] = "Стандарт"
 L["%d / sec"] = "%d / с"
+L["Smart search"] = "Умный поиск"
+L["Search examples"] = "Примеры запросов"
+L["Still indexing menu pages…"] = "Страницы меню все еще индексируются…"
+L["Action"] = "Действие"
+L["MSUF menu"] = "Меню MSUF"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale, nil, true)

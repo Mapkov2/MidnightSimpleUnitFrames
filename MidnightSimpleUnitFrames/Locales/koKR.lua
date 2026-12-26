@@ -9085,6 +9085,11 @@ L["Turns off Own text style on every unit and group scope, so they all use All f
 L["Priority Frames alignment shift"] = "우선순위 프레임 정렬 오프셋"
 L["Standard"] = "표준"
 L["%d / sec"] = "%d / 초"
+L["Smart search"] = "스마트 검색"
+L["Search examples"] = "검색 예시"
+L["Still indexing menu pages…"] = "아직 메뉴 페이지 색인을 생성하는 중입니다…"
+L["Action"] = "동작"
+L["MSUF menu"] = "MSUF 메뉴"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale, nil, true)

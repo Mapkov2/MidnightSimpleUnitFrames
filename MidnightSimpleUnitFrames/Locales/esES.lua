@@ -9088,6 +9088,11 @@ L["Turns off Own text style on every unit and group scope, so they all use All f
 L["Priority Frames alignment shift"] = "Desplazamiento de marcos prioritarios"
 L["Standard"] = "Estándar"
 L["%d / sec"] = "%d / s"
+L["Smart search"] = "Búsqueda inteligente"
+L["Search examples"] = "Ejemplos de búsqueda"
+L["Still indexing menu pages…"] = "Las páginas del menú aún se están indexando…"
+L["Action"] = "Acción"
+L["MSUF menu"] = "Menú de MSUF"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esES", LoadLocale, nil, true)

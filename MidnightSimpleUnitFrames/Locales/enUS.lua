@@ -900,6 +900,11 @@ L["Draws a missing aura's icon without color so it reads at a glance. Turn this 
 L["How strongly the icon of a missing aura is drawn. Lower values keep the frame calm; the running aura always covers it completely either way."] = "How strongly the icon of a missing aura is drawn. Lower values keep the frame calm; the running aura always covers it completely either way."
 L["Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit frame can override this, and a detached Player power bar keeps its own texture."] = "Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit frame can override this, and a detached Player power bar keeps its own texture."
 L["While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."] = "While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs."
+L["Smart search"] = "Smart search"
+L["Search examples"] = "Search examples"
+L["Still indexing menu pages…"] = "Still indexing menu pages…"
+L["Action"] = "Action"
+L["MSUF menu"] = "MSUF menu"
 end
 
 L["|cffffd700MSUF:|r Group Frames reset to defaults."] = "|cffffd700MSUF:|r Group Frames reset to defaults."

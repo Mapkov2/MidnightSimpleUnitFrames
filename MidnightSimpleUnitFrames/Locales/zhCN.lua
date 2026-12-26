@@ -9253,6 +9253,11 @@ L["Turns off Own text style on every unit and group scope, so they all use All f
 L["Priority Frames alignment shift"] = "优先框体对齐偏移"
 L["Standard"] = "标准"
 L["%d / sec"] = "%d / 秒"
+L["Smart search"] = "智能搜索"
+L["Search examples"] = "搜索示例"
+L["Still indexing menu pages…"] = "仍在索引菜单页面…"
+L["Action"] = "操作"
+L["MSUF menu"] = "MSUF 菜单"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale, nil, true)
