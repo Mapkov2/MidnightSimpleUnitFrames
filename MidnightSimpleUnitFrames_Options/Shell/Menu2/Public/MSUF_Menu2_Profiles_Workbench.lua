@@ -115,7 +115,7 @@ local function Timeline(ctx, section, width)
     Text(section, "Save a named version of your current settings. Up to 12 versions are kept; the oldest is removed first.", -16, width)
     Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name,
         function(value) state.name = value end)
-    Button(section, "Save restore point", "version.save", 20, -116,
+    Button(section, "Save restore point", "version.save", 20, -133,
         function() Result(W.Checkpoint(state.name or M.Tr("Restore point"))) end)
     local values = { { value = 0, text = "Choose a restore point" } }
     local names = {}
@@ -126,10 +126,10 @@ local function Timeline(ctx, section, width)
         values[#values + 1] = { value = point.id, text = stamp .. " - " .. label, translate = false }
     end
     Drop(ctx, section, "Saved versions", "version.select", values, function() return state.point end,
-        function(value) state.point = value end, 220, -92, math.max(160, width - 240))
-    Button(section, "Restore selected version", "version.restore", 20, -166, function() Result(W.Restore(state.point)) end, 220)
+        function(value) state.point = value end, 220, -114, math.max(160, width - 240))
+    Button(section, "Restore selected version", "version.restore", 20, -184, function() Result(W.Restore(state.point)) end, 220)
     -- Restore saves a checkpoint first; a deleted point is gone, so it asks.
-    Button(section, "Delete restore point", "version.delete", 254, -166, function()
+    Button(section, "Delete restore point", "version.delete", 254, -184, function()
         local id = state.point
         if not names[id] then return Result(W.DeletePoint(id)) end
         M.ShowPrompt("MSUF2_CONFIRM_DELETE_RESTORE_POINT", {
@@ -329,7 +329,7 @@ M.ProfileWorkbenchUI = UI
 function UI.Owner(page) PAGE = page end
 function UI.Profiles(ctx, builder, width, part)
     PAGE = "profiles"
-    if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 220, true, Timeline)
+    if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 240, true, Timeline)
     elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
     elseif part == "review" then
         importReviewShown = ImportReviewValid()

@@ -113,8 +113,8 @@ local function Problems(wrapper)
         if (frame:GetWidth() or 0) > 0 and rect.right > pageRight + 0.5 then
             Add("%s passes the right edge of the page by %d", Label(frame), rect.right - pageRight)
         end
-        if (kind == "Button" or kind == "EditBox") and IsCard(card) then
-            if rect.right > Rect(card).right + 0.5 then
+        if kind == "Button" or kind == "EditBox" then
+            if IsCard(card) and rect.right > Rect(card).right + 0.5 then
                 Add("%s passes the right edge of its card by %d", Label(frame), rect.right - Rect(card).right)
             end
             if not (frame._msuf2SwitchOwner or frame._msuf2ToggleOwner) then
