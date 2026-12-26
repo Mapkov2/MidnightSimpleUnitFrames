@@ -1212,7 +1212,7 @@ local function RegisterPowerContextFactories()
                 function() return GetClassPowerBgRGB(token) end,
                 function(r, g, b) SetClassPowerBgRGB(token, r, g, b) end),
         }
-        if ClassPowerSlotCount(token) > 0 and ContextValue(context and context.includeSlots, context) ~= false then
+        if CP.ClassPowerUsesSlotColors(token) and ContextValue(context and context.includeSlots, context) ~= false then
             targets[#targets + 1] = ClassPowerTarget("class_power.full." .. token, token:gsub("_", " ") .. " full",
                 function() return GetClassPowerFullRGB(token) end,
                 function(r, g, b)

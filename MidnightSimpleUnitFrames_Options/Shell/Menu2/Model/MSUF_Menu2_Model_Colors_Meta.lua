@@ -179,10 +179,11 @@ local COLOR_DYNAMIC_SETTING_KEYS_BY_PATH = {
            SOUL_FRAGMENTS_VENG INSANITY MAELSTROM_POWER WHIRLWIND TIP_OF_THE_SPEAR ICICLES EBON_MIGHT
            MANA RESOURCE_TEXT]]),
 }
+-- singleBar: one native bar shows the stacks, so its slot and full colors stay listed but disabled.
 local CLASS_POWER_SLOT_RESOURCES = {
     { "COMBO_POINTS", 7 }, { "HOLY_POWER", 5 }, { "SOUL_SHARDS", 5 }, { "CHI", 6 },
     { "ARCANE_CHARGES", 4 }, { "RUNES", 6 }, { "ESSENCE", 6 }, { "SOUL_FRAGMENTS_VENG", 6 },
-    { "MAELSTROM", 10 }, { "WHIRLWIND", 4 }, { "TIP_OF_THE_SPEAR", 3 }, { "ICICLES", 5 },
+    { "MAELSTROM", 10 }, { "WHIRLWIND", 4, singleBar = true }, { "TIP_OF_THE_SPEAR", 3 }, { "ICICLES", 5 },
 }
 CP.CLASS_POWER_SLOT_RESOURCES = CLASS_POWER_SLOT_RESOURCES
 for slot = 1, 10 do

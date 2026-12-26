@@ -248,7 +248,7 @@ Check(Player().detachedPowerBarWidth == 240 and not Player().detachedPowerBarSyn
 
 -- Reset > Colors returns the slot mode with the slot colors, in one undo step, and leaves other resources alone.
 do
-    local colors = M.ColorsPage
+    local colors, general = M.ColorsPage, env.MSUF_DB.general
     local ownSpec, openDropdown = M.GetClassPowerPreviewSpec, M.Widgets.OpenDropdown
     local token, onPick, accept
     M.GetClassPowerPreviewSpec = function() return { token = token } end
@@ -281,6 +281,31 @@ do
                 token .. ": undo did not restore the slot mode")
             ResetColors()
         end
+    end
+    -- Whirlwind is one native bar: its slot and full color options stay listed, disabled, with their saved values.
+    if flavor == "Mainline" then
+        token = "WHIRLWIND"
+        bars.classPowerSlotColorModes, bars.classPowerFullColorEnabled = { WHIRLWIND = "ramp" }, { WHIRLWIND = true }
+        general.classPowerColorOverrides = { WHIRLWIND_1 = { 1, 0, 0 }, WHIRLWIND_FULL = { 0, 0, 1 } }
+        M.SetMenuStateValue("colorsCPToken", token)
+        local rows = colors.ClassPowerRows()
+        for _, key in ipairs({ "slotMode", "fullSwitch", "full", "resetSlots", "resetFull" }) do
+            Check(not rows[key].enabled(), "Whirlwind offers " .. key .. ", which its bar never uses")
+        end
+        for slot = 1, 4 do Check(not rows.slots[slot].enabled(), "Whirlwind offers slot color " .. slot) end
+        Check(rows.color.enabled == nil and rows.background.enabled == nil, "Whirlwind lost its own colors")
+        local slotRows = 0
+        for _, setting in ipairs(ui.partByKey["Class resource"].settings) do
+            if setting.control:match("%.slots%.slot%.%d+$") and ui.mod.adapter.IsAvailable(setting, "player") then
+                slotRows = slotRows + 1
+            end
+        end
+        Check(slotRows == 4, "Whirlwind lists " .. slotRows .. " slot colors instead of 4 disabled ones")
+        Check(#M.ResolveContextColorReferences("class_power.current", { resourceToken = token }) == 2,
+            "the color picker offers a slot or full color for Whirlwind")
+        ResetColors()
+        Check(bars.classPowerSlotColorModes.WHIRLWIND == "ramp" and bars.classPowerFullColorEnabled.WHIRLWIND
+            and general.classPowerColorOverrides.WHIRLWIND_1[1] == 1, "a disabled Whirlwind option lost its saved value")
     end
     M.GetClassPowerPreviewSpec, M.Widgets.OpenDropdown, M.ShowPrompt = ownSpec, openDropdown, NoUI
 end

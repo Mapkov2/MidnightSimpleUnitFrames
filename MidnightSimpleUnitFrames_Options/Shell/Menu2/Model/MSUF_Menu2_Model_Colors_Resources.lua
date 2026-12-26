@@ -44,8 +44,10 @@ for _, row in ipairs(ColorRows("COMBO_POINTS_1|1|0.00|0.95|1.00;COMBO_POINTS_2|2
     COLOR_CP_SLOT_DEFAULTS[row.key] = { row.dr, row.dg, row.db }
 end
 local COLOR_CP_SLOT_MODES = ValueTextPairs "default=Resource color|ramp=Color ramp|custom=Custom slots"
-local COLOR_CP_SLOT_COUNTS = {}
-for _, resource in ipairs(CP.CLASS_POWER_SLOT_RESOURCES) do COLOR_CP_SLOT_COUNTS[resource[1]] = resource[2] end
+local COLOR_CP_SLOT_COUNTS, COLOR_CP_SINGLE_BAR = {}, {}
+for _, resource in ipairs(CP.CLASS_POWER_SLOT_RESOURCES) do
+    COLOR_CP_SLOT_COUNTS[resource[1]], COLOR_CP_SINGLE_BAR[resource[1]] = resource[2], resource.singleBar
+end
 if MSUF.Client.IsClassic or MSUF.Client.IsForever then
     COLOR_CP_SLOT_COUNTS.COMBO_POINTS = 5
     if MSUF.Client.IsMists then
@@ -161,6 +163,10 @@ local function ClassPowerSlotToken(resourceToken, slot)
 end
 local function ClassPowerSlotCount(resourceToken)
     return COLOR_CP_SLOT_COUNTS[resourceToken] or 0
+end
+-- Whether the live bar paints slot and full resource colors.
+local function ClassPowerUsesSlotColors(resourceToken)
+    return ClassPowerSlotCount(resourceToken) > 0 and not COLOR_CP_SINGLE_BAR[resourceToken]
 end
 local Schema = M.ControlSchema
 local function GetClassPowerSlotMode(resourceToken, original)
@@ -319,16 +325,16 @@ local function ApplyResourceExtrasColors()
 end
 -- The Class Power Colors rows (Model/MSUF_Menu2_Model_Colors.lua row definitions) of the resource the menu has selected:
 -- the page builds them with its refresh context, the editor's specs with none (they refresh the active entry). Slot swatch n
--- waits for the resource's n-th slot; the slot mode, the full color pair and the slot and full resets for a resource with slots.
+-- waits for the resource's n-th slot; the slot mode, the full color pair and the slot and full resets for a resource that paints them.
 local CP_COLORS = "classPowerColors"
 local ColorRow = M.AdvancedColorsParts.ColorRow
-local function HasSlots() return ClassPowerSlotCount(ClassPowerToken()) > 0 end
+local function HasSlots() return ClassPowerUsesSlotColors(ClassPowerToken()) end
 local function SetSlotMode(mode) SetClassPowerSlotMode(ClassPowerToken(), mode) end
 local function ClassPowerSlotRow(ctx, slot)
     local row = ColorRow("class_power.resource_slots.slot." .. slot, tostring(slot), CP_COLORS, nil,
         function() return GetClassPowerSlotRGB(ClassPowerToken(), slot) end,
         function(r, g, b) SetClassPowerSlotColor(ctx, ClassPowerToken(), slot, r, g, b) end)
-    row.enabled, row.dependents = function() return ClassPowerSlotCount(ClassPowerToken()) >= slot end, true
+    row.enabled, row.dependents = function() return HasSlots() and ClassPowerSlotCount(ClassPowerToken()) >= slot end, true
     return row
 end
 local function ClassPowerRows(ctx)
@@ -374,6 +380,7 @@ CP.GetClassPowerBgRGB = GetClassPowerBgRGB
 CP.SetClassPowerBgRGB = SetClassPowerBgRGB
 CP.ClassPowerSlotToken = ClassPowerSlotToken
 CP.ClassPowerSlotCount = ClassPowerSlotCount
+CP.ClassPowerUsesSlotColors = ClassPowerUsesSlotColors
 CP.GetClassPowerSlotMode = GetClassPowerSlotMode
 CP.SetClassPowerSlotMode = SetClassPowerSlotMode
 CP.GetClassPowerSlotRGB = GetClassPowerSlotRGB

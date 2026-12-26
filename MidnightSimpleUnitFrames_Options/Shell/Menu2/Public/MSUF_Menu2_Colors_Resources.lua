@@ -59,7 +59,7 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
     end
     local cpColor, cpBg, slotMode, slotReset, fullToggle, fullColor, fullReset, slotChrome
     local slotControls = {}
-    local visibleSlotCount, slotControlsAvailable
+    local visibleSlotCount, slotControlsAvailable, slotColorsUsed
     local function RefreshSlotControls()
         local resourceToken = M.colorsCPToken or "COMBO_POINTS"
         local count = min(#slotControls, ClassPowerSlotCount(resourceToken))
@@ -87,6 +87,12 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
             M.RefreshPageHistoryNav()
         end
         visibleSlotCount = count
+        local used = CP.ClassPowerUsesSlotColors(resourceToken)
+        if slotColorsUsed ~= used then
+            W.SetControlsEnabled(slotChrome, used)
+            W.SetControlsEnabled(slotControls, used)
+            slotColorsUsed = used
+        end
     end
     ValueDropdownAt(ctx, classPower, "Resource type", 12, -10, COLOR_DATA.CP_TOKENS, 310,
         function() return M.colorsCPToken or "COMBO_POINTS" end,
@@ -134,7 +140,10 @@ COLOR_RESOURCES_CATEGORY.preview = {
     resource = function() return GetClassPowerRGB(M.colorsCPToken or "COMBO_POINTS") end,
     slotCount = function() return ClassPowerSlotCount(M.colorsCPToken or "COMBO_POINTS") end,
     slot = function(i) return GetClassPowerSlotRGB(M.colorsCPToken or "COMBO_POINTS", i) end,
-    fullEnabled = function() return ClassPowerFullColorEnabled(M.colorsCPToken or "COMBO_POINTS") end,
+    fullEnabled = function()
+        local token = M.colorsCPToken or "COMBO_POINTS"
+        return CP.ClassPowerUsesSlotColors(token) and ClassPowerFullColorEnabled(token)
+    end,
     full = function() return GetClassPowerFullRGB(M.colorsCPToken or "COMBO_POINTS") end,
 }
 CP.BuildPowerAndClassPowerColors = BuildPowerAndClassPowerColors

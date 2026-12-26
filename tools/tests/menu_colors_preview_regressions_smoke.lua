@@ -210,6 +210,21 @@ else
     Control("class_power.editor.resource_selector")._msuf2OnValueChanged(choice)
     Settle()
     Check(M.colorsCPToken == choice, "class resource selector rejected selection")
+    -- One native bar has no slots to color: the page greys those options and keeps them in place.
+    if flavor == "Mainline" then
+        local names = { "class_power.resource_slots.mode", "class_power.full_resource.enabled", "class_power.full_resource.color",
+            "class_power.resource_slots.reset", "class_power.full_resource.reset", "class_power.resource_slots.slot.1",
+            "class_power.resource_slots.slot.4" }
+        for _, case in ipairs({ { "HOLY_POWER", true }, { "WHIRLWIND", false }, { "HOLY_POWER", true } }) do
+            Control("class_power.editor.resource_selector")._msuf2OnValueChanged(case[1])
+            Settle()
+            for _, name in ipairs(names) do
+                local widget = Control(name)
+                Check(widget:IsShown(), case[1] .. " hides " .. name)
+                Check((widget._msuf2AppliedEnabled ~= false) == case[2], case[1] .. (case[2] and " disables " or " offers ") .. name)
+            end
+        end
+    end
     Category("auras")
     Check(not powerSurface.root:IsActive(), "hidden resources retained an active scene")
     Category("resources")
