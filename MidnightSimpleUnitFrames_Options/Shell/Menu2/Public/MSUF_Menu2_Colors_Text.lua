@@ -57,15 +57,21 @@ function Build.Aura(ctx, b)
     preview:SetPoint("TOPLEFT", cooldown, "TOPLEFT", 16, -60)
     preview:SetSize(colW - 32, 88)
     W.LabelAt(preview, "Preview", 12, -12, 120, "GameFontNormalSmall", T.colors.muted)
-    local samples = {}
+    local samples, sampleBoxes = {}, {}
     local timerColorControls = {}
-    local sampleAreaW = max(168, (colW - 32) - 88)
-    local sampleBoxW = min(64, max(48, floor((sampleAreaW - 16) / 3)))
-    local sampleGap = max(8, floor((sampleAreaW - sampleBoxW * 3) / 2))
+    local function PlaceSamples()
+        local areaW = max(168, preview:GetWidth() - 88)
+        local boxW = min(64, max(48, floor((areaW - 16) / 3)))
+        local gap = max(8, floor((areaW - boxW * 3) / 2))
+        for i = 1, 3 do
+            sampleBoxes[i]:ClearAllPoints()
+            sampleBoxes[i]:SetPoint("LEFT", preview, "LEFT", 88 + (i - 1) * (boxW + gap), -6)
+            sampleBoxes[i]:SetSize(boxW, 54)
+        end
+    end
     for i = 1, 3 do
         local box = T.Panel(preview, nil, T.colors.panel2 or { 0.014, 0.038, 0.072, 0.92 }, T.colors.borderSoft)
-        box:SetPoint("LEFT", preview, "LEFT", 88 + (i - 1) * (sampleBoxW + sampleGap), -6)
-        box:SetSize(sampleBoxW, 54)
+        sampleBoxes[i] = box
         local fs = T.Font(box, nil, i == 1 and "60" or (i == 2 and "15" or "5"), T.colors.text)
         fs:SetFont(FONT, T.FontSize("heading"), "OUTLINE")
         fs:SetPoint("CENTER", box, "CENTER", 0, 6)
@@ -73,6 +79,8 @@ function Build.Aura(ctx, b)
         label:SetPoint("BOTTOM", box, "BOTTOM", 0, 5)
         samples[i] = fs
     end
+    PlaceSamples()
+    ctx:AddResizeCallback(PlaceSamples)
     auras._msuf2TimerColorSamples = samples
     local function RefreshColorSamples()
         local sr, sg, sb = M._ContextGetAuraSafeRGB()
@@ -353,15 +361,23 @@ function Build.StatusText(ctx, b)
     Parts.SwatchSection(ctx, b, "colors_status_text", "Status Text Colors", M._threatCurveColor and 550 or 410, specs,
         function(body, rows) FillStatusText(ctx, body, rows) end)
 end
+local function ClassColumns(width)
+    local column = max(142, floor((width - 24) / 4))
+    return column, max(76, min(112, column - 62))
+end
 local function FillClasses(ctx, classColors, rows, classResetY)
     LabelAt(classColors, "Choose an override bar color per class.", 12, -8, 540, "GameFontHighlightSmall", T.colors.muted)
-    local classW = classColors._msuf2Width or ctx.width or 720
-    local classColW = max(142, floor((classW - 24) / 4))
-    local classLabelW = max(76, min(112, classColW - 62))
+    local classColW, classLabelW = ClassColumns(classColors._msuf2Width or ctx.width or 720)
     for i, row in ipairs(rows) do
         row.position = { 12 + ((i - 1) % 4) * classColW, -34 - floor((i - 1) / 4) * 36, classLabelW, 44 }
     end
-    SchemaRows(ctx, classColors, rows)
+    local swatches = SchemaRows(ctx, classColors, rows)
+    ctx:AddResizeCallback(function()
+        local column, labelW = ClassColumns(classColors._msuf2Width)
+        for i, row in ipairs(rows) do
+            Parts.PlaceColorRow(swatches[row[2]], classColors, 12 + ((i - 1) % 4) * column, row.position[2], labelW)
+        end
+    end)
     Owned(ButtonAt(classColors, "Reset all class colors", 12, classResetY, 190, function()
         if ApiCall("ResetAllClassColors") then M.RefreshActiveHealthBackgroundInlinePreview()
         else

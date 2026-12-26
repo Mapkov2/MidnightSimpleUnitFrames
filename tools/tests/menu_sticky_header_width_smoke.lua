@@ -67,15 +67,16 @@ local function Select()
 end
 local entry = Select()
 Check(entry, "initial wide")
--- The public builder can reflow a retained entry while its stack is hosted.
-width = 900
+-- The public builder can reflow a retained entry while its stack is hosted. Every width here keeps the page's columns:
+-- under 956 it stacks them, which is a page of its own.
+width = 1000
 assert(M.BuildPageEntry(PAGE, false) == entry, "same layout slot rebuilt the page")
 Settle()
 Check(entry, "active shrink")
 M.RelayoutPageHeaderHost()
 Check(entry, "height-only relayout after shrink")
 -- A committed window resize deactivates the stack before selecting the page.
-for _, nextWidth in ipairs({ 1200, 900, 1300, 900 }) do
+for _, nextWidth in ipairs({ 1200, 1000, 1300, 1000 }) do
     width = nextWidth
     M.SetActivePageHeader(nil)
     M.activeKey = nil
@@ -107,7 +108,7 @@ assert(preview:IsShown() and visualWidth < beforeShrink and mw.win:GetScale() ==
     "only the preview should shrink during the partial animation")
 local oldWidth = width
 width = math.floor(width - (beforeShrink - visualWidth) + 0.5)
-assert(width >= 832 and width < oldWidth, "interrupted shrink must retain the normal columns layout slot")
+assert(width >= 956 and width < oldWidth, "interrupted shrink must retain the normal columns layout slot")
 M.HideSlashMenuAndMinibar(mw.win)
 assert(not preview:IsVisible() and not mw.win._msuf2WindowLayoutAnim, "closing must cancel the pending layout commit")
 assert(mw.win:GetScale() == beforeScale, "cancel left the retained window at its temporary scale")

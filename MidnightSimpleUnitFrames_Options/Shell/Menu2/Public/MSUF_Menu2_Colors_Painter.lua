@@ -716,10 +716,9 @@ function PainterBuild.PreviewShell(state)
     local width = section._msuf2Width or ctx.width or 720
     local innerW = width - 32
 
-    local previewW = innerW
     local host = PixelLayoutRegion(CreateFrame("Frame", nil, section))
     host:SetPoint("TOPLEFT", section, "TOPLEFT", 16, -38)
-    host:SetSize(previewW, 132)
+    host:SetSize(innerW, 132)
     -- Native preview elements can extend beyond their canvas while zoomed or
     -- panned. The paint buttons mirror those element bounds at a high frame
     -- level, so without a hard owner boundary an invisible target can reach
@@ -779,8 +778,6 @@ function PainterBuild.PreviewShell(state)
         end)
     end
 
-    local unitGap = 8
-    local unitPreviewW = max(1, floor((previewW - unitGap) * 0.5))
     -- The Player/Target boxes are the default tab's content, but their host is
     -- a fixed 132px frame, so creating them one deferred refresh later (see
     -- EnsureUnitBoxes below) never moves layout. Only when no deferred refresh
@@ -792,14 +789,13 @@ function PainterBuild.PreviewShell(state)
     -- in state.groupBox once EnsureGroupBox runs.
     SetZoomChromeShown(false)
     state.section, state.fixedPreview, state.paletteSection, state.innerW = section, fixedPreview, paletteSection, innerW
-    state.previewW, state.host, state.shield = previewW, host, shield
+    state.host, state.shield = host, shield
     state.RaiseZoomBars, state.CollectZoomBar = RaiseZoomBars, CollectZoomBar
     state.SetZoomChromeShown = SetZoomChromeShown
-    state.unitGap, state.unitPreviewW, state.unitBoxes = unitGap, unitPreviewW, unitBoxes
+    state.unitBoxes = unitBoxes
 end
 function PainterBuild.PreviewBoxes(state)
-    local ctx, host, previewW, CollectZoomBar = state.ctx, state.host, state.previewW, state.CollectZoomBar
-    local unitGap, unitPreviewW, unitBoxes = state.unitGap, state.unitPreviewW, state.unitBoxes
+    local ctx, host, unitBoxes, CollectZoomBar = state.ctx, state.host, state.unitBoxes, state.CollectZoomBar
     local Current = state.Current
 
     -- The color preview keeps zoom/pan but intentionally no layout editing,
@@ -830,7 +826,7 @@ function PainterBuild.PreviewBoxes(state)
     -- built lazily on first activation of the tab.
     local function EnsureCastBox()
         if state.castBox == nil then
-            local castBox = MakeUnitPreview(host, ctx, previewW, "target", "Target") or false
+            local castBox = MakeUnitPreview(host, ctx, host:GetWidth(), "target", "Target") or false
             state.castBox = castBox
             if castBox then
                 -- The first refresh creates the spell and time FontStrings after
@@ -857,7 +853,7 @@ function PainterBuild.PreviewBoxes(state)
     end
     local function EnsureGroupBox()
         if state.groupBox == nil then
-            local groupBox = MakeGroupPreview(host, ctx, previewW) or false
+            local groupBox = MakeGroupPreview(host, ctx, host:GetWidth()) or false
             state.groupBox = groupBox
             if groupBox then
                 groupBox._msuf2PaintReady = PaintReady
@@ -868,9 +864,19 @@ function PainterBuild.PreviewBoxes(state)
         return state.groupBox or nil
     end
 
-    local function WireUnitBox(box)
+    -- Player and Target share the host's width as it is when each is built, and again on every resize.
+    local unitGap = 8
+    local function MakeUnitBox(index, unitKey, displayName)
+        local width = max(1, floor((host:GetWidth() - unitGap) * 0.5))
+        local box = MakeUnitPreview(host, ctx, width, unitKey, displayName)
+        if not box then return end
+        box:ClearAllPoints()
+        box:SetPoint("TOPLEFT", host, "TOPLEFT", (index - 1) * (width + unitGap), 0)
+        box._msuf2ResizeColumn = { left = 0, right = 0, gap = unitGap, count = 2, index = index, y = 0 }
+        unitBoxes[#unitBoxes + 1] = box
         box._msuf2PaintReady = PaintReady
         WireZoomChrome(box.zoomBar, box.zoomHelpButton)
+        return box
     end
     -- Each preview box costs a comparable slice of the entry frame, so the
     -- Target box builds one short tick after Player instead of in the same
@@ -890,12 +896,8 @@ function PainterBuild.PreviewBoxes(state)
             or (ctx and ctx.wrapper and ctx.wrapper.IsVisible and not ctx.wrapper:IsVisible())
             or (ctx and ctx.key and M.activeKey and M.activeKey ~= ctx.key) then return end
         targetBoxPending = false
-        local targetBox = MakeUnitPreview(host, ctx, unitPreviewW, "target", "Target")
+        local targetBox = MakeUnitBox(2, "target", "Target")
         if not targetBox then return end
-        targetBox:ClearAllPoints()
-        targetBox:SetPoint("TOPLEFT", host, "TOPLEFT", unitPreviewW + unitGap, 0)
-        unitBoxes[#unitBoxes + 1] = targetBox
-        WireUnitBox(targetBox)
         if not inCategoryPass and not (ctx and ctx.wrapper and ctx.wrapper.IsShown and not ctx.wrapper:IsShown()) then
             state.ShowCategory(Current())
             RequestPreview(targetBox, "MSUF2_COLOR_PAINTER_TARGET_BOX")
@@ -913,13 +915,7 @@ function PainterBuild.PreviewBoxes(state)
         -- degraded clients) creation stays synchronous.
         if ctx and ctx._msuf2Building and C_Timer and C_Timer.After then return end
         unitBoxesBuilt = true
-        local playerBox = MakeUnitPreview(host, ctx, unitPreviewW, "player", "Player")
-        if playerBox then
-            playerBox:ClearAllPoints()
-            playerBox:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-            unitBoxes[#unitBoxes + 1] = playerBox
-            WireUnitBox(playerBox)
-        end
+        MakeUnitBox(1, "player", "Player")
         if C_Timer and C_Timer.After then
             targetBoxPending = true
             C_Timer.After(0.02, function()
@@ -1199,6 +1195,7 @@ function PainterBuild.PaintTargets(state)
     -- concise description in the preview card so its current content remains
     -- clear without duplicating the selector.
     local tabDescription = Label(section, "", 144, -14, innerW - 144, T.colors.muted)
+    ctx:AddResizeCallback(function() tabDescription:SetWidth(section._msuf2Width - 32 - 144) end)
 
     state.clickTargets = {}
     local picker = { host = host }

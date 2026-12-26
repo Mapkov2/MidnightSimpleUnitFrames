@@ -239,18 +239,23 @@ local function GroupRowSpec(row, kind)
     end
     return spec, get
 end
-local function GroupGradientRows(width)
+-- Where a gradient stop stands in a section of this width: x, y and label width.
+local function GroupGradientPlace(index, width)
     local columnWidth = max(92, floor((width - 24) / 3))
+    return 12 + (index - 1) * columnWidth, -140, min(58, columnWidth - 46)
+end
+local function GroupGradientRows(width)
     local rows = {}
     for i, row in ipairs({
         { "Low", "healthGradientLow", 1, 0, 0 },
         { "Mid", "healthGradientMid", 1, 1, 0 },
         { "High", "healthGradientHigh", 0, 1, 0 },
     }) do
+        local x, y, labelWidth = GroupGradientPlace(i, width)
         rows[i] = { "color", row[2], { row[3], row[4], row[5],
             current = function() return GeneralRGB(row[2], row[3], row[4], row[5]) end,
             reset = function() SetGroupRGB(row[2], nil, nil, nil, "MSUF2_GROUP_GRADIENT") end }, { row[1] }, inheritGradient = true,
-            position = { 12 + (i - 1) * columnWidth, -140, min(58, columnWidth - 46), 34 },
+            position = { x, y, labelWidth, 34 },
             reason = "MSUF2_GROUP_GRADIENT" }
     end
     return rows
@@ -401,4 +406,4 @@ CP.SetHealerManaTextRGB = SetHealerManaTextRGB
 CP.ApplyHealerManaText = ApplyHealerManaText
 CP.GroupRowSpec, CP.GroupColorRows = GroupRowSpec, GroupColorRows
 CP.GroupHealthColorEditable, CP.GroupDeadBgOn = GroupHealthColorEditable, GroupDeadBgOn
-CP.GroupPercentLabel = PercentLabel
+CP.GroupPercentLabel, CP.GroupGradientPlace = PercentLabel, GroupGradientPlace

@@ -573,26 +573,36 @@ do
     Check(M.SelectPage("opt_misc"), "returning to the original layout failed")
     Settle()
     Check(M.cache.opt_misc == entry and WidgetCount() == first, "return to original size grew the tree")
-    -- Cross the form-width cap in both directions on a real two-column section.
+    -- Cross the form-width cap in both directions on a real two-column section. Colors stacks its bar colors below 956
+    -- and keeps one page for each of the two layouts, so each is built once and then only resized.
     width, height = 932, originalH
     local colors = Select("opt_colors")
     M.ColorsSetPainterCategory("auras")
     Settle()
-    local auraSection = Check(colors.sections.colors_auras, "Colors has no Aura section")
-    auraSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
-    Settle()
-    local cards = Check(auraSection._msuf2ControlCards, "Aura colors cards did not build")
-    local left, right
-    for _, card in ipairs(cards) do
-        if card._msuf2ControlCardTitle == "Cooldown Timer Colors" then left = card end
-        if card._msuf2ControlCardTitle == "Timer Thresholds" then right = card end
+    local function AuraColumns(page)
+        local auraSection = Check(page.sections.colors_auras, "Colors has no Aura section")
+        auraSection._msuf2CollapsibleEntry.SetOpenImmediate(true)
+        Settle()
+        local left, right
+        for _, card in ipairs(Check(auraSection._msuf2ControlCards, "Aura colors cards did not build")) do
+            if card._msuf2ControlCardTitle == "Cooldown Timer Colors" then left = card end
+            if card._msuf2ControlCardTitle == "Timer Thresholds" then right = card end
+        end
+        Check(left and right, "Aura colors columns did not build")
+        return { page = page, section = auraSection, left = left, right = right }
     end
-    Check(left and right, "Aura colors columns did not build")
+    local stacked = AuraColumns(colors)
+    width = 1232
+    M.activeKey = nil
+    local columns = AuraColumns(Select("opt_colors"))
+    Check(columns.page ~= colors, "Colors kept its stacked layout in a wide window")
     local count = WidgetCount()
-    for _, nextWidth in ipairs({ 1232, 832, 1232, 932 }) do
+    for _, nextWidth in ipairs({ 972, 1232, 832, 1232, 932 }) do
         width = nextWidth
         M.activeKey = nil
-        Select("opt_colors")
+        local layout = width < 956 and stacked or columns
+        Check(Select("opt_colors") == layout.page, "Colors did not reuse the page of its layout")
+        local auraSection, left, right = layout.section, layout.left, layout.right
         local expected = math.min(width - 32, M.formContentMaxWidth or 980)
         Check(auraSection._msuf2Width == expected, "accordion body lost its width cap")
         local colW = math.max(310, math.floor((expected - 58) / 2))

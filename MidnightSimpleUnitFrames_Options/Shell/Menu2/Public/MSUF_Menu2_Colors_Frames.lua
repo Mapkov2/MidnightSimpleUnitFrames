@@ -65,15 +65,21 @@ local floor = Parts.floor
 local max = Parts.max
 local min = Parts.min
 
+-- The swatches and the reset under the scope bar's last row; a narrow section stacks the two swatches.
+local function BarGradientRows(scopeBottom, sectionW)
+    local colorY, compact = min(-104, scopeBottom - 54), sectionW < 560
+    return colorY, compact and (colorY - 86) or (colorY - 44), compact
+end
+local function PowerGradientX(sectionW) return max(360, floor(sectionW * 0.50)) end
 function Build.BarGradients(ctx, b)
-    local values, sectionW = GP.SCOPE_VALUES or {}, ctx.width or 720
+    local values = GP.SCOPE_VALUES or {}
+    -- The section's body is as wide as the page, up to the form's width (the page builder's rule).
+    local plannedW = min(ctx.width or 720, M.formContentMaxWidth or 980)
     local function HasOverride(value) return value ~= "shared" and ScopeHasOverride(value, "hlOverride") end
-    local scopeMetrics = W.MeasureScopeOverrideBar(values, { width = sectionW, hasOverride = HasOverride })
-    local scopeBottom = (scopeMetrics and scopeMetrics.bottomY) or -40
-    local colorY = math.min(-104, scopeBottom - 54)
-    local compact = sectionW < 560
-    local resetY = compact and (colorY - 86) or (colorY - 44)
-    return LaterColorsSection(b, "colors_bar_gradients", "Bar gradient colors", math.abs(resetY) + 54, true, function(section)
+    local _, plannedResetY = BarGradientRows(W.MeasureScopeOverrideBar(values, { width = plannedW, hasOverride = HasOverride }).bottomY, plannedW)
+    return LaterColorsSection(b, "colors_bar_gradients", "Bar gradient colors", 54 - plannedResetY, true, function(section)
+        -- A closed section can open at another width than the page was built for.
+        local sectionW = section._msuf2Width
         local scopeSpec = { id = Meta("bar_gradient.scope.selector", "ephemeral").controlId,
             kind = "segment", scope = "colors", applyDomain = "selection", scopeOwner = true,
             setting = "general.hpPowerTextSelectedKey", get = CurrentBarsScope, values = values,
@@ -92,15 +98,23 @@ function Build.BarGradients(ctx, b)
         RegisterControl(scopeBar, Meta("bar_gradient.scope.selector", "ephemeral"), "Editing:", "segment", values)
         Schema.ScopeOwner(scopeBar, "colors", nil, "general.hpPowerTextSelectedKey")
         Schema.Custom(scopeBar, scopeSpec)
+        local colorY, resetY, compact = BarGradientRows(scopeBar._msuf2BottomY, sectionW)
         local hint = W.Text(section, "Health and Power use separate gradient colors. Choosing a color creates a custom Bars override for the selected scope.",
             14, colorY + 28, sectionW - 28, T.colors.muted)
         hint:SetJustifyH("LEFT")
-        SchemaRows(ctx, section, {
-            GradientColorRow("health", { 14, colorY, compact and 180 or 190, 52 }),
-            GradientColorRow("power", { compact and 14 or math.max(360, floor(sectionW * 0.50)),
-                compact and (colorY - 38) or colorY, compact and 180 or 190, 52 }),
-        })
+        local powerRow = GradientColorRow("power", { compact and 14 or PowerGradientX(sectionW),
+            compact and (colorY - 38) or colorY, compact and 180 or 190, 52 })
+        local power = SchemaRows(ctx, section, { GradientColorRow("health", { 14, colorY, compact and 180 or 190, 52 }), powerRow })[powerRow[2]]
+        if not compact then
+            ctx:AddResizeCallback(function()
+                -- The scope bar's own reflow already moved the row down or up.
+                local _, _, _, _, y = power._msuf2Title:GetPoint()
+                Parts.PlaceColorRow(power, section, PowerGradientX(section._msuf2Width), y, 190)
+            end)
+        end
         Owned(ButtonAt(section, GRADIENT_RESET.label, 14, resetY, 180, ResetGradientColors, GRADIENT_RESET.path), "barGradients")
+        section._msuf2CursorY = resetY
+        b:FinishSection(section, 54)
     end)
 end
 
@@ -124,10 +138,10 @@ function Build.Background(ctx, b)
     ValueDropdownAt(ctx, background, "Background Color", 340, -46,
         ValueTextPairs "custom=Custom tint|match_health=Match health bar|class=Class color|health_gradient=Health gradient", 320,
         M.ColorsBackgroundMode.GetColor, ThenRefresh("SetColor"), Meta("background.color_mode"))
-    local previewWidth = max(300, min(648, (background._msuf2Width or ctx.width or 720) - 24))
+    local function PreviewWidth() return max(300, min(648, (background._msuf2Width or ctx.width or 720) - 24)) end
     local previewPanel = T.Panel(background, nil, T.colors.panel2 or { 0.014, 0.038, 0.072, 0.92 }, T.colors.borderSoft)
     previewPanel:SetPoint("TOPLEFT", background, "TOPLEFT", 12, -104)
-    previewPanel:SetSize(previewWidth, 66)
+    previewPanel:SetSize(PreviewWidth(), 66)
     local previewLabel = T.Font(previewPanel, "GameFontNormalSmall", "Preview", T.colors.muted)
     previewLabel:SetPoint("TOPLEFT", previewPanel, "TOPLEFT", 12, -8)
     local previewMode = T.Font(previewPanel, "GameFontHighlightSmall", "", T.colors.muted)
@@ -142,8 +156,12 @@ function Build.Background(ctx, b)
 
     local opacityWarning = LabelAt(background,
         "Background opacity is set to 0%.\nColor changes are invisible. Raise the opacity in the tint color picker.",
-        12, -222, previewWidth, "GameFontHighlightSmall", T.colors.warning)
+        12, -222, PreviewWidth(), "GameFontHighlightSmall", T.colors.warning)
     opacityWarning:SetHeight(42)
+    ctx:AddResizeCallback(function()
+        previewPanel:SetWidth(PreviewWidth())
+        opacityWarning:SetWidth(PreviewWidth())
+    end)
     local backgroundEntry = background._msuf2CollapsibleEntry
     local warningVisible, warningSummary
     refreshBackgroundPreview = function()
@@ -488,6 +506,15 @@ end
 local CAST_AT = { { "SetInterruptibleCastColor", 12, -10 }, { "SetNonInterruptibleCastColor", 12, -46 },
     { "SetInterruptFeedbackCastColor", 12, -82 }, { "SetCastbarTextColor", 360, -10 }, { "SetCastbarTargetNameColor", 360, -118 } }
 local CAST_GENERAL_AT = { { 12, -118 }, { 360, -46 }, { 360, -82 } }
+-- The custom color stands right of the override's dropdown, or under it where the section is too narrow.
+local OVERRIDE_MODE_X, OVERRIDE_MODE_W = 300, 190
+local function OverrideColorPlace(castW)
+    local x = min(max(OVERRIDE_MODE_X + OVERRIDE_MODE_W + 36, floor(castW * 0.56)), castW - 236)
+    if x < OVERRIDE_MODE_X + OVERRIDE_MODE_W + 24 then
+        return OVERRIDE_MODE_X, -246, max(120, min(230, castW - OVERRIDE_MODE_X - 76))
+    end
+    return x, -190, max(120, min(168, castW - x - 76))
+end
 function Build.Castbar(ctx, b)
     local castbar = ColorsSection(b, "colors_castbar", "Castbar Colors", 618, false)
     local castW = castbar._msuf2Width or ctx.width or 720
@@ -497,19 +524,14 @@ function Build.Castbar(ctx, b)
     BuildCastOverride(ctx, castbar, Parts.FOCUS_OVERRIDE, Parts.FOCUS_OVERRIDE_COLOR, -440)
     BuildCastOverride(ctx, castbar, Parts.GCD_OVERRIDE, Parts.GCD_OVERRIDE_COLOR, -478)
     LabelAt(castbar, "Player castbar override", 12, -170, 260, "GameFontNormal", T.colors.text)
-    local overrideModeX, overrideModeW = 300, 190
-    local overrideColorX = min(max(overrideModeX + overrideModeW + 36, floor(castW * 0.56)), castW - 236)
-    local overrideColorLabelW = max(120, min(168, castW - overrideColorX - 76))
-    local overrideColorY = -190
-    if overrideColorX < overrideModeX + overrideModeW + 24 then
-        overrideColorX = overrideModeX
-        overrideColorY = -246
-        overrideColorLabelW = max(120, min(230, castW - overrideColorX - 76))
-    end
+    local overrideColorX, overrideColorY, overrideColorLabelW = OverrideColorPlace(castW)
     local enable, mode = Parts.PLAYER_OVERRIDE, Parts.PLAYER_OVERRIDE_MODE
     local overrideColor = RowColorAt(ctx, castbar, Parts.PLAYER_OVERRIDE_COLOR, overrideColorX, overrideColorY, overrideColorLabelW)
+    ctx:AddResizeCallback(function()
+        Parts.PlaceColorRow(overrideColor, castbar, OverrideColorPlace(castbar._msuf2Width))
+    end)
     local overrideEnable
-    local overrideMode = ValueDropdownAt(ctx, castbar, mode.label, overrideModeX, -190, mode.values, overrideModeW, mode.get,
+    local overrideMode = ValueDropdownAt(ctx, castbar, mode.label, OVERRIDE_MODE_X, -190, mode.values, OVERRIDE_MODE_W, mode.get,
         { write = { source = G, call = mode.call,
             after = function(value)
                 SetControlEnabled(overrideColor, (overrideEnable and overrideEnable:GetChecked() and true or false) and value == "CUSTOM")

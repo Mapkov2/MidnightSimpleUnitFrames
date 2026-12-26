@@ -203,6 +203,16 @@ local function AttachNativeColorState(ctx, color)
         return M.ResolveContextColorReferences("class_power.current", { resourceToken = token, slot = slot })[1]
     end)
 end
+--- Places a color row's label and swatch; a resize callback moves a row that follows its section's width.
+function Parts.PlaceColorRow(color, section, x, y, labelWidth)
+    color._msuf2Title:ClearAllPoints()
+    color._msuf2Title:SetPoint("TOPLEFT", section, "TOPLEFT", x, y)
+    color._msuf2Title:SetWidth(labelWidth)
+    color:SetHitRectInsets(-labelWidth - 12, 0, 0, 0)
+    color:ClearAllPoints()
+    color:SetPoint("TOPLEFT", section, "TOPLEFT", x + labelWidth + 12, y + 2)
+end
+local function ColorLabelWidth(section, x) return min(230, max(86, (section._msuf2Width or 720) - x - 76)) end
 -- Shared completion keeps default resets, swatch geometry and badges with the
 -- existing color owner, after either the legacy or schema typed binding.
 function CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatchWidth, defaultRGB)
@@ -210,16 +220,16 @@ function CP.FinishColorRow(ctx, color, section, x, y, labelWidthOverride, swatch
     AttachDefaultColorBehavior(ctx, color, defaultRGB)
     if color._msuf2Title then
         local sx, sy = x or 0, y or 0
-        local sectionW = section._msuf2Width or 720
-        local labelWidth = tonumber(labelWidthOverride) or min(230, max(86, sectionW - sx - 76))
-        local buttonWidth = tonumber(swatchWidth) or 44
-        color._msuf2Title:ClearAllPoints()
-        color._msuf2Title:SetPoint("TOPLEFT", section, "TOPLEFT", sx, sy)
-        color._msuf2Title:SetWidth(labelWidth)
-        color:SetSize(buttonWidth, 18)
-        color:SetHitRectInsets(-labelWidth - 12, 0, 0, 0)
-        color:ClearAllPoints()
-        color:SetPoint("TOPLEFT", section, "TOPLEFT", sx + labelWidth + 12, sy + 2)
+        labelWidthOverride = tonumber(labelWidthOverride)
+        color:SetSize(tonumber(swatchWidth) or 44, 18)
+        Parts.PlaceColorRow(color, section, sx, sy, labelWidthOverride or ColorLabelWidth(section, sx))
+        if not labelWidthOverride then
+            ctx:AddResizeCallback(function()
+                -- A scope bar's own reflow may have moved the row.
+                local _, _, _, _, titleY = color._msuf2Title:GetPoint()
+                Parts.PlaceColorRow(color, section, sx, titleY, ColorLabelWidth(section, sx))
+            end)
+        end
         return color
     end
     return MoveWidget(color, section, x, y)

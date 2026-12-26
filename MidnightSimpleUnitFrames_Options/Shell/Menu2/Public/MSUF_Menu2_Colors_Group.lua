@@ -24,19 +24,24 @@ local GroupRows = { bind = function(ctx, control, row, kind)
     end
 end }
 local function BuildGroupFrameColors(ctx, b)
-    local pageW = b.width or ctx.width or 720
-    local cardW = max(320, pageW - 32)
     local health = Schema.Section(b:CollapsibleSection("colors_group_frames", "Health Bars", 184, true), "colors")
     local background = Schema.Section(b:CollapsibleSection("colors_group_frames_background", "Bar Background", 220, false), "colors")
     local state = Schema.Section(b:CollapsibleSection("colors_group_frames_state", "State Tints", 242, false), "colors")
     local highlights = Schema.Section(b:CollapsibleSection("colors_group_frames_highlights", "Group Highlights", 220, false), "colors")
     local healerMana = Schema.Section(b:CollapsibleSection("colors_group_frames_healer_mana", "Healer mana bars", 80, false), "colors")
+    -- A wide page keeps its sections at the form's width.
+    local cardW = max(320, health._msuf2Width)
     local RefreshStateTintControls = M.RefreshProxy()
     local rows = GroupColorRows(ctx, cardW, RefreshStateTintControls)
     Schema.Build(ctx, healerMana, rows.healerMana, GroupRows)
     local controls = Schema.Build(ctx, health, rows.health, GroupRows)
     M.Widgets.LabelAt(health, "Health gradient stops", 12, -104, cardW - 24, "GameFontNormalSmall", M.Theme.colors.muted)
-    Schema.Build(ctx, health, rows.gradient, GroupRows)
+    local stops = Schema.Build(ctx, health, rows.gradient, GroupRows)
+    ctx:AddResizeCallback(function()
+        for i, row in ipairs(rows.gradient) do
+            M.AdvancedColorsParts.PlaceColorRow(stops[row[2]], health, CP.GroupGradientPlace(i, health._msuf2Width))
+        end
+    end)
     Schema.Build(ctx, background, rows.background, GroupRows)
     Schema.Build(ctx, state, rows.state, GroupRows, controls)
     Schema.Build(ctx, highlights, rows.highlights, GroupRows)

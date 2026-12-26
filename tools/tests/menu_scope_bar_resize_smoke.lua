@@ -9,8 +9,11 @@
 --     inside its bar, and the section's controls below the buttons moved down
 --     with the extra rows, inside the section's new height;
 --   * widening again restores the original rows and every original position;
---   * a resized Gameplay page puts its columns where a page built at
---     that width has them, in both directions.
+--   * a resized Gameplay and Colors page puts its columns where a page built at
+--     that width has them, in both directions, and a section opened only after
+--     the resize too;
+--   * on every Colors tab no control and no text runs out of its card, panel or
+--     section after a resize that did not do so on a new page.
 -- Plain Lua 5.1, repo root and flavor as arguments.
 
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
@@ -124,7 +127,7 @@ for bar, layout in pairs(wideLayouts) do
     end
 end
 
--- What a page lays out in the named sections, by build order.
+-- What a page lays out in the named sections and its Player/Target preview boxes, by build order.
 local function ColumnLayout(entry, ids)
     local layout = {}
     local function Add(owner, object, name)
@@ -141,6 +144,13 @@ local function ColumnLayout(entry, ids)
         for i, child in ipairs({ section:GetChildren() }) do Add(section, child, id .. " child " .. i) end
         for i, region in ipairs({ section:GetRegions() }) do Add(section, region, id .. " region " .. i) end
     end
+    for _, record in ipairs(entry.pageHeaders or {}) do
+        for _, host in ipairs({ record.section:GetChildren() }) do
+            for _, box in ipairs({ host:GetChildren() }) do
+                if box._msuf2ColorPainterUnitKey then Add(host, box, "preview box " .. box._msuf2ColorPainterUnitKey) end
+            end
+        end
+    end
     return layout
 end
 local function Open(page, ids, width, open)
@@ -156,9 +166,12 @@ local function Open(page, ids, width, open)
     return entry
 end
 local GAMEPLAY = { "gameplay_timer", "gameplay_state", "gameplay_class_specific", "gameplay_crosshair" }
+local COLORS = { "colors_bar_gradients", "colors_background", "colors_classes" }
 local compared = 0
 for _, case in ipairs({
     { "gameplay", GAMEPLAY, 1468, 820 }, { "gameplay", GAMEPLAY, 1468, 668 }, { "gameplay", GAMEPLAY, 668, 1468 },
+    { "opt_colors", COLORS, 1468, 960 }, { "opt_colors", COLORS, 960, 1468 }, { "opt_colors", COLORS, 825, 668 },
+    { "opt_colors", COLORS, 1468, 820 }, { "opt_colors", COLORS, 825, 668, true },
 }) do
     local page, ids, from, to, openLate = case[1], case[2], case[3], case[4], case[5]
     local label = ("%s from %d to %d%s"):format(page, from, to, openLate and ", opened after the resize" or "")
@@ -167,7 +180,7 @@ for _, case in ipairs({
     local built = Open(page, ids, from, not openLate)
     Check(built.sections[ids[1]]._msuf2CollapsibleEntry.open == not openLate, label .. ": wrong section state before the resize")
     local resized = ColumnLayout(Open(page, ids, to, true), ids)
-    Check(M.cache[page] == built, label .. ": the page was rebuilt")
+    Check(M.cache[page] == built or page == "opt_colors", label .. ": the page was rebuilt")
     M.InvalidatePage(page)
     for name, place in pairs(ColumnLayout(Open(page, ids, to, true), ids)) do
         local got = Check(resized[name], label .. ": " .. name .. " is missing")
@@ -178,6 +191,67 @@ for _, case in ipairs({
         compared = compared + 1
     end
 end
-Check(compared > 100, "only " .. compared .. " places were compared")
+Check(compared > 300, "only " .. compared .. " places were compared")
+
+local SIDE = { LEFT = 0, RIGHT = 1 }
+local function Side(point) return SIDE[point:match("LEFT$") or point:match("RIGHT$")] or 0.5 end
+-- An object's left edge, measured from the left edge of the frame that holds it.
+local function Left(object, frame)
+    if object == frame then return 0 end
+    local point, relative, relativePoint, x = object:GetPoint(1)
+    local left = point and relative and Left(relative, frame)
+    return left and left + Side(relativePoint or point) * relative:GetWidth() + (x or 0) - Side(point) * object:GetWidth()
+end
+-- How far each shown control, text and texture ends past the frame that holds it (card, panel, row, section), by build order.
+local function Overhang(frame, path, found)
+    for kind, objects in pairs({ child = { frame:GetChildren() }, region = { frame:GetRegions() } }) do
+        for i, object in ipairs(objects) do
+            local name = path .. " > " .. kind .. " " .. i
+            local left = object:IsShown() and Left(object, frame)
+            if left then
+                found[name] = { over = left + object:GetWidth() - frame:GetWidth(), text = object._msuf2ColorLabel
+                    or object._msuf2SearchText or object.GetText and object:GetText() or object:GetObjectType() }
+            end
+            -- The client lays a segment's buttons out from its OnSizeChanged, which this world does not fire.
+            if kind == "child" and object:IsShown() and object._msuf2ControlKind ~= "segment" then Overhang(object, name, found) end
+        end
+    end
+    return found
+end
+local function PageOverhang(entry, ids)
+    local found = {}
+    for _, id in ipairs(ids) do Overhang(entry.sections[id], id, found) end
+    for i, record in ipairs(entry.pageHeaders) do Overhang(record.section, "page header " .. i, found) end
+    return found
+end
+for _, tab in ipairs({ "unit", "cast", "group", "resources", "auras" }) do
+    M.SetMenuStateValue("colorsPainterCategory", tab)
+    for _, widths in ipairs({ { 820, 668 }, { 668, 820 }, { 950, 832 }, { 1468, 960 }, { 1468, 1100 } }) do
+        M.InvalidatePage("opt_colors")
+        local ids, inside = {}, 0
+        for id, section in pairs(Open("opt_colors", {}, widths[1]).sections) do
+            if section._msuf2CollapsibleEntry then ids[#ids + 1] = id end
+        end
+        local built = Open("opt_colors", ids, widths[1], true)
+        local before = PageOverhang(built, ids)
+        local resized = Open("opt_colors", {}, widths[2])
+        local label = ("Colors tab %s from %d to %d"):format(tab, widths[1], widths[2])
+        Check(resized == built, label .. ": the page was rebuilt")
+        local places = PageOverhang(resized, ids)
+        M.InvalidatePage("opt_colors")
+        -- What already stands out on a new page (the caption beside a switch, a text frame longer than its words) may stay so.
+        for name, fresh in pairs(PageOverhang(Open("opt_colors", ids, widths[2], true), ids)) do
+            local place = places[name]
+            if place then
+                local allowed = math.max(0, fresh.over, before[name] and before[name].over or 0)
+                Check(place.over <= allowed + 0.5, ("%s: %s (%s) ends %d past its frame, on a new page %d")
+                    :format(label, name, tostring(place.text), place.over, allowed))
+                inside = inside + 1
+            end
+        end
+        Check(inside > 100, label .. ": only " .. inside .. " controls and texts were checked")
+    end
+end
+M.SetMenuStateValue("colorsPainterCategory", "unit")
 
 print(("menu_scope_bar_resize_smoke: ok (%s, %d rows wide, %d narrow)"):format(flavor, wideRows, narrowRows))

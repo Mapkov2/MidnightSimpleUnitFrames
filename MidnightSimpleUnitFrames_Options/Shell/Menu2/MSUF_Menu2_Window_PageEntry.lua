@@ -113,6 +113,9 @@ local function ResponsiveLayoutClass(key)
         return width < 692 and "compact" or "columns"
     elseif key == "gf_bars" or key:match("^uf_") then
         return width < 832 and "compact" or "columns"
+    elseif key == "opt_colors" then
+        -- UNIT_TWO_COLUMNS and BAR_TWO_COLUMNS (Public/MSUF_Menu2_Colors_Frames.lua) plus the page's 32 gutter.
+        return width < 832 and "stacked" or width < 956 and "stacked-bars" or "columns"
     elseif key == "profiles" then
         return "step" .. (M.ProfilesLayoutWidth(width - 32) or 0)
     end
