@@ -104,7 +104,8 @@ local function CompileSpec(scope, db, out, baseKind)
     end
     if GROUP_KINDS[scope] then return CompileGroupSpec(scope, db) end
     local unit = MSUF.UF.UnitScene.Normalize(scope)
-    return unit and MSUF.UF.Config.CompileSpec(unit, out, false, Profile(db))
+    -- Bar only: a picture shows no auras, and compiling them would leave this profile's in the live aura cache.
+    return unit and MSUF.UF.Config.CompileSpec(unit, out, true, Profile(db))
 end
 
 -- The size pass and ordinary pictures read the same live spec. A left-aligned group sample

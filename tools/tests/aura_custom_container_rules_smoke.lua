@@ -11,6 +11,8 @@ local w = World.Open(root, flavor, { open = false, beforeCore = function(world)
     env.C_Secrets = { GetSpellAuraSecrecy = function(spellID) return spellID == 57723 and 1 or 2 end }
     env.C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
     env.IsPlayerSpell = function() return false end
+    env.TotemFrame = false
+    env.UnitPowerMax = function() return 0 end
     env.C_Spell = {
         GetSpellInfo = function(id) return { name = "Spell" .. id, iconID = 100000 + id, spellID = id } end,
         GetSpellTexture = function(id) return 100000 + id end,
@@ -261,6 +263,35 @@ targetReminder.enabled = false
 Compile("target")
 CheckWatch(true, false)
 Equal(A3._reminderSelfCastState.target[1459], true, "another container on the same unit")
+
+-- A preview of another profile leaves the live watch and the live aura cache alone, whichever of the two has the reminder.
+do
+    local copy, picture = w.core.ProfileFields.CopySnapshot, w.core.MSUF2.FramePicture.Create(w.env.UIParent, 200, 100)
+    local function Previews(profile, active, label)
+        Model.editorReadProfile = profile
+        Compile()
+        Model.editorReadProfile = nil
+        CheckWatch(active, false)
+        A3.InvalidateUnitRuntimeConfig("player")
+        picture:Paint("player", profile)
+        picture:Hide()
+        CheckWatch(active, false)
+        Equal((A3._reminderSelfCastState.player or {})[22812] ~= nil, active, label .. " changed what the live reminder watches")
+        Equal(A3.ResolveUnitFrameConfig("player").spellIndicators ~= nil, active, label .. " left its auras in the live cache")
+    end
+    item = Reminder(8, true)
+    Compile()
+    local with = copy(w.env.MSUF_DB)
+    item.enabled = false
+    local without = copy(w.env.MSUF_DB)
+    item.enabled = true
+    Previews(without, true, "a profile without the reminder")
+    item.enabled = false
+    Compile()
+    Custom.CompileUnitCustomContainers({}, "target", {})
+    Previews(with, false, "a profile with the reminder")
+    Compile("target")
+end
 Custom.CompileUnitCustomContainers({}, "target", {})
 CheckWatch(false, false)
 Model.ResetCustomContainer("target", 1)

@@ -536,6 +536,11 @@ end
 -- [unit][spellID] = known: each unit's compile replaces its own set, so a removed reminder is not watched on.
 A3._reminderSelfCastState = A3._reminderSelfCastState or {}
 
+--- A preview compiles another profile. It must not change what the live reminders watch.
+local function DraftProfile()
+    return A3.MenuModel ~= nil and A3.MenuModel.editorReadProfile ~= nil
+end
+
 local function SetReminderSelfCastEvents(frame, enabled)
     local update = enabled and frame.RegisterEvent or frame.UnregisterEvent
     update(frame, "SPELLS_CHANGED")
@@ -722,13 +727,15 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
         local visible = true
         if selfCastOnly and not boundItemID and not (keepSpells and keepSpells[spellID] == true) then
             visible = CustomConfig.ReminderSpellIsSelfCastable(spellID)
-            local watched = A3._reminderSelfCastState[lane.unit]
-            if not watched then
-                watched = {}
-                A3._reminderSelfCastState[lane.unit] = watched
-                CustomConfig.EnsureReminderSelfCastWatch()
+            if not DraftProfile() then
+                local watched = A3._reminderSelfCastState[lane.unit]
+                if not watched then
+                    watched = {}
+                    A3._reminderSelfCastState[lane.unit] = watched
+                    CustomConfig.EnsureReminderSelfCastWatch()
+                end
+                watched[spellID] = visible
             end
-            watched[spellID] = visible
         end
         if visible then
             placedCount = placedCount + 1
@@ -1013,8 +1020,11 @@ local function ReleaseUnusedReminderWatch()
 end
 
 local function CompileUnitCustomContainers(auras, unit, frameSpec)
-    local previous = A3._reminderSelfCastState[unit]
-    A3._reminderSelfCastState[unit] = nil
+    local previous
+    if not DraftProfile() then
+        previous = A3._reminderSelfCastState[unit]
+        A3._reminderSelfCastState[unit] = nil
+    end
     local source = EffectiveUnitCustomContainers(auras, unit)
     if type(source) ~= "table" then
         if previous then ReleaseUnusedReminderWatch() end
