@@ -1326,7 +1326,6 @@ local function FullRefresh()
     --- Unit Frames turned off while playing leave their frames behind: a refresh builds nothing on them.
     local playerFrame = not MSUF.Lifecycle.SystemOff("unitframes") and GetPlayerFrame()
     if not playerFrame then return end
-    CPAuras.Rebuild()
 
     --- Edit mode: keep class power visible as live preview so bars-menu
     --- adjustments (width, height, offsets) are visible immediately.
@@ -1336,6 +1335,7 @@ local function FullRefresh()
     --- --- ClassPower ---
     local cpEnabled = (b.showClassPower ~= false)
     local resourceNeeded = cpEnabled or MSUF.ClassPowerConfig.OutputEnabled(b)
+    CPAuras.Rebuild(IS_CLASSIC or resourceNeeded)
     local amEnabled = (b.showAltMana == true)
     local powerType, renderMode, isAuraPower
     if resourceNeeded then

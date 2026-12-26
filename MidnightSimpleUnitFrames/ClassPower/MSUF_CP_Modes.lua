@@ -156,7 +156,18 @@ local function CP_PaintResourceText(txt, visual, textMode, value, maximum, predi
         return false
     end
     if textMode then
+        -- Missing Icicles also render as zero. Only stamp a real, readable count.
+        -- Recompiling wipes visual. Other writers and newly linked outputs reset the text stamp.
+        local icicles = textMode == "CURMAX" and visual.powerType == "ICICLES" and not predicted
+            and _issecretvalue and not _issecretvalue(value) and type(value) == "number" and value > 0
+            and not _issecretvalue(maximum) and type(maximum) == "number"
+        if icicles and txt._msufCPText == true and txt._msufCPShown
+            and visual.icicleCount == value and visual.icicleMax == maximum then return true end
         CP_ApplyConfiguredText(textMode, txt, value, maximum, predicted and "*" or nil)
+        if icicles then
+            visual.icicleCount, visual.icicleMax = value, maximum
+            txt._msufCPText = true
+        end
     elseif writeDefault then
         writeDefault(txt, value, maximum, predicted)
     elseif predicted then

@@ -159,7 +159,7 @@ function CPAuras.RefreshSpell(spellID, stateKind)
     local previous = CPAuras.bySpell[spellID]
     if previous then RemoveCachedAura(spellID, previous) end
     local current = FetchKnown(spellID)
-    return not CPAuras.SameState(previous, current, stateKind)
+    return stateKind == nil or not CPAuras.SameState(previous, current, stateKind)
 end
 
 function CPAuras.ActiveSpellKind(powerType, renderMode, spellID)
@@ -218,13 +218,12 @@ function CPAuras.Get(spellID)
     return FetchKnown(spellID)
 end
 
-function CPAuras.Rebuild()
+function CPAuras.Rebuild(populate)
     CPAuras.ClearAll()
-    local canFetchBySpell = C_UnitAuras and (
-        type(C_UnitAuras.GetPlayerAuraBySpellID) == "function"
-        or type(C_UnitAuras.GetUnitAuraBySpellID) == "function"
-    )
-    if canFetchBySpell then
+    local playerLookup = C_UnitAuras and type(C_UnitAuras.GetPlayerAuraBySpellID) == "function"
+    -- Only a full refresh without a resource consumer opts out. Keep alternate providers intact.
+    if populate == false and playerLookup then return end
+    if playerLookup or (C_UnitAuras and type(C_UnitAuras.GetUnitAuraBySpellID) == "function") then
         --- Only the small watched set matters to ClassPower. This avoids a
         --- full helpful-aura scan on secret UNIT_AURA fallback updates.
         for spellID in pairs(CPAuras.watched) do
@@ -274,9 +273,9 @@ function CPAuras.ProcessUnitAuraUpdate(unitAuraUpdateInfo, powerType, renderMode
         --- Icicles owns one exact player aura. Refresh it directly on each
         --- UNIT_AURA signal instead of relying on incremental aura identity,
         --- which can be restricted, incomplete, or unrelated on Midnight.
-        --- The returned applications value remains secret-safe because the
-        --- segmented renderer passes it only to native StatusBar setters.
-        CPAuras.RefreshSpell(CPConst.ICICLES and CPConst.ICICLES.AURA_ID, "stacks")
+        --- A cache read need not be a paint. Compare the delivered count at
+        --- the text sink and keep the deferred read for missing or expired data.
+        CPAuras.RefreshSpell(CPConst.ICICLES and CPConst.ICICLES.AURA_ID)
         return true
     end
 
