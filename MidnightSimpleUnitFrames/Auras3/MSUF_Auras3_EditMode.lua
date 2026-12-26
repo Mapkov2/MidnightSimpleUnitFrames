@@ -294,11 +294,8 @@ function A3.RefreshEditPreviewAnimation(unit, elapsed)
 end
 
 local function OpenAuras3PositionPopup(unit, parent)
-    if parent and parent._msufA3MoverKind then
-        ExportPublic("MSUF_EM2_ActiveAuraGroup", parent._msufA3MoverKind)
-        ExportPublic("MSUF_EM2_ActiveAuraUnit", unit)
-    end
     local EM2 = MSUF.EditModeController
+    if parent and parent._msufA3MoverKind then EM2.State.SelectAuraGroup(unit, parent._msufA3MoverKind) end
     if EM2 and EM2.Popups then
         return EM2.Popups.Open("aura_" .. tostring(unit or ""), parent)
     elseif EM2 and EM2.AuraPopup then

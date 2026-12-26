@@ -159,6 +159,13 @@ function State.GetUnitKey()    return unitKey end
 function State.GetProvider()   return provider end
 function State.IsExternalPreviewSuspended() return externalPreviewSuspended end
 
+--- An aura group is selected beside the unit key; like SetUnitKey it takes the arrow keys from a clicked preview.
+function State.SelectAuraGroup(unit, kind)
+    MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", CALLER)(nil)
+    ExportPublic("MSUF_EM2_ActiveAuraUnit", unit)
+    ExportPublic("MSUF_EM2_ActiveAuraGroup", kind)
+end
+
 function State.SetUnitKey(key)
     --- A preview's own arrow-key target outranks the unit key; a group sets its own after this call.
     MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", CALLER)(nil)

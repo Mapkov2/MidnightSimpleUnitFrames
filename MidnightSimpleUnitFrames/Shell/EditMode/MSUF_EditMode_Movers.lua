@@ -127,7 +127,9 @@ local function InspectMover(key, cfg)
         local inspect = cfg.popupType == "castbar" and CastbarElementAt or Movers.UnitElementAt
         component, slot = inspect(frame, x, y)
     end
-    if component then return EM2.Focus.OpenElement(key, component, slot) end
+    if not component then return end
+    EM2.State.SetUnitKey(key)
+    return EM2.Focus.OpenElement(key, component, slot)
 end
 
 local function UndoBeginMove(category, key)

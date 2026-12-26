@@ -606,9 +606,7 @@ local function SetActiveGroup(kind)
     if not GROUP_SPECS[kind] then return end
     local current = MSUF.PublicGlobals.MSUF_EM2_ActiveAuraGroup
     if current ~= kind and pf and pf.unit and pf.xBox then CommitFields() end
-    local export = (MSUF and MSUF.ExportPublic)
-    export("MSUF_EM2_ActiveAuraGroup", kind)
-    if pf and pf.unit then export("MSUF_EM2_ActiveAuraUnit", pf.unit) end
+    EM2.State.SelectAuraGroup(pf and pf.unit or MSUF.PublicGlobals.MSUF_EM2_ActiveAuraUnit, kind)
     if pf and pf:IsShown() then Sync() end
     -- The toolbar's selection, outline and "Only show this" follow the chosen lane.
     EM2.HUD.RefreshControls()

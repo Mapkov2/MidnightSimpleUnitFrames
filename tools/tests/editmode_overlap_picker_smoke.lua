@@ -353,11 +353,14 @@ core.MSUF2.PrepareLauncherWindow = function()
 end
 core.PublicGlobals.MSUF_OpenStandaloneOptionsWindow = function(page) editorPage = page end
 opened = nil
+assert(core.PublicGlobals.MSUF_EM2_ActiveAuraGroup == nil, "an aura group was selected before the right click")
 Fire(aura.Hitbox, "OnMouseDown", "RightButton")
 assert(not prepared and editorPage == nil and not menu and not opened, "aura right press opened before the click completed")
 Fire(aura.Hitbox, "OnMouseUp", "RightButton")
 world.widgets:RunTimers()
 assert(prepared and editorPage == "uf_player" and not menu and not opened, "aura right click did not open the editor: " .. tostring(editorPage))
+assert(core.PublicGlobals.MSUF_EM2_ActiveAuraUnit == "player" and core.PublicGlobals.MSUF_EM2_ActiveAuraGroup == "buff",
+    "a right click left the arrow keys on the selection before it")
 local request = core.PublicGlobals.MSUF_EM2_MenuFocusRequest
 assert(request and request.key == "player" and request.component == "auras" and request.slot == "buff"
     and request.pageKey == "uf_player", "editor did not open on the clicked aura lane")
@@ -471,6 +474,14 @@ do
     assert(opened == "player:buff" and popupAnchor == aura, "the aura match did not open its popup")
     aura._msufA3Covered = nil
     aura:Show()
+    -- The settings list selects its frame too: the arrow keys follow the name the toolbar shows.
+    local setUnitKey, selected = em.State.SetUnitKey, nil
+    em.State.SetUnitKey = function(key) selected = key end
+    Open(true)
+    Type("COOL essen")
+    Fire(box, "OnEnterPressed")
+    assert(selected == suiteKey, "the settings list left the arrow keys on the frame before it")
+    em.State.SetUnitKey = setUnitKey
     -- Capitals outside ASCII, as in the translated labels.
     local entry = em.Registry.Get(suiteKey)
     local label = entry.label

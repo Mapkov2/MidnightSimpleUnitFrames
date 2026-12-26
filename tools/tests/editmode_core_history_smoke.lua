@@ -439,6 +439,92 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
             em.Undo.DoUndo()
             Check(em.Undo.DoUndo() and Saved() == "500 300" and env.MSUF_DB.player.offsetX == oldX, name .. ": the older step touched the tooltip")
         end
+        -- The clicked sample takes the arrows from an element that has its own route.
+        local ownRoute = em.Registry.Get("external:historytest:minimap")
+        for _, kind in ipairs({ "external", "resource" }) do
+            em.State.SetUnitKey("external:historytest:minimap")
+            if kind == "resource" then ownRoute.externalPublicElement, ownRoute.popupType = false, "resource" end
+            local before = g.tooltipPosX
+            Arrow()
+            Check(g.tooltipPosX == before - 50 and extX == 0, kind .. ": the arrows moved the element selected before the tooltip")
+            if kind == "resource" then ownRoute.externalPublicElement, ownRoute.popupType = true, "external" end
+        end
+        em.State.SetUnitKey("external:historytest:minimap")
+        Check(em.Nudge.By(1, 0) and extX == 1, "a newly selected element did not take the arrows back")
+        em.Undo.DoUndo()
+        -- Samples and aura groups: what was clicked last moves, with the aura popup open or closed.
+        do
+            em.State.SetUnitKey("player")
+            local auras = em.Movers.GetAuraGroupAdapter()
+            local buffs, group = auras.KeyFor("player", "buff"), env.CreateFrame("Frame", nil, env.UIParent)
+            group._msufA3MoverKind, group._msufA3Unit = "buff", "player"
+            local castbarPreview = g.castbarPlayerPreviewEnabled
+            g.castbarPlayerPreviewEnabled = true
+            ns.Castbars.Previews.UpdatePlayerCastbarPreview()
+            local castbar = Named("MSUF_PlayerCastbarPreview")
+            local function ClickTooltip() handle:GetScript("OnMouseDown")(handle, "LeftButton") end
+            local function ClickCastbar()
+                castbar:GetScript("OnMouseDown")(castbar, "LeftButton")
+                castbar:GetScript("OnMouseUp")(castbar, "LeftButton")
+            end
+            local function OpenAuras() env.MSUF_OpenAuras3PositionPopup("player", group) end
+            local function Values()
+                local unit = env.MSUF_DB.auras3.perUnit and env.MSUF_DB.auras3.perUnit.player
+                local layout = unit and unit.layout or {}
+                return { tooltip = g.tooltipPosX, castbar = g.castbarPlayerOffsetX or 0,
+                    buff = layout.buffGroupOffsetX or 0, debuff = layout.debuffGroupOffsetX or 0 }
+            end
+            local function CheckMoves(order, wanted)
+                local before = Values()
+                Check(em.Nudge.By(1, 0), order .. ": the arrows moved nothing")
+                local after = Values()
+                for name, value in pairs(after) do
+                    Check((value ~= before[name]) == (name == wanted), ("%s: %s went from %s to %s"):format(order, name, before[name], value))
+                end
+                world.widgets:RunTimers(100)
+            end
+            auras.Select(buffs) ClickTooltip()
+            CheckMoves("aura group, then tooltip", "tooltip")
+            auras.Select(buffs)
+            CheckMoves("tooltip, then aura group", "buff")
+            OpenAuras() Check(em.AuraPopup.IsOpen(), "the aura popup did not open")
+            CheckMoves("aura popup opened", "buff")
+            ClickTooltip()
+            CheckMoves("open aura popup, then tooltip", "tooltip")
+            local debuffs = Named("MSUF_EM2_AuraPopup").debuffLaneBtn
+            debuffs:GetScript("OnClick")(debuffs)
+            CheckMoves("tooltip, then the open popup's debuffs", "debuff")
+            ClickCastbar()
+            CheckMoves("open aura popup, then castbar", "castbar")
+            OpenAuras()
+            CheckMoves("castbar, then right click on the aura group", "buff")
+            em.AuraPopup.Close()
+            ClickTooltip()
+            CheckMoves("closed aura popup, then tooltip", "tooltip")
+            -- The gamepad names its element with every step, also when Edit Mode already has it selected.
+            if world.client.isForever then
+                local watches, nudge
+                for index = 1, 60 do
+                    local name, value = debug.getupvalue(ns.PadNavigation.Watch, index)
+                    if name == "watches" then watches = value end
+                end
+                for _, watch in pairs(watches) do
+                    if watch.options and watch.options.backLabel == "Leave Edit Mode" then nudge = watch.options.nudge end
+                end
+                for _, selected in ipairs({ "player", "external:historytest:minimap" }) do
+                    em.State.SetUnitKey(selected)
+                    ClickTooltip()
+                    local tooltipX, playerX, ownX = g.tooltipPosX, env.MSUF_DB.player.offsetX, extX
+                    nudge(nil, { _barKey = selected }, 1, 0)
+                    Check(g.tooltipPosX == tooltipX and env.MSUF_DB.player.offsetX - playerX + extX - ownX == 1,
+                        "gamepad on " .. selected .. ": the clicked tooltip moved instead")
+                    em.Undo.DoUndo()
+                end
+            end
+            g.castbarPlayerPreviewEnabled = castbarPreview
+            ns.Castbars.Previews.UpdatePlayerCastbarPreview()
+            em.State.SetUnitKey("player")
+        end
         Mode("GAME", "FIXED")
         Check(Place() == "BOTTOMRIGHT -16 16", "the sample of the game tooltip is not where that one opens: " .. Place())
         Mode("GAME", "FIXED", 400, 250)

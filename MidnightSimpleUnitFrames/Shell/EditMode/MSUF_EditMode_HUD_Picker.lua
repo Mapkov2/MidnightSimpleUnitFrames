@@ -106,12 +106,12 @@ local function SelectFrameFromPicker(key)
     HUD.RefreshControls()
 end
 
---- The inspector row's picker: jump straight into a frame's settings page and do
---- nothing else. No mover popup, no pulse - this is pure menu navigation, which is
---- what the row's chevron has always advertised.
+--- The inspector row's picker: select a frame and jump straight into its settings
+--- page. No mover popup, no pulse: the row's chevron advertises menu navigation.
 local function OpenSettingsForKey(key)
     if BlockHUDConfigLocked() then return end
     if not key then return end
+    EM2.State.SetUnitKey(key)
     if EM2.Focus and EM2.Focus.SetSelection then
         EM2.Focus.SetSelection(key, nil, nil, { source = "hud-menu-picker", openSettings = true })
     end
@@ -315,7 +315,7 @@ function HUD.ToggleFramePicker()
     TogglePicker(DockUI.contextBtn, SelectFrameFromPicker)
 end
 
---- The inspector row's chevron: choose which settings page to open, nothing else.
+--- The inspector row's chevron: choose a frame and open its settings page.
 function HUD.ToggleMenuPicker()
     TogglePicker(DockUI.inspectorSelection, OpenSettingsForKey)
 end

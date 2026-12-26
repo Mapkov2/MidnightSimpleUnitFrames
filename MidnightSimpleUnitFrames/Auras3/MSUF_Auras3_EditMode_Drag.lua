@@ -20,7 +20,6 @@ local issecretvalue = issecretvalue
 local InCombatLockdown = InCombatLockdown
 -- Native aura buttons are Blizzard-owned; a raised accessor is a normal miss.
 local EM = A3.EditMode
-local ExportPublic = MSUF.ExportPublic
 local CALLER = "Auras3/MSUF_Auras3_EditMode_Drag.lua"
 local EM2 = MSUF.EditModeController
 local SyncPositionPopup = MSUF.Require("MSUF_SyncAuras3PositionPopup", CALLER)
@@ -366,8 +365,7 @@ end
 
 local function SelectAuraGroup(unit, kind)
     if not (unit and kind) then return end
-    ExportPublic("MSUF_EM2_ActiveAuraUnit", unit)
-    ExportPublic("MSUF_EM2_ActiveAuraGroup", kind)
+    EM2.State.SelectAuraGroup(unit, kind)
     local focus = EM2 and EM2.Focus
     if focus and focus.SetSelection then
         focus.SetSelection(FocusUnitFor(unit), "auras", kind, { source = "mover", menu = false })
@@ -377,8 +375,7 @@ end
 local function OpenAuraGroupPopup(group)
     if not (group and IsEditModeActive() and not IsConfigBlocked()) then return false end
     local open = MSUF.Require("MSUF_OpenAuras3PositionPopup", CALLER)
-    ExportPublic("MSUF_EM2_ActiveAuraGroup", group._msufA3MoverKind)
-    ExportPublic("MSUF_EM2_ActiveAuraUnit", group._msufA3Unit)
+    EM2.State.SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
     open(group._msufA3Unit, group)
     return true
 end
@@ -535,8 +532,7 @@ local function QueueAuraPendingDrag(group, button)
     if not IsEditModeActive() or IsConfigBlocked() then return false end
     local cx, cy = GetCursorPosition()
     if not (cx and cy) then return false end
-    ExportPublic("MSUF_EM2_ActiveAuraGroup", group._msufA3MoverKind)
-    ExportPublic("MSUF_EM2_ActiveAuraUnit", group._msufA3Unit)
+    EM2.State.SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
     group._suppressNextAuraClick = nil
     pendingAuraDragGroup = group
     pendingAuraDragStartX = cx
@@ -578,8 +574,7 @@ BeginAuraGroupDrag = function(self, fromMotion)
     if auraKey and movers and movers.GroupOf and movers.GroupOf(auraKey)
         and EM2.Ticker and EM2.Ticker.BeginDrag then
         if self.Raise then self:Raise() end
-        ExportPublic("MSUF_EM2_ActiveAuraGroup", self._msufA3MoverKind)
-        ExportPublic("MSUF_EM2_ActiveAuraUnit", self._msufA3Unit)
+        EM2.State.SelectAuraGroup(self._msufA3Unit, self._msufA3MoverKind)
         local start = fromMotion and pressX and pressY
             and { cursorPX = pressX, cursorPY = pressY, fromMotion = true }
             or (fromMotion and { fromMotion = true } or nil)
@@ -599,8 +594,7 @@ BeginAuraGroupDrag = function(self, fromMotion)
     if auraKey and movers and movers.MarkSelection then movers.MarkSelection(auraKey) end
     if self.Raise then self:Raise() end
 
-    ExportPublic("MSUF_EM2_ActiveAuraGroup", self._msufA3MoverKind)
-    ExportPublic("MSUF_EM2_ActiveAuraUnit", self._msufA3Unit)
+    EM2.State.SelectAuraGroup(self._msufA3Unit, self._msufA3MoverKind)
 
     local cfg = ReadGroupConfig(self._msufA3Unit, self._msufA3MoverKind)
     self._dragStartOffsetX = cfg.x
@@ -788,7 +782,12 @@ local function AuraGroupMouseUp(group, button)
     end
     local focus = EM2 and EM2.Focus
     if button == "RightButton" and focus and focus.OpenElement
-        and focus.OpenElement(group._msufA3Unit, "auras", group._msufA3MoverKind) then return end
+        and focus.OpenElement(group._msufA3Unit, "auras", group._msufA3MoverKind) then
+        -- After OpenElement: it first saves a half-typed value for the group selected before.
+        SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
+        if auraKey and movers and movers.MarkSelection then movers.MarkSelection(auraKey) end
+        return
+    end
     local picker = EM2 and EM2.OverlapPicker
     if not (picker and picker.TryOpen(group)) then OpenAuraGroupPopup(group) end
 end

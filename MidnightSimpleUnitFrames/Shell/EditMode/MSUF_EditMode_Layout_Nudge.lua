@@ -328,8 +328,18 @@ local function NudgeTarget(dx, dy, exactDelta)
     local s = exactDelta and 1 or GetStep()
     local ndx, ndy = dx * s, dy * s
 
+    -- The arrows move what was clicked last: a clicked preview leaves the older selection standing, and
+    -- State.SetUnitKey and State.SelectAuraGroup drop the preview for the next one.
+    local previewTarget = GetPreviewNudgeTarget()
+    if previewTarget then
+        previewTarget:Nudge(ndx, ndy)
+        if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
+        if EM2.Focus and EM2.Focus.NotifyPositionChanged then EM2.Focus.NotifyPositionChanged(nil, true) end
+        return true
+    end
+
     local activeGroup = EM2.Movers and EM2.Movers.ActiveGroup
-    if activeGroup and not GetPreviewNudgeTarget() then
+    if activeGroup then
         local groupLead, groupMembers = activeGroup()
         if groupMembers then
             return EM2.Ticker.NudgeGroup(groupLead, groupMembers, ndx, ndy)
@@ -337,8 +347,8 @@ local function NudgeTarget(dx, dy, exactDelta)
     end
 
     -- An open aura popup is the selection the toolbar shows. Opening it from
-    -- an aura group changes neither the unit key nor a preview target, so it
-    -- comes before the routes those choose.
+    -- an aura group does not change the unit key, so it comes before the
+    -- routes that chooses.
     local auraGroup = MSUF.PublicGlobals.MSUF_EM2_ActiveAuraGroup
     local auraPopupOpen = EM2.AuraPopup and EM2.AuraPopup.IsOpen()
     local auraPF = MSUF.Optional("MSUF_EM2_AuraPopup")
@@ -353,10 +363,8 @@ local function NudgeTarget(dx, dy, exactDelta)
 
     -- A dragged aura group, or one whose popup was closed, stays selected
     -- while the unit key still names the frame selected before it.
-    if not GetPreviewNudgeTarget() then
-        local auraUnit, auraKind = EM2.HUDSelection.AuraGroup()
-        if auraUnit then return NudgeAuraGroup(db, auraKind, auraUnit, ndx, ndy) end
-    end
+    local auraUnit, auraKind = EM2.HUDSelection.AuraGroup()
+    if auraUnit then return NudgeAuraGroup(db, auraKind, auraUnit, ndx, ndy) end
 
     local selectedKey = EM2.State.GetUnitKey and EM2.State.GetUnitKey() or nil
     local selectedCfg = selectedKey and EM2.Registry and EM2.Registry.Get(selectedKey) or nil
@@ -367,14 +375,6 @@ local function NudgeTarget(dx, dy, exactDelta)
     end
     if selectedCfg and selectedCfg.popupType == "resource" then
         return NudgeResource(selectedCfg, ndx, ndy)
-    end
-
-    local previewTarget = GetPreviewNudgeTarget()
-    if previewTarget then
-        previewTarget:Nudge(ndx, ndy)
-        if EM2.Movers and EM2.Movers.SyncAll then EM2.Movers.SyncAll() end
-        if EM2.Focus and EM2.Focus.NotifyPositionChanged then EM2.Focus.NotifyPositionChanged(nil, true) end
-        return true
     end
 
     if EM2.CastPopup and EM2.CastPopup.IsOpen() then

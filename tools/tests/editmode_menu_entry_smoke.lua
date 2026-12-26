@@ -127,7 +127,11 @@ if route == "focus" then
     assert(em.State.Enter("player"))
     em.Movers.Show()
     local mover = assert(em.Movers.Get("castbar_player"))
+    local sampleMoves = 0
+    core.PublicGlobals.MSUF_EM2_SetPreviewNudgeTarget({ Nudge = function() sampleMoves = sampleMoves + 1 end })
     mover:GetScript("OnClick")(mover, "RightButton")
+    em.Nudge.By(1, 0)
+    assert(em.State.GetUnitKey() == "castbar_player" and sampleMoves == 0, "a right click left the arrow keys on the selection before it")
     Settle()
     assert(M.cache.uf_editor.editorUI.inspectedKey == "Castbar time", "right-clicking the displayed timer did not open its component")
     assert(core.PublicGlobals.MSUF_EM2_MenuFocusRequest.consumed, "the Options route did not consume the exact component")

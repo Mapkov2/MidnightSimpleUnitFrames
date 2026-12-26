@@ -91,9 +91,9 @@ local function NudgeEditElement(_, control, dx, dy)
     local key = ElementKey(control)
     local state = editMode and editMode.State
     if not (key and state) then return end
+    MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", "Game/Forever/PadEditMode.lua")(nil)
     -- A selected aura group leaves the unit key on the frame selected before it.
     if state.GetUnitKey() ~= key or editMode.HUDSelection.AuraGroup() then
-        MSUF.Require("MSUF_EM2_SetPreviewNudgeTarget", "Game/Forever/PadEditMode.lua")(nil)
         state.SetUnitKey(key)
         if editMode.HUD and type(editMode.HUD.RefreshUnitSelector) == "function" then editMode.HUD.RefreshUnitSelector() end
         if editMode.Focus and type(editMode.Focus.SetSelection) == "function" then
