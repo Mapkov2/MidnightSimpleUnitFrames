@@ -90,4 +90,12 @@ for _, part in ipairs(ui.parts) do
 end
 assert(checked > 5 and prediction, "too few shared colors were opened: " .. checked)
 
+-- 2. The combat icon with crossed throwing weapons is called what it shows.
+local thrown
+M.editorUnitStatus = { unit = "player", value = "statusCombat" }
+for _, choice in ipairs(M.UnitPage.CurrentStatusSpec("player").symbols) do
+    if choice.value == "weapon_thrown_crossed" then thrown = M.Tr(choice.text) end
+end
+assert(thrown == "Wurfwaffen", "the thrown weapon icon reads " .. tostring(thrown))
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

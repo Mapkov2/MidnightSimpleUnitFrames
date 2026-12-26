@@ -1918,7 +1918,6 @@ L["text overlapping"] = "텍스트 겹침"
 L["Text X"] = "텍스트 X"
 L["Text Y"] = "텍스트 Y"
 L["Thick Outline"] = "두꺼운 윤곽선"
-L["Thorn"] = "가시"
 L["threat"] = "위협"
 L["Timer size"] = "타이머 크기"
 L["Tip of the Spear"] = "창끝"
@@ -9042,6 +9041,7 @@ L["Health text colors"] = "생명력 텍스트 색상"
 L["Power text colors"] = "자원 텍스트 색상"
 L["The same colors as the text settings named in the title."] = "제목에 표시된 텍스트 설정과 같은 색상입니다."
 L["Text color mode"] = "텍스트 색상 모드"
+L["Thrown"] = "투척 무기"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale, nil, true)

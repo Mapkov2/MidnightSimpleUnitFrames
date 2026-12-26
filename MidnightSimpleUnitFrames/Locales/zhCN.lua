@@ -2539,7 +2539,6 @@ L["text layer"] = "文字层"
 L["Text on detached bar"] = "分离栏上的文本"
 L["text overlapping"] = "文本重叠"
 L["Thick Outline"] = "粗轮廓"
-L["Thorn"] = "荆棘"
 L["threat"] = "威胁"
 L["Tip of the Spear"] = "利矛之刃"
 L["To"] = "至"
@@ -9210,6 +9209,7 @@ L["Health text colors"] = "生命值文本颜色"
 L["Power text colors"] = "资源文本颜色"
 L["The same colors as the text settings named in the title."] = "与标题所示文本设置使用相同的颜色。"
 L["Text color mode"] = "文本颜色模式"
+L["Thrown"] = "投掷武器"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale, nil, true)

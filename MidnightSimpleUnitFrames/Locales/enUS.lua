@@ -852,6 +852,7 @@ L["Health text colors"] = "Health text colors"
 L["Power text colors"] = "Power text colors"
 L["The same colors as the text settings named in the title."] = "The same colors as the text settings named in the title."
 L["Text color mode"] = "Text color mode"
+L["Thrown"] = "Thrown"
 end
 
 L["|cffffd700MSUF:|r Group Frames reset to defaults."] = "|cffffd700MSUF:|r Group Frames reset to defaults."

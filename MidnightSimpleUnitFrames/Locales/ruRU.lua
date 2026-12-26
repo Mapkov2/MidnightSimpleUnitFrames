@@ -1974,7 +1974,6 @@ L["text overlapping"] = "текст перекрывается"
 L["Text X"] = "Текст Х"
 L["Text Y"] = "Текст Y"
 L["Thick Outline"] = "Толстый контур"
-L["Thorn"] = "Торн"
 L["threat"] = "угроза"
 L["Tip of the Spear"] = "Наконечник копья"
 L["To"] = "Чтобы"
@@ -9056,6 +9055,7 @@ L["Health text colors"] = "Цвета текста здоровья"
 L["Power text colors"] = "Цвета текста ресурса"
 L["The same colors as the text settings named in the title."] = "Те же цвета, что и в настройках текста из заголовка."
 L["Text color mode"] = "Режим цвета текста"
+L["Thrown"] = "Метательное"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale, nil, true)

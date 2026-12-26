@@ -1938,7 +1938,6 @@ L["text overlapping"] = "sovrapposizione del testo"
 L["Text X"] = "Testo X"
 L["Text Y"] = "Testo Y"
 L["Thick Outline"] = "Contorno spesso"
-L["Thorn"] = "Spina"
 L["threat"] = "minaccia"
 L["Timer size"] = "Dimensioni del timer"
 L["Tip of the Spear"] = "Punta della lancia"
@@ -9066,6 +9065,7 @@ L["Health text colors"] = "Colori del testo salute"
 L["Power text colors"] = "Colori del testo risorsa"
 L["The same colors as the text settings named in the title."] = "Gli stessi colori delle impostazioni di testo indicate nel titolo."
 L["Text color mode"] = "Modalità colore del testo"
+L["Thrown"] = "Armi da lancio"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("itIT", LoadLocale, nil, true)

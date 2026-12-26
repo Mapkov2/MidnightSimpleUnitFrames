@@ -35,6 +35,8 @@ local MENU = {
     "Health gradient - high", "Friendly NPC", "Neutral NPC", "Enemy NPC", "Dead NPC", "Boss NPC", "Caster NPC", "Melee NPC", "Regular NPC",
     "Group font color", "Custom group name", "Choose a color relevant to this text.", "Edit the color used by this text.", "Health text colors",
     "Power text colors", "The same colors as the text settings named in the title.", "Text color mode",
+    -- Combat icon choice
+    "Thrown",
 }
 
 local function Formats(text)
