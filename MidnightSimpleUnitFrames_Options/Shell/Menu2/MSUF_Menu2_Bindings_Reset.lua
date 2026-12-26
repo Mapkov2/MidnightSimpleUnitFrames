@@ -116,7 +116,7 @@ local FONT_GENERAL_KEYS = KSW [[
 ]]
 local FONT_SCOPE_KEYS = KSW [[
     fontOverride fontStyle fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha
-    fontBaselineOffset nameClassColor npcNameRed nameNpcClassColor colorPowerTextByType colorHealthTextByHealth
+    fontBaselineOffset nameClassColor npcNameRed nameNpcClassColor colorPowerTextByType powerTextColorByType colorHealthTextByHealth
     fontOutline useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameShortenEnabled nameClipSide
     nameMaxChars nameNoEllipsis nameFormat shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots
 ]]

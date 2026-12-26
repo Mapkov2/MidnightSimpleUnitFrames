@@ -819,6 +819,18 @@ do
     local border = GF.CompileSpecFromConf("raid", raid).border
     Check(border.thickness == 7 and border.highlightThickness == 9, "Sync look skipped border thickness")
     Restore(base)
+    -- An older profile's own power text color, which the frame reads before the current one, travels with its owner.
+    db.general.colorPowerTextByType = false
+    party.fontOverride, party.fontStyle, party.powerTextColorByType = nil, { powerTextColorByType = true }, true
+    raid.fontOverride, raid.fontStyle, raid.powerTextColorByType, raid.colorPowerTextByType = nil, nil, nil, nil
+    Copy("party", "raid", Only("font"))
+    local ByType = mw.core.UF.Shared.ResolvePowerTextColorByType
+    Check(ByType(db.general, raid), "Font from Party lost the power text color of an older profile")
+    db.player.fontOverride, db.player.fontStyle, db.player.powerTextColorByType = nil, { powerTextColorByType = true }, true
+    db.target.fontOverride, db.target.fontStyle, db.target.powerTextColorByType = nil, nil, nil
+    Copy("player", "target", Only("texts"))
+    Check(ByType(db.general, db.target), "Texts from Player lost the power text color of an older profile")
+    Restore(base)
 
     priority.width, priority.height = 5, 4
     local liveW, liveH = GF.GetPriorityFrameMetrics("party")

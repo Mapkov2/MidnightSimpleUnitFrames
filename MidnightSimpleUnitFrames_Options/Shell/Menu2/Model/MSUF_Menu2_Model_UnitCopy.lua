@@ -72,7 +72,7 @@ local COPY_TEXT_FIELDS = WL [[
     fontOverride fontStyle fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontOutline
     fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha fontBaselineOffset
     useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
-    colorPowerTextByType colorHealthTextByHealth
+    colorPowerTextByType powerTextColorByType colorHealthTextByHealth
     nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameFormat
     shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots
     hpTextLeftFontSize hpTextCenterFontSize hpTextRightFontSize
