@@ -298,7 +298,7 @@ EffectPreview.ApplyDispelSymbolPreview = function(frame)
         tile:SetPoint("TOPLEFT", host, "TOPLEFT", slotX - baseX, slotY - baseY)
         tile:SetAlpha(alpha)
         DS.PreviewArt(tile.Texture, style,
-            (slots and slots[i] and slots[i].dispelType) or "Magic")
+            (slots and slots[i] and slots[i].dispelType) or A3.GetDispelColorPreviewType())
         tile:Show()
     end
     local tiles = host._msufA3PreviewTiles
@@ -374,7 +374,7 @@ function EffectPreview.PaintScene(frame, sensors)
             tile:SetPoint("TOPLEFT", host, "TOPLEFT", sx - x, sy - y)
             tile:SetSize(width or size, width or size)
             tile:SetAlpha(Clamp01(sensor.alpha, 1))
-            DS.PreviewArt(tile.Texture, sensor.style or "BLIZZARD", slots and slots[i] and slots[i].dispelType or "Magic")
+            DS.PreviewArt(tile.Texture, sensor.style or "BLIZZARD", slots and slots[i] and slots[i].dispelType or A3.GetDispelColorPreviewType())
             tile:Show()
         end
         for i = count + 1, #(host._msufA3PreviewTiles or {}) do host._msufA3PreviewTiles[i]:Hide() end

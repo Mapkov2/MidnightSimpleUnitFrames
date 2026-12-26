@@ -270,6 +270,34 @@ for _, kind in ipairs((only == nil or only == 3) and { "unit", "group" } or {}) 
     assert(Painted("_msufSceneDispelSymbol"), kind .. ": " .. info.symbol .. " picked, no symbol sample")
     assert(MarkText(box) == M.Tr(info.symbol), kind .. ": " .. info.symbol .. " paints its sample, the mark says " .. tostring(MarkText(box)))
     assert(not Painted("_msufSceneDispelOverlay"), kind .. ": the overlay sample stayed after another part was picked")
+    -- The one symbol shows the type whose color was edited last, as the overlay does.
+    local A3, G = mw.core.MSUF_Auras3, mw.core.PublicGlobals
+    if A3.SetDispelColorPreviewType then
+        local function Shows(host, dispelType, what)
+            local art = host._msufA3PreviewTiles[1].Texture
+            local name = tostring(art:GetAtlas() or art:GetTexture())
+            assert(name:lower():find(dispelType, 1, true), kind .. ": the " .. what .. " shows " .. name .. " instead of " .. dispelType)
+        end
+        local db = mw.env.MSUF_DB
+        if kind == "unit" then db.player.unitDispelSymbolMode = "TOP" else db.gf_party.dispelSymbolMode = "TOP" end
+        assert(A3.SetDispelColorPreviewType("Curse"))
+        G.MSUF_UFCore_NotifyConfigChanged("player", true, true, "SMOKE_DISPEL_TYPE")
+        mw.core.GF.InvalidateCompiledSpecs("party")
+        mw.core.ApplyService.NoteWrite()
+        box:RequestRefresh("SMOKE_DISPEL_TYPE") mw:RunTimers()
+        Shows(frame._msufSceneDispelSymbol, "curse", "symbol sample")
+        if kind == "unit" then
+            -- The live frame's symbol preview, drawn on the scene frame: this world spawns no unit frames.
+            G.MSUF_SetDispelSymbolPreview(true, info.scope)
+            frame.MSUFUnitKey = info.scope
+            assert(G.MSUF_ApplyDispelSymbolPreviewToFrame(frame))
+            frame.MSUFUnitKey = nil
+            Shows(frame._msufA3DispelSymbolPreview, "curse", "symbol on the frame")
+            G.MSUF_SetDispelSymbolPreview(false)
+            frame._msufA3DispelSymbolPreview:Hide()
+        end
+        A3.SetDispelColorPreviewType("Magic")
+    end
     ui:SelectPart(info.other) mw:RunTimers()
     assert(not Painted("_msufSceneDispelSymbol"), kind .. ": the symbol sample stayed after another part was picked")
     -- A click on the symbol in the preview opens the Dispel home from the home that was open.
