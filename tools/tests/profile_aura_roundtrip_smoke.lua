@@ -218,6 +218,33 @@ if source == "Mainline" then
     assert(H.Literal(DB(receiving)[key].clients[source].profileVariants) == H.Literal(kept),
         "import with variants excluded replaced an existing dormant variant")
 end
+-- The transfer switches are for texts that leave the account. A copy on it (the last argument of both calls) keeps its
+-- variants and never brings Blizzard's own layout; a restore point keeps its variants, too.
+do
+    local w = World(source)
+    local function Entries() return DB(w).profileVariants and #DB(w).profileVariants.entries or 0 end
+    DB(w).profileVariants = { version = 1, entries = { { name = "Healer", conditions = { specs = { ["62"] = true } },
+        patch = { { path = { "player", "width" }, value = 300 } } } } }
+    DB(w).general.blizzardEditModeSnapshot = { layoutName = "Own" }
+    local owner, api = w.env.MSUF_ActiveProfile, API(w)
+    api.MSUF_Profiles_SetExportBlizzardEditMode(true)
+    for index, case in ipairs({ { true, true }, { false, true }, { true, false }, { false, false } }) do
+        api.MSUF_Profiles_SetExportVariants(case[1])
+        api.MSUF_Profiles_SetImportVariants(case[2])
+        local text = assert(api.MSUF_ExportSelectionToString("all", nil, true))
+        local full = assert(api.MSUF_TryDecodeCompactString(text))
+        assert((full.msuf6 or full).payload.general.blizzardEditModeSnapshot == nil, "a copy brought Blizzard's own layout")
+        assert(api.MSUF_ImportIntoNewProfile("Copy " .. index, text, nil, true))
+        assert(Entries() == 1, "a copy lost its variants with the switches at case " .. index)
+        api.MSUF_SwitchProfile(owner)
+        assert(api.MSUF_ImportIntoNewProfile("Text " .. index, Export(w)))
+        assert(Entries() == (case[1] and case[2] and 1 or 0), "an ordinary text ignored the switches at case " .. index)
+        api.MSUF_SwitchProfile(owner)
+        assert(Entries() == 1, "the source lost its variants")
+        local point = assert(w.core.ProfileImportReview.PrepareSnapshot(DB(w)))
+        assert(#point.profileVariants.entries == 1, "a restore point lost its variants at case " .. index)
+    end
+end
 targetEntries[1].conditions = { context = "party" }
 local unchanged = H.Literal(variantBack.env.MSUF_GlobalDB)
 assert(not API(variantBack).MSUF_ImportIntoNewProfile("Conflict", Export(variantTarget)), "ambiguous variant merge succeeded")

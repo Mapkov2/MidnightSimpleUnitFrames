@@ -372,11 +372,14 @@ local function ValidateImport(decoded, mode, legacyRetail)
     return { profile = selected, isSnapshot = isSnapshot, auraClient = auraClient, legacyRetail = legacy }
 end
 
-local function PlanImport(input, mode)
+-- copy: the caller made this text from a profile on this account (MSUF_ExportSelectionToString), so it keeps its variants
+-- whatever the profiles page says. Never read from the text itself.
+local function PlanImport(input, mode, copy)
     local staged = MSUF_DeepCopy(input.profile)
     local plan = {
         isSnapshot = input.isSnapshot,
         schema = staged.schema,
+        variants = copy or MSUF_ProfileIO_ImportVariants,
     }
     local kind
     if plan.isSnapshot then
@@ -407,7 +410,7 @@ local function PlanImport(input, mode)
     payload.assistant = nil -- retired Assistant history (State/MSUF_RetiredData.lua)
     --- Variants that will not be imported are dropped before validation, so
     --- a string is never rejected for data the import leaves behind.
-    if kind~="all" or not MSUF_ProfileIO_ImportVariants then payload.profileVariants=nil end
+    if kind~="all" or not plan.variants then payload.profileVariants=nil end
     if payload.profileVariants~=nil and Variants then
         local clean,variantError=Variants.ValidateForProfile(payload,payload.profileVariants)
         if not clean then
@@ -415,7 +418,7 @@ local function PlanImport(input, mode)
         end
         payload.profileVariants=clean
     end
-    if not AuraTransfer.Prepare(plan, input.auraClient, MSUF_ProfileIO_ImportVariants, input.legacyRetail) then
+    if not AuraTransfer.Prepare(plan, input.auraClient, plan.variants, input.legacyRetail) then
         return nil, "invalid profile data", ImportFailedLine("Import failed: %s", "invalid profile data")
     end
     if not MSUF_ProfileIO_ImportBlizzardEM and type(payload.general) == "table" then
@@ -475,14 +478,14 @@ local function PlanImport(input, mode)
     end
     return plan
 end
-local function MSUF_ProfileIO_PrepareImport(str, mode, legacyRetail)
+local function MSUF_ProfileIO_PrepareImport(str, mode, legacyRetail, copy)
     local decoded, why, chatLine = DecodeImport(str, mode)
     if not decoded then return nil, why, chatLine end
     local input
     input, why, chatLine = ValidateImport(decoded, mode, legacyRetail)
     if not input then return nil, why, chatLine end
     local plan
-    plan, why, chatLine = PlanImport(input, mode)
+    plan, why, chatLine = PlanImport(input, mode, copy)
     if plan then MSUF_ProfileIO_CollectProfileMediaWarnings(plan.payload) end
     return plan, why, chatLine
 end
@@ -606,7 +609,7 @@ function ImportTx.Stage(plan, base)
             candidate.general = candidate.general or {}
             candidate.general.blizzardEditModeSnapshot = MSUF_DeepCopy(base.general and base.general.blizzardEditModeSnapshot)
         end
-        if not MSUF_ProfileIO_ImportVariants then
+        if not plan.variants then
             candidate.profileVariants = MSUF_DeepCopy(base.profileVariants)
         end
     else
@@ -635,7 +638,7 @@ function ImportTx.Stage(plan, base)
     --- Local variants kept across a full import are checked against the new
     --- settings they will overlay. They stay stored either way (they are the
     --- user's data); a mismatch is reported once after the commit.
-    if kind == "all" and not MSUF_ProfileIO_ImportVariants and candidate.profileVariants ~= nil and Variants then
+    if kind == "all" and not plan.variants and candidate.profileVariants ~= nil and Variants then
         local clean, why = Variants.ValidateForProfile(candidate, candidate.profileVariants)
         if clean then candidate.profileVariants = clean else plan.keptVariantsProblem = why end
     end
@@ -645,7 +648,7 @@ end
 --- Base content of the active profile for staging: the base snapshot (never
 --- a live variant overlay). Full imports can preserve local variants and aura data.
 function ImportTx.NeedsLiveBase(plan)
-    return plan.kind ~= "all" or not MSUF_ProfileIO_ImportVariants or not MSUF_ProfileIO_ImportBlizzardEM or plan.foreignAura
+    return plan.kind ~= "all" or not plan.variants or not MSUF_ProfileIO_ImportBlizzardEM or plan.foreignAura
         or (MSUF_DB and MSUF_DB[AuraTransfer.StorageKey])
 end
 
@@ -890,13 +893,13 @@ local function ApplyNewImport(name, plan)
     return ok, why, stage
 end
 
-local function MSUF_ImportIntoNewProfile(name, str, legacyRetail)
+local function MSUF_ImportIntoNewProfile(name, str, legacyRetail, copy)
     if Variants and not Variants.CanMutateProfile() then return false, "finish editing the variant first" end
     MSUF_ProfileIO_ResetImportWarnings()
     local target, why, stage = CheckNewImportName(name)
     if not target then return false, why, stage end
     local plan, chatLine
-    plan, why, chatLine = MSUF_ProfileIO_PrepareImport(str, "active", legacyRetail)
+    plan, why, chatLine = MSUF_ProfileIO_PrepareImport(str, "active", legacyRetail, copy)
     if not plan then
         print(chatLine)
         return false, why, "decode"
@@ -969,7 +972,7 @@ local function MSUF_ProfileIO_OverwriteProfile(profileKey, plan)
     local isActive = (profileKey == MSUF_ActiveProfile)
     local base = {}
     if type(existing) == "table" and (plan.foreignAura or existing[AuraTransfer.StorageKey]
-        or not MSUF_ProfileIO_ImportVariants or not MSUF_ProfileIO_ImportBlizzardEM) then
+        or not plan.variants or not MSUF_ProfileIO_ImportBlizzardEM) then
         base = MSUF.ProfileNormalize.ResolveStoredProfile(existing)
         if isActive and Variants and type(MSUF_DB) == "table" then
             local why
@@ -1199,9 +1202,8 @@ MSUF.ProfileImportReview = {
             source = "restore_point", markProfile = true, trustProfileMetadata = true,
             createGeneral = true, normalizePositions = true,
         })
-        -- Stage owns all current repairs. The snapshot's own variants are its
-        -- base too, so the ordinary import preference cannot replace them.
-        return ImportTx.Stage({ kind = "all", payload = candidate }, candidate)
+        -- Stage owns all current repairs. The snapshot keeps its own variants, whatever the ordinary import preference says.
+        return ImportTx.Stage({ kind = "all", payload = candidate, variants = true }, candidate)
     end,
     Commit = function(candidate, skipNativeLayout)
         return MSUF_ProfileIO_CommitImportToActiveProfile({ candidate = candidate, payload = candidate,

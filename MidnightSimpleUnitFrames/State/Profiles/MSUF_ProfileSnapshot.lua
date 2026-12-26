@@ -225,7 +225,7 @@ function UnitSelection.Commit(payload, selected, db)
     end
 end
 
-local function MSUF_SnapshotForKind(kind, selectedUnits)
+local function MSUF_SnapshotForKind(kind, selectedUnits, copy)
     if Variants and Variants.IsRecording() then return nil end
     MSUF_ProfileIO_EnsureCompleteProfileDB()
     local MSUF_DB
@@ -276,14 +276,15 @@ local function MSUF_SnapshotForKind(kind, selectedUnits)
     if MSUF.ProfileFields and MSUF.ProfileFields.StripExternal then MSUF.ProfileFields.StripExternal(payload) end
     payload.assistant = nil -- retired Assistant history (State/MSUF_RetiredData.lua)
     MSUF.ProfileNormalize.ClearStatusTest(payload)
-    Parts.AuraTransfer.ForExport(payload, kind == "all", MSUF_ProfileIO_ExportVariants)
-    if kind~="all" or not MSUF_ProfileIO_ExportVariants then payload.profileVariants=nil end
+    local variants = copy or MSUF_ProfileIO_ExportVariants
+    Parts.AuraTransfer.ForExport(payload, kind == "all", variants)
+    if kind~="all" or not variants then payload.profileVariants=nil end
     if type(payload.general) == "table" then
         payload.general.blizzardEditModeSnapshot = nil
     end
     --- The snapshot holds committed layout values only: Micro Menu and Bags
     --- values still pending a Reload are not exported (MSUF_EditMode_Blizzard.lua).
-    if kind == "all" and MSUF_ProfileIO_ExportBlizzardEM then
+    if kind == "all" and MSUF_ProfileIO_ExportBlizzardEM and not copy then
         local blizzSnapshot = type(MSUF_DB) == "table" and type(MSUF_DB.general) == "table"
             and MSUF_DB.general.blizzardEditModeSnapshot or nil
         if type(blizzSnapshot) == "table" then
@@ -305,8 +306,11 @@ local function MSUF_SnapshotForKind(kind, selectedUnits)
     }
 end
 
-local function MSUF_ExportSelectionToString(kind, selectedUnits)
-    local snap = MSUF_SnapshotForKind(kind, selectedUnits)
+-- copy: the text only becomes another profile on this account, so the profiles-page switches do not touch it. Its
+-- variants come along (MSUF_ImportIntoNewProfile takes the same argument), and Blizzard's own layout never does, or
+-- making that profile would move Blizzard's frames.
+local function MSUF_ExportSelectionToString(kind, selectedUnits, copy)
+    local snap = MSUF_SnapshotForKind(kind, selectedUnits, copy)
     if not snap then return nil end
     local exportSnap, wagoExport = MSUF_ProfileIO_MakeWagoSnapshot(snap)
     if wagoExport then
