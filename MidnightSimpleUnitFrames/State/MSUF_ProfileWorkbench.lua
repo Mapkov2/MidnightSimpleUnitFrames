@@ -589,19 +589,23 @@ end
 -- portraitOverlayAlign are not among them, they also choose the look (a portrait that fills the bar).
 local PLACES = { point = true, relativePoint = true, portraitDetachedPoint = true, portraitDetachedTo = true,
     targetsAttachPoint = true, attachGap = true, playerHPBarGap = true, minimapPos = true }
--- Suite's CDM.SLOTS use <slot>_x and <slot>_y directly in the module settings.
+-- Suite's CDM.SLOTS place a bar with <slot>_x, <slot>_y, <slot>_side and <slot>_gap directly in the module settings.
 local CDM_SLOTS = { ess = true, uti = true, def = true, ext = true, buf = true, bar = true,
     c1 = true, c2 = true, c3 = true, c4 = true, c5 = true, c6 = true }
+local CDM_PLACES = { x = true, y = true, side = true, gap = true }
 -- Frame coordinates include tier25X, petsY and detachedPowerBarOriginX. Growth directions and portrait zoom
--- centers also end in X and Y but do not place a frame.
+-- centers also end in X and Y but do not place a frame. A key ending in Point names the side its offsets count from.
 local function IsPlace(name, change)
     local path = change.path
-    if change.provider and #path == 5 and path[1] == "suiteSkin" and path[2] == "suite"
-        and path[3] == "modules" and path[4] == "cooldownManager" then
-        local slot = name:match("^([a-z0-9]+)_[xy]$")
-        if slot then return CDM_SLOTS[slot] end
+    if change.provider and #path == 5 and path[1] == "suiteSkin" and path[2] == "suite" and path[3] == "modules" then
+        if path[4] == "cooldownManager" then
+            local slot, field = name:match("^([a-z0-9]+)_([a-z]+)$")
+            if CDM_PLACES[field] then return CDM_SLOTS[slot] end
+        elseif path[4] == "dataTexts" and (name:find("^bar%d+Dock$") or name:find("^bar%d+MinimapDock")) then
+            return true
+        end
     end
-    return PLACES[name] or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
+    return PLACES[name] or name:find("[%l%d]Point$") or name:find("[%l%d][XY]$") and not name:find("Growth[XY]$") and not name:find("^portraitPan")
 end
 function W.Preserve(review, kind, preserve)
     for _, change in ipairs(review.changes) do

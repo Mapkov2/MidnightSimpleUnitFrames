@@ -230,6 +230,34 @@ do
         F.Write(db, row[1], row.original)
     end
 end
+-- The Suite saves its places through a provider: the side they hang on stays together with their offsets.
+do
+    local function Modules(imported)
+        return {
+            actionbars = { bar1Point = imported and 5 or 8, bar1X = imported and 1 or 0, bar1KeybindPoint = imported and 7 or 3 },
+            dataTexts = { bar1Point = imported and 2 or 9, bar1Dock = imported and 2 or 1, bar12MinimapDock = imported,
+                bar1MinimapDockGap = imported and 12 or 0, minimizedWindowsPoint = imported and 8 or 3, bar1Height = imported and 30 or 20 },
+            cooldownManager = { ess_anchor = imported and 1 or 2, ess_side = imported and 2 or 1, ess_gap = imported and 16 or 2,
+                ess_x = imported and 9 or 0, ess_spacing = imported and 7 or 3 },
+            tooltipDetails = { cursorPoint = imported and 2 or 3, cursorX = imported and 5 or 16 },
+        }
+    end
+    local imports = { bar1Height = true, ess_spacing = true }
+    local saved = { suite = { modules = Modules(false) } }
+    W.RegisterProvider("suiteSkin", { Capture = function() return saved end, Restore = function(value) saved = value return true end })
+    local import = assert(W.Snapshot())
+    import.providers.suiteSkin.suite.modules = Modules(true)
+    local places = assert(W.ReviewSnapshot(import, "Suite places"))
+    W.Preserve(places, "positions", true)
+    assert(W.CommitReview(places))
+    for module, settings in pairs(Modules(false)) do
+        for key, own in pairs(settings) do
+            local want, now = imports[key] and Modules(true)[module][key] or own, saved.suite.modules[module][key]
+            assert(now == want, ("Keep positions: %s.%s should be %s after the import, but is %s"):format(module, key, tostring(want), tostring(now)))
+        end
+    end
+    W.RegisterProvider("suiteSkin", { Capture = function() return {} end, Restore = function() return true end })
+end
 -- A setting the profile always derives from another one is offered once: its own row would decide nothing.
 do
     local general, S = db.general, F.CopySnapshot(db.general)
