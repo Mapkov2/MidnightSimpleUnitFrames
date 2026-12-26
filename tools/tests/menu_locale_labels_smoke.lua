@@ -98,4 +98,48 @@ for _, choice in ipairs(M.UnitPage.CurrentStatusSpec("player").symbols) do
 end
 assert(thrown == "Wurfwaffen", "the thrown weapon icon reads " .. tostring(thrown))
 
+-- 3. Slider boxes show words in the menu language and accept them again, next to the English ones.
+local function Slider(scope, matches)
+    if ui.scope ~= scope then ui:SetScope(scope) mw:RunTimers() end
+    for _, part in ipairs(ui.parts) do
+        for _, setting in ipairs(part.settings) do
+            if matches(setting) then
+                ui:SelectPart(part.key, false)
+                mw:RunTimers()
+                assert(ui:Reveal(scope, part.key, setting), "the row does not open on " .. scope)
+                mw:RunTimers()
+                return assert(ui.unitEditorWidgets[setting.key], "the row built no slider on " .. scope)
+            end
+        end
+    end
+end
+local function Type(slider, typed, value, shown)
+    local set = slider.SetValue
+    function slider:SetValue(new) set(self, new) World.FireScript(self, "OnValueChanged", self:GetValue()) end
+    World.FireScript(slider.editBox, "OnEditFocusGained")
+    slider.editBox:SetText(typed)
+    World.FireScript(slider.editBox, "OnEnterPressed")
+    World.FireScript(slider.editBox, "OnEditFocusLost")
+    mw:RunTimers()
+    slider.SetValue = set
+    assert(slider:GetValue() == value, typed .. " gives " .. tostring(slider:GetValue()))
+    assert(slider.editBox:GetText() == shown, typed .. " shows " .. tostring(slider.editBox:GetText()))
+    assert(slider.editBox:GetWidth() >= M.Theme.MeasureTabWidth(shown), shown .. " does not fit its box")
+end
+mw.env.MSUF_DB.boss.rangeFadeEnabled = true
+M.ShowPrompt = function() end
+local rate = Slider("boss", function(setting) return setting.control == "menu2.uf_boss.unit.range_fade.update_rate" end)
+assert(rate or client ~= "Mainline", "no update rate row")
+if rate then
+    Type(rate, "7 / Sek.", 7, "7 / Sek.")
+    Type(rate, " STANDARD ", 0, "Standard")
+    Type(rate, "9 / sec", 9, "9 / Sek.")
+    Type(rate, "abc7", 9, "9 / Sek.")
+end
+local duration = assert(Slider("player", function(setting) return setting.label == "Maximum duration" end), "no aura duration row")
+Type(duration, "30", 30, "30s")
+Type(duration, "aus", 0, "Aus")
+Type(duration, "45s", 45, "45s")
+Type(duration, " off ", 0, "Aus")
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

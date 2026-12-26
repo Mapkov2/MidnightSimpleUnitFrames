@@ -7,8 +7,8 @@ local floor = math.floor
 local Schema = M.ControlSchema
 local function BossUpdateRateValue(value)
     local rate = floor((tonumber(value) or 0) + 0.5)
-    if rate <= 0 then return "Standard" end
-    return tostring(rate) .. " / sec"
+    if rate <= 0 then return M.Tr("Standard") end
+    return M.Format("%d / sec", rate)
 end
 local BOSS_UPDATE_RATE_WARNING = "MSUF2_BOSS_RANGE_UPDATE_RATE_WARNING"
 local function MaybeShowBossUpdateRateWarning(rate)
@@ -26,12 +26,14 @@ local function MaybeShowBossUpdateRateWarning(rate)
     return true
 end
 local function StyleBossUpdateRate(updateRate, unit)
-    if updateRate.SetValueBoxWidth then updateRate:SetValueBoxWidth(76) end
+    if updateRate.SetValueBoxWidth then updateRate:SetValueBoxWidth(T.MeasureTabWidth(M.Tr("Standard"), 76)) end
     if updateRate.SetValueFormatter then updateRate:SetValueFormatter(BossUpdateRateValue) end
     if updateRate.SetValueParser then
         updateRate:SetValueParser(function(value)
-            if value:lower():match("^%s*standard%s*$") then return 0 end
-            return tonumber((value:gsub("%s*/%s*sec%s*$", "")))
+            local Fold = M.Search.Text.FoldSearchCase
+            value = Fold(value):match("^%s*(.-)%s*$")
+            if value == "standard" or value == Fold(M.Tr("Standard")) then return 0 end
+            return tonumber((value:gsub("%s*/%D*$", "")))
         end)
     end
     local function PaintBossRateValue(value)

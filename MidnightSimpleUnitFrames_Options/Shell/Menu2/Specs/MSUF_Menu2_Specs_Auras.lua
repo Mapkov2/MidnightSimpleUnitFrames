@@ -303,19 +303,7 @@ local function OrderingRows(lane)
     end)
 end
 
--- The Maximum duration slider reads "Off" at 0 and "Ns" above it (7.0: AuraControls.ConfigureMaxDurationSlider).
-local function MaxDurationFormat(control)
-    local Round = M.AuraSettings.Round
-    control:SetValueFormatter(function(value)
-        value = Round(value)
-        return value <= 0 and "Off" or (tostring(value) .. "s")
-    end)
-    control:SetValueParser(function(value)
-        value = tostring(value or ""):lower()
-        if value == "off" then return 0 end
-        return tonumber(value:match("%d+"))
-    end)
-end
+local function MaxDurationFormat(control) M.AuraControls.MaxDurationFormat(control) end
 local MAX_DURATION_TIP = { "Maximum duration",
     "Off shows auras of any duration. Otherwise, auras whose total duration exceeds this number of seconds are hidden." }
 

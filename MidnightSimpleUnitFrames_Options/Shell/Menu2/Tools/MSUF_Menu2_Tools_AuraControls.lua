@@ -129,21 +129,28 @@ local function ConfigureAuraSpellPriorityDrag(row, handle, listChild, rowHeight,
     row:HookScript("OnHide", function() ClearDragState(false) end)
 end
 
-local function ConfigureMaxDurationSlider(slider)
-    if not slider then return slider end
+--- The Maximum duration slider reads "Off" at 0 and "Ns" above it.
+local function MaxDurationFormat(slider)
+    if slider.SetValueBoxWidth then slider:SetValueBoxWidth(M.Theme.MeasureTabWidth(M.Tr("Off"), slider.editBox:GetWidth())) end
     if slider.SetValueFormatter then
         slider:SetValueFormatter(function(value)
             value = Round(value)
-            return value <= 0 and "Off" or (tostring(value) .. "s")
+            return value <= 0 and M.Tr("Off") or (tostring(value) .. "s")
         end)
     end
     if slider.SetValueParser then
         slider:SetValueParser(function(value)
-            value = tostring(value or ""):lower()
-            if value == "off" then return 0 end
+            local Fold = M.Search.Text.FoldSearchCase
+            value = Fold(value):match("^%s*(.-)%s*$")
+            if value == "off" or value == Fold(M.Tr("Off")) then return 0 end
             return tonumber(value:match("%d+"))
         end)
     end
+end
+
+local function ConfigureMaxDurationSlider(slider)
+    if not slider then return slider end
+    MaxDurationFormat(slider)
     AddTooltip(slider, "Maximum duration",
         "Off shows auras of any duration. Otherwise, auras whose total duration exceeds this number of seconds are hidden.")
     return slider
@@ -305,6 +312,7 @@ M.Assign(M.AuraControls, {
     BlockedSpellList = BlockedSpellList,
     CompactSpellRow = CompactSpellRow,
     ConfigureAuraSpellPriorityDrag = ConfigureAuraSpellPriorityDrag,
+    MaxDurationFormat = MaxDurationFormat,
     ConfigureMaxDurationSlider = ConfigureMaxDurationSlider,
     FilterSpellEntries = FilterSpellEntries,
     FirstUnblockedSpell = FirstUnblockedSpell,
