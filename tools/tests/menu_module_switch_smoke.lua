@@ -61,6 +61,17 @@ Check(hp == "RIGHT" and hrel == switch and hrp == "RIGHT" and hx == 4 and hit:Ge
 World.FireScript(hit, "OnClick", "LeftButton")
 Expect(false, "label click")
 
+-- A translated word is shown whole or not at all: 34 of the 38 px beside the knob are its room.
+local StringWidth = state.GetStringWidth
+for px, shown in pairs({ [15.4] = true, [34] = true, [36.4] = false, [54.5] = false }) do
+    state.GetStringWidth = function() return px end
+    switch:SetChecked(px > 40)
+    Check(state:IsShown() == shown, "a state word of " .. px .. " px is " .. (shown and "hidden" or "shown"))
+end
+state.GetStringWidth = StringWidth
+switch:SetChecked(false)
+Check(state:IsShown(), "the state word stayed hidden")
+
 ------------------------------------------------------------------ the head row at the smallest windows
 -- Content width = window - rail - 32; a page section is 32 narrower. MIN_WINDOW_W 900: full rail 200, mini rail 48.
 local function Build(page, contentW)

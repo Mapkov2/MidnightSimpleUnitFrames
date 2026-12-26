@@ -637,6 +637,8 @@ local function PaintModuleSwitchState(button)
     -- The knob sits at the right while on.
     local x = MODULE_SWITCH_PAD + MODULE_SWITCH_KNOB + MODULE_SWITCH_FREE / 2
     state:SetPoint("CENTER", button, on and "RIGHT" or "LEFT", on and -x or x, 0)
+    -- A longer word ("Désactivé") would run under the knob: the knob and the track's color still tell the state.
+    state:SetShown(state:GetStringWidth() <= MODULE_SWITCH_FREE - 4)
 end
 function W.ModuleSwitchAt(parent, label)
     local btn = W.SwitchAt(parent, label, 0, 0, 1, "LEFT")
@@ -647,9 +649,6 @@ function W.ModuleSwitchAt(parent, label)
     btn._msuf2Label:ClearAllPoints()
     btn._msuf2Label:SetPoint("RIGHT", btn, "LEFT", -MODULE_SWITCH_GAP, 0)
     local state = T.Font(btn, "GameFontHighlightSmall", "", T.colors.title, "control")
-    state:SetWidth(MODULE_SWITCH_FREE - 4)
-    state:SetJustifyH("CENTER")
-    state:SetWordWrap(false)
     btn._msuf2ModuleState = state
     local setChecked = btn.SetChecked
     btn.SetChecked = function(self, value)
