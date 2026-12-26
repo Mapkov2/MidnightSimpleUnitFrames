@@ -10,6 +10,7 @@ local mw = World.Open(root, client, {
     end,
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
 })
+World.InstallColorSelect(mw)
 local M, db = mw.M, mw.env.MSUF_DB
 local H = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
 db.player.width, db.player.enabled, db.player.fontOverride = 439, false, true
@@ -63,6 +64,36 @@ end
 assert(ui:SelectPart("Health"))
 assert(not ui.scopeBadge:IsShown() and ui.headerSubtitle:GetText() == M.Tr("Unit Frames and Group Frames"), "shared health styling scope")
 assert(H.Literal(db.auras3) == originalAuras, "opening shared dummy materialized private aura settings")
+do
+    -- A drag of the shared icon border and shadow colors repaints the dummy before the picker closes.
+    local before = ui.inspectedKey
+    assert(ui:SelectPart("Auras", true))
+    mw:RunTimers()
+    local paint, open, paints, picker = M.AurasPage.PaintSharedSample, M.Widgets.OpenColorContextPicker, 0, nil
+    M.AurasPage.PaintSharedSample = function(...) paints = paints + 1 return paint(...) end
+    M.Widgets.OpenColorContextPicker = function(...) picker = open(...) return picker end
+    M.UnitEditorAuraRows.AppearanceActions(ui, ui.partByKey.Auras)[1].click(ui.header)
+    M.Widgets.OpenColorContextPicker = open
+    local dragged = 0
+    for _, owner in ipairs(assert(picker, "the color picker did not open").owners) do
+        if owner._msuf2ColorLabel == "Icon Border Color" or owner._msuf2ColorLabel == "Icon Shadow Color" then
+            paints, dragged = 0, dragged + 1
+            picker:SetOwner(owner)
+            picker:Apply(.31, .42, .53)
+            mw:RunTimers()
+            assert(paints > 0, owner._msuf2ColorLabel .. ": a drag left the dummy unpainted")
+        end
+    end
+    assert(dragged == 2, "the shared icon colors are missing")
+    picker:Finish(true)
+    mw:RunTimers()
+    M.AurasPage.PaintSharedSample = paint
+    assert(ui:SelectPart(before, true))
+    mw:RunTimers()
+    for kind, style in pairs(db.auras3.shared.appearanceIconStyles) do
+        assert(style.styleBorderColor[1] == 0 and style.styleShadowColor[1] == 0, "Cancel kept a dragged color of " .. kind)
+    end
+end
 assert(sample.host:IsVisible() and sample.root:IsActive())
 local spec = assert(sample.unit:Frame().MSUFSpec)
 assert(spec.enabled and spec.width == 232 and spec.fontSize ~= db.player.fontSize, "sample used a Player override")

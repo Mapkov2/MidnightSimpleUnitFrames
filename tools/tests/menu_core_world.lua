@@ -445,4 +445,23 @@ function MenuWorld.Open(root, flavor, options)
     return handle
 end
 
+-- ColorSelect with its native texture slots, so the real color picker can open.
+function MenuWorld.InstallColorSelect(mw)
+    local create = mw.env.CreateFrame
+    mw.env.CreateFrame = function(kind, ...)
+        local frame = create(kind, ...)
+        if kind ~= "ColorSelect" then return frame end
+        for _, slot in ipairs({ "ColorWheel", "ColorValue" }) do
+            frame["Set" .. slot .. "Texture"] = function(self, texture) self[slot] = texture end
+            frame["Set" .. slot .. "ThumbTexture"] = function(self, path)
+                self[slot .. "Thumb"] = self:CreateTexture()
+                self[slot .. "Thumb"]:SetTexture(path)
+            end
+            frame["Get" .. slot .. "ThumbTexture"] = function(self) return self[slot .. "Thumb"] end
+        end
+        function frame:SetColorRGB(r, g, b) self.r, self.g, self.b = r, g, b end
+        return frame
+    end
+end
+
 return MenuWorld

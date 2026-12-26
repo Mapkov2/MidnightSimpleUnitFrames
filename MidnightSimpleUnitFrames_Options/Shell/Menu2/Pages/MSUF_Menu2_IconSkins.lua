@@ -1220,7 +1220,7 @@ local function BuildCustomLook(P, b, section)
         { controls = { shadowSize, shadowAlpha }, on = ShadowEnabled },
     }))
     if W.AttachContextColorShortcut and M.AurasParts and M.AurasParts.IconStyleColorOptions then
-        local options = M.AurasParts.IconStyleColorOptions("all")
+        local options = M.AurasParts.IconStyleColorOptions("all", function() P.preview.Refresh() end)
         options.tooltipText = function(button) return button.reason or "Open the colors used in this area." end
         W.AttachContextColorShortcut(section, options)
         section.skinReason = SkinReason

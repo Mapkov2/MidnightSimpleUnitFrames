@@ -2,6 +2,7 @@
 local root, flavor = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, flavor, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, beforeCore = World.InstallNativeUnitInputs })
+World.InstallColorSelect(mw)
 local M = mw.M
 local Page, Catalog = M.IconSkinsPage, M.RuntimeControlCatalog
 local saved, specs, enabled, refuse = {}, {}, true, nil
@@ -479,6 +480,29 @@ local colors = default._msuf2ContextColorShortcut._msuf2ContextColorOptions.getT
 local customColors = P.custom._msuf2ContextColorShortcut._msuf2ContextColorOptions.getTargets()
 assert(#colors == 2 and #customColors == 2 and colors[1].label == "Skin Color" and colors[2].label == "Gloss Color")
 assert(customColors[1].label == "Icon Border Color" and customColors[2].label == "Icon Shadow Color")
+do
+    -- A drag in the color picker repaints the preview before the picker closes.
+    local paint, open, paints, picker = Page.PaintSample, M.Widgets.OpenColorContextPicker, 0, nil
+    Page.PaintSample = function(icon, key, size, skinId)
+        if key == "buff" and not skinId then paints = paints + 1 end
+        return paint(icon, key, size, skinId)
+    end
+    M.Widgets.OpenColorContextPicker = function(...) picker = open(...) return picker end
+    P.preview.Refresh()
+    local once = paints
+    P.custom._msuf2ContextColorShortcut:GetScript("OnClick")(P.custom._msuf2ContextColorShortcut)
+    M.Widgets.OpenColorContextPicker = open
+    for _, owner in ipairs(assert(picker, "the color picker did not open").owners) do
+        paints = 0
+        picker:SetOwner(owner)
+        picker:Apply(.31, .42, .53)
+        Settle()
+        assert(once > 0 and paints == once, owner._msuf2ColorLabel .. ": a drag painted the preview " .. paints .. " times")
+    end
+    picker:Finish(true)
+    Settle()
+    Page.PaintSample = paint
+end
 colors[1].setRGB(0.1, 0.2, 0.3)
 colors[2].setRGB(0.4, 0.5, 0.6)
 assert(Page.Look().styleSkinColor[1] == 0.1 and Page.Look().styleSkinGlossColor[3] == 0.6)

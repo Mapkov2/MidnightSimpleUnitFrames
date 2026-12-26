@@ -254,7 +254,9 @@ function Aura.AppearanceActions(ui, part)
     local palette = M.EditorRows.PartPalette(ui, part)
     local function Open(button)
         if ui.scope ~= "all frames" or M.activeKey ~= ui.ctx.key or ui.inspectedKey ~= part.key or M.BlockCombatAction() then return end
-        local options = M.AurasParts.IconStyleColorOptions(part.appearanceKind)
+        local options = M.AurasParts.IconStyleColorOptions(part.appearanceKind, function()
+            if ui.sharedSample then ui.sharedSample:RequestRefresh() end
+        end)
         local targets = options.getTargets()
         if palette then
             local extra, _, initial = palette.targets()

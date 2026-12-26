@@ -369,9 +369,9 @@ local function CreateIconStyleApply(StyleState, iconStyleGates)
         elseif type(Model.WriteSharedAppearanceValue) == "function" then
             Model.WriteSharedAppearanceValue(appearanceKind, key, value)
         end
-        if previewOnly ~= true then ApplyIconStyleRuntime(reason) end
         if key == "styleBorderEnabled" or key == "styleShadowEnabled" then iconStyleGates.Apply() end
-        RefreshStylePreview()
+        -- The runtime apply repaints the preview itself.
+        if previewOnly == true then RefreshStylePreview() else ApplyIconStyleRuntime(reason) end
     end
     local function FlushIconStyleApply()
         if not iconStyleApplyPending then return end
@@ -474,15 +474,16 @@ end
 -- The editor's Icon Border & Shadow rows (Specs/MSUF_Menu2_Specs_AurasStyling.lua) write and apply through the same helpers.
 Parts.CreateIconStyleApply = CreateIconStyleApply
 -- The editor's Icon Border & Shadow Colors palette of one aura type (the three-dot shortcut the page's section carried): the same two shared
--- colors, written and applied through the same helpers; the editor's shared sample repaints itself, so the page's preview and gates are idle.
+-- colors, written and applied through the same helpers. refreshPreview repaints the caller's own preview while a color is dragged.
 local function Idle() end
 local ICON_STYLE_BORDER_DEFAULT = { 0, 0, 0, 1 }
 local ICON_STYLE_SHADOW_DEFAULT = { 0, 0, 0, 0.8 }
-function Parts.IconStyleColorOptions(kind)
+function Parts.IconStyleColorOptions(kind, refreshPreview)
     local writeAll = kind == "all" or kind == nil
     local readKind = writeAll and "buff" or kind
     local kinds = writeAll and Model.ALL_APPEARANCE_KINDS or { readKind }
-    local Apply, IconStyleWrite = CreateIconStyleApply({ appearanceKind = readKind, writeAll = writeAll, RefreshStylePreview = Idle }, { Apply = Idle })
+    local Apply, IconStyleWrite = CreateIconStyleApply(
+        { appearanceKind = readKind, writeAll = writeAll, RefreshStylePreview = refreshPreview or Idle }, { Apply = Idle })
     local function ReadColor(colorKey, defaultColor)
         local c = type(Model.ReadSharedAppearanceValue) == "function"
             and Model.ReadSharedAppearanceValue(readKind, colorKey, defaultColor) or defaultColor
