@@ -78,6 +78,15 @@ function Variants.CancelRecording(apply,msufFirst)
     if apply~=false then ApplyAfterRecording(current,"PROFILE_VARIANT_EDIT_CANCEL") end
     return true
 end
+local function Untouched(field,current)
+    -- Without the provider, this recording has no base for the external settings.
+    local root=field.path[1]
+    if recording.base[root]==nil and Fields.IsExternal(root) then return true end
+    -- A provider can apply a reset as its current default instead of nil.
+    local expected=field.value
+    if field.remove and Fields.CheckExternal then expected=Fields.CheckExternal(field.path,nil,true) end
+    return Fields.Equal(Fields.Read(current,field.path),expected)
+end
 function Variants.SaveRecording()
     if not recording then return false,"no profile variant is being edited" end
     if InCombatLockdown() then return false,"profile variants cannot be edited in combat" end
@@ -88,10 +97,12 @@ function Variants.SaveRecording()
     -- A field of the entry the recording left untouched stays, even when it
     -- equals the base right now; a field set back to its base is dropped.
     local recorded={}
-    for _,field in ipairs(patch) do recorded[Fields.ID(field.path)]=true end
+    for i,field in ipairs(patch) do recorded[Fields.ID(field.path)]=i end
     for _,field in ipairs(recording.entry.patch) do
-        if not recorded[Fields.ID(field.path)] and Fields.Equal(Fields.Read(current,field.path),field.value) then
-            patch[#patch+1]={path=Fields.Copy(field.path),value=Fields.Copy(field.value),remove=field.remove}
+        local index=recorded[Fields.ID(field.path)]
+        if (not index or field.remove) and Untouched(field,current) then
+            -- Keep the reset even if Diff recorded its resolved value. ValidatePatch copies the entry.
+            patch[index or #patch+1]=field
         end
     end
     patch,err=Fields.ValidatePatch(patch)
