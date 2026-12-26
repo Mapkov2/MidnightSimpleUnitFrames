@@ -80,6 +80,7 @@ function ns.EventBus:Unregister(event, key) self.listeners[key] = nil end
 function ns.Require(name)
     if name == "MSUF_RegisterAnyEditModeListener" then return function(callback) editChanged = callback end end
     if name == "MSUF_PixelLayoutRegion" then return function(frame) return frame end end
+    if name == "MSUF_EM_UndoBeginChange" or name == "MSUF_EM_UndoCommitChange" then return noop end
     error("unexpected dependency: " .. name)
 end
 ns.Translate = function(value) return value end

@@ -386,7 +386,8 @@ local function OnEvent(_, event, a, b, c, d, e, f)
         editing, manualPreview = false, false
         for _, id in ipairs(Bars.Order) do
             local state = Bars.States[id]
-            if state.frame then state.frame:StopMovingOrSizing() state.frame:EnableMouse(false) end
+            -- A drag cut here is not saved; the bar goes back to its saved place for the fight.
+            if state.frame then Bars.ApplyStyle(state) end
             Show(state, Clock())
         end
         SyncEvents()

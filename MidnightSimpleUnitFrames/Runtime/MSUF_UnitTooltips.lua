@@ -878,6 +878,7 @@ do
                 if not p then return end
                 local g = MSUF_EnsuredGeneral()
                 if not g then return end
+                Require("MSUF_EM_UndoBeforeChange", FILE)("general", "tooltip", true)
                 local left = tonumber(g.tooltipPosX)
                 local bottom = tonumber(g.tooltipPosY)
                 if left == nil then left = p:GetLeft() or 0 end
@@ -1039,7 +1040,9 @@ do
         MSUF_Tooltip_Button(p, "Tooltip settings", 20, -72, 190, MSUF_Tooltip_OpenTooltipSettings)
         MSUF_Tooltip_Button(p, "Miscellaneous", 224, -72, 190, MSUF_Tooltip_OpenMiscSettings)
         MSUF_Tooltip_Button(p, "Reset position", 20, -120, 394, function()
+            Require("MSUF_EM_UndoBeginChange", FILE)("general", "tooltip", "Reset")
             MSUF_Tooltip_ResetPosition()
+            Require("MSUF_EM_UndoCommitChange", FILE)()
             Require("MSUF_Tooltip_ShowEditPreview", FILE)()
         end)
         local em2 = Optional("MSUF_EM2")
@@ -1115,19 +1118,28 @@ do
                 p:SetMovable(true)
                 p:SetClampedToScreen(true)
                 p:StartMoving()
+                self._dragging = true
+                Require("MSUF_EM_UndoBeginChange", FILE)("general", "tooltip", "Move")
+                -- Written while it moves, like the other movers: combat then keeps the place, Cancel All takes it back.
+                self:SetScript("OnUpdate", function() MSUF_Tooltip_SavePosition(p) end)
             end
         end)
 
-        dh:SetScript("OnDragStop", function(self)
+        local function StopDrag(self)
+            if not self._dragging then return end
+            self._dragging = nil
+            self:SetScript("OnUpdate", nil)
             local p = self:GetParent()
-            if not p then return end
             p:StopMovingOrSizing()
             p:SetMovable(false)
-            MSUF_Tooltip_SavePosition(p)
+            if self:IsVisible() then MSUF_Tooltip_SavePosition(p) end
+            Require("MSUF_EM_UndoCommitChange", FILE)()
             C_Timer.After(0.05, function()
                 if self then self._msufTooltipSuppressClick = nil end
             end)
-        end)
+        end
+        dh:SetScript("OnDragStop", StopDrag)
+        dh:SetScript("OnHide", StopDrag)
 
         dh:SetScript("OnMouseDown", function(self, button)
             if button == "LeftButton" then

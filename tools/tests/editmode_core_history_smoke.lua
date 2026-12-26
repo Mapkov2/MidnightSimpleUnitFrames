@@ -374,6 +374,121 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(H.GetHistoryState().undoLabel == "Nudge frame: Minimap",
         "an external undo label must read \"Nudge frame: <shown name>\": " .. tostring(H.GetHistoryState().undoLabel))
     Check(em.Undo.DoUndo() and extX == 0, "external nudge undo failed")
+    -- The unit tooltip's sample: shown only for a place of its own, where the live tooltip opens, and each move is one step.
+    do
+        local g, showSample = env.MSUF_DB.general, env.MSUF_Tooltip_ShowEditPreview
+        local provider, anchor, oldX = g.unitTooltipProvider, g.unitTooltipAnchor, env.MSUF_DB.player.offsetX
+        local function Named(name)
+            for _, frame in ipairs(world.widgets.frames) do if frame:GetName() == name then return frame end end
+        end
+        local function Mode(source, place, x, y)
+            H.CaptureHistory("Tooltip", "test:tooltip", function()
+                g.unitTooltipProvider, g.unitTooltipAnchor, g.tooltipPosX, g.tooltipPosY = source, place, x, y
+                ns.Tooltips.Refresh()
+            end)
+            showSample()
+        end
+        Mode("MSUF", "FIXED", 500, 300)
+        local sample, handle = Named("MSUF_PlayerInfoFrame"), Named("MSUF_TooltipDragHandle")
+        Check(sample:IsShown() and handle:IsShown(), "a fixed tooltip has no sample")
+        local function Place()
+            local corner, _, _, x, bottom = sample:GetPoint(1)
+            return ("%s %s %s"):format(corner, x, bottom)
+        end
+        local function Saved() return ("%s %s"):format(tostring(g.tooltipPosX), tostring(g.tooltipPosY)) end
+        Check(Place() == "BOTTOMLEFT 500 300", "the sample is not at the saved place: " .. Place())
+        local function Drag()
+            handle:GetScript("OnDragStart")(handle)
+            sample.left, sample.bottom = 777, 222
+            handle:GetScript("OnDragStop")(handle)
+            sample.left, sample.bottom = nil, nil
+        end
+        local function Arrow()
+            handle:GetScript("OnMouseDown")(handle, "LeftButton")
+            Check(em.Nudge.By(-50, 0), "the arrow keys refused the tooltip")
+        end
+        local function Reset()
+            handle._msufTooltipSuppressClick = nil
+            handle:GetScript("OnMouseUp")(handle, "LeftButton")
+            local popup = Named("MSUF_TooltipMiniSettingsPopup")
+            for _, frame in ipairs(world.widgets.frames) do
+                if frame:GetParent() == popup and frame._label and frame._label:GetText() == "Reset position" then
+                    return frame:GetScript("OnClick")(frame)
+                end
+            end
+            error("Reset position is missing")
+        end
+        for _, move in ipairs({
+            { "drag", Drag, "777 222", "BOTTOMLEFT 777 222" }, { "arrow", Arrow, "450 300", "BOTTOMLEFT 450 300" },
+            { "reset", Reset, "nil nil", "BOTTOMRIGHT -16 180" },
+        }) do
+            local name, act, saved, place = unpack(move)
+            Mode("MSUF", "FIXED", 500, 300)
+            em.State.SetUnitKey("player")
+            local steps = H.GetHistoryState().undoCount
+            Check(em.Nudge.By(9, 0), "player nudge before the tooltip failed")
+            act()
+            world.widgets:RunTimers(100)
+            Check(Saved() == saved, name .. ": the tooltip was saved at " .. Saved())
+            Check(H.GetHistoryState().undoCount == steps + 2, name .. ": the tooltip move is no step of its own")
+            Check(em.Undo.DoUndo() and Saved() == "500 300" and env.MSUF_DB.player.offsetX == oldX + 9, name .. ": Undo took the wrong step")
+            Check(Place() == "BOTTOMLEFT 500 300", name .. ": after Undo the sample stands at " .. Place())
+            Check(em.Undo.DoRedo() and Saved() == saved and Place() == place, name .. ": Redo left " .. Saved() .. " / " .. Place())
+            em.Undo.DoUndo()
+            Check(em.Undo.DoUndo() and Saved() == "500 300" and env.MSUF_DB.player.offsetX == oldX, name .. ": the older step touched the tooltip")
+        end
+        Mode(provider, anchor)
+        em.State.SetUnitKey("player")
+    end
+    -- A dragged timer bar and a dragged boss target marker are steps of their own too.
+    do
+        local db, player = env.MSUF_DB, env.MSUF_DB.player
+        local function CheckStep(name, act, Saved, before, after)
+            local x, steps = player.offsetX, H.GetHistoryState().undoCount
+            em.State.SetUnitKey("player")
+            Check(em.Nudge.By(9, 0), "player nudge before the " .. name .. " failed")
+            act()
+            Check(Saved() == after, name .. ": saved at " .. Saved())
+            Check(H.GetHistoryState().undoCount == steps + 2, name .. ": the move is no step of its own")
+            Check(em.Undo.DoUndo() and Saved() == before and player.offsetX == x + 9, name .. ": Undo took the wrong step")
+            Check(em.Undo.DoRedo() and Saved() == after, name .. ": Redo lost the move")
+            em.Undo.DoUndo()
+            Check(em.Undo.DoUndo() and Saved() == before and player.offsetX == x, name .. ": the older step touched the move")
+        end
+        local bars = ns.TimerBars
+        H.CaptureHistory("Timer", "test:timer", function()
+            return bars.Set("breath", "enabled", true) and bars.SavePosition("breath", 10, 200)
+        end)
+        if not bars.IsPreview() then bars.SetPreview(true) end
+        local breath = bars.States.breath.frame
+        CheckStep("breath timer", function()
+            breath:GetScript("OnDragStart")(breath)
+            local centerX, centerY = env.UIParent:GetCenter()
+            breath.GetCenter = function() return centerX + 140, centerY + 110 end
+            breath:GetScript("OnDragStop")(breath)
+            breath.GetCenter = nil
+            Check(H.GetHistoryState().undoLabel == "Move castbar: Breath", "timer undo label: " .. tostring(H.GetHistoryState().undoLabel))
+        end, function() return bars.Get("breath", "x") .. " " .. bars.Get("breath", "y") end, "10 200", "140 110")
+        local indicator = ns.BossTargetIndicator
+        H.CaptureHistory("Marker", "test:marker", function()
+            db.boss.bossTargetIndicatorOffsetX, db.boss.bossTargetIndicatorOffsetY = -28, 0
+        end)
+        local boss, cfg = env.CreateFrame("Frame", nil, env.UIParent), { bossTarget = true, bossTargetStyle = "ARROW", bossTargetX = -28, bossTargetY = 0 }
+        boss._msufBossPreviewForced, boss._msufBorderRuntimeCfg = true, cfg
+        local marker = indicator.Apply(boss, cfg)
+        indicator.SetPreviewInteractive(boss, true)
+        local cursorX, cursorY, cursor = 500, 500, env.GetCursorPosition
+        env.GetCursorPosition = function() return cursorX, cursorY end
+        CheckStep("boss target marker", function()
+            marker:GetScript("OnDragStart")(marker)
+            cursorX, cursorY = 420, 540
+            marker:GetScript("OnUpdate")(marker, 0.02)
+            marker:GetScript("OnDragStop")(marker)
+        end, function() return db.boss.bossTargetIndicatorOffsetX .. " " .. db.boss.bossTargetIndicatorOffsetY end, "-28 0", "-108 40")
+        env.GetCursorPosition = cursor
+        bars.SetPreview(false)
+        em.State.SetUnitKey("player")
+    end
     -- Run the real popup input and its deferred history completion.
     bar.left = env.UIParent:GetWidth() * 0.5 + env.MSUF_DB.player.offsetX - bar:GetWidth()
     bar.bottom = env.UIParent:GetHeight() * 0.5 + env.MSUF_DB.player.offsetY - bar:GetHeight()
@@ -494,6 +609,140 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(M.Undo() and extX == 0, "retry after refusal lost the complete state")
     M.EndHistorySession("menu")
 
+    -- Combat during a drag: the place held last stays, as one step of its own once combat is over.
+    do
+        local db = env.MSUF_DB
+        local g = db.general
+        local function Tick(frame) local update = frame:GetScript("OnUpdate") if update then update(frame, 0.02) end end
+        local function Named(name)
+            for _, frame in ipairs(world.widgets.frames) do if frame:GetName() == name then return frame end end
+        end
+        M.StartHistorySession("menu")
+        local function CombatDrag(name, prepare, hold, drop, Saved, before, after)
+            M.CaptureHistory(name, "test:combat", prepare)
+            Check(em.State.Enter("player") ~= false, name .. ": entry before combat failed")
+            world.widgets:RunTimers(100)
+            local steps, playerX = M.GetHistoryState().undoCount, db.player.offsetX
+            local frame = hold()
+            Tick(frame)
+            world:EnterCombat()
+            Check(not em.State.IsActive(), name .. ": combat left Edit Mode open")
+            drop(frame)
+            Check(Saved() == after, name .. ": combat left it at " .. Saved())
+            world:LeaveCombat()
+            world.widgets:RunTimers(100)
+            Check(em.State.Enter("player") ~= false and em.Nudge.By(7, 0), name .. ": nudge after combat failed")
+            world.widgets:RunTimers(100)
+            Check(em.Undo.DoUndo() and db.player.offsetX == playerX and Saved() == after, name .. ": Undo after combat took the drag along")
+            if before ~= after then
+                Check(em.Undo.DoUndo() and Saved() == before, name .. ": the drag cut by combat cannot be undone")
+            end
+            Check(M.GetHistoryState().undoCount == steps, name .. ": the drag cut by combat is not one step")
+            em.State.Exit()
+        end
+        local oldSource, oldAnchor = g.unitTooltipProvider, g.unitTooltipAnchor
+        local function Tooltip() return tostring(g.tooltipPosX) .. " " .. tostring(g.tooltipPosY) end
+        local function FixTooltip() g.unitTooltipProvider, g.unitTooltipAnchor, g.tooltipPosX, g.tooltipPosY = "MSUF", "FIXED", 500, 300 end
+        local sample, handle, moving = Named("MSUF_PlayerInfoFrame"), Named("MSUF_TooltipDragHandle")
+        local start, stop, hide = sample.StartMoving, sample.StopMovingOrSizing, handle.Hide
+        -- This world hides a frame without its OnHide.
+        handle.Hide = function(self)
+            local shown, script = self:IsShown(), self:GetScript("OnHide")
+            hide(self)
+            if shown and script then script(self) end
+        end
+        sample.StartMoving = function() moving = true end
+        sample.StopMovingOrSizing = function() moving = false end
+        local function HoldTooltip()
+            handle:GetScript("OnDragStart")(handle)
+            sample.left, sample.bottom = 900, 100
+            return handle
+        end
+        CombatDrag("tooltip", FixTooltip, HoldTooltip, function()
+            Check(not sample:IsShown() and not moving, "the tooltip still follows the cursor in combat")
+            sample.left, sample.bottom = 640, 480
+            handle:GetScript("OnDragStop")(handle)
+            sample.left, sample.bottom = nil, nil
+        end, Tooltip, "500 300", "900 100")
+        -- Cancel All during a drag: a late drop does not bring the place back.
+        Check(em.State.Enter("player") ~= false, "entry before Cancel All failed")
+        world.widgets:RunTimers(100)
+        Tick(HoldTooltip())
+        em.State.CancelAll()
+        handle:GetScript("OnDragStop")(handle)
+        sample.left, sample.bottom, sample.StartMoving, sample.StopMovingOrSizing = nil, nil, start, stop
+        handle.Hide = hide
+        Check(Tooltip() == "500 300" and not moving, "Cancel All during a drag left the tooltip at " .. Tooltip())
+        M.CaptureHistory("Tooltip", "test:combat", function()
+            g.unitTooltipProvider, g.unitTooltipAnchor, g.tooltipPosX, g.tooltipPosY = oldSource, oldAnchor, nil, nil
+        end)
+        -- The marker writes while it moves, like the frames.
+        local boss, cfg = env.CreateFrame("Frame", nil, env.UIParent), { bossTarget = true, bossTargetStyle = "ARROW", bossTargetX = -28, bossTargetY = 0 }
+        boss._msufBossPreviewForced, boss._msufBorderRuntimeCfg = true, cfg
+        local marker = ns.BossTargetIndicator.Apply(boss, cfg)
+        ns.BossTargetIndicator.SetPreviewInteractive(boss, true)
+        local cursorX, cursorY, cursor = 500, 500, env.GetCursorPosition
+        env.GetCursorPosition = function() return cursorX, cursorY end
+        CombatDrag("boss target marker", function()
+            db.boss.bossTargetIndicatorOffsetX, db.boss.bossTargetIndicatorOffsetY = -28, 0
+        end, function()
+            marker:GetScript("OnDragStart")(marker)
+            cursorX, cursorY = 420, 540
+            return marker
+        end, function()
+            cursorX, cursorY = 100, 100
+            Tick(marker)
+            marker:GetScript("OnDragStop")(marker)
+        end, function() return db.boss.bossTargetIndicatorOffsetX .. " " .. db.boss.bossTargetIndicatorOffsetY end, "-28 0", "-108 40")
+        env.GetCursorPosition = cursor
+        -- A timer bar can be needed in combat at once: it drops the drag and stands at its saved place, also outside Edit Mode.
+        local bars = ns.TimerBars
+        local breath = bars.States.breath.frame
+        local release = breath.StopMovingOrSizing
+        -- The client leaves a moved frame anchored where it was let go.
+        breath.StopMovingOrSizing = function(self)
+            release(self)
+            self:ClearAllPoints()
+            self:SetPoint("TOPLEFT", env.UIParent, "BOTTOMLEFT", 900, 100)
+        end
+        local function Timer() return bars.Get("breath", "x") .. " " .. bars.Get("breath", "y") end
+        local function PlaceTimer() return bars.Set("breath", "enabled", true) and bars.SavePosition("breath", 10, 200) end
+        local function HoldTimer() breath:GetScript("OnDragStart")(breath) return breath end
+        local function AtSavedPlace(when)
+            local point, _, _, pointX, pointY = breath:GetPoint(1)
+            Check(not breath.moving, when .. ": the timer still follows the cursor")
+            Check(point == "CENTER" and pointX == 10 and pointY == 200, ("%s: the timer stands at %s %s %s"):format(when, point, pointX, pointY))
+        end
+        CombatDrag("breath timer", PlaceTimer, HoldTimer, function() AtSavedPlace("Edit Mode") end, Timer, "10 200", "10 200")
+        -- Edit Mode can hear the combat start first; its exit then ends the bars' own combat event.
+        local function HoldTimerHeardLast()
+            local frames, moved = world.widgets.frames, false
+            for index, frame in ipairs(frames) do
+                local events = rawget(frame, "events")
+                if events and events.PLAYER_REGEN_DISABLED and events.MIRROR_TIMER_START then
+                    table.insert(frames, (table.remove(frames, index)))
+                    moved = true
+                    break
+                end
+            end
+            Check(moved, "the timer bars do not listen for combat in Edit Mode")
+            return HoldTimer()
+        end
+        CombatDrag("breath timer after Edit Mode", PlaceTimer, HoldTimerHeardLast, function() AtSavedPlace("Edit Mode first") end, Timer, "10 200", "10 200")
+        -- Escape or Done can close Edit Mode while the mouse button is still down.
+        Check(em.State.Enter("player") ~= false, "entry before closing on a held timer failed")
+        world.widgets:RunTimers(100)
+        HoldTimer()
+        em.State.Exit()
+        AtSavedPlace("Edit Mode closed")
+        Check(bars.SetPreview(true), "the menu's timer preview did not open")
+        HoldTimer()
+        world:EnterCombat()
+        AtSavedPlace("menu preview")
+        world:LeaveCombat()
+        breath.StopMovingOrSizing = release
+        M.EndHistorySession("menu")
+    end
     -- A pending external drag takes no snapshots in combat and commits after the lock clears.
     Check(em.State.Enter("player") ~= false, "entry before combat failed")
     M.ClearHistory()

@@ -669,6 +669,7 @@ function EM2.RefreshAfterHistoryRestore(reason)
     MSUF.Require("MSUF_EM2_SyncGFPopups", CALLER)()
     Util.SyncMovers()
     Util.RefreshUFPreview(reason or "EM2_HISTORY_RESTORE")
+    if not EM2.State.IsExternalPreviewSuspended() then MSUF.Require("MSUF_Tooltip_ShowEditPreview", CALLER)() end
 
     -- This is a cold, user-triggered restore path. The async preview pipeline
     -- coalesces all UnitFrame preview work without adding an idle/combat loop.

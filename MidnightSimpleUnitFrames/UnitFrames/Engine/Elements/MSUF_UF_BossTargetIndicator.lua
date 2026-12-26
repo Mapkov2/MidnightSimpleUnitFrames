@@ -1,5 +1,6 @@
 local _, MSUF = ...
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "MSUF_UF_BossTargetIndicator.lua")
+local FILE = "MSUF_UF_BossTargetIndicator.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local Indicator = {}
 MSUF.BossTargetIndicator = Indicator
 
@@ -78,6 +79,10 @@ local function StopDrag(marker)
   if not marker._dragging then return end
   marker._dragging = nil
   marker:SetScript("OnUpdate", nil)
+  if marker._historyDrag then
+    marker._historyDrag = nil
+    MSUF.Require("MSUF_EM_UndoCommitChange", FILE)()
+  end
   local uf = MSUF.UF
   if uf and uf.RefreshBorders then uf.RefreshBorders("boss") end
   local preview = MSUF.UFPreview
@@ -115,6 +120,7 @@ local function StartDrag(marker)
   marker._startX, marker._startY = cfg.bossTargetX or -28, cfg.bossTargetY or 0
   marker._cursorX, marker._cursorY = GetCursorPosition()
   marker._dragging = true
+  marker._historyDrag = MSUF.Require("MSUF_EM_UndoBeginChange", FILE)("unit", "boss", "Move") == true
   marker:SetScript("OnUpdate", DragUpdate)
 end
 function Indicator.SetPreviewInteractive(frame, active)

@@ -4,7 +4,8 @@
 -- choice follows the castbar.
 local _, MSUF = ...
 local Bars, Castbars = MSUF.TimerBars, MSUF.Castbars
-local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", "Castbars/MSUF_TimerBarVisuals.lua")
+local FILE = "Castbars/MSUF_TimerBarVisuals.lua"
+local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local ResolveTexture = Castbars.Core.ResolveStatusbarTextureKey
 local function ApplyOwnTextures(state, frame)
     local texture, background = state.texture, state.backgroundTexture
@@ -62,7 +63,9 @@ local function DragStop(frame)
     local x, y = frame:GetCenter()
     local cx, cy = UIParent:GetCenter()
     if Bars.IsPublicNumber(x) and Bars.IsPublicNumber(y) and Bars.IsPublicNumber(cx) and Bars.IsPublicNumber(cy) then
+        MSUF.Require("MSUF_EM_UndoBeginChange", FILE)("castbar", MSUF.Translate(Bars.Labels[frame.timerID]), "Move")
         Bars.SavePosition(frame.timerID, x - cx, y - cy)
+        MSUF.Require("MSUF_EM_UndoCommitChange", FILE)()
     end
 end
 function Bars.Create(state, parent)
@@ -86,6 +89,8 @@ function Bars.ApplyStyle(state)
     local width, height = Castbars.Anchors.GetCastbarDesiredSize("player", general, frame, 250, 18)
     if state.ownSize then width, height = state.width, state.height end
     frame:SetSize(width, height)
+    -- The client keeps moving a held bar, whatever its anchor says.
+    frame:StopMovingOrSizing()
     frame:ClearAllPoints()
     if state.previewOnly then frame:SetPoint("CENTER", frame:GetParent(), "CENTER", 0, 0)
     else frame:SetPoint("CENTER", UIParent, "CENTER", state.x, state.y) end
