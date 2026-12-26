@@ -25,6 +25,15 @@ do
     r, g, b = M.GlobalPage.PriorityColor("aggro")
     assert(r == 1 and g == 0.55 and b == 0, "Aggro priority color shows a different unset default")
 end
+    -- The Boss Target row wears the color of the border the frame draws.
+    local general, saved = DB.general, DB.general.bossTargetHighlightColor
+    M.ContextColorReferenceFactories["highlight.boss_target"]().setRGB(0.1, 0.9, 0.3)
+    r, g, b = M.GlobalPage.PriorityColor("bossTarget")
+    assert(r == 0.1 and g == 0.9 and b == 0.3, "Boss Target priority color ignores the saved color")
+    general.bossTargetHighlightColor = nil
+    r, g, b = M.GlobalPage.PriorityColor("bossTarget")
+    assert(r == 1 and g == 0.82 and b == 0, "Boss Target priority color lost its default")
+    general.bossTargetHighlightColor = saved
 -- Every check runs; the failures are reported together at the end.
 local failures = {}
 local function Check(ok, message) if not ok then failures[#failures + 1] = message end end

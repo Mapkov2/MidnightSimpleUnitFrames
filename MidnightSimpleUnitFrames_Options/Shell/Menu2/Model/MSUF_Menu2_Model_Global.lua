@@ -1124,6 +1124,9 @@ local function PriorityColor(key)
         r = ReadG("hlPurgeColorR", ReadG("purgeBorderColorR", r))
         g = ReadG("hlPurgeColorG", ReadG("purgeBorderColorG", g))
         b = ReadG("hlPurgeColorB", ReadG("purgeBorderColorB", b))
+    elseif key == "bossTarget" then
+        local color = ReadG("bossTargetHighlightColor", fallback)
+        if type(color) == "table" then r, g, b = color[1], color[2], color[3] end
     end
     return tonumber(r) or fallback[1], tonumber(g) or fallback[2], tonumber(b) or fallback[3]
 end
