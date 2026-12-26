@@ -1732,7 +1732,10 @@ if M.RegisterPageResetProvider then
                     M.SetGeneralValue(CAST_SHAPE_ROWS[i].key, RECTANGLE, "MSUF2_ICON_SKIN_RESET", { castbar = true, preview = true })
                 end
             end
-            M.SetGeneralValue("focusKickIconShape", RECTANGLE, "MSUF2_ICON_SKIN_RESET", { castbar = true, preview = true })
+            if M.SetGeneralValue("focusKickIconShape", RECTANGLE, "MSUF2_ICON_SKIN_RESET", { castbar = true, preview = true })
+                and MSUF.Client.SupportsUnit("focus") then
+                M.GlobalPage.ApplyFocusKickOptions()
+            end
             if MSUF.Client.MaxArenaOpponents ~= 0 then
                 M.ControlSchema.SetUnit("arenaTrinket", "arena", "trinketShape", RECTANGLE, "MSUF2_ICON_SKIN_RESET", "dropdown")
             end

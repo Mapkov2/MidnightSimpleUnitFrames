@@ -759,8 +759,15 @@ if trinket then trinket.fields[1].widget._msuf2OnValueChanged("CIRCLE") end
 Settle()
 local shape = arena and arena.trinketShape
 assert(not trinket or shape == "CIRCLE", "the PvP Trinket shape was not saved")
+-- The Focus interrupt icon takes its shape through its own apply, on clients with a focus unit.
+local kicks, applyKick, hasFocus = 0, M.GlobalPage.ApplyFocusKickOptions, mw.core.Client.SupportsUnit("focus")
+M.GlobalPage.ApplyFocusKickOptions = function() kicks = kicks + 1 return applyKick() end
+mw.env.MSUF_DB.general.focusKickIconShape = "CIRCLE"
 assert(M.ResetPageToDefaults("icon_skins"))
 Settle()
+M.GlobalPage.ApplyFocusKickOptions = applyKick
+assert(mw.env.MSUF_DB.general.focusKickIconShape == "RECTANGLE", "the page reset kept the focus interrupt shape")
+assert(kicks == (hasFocus and 1 or 0), "the page reset applied the focus interrupt shape " .. kicks .. " times")
 assert(Page.DefaultSkin() == "CUSTOM" and Page.ProductSkin("buff") == "DEFAULT")
 if trinket then assert(arena.trinketShape == "RECTANGLE", "the page reset kept the PvP Trinket shape")
 else assert(mw.env.MSUF_DB.arena == arena and (not arena or arena.trinketShape == shape), "the page reset wrote arena settings") end
