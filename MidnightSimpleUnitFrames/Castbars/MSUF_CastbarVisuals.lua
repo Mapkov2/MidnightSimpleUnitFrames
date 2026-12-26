@@ -718,11 +718,18 @@ local function AnchorFontString(fs, relativeTo, position, x, y, defaultJustify, 
     fs:SetJustifyH(justify)
 end
 
+--- A size of 0 follows: the unit's spell name the shared castbar text size, that one the global font size.
+local function ResolveSpellTextFontSize(g, prefix)
+    local baseSize = Num(g.castbarSpellNameFontSize, 0)
+    if baseSize <= 0 then baseSize = Num(g.fontSize, 14) end
+    local size = DetailNum(g, prefix, "SpellNameFontSize", nil, baseSize)
+    if not size or size <= 0 then size = baseSize end
+    return size
+end
+
 local function ResolveTimeTextFontSize(g, prefix)
-    local spellSize = DetailNum(g, prefix, "SpellNameFontSize", nil, Num(g.castbarSpellNameFontSize, 0))
-    if not spellSize or spellSize <= 0 then spellSize = Num(g.fontSize, 14) end
     local baseSize = Num(g.castbarTimeFontSize, 0)
-    if baseSize <= 0 then baseSize = spellSize end
+    if baseSize <= 0 then baseSize = ResolveSpellTextFontSize(g, prefix) end
     local size = DetailNum(g, prefix, "TimeFontSize", nil, baseSize)
     if not size or size <= 0 then size = baseSize end
     return Clamp(size, 6, 128)
@@ -803,10 +810,7 @@ local function ApplySpellTextLayout(frame, g, unit, prefix)
         return true
     end
 
-    local baseSize = Num(g.castbarSpellNameFontSize, 0)
-    if baseSize <= 0 then baseSize = Num(g.fontSize, 14) end
-    local size = DetailNum(g, prefix, "SpellNameFontSize", nil, baseSize)
-    if not size or size <= 0 then size = baseSize end
+    local size = ResolveSpellTextFontSize(g, prefix)
     local fontReady = ApplyFont(fs, g, unit, prefix, "SpellName", size, "SpellName")
 
     if fs.SetMaxLines then fs:SetMaxLines(1) end

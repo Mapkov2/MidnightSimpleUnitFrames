@@ -941,6 +941,13 @@ Case("castfont", function()
     assert(g.castbarPlayerTimeFontSize == 14 and OwnScopes(time) == "player", "Undo did not restore Player time override")
     Access(spell).write(14)
     assert(OwnScopes(time) == "", "returning shared spell size to 14 left Player time listed: " .. OwnScopes(time))
+    -- A Player spell size of 0 is Auto: its time still follows the shared spell size.
+    g.castbarSpellNameFontSize, g.castbarPlayerSpellNameFontSize, g.castbarPlayerTimeFontSize = 22, 0, 22
+    M.SyncExternalHistoryState()
+    assert(OwnScopes(time) == "", "Player time at the shared size counts as its own beside an Auto spell size")
+    g.castbarPlayerTimeFontSize = 14
+    M.SyncExternalHistoryState()
+    assert(OwnScopes(time) == "player", "Player's own time size is missing beside an Auto spell size")
     for i, k in ipairs(keys) do g[k] = kept[i] end
     M.SyncExternalHistoryState()
 end)

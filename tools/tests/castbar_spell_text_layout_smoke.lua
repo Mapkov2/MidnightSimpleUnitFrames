@@ -109,4 +109,23 @@ for _, unit in ipairs({ "player", "target" }) do
         unit .. " preview rewrote profile settings")
 end
 
+-- A frame's spell size of 0 is Auto, the same as none: the time text follows the size the spell name shows.
+g.fontSize, g.castbarSpellNameFontSize, g.castbarTimeFontSize = 14, 22, 0
+for unit, prefix in pairs({ player = "castbarPlayer", target = "castbarTarget", focus = "castbarFocus", boss = "bossCast", arena = "arenaCast" }) do
+    if core.Client.SupportsUnit((unit == "boss" or unit == "arena") and unit .. "1" or unit) then
+        g[prefix .. "TimeFontSize"] = nil
+        local frame = Frame(unit, 260)
+        for _, own in ipairs({ "none", 0, 18 }) do
+            g[prefix .. "SpellNameFontSize"] = own ~= "none" and own or nil
+            C.Config.Compile("style")
+            C.Visuals.ApplyCastbarDetailLayout(frame, unit, g)
+            local _, spellSize = frame.castText:GetFont()
+            local _, timeSize = frame.timeText:GetFont()
+            local want = own == 18 and 18 or 22
+            assert(spellSize == want and timeSize == want, ("%s with spell size %s: spell name %s, time %s, expected %s")
+                :format(unit, tostring(own), tostring(spellSize), tostring(timeSize), want))
+        end
+    end
+end
+
 print("castbar_spell_text_layout_smoke " .. flavor .. ": passed (player, target, live layout and both previews)")

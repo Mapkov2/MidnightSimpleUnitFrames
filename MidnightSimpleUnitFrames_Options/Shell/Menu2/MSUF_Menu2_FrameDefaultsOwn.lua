@@ -105,7 +105,8 @@ end
 local function SharedCastSize(g, prefix, suffix)
     if suffix == "TimeFontSize" and (tonumber(g.castbarTimeFontSize) or 0) > 0 then return tonumber(g.castbarTimeFontSize) end
     local spell = tonumber(g.castbarSpellNameFontSize) or 0
-    if suffix == "TimeFontSize" then spell = tonumber(g[prefix .. "SpellNameFontSize"]) or spell end
+    local own = suffix == "TimeFontSize" and tonumber(g[prefix .. "SpellNameFontSize"]) or 0
+    if own > 0 then spell = own end
     if spell <= 0 then spell = tonumber(g.fontSize) or 14 end
     return spell
 end
