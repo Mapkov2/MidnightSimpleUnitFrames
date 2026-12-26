@@ -1442,6 +1442,7 @@ local function CaptureSetterOnlySettings()
     values.enableFocusKickIcon, values.focusKickShowCastbar = g.enableFocusKickIcon, g.focusKickShowCastbar
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
+    values.groupProviders = UI("CaptureGroupProviders")
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
     values.timerBars = MSUF.TimerBars.GetEnabled()
     CaptureRuntimeSettings(db, values)
@@ -1452,6 +1453,7 @@ local function ResyncSetterOnlySettings(before, source)
     local g = db and db.general
     if type(g) ~= "table" or type(before) ~= "table" then return end
     UI("ResyncMenuSettings", before.menu, g)
+    UI("ResyncGroupProviders", before.groupProviders)
     if MSUF.SwingTimer and not DeepEqual(db.swingTimers, before.swingTimers) then
         MSUF.SwingTimer.RefreshSettings()
     end

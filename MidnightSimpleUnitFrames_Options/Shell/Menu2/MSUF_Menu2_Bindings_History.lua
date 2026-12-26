@@ -215,19 +215,28 @@ function handlers.ResyncMenuSettings(before, g)
         if before[key] ~= g[key] or linked then apply() end
     end
 end
+function handlers.CaptureGroupProviders()
+    return M.GroupPage.FrameProviders()
+end
+function handlers.ResyncGroupProviders(before)
+    M.GroupPage.PromptFrameProviderReload(before)
+end
 local function HistoryUIBridge(name, ...)
     local handler = handlers[name] or M[name]
     if handler then return handler(...) end
 end
--- A history restore is a user action, also while closed: a language change it brings back prompts for the reload at
--- once, and a Gameplay step it restores reaches the runtime (History asks its bridge for both whenever one is attached).
-local function ClosedHistoryUIBridge(name)
+-- A history restore is a user action, also while closed: a language or group frame provider change it brings back
+-- prompts for the reload at once, and a Gameplay step it restores reaches the runtime (History asks its bridge for
+-- them whenever one is attached).
+local function ClosedHistoryUIBridge(name, before)
     if name == "ApplyLocaleSelection" then return handlers.ApplyLocaleSelection() end
+    if name == "CaptureGroupProviders" then return handlers.CaptureGroupProviders() end
+    if name == "ResyncGroupProviders" then return handlers.ResyncGroupProviders(before) end
     if name == "ApplyGameplay" then return M.ApplyGameplay() end
 end
 H.AttachUI(ClosedHistoryUIBridge)
 -- The core calls back into the menu only while its window is shown: OnShow
--- attaches both bridges, OnHide detaches them but for the language prompt and
+-- attaches both bridges, OnHide detaches them but for the reload prompts and
 -- the Gameplay runtime apply. A history restore while closed cannot resync the
 -- menu look, so the next show applies what changed meanwhile.
 local closedMenuSettings

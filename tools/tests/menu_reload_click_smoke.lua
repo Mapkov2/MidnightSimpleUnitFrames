@@ -1,7 +1,12 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 -- An empty client slash hash: no other addon owns "/rl", so the core registers it.
-local mw = MenuWorld.Open(root, flavor, { beforeCore = function(world) world.env.hash_SlashCmdList = {} end })
+-- With the client's codec the resets below read the shipped factory profile.
+local mw = MenuWorld.Open(root, flavor, { beforeCore = function(world)
+    local env, Codec = world.env, assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    env.hash_SlashCmdList, env.C_EncodingUtil = {}, Codec.New()
+    env.Enum = setmetatable({ CompressionMethod = Codec.CompressionMethod, CompressionLevel = Codec.CompressionLevel }, { __index = env.Enum })
+end })
 local M, env = mw.M, mw.env
 local dialog, clicks, messages, said = nil, 0, 0, nil
 local show = M.ShowPrompt
@@ -63,6 +68,65 @@ for _, run in ipairs({ slashReload, function() dispatch("reload") end }) do
     run()
     assert(typed == 1, "a typed reload did not run out of combat")
     typed = 0
+end
+-- A reset or an undo that swaps the frame provider of a group leaves Blizzard's frames parked, like the provider
+-- control itself: each asks for the reload once. One that keeps the providers asks nothing.
+do
+    local Group, db = M.GroupPage, env.MSUF_DB
+    local reloads, accept = 0, nil
+    local prompt = M.ShowPrompt
+    M.ShowPrompt = function(key, spec)
+        if not spec.reload then accept = spec.onAccept
+        elseif key == "MSUF2_GROUPFRAMES_RELOAD_REQUIRED" then reloads = reloads + 1 end
+    end
+    local function Expect(what, count, run)
+        reloads = 0
+        run()
+        assert(reloads == count, ("%s: %s asked for the reload %d times, not %d"):format(flavor, what, reloads, count))
+    end
+    local function Reset(scope)
+        assert(M.GroupEditor.Open(scope)).mod.adapter.HeaderSecondaryAction(scope).click()
+        accept()
+    end
+    local scopes = { "party", "raid" }
+    for _, entry in ipairs(M.GroupSpecs.SCOPE_VALUES) do if entry.value == "mythicraid" then scopes[3] = "mythicraid" end end
+    M.ResetPageToDefaults("gf_editor")
+    for _, scope in ipairs(scopes) do
+        local row = "gf_" .. scope
+        local factory = Group.FrameProvider(scope)
+        for _, provider in ipairs({ factory == "MSUF" and "AUTO" or "MSUF", "NONE" }) do
+            Expect(scope .. " to " .. provider, 1, function() Group.SetFrameProvider(scope, provider) end)
+            Expect("reset of " .. scope .. " from " .. provider, 1, function() Reset(scope) end)
+            assert(Group.FrameProvider(scope) == factory)
+            Expect("undo of the reset of " .. scope, 1, M.Undo)
+            assert(Group.FrameProvider(scope) == provider)
+            Expect("reset of all groups with " .. scope .. " on " .. provider, 1, function() M.ResetPageToDefaults("gf_editor") end)
+            assert(Group.FrameProvider(scope) == factory)
+        end
+        Expect("reset of an untouched " .. scope, 0, function() Reset(scope) end)
+        Expect("undo of an unrelated " .. scope .. " change", 0, function()
+            Group.Set(scope, "width", db[row].width + 5)
+            M.Undo()
+        end)
+    end
+    Expect("reset of all untouched groups", 0, function() M.ResetPageToDefaults("gf_editor") end)
+    -- A Retail profile can carry Mythic Raid frames into a client without that group: no frame of its own changes.
+    if not scopes[3] then
+        local function Imported() db.gf_mythicraid.enabled = true M.SyncExternalHistoryState() end
+        Imported()
+        assert(Group.FrameProvider("mythicraid") == "MSUF")
+        Expect("reset of all groups with a foreign Mythic Raid", 0, function() M.ResetPageToDefaults("gf_editor") end)
+        assert(db.gf_mythicraid.enabled ~= true, "the reset kept the foreign Mythic Raid row")
+        Expect("undo of that reset", 0, M.Undo)
+        M.ResetPageToDefaults("gf_editor")
+    end
+    -- Undo also runs from Edit Mode while the menu is closed.
+    Group.SetFrameProvider("party", "NONE")
+    M.HideSlashMenuAndMinibar(mw.win)
+    mw:RunTimers()
+    Expect("undo with the menu closed", 1, M.Undo)
+    Expect("the next menu show", 0, function() M.Open("home") mw:RunTimers() end)
+    M.ShowPrompt = prompt
 end
 -- The Gamepad UI must move A and B to the question, then back to the menu.
 if flavor == "Forever" then

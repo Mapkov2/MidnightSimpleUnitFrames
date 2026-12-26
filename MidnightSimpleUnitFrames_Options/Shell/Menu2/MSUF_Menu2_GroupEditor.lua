@@ -639,6 +639,7 @@ local function ResetSingleGroupScope(scope)
             local defaults = MSUF.MSUF_CreateFactoryDefaultProfile and MSUF.MSUF_CreateFactoryDefaultProfile()
             if type(defaults) ~= "table" then return end
             local db = M.EnsureDB()
+            local providers = M.GroupPage.FrameProviders()
             M.RunWithHistory(M.Format("Reset %s", M.Tr(label)), "group:reset-scope:" .. scope, function()
                 local src = defaults[key]
                 db[key] = {}
@@ -659,6 +660,7 @@ local function ResetSingleGroupScope(scope)
                 M.GroupPage.QueueGF(scope, "font")
                 M.GroupPage.RefreshGFPreview()
             end)
+            M.GroupPage.PromptFrameProviderReload(providers)
             local current = M.cache[PAGE] and M.cache[PAGE].editorUI
             if current then
                 M.GroupPage.RefreshContext(current.ctx)

@@ -251,6 +251,15 @@ local function FrameProvider(kind)
     if Bool(kind, "enabled", false) then return "MSUF" end
     return NormalizeFrameProvider(Val(kind, "blizzardFallbackMode", "AUTO"))
 end
+-- A reset or undo swaps whole rows past SetFrameProvider and needs the same reload question.
+local function FrameProviders()
+    local providers = ""
+    for i = 1, #SCOPE_VALUES do providers = providers .. FrameProvider(SCOPE_VALUES[i].value) .. "," end
+    return providers
+end
+local function PromptFrameProviderReload(before)
+    if before and before ~= FrameProviders() then ShowGroupFrameReloadRequiredPopup() end
+end
 local function FrameProviderInfo(value)
     value = NormalizeFrameProvider(value)
     for i = 1, #GROUP_FRAME_PROVIDER_VALUES do
@@ -985,6 +994,7 @@ M.Assign(GroupPage, {
     GROUP_FRAME_PROVIDER_VALUES = GROUP_FRAME_PROVIDER_VALUES,
     GROUP_RAID_MANAGER_VALUES = GROUP_RAID_MANAGER_VALUES,
     FrameProvider = FrameProvider, FrameProviderTooltip = FrameProviderTooltip, SetFrameProvider = SetFrameProvider,
+    FrameProviders = FrameProviders, PromptFrameProviderReload = PromptFrameProviderReload,
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
     CopyDimension = CopyDimension, CopyPrioritySettings = CopyPrioritySettings, SyncLookToAllGroups = SyncLookToAllGroups, FrameSizeLimits = FrameSizeLimits,
