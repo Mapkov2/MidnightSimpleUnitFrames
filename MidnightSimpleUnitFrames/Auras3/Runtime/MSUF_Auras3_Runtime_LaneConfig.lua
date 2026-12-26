@@ -191,7 +191,7 @@ local function CompileGroupLaneLayout(source, spec, kind, iconShape, requestedIc
     local showTooltip = source[spec.tooltipKey]
     if showTooltip == nil then showTooltip = source.showTooltip end
     local layout = {
-        kind = kind, rootKey = spec.rootKey,
+        kind = kind, rootKey = spec.rootKey, group = true,
         showCooldownText = source[spec.showTextKey] ~= false,
         showCooldownSwipe = source[spec.swipeKey] ~= false,
         cooldownSwipeReverse = cooldownSwipeReverse == true,

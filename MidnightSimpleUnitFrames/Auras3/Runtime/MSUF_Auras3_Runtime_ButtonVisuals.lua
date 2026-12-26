@@ -457,7 +457,8 @@ function PrepareStage.BindLaneIdentity(button, lane, index)
     -- 12.1 SetCancelAuraButtons only registers click tokens; it does not enable
     -- the separate click gate, so this explicit true is required. All of this
     -- runs only from Blizzard's frame-creation initializeFrame callback.
-    local cancelablePlayerBuff = lane.unit == "player" and lane.kind == "buff"
+    -- A group frame bound to the player is not that lane: its clicks belong to the frame, and the header can hand it to a teammate.
+    local cancelablePlayerBuff = lane.group ~= true and lane.unit == "player" and lane.kind == "buff"
     button:SetMouseClickEnabled(cancelablePlayerBuff)
     if cancelablePlayerBuff then
         button:SetCancelAuraButtons("RightButtonUp")

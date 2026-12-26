@@ -1,4 +1,5 @@
--- The native aura buttons of a party frame: the dispel icon and the dispel corner lie on the Layer the player chose.
+-- The native aura buttons of a party frame: the dispel icon and the dispel corner lie on the Layer the player chose,
+-- and only the buffs of the player's own unit frame take a right-click.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 
@@ -91,4 +92,34 @@ for _, layer in ipairs({ 0, 12, 30 }) do
     end
 end
 
+local function Buffs(frame)
+    local buttons = Buttons(frame, function(button) return button._msufA3LaneKind == "buff" end)
+    assert(#buttons > 0, "no buff buttons")
+    return buttons
+end
+local function ClickThrough(frame, what)
+    for _, button in ipairs(Buffs(frame)) do
+        assert(button.clicks == false and button.cancel == nil, what .. ": a buff icon takes the mouse click of its frame")
+    end
+end
+for _, max in ipairs({ 1, 4 }) do
+    conf.auras.buff.max = max
+    Apply()
+    ClickThrough(Member("party1"), "party1")
+    ClickThrough(Member("player"), "the player's own party frame")
+end
+
+-- The buffs of the player's unit frame keep the right-click that cancels them.
+local player = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+player.MSUFUnitKey = "player"
+local db = A3.EnsureDB()
+db.showPlayer = true
+A3.BumpRuntimeConfig()
+A3.EnableFrame(player)
+h:RunTimers()
+local cancelable = 0
+for _, button in ipairs(Buffs(player)) do
+    if button.clicks and button.cancel == "RightButtonUp" then cancelable = cancelable + 1 end
+end
+assert(cancelable > 0, "the player's unit frame lost the right-click that cancels a buff")
 print("group_native_aura_button_smoke " .. flavor .. ": PASS")
