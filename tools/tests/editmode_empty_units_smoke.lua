@@ -642,6 +642,50 @@ do
     end
     for unit in pairs(off) do SetBackend(unit, "MSUF") end
 end
+-- The boss and arena test cast follows the same rule: a switched-off castbar shows none, and the switched-on one still runs.
+for _, kind in ipairs({ "boss", "arena" }) do
+    if core.Client.SupportsUnit(kind .. "1") then
+        local cb, g = core.Castbars, db.general
+        local setTest = cb.Previews[kind == "boss" and "SetBossCastbarTestMode" or "SetArenaCastbarTestMode"]
+        local preview = cb.Pools.previews[kind]
+        local function Shown()
+            for index = 1, preview.maxFrames do
+                local frame = preview:Frame(index)
+                if frame and frame:IsShown() then return true end
+            end
+            return false
+        end
+        local function SetBackend(backend)
+            cb.Backend.Set(kind, backend, g)
+            cb.Core.ApplyCastbarUnitAndSync(kind)
+            settle()
+        end
+        -- The boss frames were switched off above, and without its frames a kind has no castbars.
+        local frames = db[kind].enabled
+        db[kind].enabled = true
+        core.UF.Apply(kind)
+        SetBackend("HIDE")
+        for index = 1, preview.maxFrames do cb.Frames.indexed[preview.frameKind][index] = nil end
+        assert(EM2.State.Enter("player"))
+        settle()
+        for _, name in ipairs({ "first preview", "kept preview" }) do
+            setTest(true, true)
+            assert(not Shown(), kind .. ": a switched-off castbar shows its preview in a test cast (" .. name .. ")")
+            setTest(false, true)
+            assert(not Shown(), kind .. ": a switched-off castbar shows its preview after a test cast (" .. name .. ")")
+            SetBackend("MSUF")
+            setTest(true, true)
+            assert(Shown() and preview:Frame(1).MSUF_testMode == true, kind .. ": no test cast for a switched-on castbar (" .. name .. ")")
+            SetBackend("HIDE")
+        end
+        setTest(false, true)
+        SetBackend("MSUF")
+        EM2.State.Exit("save")
+        settle()
+        db[kind].enabled = frames
+        core.UF.Apply(kind)
+    end
+end
 -- Unit Frames off also owns the fake Edit Mode samples. A late preview refresh
 -- must not show aura lanes or Player/Target/Focus castbars after entering Edit
 -- Mode with the system already stopped.

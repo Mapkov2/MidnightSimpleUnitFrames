@@ -480,7 +480,7 @@ local function SetPoolPreviewTestMode(preview, enabled, transient)
         general[preview.testModeKey] = enabled and true or false
     end
 
-    local active = EditModeCastbarPreviewActive()
+    local active = EditModeCastbarPreviewActive() and preview:Enabled()
         and (transient and enabled == true or general[preview.testModeKey] == true)
     if active then
         for index = 1, preview.maxFrames do preview:Create(index) end
