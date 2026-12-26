@@ -207,11 +207,18 @@ local function ReviewRows(ctx, section, width)
     end, 220)
     Text(section, M.Format("Changes available: %s", tostring(#review.changes)), -549, width)
 end
+-- The card leaves the page flow with its header, so no empty gap stays behind.
+local function ShowReviewCard(section, shown)
+    local entry = section._msuf2CollapsibleEntry
+    entry.outer._msuf2FlowHidden = not shown or nil
+    entry.outer:SetShown(shown)
+    entry.builder:RequestRelayoutCollapsibles()
+end
 local function Import(ctx, builder, width)
     if not ImportReviewValid() then return end
     local section = builder:CollapsibleSection("workbench_review", "Review imported settings", 590, true)
     state.reviewSection = section
-    section:SetShown(section._msuf2CollapsibleEntry.open) -- ImportChanged hid the body of the last review
+    if section._msuf2CollapsibleEntry.outer._msuf2FlowHidden then ShowReviewCard(section, true) end
     ReviewRows(ctx, section, width)
 end
 -- The list shows every settings page, so each menu change makes it stale. A closed section keeps
@@ -343,7 +350,7 @@ function UI.ImportChanged(text)
     if state.reviewPage ~= "profiles" or not state.review then return end
     if text == state.reviewSource and ImportReviewValid() then return end
     state.review, state.change = nil, nil
-    if state.reviewSection then state.reviewSection:Hide() end
+    if state.reviewSection then ShowReviewCard(state.reviewSection, false) end
 end
 function UI.ReviewImport(text, legacyRetailSource)
     if M.profileImportCreateNew == true then return false end

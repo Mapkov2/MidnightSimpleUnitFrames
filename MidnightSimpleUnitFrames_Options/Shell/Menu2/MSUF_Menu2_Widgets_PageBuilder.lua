@@ -560,7 +560,7 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
                     end
                     y = y - h - (entry.gap or SECTION_FLOW_GAP)
                 end
-            else
+            elseif not entry.outer._msuf2FlowHidden then
                 local open = entry.open and true or false
                 local openChanged = entry._msuf2RelayoutOpen ~= open
                 entry._msuf2RelayoutOpen = open

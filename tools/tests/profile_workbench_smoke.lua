@@ -596,7 +596,7 @@ end
 assert(#mw.world.widgets.frames == retained, "review actions allocated replacement frames")
 local oldReviewSection = page.sections.workbench_review
 M.ProfileWorkbenchUI.ImportChanged("finished-fixture")
-assert(not oldReviewSection:IsShown(), "removed import review stayed visible")
+assert(not oldReviewSection._msuf2CollapsibleEntry.outer:IsShown(), "removed import review stayed visible")
 M.ProfileWorkbenchUI.Refresh()
 mw:RunTimers()
 page = assert(M.cache.profiles)
@@ -625,14 +625,24 @@ pastedAfter.core.player.width = db.player.width + 3
 local pastedReview = assert(W.ReviewSnapshot(pastedAfter, "Pasted review"))
 assert(M.Widgets.EnsureSectionContent(page.sections.profiles_io))
 local importBox = Control("import.export.buffer")
+-- The review card takes no room while its string is replaced: the next card moves up to its place, and back down.
+local review = page.sections.workbench_review._msuf2CollapsibleEntry
+local flow, below = review.builder.layoutEntries, nil
+for i, item in ipairs(flow) do if item == review then below = flow[i + 1] end end
+local function Top(item) return select(5, item.outer:GetPoint(1)) end
+local reviewTop, belowTop, pageHeight = Top(review), Top(assert(below, "no card under the import review")), page.contentHeight
 importBox:SetText("pasted-review-fixture")
 MW.FireScript(importBox, "OnTextChanged", true)
-assert(not page.sections.workbench_review:IsShown(), "the review of the replaced string stayed visible")
+assert(not review.outer:IsShown(), "the review of the replaced string stayed visible")
+assert(Top(below) == reviewTop, ("the hidden review left a gap of %d"):format(reviewTop - Top(below)))
+assert(page.contentHeight == pageHeight - (reviewTop - belowTop), "the page kept the height of the hidden review")
 W.ReviewImport = function() return pastedReview end
 Control("import.review"):Click()
 W.ReviewImport = prepareImport
 mw:RunTimers()
-assert(M.cache.profiles == page and page.sections.workbench_review:IsShown(), "the review of the next pasted string stayed hidden")
+assert(M.cache.profiles == page and review.outer:IsShown() and page.sections.workbench_review:IsShown(),
+    "the review of the next pasted string stayed hidden")
+assert(Top(review) == reviewTop and Top(below) == belowTop and page.contentHeight == pageHeight, "the shown review has no room")
 local pastedSelected = pastedReview.changes[1].selected
 Control("review.toggle"):Click()
 mw:RunTimers()
