@@ -40,6 +40,8 @@ local accent = assert(bound['general.menuAccent'], 'accent dropdown missing')
 local swatch = assert(bound['general.menuAccentColor'], 'custom accent swatch missing').widget
 assert(swatch:IsShown() and not swatch._msuf2ContextColorSearchAnchor,
     'custom accent swatch has a second launcher on the same section')
+local version = assert(bound['general.versionCheckEnabled'], 'version switch missing').widget
+assert(version._msuf2LabelHit and version._msuf2LabelHit._msuf2TooltipTarget, 'the version switch never shows its tooltip under the mouse')
 local opacity = assert(bound['general.menuBackgroundOpacity'], 'background slider missing')
 local choices = type(style.widget.values) == 'function' and style.widget.values() or style.widget.values
 local expected = {'modernMSUF','midnightBlue','classicGlass','midnightDark','class','ember','jade','violet','custom'}

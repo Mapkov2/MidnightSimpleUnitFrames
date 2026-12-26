@@ -103,7 +103,7 @@ function Rows.StylePainterButton(holder, button, label, options)
     title:SetPoint("LEFT", holder, "TOPLEFT", 0, -Row.single / 2)
     title:SetPoint("RIGHT", button, "LEFT", -M.Theme.spacing.sm, 0)
     title:SetJustifyH("LEFT")
-    M.AddTooltip(button, options.title or label)
+    M.AddTooltip(button, options.title or label, nil, { hook = true })
 end
 -- Opens the painter with the targets the row's options name, every function of a target wrapped by the editor's guard
 -- (Guard(fn, writes) is told which ones write).

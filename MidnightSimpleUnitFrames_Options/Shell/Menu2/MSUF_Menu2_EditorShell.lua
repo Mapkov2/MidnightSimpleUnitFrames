@@ -65,13 +65,12 @@ function Shared.BindTab(selector, i, selectTab)
         selectTab(value)
     end
     if entry.choices then
-        M.AddTooltip(tab, M.Tr(entry.choices[1].text) .. " / " .. M.Tr(entry.choices[2].text))
+        M.AddTooltip(tab, M.Tr(entry.choices[1].text) .. " / " .. M.Tr(entry.choices[2].text), nil, { hook = true })
         tab:SetScript("OnClick", function()
             M.Widgets.OpenDropdown(tab, entry.choices, selector:GetValue(), Select)
         end)
     else
         tab:SetScript("OnClick", function() Select(entry.value) end)
-        if entry.compactText then M.AddTooltip(tab, entry.text) end
     end
 end
 

@@ -497,7 +497,7 @@ function Picker.BuildTitleBar(panel)
         close:SetScript("OnClick", function() panel:Finish(true) end)
         panel.closeButton, panel.close = close, close
         if M.AddTooltip then
-            M.AddTooltip(close, "Close", "Cancel changes and close the MSUF Color Picker.")
+            M.AddTooltip(close, "Close", "Cancel changes and close the MSUF Color Picker.", { hook = true })
         end
         if M.RefreshWindowControls then M.RefreshWindowControls(panel) end
     else
@@ -841,7 +841,7 @@ function Picker.EnsureAdvancedCard(panel)
     end, function(swatch, i)
         local token = CLASS_TOKENS[i]
         swatch.token = token
-        if M.AddTooltip then M.AddTooltip(swatch, classNames[token] or token, Tr("Apply this class color.")) end
+        if M.AddTooltip then M.AddTooltip(swatch, classNames[token] or token, Tr("Apply this class color."), { hook = true }) end
     end)
 
     local emptyHint = Font(advancedCard, "GameFontDisableSmall", "No colors here yet.", T.colors.dim)
@@ -866,7 +866,8 @@ function Picker.BuildActionBar(panel)
     more._msuf2SkipHistoryCheckpoint = true
     more:SetScript("OnClick", function() if CommitInput(panel) then panel:SetAdvanced(not panel.advanced) end end)
     if M.AddTooltip then
-        M.AddTooltip(more, "Advanced color tools", "Opacity, quick colors, precise RGB and HEX values, recent colors, saved colors, and class colors.")
+        M.AddTooltip(more, "Advanced color tools", "Opacity, quick colors, precise RGB and HEX values, recent colors, saved colors, and class colors.",
+            { hook = true })
     end
     panel.cancel = ActionButton("Cancel", 98)
     panel.cancel:SetScript("OnClick", function() panel:Finish(true) end)

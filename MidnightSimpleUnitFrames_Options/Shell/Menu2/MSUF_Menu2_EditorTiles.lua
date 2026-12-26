@@ -1008,7 +1008,7 @@ local function AnchorGrid(row, kind, label, traits, width, invoke)
     grid:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -PAD)
     -- The row's All frames note stands left of the grid, not over its top row (UnitEditorRows' LineEnd).
     grid._msuf2AnchorGrid = true
-    for _, button in ipairs(grid.buttons) do M.AddTooltip(button, points[button._msuf2Value].text) end
+    for _, button in ipairs(grid.buttons) do M.AddTooltip(button, points[button._msuf2Value].text, nil, { hook = true }) end
     local title = T.Font(row, "GameFontHighlight", "Anchor", T.colors.text, "editorLabel")
     title:SetPoint("LEFT", row, "LEFT", 0, 0)
     return grid

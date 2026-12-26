@@ -1731,7 +1731,7 @@ local function LayerButton(ui)
     end, 28)
     MSUF.UI.AddLayerSymbol(ui.layerButton)
     ui.layerButton:HookScript("OnHide", function(self) M.HideLayerOverviewForAnchor(self) end)
-    M.AddTooltip(ui.layerButton, "Layer overview")
+    M.AddTooltip(ui.layerButton, "Layer overview", nil, { hook = true })
 end
 
 local function RowsForPart(ui, part, width, home)

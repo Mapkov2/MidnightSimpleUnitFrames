@@ -554,7 +554,8 @@ function MiscSection.Startup(s, startup)
     local versionCheck = BindMiscToggle(startup, "Tell me when a newer MSUF is out", "versionCheckEnabled", true, "MSUF2_VERSION_CHECK",
         14, -76, 360, nil, function() Core.MSUF_ApplyModules() end)
     M.AddTooltip(versionCheck, "Tell me when a newer MSUF is out",
-        "MSUF users in your guild, party and raid share their version with each other, peer to peer, so a newer one is noticed.")
+        "MSUF users in your guild, party and raid share their version with each other, peer to peer, so a newer one is noticed.",
+        { hook = true, labelHit = true })
     -- Account-wide and off until chosen; the analytics owner stores the choice (Features/Telemetry/MSUF_Analytics.lua).
     local analytics = Schema.Build(ctx, startup, {
         { "flowToggle", "telemetry.analytics", false, { "Send anonymous usage data to Wago" },

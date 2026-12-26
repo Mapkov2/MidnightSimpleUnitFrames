@@ -111,6 +111,31 @@ end
 -- 1. Absorb: the dummy runs on the live frames, the opacity is greyed and refuses a write.
 -- The base: the open window and a picker on a color without a dummy.
 Pick("bar.health_loss_color")
+-- The picker's buttons with a tooltip light up under the mouse like the ones without.
+do
+    panel:SetAdvanced(true)
+    local tooltip = env.GameTooltip
+    env.GameTooltip = setmetatable({}, { __index = function() return function() end end })
+    for name, case in pairs({ close = { panel.closeButton, "_msuf2ControlHover" }, more = { panel.more, "_msuf2Hover" },
+        cancel = { panel.cancel, "_msuf2Hover" } }) do
+        World.FireScript(case[1], "OnEnter")
+        Check(case[1][case[2]] == true, "the picker's " .. name .. " button stays dark under the mouse")
+        World.FireScript(case[1], "OnLeave")
+        Check(not case[1][case[2]], "the picker's " .. name .. " button stays lit")
+    end
+    for name, swatch in pairs({ quick = panel.spectrum[1], class = panel.classes[1] }) do
+        local alpha
+        local paint = swatch.edge.SetColorTexture
+        swatch.edge.SetColorTexture = function(self, r, g, b, a) alpha = a return paint(self, r, g, b, a) end
+        World.FireScript(swatch, "OnEnter")
+        Check(alpha == 0.94, "a " .. name .. " color swatch stays dark under the mouse")
+        World.FireScript(swatch, "OnLeave")
+        Check(alpha == 0.76, "a " .. name .. " color swatch stays lit")
+        swatch.edge.SetColorTexture = nil
+    end
+    env.GameTooltip = tooltip
+    panel:SetAdvanced(false)
+end
 local listeners = EdgeListeners()
 Check(not AnyPreview(), "a color without a dummy started one")
 panel:SetOwner(Control("api.SetAbsorbOverlayColor"))
@@ -331,6 +356,38 @@ do
     Check(saved.stateIconsTestMode and compiled.status.testMode == false,
         "an inactive legacy setting painted a status preview without its menu")
 end
-
+-- The editor's buttons with a tooltip light up too: a tab with a list, the layer overview, the anchor grid.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    h:LeaveCombat()
+    assert(M.Open("home") ~= false)
+    local tooltip, dark = env.GameTooltip, {}
+    env.GameTooltip = setmetatable({}, { __index = function() return function() end end })
+    local function Hover(name, button)
+        World.FireScript(assert(button, flavor .. ": no " .. name), "OnEnter")
+        if button._msuf2Hover ~= true then dark[#dark + 1] = name end
+        World.FireScript(button, "OnLeave")
+        Check(not button._msuf2Hover, name .. " stays lit")
+    end
+    local ui = Rows.Open(mw, "player")
+    local part, row = Rows.Find(ui, function(row, part) return row.layer and (part.auraLane or part.lane) end)
+    assert(ui:Reveal("player", part.key, row))
+    mw:RunTimers()
+    Hover("layer overview button", ui.layerButton)
+    local tabs, lists = {}, 0
+    for i, entry in ipairs(ui.selector.values) do
+        tabs[entry.value] = true
+        if entry.choices then
+            lists = lists + 1
+            Hover("tab with a list", ui.selector.buttons[i])
+        end
+    end
+    Check((lists > 0) == (tabs.boss == true and tabs.arena == true), "Boss and Arena share no list tab")
+    local grid = Rows.Show(mw, "player", function(row) return row.status and (row.control or ""):find("%.selected%.anchor$") end)
+    Check(grid._msuf2AnchorGrid, "the anchor choice is no grid")
+    Hover("anchor grid", grid.buttons[1])
+    env.GameTooltip = tooltip
+    Check(#dark == 0, "dark under the mouse: " .. table.concat(dark, ", "))
+end
 
 print("menu_color_runtime_preview_smoke (" .. flavor .. "): ok, " .. checks .. " checks")
