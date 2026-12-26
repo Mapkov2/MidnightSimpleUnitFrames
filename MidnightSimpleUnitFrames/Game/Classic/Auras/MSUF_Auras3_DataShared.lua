@@ -10,6 +10,7 @@ local A3 = MSUF.MSUF_Auras3
 --- includeSpellNames (ClassicFeatures.NameHash) and the backend matches the
 --- aura name when the ID misses. That covers Vanilla/TBC spell ranks and Mists
 --- cast-versus-aura IDs on the live client build, with no generated catalog.
+--- Ranks with a numbered name (Deadly Poison) have their entry in the client's DotData.
 A3.AuraSpellIDAliases = A3.AuraSpellIDAliases or {}
 
 A3.AddAuraSpellIDAndAliases = MSUF.AuraConfig.CreateAliasAdder(A3)

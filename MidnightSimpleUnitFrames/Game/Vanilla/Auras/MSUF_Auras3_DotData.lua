@@ -3,6 +3,8 @@
 local _, MSUF = ...
 local A3 = MSUF.MSUF_Auras3
 
+-- Each rank is named apart ("Deadly Poison II"), so the name match cannot join them.
+A3.AuraSpellIDAliases[2818] = { 2819, 11353, 11354, 25349 }
 A3.TargetDotDataVersion = "Vanilla-1.15.9.68940"
 A3.TargetDotData = {
     DRUID = {

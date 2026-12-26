@@ -318,6 +318,21 @@ do
     Settle()
 end
 
+-- The Deadly Poison preset covers every rank: these clients name each rank apart ("Deadly Poison II").
+if flavor ~= "Mists" then
+    local container = A3.MenuModel.CustomContainer("target", 4, true)
+    local enabled, spells, custom = container.enabled, container.spellIDs, container.customSpellIDs
+    container.enabled = true
+    assert(A3.MenuModel.AddCustomContainerSpell("target", 4, "2818"))
+    A3.InvalidateUnitRuntimeConfig("target")
+    local lane = A3.ResolveUnitFrameConfig("target", frame.MSUFSpec).lanes.custom4
+    for _, id in ipairs({ 2818, 2819, 11353, 11354, 25349, flavor == "TBC" and 26968 or nil, flavor == "TBC" and 27187 or nil }) do
+        assert(lane.includeSpellIDs[id], "Dots on target misses the Deadly Poison rank " .. id)
+    end
+    container.enabled, container.spellIDs, container.customSpellIDs = enabled, spells, custom
+    A3.InvalidateUnitRuntimeConfig("target")
+end
+
 -- 3. Color by time off: countdown and duration bar take the default font color --------------------------------
 local general = env.MSUF_DB.general
 local shown = frame._msufA3State.lanes.buff[1]

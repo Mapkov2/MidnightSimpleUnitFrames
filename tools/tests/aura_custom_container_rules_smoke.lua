@@ -89,6 +89,18 @@ Container("target", { 123456 })
 local ordinary = Compile("target").custom1
 Equal(ordinary.identityCandidateMode, "assist", "ordinary helpful spell on target")
 
+-- The Deadly Poison preset covers every rank: Forever names each rank apart ("Deadly Poison II").
+if flavor == "Forever" then
+    local item = Model.CustomContainer("target", 4, true)
+    item.enabled = true
+    assert(Model.AddCustomContainerSpell("target", 4, "2818"))
+    local included = Compile("target").custom4.candidateFilters.includeSpellIDs
+    for _, id in ipairs({ 2818, 2819, 11353, 11354, 25349, 434312, 434313, 434314, 434315, 434316 }) do
+        assert(included[id], "Dots on target misses the Deadly Poison rank " .. id)
+    end
+    Model.ResetCustomContainer("target", 4)
+end
+
 -- Big defensive narrows the whitelist, it never replaces it.
 local catalog = A3.GetBigDefensiveSpellIDHash()
 assert(catalog[22812] and catalog[22842] and not catalog[1459], "big defensive catalog precondition")

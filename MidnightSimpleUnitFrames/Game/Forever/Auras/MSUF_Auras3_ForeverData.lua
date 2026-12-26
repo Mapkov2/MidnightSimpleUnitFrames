@@ -68,6 +68,8 @@ local function AddAuraSpellIDAndAliases(out, spellID)
 end
 A3.AddAuraSpellIDAndAliases = AddAuraSpellIDAndAliases
 
+-- The name groups cannot join these ranks: each is named apart ("Deadly Poison II").
+A3.AuraSpellIDAliases[2818] = { 2819, 11353, 11354, 25349, 434313, 434314, 434315, 434316 }
 A3.TargetDotDataVersion = FOREVER_DATA_BUILD
 A3.TargetDotData = {
     DRUID = {
