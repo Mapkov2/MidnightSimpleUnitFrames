@@ -91,6 +91,29 @@ return function(world, w)
         M.Widgets.OpenColorContextPicker = open
         return assert(panel, "the native color picker did not open")
     end
+    -- The custom-color dialog belongs to the background selection. Cancel restores the prior scene as well as RGB.
+    do
+        local H, widgets = M.PreviewHelpers, M.Widgets
+        local previous, dropdown = H.GetPreviewBackground(), widgets.OpenDropdown
+        local button = H.EnsurePreviewBackgroundButton({}, w.env.CreateFrame("Frame", nil, w.env.UIParent))
+        widgets.OpenDropdown = function(_, _, _, choose) choose("custom") end
+        H.SetPreviewBackground("city_scene")
+        local picker = OpenPicker(button)
+        assert(H.GetPreviewBackground() == "custom")
+        picker:Apply(.21, .22, .23)
+        picker.cancel:Click("LeftButton")
+        assert(H.GetPreviewBackground() == "city_scene", "Cancel kept the custom scene")
+        picker = OpenPicker(button)
+        picker:Apply(.42, .43, .44)
+        picker.done:Click("LeftButton")
+        assert(H.GetPreviewBackground() == "custom" and M.previewBackgroundCustomR == .42)
+        picker = OpenPicker(button)
+        picker:Apply(.65, .66, .67)
+        picker.cancel:Click("LeftButton")
+        assert(H.GetPreviewBackground() == "custom" and M.previewBackgroundCustomR == .42, "Cancel lost the earlier custom RGB")
+        H.SetPreviewBackground(previous)
+        widgets.OpenDropdown = dropdown
+    end
     local function CancelEdit(button, record)
         party.ciCustomTL = record
         M.ClearHistory() -- the fixture installed this sparse profile outside Menu2
@@ -598,6 +621,37 @@ return function(world, w)
         assert(player.bgR == .12 and player.barBgColorOverride)
         picker = Pick("Whole frame")
         assert(picker.colorMode:IsVisible() and not picker.owner._msuf2GetColorMode())
+        local function TypeAndToggle(text)
+            picker.compactHex:SetText(text)
+            world.FireScript(picker.compactHex, "OnTextChanged", true)
+            picker.colorMode:Click()
+        end
+        TypeAndToggle("bad hex")
+        assert(player.barBgColorOverride and picker.compactHex:GetText() == "bad hex", "invalid HEX switched modes")
+        TypeAndToggle("#112233")
+        assert(not player.barBgColorOverride and player.bgR == 17 / 255, "inheritance lost the local HEX edit")
+        general.classBarBgR, general.classBarBgG, general.classBarBgB = 0, 0, 0
+        picker:Refresh()
+        assert(picker.owner:GetRGB() == 0)
+        picker.colorMode:Click()
+        assert(player.barBgColorOverride and player.bgR == 17 / 255, "a plain toggle did not restore the previous local tint")
+        picker.colorMode:Click()
+        TypeAndToggle("#000000")
+        assert(player.barBgColorOverride and player.bgR == 0 and player.bgG == 0 and player.bgB == 0,
+            "an explicit HEX matching the shared tint restored an older local tint")
+        TypeAndToggle("#112233")
+        picker:SetAdvanced(true)
+        picker.rgb[1]:SetText("0")
+        world.FireScript(picker.rgb[1], "OnTextChanged", true)
+        picker.colorMode:Click()
+        assert(player.barBgColorOverride and player.bgR == 0 and player.bgG == 0 and player.bgB == 0,
+            "an explicit RGB matching the shared tint restored an older local tint")
+        picker:SetAdvanced(false)
+        picker.colorMode:Click()
+        general.classBarBgR, general.classBarBgG, general.classBarBgB = .07, .08, .09
+        picker:Refresh()
+        TypeAndToggle("#334455")
+        assert(player.barBgColorOverride and player.bgR == 51 / 255, "typing over a shared color inverted the requested mode")
         picker.colorMode:Click()
         assert(not player.barBgColorOverride and picker.owner:GetRGB() == .07)
         picker:Finish(true)

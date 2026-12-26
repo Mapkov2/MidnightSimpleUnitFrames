@@ -275,16 +275,25 @@ local function PersistPreviewBackgroundCustomColor()
     persist("previewBackgroundCustomB", M.previewBackgroundCustomB)
 end
 function H.OpenPreviewBackgroundColorPicker()
+    local previous = PreviewBackgroundSpec().key
+    H.SetPreviewBackground("custom")
     local widgets = M.Widgets
     widgets.OpenColorContextPicker(
         PreviewBackgroundText("Custom preview background"),
         { PREVIEW_BACKGROUND_CUSTOM_OWNER },
         PreviewBackgroundText("Choose a solid color. Changes are shown live in every preview."),
         PREVIEW_BACKGROUND_CUSTOM_OWNER,
-        PersistPreviewBackgroundCustomColor,
+        function(cancelled)
+            if cancelled then H.SetPreviewBackground(previous)
+            else PersistPreviewBackgroundCustomColor() end
+        end,
         PreviewBackgroundText("Preview background")
     )
     return true
+end
+local function ChoosePreviewBackground(key)
+    if key == "custom" then return H.OpenPreviewBackgroundColorPicker() end
+    return H.SetPreviewBackground(key)
 end
 local function PreviewBackgroundDropdownValues()
     local values = {}
@@ -354,10 +363,7 @@ function H.EnsurePreviewBackgroundButton(box, zoomBar, opts)
     button:SetScript("OnClick", function(self)
         local widgets = M.Widgets
         if widgets.OpenDropdown then
-            widgets.OpenDropdown(self, PreviewBackgroundDropdownValues(), PreviewBackgroundSpec().key, function(value)
-                H.SetPreviewBackground(value)
-                if value == "custom" then H.OpenPreviewBackgroundColorPicker() end
-            end)
+            widgets.OpenDropdown(self, PreviewBackgroundDropdownValues(), PreviewBackgroundSpec().key, ChoosePreviewBackground)
             return
         end
         local current = PreviewBackgroundSpec().key
@@ -368,9 +374,7 @@ function H.EnsurePreviewBackgroundButton(box, zoomBar, opts)
                 break
             end
         end
-        local nextKey = PREVIEW_BACKGROUND_SPECS[nextIndex].key
-        H.SetPreviewBackground(nextKey)
-        if nextKey == "custom" then H.OpenPreviewBackgroundColorPicker() end
+        ChoosePreviewBackground(PREVIEW_BACKGROUND_SPECS[nextIndex].key)
     end)
     box[field] = button
     M.Widgets.BindDropdownPreview(button, SampleBackground)

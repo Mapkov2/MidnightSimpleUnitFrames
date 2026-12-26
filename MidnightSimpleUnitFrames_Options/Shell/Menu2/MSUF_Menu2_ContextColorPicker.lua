@@ -610,15 +610,15 @@ end
 
 -- A button click can clear focus before OnClick. Keep the typed value until
 -- the explicit action, so Cancel and a profile change never submit an edit.
-local function CommitInput(panel)
+local function CommitInput(panel, useLocalTint)
     local input = panel.pendingInput
     if not input then return true end
-    if input:_commit() == false then return false end
+    if input:_commit(useLocalTint) == false then return false end
     input:ClearFocus()
     return panel.owner ~= nil
 end
 local function HexCommitter(panel)
-    return function(self)
+    return function(self, useLocalTint)
         local r, g, b = FromHex(self:GetText())
         if not r then
             self:SetFocus()
@@ -626,7 +626,7 @@ local function HexCommitter(panel)
             M.ShowStatusFeedback(Tr("HEX color") .. "  #RRGGBB", "warning", 2)
             return false
         end
-        panel:Apply(r, g, b)
+        panel:Apply(r, g, b, nil, useLocalTint)
     end
 end
 
@@ -770,10 +770,10 @@ function Picker.EnsureAdvancedCard(panel)
         end
         return value == byte and current or value / 255
     end
-    local function CommitRGB()
+    local function CommitRGB(_, useLocalTint)
         if not panel.owner then return end
         local r, g, b = panel.owner:GetRGB()
-        panel:Apply(Channel(1, r), Channel(2, g), Channel(3, b))
+        panel:Apply(Channel(1, r), Channel(2, g), Channel(3, b), nil, useLocalTint)
     end
     for i, channel in ipairs({ "R", "G", "B" }) do
         local input = Input(advancedCard, 40, true)
@@ -971,8 +971,15 @@ function Picker.DefineContextList(panel)
         end
         if not owner or type(owner._msuf2SetColorMode) ~= "function" then return end
         if M.BlockCombatAction and M.BlockCombatAction() then return end
+        local nextMode = not owner._msuf2GetColorMode()
+        if panel.pendingInput then
+            -- An explicitly entered tint wins over the previous local one even if it matches the inherited RGB.
+            if not CommitInput(panel, not nextMode) or panel.owner ~= owner then return end
+            -- Entering a local color can itself turn off inheritance.
+            if owner._msuf2GetColorMode() == nextMode then return end
+        end
         BeginOwnerEdit(panel, owner)
-        owner._msuf2SetColorMode(not owner._msuf2GetColorMode())
+        owner._msuf2SetColorMode(nextMode)
         panel:NotifyLiveChange(owner)
         panel:Refresh()
     end)
@@ -1257,7 +1264,7 @@ function Picker.DefineSession(panel)
     function panel:IsCurrentProfile()
         return MSUF.ProfileRuntime.IsCurrentIdentity(self.profileIdentity)
     end
-    function panel:Apply(r, g, b, fromColorSelect)
+    function panel:Apply(r, g, b, fromColorSelect, useLocalTint)
         self.pendingInput = nil
         if not self.owner then return end
         if not self:IsCurrentProfile() then
@@ -1266,7 +1273,7 @@ function Picker.DefineSession(panel)
         end
         r, g, b = Clamp01(r), Clamp01(g), Clamp01(b)
         local currentR, currentG, currentB = self.owner:GetRGB()
-        if abs(r - currentR) < 0.000001 and abs(g - currentG) < 0.000001 and abs(b - currentB) < 0.000001 then return end
+        if not useLocalTint and abs(r - currentR) < 0.000001 and abs(g - currentG) < 0.000001 and abs(b - currentB) < 0.000001 then return end
         if not self.nativeColorTicket then self.nativeColorTicket = W.BeginNativeColorInteraction() end
         -- BeginOwnerEdit inline: the colour wheel applies on every drag tick.
         if not self.historyOwner then
