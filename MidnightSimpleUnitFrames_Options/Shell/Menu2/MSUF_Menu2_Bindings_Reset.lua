@@ -70,7 +70,7 @@ end
 -- General-root bars keys beyond BARS_SCOPE_KEYS: the Bars page resets the general
 -- root through the union of both sets.
 local BARS_GENERAL_KEYS = KSW [[
-    showSelfHealPrediction bossTargetOutlineMode bossTargetHighlightEnabled
+    showSelfHealPrediction bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightStyle
     roundedFramesEnabled roundedUnitFrames roundedGroupFrames
     roundedPowerBars roundedCastbars roundedClassResources roundedMouseover
     healthLossColorR healthLossColorG healthLossColorB powerLossColorR powerLossColorG powerLossColorB

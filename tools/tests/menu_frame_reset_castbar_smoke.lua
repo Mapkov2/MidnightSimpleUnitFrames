@@ -279,7 +279,8 @@ do
     end
     Shown(Arial)
 end
--- The Bars reset and its Undo show on the frame at once: fill direction, own health colour and power segments.
+-- The Bars reset and its Undo show on the frame at once: fill direction, own health colour and power segments. The reset
+-- also takes the boss marker style.
 do
     local general, player = mw.env.MSUF_DB.general, mw.env.MSUF_DB.player
     local frame = core.UF.GetFrame("player") or core.UF.Factory.SpawnAll() and core.UF.GetFrame("player")
@@ -301,10 +302,12 @@ do
     local plain = Paint()
     for key, value in pairs({ verticalFillBars = true, reverseFillBars = true, powerFillDirection = "rl", powerTenths = true,
         healthBarColorR = 0.1, healthBarColorG = 0.9, healthBarColorB = 0.2 }) do player[key] = value end
+    general.bossTargetHighlightStyle = "ARROW"
     local edited = Paint()
     assert(edited ~= plain, "the edit does not show")
     Shown(M.ResetPageToDefaults, "opt_bars")
     assert(Look() == plain, flavor .. ": the Bars reset shows " .. Look() .. ", not " .. plain)
+    assert(general.bossTargetHighlightStyle == factory.bossTargetHighlightStyle, flavor .. ": the Bars reset kept the boss marker")
     Shown(M.Undo)
     assert(Look() == edited, flavor .. ": Undo of the Bars reset shows " .. Look() .. ", not " .. edited)
     general.barMode = mode
