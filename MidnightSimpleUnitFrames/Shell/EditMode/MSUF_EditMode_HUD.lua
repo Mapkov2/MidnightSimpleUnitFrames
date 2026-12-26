@@ -692,7 +692,7 @@ local function BuildInspectorRow()
     local size = MakeBtn(row2Frame, "Size and position", 152, 28, "caption", function()
         if Selection.BlockHUDConfigLocked() then return end
         local key = CurrentFocusSelection()
-        if Selection.HasFrameSize(key) then EM2.Popups.Open(key) end
+        if Selection.HasFrameSize(key) and EM2.Popups.Open(key) then EM2.Movers.ClearGroup() end
     end)
     size:SetPoint("LEFT", DockUI.inspectorSelection, "RIGHT", 6, 0)
     DockUI.inspectorSize = size

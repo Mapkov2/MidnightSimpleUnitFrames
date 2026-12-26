@@ -201,6 +201,10 @@ local function CheckScreenSize(popup, region, label)
     local width = math.floor(region:GetWidth() * scale + 0.5)
     local height = math.floor(region:GetHeight() * scale + 0.5)
     local text = popup.screenSizeText
+    if width == tonumber(popup.wBox:GetText()) and height == tonumber(popup.hBox:GetText()) then
+        Check(text and not text:IsShown(), label .. ": redundant pixel size duplicates the two input fields")
+        return
+    end
     local expected = ("%d × %d px"):format(width, height)
     Check(text and text:IsShown() and text:GetText():find(expected, 1, true),
         label .. ": expected " .. expected .. ", got " .. tostring(text and text:GetText()))
@@ -2096,6 +2100,22 @@ do
     Press("target")
     Check(EM2.Movers.GroupCount() == 0 and EM2.State.GetUnitKey() == "target", "group: plain click kept the group")
     Check(Selected("target") and not Selected("player") and not Selected(riderKey), "group: a dropped member kept the selected look")
+    -- The inspector's size popup edits the lead alone. Arrow keys must use that same target.
+    do
+        shift = true
+        Press("player")
+        shift = false
+        local size = EM2.HUDDock.inspectorSize
+        Check(size:IsShown() and EM2.Movers.GroupCount() == 2, "inspector: no size action for the group lead")
+        local before, other = playerConf.offsetX, targetConf.offsetX
+        size:GetScript("OnClick")(size, "LeftButton")
+        Check(EM2.UnitPopup.IsOpen() and EM2.Movers.GroupCount() == 0, "inspector: size popup kept multiple targets")
+        assert(EM2.Nudge.By(1, 0))
+        world.widgets:RunTimers()
+        Check(playerConf.offsetX > before and targetConf.offsetX == other, "inspector: the size popup nudged another frame")
+        EM2.Popups.CloseAll()
+        Press("target")
+    end
     -- Shift-clicking a member again takes it out; one left is no group.
     shift = true
     Press("player")
