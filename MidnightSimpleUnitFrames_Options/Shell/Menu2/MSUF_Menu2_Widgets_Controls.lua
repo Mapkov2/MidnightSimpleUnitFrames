@@ -1172,12 +1172,17 @@ end
 --- Slider wraps Blizzard's slider template but hides native art and stamps
 --- callbacks so profile writes only happen when the effective value changes.
 local function ParseSliderInput(slider, text)
+    local parsed
     if type(slider._msuf2ValueParser) == "function" then
-        local parsed = tonumber(slider._msuf2ValueParser(text, slider))
-        if parsed ~= nil then return parsed end
+        parsed = slider._msuf2ValueParser(text, slider)
+        if parsed == false then return nil end -- Explicit rejection. Only an unhandled input gets the numeric fallback.
     end
-    local normalized = text:match("^%s*([+-]?%d+,%d+)%s*$")
-    return tonumber(normalized and normalized:gsub(",", ".") or text)
+    if parsed == nil then
+        local normalized = text:match("^%s*([+-]?%d+,%d+)%s*$")
+        parsed = normalized and normalized:gsub(",", ".") or text
+    end
+    local value = tonumber(parsed)
+    if value and value > -math.huge and value < math.huge then return value end
 end
 --- Title and bare slider frame of one W.Slider row. The slider is unnamed: a
 --- template-free Slider has no named parts, and a name per slider would leave
@@ -1245,13 +1250,15 @@ local function TypedForOtherProfile(edit)
     return profile ~= nil and not MSUF.ProfileRuntime.IsCurrentIdentity(profile)
 end
 W.TypedForOtherProfile = TypedForOtherProfile
+local function CurrentSliderEdit(edit, value)
+    return not TypedForOtherProfile(edit) and (edit._msuf2EditStartValue == nil or value == edit._msuf2EditStartValue)
+end
 --- Value edit box of a slider: Enter and focus loss commit, Escape restores.
 local function WireSliderEditBox(slider, edit, FormatValue)
     local function CommitEdit(self)
         local text = self:GetText()
         if text == self._msuf2EditStartText or (slider.IsEnabled and not slider:IsEnabled()) then return end
-        if TypedForOtherProfile(self) then return end
-        if self._msuf2EditStartValue ~= nil and slider:GetValue() ~= self._msuf2EditStartValue then return end
+        if not CurrentSliderEdit(self, slider:GetValue()) then return end
         local v = ParseSliderInput(slider, text)
         if v ~= nil then slider:SetValue(v) end
         self._msuf2EditStartText = text
@@ -1302,7 +1309,25 @@ local function WireSliderPointerInput(slider, minus, plus)
         if slider.IsEnabled and not slider:IsEnabled() then return end
         local mult = wheel and ((IsControlKeyDown and IsControlKeyDown()) and 5 or 1) or StepMultiplier()
         local amount = (tonumber(slider._msuf2Step) or 1) * mult * direction
-        slider:SetValue(ClampToSlider((tonumber(slider:GetValue()) or 0) + amount))
+        local value = slider:GetValue()
+        if slider._msuf2Editing then
+            local edit = slider.editBox
+            if not CurrentSliderEdit(edit, value) then
+                -- The value changed under the draft: drop it, or every further step would stop here.
+                slider._msuf2Editing = nil
+                edit:ClearFocus()
+                return
+            end
+            local text = edit:GetText()
+            if text ~= edit._msuf2EditStartText then
+                value = ParseSliderInput(slider, text)
+                if value == nil then return end
+            end
+            -- The step commits the result once. Blur must not save the intermediate value.
+            slider._msuf2Editing = nil
+            edit:ClearFocus()
+        end
+        slider:SetValue(ClampToSlider(value + amount))
     end
     local function SliderValueFromCursor()
         if not (GetCursorPosition and slider.GetLeft and slider.GetWidth and slider.GetMinMaxValues) then return nil end

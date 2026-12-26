@@ -129,6 +129,21 @@ local function ConfigureAuraSpellPriorityDrag(row, handle, listChild, rowHeight,
     row:HookScript("OnHide", function() ClearDragState(false) end)
 end
 
+-- Unit, custom and group filters store whole seconds. A bad edit must not turn a filter off.
+local function ParseMaxDuration(value)
+    local Fold = M.Search.Text.FoldSearchCase
+    local text = Fold(value):match("^%s*(.-)%s*$")
+    if text == "off" or text == Fold(M.Tr("Off")) then return 0 end
+    local seconds = tonumber(text:match("^(%d+)%s*s?$"))
+    if not seconds then
+        local minutes, rest = text:match("^(%d+):([0-5]%d)$")
+        if minutes then seconds = tonumber(minutes) * 60 + tonumber(rest) end
+    end
+    if seconds and seconds <= 180 then return seconds end
+    M.ShowStatusFeedback("Enter a valid number.", "warning", 3)
+    return false
+end
+
 --- The Maximum duration slider reads "Off" at 0 and "Ns" above it.
 local function MaxDurationFormat(slider)
     if slider.SetValueBoxWidth then slider:SetValueBoxWidth(M.Theme.MeasureTabWidth(M.Tr("Off"), slider.editBox:GetWidth())) end
@@ -138,14 +153,7 @@ local function MaxDurationFormat(slider)
             return value <= 0 and M.Tr("Off") or (tostring(value) .. "s")
         end)
     end
-    if slider.SetValueParser then
-        slider:SetValueParser(function(value)
-            local Fold = M.Search.Text.FoldSearchCase
-            value = Fold(value):match("^%s*(.-)%s*$")
-            if value == "off" or value == Fold(M.Tr("Off")) then return 0 end
-            return tonumber(value:match("%d+"))
-        end)
-    end
+    if slider.SetValueParser then slider:SetValueParser(ParseMaxDuration) end
 end
 
 local function ConfigureMaxDurationSlider(slider)

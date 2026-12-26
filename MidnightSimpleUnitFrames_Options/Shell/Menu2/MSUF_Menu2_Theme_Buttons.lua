@@ -758,10 +758,13 @@ local function ButtonSetEnabled(self, enabled)
 end
 -- Finalize the old field before a button changes the active page, bar or scope.
 -- Search boxes and inputs that require an explicit Enter are left alone.
-function T.CommitFocusedInput()
+function T.CommitFocusedInput(button)
     local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
     if focus and (focus._msuf2CommitOnPointer == true
         or (focus._msuf2ControlKind == "textinput" and focus._msuf2CommitOnBlur == true)) then
+        -- Its own +/- button combines the draft and the step in a single write.
+        local slider = focus._msuf2ControlPartOf
+        if button and slider and slider.editBox == focus and (button == slider.minusButton or button == slider.plusButton) then return end
         focus:ClearFocus()
     end
 end
@@ -783,7 +786,7 @@ local function ButtonClickProxy(self, ...)
         if blocked then return end
     end
     local handler = self._msuf2OnClickHandler
-    T.CommitFocusedInput()
+    T.CommitFocusedInput(self)
     if handler then
         -- Nav items play their own sound after accepting the destination.
         if not self._msuf2NavItem then M.Widgets.PlayMenuClickSound() end

@@ -128,6 +128,114 @@ end
 rounded = 0
 env.IsShiftKeyDown = function() return true end
 env.IsControlKeyDown = function() return false end
+-- Exercise the value box itself. Custom and standard unit auras share the bind function, groups use the second one.
+do
+    local host = env.CreateFrame("Frame", nil, env.UIParent)
+    host:SetSize(400, 200)
+    local duration = M.Widgets.Slider(host, "Maximum duration", 0, 180, 1, 320)
+    local edit = duration.editBox
+    local function Begin(text)
+        MW.FireScript(edit, "OnEditFocusGained")
+        edit:SetText(text)
+    end
+    for _, bind in ipairs({ M.EditorSpecs.AuraRows.MaxDurationFormat, M.AuraControls.ConfigureMaxDurationSlider }) do
+        bind(duration)
+        local function Submit(text, expected)
+            duration:SetValue(34)
+            Begin(text)
+            MW.FireScript(edit, "OnEnterPressed")
+            MW.FireScript(edit, "OnEditFocusLost")
+            assert(duration:GetValue() == expected, text .. " changed the duration to " .. tostring(duration:GetValue()))
+        end
+        Submit("1:30", 90)
+        Submit(" 30 s ", 30)
+        Submit("3:00", 180)
+        Submit("OFF", 0)
+        Submit("0", 0)
+        for _, invalid in ipairs({ "-30", "0,5", "0.5", "2x", "0:60", "1:5", "3:01", "181" }) do Submit(invalid, 34) end
+    end
+    -- A wheel step uses the draft once. A rejected edit stays in the box until corrected or cancelled.
+    duration:SetValue(30)
+    Begin("60")
+    MW.FireScript(duration, "OnMouseWheel", 1)
+    assert(duration:GetValue() == 61, "the wheel discarded the typed number")
+    MW.FireScript(edit, "OnEditFocusLost")
+    assert(duration:GetValue() == 61 and edit:GetText() == "61s", "blur overwrote the wheel step")
+    Begin("1:30")
+    MW.FireScript(duration, "OnMouseWheel", -1)
+    MW.FireScript(edit, "OnEditFocusLost")
+    assert(duration:GetValue() == 89, "the wheel ignored the duration parser")
+    Begin("0,5")
+    MW.FireScript(duration, "OnMouseWheel", 1)
+    assert(duration:GetValue() == 89 and edit:GetText() == "0,5", "invalid draft let the wheel change the filter")
+    MW.FireScript(edit, "OnEscapePressed")
+    MW.FireScript(edit, "OnEditFocusLost")
+    Begin("60")
+    duration:SetValue(41)
+    MW.FireScript(duration, "OnMouseWheel", 1)
+    MW.FireScript(edit, "OnEditFocusLost")
+    assert(duration:GetValue() == 41, "a stale draft changed another value")
+
+    -- A click goes through both the mouse-down and click focus handlers, unlike a wheel step.
+    local oldFocus, oldShift = env.GetCurrentKeyBoardFocus, env.IsShiftKeyDown
+    local focus, writes, set = nil, 0, duration.SetValue
+    env.GetCurrentKeyBoardFocus = function() return focus end
+    env.IsShiftKeyDown = function() return false end
+    function edit:ClearFocus()
+        if focus ~= self then return end
+        focus = nil
+        MW.FireScript(self, "OnEditFocusLost")
+    end
+    function duration:SetValue(value)
+        writes = writes + 1
+        set(self, value)
+        MW.FireScript(self, "OnValueChanged", value)
+    end
+    local function Step(button, text)
+        focus, writes = edit, 0
+        Begin(text)
+        MW.FireScript(button, "OnMouseDown", "LeftButton")
+        MW.FireScript(button, "OnClick", "LeftButton")
+    end
+    Step(duration.plusButton, "0,5")
+    assert(writes == 0 and focus == edit and edit:GetText() == "0,5", "Plus discarded an invalid draft")
+    MW.FireScript(edit, "OnEscapePressed")
+    Step(duration.plusButton, "60")
+    assert(writes == 1 and duration:GetValue() == 61 and not focus, "Plus committed an intermediate value")
+    Step(duration.minusButton, "1:30")
+    assert(writes == 1 and duration:GetValue() == 89 and not focus, "Minus ignored the draft or committed twice")
+    -- The value changes under an open draft: the first click drops the draft, the next one steps again.
+    focus = edit
+    Begin("60")
+    duration:SetValue(41)
+    MW.FireScript(duration.plusButton, "OnClick", "LeftButton")
+    assert(duration:GetValue() == 41 and not focus and edit:GetText() == "41s", "Plus kept or used a stale draft")
+    MW.FireScript(duration.plusButton, "OnClick", "LeftButton")
+    assert(duration:GetValue() == 42, "a stale draft left Plus without effect")
+    local other = M.Widgets.Slider(host, "Other", 0, 180, 1, 320)
+    Step(other.plusButton, "37")
+    assert(writes == 1 and duration:GetValue() == 37 and not focus, "another slider did not commit the first draft")
+    local clicked = false
+    local ordinary = M.Theme.Button(host, "Apply", 70, 24)
+    ordinary:SetScript("OnClick", function() clicked = not focus and duration:GetValue() == 38 end)
+    Step(ordinary, "38")
+    assert(writes == 1 and clicked, "a regular button ran before the draft was saved")
+    duration:SetValueParser(nil)
+    duration:SetValueFormatter(nil)
+    for _, invalid in ipairs({ "1e999", "-1e999" }) do
+        Step(duration.plusButton, invalid)
+        assert(writes == 0 and focus == edit and duration:GetValue() == 38, "Plus accepted " .. invalid)
+        MW.FireScript(edit, "OnEnterPressed")
+        assert(writes == 0 and not focus and duration:GetValue() == 38, "Enter accepted " .. invalid)
+        Step(duration.minusButton, invalid)
+        assert(writes == 0 and focus == edit and duration:GetValue() == 38, "Minus accepted " .. invalid)
+        edit:ClearFocus()
+        assert(writes == 0 and duration:GetValue() == 38, "blur accepted " .. invalid)
+    end
+    Step(duration.plusButton, "2,5")
+    assert(writes == 1 and duration:GetValue() == 4, "comma decimal was rejected")
+    env.GetCurrentKeyBoardFocus, env.IsShiftKeyDown = oldFocus, oldShift
+end
 local strength = slider:GetValue()
 MW.FireScript(slider, "OnMouseWheel", 1)
 assert(env.MSUF_DB.bars.roundedCornerStrength == strength + 1 and rounded == 0, "the wheel step did not wait for its pause")
