@@ -459,7 +459,28 @@ local function Icons(scope)
     local ui = Open(scope)
     local list = Collect(ui, function(s, part) return s.status ~= nil and (part.key == "Status icons" or part.key:find("^status:") ~= nil) end)
     if #list == 0 then return end
-    for _, width in ipairs(WIDTHS) do Geometry(Build(ui, list, width, "icons"), width, client .. " " .. scope .. " icons " .. width) end
+    -- Long names (deDE, frFR, ruRU) take two lines of 18 px: they stay under the picture and the check of their tile.
+    local tr, long = M.Tr, { ["Leader / Assist"] = "Anführer / Assistent", ["AFK timer"] = "Minuteur d’absence",
+        ["Ready check"] = "Bereitschaftscheck", Leader = "Таймер «Нет на месте»" }
+    M.Tr = function(text) return long[text] or tr(text) end
+    for _, width in ipairs(WIDTHS) do
+        local holder = Build(ui, list, width, "icons")
+        Geometry(holder, width, client .. " " .. scope .. " icons " .. width)
+        for _, entry in ipairs(holder.entries) do
+            local tile = entry.body
+            if tile then
+                local where, label = ("%s %s icons %d %s"):format(client, scope, width, entry.setting.label), tile._msuf2Label
+                local _, _, _, _, up = label:GetPoint(1)
+                local top = entry.frame:GetHeight() - up - label:GetHeight()
+                assert(label:GetHeight() >= 36, where .. ": no room for a second line")
+                assert(top >= 34, ("%s: the name starts at %.1f, over the picture"):format(where, top))
+                local _, _, _, _, down = entry.widget:GetPoint(1)
+                assert(top >= entry.widget:GetHeight() - down, where .. ": the name runs under the check")
+                assert(label:GetWidth() <= entry.frame:GetWidth() - 8, where .. ": the name leaves its tile")
+            end
+        end
+    end
+    M.Tr = tr
     local holder = Build(ui, list, 290, "icons")
     Covers(holder, list, scope .. " icons")
     local tiles = 0

@@ -14,7 +14,8 @@ local Tiles = {}
 M.EditorTiles = Tiles
 
 local GAP, PAD, SINGLE = Space.xs, Row.pad, Row.single
-local TILE_H, TEXT_TILE_H, CHIP_H, ICON_TILE_H, ART_H = 76, 36, 34, 70, 24
+local TILE_H, TEXT_TILE_H, CHIP_H, ART_H = 76, 36, 34, 24
+local ICON_TILE_H = 84 -- icon, padding and a two-line caption
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
@@ -35,6 +36,25 @@ local function Tile(parent, text, height, deferVisual)
     return tile
 end
 Tiles.Picture = Tile
+-- Anchor a real text width. On small grids the font can clip long single lines even with word wrap on.
+local function TwoLineCaption(tile, text, width)
+    local label = tile._msuf2Label
+    local usable = width - 2 * Space.xs
+    label:ClearAllPoints()
+    label:SetPoint("BOTTOM", tile, "BOTTOM", 0, Space.xs)
+    label:SetSize(usable, 40)
+    label:SetJustifyV("BOTTOM")
+    label:SetWordWrap(true)
+    if label.SetNonSpaceWrap then label:SetNonSpaceWrap(true) end
+    T.SetTranslatedText(label, text)
+    if T.MeasureTabWidth(text, 0, label) <= width then return end
+    local split, best
+    for at in text:gmatch("() ") do
+        local score = math.abs(#text + 1 - 2 * at)
+        if not best or score < best then split, best = at, score end
+    end
+    if split then T.SetTranslatedText(label, text:sub(1, split - 1) .. "\n" .. text:sub(split + 1)) end
+end
 -- A visual part of a bound control: no catalog record of its own, and its hover says why the control is greyed.
 local function Part(part, owner)
     M.MarkRuntimeControlComponent(part, owner)
@@ -915,9 +935,10 @@ local function PaintStatus(tile, field)
 end
 -- The tile is the row's own frame grown to a grid cell: the select button fills it and the bound check stands on top, so a
 -- turned-off frame's cover lies over the whole tile.
-local function StatusTile(holder, entry, name)
+local function StatusTile(holder, entry, name, width)
     local frame = entry.frame
     local tile = Tile(frame, name, ICON_TILE_H)
+    TwoLineCaption(tile, M.Tr(name), width)
     tile:SetAllPoints(frame)
     entry.icon = PaintStatus(tile, StatusField(entry.setting))
     local check = entry.widget
@@ -1061,6 +1082,7 @@ function STYLES.icons(holder, settings, width)
     -- Indicators that share one saved switch (a unit's Leader and Assist icon: one icon, showLeaderIcon) are one tile; the later
     -- ones are aliases of the first (alias[status]), their rows under it.
     local alias, merged = StatusAliases(settings, owner, Switch)
+    local cols, cell = Columns(width, 88, 3)
     holder.alias = alias
     for _, setting in ipairs(settings) do
         local status = StatusKey(setting) or owner[setting]
@@ -1070,8 +1092,8 @@ function STYLES.icons(holder, settings, width)
                 local name = merged[status] and "Leader / Assist" or StatusName(holder, setting)
                 entry.status, byStatus[status] = status, { entry = entry, rows = {}, name = name }
                 order[#order + 1] = status
-                -- A tile names the indicator without its note in brackets ("PvP flag (War Mode/PvP)"): two lines would run under the check.
-                StatusTile(holder, entry, (name:gsub("%s*%b()", "")))
+                -- A tile names the indicator without its note in brackets ("PvP flag (War Mode/PvP)"): the caption has two lines.
+                StatusTile(holder, entry, (name:gsub("%s*%b()", "")), cell)
                 tiles[#tiles + 1] = entry
             end
         end
@@ -1150,7 +1172,6 @@ function STYLES.icons(holder, settings, width)
         end
     end
     function holder:Layout()
-        local cols, cell = Columns(width, 88, 3)
         local y = 0
         for pass = 1, 2 do
             local caption, col = self.captions[pass == 1 and "icons" or "texts"], 0
@@ -1329,26 +1350,6 @@ local function Press(holder, entry)
     if entry.widget:IsEnabled() then entry.bound(entry.widget, "LeftButton") end
     holder:RefreshEditorRow()
 end
-local FILTER_H = 84 -- icon, padding and a two-line caption
--- Anchor a real text width. On small grids the font can clip long single lines even with word wrap on.
-local function FilterCaption(tile, text, width)
-    local label = tile._msuf2Label
-    local usable = width - 2 * Space.xs
-    label:ClearAllPoints()
-    label:SetPoint("BOTTOM", tile, "BOTTOM", 0, Space.xs)
-    label:SetSize(usable, 40)
-    label:SetJustifyV("BOTTOM")
-    label:SetWordWrap(true)
-    if label.SetNonSpaceWrap then label:SetNonSpaceWrap(true) end
-    T.SetTranslatedText(label, text)
-    if T.MeasureTabWidth(text, 0, label) <= width then return end
-    local split, best
-    for at in text:gmatch("() ") do
-        local score = math.abs(#text + 1 - 2 * at)
-        if not best or score < best then split, best = at, score end
-    end
-    if split then T.SetTranslatedText(label, text:sub(1, split - 1) .. "\n" .. text:sub(split + 1)) end
-end
 
 -- The switches of one lane. Classic has no All switch (only ownership filters): All is a tile that turns the picked one off.
 local function FilterLane(holder, lane, list, width)
@@ -1362,10 +1363,10 @@ local function FilterLane(holder, lane, list, width)
     local names = FILTER_NAMES[lane] or {}
     local _, cell = Columns(width, 92, 3)
     if state.virtual then
-        local all = Tile(holder, names.ALL or "All", FILTER_H)
+        local all = Tile(holder, names.ALL or "All", ICON_TILE_H)
         all._msuf2TileAll = lane
         PaintFilter("ALL", lane)(all)
-        FilterCaption(all, M.Tr(names.ALL), cell)
+        TwoLineCaption(all, M.Tr(names.ALL), cell)
         all:SetScript("OnClick", function()
             for _, entry in pairs(state.byValue) do
                 if (entry.tile or holder.style == "groupfilter") and Saved(entry) and entry.widget:IsEnabled() then
@@ -1387,12 +1388,12 @@ local function FilterLane(holder, lane, list, width)
             state.switches[#state.switches + 1] = entry
         else
             local large, name = value == HIGHLIGHTS, value == HIGHLIGHTS and "MSUF Highlights" or names[value] or setting.label
-            entry = Add(holder, setting, width, ChipFace(large and 64 or FILTER_H, PaintFilter(value, lane, large), name), true)
+            entry = Add(holder, setting, width, ChipFace(large and 64 or ICON_TILE_H, PaintFilter(value, lane, large), name), true)
             -- The tile keeps its picture's name; the hidden label keeps the row's for its undo step.
             if entry.tile then
                 entry.caption = M.Tr(name)
                 if large then T.SetTranslatedText(entry.widget._msuf2Label, entry.caption)
-                else FilterCaption(entry.widget, entry.caption, cell) end
+                else TwoLineCaption(entry.widget, entry.caption, cell) end
             end
             entry.large = large
             state.tiles[#state.tiles + 1] = entry
@@ -1495,18 +1496,18 @@ local function LayoutLane(holder, state, width, y)
     for _, entry in ipairs(state.tiles) do
         local frame = entry.body or entry.frame
         if entry.large then
-            if col > 0 then col, y = 0, y + FILTER_H + GAP end
+            if col > 0 then col, y = 0, y + ICON_TILE_H + GAP end
             Place(frame, holder, 0, y, width, 64)
             Place(entry.widget, frame, 0, 0, width, 64)
             y = y + 64 + GAP
         else
-            if col == cols then col, y = 0, y + FILTER_H + GAP end
-            Place(frame, holder, col * (cell + GAP), y, cell, FILTER_H)
-            if not entry.virtual then Place(entry.widget, frame, 0, 0, cell, FILTER_H) end
+            if col == cols then col, y = 0, y + ICON_TILE_H + GAP end
+            Place(frame, holder, col * (cell + GAP), y, cell, ICON_TILE_H)
+            if not entry.virtual then Place(entry.widget, frame, 0, 0, cell, ICON_TILE_H) end
             col = col + 1
         end
     end
-    if col > 0 then y = y + FILTER_H + GAP end
+    if col > 0 then y = y + ICON_TILE_H + GAP end
     return Stack(holder, y, state.switches)
 end
 
