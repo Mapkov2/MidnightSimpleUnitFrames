@@ -108,16 +108,17 @@ local FRAME_GLOW_INSET = 2
 local function ReminderCastButtonOnEnter(self)
     local tooltip = GameTooltip
     if not (self._msufA3CastTooltip and tooltip) then return end
+    local anchor = A3.AuraTooltipAnchor() == "ANCHOR_CURSOR" and "ANCHOR_CURSOR" or "ANCHOR_RIGHT"
     local itemID = self._msufA3CastItemID
     if itemID and type(tooltip.SetItemByID) == "function" then
-        tooltip:SetOwner(self, "ANCHOR_RIGHT")
+        tooltip:SetOwner(self, anchor)
         tooltip:SetItemByID(itemID)
         tooltip:Show()
         return
     end
     local spellID = self._msufA3CastSpellID
     if not (spellID and type(tooltip.SetSpellByID) == "function") then return end
-    tooltip:SetOwner(self, "ANCHOR_RIGHT")
+    tooltip:SetOwner(self, anchor)
     tooltip:SetSpellByID(spellID)
     tooltip:Show()
 end

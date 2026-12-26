@@ -281,14 +281,23 @@ do
     Shown("1459 21562 6673 mainHand offHand", "after the edits are undone")
     Enchants(2, "after the edits are undone")
 
-    -- An oil goes on the weapon of the icon that is clicked.
+    -- An oil goes on the weapon of the icon that is clicked, and the tooltip follows the unit frame setting.
     item.reminderEnchantItem = 224107
     Apply()
-    local buttons = player._msufA3ReminderCastButtons
+    local buttons, owner = player._msufA3ReminderCastButtons, nil
+    local tooltip = setmetatable({ SetOwner = function(_, _, anchor) owner = anchor end }, { __index = function() return function() end end })
+    local shownTooltip, general = h.env.GameTooltip, h.env.MSUF_DB.general
+    h.env.GameTooltip = tooltip
     for key, weapon in pairs({ mainHand = 16, offHand = 17, ["1459"] = false }) do
         local button = assert(buttons["msuf_si_" .. (weapon and "reminderench_1_" or "reminder_1_") .. key], "no click button for " .. key)
         assert(button:GetAttribute("target-slot") == (weapon or nil), key .. " aims at " .. tostring(button:GetAttribute("target-slot")))
+        for setting, anchor in pairs({ CURSOR = "ANCHOR_CURSOR", FRAME = "ANCHOR_RIGHT" }) do
+            general.unitTooltipAnchor = setting
+            button:GetScript("OnEnter")(button)
+            assert(owner == anchor, ("the tooltip of %s is at %s with %s"):format(key, tostring(owner), setting))
+        end
     end
+    h.env.GameTooltip, general.unitTooltipAnchor = shownTooltip, nil
 end
 -- Frame effects of two containers on one unit. Rebuilding one container drops only its own buttons from the frame's
 -- effect list, so the other's Name color overlay keeps following the name. A name change while an overlay's container

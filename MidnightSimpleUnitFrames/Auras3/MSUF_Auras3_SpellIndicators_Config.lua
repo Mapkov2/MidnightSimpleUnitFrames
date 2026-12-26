@@ -542,7 +542,7 @@ function Runtime.CompileSlots(unit, spellIndicators, spellIconStyle, groupHelpfu
             spellIndicators.layer, spellIndicators.strata, spellIndicators.iconZoom, spellIconStyle, groupHelpfulExempt)
         if slot then
             -- Click targets own their tooltip. Enchant placeholders have no native AuraButton.
-            if slot.showTooltip and slot.visual == "icon" and not (slot.castSpellID or slot.castItem or slot.enchantSlot) then
+            if slot.showTooltip and slot.visual ~= "none" and not (slot.castSpellID or slot.castItem or slot.enchantSlot) then
                 tooltipAnchor = tooltipAnchor or A3.AuraTooltipAnchor()
                 slot.auraTooltipAnchor = tooltipAnchor
             end

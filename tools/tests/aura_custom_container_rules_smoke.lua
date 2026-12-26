@@ -164,6 +164,20 @@ local display = A3.SpellIndicators.CompileSlots("player", { enabled = true, item
 assert(display.showTooltip == false and display.stackSize == 10 and display.stackAnchor == "BOTTOMRIGHT",
     "a plain custom display took over the reminder rule")
 
+-- Every group display with a tooltip follows the tooltip setting, not only icons.
+do
+    local general = w.env.MSUF_DB.general
+    for setting, anchor in pairs({ CURSOR = "ANCHOR_CURSOR", FRAME = "ANCHOR_BOTTOMRIGHT" }) do
+        general.unitTooltipAnchor = setting
+        for _, kind in ipairs({ "icon", "square", "bar", "number" }) do
+            local shown = A3.SpellIndicators.CompileSlots("party1", { enabled = true, items = { { key = kind, enabled = true,
+                includeSpellIDs = { [22812] = true }, placed = { type = kind } } } }, { showTooltip = true }).slots[1]
+            Equal(shown.auraTooltipAnchor, anchor, "tooltip of a group " .. kind)
+        end
+    end
+    general.unitTooltipAnchor = nil
+end
+
 -- Maximum duration and Hide permanent bound the reminder slot and the frame effect like the container itself.
 local function Bounds(filters)
     Reminder(8, false, filters).frame = { type = "border" }
