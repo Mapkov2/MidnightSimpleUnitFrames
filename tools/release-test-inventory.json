@@ -1226,6 +1226,9 @@
       "phase": "runtime",
       "clients": [
         "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
         "Forever"
       ]
     },

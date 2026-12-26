@@ -1909,9 +1909,10 @@ function Portrait.GetEvents(frame, spec)
     else
       events = castSpellIcon and PORTRAIT_2D_CAST_EVENTS or PORTRAIT_2D_EVENTS
     end
-    -- A reaction border or reaction background follows UNIT_FACTION.
+    -- A reaction border or background and the dragon's instance rule follow UNIT_FACTION.
     if (p.border and p.border.style == "REACTION")
-      or (p.bg and p.bg.enabled == true and p.bg.mode == "REACTION") then
+      or (p.bg and p.bg.enabled == true and p.bg.mode == "REACTION")
+      or Details.DragonFollowsReaction(p) then
       events = WithPortraitReactionEvent(events)
     end
     if p.dragonArtwork ~= true and p.shape == "BLIZZARD" and p.blizzardElite == true then
@@ -2228,7 +2229,10 @@ function Portrait.Update(frame, event, unit)
   -- A cast never changes the unit, so it never changes a class or reaction tint.
   local dynamicBg = p.bg and p.bg.dynamic == true and PORTRAIT_CAST_EVENT[event] ~= true
   if event == "UNIT_FACTION" then
-    LayoutPortraitBorder(frame.MSUFPortraitHolder, p, ResolvePortraitBorderColor(frame, p))
+    if Details.DragonFollowsReaction(p) then UpdatePortraitClassification(frame, p) end
+    if PortraitBorderNeedsUpdate(event, p) then
+      LayoutPortraitBorder(frame.MSUFPortraitHolder, p, ResolvePortraitBorderColor(frame, p))
+    end
     if dynamicBg then ApplyPortraitBackground(frame, p) end
     return
   end

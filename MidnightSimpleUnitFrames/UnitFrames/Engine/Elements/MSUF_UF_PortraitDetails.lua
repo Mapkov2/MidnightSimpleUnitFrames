@@ -82,9 +82,13 @@ end
 local ZONE_CHANGES = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }
 local unions = {}
 
+-- The instance rule hides the dragon of a hostile unit only, so it changes with the unit's reaction.
+function D.DragonFollowsReaction(p)
+    return p.dragonInInstances == false and p.dragonArtwork ~= true and p.shape == "BLIZZARD" and p.blizzardElite == true
+end
+
 function D.UnitlessEvents(base, p)
-    if p.dragonArtwork == true then return base end
-    if not (p.shape == "BLIZZARD" and p.blizzardElite == true and p.dragonInInstances == false) then return base end
+    if not D.DragonFollowsReaction(p) then return base end
     local union = unions[base]
     if not union then
         union = {}

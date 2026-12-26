@@ -31,6 +31,16 @@ local w = World.New(root, flavor, { beforeFile = function(_, env)
   end
   env.UnitIsVisible = function() return true end
   env.UnitClassification = function() return state.classification end
+  local inInstance, canAttack = env.IsInInstance, env.UnitCanAttack
+  env.IsInInstance = function()
+    if state.inside then return true, "raid" end
+    if inInstance then return inInstance() end
+    return false, "none"
+  end
+  env.UnitCanAttack = function(unit, other)
+    if state.inside and other == "target" then return state.hostile end
+    return canAttack and canAttack(unit, other)
+  end
   env.SetPortraitTexture = function(texture, unit)
     state.calls = state.calls + 1
     texture.nativePortrait = state.identity
@@ -72,6 +82,49 @@ for _, guidKind in ipairs({ "plain", "secret", "missing" }) do
   end
   assert(frame.portrait.nativePortrait == guidKind)
   assert(not dragon:IsShown())
+end
+-- Without "Keep enemy dragons in instances" the dragon follows the target between friendly and hostile.
+do
+  local portrait = UF.elements.Portrait
+  local function Listens()
+    for _, event in ipairs(portrait.GetEvents(frame, frame.MSUFSpec)) do
+      if event == "UNIT_FACTION" then return true end
+    end
+    return false
+  end
+  local function Configure(keep, background)
+    db.target.portraitDragonInInstances = keep
+    db.target.portraitBgEnabled, db.target.portraitBgColorMode = background ~= nil, background or "CUSTOM"
+    UF.Config.Refresh()
+    UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true)
+  end
+  local function Turn(hostile)
+    state.hostile = hostile
+    frame:GetScript("OnEvent")(frame, "UNIT_FACTION", "target")
+    return dragon:IsShown()
+  end
+  state.inside, state.hostile, state.classification = true, false, "elite"
+  Configure(true)
+  assert(not Listens(), "the kept dragon listens to reaction changes")
+  assert(dragon:IsShown() and Turn(true), "the kept dragon left a hostile target")
+  for _, background in ipairs({ false, "REACTION" }) do
+    state.hostile = false
+    Configure(false, background or nil)
+    assert(dragon:IsShown(), "a friendly target lost its dragon")
+    assert(Listens(), "the instance rule does not follow a reaction change")
+    for _, fight in ipairs({ false, true }) do
+      if fight then w.h:EnterCombat() end
+      assert(not Turn(true), "the dragon stayed on a target that turned hostile")
+      assert(Turn(false), "the dragon stayed away from a target that turned friendly")
+      assert(not Turn(w.Secrets.New("boolean")), "a restricted reaction showed the dragon")
+      assert(Turn(false))
+      if fight then w.h:LeaveCombat() end
+    end
+  end
+  state.inside = false
+  assert(Turn(true), "the instance rule reached the open world")
+  Configure(nil)
+  assert(not Listens())
 end
 if flavor == "Mainline" or flavor == "Forever" then
   -- Actual core dispatch, out of combat and outside an instance. A native
