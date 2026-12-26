@@ -496,7 +496,7 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     local bars = {}
     for i = 1, 2 do
         bars[i] = PixelLayoutRegion(preview:CreateTexture(nil, "ARTWORK"))
-        bars[i]:SetColorTexture(1, 0, 0, 1)
+        bars[i]:SetColorTexture(1, 1, 1, 1)
         bars[i]:SetPoint("CENTER", preview, "CENTER", 0, 0)
     end
     preview.horiz, preview.vert = bars[1], bars[2]

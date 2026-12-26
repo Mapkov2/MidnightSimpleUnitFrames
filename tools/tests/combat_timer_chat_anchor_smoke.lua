@@ -13,6 +13,15 @@ chat:SetPoint("BOTTOMLEFT", env.UIParent, "BOTTOMLEFT", 5, 5)
 chat:SetSize(294, 157)
 env.ChatFrame1 = chat
 core.MSUF_ApplyGameplayVisuals()
+-- The client draws a texture's own color times its vertex color.
+local Methods = w.world.widgets.Methods
+for name, key in pairs({ SetColorTexture = "fill", SetVertexColor = "tint" }) do
+    local native = Methods[name]
+    Methods[name] = function(self, r, g, b, a)
+        rawset(self, key, { r, g, b, a or 1 })
+        return native(self, r, g, b, a)
+    end
+end
 for _, section in pairs(M.cache.gameplay.sections) do
     if section._msuf2CollapsibleEntry then section._msuf2CollapsibleEntry.SetOpenImmediate(true) end
 end
@@ -55,6 +64,28 @@ w:RunTimers()
 assert(M.activeKey == "opt_colors" and M.colorsPainterCategory == "unit"
     and M.cache.opt_colors.sections.colors_gameplay._msuf2CollapsibleEntry.open == true,
     "The Combat Timer colors link did not open Colors > Unitframes > Combat Feedback")
+
+-- The crosshair preview shows the color the player picked.
+do
+    assert(M.Open("gameplay") ~= false)
+    local preview
+    for _, frame in ipairs(w.world.widgets.frames) do
+        if rawget(frame, "horiz") and rawget(frame, "vert") and rawget(frame.horiz, "tint") then preview = frame end
+    end
+    assert(preview, "no crosshair preview")
+    gameplay.enableCombatCrosshair, gameplay.enableCombatCrosshairMeleeRangeColor = true, false
+    for _, color in ipairs({ { 0, 1, 0 }, { 0, 0, 1 }, { 1, 1, 0 } }) do
+        gameplay.crosshairInRangeColor = color
+        M.Refresh(M.cache.gameplay.ctx)
+        for _, bar in ipairs({ preview.horiz, preview.vert }) do
+            for i = 1, 3 do
+                assert(bar.tint[i] == color[i], "the crosshair preview did not take the picked color")
+                assert(bar.fill[i] * bar.tint[i] == color[i], "the crosshair preview does not draw the picked color")
+            end
+        end
+    end
+    print("PASS crosshair preview color")
+end
 
 -- Disabling Blizzard TotemFrame clears an active preview through the queued gameplay apply and
 -- must drop the Preview button back to its normal role without a manual page refresh.
