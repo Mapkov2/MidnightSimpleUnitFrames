@@ -37,6 +37,23 @@ local MENU = {
     "Power text colors", "The same colors as the text settings named in the title.", "Text color mode",
     -- Combat icon choice
     "Thrown",
+    -- Class resource, castbar and aura rows
+    "Empowered background opacity (%)", "Text layer (0-30)", "Background opacity (%)", "Filled opacity (%)", "Empty opacity (%)",
+    "Use player health text", "Show Ebon Might duration (Augmentation)", "Resource bar X", "Resource bar Y", "Bar icon position",
+    "Bar icon size", "Bar icon spacing", "Aura bar texture", "Space around icons", "Stealable marker style", "Grey out missing auras",
+    "Missing aura opacity", "Missing aura opacity (%)",
+    "Draws a missing aura's icon without color so it reads at a glance. Turn this off to keep the spell's own colors and separate the two states by opacity or tint alone.",
+    "How strongly the icon of a missing aura is drawn. Lower values keep the frame calm; the running aura always covers it completely either way.",
+    "Tint opacity (%)",
+    "Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit frame can override this, and a detached Player power bar keeps its own texture.",
+    "While External Defensives is shown and its Max is above 0, Buffs leaves out every aura Blizzard marks as an external defensive. With External Defensives off, those auras stay in Buffs.",
+    "Icon scale (%)", "Icon effect", "Timer anchor", "Scale mode", "Mythic Raid frames only", "Raid frames only", "Party frames only",
+    "Not None", "Not Custom Priority", "Not Fill bar", "Not Blizzard ring", "Not Use castbar position", "2D or 3D portrait",
+    "Castbar border or box", "Circle / Diamond / Hex", "Bar / Round / Crystal", "Specific spec", "Custom spell",
+    "Only Target and Focus frames support it.", "Colors follow this frame's effective health color scheme.",
+    "Castbar text follows All frames until this text gets its own color.",
+    "Turns off Own text style on every unit and group scope, so they all use All frames again.", "Priority Frames alignment shift", "Standard",
+    "%d / sec",
 }
 
 local function Formats(text)
