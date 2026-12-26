@@ -142,4 +142,22 @@ Type(duration, "aus", 0, "Aus")
 Type(duration, "45s", 45, "45s")
 Type(duration, " off ", 0, "Aus")
 
+-- 4. The status texts of the Group Editor paint with shared colors too.
+mw.env.MSUF_DB.gf_party.enabled = true
+mw.core.GF.InvalidateConfCache()
+local groupUI = Rows.Open(mw, "party")
+for key, colors in pairs({ ["Level Text"] = 5, ["Threat %"] = 3 }) do
+    local part = groupUI.partByKey[key]
+    assert(part or key == "Threat %" and client ~= "Vanilla", "no part " .. key)
+    if part then
+        groupUI.mod.adapter.SetPresence(part, "party", true)
+        assert(groupUI:Reveal("party", part.key, part.settings[1]), key .. " does not open")
+        mw:RunTimers()
+        local before = checked
+        World.FireScript(groupUI.homeStatusDots, "OnClick", "LeftButton")
+        CheckPicker(key)
+        assert(checked == before + colors, key .. " names " .. checked - before .. " shared colors")
+    end
+end
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

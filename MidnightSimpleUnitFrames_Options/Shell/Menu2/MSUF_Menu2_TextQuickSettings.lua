@@ -539,9 +539,10 @@ local function ResolveTextColorTargets()
         if type(resolver) ~= "function" then return {} end
         local context = Resolve(settings.colorContext, {})
         local targets = resolver(externalReferences, type(context) == "table" and context or {})
-        -- Group level difficulty bands and threat curves use the shared colors.
+        -- Group level difficulty bands and threat curves use the shared colors. The label says so itself: the picker of a dots
+        -- button adds the suffix to a target that is still marked shared.
         if settings.group and kind == "status" then
-            for _, target in ipairs(targets) do target.label = target.label .. " (all frames)" end
+            for _, target in ipairs(targets) do target.label, target.sharedColor = target.label .. " (all frames)", nil end
         end
         return targets
     end
