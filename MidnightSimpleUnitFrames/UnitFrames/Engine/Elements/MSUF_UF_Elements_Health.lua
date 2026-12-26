@@ -608,6 +608,33 @@ local function UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate,
   return hp, maxHP, false, hpSecret, maxSecret
 end
 
+local HEALTH_PLAN_PERCENT = 1
+local HEALTH_PLAN_CURRENT = 2
+local HEALTH_PLAN_ABSOLUTE = 3
+local CLASSIC = MSUF.Client.IsClassic
+
+local function EffectShown(part)
+  if not part then return false end
+  local shown = part:IsShown()
+  return not issecretvalue(shown) and shown
+end
+
+-- Seed on first paint and OnShow. Only a different readable GUID proves a direct change.
+local function BindTargetHealth(bar, event, hp, maxHP)
+  local previous = bar._msufHealthTargetGUID
+  local guid = UnitGUID("target")
+  if issecretvalue(guid) then guid = nil end
+  bar._msufHealthTargetGUID = guid
+  if event ~= "PLAYER_TARGET_CHANGED" or not previous or not guid or previous == guid then return end
+  if not bar._msufInterpolating or issecretvalue(hp) or bar._msufHealthValue ~= hp
+      or issecretvalue(maxHP) or bar._msufMinMax ~= maxHP then return end
+  local trail = bar._msufLossTrail
+  if (trail and trail._msufLossAnimating) or EffectShown(bar._msufGainFx) or EffectShown(bar._msufEdgeFx) then
+    -- The regular non-animated write resets all parts together.
+    bar._msufHealthValueUnit = nil
+  end
+end
+
 local function UpdateAbsolute(frame, event, unit)
   -- UnitHealth/UnitHealthMax may return secret values. Keep these reads as
   -- pure pass-throughs; boolean fallback expressions would inspect the
@@ -617,13 +644,20 @@ local function UpdateAbsolute(frame, event, unit)
   local refreshMax = event ~= "UNIT_HEALTH"
     or bar._msufHealthMaxReady ~= true
     or bar._msufHealthMaxUnit ~= unit
-  local maxHP
+  local maxHP, poll
   if refreshMax then
     maxHP = UnitHealthMax(unit)
+    if event == "MSUF_DEPENDENT_TARGET_POLL" then
+      poll = true
+    elseif CLASSIC and frame._msufHealthValuePlan == HEALTH_PLAN_ABSOLUTE
+        and (event == "PLAYER_TARGET_CHANGED" or event == "MSUF_UF_ONSHOW" or not bar._msufHealthMaxReady)
+        and (bar._msufLossTrail or bar._msufGainFx or bar._msufEdgeFx)
+        and not issecretvalue(unit) and unit == "target" then
+      BindTargetHealth(bar, event, hp, maxHP)
+    end
   else
     maxHP = bar._msufHealthMax
   end
-  local poll = event == "MSUF_DEPENDENT_TARGET_POLL"
   local animate = event == "UNIT_HEALTH" or poll
   local value, maximum, percentReady, hpSecret, maxSecret =
     UpdateAbsoluteValues(frame, unit, hp, maxHP, refreshMax, animate, poll)
@@ -1113,10 +1147,6 @@ local function UpdateGroupPercentText(frame, event, unit)
   end
   return pct, maxHP, percentReady
 end
-
-local HEALTH_PLAN_PERCENT = 1
-local HEALTH_PLAN_CURRENT = 2
-local HEALTH_PLAN_ABSOLUTE = 3
 
 local function HealthValuePlan(frame)
   return frame and frame._msufHealthValuePlan or HEALTH_PLAN_PERCENT
