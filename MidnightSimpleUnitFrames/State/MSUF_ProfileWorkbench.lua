@@ -565,9 +565,10 @@ function W.CommitReview(review)
     local current, why = W.Snapshot()
     if not current then return false, why end
     if not Fields.Equal(current, review.before) then return false, "Settings changed. Review again before applying." end
-    local nextSnapshot = Fields.CopySnapshot(review.before)
+    local nextSnapshot
     for _, change in ipairs(review.changes) do
         if change.selected then
+            if not nextSnapshot then nextSnapshot = Fields.CopySnapshot(review.before) end
             local value = Fields.CopySnapshot(change.value)
             if change.provider then
                 local target = nextSnapshot.providers
@@ -581,6 +582,8 @@ function W.CommitReview(review)
             else Fields.Write(nextSnapshot.core, change.path, value) end
         end
     end
+    -- An empty selection is a successful no-op. Do not evict a saved version for it.
+    if not nextSnapshot then return true end
     if not StageNameplates(nextSnapshot, review.before) then return false, "Profile provider failed." end
     return W.ApplySnapshot(nextSnapshot, review.label)
 end

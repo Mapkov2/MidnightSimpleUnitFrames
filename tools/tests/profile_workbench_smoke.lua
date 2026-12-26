@@ -423,7 +423,8 @@ assert(#page.searchWidgets > 20, "normal menu exposes actionable workbench contr
 local function Control(suffix)
     for _, widget in ipairs(page.searchWidgets) do
         local record = widget._msuf2RuntimeControlRecord
-        if record and record.controlId:sub(-#suffix) == suffix then return widget end
+        if record and (record.controlId:sub(-#suffix) == suffix
+            or record.controlId:find("." .. suffix .. ".s", 1, true)) then return widget end
     end
     error("missing workbench control " .. suffix)
 end
@@ -674,6 +675,17 @@ M.ProfileWorkbenchUI.Refresh()
 mw:RunTimers()
 page = assert(M.cache.profiles)
 assert(page.sections.workbench_review == nil, "removed import review retained live controls")
+do
+    local sync = mw.core.ProfileSync
+    assert(sync.Replace({ { name = "Review team", members = { [mw.env.MSUF_ActiveProfile] = true }, modules = { unitframes = true }, exclude = {} } }))
+    M.ProfileWorkbenchUI.Refresh()
+    mw:RunTimers()
+    local module = Control("sync.module.colors")
+    module:Click()
+    Control("sync.group.name"):SetText("Unsaved team")
+    Control("sync.field.search"):SetText("player")
+    assert(module:GetChecked(), "sync draft setup failed")
+end
 local nextAfter = assert(W.Snapshot())
 nextAfter.core.player.width, nextAfter.core.player.height = db.player.width + 2, db.player.height + 2
 local nextReview = assert(W.ReviewSnapshot(nextAfter, "Replacement review"))
@@ -684,6 +696,18 @@ W.ReviewImport = prepareImport
 mw:RunTimers()
 page = assert(M.cache.profiles)
 assert(page.sections.workbench_review:IsShown(), "reinserted import review stayed hidden")
+do
+    local function Draft(why)
+        assert(Control("sync.module.colors"):GetChecked() and Control("sync.group.name"):GetText() == "Unsaved team"
+            and Control("sync.field.search"):GetText() == "player", why)
+    end
+    Draft("opening a review lost the sync draft")
+    W.ReviewImport = function() return nextReview end
+    assert(M.ProfileWorkbenchUI.ReviewImport("replacement-review-fixture"))
+    W.ReviewImport = prepareImport
+    mw:RunTimers()
+    Draft("rechecking the same import lost the sync draft")
+end
 local choose = Control("review.change")
 choose._msuf2OnValueChanged(2)
 mw:RunTimers()
@@ -692,6 +716,70 @@ Control("review.toggle"):Click()
 mw:RunTimers()
 assert(nextReview.changes[1].selected and not nextReview.changes[2].selected,
     "pooled dropdown/review action retained an obsolete selected change")
+do
+    local find = Control("review.find")
+    local function Filter(text)
+        find:SetText(text)
+        MW.FireScript(find, "OnTextChanged", true)
+        mw:RunTimers()
+    end
+    Filter(M.ProfileVariantPage.FieldLabel(nextReview.changes[1].path))
+    assert(Control("sync.module.colors"):GetChecked() and Control("sync.group.name"):GetText() == "Unsaved team",
+        "review lost the unsaved sync draft")
+    assert(Control("review.change"):GetValue() == 1, "the selected change was filtered out")
+    Control("review.toggle"):Click()
+    mw:RunTimers()
+    assert(not nextReview.changes[1].selected and not nextReview.changes[2].selected, "filter edited a hidden change")
+    local toggle = Control("review.toggle")
+    Filter("nothing matches this setting")
+    assert(not toggle:IsShown() and not Control("review.change"):IsEnabled(), "empty filter still edits the last change")
+    Filter("")
+    local apply = Control("review.apply")
+    assert(not apply:IsEnabled(), "all changes were rejected but Apply is still enabled")
+    local serial = mw.env.MSUF_GlobalDB.global.profileWorkbench.serial
+    apply:GetScript("OnClick")(apply)
+    assert(M.ProfileWorkbenchUI.HasReview(), "empty selection discarded the draft")
+    assert(W.CommitReview(nextReview))
+    assert(mw.env.MSUF_GlobalDB.global.profileWorkbench.serial == serial, "empty selection consumed a restore point")
+    Control("review.all"):Click()
+    mw:RunTimers()
+    assert(apply:IsEnabled(), "selecting changes did not restore Apply")
+    Control("review.none"):Click()
+    apply:GetScript("OnClick")(apply)
+    mw:RunTimers()
+    assert(M.ProfileWorkbenchUI.HasReview(), "Clear and immediate Apply discarded the draft")
+    assert(mw.env.MSUF_GlobalDB.global.profileWorkbench.serial == serial)
+    Control("review.all"):Click()
+    mw:RunTimers()
+    -- More than one page must stay reachable, including the final partial page.
+    for i = 3, 201 do
+        nextReview.changes[i] = { path = { "player", "setting" .. i }, selected = true, value = i }
+    end
+    Control("review.filter"):Click()
+    mw:RunTimers()
+    for _, first in ipairs({ 101, 201 }) do
+        Control("review.next"):Click()
+        mw:RunTimers()
+        assert(Control("review.change"):GetValue() == first, "paging edits the wrong row")
+    end
+    assert(Control("sync.module.colors"):GetChecked() and Control("sync.group.name"):GetText() == "Unsaved team",
+        "paging the review lost the sync draft")
+    assert(not Control("review.next"):IsEnabled() and #Control("review.change").values == 1)
+    Control("review.toggle"):Click()
+    mw:RunTimers()
+    assert(not nextReview.changes[201].selected and nextReview.changes[101].selected)
+    Control("review.previous"):Click()
+    mw:RunTimers()
+    assert(Control("review.change"):GetValue() == 101)
+    find:SetText("Setting201")
+    MW.FireScript(find, "OnTextChanged", true)
+    Control("review.toggle"):Click()
+    Control("review.next"):Click()
+    mw:RunTimers()
+    assert(nextReview.changes[101].selected, "editing the filter left the old toggle active")
+    assert(Control("review.change"):GetValue() == 201 and #Control("review.change").values == 1, "stale paging skipped a filtered result")
+end
+assert(mw.core.ProfileSync.Replace({}))
 -- Another pasted string hides the drawn review; its own review shows the section again.
 local pastedAfter = assert(W.Snapshot())
 pastedAfter.core.player.width = db.player.width + 3
@@ -753,6 +841,27 @@ assert(rows["workbench.text.-92"].widget:GetText() == M.Format("Effective value:
     and rows["workbench.text.-122"].widget:GetText() == M.Format("Factory value: %s", M.Tr("On")),
     "inspector shows a raw value dump instead of a player-readable summary")
 W.Changes, W.Revert = changesOwner, revertOwner
+do
+    M.SetMenuStateValue("colorsPainterCategory", "accessibility")
+    assert(mw:Select("opt_colors"))
+    mw:RunTimers()
+    page = M.cache.opt_colors
+    Control("accessibility.review"):Click()
+    mw:RunTimers()
+    local apply = Control("accessibility.review.apply")
+    local old, commit, accepted = apply:GetScript("OnClick"), W.CommitReview
+    W.CommitReview = function(review) accepted = review return true end
+    Control("accessibility.preset")._msuf2OnValueChanged("tritanopia")
+    mw:RunTimers()
+    old(apply)
+    assert(not accepted and not apply:IsShown(), "a previous color preset remained applicable")
+    Control("accessibility.review"):Click()
+    mw:RunTimers()
+    Control("accessibility.review.apply"):Click()
+    mw:RunTimers()
+    W.CommitReview = commit
+    assert(accepted and accepted.after.core.npcColors.friendly.g == 0.65, "the fresh color review lost its palette")
+end
 -- Entering combat closes the menu, so exercise the real combat edges last.
 do
     local base = db.player.width

@@ -48,8 +48,9 @@ local function FieldCatalog()
     return out
 end
 local function Save(ctx,groups) return VariantPage.Result(ctx,Sync.Replace(groups)) end
-local function Exclusions(state,section,group,groups,y,width)
+local function Exclusions(state,section,group,groups,y,width,query)
     local input=VariantPage.Input(section,"Find a setting to exclude","sync.field.search",20,y,width,state.keepDraft)
+    if query then input:SetText(query) end
     local function Values()
         local normalize=M.Search.Text.FoldSearchCase
         local query=normalize(input:GetText())
@@ -87,8 +88,16 @@ local function Exclusions(state,section,group,groups,y,width)
         return Save(state.ctx,groups)
     end,width)
 end
+
+-- Opening the import review rebuilds the page. Carry this editor only across that rebuild.
+local reviewDraft
 local function DrawSync(state)
     if not Sync then return end
+    local carry=reviewDraft
+    reviewDraft=nil
+    if carry then
+        state.keepDraft,state.draft,state.drawnNames=true,carry.groups,carry.names
+    end
     local ctx=state.ctx
     -- A profile that came or went changes the member rows only: unsaved choices for the others stay,
     -- and a renamed profile shows the membership saved for its new name.
@@ -113,6 +122,9 @@ local function DrawSync(state)
     local width=math.max(180,math.floor((state.contentW-50)/2))
     local section=VariantPage.Section(state,"profiles_sync","Profile synchronization",group
         and (950+rows*32+math.max(0,math.ceil(#Sync.Modules/2)-4)*32) or 250,false)
+    section._msuf2SyncEditor=state
+    state.savedGroups=MSUF_GlobalDB.global and MSUF_GlobalDB.global.profileSyncGroups
+    state.profile,state.db=MSUF_ActiveProfile,M.EnsureDB()
     M.ControlSchema.Section(section, "profiles")
     VariantPage.Row(nil, section, { "text", "profilesync.text.2", nil,
         { "Share selected modules between profiles. Changes sync when switching profiles or logging out."
@@ -126,6 +138,7 @@ local function DrawSync(state)
             VariantPage.Refresh(ctx)
         end,20,-108,width)
     local input=VariantPage.Input(section,"New sync group name","sync.group.name",30+width,-108,width,state.keepDraft)
+    if carry then input:SetText(carry.name) end
     VariantPage.Button(state,section,"Create sync group","sync.group.create",30+width,-178,function()
         local current=Sync.GetGroups() or {}
         local name=tostring(input:GetText() or ""):match("^%s*(.-)%s*$")
@@ -182,7 +195,7 @@ local function DrawSync(state)
         { "Copy shared modules now uses the active profile as the starting point for its groups."
             .. " Existing local exclusions and variant values are preserved. Save the group first.",
         20,y,state.contentW-40,T.colors.muted } })
-    Exclusions(state,section,group,groups,y-62,width)
+    Exclusions(state,section,group,groups,y-62,width,carry and carry.query)
 end
 local function ProfileSyncPageBuild(state)
     if not Sync then return end
@@ -192,6 +205,21 @@ local function ProfileSyncPageBuild(state)
     end)
 end
 M.ProfileSyncPage={Build=ProfileSyncPageBuild}
+function M.ProfileSyncPage.RebuildKeepingDraft()
+    local page=M.cache.profiles
+    local section=page and page.sections.profiles_sync
+    local editor=section and section._msuf2SyncEditor
+    if editor and editor.profile==MSUF_ActiveProfile and editor.db==M.EnsureDB()
+        and editor.savedGroups==(MSUF_GlobalDB.global and MSUF_GlobalDB.global.profileSyncGroups) then
+        local rows=section._msuf2ProfileRows
+        local field=rows["sync.field.search"]
+        reviewDraft={groups=editor.draft,names=editor.drawnNames,name=rows["sync.group.name"].widget:GetText(),
+            query=field and field.used and field.widget:GetText()}
+    end
+    M.InvalidatePage("profiles")
+    M.RebuildPageKeepingScroll("profiles")
+    reviewDraft=nil
+end
 
 M.ProfileSearch.RegisterSelector("sync",function(name)
     selected=name

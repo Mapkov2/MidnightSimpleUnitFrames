@@ -7,8 +7,7 @@ local importReviewShown = false
 local function Refresh()
     local page = M.activeKey or PAGE
     if page == "profiles" and importReviewShown ~= (state.reviewPage == "profiles" and state.review ~= nil) then
-        M.InvalidatePage(page)
-        M.RebuildPageKeepingScroll(page)
+        M.ProfileSyncPage.RebuildKeepingDraft()
         return
     end
     M.ProfileVariantPage.Dirty()
@@ -27,8 +26,8 @@ local function Text(section, label, y, width)
     return M.ProfileVariantPage.Row(nil, section, { "text", "workbench.text." .. tostring(y), nil,
         { label, 20, y, width - 40, T.colors.muted } })
 end
-local function Button(section, label, id, x, y, action, width)
-    local meta = Meta(id, "action")
+local function Button(section, label, id, x, y, action, width, classification)
+    local meta = Meta(id, classification or "action")
     local widget = M.ProfileVariantPage.Row(nil, section, { "button", meta.controlId, nil,
         { label, width or 180, T.controlHeights.button }, meta = meta })
     -- The callers place a line of 28: the button stands in its middle, and the click target stays as tall as the line.
@@ -144,68 +143,115 @@ local function ImportReviewValid()
     return state.reviewPage == "profiles" and state.review ~= nil and M.profileImportCreateNew ~= true
         and state.reviewSource == M.profileImportString and state.reviewProfile == M.EnsureDB()
 end
+local REVIEW_SIZE = 100
+local function StartReview(review, page)
+    state.review, state.reviewPage = review, page
+    state.change, state.changeQuery, state.changeStart = review and review.changes[1], "", 1
+end
+-- Filtering and paging must not discard unsaved drafts in the other profile editors.
+local reviewRevision = 0
+local function ReviewStamp() return reviewRevision end
+local function RefreshReview()
+    reviewRevision = reviewRevision + 1
+    M.RequestRefresh(nil, "profile-workbench")
+end
 local function ReviewRows(ctx, section, width)
     local review = state.reviewPage == PAGE and state.review
     if not review then return end
     -- Picker numbers belong to this drawing only. Keep the actual row across a reorder.
-    local values, visible, selected = {}, {}
+    local values, visible, picked = {}, {}
+    local count, selected = 0, 0
     local normalize = M.Search.Text.FoldSearchCase
-    local filter = state.changeQuery
+    local filter, first = state.changeQuery, state.changeStart
     local query = normalize(filter)
+    local function CurrentPage()
+        return state.review == review and filter == state.changeQuery and first == state.changeStart
+    end
     for i, change in ipairs(review.changes) do
-        local label = Label(change)
-        if query == "" or normalize(label):find(query, 1, true) then
-            values[#values + 1] = { value = i, text = M.Format(change.selected and "Accept: %s" or "Keep: %s", label), translate = false }
-            visible[i] = change
-            if change == state.change then selected = i end
-            if #values >= 100 then break end
+        if change.selected then selected = selected + 1 end
+        local label = query ~= "" and Label(change)
+        if not label or normalize(label):find(query, 1, true) then
+            count = count + 1
+            if count >= first and #values < REVIEW_SIZE then
+                local text = M.Format(change.selected and "Accept: %s" or "Keep: %s", label or Label(change))
+                values[#values + 1] = { value = i, text = text, translate = false }
+                visible[i] = change
+                if change == state.change then picked = i end
+            end
         end
     end
+    picked = picked or values[1] and values[1].value or 0
     Input(section, "Find a changed setting", "review.find", 20, -146, width - 40, state.changeQuery,
         function(value)
-            state.changeQuery = value
-            Refresh()
+            state.changeQuery, state.changeStart = value, 1
+            RefreshReview()
         end)
-    Button(section, "Filter changes", "review.filter", 20, -201, Refresh)
-    local change = visible[selected]
+    Button(section, "Filter changes", "review.filter", 20, -201, RefreshReview)
+    if count > REVIEW_SIZE then
+        local function Turn(offset)
+            local target = first + offset
+            if not CurrentPage() or target < 1 or target > count then return end
+            state.changeStart = target
+            RefreshReview()
+        end
+        local prev = Button(section, "Previous", "review.previous", 210, -201, function() Turn(-REVIEW_SIZE) end, 100, "ephemeral")
+        local nextPage = Button(section, "Next", "review.next", 320, -201, function() Turn(REVIEW_SIZE) end, 100, "ephemeral")
+        M.Widgets.SetControlEnabled(prev, first > 1)
+        M.Widgets.SetControlEnabled(nextPage, first + REVIEW_SIZE <= count)
+        local pages = M.Format("%d / %d", math.ceil(first / REVIEW_SIZE), math.ceil(count / REVIEW_SIZE))
+        M.ProfileVariantPage.Row(nil, section, { "text", "workbench.review.pages", nil,
+            { pages, 432, -207, width - 452, T.colors.muted } })
+    end
+    if count == 0 then
+        values[1] = { value = 0, text = query == "" and M.Tr("No changes") or M.Format('No results for "%s".', state.changeQuery),
+            translate = false, disabled = true }
+    end
+    local change = visible[picked]
     state.change = change
-    local picker = Drop(ctx, section, "Changes to review", "review.change", values, function() return selected end,
+    local picker = Drop(ctx, section, "Changes to review", "review.change", values, function() return picked end,
         function(value)
-            if state.review ~= review or state.changeQuery ~= filter or not visible[value] then return end
-            selected, state.change = value, visible[value]
-            Refresh()
+            if not CurrentPage() or not visible[value] then return end
+            picked, state.change = value, visible[value]
+            RefreshReview()
         end, 20, -249, width - 40)
     if M.Widgets.IsDropdownOpen(picker) then M.Widgets.CloseDropdown() end
-    M.Widgets.SetControlEnabled(picker, #values > 0)
+    M.Widgets.SetControlEnabled(picker, count > 0)
     if change then
         Text(section, M.Format("Before: %s", Value(change.before)), -309, width)
         Text(section, M.Format("After: %s", Value(change.value)), -339, width)
         Button(section, change.selected and "Keep current value" or "Accept this change", "review.toggle", 20, -379,
             function()
-                if state.review ~= review or state.changeQuery ~= filter or state.change ~= change then return end
+                if not CurrentPage() or state.change ~= change then return end
                 change.selected = not change.selected
-                Refresh()
+                RefreshReview()
             end, 220)
     end
     Button(section, "Keep positions", "review.positions", 20, -421,
-        function() W.Preserve(review, "positions", true) Refresh() end)
+        function() W.Preserve(review, "positions", true) RefreshReview() end)
     Button(section, "Keep fonts", "review.fonts", 220, -421,
-        function() W.Preserve(review, "fonts", true) Refresh() end)
+        function() W.Preserve(review, "fonts", true) RefreshReview() end)
     Button(section, "Select all changes", "review.all", 20, -461, function()
         for _, item in ipairs(review.changes) do item.selected = true end
-        Refresh()
+        RefreshReview()
     end)
     Button(section, "Clear selection", "review.none", 220, -461, function()
         for _, item in ipairs(review.changes) do item.selected = false end
-        Refresh()
+        RefreshReview()
     end)
-    Button(section, "Apply selected changes", "review.apply", 20, -505, function()
+    local apply = Button(section, "Apply selected changes", "review.apply", 20, -505, function()
         if state.review ~= review or (state.reviewPage == "profiles" and not ImportReviewValid()) then return end
-        local ok, why = W.CommitReview(review)
-        if ok then state.review, state.change = nil, nil end
-        Result(ok, why)
+        -- A clear click can precede the deferred repaint that disables this button.
+        for _, item in ipairs(review.changes) do
+            if item.selected then
+                local ok, why = W.CommitReview(review)
+                if ok then state.review, state.change = nil, nil end
+                return Result(ok, why)
+            end
+        end
     end, 220)
-    Text(section, M.Format("Changes available: %s", tostring(#review.changes)), -549, width)
+    M.Widgets.SetControlDisabledReason(apply, "Select at least one change.")
+    M.Widgets.SetControlEnabled(apply, selected > 0)
+    Text(section, M.Format("%d matches - %d of %d changes selected", count, selected, #review.changes), -549, width)
 end
 -- The card leaves the page flow with its header, so no empty gap stays behind.
 local function ShowReviewCard(section, shown)
@@ -260,11 +306,18 @@ local function Accessibility(ctx, builder, width)
     Drop(ctx, section, "Color preset", "accessibility.preset", {
         { value = "deuteranopia", text = "Deuteranopia" }, { value = "protanopia", text = "Protanopia" },
         { value = "tritanopia", text = "Tritanopia" } }, function() return state.preset end,
-        function(value) state.preset = value end, 20, -30, width - 40)
+        function(value)
+            state.preset = value
+            if state.reviewPage == "opt_colors" and state.review then
+                state.review = nil
+                RefreshReview()
+            end
+        end, 20, -30, width - 40)
     Button(section, "Review accessibility changes", "accessibility.review", 20, -92, function()
         local review, why = W.Accessibility(state.preset)
-        state.review, state.change, state.reviewPage = review, review and review.changes[1], "opt_colors"
-        Result(review ~= nil, why)
+        StartReview(review, "opt_colors")
+        if not review then Result(false, why) end
+        RefreshReview()
     end, 250)
     Button(section, "Open live color preview", "accessibility.preview", 284, -92,
         function() M.SetMenuStateValue("colorsPainterCategory", "unit") M.RebuildPageKeepingScroll("opt_colors") end, 230)
@@ -340,7 +393,7 @@ function UI.Profiles(ctx, builder, width, part)
     elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
     elseif part == "review" then
         importReviewShown = ImportReviewValid()
-        if importReviewShown then Editor(ctx, builder, width, Import) end
+        if importReviewShown then Editor(ctx, builder, width, Import, nil, ReviewStamp) end
     elseif part == "inspector" then
         LazyEditor(ctx, builder, width, "workbench_inspector", "Changed settings and sources", 245, false, Inspector, InspectorStamp)
     end
@@ -358,12 +411,14 @@ function UI.ReviewImport(text, legacyRetailSource)
     local review, why = W.ReviewImport(text, legacyRetailSource, M.profileIncludeBindings ~= false)
     M.profileImportString = text
     state.reviewSource, state.reviewProfile = text, M.EnsureDB()
-    state.review, state.change, state.reviewPage = review, review and review.changes[1], "profiles"
-    return Result(review ~= nil, why)
+    StartReview(review, "profiles")
+    if not review then return Result(false, why) end
+    if importReviewShown then RefreshReview() else Refresh() end
+    return true
 end
 function UI.Colors(ctx, builder)
     PAGE = "opt_colors"
-    Editor(ctx, builder, math.max(520, builder.width or ctx.width or 640), Accessibility)
+    Editor(ctx, builder, math.max(520, builder.width or ctx.width or 640), Accessibility, nil, ReviewStamp)
 end
 -- Direct old page links remain useful.
 M.ALIASES.profile_tools = "profiles"
