@@ -391,6 +391,8 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
         Mode("MSUF", "FIXED", 500, 300)
         local sample, handle = Named("MSUF_PlayerInfoFrame"), Named("MSUF_TooltipDragHandle")
         Check(sample:IsShown() and handle:IsShown(), "a fixed tooltip has no sample")
+        local point, relative, relativePoint, _, y = handle._label:GetPoint(1)
+        Check(point == "BOTTOM" and relative == handle and relativePoint == "TOP" and y > 0, "the hint covers the sample's name line")
         local function Place()
             local corner, _, _, x, bottom = sample:GetPoint(1)
             return ("%s %s %s"):format(corner, x, bottom)

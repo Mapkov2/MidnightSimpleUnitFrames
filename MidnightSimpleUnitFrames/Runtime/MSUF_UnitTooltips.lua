@@ -1104,7 +1104,7 @@ do
         dh._bg = bg
 
         local label = PixelLayoutRegion(dh:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
-        label:SetPoint("TOP", dh, "TOP", 0, -2)
+        label:SetPoint("BOTTOM", dh, "TOP", 0, 2)
         label:SetText(Tr("Drag or arrow keys to reposition"))
         label:SetTextColor(0.4, 0.8, 1.0, 0.9)
         dh._label = label
