@@ -256,6 +256,26 @@ local function PlaceRows(env, list, section, stacked, g, rows)
         end
     end)
 end
+-- What PlaceRows does not build follows its column on a resize of the wide layout. Parts are { widget, column, dw }: a width
+-- that follows the column too is the column width plus dw.
+local function FollowColumns(env, section, stacked, g, parts)
+    if stacked then return end
+    for i = 1, #parts do
+        local part = parts[i]
+        local _, _, _, x, y = part[1]:GetPoint()
+        part.dx = (part[1]._msuf2ContextLayoutX or x) - (part[2] == 2 and g.right or g.left)
+        part.y = part[1]._msuf2ContextLayoutY or y
+    end
+    env.ctx:AddResizeCallback(function()
+        local geometry = SectionGeometry(env.ctx, section, g.requested)
+        for i = 1, #parts do
+            local part = parts[i]
+            local widget, width = part[1], part[3] and geometry.colW + part[3]
+            W.MoveWidget(widget, section, (part[2] == 2 and geometry.right or geometry.left) + part.dx, part.y, width)
+            if width and not widget._msuf2ControlKind then widget:SetWidth(width) end
+        end
+    end)
+end
 local function AttachTextShortcut(section, title, historyLabel, historySource, kind, references, colorTitle, subtitle)
     if not W.AttachContextColorShortcut then return end
     W.AttachContextColorShortcut(section, {
@@ -286,6 +306,7 @@ local function CombatColorsLink(section, x, y, path, settingKey, rowLabel)
     M.AddTooltip(link, "Colors > Combat Feedback", "Open the Colors page at its Combat Feedback section.", { hook = true })
     link:SetScript("OnClick", function() M.OpenExactSettingControl(settingKey, rowLabel, "opt_colors") end)
     RegisterControl(link, Meta(path, "navigation", { navigationKey = "opt_colors" }), "Colors > Combat Feedback", "button")
+    return link
 end
 local function AddGameplayTextInput(env, list, input, key)
     return BindGameplayText(env.ctx, list, input, function() return Gameplay()[key] or Schema.Default("gameplay", key) end,
@@ -353,13 +374,13 @@ local function BuildGameplayState(env, state, stacked)
     local x1, x2, w = Columns(stacked, geo)
     AddCards(state, geo.cardW, stacked and { -38, 196, -250, 282 } or { -38, 136, -144, 154 })
     local enable = SwitchAt(env.ctx, state, "Combat Enter/Leave", x1, -40, min(270, w), "enableCombatStateText", env.apply, Meta("combat_state.enabled"))
-    AddRow(env, controls, state, "lockCombatState", x2, stacked and -74 or -40)
+    local lock = AddRow(env, controls, state, "lockCombatState", x2, stacked and -74 or -40)
     local inputW = stacked and w or min(220, w)
     local enterInput = MoveWidget(W.TextInput(state, "Enter text", inputW), state, x1, stacked and -120 or -86)
     local leaveInput = MoveWidget(W.TextInput(state, "Leave text", inputW), state, x2, stacked and -174 or -86)
     PlaceRows(env, controls, state, stacked, geo, STATE_ROWS)
-    -- controls[1] is the "Lock position" toggle in both layouts above.
-    AddLockTooltip(controls[1], "While unlocked, the Combat Enter/Leave text is shown permanently as a movable handle. Drag it with the mouse or nudge it "
+    FollowColumns(env, state, stacked, geo, { { lock, 2 }, { leaveInput, 2 } })
+    AddLockTooltip(lock, "While unlocked, the Combat Enter/Leave text is shown permanently as a movable handle. Drag it with the mouse or nudge it "
         .. "with the arrow keys. Lock it so the text only appears when entering or leaving combat.")
     AddGameplayTextInput(env, controls, enterInput, "combatStateEnterText")
     AddGameplayTextInput(env, controls, leaveInput, "combatStateLeaveText")
@@ -386,40 +407,51 @@ local function BuildGameplayTotems(env, sec, stacked)
     local previewBtn = T.Button(sec, "Preview", stacked and min(120, w) or 120, T.controlHeights.button)
     previewBtn:SetPoint("TOPLEFT", sec, "TOPLEFT", stacked and 32 or x1, -128)
     local resetTotemBtn = T.Button(sec, "Reset TotemFrame layout", stacked and min(190, w) or 190, T.controlHeights.button)
-    -- Buttons live in the left column; the sliders own everything from the right column on.
-    local btnRowW = max(160, geo.right - geo.left - 12)
-    local rowShift = 0
-    if stacked then
-        resetTotemBtn:SetPoint("TOPLEFT", sec, "TOPLEFT", 32, -160)
-        T.FitButtonWidth(previewBtn, 90, max(120, geo.cardW - 64))
-        T.FitButtonWidth(resetTotemBtn, 140, max(190, geo.cardW - 64))
-    else
+    local anchorGap = 12
+    -- Buttons live in the left column; the sliders own everything from the right column on. Returns how far the pair pushes
+    -- the rows below it down, and the width of the From/To dropdowns: they share one row, so both come out of the same split.
+    -- Sizing the width and the second column from unrelated formulas let them overlap each other and bleed into the slider
+    -- column at every content width.
+    local function PlaceLeftColumn(g)
+        local btnRowW = max(160, g.right - g.left - 12)
         T.FitButtonWidth(previewBtn, 90, btnRowW)
         local previewW = previewBtn:GetWidth() or 120
         local resetW = T.MeasureButtonWidth(resetTotemBtn, 140, btnRowW)
         resetTotemBtn:SetWidth(resetW)
+        resetTotemBtn:ClearAllPoints()
         -- Long translations ("Réinitialiser la disposition TotemFrame") cannot share the row with
         -- Preview, so the pair wraps to a second line instead of truncating.
         local wrapped = (previewW + 12 + resetW) > btnRowW
-        rowShift = wrapped and 30 or 0
         if wrapped then
             resetTotemBtn:SetPoint("TOPLEFT", previewBtn, "BOTTOMLEFT", 0, -8)
         else
             resetTotemBtn:SetPoint("TOPLEFT", previewBtn, "TOPRIGHT", 12, 0)
         end
+        return wrapped and 30 or 0, min(180, max(96, floor((btnRowW - anchorGap) * 0.5)))
     end
-    LabelAt(sec, "Tip: Move the preview via mousedrag or arrow keys.", x1, stacked and -196 or -158 - rowShift,
+    local rowShift, anchorW = 0, min(220, w)
+    if stacked then
+        resetTotemBtn:SetPoint("TOPLEFT", sec, "TOPLEFT", 32, -160)
+        T.FitButtonWidth(previewBtn, 90, max(120, geo.cardW - 64))
+        T.FitButtonWidth(resetTotemBtn, 140, max(190, geo.cardW - 64))
+    else
+        rowShift, anchorW = PlaceLeftColumn(geo)
+    end
+    local tip = LabelAt(sec, "Tip: Move the preview via mousedrag or arrow keys.", x1, stacked and -196 or -158 - rowShift,
         min(520, stacked and geo.width - 60 or geo.cardW - 32), "GameFontDisableSmall", T.colors.muted)
     PlaceRows(env, controls, sec, stacked, geo, TOTEM_ROWS)
-    -- From/To share one row, so both come out of the same split. Sizing the width and the
-    -- second column from unrelated formulas let them overlap each other and bleed into the
-    -- slider column at every content width.
-    local anchorGap = 12
-    local anchorW = stacked and min(220, w) or min(180, max(96, floor((btnRowW - anchorGap) * 0.5)))
     local fromY = stacked and -448 or -202 - rowShift
-    AddRow(env, controls, sec, "playerTotemsAnchorFrom", x1, fromY, anchorW)
-    AddRow(env, controls, sec, "playerTotemsAnchorTo", stacked and 30 or x1 + anchorW + anchorGap,
+    local anchorFrom = AddRow(env, controls, sec, "playerTotemsAnchorFrom", x1, fromY, anchorW)
+    local anchorTo = AddRow(env, controls, sec, "playerTotemsAnchorTo", stacked and 30 or x1 + anchorW + anchorGap,
         stacked and -502 or fromY, anchorW)
+    if not stacked then
+        ctx:AddResizeCallback(function()
+            rowShift, anchorW = PlaceLeftColumn(SectionGeometry(ctx, sec, geo.requested))
+            W.MoveWidget(tip, sec, x1, -158 - rowShift)
+            W.MoveWidget(anchorFrom, sec, x1, -202 - rowShift, anchorW)
+            W.MoveWidget(anchorTo, sec, x1 + anchorW + anchorGap, -202 - rowShift, anchorW)
+        end)
+    end
     local SyncTotemPreviewButton = BindTotemActions(ctx, previewBtn, resetTotemBtn, env.apply)
     local function NoTotemReason()
         if not TotemFrameAvailable() then return M.Tr("Blizzard TotemFrame is not available on this client.") end
@@ -452,6 +484,7 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     local geo = SectionGeometry(ctx, cross, 300)
     local x1, x2, w = Columns(stacked, geo)
     local controlX = x2
+    local leftCard, rightCard
     local spellInputW = min(260, w)
     local function MeleeScopeApply(key, scope)
         return function()
@@ -462,19 +495,20 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     if stacked then
         AddCards(cross, geo.cardW, { -38, 332, -390, 346 })
     else
-        W.ControlCardBackdrop(cross, x1 - 14, -38, w + 28, 158)
-        W.ControlCardBackdrop(cross, controlX - 14, -38, w + 28, 500)
+        leftCard = W.ControlCardBackdrop(cross, x1 - 14, -38, w + 28, 158)
+        rightCard = W.ControlCardBackdrop(cross, controlX - 14, -38, w + 28, 500)
     end
     local enable = SwitchAt(ctx, cross, "Combat Crosshair", controlX, -40, min(390, w), "enableCombatCrosshair", env.apply, Meta("crosshair.enabled"))
-    AddRow(env, controls, cross, "enableCombatCrosshairMeleeRangeColor", controlX, -74)
+    local meleeColor = AddRow(env, controls, cross, "enableCombatCrosshairMeleeRangeColor", controlX, -74)
     local noteX = controlX + 24
-    LabelAt(cross, "Uses the spell selected below.", noteX, -104, min(420, stacked and geo.width - 82 or w), "GameFontDisableSmall", T.colors.muted)
+    local spellNote = LabelAt(cross, "Uses the spell selected below.", noteX, -104, min(420, stacked and geo.width - 82 or w),
+        "GameFontDisableSmall", T.colors.muted)
     local noSpellWarn = LabelAt(cross, "No melee range spell selected - Crosshair will not work.", noteX, -126,
         min(520, stacked and geo.width - 82 or w - 24), "GameFontNormalSmall", { 1, 0.55, 0.1, 1 })
     local spellInput = MoveWidget(W.TextInput(cross, "Choose spell ID or name", spellInputW), cross, controlX, -178)
     local infoX, infoW = stacked and 30 or x2, min(360, stacked and geo.width - 60 or w)
     local selectedSpellText = LabelAt(cross, "", infoX, -242, infoW, "GameFontDisableSmall", T.colors.muted)
-    LabelAt(cross, "Used by: Crosshair melee-range color.", infoX, -264, infoW, "GameFontDisableSmall", T.colors.muted)
+    local usedByText = LabelAt(cross, "Used by: Crosshair melee-range color.", infoX, -264, infoW, "GameFontDisableSmall", T.colors.muted)
     AddRow(env, controls, cross, "meleeSpellPerClass", controlX, -298, nil, MeleeScopeApply("meleeSpellPerClass", "class"))
     AddRow(env, controls, cross, "meleeSpellPerSpec", controlX, -332, nil,
         MeleeScopeApply("meleeSpellPerSpec", "spec"))
@@ -483,8 +517,12 @@ local function BuildGameplayCrosshair(env, cross, stacked)
     preview:SetPoint("TOPLEFT", cross, "TOPLEFT", stacked and 32 or x1, stacked and -412 or -50)
     preview:SetSize(stacked and min(260, max(160, geo.cardW - 28)) or spellInputW, 120)
     PlaceRows(env, controls, cross, stacked, geo, CROSS_ROWS)
-    CombatColorsLink(cross, infoX, stacked and -706 or -514, "crosshair.open_colors", "gameplay.crosshairInRangeColor", "Crosshair in-range color")
+    local colorsLink = CombatColorsLink(cross, infoX, stacked and -706 or -514, "crosshair.open_colors",
+        "gameplay.crosshairInRangeColor", "Crosshair in-range color")
     StyleMeleeSpellInput(spellInput, spellInputW)
+    FollowColumns(env, cross, stacked, geo, { { leftCard, 1, 28 }, { rightCard, 2, 28 }, { enable, 2, 0 }, { meleeColor, 2 },
+        { spellNote, 2, 0 }, { noSpellWarn, 2, -24 }, { spellInput, 2 }, { selectedSpellText, 2, 0 }, { usedByText, 2, 0 },
+        { classSpellToggle, 2 }, { specSpellToggle, 2 }, { colorsLink, 2 } })
     BindGameplayText(ctx, controls, spellInput,
         function()
             local id = CurrentMeleeSpellID()

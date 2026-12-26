@@ -8,13 +8,30 @@
 --   * the narrowed page is the same retained entry, every scope button ends
 --     inside its bar, and the section's controls below the buttons moved down
 --     with the extra rows, inside the section's new height;
---   * widening again restores the original rows and every original position.
+--   * widening again restores the original rows and every original position;
+--   * a resized Gameplay page puts its columns where a page built at
+--     that width has them, in both directions.
 -- Plain Lua 5.1, repo root and flavor as arguments.
 
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local Open = assert(loadfile(root .. "/tools/tests/menu_l4_world.lua"))()
-local mw = Open(root, flavor, { page = "home" })
+local mw = Open(root, flavor, { page = "home", beforeCore = function(world)
+    -- Native: a frame held at its parent's left and right edge is as wide as that room.
+    local GetWidth = world.widgets.Methods.GetWidth
+    world.widgets.Methods.GetWidth = function(self)
+        local left, right
+        for i = 1, self:GetNumPoints() do
+            local point, relative, relativePoint, x = self:GetPoint(i)
+            if relative == self.parent and point == relativePoint then
+                if point == "TOPLEFT" or point == "BOTTOMLEFT" then left = x or 0
+                elseif point == "TOPRIGHT" or point == "BOTTOMRIGHT" then right = x or 0 end
+            end
+        end
+        if left and right and self.parent then return math.max(0, self.parent:GetWidth() + right - left) end
+        return GetWidth(self)
+    end
+end })
 local M = mw.M
 
 local function Check(condition, message)
@@ -106,5 +123,61 @@ for bar, layout in pairs(wideLayouts) do
             :format(tostring(widenedLayouts[bar][object]), y))
     end
 end
+
+-- What a page lays out in the named sections, by build order.
+local function ColumnLayout(entry, ids)
+    local layout = {}
+    local function Add(owner, object, name)
+        local _, relative, _, x, y = object:GetPoint(1)
+        if relative ~= owner then return end
+        local kind = object._msuf2ControlKind
+        -- A dropdown's or input's own width counts; a caption only has to start at the right place.
+        local width = object:GetObjectType() ~= "FontString" and kind ~= "toggle" and object:GetWidth() or 0
+        layout[name] = { x = x, y = y, w = width }
+    end
+    for _, id in ipairs(ids) do
+        local section = entry.sections[id]
+        layout[id .. " height"] = { x = 0, y = section:GetHeight(), w = 0 }
+        for i, child in ipairs({ section:GetChildren() }) do Add(section, child, id .. " child " .. i) end
+        for i, region in ipairs({ section:GetRegions() }) do Add(section, region, id .. " region " .. i) end
+    end
+    return layout
+end
+local function Open(page, ids, width, open)
+    SetContentWidth(width)
+    M.activeKey = nil
+    Check(mw:Select(page), page .. " did not open")
+    local entry = M.cache[page]
+    for _, id in ipairs(open and ids or {}) do
+        entry.sections[id]._msuf2CollapsibleEntry.SetOpenImmediate(true)
+        Check(M.Widgets.EnsureSectionContent(entry.sections[id]), id .. " did not build")
+    end
+    mw:RunTimers()
+    return entry
+end
+local GAMEPLAY = { "gameplay_timer", "gameplay_state", "gameplay_class_specific", "gameplay_crosshair" }
+local compared = 0
+for _, case in ipairs({
+    { "gameplay", GAMEPLAY, 1468, 820 }, { "gameplay", GAMEPLAY, 1468, 668 }, { "gameplay", GAMEPLAY, 668, 1468 },
+}) do
+    local page, ids, from, to, openLate = case[1], case[2], case[3], case[4], case[5]
+    local label = ("%s from %d to %d%s"):format(page, from, to, openLate and ", opened after the resize" or "")
+    M.InvalidatePage(page)
+    for _, id in ipairs(ids) do M.accordionState[page .. ":" .. id] = not openLate end
+    local built = Open(page, ids, from, not openLate)
+    Check(built.sections[ids[1]]._msuf2CollapsibleEntry.open == not openLate, label .. ": wrong section state before the resize")
+    local resized = ColumnLayout(Open(page, ids, to, true), ids)
+    Check(M.cache[page] == built, label .. ": the page was rebuilt")
+    M.InvalidatePage(page)
+    for name, place in pairs(ColumnLayout(Open(page, ids, to, true), ids)) do
+        local got = Check(resized[name], label .. ": " .. name .. " is missing")
+        -- A scope bar that wraps moves the rows below it by whole rows, a new page starts them at least 104 down.
+        Check(math.abs(got.x - place.x) <= 1 and math.abs(got.w - place.w) <= 1 and math.abs(got.y - place.y) <= 12,
+            ("%s: %s is at %d, %d and %d wide, a page built there has it at %d, %d and %d wide")
+            :format(label, name, got.x, got.y, got.w, place.x, place.y, place.w))
+        compared = compared + 1
+    end
+end
+Check(compared > 100, "only " .. compared .. " places were compared")
 
 print(("menu_scope_bar_resize_smoke: ok (%s, %d rows wide, %d narrow)"):format(flavor, wideRows, narrowRows))
