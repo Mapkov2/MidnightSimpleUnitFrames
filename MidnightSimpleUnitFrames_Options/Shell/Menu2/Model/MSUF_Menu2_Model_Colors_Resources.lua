@@ -293,7 +293,8 @@ local function ResetClassPowerSlots(ctx)
     for i = 1, ClassPowerSlotCount(resourceToken) do
         g.classPowerColorOverrides[ClassPowerSlotToken(resourceToken, i)] = nil
     end
-    ApplyClassPowerColors()
+    -- Editing a slot turned the custom mode on; without its colors that mode shows the ramp.
+    SetClassPowerSlotMode(resourceToken, "default")
     RequestClassPowerEditorRefresh(ctx, "class-power-slots-reset")
 end
 local function ResetClassPowerFull(ctx)

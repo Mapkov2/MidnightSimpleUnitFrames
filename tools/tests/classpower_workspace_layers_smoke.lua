@@ -245,4 +245,43 @@ bars.classPowerWidthMode, bars.classPowerWidth = "custom", 240
 Check(Workspace.CopyResource("class", "power", { size = true }), "manual size copy did not run")
 Check(Player().detachedPowerBarWidth == 240 and not Player().detachedPowerBarSyncClassPower and bars.detachedPowerBarWidthMode == nil,
     "manual size copy lost the width or wrote a global source")
+
+-- Reset > Colors returns the slot mode with the slot colors, in one undo step, and leaves other resources alone.
+do
+    local colors = M.ColorsPage
+    local ownSpec, openDropdown = M.GetClassPowerPreviewSpec, M.Widgets.OpenDropdown
+    local token, onPick, accept
+    M.GetClassPowerPreviewSpec = function() return { token = token } end
+    M.Widgets.OpenDropdown = function(_, _, _, pick) onPick = pick end
+    M.ShowPrompt = function(_, options) accept = options.onAccept end
+    local function ResetColors()
+        for _, action in ipairs(Workspace.EditorActions(ui, { key = "Class resource" })) do
+            if action.label == "Reset…" then action.click({}) end
+        end
+        onPick("colors")
+        accept()
+    end
+    local cases = flavor == "Mainline" and { "COMBO_POINTS", "HOLY_POWER" } or { "COMBO_POINTS" }
+    for _, resource in ipairs(cases) do
+        token = resource
+        bars.classPowerSlotColorModes, bars.classPowerComboPointColorMode = { CHI = "custom" }, "default"
+        M.SetMenuStateValue("colorsCPToken", token)
+        local rows = colors.ClassPowerRows()
+        local r, g, b = rows.color.get()
+        for _, mode in ipairs({ "custom", "ramp" }) do
+            if mode == "custom" then rows.slots[1].set(.1, .9, .2) else rows.slotMode.set(mode) end
+            Check(rows.slotMode.get() == mode, token .. ": the test did not reach " .. mode)
+            M.ClearHistory()
+            ResetColors()
+            Check(rows.slotMode.get() == "default", token .. ": Reset > Colors kept the slot mode " .. rows.slotMode.get())
+            local sr, sg, sb = rows.slots[1].get()
+            Check(sr == r and sg == g and sb == b, token .. ": Reset > Colors left another slot color")
+            Check(bars.classPowerSlotColorModes.CHI == "custom", "Reset > Colors changed another resource")
+            Check(M.GetHistoryState().undoCount == 1 and M.Undo() and rows.slotMode.get() == mode,
+                token .. ": undo did not restore the slot mode")
+            ResetColors()
+        end
+    end
+    M.GetClassPowerPreviewSpec, M.Widgets.OpenDropdown, M.ShowPrompt = ownSpec, openDropdown, NoUI
+end
 print("classpower_workspace_layers_smoke: passed " .. flavor)
