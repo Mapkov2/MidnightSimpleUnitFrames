@@ -56,6 +56,35 @@ for _, target in ipairs(clients) do
         local same = World(target)
         assert(API(same).MSUF_ImportIntoNewProfile("Same", initial))
         assert(List(same)[sourceSpell] == true and DB(same)[key] == nil)
+
+        -- A temporary root switch must not turn a missing lane override into a saved opt-in.
+        local variants, db = same.core.ProfileVariants, DB(same)
+        local auras = db.gf_party.auras
+        auras.renderer, auras.showTooltip = "CUSTOM", false
+        auras.buff.showTooltip, auras.debuff.showTooltip, auras.externals.showTooltip = nil, false, true
+        db.profileVariants = { version = 1, entries = { {
+            name = "Tooltips", conditions = { specs = { ["62"] = true } },
+            patch = { { path = { "gf_party", "auras", "showTooltip" }, value = true } },
+        } } }
+        local function CheckInheritance(group, rootEnabled)
+            assert(group.showTooltip == rootEnabled and group.buff.showTooltip == nil,
+                "a temporary group tooltip override replaced inheritance")
+            assert(group.debuff.showTooltip == false and group.externals.showTooltip == true, "explicit lane tooltip changed")
+        end
+        assert(variants.Resolve(db, { spec = 62 }))
+        same.core.GF.InvalidateConfCache()
+        same.core.GF.EnsureDB()
+        CheckInheritance(auras, true)
+        local activeExport = Export(same)
+        variants.Resolve(db, { spec = 63 })
+        CheckInheritance(auras, false)
+        ImportJob(same, activeExport)
+        db = DB(same)
+        CheckInheritance(db.gf_party.auras, false)
+        assert(variants.Resolve(db, { spec = 62 }))
+        CheckInheritance(db.gf_party.auras, true)
+        variants.Resolve(db, { spec = 63 })
+        CheckInheritance(db.gf_party.auras, false)
     else
         local sync, fast = World(target), World(target)
         for _, w in ipairs({ sync, fast }) do

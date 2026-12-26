@@ -673,10 +673,9 @@ function GF.EnsureSpellIndicatorStyle(conf)
     return si.style, changed
 end
 
--- Canonical factory states are fresh. Keep a missing lane tooltip inherited
--- from an explicitly disabled root instead of completing it to true.
-local function PreserveInheritedAuraTooltips(auras, defaults)
-    if auras.showTooltip ~= false or type(defaults) ~= "table" then return end
+-- A missing lane inherits the root at read time. Its current value may be a temporary variant.
+local function PreserveInheritedAuraTooltips(defaults)
+    if type(defaults) ~= "table" then return end
     if type(defaults.buff) == "table" then defaults.buff.showTooltip = nil end
     if type(defaults.debuff) == "table" then defaults.debuff.showTooltip = nil end
     if type(defaults.externals) == "table" then defaults.externals.showTooltip = nil end
@@ -701,7 +700,7 @@ function GF.MigrateAuraConfig(conf, isRaid)
         local state = createCanonical(true)
         state = type(state) == "table" and state[isRaid and "gf_raid" or "gf_party"] or nil
         if type(state) == "table" then
-            PreserveInheritedAuraTooltips(conf.auras, state.auras)
+            PreserveInheritedAuraTooltips(state.auras)
             changed = FillMissingAuraModel(conf.auras, state.auras) or changed
             if type(conf.privateAuras) ~= "table" and type(state.privateAuras) == "table" then
                 conf.privateAuras = {}
