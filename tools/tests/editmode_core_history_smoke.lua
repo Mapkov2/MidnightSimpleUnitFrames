@@ -437,6 +437,10 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
             em.Undo.DoUndo()
             Check(em.Undo.DoUndo() and Saved() == "500 300" and env.MSUF_DB.player.offsetX == oldX, name .. ": the older step touched the tooltip")
         end
+        Mode("GAME", "FIXED")
+        Check(Place() == "BOTTOMRIGHT -16 16", "the sample of the game tooltip is not where that one opens: " .. Place())
+        Mode("GAME", "FIXED", 400, 250)
+        Check(Place() == "BOTTOMLEFT 400 250", "the sample of the game tooltip ignores the saved place")
         for _, source in ipairs({ "MSUF", "GAME" }) do
             Mode("MSUF", "FIXED", 500, 300)
             handle:GetScript("OnMouseUp")(handle, "LeftButton")

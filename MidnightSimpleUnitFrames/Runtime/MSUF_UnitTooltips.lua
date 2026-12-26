@@ -336,7 +336,7 @@ if unitGameTooltip then unitGameTooltip:HookScript("OnHide", MSUF_ReleaseTracked
 
 local function MSUF_PositionPlayerInfoFrame(frame)
     local g = MSUF_GetTooltipGeneral()
-    local _, anchor = MSUF_NormalizeTooltipSettings(g)
+    local provider, anchor = MSUF_NormalizeTooltipSettings(g)
 
     if anchor == TOOLTIP_ANCHOR_CURSOR and GetCursorPosition and UIParent then
         frame:ClearAllPoints()
@@ -345,7 +345,8 @@ local function MSUF_PositionPlayerInfoFrame(frame)
         x, y = x / scale, y / scale
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x - 130, y - 150)
     else
-        MSUF_ApplyTooltipFixedPoint(frame, g, 180)
+        -- The Edit Mode sample of the game tooltip stands where MSUF_AnchorGameTooltip opens it.
+        MSUF_ApplyTooltipFixedPoint(frame, g, provider == TOOLTIP_PROVIDER_GAME and 16 or 180)
     end
  end
 --- Tooltip helpers (unified; keeps behavior, reduces copy/paste)
