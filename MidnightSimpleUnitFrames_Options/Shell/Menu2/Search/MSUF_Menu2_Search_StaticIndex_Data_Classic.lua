@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "AD410A44B45AD7943090C23D2DD36ACB825F924FB1AFE2798A19D6D3F18F86B5"
+Search.StaticIndexSourceSha256 = "D4E38C58E928AEB3FEF6D1B680B15FE4B5F21B9F1B7ACC4372C0F04838876589"
 Search.StaticIndexRecordCount = 4811
 Search.StaticIndexClientMasks = "|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|ll|||||||||||||||||||||||||||l||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||pppppp|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllllllllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||||||||||||||p||||||||||||||||||||||||||p|||||||||||p|||||||||||||||||||||||||p||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||p||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||p||||x||||||xx||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||x||||||||||||||||||||||||||||||x|||||||x||||||||x|||||||||||||||||||||||xpx|||||x||||||||||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||||x||||||x|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||l|||l||l|||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxhhhxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ddddd||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||lll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||l|||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -8790,9 +8790,9 @@ Stack text size
 Reverse
 Reverses only the swipe overlay. Icon size and position stay unchanged.
 Swipe direction
-!320!Controls this aura lane independently. Always / Out of Combat / Modifier / Never under General > Miscellaneous > Unit frame tooltips affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.
+!320!Controls this aura lane independently. The "Show unit frame tooltips" choice under General > Miscellaneous > Unit frame tooltips affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.
 !96!Aura tooltip
-Controls this aura lane independently. Always / Out of Combat / Modifier / Never under General > Miscellaneous > Unit frame tooltips affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.
+Controls this aura lane independently. The "Show unit frame tooltips" choice under General > Miscellaneous > Unit frame tooltips affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.
 Show Tooltip
 Controls native Aura tooltips for Spell Icons only.
 !96!Debuff Stripe
@@ -9510,9 +9510,10 @@ On (default): MSUF Edit Mode can move the Blizzard Minimap, Chat, Micro Menu and
 !320!On (default): MSUF Edit Mode can move every Dominos bar that is not docked to another bar. Docked bars follow their host bar, and Dominos remains the owner of all bar positions.
 !96!Grid2 Edit Mode integration
 !320!On (default): MSUF Edit Mode can move the Grid2 layout and its active detached groups. Grid2 remains the owner of its layout and saved positions.
-Always
-Out of Combat
-Modifier Key
+Always, also in combat
+Only out of combat
+In combat only while holding a key
+Only while holding a key
 Never
 Soft gradient
 Solid border
@@ -9914,7 +9915,7 @@ aura party top left top right bottom left bottom right center top bottom left ri
 aura party show stack count129
 aura party stack text size130
 aura party normal reverse cooldown swipe direction reverses only the swipe overlay icon size and position stay unchanged131,132,101,133,134,135
-aura party frame basics aura tooltip controls this aura lane independently always out of combat modifier never under general miscellaneous unit frame tooltips affect only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement show136,137,138,139
+aura party frame basics aura tooltip controls this aura lane independently the show unit frame tooltips choice under general miscellaneous unit frame tooltips affects only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement136,137,138,139
 si controls native aura tooltips for spell icons only140
 dstripe debuff stripe141
 dispel highlight142,143
@@ -10347,72 +10348,72 @@ external details edit mode integration on default msuf edit mode can move every 
 external dominos edit mode integration on default msuf edit mode can move every dominos bar that is not docked to another bar docked bars follow their host bar and dominos remains the owner of all bar positions852,853
 external grid2edit grid2 edit mode integration on default msuf edit mode can move the grid2 layout and its active detached groups grid2 remains the owner of its layout and saved positions854,855
 menu behavior
-tooltip always out of combat modifier key never856,857,858,859
-highlight soft gradient solid border860,861
-startup tell me when a newer msuf is out msuf users in your guild party and raid share their version with each other peer to peer so a newer one is noticed862,863
-behavior tint menu surfaces off default the accent colors buttons tabs and highlights while panels keep the selected look on panels borders and the navigation rail follow the accent too success warning and danger colors never change864,865
-unit addon blizzard controlled msuf fixed position msuf cursor866,867,868
-unit gametooltip addon compatible msuf custom panel869,870
-nsrt nickname integration on default names supplied by northern sky raid tools replace character names on msuf unit and group frames turn this off to always show character names in msuf nsrt and its settings are not modified871,872
+tooltip always also in combat only out of combat in combat only while holding a key only while holding a key never856,857,858,859,860
+highlight soft gradient solid border861,862
+startup tell me when a newer msuf is out msuf users in your guild party and raid share their version with each other peer to peer so a newer one is noticed863,864
+behavior tint menu surfaces off default the accent colors buttons tabs and highlights while panels keep the selected look on panels borders and the navigation rail follow the accent too success warning and danger colors never change865,866
+unit addon blizzard controlled msuf fixed position msuf cursor867,868,869
+unit gametooltip addon compatible msuf custom panel870,871
+nsrt nickname integration on default names supplied by northern sky raid tools replace character names on msuf unit and group frames turn this off to always show character names in msuf nsrt and its settings are not modified872,873
 management
 specs spec
 io
 management none38
 workbench versions
-management delete several profiles choose profiles in a list and delete them together the active profile and default are not offered873,874
-paste the full profile string here or use export to create a string to copy875
-io import to current profile applies the import string to the active profile export or copy your profile first if you want an easy backup876,877
-io review changes selective review changes the current profile turn off new profile import to use it878,879
-opens profile management profile switching is blocked during combat880
-choose a sync group881
-choose a variant882
-frame mark each 10 with a line or split the health bar into ten sections with gaps883
-frame marks every 10 without changing the fill combo points and runes keep their own count884
+management delete several profiles choose profiles in a list and delete them together the active profile and default are not offered874,875
+paste the full profile string here or use export to create a string to copy876
+io import to current profile applies the import string to the active profile export or copy your profile first if you want an easy backup877,878
+io review changes selective review changes the current profile turn off new profile import to use it879,880
+opens profile management profile switching is blocked during combat881
+choose a sync group882
+choose a variant883
+frame mark each 10 with a line or split the health bar into ten sections with gaps884
+frame marks every 10 without changing the fill combo points and runes keep their own count885
 icons enabled
 containers per unit
 icons state
-whole hp885,214
+whole hp886,214
 arena cast left center right53,54,55
-always show dragon artwork always displays the gold dragon as decoration independent of the unit s classification886,887,888
-top left top center top right left center right anchor where the name is pinned on the frame and how it aligns dragging it in preview offsets it from this point889,890,54,53,55,218,69,70,891
+always show dragon artwork always displays the gold dragon as decoration independent of the unit s classification887,888,889
+top left top center top right left center right anchor where the name is pinned on the frame and how it aligns dragging it in preview offsets it from this point890,891,54,53,55,218,69,70,892
 top left top top right left center right bottom left bottom bottom right50,51,52,53,54,55,56,57,58
 pvp right left top bottom55,53,51,57
 per
 aura per unit layout shared text
 aura per unit layout shared count
 boss
-unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame892,219,893,894,895,896,897,898
-containers per unit hides this scope s selected dot spell ids from the same unitframe s normal debuff container while dots on target is enabled blizzard s blacklist is spellid based so the same spell cast by another player is hidden there too899
-bg mode custom color class color reaction color background color custom uses the portrait background color class color tints players npcs keep the custom color900,629,226,225,901,227
+unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame893,219,894,895,896,897,898,899
+containers per unit hides this scope s selected dot spell ids from the same unitframe s normal debuff container while dots on target is enabled blizzard s blacklist is spellid based so the same spell cast by another player is hidden there too900
+bg mode custom color class color reaction color background color custom uses the portrait background color class color tints players npcs keep the custom color901,629,226,225,902,227
 bg alpha
 frame bar
 aura style 1
 aura style 1 duration
-blizzard portrait ring frame direction mirror corner top bottom left right automatic902
-arena cast none dark castbar border color style903,904,905,38
+blizzard portrait ring frame direction mirror corner top bottom left right automatic903
+arena cast none dark castbar border color style904,905,906,38
 arena cast
 castbar
-arena cast enable906
-arena backend before hide enable castbar907,908
-arena cast global on off909,441,73
-show arena cast enable906
-show arena cast name enable906
+arena cast enable907
+arena backend before hide enable castbar908,909
+arena cast global on off910,441,73
+show arena cast enable907
+show arena cast name enable907
 font size of the slot picked in text slots only slots you never resize keep the normal text size27
-what the slot picked in text slots shows none leaves the slot empty choices with several values are joined by the delimiter910
-shows the percent as a bare number 63 instead of 63 in the slot picked in text slots only available when that slot s value includes a percent911
-uses a separate texture opacity below the hp threshold the normal opacity from setup remains active above it912
+what the slot picked in text slots shows none leaves the slot empty choices with several values are joined by the delimiter911
+shows the percent as a bare number 63 instead of 63 in the slot picked in text slots only available when that slot s value includes a percent912
+uses a separate texture opacity below the hp threshold the normal opacity from setup remains active above it913
 bar fill
 icons show
 anchor frame name
-aura 1 turns every reminder slot into a cast button clicking it casts that slot s spell at this frame s unit whether the aura is missing or already running so re applying a poison or flask works the binding is written once outside combat and never changes afterwards so this costs no timer no event and no aura read only spells work food flasks and other items cannot be triggered this way913
+aura 1 turns every reminder slot into a cast button clicking it casts that slot s spell at this frame s unit whether the aura is missing or already running so re applying a poison or flask works the binding is written once outside combat and never changes afterwards so this costs no timer no event and no aura read only spells work food flasks and other items cannot be triggered this way914
 aura style 1 full frame
-with hp gradient selected choose what the texture uses after it passes the threshold914
-single color uses this layer s configured tint hp gradient follows the shared low mid and high hp colors915
+with hp gradient selected choose what the texture uses after it passes the threshold915
+single color uses this layer s configured tint hp gradient follows the shared low mid and high hp colors916
 aura frame basics per unit layout shared show
-containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively916
+containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively917
 name
-health decimal percent shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent917,918,919
-space delimiter symbol placed between values that share one slot like current and percent used by all slots of this text920,921,922,923,924,925,926,927,928,929,930,931
+health decimal percent shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent918,919,920
+space delimiter symbol placed between values that share one slot like current and percent used by all slots of this text921,922,923,924,925,926,927,928,929,930,931,932
  bar detached height277
 frame level offset bar detached layer 0 30278
  bar detached width279
@@ -10420,8 +10421,8 @@ dispel icon144,145
 aura style 4 frame basics
 aura frame basics per unit layout shared
 aura per unit layout shared bar only hides the aura icon icon bar keeps the icon and draws the duration bar on it79
-containers per unit replaces the normal dot lane with portrait sized icons the first icon exactly follows this frame s portrait width height and shape932
-layer background border artwork overlay dragon draw order places the dragon in front of or behind the art on the frame it shares the portrait image at level 0 the gold ring at level 1 from level 2 on the dragon has a frame of its own above the ring933,934,935,301,74,936,937
+containers per unit replaces the normal dot lane with portrait sized icons the first icon exactly follows this frame s portrait width height and shape933
+layer background border artwork overlay dragon draw order places the dragon in front of or behind the art on the frame it shares the portrait image at level 0 the gold ring at level 1 from level 2 on the dragon has a frame of its own above the ring934,935,936,301,74,937,938
 x
 scale
 y
@@ -10429,39 +10430,39 @@ aura per unit layout shared show
 blizzard
 frame
 frame enable280
-containers per unit tracks your selected harmful auras on this unitframe s unit boss frames use their own boss1 through boss5 unit token938
-fade in seconds how long the text takes to fully appear once your mouse enters the unit frame 0 shows it instantly939,940,941
-fade out seconds how long the text takes to fully fade away after your mouse leaves the unit frame 0 hides it instantly942,943,944
-frame vertical bars left to right right to left bottom to top top to bottom fill direction health bar fill direction281,282,283,945,284,285,286,287
+containers per unit tracks your selected harmful auras on this unitframe s unit boss frames use their own boss1 through boss5 unit token939
+fade in seconds how long the text takes to fully appear once your mouse enters the unit frame 0 shows it instantly940,941,942
+fade out seconds how long the text takes to fully fade away after your mouse leaves the unit frame 0 hides it instantly943,944,945
+frame vertical bars left to right right to left bottom to top top to bottom fill direction health bar fill direction281,282,283,946,284,285,286,287
 aura per unit layout shared remaining shrinks as the aura expires elapsed grows until the aura expires87
 frame power bar fill direction288
-frame none the fill edge stays plain flare the fill edge flares briefly on every health change splash a liquid wave runs along the fill edge on every health change fill edge a short accent on the fill edge whenever health changes for damage and heals alike946,947,948,289,949,38,950,951,952
-use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required953,954,955
+frame none the fill edge stays plain flare the fill edge flares briefly on every health change splash a liquid wave runs along the fill edge on every health change fill edge a short accent on the fill edge whenever health changes for damage and heals alike947,948,949,289,950,38,951,952,953
+use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required954,955,956
 arena cast remaining elapsed elapsed total remaining total86,84,590,591
-aura 1 draws a missing aura s icon without color so it reads at a glance turn this off to keep the spell s own colors and separate the two states by opacity or tint alone956
+aura 1 draws a missing aura s icon without color so it reads at a glance turn this off to keep the spell s own colors and separate the two states by opacity or tint alone957
 growth right left up down55,53,147,148
 per shared x
-show hp text turns every hp text slot on this frame on or off the health bar is not affected and your slot setup is kept957,958,299,959
-runs even at full health off restores this slot s static texture and placement960
-hp layer 0 30 higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text961,962,963,146
-frame none heals move the fill without an extra effect golden glow the healed part lights up gold for a moment green flash the healed part flashes green briefly light sweep a band of light runs through the healed part heal preview the new health shows pale at once and the fill glides into it the fill always glides with this style heal how health shows healing works with every loss style964,965,966,967,968,969,970,971,972,38,973,974,975
-frame same as all frames class reaction class reaction health gradient unified color dark mode green to red class to red health color scheme same as all frames or a color scheme for this frame only976,977,978,635,631,634,633,979,980,981,632
+show hp text turns every hp text slot on this frame on or off the health bar is not affected and your slot setup is kept958,959,299,960
+runs even at full health off restores this slot s static texture and placement961
+hp layer 0 30 higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text962,963,964,146
+frame none heals move the fill without an extra effect golden glow the healed part lights up gold for a moment green flash the healed part flashes green briefly light sweep a band of light runs through the healed part heal preview the new health shows pale at once and the fill glides into it the fill always glides with this style heal how health shows healing works with every loss style965,966,967,968,969,970,971,972,973,38,974,975,976
+frame same as all frames class reaction class reaction health gradient unified color dark mode green to red class to red health color scheme same as all frames or a color scheme for this frame only977,978,979,635,631,634,633,980,981,982,632
 hp bg alpha background301
-frame a color for this frame only without one it uses the color of all frames982
+frame a color for this frame only without one it uses the color of all frames983
 hp bar alpha foreground302
-frame instant health jumps to its new value smooth health glides to its new value chunked health drops at once the lost part stays lit for a moment then fades smooth with trail health glides down the lost part stays lit behind it then fades trailing health drops at once the lost part waits half a second then slides after it ember health glides down the lost part glows like embers slides after it and burns out liquid health glides down the lost part drains after it like liquid its surface rolling falling health drops at once the lost part breaks off and falls out of the bar flash health drops at once the lost part flashes bright and fades quickly sparks health drops at once sparks fly out of the lost part while it fades health loss how health shows damage open the list to watch each style the button on this card sets the colors the styles use983,984,985,822,986,987,988,989,990,991,992,993,994,995,996,997,303,998,999,245,1000,1001,1002
+frame instant health jumps to its new value smooth health glides to its new value chunked health drops at once the lost part stays lit for a moment then fades smooth with trail health glides down the lost part stays lit behind it then fades trailing health drops at once the lost part waits half a second then slides after it ember health glides down the lost part glows like embers slides after it and burns out liquid health glides down the lost part drains after it like liquid its surface rolling falling health drops at once the lost part breaks off and falls out of the bar flash health drops at once the lost part flashes bright and fades quickly sparks health drops at once sparks fly out of the lost part while it fades health loss how health shows damage open the list to watch each style the button on this card sets the colors the styles use984,985,986,822,987,988,989,990,991,992,993,994,995,996,997,998,303,999,1000,245,1001,1002,1003
 aura duration bar per unit
 arena
-always excludes auras without a duration it remains active when token filters are disabled1003
+always excludes auras without a duration it remains active when token filters are disabled1004
 per always excludes auras without a duration92
 conditions cond hide in
 aura style 1 frame basics
 aura frame basics per unit
 arena cast icon zoom93
 conditions cond hide
-inner inset shadow strength darkens the inner edges of square portraits1004,1005,1006
- show interrupt1007
- show interrupter name1008
+inner inset shadow strength darkens the inner edges of square portraits1005,1006,1007
+ show interrupt1008
+ show interrupter name1009
  keep absorbs and prediction visible306
 dragon
  keep text and portrait visible307
@@ -10473,58 +10474,58 @@ icons indicator red far above your level white at your level gray when trivial t
 arena cast name max
 per shared buffs
 per shared debuffs
-containers per unit limits simultaneous dot icons at the portrait from 1 to 8 additional icons grow outward using this dot lane s configured growth direction1009
-off shows auras of any duration otherwise auras whose total duration exceeds this number of seconds are hidden1010
-show name turns this frame s name text on or off its anchor size and color stay saved while it is off1011,1012,309,1013
+containers per unit limits simultaneous dot icons at the portrait from 1 to 8 additional icons grow outward using this dot lane s configured growth direction1010
+off shows auras of any duration otherwise auras whose total duration exceeds this number of seconds are hidden1011
+show name turns this frame s name text on or off its anchor size and color stay saved while it is off1012,1013,309,1014
 font size177
-name layer 0 30 higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text961,962,963,146
+name layer 0 30 higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text962,963,964,146
  show on current health only149
-conditions cond when injured show only below 100 health show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mous mouse clicks1014,1015,1016,1017
+conditions cond when injured show only below 100 health show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mous mouse clicks1015,1016,1017,1018
 per only auras applied by the player96
 per only debuffs applied by the player98
-only show on mouseover keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch1018,1019,1020
-aura 1 hides every whitelisted spell this character cannot cast without leaving a gap one whitelist can then serve all your characters the mage keeps arcane intellect the rogue keeps the poisons nothing reports which class owns a spell id so a flask buff looks exactly like a foreign class ability here protect those with a bound item or with always show on the row in the whitelist msuf re checks this only when your spellbook or talents actually change never during combat1021
+only show on mouseover keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch1019,1020,1021
+aura 1 hides every whitelisted spell this character cannot cast without leaving a gap one whitelist can then serve all your characters the mage keeps arcane intellect the rogue keeps the poisons nothing reports which class owns a spell id so a flask buff looks exactly like a foreign class ability here protect those with a bound item or with always show on the row in the whitelist msuf re checks this only when your spellbook or talents actually change never during combat1022
 containers per unit reverse reversed flips the complete priority order103
 per unit layout shared reverse reversed flips the complete priority order103
  out of combat opacity312
 trigger same as dispel border dispellable by me dispellable by group any dispel type detects150,151,152,153,154
 alpha opacity155
-full frame top fade bottom fade left fade right fade style1022,157,1023,1024,160,1025
+full frame top fade bottom fade left fade right fade style1023,157,1024,1025,160,1026
 shared
-aura 1 how strongly the icon of a missing aura is drawn lower values keep the frame calm the running aura always covers it completely either way1026
+aura 1 how strongly the icon of a missing aura is drawn lower values keep the frame calm the running aura always covers it completely either way1027
 aura 1
 aura per unit layout shared places the duration bar at the top or bottom edge of the aura slot106
-arena cast left right inside left inside right53,55,1027,1028
+arena cast left right inside left inside right53,55,1028,1029
 arena cast name left center right above below53,54,55,586,587
 arena cast left center right above below53,54,55,586,587
-show power text turns every power text slot on this frame on or off the power bar is not affected and your slot setup is kept1029,1030,326,1031
+show power text turns every power text slot on this frame on or off the power bar is not affected and your slot setup is kept1030,1031,326,1032
 frame bar bg
-show power bar1032,1033
+show power bar1033,1034
 power bar bg alpha background301
 power bar alpha foreground302
-power layer 0 30 higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text961,962,963,146
-show pvp trinket shows each opponent s pvp trinket and its cooldown next to the arena frame the arena frame preview of this page and edit mode shows it too1034,1035,1036,1037
+power layer 0 30 higher numbers draw this text in front portrait aura and status icon layers use the same 0 30 scale set it above whatever covers the text962,963,964,146
+show pvp trinket shows each opponent s pvp trinket and its cooldown next to the arena frame the arena frame preview of this page and edit mode shows it too1035,1036,1037,1038
 icons
 icons name
- enable range fade1038
-reverse order mirrors the hp text left and right slots swap sides and multi value choices flip so current percent becomes percent current1039,1040,1041
-frame right click focus in combat in combat right click this unit frame to set that unit as your focus out of combat right click opens the context menu1042,1043,1044
-icons indicator centers the level on a dark round medallion with a gold rim on every supported wow version1045
+ enable range fade1039
+reverse order mirrors the hp text left and right slots swap sides and multi value choices flip so current percent becomes percent current1040,1041,1042
+frame right click focus in combat in combat right click this unit frame to set that unit as your focus out of combat right click opens the context menu1043,1044,1045
+icons indicator centers the level on a dark round medallion with a gold rim on every supported wow version1046
 square circle rounded diamond blizzard ring332,333,334,335,169
-short numbers abbreviates large hp numbers absorb included instead of printing the full value available while a slot shows a number1046,1047,1048
+short numbers abbreviates large hp numbers absorb included instead of printing the full value available while a slot shows a number1047,1048,1049
 mode highest priority only one per dispel type166,167
-below threshold hides this texture until the unit reaches the configured hp threshold1049
+below threshold hides this texture until the unit reaches the configured hp threshold1050
 aura style 1 cooldown remaining time below this value uses one decimal place timers show unitless seconds below 1 minute and localized minutes above it set 0 for whole seconds only111
 aura cooldown per unit layout shared decimal remaining time below this value uses one decimal place timers show unitless seconds below 1 minute and localized minutes above it set 0 for whole seconds only111
 aura frame basics per unit layout shared cooldown text
 pvp
 per group
-arena cast icon size 0 same as the castbar height1050,1051,1052
-arena cast name font spell text size 0 default size1053,1054,1055
+arena cast icon size 0 same as the castbar height1051,1052,1053
+arena cast name font spell text size 0 default size1054,1055,1056
 arena cast font
-arena cast font time text size 0 same as the spell text size1056,1057,1058
-containers per unit custom priority packs active tracked auras into the configured order inactive entries leave no gap drag the spell rows in setup to change their priority1059
-per unit layout shared only relevant sorting methods are shown for buffs and debuffs1060
+arena cast font time text size 0 same as the spell text size1057,1058,1059
+containers per unit custom priority packs active tracked auras into the configured order inactive entries leave no gap drag the spell rows in setup to change their priority1060
+per unit layout shared only relevant sorting methods are shown for buffs and debuffs1061
 icons use
 aura style 1 cooldown
 aura per unit layout shared reverse reverses only the swipe overlay icon size and position stay unchanged134
@@ -10532,164 +10533,164 @@ top left top top right left center right bottom left bottom bottom right anchor
 style blizzard symbol blizzard ring symbol blizzard ring msuf letters msuf shapes msuf glyphs msuf minimal icon set169,170,171,172,173,174,175,176
  size177
  spacing178
-automatic background low medium high dialog strata246,301,1061,1062,1063,1064,1065
+automatic background low medium high dialog strata246,301,1062,1063,1064,1065,1066
 aura cooldown per unit
 aura stack per unit
-aura style 1 frame basics controls this aura lane independently always out of combat modifier never under general miscellaneous unit frame tooltips affect only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement138
-aura frame basics per unit layout shared show controls this aura lane independently always out of combat modifier never under general miscellaneous unit frame tooltips affect only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement138
-containers per unit keeps the configured portrait size position and shape as an invisible anchor for tracked dots while the portrait itself is disabled1066
+aura style 1 frame basics controls this aura lane independently the show unit frame tooltips choice under general miscellaneous unit frame tooltips affects only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement138
+aura frame basics per unit layout shared show controls this aura lane independently the show unit frame tooltips choice under general miscellaneous unit frame tooltips affects only unit and group frames auras only reuse the selected blizzard msuf look and cursor placement138
+containers per unit keeps the configured portrait size position and shape as an invisible anchor for tracked dots while the portrait itself is disabled1067
 per shared show buffs
 per shared show debuffs
-arena cast name truncate auto fit manual width no width limit1067,1068,1069
-arena match manual width auto unit frame auto essential cooldowns auto utility cooldowns1068,1070,1071,1072
+arena cast name truncate auto fit manual width no width limit1068,1069,1070
+arena match manual width auto unit frame auto essential cooldowns auto utility cooldowns1069,1071,1072,1073
 aura cooldown per unit text offset
 aura stack per unit text offset
 pvp x616
 pvp y617
 boss cast left center right53,54,55
 indicator right left up down55,53,147,148
-boss cast none dark castbar border color style903,904,905,38
+boss cast none dark castbar border color style904,905,906,38
 boss cast
-boss cast enable906
-boss backend before hide enable castbar907,908
-boss cast global on off909,441,73
-show boss cast enable906
-show boss cast name enable906
+boss cast enable907
+boss backend before hide enable castbar908,909
+boss cast global on off910,441,73
+show boss cast enable907
+show boss cast name enable907
 icons show icon
 boss cast remaining elapsed elapsed total remaining total86,84,590,591
-off border arrow double arrow triple arrow diamond cross border and arrow73,74,1073,1074,1075,335,1076,1077
+off border arrow double arrow triple arrow diamond cross border and arrow73,74,1074,1075,1076,335,1077,1078
 boss cast icon zoom93
 boss cast level offset
 boss cast frame level offset
 boss cast name max
-indicator offset marker x1078
-indicator offset marker y1079
+indicator offset marker x1079
+indicator offset marker y1080
 indicator left right top bottom center top left top right bottom left bottom right53,55,51,57,54,50,52,56,58
-indicator single marker both sides frame1080,1081,1082
+indicator single marker both sides frame1081,1082,1083
 indicator
 per only mine
-only highlight with multiple boss frames requires at least two existing boss units not two bosses taking damage updates during combat previews remain visible1083,1084,1085
-boss cast left right inside left inside right53,55,1027,1028
+only highlight with multiple boss frames requires at least two existing boss units not two bosses taking damage updates during combat previews remain visible1084,1085,1086
+boss cast left right inside left inside right53,55,1028,1029
 boss cast name left center right above below53,54,55,586,587
 boss cast left center right above below53,54,55,586,587
-boss cast icon size 0 same as the castbar height1050,1051,1052
-boss cast name font spell text size 0 default size1053,1054,1055
+boss cast icon size 0 same as the castbar height1051,1052,1053
+boss cast name font spell text size 0 default size1054,1055,1056
 boss cast font
-boss cast font time text size 0 same as the spell text size1056,1057,1058
-updates per second 0 standard a check every 0 75 to 2 seconds higher values check the visible boss frames that many times per second and cost more cpu1086,1087,1088
-boss cast name truncate auto fit manual width no width limit1067,1068,1069
-boss match manual width auto unit frame auto essential cooldowns auto utility cooldowns1068,1070,1071,1072
+boss cast font time text size 0 same as the spell text size1057,1058,1059
+updates per second 0 standard a check every 0 75 to 2 seconds higher values check the visible boss frames that many times per second and cost more cpu1087,1088,1089
+boss cast name truncate auto fit manual width no width limit1068,1069,1070
+boss match manual width auto unit frame auto essential cooldowns auto utility cooldowns1069,1071,1072,1073
 focus left center right53,54,55
-unitframe global anchor screen player frame target frame target of target frame focus target frame pet frame892,219,893,894,895,896,898
-focus none dark castbar border color style903,904,905,38
+unitframe global anchor screen player frame target frame target of target frame focus target frame pet frame893,219,894,895,896,897,899
+focus none dark castbar border color style904,905,906,38
 focus
-focus enable906
-focus backend before hide enable castbar907,908
-focus global on off909,441,73
-focus show enable906
-focus show spell name enable906
-show focus cast enable906
+focus enable907
+focus backend before hide enable castbar908,909
+focus global on off910,441,73
+focus show enable907
+focus show spell name enable907
+show focus cast enable907
 focus remaining elapsed elapsed total remaining total86,84,590,591
 focus bar
 focus icon zoom93
 focus level offset
 focus frame level offset
 focus name max
-focus left right inside left inside right53,55,1027,1028
+focus left right inside left inside right53,55,1028,1029
 focus name left center right above below53,54,55,586,587
 focus left center right above below53,54,55,586,587
 icons show in name
-focus icon size 0 same as the castbar height1050,1051,1052
-focus name font spell text size 0 default size1053,1054,1055
+focus icon size 0 same as the castbar height1051,1052,1053
+focus name font spell text size 0 default size1054,1055,1056
 focus font
-focus font time text size 0 same as the spell text size1056,1057,1058
+focus font time text size 0 same as the spell text size1057,1058,1059
 icons indicator a dark plate behind the number keeps it readable on any bar color red enemy bars included181
 icons indicator green at low threat yellow at half pink at 100 when you have aggro turn off to use the status text color instead194
-focus name truncate auto fit manual width no width limit1067,1068,1069
-focus match manual width auto unit frame auto essential cooldowns auto utility cooldowns1068,1070,1071,1072
-unitframe global anchor screen player frame target frame target of target frame focus frame pet frame892,219,893,894,895,897,898
-use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard focus target is a child of blizzard focus so both native frames must remain active1089,954,1090
-unitframe global anchor screen player frame target frame target of target frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame892,219,893,894,895,896,897
+focus name truncate auto fit manual width no width limit1068,1069,1070
+focus match manual width auto unit frame auto essential cooldowns auto utility cooldowns1069,1071,1072,1073
+unitframe global anchor screen player frame target frame target of target frame focus frame pet frame893,219,894,895,896,898,899
+use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard focus target is a child of blizzard focus so both native frames must remain active1090,955,1091
+unitframe global anchor screen player frame target frame target of target frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame893,219,894,895,896,897,898
 ho ts enabled show hots305
 ho ts
-frame pet use player s class color for pet frame colors the pet health bar with your class color while its health color scheme is class reaction756,755,1091
-unitframe global anchor screen player frame target frame target of target frame pet frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame892,219,893,894,895,898,896,897
+frame pet use player s class color for pet frame colors the pet health bar with your class color while its health color scheme is class reaction756,755,1092
+unitframe global anchor screen player frame target frame target of target frame pet frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame893,219,894,895,896,899,897,898
 player left center right53,54,55
 bar detached
 icons show leader
-unitframe global anchor screen target frame target of target frame pet frame unitframe global anchor screen target frame target of target frame focus target frame focus frame pet frame892,219,894,895,898,896,897
-containers per unit while the defensive bar or portrait icon is enabled hides every enabled tracked defensive from the normal player buffs lane disabled defensive entries remain visible there1092
-player none dark castbar border color style903,904,905,38
-containers per unit optional presentation mode the defensive buffs feature itself does not require a portrait with an enabled portrait the first icon occupies it when the portrait is off enable the position option below to keep the icons there otherwise msuf safely falls back to the normal defensive bar1093
-player enable906
-player backend before hide enable castbar907,908
-player global on off909,441,73
-player show enable906
-player backend msuf castbar blizzard castbar force off1094,1095,1096
-player show spell name enable906
-show player cast enable906
+unitframe global anchor screen target frame target of target frame pet frame unitframe global anchor screen target frame target of target frame focus target frame focus frame pet frame893,219,895,896,899,897,898
+containers per unit while the defensive bar or portrait icon is enabled hides every enabled tracked defensive from the normal player buffs lane disabled defensive entries remain visible there1093
+player none dark castbar border color style904,905,906,38
+containers per unit optional presentation mode the defensive buffs feature itself does not require a portrait with an enabled portrait the first icon occupies it when the portrait is off enable the position option below to keep the icons there otherwise msuf safely falls back to the normal defensive bar1094
+player enable907
+player backend before hide enable castbar908,909
+player global on off910,441,73
+player show enable907
+player backend msuf castbar blizzard castbar force off1095,1096,1097
+player show spell name enable907
+show player cast enable907
 icons show state
-containers per unit shows the active defensive buff s remaining duration over its portrait icon blizzard updates the text natively1097
-bar round crystal orb independent powerbar shape changes only player power class resources keep their own shape setting round and crystal fill horizontally orb fills bottom to top1098,1099,1100,1101,1102,1103,1104
-detached bar width manual width for the detached player power bar available while width mode is manual dragging it releases sync width to class resource because that sync would otherwise win unset the bar inherits the player frame width1105,1106,279,28
-containers per unit core feature enabled by default for new profiles and once for existing profiles it works as a normal defensive buff bar without an enabled portrait turn this off to disable both bar and portrait position display1107
-aura enchants 1 sets the swipe s full duration because blizzard exposes only the remaining time oils normally use 60 minutes change this for stones or poisons with a different duration1108
+containers per unit shows the active defensive buff s remaining duration over its portrait icon blizzard updates the text natively1098
+bar round crystal orb independent powerbar shape changes only player power class resources keep their own shape setting round and crystal fill horizontally orb fills bottom to top1099,1100,1101,1102,1103,1104,1105
+detached bar width manual width for the detached player power bar available while width mode is manual dragging it releases sync width to class resource because that sync would otherwise win unset the bar inherits the player frame width1106,1107,279,28
+containers per unit core feature enabled by default for new profiles and once for existing profiles it works as a normal defensive buff bar without an enabled portrait turn this off to disable both bar and portrait position display1108
+aura enchants 1 sets the swipe s full duration because blizzard exposes only the remaining time oils normally use 60 minutes change this for stones or poisons with a different duration1109
 player remaining elapsed elapsed total remaining total86,84,590,591
 player bar
 player icon zoom93
 icons show res
 player level offset
 player frame level offset
-bar automatic current behavior mana displayed resource automatic preserves the current profile behavior for the active class and specialization including maelstrom insanity and ebon might hand offs mana explicitly keeps mana on the player power bar vehicles always use their native resource classes without a mana pool keep their normal resource while the preference stays sa saved1109,1110,1111,1112,1113
+bar automatic current behavior mana displayed resource automatic preserves the current profile behavior for the active class and specialization including maelstrom insanity and ebon might hand offs mana explicitly keeps mana on the player power bar vehicles always use their native resource classes without a mana pool keep their normal resource while the preference stays sa saved1110,1111,1112,1113,1114
 player name max
-containers per unit limits the number of simultaneous defensive icons at the portrait from 1 to 8 existing profiles remain at 1 until this value is changed1114
-player left right inside left inside right53,55,1027,1028
+containers per unit limits the number of simultaneous defensive icons at the portrait from 1 to 8 existing profiles remain at 1 until this value is changed1115
+player left right inside left inside right53,55,1028,1029
 player name left center right above below53,54,55,586,587
 player left center right above below53,54,55,586,587
 icons show resting
-player icon size 0 same as the castbar height1050,1051,1052
-player name font spell text size 0 default size1053,1054,1055
+player icon size 0 same as the castbar height1051,1052,1053
+player name font spell text size 0 default size1054,1055,1056
 player font
-player font time text size 0 same as the spell text size1056,1057,1058
-containers per unit only relevant sorting methods are shown for buffs and debuffs1060
-player show spell rank1115
-aura enchants 1 adds a reminder slot for the temporary enchant on your main hand a weapon oil a stone or a weapon applied poison unlike an aura this state is plainly readable so the icon lights up while the enchant runs and dims when it is gone in every kind of content1116
-aura enchants 1 same slot for your off hand both hands share the consumable set below which is what you normally want1117
-containers per unit keeps the configured portrait size and position as an invisible anchor so the defensive icon can remain there while the portrait itself is disabled1118
-player name truncate auto fit manual width no width limit1067,1068,1069
-player match manual width auto unit frame auto essential cooldowns auto utility cooldowns1068,1070,1071,1072
+player font time text size 0 same as the spell text size1057,1058,1059
+containers per unit only relevant sorting methods are shown for buffs and debuffs1061
+player show spell rank1116
+aura enchants 1 adds a reminder slot for the temporary enchant on your main hand a weapon oil a stone or a weapon applied poison unlike an aura this state is plainly readable so the icon lights up while the enchant runs and dims when it is gone in every kind of content1117
+aura enchants 1 same slot for your off hand both hands share the consumable set below which is what you normally want1118
+containers per unit keeps the configured portrait size and position as an invisible anchor so the defensive icon can remain there while the portrait itself is disabled1119
+player name truncate auto fit manual width no width limit1068,1069,1070
+player match manual width auto unit frame auto essential cooldowns auto utility cooldowns1069,1071,1072,1073
 left center right53,54,55
-unitframe global anchor screen player frame target of target frame pet frame unitframe global anchor screen player frame target of target frame focus target frame focus frame pet frame892,219,893,895,898,896,897
-target none dark castbar border color style903,904,905,38
+unitframe global anchor screen player frame target of target frame pet frame unitframe global anchor screen player frame target of target frame focus target frame focus frame pet frame893,219,894,896,899,897,898
+target none dark castbar border color style904,905,906,38
 target
- enable906
-target backend before hide enable castbar907,908
-target global on off909,441,73
-target show enable906
-target show spell name enable906
-show target cast enable906
+ enable907
+target backend before hide enable castbar908,909
+target global on off910,441,73
+target show enable907
+target show spell name enable907
+show target cast enable907
 tot
 target remaining elapsed elapsed total remaining total86,84,590,591
 target bar
 target icon zoom93
-tot mode auto target of target name color target name color npc type color default font color1119,1120,1121,1122,680
-tot space custom930,923,924,929,922,926,927,931,925,692
+tot mode auto target of target name color target name color npc type color default font color1120,1121,1122,1123,680
+tot space custom931,924,925,930,923,927,928,932,926,692
 target level offset
 target frame level offset
 target name max
-target left right inside left inside right53,55,1027,1028
+target left right inside left inside right53,55,1028,1029
 target name left center right above below53,54,55,586,587
 left center right above below53,54,55,586,587
 target left center right above below53,54,55,586,587
-target icon size 0 same as the castbar height1050,1051,1052
-target name font spell text size 0 default size1053,1054,1055
+target icon size 0 same as the castbar height1051,1052,1053
+target name font spell text size 0 default size1054,1055,1056
 font
-target font time text size 0 same as the spell text size1056,1057,1058
-to t in name show target of text inline1123
-target name truncate auto fit manual width no width limit1067,1068,1069
-target match manual width auto unit frame auto essential cooldowns auto utility cooldowns1068,1070,1071,1072
-unitframe global anchor screen player frame target frame pet frame unitframe global anchor screen player frame target frame focus target frame focus frame pet frame892,219,893,894,898,896,897
-use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard target of target is a child of blizzard target so both native frames must remain active1124,954,1125]==]
+target font time text size 0 same as the spell text size1057,1058,1059
+to t in name show target of text inline1124
+target name truncate auto fit manual width no width limit1068,1069,1070
+target match manual width auto unit frame auto essential cooldowns auto utility cooldowns1069,1071,1072,1073
+unitframe global anchor screen player frame target frame pet frame unitframe global anchor screen player frame target frame focus target frame focus frame pet frame893,219,894,895,899,897,898
+use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard target of target is a child of blizzard target so both native frames must remain active1125,955,1126]==]
 Search.StaticIndexBlob = [==[
 @1	@2	@3	auras3.shared.hideBlizzardBuffFrame			@4	@5:appearance%2Eblizzard-aura-frames%2Ehide-buffs				@6,7,8,9,10,11,12,13,14,7,14,11,15,16,3,6,17,18|@1
 @1	@19	@3	auras3.shared.hideBlizzardDebuffFrame			@20	@5:appearance%2Eblizzard-aura-frames%2Ehide-debuffs				@6,7,8,9,10,11,12,13,14,21,14,11,22,16,3,6,17,23|@1

@@ -134,9 +134,11 @@ end
 -- 2026-12-23. Register the profile cleanup button in Profile Management.
 -- Only fields 6, 9 and 12 differ in rows 1781 and 1596. All identities,
 -- client masks and row positions match the prior hashes 1649619440 and 254687192.
+-- 2026-12-26: 5499 -> 5503 (Classic 4807 -> 4811) rows. New: Style, Incoming pet heals, Darker class colors, Play a
+-- sound on channel ticks and the MSUF Homepage button, which replaced the Wago Profiles button on purpose (4c0525e5f).
 local indexes = {
-    { "", 5499, 3616752744, 1740, 1781 },
-    { "_Classic", 4807, 1537755728, 1557, 1596 },
+    { "", 5503, 2062865344, 1744, 1785 },
+    { "_Classic", 4811, 3948793672, 1561, 1600 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
