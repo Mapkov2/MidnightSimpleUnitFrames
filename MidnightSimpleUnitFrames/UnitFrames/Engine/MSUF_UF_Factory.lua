@@ -603,7 +603,6 @@ local function HoldVariantOff(frame)
   end
 end
 
-local BuildFactorySpawn = RequireFactory("FactorySpawn")
 function UF.CreateSecureUnitButton(name, parent)
   local button = PixelLayoutRegion(CreateFrame("Button", name, parent or ResolvePetBattleFrameHider(), UF.GetSecureUnitButtonTemplate()))
   -- 12.1.5 rounds layout natively when the region carries the attribute, which
@@ -622,7 +621,7 @@ local function SupportsPlayerResourcePing(frame)
 end
 
 local ApplyOne
-ApplyOne = BuildFactorySpawn(
+ApplyOne = RequireFactory("FactorySpawn")(
   ApplyPosition, ApplySize, ClearPendingReenableReload, DeferApply, DisableFrame, EnableScreenClamp, ExportPublic, Highlight,
     HoldVariantOff, InCombat, MSUF, RegisterUnitWatch, RequireReloadForReenable, ResolvePetBattleFrameHider, RetryApply, UF, UnitGUID,
     UnitWatchRegistered, UnregisterUnitWatch, VariantSwitchesFrame, clickCastRegistered, type, SupportsPlayerResourcePing
