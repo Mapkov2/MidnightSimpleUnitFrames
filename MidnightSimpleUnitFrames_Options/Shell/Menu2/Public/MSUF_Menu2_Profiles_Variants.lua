@@ -189,10 +189,16 @@ function P.FieldLabel(path)
     return table.concat(parts," / ")
 end
 local function Put(ctx,schema) return P.Result(ctx,Variants.Replace(M.EnsureDB(),schema)) end
--- Deletes and copies here cannot be undone, so they ask first; the answer still respects the config lock.
+-- Deletes and copies here cannot be undone, so they ask first; the answer still respects the config lock
+-- and counts for the profile it was asked about only.
 function P.Confirm(state,key,text,accept,fn)
+    local asked=M.EnsureDB()
     M.ShowPrompt(key,{text=text,accept=accept,cancel=CANCEL or M.Tr("Cancel"),
-        onAccept=function() if not state.ConfigLocked() then fn() end end})
+        onAccept=function()
+            if state.ConfigLocked() then return end
+            if M.EnsureDB()~=asked then return P.Result(state.ctx,false,"The active profile changed. Review again.") end
+            fn()
+        end})
 end
 local function SectionKey(path) return path:match("^sync%.") and "profiles_sync" or "profiles_variants" end
 -- Removes the first row match accepts; the editors delete one named row at a time.

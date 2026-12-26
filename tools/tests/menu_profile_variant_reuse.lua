@@ -183,6 +183,23 @@ local accept = Asked("sync.initialize")
 assert(flushed == nil, "copy shared modules ran before the answer")
 accept() Settle()
 assert(flushed == true, "copy shared modules answer did not copy")
+-- An answer given after another profile became active changes nothing there, and the menu says why.
+do
+    local names, player, feedback, said = env.MSUF_ActiveProfile, account.profiles.Player, M.ShowStatusFeedback, nil
+    M.ShowStatusFeedback = function(text) said = text end
+    for _, path in ipairs({ "variant.delete", "sync.initialize" }) do
+        player.profileVariants = mw.core.ProfileFields.Copy(M.EnsureDB().profileVariants)
+        local before = #player.profileVariants.entries
+        flushed, said, accept = nil, nil, Asked(path)
+        assert(mw.core.PublicGlobals.MSUF_SwitchProfile("Player")) Settle()
+        accept() Settle()
+        assert(#M.EnsureDB().profileVariants.entries == before and flushed == nil, path .. " answer changed another profile")
+        assert(said == "The active profile changed. Review again.", path .. " refused without a reason")
+        assert(mw.core.PublicGlobals.MSUF_SwitchProfile(names)) Settle()
+        M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+    end
+    M.ShowStatusFeedback = feedback
+end
 S.Flush = flush
 local function Delete(path, count)
     local before = count()
