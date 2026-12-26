@@ -88,6 +88,11 @@ local function SyncEnchantPlaceholderCooldown(frame, slot, duration, enabled)
         if type(cooldown.SetFrameLevel) == "function" and type(frame.GetFrameLevel) == "function" then
             cooldown:SetFrameLevel((frame:GetFrameLevel() or 0) + 1)
         end
+        -- A child frame draws over all of its parent's regions, so the timer moves to a frame above the swipe.
+        local overlay = CreateFrame("Frame", nil, frame)
+        overlay:SetAllPoints(frame)
+        overlay:SetFrameLevel((frame:GetFrameLevel() or 0) + (FrameLayers.AURA_TEXT_LEVEL_OFFSET or 8))
+        frame._label:SetParent(overlay)
         frame._msufA3EnchantCooldown = cooldown
     end
     if type(cooldown.SetReverse) == "function" then

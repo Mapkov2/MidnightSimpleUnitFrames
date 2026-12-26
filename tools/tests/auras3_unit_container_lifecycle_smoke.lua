@@ -298,6 +298,19 @@ do
         end
     end
     h.env.GameTooltip, general.unitTooltipAnchor = shownTooltip, nil
+
+    -- The timer of a running enchant stands above its swipe.
+    h.env.C_PaperDollInfo.GetTemporaryEnchantmentInfo = function()
+        return { hasExpirationTime = true, remainingTimeMs = 600000, enchantID = 1 }
+    end
+    h.env.C_DurationUtil = setmetatable({ CreateDuration = function()
+        return { SetTimeFromEnd = function() end, SetTimeSpan = function() end }
+    end }, { __index = h.env.C_DurationUtil })
+    h.widgets.Methods.SetCooldownFromDurationObject = h.widgets.Methods.SetCooldownFromDurationObject or function() end
+    h:Event("WEAPON_ENCHANT_CHANGED")
+    local weapon = player._msufA3SpellIndicatorMissingFrames.msuf_si_reminderench_1_mainHand
+    local swipe = assert(weapon._msufA3EnchantCooldown, "the running enchant has no swipe")
+    assert(weapon._label:GetParent():GetFrameLevel() > swipe:GetFrameLevel(), "the swipe covers the timer of the enchant")
 end
 -- Frame effects of two containers on one unit. Rebuilding one container drops only its own buttons from the frame's
 -- effect list, so the other's Name color overlay keeps following the name. A name change while an overlay's container
