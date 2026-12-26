@@ -614,6 +614,7 @@ do
             math_floor = math_floor,
             tonumber = tonumber,
             ResolveClassPowerColor = CPColors.ResolveClassPowerColor,
+            ResolveClassPowerBgColor = CPColors.ResolveClassPowerBgColor,
             CP_ResolveTexture = CPConfig.ResolveTexture,
             RunActiveUpdate = function(powerType, maxP) return CP_RunActiveUpdate(powerType, maxP) end,
         })

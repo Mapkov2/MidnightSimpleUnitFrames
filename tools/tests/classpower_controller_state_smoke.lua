@@ -483,3 +483,21 @@ do
     end
 end
 print("classpower_controller_state_smoke: Soul Fragments PASS")
+
+-- A background colour also reaches the surface behind the pips and their gaps; a pip shape keeps that surface clear.
+do
+    local t = Start("ROGUE", 1, World.PT.ENERGY, { classPowerBgAlpha = .4 })
+    MSUF_DB.general.classPowerBgColorOverrides = { COMBO_POINTS = { 1, 0, 0 } }
+    local r, g, b, a
+    t.CP.bgTex.SetVertexColor = function(_, ...) r, g, b, a = ... end
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    assert(r == 1 and g == 0 and b == 0 and a == .4, "the resource background kept its old colour")
+    MSUF_DB.general.classPowerBgColorOverrides.COMBO_POINTS = nil
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    assert(r == 0 and g == 0 and b == 0 and a == .4, "a reset left the old resource background")
+    MSUF_DB.bars.classPowerShape = "CIRCLE"
+    MSUF_ClassPower_Apply({ full = true })
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    assert(a == 0, "a colour change filled the area around the pip shapes")
+end
+print("classpower_controller_state_smoke: background colour PASS")

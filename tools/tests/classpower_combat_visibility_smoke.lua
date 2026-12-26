@@ -1498,7 +1498,8 @@ do
 end
 print("PASS native aura counts follow Resource Text colour, alpha and shadow")
 
--- The count of a native aura bar uses the Class Resource text layer, on the Player and on the Target copy.
+-- The count of a native aura bar uses the Class Resource text layer, on the Player and on the Target copy, and a background
+-- colour reaches the painted bar without a layout pass.
 do
     local spec, slots = 2, {}
     local warrior = Harness.New(root, "Mainline", { beforeBoot = function(h)
@@ -1531,12 +1532,26 @@ do
     local db = warrior.UF.Config.GetDB()
     local bars = db.bars
     bars.showClassPower, bars.classPowerShowText, bars.showSweepingStrikes, bars.showTargetClassPower = true, true, true, true
+    bars.classPowerBgAlpha = .4
+    db.general.classPowerBgColorOverrides = { WHIRLWIND = { 0, 0, 1 }, SWEEPING_STRIKES = { 0, 0, 1 } }
     for _, unit in ipairs({ "player", "target" }) do
         warrior.UF.frames[unit] = warrior.env.CreateFrame("Frame", nil, warrior.env.UIParent)
         warrior.UF.frames[unit]:SetSize(200, 30)
     end
     local refresh = warrior.core.Require("MSUF_ClassPower_Refresh", "native aura level test")
+    local apply = warrior.core.Require("MSUF_ClassPower_Apply", "native aura level test")
     local layers = warrior.UF.Layers
+    local function Backgrounds(frame, r, g, b)
+        local count = 0
+        for _, region in ipairs(frame.regions) do
+            if region:GetObjectType() == "Texture" then
+                local cr, cg, cb, ca = region:GetVertexColor()
+                if cr == r and cg == g and cb == b and ca == .4 then count = count + 1 end
+            end
+        end
+        for _, child in ipairs(frame.children or {}) do count = count + Backgrounds(child, r, g, b) end
+        return count
+    end
     for _, case in ipairs({ { 2, "WHIRLWIND" }, { 1, "SWEEPING_STRIKES" } }) do
         spec = case[1]
         for _, layer in ipairs({ 5, 20 }) do
@@ -1549,10 +1564,24 @@ do
                     ("%s: text layer %d gives the count frame level %d"):format(id, layer, level))
             end
         end
+        bars.classPowerTextLayer = nil
+        local wanted = {}
+        for _, output in ipairs({ "", "_target" }) do
+            wanted[output] = Backgrounds(slots["msuf_cp_" .. case[2] .. output].container, 0, 0, 1)
+            assert(wanted[output] >= 2, case[2] .. output .. ": the fixture paints no bar background")
+        end
+        db.general.classPowerBgColorOverrides[case[2]] = { 1, 0, 0 }
+        warrior:EnterCombat()
+        apply({ colors = true, playerHP = true })
+        warrior:LeaveCombat()
+        for output, count in pairs(wanted) do
+            assert(Backgrounds(slots["msuf_cp_" .. case[2] .. output].container, 1, 0, 0) == count,
+                case[2] .. output .. ": the background kept its old colour")
+        end
     end
     assert(#warrior.eventErrors == 0, warrior.eventErrors[1])
 end
-print("PASS native aura text layer")
+print("PASS native aura text layer and background colour")
 
 -- A /reload between two pulls of a running key: auras stay secret for the whole key, out of combat too. Blizzard runs the
 -- addon's initializeFrame before it seals a slot button (Blizzard_AuraContainerFrameProviders.lua), so a slot can be

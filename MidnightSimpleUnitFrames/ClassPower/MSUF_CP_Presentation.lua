@@ -11,6 +11,7 @@ local CP_UseNativeShapeFill = shared.CP_UseNativeShapeFill
 local ClearShapeEdge = shared.ClearShapeEdge
 local CP_ResolveBarPaths = shared.CP_ResolveBarPaths
 local CP_ApplyRoundedSurface = shared.CP_ApplyRoundedSurface
+local CP_LayoutBackground = shared.CP_LayoutBackground
 local FILE = "ClassPower/MSUF_CP_Presentation.lua"
 local ApplyResolvedFont = MSUF.Require("MSUF_ApplyResolvedFont", FILE)
 local ResolveFontShadowMetrics = MSUF.Require("MSUF_ResolveFontShadowMetrics", FILE)
@@ -155,12 +156,12 @@ builders.PRESENTATION = function(E)
     end
 
     --- Texture refresh is shared by bar and shape modes. Layout decides sizes;
-    --- this function only replaces media and native reverse-fill state.
+    --- this function only replaces media, colour and native reverse-fill state.
     local function CP_RefreshTexture()
         local b = _cpDB.bars or {}
         local fgPath, bgPath = CP_ResolveBarPaths(b, CP_ResolveTexture)
-        local shapeInfo = not (CP.powerType == "WHIRLWIND" or CP.powerType == "SWEEPING_STRIKES")
-            and CP_ShapeTextures(b.classPowerShape) or nil
+        local native = CP.powerType == "WHIRLWIND" or CP.powerType == "SWEEPING_STRIKES"
+        local shapeInfo = not native and CP_ShapeTextures(b.classPowerShape) or nil
         local activeFgPath = (shapeInfo and shapeInfo.fill) or fgPath
         local activeBgPath = (shapeInfo and shapeInfo.bg) or bgPath
 
@@ -184,6 +185,11 @@ builders.PRESENTATION = function(E)
             CP.bgTex:SetTexture(activeBgPath)
             CP._msufCPBgTexturePath = activeBgPath
         end
+        local bgR, bgG, bgB = E.ResolveClassPowerBgColor(CP.powerType)
+        local bgA = tonumber(b.classPowerBgAlpha) or 0.3
+        CP.bgTex:SetVertexColor(bgR, bgG, bgB, shapeInfo and 0 or bgA)
+        -- No mode painter colours the pip background behind a native aura bar.
+        if native then CP_LayoutBackground(CP.bars[1]._bg, bgR, bgG, bgB, bgA) end
         ApplyRoundedSurface()
     end
 
