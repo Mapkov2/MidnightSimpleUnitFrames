@@ -1498,6 +1498,62 @@ do
 end
 print("PASS native aura counts follow Resource Text colour, alpha and shadow")
 
+-- The count of a native aura bar uses the Class Resource text layer, on the Player and on the Target copy.
+do
+    local spec, slots = 2, {}
+    local warrior = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+        e.C_SpecializationInfo.GetSpecialization = function() return spec end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return 1, "RAGE" end
+        e.UnitPowerMax = function() return 100 end
+        e.UnitPower = function() return 50 end
+        e.C_Secrets = { ShouldAurasBeSecret = function() return false end }
+        e.C_Spell = { GetSpellMaxCumulativeAuraApplications = function() return 18 end }
+        e.Enum.NumericRuleFormatRounding = { Up = 1, Nearest = 2, Down = 3 }
+        e.Enum.StatusBarInterpolation = { Immediate = 0 }
+        e.C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function() end } end }
+    end })
+    warrior.core.Require("MSUF_Auras3", "native aura level test").CreateClassPowerAuraSensor = function(proxy, id, _, onInit)
+        local button = warrior.env.CreateFrame("Frame", nil, proxy)
+        local slot = { container = proxy:GetParent() }
+        slots[id] = slot
+        function button:CanBeAccessedInContext() return true end
+        function button:SetApplicationBar(bar) slot.bar = bar end
+        function button:SetApplicationCount(text) slot.text = text end
+        function button:ClearApplicationCount() end
+        onInit(button)
+        return { SetEnabled = function() end }
+    end
+    local db = warrior.UF.Config.GetDB()
+    local bars = db.bars
+    bars.showClassPower, bars.classPowerShowText, bars.showSweepingStrikes, bars.showTargetClassPower = true, true, true, true
+    for _, unit in ipairs({ "player", "target" }) do
+        warrior.UF.frames[unit] = warrior.env.CreateFrame("Frame", nil, warrior.env.UIParent)
+        warrior.UF.frames[unit]:SetSize(200, 30)
+    end
+    local refresh = warrior.core.Require("MSUF_ClassPower_Refresh", "native aura level test")
+    local layers = warrior.UF.Layers
+    for _, case in ipairs({ { 2, "WHIRLWIND" }, { 1, "SWEEPING_STRIKES" } }) do
+        spec = case[1]
+        for _, layer in ipairs({ 5, 20 }) do
+            bars.classPowerTextLayer = layer
+            refresh()
+            for _, output in ipairs({ "", "_target" }) do
+                local id = "msuf_cp_" .. case[2] .. output
+                local level = assert(slots[id] and slots[id].text, id .. " has no count"):GetParent():GetFrameLevel()
+                assert(level == layers.TextLevel(slots[id].container, layer, 5),
+                    ("%s: text layer %d gives the count frame level %d"):format(id, layer, level))
+            end
+        end
+    end
+    assert(#warrior.eventErrors == 0, warrior.eventErrors[1])
+end
+print("PASS native aura text layer")
+
 -- A /reload between two pulls of a running key: auras stay secret for the whole key, out of combat too. Blizzard runs the
 -- addon's initializeFrame before it seals a slot button (Blizzard_AuraContainerFrameProviders.lua), so a slot can be
 -- created and styled then; the sealed button takes no further call from an addon until auras are public again.

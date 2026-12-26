@@ -339,7 +339,6 @@ function shared.NewOutputs(source, db, colors, class, constants)
         if maximum and not view.nativeAuras then
             view.nativeAuras = MSUF.CPBuilders.NativeAuras({
                 CP = view, db = db, Texture = MSUF.ClassPowerConfig.ResolveTexture,
-                TextLevel = MSUF.ClassPowerConfig.CreatePowerTextLevel(view),
             })
         end
         if view.nativeAuras then

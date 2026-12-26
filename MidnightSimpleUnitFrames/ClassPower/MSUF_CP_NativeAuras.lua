@@ -10,7 +10,7 @@ MSUF.CPBuilders = MSUF.CPBuilders or {}
 function MSUF.CPBuilders.NativeAuras(E)
 local C_Secrets, C_Spell, C_StringUtil = E.C_Secrets or C_Secrets, E.C_Spell or C_Spell, E.C_StringUtil or C_StringUtil
 -- Bound by MSUF.CPBuilders.NativeAuras: the controller's environment (its
--- state, profile, texture resolver and text level) and the slot states and
+-- state, profile and texture resolver) and the slot states and
 -- formatters of the one native display the controller builds per session.
 local CP, db
 local states, pending
@@ -61,7 +61,7 @@ local function Style(state, maximum)
         or textMode == "CURMAX" and ("%d / " .. maximum) or "%d"
     local showText = b.classPowerShowText == true
     local point, ox, oy = MSUF.CPFactoryShared.Core.TextPlacement(b)
-    local textLevel = E.TextLevel()
+    local textLevel = MSUF.CPFactoryShared.Core.CP_ResolveTextLayerLevel(CP.container, b)
     -- A settings-only signature. No aura data enters this cache.
     local signature = table.concat({ texture, font, flags, size, r, g, blue,
         v.filledAlpha or 1, tr, tg, tb, ta, sa, sx, sy, maximum, format, tostring(showText),

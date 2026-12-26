@@ -115,7 +115,6 @@ local function Build(scene, frame)
       return types and types[i] or (i - 1) % 3 + 1
     end }
   end
-  scene.textLevel = MSUF.ClassPowerConfig.CreatePowerTextLevel(CP)
   scene.compileVisual = MSUF.ClassPowerConfig.CreateVisualCompiler(CP, config, colors)
   local function Maximum() return scene.maximum end
   scene.resolveMax = MSUF.ClassPowerConfig.CreateMaxResolver(Maximum,
@@ -179,7 +178,7 @@ local function NativeMode(scene)
     globals = setmetatable({ MSUF_Auras3 = sensor }, { __index = _G }), C_Secrets = {},
     C_Spell = { GetSpellMaxCumulativeAuraApplications = function() return scene.maximum end },
     C_StringUtil = { CreateNumericRuleFormatter = Formatter },
-    Texture = MSUF.ClassPowerConfig.ResolveTexture, TextLevel = scene.textLevel })
+    Texture = MSUF.ClassPowerConfig.ResolveTexture })
   return native, function()
     native.Sync()
     for _, button in ipairs(buttons) do

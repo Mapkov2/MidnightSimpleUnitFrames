@@ -779,8 +779,7 @@ function CP.SyncNativeAuras()
     if not CP.nativeAuras and PLAYER_CLASS == "WARRIOR" then
         local build = MSUF.CPBuilders and MSUF.CPBuilders.NativeAuras
         if build then
-            CP.nativeAuras = build({ CP = CP, db = _cpDB,
-                Texture = CPConfig.ResolveTexture, TextLevel = CP.GetEbonTextLevel })
+            CP.nativeAuras = build({ CP = CP, db = _cpDB, Texture = CPConfig.ResolveTexture })
         end
     end
     if CP.nativeAuras then
