@@ -64,6 +64,7 @@ function W.Changes()
     if not defaults then return nil, "Factory defaults are unavailable." end
     local changes, why = F.Diff(defaults, db, 8192)
     if not changes then return nil, why end
+    W.DropDerived(changes)
     for _, change in ipairs(changes) do
         change.default = F.CopySnapshot(F.Read(defaults, change.path))
         change.source = V.Source(change.path) or "Profile value"

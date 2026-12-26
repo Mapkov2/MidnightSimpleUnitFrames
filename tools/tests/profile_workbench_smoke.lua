@@ -230,6 +230,51 @@ do
         F.Write(db, row[1], row.original)
     end
 end
+-- A setting the profile always derives from another one is offered once: its own row would decide nothing.
+do
+    local general, S = db.general, F.CopySnapshot(db.general)
+    local import = assert(W.Snapshot())
+    local derived = {
+        castbarPlayerBackend = { "BLIZZARD", enablePlayerCastbar = false }, castbarTargetBackend = { "HIDE", enableTargetCastbar = false },
+        castbarFocusBackend = { "HIDE", enableFocusCastbar = false }, bossCastbarBackend = { "HIDE", enableBossCastbar = false },
+        arenaCastbarBackend = { "HIDE", enableArenaCastbar = false },
+        barMode = { "class", darkMode = false, useClassColors = true },
+        barBgColorMode = { "class", barBgMatchHPColor = false, barBgClassColor = true },
+        absorbTextMode = { 1, enableAbsorbBar = false },
+    }
+    for owner, set in pairs(derived) do
+        for key, value in pairs(set) do
+            if key == 1 then key = owner else general[key] = not value end
+            import.core.general[key] = value
+        end
+    end
+    for _, key in ipairs({ "castbarPlayerBackend", "castbarTargetBackend", "castbarFocusBackend", "bossCastbarBackend", "arenaCastbarBackend" }) do
+        general[key] = "MSUF"
+    end
+    general.barMode, general.barBgColorMode, general.absorbTextMode = "dark", "match_health", 2
+    local rows = {}
+    for _, change in ipairs(assert(W.ReviewSnapshot(import, "Derived")).changes) do
+        if change.path[1] == "general" then rows[change.path[2]] = true end
+    end
+    for key in pairs(general) do general[key] = nil end
+    for key, value in pairs(import.core.general) do general[key] = value end
+    local listed = {}
+    for _, change in ipairs(assert(W.Changes())) do
+        if change.path[1] == "general" then listed[change.path[2]] = true end
+    end
+    for owner, set in pairs(derived) do
+        assert(rows[owner], "the import review lost " .. owner)
+        for key in pairs(set) do
+            if key ~= 1 then
+                assert(not rows[key], "the import review offers " .. key .. " beside " .. owner)
+                assert(not (listed[owner] and listed[key]), "the changed settings list " .. key .. " beside " .. owner)
+            end
+        end
+    end
+    assert(listed.castbarTargetBackend and listed.castbarPlayerBackend, "the changed settings lost the castbar choice")
+    for key in pairs(general) do general[key] = nil end
+    for key, value in pairs(S) do general[key] = value end
+end
 assert(W.CommitReview(assert(W.ReviewSnapshot(after, "Second review"))))
 local stale = assert(W.ReviewSnapshot(after, "Stale test"))
 db.player.width = width + 34

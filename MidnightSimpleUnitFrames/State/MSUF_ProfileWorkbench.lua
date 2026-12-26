@@ -461,6 +461,23 @@ local function ProviderChanges(changes, before, after, path)
     end
     return true
 end
+-- The profile defaults always write these general settings from their owner: a row beside the owner's would decide nothing.
+local DERIVED = {
+    enablePlayerCastbar = "castbarPlayerBackend", enableTargetCastbar = "castbarTargetBackend",
+    enableFocusCastbar = "castbarFocusBackend", enableBossCastbar = "bossCastbarBackend",
+    enableArenaCastbar = "arenaCastbarBackend", darkMode = "barMode", useClassColors = "barMode",
+    barBgMatchHPColor = "barBgColorMode", barBgClassColor = "barBgColorMode", enableAbsorbBar = "absorbTextMode",
+}
+function W.DropDerived(changes)
+    local set = {}
+    for _, change in ipairs(changes) do
+        if #change.path == 2 and change.path[1] == "general" then set[change.path[2]] = change.value ~= nil end
+    end
+    for i = #changes, 1, -1 do
+        local path = changes[i].path
+        if #path == 2 and path[1] == "general" and set[DERIVED[path[2]]] then table.remove(changes, i) end
+    end
+end
 function W.ReviewSnapshot(after, label)
     local before, why = W.Snapshot()
     if not before then return nil, why end
@@ -471,19 +488,10 @@ function W.ReviewSnapshot(after, label)
     if not Fields.Equal(Fields.Read(before.core, layoutPath), layout) then
         changes[#changes + 1] = { path = layoutPath, value = Fields.CopySnapshot(layout), remove = layout == nil }
     end
-    local targetBackend, targetEnableIndex
-    for i, change in ipairs(changes) do
-        local path = change.path
-        change.before = Fields.CopySnapshot(Fields.Read(before.core, path))
+    W.DropDerived(changes)
+    for _, change in ipairs(changes) do
+        change.before = Fields.CopySnapshot(Fields.Read(before.core, change.path))
         change.selected = true
-        if #path == 2 and path[1] == "general" then
-            if path[2] == "castbarTargetBackend" then targetBackend = change.value
-            elseif path[2] == "enableTargetCastbar" then targetEnableIndex = i end
-        end
-    end
-    -- PrepareSnapshot derives the legacy switch from the target backend. Offer that decision once.
-    if targetEnableIndex and (targetBackend == "MSUF" or targetBackend == "HIDE") then
-        table.remove(changes, targetEnableIndex)
     end
     AppendSpecial(changes, before.core.profileVariants, after.core.profileVariants, "profileVariants")
     local auraReview = MSUF.ProfileImportReview.AuraReviewChanges
