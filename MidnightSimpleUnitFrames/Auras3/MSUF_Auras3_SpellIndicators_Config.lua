@@ -371,8 +371,9 @@ local function FillSlotAppearance(slot, appearance, placed, visual, growth, show
     slot.durationBarDirection = appearance and appearance.durationBarDirection or DEFAULT_SHARED.durationBarDirection
     slot.durationBarSmooth = visual == "bar" and placed and placed.barSmoothFill == true or false
     slot.durationBarReverseFill = visual == "bar" and growth:sub(1, 4) == "LEFT" or false
-    slot.showStacks = (appearance and appearance.showStacks ~= false
-        or (not appearance and placed and placed.showStacks ~= false)) and (visual == "icon" or visual == "number")
+    -- The count is all a number indicator shows; Show Stack Count is the icons' option.
+    slot.showStacks = visual == "number" or (appearance and appearance.showStacks ~= false
+        or (not appearance and placed and placed.showStacks ~= false)) and visual == "icon"
     -- A reminder slot has no group style: its container's settings travel in its placed record.
     local own = not appearance and slot.showWhenMissing and placed or nil
     if own then

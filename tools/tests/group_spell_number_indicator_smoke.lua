@@ -130,7 +130,11 @@ end
 
 for _, case in ipairs({ { size = 30, scale = 100, color = { 1, 0, 0, 1 }, want = "21.60 px 1.0/0.0/0.0 CENTER 0 0" },
     { size = 12, scale = 100, color = { 0, 1, 0, 1 }, want = "8.64 px 0.0/1.0/0.0 CENTER 0 0" },
-    { size = 30, scale = 200, color = { 0, 0, 1, 1 }, want = "43.20 px 0.0/0.0/1.0 CENTER 0 0" } }) do
+    { size = 30, scale = 200, color = { 0, 0, 1, 1 }, want = "43.20 px 0.0/0.0/1.0 CENTER 0 0" },
+    -- Show Stack Count belongs to the icons: the digit is all a Number indicator has.
+    { size = 30, scale = 100, color = { 1, 0, 0, 1 }, want = "21.60 px 1.0/0.0/0.0 CENTER 0 0", style = { showStacks = false } },
+    }) do
+    conf.spellIndicators.style = case.style
     spell.placed.size, spell.color, conf.spellIndicators.iconScale = case.size, case.color, case.scale
     Apply()
     local size = case.size * case.scale / 100
@@ -157,11 +161,19 @@ Apply()
 buff.applications = 3
 h:Event("UNIT_AURA", "party1", { isFullUpdate = true })
 h:RunTimers()
-local icon
-for _, button in ipairs(h.widgets.frames) do
-    local cfg = button._msufA3LayoutConfig or button._msufA3SpellIndicatorSlot
-    if cfg and cfg.visual == "icon" and cfg.unit == "party1" and cfg.size == 30 then icon = button.Count end
+local function IconSlot()
+    local icon, config
+    for _, button in ipairs(h.widgets.frames) do
+        local cfg = button._msufA3LayoutConfig or button._msufA3SpellIndicatorSlot
+        if cfg and cfg.visual == "icon" and cfg.unit == "party1" and cfg.size == 30 then icon, config = button.Count, cfg end
+    end
+    return icon, config
 end
+local icon = IconSlot()
 assert(icon and Look(icon):find("^14.00 px 1.0/1.0/1.0 TOPRIGHT 2 3$"), "the icon's stack count lost the Spell Icon Style: "
     .. (icon and Look(icon) or "no icon"))
+conf.spellIndicators.style.showStacks = false
+Apply()
+local _, bare = IconSlot()
+assert(bare.showStacks == false, "Show Stack Count off leaves the count on an icon")
 print("group_spell_number_indicator_smoke " .. flavor .. ": PASS")
