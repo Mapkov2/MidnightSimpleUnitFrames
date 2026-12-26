@@ -905,4 +905,63 @@ do
     setPurgePreview(false, "shared")
 end
 
+-- A hidden outline leaves the highlight on its minimum thickness; the shaped rings draw it like the square edges do.
+do
+    local bars, general, raid = db.bars, db.general, GF.GetConf("raid")
+    bars.barOutlineThickness, bars.barOutlineTexture = 0, nil
+    for _, conf in ipairs({ bars, general, db.target, raid }) do conf.highlightBorderThickness, conf.hlAggroSize = nil, nil end
+    db.target.barOutlineThickness, db.target.barOutlineTexture, db.target.barOutlineInside = nil, nil, nil
+    raid.barOutlineThickness, raid.barOutlineTexture, raid.aggroOutlineMode, raid.hlOverride = nil, nil, 1, true
+    h:SetRaid(2)
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunTimers()
+    local member = assert(GF.FrameForUnit("raid1"), "missing raid frame")
+    local function Ring(frame) return frame._msufRoundedBorderEdge and frame._msufRoundedBorderEdge:IsShown() == true end
+    local function Square(frame) return frame.MSUFBorderEdges.top:IsShown() == true end
+    for shape, switch in pairs({ ROUNDED = "roundedFramesEnabled", SLANTED = "slantedBarsEnabled" }) do
+        bars[switch], db.target.frameBarShape, raid.frameBarShape, threat = true, shape, shape, 0
+        applyShapes()
+        UF.RefreshBorders("target")
+        GF.InvalidateCompiledSpecs("raid")
+        GF.RefreshVisuals("raid", GF.DIRTY_ALL)
+        h:RunTimers()
+        for _, frame in ipairs({ target, member }) do
+            local name = shape .. " " .. frame.MSUFUnitKey
+            assert(frame.MSUFSpec.border.thickness == 0 and not Ring(frame) and not Square(frame), name .. " drew a hidden outline")
+            for _, fight in ipairs({ false, true }) do
+                if fight then h:EnterCombat() end
+                threat = 3
+                UF.elements.Borders.SelectEventUpdate(frame, frame.MSUFSpec, "UNIT_THREAT_SITUATION_UPDATE", UF.elements.Borders.Update)(
+                    frame, "UNIT_THREAT_SITUATION_UPDATE", frame.MSUFUnitKey, true)
+                assert(frame._msufBorderVisualSource == "aggro" and Ring(frame) and not Square(frame),
+                    name .. " lost the aggro highlight" .. (fight and " in combat" or ""))
+                threat = 0
+                UF.elements.Borders.Update(frame, "UNIT_THREAT_SITUATION_UPDATE", frame.MSUFUnitKey)
+                assert(not Ring(frame) and not Square(frame), name .. " kept the aggro highlight")
+                if frame.MSUFSpec.border.dispel == true then
+                    frame._msufA3DispelActive = true
+                    frame._msufA3DispelR, frame._msufA3DispelG, frame._msufA3DispelB =
+                        Secrets.New("number"), Secrets.New("number"), Secrets.New("number")
+                    UF.elements.Borders.Update(frame, "MSUF_A3_DISPEL_SENSOR", frame.MSUFUnitKey)
+                    assert(Ring(frame), name .. " lost the dispel highlight with a restricted color")
+                    frame._msufA3DispelActive = nil
+                    frame._msufA3DispelR, frame._msufA3DispelG, frame._msufA3DispelB = nil, nil, nil
+                    UF.elements.Borders.Update(frame, "MSUF_A3_DISPEL_SENSOR", frame.MSUFUnitKey)
+                end
+                if fight then h:LeaveCombat() end
+            end
+        end
+        -- A frame first built in combat has no prepared ring: its square edges carry the highlight until combat ends.
+        h:EnterCombat()
+        threat = 3
+        local late = h.env.CreateFrame("Button", nil, h.env.UIParent)
+        late.MSUFUnitKey = "target"
+        assert(UF.ApplySpec(late, target.MSUFSpec, nil, { Borders = true }))
+        assert(Ring(late) or Square(late), shape .. " frame built in combat shows no highlight")
+        h:LeaveCombat()
+        threat = 0
+        bars[switch], db.target.frameBarShape, raid.frameBarShape = nil, nil, nil
+    end
+end
+
 print("frame_outline_class_color_smoke: ok " .. flavor)

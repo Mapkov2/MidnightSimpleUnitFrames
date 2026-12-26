@@ -1298,7 +1298,7 @@ function Borders.Apply(frame, spec)
     frame._msufBorderRuntimeGroup = group or nil
     frame._msufBorderRuntimeBossUnit = not group and IsBossUnit(frame.MSUFUnitKey) == true
     frame._msufBorderRuntimeAggroMode = cfg and NormalizeAggroMode(cfg.aggroMode) or nil
-    frame._msufBorderRuntimeHighlightThickness = tonumber(cfg and cfg.highlightThickness) or 3
+    frame._msufBorderRuntimeHighlightThickness = BorderHighlightThickness(cfg)
     frame._msufBorderRuntimeNormalThickness = BorderNormalThickness(cfg)
     frame._msufBorderRuntimeTextureKey = cfg and cfg.textureKey or nil
     frame._msufBorderRuntimeTexture = cfg and cfg.texture or nil
