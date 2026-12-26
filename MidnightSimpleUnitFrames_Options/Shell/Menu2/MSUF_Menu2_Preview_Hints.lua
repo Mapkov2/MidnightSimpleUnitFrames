@@ -167,12 +167,11 @@ function H.ShowPreviewControlsHelp(anchor, opts)
         popup._lines = {}
         for i = 1, 6 do
             local fs = ThemedFont(popup, T, "GameFontDisableSmall", "muted", { 0.72, 0.78, 0.90, 1 })
-            fs:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -32 - ((i - 1) * 20))
-            fs:SetPoint("RIGHT", popup, "RIGHT", -12, 0)
+            if i == 1 then fs:SetPoint("TOPLEFT", popup, "TOPLEFT", 16, -32)
+            else fs:SetPoint("TOPLEFT", popup._lines[i - 1], "BOTTOMLEFT", 0, -7) end
+            fs:SetWidth(352)
             fs:SetJustifyH("LEFT")
-            if fs.SetWordWrap then fs:SetWordWrap(false) end
-            if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end
-            if fs.SetMaxLines then fs:SetMaxLines(1) end
+            fs:SetWordWrap(true)
             popup._lines[i] = fs
         end
         local close = PopupButton(W, T, popup, tr, "Got it", 84)
@@ -186,14 +185,6 @@ function H.ShowPreviewControlsHelp(anchor, opts)
         popup._close = close
         H._previewControlsHelpPopup = popup
     end
-    SetShownText(popup._title, tr(opts.title or "Preview Controls"))
-    -- Callers with a reduced interaction model (e.g. the color-only preview)
-    -- can supply their own lines instead of the full editing help.
-    local lines = opts.lines or PreviewControlsLines(tr)
-    for i = 1, #(popup._lines or {}) do
-        local fs = popup._lines[i]
-        if fs then SetShownText(fs, lines[i] and ("- " .. lines[i]) or "") end
-    end
     M2.ApplyPopupFramePriority(popup)
     popup:ClearAllPoints()
     if anchor and anchor.GetLeft then
@@ -202,6 +193,18 @@ function H.ShowPreviewControlsHelp(anchor, opts)
         popup:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
     popup:Show()
+    SetShownText(popup._title, tr(opts.title or "Preview Controls"))
+    -- Callers with a reduced interaction model (e.g. the color-only preview)
+    -- can supply their own lines instead of the full editing help.
+    local lines = opts.lines or PreviewControlsLines(tr)
+    -- Long translations wrap: the popup grows until the last line clears the button. Measured shown: showing applies a changed font.
+    local height = 32 + 12 + 24 + 12
+    for i, fs in ipairs(popup._lines) do
+        SetShownText(fs, lines[i] and ("- " .. lines[i]) or "")
+        fs:SetShown(lines[i] ~= nil)
+        if lines[i] then height = height + math.ceil(fs:GetStringHeight()) + (i > 1 and 7 or 0) end
+    end
+    popup:SetHeight(math.max(188, height))
     return popup
 end
 function H.HideTransientPopups()

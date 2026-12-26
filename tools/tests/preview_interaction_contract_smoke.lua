@@ -684,6 +684,35 @@ do
     assert(keyboard == false and propagate == nil, "preview popup changed key propagation in combat")
     combatLocked = false
     popup:Hide()
+
+    -- A long line wraps inside the popup, pushes the next one down and never runs under the button.
+    local function Wrapped(self)
+        assert(self:GetWidth() == 352, "a help line has no fixed text width")
+        return 13 * math.max(1, math.ceil(#self:GetText() * 6 / self:GetWidth()))
+    end
+    for _, fs in ipairs(popup._lines) do
+        assert(fs.wordWrap ~= false and (fs.maxLines or 0) ~= 1, "a help line cannot wrap")
+        fs.GetStringHeight = Wrapped
+    end
+    for _, case in ipairs({ { 5, 180 }, { 6, 60 }, { 2, 60 }, { 5, 20 } }) do
+        local lines = {}
+        for i = 1, case[1] do lines[i] = ("ж"):rep(case[2] / 2) end
+        helpers.ShowPreviewControlsHelp(group, { lines = lines })
+        local bottom = 0
+        for i, fs in ipairs(popup._lines) do
+            assert(fs:IsShown() == (i <= #lines), "help line " .. i .. " has the wrong visibility")
+            local point, relative, relativePoint, _, y = fs:GetPoint(1)
+            assert(point == "TOPLEFT" and relative == (i == 1 and popup or popup._lines[i - 1])
+                and relativePoint == (i == 1 and "TOPLEFT" or "BOTTOMLEFT"), "help line " .. i .. " does not follow the line above")
+            if fs:IsShown() then bottom = bottom - y + fs:GetStringHeight() end
+        end
+        local _, _, _, _, up = popup._close:GetPoint(1)
+        assert(bottom <= popup:GetHeight() - up - popup._close:GetHeight() - 8,
+            ("%d help lines end at %.0f in a popup of %.0f"):format(#lines, bottom, popup:GetHeight()))
+        assert(popup:GetHeight() >= 188, "the help popup shrank below its size")
+    end
+    assert(popup:GetHeight() == 188, "a short help text left the popup tall")
+    popup:Hide()
 end
 
 -- What is typed into a row and not confirmed belongs to the profile it was typed for: after a switch the box drops it and
