@@ -116,6 +116,8 @@ local function UpdateHiddenPower(entry, event, token)
     if not (spec and spec.enabled ~= false and spec.power and spec.power.enabled and spec.power.detached) then return end
     local elements = MSUF.UF and MSUF.UF.elements
     if not (elements and elements.Power) then return end
+    -- Power.Update compares the hint. A restricted token means an unfiltered update.
+    if not NotSecret(token) then token = nil end
     local value, maximum, power, powerToken, changed, rejected = elements.Power.Update(frame, event, "player", token)
     if rejected or frame._msufPowerEbonMight == true then return end
     if elements.PowerText then
@@ -138,7 +140,13 @@ local function OnEvent(_, event, unit, token)
         or event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
         for _, entry in pairs(entries) do
             if entry.frame and not entry.released then UpdateHiddenPower(entry, event, token) end
-            if entry.kind == "power" or entry.kind == "mana" then Paint(entry, event) end
+            if entry.kind == "power" then
+                Paint(entry, event)
+            elseif entry.kind == "mana" then
+                local skipMana = event == "UNIT_POWER_UPDATE" and unit == "player" and NotSecret(token)
+                    and (token == "ENERGY" or token == "COMBO_POINTS" or token == "RAGE")
+                if not skipMana then Paint(entry, event) end
+            end
         end
         return
     end
