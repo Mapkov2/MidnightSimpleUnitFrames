@@ -1343,7 +1343,7 @@ local function AbsorbColorDots(ui, home, dots, byId)
                     for field, value in pairs(target) do
                         dest[field] = type(value) == "function" and function(...) return invoke(value, ...) end or value
                     end
-                    dest.label = target.label .. " (all frames)"
+                    dest.label, dest.sharedColor = target.label .. " (all frames)", nil
                     targets[i] = dest
                 end
                 return targets

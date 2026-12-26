@@ -1,0 +1,93 @@
+-- menu_locale_labels_smoke.lua <root> <client>
+-- German menu: labels and slider values that the menu puts together itself are translated, not only plain texts.
+local root, client = assert(arg[1]), assert(arg[2], "usage: <root> <client>")
+local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local mw = World.Open(root, client, {
+    locale = "deDE", page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        local env = world.env
+        env.GetCurrentKeyBoardFocus = function() return nil end
+        env.IsControlKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return false end
+        env.GetCursorPosition = function() return 360, 240 end
+        local create = env.CreateFrame
+        env.CreateFrame = function(kind, ...)
+            local frame = create(kind, ...)
+            if kind == "ColorSelect" then
+                local function Thumb(self) return self:CreateTexture(nil, "OVERLAY") end
+                function frame:SetColorWheelTexture() end
+                function frame:SetColorValueTexture() end
+                function frame:SetColorWheelThumbTexture() self.wheelThumb = Thumb(self) end
+                function frame:SetColorValueThumbTexture() self.valueThumb = Thumb(self) end
+                function frame:GetColorWheelThumbTexture() return self.wheelThumb end
+                function frame:GetColorValueThumbTexture() return self.valueThumb end
+                function frame:SetColorRGB(r, g, b) self.r, self.g, self.b = r, g, b end
+                function frame:GetColorRGB() return self.r or 1, self.g or 1, self.b or 1 end
+            end
+            return frame
+        end
+    end,
+})
+assert(mw.core.FinalizeLocale() == "deDE", "menu language did not load")
+local M = mw.M
+local W = M.Widgets
+M.Theme.ReducedMotionEnabled = function() return true end
+
+-- 1. The color picker names a color shared by all frames in the menu language, once, in its title and in its list.
+local panel, items
+local openPicker, openDropdown = W.OpenColorContextPicker, W.OpenDropdown
+W.OpenColorContextPicker = function(...) panel = openPicker(...) return panel end
+local SUFFIX = " (all frames)"
+local checked, prediction = 0, false
+local function CheckPicker(where)
+    if not (panel and panel:IsShown()) then return end
+    W.OpenDropdown = function(_, values) items = values return true end
+    panel:SetContextListShown(true)
+    W.OpenDropdown = openDropdown
+    for i, owner in ipairs(panel.owners) do
+        local label = owner._msuf2ColorLabel
+        if type(label) == "string" and label:sub(-#SUFFIX) == SUFFIX then
+            local base = label:sub(1, -#SUFFIX - 1)
+            assert(not base:find(SUFFIX, 1, true), where .. ": the suffix is there twice: " .. label)
+            local want = M.Tr(base) .. " (alle Frames)"
+            panel:SetOwner(owner)
+            assert(panel.selector.label:GetText() == want, where .. ": the title shows " .. tostring(panel.selector.label:GetText()))
+            local item = items[i]
+            assert((item.translate == false and item.text or M.Tr(item.text)) == want, where .. ": the list shows " .. tostring(item.text))
+            checked, prediction = checked + 1, prediction or base == "Heal prediction"
+        end
+    end
+    panel:Finish(true)
+    panel = nil
+end
+local ui = Rows.Open(mw, "player")
+for _, home in ipairs(ui.homes) do
+    M.UnitEditorHomes.Open(ui, home.key)
+    mw:RunTimers()
+    local buttons = {}
+    for _, button in ipairs(ui.homeDotButtons or {}) do buttons[#buttons + 1] = button end
+    for _, button in pairs(ui.headingActions or {}) do buttons[#buttons + 1] = button end
+    for _, button in ipairs(buttons) do
+        if button:IsVisible() and button:IsEnabled() then
+            World.FireScript(button, "OnClick", "LeftButton")
+            CheckPicker(home.key)
+        end
+    end
+end
+for _, part in ipairs(ui.parts) do
+    for _, setting in ipairs(part.settings or {}) do
+        local section = not prediction and ui.mod.adapter.IsAvailable(setting, "player")
+            and M.UnitEditorHomes.SectionOf(ui.homes, part, setting)
+        if section and section.name == "Heal prediction" and section.home.key == "Health bar"
+            and ui:Reveal("player", part.key, setting) then
+            mw:RunTimers()
+            World.FireScript(ui.headingActions["Health bar//Heal prediction"], "OnClick", "LeftButton")
+            CheckPicker("Heal prediction")
+        end
+    end
+end
+assert(checked > 5 and prediction, "too few shared colors were opened: " .. checked)
+
+print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

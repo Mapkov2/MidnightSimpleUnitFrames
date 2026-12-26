@@ -8,6 +8,12 @@ local W = M.Widgets or {}
 local T = M.Theme
 local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 local Tr = M.TranslateText or M.Tr
+-- A color shared by all frames carries that as a suffix of its English name; the name has the translation, not the whole.
+local function OwnerLabel(owner)
+    local label = owner._msuf2ColorLabel or owner._msuf2SearchText or "Color"
+    local name = label:match("^(.+) %(all frames%)$")
+    return name and M.Format("%s (all frames)", Tr(name)) or Tr(label)
+end
 
 -- Menu-only, progressive color editor. The compact view exposes the common
 -- path; contextual targets and the large palettes stay one deliberate click
@@ -941,7 +947,7 @@ function Picker.DefineContextList(panel)
             local r, g, b = owner:GetRGB()
             color[1], color[2], color[3], color[4] = r, g, b, 1
             item.value = owner
-            item.text = owner._msuf2ColorLabel or owner._msuf2SearchText or "Color"
+            item.text, item.translate = OwnerLabel(owner), false
             item.color = color
             values[i] = item
         end
@@ -1190,7 +1196,7 @@ function Picker.DefineReadout(panel)
         local originalValue = self.originals and self.originals[self.owner]
         self.original:SetColorTexture(originalValue and originalValue[1] or r, originalValue and originalValue[2] or g, originalValue
             and originalValue[3] or b, 1)
-        T.SetTranslatedText(self.selector.label, Tr(self.owner._msuf2ColorLabel or self.owner._msuf2SearchText or "Color"))
+        T.SetTranslatedText(self.selector.label, OwnerLabel(self.owner))
         self._readoutHex, self._readoutR, self._readoutG, self._readoutB = nil, nil, nil, nil
         self:RefreshColorReadout(true)
         T.SetTranslatedText(self.opacityLabel, self.owner._msuf2ColorOpacityLabel or Tr("Opacity"))

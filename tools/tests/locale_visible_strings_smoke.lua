@@ -28,6 +28,13 @@ local MENU = {
     "Choose a solid color. Changes are shown live in every preview.", "Drag to move", "Collapse", "Grid and snap", "Keep selected",
     "Sample icon", "Sample: %s", "Steps the preview through this icon's variants. Only the preview changes; no setting is saved.",
     "X/Y: Move & resize (top right)", "Shift-click to select multiple elements, then drag them together.",
+    -- Color picker and text colors
+    "%s (all frames)", "Default font color", "Cast text", "Bar outline", "Unified health bar", "Interrupt unavailable", "Player cast override",
+    "Last channel tick", "Cast spell text", "Cast time text", "Cooldown warning", "Cooldown urgent", "Group health bar",
+    "Dead / offline background", "Combat timer", "Combat enter", "Combat leave", "Health gradient - low", "Health gradient - middle",
+    "Health gradient - high", "Friendly NPC", "Neutral NPC", "Enemy NPC", "Dead NPC", "Boss NPC", "Caster NPC", "Melee NPC", "Regular NPC",
+    "Group font color", "Custom group name", "Choose a color relevant to this text.", "Edit the color used by this text.", "Health text colors",
+    "Power text colors", "The same colors as the text settings named in the title.", "Text color mode",
 }
 
 local function Formats(text)

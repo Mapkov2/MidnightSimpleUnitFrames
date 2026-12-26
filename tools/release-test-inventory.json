@@ -4563,6 +4563,18 @@
       ]
     },
     {
+      "test": "tools/tests/menu_locale_labels_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/search_locale_words_slot_smoke.lua",
       "phase": "menu",
       "clients": [
