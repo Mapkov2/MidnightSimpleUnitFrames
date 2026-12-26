@@ -155,7 +155,7 @@ local cooldownAnchorClientSupported = MSUF.Client.Family == "Mainline"
 --- addon and the engine namespace, so nothing is asked twice here.
 local cooldownAnchorSupported = MSUF.Client.HostsCooldownManager == true
 local InCombat
-local cooldownConsentPromptProviderId
+local cooldownConsentCheckedProviderId
 local cooldownConsentPromptAfterCombat = false
 local COOLDOWN_CONSENT_POPUP = "MSUF_COOLDOWN_ANCHOR_CONSENT"
 local COOLDOWN_MISSING_ANCHOR_POPUP = "MSUF_COOLDOWN_ANCHOR_MISSING"
@@ -226,7 +226,7 @@ local function RefreshAutomaticCooldownAnchorConsumers(reanchor)
 end
 
 local function HideCooldownConsentPrompts()
-    cooldownConsentPromptProviderId = nil
+    cooldownConsentCheckedProviderId = nil
     UI.HidePrompt(COOLDOWN_CONSENT_POPUP)
 end
 
@@ -432,7 +432,7 @@ local function MaybeShowCooldownConsent()
     -- the anchor has nothing to ask about.
     if not cooldownAnchorSupported then return false end
     if SetupBusy() then return false end
-    if not providerId or cooldownConsentPromptProviderId == providerId then return false end
+    if not providerId or cooldownConsentCheckedProviderId == providerId then return false end
     local general = GeneralDB()
     if type(general) ~= "table" then return false end
 
@@ -446,10 +446,17 @@ local function MaybeShowCooldownConsent()
         watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
         return false
     end
+    -- Forever's migration bridge owns no layout. Only its TOC rules out
+    -- this offer: a real Arc UI may publish its API and frame later.
+    if IS_FOREVER and providerId == "ArcUI" and C_AddOns and C_AddOns.GetAddOnMetadata
+        and C_AddOns.GetAddOnMetadata(providerId, "X-Bridge") == "1" then
+        cooldownConsentCheckedProviderId = providerId
+        return false
+    end
     local position = general.cooldownAnchorPosition
     if position ~= "TOP" and position ~= "BOTTOM" then position = "CENTER" end
     ShowCooldownConsent({ providerId = providerId, providerLabel = providerLabel, position = position })
-    cooldownConsentPromptProviderId = providerId
+    cooldownConsentCheckedProviderId = providerId
     return true
 end
 
