@@ -55,7 +55,13 @@ local function AddCustomBuff(refreshPage, kind, specKey, rawValue)
     if not spellIDs then return AddCustomBuffResolved(refreshPage, kind, specKey) end
     RequestCustomBuffSpellData(spellIDs)
     local suggestedID, spellName = SuggestedActivePlayerAuraID(spellIDs)
-    if suggestedID and ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellIDs, suggestedID, spellName) then return true end
+    if suggestedID and specKey then
+        -- Only offer a pair that can be added. Prefer the entered ID if both already have icons.
+        local specCfg = SpellIndicators(kind).specs[specKey]
+        if Parts.SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg)
+            or Parts.SelectExistingBuff(refreshPage, kind, specKey, { suggestedID }, specCfg) then return true end
+        return ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellIDs, suggestedID, spellName)
+    end
     return AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)
 end
 -- Blizzard's generic text-input dialog (M.ShowPrompt): it opens empty with

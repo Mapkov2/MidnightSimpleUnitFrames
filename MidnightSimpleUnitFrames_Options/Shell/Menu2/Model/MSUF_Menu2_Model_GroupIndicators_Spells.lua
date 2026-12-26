@@ -70,15 +70,6 @@ local function TrackableSpellID(runtime, specKey, info)
         id = registry and registry[specKey] and CustomBuffSpellID(registry[specKey][auraName])
         if id then return id end
     end
-    local altIDs = runtime and runtime.AltSpellIDs and runtime.AltSpellIDs[specKey]
-    for altID, mappedAura in pairs(type(altIDs) == "table" and altIDs or {}) do
-        if mappedAura == auraName then
-            id = CustomBuffSpellID(altID)
-            if id then
-                return id
-            end
-        end
-    end
     return CustomBuffSpellID(auraName)
 end
 local function CustomEntryContainsSpellID(auraName, entry, spellID)
@@ -99,10 +90,16 @@ local function ExistingAuraForSpellIDs(runtime, specKey, spellIDs, specCfg)
         end
     end
     local trackable = specKey and runtime and runtime.TrackableAuras and runtime.TrackableAuras[specKey]
+    local altIDs = runtime and runtime.AltSpellIDs and runtime.AltSpellIDs[specKey]
     for i = 1, type(trackable) == "table" and #trackable or 0 do
-        local info, id = trackable[i], TrackableSpellID(runtime, specKey, trackable[i])
-        for j = 1, #spellIDs do
-            if id == spellIDs[j] and (info.custom ~= true or (type(specCfg) == "table" and specCfg[info.name] ~= nil)) then return info.name end
+        local info = trackable[i]
+        local name = info and info.name
+        if name and name ~= "" and (info.custom ~= true or (type(specCfg) == "table" and specCfg[name] ~= nil)) then
+            local id = TrackableSpellID(runtime, specKey, info)
+            for j = 1, #spellIDs do
+                local entered = spellIDs[j]
+                if id == entered or (altIDs and altIDs[entered] == name) then return name end
+            end
         end
     end
 end
@@ -120,6 +117,14 @@ local function RefreshSpellPage(refreshPage)
     RefreshGFPreview()
     if refreshPage then refreshPage() end
 end
+local function SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg)
+    local existingAura = ExistingAuraForSpellIDs(SpellIndicatorRuntime(), specKey, spellIDs, specCfg)
+    if not existingAura then return false end
+    SetCurrentSpellAura(kind, existingAura, specKey)
+    SpellFeedback("Buff already exists; selected existing icon.", "info")
+    RefreshSpellPage(refreshPage)
+    return true
+end
 local function AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)
     local spellID = spellIDs and spellIDs[1]
     if not spellID then
@@ -130,34 +135,22 @@ local function AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)
         SpellFeedback("No spell-indicator spec selected.", "error")
         return false
     end
-    local runtime, key, cfg = SpellIndicatorRuntime(), tostring(spellID), SpellIndicators(kind)
-    cfg.specs = cfg.specs or {}
-    cfg.specs[specKey] = cfg.specs[specKey] or {}
+    local key, cfg = tostring(spellID), SpellIndicators(kind)
     local specCfg = cfg.specs[specKey]
-    local existingAura = ExistingAuraForSpellIDs(runtime, specKey, spellIDs, specCfg)
-    if existingAura and existingAura ~= key then
-        SetCurrentSpellAura(kind, existingAura)
-        SpellFeedback("Buff already exists; selected existing icon.", "info")
-        RefreshSpellPage(refreshPage)
-        return true
-    end
-    local exists, customCount = type(specCfg[key]) == "table", CountCustomBuffs(specCfg)
-    if not exists and customCount >= CUSTOM_BUFF_LIMIT then
+    if SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg) then return true end
+    local customCount = CountCustomBuffs(specCfg)
+    if customCount >= CUSTOM_BUFF_LIMIT then
         SpellFeedback("Custom buff limit reached.", "error")
         return false
     end
     local display, icon = CustomBuffInfo(spellID)
     local spellIDListText = CustomBuffSpellIDListText(spellIDs)
     local function ApplyCustomBuff()
-        local entry = exists and specCfg[key] or {}
-        entry.enabled = true
-        if entry._msufCustomOnlyOwnExplicit ~= true then entry.onlyOwn = false end
-        entry.custom, entry.spellID, entry.spells = true, spellID, spellIDListText
-        -- Without spell data the runtime names the tile from the spell later
-        -- (SpellRegistry EnsureTrackable); a saved placeholder would win over it.
-        entry.display, entry.icon = display or entry.display, icon or entry.icon
-        if type(entry.placed) ~= "table" then entry.placed = DefaultCustomBuffPlaced(exists and max(1, customCount) or customCount + 1) end
-        specCfg[key] = entry
+        if not specCfg then specCfg = {} cfg.specs[specKey] = specCfg end
+        specCfg[key] = {
+            enabled = true, onlyOwn = false, custom = true, spellID = spellID, spells = spellIDListText,
+            display = display, icon = icon, placed = DefaultCustomBuffPlaced(customCount + 1),
+        }
         SetCurrentSpellAura(kind, key)
         QueueSpellIndicators(kind)
     end
@@ -267,5 +260,6 @@ Parts.ExternalAutoBlacklistActive = ExternalAutoBlacklistActive
 Parts.InsertSpellAt = InsertSpellAt
 Parts.OrderedTrackable = OrderedTrackable
 Parts.RemoveCustomBuff = RemoveCustomBuff
+Parts.SelectExistingBuff = SelectExistingBuff
 Parts.SpellConfigFor = M.GroupPage.SpellConfigFor
 Parts.SpellIndicatorRuntime = SpellIndicatorRuntime

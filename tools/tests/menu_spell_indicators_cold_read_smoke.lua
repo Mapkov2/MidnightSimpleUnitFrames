@@ -164,4 +164,55 @@ for _, case in ipairs({ { 54 }, { 68, width = 68 }, { 57, width = 68, barWidth =
     assert(drawn == case[1] and shown == drawn, ("Bar width shows %s while the frame draws %s"):format(tostring(shown), tostring(drawn)))
     assert(editable.barWidth == case.barWidth and editable.width == case.width, "reading the Bar width stored one")
 end
+do
+    local id = 9876543
+    assert(P.AddCustomBuffResolved(nil, "party", spec, { id, id + 1 }))
+    settle()
+    local item = P.CurrentSpellConfig("party", false)
+    item.enabled = false
+    local saved = snapshot()
+    assert(P.AddCustomBuffResolved(nil, "party", spec, { id }))
+    settle()
+    assert(saved == snapshot(), "adding the primary ID again changed the saved list or enabled the icon")
+    assert(P.AddCustomBuffResolved(nil, "party", spec, { id + 1 }))
+    assert(saved == snapshot(), "adding a secondary ID changed an existing icon")
+    -- Drive the + tile's input. A suggested pair must be addable before the menu offers it.
+    local show, spells, auras = M.ShowPrompt, env.C_Spell, env.C_UnitAuras
+    local prompt, active
+    M.ShowPrompt = function(key, options) prompt = { key = key, accept = options.onAccept } end
+    env.C_Spell = setmetatable({ GetSpellInfo = function() return { name = "Test buff", iconID = 123 } end }, { __index = spells })
+    env.C_UnitAuras = setmetatable({ GetAuraDataBySpellName = function() return { spellId = active } end }, { __index = auras })
+    local function Enter(entered, suggested)
+        active, prompt = suggested, nil
+        P.SetCurrentSpellAura("party", spell, spec)
+        P.SpellTileGrid.OnMouseUp({}, { _isAddTile = true, _specKey = spec }, "LeftButton")
+        assert(prompt and prompt.key == "MSUF2_GF_SPELL_CUSTOM_BUFF_ID")
+        local accept = prompt.accept
+        prompt = nil
+        accept(tostring(entered))
+        return prompt
+    end
+    assert(not Enter(id, id + 2), "offered both IDs despite an existing primary ID")
+    assert(P.CurrentSpellAura("party") == tostring(id) and saved == snapshot())
+    assert(not Enter(id + 2, id + 1), "offered both IDs despite an existing suggested ID")
+    assert(P.CurrentSpellAura("party") == tostring(id) and saved == snapshot())
+    local pair = assert(Enter(id + 2, id + 3), "two new IDs no longer offer a choice")
+    assert(pair.key == "MSUF2_GF_SPELL_CUSTOM_BUFF_AURA_ID")
+    pair.accept()
+    M.ShowPrompt, env.C_Spell, env.C_UnitAuras = show, spells, auras
+    settle()
+    assert(P.CurrentSpellConfig("party", false).spells == (id + 2) .. "," .. (id + 3), "confirmed pair lost a new ID")
+end
+if client == "Mainline" then
+    local shaman = "RestorationShaman"
+    M.EnsureDB().gf_party.spellIndicators.spec = shaman
+    P.SetCurrentSpellAura("party", "Riptide", shaman)
+    local before = snapshot()
+    for _, id in ipairs({ 974, 382021, 382022 }) do
+        local aura = assert(registry.AltSpellIDs[shaman][id])
+        assert(P.AddCustomBuffResolved(nil, "party", shaman, { id }))
+        assert(P.CurrentSpellAura("party") == aura and snapshot() == before,
+            "alternate ID " .. id .. " did not select the existing " .. aura .. " icon without writing")
+    end
+end
 print("menu_spell_indicators_cold_read_smoke " .. client .. ": pass")
