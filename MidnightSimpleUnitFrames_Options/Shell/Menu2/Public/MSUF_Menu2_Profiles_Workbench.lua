@@ -1,7 +1,7 @@
 local _, MSUF = ...
 local M = MSUF.MSUF2
 local W, AP, T = MSUF.ProfileWorkbench, M.AdvancedPage, M.Theme
-local state = { change = 1, point = 0, preset = "deuteranopia", variant = "" }
+local state = { point = 0, preset = "deuteranopia", variant = "" }
 local PAGE = "profiles"
 local importReviewShown = false
 local function Refresh()
@@ -147,13 +147,17 @@ end
 local function ReviewRows(ctx, section, width)
     local review = state.reviewPage == PAGE and state.review
     if not review then return end
-    local values = {}
+    -- Picker numbers belong to this drawing only. Keep the actual row across a reorder.
+    local values, visible, selected = {}, {}
     local normalize = M.Search.Text.FoldSearchCase
-    local query = normalize(state.changeQuery)
+    local filter = state.changeQuery
+    local query = normalize(filter)
     for i, change in ipairs(review.changes) do
         local label = Label(change)
         if query == "" or normalize(label):find(query, 1, true) then
             values[#values + 1] = { value = i, text = M.Format(change.selected and "Accept: %s" or "Keep: %s", label), translate = false }
+            visible[i] = change
+            if change == state.change then selected = i end
             if #values >= 100 then break end
         end
     end
@@ -163,14 +167,25 @@ local function ReviewRows(ctx, section, width)
             Refresh()
         end)
     Button(section, "Filter changes", "review.filter", 20, -201, Refresh)
-    Drop(ctx, section, "Changes to review", "review.change", values, function() return state.change end,
-        function(value) state.change = value Refresh() end, 20, -249, width - 40)
-    local change = review.changes[state.change]
+    local change = visible[selected]
+    state.change = change
+    local picker = Drop(ctx, section, "Changes to review", "review.change", values, function() return selected end,
+        function(value)
+            if state.review ~= review or state.changeQuery ~= filter or not visible[value] then return end
+            selected, state.change = value, visible[value]
+            Refresh()
+        end, 20, -249, width - 40)
+    if M.Widgets.IsDropdownOpen(picker) then M.Widgets.CloseDropdown() end
+    M.Widgets.SetControlEnabled(picker, #values > 0)
     if change then
         Text(section, M.Format("Before: %s", Value(change.before)), -309, width)
         Text(section, M.Format("After: %s", Value(change.value)), -339, width)
         Button(section, change.selected and "Keep current value" or "Accept this change", "review.toggle", 20, -379,
-            function() change.selected = not change.selected Refresh() end, 220)
+            function()
+                if state.review ~= review or state.changeQuery ~= filter or state.change ~= change then return end
+                change.selected = not change.selected
+                Refresh()
+            end, 220)
     end
     Button(section, "Keep positions", "review.positions", 20, -421,
         function() W.Preserve(review, "positions", true) Refresh() end)
@@ -187,7 +202,7 @@ local function ReviewRows(ctx, section, width)
     Button(section, "Apply selected changes", "review.apply", 20, -505, function()
         if state.review ~= review or (state.reviewPage == "profiles" and not ImportReviewValid()) then return end
         local ok, why = W.CommitReview(review)
-        if ok then state.review = nil end
+        if ok then state.review, state.change = nil, nil end
         Result(ok, why)
     end, 220)
     Text(section, M.Format("Changes available: %s", tostring(#review.changes)), -549, width)
@@ -241,7 +256,7 @@ local function Accessibility(ctx, builder, width)
         function(value) state.preset = value end, 20, -30, width - 40)
     Button(section, "Review accessibility changes", "accessibility.review", 20, -92, function()
         local review, why = W.Accessibility(state.preset)
-        state.review, state.change, state.reviewPage = review, 1, "opt_colors"
+        state.review, state.change, state.reviewPage = review, review and review.changes[1], "opt_colors"
         Result(review ~= nil, why)
     end, 250)
     Button(section, "Open live color preview", "accessibility.preview", 284, -92,
@@ -327,7 +342,7 @@ function UI.HasReview() return ImportReviewValid() end
 function UI.ImportChanged(text)
     if state.reviewPage ~= "profiles" or not state.review then return end
     if text == state.reviewSource and ImportReviewValid() then return end
-    state.review = nil
+    state.review, state.change = nil, nil
     if state.reviewSection then state.reviewSection:Hide() end
 end
 function UI.ReviewImport(text, legacyRetailSource)
@@ -336,7 +351,7 @@ function UI.ReviewImport(text, legacyRetailSource)
     local review, why = W.ReviewImport(text, legacyRetailSource, M.profileIncludeBindings ~= false)
     M.profileImportString = text
     state.reviewSource, state.reviewProfile = text, M.EnsureDB()
-    state.review, state.change, state.reviewPage = review, 1, "profiles"
+    state.review, state.change, state.reviewPage = review, review and review.changes[1], "profiles"
     return Result(review ~= nil, why)
 end
 function UI.Colors(ctx, builder)
