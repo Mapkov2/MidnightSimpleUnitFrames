@@ -76,9 +76,15 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
         if visibleSlotCount == nil then
             for i = count + 1, #slotControls do W.SetControlShown(slotControls[i], false) end
         elseif count < visibleSlotCount then
+            -- Losing a swatch is part of the selection change, not a later search visit.
+            local slot = M.pageHistoryAnchor and CP.NATIVE_CLASS_POWER_COLOR_STATES[M.pageHistoryAnchor]
+            if slot and slot > count then M.pageHistoryAnchor = nil end
             for i = count + 1, visibleSlotCount do W.SetControlShown(slotControls[i], false) end
         elseif count > visibleSlotCount then
             for i = visibleSlotCount + 1, count do W.SetControlShown(slotControls[i], true) end
+        end
+        if visibleSlotCount and count ~= visibleSlotCount and M.activeKey == "opt_colors" then
+            M.RefreshPageHistoryNav()
         end
         visibleSlotCount = count
     end

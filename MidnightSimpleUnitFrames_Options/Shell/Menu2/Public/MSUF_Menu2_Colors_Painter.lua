@@ -1432,6 +1432,7 @@ function PainterBuild.Category(state)
         key = NormalizeCategory(key, valid, state.categories[1].key)
         local category = valid[key]
         local boxes = BoxCount()
+        local changed = key ~= M.colorsPainterCategory
         if M.SetMenuStateValue then M.SetMenuStateValue("colorsPainterCategory", key) else M.colorsPainterCategory = key end
         local suiteColors = key == "suite"
         PainterBuild.SuitePreview(state, category)
@@ -1476,6 +1477,11 @@ function PainterBuild.Category(state)
         -- One taxonomy: the same tab drives which section category the page
         -- shows below the preview.
         if state.OnCategory then state.OnCategory(key) end
+        -- History actions refresh on completion. A manual tab change can expose or hide a visit on its own.
+        if changed and not M._msuf2Navigating and M.activeKey == "opt_colors"
+            and state.ctx.wrapper:IsVisible() and not M.IsConfigCombatLocked() then
+            M.RefreshPageHistoryNav()
+        end
     end
     state.ShowCategory = ShowCategory
     M.ColorsSetPainterCategory = ShowCategory

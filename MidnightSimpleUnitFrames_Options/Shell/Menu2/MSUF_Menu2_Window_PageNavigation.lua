@@ -195,6 +195,15 @@ local function Location()
     end
     return loc
 end
+-- A resource can change after capture. History restores the category, never the resource selector.
+local function AvailableAnchor(loc)
+    if loc.page == "opt_colors" and loc.anchor then
+        local colors = M.ColorsPage
+        local slot = colors.NATIVE_CLASS_POWER_COLOR_STATES[loc.anchor]
+        if slot and slot > colors.ClassPowerSlotCount(colors.ClassPowerToken()) then return nil end
+    end
+    return loc.anchor
+end
 local function SameLocation(a, b)
     return a and b and a.page == b.page and a.rail == b.rail and a.anchor == b.anchor and a.scope == b.scope and a.part == b.part
         and a.home == b.home and SameView(a.view, b.view)
@@ -227,6 +236,9 @@ local function FinishNavigation(from, ...)
     else
         local leftSearch = searchOrigin ~= nil
         searchOrigin = nil
+        if from and from.page == "opt_colors" and M.activeKey == from.page and from.anchor ~= M.pageHistoryAnchor then
+            from.anchor = AvailableAnchor(from)
+        end
         if from and M.activeKey and (from.page ~= M.activeKey or not SameLocation(from, Location())) then
             M.CancelEditorReset()
             Record(from)
@@ -246,6 +258,28 @@ local function SetOffset(scroll, value)
     if not (scroll and scroll.SetVerticalScroll) then return end
     if scroll._msuf2RefreshScrollBar then scroll:_msuf2RefreshScrollBar() end
     scroll:SetVerticalScroll(value)
+end
+-- Search can reject a hidden target after the route has already changed tabs.
+-- Give it the same origin that FinishNavigation will record, including direct results.
+function M.NavigateSearchResult(action, ...)
+    if M._msuf2Navigating then return action(searchOrigin, ...) end
+    local from = Location()
+    return FinishNavigation(from, Invoke(action, from, ...))
+end
+function M.RestoreColorSearchOrigin(from)
+    if not from or from.page ~= "opt_colors" then return end
+    if from.category ~= M.colorsPainterCategory then
+        -- A manual tab change can carry a numbered Resources ID into another tab.
+        -- Keep the actual tab change, without making that ID a second stop on the old tab.
+        local slot = from.anchor and M.ColorsPage.NATIVE_CLASS_POWER_COLOR_STATES[from.anchor]
+        if from.category ~= "resources" and slot and slot > 0 then
+            if M.pageHistoryAnchor == from.anchor then M.pageHistoryAnchor = nil end
+            from.anchor = nil
+        end
+    elseif searchOrigin then
+        M.pageHistoryAnchor = AvailableAnchor(from)
+        if from.scroll > 0 then SetOffset(M.scrollFrame, from.scroll) end
+    end
 end
 local function FindSetting(part, key)
     if not key then return end
@@ -293,7 +327,7 @@ local function RestoreLocation(loc)
     end
     local nav = M.cache[key] and M.cache[key].navigation
     if loc.view and nav and nav.Restore then nav:Restore(loc.view, loc.viewOffset) end
-    M.pageHistoryAnchor = loc.anchor
+    M.pageHistoryAnchor = AvailableAnchor(loc)
     pageScrollRestoreSerial = pageScrollRestoreSerial + 1
     SetOffset(M.scrollFrame, loc.scroll)
     M.RefreshPinnedPreviews(M.scrollFrame)
@@ -328,13 +362,18 @@ local function ReturnLabel(loc)
     local page = M.pages[loc.page]
     return caption or page and page.title and M.Tr(page.title)
 end
--- The visit a step opens, and its place in the stack. Passed over: the view on screen, and a visit that cannot open any
--- more because its page is gone, or its system is off and shows its All tab instead.
-local function NextVisit(stack)
+-- A step can discard obsolete visits, but a hidden swatch can become available again.
+-- Keep it until we actually reach a destination beyond it. Button and tooltip queries never prune.
+local function NextVisit(stack, prune)
     for i = #stack, 1, -1 do
         local loc = stack[i]
-        if M.pages[loc.page] and not M.LooksPage.OffPage(loc.page)
-            and (loc.page ~= M.activeKey or not SameLocation(loc, Location())) then return loc, i end
+        local lostSlot
+        if M.pages[loc.page] and not M.LooksPage.OffPage(loc.page) then
+            if loc.page ~= M.activeKey then return loc, i end
+            lostSlot = loc.page == "opt_colors" and loc.category == M.colorsPainterCategory and loc.anchor and not AvailableAnchor(loc)
+            if not lostSlot and not SameLocation(loc, Location()) then return loc, i end
+        end
+        if prune and not lostSlot then table.remove(stack, i) end
     end
 end
 function M.GetPageHistoryState()
@@ -358,8 +397,7 @@ local function StepPageHistory(source, other, blocked, missing, opened, failed)
     local cancelSearch = searchOrigin and source == "pageBackStack"
     local current, target, place = Location(), searchOrigin, nil
     if not cancelSearch then
-        target, place = NextVisit(stack)
-        for i = #stack, (place or 0) + 1, -1 do stack[i] = nil end
+        target, place = NextVisit(stack, true)
     end
     if not target then
         M.RefreshPageHistoryNav()
@@ -367,7 +405,7 @@ local function StepPageHistory(source, other, blocked, missing, opened, failed)
     end
     local ok = OpenHistoryPage(target, current)
     if ok and not cancelSearch then
-        stack[#stack] = nil
+        for i = #stack, place, -1 do stack[i] = nil end
         Push(M[other], current)
     end
     M.RefreshPageHistoryNav()
@@ -408,7 +446,7 @@ function M.GoForwardPage()
         "Opened next page.", "Dashboard forward navigation is not available right now.")
 end
 --- Chrome hook: keeps the status-strip Back/Forward buttons in sync with the
---- page history stacks. Cold path -- runs only on page navigation, when the
+--- page history stacks. Runs on navigation, color tab or slot changes, when the
 --- window shows and when a system was switched off, and stays a no-op until
 --- BuildWindowChrome has created the buttons.
 function M.RefreshPageHistoryNav()

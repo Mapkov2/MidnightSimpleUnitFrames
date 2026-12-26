@@ -60,6 +60,12 @@ local function StripFontEditorScopePrepare(pageKey, exactTarget)
     return copy
 end
 
+local function IsResourceColorSlot(pageKey, controlId)
+    local colors = pageKey == "opt_colors" and M.ColorsPage
+    local slots = colors and colors.NATIVE_CLASS_POWER_COLOR_STATES
+    return slots and (slots[controlId] or 0) > 0
+end
+
 local function ResolveExactSearchAnchor(pageKey, exactTarget)
     if type(exactTarget) ~= "table" then return nil, nil end
     local controlId = tostring(exactTarget.controlId or "")
@@ -128,6 +134,10 @@ local function FindCurrentSearchAnchor(pageKey, query, fallback, preferredAnchor
     local exactAnchor, exactMatched = ResolveExactSearchAnchor(pageKey, exactTarget)
     if exactMatched then
         local wrapper = M.cache and M.cache[pageKey] and M.cache[pageKey].wrapper
+        if pageKey == "opt_colors" and exactAnchor then
+            local record = exactAnchor._msuf2RuntimeControlRecord
+            if IsResourceColorSlot(pageKey, record and record.controlId) and not exactAnchor:IsVisible() then return nil, false, true end
+        end
         if SearchAnchorOwnership(wrapper, exactAnchor) then return exactAnchor, true end
         return nil, false
     end
@@ -580,6 +590,8 @@ local function SearchRouteGlobalPage(route, pageKey, normalized, query)
             SearchRouteSetGeneral(route, "_fontScopeKey", "shared")
         end
     elseif pageKey == "opt_colors" then
+        -- Keep a caller's explicit route separate from the palette's text inference.
+        route.inferredColors = true
         local powerToken = SearchPowerColorTokenForText(normalized)
         if powerToken then SearchRouteSetState(route, "colorsPowerToken", powerToken) end
         local classPowerToken = SearchClassPowerTokenForText(normalized)
@@ -590,6 +602,33 @@ local function SearchRouteGlobalPage(route, pageKey, normalized, query)
         if classPowerToken then SearchRouteOpenAccordion(route, pageKey, "colors_class_power") end
     end
 end
+-- Only whole names from the selectable resources or their existing aliases identify a swatch owner.
+local RESOURCE_TERMS = {}
+for _, spec in ipairs(CLASS_POWER_TERMS) do RESOURCE_TERMS[spec[1]] = spec[2] end
+
+local function NamesResource(words, item)
+    if words:find(" " .. NormalizeSearchText(M.Tr(item.text)) .. " ", 1, true) then return true end
+    for term in (RESOURCE_TERMS[item.value] or item.text):gmatch("[^|]+") do
+        if words:find(" " .. NormalizeSearchText(term) .. " ", 1, true) then return true end
+    end
+    return false
+end
+
+local function ResourceSlotRoute(query)
+    local route = {}
+    SearchRouteOpenAccordion(route, "opt_colors", "colors_class_power")
+    local words = " " .. NormalizeSearchText(query) .. " "
+    local colors, resource = M.ColorsPage
+    for _, item in ipairs(colors.COLOR_CP_TOKENS) do
+        if colors.ClassPowerSlotCount(item.value) > 0 and NamesResource(words, item) then
+            if resource then return route end
+            resource = item.value
+        end
+    end
+    if resource then SearchRouteSetState(route, "colorsCPToken", resource) end
+    return route
+end
+
 local function SearchRouteForTarget(pageKey, query, fallback)
     if M.editorSources[pageKey] then return end
     local normalized = NormalizeSearchText((query or "") .. " " .. (fallback or ""))
@@ -882,7 +921,7 @@ local function ResolveSearchTarget(pageKey, exactTarget, route)
     end
     return pageKey, exactTarget, route
 end
-local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route, exactTarget)
+local function OpenSearchTarget(from, pageKey, query, fallback, preferredAnchor, route, exactTarget)
     if SearchCombatLocked() or not (M.frame and M.frame:IsShown()) then return false, false, false end
     -- Exact preparation may add state or open another section. Leave the shared provider route untouched.
     if type(route) == "table" and route.providerSection then route = { accordion = { [route.providerSection] = true } } end
@@ -914,7 +953,10 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         if matched or reason == "layout" then return true, true, true end
     end
     local routingFallback = fallback
-    if type(exactTarget) == "table" and type(exactTarget.settingKey) == "string" then
+    -- Each numbered swatch has many setting keys. Its representative key is not a request to change resource.
+    if exactTarget and IsResourceColorSlot(pageKey, exactTarget.controlId) and (not route or route.inferredColors) then
+        route = ResourceSlotRoute(query)
+    elseif type(exactTarget) == "table" and type(exactTarget.settingKey) == "string" then
         routingFallback = tostring(fallback or "") .. " " .. exactTarget.settingKey
     end
     if type(exactTarget) == "table" and exactTarget.prepareKind == "profileEditor"
@@ -941,7 +983,9 @@ local function OpenSearchTarget(pageKey, query, fallback, preferredAnchor, route
         ApplyRouteSectionsInPlace(pageKey, route)
         local entry = M.cache and M.cache[pageKey]
         if entry and entry.wrapper then
-            region, exactMatched = FindCurrentSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget)
+            local hiddenSlot
+            region, exactMatched, hiddenSlot = FindCurrentSearchAnchor(pageKey, query, fallback, preferredAnchor, exactTarget)
+            if hiddenSlot then M.RestoreColorSearchOrigin(from) end
         end
     end
     if region and exactTarget then
@@ -956,7 +1000,7 @@ end
 
 Search._RoutingAPI = {
     -- A failed editor reveal can fall back to the Colors page in the same click.
-    OpenSearchTarget = function(...) return M.NavigateMenu(OpenSearchTarget, ...) end,
+    OpenSearchTarget = function(...) return M.NavigateSearchResult(OpenSearchTarget, ...) end,
     ScrollToSearchAnchor = ScrollToSearchAnchor,
     SearchRouteForTarget = SearchRouteForTarget,
     ApplySearchRoute = ApplySearchRoute,
