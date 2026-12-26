@@ -411,8 +411,8 @@ function MiscSection.MenuAccent(s)
     local function RefreshAccentSwatchEnabled()
         local mode = ReadAccentMode()
         if accentSwatch then W.SetControlEnabled(accentSwatch, mode == "custom") end
-        -- Tinting only means anything once an accent replaces midnight.
-        if accentTint then W.SetControlEnabled(accentTint, mode ~= "midnight") end
+        -- Tinting only means anything once an accent replaces midnight, on a material that has a hue.
+        if accentTint then W.SetControlEnabled(accentTint, mode ~= "midnight" and T.MenuMaterialTakesTint(M.GetGeneralDB())) end
     end
     BindMiscDropdown(menuBehavior, "Menu accent color",
         VT("midnight", hasAppearancePresets and "Preset accent (default)" or "Midnight (default)", "class", "Class color",
@@ -474,6 +474,9 @@ function MiscSection.MenuAccent(s)
         end
         if accentTint then
             W.SetControlDisabledReason(accentTint, function()
+                if not T.MenuMaterialTakesTint(M.GetGeneralDB()) then
+                    return M.Format("Needs %s: %s", M.Tr("Menu appearance preset"), M.Tr("Midnight Blue") .. " / " .. M.Tr("MSUF Forever"))
+                end
                 if ReadAccentMode() == "midnight" then return M.Tr("Select a non-Midnight Menu accent color to tint surfaces.") end
             end)
         end

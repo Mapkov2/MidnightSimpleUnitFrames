@@ -628,7 +628,12 @@ T.MENU_ACCENT_PRESETS = T.MENU_ACCENT_PRESETS or {
 --- Opt-in: rotate the structural surfaces onto the accent hue too, instead of
 --- letting the accent own only the interactive layer. Default off.
 function T.MenuAccentTintsSurfaces(g)
-    return type(g) == "table" and g.menuAccentTintSurfaces == true
+    return type(g) == "table" and g.menuAccentTintSurfaces == true and T.MenuMaterialTakesTint(g)
+end
+--- The gray surfaces of Modern MSUF Skin and Midnight Dark carry no hue the accent could rotate.
+function T.MenuMaterialTakesTint(g)
+    local material = T.GetMenuAppearancePreset and T.GetMenuAppearancePreset(g)
+    return material ~= "modernMSUF" and material ~= "midnightDark"
 end
 --- Stable identity of the accent a given general DB describes. Compared against
 --- `T._menuAccentApplied` to decide whether a change needs a reload prompt.

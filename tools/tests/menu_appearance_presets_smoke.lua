@@ -167,6 +167,25 @@ for _, material in ipairs({'classicGlass', 'modernMSUF', 'midnightBlue', 'midnig
         CheckSuite()
     end
 end
+-- The gray materials have no hue to rotate: the tint switch stays visible but greyed, keeps its value and asks for no reload.
+do
+    local tint = assert(bound['general.menuAccentTintSurfaces'], 'surface tint switch missing')
+    for material, takesTint in pairs({ modernMSUF = false, midnightDark = false, midnightBlue = true, classicGlass = true }) do
+        style.set(material)
+        assert(tint.widget:IsShown() and tint.widget._msuf2DesiredEnabled == false, material .. ': tint is on offer without an accent')
+        accent.set('ember')
+        local plain = theme.MenuAccentSignature(general)
+        general.menuAccentTintSurfaces = true
+        assert(tint.widget._msuf2DesiredEnabled == takesTint, material .. ': wrong state of the surface tint switch')
+        assert((theme.MenuAccentSignature(general) ~= plain) == takesTint, material .. ': wrong reload identity of the surface tint')
+        assert(general.menuAccentTintSurfaces == true, material .. ': the saved surface tint was lost')
+        local reason = tint.widget._msuf2DisabledReason
+        if type(reason) == 'function' then reason = reason(tint.widget) end
+        assert((reason == nil) == takesTint, material .. ': wrong reason ' .. tostring(reason))
+    end
+    style.set('midnightDark')
+    style.set('custom')
+end
 style.set('invalid')
 assert(style.get() == 'custom', 'invalid preset overwrote the selection')
 accent.set('jade')
