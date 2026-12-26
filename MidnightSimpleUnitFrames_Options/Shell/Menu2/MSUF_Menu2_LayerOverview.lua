@@ -1253,7 +1253,8 @@ local function AcquireVisualRow(popup, index)
             UpdateStepButtons(self._ownerRow)
         elseif text ~= current then
             Overview.SetLayerValue(data, text)
-            if RebuildPopupRows then RebuildPopupRows(popup, true) end
+            -- A click takes the focus before it reaches its button: no row may move from under it.
+            if RebuildPopupRows then RebuildPopupRows(popup, true, data.id, true) end
         end
     end)
     row._valueEdit = edit
@@ -1479,7 +1480,8 @@ local function RefreshSteppedRows(popup, byID, editedID)
     return true
 end
 
-RebuildPopupRows = function(popup, preserveScroll, editedID)
+-- keepRows: also a search hit whose new number no longer matches stays until the next rebuild.
+RebuildPopupRows = function(popup, preserveScroll, editedID, keepRows)
     local layers, _, byID = CollectRows()
     local context = CurrentLayerContext()
     local selected, notice = ResolveFocus(popup._focus, layers, context, byID)
@@ -1487,6 +1489,7 @@ RebuildPopupRows = function(popup, preserveScroll, editedID)
     local changed = (selected and selected.id) ~= (popup._selected and popup._selected.id)
     if changed then popup._depth = 1 end
     popup._selected, popup._context = selected, context
+    if keepRows and not changed and RefreshSteppedRows(popup, byID, editedID) then return end
     local query = M.Search.Text.FoldSearchCase(popup._search:GetText()):match("^%s*(.-)%s*$")
     local searching = query ~= ""
     popup._searching = searching

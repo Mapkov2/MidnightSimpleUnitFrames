@@ -289,6 +289,27 @@ do
     Click(third._plus)
     Check(neighbor.value == 9 and other.value == 7 and updates == 7 and third._data.id == neighbor.id,
         "moving across another rank changed the step target")
+    -- The client ends the edit on mouse down and clicks on mouse up: a typed number, then a step button.
+    local function TypeAndClick(target, text, button)
+        local field, id = target._valueEdit, target._data.id
+        field:GetScript("OnEditFocusGained")(field)
+        field:SetText(text)
+        field:GetScript("OnTextChanged")(field, true)
+        field:GetScript("OnEditFocusLost")(field)
+        Check(target._data.id == id and target:IsShown(), "the typed number moved another row under the mouse")
+        Click(button)
+    end
+    TypeAndClick(third, "1", third._plus)
+    Check(neighbor.value == 2 and other.value == 7 and third._data.id == neighbor.id, "a typed number and plus of its row")
+    TypeAndClick(third, "9", popup._rows[2]._minus)
+    Check(neighbor.value == 9 and other.value == 6 and current.value == 4, "a typed number and minus of the next row")
+    other.value = 7
+    popup._search:SetText("steps. 9")
+    popup._search:GetScript("OnTextChanged")(popup._search)
+    Check(Visible(popup) == neighbor.id, "numeric layer search")
+    TypeAndClick(row, "4", row._plus)
+    Check(neighbor.value == 5 and Visible(popup) == "", "a typed number that leaves the search")
+    neighbor.value = 9
     popup._search:SetText("steps.third 9")
     popup._search:GetScript("OnTextChanged")(popup._search)
     Check(Visible(popup) == neighbor.id, "numeric layer search")
