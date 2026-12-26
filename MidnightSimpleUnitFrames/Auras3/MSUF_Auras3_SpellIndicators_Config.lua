@@ -291,7 +291,7 @@ SlotLayoutSignature = function(slot)
         .. "\030" .. tostring(slot.durationBarReverseFill) .. "\030" .. tostring(slot.growth)
         .. "\030" .. tostring(slot.showStacks) .. "\030" .. tostring(slot.stackSize)
         .. "\030" .. tostring(slot.stackAnchor) .. "\030" .. tostring(slot.stackX) .. "\030" .. tostring(slot.stackY)
-        .. "\030" .. tostring(slot.showTooltip) .. "\030" .. tostring(color[1]) .. "\030" .. tostring(color[2])
+        .. "\030" .. (slot.auraTooltipAnchor or tostring(slot.showTooltip)) .. "\030" .. tostring(color[1]) .. "\030" .. tostring(color[2])
         .. "\030" .. tostring(color[3]) .. "\030" .. tostring(color[4]) .. "\030" .. tostring(slot.iconEffect)
         .. "\030" .. tostring(slot.iconStyle and slot.iconStyle.signature)
         .. "\030" .. tostring(frame and frame.type)
@@ -522,7 +522,7 @@ local function CompileSlot(unit, item, index, fallbackLayer, fallbackStrata, fal
         rows = 1,
     }
     FillSlotAppearance(slot, appearance, placed, visual, growth, showBarTimer)
-    return FinalizeSlot(slot)
+    return slot
 end
 
 function Runtime.CompileSlots(unit, spellIndicators, spellIconStyle, groupHelpfulExempt)
@@ -536,10 +536,18 @@ function Runtime.CompileSlots(unit, spellIndicators, spellIconStyle, groupHelpfu
         structuralParts[#structuralParts + 1] = slot._msufA3StructuralSignature
         layoutParts[#layoutParts + 1] = slot._msufA3LayoutSignature
     end
+    local tooltipAnchor
     for i = 1, #spellIndicators.items do
         local slot = CompileSlot(unit, spellIndicators.items[i], i,
             spellIndicators.layer, spellIndicators.strata, spellIndicators.iconZoom, spellIconStyle, groupHelpfulExempt)
-        if slot then AddSlot(slot) end
+        if slot then
+            -- Click targets own their tooltip. Enchant placeholders have no native AuraButton.
+            if slot.showTooltip and slot.visual == "icon" and not (slot.castSpellID or slot.castItem or slot.enchantSlot) then
+                tooltipAnchor = tooltipAnchor or A3.AuraTooltipAnchor()
+                slot.auraTooltipAnchor = tooltipAnchor
+            end
+            AddSlot(FinalizeSlot(slot))
+        end
     end
     if #slots == 0 then return nil end
     return {

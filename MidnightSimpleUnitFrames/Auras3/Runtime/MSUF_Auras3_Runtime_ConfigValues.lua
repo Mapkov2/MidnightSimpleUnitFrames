@@ -624,6 +624,10 @@ function A3.ShouldAnimateAuraIcons(override)
     return auras and auras.shared and auras.shared.animateNewIcons == true
 end
 
+function A3.AuraTooltipAnchor()
+    local general = MSUF_DB and MSUF_DB.general
+    return (general and general.unitTooltipAnchor == "CURSOR") and "ANCHOR_CURSOR" or "ANCHOR_BOTTOMRIGHT"
+end
 local function FinalizeLane(lane, appearanceKind, sharedSignatures)
     if lane then
         ConfigureCuratedBigDefensiveLane(lane)
@@ -633,9 +637,7 @@ local function FinalizeLane(lane, appearanceKind, sharedSignatures)
         -- (Always/OOC/Modifier/Never) owns unit/group-frame mouseover only;
         -- native AuraButtons reuse just the compatible cursor placement and
         -- the shared Blizzard/MSUF look applied by ApplyAuraTooltipStyle().
-        local general = MSUF_DB and MSUF_DB.general
-        lane.auraTooltipAnchor = (general and general.unitTooltipAnchor == "CURSOR")
-            and "ANCHOR_CURSOR" or "ANCHOR_BOTTOMRIGHT"
+        lane.auraTooltipAnchor = A3.AuraTooltipAnchor()
         lane.animateAppearance = A3.ShouldAnimateAuraIcons(lane.animateAppearanceOverride) and true or nil
         lane._msufA3TrackingSignature = LaneTrackingSignature(lane)
         lane._msufA3StructuralSignature, lane._msufA3LayoutSignature = LaneShapeSignatures(lane, sharedSignatures)
