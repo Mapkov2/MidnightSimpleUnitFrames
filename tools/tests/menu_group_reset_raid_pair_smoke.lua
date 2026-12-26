@@ -1,5 +1,6 @@
 -- "Reset this group" on Raid or Mythic Raid keeps their shared aura set whole: the partner row takes the reset style, filters
--- and blacklist (the menu reads both through gf_raid), keeps its own lane layout, and one undo restores both rows.
+-- and blacklist (the menu reads both through gf_raid), keeps its own lane layout, and one undo restores both rows. The
+-- shared Raid Manager choice survives the reset of one group.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MenuWorld.Open(root, flavor)
@@ -42,12 +43,12 @@ end
 -- The factory rows: another blacklist and lane layout than the seeded ones.
 core.MSUF_CreateFactoryDefaultProfile = function()
     local function Row(max)
-        return { auras = {
+        return { raidManagerMode = "AUTO", auras = {
             buff = { stackSize = 14, max = max, filterToken = "Player" },
             debuff = { stackSize = 14, max = max, filterToken = "Player", blacklist = { spells = { ["111"] = true } } },
         } }
     end
-    return { gf_raid = Row(7), gf_mythicraid = Row(8) }
+    return { gf_party = Row(6), gf_raid = Row(7), gf_mythicraid = Row(8) }
 end
 local accept
 M.ShowPrompt = function(_, opts) accept = opts.onAccept end
@@ -75,5 +76,14 @@ for _, scope in ipairs(offered.mythicraid and { "raid", "mythicraid" } or { "rai
     assert(Lane(partner, "debuff").max == (scope == "raid" and 5 or 3), flavor .. ": the reset moved the lane layout of " .. partner)
     assert(M.Undo(), flavor .. ": the reset has no undo step")
     assert(Stored("gf_raid") == "222" and Stored("gf_mythicraid") == "222", flavor .. ": undo did not restore both raid rows")
+end
+-- Blizzard Raid Manager is one choice kept in all three rows: the reset of one group leaves it alone.
+for _, scope in ipairs(offered.mythicraid and { "party", "raid", "mythicraid" } or { "party", "raid" }) do
+    M.GroupPage.SetRaidManagerMode("SHOW")
+    ResetGroup(scope)
+    for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
+        assert(db[key].raidManagerMode == "SHOW", flavor .. ": reset " .. scope .. " changed the Raid Manager of " .. key
+            .. " to " .. tostring(db[key].raidManagerMode))
+    end
 end
 print("menu_group_reset_raid_pair_smoke: PASS (" .. flavor .. ": reset Raid" .. (offered.mythicraid and ", reset Mythic Raid" or "") .. ", undo)")

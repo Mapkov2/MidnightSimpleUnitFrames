@@ -642,10 +642,13 @@ local function ResetSingleGroupScope(scope)
             local providers = M.GroupPage.FrameProviders()
             M.RunWithHistory(M.Format("Reset %s", M.Tr(label)), "group:reset-scope:" .. scope, function()
                 local src = defaults[key]
+                -- One choice shared by Party, Raid and Mythic Raid: only the reset of all groups takes it.
+                local raidManagerMode = type(db[key]) == "table" and db[key].raidManagerMode
                 db[key] = {}
                 if type(src) == "table" then
                     for k, v in pairs(src) do db[key][k] = M.DeepCopy(v) end
                 end
+                if raidManagerMode then db[key].raidManagerMode = raidManagerMode end
                 local gf = MSUF and MSUF.GF
                 if gf and gf.InvalidateConfCache then gf.InvalidateConfCache() end
                 -- Raid and Mythic Raid share one aura set: the partner takes the reset part and keeps its own layout.
