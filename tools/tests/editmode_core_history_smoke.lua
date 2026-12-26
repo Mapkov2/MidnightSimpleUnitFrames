@@ -437,6 +437,15 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
             em.Undo.DoUndo()
             Check(em.Undo.DoUndo() and Saved() == "500 300" and env.MSUF_DB.player.offsetX == oldX, name .. ": the older step touched the tooltip")
         end
+        for _, source in ipairs({ "MSUF", "GAME" }) do
+            Mode("MSUF", "FIXED", 500, 300)
+            handle:GetScript("OnMouseUp")(handle, "LeftButton")
+            local popup = Named("MSUF_TooltipMiniSettingsPopup")
+            Check(popup:IsShown(), "the sample's popup did not open")
+            Mode(source, "CURSOR", 500, 300)
+            Check(not sample:IsShown() and not handle:IsShown() and not popup:IsShown(), source .. ": a tooltip at the cursor offers a place to drag")
+            Check(Saved() == "500 300", source .. ": the cursor tooltip lost the saved place")
+        end
         Mode(provider, anchor)
         em.State.SetUnitKey("player")
     end

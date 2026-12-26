@@ -1169,21 +1169,32 @@ do
     end
     ExportPublic("MSUF_Tooltip_IsBlizzardControlled", MSUF_Tooltip_IsBlizzardControlled)
 
+    local function MSUF_Tooltip_HideEditPreview()
+        MSUF_Tooltip_HideMiniPopup()
+        if tooltipDragHandle then
+            tooltipDragHandle:Hide()
+        end
+        if tooltipSettingsHandle then
+            tooltipSettingsHandle:Hide()
+        end
+        tooltipEditPreviewActive = false
+        --- Hide the tooltip preview (but not if a real tooltip is being shown outside edit mode).
+        --- The preview uses placeholder text, so we can safely hide it.
+        if MSUF_PlayerInfoFrame then
+            MSUF_PlayerInfoFrame._msufEditPreviewActive = false
+            MSUF_PlayerInfoFrame:SetMovable(false)
+            MSUF_PlayerInfoFrame:Hide()
+        end
+    end
+
     local function MSUF_Tooltip_ShowEditPreview()
         local f = MSUF_GetPlayerInfoFrame()
         if not f then return end
 
-        if MSUF_Tooltip_IsBlizzardControlled() then
-            if tooltipDragHandle then
-                tooltipDragHandle:Hide()
-            end
-            if tooltipSettingsHandle then
-                tooltipSettingsHandle:Hide()
-            end
-            tooltipEditPreviewActive = false
-            f:SetMovable(false)
-            f._msufEditPreviewActive = false
-            f:Hide()
+        -- Only a fixed tooltip has a place to drag: the others follow the cursor or Blizzard's tooltip element.
+        local _, anchor = MSUF_NormalizeTooltipSettings(MSUF_GetTooltipGeneral())
+        if anchor ~= TOOLTIP_ANCHOR_FIXED then
+            MSUF_Tooltip_HideEditPreview()
             return
         end
 
@@ -1210,24 +1221,6 @@ do
         local dh = MSUF_Tooltip_EnsureDragHandle(f)
         dh:Show()
         tooltipEditPreviewActive = true
-    end
-
-    local function MSUF_Tooltip_HideEditPreview()
-        MSUF_Tooltip_HideMiniPopup()
-        if tooltipDragHandle then
-            tooltipDragHandle:Hide()
-        end
-        if tooltipSettingsHandle then
-            tooltipSettingsHandle:Hide()
-        end
-        tooltipEditPreviewActive = false
-        --- Hide the tooltip preview (but not if a real tooltip is being shown outside edit mode).
-        --- The preview uses placeholder text, so we can safely hide it.
-        if MSUF_PlayerInfoFrame then
-            MSUF_PlayerInfoFrame._msufEditPreviewActive = false
-            MSUF_PlayerInfoFrame:SetMovable(false)
-            MSUF_PlayerInfoFrame:Hide()
-        end
     end
 
     --- Expose for CloseAllPositionPopups and external callers
