@@ -480,6 +480,32 @@ buffs.lines[1].act:Click("LeftButton")
 mw:RunTimers()
 _, buffs = card("target", "Buffs")
 assert(#buffs.lines == 0 and not buffs.says(hint), "the hint outlived the next write")
+do
+    local entry = open("target", "Buffs")
+    local box = control(entry, ".lane.buff.blacklist.manual-input")
+    local add = control(entry, ".lane.buff.blacklist.add-manual")
+    box:SetText("no such spell")
+    add:Click("LeftButton")
+    mw:RunTimers()
+    assert(box:GetText() == "no such spell", "unit blacklist cleared a rejected name")
+    Model.FindLiveBlacklistAura = function() return { status = "mismatch", suggestID = 99, suggestName = "Other" } end
+    box:SetText("21562")
+    add:Click("LeftButton")
+    mw:RunTimers()
+    Model.FindLiveBlacklistAura = found
+    assert(box:GetText() == "" and M.auraBlacklistVerify.suggestID == 99)
+    box:SetText("21562")
+    Model.FindLiveBlacklistAura = function() return { status = "active", name = "Current" } end
+    add:Click("LeftButton")
+    mw:RunTimers()
+    Model.FindLiveBlacklistAura = found
+    assert(box:GetText() == "21562", "duplicate add consumed the typed ID")
+    assert(M.auraBlacklistVerify and M.auraBlacklistVerify.status == "active" and not M.auraBlacklistVerify.suggestID,
+        "a repeated ID still offers a replacement from an older scan")
+    control(entry, ".lane.buff.blacklist.entry.21562.remove"):Click("LeftButton")
+    mw:RunTimers()
+    assert(not M.auraBlacklistVerify, "a removed buff can still be replaced by its old suggestion")
+end
 local playerList = open("player", "Custom container 2")
 local enchant = control(playerList, ".custom-container.reminder.enchant-main-hand")
 assert(M.ControlSchema.ResolvePath(enchant._msuf2ControlSchema) == "auras3.customContainers.perUnit.player.items.2.reminderEnchantMainHand")
@@ -520,6 +546,13 @@ mw:RunTimers()
 assert(blacklisted() == 0, "the card's Remove kept the spell while its buff lane is off")
 buffLane.enabled = true
 local blacklist = open("party", "Buffs")
+do
+    local box = control(blacklist, ".lane.buff.blacklist.manual-input")
+    box:SetText("no such spell")
+    control(blacklist, ".scope.party.lane.buff.blacklist.add"):Click("LeftButton")
+    mw:RunTimers()
+    assert(box:GetText() == "no such spell" and blacklisted() == 0, "party blacklist cleared a rejected name")
+end
 control(blacklist, ".lane.buff.blacklist.manual-input"):SetText("21562")
 control(blacklist, ".scope.party.lane.buff.blacklist.add"):Click("LeftButton")
 mw:RunTimers()

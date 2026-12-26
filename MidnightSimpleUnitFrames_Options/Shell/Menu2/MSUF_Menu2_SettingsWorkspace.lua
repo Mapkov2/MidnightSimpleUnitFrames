@@ -134,7 +134,7 @@ local function Lines(source)
 end
 -- Why an add changed nothing. Only a container's add names its reason; a blacklist refuses an unknown spell and a second entry alike.
 local REFUSED = { ["item-no-aura"] = "This item applies no aura to track.", full = "This list is full.", unchanged = "Already in this list." }
-local function Refused(why, value)
+function Lists.Refused(why, value)
     if not why and M.AurasParts.Model.ResolveSpellInputID(value) then why = "unchanged" end
     return REFUSED[why] or "No spell found for this ID, link or name."
 end
@@ -177,7 +177,7 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
             local changed, why = source.write(source.add, value)
             -- A refused entry stays in the box beside the reason; an entry of a unit blacklist is checked against the frame's auras.
             if changed then input:SetText("") end
-            Changed(changed, source.verify and source.verify(value) or not changed and M.Tr(Refused(why, value)) or nil)
+            Changed(changed, source.verify and source.verify(value) or not changed and M.Tr(Lists.Refused(why, value)) or nil)
         end)
         input:SetOnValueCommitted(function() add:Click("LeftButton") end)
         top = top + 54

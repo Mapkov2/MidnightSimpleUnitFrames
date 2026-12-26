@@ -399,9 +399,12 @@ local function BuildUnitBlacklistManualEntry(B)
         swapBtn:SetPoint("TOPRIGHT", section, "TOPRIGHT", -24, -86)
         if M.MarkRuntimeControlComponent then M.MarkRuntimeControlComponent(swapBtn, input) end
         swapBtn:Hide()
-        B.renderVerify = function()
+        B.renderVerify = function(blocked)
             local state = M.auraBlacklistVerify
             local mine = state and state.unit == unit and state.lane == lane and state or nil
+            if mine and mine.enteredID and blocked and not blocked[tostring(mine.enteredID)] then
+                M.auraBlacklistVerify, mine = nil, nil
+            end
             if not mine then
                 verifyText:SetText("")
             elseif mine.status == "scan" and mine.blocked then
@@ -443,9 +446,8 @@ local function BuildUnitBlacklistManualEntry(B)
             local state = M.auraBlacklistVerify
             local mine = state and state.unit == unit and state.lane == lane and state or nil
             if not (mine and mine.suggestID) then return false end
-            if mine.enteredID and mine.enteredID ~= mine.suggestID then
-                Model.RemoveBlacklistSpell(unit, mine.enteredID, lane)
-            end
+            if not mine.enteredID or mine.enteredID == mine.suggestID then return false end
+            if not Model.RemoveBlacklistSpell(unit, mine.enteredID, lane) then return false end
             Model.AddBlacklistSpell(unit, mine.suggestID, lane)
             M.auraBlacklistVerify = {
                 unit = unit, lane = lane, status = "active",
@@ -459,11 +461,9 @@ local function BuildUnitBlacklistManualEntry(B)
         BuildUnitBlacklistLiveScan(B)
         add:SetScript("OnClick", function()
             local value = input and input.GetText and input:GetText() or inputValue
-            local spellID = type(Model.ResolveSpellInputID) == "function" and Model.ResolveSpellInputID(value) or nil
-            local changed = Model.AddBlacklistSpell(unit, value, lane)
-            if changed then
-                ApplyUnit(ctx, unit, "AURAS3_BLACKLIST_ADD", true)
-            end
+            local added = Model.AddBlacklistSpell(unit, value, lane)
+            local spellID = Model.ResolveSpellInputID(value)
+            if added then ApplyUnit(ctx, unit, "AURAS3_BLACKLIST_ADD", true) end
             -- The aura left on the unit can carry a different SpellID than the
             -- cast the entry resolved to; compare against the live unit so the
             -- mismatch surfaces immediately instead of failing silently.
@@ -477,15 +477,16 @@ local function BuildUnitBlacklistManualEntry(B)
                     suggestID = verdict.suggestID, suggestName = verdict.suggestName,
                 }
             end
-            if changed then
-                if B.refreshList then B.refreshList() end
-                QueueAurasPageRefresh(ctx, "aura-blacklist-manual-added")
-            else
+            if not added then
                 B.renderVerify()
+                M.ShowStatusFeedback(M.AuraLists.Refused(nil, value), "warning", 3)
+                return false
             end
+            if B.refreshList then B.refreshList() end
+            QueueAurasPageRefresh(ctx, "aura-blacklist-manual-added")
             if input and input.SetText then input:SetText("") end
             inputValue = ""
-            return changed and true or false
+            return true
         end)
         RegisterAuraTextAction(ctx, add, input, addLabel,
             "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.add-manual", {
@@ -609,7 +610,7 @@ local function BuildUnitBlacklistPresetsAndList(B)
             M.AuraControls.PaintPresetSummary(selectedSummary, addSet, addSpell, SpellValues(), blocked, CurrentSpell)
         end
         blockedList.Paint(entries, search.value, prepared)
-        if B.renderVerify then B.renderVerify() end
+        if B.renderVerify then B.renderVerify(blocked) end
     end
     B.refreshList = refreshList
     M.TrackRefresh(ctx, refreshList)
@@ -705,14 +706,15 @@ local function BuildCompactGroupAuraBlacklist(ctx, view, scope, lane)
         add:SetPoint("TOPLEFT", section, "TOPLEFT", 36 + inputW, -60)
         add:SetScript("OnClick", function()
             local value = input and input.GetText and input:GetText() or inputState.value
-            local changed = Model.AddGroupBlacklistSpell(scope, lane, value)
-            if changed then
-                QueueGroupScope(scope, blacklistApplyMode)
-                Repaint(ctx)
+            if not Model.AddGroupBlacklistSpell(scope, lane, value) then
+                M.ShowStatusFeedback(M.AuraLists.Refused(nil, value), "warning", 3)
+                return false
             end
+            QueueGroupScope(scope, blacklistApplyMode)
+            Repaint(ctx)
             if input and input.SetText then input:SetText("") end
             inputState.value = ""
-            return changed and true or false
+            return true
         end)
         OwnGroupTextAction(ctx, add, input, "Add custom buff", groupActionPath .. ".add", {
             actionKey = "aura_group_blacklist_add_spell", actionFixedArgs = { scope = scope, lane = lane }, actionInputArg = "value",
