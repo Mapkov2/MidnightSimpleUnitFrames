@@ -751,7 +751,17 @@ function M.InvalidateSearchProvider(name)
     return true
 end
 
+-- Static rows and live swatches both include slots no selectable resource on this client can show.
+local function ClientResourceSlotLimit()
+    local colors, limit = M.ColorsPage, 0
+    for _, token in ipairs(colors.COLOR_CP_TOKENS) do
+        limit = math.max(limit, colors.ClassPowerSlotCount(token.value))
+    end
+    return limit
+end
+
 function SearchProviders.FilterAvailable(records, job, deadline)
+    local slotLimit
     local write = job and job.filterWrite or 0
     local predicates = {}
     for _, isAvailable in pairs(SEARCH_STATE.availability) do predicates[#predicates + 1] = isAvailable end
@@ -775,6 +785,13 @@ function SearchProviders.FilterAvailable(records, job, deadline)
             if available == nil then
                 available = pageDescriptor(pageKey) ~= nil
                 pageAvail[pageKey] = available
+            end
+            if available and pageKey == "opt_colors" then
+                local slot = M.ColorsPage.NATIVE_CLASS_POWER_COLOR_STATES[targetField(rec, "controlId")]
+                if slot and slot > 0 then
+                    slotLimit = slotLimit or ClientResourceSlotLimit()
+                    available = slot <= slotLimit
+                end
             end
             if available and predicateCount > 0 then
                 local settingKey = targetField(rec, "settingKey")
