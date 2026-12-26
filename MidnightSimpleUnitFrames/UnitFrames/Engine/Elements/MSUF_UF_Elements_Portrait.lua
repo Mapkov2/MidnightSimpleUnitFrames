@@ -1977,6 +1977,14 @@ function Portrait.AcquirePositionAnchor(frame, p)
   return holder
 end
 
+--- The holder an aura lane on the portrait hangs on. A lane that keeps the portrait's place brings the holder of a
+--- switched-off portrait back as that anchor.
+function Portrait.LaneHolder(frame, lane)
+  local p = lane.portraitPositionWhenDisabled == true and frame.MSUFSpec and frame.MSUFSpec.portrait
+  if p and p.enabled ~= true then Portrait.AcquirePositionAnchor(frame, p) end
+  return frame.MSUFPortraitHolder
+end
+
 function Portrait.ReleasePositionAnchor(frame)
   if not (frame and frame._msufPortraitPositionAnchorOnly == true) then
     return false

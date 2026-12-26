@@ -540,6 +540,7 @@ local function PortraitLane(lane, frameSpec, entry, kind, rootKey)
     out.rootKey = rootKey
     out.anchorTarget = "portrait"
     out.portraitOverlay = true
+    out.portraitPositionWhenDisabled = entry.portraitPositionWhenDisabled == true
     out.max = maxCount
     out.size = math_min(width, height)
     out.buttonWidth = width

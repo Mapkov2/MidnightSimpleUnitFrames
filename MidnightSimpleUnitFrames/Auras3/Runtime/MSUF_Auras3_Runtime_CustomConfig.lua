@@ -257,16 +257,7 @@ end
 
 local function ResolveLaneParentFrame(parentFrame, lane)
     if lane and lane.anchorTarget == "portrait" and parentFrame then
-        if lane.portraitPositionWhenDisabled == true then
-            local portrait = parentFrame.MSUFSpec and parentFrame.MSUFSpec.portrait
-            if portrait and portrait.enabled ~= true then
-                local element = UF and UF.elements and UF.elements.Portrait
-                if element and type(element.AcquirePositionAnchor) == "function" then
-                    element.AcquirePositionAnchor(parentFrame, portrait)
-                end
-            end
-        end
-        return parentFrame.MSUFPortraitHolder or parentFrame
+        return UF.elements.Portrait.LaneHolder(parentFrame, lane) or parentFrame
     end
     return parentFrame
 end

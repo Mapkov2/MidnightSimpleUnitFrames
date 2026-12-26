@@ -248,6 +248,76 @@ for scope, spec in pairs({
         scope .. ": Dispellable by group shows " .. visual.overlayTrigger .. " as overlay and " .. visual.symbol.trigger .. " as symbol")
 end
 
+-- A lane on the portrait keeps the portrait's place while the portrait is off -----------------------------------------------
+do
+    local db, dot = env.MSUF_DB, Aura(false, 30)
+    dot.spellId, dot.sourceUnit, dot.isFromPlayerOrPlayerPet = 589, "player", true
+    local before, oldMode, oldShow = auras, db.target.portraitMode, db.target.showPortrait
+    local container = A3.MenuModel.CustomContainer("target", 4, true)
+    local saved = {}
+    for key, value in pairs(container) do saved[key] = value end
+    auras = { dot }
+    container.enabled, container.targetDots, container.auraType = true, true, "DEBUFF"
+    container.spellIDs, container.customSpellIDs = "589", { [589] = true }
+    container.portraitIcon, container.portraitPositionWhenDisabled = true, true
+    local function Portrait(mode)
+        db.target.portraitMode, db.target.showPortrait = mode, mode ~= "OFF"
+        UF.Config.Refresh()
+        UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true)
+        A3.RefreshUnit("target")
+        Settle()
+    end
+    local function Visible(region)
+        while region do
+            if not region:IsShown() then return false end
+            if region == frame then return true end
+            region = region:GetParent()
+        end
+        return true
+    end
+    local function Check(what)
+        local lane = frame._msufA3State.lanes.targetDotPortrait
+        local holder = frame.MSUFPortraitHolder
+        assert(lane and lane.visibleByID[dot.auraInstanceID], what .. ": the portrait lane has no dot")
+        assert(lane.frame:GetParent() == holder and Visible(lane.frame), what .. ": the dot on the portrait is not visible")
+        return holder
+    end
+    Portrait("LEFT")
+    Check("Portrait on")
+    Portrait("OFF")
+    local holder = Check("Portrait switched off")
+    assert(not frame.portrait:IsShown(), "the portrait itself came back with its place")
+    -- An apply that changes nothing about the auras runs the portrait element alone.
+    UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true)
+    Settle()
+    Check("Portrait off, frame applied again")
+    -- The menu preview puts its sample on the same place.
+    local stage = env.CreateFrame("Frame", nil, env.UIParent)
+    stage:SetSize(600, 300)
+    local previews = core.GF.NewPreviewScene(stage)
+    previews:Activate()
+    local scene = previews:Unit("target")
+    scene:Show()
+    local host = scene:Frame()._msufGFFrameAuraPreviewHosts.targetDotPortrait
+    local _, place = host:GetPoint(1)
+    assert(place ~= nil and place == scene:Frame().MSUFPortraitHolder and place:IsShown(), "the preview's dot is not on the portrait's place")
+    scene:Hide()
+    container.portraitPositionWhenDisabled = false
+    Portrait("OFF")
+    assert(not holder:IsShown(), "the place of the portrait stays shown without a lane on it")
+    container.portraitPositionWhenDisabled = true
+    Portrait("OFF")
+    Check("Position kept again")
+    A3.DisableFrame(frame)
+    assert(not holder:IsShown(), "disabled auras keep the place of the portrait shown")
+    for key in pairs(container) do container[key] = saved[key] end
+    auras = before
+    Portrait(oldMode)
+    db.target.showPortrait = oldShow
+    A3.EnableFrame(frame)
+    Settle()
+end
+
 -- 3. Color by time off: countdown and duration bar take the default font color --------------------------------
 local general = env.MSUF_DB.general
 local shown = frame._msufA3State.lanes.buff[1]

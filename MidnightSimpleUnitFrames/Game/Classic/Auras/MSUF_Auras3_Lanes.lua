@@ -113,11 +113,24 @@ local function ResetLaneData(lane, skipOrderScratch)
     ResetLaneVisualCache(lane)
 end
 
+--- The portrait holder a lane hangs on, nil for any other lane.
+local function PortraitParent(frame, cfg)
+    if frame and cfg and cfg.anchorTarget == "portrait" then return MSUF.UF.elements.Portrait.LaneHolder(frame, cfg) end
+end
+
+--- Hides the empty anchor of a switched-off portrait again once no lane hangs on it.
+local function ReleasePortraitParent(frame, cfg)
+    if frame._msufPortraitPositionAnchorOnly ~= true then return end
+    for _, lane in pairs(cfg and cfg.lanes or EMPTY_LANES) do
+        if lane.enabled and lane.portraitPositionWhenDisabled == true then return end
+    end
+    MSUF.UF.elements.Portrait.ReleasePositionAnchor(frame)
+end
+
 local function EnsureLane(root, state, kind, cfg)
     local lanes = state.lanes
     local lane = lanes[kind]
-    local parent = cfg and cfg.anchorTarget == "portrait"
-        and state.frame and state.frame.MSUFPortraitHolder or root
+    local parent = PortraitParent(state.frame, cfg) or root
     if lane then
         if parent and lane.root ~= parent and lane.frame and lane.frame.SetParent then
             lane.frame:SetParent(parent)
@@ -238,6 +251,7 @@ local function ApplyConfig(frame, cfg)
     end
     local order = cfg.laneOrder or BASE_LANE_ORDER
     for i = 1, #order do ApplyConfigLane(root, state, cfg, order[i]) end
+    ReleasePortraitParent(frame, cfg)
     return state
 end
 
@@ -251,6 +265,7 @@ local function HideState(frame)
         ClearLane(lane)
     end
     if state.root then state.root:Hide() end
+    ReleasePortraitParent(frame)
     ClearFrameAuraVisualState(frame)
 end
 
@@ -872,6 +887,7 @@ local function UpdateAuraLaneRuntime(lane, unit, updateInfo, full, rangeTrusted)
     return false, false
 end
 
+A3.ResolvePreviewLaneParent = PortraitParent
 Lanes.EMPTY_LANES = EMPTY_LANES
 Lanes.EnsureState = EnsureState
 Lanes.ApplyConfig = ApplyConfig

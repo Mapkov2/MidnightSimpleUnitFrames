@@ -84,6 +84,25 @@ do
     owner.MSUFPortraitHolder = holder
     local resolved = A3.Runtime.CustomConfig.ResolveLaneParentFrame(owner, { anchorTarget = "portrait" })
     assert(resolved == holder, "portrait lane geometry did not resolve its holder")
+    -- Only a lane that keeps the portrait's place brings the holder of a switched-off portrait back, as an empty anchor.
+    local Portrait = h.UF.elements.Portrait
+    local Acquire, acquired = Portrait.AcquirePositionAnchor, nil
+    Portrait.AcquirePositionAnchor = function(frame, portrait) acquired = frame == owner and portrait end
+    local Resolve = A3.Runtime.CustomConfig.ResolveLaneParentFrame
+    for _, enabled in ipairs({ true, false }) do
+        for _, keeps in ipairs({ true, false }) do
+            owner.MSUFSpec, acquired = { portrait = { enabled = enabled } }, nil
+            assert(Resolve(owner, { anchorTarget = "portrait", portraitPositionWhenDisabled = keeps }) == holder,
+                "portrait lane lost its holder")
+            assert(acquired == (keeps and not enabled and owner.MSUFSpec.portrait or nil), "wrong portrait anchor for this lane")
+        end
+    end
+    assert(Resolve(owner, { anchorTarget = "frame", portraitPositionWhenDisabled = true }) == owner and not acquired,
+        "a lane off the portrait touched its holder")
+    owner.MSUFPortraitHolder = nil
+    assert(Resolve(owner, { anchorTarget = "portrait" }) == owner, "a frame without a portrait did not carry the lane itself")
+    owner.MSUFPortraitHolder, owner.MSUFSpec = holder, nil
+    Portrait.AcquirePositionAnchor = Acquire
     local button = h.env.CreateFrame("Button", nil, holder)
     function button:AddPandemicRegion(region) self.pandemicRegion = region end
     assert(A3.SpellIndicators.BindPandemicFrameEffect(button,
