@@ -658,8 +658,9 @@ end
 -- a transform), then zooms onto its own element.
 local function Placed(target) return target.IsShown and target:IsShown() and target._msufPlaced ~= false end
 function EditorPreview.Focus(box, target)
-    if box._handles or box._msuf2NoZoom or box._msuf2KeepFit or M.IsConfigCombatLocked()
-        or not box._mockScale or not Placed(target) then
+    if box._handles or box._msuf2NoZoom or box._msuf2KeepFit or M.IsConfigCombatLocked() or not box._mockScale then return target end
+    if not Placed(target) then
+        EditorPreview.Fit(box)
         return target
     end
     if box._msuf2PartZoom then

@@ -658,7 +658,10 @@ local function PickPart(ui, part)
         M.ResourceExtrasPreview.PartChanged(ui, part)
         -- SelectPart answers nil in combat as well, so a part without a route clears the selection only out of combat.
         local selected = M.EditorPreview.SelectPart(ui.scope, part.key, setting, ui.homes ~= nil)
-        if not selected and not M.EditorPreview.FocusBar(box, part.key) and part.key == "Whole frame" then M.EditorPreview.Fit(box) end
+        -- Opacity and Visibility have no place on the picture: they keep the view.
+        if not selected and not M.EditorPreview.FocusBar(box, part.key) and part.key ~= "Opacity" and part.key ~= "Visibility" then
+            M.EditorPreview.Fit(box)
+        end
         -- A home whose part has no mark on the preview names the home, never an empty selection.
         if not selected and ui.homes then M.PreviewSelectionBar.NamePart(box, ui.homeKey) end
         local cleared = not selected and box._selectedHandle

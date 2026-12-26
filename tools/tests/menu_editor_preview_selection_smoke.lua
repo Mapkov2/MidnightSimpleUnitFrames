@@ -409,6 +409,22 @@ if only == nil or only == 5 then
             Switch("Name and texts", false) mw:RunTimers()
             assert(box._manualZoom == 2, "hiding name replaced a manual zoom")
             Switch("Name and texts", true) mw:RunTimers()
+            -- A part with nothing to zoom onto (a mark on the whole frame, a status icon that is off) ends the close-up of the
+            -- part before; a zoom the player set stays.
+            Switch("status:statusPvp", false) mw:RunTimers()
+            for _, other in ipairs({ "Borders and highlights", "Dispel", "status:statusPvp" }) do
+                mw.core.UFPreviewZoomPan.SetZoom(box, nil)
+                ui:SelectPart("Name and texts") mw:RunTimers()
+                assert(box._msuf2PartZoom and box._selectedHandle == box.handleName, "name not focused")
+                ui:SelectPart(other) mw:RunTimers()
+                assert(not box._msuf2PartZoom and not box._manualZoom and box._mockScale == box._mockAutoScale, other .. " kept the close-up of the name")
+                mw.core.UFPreviewZoomPan.SetZoom(box, 2)
+                ui:SelectPart("Name and texts") mw:RunTimers()
+                ui:SelectPart(other) mw:RunTimers()
+                assert(box._manualZoom == 2, other .. " replaced a manual zoom")
+            end
+            mw.core.UFPreviewZoomPan.SetZoom(box, nil)
+            ui:SelectPart("Name and texts") mw:RunTimers()
             local focus
             mw.env.GetCurrentKeyBoardFocus = function() return focus end
             function ui.search:ClearFocus() focus = nil end
