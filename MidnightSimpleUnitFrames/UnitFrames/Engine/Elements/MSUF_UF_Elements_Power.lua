@@ -21,6 +21,7 @@ local CreateLossTrail = C.CreateLossTrail
 local CreateLossTrailPool = C.CreateLossTrailPool
 local SetBarSmoothing = C.SetBarSmoothing
 local SnapBarInterpolation = C.SnapBarInterpolation
+local UNIT_SWAP_EVENT = C.UNIT_SWAP_EVENT
 local ApplyBackgrounds = C.ApplyBackgrounds
 local ApplyBarGradient = C.ApplyBarGradient
 local HideBarGradient = C.HideBarGradient
@@ -1290,7 +1291,9 @@ local function UpdateAbsolute(frame, event, unit, animate)
     end
   end
   local cachedValue = bar._msufPowerValue
-  if valueSecret or cachedValue ~= value or bar._msufPowerValueUnit ~= unit then
+  -- A new unit with the same power still ends the loss trail of the previous unit.
+  if valueSecret or cachedValue ~= value or bar._msufPowerValueUnit ~= unit
+    or not animate and bar._msufLossTrail and UNIT_SWAP_EVENT[event] then
     SetPowerBarValue(bar, value, animate or event == "MSUF_DEPENDENT_TARGET_POLL")
   end
   if valueSecret then

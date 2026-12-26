@@ -613,28 +613,14 @@ end
 local HEALTH_PLAN_PERCENT = 1
 local HEALTH_PLAN_CURRENT = 2
 local HEALTH_PLAN_ABSOLUTE = 3
-local CLASSIC = MSUF.Client.IsClassic
 
-local function EffectShown(part)
-  if not part then return false end
-  local shown = part:IsShown()
-  return not issecretvalue(shown) and shown
-end
-
--- Seed on first paint and OnShow. Only a different readable GUID proves a direct change.
-local function BindTargetHealth(bar, event, hp, maxHP)
-  local previous = bar._msufHealthTargetGUID
-  local guid = UnitGUID("target")
-  if issecretvalue(guid) then guid = nil end
-  bar._msufHealthTargetGUID = guid
-  if event ~= "PLAYER_TARGET_CHANGED" or not previous or not guid or previous == guid then return end
-  if not bar._msufInterpolating or issecretvalue(hp) or bar._msufHealthValue ~= hp
-      or issecretvalue(maxHP) or bar._msufMinMax ~= maxHP then return end
-  local trail = bar._msufLossTrail
-  if (trail and trail._msufLossAnimating) or EffectShown(bar._msufGainFx) or EffectShown(bar._msufEdgeFx) then
-    -- The regular non-animated write resets all parts together.
-    bar._msufHealthValueUnit = nil
-  end
+local UNIT_SWAP_EVENT = C.UNIT_SWAP_EVENT
+-- The new unit may have the same health: only a written value ends the previous unit's glide and effects.
+local function ForgetPreviousUnit(frame, bar)
+  bar._msufHealthValueUnit = nil
+  local background = frame.healthBackgroundBar
+  if background then background._msufHealthMissingUnit = nil end
+  return true
 end
 
 local function UpdateAbsolute(frame, event, unit)
@@ -651,11 +637,8 @@ local function UpdateAbsolute(frame, event, unit)
     maxHP = UnitHealthMax(unit)
     if event == "MSUF_DEPENDENT_TARGET_POLL" then
       poll = true
-    elseif CLASSIC and frame._msufHealthValuePlan == HEALTH_PLAN_ABSOLUTE
-        and (event == "PLAYER_TARGET_CHANGED" or event == "MSUF_UF_ONSHOW" or not bar._msufHealthMaxReady)
-        and (bar._msufLossTrail or bar._msufGainFx or bar._msufEdgeFx)
-        and not issecretvalue(unit) and unit == "target" then
-      BindTargetHealth(bar, event, hp, maxHP)
+    elseif bar._msufInterpolating and UNIT_SWAP_EVENT[event] then
+      ForgetPreviousUnit(frame, bar)
     end
   else
     maxHP = bar._msufHealthMax
@@ -767,7 +750,8 @@ if UnitHealthPercent and SCALE_100 then
       bar:SetMinMaxValues(0, 100)
       bar._msufMinMax = 100
     end
-    if pctSecret or bar._msufHealthPercentValue ~= pct or bar._msufHealthPercentUnit ~= unit then
+    if pctSecret or bar._msufHealthPercentValue ~= pct or bar._msufHealthPercentUnit ~= unit
+      or not animate and bar._msufInterpolating and UNIT_SWAP_EVENT[event] and ForgetPreviousUnit(frame, bar) then
       local interp = animate and bar._msufSmoothInterp
       if not healthTick and animate and pctSecret and bar._msufQuietSetValue then
         bar._msufQuietSetValue(bar, pct)

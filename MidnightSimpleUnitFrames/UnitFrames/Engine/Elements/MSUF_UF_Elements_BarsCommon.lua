@@ -2359,4 +2359,8 @@ Common.HealthColor = HealthColor
 Common.ApplyHealthStatusColor = ApplyHealthStatusColor
 Common.ApplyBackgrounds = ApplyBackgrounds
 Common.PowerColor = PowerColor
+-- Identity events after which another unit may stand behind a frame's token. The boss event also fires for unchanged units.
+Common.UNIT_SWAP_EVENT = {
+  PLAYER_TARGET_CHANGED = true, PLAYER_FOCUS_CHANGED = true, UNIT_TARGET = true, UNIT_PET = true, MSUF_UF_ONSHOW = true,
+}
 MSUF.UFBarTextCommon = Common

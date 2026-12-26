@@ -11,7 +11,18 @@ local flavor = assert(arg[2], "client flavor required")
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
 -- StatusBar:SetValue takes an interpolation on every client
 -- (SimpleStatusBarAPIDocumentation.lua); the shared world leaves the enum unset.
+local power
 local function AddInterpolation(_, env)
+    if not power then
+        local exists = env.UnitExists
+        env.UnitExists = function(unit) return unit == "focus" or unit == "targettarget" or unit == "pet" or exists(unit) end
+        power = 100
+    end
+    -- The bar reads the plain value, as on every client without a power percent.
+    env.UnitPowerPercent = false
+    env.UnitPower = function() return power end
+    env.UnitPowerMax = function() return 100 end
+    env.UnitPowerType = function() return 0, "MANA" end
     if rawget(env.Enum, "StatusBarInterpolation") == nil then
         rawset(env.Enum, "StatusBarInterpolation", { Immediate = 0, ExponentialEaseOut = 1 })
     end
@@ -760,6 +771,54 @@ do
     Methods.SetVertexColor, Methods.SetStatusBarColor = setVertexColor, setStatusBarColor
 end
 target.hpBarAlpha = nil
+
+-- Another target or focus with the same health or power is another unit: what the previous one started ends with it.
+do
+    local swaps = { { "target", "PLAYER_TARGET_CHANGED" }, { "target", "MSUF_UF_ONSHOW" },
+        { "targettarget", "UNIT_TARGET", "target" }, { "pet", "UNIT_PET", "player" } }
+    if flavor ~= "Vanilla" then swaps[#swaps + 1] = { "focus", "PLAYER_FOCUS_CHANGED" } end
+    for _, swap in ipairs(swaps) do
+        local unit, event = swap[1], swap[2]
+        local frame, conf = single, db[unit]
+        if unit ~= "target" then
+            frame = env.CreateFrame("Button", "MSUF_" .. unit, env.UIParent)
+            frame.MSUFUnitKey = unit
+            UF.AttachFrame(frame, { scope = "single" })
+        end
+        conf.enabled, conf.showPowerBar, conf.powerChunkedFill, conf.powerSmoothFill = true, true, true, false
+        conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRight = "NONE", "NONE", "CURRENT"
+        Configure(conf, "chunked", "glow", "splash")
+        local side = { conf.textLeft, conf.textCenter, conf.textRight }
+        conf.textLeft, conf.textCenter = "NONE", "NONE"
+        for _, text in ipairs({ "CURPERCENT", "PERCENT", "CURRENT", "CURMAX" }) do
+            conf.textRight = text
+            UF.Config.Refresh()
+            assert(UF.ApplySpec(frame, UF.Config.GetSpec(unit), "MSUF_APPLY", true))
+            world.S.pct, power = 1, 100
+            UF.RunLeanIdentity(frame, "MSUF_UF_ONSHOW")
+            Tick(frame, unit, 0.7)
+            Tick(frame, unit, 0.8)
+            local label = unit .. " " .. event .. " " .. text
+            Check(frame.healthLossTrail:IsShown() and frame.healthGainFlash:IsShown() and frame.healthEdgeFx:IsShown(),
+                label .. ": the previous unit started no effects")
+            power = 70
+            world:Fire(frame, unit, "UNIT_POWER_UPDATE", "MANA")
+            Check(frame.powerLossTrail:IsShown(), label .. ": the previous unit started no power loss")
+            if event == "MSUF_UF_ONSHOW" then UF.RunLeanIdentity(frame, event)
+            else world:Fire(frame, swap[3], event) end
+            -- Target of target follows on the next frame.
+            local nextFrame = world.core.Scheduler.frame
+            local flush = nextFrame:GetScript("OnUpdate")
+            if flush then flush(nextFrame, 1 / 60) end
+            Check(not frame.healthLossTrail:IsShown() and not frame.healthGainFlash:IsShown() and not frame.healthEdgeFx:IsShown(),
+                label .. ": effects of the previous unit play on the new one")
+            Check(frame.hpBar:GetValue() == (text:find("^CUR[RM]") and 80000 or 80), label .. ": the new unit shows a wrong value")
+            Check(not frame.powerLossTrail:IsShown() and frame.targetPowerBar:GetValue() == 70,
+                label .. ": the power loss of the previous unit plays on the new one")
+        end
+        conf.textLeft, conf.textCenter, conf.textRight = side[1], side[2], side[3]
+    end
+end
 
 -- Heal styles alone keep a snapping fill and a snapping missing-health background.
 target.barBgFillMode = "missing"
