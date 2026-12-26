@@ -35,6 +35,7 @@ function methods:GetParent() return self.parent end
 function methods:GetWidth() return self.width or 1 end
 function methods:SetSize(w,h) self.width, self.height = w,h end
 function methods:SetWidth(w) self.width = w end
+function methods:SetWordWrap(v) self.wordWrap = v end
 function methods:SetHeight(h) self.height = h end
 function methods:SetScale(v) self.scale = v end
 function methods:GetScale() return self.scale or 1 end
@@ -729,6 +730,13 @@ do
     assert(main.border[2] == common[2], "an attack color applied while per-attack colors were off")
     assert(swing.Set("main", "nextSwingAttackColors", true))
     assert(main.border[2] == 0.2 and main.Title.color[3] == 0.3, "queued Cleave did not take its own color")
+    local barWidth = swing.Get("main", "width")
+    assert(swing.Set("main", "width", 40) and main.Cue:IsShown() and not main.Title:IsShown(),
+        "the queued attack's name spills out of a bar with no room for it")
+    queued = nil
+    event("CURRENT_SPELL_CAST_CHANGED")
+    assert(not main.Title:IsShown(), "the cleared cue brought the title back into a bar with no room for it")
+    assert(swing.Set("main", "width", barWidth))
     queued = "Heroic Strike"
     event("ACTIONBAR_UPDATE_STATE")
     local heroic = swing.Get("main", "nextSwingColor78")
@@ -898,6 +906,20 @@ for _, hand in ipairs({ "main", "off", "ranged" }) do
     assert(sample:GetWidth() == 4 and sample:GetHeight() == 400 and sample.Bar.orientation == "VERTICAL")
     assert(sample:GetScale() > 0 and sample:GetHeight() * sample:GetScale() <= swingPreview.canvasHeight,
         hand .. " preview fits a tall bar")
+    assert(swing.Get(hand, "title") and not live.Title:IsShown() and not sample.Title:IsShown(),
+        hand .. " title spills out of a bar with no room for it")
+    width.set(80)
+    assert(live.Title:IsShown() and sample.Title:IsShown() and live.Title.wordWrap == false and sample.Title.wordWrap == false,
+        hand .. " title must stay on one line of a short bar")
+    width.set(width.min)
+    if hand == "main" then
+        local cueText = swing.Get(hand, "nextSwingText")
+        assert(swing.Set(hand, "nextSwingText", true))
+        swingPreview.ShowScene("Next swing")
+        assert(sample.Cue:IsShown() and not sample.Title:IsShown(), "the sample's attack name spills out of a bar with no room for it")
+        swingPreview.ShowScene("Fighting")
+        assert(swing.Set(hand, "nextSwingText", cueText))
+    end
     assert(not swing.Set(hand, "width", 3) and not swing.Set(hand, "height", 401))
     assert(width.get() == 4 and height.get() == 400, "out-of-range settings preserve saved dimensions")
 

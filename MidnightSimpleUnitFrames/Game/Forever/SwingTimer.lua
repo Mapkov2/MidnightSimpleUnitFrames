@@ -267,6 +267,7 @@ local function CreateBar(hand, parent)
     frame.Title = PixelLayoutRegion(frame.Text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     frame.Title:SetPoint("LEFT", 5, 0)
     frame.Title:SetJustifyH("LEFT")
+    frame.Title:SetWordWrap(false)
     frame.Time = PixelLayoutRegion(frame.Text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     -- Menu samples share the surfaces, but never bind native timers or register
     -- as gameplay bars. Missing profile values resolve without migrating the DB.
@@ -671,7 +672,7 @@ local function UpdateCue()
             local label = c[cueLabelKeys[current]]
             main.Title:SetText(type(label) == "string" and label ~= "" and label or current)
             main.Title:SetTextColor(unpack(color))
-            main.Title:Show()
+            main.Title:SetShown(main.titleFits)
             cueTitled = true
         end
     else
@@ -682,7 +683,7 @@ local function UpdateCue()
         cueTitled = false
         main.Title:SetText((MSUF.L and MSUF.L[LABELS.main]) or LABELS.main)
         main.Title:SetTextColor(unpack(c.textColor))
-        main.Title:SetShown(c.title and c.display == "bar")
+        main.Title:SetShown(c.title and c.display == "bar" and main.titleFits)
     end
 end
 local function SyncCueEvents()
@@ -778,9 +779,12 @@ local function Style(frame, cfg, sample)
     StyleSurface(frame.Bar, cfg, inset, frame.texture)
     if frame.PreviewBar then StyleSurface(frame.PreviewBar, cfg, inset, frame.texture) end
     StyleFonts(frame, cfg)
-    frame.Title:SetWidth(math.max(1, cfg.width - (cfg.time and cfg.fontSize * 4 or 10)))
+    local titleRoom = cfg.width - (cfg.time and cfg.fontSize * 4 or 10)
+    -- Less than about two letters of room shows no title at all.
+    frame.titleFits = titleRoom >= cfg.fontSize * 2
+    frame.Title:SetWidth(math.max(1, titleRoom))
     frame.Title:SetText((MSUF.L and MSUF.L[LABELS[frame.hand]]) or LABELS[frame.hand])
-    frame.Title:SetShown(cfg.title and cfg.display == "bar")
+    frame.Title:SetShown(cfg.title and cfg.display == "bar" and frame.titleFits)
     frame.Time:SetShown(cfg.time or cfg.display == "text")
     local align = cfg.textAlign
     if align == "AUTO" then align = cfg.display == "text" and "CENTER" or "RIGHT" end

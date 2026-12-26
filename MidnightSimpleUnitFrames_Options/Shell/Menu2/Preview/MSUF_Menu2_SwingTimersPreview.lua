@@ -375,7 +375,7 @@ local function Scene(ui)
             local name = cfg[attack.key]
             main.Title:SetText(name ~= "" and name or attack.name or tostring(attack.id))
             main.Title:SetTextColor(unpack(color))
-            main.Title:Show()
+            main.Title:SetShown(main.titleFits)
         end
     end
 end
