@@ -118,6 +118,7 @@ function Extras.ClearOnFrame(aux)
     if not (aux and aux.painted) then return end
     aux.painted, aux.example, aux.owner._msufSceneResourceExtra = nil, nil, nil
     aux:Configure(aux.owner, aux.CP, NONE, aux.player, aux.class, 1, 0, 1, 0, "MANA", true)
+    aux.AM.visible, aux.AM.bar = nil, nil
     aux:PaintExtras(false, false, 0, false)
 end
 -- The editor's picker (rows in Specs/MSUF_Menu2_Specs_Power.lua): two menu-state dropdowns in Class resource. Their settings
@@ -210,6 +211,9 @@ function Extras.PaintOnFrame(st)
     aux.sample.hp, aux.sample.mana, aux.sample.power = .74, .68, .72
     aux:Configure(frame, cp, bars, player, class, st.cpSpec and st.cpSpec.specIndex or 1, count.count or 0, count.maximum or 1,
         powerType or 0, token or "MANA", true)
+    -- PaintBars draws Alternative Mana on its own surface: marks and mana effects paint on that bar, a single-effect example does not.
+    local mana = not carrier._resourceExtraExample and entry.barsPainter and entry.barsPainter.AM or NONE
+    aux.AM.visible, aux.AM.bar = mana.visible, mana.bar
     local painted = aux:PaintExtras(pain, arcane, seconds, soul)
     -- The Ignore Pain or Arcane bar the editor's handle is placed over (UnitPreview_Presentation RESOURCE_HANDLES).
     frame._msufSceneResourceExtra = painted.PAIN or painted.SOUL or painted.ARCANE

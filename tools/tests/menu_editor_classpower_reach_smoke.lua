@@ -108,6 +108,45 @@ do
     mw.env.UnitPowerMax, mw.env.UnitPowerType = oldMax, oldType
     print("PASS resource mark ranges and class resource size titles")
 end
+do
+    -- A saved mark on Alternative mana is drawn on the bar the preview shows, and leaves with a single-effect example.
+    local oldMax, oldType, oldShown, oldMarks = mw.env.UnitPowerMax, mw.env.UnitPowerType, bars.showAltMana, bars.resourceMarks
+    local oldClass = mw.env.UnitClass
+    mw.env.UnitClass = function() return "Druid", "DRUID", 11 end
+    mw.env.UnitPowerType = function() return 3, "ENERGY" end
+    mw.env.UnitPowerMax = function(_, power) return power == 0 and 240000 or 100 end
+    bars.showAltMana = true
+    bars.resourceMarks = {}
+    for i, target in ipairs({ "PLAYER", "ALTMANA" }) do
+        bars.resourceMarks[i] = { enabled = true, target = target, resource = "ALL", mode = "PERCENT", value = 50, mark = true,
+            threshold = false, direction = "ABOVE", color = { 1, 0, 0 }, width = 2 }
+    end
+    local entry = M.cache.uf_editor
+    local function Marks(part, effect)
+        ui:SelectPart(part)
+        M.ResourceExtrasPreview.Select(effect)
+        ui.unitBox:RequestRefresh("TEST_ALT_MANA_MARKS")
+        mw:RunTimers()
+        local bar, count = assert(entry.barsPainter and entry.barsPainter.AM.bar, "the preview shows no Alternative mana"), 0
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame.marks and frame:GetParent() == bar and frame:IsShown() then
+                for _, mark in ipairs(frame.marks) do if mark:IsShown() then count = count + 1 end end
+            end
+        end
+        return count
+    end
+    assert(Marks("Resource marks", "own") == 1, "the preview draws no mark on Alternative mana")
+    assert(Marks("Class resource", "cost") == 0, "a single-effect example kept the Alternative mana mark")
+    assert(Marks("Class resource", "own") == 1, "Your setup draws no mark on Alternative mana")
+    bars.resourceMarks[2].enabled = false
+    assert(Marks("Resource marks", "own") == 0, "a disabled Alternative mana mark stayed")
+    mw.env.UnitPowerMax, mw.env.UnitPowerType, bars.showAltMana, bars.resourceMarks = oldMax, oldType, oldShown, oldMarks
+    mw.env.UnitClass = oldClass
+    ui:SelectPart("Class resource")
+    ui.unitBox:RequestRefresh("TEST_ALT_MANA_MARKS")
+    mw:RunTimers()
+    print("PASS marks on the previewed Alternative mana bar")
+end
 local found = 0
 for _, setting in ipairs(resource.settings) do
     if setting.control == "menu2.classpower.advanced.style.resources.combo.color" then
