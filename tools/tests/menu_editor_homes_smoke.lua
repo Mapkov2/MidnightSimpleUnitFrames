@@ -1339,6 +1339,31 @@ do
     end
     conf.showDurationBar, conf.durationBarDisplay, conf.showAuraBars = was[1], was[2], was[3]
 end
+-- Mythic raid shares Raid's duration bar and keeps its own Show as Bars: the rows open and close with its own switch.
+if mw.core.Client.SupportsGroupKind("mythicraid") then
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        local rows = {}
+        for _, part in ipairs(gadapter.Parts("mythicraid")) do
+            for _, setting in ipairs(part.settings or {}) do
+                local name = (setting.control or ""):match("%.group%-style%.lane%." .. lane .. "%.(.+)$")
+                if name then rows[name] = M.EditorSpecs.RowAccess(setting, "gf_mythicraid").decl end
+            end
+        end
+        local own, raid = db.gf_mythicraid.auras[lane], db.gf_raid.auras[lane]
+        local was = { own.showAuraBars, raid.showAuraBars, raid.showDurationBar, raid.durationBarDisplay }
+        for _, bars in ipairs({ true, false }) do
+            own.showAuraBars, raid.showAuraBars, raid.showDurationBar, raid.durationBarDisplay = bars, not bars, true, "OVERLAY"
+            for _, name in ipairs({ "showdurationbar", "durationbarheight", "durationbarposition" }) do
+                assert(rows[name].enabled() == not bars and (rows[name].reason() ~= nil) == bars, ("mythicraid %s: %s ignores its own Show as Bars %s")
+                    :format(lane, name, bars and "on" or "off"))
+            end
+            raid.showDurationBar = false
+            assert(rows.durationbardirection.enabled() == bars and (rows.durationbardirection.reason() == nil) == bars,
+                "mythicraid " .. lane .. ": the fill mode ignores its own Show as Bars " .. (bars and "on" or "off"))
+        end
+        own.showAuraBars, raid.showAuraBars, raid.showDurationBar, raid.durationBarDisplay = was[1], was[2], was[3], was[4]
+    end
+end
 ColumnOrders(ui, ui.groupBox, "party")
 -- A group without homes (Pets, Friendly boss), opened after Party: the list's own head, search hint and filters, no home sub-lines.
 local plainGroups = 0

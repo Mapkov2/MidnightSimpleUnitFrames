@@ -149,19 +149,22 @@ local STYLE = {
         tip = { "Aura sort order", "Reversed flips the complete priority order." } },
 }
 
+-- Mythic raid shares Raid's duration bar, but shows its own lanes as bars.
+local function AsBars(scope, lane) return GP().AuraGroup(scope, lane).showAuraBars == true end
+
 -- What enables a duration bar row on the Retail clients (7.0: refreshDurationBarSummary), given the lane's bar state.
 local function BarRule(scope, lane, name)
     if not (name and IconTimer(lane)) then return nil end
     local rule = BAR_RULES[name]
     return function()
         local group = Read(scope, lane)
-        return rule(group.showDurationBar == true and group.durationBarDisplay == "OVERLAY", group.showAuraBars == true)
+        return rule(group.showDurationBar == true and group.durationBarDisplay == "OVERLAY", AsBars(scope, lane))
     end
 end
 local function BarReason(scope, lane, name)
     if not (name and IconTimer(lane)) then return nil end
     local W = M.Widgets
-    local function NotBars() return Read(scope, lane).showAuraBars ~= true end
+    local function NotBars() return not AsBars(scope, lane) end
     local function TimerOn()
         local group = Read(scope, lane)
         return group.showDurationBar == true and group.durationBarDisplay == "OVERLAY"
