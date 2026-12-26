@@ -284,6 +284,21 @@ local function ClearPreviewTest(frame, unit)
     end
 end
 
+--- A switched-off castbar has no Edit Mode mover, so it gets no preview bar either. The menu page's own preview
+--- stays, as it does for boss and arena.
+local function PreviewWanted(unit, general)
+    return MSUF.PublicGlobals.MSUF2_CastbarPagePreviewUnit == unit
+        or Backend.ShouldUseMSUFCastbar(unit, general) == true
+end
+
+local function HideUnitPreview(unit)
+    local frame = Frames.Get(unit .. "Preview")
+    if frame then
+        ClearPreviewTest(frame, unit)
+        frame:Hide()
+    end
+end
+
 --- Boss and arena castbars keep indexed previews, one preview object per pool
 --- kind (Castbars/MSUF_CastbarPoolPreviews.lua, loaded after this file). The
 --- kinds share every test-mode, Edit Mode, drag and page-preview path below.
@@ -398,7 +413,7 @@ local function SetUnitTestMode(unit, enabled, transient)
     end
 
     local requested = transient and enabled == true or general[config.test] == true
-    local active = EditModeCastbarPreviewActive() and requested
+    local active = EditModeCastbarPreviewActive() and requested and PreviewWanted(unit, general)
     local frame
     -- Search can open the castbar popup before the editor has built its preview frames.
     local editor = MSUF.EditModeController
@@ -407,7 +422,7 @@ local function SetUnitTestMode(unit, enabled, transient)
         Manager.InitSafePlayerCastbar()
         frame = Frames.player
     else
-        frame = Frames.Get(unit .. "Preview") or CreatePreview(unit)
+        frame = Frames.Get(unit .. "Preview") or active and CreatePreview(unit)
     end
 
     if not active then
@@ -585,11 +600,13 @@ local function UpdatePlayerCastbarPreview()
 
     local refreshFrame = Visuals.RefreshCastbarFrame
     for unit in pairs(PREVIEW_UNITS) do
-        local frame = CreatePreview(unit)
+        local frame = PreviewWanted(unit, general) and CreatePreview(unit)
         if frame then
             PositionPreview(unit, frame)
             refreshFrame(frame)
             frame:Show()
+        else
+            HideUnitPreview(unit)
         end
     end
 
@@ -613,11 +630,16 @@ local function PositionPreviewFrame(frame, index)
 end
 
 local function PositionCastbarPreviewUnit(unit)
-    if not EditModeCastbarPreviewActive() or not EnsureGeneralDB().castbarPlayerPreviewEnabled then
+    local general = EnsureGeneralDB()
+    if not EditModeCastbarPreviewActive() or not general.castbarPlayerPreviewEnabled then
         return false
     end
 
     if PREVIEW_UNITS[unit] then
+        if not PreviewWanted(unit, general) then
+            HideUnitPreview(unit)
+            return false
+        end
         local frame = CreatePreview(unit)
         PositionPreview(unit, frame)
         if frame then
@@ -730,11 +752,7 @@ end
 
 local function PagePreviewRestoreDefaults(unit)
     if PREVIEW_UNITS[unit] then
-        local frame = Frames.Get(unit .. "Preview")
-        if frame then
-            ClearPreviewTest(frame, unit)
-            frame:Hide()
-        end
+        HideUnitPreview(unit)
         if EnsureGeneralDB().castbarPlayerPreviewEnabled then
             UpdatePlayerCastbarPreview()
         end

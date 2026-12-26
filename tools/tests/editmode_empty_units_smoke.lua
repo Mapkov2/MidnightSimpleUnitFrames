@@ -586,6 +586,62 @@ StaysHidden("after it was switched off in Edit Mode")
 EM2.State.Exit("save")
 settle()
 StaysHidden("when Edit Mode closed")
+-- A castbar that is switched off or left to Blizzard has no mover, so Edit Mode shows no clickable preview bar for
+-- it either. Switching it on while Edit Mode is open brings its preview.
+do
+    local cb, g = core.Castbars, db.general
+    local off = { player = "BLIZZARD", target = "HIDE", focus = "HIDE" }
+    if not core.Client.SupportsUnit("focus") then off.focus = nil end
+    local function Shown(unit)
+        local preview = cb.Frames.Get(unit .. "Preview")
+        return preview ~= nil and preview:IsShown()
+    end
+    local function ExpectOff(moment)
+        for unit in pairs(off) do
+            assert(not Shown(unit), unit .. ": a switched-off castbar shows its preview bar " .. moment)
+            local mover = EM2.Movers.Get("castbar_" .. unit)
+            assert(not (mover and mover:IsShown()), unit .. ": a switched-off castbar has a mover " .. moment)
+        end
+    end
+    local function SetBackend(unit, backend)
+        cb.Backend.Set(unit, backend, g)
+        cb.Core.ApplyCastbarUnitAndSync(unit)
+        settle()
+    end
+    local existing = {}
+    for unit in pairs(off) do existing[unit] = cb.Frames[unit .. "Preview"] end
+    for _, fresh in ipairs({ false, true }) do
+        local name = fresh and " (first preview)" or " (kept preview)"
+        for unit, backend in pairs(off) do
+            cb.Frames[unit .. "Preview"] = not fresh and existing[unit] or nil
+            SetBackend(unit, backend)
+        end
+        assert(EM2.State.Enter("player"))
+        settle()
+        ExpectOff("when Edit Mode opened" .. name)
+        cb.Previews.UpdatePlayerCastbarPreview()
+        ExpectOff("after a preview refresh" .. name)
+        for unit in pairs(off) do assert(cb.Previews.PositionCastbarPreviewUnit(unit) == false, unit .. ": positioned a switched-off preview") end
+        ExpectOff("after a position pass" .. name)
+        for _, test in ipairs({ "SetPlayerCastbarTestMode", "SetTargetCastbarTestMode", "SetFocusCastbarTestMode" }) do
+            cb.Previews[test](true, true)
+            cb.Previews[test](false, true)
+        end
+        ExpectOff("after a test cast" .. name)
+        for unit, backend in pairs(off) do
+            SetBackend(unit, "MSUF")
+            assert(Shown(unit), unit .. ": switching the castbar on in Edit Mode did not show its preview" .. name)
+            cb.Previews["Set" .. unit:gsub("^%l", string.upper) .. "CastbarTestMode"](true, true)
+            assert(cb.Frames.Get(unit .. "Preview").MSUF_testMode == true, unit .. ": no test cast after switching on" .. name)
+            SetBackend(unit, backend)
+            assert(not Shown(unit), unit .. ": switching the castbar off in Edit Mode kept its preview" .. name)
+        end
+        EM2.State.Exit("save")
+        settle()
+        ExpectOff("after Edit Mode closed" .. name)
+    end
+    for unit in pairs(off) do SetBackend(unit, "MSUF") end
+end
 -- Unit Frames off also owns the fake Edit Mode samples. A late preview refresh
 -- must not show aura lanes or Player/Target/Focus castbars after entering Edit
 -- Mode with the system already stopped.

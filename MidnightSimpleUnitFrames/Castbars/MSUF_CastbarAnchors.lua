@@ -1218,6 +1218,13 @@ local function HideCastbar(frame, preview)
     if preview then preview:Hide() end
 end
 
+-- Edit Mode also creates and shows the preview of a castbar that was just switched on.
+local function PlaceCastbarPreview(unit, preview, positionPreview)
+    if Previews.PositionCastbarPreviewUnit(unit) then return Frames.Get(unit .. "Preview") end
+    if preview and positionPreview then positionPreview() end
+    return preview
+end
+
 -- Shared re-anchor for the Target and Focus castbars.
 local function ReanchorTargetOrFocusCastbarBase(unit)
     EnsureDB()
@@ -1230,8 +1237,7 @@ local function ReanchorTargetOrFocusCastbarBase(unit)
 
     local positionPreview = unit == "target" and Previews.PositionTargetCastbarPreview or Previews.PositionFocusCastbarPreview
     if not frame then
-        if preview and positionPreview then positionPreview() end
-        return nil, preview, g
+        return nil, PlaceCastbarPreview(unit, preview, positionPreview), g
     end
 
     if not ApplyTargetFocusCastbarPosition(frame, g, unit) then return end
@@ -1246,8 +1252,7 @@ local function ReanchorTargetOrFocusCastbarBase(unit)
     SetHeight(frame, desiredHeight)
     if preview then ApplyPlayerCastbarSizeAndLayout(preview, g, width, desiredHeight, preserveWidth) end
 
-    if preview and positionPreview then positionPreview() end
-    return frame, preview, g
+    return frame, PlaceCastbarPreview(unit, preview, positionPreview), g
 end
 
 local function RefreshCastbarVisualFollowers(frame, unit, general)
@@ -1311,10 +1316,7 @@ local function ReanchorPlayerCastBarBase()
     if Frames.playerPreview then
         ApplyPlayerCastbarSizeAndLayout(Frames.playerPreview, g, width, height, preserveWidth)
     end
-    if Frames.playerPreview and Previews.PositionPlayerCastbarPreview then
-        Previews.PositionPlayerCastbarPreview()
-    end
-    return Frames.player, Frames.playerPreview, g
+    return Frames.player, PlaceCastbarPreview("player", Frames.playerPreview, Previews.PositionPlayerCastbarPreview), g
 end
 
 function Anchors.ReanchorPlayerCastBar()
