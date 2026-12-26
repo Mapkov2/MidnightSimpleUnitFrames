@@ -1315,6 +1315,14 @@
       ]
     },
     {
+      "test": "tools/tests/group_native_aura_button_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ]
+    },
+    {
       "test": "tools/tests/group_debuff_stripe_smoke.lua",
       "phase": "runtime",
       "clients": [

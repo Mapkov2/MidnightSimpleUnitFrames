@@ -323,8 +323,8 @@ local function CompileDispelSensor(unit, frameSpec, groupMode, visual)
         anchor = symbolAnchor,
         x = symbolX,
         y = symbolY,
-        layer = visual == "corner" and (30 + ClampNumber(corner and corner.layer, 7, 0, 30))
-            or (visual == "symbol" and (30 + ClampNumber(symbol.layer, 8, 0, 30)))
+        layer = visual == "corner" and ClampNumber(corner and corner.layer, 7, 0, 30)
+            or (visual == "symbol" and ClampNumber(symbol.layer, 8, 0, 30))
             or (visual == "overlay" and ClampNumber(groupMode and overlay.dispelOverlayLayer or overlay.layer, 0, 0, 30) or borderLayer),
         detail = priorityDetail,
         strata = NormalizeFrameStrata(strata, "AUTO"),
