@@ -1,0 +1,119 @@
+name: Publish MSUF 8.0.0 Beta 9 and Suite 0.944 Beta stores
+run-name: Publish MSUF 8.0.0 Beta 9 and Suite 0.944 Beta to CurseForge and Wago
+on:
+  push:
+    branches: ['8.0']
+    paths: ['.github/workflows/publish-800-beta9-stores.yml']
+permissions:
+  contents: read
+concurrency: msuf-800-beta9-store-publication
+jobs:
+  publish:
+    if: github.repository == 'Mapkov2/MidnightSimpleUnitFrames' && github.ref == 'refs/heads/8.0' && github.run_attempt == 1 && github.event.before == 'c3635cf07b0f71bdd62ba1e5544710a81ddd65dc'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { addon: Core, store: CurseForge }
+          - { addon: Core, store: Wago }
+          - { addon: Suite, store: CurseForge }
+          - { addon: Suite, store: Wago }
+    name: Publish ${{ matrix.addon }} to ${{ matrix.store }}
+    steps:
+      - name: Read the exact released client matrix and resolver
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: c3635cf07b0f71bdd62ba1e5544710a81ddd65dc
+          persist-credentials: false
+      # Both archives are pinned to their published Beta digests.
+      - name: Verify existing Beta and publish identical archive
+        shell: pwsh
+        env:
+          ADDON: ${{ matrix.addon }}
+          STORE: ${{ matrix.store }}
+          GH_TOKEN: ${{ github.token }}
+          CF_API_KEY: ${{ matrix.store == 'CurseForge' && (secrets.CF_API_KEY || secrets.CURSEFORGE) || '' }}
+          WAGO_API_TOKEN: ${{ matrix.store == 'Wago' && secrets.WAGO_API_TOKEN || '' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'Mapkov2/MidnightSimpleUnitFrames'
+          $tag = 'v8.0.0-beta9'
+          $title = 'MSUF 8.0.0 Beta 9'
+          $archive = 'MSUF-8.0.0-beta9-Mainline-Vanilla-Mists-TBC.zip'
+          $expected = '16AF0C9832EC028A9DB42EFB62EFA33F94DE0B24021B0730A8BD6586BD613350'
+          $suite = $env:ADDON -ceq 'Suite'
+          if ($suite) {
+            $repo = 'Mapkov2/MSUF-Suite'
+            $tag = 'v0.944-beta'
+            $title = 'MSUF Suite 0.944 Beta'
+            $archive = 'MSUF-Suite-0.944-beta.zip'
+            $expected = '581870A270F0F530EA1065597550D1FE89BB1084DA27F677525A89084B764572'
+          }
+          $source = if ($suite) { '06ab4ccbbcfff953f0c993ade8298d5cf0628dc2' } else { 'c3635cf07b0f71bdd62ba1e5544710a81ddd65dc' }
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers
+          if ($release.draft -or !$release.prerelease -or $release.name -cne $title) { throw 'Unexpected GitHub Beta release.' }
+          if ((git rev-parse HEAD).Trim() -cne 'c3635cf07b0f71bdd62ba1e5544710a81ddd65dc') { throw 'Wrong release source.' }
+          $tagRef = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/git/ref/tags/$tag" -Headers $headers
+          if ($tagRef.object.type -cne 'commit' -or $tagRef.object.sha -cne $source) { throw 'Unexpected release tag commit.' }
+          $coreHead = Invoke-RestMethod -Uri "https://api.github.com/repos/Mapkov2/MidnightSimpleUnitFrames/git/ref/heads/8.0" -Headers $headers
+          $suiteHead = Invoke-RestMethod -Uri "https://api.github.com/repos/Mapkov2/MSUF-Suite/git/ref/heads/main" -Headers $headers
+          if ($coreHead.object.sha -cne $env:GITHUB_SHA -or $suiteHead.object.sha -cne '06ab4ccbbcfff953f0c993ade8298d5cf0628dc2') { throw 'Release branch moved.' }
+          $asset = @($release.assets | Where-Object { $_.name -ceq $archive })
+          if ($asset.Count -ne 1 -or $asset[0].digest -cne ('sha256:' + $expected.ToLowerInvariant())) { throw 'Expected exactly one release archive.' }
+          Invoke-WebRequest -Uri $asset[0].browser_download_url -OutFile $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -cne $expected) { throw 'Beta archive hash mismatch.' }
+          $notes = ([string]$release.body -split '(?m)^## Beta validation results')[0].Trim()
+          if ([string]::IsNullOrWhiteSpace($notes)) { throw 'Empty release notes.' }
+          if ($env:STORE -ceq 'CurseForge') {
+            if ([string]::IsNullOrWhiteSpace($env:CF_API_KEY)) { throw 'Missing CurseForge publishing secret.' }
+            $available = Invoke-RestMethod -Uri 'https://wow.curseforge.com/api/game/versions' -Headers @{ 'X-Api-Token' = $env:CF_API_KEY; Accept = 'application/json' }
+            $names = @(foreach ($entry in $available) { [string]$entry.name })
+            if ($suite) {
+              $versions = @('12.1.5','12.1.7','12.2.0','1.60.1')
+              if (@($versions | Where-Object { $names -cnotcontains $_ }).Count) { throw 'Missing Suite client version.' }
+            } else {
+              $versions = @(& './.github/scripts/resolve_release_game_versions.ps1' -ClientMatrixPath 'tools/classic-client-matrix.tsv' -AvailableNames $names)
+            }
+            if (!$suite -and $versions.Count -ne 7) { throw 'Missing supported client versions.' }
+            $metadata = [ordered]@{ changelog = $notes; changelogType = 'markdown'; displayName = $title; gameVersionNames = [string[]]$versions; releaseType = 'beta' }
+            $project = 1384660
+            $slug = 'midnightsimpleunitframes'
+            if ($suite) {
+              $project = 1743628
+              $slug = 'msuf-suite'
+              $metadata.relations = @{ projects = @(@{ slug = 'midnightsimpleunitframes'; projectID = 1384660; type = 'requiredDependency' }) }
+            }
+            $result = Invoke-RestMethod -Method Post -Uri "https://wow.curseforge.com/api/projects/$project/upload-file" -Headers @{ 'X-Api-Token' = $env:CF_API_KEY; Accept = 'application/json' } -Form @{ metadata = ($metadata | ConvertTo-Json -Depth 6 -Compress); file = Get-Item -LiteralPath $archive }
+            if (!$result.id) { throw 'CurseForge returned no file ID.' }
+            Write-Host "CurseForge accepted Beta file $($result.id), versions [$($versions -join ', ')], SHA256 $expected."
+            "https://www.curseforge.com/wow/addons/$slug/files/$($result.id)" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            if ([string]::IsNullOrWhiteSpace($env:WAGO_API_TOKEN)) { throw 'Missing Wago publishing secret.' }
+            $game = Invoke-RestMethod -Uri 'https://addons.wago.io/api/data/game'
+            if ($game.stability_values -cnotcontains 'beta') { throw 'Wago Beta channel unavailable.' }
+            $flavors = @($game.patches.PSObject.Properties)
+            $available = @(foreach ($flavor in $flavors) { foreach ($patch in $flavor.Value) { [string]$patch } })
+            $project = 'XKq9aoKy'
+            $slug = 'midnightsimpleunitframes'
+            if ($suite) {
+              $project = 'YK9xrV6L'
+              $slug = 'msuf-suite'
+              $versions = @('12.1.5','12.1.7','12.2.0','1.60.1')
+              $flavors = @($flavors | Where-Object { $_.Name -in @('retail','forever') })
+            } else {
+              $versions = @(& './.github/scripts/resolve_release_game_versions.ps1' -ClientMatrixPath 'tools/classic-client-matrix.tsv' -AvailableNames $available)
+            }
+            $metadata = [ordered]@{ label = $title; stability = 'beta'; changelog = $notes }
+            $assigned = @()
+            foreach ($flavor in $flavors) {
+              $patches = @($versions | Where-Object { @($flavor.Value) -ccontains $_ })
+              if ($patches.Count) { $metadata["supported_$($flavor.Name)_patches"] = [string[]]$patches; $assigned += $patches }
+            }
+            if ((!$suite -and $versions.Count -ne 7) -or $assigned.Count -ne $versions.Count -or @(Compare-Object $versions $assigned).Count) { throw 'Incomplete Wago client mapping.' }
+            $result = Invoke-RestMethod -Method Post -Uri "https://addons.wago.io/api/projects/$project/version" -Headers @{ Authorization = "Bearer $env:WAGO_API_TOKEN"; Accept = 'application/json' } -Form @{ metadata = ($metadata | ConvertTo-Json -Depth 6 -Compress); file = Get-Item -LiteralPath $archive }
+            if ($result.id) { Write-Host "Wago version ID $($result.id)" }
+            Write-Host "Wago accepted $title, versions [$($assigned -join ', ')], SHA256 $expected."
+            "https://addons.wago.io/addons/$slug" >> $env:GITHUB_STEP_SUMMARY
+          }
