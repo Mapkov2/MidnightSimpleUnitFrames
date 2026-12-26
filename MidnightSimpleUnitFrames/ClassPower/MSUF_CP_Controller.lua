@@ -1121,6 +1121,22 @@ end
 end
 Refresh.ResolveMaxPower = MSUF.ClassPowerConfig.CreateMaxResolver(UnitPowerMax, C_Spell, ClassicSpellMaxApplications)
 
+function Refresh.ClearShardPrediction()
+    CP.wlPredDelta, CP.wlCastBarID, CP.wlCastGUID = 0, nil, nil
+end
+
+--- A layout change may keep a prediction, but only START can create one.
+function Refresh.ShardCastIsCurrent()
+    if not _cpDB.showPrediction or CP.powerType ~= PT.SoulShards then return false end
+    local guid, _, spellID, barID = select(7, UnitCastingInfo("player"))
+    if not NotSecret(spellID) or not spellID then return false end
+    local spec = GetSpec and GetSpec()
+    local deltas = spec and CPConst.WL_SHARD_DELTAS[spec]
+    if not deltas or deltas[spellID] ~= CP.wlPredDelta then return false end
+    if CP.wlCastBarID and barID then return CP.wlCastBarID == barID end
+    return CP.wlCastGUID and NotSecret(guid) and CP.wlCastGUID == guid
+end
+
 --- Active branch: build, lay out, compile and dispatch the first update.
 function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode, isAuraPower)
     CP_Create(playerFrame)
@@ -1162,8 +1178,10 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
         RefreshChargedPoints()
     end
 
-    --- Warlock: reset prediction state
-    CP.wlPredDelta, CP.wlCastBarID, CP.wlCastGUID = 0, nil, nil
+    if PLAYER_CLASS == "WARLOCK" and (CP.wlPredDelta ~= 0 or CP.wlCastBarID or CP.wlCastGUID)
+        and (CP.wlPredDelta == 0 or not Refresh.ShardCastIsCurrent()) then
+        Refresh.ClearShardPrediction()
+    end
 
     --- Runtime OnUpdate policy: only the active mode may keep a tick path alive.
     if renderMode ~= CPK.MODE.RUNE_CD and CP_StopRuneOnUpdates then
@@ -1259,7 +1277,9 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
     CP.isVehicle = false
     CP.updateFn = nil
     CP.modeProfile = nil
-    CP.wlPredDelta, CP.wlCastBarID, CP.wlCastGUID = 0, nil, nil
+    if PLAYER_CLASS == "WARLOCK" and (CP.wlPredDelta ~= 0 or CP.wlCastBarID or CP.wlCastGUID) then
+        Refresh.ClearShardPrediction()
+    end
     CP.spStacks = 0
     CP.spExpires = nil
 end
@@ -1608,6 +1628,13 @@ local function ClassPowerOnRareEvent(event, arg1)
             CP_RunActiveUpdate(CP.powerType, CP.currentMax)
         end
         return
+    end
+
+    -- Different specs can share the same generator and render mode.
+    if PLAYER_CLASS == "WARLOCK" and (CP.wlPredDelta ~= 0 or CP.wlCastBarID or CP.wlCastGUID)
+        and (event == "PLAYER_ENTERING_WORLD" or event == "ACTIVE_PLAYER_SPECIALIZATION_CHANGED"
+            or (event == "PLAYER_SPECIALIZATION_CHANGED" and arg1 == "player")) then
+        Refresh.ClearShardPrediction()
     end
 
     --- Rare: only rebuild on actual structural changes; otherwise do a light re-sync.
