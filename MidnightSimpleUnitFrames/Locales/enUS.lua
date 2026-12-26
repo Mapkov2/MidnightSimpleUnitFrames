@@ -778,6 +778,9 @@ L["Tooltip - Frame"] = "Tooltip - Frame"
 L["Tooltip bounds"] = "Tooltip bounds"
 L["Tooltip settings"] = "Tooltip settings"
 L["Managed by its addon"] = "Managed by its addon"
+L["That profile name is too long. Choose a shorter one."] = "That profile name is too long. Choose a shorter one."
+L["Copied '%s' to '%s'."] = "Copied '%s' to '%s'."
+L["Renamed '%s' to '%s'."] = "Renamed '%s' to '%s'."
 end
 
 L["|cffffd700MSUF:|r Group Frames reset to defaults."] = "|cffffd700MSUF:|r Group Frames reset to defaults."

@@ -8972,6 +8972,9 @@ L["Tooltip - Frame"] = "滑鼠提示 - 框架"
 L["Tooltip bounds"] = "滑鼠提示範圍"
 L["Tooltip settings"] = "滑鼠提示設定"
 L["Managed by its addon"] = "由其插件管理"
+L["That profile name is too long. Choose a shorter one."] = "該設定檔名稱過長，請使用較短的名稱。"
+L["Copied '%s' to '%s'."] = "已複製「%s」->「%s」。"
+L["Renamed '%s' to '%s'."] = "已重新命名「%s」->「%s」。"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhTW", LoadLocale, nil, true)

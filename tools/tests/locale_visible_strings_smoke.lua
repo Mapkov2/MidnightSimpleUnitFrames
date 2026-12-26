@@ -14,6 +14,8 @@ local CORE = {
     "Attach all unit frames to the\nEssential Cooldown Manager.",
     "Left-click: pick a frame that all unit frames attach to.\nPicking one stops attaching them to the Cooldown Manager.",
     "Unit frames are attached to %s.\nLeft-click: pick another frame.\nRight-click: clear the anchor (back to the screen).",
+    -- Profile messages in chat
+    "That profile name is too long. Choose a shorter one.", "Copied '%s' to '%s'.", "Renamed '%s' to '%s'.",
 }
 local MENU = {}
 

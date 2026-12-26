@@ -391,7 +391,7 @@ def core_locale_keys(source):
         if kind != "name" or i + 2 >= len(tokens):
             continue
         op = tokens[i + 1][0]
-        if name in {"Chat", "ChatLine", "ProfileChatLine"} and op == "(":
+        if name in {"Chat", "ChatLine", "ProfileChat", "ProfileChatLine"} and op == "(":
             i += 2  # tone, comma
         elif not ((name in {"Tr", "Translate", "translate", "HelpText"} and op == "(")
                   or (name == "L" and op == "[") or (name == "help" and op == "=")):
@@ -412,7 +412,7 @@ def render_core_pack(root, paths, dynamic_keys, packs):
         if path.startswith(LOCALE_DIR + "/"):
             continue
         source = (root / path).read_text(encoding="utf-8-sig")
-        if re.search(r"\b(?:Tr|Translate|translate|HelpText|Chat|ChatLine|ProfileChatLine|L|help)\b", source):
+        if re.search(r"\b(?:Tr|Translate|translate|HelpText|Chat|ChatLine|ProfileChat|ProfileChatLine|L|help)\b", source):
             keys.update(core_locale_keys(source))
     keys = sorted(keys.intersection(set().union(*packs.values())))
     # Until ADDON_LOADED the saved language is unknown. A single literal per

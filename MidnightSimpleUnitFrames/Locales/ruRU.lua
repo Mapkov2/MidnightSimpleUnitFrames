@@ -8982,6 +8982,9 @@ L["Tooltip - Frame"] = "Подсказка – рамка"
 L["Tooltip bounds"] = "Границы подсказки"
 L["Tooltip settings"] = "Настройки подсказок"
 L["Managed by its addon"] = "Управляется своим аддоном"
+L["That profile name is too long. Choose a shorter one."] = "Это название профиля слишком длинное. Выберите более короткое."
+L["Copied '%s' to '%s'."] = "Скопировано: «%s» -> «%s»."
+L["Renamed '%s' to '%s'."] = "Переименовано: «%s» -> «%s»."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale, nil, true)

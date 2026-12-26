@@ -8988,6 +8988,9 @@ L["Tooltip - Frame"] = "Infobulle – Cadre"
 L["Tooltip bounds"] = "Limites de l'infobulle"
 L["Tooltip settings"] = "Réglages des infobulles"
 L["Managed by its addon"] = "Géré par son addon"
+L["That profile name is too long. Choose a shorter one."] = "Ce nom de profil est trop long. Choisissez-en un plus court."
+L["Copied '%s' to '%s'."] = "« %s » copié vers « %s »."
+L["Renamed '%s' to '%s'."] = "« %s » renommé en « %s »."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("frFR", LoadLocale, nil, true)

@@ -8968,6 +8968,9 @@ L["Tooltip - Frame"] = "툴팁 - 프레임"
 L["Tooltip bounds"] = "툴팁 영역"
 L["Tooltip settings"] = "툴팁 설정"
 L["Managed by its addon"] = "해당 애드온에서 관리"
+L["That profile name is too long. Choose a shorter one."] = "프로필 이름이 너무 깁니다. 더 짧은 이름을 선택하세요."
+L["Copied '%s' to '%s'."] = "'%s' -> '%s' 복사했습니다."
+L["Renamed '%s' to '%s'."] = "'%s' -> '%s' 이름을 바꿨습니다."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale, nil, true)

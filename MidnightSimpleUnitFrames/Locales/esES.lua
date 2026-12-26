@@ -8971,6 +8971,9 @@ L["Tooltip - Frame"] = "Descripción: marco"
 L["Tooltip bounds"] = "Límites de la descripción"
 L["Tooltip settings"] = "Ajustes de las descripciones"
 L["Managed by its addon"] = "Gestionado por su addon"
+L["That profile name is too long. Choose a shorter one."] = "Ese nombre de perfil es demasiado largo. Elige uno más corto."
+L["Copied '%s' to '%s'."] = "Se copió «%s» -> «%s»."
+L["Renamed '%s' to '%s'."] = "Se cambió el nombre de «%s» -> «%s»."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("esES", LoadLocale, nil, true)
