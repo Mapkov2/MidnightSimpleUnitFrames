@@ -347,7 +347,7 @@ end
 local TOOLTIP_KEYS = {
     unitTooltipProvider = { GAME = true, MSUF = true },
     unitTooltipAnchor = { EXTERNAL = true, FIXED = true, CURSOR = true },
-    unitTooltipMode = { ALWAYS = true, OOC = true, MODIFIER = true, NEVER = true },
+    unitTooltipMode = { ALWAYS = true, OOC = true, COMBAT_MODIFIER = true, MODIFIER = true, NEVER = true },
     unitTooltipModifier = { ALT = true, CTRL = true, SHIFT = true },
 }
 
@@ -356,11 +356,16 @@ local function GetUnitFrameTooltipSetting(key)
     return MSUF.Tooltips.GetGeneral()[key]
 end
 
-local function SetUnitFrameTooltipSetting(key, value)
-    if PlayerInCombat() or MSUF.Util.IsSecret(key) or MSUF.Util.IsSecret(value) then return false end
+-- Whether this host knows a tooltip choice: the Suite's page offers only those.
+local function AcceptsUnitFrameTooltipSetting(key, value)
+    if MSUF.Util.IsSecret(key) or MSUF.Util.IsSecret(value) then return false end
     if type(key) ~= "string" or type(value) ~= "string" then return false end
     local allowed = TOOLTIP_KEYS[key]
-    if not allowed or not allowed[value] then return false end
+    return allowed ~= nil and allowed[value] == true
+end
+
+local function SetUnitFrameTooltipSetting(key, value)
+    if PlayerInCombat() or not AcceptsUnitFrameTooltipSetting(key, value) then return false end
     local tooltips = MSUF.Tooltips
     local general = tooltips.GetGeneral()
     general[key] = value
@@ -429,6 +434,7 @@ local API = {
     GetNativeUnitFrameTooltip = function() return MSUF.Tooltips.NativeUnitTooltip end,
     GetUnitFrameTooltipSetting = GetUnitFrameTooltipSetting,
     SetUnitFrameTooltipSetting = SetUnitFrameTooltipSetting,
+    AcceptsUnitFrameTooltipSetting = AcceptsUnitFrameTooltipSetting,
     SetUnitFrameTooltipPanelStyler = function(styler) return MSUF.Tooltips.SetPanelStyler(styler) end,
     -- Optional v1 diagnostic shared by the slash command and Suite Dev Mode.
     GetTaintReport = function() return MSUF.TaintReport end,

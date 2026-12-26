@@ -1,7 +1,8 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = assert(arg[2])
 local MW = dofile(root .. "/tools/tests/menu_core_world.lua")
-local mw = MW.Open(root, flavor, { page = "opt_fonts", clientScriptBindings = true, nativeButtonLifecycle = true })
+local mw = MW.Open(root, flavor, { page = "opt_fonts", clientScriptBindings = true, nativeButtonLifecycle = true,
+    beforeCore = function(world) MW.InstallNativeUnitInputs(world) end })
 local M, link = mw.M, mw.core.SuiteLink
 
 local function ReadTooltipControls()
@@ -53,6 +54,49 @@ assert(why == M.Format("Needs %s: %s", M.Tr("Tooltip source"), M.Tr("GameTooltip
 disabled = ExternalAnchorRow("GAME")
 assert(not disabled, "Addon / Blizzard controlled is greyed with GameTooltip")
 mw.env.MSUF_DB.general.unitTooltipProvider = nil
+
+-- When the tooltips show: five choices, the key row only for the two that need a key, one Undo step per choice and the
+-- page reset back to the default. Core repairs an unknown choice, so the new one has to survive the defaults pass.
+do
+    mw.world.widgets.Methods.IsForbidden = function() return false end
+    local factory = assert(mw.core.ProfileFields.CopySnapshot(M.EnsureDB()))
+    mw.core.MSUF_CreateFactoryDefaultProfile = function() return assert(mw.core.ProfileFields.CopySnapshot(factory)) end
+    local general = mw.env.MSUF_DB.general
+    local controls = ReadTooltipControls()
+    local shown, key = controls["Show unit frame tooltips"], controls["Modifier key"]
+    local function Pick(value)
+        shown:Click()
+        for _, row in ipairs(mw.world.widgets.frames) do
+            if row:IsShown() and row._msuf2Owner == shown and row._msuf2Value == value then
+                row:Click("LeftButton")
+                mw:RunTimers()
+                return
+            end
+        end
+        error("Show unit frame tooltips does not offer " .. value)
+    end
+    for _, choice in ipairs({ { "OOC", "Only out of combat" }, { "COMBAT_MODIFIER", "In combat only while holding a key", true },
+        { "NEVER", "Never" }, { "MODIFIER", "Only while holding a key", true }, { "ALWAYS", "Always, also in combat" } }) do
+        local before = general.unitTooltipMode
+        Pick(choice[1])
+        assert(general.unitTooltipMode == choice[1], "the menu did not save " .. choice[1])
+        assert(key:IsEnabled() == (choice[3] == true), "the key row does not follow " .. choice[1])
+        assert((M.Widgets.DisabledReasonText(key) == nil) == (choice[3] == true), "the greyed key row has no reason for " .. choice[1])
+        assert(M.Undo(), "Undo refused " .. choice[1])
+        mw:RunTimers()
+        assert(general.unitTooltipMode == before, "Undo did not bring " .. before .. " back")
+        Pick(choice[1])
+        mw.core.PublicGlobals.MSUF_EnsureDB(true)
+        general = mw.env.MSUF_DB.general
+        assert(general.unitTooltipMode == choice[1], "the defaults pass replaced " .. choice[1])
+    end
+    Pick("COMBAT_MODIFIER")
+    general.unitTooltipModifier = "CTRL"
+    assert(M.ResetPageToDefaults("opt_misc"), "the page reset was refused")
+    mw:RunTimers()
+    general = mw.env.MSUF_DB.general
+    assert(general.unitTooltipMode == "ALWAYS" and general.unitTooltipModifier == "ALT", "the page reset kept the choice or its key")
+end
 
 -- A switch the client can never run is not shown there (UX12 C8-12), instead of sitting greyed without a word.
 local function BlizzardSwitch(world)

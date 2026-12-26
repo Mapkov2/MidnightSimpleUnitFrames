@@ -113,8 +113,8 @@ end
 
 -- 7.0: AuraControls.AddAuraTooltipHelp.
 local function AuraTooltipTip()
-    return { "Aura tooltip", M.Format("Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only "
-        .. "unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.",
+    return { "Aura tooltip", M.Format("Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects "
+        .. "only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.",
         M.NavPath("opt_misc", "Unit frame tooltips")) }
 end
 -- The Classic aura backends mark stealable buffs from their own scan, so the native AuraButton note is not true there.

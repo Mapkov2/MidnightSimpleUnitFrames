@@ -736,7 +736,9 @@ end
 
 Destination("general.unitTooltipMode", "unit tooltip combat|hide unit tooltips in combat|hide tooltips in combat|" ..
     "turn off mouseover tooltip combat|disable tooltips in combat|mouseover tooltip combat|tooltips im kampf ausblenden|" ..
-    "tooltip im kampf ausblenden|mauszeiger tooltip im kampf|tooltips nur ausserhalb des kampfes")
+    "tooltip im kampf ausblenden|mauszeiger tooltip im kampf|tooltips nur ausserhalb des kampfes|" ..
+    "tooltip in combat only with a key|tooltip only with ctrl in combat|show tooltips in combat|" ..
+    "tooltip im kampf nur mit taste|tooltip im kampf nur mit strg|tooltips im kampf anzeigen")
 Destination("general.showGCDBar", "where s the gcd sparkle|gcd sparkle|gcd flash|gcd indicator|gcd anzeige|global cooldown indicator")
 Destination("general.powerColorMode", "power bar colors")
 Destination("msufsuite.nameplates.enemyCastEnabled", "enemy cast visibility")

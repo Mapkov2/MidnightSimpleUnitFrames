@@ -14,7 +14,8 @@
 -- hold; non-players, a frame no longer hovered, a hidden tooltip and other
 -- tooltips draw nothing; a refresh while hovered draws again; without
 -- Raider.IO no post-call is added. It also pins, on MSUF's own unit frames, that
--- the open tooltip moves on to the next unit the hovered frame shows.
+-- the open tooltip moves on to the next unit the hovered frame shows, and that each of the five "Show unit frame
+-- tooltips" choices holds before, during and after a fight, with the key up and down.
 --
 -- Plain Lua 5.1, repo root as arg 1; one flavor as arg 2, or Mainline, Forever
 -- and Vanilla.
@@ -379,6 +380,101 @@ local function RunUnitChanges(flavor, ptr)
         Reads(nil, "after it was closed")
         Mouse(frame, false)
     end
+
+    -- The five choices. Each row: out of combat, combat starts with the mouse on the frame, the key goes down, the key
+    -- goes up, combat ends, and the same for a first hover inside the fight (its third entry is the end of combat).
+    local MODES = {
+        { "ALWAYS", { true, true, true, true, true }, { true, true, true } },
+        -- Closed by the fight, it opens again with the next hover.
+        { "OOC", { true, false, false, false, false }, { false, false, false } },
+        { "COMBAT_MODIFIER", { true, false, true, false, true }, { false, true, true } },
+        { "MODIFIER", { false, false, true, false, false }, { false, true, false } },
+        { "NEVER", { false, false, false, false, false }, { false, false, false } },
+    }
+    local watcher
+    local function WatchesKey() return watcher ~= nil and watcher.events.MODIFIER_STATE_CHANGED == true end
+    for _, candidate in ipairs(world.widgets.frames) do
+        if candidate.events and candidate.events.PLAYER_REGEN_DISABLED and candidate.events.PLAYER_ENTERING_WORLD
+            and candidate:GetScript("OnEvent") and not watcher then
+            local before = candidate.events.MODIFIER_STATE_CHANGED
+            Tooltips.TrackUnitHover(frame, "target")
+            if not before and candidate.events.MODIFIER_STATE_CHANGED then watcher = candidate end
+            Tooltips.HideUnit(frame)
+        end
+    end
+    Check(watcher, flavor .. ": the tooltip event frame was not found")
+    local function Key(down)
+        alt = down
+        world:FireEvent("MODIFIER_STATE_CHANGED", "LALT", down and 1 or 0)
+    end
+    local function Expect(shown, when) Reads(shown and "Hogger" or nil, when) end
+    db.general.unitTooltipModifier = "ALT"
+    for _, style in ipairs({ "GAME", "MSUF" }) do
+        for _, row in ipairs(MODES) do
+            local mode, open, first = row[1], row[2], row[3]
+            db.general.unitTooltipProvider, db.general.unitTooltipAnchor, db.general.unitTooltipMode = style, "FIXED", mode
+            Tooltips.Refresh()
+            Check(db.general.unitTooltipMode == mode, flavor .. ": the choice " .. mode .. " was not kept")
+            place = ("%s style, mode %s"):format(style, mode)
+            names.target = "Hogger"
+            Mouse(frame, true)
+            Expect(open[1], "out of combat")
+            Check(WatchesKey() == (mode == "MODIFIER"), place .. ": the key is watched out of combat")
+            world:EnterCombat()
+            Expect(open[2], "after combat started")
+            Key(true)
+            Expect(open[3], "with the key down in combat")
+            Key(false)
+            Expect(open[4], "with the key up in combat")
+            world:LeaveCombat()
+            Expect(open[5], "after combat ended")
+            Check(WatchesKey() == (mode == "MODIFIER"), place .. ": the key is still watched after combat")
+            Mouse(frame, false)
+            Reads(nil, "after the mouse left")
+            Check(not WatchesKey(), place .. ": the key is watched without a hover")
+            world:EnterCombat()
+            Check(not WatchesKey(), place .. ": a fight without a hover watches the key")
+            Mouse(frame, true)
+            Expect(first[1], "on the first hover in combat")
+            Key(true)
+            Expect(first[2], "on the first hover in combat with the key")
+            Key(false)
+            world:LeaveCombat()
+            Expect(first[3], "on the first hover in combat after it ended")
+            Mouse(frame, false)
+            Reads(nil, "after the mouse left again")
+        end
+        -- The key held while combat starts keeps the tooltip; another unit under the mouse is the one the key shows; a
+        -- mouse that left the frame during the fight brings nothing back.
+        db.general.unitTooltipMode = "COMBAT_MODIFIER"
+        Tooltips.Refresh()
+        Mouse(frame, true)
+        alt = true
+        world:EnterCombat()
+        Expect(true, "with the key held while combat started")
+        Key(false)
+        Expect(false, "after that key was released")
+        Becomes(change, "Gamon")
+        Reads(nil, "for a new target without the key")
+        Key(true)
+        Reads("Gamon", "for a new target with the key")
+        Key(false)
+        Mouse(frame, false)
+        Key(true)
+        Reads(nil, "with the key but without the mouse")
+        Key(false)
+        world:LeaveCombat()
+        Reads(nil, "after a fight the mouse left in")
+        Becomes(change, "Hogger")
+    end
+    -- The Suite's page asks which choices this Core knows before it offers them.
+    local api = world.core.HostAPI
+    for _, row in ipairs(MODES) do
+        Check(api.AcceptsUnitFrameTooltipSetting("unitTooltipMode", row[1]) and api.SetUnitFrameTooltipSetting("unitTooltipMode", row[1])
+            and api.GetUnitFrameTooltipSetting("unitTooltipMode") == row[1], flavor .. ": the host refuses " .. row[1])
+    end
+    Check(not api.AcceptsUnitFrameTooltipSetting("unitTooltipMode", "SOMETIMES") and not api.AcceptsUnitFrameTooltipSetting("mode", "ALWAYS")
+        and not api.AcceptsUnitFrameTooltipSetting("unitTooltipMode", SECRET), flavor .. ": the host accepts an unknown choice")
 end
 
 for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanilla" }) do

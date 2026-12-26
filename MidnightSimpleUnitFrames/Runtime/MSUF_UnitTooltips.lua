@@ -107,6 +107,7 @@ local TOOLTIP_ANCHOR_FIXED = "FIXED"
 local TOOLTIP_ANCHOR_CURSOR = "CURSOR"
 local TOOLTIP_MODE_ALWAYS = "ALWAYS"
 local TOOLTIP_MODE_OOC = "OOC"
+local TOOLTIP_MODE_COMBAT_MODIFIER = "COMBAT_MODIFIER"
 local TOOLTIP_MODE_MODIFIER = "MODIFIER"
 local TOOLTIP_MODE_NEVER = "NEVER"
 local TOOLTIP_MOD_ALT = "ALT"
@@ -115,6 +116,7 @@ local TOOLTIP_MOD_SHIFT = "SHIFT"
 
 local function MSUF_NormalizeTooltipModeValue(mode)
     if mode == TOOLTIP_MODE_OOC
+        or mode == TOOLTIP_MODE_COMBAT_MODIFIER
         or mode == TOOLTIP_MODE_MODIFIER
         or mode == TOOLTIP_MODE_NEVER
     then
@@ -141,7 +143,7 @@ local function MSUF_TooltipModeAllowed(mode, modifier)
     if mode == TOOLTIP_MODE_OOC then
         return not InCombat()
     end
-    if mode == TOOLTIP_MODE_MODIFIER then
+    if mode == TOOLTIP_MODE_MODIFIER or mode == TOOLTIP_MODE_COMBAT_MODIFIER and InCombat() then
         modifier = MSUF_NormalizeTooltipModifierValue(modifier)
         if modifier == TOOLTIP_MOD_CTRL then return IsControlKeyDown and IsControlKeyDown() end
         if modifier == TOOLTIP_MOD_SHIFT then return IsShiftKeyDown and IsShiftKeyDown() end
@@ -643,7 +645,9 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     local exists = UnitExists(unit)
     if not MSUF_UnitInfo_IsSecret(exists) and not exists then return false end
     local cache = MSUF_GetTooltipCache()
-    if cache.mode == TOOLTIP_MODE_MODIFIER then MSUF_TrackUnitTooltipHover(owner, unit) end
+    if cache.mode == TOOLTIP_MODE_MODIFIER or cache.mode == TOOLTIP_MODE_COMBAT_MODIFIER and InCombat() then
+        MSUF_TrackUnitTooltipHover(owner, unit)
+    end
     local g = cache.general
     local provider, anchor = cache.provider, cache.anchor
     -- Fast disabled path: when the mode is NEVER, never reach gt:SetUnit (the
@@ -739,7 +743,7 @@ local function MSUF_HandleTooltipModifier()
     -- A roster change can hand a party or raid button another unit while the mouse rests on it.
     local unit = owner and owner.MSUFUnitKey or hoveredTooltipUnit
     local portrait = owner and owner.MSUFPortraitClickTarget
-    if cache.mode ~= TOOLTIP_MODE_MODIFIER
+    if cache.mode ~= TOOLTIP_MODE_MODIFIER and cache.mode ~= TOOLTIP_MODE_COMBAT_MODIFIER
         or not (owner and unit and ((portrait and portrait._msufPortraitHovered)
             or (owner.IsMouseOver and owner:IsMouseOver()))) then
         MSUF_ClearUnitTooltipHover(owner)
@@ -752,6 +756,16 @@ local function MSUF_HandleTooltipModifier()
     else
         MSUF_ClearTrackedGameTooltip(owner)
     end
+end
+
+-- "In combat only while holding a key" at a combat edge: the open tooltip closes unless the key is held and is
+-- watched from then on; the end of combat shows the hovered frame's tooltip again and stops watching the key.
+local function MSUF_ApplyTooltipCombatEdge()
+    local inCombat = InCombat()
+    local owner = inCombat and Tooltips.PanelOwner()
+    if owner then MSUF_TrackUnitTooltipHover(owner, owner.MSUFUnitKey or unitGameTooltip._msufUnitTooltipUnit) end
+    MSUF_HandleTooltipModifier()
+    if not inCombat then MSUF_ClearUnitTooltipHover() end
 end
 
 -- Assign the forward-declared fast-path recompute (see MSUF_GetTooltipCache).
@@ -769,6 +783,10 @@ MSUF_RecomputeHoverInert = function(event)
         inert = InCombat(event) and true or false
     else
         inert = false
+        if event and mode == TOOLTIP_MODE_COMBAT_MODIFIER then
+            InCombat(event) -- The rest of this event's work asks without it.
+            MSUF_ApplyTooltipCombatEdge()
+        end
     end
     if inert == Tooltips.hoverInert then return end
     Tooltips.hoverInert = inert

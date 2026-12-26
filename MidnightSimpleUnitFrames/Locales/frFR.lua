@@ -7407,7 +7407,7 @@ L["Color ramp"] = "Dégradé de couleurs"
 L["Colors names of non-player units. NPC / Reaction uses hostile, neutral and friendly colors; Class Color uses the NPC's class and falls back to reaction."] = "Colore les noms des unités non-joueurs. « Couleur PNJ / réaction » utilise les couleurs hostile, neutre et amicale ; « Couleur de classe » utilise la classe du PNJ et se rabat sur la réaction."
 L["Container"] = "Conteneur"
 L["Container name"] = "Nom du conteneur"
-L["Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Contrôle cette rangée d'auras indépendamment. Toujours / Hors combat / Modificateur / Jamais sous %s n'affectent que les cadres d'unité et de groupe. Les auras ne reprennent que l'apparence Blizzard/MSUF choisie et le placement au curseur."
+L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Contrôle cette rangée d'auras indépendamment. Le choix « Afficher les infobulles des cadres d’unité » sous %s n'affecte que les cadres d'unité et de groupe. Les auras ne reprennent que l'apparence Blizzard/MSUF choisie et le placement au curseur."
 L["Cooldown anchor"] = "Ancrage du temps de recharge"
 L["Cooldown safe"] = "Temps de recharge sûr"
 L["Cooldown size"] = "Taille du temps de recharge"
@@ -9382,6 +9382,10 @@ L["Opens: Frames > Unit Frames > All frames > Castbar"] = "Ouvre : Cadres > Cadr
 L["Opens: Frames > Unit Frames > All frames > Texture"] = "Ouvre : Cadres > Cadres d’unité > Tous les cadres > Texture"
 L["Opens: Frames > Unit Frames > All frames > Absorbs and effects"] = "Ouvre : Cadres > Cadres d’unité > Tous les cadres > Absorptions et effets"
 L["Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath"] = "Ouvre : Cadres > Cadres d’unité > Joueur > Barre d'incantation > Barres de minuterie > Souffle"
+L["Always, also in combat"] = "Toujours, même en combat"
+L["Only out of combat"] = "Uniquement hors combat"
+L["In combat only while holding a key"] = "En combat, seulement touche maintenue"
+L["Only while holding a key"] = "Seulement touche maintenue"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("frFR", LoadLocale, nil, true)

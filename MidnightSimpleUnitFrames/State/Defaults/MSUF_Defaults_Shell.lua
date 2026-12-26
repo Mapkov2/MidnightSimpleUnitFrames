@@ -293,7 +293,7 @@ local function MSUF_Defaults_Stage_SeedHighlightStatusTooltipDefaults(profileDB,
     elseif g.unitTooltipMode == "OFF" then
         g.unitTooltipMode = "NEVER"
     elseif g.unitTooltipMode ~= "ALWAYS" and g.unitTooltipMode ~= "OOC"
-        and g.unitTooltipMode ~= "MODIFIER" and g.unitTooltipMode ~= "NEVER" then
+        and g.unitTooltipMode ~= "COMBAT_MODIFIER" and g.unitTooltipMode ~= "MODIFIER" and g.unitTooltipMode ~= "NEVER" then
         g.unitTooltipMode = "ALWAYS"
     end
     if g.unitTooltipModifier == nil then

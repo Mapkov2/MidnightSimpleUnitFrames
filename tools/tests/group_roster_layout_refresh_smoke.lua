@@ -691,6 +691,25 @@ do
     Party({ "player", "party1" }, "Betty")
     Reads("Betty", "GAME tooltip over party1 after Alice left")
     Leave("GAME tooltip over party1")
+    -- In combat only while holding a key: the group frame under the mouse follows both combat edges.
+    for _, style in ipairs({ "GAME", "MSUF" }) do
+        local label = style .. " tooltip with a key only in combat"
+        alt = false
+        Hover("party1", style, "COMBAT_MODIFIER")
+        Reads("Betty", label .. ", before combat")
+        h:EnterCombat()
+        Reads(nil, label .. ", combat started")
+        Party({ "player", "party1" }, "Carol")
+        Alt(true)
+        Reads("Carol", label .. ", key held")
+        Alt(false)
+        Reads(nil, label .. ", key released")
+        h:LeaveCombat()
+        h:RunDeferred()
+        Reads("Carol", label .. ", after combat")
+        Leave(label)
+        Party({ "player", "party1" }, "Betty")
+    end
 end
 
 assert(#h.violations == 0, h.violations[1])

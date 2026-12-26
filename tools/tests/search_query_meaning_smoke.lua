@@ -378,6 +378,7 @@ for _, item in ipairs({
     { "How do I make my target frame transparent?", "target.opacityEnabled" },
     { "How do I show the time left on my cast?", "general.showPlayerCastTime" },
     { "Where do I turn off tooltips while fighting?", "general.unitTooltipMode" },
+    { "tooltip only with ctrl in combat", "general.unitTooltipMode" }, { "Tooltip im Kampf nur mit Strg", "general.unitTooltipMode" },
     { "Wo stelle ich die Ausrichtung meiner Gruppenrahmen ein?", "gf_party.growth" },
     { "show missing health", "player.textCenter" }, { "fehlende Gesundheit anzeigen", "player.textCenter" },
     { "Make the player name text larger", "player.nameFontSize" }, { "Where do I hide the target of target?", "targettarget.enabled" },

@@ -7537,7 +7537,7 @@ L["Color ramp"] = "颜色渐变"
 L["Colors names of non-player units. NPC / Reaction uses hostile, neutral and friendly colors; Class Color uses the NPC's class and falls back to reaction."] = "为非玩家单位的名称着色。“NPC / 反应颜色”使用敌对、中立和友好颜色；“职业颜色”使用 NPC 的职业，无职业时回退为反应颜色。"
 L["Container"] = "容器"
 L["Container name"] = "容器名称"
-L["Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "独立控制此光环行。%s 中的“始终 / 非战斗 / 修饰键 / 从不”仅影响单位和团队框体。光环只会沿用所选的 Blizzard/MSUF 外观和光标放置方式。"
+L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "独立控制此光环行。%s 中的“显示单位框体鼠标提示”仅影响单位和团队框体。光环只会沿用所选的 Blizzard/MSUF 外观和光标放置方式。"
 L["Cooldown anchor"] = "冷却时间锚点"
 L["Cooldown safe"] = "冷却安全"
 L["Cooldown size"] = "冷却时间大小"
@@ -9530,6 +9530,10 @@ L["Opens: Frames > Unit Frames > All frames > Castbar"] = "打开：框架 > 单
 L["Opens: Frames > Unit Frames > All frames > Texture"] = "打开：框架 > 单位框体 > 所有框体 > 材质"
 L["Opens: Frames > Unit Frames > All frames > Absorbs and effects"] = "打开：框架 > 单位框体 > 所有框体 > 吸收和效果"
 L["Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath"] = "打开：框架 > 单位框体 > 玩家 > 施法条 > 计时条 > 呼吸"
+L["Always, also in combat"] = "总是，战斗中也显示"
+L["Only out of combat"] = "仅在非战斗中"
+L["In combat only while holding a key"] = "战斗中仅在按住按键时"
+L["Only while holding a key"] = "仅在按住按键时"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale, nil, true)

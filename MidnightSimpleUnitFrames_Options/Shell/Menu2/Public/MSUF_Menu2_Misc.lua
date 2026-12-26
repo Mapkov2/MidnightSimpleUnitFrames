@@ -67,7 +67,8 @@ local function Meta(path, classification, exact)
     return ControlMeta("opt_misc", "global", path, classification, exact)
 end
 local VT = M.ValueTextList
-local TOOLTIP_MODES = VT("ALWAYS", "Always", "OOC", "Out of Combat", "MODIFIER", "Modifier Key", "NEVER", "Never")
+local TOOLTIP_MODES = VT("ALWAYS", "Always, also in combat", "OOC", "Only out of combat",
+    "COMBAT_MODIFIER", "In combat only while holding a key", "MODIFIER", "Only while holding a key", "NEVER", "Never")
 local TOOLTIP_MODIFIERS = VT("ALT", "Alt", "CTRL", "Ctrl", "SHIFT", "Shift")
 local MOUSEOVER_STYLES = VT("GRADIENT", "Soft gradient", "BORDER", "Solid border")
 local ABBREV_STYLES = VT("GAME", "Game default", "COMPACT", "Compact")
@@ -82,7 +83,7 @@ local PREVIEW_FALSE = { preview = false }
 -- it reports), so the raw project is never asked here.
 local IS_MAINLINE = MSUF.Client.Family == "Mainline"
 local function NormalizeTooltipMode(mode)
-    if mode == "OOC" or mode == "MODIFIER" or mode == "NEVER" then return mode end
+    if mode == "OOC" or mode == "COMBAT_MODIFIER" or mode == "MODIFIER" or mode == "NEVER" then return mode end
     if mode == "OFF" then return "NEVER" end
     return "ALWAYS"
 end
@@ -687,9 +688,11 @@ local function BindUnitTooltipControls(s, tooltips, tooltipW)
         function(v) WriteTooltipSettings(ReadTooltipProvider(), v) end,
         "tooltips.anchor")
     local tooltipModifier
-    local function RefreshTooltipControls()
-        W.SetControlEnabled(tooltipModifier, ReadTooltipMode() == "MODIFIER")
+    local function NeedsKey()
+        local mode = ReadTooltipMode()
+        return mode == "COMBAT_MODIFIER" or mode == "MODIFIER"
     end
+    local function RefreshTooltipControls() W.SetControlEnabled(tooltipModifier, NeedsKey()) end
     BindMiscDropdown(tooltips, "Show unit frame tooltips", TOOLTIP_MODES, tooltipLeftW, tooltipLeftX, -112,
         function() return ReadTooltipMode() end,
         function(v)
@@ -702,8 +705,8 @@ local function BindUnitTooltipControls(s, tooltips, tooltipW)
         function(v) WriteTooltipBehavior(ReadTooltipMode(), v) end,
         "tooltips.modifier")
     if W.SetControlDisabledReason and W.SetValueReason then
-        W.SetControlDisabledReason(tooltipModifier, W.SetValueReason("Show unit frame tooltips", "Modifier Key",
-            function() return ReadTooltipMode() == "MODIFIER" end))
+        W.SetControlDisabledReason(tooltipModifier,
+            W.SetValueReason("Show unit frame tooltips", "In combat only while holding a key", NeedsKey))
     end
     M.TrackRefresh(ctx, RefreshTooltipControls)
     HelpText(ctx, tooltips, "menu2.opt_misc.tooltips.tooltipHelp",

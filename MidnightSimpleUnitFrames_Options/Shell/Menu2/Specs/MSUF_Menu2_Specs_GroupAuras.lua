@@ -86,8 +86,8 @@ local function IconTimer(lane) return Retail() and (lane == "buff" or lane == "d
 local function DurationLabel(lane) return IconTimer(lane) and "Show Timer on Icon" or "Show Duration Bar" end
 -- 7.0: AuraControls.AddAuraTooltipHelp.
 local function AuraTooltip()
-    return Tip("Aura tooltip", M.Format("Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only "
-        .. "unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.",
+    return Tip("Aura tooltip", M.Format("Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects "
+        .. "only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement.",
         M.NavPath("opt_misc", "Unit frame tooltips")))
 end
 -- Retail shows the duration bar as a timer on the icon (it turns the OVERLAY display on); its rows follow the lane's bar state.

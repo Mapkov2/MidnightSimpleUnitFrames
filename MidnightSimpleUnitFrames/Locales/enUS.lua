@@ -1194,6 +1194,11 @@ L["Where are absorb bars or heal prediction?"] = "Where are absorb bars or heal 
 L["Why is my player, target, focus, or pet frame gone?"] = "Why is my player, target, focus, or pet frame gone?"
 L["Why are party or raid frames not showing?"] = "Why are party or raid frames not showing?"
 L["How do I change dead, offline, AFK, or ready-check indicators?"] = "How do I change dead, offline, AFK, or ready-check indicators?"
+L["Always, also in combat"] = "Always, also in combat"
+L["Only out of combat"] = "Only out of combat"
+L["In combat only while holding a key"] = "In combat only while holding a key"
+L["Only while holding a key"] = "Only while holding a key"
+L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."
 end
 
 L["|cffffd700MSUF:|r Group Frames reset to defaults."] = "|cffffd700MSUF:|r Group Frames reset to defaults."

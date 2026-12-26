@@ -7405,7 +7405,7 @@ L["Color ramp"] = "Rampa di colore"
 L["Colors names of non-player units. NPC / Reaction uses hostile, neutral and friendly colors; Class Color uses the NPC's class and falls back to reaction."] = "Colora i nomi delle unità che non sono giocatori. «NPC / Colore reazione» usa i colori ostile, neutrale e amichevole; «Colore della classe» usa la classe dell'NPC e ripiega sulla reazione."
 L["Container"] = "Contenitore"
 L["Container name"] = "Nome del contenitore"
-L["Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Controlla questa corsia di aure in modo indipendente. Sempre / Fuori combattimento / Modificatore / Mai sotto %s influiscono solo sui riquadri unità e gruppo. Le aure riutilizzano soltanto l'aspetto Blizzard/MSUF scelto e il posizionamento del cursore."
+L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Controlla questa corsia di aure in modo indipendente. La scelta «Mostra descrizioni dei riquadri unità» sotto %s influisce solo sui riquadri unità e gruppo. Le aure riutilizzano soltanto l'aspetto Blizzard/MSUF scelto e il posizionamento del cursore."
 L["Cooldown anchor"] = "Aggancio del tempo di recupero"
 L["Cooldown safe"] = "Recupero sicuro"
 L["Cooldown size"] = "Dimensione del tempo di recupero"
@@ -9386,6 +9386,10 @@ L["Opens: Frames > Unit Frames > All frames > Castbar"] = "Apre: Riquadri > Riqu
 L["Opens: Frames > Unit Frames > All frames > Texture"] = "Apre: Riquadri > Riquadri unità > Tutti i riquadri > Texture"
 L["Opens: Frames > Unit Frames > All frames > Absorbs and effects"] = "Apre: Riquadri > Riquadri unità > Tutti i riquadri > Assorbimenti ed effetti"
 L["Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath"] = "Apre: Riquadri > Riquadri unità > Giocatore > Barra di lancio > Barre dei timer > Respiro"
+L["Always, also in combat"] = "Sempre, anche in combattimento"
+L["Only out of combat"] = "Solo fuori dal combattimento"
+L["In combat only while holding a key"] = "In combattimento solo tenendo premuto un tasto"
+L["Only while holding a key"] = "Solo tenendo premuto un tasto"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("itIT", LoadLocale, nil, true)

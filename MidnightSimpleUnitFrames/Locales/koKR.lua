@@ -7369,7 +7369,7 @@ L["Color ramp"] = "색상 단계"
 L["Colors names of non-player units. NPC / Reaction uses hostile, neutral and friendly colors; Class Color uses the NPC's class and falls back to reaction."] = "플레이어가 아닌 유닛의 이름에 색을 입힙니다. 'NPC / 반응 색상'은 적대, 중립, 우호 색상을 사용하고, '직업 색상'은 NPC의 직업을 사용하며 없으면 반응 색상으로 대체합니다."
 L["Container"] = "컨테이너"
 L["Container name"] = "컨테이너 이름"
-L["Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "이 오라 줄을 독립적으로 제어합니다. %s의 항상 / 비전투 / 보조 키 / 안 함 설정은 유닛 및 그룹 프레임에만 적용됩니다. 오라는 선택한 Blizzard/MSUF 모양과 커서 배치만 재사용합니다."
+L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "이 오라 줄을 독립적으로 제어합니다. %s의 “유닛 프레임 툴팁 표시” 설정은 유닛 및 그룹 프레임에만 적용됩니다. 오라는 선택한 Blizzard/MSUF 모양과 커서 배치만 재사용합니다."
 L["Cooldown anchor"] = "쿨다운 앵커"
 L["Cooldown safe"] = "쿨다운 안전"
 L["Cooldown size"] = "쿨다운 크기"
@@ -9362,6 +9362,10 @@ L["Opens: Frames > Unit Frames > All frames > Castbar"] = "열기: 프레임 > �
 L["Opens: Frames > Unit Frames > All frames > Texture"] = "열기: 프레임 > 유닛 프레임 > 모든 프레임 > 텍스처"
 L["Opens: Frames > Unit Frames > All frames > Absorbs and effects"] = "열기: 프레임 > 유닛 프레임 > 모든 프레임 > 흡수 및 효과"
 L["Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath"] = "열기: 프레임 > 유닛 프레임 > 플레이어 > 시전바 > 타이머 바 > 호흡"
+L["Always, also in combat"] = "항상, 전투 중에도"
+L["Only out of combat"] = "비전투 중에만"
+L["In combat only while holding a key"] = "전투 중에는 키를 누르고 있을 때만"
+L["Only while holding a key"] = "키를 누르고 있을 때만"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale, nil, true)

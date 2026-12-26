@@ -62,7 +62,7 @@ local function ResultDetail(rec)
     if key == "gf_party.nameMaxChars" then return Tr("Party") end
     if key == "gf_raid.nameMaxChars" then return Tr("Raid") end
     if key == "general.unitTooltipMode" then
-        return Tr("Out of Combat") .. " / " .. Tr("Modifier Key") .. " / " .. Tr("Always") .. " / " .. Tr("Never")
+        return Tr("Only out of combat") .. " / " .. Tr("In combat only while holding a key") .. " / " .. Tr("Never")
     end
     if key and (key:find("debuffSortMethod", 1, true) or key:find(".layout.debuffAnchor", 1, true)) then return Tr("Debuffs") end
     if key and (key:find("buffSortMethod", 1, true) or key:find(".layout.buffAnchor", 1, true)) then return Tr("Buffs") end

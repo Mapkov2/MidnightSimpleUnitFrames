@@ -7404,7 +7404,7 @@ L["Color ramp"] = "Rampa de cores"
 L["Colors names of non-player units. NPC / Reaction uses hostile, neutral and friendly colors; Class Color uses the NPC's class and falls back to reaction."] = "Colore os nomes de unidades que não são jogadores. “NPC / Cor de reação” usa as cores hostil, neutra e amistosa; “Cor da classe” usa a classe do NPC e recorre à reação."
 L["Container"] = "Contêiner"
 L["Container name"] = "Nome do contêiner"
-L["Controls this aura lane independently. Always / Out of Combat / Modifier / Never under %s affect only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Controla esta faixa de auras de forma independente. Sempre / Fora de combate / Modificador / Nunca em %s afetam apenas os quadros de unidade e de grupo. As auras só reutilizam o visual Blizzard/MSUF escolhido e o posicionamento do cursor."
+L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Controla esta faixa de auras de forma independente. A opção “Mostrar dicas dos quadros de unidade” em %s afeta apenas os quadros de unidade e de grupo. As auras só reutilizam o visual Blizzard/MSUF escolhido e o posicionamento do cursor."
 L["Cooldown anchor"] = "Âncora da recarga"
 L["Cooldown safe"] = "Recarga segura"
 L["Cooldown size"] = "Tamanho da recarga"
@@ -9384,6 +9384,10 @@ L["Opens: Frames > Unit Frames > All frames > Castbar"] = "Abre: Quadros > Quadr
 L["Opens: Frames > Unit Frames > All frames > Texture"] = "Abre: Quadros > Quadros de unidade > Todos os quadros > Textura"
 L["Opens: Frames > Unit Frames > All frames > Absorbs and effects"] = "Abre: Quadros > Quadros de unidade > Todos os quadros > Absorções e efeitos"
 L["Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath"] = "Abre: Quadros > Quadros de unidade > Jogador > Barra de lançamento > Barras de temporizador > Fôlego"
+L["Always, also in combat"] = "Sempre, também em combate"
+L["Only out of combat"] = "Somente fora de combate"
+L["In combat only while holding a key"] = "Em combate, só ao manter uma tecla pressionada"
+L["Only while holding a key"] = "Só ao manter uma tecla pressionada"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ptBR", LoadLocale, nil, true)
