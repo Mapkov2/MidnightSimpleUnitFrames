@@ -501,3 +501,28 @@ do
     assert(a == 0, "a colour change filled the area around the pip shapes")
 end
 print("classpower_controller_state_smoke: background colour PASS")
+
+-- A recharging Essence runs on a native timer: its update skips a stable pip, but not a new text format.
+do
+    local now, cur, partial = 1000, 4, 300
+    local t = Start("EVOKER", 1, 0, { classPowerShowText = true, classPowerTextMode = "AUTO" }, { beforeLoad = function(env)
+        Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
+        Enum.StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }
+        C_DurationUtil = { CreateDuration = function()
+            return { SetTimeFromStart = function() end, SetTimeFromEnd = function() end, Reset = function() end }
+        end }
+        env.Methods.SetTimerDuration = function() end
+        GetTime = function() return now end
+        UnitPower = function(_, power) return power == World.PT.ESSENCE and cur or 50 end
+        UnitPowerMax = function(_, power) return power == World.PT.ESSENCE and 6 or 100 end
+        UnitPartialPower = function() return partial end
+        GetPowerRegenForPowerType = function() return .2, .2 end
+    end })
+    assert(t.CP.essenceNativeAny and tostring(t.CP.text:GetText()) == "4", "the fixture shows no recharging Essence")
+    now, partial = now + .04, 308
+    MSUF_DB.bars.classPowerTextMode = "CURMAX"
+    MSUF_ClassPower_Apply({ fonts = true, text = true })
+    assert(t.CP.text:GetText() == "4 / 6", "a recharging Essence kept the old text format: " .. tostring(t.CP.text:GetText()))
+    assert(t.CP.essenceNativeAny, "the text format stopped the recharge timer")
+end
+print("classpower_controller_state_smoke: Essence text format PASS")

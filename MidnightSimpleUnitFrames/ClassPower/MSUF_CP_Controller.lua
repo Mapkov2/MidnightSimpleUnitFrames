@@ -2011,6 +2011,8 @@ CP.ApplyFontsPublic = function()
         CP_ApplyFont()
         CP._segLastCur = nil
         if CP.bars[1] then CP.bars[1]._msufContLastCur = nil end
+        -- A recharging Essence skips the count while its pip carries the current visual stamp.
+        for i = 1, CP.maxBars do CP.bars[i]._msufCPVisualVersion = nil end
         CP_RunActiveUpdate(CP.powerType, CP.currentMax)
         CP.SetEbonSensorActive(CP.augCompositeActive == true)
         if CP.RefreshEbonStyle then CP.RefreshEbonStyle() end
