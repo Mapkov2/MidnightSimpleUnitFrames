@@ -19,6 +19,7 @@ local InCombatLockdown = InCombatLockdown
 local next = next
 local type = type
 local issecretvalue = issecretvalue
+local UnitInRaid, UnitIsUnit = UnitInRaid, UnitIsUnit
 local UnitPlayerOrPetInParty = UnitPlayerOrPetInParty
 local UnitPlayerOrPetInRaid = UnitPlayerOrPetInRaid
 
@@ -332,6 +333,34 @@ local function RunTargetedUnitlessStatus(frame, unit, event, registered, live)
   return false
 end
 
+-- Concurrent headers expose one member as player/partyN and raidN. Resolve
+-- against the current subgroup, since a slot can change owner without rebinding.
+local PARTY_UNITS = { "player", "party1", "party2", "party3", "party4" }
+local RAID_UNITS = {}
+for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
+
+local function RaidUnitForParty(unit)
+  local index = UnitInRaid(unit)
+  if issecretvalue(index) ~= true and type(index) == "number" then return RAID_UNITS[index] end
+end
+
+local function OtherStatusUnit(unit, registered)
+  if unit == "player" or unit:find("^party[1-4]$") then return RaidUnitForParty(unit) end
+  if not unit:find("^raid%d+$") then return end
+  for i = 1, #PARTY_UNITS do
+    local peer = PARTY_UNITS[i]
+    local frame = GF.unitFrames[peer]
+    if (frame and registered[frame]) or (GF.priorityUnitFrames and GF.priorityUnitFrames[peer]) then
+      local same = UnitIsUnit(unit, peer)
+      if issecretvalue(same) == true then
+        if RaidUnitForParty(peer) == unit then return peer end
+      elseif same then
+        return peer
+      end
+    end
+  end
+end
+
 local ROSTER_EVENT = "GROUP_ROSTER_UPDATE"
 local rosterSuspended = false
 local BroadcastUnitlessStatus
@@ -404,15 +433,19 @@ local function EnsureUnitlessDriver()
     -- state changes across every raid frame. Their start/finished counterparts
     -- remain intentional broadcasts.
     if (event == "READY_CHECK_CONFIRM" or event == "PLAYER_FLAGS_CHANGED")
-      and type(unitTarget) == "string" then
+      and issecretvalue(unitTarget) ~= true and type(unitTarget) == "string" then
       local registered = unitlessIndexByEvent[event]
       local duplicateBucket = GF and GF.priorityUnitFrames and GF.priorityUnitFrames[unitTarget]
-      local forEach = GF and GF.ForEachFrameForUnit
-      if duplicateBucket then
-        if forEach(unitTarget, RunTargetedUnitlessStatus, event, registered, live) == true then
-          return
+      local peer = GF.headers.party and GF.headers.raid and OtherStatusUnit(unitTarget, registered)
+      if duplicateBucket or peer then
+        local forEach = GF.ForEachFrameForUnit
+        local handled = forEach(unitTarget, RunTargetedUnitlessStatus, event, registered, live)
+        -- An indexed but opted-out primary can still have a subscribed peer.
+        -- Keep the normal recovery below for a genuinely missing binding.
+        if peer and (handled or GF.FrameForUnit(unitTarget)) then
+          if forEach(peer, RunTargetedUnitlessStatus, event, registered, live) then return end
         end
-        -- A stale duplicate index falls through to the correctness broadcast.
+        if handled then return end
       else
         local frame = GF and GF.FrameForUnit(unitTarget)
         if frame and (not live or live[frame] == true) then
