@@ -52,7 +52,7 @@ local function Swatch(row, invoker)
     local function Resolve(env)
         local m = meta and meta() or M.AdvancedColorsParts.RowMeta(row)
         return { kind = "color", invoke = invoker and invoker(env.unit), enabled = row.enabled, reason = reason, value = row.value, dependents = row.dependents,
-            beforeBind = picker,
+            beforeBind = picker, opacityLocked = row.opacityLocked,
             state = SwatchState(m.controlId), row = { "color", m.controlId, nil, { row.label } },
             spec = function()
                 return { id = m.controlId, kind = "color", labelKey = not row.unlabeled and row.label or nil,

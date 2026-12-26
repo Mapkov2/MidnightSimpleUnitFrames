@@ -415,8 +415,10 @@ local BAR_OVERLAY_COLORS = ApiColorRows("unitColors", ApplyColors, {
     { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0 },
     { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.55, 0 },
 })
--- The absorb bar's opacity is absorbBarOpacity (unit editor, Absorbs); this row's alpha never reaches the runtime.
+-- The absorb bars' opacity is absorbBarOpacity / healAbsorbBarOpacity (unit editor, Absorbs); these rows' alpha never reaches
+-- the runtime.
 BAR_OVERLAY_COLORS.SetAbsorbOverlayColor.opacityLocked = true
+BAR_OVERLAY_COLORS.SetHealAbsorbOverlayColor.opacityLocked = true
 -- The live frames show a dummy of these while the picker edits them (MSUF_Menu2_ContextColorPicker.lua).
 BAR_OVERLAY_COLORS.SetAbsorbOverlayColor.runtimePreview = "absorb"
 BAR_OVERLAY_COLORS.SetHealAbsorbOverlayColor.runtimePreview = "healAbsorb"
@@ -434,10 +436,13 @@ local function WritePowerBgMatch(record, key, value)
 end
 local POWER_BG_MATCH = { path = "bar.power_background_match_health", kind = "toggle", label = "Power background matches HP",
     dependents = true, get = PowerBgMatch, write = { source = G, call = WritePowerBgMatch } }
--- A bar color under the general prefix R / G / B (the picker's opacity is not kept), then the colors apply.
+-- A bar color under the general prefix R / G / B, then the colors apply. It has no opacity, so an older saved one is not given.
 local function BarColor(path, label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
-    return ColorRow(path, label, "unitColors", default, function() return GeneralRGB(prefix, dr, dg, db) end,
+    return ColorRow(path, label, "unitColors", default, function()
+            local r, g, b = GeneralRGB(prefix, dr, dg, db)
+            return r, g, b
+        end,
         function(r, g, b)
             local general = G()
             general[prefix .. "R"], general[prefix .. "G"], general[prefix .. "B"] = r, g, b

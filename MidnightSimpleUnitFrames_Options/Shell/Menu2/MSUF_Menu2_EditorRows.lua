@@ -233,7 +233,7 @@ local function PaletteTarget(ui, part, setting, access, covers)
     end
     local get = gradient and gradient.getRGB or access.get
     local _, _, _, alpha = get()
-    local target = { label = label, getRGB = get, hasOpacity = type(alpha) == "number",
+    local target = { label = label, getRGB = get, hasOpacity = type(alpha) == "number", opacityLocked = decl.opacityLocked,
         isEnabled = Enabled, historyLabel = M.HistoryStepLabel(function() return place end,
             setting.localizedLabel and setting.label or M.Tr(setting.label)) }
     function target.getOpacity() return select(4, get()) end

@@ -127,6 +127,7 @@ local function ContextColorVirtualOwner(spec, opts)
     local owner = {
         _msuf2ColorLabel = spec.label or "Color",
         _msuf2ColorHasOpacity = spec.hasOpacity == true,
+        _msuf2ColorOpacityLocked = spec.opacityLocked,
         -- Optional wording when the opacity is a setting other than the color's own alpha.
         _msuf2ColorOpacityLabel = spec.opacityLabel,
         _msuf2ColorOpacityTitle = spec.opacityTitle,

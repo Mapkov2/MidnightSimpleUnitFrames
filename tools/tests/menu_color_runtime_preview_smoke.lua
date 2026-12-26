@@ -2,7 +2,8 @@
 -- While the color picker edits a Bar and prediction color the live frames do not show on their own (absorb, heal-absorb,
 -- heal prediction, aggro and purge border), the runtime's own test mode shows a dummy of it. Another target swaps the
 -- dummy, a plain color shows none, closing the picker ends it, combat refuses a start and the combat edge ends a running
--- one before the lockdown, with nothing left registered. The absorb color's opacity, which the runtime never reads, is greyed.
+-- one before the lockdown, with nothing left registered. The absorb and heal-absorb opacity, which the runtime never reads from
+-- the color, is greyed on the Colors page and in All frames; a bar color without an opacity offers none.
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
@@ -146,10 +147,15 @@ local alpha = env.MSUF_DB.general.absorbBarColorA
 panel:ApplyOpacity(0.2)
 Check(env.MSUF_DB.general.absorbBarColorA == alpha, "the greyed absorb opacity still wrote")
 
--- 2. Another target swaps the dummy; heal-absorb keeps a working opacity.
+-- 2. Another target swaps the dummy; the heal-absorb opacity is its own setting too, a power background keeps a working one.
 panel:SetOwner(Control("api.SetHealAbsorbOverlayColor"))
 Check(Prediction("healAbsorb") and not Prediction("absorb"), "the heal-absorb target did not swap the dummy")
-Check(panel.opacity:IsEnabled() and panel.opacity:GetAlpha() == 1, "the absorb grey stayed on the heal-absorb opacity")
+Check(not panel.opacity:IsEnabled() and panel.opacity:GetAlpha() < 1, "the heal-absorb opacity is not greyed")
+alpha = env.MSUF_DB.general.healAbsorbBarColorA
+panel:ApplyOpacity(0.2)
+Check(env.MSUF_DB.general.healAbsorbBarColorA == alpha, "the greyed heal-absorb opacity still wrote")
+panel:SetOwner(Control("api.SetPowerBarBackgroundColor"))
+Check(panel.opacity:IsEnabled() and panel.opacity:GetAlpha() == 1, "the absorb grey stayed on the power background opacity")
 panel:SetOwner(Control("api.SetAggroBorderColor"))
 Check(pg.MSUF_AggroBorderTestMode == true and pg.MSUF_PredictionTestModes == nil and LiveBorder() == "aggro",
     "the aggro target showed no dummy border on the live player frame")
@@ -388,6 +394,43 @@ do
     Hover("anchor grid", grid.buttons[1])
     env.GameTooltip = tooltip
     Check(#dark == 0, "dark under the mouse: " .. table.concat(dark, ", "))
+end
+
+-- All frames opens the same picker from a row's dots. The absorb colors stay greyed there, and an opacity an older profile
+-- stored for the heal prediction, which nothing reads, offers no slider in either place.
+do
+    h:LeaveCombat()
+    env.MSUF_DB.general.healPredictionColorA = .6
+    M.Open("home")
+    mw:RunTimers()
+    local ui = assert(M.EditorPilot.Open("all frames"), flavor .. ": All frames did not open")
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 20000)
+    ui:Layout()
+    mw:RunTimers()
+    local locked = { ["api.SetAbsorbOverlayColor"] = true, ["api.SetHealAbsorbOverlayColor"] = true,
+        ["prediction.heal_color"] = false }
+    for path, grey in pairs(locked) do
+        local control, found = M.ControlMeta("opt_colors", "advanced", path).controlId, nil
+        for _, part in ipairs(ui.parts) do
+            for _, setting in ipairs(part.settings or {}) do
+                if setting.control == control then found = { part, setting } end
+            end
+        end
+        Check(found and ui:Reveal(ui.scope, found[1].key, found[2]), "All frames has no color row " .. path)
+        mw:RunTimers()
+        panel = nil
+        World.FireScript(ui.colorDots[found[2]], "OnClick", "LeftButton")
+        mw:RunTimers()
+        Check(panel and panel:IsShown(), "the All frames picker did not open for " .. path)
+        if grey then
+            Check(panel.opacity:IsShown() and not panel.opacity:IsEnabled(), "All frames offers a dead opacity for " .. path)
+        else
+            Check(not panel.opacity:IsShown(), "All frames offers an opacity for " .. path)
+        end
+        panel:Finish(true)
+    end
+    Check(select("#", M.AdvancedColorsParts.BAR_COLORS.heal.get()) == 3, "the heal prediction color still reports an opacity")
 end
 
 print("menu_color_runtime_preview_smoke (" .. flavor .. "): ok, " .. checks .. " checks")
