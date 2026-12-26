@@ -430,7 +430,7 @@ end
 local function BuildColorChoices(scene, width, top, repaint)
     local sideBySide = width >= 490
     local controlWidth = sideBySide and (width - 52) / 2 or width - 40
-    scene._msuf2CursorY = top
+    scene._msuf2ContentX, scene._msuf2CursorY = 20, top
     local units = M.Widgets.Dropdown(scene, "Unit frame colors", STYLES, controlWidth)
     units:SetValue(unitStyle)
     units:SetOnValueChanged(function(value)
@@ -755,7 +755,6 @@ local function BuildUnitFrameSetup(ctx)
         local controlWidth = compact and 460 or 548
         controls:SetSize(controlWidth, 108)
         controls:SetPoint("TOP", scene, "TOPLEFT", 290, -344)
-        controls._msuf2ContentX = 20
         local y = BuildColorChoices(controls, controlWidth, 0, repaint)
         if guided then SetupFeatures(controls, 548, y, repaint) end
     end

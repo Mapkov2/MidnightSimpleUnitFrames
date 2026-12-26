@@ -844,6 +844,7 @@ for _, case in ipairs({
     { "Customize frames", "unified", "UNIFIED", "dark", "dark" },
 }) do
     local exit, unitPick, unitMode, groupPick, groupMode = unpack(case)
+    width = exit == "Customize frames" and 1040 or 428
     assert(M.Open("home"))
     assert(M.OpenUnitFrameSetup())
     Settle()
@@ -863,6 +864,8 @@ for _, case in ipairs({
             Settle()
         end
         assert(#imported == 0, "customization committed before confirmation")
+        local _, unitEdge = Span(SelectStyle("Unit frame colors", unitPick), 612)
+        assert(unitEdge < Span(SelectStyle("Group frame colors", groupPick), 612), "the last details step stacks both color choices")
         assert(Button("Save frames and continue")):Click()
         Settle()
     end
