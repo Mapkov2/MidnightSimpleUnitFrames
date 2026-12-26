@@ -636,6 +636,23 @@ do
             chip .. " lost legacy tracked spells or filters")
         Restore(base)
     end
+    -- A detached Player bar saves "border off" as outline 0. That is no thickness: the copied frame keeps a border that shows
+    -- when it is turned on, as from an attached Player bar. A 0 the player set on an attached bar still travels.
+    for _, case in ipairs({ { true, 3, 0, 3 }, { true, 0, 0, 1 }, { false, 2, 0, 2 }, { false, 0, 0, 0 } }) do
+        db.player.powerBarDetached, db.player.powerBarBorderEnabled, db.player.powerBarBorderThickness = case[1], false, case[2]
+        db.bars.detachedPowerBarOutline, db.bars.powerBarBorderThickness = case[3], 1
+        db.target.powerBarBorderEnabled, db.target.powerBarBorderThickness = false, 5
+        Copy("player", "target", Only("power"))
+        Check(db.target.powerBarBorderEnabled == false and db.target.powerBarBorderThickness == case[4],
+            ("Player detached=%s border off thickness %d reached Target as %s"):format(tostring(case[1]), case[2],
+                tostring(db.target.powerBarBorderThickness)))
+        Restore(base)
+    end
+    db.player.powerBarDetached, db.bars.detachedPowerBarOutline = true, 4
+    Copy("player", "target", Only("power"))
+    Check(db.target.powerBarBorderEnabled == true and db.target.powerBarBorderThickness == 4,
+        "a detached Player border did not travel with its thickness")
+    Restore(base)
     local fields = M.UnitPage.CASTBAR_FIELDS
     local icon = fields.target.stylePrefix .. "IconFrameLevelOffset"
     db.player.portraitLevelOffset, db.player.detachedPowerBarFrameLevelOffset, db.general[fields.player.stylePrefix .. "IconFrameLevelOffset"] = 2, 3, 4

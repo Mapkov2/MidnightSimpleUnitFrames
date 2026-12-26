@@ -234,6 +234,10 @@ local function ConfNumber(value) if type(value) == "number" then return true, va
 local function BarsDB(db)
     return (db or M.EnsureDB()).bars
 end
+local function SharedBorderThickness()
+    local b = BarsDB()
+    return tonumber(b and (b.powerBarBorderThickness or b.powerBarBorderSize)) or 1
+end
 local POWER_COPY_OVERRIDES = {
     { key = "showPowerBar", fn = "MSUF_ReadUnitPowerBarEnabled", read = ConfBool, fallback = function(unitKey)
         local b, bk = BarsDB(), PB_SHOW_KEY_MAP[unitKey]
@@ -252,10 +256,8 @@ local POWER_COPY_OVERRIDES = {
         local b = BarsDB()
         return b and b.powerBarBorderEnabled == true
     end },
-    { key = "powerBarBorderThickness", fn = "MSUF_ReadUnitPowerBarBorderThickness", read = ConfNumber, fallback = function()
-        local b = BarsDB()
-        return tonumber(b and (b.powerBarBorderThickness or b.powerBarBorderSize)) or 1
-    end },
+    { key = "powerBarBorderThickness", fn = "MSUF_ReadUnitPowerBarBorderThickness", read = ConfNumber,
+        fallback = SharedBorderThickness },
     { key = "powerSmoothFill", read = ConfTrue, fallback = function(unitKey)
         if unitKey ~= "player" then return false end
         local b = BarsDB()
@@ -279,6 +281,12 @@ local function CopyPowerBarFields(db, dst, src, srcKey, dstKey)
     for i = 1, #POWER_COPY_OVERRIDES do
         local spec = POWER_COPY_OVERRIDES[i]
         dst[spec.key] = ReadPowerCopyValue(src, srcKey, spec)
+    end
+    -- A detached Player bar saves "border off" as outline 0; its own thickness is what the next border uses.
+    if srcKey == "player" and src.powerBarDetached == true and not dst.powerBarBorderEnabled
+        and dst.powerBarBorderThickness <= 0 then
+        local own = tonumber(src.powerBarBorderThickness) or 0
+        dst.powerBarBorderThickness = own > 0 and own or SharedBorderThickness()
     end
     if dstKey == "player" then
         local bars = BarsDB(db)
