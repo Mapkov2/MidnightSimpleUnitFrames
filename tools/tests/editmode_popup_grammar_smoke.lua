@@ -211,31 +211,54 @@ Check(not classpower or classpower.label == "Class resource", "class resource la
 -- 2. "Reset position" in every popup footer; the toolbar's Reset runs it.
 local shift = false
 env.IsShiftKeyDown = function() return shift end
+-- Tab order follows the visible fields of this popup, including across cards.
+local function CheckGeometryTab(label, popup)
+    local x, y, w, h = popup.xBox, popup.yBox, popup.wBox, popup.hBox
+    local methods, target = world.widgets.Methods
+    local oldFocus, oldVisible = methods.SetFocus, methods.IsVisible
+    methods.SetFocus = function(box) target = box end
+    -- The common stub only checks the field's own flag. Optional rows can be hidden by their parent.
+    methods.IsVisible = function(box)
+        while box do
+            if not box:IsShown() then return false end
+            box = box:GetParent()
+        end
+        return true
+    end
+    local function Tab(box, expected, reverse)
+        shift, target = reverse == true, nil
+        local tab = box:GetScript("OnTabPressed")
+        if tab then tab(box) end
+        Check(tab and target == expected, label .. (shift and ": Shift+Tab" or ": Tab") .. " from " .. box:GetText()
+            .. " expected " .. (expected and expected:GetText() or "no focus") .. ", got " .. (target and target:GetText() or "no focus"))
+        shift = false
+    end
+    Tab(x, y)
+    Tab(y, w)
+    Tab(w, h)
+    Tab(h, w, true)
+    Tab(w, y, true)
+    w:SetEnabled(false)
+    Tab(y, h)
+    w:SetEnabled(true)
+    w:Hide()
+    Tab(h, y, true)
+    w:Show()
+    h:SetEnabled(false)
+    Tab(w, popup.dpbPanel and popup.dpbPanel:IsVisible() and popup.dpbXBox or nil)
+    h:SetEnabled(true)
+    methods.SetFocus, methods.IsVisible = oldFocus, oldVisible
+end
 local function CheckSizeFields(label, popup)
     Check(Text(popup._doneBtn) == "Close", label .. ": quick popup and Edit Mode both say Done")
-    local w, h = assert(popup.wBox), assert(popup.hBox)
-    local marked, target
-    local oldMark, oldFocus = w.HighlightText, h.SetFocus
+    local w, marked = assert(popup.wBox)
+    local oldMark = w.HighlightText
     w.HighlightText = function(self) marked = self:GetText() end
-    h.SetFocus = function(self) target = self end
-    local onFocus, onTab = w:GetScript("OnEditFocusGained"), w:GetScript("OnTabPressed")
+    local onFocus = w:GetScript("OnEditFocusGained")
     if onFocus then onFocus(w) end
     Check(marked and marked == w:GetText(), label .. ": first click inserts digits into the old width")
-    if onTab then onTab(w) end
-    Check(target == h, label .. ": Tab did not reach height")
-    local oldWidthFocus = w.SetFocus
-    w.SetFocus = function(self) target = self end
-    shift = true
-    local back = h:GetScript("OnTabPressed")
-    if back then back(h) end
-    Check(target == w, label .. ": Shift+Tab did not return to width")
-    shift = false
-    h:SetEnabled(false)
-    target = nil
-    if onTab then onTab(w) end
-    Check(not target, label .. ": Tab reached disabled height")
-    h:SetEnabled(true)
-    w.HighlightText, h.SetFocus, w.SetFocus = oldMark, oldFocus, oldWidthFocus
+    w.HighlightText = oldMark
+    CheckGeometryTab(label, popup)
 end
 local resetBtn = assert(ChildByText(hud, "Reset"), "toolbar Reset missing")
 local footers = {}
@@ -461,6 +484,7 @@ end
 if EM2.CastPopup.Open("player") then
     local castPopup = Named("MSUF_EM2_CastPopup")
     CheckFooter("castbar", castPopup)
+    CheckGeometryTab("castbar", castPopup)
     Check(Text(castPopup.unitCastbarBtn) == "Open Player settings", "castbar popup settings caption")
     -- The height box keeps an automatic width mode; a typed width, or a height with the ratio locked, ends it.
     local general, fields = db.general, core.Castbars.UNIT_CASTBAR.player
@@ -482,9 +506,59 @@ if EM2.CastPopup.Open("player") then
     EM2.CastPopup.Sync()
     local lockedWidth = math.floor(20 * tonumber(castPopup.wBox:GetText()) / tonumber(castPopup.hBox:GetText()) + 0.5)
     Click(castPopup.ratioBtn)
+    for _, invalid in ipairs({ "", "2x", "1e999" }) do
+        local width, height = general[fields.w], general[fields.h]
+        local shown = castPopup.hBox:GetText()
+        CommitSize(castPopup.hBox, invalid)
+        Check(general[fields.match] == "unitframe" and general[fields.w] == width and general[fields.h] == height,
+            "invalid locked height changed the saved size or ended automatic width")
+        Check(castPopup.hBox:GetText() == shown, "invalid height did not return to the saved value")
+    end
+    local ctrl, alt = env.IsControlKeyDown, env.IsAltKeyDown
+    env.IsControlKeyDown, env.IsAltKeyDown = env.IsShiftKeyDown, env.IsShiftKeyDown
+    for _, box in ipairs({ castPopup.xBox, castPopup.yBox }) do
+        local shown, x, y = box:GetText(), general[fields.x], general[fields.y]
+        box:SetText("2x")
+        Click(box._msufPlus)
+        Settle()
+        Check(general[fields.x] == x and general[fields.y] == y and box:GetText() == shown,
+            "stepping an invalid " .. (box == castPopup.xBox and "X" or "Y") .. " moved the castbar")
+    end
+    for _, box in ipairs({ castPopup.hBox, castPopup.wBox }) do
+        local shown, width, height = box:GetText(), general[fields.w], general[fields.h]
+        CommitSize(box, shown .. ".0")
+        Check(general[fields.match] == "unitframe" and general[fields.w] == width and general[fields.h] == height
+            and box:GetText() == shown, "equivalent number ended automatic width or changed the size")
+        CommitSize(box, shown .. ".1")
+        Check(general[fields.match] == "unitframe" and general[fields.w] == width and general[fields.h] == height
+            and box:GetText() == shown, "rounding to the current size ended automatic width")
+        for _, button in ipairs({ box._msufPlus, box._msufMinus }) do
+            box:SetText("2x")
+            Click(button)
+            Settle()
+            Check(general[fields.match] == "unitframe" and general[fields.w] == width and general[fields.h] == height
+                and box:GetText() == shown, "stepping an invalid size overwrote the automatic width or saved size")
+        end
+    end
     CommitSize(castPopup.hBox, 20)
     Check(general[fields.match] == nil and general[fields.w] == lockedWidth and general[fields.h] == 20, "a locked ratio lost its width")
     Click(castPopup.ratioBtn)
+    Click(castPopup.hBox._msufPlus)
+    Settle()
+    Check(general[fields.h] == 21 and general[fields.w] == lockedWidth, "valid step stopped working after a rejected size")
+    castPopup.hBox:SetText("5000")
+    Click(castPopup.hBox._msufPlus)
+    Settle()
+    Check(general[fields.h] == 100, "a large positive height stepped to the minimum")
+    general[fields.h], general[fields.match] = 100, "unitframe"
+    EM2.CastPopup.Sync()
+    Click(castPopup.ratioBtn)
+    Click(castPopup.hBox._msufPlus)
+    Settle()
+    Check(general[fields.match] == "unitframe" and general[fields.w] == lockedWidth and general[fields.h] == 100
+        and castPopup.hBox:GetText() == "100", "stepping at the height limit ended automatic width")
+    Click(castPopup.ratioBtn)
+    env.IsControlKeyDown, env.IsAltKeyDown = ctrl, alt
     EM2.Popups.CloseAll()
 end
 
@@ -620,6 +694,7 @@ if classpower then
         resourceFrame:SetSize(math.floor(800 / pixel + .5) * pixel, 30)
         bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode = 800, 30, "custom"
         EM2.ResourcePopup.Sync()
+        CheckGeometryTab("class resource", popup)
         local box = popup.wBox
         local ctrl, alt = env.IsControlKeyDown, env.IsAltKeyDown
         env.IsControlKeyDown, env.IsAltKeyDown = env.IsShiftKeyDown, env.IsShiftKeyDown

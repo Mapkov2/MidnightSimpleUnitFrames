@@ -173,7 +173,7 @@ local function ReapplyCastbar(unit)
     RefreshUFPreview("EM2_CASTBAR_POPUP_APPLY")
 end
 
-local function Apply(mode)
+local function Apply(mode, newWidth, newHeight)
     if Quick.BlockConfigCombatLocked() or not (pf and pf.unit) then return end
     local g = EditableGeneral()
     if not g then return end
@@ -190,19 +190,12 @@ local function Apply(mode)
     local displayX = pf.xBox and tonumber(pf.xBox:GetText())
     local displayY = pf.yBox and tonumber(pf.yBox:GetText())
 
-    if mode == "width" or mode == "all" then
-        local w = tonumber(pf.wBox and pf.wBox:GetText())
-        if w then
-            g[wKey] = floor(max(50, min(600, w)) + 0.5)
-            local sourceKey = WidthSourceKey(unit)
-            if sourceKey then g[sourceKey] = nil end
-        end
+    if newWidth then
+        g[wKey] = newWidth
+        local sourceKey = WidthSourceKey(unit)
+        if sourceKey then g[sourceKey] = nil end
     end
-
-    if mode == "height" or mode == "all" then
-        local h = tonumber(pf.hBox and pf.hBox:GetText())
-        if h then g[hKey] = floor(max(8, min(100, h)) + 0.5) end
-    end
+    if newHeight then g[hKey] = newHeight end
 
     --- Size changes may move the visible position. Materialize the
     --- new geometry first, then translate the displayed X/Y fields back into
@@ -363,10 +356,27 @@ end
 
 
 local function ApplySize(changed)
+    -- A locked height also writes the width, ending automatic sizing. Reject a bad edit before either write.
+    local box = changed == "height" and pf.hBox or pf.wBox
+    local value = Quick.ReadBoxNumber(box)
+    if not value then return end
     local width, height = EffectiveSize(General(), pf.unit)
-    Quick.EnforceSizeRatio(pf, changed, width, height, 50, 600, 8, 100)
-    -- Writing the width ends the automatic width mode, so a height change alone must not write it.
-    Apply(changed == "height" and not pf._lockRatio and "height" or "all")
+    local current = changed == "height" and height or width
+    if floor(value + 0.5) == current then
+        Quick.SetBoxText(box, current, true)
+        return
+    end
+    local w, h = Quick.EnforceSizeRatio(pf, changed, width, height, 50, 600, 8, 100)
+    if not w then
+        if changed == "height" then h = floor(max(8, min(100, value)) + 0.5)
+        else w = floor(max(50, min(600, value)) + 0.5) end
+    end
+    -- A step at a limit can land back on the current size. It must not end automatic width or create an Undo entry.
+    if (not w or w == width) and (not h or h == height) then
+        Quick.SetBoxText(box, current, true)
+        return
+    end
+    Apply("size", w, h)
 end
 
 local function ToggleSizeRatio(checked)

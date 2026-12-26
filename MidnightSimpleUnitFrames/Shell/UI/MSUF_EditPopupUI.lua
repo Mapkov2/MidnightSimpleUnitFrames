@@ -266,8 +266,13 @@ function Quick.PaintScreenSize(owner, frame, width, height)
     if not text then return end
     local getPixelSize = MSUF.Optional("MSUF_GetPhysicalPixelSize")
     local step = frame and getPixelSize and getPixelSize(frame, 1)
-    local value = step and step > 0 and width and height
-        and Tr("Screen size: %d × %d px"):format(floor(width / step + 0.5), floor(height / step + 0.5)) or ""
+    local value = ""
+    if step and step > 0 and width and height then
+        local w, h = floor(width / step + 0.5), floor(height / step + 0.5)
+        if w ~= tonumber(owner.wBox and owner.wBox._msufShownText) or h ~= tonumber(owner.hBox and owner.hBox._msufShownText) then
+            value = Tr("Screen size: %d × %d px"):format(w, h)
+        end
+    end
     if text:GetText() ~= value then text:SetText(value) end
     if value ~= "" then
         if not text:IsShown() then text:Show() end
@@ -499,10 +504,18 @@ local function FinishSelection(box, button)
     end
 end
 local function StepperTab(box)
-    local target
-    if IsShiftKeyDown() then target = box._previousValue else target = box._nextValue end
+    local link = IsShiftKeyDown() and "_previousValue" or "_nextValue"
     box:ClearFocus()
-    if target and target:IsVisible() and target:IsEnabled() then target:SetFocus() end
+    local target = box[link]
+    while target and not (target:IsVisible() and target:IsEnabled()) do target = target[link] end
+    if target then target:SetFocus() end
+end
+-- The popup owns one tab order across cards. Availability can change each time it opens.
+local function AddValueBox(owner, key, box)
+    local prior = owner._lastValueBox
+    if prior then prior._nextValue, box._previousValue = box, prior end
+    box:SetScript("OnTabPressed", StepperTab)
+    owner[key], owner._lastValueBox = box, box
 end
 local function SetStepButtonEnabled(btn, on)
     if not btn then return end
@@ -523,6 +536,13 @@ function Quick.SetStepperEnabled(box, enabled, label)
     if label and label.SetAlpha then label:SetAlpha(on and 1 or 0.4) end
 end
 
+-- Reject a broken draft before a step can turn it into zero plus the increment.
+function Quick.ReadBoxNumber(box)
+    local value = tonumber(box:GetText())
+    if value and value > -math.huge and value < math.huge then return value end
+    if box._msufShownText ~= nil then Quick.SetBoxText(box, box._msufShownText, true) end
+end
+
 function Quick.WireStepper(minus, box, plus, cb, onStep)
     stepperBoxes[box] = true
     box._msufMinus, box._msufPlus = minus, plus
@@ -538,6 +558,7 @@ function Quick.WireStepper(minus, box, plus, cb, onStep)
             local applied = cb()
             -- A relative step can follow a blur before the popup repaints.
             if onStep and applied ~= false then box._msufShownText = box:GetText() end
+            return applied
         end
     end
     local function commit(delta)
@@ -556,10 +577,13 @@ function Quick.WireStepper(minus, box, plus, cb, onStep)
         end
         local amount = delta * step
         if onStep then
-            if Quick.IsBoxEdited(box) then commitTyped() end
+            if Quick.IsBoxEdited(box) and (not Quick.ReadBoxNumber(box) or commitTyped() == false) then return end
             return onStep(amount)
         end
-        box:SetText(tostring(Quick.San(box:GetText(), 0) + amount))
+        local value = Quick.ReadBoxNumber(box)
+        if not value and box._msufShownText ~= nil then return end
+        -- The owner clamps to its own bounds. San's out-of-range fallback would flip a large positive size to zero.
+        box:SetText(tostring(floor((value or 0) + 0.5) + amount))
         -- Nobody typed this number: the next sync puts the saved one in its place, also with the cursor in the box.
         box._msufStepText = box:GetText()
         if cb then cb() end
@@ -599,7 +623,7 @@ function Quick.ValuePair(owner, parent, y, label1, key1, cb1, label2, key2, cb2,
     local p1 = Quick.Button(row, "+", 32, 32, nil, opts)
     p1:SetPoint("LEFT", b1, "RIGHT", 4)
     Quick.WireStepper(m1, b1, p1, cb1, opts and opts.onStepFirst)
-    owner[key1] = b1
+    AddValueBox(owner, key1, b1)
 
     local l2 = SetReadableSize(FS(row, "caption", c.white), 13)
     l2:SetPoint("LEFT", p1, "RIGHT", 20, 0)
@@ -612,7 +636,7 @@ function Quick.ValuePair(owner, parent, y, label1, key1, cb1, label2, key2, cb2,
     local p2 = Quick.Button(row, "+", 32, 32, nil, opts)
     p2:SetPoint("LEFT", b2, "RIGHT", 4)
     Quick.WireStepper(m2, b2, p2, cb2, opts and opts.onStepSecond)
-    owner[key2] = b2
+    AddValueBox(owner, key2, b2)
 
     return row
 end
@@ -636,7 +660,7 @@ function Quick.SingleValue(owner, parent, y, label, key, cb, opts)
     local p = Quick.Button(row, "+", 32, 32, nil, opts)
     p:SetPoint("LEFT", b, "RIGHT", 4)
     Quick.WireStepper(m, b, p, cb, opts and opts.onStep)
-    owner[key] = b
+    AddValueBox(owner, key, b)
     return row
 end
 
@@ -679,13 +703,7 @@ function Quick.ValueCard(owner, parent, x, y, width, title, rows, opts)
         local minus = Quick.Button(row, "-", opts.stepWidth or 32, opts.controlHeight or 32, nil, opts)
         minus:SetPoint("RIGHT", box, "LEFT", -(opts.controlGap or 4), 0)
         Quick.WireStepper(minus, box, plus, spec.onChanged, spec.onStep)
-        owner[spec.key] = box
-        if i > 1 then
-            local prior = owner[rows[i - 1].key]
-            prior._nextValue, box._previousValue = box, prior
-            prior:SetScript("OnTabPressed", StepperTab)
-            box:SetScript("OnTabPressed", StepperTab)
-        end
+        AddValueBox(owner, spec.key, box)
     end
 
     return card
@@ -751,8 +769,10 @@ function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, ma
             local minWidth = math.max(minW, minH * ratio)
             local maxWidth = math.min(maxW, maxH * ratio)
             w = floor(math.max(minWidth, math.min(maxWidth, w)) + 0.5)
+            local h = HeightFor(w)
             Quick.SetBoxText(pf.wBox, w, true)
-            Quick.SetBoxText(pf.hBox, HeightFor(w), true)
+            Quick.SetBoxText(pf.hBox, h, true)
+            return w, h
         end
     elseif changed == "height" then
         local h = pf.hBox and tonumber(pf.hBox:GetText())
@@ -760,8 +780,10 @@ function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, ma
             local minHeight = math.max(minH, minW / ratio)
             local maxHeight = math.min(maxH, maxW / ratio)
             h = floor(math.max(minHeight, math.min(maxHeight, h)) + 0.5)
+            local w = WidthFor(h)
             Quick.SetBoxText(pf.hBox, h, true)
-            Quick.SetBoxText(pf.wBox, WidthFor(h), true)
+            Quick.SetBoxText(pf.wBox, w, true)
+            return w, h
         end
     end
 end
