@@ -160,4 +160,46 @@ for key, colors in pairs({ ["Level Text"] = 5, ["Threat %"] = 3 }) do
     end
 end
 
+-- 5. The color picker gives its German words the width they need, in both sizes. Widths as the client draws them.
+local methods = mw.world.widgets.Methods
+local unbounded = methods.GetUnboundedStringWidth
+local widths = { Kopieren = 37.8, Speichern = 43.5, Bearbeiten = 47.3, ["Farbe anwenden"] = 71.8, ["Weitere Optionen"] = 76.3,
+    ["Weniger Optionen"] = 78.1, Abbrechen = 46.9, ["Zuletzt verwendet"] = 100.7, Klasse = 36, Gespeichert = 65.8, Quick = 30.1 }
+methods.GetUnboundedStringWidth = function(label) return widths[label:GetText()] or #(label:GetText() or "") * 5 end
+W.OpenDropdown = function() return true end
+local picker = openPicker("Power", { { _msuf2ColorLabel = "Power bar",
+    GetRGB = function() return 0.9, 0.8, 1 end, SetRGB = function() end } })
+W.OpenDropdown = openDropdown
+-- Free pixels beside a button's word, and the button's width.
+local function Row(room, gap, ...)
+    local used = -gap
+    for i = 1, select("#", ...) do
+        local button = select(i, ...)
+        local label, inset = button._msuf2Label, 0
+        for point = 1, label:GetNumPoints() do
+            local _, to, _, x = label:GetPoint(point)
+            inset = inset + math.abs(x) + (to == button._msuf2FlatIcon and to and 17 or 0)
+        end
+        local word = label:GetText()
+        assert(button:GetWidth() - inset >= widths[word], word .. " has " .. button:GetWidth() - inset .. " px")
+        used = used + gap + button:GetWidth()
+    end
+    assert(used <= room + 0.01, "a button row is " .. used .. " px wide in " .. room)
+end
+Row(282, 10, picker.more, picker.cancel, picker.done)
+local _, beside = picker.selector.separator:GetPoint(1)
+assert(beside == picker.selector.editingLabel, "the line in the target selector does not follow the word before it")
+picker:SetAdvanced(true)
+Row(562, 10, picker.more, picker.cancel, picker.done)
+local _, _, _, hexX = picker.hex:GetPoint(1)
+Row(340 - hexX - picker.hex:GetWidth() - 6, 6, picker.copy, picker.save)
+Row(328, 3, unpack(picker.paletteTabs))
+-- The hint spans the card between the last row of saved colors (157) and the letters above the inputs (177).
+assert(picker.savedHint:GetNumPoints() == 2, "the hint has no width")
+local _, _, _, _, hintY = picker.savedHint:GetPoint(1)
+assert(hintY <= -157 and hintY >= -165, "the hint is at " .. hintY)
+assert(#picker.savedHint:GetText() * 5 <= 328, "the hint does not fit on its line")
+picker:Finish(true)
+methods.GetUnboundedStringWidth = unbounded
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

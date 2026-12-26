@@ -25,8 +25,8 @@ local PICKER_PAD, PICKER_GAP = 16, 10
 local LEFT_CARD_WIDTH = 216
 local PICKER_REFERENCE_SCALE = 0.915
 local ACTION_SIDE_PAD, ACTION_GAP = 8, 10
-local SIMPLE_MORE_WIDTH, SIMPLE_CANCEL_WIDTH, SIMPLE_DONE_WIDTH = 102, 72, 88
-local ADVANCED_MORE_WIDTH, ADVANCED_CANCEL_WIDTH, ADVANCED_DONE_WIDTH = 110, 98, 94
+local SIMPLE_ACTION_WIDTHS, ADVANCED_ACTION_WIDTHS = { 102, 72, 88 }, { 110, 98, 94 }
+local FLAT_BUTTON_WIDTHS = { 54, 54 }
 local VALUE_HANDLE_WIDTH, VALUE_HANDLE_HEIGHT = 31, 3
 
 local function Clamp01(value)
@@ -99,6 +99,19 @@ local function RefreshPickerFonts(panel)
     if panel._msuf2MenuFontStamp == stamp then return end
     T.RefreshMenuFonts(panel, true)
     panel._msuf2MenuFontStamp = stamp
+    -- The labels were measured with the old font.
+    panel._layoutAdvanced = nil
+end
+-- A translation wider than its design width takes room the others do not need. `spare`: label inset these buttons lack.
+local function FitButtonRow(buttons, widths, room, spare)
+    local needs, needed, total = {}, 0, 0
+    for i = 1, #buttons do
+        needs[i] = T.MeasureButtonWidth(buttons[i]) - spare
+        needed, total = needed + needs[i], total + max(needs[i], widths[i])
+    end
+    for i = 1, #buttons do
+        buttons[i]:SetWidth(total <= room and max(needs[i], widths[i]) or needs[i] + (room - needed) / #buttons)
+    end
 end
 local function PickerInfoOwnsTooltip(button)
     if not GameTooltip then return false end
@@ -150,12 +163,20 @@ local function AddFlatButtonIcon(button, kind)
         Line(3, 1, 6, 4)
         Line(3, 7, 6, 4)
     end
-    if button._msuf2Label then
-        button._msuf2Label:ClearAllPoints()
-        button._msuf2Label:SetPoint("LEFT", icon, "RIGHT", 3, 0)
-        button._msuf2Label:SetPoint("RIGHT", -4, 0)
-    end
     button._msuf2FlatIcon = icon
+end
+-- Copy and Save drop their icons where both words do not fit beside them.
+local function FitFlatButtons(buttons, room)
+    local icons = max(FLAT_BUTTON_WIDTHS[1], T.MeasureButtonWidth(buttons[1]))
+        + max(FLAT_BUTTON_WIDTHS[2], T.MeasureButtonWidth(buttons[2])) <= room
+    for i = 1, #buttons do
+        local label, icon = buttons[i]._msuf2Label, buttons[i]._msuf2FlatIcon
+        icon:SetShown(icons)
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", icons and 20 or 2, 0)
+        label:SetPoint("RIGHT", icons and -4 or -2, 0)
+    end
+    FitButtonRow(buttons, FLAT_BUTTON_WIDTHS, room, icons and 0 or 20)
 end
 local function BrightSurface(frame, r, g, b, a)
     local wash = PixelLayoutLeaf(frame:CreateTexture(nil, "BORDER", nil, -8))
@@ -574,17 +595,17 @@ function Picker.BuildTargetSelector(panel)
     editingLabel:SetPoint("LEFT", 12, 0)
     local separator = PixelLayoutRegion(selector:CreateTexture(nil, "ARTWORK"))
     separator:SetColorTexture(T.colors.borderSoft[1], T.colors.borderSoft[2], T.colors.borderSoft[3], 0.72)
-    separator:SetPoint("TOPLEFT", 58, -7)
-    separator:SetPoint("BOTTOMLEFT", 58, 7)
-    separator:SetWidth(1)
+    separator:SetPoint("LEFT", editingLabel, "RIGHT", 10, 0)
+    separator:SetSize(1, 18)
     local selectorColor = ColorChip(selector, 14, 14)
-    selectorColor:SetPoint("LEFT", 68, 0)
+    selectorColor:SetPoint("LEFT", separator, "RIGHT", 9, 0)
     local selectorLabel = selector._msuf2Label
     T.ApplyMenuFont(selectorLabel, 0, "control")
     selectorLabel:ClearAllPoints()
     selectorLabel:SetPoint("LEFT", selectorColor, "RIGHT", 10, 0)
     selectorLabel:SetPoint("RIGHT", -28, 0)
     selectorLabel:SetJustifyH("LEFT")
+    selectorLabel:SetWordWrap(false)
     local selectorArrow = PixelLayoutRegion(selector:CreateTexture(nil, "OVERLAY"))
     selectorArrow:SetTexture(T.media.dropdownChevron)
     selectorArrow:SetPoint("RIGHT", selector, "RIGHT", -10, 0)
@@ -730,18 +751,19 @@ function Picker.EnsureAdvancedCard(panel)
         widths[i] = T.MeasureTabWidth(M.Tr(spec[2]))
         total = total + widths[i]
     end
-    local x, fit = 12, math.min(1, (advancedCard:GetWidth() - 48) / total)
+    local room = advancedCard:GetWidth() - 24
+    local gap = total + 24 <= room and 8 or 3
     for i, spec in ipairs(tabSpecs) do
-        local width = math.floor(widths[i] * fit)
-        local tab = T.StyleTabButton(T.Button(advancedCard, spec[2], width, 24))
-        tab:SetPoint("TOPLEFT", x, -35)
-        x = x + width + 8
+        local tab = T.StyleTabButton(T.Button(advancedCard, spec[2], widths[i], 24))
+        if i == 1 then tab:SetPoint("TOPLEFT", 12, -35)
+        else tab:SetPoint("LEFT", panel.paletteTabs[i - 1], "RIGHT", gap, 0) end
         tab._msuf2Value = spec[1]
         tab._msuf2SkipHistoryCheckpoint = true
         tab._msuf2PaletteKey = spec[1]
         tab:SetScript("OnClick", function(self) panel:SetPaletteTab(self._msuf2PaletteKey) end)
         panel.paletteTabs[i] = tab
     end
+    FitButtonRow(panel.paletteTabs, widths, room - gap * 3, 5)
 
     W.AttachSelectionMotion(advancedCard, panel.paletteTabs, false, "color-picker.palette")
 
@@ -787,12 +809,8 @@ function Picker.EnsureAdvancedCard(panel)
     hex._commit = panel.compactHex._commit
     local function FlatButton(text, kind, opts)
         local button = T.Button(advancedCard, text, 54, 22, opts)
-        if button._msuf2Label then
-            button._msuf2Label:ClearAllPoints()
-            button._msuf2Label:SetPoint("LEFT", 4, 0)
-            button._msuf2Label:SetPoint("RIGHT", -4, 0)
-            button._msuf2Label:SetJustifyH("CENTER")
-        end
+        button._msuf2Label:SetJustifyH("CENTER")
+        button._msuf2Label:SetWordWrap(false)
         AddFlatButtonIcon(button, kind)
         return button
     end
@@ -827,9 +845,12 @@ function Picker.EnsureAdvancedCard(panel)
         panel:SetPaletteTab("saved")
         if M.ShowStatusFeedback then M.ShowStatusFeedback("Color saved.", "ok", 1.5) end
     end)
+    panel.flatButtons = { copy, save }
 
     panel.recent = SwatchList(advancedCard, 9, function(self) ApplySwatchHex(panel, self.hex) end)
-    panel.savedHint = Font(advancedCard, "GameFontDisableSmall", "Right-click a saved color to remove it.", T.colors.dim)
+    panel.savedHint = Font(advancedCard, "GameFontDisableSmall", "Right-click to remove", T.colors.dim)
+    panel.savedHint:SetJustifyH("RIGHT")
+    panel.savedHint:SetWordWrap(false)
     panel.saved = SwatchList(advancedCard, 27, function(self, button)
         local store = Store()
         if button == "RightButton" and store and type(store.saved) == "table" then
@@ -864,7 +885,12 @@ function Picker.BuildActionBar(panel)
     panel.actionBar = actionBar
     local function ActionButton(text, width)
         local button = T.Button(actionBar, text, width, 26)
-        if button._msuf2Label then button._msuf2Label:SetJustifyH("CENTER") end
+        local label = button._msuf2Label
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", 6, 0)
+        label:SetPoint("RIGHT", -6, 0)
+        label:SetJustifyH("CENTER")
+        label:SetWordWrap(false)
         return button
     end
     local more = ActionButton("Advanced", 110)
@@ -881,6 +907,7 @@ function Picker.BuildActionBar(panel)
     panel.done = done
     if T.ApplyButtonRole then T.ApplyButtonRole(done, "primary") end
     done:SetScript("OnClick", function() if CommitInput(panel) then panel:Finish(false) end end)
+    panel.actionButtons = { more, panel.cancel, done }
 end
 
 -- Replaces every anchor of `frame` with a single one.
@@ -1037,14 +1064,15 @@ function Picker.DefineLayout(panel)
             PlaceSwatches(self.saved, 9, 69, 36, 32)
             self.emptyHint:SetPoint("TOPLEFT", 12, -90)
             self.emptyHint:SetWidth(328)
-            self.savedHint:SetPoint("TOPRIGHT", -12, -169)
+            self.savedHint:SetPoint("TOPLEFT", 12, -161)
+            self.savedHint:SetPoint("TOPRIGHT", -12, -161)
             local inputY = -193
             self.rgbTitle:Hide()
             for i = 1, 3 do
-                self.rgb[i]:SetPoint("TOPLEFT", 12 + (i - 1) * 46, inputY)
+                self.rgb[i]:SetPoint("TOPLEFT", 12 + (i - 1) * 44, inputY)
                 self.rgbLabels[i]:SetPoint("BOTTOMLEFT", self.rgb[i], "TOPLEFT", 0, 3)
             end
-            self.hex:SetPoint("TOPLEFT", 150, inputY)
+            self.hex:SetPoint("TOPLEFT", 144, inputY)
             self.hexTitle:SetPoint("BOTTOMLEFT", self.hex, "TOPLEFT", 0, 3)
             self.copy:SetPoint("LEFT", self.hex, "RIGHT", 6, 0)
             self.save:SetPoint("LEFT", self.copy, "RIGHT", 6, 0)
@@ -1059,11 +1087,11 @@ function Picker.DefineLayout(panel)
             self.hex:SetShown(advanced)
             self.copy:SetShown(advanced)
             self.save:SetShown(advanced)
+            FitFlatButtons(self.flatButtons, 120)
         end
-        self.more:SetSize(advanced and ADVANCED_MORE_WIDTH or SIMPLE_MORE_WIDTH, 26)
         self.more:SetText(Tr(advanced and "Less options" or "More options"), true)
-        self.cancel:SetSize(advanced and ADVANCED_CANCEL_WIDTH or SIMPLE_CANCEL_WIDTH, 26)
-        self.done:SetSize(advanced and ADVANCED_DONE_WIDTH or SIMPLE_DONE_WIDTH, 26)
+        FitButtonRow(self.actionButtons, advanced and ADVANCED_ACTION_WIDTHS or SIMPLE_ACTION_WIDTHS,
+            selectorWidth - ACTION_SIDE_PAD * 2 - ACTION_GAP * 2, 12)
         Anchor(self.more, "LEFT", ACTION_SIDE_PAD, 0)
         Anchor(self.done, "RIGHT", -ACTION_SIDE_PAD, 0)
         Anchor(self.cancel, "RIGHT", self.done, "LEFT", -ACTION_GAP, 0)
