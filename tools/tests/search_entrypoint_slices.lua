@@ -300,6 +300,14 @@ do
     Expect("another center spell", "uf_target buff 34914", "uf_target buff 17", "gf_indicators party:Corner indicators:C 774")
     party.ciCustomC = nil
 
+    -- A list saved before buffs and debuffs were split counts for a lane only until that lane has its own.
+    mw.env.MSUF_DB.auras3.perUnit.pet = { blacklist = { spells = { ["589"] = true } } }
+    Expect("an old shared list", "uf_target buff 34914", "uf_target buff 17", "uf_pet buff 589", "uf_pet debuff 589")
+    assert(model.RemoveBlacklistSpell("pet", 589, "buff"))
+    Expect("removed from the buffs", "uf_target buff 34914", "uf_target buff 17", "uf_pet debuff 589")
+    assert(model.RemoveBlacklistSpell("pet", 589, "debuff"))
+    Expect("removed from both lanes", "uf_target buff 34914", "uf_target buff 17")
+
     local list1, list2 = "uf_target buff 34914", "uf_target buff 17"
     local dots = M.PageDescriptor("uf_boss") and "boss" or "target"
     assert(model.AddCustomContainerSpell("player", 1, 139, true) and model.AddCustomContainerSpell("player", 4, 774, true)

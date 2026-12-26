@@ -717,6 +717,11 @@ local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepare
     })
 end
 
+--- A blacklist saved before the split serves each lane that has no table of its own.
+local function EffectiveLane(blacklist, lane)
+    return type(blacklist[lane]) == "table" and blacklist[lane] or blacklist
+end
+
 --- The saved custom aura containers of a unit frame scope ("player", "boss", ...).
 local function SavedContainers(db, scope)
     local root = type(db.auras3) == "table" and db.auras3.customContainers
@@ -736,9 +741,9 @@ local function EmitSavedAuraRows(emit)
             if type(pu) == "table" then
                 local bl = type(pu.blacklist) == "table" and pu.blacklist or nil
                 if bl then
-                    local lanes = { { bl.buffs, "buff" }, { bl.debuffs, "debuff" }, { bl, "buff" } }
+                    local lanes = { { EffectiveLane(bl, "buffs"), "buff" }, { EffectiveLane(bl, "debuffs"), "debuff" } }
                     for i = 1, #lanes do
-                        local spells = type(lanes[i][1]) == "table" and lanes[i][1].spells or nil
+                        local spells = lanes[i][1].spells
                         for _, idKey in ipairs(SortedKeys(spells)) do
                             if spells[idKey] then
                                 EmitSavedSpellID(emit, seen, unitInfo.page, blacklistLabel, unitInfo.page .. "_aura_lists",
@@ -886,9 +891,8 @@ local function VisitSavedSpells(visit)
     for _, pu in pairs(perUnit) do
         local blacklist = type(pu) == "table" and pu.blacklist
         if type(blacklist) == "table" then
-            VisitSpellSet(blacklist, visit)
-            VisitSpellSet(blacklist.buffs, visit)
-            VisitSpellSet(blacklist.debuffs, visit)
+            VisitSpellSet(EffectiveLane(blacklist, "buffs"), visit)
+            VisitSpellSet(EffectiveLane(blacklist, "debuffs"), visit)
         end
     end
 end
