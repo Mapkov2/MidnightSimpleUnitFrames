@@ -135,6 +135,7 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         end
         return set
     end
+    Model.CustomContainerSpellSet = CustomContainerSpellSet
 
     function Model.CustomContainerSpellCount(unit, index)
         return Common.CountBlacklistSpells(CustomContainerSpellSet(Model.CustomContainer(unit, index, false)))

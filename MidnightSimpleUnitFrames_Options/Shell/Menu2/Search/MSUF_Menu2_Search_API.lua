@@ -717,6 +717,13 @@ local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepare
     })
 end
 
+--- The saved custom aura containers of a unit frame scope ("player", "boss", ...).
+local function SavedContainers(db, scope)
+    local root = type(db.auras3) == "table" and db.auras3.customContainers
+    local record = type(root) == "table" and type(root.perUnit) == "table" and root.perUnit[scope]
+    return type(record) == "table" and type(record.items) == "table" and record.items or nil
+end
+
 local function EmitSavedAuraRows(emit)
     local db = type(MSUF_DB) == "table" and MSUF_DB or nil
     if not db then return end
@@ -740,21 +747,18 @@ local function EmitSavedAuraRows(emit)
                         end
                     end
                 end
-                local custom = type(pu.customContainers) == "table" and pu.customContainers or nil
-                for idx = 1, 5 do
-                    local c = custom and custom[idx]
-                    local spells = type(c) == "table" and c.spells or nil
-                    if type(spells) == "table" then
-                        local partName = idx <= 3 and ("Custom container " .. idx)
-                            or (unitInfo.db == "player" and "Defensive Buffs" or "Dots on target")
-                        for _, idKey in ipairs(SortedKeys(spells)) do
-                            if spells[idKey] then
-                                EmitSavedSpellID(emit, seen, unitInfo.page, M.Tr and M.Tr(partName) or partName,
-                                    unitInfo.page .. "_custom_" .. idx, "coreAuraTarget", partName, idKey, "whitelist")
-                            end
-                        end
-                    end
-                end
+            end
+        end
+    end
+    local model = MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.MenuModel
+    for _, unitInfo in ipairs(UNIT_SCOPES) do
+        local items = model and M.PageDescriptor(unitInfo.page) and SavedContainers(db, unitInfo.page:sub(4))
+        for idx = 1, items and (unitInfo.db == "pet" and 3 or 4) or 0 do
+            local partName = idx <= 3 and ("Custom container " .. idx) or (unitInfo.db == "player" and "Defensive Buffs" or "Dots on target")
+            local spells = model.CustomContainerSpellSet(items[idx])
+            for _, spellID in ipairs(SortedKeys(spells)) do
+                EmitSavedSpellID(emit, seen, unitInfo.page, M.Tr and M.Tr(partName) or partName,
+                    unitInfo.page .. "_custom_" .. idx, "coreAuraTarget", partName, spellID, "whitelist")
             end
         end
     end
@@ -870,6 +874,13 @@ local function VisitSavedSpells(visit)
         local gf = db["gf_" .. kind]
         if type(gf) == "table" then VisitGroupSpells(gf, visit) end
     end
+    for _, unitInfo in ipairs(UNIT_SCOPES) do
+        local items = SavedContainers(db, unitInfo.page:sub(4))
+        for idx = 1, items and 4 or 0 do
+            local item = items[idx]
+            if type(item) == "table" then visit(item, "spellIDs", item.spellIDs) end
+        end
+    end
     local perUnit = type(db.auras3) == "table" and db.auras3.perUnit
     if type(perUnit) ~= "table" then return end
     for _, pu in pairs(perUnit) do
@@ -878,10 +889,6 @@ local function VisitSavedSpells(visit)
             VisitSpellSet(blacklist, visit)
             VisitSpellSet(blacklist.buffs, visit)
             VisitSpellSet(blacklist.debuffs, visit)
-        end
-        local containers = type(pu) == "table" and pu.customContainers
-        if type(containers) == "table" then
-            for idx = 1, 5 do VisitSpellSet(containers[idx], visit) end
         end
     end
 end

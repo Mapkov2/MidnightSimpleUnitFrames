@@ -295,6 +295,19 @@ do
         "gf_indicators party:Corner indicators:TL 774")
     lane.blacklist, party.ciCustomTL = blacklist, corner
 
+    local list1, list2 = "uf_target buff 34914", "uf_target buff 17"
+    local dots = M.PageDescriptor("uf_boss") and "boss" or "target"
+    assert(model.AddCustomContainerSpell("player", 1, 139, true) and model.AddCustomContainerSpell("player", 4, 774, true)
+        and model.AddCustomContainerSpell(dots, 4, 589, true))
+    Expect("own container spells", list1, list2, "uf_player Custom container 1 139", "uf_player Defensive Buffs 774",
+        "uf_" .. dots .. " Dots on target 589")
+    assert(model.RemoveCustomContainerSpell("player", 1, 139) and model.AddCustomContainerSpell("player", 1, 589, true))
+    Expect("a container spell replaced another", list1, list2, "uf_player Custom container 1 589", "uf_player Defensive Buffs 774",
+        "uf_" .. dots .. " Dots on target 589")
+    assert(model.RemoveCustomContainerSpell("player", 1, 589) and model.RemoveCustomContainerSpell("player", 4, 774)
+        and model.RemoveCustomContainerSpell(dots, 4, 589))
+    Expect("the containers were emptied", list1, list2)
+
     M.HideSlashMenuAndMinibar(M.frame)
     Drain()
     model.ClearBlacklistSpells("target", "buff")
