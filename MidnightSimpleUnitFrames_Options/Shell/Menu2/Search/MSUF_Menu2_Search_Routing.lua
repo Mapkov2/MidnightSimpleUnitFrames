@@ -308,19 +308,27 @@ local function RunSoon(fn)
     C_Timer.After(0, fn)
 end
 
+--- A term is a whole word: "chi" names no resource inside "mischia". A * at its start or end lets the word go on there (endings, compounds).
+local function SearchRouteHasTerm(padded, rawTerm)
+    local term = NormalizeSearchText(rawTerm)
+    if term == "" then return false end
+    if rawTerm:sub(1, 1) ~= "*" then term = " " .. term end
+    if rawTerm:sub(-1) ~= "*" then term = term .. " " end
+    return padded:find(term, 1, true) ~= nil
+end
+
 local function SearchRouteHasAny(normalized, terms)
     if normalized == "" then return false end
+    normalized = " " .. normalized .. " "
     if type(terms) == "string" then
         for rawTerm in terms:gmatch("[^|]+") do
-            local term = NormalizeSearchText(rawTerm)
-            if term ~= "" and normalized:find(term, 1, true) then return true end
+            if SearchRouteHasTerm(normalized, rawTerm) then return true end
         end
         return false
     end
     if type(terms) ~= "table" then return false end
     for i = 1, #terms do
-        local term = NormalizeSearchText(terms[i])
-        if term ~= "" and normalized:find(term, 1, true) then return true end
+        if SearchRouteHasTerm(normalized, terms[i]) then return true end
     end
     return false
 end
@@ -423,15 +431,15 @@ local GLOBAL_SCOPE_TERMS = SearchTermRows([[
 shared=shared scope|shared style|global scope|global style|baseline
 gf_raid=raid frame|raid frames|raid unit|raid units|raid font|raid fonts|raid texture|raid textures|raid health|raid text|raid power|raid bar|raid bars
 gf_party=party frame|party frames|party unit|party units|party font|party fonts|party texture|party textures|party health|party text|]] ..
-[[party power|party bar|party bars|group frame|group frames|group font|group text
+[[party power|party bar|party bars|group frame|group frames|group font*|group text
 targettarget=target of target|targettarget|target target|tot frame|tot font|tot text|tot bar
 focustarget=focus target|focustarget|focus target frame|focus target font|focus target text|focus target bar
-player=player frame|player unit|player font|player text|player health|player power|player bar|player bars
-target=target frame|target unit|target font|target text|target health|target power|target bar|target bars
-focus=focus frame|focus unit|focus font|focus text|focus health|focus power|focus bar|focus bars
-pet=pet frame|pet unit|pet font|pet text|pet health|pet power|pet bar|pet bars
+player=player frame*|player unit*|player font*|player text|player health|player power|player bar|player bars
+target=target frame*|target unit*|target font*|target text|target health|target power|target bar|target bars
+focus=focus frame*|focus unit*|focus font*|focus text|focus health|focus power|focus bar|focus bars
+pet=pet frame*|pet unit*|pet font*|pet text|pet health|pet power|pet bar|pet bars
 pettarget=pet target|pettarget|pet target frame|pet target font|pet target text
-boss=boss frame|boss frames|boss unit|boss units|boss font|boss text|boss health|boss power|boss bar|boss bars
+boss=boss frame*|boss unit*|boss font*|boss text|boss health|boss power|boss bar|boss bars
 ]])
 
 local function SearchGlobalScopeForText(normalized) return SearchFirstMatch(normalized, GLOBAL_SCOPE_TERMS) end
@@ -447,7 +455,7 @@ PAIN=pain
 ESSENCE=essence
 LUNAR_POWER=astral power|lunar power
 MAELSTROM=maelstrom
-MANA=mana
+MANA=mana|manas|manab*|manaf*|manal*|manam*|manar*|manav*|manaw*
 ]]
 
 local CLASS_POWER_TERMS = SearchTermRows [[
@@ -489,9 +497,9 @@ castbar=export castbar|export castbars|castbar export|castbars export
 colors=export colors|export colours|colors export|colours export
 gameplay=export gameplay|gameplay export
 groupframe=export group|export group frames|group frames export|groupframe export
-suite_module:nameplates=export nameplates|nameplates export|suite module nameplates|export namensplaketten|namensplaketten export|suite modul namensplaketten
+suite_module:nameplates=export nameplates|nameplates export|suite module nameplates|export namensplaketten|namensplaketten export*|suite modul namensplaketten
 all=msuf only|core only|nur msuf
-suite_all=full profile|export full|full export|complete profile|msuf suite|vollstaendiges profil
+suite_all=full profile|export full|full export|complete profile|*msuf suite*|vollstaendiges profil
 ]]
 
 local PROFILE_IMPORT_TERMS = SearchTermRows [[
@@ -503,7 +511,7 @@ local DASHBOARD_ROUTE_TERMS = {
     { DASHBOARD_ROUTE_RECOVERY,
         "factory reset|fullreset|print help|display recovery|recovery tools|recover menu|reset all|help reset" },
     { DASHBOARD_ROUTE_SCALING, "scaling|ui scale|menu scale|msuf frame scale|msuf menu scale|make menu bigger|make menu smaller|options too big|" ..
-        "options too small|resize window|groesser|kleiner|skalierung" },
+        "options too small|resize window|*groesser*|*kleiner*|*skalierung*" },
 }
 
 local function SearchPowerColorTokenForText(normalized) return SearchFirstMatch(normalized, POWER_COLOR_TERMS) end
@@ -511,49 +519,50 @@ local function SearchClassPowerTokenForText(normalized) return SearchFirstMatch(
 
 local SEARCH_ROUTE_SECTION_ROWS = {
     profiles = [[
-profiles_management=profile management|active profile|rename|copy profile|reset profile
-profiles_specs=spec profiles|specialization|auto switch
-profiles_io=export|import|wago|profile string|backup|share profile
+profiles_management=profile management|active profile|rename*|copy profile|reset profile
+profiles_specs=spec profiles|specialization*|auto switch
+profiles_io=*export*|*import|imports|*importe*|*importi*|importo|]] ..
+[[importa|importac*|importad*|importand*|importar*|importat*|importaz*|importm*|importw*|importz*|*wago*|profile string*|*backup*|share profile*
 ]],
     opt_fonts = [[
-fonts_global_font=global font|font family|font|font dropdown|sharedmedia|change font|change fonts|where to change font|where change font
-fonts_text_style=text style|outline|shadow|font size
-fonts_name_power_colors=name colors|power colors|name color|power color
+fonts_global_font=global font*|font family|font*|font dropdown|*sharedmedia*|change font|change fonts|where to change font|where change font
+fonts_text_style=text style*|*outline*|*shadow*|font size*
+fonts_name_power_colors=name color*|power color*
 fonts_name_shortening=name shortening|short names|realm names|truncate|names too long
 ]],
     opt_misc = [[
-misc_language=language|locale|translation|localization|localisation
+misc_language=language|*locale*|translation*|localization|localisation
 misc_menu_behavior=menu behavior|menu snap|edge snap|window snap|menu resize|navigation icons|nav icons|navigation symbols|nav symbols|]] ..
 [[navi symbole|navigationssymbole
-misc_startup=startup|welcome|welcome message|version check|versioncheck|notices
-misc_mouseover_highlight=mouseover highlight|hover highlight|hover gradient|hover border|highlight style|highlight size
-misc_tooltips=tooltips|tooltip|unitframe tooltips|group frame tooltips|mouseover tooltip|modifier tooltip
+misc_startup=startup|*welcome*|version check|versioncheck*|notices
+misc_mouseover_highlight=mouseover highlight*|hover highlight|hover gradient|hover border|highlight style|highlight size
+misc_tooltips=*tooltip*|unitframe tooltips|group frame tooltips|mouseover tooltip|modifier tooltip
 misc_blizzard_frames=blizzard frames|default frames
 ]],
     opt_colors = [[
-colors_font=global font color|font color
-colors_classes=class bar colors|class color|class colored
+colors_font=global font color*|font color*
+colors_classes=class bar colors|class color*|class colored
 colors_background=bar background tint|background fill|full bar|missing health only|background color mode|custom tint|match health bar|]] ..
-[[class color|health gradient|background color|backdrop|missing health|dark mode
+[[class color|health gradient*|background color*|backdrop*|missing health|dark mode
 colors_appearance=unitframe global coloring|appearance|dark mode
-colors_unit=unitframe colors|unit frame colors|reaction color
-colors_npc_type=npc type colors|npc color
-colors_bar_colors=bar colors|health color|hp color
-colors_castbar=castbar colors|castbar color|spell color
+colors_unit=unitframe colors|unit frame colors|reaction color*
+colors_npc_type=npc type colors|npc color*
+colors_bar_colors=bar colors|health color*|hp color*
+colors_castbar=castbar color*|spell color*
 colors_highlight=mouseover highlight color|hover highlight color|highlight colors
-colors_gameplay=gameplay|crosshair|target sound
+colors_gameplay=gameplay|crosshair|target sound*
 colors_power=power bar colors|power bar color|mana color|rage color|energy color|focus power|runic power|insanity color|fury color|pain color|]] ..
 [[essence color|astral power|lunar power|maelstrom color
 colors_class_power=class power colors|combo point color|holy power color|soul shard|chi color|arcane charges|runes color|essence color|]] ..
 [[soul fragments|maelstrom weapon|astral power|eclipse|stagger|icicles|ebon might
-colors_auras=auras|aura colors|buff color|debuff color|timer color|cooldown text color|stack color|own buff|own debuff|safe warning urgent|pandemic
+colors_auras=auras*|aura color*|buff color*|debuff color*|timer color*|cooldown text color*|stack color*|own buff*|own debuff*|safe warning urgent|*pandemic*
 colors_portrait=portrait colors|portrait color
 ]],
     gameplay = [[
-gameplay_timer=combat timer|timer
+gameplay_timer=combat timer|*timer*
 gameplay_state=combat enter|combat leave|enter combat|leave combat
-gameplay_class_specific=class-specific|class specific|totem|totemframe|totems|statue|statues
-gameplay_crosshair=combat crosshair|crosshair|targeting|mouse
+gameplay_class_specific=class-specific|class specific|*totem*|statue*
+gameplay_crosshair=combat crosshair|*crosshair*|targeting|mouse
 ]],
 }
 
@@ -585,8 +594,8 @@ local function SearchRouteGlobalPage(route, pageKey, normalized, query)
     elseif pageKey == "opt_fonts" then
         local scope = SearchGlobalScopeForText(normalized)
         if scope then SearchRouteSetGeneral(route, "_fontScopeKey", scope) end
-        if not scope and SearchRouteHasAny(normalized, "font|fonts|global font|font family|font dropdown|sharedmedia|change font|change fonts|" ..
-            "where to change font|where change font|schriftart|schriftart aendern|schrift aendern") then
+        if not scope and SearchRouteHasAny(normalized, "font*|global font|font family|font dropdown|*sharedmedia*|change font|change fonts|" ..
+            "where to change font|where change font|*schriftart*|schrift aendern") then
             SearchRouteSetGeneral(route, "_fontScopeKey", "shared")
         end
     elseif pageKey == "opt_colors" then

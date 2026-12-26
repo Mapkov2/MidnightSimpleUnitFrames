@@ -16,6 +16,39 @@ for _, case in ipairs({
     assert(within(case[1], case[2], case[3]) == case[4], case[1] .. " vs " .. case[2])
     assert(within(case[2], case[1], case[3]) == case[4], case[2] .. " vs " .. case[1])
 end
+-- A page route reads whole words: a color name hidden inside another word opens and selects nothing.
+for _, case in ipairs({
+    { "opt_colors", "Mischia" }, { "opt_colors", "color painter" }, { "opt_colors", "average" },
+    { "opt_colors", "Text color gf_party.healerManaTextR" }, { "profiles", "important" },
+    { "opt_colors", "chi", state = "colorsCPToken", value = "CHI", section = "colors_class_power" },
+    { "opt_colors", "mana color", state = "colorsPowerToken", value = "MANA", section = "colors_power" },
+    { "opt_colors", "Reset castbar colors", section = "colors_castbar", closed = "colors_bar_colors" },
+    { "opt_colors", "Darker class colors", section = "colors_classes", closed = "colors_background" },
+    { "profiles", "Profile importieren", section = "profiles_io" },
+    -- Endings, compounds, half-typed words and a word glued to Korean or Chinese letters keep their route.
+    { "profiles", "importation", section = "profiles_io" }, { "profiles", "importazione", section = "profiles_io" },
+    { "profiles", "importat", section = "profiles_io" }, { "profiles", "exportación", section = "profiles_io" },
+    { "profiles", "importação", section = "profiles_io" }, { "profiles", "imported", section = "profiles_io" },
+    { "profiles", "Profilimport", section = "profiles_io" }, { "profiles", "Exportoptionen", section = "profiles_io" },
+    { "profiles", "wago에서", section = "profiles_io" }, { "profiles", "wago导入", section = "profiles_io" },
+    { "profiles", "specializations", section = "profiles_specs" }, { "profiles", "Renamed", section = "profiles_management" },
+    { "opt_fonts", "outlines", section = "fonts_text_style" }, { "opt_fonts", "font sizes", section = "fonts_text_style" },
+    { "opt_colors", "health gradients", section = "colors_background" }, { "gameplay", "Kampftimer", section = "gameplay_timer" },
+    { "opt_colors", "Manaleiste", state = "colorsPowerToken", value = "MANA", section = "colors_power" },
+    { "opt_colors", "Cooldown Manager" },
+}) do
+    local page, text = case[1], case[2]
+    local route = M.Search.RouteForTarget(page, text) or {}
+    local state, open = route.state or {}, route.accordion or {}
+    assert(state[case.state or "colorsCPToken"] == case.value and (case.value or not state.colorsPowerToken), text .. " selects a wrong resource")
+    if case.section then assert(open[page .. ":" .. case.section], text .. " does not open " .. case.section)
+    else assert(not next(open), text .. " opens " .. tostring(next(open))) end
+    assert(not (case.closed and open[page .. ":" .. case.closed]), text .. " also opens " .. tostring(case.closed))
+end
+assert(M.Search.RouteForTarget("opt_fonts", "Schriftarteinstellungen").general._fontScopeKey == "shared", "a font compound lost its scope")
+for _, text in ipairs({ "Menüskalierung", "vergrößern" }) do
+    assert(M.Search.RouteForTarget("home", text) == M.Search.RouteForTarget("home", "ui scale"), text .. " lost the scaling route")
+end
 local general = M.EnsureDB().general
 general.classPowerPreviewGuidesEnabled, general.classPowerPreviewAnimate = false, false
 local function Ready()
