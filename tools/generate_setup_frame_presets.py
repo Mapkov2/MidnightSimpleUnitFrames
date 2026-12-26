@@ -54,6 +54,15 @@ def standalone_frames(db):
                      b"width": 94, b"height": 42, b"spacing": 2, b"nameFontSize": 11})
 
 
+def free_arena(db):
+    """Stand arena frames on the screen, like the boss frames, where they were authored beside the target frame."""
+    arena, target = db[b"arena"], db[b"target"]
+    if arena.get(b"anchorToUnitframe") == b"target":
+        arena[b"anchorFrameName"], arena[b"anchorToUnitframe"] = b"UIParent", b"FREE"
+        for key in (b"offsetX", b"offsetY"):
+            arena[key] += target[key]
+
+
 def suite_textures(suite):
     """The files behind the SharedMedia names only the Suite registers: Core alone draws a plain bar for the name."""
     source = (suite / "MSUF_Suite/Core/InstallerYulu.lua").read_text(encoding="utf-8-sig")
@@ -115,6 +124,7 @@ def frames(suite, stem, output):
     if full[b"kind"] != b"all" or b"suite" in full[b"payload"]:
         raise ValueError(f"{field} is not a full frame preset")
     standalone_frames(full[b"payload"])
+    free_arena(full[b"payload"])
     fit_unit_details(suite, stem, full[b"payload"])
     if stem in ("PreMidnight", "PreMidnightForever"):
         # A standalone HUD has no surrounding Suite panels or authored desktop size.
@@ -129,7 +139,7 @@ def frames(suite, stem, output):
         # These offsets were just calculated in UIParent units. An old display reference would
         # rescale only the unit frames, moving the resources away from the stationary castbar.
         db[b"boss"][b"offsetX"] = -24
-        for key in (b"player", b"target", b"boss", b"gf_raid", b"gf_mythicraid"):
+        for key in (b"player", b"target", b"boss", b"arena", b"gf_raid", b"gf_mythicraid"):
             db[key].pop(b"screenPositionMode", None)
             db[key].pop(b"screenPositionHeight", None)
         # The exporter's menu size, edit-mode state and Blizzard layout are not part of the frame preset.

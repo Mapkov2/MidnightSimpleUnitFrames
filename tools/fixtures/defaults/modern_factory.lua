@@ -9,8 +9,8 @@ return {
         [45] = {"number",-5}, -- arena.hpOffsetY
         [58] = {"string"," - "}, -- arena.hpTextSeparator
         [60] = {"number",-5}, -- arena.nameOffsetY
-        [66] = {"number",343}, -- arena.offsetX
-        [67] = {"number",-75}, -- arena.offsetY
+        [66] = {"number",611.5}, -- arena.offsetX
+        [67] = {"number",-243}, -- arena.offsetY
         [126] = {"number",11}, -- arena.powerFontSize
         [128] = {"number",5}, -- arena.powerOffsetY
         [174] = {"boolean",false}, -- arena.showPowerBar
@@ -349,7 +349,8 @@ return {
         [11] = {"string","Solid"}, -- arena.absorbBarTexture
         [32] = {"nil"}, -- arena.healPredAllHealers
         [123] = {"number",3}, -- arena.powerBarHeight
-        [165] = {"number",1097.142822265625}, -- arena.screenPositionHeight
+        [165] = {"nil"}, -- arena.screenPositionHeight
+        [166] = {"nil"}, -- arena.screenPositionMode
         [372] = {"string","LEFT"}, -- auras3.customContainers.perUnit.player.items.4.placed.anchor
         [376] = {"number",5}, -- auras3.customContainers.perUnit.player.items.4.placed.max
         [377] = {"number",5}, -- auras3.customContainers.perUnit.player.items.4.placed.perRow

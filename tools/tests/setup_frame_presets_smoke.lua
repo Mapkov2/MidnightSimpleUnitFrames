@@ -72,7 +72,7 @@ local function CheckModernFactory(profile)
     assert(g.castbarPlayerDetached and g.castbarPlayerOffsetY == -221 and not g.castbarPlayerAnchorToUtility)
     local height = env.UIParent.GetHeight
     env.UIParent.GetHeight = function() return 768 end
-    for _, key in ipairs({ "player", "target", "gf_raid", "gf_mythicraid" }) do
+    for _, key in ipairs({ "player", "target", "arena", "gf_raid", "gf_mythicraid" }) do
         core.UF.Config.AdaptScreenPosition(profile[key], "UIParent")
     end
     env.UIParent.GetHeight = height
@@ -87,6 +87,12 @@ local function CheckModernFactory(profile)
     local bossX = core.UF.Config.BossLayoutOffset(boss, 2)
     assert(boss.point == "TOPRIGHT" and 1024 + bossX - boss.width > raid.offsetX + 8 * raid.width + 7 * raid.spacing,
         "boss stack overlaps the rightmost group on a narrow screen")
+    -- Arena stands free like the boss frames, at the place beside the target frame it was drawn for.
+    local arena = profile.arena
+    assert(arena.anchorFrameName == "UIParent" and arena.anchorToUnitframe == "FREE", "the factory arena frames hang on another frame")
+    assert(arena.point == "CENTER" and arena.relativePoint == "CENTER"
+        and arena.offsetX == profile.target.offsetX + 343 and arena.offsetY == profile.target.offsetY - 75,
+        "the factory arena frames left their place on the screen")
     if flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists" then
         assert(bars.showAltMana and bars.altManaHeight == 6 and bars.altManaOffsetY == -14)
         assert(player.powerBarHeight == 7 and profile.target.powerBarHeight == 7)
@@ -112,7 +118,11 @@ local factory = assert(core.MSUF_CreateFactoryDefaultProfile())
 CheckModernFactory(factory)
 factory.general.useClassColors, factory.general.barMode, factory.general.darkMode = false, "dark", true
 factory.classColors.MAGE.r = .123
+-- A profile saved while the arena frames still hung on the target keeps that place.
+local place = { anchorFrameName = "", anchorToUnitframe = "target", offsetX = 343, offsetY = -75 }
+for key, value in pairs(place) do factory.arena[key] = value end
 core.PublicGlobals.MSUF_NormalizeProfileDefaults(factory, true)
+for key, value in pairs(place) do assert(factory.arena[key] == value, "a saved arena place changed: " .. key) end
 assert(factory.general.useClassColors == false and factory.general.barMode == "dark" and factory.classColors.MAGE.r == .123)
 CheckModernFactory(env.MSUF_DB)
 local decode = core.DecodeShippedCompactString

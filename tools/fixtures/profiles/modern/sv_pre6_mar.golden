@@ -43,7 +43,8 @@ exists.account[5] = "profiles"
 exists.account[6] = "unitFrameScreenCache"
 [Mainline]
 [Forever]
-roundtrip.Default.excepted[".arena.screenPositionHeight"] = "screenReference changed: 1097.142822265625 -> 1080"
+roundtrip.Default.excepted[".arena.screenPositionHeight"] = "screenReference added: nil -> 1080"
+roundtrip.Default.excepted[".arena.screenPositionMode"] = "screenReference added: nil -> \"relativeHeight\""
 roundtrip.Default.excepted[".boss.screenPositionHeight"] = "screenReference added: nil -> 1080"
 roundtrip.Default.excepted[".boss.screenPositionMode"] = "screenReference added: nil -> \"relativeHeight\""
 roundtrip.Default.excepted[".focus.screenPositionHeight"] = "screenReference changed: 1097.142822265625 -> 1080"
