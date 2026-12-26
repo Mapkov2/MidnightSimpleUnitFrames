@@ -1380,20 +1380,14 @@ function KickReady.CreateSamplePainter(status)
         HideTimeProjection(frame)
         HideIndicatorVisual(frame)
     end
+    -- Like the live bar: the cast color while the interrupt is ready, else the unavailable color.
     local function FillSample(frame)
-        local general = GeneralDB()
-        if UnitSupportsFillStyle(general, frame.unit) then
-            if frame.unit == "focus" and general.focusCastbarOverrideEnabled == true then
-                local utils = Castbars.Utils
-                local r, g, b, nr, ng, nb = utils.ResolveCastbarColors("focus")
-                local ur, ug, ub, ua = utils.ResolveInterruptUnavailableCastColor()
-                utils.Castbar_ApplyNonInterruptibleTint(frame, frame.isNotInterruptible,
-                    nr, ng, nb, 1, r, g, b, 1, frame.isNotInterruptible, ur, ug, ub, ua, status.ready, true)
-                return
-            end
-            local r, g, b, a = EvaluateIndicatorRGBA(status.ready, false, general)
-            Castbars.Utils.SetStatusBarColorIfChanged(frame.statusBar, r, g, b, a)
-        end
+        if not UnitSupportsFillStyle(GeneralDB(), frame.unit) then return end
+        local utils = Castbars.Utils
+        local r, g, b, nr, ng, nb = utils.ResolveCastbarColors(frame.unit)
+        local ur, ug, ub, ua = utils.ResolveInterruptUnavailableCastColor()
+        utils.Castbar_ApplyNonInterruptibleTint(frame, frame.isNotInterruptible,
+            nr, ng, nb, 1, r, g, b, 1, frame.isNotInterruptible, ur, ug, ub, ua, status.ready, true)
     end
     local paint = CreateFramePainter(IgnoreSampleRegistration, IgnoreSampleRegistration,
         FillSample, IgnoreSampleRegistration, HideSample, project)

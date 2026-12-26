@@ -85,4 +85,25 @@ do
     SampleColor(.9,.1,.1,'noninterruptible focus sample must override readiness')
     print('PASS focus kick-fill preview: ready/custom, unavailable/global, noninterruptible/global')
 end
+-- Every castbar kind previews the fill style with its own cast colors, not with the indicator's green and red.
+g.focusCastbarOverrideEnabled=false
+g.kickReadyShowTarget,g.kickReadyShowBoss,g.kickReadyShowArena=true,true,true
+C.Config.Invalidate()
+for _,unit in ipairs({'target','focus','boss','arena'}) do
+    local kind=sceneRoot:Castbar(unit,{sample={name='Test',duration=2,progress=.5,kickReady=true}})
+    local texture,bar=kind:Frame().statusBar:GetStatusBarTexture(),kind:Frame().statusBar
+    local final
+    local native,plain=texture.SetVertexColorFromBoolean,bar.SetStatusBarColor
+    function texture:SetVertexColorFromBoolean(value,yes,no)
+        final={(value and yes or no):GetRGBA()};return native(self,value,yes,no)
+    end
+    function bar:SetStatusBarColor(r,green,b,a) final={r,green,b,a};return plain(self,r,green,b,a) end
+    for _,case in ipairs({{true,false,.2,.4,.8},{false,false,.1,.7,.3},{true,true,.9,.1,.1}}) do
+        kind:SetOptions({sample={name='Test',duration=2,progress=.5,kickReady=case[1],notInterruptible=case[2]}})
+        assert(final and math.abs(final[1]-case[3])<.0001 and math.abs(final[2]-case[4])<.0001 and math.abs(final[3]-case[5])<.0001,
+            ('%s fill preview, ready %s, locked %s: painted %.2f %.2f %.2f'):format(unit,tostring(case[1]),tostring(case[2]),
+                final[1],final[2],final[3]))
+    end
+end
+print('PASS kick-fill preview keeps the cast colors of target, focus, boss and arena')
 sceneRoot:Deactivate()
