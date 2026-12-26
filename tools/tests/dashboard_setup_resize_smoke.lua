@@ -704,6 +704,27 @@ assert(M.SelectPage("profiles"))
 Settle()
 assert(M.cache.profiles == profileEntry and Button("Browse Wago Profiles"), "ordinary Profiles did not retain its cached view")
 
+-- Resizing the window with the setup open fits the kept scene like a freshly built one.
+do
+    local function Fit()
+        local scene = assert(Find(M.cache.home.wrapper, function(child) return child.layoutPreview ~= nil end), "no setup scene")
+        return ("%.0f x%.4f, height %.1f"):format(scene:GetWidth(), scene:GetScale(), M.cache.home.height)
+    end
+    local metrics = M.GetContentMetrics
+    M.GetContentMetrics = function() return width, 300 end
+    for _, sizes in ipairs({ { 1003, 845 }, { 845, 1003 }, { 963, 844 } }) do
+        width = sizes[1]
+        assert(M.OpenUnitFrameSetup())
+        local kept = SelectHome(true)
+        width = sizes[2]
+        assert(SelectHome() == kept, "the resize rebuilt the setup")
+        local resized = Fit()
+        SelectHome(true)
+        assert(resized == Fit(), ("setup resized from %d to %d: %s, not %s"):format(sizes[1], sizes[2], resized, Fit()))
+    end
+    M.GetContentMetrics = metrics
+end
+
 width = 740
 assert(M.OpenUnitFrameSetup())
 Settle()

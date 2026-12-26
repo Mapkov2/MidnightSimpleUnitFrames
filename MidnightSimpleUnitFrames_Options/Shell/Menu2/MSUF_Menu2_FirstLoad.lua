@@ -710,9 +710,16 @@ local function BuildUnitFrameSetup(ctx)
     if guided then quickStep = quickStep or 1 end
     local stacked = available < 660
     local width = stacked and 580 or 940
-    scene:SetSize(width, 500)
-    local scale = min(1, available / width)
-    scene:SetScale(scale)
+    scene:SetHeight(500)
+    -- The columns have fixed places: a resize of the page scales the scene instead of narrowing it.
+    local function Fit()
+        local scale = min(1, max(280, (ctx.width or 760) - 24) / width)
+        scene:SetWidth(width)
+        scene:SetScale(scale)
+        ctx:SetContentHeight((stacked and 940 or 500) * scale + 24)
+    end
+    Fit()
+    ctx:AddResizeCallback(Fit)
     Setup.Header(scene, Label, guided and 2 or 1)
     scene.title:SetText(Tr("Choose a preset"))
     if guided then scene.step:SetText(quickStep .. " / 2") end
@@ -784,7 +791,6 @@ local function BuildUnitFrameSetup(ctx)
         CreateFooterButton(scene.layoutPreview, T, guided and "Skip" or "Open full settings", "TOPLEFT",
             -156, -344, 312, LeaveUnitFrameSetup, "setup_leave")
     end
-    ctx:SetContentHeight((stacked and 940 or 500) * scale + 24)
     ready(quick)
     return true
 end
