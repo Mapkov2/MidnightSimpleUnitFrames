@@ -379,32 +379,46 @@ do
         return Secrets.IsSecret(maximum) and "secret" or maximum
     end
     world.S.secret, world.S.absorb, world.S.incoming = true, 0.2, 0.1
-    for _, pair in ipairs(FRAMES) do
-        local frame, unit = world[pair[1]], pair[2]
-        Step("Motion prime " .. unit, world.Prime, world, frame, unit)
-        Step("Motion hit " .. unit, Tick, frame, unit, 0.6)
-        Step("Motion power " .. unit, world.Fire, world, frame, unit, "UNIT_MAXPOWER", "MANA")
-        local live = {}
-        for _, field in ipairs(BARS) do
-            Check(frame[field] ~= nil, unit .. ": no " .. field)
-            live[field] = Maximum(frame[field])
-        end
-        for _, how in ipairs({ "by hand", "by combat" }) do
-            local label = ("Motion ended %s, %s"):format(how, unit)
-            Check(PA.SetEnabled(true, "page"), label .. ": Motion did not start")
-            Step(label .. " animate", PA.ApplyUnitFrame, frame, 1, pair[1] == "group" and "raid" or unit)
-            Check(Maximum(frame.hpBar) ~= live.hpBar and Maximum(frame.targetPowerBar) ~= live.targetPowerBar,
-                label .. ": Motion painted no sample range, the model is idle")
-            if how == "by hand" then Step(label, PA.SetEnabled, false) else Step(label, world.h.world.EnterCombat, world.h.world) end
+    local function MotionEnds(text)
+        for _, pair in ipairs(FRAMES) do
+            local frame, unit = world[pair[1]], pair[2]
+            Step("Motion prime " .. unit, world.Prime, world, frame, unit)
+            Step("Motion hit " .. unit, Tick, frame, unit, 0.6)
+            Step("Motion power " .. unit, world.Fire, world, frame, unit, "UNIT_MAXPOWER", "MANA")
+            local live = {}
             for _, field in ipairs(BARS) do
-                local bar = frame[field]
-                Soft(Maximum(bar) == live[field], ("%s: %s holds the range 0 to %s, live it was 0 to %s"):format(
-                    label, field, tostring(Maximum(bar)), tostring(live[field])))
-                Soft(Secrets.IsSecret(Held(bar)), label .. ": " .. field .. " keeps the sample's value")
+                Check(frame[field] ~= nil, unit .. ": no " .. field)
+                live[field] = Maximum(frame[field])
             end
-            if how == "by combat" then world.h.world:LeaveCombat() end
+            for _, how in ipairs({ "by hand", "by combat" }) do
+                local label = ("Motion ended %s, %s with %s text"):format(how, unit, text)
+                Check(PA.SetEnabled(true, "page"), label .. ": Motion did not start")
+                Step(label .. " animate", PA.ApplyUnitFrame, frame, 1, pair[1] == "group" and "raid" or unit)
+                Check(Maximum(frame.hpBar) ~= live.hpBar and Maximum(frame.targetPowerBar) ~= live.targetPowerBar,
+                    label .. ": Motion painted no sample range, the model is idle")
+                local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_PreviewAnimation.lua", { strict = true })
+                if how == "by hand" then Step(label, PA.SetEnabled, false) else Step(label, world.h.world.EnterCombat, world.h.world) end
+                for _, misuse in ipairs(stop()) do Soft(false, label .. ": secret tested or compared at " .. misuse) end
+                for _, field in ipairs(BARS) do
+                    local bar = frame[field]
+                    Soft(Maximum(bar) == live[field], ("%s: %s holds the range 0 to %s, live it was 0 to %s"):format(
+                        label, field, tostring(Maximum(bar)), tostring(live[field])))
+                    Soft(Secrets.IsSecret(Held(bar)), label .. ": " .. field .. " keeps the sample's value")
+                end
+                if how == "by combat" then world.h.world:LeaveCombat() end
+            end
         end
     end
+    MotionEnds("percent")
+    -- Current and maximum as text put both bars on absolute values: the writers keep the secret maximum.
+    for _, conf in ipairs({ target, raid }) do
+        conf.showHP, conf.showHPText, conf.showPower, conf.showPowerText = true, true, true, true
+        conf.textRight, conf.powerTextRight = "CURMAX", "CURMAX"
+    end
+    Step("Motion absolute apply", Apply)
+    MotionEnds("current and maximum")
+    Check(Secrets.IsSecret(world.single.hpBar._msufHealthMax) and Secrets.IsSecret(world.single.targetPowerBar._msufPowerMax),
+        "the target kept no secret maximum, the model is idle")
     world.S.secret, world.S.absorb, world.S.incoming = false, 0, 0
 end
 

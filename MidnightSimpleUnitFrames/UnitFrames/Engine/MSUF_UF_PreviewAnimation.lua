@@ -375,6 +375,8 @@ local function RuntimeStatusBarValues(frame, bar, role)
     if bar._msufPowerValueUnit == unit then value = bar._msufPowerValue end
     if bar._msufPowerMaxReady == true and bar._msufPowerMaxUnit == unit then maxValue = bar._msufPowerMax end
   end
+  -- Of all these caches only the two maximums can hold a secret. The live writer that follows sets such a range itself.
+  if MSUF.Secrets.IsSecret(maxValue) then maxValue = nil end
   if value == nil then
     if bar._msufDirectValuePlain == true then
       value = bar._msufDirectValue
