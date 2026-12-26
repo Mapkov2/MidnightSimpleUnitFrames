@@ -179,10 +179,9 @@ local function HealthColorRow(ctx, unit, width)
             Specs.TipOpts.right),
         meta = UP.SettingMeta(ctx, "basics.health_color_mode", unit, "healthColorMode"), scope = unit }
 end
--- Power textures use the factory profile's empty string. Pet target and
--- health textures inherit through an absent key.
+-- Health textures inherit through an absent key.
 local function TextureDefault(unit, item)
-    if unit ~= "pettarget" and item[4] == "Power" then return "" end
+    if item[4] == "Power" then return M.GlobalBarsParts.FollowedPowerTexture(unit) end
 end
 -- The empty choice follows shared media. The HP background inherits the local
 -- foreground if All frames has no background texture of its own.

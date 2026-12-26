@@ -840,7 +840,8 @@ local function HasAnyFrameOverrides()
         if type(entry) ~= "table" then return false end
         if entry.hlOverride == true or entry.fontOverride == true
             or entry.barTextureOverride == true or entry.barBgTextureOverride == true
-            or entry.slantedBarDirection ~= nil or M.GlobalBarsParts.OwnsBarColors(entry, isUnit) then
+            or entry.slantedBarDirection ~= nil or M.GlobalBarsParts.OwnsBarColors(entry, isUnit)
+            or M.GlobalBarsParts.OwnsPowerTextures(entry, isUnit) then
             return true
         end
         if isUnit and type(entry.healthBarTexture) == "string" and entry.healthBarTexture ~= "" then return true end

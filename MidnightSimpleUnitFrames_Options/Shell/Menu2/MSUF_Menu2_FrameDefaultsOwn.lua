@@ -13,15 +13,15 @@
 --   Own.Release(settings, scope)   the rows' own values of one frame (nil: of every frame) back to All frames, one undo step
 --   Own.Owns(field, path)          whether the slot at a saved path of a pushed field is own (a frame page's "Custom")
 --   Own.Global(savedKey)           { kind, unit field, group field } of a real global a frame can own (UnitEditorOverrides, or
---                                  its own value / use: the bar mode, the castbar text sizes)
+--                                  its own value / use: the bar mode, castbar text sizes, power bar textures)
 --   Own.GlobalWrite(key, invoke)   the write scope of such a row: frames that hold the old value without owning it follow
 --   Own.Follow(key)                that step alone, for a setter that runs it itself (the bar mode)
 --   Own.Of(setting, scope)         a frame page's row against All frames: { pushed = field }, { kind = "bar"/"font", field },
---                                  { map, field } (bar mode, castbar text size); nil without an All frames counterpart
+--                                  { map, field } (bar mode, castbar text size, power bar texture); nil without an All frames counterpart
 --   Own.Side(setting, scope, known) true while that frame owns the row's value, false while it follows, nil without a
 --                                  counterpart; known: never inspects (a pushed field not learned yet is nil)
 --   Own.Holds(scope)               whether that frame owns a value from what asks no inspection: a bar or text value, its bar
---                                  mode, a castbar text size, a learned pushed field (false: Side known is never true on its rows)
+--                                  mode, a castbar text size, a power bar texture, a learned pushed field (false: Side known is never true on its rows)
 --   Own.Back(settings, scope)      the rows that frame owns follow All frames again, one undo step
 -- Owned by FrameDefaults: Own.Prepare(field) (the slots a write keeps), Own.Wrote(setting).
 local _, MSUF = ...
@@ -59,7 +59,7 @@ GLOBALS["general.nameFormat"] = { "font", "nameFormat", "nameClipSide" }
 GLOBALS["general.nameClassColor"] = { "font", "nameClassColor", "nameColorMode" }
 GLOBALS["shortenNames"] = { "font", "shortenNames", "nameMaxChars" }
 
--- Per-frame values outside UnitEditorOverrides: a frame's bar mode and its castbar text sizes. value(frame, field) says how the
+-- Per-frame values outside UnitEditorOverrides: a frame's bar mode, castbar text sizes and power bar textures. value(frame, field) says how the
 -- frame holds it (nil: it follows, "same", "own"), use(frame, field) makes it follow; the frame as ComputeGlobal names it.
 local UNIT_MODES, GROUP_MODES = {}, {}
 for mode in ("class gradient healthclassic classred dark unified"):gmatch("%S+") do
@@ -121,10 +121,31 @@ local function CastSizeUse(frame, suffix)
     M.SetGeneralValue(M.UnitPage.CastbarSpecKit.prefix[frame] .. suffix, nil, CAST_REASONS[suffix],
         { castbar = true, preview = true, applyAll = false })
 end
+local function PowerTexture(frame, field)
+    local conf = M.EnsureDB()[frame]
+    return conf and M.GlobalBarsParts.OwnPowerTexture(conf, not frame:find("^gf_"), field)
+end
+local function SharedPowerTexture(field) return (M.EnsureDB().bars or EMPTY)[field] or "" end
+local function PowerTextureValue(frame, field)
+    local texture = PowerTexture(frame, field)
+    if texture then return texture == SharedPowerTexture(field) and "same" or "own" end
+end
+local function PowerTextureUse(frame, field)
+    M.EnsureDB()[frame][field] = M.GlobalBarsParts.FollowedPowerTexture(frame)
+    local group = frame:match("^gf_(.+)")
+    if group then return M.GroupPage.QueueGF(group, "visual") end
+    M.RequestUnitDomains(frame, "MSUF2_HEALTH_TEXTURE", { preview = true, applyUnit = true, power = true })
+end
 -- The bar mode's setter (the Colors page and All frames alike) makes its frames follow itself (Own.Follow): no write scope.
 GLOBALS["general.barMode"] = { false, "healthColorMode", "gfBarMode", value = BarModeValue, use = BarModeUse, follows = true }
 GLOBALS["general.castbarSpellNameFontSize"] = { false, "SpellNameFontSize", false, value = CastSizeValue, use = CastSizeUse }
 GLOBALS["general.castbarTimeFontSize"] = { false, "TimeFontSize", false, value = CastSizeValue, use = CastSizeUse }
+Own.POWER_TEXTURE_KEYS = { "powerBarTexture", "powerBarBgTexture" }
+local POWER_TEXTURES = {}
+for _, field in ipairs(Own.POWER_TEXTURE_KEYS) do
+    POWER_TEXTURES[field] = { false, field, field, value = PowerTextureValue, use = PowerTextureUse }
+    GLOBALS["bars." .. field] = POWER_TEXTURES[field]
+end
 local function FrameValue(map, frame, field)
     if map.value then return map.value(frame, field) end
     return M.UnitEditorOverrides.FrameValue(frame, map[1], field)
@@ -389,6 +410,10 @@ local function Valued(scope)
         list = { [scope .. "." .. field] = { map = mode, field = field } }
         local prefix = M.UnitPage.CastbarSpecKit.prefix[scope]
         for suffix, key in pairs(prefix and CAST or EMPTY) do list["general." .. prefix .. suffix] = { map = GLOBALS[key], field = suffix } end
+        -- Priority frames follow their group, not All frames.
+        for texture, map in pairs(scope ~= "gf_priority" and POWER_TEXTURES or EMPTY) do
+            list[scope .. "." .. texture] = { map = map, field = texture }
+        end
         valuedOf[scope] = list
     end
     return list
@@ -449,6 +474,7 @@ local function ComparisonValues(setting, scope, of)
         end
         return a, b
     end
+    if POWER_TEXTURES[of.field] then return PowerTexture(scope, of.field), SharedPowerTexture(of.field) end
     local prefix, g = M.UnitPage.CastbarSpecKit.prefix[scope], M.EnsureDB().general
     if prefix then return g[prefix .. of.field], SharedCastSize(g, prefix, of.field) end
 end

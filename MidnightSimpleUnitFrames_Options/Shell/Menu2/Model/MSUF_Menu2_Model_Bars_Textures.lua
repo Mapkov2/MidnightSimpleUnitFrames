@@ -28,6 +28,24 @@ function Parts.OwnsBarColors(entry, isUnit)
     return false
 end
 
+-- The power bar textures a frame can own. A unit follows All frames with "" or none, a group only with none: its "" names its own
+-- bar texture.
+local POWER_TEXTURE_KEYS = M.FrameDefaultsOwn.POWER_TEXTURE_KEYS
+function Parts.OwnPowerTexture(entry, isUnit, field)
+    local value = entry[field]
+    if type(value) == "string" and (value ~= "" or not isUnit) then return value end
+end
+function Parts.OwnsPowerTextures(entry, isUnit)
+    for _, field in ipairs(POWER_TEXTURE_KEYS) do
+        if Parts.OwnPowerTexture(entry, isUnit, field) then return true end
+    end
+    return false
+end
+-- What a frame that follows saves: units the factory profile's "", Pet target and groups no key.
+function Parts.FollowedPowerTexture(scope)
+    return GP.UNIT_SCOPE_KEYS[scope] and scope ~= "pettarget" and "" or nil
+end
+
 -- Reset: every unit and group scope follows Shared again, and its own slanted cut direction goes. The editor's row
 -- (Specs/MSUF_Menu2_Specs_BarsGlobal.lua) runs it; `ctx` is the one to repaint.
 local function ResetScopeOverrides(ctx)
@@ -47,6 +65,7 @@ local function ResetScopeOverrides(ctx)
                         M.ControlSchema.ForgetProjection(entry, field)
                         entry[field] = nil
                     end
+                    for _, field in ipairs(POWER_TEXTURE_KEYS) do entry[field] = Parts.FollowedPowerTexture(key) end
                     if GP.UNIT_SCOPE_KEYS[key] then
                         entry.healthBarTexture, entry.healthBarBackgroundTexture = nil, nil
                         entry.healthBarColorR, entry.healthBarColorG, entry.healthBarColorB = nil, nil, nil

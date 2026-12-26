@@ -24,6 +24,7 @@
 --   raidpair a release of a raid aura text slot reaches Raid and Mythic raid, which show one value, and nothing else of the pair
 --   global   an All frames write of a real global releases the frames that own its old value, keeps the others
 --   barmode  a frame's own bar mode survives a pick, one that shows the old mode follows; release and undo
+--   powertexture a frame's own power bar textures survive a shared pick, one that shows the old texture follows; release and undo
 --   castfont a frame's own castbar text sizes survive a shared size write, the others follow; release and undo
 --   cold     the page opens with no own work and no count or chip; the timers learn every step's count (its distinct own
 --            frames) and the open step's chips; a reopen with no write does no own work
@@ -844,6 +845,46 @@ Case("barmode", function()
     db.player.healthColorMode, db.target.healthColorMode, db.gf_party.gfBarMode, db.gf_raid.gfBarMode = nil, nil, nil, nil
     g.barMode, g.darkMode, g.useClassColors = kept[1], kept[2], kept[3]
     M.SyncExternalHistoryState()
+end)
+
+Case("powertexture", function()
+    Catalog()
+    local units, groupParts = M.EditorShell.Module("unitframes").adapter, M.EditorShell.Module("groupframes").adapter
+    for _, field in ipairs({ "powerBarTexture", "powerBarBgTexture" }) do
+        local row = assert(globals["bars." .. field], "no All frames row " .. field)
+        local bars, kept = db.bars, db.bars[field]
+        assert(OwnScopes(row) == "", "a fresh profile owns " .. field .. ": " .. OwnScopes(row))
+        -- Player and Party name the shared texture, Target has another one, Raid its own health bar texture.
+        bars[field], db.player[field], db.target[field], db.gf_party[field], db.gf_raid[field] = "Flat", "Flat", "Blizzard", "Flat", ""
+        M.SyncExternalHistoryState()
+        assert(OwnScopes(row) == "raid target", "own " .. field .. " frames: " .. OwnScopes(row))
+        for scope, own in pairs({ player = false, target = true, gf_party = false, gf_raid = true }) do
+            local group = scope:match("^gf_(.+)")
+            local _, setting = Find(group and groupParts.Parts(group) or units.Parts(scope), scope .. "." .. field)
+            assert(Own.Side(setting, scope) == own, scope .. "'s " .. field .. " row: own " .. tostring(Own.Side(setting, scope)))
+        end
+        local _, target = Find(units.Parts("target"), "target." .. field)
+        local steps = Steps()
+        assert(Own.Holds("target") and Own.Comparison(target, "target"):find("Flat", 1, true), "no mark or values for Target's " .. field)
+        assert(Own.Back({ target }, "target") and Steps() == steps + 1 and db.target[field] == "", "Use All frames kept Target's " .. field)
+        assert(M.Undo())
+        mw:RunTimers()
+        steps = Steps()
+        Access(row).write("Solid")
+        assert(Steps() == steps + 1 and bars[field] == "Solid", "the " .. field .. " pick is not one step")
+        assert(db.player[field] == "" and db.gf_party[field] == nil, "a frame that showed the old " .. field .. " did not follow the pick")
+        assert(db.target[field] == "Blizzard" and db.gf_raid[field] == "", "the pick took a frame's own " .. field)
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(db.player[field] == "Flat" and db.gf_party[field] == "Flat", "Undo lost the " .. field .. " before the pick")
+        assert(Own.Release({ row }) and Steps() == steps + 1 and OwnScopes(row) == "", "the release left " .. OwnScopes(row))
+        assert(db.target[field] == "" and db.gf_raid[field] == nil, "the release kept an own " .. field)
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(OwnScopes(row) == "raid target", "Undo of the release lost an own " .. field)
+        bars[field], db.player[field], db.target[field], db.gf_party[field], db.gf_raid[field] = kept, "", "", nil, nil
+        M.SyncExternalHistoryState()
+    end
 end)
 
 -- The castbar text sizes of a frame against the shared ones (0: the font size; a time 0: the frame's spell text size).

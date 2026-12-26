@@ -632,6 +632,7 @@ Case("reset-bars-and-fonts", function()
             parts[#parts + 1] = ("%.2f %.2f %.2f"):format(assert(frame.hpBarBG, "no health background"):GetVertexColor())
             local health = frame.MSUFSpec.health
             parts[#parts + 1] = tostring(health.backgroundFillMode)
+            parts[#parts + 1] = tostring(frame.MSUFSpec.power.texture) .. " " .. tostring(frame.MSUFSpec.power.backgroundTexture)
             parts[#parts + 1] = ("%.2f %.2f %.2f"):format(health.gradientMidR, health.gradientMidG, health.gradientMidB)
             parts[#parts + 1] = ("%.2f %.2f %.2f"):format(health.gradientHighR, health.gradientHighG, health.gradientHighB)
         end
@@ -667,6 +668,10 @@ Case("reset-bars-and-fonts", function()
         { "Party's own bar color mode", Row, "party", "gfBarMode", "dark" },
         { "Party's own background fill", Row, "party", "barBgFillMode", "missing" },
         { "Party's own background color", Row, "party", "barBgColorMode", "match_health" },
+        { "Player's own power bar texture", Row, "player", "powerBarTexture", "Flat" },
+        { "Player's own power background texture", Row, "player", "powerBarBgTexture", "Flat" },
+        { "Party's own power bar texture", Row, "party", "powerBarTexture", "Flat" },
+        { "Party's own power background texture", Row, "party", "powerBarBgTexture", "Flat" },
         { "Party's own By health colors", Gradient },
     }) do
         if choice[2] == Gradient then
