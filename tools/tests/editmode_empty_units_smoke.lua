@@ -8,7 +8,10 @@ local secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))(
 env.issecretvalue = secrets.IsSecret
 env.MAX_BOSS_FRAMES = 5
 env.TotemFrame = false
-env.UnitClass = function() return "Hunter", "HUNTER", 3 end
+env.UnitClass = function(u) if live[u] then return "Hunter", "HUNTER", 3 end end
+env.RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 },
+    ROGUE = { r = 1, g = 0.96, b = 0.41 }, PRIEST = { r = 1, g = 1, b = 1 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 },
+    DRUID = { r = 1, g = 0.49, b = 0.04 }, DEATHKNIGHT = { r = 0.77, g = 0.12, b = 0.23 } }
 env.UnitExists = function(u) return live[u] end
 env.UnitName = function(u) if live[u] then return "Real" .. u end end
 env.UnitIsConnected = env.UnitExists
@@ -27,7 +30,7 @@ env.BreakUpLargeNumbers = tostring
 local fighting
 env.UnitAffectingCombat = function(u) return u == "target" and fighting == true end
 env.UnitHasIncomingResurrection = env.UnitAffectingCombat
-env.UnitIsPlayer = env.UnitAffectingCombat
+env.UnitIsPlayer = function(u) return env.UnitAffectingCombat(u) or u == "arena2" and live[u] == true end
 env.C_Texture.GetAtlasInfo = function() if client == "Mainline" or client == "Forever" then return { width = 32, height = 32 } end end
 env.C_PetInfo = { GetPetHappiness = function() return 3, 1.25, 0 end }
 world:Boot()
@@ -52,6 +55,9 @@ for _, unit in ipairs(units) do
     end
 end
 db.target.powerHideMissingResource = true
+db.bars.barOutlineClassColor = true
+db.arena.portraitMode, db.arena.portraitRender, db.arena.portraitShape = "LEFT", "2D", "SQUARE"
+db.arena.portraitBorderStyle, db.arena.portraitBorderArt = "CLASS_COLOR", "FLAT"
 db.target.combatStateIndicatorSymbol, db.target.incomingResIndicatorSymbol = "weapon_axes_crossed", "resurrection_ankh"
 local CAST_FORMATS = { player = "ELAPSED_MAX", target = "MAX_CURRENT", focus = "ELAPSED", boss = "CURRENT_MAX", arena = "MAX_ELAPSED" }
 for kind, field in pairs({ player = "castbarPlayerTimeFormat", target = "castbarTargetTimeFormat", focus = "castbarFocusTimeFormat",
@@ -151,11 +157,23 @@ local function Live(unit)
     if f.MSUFSpec.power.enabled then assert(Fraction(f.targetPowerBar) == 0.5, unit .. ": stale power") end
     if f._msufTextRuntime.showName then assert(f.nameText:GetText() == "Real" .. unit, unit .. ": stale name") end
 end
+-- A sample opponent wears its own class color on the portrait border and on a class colored outline.
+local function ArenaTint(token)
+    local f, want = core.UF.frames.arena2, assert(env.RAID_CLASS_COLORS[token], token)
+    local edge = f.MSUFPortraitHolder.edges[1]
+    local function Same(r, g, b) return r == want.r and g == want.g and b == want.b end
+    return Same(edge._msufVertexR, edge._msufVertexG, edge._msufVertexB),
+        Same(f._msufBorderNormalR, f._msufBorderNormalG, f._msufBorderNormalB)
+end
 for _, unit in ipairs(units) do
     if core.Client.SupportsUnit(unit) then
         if live[unit] then Live(unit)
         elseif unit == "arena2" then
-            assert(core.UF.frames[unit]._msufArenaPreviewForced, "missing arena sample")
+            local f = core.UF.frames[unit]
+            assert(f._msufArenaPreviewForced, "missing arena sample")
+            local portrait, outline = ArenaTint(f._msufUnitState.classToken)
+            assert(portrait, "the arena sample's portrait border missed its class color")
+            assert(outline, "the arena sample's outline missed its class color")
         elseif unit:find("^boss") then
             local boss = core.UF.frames[unit]
             assert(boss.nameText:GetText() == core.Translate("Boss") .. " " .. unit:sub(-1), "long or ambiguous boss name")
@@ -273,6 +291,11 @@ for _, change in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "aren
         settle()
         driver:GetScript("OnUpdate")(driver, 0.1)
         Live(unit)
+        if unit == "arena2" then
+            local portrait, outline = ArenaTint("HUNTER")
+            assert(portrait, "a real opponent's portrait border kept the sample's class color")
+            assert(outline, "a real opponent's outline kept the sample's class color")
+        end
         live[unit] = nil
         world:FireEvent(change[2], unit, "cleared")
         settle()

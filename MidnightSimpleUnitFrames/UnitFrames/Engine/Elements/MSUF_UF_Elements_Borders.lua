@@ -1095,6 +1095,11 @@ local function ResolveOutlineClassColor(frame)
   if unit and (unit == "player" or ReadUnitIsPlayerCached(frame, unit) == true) then
     return ClassColors.DispatchClassColor(frame, unit, false, true)
   end
+  -- The sample opponent of an arena preview has no unit to ask.
+  if frame._msufArenaPreviewForced == true and not MSUF.Secrets.UnitExistsPlain(unit) then
+    local state = frame._msufUnitState
+    return ClassColors.ClassColorForToken(state and state.classToken)
+  end
 end
 
 local function RefreshNormalBorderColor(frame, cfg)

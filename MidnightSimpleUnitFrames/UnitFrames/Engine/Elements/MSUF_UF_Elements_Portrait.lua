@@ -998,7 +998,8 @@ local function ArenaPreviewClassToken(unit, frame)
   if type(unit) ~= "string" or not unit:match("^arena[1-5]$") then
     return nil
   end
-  if frame and frame._msufArenaPreviewForced == true then
+  -- An opponent that arrives while the preview is open keeps its own class.
+  if frame and frame._msufArenaPreviewForced == true and not LiveUnitExists(unit) then
     local state = frame._msufUnitState
     local token = type(state) == "table" and state.classToken or nil
     if type(token) == "string" and token ~= "" then return token end
@@ -1311,7 +1312,8 @@ ResolvePortraitBorderColor = function(frame, p, class)
   local style = border and border.style or "NONE"
   local reaction
   if style == "CLASS_COLOR" then
-    class = class or BossPreviewClassToken(frame.MSUFUnitKey, frame) or UnitClassToken(frame.MSUFUnitKey)
+    local unit = frame.MSUFUnitKey
+    class = class or BossPreviewClassToken(unit, frame) or ArenaPreviewClassToken(unit, frame) or UnitClassToken(unit)
   elseif style == "REACTION" then
     reaction = UnitReaction and UnitReaction(frame.MSUFUnitKey, "player")
   end
