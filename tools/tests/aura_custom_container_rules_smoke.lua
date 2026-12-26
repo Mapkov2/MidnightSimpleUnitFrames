@@ -196,20 +196,75 @@ Compile()
 known[22812] = nil
 Equal(SpellsChanged(), "2 1 1", "a watched spell that changes (reads, bumps, refreshes)")
 Equal(SpellsChanged(), "2 0 0", "a watched spell that stays")
+local watch = assert(A3._reminderSelfCastWatch)
+local function CheckWatch(active, pending)
+    assert(A3._reminderSelfCastWatch == watch, "the reminder watcher was replaced")
+    for _, event in ipairs({ "SPELLS_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+        Equal(watch:IsEventRegistered(event), active, event .. " subscription")
+    end
+    Equal(watch:IsEventRegistered("PLAYER_REGEN_ENABLED"), pending, "deferred self-cast check")
+end
+CheckWatch(true, false)
 item.enabled = false
 Compile()
+CheckWatch(false, false)
 Equal(SpellsChanged(100), "0 0 0", "100 spellbook events with the reminder off")
 known[22812] = true
 Equal(SpellsChanged(), "0 0 0", "a spell change with the reminder off")
-Container("target", { 22812 }, nil, { reminderEnabled = true, reminderOnlyCastable = true })
+local targetReminder = Container("target", { 22812 }, nil, { reminderEnabled = true, reminderOnlyCastable = true })
 Compile("target")
 Compile()
+CheckWatch(true, false)
 known[22812] = nil
 Equal(SpellsChanged(), "1 1 1", "a spell change while another unit still uses it")
 item.enabled, known[22812] = true, true
 Compile()
 known[1459] = true
 Equal(SpellsChanged(), "3 1 1", "a reminder that is switched on again")
+
+-- Replacing one unit's set must not cancel another unit's deferred work.
+w.world:EnterCombat()
+w.world:FireEvent("SPELLS_CHANGED")
+CheckWatch(true, true)
+item.placed.reminderOnlyCastable = false
+Compile()
+CheckWatch(true, true)
+Compile("target")
+CheckWatch(true, true)
+known[22812] = nil
+w.world:LeaveCombat()
+CheckWatch(true, false)
+Equal(A3._reminderSelfCastState.target[22812], false, "remaining unit rechecked on regen")
+
+-- An unknown spell is still watched. Removing that last filter cancels the now-empty recheck.
+w.world:EnterCombat()
+w.world:FireEvent("SPELLS_CHANGED")
+CheckWatch(true, true)
+targetReminder.placed.reminderOnlyCastable = false
+Compile("target")
+CheckWatch(false, false)
+w.world:FireEvent("SPELLS_CHANGED")
+CheckWatch(false, false)
+w.world:LeaveCombat()
+CheckWatch(false, false)
+targetReminder.placed.reminderOnlyCastable = true
+Compile("target")
+CheckWatch(true, false)
+known[22812] = true
+w.world:FireEvent("SPELLS_CHANGED")
+Equal(A3._reminderSelfCastState.target[22812], true, "re-enabled watcher received the spell change")
+local second = Model.ResetCustomContainer("target", 2)
+second.enabled, second.spellIDs = true, "1459"
+second.placed.reminderEnabled, second.placed.reminderOnlyCastable = true, true
+Compile("target")
+targetReminder.enabled = false
+Compile("target")
+CheckWatch(true, false)
+Equal(A3._reminderSelfCastState.target[1459], true, "another container on the same unit")
+Custom.CompileUnitCustomContainers({}, "target", {})
+CheckWatch(false, false)
+Model.ResetCustomContainer("target", 1)
+Model.ResetCustomContainer("target", 2)
 
 -- A refused whitelist entry leaves no item behind for a later entry of the same spell.
 Container("player", {}, nil, { max = 40, reminderEnabled = true })

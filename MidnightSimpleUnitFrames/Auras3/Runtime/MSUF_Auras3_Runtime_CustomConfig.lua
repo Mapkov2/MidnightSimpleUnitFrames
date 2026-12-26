@@ -536,13 +536,26 @@ end
 -- [unit][spellID] = known: each unit's compile replaces its own set, so a removed reminder is not watched on.
 A3._reminderSelfCastState = A3._reminderSelfCastState or {}
 
+local function SetReminderSelfCastEvents(frame, enabled)
+    local update = enabled and frame.RegisterEvent or frame.UnregisterEvent
+    update(frame, "SPELLS_CHANGED")
+    update(frame, "PLAYER_SPECIALIZATION_CHANGED")
+    update(frame, "PLAYER_TALENT_UPDATE")
+    if not enabled then frame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+    frame.watching = enabled
+end
+
 --- Lazily created, and only once a container actually uses the filter. The
 --- spellbook cannot change during combat, so an in-combat event is never a
 --- real change: the entire in-combat cost of this feature is the lockdown
 --- check below, and the recheck is handed to PLAYER_REGEN_ENABLED.
 function CustomConfig.EnsureReminderSelfCastWatch()
-    if A3._reminderSelfCastWatch then return A3._reminderSelfCastWatch end
-    local frame = CreateFrame("Frame")
+    local frame = A3._reminderSelfCastWatch
+    if frame then
+        if not frame.watching then SetReminderSelfCastEvents(frame, true) end
+        return frame
+    end
+    frame = CreateFrame("Frame")
     frame:SetScript("OnEvent", function(self)
         if InCombat() then
             self:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -565,9 +578,7 @@ function CustomConfig.EnsureReminderSelfCastWatch()
         A3.BumpRuntimeConfig()
         A3.RefreshAll()
     end)
-    frame:RegisterEvent("SPELLS_CHANGED")
-    frame:RegisterEvent("PLAYER_SPECIALIZATION_CHANGED")
-    frame:RegisterEvent("PLAYER_TALENT_UPDATE")
+    SetReminderSelfCastEvents(frame, true)
     A3._reminderSelfCastWatch = frame
     return frame
 end
@@ -711,10 +722,13 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
         local visible = true
         if selfCastOnly and not boundItemID and not (keepSpells and keepSpells[spellID] == true) then
             visible = CustomConfig.ReminderSpellIsSelfCastable(spellID)
-            local watched = A3._reminderSelfCastState[lane.unit] or {}
-            A3._reminderSelfCastState[lane.unit] = watched
+            local watched = A3._reminderSelfCastState[lane.unit]
+            if not watched then
+                watched = {}
+                A3._reminderSelfCastState[lane.unit] = watched
+                CustomConfig.EnsureReminderSelfCastWatch()
+            end
             watched[spellID] = visible
-            CustomConfig.EnsureReminderSelfCastWatch()
         end
         if visible then
             placedCount = placedCount + 1
@@ -994,10 +1008,18 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
         includeSpellIDs, layoutPlaced, sourceUnit)
 end
 
+local function ReleaseUnusedReminderWatch()
+    if not next(A3._reminderSelfCastState) then SetReminderSelfCastEvents(A3._reminderSelfCastWatch, false) end
+end
+
 local function CompileUnitCustomContainers(auras, unit, frameSpec)
+    local previous = A3._reminderSelfCastState[unit]
     A3._reminderSelfCastState[unit] = nil
     local source = EffectiveUnitCustomContainers(auras, unit)
-    if type(source) ~= "table" then return nil, nil end
+    if type(source) ~= "table" then
+        if previous then ReleaseUnusedReminderWatch() end
+        return nil, nil
+    end
     -- Custom containers carry their own spacing in the per-container record;
     -- there is no Unit-wide or Shared lane-padding fallback.
     local lanes, effectItems, targetDotEffectItems = {}, {}, {}
@@ -1017,6 +1039,8 @@ local function CompileUnitCustomContainers(auras, unit, frameSpec)
             bucket[#bucket + 1] = effect
         end
     end
+    -- Only the completed replacement tells us whether a pending combat recheck is still needed.
+    if previous then ReleaseUnusedReminderWatch() end
     local effects, targetDotEffects
     if #effectItems > 0 then
         effects = SpellIndicatorsRuntime.CompileSlots(unit, { enabled = true, items = effectItems, layer = 9, strata = "AUTO", rootKey = "SpellIndicators" })
