@@ -316,6 +316,44 @@ for _, shape in ipairs({ "square", "rounded" }) do
     end)
 end
 
+-- A cooldown addon can hang its viewer on a restricted aura container: the viewer's geometry, and that of a castbar anchored to
+-- it, is secret then. The next pass moves the castbar off the viewer; until then nothing may use the height it reads.
+Case("castbar-leaves-secret-viewer", function()
+    local h = World(true)
+    if not h.core.Client.IsRetail then return end
+    local cb, general, env = h.core.Castbars, h.env.MSUF_DB.general, h.env
+    local secret = {}
+    local viewer = env.CreateFrame("Frame")
+    viewer:SetSize(300, 30)
+    viewer:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
+    viewer:Show()
+    local viewerSecret = false
+    viewer.IsAnchoringSecret = function() return viewerSecret end
+    env.UtilityCooldownViewer = viewer
+    general.enablePlayerCastbar, general.castbarPlayerMatchWidth, general.castbarPlayerAnchorToUtility = true, "utility", true
+    general.castbarPlayerBarHeight = 22
+    h.core.ProfileRuntime.Apply("LOGIN", true)
+    h:RunTimers()
+    local bar = assert(cb.Frames.player, "player castbar missing")
+    local tick = bar.statusBar:CreateTexture()
+    bar.empowerStageTicks = { tick }
+    local function OnViewer() return select(2, bar:GetPoint(1)) == viewer end
+    assert(OnViewer() and bar:GetWidth() == 300, "fixture did not anchor the player castbar to the viewer")
+    viewer:SetWidth(130)
+    cb.Anchors.RefreshCastbarCooldownWidthSource("UtilityCooldownViewer")
+    local textWidth = bar.castText:GetWidth()
+    assert(OnViewer() and bar:GetWidth() == 130 and textWidth < 130, "the player castbar texts did not follow the viewer's width")
+    assert(tick:GetHeight() == 22, "empower stage ticks missed the castbar height")
+    viewerSecret = true
+    local getHeight, used = bar.GetHeight, false
+    bar.GetHeight = function(self) if OnViewer() then return secret end return getHeight(self) end
+    local setHeight = tick.SetHeight
+    tick.SetHeight = function(self, height) used = used or height == secret return setHeight(self, height) end
+    cb.Anchors.RefreshCastbarCooldownWidthSource("UtilityCooldownViewer")
+    assert(not used, "empower stage ticks used the secret height of a castbar still anchored to the viewer")
+    assert(not OnViewer() and tick:GetHeight() == 22, "the player castbar stayed on a viewer with secret geometry")
+end)
+
 Case("cooldown-width-pending", function()
     local h = World()
     local db = h.env.MSUF_DB

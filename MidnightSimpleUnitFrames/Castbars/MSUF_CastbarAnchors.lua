@@ -1029,12 +1029,11 @@ local function ApplyPlayerCastbarSizeAndLayout(bar, g, w, h, preserveWidth)
     SetWidth(bar, w)
     SetHeight(bar, h)
 
-    -- Empower stage ticks follow bar height.
-    if bar.empowerStageTicks then
-        local barH = bar:GetHeight() or h
+    -- Empower stage ticks follow the height just written. A bar still anchored to a restricted cooldown viewer reads back secret.
+    if bar.empowerStageTicks and h and h > 0 then
         for _, tick in pairs(bar.empowerStageTicks) do
             if tick and tick.SetHeight then
-                tick:SetHeight(barH)
+                tick:SetHeight(h)
             end
         end
     end
