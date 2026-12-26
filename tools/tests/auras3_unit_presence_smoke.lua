@@ -282,6 +282,42 @@ local function SourceChecks()
     assert(count == 2, "both RegisterNativeContainer enable paths must read presence, found " .. count)
 end
 
+-- The shared driver carries the player's own phase edge, so it listens while Target or Focus has owners, in a group or not.
+local function TopologyChecks()
+    local ns = { UF = { IsBossUnit = function() return false end } }
+    assert(loadstring(Read("MSUF_Auras3_Runtime_IdentityTopology.lua"), "@IdentityTopology"))("MidnightSimpleUnitFrames", ns)
+    local world = NewWorld()
+    local A3, noop = world.A3, function() end
+    A3.Runtime.IdentityTopology = {}
+    A3.Runtime.IdentityRefresh.SyncUnitAuraIdentityRefreshRoute = noop
+    A3.Runtime.IdentityRefresh.UpdateDirectIdentityPlayerTaxiState = function() return false, false end
+    local driver
+    local topology = ns.Auras3RuntimeFactories.IdentityTopology("MidnightSimpleUnitFrames", ns, A3, ns.UF, noop, {
+        Identity = world.Identity, Presence = world.Presence, WorldTransition = {},
+        ConfigValues = { IsGroupFrame = function() return false end },
+        OwnerConfig = { GetGroupSlotsRootConfig = noop }, Containers = {},
+        Platform = { RunNextFrame = noop, InCombat = noop, issecretvalue = noop, CreateFrame = function()
+            driver = NewFrame()
+            function driver:RegisterEvent(event) self.units[event] = "all" end
+            function driver:UnregisterAllEvents() self.units = {} end
+            return driver
+        end },
+    })
+    topology.Bind({ OnEvent = noop })
+    local function Observes(unit, wanted)
+        local owner = Owner(unit, { _msufA3NativeLaneConfig = { kind = "buff" } })
+        topology.RegisterDirectIdentityRefreshContainer(owner)
+        for _, event in ipairs({ "UNIT_PHASE", "UNIT_CTR_OPTIONS" }) do
+            assert(driver.units[event] == wanted, ("solo with %s auras: the player's %s is %s"):format(unit, event,
+                driver.units[event] and "observed" or "not observed"))
+        end
+        topology.UnregisterDirectIdentityRefreshContainer(owner)
+    end
+    Observes("target", "player")
+    Observes("focus", "player")
+    Observes("player", nil)
+end
+
 local function Run(mutate)
     unitState = {}
     Checks(NewWorld(mutate))
@@ -289,6 +325,7 @@ end
 
 Run()
 SourceChecks()
+TopologyChecks()
 
 local mutants = {
     { "the reader always answers present", function(s)

@@ -274,8 +274,10 @@ local function SyncDirectIdentityRefreshEvents(frame)
     -- Group-token payloads stay in the four-token shards. A player-side
     -- phase/connection edge can change the relative presence of every member,
     -- so keep one filtered rare-event observer while live Group owners exist.
-    SetDirectIdentityRefreshEvent(frame, "UNIT_PHASE", hasGroup, "player")
-    SetDirectIdentityRefreshEvent(frame, "UNIT_CTR_OPTIONS", hasGroup, "player")
+    -- The phase edge moves Target and Focus as well, also without a group.
+    local hasPhased = hasGroup or hasTarget or hasFocus
+    SetDirectIdentityRefreshEvent(frame, "UNIT_PHASE", hasPhased, "player")
+    SetDirectIdentityRefreshEvent(frame, "UNIT_CTR_OPTIONS", hasPhased, "player")
     SetDirectIdentityRefreshEvent(frame, "UNIT_CONNECTION", hasGroup, "player")
     SetDirectIdentityRefreshEvent(frame, "UNIT_OTHER_PARTY_CHANGED", hasGroup, "player")
     SetDirectIdentityRefreshEvent(frame, "PARTY_MEMBER_ENABLE", hasGroup)
