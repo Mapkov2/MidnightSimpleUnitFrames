@@ -941,6 +941,21 @@ for _, case in ipairs({
     Check(StepWhileTyping(popup.hBox, nil, popup.wBox._msufMinus, 140, 35, "a step to the same height") == 0,
         key .. ": a step rewrites the height it leaves as it is")
     StepWhileTyping(popup.wBox, 40, popup.hBox._msufPlus, 144, 36, "a half-typed width")
+    -- The same click on another button saves the typed size: the other size follows here as well.
+    local copyBtn = ChildByText(popup, "Copy size to…")
+    if copyBtn then
+        local target, targetConf = "Player", db.player
+        if key == "gf_party" then target, targetConf = "Raid", db.gf_raid end
+        Click(copyBtn)
+        local entry = assert(ChildByText(copyBtn._menu, target), key .. ": copy target missing")
+        StepWhileTyping(popup.wBox, 56, entry, 200, 50, "a copy with a half-typed width")
+        Check(targetConf.width == 200 and targetConf.height == 50, ("%s: the copy gave %s the size %sx%s, not 200x50"):format(
+            key, target, tostring(targetConf.width), tostring(targetConf.height)))
+        StepWhileTyping(popup.hBox, 10, popup.yBox._msufPlus, 240, 60, "a step on Y with a half-typed height")
+    end
+    if key == "target" then
+        StepWhileTyping(popup.wBox, 9999, popup.yBox._msufMinus, 800, 200, "a step on Y with a width over the limit")
+    end
     Click(popup.ratioBtn)
     EM2.Popups.CloseAll()
 end

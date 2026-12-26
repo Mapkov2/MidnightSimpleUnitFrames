@@ -751,7 +751,7 @@ function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, ma
             local minWidth = math.max(minW, minH * ratio)
             local maxWidth = math.min(maxW, maxH * ratio)
             w = floor(math.max(minWidth, math.min(maxWidth, w)) + 0.5)
-            Quick.SetBoxText(pf.wBox, w)
+            Quick.SetBoxText(pf.wBox, w, true)
             Quick.SetBoxText(pf.hBox, HeightFor(w), true)
         end
     elseif changed == "height" then
@@ -760,7 +760,7 @@ function Quick.EnforceSizeRatio(pf, changed, width, height, minW, maxW, minH, ma
             local minHeight = math.max(minH, minW / ratio)
             local maxHeight = math.min(maxH, maxW / ratio)
             h = floor(math.max(minHeight, math.min(maxHeight, h)) + 0.5)
-            Quick.SetBoxText(pf.hBox, h)
+            Quick.SetBoxText(pf.hBox, h, true)
             Quick.SetBoxText(pf.wBox, WidthFor(h), true)
         end
     end

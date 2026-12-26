@@ -465,6 +465,10 @@ local function IsPlayerDetachedOrb(unit, conf)
     return MSUF.Require("MSUF_UF_NormalizeDetachedPowerShape", CALLER)(conf.detachedPowerBarShape) == "ORB"
 end
 
+local function EnforceSizeRatio(changed, conf)
+    Quick.EnforceSizeRatio(pf, changed, conf.width, conf.height, SizeBounds.minW, SizeBounds.maxW, SizeBounds.minH, SizeBounds.maxH)
+end
+
 local function Apply()
     if BlockConfigCombatLocked() then return end
     if not pf or not pf.unit then return end
@@ -479,6 +483,9 @@ local function Apply()
     local displayX = pf.xBox and tonumber(pf.xBox:GetText())
     local displayY = pf.yBox and tonumber(pf.yBox:GetText())
     local oldWidth, oldHeight = conf.width, conf.height
+    -- Another control can save a size still being typed; the locked ratio holds there too.
+    local widthEdited, heightEdited = Quick.IsBoxEdited(pf.wBox), Quick.IsBoxEdited(pf.hBox)
+    if widthEdited ~= heightEdited then EnforceSizeRatio(widthEdited and "width" or "height", conf) end
     local w=pf.wBox and tonumber(pf.wBox:GetText())
     if w then
         conf.width=floor(max(SizeBounds.minW,min(SizeBounds.maxW,w))+0.5)
@@ -833,8 +840,7 @@ end
 
 
 local function ApplySize(changed)
-    local conf = Conf(CK(pf.unit)) or {}
-    Quick.EnforceSizeRatio(pf, changed, conf.width, conf.height, SizeBounds.minW, SizeBounds.maxW, SizeBounds.minH, SizeBounds.maxH)
+    EnforceSizeRatio(changed, Conf(CK(pf.unit)) or {})
     Apply()
 end
 

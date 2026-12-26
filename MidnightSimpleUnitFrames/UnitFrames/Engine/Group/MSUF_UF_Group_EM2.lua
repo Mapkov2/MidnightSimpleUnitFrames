@@ -1734,6 +1734,7 @@ function GroupPopup.CopySizeTo(popup, targetMode)
   local mode = popup._msufGFMode
   targetMode = NormalizeKind(targetMode)
   if not targetMode or targetMode == mode then return end
+  GroupPopup.QuickPopup().CommitFocusedEdits()
   GroupPopup.Apply(popup)
   local src = GetConf(mode)
   local dst = GetConf(targetMode)
