@@ -258,7 +258,7 @@ function M.AttachRuntimeUI(attached)
 end
 -- The core history surface the menu republishes on M under the same names.
 for _, name in ipairs(M.WordList [[
-    ApplyScopedFeatureRuntime BeginHistoryTransaction BeginPreparedHistory COLOR_CLASSPOWER_RUNTIME
+    ApplyScopedFeatureRuntime BeginHistoryTransaction BeginPreparedHistory
     CancelHistorySurface CancelHistoryTransaction CaptureSetterOnlySettings
     CaptureHistory CheckpointHistory ClearHistory CommitHistoryTransaction CommitPreparedHistory
     DeferPreparedHistory EndHistorySession FlushApplyServiceNow FlushDeferredHistory GetHistoryState

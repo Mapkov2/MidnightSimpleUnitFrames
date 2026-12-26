@@ -179,6 +179,137 @@ function Fields.GeneralSyncOwner(key)
     local owner = GENERAL_OWNERS[Fields.GeneralOwner(key)]
     return owner and owner.sync
 end
+-- The one record of every bar and font setting, so Undo, page resets and Copy To agree on it. A new setting joins the
+-- record that fits; setting_records_smoke names a row of the Bars and Fonts pages that has none. A record says
+--   page           the page whose reset restores it: "bars" or "fonts" (none: the page of its feature does)
+--   general, bars, root, frames
+--                  only with a page, where that reset restores it: profile.general, profile.bars, the profile itself, every
+--                  unit and group frame. Copy To moves the frames ones with the frame's own-settings switch (hlOverride,
+--                  fontOverride)
+--   repaint        the apply flag (MSUF_ApplyService.lua) Undo asks for when the value changed
+--   repaintShared  the same, only for the value in profile.general
+-- Built on the first use, so loading the addon does not pay for it.
+local settings
+local function DeclareSettings(record, words)
+    for key in words:gmatch("%S+") do settings[key] = record end
+end
+-- The keys a page's reset restores in one place.
+function Fields.SettingKeys(page, place)
+    local keys = {}
+    for key, record in pairs(Fields.SettingRecords()) do
+        if record.page == page and record[place] then keys[key] = true end
+    end
+    return keys
+end
+function Fields.SettingRecords()
+    if settings then return settings end
+    settings = {}
+    DeclareSettings({ page="bars", general=true, frames=true }, [[
+        healthBarColorR healthBarColorG healthBarColorB healthBarTexture healthBarBackgroundTexture
+        barTextureOverride barTexture barBackgroundTexture barBgTexture barStyle hpPowerTextOverride
+        powerFillDirection verticalFillBars reverseFillBars reverseFill powerTenths powerSmoothFill powerChunkedFill
+        enableAbsorbBar absorbTextMode absorbAnchorMode absorbBarHeight absorbBarOffsetY absorbBarOpacity
+        absorbBarTexture overAbsorbOverlay fullHealthAbsorbStripe
+        healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY healAbsorbBarOpacity
+        healAbsorbBarTexture
+        healPredEnabled healPredAllHealers healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY
+        healPredictionBarOpacity healPredictionBarTexture aggroMode
+    ]])
+    DeclareSettings({ page="bars", general=true, frames=true, bars=true }, "powerBarTexture powerBarBgTexture")
+    DeclareSettings({ page="bars", general=true }, [[
+        showSelfHealPrediction
+        healthLossColorR healthLossColorG healthLossColorB powerLossColorR powerLossColorG powerLossColorB
+        healthFxEmberColorR healthFxEmberColorG healthFxEmberColorB healthFxSparkColorR healthFxSparkColorG
+        healthFxSparkColorB healthFxFlareColorR healthFxFlareColorG healthFxFlareColorB healthFxSplashColorR
+        healthFxSplashColorG healthFxSplashColorB healthFxGlowColorR healthFxGlowColorG healthFxGlowColorB
+        healthFxFlashColorR healthFxFlashColorG healthFxFlashColorB healthFxSweepColorR healthFxSweepColorG
+        healthFxSweepColorB healthFxGhostColorR healthFxGhostColorG healthFxGhostColorB
+    ]])
+    DeclareSettings({ page="bars", bars=true }, "smoothPowerBar chunkedPowerBar realtimePowerText")
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="healthDivisions" }, "healthTenths")
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="aggroBorder" }, "aggroOutlineMode")
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="visual" }, [[
+        tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
+        tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
+    ]])
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="barGradients" }, [[
+        healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
+        enableGradient gradientStrength gradientDirection gradientDirRight gradientDirLeft gradientDirUp gradientDirDown
+        enablePowerGradient powerGradientStrength powerGradientDirection
+        powerGradientDirRight powerGradientDirLeft powerGradientDirUp powerGradientDirDown
+    ]])
+    DeclareSettings({ repaint="barGradients" }, [[
+        gradientOverride gradientOverrideVersion gradientOverrideKeys enableHealthGradient
+        healthGradientLowR healthGradientLowG healthGradientLowB healthGradientMidR healthGradientMidG healthGradientMidB
+        healthGradientHighR healthGradientHighG healthGradientHighB
+        healthBarGradientColorR healthBarGradientColorG healthBarGradientColorB
+        powerBarGradientColorR powerBarGradientColorG powerBarGradientColorB
+        texLayerGradientEnabled texLayerGradient2R texLayerGradient2G texLayerGradient2B
+        texLayerGradientDirRight texLayerGradientDirLeft texLayerGradientDirUp texLayerGradientDirDown
+        texLayer2GradientEnabled texLayer2Gradient2R texLayer2Gradient2G texLayer2Gradient2B
+        texLayer2GradientDirRight texLayer2GradientDirLeft texLayer2GradientDirUp texLayer2GradientDirDown
+        texLayer3GradientEnabled texLayer3Gradient2R texLayer3Gradient2G texLayer3Gradient2B
+        texLayer3GradientDirRight texLayer3GradientDirLeft texLayer3GradientDirUp texLayer3GradientDirDown
+    ]])
+    DeclareSettings({ page="bars", general=true, frames=true, bars=true, repaint="barOutline" }, [[
+        barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
+    ]])
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="barOutline" }, [[
+        barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
+    ]])
+    DeclareSettings({ repaint="barOutline" }, [[
+        barOutlineColorMode castbarOutlineThickness detachedPowerBarOutline playerHPBarOutline
+    ]])
+    -- A highlight border repaints with every other one and with the aura sensors that draw the dispel and purge borders.
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="dispelPurgeBorder" }, [[
+        dispelOutlineMode dispelBorderTrigger dispelBorderShowOn purgeOutlineMode
+        hlOverride highlightBorderThickness hlAggroSize hlPrioEnabled hlPrioOrder highlightPrioEnabled highlightPrioOrder
+    ]])
+    DeclareSettings({ page="bars", general=true, repaint="dispelPurgeBorder" }, [[
+        bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightStyle
+    ]])
+    DeclareSettings({ repaint="dispelPurgeBorder" }, [[
+        bossTargetHighlightColor aurasOwnBuffHighlightColor aurasOwnDebuffHighlightColor
+        enableAggroHighlight hlAggroEnabled hlAggroColorR hlAggroColorG hlAggroColorB
+        hlDispelEnabled hlDispelBorderEnabled hlPurgeBorderEnabled hlPurgeColorR hlPurgeColorG hlPurgeColorB
+        hlFocusEnabled hlFocusSize hlFocusOffset hlFocusColorR hlFocusColorG hlFocusColorB hlHoverSize
+    ]])
+    DeclareSettings({ page="bars", general=true, frames=true, repaint="roundedBars" }, "frameBarShape")
+    DeclareSettings({ page="bars", general=true, frames=true, bars=true, repaint="roundedBars" }, "slantedBarDirection")
+    DeclareSettings({ page="bars", general=true, bars=true, repaint="roundedBars" }, [[
+        roundedFramesEnabled roundedUnitFrames roundedGroupFrames roundedPowerBars roundedCastbars
+        roundedClassResources roundedMouseover
+    ]])
+    DeclareSettings({ page="bars", bars=true, repaint="roundedBars" }, [[
+        roundedCornerStrength slantedBarsEnabled slantedBarStrength slantedUnitFrames slantedGroupFrames slantedPowerBars
+        slantedMouseover slantedCastbars slantedClassResources
+    ]])
+    DeclareSettings({ repaint="roundedBars" }, "texLayerRoundedClip texLayer2RoundedClip texLayer3RoundedClip")
+    -- Player, Target and Focus share this one, but a class resource step restores the Player frame only.
+    DeclareSettings({ repaint="power" }, "detachedPowerBarWidthMode")
+    DeclareSettings({ repaintShared="mouseoverHighlight" }, [[
+        highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor
+    ]])
+    DeclareSettings({ page="fonts", general=true, frames=true, repaintShared="fonts" }, [[
+        fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity
+        fontShadowDistance fontTextAlpha fontBaselineOffset
+        nameClassColor npcNameRed nameNpcClassColor nameFormat nameColorMode nameColorR nameColorG nameColorB
+    ]])
+    DeclareSettings({ page="fonts", general=true, frames=true, root=true, repaintShared="fonts" }, [[
+        shortenNameClipSide shortenNameMaxChars shortenNameShowDots
+    ]])
+    DeclareSettings({ page="fonts", general=true, frames=true }, "colorPowerTextByType colorHealthTextByHealth")
+    DeclareSettings({ page="fonts", general=true }, "characterNameParts")
+    DeclareSettings({ page="fonts", frames=true, root=true }, "shortenNames")
+    DeclareSettings({ page="fonts", frames=true }, [[
+        fontOverride fontStyle fontOutline useGlobalFontColor fontR fontG fontB
+        nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis powerTextColorByType
+    ]])
+    DeclareSettings({ repaintShared="fonts" }, [[
+        fontSize nameFontSize fontColor useCustomFontColor fontColorCustomR fontColorCustomG fontColorCustomB
+    ]])
+    return settings
+end
 -- A unit frame's own on/off switch (player.enabled, boss.enabled, ...). Variants
 -- record and apply it like any field; the Factory keeps a frame a variant
 -- switches attached while it is off, so it comes back without a reload.

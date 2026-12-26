@@ -19,8 +19,7 @@ if type(ApplyService) ~= "table" then error("MSUF Menu2 ApplyService missing") e
 
 local DeepCopy = M.DeepCopy
 local QueueMenuRefresh = M.QueueMenuRefresh
-local COLOR_CLASSPOWER_RUNTIME, ApplyScopedFeatureRuntime, FlushApplyServiceNow =
-    M.COLOR_CLASSPOWER_RUNTIME, M.ApplyScopedFeatureRuntime, M.FlushApplyServiceNow
+local ApplyScopedFeatureRuntime, FlushApplyServiceNow = M.ApplyScopedFeatureRuntime, M.FlushApplyServiceNow
 local CaptureSetterOnlySettings, ResyncSetterOnlySettings = M.CaptureSetterOnlySettings, M.ResyncSetterOnlySettings
 local UNIT_PAGE_RESETS = { uf_player = { unit = "player", label = "Player" }, uf_target = { unit = "target", label = "Target" },
     uf_targettarget = { unit = "targettarget", label = "Target of Target" }, uf_focustarget = { unit = "focustarget", label = "Focus Target" },
@@ -67,62 +66,14 @@ end
 local function StartsWith(value, prefix)
     return type(value) == "string" and type(prefix) == "string" and value:sub(1, #prefix) == prefix
 end
--- General-root bars keys beyond BARS_SCOPE_KEYS: the Bars page resets the general
--- root through the union of both sets.
-local BARS_GENERAL_KEYS = KSW [[
-    showSelfHealPrediction bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightStyle
-    roundedFramesEnabled roundedUnitFrames roundedGroupFrames
-    roundedPowerBars roundedCastbars roundedClassResources roundedMouseover
-    healthLossColorR healthLossColorG healthLossColorB powerLossColorR powerLossColorG powerLossColorB
-    healthFxEmberColorR healthFxEmberColorG healthFxEmberColorB healthFxSparkColorR healthFxSparkColorG
-    healthFxSparkColorB healthFxFlareColorR healthFxFlareColorG healthFxFlareColorB healthFxSplashColorR
-    healthFxSplashColorG healthFxSplashColorB healthFxGlowColorR healthFxGlowColorG healthFxGlowColorB
-    healthFxFlashColorR healthFxFlashColorG healthFxFlashColorB healthFxSweepColorR healthFxSweepColorG
-    healthFxSweepColorB healthFxGhostColorR healthFxGhostColorG healthFxGhostColorB
-]]
-local BARS_SCOPE_KEYS = KSW [[
-    healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength
-    healthBarColorR healthBarColorG healthBarColorB
-    healthBarBackgroundTexture powerBarTexture powerBarBgTexture powerFillDirection verticalFillBars reverseFillBars reverseFill healthTenths powerTenths
-    powerGradientDirection powerGradientDirRight powerGradientDirLeft powerGradientDirUp powerGradientDirDown
-    hlOverride barStyle healthBarTexture hpPowerTextOverride barTextureOverride barTexture barBackgroundTexture barBgTexture
-    enableAbsorbBar absorbTextMode absorbAnchorMode absorbBarTexture healAbsorbBarTexture
-    absorbBarHeight absorbBarOffsetY healAbsorbEnabled healAbsorbAnchorMode healAbsorbBarHeight healAbsorbBarOffsetY
-    healPredEnabled healPredAllHealers healPredAnchorMode healPredictionBarHeight healPredictionBarOffsetY healPredictionBarOpacity healPredictionBarTexture
-    overAbsorbOverlay fullHealthAbsorbStripe absorbBarOpacity healAbsorbBarOpacity barOutlineThickness barOutlineLayer barOutlineStrata
-    barOutlineTexture barOutlineInside highlightBorderThickness hlAggroSize
-    aggroOutlineMode dispelOutlineMode dispelBorderTrigger dispelBorderShowOn
-    purgeOutlineMode hlPrioEnabled hlPrioOrder highlightPrioEnabled highlightPrioOrder enableGradient enablePowerGradient gradientStrength powerGradientStrength
-    gradientDirection gradientDirRight gradientDirLeft gradientDirUp gradientDirDown powerSmoothFill powerChunkedFill
-    barOutlineClassColor barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA
-    frameBarShape slantedBarDirection aggroMode tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
-    tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
-]]
--- The scope-table keys a Bars scope owns. Copy To reads this set so the values the
--- Custom settings flag (hlOverride) gates travel with the flag.
-M.BarsScopeKeys = BARS_SCOPE_KEYS
-local BARS_TABLE_KEYS = KSW [[
-    barOutlineThickness barOutlineLayer barOutlineStrata barOutlineTexture barOutlineClassColor barOutlineInside
-    smoothPowerBar chunkedPowerBar realtimePowerText roundedFramesEnabled
-    roundedUnitFrames
-    roundedGroupFrames roundedPowerBars roundedCastbars roundedClassResources roundedMouseover roundedCornerStrength slantedBarStrength powerBarTexture
-    powerBarBgTexture slantedBarsEnabled slantedBarDirection slantedUnitFrames slantedGroupFrames slantedPowerBars slantedMouseover
-    slantedCastbars slantedClassResources
-]]
-local FONT_GENERAL_KEYS = KSW [[
-    fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha
-    fontBaselineOffset nameClassColor npcNameRed nameNpcClassColor colorPowerTextByType colorHealthTextByHealth shortenNameClipSide
-    shortenNameMaxChars shortenNameShowDots nameFormat nameColorMode nameColorR nameColorG nameColorB characterNameParts
-]]
-local FONT_SCOPE_KEYS = KSW [[
-    fontOverride fontStyle fontKey boldText noOutline textBackdrop fontMonochrome fontSlug fontShadowStrength fontShadowOpacity fontShadowDistance fontTextAlpha
-    fontBaselineOffset nameClassColor npcNameRed nameNpcClassColor colorPowerTextByType powerTextColorByType colorHealthTextByHealth
-    fontOutline useGlobalFontColor fontR fontG fontB nameColorMode nameColorR nameColorG nameColorB nameShortenEnabled nameClipSide
-    nameMaxChars nameNoEllipsis nameFormat shortenNames shortenNameClipSide shortenNameMaxChars shortenNameShowDots
-]]
--- The scope-table keys the Fonts Custom settings flag (fontOverride) gates; the Copy plan reads it like BarsScopeKeys.
-M.FontScopeKeys = FONT_SCOPE_KEYS
-local FONT_ROOT_KEYS = KS("shortenNames", "shortenNameClipSide", "shortenNameMaxChars", "shortenNameShowDots")
+-- What the Bars and Fonts pages reset, by the place it is stored in (State/MSUF_ProfileFields.lua).
+local SettingKeys = MSUF.ProfileFields.SettingKeys
+local BARS_GENERAL_KEYS, BARS_SCOPE_KEYS, BARS_TABLE_KEYS =
+    SettingKeys("bars", "general"), SettingKeys("bars", "frames"), SettingKeys("bars", "bars")
+local FONT_GENERAL_KEYS, FONT_SCOPE_KEYS, FONT_ROOT_KEYS =
+    SettingKeys("fonts", "general"), SettingKeys("fonts", "frames"), SettingKeys("fonts", "root")
+-- Copy To reads the scope sets, so the values a frame's own-settings switch (hlOverride, fontOverride) gates travel with it.
+M.BarsScopeKeys, M.FontScopeKeys = BARS_SCOPE_KEYS, FONT_SCOPE_KEYS
 local UNIT_AND_GROUP_RESET_KEYS = WL [[player target targettarget focustarget focus pet pettarget boss arena gf_party gf_raid gf_mythicraid]]
 local MISC_GENERAL_KEYS = KSW [[
     menuLocale numberAbbrevStyle slashMenuSnapEnabled hideAdvancedMenu showGameMenuButton menuFontKey
@@ -318,7 +269,7 @@ local function ResetGroupFrames(db, defaults)
     return true
 end
 local function ResetBarsPage(db, defaults)
-    ResetRootFiltered(db, defaults, "general", function(key) return BARS_GENERAL_KEYS[key] == true or BARS_SCOPE_KEYS[key] == true end)
+    ResetRootFiltered(db, defaults, "general", function(key) return BARS_GENERAL_KEYS[key] == true end)
     ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
     for _, key in ipairs(UNIT_AND_GROUP_RESET_KEYS) do
         ResetUnitFiltered(db, defaults, key, function(scopeKey) return BARS_SCOPE_KEYS[scopeKey] == true end)
@@ -464,8 +415,7 @@ local function ResetFrameDefaultsPage(db, defaults)
     ResetRootFiltered(db, defaults, "general", function(key)
         -- A frame's own castbar stays with the frame: its reset takes it. All frames shows only Target's fill direction.
         if owned and owned(key) or key ~= "castbarOpositeDirectionTarget" and CastbarOwner(key) then return false end
-        return BARS_GENERAL_KEYS[key] == true or BARS_SCOPE_KEYS[key] == true
-            or FONT_GENERAL_KEYS[key] == true or key == "statusIconsUseMidnightStyle"
+        return BARS_GENERAL_KEYS[key] == true or FONT_GENERAL_KEYS[key] == true or key == "statusIconsUseMidnightStyle"
             or CASTBAR_GENERAL_KEYS[key] == true or (IsCastbarKey(key) and not IsColorKey(key))
     end)
     ResetRootFiltered(db, defaults, "bars", function(key) return BARS_TABLE_KEYS[key] == true end)
@@ -513,117 +463,6 @@ local function FinishPageResetApply(pageKey, info)
     end
 end
 
-local function ApplyGroupPageResetRuntime(reason)
-    if ApplyService.RequestGroupReset then
-        return ApplyService.RequestGroupReset(reason or "MSUF2_RESET_GROUP") ~= false
-    end
-    local gf = MSUF and MSUF.GF
-    if not gf then return false end
-    if type(gf.InvalidateConfCache) == "function" then gf.InvalidateConfCache() end
-    if type(gf.RefreshAll) == "function" then
-        gf.RefreshAll()
-    elseif type(gf.RebuildAll) == "function" then
-        gf.RebuildAll()
-    elseif type(gf.RefreshVisuals) == "function" then
-        gf.RefreshVisuals(nil, gf.DIRTY_ALL or gf.DIRTY_CONFIG or gf.DIRTY_VISUAL)
-    end
-    if type(gf.RequestAuraRefresh) == "function" then gf.RequestAuraRefresh() end
-    if type(gf.RefreshPreviewLayout) == "function" then gf.RefreshPreviewLayout() end
-    return true
-end
-
-local function ApplyAurasPageResetRuntime(reason, visuals)
-    if visuals and ApplyService.RequestAuraFonts then
-        return ApplyService.RequestAuraFonts("shared", reason or "MSUF2_RESET_AURA_VISUALS") ~= false
-    end
-    if ApplyService.RequestAuras then
-        return ApplyService.RequestAuras("shared", reason or "MSUF2_RESET_AURAS", visuals and { visuals = true } or nil) ~= false
-    end
-    local auras = MSUF and MSUF.MSUF_Auras3
-    if auras and type(auras.RequestApply) == "function" then
-        auras.RequestApply("shared", reason or "MSUF2_RESET_AURAS")
-        return true
-    end
-    if auras and type(auras.RefreshAll) == "function" then
-        auras.RefreshAll()
-        return true
-    end
-    return false
-end
-
-local DOMAIN_REQUESTS = { bars = "RequestBars", fonts = "RequestFonts" }
-local function ApplyDomainPageResetRuntime(info, reason)
-    if not info then return false end
-    local kind = info.kind
-    if kind == "group" then
-        return ApplyGroupPageResetRuntime(reason)
-    end
-    local requestName = DOMAIN_REQUESTS[kind]
-    if requestName then
-        local request = ApplyService[requestName]
-        if request then return request(reason) ~= false end
-        if M.RequestGeneralDomains then
-            return M.RequestGeneralDomains(reason, { preview = true, applyAll = false, [kind] = true }) ~= false
-        end
-        return false
-    end
-    if kind == "colors" then
-        local did = false
-        if ApplyService.RequestColors then
-            did = ApplyService.RequestColors(reason) ~= false or did
-        elseif M.RequestGeneralDomains then
-            M.RequestGeneralDomains(reason, { preview = true, applyAll = false, colors = true })
-            did = true
-        end
-        did = ApplyAurasPageResetRuntime(reason, true) or did
-        if ApplyService.RequestClassPowerDomains then
-            ApplyService.RequestClassPowerDomains(reason or "MSUF2_RESET_COLORS", COLOR_CLASSPOWER_RUNTIME)
-            did = true
-        else
-            MSUF.Require("MSUF_ClassPower_InvalidateColors", FILE)()
-            did = true
-        end
-        return did
-    end
-    if kind == "auraAppearance" then
-        return ApplyAurasPageResetRuntime(reason)
-    end
-    return false
-end
-
--- Group frames follow a bars, fonts, colors or misc page reset through the
--- dirty mask of that kind, else the coarse request, else the direct GF refreshes.
-local GROUP_RESET_MODES = { fonts = "fonts", colors = "colors" }
-local function ApplyGroupScopedResetRuntime(kind, reason)
-    local mode = GROUP_RESET_MODES[kind] or "visual"
-    if ApplyService.RequestGroupDirtyMask then
-        local gf = MSUF.GF
-        local dirty = gf and ((kind == "fonts" and gf.DIRTY_FONT) or (kind == "colors" and gf.DIRTY_COLOR) or gf.DIRTY_VISUAL)
-        if dirty then
-            ApplyService.RequestGroupDirtyMask("group", dirty, reason)
-        elseif ApplyService.RequestGroup then
-            ApplyService.RequestGroup("group", mode, reason)
-        end
-    elseif ApplyService.RequestGroup then
-        ApplyService.RequestGroup("group", mode, reason)
-    else
-        local gf = MSUF.GF
-        if gf then
-            if type(gf.InvalidateConfCache) == "function" then gf.InvalidateConfCache() end
-            if kind == "fonts" and type(gf.RefreshFonts) == "function" then
-                gf.RefreshFonts()
-            elseif kind == "colors" and type(gf.RefreshColors) == "function" then
-                gf.RefreshColors()
-            elseif type(gf.RefreshVisuals) == "function" then
-                gf.RefreshVisuals(nil, gf.DIRTY_VISUAL or 2)
-            elseif type(gf.RebuildAll) == "function" then
-                gf.RebuildAll()
-            end
-            if type(gf.RequestAuraRefresh) == "function" then gf.RequestAuraRefresh() end
-        end
-    end
-end
-
 local function ApplyAfterPageReset(pageKey, info)
     local reason = "MSUF2_RESET_" .. tostring(pageKey or "PAGE")
     local kind = info and info.kind
@@ -649,7 +488,8 @@ local function ApplyAfterPageReset(pageKey, info)
         FinishPageResetApply(pageKey, info)
         return
     end
-    if ApplyDomainPageResetRuntime(info, reason) then
+    if kind == "auraAppearance" then
+        ApplyService.RequestAuras("shared", reason)
         FinishPageResetApply(pageKey, info)
         return
     end
@@ -658,15 +498,10 @@ local function ApplyAfterPageReset(pageKey, info)
     if kind == "gameplay" then M.ApplyGameplay() end
     -- Page reset fanout is intentionally keyed by page kind so a unit reset does not rebuild
     -- secure group headers or Auras3 lanes unnecessarily.
-    if kind == "auras" or kind == "colors" or kind == "frameDefaults" then
-        ApplyAurasPageResetRuntime(reason, kind == "colors")
+    if kind == "frameDefaults" then ApplyService.RequestAuras("shared", reason) end
+    if kind == "frameDefaults" or kind == "misc" then
+        ApplyService.RequestGroupDirtyMask("group", MSUF.GF.DIRTY_VISUAL, reason)
     end
-    if kind == "group" then
-        ApplyGroupPageResetRuntime(reason)
-    elseif kind == "bars" or kind == "fonts" or kind == "colors" or kind == "misc" or kind == "frameDefaults" then
-        ApplyGroupScopedResetRuntime(kind == "frameDefaults" and "bars" or kind, reason)
-    end
-    if kind == "modules" then MSUF.Require("MSUF_ApplyModules", FILE)() end
     FlushApplyServiceNow()
     FinishPageResetApply(pageKey, info)
 end

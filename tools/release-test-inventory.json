@@ -2263,6 +2263,21 @@
       ]
     },
     {
+      "test": "tools/tests/setting_records_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}"
+      ]
+    },
+    {
       "test": "tools/tests/history_step_label_smoke.lua",
       "phase": "menu",
       "clients": [

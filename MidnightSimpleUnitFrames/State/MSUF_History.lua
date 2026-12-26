@@ -1058,11 +1058,7 @@ local function RepaintActivePage(reason)
     end
 end
 local function NormalizeHistoryUnit(unit)
-    if ApplyService.NormalizeUnit then return ApplyService.NormalizeUnit(unit) end
-    unit = (unit == "tot") and "targettarget" or unit
-    unit = (unit == "focus_target" or unit == "focustargettarget") and "focustarget" or unit
-    if not UNIT_KEYS[unit] then return nil end
-    return unit
+    return ApplyService.NormalizeUnit(unit)
 end
 local HISTORY_PAGE_RESET_UNITS = {
     uf_player = "player",
@@ -1133,46 +1129,31 @@ local function ApplyScopedFeatureRuntime(kind, reason, scope)
     reason = reason or "MSUF2_HISTORY_FEATURE"
     if kind == "external" then return true end
     if kind == "castbar" then
-        if ApplyService.RequestCastbars then return ApplyService.RequestCastbars(reason, "history") ~= false end
-        if M.RequestGeneralDomains then return M.RequestGeneralDomains(reason, { history = false, preview = true, applyAll = false, castbar = true,
-            castbarTextures = true }) ~= false end
-        MSUF.PublicGlobals.MSUF_UpdateCastbarVisuals()
-        MSUF.PublicGlobals.MSUF_UpdateBossCastbarPreview()
-        return true
+        return ApplyService.RequestCastbars(reason, "history") ~= false
     end
     if kind == "classpower" then
         MSUF.PublicGlobals.MSUF_ApplyModules()
-        if ApplyService.RequestClassPowerDomains then
-            -- The player's frame recompiles too, as the Class Resource setters ask (Model_ClassPower CLASSPOWER_SOURCE_FLAGS): a detached
-            -- power bar takes the class width while no class bar is live.
-            ApplyService.RequestClassPowerDomains(reason, CLASSPOWER_FULL_RUNTIME, { unit = "player", history = false, preview = true,
-                applyAll = false, power = true, classpower = true })
-            return true
-        end
-        return true, _G.MSUF_ClassPower_Apply(CLASSPOWER_FULL_RUNTIME)
+        -- The player's frame recompiles too, as the Class Resource setters ask (Model_ClassPower CLASSPOWER_SOURCE_FLAGS): a detached
+        -- power bar takes the class width while no class bar is live.
+        ApplyService.RequestClassPowerDomains(reason, CLASSPOWER_FULL_RUNTIME, { unit = "player", history = false, preview = true,
+            applyAll = false, power = true, classpower = true })
+        return true
     end
     if kind == "auras" then
-        return RequestHistoryAurasRuntime and RequestHistoryAurasRuntime(reason, scope) or false
+        return RequestHistoryAurasRuntime(reason, scope)
     end
     if kind == "group" then
-        return RequestHistoryGroupRuntime and RequestHistoryGroupRuntime(reason, scope) or false
+        return RequestHistoryGroupRuntime(reason, scope)
     end
-    if kind == "bars" and ApplyService.RequestBars then
-        return ApplyService.RequestBars(reason, scope) ~= false
-    end
-    if kind == "fonts" and ApplyService.RequestFonts then
-        return ApplyService.RequestFonts(reason, scope) ~= false
-    end
+    if kind == "bars" then return ApplyService.RequestBars(reason, scope) ~= false end
+    if kind == "fonts" then return ApplyService.RequestFonts(reason, scope) ~= false end
     if kind == "colors" then
-        local did = ApplyService.RequestColors and ApplyService.RequestColors(reason, scope) ~= false or false
-        if RequestHistoryAurasRuntime then did = RequestHistoryAurasRuntime(reason, scope, true) or did end
+        ApplyService.RequestColors(reason, scope)
+        RequestHistoryAurasRuntime(reason, scope, true)
         -- The color request does not repaint the texture layers of the unit frames.
         MSUF.PublicGlobals.MSUF_RefreshUnitTextureLayers()
-        if ApplyService.RequestClassPowerDomains then
-            ApplyService.RequestClassPowerDomains(reason, COLOR_CLASSPOWER_RUNTIME, { preview = true, applyAll = false, classpower = true })
-            did = true
-        end
-        return did
+        ApplyService.RequestClassPowerDomains(reason, COLOR_CLASSPOWER_RUNTIME, { preview = true, applyAll = false, classpower = true })
+        return true
     end
     if kind == "gameplay" then
         if uiBridge then
@@ -1223,20 +1204,12 @@ local function ApplyScopedHistoryRestore(reason, source)
     return false
 end
 RequestHistoryAurasRuntime = function(reason, scope, visuals)
-    if visuals and ApplyService.RequestAuraFonts then
+    if visuals then
         ApplyService.RequestAuraFonts(scope or "shared", reason or "MSUF2_HISTORY_AURAS")
-        return true
-    end
-    if ApplyService.RequestAuras then
+    else
         ApplyService.RequestAuras(scope or "shared", reason or "MSUF2_HISTORY_AURAS")
-        return true
     end
-    local auras = MSUF and MSUF.MSUF_Auras3
-    if auras and type(auras.RequestApply) == "function" then
-        auras.RequestApply()
-        return true
-    end
-    return false
+    return true
 end
 RequestHistoryGroupRuntime = function(reason, kind)
     kind = kind and tostring(kind) or nil
@@ -1245,35 +1218,16 @@ RequestHistoryGroupRuntime = function(reason, kind)
     if kind == "gf_mythicraid" then kind = "mythicraid" end
     if kind == "gf_priority" then kind = "priority" end
     if kind and kind ~= "party" and kind ~= "raid" and kind ~= "mythicraid" and kind ~= "priority" then kind = nil end
-    if kind and ApplyService.RequestGroup then
+    if kind then
         ApplyService.RequestGroup(kind, "reset", reason or "MSUF2_HISTORY_GROUP")
-        return true
-    end
-    if ApplyService.RequestGroupReset then
+    else
         ApplyService.RequestGroupReset(reason or "MSUF2_HISTORY_GROUP")
-        return true
     end
-    if ApplyService.RequestGroup then
-        ApplyService.RequestGroup("group", "reset", reason or "MSUF2_HISTORY_GROUP")
-        return true
-    end
-    if MSUF and MSUF.GF then
-        if type(MSUF.GF.RefreshAll) == "function" then
-            MSUF.GF.RefreshAll()
-        else
-            if type(MSUF.GF.RefreshVisuals) == "function" then MSUF.GF.RefreshVisuals() end
-        end
-        if type(MSUF.GF.RefreshPreviewLayout) == "function" then MSUF.GF.RefreshPreviewLayout() end
-        return true
-    end
-    return false
+    return true
 end
 local function FlushApplyServiceNow()
-    if ApplyService.Flush then
-        ApplyService.Flush()
-        return true
-    end
-    return false
+    ApplyService.Flush()
+    return true
 end
 local FOCUS_INTERRUPT_SETTINGS = { "enableFocusKickIcon", "focusKickShowCastbar", "focusKickIconShape", "focusKickIconWidth",
     "focusKickIconHeight", "focusKickIconOffsetX", "focusKickIconOffsetY", "focusKickTextSize" }
@@ -1317,52 +1271,14 @@ if MSUF.TooltipSpellIDs then
     SETTER_ONLY_SETTINGS.tooltipShowAuraCasterNames = { apply = MSUF.TooltipSpellIDs.ApplyCasterNames }
 end
 local CASTBAR_HISTORY_UNITS = { "player", "target", "focus", "boss", "arena" }
-local function KeyFlags(lists)
-    local flags = {}
-    for flag, keys in pairs(lists) do
-        for key in keys:gmatch("%S+") do flags[key] = flag end
-    end
-    return flags
-end
--- Settings of general whose readers keep their own copy: [key] = the apply flag their own edit requests.
-local GENERAL_HISTORY_FLAGS = KeyFlags({
-    mouseoverHighlight = "highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor",
-    fonts = [[
-        fontKey fontSize nameFontSize boldText noOutline fontMonochrome fontSlug fontTextAlpha fontBaselineOffset
-        textBackdrop fontShadowStrength fontShadowOpacity fontShadowDistance
-        fontColor useCustomFontColor fontColorCustomR fontColorCustomG fontColorCustomB
-        nameFormat nameColorMode nameColorR nameColorG nameColorB nameClassColor npcNameRed nameNpcClassColor
-        shortenNameClipSide shortenNameMaxChars shortenNameShowDots
-    ]],
-})
--- Bar settings any frame can hold: [key] = the apply flag that repaints them. BarHistoryFlag tells the others by their name.
-local BAR_HISTORY_FLAGS = KeyFlags({
-    aggroBorder = "aggroOutlineMode",
-    healthDivisions = "healthTenths",
-    barGradients = "healthGlossEnabled healthGlossStrength powerGlossEnabled powerGlossStrength",
-    -- Player, Target and Focus share this one, but a class resource step restores the Player frame only.
-    power = "detachedPowerBarWidthMode",
-    visual = [[
-        tempMaxHealthEnabled tempMaxHealthTexture tempMaxHealthOpacity tempMaxHealthBackgroundOpacity
-        tempMaxHealthColorR tempMaxHealthColorG tempMaxHealthColorB
-    ]],
-    roundedBars = [[
-        frameBarShape slantedBarsEnabled slantedBarDirection slantedBarStrength slantedUnitFrames slantedGroupFrames
-        slantedPowerBars slantedMouseover slantedCastbars slantedClassResources
-    ]],
-    dispelPurgeBorder = "dispelOutlineMode purgeOutlineMode bossTargetOutlineMode dispelBorderTrigger dispelBorderShowOn",
-})
+-- The apply flag that repaints a bar or font setting whose readers keep their own copy.
+local settingRecords
 local function BarHistoryFlag(key, scope)
     if type(key) ~= "string" then return end
     if scope == "gf_priority" and MSUF.GF.IsPriorityAppearanceKey(key) then return "priorityAppearance" end
-    local own = scope == "general" and GENERAL_HISTORY_FLAGS[key] or BAR_HISTORY_FLAGS[key]
-    if own then return own end
-    local lower = key:lower()
-    if lower:find("baroutline", 1, true) then return "barOutline" end
-    if lower:find("rounded", 1, true) then return "roundedBars" end
-    if lower:find("gradient", 1, true) then return "barGradients" end
-    -- This one repaints every highlight border and also the aura sensors that draw the dispel and purge borders.
-    if lower:find("highlight", 1, true) or lower:match("^hl") then return "dispelPurgeBorder" end
+    settingRecords = settingRecords or MSUF.ProfileFields.SettingRecords()
+    local record = settingRecords[key]
+    if record then return record.repaint or scope == "general" and record.repaintShared or nil end
 end
 local function CaptureRuntimeSettings(db, values)
     values.castbarBackends, values.barSettings, values.shortenNames = {}, {}, db.shortenNames
@@ -1459,7 +1375,7 @@ local function ResyncSetterOnlySettings(before, source)
     -- Backend changes and castbar history already refresh these settings through the castbar bridge.
     local focusChanged = false
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do focusChanged = focusChanged or before[key] ~= g[key] end
-    if focusChanged and not castbarsQueued and not (ApplyService.RequestCastbars and HistoryFeatureFromSource(source) == "castbar") then
+    if focusChanged and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
         -- The focus castbar step refreshes its look only: the icon with its cast listener, the hidden castbar and the readiness follow here.
         MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions()
         MSUF.Castbars.KickReady.KickReady_RefreshAll(true)
@@ -1473,7 +1389,7 @@ local function ResyncSetterOnlySettings(before, source)
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do
         local value = db[entry.root or "general"][key]
         if value ~= before[key] then
-            local setter = entry.apply or MSUF.Require(entry[1], "Shell/Menu2/MSUF_Menu2_Bindings_History.lua")
+            local setter = entry.apply or MSUF.Require(entry[1], "State/MSUF_History.lua")
             if entry[2] == "scale" then
                 setter(tonumber(value) or 1)
             elseif entry[2] == "enabled" then
@@ -1569,13 +1485,11 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     end
     UI("ApplyMenuScale")
     RequestHistoryAurasRuntime(reason or "MSUF2_HISTORY_AURAS")
-    if ApplyService.RequestClassPowerDomains then
-        ApplyService.RequestClassPowerDomains("MSUF2_HISTORY_CLASSPOWER", CLASSPOWER_FULL_RUNTIME, {
-            preview = false,
-            applyAll = false,
-            classpower = true,
-        })
-    end
+    ApplyService.RequestClassPowerDomains("MSUF2_HISTORY_CLASSPOWER", CLASSPOWER_FULL_RUNTIME, {
+        preview = false,
+        applyAll = false,
+        classpower = true,
+    })
     RequestHistoryGroupRuntime(reason or "MSUF2_HISTORY_GROUP")
     FlushApplyServiceNow()
     MSUF.PublicGlobals.MSUF_ApplySpecProfileIfEnabled("MSUF2_HISTORY_PROFILE_ROUTING")
@@ -2240,33 +2154,23 @@ function M.Redo()
 end
 function M.RequestUnitDomains(unit, reason, opts)
     if M.BlockCombatAction() then return false end
-    if ApplyService.NormalizeUnit then
-        unit = ApplyService.NormalizeUnit(unit)
-    else
-        unit = (unit == "tot") and "targettarget" or unit
-        unit = (unit == "focus_target" or unit == "focustargettarget") and "focustarget" or unit
-    end
+    unit = ApplyService.NormalizeUnit(unit)
     if not UNIT_KEYS[unit] then return end
     if not (opts and opts.history == false) then
         M.CheckpointHistory(reason or ("MSUF2_" .. tostring(unit)), "apply:unit:" .. tostring(unit) .. ":" .. tostring(reason or "change"))
     end
-    local result = false
-    if ApplyService.RequestUnit then result = ApplyService.RequestUnitDomains(unit, reason, opts) end
-    return result
+    return ApplyService.RequestUnitDomains(unit, reason, opts)
 end
 function M.RequestGeneralDomains(reason, opts)
     if M.BlockCombatAction() then return false end
     if not (opts and opts.history == false) then
         M.CheckpointHistory(reason or "MSUF2_GENERAL", "apply:general:" .. tostring(reason or "change"))
     end
-    local result = false
-    if ApplyService.RequestGeneral then result = ApplyService.RequestGeneralDomains(reason, opts) end
-    return result
+    return ApplyService.RequestGeneralDomains(reason, opts)
 end
 M.ApplyScopedFeatureRuntime = ApplyScopedFeatureRuntime
 M.FlushApplyServiceNow = FlushApplyServiceNow
 M.CaptureSetterOnlySettings, M.ResyncSetterOnlySettings = CaptureSetterOnlySettings, ResyncSetterOnlySettings
-M.COLOR_CLASSPOWER_RUNTIME = COLOR_CLASSPOWER_RUNTIME
 
 function M.RequestGeneralApply(reason, opts)
     if M.BlockCombatAction() then return false end
