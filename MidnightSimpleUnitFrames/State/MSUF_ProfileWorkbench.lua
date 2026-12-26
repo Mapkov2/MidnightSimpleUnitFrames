@@ -471,9 +471,19 @@ function W.ReviewSnapshot(after, label)
     if not Fields.Equal(Fields.Read(before.core, layoutPath), layout) then
         changes[#changes + 1] = { path = layoutPath, value = Fields.CopySnapshot(layout), remove = layout == nil }
     end
-    for _, change in ipairs(changes) do
-        change.before = Fields.CopySnapshot(Fields.Read(before.core, change.path))
+    local targetBackend, targetEnableIndex
+    for i, change in ipairs(changes) do
+        local path = change.path
+        change.before = Fields.CopySnapshot(Fields.Read(before.core, path))
         change.selected = true
+        if #path == 2 and path[1] == "general" then
+            if path[2] == "castbarTargetBackend" then targetBackend = change.value
+            elseif path[2] == "enableTargetCastbar" then targetEnableIndex = i end
+        end
+    end
+    -- PrepareSnapshot derives the legacy switch from the target backend. Offer that decision once.
+    if targetEnableIndex and (targetBackend == "MSUF" or targetBackend == "HIDE") then
+        table.remove(changes, targetEnableIndex)
     end
     AppendSpecial(changes, before.core.profileVariants, after.core.profileVariants, "profileVariants")
     local auraReview = MSUF.ProfileImportReview.AuraReviewChanges
