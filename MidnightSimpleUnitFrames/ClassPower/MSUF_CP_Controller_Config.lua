@@ -413,7 +413,7 @@ local function CP_GetModeEventProfile(renderMode, powerType, isAuraPower)
         rune = base.rune == true,
         health = base.health == true,
         pointCharge = base.pointCharge == true and supportsCharged,
-        warlockPred = (base.warlockPred == true) and PLAYER_CLASS == "WARLOCK",
+        warlockPred = base.warlockPred == true and PLAYER_CLASS == "WARLOCK" and _cpDB.showPrediction,
         spellSucceeded = false,
         deadAlive = false,
     }
