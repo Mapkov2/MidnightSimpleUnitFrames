@@ -653,7 +653,7 @@ local function GroupFilterAllows(conf, groupIndex, classFile, role, ignoreGroupL
   if ignoreGroupLimit ~= true then
     groupLimit = PreservedRaidGroupLimit(conf)
   elseif conf and conf.hideMythicGroupsFiveToEight == true and GF.IsMythicRaidContext and GF.IsMythicRaidContext() then
-    -- The raid-wide role fill ignores only the block cap; the Mythic bench stays out.
+    -- Preserved blocks ignore the column setting here, never the Mythic bench.
     groupLimit = 4
   end
   groupIndex = tonumber(groupIndex)
@@ -901,7 +901,6 @@ local function BuildRaidFreezeEntries(kind, conf, mode, descending, preservedBlo
     return nil, groupCount
   end
 
-  local ignoreGroupLimit = preservedBlocks == true and mode == "ROLE"
   local entries = {}
   local rosterComplete = true
   local maxRosterGroup = 0
@@ -910,9 +909,14 @@ local function BuildRaidFreezeEntries(kind, conf, mode, descending, preservedBlo
     local name, _, subgroup, _, _, classFile, _, _, _, _, _, assignedRole = GetRaidRosterInfo(i)
     if trackRosterGroups and issecretvalue(subgroup) ~= true then
       local numericGroup = tonumber(subgroup) or 0
-      if numericGroup > maxRosterGroup then maxRosterGroup = numericGroup end
+      if preservedBlocks and (type(subgroup) ~= "number" or numericGroup < 1 or numericGroup > 8) then
+        rosterComplete = false
+      elseif numericGroup > maxRosterGroup then
+        maxRosterGroup = numericGroup
+      end
     end
-    if AddRaidNameListEntry(entries, i, conf, ignoreGroupLimit, name, subgroup, classFile, assignedRole) ~= true then
+    -- Occupied subgroups extend the layout. Raid-wide roles cap the sorted output blocks instead.
+    if AddRaidNameListEntry(entries, i, conf, preservedBlocks, name, subgroup, classFile, assignedRole) ~= true then
       rosterComplete = false
     end
   end
@@ -920,11 +924,10 @@ local function BuildRaidFreezeEntries(kind, conf, mode, descending, preservedBlo
   -- A partial nameList is a filter, not merely an ordering hint: Blizzard will
   -- omit every roster name absent from it. Fall back to its native complete
   -- roster path until all authoritative names are available.
-  if not rosterComplete or #entries == 0 then
-    return nil, groupCount
-  end
-  -- The Party layout may hide the player; a raid header lists everyone, so the
-  -- name list is what keeps that choice in a small raid.
+  if not rosterComplete then return nil, groupCount end
+  -- An explicit filter can leave a complete preserved roster empty.
+  if #entries == 0 then return preservedBlocks and entries or nil, groupCount end
+  -- Raid headers need a name list to exclude the player.
   if conf.showPlayer == false then
     for i = #entries, 1, -1 do
       if entries[i].player == true then table.remove(entries, i) end
@@ -1094,7 +1097,11 @@ local function BuildPreservedRaidSortSnapshot(kind, conf, liveRoster)
   local nameListBlocks
   if nameLists then
     nameListBlocks = {}
-    local all = conf.showPlayer == false or mode == "ROLE" or (mode == "GROUP_ROLE" and conf.sortClassPriority == true)
+    -- A subgroup number cannot express a class or role filter. Empty subgroups alone need no list.
+    local filter = conf.groupFilter
+    local all = conf.showPlayer == false or mode == "ROLE"
+      or (mode == "GROUP_ROLE" and conf.sortClassPriority == true and #entries > 0)
+      or (type(filter) == "string" and filter:find("%a") ~= nil)
     local playerBlock
     if not all and mode == "GROUP_ROLE" and conf.playerFirstInRole == true then
       for i = 1, #entries do
@@ -1195,10 +1202,8 @@ local function BuildSortState(key, kind, conf, liveRoster)
 end
 
 --- Preserved blocks sort natively inside their subgroup (the header's
---- groupFilter): Group + Role by ASSIGNEDROLE, Group by INDEX or CLASS. Only
---- the blocks BuildPreservedRaidSortSnapshot marks use their name list: every
---- block of the raid-wide role fill, the player's own block for player first,
---- and every block for class priority under Group + Role.
+--- groupFilter): Group + Role by ASSIGNEDROLE, Group by INDEX or CLASS.
+--- The snapshot marks blocks that need an explicit membership or custom order.
 local function BuildPreservedSortState(conf, groupIndex, snapshot)
   local mode = snapshot.mode
   local nameList = snapshot.nameLists and snapshot.nameListBlocks and snapshot.nameListBlocks[groupIndex]
