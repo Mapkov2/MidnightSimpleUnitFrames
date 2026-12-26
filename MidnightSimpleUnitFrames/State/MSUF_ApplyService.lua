@@ -1238,7 +1238,6 @@ end
 function Apply.RequestBars(reason, scope)
     return Apply.RequestGeneralDomains(reason or "MSUF2_BARS", {
         preview = true,
-        applyAll = false,
         [D.BARS] = true,
         barsScope = scope,
     })
