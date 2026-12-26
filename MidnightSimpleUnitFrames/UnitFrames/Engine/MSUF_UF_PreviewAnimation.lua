@@ -492,6 +492,11 @@ end
 
 local function RefreshUnitFrameRuntimeAfterPreview(frame)
   if not frame then return end
+  -- Samples paint over the native values directly, even with animation off.
+  -- Force the value writers to replay on exit without laying out a button.
+  local healthBar, powerBar = frame.hpBar, frame.targetPowerBar
+  if healthBar then healthBar._msufMinMax, healthBar._msufHealthPercentUnit, healthBar._msufHealthValueUnit = nil, nil, nil end
+  if powerBar then powerBar._msufMinMax, powerBar._msufPowerPercentValue, powerBar._msufPowerValueUnit = nil, nil, nil end
   local unit = frame.MSUFUnitKey
   local reason = RuntimeStopReason(frame)
 
@@ -687,13 +692,8 @@ local function RestoreUnitFrame(frame, refreshRuntime)
   return true
 end
 
--- Opponent samples paint over the native values directly, even with animation
--- off. Force the value writers to replay on exit without laying out a button.
 function PA.ReleaseOpponentSample(frame)
   RestoreUnitFrame(frame, false)
-  local hp, power = frame.hpBar, frame.targetPowerBar
-  if hp then hp._msufMinMax, hp._msufHealthPercentUnit, hp._msufHealthValueUnit = nil, nil, nil end
-  if power then power._msufMinMax, power._msufPowerPercentValue, power._msufPowerValueUnit = nil, nil, nil end
   local name = frame.nameText
   if name then name._aText, name._aTextPlain, name._aFmtP = nil, nil, nil end
   if not MSUF.Secrets.UnitExistsPlain(frame.MSUFUnitKey) then

@@ -15,14 +15,15 @@ env.RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r 
 env.UnitExists = function(u) return live[u] end
 -- 12.2 hides an opponent's name and level from addons in restricted content.
 local restricted
+-- Health and power are secret for every unit on Retail.
+local secretValues
+local function Value(amount)
+    return function(u) if not live[u] then return 0 end return secretValues and secrets.New("number") or amount end
+end
 env.UnitName = function(u) if live[u] then return restricted and secrets.New("string") or "Real" .. u end end
 env.UnitIsConnected = env.UnitExists
-env.UnitHealth = function(u) return live[u] and 800 or 0 end
-env.UnitHealthMax = function(u) return live[u] and 1000 or 0 end
-env.UnitHealthPercent = function(u) return live[u] and 80 or 0 end
-env.UnitPower = function(u) return live[u] and 50 or 0 end
-env.UnitPowerMax = function(u) return live[u] and 100 or 0 end
-env.UnitPowerPercent = function(u) return live[u] and 50 or 0 end
+env.UnitHealth, env.UnitHealthMax, env.UnitHealthPercent = Value(800), Value(1000), Value(80)
+env.UnitPower, env.UnitPowerMax, env.UnitPowerPercent = Value(50), Value(100), Value(50)
 env.UnitHasPowerType = function(u) return live[u] == true end
 env.UnitLevel = function(u) return live[u] and (restricted and secrets.New("number") or 60) or 0 end
 env.AbbreviateLargeNumbers = tostring
@@ -673,6 +674,47 @@ do
         end
     end
     Options(true)
+    -- A first opponent with secret health and power walks into the open page while Motion runs. When Motion ends,
+    -- its bars hold its own range: a value of at most 100 in the sample's 1,000,000 looks empty.
+    if client == "Mainline" or client == "Forever" then
+        -- The client formats a secret into the text; the stub's string.format cannot.
+        local methods = world.widgets.Methods
+        local setFormattedText = methods.SetFormattedText
+        methods.SetFormattedText = function(self, ...)
+            if secretValues then return self:SetText(secrets.New("string")) end
+            return setFormattedText(self, ...)
+        end
+        for _, combat in ipairs({ false, true }) do
+            Each(Page, true)
+            assert(animation.SetEnabled(true, "page"))
+            settle()
+            secretValues = true
+            Each(Visit, true)
+            if combat then world:EnterCombat() else animation.SetEnabled(false) end
+            Each(function(family)
+                local unit = family[1] .. "1"
+                for _, field in ipairs({ "hpBar", "targetPowerBar" }) do
+                    local bar = core.UF.frames[unit][field]
+                    local _, maximum = bar:GetMinMaxValues()
+                    assert(maximum == 100, ("%s.%s holds the range 0 to %s after Motion ended by %s on a secret value"):format(
+                        unit, field, tostring(maximum), combat and "combat" or "hand"))
+                    assert(secrets.IsSecret(bar:GetValue()), unit .. "." .. field .. " keeps the sample's value after Motion")
+                end
+            end)
+            if combat then
+                for _, family in ipairs(FAMILIES) do Public("MSUF_Clear" .. family[3] .. "UnitframePreviewForCombat")() end
+                settle()
+                world:LeaveCombat()
+            else
+                Each(Page, false)
+            end
+            settle()
+            secretValues = nil
+            Each(Visit, true)
+            Each(Visit, false)
+        end
+        methods.SetFormattedText = setFormattedText
+    end
     -- An applied option or a font pass runs the live elements over an open sample; the sample stands again after it.
     local APPLIES = {
         { "an applied frame option", function(family)

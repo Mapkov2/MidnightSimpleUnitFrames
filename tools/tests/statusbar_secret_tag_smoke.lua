@@ -25,14 +25,22 @@ local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$
 local flavor = assert(arg[2], "client flavor required")
 
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
+local world
 local function AddInterpolation(_, env)
+    -- The health world models no power. Its unit power turns secret together with its health.
+    local function Power(plain)
+        return function() if world and world.S.secret then return world.Secrets.New("number") end return plain end
+    end
+    env.UnitPower, env.UnitPowerMax, env.UnitPowerPercent = Power(50), Power(100), Power(50)
+    env.UnitPowerType = function() return 0, "MANA" end
+    env.UnitHasPowerType = function() return true end
     -- The rules below are 12.2's: Midnight runs as 12.2.0 (the one client flag, MSUF.Client.TaggedSecrets).
     if flavor == "Mainline" then env.GetBuildInfo = function() return "12.2.0", "71269", "Dec 3 2026", 120200 end end
     if rawget(env.Enum, "StatusBarInterpolation") == nil then
         rawset(env.Enum, "StatusBarInterpolation", { Immediate = 0, ExponentialEaseOut = 1 })
     end
 end
-local world = World.New(root, flavor, { beforeFile = AddInterpolation })
+world = World.New(root, flavor, { beforeFile = AddInterpolation })
 local UF, GF, env, Secrets = world.UF, world.GF, world.env, world.Secrets
 local Common = world.core.UFBarTextCommon
 local SMOOTH = assert(Common.SMOOTH_INTERP, flavor .. ": smooth interpolation missing")
@@ -356,6 +364,48 @@ do
     Check(frame._msufPreviewAnimUnitRestore ~= nil, "the preview kept no restore state")
     Step("preview restore", PA.SetEnabled, false)
     Check(frame._msufPreviewAnimUnitRestore == nil, "the preview did not restore the frame")
+end
+
+-- 5) Motion writes its sample range past the value writers' caches. However it ends, the bars of a live unit
+-- with secret values get their own range and value back, not a small value in the sample's range.
+do
+    local PA = world.core.PreviewAnimation
+    raid.powerBarEnabled, raid.powerHeight = true, 6
+    raid.powerShowDamager = true
+    Step("Motion apply", Apply)
+    local BARS = { "hpBar", "targetPowerBar", "incomingHealBar", "absorbBar", "healAbsorbBar", "healthBackgroundBar" }
+    local function Maximum(bar)
+        local _, maximum = HeldRange(bar)
+        return Secrets.IsSecret(maximum) and "secret" or maximum
+    end
+    world.S.secret, world.S.absorb, world.S.incoming = true, 0.2, 0.1
+    for _, pair in ipairs(FRAMES) do
+        local frame, unit = world[pair[1]], pair[2]
+        Step("Motion prime " .. unit, world.Prime, world, frame, unit)
+        Step("Motion hit " .. unit, Tick, frame, unit, 0.6)
+        Step("Motion power " .. unit, world.Fire, world, frame, unit, "UNIT_MAXPOWER", "MANA")
+        local live = {}
+        for _, field in ipairs(BARS) do
+            Check(frame[field] ~= nil, unit .. ": no " .. field)
+            live[field] = Maximum(frame[field])
+        end
+        for _, how in ipairs({ "by hand", "by combat" }) do
+            local label = ("Motion ended %s, %s"):format(how, unit)
+            Check(PA.SetEnabled(true, "page"), label .. ": Motion did not start")
+            Step(label .. " animate", PA.ApplyUnitFrame, frame, 1, pair[1] == "group" and "raid" or unit)
+            Check(Maximum(frame.hpBar) ~= live.hpBar and Maximum(frame.targetPowerBar) ~= live.targetPowerBar,
+                label .. ": Motion painted no sample range, the model is idle")
+            if how == "by hand" then Step(label, PA.SetEnabled, false) else Step(label, world.h.world.EnterCombat, world.h.world) end
+            for _, field in ipairs(BARS) do
+                local bar = frame[field]
+                Soft(Maximum(bar) == live[field], ("%s: %s holds the range 0 to %s, live it was 0 to %s"):format(
+                    label, field, tostring(Maximum(bar)), tostring(live[field])))
+                Soft(Secrets.IsSecret(Held(bar)), label .. ": " .. field .. " keeps the sample's value")
+            end
+            if how == "by combat" then world.h.world:LeaveCombat() end
+        end
+    end
+    world.S.secret, world.S.absorb, world.S.incoming = false, 0, 0
 end
 
 Check(#failures == 0, #failures .. " refused or failed site(s):\n  " .. table.concat(failures, "\n  "))
