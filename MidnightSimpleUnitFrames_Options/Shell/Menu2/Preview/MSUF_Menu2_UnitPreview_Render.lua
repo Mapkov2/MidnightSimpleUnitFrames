@@ -251,7 +251,7 @@ function Stage.ResolveInputs(st)
     sample.stance = key == "player" and conf.showStanceIndicator and (sample.statusSelection == "all" or sample.statusSelection == "stance")
         and stance and stance.Resolve and stance.Resolve() or nil
     sample.leader, sample.assist, sample.combat, sample.resting, sample.incomingRes = true, true, true, true, true
-    sample.frameEffect, sample.frameEffectLayer, sample.auraStyleKey = Auras.SampleEffect(key)
+    sample.frameEffect, sample.frameEffectLayer, sample.auraStyleKey = Auras.SampleEffect(key, box._msuf2AuraLane)
     sample.auraForceStandard = box._msuf2ColorPainterForceAuras == true
     sample.bossTargetPreview = true
     sample.raidTarget, sample.raidGroup = MSUF.UFPreview.StatusSample("raidTarget"), 2

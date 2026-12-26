@@ -374,17 +374,22 @@ local function AuraSamples(ui, key)
     return samples or nil
 end
 
+-- What the preview draws of the part: its samples, and the lane it edits with that lane's Glow effect. True when that changed.
+local function SetAuraPart(ui, box, key)
+    local samples = AuraSamples(ui, key)
+    local lane = samples and M.AuraLists.Lane(key)
+    local changed = box._msuf2AuraSamples ~= samples or box._msuf2AuraLane ~= lane
+    box._msuf2AuraSamples, box._msuf2AuraLane = samples, lane
+    return changed
+end
+
 -- The preview draws the samples of the part that is inspected (its auras, a Player timer bar), whichever way it was picked: a
 -- list row, a jump or a preview click.
 function SyncAuraSamples(ui, part)
     local box = ui.unitBox
     if not (box and part and ui.scope ~= "all frames") then return end
     M.TimerBarPreview.Show(box, part.timer)
-    local auras = AuraSamples(ui, part.key)
-    if box._msuf2AuraSamples ~= auras then
-        box._msuf2AuraSamples = auras
-        box:RequestRefresh("MSUF2_UNIT_EDITOR")
-    end
+    if SetAuraPart(ui, box, part.key) then box:RequestRefresh("MSUF2_UNIT_EDITOR") end
 end
 
 -- The build a cold show left to the next frame (adapter.OnShow): whatever shows the preview first, and the page hiding, drop it.
@@ -419,7 +424,7 @@ local function ShowPreview(ui, quiet)
     M.EditorPreview.Release(box)
     -- The part select that comes with a new scope draws no zoom: the view starts at Fit (adapter.Select ends the flag).
     box._msuf2NoZoom = quiet
-    box._msuf2AuraSamples = AuraSamples(ui, ui.inspectedKey)
+    SetAuraPart(ui, box, ui.inspectedKey)
     -- A new scope renders below, before its part is picked: the dispel samples of the part left are closed first.
     if quiet then M.EditorPreview.SyncSampleLayers(box, nil) end
     M.EditorPreview.Attach(box, ui.scope, ui.previewSelected)

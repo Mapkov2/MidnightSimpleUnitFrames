@@ -49,19 +49,6 @@ local function NormalizeKind(kind)
     return AURA_HANDLE_FIELDS[kind] and kind or nil
 end
 
---- The UnitFrame Aura page embeds its style editor below the live frame
---- preview.  When Style is selected, keep the matching dummy lane visible
---- even if that lane/container is currently disabled or has a zero icon
---- limit. This is menu-only state; it never reaches the live aura runtime.
-local function SelectedUnitAuraStyleKind(unit)
-    local selections = M.unitAuraTabSelection
-    local kind = NormalizeKind(type(selections) == "table" and selections[unit] or nil)
-    if not kind then return nil end
-    local allTools = M.unitAuraToolSelection
-    local tools = type(allTools) == "table" and allTools[unit] or nil
-    return type(tools) == "table" and tools[kind] == "style" and kind or nil
-end
-
 local function CustomItem(model, unit, index, create)
     if not (model and type(model.CustomContainer) == "function") then return nil end
     return model.CustomContainer(unit, index, create == true)
@@ -77,10 +64,10 @@ local FRAME_EFFECT_TYPES = {
     healthtint = true, border = true, glow = true, pulse = true, namecolor = true,
 }
 
---- Reads the effect belonging to the Style workspace currently shown below
---- the large UnitFrame preview.  This intentionally ignores lane enable state:
---- Style already forces its dummy icons visible, and its frame effect must be
---- equally inspectable before the user enables that Aura lane.
+--- Reads the effect of the lane whose part the unit editor inspects. This
+--- intentionally ignores lane enable state: an inspected part already forces
+--- its dummy icons visible, and its frame effect must be equally inspectable
+--- before the user enables that Aura lane.
 local function SelectedUnitAuraFrameEffect(model, unit, kind)
     if not (model and unit and kind) then return nil end
     local raw
@@ -367,9 +354,10 @@ local function NormalizeAnchor(anchor, fallback)
     anchor = tostring(anchor or "")
     return AURA_ANCHOR_OK[anchor] and anchor or fallback or "TOPLEFT"
 end
-function Auras.SampleEffect(key)
+--- kind: the lane whose part is inspected. Its sample stays on screen while the lane is off or has a zero icon limit;
+--- this is menu-only state and never reaches the live aura runtime.
+function Auras.SampleEffect(key, kind)
     local unit = Auras.PreviewUnitKey(key)
-    local kind = SelectedUnitAuraStyleKind(unit)
     return SelectedUnitAuraFrameEffect(MenuModel(), unit, kind),
         (kind == "buff" or kind == "debuff") and kind or "auras", kind
 end

@@ -43,6 +43,12 @@ local function Choice(unit, value)
     return choices[1]
 end
 
+--- The aura lane a part edits: buff, debuff, custom1 to custom4 or spells; nil for any other part.
+function Lists.Lane(part)
+    local container = part:match("^Custom container ([1-3])$")
+    return container and "custom" .. container or partLanes[part]
+end
+
 function Lists.Supports(unit, part)
     if not Supported(unit) or type(part) ~= "string" then return false end
     if part == "Auras" or part == "Buffs" or part == "Debuffs" then return true end

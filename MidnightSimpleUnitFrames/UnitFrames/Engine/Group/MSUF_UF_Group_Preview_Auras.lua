@@ -295,7 +295,8 @@ function GF.HideFrameAuras(frame)
   if pool then
     local scene = frame._msufGFPreviewScene
     local detaching = scene and scene.default and not frame._msufGFPreviewActive
-    for i = 1, #pool do HideFrameAuraPreview(pool[i], detaching) end
+    for i = 1, detaching and #pool or pool.used do HideFrameAuraPreview(pool[i], detaching) end
+    pool.used = 0
   end
   local hosts = frame and frame._msufGFFrameAuraPreviewHosts
   if hosts then
@@ -485,7 +486,11 @@ local function PaintFrameAuraLanes(frame, kind, lanes, descriptors, previewIndex
     end
   end
   local pool = frame._msufGFFrameAuraPreviews
-  for i = used + 1, pool and #pool or 0 do HideFrameAuraPreview(pool[i]) end
+  if pool then
+    -- pool.used: the icons past it are hidden already, however many an earlier part needed.
+    for i = used + 1, pool.used or 0 do HideFrameAuraPreview(pool[i]) end
+    pool.used = used
+  end
   return used > 0
 end
 
@@ -621,7 +626,7 @@ function GF.AnimateUnitFrameAuras(frame, elapsed)
   local visuals = frame._msufGFFrameAuraPreviews
   if not visuals then return end
   local reducedMotion = AuraPainter.PreviewReflowReducedMotion(elapsed)
-  for i = 1, #visuals do
+  for i = 1, visuals.used do
     local visual = visuals[i]
     local lane = visual._sceneAuraLane
     local sampleElapsed, sampleDuration, expired = AuraPainter.UpdatePreviewReflow(visual, elapsed, reducedMotion)

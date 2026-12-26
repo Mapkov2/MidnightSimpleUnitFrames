@@ -703,6 +703,26 @@ Check(ShownSamples() == quick6, ("a click on another element left %d aura sample
 ClickHandle("auraBuffs")
 Check(ui.inspectedKey == "Buffs" and editorBox._msuf2AuraSamples == true, "a click on the aura lane did not ask for the aura samples")
 Check(ShownSamples() == six, ("a click on the aura lane drew %d aura samples, not %d"):format(ShownSamples(), six))
+-- The Glow effect of the picked lane shows on the sample, also from one aura part to the next and while the lane is off.
+local shared = player.layoutShared
+local container = auras.MenuModel.CustomContainer("player", 1, true)
+local style = auras.MenuModel.CustomContainerStyleItem("player", 1, true)
+local effects = { buff = shared.buffFrameEffectType, enabled = container.enabled, frame = style.frame }
+shared.buffFrameEffectType, container.enabled, style.frame = "border", false, { type = "border", thickness = 4 }
+auras.BumpRuntimeConfig()
+Pick("Health")
+for _, step in ipairs({ { "Buffs", true, "buff" }, { "Debuffs", false, "debuff" }, { "Custom container 1", true, "custom1" },
+    { "Health", false } }) do
+    Pick(step[1])
+    local body = editorBox.mock._body
+    local owner = body._msufSceneEffectOwner
+    -- Classic hides the drawn root, the native clients its owner.
+    local drawn = owner ~= nil and owner:IsShown() == true and owner._msufA3SpellIndicatorEffectRoot:IsShown() == true
+    Check(drawn == step[2], step[1] .. (step[2] and " shows no glow effect" or " keeps the glow effect of the last part"))
+    local lane = step[3] and body._msufSceneAuraLanes[step[3]]
+    Check(not step[3] or lane and lane.enabled, step[1] .. " draws no sample lane")
+end
+shared.buffFrameEffectType, container.enabled, style.frame = effects.buff, effects.enabled, effects.frame
 Pick("Health")
 db.auras3.showPlayer, player.overrideLayout = kept.show, kept.override
 player.layoutShared.showBuffs, player.layoutShared.maxBuffs = kept.buffs, kept.max
