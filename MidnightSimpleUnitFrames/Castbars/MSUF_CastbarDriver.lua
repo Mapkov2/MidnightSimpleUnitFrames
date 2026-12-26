@@ -740,6 +740,7 @@ local function EnsureDriverCallbacks(frame)
 
         local now = (type(GetTime) == "function") and GetTime() or 0
         if deadline and deadline > now then
+            frame._msufInterruptHidePending = deadline
             ScheduleDelayed(frame._msufInterruptHideCB, deadline - now)
             return
         end
@@ -1624,9 +1625,12 @@ local function InstallDriverCastMethods(frame)
         self._msufHideToken = (self._msufHideToken or 0) + 1
         EnsureDriverCallbacks(self)
         self._msufInterruptHideToken = self._msufHideToken
-        self._msufInterruptHideDeadline = ((type(GetTime) == "function") and GetTime() or 0) + feedbackDuration
-        if not self._msufInterruptHidePending then
-            self._msufInterruptHidePending = true
+        local deadline = ((type(GetTime) == "function") and GetTime() or 0) + feedbackDuration
+        self._msufInterruptHideDeadline = deadline
+        -- Pending is the scheduled wake time, which can precede an extended hold.
+        local pending = self._msufInterruptHidePending
+        if not pending or deadline < pending then
+            self._msufInterruptHidePending = deadline
             ScheduleDelayed(self._msufInterruptHideCB, feedbackDuration)
         end
     end
