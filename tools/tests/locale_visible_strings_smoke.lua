@@ -1,6 +1,7 @@
 -- locale_visible_strings_smoke.lua <root>
 -- Renamed or new visible texts keep an entry in every locale pack: a key without one shows English in that language.
 -- Texts shown before the Options addon loads (Edit Mode, chat) also need theirs in the small Core pack.
+-- tools/test_module_manifest.py turns red when the code no longer holds a text of CORE or MENU.
 local root = assert(arg[1], "usage: <root>")
 local LOCALES = root .. "/MidnightSimpleUnitFrames/Locales/"
 local PACKS = { "enUS", "enGB", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
@@ -16,6 +17,13 @@ local CORE = {
     "Unit frames are attached to %s.\nLeft-click: pick another frame.\nRight-click: clear the anchor (back to the screen).",
     -- Profile messages in chat
     "That profile name is too long. Choose a shorter one.", "Copied '%s' to '%s'.", "Renamed '%s' to '%s'.",
+    -- Slash commands, recovery, frame switches and size copies
+    "Absorb bars are on.", "Absorb bars are off.", "Unit Frames are off. A reload unloads them completely.", "Unit Frames start after a reload.",
+    "Group Frames are off. A reload unloads them completely.", "Group Frames start after a reload.", "Turning a unit frame on or off",
+    "This puts back all your profiles from before MSUF 7.0; every later change and profile is lost.",
+    "This puts the position, size and visibility of every frame back to the defaults.",
+    "This deletes every MSUF profile and setting on this account.", "This deletes every profile backup for good.",
+    "This deletes the profile backup '%s' for good.", "Reset group position", "Copied group size",
 }
 local MENU = {
     -- Editor tiles, layer overview, preview bar and window
@@ -56,7 +64,81 @@ local MENU = {
     "%d / sec",
     -- Search
     "Smart search", "Search examples", "Still indexing menu pages…", "Action", "MSUF menu",
+    -- Unit frame home cards and their sections
+    "Set up", "Show as", "Show only", "Never show", "Hide when", "On and off", "Size and place", "Place and size", "Rows and place",
+    "Rows and growth", "Glow effect", "Icon look", "Own size", "More parts", "All auras", "Background and opacity", "Color and opacity",
+    "Use opposite fill direction", "Arcane Surge (Mage)", "Ignore Pain (Warrior)", "Ignore Pain and Arcane bar", "Detached: hide when",
+    "Detached: shape and place", "Detached: text", "Dragon artwork", "Example", "an example effect", "Focus interrupt icon",
+    "Mouseover and fade", "Shape and texture", "Test mode", "Textures and look", "Length and format", "Picture", "Zoom and rotation",
+    "Bars: color and outline", "Bars: shape and icon", "Border around the group", "Highlight the health bar", "Scale and overrides",
+    "Show and hide", "Spacing and offset", "Strip behind the name", "Where it shows", "When it shows", "What it shows", "How they look",
+    "On and place", "On the bar", "On the icon", "Other bars", "Other settings", "Positions",
+    "Format and color", "Scale by raid size", "Show for roles", "Corner icons", "Detached bar",
+    "Pet happiness", "Pet target", "Pets", "Battle start", "Feign death", "Group countdown", "Combo points", "Class order", "3D and zoom",
+    "Bar look and textures", "Dispel and purge", "Which buffs", "Which debuffs", "Gloss, border, opacity", "Alt mana, extra health, marks",
+    "Defensive buffs, custom lists", "Icon, spell name, time, target", "Your own artwork", "%d spell", "%d spells", "Absorbs and effects",
+    "Bar effects", "Border and shadow", "Border and shape", "Fill and motion", "Health text slots", "Power text slots", "Interrupt ready",
+    "Interrupt ready on", "Latency", "Name length", "Rounded corners", "Size and stacks", "Cooldown colors", "Fade", "All the same",
+    -- Editor tools, lists and tips
+    "Click: fold or open this section", "Shift-click: fold or open all sections", "Show only parts that are on", "Higher numbers draw on top.",
+    "None of these colors is in use with the current settings.", "Shared health colors in All frames", "Dark tone in All frames",
+    "Unit Frames and Group Frames", "Resets the own bar and text values of all unit frames and group frames to All frames.", "Set in All frames",
+    "Promotes this value to All frames for all frames that follow defaults. Press Undo to revert.", "Friendly boss", "All groups",
+    "Reset %s to defaults?\n\nThe other groups stay unchanged.",
+    "Resets only this group to defaults. The other groups stay unchanged.",
+    "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.",
+    "Hover an MSUF group frame and press this key to pin or unpin that player.",
+    "No manual pins yet. In a group, hover an MSUF group frame and press the hotkey.", "No spells in this list. Add one above.",
+    "No spells in this list. Add one in the full list editor.", "No blocked enemy debuffs. Add an exact SpellID above.",
+    "Presets, live scan, search and ordering for this list.", "This item applies no aura to track.", "This list is full.",
+    "Already in this list.", "No spell found for this ID, link or name.",
+    "Drag this row to a new position. Reordering activates Custom Priority.", "Enter a valid buff Spell ID, link, or name.",
+    "No spell-indicator spec selected.", "Buff already exists; selected existing icon.", "Custom buff limit reached.",
+    "Copy detached power bar to…", "Reset detached power bar", "Reset…", "Reset profile…", "Set Anchor", "Pick Anchor", "Set Group Anchor",
+    "Pick Group Anchor", "Set Unit Anchor", "All copy categories selected", "Copy categories cleared", "Focus interrupt tracker color",
+    "Focus interrupt tracker colors", "Focus interrupt tracker text", "Focus interrupt tracker text follows All frames.",
+    "Castbar font style follows All frames.", "Combat Timer text follows All frames.", "Combat Enter/Leave text follows All frames.",
+    "Font style and color follow this group's text settings.",
+    "Font style follows this frame's text settings; each indicator can have its own color.", "Loss color for the selected Bars scope.",
+    "Outline color for the selected Bars scope.", "Shared by all Aura scopes.", "Custom color gives every name one color.",
+    "Colors names of non-player units. NPC / Reaction uses hostile, neutral and friendly colors; Class color uses the NPC's class and falls back to reaction.",
+    "Extra health text", "Alt mana text", "Click to hide this preview layer.", "Click to show this preview layer.",
+    "Turn off to inspect the frame without mover outlines. The selected element can still be nudged with arrow keys.",
+    "Guides are hidden. Turn this back on to see drag handles and selected borders.", "Shift-click clears solo layer",
+    "Use the buttons or Ctrl + mouse wheel to zoom.", "Drag empty preview space to move the canvas. Fit recenters it.",
+    "Fit shows the complete preview; 1:1 shows its configured pixel size.", "Real size", "Unhappy - 75% damage", "Content - 100% damage",
+    "Happy - 125% damage", "More options", "Color & Brightness", "No colors here yet.", "Close the minimized MSUF menu.", "Expand Preview",
+    "Name text color", "Layout editing lives on the Unit Frames and Group Frames pages.", "Group frame colors", "Window outline", "UI Suite",
+    "Minimap, action bars, damage meter and skin colors.", "Suite modules and their shared skin palette.",
+    "Cast states, feedback, text, border and background.", "Power and Class Resource colors.",
+    "HP, name and power text share Font Coloring and remain editable here.",
+    -- Looks, profiles, swing timer and setup
+    "Player, Target, Focus, Party and the rest match. Size and position stay.",
+    "Party, Raid, Mythic raid and Priority match. Size, position and font stay.", "textures, colors, text, castbar, for all frames",
+    "textures, colors, text, shared with your unit frames", "‹ Looks", "Sample frames. Click one to edit.", "Current look", "As it was before",
+    "Unit Frames are off", "Unit Frames are off. A reload unloads them completely. Reload now?", "Unit Frames start after a reload. Reload now?",
+    "Group Frames are off", "Group Frames are off. A reload unloads them completely. Reload now?",
+    "Group Frames start after a reload. Reload now?", "None of their code runs, so they cost nothing. Blizzard's frames are shown.",
+    "The profile reset",
+    "Reset profile '%s' to defaults?\n\nThis resets the entire selected profile to the current MSUF factory defaults. Every menu in that profile will be affected. This cannot be undone.",
+    "MSUF Suite is not available", "Select at least one unit frame.", "Enter a name for the new profile first.",
+    "Full MSUF + Suite imports create a new profile. Enter a name and import again.", "Install MSUF Suite to import this profile.",
+    "Install MSUF Suite to import this module.", "Accept: %s", "Keep: %s", "Overridden settings",
+    "Copy the shared modules of \"%s\" to the other profiles in its sync groups?\n\nTheir settings for these modules are replaced. Excluded settings and variant values are kept.",
+    "Once per session it sends the MSUF version, which frames and features are on, the player and target frame sizes, the profile count and the scale, but no names, chat or positions.",
+    "On: aura tooltips name who applied the aura, colored by reaction or class, through the game's own 12.1.5 option, and MSUF re-enables it after every login. Off (default): MSUF never touches the game option, so other addons or a manual console setting keep control; turning this switch off clears the option once.",
+    "Whole bar", "Bar and time", "Only the number", "Clean Modern", "Class Style", "Style, size, place", "The bar", "Between two swings",
+    "Off-hand lane", "Fills up", "Drains", "Or only in combat", "Texture, color, direction", "Texture, color, opacity", "Color, thickness",
+    "Font, size, place", "Next-swing attacks", "Heroic Strike, Cleave …",
+    "The title shows the queued attack in the cue color. Leave its text empty to use the spell name.",
+    "Turn this off to use the same cue color for every queued attack.", "Turns gray", "Right to left", "Bottom to top", "Top to bottom",
+    "The name uses the same font and color as the time.",
+    "Replaces all built-in swing bars while enabled. Turning it off restores their previous visibility.", "Damage done", "Damage per second",
+    "Healing done", "Healing per second", "Damage taken", "Avoidable damage taken", "Enemy damage taken", "This change",
+    "Player Blizzard castbar", "Pick custom anchor", "Reset class resource colors",
 }
+-- The menu builds these from another label ("Show ...", "Reset " .. page), so no code string holds them.
+local BUILT = { "On enemy nameplates (MSUF Suite)", "Group number", "Eating / drinking text", "Reset Priority frames" }
 
 local function Formats(text)
     local list = {}
@@ -80,6 +162,7 @@ for _, name in ipairs(PACKS) do
     private.clientLocaleLoader(pack)
     Check(name, pack, CORE)
     Check(name, pack, MENU)
+    Check(name, pack, BUILT)
 end
 
 local loaders, core = {}, { L = {} }
@@ -93,4 +176,4 @@ for _, name in ipairs(PACKS) do
     end
 end
 assert(#missing == 0, #missing .. " texts without a translation:\n" .. table.concat(missing, "\n"))
-print("locale_visible_strings_smoke: " .. #CORE + #MENU .. " texts in " .. #PACKS .. " packs")
+print("locale_visible_strings_smoke: " .. #CORE + #MENU + #BUILT .. " texts in " .. #PACKS .. " packs")

@@ -337,7 +337,8 @@ def lua_tokens(source):
                     require(index < len(source), "unclosed Lua string escape")
                     number = LUA_NUMBER_ESCAPE.match(source, index)
                     if number:
-                        value.append(chr(int(number.group())))
+                        code = int(number.group())
+                        value.append(chr(code if code < 128 else 0xDC00 + code))  # one byte of a UTF-8 letter
                         index += len(number.group())
                         continue
                     char = source[index]
@@ -346,7 +347,7 @@ def lua_tokens(source):
                 value.append(char)
             require(index < len(source), "unclosed Lua quoted string")
             index += 1
-            yield "string", "".join(value)
+            yield "string", "".join(value).encode("utf-8", "surrogateescape").decode("utf-8", "surrogateescape")
         elif char.isalpha() or char == "_":
             name = LUA_NAME.match(source, index).group()
             index += len(name)
