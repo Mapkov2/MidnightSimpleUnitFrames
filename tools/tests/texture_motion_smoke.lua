@@ -493,4 +493,46 @@ do
     assert(reads == 0, "a disabled layer still follows a new pet")
     env.UnitExists, env.UnitClass, UF.frames.pet, db.classColors = exists, class, nil, nil
 end
+-- A new class color reaches a class colored layer together with the bars, from the Colors page and from a scoped request.
+do
+    local env, core = w.env, w.core
+    local class, exists = env.UnitClass, env.UnitExists
+    env.UnitClass = function(unit) if unit == "target" then return "Mage", "MAGE", 8 end return class(unit) end
+    env.UnitExists = function(unit) if unit == "target" then return true end return exists(unit) end
+    conf = db.target
+    for _, slot in ipairs({ "texLayer", "texLayer2", "texLayer3" }) do conf[slot .. "Enabled"] = false end
+    conf.texLayerEnabled, conf.texLayerColorMode, conf.texLayerVisibility = true, "CLASS", "ALWAYS"
+    db.classColors = { MAGE = { r = 0.2, g = 0.7, b = 0.9 } }
+    core.UF.Config.Refresh()
+    layers.Refresh("target")
+    local layer = frame._msufTexLayers[1]
+    assert(layer:IsShown() and layer._msufTexLayerBaseR == 0.2, "the class colored layer was not painted")
+    local colors = core._colorsAPI
+    colors.SetClassColor("MAGE", 0.4, 0.5, 0.6)
+    w.h:RunTimers()
+    assert(layer._msufTexLayerBaseR == 0.4 and layer._msufTexLayerBaseB == 0.6, "an edited class color missed the layer")
+    colors.ResetAllClassColors()
+    w.h:RunTimers()
+    local stock = core.UF.Config.ClassColor("MAGE")
+    assert(stock ~= 0.4 and layer._msufTexLayerBaseR == stock, "reset class colors missed the layer")
+    db.classColors = { MAGE = { r = 0.3, g = 0.5, b = 0.6 } }
+    core.ApplyService.RequestColors("MSUF2_COLORS", "target")
+    w.h:RunTimers()
+    assert(layer._msufTexLayerBaseR == 0.3, "a scoped color request missed the layer")
+    locked = true
+    w.h:EnterCombat()
+    colors.SetClassColor("MAGE", 0.8, 0.5, 0.6)
+    w.h:RunTimers()
+    assert(layer._msufTexLayerBaseR == 0.3, "a class color was applied in combat")
+    locked = false
+    w.h:LeaveCombat()
+    w.h:RunTimers()
+    assert(layer._msufTexLayerBaseR == 0.8, "the class color edited in combat missed the layer afterwards")
+    local paints, setColor = 0, layer.tex.SetVertexColor
+    layer.tex.SetVertexColor = function(...) paints = paints + 1 return setColor(...) end
+    core.UF.RefreshColors()
+    assert(paints == 0, "an unchanged class color repainted the layer")
+    layer.tex.SetVertexColor = nil
+    env.UnitClass, env.UnitExists, db.classColors = class, exists, nil
+end
 print("PASS idle texture motion and fixed tenths", flavor)

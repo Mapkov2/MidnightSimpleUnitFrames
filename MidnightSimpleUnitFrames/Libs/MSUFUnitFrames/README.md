@@ -60,5 +60,6 @@ owner's cleanup. `Surface.IsDecoratorActive(name)` exposes activity without
 reading another owner's descriptor. `Surface.SetEvent` owns lazy native event
 recipes and invokes the dedicated `OnEvent(driver, event, unit)` callback;
 `OnIdentity` always takes a unit frame. A factory batch invokes the original
-scoped texture refresh after its frames are ready. Existing rounded globals
+scoped texture refresh after its frames are ready, and `UF.RefreshColors`
+reports `MSUF_COLOR_CHANGE` with its unit scope. Existing rounded globals
 remain compatibility adapters for callers outside the unit engine.

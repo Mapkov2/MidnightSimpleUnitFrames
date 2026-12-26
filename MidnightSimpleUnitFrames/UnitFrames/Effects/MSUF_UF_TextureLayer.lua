@@ -1593,6 +1593,18 @@ RefreshUnitTextureLayers = function(unit)
 end
 TextureLayer.Refresh = RefreshUnitTextureLayers
 
+local function RefreshClassColors(unit)
+  for _, frame in pairs(UF.frames) do
+    if frame._msufIsGroupFrame ~= true and FrameMatchesUnitScope(frame, unit) then
+      local unitKey = frame.MSUFUnitKey
+      local conf = unitKey and ConfForUnitKey(unitKey)
+      if conf then
+        for slot = 1, #SLOT_KEYS do ApplyClassColorSlot(frame, conf, unitKey, slot) end
+      end
+    end
+  end
+end
+
 -- Surface commits and visual callbacks retain the internal painter's original
 -- path. Only the owned public settings entry point publishes a config change.
 function TextureLayer.RefreshPublic(unit)
@@ -1615,6 +1627,7 @@ UF.RegisterDecorator("TextureLayer", {
   OnVisualChanged = function(frame, event, unit)
     if event == "commit" then return RefreshUnitTextureLayers(unit) end
     if event == "layout" then return ApplyDecorator(frame) end
+    if event == "MSUF_COLOR_CHANGE" then RefreshClassColors(unit) end
     return false
   end,
 })

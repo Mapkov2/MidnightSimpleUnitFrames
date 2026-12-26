@@ -1150,7 +1150,7 @@ local function ApplyScopedFeatureRuntime(kind, reason, scope)
     if kind == "colors" then
         ApplyService.RequestColors(reason, scope)
         RequestHistoryAurasRuntime(reason, scope, true)
-        -- The color request does not repaint the texture layers of the unit frames.
+        -- The color request repaints only the class colors of the unit frames' texture layers.
         MSUF.PublicGlobals.MSUF_RefreshUnitTextureLayers()
         ApplyService.RequestClassPowerDomains(reason, COLOR_CLASSPOWER_RUNTIME, { preview = true, applyAll = false, classpower = true })
         return true

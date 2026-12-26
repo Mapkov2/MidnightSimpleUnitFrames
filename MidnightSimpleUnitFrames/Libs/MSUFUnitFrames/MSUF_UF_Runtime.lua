@@ -524,7 +524,9 @@ function UF.RefreshPowerTextColors(unit)
 end
 
 function UF.RefreshColors(unit)
-  return UF.RefreshElements(unit, COLOR_ELEMENTS, "MSUF_COLOR_CHANGE")
+  local result = UF.RefreshElements(unit, COLOR_ELEMENTS, "MSUF_COLOR_CHANGE")
+  UF.Surface.OnVisualChanged(nil, "MSUF_COLOR_CHANGE", unit)
+  return result
 end
 
 function UF.RefreshAlphas(unit)
