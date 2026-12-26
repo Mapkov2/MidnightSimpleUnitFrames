@@ -2986,7 +2986,10 @@
       "phase": "edit",
       "clients": [
         "Mainline",
-        "Forever"
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
       ]
     },
     {

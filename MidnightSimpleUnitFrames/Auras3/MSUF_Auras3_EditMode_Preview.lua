@@ -587,9 +587,7 @@ local function ResolveLaneState(unit, kind, spec, cfg, metrics, textCfg, entries
     -- Shared icon style + lane padding, 1:1 with the runtime lane. A
     -- bar-only lane renders no icon chrome, so the style stays off.
     local barOnly = textCfg.showDurationBar == true and textCfg.durationBarDisplay == "BAR_ONLY"
-    local appearanceKind = spec.preset and unit == "player" and "playerDefensives"
-        or spec.preset and "targetDots"
-        or ((kind == "debuff" or cfg.auraType == "DEBUFF") and "debuff" or "buff")
+    local appearanceKind = cfg.appearanceKind or (kind == "debuff" and "debuff" or "buff")
     local iconStyle = (not barOnly) and LaneIconStyle(metrics, unit, appearanceKind) or nil
     local requestedIconShape = (metrics and metrics.requestedIconShape) or cfg.iconShape
     local iconShape = (metrics and metrics.iconShape) or cfg.iconShape or "RECTANGLE"

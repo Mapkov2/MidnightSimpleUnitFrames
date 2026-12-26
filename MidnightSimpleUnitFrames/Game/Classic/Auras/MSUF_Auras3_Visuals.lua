@@ -222,6 +222,10 @@ local function SharedAuraSettings()
     return root and root.shared or {}
 end
 
+function A3.IconStylePreviewForKind(kind)
+    return V.SharedIconStyle(SharedAuraSettings(), nil, kind)
+end
+
 function V.EnrichGroupLane(lane, source, kind, frameSpec, scope)
     local prefix = kind
     local shared = SharedAuraSettings()

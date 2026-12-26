@@ -7,7 +7,51 @@ h:RunDeferred()
 local core, A3 = h.core, h.core.MSUF_Auras3
 local auras = A3.EnsureDB()
 auras.enabled, auras.showPlayer = true, true
-local item = A3.MenuModel.CustomContainer("player", 1, true)
+local Model = A3.MenuModel
+-- A custom container without a compiled lane (a reminder, no spells yet, or switched off) wears its own aura type's look.
+do
+    local env = h.env
+    local target = env.CreateFrame("Frame", "MSUF_target", env.UIParent)
+    target:SetSize(200, 100)
+    target.MSUFUnitKey, target.MSUFSpec = "target", { width = 200, height = 100, portrait = { shape = "CIRCLE" } }
+    env.MSUF_target, auras.showTarget = target, true
+    core.ExportPublic("MSUF_UnitEditModeActive", true)
+    core.ExportPublic("MSUF_UnitPreviewActive", true)
+    for kind, shape in pairs({ buff = "CIRCLE", debuff = "HEXAGON", targetDots = "ROUNDED" }) do
+        Model.WriteSharedAppearanceIconShape(kind, shape)
+        Model.WriteSharedAppearanceValue(kind, "styleSkin", ({ CIRCLE = "RING", HEXAGON = "HEX", ROUNDED = "GLASS" })[shape])
+    end
+    A3.BumpRuntimeConfig()
+    local styles, paint = {}, A3.ApplyIconStyleSkinned
+    A3.ApplyIconStyleSkinned = function(icon, style, ...) styles[icon] = style return paint(icon, style, ...) end
+    local function Look(index, enabled, auraType, spells, reminder, shape, skin)
+        local container = Model.CustomContainer("target", index, true)
+        container.enabled, container.auraType, container.spellIDs = enabled, auraType, spells
+        container.placed.reminderEnabled = reminder
+        A3.InvalidateUnitRuntimeConfig("target")
+        A3.EditMode.RefreshUnit("target")
+        local icon = A3.EditMode.groups.target["custom" .. index]._icons[1]
+        local style = styles[icon]
+        local name = ("custom %d %s spells=%q reminder=%s"):format(index, auraType, spells, tostring(reminder))
+        assert(icon._msufA3IconShape == shape, name .. " is drawn as " .. tostring(icon._msufA3IconShape))
+        assert(style and style.skin and style.skin.id == skin, name .. " wears " .. tostring(style and style.skin and style.skin.id))
+    end
+    Look(1, true, "BUFF", "1459", true, "CIRCLE", "RING")
+    Look(1, true, "DEBUFF", "589", true, "HEXAGON", "HEX")
+    Look(2, true, "DEBUFF", "", false, "HEXAGON", "HEX")
+    Look(2, true, "BUFF", "", false, "CIRCLE", "RING")
+    Look(3, true, "DEBUFF", "589", false, "HEXAGON", "HEX")
+    local dots = Model.CustomContainer("target", 4, true)
+    dots.targetDots, dots.customSpellIDs = true, "589"
+    Look(4, false, "DEBUFF", "589", false, "ROUNDED", "GLASS")
+    A3.ApplyIconStyleSkinned = paint
+    A3.EditMode.HideUnit("target")
+end
+if core.Client.IsClassic then
+    print("aura_reminder_editmode_anchor_smoke " .. flavor .. ": PASS")
+    return
+end
+local item = Model.CustomContainer("player", 1, true)
 item.enabled = true
 item.spellIDs = "17, 18, 19, 20, 21"
 item.placed.reminderEnabled = true

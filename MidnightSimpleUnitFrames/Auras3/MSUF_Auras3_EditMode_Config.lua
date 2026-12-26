@@ -436,6 +436,8 @@ local function ReadGroupConfig(unit, kind)
         local item = CustomItem(unit, spec.customIndex, false)
         local placed = item and item.placed or {}
         local auraType = item and item.auraType == "DEBUFF" and "DEBUFF" or "BUFF"
+        local appearanceKind = spec.preset and (unit == "player" and "playerDefensives" or "targetDots")
+            or (auraType == "DEBUFF" and "debuff" or "buff")
         local reminder = not spec.preset and not MSUF.Client.IsClassic and placed.reminderEnabled == true
         local anchor = placed.anchor
         if not AURA_TEXT_ANCHOR_OK[anchor] then anchor = spec.defaultAnchor end
@@ -446,7 +448,8 @@ local function ReadGroupConfig(unit, kind)
             layer = Clamp(item and item.layer, spec.defaultLayer, 0, 30),
             alpha = reminder and 1 or Clamp(placed.alpha, 1, 0, 1),
             iconZoom = Clamp(placed.iconZoom, 100, 100, 200),
-            iconShape = type(placed.iconShape) == "string" and placed.iconShape or "RECTANGLE",
+            appearanceKind = appearanceKind,
+            iconShape = A3.MenuModel.ReadSharedAppearanceIconShape(appearanceKind),
             size = Clamp(placed.size, 24, 1, 128),
             padding = Clamp(placed.stylePadding, 0, 0, 16),
             spacing = Clamp(placed.spacing, 2, 0, 64),
