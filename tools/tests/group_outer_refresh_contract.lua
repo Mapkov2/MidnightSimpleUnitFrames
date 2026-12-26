@@ -5,6 +5,7 @@ local flavor = assert(arg[2])
 local measure = arg[4] == "measure"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
+    h.env.MAX_BOSS_FRAMES = 5
     local unitName = h.env.UnitName
     h.env.UnitName = function(unit)
         if unit == "player" then return "OuterPlayer" end
@@ -286,6 +287,30 @@ Case("specialization", function()
     h.playerSpec, icons.enabled = nil, false
     GF.RefreshSpellIndicatorSeedEvents()
 end)
+-- /msuf absorb writes the shared switch, which the group frames follow too: they change with the command, both ways.
+do
+    h.env.print = function() end
+    local general = h.env.MSUF_DB.general
+    assert(frame.MSUFSpec.prediction.absorb == general.enableAbsorbBar, "the raid frame does not follow the shared absorb switch")
+    for _, unit in ipairs({ "raid4", "party1" }) do
+        if unit == "party1" then
+            GF.GetConf("party").enabled = true
+            GF.InvalidateCompiledSpecs("party")
+            GF.RefreshHeaderLayout()
+            h:SetRoster({ "player", "party1" })
+            h:Event("GROUP_ROSTER_UPDATE")
+            h:RunTimers()
+        end
+        local member = assert(GF.FrameForUnit(unit), "no frame for " .. unit)
+        for _ = 1, 2 do
+            local want = not general.enableAbsorbBar
+            h.core.SlashCommands.Dispatch("absorb")
+            assert(general.enableAbsorbBar == want, "/msuf absorb did not switch")
+            assert((member.MSUFSpec.prediction.absorb == true) == want and (member._msufPredictionAbsorbActive == true) == want,
+                "/msuf absorb left the absorb bar of " .. unit .. " " .. (want and "off" or "on"))
+        end
+    end
+end
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")
 print("PASS group_outer_refresh_contract " .. flavor .. ": real layout/visual/regen/priority refreshes")

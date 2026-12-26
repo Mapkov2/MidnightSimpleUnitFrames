@@ -492,6 +492,8 @@ Commands.Register({
         g.absorbTextMode = g.enableAbsorbBar and 2 or 1
         g.showTotalAbsorbAmount = false
         MSUF_Chat_RunApplyAllSettings()
+        -- Unit frames only above; the group frames follow the same switch.
+        MSUF.UF.RefreshPredictionBars("shared", nil, true)
         Chat("info", g.enableAbsorbBar and "Absorb bars are on." or "Absorb bars are off.")
     end,
 })
