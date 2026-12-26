@@ -714,6 +714,51 @@ for _, region in ipairs(single._msufHealthFxRegions) do
     Check(math.abs(region:GetAlpha() - fillAlpha * (region._msufFxStrength or 1)) < 1e-6,
         "a style part loses its strength or health opacity")
 end
+-- A texture has one opacity and its colour writes it too. Colours painted without the opacity element keep it.
+do
+    local setVertexColor, setStatusBarColor = Methods.SetVertexColor, Methods.SetStatusBarColor
+    function Methods:SetVertexColor(r, g, b, a)
+        self:SetAlpha(a or 1)
+        return setVertexColor(self, r, g, b, a)
+    end
+    function Methods:SetStatusBarColor(r, g, b, a)
+        if a ~= nil then self:GetStatusBarTexture():SetAlpha(a) end
+        return setStatusBarColor(self, r, g, b, a)
+    end
+    local function SameOpacity(label, opacity)
+        Check(math.abs(single.healthLossTrail:GetStatusBarTexture():GetAlpha() - opacity) < 1e-6, label .. ": the loss copy lost the health opacity")
+        for _, region in ipairs(single._msufHealthFxRegions) do
+            Check(math.abs(region:GetAlpha() - opacity * (region._msufFxStrength or 1)) < 1e-6, label .. ": a style part lost the health opacity")
+        end
+    end
+    UF.frames.target = single
+    for _, style in ipairs({ { "ember", "sweep", "flare" }, { "sparks", "ghost", "splash" }, { "liquid", "glow", "none" },
+        { "flash", "flash", "none" }, { "drop", "none", "none" }, { "chunked", "none", "none" } }) do
+        Configure(target, style[1], style[2], style[3])
+        Apply()
+        for _, refresh in ipairs({ "RefreshColors", "RefreshIdentityColors" }) do
+            UF[refresh]("target")
+            SameOpacity(style[1] .. " " .. refresh, 0.4)
+        end
+        world.S.pct = 1
+        UF.RunLeanIdentity(single, "MSUF_UF_ONSHOW")
+        Tick(single, "target", 0.7)
+        SameOpacity(style[1] .. " hit", 0.4)
+        if UF.ApplyRangeBoolean then
+            single._msufAlphaRangeHealthLayer, single._msufRangeOutAlpha = true, 0.5
+            if UF.ApplyRangeBoolean(single, false, true) then
+                for _, region in ipairs(single._msufHealthFxRegions) do region.alphaBoolean = nil end
+                UF.RefreshColors("target")
+                for _, region in ipairs(single._msufHealthFxRegions) do
+                    Check(region.alphaBoolean ~= nil, style[1] .. ": a colour refresh replaced the range fade of a style part")
+                end
+                UF.ApplyRangeModifier(single, 1)
+            end
+        end
+    end
+    UF.frames.target = nil
+    Methods.SetVertexColor, Methods.SetStatusBarColor = setVertexColor, setStatusBarColor
+end
 target.hpBarAlpha = nil
 
 -- Heal styles alone keep a snapping fill and a snapping missing-health background.

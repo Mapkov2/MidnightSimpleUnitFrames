@@ -254,10 +254,15 @@ end
 -- Every part texture follows the fill's opacity and range fade; all but free
 -- ones (they leave the bar) also its shape mask.
 local CanUseColor = MSUF.Client.CanUseColor
-local function LossColor(bar)
-  local r, g, b, a = bar:GetStatusBarColor()
-  if CanUseColor and not CanUseColor(r, g, b, a) then return 1, 1, 1, 1 end
-  return r, g, b, a
+-- A hit paints a part in the bar's current colour. That also writes the region's one opacity: it keeps the one it had,
+-- and where the client refuses a secret there, its owners write it again.
+local function PaintBarColor(bar, target, setColor, region)
+  local r, g, b = bar:GetStatusBarColor()
+  if CanUseColor and not CanUseColor(r, g, b) then r, g, b = 1, 1, 1 end
+  local alpha = region:GetAlpha()
+  if not CanUseColor or CanUseColor(alpha) then return setColor(target, r, g, b, alpha) end
+  setColor(target, r, g, b, 1)
+  Common.UF.RepeatHealthFxAlpha(bar._msufLossFx.frame)
 end
 
 local function Register(frame, region, free)
@@ -815,7 +820,7 @@ local function PlayDrop(snapshot, value, old)
   local piece = chunk._msufFxPiece
   piece:SetValue(old)
   chunk._msufFxCutBar:SetValue(value)
-  piece:SetStatusBarColor(LossColor(snapshot._msufLossOwner))
+  PaintBarColor(snapshot._msufLossOwner, piece, piece.SetStatusBarColor, chunk._msufFxFill)
   chunk:Show()
   chunk._msufFxFall:Play()
 end
@@ -1246,7 +1251,7 @@ local function PlayEdge(bar, host)
   motion:Play()
   local rim = part._msufEdgeRim
   if rim then
-    part:SetVertexColor(LossColor(bar))
+    PaintBarColor(bar, part, part.SetVertexColor, part)
     local wave = rim._msufEdgeMotion
     wave:Stop()
     wave:Play()

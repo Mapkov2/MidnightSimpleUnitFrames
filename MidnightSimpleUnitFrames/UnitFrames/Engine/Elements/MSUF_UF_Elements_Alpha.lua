@@ -471,6 +471,14 @@ local function SetHealthChangeFxRangeBoolean(frame, alpha)
   end
 end
 
+-- The colours Health.Apply paints replace the opacity of every loss copy and style part: it asks for it again after them.
+function UF.RepeatHealthFxAlpha(frame)
+  local bar = frame.hpBar
+  if bar._msufFillRangeFrame then return SetHealthChangeFxRangeBoolean(frame, bar._msufFillAlpha) end
+  SetHealthChangeFxAlpha(frame, bar._msufFillAlpha or 1, true)
+  if frame._msufUpdateGroupRangeConnection then UF.elements.GroupRangeFade.RepeatHealthFxAlpha(frame) end
+end
+
 local function ApplyPredictionFillRangeBoolean(frame, alpha)
   SetStatusBarFillRangeBoolean(frame.incomingHealBar, frame, alpha, "_msufAlphaPrediction")
   SetStatusBarFillRangeBoolean(frame.absorbBar, frame, alpha, "_msufAlphaPrediction")

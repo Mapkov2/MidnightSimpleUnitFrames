@@ -890,6 +890,41 @@ local function RefreshHealthVisual(frame)
   return false
 end
 
+-- Health change style parts (MSUF_UF_Elements_LossFx.lua) sit beside the bar.
+local function ApplyHealthFxRangeAlpha(frame, alpha, force)
+  local parts = frame._msufHealthFxRegions
+  if parts then
+    alpha = alpha * (frame._msufAlphaLastHP or 1)
+    for i = 1, #parts do
+      SetTextureAlpha(parts[i], alpha * (tonumber(parts[i]._msufFxStrength) or 1), "_msufGFRangeHealthFx", force)
+    end
+  end
+end
+
+local function ApplyHealthFxRangeBoolean(frame, value, inAlpha, outAlpha, hpAlpha)
+  local applied = false
+  local parts = frame._msufHealthFxRegions
+  if parts then
+    for i = 1, #parts do
+      local strength = tonumber(parts[i]._msufFxStrength) or 1
+      applied = SetTextureAlphaFromBoolean(parts[i], value,
+        hpAlpha * inAlpha * strength, hpAlpha * outAlpha * strength) or applied
+    end
+  end
+  return SetTextureAlphaFromBoolean(StatusTexture(frame.healthLossTrail), value,
+    hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+end
+
+-- A color refresh paints these layers without running this element: they keep the cached range.
+function GroupRangeFade.RepeatHealthFxAlpha(frame)
+  local outAlpha = frame._msufGFRangeHealthBoolOut
+  if outAlpha then
+    ApplyHealthFxRangeBoolean(frame, frame._msufGFRangeHealthBool, frame._msufGFRangeHealthBoolIn, outAlpha, frame._msufAlphaLastHP or 1)
+  elseif frame._msufGFRangeHealthAlpha then
+    ApplyHealthFxRangeAlpha(frame, frame._msufGFRangeHealthAlpha, true)
+  end
+end
+
 -- The fill texture keeps the HP opacity the Alpha element wrote; it fades with its bar.
 local function ApplyDirectHealthRangeAlpha(frame, alpha, force)
   if not frame then
@@ -907,14 +942,7 @@ local function ApplyDirectHealthRangeAlpha(frame, alpha, force)
   SetAlphaCached(frame.healthLossTrail, alpha, "_msufGFRangeHealthLoss", force)
   SetTextureAlpha(StatusTexture(frame.healthLossTrail), tonumber(frame._msufAlphaLastHP) or 1,
     "_msufGFRangeHealthLossFill", force)
-  -- Health change style parts (MSUF_UF_Elements_LossFx.lua) sit beside the bar.
-  local parts = frame._msufHealthFxRegions
-  if parts then
-    alpha = alpha * (frame._msufAlphaLastHP or 1)
-    for i = 1, #parts do
-      SetTextureAlpha(parts[i], alpha * (tonumber(parts[i]._msufFxStrength) or 1), "_msufGFRangeHealthFx", force)
-    end
-  end
+  if frame._msufHealthFxRegions then ApplyHealthFxRangeAlpha(frame, alpha, force) end
 end
 
 -- The shield stripes drawn over the absorb fill fade with it.
@@ -959,16 +987,7 @@ end
 local function ApplyOverlayRangeAlpha(frame, value, inAlpha, outAlpha, hpAlpha, predictionAlpha)
   local applied = false
   if hpAlpha then
-    local parts = frame._msufHealthFxRegions
-    if parts then
-      for i = 1, #parts do
-        local strength = tonumber(parts[i]._msufFxStrength) or 1
-        applied = SetTextureAlphaFromBoolean(parts[i], value,
-          hpAlpha * inAlpha * strength, hpAlpha * outAlpha * strength) or applied
-      end
-    end
-    applied = SetTextureAlphaFromBoolean(StatusTexture(frame.healthLossTrail), value,
-      hpAlpha * inAlpha, hpAlpha * outAlpha) or applied
+    applied = ApplyHealthFxRangeBoolean(frame, value, inAlpha, outAlpha, hpAlpha)
     SetAlphaCached(frame.healthLossTrail, 1, "_msufGFRangeHealthLoss")
   end
   local predictionIn = predictionAlpha * inAlpha

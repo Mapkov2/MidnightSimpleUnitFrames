@@ -10,6 +10,14 @@ local function RangeValue()
     return inRange
 end
 local opaque, rangeClient, tagged = nil, nil, flavor == "Mainline"
+-- A 12.2 client with capabilities may refuse a secret as a colour channel.
+local refused, fxClient = false, nil
+local function Refuses(...)
+    for i = 1, refused and select("#", ...) or 0 do
+        if w.Secrets.IsSecret((select(i, ...))) then return true end
+    end
+    return false
+end
 w = World.New(root, flavor, { beforeFile = function(path, env)
     -- Only the range module is under test. Other modules use the legacy
     -- color-curve mock from health_tick_world.
@@ -23,6 +31,11 @@ w = World.New(root, flavor, { beforeFile = function(path, env)
         client.HasSecretCaps = function(value, cap)
             return cap == 16 and not rawequal(value, opaque)
         end
+    end
+    if fxClient then fxClient.CanUseColor, fxClient = nil, nil end
+    if tagged and path:find("MSUF_UF_Elements_LossFx.lua", 1, true) then
+        fxClient = env.MSUF_NS.Client
+        fxClient.CanUseColor = function(...) return not Refuses(...) end
     end
     env.UnitInRange = function()
         rangeQueries = rangeQueries + 1
@@ -49,11 +62,19 @@ function methods:SetAlphaFromBoolean(value, whenTrue, whenFalse)
     SetAlpha(self, shown[self])
     return SetAlphaFromBoolean(self, value, whenTrue, whenFalse)
 end
--- A texture has one opacity: the fourth value of its colour writes it as well.
+-- A texture has one opacity: the fourth value of its colour writes it as well, and without one it may be full again.
 local SetVertexColor = methods.SetVertexColor
 function methods:SetVertexColor(r, g, b, a)
-    if a ~= nil then shown[self] = a end
+    assert(not Refuses(r, g, b, a), "a refused secret reached a texture's colour")
+    -- A secret opacity is the one this texture answered itself.
+    if not w.Secrets.IsSecret(a) then shown[self] = a or 1 end
     return SetVertexColor(self, r, g, b, a)
+end
+local SetStatusBarColor = methods.SetStatusBarColor
+function methods:SetStatusBarColor(r, g, b, a)
+    assert(not Refuses(r, g, b, a), "a refused secret reached a bar's colour")
+    if a ~= nil and not w.Secrets.IsSecret(a) then shown[self:GetStatusBarTexture()] = a end
+    return SetStatusBarColor(self, r, g, b, a)
 end
 -- The health background with everything it sits in, up to its member's frame.
 local function Background(member)
@@ -70,6 +91,7 @@ end
 
 local conf = GF.GetConf("raid")
 conf.hpBarAlpha, conf.hpBgAlpha, conf.rangeFadeAlpha, conf.healthGainStyle, conf.healthLossStyle = 0.6, 0.5, 0.4, "sweep", "chunked"
+conf.healthEdgeStyle = "splash"
 w.S.absorb, w.S.incoming = 0.3, 0.1
 GF.InvalidateCompiledSpecs("raid")
 assert(w.UF.ApplySpec(frame, GF.CompileSpec("raid", frame, "raid1"), "MSUF_APPLY", true))
@@ -109,6 +131,18 @@ local function Expect(label, factor)
             label, name, now[name], want))
     end
 end
+-- A hit starts the effects of the style: out of range they show the faded opacity.
+local function HitOutOfRange(style)
+    w:Fire(frame, "raid1", "UNIT_MAXHEALTH")
+    w.S.pct = w.S.pct - 0.1
+    w:Fire(frame, "raid1", "UNIT_HEALTH")
+    assert(frame.healthEdgeFx:IsShown() and frame.healthLossTrail:IsShown(), "the hit started no effects")
+    for _, part in ipairs(frame._msufHealthFxRegions) do
+        local want = 0.24 * (part._msufFxStrength or 1)
+        assert(math.abs((shown[part] or 1) - want) < 1e-6, ("%s %s%s: a %s hit out of range shows an effect at %s, not %s"):format(
+            flavor, refused and "refused " or "", secret and "secret" or "plain", style, shown[part] or 1, want))
+    end
+end
 
 for _, protected in ipairs({ true, false }) do
     secret = protected
@@ -145,6 +179,18 @@ for _, protected in ipairs({ true, false }) do
     Expect("Affects Health, hurt out of range", 0.4)
     w.S.pct = 0.6
     w:Fire(frame, "raid1", "UNIT_HEALTH")
+    for _, style in ipairs({ "chunked", "drop" }) do
+        conf.healthLossStyle = style
+        Apply("health")
+        HitOutOfRange(style)
+        refused = tagged and protected
+        if refused then HitOutOfRange(style) end
+        refused = false
+    end
+    conf.healthLossStyle = "chunked"
+    Apply("health")
+    w.S.pct = 0.6
+    w:Fire(frame, "raid1", "UNIT_HEALTH")
     local before = rangeQueries
     GF.RefreshColors("raid")
     w.h:RunTimers()
@@ -160,6 +206,18 @@ for _, protected in ipairs({ true, false }) do
     GF.RefreshColors("raid")
     w.h:RunTimers()
     Expect("restored prediction opacity", 0.4)
+    -- At full health opacity no other element writes these layers after the colors.
+    conf.hpBarAlpha = 1
+    Apply("health")
+    local faded = Layers()
+    GF.RefreshColors("raid")
+    w.h:RunTimers()
+    local painted = Layers()
+    assert(faded.loss == 0.4 and painted.loss == 0.4 and math.abs(faded.part1 - painted.part1) < 1e-6,
+        ("a color refresh at full health opacity dropped the range fade: loss %s, effect %s"):format(painted.loss, painted.part1))
+    conf.hpBarAlpha = 0.6
+    Apply("health")
+    Expect("restored health opacity", 0.4)
     Range(true)
     Expect("color refresh followed by return to range")
     Range(false)

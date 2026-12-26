@@ -505,6 +505,8 @@ function Health.Apply(frame, spec)
   if SetBarSmoothing then
     SetBarSmoothing(frame.hpBar, h and h.smooth == true, h and h.chunked == true, trail, HealthLossFx(frame, h, texture))
   end
+  -- The colour of a loss copy writes full opacity: without own opacity, style parts and range fade there is nothing to repeat.
+  if bar._msufFillAlpha or frame._msufHealthFxRegions or frame._msufGFRangeHealthBoolOut then UF.RepeatHealthFxAlpha(frame) end
   if ApplyBarGradient then ApplyBarGradient(frame, frame.hpBar, h and h.barGradient, "hpGradients") end
   local gloss = h and h.barGloss
   if frame.hpGloss or (gloss and gloss.enabled) then C.ApplyBarGloss(frame, frame.hpBar, gloss, "hpGloss") end
