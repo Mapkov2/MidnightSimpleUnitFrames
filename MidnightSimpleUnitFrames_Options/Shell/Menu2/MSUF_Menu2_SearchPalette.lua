@@ -32,15 +32,6 @@ local TrimText = M.TrimText
 
 local Tr = M.Tr
 
-local function ShortText(text, limit)
-    text = TrimText(text)
-    limit = tonumber(limit) or 54
-    if #text <= limit then return text end
-    local shorten = M.Search and M.Search.ShortLabel
-    if shorten then return shorten(text, limit) end
-    return text:sub(1, math.max(1, limit - 3)) .. "..."
-end
-
 local function QueryReady(query)
     return M.Search.Text.QueryLength(query) >= 2
 end
@@ -160,7 +151,7 @@ end
 local function PaintRow(row, rec, label, kind, breadcrumb, typed, query)
     row._msuf2PaletteResult = rec
     row._msuf2PaletteHovered = nil
-    label, breadcrumb = ShortText(label, 50), ShortText(breadcrumb, 72)
+    label, breadcrumb = M.ShortenUtf8(TrimText(label), 50), M.ShortenUtf8(TrimText(breadcrumb), 72)
     if typed and query and query ~= "" then
         local highlight = M.Search and M.Search.HighlightQuery
         if highlight then label = highlight(label, query) end

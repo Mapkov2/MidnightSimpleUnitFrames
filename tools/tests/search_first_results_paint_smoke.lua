@@ -78,9 +78,20 @@ for _, frames in ipairs({ 0, 1, 3, 10, 40, 200 }) do FirstSearch(frames) end
 for _, keyFrames in ipairs({ 1, 2, 5, 12 }) do FirstSearch(3, keyFrames) end
 
 -- A long result path keeps its last place, which tells look-alike rows apart.
-local ShortPath = MenuWorld.Open(root, flavor, { open = false, locale = "enUS" }).M.Search.Text.ShortPath
+local text = MenuWorld.Open(root, flavor, { open = false, locale = "enUS" }).M.Search.Text
+local ShortPath, ShortLabel = text.ShortPath, text.ShortLabel
 assert(ShortPath("Frames > Unit Frames > All frames > Castbar > Interrupt and latency", 48)
     == "... > Castbar > Interrupt and latency", "a long path lost its last place")
 assert(ShortPath("Combat > Swing Timers > Main hand", 48) == "Combat > Swing Timers > Main hand", "a short path changed")
 assert(#ShortPath("Frames > " .. string.rep("x", 60), 48) == 48, "an overlong last place was not cut")
+-- The limits count letters: Cyrillic takes two bytes a letter, Hangul three bytes and the width of two Latin letters.
+local query, long = "дракон элитных и редких", string.rep("ж", 40)
+assert(ShortLabel(query, 34) == query, "a short Russian query was cut")
+assert(ShortLabel(long, 34) == string.rep("ж", 31) .. "...", "a long Russian query is not cut after its letters")
+local path = "Фреймы > Фреймы игроков > Цель"
+assert(ShortPath(path, 48) == path, "a short Russian path was cut")
+assert(ShortPath("Фреймы > Фреймы игроков > Все фреймы > Полоса применения > Прерывание", 48)
+    == "... > Полоса применения > Прерывание", "a long Russian path lost its last place")
+assert(ShortPath("프레임 > 유닛 프레임 > 대상", 32) == "프레임 > 유닛 프레임 > 대상", "a short Korean path was cut")
+assert(ShortPath("프레임 > 유닛 프레임 > 모든 프레임 > 시전 바", 32) == "... > 모든 프레임 > 시전 바", "a wide Korean path fills more than its row")
 print("search_first_results_paint_smoke: ok")

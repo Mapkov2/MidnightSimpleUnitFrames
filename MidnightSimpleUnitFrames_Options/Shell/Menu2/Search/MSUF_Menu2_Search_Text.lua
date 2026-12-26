@@ -67,21 +67,19 @@ local function CharCount(text)
     return count
 end
 
-local function ShortLabel(text, limit)
-    text = TrimText(text)
-    limit = tonumber(limit) or 22
-    if #text <= limit then return text end
-    return Utf8BytePrefix(text, math.max(1, limit - 3)) .. "..."
-end
+local function ShortLabel(text, limit) return M.ShortenUtf8(TrimText(text), tonumber(limit) or 22) end
+
+--- The width of text in Latin letters: a CJK or Hangul character (three bytes, lead byte 227 or higher) takes two.
+local function Columns(text) return CharCount(text) + select(2, text:gsub("[\227-\239]", "")) end
 
 -- A long result path keeps its last place whole: look-alike rows differ there ("Main hand" / "Off hand").
 local function ShortPath(path, limit)
     path, limit = TrimText(path), tonumber(limit) or 22
-    if #path <= limit then return path end
+    if Columns(path) <= limit then return path end
     local last = path:match(".* > (.-)$")
-    if not last or #last + 6 > limit then return ShortLabel(path, limit) end
+    if not last or Columns(last) + 6 > limit then return ShortLabel(path, limit) end
     local head = path:sub(1, #path - #last - 3)
-    while head and #head + #last + 9 > limit do head = head:match("^.- > (.*)$") end
+    while head and Columns(head) + Columns(last) + 9 > limit do head = head:match("^.- > (.*)$") end
     return head and ("... > " .. head .. " > " .. last) or ("... > " .. last)
 end
 
