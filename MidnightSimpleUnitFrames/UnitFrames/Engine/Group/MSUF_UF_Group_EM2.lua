@@ -549,8 +549,9 @@ local function PositionLogicalPreviewAnchor(kind, conf, totalW, totalH)
   if kind == "priority" and conf and conf.anchorMode ~= PRIORITY_ANCHOR.FREE then
     local gf = GF()
     local baseKind = GetLiveGroupKind() or "party"
-    local baseAnchorKey = baseKind == "party" and "party" or "raid"
-    local baseAnchor = gf and gf.anchors and gf.anchors[baseAnchorKey]
+    local mover = _containers[baseKind]
+    local baseAnchor = mover and mover:IsShown() and mover._msufGFLogicalAnchor
+      or gf and gf.anchors and gf.anchors[RuntimeHeaderKey(baseKind)]
     if baseAnchor and baseAnchor.GetLeft and baseAnchor:GetLeft() ~= nil then
       local gap = min(100, max(0, floor((tonumber(conf.attachGap) or 8) + 0.5)))
       local cross = floor((tonumber(conf.attachOffset) or 0) + 0.5)

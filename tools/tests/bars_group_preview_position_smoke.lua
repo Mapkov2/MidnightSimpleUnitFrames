@@ -119,8 +119,33 @@ local function Run(preserveRaidGroups)
         return partySample, raidSample
     end
 
+    local function CheckAttachedParty(label)
+        local priority, em = gf.GetPriorityConf(), core.PublicGlobals.MSUF_EM2
+        priority.enabled, priority.anchorMode, priority.attachGap = true, "RAID_RIGHT", 8
+        assert(state.Enter("gf_party"))
+        Settle()
+        local group = assert(em.Registry.Get("gf_party").getFrame())
+        local strip = assert(em.Registry.Get("gf_priority").getFrame())
+        local right = group:GetRight()
+        assert(math.abs(strip:GetLeft() - right - 8) < 1, label .. " Priority gap")
+        assert(core.PublicGlobals.MSUF_GF_EM2_NudgePreview("party", 12, 0))
+        Settle()
+        assert(math.abs(group:GetRight() - right - 12) < 1 and math.abs(strip:GetLeft() - group:GetRight() - 8) < 1,
+            label .. " Priority lost the moving Party")
+        priority.anchorMode, priority.attachGap = "RAID_LEFT", 24
+        em.Movers.SyncAll()
+        Settle()
+        assert(math.abs(group:GetLeft() - strip:GetRight() - 24) < 1, label .. " Priority left gap")
+        state.Exit("test")
+        priority.enabled, priority.anchorMode, priority.attachGap = false, "RAID_RIGHT", 8
+        party.offsetX = -260
+    end
+    assert(not gf.anchors.party)
+    CheckAttachedParty("fresh solo")
     local partySample, raidSample = Check("centered anchors and raid tiers")
     CheckLive("party", partySample)
+    assert(gf.anchors.party)
+    CheckAttachedParty("retired Party")
     CheckLive("raid", raidSample)
     party.point, party.relativePoint, party.growth = "TOPLEFT", "TOPLEFT", "UP"
     party.centerSolo = true
