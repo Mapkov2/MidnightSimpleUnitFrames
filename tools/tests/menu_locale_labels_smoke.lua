@@ -202,4 +202,16 @@ assert(#picker.savedHint:GetText() * 5 <= 328, "the hint does not fit on its lin
 picker:Finish(true)
 methods.GetUnboundedStringWidth = unbounded
 
+-- Suite uses the German direction "Links" as an English key for chat links.
+do
+    local locale = mw.core.L
+    local saved = rawget(locale, "Links")
+    locale.Links = "Chatlinks"
+    local left = mw.core.EditModeController.HUDDock.EnsurePositionPopup()._dockButtons.LEFT
+    assert(left._msuf2Label:GetText() == "Links", "left docking edge reads " .. tostring(left._msuf2Label:GetText()))
+    assert(left._msuf2SearchText == "Left" and left._msuf2Label._msuf2SearchText == "Left", "lost the dock search key")
+    assert(M.Tr("Links") == "Chatlinks", "chat link translation lost")
+    locale.Links = saved
+end
+
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

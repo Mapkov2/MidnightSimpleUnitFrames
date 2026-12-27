@@ -247,7 +247,7 @@ local function MakeBtn(parent, text, w, h, fontRole, onClick)
     w = w or (#text * 8 + 18)
     h = h or BTN_H
     local ui = MSUF.UI
-    local btn = ui and ui.Button and ui.Button(parent, HelpText(text), w, h, {
+    local btn = ui and ui.Button and ui.Button(parent, text, w, h, {
         align = "CENTER",
         skipHistory = true,
         onClick = onClick,

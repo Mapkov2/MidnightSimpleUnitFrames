@@ -316,7 +316,7 @@ function UI.Button(parent, text, width, height, opts)
             history = opts.skipHistory == true and false or nil,
             active = opts.active == true or nil,
         }
-        btn = theme.Button(parent, Tr(text or ""), width or 120, height or 24, btnOpts)
+        btn = theme.Button(parent, text or "", width or 120, height or 24, btnOpts)
         if opts.solid then btn._msuf2SolidPill = true end
         if opts.skipHistory == true then btn._msuf2SkipHistoryCheckpoint = true end
         if opts.align == "CENTER" or opts.align == nil then CenterLabel(btn) end
