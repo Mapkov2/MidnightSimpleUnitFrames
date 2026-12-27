@@ -390,7 +390,7 @@ local function Refresh(payload, fonts)
         if path:sub(1, 8) ~= "general." then text = fonts elseif path == "general." .. SWITCH then general = true end
     end
     if general then
-        MSUF.Require("MSUF_Castbars_OnSettingsChanged", FILE)("NAMEPLATE_SETTINGS")
+        MSUF.Require("MSUF_Castbars_OnSettingsChanged", FILE)("NAMEPLATE_SETTINGS", nil, true)
         MSUF.Require("MSUF_ApplyAllCastbarsAndSync", FILE)()
     end
     if text then MSUF.SuiteLink.ApplyFonts(true) end

@@ -177,6 +177,13 @@ do
     Check(M.Undo, true, true)
     Check(M.Redo, false, false)
 
+    -- Direct bridge/full pairs also deliver the final look just once.
+    Check(core.NameplateSettings.Apply, true, true, { general = { kickReadyShowNameplates = true } })
+    Check(core.NameplateSettings.Apply, false, false, { clear = { "general.kickReadyShowNameplates" } })
+    rebuilds, notices = 0, 0
+    core.ProfileRuntime.Apply("PROFILE_SWITCH", false)
+    assert(rebuilds == 1 and notices == 1, "profile rebuilds/settings: " .. rebuilds .. "/" .. notices)
+
     -- Standalone and single-unit changes have no full appearance pass to notify consumers.
     Check(core.ApplyService.RequestCastbarUnit, false, false, "target", "TEST")
     rebuilds, notices = 0, 0

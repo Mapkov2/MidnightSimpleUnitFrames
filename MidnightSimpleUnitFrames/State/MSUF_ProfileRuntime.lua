@@ -67,7 +67,7 @@ local function MSUF_ProfileIO_RunFrameScaleApply()
     _G.MSUF_ApplyMsufScale(MSUF_ProfileIO_SafeMSUFScale())
 end
 local function MSUF_ProfileIO_ApplyCastbarRuntime(reason)
-    MSUF.PublicGlobals.MSUF_Castbars_OnSettingsChanged(reason, true)
+    MSUF.PublicGlobals.MSUF_Castbars_OnSettingsChanged(reason, true, true)
     MSUF.PublicGlobals.MSUF_ApplyAllCastbarsAndSync(true)
 end
 
