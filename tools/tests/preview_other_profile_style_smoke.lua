@@ -217,6 +217,29 @@ for _, kind in ipairs(KINDS) do
     Color(PaintGroup(kind, palette).nameText, "1 1 1 0.7", kind .. " default name")
 end
 
+-- Reusing the scene must not reuse a previous or active NPC palette.
+local target = scenes:Unit("target")
+active.npcColors = { neutral = { r = .8, g = .1, b = .2 } }
+Config.RefreshSettingsCache()
+local function CheckNeutral(colors, expected)
+    palette.npcColors = colors
+    palette.general.barMode, palette.general.npcNameRed = "class", true
+    palette.target.enabled, palette.target.showName = true, true
+    target.choiceProfile = palette
+    assert(target:Show())
+    local frame = target:Frame()
+    Color(frame.nameText, expected .. " 0.7", "neutral name")
+    local r, g, b = frame.hpBar:GetStatusBarColor()
+    Check(table.concat({ r, g, b }, " ") == expected, "wrong neutral fill: " .. table.concat({ r, g, b }, " "))
+end
+CheckNeutral({ neutral = { .4, .5, .6 } }, "0.4 0.5 0.6")
+CheckNeutral(nil, "1 1 0")
+CheckNeutral({ neutral = { r = .2, g = .3, b = .4 } }, "0.2 0.3 0.4")
+world:EnterCombat()
+Check(not target:Show() and not target:RefreshData(false), "painted NPC sample in combat")
+world:LeaveCombat()
+CheckNeutral({ neutral = { .4, .5, .6 } }, "0.4 0.5 0.6")
+
 -- Callers without arguments (also the Suite) keep the active profile.
 local function Is(name, ...)
     local got = { exports[name]() }

@@ -2138,8 +2138,12 @@ local function HealthColor(frame, unit, hp, maxHP, calc, event, percentReady)
     end
   end
 
-  local kind = state and state.npcKindKnown and state.npcKind or UnitNPCKind(frame, unit, spec)
+  if state and state.npcKindKnown then return NPCColor(state.npcKind) end
+  -- Scenes seed both kinds and let each painter choose reaction or type.
+  local kind = UnitNPCKind(frame, unit, spec)
   if kind then
+    local scene = frame._msufPreviewScene
+    if scene and scene.choiceProfile then return UF.Config.ResolveNPCColor(scene.choiceProfile, kind) end
     return NPCColor(kind)
   elseif UnitSelectionColor and IsUnitToken(unit) then
     local r, g, b = UnitSelectionColor(unit)

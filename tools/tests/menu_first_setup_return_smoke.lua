@@ -144,6 +144,19 @@ local function CheckName(sample, label, r, g, b)
     local nr, ng, nb = name:GetTextColor()
     assert(nr == r and ng == g and nb == b, label .. " wrong name color: " .. table.concat({ nr, ng, nb }, "/"))
 end
+local function CheckTargetFill(sample, preset)
+    local bar = sample:Frame().hpBar
+    local health = installed.core.UF.Config.CompileSpec("target", {}, false, installed.env.MSUF_DB).health
+    assert(sample:Sample().reaction == "neutral" and bar:IsVisible() and bar:GetValue() > 0, preset .. " missing target fill")
+    local r, g, b = health.r, health.g, health.b
+    if health.mode == "class" then
+        r, g, b = api.MSUF_UFCore_GetNPCReactionColorFast("neutral")
+    elseif health.mode ~= "dark" and health.mode ~= "unified" then
+        return
+    end
+    local nr, ng, nb, alpha = bar:GetStatusBarColor()
+    assert(nr == r and ng == g and nb == b and alpha > 0, preset .. " wrong target fill: " .. table.concat({ nr, ng, nb }, "/"))
+end
 for index, row in ipairs(scene.layoutCards) do
     local watch
     if catalog[index].key == "blizzard" and (flavor == "Mainline" or flavor == "Forever") then
@@ -169,6 +182,7 @@ for index, row in ipairs(scene.layoutCards) do
             local frame, spec = sample:Frame(), sample.spec.portrait
             assert(frame:GetWidth() == sample.spec.width and frame:GetHeight() == sample.spec.height, item.key .. "." .. key .. " dimensions")
             local preset = item.key
+            if key == "target" then CheckTargetFill(sample, preset) end
             if (preset == "nexus" or preset == "centered" or preset == "deck")
                 and (key == "target" or key == "focus" or key == "pet" or key == "targettarget" or (key == "player" and preset ~= "centered")) then
                 CheckName(sample, preset .. "." .. key, installed.core.UF.Config.ResolveClassColor(installed.env.MSUF_DB, sample:Sample().class))
