@@ -219,9 +219,10 @@ do
         "TRAIT_CONFIG_UPDATED",
     }
 
+    local runtimeKindCount = MSUF.Client.SupportsGroupKind("mythicraid") and #GF_SI_KINDS or 2
     local function SpellIndicatorRuntimeWanted()
         if MSUF.Lifecycle.SystemOff("groupframes") then return false end
-        for i = 1, #GF_SI_KINDS do
+        for i = 1, runtimeKindCount do
             local conf = GF.GetConf and GF.GetConf(GF_SI_KINDS[i]) or nil
             if conf and conf.enabled == true
                 and type(conf.spellIndicators) == "table"

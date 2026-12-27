@@ -308,8 +308,6 @@ Case("group power colors", function()
 end)
 Case("specialization", function()
     -- Spell Icons on Automatic follow every change of the specialization, also to one whose list the profile already holds.
-    -- WoW Forever and Classic Era know one list per class.
-    if h.core.Client.IsForever or not (h.core.Client.IsRetail or h.core.Client.IsMists) then return end
     local icons = GF.GetConf("raid").spellIndicators
     local function Listening()
         local on = {}
@@ -330,6 +328,26 @@ Case("specialization", function()
     end
     icons.spec = "auto"
     assert(icons.enabled == false and Listening() == 0, "Spell Icons listen while they are off")
+    local mythic = GF.GetConf("mythicraid")
+    local enabled, show = mythic.enabled, mythic.spellIndicators.enabled
+    local wanted = h.core.Client.SupportsGroupKind("mythicraid") and 6 or 0
+    mythic.enabled, mythic.spellIndicators.enabled = true, true
+    GF.RefreshHeaderLayout()
+    h:RunTimers()
+    assert(Listening() == wanted, "saved Mythic icons listen to " .. Listening() .. " events on " .. flavor)
+    Switch(true)
+    assert(Listening() == 6, "supported raid icons did not start listening")
+    h:EnterCombat()
+    Switch(false)
+    assert(Listening() == 6, "combat changed seed subscriptions before regen")
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(Listening() == wanted and mythic.enabled and mythic.spellIndicators.enabled,
+        "saved Mythic icons changed or kept unwanted events after regen")
+    mythic.enabled, mythic.spellIndicators.enabled = enabled, show
+    GF.UpdateGroupVisibility()
+    assert(Listening() == 0, "restored profile left seed events")
+    if h.core.Client.IsForever or not (h.core.Client.IsRetail or h.core.Client.IsMists) then return end
     h.playerSpec = 1
     Switch(true)
     assert(Listening() == 6, "Spell Icons switched on listen to " .. Listening() .. " of 6 events")
