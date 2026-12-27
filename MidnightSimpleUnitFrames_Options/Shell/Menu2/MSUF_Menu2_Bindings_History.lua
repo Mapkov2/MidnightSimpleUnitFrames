@@ -156,6 +156,8 @@ function handlers.ProfileChange()
     M.RequestRefresh(nil, "profile-change")
 end
 function handlers.RepaintActivePage(reason)
+    -- Open choices still reflect the profile from before the restore.
+    if M.Widgets.IsDropdownOpen() then M.Widgets.CloseDropdown() end
     M.CloseOutlineOverview()
     if M.CopyDialog then M.CopyDialog.Close() end
     -- Undo and redo restore the profile in place, bypassing aura row setters.

@@ -98,9 +98,46 @@ do
     CheckPage(edited, 6)
     Reset("gameplay")
     CheckPage(fresh, 0)
-    Step("Undo")
+    local owner = M.Theme.Button(M.frame, "Choices", 120, 24)
+    owner:SetPoint("CENTER", M.frame, "CENTER")
+    local function Restore(name)
+        local original = env.GameTooltip
+        local tip = env.CreateFrame("GameTooltip", nil, env.UIParent)
+        function tip:SetOwner(frame) self.owner = frame end
+        function tip:GetOwner() return self.owner end
+        function tip:IsOwned(frame) return self.owner == frame end
+        function tip:SetText() end
+        function tip:AddLine() end
+        tip:Hide()
+        env.GameTooltip = tip
+        local choices = { "a", { value = "b", text = "B", disabled = true, tooltip = "Unavailable" } }
+        assert(M.Widgets.OpenDropdown(owner, choices, "a", function() error("unexpected pick") end))
+        assert(M.Widgets.IsDropdownOpen(owner), "the test dropdown did not open")
+        local row
+        for _, widget in ipairs(mw.world.widgets.frames) do
+            if widget._msuf2Owner == owner and widget._msuf2Value == "b" then row = widget break end
+        end
+        MW.FireScript(assert(row), "OnEnter")
+        assert(tip:IsOwned(row) and tip:IsShown(), "the disabled row did not show its help")
+        if name == "Undo" then
+            assert(not M.Redo() and M.Widgets.IsDropdownOpen(owner), "a refused Redo closed the dropdown")
+            tip:SetOwner(M.frame)
+            tip:Show()
+        end
+        Step(name)
+        assert(not M.Widgets.IsDropdownOpen(owner), name .. " left the old choices open")
+        if name == "Undo" then
+            assert(tip:IsShown() and tip:IsOwned(M.frame), "Undo hid another owner's tooltip")
+        else
+            assert(not tip:IsShown(), "Redo left the disabled row's tooltip visible")
+        end
+        tip:Hide()
+        env.GameTooltip = original
+    end
+    Restore("Undo")
     CheckPage(edited, 6)
-    Step("Redo")
+    Restore("Redo")
+    owner:Hide()
     CheckPage(fresh, 0)
     assert(mw:Select("opt_misc"))
 end

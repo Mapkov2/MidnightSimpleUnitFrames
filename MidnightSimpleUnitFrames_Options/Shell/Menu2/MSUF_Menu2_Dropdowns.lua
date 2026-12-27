@@ -442,7 +442,10 @@ local function EnsureDropdownFrame()
     dropdownFrame:SetScript("OnMouseWheel", function(_, delta) DropdownWheel(delta) end)
     dropdownFrame:SetScript("OnHide", function()
         StopDropdownSmoothScroll()
-        if dropdownOwner then FocusDropdownRow(nil) end
+        if dropdownOwner then
+            HideDropdownItemTooltip()
+            FocusDropdownRow(nil)
+        end
         SetDropdownOwnerMouseWheel(dropdownOwner, false)
         dropdownOwner = nil
         ResetDropdownSearch(true)
@@ -508,9 +511,13 @@ local function DropdownItemTooltipField(item, key, fallbackKey)
     if value == nil or value == "" then return nil end
     return Tr(tostring(value))
 end
+-- A disabled row can show help without receiving keyboard focus.
+local dropdownTooltipRow
 HideDropdownItemTooltip = function(owner)
-    if not GameTooltip then return end
-    if not owner or not GameTooltip.IsOwned or GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+    owner = owner or dropdownTooltipRow
+    if not owner then return end
+    if owner == dropdownTooltipRow then dropdownTooltipRow = nil end
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
 end
 -- Long translated labels end in an ellipsis; the tooltip then carries the full text.
 local function TruncatedText(fs)
@@ -552,6 +559,7 @@ local function ShowDropdownItemTooltip(owner)
     if not GameTooltip or not (body or TruncatedText(owner and owner._msuf2Text)) then return end
     local title = body and DropdownItemTooltipField(item, "tooltipTitle") or DropdownItemText(item)
     GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+    dropdownTooltipRow = owner
     GameTooltip:SetText(title, 1, 1, 1, 1, true)
     if body then GameTooltip:AddLine(body, 0.80, 0.86, 1.00, true) end
     GameTooltip:Show()
@@ -1447,6 +1455,7 @@ local function EnsureDropdownSearch()
 end
 
 local function OpenDropdown(owner, valuesTable)
+    HideDropdownItemTooltip(owner)
     EnsureDropdownFrame()
     valuesTable = (type(valuesTable) == "table") and valuesTable or {}
     if #valuesTable == 0 then return end
