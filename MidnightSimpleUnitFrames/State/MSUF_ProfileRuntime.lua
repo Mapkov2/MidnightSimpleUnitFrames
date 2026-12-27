@@ -109,6 +109,7 @@ local function MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll)
     if not MSUF_ProfileIO_InCombatLockdown() then
         return false
     end
+    MSUF.ProfileRuntime.regenPending = true
     pendingApply = {
         reason = reason or "PROFILE_APPLY",
         applyAll = applyAll == true,
@@ -125,6 +126,7 @@ local function MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll)
             pendingApply = nil
             if pending then
                 MSUF_ProfileIO_PostProfileRuntimeApply(pending.reason or "PROFILE_APPLY_AFTER_COMBAT", pending.applyAll == true)
+                MSUF.ProfileRuntime.FinishRegen()
             end
         end)
     end
@@ -240,6 +242,18 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
 end
 
 MSUF.ProfileRuntime = {
+    -- A full apply also resolves the variant, whichever driver receives regen first.
+    HasPendingApply = function() return pendingApply ~= nil end,
+    FinishRegen = function()
+        local runtime = MSUF.ProfileRuntime
+        if pendingApply or (MSUF.ProfileVariants and MSUF.ProfileVariants.regenPending) then return end
+        runtime.regenPending = nil
+        local resume = runtime.afterRegen
+        if resume then
+            runtime.afterRegen = nil
+            resume()
+        end
+    end,
     CommitSelection = CommitSelection,
     BeginProfileImport = function()
         local outer = importDepth

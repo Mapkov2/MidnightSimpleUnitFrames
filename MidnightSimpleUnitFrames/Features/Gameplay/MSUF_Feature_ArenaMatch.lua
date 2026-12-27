@@ -302,7 +302,8 @@ local function HasPrepFrame()
 end
 
 local function SyncPrepDisplay(event, keepSpecs)
-    local combat = InCombat(event)
+    local combat = InCombat(event) or (event == "PLAYER_REGEN_ENABLED" and InCombatLockdown())
+    if not combat and MSUF.ProfileRuntime and MSUF.ProfileRuntime.regenPending then return end
     if combat and not prepActive then return end
     local prepCount = 0
     if ArenaEnabled() and MatchPreparing() and HasPrepFrame() then
@@ -415,6 +416,18 @@ end
 -- Event wiring (EventBus)
 ------------------------------------------------------------------------
 
+local function ResumePrep()
+    -- A failed slot still belongs to the variant until its successful apply.
+    local uf = MSUF.UF
+    if uf.pendingApply and next(uf.pendingApply) and ArenaEnabled() then
+        for index = 1, MAX_ARENA do
+            local frame = ArenaFrame(index)
+            if frame and frame._msufVariantOff then return end
+        end
+    end
+    SyncPrepDisplay("PLAYER_REGEN_ENABLED", true)
+end
+
 local function HandleArenaMatchEvent(event, arg1, arg2)
     if event == "ARENA_PREP_OPPONENT_SPECIALIZATIONS" then
         if HAS_PVP_MATCH_STATE_CHANGED ~= true then classicMatchEngaged = false end
@@ -462,8 +475,12 @@ local function HandleArenaMatchEvent(event, arg1, arg2)
         return
     end
     if event == "PLAYER_REGEN_ENABLED" then
-        -- Combat blocked a pending prep hand-off (round transition edge).
-        SyncPrepDisplay(event)
+        local runtime = MSUF.ProfileRuntime
+        if runtime and runtime.regenPending and not InCombatLockdown() then
+            runtime.afterRegen = ResumePrep
+            return
+        end
+        ResumePrep()
         return
     end
 end
@@ -480,6 +497,7 @@ local function WireEvents()
 end
 
 local function StopArenaMatch()
+    if MSUF.ProfileRuntime then MSUF.ProfileRuntime.afterRegen = nil end
     if MSUF.EventBus and MSUF.EventBus.UnregisterAll then
         MSUF.EventBus:UnregisterAll("MSUF_ARENA_MATCH_")
     end

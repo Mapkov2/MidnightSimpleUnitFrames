@@ -140,6 +140,38 @@ local function Room(showName, delegate, cold, deferred)
         check(name, "Frost", deferred and secret or "Frost")
         bar.GetStatusBarTexture, text.SetText = getFill, setText
     end
+    function room.CheckLockdown()
+        local frame, writes = room.frame, 0
+        for _, op in ipairs({ "Hide", "Show" }) do
+            local original = frame[op]
+            frame[op] = function(self, ...)
+                if env.InCombatLockdown() then writes = writes + 1 end
+                return original(self, ...)
+            end
+        end
+        world:EnterCombat()
+        local first = env.CreateFrame("Frame")
+        first:RegisterEvent("PLAYER_REGEN_ENABLED")
+        first:SetScript("OnEvent", function(self, event)
+            self:UnregisterEvent(event)
+            world:EnterCombat()
+        end)
+        local frames = world.widgets.frames
+        assert(table.remove(frames) == first)
+        table.insert(frames, 1, first)
+        world:LeaveCombat()
+        assert(env.InCombatLockdown() and writes == 0, "protected show after renewed lockdown")
+        world:LeaveCombat()
+        room.Settle()
+        room.CheckPrep()
+        world:EnterCombat()
+        count = 0
+        world:FireEvent("PLAYER_REGEN_ENABLED")
+        assert(writes == 0 and frame._msufArenaPrepForced and not frame._msufArenaPrepLabel, "early protected hide")
+        world:LeaveCombat()
+        room.Settle()
+        assert(not frame._msufArenaPrepForced and not frame:IsShown() and writes == 0, "missed final hide")
+    end
     function room.CheckDetached(duringOff)
         local frame, uf = room.frame, core.UF
         local preview = core.PublicGlobals.MSUF_ApplyArenaUnitframePreviewState
@@ -172,7 +204,7 @@ local function Room(showName, delegate, cold, deferred)
         room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen")
         check()
     end
-    function room.CheckVariant()
+    function room.CheckVariant(switch, busLast, partial)
         local variants, db = core.ProfileVariants, env.MSUF_DB
         db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
             { name = "Off", conditions = { manual = true }, patch = { { path = { "arena", "enabled" }, value = false } } }
@@ -182,6 +214,7 @@ local function Room(showName, delegate, cold, deferred)
             variants.RequestApply("PROFILE_VARIANT_CONTEXT", true)
             room.Settle()
         end
+        if switch then assert(core.Require("MSUF_CopyProfile", "arena test")("Default", "Next")) end
         selectVariant("Off")
         room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
         local before = reads
@@ -191,26 +224,56 @@ local function Room(showName, delegate, cold, deferred)
             if unit and unit:match("^arena") then compiled = compiled + 1 end
             return refresh(unit, ...)
         end
-        if delegate then
+        if delegate or switch then
             world:EnterCombat()
-            selectVariant(nil)
+            displays = 0
+            if switch then
+                env.MSUF_GlobalDB.profiles.Next.profileVariants = nil
+                assert(env.MSUF_SwitchProfile("Next"))
+                conf = env.MSUF_DB.arena
+            else
+                local regen = core.EventBus.handlers.PLAYER_REGEN_ENABLED
+                local list = regen.list
+                selectVariant(nil)
+                for i = 1, 4 do variants.RequestApply("PROFILE_VARIANT_CONTEXT") end
+                assert(list == regen.list, "variant queue copied the shared subscriptions")
+            end
             assert(room.frame._msufVariantOff and reads == before, "combat rebuilt the arena")
-            -- Deliver the shared driver last, after any independent combat-end listeners.
+            -- Exercise both orders without relying on native frame creation order.
             local frames = world.widgets.frames
             for i, frame in ipairs(frames) do
-                if frame == core.EventBus.driver then
+                if busLast and frame == core.EventBus.driver then
                     table.remove(frames, i)
                     frames[#frames + 1] = frame
                     break
                 end
             end
+            local apply = core.UF.ApplySpec
+            if partial then
+                core.UF.ApplySpec = function(frame, ...)
+                    if frame == core.UF.frames.arena2 then return false end
+                    return apply(frame, ...)
+                end
+            end
             world:LeaveCombat()
             room.Settle()
+            if partial then
+                assert(core.UF.frames.arena2._msufVariantOff and reads == before, "paint before all slots returned")
+                core.UF.ApplySpec = apply
+                core.UF.ApplyDirty()
+                room.Settle()
+            end
         else
             selectVariant(nil)
         end
         core.UF.Config.RefreshUnit = refresh
-        assert(compiled == 0, "prep recompiled the newly applied arena specs")
+        if not switch then assert(compiled == 0, "prep recompiled the newly applied arena specs") end
+        if delegate then assert(displays == count, "display delegate calls: " .. displays) end
+        for i = 1, count do
+            local frame = core.UF.frames["arena" .. i]
+            assert(frame.hpBar:GetValue() == 1 and frame._msufVisibilityExpr:find("[nocombat] show", 1, true), "incomplete prep bar")
+            assert(frame._msufArenaPrepLabel:IsShown() and not frame._msufVariantOff, "slot still held")
+        end
         assert(reads == before + 1 and core.PublicGlobals.MSUF_ArenaPrepVisibilityCount == count, "variant did not reseed prep once")
         room.CheckPrep()
         assert(core.UF.frames.arena2._msufArenaPrepForced and not core.UF.frames.arena3._msufArenaPrepForced, "wrong prep slots")
@@ -391,6 +454,7 @@ local function Room(showName, delegate, cold, deferred)
 end
 
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
+    Room(true, delegate).CheckLockdown()
     Room(true, delegate).CheckDetached(true)
     Room(false, delegate).CheckDetached(false)
     Room(true, delegate).CheckHandoff()
@@ -399,7 +463,15 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     cold.Recolor("shared")
     cold.Toggle()
     cold.Toggle()
-    cold.CheckVariant()
+    cold.CheckVariant(false, true)
+    if delegate then Room(false, true, true).CheckVariant(true, false, true) end
+    for _, last in ipairs({ true, false }) do
+        local switched = Room(not last, delegate, last)
+        switched.CheckVariant(true, last)
+        switched.Engage()
+        switched.Seen()
+        switched.Expect("after a full profile switch")
+    end
     cold.Engage()
     cold.Seen()
     cold.Expect("after switching the name off again")

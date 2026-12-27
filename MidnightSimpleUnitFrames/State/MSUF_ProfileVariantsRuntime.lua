@@ -2,7 +2,7 @@
 -- With no configured variants there is no context-event subscription or timer.
 local _, MSUF = ...
 local Variants = MSUF.ProfileVariants
-local driver, pending, signature
+local driver, signature
 -- Only the conditions the entries use subscribe; nothing is allocated per event.
 local LOCATION_EVENTS = { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GROUP_ROSTER_UPDATE" }
 local DISPLAY_EVENTS = { "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED", "PLAYER_ENTERING_WORLD" }
@@ -17,15 +17,15 @@ local function Enabled()
     local schema=MSUF_DB and MSUF_DB.profileVariants
     return type(schema)=="table" and type(schema.entries)=="table" and #schema.entries>0
 end
-local function ApplyPending(event)
-    pending=nil
-    Variants.RequestApply(event)
-end
-local function DeferApply()
-    if pending then return end
-    pending=true
-    -- The shared driver restores arena state before a pending variant can re-enable the slots.
-    MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", "MSUF_PROFILE_VARIANTS_REGEN", ApplyPending, nil, true)
+local function DeferApply(refresh)
+    if Variants.regenPending and not refresh then return end
+    Variants.regenPending = true
+    MSUF.ProfileRuntime.regenPending = true
+    if driver and not refresh then
+        driver:RegisterEvent("PLAYER_REGEN_ENABLED")
+    else
+        Variants.RefreshEvents()
+    end
 end
 function Variants.RequestApply(reason, force)
     if Variants.IsRecording and Variants.IsRecording() then return end
@@ -39,6 +39,16 @@ function Variants.RequestApply(reason, force)
     MSUF.ProfileRuntime.Apply(reason or "PROFILE_VARIANT_CONTEXT",false)
 end
 local function Event(_,event,unit)
+    if event=="PLAYER_REGEN_ENABLED" then
+        if not Variants.regenPending or InCombatLockdown() then return end
+        driver:UnregisterEvent(event)
+        Variants.regenPending = nil
+        if not MSUF.ProfileRuntime.HasPendingApply() then
+            Variants.RequestApply(event)
+            MSUF.ProfileRuntime.FinishRegen()
+        end
+        return
+    end
     if event=="PLAYER_LOGOUT" then
         if MSUF_DB == nil then return end
         -- The overlay and an unsaved recording come off the profile first,
@@ -54,10 +64,11 @@ local function Event(_,event,unit)
 end
 function Variants.RefreshEvents()
     local enabled=Enabled()
-    if not enabled and not driver then return end
+    if not enabled and not driver and not Variants.regenPending then return end
     if not driver then driver=CreateFrame("Frame")
         driver:SetScript("OnEvent",Event) end
     driver:UnregisterAllEvents()
+    if Variants.regenPending then driver:RegisterEvent("PLAYER_REGEN_ENABLED") end
     if enabled then
         local location,spec,display,input=Variants.ConditionKinds(MSUF_DB)
         if location then Subscribe(LOCATION_EVENTS) end
@@ -70,8 +81,11 @@ end
 function Variants.ResolveCurrent()
     if Variants.IsRecording and Variants.IsRecording() then return true end
     if InCombatLockdown() then
-        DeferApply()
-        Variants.RefreshEvents()
+        if Enabled() or Variants.IsMaterialized(MSUF_DB) then
+            DeferApply(true)
+        elseif driver then
+            Variants.RefreshEvents()
+        end
         return false
     end
     local db=MSUF_DB
