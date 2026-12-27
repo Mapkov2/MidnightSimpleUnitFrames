@@ -303,6 +303,62 @@ do
     for key in pairs(general) do general[key] = nil end
     for key, value in pairs(S) do general[key] = value end
 end
+-- Returning just the enable switch to base leaves a valid backend-only variant.
+do
+    local variants, backend = mw.core.ProfileVariants, mw.core.Castbars.Backend
+    local units = { "target", "focus", "boss", "arena", "player" }
+    local patch, original, baseWidth = {}, db.profileVariants, db.target.width
+    for _, unit in ipairs(units) do
+        backend.Set(unit, "MSUF", db.general)
+        patch[#patch + 1] = { path = { "general", backend.BackendKey(unit) }, value = "HIDE" }
+    end
+    db.profileVariants = assert(variants.Validate({ version = 1, entries = { { name = "Hidden", patch = patch } } }))
+    local incoming = assert(W.Snapshot())
+    incoming.core.target.width = baseWidth + 17
+    assert(variants.Resolve(db))
+    for _, unit in ipairs(units) do
+        assert(backend.Get(unit, db.general) == "HIDE" and db.general[backend.LegacyEnableKey(unit)] == false)
+    end
+    local review = assert(W.ReviewSnapshot(incoming, "Backend overlay"))
+    for _, unit in ipairs(units) do
+        local key = backend.LegacyEnableKey(unit)
+        assert(review.before.core.general[key] == true, "backend overlay leaked into the base: " .. key)
+        assert(not variants.Source({ "general", key }), "a derived switch has no variant owner")
+    end
+    assert(#review.changes == 1 and F.Equal(review.changes[1].path, { "target", "width" }))
+    local previous = savedPoints[1]
+    review.changes[1].selected = false
+    assert(W.CommitReview(review) and db.target.width == baseWidth and savedPoints[1] == previous)
+    review.changes[1].selected = true
+    assert(W.CommitReview(review) and db.target.width == baseWidth + 17)
+    assert(savedPoints[1] ~= previous and savedPoints[1].automatic and savedPoints[1].snapshot.core.general.enableTargetCastbar == true)
+    variants.Restore()
+    for _, unit in ipairs(units) do
+        assert(db.general[backend.LegacyEnableKey(unit)] == true and db.general[backend.BackendKey(unit)] == "MSUF")
+    end
+    db.profileVariants = original
+end
+do
+    local variants, backend = mw.core.ProfileVariants, mw.core.Castbars.Backend
+    local flag = { "general", "enableTargetCastbar" }
+    local overlay = { name = "Show", patch = { { path = { "general", "castbarTargetBackend" }, value = "MSUF" } } }
+    local explicit = { name = "Switch", patch = { { path = flag, value = true } } }
+    local function Check(base, entries, owner)
+        local profile = { general = { castbarTargetBackend = "HIDE", enableTargetCastbar = base },
+            profileVariants = { version = 1, entries = entries } }
+        assert(variants.Resolve(profile, {}))
+        assert(backend.Get("target", profile.general) == "MSUF" and profile.general.enableTargetCastbar == true)
+        assert(variants.Source(flag) == owner and variants.Source({ "general" }))
+        if owner then profile.general.enableTargetCastbar = false end
+        variants.Restore()
+        assert(profile.general.enableTargetCastbar == base and profile.general.castbarTargetBackend == "HIDE")
+        if owner then assert(variants.Find(profile, owner).patch[1].value == false) end
+    end
+    Check(nil, { overlay })
+    Check(false, { overlay })
+    Check(false, { explicit, overlay }, "Switch")
+    Check(false, { overlay, explicit }, "Switch")
+end
 assert(W.CommitReview(assert(W.ReviewSnapshot(after, "Second review"))))
 local stale = assert(W.ReviewSnapshot(after, "Stale test"))
 db.player.width = width + 34

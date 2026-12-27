@@ -463,11 +463,10 @@ local function ProviderChanges(changes, before, after, path)
 end
 -- The profile defaults always write these general settings from their owner: a row beside the owner's would decide nothing.
 local DERIVED = {
-    enablePlayerCastbar = "castbarPlayerBackend", enableTargetCastbar = "castbarTargetBackend",
-    enableFocusCastbar = "castbarFocusBackend", enableBossCastbar = "bossCastbarBackend",
-    enableArenaCastbar = "arenaCastbarBackend", darkMode = "barMode", useClassColors = "barMode",
+    darkMode = "barMode", useClassColors = "barMode",
     barBgMatchHPColor = "barBgColorMode", barBgClassColor = "barBgColorMode", enableAbsorbBar = "absorbTextMode",
 }
+for backend, flag in pairs(MSUF.ProfileVariants.CastbarFlags) do DERIVED[flag] = backend end
 function W.DropDerived(changes)
     local set = {}
     for _, change in ipairs(changes) do

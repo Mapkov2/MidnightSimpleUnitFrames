@@ -6,6 +6,10 @@ local equipmentDB, equipmentVariant
 local DARK_PATH = { "general", "darkMode" }
 local DARK_ID = Fields.ID(DARK_PATH)
 local NO_CONDITIONS, NO_ENTRIES = {}, {}
+Variants.CastbarFlags = {
+    castbarPlayerBackend = "enablePlayerCastbar", castbarTargetBackend = "enableTargetCastbar",
+    castbarFocusBackend = "enableFocusCastbar", bossCastbarBackend = "enableBossCastbar", arenaCastbarBackend = "enableArenaCastbar",
+}
 -- Precise reasons for a profile snapshot that cannot be taken.
 local SNAPSHOT_PROBLEMS = {
     number = "profile contains an invalid number",
@@ -128,7 +132,7 @@ function Variants.DisplayValues()
 end
 function Variants.Source(path)
     for _, record in pairs(journal) do
-        if Fields.Overlaps(record.path, path) then return record.owner end
+        if record.owner and Fields.Overlaps(record.path, path) then return record.owner end
     end
 end
 local function MatchValues(entry, location, spec, dark, inputMode)
@@ -173,16 +177,19 @@ local function CaptureEdits()
     local schema = activeDB and activeDB.profileVariants
     if type(schema) ~= "table" or schema.version ~= 1 then return end -- an unreadable list stays as it is
     for _, record in pairs(journal) do
-        local value = Fields.Read(activeDB, record.path)
-        if not Fields.Equal(value, record.applied) then
-            local owner = Entry(activeDB, record.owner)
-            if owner then
-                for _, field in ipairs(owner.patch) do
-                    if Fields.ID(field.path) == record.id then
-                        local copied, valid = Fields.Copy(value)
-                        -- The next capture compares with this value: a setting put back to where it began is an edit, too.
-                        if valid then field.value, field.remove, record.applied = copied, value == nil, copied end
-                        break
+        local ownerName = record.owner
+        if ownerName then
+            local value = Fields.Read(activeDB, record.path)
+            if not Fields.Equal(value, record.applied) then
+                local owner = Entry(activeDB, ownerName)
+                if owner then
+                    for _, field in ipairs(owner.patch) do
+                        if Fields.ID(field.path) == record.id then
+                            local copied, valid = Fields.Copy(value)
+                            -- The next capture compares with this value: a setting put back to where it began is an edit, too.
+                            if valid then field.value, field.remove, record.applied = copied, value == nil, copied end
+                            break
+                        end
                     end
                 end
             end
@@ -226,6 +233,17 @@ function Variants.ClearModuleOverrides(db, module)
     end
 end
 
+-- Backend.Get also writes the legacy switch. Save its base without claiming it as a patch.
+local function RememberCastbarFlag(db, key)
+    local path = { "general", key }
+    local id = Fields.ID(path)
+    if journal[id] then return true end
+    local base, valid = Fields.CopySnapshot(Fields.Read(db, path))
+    if not valid then return false end
+    journal[id] = { id = id, path = path, base = base, created = NO_ENTRIES }
+    return true
+end
+
 function Variants.Resolve(db, context)
     Variants.Restore()
     if type(db) ~= "table" or db.profileVariants == nil then return false end
@@ -258,6 +276,12 @@ function Variants.Resolve(db, context)
                         if parent==nil then record.created[#record.created+1]=Fields.Copy(prefix) end
                     end
                     journal[id] = record
+                    local path = field.path
+                    local flag = path[1] == "general" and #path == 2 and Variants.CastbarFlags[path[2]]
+                    if flag and not RememberCastbarFlag(db, flag) then
+                        Variants.Restore(false)
+                        return false, "setting base exceeds copy limits"
+                    end
                 end
                 local value=Fields.Copy(field.value)
                 if field.remove then value=nil end
