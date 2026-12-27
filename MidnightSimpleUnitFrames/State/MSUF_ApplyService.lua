@@ -103,6 +103,11 @@ local function EnsureApplyCombatDeferFrame()
 end
 local function DeferApplyFlushUntilCombatEnds()
     applyCombatDeferred = true
+    -- A running cast can outlast the menu. Publish its batched look without applying protected layouts.
+    if pendingGeneral and pendingGeneral.interruptLook and not interruptSettingsSent then
+        interruptSettingsSent = true
+        MSUF.Castbars.KickReady.KickReady_NotifySettings(true)
+    end
     local frame = EnsureApplyCombatDeferFrame()
     if frame then frame:RegisterEvent("PLAYER_REGEN_ENABLED") end
     return true
@@ -1216,6 +1221,7 @@ function Apply.RequestGeneralDomains(reason, opts, legacy)
         end
         if opts.castbar then
             pendingCastbar = true
+            if opts.interruptLook then pendingGeneral.interruptLook = true end
             -- Legacy castbar requests retain their historical reason inference.
             if legacy ~= true then pendingGeneral.castbar = true end
         end

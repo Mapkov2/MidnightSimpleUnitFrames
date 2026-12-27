@@ -262,6 +262,42 @@ do
     mw.world:FireEvent("PLAYER_REGEN_ENABLED")
     mw:RunTimers()
     assert(rebuilds == 2 and notices == 2, "repeated nameplate change after combat")
+    -- A cast already on screen needs the final look even if combat defers the appearance pass.
+    switch:Click()
+    mw:RunTimers()
+    local function ChangeLook(key, value, drag)
+        local _, row = Rows.Show(mw, "all frames", "general." .. key)
+        local command = M.EditorSpecs.RowAccess(row, "all frames").command
+        notices, rebuilds = 0, 0
+        if drag then
+            command.set(19)
+            command.set(21)
+            assert(notices == 0, "drag steps repainted the plate")
+        end
+        command.set(value)
+        assert(g[key] == value)
+        core.ApplyService.Quiesce(true)
+        mw.world.widgets:SetCombat(true)
+        mw:RunTimers()
+        assert(notices == 1, key .. " did not reach a running cast before lockdown")
+        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+        mw.world.widgets:SetCombat(false)
+        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+        mw:RunTimers()
+        assert(notices == 1, key .. " repeated after combat")
+    end
+    ChangeLook("kickReadyStyle", "box")
+    ChangeLook("kickReadyAutoSize", false)
+    ChangeLook("kickReadySize", 23, true)
+    assert(ready.Look().boxSize == 23)
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(ready.Look().boxSize ~= 23)
+    assert(M.Redo())
+    mw:RunTimers()
+    assert(ready.Look().boxSize == 23)
+    assert(M.ResetPageToDefaults("frame_defaults"))
+    mw:RunTimers()
     -- A new enemy cast can start before combat releases the appearance queue.
     if ready.timeProjectionSupported then
         switch:Click()

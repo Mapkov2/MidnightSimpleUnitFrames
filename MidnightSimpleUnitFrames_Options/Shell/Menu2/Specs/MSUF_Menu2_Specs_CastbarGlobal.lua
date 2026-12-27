@@ -108,7 +108,8 @@ local function GlobalRow(prefix, def)
     elseif not def.set then
         local after = def.after
         local interrupt = prefix == "interrupt_ready" or prefix == "interrupt_ready.placement"
-        row.write = { call = toggle and GP.SetGBool or GP.SetG, keyOnly = true, args = { reason, { castbar = def.castbar ~= false, preview = true } },
+        row.write = { call = toggle and GP.SetGBool or GP.SetG, keyOnly = true,
+            args = { reason, { castbar = def.castbar ~= false, preview = true, interruptLook = def.interruptLook } },
             numberDefault = slider and fallback or nil, round = slider and not def.precise,
             fallback = kind == "dropdown" and default or nil,
             after = function(value)
@@ -349,11 +350,11 @@ local function RegisterInterruptReady()
             castbar = false, after = GP.ApplyKickReady, dependents = true, gate = GATES.nameplates },
         { "kickReadyStyle", "dropdown", "border", "Indicator style", "MSUF2_KICK_READY_STYLE",
             values = M.ValueTextList("border", "Castbar border", "box", "Color box next to cast", "fill", "Unavailable cast fill"),
-            after = GP.ApplyCastbarKickReady, dependents = true, gate = kick },
+            after = GP.ApplyCastbarKickReady, interruptLook = true, dependents = true, gate = kick },
         { "kickReadySize", "slider", 16, "Indicator size", "MSUF2_KICK_READY_SIZE", range = { 8, 32, 1 }, after = GP.RequestCastPreviewRefresh,
-            gate = GATES.kickSize },
+            interruptLook = true, gate = GATES.kickSize },
         { "kickReadyAutoSize", "flowToggle", true, "Auto-size to castbar height", "MSUF2_KICK_READY_AUTO", after = GP.ApplyCastbarKickReady,
-            dependents = true, gate = box },
+            interruptLook = true, dependents = true, gate = box },
     })
     AddRows("interrupt_ready.placement", {
         -- Engine and consumers paint the projections directly, including casts that start before a queued apply.
