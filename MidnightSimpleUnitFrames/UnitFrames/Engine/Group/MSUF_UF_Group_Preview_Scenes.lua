@@ -252,6 +252,7 @@ local function ShowScene(scene, count, opts)
   local sampleCount = scene.singleSample and 1 or count
   local visibleCount = VisiblePreviewCount(kind, sampleCount, scene.choiceConf)
 
+  if scene.default and not t.active[kind] and not next(t.active) then GF.SetDefaultPreviewCombatEvent(true) end
   t.active[kind] = true
   t.count[kind] = count
   local serial = BumpSceneSerial(scene)
@@ -312,6 +313,7 @@ local function HideScene(scene)
   local serial = t.serial
   serial[kind] = (serial[kind] or 0) + 1
   t.active[kind] = nil
+  if scene.default and not next(t.active) then GF.SetDefaultPreviewCombatEvent(false) end
   t.count[kind] = nil
   scene.singleSample, scene.requestedCount = nil, nil
   if frames then
@@ -330,6 +332,10 @@ function GF.HidePreview(kind)
   kind = NormalizeKind(kind) or "party"
   return HideScene(defaultScenes[kind])
 end
+
+MSUF.Lifecycle.OnSystemStop("groupframes", function()
+  RefreshActivePreviewKinds(GF.HidePreview)
+end)
 
 --- Combat is a hard ownership boundary for the visual-only preview pool. The
 --- options/edit-mode owner may still be logically open when combat starts, so
@@ -405,9 +411,8 @@ end
 ---
 --- Lifecycle: nothing shows or listens until root:Activate(). While active the root listens for CONFIG_APPLIED,
 --- PLAYER_REGEN_ENABLED and PLAYER_REGEN_DISABLED. The first two answer with one coalesced repaint (root:Request) on
---- the next frame; the third hides the unit scenes. root:Deactivate() hides every scene (keeping what each wants)
---- and drops the three subscriptions. Combat hides the groups (GF.HidePreviewsForCombat) like every other preview
---- and the regen repaint brings the scenes back.
+--- the next frame. Combat and root:Deactivate() hide every scene without forgetting what it wants.
+--- Deactivation also drops the three subscriptions.
 
 --- The root owns what is on screen: while it is inactive a direct Show only records the wanted count, which
 --- Activate paints.

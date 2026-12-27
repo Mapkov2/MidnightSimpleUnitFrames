@@ -700,7 +700,7 @@ local function PartyAlongsideRaid()
   assert(#h.violations == 0, h.violations[1])
 end
 
-local function NativeRaidFallbackAlongsideParty()
+local function NativeRaidWorld()
   local proxy, driver, owner
   local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
   local function Tick(h)
@@ -749,6 +749,50 @@ local function NativeRaidFallbackAlongsideParty()
   h:RunDeferred()
   assert(container:GetParent() == proxy and not Visible(container), "legacy small raid must hide the Blizzard raid frames")
 
+  return h, proxy, owner, container, parent, Tick, secrets
+end
+
+local function StopNativeRaidFallback(stage)
+  local h, proxy, owner, container, parent, tick = NativeRaidWorld()
+  local gf = h.GF
+  h.Protect(container)
+  if stage ~= "direct" then
+    gf.GetConf("party").smallRaidAsParty = false
+    gf.RefreshHeaderLayout("party")
+    h:RunDeferred()
+    assert(proxy:GetScript("OnShow") and not Visible(container), "missing pending native handback")
+    if stage == "shown" then tick(h) end
+  end
+  assert(h.core.Lifecycle.SetSystemWantedOff("groupframes", true))
+  local calls, apply = 0, gf.ApplyBlizzardGroupFrameOwnership
+  gf.ApplyBlizzardGroupFrameOwnership = function(reason)
+    calls = calls + 1
+    return apply(reason)
+  end
+  assert(not proxy:GetScript("OnShow") and not owner:IsEventRegistered("GROUP_ROSTER_UPDATE"), "stop retained proxy or roster: " .. stage)
+  assert(Visible(container) == (stage == "shown"), "stop changed native visibility")
+  tick(h)
+  h:RunDeferred()
+  assert(Visible(container) and calls == 0, "queued ownership survived stop: " .. stage)
+  if stage == "shown" then assert(container:GetParent() == parent, "visible handback was abandoned") end
+  h:EnterCombat()
+  h:LeaveCombat()
+  h:RunDeferred()
+  for _, count in ipairs({ 5, 6, 4 }) do
+    h:SetRaid(count, {2})
+    h:Event("GROUP_ROSTER_UPDATE")
+    tick(h)
+    h:RunDeferred()
+    assert(Visible(container) and not owner:IsEventRegistered("GROUP_ROSTER_UPDATE"), "stop lost native visibility or resumed roster")
+  end
+  assert(calls == 0 and not owner:IsEventRegistered("PLAYER_REGEN_ENABLED"), "ownership resumed after stop")
+  assert(#h.violations == 0, h.violations[1])
+end
+
+local function NativeRaidFallbackAlongsideParty()
+  local h, proxy, owner, container, parent, Tick, secrets = NativeRaidWorld()
+  local gf = h.GF
+  local party, raid = gf.GetConf("party"), gf.GetConf("raid")
   party.showPartyInRaid = true
   gf.RefreshHeaderLayout("party")
   h:RunDeferred()
@@ -894,6 +938,7 @@ ResizedSoloParty(false)
 ResizedSoloParty(true)
 PartyAlongsideRaid()
 NativeRaidFallbackAlongsideParty()
+for _, stage in ipairs({ "waiting", "shown", "direct" }) do StopNativeRaidFallback(stage) end
 
 FrozenRoster("raid")
 FrozenRoster("party")

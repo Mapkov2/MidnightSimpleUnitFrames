@@ -478,6 +478,47 @@ Case("supported roster subscriptions", function()
     GF.Rebuild("party")
     assert(not GF.headers.raid and not header:IsShown() and not runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"),
         "last layout disabled with a live raid header")
+
+    local api = h.core.API
+    h:SetRoster({ "player", "party1" })
+    for _, request in ipairs({ "rebuild", "reset", "refresh", "visibility", "apply" }) do
+        party, raid, mythic = api.GF_GetConf("party"), api.GF_GetConf("raid"), api.GF_GetConf("mythicraid")
+        party.enabled, raid.enabled, mythic.enabled = false, false, request ~= "refresh"
+        GF.RefreshHeaderLayout()
+        h:RunDeferred()
+        local active = mythic.enabled == true and supported
+        assert(not GF.headers.party and runtime:IsEventRegistered("PLAYER_REGEN_ENABLED") == active, "unexpected initial driver")
+        h:EnterCombat()
+        if not active and request == "rebuild" then
+            api.GF_RefreshVisuals("party", GF.DIRTY_COLOR)
+            assert(not runtime:IsEventRegistered("PLAYER_REGEN_ENABLED"), "visual refresh woke an idle driver")
+        end
+        if request == "reset" then
+            assert(api.GF_ResetAllToDefaults({ gf_party = { enabled = true }, gf_raid = { enabled = false },
+                gf_mythicraid = { enabled = false }, gf_priority = { enabled = false } }, false))
+        else
+            party.enabled = true
+            if request == "rebuild" then
+                api.GF_RebuildAll()
+                api.GF_RebuildAll()
+            elseif request == "refresh" then
+                api.GF_RefreshAll()
+            elseif request == "visibility" then
+                api.GF_UpdateGroupVisibility()
+            else
+                h.core.ApplyService.RequestGroup("party", "rebuild", "GF_PAGE")
+            end
+        end
+        h:RunTimers()
+        assert(not GF.headers.party and runtime:IsEventRegistered("GROUP_ROSTER_UPDATE") == active, "combat changed live roster: " .. request)
+        if request ~= "apply" then
+            assert(GF._pendingGroupRuntime and runtime:IsEventRegistered("PLAYER_REGEN_ENABLED"), "no replay listener: " .. request)
+        end
+        h:LeaveCombat()
+        h:RunDeferred()
+        assert(GF.headers.party and not GF._pendingGroupRuntime and runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"),
+            "missing party or pending work after regen: " .. request)
+    end
 end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")

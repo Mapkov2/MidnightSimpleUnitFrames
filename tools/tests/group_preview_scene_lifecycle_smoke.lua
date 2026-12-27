@@ -471,9 +471,7 @@ Check(Shown(groupA) == 4 and Shown(groupRaid) == 12, "the repaint changed what i
 ---------------------------------------------------------------------------
 -- 4. Combat: groups are hidden, the repaint waits, regen brings the wanted groups back.
 ---------------------------------------------------------------------------
--- The group runtime's PLAYER_REGEN_DISABLED handler calls GF.HidePreviewsForCombat; this world has no live header.
 h:EnterCombat()
-GF.HidePreviewsForCombat()
 Check(not groupA:IsActive() and not groupRaid:IsActive(), "combat left a group active")
 Check(rootA.host.active == true and groupA.want == 4 and groupRaid.want == 12, "combat made the root forget its groups")
 local before = #paints
@@ -488,7 +486,6 @@ Check(groupA:IsActive() and Shown(groupA) == 4 and groupRaid:IsActive() and Show
 groupRaid:Hide()
 Check(groupRaid.want == nil, "an explicit hide kept the wanted count")
 h:EnterCombat()
-GF.HidePreviewsForCombat()
 h:LeaveCombat()
 h:RunDeferred()
 Check(groupA:IsActive() and not groupRaid:IsActive(), "combat end showed a group the owner had hidden")
@@ -498,7 +495,6 @@ Check(groupRaid:IsActive(), "asking for a group on an active root did not show i
 -- A count the owner sets on the group itself is the count combat brings back.
 Check(groupRaid:Show(10, { immediate = true }) and Shown(groupRaid) == 10, "showing a group directly failed")
 h:EnterCombat()
-GF.HidePreviewsForCombat()
 h:LeaveCombat()
 h:RunDeferred()
 Check(groupRaid:IsActive() and Shown(groupRaid) == 10, "combat end did not bring back the count the owner showed last (" .. Shown(groupRaid) .. ")")
@@ -561,6 +557,61 @@ rootA:Activate()
 h:RunDeferred()
 Check(groupA:IsActive() and Shown(groupA) == 4, "re-activate did not bring the groups back")
 
+-- An active root owns combat cleanup even without a supported live layout.
+local function CheckIdleCombat()
+    armed = false
+    local mythic = GF.GetConf("mythicraid")
+    party.enabled, raid.enabled, mythic.enabled = false, false, true
+    GF.RefreshHeaderLayout()
+    h:RunDeferred()
+    local kit = GF.NewPreviewScene(host)
+    local group = kit:Group("party", 4)
+    kit:Activate()
+    h:RunDeferred()
+    local frames, busIndex, runtimeIndex = h.widgets.frames
+    for index, owner in ipairs(frames) do
+        local handler = owner.scripts and owner.scripts.OnEvent
+        if owner == Bus.driver then busIndex = index end
+        if handler and debug.getinfo(handler, "S").source:match("MSUF_UF_Group_Runtime%.lua$") then runtimeIndex = index end
+    end
+    local runtime = assert(frames[runtimeIndex])
+    for _, mode in ipairs({ "mythic", "runtime-first", "off" }) do
+        local onlyMythic = mode == "mythic"
+        party.enabled, mythic.enabled = mode == "runtime-first", onlyMythic
+        GF.RefreshHeaderLayout()
+        h:RunDeferred()
+        Check(Shown(group) == 4, "missing isolated party before combat")
+        local serial = group.t.serial.party
+        local reverse = mode == "runtime-first" and busIndex < runtimeIndex
+        if reverse then frames[busIndex], frames[runtimeIndex] = runtime, Bus.driver end
+        h:EnterCombat()
+        if reverse then frames[busIndex], frames[runtimeIndex] = Bus.driver, runtime end
+        Check(not group:IsActive() and #group:Frames() == 0 and not group:Container():IsShown(), "isolated party survived combat")
+        Check(group.want == 4 and group.t.serial.party == serial + 1, "combat forgot or released the party twice")
+        h:LeaveCombat()
+        h:RunDeferred()
+        Check(Shown(group) == 4 and mythic.enabled == onlyMythic, "regen lost the requested party or changed Mythic")
+    end
+    kit:Release()
+    Check(not runtime:IsEventRegistered("PLAYER_REGEN_DISABLED"), "idle runtime still receives combat")
+    Check(GF.ShowPreview("party", 3, { immediate = true }), "missing default preview without live layouts")
+    Check(not runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"), "default preview restarted roster work")
+    h:EnterCombat()
+    Check(not GF._previewActive.party and #GF._previewFrames.party == 0, "default party survived combat without live layouts")
+    h:LeaveCombat()
+    h:RunDeferred()
+    Check(not group:IsActive() and not GF._previewActive.party, "regen revived a released owner")
+    Check(not runtime:IsEventRegistered("PLAYER_REGEN_DISABLED"), "hidden default left combat events active")
+
+    Check(GF.ShowPreview("party", 3, { immediate = true }), "default party did not reopen")
+    Check(#GF._previewFrames.party == 3 and runtime:IsEventRegistered("PLAYER_REGEN_DISABLED"), "missing preview before stop")
+    Check(h.core.Lifecycle.SetSystemWantedOff("groupframes", true) and h.core.Lifecycle.SystemOff("groupframes"), "stop refused")
+    Check(not GF._previewActive.party and #GF._previewFrames.party == 0 and not GF._previewContainer.party:IsShown(),
+        "module stop retained the default party")
+    Check(not runtime:IsEventRegistered("PLAYER_REGEN_DISABLED"), "module stop retained preview combat interest")
+    Check(#h.violations == 0, h.violations[1])
+end
+
 -- The compact release tier reuses the complete lifecycle above and adds the
 -- third supported scene plus engine ownership and close restoration.
 if arg[3] == "release" then
@@ -611,6 +662,7 @@ if arg[3] == "release" then
     for _, frame in ipairs(retained) do Check(not FrameVisible(frame), "released engine frame remained visible") end
     Check(rootB:IsActive(), "closing one owner retired another")
     rootB:Release()
+    CheckIdleCombat()
     Check(#h.violations == 0, "protected frame write in preview lifecycle")
     print("group preview: " .. flavor .. " engine scenes, combat and close passed")
     return
@@ -1087,6 +1139,8 @@ do
     growthRoot:Release()
     h:RunDeferred()
 end
+
+CheckIdleCombat()
 
 -- 8. The spy saw nothing.
 ---------------------------------------------------------------------------

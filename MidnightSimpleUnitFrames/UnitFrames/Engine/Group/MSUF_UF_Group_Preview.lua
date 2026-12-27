@@ -52,9 +52,7 @@ local function RootDeactivate(host)
   bus:Unregister("CONFIG_APPLIED", root.eventKey)
   bus:Unregister("PLAYER_REGEN_ENABLED", root.eventKey)
   bus:Unregister("PLAYER_REGEN_DISABLED", root.eventKey)
-  for _, group in pairs(root.groups) do HideScene(group) end
-  for _, unitScene in pairs(root.units) do unitScene:Conceal() end
-  for _, surface in pairs(root.surfaces) do surface:Suspend() end
+  root.onCombat()
 end
 
 --- Composite previews pass their own coalesced refresh for config and regen.
@@ -70,8 +68,9 @@ function GF.NewPreviewScene(parent, requestRefresh)
   root.host.root = root
   root.onConfig = requestRefresh or function() root.host:Request("config") end
   root.onRegen = requestRefresh or function() root.host:Request("regen") end
-  -- Combat hides the unit scenes and suspends the surfaces at once; the regen repaint brings the wanted ones back.
+  -- A root can be active without a live header driver. Keep each group's wanted count for regen.
   root.onCombat = function()
+    for _, group in pairs(root.groups) do HideScene(group) end
     for _, unitScene in pairs(root.units) do unitScene:Conceal() end
     for _, surface in pairs(root.surfaces) do surface:Suspend() end
   end

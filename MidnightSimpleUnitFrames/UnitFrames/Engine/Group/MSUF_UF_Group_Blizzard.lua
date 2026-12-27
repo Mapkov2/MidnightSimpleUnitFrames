@@ -141,7 +141,7 @@ local softParked
 local function ApplyScheduledOwnership()
   local reason = applyScheduled
   applyScheduled = nil
-  GF.ApplyBlizzardGroupFrameOwnership(reason)
+  if reason then GF.ApplyBlizzardGroupFrameOwnership(reason) end
 end
 
 local function ScheduleApply(reason)
@@ -151,7 +151,7 @@ local function ScheduleApply(reason)
 end
 
 local function OnRaidProxyShown()
-  ScheduleApply("raid-proxy-shown")
+  if blizzardEventsActive then ScheduleApply("raid-proxy-shown") end
 end
 
 local function SetSmallRaidProxyReveal(reveal)
@@ -876,8 +876,28 @@ local function FlushPending()
   if raidManagerPendingMouse ~= nil then ApplyRaidManagerMode() end
 end
 
+local function StopBlizzardOwnership()
+  blizzardEventsActive, rosterEventRegistered = false, false
+  applyScheduled, GF._pendingBlizzardGroupOwnership = nil, nil
+  eventFrame:UnregisterAllEvents()
+  if InCombat() then
+    eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    return
+  end
+  local frame = softParked
+  if frame and not ReleaseSoftHiddenFrame(frame) then
+    -- Leave visibility to the native driver until Blizzard reparents or the UI reloads.
+    SetSmallRaidProxyReveal(true)
+    if smallRaidProxy then smallRaidProxy:SetScript("OnShow", nil) end
+    local info = ownedFrames[frame]
+    info.hidden, info.soft, softParked = false, nil, nil
+  end
+  if next(pendingHide) or raidManagerPendingMouse ~= nil then FlushPending() end
+end
+
 local function OnEvent(self, event, arg1)
   if event == "PLAYER_REGEN_ENABLED" then
+    if not blizzardEventsActive then return StopBlizzardOwnership() end
     RefreshRosterEventRegistration()
     FlushPending()
     if GF._pendingBlizzardGroupOwnership then
@@ -904,6 +924,7 @@ end
 eventFrame = EnsureEventFrame()
 eventFrame:SetScript("OnEvent", OnEvent)
 SetBlizzardEventsEnabled()
+MSUF.Lifecycle.OnSystemStop("groupframes", StopBlizzardOwnership)
 
 ExportPublic("MSUF_GF_DisableBlizzard", function()
   return GF.ApplyBlizzardGroupFrameOwnership("legacy-global")

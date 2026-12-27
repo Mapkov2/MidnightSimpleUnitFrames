@@ -6,6 +6,10 @@ local calls, tickCalls, maxCalls, prepared=0,0,0,0
 local failNext, caught=false,0
 local config={party={},raid={}}
 local GF={GetConf=function(kind) return assert(config[kind], kind) end}
+local combatChanges = {}
+function GF.SetDefaultPreviewCombatEvent(active)
+    combatChanges[#combatChanges + 1] = active
+end
 local function Box()
     return { Show=function(self) self.shown=true end, Hide=function(self) self.shown=false end,
         IsShown=function(self) return self.shown end, SetScale=function() end }
@@ -49,7 +53,12 @@ NS.EditModeController={Ticker={RequestIdleSync=function(kind)
     assert(kind=='mover','raid preview requested a non-mover sync')
     idleSyncs=idleSyncs+1
 end}}
+local stopGroups
 NS.Lifecycle={SystemOff=function(system) assert(system=='groupframes'); return false end}
+function NS.Lifecycle.OnSystemStop(system, callback)
+    assert(system == 'groupframes')
+    stopGroups = callback
+end
 NS.Require=function(name)
     if name=='MSUF_Scheduler' then return NS.Scheduler end
     assert(name=='MSUF_RunNextFrame',name)
@@ -127,6 +136,14 @@ print('data max paints per timer turn='..maxCalls)
 if expectedMax then assert(maxCalls<=expectedMax,'too many data paints in one timer turn') end
 Reset(); GF.ShowPreview('raid',10); GF.HidePreviewsForCombat(); Drain()
 assert(calls==0,'combat-hidden data refresh was not canceled')
+combatChanges = {}
+GF.ShowPreview('raid', 2)
+GF.ShowPreview('raid', 2)
+GF.ShowPreview('party', 2)
+GF.HidePreview('raid')
+assert(#combatChanges == 1 and combatChanges[1], 'second default scene lost combat interest')
+GF.HidePreview('party')
+assert(#combatChanges == 2 and not combatChanges[2], 'last default scene retained combat interest')
 print('PASS scene scheduler lifecycle')
 do
     reuse=false
@@ -150,4 +167,19 @@ do
     local complete=0; for _,frame in ipairs(b:Frames()) do if frame.applied then complete=complete+1 end end
     assert(complete==10,'one failed scene stranded unrelated queued scene: '..complete..'/10 paints')
     print('PASS unrelated scene proceeds after painter error')
+end
+do
+    Reset()
+    combatChanges = {}
+    local isolated = GF.PreviewScenes.New('party')
+    isolated:Show(2)
+    GF.ShowPreview('raid', 10)
+    GF.ShowPreview('party', 2)
+    local painted = calls
+    if stopGroups then stopGroups() end
+    Drain()
+    assert(not next(GF._previewActive) and #GF._previewFrames.raid == 0 and #GF._previewFrames.party == 0,
+        'module stop retained default scenes')
+    assert(isolated:IsActive() and #isolated:Frames() == 2, 'module stop released an independently owned scene')
+    assert(calls == painted and #combatChanges == 2 and not combatChanges[2], 'module stop left queued work or combat interest')
 end

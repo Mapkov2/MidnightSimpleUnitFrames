@@ -300,6 +300,16 @@ local function SetNameEvents(enabled)
   end
 end
 
+-- Default previews can be the only reason to listen for combat entry.
+function GF.SetDefaultPreviewCombatEvent(active)
+  if runtimeEventState.enabled ~= false or runtimeEventState.regenOnly then return end
+  if active then
+    eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
+  else
+    eventFrame:UnregisterEvent("PLAYER_REGEN_DISABLED")
+  end
+end
+
 local function SetRuntimeEventsEnabled(enabled, regenOnly)
   if not eventFrame then return end
   enabled, regenOnly = enabled == true, regenOnly == true
@@ -335,7 +345,12 @@ local function SetRuntimeEventsEnabled(enabled, regenOnly)
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
     return
   end
-  if not enabled then return end
+  if not enabled then
+    if GF._previewActive and next(GF._previewActive) and not MSUF.Lifecycle.SystemOff("groupframes") then
+      GF.SetDefaultPreviewCombatEvent(true)
+    end
+    return
+  end
   for i = 1, #RUNTIME_EVENTS do
     eventFrame:RegisterEvent(RUNTIME_EVENTS[i])
   end
@@ -679,6 +694,10 @@ function GF.DeferGroupRuntime(reason, kind, mask)
   GF._pendingGroupRuntimeSerial = (GF._pendingGroupRuntimeSerial or 0) + 1
   reason = reason or GF._pendingGroupRuntimeReason or "refresh"
   AddPendingReason(reason)
+  if runtimeEventState.enabled == false and not runtimeEventState.regenOnly
+    and reason ~= "refresh" and InCombat() and AnyGroupFrameEnabled() then
+    SetRuntimeEventsEnabled(false, true)
+  end
   local currentReason = GF._pendingGroupRuntimeReason
   if not currentReason or currentReason == "refresh" then
     GF._pendingGroupRuntimeReason = reason
@@ -723,9 +742,8 @@ function GF.RefreshHeaderLayout(kind)
   end
   local enabled = AnyGroupFrameEnabled()
   if inCombat then
-    local result = GF.DeferGroupRuntime("layout", kind)
     SetRuntimeEventsEnabled(enabled, not enabled)
-    return result, false
+    return GF.DeferGroupRuntime("layout", kind)
   end
   local result, success = SetupWantedHeaders(kind)
   if success == false then GF.DeferGroupRuntime("layout", kind) end
@@ -1139,6 +1157,7 @@ local function RuntimeOnEvent(self, event, unit)
     GF.healthClassRosterRevision = (GF.healthClassRosterRevision or 0) + 1
   elseif event == "PLAYER_REGEN_DISABLED" then
     if not AnyGroupFrameEnabled() then
+      GF.HidePreviewsForCombat()
       SetRuntimeEventsEnabled(false, InCombat())
       return
     end
