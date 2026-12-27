@@ -154,9 +154,7 @@ function MSUF.CPBuilders.NewAuxiliarySurface(owner)
     end
     self.compileConfig = MSUF.ClassPowerConfig.CreateCompiler(self.db)
     self.env = env
-    -- The Alternative Mana painter alone reads a representative Mana pool (the
-    -- unit preview's Mana sample, MSUF_UF_UnitScene.lua) and its percent, so its
-    -- Power Text shows sample Mana; the shared readers above keep their scale.
+    -- Alternative Mana text and marks share the sample pool. Player and class marks keep their own scales.
     local manaEnv = setmetatable({
         UnitPower = function() return math.floor(self.sample.mana * SAMPLE_MANA_MAX + .5) end,
         UnitPowerMax = function() return MSUF.CPBuilders.SampleHasMana(self.class) and SAMPLE_MANA_MAX or 0 end,
@@ -243,7 +241,7 @@ function Auxiliary:PaintExtras(pain, arcane, seconds, soul)
             if bar:IsShown() then frames[key] = bar end
         end
     end
-    self.marks.Refresh()
+    self.marks.Refresh(nil, SAMPLE_MANA_MAX)
     return frames
 end
 function Auxiliary:PaintEbon(enabled, remaining, duration)

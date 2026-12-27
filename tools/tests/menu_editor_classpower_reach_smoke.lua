@@ -122,23 +122,46 @@ do
             threshold = false, direction = "ABOVE", color = { 1, 0, 0 }, width = 2 }
     end
     local entry = M.cache.uf_editor
+    local function Position(bar)
+        local count, fraction = 0
+        for _, frame in ipairs(mw.world.widgets.frames) do
+            if frame.marks and frame:GetParent() == bar and frame:IsShown() then
+                for _, mark in ipairs(frame.marks) do
+                    if mark:IsShown() then
+                        local _, _, _, x = mark:GetPoint(1)
+                        count, fraction = count + 1, math.abs(x) / bar:GetWidth()
+                    end
+                end
+            end
+        end
+        return count, fraction
+    end
     local function Marks(part, effect)
         ui:SelectPart(part)
         M.ResourceExtrasPreview.Select(effect)
         ui.unitBox:RequestRefresh("TEST_ALT_MANA_MARKS")
         mw:RunTimers()
-        local bar, count = assert(entry.barsPainter and entry.barsPainter.AM.bar, "the preview shows no Alternative mana"), 0
-        for _, frame in ipairs(mw.world.widgets.frames) do
-            if frame.marks and frame:GetParent() == bar and frame:IsShown() then
-                for _, mark in ipairs(frame.marks) do if mark:IsShown() then count = count + 1 end end
-            end
-        end
-        return count
+        return Position(assert(entry.barsPainter and entry.barsPainter.AM.bar, "the preview shows no Alternative mana"))
     end
     assert(Marks("Resource marks", "own") == 1, "the preview draws no mark on Alternative mana")
     assert(Marks("Class resource", "cost") == 0, "a single-effect example kept the Alternative mana mark")
     assert(Marks("Class resource", "own") == 1, "Your setup draws no mark on Alternative mana")
-    bars.resourceMarks[2].enabled = false
+    -- Use the plain threshold evaluator in this fixture, whose color objects lack SetRGBA.
+    local curves = mw.env.C_CurveUtil
+    mw.env.C_CurveUtil = setmetatable({ CreateColorCurve = false }, { __index = curves })
+    local player, altMana = bars.resourceMarks[1], bars.resourceMarks[2]
+    player.mode = "ABSOLUTE"
+    altMana.mode, altMana.value, altMana.threshold = "ABSOLUTE", 120000, true
+    for _, part in ipairs({ "Resource marks", "Class resource" }) do
+        local count, fraction = Marks(part, "own")
+        assert(count == 1 and math.abs(fraction - .5) < .001, part .. ": 120000 mana must match 50 percent")
+        local r, g, b = entry.barsPainter.AM.bar:GetStatusBarColor()
+        assert(r == 1 and g == 0 and b == 0, part .. ": missing Alternative mana threshold color")
+        count, fraction = Position(entry.extrasPainter.owner.targetPowerBar)
+        assert(count == 1 and math.abs(fraction - .5) < .001, part .. ": 50 energy moved with the mana mark")
+    end
+    mw.env.C_CurveUtil = curves
+    altMana.enabled = false
     assert(Marks("Resource marks", "own") == 0, "a disabled Alternative mana mark stayed")
     mw.env.UnitPowerMax, mw.env.UnitPowerType, bars.showAltMana, bars.resourceMarks = oldMax, oldType, oldShown, oldMarks
     mw.env.UnitClass = oldClass

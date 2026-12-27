@@ -426,14 +426,13 @@ local function Target(rule)
         if Number(power) then return player.targetPowerBar, power, token end
     end
 end
-local function Refresh(minMana)
+local function Refresh(minMana, manaMax)
     if InCombatLockdown and InCombatLockdown() then
         pending = true
         events:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
     -- A waiting mark alone does not invalidate any drawn view below its threshold.
-    local manaMax
     if minMana then
         manaMax = UnitPowerMax("player", 0)
         if not Number(manaMax) or manaMax <= 0 or manaMax < minMana then return end
@@ -453,7 +452,7 @@ local function Refresh(minMana)
             if rule.mode == "SPELL" then value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
             local absolute = rule.mode == "ABSOLUTE" or rule.mode == "SPELL"
             local maximum
-            if minMana and rule.target == "ALTMANA" then maximum = manaMax
+            if manaMax and rule.target == "ALTMANA" then maximum = manaMax
             elseif power ~= STAGGER then maximum = UnitPowerMax(unit, power) end
             -- Keep even an out-of-range absolute rule ready for a health increase.
             local dynamic = power == STAGGER and absolute and Number(value) and value >= 0
