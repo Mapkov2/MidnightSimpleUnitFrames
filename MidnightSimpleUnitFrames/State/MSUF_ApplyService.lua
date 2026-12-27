@@ -845,7 +845,7 @@ local function FlushCastbarSettingsChanged()
     local source = pendingCastbarSettingsSource or "menu"
     pendingCastbarSettingsChanged = false
     pendingCastbarSettingsSource = nil
-    MSUF.PublicGlobals.MSUF_Castbars_OnSettingsChanged(source, true)
+    MSUF.PublicGlobals.MSUF_Castbars_OnSettingsChanged(source, true, pendingCastbar)
     return true
 end
 local function ApplyColorRuntime(opt, unitFramesApplied)

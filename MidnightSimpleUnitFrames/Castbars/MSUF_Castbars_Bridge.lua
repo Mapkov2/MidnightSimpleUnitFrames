@@ -400,7 +400,7 @@ Bridge.Castbars_ForceHideAll = CastbarsForceHideAll
 --- applies ownership changes, and hides stale frames if no castbar feature is on.
 local CastbarsOnSettingsChanged = Bridge.Castbars_OnSettingsChanged
 if type(CastbarsOnSettingsChanged) ~= "function" then
-    CastbarsOnSettingsChanged = function(_, current)
+    CastbarsOnSettingsChanged = function(_, current, fullApplyPending)
         if not current then Config.Invalidate() end
         local syncBackend = Backend.SyncCastbarBackendLegacyFlags
         if type(syncBackend) == "function" then
@@ -414,7 +414,12 @@ if type(CastbarsOnSettingsChanged) ~= "function" then
         -- interrupt-ready indicator.
         FocusDriver.FocusKickDriver_ForceUpdate()
         Driver.CastbarDriver_SyncLifecycle(true)
-        KickReady.KickReady_RefreshAll(true)
+        if fullApplyPending then
+            -- The full appearance pass notifies consumers after applying the new look.
+            KickReady.RefreshEngine()
+        else
+            KickReady.KickReady_RefreshAll(true)
+        end
 
         local applyUnitState = Driver.CastbarDriver_ApplyBackendState
         if type(applyUnitState) == "function" then

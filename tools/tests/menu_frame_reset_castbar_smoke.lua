@@ -164,6 +164,45 @@ do
         end
     end
     Toggle("kickReadyShowNameplates")
+    Check(M.Undo, true, true)
+    Check(M.Redo, false, false)
+    Check(M.Undo, true, true)
+    Toggle("kickReadyShowTarget")
+    Check(M.Undo, true, true)
+    assert(not g.kickReadyShowTarget)
+    Check(M.Redo, true, true)
+    assert(g.kickReadyShowTarget)
+    Check(M.Undo, true, true)
+    Check(M.ResetPageToDefaults, false, false, "opt_castbar")
+    Check(M.Undo, true, true)
+    Check(M.Redo, false, false)
+
+    -- Standalone and single-unit changes have no full appearance pass to notify consumers.
+    Check(core.ApplyService.RequestCastbarUnit, false, false, "target", "TEST")
+    rebuilds, notices = 0, 0
+    core.PublicGlobals.MSUF_Castbars_OnSettingsChanged("TEST")
+    assert(rebuilds == 1 and notices == 1)
+    -- A new change from a consumer belongs to the next flush, even across combat.
+    local calls = 0
+    assert(ready.Register(other, function(reason)
+        if reason ~= "settings" then return end
+        calls = calls + 1
+        if calls == 1 then core.ApplyService.RequestCastbarUnit("target", "TEST") end
+    end, true))
+    ready.SetActive(other, true)
+    rebuilds, notices = 0, 0
+    assert(core.ApplyService.RequestCastbars("TEST"))
+    mw.world.widgets:SetCombat(true)
+    mw:RunTimers()
+    mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+    assert(rebuilds == 0 and notices == 0 and calls == 0)
+    mw.world.widgets:SetCombat(false)
+    mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+    assert(rebuilds == 1 and notices == 1 and calls == 1)
+    mw:RunTimers()
+    assert(rebuilds == 2 and notices == 2 and calls == 2 and events.events.SPELL_UPDATE_COOLDOWN)
+    ready.Unregister(other)
+    assert(not events.events.SPELLS_CHANGED and not events.events.SPELL_UPDATE_COOLDOWN)
     assert(M.ClearHistory())
     env.UnitClass, env.C_SpellBook = class, book
     events.UnregisterAllEvents = unregister

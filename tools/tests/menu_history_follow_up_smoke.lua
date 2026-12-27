@@ -221,15 +221,19 @@ do
     castbars.Frames.focus = bar
     local ready, forces, refreshes = nil, 0, 0
     local ForceUpdate = castbars.FocusDriver.FocusKickDriver_ForceUpdate
-    local RefreshAll = castbars.KickReady.KickReady_RefreshAll
+    local events
+    for _, frame in ipairs(mw.world.widgets.frames) do
+        if frame:GetName() == "MSUF_InterruptReady_EventFrame" then events = frame break end
+    end
+    local unregister = events.UnregisterAllEvents
     castbars.FocusDriver.FocusKickDriver_ForceUpdate = function(...)
         forces = forces + 1
         return ForceUpdate(...)
     end
-    castbars.KickReady.KickReady_RefreshAll = function(...)
+    events.UnregisterAllEvents = function(...)
         refreshes = refreshes + 1
         ready = General().enableFocusKickIcon == true
-        return RefreshAll(...)
+        return unregister(...)
     end
     local function Follows(what, icon)
         assert((General().enableFocusKickIcon == true) == icon, what .. " missed the focus interrupt icon")
@@ -354,7 +358,7 @@ do
     Once("Undo")
     Once("Redo")
     castbars.FocusDriver.FocusKickDriver_ForceUpdate = ForceUpdate
-    castbars.KickReady.KickReady_RefreshAll = RefreshAll
+    events.UnregisterAllEvents = unregister
 end
 
 -- With every timer bar off nothing listens for their settings: Undo and Redo that bring the only one back start it.
