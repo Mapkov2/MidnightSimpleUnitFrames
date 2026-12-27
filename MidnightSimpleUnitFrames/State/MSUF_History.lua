@@ -1352,6 +1352,7 @@ local function CaptureSetterOnlySettings()
     if type(g) ~= "table" then return values end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do values[key] = g[key] end
+    values.kickReadyShowBoss = g.kickReadyShowBoss == true
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
     values.groupProviders = UI("CaptureGroupProviders")
@@ -1360,7 +1361,7 @@ local function CaptureSetterOnlySettings()
     CaptureRuntimeSettings(db, values)
     return values
 end
-local function ResyncSetterOnlySettings(before, source)
+local function ResyncSetterOnlySettings(before, source, castbarApplyPending)
     local db = M.EnsureDB()
     local g = db and db.general
     if type(g) ~= "table" or type(before) ~= "table" then return end
@@ -1375,10 +1376,11 @@ local function ResyncSetterOnlySettings(before, source)
     -- Backend changes and castbar history already refresh these settings through the castbar bridge.
     local focusChanged = false
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do focusChanged = focusChanged or before[key] ~= g[key] end
-    if focusChanged and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
-        -- The focus castbar step refreshes its look only: the icon with its cast listener, the hidden castbar and the readiness follow here.
-        MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions()
-        MSUF.Castbars.KickReady.KickReady_RefreshAll(true)
+    local bossChanged = before.kickReadyShowBoss ~= (g.kickReadyShowBoss == true)
+    if (focusChanged or bossChanged) and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
+        -- A unit castbar apply only updates its look. The interrupt listeners follow their switches here.
+        if focusChanged then MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions() end
+        if not castbarApplyPending then MSUF.Castbars.KickReady.KickReady_RefreshAll(true) end
     end
     local all, buffs, debuffs = BlizzardAuraSettings(db)
     if all ~= before.hideBlizzardAuraFrames or buffs ~= before.hideBlizzardBuffFrame or debuffs ~= before.hideBlizzardDebuffFrame then

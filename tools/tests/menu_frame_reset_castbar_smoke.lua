@@ -6,7 +6,7 @@
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
-local mw = MenuWorld.Open(root, flavor, { beforeCore = function(world)
+local mw = MenuWorld.Open(root, flavor, { keepFlush = true, beforeCore = function(world)
     MenuWorld.InstallNativeUnitInputs(world)
     local env = world.env
     env.C_EncodingUtil = codec.New()
@@ -19,6 +19,141 @@ local g = mw.env.MSUF_DB.general
 local fresh = core.MSUF_CreateFactoryDefaultProfile()
 local factory, animation = fresh.general, fresh.auras3.shared.animateNewIcons
 local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
+
+-- The Boss page also edits the shared marker and the interrupt indicator on Boss castbars.
+do
+    local api, query = M.Search._CoreAPI, "Highlight style"
+    api.RunSearchInputQuery(query, false)
+    mw:RunTimers()
+    local hit
+    for _, row in ipairs(api.SearchPages(query)) do
+        if row.key == "uf_boss" then hit = row break end
+    end
+    assert((hit ~= nil) == core.Client.SupportsUnit("boss"), flavor .. ": wrong Boss search availability")
+    if hit then
+        local opened, _, exact = api.OpenSearchTarget(hit.key, query, hit.label, nil, hit.route, hit.exactTarget)
+        mw:RunTimers()
+        local ui = M.cache[M.activeKey].editorUI
+        assert(opened and exact and ui.scope == "boss" and ui.inspectedSetting.savedKey == "general.bossTargetHighlightStyle")
+        local function Access(key)
+            for _, part in ipairs(ui.parts) do
+                for _, row in ipairs(part.pending or part.settings) do
+                    if row.savedKey == key then return assert(M.EditorSpecs.RowAccess(row, "boss")) end
+                end
+            end
+            error("missing Boss setting " .. key)
+        end
+        local style = Access("general.bossTargetHighlightStyle")
+        local frame = core.UF.GetFrame("boss1") or core.UF.Factory.SpawnAll() and core.UF.GetFrame("boss1")
+        local events
+        for _, widget in ipairs(mw.world.widgets.frames) do
+            if widget:GetName() == "MSUF_InterruptReady_EventFrame" then events = widget break end
+        end
+        local show, prompt = M.ShowPrompt
+        M.ShowPrompt = function(_, spec) prompt = spec return true end
+        local function Ask()
+            prompt = nil
+            ui.mod.adapter.HeaderSecondaryAction("boss").click()
+            return assert(prompt)
+        end
+        local db = M.EnsureDB()
+        local function Default(why)
+            local b = frame.MSUFSpec.border
+            for _, key in ipairs({ "bossTargetHighlightStyle", "bossTargetOutlineMode", "bossTargetHighlightEnabled",
+                "bossTargetHighlightColor", "kickReadyShowBoss" }) do
+                assert(core.ProfileFields.Equal(g[key], factory[key]), flavor .. ": " .. why .. " left " .. key)
+            end
+            assert(style.get() == "BORDER" and core.BossTargetIndicator.HasBorder(b) and not core.BossTargetIndicator.HasMarker(b))
+            assert(b.bossTargetR == factory.bossTargetHighlightColor[1] and b.bossTargetSize == 24 and not b.bossTargetMultipleOnly)
+            assert(b.bossTargetAnchor == "LEFT" and b.bossTargetDirection == "RIGHT" and b.bossTargetLayout == "SINGLE")
+            assert(b.bossTargetX == -28 and b.bossTargetY == 0)
+            assert(not events.events.SPELLS_CHANGED, why .. " kept the Boss interrupt listener")
+        end
+        for _, key in ipairs({ "kickReadyShowTarget", "kickReadyShowFocus", "kickReadyShowArena", "enableFocusKickIcon" }) do
+            g[key] = false
+        end
+        core.Castbars.KickReady.KickReady_RefreshAll()
+        Default("fresh profile")
+        g.cooldownAnchorLayoutY, g.bossCastbarTestMode, db.target.width = -321, true, 321
+        g.npcTypeBoss, db.auras3.shared.animateNewIcons = false, not animation
+        style.set("ARROW")
+        Access("boss.bossTargetIndicatorSize").set(40)
+        Access("boss.bossTargetIndicatorAnchor").set("TOP")
+        Access("boss.bossTargetIndicatorDirection").set("UP")
+        Access("boss.bossTargetIndicatorLayout").set("BOTH_IN")
+        Access("boss.bossTargetIndicatorOffsetX").set(11)
+        Access("boss.bossTargetIndicatorOffsetY").set(12)
+        Access("boss.bossTargetMultipleOnly").set(true)
+        Access("general.bossTargetHighlightColor").set(.23, .44, .77)
+        Access("general.kickReadyShowBoss").set(true)
+        mw:RunTimers()
+        M.SyncExternalHistoryState()
+        local function Edited()
+            local b = frame.MSUFSpec.border
+            assert(style.get() == "ARROW" and core.BossTargetIndicator.HasMarker(b) and b.bossTargetSize == 40)
+            assert(b.bossTargetMultipleOnly and b.bossTargetR == .23 and g.kickReadyShowBoss and events.events.SPELLS_CHANGED)
+            assert(b.bossTargetAnchor == "TOP" and b.bossTargetDirection == "UP" and b.bossTargetLayout == "BOTH_IN")
+            assert(b.bossTargetX == 11 and b.bossTargetY == 12)
+        end
+        Edited()
+        db.boss.oocFadeEnabled = not fresh.boss.oocFadeEnabled
+        M.SyncExternalHistoryState()
+        ui:SelectPart("Opacity")
+        mw:RunTimers()
+        assert(M.UnitEditorReset.Prompt(ui, ui.partByKey.Opacity))
+        assert(prompt.onAccept())
+        mw:RunTimers()
+        assert(db.boss.oocFadeEnabled == fresh.boss.oocFadeEnabled)
+        Edited()
+        local canceled = Ask()
+        assert(canceled.text:find("On Boss castbars", 1, true), canceled.text)
+        canceled.onCancel()
+        assert(canceled.onAccept() == false)
+        Edited()
+        local pending = Ask()
+        core.Util.InCombat("PLAYER_REGEN_DISABLED")
+        assert(pending.onAccept() == false)
+        mw.world.widgets:SetCombat(true)
+        assert(not M.ShowPageResetConfirm("uf_boss") and not M.ResetPageToDefaults("uf_boss"))
+        mw.world.widgets:SetCombat(false)
+        core.Util.InCombat("PLAYER_REGEN_ENABLED")
+        Edited()
+        Ask().onAccept()
+        mw:RunTimers()
+        Default("Reset Boss")
+        assert(g.cooldownAnchorLayoutY == -321 and g.bossCastbarTestMode and db.target.width == 321)
+        assert(g.npcTypeBoss == false and db.auras3.shared.animateNewIcons == not animation)
+        assert(M.Undo())
+        mw:RunTimers()
+        Edited()
+        assert(M.Redo())
+        mw:RunTimers()
+        Default("Redo")
+        style.set("OFF")
+        mw:RunTimers()
+        assert(not frame.MSUFSpec.border.bossTarget and g.bossTargetHighlightEnabled == false)
+        M.SyncExternalHistoryState()
+        Ask().onAccept()
+        mw:RunTimers()
+        Default("Reset from Off")
+        assert(M.Undo())
+        mw:RunTimers()
+        assert(style.get() == "OFF" and g.bossTargetHighlightEnabled == false and g.bossTargetOutlineMode == 0)
+        assert(M.Redo())
+        mw:RunTimers()
+        Default("Redo from Off")
+        g.bossTargetOutlineMode, g.bossTargetHighlightEnabled, g.bossTargetHighlightColor = nil, nil, nil
+        g.kickReadyShowBoss, db.boss.bossTargetOutlineMode = nil, 0
+        M.SyncExternalHistoryState()
+        Ask().onAccept()
+        mw:RunTimers()
+        Default("missing keys and local override")
+        assert(db.boss.bossTargetOutlineMode == fresh.boss.bossTargetOutlineMode)
+        M.ShowPrompt = show
+        assert(M.ResetHistorySession())
+        mw:RunTimers()
+    end
+end
 
 -- Opening the page and changing screen height can rescale untouched offsets, including rounding on a second move.
 do
@@ -118,11 +253,13 @@ local function Check(keys, reset, why)
 end
 
 Seed()
+g.bossTargetHighlightStyle = "DIAMOND"
 mw.env.MSUF_DB.auras3.shared.animateNewIcons = not animation
 assert(M.ResetPageToDefaults("frame_defaults"))
 mw:RunTimers()
 for unit, keys in pairs(OWN) do Check(keys, false, "All frames reset took the castbar of " .. unit) end
 Check(SHARED, true, "All frames reset left a shared setting")
+assert(g.bossTargetHighlightStyle == factory.bossTargetHighlightStyle, "All frames reset left the Boss marker")
 assert(mw.env.MSUF_DB.auras3.shared.animateNewIcons == animation, "All frames reset left the new icon animation")
 
 do
@@ -145,10 +282,14 @@ end
 
 for unit in pairs(OWN) do
     Seed()
+    g.bossTargetHighlightStyle = "CROSS"
     assert(M.ResetPageToDefaults("uf_" .. unit))
     mw:RunTimers()
     for other, keys in pairs(OWN) do Check(keys, other == unit, "Reset " .. unit .. ", castbar of " .. other) end
     Check(SHARED, false, "Reset " .. unit .. " changed a shared setting")
+    if unit ~= "boss" or not core.Client.SupportsUnit("boss") then
+        assert(g.bossTargetHighlightStyle == "CROSS", unit .. " reset changed an unrelated Boss marker")
+    end
 end
 
 Seed()

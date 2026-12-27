@@ -111,6 +111,13 @@ local function CastbarOwner(key)
     if CASTBAR_VIEW_KEYS[key] then return nil end
     return UNIT_CASTBAR_OWNER[key] or MSUF.ProfileFields.UnitOwner(key)
 end
+-- These shared controls also belong to the Boss page. Keep them out of the castbar exclusions for All frames.
+local BOSS_PAGE_KEYS = MSUF.Client.SupportsUnit("boss") and KSW [[
+    bossTargetHighlightStyle bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightColor kickReadyShowBoss
+]] or {}
+local function UnitPageOwnsGeneral(unit, key)
+    return unit == "boss" and BOSS_PAGE_KEYS[key] or CastbarOwner(key) == unit
+end
 local MODULES_GENERAL_KEYS = KS("styleEnabled")
 local COLOR_GENERAL_KEYS = KSW [[gcdBarColorEnabled gcdBarColor focusCastbarOverrideEnabled playerCastbarOverrideEnabled playerCastbarOverrideMode
     npcClassColorBar npcTypeTarget npcTypeFocus npcTypeBoss npcTypeToT]]
@@ -253,7 +260,7 @@ end
 local function ResetUnitPage(db, defaults, unit)
     ReplaceRootTable(db, defaults, unit)
     RetireLegacyUnitAliases(db)
-    ResetRootFiltered(db, defaults, "general", function(key) return CastbarOwner(key) == unit end)
+    ResetRootFiltered(db, defaults, "general", function(key) return UnitPageOwnsGeneral(unit, key) end)
 end
 local function ResetGroupFrames(db, defaults)
     local gf = MSUF and MSUF.GF
@@ -587,7 +594,7 @@ local function ResetPageImpl(pageKey)
     MSUF.Castbars.Config.Invalidate()
     RetireLegacyUnitAliases(db)
     PurgeRuntimeCachesForReset(info)
-    ResyncSetterOnlySettings(setterOnly)
+    ResyncSetterOnlySettings(setterOnly, nil, info.kind == "castbar")
     ApplyAfterPageReset(pageKey, info)
     if M.ShowStatusFeedback then
         M.ShowStatusFeedback(Fmt("%s reset", M.Tr(tostring(info.label or pageKey))), "ok", 1.4, true)
@@ -703,7 +710,7 @@ local function FrameChanges(info)
     local reset, changes, seen = M.UnitEditorReset, {}, {}
     local prefix = info.unit .. "."
     local function Owned(path)
-        return path:sub(1, #prefix) == prefix or path:sub(1, 8) == "general." and CastbarOwner(path:sub(9)) == info.unit
+        return path:sub(1, #prefix) == prefix or path:sub(1, 8) == "general." and UnitPageOwnsGeneral(info.unit, path:sub(9))
     end
     local function Add(part, row, value, default)
         local path = row.savedKey
