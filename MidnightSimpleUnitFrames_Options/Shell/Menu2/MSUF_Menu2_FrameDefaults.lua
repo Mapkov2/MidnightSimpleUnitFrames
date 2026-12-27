@@ -193,6 +193,34 @@ end
 local auraKeys = { showCooldownText = "showCooldown", cooldownTextSize = "cooldownSize",
     cooldownTextAnchor = "cooldownAnchor", cooldownDecimalSeconds = "cooldownDecimalSeconds",
     showStackCount = "showStacks", stackTextSize = "stackSize", groupIconSize = "size" }
+-- Run on the private factory profile so the warning and the reset use the same lane and container defaults.
+function Defaults.BossAuras(profile, preview)
+    local model, current = M.AurasParts.Model, profile.auras3
+    local values, projected = profile.general.frameDefaults or EMPTY, false
+    for id in pairs(auraKeys) do
+        if values[id] ~= nil then
+            local suffix = id:sub(1,1):upper() .. id:sub(2)
+            model.WriteValue("boss", "buff" .. suffix, values[id])
+            model.WriteValue("boss", "debuff" .. suffix, values[id])
+            projected = true
+        end
+    end
+    local containers, displays = current.customContainers, current.customDisplays
+    local saved = preview and containers and containers.perUnit and containers.perUnit.boss
+    local legacy = displays and displays.shared and displays.shared.items
+    local styles = current.shared and current.shared.specialStyles
+    -- Settle old shared inputs against factory data so a later read cannot import them again.
+    if legacy and #legacy > 0 then model.CustomContainers("boss", true) end
+    for index = 1, model.CustomContainerMax() do
+        if projected or (index == 4 and styles and styles.targetDots) or (saved and saved.items and saved.items[index]) then
+            local item = model.CustomContainer("boss", index, true)
+            for id, key in pairs(auraKeys) do
+                if values[id] ~= nil then item.placed[key] = values[id] end
+            end
+        end
+    end
+end
+
 -- Raid and Mythic raid share the lanes' text style (the aura rows write both and read Raid's): a release of one takes the other's
 -- slot along. The icon size is each one's own.
 local RAID_PAIR = { raid = "mythicraid", mythicraid = "raid" }

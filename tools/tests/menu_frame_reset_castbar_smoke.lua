@@ -375,6 +375,114 @@ do
     end
 end
 
+-- A whole Boss reset includes every numbered aura lane and the family's custom containers.
+if M.SupportsFrameScope("boss") then
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local key = "auras3.perUnit.boss1.layoutShared.buffCooldownDecimalSeconds"
+    local slider, row, ui = Rows.Show(mw, "boss", key)
+    local db, a3 = M.EnsureDB(), core.MSUF_Auras3
+    local model, read = a3.MenuModel, M.UnitEditorReset.Read
+    local show, prompt = M.ShowPrompt
+    M.ShowPrompt = function(_, spec) prompt = spec return true end
+    local function Ask()
+        prompt = nil
+        ui.mod.adapter.HeaderSecondaryAction("boss").click()
+        return assert(prompt)
+    end
+    MenuWorld.FireScript(slider, "OnValueChanged", 7)
+    mw:RunTimers()
+    assert(read(db, key) == 7)
+    M.SyncExternalHistoryState()
+    local question = Ask()
+    question.onAccept()
+    mw:RunTimers()
+    assert(read(db, key) == read(fresh, key), "Boss page reset kept the buff threshold")
+    assert(question.text:find(row.label, 1, true) and question.text:find("7 > 3", 1, true), question.text)
+    assert(not question.text:find("not auras", 1, true) and question.text:find("custom containers", 1, true))
+    db.auras3.perUnit.boss5.layoutShared.buffCooldownDecimalSeconds = 12
+    local sibling = Ask()
+    assert(sibling.text:find("Boss 5", 1, true) and sibling.text:find("12 > 3", 1, true), sibling.text)
+    sibling.onCancel()
+    db.auras3.perUnit.boss5.layoutShared.buffCooldownDecimalSeconds = 3
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(read(db, key) == 7)
+
+    local custom = "auras3.customContainers.perUnit.boss.items.1.enabled"
+    local button = Rows.Show(mw, "boss", custom)
+    button:Click()
+    mw:RunTimers()
+    assert(read(db, custom))
+    local customQuestion = Ask()
+    assert(customQuestion.text:find("Custom container 1", 1, true) and customQuestion.text:find("On > Off", 1, true), customQuestion.text)
+    customQuestion.onCancel()
+    local a = db.auras3
+    model.CustomContainer("boss", 1, true).spellIDs = "774"
+    model.CustomContainer("boss", 4, true).enabled = true
+    model.CustomContainer("target", 1, true).spellIDs = "123"
+    a.customDisplays.shared.items = { { enabled = true, spellIDs = "345" } }
+    a.customDisplays.perUnit.boss = { override = true, items = { { enabled = true, spellIDs = "678" } } }
+    g.frameDefaults = { cooldownDecimalSeconds = 4, showStackCount = false }
+    a.perUnit.boss2.layoutShared.buffCooldownDecimalSeconds = 6
+    a.perUnit.boss3.layoutShared.buffCooldownDecimalSeconds = 4
+    a.perUnit.boss4.layoutShared.showBuffs = false
+    a.perUnit.boss5.layoutShared.debuffCooldownDecimalSeconds = 11
+    a.perUnit.boss5.overrideStyle, a.perUnit.boss1.overrideFilters = false, false
+    a.perUnit.boss1.blacklist = { buffs = { hidePermanent = true } }
+    a.showBoss, a.shared.roundUpDurationText = false, true
+    g.kickReadyShowBoss = true
+    a3.BumpRuntimeConfig()
+    M.SyncExternalHistoryState()
+    local before = M.DeepCopy(a)
+    local function Check(edited)
+        local now = db.auras3
+        assert(core.ProfileFields.Equal(now.shared, before.shared) and core.ProfileFields.Equal(now.perUnit.target, before.perUnit.target))
+        assert(now.customContainers.perUnit.target.items[1].spellIDs == "123" and now.customDisplays.shared.items[1].spellIDs == "345")
+        assert(g.frameDefaults.cooldownDecimalSeconds == 4 and g.frameDefaults.showStackCount == false)
+        assert(g.kickReadyShowBoss == edited and now.showBoss == not edited)
+        if edited then
+            assert(core.ProfileFields.Equal(now.perUnit, before.perUnit) and core.ProfileFields.Equal(now.customContainers, before.customContainers))
+            assert(core.ProfileFields.Equal(now.customDisplays, before.customDisplays))
+            return
+        end
+        for _, unit in ipairs(a3.LaneKeySchema.UNIT_FAMILIES.boss) do
+            local record = now.perUnit[unit]
+            assert(record.overrideStyle == fresh.auras3.perUnit[unit].overrideStyle and record.blacklist == nil)
+            for _, kind in ipairs({ "buff", "debuff" }) do
+                assert(record.layoutShared[kind .. "CooldownDecimalSeconds"] == 4 and record.layoutShared[kind .. "ShowStackCount"] == false)
+            end
+        end
+        assert(now.perUnit.boss4.layoutShared.showBuffs and now.perUnit.boss1.overrideFilters)
+        assert(not now.customDisplays.perUnit.boss)
+        for index = 1, 4 do
+            local item = model.CustomContainer("boss", index, true)
+            assert(not item.enabled and item.spellIDs == "" and item.placed.cooldownDecimalSeconds == 4 and item.placed.showStacks == false)
+        end
+    end
+    local cancel = Ask()
+    assert(cancel.text:find("7 > 4", 1, true), cancel.text)
+    cancel.onCancel()
+    Check(true)
+    local blocked = Ask()
+    core.Util.InCombat("PLAYER_REGEN_DISABLED")
+    assert(blocked.onAccept() == false)
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    Check(true)
+    Ask().onAccept()
+    mw:RunTimers()
+    Check(false)
+    assert(M.Undo())
+    mw:RunTimers()
+    Check(true)
+    assert(M.Redo())
+    mw:RunTimers()
+    Check(false)
+    assert(Rows.Show(mw, "boss", key)._msuf2CommandAction.get() == 4)
+    M.ShowPrompt = show
+    assert(M.ResetHistorySession())
+    mw:RunTimers()
+end
+
 -- Opening the page and changing screen height can rescale untouched offsets, including rounding on a second move.
 do
     assert(mw:Select("uf_pettarget"))

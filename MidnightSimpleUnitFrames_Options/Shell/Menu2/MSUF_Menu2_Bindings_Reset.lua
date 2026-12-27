@@ -63,6 +63,11 @@ for pageKey, info in pairs(UNIT_PAGE_RESETS) do
             "unit's castbar, but not auras or class resources",
     }
 end
+local bossAuras = MSUF.Client.SupportsUnit("boss") and MSUF.MSUF_Auras3.LaneKeySchema.UNIT_FAMILIES.boss
+if bossAuras then
+    PAGE_RESET_INFO.uf_boss.summaryFormat = "%s settings for all five bosses, including castbars, auras, custom containers and their spell lists, " ..
+        "while keeping shared settings and applying your All frames aura defaults"
+end
 local function StartsWith(value, prefix)
     return type(value) == "string" and type(prefix) == "string" and value:sub(1, #prefix) == prefix
 end
@@ -116,7 +121,7 @@ local UNIT_PAGE_OWNER = {}
 for unit, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
     if MSUF.Client.SupportsUnit(unit) then UNIT_PAGE_OWNER[key] = unit end
 end
-if MSUF.Client.SupportsUnit("boss") then
+if bossAuras then
     for _, key in ipairs(WL "bossTargetHighlightStyle bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightColor") do
         UNIT_PAGE_OWNER[key] = "boss"
     end
@@ -252,11 +257,14 @@ local function IsClassPowerBarsKey(key)
     return CLASSPOWER_EXTRA_BARS_KEYS[key] == true or CLASSPOWER_BARS_NAMES[key] == true
 end
 -- The shipped factory string has no Pet Target: a new profile gets that frame from the defaults fill, so its reset does too.
-local function FactoryDefaults(unit)
+local function FactoryDefaults(unit, preview)
     local create = MSUF.MSUF_CreateFactoryDefaultProfile
     local defaults = type(create) == "function" and create() or nil
     if type(defaults) ~= "table" then return nil end
     if unit and defaults[unit] == nil then defaults[unit] = MSUF.Defaults.Get(nil, unit) end
+    if unit == "boss" and bossAuras then
+        M.UnitEditorAuraRows.PaintPreviewAuras(defaults, M.FrameDefaults.BossAuras, M.EnsureDB(), preview)
+    end
     return defaults
 end
 -- The saved-variable name of the active profile; the namespace has no mirror of it.
@@ -265,6 +273,14 @@ local function ActiveProfileName()
 end
 local function ResetUnitPage(db, defaults, unit)
     ReplaceRootTable(db, defaults, unit)
+    if unit == "boss" and bossAuras then
+        local current, target = db.auras3, defaults.auras3
+        current.showBoss = target.showBoss
+        for _, name in ipairs(bossAuras) do current.perUnit[name] = target.perUnit[name] end
+        local write = MSUF.ProfileFields.Write
+        write(db, { "auras3", "customContainers", "perUnit", "boss" }, target.customContainers.perUnit.boss)
+        write(db, { "auras3", "customDisplays", "perUnit", "boss" }, target.customDisplays.perUnit.boss)
+    end
     RetireLegacyUnitAliases(db)
     ResetRootFiltered(db, defaults, "general", function(key) return UnitPageOwnsGeneral(unit, key) end)
 end
@@ -698,7 +714,7 @@ local function FrameChanges(info)
     local entry = M.cache and M.cache[M.activeKey]
     local ui = entry and entry.editorUI
     if not (info and ui and ui.scope == info.unit and ui.parts) then return end
-    local factory, profile = FactoryDefaults(info.unit), M.EnsureDB()
+    local factory, profile = FactoryDefaults(info.unit, true), M.EnsureDB()
     if not factory then return end
     local target, own = factory[info.unit], profile[info.unit]
     if type(target) == "table" and target.screenPositionMode == "relativeHeight" and type(own) == "table" then
@@ -713,15 +729,18 @@ local function FrameChanges(info)
     end
     local reset, changes, seen = M.UnitEditorReset, {}, {}
     local prefix = info.unit .. "."
+    local lanes = info.unit == "boss" and bossAuras
     local function Owned(path)
+        if lanes and (StartsWith(path, "auras3.perUnit.boss1.") or StartsWith(path, "auras3.customContainers.perUnit.boss.")) then return true end
         return path:sub(1, #prefix) == prefix or path:sub(1, 8) == "general." and UnitPageOwnsGeneral(info.unit, path:sub(9))
     end
-    local function Add(part, row, value, default)
+    local function Add(part, row, value, default, sibling)
         local path = row.savedKey
         if not (row.label and path and Owned(path)) or seen[path] then return end
         if value == nil or default == nil or type(value) ~= type(default) or type(value) == "table" or value == default then return end
         seen[path] = true
         local label = row.localizedLabel and row.label or M.Tr(row.label)
+        if sibling then label = label .. " (" .. M.Tr("Boss") .. " " .. sibling .. ")" end
         if row.textSlot then
             local slot = M.Tr((row.textSlot:gsub("^%l", string.upper)))
             if not label:find(slot, 1, true) then label = label .. " (" .. slot .. ")" end
@@ -746,6 +765,14 @@ local function FrameChanges(info)
                 local value, default = reset.Read(profile, path), reset.Read(factory, path)
                 if part == current and default == nil then default = reset.InheritedTextSize(profile, row, info.unit, value) end
                 Add(part, row, value, default)
+                if lanes and not seen[path] and StartsWith(path, "auras3.perUnit.boss1.") then
+                    local field = path:sub(#"auras3.perUnit.boss1." + 1)
+                    for i = 2, #lanes do
+                        local saved, fresh = profile.auras3.perUnit[lanes[i]], factory.auras3.perUnit[lanes[i]]
+                        if saved and fresh then Add(part, row, reset.Read(saved, field), reset.Read(fresh, field), i) end
+                        if seen[path] then break end
+                    end
+                end
             end
         end
     end
