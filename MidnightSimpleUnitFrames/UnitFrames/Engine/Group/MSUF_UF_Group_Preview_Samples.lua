@@ -416,9 +416,7 @@ local function PaintScenePortrait(frame, isolatedScene, sample, classPinned)
 end
 
 local function ApplyPreviewData(frame, slot, kind, scene, building)
-  if InCombat() then return false end
-  if not frame then return false end
-  if not frame.MSUFSpec then return false end
+  if InCombat() or not frame or not frame.MSUFSpec then return false end
   kind = NormalizeKind(kind) or "party"
   local isolatedScene = scene and not scene.default and scene
   local owner = isolatedScene and isolatedScene.root
