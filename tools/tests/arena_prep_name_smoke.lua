@@ -167,6 +167,11 @@ local function Room(showName, delegate, cold, deferred)
         end
         invoke(opacity.set, 1)
         check(r, g, b, 1)
+        invoke(opacity.set, .85)
+        picker.setRGB(.25, .52, .43)
+        check(.25, .52, .43, .85)
+        invoke(opacity.set, 1)
+        check(.25, .52, .43, 1)
         for _, red in ipairs({ .31, .64 }) do
             picker.setRGB(red, .52, .43)
             check(red, .52, .43, 1)

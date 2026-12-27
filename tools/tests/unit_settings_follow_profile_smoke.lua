@@ -204,4 +204,55 @@ do
     ShowName(true)
     assert(nameDots:IsShown() and inlineDots:IsShown(), "Show Name on did not restore truncation dots")
 end
+-- A custom name owns RGB only. A direct layout imported with its own RGBA keeps that alpha.
+do
+    local db = env.MSUF_DB
+    db.shortenNames, db.targettarget.showToTInTargetName = false, false
+    db.target.fontOverride, db.target.fontStyle = false, nil
+    targetName = "Boss"
+    Login()
+    local frame = UF.frames.target
+    local function CheckName(owner, red, green, blue, alpha)
+        mw:RunTimers()
+        local name = owner.nameText
+        local r, g, b, a = name:GetTextColor()
+        assert(name:IsShown() and name:GetText() and name:GetText() ~= "", "missing name on " .. owner.MSUFUnitKey)
+        assert(r == red and g == green and b == blue, "wrong name color on " .. owner.MSUFUnitKey)
+        assert(a == alpha, ("%s name opacity %s instead of %s"):format(owner.MSUFUnitKey, a, alpha))
+    end
+    local shared = M.UnitEditorRows.ScopedInvoker("editorFontScope", "shared")
+    local target = M.UnitEditorRows.ScopedInvoker("editorFontScope", "target")
+    local opacity = M.GlobalFontsParts.Rows.opacity.set
+    shared(opacity, .85)
+    shared(M.GlobalPage.FontTextColorModeSetFor, "shared", "name", "CLASS")
+    mw:RunTimers()
+    assert(select(4, frame.nameText:GetTextColor()) == .85, "class name ignored shared opacity")
+    M.Widgets.EditorNameColorTarget("shared", shared).setRGB(.21, .43, .65)
+    CheckName(frame, .21, .43, .65, .85)
+    local party = env.CreateFrame("Button", nil, env.UIParent)
+    party.MSUFUnitKey, party.unit, party._msufVisibilityManaged = "party1", "party1", true
+    core.GF.InvalidateCompiledSpecs("party")
+    local spec = core.GF.CompileSpec("party", party, "party1")
+    party:SetSize(spec.width, spec.height)
+    UF.ApplySpec(party, spec, "MSUF_APPLY", true)
+    CheckName(party, .21, .43, .65, .85)
+    target(opacity, 1)
+    CheckName(frame, .21, .43, .65, 1)
+    M.Widgets.EditorNameColorTarget("target", target).setRGB(.33, .55, .77)
+    CheckName(frame, .33, .55, .77, 1)
+    target(opacity, .70)
+    CheckName(frame, .33, .55, .77, .70)
+    assert(db.general.fontTextAlpha == .85 and db.target.fontTextAlpha == .70 and db.target.fontStyle.fontTextAlpha)
+    target(M.GlobalPage.FontTextColorModeSetFor, "target", "name", "DEFAULT")
+    mw:RunTimers()
+    assert(select(4, frame.nameText:GetTextColor()) == .70, "default name ignored local opacity")
+    target(M.GlobalPage.FontTextColorModeSetFor, "target", "name", "CUSTOM")
+    CheckName(frame, .33, .55, .77, .70)
+    db.target.directTextLayout, db.target.directNameColor = true, { .18, .24, .36, .42 }
+    Login()
+    CheckName(frame, .33, .55, .77, .70)
+    target(M.GlobalPage.FontTextColorModeSetFor, "target", "name", "DEFAULT")
+    CheckName(frame, .18, .24, .36, .42)
+    assert(db.target.directNameColor[4] == .42, "custom name changed imported alpha")
+end
 print("PASS unit frame settings follow profile switch and Undo: " .. flavor)
