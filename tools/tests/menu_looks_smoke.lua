@@ -880,6 +880,26 @@ local function LooksUI(kind)
 end
 local CARD_KEYS = "current default modernDark wayfarer yulu blizzard"
 local function CheckCards(ui)
+    -- Model a subtitle wrapping at the smaller width while the cards still fit beside the preview.
+    local titleHeight, lineHeight = ui.title.GetStringHeight, ui.line.GetStringHeight
+    ui.title.GetStringHeight = function() return 34 end
+    ui.line.GetStringHeight = function(self) return self:GetWidth() < 520 and 44 or 22 end
+    local scroll, child, body = M.scrollFrame, M.scrollChild, ui.body
+    local oldH, childTop, bodyTop = scroll:GetHeight(), child.GetTop, body.GetTop
+    scroll:SetHeight(716)
+    child.GetTop, body.GetTop = function() return 1000 end, function() return 900 end
+    for _, size in ipairs({ 1412, 944, 1412 }) do
+        body:SetWidth(size)
+        World.FireScript(body, "OnSizeChanged", size, 900)
+        local top = -select(5, ui.cards[1]:GetPoint(1))
+        local bottom = 34 - select(5, ui.title:GetPoint(1)) - select(5, ui.line:GetPoint(1)) + ui.line:GetStringHeight()
+        Check(top > bottom, ui.kind .. ": subtitle crosses the first card at " .. size)
+        Check(size ~= 1412 or top == 84, ui.kind .. ": wide header did not return to its original height")
+        Check(ui.looks:GetHeight() <= 600 and ui.cards[1]:GetHeight() >= 130, ui.kind .. ": header broke card fit")
+    end
+    child.GetTop, body.GetTop = childTop, bodyTop
+    scroll:SetHeight(oldH)
+    ui.title.GetStringHeight, ui.line.GetStringHeight = titleHeight, lineHeight
     -- Native double anchors may still report the old bounds while the button is being sized.
     local card = ui.cards[1]
     local width, height = card.frame.GetWidth, card.frame.GetHeight

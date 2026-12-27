@@ -329,7 +329,10 @@ local function Layout(ui)
     local looksW = stacked and width or math.floor((width - GAP) * 0.46)
     local cardW = math.floor((looksW - CARD_GAP) / 2)
     local cardH = math.floor((cardW - 16) * PICTURE_H / PICTURE_W) + 16 + CARD_LINE
-    local y = 84
+    ui.title:SetWidth(looksW - 8)
+    ui.line:SetWidth(looksW - 8)
+    -- Reserve the subtitle even while the font notice replaces it: 6 above the title, 8 between rows.
+    local y = math.max(84, 6 + 8 + math.ceil(ui.title:GetStringHeight() + ui.line:GetStringHeight()) + 8)
     local rows = math.ceil(#ui.cards / 2)
     -- Side by side the column fits the visible page: cards get less high down to MIN_CARD_H, only then the page scrolls.
     local room = not stacked and VisibleRoom(ui)
@@ -354,8 +357,6 @@ local function Layout(ui)
     ui.customize:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", 0, -y)
     local height = y + 64
     ui.looks:SetSize(looksW, height)
-    ui.title:SetWidth(looksW - 8)
-    ui.line:SetWidth(looksW - 8)
     LayoutUnitText(ui, looksW)
     ui.previewFirst = M.EditorShell.PreviewFirst()
     local host = ui.preview.host
