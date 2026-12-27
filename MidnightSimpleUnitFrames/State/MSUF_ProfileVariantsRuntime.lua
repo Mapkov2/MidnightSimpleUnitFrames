@@ -17,12 +17,21 @@ local function Enabled()
     local schema=MSUF_DB and MSUF_DB.profileVariants
     return type(schema)=="table" and type(schema.entries)=="table" and #schema.entries>0
 end
+local function ApplyPending(event)
+    pending=nil
+    Variants.RequestApply(event)
+end
+local function DeferApply()
+    if pending then return end
+    pending=true
+    -- The shared driver restores arena state before a pending variant can re-enable the slots.
+    MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", "MSUF_PROFILE_VARIANTS_REGEN", ApplyPending, nil, true)
+end
 function Variants.RequestApply(reason, force)
     if Variants.IsRecording and Variants.IsRecording() then return end
     if not Enabled() and not Variants.IsMaterialized(MSUF_DB) then return end
     if InCombatLockdown() then
-        pending=true
-        Variants.RefreshEvents()
+        DeferApply()
         return
     end
     local db=MSUF_DB
@@ -41,17 +50,11 @@ local function Event(_,event,unit)
         return
     end
     if event=="PLAYER_SPECIALIZATION_CHANGED" and unit~="player" then return end
-    if event=="PLAYER_REGEN_ENABLED" then
-        local wasPending=pending
-        pending=nil
-        Variants.RefreshEvents()
-        if not wasPending then return end
-    end
     Variants.RequestApply(event)
 end
 function Variants.RefreshEvents()
     local enabled=Enabled()
-    if not enabled and not pending and not driver then return end
+    if not enabled and not driver then return end
     if not driver then driver=CreateFrame("Frame")
         driver:SetScript("OnEvent",Event) end
     driver:UnregisterAllEvents()
@@ -63,13 +66,14 @@ function Variants.RefreshEvents()
         if input and MSUF.Client.IsForever then Subscribe(INPUT_EVENTS) end
         driver:RegisterEvent("PLAYER_LOGOUT")
     end
-    if pending then driver:RegisterEvent("PLAYER_REGEN_ENABLED") end
 end
 function Variants.ResolveCurrent()
     if Variants.IsRecording and Variants.IsRecording() then return true end
-    if InCombatLockdown() then pending=true
+    if InCombatLockdown() then
+        DeferApply()
         Variants.RefreshEvents()
-        return false end
+        return false
+    end
     local db=MSUF_DB
     if type(db)~="table" then return false end
     Variants.Restore()

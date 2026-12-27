@@ -109,7 +109,7 @@ end
 
 local prepActive = false
 
-local function SyncPrepVisibility(opponentCount)
+local function SyncPrepVisibility(opponentCount, keepSpecs)
     opponentCount = math.floor(tonumber(opponentCount) or 0)
     if opponentCount < 0 then opponentCount = 0 end
     if opponentCount > MAX_ARENA then opponentCount = MAX_ARENA end
@@ -131,7 +131,7 @@ local function SyncPrepVisibility(opponentCount)
     ExportPublic("MSUF_ArenaPrepVisibilityCount", active and opponentCount or nil)
     local uf = MSUF.UF
     if uf and type(uf.RefreshVisibilityDrivers) == "function" then
-        uf.RefreshVisibilityDrivers("arena")
+        uf.RefreshVisibilityDrivers("arena", keepSpecs)
     end
     return true
 end
@@ -293,7 +293,7 @@ local function AnyLiveArenaUnit()
     return false
 end
 
-local function SyncPrepDisplay(event)
+local function SyncPrepDisplay(event, keepSpecs)
     local combat = InCombat(event)
     if combat and not prepActive then return end
     local prepCount = 0
@@ -320,7 +320,7 @@ local function SyncPrepDisplay(event)
 
     -- Swap visibility ownership before writing the synthetic opponent data.
     -- Otherwise RegisterUnitWatch can immediately hide these unitless frames.
-    local changed = SyncPrepVisibility(prepCount)
+    local changed = SyncPrepVisibility(prepCount, keepSpecs)
     for index = 1, MAX_ARENA do
         local frame = ArenaFrame(index)
         if frame then

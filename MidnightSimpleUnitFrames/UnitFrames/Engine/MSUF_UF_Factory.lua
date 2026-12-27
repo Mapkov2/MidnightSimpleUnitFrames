@@ -634,7 +634,7 @@ ApplyOne = RequireFactory("FactorySpawn")(
 local ONE_TURN, turnDepth, turnResult = { true }, 0, nil
 
 local function RunApplyUnit(_, _, state, applyOne, unit)
-  if applyOne(unit, state.config, state.applyMask) == false then state.applied = false end
+  if applyOne(unit, state) == false then state.applied = false end
   turnDepth = turnDepth - 1
 end
 
@@ -669,6 +669,17 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
+  if state.arenaReenabled then
+    -- Deferred applies can finish one slot at a time. Only the last one hands the family back.
+    if not state.applied or (state.unit and state.unit ~= "arena") then
+      local units = UF.UnitsForConfigKey("arena")
+      for i = 1, #units do
+        local frame = UF.frames[units[i]]
+        if frame and frame._msufVariantOff then return end
+      end
+    end
+    Dep("MSUF_ArenaMatch_SyncPrepDisplay")(nil, true)
+  end
 end
 
 local function ApplyBatch(state)

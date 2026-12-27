@@ -140,6 +140,52 @@ local function Room(showName, delegate, cold, deferred)
         check(name, "Frost", deferred and secret or "Frost")
         bar.GetStatusBarTexture, text.SetText = getFill, setText
     end
+    function room.CheckVariant()
+        local variants, db = core.ProfileVariants, env.MSUF_DB
+        db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
+            { name = "Off", conditions = { manual = true }, patch = { { path = { "arena", "enabled" }, value = false } } }
+        } }))
+        local function selectVariant(name)
+            assert(variants.SetManual(name))
+            variants.RequestApply("PROFILE_VARIANT_CONTEXT", true)
+            room.Settle()
+        end
+        selectVariant("Off")
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        local before = reads
+        assert(room.frame._msufVariantOff and not room.frame._msufArenaPrepForced, "variant did not release prep")
+        local refresh, compiled = core.UF.Config.RefreshUnit, 0
+        core.UF.Config.RefreshUnit = function(unit, ...)
+            if unit and unit:match("^arena") then compiled = compiled + 1 end
+            return refresh(unit, ...)
+        end
+        if delegate then
+            world:EnterCombat()
+            selectVariant(nil)
+            assert(room.frame._msufVariantOff and reads == before, "combat rebuilt the arena")
+            -- Deliver the shared driver last, after any independent combat-end listeners.
+            local frames = world.widgets.frames
+            for i, frame in ipairs(frames) do
+                if frame == core.EventBus.driver then
+                    table.remove(frames, i)
+                    frames[#frames + 1] = frame
+                    break
+                end
+            end
+            world:LeaveCombat()
+            room.Settle()
+        else
+            selectVariant(nil)
+        end
+        core.UF.Config.RefreshUnit = refresh
+        assert(compiled == 0, "prep recompiled the newly applied arena specs")
+        assert(reads == before + 1 and core.PublicGlobals.MSUF_ArenaPrepVisibilityCount == count, "variant did not reseed prep once")
+        room.CheckPrep()
+        assert(core.UF.frames.arena2._msufArenaPrepForced and not core.UF.frames.arena3._msufArenaPrepForced, "wrong prep slots")
+        core.UF.Apply("arena")
+        room.Settle()
+        assert(reads == before + 1, "ordinary apply queried the roster")
+    end
     function room.CheckHandoff()
         local frame, sync = room.frame, core.PublicGlobals.MSUF_ArenaMatch_SyncPrepDisplay
         local text, force = frame.nameText, frame.ForceUpdate
@@ -319,6 +365,7 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     cold.Recolor("shared")
     cold.Toggle()
     cold.Toggle()
+    cold.CheckVariant()
     cold.Engage()
     cold.Seen()
     cold.Expect("after switching the name off again")
