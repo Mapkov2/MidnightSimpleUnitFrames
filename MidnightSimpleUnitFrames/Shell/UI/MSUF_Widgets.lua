@@ -461,6 +461,7 @@ end
 --- of the owned frame; field: "onAccept" or "onCancel").
 --- reload uses an owned frame with a dedicated ReloadUI accept click; in combat
 --- that click prints the combat refusal and leaves the prompt open.
+--- Only one reload is pending across Core and Options. A profileReload takes precedence.
 --- An owned prompt with keepOpenOnAccept lets its accept handler close it.
 --- style (optional): panel(parent) builds the owned frame, text(fontString)
 --- styles its message, priority(frame) sets its strata and level on every
@@ -662,9 +663,20 @@ local function LayoutPromptFrame(frame, spec)
     extra = extra + LayoutPromptInput(frame, spec.input, extra)
     frame:SetHeight(max(spec.showAlert and 64 or 0, text:GetStringHeight() or 0) + 18 + 16 + 22 + 16 + extra)
 end
+local pendingReload
 local function ShowFramePrompt(key, spec, style)
-    local frame = promptFrames[key] or BuildPromptFrame(style)
+    local frame = promptFrames[key]
+    if spec.reload and pendingReload and pendingReload ~= frame and pendingReload:IsShown() then
+        if pendingReload._msufPromptSpec.profileReload and not spec.profileReload then return pendingReload end
+        pendingReload:Hide()
+    end
+    frame = frame or BuildPromptFrame(style)
     promptFrames[key] = frame
+    if spec.reload then
+        pendingReload = frame
+    elseif pendingReload == frame then
+        pendingReload = nil
+    end
     frame._msufPromptSpec = spec
     LayoutPromptFrame(frame, spec)
     frame._msufPromptPriority(frame)

@@ -23,6 +23,7 @@ function core.Lifecycle.SetSystemWantedOff(system, off)
     return true
 end
 local prompts, previews, pictures = {}, 0, 0
+local showPrompt = M.ShowPrompt
 M.ShowPrompt = function(key, spec) prompts[#prompts + 1] = { key = key, spec = spec } end
 local CreatePreview, CreatePicture = M.LooksPreview.Create, M.FramePicture.Create
 M.LooksPreview.Create = function(...) previews = previews + 1 return CreatePreview(...) end
@@ -216,6 +217,9 @@ Check(shown == 0, "group previews showed while group frames are off")
 Check(M.LooksPage.OffPage("uf_target") == nil, "unit frames are redirected while only groups are off")
 
 ------------------------------------------------------------------ Back and Forward past a system switched off
+M.ShowPrompt = showPrompt
+local askGroup = core.Require("MSUF_ShowGroupFrameReloadRequiredPopup", "menu_module_switch_smoke")
+local moduleKey = "MSUF2_MODULE_SWITCH_RELOAD"
 local back, forward = M.pageHistoryBackButton, M.pageHistoryForwardButton
 -- What the arrow's tooltip and the link beside the arrows name is the page the click opens.
 local function Names(which, page, what)
@@ -234,7 +238,13 @@ for _, case in ipairs({ { "looks_units", "uf_target", "unitframes" }, { "looks_g
         Check(M.SelectPage(key), key .. " did not open")
         w:RunTimers()
     end
+    local group = askGroup()
+    Check(group:IsShown(), page .. ": missing group question before the switch")
     Click(M.cache[page].looksUI.moduleSwitch)
+    Check(M.IsPromptShown(moduleKey) and not group:IsShown(), page .. ": the switch left two reload questions")
+    Check(askGroup():IsShown() and not M.IsPromptShown(moduleKey), page .. ": a group change left the module question open")
+    group._msufPromptButtons[2]:Click()
+    Check(not group:IsShown() and not M.IsPromptShown(moduleKey), page .. ": one dismissal left a reload question")
     Check(dead[system] and M.activeKey == page and M.cache[page].looksUI.off, page .. ": the switch did not turn the system off")
     Names("previous", "opt_misc", "Back over the editor of " .. page)
     Check(M.GoBackPage() and M.activeKey == "opt_misc", "Back from the off card of " .. page .. " did not pass its editor: " .. M.activeKey)
@@ -246,7 +256,14 @@ for _, case in ipairs({ { "looks_units", "uf_target", "unitframes" }, { "looks_g
     Check(M.SelectPage(page) and M.SelectPage(editor) and M.SelectPage("opt_misc") and M.GoBackPage() and M.GoBackPage()
         and M.activeKey == page, "the visits before the switch")
     w:RunTimers()
+    local key = system == "unitframes" and "MSUF2_PROFILE_SWITCH_RELOAD" or "MSUF2_IMPORT_RELOAD_PROMPT"
+    local runtime = core.UI.ShowPrompt(moduleKey, { text = "Module", reload = true })
+    Check(runtime:IsShown(), page .. ": a standalone runtime offer did not open")
+    local receipt = M.ShowReloadPrompt(key, "Profile")
+    Check(receipt:IsShown() and not runtime:IsShown(), page .. ": the profile left a runtime reload question open")
     Click(M.cache[page].looksUI.moduleSwitch)
+    Check(receipt:IsShown() and not M.IsPromptShown(moduleKey), page .. ": the switch covered the profile question")
+    receipt._msufPromptButtons[2]:Click()
     Names("next", "opt_misc", "Forward over the editor of " .. page)
     Check(M.GoForwardPage() and M.activeKey == "opt_misc", "Forward from the off card of " .. page .. " did not pass its editor")
     Check(not M.GetPageHistoryState().canForward, "Forward stayed on")
