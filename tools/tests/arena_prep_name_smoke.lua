@@ -140,6 +140,38 @@ local function Room(showName, delegate, cold, deferred)
         check(name, "Frost", deferred and secret or "Frost")
         bar.GetStatusBarTexture, text.SetText = getFill, setText
     end
+    function room.CheckDetached(duringOff)
+        local frame, uf = room.frame, core.UF
+        local preview = core.PublicGlobals.MSUF_ApplyArenaUnitframePreviewState
+        local function set(enabled)
+            conf.enabled = enabled
+            uf.Config.Refresh()
+            uf.Apply("arena")
+            room.Settle()
+        end
+        preview(true)
+        set(false)
+        preview(false)
+        if duringOff then room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS") end
+        assert(frame._msufDisabledByConfig and not uf.attachedFrames[frame], "arena was not detached")
+        preview(true)
+        set(true)
+        preview(false)
+        room.Settle()
+        local function check()
+            assert(not frame._msufArenaPrepForced and not frame._msufArenaPrepLabel, "detached prep retained")
+            assert(not frame._msufUnitWatched and not frame._msufVisibilityExpr and not frame:IsShown(), "detached visibility restored")
+            assert(not uf.attachedFrames[frame] and not frame._msufActiveElements.LoadConditions, "detached element restored")
+            assert(not core.PublicGlobals.MSUF_ArenaPrepVisibilityCount, "detached visibility requested")
+        end
+        check()
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        check()
+        room.Engage()
+        live.arena1 = true
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+        check()
+    end
     function room.CheckVariant()
         local variants, db = core.ProfileVariants, env.MSUF_DB
         db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
@@ -359,6 +391,8 @@ local function Room(showName, delegate, cold, deferred)
 end
 
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
+    Room(true, delegate).CheckDetached(true)
+    Room(false, delegate).CheckDetached(false)
     Room(true, delegate).CheckHandoff()
     local cold = Room(false, delegate, true)
     cold.Restyle()

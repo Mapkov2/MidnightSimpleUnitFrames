@@ -360,6 +360,7 @@ local function ApplyFrame(frame, spec, batch)
       HoldVariantOff(frame)
       return nil
     end
+    if frame._msufArenaPrepForced then batch.arenaDetached = true end
     if UF.DetachFrame then UF.DetachFrame(frame) end
     frame._msufDisabledByConfig = true
     frame._msufVariantOff = nil

@@ -104,7 +104,7 @@ function UF.RefreshElements(unit, names, reason, keepSpecs)
   for i = 1, #list do
     local frame
     if units then frame = frames[list[i]] else frame = list[i] end
-    if frame then
+    if frame and not frame._msufDisabledByConfig then
       local spec = frame.MSUFSpec
       if refreshedAll and config and type(config.GetSpec) == "function" then
         spec = config.GetSpec(frame.MSUFUnitKey)

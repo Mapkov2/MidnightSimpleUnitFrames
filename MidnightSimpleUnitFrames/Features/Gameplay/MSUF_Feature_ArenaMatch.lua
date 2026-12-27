@@ -293,11 +293,19 @@ local function AnyLiveArenaUnit()
     return false
 end
 
+local function HasPrepFrame()
+    for index = 1, MAX_ARENA do
+        local frame = ArenaFrame(index)
+        if frame and not frame._msufDisabledByConfig and not frame._msufVariantOff then return true end
+    end
+    return false
+end
+
 local function SyncPrepDisplay(event, keepSpecs)
     local combat = InCombat(event)
     if combat and not prepActive then return end
     local prepCount = 0
-    if ArenaEnabled() and MatchPreparing() then
+    if ArenaEnabled() and MatchPreparing() and HasPrepFrame() then
         local count = GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()
         if not issecretvalue or not issecretvalue(count) then
             prepCount = math.max(0, math.min(MAX_ARENA, math.floor(tonumber(count) or 0)))
@@ -324,7 +332,9 @@ local function SyncPrepDisplay(event, keepSpecs)
     for index = 1, MAX_ARENA do
         local frame = ArenaFrame(index)
         if frame then
-            if index <= prepCount and not LiveUnitExists("arena" .. index) then
+            if frame._msufDisabledByConfig or frame._msufVariantOff then
+                if frame._msufArenaPrepForced then ClearPrepFrame(frame) end
+            elseif index <= prepCount and not LiveUnitExists("arena" .. index) then
                 changed = ApplyPrepFrame(frame, index) or changed
             elseif frame._msufArenaPrepForced == true then
                 -- A slot still on the prep roster already passed the live-unit check.

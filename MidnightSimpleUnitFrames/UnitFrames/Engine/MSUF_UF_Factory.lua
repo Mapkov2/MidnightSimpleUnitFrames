@@ -669,7 +669,7 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
-  if state.arenaReenabled then
+  if state.arenaReenabled or state.arenaDetached then
     -- Deferred applies can finish one slot at a time. Only the last one hands the family back.
     if not state.applied or (state.unit and state.unit ~= "arena") then
       local units = UF.UnitsForConfigKey("arena")
