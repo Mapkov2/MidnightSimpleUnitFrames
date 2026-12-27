@@ -3,10 +3,11 @@ local M = MSUF.MSUF2
 local W, AP, T = MSUF.ProfileWorkbench, M.AdvancedPage, M.Theme
 local state = { point = 0, preset = "deuteranopia", variant = "" }
 local PAGE = "profiles"
-local importReviewShown = false
 local function Refresh()
     local page = M.activeKey or PAGE
-    if page == "profiles" and importReviewShown ~= (state.reviewPage == "profiles" and state.review ~= nil) then
+    local profiles = M.cache.profiles
+    if page == "profiles" and profiles and profiles.sections.workbench_review
+        and (state.reviewPage ~= "profiles" or not state.review) then
         M.ProfileSyncPage.RebuildKeepingDraft()
         return
     end
@@ -260,10 +261,13 @@ local function ShowReviewCard(section, shown)
     entry.outer:SetShown(shown)
     entry.builder:RequestRelayoutCollapsibles()
 end
+local function HideImportReview(page)
+    local section = page and page.sections.workbench_review
+    if section and not section._msuf2CollapsibleEntry.outer._msuf2FlowHidden then ShowReviewCard(section, false) end
+end
 local function Import(ctx, builder, width)
     if not ImportReviewValid() then return end
     local section = builder:CollapsibleSection("workbench_review", "Review imported settings", 590, true)
-    state.reviewSection = section
     if section._msuf2CollapsibleEntry.outer._msuf2FlowHidden then ShowReviewCard(section, true) end
     ReviewRows(ctx, section, width)
 end
@@ -392,21 +396,26 @@ function UI.Profiles(ctx, builder, width, part)
     if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 240, true, Timeline)
     elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
     elseif part == "review" then
-        importReviewShown = ImportReviewValid()
-        if importReviewShown then
+        local page = ctx.entry
+        local slot, order = #builder.layoutEntries + 1, #builder.collapsibles + 1
+        -- Each retained width owns its card. The import and its selection are shared.
+        function page.RefreshImportReview()
+            if state.reviewPage ~= "profiles" or not state.review then return HideImportReview(page) end
+            if page.sections.workbench_review or not ImportReviewValid() or M.IsConfigCombatLocked() then return end
+            PAGE = "profiles"
+            -- Defer the builder's layout until both lists have the final order.
+            local building = ctx._msuf2Building
+            ctx._msuf2Building = true
             Editor(ctx, builder, width, Import, nil, ReviewStamp)
-        else
-            -- Insert the first review at its normal place without replacing any draft editors.
-            local slot, order = #builder.layoutEntries + 1, #builder.collapsibles + 1
-            function ctx.entry.InsertImportReview()
-                ctx.entry.InsertImportReview = nil
-                PAGE, importReviewShown = "profiles", true
-                Editor(ctx, builder, width, Import, nil, ReviewStamp)
+            ctx._msuf2Building = building
+            if #builder.layoutEntries > slot then
                 table.insert(builder.layoutEntries, slot, table.remove(builder.layoutEntries))
                 table.insert(builder.collapsibles, order, table.remove(builder.collapsibles))
-                builder:RequestRelayoutCollapsibles()
             end
+            if not building then builder:RequestRelayoutCollapsibles() end
         end
+        ctx:AddRefresher(page.RefreshImportReview)
+        page.RefreshImportReview()
     elseif part == "inspector" then
         LazyEditor(ctx, builder, width, "workbench_inspector", "Changed settings and sources", 245, false, Inspector, InspectorStamp)
     end
@@ -416,7 +425,7 @@ function UI.ImportChanged(text)
     if state.reviewPage ~= "profiles" or not state.review then return end
     if text == state.reviewSource and ImportReviewValid() then return end
     state.review, state.change = nil, nil
-    if state.reviewSection then ShowReviewCard(state.reviewSection, false) end
+    HideImportReview(M.cache.profiles)
 end
 function UI.ReviewImport(text, legacyRetailSource)
     if M.profileImportCreateNew == true or M.BlockCombatAction() then return false end
@@ -428,7 +437,7 @@ function UI.ReviewImport(text, legacyRetailSource)
     if not review then return Result(false, why) end
     RefreshReview()
     local page = M.cache.profiles
-    if page and page.InsertImportReview then page.InsertImportReview() end
+    if page and page.RefreshImportReview then page.RefreshImportReview() end
     return true
 end
 function UI.Colors(ctx, builder)

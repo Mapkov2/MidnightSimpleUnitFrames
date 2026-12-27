@@ -478,6 +478,31 @@ do
     M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
     local page = M.cache.profiles
     assert(M.Widgets.EnsureSectionContent(page.sections.profiles_io))
+    local metrics = M.GetContentMetrics
+    local otherWidth = M.ProfilesLayoutWidth(metrics() - 32) == 760 and 1468 or 827
+    local function Resize(other)
+        M.GetContentMetrics = other and function() return otherWidth, 900 end or metrics
+        assert(M.SelectPage("profiles")) Settle()
+        return M.cache.profiles
+    end
+    local other = Resize(true)
+    assert(other ~= page and Resize(false) == page)
+    local function ReviewCard(owner)
+        local body = assert(owner.sections.workbench_review, "review missing on retained layout")
+        local card = body._msuf2CollapsibleEntry
+        assert(card.outer:IsShown() and not card.outer._msuf2FlowHidden)
+        for _, list in ipairs({ card.builder.layoutEntries, card.builder.collapsibles }) do
+            local seen = 0
+            for index, entry in ipairs(list) do
+                if entry.sectionId == "workbench_review" then
+                    seen = seen + 1
+                    assert(entry == card and list[index - 1].sectionId == "profiles_unit_selection")
+                end
+            end
+            assert(seen == 1, "review must occupy exactly one slot")
+        end
+        return card
+    end
     local function Type(path, text)
         local box = Control(path)
         box:SetText(text)
@@ -492,7 +517,10 @@ do
         assert(Control("sync.group.name"):GetText() == "Team" and Control("display.name"):GetText() == "Desk")
         assert(V.Find(db, "Caves").conditions.context == "party")
     end
+    local width = db.player.width
+    db.player.width = width + 12
     local text = assert(mw.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
+    db.player.width = width
     Control("variant.condition.context")._msuf2OnValueChanged("solo")
     Control("variant.condition.dark")._msuf2OnValueChanged("off")
     Control("variant.condition.hotkey")._msuf2OnValueChanged(3)
@@ -511,11 +539,40 @@ do
     assert(not M.ProfileWorkbenchUI.ReviewImport(text) and not page.sections.workbench_review)
     mw.world.widgets:SetCombat(false)
     mw.core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    local builder = page.sections.profiles_io._msuf2CollapsibleEntry.builder
+    local layout, passes = builder.RelayoutCollapsibles, 0
+    function builder:RelayoutCollapsibles(...)
+        passes = passes + 1
+        return layout(self, ...)
+    end
+    Control("import.review"):Click()
+    builder.RelayoutCollapsibles = layout
+    Settle()
+    assert(M.ProfileWorkbenchUI.HasReview() and page == M.cache.profiles)
+    Draft()
+    local first = ReviewCard(page)
+    assert(not other.sections.workbench_review, "built review on a hidden layout")
+    Control("review.none"):Click() Settle()
+    assert(Resize(true) == other and M.ProfileWorkbenchUI.HasReview())
+    local second = ReviewCard(other)
+    assert(not Control("review.apply"):IsEnabled(), "resize reset the selection")
+    assert(Resize(false) == page and ReviewCard(page) == first)
+    assert(not Control("review.apply"):IsEnabled() and Control("import.export.buffer"):GetText() == text)
+    Draft()
+    assert(passes == 1, "first review performed " .. passes .. " layouts")
+    local count = #page.refreshers
+    Type("import.export.buffer", "") Settle()
+    assert(not M.ProfileWorkbenchUI.HasReview() and not first.outer:IsShown())
+    assert(Resize(true) == other and not second.outer:IsShown() and second.outer._msuf2FlowHidden)
+    assert(Resize(false) == page)
+    Type("import.export.buffer", text) Settle()
     for i = 1, 2 do
         Control("import.review"):Click() Settle()
-        assert(M.ProfileWorkbenchUI.HasReview())
+        assert(M.ProfileWorkbenchUI.HasReview() and ReviewCard(page) == first and #page.refreshers == count)
         Draft()
-        assert(page == M.cache.profiles and page.sections.workbench_review, "review replaced the page")
+        assert(Resize(true) == other and ReviewCard(other) == second and Control("review.apply"):IsEnabled())
+        assert(Resize(false) == page and ReviewCard(page) == first)
+        Draft()
     end
     Control("variant.conditions.save"):Click() Settle()
     local saved = V.Find(db, "Caves")
@@ -534,6 +591,9 @@ do
     assert(mw.core.PublicGlobals.MSUF_SwitchProfile("Player"))
     M.RequestRefresh(page.context, "profiles-change") Settle()
     assert(Control("variant.condition.context"):GetValue() == "world" and Control("variant.name"):GetText() == "")
-    assert(not M.ProfileWorkbenchUI.HasReview())
+    assert(not M.ProfileWorkbenchUI.HasReview() and not first.outer:IsShown())
+    local switched = Resize(true).sections.workbench_review
+    assert(not switched or not switched._msuf2CollapsibleEntry.outer:IsShown())
+    Resize(false)
 end
 print("PASS profile variant page reuse and editor lifecycle " .. flavor .. " " .. (arg[5] or "enUS") .. " specs=" .. #M.GetProfileSpecializations())
