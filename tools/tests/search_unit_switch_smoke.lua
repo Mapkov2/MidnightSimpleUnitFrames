@@ -167,6 +167,64 @@ assert(not M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED"))
 Click(pending)
 Layers(true, true, false)
 
+-- Search decodes new catalog rows on every open. Only stable editor rows belong to the session.
+local function CheckLifetime()
+    local portrait = "menu2.uf_player.unit.castbar.portrait_cast_icon"
+    local castbar = "menu2.uf_player.unit.castbar.enabled"
+    local specs, seen = M.EditorSpecs, setmetatable({}, { __mode = "k" })
+    local stable = assert(M.cache.uf_editor.editorUI.inspectedSetting)
+    local editor = assert(specs.RowAccess(stable, "player"))
+    local function Close()
+        M.HideSlashMenuAndMinibar(M.frame)
+        Drain()
+        assert(not M.frame:IsShown() and (not M.searchResults or #M.searchResults == 0))
+        collectgarbage("collect")
+        collectgarbage("collect")
+        assert(specs.RowAccess(stable, "player") == editor, "lost a normal editor binding")
+    end
+    Close()
+    local access = specs.RowAccess
+    mw.world.widgets:SetCombat(true)
+    assert(M.Search.PaintSwitch(parent, hit, second) == 0 and not parent._msuf2SearchSwitch:IsShown())
+    mw.world.widgets:SetCombat(false)
+    local function Visit(full)
+        assert(M.Open("home") ~= false)
+        Drain()
+        local first, enabled
+        function specs.RowAccess(setting, scope, ...)
+            local entry = access(setting, scope, ...)
+            if scope == "player" and (setting.control == portrait or setting.control == castbar) and entry then
+                seen[setting], seen[entry] = true, true
+                if setting.control == portrait then
+                    assert(not first or first == entry, "repaint replaced portrait binding")
+                    first = entry
+                else
+                    assert(not enabled or enabled == entry, "repaint replaced castbar binding")
+                    enabled = entry
+                end
+            end
+            return entry
+        end
+        local query = "player castbar icon"
+        local toggle = assert(Result(query, "unit.castbar.portrait_cast_icon", full))
+        assert(first and (not full or enabled))
+        for _ = 1, 3 do
+            if full then M.Search._Render.ShowSearchPage() else palette:Refresh(query, false) end
+            Drain()
+            assert(toggle:IsVisible() and toggle._current == first.get())
+        end
+        specs.RowAccess = access
+    end
+    for _, full in ipairs({ false, true, false }) do
+        Visit(full)
+        Close()
+        assert(not next(seen), "closed search retained a transient editor binding")
+    end
+    assert(M.Open("home") ~= false)
+    Drain()
+end
+CheckLifetime()
+
 -- A folded provider row (Suite: the same switch on several bars) only opens: no switch, no write.
 local writes = 0
 local function Switch(_, value) if value ~= nil then writes = writes + 1 end return true end

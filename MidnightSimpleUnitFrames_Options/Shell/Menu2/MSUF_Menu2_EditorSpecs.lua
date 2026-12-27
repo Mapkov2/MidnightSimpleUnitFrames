@@ -300,13 +300,15 @@ end }
 
 -- The read, write and command of a row spec without its widget. Resolved once per setting and scope. A painter
 -- answers as the color its one target reads and writes. Button and tool rows without saved values return nil.
-function Specs.RowAccess(setting, scope)
-    local resolve = Specs.Row(setting, scope)
-    if not resolve then return end
-    local byScope = Specs.rowAccess[setting]
-    if not byScope then byScope = {} Specs.rowAccess[setting] = byScope end
-    local entry = byScope[scope]
+-- Short-lived catalogs keep their own bindings for the lifetime of their rows.
+function Specs.RowAccess(setting, scope, cache)
+    cache = cache or Specs.rowAccess
+    local byScope = cache[setting]
+    local entry = byScope and byScope[scope]
     if entry == nil then
+        local resolve = Specs.Row(setting, scope)
+        if not resolve then return end
+        if not byScope then byScope = {} cache[setting] = byScope end
         entry = false
         local ctx = { key = setting.page, refreshers = {} }
         local unit = Specs.UnitOf(setting, scope)

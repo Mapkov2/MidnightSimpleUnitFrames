@@ -357,7 +357,7 @@ local function UnitSwitch(rec)
     local unit = control and rec.key:match("^uf_(%a+)$")
     if not unit or not (M.EditorCatalog and M.EditorSpecs) or target.pageKey and target.pageKey ~= rec.key
         or target.editorScope and target.editorScope ~= unit then return end
-    if not unitRows then unitRows = {} end
+    if not unitRows then unitRows = { bindings = {} } end
     local rows = unitRows[unit]
     if not rows then
         rows = {}
@@ -384,7 +384,7 @@ local function UnitSwitch(rec)
         row = row.nextView
     end
     if not found or found.prepareKind == "unitAuraWorkspace" and not M.UnitEditorAuraRows.IsAvailable(found) then return end
-    local access = M.EditorSpecs.RowAccess(found, unit)
+    local access = M.EditorSpecs.RowAccess(found, unit, unitRows.bindings)
     if access and (access.kind == "toggle" or access.kind == "check") and access.enabled() then return access end
 end
 
