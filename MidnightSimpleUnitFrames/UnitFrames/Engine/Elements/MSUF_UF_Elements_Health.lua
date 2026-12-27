@@ -482,7 +482,6 @@ function Health.Apply(frame, spec)
       for i = 1, #pool do
         local snapshot = pool[i]
         snapshot:SetAllPoints(frame.hpBar)
-        snapshot:SetStatusBarColor(1, 0.55, 0.08, 1)
         snapshot:SetFrameLevel(level)
         snapshot._msufLossBlendMode = "BLEND"
       end

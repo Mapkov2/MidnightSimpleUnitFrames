@@ -855,14 +855,32 @@ general.barBgColorMode = backgroundColorMode
 local player = env.CreateFrame("Button", "MSUF_player", env.UIParent)
 player.MSUFUnitKey = "player"
 Configure(db.player, "slide")
-UF.Config.Refresh()
-UF.AttachFrame(player, { scope = "single" })
-assert(UF.ApplySpec(player, UF.Config.GetSpec("player"), "MSUF_APPLY", true))
-local pool = player.healthLossTrail._msufLossTrailPool
-Check(pool and #pool == 4, "the Player health trail is not a pool of four copies")
-for i = 1, #pool do
-    Check(pool[i]._msufEmberHold and pool[i]._msufLossOwner == player.hpBar, "a Player copy lacks its slide parts")
-    Check(pool[i]._msufLossBlendMode == "BLEND", "pooled Player copies would add up in brightness")
+local pool
+do
+    local oldR, oldG, oldB = general.healthLossColorR, general.healthLossColorG, general.healthLossColorB
+    general.healthLossColorR, general.healthLossColorG, general.healthLossColorB = 0.13, 0.26, 0.81
+    UF.Config.Refresh()
+    UF.AttachFrame(player, { scope = "single" })
+    local writes, setColor = {}, Methods.SetStatusBarColor
+    function Methods:SetStatusBarColor(...)
+        -- The standalone trail gets its own initial colour before the pool exists.
+        if self._msufLossTrailPool or self._msufLossTrailRoot then
+            writes[self] = (writes[self] or 0) + 1
+        end
+        return setColor(self, ...)
+    end
+    assert(UF.ApplySpec(player, UF.Config.GetSpec("player"), "MSUF_APPLY", true))
+    Methods.SetStatusBarColor = setColor
+    general.healthLossColorR, general.healthLossColorG, general.healthLossColorB = oldR, oldG, oldB
+    pool = player.healthLossTrail._msufLossTrailPool
+    Check(pool and #pool == 4, "the Player health trail is not a pool of four copies")
+    for i, copy in ipairs(pool) do
+        local r, g, b, a = copy:GetStatusBarColor()
+        Check(writes[copy] == 1, "expected one colour write on expansion for Player copy " .. i)
+        Check(r == 0.13 and g == 0.26 and b == 0.81 and a == 1, "wrong loss colour on Player copy " .. i)
+        Check(copy._msufEmberHold and copy._msufLossOwner == player.hpBar, "a Player copy lacks its slide parts")
+        Check(copy._msufLossBlendMode == "BLEND", "pooled Player copies would add up in brightness")
+    end
 end
 player.hpBar:SetValue(90)
 for _, value in ipairs({ 80, 70, 60, 50, 40, 30 }) do player.hpBar:SetValue(value, SMOOTH) end
