@@ -334,6 +334,23 @@ local function ContextIdentity(decoder, value)
     return ContextValue(decoder, tonumber(id)) .. suffix
 end
 
+-- The baked, untranslated editor part disambiguates shared switches for both navigation and editing.
+local function PartPreparation(hint, contracts)
+    local layer = hint:match("^Texture (%d+)$")
+    local slot = layer or hint:match("^Custom container (%d+)$")
+    if not slot then return end
+    local kind = layer and "unitTextureLayer" or "unitAuraWorkspace"
+    local prefix = (layer or "custom" .. slot) .. "_"
+    local view, key
+    for k, v, setting in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
+        if k == kind and v:sub(1, #prefix) == prefix then
+            if view or setting == "*" then return end
+            view, key = v, setting
+        end
+    end
+    if view then return kind, view, key end
+end
+
 local function DecodeLine(decoder, line)
     local EnsurePage, records, hintCache = decoder.EnsurePage, decoder.records, decoder.hintCache
     local pageKey, label, kind, settingKey, actionKey, hint, labelNorm, searchIdentity,
@@ -411,6 +428,9 @@ local function DecodeLine(decoder, line)
             else
                 prepareKind, prepareValue, declaredSetting = prep[1], prep[2], prep[3]
             end
+        end
+        if kind == "toggle" and not declaredSetting and not prepareKind and exactTargetContracts ~= "" and pageKey:match("^uf_") then
+            prepareKind, prepareValue, declaredSetting = PartPreparation(hint, exactTargetContracts)
         end
         local controlId = ControlId(searchIdentity, pageKey)
         local target

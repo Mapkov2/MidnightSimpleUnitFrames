@@ -349,26 +349,42 @@ local gameplaySwitches = {
     ["gameplay.enableCombatStateText"] = "enableCombatStateText",
     ["gameplay.enableCombatCrosshair"] = "enableCombatCrosshair",
 }
--- Unit frame editor switches: the editor's own read/write of the row (EditorSpecs.RowAccess), found by control ID.
--- The control map is built on the first painted switch and kept with the search index.
+-- A control can be shared by several settings. Keep all its views in the requested frame only.
 local unitRows
 local function UnitSwitch(rec)
-    local unit = rec.key:match("^uf_(%a+)$")
-    local control = unit and Search.StaticIndex.TargetField(rec, "controlId")
-    -- A folded result stands for several frames; one switch would change only the first.
-    if not control or rawget(rec, "foldMembers") or not (M.EditorCatalog and M.EditorSpecs) then return end
-    if not unitRows then
-        unitRows = {}
-        for _, scope in ipairs(M.EditorCatalog.Scopes("Unit frames")) do
-            for _, part in ipairs(M.EditorCatalog.Scope("Unit frames", scope)) do
-                for _, group in ipairs(part.groups) do
-                    for _, row in ipairs(group.rows) do unitRows[scope .. "\031" .. row.control] = row end
+    local target = rec.exactTarget
+    local control = target and target.controlId
+    local unit = control and rec.key:match("^uf_(%a+)$")
+    if not unit or not (M.EditorCatalog and M.EditorSpecs) or target.pageKey and target.pageKey ~= rec.key
+        or target.editorScope and target.editorScope ~= unit then return end
+    if not unitRows then unitRows = {} end
+    local rows = unitRows[unit]
+    if not rows then
+        rows = {}
+        unitRows[unit] = rows
+        for _, part in ipairs(M.EditorCatalog.Scope("Unit frames", unit)) do
+            for _, group in ipairs(part.groups) do
+                for _, row in ipairs(group.rows) do
+                    if row.page == rec.key and (row.kind == "toggle" or row.kind == "check") then
+                        row.nextView = rows[row.control]
+                        rows[row.control] = row
+                    end
                 end
             end
         end
     end
-    local row = unitRows[unit .. "\031" .. control]
-    local access = row and M.EditorSpecs.RowAccess(row, unit)
+    local row, found = rows[control]
+    local key, kind, value = target.settingKey, target.prepareKind, target.prepareValue
+    while row do
+        if (not value or value == row.prepareValue) and (not kind or kind == row.prepareKind)
+            and (not key or key == row.key or key:match("^(general%.%a*[Cc]astbar%a*Backend)BeforeHide$") == row.key) then
+            if found then return end
+            found = row
+        end
+        row = row.nextView
+    end
+    if not found or found.prepareKind == "unitAuraWorkspace" and not M.UnitEditorAuraRows.IsAvailable(found) then return end
+    local access = M.EditorSpecs.RowAccess(found, unit)
     if access and (access.kind == "toggle" or access.kind == "check") and access.enabled() then return access end
 end
 

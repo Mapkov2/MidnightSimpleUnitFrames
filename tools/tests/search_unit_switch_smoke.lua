@@ -3,7 +3,7 @@
 -- unit editor's own write (EditorSpecs.RowAccess); a folded result (several frames) offers no switch.
 local root, flavor = assert(arg[1]), arg[2] or "Mainline"
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local mw = MenuWorld.Open(root, flavor, { page = "home", locale = "enUS" })
+local mw = MenuWorld.Open(root, flavor, { page = "home", locale = "enUS", clientScriptBindings = true })
 local M = mw.M
 local api = M.Search._CoreAPI
 local function Drain()
@@ -46,6 +46,127 @@ for _, rec in ipairs(api.SearchPages("health text")) do
         assert(M.Search.PaintSwitch(parent, rec, "health text") == 0, "folded result offered one frame's switch")
     end
 end
+local palette = M.nav.searchBox._msuf2SearchPalette
+local function Result(query, suffix, full)
+    if full then
+        assert(M.SearchBridge.RunSearchQuery(query))
+    else
+        local box = M.nav.searchBox
+        box:SetText(query)
+        MenuWorld.FireScript(box, "OnTextChanged", true)
+    end
+    Drain()
+    assert(M.searchResultsQuery == query and not M.searchResultsPending)
+    local view = full and M.cache.search._msuf2SearchView
+    if view and suffix:find("custom-container", 1, true) then
+        for _ = 1, #M.searchResults do
+            if not view.showMoreButton or not view.showMoreButton:IsShown() then break end
+            MenuWorld.FireScript(view.showMoreButton, "OnClick")
+        end
+    end
+    for i, item in ipairs(full and view.rows or palette.rows) do
+        local hit = full and item.rec or palette.visibleResults[i]
+        local title = full and item.button or item
+        if hit and title:IsVisible() and field(hit, "controlId") == "menu2.uf_player." .. suffix then
+            local switch = title._msuf2SearchSwitch
+            local path = full and item.path or title._msuf2PaletteBreadcrumb
+            return switch and switch:IsVisible() and switch, title, path:GetText(), hit
+        end
+    end
+    error("missing " .. suffix .. " for " .. query)
+end
+local function Click(b)
+    assert(b:IsVisible() and b:IsEnabled())
+    MenuWorld.FireScript(b, "OnClick", "LeftButton")
+    Drain()
+end
+local function Player() return mw.env.MSUF_DB.player end
+local function Layers(a, b, c)
+    local p = Player()
+    assert(p.texLayerEnabled == a and p.texLayer2Enabled == b and p.texLayer3Enabled == c, "wrong texture layer")
+end
+local texture = "unit.texture_layer.enabled"
+local second = "player.texLayer2Enabled"
+local switch, title, path, hit = Result(second, texture)
+assert(not switch._current)
+Click(switch)
+Layers(false, true, false)
+assert(path:find("Texture 2", 1, true), path)
+Click(switch)
+Layers(false, false, false)
+local function NoSwitch(t)
+    local rec = { key = "uf_player", kind = "toggle", exactTarget = t }
+    assert(M.Search.PaintSwitch(parent, rec, second) == 0, "ambiguous or conflicting switch")
+end
+local id = field(hit, "controlId")
+NoSwitch({ controlId = id })
+NoSwitch({ controlId = id, settingKey = second, prepareKind = "unitTextureLayer", prepareValue = "3_setup" })
+NoSwitch({ controlId = id, settingKey = second, editorScope = "target" })
+Click(title)
+assert(M.cache[M.activeKey].editorUI.inspectedSetting.savedKey == second)
+local first = "player.texLayerEnabled"
+local mirror = "unit.texture_layer.mirrorh"
+Click(Result("player.texLayer3Enabled", texture, true))
+Layers(false, false, true)
+assert(not Result(first, texture, true)._current)
+assert(not Result("player.texLayerMirrorH", mirror, true), "inactive first layer borrowed the third gate")
+Click(Result("player.texLayer3Enabled", texture, true))
+Click(Result("player gradient texture layer", texture, true))
+Layers(true, false, false)
+Click(Result("player.texLayerMirrorH", mirror, true))
+assert(Player().texLayerMirrorH and not Player().texLayer3MirrorH)
+assert(M.Undo())
+Drain()
+assert(not Player().texLayerMirrorH)
+assert(M.Redo())
+Drain()
+assert(Player().texLayerMirrorH and not Player().texLayer3MirrorH)
+
+local custom = "player custom container 1"
+local function Container(i) return M.AurasParts.Model.CustomContainer("player", i, true) end
+local function CheckCustom(suffix, group, key, full)
+    local function Value(i)
+        local item = Container(i)
+        return (group and item[group] or item)[key]
+    end
+    local old2, old3, old4 = Value(2), Value(3), Value(4)
+    local toggle, caption = Result(custom, "auras.custom-container." .. suffix, full)
+    local old = toggle._current
+    Click(toggle)
+    assert(Value(1) == not old and Value(2) == old2 and Value(3) == old3 and Value(4) == old4, suffix)
+    Click(toggle)
+    assert(toggle._current == old and Value(1) == old, suffix)
+    Click(caption)
+    local owner = M.cache[M.activeKey].editorUI.inspectedSetting
+    assert(owner.savedKey == "auras3.customContainers.perUnit.player.items.1." .. (group and group .. "." or "") .. key)
+end
+CheckCustom("setup.enabled", nil, "enabled", true)
+CheckCustom("filters.onlymine", "filters", "onlyMine", true)
+CheckCustom("appearance.tooltip", "placed", "showTooltip", true)
+local cancelable = "auras.custom-container.filters.cancelable"
+local offered = assert(Result(custom, cancelable, true))
+local filters = Container(1).filters
+local original = filters.cancelable
+Container(1).auraType = "DEBUFF"
+Click(offered)
+assert(not offered:IsShown() and filters.cancelable == original, "a stale filter bypassed the editor prerequisite")
+Container(1).auraType = "BUFF"
+if not mw.core.Client.IsClassic then CheckCustom("appearance.animate-new-icons", "placed", "animateNewIcons", false) end
+
+local pending = Result(second, texture, true)
+local widgets = mw.world.widgets
+assert(M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED") and not mw.env.InCombatLockdown())
+MenuWorld.FireScript(pending, "OnClick", "LeftButton")
+Layers(true, false, false)
+widgets:SetCombat(true)
+Click(pending)
+Layers(true, false, false)
+assert(M.Search.PaintSwitch(parent, hit, second) == 0)
+widgets:SetCombat(false)
+assert(not M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED"))
+Click(pending)
+Layers(true, true, false)
+
 -- A folded provider row (Suite: the same switch on several bars) only opens: no switch, no write.
 local writes = 0
 local function Switch(_, value) if value ~= nil then writes = writes + 1 end return true end
