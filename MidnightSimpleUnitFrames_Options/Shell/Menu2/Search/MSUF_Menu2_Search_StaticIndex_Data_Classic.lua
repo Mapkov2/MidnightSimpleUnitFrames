@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "D4E38C58E928AEB3FEF6D1B680B15FE4B5F21B9F1B7ACC4372C0F04838876589"
+Search.StaticIndexSourceSha256 = "77EE248305B6FE6E8C467B5E469F966A0DB827A74FF040D1CAAE30E83AB3DB58"
 Search.StaticIndexRecordCount = 4811
 Search.StaticIndexClientMasks = "|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|ll|||||||||||||||||||||||||||l||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||pppppp|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllllllllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||||||||||||||p||||||||||||||||||||||||||p|||||||||||p|||||||||||||||||||||||||p||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||p||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||p||||x||||||xx||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||x||||||||||||||||||||||||||||||x|||||||x||||||||x|||||||||||||||||||||||xpx|||||x||||||||||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||||x||||||x|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||l|||l||l|||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxhhhxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ddddd||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||lll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||l|||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -8663,8 +8663,8 @@ Synced with Style > Icon Skins. Choose a skin for all icons, or No skin to use y
 Adds Blizzard's temporary weapon-enchantment buttons to the Player Buff container. This is one shared setting and uses the native aura flow without an MSUF ticker or OnUpdate.
 Power anchors use the Player power bar when it is visible; otherwise the extra health bar falls back to the Class Resource anchor.
 Visible behind the filled health. At full health the fill covers the background; Outline 0 does not disable this texture.
-Orders the class resource bar and pips. Their numbers, rune times and Ebon Might time use Text layer (0-30) instead.
-Orders Class Resource numeric text, Rune times and the Ebon Might duration text independently from the Class Resource bar and Player Power text.
+Orders the class resource bar and pips. Their numbers and rune times use Text layer (0-30) instead.
+Orders Class Resource numeric text and Rune times independently from the Class Resource bar and Player Power text.
 Moves the Player power bar out of the unit frame. Anchor connects it to the Class Resources stack; Sync only follows the stack width. In Automatic mode, Augmentation Evoker uses this bar for Ebon Might; an explicit Mana selection keeps it as Mana.
 Shows a second player health bar. The player frame keeps its own health bar, so health can show twice.
 Global follows the normal MSUF health color mode. Class Color forces your class color. Dark Mode forces the configured dark bar color. Health gradient colors only this bar by current health.
@@ -8676,7 +8676,7 @@ Resource helpers stay visible when Player is hidden. Marks and mana overlays kee
 Used only when Shape is Orb. Follow Player Power inherits the Player power orb size instead.
 Controls only the extra health bar outline. Bar uses four outside border edges; shapes use their fixed edge texture. 0 disables only the outline.
 Orders only the detached power bar, not the class resource pips or their text.
-Orders only the normal Player Power text. The visible Essence count and Ebon Might time belong to Class Resource text.
+Orders the Player Power text, including the Ebon Might time. The visible Essence count belongs to Class Resource text.
 Edge strength of every detached Player power shape, including Bar, Round, Crystal and Orb. 0 disables only that edge.
 Simple presets for Player power text while detached power is managed by Class Resources. Custom Slots means the existing slot layout is kept until you choose a preset.
 Off by default. Moves, fades and hides with the alt mana bar and uses the All frames font and number style.
@@ -9806,9 +9806,9 @@ visuals class power
 bar visible behind the filled health at full health the fill covers the background outline 0 does not disable this texture8
 class power visibility
 display show power
-display power frame offset orders the class resource bar and pips their numbers rune times and ebon might time use text layer 0 30 instead9
+display power frame offset orders the class resource bar and pips their numbers and rune times use text layer 0 30 instead9
 display power
-visuals power orders class resource numeric text rune times and the ebon might duration text independently from the class resource bar and player power text10
+visuals power orders class resource numeric text and rune times independently from the class resource bar and player power text10
 visuals
 alt
 alt separator
@@ -9838,7 +9838,7 @@ alt show
 bar used only when shape is orb follow player power inherits the player power orb size instead19
 bar controls only the extra health bar outline bar uses four outside border edges shapes use their fixed edge texture 0 disables only the outline20
 bar frame level offset orders only the detached power bar not the class resource pips or their text21
-orders only the normal player power text the visible essence count and ebon might time belong to class resource text22
+orders the player power text including the ebon might time the visible essence count belongs to class resource text22
 bold
 bar offset
 edge strength of every detached player power shape including bar round crystal and orb 0 disables only that edge23
