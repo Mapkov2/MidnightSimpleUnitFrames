@@ -318,7 +318,14 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
         local function SetTools(left)
             snap:GetScript("OnClick")(snap)
             grid:GetScript("OnMouseWheel")(grid, 1)
+            local enabled = em.Grid.GetEnabled()
+            grid:GetScript("OnEnter")(grid)
             grid:GetScript("OnMouseUp")(grid, "LeftButton")
+            grid:GetScript("OnLeave")(grid)
+            local r, g, b = tools._stepFS:GetTextColor()
+            local bg = grid._stateBg.colorTexture
+            Check(enabled ~= em.Grid.GetEnabled() and r == bg[1] and g == bg[2] and b == bg[3],
+                "leaving Grid restored the label color from before the click")
             backdrop:GetScript("OnMouseUp")(backdrop, "LeftButton")
             grip:GetScript("OnMouseDown")(grip, "LeftButton")
             cursorX = cursorX + 60

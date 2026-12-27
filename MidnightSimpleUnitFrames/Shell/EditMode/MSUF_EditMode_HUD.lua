@@ -1018,13 +1018,15 @@ function HUD.RefreshControls(force)
         end
         if gridWidget._msufEnabled ~= enabled then
             gridWidget._msufEnabled = enabled
-            if enabled then
-                stepFS:SetTextColor(TH.okR, TH.okG, TH.okB, 0.95)
-                if gridWidget._stateBg then gridWidget._stateBg:SetColorTexture(TH.okR, TH.okG, TH.okB, 0.18) end
+            local r, g, b = TH.okR, TH.okG, TH.okB
+            if not enabled then r, g, b = TH.exitR, TH.exitG, TH.exitB end
+            local base = gridWidget._msufHoverAccentActive and gridWidget._msufHoverAccentBase
+            if base then
+                base[1], base[2], base[3], base[4] = r, g, b, 0.95
             else
-                stepFS:SetTextColor(TH.exitR, TH.exitG, TH.exitB, 0.95)
-                if gridWidget._stateBg then gridWidget._stateBg:SetColorTexture(TH.exitR, TH.exitG, TH.exitB, 0.20) end
+                stepFS:SetTextColor(r, g, b, 0.95)
             end
+            gridWidget._stateBg:SetColorTexture(r, g, b, enabled and 0.18 or 0.20)
         end
     end
     if snapToggle and EM2.Snap then SetActive(snapToggle, EM2.Snap.IsEnabled()) end
