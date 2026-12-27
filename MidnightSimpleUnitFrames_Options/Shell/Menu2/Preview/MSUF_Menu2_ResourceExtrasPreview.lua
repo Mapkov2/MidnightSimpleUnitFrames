@@ -165,6 +165,11 @@ local function PaintBars(entry, frame, cp, bars, player, specIndex)
     local powerType, token = UnitPowerType("player")
     barsAux:Configure(frame, cp, bars, player, class, specIndex, 0, 1, powerType or 0, token or "MANA", true)
     local health, slots = barsAux:PaintHP(.74)
+    if bars.showAltMana then
+        local scene, ownership = barsAux.CP, barsAux.ownership
+        ownership.eleMaelstrom, ownership.shadowMana = MSUF.ClassPowerConfig.ResolveAutoMana(
+            bars.showClassPower ~= false and scene.visible, class, scene.powerType, scene.renderMode)
+    end
     frame._msufSceneExtraHealth, frame._msufSceneAltMana = health, barsAux:PaintMana(.68)
     -- The texts the editor's handles are placed around (UnitPreview_Presentation RESOURCE_HANDLES).
     slots = health and slots or NONE

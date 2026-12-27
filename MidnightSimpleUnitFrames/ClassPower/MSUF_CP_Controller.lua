@@ -963,6 +963,12 @@ end
 --- unchanged: every stage runs exactly where its body used to sit inline.
 local Refresh = {}
 
+--- A continuous Maelstrom or Insanity row leaves the Player bar to Mana.
+function MSUF.ClassPowerConfig.ResolveAutoMana(enabled, class, powerType, renderMode)
+    if not enabled or renderMode ~= CPK.MODE.CONTINUOUS then return false, false end
+    return class == "SHAMAN" and powerType == PT.Maelstrom, class == "PRIEST" and powerType == PT.Insanity
+end
+
 --- Player Power source override. Missing/AUTO preserves the exact existing
 --- profile behavior below (Elemental/Shadow row ownership and Aug Ebon
 --- Might). MANA is explicit, applies only to a real player Mana pool, and
@@ -972,13 +978,7 @@ function Refresh.ResolveDisplayOwnership(cpEnabled, powerType, renderMode)
     local playerManaEnabled = CPConfig.PlayerManaOverrideEnabled(inVehicle)
     local playerManaOverride = playerManaEnabled and not inVehicle or false
     local wasDisplayMana = CPConst.PowerOwnership.displayMana == true
-
-    --- Elemental: AUTO keeps the current ownership contract. When Maelstrom
-    --- owns MSUF's Class Resource row, the ordinary Player surface shows Mana.
-    local isEleMaelstrom = (cpEnabled and PLAYER_CLASS == "SHAMAN"
-        and powerType == PT.Maelstrom and renderMode == CPK.MODE.CONTINUOUS) or false
-    local isShadowMana = (cpEnabled and PLAYER_CLASS == "PRIEST"
-        and powerType == PT.Insanity and renderMode == CPK.MODE.CONTINUOUS) or false
+    local isEleMaelstrom, isShadowMana = MSUF.ClassPowerConfig.ResolveAutoMana(cpEnabled, PLAYER_CLASS, powerType, renderMode)
     local displayManaChanged = wasDisplayMana
         ~= (playerManaOverride or isEleMaelstrom or isShadowMana)
     CPConst.PowerOwnership:SetDisplay(CPConst.PowerOwnership.playerManaOverride, isEleMaelstrom, isShadowMana)

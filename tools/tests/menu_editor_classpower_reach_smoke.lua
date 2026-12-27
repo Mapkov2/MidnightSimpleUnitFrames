@@ -163,6 +163,41 @@ do
     mw.env.C_CurveUtil = curves
     altMana.enabled = false
     assert(Marks("Resource marks", "own") == 0, "a disabled Alternative mana mark stayed")
+    if client == "Mainline" then
+        local player, box = mw.env.MSUF_DB.player, ui.unitBox
+        local oldSource, oldEnabled, oldSpec = player.playerPowerSource, bars.showClassPower, M._msuf2ClassPowerPreviewSpecKey
+        local function CheckMana(class, id, spec, power, token, key)
+            local oldSwitch, oldHealth = bars[key], bars.playerHPBarEnabled
+            mw.env.UnitClass = function() return class, class, id end
+            mw.env.UnitPowerType = function() return power, token end
+            M._msuf2ClassPowerPreviewSpecKey = spec
+            local function Check(enabled, special, source, expected)
+                bars.showClassPower, bars[key], player.playerPowerSource = enabled, special, source
+                box:RequestRefresh("TEST_ALT_MANA_OWNERSHIP")
+                mw:RunTimers()
+                local bar = box.mock._body._msufSceneAltMana
+                assert((bar and bar:IsShown() or false) == expected,
+                    spec .. ": wrong alternative mana visibility for " .. source .. ", row=" .. tostring(enabled) .. ", special=" .. tostring(special))
+                local container = entry.barsPainter.AM.container
+                assert((container and container:IsShown() or false) == expected, spec .. ": stale alternative mana container")
+            end
+            Check(true, false, "AUTO", true)
+            Check(true, true, "AUTO", false)
+            bars.showAltMana, bars.playerHPBarEnabled = false, true
+            Check(true, false, "AUTO", false)
+            bars.showAltMana, bars.playerHPBarEnabled = true, oldHealth
+            Check(true, false, "AUTO", true)
+            Check(true, true, "AUTO", false)
+            Check(false, true, "AUTO", true)
+            Check(true, true, "AUTO", false)
+            Check(true, false, "AUTO", true)
+            Check(true, false, "MANA", false)
+            bars[key] = oldSwitch
+        end
+        CheckMana("PRIEST", 5, "priest_shadow", 13, "INSANITY", "showShadowMana")
+        CheckMana("SHAMAN", 7, "shaman_elemental", 11, "MAELSTROM", "showEleMaelstrom")
+        player.playerPowerSource, bars.showClassPower, M._msuf2ClassPowerPreviewSpecKey = oldSource, oldEnabled, oldSpec
+    end
     mw.env.UnitPowerMax, mw.env.UnitPowerType, bars.showAltMana, bars.resourceMarks = oldMax, oldType, oldShown, oldMarks
     mw.env.UnitClass = oldClass
     ui:SelectPart("Class resource")
