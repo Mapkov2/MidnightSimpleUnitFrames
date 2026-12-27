@@ -14,6 +14,7 @@ MSUF.GF = GF
 
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
+local issecretvalue = issecretvalue
 local UIParent = UIParent
 local IsInGroup = IsInGroup
 local IsInRaid = IsInRaid
@@ -137,8 +138,25 @@ local SMALL_RAID_PROXY_VISIBILITY = "[@raid6,exists] show; hide"
 local smallRaidProxy
 local softParked
 
+local function ApplyScheduledOwnership()
+  local reason = applyScheduled
+  applyScheduled = nil
+  GF.ApplyBlizzardGroupFrameOwnership(reason)
+end
+
+local function ScheduleApply(reason)
+  if applyScheduled then return end
+  applyScheduled = reason or true
+  C_Timer.After(0, ApplyScheduledOwnership)
+end
+
+local function OnRaidProxyShown()
+  ScheduleApply("raid-proxy-shown")
+end
+
 local function SetSmallRaidProxyReveal(reveal)
   if not smallRaidProxy or smallRaidProxy:GetAttribute("msufRevealRaid") == reveal then return end
+  smallRaidProxy:SetScript("OnShow", reveal and OnRaidProxyShown or nil)
   smallRaidProxy:SetAttribute("msufRevealRaid", reveal)
   -- Let the next native driver update make the visibility change.
   smallRaidProxy:SetAttribute("state-msuf-smallraid", nil)
@@ -250,6 +268,7 @@ local function HideFrame(frame, soft, unregister)
     softParked = frame
   elseif softParked == frame then
     softParked = nil
+    SetSmallRaidProxyReveal(nil)
   end
 
   if InCombat() and frame.IsProtected and frame:IsProtected() then
@@ -267,6 +286,11 @@ local function HideFrame(frame, soft, unregister)
   return frame
 end
 
+local function IsKnownVisible(frame)
+  local visible = frame:IsVisible()
+  return not issecretvalue(visible) and visible
+end
+
 --- Only the native driver may reveal the proxy before returning the container.
 local function ReleaseSoftHiddenFrame(frame)
   frame = ResolveFrame(frame)
@@ -275,13 +299,18 @@ local function ReleaseSoftHiddenFrame(frame)
     return false
   end
   if InCombat() then return false end
-  if not (smallRaidProxy and smallRaidProxy:IsVisible()) then
+  if not (smallRaidProxy and IsKnownVisible(smallRaidProxy)) then
     SetSmallRaidProxyReveal(true)
     return false
   end
   local parent = info.original or UIParent
-  local restoreParent = frame:GetParent() == smallRaidProxy
-  if restoreParent and not parent:IsVisible() then return false end
+  local current = frame:GetParent()
+  if issecretvalue(current) then return false end
+  local restoreParent = current == smallRaidProxy
+  if restoreParent and not IsKnownVisible(parent) then
+    SetSmallRaidProxyReveal(true)
+    return false
+  end
   info.hidden, info.soft = false, nil
   softParked = nil
   if restoreParent then frame:SetParent(parent) end
@@ -782,6 +811,10 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     and not IsForbidden(compactParty)
     and compactParty.UnregisterAllEvents ~= nil
     and not unregisteredFrames[compactParty]
+  -- The driver or original parent can become visible without a roster change.
+  if softParked and not smallRaidPark and not raidUsesMSUF and raidMode ~= "NONE" then
+    ReleaseSoftHiddenFrame(softParked)
+  end
   local sig = "on|" .. tostring(groupCount)
     .. "|" .. tostring(inRaid)
     .. "|" .. tostring(raidKind)
@@ -814,9 +847,6 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
   elseif smallRaidPark then
     SetSmallRaidProxyReveal(nil)
     HideFrame(CompactRaidFrameContainer, true)
-  else
-    ReleaseSoftHiddenFrame(CompactRaidFrameContainer)
-    ApplyDisabledRaidFallback(raidMode, quietRaidContainer)
   end
 
   --- The manager tab is independent from the secret-aware unit-frame owners.
@@ -825,18 +855,6 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
   RefreshRosterEventRegistration()
   lastOwnershipSig = sig
   return true
-end
-
-local function ScheduleApply(reason)
-  if applyScheduled then
-    return
-  end
-  applyScheduled = reason or true
-  C_Timer.After(0, function()
-    local r = applyScheduled
-    applyScheduled = nil
-    GF.ApplyBlizzardGroupFrameOwnership(r)
-  end)
 end
 
 local function FlushPending()

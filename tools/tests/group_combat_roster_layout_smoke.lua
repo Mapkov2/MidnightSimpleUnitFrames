@@ -701,8 +701,10 @@ local function PartyAlongsideRaid()
 end
 
 local function NativeRaidFallbackAlongsideParty()
-  local proxy, driver
+  local proxy, driver, owner
+  local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
   local function Tick(h)
+    local shown = proxy:IsShown()
     local value = h.env.UnitExists("raid6") and "show" or "hide"
     local state = "state-" .. driver
     h.RunSecure(function()
@@ -715,10 +717,14 @@ local function NativeRaidFallbackAlongsideParty()
         handler()
       end
     end)
+    -- Only secure headers dispatch their own OnShow in this fixture.
+    local onShow = proxy:GetScript("OnShow")
+    if not shown and proxy:IsShown() and onShow then onShow(proxy) end
   end
 
   local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
     local env = world.env
+    env.issecretvalue = secrets.IsSecret
     local register = env.RegisterStateDriver
     env.RegisterStateDriver = function(frame, state, condition)
       if frame:GetName() ~= "MSUF_GF_BlizzardSmallRaidParent" then return register(frame, state, condition) end
@@ -727,6 +733,10 @@ local function NativeRaidFallbackAlongsideParty()
       Tick(world)
     end
   end })
+  for _, frame in ipairs(h.widgets.frames) do
+    local handler = frame.scripts and frame.scripts.OnEvent
+    if handler and debug.getinfo(handler, "S").source:match("MSUF_UF_Group_Blizzard%.lua$") then owner = frame end
+  end
   local parent = h.env.CreateFrame("Frame", nil, h.env.UIParent)
   local container = h.env.CreateFrame("Frame", "CompactRaidFrameContainer", parent)
   h.env.CompactRaidFrameContainer = container
@@ -746,12 +756,18 @@ local function NativeRaidFallbackAlongsideParty()
   Tick(h)
   assert(Visible(container) and Ordered(h, assert(gf.headers.party)) == "player,party1,party2" and not gf.headers.raid,
     "parallel Party mode must coexist with the configured Blizzard raid frames")
+  -- Checking pending ownership before the signature adds four roster5 VM instructions, with one fewer fixture call.
+  local function Released()
+    assert(Visible(container) and container:GetParent() == parent, "visible native parent should regain the container")
+    assert(not owner:IsEventRegistered("GROUP_ROSTER_UPDATE"), "released raid still has an ownership listener")
+  end
   parent:Hide()
-  gf.ApplyBlizzardGroupFrameOwnership("addon-loaded:test")
+  h:RunDeferred()
   assert(Visible(container) and container:GetParent() == proxy, "reparenting must preserve effective visibility")
   parent:Show()
-  gf.ApplyBlizzardGroupFrameOwnership("addon-loaded:test")
-  assert(Visible(container) and container:GetParent() == parent, "visible native parent should regain the container")
+  h:Event("GROUP_ROSTER_UPDATE")
+  h:RunDeferred()
+  Released()
   Tick(h)
 
   party.showPartyInRaid = false
@@ -770,6 +786,22 @@ local function NativeRaidFallbackAlongsideParty()
   assert(not Visible(container) and not gf.headers.party, "only the secure driver may reveal the raid")
   Tick(h)
   assert(Visible(container) and not gf.headers.raid, "disabling replacement stranded Blizzard raid frames")
+  h:RunDeferred()
+  Released()
+  Replace(true)
+  Tick(h)
+  Replace(false)
+  Replace(true)
+  Tick(h)
+  assert(not Visible(container) and owner:IsEventRegistered("GROUP_ROSTER_UPDATE"), "renewed replacement lost the proxy")
+  Replace(false)
+  h:EnterCombat()
+  Tick(h)
+  h:RunDeferred()
+  assert(Visible(container) and container:GetParent() == proxy, "combat must hold the handback")
+  h:LeaveCombat()
+  h:RunDeferred()
+  Released()
   Replace(true)
   Tick(h)
   h:EnterCombat()
@@ -786,6 +818,34 @@ local function NativeRaidFallbackAlongsideParty()
   h:RunDeferred()
   Tick(h)
   assert(Visible(container) and not gf.headers.party, "deferred release stranded Blizzard raid frames")
+  local visible = parent.IsVisible
+  local secret = secrets.New("boolean")
+  parent.IsVisible = function() return secret end
+  local stop = secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Blizzard.lua", { strict = true })
+  h:RunDeferred()
+  assert(container:GetParent() == proxy, "opaque parent visibility allowed a handback")
+  parent.IsVisible = visible
+  local getParent = container.GetParent
+  container.GetParent = function() return secrets.New("table") end
+  gf.ApplyBlizzardGroupFrameOwnership("lean-runtime")
+  container.GetParent = getParent
+  local misuse = stop()
+  assert(#misuse == 0, misuse[1])
+  assert(container:GetParent() == proxy and owner:IsEventRegistered("GROUP_ROSTER_UPDATE"),
+    "opaque hierarchy dropped ownership")
+  h:Event("GROUP_ROSTER_UPDATE")
+  h:RunDeferred()
+  Released()
+
+  Replace(true)
+  Tick(h)
+  Replace(false)
+  raid.blizzardFallbackMode = "NONE"
+  gf.RefreshHeaderLayout("raid")
+  Tick(h)
+  h:RunDeferred()
+  assert(not Visible(container) and container:GetParent() ~= proxy and not proxy:GetScript("OnShow"),
+    "hard ownership must cancel pending handback")
   assert(#h.violations == 0, h.violations[1])
 end
 
