@@ -567,7 +567,7 @@ local function KeepBest(rows, limit, rec)
     end
 end
 
-local function CurateSearchResults(results, support, normalized, job, deadline)
+local function CurateSearchResults(results, support, normalized, job, deadline, part)
     local selection = job and job.selection
     local top = selection and selection.top or 0
     if #results > 48 then
@@ -618,7 +618,7 @@ local function CurateSearchResults(results, support, normalized, job, deadline)
             eligible[#eligible + 1] = rec
         end
     end
-    return SearchIndexBuild.Collect(eligible)
+    return SearchIndexBuild.Collect(eligible, part)
 end
 
 -- The frame page the player is on: the unit editor names its frame; a fold opens that frame first.
@@ -632,9 +632,10 @@ end
 
 --- The result list from ranked rows: one row per destination, the same setting on several frames folded into its
 --- best-ranked row (the frame the player is on leads), at most SEARCH_MAX_RESULTS rows.
-function SearchIndexBuild.Collect(results)
+function SearchIndexBuild.Collect(results, part)
     local curated, destinations = {}, {}
     local folds, foldOf, foldAt = nil, nil, nil
+    local owner = part and part.foldRelated and part.page
     local here = ActiveFramePage()
     for i = 1, #results do
         local rec = results[i]
@@ -658,9 +659,10 @@ function SearchIndexBuild.Collect(results)
             -- The same setting on several frames is one result: the best-ranked frame opens, the others are named.
             local foldKey, foldName = SearchIndexBuild.FoldKey(rec)
             local first = foldKey and foldOf and foldOf[foldKey]
+            local related = owner and rec.key ~= owner and target and target.prepareKind == part.kind
             if first then
                 local fold = folds[first]
-                if rec.key == here and first.key ~= here and (rec.score or 0) == (first.score or 0)
+                if not related and rec.key == here and first.key ~= here and (rec.score or 0) == (first.score or 0)
                     and (rec.wordScore or 0) == (first.wordScore or 0) then
                     -- On a tie the player's own frame leads (a frame named in the query wins on score): it takes the
                     -- slot, the old leader joins the named frames.
@@ -670,7 +672,8 @@ function SearchIndexBuild.Collect(results)
                 else
                     fold.names[#fold.names + 1], fold.members[#fold.members + 1] = foldName, rec
                 end
-            else
+            elseif not related then
+                -- Related views from another frame may join a fold, never lead it.
                 if foldKey then
                     folds, foldOf, foldAt = folds or {}, foldOf or {}, foldAt or {}
                     foldOf[foldKey], foldAt[foldKey] = rec, #curated + 1
@@ -707,6 +710,12 @@ function SearchIndexBuild.FoldKey(rec)
     local unit = type(rec.key) == "string" and rec.key:match("^uf_(%a+)$")
     local id = unit and Search.StaticIndex.TargetField(rec, "controlId")
     if not id then return GroupFoldKey(rec) end
+    local exact = rec.exactTarget
+    local view = exact.prepareValue
+    if view and (exact.prepareKind == "unitTextureLayer" or exact.prepareKind == "unitAuraWorkspace" and view:find("^custom%d+_")) then
+        if rec.exactQueryHit then return end
+        id = id .. "\031" .. view
+    end
     local name = UNIT_FOLD_NAMES[unit]
     if not name then
         local module = M.EditorShell and M.EditorShell.Module("unitframes")
@@ -937,6 +946,8 @@ local function ScopedQueryResult(rec, target)
     exact.settingKey, exact.prepareKind, exact.prepareValue = setting, kind, value
     if target.editorScope then exact.editorScope = target.editorScope end
     result.exactTarget = exact
+    local part = kind and Search.UnitPartName(rec.key, exact, M.Tr)
+    if part then result.hint = rec.title .. " > " .. part end
     if target.indicatorLabel then
         result.hint = rec.title .. " > " .. target.indicatorLabel
         result.labelNorm = NormalizeSearchText(target.displayLabel)
@@ -1002,6 +1013,110 @@ local function QueryFrameScope(text)
     return owner, bestWord
 end
 
+-- Only an editor part can qualify a slot number. Keep the remaining words for the control within it.
+local function PartPhrase(text, label, slot)
+    local english = NormalizeSearchText(label)
+    if slot then english = english:gsub("1", slot) end
+    if ScopeWord(text, english) then return english end
+    local translated = NormalizeSearchText(M.Tr(label))
+    if slot then translated = translated:gsub("1", slot) end
+    if translated ~= english and ScopeWord(text, translated) then return translated end
+end
+
+local function SizeAlias(subject)
+    local terms = SearchData.QUERY_ALIASES[subject]
+    if not terms then return false end
+    local width, height
+    for i = 1, #terms do
+        if terms[i] == "width" then width = true end
+        if terms[i] == "height" then height = true end
+    end
+    return width and height
+end
+
+local function PartSubject(text, scope, scopePhrase, named, layer)
+    -- A complete container name can consume part of a longer frame name in compact input.
+    if named and scope ~= "player" and (scope == "target" or not text:find(scopePhrase, 1, true)) then
+        local unit, word = QueryFrameScope(text)
+        if not unit then return text, scope, scopePhrase, text:find("%d") ~= nil end
+        if unit == "player" or not M.AuraLists.Supports(unit, "Dots on target") then return end
+        scope, scopePhrase = unit, word
+    end
+    if text == scopePhrase then return "", scope, scopePhrase end
+    local rest = scope and TrimText((text:gsub(scopePhrase, "", 1))) or text
+    if rest:find("  ", 1, true) then rest = rest:gsub("  +", " ") end
+    if scopeWords[rest] then return end
+    local other, word = QueryFrameScope(rest)
+    if not other then return rest, scope, scopePhrase, rest:find("%d") ~= nil end
+    local captions = SEARCH_STATE.captions
+    if captions[rest] then return rest, scope, scopePhrase, true end
+    -- The recognized frame can follow a CJK caption without a space.
+    if layer and text:sub(-#word) == word then
+        local title = TrimText(text:sub(1, -#word - 1))
+        if captions[title] then return title, other, word, true end
+    end
+end
+
+local function QueryPart(text, scope, scopePhrase)
+    local slot, nextAt = text:match("(%d+)()")
+    local layer, custom, phrase
+    -- In some locales the full layer name ends in the short texture name.
+    local label = slot and PartPhrase(text, "Texture Layer")
+    while slot do
+        local full = label and label .. " " .. slot
+        layer = full and ScopeWord(text, full) and full or PartPhrase(text, "Texture 1", slot)
+        custom = PartPhrase(text, "Custom container 1", slot) or PartPhrase(text, "Custom 1", slot)
+        phrase = layer or custom
+        if phrase then break end
+        slot, nextAt = text:match("(%d+)()", nextAt)
+    end
+    local named = scope and PartPhrase(text, scope == "player" and "Defensive Buffs" or "Dots on target")
+    if not phrase and not named then return nil, scope, scopePhrase end
+    local family = layer and "unitTextureLayer=" or "unitAuraWorkspace=custom"
+    if layer and custom or named and (layer or slot and slot ~= "4") then
+        return { ambiguous = true, family = family }, scope, scopePhrase
+    end
+    if named then
+        text = text:gsub(named, "", 1)
+        slot = slot or "4"
+    end
+    if phrase then text = text:gsub(phrase, "", 1) end
+    local rest, unit, word, captionOnly = PartSubject(TrimText(text), scope, scopePhrase, named, layer)
+    -- An invalid part has no page to promote and must not redirect unrelated results.
+    if not rest then return { ambiguous = true, family = family }, scope, scopePhrase end
+    local part = { page = unit and "uf_" .. unit, kind = layer and "unitTextureLayer" or "unitAuraWorkspace",
+        prefix = (layer and slot or "custom" .. slot) .. "_", family = family, subject = rest, captionOnly = captionOnly }
+    if layer and rest ~= "" and not captionOnly
+        and (rest == "size" or rest == NormalizeSearchText(M.Tr("Size")) or SizeAlias(rest)) then part.dimensions = true end
+    return part, unit, word
+end
+
+local function MatchesPart(rec, part)
+    local exact = rec.exactTarget
+    local contracts = exact and exact.prepareContracts
+    if not contracts then return false end
+    if part.subject == "" then
+        if rec.kind ~= "toggle" or not exact.controlId or not exact.controlId:match("%.enabled$") then return false end
+        if not contracts:find("_setup=", 1, true) then return false end
+    elseif part.dimensions then
+        local id = exact.controlId
+        if not id or not (id:match("%.width$") or id:match("%.height$")) then return false end
+    elseif part.subject ~= rec.labelNorm and part.subject ~= rec.sourceLabelNorm then
+        return false
+    end
+    return contracts:find(part.family, 1, true) ~= nil
+end
+
+local function PartTarget(rec, part, contracts)
+    if part.ambiguous then return false end
+    -- Keep related rows folded across frames, but scope the requested dimensions to their owner.
+    if part.page and rec.key ~= part.page and (not part.foldRelated or MatchesPart(rec, part)) then return false end
+    if part.captionOnly and not MatchesPart(rec, part) then return false end
+    local kind, value, key = Search.StaticIndex.PartView(contracts, part.kind, part.prefix)
+    if not kind or not M.SupportsSearchTarget(rec.key, key, kind, value) then return false end
+    return { prepareKind = kind, prepareValue = value, scopeSetting = key }
+end
+
 local function StoredOwner(setting)
     local prefix = setting and setting:match("^([%a_]+)%.")
     if prefix == "general" then prefix = setting:match("^general%.([a-z]+)[A-Z]") end
@@ -1011,16 +1126,17 @@ local function StoredOwner(setting)
     end
 end
 
-local function FrameTarget(rec, scope, rawKey, cache)
-    if not scope and not rawKey then return end
-    local field = Search.StaticIndex.TargetField
+local function FrameTarget(rec, context)
+    local scope, rawKey, cache = context.frameScope, context.rawSettingKey, context.frameTargetCache
+    local exact = rec.exactTarget
     local recKey = rec.key
-    local key = field(rec, "settingKey")
+    local key = exact and exact.settingKey
     if rawKey and key == rawKey and recKey ~= "opt_colors" then return nil, true end
-    local contracts = field(rec, "prepareContracts")
+    local contracts = exact and exact.prepareContracts
     local cacheKey
     if cache and not rawKey and contracts then
-        cacheKey = recKey .. "\031" .. (key or "") .. "\031" .. contracts
+        -- The two ranking passes can share a part result only for the same source row.
+        cacheKey = context.part and rec or recKey .. "\031" .. (key or "") .. "\031" .. contracts
         local hit = cache[cacheKey]
         if hit ~= nil then
             if hit == false then return false end
@@ -1029,6 +1145,15 @@ local function FrameTarget(rec, scope, rawKey, cache)
             return hit, true
         end
     end
+    local part = context.part
+    if part and contracts and contracts:find(part.family, 1, true) then
+        local target = PartTarget(rec, part, contracts)
+        if cacheKey then cache[cacheKey] = target end
+        return target, target and true
+    end
+    if part and (part.ambiguous or part.captionOnly) and contracts and (contracts:find("unitTextureLayer=", 1, true)
+        or contracts:find("unitAuraWorkspace=custom", 1, true)) then return false end
+    if not scope and not rawKey then return end
     if rawKey and key ~= rawKey and not (contracts and contracts:find("=" .. rawKey, 1, true)) then return end
     local fixed = recKey:match("^uf_(%a+)$")
     local own = StoredOwner(key) or fixed
@@ -1044,7 +1169,7 @@ local function FrameTarget(rec, scope, rawKey, cache)
                 and (not owner or not scopeIds[owner] or owner == "all frames" or M.SupportsFrameScope(owner))
                 and M.SupportsSearchTarget(recKey, setting ~= "*" and setting or nil, kind, value) then
                 local editorScope = recKey == "opt_colors" and owner and owner ~= "all frames" and owner or nil
-                if not editorScope and field(rec, "prepareKind") == kind and field(rec, "prepareValue") == value
+                if not editorScope and exact.prepareKind == kind and exact.prepareValue == value
                     and (setting == "*" or key == setting) then
                     if cacheKey then cache[cacheKey] = true end
                     return nil, true
@@ -1098,6 +1223,14 @@ local function MatchesExactQueryTarget(rec, target)
     return true
 end
 
+local function IsFramePageHint(target, scope)
+    if not scope or not target.pageKey or target.pageKey ~= "uf_" .. scope then return false end
+    for key in pairs(target) do
+        if key ~= "pageKey" then return false end
+    end
+    return true
+end
+
 function SearchIndexBuild.QueryContext(query, caption)
     -- Keep a pasted settings path as an exact destination. Its camelCase words
     -- also find related captions when the current menu has no such path.
@@ -1144,6 +1277,15 @@ function SearchIndexBuild.QueryContext(query, caption)
         requiredMatches = math.max(2, math.ceil(#clauses * 0.55))
     end
     local frameScope, scopePhrase = QueryFrameScope(normalized)
+    -- A page suggestion (e.g. "size") must not erase a slot or a slot conflict.
+    local part
+    if not rawSettingKey and (not exactQueryTarget or IsFramePageHint(exactQueryTarget, frameScope)) then
+        part, frameScope, scopePhrase = QueryPart(normalized, frameScope, scopePhrase)
+        if part and exactQueryTarget then
+            if part.dimensions then part.foldRelated = true end
+            exactQueryTarget = nil
+        end
+    end
     local colorRequested = frameScope and (ScopeWord(normalized, "color") or ScopeWord(normalized, "colour")
         or ScopeWord(normalized, NormalizeSearchText(M.Tr("Color"))))
         and not (ScopeWord(normalized, "mode") or ScopeWord(normalized, NormalizeSearchText(M.Tr("Mode"))))
@@ -1181,6 +1323,7 @@ function SearchIndexBuild.QueryContext(query, caption)
         switchRequested = switchRequested,
         frameScope = frameScope, scopeClauses = scopeClauses, rawSettingKey = rawSettingKey,
         frameTargetCache = frameScope and {} or nil,
+        part = part,
         colorRequested = colorRequested, hasFuzzyClause = hasFuzzyClause,
         equivalentQuery = SearchEquivalentPhrase(normalized),
         supportQuestion = supportQuestion, genericLocationClauses = genericLocationClauses,
@@ -1377,8 +1520,11 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
     local labelNorm = rec.labelNorm
     local sourceLabelNorm = rec.sourceLabelNorm
     local frameTarget, ownerHit
-    if context.rawSettingKey or (matched and context.frameScope and labelNorm ~= normalized and sourceLabelNorm ~= normalized) then
-        frameTarget, ownerHit = FrameTarget(rec, context.frameScope, context.rawSettingKey, context.frameTargetCache)
+    local part = context.part
+    local partHit = part and rec.key == part.page and MatchesPart(rec, part)
+    if partHit or context.rawSettingKey
+        or matched and (part or context.frameScope and labelNorm ~= normalized and sourceLabelNorm ~= normalized) then
+        frameTarget, ownerHit = FrameTarget(rec, context)
     end
     local kind
     if ownerHit then
@@ -1397,9 +1543,9 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
     else
         missedClauses = missedClauses + virtualClauses
     end
-    local keyHit = context.rawSettingKey and ownerHit
+    local keyHit = (context.rawSettingKey or partHit) and ownerHit
     local exactQueryHit = keyHit or (exactQueryTarget ~= nil and MatchesExactQueryTarget(rec, exactQueryTarget))
-    local options = rawget(rec, "choiceSet")
+    local options = rec.kind == "dropdown" and rawget(rec, "choiceSet")
     local optionMatch = options and #normalized >= 5 and options[normalized]
     if exactQueryHit then
         matched, matchedClauses, missedClauses = true, clauseCount, 0
@@ -1486,7 +1632,9 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
         rec.matchedClauses = matchedClauses
         rec.missedClauses = missedClauses
         rec.queryClauseCount = clauseCount
-        return ScopedQueryResult(rec, exactQueryHit and exactQueryTarget or frameTarget)
+        local result = ScopedQueryResult(rec, exactQueryHit and exactQueryTarget or frameTarget)
+        if part and frameTarget then frameTarget.projected = result end
+        return result
     end
 end
 
@@ -1496,7 +1644,7 @@ function SearchIndexBuild.NeedsFuzzyPass(context, results)
     if count == 0 then return true end
     -- An exact destination is authoritative. All literal and synonym matches
     -- have already been collected. A second typo scan cannot improve it.
-    if context.exactQueryTarget or context.rawSettingKey or SEARCH_STATE.captions[context.normalized] then
+    if context.part or context.exactQueryTarget or context.rawSettingKey or SEARCH_STATE.captions[context.normalized] then
         for i = 1, count do
             local row = results[i]
             if row.exactQueryHit or row.labelNorm == context.normalized or row.sourceLabelNorm == context.normalized then return false end
@@ -1519,11 +1667,12 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     local scopeClauses = context.scopeClauses
     local target = context.exactQueryTarget
     -- A page-scoped exact target cannot override a failed clause on any other page.
-    local page = target and target.pageKey
+    local page = target and target.pageKey or context.part and context.part.page
     local settings = SEARCH_STATE.settingKeys
     local rawKey = context.rawSettingKey
     local contractKey = rawKey and "=" .. rawKey
-    local canFastReject = (not target or target.settingKey ~= nil or page)
+    local targetKey = target and target.settingKey
+    local canFastReject = (not target or targetKey ~= nil or page)
         and context.requiredMatches == #clauses and #clauses >= 1
     local c1Terms, c2Terms
     if canFastReject then
@@ -1546,7 +1695,7 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     local find = string.find
     for i = job and job.index or 1, #records do
         local rec = records[i]
-        local hay = haystacks and haystacks[i] or rec.haystack or ""
+        local hay = haystacks[i]
         local skip = false
         if canFastReject then
             if c1Single then
@@ -1568,10 +1717,9 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
                 end
             end
             if skip then
-                local lbl = labelNorms and labelNorms[i] or rec.labelNorm
-                if lbl == normalized or rawget(rec, "choiceSet")
-                    or (page and rec.key == page)
-                    or (target and target.settingKey and settings[i] == target.settingKey) then skip = false
+                if labelNorms[i] == normalized or rec.kind == "dropdown" and rawget(rec, "choiceSet")
+                    or page and rec.key == page and (not context.part or MatchesPart(rec, context.part))
+                    or targetKey and settings[i] == targetKey then skip = false
                 elseif rawKey then
                     local exact = rec.exactTarget
                     local contracts = exact and exact.prepareContracts
@@ -1683,22 +1831,25 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
     end
     -- Keep every exact caption ahead of partial word hits, even when more
     -- than three settings on different pages share the same visible name.
+    -- A pinned part switch precedes the regular caption matches.
+    local lead = MATCHER_LEAD
+    if context and context.part and curated[1] and curated[1].exactQueryHit then lead = lead + 1 end
     for i = 1, #curated do
         local rec = curated[i]
-        if i > MATCHER_LEAD then
+        if i > lead then
             if rec.labelNorm ~= normalized and rec.sourceLabelNorm ~= normalized then break end
         elseif not MatcherLeads(rec, normalized, context, words.covered) then break end
         Add(rec)
     end
-    local scope, rawKey = context and context.frameScope, context and context.rawSettingKey
+    local scoped = context and (context.frameScope or context.rawSettingKey or context.part)
     for i = 1, #words do
         local rec = words[i]
         -- Shared rows keep ranking fields from older queries; the clause matcher did not rank this one now.
         if not fromMatcher[rec] then rec.exactQueryHit, rec.score, rec.matchedClauses, rec.missedClauses = false, 0, 0, 0 end
         -- The frame name is one of the query's words, so the ranking already favours its rows; a group row of
         -- another group frame (party on a raid query) is left out.
-        local target = (scope or rawKey) and FrameTarget(rec, scope, rawKey, context.frameTargetCache)
-        if target ~= false then Add(target and ScopedQueryResult(rec, target) or rec) end
+        local target = scoped and FrameTarget(rec, context)
+        if target ~= false then Add(target and (target.projected or ScopedQueryResult(rec, target)) or rec) end
     end
     for i = 1, #curated do Add(curated[i]) end
     local controls = {}
@@ -1716,7 +1867,7 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
             deduped[#deduped + 1] = rec
         end
     end
-    return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(deduped))
+    return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(deduped, context and context.part))
 end
 
 -- Give a direct answer and real destinations from this build. A query-specific
@@ -1874,7 +2025,8 @@ function SearchPages(query, job, deadline)
                 return nil
             end
         end
-        curated = CurateSearchResults(results, context.supportQuestion and not context.genericLocationQuestion, normalized, job, deadline)
+        curated = CurateSearchResults(results, context.supportQuestion and not context.genericLocationQuestion,
+            normalized, job, deadline, context.part)
         if not curated then return nil end
         local retry = SearchIndexBuild.CompoundRetry(context, curated, job, currentPageKey)
         if retry then return SearchPages(input, retry, deadline) end

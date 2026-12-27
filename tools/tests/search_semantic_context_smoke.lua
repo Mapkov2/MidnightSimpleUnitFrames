@@ -171,6 +171,46 @@ local function CheckNative(api, locale, targetField, displayedLocale)
         assert(not row.exactQueryHit, locale .. " problem report forced a setting: " .. questions[4])
     end
 end
+local function CheckDimensions(api, query, unit, slot)
+    local prefix = unit .. ".texLayer" .. (slot == 1 and "" or slot)
+    local found = {}
+    for i, row in ipairs(api.SearchPages(query)) do
+        local exact = row.exactTarget
+        if exact and exact.prepareKind == "unitTextureLayer" then
+            assert(row.key == "uf_" .. unit and exact.prepareValue:match("^(%d+)_") == tostring(slot), query .. " -> " .. exact.prepareValue)
+            if i <= 6 and row.kind == "slider" then found[exact.settingKey] = true end
+            for _, member in ipairs(row.foldMembers or {}) do
+                assert(member.exactTarget.prepareValue:match("^(%d+)_") == tostring(slot), query)
+            end
+        end
+    end
+    assert(found[prefix .. "Width"] and found[prefix .. "Height"], query)
+end
+local function CheckUnitCaptions(M)
+    local tr, api = M.Tr, M.Search._CoreAPI
+    local function First(query, key)
+        local row = assert(api.SearchPages(query)[1], query)
+        assert(row.exactQueryHit and not row.foldMembers and row.exactTarget.settingKey == key, query .. " -> " .. tostring(row.hint))
+    end
+    local layer = tr("Player") .. " " .. tr("Texture 2")
+    local title = tr("Current target only")
+    First(layer .. " " .. title, "player.texLayer2TargetOnly")
+    First(title .. " " .. layer, "player.texLayer2TargetOnly")
+    if title ~= "Current target only" then
+        First(layer .. " Current target only", "player.texLayer2TargetOnly")
+        First("Current target only " .. layer, "player.texLayer2TargetOnly")
+    end
+    First("current target only target texture 2", "target.texLayer2TargetOnly")
+    First("dots on target tooltip", "auras3.customContainers.perUnit.target.items.4.placed.showTooltip")
+    if M.SupportsUnitPage("uf_focus") then
+        local name, focus, tip = tr("Dots on target"), tr("Focus"), " " .. tr("Tooltip")
+        local key = "auras3.customContainers.perUnit.focus.items.4.placed.showTooltip"
+        First(title .. " " .. focus .. " " .. tr("Texture 2"), "focus.texLayer2TargetOnly")
+        First(name .. " " .. focus .. tip, key)
+        First(focus .. " " .. name .. tip, key)
+        First(focus .. " " .. name .. " Custom 4" .. tip, key)
+    end
+end
 -- EN/DE already use the complete semantic replay on every client. Other
 -- locales reuse one fresh options world for the native queries and captions.
 if locale == "--other-locales" then
@@ -179,7 +219,45 @@ if locale == "--other-locales" then
         WaitForIndex(world)
         local api = world.M.Search._CoreAPI
         CheckNative(api, language, world.M.Search.StaticIndex.TargetField)
+        local tr = world.M.Tr
+        CheckDimensions(api, tr("Player") .. " " .. tr("Texture Layer") .. " 2 " .. tr("Size"), "player", 2)
+        if language == "zhCN" or language == "zhTW" or language == "koKR" then
+            local player, title, layer = tr("Player"), tr("Current target only"), " " .. tr("Texture 2")
+            for _, query in ipairs({ title .. player .. layer, player .. title .. layer }) do
+                local row = assert(api.SearchPages(query)[1], query)
+                local t = row.exactTarget
+                assert(row.exactQueryHit and not row.foldMembers and t.settingKey == "player.texLayer2TargetOnly" and t.prepareValue == "2_rules", query)
+            end
+        end
+        if language == "zhCN" then
+            local focus, frame, name = tr("Focus"), tr("Focus target"), tr("Dots on target")
+            local tip = " " .. tr("Tooltip")
+            local compact = focus .. name
+            assert(compact:sub(1, #frame) == frame, "missing overlapping frame and container names")
+            for _, slot in ipairs({ "", " Custom 4" }) do
+                local query = compact .. slot .. tip
+                local row = assert(api.SearchPages(query)[1], query)
+                local t = row.exactTarget
+                assert(row.exactQueryHit and not row.foldMembers and t.prepareValue == "custom4_style"
+                    and t.settingKey == "auras3.customContainers.perUnit.focus.items.4.placed.showTooltip", query)
+            end
+            local texture = frame .. " " .. tr("Texture 2") .. " " .. tr("Current target only")
+            local row = assert(api.SearchPages(texture)[1], texture)
+            assert(row.exactQueryHit and not row.foldMembers and row.exactTarget.settingKey == "focustarget.texLayer2TargetOnly"
+                and row.exactTarget.prepareValue == "2_rules", texture)
+            local function NoCustom(hit, query)
+                local view = hit.exactTarget and hit.exactTarget.prepareValue
+                assert(not (view and view:match("^custom%d+_")), query .. " -> " .. tostring(view))
+            end
+            for _, query in ipairs({ frame .. " " .. name .. tip, compact .. " Custom 2" .. tip, compact .. " " .. tr("Boss") .. tip }) do
+                for _, hit in ipairs(api.SearchPages(query)) do
+                    NoCustom(hit, query)
+                    for _, member in ipairs(hit.foldMembers or {}) do NoCustom(member, query) end
+                end
+            end
+        end
         if language == "frFR" then
+            CheckUnitCaptions(world.M)
             -- Exercise the existing effective-locale invalidation in a single
             -- warm search state. The character menu normally requests a reload.
             world.core.LOCALE = "zhTW"
@@ -233,6 +311,63 @@ end
 Ready()
 CheckNative(api, locale, M.Search.StaticIndex.TargetField)
 if arg[4] == "--native-only" then print("PASS native search " .. flavor .. "/" .. locale) return end
+CheckUnitCaptions(M)
+if flavor == "Mainline" and locale == "enUS" then
+    for _, query in ipairs({ "Dots on target Focus Custom 2 Tooltip", "Dots on target Focus Target Tooltip" }) do
+        local outline
+        for _, row in ipairs(api.SearchPages(query)) do
+            local t = row.exactTarget
+            if t and t.controlId == "menu2.opt.bars.global.outline.texture" then outline = t.settingKey end
+        end
+        assert(outline == "target.barOutlineTexture", query .. " redirected the outline to " .. tostring(outline))
+    end
+end
+-- The translated tab and frame names select the same view as the stored key.
+local function CheckPart(page, label, query, key)
+    local row = assert(api.SearchPages(query)[1], query)
+    assert(row.key == page and row.exactTarget.settingKey == key and not row.foldMembers, query .. " -> " .. tostring(row.hint))
+    assert(row.hint:find(M.Tr(label), 1, true) and M.Search.FormatBreadcrumb(row):find(M.Tr(label), 1, true), query)
+end
+for _, unit in ipairs({ "player", "target" }) do
+    local page = "uf_" .. unit
+    local frame = M.Tr(M.navSubpageLabels[page]) .. " "
+    local path = "auras3.customContainers.perUnit." .. unit .. ".items."
+    for slot = 1, 3 do
+        local texture = "Texture " .. slot
+        local prefix = unit .. ".texLayer" .. (slot == 1 and "" or slot)
+        local query = frame .. M.Tr(texture) .. " "
+        CheckPart(page, texture, query .. M.Tr("Height (0 = auto)"), prefix .. "Height")
+        CheckPart(page, texture, query .. M.Tr("Layer (0-30)"), prefix .. "Level")
+        CheckPart(page, texture, query .. "Height (0 = auto)", prefix .. "Height")
+    end
+    for slot = 2, 3 do
+        local texture, custom = "Texture " .. slot, "Custom container " .. slot
+        CheckPart(page, texture, frame .. M.Tr(texture), unit .. ".texLayer" .. slot .. "Enabled")
+        CheckPart(page, custom, frame .. M.Tr(custom), path .. slot .. ".enabled")
+        CheckPart(page, custom, frame .. M.Tr(custom) .. " " .. M.Tr("Tooltip"), path .. slot .. ".placed.showTooltip")
+    end
+    for slot = 1, 3 do
+        local query = frame .. M.Tr("Texture " .. slot) .. " " .. M.Tr("Size")
+        CheckDimensions(api, query, unit, slot)
+    end
+    local special = unit == "player" and "Defensive Buffs" or "Dots on target"
+    CheckPart(page, special, frame .. M.Tr(special) .. " " .. M.Tr("Tooltip"), path .. "4.placed.showTooltip")
+    CheckPart(page, special, path .. "4.placed.showTooltip", path .. "4.placed.showTooltip")
+    local named = M.Tr(special)
+    local numbered = M.Tr("Custom container 2")
+    local tip = " " .. M.Tr("Tooltip")
+    for _, pair in ipairs({ named .. " " .. numbered, numbered .. " " .. named, named .. " Custom 2" }) do
+        local query = frame .. pair .. tip
+        for _, row in ipairs(api.SearchPages(query)) do
+            local view = row.exactTarget and row.exactTarget.prepareValue
+            assert(not (view and view:match("^custom%d+_")), query .. " -> " .. tostring(view))
+        end
+    end
+    CheckPart(page, special, frame .. numbered:gsub("2", "4") .. " " .. named .. tip, path .. "4.placed.showTooltip")
+    CheckPart(page, "Texture 2", frame .. M.Tr("Texture 2") .. " " .. M.Tr("Width"), unit .. ".texLayer2Width")
+end
+CheckDimensions(api, "player texture layer 2 resize", "player", 2)
+CheckDimensions(api, "player texture 3 bigger", "player", 3)
 assert(not M.cache.opt_misc and not M.cache.classpower, "cold index opened a feature page")
 local available = {}
 for _, case in ipairs(cases) do

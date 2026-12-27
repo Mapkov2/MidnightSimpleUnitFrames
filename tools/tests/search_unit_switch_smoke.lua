@@ -47,7 +47,7 @@ for _, rec in ipairs(api.SearchPages("health text")) do
     end
 end
 local palette = M.nav.searchBox._msuf2SearchPalette
-local function Result(query, suffix, full, unit)
+local function ShowResults(query, full)
     if full then
         assert(M.SearchBridge.RunSearchQuery(query))
     else
@@ -58,7 +58,11 @@ local function Result(query, suffix, full, unit)
     Drain()
     assert(M.searchResultsQuery == query and not M.searchResultsPending)
     local view = full and M.cache.search._msuf2SearchView
-    if view and suffix:find("custom-container", 1, true) then
+    return view
+end
+local function Result(query, suffix, full, unit, expand)
+    local view = ShowResults(query, full)
+    if view and (expand or suffix:find("custom-container", 1, true)) then
         for _ = 1, #M.searchResults do
             if not view.showMoreButton or not view.showMoreButton:IsShown() then break end
             MenuWorld.FireScript(view.showMoreButton, "OnClick")
@@ -154,11 +158,26 @@ Container(1).auraType = "BUFF"
 if not mw.core.Client.IsClassic then CheckCustom("appearance.animate-new-icons", "placed", "animateNewIcons", false) end
 
 local tooltip = "auras.custom-container.appearance.tooltip"
-local function CheckPart(query, suffix, unit, expected, view, part, full)
-    local _, caption, breadcrumb, rec = Result(query, suffix, full, unit)
+local function PartValues()
+    local p = Player()
+    return { p.texLayerEnabled, p.texLayer2Enabled, p.texLayer3Enabled,
+        Container(1).enabled, Container(2).enabled, Container(3).enabled, Container(4).enabled }
+end
+local function CheckPart(query, suffix, unit, expected, view, part, full, switchIndex, expand)
+    local button, caption, breadcrumb, rec = Result(query, suffix, full, unit, expand)
     local exact = rec.exactTarget
     assert(exact.settingKey == expected and exact.prepareValue == view, query .. " -> " .. tostring(exact.settingKey))
-    assert(breadcrumb:find(M.Tr(part), 1, true), query .. " -> " .. breadcrumb)
+    assert(breadcrumb:find(M.Tr(part), 1, true) and rec.hint:find(M.Tr(part), 1, true), query .. " -> " .. breadcrumb)
+    if switchIndex then
+        local values = PartValues()
+        assert(button and button._current == values[switchIndex], "wrong initial switch for " .. query)
+        for _ = 1, 2 do
+            Click(button)
+            values[switchIndex] = not values[switchIndex]
+            local actual = PartValues()
+            for i = 1, 7 do assert(actual[i] == values[i], "wrong write for " .. query .. " at " .. i) end
+        end
+    end
     Click(caption)
     local ui = M.cache.uf_editor.editorUI
     assert(M.activeKey == "uf_editor" and ui.scope == unit and ui.inspectedSetting.savedKey == expected, query)
@@ -175,6 +194,148 @@ end
 for _, query in ipairs({ "3.customContainers", "auras3.customContainers.unknown", "auras3.customContainers.perUnit.target.items.9.placed.showTooltip" }) do
     for _, rec in ipairs(api.SearchPages(query)) do
         assert(not rec.exactQueryHit, "unknown key forced an exact target: " .. query)
+    end
+end
+
+for slot = 1, 3 do
+    local prefix = "player.texLayer" .. (slot == 1 and "" or slot)
+    local label = "Texture " .. slot
+    for _, full in ipairs({ false, true }) do
+        CheckPart("player " .. label .. " Height (0 = auto)", "unit.texture_layer.height", "player",
+            prefix .. "Height", slot .. "_setup", label, full)
+        CheckPart("Height (0 = auto) player " .. label, "unit.texture_layer.height", "player",
+            prefix .. "Height", slot .. "_setup", label, full)
+        CheckPart("player " .. label .. " Layer (0-30)", "unit.texture_layer.level", "player",
+            prefix .. "Level", slot .. "_advanced", label, full)
+    end
+end
+for _, slot in ipairs({ 2, 3 }) do
+    local item = "auras3.customContainers.perUnit.player.items." .. slot
+    for _, full in ipairs({ false, true }) do
+        CheckPart("player texture " .. slot, texture, "player", "player.texLayer" .. slot .. "Enabled",
+            slot .. "_setup", "Texture " .. slot, full, slot)
+        CheckPart("player custom container " .. slot, "auras.custom-container.setup.enabled", "player", item .. ".enabled",
+            "custom" .. slot .. "_setup", "Custom container " .. slot, full, 3 + slot)
+        local layerQuery = "player custom container " .. slot .. " Layer (0-30)"
+        CheckPart(layerQuery, "auras.custom-container.effect.layer", "player", item .. ".frame.layer",
+            "custom" .. slot .. "_style", "Custom container " .. slot, full)
+        CheckPart(layerQuery, "auras.custom-container.layout.layer", "player", item .. ".layer",
+            "custom" .. slot .. "_layout", "Custom container " .. slot, full)
+        CheckPart("player custom container " .. slot .. " tooltip", tooltip, "player", item .. ".placed.showTooltip",
+            "custom" .. slot .. "_style", "Custom container " .. slot, full)
+    end
+end
+for _, query in ipairs({ "player texture 2 3", "player texture 2 custom container 3", "player texture 9", "player target texture 2" }) do
+    for _, rec in ipairs(api.SearchPages(query)) do
+        assert(field(rec, "controlId") ~= id, "ambiguous query chose one layer: " .. query)
+    end
+end
+
+for _, query in ipairs({ "player texture 2 height 3", "player texture 1 texture 2 height", "player texture 3 layer 0 31" }) do
+    for _, rec in ipairs(api.SearchPages(query)) do
+        assert(field(rec, "prepareKind") ~= "unitTextureLayer", "unexpected layer: " .. query)
+    end
+end
+
+local function NoPart(query, full, kind, prefix)
+    ShowResults(query, full)
+    local function Check(rec)
+        local value = field(rec, "prepareValue") or ""
+        assert(field(rec, "prepareKind") ~= kind or value:sub(1, #prefix) ~= prefix, query .. " -> " .. value)
+    end
+    for _, rec in ipairs(M.searchResults) do
+        Check(rec)
+        for _, member in ipairs(rec.foldMembers or {}) do Check(member) end
+    end
+end
+for i = 1, 4 do
+    local item = Container(i)
+    item.enabled, item.placed.showTooltip = true, true
+end
+for _, full in ipairs({ false, true }) do
+    for _, query in ipairs({ "player defensive buffs custom container 2 tooltip", "player custom 2 defensive buffs tooltip",
+        "target dots on target custom container 2 tooltip", "player custom container 2 custom container 3 tooltip" }) do
+        NoPart(query, full, "unitAuraWorkspace", "custom")
+    end
+    for _, case in ipairs({ { "defensive buffs", 4 }, { "custom container 2", 2 }, { "custom container 4 defensive buffs", 4 } }) do
+        local query, slot = "player " .. case[1] .. " tooltip", case[2]
+        local toggle = assert(Result(query, tooltip, full))
+        Click(toggle)
+        for i = 1, 4 do assert(Container(i).placed.showTooltip == (i ~= slot), query .. " wrote " .. i) end
+        Click(toggle)
+        for i = 1, 4 do assert(Container(i).placed.showTooltip, query) end
+    end
+    CheckPart("target dots on target custom container 4 tooltip", tooltip, "target",
+        "auras3.customContainers.perUnit.target.items.4.placed.showTooltip", "custom4_style", "Dots on target", full)
+    CheckPart("player defensive buffs custom 4 tooltip", tooltip, "player",
+        "auras3.customContainers.perUnit.player.items.4.placed.showTooltip", "custom4_style", "Defensive Buffs", full)
+end
+
+local function CheckScopedSwitch(query, full, unit, suffix, key, view, read)
+    local toggle, title, _, row = Result(query, suffix, full, unit)
+    assert(row == M.searchResults[1] and row.exactQueryHit and not row.foldMembers, query)
+    assert(row.exactTarget.settingKey == key and row.exactTarget.prepareValue == view, query)
+    local old = read()
+    assert(toggle and toggle._current == old, query)
+    Click(toggle)
+    assert(read() == not old, query)
+    Click(toggle)
+    assert(read() == old, query)
+    Click(title)
+    local ui = M.cache.uf_editor.editorUI
+    assert(M.activeKey == "uf_editor" and ui.scope == unit and ui.inspectedSetting.savedKey == key, query)
+end
+if M.SupportsUnitPage("uf_focus") then
+    local model = M.AurasParts.Model
+    local focus = model.CustomContainer("focus", 4, true)
+    local target = model.CustomContainer("target", 4, true)
+    focus.enabled, focus.placed.showTooltip, target.placed.showTooltip = true, true, true
+    local function FocusTooltip()
+        assert(target.placed.showTooltip and Container(4).placed.showTooltip, "changed another frame")
+        return focus.placed.showTooltip
+    end
+    for _, full in ipairs({ false, true }) do
+        CheckScopedSwitch("dots on target focus custom 4 tooltip", full, "focus", tooltip,
+            "auras3.customContainers.perUnit.focus.items.4.placed.showTooltip", "custom4_style", FocusTooltip)
+        NoPart("dots on target focus custom 2 tooltip", full, "unitAuraWorkspace", "custom")
+        NoPart("dots on target player custom 4 tooltip", full, "unitAuraWorkspace", "custom")
+        NoPart("dots on target focus target custom 4 tooltip", full, "unitAuraWorkspace", "custom")
+        NoPart("dots on target focus boss custom 4 tooltip", full, "unitAuraWorkspace", "custom")
+    end
+end
+Click(Result(second, texture, true))
+local function TargetOnly()
+    local p = Player()
+    assert(not p.texLayerTargetOnly and not p.texLayer3TargetOnly, "changed another layer")
+    return p.texLayer2TargetOnly == true
+end
+for _, full in ipairs({ false, true }) do
+    for _, query in ipairs({ "player texture 2 current target only", "current target only player texture 2" }) do
+        CheckScopedSwitch(query, full, "player", "unit.texture_layer.current_target_only", "player.texLayer2TargetOnly", "2_rules", TargetOnly)
+    end
+    NoPart("current target only player boss texture 2", full, "unitTextureLayer", "")
+    NoPart("current target only player texture 2 texture 3", full, "unitTextureLayer", "")
+    NoPart("player target texture 2", full, "unitTextureLayer", "")
+    NoPart("player texture 2 target current target only", full, "unitTextureLayer", "")
+    NoPart("player texture 2 custom 2 current target only", full, "unitTextureLayer", "")
+end
+Click(Result(second, texture, true))
+
+for _, full in ipairs({ false, true }) do
+    for _, slot in ipairs({ 2, 3 }) do
+        local query, label = "player texture " .. slot .. " size", "Texture " .. slot
+        local prefix = "player.texLayer" .. slot
+        CheckPart(query, "unit.texture_layer.width", "player", prefix .. "Width", slot .. "_setup", label, full)
+        CheckPart(query, "unit.texture_layer.height", "player", prefix .. "Height", slot .. "_setup", label, full)
+        if full then CheckPart(query, texture, "player", prefix .. "Enabled", slot .. "_setup", label, true, slot, true) end
+    end
+    NoPart("player texture 2 3 size", full, "unitTextureLayer", "")
+    local query = "player texture layer 2 size"
+    CheckPart(query, "unit.texture_layer.width", "player", "player.texLayer2Width", "2_setup", "Texture 2", full)
+    if full then
+        CheckPart(query, "unit.texture_layer.height", "player", "player.texLayer2Height", "2_setup", "Texture 2", true)
+        local toggle, _, _, folded = Result(query, texture, true, "player", true)
+        assert(folded.foldMembers and not toggle, "folded texture row offered a switch")
     end
 end
 

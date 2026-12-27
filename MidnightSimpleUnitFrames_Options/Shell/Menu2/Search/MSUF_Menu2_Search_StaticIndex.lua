@@ -334,13 +334,7 @@ local function ContextIdentity(decoder, value)
     return ContextValue(decoder, tonumber(id)) .. suffix
 end
 
--- The baked, untranslated editor part disambiguates shared switches for both navigation and editing.
-local function PartPreparation(hint, contracts)
-    local layer = hint:match("^Texture (%d+)$")
-    local slot = layer or hint:match("^Custom container (%d+)$")
-    if not slot then return end
-    local kind = layer and "unitTextureLayer" or "unitAuraWorkspace"
-    local prefix = (layer or "custom" .. slot) .. "_"
+function StaticIndex.PartView(contracts, kind, prefix)
     local view, key
     for k, v, setting in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
         if k == kind and v:sub(1, #prefix) == prefix then
@@ -349,6 +343,16 @@ local function PartPreparation(hint, contracts)
         end
     end
     if view then return kind, view, key end
+end
+
+-- The baked, untranslated editor part disambiguates shared switches for both navigation and editing.
+local function PartPreparation(hint, contracts)
+    local layer = hint:match("^Texture (%d+)$")
+    local slot = layer or hint:match("^Custom container (%d+)$")
+    if not slot then return end
+    local kind = layer and "unitTextureLayer" or "unitAuraWorkspace"
+    local prefix = (layer or "custom" .. slot) .. "_"
+    return StaticIndex.PartView(contracts, kind, prefix)
 end
 
 -- Only the baked indicator name identifies the shared switch. Leader and Assist even share a saved key.

@@ -258,6 +258,20 @@ local function FormatBreadcrumbBase(rec, Tr)
     return title ~= "" and title or group
 end
 
+function Search.UnitPartName(page, exact, Tr)
+    if exact and exact.prepareKind == "unitTextureLayer" then
+        local layer = exact.prepareValue and exact.prepareValue:match("^([123])_")
+        if layer == "1" then return Tr("Texture 1") end
+        if layer == "2" then return Tr("Texture 2") end
+        if layer == "3" then return Tr("Texture 3") end
+    elseif exact and exact.prepareKind == "unitAuraWorkspace" then
+        local index = exact.prepareValue and exact.prepareValue:match("^custom([1234])_")
+        if index then
+            return Tr(index ~= "4" and "Custom container " .. index or (page == "uf_player" and "Defensive Buffs" or "Dots on target"))
+        end
+    end
+end
+
 local FormatBreadcrumbPlain
 function Search.FormatBreadcrumb(rec)
     local text = FormatBreadcrumbPlain(rec)
@@ -282,19 +296,8 @@ FormatBreadcrumbPlain = function(rec)
     -- A provider may expose identically named controls on several tabs.
     -- Keep its full path when it already identifies the destination page.
     if Search.IsSuiteRecord(rec) and hint:find(base .. " > ", 1, true) == 1 then return hint end
-    local exact = rec.kind == "toggle" and rec.exactTarget
-    if exact and exact.prepareKind == "unitTextureLayer" then
-        local layer = exact.prepareValue and exact.prepareValue:match("^([123])_")
-        if layer == "1" then return base .. " > " .. Tr("Texture 1") end
-        if layer == "2" then return base .. " > " .. Tr("Texture 2") end
-        if layer == "3" then return base .. " > " .. Tr("Texture 3") end
-    elseif exact and exact.prepareKind == "unitAuraWorkspace" then
-        local index = exact.prepareValue and exact.prepareValue:match("^custom([1234])_")
-        if index then
-            local part = index ~= "4" and "Custom container " .. index or (rec.key == "uf_player" and "Defensive Buffs" or "Dots on target")
-            return base .. " > " .. Tr(part)
-        end
-    end
+    local part = rec.kind == "toggle" and Search.UnitPartName(rec.key, rec.exactTarget, Tr)
+    if part then return base .. " > " .. part end
     local tail = hint:match(" > ([^<>]+)$")
     if not tail or tail == "" then return base end
     tail = TrimText(tail)
