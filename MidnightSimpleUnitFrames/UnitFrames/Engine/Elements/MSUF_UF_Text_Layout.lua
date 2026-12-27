@@ -806,10 +806,10 @@ local function EnsureFontString(frame, key, template, layer, fallback, layerFiel
 end
 
 -- Prep has no live name and must stay visible even when the name layer is mouseover-only.
-function Text.EnsureArenaPrepText(frame, r, g, b)
-  local spec = frame.MSUFSpec
+local function LayoutArenaPrepText(frame, spec, r, g, b)
   local text = spec.text
   local label = EnsureFontString(frame, "_msufArenaPrepText", "GameFontNormal", text.nameLayer, 5, "_msufArenaPrepLayer")
+  label._msufPrepR, label._msufPrepG, label._msufPrepB = r, g, b
   SetFont(label, spec, spec.nameFontSize, "name")
   if text.directLayout then
     LayoutDirectText(label, text, "directName", "CENTER", "CENTER", 0, 0, "CENTER")
@@ -822,6 +822,14 @@ function Text.EnsureArenaPrepText(frame, r, g, b)
     label._msufTextR = nil
   else
     ApplyTextColor(label, text.nameColor or spec.textColor)
+  end
+  return label
+end
+
+function Text.EnsureArenaPrepText(frame, r, g, b)
+  local label = frame._msufArenaPrepLabel
+  if not label or label._msufPrepR ~= r or label._msufPrepG ~= g or label._msufPrepB ~= b then
+    label = LayoutArenaPrepText(frame, frame.MSUFSpec, r, g, b)
   end
   SetShownCached(frame.nameText, false)
   local dots = frame._msufNameDotsFS
@@ -1555,6 +1563,8 @@ function Text.Apply(frame, spec)
     HideDots(frame._msufInlineDotsFS)
     frame._msufInlineRaw, frame._msufInlineText, frame._msufInlineStamp = nil, nil, nil
   end
+  local prep = frame._msufArenaPrepLabel
+  if prep then LayoutArenaPrepText(frame, spec, prep._msufPrepR, prep._msufPrepG, prep._msufPrepB) end
   local fontsReady = SetFont(frame.nameText, spec, spec and spec.nameFontSize, "name") ~= false
   if inlineEnabled then
     if SetFont(frame.totInlineSep, spec, spec and spec.nameFontSize, "name") == false then fontsReady = false end
@@ -1587,8 +1597,8 @@ function Text.Apply(frame, spec)
   if frame.nameText then
     frame.nameText._msufShown = nil
   end
-  SetShownCached(frame.nameText, showName and not frame._msufArenaPrepLabel)
-  if frame._msufArenaPrepLabel and frame._msufNameDotsFS and frame._msufNameDotsFS._msufShown then
+  SetShownCached(frame.nameText, showName and not prep)
+  if prep and frame._msufNameDotsFS and frame._msufNameDotsFS._msufShown then
     SetShownCached(frame._msufNameDotsFS, false)
   elseif not showName then
     HideDots(frame._msufNameDotsFS)

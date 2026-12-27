@@ -58,6 +58,8 @@ local function Room(showName, delegate, cold, deferred)
     for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
     core.PublicGlobals.MSUF_InitProfiles()
     local conf = env.MSUF_DB.arena
+    conf.nameFontSize, conf.nameOffsetX, conf.nameTextAnchor = 14, 7, "TOPLEFT"
+    env.MSUF_DB.general.nameClassColor = true
     if cold then
         conf.enabled, conf.showName, conf.showHP, conf.showPowerText = true, false, false, false
         core.UF.Config.Refresh()
@@ -107,6 +109,36 @@ local function Room(showName, delegate, cold, deferred)
         assert(not frame.nameText or frame.nameText == text or not frame.nameText:IsShown() or frame.nameText:GetAlpha() == 0,
             "live name overlaps the spec")
     end
+    function room.Restyle()
+        local frame, before = room.frame, reads
+        local text = assert(frame._msufArenaPrepLabel)
+        if showName then
+            core.PublicGlobals.MSUF_ApplyArenaUnitframePreviewState(true)
+            assert(frame._msufArenaPreviewForced, "arena page did not open")
+            room.CheckPrep()
+        end
+        local font, size = text:GetFont()
+        assert(size == 14 and select(4, text:GetPoint(1)) == 7, "wrong initial prep layout")
+        local r, g, b = text:GetTextColor()
+        env.MSUF_DB.general.fontKey = "MORPHEUS"
+        conf.nameFontSize, conf.nameOffsetX = 23, 37
+        core.UF.Config.Refresh()
+        core.UF.Apply("arena")
+        room.Settle()
+        room.CheckPrep()
+        assert(reads == before and frame._msufArenaPrepLabel == text, "layout rebuilt preparation")
+        local newFont, newSize = text:GetFont()
+        assert(newSize == 23 and select(4, text:GetPoint(1)) == 37, label .. "stale prep size or offset")
+        assert(newFont ~= font and newFont == frame.MSUFSpec.font, label .. "stale prep font")
+        local nr, ng, nb = text:GetTextColor()
+        assert(r == nr and g == ng and b == nb, "restyling changed the spec color")
+        if showName then
+            core.PublicGlobals.MSUF_ApplyArenaUnitframePreviewState(false)
+            room.Settle()
+            room.CheckPrep()
+        end
+        if cold then assert(not frame.nameText, "restyling created a disabled live name") end
+    end
     function room.Toggle()
         showName = not showName
         conf.showName = showName
@@ -150,12 +182,14 @@ end
 
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     local cold = Room(false, delegate, true)
+    cold.Restyle()
     cold.Toggle()
     cold.Toggle()
     cold.Engage()
     cold.Seen()
     cold.Expect("after switching the name off again")
     local deferred = Room(false, delegate, false, true)
+    deferred.Restyle()
     deferred.world:EnterCombat()
     deferred.Engage()
     deferred.Seen()
@@ -166,6 +200,7 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     deferred.Expect("after deferred prep and regen")
     for _, showName in ipairs({ true, false }) do
         local room = Room(showName, delegate)
+        room.Restyle()
         room.Engage()
         room.Seen()
         room.Expect("at match start")

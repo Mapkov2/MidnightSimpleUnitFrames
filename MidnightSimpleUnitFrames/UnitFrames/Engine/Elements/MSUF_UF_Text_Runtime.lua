@@ -1582,6 +1582,7 @@ function Text.IsEnabled(frame, spec)
     or HealthTextEnabled(spec)
     or PowerTextEnabled(spec)
     or InlineEnabled(frame, spec)
+    or (frame and frame._msufArenaPrepLabel ~= nil)
 end
 local Runtime = {
   EMPTY_EVENTS = EMPTY_EVENTS,
