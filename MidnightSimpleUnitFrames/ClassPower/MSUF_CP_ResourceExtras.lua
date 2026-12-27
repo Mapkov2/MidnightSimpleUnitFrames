@@ -241,7 +241,7 @@ function Auxiliary:PaintExtras(pain, arcane, seconds, soul)
             if bar:IsShown() then frames[key] = bar end
         end
     end
-    self.marks.Refresh(nil, SAMPLE_MANA_MAX)
+    self.marks.Refresh(nil, nil, SAMPLE_MANA_MAX)
     return frames
 end
 function Auxiliary:PaintEbon(enabled, remaining, duration)

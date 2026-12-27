@@ -98,7 +98,7 @@ if not boundE.sample then Visibility = MSUF.ResourceVisibility end
 local views, active, overlays
 local events
 local SIGNED, STAGGER
-local pending, nextManaMark
+local pending, nextManaMark, nextPlayerMark, waitingPower, waitingToken
 local staggerView, staggerHost, staggerMax
 local function Number(v) return E.NotSecret(v) and type(v) == "number" and v == v end
 
@@ -299,6 +299,7 @@ end
 local function Disable()
     events:UnregisterAllEvents()
     pending, nextManaMark = false, nil
+    nextPlayerMark, waitingPower, waitingToken = nil, nil, nil
     E.CP.PaintStaggerMarks = nil
     staggerView, staggerHost, staggerMax = nil, nil, nil
     for _, view in pairs(views) do
@@ -426,16 +427,24 @@ local function Target(rule)
         if Number(power) then return player.targetPowerBar, power, token end
     end
 end
-local function Refresh(minMana, manaMax)
+local function Refresh(minMana, minPlayer, sampleManaMax)
     if InCombatLockdown and InCombatLockdown() then
         pending = true
         events:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
     -- A waiting mark alone does not invalidate any drawn view below its threshold.
+    -- Without a token either pool can recover. Reuse both reads even if only one is accessible.
+    local manaMax, manaReady, playerMax, playerPower
     if minMana then
         manaMax = UnitPowerMax("player", 0)
-        if not Number(manaMax) or manaMax <= 0 or manaMax < minMana then return end
+        manaReady = Number(manaMax) and manaMax > 0 and manaMax >= minMana
+        if not manaReady and not minPlayer then return end
+    end
+    if minPlayer then
+        playerPower = waitingPower
+        playerMax = UnitPowerMax("player", playerPower)
+        if not manaReady and (not Number(playerMax) or playerMax <= 0 or playerMax < minPlayer) then return end
     end
     Disable()
     local rules = E.db.bars.resourceMarks or {}
@@ -452,7 +461,9 @@ local function Refresh(minMana, manaMax)
             if rule.mode == "SPELL" then value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
             local absolute = rule.mode == "ABSOLUTE" or rule.mode == "SPELL"
             local maximum
-            if manaMax and rule.target == "ALTMANA" then maximum = manaMax
+            if sampleManaMax and rule.target == "ALTMANA" then maximum = sampleManaMax
+            elseif minMana and rule.target ~= "CLASS" and power == 0 then maximum = manaMax
+            elseif minPlayer and rule.target == "PLAYER" and power == playerPower then maximum = playerMax
             elseif power ~= STAGGER then maximum = UnitPowerMax(unit, power) end
             -- Keep even an out-of-range absolute rule ready for a health increase.
             local dynamic = power == STAGGER and absolute and Number(value) and value >= 0
@@ -510,11 +521,15 @@ local function Refresh(minMana, manaMax)
                         E.CP.PaintStaggerMarks = PaintStagger
                     end
                 end
-            elseif rule.target == "ALTMANA" and rule.mode == "ABSOLUTE" and not E.sample and vertical ~= nil
+            elseif (rule.target == "ALTMANA" or rule.target == "PLAYER") and rule.mode == "ABSOLUTE" and not E.sample and vertical ~= nil
                 and (rule.mark ~= false or rule.threshold == true) and Number(value) and value >= 0 then
                 -- Keep only the maximum event, without a texture, colour rule or value subscription.
                 maxUnits.player = true
-                if not nextManaMark or value < nextManaMark then nextManaMark = value end
+                if power == 0 then
+                    if not nextManaMark or value < nextManaMark then nextManaMark = value end
+                elseif not nextPlayerMark or value < nextPlayerMark then
+                    nextPlayerMark, waitingPower, waitingToken = value, power, token
+                end
             end
         end
     end
@@ -535,7 +550,7 @@ local function Refresh(minMana, manaMax)
         events:RegisterEvent("PLAYER_ENTERING_WORLD")
         if E.SupportsEvent and E.SupportsEvent("TRAIT_CONFIG_UPDATED") then events:RegisterEvent("TRAIT_CONFIG_UPDATED") end
     end
-    if #active > 0 or nextManaMark then
+    if #active > 0 or maxUnits.player then
         local function Bind(event, units)
             if units.player and units.vehicle then events:RegisterUnitEvent(event, "player", "vehicle")
             elseif units.vehicle then events:RegisterUnitEvent(event, "vehicle")
@@ -587,12 +602,16 @@ local function OnEvent(_, event, unit, token)
             Refresh()
             return
         end
-        batchUnit, batchPower, batchSample = nil, nil, nil
-        if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
-            for i = 1, #active do if active[i].classResource then PaintBatched(active[i]) end end
-            return
+        if event == "UNIT_MAXPOWER" then
+            if not E.NotSecret(unit) then return end
+        else
+            batchUnit, batchPower, batchSample = nil, nil, nil
+            if event == "PLAYER_TARGET_CHANGED" or event == "COMBO_TARGET_CHANGED" then
+                for i = 1, #active do if active[i].classResource then PaintBatched(active[i]) end end
+                return
+            end
         end
-        if not E.NotSecret(token) or (event == "UNIT_MAXPOWER" and not E.NotSecret(unit)) then return end
+        if not E.NotSecret(token) then return end
         for i = 1, #active do
             local view = active[i]
             if unit == view.unit and (event == "UNIT_MAXPOWER" or event == view.powerEvent)
@@ -605,9 +624,14 @@ local function OnEvent(_, event, unit, token)
                 PaintBatched(view)
             end
         end
-        if nextManaMark and not pending and event == "UNIT_MAXPOWER" and unit == "player"
-            and (token == "MANA" or token == nil) then
-            Refresh(nextManaMark)
+        if event == "UNIT_MAXPOWER" and unit == "player" and not pending then
+            if token == "MANA" and nextManaMark then
+                Refresh(nextManaMark)
+            elseif token == nil and (nextManaMark or nextPlayerMark) then
+                Refresh(nextManaMark, nextPlayerMark)
+            elseif nextPlayerMark and (not waitingToken or token == waitingToken) then
+                Refresh(nil, nextPlayerMark)
+            end
         end
 end
 local function IsPending() return pending end

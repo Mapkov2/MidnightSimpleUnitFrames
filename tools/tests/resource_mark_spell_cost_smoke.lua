@@ -120,9 +120,15 @@ function wipe(t) for k in pairs(t) do t[k] = nil end end
 local bar, events = Region(), Region()
 local rule = { target = "PLAYER", mode = "SPELL", spellID = 123, mark = true }
 local power, token = 3, "ENERGY"
+local maxima, reads = { [0] = 100, [3] = 100 }, 0
+local function Maximum(unit, id)
+    assert(unit == "player")
+    reads = reads + 1
+    return maxima[id]
+end
 local E = { CP = {}, AM = {}, db = { bars = { resourceMarks = { rule } } }, events = events,
     NotSecret = MSUF.Secrets.NotSecret, GetPlayerFrame = function() return { targetPowerBar = bar } end,
-    UnitPowerType = function() return power, token end, UnitPowerMax = function() return 100 end,
+    UnitPowerType = function() return power, token end, UnitPowerMax = Maximum,
     UnitPower = function() return 30 end, SupportsEvent = function() return true end }
 local marks = B.ResourceMarks(E)
 E.RequestRefresh = marks.Refresh
@@ -150,6 +156,79 @@ Check(mark.shown, "learning the spell restores its mark")
 rule.mode, rule.value = "ABSOLUTE", 30
 marks.Refresh()
 Check(mark.points[1][4] == 60 and not events.registered.SPELLS_CHANGED, "legacy absolute mark remains independent")
+
+-- A lone absolute mark must recover through its own maximum subscription.
+local function MaxEvent(kind)
+    if events.registered.UNIT_MAXPOWER then events.event(events, "UNIT_MAXPOWER", "player", kind) end
+end
+power, token, rule.value, maxima[0] = 0, "MANA", 150, 200
+marks.Refresh()
+Check(mark.shown and mark.points[1][4] == 150, "initial Mana mark")
+maxima[0] = 100
+MaxEvent("MANA")
+Check(not mark.shown and not events.registered.UNIT_POWER_FREQUENT, "out-of-range mark must hide without value updates")
+maxima[0] = 200
+MaxEvent("MANA")
+Check(mark.shown and mark.points[1][4] == 150, "last absolute Player mark did not return on a maximum increase")
+
+power, token = 3, "ENERGY"
+local alt = { target = "ALTMANA", mode = "ABSOLUTE", value = 250 }
+E.AM.visible, E.AM.bar = true, Region()
+E.db.bars.resourceMarks = { rule, { target = "PLAYER", mode = "ABSOLUTE", value = 120 }, alt }
+marks.Refresh()
+reads = 0
+MaxEvent("RAGE")
+Check(reads == 0, "unrelated maximum polled a waiting mark")
+stop = Secrets.Watch(source, { strict = true })
+MaxEvent(Secrets.New("string"))
+events.event(events, "UNIT_MAXPOWER", Secrets.New("string"), "ENERGY")
+Check(reads == 0, "restricted event payload polled a waiting mark")
+maxima[3] = Secrets.New("number")
+MaxEvent("ENERGY")
+violations = stop()
+Check(#violations == 0, "restricted maximum: " .. table.concat(violations, "\n"))
+Check(reads == 1 and not mark.shown and #created == 1, "restricted maximum rebuilt waiting marks")
+maxima[3], reads = 120, 0
+MaxEvent("ENERGY")
+Check(mark.shown and mark.points[1][4] == 200 and reads == 2, "lowest Energy threshold or maximum reuse failed")
+maxima[0] = 500
+MaxEvent("MANA")
+Check(created[2].marks[1].shown and created[2].marks[1].points[1][4] == 100, "alternative Mana lost its subscription")
+
+-- A tokenless event can restore Energy even when the simultaneous Mana read is restricted.
+maxima[0], maxima[3] = 100, 100
+marks.Refresh()
+maxima[0], maxima[3], reads = Secrets.New("number"), 120, 0
+stop = Secrets.Watch(source, { strict = true })
+MaxEvent(nil)
+violations = stop()
+Check(#violations == 0, "restricted Mana during Energy recovery: " .. table.concat(violations, "\n"))
+Check(reads == 2 and mark.shown and mark.points[1][4] == 200 and not created[2].marks[1].shown, "mixed maximum recovery")
+maxima[3] = 100
+MaxEvent("ENERGY")
+maxima[0], maxima[3], reads = 500, Secrets.New("number"), 0
+stop = Secrets.Watch(source, { strict = true })
+MaxEvent(nil)
+violations = stop()
+Check(#violations == 0, "restricted Energy during Mana recovery: " .. table.concat(violations, "\n"))
+Check(reads == 2 and not mark.shown and created[2].marks[1].shown and created[2].marks[1].points[1][4] == 100,
+    "Mana did not recover after restriction")
+maxima[3] = 120
+
+E.AM.visible, E.db.bars.resourceMarks = false, { rule }
+marks.Refresh()
+combat, maxima[3], reads = true, 200, 0
+MaxEvent("ENERGY")
+Check(not mark.shown and marks.IsPending() and events.registered.PLAYER_REGEN_ENABLED and reads == 0, "waiting mark rebuilt in combat")
+combat = false
+events.event(events, "PLAYER_REGEN_ENABLED")
+Check(mark.shown and mark.points[1][4] == 150 and not marks.IsPending(), "pending Energy mark was lost")
+maxima[3] = 100
+MaxEvent("ENERGY")
+rule.enabled = false
+marks.Refresh()
+Check(not mark.shown and next(events.registered) == nil, "disabled waiting mark kept a subscription")
+rule.enabled, maxima[0] = true, 100
 
 -- A form change in combat brings back the current marks only: a slot whose mark
 -- was deleted, or belongs to another form's power, stays hidden.
