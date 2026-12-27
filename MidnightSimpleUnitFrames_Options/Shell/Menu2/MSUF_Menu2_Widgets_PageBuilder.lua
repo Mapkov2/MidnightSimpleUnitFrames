@@ -1232,6 +1232,15 @@ end
 --- Keep field labels aligned to the same reading edge across every control kind.
 local CARD_MOVE_JUSTIFY = { slider = "LEFT", dropdown = "LEFT", segment = "LEFT", textinput = "LEFT" }
 
+local function PlaceToggleCaption(widget, width)
+    local gear = widget._msuf2OutlineGear
+    widget._msuf2Label:SetWidth(max(20, width - (gear and 62 or 36)))
+    if gear then
+        gear:ClearAllPoints()
+        gear:SetPoint("RIGHT", widget, "LEFT", width - 4, 0)
+    end
+end
+
 --- Create + bind one control row, placing it at (x, y) inside the card via the SAME
 --- MoveWidget call the hand-written pages use. Returns the widget, or nil for
 --- non-interactive rows (text/divider/spacer handled by the caller).
@@ -1242,12 +1251,7 @@ local function BuildCardControl(ctx, card, row, set, x, y, width)
         -- ToggleAt measures its label separately from the 28 px box and 8 px gap.
         widget = W.ToggleAt(card, CardResolve(row.label), x, y, max(20, width - 36))
         M.BindBoolWidget(ctx, widget, row.get, set, row)
-        local gear = widget._msuf2OutlineGear
-        if gear then
-            widget._msuf2Label:SetWidth(max(20, width - 62))
-            gear:ClearAllPoints()
-            gear:SetPoint("RIGHT", widget, "LEFT", width - 4, 0)
-        end
+        if widget._msuf2OutlineGear then PlaceToggleCaption(widget, width) end
         return widget
     elseif kind == "color" then
         widget = W.Color(card, CardResolve(row.label))
@@ -1301,6 +1305,12 @@ local function SettingsCaptionFits(parent, row, kind, width)
     return true
 end
 
+-- Keep the measured title offset for page resizes. A new field layout starts at the default offset.
+function W.PlaceSettingsField(widget, parent, x, y, width, titleOffset)
+    widget._msuf2SettingsTitleOffset = titleOffset
+    return W.MoveWidget(widget, parent, x, y, width, CARD_MOVE_JUSTIFY[widget._msuf2ControlKind])
+end
+
 local function FitWrappedSettingCaption(widget, kind, parent, x, y, cellH)
     local label = kind == "toggle" and widget._msuf2Label or CARD_MOVE_JUSTIFY[kind] and widget._msuf2Title
     if not label then return cellH end
@@ -1319,10 +1329,31 @@ local function FitWrappedSettingCaption(widget, kind, parent, x, y, cellH)
     local baseOffset = (kind == "dropdown" and W.DROPDOWN_FIELD_OFFSET) or (kind == "textinput" and W.TEXT_INPUT_OFFSET) or 24
     local titleOffset = math.max(baseOffset, height + 6)
     if titleOffset > baseOffset then
-        widget._msuf2SettingsTitleOffset = titleOffset
-        W.MoveWidget(widget, parent, x, y)
+        W.PlaceSettingsField(widget, parent, x, y, nil, titleOffset)
     end
     return cellH + titleOffset - baseOffset
+end
+
+-- Only a single unpinned cell can be resized without laying out neighbours.
+local DEFAULT_ROW_GAP = 6
+local function ResizeSettingCell(widget, parent, x, y, width, baseHeight)
+    local kind = widget._msuf2ControlKind
+    if kind == "toggle" then
+        local label = widget._msuf2Label
+        if widget._msuf2ToggleCaptionHeight then
+            widget._msuf2ToggleCaptionHeight = nil
+            label:ClearAllPoints()
+            label:SetPoint("LEFT", widget, "RIGHT", 8, 0)
+        end
+        PlaceToggleCaption(widget, width)
+    else
+        W.PlaceSettingsField(widget, parent, x, y, width)
+    end
+    local height = FitWrappedSettingCaption(widget, kind, parent, x, y, baseHeight)
+    if kind == "toggle" and not widget._msuf2ToggleCaptionHeight and widget._msuf2UpdateToggleProxyBounds then
+        widget:_msuf2UpdateToggleProxyBounds()
+    end
+    return y - height - DEFAULT_ROW_GAP
 end
 
 --- Uniform multi-column settings rows inside an EXISTING section or card (the
@@ -1345,11 +1376,12 @@ function W.SettingsRows(ctx, parent, spec)
     local width = spec.width or ((parent._msuf2Width or 400) - 32)
     local columns = max(1, spec.columns or 2)
     local colGap = spec.colGap or 18
-    local rowGap = spec.rowGap or 6
+    local rowGap = spec.rowGap or DEFAULT_ROW_GAP
     local x0 = spec.x or 16
     local colW = floor((width - colGap * (columns - 1)) / columns)
     local y = spec.y or -34
     local controls, list, resets = {}, {}, {}
+    local baseHeight
     local col, rowH = 0, 0
     for i = 1, #rows do
         local row = rows[i]
@@ -1369,6 +1401,8 @@ function W.SettingsRows(ctx, parent, spec)
         local set = row.write and M.ControlSchema.Setter(row) or row.set
         local widget = BuildCardControl(ctx, parent, row, set, x, y, cellW - resetWidth)
         if widget then
+            if #rows == 1 and columns == 1 and rowGap == DEFAULT_ROW_GAP and not row.width and not hasReset
+                and (kind == "toggle" or CARD_MOVE_JUSTIFY[kind]) then baseHeight = cellH end
             cellH = FitWrappedSettingCaption(widget, kind, parent, x, y, cellH)
             M.ControlSchema.Custom(widget, { id = row.controlId or row.id, kind = kind,
                 scope = ctx.key, applyDomain = "settingsRows", meta = row, setting = row.setting,
@@ -1413,5 +1447,6 @@ function W.SettingsRows(ctx, parent, spec)
         end
     end
     if col > 0 then y = y - rowH - rowGap end
-    return { controls = controls, list = list, resets = resets, bottomY = y }
+    return { controls = controls, list = list, resets = resets, bottomY = y,
+        baseHeight = baseHeight, resizeCell = baseHeight and ResizeSettingCell }
 end

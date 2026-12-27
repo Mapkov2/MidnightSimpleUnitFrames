@@ -261,12 +261,50 @@ local wrappedGrid = W.SettingsRows(ctx, section, { width = 240, y = -10, columns
     { kind = "slider", id = "wrappedCaption", label = wrappedCaption, min = 1, max = 30, default = 10,
         get = function() return 10 end, set = function() end },
 } })
-stubMethods.GetStringHeight = originalHeight
 local wrappedField = wrappedGrid.controls.wrappedCaption
 local _, _, _, _, titleY = wrappedField._msuf2Title:GetPoint()
 local _, _, _, _, fieldY = wrappedField:GetPoint()
 assert(titleY - fieldY == 44, "wrapped field title overlaps the numeric controls")
 assert(wrappedGrid.bottomY == -84, "the next settings row did not move below the wrapped title")
+do
+    local function Single(kind, width)
+        return W.SettingsRows(ctx, section, { x = 16, y = 0, width = width, columns = 1, rows = {
+            { kind = kind, id = "resize" .. kind, label = wrappedCaption, min = 1, max = 30, default = 10,
+                values = kind == "dropdown" and { { value = 10, text = "Ten" } },
+                get = function() return kind == "toggle" or 10 end, set = function() end },
+        } })
+    end
+    for _, kind in ipairs({ "slider", "toggle", "dropdown" }) do
+        local narrow, wide = Single(kind, 240), Single(kind, 900)
+        local function Compare(grid, fresh, width)
+            local control, reference = grid.list[1], fresh.list[1]
+            assert(grid.resizeCell, "single setting has no retained layout")
+            local bottom = grid.resizeCell(control, section, 16, 0, width, grid.baseHeight)
+            assert(bottom == fresh.bottomY, kind .. " kept an old cell height")
+            if kind == "toggle" then
+                local label, expected = control._msuf2Label, reference._msuf2Label
+                assert(label:GetPoint(1) == expected:GetPoint(1) and label:GetWidth() == expected:GetWidth(), "toggle caption")
+                assert(control._msuf2LabelHit:GetHeight() == reference._msuf2LabelHit:GetHeight(), "toggle hit height")
+            else
+                assert(select(5, control:GetPoint(1)) == select(5, reference:GetPoint(1)), kind .. " title offset")
+            end
+        end
+        assert(narrow.bottomY < wide.bottomY, "caption must wrap at the narrow width only")
+        Compare(narrow, wide, 900)
+        Compare(narrow, Single(kind, 240), 240)
+        Compare(wide, narrow, 240)
+        Compare(wide, Single(kind, 900), 900)
+    end
+    local input = W.TextInput(section, wrappedCaption, 240)
+    assert(W.PlaceSettingsField, "missing retained field placement")
+    W.PlaceSettingsField(input, section, 16, 0, 240, 46)
+    W.MoveWidget(input, section, 16, 0, 240)
+    assert(select(5, input:GetPoint(1)) == -46, "page layout lost the wrapped input offset")
+    W.PlaceSettingsField(input, section, 16, 0, 900)
+    W.MoveWidget(input, section, 16, 0, 900)
+    assert(select(5, input:GetPoint(1)) == -W.TEXT_INPUT_OFFSET, "wide input kept its wrapped offset")
+end
+stubMethods.GetStringHeight = originalHeight
 local tabs = W.SegmentTabs(ctx, section, {label="",values=values,width=988,x=16,y=12,defaultTab="a"})
 local buttons = tabs.buttons
 for _,width in ipairs({600,900,500,1020}) do
