@@ -210,7 +210,13 @@ end
 -- the batch written. Each key a write started on then goes back to what it held, directly: no setter runs again, so the
 -- capture sees no change and makes no undo entry.
 local ONE = { true }
-local function WriteTurn(_, _, changes, db) changes.written = Write(changes, db) end
+local function WriteTurn(_, _, changes, db)
+    M.editorResetBatch = changes
+    local written = Write(changes, db)
+    M.editorResetBatch = nil
+    if written and changes.afterWrite then changes.afterWrite(changes) end
+    changes.written = written
+end
 local function PutBackWritten(changes, db)
     local restored = false
     for j = changes.done, 1, -1 do
@@ -239,7 +245,10 @@ local function Apply(changes, ui, part, scope, db, label)
         function()
             local rollback = projected and M.FrameDefaults.Backup(db, projected)
             changes.done, changes.written = 0, nil
+            -- A refused or failed setter must never publish an intermediate state.
+            local previous = M.editorResetBatch
             MSUF.RunEach(ONE, WriteTurn, changes, db)
+            M.editorResetBatch = previous
             if changes.written then return true end
             if rollback and changes.done > 0 then rollback() restored = true
             elseif changes.written == nil then restored = PutBackWritten(changes, db) end

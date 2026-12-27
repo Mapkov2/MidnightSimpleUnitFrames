@@ -80,6 +80,11 @@ local function RowArgs(kind, label, def)
     return { label }
 end
 
+local function ApplyInterruptReset(batch)
+    GP.RefreshCastPreview()
+    if batch.kickReady then batch.kickReady() end
+end
+
 -- The Schema row of a page row. def: key, row kind, default, label, apply reason, then range (slider), values (dropdown),
 -- precise (a slider that keeps decimals), writeDefault, settingKey, classification, get, write (a factory), set,
 -- customSetReason, after (what runs after the write), presence, dependents, gate, tip.
@@ -102,10 +107,21 @@ local function GlobalRow(prefix, def)
         row.write = def.write()
     elseif not def.set then
         local after = def.after
+        local interrupt = prefix == "interrupt_ready" or prefix == "interrupt_ready.placement"
         row.write = { call = toggle and GP.SetGBool or GP.SetG, keyOnly = true, args = { reason, { castbar = def.castbar ~= false, preview = true } },
             numberDefault = slider and fallback or nil, round = slider and not def.precise,
             fallback = kind == "dropdown" and default or nil,
             after = function(value)
+                local batch = M.editorResetBatch
+                if interrupt and batch then
+                    batch.afterWrite = ApplyInterruptReset
+                    -- A synchronous consumer update also covers the engine and preview requests.
+                    if not batch.kickReady or after == GP.ApplyKickReady
+                        or after == GP.ApplyCastbarKickReady and batch.kickReady == GP.RequestCastPreviewRefresh then
+                        batch.kickReady = after
+                    end
+                    return
+                end
                 GP.RefreshCastPreview()
                 if after then after(value) end
             end } --[[schema setter: GlobalCastbars.Rows]]

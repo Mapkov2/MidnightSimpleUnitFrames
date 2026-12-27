@@ -63,6 +63,7 @@ local pendingPreview
 local pendingAlphaAll = false
 local pendingAlphaUnits = {}
 local pendingCastbar = false
+local interruptSettingsSent = false
 local pendingCastbarUnits = {}
 local pendingClassPowerOpts
 local pendingCastbarSettingsChanged = false
@@ -352,9 +353,10 @@ did = true
     did = ApplyPowerLayoutForUnit(unit) or did
     return did
 end
-local function ApplyAllCastbars()
-    MSUF.PublicGlobals.MSUF_ApplyAllCastbarsAndSync(true)
-    return true
+function Apply.PublishInterruptSettings()
+    -- Mark only work already queued. A new request from a subscriber needs its own notification.
+    interruptSettingsSent = pendingCastbar
+    MSUF.Castbars.KickReady.KickReady_RefreshAll()
 end
 local function RefreshTargetedGeneral(reason, opt, alphaDeferred)
     opt = opt or {}
@@ -832,6 +834,7 @@ local function ApplyCastbarRuntime(opt)
 end
 local function QueueCastbarSettingsChanged(source)
     MSUF.Castbars.Config.Invalidate()
+    interruptSettingsSent = false
     pendingCastbarSettingsChanged = true
     source = tostring(source or "menu")
     if pendingCastbarSettingsSource == nil then
@@ -1023,7 +1026,9 @@ FlushApply = function()
     if pendingCastbar then
         pendingCastbar = false
         WipeTable(pendingCastbarUnits)
-        ApplyAllCastbars()
+        local sent = interruptSettingsSent
+        interruptSettingsSent = false
+        MSUF.PublicGlobals.MSUF_ApplyAllCastbarsAndSync(true, sent)
     else
         for unit in pairs(pendingCastbarUnits) do
             pendingCastbarUnits[unit] = nil
@@ -1139,7 +1144,10 @@ function Apply.RequestGeneralDomains(reason, opts, legacy)
     local needCastbar = not opts or opts.applyAll ~= false or opts.castbar or opts.castbarTextures
         or opts.fonts or opts.colors or opts.bars or opts.barOutline or opts.roundedBars
         or opts.alpha or opts.frames or opts.visual ~= nil
-    if needCastbar then MSUF.Castbars.Config.Invalidate() end
+    if needCastbar then
+        interruptSettingsSent = false
+        MSUF.Castbars.Config.Invalidate()
+    end
     if not pendingGeneral then pendingGeneral = {} end
     if legacy == true then
         pendingGeneral.legacyReason = reason or pendingGeneral.legacyReason or "MSUF2_GENERAL"

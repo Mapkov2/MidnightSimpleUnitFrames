@@ -151,9 +151,9 @@ function GP.ShakeCastPreview(strength)
     if preview then preview:PlayShake(strength, false) end
 end
 function GP.ShowEmpoweredPreview() M.SetCastbarPreviewType("empowered", 0.62) end
--- The nameplate switch has no castbar pass. Stop or start its consumers before combat can defer the queue.
+-- Publish the new look before combat can defer the queued castbar work.
 function GP.ApplyKickReady()
-    Provider("MSUF_KickReady_RefreshAll")()
+    MSUF.ApplyService.PublishInterruptSettings()
     GP.RequestCastPreviewRefresh()
 end
 -- The queued appearance pass notifies consumers once with the final look.

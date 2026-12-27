@@ -787,7 +787,7 @@ local function ApplyCastFilters(general, pools)
     end
 end
 
-local function ApplyAllCastbarsAndSync(current)
+local function ApplyAllCastbarsAndSync(current, interruptSettingsSent)
     local uf = MSUF.UF
     local targetRequest = uf._msufCastbarRefreshQueued_target
     if not current then Config.Invalidate() end
@@ -812,7 +812,7 @@ local function ApplyAllCastbarsAndSync(current)
     end
     -- Castbars/MSUF_InterruptReady.lua: consumers of the interrupt indicator's
     -- look (the MSUF Suite's nameplates) redraw from the settings just applied.
-    KickReady.KickReady_NotifySettings(true)
+    if not interruptSettingsSent then KickReady.KickReady_NotifySettings(true) end
     -- Only a completed pass covers the target request that preceded it.
     if targetRequest and target and target == Frames.target and target.statusBar and uf._msufCastbarRefreshQueued_target == targetRequest then
         uf._msufCastbarRefreshQueued_target = nil

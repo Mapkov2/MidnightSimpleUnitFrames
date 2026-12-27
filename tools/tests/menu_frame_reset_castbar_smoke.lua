@@ -203,6 +203,54 @@ do
     Check(prompt.onAccept, false, false)
     Check(M.Undo, true, true)
     Check(M.Redo, false, false)
+    -- Reset the whole section in one action, including the plate switch and a changed style.
+    local target = Rows.Show(mw, "all frames", "general.kickReadyShowTarget")
+    target:Click()
+    switch:Click()
+    mw:RunTimers()
+    g.kickReadyStyle = "box"
+    M.GlobalPage.ApplyKickReady()
+    mw:RunTimers()
+    M.SyncExternalHistoryState()
+    local _, row = Rows.Find(ui, "general.kickReadyShowTarget")
+    local command = M.EditorSpecs.RowAccess(row, "all frames").command
+    local set = command.set
+    command.set = function() return false end
+    assert(M.UnitEditorReset.Prompt(ui, part))
+    rebuilds, notices = 0, 0
+    assert(not prompt.onAccept())
+    command.set = set
+    assert(g.kickReadyShowTarget and ready.Look().show and g.kickReadyStyle == "box")
+    assert(rebuilds == 0 and notices == 0, "a refused reset published an intermediate state")
+    mw:RunTimers()
+    assert(M.UnitEditorReset.Prompt(ui, part))
+    rebuilds, notices = 0, 0
+    assert(prompt.onAccept())
+    assert(not g.kickReadyShowTarget and not ready.Look().show and g.kickReadyStyle == factory.kickReadyStyle)
+    assert(not events.events.SPELLS_CHANGED and notices == 1 and rebuilds == 1,
+        "section reset immediate rebuilds/settings: " .. rebuilds .. "/" .. notices)
+    mw.world.widgets:SetCombat(true)
+    core.ApplyService.Quiesce(true)
+    mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+    mw.world.widgets:SetCombat(false)
+    mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+    mw:RunTimers()
+    assert(rebuilds == 1 and notices == 1, "section reset repeated its settings after combat")
+    Check(M.Undo, true, true)
+    assert(g.kickReadyShowTarget and g.kickReadyStyle == "box")
+    Check(M.Redo, false, false)
+    target:Click()
+    switch:Click()
+    mw:RunTimers()
+    assert(M.UnitEditorReset.Prompt(ui, part))
+    rebuilds, notices = 0, 0
+    assert(prompt.onAccept())
+    assert(notices == 1 and rebuilds == 1)
+    target:Click()
+    mw:RunTimers()
+    assert(g.kickReadyShowTarget and notices == 2 and rebuilds == 2, "reset swallowed a later castbar change")
+    target:Click()
+    mw:RunTimers()
     M.ShowPrompt = show
     rebuilds, notices = 0, 0
     switch:Click()
