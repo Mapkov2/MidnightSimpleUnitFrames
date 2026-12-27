@@ -366,11 +366,28 @@ assert(W.CommitReview(stale) == false, "stale reviews must not overwrite interve
 local external = { color = 1 }
 W.RegisterProvider("test", {
     Capture = function() return external end,
+    AcceptsImport = function(text) return text == "review-provider" end,
+    PrepareImport = function() return { provider = { color = 3, custom = true } } end,
+    ValidateReview = function(value)
+        if value.color == 3 and not value.custom then return false, "Select a custom color" end
+        return true
+    end,
     Restore = function(value)
         external = value
         return value.color ~= 2
     end,
 })
+do
+    local changes = assert(W.ReviewImport("review-provider"))
+    local serial = mw.env.MSUF_GlobalDB.global.profileWorkbench.serial
+    for _, change in ipairs(changes.changes) do change.selected = change.path[2] == "color" end
+    local ok, why = W.CommitReview(changes)
+    assert(not ok and why == "Select a custom color", "the provider must see the final selection")
+    assert(external.color == 1 and mw.env.MSUF_GlobalDB.global.profileWorkbench.serial == serial)
+    for _, change in ipairs(changes.changes) do change.selected = true end
+    assert(W.CommitReview(changes) and external.custom and external.color == 3)
+    assert(mw.core.History.Undo() and external.color == 1 and not external.custom)
+end
 local restore = assert(W.Snapshot())
 restore.providers.test.color = 2
 do

@@ -502,9 +502,12 @@ function W.ReviewSnapshot(after, label)
     end
     return { before = before, after = after, changes = changes, label = label, identity = MSUF.ProfileRuntime.Identity() }
 end
-local function ReviewImportedSnapshot(snapshot)
+local function ReviewImportedSnapshot(snapshot, validateProvider)
     local review, why = W.ReviewSnapshot(snapshot, "Before importing settings")
-    if review then review.importOptions = { MSUF.ProfileImportReview.ImportOptions() } end
+    if review then
+        review.importOptions = { MSUF.ProfileImportReview.ImportOptions() }
+        review.validateProvider = validateProvider
+    end
     return review, why
 end
 function W.ReviewImport(text, legacyRetail, includeBindings)
@@ -521,7 +524,7 @@ function W.ReviewImport(text, legacyRetail, includeBindings)
             end
             candidate.suiteModules = incoming.modules or before.core.suiteModules
             before.providers[id] = incoming.provider or before.providers[id]
-            return ReviewImportedSnapshot({ core = candidate, providers = before.providers })
+            return ReviewImportedSnapshot({ core = candidate, providers = before.providers }, provider.ValidateReview and id)
         end
     end
     local candidate, reason = MSUF.ProfileImportReview.Prepare(text, before.core, legacyRetail)
@@ -583,6 +586,11 @@ function W.CommitReview(review)
     end
     -- An empty selection is a successful no-op. Do not evict a saved version for it.
     if not nextSnapshot then return true end
+    local id = review.validateProvider
+    if id then
+        local valid, reason = Invoke(id, "ValidateReview", nextSnapshot.providers[id], review.before.providers[id])
+        if not valid then return false, reason end
+    end
     if not StageNameplates(nextSnapshot, review.before) then return false, "Profile provider failed." end
     return W.ApplySnapshot(nextSnapshot, review.label)
 end
