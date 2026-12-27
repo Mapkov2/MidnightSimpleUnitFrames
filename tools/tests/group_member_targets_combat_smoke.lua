@@ -347,6 +347,20 @@ do
     h:LeaveCombat()
     h:RunTimers()
     assert(Show("party", 5) == "5/5", "after combat the party preview misses attached target bars: " .. Samples("party"))
+    -- The Bars page: one party and one raid sample. Then the Party page without Show player and a change to Raid or Mythic Raid.
+    assert(Show("party", 1) == "1/1")
+    assert(Show("raid", nil, { singleSample = true }) == "0/1", "a shrunk party preview left its target bar on a raid sample")
+    GF.HidePreview("raid")
+    for _, kind in ipairs({ "raid", "mythicraid" }) do
+        conf.showPlayer = true
+        assert(Show("party", 5) == "5/5")
+        conf.showPlayer = false
+        assert(GF.RefreshPreviewLayout("party") == true and Samples("party") == "4/4", "fixture: party preview " .. Samples("party"))
+        GF.HidePreview("party")
+        local got = Show(kind, 5, { immediate = true })
+        assert(got == "0/5", "a shrunk party preview left its target bar on a " .. kind .. " sample: " .. got)
+        GF.HidePreview(kind)
+    end
     GF.HidePreview("party")
     h.core.ExportPublic("MSUF2_GFPagePreviewActive", false)
     conf.showPlayer = savedPlayer

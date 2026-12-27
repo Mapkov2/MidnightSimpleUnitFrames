@@ -597,6 +597,10 @@ end
 -- One sample target bar riding a member-sized frame (an Edit Mode party sample, the menu's mock frame) by the live attach
 -- rule; `scale` sizes it to a mock drawn at a zoom. It hides while the member targets are not attached.
 local targetSamples = setmetatable({}, {__mode = "k"})
+function GF.HideAttachedTargetSample(frame)
+    local bar = targetSamples[frame]
+    if bar then bar:Hide() end
+end
 function GF.RenderAttachedTargetSample(frame, kind, scale)
     local bar = targetSamples[frame]
     -- The switch first: no spec table per preview refresh while the targets are not attached.
@@ -695,7 +699,7 @@ local function ShowTargetSamples(kind, on)
     for i = 1, frames and #frames or 0 do
         local frame = frames[i]
         if on then GF.RenderAttachedTargetSample(frame, kind)
-        elseif targetSamples[frame] then targetSamples[frame]:Hide() end
+        else GF.HideAttachedTargetSample(frame) end
     end
 end
 local function RefreshScreenPreviews()

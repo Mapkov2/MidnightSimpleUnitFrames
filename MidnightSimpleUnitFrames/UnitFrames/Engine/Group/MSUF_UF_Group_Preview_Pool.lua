@@ -23,6 +23,8 @@ end
 local function DeactivatePreviewFrame(frame)
   if not frame then return end
   ClearPreviewData(frame)
+  -- The pool is shared: the next owner may be a kind without member targets.
+  GF.HideAttachedTargetSample(frame)
   if frame.Hide then frame:Hide() end
 
   -- Preview regions stay pooled on the button, but a hidden preview must not
