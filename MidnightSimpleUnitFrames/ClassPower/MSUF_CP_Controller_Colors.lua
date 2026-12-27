@@ -15,8 +15,17 @@ local GetPowerBarColor = MSUF.Require("MSUF_GetPowerBarColor", "ClassPower/MSUF_
 local type, tonumber, tostring = type, tonumber, tostring
 local OverrideRGB = CPConst.OverrideRGB
 local CPK = CPConst.CPK
-local CLASS_COLOR_TOKENS = CPConst.CLASS_COLOR_TOKENS
 local playerClass = select(2, UnitClass("player"))
+
+--- Only resources with a separate color entry need a reader that falls back to the shared power token.
+local CLASS_COLOR_READERS = {}
+for powerType, entry in pairs(CPConst.CLASS_COLOR_TOKENS) do
+    CLASS_COLOR_READERS[powerType] = function(overrides, token)
+        local r, g, b = OverrideRGB(overrides, entry)
+        if r then return r, g, b end
+        return OverrideRGB(overrides, token)
+    end
+end
 
 builders.CONTROLLER_COLORS = function()
 --- Bound by CONTROLLER_COLORS: the shared cached config table and the
@@ -47,16 +56,6 @@ local function ResolveMWAbove5Color()
     return _mwAbove5R, _mwAbove5G, _mwAbove5B
 end
 
---- The color of the resource's own Colors page entry. Without one, a shared power token's color stays in use: profiles
---- colored the Elemental bar through Maelstrom Weapon.
-local function EntryRGB(overrides, entry, token)
-    if entry then
-        local r, g, b = OverrideRGB(overrides, entry)
-        if r then return r, g, b end
-    end
-    return OverrideRGB(overrides, token)
-end
-
 local function ResolveClassPowerColor(powerType)
     --- The same event token can represent resources with different colors.
     if powerType == _cachedPowerType and powerType then
@@ -76,7 +75,7 @@ local function ResolveClassPowerColor(powerType)
     local db = _cpDB
     local overrides = db.colorOverrides
     if overrides then
-        local r, g, b = EntryRGB(overrides, CLASS_COLOR_TOKENS[powerType], token)
+        local r, g, b = (CLASS_COLOR_READERS[powerType] or OverrideRGB)(overrides, token)
         if r then
             _cachedColorR, _cachedColorG, _cachedColorB = r, g, b
             return r, g, b
@@ -161,7 +160,7 @@ local function ResolveClassPowerBgColor(powerType)
 
     local overrides = _cpDB.bgColorOverrides
     if overrides then
-        local r, g, b = EntryRGB(overrides, CLASS_COLOR_TOKENS[powerType], token)
+        local r, g, b = (CLASS_COLOR_READERS[powerType] or OverrideRGB)(overrides, token)
         if r then
             _cachedBgColorR, _cachedBgColorG, _cachedBgColorB = r, g, b
             return r, g, b

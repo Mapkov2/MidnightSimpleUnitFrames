@@ -339,12 +339,20 @@ do
     db.colorOverrides = { MAELSTROM = weapon, COMBO_POINTS = { 0, .2, .3 } }
     db.bgColorOverrides = { MAELSTROM = weaponBg, SOUL_FRAGMENTS_META = { r = 0, g = .4, b = .5 } }
     colors.InvalidateCaches()
+    -- These four cold reads need only the resolvers in this module. OverrideRGB belongs to Constants.
+    local source = debug.getinfo(fill, "S").source
+    local calls = 0
+    debug.sethook(function()
+        if debug.getinfo(2, "S").source == source then calls = calls + 1 end
+    end, "c")
     local r, g, b = fill(4)
     assert(r == 0 and g == .2 and b == .3)
     r, g, b = back("SOUL_FRAGMENTS_META")
     assert(r == 0 and g == .4 and b == .5)
     fill("SOUL_FRAGMENTS")
     back("SOUL_FRAGMENTS")
+    debug.sethook()
+    assert(calls == 4, "cold resource colors without an alias used extra calls: " .. calls)
     aliases = 0
     reads = 0
     fill("SOUL_FRAGMENTS")
@@ -354,7 +362,6 @@ do
 
     -- Maelstrom Weapon uses the event token directly. Count only the two cold color lookups, excluding the token probe.
     local ticks = 0
-    local source = debug.getinfo(fill, "S").source
     debug.sethook(function()
         if debug.getinfo(2, "S").source == source then ticks = ticks + 1 end
     end, "", 1)
