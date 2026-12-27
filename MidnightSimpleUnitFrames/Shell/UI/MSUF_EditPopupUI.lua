@@ -739,12 +739,17 @@ function Quick.ClearFocusedBoxes(...)
     end
 end
 
-function Quick.SetBoxText(box, value, committed)
+function Quick.SetBoxText(box, value, committed, idleText)
     if not (box and box.SetText) then return end
     local text = tostring(value or 0)
     -- With the cursor in the box, half-typed text stays, and so does the selection while the value is the same.
-    local keep = box.HasFocus and box:HasFocus()
-        and (box:GetText() == text or not committed and Quick.IsBoxEdited(box) and box:GetText() ~= box._msufStepText)
+    local keep
+    if box.HasFocus and box:HasFocus() then
+        keep = box:GetText() == text or not committed and Quick.IsBoxEdited(box) and box:GetText() ~= box._msufStepText
+    elseif idleText then
+        text = idleText
+        keep = box._msufShownText == text and box:GetText() == text
+    end
     if not keep then box:SetText(text) end
     box._msufShownText, box._msufStepText = text, nil
 end

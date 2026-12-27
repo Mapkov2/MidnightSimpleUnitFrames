@@ -1245,6 +1245,73 @@ do
             label .. ": stepping rounded or reset a saved offset")
     end
     CheckRaidSteps("raid preview", logical, GF._previewFrames.raid[1])
+    -- Relative-height scaling leaves more digits than the idle position boxes can show.
+    do
+        local x, y = -193.5 * 768 / 1097.142822265625, 205.5 * 768 / 1097.142822265625
+        local function Focus(box)
+            box.focused = true
+            box:GetScript("OnEditFocusGained")(box)
+        end
+        raid.offsetX, raid.offsetY = x, y
+        EM2.Undo.Clear()
+        popup.Sync()
+        Check(xBox:GetText() == "-135.45" and yBox:GetText() == "143.85", "scaled offsets overflow the idle boxes")
+        Focus(xBox)
+        Check(xBox:GetText() == tostring(x), "X did not expose the full offset for editing")
+        -- During a mouse transfer HasFocus can still be true inside OnEditFocusLost.
+        xBox:GetScript("OnEditFocusLost")(xBox)
+        xBox.focused = false
+        Check(xBox:GetText() == "-135.45", "X remained expanded after focus transfer")
+        Focus(yBox)
+        Check(yBox:GetText() == tostring(y), "Y did not expose the full offset for editing")
+        Enter(yBox, "1e300")
+        Check(raid.offsetY == y and yBox:GetText() == "143.85", "invalid Y failed to restore the idle readout")
+        Public("MSUF_EM2_HideGFPopup")("raid")
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        Check(raid.offsetX == x and raid.offsetY == y and not EM2.Undo.CanUndo()
+            and xBox:GetText() == "-135.45" and yBox:GetText() == "143.85",
+            "focus, invalid input or reopening committed the compact position")
+        Click(xPlus)
+        Check(raid.offsetX == x + 1 and xBox:GetText() == "-134.45", "idle step used the rounded X")
+        Focus(xBox)
+        Click(xMinus)
+        Check(raid.offsetX == x and xBox:GetText() == tostring(x), "focused step used the rounded X")
+        xBox:SetText("7.125")
+        popup.Sync()
+        Check(xBox:GetText() == "7.125", "position sync lost a focused draft")
+        xBox:GetScript("OnEscapePressed")(xBox)
+        world.widgets:RunTimers()
+        Check(raid.offsetX == x and raid.offsetY == y and xBox:GetText() == "-135.45", "escape replayed a draft")
+        Focus(xBox)
+        Enter(xBox, "-135.4501")
+        Check(raid.offsetX == -135.4501 and xBox:GetText() == "-135.45", "typed offset lost precision")
+        Focus(xBox)
+        Check(xBox:GetText() == "-135.4501", "same idle text kept a stale edit value")
+        xBox:ClearFocus()
+        raid.offsetX = 12
+        popup.Sync()
+        Focus(xBox)
+        raid.offsetX = x
+        popup.Sync()
+        Check(xBox:GetText() == tostring(x), "focused short offset did not expand on a long update")
+        xBox:SetText("42.125")
+        raid.offsetX = x + 1
+        popup.Sync()
+        Check(xBox:GetText() == "42.125", "changed position replaced a focused draft")
+        xBox:GetScript("OnEscapePressed")(xBox)
+        Check(xBox:GetText() == "-134.45" and raid.offsetX == x + 1, "escape restored an obsolete offset")
+        raid.offsetX = 12
+        popup.Sync()
+        Focus(xBox)
+        xBox:SetText("-135.4501")
+        Click(xPlus)
+        Check(raid.offsetX == -135.4501 + 1 and xBox:GetText() == "-134.4501",
+            "step after a short-to-long edit lost the full committed value")
+        xBox:ClearFocus()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == -135.4501 + 1 and xBox:GetText() == "-134.45", "blur replayed a compact step")
+        EM2.Undo.Clear()
+    end
     raid.offsetX, raid.offsetY = 0, -220
     -- A group attached to a frame of another scale moves by the drag's distance.
     do

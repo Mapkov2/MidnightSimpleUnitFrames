@@ -1113,7 +1113,20 @@ do
         local inVariant, inNormal = Open(true), Open(false)
         assert(inVariant ~= inNormal, case.key .. ": fixture: the variant changes nothing")
         local box, sizeBox = popup.yBox, popup[case.box]
-        local focused = box
+        local focused
+        local editing = inNormal
+        if case.key == "gf_party" then
+            -- A scaled group offset is compact at rest and exposes every digit while editing.
+            local fullY = tostring(y)
+            local idleY = #fullY > 8 and ("%.2f"):format(y) or fullY
+            Check(box:GetText() == idleY, ("party Y at rest shows %s, expected %s"):format(box:GetText(), idleY))
+            editing = "Y " .. fullY .. ", size " .. sizeBox:GetText()
+        end
+        local function FocusY()
+            focused = box
+            box:GetScript("OnEditFocusGained")(box)
+            Check(Shown() == editing, ("%s: focused Y shows %s, expected %s"):format(case.key, Shown(), editing))
+        end
         for _, target in ipairs({ box, sizeBox }) do
             target.HasFocus = function(self) return focused == self end
             target.ClearFocus = function(self)
@@ -1121,6 +1134,7 @@ do
                 self:GetScript("OnEditFocusLost")(self)
             end
         end
+        FocusY()
         box:SetText("7")
         Group(true)
         Check(conf[case.y] == y + 20 and conf[case.size] == size + 9, case.key .. ": the variant did not come on, or half-typed text was saved: "
@@ -1134,14 +1148,15 @@ do
         Check(conf[case.x] == x and conf[case.y] == y and conf[case.size] == size, ("%s: the step in the variant changed the normal profile to "
             .. "%s, from %s/%s size %s"):format(case.key, Values(), x, y, size))
         Check(Shown() == inNormal, ("%s: the open popup shows %s after the variant went off, not %s"):format(case.key, Shown(), inNormal))
-        focused = box
+        FocusY()
         Click(box._msufPlus)
         assert(conf[case.y] ~= y, case.key .. ": fixture: the step did nothing")
         EM2.Undo.DoUndo()
         Settle()
-        Check(conf[case.y] == y and Shown() == inNormal, ("%s: the open popup shows %s after Undo with the cursor in Y, not %s"):format(
-            case.key, Shown(), inNormal))
+        Check(conf[case.y] == y and Shown() == editing, ("%s: the open popup shows %s after Undo with the cursor in Y, not %s"):format(
+            case.key, Shown(), editing))
         Check(focused == box, case.key .. ": Undo took the cursor out of the Y box")
+        Check(not EM2.QuickPopup.IsBoxEdited(box), case.key .. ": Undo left the restored Y marked as a draft")
         Click(box._msufPlus)
         Settle()
         box:SetText("7")
@@ -1149,6 +1164,7 @@ do
         Settle()
         Check(box:GetText() == "7", ("%s: Undo replaced half-typed text by %s"):format(case.key, box:GetText()))
         box:GetScript("OnEscapePressed")(box)
+        Check(not box:HasFocus(), case.key .. ": Escape left the cursor in Y")
         Check(conf[case.y] == y and Shown() == inNormal, ("%s: the open popup shows %s after Undo and Escape in Y, not %s"):format(
             case.key, Shown(), inNormal))
         sizeBox:SetText(tostring(case.limit))

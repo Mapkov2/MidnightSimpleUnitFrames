@@ -1623,7 +1623,7 @@ function GroupPopup.Apply(popup, positionBox, step)
       valid = math.abs(value) <= max(4096, span or 0, math.abs(current))
     end
     if not valid then
-      GroupPopup.QuickPopup().SetBoxText(positionBox, current, true)
+      GroupPopup.SyncOffsetBox(GroupPopup.QuickPopup(), positionBox, positionKey, current, true)
       return false
     end
   end
@@ -1632,8 +1632,7 @@ function GroupPopup.Apply(popup, positionBox, step)
   conf.positionMode = STABLE_GRID_POSITION_MODE
   if positionKey then
     conf[positionKey] = value
-    positionBox._msufGFOffsetKey = positionKey
-    GroupPopup.QuickPopup().SetBoxText(positionBox, value, true)
+    GroupPopup.SyncOffsetBox(GroupPopup.QuickPopup(), positionBox, positionKey, value, true)
   else
     local widthKey, heightKey = SizeKeys(mode, conf)
     local w = popup.wBox and tonumber(popup.wBox:GetText())
@@ -1647,14 +1646,33 @@ function GroupPopup.Apply(popup, positionBox, step)
   return true
 end
 
-function GroupPopup.SyncOffsetBox(quick, box, key, value)
+-- Only the idle readout is rounded. Keep the shown-text baseline in sync with each focus change.
+function GroupPopup.SyncOffsetBox(quick, box, key, value, committed)
   local changedKey = box._msufGFOffsetKey ~= key
   local text = tostring(value)
-  local hasDraft = quick.IsBoxEdited(box)
-  if changedKey or box._msufShownText ~= text or hasDraft then
-    quick.SetBoxText(box, text, changedKey or not hasDraft)
+  if box._msufGFOffsetText ~= text then
+    box._msufGFOffsetText = text
+    box._msufGFCompactText = #text > 8 and value % 1 ~= 0 and string.format("%.2f", value) or nil
+  elseif not changedKey and not quick.IsBoxEdited(box) then
+    return
   end
   box._msufGFOffsetKey = key
+  quick.SetBoxText(box, text, committed or changedKey, box._msufGFCompactText)
+end
+
+function GroupPopup.BeginOffsetEdit(box)
+  if box._msufGFCompactText then
+    GroupPopup.QuickPopup().SetBoxText(box, box._msufGFOffsetText, true)
+    box:HighlightText()
+  end
+end
+
+function GroupPopup.EndOffsetEdit(box)
+  -- HasFocus can still be true during a mouse transfer.
+  local text = box._msufGFCompactText
+  if text and box._msufShownText ~= text then
+    GroupPopup.QuickPopup().SetBoxText(box, text, true)
+  end
 end
 
 local function GroupPixelFrame(mode)
@@ -1855,6 +1873,10 @@ function GroupPopup.BuildControls(popup)
     { label = "X", key = "xBox", onChanged = ApplyX, onStep = ApplyX },
     { label = "Y", key = "yBox", onChanged = ApplyY, onStep = ApplyY },
   }, { height = cardHeight, boxWidth = 64, maxLetters = 24, hoverWash = true })
+  popup.xBox:HookScript("OnEditFocusGained", GroupPopup.BeginOffsetEdit)
+  popup.yBox:HookScript("OnEditFocusGained", GroupPopup.BeginOffsetEdit)
+  popup.xBox:HookScript("OnEditFocusLost", GroupPopup.EndOffsetEdit)
+  popup.yBox:HookScript("OnEditFocusLost", GroupPopup.EndOffsetEdit)
   local sizeCard = Q.ValueCard(popup, popup, 240, cardTop, 300, "Size", {
     { label = "Width", key = "wBox", onChanged = function() GroupPopup.ApplySize(popup, "width") end },
     { label = "Height", key = "hBox", onChanged = function() GroupPopup.ApplySize(popup, "height") end },
