@@ -11,6 +11,7 @@ local function Open(saved)
         beforeCore = function(world)
             MenuWorld.InstallNativeUnitInputs(world)
             local env = world.env
+            env.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
             local nativeExists, secret = env.UnitExists, env.issecretvalue
             env.issecretvalue = function(value) return Secrets.IsSecret(value) or secret(value) end
             env.UnitExists = function(unit)
@@ -166,6 +167,10 @@ for index, row in ipairs(scene.layoutCards) do
     else
         exists = true
     end
+    local checkMana = catalog[index].key == "yulu" or catalog[index].key == "nexus"
+    local general = env.MSUF_DB.general
+    local previous = general.powerColorOverrides
+    if checkMana then general.powerColorOverrides = { MANA = { .91, .12, .34 } } end
     row.try:Click()
     if watch then
         local violations = watch()
@@ -177,6 +182,47 @@ for index, row in ipairs(scene.layoutCards) do
     local item = room.choices[room.index]
     assert(item.key == catalog[index].key, "catalog and trial order differ")
     CheckImport(item, room.db)
+    if checkMana then
+        local group = room.root.groups.party
+        local healer = group:Frames()[2]
+        local bar = assert(healer.targetPowerBar)
+        assert(group:IsActive() and mw.core.GF.PreviewSampleRole(healer) == "HEALER" and bar:IsVisible())
+        local colors = installed.env.MSUF_DB.general.powerColorOverrides
+        local mana = colors and colors.MANA
+        local compiled = healer.MSUFSpec.power.colors.MANA
+        local function CheckColor(r, g, b)
+            local red, green, blue = bar:GetStatusBarColor()
+            assert(red == r and green == g and blue == b, item.key .. " healer power colour differs from the imported profile")
+        end
+        local expected = mana or env.PowerBarColor.MANA
+        local r, g, b = expected.r or expected[1], expected.g or expected[2], expected.b or expected[3]
+        assert((mana and compiled and compiled.r == r and compiled.g == g and compiled.b == b) or
+            (not mana and not compiled), item.key .. " compiled the active Mana override")
+        CheckColor(r, g, b)
+        group:SetSample({ powerColor = { .28, .87, .44 } })
+        CheckColor(.28, .87, .44)
+        group:SetSample(nil)
+        CheckColor(r, g, b)
+        local painted = bar.color
+        room.root:SetClock(.31, true)
+        assert(group:RefreshData() and bar.color == painted, item.key .. " animation repainted the healer power colour")
+        room.root:SetClock(nil, true)
+        if item.key == "nexus" then
+            -- Alternative Mana belongs to the class resource, not the ordinary healer bar.
+            assert(not mana)
+            room.db.general.classPowerColorOverrides = { MANA = { .27, .73, .41 } }
+            installed.env.MSUF_DB.general.classPowerColorOverrides = { MANA = { .27, .73, .41 } }
+            room.sizes[1]:Click()
+            room.sizes[5]:Click()
+            healer = room.root.groups.party:Frames()[2]
+            bar = assert(healer.targetPowerBar)
+            assert(bar:IsVisible() and mw.core.GF.PreviewSampleRole(healer) == "HEALER")
+            local red, green, blue = bar:GetStatusBarColor()
+            assert(installed.core.UF.elements.Power.PaintSample(healer, "player", 52, 100, 0, "MANA"))
+            CheckColor(red, green, blue)
+        end
+        general.powerColorOverrides = previous
+    end
     for key, sample in pairs(room.root.units) do
         if sample:IsActive() then
             local frame, spec = sample:Frame(), sample.spec.portrait

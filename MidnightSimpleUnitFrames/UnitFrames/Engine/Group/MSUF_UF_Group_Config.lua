@@ -288,19 +288,17 @@ local function ResolvePowerVisual(conf, general)
   return out
 end
 
---- Per-token power colour overrides. Group frames read the same account-wide
---- tables the unit frames do, so the Color Painter stays a single source of
---- truth for every frame type.
-local function CompilePowerColorOverrides(dst)
+--- Use the same profile as the visual mode, including private setup drafts.
+local function CompilePowerColorOverrides(dst, general)
   dst = type(dst) == "table" and dst or {}
   wipe(dst)
-  local general = GeneralDB()
-  if not general then return dst end
   -- UnitFrames/Engine/MSUF_UF_Config.lua owns the copy rule for both frame types.
   local copyOverrides = UF.Config.CopyPowerColorOverrides
   copyOverrides(dst, general.powerColorOverrides)
+  -- Ordinary Mana samples must never inherit the separate Alternative Mana setting.
+  local mana = dst.MANA
   copyOverrides(dst, general.classPowerColorOverrides, true)
-  return dst
+  return dst, mana
 end
 
 --- Rectangular power-bar border. Thickness is clamped to the same 0..10 band
@@ -1459,7 +1457,7 @@ local function FillPowerVisualDomain(power, conf, general, texture, bgTexture)
   power.mode = visual.mode
   power.r, power.g, power.b = visual.r, visual.g, visual.b
   power.lossR, power.lossG, power.lossB = visual.lossR, visual.lossG, visual.lossB
-  power.colors = CompilePowerColorOverrides(power.colors)
+  power.colors, power.manaColor = CompilePowerColorOverrides(power.colors, general)
   CompileBarMaterials(power, conf, general, "power")
   Shared.ResolvePowerFill(power, conf.powerFillDirection, conf.verticalFillBars, conf.reverseFill)
   CompilePowerBorder(power, conf, general)

@@ -12,6 +12,7 @@ local Animation = assert(MSUF.PreviewAnimation, "Group preview requires PreviewA
 local GetPreviewAnimationFrameState = Animation.FrameState
 local AuraPainter = MSUF.Require("MSUF_Auras3", "GroupFrames/Preview").MockAuraPainter
 local PREVIEW_REFLOW_EXPIRY = AuraPainter.PREVIEW_REFLOW_EXPIRY
+local DefaultPowerColor = MSUF.Require("MSUF_GetDefaultPowerColor", "GroupFrames/Preview")
 local UnitName = UnitName
 local issecretvalue = issecretvalue
 local RAID_CLASS_COLORS = RAID_CLASS_COLORS
@@ -92,6 +93,18 @@ local function ClassColor(class)
   local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
   if c then return c.r, c.g, c.b end
   return 0.25, 0.75, 0.30
+end
+
+local function PreviewPowerColor(scene, power, class)
+  if power.mode == "class" then
+    if scene.choiceProfile then return MSUF.UF.Config.ResolveClassColor(scene.choiceProfile, class) end
+    return ClassColor(class)
+  end
+  if power.r then return power.r, power.g, power.b end
+  -- A synthetic Mana bar must not consult the active profile while trying on another one.
+  local mana = power.manaColor
+  if mana then return mana.r, mana.g, mana.b end
+  return DefaultPowerColor("MANA")
 end
 
 local function PreviewNameColor(kind, class)
@@ -494,19 +507,26 @@ local function ApplyPreviewData(frame, slot, kind, scene, building)
   -- settings, so switching the chip never fakes a layout change on the dummies.
   local powerSpec = frame.MSUFSpec and frame.MSUFSpec.power
   if powerBar and powerSpec and powerSpec.enabled == true then
-    -- SceneApply leaves class colour to the sample, whose class can differ from the player's.
-    if building and not isolatedScene and powerSpec.mode == "class" then
-      local r, g, b = ClassColor(class)
-      powerBar:SetStatusBarColor(r, g, b, powerSpec.alpha or 1)
+    if building then
+      if isolatedScene then powerBar._msufGFPowerSampleClass = nil
+      elseif powerSpec.mode == "class" then
+        local r, g, b = ClassColor(class)
+        powerBar:SetStatusBarColor(r, g, b, powerSpec.alpha or 1)
+      end
     end
     if PreviewLayerOn("power", scene) then
       local color = sample and sample.powerColor
       if color then
+        powerBar._msufGFPowerSampleClass = nil
         SetBar(powerBar, power, powerMax, animState ~= nil, color[1], color[2], color[3], 1, isolatedScene)
       elseif isolatedScene then
-        SetBar(powerBar, power, powerMax, animState ~= nil, 0.10, 0.45, 0.95, 1, isolatedScene)
+        local r, g, b
+        if powerBar._msufGFPowerSampleClass ~= class then
+          r, g, b = PreviewPowerColor(isolatedScene, powerSpec, class)
+          powerBar._msufGFPowerSampleClass = class
+        end
+        SetBar(powerBar, power, powerMax, animState ~= nil, r, g, b, 1, isolatedScene)
       else
-        -- Power already painted the configured colour and opacity on apply.
         SetBar(powerBar, power, powerMax, true)
       end
     elseif powerBar.Hide then
