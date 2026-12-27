@@ -176,32 +176,6 @@ local function SetPrepBar(bar, r, g, b)
     end
 end
 
-local function SetPrepNameClassColor(frame, r, g, b)
-    local spec = frame and frame.MSUFSpec
-    local textSpec = spec and spec.text
-    if not (textSpec and textSpec.nameClassColor == true) then return end
-
-    -- A prep opponent has no live unit identity, so the normal name-color
-    -- resolver cannot read UnitClass and falls back to its blue unknown color.
-    -- We already own a plain class token from GetArenaOpponentSpec; feed its
-    -- resolved RGB through the same cached text setter used by live frames.
-    local fallback = spec and spec.textColor
-    local alpha = fallback and fallback.a or 1
-    local text = MSUF.UFText
-    if text and type(text.SetNameTextColor) == "function" then
-        text.SetNameTextColor(frame, r, g, b, alpha)
-        return
-    end
-    if frame.nameText and frame.nameText.SetTextColor then
-        frame.nameText:SetTextColor(r, g, b, alpha)
-    end
-    if frame._msufNameDotsFS and frame._msufNameDotsFS.SetTextColor then
-        frame._msufNameDotsFS:SetTextColor(r, g, b, alpha)
-    end
-    frame._msufNameTextR, frame._msufNameTextG = r, g
-    frame._msufNameTextB, frame._msufNameTextA = b, alpha
-end
-
 local function SeedPrepFrameState(frame, classToken, className)
     frame._msufArenaPrepForced = true
     local state = frame._msufUnitState
@@ -236,19 +210,15 @@ local function ApplyPrepFrame(frame, index)
             elements = {}
             frame._msufArenaPrepElements = elements
         end
-        elements.specNameText = frame.nameText
+        local label = MSUF.UFText.EnsureArenaPrepText(frame)
+        frame._msufArenaPrepLabel = label
+        elements.specNameText = label
         elements.barTexture = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
         updateDisplay(elements, index)
-        if frame.nameText then
-            local updateName = util.UpdateArenaOpponentSpecDisplayName
-            if type(updateName) == "function" then
-                updateName(frame.nameText, index)
-            end
-            frame.nameText:Show()
+        local updateName = util.UpdateArenaOpponentSpecDisplayName
+        if type(updateName) == "function" then
+            updateName(label, index)
         end
-        local fallback = frame.MSUFSpec and frame.MSUFSpec.textColor
-        SetPrepNameClassColor(frame, fallback and fallback.r or 1,
-            fallback and fallback.g or 1, fallback and fallback.b or 1)
         return true
     end
 
@@ -257,23 +227,25 @@ local function ApplyPrepFrame(frame, index)
     SeedPrepFrameState(frame, classToken, className)
     frame:Show()
     if frame.SetAlpha then frame:SetAlpha(1) end
-    if frame.nameText then
-        frame.nameText:SetText(specName .. (className and (" - " .. className) or ""))
-        frame.nameText:Show()
-    end
     local r, g, b = ClassColor(classToken)
-    SetPrepNameClassColor(frame, r, g, b)
+    local label = MSUF.UFText.EnsureArenaPrepText(frame, r, g, b)
+    frame._msufArenaPrepLabel = label
+    label:SetText(specName .. (className and (" - " .. className) or ""))
     SetPrepBar(frame.hpBar or frame.Health, r, g, b)
     return true
 end
 
--- Prep shows the spec even in a switched-off name, and the disabled name element
--- never hides it again. The font string is not protected, so this may run in combat.
-local function HideDisabledPrepName(frame)
-    local name, spec = frame.nameText, frame.MSUFSpec
-    if name and spec and spec.showName == false then
-        name:Hide()
-        name._msufShown = false
+-- Only font strings change in combat. The protected visibility driver waits for regen.
+local function ReleasePrepLabel(frame)
+    local label = frame._msufArenaPrepLabel
+    if not label then return end
+    frame._msufArenaPrepLabel = nil
+    local setShown = MSUF.UFText.SetShownCached
+    setShown(label, false)
+    if frame.MSUFSpec.showName ~= false and not frame._msufNameStatusHidden then
+        setShown(frame.nameText, true)
+        local dots = frame._msufNameDotsFS
+        if dots and dots._msufShown == false then setShown(dots, true) end
     end
 end
 
@@ -281,13 +253,8 @@ local function ClearPrepFrame(frame)
     if not frame or frame._msufArenaPrepForced ~= true then return false end
     frame._msufArenaPrepForced = nil
     frame._msufUnitState = nil
-    -- Prep painted past the name and health write caches: drop them so a
-    -- rematch against the same opponent repaints.
-    frame._msufNameTextUnit = nil
-    frame._msufLastNameRaw, frame._msufLastNameText, frame._msufLastNameShortenStamp = nil, nil, nil
-    local name = frame.nameText
-    if name then name._aText, name._aTextPlain = nil, nil end
-    HideDisabledPrepName(frame)
+    ReleasePrepLabel(frame)
+    -- Prep painted past the health caches. A rematch must repaint the same opponent.
     local bar = frame.hpBar or frame.Health
     if bar then
         bar._msufMinMax, bar._msufHealthMaxReady = nil, nil
@@ -319,22 +286,25 @@ local function AnyLiveArenaUnit()
 end
 
 local function SyncPrepDisplay(event)
-    local numSpecs = tonumber(GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()) or 0
-    numSpecs = math.max(0, math.min(MAX_ARENA, math.floor(numSpecs)))
-    local wantPrep = ArenaEnabled()
-        and MatchPreparing()
-        and numSpecs > 0
-    local prepCount = wantPrep and numSpecs or 0
-
-    -- The prep room is out of combat by definition; never touch protected
-    -- frame visibility once combat lockdown is up. A match that starts in
-    -- combat still takes the spec out of a switched-off name at once.
-    if InCombat(event) then
+    local combat = InCombat(event)
+    if combat and not prepActive then return end
+    local prepCount = 0
+    if ArenaEnabled() and MatchPreparing() then
+        local count = GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()
+        if not issecretvalue or not issecretvalue(count) then
+            prepCount = math.max(0, math.min(MAX_ARENA, math.floor(tonumber(count) or 0)))
+        end
+    end
+    if combat then
+        prepActive = false
         for index = 1, MAX_ARENA do
             local frame = ArenaFrame(index)
-            if frame and frame._msufArenaPrepForced == true
-                and (index > prepCount or LiveUnitExists("arena" .. index)) then
-                HideDisabledPrepName(frame)
+            if frame and frame._msufArenaPrepLabel then
+                if index > prepCount or LiveUnitExists("arena" .. index) then
+                    ReleasePrepLabel(frame)
+                else
+                    prepActive = true
+                end
             end
         end
         return
@@ -363,7 +333,7 @@ local function SyncPrepDisplay(event)
             end
         end
     end
-    prepActive = wantPrep
+    prepActive = prepCount > 0
     return changed
 end
 

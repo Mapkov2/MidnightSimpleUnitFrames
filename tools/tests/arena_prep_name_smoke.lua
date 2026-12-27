@@ -1,16 +1,20 @@
 -- arena_prep_name_smoke.lua <repoRoot> <flavor>
--- The preparation room writes the opponent's spec into the arena name. A name the player switched off must be gone
--- when the match starts: out of combat, first seen in combat, and hidden and shown again in combat.
+-- The spec belongs to preparation, even when the live name has never been enabled.
 local root = assert(arg and arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local RETAIL = flavor == "Mainline"
 local WAITING, ENGAGED = 1, 3
 
-local function Room(showName, delegate)
+local function Room(showName, delegate, cold, deferred)
     local world = World.New(root, flavor)
     local env, core = world.env, world.core
     local label = flavor .. (delegate and " delegate" or " plain") .. (showName and " name on: " or " name off: ")
+    local secret, reads = Secrets.New("string"), 0
+    env.issecretvalue = Secrets.IsSecret
+    if RETAIL and deferred then env.GetBuildInfo = function() return "12.2.0", "71569", "", 120200 end end
+    local count = 2
     local live, state = { player = true }, WAITING
     env.UnitExists = function(unit) return live[unit] == true end
     env.UnitName = function(unit) return live[unit] and "Real_" .. unit or nil end
@@ -26,7 +30,7 @@ local function Room(showName, delegate)
         env[name] = function() return 100 end
     end
     env.TotemFrame, env.MAX_BOSS_FRAMES = false, 5
-    env.GetNumArenaOpponentSpecs = function() return 2 end
+    env.GetNumArenaOpponentSpecs = function() reads = reads + 1; return count end
     env.GetArenaOpponentSpec = function() return 64, 2 end
     env.GetSpecializationInfoByID = function() return 64, "Frost", "", 1, "DAMAGER", "MAGE", "Mage" end
     env.IsActiveBattlefieldArena = function() return true end
@@ -35,9 +39,9 @@ local function Room(showName, delegate)
     rawset(env, "UnitFrameUtil", delegate and {
         UpdateArenaOpponentSpecDisplay = function(elements)
             if elements.specNameText then elements.specNameText:SetText("Frost") end
-            return true
+            return secret
         end,
-        UpdateArenaOpponentSpecDisplayName = function(text) text:SetText("Frost") end,
+        UpdateArenaOpponentSpecDisplayName = function(text) text:SetText(deferred and secret or "Frost") end,
     } or nil)
     world:Boot()
     local failure = world:FirstFailure()
@@ -53,9 +57,16 @@ local function Room(showName, delegate)
     } or nil)
     for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
     core.PublicGlobals.MSUF_InitProfiles()
-    env.MSUF_DB.arena.enabled, env.MSUF_DB.arena.showName = true, true
+    local conf = env.MSUF_DB.arena
+    if cold then
+        conf.enabled, conf.showName, conf.showHP, conf.showPowerText = true, false, false, false
+        core.UF.Config.Refresh()
+    else
+        conf.enabled, conf.showName = true, true
+    end
     core.UF.Factory.SpawnAll()
-    env.MSUF_DB.arena.showName = showName
+    if cold then assert(not core.UF.frames.arena1.nameText, "cold case created a live name") end
+    conf.showName = showName
     core.UF.Config.Refresh()
     core.UF.Apply("arena")
 
@@ -81,18 +92,78 @@ local function Room(showName, delegate)
     function room.Expect(when)
         local text = room.frame.nameText
         assert(room.frame:IsShown(), label .. "the opponent frame is hidden " .. when)
-        assert((text:IsShown() == true) == showName, label .. (showName and "the name is missing " or "the switched-off name shows ")
-            .. when .. " (" .. tostring(text:GetText()) .. ")")
-        assert(not showName or text:GetText() == "Real_arena1", label .. "the name still reads " .. tostring(text:GetText()) .. " " .. when)
+        assert(not room.frame._msufArenaPrepText:IsShown(), label .. "the spec remains " .. when)
+        assert((text ~= nil and text:IsShown() == true) == showName, label .. (showName and "the name is missing " or "the switched-off name shows ")
+            .. when .. " (" .. tostring(text and text:GetText()) .. ")")
+        assert(not showName or text:GetText() == "Real_arena1", label .. "the name still reads " .. tostring(text and text:GetText()) .. " " .. when)
     end
+    function room.CheckPrep()
+        local frame = room.frame
+        local text = frame._msufArenaPrepText or frame.nameText
+        assert(frame._msufArenaPrepForced and frame:IsShown() and text and text:IsShown(), label .. "missing prep label")
+        assert(rawequal(text:GetText(), delegate and (deferred and secret or "Frost") or "Frost - Mage"), label .. "wrong spec")
+        assert(text:GetFont() and text:GetPoint(1), label .. "unstyled or unanchored spec")
+        assert(conf.showName == showName and frame.MSUFSpec.showName == showName, "prep changed live names")
+        assert(not frame.nameText or frame.nameText == text or not frame.nameText:IsShown() or frame.nameText:GetAlpha() == 0,
+            "live name overlaps the spec")
+    end
+    function room.Toggle()
+        showName = not showName
+        conf.showName = showName
+        core.UF.Config.Refresh()
+        core.UF.Apply("arena")
+        room.Settle()
+        room.CheckPrep()
+    end
+    function room.Repeats()
+        local text = room.frame._msufArenaPrepText
+        local setShown, before, writes = text.SetShown, reads, 0
+        text.SetShown = function(self, shown)
+            writes = writes + 1
+            setShown(self, shown)
+        end
+        for i = 1, 10 do world:FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen") end
+        text.SetShown = setShown
+        assert(writes == 0, "repeated prep visibility write")
+        assert(before == reads, "opponent updates keep polling after handoff")
+    end
+    if cold and delegate then
+        count = Secrets.New("number")
+        local finish = Secrets.Watch(world.root .. "/MidnightSimpleUnitFrames/Features/Gameplay/MSUF_Feature_ArenaMatch.lua", { strict = true })
+        core.PublicGlobals.MSUF_ArenaMatch_SyncPrepDisplay()
+        local errors = finish()
+        assert(#errors == 0, table.concat(errors, "\n"))
+        assert(not room.frame._msufArenaPrepForced, "secret count forced a slot")
+        count = 2
+    end
+    if deferred then world:EnterCombat() end
     room.Fire("PLAYER_ENTERING_WORLD", false, false)
     room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
-    assert(room.frame._msufArenaPrepForced == true and room.frame.nameText:IsShown() == true
-        and room.frame.nameText:GetText():find("Frost", 1, true), label .. "the preparation room does not show the spec")
+    if deferred then
+        assert(not room.frame._msufArenaPrepForced and not room.frame._msufArenaPrepText, "prep built in combat")
+        world:LeaveCombat()
+        room.Settle()
+    end
+    room.CheckPrep()
     return room
 end
 
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
+    local cold = Room(false, delegate, true)
+    cold.Toggle()
+    cold.Toggle()
+    cold.Engage()
+    cold.Seen()
+    cold.Expect("after switching the name off again")
+    local deferred = Room(false, delegate, false, true)
+    deferred.world:EnterCombat()
+    deferred.Engage()
+    deferred.Seen()
+    deferred.Expect("after deferred prep")
+    deferred.Repeats()
+    deferred.world:LeaveCombat()
+    deferred.Settle()
+    deferred.Expect("after deferred prep and regen")
     for _, showName in ipairs({ true, false }) do
         local room = Room(showName, delegate)
         room.Engage()
@@ -113,6 +184,7 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
         room.Engage()
         room.Seen()
         room.Expect("when the match starts in combat")
+        room.Repeats()
         room.world:LeaveCombat()
         room.Settle()
         room.Expect("after the combat the match started in")
