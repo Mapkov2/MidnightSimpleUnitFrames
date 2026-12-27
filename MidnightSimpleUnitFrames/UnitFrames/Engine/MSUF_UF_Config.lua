@@ -391,6 +391,7 @@ local function ResolvePowerMode(general)
   end
   return "power"
 end
+Config.ResolvePowerMode = ResolvePowerMode
 
 local function ResolveDarkColor(general, dst)
   local gray = Number(general and (general.darkBarGray or general.darkBgBrightness), 0.07)

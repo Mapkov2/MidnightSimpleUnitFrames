@@ -248,16 +248,12 @@ local function ResolveHealthVisual(conf, out, draft)
 end
 
 local POWER_MODE_ALIASES = {
-  TYPE = "type", type = "type",
-  CLASS = "class", class = "class",
-  STATIC = "static", static = "static",
-  CUSTOM = "static", custom = "static",
-  DARK = "dark", dark = "dark",
-  UNIFIED = "unified", unified = "unified",
+  type = "type", power = "type", class = "class",
+  static = "static", custom = "static", dark = "dark", unified = "unified",
 }
 
 local function NormalizePowerMode(value)
-  return value ~= nil and POWER_MODE_ALIASES[value] or nil
+  return type(value) == "string" and POWER_MODE_ALIASES[value:lower()] or nil
 end
 
 --- Resolve the effective power-colour model once per compile, mirroring
@@ -267,11 +263,10 @@ end
 --- per-token lookup stays in charge. The mode itself is global/legacy-profile
 --- driven - the group page mirrors the unit page, which configures bar art and
 --- colour once on Bars rather than per scope.
-local function ResolvePowerVisual(conf)
-  conf = conf or {}
-  local cache = SettingsCache()
-  local general = GeneralDB()
-  local mode = NormalizePowerMode(conf.powerColorMode) or "type"
+local function ResolvePowerVisual(conf, general)
+  local ownMode = NormalizePowerMode(conf.powerColorMode)
+  local mode = ownMode or UF.Config.ResolvePowerMode(general)
+  if mode == "power" then mode = "type" end
   local out = {
     mode = mode,
     lossR = Clamp01(general and general.powerLossColorR, 0.70),
@@ -281,8 +276,10 @@ local function ResolvePowerVisual(conf)
     -- global bar-background runtime); keep it truthful instead of hardcoded.
     backgroundMatchHealth = (general and general.powerBarBgMatchBarColor == true) or false,
   }
-  if mode == "dark" or mode == "unified" then
-    ApplyFixedBarColor(out, conf, cache, general, mode)
+  if mode == "dark" and not ownMode then
+    UF.Config.ResolveDarkColor(general, out)
+  elseif mode == "dark" or mode == "unified" then
+    ApplyFixedBarColor(out, ownMode and conf or INHERITED_BAR, ownMode and SettingsCache(), general, mode)
   elseif mode == "static" then
     out.r = Num(general and general.powerBarColorR, 0.10)
     out.g = Num(general and general.powerBarColorG, 0.35)
@@ -1445,7 +1442,7 @@ end
 --- RefreshColorDomain both go through this, so the cheap in-place DIRTY_COLOR
 --- lane can never leave a power field stale against a full recompile.
 local function FillPowerVisualDomain(power, conf, general, texture, bgTexture)
-  local visual = ResolvePowerVisual(conf)
+  local visual = ResolvePowerVisual(conf, general)
   -- The Bars page owns shared power art. Resolve it once in the cached group
   -- spec; an empty/invalid key preserves the scope's effective Health texture.
   -- Runtime power events therefore only consume a finished path.

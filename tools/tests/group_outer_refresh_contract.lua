@@ -270,6 +270,42 @@ Case("priority", function()
     h.priorityRoleActive = false
     GF.RefreshHeaderLayout()
 end)
+Case("group power colors", function()
+    local general, raid = h.env.MSUF_DB.general, GF.GetConf("raid")
+    local savedMode, legacy = general.powerColorMode, general.powerBarColorMode
+    local savedRed, savedGray = raid.gfUnifiedR, raid.gfDarkR
+    raid.gfUnifiedR, raid.gfDarkR = .91, .94
+    general.powerColorMode = "Class"
+    GF.RefreshColors()
+    assert(frame.MSUFSpec.power.mode == "class", "raid ignored global class power color")
+    for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+        if h.core.Client.SupportsGroupKind(kind) then
+            GF.InvalidateCompiledSpecs(kind)
+            assert(GF.CompileSpec(kind).power.mode == "class", kind .. " lost class mode on rebuild")
+        end
+    end
+    general.powerColorMode = nil
+    for _, mode in ipairs({ "static", "dark", "unified" }) do
+        general.powerBarColorMode = mode
+        GF.RefreshColors("raid")
+        local group, unit = frame.MSUFSpec.power, UF.Config.CompileSpec("player").power
+        assert(group.mode == mode and group.r == unit.r and group.g == unit.g and group.b == unit.b,
+            "raid did not inherit " .. mode .. " power color")
+    end
+    raid.powerColorMode = "UNIFIED"
+    GF.RefreshColors("raid")
+    assert(frame.MSUFSpec.power.r == .91, "explicit group override lost")
+    raid.powerColorMode, raid.gfUnifiedR, raid.gfDarkR = nil, savedRed, savedGray
+    h:EnterCombat()
+    general.powerColorMode = "power"
+    GF.RefreshColors()
+    assert(frame.MSUFSpec.power.mode == "unified", "power change escaped combat deferral")
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(frame.MSUFSpec.power.mode == "type" and frame.MSUFSpec.power.r == nil, "stale power after combat")
+    general.powerColorMode, general.powerBarColorMode = savedMode, legacy
+    GF.RefreshColors()
+end)
 Case("specialization", function()
     -- Spell Icons on Automatic follow every change of the specialization, also to one whose list the profile already holds.
     -- WoW Forever and Classic Era know one list per class.
