@@ -190,7 +190,11 @@ function Layers.TextLevel(frameOrLevel, layer, fallback)
 end
 
 function Layers.StatusLevel(frameOrLevel, layer, fallback)
-  return Layers.ElementLevel(layer, fallback or 7, 8)
+  local base = Layers.ELEMENT_LEVEL_BASE
+  if type(frameOrLevel) == "table" then
+    base = frameOrLevel._msufPreviewLevelBase or base + (frameOrLevel._msufPreviewElementLevelBias or 0)
+  end
+  return base + Layers.ClampLayer(layer, fallback or 7) * Layers.ELEMENT_LEVEL_STRIDE + 8
 end
 
 --- Offset added to a frame's own level for its Frame Outline overlay.

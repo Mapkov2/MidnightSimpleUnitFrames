@@ -5,6 +5,10 @@ local flavor, mode = arg[2] or "Mainline", arg[3]
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = MenuWorld.Open(root, flavor, { page = "gf_layout", beforeCore = function(world)
     -- Native texture/atlas setters replace each other; the permissive shared stubs retain both.
+    if flavor == "Forever" then
+        world.env.C_UnitAuras = rawget(world.env, "C_UnitAuras") or {}
+        world.env.C_UnitAuras.GetUnitAuras = function() return {} end
+    end
     local methods = world.widgets.Methods
     function methods:SetTexture(texture) self.texture, self.atlas = texture, nil end
     function methods:SetAtlas(atlas) self.atlas, self.texture = atlas, atlas and ("atlas:" .. atlas) end
@@ -216,5 +220,29 @@ if mode == nil then
     conf.showPlayer = true
     box:Refresh("SETTINGS")
     assert(model:IsShown() and box._msuf2LiveShown.name == "OwnName", "live sample not restored")
+end
+if flavor == "Forever" and mode == nil then
+    local layers, mock = mw.core.UF.Layers, box._mock
+    conf.buffCoverageEnabled = true
+    local function CheckCoverage(layer)
+        box:Refresh("SETTINGS")
+        local holder = assert(mock._msufBuffCoverage, "missing buff coverage preview")
+        local level = holder:GetFrameLevel()
+        assert(holder:IsShown() and level > mock._cell.hpBar:GetFrameLevel(), "buff icons below the health bar")
+        assert(level == mock:GetFrameLevel() + layers.ElementLevel(layer, 7, 8), "wrong preview band at layer " .. layer)
+        assert(layers.StatusLevel({}, layer) == layers.ElementLevel(layer, 7, 8), "live status band changed")
+    end
+    assert(layers.StatusLevel({ _msufPreviewLevelBase = 600 }, 6) == 800, "embedded status band ignored")
+    assert(layers.StatusLevel(4, 6) == 300, "numeric frame level changed live status order")
+    CheckCoverage(6)
+    for _, layer in ipairs({ 0, 5, 30, 6 }) do
+        conf.buffCoverageLayer = layer
+        CheckCoverage(layer)
+    end
+    box:SetFrameLevel(box:GetFrameLevel() + 15)
+    CheckCoverage(6)
+    conf.buffCoverageEnabled = false
+    box:Refresh("SETTINGS")
+    assert(not mock._msufBuffCoverage:IsShown(), "buff coverage survived disable")
 end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))
