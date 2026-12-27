@@ -174,6 +174,7 @@ local function SetPrepBar(bar, r, g, b)
         fill._msufAlphaHealth = nil
         fill._msufAlphaStatusTexture = nil
     end
+    return fill
 end
 
 local function SeedPrepFrameState(frame, classToken, className)
@@ -203,8 +204,7 @@ local function ApplyPrepFrame(frame, index)
         SeedPrepFrameState(frame)
         frame:Show()
         if frame.SetAlpha then frame:SetAlpha(1) end
-        local bar = frame.hpBar or frame.Health
-        SetPrepBar(bar, 1, 1, 1)
+        local fill = SetPrepBar(frame.hpBar or frame.Health, 1, 1, 1)
         local elements = frame._msufArenaPrepElements
         if not elements then
             elements = {}
@@ -219,7 +219,7 @@ local function ApplyPrepFrame(frame, index)
         else
             elements.specNameText = label
         end
-        elements.barTexture = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
+        elements.barTexture = fill or nil
         updateDisplay(elements, index)
         return true
     end

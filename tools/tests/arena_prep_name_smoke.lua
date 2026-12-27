@@ -113,6 +113,12 @@ local function Room(showName, delegate, cold, deferred)
     end
     function room.CheckDelegates()
         local util, text = env.UnitFrameUtil, room.frame._msufArenaPrepLabel
+        local bar = room.frame.hpBar
+        local getFill, gets, fill = bar.GetStatusBarTexture, 0, {}
+        bar.GetStatusBarTexture = function()
+            gets = gets + 1
+            return fill
+        end
         local name, setText, writes = util.UpdateArenaOpponentSpecDisplayName, text.SetText, 0
         text.SetText = function(self, value)
             writes = writes + 1
@@ -120,16 +126,19 @@ local function Room(showName, delegate, cold, deferred)
         end
         local function check(writer, value, expected)
             util.UpdateArenaOpponentSpecDisplayName, spec = writer, value
-            writes, displays = 0, 0
+            writes, displays, gets = 0, 0, 0
             room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+            assert(gets == 1, "prep texture reads: " .. gets)
+            assert(room.frame._msufArenaPrepElements.barTexture == fill, "stale prep texture")
             assert(displays == count, "bar delegate skipped")
             assert(writes == 1, "prep text written " .. writes .. " times")
             assert(rawequal(text:GetText(), expected), "wrong prep fallback")
         end
         check(nil, "Frost", "Frost")
         check(name, "", deferred and secret or "Mage")
+        fill = nil
         check(name, "Frost", deferred and secret or "Frost")
-        text.SetText = setText
+        bar.GetStatusBarTexture, text.SetText = getFill, setText
     end
     function room.CheckHandoff()
         local frame, sync = room.frame, core.PublicGlobals.MSUF_ArenaMatch_SyncPrepDisplay
