@@ -201,6 +201,74 @@ do
     db.nameplates = original
     assert(mw.core.History.ClearHistory())
 end
+-- Style values and per-key ownership travel together, independently of names, bar effects and geometry.
+do
+    local oldOwners = db.target.fontStyle
+    local incoming = assert(W.Snapshot())
+    local core = incoming.core
+    local frames = { "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena",
+        "gf_party", "gf_raid", "gf_mythicraid" }
+    for _, key in ipairs(frames) do
+        local group = key:sub(1, 3) == "gf_"
+        local conf = core[key] or {}
+        core[key] = conf
+        conf.textBackdrop = not conf.textBackdrop
+        conf.fontStyle = { textBackdrop = true, nameFormat = true }
+        if group then
+            conf.fontOutline, conf.fontStyle.fontOutline = "THICKOUTLINE", true
+        else
+            conf.boldText, conf.noOutline = not conf.boldText, not conf.noOutline
+            conf.fontStyle.boldText, conf.fontStyle.noOutline = true, false
+        end
+    end
+    db.target.fontStyle = { textBackdrop = false, noOutline = true, boldText = false }
+    core.general.noOutline, core.general.boldText, core.general.textBackdrop = true, false, not db.general.textBackdrop
+    core.player.width = width + 15
+    core.player.nameFormat = "ABBREV"
+    assert(mw.core.History.ClearHistory())
+    local changes = assert(W.ReviewSnapshot(incoming, "Text style"))
+    W.Preserve(changes, "fonts", true)
+    local owners = {}
+    for _, change in ipairs(changes.changes) do
+        local path = change.path
+        local key = path[#path]
+        if path[1] == "player" and path[2] == "fontStyle" then owners[key] = change end
+        if key == "boldText" or key == "noOutline" or key == "textBackdrop" or key == "fontOutline" then
+            assert(not change.selected, "keep fonts overlooked " .. table.concat(path, "."))
+        elseif key == "nameFormat" or key == "width" then
+            assert(change.selected, "keep fonts blocked " .. table.concat(path, "."))
+        end
+    end
+    local unrelated = { changes = {
+        { path = { "general", "outline" }, selected = true },
+        { path = { "foreign", "player", "textBackdrop" }, provider = true, selected = true },
+        { path = { "suiteModules", "other", "boldText" }, selected = true },
+        { path = { "player", "other", "noOutline" }, selected = true },
+    } }
+    W.Preserve(unrelated, "fonts", true)
+    for _, item in ipairs(unrelated.changes) do assert(item.selected) end
+    assert(W.CommitReview(changes))
+    assert(db.player.width == width + 15 and db.player.nameFormat == "ABBREV" and db.player.fontStyle.nameFormat == true)
+    assert(db.target.fontStyle.textBackdrop == false and db.target.fontStyle.noOutline == true and db.target.fontStyle.boldText == false)
+    assert(mw.core.History.Undo() and db.player.width == width)
+    assert(owners.nameFormat and owners.textBackdrop)
+    local manual = assert(W.ReviewSnapshot(incoming, "Individual style fields"))
+    for _, change in ipairs(manual.changes) do
+        local path = change.path
+        if path[1] == "player" and path[2] == "fontStyle" and path[3] == "nameFormat" then change.selected = false end
+    end
+    assert(W.CommitReview(manual))
+    assert(db.player.fontStyle.textBackdrop and not db.player.fontStyle.nameFormat and db.player.nameFormat == "ABBREV")
+    assert(mw.core.History.Undo() and db.player.width == width)
+    local remove = assert(W.Snapshot())
+    remove.core.target.fontStyle = nil
+    local reset = assert(W.ReviewSnapshot(remove, "Remove ownership"))
+    assert(W.CommitReview(reset))
+    assert(db.target.fontStyle == nil, "removing a complete style map left an empty override")
+    assert(mw.core.History.Undo() and db.target.fontStyle.textBackdrop == false)
+    db.target.fontStyle = oldOwners
+    assert(mw.core.History.ClearHistory())
+end
 -- Every kind of saved place stays with "Keep positions"; the sizes and growth directions beside them are imported.
 do
     local growth = db.auras3.shared.buffGrowthX == "LEFT" and "RIGHT" or "LEFT"

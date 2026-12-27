@@ -593,6 +593,18 @@ function Fields.TranslatePatch(patch)
     return Fields.ValidatePatch(translated)
 end
 
+local function FrameFonts(root)
+    return UNIT_ROOTS[root] or ROOT_MODULES[root] == "groupframes"
+end
+function Fields.ReviewFontStyle(path, provider)
+    local name = path[#path]
+    if name ~= "boldText" and name ~= "noOutline" and name ~= "textBackdrop" then return false end
+    if path[#path - 1] == "nameplates" then return true end
+    if provider then return false end
+    if #path == 2 then return path[1] == "general" or FrameFonts(path[1]) end
+    return #path == 3 and path[2] == "fontStyle" and FrameFonts(path[1])
+end
+
 -- Diff only known settings roots. Metadata, migrations and session caches never
 -- become variant fields. Numeric table keys retain their type in saved patches.
 -- The copy of Blizzard's layout is keyed by its setting numbers from zero up,
@@ -604,6 +616,11 @@ function Fields.Diff(before, after, limit, scope)
         if failed or path[depth] == "blizzardEditModeSnapshot" or Fields.Equal(a,b) then return end
         if depth > 12 or #patch >= limit then failed=true
             return end
+        -- A frame can add or remove ownership of both lettering and name formatting in one map.
+        if scope == "review" and depth == 2 and (a == nil or b == nil) and type(a or b) == "table" and next(a or b)
+            and path[2] == "fontStyle" and FrameFonts(path[1]) then
+            a, b = a or {}, b or {}
+        end
         if type(a) == "table" and type(b) == "table" then
             local keys = {}
             for key in pairs(a) do keys[key]=true end

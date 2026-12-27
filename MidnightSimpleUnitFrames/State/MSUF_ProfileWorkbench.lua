@@ -581,7 +581,14 @@ function W.CommitReview(review)
                 target[change.path[#change.path]] = value
             elseif change.auraClient then MSUF.ProfileImportReview.ApplyAuraReview(nextSnapshot.core, change.auraClient, value)
             elseif change.special then nextSnapshot.core[change.path[1]] = value
-            else Fields.Write(nextSnapshot.core, change.path, value) end
+            else
+                local path = change.path
+                Fields.Write(nextSnapshot.core, path, value)
+                if change.remove and #path == 3 and path[2] == "fontStyle" then
+                    local owner, incoming = nextSnapshot.core[path[1]], review.after.core[path[1]]
+                    if not (incoming and incoming.fontStyle) and not next(owner.fontStyle) then owner.fontStyle = nil end
+                end
+            end
         end
     end
     -- An empty selection is a successful no-op. Do not evict a saved version for it.
@@ -622,7 +629,7 @@ function W.Preserve(review, kind, preserve)
         local name = tostring(change.path[#change.path])
         local key = kind == "positions" and IsPlace(name, change) and "position" or name:lower()
         local matches = kind == "fonts" and (key:find("font", 1, true) or key:find("textsize", 1, true)
-                or change.path[#change.path - 1] == "nameplates" and (name == "boldText" or name == "noOutline" or name == "textBackdrop"))
+                or Fields.ReviewFontStyle(change.path, change.provider))
             or kind == "positions" and (key:find("offset", 1, true) or key:find("anchor", 1, true)
                 or key == "x" or key == "y" or key:find("position", 1, true) or key == "blizzardeditmodesnapshot")
         if matches then change.selected = not preserve end
