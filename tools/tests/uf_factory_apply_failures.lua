@@ -149,6 +149,13 @@ Case("pending-spawn", function()
     assert(not Factory.spawnPending and next(UF.pendingApply) == nil, "successful spawn retained pending work")
 end)
 
+Case("pending-spawn-new-work", function()
+    Factory.spawnPending, UF.pendingApply.target = true, true
+    onTargetApply = function() UF.MarkDirty("target") end
+    assert(UF.Apply() and not Factory.spawnPending, "full apply did not complete spawn")
+    assert(UF.pendingApply.target and UF.ApplyDirty() and not next(UF.pendingApply), "new work lost during spawn")
+end)
+
 for _, scope in ipairs({ "unit", "general" }) do
     for _, notify in ipairs({ false, true }) do
         Case("queue-" .. scope .. "-" .. tostring(notify), function()
@@ -168,11 +175,11 @@ end
 
 Case("not-applicable", function()
     local one = Upvalue(applyBatch, "ApplyOne")
-    assert(one("unmanaged", UF.Config) == nil, "unmanaged unit must be not applicable")
+    assert(one("unmanaged", { config = UF.Config }) == nil, "unmanaged unit must be not applicable")
     assert(UF.Apply("unmanaged") == true, "unmanaged unit failed the factory apply")
     if flavor == "Vanilla" then
         assert(not UF.frames.focus and not UF.IsManagedUnit("focus"), "Vanilla unexpectedly created focus")
-        assert(one("focus", UF.Config) == nil, "unsupported focus must be not applicable")
+        assert(one("focus", { config = UF.Config }) == nil, "unsupported focus must be not applicable")
         assert(Factory.SpawnAll() == true and UF.Apply() == true and UF.Apply("focus") == true,
             "absent Vanilla focus failed the factory batch")
         assert(not UF.frames.focus, "Vanilla apply created unsupported focus")
@@ -274,7 +281,7 @@ Case("variant-off", function()
     local enabled, attempts = spec.enabled, visits.target
     variants.SwitchesUnitFrame = function(key) return key == "target" end
     spec.enabled = false
-    local result = one("target", UF.Config)
+    local result = one("target", { config = UF.Config })
     local aggregate = UF.Apply("target")
     local held = target._msufVariantOff
     spec.enabled, variants.SwitchesUnitFrame = enabled, switches
@@ -292,7 +299,7 @@ Case("disabled", function()
     target:SetSize(0, 0)
     target._msufWidth, target._msufHeight, target._msufPositionInitialized = nil, nil, nil
     spec.enabled = false
-    local result = one("target", UF.Config)
+    local result = one("target", { config = UF.Config })
     local aggregate = UF.Apply("target")
     assert(target:GetWidth() == (tonumber(width) or 220) and target:GetHeight() == (tonumber(height) or 34),
         "disabled frame did not keep its configured size for dependent anchors")
@@ -304,7 +311,7 @@ Case("disabled", function()
     target:SetSize(frameWidth, frameHeight)
     assert(result == nil and aggregate == true and target._msufDisabledByConfig == true,
         "disabled frame counted as a failure")
-    assert(one("target", UF.Config) == nil and UF.Apply("target") == true,
+    assert(one("target", { config = UF.Config }) == nil and UF.Apply("target") == true,
         "frame awaiting re-enable reload counted as a failure")
 end)
 
@@ -316,7 +323,7 @@ Case("disabled-position-failure", function()
     local enabled = spec.enabled
     SetUpvalue(applyFrame, positionIndex, function() return false end)
     spec.enabled = false
-    local result = one("target", UF.Config)
+    local result = one("target", { config = UF.Config })
     SetUpvalue(applyFrame, positionIndex, applyPosition)
     spec.enabled = enabled
     assert(result == nil and target._msufDisabledByConfig == true and not target:IsShown(),

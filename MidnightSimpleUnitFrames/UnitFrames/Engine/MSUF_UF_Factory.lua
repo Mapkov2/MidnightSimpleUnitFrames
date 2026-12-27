@@ -717,6 +717,10 @@ function Factory.SpawnAll(applyMask)
     Highlight.Refresh()
   end
   if UF.DisableBlizzardFrames then UF.DisableBlizzardFrames() end
+  if Factory.spawnPending then
+    -- Consume only this batch's marks before applying so new requests and failures survive.
+    for i = 1, #UF.unitOrder do UF.pendingApply[UF.unitOrder[i]] = nil end
+  end
   Factory.spawnPending = true
   local applied = ApplyBatch({ units = UF.unitOrder, config = config, applyMask = applyMask, spawning = true, applied = true })
   if applied then
@@ -743,7 +747,17 @@ end
 function Factory.Apply(unit, applyMask)
   if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   if InCombat() then return DeferApply(unit) end
-  if not UF.spawned and not unit then return Factory.SpawnAll(applyMask) end
+  if not unit then
+    if Factory.spawnPending then
+      -- A partial spawn can have every frame registered before its elements succeed.
+      if not UF.Surface.batch and (not applyMask or applyMask == true or applyMask == UF.Metadata.coordinatedApplyMask
+          or applyMask == UF.Metadata.defaultApplyMask) then
+        return Factory.SpawnAll(applyMask)
+      end
+    elseif not UF.spawned then
+      return Factory.SpawnAll(applyMask)
+    end
+  end
   local config = ResolveConfig(unit == nil and applyMask ~= LATE_ANCHOR_APPLY_MASK)
   if not config then return false end
 

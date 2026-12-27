@@ -181,10 +181,10 @@ local function Room(showName, delegate, cold, deferred, login)
         end
         error("missing arena driver")
     end
-    local function FailSecondSlot()
+    local function FailSlot(unit)
         local apply = core.UF.ApplySpec
         core.UF.ApplySpec = function(frame, ...)
-            if frame.MSUFUnitKey == "arena2" then return false end
+            if frame.MSUFUnitKey == unit then return false end
             return apply(frame, ...)
         end
         return apply
@@ -196,10 +196,34 @@ local function Room(showName, delegate, cold, deferred, login)
         world:FireEvent("PLAYER_REGEN_ENABLED")
         assert(not uf.frames.arena1 and reads == 0, "locked login consumed prep")
         if login == "last" then DeliverArenaLast() end
-        local apply = login == "partial" and FailSecondSlot()
+        local fail = login == "partial" and "arena2" or (login == "target" or login == "arena2") and login
+        local apply = fail and FailSlot(fail)
         world:LeaveCombat()
         room.Settle()
-        if login == "partial" then
+        if fail and login ~= "partial" then
+            assert(uf.Factory.spawnPending and uf.spawned and reads == 0, "missing partial spawn")
+            assert(not uf.Apply() and uf.Factory.spawnPending, "failed retry released spawn")
+            uf.ApplySpec = apply
+            assert(uf.Apply("arena") and uf.Apply(nil, {}) and uf.Apply(nil, { Health = true }))
+            assert(uf.Factory.spawnPending and reads == 0, "limited apply consumed spawn")
+            local attempts = 0
+            uf.ApplySpec = function(frame, spec, reason, mask)
+                if frame.MSUFUnitKey == fail then
+                    attempts = attempts + 1
+                    assert(mask == uf.Metadata.coordinatedApplyMask, "profile follower mask lost")
+                end
+                return apply(frame, spec, reason, mask)
+            end
+            assert(core.Require("MSUF_CopyProfile", "arena test")("Default", "Next"))
+            assert(env.MSUF_SwitchProfile("Next"))
+            conf = env.MSUF_DB.arena
+            room.Settle()
+            uf.ApplySpec = apply
+            assert(attempts == 1, "repeated profile apply: " .. attempts)
+            assert(reads == 1 and not uf.Factory.spawnPending and not next(uf.pendingApply), "successful profile left spawn pending")
+            room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+            assert(reads == 2, "fresh roster blocked")
+        elseif login == "partial" then
             assert(uf.Factory.spawnPending and reads == 0 and not uf.frames.arena1._msufArenaPrepForced, "partial spawn consumed prep")
             uf.ApplySpec = apply
             DeliverArenaLast()
@@ -208,7 +232,7 @@ local function Room(showName, delegate, cold, deferred, login)
             room.Settle()
         end
         room.frame = assert(uf.frames.arena1)
-        assert(reads == 1 and not uf.Factory.spawnPending, "login roster reads: " .. reads)
+        assert(reads == (fail and login ~= "partial" and 2 or 1) and not uf.Factory.spawnPending, "login roster reads: " .. reads)
         room.CheckPrep()
         assert(uf.frames.arena2._msufArenaPrepLabel:IsShown() and not uf.frames.arena3._msufArenaPrepForced, "wrong login roster")
         room.Engage()
@@ -368,7 +392,7 @@ local function Room(showName, delegate, cold, deferred, login)
                 assert(env.InCombatLockdown() and reads == before, "interrupted profile consumed prep")
                 DeliverArenaLast()
             end
-            local apply = partial and FailSecondSlot()
+            local apply = partial and FailSlot("arena2")
             world:LeaveCombat()
             room.Settle()
             if partial then
@@ -576,7 +600,7 @@ for _, variant in ipairs({ false, true }) do
         Room(last, RETAIL, false, true).CheckFailedRegen(variant, last)
     end
 end
-for _, order in ipairs({ "first", "last", "partial" }) do
+for _, order in ipairs({ "first", "last", "partial", "arena2", "target" }) do
     Room(order == "last", RETAIL, false, true, order).CheckLogin()
 end
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do

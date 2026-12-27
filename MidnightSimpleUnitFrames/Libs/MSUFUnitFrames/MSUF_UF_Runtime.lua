@@ -202,9 +202,7 @@ function UF.ApplyDirty()
   if not (factory and factory.Apply) then return false end
   -- A combat login deferred the whole lifecycle, including the spawn-only seeds.
   if factory.spawnPending then
-    if not factory.SpawnAll() then return false end
-    for unit in pairs(UF.pendingApply) do UF.pendingApply[unit] = nil end
-    return true
+    return factory.SpawnAll()
   end
   -- Walk a snapshot: a failed unit is put back into pendingApply, and adding a
   -- key to a table during its own pairs() traversal is undefined in Lua 5.1.
