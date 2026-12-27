@@ -156,6 +156,81 @@ exports.MSUF_ShowConfigCombatLockMessage()
 assert(w.prints[before + 1] == COMBAT, "menu combat lock said: " .. tostring(w.prints[before + 1]))
 env.InCombatLockdown = function() return false end
 
+-- The warning belongs to one saved profile, including imports that keep its table.
+do
+    local function Warn()
+        local target = assert(Profiles().Second)
+        assert(Has(Run("delete second"), "Type /msuf delete Second within 30 seconds") and Profiles().Second == target,
+            "a stale delete confirmation removed the replacement")
+        return target
+    end
+    local function Confirm()
+        Run("delete Second")
+        assert(not Profiles().Second and env.MSUF_ActiveProfile == first, "repeat did not delete the same profile")
+    end
+
+    assert(exports.MSUF_CopyProfile(first, "Second"))
+    env.InCombatLockdown = function() return true end
+    assert(Run("delete Second") == COMBAT)
+    env.InCombatLockdown = function() return false end
+    local old = Warn()
+    assert(exports.MSUF_DeleteProfiles({ "Second" }) == 1)
+    Run("profile Second")
+    env.MSUF_DB.player.width = 317
+    local text = assert(exports.MSUF_ExportSelectionToString("all"))
+    Run("load " .. first)
+    now = now + 9
+    assert(Profiles().Second ~= old and Warn().player.width == 317)
+    assert(exports.MSUF_ResetProfile("Second"))
+    local stored = Warn()
+    local active = core.ProfileRuntime.Identity()
+    assert(exports.MSUF_ImportExternal(text, "Second"))
+    assert(core.ProfileRuntime.IsCurrentIdentity(active) and Warn() == stored and stored.player.width == 317)
+    assert(not exports.MSUF_ImportExternal("", "Second"))
+    Run("profile Third")
+    assert(exports.MSUF_ImportExternal(text, "Third"))
+    Run("load " .. first)
+    assert(not core.ProfileRuntime.IsCurrentIdentity(active))
+    env.InCombatLockdown = function() return true end
+    assert(Run("delete Second") == COMBAT and Profiles().Second == stored)
+    env.InCombatLockdown = function() return false end
+    Confirm()
+    assert(exports.MSUF_DeleteProfiles({ "Third" }) == 1)
+
+    Run("profile Second")
+    old = Warn()
+    Run("default")
+    Run("default confirm")
+    assert(env.MSUF_DB ~= old and Warn() == env.MSUF_DB)
+    active = core.ProfileRuntime.Identity()
+    Run("load " .. first)
+    Run("load Second")
+    assert(not core.ProfileRuntime.IsCurrentIdentity(active) and Warn() == active.db)
+    active = core.ProfileRuntime.Identity()
+    assert(exports.MSUF_ImportFromString(text))
+    assert(not core.ProfileRuntime.IsCurrentIdentity(active) and Warn() == active.db)
+    env.MSUF_DB.player.width = 321
+    assert(exports.MSUF_ImportExternal(text, "Second"))
+    assert(Warn() == active.db and active.db.player.width == 317)
+    active = core.ProfileRuntime.Identity()
+    local snapshot = assert(bench.Snapshot())
+    snapshot.core.player.width = 323
+    assert(bench.ApplySnapshot(snapshot, "Restore test profile"))
+    assert(core.ProfileRuntime.IsCurrentIdentity(active) and Warn().player.width == 323)
+    Confirm()
+
+    -- Quarantine keeps the rejected saved profile separate from its active working copy.
+    stored = core.Util.DeepCopy(env.MSUF_DB)
+    assert(core.DefaultsSchema.Persist({ profiles = { Second = stored } }) and stored._msufSparseDefaultsV3)
+    stored._msufSparseDefaultsV3 = "invalid"
+    Profiles().Second = stored
+    assert(exports.MSUF_SwitchProfile("Second"))
+    active = core.ProfileRuntime.Identity()
+    assert(active.db ~= stored and core.DefaultsSchema.IsQuarantinedProfile(stored) and core.DefaultsSchema.IsQuarantinedProfile(active.db))
+    assert(Warn() == stored and core.ProfileRuntime.IsCurrentIdentity(active))
+    Confirm()
+end
+
 -- The other chat lines share the prefix and its tones: the taint report refuses in combat with the combat
 -- sentence, a scale change is an info line, the pin key's feedback is a warn line where no error frame shows it.
 w:EnterCombat()

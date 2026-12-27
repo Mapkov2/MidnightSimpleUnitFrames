@@ -604,6 +604,14 @@ Commands.Register({
     end,
 })
 
+-- An expired warning must not keep a deleted profile alive until the next command.
+local weakDeleteTarget = { __mode = "v" }
+
+function Commands.InvalidateProfileDelete(db)
+    local entry = armed.delete
+    if entry and db and (entry.target.stored == db or entry.target.db == db) then armed.delete = nil end
+end
+
 Commands.Register({
     name = "delete",
     aliases = { "deleteprofile" },
@@ -620,8 +628,14 @@ Commands.Register({
         if RefusedInCombat() then return end
         local name = CommandsResolveProfileOrReport(rest)
         if not name then return end
-        if Commands.TakeArmed("delete") ~= name then
-            Commands.AskConfirm("delete", name, "/msuf delete " .. name, "Profile '%s' will be deleted for good.", name)
+        local db = MSUF_GlobalDB.profiles[name]
+        local target = Commands.TakeArmed("delete")
+        if not target or target.name ~= name or target.stored ~= db
+            or (target.generation and not MSUF.ProfileRuntime.IsCurrentIdentity(target)) then
+            target = name == MSUF_ActiveProfile and MSUF.ProfileRuntime.Identity() or { name = name }
+            target.stored = db -- Quarantine can bind a separate working copy.
+            Commands.AskConfirm("delete", setmetatable(target, weakDeleteTarget), "/msuf delete " .. name,
+                "Profile '%s' will be deleted for good.", name)
             return
         end
         DeleteProfile(name)

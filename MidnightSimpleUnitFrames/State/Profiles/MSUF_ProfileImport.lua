@@ -689,6 +689,11 @@ function ImportTx.ReportKeptVariants(plan)
     ProfileChat("note", "Your profile variants were kept, but they do not match the imported settings and stay inactive (%s).",
         Translate(tostring(plan.keptVariantsProblem)))
 end
+-- A committed import can preserve both the profile table and the active history generation.
+local function InvalidateProfileDelete(db)
+    if MSUF.SlashCommands then MSUF.SlashCommands.InvalidateProfileDelete(db) end
+end
+
 --- Import transaction, step 3 of 3: swap the staged candidate into the active
 --- profile. Everything that can reject a string or raise already ran on the
 --- private candidate, so this step has no failure return.
@@ -712,6 +717,7 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     if type(MSUF_DB) ~= "table" then
         MSUF_DB = {}
     end
+    InvalidateProfileDelete(MSUF_DB)
     if kind == "unitselection" then
         UnitSelection.Commit(plan.selection, plan.selectedUnits, MSUF_DB)
     else
@@ -991,6 +997,7 @@ local function MSUF_ProfileIO_OverwriteProfile(profileKey, plan)
     if isActive and type(MSUF_DB) ~= "table" and type(existing) == "table" then
         MSUF_DB = existing
     end
+    InvalidateProfileDelete(isActive and MSUF_DB or existing)
     --- Keep references stable for ACTIVE profile (and if someone holds a ref to the existing table).
     if isActive and type(MSUF_DB) == "table" then
         --- Prefer wiping the active table ref (MSUF_DB) to avoid cache/reference drift.
