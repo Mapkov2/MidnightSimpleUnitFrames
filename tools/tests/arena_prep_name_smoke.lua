@@ -30,9 +30,17 @@ local function Room(showName, delegate, cold, deferred, login, health)
         env[name] = function() return 100 end
     end
     if health then
-        env.UnitHealth = function() return health.value end
-        env.UnitHealthMax = function() return health.max end
-        if health.max == 100 then env.UnitHealthPercent = env.UnitHealth else env.UnitHealthPercent = false end
+        local function sample(unit, value)
+            if unit == "arena1" and not live[unit] then return 0 end
+            return value
+        end
+        env.UnitHealth = function(unit) return sample(unit, health.value) end
+        env.UnitHealthMax = function(unit) return sample(unit, health.max) end
+        if health.max == 100 then
+            env.UnitHealthPercent = function(unit) return sample(unit, health.percent or health.value) end
+        else
+            env.UnitHealthPercent = false
+        end
     end
     env.TotemFrame, env.MAX_BOSS_FRAMES = false, 5
     env.GetNumArenaOpponentSpecs = function() reads = reads + 1; return count end
@@ -260,6 +268,39 @@ local function Room(showName, delegate, cold, deferred, login, health)
             assert(lo == 0 and hi == health.max and rawequal(bar:GetValue(), health.value),
                 stage .. ": wrong health range " .. tostring(hi))
         end
+        local before, writes = reads, 0
+        local setRange, setValue = bar.SetMinMaxValues, bar.SetValue
+        bar.SetMinMaxValues = function(...)
+            writes = writes + 1
+            return setRange(...)
+        end
+        bar.SetValue = function(...)
+            writes = writes + 1
+            return setValue(...)
+        end
+        local function checkPrepBar(stage)
+            room.Settle()
+            room.CheckPrep()
+            local lo, hi = bar:GetMinMaxValues()
+            assert(lo == 0 and hi == 1 and bar:GetValue() == 1, stage .. ": lost the full prep bar")
+            assert(writes == 0 and reads == before, stage .. ": rewrote prep health or queried the roster")
+        end
+        core.UF.Config.Refresh()
+        assert(core.UF.Apply("arena"))
+        checkPrepBar("arena apply")
+        assert(core.Require("MSUF_CopyProfile", "arena test")("Default", "Next"))
+        assert(env.MSUF_SwitchProfile("Next"))
+        conf = env.MSUF_DB.arena
+        checkPrepBar("profile switch")
+        room.Fire("UNIT_HEALTH", "arena1")
+        checkPrepBar("unitless health update")
+        core.UF.elements.Health.Update(room.frame, "MSUF_STATUS_TEXT_CLEAR", "arena1")
+        checkPrepBar("direct health update")
+        bar.SetMinMaxValues, bar.SetValue = setRange, setValue
+        -- The first real sample can precede both the match and the opponent event.
+        live.arena1 = true
+        room.Fire("UNIT_HEALTH", "arena1")
+        check("live before seen")
         room.Engage()
         room.Seen()
         room.Fire("UNIT_HEALTH", "arena1")
@@ -287,6 +328,24 @@ local function Room(showName, delegate, cold, deferred, login, health)
         world:LeaveCombat()
         room.Settle()
         check("after combat")
+        if health.max == 100 then
+            -- A text-only apply changes the health plan without rebuilding the bar.
+            health.value, health.max, health.percent = 420, 1000, 42
+            conf.showHP, conf.showHPText = true, true
+            conf.textLeft, conf.textCenter = "NONE", "NONE"
+            local function changeMode(mode, value, maximum)
+                conf.textRight = mode
+                assert(core.UF.RefreshTextLayout("arena"))
+                room.Fire("UNIT_HEALTH", "arena1")
+                local lo, hi = bar:GetMinMaxValues()
+                assert(lo == 0 and hi == maximum and bar:GetValue() == value, mode .. ": stale bar after text-only apply")
+            end
+            for _, mode in ipairs({ "CURMAX", "CURRENT" }) do
+                changeMode(mode, 420, 1000)
+                changeMode("PERCENT", 42, 100)
+                changeMode(mode, 420, 1000)
+            end
+        end
     end
     function room.CheckLockdown()
         local frame, writes = room.frame, 0
