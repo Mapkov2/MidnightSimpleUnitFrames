@@ -237,25 +237,31 @@ local function ApplyPrepFrame(frame, index)
     return true
 end
 
--- Only font strings change in combat. The protected visibility driver waits for regen.
-local function ReleasePrepLabel(frame)
+local function FinishPrepDisplay(frame, live)
     local label = frame._msufArenaPrepLabel
-    if not label then return end
-    frame._msufArenaPrepLabel = nil
     local setShown = MSUF.UFText.SetShownCached
-    setShown(label, false)
-    if frame.MSUFSpec.showName ~= false and not frame._msufNameStatusHidden then
+    if label then
+        frame._msufArenaPrepLabel = nil
+        setShown(label, false)
+    end
+    -- Combat and shutdown release only font strings, without a live-unit check.
+    if live ~= nil then
+        if not live and frame.Hide then
+            frame:Hide()
+        elseif frame.ForceUpdate and frame:ForceUpdate("MSUF_ARENA_PREP_END") then
+            return
+        end
+    end
+    if label and frame.MSUFSpec.showName ~= false and not frame._msufNameStatusHidden then
         setShown(frame.nameText, true)
         local dots = frame._msufNameDotsFS
         if dots and dots._msufShown == false then setShown(dots, true) end
     end
 end
 
-local function ClearPrepFrame(frame)
-    if not frame or frame._msufArenaPrepForced ~= true then return false end
+local function ClearPrepFrame(frame, live)
     frame._msufArenaPrepForced = nil
     frame._msufUnitState = nil
-    ReleasePrepLabel(frame)
     -- Prep painted past the health caches. A rematch must repaint the same opponent.
     local bar = frame.hpBar or frame.Health
     if bar then
@@ -267,7 +273,7 @@ local function ClearPrepFrame(frame)
     frame._msufAlphaLastFrame = nil
     frame._msufAlphaLastHP = nil
     frame._msufAlphaLastFG = nil
-    return true
+    FinishPrepDisplay(frame, live)
 end
 
 local function LiveUnitExists(unit)
@@ -303,7 +309,7 @@ local function SyncPrepDisplay(event)
             local frame = ArenaFrame(index)
             if frame and frame._msufArenaPrepLabel then
                 if index > prepCount or LiveUnitExists("arena" .. index) then
-                    ReleasePrepLabel(frame)
+                    FinishPrepDisplay(frame)
                 else
                     prepActive = true
                 end
@@ -320,18 +326,10 @@ local function SyncPrepDisplay(event)
         if frame then
             if index <= prepCount and not LiveUnitExists("arena" .. index) then
                 changed = ApplyPrepFrame(frame, index) or changed
-            else
-                if ClearPrepFrame(frame) then
-                    changed = true
-                    -- Hand visibility back to the secure unit watch: without a
-                    -- live unit the watch hides the frame on its own; with one
-                    -- it repaints from real data via the identity lane.
-                    if not LiveUnitExists("arena" .. index) and frame.Hide then
-                        frame:Hide()
-                    elseif frame.ForceUpdate then
-                        frame:ForceUpdate("MSUF_ARENA_PREP_END")
-                    end
-                end
+            elseif frame._msufArenaPrepForced == true then
+                -- A slot still on the prep roster already passed the live-unit check.
+                ClearPrepFrame(frame, index <= prepCount or LiveUnitExists("arena" .. index))
+                changed = true
             end
         end
     end
@@ -483,7 +481,7 @@ local function StopArenaMatch()
         unseenSlots[index] = nil
         local frame = ArenaFrame(index)
         if frame then
-            ClearPrepFrame(frame)
+            if frame._msufArenaPrepForced == true then ClearPrepFrame(frame) end
             if not inCombat and frame.Hide then frame:Hide() end
         end
         local overlay = stealthOverlays[index]

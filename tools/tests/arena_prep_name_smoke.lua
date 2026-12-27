@@ -131,6 +131,45 @@ local function Room(showName, delegate, cold, deferred)
         check(name, "Frost", deferred and secret or "Frost")
         text.SetText = setText
     end
+    function room.CheckHandoff()
+        local frame, sync = room.frame, core.PublicGlobals.MSUF_ArenaMatch_SyncPrepDisplay
+        local text, force = frame.nameText, frame.ForceUpdate
+        local setShown, writes = text.SetShown, 0
+        text.SetShown = function(self, shown)
+            writes = writes + 1
+            setShown(self, shown)
+        end
+        local function transition(mode)
+            live.arena1 = true
+            core.UFText.UpdateName(frame, "UNIT_NAME_UPDATE", "arena1")
+            assert(not text:IsShown(), "identity exposed the name in prep")
+            writes = 0
+            sync()
+            assert(writes == 1, mode .. " name visibility writes: " .. writes)
+            room.Expect(mode)
+            sync()
+            assert(writes == 1, "repeated handoff")
+        end
+        frame.ForceUpdate = nil
+        transition("without ForceUpdate")
+        live.arena1 = nil
+        sync()
+        frame.ForceUpdate = function() return false end
+        transition("with a skipped ForceUpdate")
+        frame.ForceUpdate = force
+        live.arena1 = nil
+        sync()
+        transition("with synchronous ForceUpdate")
+        live.arena1 = nil
+        sync()
+        world:EnterCombat()
+        frame.ForceUpdate = function() error("full handoff in combat") end
+        transition("in combat")
+        frame.ForceUpdate, text.SetShown = force, setShown
+        world:LeaveCombat()
+        room.Settle()
+        room.Expect("after handoff and regen")
+    end
     function room.Restyle()
         local frame, before = room.frame, reads
         local text = assert(frame._msufArenaPrepLabel)
@@ -254,6 +293,7 @@ local function Room(showName, delegate, cold, deferred)
 end
 
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
+    Room(true, delegate).CheckHandoff()
     local cold = Room(false, delegate, true)
     cold.Restyle()
     cold.Recolor("shared")
