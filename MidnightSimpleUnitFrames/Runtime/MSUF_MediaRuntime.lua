@@ -33,12 +33,18 @@ end
 
 local resolvedStatusbarTextureCache = {}
 
+local function ClearCastbarTextureCache(cache)
+    if type(cache) == "table" then
+        for key in pairs(cache) do cache[key] = nil end
+    end
+end
+
 local function ClearResolvedStatusbarTextureCache()
     resolvedStatusbarTextureCache = {}
-    local castbars = MSUF.Castbars
-    local castbarTextureCache = castbars and castbars.Core.CastbarTextureCache
-    if type(castbarTextureCache) == "table" then
-        for key in pairs(castbarTextureCache) do castbarTextureCache[key] = nil end
+    local core = MSUF.Castbars and MSUF.Castbars.Core
+    if core then
+        ClearCastbarTextureCache(core.CastbarTextureCache)
+        ClearCastbarTextureCache(core.CastbarBackgroundTextureCache)
     end
 
     GetLSM()
@@ -46,49 +52,32 @@ end
 Media.ClearResolvedStatusbarTextureCache = ClearResolvedStatusbarTextureCache
 ExportPublic("MSUF_ClearResolvedStatusbarTextureCache", Media.ClearResolvedStatusbarTextureCache)
 
+local function ResolveExternalTexture(key)
+    local media = GetLSM()
+    local path
+    -- Fetch honors SetGlobal even for missing keys. Keep unregistered file paths literal.
+    if (key:find("\\") or key:find("/")) and not (media and media.IsValid and media:IsValid("statusbar", key)) then
+        path = key
+    elseif media and type(media.Fetch) == "function" then
+        path = media:Fetch("statusbar", key, true)
+    end
+    if IsKnownAsset(path) then return path, true end
+    return nil, false
+end
+
 local function ResolveStatusbarTextureKey(key)
     if type(key) ~= "string" or key == "" then return "Interface\\TargetingFrame\\UI-StatusBar" end
 
     local cached = resolvedStatusbarTextureCache[key]
     if cached then return cached end
 
-    local resolved
-    local cacheable = false
     local builtin = Media.BUILTIN_BAR_TEXTURES
-    if type(builtin) == "table" then
-        local path = builtin[key]
-        if type(path) == "string" and path ~= "" and IsKnownAsset(path) then
-            resolved = path
-            cacheable = true
-        end
-    end
+    local resolved = type(builtin) == "table" and builtin[key]
+    if not resolved or not IsKnownAsset(resolved) then resolved = ResolveExternalTexture(key) end
+    if not resolved then return "Interface\\TargetingFrame\\UI-StatusBar" end
 
-    if not resolved then
-        if key:find("\\") or key:find("/") then
-            if IsKnownAsset(key) then
-                resolved = key
-                cacheable = true
-            end
-        else
-            local media = GetLSM()
-            if media and type(media.Fetch) == "function" then
-                local fetched = media:Fetch("statusbar", key, true)
-                if type(fetched) == "string" and fetched ~= "" and IsKnownAsset(fetched) then
-                    resolved = fetched
-                    cacheable = true
-                end
-            end
-        end
-    end
-
-    if resolved then
-        if cacheable then resolvedStatusbarTextureCache[key] = resolved end
-        return resolved
-    end
-
-    local fallback = "Interface\\TargetingFrame\\UI-StatusBar"
-    if cacheable then resolvedStatusbarTextureCache[key] = fallback end
-    return fallback
+    resolvedStatusbarTextureCache[key] = resolved
+    return resolved
 end
 Media.ResolveStatusbarTextureKey = ResolveStatusbarTextureKey
 ExportPublic("MSUF_ResolveStatusbarTextureKey", Media.ResolveStatusbarTextureKey)
@@ -139,21 +128,7 @@ local function ResolveTextureCandidate(key)
         end
     end
 
-    if key:find("\\") or key:find("/") then
-        if IsKnownAsset(key) then return key, true end
-        return nil, false
-    end
-
-    local media = GetLSM()
-    if media and media.Fetch then
-        local path = media:Fetch("statusbar", key, true)
-        if type(path) == "string" and path ~= "" then
-            if IsKnownAsset(path) then return path, true end
-            return nil, false
-        end
-    end
-
-    return nil, false
+    return ResolveExternalTexture(key)
 end
 
 Media.ResolveTextureCandidate = ResolveTextureCandidate

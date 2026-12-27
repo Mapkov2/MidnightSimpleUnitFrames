@@ -50,6 +50,13 @@ for _, unit in ipairs({ "player", "target" }) do
         return SetTexture(self, texture, ...)
     end
 end
+local media = assert(mw.core.LSM)
+local lucent = assert(media:Fetch("statusbar", "MSUF Lucent", true))
+local charcoal = assert(media:Fetch("statusbar", "MSUF Charcoal", true))
+local names = { "Pack Plain", "Pack/Striped", "Pack\\Striped", charcoal }
+for _, name in ipairs(names) do
+    assert(media:Register("statusbar", name, lucent))
+end
 local ui = assert(M.EditorPilot.Open("all frames", "Health"))
 ui.body:SetSize(1250, 540)
 ui:Layout()
@@ -109,6 +116,34 @@ for _, key in ipairs({ "MSUF Lucent", "Flat" }) do
         "unchanged global refresh rewrote the HP textures")
     ExpectFill(key)
 end
+-- Compare the dropdown's own artwork to the real Health element, including a key that is also a valid path.
+local function ApplyTargetTexture(key, expected)
+    db.target.healthBarTexture = key
+    UF.Config.Refresh()
+    Check(UF.Apply("target", UF.Metadata.coordinatedApplyMask), "target texture apply failed")
+    Check(frames.target.hpBar.observedTexture == expected, "wrong target fill for " .. tostring(key))
+end
+for _, name in ipairs(names) do
+    Pick(name)
+    local preview = dropdown._msuf2TexturePreview:GetTexture()
+    Check(preview == lucent, "wrong preview for " .. name)
+    Check(frames.player.hpBar.observedTexture == preview, "wrong global fill for " .. name)
+    Pick("Flat")
+    ApplyTargetTexture(name, preview)
+    ApplyTargetTexture(nil, ResolveTexture("Flat"))
+end
+Check(ResolveTexture("Missing pack") == ResolveTexture("Blizzard"), "missing name lost global fallback")
+ApplyTargetTexture("Missing pack", ResolveTexture("Flat"))
+ApplyTargetTexture(nil, ResolveTexture("Flat"))
+-- A SharedMedia override affects registered names, but cannot redirect a literal preset path.
+local runtime = mw.core.Media
+assert(media:SetGlobal("statusbar", "MSUF Charcoal"))
+runtime.ClearResolvedStatusbarTextureCache()
+Check(ResolveTexture("Pack/Striped") == charcoal and runtime.ResolveTextureCandidate("Pack/Striped") == charcoal, "lost media override")
+Check(ResolveTexture(BLIZZARD_FILL) == BLIZZARD_FILL and runtime.ResolveTextureCandidate(BLIZZARD_FILL) == BLIZZARD_FILL, "redirected raw path")
+assert(media:SetGlobal("statusbar", nil))
+runtime.ClearResolvedStatusbarTextureCache()
+Check(ResolveTexture("Pack/Striped") == lucent, "stale override")
 -- Core must render the Suite unit-frame art even when Suite is absent.
 local coreAsset = "MidnightSimpleUnitFrames/Media/TextureLayers/UnitFrame.tga"
 local asset = assert(io.open(root .. "/" .. coreAsset, "rb"))
@@ -151,5 +186,21 @@ player.texLayerSourceMode = "CUSTOM"
 player.texLayerCustomTexturePath = "interface/addons/msuf_suite/media/blizzardframes/unitframe"
 player.texLayer3CustomTexturePath = coreAsset
 ExpectLayerTextures(corePath, corePath)
+
+-- Both castbar caches can contain the literal path before a pack registers it as a name.
+local castbars = mw.core.Castbars.Core
+local late = assert(media:Fetch("statusbar", "MSUF Minimalist", true))
+assert(late ~= lucent and not media:IsValid("statusbar", late))
+db.general.castbarTexture, db.general.castbarBackgroundTexture = late, late
+Check(ResolveTexture(late) == late and castbars.GetCastbarTexture() == late and castbars.GetCastbarBackgroundTexture() == late,
+    "unregistered castbar path was redirected")
+assert(media:Register("statusbar", late, lucent))
+-- Stock Lua 5.1 xpcall drops CallbackHandler's arguments. Deliver them to the registered listener and run its queued flush.
+local onRegistered = assert(media.callbacks.events.LibSharedMedia_Registered[mw.core.LSMCallbackOwner])
+onRegistered("LibSharedMedia_Registered", "statusbar", late)
+assert(mw.core.Scheduler.pending.LSM_MEDIA_REFRESH)()
+Check(ResolveTexture(late) == lucent, "late registration retained the global path")
+Check(castbars.GetCastbarTexture() == lucent, "late registration retained the castbar foreground")
+Check(castbars.GetCastbarBackgroundTexture() == lucent, "late registration retained the castbar background")
 
 print("blizzard_preset_texture_smoke: " .. checks .. " checks passed (" .. flavor .. ")")
