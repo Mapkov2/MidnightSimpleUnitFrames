@@ -27,7 +27,7 @@ local FIELDS = {
 local WIDTH_MODES = { class = "bars.classPowerWidthMode", power = "bars.detachedPowerBarWidthMode",
     hp = "bars.playerHPBarWidthMode", mana = "bars.altManaWidthMode" }
 local LIMITS = {
-    class = { width = { 30, 800 }, height = { 1, 40 }, fontSize = { 6, 32 }, outline = { 0, 4 }, alpha = { 0, 1 } },
+    class = { width = { 30, 800 }, height = { 2, 30 }, fontSize = { 6, 32 }, outline = { 0, 4 }, alpha = { 0, 1 } },
     power = { width = { 10, 800 }, height = { 2, 800 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 } },
     hp = { width = { 20, 1200 }, height = { 2, 80 }, fontSize = { 6, 48 }, orb = { 20, 160 }, outline = { 0, 8 }, alpha = { 0, 1 } },
     mana = { width = { 20, 1200 }, height = { 2, 30 }, fontSize = { 6, 48 } },
@@ -135,13 +135,14 @@ function Workspace.CanCopy(source, target, key)
 end
 -- Defaults used by the resource controls when an old profile lacks the key.
 local DEFAULTS = {
-    class = { height = 4, fontSize = 16, texture = "", background = "", alpha = .3, outline = 1 },
+    class = { fontSize = 16, texture = "", background = "", alpha = .3, outline = 1 },
     power = { height = 6, orb = 54, smooth = false },
     hp = { height = 6, orb = 54, fontSize = 14, texture = "", background = "", alpha = .35, outline = 1, smooth = false },
     mana = { height = 4, fontSize = 12 },
 }
 local function ResourceValue(db, source, field, resolve)
     if field == "width" then return ResolvedWidth(db, source, resolve) end
+    if field == "height" and source == "class" then return MSUF.ClassPowerConfig.ResolveHeight(db.bars) end
     if source == "power" then
         local parts = M.ClassPowerPageParts
         if field == "fontSize" then return parts.Page.DetachedTextFontSize() end

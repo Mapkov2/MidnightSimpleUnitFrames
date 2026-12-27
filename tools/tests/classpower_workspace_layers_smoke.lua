@@ -246,6 +246,29 @@ Check(Workspace.CopyResource("class", "power", { size = true }), "manual size co
 Check(Player().detachedPowerBarWidth == 240 and not Player().detachedPowerBarSyncClassPower and bars.detachedPowerBarWidthMode == nil,
     "manual size copy lost the width or wrote a global source")
 
+-- Size copies use the effective class height without restricting direct HP/Power copies.
+for _, height in ipairs({ 22, 30, 40 }) do
+    bars.playerHPBarHeight = height
+    local expected = math.min(height, 30)
+    Check(Workspace.CopyResource("hp", "class", { size = true }) and bars.classPowerHeight == expected,
+        "class stored the wrong height for HP " .. height)
+    bars.playerHPBarHeight = 8
+    Check(Workspace.CopyResource("class", "hp", { size = true }) and bars.playerHPBarHeight == expected,
+        "class returned the wrong height for HP " .. height)
+end
+bars.playerHPBarHeight = 40
+Check(Workspace.CopyResource("hp", "power", { size = true }) and Player().detachedPowerBarHeight == 40,
+    "direct HP to Power copy inherited the class height cap")
+bars.classPowerHeight = 40
+Check(Workspace.CopyResource("class", "power", { size = true }) and Player().detachedPowerBarHeight == 30
+    and bars.classPowerHeight == 40, "copying a legacy class height ignored the layout cap or rewrote the source")
+Player().detachedPowerBarHeight = 1
+Check(Workspace.CopyResource("power", "class", { size = true }) and bars.classPowerHeight == 2,
+    "legacy Power height fell below the class minimum")
+bars.classPowerHeight = nil
+Check(Workspace.CopyResource("class", "hp", { size = true }) and bars.playerHPBarHeight == 4,
+    "missing class height lost its layout default")
+
 -- Reset > Colors returns the slot mode with the slot colors, in one undo step, and leaves other resources alone.
 do
     local colors, general = M.ColorsPage, env.MSUF_DB.general
