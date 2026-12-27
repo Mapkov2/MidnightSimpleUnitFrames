@@ -326,17 +326,31 @@ do
         reads = reads + 1
         return k.POWER_TYPE_TOKENS[key]
     end })
-    local db = { general = {}, colorOverrides = { MAELSTROM = weapon }, bgColorOverrides = { MAELSTROM = weaponBg } }
+    local db = { general = {} }
     local colors = k.BuilderRegistry("MSUF_CP_CORE_BUILDERS").CONTROLLER_COLORS({ scene = true, _cpDB = db, POWER_TYPE_TOKENS = tokens })
     local fill, back = colors.ResolveClassPowerColor, colors.ResolveClassPowerBgColor
-    setmetatable(k.CLASS_COLOR_TOKENS, { __index = function() reads = reads + 1 end })
+    local aliases = 0
+    setmetatable(k.CLASS_COLOR_TOKENS, { __index = function() aliases = aliases + 1 end })
+    fill(4)
+    assert(aliases == 0, "missing fill overrides triggered an alias lookup")
+    assert(back("SOUL_FRAGMENTS") == 0 and back("SOUL_FRAGMENTS_META") == 0)
+    assert(aliases == 0, "missing background overrides triggered a Meta alias lookup")
+
+    db.colorOverrides = { MAELSTROM = weapon, COMBO_POINTS = { 0, .2, .3 } }
+    db.bgColorOverrides = { MAELSTROM = weaponBg, SOUL_FRAGMENTS_META = { r = 0, g = .4, b = .5 } }
+    colors.InvalidateCaches()
+    local r, g, b = fill(4)
+    assert(r == 0 and g == .2 and b == .3)
+    r, g, b = back("SOUL_FRAGMENTS_META")
+    assert(r == 0 and g == .4 and b == .5)
     fill("SOUL_FRAGMENTS")
     back("SOUL_FRAGMENTS")
+    aliases = 0
     reads = 0
     fill("SOUL_FRAGMENTS")
     back("SOUL_FRAGMENTS")
     setmetatable(k.CLASS_COLOR_TOKENS, nil)
-    assert(reads == 0, "warm resource colors repeated token or alias lookups: " .. reads)
+    assert(reads == 0 and aliases == 0, "warm resource colors repeated token or alias lookups: " .. (reads + aliases))
 
     -- Maelstrom Weapon uses the event token directly. Count only the two cold color lookups, excluding the token probe.
     local ticks = 0

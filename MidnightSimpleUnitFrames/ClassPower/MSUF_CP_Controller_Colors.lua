@@ -73,19 +73,23 @@ local function ResolveClassPowerColor(powerType)
     end
 
     --- 1. Custom class-power color override (from Colors panel)
-    local general = _cpDB.general
-    if general then
-        local r, g, b = EntryRGB(_cpDB.colorOverrides, CLASS_COLOR_TOKENS[powerType], token)
+    local db = _cpDB
+    local overrides = db.colorOverrides
+    if overrides then
+        local r, g, b = EntryRGB(overrides, CLASS_COLOR_TOKENS[powerType], token)
         if r then
             _cachedColorR, _cachedColorG, _cachedColorB = r, g, b
             return r, g, b
         end
     end
 
-    local mode = general and (general.powerColorMode or general.powerBarColorMode)
-    if type(powerType) == "number" and type(mode) == "string" and mode:lower() == "class" then
-        _cachedColorR, _cachedColorG, _cachedColorB = MSUF._colorsAPI.GetClassColor(playerClass)
-        return _cachedColorR, _cachedColorG, _cachedColorB
+    local general = db.general
+    if general and type(powerType) == "number" then
+        local mode = general.powerColorMode or general.powerBarColorMode
+        if type(mode) == "string" and mode:lower() == "class" then
+            _cachedColorR, _cachedColorG, _cachedColorB = MSUF._colorsAPI.GetClassColor(playerClass)
+            return _cachedColorR, _cachedColorG, _cachedColorB
+        end
     end
 
     --- 2. MSUF power bar color override
@@ -155,8 +159,9 @@ local function ResolveClassPowerBgColor(powerType)
         end
     end
 
-    if _cpDB.general then
-        local r, g, b = EntryRGB(_cpDB.bgColorOverrides, CLASS_COLOR_TOKENS[powerType], token)
+    local overrides = _cpDB.bgColorOverrides
+    if overrides then
+        local r, g, b = EntryRGB(overrides, CLASS_COLOR_TOKENS[powerType], token)
         if r then
             _cachedBgColorR, _cachedBgColorG, _cachedBgColorB = r, g, b
             return r, g, b
