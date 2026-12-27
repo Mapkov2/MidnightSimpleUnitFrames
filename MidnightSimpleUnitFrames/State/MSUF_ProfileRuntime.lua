@@ -248,9 +248,9 @@ MSUF.ProfileRuntime = {
         local runtime = MSUF.ProfileRuntime
         if pendingApply or (MSUF.ProfileVariants and MSUF.ProfileVariants.regenPending) then return end
         runtime.regenPending = nil
-        local resume = runtime.afterRegen
+        local resume = runtime.resumeArenaPrep
         if resume then
-            runtime.afterRegen = nil
+            runtime.resumeArenaPrep = nil
             resume()
         end
     end,

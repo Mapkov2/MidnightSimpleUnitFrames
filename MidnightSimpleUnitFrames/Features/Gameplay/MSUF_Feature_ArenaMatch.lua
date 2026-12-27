@@ -303,8 +303,27 @@ end
 
 local function SyncPrepDisplay(event, keepSpecs)
     local combat = InCombat(event) or (event == "PLAYER_REGEN_ENABLED" and InCombatLockdown())
-    if not combat and MSUF.ProfileRuntime and MSUF.ProfileRuntime.regenPending then return end
-    if combat and not prepActive then return end
+    if combat then
+        if not prepActive then return end
+    else
+        if MSUF.ProfileRuntime and MSUF.ProfileRuntime.regenPending then return end
+        local uf = MSUF.UF
+        local factory = uf.Factory
+        if event == "PLAYER_REGEN_ENABLED" then
+            if factory then factory.arenaRegenDue = nil end
+            -- A failed slot still belongs to the variant until its successful apply.
+            if uf.pendingApply and next(uf.pendingApply) and ArenaEnabled() then
+                for index = 1, MAX_ARENA do
+                    local frame = ArenaFrame(index)
+                    if frame and frame._msufVariantOff then return end
+                end
+            end
+        end
+        if factory and factory.spawnPending then
+            factory.arenaPrepPending = true
+            return
+        end
+    end
     local prepCount = 0
     if ArenaEnabled() and MatchPreparing() and HasPrepFrame() then
         local count = GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()
@@ -417,14 +436,6 @@ end
 ------------------------------------------------------------------------
 
 local function ResumePrep()
-    -- A failed slot still belongs to the variant until its successful apply.
-    local uf = MSUF.UF
-    if uf.pendingApply and next(uf.pendingApply) and ArenaEnabled() then
-        for index = 1, MAX_ARENA do
-            local frame = ArenaFrame(index)
-            if frame and frame._msufVariantOff then return end
-        end
-    end
     SyncPrepDisplay("PLAYER_REGEN_ENABLED", true)
 end
 
@@ -477,7 +488,7 @@ local function HandleArenaMatchEvent(event, arg1, arg2)
     if event == "PLAYER_REGEN_ENABLED" then
         local runtime = MSUF.ProfileRuntime
         if runtime and runtime.regenPending and not InCombatLockdown() then
-            runtime.afterRegen = ResumePrep
+            runtime.resumeArenaPrep = ResumePrep
             return
         end
         ResumePrep()
@@ -497,7 +508,9 @@ local function WireEvents()
 end
 
 local function StopArenaMatch()
-    if MSUF.ProfileRuntime then MSUF.ProfileRuntime.afterRegen = nil end
+    if MSUF.ProfileRuntime then MSUF.ProfileRuntime.resumeArenaPrep = nil end
+    local factory = MSUF.UF.Factory
+    if factory then factory.arenaPrepPending, factory.arenaRegenDue = nil, nil end
     if MSUF.EventBus and MSUF.EventBus.UnregisterAll then
         MSUF.EventBus:UnregisterAll("MSUF_ARENA_MATCH_")
     end

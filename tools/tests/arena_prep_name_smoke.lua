@@ -7,7 +7,7 @@ local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local RETAIL = flavor == "Mainline"
 local WAITING, ENGAGED = 1, 3
 
-local function Room(showName, delegate, cold, deferred)
+local function Room(showName, delegate, cold, deferred, login)
     local world = World.New(root, flavor)
     local env, core = world.env, world.core
     local label = flavor .. (delegate and " delegate" or " plain") .. (showName and " name on: " or " name off: ")
@@ -58,7 +58,11 @@ local function Room(showName, delegate, cold, deferred)
         RequestCrowdControlSpell = function() end,
     } or nil)
     for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
-    core.PublicGlobals.MSUF_InitProfiles()
+    if login then
+        world:LoadSavedVariables("MidnightSimpleUnitFrames", {})
+    else
+        core.PublicGlobals.MSUF_InitProfiles()
+    end
     local conf = env.MSUF_DB.arena
     conf.nameFontSize, conf.nameOffsetX, conf.nameTextAnchor = 14, 7, "TOPLEFT"
     env.MSUF_DB.general.nameClassColor = true
@@ -68,11 +72,18 @@ local function Room(showName, delegate, cold, deferred)
     else
         conf.enabled, conf.showName = true, true
     end
-    core.UF.Factory.SpawnAll()
-    if cold then assert(not core.UF.frames.arena1.nameText, "cold case created a live name") end
-    conf.showName = showName
-    core.UF.Config.Refresh()
-    core.UF.Apply("arena")
+    if login then
+        conf.showName = showName
+        world:EnterCombat()
+        world:FireEvent("PLAYER_LOGIN")
+        assert(core.UF.Factory.spawnPending and not core.UF.frames.arena1, "login built protected slots")
+    else
+        core.UF.Factory.SpawnAll()
+        if cold then assert(not core.UF.frames.arena1.nameText, "cold case created a live name") end
+        conf.showName = showName
+        core.UF.Config.Refresh()
+        core.UF.Apply("arena")
+    end
 
     local room = { env = env, frame = core.UF.frames.arena1, world = world }
     function room.Settle()
@@ -140,6 +151,70 @@ local function Room(showName, delegate, cold, deferred)
         check(name, "Frost", deferred and secret or "Frost")
         bar.GetStatusBarTexture, text.SetText = getFill, setText
     end
+    local function DeliverArenaLast()
+        local frames = world.widgets.frames
+        for i, frame in ipairs(frames) do
+            if frame == core.EventBus.driver then
+                table.remove(frames, i)
+                frames[#frames + 1] = frame
+                return
+            end
+        end
+        error("missing arena driver")
+    end
+    local function InterruptRegen(afterArena)
+        local listener = env.CreateFrame("Frame")
+        listener:RegisterEvent("PLAYER_REGEN_ENABLED")
+        listener:SetScript("OnEvent", function(self, event)
+            self:UnregisterEvent(event)
+            world:EnterCombat()
+        end)
+        local frames = world.widgets.frames
+        assert(table.remove(frames) == listener)
+        for i, frame in ipairs(frames) do
+            if frame == core.EventBus.driver then
+                table.insert(frames, afterArena and i + 1 or i, listener)
+                world:LeaveCombat()
+                assert(env.InCombatLockdown(), "combat did not resume")
+                return
+            end
+        end
+        error("missing arena driver")
+    end
+    local function FailSecondSlot()
+        local apply = core.UF.ApplySpec
+        core.UF.ApplySpec = function(frame, ...)
+            if frame.MSUFUnitKey == "arena2" then return false end
+            return apply(frame, ...)
+        end
+        return apply
+    end
+    function room.CheckLogin()
+        local uf = core.UF
+        room.Fire("PLAYER_ENTERING_WORLD", false, true)
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        world:FireEvent("PLAYER_REGEN_ENABLED")
+        assert(not uf.frames.arena1 and reads == 0, "locked login consumed prep")
+        if login == "last" then DeliverArenaLast() end
+        local apply = login == "partial" and FailSecondSlot()
+        world:LeaveCombat()
+        room.Settle()
+        if login == "partial" then
+            assert(uf.Factory.spawnPending and reads == 0 and not uf.frames.arena1._msufArenaPrepForced, "partial spawn consumed prep")
+            uf.ApplySpec = apply
+            DeliverArenaLast()
+            world:EnterCombat()
+            world:LeaveCombat()
+            room.Settle()
+        end
+        room.frame = assert(uf.frames.arena1)
+        assert(reads == 1 and not uf.Factory.spawnPending, "login roster reads: " .. reads)
+        room.CheckPrep()
+        assert(uf.frames.arena2._msufArenaPrepLabel:IsShown() and not uf.frames.arena3._msufArenaPrepForced, "wrong login roster")
+        room.Engage()
+        room.Seen()
+        room.Expect("after combat login")
+    end
     function room.CheckLockdown()
         local frame, writes = room.frame, 0
         for _, op in ipairs({ "Hide", "Show" }) do
@@ -150,16 +225,7 @@ local function Room(showName, delegate, cold, deferred)
             end
         end
         world:EnterCombat()
-        local first = env.CreateFrame("Frame")
-        first:RegisterEvent("PLAYER_REGEN_ENABLED")
-        first:SetScript("OnEvent", function(self, event)
-            self:UnregisterEvent(event)
-            world:EnterCombat()
-        end)
-        local frames = world.widgets.frames
-        assert(table.remove(frames) == first)
-        table.insert(frames, 1, first)
-        world:LeaveCombat()
+        InterruptRegen(false)
         assert(env.InCombatLockdown() and writes == 0, "protected show after renewed lockdown")
         world:LeaveCombat()
         room.Settle()
@@ -239,28 +305,21 @@ local function Room(showName, delegate, cold, deferred)
                 assert(list == regen.list, "variant queue copied the shared subscriptions")
             end
             assert(room.frame._msufVariantOff and reads == before, "combat rebuilt the arena")
-            -- Exercise both orders without relying on native frame creation order.
-            local frames = world.widgets.frames
-            for i, frame in ipairs(frames) do
-                if busLast and frame == core.EventBus.driver then
-                    table.remove(frames, i)
-                    frames[#frames + 1] = frame
-                    break
-                end
+            if busLast then DeliverArenaLast() end
+            if switch == "interrupted" then
+                InterruptRegen(true)
+                assert(env.InCombatLockdown() and reads == before, "interrupted profile consumed prep")
+                DeliverArenaLast()
             end
-            local apply = core.UF.ApplySpec
-            if partial then
-                core.UF.ApplySpec = function(frame, ...)
-                    if frame == core.UF.frames.arena2 then return false end
-                    return apply(frame, ...)
-                end
-            end
+            local apply = partial and FailSecondSlot()
             world:LeaveCombat()
             room.Settle()
             if partial then
                 assert(core.UF.frames.arena2._msufVariantOff and reads == before, "paint before all slots returned")
                 core.UF.ApplySpec = apply
-                core.UF.ApplyDirty()
+                DeliverArenaLast()
+                world:EnterCombat()
+                world:LeaveCombat()
                 room.Settle()
             end
         else
@@ -431,6 +490,7 @@ local function Room(showName, delegate, cold, deferred)
         assert(writes == 0, "repeated prep visibility write")
         assert(before == reads, "opponent updates keep polling after handoff")
     end
+    if login then return room end
     if cold and delegate then
         count = Secrets.New("number")
         local finish = Secrets.Watch(world.root .. "/MidnightSimpleUnitFrames/Features/Gameplay/MSUF_Feature_ArenaMatch.lua", { strict = true })
@@ -453,6 +513,9 @@ local function Room(showName, delegate, cold, deferred)
     return room
 end
 
+for _, order in ipairs({ "first", "last", "partial" }) do
+    Room(order == "last", RETAIL, false, true, order).CheckLogin()
+end
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     Room(true, delegate).CheckLockdown()
     Room(true, delegate).CheckDetached(true)
@@ -464,7 +527,10 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     cold.Toggle()
     cold.Toggle()
     cold.CheckVariant(false, true)
-    if delegate then Room(false, true, true).CheckVariant(true, false, true) end
+    if delegate then
+        Room(false, true, true).CheckVariant(true, false, true)
+        Room(false, true, true).CheckVariant("interrupted")
+    end
     for _, last in ipairs({ true, false }) do
         local switched = Room(not last, delegate, last)
         switched.CheckVariant(true, last)

@@ -669,7 +669,7 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
-  if state.arenaReenabled or state.arenaDetached then
+  if state.arenaDetached or (state.arenaReenabled and not Factory.arenaRegenDue) then
     -- Deferred applies can finish one slot at a time. Only the last one hands the family back.
     if not state.applied or (state.unit and state.unit ~= "arena") then
       local units = UF.UnitsForConfigKey("arena")
@@ -719,7 +719,13 @@ function Factory.SpawnAll(applyMask)
   if UF.DisableBlizzardFrames then UF.DisableBlizzardFrames() end
   Factory.spawnPending = true
   local applied = ApplyBatch({ units = UF.unitOrder, config = config, applyMask = applyMask, spawning = true, applied = true })
-  if applied then Factory.spawnPending = nil end
+  if applied then
+    Factory.spawnPending = nil
+    if Factory.arenaPrepPending then
+      Factory.arenaPrepPending = nil
+      Dep("MSUF_ArenaMatch_SyncPrepDisplay")(nil, true)
+    end
+  end
   return applied
 end
 
@@ -1677,6 +1683,13 @@ do
   lateAnchorEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
   lateAnchorEvents:SetScript("OnEvent", function(_, event, addon)
     if event == "PLAYER_REGEN_DISABLED" then
+      -- A new combat supersedes an unfinished hand-off from the previous regen.
+      local runtime = MSUF.ProfileRuntime
+      if runtime and runtime.resumeArenaPrep then runtime.resumeArenaPrep = nil end
+      if deferredDriverArmed then
+        Factory.arenaRegenDue = true
+        Factory.arenaPrepPending = nil
+      end
       -- Delivered before lockdown: the last legal moment to detach external
       -- consumers so provider movement cannot drag MSUF frames mid-fight.
       -- Clear the latch in place; a combat edge must not create garbage.
