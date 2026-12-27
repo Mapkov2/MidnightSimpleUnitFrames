@@ -338,6 +338,18 @@ do
     setmetatable(k.CLASS_COLOR_TOKENS, nil)
     assert(reads == 0, "warm resource colors repeated token or alias lookups: " .. reads)
 
+    -- Maelstrom Weapon uses the event token directly. Count only the two cold color lookups, excluding the token probe.
+    local ticks = 0
+    local source = debug.getinfo(fill, "S").source
+    debug.sethook(function()
+        if debug.getinfo(2, "S").source == source then ticks = ticks + 1 end
+    end, "", 1)
+    local fillR = fill("MAELSTROM_WEAPON")
+    local backR = back("MAELSTROM_WEAPON")
+    debug.sethook()
+    assert(fillR == weapon[1] and backR == weaponBg[1])
+    assert(ticks > 0 and ticks <= 68, "resource colors without an alias: " .. ticks .. " VM instructions")
+
     fill(999)
     back(999)
     tokens[999] = "MAELSTROM"

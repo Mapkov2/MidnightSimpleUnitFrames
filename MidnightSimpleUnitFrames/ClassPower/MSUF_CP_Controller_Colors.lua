@@ -50,8 +50,10 @@ end
 --- The color of the resource's own Colors page entry. Without one, a shared power token's color stays in use: profiles
 --- colored the Elemental bar through Maelstrom Weapon.
 local function EntryRGB(overrides, entry, token)
-    local r, g, b = OverrideRGB(overrides, entry)
-    if r or entry == token then return r, g, b end
+    if entry then
+        local r, g, b = OverrideRGB(overrides, entry)
+        if r then return r, g, b end
+    end
     return OverrideRGB(overrides, token)
 end
 
@@ -69,18 +71,17 @@ local function ResolveClassPowerColor(powerType)
             token = powerType
         end
     end
-    local entry = CLASS_COLOR_TOKENS[powerType] or token
 
     --- 1. Custom class-power color override (from Colors panel)
-    if _cpDB.general then
-        local r, g, b = EntryRGB(_cpDB.colorOverrides, entry, token)
+    local general = _cpDB.general
+    if general then
+        local r, g, b = EntryRGB(_cpDB.colorOverrides, CLASS_COLOR_TOKENS[powerType], token)
         if r then
             _cachedColorR, _cachedColorG, _cachedColorB = r, g, b
             return r, g, b
         end
     end
 
-    local general = _cpDB.general
     local mode = general and (general.powerColorMode or general.powerBarColorMode)
     if type(powerType) == "number" and type(mode) == "string" and mode:lower() == "class" then
         _cachedColorR, _cachedColorG, _cachedColorB = MSUF._colorsAPI.GetClassColor(playerClass)
@@ -153,10 +154,9 @@ local function ResolveClassPowerBgColor(powerType)
             token = powerType
         end
     end
-    local entry = CLASS_COLOR_TOKENS[powerType] or token
 
     if _cpDB.general then
-        local r, g, b = EntryRGB(_cpDB.bgColorOverrides, entry, token)
+        local r, g, b = EntryRGB(_cpDB.bgColorOverrides, CLASS_COLOR_TOKENS[powerType], token)
         if r then
             _cachedBgColorR, _cachedBgColorG, _cachedBgColorB = r, g, b
             return r, g, b
