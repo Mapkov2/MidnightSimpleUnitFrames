@@ -253,7 +253,6 @@ local function ShowScene(scene, count, opts)
   local visibleCount = VisiblePreviewCount(kind, sampleCount, scene.choiceConf)
 
   t.active[kind] = true
-  if scene.default and GF.ShowAdditionalGroupPreview then GF.ShowAdditionalGroupPreview(kind, sampleCount) end
   t.count[kind] = count
   local serial = BumpSceneSerial(scene)
 
@@ -266,6 +265,8 @@ local function ShowScene(scene, count, opts)
   for i = #frames, visibleCount + 1, -1 do
     ReleasePreviewFrame(scene, frames, i)
   end
+  -- The attached target samples ride the frames placed above.
+  if scene.default and GF.ShowAdditionalGroupPreview then GF.ShowAdditionalGroupPreview(kind, sampleCount) end
   if scene.levelBase then SeatSceneLevels(scene, container, layout, frames, visibleCount) end
   container:Show()
   local reason = opts and opts.reason or "MSUF_GF_PREVIEW"

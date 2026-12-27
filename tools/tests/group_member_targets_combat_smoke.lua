@@ -4,6 +4,8 @@ local root, flavor = assert(arg[1]), arg[2] or "Forever"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local targetNames, additionalButtons = {}, {}
 local h = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(h)
+    h.env.MAX_BOSS_FRAMES = 5
+    h.env.AbbreviateNumbers, h.env.AbbreviateLargeNumbers, h.env.BreakUpLargeNumbers = tostring, tostring, tostring
     local origName = h.env.UnitName
     h.env.UnitName = function(u)
         if targetNames[u] ~= nil then return targetNames[u], nil end
@@ -313,6 +315,48 @@ do
     conf.targetsAttach, conf.smallRaidAsParty = true, false
     h:SetRoster({ "player", "party1", "party2" })
     Refresh()
+end
+
+-- Edit Mode and menu samples: an attached bar rides every party sample frame from the first show on, follows the count, and
+-- stays behind when its frame goes back to the pool that Raid and Mythic Raid share.
+do
+    local function Samples(kind)
+        local shown, frames = 0, GF._previewFrames[kind] or {}
+        for _, frame in ipairs(frames) do
+            for _, child in ipairs(h.widgets.frames) do
+                if child._msufIsPreview and child.Name and child:GetParent() == frame and child:IsShown() then shown = shown + 1 end
+            end
+        end
+        return shown .. "/" .. #frames
+    end
+    local function Show(kind, count, opts)
+        assert(GF.ShowPreview(kind, count, opts) == true, "fixture: no " .. kind .. " preview")
+        return Samples(kind)
+    end
+    local savedPlayer = conf.showPlayer
+    h.core.ExportPublic("MSUF2_GFPagePreviewActive", true)
+    conf.showPlayer = true
+    for _, when in ipairs({ "opened", "reopened" }) do
+        local got = Show("party", 5)
+        assert(got == "5/5", "the " .. when .. " party preview shows attached target bars on " .. got .. " frames")
+        GF.HidePreview("party")
+    end
+    assert(Show("party", 1) == "1/1" and Show("party", 5) == "5/5", "a grown party preview misses attached target bars: " .. Samples("party"))
+    h:EnterCombat()
+    assert(Samples("party") == "0/0" and GF.ShowPreview("party", 5) == false, "the party preview stayed in combat")
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(Show("party", 5) == "5/5", "after combat the party preview misses attached target bars: " .. Samples("party"))
+    GF.HidePreview("party")
+    h.core.ExportPublic("MSUF2_GFPagePreviewActive", false)
+    conf.showPlayer = savedPlayer
+    Refresh()
+    local live = 0
+    for _, member in ipairs(Members()) do
+        local unit = member:GetAttribute("unit")
+        if unit and unit ~= "player" and Bound(member) then live = live + 1 end
+    end
+    assert(live == 2, "after the previews " .. live .. " of 2 live party members have their attached target bar")
 end
 
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
