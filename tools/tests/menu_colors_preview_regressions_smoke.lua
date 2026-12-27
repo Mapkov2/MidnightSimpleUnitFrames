@@ -80,6 +80,16 @@ if mode == "resize" then
     local refresh = preview.Refresh
     local db = mw.world.core.UF.Config.GetDB()
     db.general.unitPreviewGuidesEnabled = true
+    local fallbackBadge = flavor ~= "Mainline" and flavor ~= "Forever"
+    if fallbackBadge then
+        local texture = mw.env.C_Texture
+        mw.env.C_Texture = setmetatable({ GetAtlasInfo = function(atlas)
+            if atlas ~= "UI-HUD-UnitFrame-SmallCircle" then return texture.GetAtlasInfo(atlas) end
+        end }, { __index = texture })
+    end
+    db.player.showLevelIndicator, db.player.levelIndicatorForeverBadge = true, true
+    mw.core.UF.Config.Refresh()
+    mw.core.ApplyService.NoteWrite()
     local function ReopenColors(lateChange)
         Check(mw:Select("home") ~= false, "Colors could not return to the dashboard")
         Settle()
@@ -116,6 +126,15 @@ if mode == "resize" then
             else
                 Check(box._msuf2ColorPainterUnitKey == "player" and #box.handles > 0,
                     "Colors lost the owner of the page's preview controls")
+                local scene = box._unitScene
+                local body = scene:Frame()
+                local ring = body.levelBackdropRing
+                Check(box.layerVisibility.status == false and not body.levelText:IsShown(), "Colors left status text visible")
+                Check(not body.levelBackdrop:IsShown() and not (ring and ring:IsShown()), "Colors left an empty level badge")
+                scene:SetLayerFilter(nil)
+                Check(body.levelText:IsShown() and body.levelBackdrop:IsShown(), "level badge did not restore with its number")
+                Check(not fallbackBadge or (ring and ring:IsShown()), "fallback ring did not restore")
+                scene:SetLayerFilter(box.layerVisibility)
             end
             Check(box.zoomBar and box.zoomBar:IsShown() and box.canvas and box.mock and box.mock._body,
                 "color preview lost its zoom controls or live scene")
