@@ -262,6 +262,54 @@ local function Room(showName, delegate, cold, deferred, login)
         room.Settle()
         assert(not frame._msufArenaPrepForced and not frame:IsShown() and writes == 0, "missed final hide")
     end
+    local function OffVariant(variants, db)
+        db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
+            { name = "Off", conditions = { manual = true }, patch = { { path = { "arena", "enabled" }, value = false } } }
+        } }))
+        return function(name)
+            assert(variants.SetManual(name))
+            variants.RequestApply("PROFILE_VARIANT_CONTEXT", true)
+            room.Settle()
+        end
+    end
+    function room.CheckStealth()
+        local uf, pub, variants = core.UF, core.PublicGlobals, core.ProfileVariants
+        env.ARENA_UNIT_STEALTHED = "Stealthed"
+        room.Engage()
+        world:EnterCombat()
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        local overlay = assert(pub.MSUF_ArenaStealthOverlay1)
+        assert(overlay:IsShown(), "missing active stealth overlay")
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+        assert(not overlay:IsShown(), "seen did not release stealth")
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        world:LeaveCombat()
+        room.Settle()
+        local db = env.MSUF_DB
+        local selectVariant = OffVariant(variants, db)
+        selectVariant("Off")
+        assert(room.frame._msufVariantOff and not overlay:IsShown(), "variant left a visible stealth overlay")
+        selectVariant(nil)
+        assert(not room.frame._msufVariantOff and overlay:IsShown(), "returning variant lost unseen state")
+        db.profileVariants = nil
+        local function set(enabled)
+            conf.enabled = enabled
+            uf.Config.Refresh()
+            assert(uf.Apply("arena"))
+            room.Settle()
+        end
+        set(false)
+        assert(room.frame._msufDisabledByConfig and not uf.attachedFrames[room.frame], "arena remained attached")
+        assert(not overlay:IsShown(), "detached slot retained stealth overlay")
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "seen")
+        set(true)
+        assert(room.frame._msufDisabledByConfig and not uf.attachedFrames[room.frame], "reload hold missing")
+        world:EnterCombat()
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "unseen")
+        assert(not overlay:IsShown() and not pub.MSUF_ArenaStealthOverlay2, "detached slot acquired stealth overlay")
+        world:LeaveCombat()
+    end
     function room.CheckDetached(duringOff)
         local frame, uf = room.frame, core.UF
         local preview = core.PublicGlobals.MSUF_ApplyArenaUnitframePreviewState
@@ -353,14 +401,7 @@ local function Room(showName, delegate, cold, deferred, login)
     end
     function room.CheckVariant(switch, busLast, partial)
         local variants, db = core.ProfileVariants, env.MSUF_DB
-        db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
-            { name = "Off", conditions = { manual = true }, patch = { { path = { "arena", "enabled" }, value = false } } }
-        } }))
-        local function selectVariant(name)
-            assert(variants.SetManual(name))
-            variants.RequestApply("PROFILE_VARIANT_CONTEXT", true)
-            room.Settle()
-        end
+        local selectVariant = OffVariant(variants, db)
         if switch then assert(core.Require("MSUF_CopyProfile", "arena test")("Default", "Next")) end
         selectVariant("Off")
         room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
@@ -594,6 +635,7 @@ local function Room(showName, delegate, cold, deferred, login)
     return room
 end
 
+Room(false, RETAIL).CheckStealth()
 Room(false, RETAIL).CheckFailedRegen(true, false, true)
 for _, variant in ipairs({ false, true }) do
     for _, last in ipairs({ false, true }) do

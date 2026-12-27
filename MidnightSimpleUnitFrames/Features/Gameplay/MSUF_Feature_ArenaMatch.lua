@@ -374,13 +374,8 @@ end
 local stealthOverlays = {}
 local unseenSlots = {}
 
-local function EnsureStealthOverlay(index)
-    local overlay = stealthOverlays[index]
-    if overlay then return overlay end
-    local frame = ArenaFrame(index)
-    if not frame then return nil end
-
-    overlay = ExportPublic("MSUF_ArenaStealthOverlay" .. index, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
+local function CreateStealthOverlay(index)
+    local overlay = ExportPublic("MSUF_ArenaStealthOverlay" .. index, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
     overlay:SetFrameStrata("MEDIUM")
     overlay:Hide()
 
@@ -401,30 +396,23 @@ local function EnsureStealthOverlay(index)
     return overlay
 end
 
-local function PositionStealthOverlay(overlay, index)
-    local frame = ArenaFrame(index)
-    if not frame then return false end
+local function PositionStealthOverlay(overlay, frame)
     overlay:ClearAllPoints()
     -- Anchoring an insecure overlay to a secure frame is safe; only the
     -- overlay is manipulated from Lua and it never intercepts mouse input.
     overlay:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     overlay:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    return true
 end
 
 local function SyncStealthOverlays()
-    local engaged = MatchEngaged()
+    local engaged = ArenaEnabled() and MatchEngaged()
     for index = 1, MAX_ARENA do
         local overlay = stealthOverlays[index]
-        local wanted = ArenaEnabled()
-            and engaged
-            and unseenSlots[index] == true
-            and not LiveUnitExists("arena" .. index)
-        if wanted then
-            overlay = EnsureStealthOverlay(index)
-            if overlay and PositionStealthOverlay(overlay, index) then
-                overlay:Show()
-            end
+        local frame = engaged and unseenSlots[index] and ArenaFrame(index)
+        if frame and not frame._msufDisabledByConfig and not frame._msufVariantOff and not LiveUnitExists("arena" .. index) then
+            overlay = overlay or CreateStealthOverlay(index)
+            PositionStealthOverlay(overlay, frame)
+            overlay:Show()
         elseif overlay then
             overlay:Hide()
         end

@@ -669,6 +669,9 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
+  if state.arenaDisabled or state.arenaReenabled then
+    Dep("MSUF_ArenaMatch_SyncStealthOverlays")()
+  end
   if state.arenaDetached or (state.arenaReenabled and not Factory.arenaRegenDue) then
     -- Deferred applies can finish one slot at a time. Only the last one hands the family back.
     if not state.applied or (state.unit and state.unit ~= "arena") then

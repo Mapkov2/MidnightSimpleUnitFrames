@@ -342,6 +342,7 @@ local function ApplyFrame(frame, spec, batch)
   if InCombat() then return DeferApply(frame.MSUFUnitKey) end
 
   if spec.enabled == false then
+    if spec.key == "arena" and frame._msufCoreSpecEnabled then batch.arenaDisabled = true end
     ClearPendingReenableReload(frame, spec)
   elseif RequireReloadForReenable(frame, spec) then
     return nil
