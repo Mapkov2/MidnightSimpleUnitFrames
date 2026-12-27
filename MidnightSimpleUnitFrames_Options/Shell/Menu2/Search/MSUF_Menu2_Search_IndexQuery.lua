@@ -285,7 +285,9 @@ FormatBreadcrumbPlain = function(rec)
     local exact = rec.kind == "toggle" and rec.exactTarget
     if exact and exact.prepareKind == "unitTextureLayer" then
         local layer = exact.prepareValue and exact.prepareValue:match("^([123])_")
-        if layer then return base .. " > " .. Tr("Texture " .. layer) end
+        if layer == "1" then return base .. " > " .. Tr("Texture 1") end
+        if layer == "2" then return base .. " > " .. Tr("Texture 2") end
+        if layer == "3" then return base .. " > " .. Tr("Texture 3") end
     elseif exact and exact.prepareKind == "unitAuraWorkspace" then
         local index = exact.prepareValue and exact.prepareValue:match("^custom([1234])_")
         if index then
