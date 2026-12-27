@@ -512,6 +512,8 @@ local function ApplyAfterPageReset(pageKey, info)
         return
     end
     if info and ApplyScopedFeatureRuntime(kind, reason) then
+        -- The castbar bridge owns the reset's listener changes. Finish them before combat can suspend the menu.
+        if kind == "castbar" then FlushApplyServiceNow() end
         FinishPageResetApply(pageKey, info)
         return
     end

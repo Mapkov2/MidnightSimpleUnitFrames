@@ -130,6 +130,22 @@ do
     mw:RunTimers()
     M.SyncExternalHistoryState()
     assert(events.events.SPELLS_CHANGED)
+    -- The public page key is distinct from the All frames destination used by the editor.
+    notices, rebuilds = 0, 0
+    assert(M.ResetPageToDefaults("opt_castbar"))
+    assert(not ready.Look().show and not events.events.SPELLS_CHANGED and notices == 1,
+        "public castbar reset left the plate consumer enabled until the timer")
+    core.ApplyService.Quiesce(true)
+    mw.world.widgets:SetCombat(true)
+    mw:RunTimers()
+    assert(not events.events.SPELLS_CHANGED and not M.Undo())
+    mw.world.widgets:SetCombat(false)
+    mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+    mw:RunTimers()
+    assert(notices == 1 and rebuilds == 1, "public castbar reset repeated after combat")
+    Check(M.Undo, true, true)
+    Check(M.Redo, false, false)
+    Check(M.Undo, true, true)
     Check(M.ResetPageToDefaults, false, false, "frame_defaults")
     Check(M.Undo, true, true)
     assert(ready.Register(other, function() end, true))
