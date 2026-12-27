@@ -28,7 +28,9 @@ end
 -- All frames owns the same four switches. A second consumer can leave between a reset and Undo.
 do
     local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
-    local owner = {}
+    if not core.UF.GetFrame("target") then core.UF.Factory.SpawnAll() end
+    local owner, show, prompt = {}, M.ShowPrompt
+    M.ShowPrompt = function(_, spec) prompt = spec return true end
     for _, name in ipairs({ "Target", "Focus", "Arena", "Boss" }) do
         local unit, key = name:lower(), "kickReadyShow" .. name
         if M.SupportsFrameScope(unit) then
@@ -37,11 +39,30 @@ do
                 assert(g[key] == on, what .. " left the wrong value for " .. key)
                 assert((events.events.SPELLS_CHANGED == true) == listening, what .. " left the wrong listener state for " .. key)
             end
-            local widget = Rows.Show(mw, unit, "general." .. key)
+            local widget, row, ui = Rows.Show(mw, unit, "general." .. key)
             assert(widget:IsEnabled() and not widget:GetChecked())
             widget:Click()
             Check("Switch", true, true)
             M.SyncExternalHistoryState()
+            prompt = nil
+            ui.mod.adapter.HeaderSecondaryAction(unit).click()
+            assert(prompt and prompt.text:find(row.label, 1, true), "Reset omitted " .. key)
+            local unregister, resets = events.UnregisterAllEvents, 0
+            events.UnregisterAllEvents = function(self)
+                resets = resets + 1
+                return unregister(self)
+            end
+            prompt.onAccept()
+            Check("Frame reset", false, false)
+            events.UnregisterAllEvents = unregister
+            assert(resets == 1, unit .. " reset rebuilt the interrupt subscriptions " .. resets .. " times")
+            assert(not Rows.Show(mw, unit, "general." .. key):GetChecked())
+            assert(M.Undo())
+            Check("Undo frame reset", true, true)
+            assert(M.Redo())
+            Check("Redo frame reset", false, false)
+            assert(M.Undo())
+            Check("Undo before All frames", true, true)
             assert(M.ResetPageToDefaults("frame_defaults"))
             Check("All frames", false, false)
             assert(M.Undo())
@@ -58,8 +79,14 @@ do
             Check("Undo after unregister", true, true)
             assert(M.Redo())
             Check("Redo after unregister", false, false)
+        else
+            g[key] = true
+            assert(M.ResetPageToDefaults("uf_" .. unit))
+            assert(g[key], "unsupported frame reset took " .. key)
+            g[key] = factory[key]
         end
     end
+    M.ShowPrompt = show
     assert(M.ResetHistorySession())
     mw:RunTimers()
 end

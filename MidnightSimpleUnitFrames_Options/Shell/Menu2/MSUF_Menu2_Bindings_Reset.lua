@@ -111,12 +111,18 @@ local function CastbarOwner(key)
     if CASTBAR_VIEW_KEYS[key] then return nil end
     return UNIT_CASTBAR_OWNER[key] or MSUF.ProfileFields.UnitOwner(key)
 end
--- These shared controls also belong to the Boss page. Keep them out of the castbar exclusions for All frames.
-local BOSS_PAGE_KEYS = MSUF.Client.SupportsUnit("boss") and KSW [[
-    bossTargetHighlightStyle bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightColor kickReadyShowBoss
-]] or {}
+-- These controls also appear on shared pages. Keep them out of the castbar exclusions for All frames.
+local UNIT_PAGE_OWNER = {}
+for unit, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
+    if MSUF.Client.SupportsUnit(unit) then UNIT_PAGE_OWNER[key] = unit end
+end
+if MSUF.Client.SupportsUnit("boss") then
+    for _, key in ipairs(WL "bossTargetHighlightStyle bossTargetOutlineMode bossTargetHighlightEnabled bossTargetHighlightColor") do
+        UNIT_PAGE_OWNER[key] = "boss"
+    end
+end
 local function UnitPageOwnsGeneral(unit, key)
-    return unit == "boss" and BOSS_PAGE_KEYS[key] or CastbarOwner(key) == unit
+    return UNIT_PAGE_OWNER[key] == unit or CastbarOwner(key) == unit
 end
 local MODULES_GENERAL_KEYS = KS("styleEnabled")
 local COLOR_GENERAL_KEYS = KSW [[gcdBarColorEnabled gcdBarColor focusCastbarOverrideEnabled playerCastbarOverrideEnabled playerCastbarOverrideMode
@@ -479,8 +485,6 @@ local function ApplyAfterPageReset(pageKey, info)
             -- The timer bars only listen for config changes while one is on.
             MSUF.TimerBars.Apply()
             MSUF.Require("MSUF_GCDBar_RefreshLayout", FILE)()
-        elseif info.unit == "focus" then
-            M.GlobalPage.FocusKickToggled(M.EnsureDB().general.enableFocusKickIcon == true)
         end
         if M.RequestUnitDomains then
             M.RequestUnitDomains(info.unit, reason, {
