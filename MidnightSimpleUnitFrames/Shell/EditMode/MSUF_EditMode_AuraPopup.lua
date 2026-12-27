@@ -602,14 +602,21 @@ local function SetLabel(fs, text)
     if fs and fs.SetText then fs:SetText(Quick.Tr(text)) end
 end
 
+local function SelectPopupLane(unit, kind)
+    EM2.State.SelectAuraGroup(unit, kind)
+    local key, component, slot = EM2.Focus.GetSelection()
+    local scope = MenuUnit(unit)
+    if key ~= scope or component ~= "auras" or slot ~= kind then
+        EM2.Focus.SetSelection(scope, "auras", kind, { source = "aura-popup", menu = false })
+    end
+end
+
 local function SetActiveGroup(kind)
     if not GROUP_SPECS[kind] then return end
     local current = MSUF.PublicGlobals.MSUF_EM2_ActiveAuraGroup
     if current ~= kind and pf and pf.unit and pf.xBox then CommitFields() end
-    EM2.State.SelectAuraGroup(pf and pf.unit or MSUF.PublicGlobals.MSUF_EM2_ActiveAuraUnit, kind)
-    if pf and pf:IsShown() then Sync() end
-    -- The toolbar's selection, outline and "Only show this" follow the chosen lane.
-    EM2.HUD.RefreshControls()
+    SelectPopupLane(pf.unit, kind)
+    Sync()
 end
 
 function Sync(committedX)
@@ -728,6 +735,8 @@ function AuraPopup.Open(unit, parent)
     if not unit then return false end
     Build()
     pf.unit, pf.parent = unit, parent
+    local kind = parent and parent._msufA3MoverKind
+    SelectPopupLane(unit, GROUP_SPECS[kind] and kind or ActiveGroup())
     Sync()
     pf:Show()
     if Style.FadeIn then Style.FadeIn(pf, 0.12, 0.86, 1) end

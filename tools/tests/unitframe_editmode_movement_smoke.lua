@@ -2390,6 +2390,31 @@ do
         Moved("the toolbar's Reset moved the player frame", 1, 0)
         EM2.Nudge.By(0, 1)
         Moved("the arrows forgot the group with its popup closed", 2, 0)
+        local function CheckLane(group, button, expected)
+            Public("MSUF_OpenAuras3PositionPopup")("target", group)
+            Check(EM2.AuraPopup.IsOpen(), "a3 selection: picker did not open the aura popup")
+            if button then
+                for _, widget in ipairs(world.widgets.frames) do
+                    if widget.frameName == "MSUF_EM2_AuraPopup" then
+                        widget[button]:GetScript("OnClick")(widget[button], "LeftButton")
+                    end
+                end
+            end
+            EM2.Popups.CloseAll()
+            world.widgets:RunTimers()
+            local unit, lane = EM2.HUDSelection.AuraGroup()
+            Check(unit == "target" and lane == expected, "a3 selection: lost " .. expected .. " after " .. (button or "picker"))
+            local reset, _, why = EM2.HUDSelection.ResetTarget()
+            Check(not reset and why == "Reset this part in its popup.", "a3 selection: Reset targets the previous frame")
+            local field = expected .. "GroupOffsetY"
+            local before = layout[field]
+            EM2.Nudge.By(0, 1)
+            Check(layout[field] == before + 1 and playerConf.offsetY == playerY, "a3 selection: arrows missed " .. expected)
+            Check(EM2.Undo.DoUndo(), "a3 selection: lane nudge did not undo")
+        end
+        CheckLane(tBuff, "debuffLaneBtn", "debuff")
+        CheckLane(tDebuff, "buffLaneBtn", "buff")
+        CheckLane(tDebuff, nil, "debuff")
         local steps, SetTarget = 0, Public("MSUF_EM2_SetPreviewNudgeTarget")
         SetTarget({ Nudge = function() steps = steps + 1 end })
         EM2.Nudge.By(0, 1)

@@ -375,7 +375,6 @@ end
 local function OpenAuraGroupPopup(group)
     if not (group and IsEditModeActive() and not IsConfigBlocked()) then return false end
     local open = MSUF.Require("MSUF_OpenAuras3PositionPopup", CALLER)
-    EM2.State.SelectAuraGroup(group._msufA3Unit, group._msufA3MoverKind)
     open(group._msufA3Unit, group)
     return true
 end

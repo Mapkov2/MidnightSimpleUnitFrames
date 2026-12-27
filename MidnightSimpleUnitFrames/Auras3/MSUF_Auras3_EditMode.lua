@@ -295,7 +295,6 @@ end
 
 local function OpenAuras3PositionPopup(unit, parent)
     local EM2 = MSUF.EditModeController
-    if parent and parent._msufA3MoverKind then EM2.State.SelectAuraGroup(unit, parent._msufA3MoverKind) end
     if EM2 and EM2.Popups then
         return EM2.Popups.Open("aura_" .. tostring(unit or ""), parent)
     elseif EM2 and EM2.AuraPopup then
