@@ -580,15 +580,6 @@ local function DisableFrame(frame)
   frame._msufUnitWatched = nil
 end
 
--- Unit Frames turned off while running: every frame goes the way one turned off in its own settings goes.
-MSUF.Lifecycle.OnSystemStop("unitframes", function()
-  for _, frame in pairs(UF.frames) do
-    DisableFrame(frame)
-    UF.DetachFrame(frame)
-    frame._msufDisabledByConfig = true
-  end
-end)
-
 -- Off by a profile variant: the frame stays attached with its elements, hidden,
 -- its unit watch gone and its spec off, so the core drops and suspends its
 -- events. The load-condition visibility driver is the one thing that would show
@@ -669,7 +660,7 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
-  if state.arenaDisabled or state.arenaReenabled then
+  if state.arenaStealthChanged or state.arenaReenabled then
     Dep("MSUF_ArenaMatch_SyncStealthOverlays")()
   end
   if state.arenaDetached or (state.arenaReenabled and not Factory.arenaRegenDue) then
@@ -1023,6 +1014,30 @@ end
 -- RegisterEvent C-call each time.
 local deferredDriverArmed = false
 
+local function DisarmIfIdle(self)
+  if next(UF.pendingApply) or next(UF.pendingElementRefreshes) or Factory.spawnPending
+    or next(externalAnchorRefreshAfterCombat) or next(externalAnchorRefreshPending)
+    or frozenUnitAnchorProxies or frozenDirectUnitFrames or frozenGroupAnchors or frozenClassPower then return end
+  deferredDriverArmed = false
+  self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+-- Unit Frames turned off while running: every frame goes the way one turned off in its own settings goes.
+MSUF.Lifecycle.OnSystemStop("unitframes", function()
+  Factory.spawnPending = nil
+  if deferredDriverArmed then
+    UF.ApplyDirty()
+    -- A failed shared anchor still needs regen until its next pass is queued.
+    local late = MSUF.Optional("MSUF_LateAnchorReanchorState")
+    if not late or not late.failed or late.pending then DisarmIfIdle(Factory.deferredDriver) end
+  end
+  for _, frame in pairs(UF.frames) do
+    DisableFrame(frame)
+    UF.DetachFrame(frame)
+    frame._msufDisabledByConfig = true
+  end
+end)
+
 local function DeferredOnEvent(self)
   if InCombat() then return end
   -- Keep the driver armed until the real drains complete, also when one of them
@@ -1034,11 +1049,7 @@ local function DeferredOnEvent(self)
   local late = MSUF.Optional("MSUF_LateAnchorReanchorState")
   if late and late.failed then ScheduleLateAnchorReanchor(late.forcePosition) end
   if UF.FlushDeferredRefreshes then UF.FlushDeferredRefreshes() end
-  if next(UF.pendingApply) or next(UF.pendingElementRefreshes) or Factory.spawnPending
-    or next(externalAnchorRefreshAfterCombat) or next(externalAnchorRefreshPending)
-    or frozenUnitAnchorProxies or frozenDirectUnitFrames or frozenGroupAnchors or frozenClassPower then return end
-  deferredDriverArmed = false
-  self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+  DisarmIfIdle(self)
 end
 
 function Factory.EnsureDeferredDriver()

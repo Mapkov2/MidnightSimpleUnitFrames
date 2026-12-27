@@ -376,7 +376,7 @@ local unseenSlots = {}
 local function CreateStealthOverlay(index)
     local overlay = ExportPublic("MSUF_ArenaStealthOverlay" .. index, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
     overlay:SetFrameStrata("MEDIUM")
-    overlay:Hide()
+    MSUF.UFText.SetShownCached(overlay, false)
 
     overlay.bg = PixelLayoutRegion(overlay:CreateTexture(nil, "BACKGROUND"))
     overlay.bg:SetAllPoints(overlay)
@@ -401,21 +401,28 @@ local function PositionStealthOverlay(overlay, frame)
     -- overlay is manipulated from Lua and it never intercepts mouse input.
     overlay:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     overlay:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    overlay._msufAnchorFrame = frame
 end
 
 local function SyncStealthOverlays()
     local engaged = ArenaEnabled() and MatchEngaged()
+    local pending
+    local setShown = MSUF.UFText.SetShownCached
     for index = 1, MAX_ARENA do
         local overlay = stealthOverlays[index]
-        local frame = engaged and unseenSlots[index] and ArenaFrame(index)
-        if frame and not frame._msufDisabledByConfig and not frame._msufVariantOff and not LiveUnitExists("arena" .. index) then
+        local unseen = engaged and unseenSlots[index]
+        local frame = unseen and ArenaFrame(index)
+        local active = frame and frame._msufArenaActive and not frame._msufDisabledByConfig and not frame._msufVariantOff
+        if unseen and not active then pending = true end
+        if active and not LiveUnitExists("arena" .. index) then
             overlay = overlay or CreateStealthOverlay(index)
-            PositionStealthOverlay(overlay, frame)
-            overlay:Show()
+            if overlay._msufAnchorFrame ~= frame then PositionStealthOverlay(overlay, frame) end
+            setShown(overlay, true)
         elseif overlay then
-            overlay:Hide()
+            setShown(overlay, false)
         end
     end
+    MSUF.UF.arenaStealthPending = pending
 end
 
 ------------------------------------------------------------------------
@@ -503,6 +510,7 @@ local function StopArenaMatch()
     end
     prepActive = false
     classicMatchEngaged = false
+    MSUF.UF.arenaStealthPending = nil
     SyncPrepVisibility(0)
     local inCombat = InCombat()
     for index = 1, MAX_ARENA do
@@ -513,7 +521,7 @@ local function StopArenaMatch()
             if not inCombat and frame.Hide then frame:Hide() end
         end
         local overlay = stealthOverlays[index]
-        if overlay and overlay.Hide then overlay:Hide() end
+        if overlay then MSUF.UFText.SetShownCached(overlay, false) end
     end
 end
 

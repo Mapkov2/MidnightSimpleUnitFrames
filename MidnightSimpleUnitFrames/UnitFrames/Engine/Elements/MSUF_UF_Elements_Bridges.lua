@@ -51,8 +51,22 @@ local function Queue(fn, tokenName)
   ScheduleOnce(tokenName, flush)
 end
 
+local targetRequestSerial = 0
+local function FlushTargetCastbar()
+  if not UF._msufCastbarRefreshQueued_target then return end
+  UF._msufCastbarRefreshQueued_target = nil
+  Dep("MSUF_ApplyCastbarUnitAndSync")("target")
+end
+
 local function QueueCastbarRefresh(unit)
   unit = CastbarUnit(unit)
+  if unit == "target" then
+    local pending = UF._msufCastbarRefreshQueued_target
+    targetRequestSerial = targetRequestSerial + 1
+    UF._msufCastbarRefreshQueued_target = targetRequestSerial
+    if not pending then ScheduleOnce("_msufCastbarRefreshQueued_target", FlushTargetCastbar) end
+    return
+  end
   Queue(function()
     -- Castbars/MSUF_Castbars_Core.lua is part of every core TOC, so the boss
     -- and arena preview refresh that stood in for a missing owner never ran.

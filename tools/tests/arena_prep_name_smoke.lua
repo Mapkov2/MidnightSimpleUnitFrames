@@ -50,6 +50,10 @@ local function Room(showName, delegate, cold, deferred, login, health)
         end,
         UpdateArenaOpponentSpecDisplayName = function(text) text:SetText(deferred and secret or spec ~= "" and spec or "Mage") end,
     } or nil)
+    if login == "recovery" then
+        env.UnitCastingInfo = function() end
+        env.UnitChannelInfo = function() end
+    end
     world:Boot()
     local failure = world:FirstFailure()
     assert(not failure, failure and failure.file .. ": " .. failure.message)
@@ -79,6 +83,10 @@ local function Room(showName, delegate, cold, deferred, login, health)
     end
     if login then
         conf.showName = showName
+        if login == "recovery" then
+            env.MSUF_DB.general.enableTargetCastbar = true
+            env.IsLoggedIn = function() return true end
+        end
         world:EnterCombat()
         world:FireEvent("PLAYER_LOGIN")
         assert(core.UF.Factory.spawnPending and not core.UF.frames.arena1, "login built protected slots")
@@ -119,7 +127,8 @@ local function Room(showName, delegate, cold, deferred, login, health)
     end
     function room.CheckPrep()
         local frame = room.frame
-        local text = frame._msufArenaPrepText or frame.nameText
+        local text = frame._msufArenaPrepText
+        assert(text == frame._msufArenaPrepLabel and text ~= frame.nameText, "prep depends on the live name")
         assert(frame._msufArenaPrepForced and frame:IsShown() and text and text:IsShown(), label .. "missing prep label")
         assert(rawequal(text:GetText(), delegate and (deferred and secret or "Frost") or "Frost - Mage"), label .. "wrong spec")
         assert(text:GetFont() and text:GetPoint(1), label .. "unstyled or unanchored spec")
@@ -312,7 +321,132 @@ local function Room(showName, delegate, cold, deferred, login, health)
             room.Settle()
         end
     end
-    function room.CheckStealth()
+    function room.CheckInterruptedSpawn(stop)
+        local uf, pub, factory = core.UF, core.PublicGlobals, core.UF.Factory
+        local health, run, errors = uf.elements.Health, core.RunEach, 0
+        local apply = health.Apply
+        health.Apply = function(frame, ...)
+            if frame.MSUFUnitKey == "target" then
+                health.Apply = apply
+                error("interrupted target")
+            end
+            return apply(frame, ...)
+        end
+        core.RunEach = function(list, callback, ...)
+            for key, value in next, list do
+                local ok, err = pcall(callback, key, value, ...)
+                if not ok then
+                    assert(tostring(err):find("interrupted target", 1, true), err)
+                    errors = errors + 1
+                end
+            end
+        end
+        world:LeaveCombat()
+        core.RunEach = run
+        room.Settle()
+        local target = assert(uf.frames.target)
+        assert(errors == 1 and target._msufElementApplyFailed and factory.spawnPending, "missing interrupted element")
+        if stop then
+            local driver = assert(factory.deferredDriver)
+            assert(core.Lifecycle.SetSystemWantedOff("unitframes", true))
+            assert(not factory.spawnPending and not driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "stop retained spawn")
+            world:EnterCombat()
+            local groups = 0
+            env.MSUF_DB.gf_party = { anchorToFrame = "EssentialCooldownViewer" }
+            core.GF.RefreshHeaderLayout = function() groups = groups + 1 return true, true end
+            assert(factory.ScheduleExternalAnchorRefresh("EssentialCooldownViewer") and groups == 0)
+            world:LeaveCombat()
+            assert(groups == 1 and not driver:IsEventRegistered("PLAYER_REGEN_ENABLED"), "group replay failed to drain")
+            world:EnterCombat()
+            world:LeaveCombat()
+            assert(groups == 1 and not factory.spawnPending and not next(uf.pendingApply), "stopped work returned")
+            return
+        end
+        local bar = assert(core.Castbars.Frames.target)
+        local unitApply, allApply = pub.MSUF_ApplyCastbarUnitAndSync, pub.MSUF_ApplyAllCastbarsAndSync
+        local units, passes = 0, 0
+        pub.MSUF_ApplyCastbarUnitAndSync = function(unit, ...)
+            if unit == "target" then units = units + 1 end
+            return unitApply(unit, ...)
+        end
+        pub.MSUF_ApplyAllCastbarsAndSync = function(...)
+            passes = passes + 1
+            return allApply(...)
+        end
+        assert(core.Require("MSUF_CopyProfile", "arena test")("Default", "Recovery"))
+        assert(env.MSUF_SwitchProfile("Recovery"))
+        room.Settle()
+        assert(not target._msufElementApplyFailed and target._msufActiveElements.Castbars, "bridge not restored")
+        assert(bar == core.Castbars.Frames.target and bar._msufDriverEventsRegistered, "target driver lost")
+        assert(passes == 1 and units == 0, "target applied again after profile recovery")
+        local function queue() uf.elements.Castbars.Apply(target, target.MSUFSpec) end
+        queue()
+        room.Settle()
+        assert(units == 1, "standalone request lost")
+        local ready = core.Castbars.KickReady
+        local notify = ready.KickReady_NotifySettings
+        ready.KickReady_NotifySettings = function() error("aborted full pass") end
+        queue()
+        local ok, message = pcall(allApply)
+        ready.KickReady_NotifySettings = notify
+        assert(not ok and tostring(message):find("aborted full pass", 1, true), message)
+        room.Settle()
+        assert(units == 2, "aborted pass consumed target")
+        ready.KickReady_NotifySettings = function(...) queue() return notify(...) end
+        queue()
+        allApply()
+        ready.KickReady_NotifySettings = notify
+        room.Settle()
+        assert(units == 3, "new request lost during full pass")
+        queue()
+        allApply()
+        queue()
+        room.Settle()
+        assert(units == 4, "later request lost before scheduler drain")
+        queue()
+        local anchors = core.Castbars.Anchors
+        local reanchor = anchors.ReanchorTargetCastBarBase
+        anchors.ReanchorTargetCastBarBase = function() end
+        allApply()
+        anchors.ReanchorTargetCastBarBase = reanchor
+        room.Settle()
+        assert(units == 5, "incomplete target consumed a request")
+    end
+    function room.CheckUnseenLogin()
+        local uf, pub = core.UF, core.PublicGlobals
+        env.ARENA_UNIT_STEALTHED = "Stealthed"
+        room.Fire("PLAYER_ENTERING_WORLD", false, true)
+        room.Engage()
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "unseen")
+        assert(not pub.MSUF_ArenaStealthOverlay1, "overlay created before combat login finished")
+        if login == "last" then DeliverArenaLast() end
+        if login == "seen" then room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen") end
+        if login == "world" then room.Fire("PLAYER_ENTERING_WORLD", false, false) end
+        if login == "off" then conf.enabled = false end
+        local apply = login == "retry" and FailSlot("arena1")
+        world:LeaveCombat()
+        room.Settle()
+        if login == "world" or login == "off" then
+            assert(not pub.MSUF_ArenaStealthOverlay1 and not pub.MSUF_ArenaStealthOverlay2, "stale login overlay")
+            return
+        end
+        assert(pub.MSUF_ArenaStealthOverlay2 and pub.MSUF_ArenaStealthOverlay2:IsShown(), "successful slot missed unseen")
+        if login == "seen" then
+            assert(not pub.MSUF_ArenaStealthOverlay1, "seen did not supersede unseen")
+            return
+        end
+        if apply then
+            assert(uf.Factory.spawnPending and not pub.MSUF_ArenaStealthOverlay1, "failed slot displayed early")
+            uf.ApplySpec = apply
+            world:EnterCombat()
+            world:LeaveCombat()
+            room.Settle()
+        end
+        local overlay = pub.MSUF_ArenaStealthOverlay1
+        assert(overlay and overlay:IsShown() and select(2, overlay:GetPoint(1)) == uf.frames.arena1, "login lost unseen")
+    end
+    function room.CheckStealth(early)
         local uf, pub, variants = core.UF, core.PublicGlobals, core.ProfileVariants
         env.ARENA_UNIT_STEALTHED = "Stealthed"
         room.Engage()
@@ -320,21 +454,65 @@ local function Room(showName, delegate, cold, deferred, login, health)
         room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
         local overlay = assert(pub.MSUF_ArenaStealthOverlay1)
         assert(overlay:IsShown(), "missing active stealth overlay")
+        local anchors, visibility = 0, 0
+        for _, name in ipairs({ "ClearAllPoints", "SetPoint", "Show", "Hide", "SetShown" }) do
+            local method, geometry = overlay[name], name == "ClearAllPoints" or name == "SetPoint"
+            overlay[name] = function(...)
+                if geometry then anchors = anchors + 1 else visibility = visibility + 1 end
+                return method(...)
+            end
+        end
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "seen")
+        assert(anchors == 0 and visibility == 0, "unchanged stealth overlay rewritten")
+        for _, button in ipairs({ uf.frames.arena2, room.frame }) do
+            uf.frames.arena1 = button
+            pub.MSUF_ArenaMatch_SyncStealthOverlays()
+            assert(anchors == 3 and visibility == 0 and select(2, overlay:GetPoint(1)) == button, "overlay did not follow replacement")
+            anchors = 0
+        end
+        live.arena1 = true
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "seen")
+        assert(not overlay:IsShown(), "other slot did not recheck existence")
+        live.arena1 = nil
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "seen")
+        assert(overlay:IsShown() and anchors == 0, "existence change lost anchor")
         room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen")
         assert(not overlay:IsShown(), "seen did not release stealth")
+        visibility = 0
+        room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+        assert(visibility == 0, "hidden overlay rewritten")
         room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "unseen")
         world:LeaveCombat()
         room.Settle()
         local db = env.MSUF_DB
         local selectVariant = OffVariant(variants, db)
-        selectVariant("Off")
+        if early then
+            conf.enabled = false
+            uf.Config.Refresh()
+            uf.RefreshVisibilityDrivers("arena")
+            assert(room.frame._msufCoreSpecEnabled == false and overlay:IsShown(), "missing early visibility transition")
+            assert(uf.Apply("arena"))
+        else
+            selectVariant("Off")
+        end
         assert(room.frame._msufVariantOff and not overlay:IsShown(), "variant left a visible stealth overlay")
-        selectVariant(nil)
+        if early then
+            conf.enabled = true
+            uf.Config.Refresh()
+            assert(uf.Apply("arena"))
+        else
+            selectVariant(nil)
+        end
         assert(not room.frame._msufVariantOff and overlay:IsShown(), "returning variant lost unseen state")
         db.profileVariants = nil
         local function set(enabled)
             conf.enabled = enabled
             uf.Config.Refresh()
+            if early and not enabled then
+                uf.RefreshVisibilityDrivers("arena")
+                assert(room.frame._msufCoreSpecEnabled == false and overlay:IsShown(), "visibility did not precede detach")
+            end
             assert(uf.Apply("arena"))
             room.Settle()
         end
@@ -349,6 +527,9 @@ local function Room(showName, delegate, cold, deferred, login, health)
         room.Fire("ARENA_OPPONENT_UPDATE", "arena2", "unseen")
         assert(not overlay:IsShown() and not pub.MSUF_ArenaStealthOverlay2, "detached slot acquired stealth overlay")
         world:LeaveCombat()
+        visibility = 0
+        assert(core.Lifecycle.SetSystemWantedOff("unitframes", true))
+        assert(visibility == 0 and not overlay:IsShown(), "stop rewrote a hidden overlay")
     end
     function room.CheckDetached(duringOff)
         local frame, uf = room.frame, core.UF
@@ -675,9 +856,49 @@ local function Room(showName, delegate, cold, deferred, login, health)
     return room
 end
 
+local function CheckLateGroupStop(queued)
+    local room = Room(false, true)
+    local core = room.world.core
+    local uf, pub = core.UF, core.PublicGlobals
+    room.Settle()
+    room.env.MSUF_DB.gf_party = { anchorToFrame = "LateGroupFrame" }
+    local calls = 0
+    core.GF.RefreshHeaderLayout = function()
+        calls = calls + 1
+        if calls == 1 then return false, false end
+        return true, true
+    end
+    assert(pub.MSUF_ScheduleLateAnchorReanchor(true))
+    room.Settle()
+    local late = assert(pub.MSUF_LateAnchorReanchorState)
+    local driver = assert(uf.Factory.deferredDriver)
+    local function armed() return driver:IsEventRegistered("PLAYER_REGEN_ENABLED") end
+    assert(calls == 1 and late.failed and not late.pending and armed() and next(uf.pendingApply), "missing group failure")
+    if queued then assert(pub.MSUF_ScheduleLateAnchorReanchor(true) and late.pending) end
+    assert(core.Lifecycle.SetSystemWantedOff("unitframes", true))
+    assert(not next(uf.pendingApply) and armed() ~= queued, "wrong group replay owner after stop")
+    if not queued then
+        room.world:EnterCombat()
+        room.world:LeaveCombat()
+    end
+    assert(late.pending and not armed(), "queued group replay retained the combat driver")
+    room.Settle()
+    assert(calls == 2 and not late.failed and not late.pending and not armed(), "lost or repeated late group replay")
+end
+
 Room(false, RETAIL, false, true, nil, { value = 42, max = 100 }).CheckHealth()
 Room(true, false, false, false, nil, { value = 420, max = 1000 }).CheckHealth()
+if RETAIL then
+    Room(false, true, false, true, "recovery").CheckInterruptedSpawn(true)
+    CheckLateGroupStop(false)
+    CheckLateGroupStop(true)
+    Room(false, true, false, true, "recovery").CheckInterruptedSpawn(false)
+end
+for _, mode in ipairs({ "first", "last", "retry", "seen", "world", "off" }) do
+    Room(false, RETAIL, false, true, mode).CheckUnseenLogin()
+end
 Room(false, RETAIL).CheckStealth()
+Room(false, RETAIL).CheckStealth(true)
 Room(false, RETAIL).CheckFailedRegen(true, false, true)
 for _, variant in ipairs({ false, true }) do
     for _, last in ipairs({ false, true }) do

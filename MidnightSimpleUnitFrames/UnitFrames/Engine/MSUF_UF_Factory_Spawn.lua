@@ -342,7 +342,6 @@ local function ApplyFrame(frame, spec, batch)
   if InCombat() then return DeferApply(frame.MSUFUnitKey) end
 
   if spec.enabled == false then
-    if spec.key == "arena" and frame._msufCoreSpecEnabled then batch.arenaDisabled = true end
     ClearPendingReenableReload(frame, spec)
   elseif RequireReloadForReenable(frame, spec) then
     return nil
@@ -357,6 +356,10 @@ local function ApplyFrame(frame, spec, batch)
     ApplySize(frame, spec)
     ApplyPosition(frame, spec)
     DisableFrame(frame)
+    if frame._msufArenaActive then
+      frame._msufArenaActive = nil
+      batch.arenaStealthChanged = true
+    end
     if frame._msufDisabledByConfig ~= true and VariantSwitchesFrame(frame, spec) then
       HoldVariantOff(frame)
       return nil
@@ -392,6 +395,11 @@ local function ApplyFrame(frame, spec, batch)
   if fromVariantOff then
     frame._msufVariantOff = nil
     if spec.key == "arena" then batch.arenaReenabled = true end
+  end
+  -- Partial element refreshes can replace the spec before the slot actually changes state.
+  if spec.key == "arena" and not frame._msufArenaActive then
+    frame._msufArenaActive = true
+    if UF.arenaStealthPending then batch.arenaStealthChanged = true end
   end
   return true
 end
