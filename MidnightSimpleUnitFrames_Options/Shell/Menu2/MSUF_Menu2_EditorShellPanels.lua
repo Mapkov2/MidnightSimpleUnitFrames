@@ -2195,10 +2195,10 @@ local function PaintEntry(ui, entry, top, cache)
         frame.editorControlRevision = ui.controlRevision
     end
     -- A home's entry of a part outside the frame (UnitEditorHomes Outside) stays bright while the frame is off.
-    local dim = ui.partOffNow == true and not entry.outside
-    SyncRowDim(frame, dim)
-    -- A row of a home whose own part is off waits for that part's switch, as the whole column waits for the home's.
-    if ui.homes and (entry.offPart or frame._msuf2OffCover) then OffLock.Cover(frame, ui, entry.offPart ~= nil, entry.offPart, true) end
+    local dim, offPart = ui.partOffNow == true and not entry.outside, entry.offPart
+    -- Keep one opacity cache for the column and the row's own part, even when a refresh reuses its cover.
+    SyncRowDim(frame, dim or offPart ~= nil)
+    if ui.homes and (offPart or frame._msuf2OffCover) then OffLock.Cover(frame, ui, offPart ~= nil, offPart) end
     local shortcut = entry.heading and ui.headingActions and ui.headingActions[entry.heading]
     if shortcut then
         -- Level with the middle of its heading, at the rows' right edge. Still there, it keeps its anchor as a row does (a fold's hang

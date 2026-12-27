@@ -127,7 +127,7 @@ local function CMeta(ctx, suffix, ...) return Meta(ctx, "custom-container." .. s
 
 -- Setup
 Custom("setup", "setup.enabled", CUSTOMS, function(ctx, _, item, C, Apply)
-    return { kind = "toggle", label = "Enabled", get = function() return item.enabled == true end,
+    return { kind = "toggle", label = "Enabled", dependents = true, get = function() return item.enabled == true end,
         set = Strict(C, item, Apply, "AURAS3_CUSTOM_CONTAINER_ENABLE"),
         meta = CMeta(ctx, "setup.enabled") }
 end)

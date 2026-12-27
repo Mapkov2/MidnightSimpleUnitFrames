@@ -901,6 +901,50 @@ do
         Refresh(ui)
     end
 end
+-- Enabled belongs to the selected custom container, while the list switch belongs to the Buffs lane.
+do
+    local buffs = list.byKey.Buffs
+    local previous = Homes.Tab(ui, buffs)
+    local function CheckContainer(part, on, step)
+        local where = part.key .. " " .. step .. " enabled=" .. tostring(on) .. ": "
+        local check = ui.unitEditorWidgets[part.presence.key]
+        assert(check:IsVisible() and check:GetChecked() == on and adapter.Presence(part, "player") == on, where .. "wrong Enabled state")
+        local note = ui.actionsNote and ui.actionsNote:IsShown() and ui.actionsNote:GetText() or ""
+        assert((note:find(part.key .. " is off.", 1, true) ~= nil) == not on, where .. "stale note " .. note)
+        local found = 0
+        for _, entry in ipairs(ui.entries) do
+            local s = entry.setting
+            if s and (s.label == "Aura type" or s.label == "Display") and ui.homeRowPart[s] == part then
+                local holder = ui.currentRows.widgets[s.key]
+                local cover = holder._msuf2OffCover
+                assert(holder:IsVisible(), where .. s.label .. " hidden")
+                assert(entry.offPart == (not on and part or nil), where .. s.label .. " wrong lock owner")
+                assert((cover and cover:IsShown() or false) == not on, where .. s.label .. " wrong click cover")
+                assert(holder:GetAlpha() == (on and 1 or 0.45), where .. s.label .. " alpha=" .. tostring(holder:GetAlpha()))
+                found = found + 1
+            end
+        end
+        assert(found == 2, where .. "missing setup rows")
+    end
+    for slot = 1, 3 do
+        local tab = assert(buffs.tabOf["Custom container " .. slot])
+        local part = tab.parts[1]
+        Click(TabButton(buffs, tab))
+        local sibling = buffs.tabOf["Custom container " .. (slot % 3 + 1)].parts[1]
+        local before, other = adapter.Presence(part, "player"), adapter.Presence(sibling, "player")
+        CheckContainer(part, before, "reused tab")
+        for _, on in ipairs({ not before, before }) do
+            ui.unitEditorWidgets[part.presence.key]:Click("LeftButton")
+            Settle()
+            CheckContainer(part, on, "click")
+            assert(adapter.Presence(sibling, "player") == other, part.key .. ": changed " .. sibling.key)
+            Click(TabButton(buffs, buffs.tabOf[sibling.key]))
+            Click(TabButton(buffs, tab))
+            CheckContainer(part, on, "return")
+        end
+    end
+    Click(TabButton(buffs, previous))
+end
 -- A preview pick of another part of the open home opens that part's section.
 do
     local status = list.byKey["Status icons"]
