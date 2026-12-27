@@ -66,7 +66,7 @@ local pendingCastbar = false
 local interruptSettingsSent = false
 local pendingCastbarUnits = {}
 local pendingClassPowerOpts
-local pendingCastbarSettingsChanged = false
+local bridgeInterruptApplied = false
 local pendingCastbarSettingsSource
 local pendingAuraScopes = {}
 local pendingAuraAll = false
@@ -361,6 +361,7 @@ end
 function Apply.PublishInterruptSettings(current)
     -- Mark only work already queued. A new request from a subscriber needs its own notification.
     interruptSettingsSent = pendingCastbar
+    bridgeInterruptApplied = pendingCastbarSettingsSource ~= nil
     MSUF.Castbars.KickReady.KickReady_RefreshAll(current)
 end
 local function RefreshTargetedGeneral(reason, opt, alphaDeferred)
@@ -839,8 +840,7 @@ local function ApplyCastbarRuntime(opt)
 end
 local function QueueCastbarSettingsChanged(source)
     MSUF.Castbars.Config.Invalidate()
-    interruptSettingsSent = false
-    pendingCastbarSettingsChanged = true
+    interruptSettingsSent, bridgeInterruptApplied = false, false
     source = tostring(source or "menu")
     if pendingCastbarSettingsSource == nil then
         pendingCastbarSettingsSource = source
@@ -849,11 +849,11 @@ local function QueueCastbarSettingsChanged(source)
     end
 end
 local function FlushCastbarSettingsChanged()
-    if pendingCastbarSettingsChanged ~= true then return false end
-    local source = pendingCastbarSettingsSource or "menu"
-    pendingCastbarSettingsChanged = false
-    pendingCastbarSettingsSource = nil
-    MSUF.PublicGlobals.MSUF_Castbars_OnSettingsChanged(source, true, pendingCastbar)
+    local source = pendingCastbarSettingsSource
+    if not source then return false end
+    local applied = bridgeInterruptApplied
+    pendingCastbarSettingsSource, bridgeInterruptApplied = nil, false
+    MSUF.PublicGlobals.MSUF_Castbars_OnSettingsChanged(source, true, pendingCastbar, applied)
     return true
 end
 local function ApplyColorRuntime(opt, unitFramesApplied)
@@ -1150,7 +1150,7 @@ function Apply.RequestGeneralDomains(reason, opts, legacy)
         or opts.fonts or opts.colors or opts.bars or opts.barOutline or opts.roundedBars
         or opts.alpha or opts.frames or opts.visual ~= nil
     if needCastbar then
-        interruptSettingsSent = false
+        interruptSettingsSent, bridgeInterruptApplied = false, false
         MSUF.Castbars.Config.Invalidate()
     end
     if not pendingGeneral then pendingGeneral = {} end

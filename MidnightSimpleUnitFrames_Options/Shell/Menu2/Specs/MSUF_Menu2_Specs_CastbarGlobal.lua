@@ -362,10 +362,10 @@ local function RegisterInterruptReady()
             castbar = false, after = GP.ApplyKickReady, gate = kick },
         { "kickReadyTimeSegment", "flowToggle", false, "Shade cast time after interrupts recover", "MSUF2_KICK_TIME_SEGMENT",
             castbar = false, after = GP.ApplyKickReady, gate = kick },
-        { "kickReadyAnchor", "dropdown", "RIGHT", "Anchor", "MSUF2_KICK_READY_ANCHOR",
+        { "kickReadyAnchor", "dropdown", "RIGHT", "Anchor", "MSUF2_KICK_READY_ANCHOR", interruptLook = true,
             values = M.ValueTextList("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM", "Bottom"), gate = box },
-        { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = box },
-        { "kickReadyOffsetY", "slider", 0, "Y", "MSUF2_KICK_READY_Y", range = { -50, 50, 1 }, gate = box },
+        { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, interruptLook = true, gate = box },
+        { "kickReadyOffsetY", "slider", 0, "Y", "MSUF2_KICK_READY_Y", range = { -50, 50, 1 }, interruptLook = true, gate = box },
     })
 end
 

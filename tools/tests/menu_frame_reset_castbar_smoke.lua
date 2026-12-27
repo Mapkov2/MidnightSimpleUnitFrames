@@ -107,6 +107,62 @@ do
             Check("Undo after unregister", true, true)
             assert(M.Redo())
             Check("Redo after unregister", false, false)
+            if unit == "boss" then
+                local apply, backend = core.ApplyService, core.Castbars.Backend
+                local oldBackend = backend.Resolve("target", g)
+                local function PendingReset(mode)
+                    widget, row, ui = Rows.Show(mw, unit, "general." .. key)
+                    widget:Click()
+                    Check("Before " .. mode, true, true)
+                    M.SyncExternalHistoryState()
+                    if mode == "full" then
+                        assert(apply.RequestCastbars("BEFORE_RESET"))
+                    else
+                        assert(apply.RequestCastbarUnit("target", "BEFORE_RESET"))
+                    end
+                    prompt = nil
+                    ui.mod.adapter.HeaderSecondaryAction(unit).click()
+                    notices, resets = 0, 0
+                    assert(core.KickReady.Register(owner, function(reason)
+                        OnChange(reason)
+                        if reason == "settings" and notices == 1 and mode == "subscriber" then
+                            backend.Set("target", "MSUF", g)
+                            assert(apply.RequestCastbarUnit("target", "AFTER_RESET"))
+                        end
+                    end))
+                    events.UnregisterAllEvents = function(self)
+                        resets = resets + 1
+                        return unregister(self)
+                    end
+                    prompt.onAccept()
+                    assert(not g[key] and notices == 1 and resets == 1 and not events.events.SPELLS_CHANGED, mode)
+                    if mode == "regen" then
+                        apply.Quiesce(true)
+                        mw.world.widgets:SetCombat(true)
+                        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+                        assert(notices == 1 and resets == 1)
+                        mw.world.widgets:SetCombat(false)
+                        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+                    end
+                    Check(mode, false, mode == "subscriber")
+                    events.UnregisterAllEvents = unregister
+                    local expected = mode == "subscriber" and 2 or 1
+                    assert(notices == expected and resets == expected, mode .. " settings/rebuilds " .. notices .. "/" .. resets)
+                    core.KickReady.Unregister(owner)
+                end
+                PendingReset("unit")
+                PendingReset("regen")
+                PendingReset("full")
+                g.kickReadyShowTarget = true
+                backend.Set("target", "HIDE", g)
+                assert(apply.RequestCastbarUnit("target", "HIDE"))
+                Check("Hidden target", false, false)
+                PendingReset("subscriber")
+                g.kickReadyShowTarget = factory.kickReadyShowTarget
+                backend.Set("target", oldBackend, g)
+                assert(apply.RequestCastbarUnit("target", "RESTORE"))
+                Check("Restore target", false, false)
+            end
         else
             g[key] = true
             assert(M.ResetPageToDefaults("uf_" .. unit))
@@ -299,6 +355,17 @@ do
     -- A cast already on screen needs the final look even if combat defers the appearance pass.
     switch:Click()
     mw:RunTimers()
+    local function CombatLook(key)
+        core.ApplyService.Quiesce(true)
+        mw.world.widgets:SetCombat(true)
+        mw:RunTimers()
+        assert(notices == 1, key .. " did not reach a running cast before lockdown")
+        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+        mw.world.widgets:SetCombat(false)
+        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+        mw:RunTimers()
+        assert(notices == 1, key .. " repeated after combat")
+    end
     local function ChangeLook(key, value, drag)
         local _, row = Rows.Show(mw, "all frames", "general." .. key)
         local command = M.EditorSpecs.RowAccess(row, "all frames").command
@@ -310,15 +377,7 @@ do
         end
         command.set(value)
         assert(g[key] == value)
-        core.ApplyService.Quiesce(true)
-        mw.world.widgets:SetCombat(true)
-        mw:RunTimers()
-        assert(notices == 1, key .. " did not reach a running cast before lockdown")
-        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
-        mw.world.widgets:SetCombat(false)
-        mw.world:FireEvent("PLAYER_REGEN_ENABLED")
-        mw:RunTimers()
-        assert(notices == 1, key .. " repeated after combat")
+        CombatLook(key)
     end
     ChangeLook("kickReadyStyle", "box")
     ChangeLook("kickReadyAutoSize", false)
@@ -330,6 +389,21 @@ do
     assert(M.Redo())
     mw:RunTimers()
     assert(ready.Look().boxSize == 23)
+    ChangeLook("kickReadyAnchor", "TOP")
+    ChangeLook("kickReadyOffsetX", 23, true)
+    ChangeLook("kickReadyOffsetY", -11, true)
+    assert(ready.Look().boxAnchor == "TOP" and ready.Look().boxOffsetX == 23 and ready.Look().boxOffsetY == -11)
+    local targetSwitch, _, editor = Rows.Show(mw, "all frames", "general.kickReadyShowTarget")
+    targetSwitch:Click()
+    assert(M.SetCastbarPreviewUnit("target"))
+    mw:RunTimers()
+    local grip = assert(editor.castPreview.kickPlacementSpec)
+    for _, point in ipairs({ { -6, -11 }, { -6, 13 }, { 17, 22 } }) do
+        notices = 0
+        assert(grip.save(point[1], point[2]) and notices == 0)
+        CombatLook("preview grip")
+        assert(ready.Look().boxOffsetX == point[1] and ready.Look().boxOffsetY == point[2])
+    end
     assert(M.ResetPageToDefaults("frame_defaults"))
     mw:RunTimers()
     -- A new enemy cast can start before combat releases the appearance queue.

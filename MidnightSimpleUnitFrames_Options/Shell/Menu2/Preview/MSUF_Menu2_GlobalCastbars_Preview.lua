@@ -534,8 +534,8 @@ local function KickPlacementSpec(preview)
         save = function(x, y)
             if not kickSpec.enabled() then return false end
             local oldX, oldY = kickSpec.read()
-            if x ~= oldX then GP.SetG("kickReadyOffsetX", x, "MSUF2_KICK_READY_X", { castbar = true, preview = true }) end
-            if y ~= oldY then GP.SetG("kickReadyOffsetY", y, "MSUF2_KICK_READY_Y", { castbar = true, preview = true }) end
+            if x ~= oldX then GP.SetG("kickReadyOffsetX", x, "MSUF2_KICK_READY_X", { castbar = true, preview = true, interruptLook = true }) end
+            if y ~= oldY then GP.SetG("kickReadyOffsetY", y, "MSUF2_KICK_READY_Y", { castbar = true, preview = true, interruptLook = true }) end
             GP.RefreshCastPreview()
             return true
         end,
