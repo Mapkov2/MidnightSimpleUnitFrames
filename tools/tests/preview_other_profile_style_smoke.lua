@@ -160,6 +160,63 @@ for _, kind in ipairs(KINDS) do
     Check(not PaintGroup(kind, names).MSUFSpec.text.nameShorten, kind .. " FULL should prevent clipping")
 end
 
+-- Both group and unit scenes must paint the selected palette on the actual strings.
+local palette = Copy(plain)
+active.classColors = { WARRIOR = { r = .7, g = .8, b = .9 } }
+palette.classColors = { WARRIOR = { r = .2, g = .3, b = .4 } }
+palette.general.nameClassColor, palette.general.colorHealthTextByHealth = true, "CLASS"
+palette.general.fontTextAlpha = .7
+palette.targettarget.enabled, palette.targettarget.showName, palette.targettarget.showHP = true, true, true
+palette.gf_raid.showHPText, palette.gf_raid.textCenter = true, "PERCENT"
+local function Color(region, expected, label)
+    Check(region and region:IsShown(), label .. " missing")
+    local r, g, b, a = region:GetTextColor()
+    local actual = table.concat({ r, g, b, a }, " ")
+    Check(actual == expected, label .. " uses " .. actual .. " instead of " .. expected)
+end
+local function HealthRegion(frame)
+    for _, key in ipairs({ "hpTextCenter", "hpTextLeft", "hpTextRight" }) do
+        if frame[key] and frame[key]:IsShown() then return frame[key] end
+    end
+end
+local function CheckPalette(profile, expected)
+    local unit = scenes:Unit("targettarget")
+    unit.choiceProfile = profile
+    unit:Show()
+    local frame = unit:Frame()
+    Color(frame.nameText, expected, "targettarget name")
+    Color(HealthRegion(frame), expected, "targettarget health")
+    for _, kind in ipairs(KINDS) do
+        local group = PaintGroup(kind, profile)
+        Color(group.nameText, expected, kind .. " name")
+        Color(HealthRegion(group), expected, kind .. " health")
+    end
+end
+Use(active)
+for _, kind in ipairs(KINDS) do scenes:Group(kind):SetSample({ name = "Warrior", class = "WARRIOR" }) end
+CheckPalette(palette, "0.2 0.3 0.4 0.7")
+local other = Copy(palette)
+other.classColors.WARRIOR = { r = .6, g = .5, b = .4 }
+CheckPalette(other, "0.6 0.5 0.4 0.7")
+CheckPalette(palette, "0.2 0.3 0.4 0.7")
+world:EnterCombat()
+Check(not scenes:Unit("targettarget"):Show() and not scenes:Group("party"):Show(4, { immediate = true }), "combat preview")
+world:LeaveCombat()
+CheckPalette(palette, "0.2 0.3 0.4 0.7")
+palette.general.nameClassColor, palette.general.colorHealthTextByHealth = false, false
+for _, kind in ipairs(KINDS) do
+    local conf = palette["gf_" .. kind]
+    conf.fontStyle = { nameColorMode = true, colorHealthTextByHealth = true }
+    conf.nameColorMode, conf.colorHealthTextByHealth = "CLASS", "CLASS"
+    local frame = PaintGroup(kind, palette)
+    Color(frame.nameText, "0.2 0.3 0.4 0.7", kind .. " local class name")
+    Color(HealthRegion(frame), "0.2 0.3 0.4 0.7", kind .. " local class health")
+    conf.nameColorMode, conf.nameColorR, conf.nameColorG, conf.nameColorB = "CUSTOM", .1, .2, .3
+    Color(PaintGroup(kind, palette).nameText, "0.1 0.2 0.3 0.7", kind .. " custom name")
+    conf.nameColorMode = "DEFAULT"
+    Color(PaintGroup(kind, palette).nameText, "1 1 1 0.7", kind .. " default name")
+end
+
 -- Callers without arguments (also the Suite) keep the active profile.
 local function Is(name, ...)
     local got = { exports[name]() }

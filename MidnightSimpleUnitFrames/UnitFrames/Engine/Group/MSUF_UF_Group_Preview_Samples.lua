@@ -94,9 +94,9 @@ local function ClassColor(class)
   return 0.25, 0.75, 0.30
 end
 
-local function PreviewNameColor(kind, class, conf, general)
+local function PreviewNameColor(kind, class)
   if GF.ResolveNameColor then
-    return GF.ResolveNameColor(kind, class, conf, general)
+    return GF.ResolveNameColor(kind, class)
   end
   return ClassColor(class)
 end
@@ -175,7 +175,9 @@ local function ApplyPreviewText(frame, hp, hpMax, power, powerMax, class, absorb
   if isolated and absorb ~= nil and (rt.healthAbsorbSlotCount or 0) > 0 then
     text.UpdateTextSlots(rt.healthAbsorbSlots, rt.healthAbsorbSlotCount, nil, nil, frame.MSUFUnitKey or "player", nil, false, rt)
   end
-  if rt.healthColorByClass == true and text.SetHealthTextColor then
+  if rt.healthColorByClass and isolated and isolated.choiceProfile then
+    text.SetSampleHealthTextColor(frame, rt, hp, hpMax, isolated.choiceProfile, class)
+  elseif rt.healthColorByClass == true and text.SetHealthTextColor then
     local r, g, b = ClassColor(class)
     text.SetHealthTextColor(frame, rt, r, g, b, rt.healthTextAlpha or rt.textColorA or 1)
   elseif rt.healthColorByHealth == true and text.UpdateHealthTextColor then
@@ -448,18 +450,18 @@ local function ApplyPreviewData(frame, slot, kind, scene)
   if showPreviewName then
     -- The engine paints the sample name: UTF-8 aware legacy shortening, or the
     -- full name inside the layout's clip window, exactly like a live frame.
+    local profile = isolatedScene and isolatedScene.choiceProfile
     if isolatedScene then
-      MSUF.UFText.PaintSampleName(frame, name or "Preview")
+      MSUF.UFText.PaintSampleName(frame, name or "Preview", profile, class)
     else
       MSUF.UFText.UpdateName(frame, "MSUF_PREVIEW_NAME", frame.MSUFUnitKey)
     end
-    -- A scene of a profile that is not applied brings its own settings; nil reads the active ones.
-    local general = isolatedScene and isolatedScene.choiceProfile and isolatedScene.choiceProfile.general
-    local conf = general and isolatedScene.choiceConf
-    local r, g, b = PreviewNameColor(kind, class, conf, general)
-    local a = GF.ResolveFontTextAlpha and GF.ResolveFontTextAlpha(kind, conf, general) or 1
-    frame.nameText:SetTextColor(r, g, b, a)
-    frame.nameText:Show()
+    if not profile then
+      local r, g, b = PreviewNameColor(kind, class)
+      local a = GF.ResolveFontTextAlpha and GF.ResolveFontTextAlpha(kind) or 1
+      MSUF.UFText.SetNameTextColor(frame, r, g, b, a)
+      frame.nameText:Show()
+    end
   end
 
   local hpPct = sample and sample.hpPct or min(0.95, 0.34 + (((index * 13) % 55) * 0.01))

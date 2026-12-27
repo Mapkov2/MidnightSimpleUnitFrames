@@ -322,10 +322,14 @@ local function HealthGradientFromValues(frame, hp, hpMax)
   return mr + (hr - mr) * t, mg + (hg - mg) * t, mb + (hb - mb) * t, 1
 end
 
---- A preview scene frame colours its health text by health from the sample values it paints, never from a unit
---- (the live path evaluates the unit's health through a colour curve).
-local function SetSampleHealthTextColor(frame, rt, hp, hpMax)
-  local r, g, b = HealthGradientFromValues(frame, hp, hpMax)
+--- Scene health text uses the sample values or its profile palette, without a unit query.
+local function SetSampleHealthTextColor(frame, rt, hp, hpMax, profile, class)
+  local r, g, b
+  if profile and class and rt.healthColorByClass then
+    r, g, b = UF.Config.ResolveClassColor(profile, class)
+  else
+    r, g, b = HealthGradientFromValues(frame, hp, hpMax)
+  end
   if not r then return false end
   local a = rt.healthTextAlpha
   if a == nil then

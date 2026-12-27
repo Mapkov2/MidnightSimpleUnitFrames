@@ -186,7 +186,12 @@ local function PaintTexts(frame, unit, sample, hp, hpMax, power, powerMax)
     text.UpdateTextSlots(rt.healthAbsorbSlots, rt.healthAbsorbSlotCount, nil, nil, unit, nil, false, rt)
   end
   if rt.healthColorByClass == true then
-    text.UpdateHealthTextColor(frame, rt, unit, hp, hpMax)
+    local profile = frame._msufPreviewScene.choiceProfile
+    if profile and sample.player and sample.class then
+      text.SetSampleHealthTextColor(frame, rt, hp, hpMax, profile, sample.class)
+    else
+      text.UpdateHealthTextColor(frame, rt, unit, hp, hpMax)
+    end
   elseif rt.healthColorByHealth == true then
     text.SetSampleHealthTextColor(frame, rt, hp, hpMax)
   end
@@ -247,11 +252,16 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
   if barOnly then return end
   local text = MSUF.UFText
   if frame.nameText and frame.nameText:IsShown() then
-    frame._msufPreviewNameText = Translate(sample.name)
-    -- The name pass would refresh the inline text from the client: mark it owned, the sample paints it below.
-    frame._msufIdentityInlineToTScheduled = true
-    text.UpdateName(frame, "MSUF_SAMPLE", unit)
-    frame._msufIdentityInlineToTScheduled = nil
+    local profile = frame._msufPreviewScene.choiceProfile
+    if profile and sample.player then
+      text.PaintSampleName(frame, Translate(sample.name), profile, sample.class)
+    else
+      frame._msufPreviewNameText = Translate(sample.name)
+      -- The sample owns the inline text below.
+      frame._msufIdentityInlineToTScheduled = true
+      text.UpdateName(frame, "MSUF_SAMPLE", unit)
+      frame._msufIdentityInlineToTScheduled = nil
+    end
   end
   if active.InlineToT == true then
     text.PaintSampleInline(frame, sample.inline and Translate(sample.inline) or nil)

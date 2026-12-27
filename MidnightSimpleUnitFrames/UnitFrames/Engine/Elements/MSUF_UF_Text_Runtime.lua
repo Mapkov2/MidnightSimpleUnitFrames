@@ -775,9 +775,8 @@ function Text.UpdateName(frame, event, unit)
 end
 
 --- The sample name of a preview scene frame (UF.ApplySceneSpec), which holds no unit: the preview branch of
---- UpdateName without a unit. The colour comes from the frame's sample class (NameTextColorFor), so no unit API is
---- asked.
-function Text.PaintSampleName(frame, previewName)
+--- UpdateName without a unit. A preset supplies its own palette for the synthetic player class.
+function Text.PaintSampleName(frame, previewName, profile, class)
   local nameText = frame.nameText
   if not nameText then return end
   local rt = frame._msufTextRuntime
@@ -791,7 +790,12 @@ function Text.PaintSampleName(frame, previewName)
             rt.nameShortenSide, frame, rt.nameFormat)
   end
   SetNameTextCached(frame, previewName)
-  ApplyNameTextColor(frame, nil)
+  if profile and class and frame.MSUFSpec.text.nameClassColor then
+    local r, g, b = UF.Config.ResolveClassColor(profile, class)
+    Text.SetNameTextColor(frame, r, g, b, frame.MSUFSpec.textColor.a)
+  else
+    ApplyNameTextColor(frame, nil)
+  end
 end
 
 -- hot path: kept whole (perf rule)
