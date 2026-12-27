@@ -1352,7 +1352,7 @@ local function CaptureSetterOnlySettings()
     if type(g) ~= "table" then return values end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do values[key] = g[key] end
-    values.kickReadyShowBoss = g.kickReadyShowBoss == true
+    for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do values[key] = g[key] == true end
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
     values.groupProviders = UI("CaptureGroupProviders")
@@ -1376,8 +1376,11 @@ local function ResyncSetterOnlySettings(before, source, castbarApplyPending)
     -- Backend changes and castbar history already refresh these settings through the castbar bridge.
     local focusChanged = false
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do focusChanged = focusChanged or before[key] ~= g[key] end
-    local bossChanged = before.kickReadyShowBoss ~= (g.kickReadyShowBoss == true)
-    if (focusChanged or bossChanged) and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
+    local readinessChanged = false
+    for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
+        if before[key] ~= (g[key] == true) then readinessChanged = true break end
+    end
+    if (focusChanged or readinessChanged) and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
         -- A unit castbar apply only updates its look. The interrupt listeners follow their switches here.
         if focusChanged then MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions() end
         if not castbarApplyPending then MSUF.Castbars.KickReady.KickReady_RefreshAll(true) end

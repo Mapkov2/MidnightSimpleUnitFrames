@@ -20,6 +20,50 @@ local fresh = core.MSUF_CreateFactoryDefaultProfile()
 local factory, animation = fresh.general, fresh.auras3.shared.animateNewIcons
 local newPetTarget = M.DeepCopy(mw.env.MSUF_DB.pettarget)
 
+local events
+for _, widget in ipairs(mw.world.widgets.frames) do
+    if widget:GetName() == "MSUF_InterruptReady_EventFrame" then events = widget break end
+end
+
+-- All frames owns the same four switches. A second consumer can leave between a reset and Undo.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local owner = {}
+    for _, name in ipairs({ "Target", "Focus", "Arena", "Boss" }) do
+        local unit, key = name:lower(), "kickReadyShow" .. name
+        if M.SupportsFrameScope(unit) then
+            local function Check(what, on, listening)
+                mw:RunTimers()
+                assert(g[key] == on, what .. " left the wrong value for " .. key)
+                assert((events.events.SPELLS_CHANGED == true) == listening, what .. " left the wrong listener state for " .. key)
+            end
+            local widget = Rows.Show(mw, unit, "general." .. key)
+            assert(widget:IsEnabled() and not widget:GetChecked())
+            widget:Click()
+            Check("Switch", true, true)
+            M.SyncExternalHistoryState()
+            assert(M.ResetPageToDefaults("frame_defaults"))
+            Check("All frames", false, false)
+            assert(M.Undo())
+            Check("Undo All frames", true, true)
+            assert(core.KickReady.Register(owner, function() end, true))
+            core.KickReady.SetActive(owner, true)
+            assert(M.Redo())
+            Check("Redo with independent consumer", false, true)
+            assert(events.events.SPELL_UPDATE_COOLDOWN)
+            core.KickReady.Unregister(owner)
+            Check("Unregister", false, false)
+            assert(not events.events.SPELL_UPDATE_COOLDOWN)
+            assert(M.Undo())
+            Check("Undo after unregister", true, true)
+            assert(M.Redo())
+            Check("Redo after unregister", false, false)
+        end
+    end
+    assert(M.ResetHistorySession())
+    mw:RunTimers()
+end
+
 -- The Boss page also edits the shared marker and the interrupt indicator on Boss castbars.
 do
     local api, query = M.Search._CoreAPI, "Highlight style"
@@ -45,10 +89,6 @@ do
         end
         local style = Access("general.bossTargetHighlightStyle")
         local frame = core.UF.GetFrame("boss1") or core.UF.Factory.SpawnAll() and core.UF.GetFrame("boss1")
-        local events
-        for _, widget in ipairs(mw.world.widgets.frames) do
-            if widget:GetName() == "MSUF_InterruptReady_EventFrame" then events = widget break end
-        end
         local show, prompt = M.ShowPrompt
         M.ShowPrompt = function(_, spec) prompt = spec return true end
         local function Ask()
