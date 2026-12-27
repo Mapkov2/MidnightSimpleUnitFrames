@@ -1362,7 +1362,7 @@ local function CaptureSetterOnlySettings()
     CaptureRuntimeSettings(db, values)
     return values
 end
-local function ResyncSetterOnlySettings(before, source, resetKind)
+local function ResyncSetterOnlySettings(before, source, resetKind, fullCastbarApply)
     local db = M.EnsureDB()
     local g = db and db.general
     if type(g) ~= "table" or type(before) ~= "table" then return end
@@ -1384,7 +1384,7 @@ local function ResyncSetterOnlySettings(before, source, resetKind)
     if (focusChanged or readinessChanged) and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
         -- A unit castbar apply only updates its look. The interrupt listeners follow their switches here.
         if focusChanged then MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions() end
-        if resetKind == "frameDefaults" or source == "page:reset:frame_defaults" then
+        if resetKind == "frameDefaults" or fullCastbarApply then
             -- The full castbar appearance pass notifies consumers after applying the new look.
             MSUF.Castbars.KickReady.RefreshEngine()
         elseif resetKind ~= "castbar" then
@@ -1476,7 +1476,8 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     if scaleChanged and type(_G.MSUF_ApplyCurrentProfileGlobalUiScale) == "function" then
         _G.MSUF_ApplyCurrentProfileGlobalUiScale()
     end
-    ResyncSetterOnlySettings(setterOnly, source)
+    local restoreShared = source == nil or source == "page:reset:frame_defaults"
+    ResyncSetterOnlySettings(setterOnly, source, nil, restoreShared)
     if ApplyScopedHistoryRestore(reason, source) then
         FlushApplyServiceNow()
         M.MarkMenuDataDirty(reason or "history")
@@ -1487,7 +1488,7 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     RequestHistoryApply("RequestGeneralDomains", reason or "MSUF2_HISTORY", {
         history = false, preview = true, alpha = true, castbar = true,
         -- A session revert (no source) and the All frames reset also bring the shared font back.
-        fonts = source == nil or source == "page:reset:frame_defaults",
+        fonts = restoreShared,
     })
     if MSUF and type(MSUF.MSUF_RequestGameplayApply) == "function" then
         MSUF.MSUF_RequestGameplayApply()

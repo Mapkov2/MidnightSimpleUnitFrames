@@ -134,6 +134,37 @@ do
     mw.world:FireEvent("SPELLS_CHANGED")
     assert(ready.Spell(1) == 2139, "Undo missed a newly learned Counterspell")
     Check(M.Redo, false, false)
+
+    local function Toggle(key)
+        M.CaptureHistory(key, "opt_castbar:toggle:" .. key, function()
+            g[key] = not g[key]
+            M.GlobalPage.ApplyKickReady()
+        end, "general")
+        mw:RunTimers()
+        assert(M.GetHistoryState().canResetAll)
+    end
+    Toggle("kickReadyShowNameplates")
+    assert(M.ClearHistory())
+    Toggle("kickReadyShowNameplates")
+    Check(M.CancelHistorySurface, true, true, "menu", true)
+    Toggle("kickReadyShowNameplates")
+    core.Util.InCombat("PLAYER_REGEN_DISABLED")
+    assert(not M.ResetHistorySession() and not events.events.SPELLS_CHANGED)
+    mw.world.widgets:SetCombat(true)
+    assert(not M.ResetHistorySession())
+    mw.world.widgets:SetCombat(false)
+    core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    Check(M.ResetHistorySession, true, true)
+    for unit, key in pairs(core.Castbars.KickReadyUnits.ShowKey) do
+        if M.SupportsFrameScope(unit) then
+            Toggle(key)
+            assert(g[key])
+            Check(M.ResetHistorySession, true, true)
+            assert(not g[key])
+        end
+    end
+    Toggle("kickReadyShowNameplates")
+    assert(M.ClearHistory())
     env.UnitClass, env.C_SpellBook = class, book
     events.UnregisterAllEvents = unregister
     ready.Unregister(plates)
