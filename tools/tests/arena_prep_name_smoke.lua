@@ -270,6 +270,63 @@ local function Room(showName, delegate, cold, deferred, login)
         room.Fire("ARENA_OPPONENT_UPDATE", "arena1", "seen")
         check()
     end
+    function room.CheckFailedRegen(variant, busLast, requeue)
+        local runtime, variants = core.ProfileRuntime, core.ProfileVariants
+        if variant then
+            local db = env.MSUF_DB
+            db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
+                { name = "Test", conditions = { manual = true }, patch = { { path = { "general", "darkMode" }, value = true } } }
+            } }))
+            variants.ResolveCurrent()
+        else
+            assert(core.Require("MSUF_CopyProfile", "arena test")("Default", "Next"))
+        end
+        world:EnterCombat()
+        if variant then
+            assert(variants.SetManual("Test"))
+            variants.RequestApply("PROFILE_VARIANT_HOTKEY", true)
+        else
+            assert(env.MSUF_SwitchProfile("Next"))
+        end
+        if busLast then DeliverArenaLast() end
+        local owner = busLast and core.Castbars.Config or core.EditModeController
+        local key = busLast and "Invalidate" or "RefreshAfterHistoryRestore"
+        local original, run, errors = owner[key], core.RunEach, 0
+        owner[key] = function()
+            owner[key] = original
+            if requeue then
+                world:EnterCombat()
+                runtime.Apply("PROFILE_APPLY", false)
+            end
+            error("profile callback failure")
+        end
+        -- Model the client's error delivery for the failed turn and the event itself.
+        local function deliver(callback, ...)
+            local ok, err = pcall(callback, ...)
+            if not ok then
+                assert(tostring(err):find("profile callback failure", 1, true), err)
+                errors = errors + 1
+            end
+        end
+        core.RunEach = function(list, callback, ...)
+            for k, value in next, list do deliver(callback, k, value, ...) end
+        end
+        deliver(world.LeaveCombat, world)
+        core.RunEach = run
+        assert(errors == 1, "callback failures reported: " .. errors)
+        if requeue then
+            assert(runtime.HasPendingApply() and runtime.regenPending, "new apply lost during failed regen")
+            world:LeaveCombat()
+        end
+        assert(not runtime.HasPendingApply() and not variants.regenPending, "profile still queued")
+        runtime.Apply("PROFILE_APPLY", false)
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        room.CheckPrep()
+        room.Engage()
+        room.Seen()
+        room.Expect("after a failed queued apply")
+        assert(not runtime.regenPending and not runtime.resumeArenaPrep, "stale regen owner")
+    end
     function room.CheckVariant(switch, busLast, partial)
         local variants, db = core.ProfileVariants, env.MSUF_DB
         db.profileVariants = assert(variants.ValidateForProfile(db, { version = 1, entries = {
@@ -513,6 +570,12 @@ local function Room(showName, delegate, cold, deferred, login)
     return room
 end
 
+Room(false, RETAIL).CheckFailedRegen(true, false, true)
+for _, variant in ipairs({ false, true }) do
+    for _, last in ipairs({ false, true }) do
+        Room(last, RETAIL, false, true).CheckFailedRegen(variant, last)
+    end
+end
 for _, order in ipairs({ "first", "last", "partial" }) do
     Room(order == "last", RETAIL, false, true, order).CheckLogin()
 end

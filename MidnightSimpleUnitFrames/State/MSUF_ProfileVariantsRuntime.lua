@@ -44,8 +44,7 @@ local function Event(_,event,unit)
         driver:UnregisterEvent(event)
         Variants.regenPending = nil
         if not MSUF.ProfileRuntime.HasPendingApply() then
-            Variants.RequestApply(event)
-            MSUF.ProfileRuntime.FinishRegen()
+            MSUF.ProfileRuntime.ApplyAfterCombat(Variants.RequestApply, event)
         end
         return
     end

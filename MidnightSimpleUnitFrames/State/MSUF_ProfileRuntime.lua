@@ -125,8 +125,7 @@ local function MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll)
             local pending = pendingApply
             pendingApply = nil
             if pending then
-                MSUF_ProfileIO_PostProfileRuntimeApply(pending.reason or "PROFILE_APPLY_AFTER_COMBAT", pending.applyAll == true)
-                MSUF.ProfileRuntime.FinishRegen()
+                MSUF.ProfileRuntime.ApplyAfterCombat(MSUF_ProfileIO_PostProfileRuntimeApply, pending.reason, pending.applyAll)
             end
         end)
     end
@@ -241,10 +240,17 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if not pendingEffects then MSUF_ProfileIO_CheckLocaleReload() end
 end
 
+local REGEN_TURN = { true }
+local function RunRegenApply(_, _, apply, ...)
+    apply(...)
+end
+
 MSUF.ProfileRuntime = {
     -- A full apply also resolves the variant, whichever driver receives regen first.
     HasPendingApply = function() return pendingApply ~= nil end,
-    FinishRegen = function()
+    ApplyAfterCombat = function(apply, ...)
+        -- Let the client report a failed apply without stranding the shared regen gate.
+        MSUF.RunEach(REGEN_TURN, RunRegenApply, apply, ...)
         local runtime = MSUF.ProfileRuntime
         if pendingApply or (MSUF.ProfileVariants and MSUF.ProfileVariants.regenPending) then return end
         runtime.regenPending = nil
