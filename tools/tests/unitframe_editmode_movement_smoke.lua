@@ -2411,16 +2411,20 @@ do
             EM2.Nudge.By(0, 1)
             Check(layout[field] == before + 1 and playerConf.offsetY == playerY, "a3 selection: arrows missed " .. expected)
             Check(EM2.Undo.DoUndo(), "a3 selection: lane nudge did not undo")
+            Check(layout[field] == before, "a3 selection: Undo did not restore " .. expected .. " Y")
         end
         CheckLane(tBuff, "debuffLaneBtn", "debuff")
         CheckLane(tDebuff, "buffLaneBtn", "buff")
         CheckLane(tDebuff, nil, "debuff")
+        local debuffX, debuffY = layout.debuffGroupOffsetX, layout.debuffGroupOffsetY
         local steps, SetTarget = 0, Public("MSUF_EM2_SetPreviewNudgeTarget")
         SetTarget({ Nudge = function() steps = steps + 1 end })
         EM2.Nudge.By(0, 1)
         SetTarget(nil)
         Check(steps == 1, "a3 selection: the menu preview lost its arrows")
         Moved("the menu preview's step moved the group too", 2, 0)
+        Check(layout.debuffGroupOffsetX == debuffX and layout.debuffGroupOffsetY == debuffY,
+            "a3 selection: the menu preview also moved the debuff group")
         ClickMover("player")
         EM2.Popups.CloseAll()
         EM2.Nudge.By(0, 1)
