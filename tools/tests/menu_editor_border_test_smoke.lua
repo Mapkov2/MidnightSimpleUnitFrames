@@ -348,5 +348,32 @@ for _, case in ipairs({ { "all frames", "player", "aggro" }, { "all frames", "pl
     end
 end
 assert(ran >= 4, ("only %d running rows"):format(ran))
+
+if offered.boss then
+    local db = M.EnsureDB()
+    db.general.bossTargetHighlightStyle = "BORDER_ARROW"
+    M.ApplyService.NoteWrite()
+    local ui = Rows.Open(mw, "boss")
+    Settle()
+    local box = ui.unitBox
+    local function CheckBoss(label)
+        local body = box._unitScene:Frame()
+        assert(body.MSUFUnitKey == nil and not body._msufDispatchActive, label .. ": scene retained a live unit")
+        assert(body._msufBorderVisualSource == "bossTarget" and body._msufBorderShown, label .. ": lost boss border")
+        assert(body._msufBossTargetIndicator:IsShown() and box.handleBossTarget:IsShown(), label .. ": lost marker or handle")
+    end
+    CheckBoss("initial")
+    core.UFPreviewZoomPan.Step(box, 1)
+    Settle()
+    CheckBoss("zoom")
+    box._zoomPanX = (box._zoomPanX or 0) + 15
+    box:RequestRefresh("UNIT_PREVIEW_ZOOM")
+    Settle()
+    CheckBoss("pan")
+    assert(ui:SetScope("player"))
+    Settle()
+    local player = box._unitScene:Frame()
+    assert(player._msufBorderVisualSource ~= "bossTarget" and not box.handleBossTarget:IsShown(), "boss paint leaked to Player")
+end
 print(("PASS border test rows: %d under their mode rows, %d run (setter scope, no value, no undo step, stop on leave and mode off): %s")
     :format(listed, ran, client))

@@ -555,6 +555,9 @@ function Scene:RefreshGeometry(scaleChanged)
     local gf = MSUF.GF
     if gf and gf.PreviewUnitFrameAuras then gf.PreviewUnitFrameAuras(frame, unit, spec, 1) end
   end
+  if sample and sample.bossTargetPreview and UF.IsBossUnit(unit) then
+    UF.elements.Borders.PaintScene(frame, unit)
+  end
   ApplyRoundedFrame(frame, unit, sample)
   FinishSceneRefresh(nil, self)
   return true
