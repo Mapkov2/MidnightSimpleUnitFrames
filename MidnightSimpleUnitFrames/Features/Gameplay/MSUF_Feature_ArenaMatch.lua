@@ -212,13 +212,15 @@ local function ApplyPrepFrame(frame, index)
         end
         local label = MSUF.UFText.EnsureArenaPrepText(frame)
         frame._msufArenaPrepLabel = label
-        elements.specNameText = label
-        elements.barTexture = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
-        updateDisplay(elements, index)
         local updateName = util.UpdateArenaOpponentSpecDisplayName
         if type(updateName) == "function" then
+            elements.specNameText = nil
             updateName(label, index)
+        else
+            elements.specNameText = label
         end
+        elements.barTexture = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
+        updateDisplay(elements, index)
         return true
     end
 

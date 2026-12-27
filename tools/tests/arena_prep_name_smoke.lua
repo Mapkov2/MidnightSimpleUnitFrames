@@ -36,12 +36,14 @@ local function Room(showName, delegate, cold, deferred)
     env.IsActiveBattlefieldArena = function() return true end
     -- Only Retail announces the match state; elsewhere the first opponent update starts the match.
     rawset(env, "C_EventUtils", { IsEventValid = function(event) return RETAIL or event ~= "PVP_MATCH_STATE_CHANGED" end })
+    local spec, displays = "Frost", 0
     rawset(env, "UnitFrameUtil", delegate and {
         UpdateArenaOpponentSpecDisplay = function(elements)
-            if elements.specNameText then elements.specNameText:SetText("Frost") end
+            displays = displays + 1
+            if elements.specNameText then elements.specNameText:SetText(spec) end
             return secret
         end,
-        UpdateArenaOpponentSpecDisplayName = function(text) text:SetText(deferred and secret or "Frost") end,
+        UpdateArenaOpponentSpecDisplayName = function(text) text:SetText(deferred and secret or spec ~= "" and spec or "Mage") end,
     } or nil)
     world:Boot()
     local failure = world:FirstFailure()
@@ -108,6 +110,26 @@ local function Room(showName, delegate, cold, deferred)
         assert(conf.showName == showName and frame.MSUFSpec.showName == showName, "prep changed live names")
         assert(not frame.nameText or frame.nameText == text or not frame.nameText:IsShown() or frame.nameText:GetAlpha() == 0,
             "live name overlaps the spec")
+    end
+    function room.CheckDelegates()
+        local util, text = env.UnitFrameUtil, room.frame._msufArenaPrepLabel
+        local name, setText, writes = util.UpdateArenaOpponentSpecDisplayName, text.SetText, 0
+        text.SetText = function(self, value)
+            writes = writes + 1
+            setText(self, value)
+        end
+        local function check(writer, value, expected)
+            util.UpdateArenaOpponentSpecDisplayName, spec = writer, value
+            writes, displays = 0, 0
+            room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+            assert(displays == count, "bar delegate skipped")
+            assert(writes == 1, "prep text written " .. writes .. " times")
+            assert(rawequal(text:GetText(), expected), "wrong prep fallback")
+        end
+        check(nil, "Frost", "Frost")
+        check(name, "", deferred and secret or "Mage")
+        check(name, "Frost", deferred and secret or "Frost")
+        text.SetText = setText
     end
     function room.Restyle()
         local frame, before = room.frame, reads
@@ -227,6 +249,7 @@ local function Room(showName, delegate, cold, deferred)
         room.Settle()
     end
     room.CheckPrep()
+    if delegate and (cold or deferred) then room.CheckDelegates() end
     return room
 end
 
