@@ -190,7 +190,20 @@ do
     local hasPlates = core.SuiteLink.HasNameplateKickReady
     core.SuiteLink.HasNameplateKickReady = function() return true end
     local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
-    local switch = Rows.Show(mw, "all frames", "general.kickReadyShowNameplates")
+    local switch, _, ui, part = Rows.Show(mw, "all frames", "general.kickReadyShowNameplates")
+    -- Both a direct command and the inspector reset fall back to a general history apply.
+    M.SyncExternalHistoryState()
+    switch._msuf2CommandAction.set(true)
+    mw:RunTimers()
+    Check(M.Undo, false, false)
+    Check(M.Redo, true, true)
+    local show, prompt = M.ShowPrompt
+    M.ShowPrompt = function(_, spec) prompt = spec return true end
+    assert(M.UnitEditorReset.Prompt(ui, part))
+    Check(prompt.onAccept, false, false)
+    Check(M.Undo, true, true)
+    Check(M.Redo, false, false)
+    M.ShowPrompt = show
     rebuilds, notices = 0, 0
     switch:Click()
     switch:Click()

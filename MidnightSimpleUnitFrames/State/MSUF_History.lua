@@ -1381,7 +1381,7 @@ local function ResyncSetterOnlySettings(before, source, resetKind, fullCastbarAp
     for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
         if before[key] ~= (g[key] == true) then readinessChanged = true break end
     end
-    if (focusChanged or readinessChanged) and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
+    if (focusChanged or readinessChanged) and not castbarsQueued and (fullCastbarApply or HistoryFeatureFromSource(source) ~= "castbar") then
         -- A unit castbar apply only updates its look. The interrupt listeners follow their switches here.
         if focusChanged then MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions() end
         if resetKind == "frameDefaults" or fullCastbarApply then
@@ -1476,9 +1476,9 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     if scaleChanged and type(_G.MSUF_ApplyCurrentProfileGlobalUiScale) == "function" then
         _G.MSUF_ApplyCurrentProfileGlobalUiScale()
     end
-    local restoreShared = source == nil or source == "page:reset:frame_defaults"
-    ResyncSetterOnlySettings(setterOnly, source, nil, restoreShared)
-    if ApplyScopedHistoryRestore(reason, source) then
+    local scoped = ApplyScopedHistoryRestore(reason, source)
+    ResyncSetterOnlySettings(setterOnly, source, nil, not scoped)
+    if scoped then
         FlushApplyServiceNow()
         M.MarkMenuDataDirty(reason or "history")
         RepaintActivePage(reason)
@@ -1488,7 +1488,7 @@ local function RestoreHistorySnapshot(snapshot, reason, source, restoreAll, elem
     RequestHistoryApply("RequestGeneralDomains", reason or "MSUF2_HISTORY", {
         history = false, preview = true, alpha = true, castbar = true,
         -- A session revert (no source) and the All frames reset also bring the shared font back.
-        fonts = restoreShared,
+        fonts = source == nil or source == "page:reset:frame_defaults",
     })
     if MSUF and type(MSUF.MSUF_RequestGameplayApply) == "function" then
         MSUF.MSUF_RequestGameplayApply()
