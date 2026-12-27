@@ -102,6 +102,18 @@ local function ExistingAuraForSpellIDs(runtime, specKey, spellIDs, specCfg)
             end
         end
     end
+    -- Existing profiles can style both IDs separately. Prefer all explicit matches before resolving aliases.
+    if type(specCfg) ~= "table" or not runtime or not next(runtime.AuraSpellIDAliases) then return end
+    local resolved = {}
+    local addIDs = GF().AddSpellIndicatorAuraSpellIDs
+    for auraName, entry in pairs(specCfg) do
+        if type(entry) == "table" and entry.custom == true then
+            addIDs(resolved, nil, runtime, specKey, auraName, entry)
+            for i = 1, #spellIDs do
+                if resolved[spellIDs[i]] then return auraName end
+            end
+        end
+    end
 end
 local function CountCustomBuffs(specCfg)
     local count = 0

@@ -182,10 +182,11 @@ do
     M.ShowPrompt = function(key, options) prompt = { key = key, accept = options.onAccept } end
     env.C_Spell = setmetatable({ GetSpellInfo = function() return { name = "Test buff", iconID = 123 } end }, { __index = spells })
     env.C_UnitAuras = setmetatable({ GetAuraDataBySpellName = function() return { spellId = active } end }, { __index = auras })
-    local function Enter(entered, suggested)
+    local function Enter(entered, suggested, targetSpec)
         active, prompt = suggested, nil
-        P.SetCurrentSpellAura("party", spell, spec)
-        P.SpellTileGrid.OnMouseUp({}, { _isAddTile = true, _specKey = spec }, "LeftButton")
+        targetSpec = targetSpec or spec
+        P.SetCurrentSpellAura("party", spell, targetSpec)
+        P.SpellTileGrid.OnMouseUp({}, { _isAddTile = true, _specKey = targetSpec }, "LeftButton")
         assert(prompt and prompt.key == "MSUF2_GF_SPELL_CUSTOM_BUFF_ID")
         local accept = prompt.accept
         prompt = nil
@@ -199,9 +200,52 @@ do
     local pair = assert(Enter(id + 2, id + 3), "two new IDs no longer offer a choice")
     assert(pair.key == "MSUF2_GF_SPELL_CUSTOM_BUFF_AURA_ID")
     pair.accept()
-    M.ShowPrompt, env.C_Spell, env.C_UnitAuras = show, spells, auras
     settle()
     assert(P.CurrentSpellConfig("party", false).spells == (id + 2) .. "," .. (id + 3), "confirmed pair lost a new ID")
+
+    -- A custom cast ID and its aura ID share a slot only where the client maps them.
+    local paladin = (client == "Forever" or client == "Vanilla") and "ClassicPaladin" or "HolyPaladin"
+    cfg = M.EnsureDB().gf_party.spellIndicators
+    cfg.spec = paladin
+    assert(P.EffectiveSpellSpec("party") == paladin)
+    local function Custom(value)
+        return { custom = true, enabled = true, spellID = value, spells = tostring(value), placed = { type = "bar" } }
+    end
+    local function ExpectSelection(value, key, suggestion)
+        local before, undo = State.Literal(cfg.specs[paladin]), M.GetHistoryState().undoCount
+        assert(not Enter(value, suggestion, paladin), "offered a pair for an existing alias")
+        assert(P.CurrentSpellAura("party") == tostring(key), "wrong custom selection for " .. value)
+        assert(before == State.Literal(cfg.specs[paladin]) and undo == M.GetHistoryState().undoCount,
+            "existing buff changed its spec or history")
+    end
+    for _, ids in ipairs({ { 642, 63148 }, { 63148, 642 }, { 498, 403876 }, { 403876, 498 } }) do
+        local first, other = ids[1], ids[2]
+        local entries = { [tostring(first)] = Custom(first) }
+        cfg.specs[paladin] = entries
+        registry.RefreshFromDB()
+        if client == "Mainline" then
+            ExpectSelection(other, first)
+            entries[tostring(first)].enabled = false
+            ExpectSelection(other, first)
+            ExpectSelection(id + 4, first, other)
+            -- Profiles may already have two independently styled icons. Exact IDs win in either order.
+            entries[tostring(other)] = Custom(other)
+            entries[tostring(other)].placed.type = "icon"
+            registry.RefreshFromDB()
+            ExpectSelection(first, first)
+            ExpectSelection(other, other)
+        else
+            assert(not Enter(other, nil, paladin) and entries[tostring(other)] and entries[tostring(first)], "unrelated IDs were merged")
+        end
+    end
+    if client == "Mainline" then
+        local entry = Custom(id)
+        entry.spells = id .. ",642"
+        cfg.specs[paladin] = { [tostring(id)] = entry }
+        registry.RefreshFromDB()
+        ExpectSelection("1234567,63148", id)
+    end
+    M.ShowPrompt, env.C_Spell, env.C_UnitAuras = show, spells, auras
 end
 if client == "Mainline" then
     local shaman = "RestorationShaman"
