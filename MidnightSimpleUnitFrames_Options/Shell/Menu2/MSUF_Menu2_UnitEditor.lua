@@ -57,11 +57,13 @@ function Editor.StatusQueryTarget(query, normalize)
                             or requested == icon .. " " .. localName or requested == icon .. " de " .. localName then
                             local spec = M.UnitPage.FindStatusSpec(scope, item.value)
                             if field == "color" and (spec.textIndicator or spec.inlineName or spec.statusTextState) or spec[field] then
-                                local presence = suffix == "presence"
-                                local control = presence and M.UnitPage.StatusIndicatorPath(spec.value) or "status." .. suffix
+                                local presence, label = suffix == "presence", M.Tr(item.text)
+                                local control = presence and (named and "status.selected.enabled" or M.UnitPage.StatusIndicatorPath(spec.value))
+                                    or "status." .. suffix
                                 return { pageKey = "uf_" .. scope, controlSuffix = ".unit." .. control,
-                                    indicator = item.value, statusKey = field ~= "color" and scope .. "." .. spec[field] or nil,
-                                    displayLabel = presence and M.Tr(item.text) or M.Tr(item.text) .. " - " .. M.Tr(title) }
+                                    indicator = item.value, indicatorLabel = field == "show" and label or nil,
+                                    statusKey = field ~= "color" and scope .. "." .. spec[field] or nil,
+                                    displayLabel = presence and label or label .. " - " .. M.Tr(title) }
                             end
                         end
                     end

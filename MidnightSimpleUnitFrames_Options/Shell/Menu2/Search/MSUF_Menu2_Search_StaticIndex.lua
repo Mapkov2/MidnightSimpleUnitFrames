@@ -351,6 +351,19 @@ local function PartPreparation(hint, contracts)
     if view then return kind, view, key end
 end
 
+-- Only the baked indicator name identifies the shared switch. Leader and Assist even share a saved key.
+local function StatusPreparation(unit, label, contracts)
+    local value, key
+    for id, setting in contracts:gmatch("unitStatus=([^|=]+)=([^|]+)") do
+        local spec = M.UnitPage.FindStatusSpec(unit, id)
+        if spec and spec.value == id and spec.text == label and spec.show and setting == unit .. "." .. spec.show then
+            if value then return end
+            value, key = id, setting
+        end
+    end
+    if value then return "unitStatus", value, key end
+end
+
 local function DecodeLine(decoder, line)
     local EnsurePage, records, hintCache = decoder.EnsurePage, decoder.records, decoder.hintCache
     local pageKey, label, kind, settingKey, actionKey, hint, labelNorm, searchIdentity,
@@ -429,10 +442,16 @@ local function DecodeLine(decoder, line)
                 prepareKind, prepareValue, declaredSetting = prep[1], prep[2], prep[3]
             end
         end
-        if kind == "toggle" and not declaredSetting and not prepareKind and exactTargetContracts ~= "" and pageKey:match("^uf_") then
-            prepareKind, prepareValue, declaredSetting = PartPreparation(hint, exactTargetContracts)
-        end
         local controlId = ControlId(searchIdentity, pageKey)
+        if kind == "toggle" and not declaredSetting and not prepareKind and exactTargetContracts ~= "" and pageKey:match("^uf_") then
+            if controlId and controlId:match("%.unit%.status%.selected%.enabled$") and M.SupportsSearchTarget then
+                prepareKind, prepareValue, declaredSetting = StatusPreparation(pageKey:sub(4), label, exactTargetContracts)
+                -- Frame scoping must not retarget this caption to the first indicator in the family.
+                exactTargetContracts = ""
+            else
+                prepareKind, prepareValue, declaredSetting = PartPreparation(hint, exactTargetContracts)
+            end
+        end
         local target
         if controlId or declaredSetting or actionKey ~= "" then
             target = { pageKey = pageKey, label = labelInfo[1], controlId = controlId, settingKey = declaredSetting,

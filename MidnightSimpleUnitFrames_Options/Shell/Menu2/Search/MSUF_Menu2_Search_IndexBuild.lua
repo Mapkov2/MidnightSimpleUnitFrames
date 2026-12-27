@@ -937,6 +937,10 @@ local function ScopedQueryResult(rec, target)
     exact.settingKey, exact.prepareKind, exact.prepareValue = setting, kind, value
     if target.editorScope then exact.editorScope = target.editorScope end
     result.exactTarget = exact
+    if target.indicatorLabel then
+        result.hint = rec.title .. " > " .. target.indicatorLabel
+        result.labelNorm = NormalizeSearchText(target.displayLabel)
+    end
     if target.displayLabel then result.label, exact.label = target.displayLabel, target.displayLabel end
     return result
 end

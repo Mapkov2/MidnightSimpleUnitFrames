@@ -38,6 +38,25 @@ local function Find(query, page, limit)
     return nil, rows[1] and (rows[1].key .. "/" .. rows[1].label) or "empty"
 end
 Ready()
+-- A named switch owns its indicator even when the frame has many possible status contracts.
+local function CheckStatusTarget(scope, query, value)
+    local page = "uf_" .. scope
+    if not M.SupportsUnitPage(page) then return end
+    local spec = M.UnitPage.FindStatusSpec(scope, value)
+    for _, row in ipairs(api.SearchPages(query)) do
+        if index.TargetField(row, "controlId") == "menu2." .. page .. ".unit.status.selected.enabled" then
+            local exact = row.exactTarget
+            Check(exact.prepareKind == "unitStatus" and exact.prepareValue == value and exact.settingKey == scope .. "." .. spec.show
+                and row.label:find(M.Tr(spec.text), 1, true) and M.Search.FormatBreadcrumb(row):find(M.Tr(spec.text), 1, true),
+                "status target, label or path mismatch for " .. query .. " -> " .. tostring(exact.prepareValue))
+            return
+        end
+    end
+    Check(false, "missing status switch for " .. query)
+end
+CheckStatusTarget("boss", "boss raid icon", "raidmarker")
+CheckStatusTarget("player", M.Tr("Player") .. " " .. M.Tr("Leader Icon"), "leader")
+CheckStatusTarget("player", "player ghost text shown", "statusGhostText")
 local ranksSupported = flavor == "Forever" or flavor == "Vanilla" or flavor == "TBC"
 for _, case in ipairs({
     { "Show spell rank", "general.castbarPlayerShowSpellRank", ranksSupported },
