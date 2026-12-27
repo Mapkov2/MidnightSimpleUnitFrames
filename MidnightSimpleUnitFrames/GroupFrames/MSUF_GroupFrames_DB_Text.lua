@@ -219,8 +219,8 @@ end
 
 --- Resolve name truncation
 --- Returns maxChars, noEllipsis, clipSide
-function GF.ResolveNameTruncation(kind)
-    local conf = GF.GetConf(kind)
+function GF.ResolveNameTruncation(kind, conf, profile, general)
+    conf = conf or GF.GetConf(kind)
     local localMax = tonumber(conf.nameMaxChars) or 0
 
     if FontKeyOwned(conf, "nameShortenEnabled") or FontKeyOwned(conf, "nameFormat") then
@@ -235,8 +235,8 @@ function GF.ResolveNameTruncation(kind)
         return localMax, conf.nameNoEllipsis or false, side
     end
 
-    local db = MSUF_DB
-    local gen = db and db.general
+    local db = profile or MSUF_DB
+    local gen = general or db and db.general
     if db and db.shortenNames == true then
         local maxChars = tonumber(gen and gen.shortenNameMaxChars) or 6
         local side = (gen and gen.shortenNameClipSide) or "LEFT"

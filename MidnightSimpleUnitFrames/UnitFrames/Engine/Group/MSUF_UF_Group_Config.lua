@@ -325,7 +325,7 @@ local function NameColorFlag(conf, general, key)
   return general and general[key] == true
 end
 
-local function ResolveNameTextOptions(kind, conf, draft)
+local function ResolveNameTextOptions(kind, conf, draft, profile)
   conf = conf or {}
   local text = {}
   local general = draft or GeneralDB()
@@ -367,7 +367,7 @@ local function ResolveNameTextOptions(kind, conf, draft)
 
   local maxChars, noEllipsis, side
   if GF.ResolveNameTruncation then
-    maxChars, noEllipsis, side = GF.ResolveNameTruncation(kind)
+    maxChars, noEllipsis, side = GF.ResolveNameTruncation(kind, conf, profile, draft)
   else
     maxChars, noEllipsis, side = Num(conf.nameMaxChars, 0), conf.nameNoEllipsis == true, conf.nameClipSide or "RIGHT"
   end
@@ -1722,7 +1722,7 @@ local function ResolveFontDomain(kind, conf, draft)
 end
 
 --- `sampleCount`: compile for a sample of that many members instead of the live group.
-local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft)
+local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, profile)
   kind = kind or "party"
   if not conf then
     if GF.EnsureDB then
@@ -1747,7 +1747,7 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft)
 
   local general = draft or GeneralDB() or {}
   local healthVisual = ResolveHealthVisual(conf, nil, draft)
-  local nameTextOptions = ResolveNameTextOptions(kind, conf, draft)
+  local nameTextOptions = ResolveNameTextOptions(kind, conf, draft, profile)
   if type(nameTextOptions.nameColor) == "table" then
     nameTextOptions.nameColor.a = textAlpha
   end
@@ -2207,8 +2207,8 @@ function GF.DynamicAuraScaleStale(kind)
 end
 
 --- The base spec of kind compiled now from conf, uncached (the menu's picture of a profile that is not applied).
-function GF.CompileSpecFromConf(kind, conf, sampleCount, draft)
-  return CompileSpecUncached(kind, nil, nil, conf, sampleCount, draft)
+function GF.CompileSpecFromConf(kind, conf, sampleCount, draft, profile)
+  return CompileSpecUncached(kind, nil, nil, conf, sampleCount, draft, profile)
 end
 
 function GF.GetCompiledSpec(kind, frame, unit)

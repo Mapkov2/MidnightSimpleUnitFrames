@@ -148,7 +148,7 @@ local function ShowGroup()
     scene.choiceProfile = view.db
     GF.EnsureStableGridPosition(kind, count, conf)
     scene:Configure({ level = view:GetFrameLevel() + 2, ignoreOocFade = true })
-    scene:SetChoice(GF.CompileSpecFromConf(kind, conf, count, view.db.general), conf)
+    scene:SetChoice(GF.CompileSpecFromConf(kind, conf, count, view.db.general, view.db), conf)
     scene:Show(count, { immediate = true })
     local frame = scene:Container()
     local layout = view.modules

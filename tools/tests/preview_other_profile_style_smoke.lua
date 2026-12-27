@@ -86,7 +86,7 @@ local function PaintGroup(kind, profile)
     local scene, conf = scenes:Group(kind), profile["gf_" .. kind]
     scene.choiceProfile = profile
     scene:Configure({ level = 5, ignoreOocFade = true })
-    scene:SetChoice(GF.CompileSpecFromConf(kind, conf, 4, profile.general), conf)
+    scene:SetChoice(GF.CompileSpecFromConf(kind, conf, 4, profile.general, profile), conf)
     scene:Show(4, { immediate = true })
     return scene:Frames()[1]
 end
@@ -122,6 +122,42 @@ for _, kind in ipairs(KINDS) do
     CheckTextures(nil, nil)
     Check(GF.ResolveBarTexture(kind, conf) == resolve("RaidHP") and GF.ResolveBarBgTexture(kind, conf) == resolve("RaidPower"),
         kind .. " active texture getters changed")
+end
+
+-- Legacy clipping is applied to the name region, not to the underlying sample string.
+local names = Copy(plain)
+active.shortenNames, names.shortenNames = false, true
+names.general.nameFormat, names.general.shortenNameMaxChars, names.general.shortenNameShowDots = nil, 4, false
+for _, kind in ipairs(KINDS) do
+    local conf = names["gf_" .. kind]
+    local scene = scenes:Group(kind)
+    scene:SetSample({ name = "Slickrock", class = "WARRIOR" })
+    conf.nameFormat, conf.fontStyle = nil, {}
+    local function CheckClip(maxChars)
+        local frame = PaintGroup(kind, names)
+        local name, text = frame.nameText, frame.MSUFSpec.text
+        Check(name:IsShown() and name:GetText() == "Slickrock", kind .. " sample name missing")
+        Check(text.nameShorten == (maxChars > 0) and text.nameShortenMax == maxChars, kind .. " wrong shortening length")
+        if maxChars > 0 then
+            local clip = frame._msufNameInlineClip
+            Check(clip and name:GetParent() == clip and clip:GetWidth() < name:GetStringWidth(), kind .. " sample was not clipped")
+        else
+            Check(name:GetParent() ~= frame._msufNameInlineClip, kind .. " sample still clipped")
+        end
+    end
+    names.shortenNames, active.shortenNames = true, false
+    CheckClip(4)
+    conf.fontStyle.nameMaxChars, conf.nameMaxChars = true, 3
+    CheckClip(3)
+    names.shortenNames, active.shortenNames = false, true
+    CheckClip(0)
+    names.shortenNames = nil
+    CheckClip(0)
+    conf.fontStyle.nameShortenEnabled, conf.nameShortenEnabled = true, true
+    conf.nameNoEllipsis, conf.nameMaxChars = true, 4
+    CheckClip(4)
+    conf.fontStyle.nameFormat, conf.nameFormat = true, "FULL"
+    Check(not PaintGroup(kind, names).MSUFSpec.text.nameShorten, kind .. " FULL should prevent clipping")
 end
 
 -- Callers without arguments (also the Suite) keep the active profile.
