@@ -679,11 +679,9 @@ function GF.AnyMSUFGroupFrameEnabled()
   if MSUF.Lifecycle.SystemOff("groupframes") then return false end
   local party = GF.GetConf and GF.GetConf("party") or nil
   local raid = GF.GetConf and GF.GetConf("raid") or nil
-  local mythic = GF.GetConf and GF.GetConf("mythicraid") or nil
-  return (party and party.enabled == true)
-    or (raid and raid.enabled == true)
-    or (mythic and mythic.enabled == true)
-    or false
+  if (party and party.enabled == true) or (raid and raid.enabled == true) then return true end
+  local mythic = SUPPORTS_MYTHIC_RAID and GF.GetConf and GF.GetConf("mythicraid") or nil
+  return mythic and mythic.enabled == true or false
 end
 
 local function LiveRaidKind()

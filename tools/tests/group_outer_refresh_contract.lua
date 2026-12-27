@@ -421,6 +421,30 @@ do
         end
     end
 end
+Case("supported roster subscriptions", function()
+    local runtime
+    for _, owner in ipairs(h.widgets.frames) do
+        local handler = owner.scripts and owner.scripts.OnEvent
+        if handler and debug.getinfo(handler, "S").source:match("MSUF_UF_Group_Runtime%.lua$") then
+            runtime = owner
+        end
+    end
+    local party, raid, mythic = GF.GetConf("party"), GF.GetConf("raid"), GF.GetConf("mythicraid")
+    local supported = h.core.Client.SupportsGroupKind("mythicraid")
+    assert(runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"), "active Party needs roster updates")
+    h:EnterCombat()
+    party.enabled, raid.enabled, mythic.enabled = false, false, true
+    GF.RefreshHeaderLayout()
+    assert(runtime:IsEventRegistered("PLAYER_REGEN_ENABLED"), "combat shutdown lost regen")
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(GF.AnyMSUFGroupFrameEnabled() == supported and runtime:IsEventRegistered("GROUP_ROSTER_UPDATE") == supported,
+        "Mythic-only profile has the wrong roster subscription on " .. flavor)
+    assert(mythic.enabled, "saved Mythic layout changed")
+    party.enabled = true
+    GF.RefreshHeaderLayout()
+    assert(runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"), "Party did not restart roster updates")
+end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")
 print("PASS group_outer_refresh_contract " .. flavor .. ": real layout/visual/regen/priority refreshes")
