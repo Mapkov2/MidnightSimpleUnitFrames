@@ -220,6 +220,7 @@ do
     }
 
     local function SpellIndicatorRuntimeWanted()
+        if MSUF.Lifecycle.SystemOff("groupframes") then return false end
         for i = 1, #GF_SI_KINDS do
             local conf = GF.GetConf and GF.GetConf(GF_SI_KINDS[i]) or nil
             if conf and conf.enabled == true
@@ -267,6 +268,10 @@ do
         SetSeedEventsEnabled(wanted)
         if wanted then QueueSeed() end
         return wanted
+    end
+    -- For passes without a layout: seeds only when the wanted state changed.
+    function GF.SyncSpellIndicatorSeedEvents()
+        if SpellIndicatorRuntimeWanted() ~= eventsEnabled then GF.RefreshSpellIndicatorSeedEvents() end
     end
     ExportPublic("MSUF_GF_RefreshSpellIndicatorSeedEvents", GF.RefreshSpellIndicatorSeedEvents)
     GF.RefreshSpellIndicatorSeedEvents()

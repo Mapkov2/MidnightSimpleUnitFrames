@@ -275,8 +275,28 @@ Case("specialization", function()
     -- WoW Forever and Classic Era know one list per class.
     if h.core.Client.IsForever or not (h.core.Client.IsRetail or h.core.Client.IsMists) then return end
     local icons = GF.GetConf("raid").spellIndicators
-    icons.enabled, icons.spec = true, "auto"
-    GF.RefreshSpellIndicatorSeedEvents()
+    local function Listening()
+        local on = {}
+        for _, owner in ipairs(h.widgets.frames) do
+            local handler = owner.scripts and owner.scripts.OnEvent
+            if handler and debug.getinfo(handler, "S").source:find("GroupFrames_DB_SpellIndicators", 1, true) then
+                for event, state in pairs(owner.events or {}) do if state then on[#on + 1] = event end end
+            end
+        end
+        return #on
+    end
+    -- The menu switch repaints visuals only; no header pass may be needed for the events to follow it.
+    local function Switch(on)
+        icons.enabled = on
+        GF.SpellIndicators.InvalidateRuntimeCaches()
+        h.core.ApplyService.RequestGroup("raid", "visual", "GF_PAGE")
+        h:RunTimers()
+    end
+    icons.spec = "auto"
+    assert(icons.enabled == false and Listening() == 0, "Spell Icons listen while they are off")
+    h.playerSpec = 1
+    Switch(true)
+    assert(Listening() == 6, "Spell Icons switched on listen to " .. Listening() .. " of 6 events")
     for _, wanted in ipairs({ "HolyPaladin", "RetributionPaladin", "HolyPaladin" }) do
         h.playerSpec = wanted == "HolyPaladin" and 1 or 3
         h:Event("PLAYER_SPECIALIZATION_CHANGED", "player")
@@ -284,8 +304,44 @@ Case("specialization", function()
         local compiled = frame.MSUFSpec.spellIndicators
         assert(compiled.activeSpec == wanted, "Automatic shows the icons of " .. tostring(compiled.activeSpec) .. " to a " .. wanted)
     end
-    h.playerSpec, icons.enabled = nil, false
-    GF.RefreshSpellIndicatorSeedEvents()
+    Switch(false)
+    assert(Listening() == 0, "Spell Icons switched off still listen to " .. Listening() .. " events")
+    -- Combat holds the repaint back; the events follow with it after the fight.
+    h:EnterCombat()
+    Switch(true)
+    h:LeaveCombat()
+    h:RunTimers()
+    assert(Listening() == 6, "after combat Spell Icons listen to " .. Listening() .. " of 6 events")
+    -- Repaints with nothing switched queue no second seed.
+    local seed, seeds = GF.SeedCurrentSpecSpellIndicatorDefaults, 0
+    GF.SeedCurrentSpecSpellIndicatorDefaults = function() seeds = seeds + 1 return seed() end
+    GF.RefreshVisuals("raid", GF.DIRTY_COLOR)
+    GF.UpdateGroupVisibility()
+    h:RunTimers()
+    assert(seeds == 0, "a plain repaint seeded Spell Icons " .. seeds .. " times")
+    GF.SeedCurrentSpecSpellIndicatorDefaults = seed
+    -- A visibility pass alone: the group leaves and comes back with its icons.
+    local raid = GF.GetConf("raid")
+    raid.enabled = false
+    GF.UpdateGroupVisibility()
+    assert(Listening() == 0, "Spell Icons of a disabled group listen to " .. Listening() .. " events")
+    raid.enabled = true
+    GF.UpdateGroupVisibility()
+    h:RunTimers()
+    assert(Listening() == 6, "Spell Icons of a re-enabled group listen to " .. Listening() .. " of 6 events")
+    -- Group Frames turned off for the session end the events as well, and a later pass keeps them off.
+    -- The system itself cannot come back without a reload, so only its reading is switched here.
+    local lifecycle = h.core.Lifecycle
+    local systemOff = lifecycle.SystemOff
+    lifecycle.SystemOff = function(system) return system == "groupframes" or systemOff(system) end
+    GF.UpdateGroupVisibility()
+    GF.RefreshHeaderLayout()
+    assert(Listening() == 0, "Spell Icons of stopped Group Frames listen to " .. Listening() .. " events")
+    lifecycle.SystemOff = systemOff
+    GF.RefreshHeaderLayout()
+    Switch(false)
+    h.playerSpec = nil
+    frame = assert(GF.FrameForUnit("raid4"))
 end)
 -- /msuf absorb writes the shared switch, which the group frames follow too: they change with the command, both ways.
 do

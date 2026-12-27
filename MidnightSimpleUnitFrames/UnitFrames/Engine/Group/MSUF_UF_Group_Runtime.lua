@@ -699,6 +699,7 @@ function GF.UpdateGroupVisibility()
   local did, success = SetupWantedHeaders()
   if success == false then GF.DeferGroupRuntime("visibility") end
   SetRuntimeEventsEnabled(AnyGroupFrameEnabled())
+  GF.SyncSpellIndicatorSeedEvents()
   return did, success
 end
 -- Group Frames turned off while running: no kind reads as enabled now, so this pass retires every header.
@@ -951,6 +952,8 @@ function GF.RefreshVisuals(kind, mask)
     local layout, layoutSuccess = GF.RefreshHeaderLayout()
     result, success = layout or result, success ~= false and layoutSuccess ~= false
   end
+  -- The Spell Indicators switch applies as a visual change too.
+  GF.SyncSpellIndicatorSeedEvents()
   if success == false then GF.DeferGroupRuntime("refresh", kind, mask) end
   return NotifyRuntimeObservers("refreshVisuals", kind, mask, result, success)
 end
@@ -1036,7 +1039,7 @@ local function ReplayDeferred(reasons, kind, mask)
 
   local did, success = false, true
   --- Header setup. roster/layout scope it to `kind`; visibility always covers
-  --- every wanted kind, and carries no SetRuntimeEventsEnabled/seed-event work,
+  --- every wanted kind, and carries no layout-roster or seed pass,
   --- so both passes run when both were deferred.
   if reasons.roster or reasons.layout then
     local worked, applied = GF.RefreshHeaderLayout(kind)
