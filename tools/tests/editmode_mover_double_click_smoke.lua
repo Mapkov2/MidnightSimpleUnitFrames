@@ -72,7 +72,7 @@ assert(not em.Ticker.IsDragging() and not mover._dragging, "a double-click left 
 -- Shift/Ctrl/Alt steps and both routes to the settings.
 local function HintShown(text)
     for _, region in ipairs({ env.MSUF_EM2_HUD_Row2:GetRegions() }) do
-        if region.GetText and region:GetText() == text then return true end
+        if region.GetText and region:IsShown() and region:GetText() == text then return region end
     end
 end
 local hintText = "Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Click, then open settings in the popup."
@@ -119,17 +119,23 @@ em.HUD.RefreshControls(true)
 popups.IsAnyOpen = isAnyOpen
 assert(not HintShown(hintText), "the hint stayed on screen over an open popup")
 
--- The vertical dock's hint box is 145 px wide in one 34 px row (the test world measures no text, so the
--- bound is the length of the line the base dock already fitted there): it keeps the short localized line.
+-- The vertical inspector needs room for hints even when all actions are present.
 local dockState = em.HUDDock.EnsureDockState()
-dockState.dock = "LEFT"
-assert(em.HUD.Show())
-skew = skew + 10
-em.HUD.RefreshControls(true)
 local shortHint = em.HUDKit.HelpText("EM_HINT_SELECTED")
-assert(em.HUDDock.inspectorCompact and HintShown(shortHint) and not HintShown(hintText),
-    "the vertical dock does not show the short hint")
-assert(#shortHint <= 64, "the vertical dock hint outgrew its 145 px box")
+assert(#shortHint <= 64, "the vertical dock hint outgrew its short form")
+for _, side in ipairs({ "LEFT", "RIGHT" }) do
+    dockState.dock = side
+    assert(em.HUD.Show())
+    skew = skew + 10
+    em.HUD.RefreshControls(true)
+    local hint = HintShown(shortHint)
+    assert(em.HUDDock.inspectorCompact and hint and not HintShown(hintText), side .. " dock lost its short hint")
+    assert(hint:GetWidth() >= 280 and hint:GetWidth() <= env.MSUF_EM2_HUD_Row2:GetWidth(), "hint has no room")
+    em.Focus.SetSelection("player", nil, nil, { menu = false })
+    em.HUD.SetStatus("Requires a UI reload.", "info", 4)
+    assert(em.HUDDock.inspectorSize:IsShown() and HintShown("Requires a UI reload."), side .. " dock lost status beside Size")
+    em.Focus.SetSelection("castbar_player", nil, nil, { menu = false })
+end
 dockState.dock = "TOP"
 assert(em.HUD.Show())
 skew = skew + 10

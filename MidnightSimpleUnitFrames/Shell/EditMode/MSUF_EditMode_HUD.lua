@@ -140,13 +140,13 @@ local function ApplyDockLayout(skipControls)
         cancelAllBtn:SetSize(58, 28)
         cancelAllBtn:SetPoint("BOTTOM", exitBtn, "TOP", 0, 4)
 
-        row2Frame:SetSize(320, 52)
+        row2Frame:SetSize(320, 86)
         if dock == "LEFT" then row2Frame:SetPoint("LEFT", hudFrame, "RIGHT", 8, 0)
         else row2Frame:SetPoint("RIGHT", hudFrame, "LEFT", -8, 0) end
         DockUI.inspectorSelection:SetSize(145, 30)
-        DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 9)
-        hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -12, 9)
-        hintFS:SetWidth(145)
+        DockUI.inspectorSelection:SetPoint("TOPLEFT", row2Frame, "TOPLEFT", 4, -2)
+        hintFS:SetPoint("CENTER", row2Frame, "CENTER", 0, -8)
+        hintFS:SetJustifyH("CENTER")
     else
         DockUI.inspectorCompact = false
         LayoutClusterRow(DockUI.historyContainer, DockUI.row2 or {})
@@ -222,7 +222,7 @@ local function ApplyDockLayout(skipControls)
         DockUI.inspectorSelection:SetSize(DockUI.inspectorLabelW, BTN_H)
         DockUI.inspectorSelection:SetPoint("LEFT", row2Frame, "LEFT", 4, 9)
         hintFS:SetPoint("RIGHT", row2Frame, "RIGHT", -16, 9)
-        hintFS:SetWidth(max(140, inspectorWidth - DockUI.inspectorLabelW - 36))
+        hintFS:SetJustifyH("RIGHT")
     end
 
     Selection.LayoutGroupList()
@@ -946,7 +946,7 @@ local function RefreshInspector(hasSize)
     if compact then text = single and "All" or "Focus" end
     view._label:SetText(HelpText(text))
     SetActive(view, single)
-    local remaining = width - labelWidth - sizeWidth - viewWidth - 44
+    local remaining = DockUI.inspectorCompact and width - 20 or width - labelWidth - sizeWidth - viewWidth - 44
     hintFS:SetShown(remaining >= 110)
     hintFS:SetWidth(max(1, remaining))
 end

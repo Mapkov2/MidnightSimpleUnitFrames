@@ -357,7 +357,6 @@ local function DefaultHintText(key, popupOpen)
         return string.format(HelpText("%d selected. Drag or use arrows to move them all, Esc clears."), grouped)
     end
     if key then
-        -- The vertical dock's hint box is 145 px wide and one 34 px row high: it keeps the short line.
         if EM2.HUDDock.inspectorCompact or Selection.HasFrameSize(key) then return HelpText("EM_HINT_SELECTED") end
         return HelpText("Drag or use arrows (Shift 5 px, Ctrl 10 px, Alt grid). Click, then open settings in the popup.")
     end
