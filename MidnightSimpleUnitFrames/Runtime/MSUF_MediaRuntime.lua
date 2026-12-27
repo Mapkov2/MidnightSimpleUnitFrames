@@ -111,17 +111,15 @@ Media.BUILTIN_BAR_TEXTURES = Media.BUILTIN_BAR_TEXTURES or {
 }
 ExportPublic("MSUF_BUILTIN_BAR_TEXTURES", Media.BUILTIN_BAR_TEXTURES)
 
-local function GetBarTexture()
-    local db = EnsureDB()
-    local general = (db and db.general) or nil
+local function GetBarTexture(general)
+    general = general or EnsureDB().general
     return ResolveStatusbarTextureKey(general and general.barTexture)
 end
 Media.GetBarTexture = GetBarTexture
 ExportPublic("MSUF_GetBarTexture", Media.GetBarTexture)
 
-local function GetBarBackgroundTexture()
-    local db = EnsureDB()
-    local general = (db and db.general) or nil
+local function GetBarBackgroundTexture(general)
+    general = general or EnsureDB().general
     local key = general and general.barBackgroundTexture
     if key == nil or key == "" then key = general and general.barTexture end
     return ResolveStatusbarTextureKey(key)

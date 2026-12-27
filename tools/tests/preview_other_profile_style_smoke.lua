@@ -82,17 +82,47 @@ end
 Use(active)
 local scenes = GF.NewPreviewScene(env.CreateFrame("Frame", nil, env.UIParent), function() end)
 scenes:Activate()
-local function PaintedName(profile)
-    local scene, conf = scenes:Group("party"), profile and profile.gf_party
+local function PaintGroup(kind, profile)
+    local scene, conf = scenes:Group(kind), profile["gf_" .. kind]
     scene.choiceProfile = profile
     scene:Configure({ level = 5, ignoreOocFade = true })
-    scene:SetChoice(profile and GF.CompileSpecFromConf("party", conf, 4, profile.general), conf)
+    scene:SetChoice(GF.CompileSpecFromConf(kind, conf, 4, profile.general), conf)
     scene:Show(4, { immediate = true })
-    local name = scene:Frames()[1].nameText
+    return scene:Frames()[1]
+end
+local function PaintedName(profile)
+    local name = PaintGroup("party", profile).nameText
     local r, g, b, a = name:GetTextColor()
     return table.concat({ r, g, b, a }, " ")
 end
 Check(PaintedName(plain) == "1 1 1 1", "party preview paints the names in the active profile's color: " .. PaintedName(plain))
+
+local resolve = core.Media.ResolveStatusbarTextureKey
+local textures = Copy(plain)
+active.general.barTexture, active.general.barBackgroundTexture = "RaidHP", "RaidPower"
+for _, kind in ipairs(KINDS) do
+    local conf, general = textures["gf_" .. kind], textures.general
+    local function CheckTextures(fill, background)
+        local frame = PaintGroup(kind, textures)
+        Check(frame.hpBar:GetStatusBarTexture():GetTexture() == resolve(fill), kind .. " wrong preview fill")
+        Check(frame.bg:GetTexture() == resolve(background), kind .. " wrong preview background")
+    end
+    conf.barStyle = { barTexture = false, barBackgroundTexture = false }
+    general.barTexture, general.barBackgroundTexture = "Flat", "MSUF Lucent"
+    CheckTextures("Flat", "MSUF Lucent")
+    conf.barStyle.barTexture, conf.barTexture = true, "Blizzard"
+    CheckTextures("Blizzard", "MSUF Lucent")
+    conf.barStyle.barTexture, conf.barStyle.barBackgroundTexture = false, true
+    conf.barBackgroundTexture, conf.barBgTexture = nil, "Skills"
+    CheckTextures("Flat", "Skills")
+    conf.barBackgroundTexture = ""
+    CheckTextures("Flat", "Flat")
+    general.barTexture, general.barBackgroundTexture = nil, nil
+    conf.barStyle.barBackgroundTexture = false
+    CheckTextures(nil, nil)
+    Check(GF.ResolveBarTexture(kind, conf) == resolve("RaidHP") and GF.ResolveBarBgTexture(kind, conf) == resolve("RaidPower"),
+        kind .. " active texture getters changed")
+end
 
 -- Callers without arguments (also the Suite) keep the active profile.
 local function Is(name, ...)

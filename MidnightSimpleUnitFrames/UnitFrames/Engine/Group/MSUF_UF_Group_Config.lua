@@ -85,8 +85,8 @@ local function AuraIconScale(value)
   return value / 100
 end
 
-local function ResolveTexture(resolver, kind, conf)
-  local texture = resolver(kind, conf)
+local function ResolveTexture(resolver, kind, conf, general)
+  local texture = resolver(kind, conf, general)
   if type(texture) == "string" and texture ~= "" then
     return texture
   end
@@ -1741,8 +1741,8 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft)
 
   local role = GetRole(unit)
   local powerHeight = EffectivePowerHeight(kind, unit, role, conf, sampleCount)
-  local texture = ResolveTexture(GF.ResolveBarTexture, kind, conf)
-  local bgTexture = ResolveTexture(GF.ResolveBarBgTexture, kind, conf)
+  local texture = ResolveTexture(GF.ResolveBarTexture, kind, conf, draft)
+  local bgTexture = ResolveTexture(GF.ResolveBarBgTexture, kind, conf, draft)
   local font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = ResolveFontDomain(kind, conf, draft)
 
   local general = draft or GeneralDB() or {}

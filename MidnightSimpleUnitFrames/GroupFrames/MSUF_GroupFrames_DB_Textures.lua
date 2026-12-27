@@ -121,16 +121,16 @@ local function HasTextureOverride(conf, key)
 end
 
 --- Resolve bar texture path (falls through to global MSUF bar texture)
-function GF.ResolveBarTexture(kind, conf)
+function GF.ResolveBarTexture(kind, conf, general)
     conf = conf or GF.GetConf(kind)
     local key = HasTextureOverride(conf, "barTexture") and conf.barTexture or nil
     local resolve, barTexture = TextureExports()
     if key and key ~= "" then return resolve(key) end
-    return barTexture()
+    return barTexture(general)
 end
 
 --- Resolve bar background texture path
-function GF.ResolveBarBgTexture(kind, conf)
+function GF.ResolveBarBgTexture(kind, conf, general)
     conf = conf or GF.GetConf(kind)
     local key
     if HasTextureOverride(conf, "barBackgroundTexture") then
@@ -139,10 +139,10 @@ function GF.ResolveBarBgTexture(kind, conf)
     end
     local resolve, _, backgroundTexture = TextureExports()
     if key ~= nil then
-        if key == "" then return GF.ResolveBarTexture(kind, conf) end
+        if key == "" then return GF.ResolveBarTexture(kind, conf, general) end
         return resolve(key)
     end
-    return backgroundTexture()
+    return backgroundTexture(general)
 end
 
 --- Resolve highlight border edge texture (LSM key - path, nil - WHITE8x8)
