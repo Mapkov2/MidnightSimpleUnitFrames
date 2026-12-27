@@ -693,12 +693,15 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
     holder:Show()
     return holder, spec
 end
--- Edit Mode: one attached target sample on each party sample frame (MSUF_UF_Group_Preview_Scenes.lua GF._previewFrames).
+-- The single Bars sample represents any member. Full scenes identify the player by sample index.
 local function ShowTargetSamples(kind, on)
     local frames = kind == "party" and GF._previewFrames and GF._previewFrames.party
     for i = 1, frames and #frames or 0 do
         local frame = frames[i]
-        if on then GF.RenderAttachedTargetSample(frame, kind)
+        local scene = frame._msufGFPreviewScene
+        local exclude = on and frame._msufGFPreviewIndex == 1 and not scene.hidePlayer and not scene.singleSample
+            and GF.GetConf(kind).targetsIncludePlayer ~= true
+        if on and not exclude then GF.RenderAttachedTargetSample(frame, kind)
         else GF.HideAttachedTargetSample(frame) end
     end
 end

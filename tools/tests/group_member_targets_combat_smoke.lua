@@ -317,8 +317,7 @@ do
     Refresh()
 end
 
--- Edit Mode and menu samples: an attached bar rides every party sample frame from the first show on, follows the count, and
--- stays behind when its frame goes back to the pool that Raid and Mythic Raid share.
+-- Attached samples follow eligible members and never travel through the shared pool into Raid.
 do
     local function Samples(kind)
         local shown, frames = 0, GF._previewFrames[kind] or {}
@@ -333,9 +332,28 @@ do
         assert(GF.ShowPreview(kind, count, opts) == true, "fixture: no " .. kind .. " preview")
         return Samples(kind)
     end
-    local savedPlayer = conf.showPlayer
+    local savedPlayer, savedInclude = conf.showPlayer, conf.targetsIncludePlayer
     h.core.ExportPublic("MSUF2_GFPagePreviewActive", true)
+    conf.showPlayer, conf.targetsIncludePlayer = true, false
+    local function PeersOnly()
+        assert(Show("party", 5) == "4/5", "excluded player still has a target sample")
+        local first = GF._previewFrames.party[1]
+        for _, child in ipairs(h.widgets.frames) do
+            assert(not (child._msufIsPreview and child.Name and child:GetParent() == first and child:IsShown()),
+                "wrong party row excluded")
+        end
+    end
+    PeersOnly()
+    conf.targetsIncludePlayer = true
+    assert(Show("party", 5) == "5/5")
+    conf.targetsIncludePlayer = false
+    PeersOnly()
+    conf.showPlayer = false
+    assert(Show("party", 5) == "4/4", "first peer lost its target in the player's place")
     conf.showPlayer = true
+    assert(Show("party", 5, { singleSample = true }) == "1/1", "representative Bars sample lost its target")
+    GF.HidePreview("party")
+    conf.targetsIncludePlayer = true
     for _, when in ipairs({ "opened", "reopened" }) do
         local got = Show("party", 5)
         assert(got == "5/5", "the " .. when .. " party preview shows attached target bars on " .. got .. " frames")
@@ -363,7 +381,7 @@ do
     end
     GF.HidePreview("party")
     h.core.ExportPublic("MSUF2_GFPagePreviewActive", false)
-    conf.showPlayer = savedPlayer
+    conf.showPlayer, conf.targetsIncludePlayer = savedPlayer, savedInclude
     Refresh()
     local live = 0
     for _, member in ipairs(Members()) do
