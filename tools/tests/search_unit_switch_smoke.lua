@@ -153,6 +153,31 @@ assert(not offered:IsShown() and filters.cancelable == original, "a stale filter
 Container(1).auraType = "BUFF"
 if not mw.core.Client.IsClassic then CheckCustom("appearance.animate-new-icons", "placed", "animateNewIcons", false) end
 
+local tooltip = "auras.custom-container.appearance.tooltip"
+local function CheckPart(query, suffix, unit, expected, view, part, full)
+    local _, caption, breadcrumb, rec = Result(query, suffix, full, unit)
+    local exact = rec.exactTarget
+    assert(exact.settingKey == expected and exact.prepareValue == view, query .. " -> " .. tostring(exact.settingKey))
+    assert(breadcrumb:find(M.Tr(part), 1, true), query .. " -> " .. breadcrumb)
+    Click(caption)
+    local ui = M.cache.uf_editor.editorUI
+    assert(M.activeKey == "uf_editor" and ui.scope == unit and ui.inspectedSetting.savedKey == expected, query)
+end
+for _, unit in ipairs({ "target", "player" }) do
+    for slot = 1, 4 do
+        local key = "auras3.customContainers.perUnit." .. unit .. ".items." .. slot .. ".placed.showTooltip"
+        local part = slot ~= 4 and "Custom container " .. slot or (unit == "player" and "Defensive Buffs" or "Dots on target")
+        for _, full in ipairs({ false, true }) do
+            CheckPart(key, tooltip, unit, key, "custom" .. slot .. "_style", part, full)
+        end
+    end
+end
+for _, query in ipairs({ "3.customContainers", "auras3.customContainers.unknown", "auras3.customContainers.perUnit.target.items.9.placed.showTooltip" }) do
+    for _, rec in ipairs(api.SearchPages(query)) do
+        assert(not rec.exactQueryHit, "unknown key forced an exact target: " .. query)
+    end
+end
+
 local pending = Result(second, texture, true)
 local widgets = mw.world.widgets
 assert(M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED") and not mw.env.InCombatLockdown())

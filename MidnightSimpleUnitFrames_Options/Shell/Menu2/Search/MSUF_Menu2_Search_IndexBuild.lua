@@ -1029,9 +1029,10 @@ local function FrameTarget(rec, scope, rawKey, cache)
             return hit, true
         end
     end
+    if rawKey and key ~= rawKey and not (contracts and contracts:find("=" .. rawKey, 1, true)) then return end
     local fixed = recKey:match("^uf_(%a+)$")
     local own = StoredOwner(key) or fixed
-    if contracts and (not rawKey or contracts:find("=" .. rawKey, 1, true)) then
+    if contracts then
         for kind, value, setting in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
             local owner = StoredOwner(setting)
             if not owner and (kind == "groupScope" or kind == "editorScope" or kind == "barsScope" or kind == "fontScope") then
@@ -1100,7 +1101,7 @@ end
 function SearchIndexBuild.QueryContext(query, caption)
     -- Keep a pasted settings path as an exact destination. Its camelCase words
     -- also find related captions when the current menu has no such path.
-    local rawSettingKey = query:match("^([%a_]+%.[%w_%.]+)$")
+    local rawSettingKey = query:match("^([%a_][%w_]*%.[%w_%.]+)$")
     if not query:find("%s") and ((query:find("^[a-z]") and query:find("%l%u")) or query:find("%.")) then
         local stripped = query:gsub("^[%w_]+%.", "")
         if stripped ~= "" then query = stripped end
@@ -1520,7 +1521,9 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     -- A page-scoped exact target cannot override a failed clause on any other page.
     local page = target and target.pageKey
     local settings = SEARCH_STATE.settingKeys
-    local canFastReject = not context.rawSettingKey and (not target or target.settingKey ~= nil or page)
+    local rawKey = context.rawSettingKey
+    local contractKey = rawKey and "=" .. rawKey
+    local canFastReject = (not target or target.settingKey ~= nil or page)
         and context.requiredMatches == #clauses and #clauses >= 1
     local c1Terms, c2Terms
     if canFastReject then
@@ -1568,7 +1571,12 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
                 local lbl = labelNorms and labelNorms[i] or rec.labelNorm
                 if lbl == normalized or rawget(rec, "choiceSet")
                     or (page and rec.key == page)
-                    or (target and target.settingKey and settings[i] == target.settingKey) then skip = false end
+                    or (target and target.settingKey and settings[i] == target.settingKey) then skip = false
+                elseif rawKey then
+                    local exact = rec.exactTarget
+                    local contracts = exact and exact.prepareContracts
+                    if settings[i] == rawKey or contracts and find(contracts, contractKey, 1, true) then skip = false end
+                end
             end
         end
         if not skip then
@@ -1682,14 +1690,14 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
         elseif not MatcherLeads(rec, normalized, context, words.covered) then break end
         Add(rec)
     end
-    local scope = context and context.frameScope
+    local scope, rawKey = context and context.frameScope, context and context.rawSettingKey
     for i = 1, #words do
         local rec = words[i]
         -- Shared rows keep ranking fields from older queries; the clause matcher did not rank this one now.
         if not fromMatcher[rec] then rec.exactQueryHit, rec.score, rec.matchedClauses, rec.missedClauses = false, 0, 0, 0 end
         -- The frame name is one of the query's words, so the ranking already favours its rows; a group row of
         -- another group frame (party on a raid query) is left out.
-        local target = scope and FrameTarget(rec, scope, nil, context.frameTargetCache)
+        local target = (scope or rawKey) and FrameTarget(rec, scope, rawKey, context.frameTargetCache)
         if target ~= false then Add(target and ScopedQueryResult(rec, target) or rec) end
     end
     for i = 1, #curated do Add(curated[i]) end
