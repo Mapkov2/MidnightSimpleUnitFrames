@@ -160,6 +160,13 @@ end
 
 local function SetPrepBar(bar, r, g, b)
     if not bar then return end
+    -- The next live update can precede protected frame cleanup in combat.
+    if bar._msufMinMax or bar._msufHealthMaxReady then
+        bar._msufMinMax, bar._msufHealthMaxReady = nil, nil
+        bar._msufHealthMax, bar._msufHealthMaxUnit = nil, nil
+        bar._msufHealthValue, bar._msufHealthValueUnit = nil, nil
+        bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
+    end
     if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 1) end
     if bar.SetValue then bar:SetValue(1) end
     if bar.SetStatusBarColor then
@@ -262,14 +269,6 @@ end
 local function ClearPrepFrame(frame, live)
     frame._msufArenaPrepForced = nil
     frame._msufUnitState = nil
-    -- Prep painted past the health caches. A rematch must repaint the same opponent.
-    local bar = frame.hpBar or frame.Health
-    if bar then
-        bar._msufMinMax, bar._msufHealthMaxReady = nil, nil
-        bar._msufHealthMax, bar._msufHealthMaxUnit = nil, nil
-        bar._msufHealthValue, bar._msufHealthValueUnit = nil, nil
-        bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
-    end
     frame._msufAlphaLastFrame = nil
     frame._msufAlphaLastHP = nil
     frame._msufAlphaLastFG = nil

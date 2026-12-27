@@ -7,7 +7,7 @@ local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local RETAIL = flavor == "Mainline"
 local WAITING, ENGAGED = 1, 3
 
-local function Room(showName, delegate, cold, deferred, login)
+local function Room(showName, delegate, cold, deferred, login, health)
     local world = World.New(root, flavor)
     local env, core = world.env, world.core
     local label = flavor .. (delegate and " delegate" or " plain") .. (showName and " name on: " or " name off: ")
@@ -28,6 +28,11 @@ local function Room(showName, delegate, cold, deferred, login)
     for _, name in ipairs({ "UnitPower", "UnitPowerMax", "UnitPowerPercent", "UnitHealth", "UnitHealthMax", "UnitHealthPercent",
         "UnitGetTotalAbsorbs", "UnitGetIncomingHeals", "UnitGetTotalHealAbsorbs" }) do
         env[name] = function() return 100 end
+    end
+    if health then
+        env.UnitHealth = function() return health.value end
+        env.UnitHealthMax = function() return health.max end
+        if health.max == 100 then env.UnitHealthPercent = env.UnitHealth else env.UnitHealthPercent = false end
     end
     env.TotemFrame, env.MAX_BOSS_FRAMES = false, 5
     env.GetNumArenaOpponentSpecs = function() reads = reads + 1; return count end
@@ -238,6 +243,41 @@ local function Room(showName, delegate, cold, deferred, login)
         room.Engage()
         room.Seen()
         room.Expect("after combat login")
+    end
+    function room.CheckHealth()
+        local bar = room.frame.hpBar
+        local function check(stage)
+            local lo, hi = bar:GetMinMaxValues()
+            assert(lo == 0 and hi == health.max and rawequal(bar:GetValue(), health.value),
+                stage .. ": wrong health range " .. tostring(hi))
+        end
+        room.Engage()
+        room.Seen()
+        room.Fire("UNIT_HEALTH", "arena1")
+        check("initial opponent")
+        live.arena1, state = nil, WAITING
+        room.frame:Hide()
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        assert(select(2, bar:GetMinMaxValues()) == 1 and bar:GetValue() == 1, "missing prep bar")
+        world:EnterCombat()
+        room.frame:Hide()
+        room.Engage()
+        room.Seen()
+        room.Fire("UNIT_HEALTH", "arena1")
+        check("same health after prep")
+        health.value = health.max * 41 / 100
+        room.Fire("UNIT_HEALTH", "arena1")
+        check("first damage in combat")
+        if RETAIL and delegate then
+            health.value = Secrets.New("number")
+            room.Fire("UNIT_HEALTH", "arena1")
+            check("opaque health in combat")
+            health.value = 41
+        end
+        world:LeaveCombat()
+        room.Settle()
+        check("after combat")
     end
     function room.CheckLockdown()
         local frame, writes = room.frame, 0
@@ -635,6 +675,8 @@ local function Room(showName, delegate, cold, deferred, login)
     return room
 end
 
+Room(false, RETAIL, false, true, nil, { value = 42, max = 100 }).CheckHealth()
+Room(true, false, false, false, nil, { value = 420, max = 1000 }).CheckHealth()
 Room(false, RETAIL).CheckStealth()
 Room(false, RETAIL).CheckFailedRegen(true, false, true)
 for _, variant in ipairs({ false, true }) do
