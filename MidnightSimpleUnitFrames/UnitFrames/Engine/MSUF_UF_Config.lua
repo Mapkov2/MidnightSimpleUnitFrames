@@ -192,6 +192,16 @@ local NPC_COLOR_DEFAULTS = {
   tapped = { 0.50, 0.50, 0.50 },
 }
 
+local function NPCColorComponents(src, fallback)
+  if type(src) ~= "table" then return fallback[1], fallback[2], fallback[3] end
+  return Number(src.r or src[1], fallback[1]), Number(src.g or src[2], fallback[2]), Number(src.b or src[3], fallback[3])
+end
+
+function Config.ResolveNPCColor(db, kind)
+  local colors = db.npcColors
+  return NPCColorComponents(type(colors) == "table" and colors[kind], NPC_COLOR_DEFAULTS[kind] or NPC_COLOR_DEFAULTS.enemy)
+end
+
 local dbInitialized = false
 
 --- The real client binds at ADDON_LOADED. Standalone config fixtures still
@@ -2172,14 +2182,7 @@ local function BuildSettingsCache(db)
   for kind, fallback in pairs(NPC_COLOR_DEFAULTS) do
     local dst = cache.npcColors[kind] or {}
     cache.npcColors[kind] = dst
-    local src = npcColors and npcColors[kind]
-    if type(src) == "table" then
-      dst.r = Number(src.r or src[1], fallback[1])
-      dst.g = Number(src.g or src[2], fallback[2])
-      dst.b = Number(src.b or src[3], fallback[3])
-    else
-      dst.r, dst.g, dst.b = fallback[1], fallback[2], fallback[3]
-    end
+    dst.r, dst.g, dst.b = NPCColorComponents(npcColors and npcColors[kind], fallback)
   end
   cache.nameColorRevision = (cache.nameColorRevision or 0) + 1
   Config.settingsCacheDirty = nil

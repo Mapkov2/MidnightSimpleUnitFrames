@@ -774,9 +774,8 @@ function Text.UpdateName(frame, event, unit)
   SetNameShown(frame, false)
 end
 
---- The sample name of a preview scene frame (UF.ApplySceneSpec), which holds no unit: the preview branch of
---- UpdateName without a unit. A preset supplies its own palette for the synthetic player class.
-function Text.PaintSampleName(frame, previewName, profile, class)
+--- Only NPC samples need the scene unit to resolve the cached reaction or creature type.
+function Text.PaintSampleName(frame, previewName, profile, class, npcUnit)
   local nameText = frame.nameText
   if not nameText then return end
   local rt = frame._msufTextRuntime
@@ -790,12 +789,22 @@ function Text.PaintSampleName(frame, previewName, profile, class)
             rt.nameShortenSide, frame, rt.nameFormat)
   end
   SetNameTextCached(frame, previewName)
-  if profile and class and frame.MSUFSpec.text.nameClassColor then
-    local r, g, b = UF.Config.ResolveClassColor(profile, class)
-    Text.SetNameTextColor(frame, r, g, b, frame.MSUFSpec.textColor.a)
-  else
-    ApplyNameTextColor(frame, nil)
+  if profile then
+    local spec = frame.MSUFSpec
+    local text = spec.text
+    local r, g, b
+    if class and ((npcUnit and text.nameNpcClassColor) or (not npcUnit and text.nameClassColor)) then
+      r, g, b = UF.Config.ResolveClassColor(profile, class)
+    elseif npcUnit and (text.nameNpcColor or text.nameNpcClassColor or NPCTypeTextColorEnabled(text)) then
+      local kind = Text.UnitNPCKind(frame, npcUnit, spec, true)
+      r, g, b = UF.Config.ResolveNPCColor(profile, kind)
+    end
+    if r then
+      Text.SetNameTextColor(frame, r, g, b, spec.textColor.a)
+      return
+    end
   end
+  ApplyNameTextColor(frame, npcUnit)
 end
 
 -- hot path: kept whole (perf rule)

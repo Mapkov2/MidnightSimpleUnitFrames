@@ -253,8 +253,8 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
   local text = MSUF.UFText
   if frame.nameText and frame.nameText:IsShown() then
     local profile = frame._msufPreviewScene.choiceProfile
-    if profile and sample.player then
-      text.PaintSampleName(frame, Translate(sample.name), profile, sample.class)
+    if profile then
+      text.PaintSampleName(frame, Translate(sample.name), profile, sample.class, not sample.player and unit or nil)
     else
       frame._msufPreviewNameText = Translate(sample.name)
       -- The sample owns the inline text below.

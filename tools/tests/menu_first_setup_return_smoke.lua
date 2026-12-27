@@ -131,6 +131,19 @@ local function CheckImport(item, draft)
         end
     end
 end
+-- The installed copy supplies the reference palette while the active profile deliberately disagrees.
+local colors = mw.core.Public.Colors
+for _, token in ipairs({ "MAGE", "WARLOCK", "HUNTER", "ROGUE", "WARRIOR" }) do
+    colors.SetClassColor(token, .111, .222, .333)
+end
+colors.SetNPCColor("neutral", .166, .344, .699)
+mw.core.UF.Config.RefreshSettingsCache()
+local function CheckName(sample, label, r, g, b)
+    local name = sample:Frame().nameText
+    assert(name and name:IsVisible() and name:GetText() and name:GetText() ~= "", label .. " missing name")
+    local nr, ng, nb = name:GetTextColor()
+    assert(nr == r and ng == g and nb == b, label .. " wrong name color: " .. table.concat({ nr, ng, nb }, "/"))
+end
 for index, row in ipairs(scene.layoutCards) do
     local watch
     if catalog[index].key == "blizzard" and (flavor == "Mainline" or flavor == "Forever") then
@@ -155,6 +168,17 @@ for index, row in ipairs(scene.layoutCards) do
         if sample:IsActive() then
             local frame, spec = sample:Frame(), sample.spec.portrait
             assert(frame:GetWidth() == sample.spec.width and frame:GetHeight() == sample.spec.height, item.key .. "." .. key .. " dimensions")
+            local preset = item.key
+            if (preset == "nexus" or preset == "centered" or preset == "deck")
+                and (key == "target" or key == "focus" or key == "pet" or key == "targettarget" or (key == "player" and preset ~= "centered")) then
+                CheckName(sample, preset .. "." .. key, installed.core.UF.Config.ResolveClassColor(installed.env.MSUF_DB, sample:Sample().class))
+            elseif preset == "preMidnight" and key == "target" then
+                CheckName(sample, preset .. ".target", api.MSUF_UFCore_GetNPCReactionColorFast("neutral"))
+            elseif preset == "wayfarer" and key == "target" then
+                local ref = installed.core.UF.Config.CompileSpec(key, {}, false, installed.env.MSUF_DB)
+                local color = ref.text.nameColor or ref.textColor
+                CheckName(sample, preset .. ".target", color.r, color.g, color.b)
+            end
             local holder = frame.MSUFPortraitHolder
             local visible = holder and holder:IsShown() or false
             assert(visible == spec.enabled, room.choices[room.index].label .. " / " .. key .. " portrait visibility")
