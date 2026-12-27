@@ -90,6 +90,13 @@ local function LayoutDirectText(fs, text, prefix, fallbackPoint, fallbackRelPoin
   LayoutText(fs, point, relPoint, x, y, DirectJustify(point, fallbackJustify), relativeTo)
 end
 
+local function SetTextRGBA(fs, r, g, b, a)
+  if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
+    fs:SetTextColor(r, g, b, a)
+    fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = r, g, b, a
+  end
+end
+
 local function ApplyTextColor(fs, color)
   if not (fs and type(color) == "table") then
     return
@@ -103,10 +110,7 @@ local function ApplyTextColor(fs, color)
   if r == nil or g == nil or b == nil then
     return
   end
-  if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
-    fs:SetTextColor(r, g, b, a)
-    fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = r, g, b, a
-  end
+  SetTextRGBA(fs, r, g, b, a)
 end
 
 local function LayoutTextSpan(fs, relativeTo, leftX, rightX, y, justify, verticalPoint)
@@ -805,6 +809,14 @@ local function EnsureFontString(frame, key, template, layer, fallback, layerFiel
   return fs, changed
 end
 
+local function ApplyArenaPrepColor(label, spec, text)
+  if label._msufPrepR and text.nameClassColor then
+    SetTextRGBA(label, label._msufPrepR, label._msufPrepG, label._msufPrepB, spec.textColor.a or 1)
+  else
+    ApplyTextColor(label, text.nameColor or spec.textColor)
+  end
+end
+
 -- Prep has no live name and must stay visible even when the name layer is mouseover-only.
 local function LayoutArenaPrepText(frame, spec, r, g, b)
   local text = spec.text
@@ -817,12 +829,7 @@ local function LayoutArenaPrepText(frame, spec, r, g, b)
   else
     LayoutName(label, spec, text)
   end
-  if r and text.nameClassColor then
-    label:SetTextColor(r, g, b, spec.textColor.a or 1)
-    label._msufTextR = nil
-  else
-    ApplyTextColor(label, text.nameColor or spec.textColor)
-  end
+  ApplyArenaPrepColor(label, spec, text)
   return label
 end
 
@@ -1170,6 +1177,7 @@ local function RefreshAppliedTextColors(frame, spec, text)
   if frame.nameText then
     ApplyNameTextColor(frame, frame.MSUFUnitKey)
   end
+  if frame._msufArenaPrepLabel then ApplyArenaPrepColor(frame._msufArenaPrepLabel, spec, text) end
   frame._msufTextColorRevision = spec and spec._msufTextColorRevision
 end
 

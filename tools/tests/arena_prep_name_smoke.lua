@@ -139,6 +139,51 @@ local function Room(showName, delegate, cold, deferred)
         end
         if cold then assert(not frame.nameText, "restyling created a disabled live name") end
     end
+    function room.Recolor(scope)
+        local menu = core.MSUF2
+        local invoke = menu.UnitEditorRows.ScopedInvoker("editorFontScope", scope)
+        local opacity = menu.GlobalFontsParts.Rows.opacity
+        local picker = menu.Widgets.EditorNameColorTarget(scope, invoke)
+        local frame, before = room.frame, reads
+        local text = assert(frame._msufArenaPrepLabel)
+        local r, g, b = text:GetTextColor()
+        local writes, setColor = 0, text.SetTextColor
+        text.SetTextColor = function(self, ...)
+            writes = writes + 1
+            setColor(self, ...)
+        end
+        local function check(red, green, blue, alpha)
+            room.Settle()
+            room.CheckPrep()
+            local nr, ng, nb, na = text:GetTextColor()
+            assert(text == frame._msufArenaPrepLabel and frame.MSUFSpec.textColor.a == alpha, "wrong prep label or settings")
+            assert(na == alpha, label .. scope .. " stale prep opacity " .. na)
+            assert(nr == red and ng == green and nb == blue, label .. scope .. " stale prep color " .. nr)
+        end
+        assert(invoke(opacity.enabled))
+        for _, alpha in ipairs({ .70, .85 }) do
+            invoke(opacity.set, alpha)
+            check(r, g, b, alpha)
+        end
+        invoke(opacity.set, 1)
+        check(r, g, b, 1)
+        for _, red in ipairs({ .31, .64 }) do
+            picker.setRGB(red, .52, .43)
+            check(red, .52, .43, 1)
+        end
+        assert(before == reads, "color change queried the roster")
+        writes = 0
+        core.ApplyService.RequestFonts("MSUF2_FONT_TEXT_ALPHA", scope)
+        room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
+        check(.64, .52, .43, 1)
+        assert(writes == 0, "unchanged prep color repainted")
+        text.SetTextColor = setColor
+        invoke(menu.GlobalPage.FontTextColorModeSetFor, scope, "name", "DEFAULT")
+        local base = frame.MSUFSpec.textColor
+        check(base.r, base.g, base.b, 1)
+        invoke(menu.GlobalPage.FontTextColorModeSetFor, scope, "name", "CLASS")
+        check(r, g, b, 1)
+    end
     function room.Toggle()
         showName = not showName
         conf.showName = showName
@@ -183,6 +228,7 @@ end
 for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     local cold = Room(false, delegate, true)
     cold.Restyle()
+    cold.Recolor("shared")
     cold.Toggle()
     cold.Toggle()
     cold.Engage()
@@ -190,6 +236,7 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     cold.Expect("after switching the name off again")
     local deferred = Room(false, delegate, false, true)
     deferred.Restyle()
+    deferred.Recolor("arena")
     deferred.world:EnterCombat()
     deferred.Engage()
     deferred.Seen()
@@ -201,6 +248,7 @@ for _, delegate in ipairs(RETAIL and { true, false } or { false }) do
     for _, showName in ipairs({ true, false }) do
         local room = Room(showName, delegate)
         room.Restyle()
+        room.Recolor("arena")
         room.Engage()
         room.Seen()
         room.Expect("at match start")
