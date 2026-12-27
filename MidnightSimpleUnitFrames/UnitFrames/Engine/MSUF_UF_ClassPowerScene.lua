@@ -238,7 +238,6 @@ function Surface.Paint(scene)
   if opts.frameLevel and frame:GetFrameLevel() ~= opts.frameLevel then
     frame:SetFrameLevel(opts.frameLevel)
     CP.container._msufFrameLevelStamp = nil
-    if CP.textFrame then CP.textFrame._msufFrameLevelStamp = nil end
   end
   frame:SetScale(opts.scale or 1)
   frame:SetSize(opts.playerWidth or (MSUF_DB.player and MSUF_DB.player.width) or 275, opts.playerHeight or 40)

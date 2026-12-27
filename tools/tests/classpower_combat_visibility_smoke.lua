@@ -336,12 +336,13 @@ do
 end
 print("PASS free power is placed once scale and Player anchor have settled")
 
+local InstallClientLevels
 -- An Auto-Hide rule gives a player resource another parent; every resource must stay on the Layer it was laid out on.
 do
     local REGIONS = { Texture = true, FontString = true, MaskTexture = true, Line = true }
     -- What the client does and the shared widgets leave out: a frame that gets a parent stands one level above it, and a
     -- frame that changes its level takes its children along (Blizzard's SetParentMaintainRenderLayering works around it).
-    local function InstallClientLevels(widgets)
+    function InstallClientLevels(widgets)
         local methods, create = widgets.Methods, widgets.CreateFrame
         function methods:SetFrameLevel(level)
             local delta = level - self.frameLevel
@@ -450,6 +451,33 @@ do
         Check(h, "rules switched off in combat")
         Layout(h)
         Check(h, "next layout without a rule")
+        -- Layer orders the class resource bar alone: its numbers stay on their own Text layer.
+        bars.classPowerShowText = true
+        local function CheckNumbers(layer, when)
+            bars.classPowerFrameLevelOffset = layer
+            Layout(h)
+            if h.env.InCombatLockdown() then
+                h:LeaveCombat()
+                h:RunDeferred()
+            end
+            local numbers
+            for _, region in ipairs(h.widgets.frames) do
+                if region:GetObjectType() == "Frame" and region:GetParent() and region:GetParent():GetName() == "MSUF_ClassPowerContainer" then
+                    for _, text in ipairs(region.regions) do
+                        if text:GetObjectType() == "FontString" and text:IsShown() then numbers = region end
+                    end
+                end
+            end
+            local bar, layers = assert(numbers, flavor .. ": the class resource shows no number"):GetParent(), h.UF.Layers
+            assert(bar:GetFrameLevel() == layers.ElementLevel(layer, 5, 0), flavor .. ": the class resource ignored Layer")
+            assert(numbers:GetFrameLevel() == layers.TextLevel(bar, 5, 5), ("%s: Layer %d %s moved the numbers to frame level %d")
+                :format(flavor, layer, when, numbers:GetFrameLevel()))
+        end
+        CheckNumbers(5, "at the start")
+        CheckNumbers(15, "raised")
+        CheckNumbers(0, "lowered")
+        h:EnterCombat()
+        CheckNumbers(12, "raised in combat")
         assert(#h.eventErrors == 0, h.eventErrors[1])
         Check(Login(true), "login with every rule saved")
     end
@@ -724,6 +752,7 @@ end
 do
     local calls, spent = 0, 0
     local dk = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        InstallClientLevels(h.widgets)
         MenuWorld.InstallNativeUnitInputs(h.world)
         local e = h.env
         e.UnitClass = function() return "Death Knight", "DEATHKNIGHT", 6 end
@@ -738,6 +767,7 @@ do
     end })
     local db = dk.UF.Config.GetDB().bars
     db.showClassPower, db.runeShowTime = true, true
+    db.classPowerShowText, db.classPowerFrameLevelOffset, db.classPowerTextLayer = false, 5, 5
     local function MakeFrame()
         local frame = dk.env.CreateFrame("Frame", nil, dk.env.UIParent)
         frame:SetSize(200, 30)
@@ -771,6 +801,15 @@ do
             assert(bar:GetValue() == byOwner[p][i]:GetValue(), "rune " .. i)
             assert(bar:GetAlpha() == byOwner[p][i]:GetAlpha(), "rune alpha " .. i)
         end
+    end
+    Sample(6)
+    db.classPowerFrameLevelOffset = 12
+    refresh()
+    for _, out in pairs(byOwner) do
+        local timer = assert(out[1]._runeText, "no rune time"):GetParent()
+        local bar, layers = timer:GetParent(), dk.UF.Layers
+        assert(bar:GetFrameLevel() == layers.ElementLevel(12, 5, 0), "the runes ignored Layer")
+        assert(timer:GetFrameLevel() == layers.TextLevel(bar, 5, 5), "Layer moved the rune times")
     end
     print("PASS six rune reads with one or three outputs")
 end

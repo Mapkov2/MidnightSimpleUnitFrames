@@ -95,6 +95,8 @@ builders.LAYOUT = function(E)
                 CP.container:SetFrameLevel(targetLevel)
                 if CP.druidVisual then CP.druidVisual:SetFrameLevel(targetLevel) end
                 CP.container._msufFrameLevelStamp = targetLevel
+                -- The client moves the text frame along with its parent, so its own level is due again.
+                if CP.textFrame then CP.textFrame._msufFrameLevelStamp = nil end
             end
         end
         if CP.textFrame and CP.textFrame.SetFrameLevel then
