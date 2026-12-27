@@ -313,14 +313,45 @@ CheckNative(api, locale, M.Search.StaticIndex.TargetField)
 if arg[4] == "--native-only" then print("PASS native search " .. flavor .. "/" .. locale) return end
 CheckUnitCaptions(M)
 if flavor == "Mainline" and locale == "enUS" then
-    for _, query in ipairs({ "Dots on target Focus Custom 2 Tooltip", "Dots on target Focus Target Tooltip" }) do
-        local outline
-        for _, row in ipairs(api.SearchPages(query)) do
-            local t = row.exactTarget
-            if t and t.controlId == "menu2.opt.bars.global.outline.texture" then outline = t.settingKey end
+    local outline = "menu2.opt.bars.global.outline.texture"
+    local function CheckConflicts(requireOutline)
+        for _, query in ipairs({ "Dots on target Focus Custom 2 Tooltip", "Dots on target Focus Target Tooltip" }) do
+            local found
+            local function Check(row)
+                local t = row.exactTarget
+                if not t then return end
+                local view = t.prepareValue
+                assert(not (view and view:match("^custom%d+_")), query .. " picked " .. tostring(view))
+                if t.controlId == outline then
+                    assert(t.settingKey == "target.barOutlineTexture", query .. " redirected the outline to " .. tostring(t.settingKey))
+                    found = true
+                end
+            end
+            local hits = api.SearchPages(query)
+            assert(#hits > 0, query)
+            for _, row in ipairs(hits) do
+                Check(row)
+                for _, member in ipairs(row.foldMembers or {}) do Check(member) end
+            end
+            if requireOutline then assert(found, query .. " lost the outline candidate") end
         end
-        assert(outline == "target.barOutlineTexture", query .. " redirected the outline to " .. tostring(outline))
     end
+    CheckConflicts(false)
+    -- "Blizzard Tooltip" is one choice of Outline style, not a guaranteed top word hit.
+    -- Also rank it against the real competing controls, independent of unrelated menu additions.
+    local rank, state = M.Search.Rank, M.Search._RenderContext.SEARCH_STATE
+    local candidates = {}
+    for _, id in ipairs({ outline, "menu2.uf_target.auras.custom-container.appearance.tooltip",
+        "menu2.uf_focus.auras.custom-container.appearance.tooltip", "menu2.uf_focus.auras.style.lane.debuff.showtooltip" }) do
+        candidates[#candidates + 1] = assert(Find({ nil, nil, id }), id)
+    end
+    local index = rank.New(candidates)
+    assert(rank.Advance(index))
+    local search, recent = rank.Search, state.recentQueries
+    state.recentQueries = nil
+    rank.Search = function(_, ...) return search(index, ...) end
+    CheckConflicts(true)
+    rank.Search, state.recentQueries = search, recent
 end
 -- The translated tab and frame names select the same view as the stored key.
 local function CheckPart(page, label, query, key)
@@ -450,6 +481,41 @@ for _, case in ipairs(available) do
     Ready()
     assert(Ranked(case), "page visit lost intent: " .. case[1])
 end
+
+local function CheckOutlineClicks()
+    local palette = M.CreateNavSearchPalette(M.frame, M.nav.searchBox)
+    local flash, highlighted = M.Theme.PlayNeonFlash
+    M.Theme.PlayNeonFlash = function(widget, kind, options)
+        if options and options.beacon then highlighted = widget end
+        if flash then return flash(widget, kind, options) end
+    end
+    local function Open(owner)
+        local shared, group = owner == "bars", owner:match("^gf_(%a+)$")
+        local key = owner .. ".barOutlineTexture"
+        local page = shared and "frame_defaults" or group and "gf_editor" or "uf_editor"
+        local scope = shared and "all frames" or group or owner
+        local row = assert(api.SearchPages(key)[1], key)
+        assert(row.exactTarget.settingKey == key, key .. " did not rank first")
+        highlighted = nil
+        assert(palette:OpenResult(row, key), "palette did not open " .. key)
+        Ready()
+        local ui = assert(M.cache[page].editorUI)
+        assert(M.activeKey == page and ui.scope == scope, key .. " opened the wrong frame")
+        local setting = assert(ui.inspectedSetting, key)
+        assert(setting.savedKey == key, key .. " selected " .. tostring(setting.savedKey))
+        if not ui.columns then
+            ui.body:SetSize(1250, 540)
+            ui.inspectorPanel:SetSize(380, 470)
+            ui:Layout()
+        end
+        local widget = assert(ui.unitEditorWidgets[setting.key], key)
+        assert(widget:IsVisible() and highlighted == widget, key .. " did not highlight its row")
+        Ready()
+    end
+    for _, owner in ipairs({ "target", "focus", "bars", "target", "gf_party", "gf_raid", "bars", "focus" }) do Open(owner) end
+    M.Theme.PlayNeonFlash = flash
+end
+if flavor == "Mainline" and locale == "enUS" then CheckOutlineClicks() end
 
 -- Tooltip before and after registration, without executing dynamic hover code.
 local widget = mw.env.CreateFrame("Frame", nil, M.frame)

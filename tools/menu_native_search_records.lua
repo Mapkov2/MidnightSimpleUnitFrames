@@ -38,7 +38,12 @@ return function(flavor)
             if scope then row.owners[key] = key:match("^gf_([a-z]+)%.") or row.owners[key] or scope end
         end
         local owner = key and key:match("^gf_([a-z]+)%.")
-        if owner and (prepare == "groupAuraWorkspace" or prepare == "groupStatus") and value then
+        -- The shared Bars link describes the default, not the overrides listed by each editor.
+        -- Both observed rows and migrated controls can carry that inherited preparation.
+        if key and prepare == "barsScope" and value == "shared" then
+            local frame = owner or key:match("^([a-z]+)%.")
+            if catalog[frame] then prepare, value = "editorScope", frame end
+        elseif owner and (prepare == "groupAuraWorkspace" or prepare == "groupStatus") and value then
             value = value:gsub("^[a-z]+_", owner .. "_", 1)
         elseif owner and prepare == "groupScope" then value = owner end
         if prepare and value and value ~= "" then
