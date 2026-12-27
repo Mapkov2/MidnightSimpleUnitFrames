@@ -351,6 +351,20 @@ local gameplaySwitches = {
 }
 -- A control can be shared by several settings. Keep all its views in the requested frame only.
 local unitRows
+local function StatusSwitch(rows, unit, target)
+    local value, key = target.prepareValue, target.settingKey
+    if not value or not key or target.prepareKind ~= "unitStatus" then return end
+    local views = rows.statusViews
+    if not views then views = {} rows.statusViews = views end
+    local setting = views[value]
+    if not setting then
+        setting = M.UnitEditor.StatusSwitch(unit, rows.statusRow, value)
+        if not setting then return end
+        views[value] = setting
+    end
+    if setting.savedKey == key then return setting end
+end
+
 local function UnitSwitch(rec)
     local target = rec.exactTarget
     local control = target and target.controlId
@@ -366,14 +380,19 @@ local function UnitSwitch(rec)
             for _, group in ipairs(part.groups) do
                 for _, row in ipairs(group.rows) do
                     if row.page == rec.key and (row.kind == "toggle" or row.kind == "check") then
-                        row.nextView = rows[row.control]
-                        rows[row.control] = row
+                        if row.section == "status_icons" and row.control:match("%.unit%.status%.selected%.enabled$") then
+                            rows.statusRow = rows.statusRow or row
+                        else
+                            row.nextView = rows[row.control]
+                            rows[row.control] = row
+                        end
                     end
                 end
             end
         end
     end
     local row, found = rows[control]
+    if not row and rows.statusRow and control == rows.statusRow.control then found = StatusSwitch(rows, unit, target) end
     local key, kind, value = target.settingKey, target.prepareKind, target.prepareValue
     while row do
         if (not value or value == row.prepareValue) and (not kind or kind == row.prepareKind)

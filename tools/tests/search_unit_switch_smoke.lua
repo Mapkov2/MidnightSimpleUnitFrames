@@ -47,7 +47,7 @@ for _, rec in ipairs(api.SearchPages("health text")) do
     end
 end
 local palette = M.nav.searchBox._msuf2SearchPalette
-local function Result(query, suffix, full)
+local function Result(query, suffix, full, unit)
     if full then
         assert(M.SearchBridge.RunSearchQuery(query))
     else
@@ -67,7 +67,7 @@ local function Result(query, suffix, full)
     for i, item in ipairs(full and view.rows or palette.rows) do
         local hit = full and item.rec or palette.visibleResults[i]
         local title = full and item.button or item
-        if hit and title:IsVisible() and field(hit, "controlId") == "menu2.uf_player." .. suffix then
+        if hit and title:IsVisible() and field(hit, "controlId") == "menu2.uf_" .. (unit or "player") .. "." .. suffix then
             local switch = title._msuf2SearchSwitch
             local path = full and item.path or title._msuf2PaletteBreadcrumb
             return switch and switch:IsVisible() and switch, title, path:GetText(), hit
@@ -224,6 +224,82 @@ local function CheckLifetime()
     Drain()
 end
 CheckLifetime()
+
+-- The title and the child switch must use the same editor row, independent of the legacy selection.
+local function CheckStatus(unit, query, value, previous, full)
+    if not M.SupportsUnitPage("uf_" .. unit) then return end
+    local spec = M.UnitPage.FindStatusSpec(unit, value)
+    local key = unit .. "." .. spec.show
+    local function Conf() return mw.env.MSUF_DB[unit] end
+    local saved = Conf()[spec.show]
+    local expected = M.UnitPage.StatusEnabled(unit, spec)
+    local other = M.UnitPage.FindStatusSpec(unit, previous).show
+    local untouched = Conf()[other]
+    M.unitStatusSelection = M.unitStatusSelection or {}
+    M.unitStatusSelection[unit] = previous
+    local toggle, caption, crumb, result = Result(query, "unit.status.selected.enabled", full, unit)
+    if mw.core.Client.IsClassic and rawget(result, "foldMembers") then
+        assert(not toggle and (query == "player leader" or query == "player leader icon"), "unexpected folded switch for " .. query)
+        return
+    end
+    assert(toggle and toggle._current == expected, "wrong or missing switch for " .. query)
+    assert(field(result, "settingKey") == key and field(result, "prepareValue") == value and crumb:find(spec.text, 1, true), query)
+    Click(toggle)
+    assert(Conf()[spec.show] == not expected and Conf()[other] == untouched and M.unitStatusSelection[unit] == previous, "wrong write for " .. query)
+    assert(M.Undo())
+    Drain()
+    assert(Conf()[spec.show] == saved and Conf()[other] == untouched, "wrong undo for " .. query)
+    assert(M.Redo())
+    Drain()
+    assert(Conf()[spec.show] == not expected and Conf()[other] == untouched, "wrong redo for " .. query)
+    assert(M.Undo())
+    Drain()
+    Click(caption)
+    local ui = M.cache.uf_editor.editorUI
+    assert(ui.scope == unit and ui.inspectedKey == "status:" .. value and ui.inspectedSetting.savedKey == key, query)
+end
+CheckStatus("player", "player ghost text shown", "statusGhostText")
+CheckStatus("player", "player leader", "leader", "statusGhostText", true)
+CheckStatus("player", "player leader icon", "leader", "raidmarker")
+CheckStatus("player", "player leader icon shown", "leader", "statusGhostText", true)
+CheckStatus("player", "player assist icon", "assist", "statusGhostText", true)
+CheckStatus("target", "target ghost text shown", "statusGhostText", "leader", true)
+CheckStatus("focus", "focus ghost text shown", "statusGhostText", "level")
+CheckStatus("pet", "pet ghost text shown", "statusGhostText", "raidmarker", true)
+CheckStatus("boss", "boss level text shown", "level", "statusGhostText")
+CheckStatus("boss", "boss boss number shown", "bossNumber", "raidmarker", true)
+CheckStatus("boss", "boss raid icon", "raidmarker", "statusGhostText", true)
+local statusId = "menu2.uf_player.unit.status.selected.enabled"
+NoSwitch({ controlId = statusId })
+NoSwitch({ controlId = statusId, settingKey = "player.showLeaderIcon", prepareKind = "unitStatus", prepareValue = "raidmarker" })
+NoSwitch({ controlId = statusId, settingKey = "player.showLeaderIcon", prepareKind = "unitStatus", prepareValue = "missing" })
+
+do
+    local q = "player ghost text shown"
+    local status, caption, _, result = Result(q, "unit.status.selected.enabled")
+    local saved = Player().statusGhostTextEnabled
+    Player().enabled = false
+    Click(status)
+    assert(not status:IsShown() and Player().statusGhostTextEnabled == saved)
+    Player().enabled = true
+    assert(M.Search.PaintSwitch(caption, result, q) > 0)
+    mw:Fire("PLAYER_REGEN_DISABLED")
+    assert(not M.frame:IsShown() and not status._result and not M.UnitEditorRows.Guard.on)
+    MenuWorld.FireScript(status, "OnClick", "LeftButton")
+    widgets:SetCombat(true)
+    assert(M.Search.PaintSwitch(parent, result, q) == 0 and not M.Search.StaticIndex.IsDecoded())
+    assert(Player().statusGhostTextEnabled == saved)
+    widgets:SetCombat(false)
+    mw:Fire("PLAYER_REGEN_ENABLED")
+    assert(not M.IsConfigCombatLocked("PLAYER_REGEN_ENABLED"))
+    assert(M.Open("home") ~= false)
+    Drain()
+    Click(Result(q, "unit.status.selected.enabled", true))
+    assert(Player().statusGhostTextEnabled == false)
+    assert(M.Undo())
+    Drain()
+    assert(Player().statusGhostTextEnabled == saved)
+end
 
 -- A folded provider row (Suite: the same switch on several bars) only opens: no switch, no write.
 local writes = 0

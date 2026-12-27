@@ -73,6 +73,31 @@ function Editor.StatusQueryTarget(query, normalize)
     end
 end
 
+local function MarkerSetting(scope, row, suffix, spec)
+    local descriptor = markerControls[suffix]
+    local field = descriptor[1]
+    local label = M.Tr(spec.text)
+    if field ~= "show" then label = label .. " - " .. M.Tr(descriptor[4] or descriptor[2]) end
+    local setting = { key = row.control .. "\031" .. spec.value, control = row.control,
+        page = row.page, section = row.section, group = descriptor[3], status = spec.value,
+        savedKey = scope .. "." .. spec[field], prepareKind = "unitStatus", prepareValue = spec.value,
+        kind = row.kind, label = label, localizedLabel = true, previewSize = field == "size",
+        layer = field == "layer", basics = field == "show" }
+    if suffix == "selected.reset" then
+        setting.aliases = { "menu2." .. row.page .. ".unit.status.advanced.reset" }
+    elseif field == "layer" then
+        setting.aliases = { "menu2." .. row.page .. ".unit.status.placement.msuf2_status_adv_layer" }
+    elseif field == "show" then
+        setting.aliases = { "menu2." .. row.page .. ".unit." .. M.UnitPage.StatusIndicatorPath(spec.value) }
+    end
+    return setting
+end
+
+function Editor.StatusSwitch(scope, row, value)
+    local spec = M.UnitPage.FindStatusSpec(scope, value)
+    if spec and spec.value == value and spec.show then return MarkerSetting(scope, row, "selected.enabled", spec) end
+end
+
 local function AddMarkerRows(part, scope, row, seen)
     local suffix = row.control:match("%.unit%.status%.(.+)$")
     if suffix == "selected.iconstyle" or suffix == "advanced.reset" or suffix == "placement.msuf2_status_adv_layer" then return true end
@@ -82,23 +107,13 @@ local function AddMarkerRows(part, scope, row, seen)
     if not descriptor then return false end
     if seen[suffix] then return true end
     seen[suffix] = true
-    local field, title, group, shown = unpack(descriptor)
+    local field = descriptor[1]
     for _, item in ipairs(M.UnitPage.StatusValues(scope)) do
         local spec = M.UnitPage.FindStatusSpec(scope, item.value)
         if spec[field] then
-            local label = M.Tr(spec.text)
-            if field ~= "show" then label = label .. " - " .. M.Tr(shown or title) end
-            local setting = { key = row.control .. "\031" .. spec.value, control = row.control,
-                page = row.page, section = row.section, group = group, status = spec.value,
-                savedKey = scope .. "." .. spec[field], prepareKind = "unitStatus", prepareValue = spec.value,
-                kind = row.kind, label = label, localizedLabel = true, previewSize = field == "size",
-                layer = field == "layer", basics = field == "show" }
-            local prefix = "menu2." .. row.page .. ".unit.status."
-            if suffix == "selected.reset" then setting.aliases = { prefix .. "advanced.reset" }
-            elseif field == "layer" then setting.aliases = { prefix .. "placement.msuf2_status_adv_layer" } end
+            local setting = MarkerSetting(scope, row, suffix, spec)
             part.settings[#part.settings + 1] = setting
             if field == "show" then
-                setting.aliases = { "menu2." .. row.page .. ".unit." .. M.UnitPage.StatusIndicatorPath(spec.value) }
                 part.switches = part.switches or {}
                 part.switches[#part.switches + 1] = setting
             end
