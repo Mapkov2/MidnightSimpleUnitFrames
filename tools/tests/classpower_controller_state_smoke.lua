@@ -320,6 +320,36 @@ do
     local power, weapon, plain = { .9, .2, .1 }, { .1, .8, .2 }, { .3, .4, .5 }
     local powerBg, weaponBg, black = { .4, .5, .6 }, { .15, .25, .35 }, { 0, 0, 0 }
     local t = Start("SHAMAN", 1, 0, { showEleMaelstrom = true })
+    local k = t.ns.Require("MSUF_CP_CONST", "resource color test")
+    local reads = 0
+    local tokens = setmetatable({}, { __index = function(_, key)
+        reads = reads + 1
+        return k.POWER_TYPE_TOKENS[key]
+    end })
+    local db = { general = {}, colorOverrides = { MAELSTROM = weapon }, bgColorOverrides = { MAELSTROM = weaponBg } }
+    local colors = k.BuilderRegistry("MSUF_CP_CORE_BUILDERS").CONTROLLER_COLORS({ scene = true, _cpDB = db, POWER_TYPE_TOKENS = tokens })
+    local fill, back = colors.ResolveClassPowerColor, colors.ResolveClassPowerBgColor
+    setmetatable(k.CLASS_COLOR_TOKENS, { __index = function() reads = reads + 1 end })
+    fill("SOUL_FRAGMENTS")
+    back("SOUL_FRAGMENTS")
+    reads = 0
+    fill("SOUL_FRAGMENTS")
+    back("SOUL_FRAGMENTS")
+    setmetatable(k.CLASS_COLOR_TOKENS, nil)
+    assert(reads == 0, "warm resource colors repeated token or alias lookups: " .. reads)
+
+    fill(999)
+    back(999)
+    tokens[999] = "MAELSTROM"
+    assert(fill(999) == weapon[1] and back(999) == weaponBg[1], "unmapped resource cached its fallback")
+    assert(fill(11) == weapon[1] and back(11) == weaponBg[1])
+    assert(back("MAELSTROM_POWER") == 0, "literal entry inherited Elemental's legacy fallback")
+    db.colorOverrides.MAELSTROM_POWER, db.bgColorOverrides.MAELSTROM_POWER = power, powerBg
+    colors.ResetTokens()
+    assert(fill(11) == power[1] and back(11) == powerBg[1])
+    assert(fill("MAELSTROM_WEAPON") == weapon[1] and back("MAELSTROM_WEAPON") == weaponBg[1])
+    assert(fill(11) == power[1] and back(11) == powerBg[1])
+
     general = MSUF_DB.general
     assert(t.CP.powerType == 11 and t.CP.visible, "the fixture shows no Elemental Maelstrom bar")
     general.powerColorOverrides = { MAELSTROM = plain }

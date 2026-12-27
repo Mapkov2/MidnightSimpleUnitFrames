@@ -1,8 +1,6 @@
 --- ClassPower/MSUF_CP_Controller_Colors.lua - controller colour resolution
---- Cold-path colour bundle for the ClassPower controller.
----
 --- Resolves the base, background, charged, per-slot and full-resource colours
---- of the active class resource and caches them per token until the Colors
+--- of the active class resource and caches them by resource type until the Colors
 --- panel or a profile refresh invalidates the cache. The mode runners receive
 --- these resolvers by value through their build env; the controller compiles
 --- their results into CP.visual once per FullRefresh.
@@ -28,8 +26,8 @@ local _cpDB, POWER_TYPE_TOKENS
 --- Color resolution (uses MSUF's PowerBarColor override system). The caches
 --- start empty on every build.
 local _cachedColorR, _cachedColorG, _cachedColorB
-local _cachedColorToken
-local _cachedBgColorToken
+local _cachedPowerType
+local _cachedBgPowerType
 local _cachedBgColorR, _cachedBgColorG, _cachedBgColorB
 local _cachedChargedR, _cachedChargedG, _cachedChargedB
 
@@ -58,16 +56,20 @@ local function EntryRGB(overrides, entry, token)
 end
 
 local function ResolveClassPowerColor(powerType)
-    --- Token resolution: numeric powerType -> string token, string -> use directly
-    local token = POWER_TYPE_TOKENS[powerType]
-    if not token and type(powerType) == "string" then
-        token = powerType  --- already a string token (e.g. "RESOURCE_TEXT", "SOUL_FRAGMENTS")
-    end
-    local entry = CLASS_COLOR_TOKENS[powerType] or token
-    if entry == _cachedColorToken and _cachedColorToken then
+    --- The same event token can represent resources with different colors.
+    if powerType == _cachedPowerType and powerType then
         return _cachedColorR, _cachedColorG, _cachedColorB
     end
-    _cachedColorToken = entry
+    local token = POWER_TYPE_TOKENS[powerType]
+    _cachedPowerType = powerType
+    if not token then
+        if type(powerType) ~= "string" then
+            _cachedPowerType = nil
+        else
+            token = powerType
+        end
+    end
+    local entry = CLASS_COLOR_TOKENS[powerType] or token
 
     --- 1. Custom class-power color override (from Colors panel)
     if _cpDB.general then
@@ -139,15 +141,19 @@ local function ResolveClassPowerColor(powerType)
 end
 
 local function ResolveClassPowerBgColor(powerType)
-    local token = POWER_TYPE_TOKENS[powerType]
-    if not token and type(powerType) == "string" then
-        token = powerType
-    end
-    local entry = CLASS_COLOR_TOKENS[powerType] or token
-    if entry == _cachedBgColorToken and _cachedBgColorToken then
+    if powerType == _cachedBgPowerType and powerType then
         return _cachedBgColorR, _cachedBgColorG, _cachedBgColorB
     end
-    _cachedBgColorToken = entry
+    local token = POWER_TYPE_TOKENS[powerType]
+    _cachedBgPowerType = powerType
+    if not token then
+        if type(powerType) ~= "string" then
+            _cachedBgPowerType = nil
+        else
+            token = powerType
+        end
+    end
+    local entry = CLASS_COLOR_TOKENS[powerType] or token
 
     if _cpDB.general then
         local r, g, b = EntryRGB(_cpDB.bgColorOverrides, entry, token)
@@ -162,8 +168,8 @@ local function ResolveClassPowerBgColor(powerType)
 end
 
 local function CP_InvalidateColorCaches()
-    _cachedColorToken = nil
-    _cachedBgColorToken = nil
+    _cachedPowerType = nil
+    _cachedBgPowerType = nil
     _cachedChargedR = nil
     _cachedChargedG = nil
     _cachedChargedB = nil
@@ -293,11 +299,11 @@ local shared = {
     COMBO_POINT_RAMP_B = COMBO_POINT_RAMP_B,
 }
 
---- Profile refresh/shutdown drop only the token caches; the charged and
+--- Profile refresh/shutdown drop only the resource keys; the charged and
 --- Maelstrom caches survive until the next full invalidation.
 local function CP_ResetColorTokens()
-    _cachedColorToken = nil
-    _cachedBgColorToken = nil
+    _cachedPowerType = nil
+    _cachedBgPowerType = nil
 end
 
 --- CONTROLLER_COLORS is built once at controller load. It binds the cached
@@ -306,7 +312,7 @@ return function(E)
     _cpDB = E._cpDB
     POWER_TYPE_TOKENS = E.POWER_TYPE_TOKENS
     _cachedColorR, _cachedColorG, _cachedColorB = 1, 1, 1
-    _cachedColorToken, _cachedBgColorToken = nil, nil
+    _cachedPowerType, _cachedBgPowerType = nil, nil
     _cachedBgColorR, _cachedBgColorG, _cachedBgColorB = 0, 0, 0
     _cachedChargedR, _cachedChargedG, _cachedChargedB = nil, nil, nil
     _mwAbove5R, _mwAbove5G, _mwAbove5B = nil, nil, nil
