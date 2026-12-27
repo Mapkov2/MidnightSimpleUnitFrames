@@ -305,6 +305,44 @@ do
 end
 print("classpower_controller_state_smoke: Ebon Might PASS")
 
+-- Colors lists Maelstrom Power (Elemental) and Maelstrom Weapon (Enhancement) as two resources; the client names both powers
+-- MAELSTROM. A profile that colored only Maelstrom Weapon keeps that look on the Elemental bar.
+do
+    local general
+    local function Paint(t, fill, back, when)
+        MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+        local bar = t.CP.bars[1]
+        for i = 1, 3 do
+            assert(Near(bar.color[i], fill[i]), ("%s: fill channel %d is %s"):format(when, i, tostring(bar.color[i])))
+            assert(Near(t.CP.visual[({ "bgR", "bgG", "bgB" })[i]], back[i]), when .. ": wrong background")
+        end
+    end
+    local power, weapon, plain = { .9, .2, .1 }, { .1, .8, .2 }, { .3, .4, .5 }
+    local powerBg, weaponBg, black = { .4, .5, .6 }, { .15, .25, .35 }, { 0, 0, 0 }
+    local t = Start("SHAMAN", 1, 0, { showEleMaelstrom = true })
+    general = MSUF_DB.general
+    assert(t.CP.powerType == 11 and t.CP.visible, "the fixture shows no Elemental Maelstrom bar")
+    general.powerColorOverrides = { MAELSTROM = plain }
+    Paint(t, plain, black, "Elemental, only Power Bar Colors")
+    general.classPowerColorOverrides, general.classPowerBgColorOverrides = { MAELSTROM = weapon }, { MAELSTROM = weaponBg }
+    Paint(t, weapon, weaponBg, "Elemental, only Maelstrom Weapon")
+    general.classPowerColorOverrides.MAELSTROM_POWER, general.classPowerBgColorOverrides.MAELSTROM_POWER = power, powerBg
+    t.S.inCombat = true
+    Paint(t, power, powerBg, "Elemental, Maelstrom Power")
+    t.S.inCombat = false
+    -- The client reports this resource as MAELSTROM, whatever its color is called.
+    t.S.shards = 4
+    t.onEvent(t.eventFrame, "UNIT_POWER_FREQUENT", "player", "MAELSTROM")
+    assert(t.CP.bars[1].value == 4, "the Elemental bar no longer follows its power event")
+
+    t = Start("SHAMAN", 2, 0, nil)
+    assert(t.CP.powerType == "MAELSTROM_WEAPON", "the fixture shows no Maelstrom Weapon")
+    MSUF_DB.general.classPowerColorOverrides = { MAELSTROM = weapon, MAELSTROM_POWER = power }
+    MSUF_DB.general.classPowerBgColorOverrides = { MAELSTROM = weaponBg, MAELSTROM_POWER = powerBg }
+    Paint(t, weapon, weaponBg, "Enhancement")
+end
+print("classpower_controller_state_smoke: Maelstrom colors PASS")
+
 -- "Displayed resource" = Mana holds only while the player has a Mana pool: a Mistweaver has one, the other Monks do not.
 for _, case in ipairs({ { "Windwalker, class resource off", 3, { showClassPower = false } },
     { "Brewmaster, class resource off", 1, { showClassPower = false } }, { "Brewmaster, Stagger off", 1, { showStagger = false } } }) do

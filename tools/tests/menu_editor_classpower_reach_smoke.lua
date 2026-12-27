@@ -371,3 +371,43 @@ do
     end
 end
 print("PASS visible geometry controls, shared colors and Player link")
+
+-- Elemental and Enhancement share a power token, not a color: the part edits the entry of the resource it shows.
+if client == "Mainline" then
+    local spec = 1
+    local shaman = World.Open(root, client, { page = "home", beforeCore = function(world)
+        World.InstallNativeUnitInputs(world)
+        world.env.UnitClass = function() return "Shaman", "SHAMAN", 7 end
+        world.env.C_SpecializationInfo.GetSpecialization = function() return spec end
+        world.env.C_SpellBook.IsSpellKnown = function() return true end
+    end })
+    local M, db = shaman.M, shaman.env.MSUF_DB
+    db.bars.showEleMaelstrom = true
+    shaman.core.Require("MSUF_ClassPower_Refresh", "Shaman resource colors")()
+    local function Resource(index)
+        spec, M.colorsCPToken = index, "COMBO_POINTS"
+        assert(M.EditorPilot.Open("player", "Class resource"))
+        M.ClassPowerWorkspace.EditorActions(M.cache.uf_editor.editorUI, { key = "Class resource" }, {})
+        return M.GetClassPowerPreviewSpec().key, M.colorsCPToken
+    end
+    local key, token = Resource(1)
+    assert(key == "shaman_elemental" and token == "MAELSTROM_POWER", "Elemental edits " .. key .. " / " .. token)
+    local rows = M.ColorsPage.ClassPowerRows()
+    local function Shows(row, r, g, b, when)
+        local cr, cg, cb = row.get()
+        assert(cr == r and cg == g and cb == b, when .. (": the swatch shows %s %s %s"):format(cr, cg, cb))
+    end
+    -- Unset, the bar takes Maelstrom Weapon's color, so the swatch shows that one.
+    db.general.classPowerColorOverrides = { MAELSTROM = { .1, .8, .2 } }
+    db.general.classPowerBgColorOverrides = { MAELSTROM = { .2, .3, .4 } }
+    Shows(rows.color, .1, .8, .2, "unset fill")
+    Shows(rows.background, .2, .3, .4, "unset background")
+    rows.color.set(.9, .2, .1)
+    rows.background.set(.4, .5, .6)
+    Shows(rows.color, .9, .2, .1, "own fill")
+    Shows(rows.background, .4, .5, .6, "own background")
+    assert(db.general.classPowerColorOverrides.MAELSTROM[1] == .1, "Maelstrom Power changed Maelstrom Weapon")
+    key, token = Resource(2)
+    assert(key == "shaman_enhancement" and token == "MAELSTROM", "Enhancement edits " .. key .. " / " .. token)
+    print("PASS Shaman resource colors")
+end

@@ -230,6 +230,10 @@ K.POWER_TYPE_TOKENS = {
     ["IRONFUR"]             = "IRONFUR",
 }
 
+--- The Colors page entry of a resource that shares its power token with another one: Elemental's bar and Maelstrom Weapon
+--- are both MAELSTROM, the token their power events carry.
+K.CLASS_COLOR_TOKENS = { [K.PT.Maelstrom] = "MAELSTROM_POWER" }
+
 K.MAX_CLASS_POWER = 10
 
 --- Devourer's Soul Fragment maximum is talent-dependent (30/35/50) and far

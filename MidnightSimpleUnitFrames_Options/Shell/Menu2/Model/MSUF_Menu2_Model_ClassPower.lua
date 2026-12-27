@@ -287,7 +287,7 @@ local CLASS_POWER_PREVIEW_SPECS = {
     { key = "rogue_combo", specIndex = 1,
         label = "Rogue - Combo Points", token = "COMBO_POINTS", mode = "segmented", segments = 7, value = 5, previewText = "5",
         chargedSlots = { [1] = true, [2] = true } },
-    { key = "shaman_elemental", specIndex = 1, label = "Shaman - Elemental Maelstrom", token = "MAELSTROM", mode = "continuous", segments = 1, value = 0.68,
+    { key = "shaman_elemental", specIndex = 1, label = "Shaman - Elemental Maelstrom", token = "MAELSTROM_POWER", mode = "continuous", segments = 1, value = 0.68,
         previewText = "68 / 100" },
     { key = "shaman_enhancement", specIndex = 2,
         label = "Shaman - Enhancement Maelstrom Weapon", token = "MAELSTROM", mode = "aura_segmented", segments = 10, value = 7, previewText = "7",
@@ -376,7 +376,7 @@ local function PlayerClassPowerPreviewSpec()
     local power, mode = resolve()
     local spec = builders.Spec and builders.Spec()
     if power == nil or mode == K.CPK.MODE.NONE then return ClassSample(nil, spec) end
-    local token = power == K.PT_STAGGER and "STAGGER_YELLOW" or K.POWER_TYPE_TOKENS[power] or power
+    local token = power == K.PT_STAGGER and "STAGGER_YELLOW" or K.CLASS_COLOR_TOKENS[power] or K.POWER_TYPE_TOKENS[power] or power
     -- Mists Balance draws its Eclipse bar, which the list samples under the solar token.
     if token == "BALANCE" then token = "ECLIPSE_SOLAR" end
     -- A resource only another class samples: that sample; one nobody samples: the class's own (OWN_RESOURCE).

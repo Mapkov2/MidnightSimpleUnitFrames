@@ -110,6 +110,10 @@ local function ClassPowerDefaultRGB(token)
     if static then return static[1], static[2], static[3] end
     if token == "RESOURCE_TEXT" then return ApiRGB("GetGlobalFontColor", 1, 1, 1) end
     local powerToken = CLASS_POWER_POWER_DEFAULTS[token]
+    if token == "MAELSTROM_POWER" then
+        -- The bar's own fallback (ClassPower/MSUF_CP_Controller_Colors.lua): Maelstrom Weapon first.
+        return TableRGB(G().classPowerColorOverrides, powerToken, GetPowerOverrideRGB(powerToken))
+    end
     if powerToken then return GetPowerOverrideRGB(powerToken) end
     return GetPowerOverrideRGB(token)
 end
@@ -140,6 +144,7 @@ local function ClassPowerBgDefaultRGB(token)
         r, g, b = shared.ResolveChargedBgColor(r, g, b, CHARGED_BG_DEFAULTS)
         return r, g, b
     end
+    if token == "MAELSTROM_POWER" then return TableRGB(G().classPowerBgColorOverrides, "MAELSTROM", 0, 0, 0) end
     return 0, 0, 0
 end
 local function GetClassPowerBgRGB(token)
