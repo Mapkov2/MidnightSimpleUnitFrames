@@ -761,6 +761,7 @@ local MSUF_LOCALE_COVERAGE_enUS = {
 }
 for k, v in pairs(MSUF_LOCALE_COVERAGE_enUS) do
     if L[k] == nil or L[k] == k then L[k] = v end
+end
 L["Embedded power bar"] = "Embedded power bar"
 L["Copy size to…"] = "Copy size to…"
 L["Same width as class resource"] = "Same width as class resource"
@@ -1199,7 +1200,6 @@ L["Only out of combat"] = "Only out of combat"
 L["In combat only while holding a key"] = "In combat only while holding a key"
 L["Only while holding a key"] = "Only while holding a key"
 L["Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."] = "Controls this aura lane independently. The \"Show unit frame tooltips\" choice under %s affects only unit and group frames. Auras only reuse the selected Blizzard/MSUF look and cursor placement."
-end
 
 L["|cffffd700MSUF:|r Group Frames reset to defaults."] = "|cffffd700MSUF:|r Group Frames reset to defaults."
 L["|cffffd700MSUF:|r Preserve HP color uses the same HP track color from Colors, but some bar textures may look different."] = "|cffffd700MSUF:|r Preserve HP color uses the same HP track color from Colors, but some bar textures may look different."

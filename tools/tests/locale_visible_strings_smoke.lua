@@ -171,7 +171,20 @@ for _, name in ipairs(PACKS) do
     MSUF_NS = { LOCALE = name, L = {} }
     assert(loadfile(LOCALES .. name .. ".lua"))("MidnightSimpleUnitFrames_Options", private)
     local pack = {}
-    private.clientLocaleLoader(pack)
+    if name == "enUS" or name == "enGB" then
+        local writes = 0
+        -- Keep the proxy empty so repeated writes still reach __newindex.
+        private.clientLocaleLoader(setmetatable({}, {
+            __index = pack,
+            __newindex = function(_, key, value)
+                if key == "Embedded power bar" then writes = writes + 1 end
+                pack[key] = value
+            end,
+        }))
+        assert(writes == 1, name .. ": expected one Embedded power bar template write, got " .. writes)
+    else
+        private.clientLocaleLoader(pack)
+    end
     Check(name, pack, CORE)
     Check(name, pack, MENU)
     Check(name, pack, BUILT)
