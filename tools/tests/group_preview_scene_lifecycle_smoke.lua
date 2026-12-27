@@ -56,6 +56,8 @@ local samplerOverride
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     local env = world.env
     env.MAX_BOSS_FRAMES = 5
+    env.UnitPowerType = function() return 0, "MANA" end
+    env.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
     -- One distinct colour per class (the sandbox answers every class with the same stub).
     -- The class icon table the portrait media catalogue reads at load is Blizzard's; the sandbox has none.
     env.RAID_CLASS_COLORS, env.CLASS_ICON_TCOORDS = {}, {}
@@ -175,6 +177,36 @@ do
                 "default raid preview omitted the role-filtered resource bar")
         end
     end
+    local general, animation = env.MSUF_DB.general, h.core.PreviewAnimation
+    local mode, red, overrides = general.powerColorMode, general.powerBarColorR, general.powerColorOverrides
+    local enabled, elapsed = animation.enabled, animation.elapsed
+    local function CheckPower(expectedR, expectedG, expectedB)
+        GF.RefreshColors("raid")
+        GF.ShowPreview("raid", 6, { immediate = true, dirtyMask = GF.DIRTY_COLOR })
+        local member = GF._previewFrames.raid[2]
+        local bar = assert(member.targetPowerBar)
+        local r, g, b, a = bar:GetStatusBarColor()
+        Check(bar:IsShown() and r == expectedR and g == expectedG and b == expectedB and a == (member.MSUFSpec.power.alpha or 1),
+            ("wrong %s power colour on first paint: %s %s %s"):format(general.powerColorMode, tostring(r), tostring(g), tostring(b)))
+        local color, value = bar.color, bar:GetValue()
+        animation.enabled, animation.elapsed = true, 1.25
+        Check(GF.RefreshPreviewAnimation() and bar:GetValue() ~= value, "sample power did not animate")
+        Check(bar.color == color, "animation rewrote the configured power colour")
+        animation.enabled = false
+    end
+    general.powerColorMode, general.powerBarColorR = "static", .789
+    CheckPower(.789, general.powerBarColorG or .35, general.powerBarColorB or .95)
+    general.powerColorMode, general.powerColorOverrides = "type", { MANA = { 1, 0, .65 } }
+    CheckPower(1, 0, .65)
+    GF.HidePreview("raid")
+    general.powerColorOverrides = nil
+    CheckPower(0, 0, 1)
+    general.powerColorMode = "class"
+    CheckPower(h.UF.Config.ClassColor("PALADIN"))
+    general.powerColorMode = "type"
+    CheckPower(0, 0, 1)
+    general.powerColorMode, general.powerBarColorR, general.powerColorOverrides = mode, red, overrides
+    animation.enabled, animation.elapsed = enabled, elapsed
     GF.HidePreview("raid")
     raid.powerShowTank, raid.powerShowHealer, raid.powerShowDamager = oldTank, oldHealer, oldDamager
     GF.InvalidateCompiledSpecs("raid")
@@ -755,6 +787,8 @@ do
     embedRoot:SetClock(2.5, true)
     cell:Refresh({ immediate = true })
     Check(bar.value ~= 800000, "a handed clock did not animate the row")
+    local r, g, b = frame.powerBar:GetStatusBarColor()
+    Check(r == 0.1 and g == 0.2 and b == 0.3, "animation lost the embedded scene's explicit power colour")
     embedRoot:SetClock(nil, true)
     cell:Refresh({ immediate = true })
     Check(bar.value == 800000, "a cleared clock did not return the sample")

@@ -206,7 +206,7 @@ local function ApplyPreviewFrame(scene, index, reason, layout, w, h, spacing, gr
   local kind = scene.kind
   local frame = PreparePreviewFrame(scene, index, layout, w, h, spacing, growth, upc, primary, blockW, blockH)
   ApplyPreviewSpecIfNeeded(frame, kind, reason, w, h, dirtyMask, expectedRevision)
-  ApplyPreviewData(frame, index, kind, scene)
+  ApplyPreviewData(frame, index, kind, scene, true)
   -- WoW Forever's missing-buff reminders. The buttons are pooled, so a group without reminders also clears them here.
   if scene.default and GF.RenderBuffCoveragePreview then GF.RenderBuffCoveragePreview(frame, GF.GetConf(kind), 1) end
   -- Menu dispel-overlay preview: only row 1 owns a native aura container, so

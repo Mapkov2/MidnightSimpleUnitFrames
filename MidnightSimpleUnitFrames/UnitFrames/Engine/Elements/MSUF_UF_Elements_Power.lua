@@ -1491,10 +1491,12 @@ end
 --- Scene form: the class colour mode asks the unit's class, so the apply takes the type colours and PaintSample colours.
 function Power.SceneApply(frame, spec)
   local power = spec and spec.power
-  local mode = power and power.mode
-  if mode == "class" then power.mode = "power" end
+  if not power or power.mode ~= "class" then return Power.Apply(frame, spec, true) end
+  -- Restore only the overlay's own field so later colour changes still reach the sample.
+  local ownMode = rawget(power, "mode")
+  power.mode = "power"
   Power.Apply(frame, spec, true)
-  if power then power.mode = mode end
+  power.mode = ownMode
 end
 
 --- Scene form: the bar values and the sample power type's colour, with no client query.

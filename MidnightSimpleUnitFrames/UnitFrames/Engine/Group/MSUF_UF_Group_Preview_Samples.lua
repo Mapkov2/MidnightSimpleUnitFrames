@@ -82,7 +82,7 @@ local function SetBar(bar, value, maxValue, animate, r, g, b, a, isolated)
     if not animate then bar._msufDirectValuePlain = nil end
     MSUF.UFBarTextCommon.SetBarValuePlain(bar, value or 0, animate == true)
   elseif bar.SetValue then bar:SetValue(value or 0, animate == true and bar._msufSmoothInterp or nil) end
-  if bar.SetStatusBarColor then bar:SetStatusBarColor(r or 1, g or 1, b or 1, a or bar._msufFillAlpha or 1) end
+  if r and bar.SetStatusBarColor then bar:SetStatusBarColor(r, g or 1, b or 1, a or bar._msufFillAlpha or 1) end
   if bar.Show then bar:Show() end
 end
 
@@ -402,7 +402,7 @@ local function PaintScenePortrait(frame, isolatedScene, sample, classPinned)
   end
 end
 
-local function ApplyPreviewData(frame, slot, kind, scene)
+local function ApplyPreviewData(frame, slot, kind, scene, building)
   if InCombat() then return false end
   if not frame then return false end
   if not frame.MSUFSpec then return false end
@@ -494,12 +494,20 @@ local function ApplyPreviewData(frame, slot, kind, scene)
   -- settings, so switching the chip never fakes a layout change on the dummies.
   local powerSpec = frame.MSUFSpec and frame.MSUFSpec.power
   if powerBar and powerSpec and powerSpec.enabled == true then
+    -- SceneApply leaves class colour to the sample, whose class can differ from the player's.
+    if building and not isolatedScene and powerSpec.mode == "class" then
+      local r, g, b = ClassColor(class)
+      powerBar:SetStatusBarColor(r, g, b, powerSpec.alpha or 1)
+    end
     if PreviewLayerOn("power", scene) then
       local color = sample and sample.powerColor
       if color then
-        SetBar(powerBar, power, powerMax, not isolatedScene or animState ~= nil, color[1], color[2], color[3], 1, isolatedScene)
+        SetBar(powerBar, power, powerMax, animState ~= nil, color[1], color[2], color[3], 1, isolatedScene)
+      elseif isolatedScene then
+        SetBar(powerBar, power, powerMax, animState ~= nil, 0.10, 0.45, 0.95, 1, isolatedScene)
       else
-        SetBar(powerBar, power, powerMax, not isolatedScene or animState ~= nil, 0.10, 0.45, 0.95, 1, isolatedScene)
+        -- Power already painted the configured colour and opacity on apply.
+        SetBar(powerBar, power, powerMax, true)
       end
     elseif powerBar.Hide then
       powerBar:Hide()
