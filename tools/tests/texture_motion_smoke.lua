@@ -1,8 +1,18 @@
 -- Idle texture motion must not enlist the health driver or restart on health writes.
 local root, flavor = arg[1], arg[2] or "Mainline"
-local locked = false
+local locked, targetingPlayer, restoreUnitIsUnit = false, false
 local w = dofile(root .. "/tools/tests/health_tick_world.lua").New(root, flavor, {
-    beforeFile = function(_, env)
+    beforeFile = function(path, env)
+        if restoreUnitIsUnit then
+            env.UnitIsUnit, restoreUnitIsUnit = restoreUnitIsUnit, nil
+        elseif path:find("MSUF_UF_TextureLayer.lua", 1, true) then
+            local same = env.UnitIsUnit
+            restoreUnitIsUnit = same
+            env.UnitIsUnit = function(a, b)
+                if a == "target" and b == "player" then return targetingPlayer end
+                return same(a, b)
+            end
+        end
         env.InCombatLockdown = function() return locked end
     end,
 })
@@ -534,5 +544,66 @@ do
     assert(paints == 0, "an unchanged class color repainted the layer")
     layer.tex.SetVertexColor = nil
     env.UnitClass, env.UnitExists, db.classColors = class, exists, nil
+end
+-- A hidden layer can first match its target after lockdown, including after a change of parent.
+do
+    local UF, player = w.core.UF, w.env.CreateFrame("Button", nil, w.env.UIParent)
+    local oldFrame, oldConf = UF.frames.player, db.player
+    player.MSUFUnitKey = "player"
+    local normal = assert(UF.EnsureHealthVisualRoot(player))
+    local settings = { texLayerFollowFrameAlpha = false, texLayerTargetOnly = true, texLayerVisibility = "ALWAYS" }
+    UF.frames.player, db.player = player, settings
+    layers.Refresh("player")
+    assert(not player._msufHealthIndependentVisualRoot and not player._msufPreparedIndependentRoot, "disabled layer created a parent")
+    settings.texLayerEnabled, settings.texLayerFollowFrameAlpha = true, true
+    layers.Refresh("player")
+    assert(not player._msufHealthIndependentVisualRoot and not player._msufPreparedIndependentRoot, "following layer created a parent")
+    local load = UF.elements.LoadConditions
+    local spec = { unit = "player", enabled = true, load = { active = true, showWhenInjured = true } }
+    player.MSUFSpec = spec
+    load.Apply(player, spec)
+    local tick = load.SelectEventUpdate(player, spec, "UNIT_HEALTH")
+    local function CheckIdle(enabled, follow)
+        settings.texLayerEnabled, settings.texLayerFollowFrameAlpha = enabled, follow
+        layers.Refresh("player")
+        w:StartCounting()
+        tick(player)
+        local calls = w:StopCounting()
+        assert(calls.SetAlpha == 1, "unused texture parent received a health alpha write")
+    end
+    CheckIdle(true, false)
+    CheckIdle(false, false)
+    CheckIdle(true, true)
+    local oldPct = w.S.pct
+    w.S.pct = 1
+    tick(player)
+    assert(normal:GetAlpha() == 0, "full health must hide the normal parent")
+    for _, follow in ipairs({ false, true, false }) do
+        settings.texLayerFollowFrameAlpha = follow
+        layers.Refresh("player")
+        w.h:EnterCombat()
+        locked, targetingPlayer = true, true
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        local layer = player._msufTexLayers and player._msufTexLayers[1]
+        assert(layer and layer:IsShown(), "first target in combat missed the hidden layer")
+        local parent = follow and normal or assert(player._msufHealthIndependentVisualRoot)
+        assert(layer:GetParent() == parent and parent:GetParent() == player, "wrong alpha parent")
+        assert(layer:GetFrameLevel() == layer._msufTexLayerLevel, "wrong level after changing parent")
+        assert(parent:GetAlpha() == 0, "target bypassed the full-health condition")
+        w.S.pct = 0.5
+        tick(player)
+        assert(parent:GetAlpha() == 1, "injured target did not reveal the texture")
+        w.S.pct = 1
+        tick(player)
+        locked = false
+        w.h:LeaveCombat()
+        assert(layer:IsShown(), "target lost on leaving combat")
+        targetingPlayer = false
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        assert(not layer:IsShown(), "old target kept its layer")
+    end
+    w.S.pct = oldPct
+    UF.frames.player, db.player = oldFrame, oldConf
+    layers.Refresh("player")
 end
 print("PASS idle texture motion and fixed tenths", flavor)

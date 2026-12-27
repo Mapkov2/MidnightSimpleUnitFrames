@@ -103,15 +103,24 @@ end
 
 -- Stable rendering parents, created before normal unitframe elements. External
 -- anchors and the secure button retain ordinary alpha and their original parent.
-function UF.EnsureHealthVisualRoot(frame, independent)
+function UF.EnsureHealthVisualRoot(frame, independent, prepareOnly)
   local key = independent and "_msufHealthIndependentVisualRoot" or "_msufHealthVisualRoot"
   if frame[key] then return frame[key] end
-  if InCombatLockdown and InCombatLockdown() then return nil end
-  local root = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
-  root:SetAllPoints(frame)
-  root:SetFrameLevel(frame:GetFrameLevel())
-  root:EnableMouse(false)
-  if independent then root:SetIgnoreParentAlpha(true) end
+  local root = independent and frame._msufPreparedIndependentRoot
+  if not root then
+    if InCombatLockdown and InCombatLockdown() then return nil end
+    root = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
+    root:SetAllPoints(frame)
+    root:SetFrameLevel(frame:GetFrameLevel())
+    root:EnableMouse(false)
+    if independent then root:SetIgnoreParentAlpha(true) end
+  end
+  -- Only a used parent participates in health alpha updates. Seed it on first use.
+  if prepareOnly then
+    frame._msufPreparedIndependentRoot = root
+    return root
+  end
+  if independent then frame._msufPreparedIndependentRoot = nil end
   frame[key] = root
   if frame._msufLoadHealthAlphaApply then frame._msufLoadHealthAlphaApply(frame) end
   return root

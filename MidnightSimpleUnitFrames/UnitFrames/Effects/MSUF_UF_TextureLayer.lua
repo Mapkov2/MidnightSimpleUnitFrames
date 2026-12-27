@@ -1123,13 +1123,14 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   local prefix = keys.prefix
   local holders = frame._msufTexLayers
   local holder = holders and holders[slot]
-  if conf[keys.Enabled] ~= true or not LayerVisible(conf, prefix, frame, unitKey, keys, event) then
+  local enabled = conf[keys.Enabled]
+  if enabled ~= true or not LayerVisible(conf, prefix, frame, unitKey, keys, event) then
     if holder then
       if holder.motion then StopMotion(holder) end
       ClearSoftEdgeMask(holder)
       holder:Hide()
     end
-    return
+    return enabled
   end
 
   local visualParent = frame._msufHealthVisualRoot or frame
@@ -1380,7 +1381,16 @@ local function ApplyToUnitFrame(frame)
   if not conf then return end
   PaintBarTenths(frame, conf)
   for slot = 1, #SLOT_PREFIXES do
-    ApplySlot(frame, conf, unitKey, slot)
+    -- Only enabled but hidden slots can first need a different parent during lockdown.
+    if ApplySlot(frame, conf, unitKey, slot) == true and frame._msufHealthVisualRoot then
+      local parent = frame._msufHealthIndependentVisualRoot or frame._msufPreparedIndependentRoot
+      if conf[SLOT_KEYS[slot].FollowFrameAlpha] == false then
+        parent = parent or UF.EnsureHealthVisualRoot(frame, true, true)
+      elseif parent then
+        parent = frame._msufHealthVisualRoot
+      end
+      if parent and frame._msufTexLayers then SyncHolderParent(frame, frame._msufTexLayers[slot], parent) end
+    end
   end
 end
 TextureLayer.ApplyToUnitFrame = ApplyToUnitFrame
