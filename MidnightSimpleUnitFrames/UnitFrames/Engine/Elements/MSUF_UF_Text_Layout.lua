@@ -822,7 +822,7 @@ local function LayoutArenaPrepText(frame, spec, r, g, b)
   local text = spec.text
   local label = EnsureFontString(frame, "_msufArenaPrepText", "GameFontNormal", text.nameLayer, 5, "_msufArenaPrepLayer")
   label._msufPrepR, label._msufPrepG, label._msufPrepB = r, g, b
-  SetFont(label, spec, spec.nameFontSize, "name")
+  SetFont(label, spec, spec.nameFontSize, "name", true)
   if text.directLayout then
     LayoutDirectText(label, text, "directName", "CENTER", "CENTER", 0, 0, "CENTER")
     SetTextLayer(label, text.nameLayer)
@@ -1494,7 +1494,7 @@ local function PositionConfiguredText(frame, spec, text, inlineEnabled,
   SetTextLayer(frame.powerTextCenter, text.powerLayer)
   SetTextLayer(frame.powerTextRight, text.powerLayer)
   if directText then
-    ApplyDirectTextColors(frame, text)
+    ApplyDirectTextColors(frame, text, spec.textColor)
   end
   Text.RefreshPowerContrast(frame)
 end
@@ -1579,12 +1579,20 @@ function Text.Apply(frame, spec)
     if SetFont(frame.totInlineText, spec, spec and spec.nameFontSize, "name") == false then fontsReady = false end
   end
   local hpLeftSize, hpRightSize, hpLeftX, hpLeftY, hpRightX, hpRightY, hpLeftDirect, hpRightDirect = HealthSlotLayoutKeys(text)
-  if SetFont(frame.hpTextLeft, spec, hpLeftSize or (spec and spec.healthFontSize), "health") == false then fontsReady = false end
-  if SetFont(frame.hpTextCenter, spec, text.healthCenterFontSize or (spec and spec.healthFontSize), "health") == false then fontsReady = false end
-  if SetFont(frame.hpTextRight, spec, hpRightSize or (spec and spec.healthFontSize), "health") == false then fontsReady = false end
-  if SetFont(frame.powerTextLeft, spec, text.powerLeftFontSize or (spec and spec.powerFontSize), "power") == false then fontsReady = false end
-  if SetFont(frame.powerTextCenter, spec, text.powerCenterFontSize or (spec and spec.powerFontSize), "power") == false then fontsReady = false end
-  if SetFont(frame.powerTextRight, spec, text.powerRightFontSize or (spec and spec.powerFontSize), "power") == false then fontsReady = false end
+  local hpSize, powerSize = spec and spec.healthFontSize, spec and spec.powerFontSize
+  local directHP, directPower
+  if text.directLayout == true then
+    directHP = text.healthColorByHealth ~= true and text.healthColorByClass ~= true
+    directPower = text.powerColorByType ~= true
+  end
+  local left, center, right = frame.hpTextLeft, frame.hpTextCenter, frame.hpTextRight
+  if left and SetFont(left, spec, hpLeftSize or hpSize, "health", directHP) == false then fontsReady = false end
+  if center and SetFont(center, spec, text.healthCenterFontSize or hpSize, "health", directHP) == false then fontsReady = false end
+  if right and SetFont(right, spec, hpRightSize or hpSize, "health", directHP) == false then fontsReady = false end
+  left, center, right = frame.powerTextLeft, frame.powerTextCenter, frame.powerTextRight
+  if left and SetFont(left, spec, text.powerLeftFontSize or powerSize, "power", directPower) == false then fontsReady = false end
+  if center and SetFont(center, spec, text.powerCenterFontSize or powerSize, "power", directPower) == false then fontsReady = false end
+  if right and SetFont(right, spec, text.powerRightFontSize or powerSize, "power", directPower) == false then fontsReady = false end
   if fontsReady then
     frame._msufTextFontPending = nil
   else

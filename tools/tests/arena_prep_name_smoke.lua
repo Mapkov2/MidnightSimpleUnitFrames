@@ -248,6 +248,17 @@ local function Room(showName, delegate, cold, deferred)
         end
         assert(before == reads, "color change queried the roster")
         writes = 0
+        conf.nameOffsetX = conf.nameOffsetX + 1
+        core.UF.Config.Refresh()
+        core.UF.Apply("arena")
+        check(.64, .52, .43, 1)
+        assert(select(4, text:GetPoint(1)) == conf.nameOffsetX and writes == 0, "moving the spec repainted it: " .. writes)
+        conf.nameFontSize = conf.nameFontSize + 1
+        core.UF.Config.Refresh()
+        core.UF.Apply("arena")
+        check(.64, .52, .43, 1)
+        assert(writes == 1, "font change must restore the final spec color once")
+        writes = 0
         core.ApplyService.RequestFonts("MSUF2_FONT_TEXT_ALPHA", scope)
         room.Fire("ARENA_PREP_OPPONENT_SPECIALIZATIONS")
         check(.64, .52, .43, 1)
