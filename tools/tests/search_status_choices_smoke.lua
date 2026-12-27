@@ -64,23 +64,35 @@ for _, scopeInfo in ipairs(M.GroupPage.SCOPE_VALUES) do
         end
     end
 end
+local function TopChoice(case)
+    local spec = case.unit and M.UnitPage.FindStatusSpec(case.unit, case.value)
+    for rank, row in ipairs(api.SearchPages(case.query)) do
+        if rank > 6 then break end
+        if row == case.row then return row end
+        if spec and spec.value == case.value and spec.show and row.key == "uf_" .. case.unit then
+            local exact = row.exactTarget
+            if exact and exact.controlId == "menu2." .. row.key .. ".unit.status.selected.enabled"
+                and exact.prepareKind == "unitStatus" and exact.prepareValue == case.value
+                and exact.settingKey == case.unit .. "." .. spec.show then
+                return row
+            end
+        end
+    end
+end
 -- Ranking uses the actual translated labels, before any target is built.
 for _, case in ipairs(cases) do
-    local found = false
-    for rank, row in ipairs(api.SearchPages(case.query)) do
-        if row == case.row then found = rank <= 6 break end
-    end
-    Check(found, "cold label missed " .. case.query)
+    case.hit = TopChoice(case)
+    Check(case.hit, "cold label missed " .. case.query)
 end
-Check(not M.cache.uf_player and not M.cache.gf_indicators, "cold label search constructed a destination")
+Check(not M.cache.uf_editor and not M.cache.gf_editor and not M.cache.uf_player and not M.cache.gf_indicators, "cold label search constructed a destination")
 -- Detached snapshots and complete deltas check the same profile values without
 -- sorting and formatting every leaf into a second serialized string.
 local Capture, _, _, Snapshot = assert(loadfile(root .. "/tools/tests/menu_schema_setter_parity_compare.lua"))()
 local warmed, lastProfile = {}, nil
 -- Cold routes build their destination once; cached view changes must preserve
 -- the complete profile and reuse that tree while changing only menu selection.
-for _, case in ipairs(cases) do
-    local row, exact = case.row, case.row.exactTarget
+local function CheckDestination(case, row)
+    local exact = row.exactTarget
     local editorPage = case.unit and "uf_editor" or "gf_editor"
     local viewKey = row.key .. ":" .. (case.scope or "")
     -- Each snapshot still visits all live keys. Reuse unchanged immutable
@@ -103,6 +115,10 @@ for _, case in ipairs(cases) do
         Check(entry and entry.wrapper == wrapper, "navigation rebuilt cached page " .. exact.controlId)
     end
     warmed[viewKey] = true
+end
+for _, case in ipairs(cases) do
+    if case.hit and case.hit ~= case.row then CheckDestination(case, case.hit) end
+    CheckDestination(case, case.row)
     count = count + 1
 end
 -- All clicks use their original cold result. Request the index again once the
@@ -111,6 +127,9 @@ local warmById = ReadIndexById()
 for _, case in ipairs(cases) do
     local id = case.row.exactTarget.controlId
     Check(warmById[id] ~= nil, "missing choice in warm index " .. id)
+    if case.hit and case.hit ~= case.row then
+        CheckDestination(case, case.hit)
+    end
 end
 for _, message in ipairs(failures) do print("FAIL: " .. message) end
 assert(#failures == 0, #failures .. " status choice regressions")
