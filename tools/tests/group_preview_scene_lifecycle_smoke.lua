@@ -56,6 +56,10 @@ local samplerOverride
 local h = Harness.New(root, flavor, { beforeBoot = function(world)
     local env = world.env
     env.MAX_BOSS_FRAMES = 5
+    -- The Mainline warrior is on foot; the callable sandbox stub would imply a vehicle.
+    if flavor == "Mainline" and type(env.UnitHasVehicleUI) == "table" then
+        env.UnitHasVehicleUI = function() return false end
+    end
     env.UnitPowerType = function() return 0, "MANA" end
     env.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 } }
     -- One distinct colour per class (the sandbox answers every class with the same stub).
