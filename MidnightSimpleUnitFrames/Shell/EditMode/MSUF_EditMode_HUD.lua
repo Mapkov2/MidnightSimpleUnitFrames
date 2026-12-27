@@ -600,6 +600,10 @@ local function RefreshAnchorButton(force)
     SetActive(anchorBtn, anchorName ~= nil)
 end
 
+local function PickGlobalAnchor(frameName)
+    SetGlobalAnchor(frameName, string.format(HelpText("Attached to %s"), HUD.AnchorLabel(frameName)))
+end
+
 local function BuildToolsCluster()
     local linksCluster, linksItems = AddCluster(DockUI.row1, DockUI.primaryContainer, "Tools", CLUSTER_H, true)
     DockUI.positionBtn = AddRowButton(linksItems, linksCluster, "Dock", 76, CLUSTER_BTN_H, "caption", function()
@@ -645,9 +649,7 @@ local function BuildToolsCluster()
             return not factory or type(factory.IsAnchorCandidateAllowed) ~= "function"
                 or factory.IsAnchorCandidateAllowed(frame)
         end
-        ov._onPick = function(frameName)
-            SetGlobalAnchor(frameName, string.format(HelpText("Attached to %s"), HUD.AnchorLabel(frameName)))
-        end
+        ov._onPick = PickGlobalAnchor
         ov:Show()
     end, ANCHOR_TIP)
     if anchorBtn.RegisterForClicks then anchorBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
@@ -1158,6 +1160,8 @@ function HUD.Hide()
     DockUI.StopDockIntro()
     if DockUI.positionPopup then DockUI.positionPopup:Hide() end
     HUD.CloseFramePicker()
+    local picker = MSUF.Optional("MSUF_AnchorPicker")
+    if picker and picker._onPick == PickGlobalAnchor then picker:Hide() end
     DockUI.CancelAutoHide()
 end
 

@@ -1507,6 +1507,46 @@ world:LeaveCombat()
 Settle()
 Check(Count(errors, "Edit Mode was closed by combat.") == 1, "a fight without Edit Mode repeated the notice")
 
+-- Check before a menu restore or hover tick can change which opener looks active.
+do
+    local menuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    menuWorld.FireVisibilityScripts(picker)
+    local controlKey = rawget(env, "IsControlKeyDown")
+    env.IsControlKeyDown = function() return false end
+    local done = assert(ChildByText(hud, EM2.HUDKit.HelpText("EM_TOUR_DONE")), "toolbar Done missing")
+    local function MenuPick() error("exit committed the menu pick") end
+    for _, action in ipairs({ "Done", "Discard", "menu takeover" }) do
+        assert(EM2.State.Enter("player"))
+        FinishEntry()
+        Click(anchorBtn)
+        assert(picker:IsShown() and picker._onPick and picker:GetScript("OnUpdate")
+            and picker:IsEventRegistered("GLOBAL_MOUSE_DOWN") and picker:IsEventRegistered("PLAYER_REGEN_DISABLED"))
+        picker:GetScript("OnEvent")(picker, "GLOBAL_MOUSE_DOWN", "LeftButton")
+        assert(picker:IsShown() and picker._sub:GetText() == picker._lCtrlRequired)
+        if action == "Discard" then
+            Click(ChildByText(hud, "Discard"))
+            local question = assert(Named("MSUF_EM2_CancelConfirm"))
+            assert(question:IsShown() and picker:IsShown())
+            Click(question._discardBtn)
+        else
+            if action == "menu takeover" then picker._onPick = MenuPick end
+            Click(done)
+        end
+        assert(not EM2.State.IsActive() and not EM2.HUD.IsShown(), action .. " did not exit Edit Mode")
+        if action == "menu takeover" then
+            Check(picker:IsShown() and picker._onPick == MenuPick and picker:GetScript("OnUpdate"),
+                "HUD exit closed another owner's anchor picker")
+        else
+            Check(not picker:IsShown() and not picker._onPick and not picker._isCandidateAllowed
+                and not picker:GetScript("OnUpdate") and not picker:IsEventRegistered("GLOBAL_MOUSE_DOWN")
+                and not picker:IsEventRegistered("PLAYER_REGEN_DISABLED"), action .. " left the HUD anchor picker active")
+        end
+        picker:Hide()
+        FinishEntry()
+    end
+    env.IsControlKeyDown = controlKey
+end
+
 -- 7. Blizzard layout: readable failure text, a question, then the reload prompt (N11).
 local source = World.Read(root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_Blizzard.lua")
 local function Slice(first, last)
