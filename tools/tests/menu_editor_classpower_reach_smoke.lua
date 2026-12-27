@@ -372,6 +372,29 @@ do
 end
 print("PASS visible geometry controls, shared colors and Player link")
 
+-- No class resource is Astral Power: its color belongs to the power bar, so only that list offers it.
+do
+    local offered, power = {}, {}
+    for _, item in ipairs(M.ColorsPage.COLOR_CP_TOKENS) do offered[item.value] = true end
+    for _, item in ipairs(M.ColorsPage.COLOR_DATA.POWER_TOKENS) do power[item.value] = true end
+    assert(not offered.ASTRAL_POWER, "Class Resource Colors offers Astral Power, which colors nothing")
+    assert(power.LUNAR_POWER, "Power Bar Colors lost Astral Power")
+    for _, token in ipairs({ "AP_PREDICTION", "ECLIPSE_SOLAR", "ECLIPSE_LUNAR", "ECLIPSE_CA" }) do
+        assert((offered[token] == true) == mw.core.Client.SupportsClassResource(token), "Class Resource Colors: " .. token)
+    end
+    -- A menu saved with that choice opens on the default; any other saved choice stays.
+    local character = mw.env.MSUF_GlobalDB.char[mw.core.PublicGlobals.MSUF_GetCharKey()]
+    local state = M.EnsurePersistentMenuState()
+    for saved, expected in pairs({ ASTRAL_POWER = "COMBO_POINTS", MANA = "MANA" }) do
+        character.menu2State = { version = 8, colorsCPToken = saved }
+        M.EnsurePersistentMenuState()
+        assert(M.colorsCPToken == expected, "saved resource choice " .. saved .. " opens " .. tostring(M.colorsCPToken))
+    end
+    character.menu2State = state
+    M.EnsurePersistentMenuState()
+end
+print("PASS Astral Power has one color")
+
 -- Elemental and Enhancement share a power token, not a color: the part edits the entry of the resource it shows.
 if client == "Mainline" then
     local spec = 1

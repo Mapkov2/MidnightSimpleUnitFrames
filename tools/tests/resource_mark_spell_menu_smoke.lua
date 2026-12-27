@@ -80,6 +80,9 @@ assert(M.EnsureDB().bars.resourceMarks[1].spellID == 0, "invalid ID did not clea
 M.Undo()
 Settle()
 assert(M.EnsureDB().bars.resourceMarks[1].spellID == 123)
+local marksAstral = false
+for _, item in ipairs(Control("resource").values) do marksAstral = marksAstral or item.value == "LUNAR_POWER" end
+assert(marksAstral == (flavor == "Mainline"), "the mark power types offer Astral Power on the wrong client")
 local captured
 local env, public = mw.world.env, mw.world.core.PublicGlobals
 local previousEncoding = env.C_EncodingUtil
@@ -88,15 +91,25 @@ env.C_EncodingUtil = {
     CompressString = function(value) return value end,
     EncodeBase64 = function(value) return value end,
 }
+-- Class Resource Colors once offered Astral Power: a profile that still holds those colors keeps them.
+local general = M.EnsureDB().general
+general.classPowerColorOverrides, general.classPowerBgColorOverrides =
+    { ASTRAL_POWER = { .1, .2, .3 } }, { ASTRAL_POWER = { .4, .5, .6 } }
 assert(type(public.MSUF_ExportSelectionToString("all")) == "string", "export failed")
 env.C_EncodingUtil = previousEncoding
 local snapshot = captured and (captured.payload and captured or captured.snapshot)
 assert(snapshot and snapshot.payload.bars.resourceMarks[1].spellID == 123, "export lost spell ID")
+assert(snapshot.payload.general.classPowerColorOverrides.ASTRAL_POWER[3] == .3
+    and snapshot.payload.general.classPowerBgColorOverrides.ASTRAL_POWER[3] == .6, "export lost the old Astral Power colors")
+general.classPowerColorOverrides, general.classPowerBgColorOverrides = nil, nil
 M.EnsureDB().bars.resourceMarks[1].spellID = 321
 local H = dofile(root .. "/tools/tests/profile_state_harness.lua")
 local imported, why = public.MSUF_ImportFromString(H.Literal(snapshot))
 assert(imported, tostring(why))
 assert(M.EnsureDB().bars.resourceMarks[1].spellID == 123, "import lost spell ID")
+general = M.EnsureDB().general
+assert(general.classPowerColorOverrides.ASTRAL_POWER[3] == .3 and general.classPowerBgColorOverrides.ASTRAL_POWER[3] == .6,
+    "import lost the old Astral Power colors")
 assert(M.EnsureDB().bars.resourceMarks[1].mode == "SPELL", "import lost spell-cost source")
 M.EnsureDB().bars.resourceMarks[1].mode = nil
 MenuWorld.FireScript(Control("value"), "OnValueChanged", 500)

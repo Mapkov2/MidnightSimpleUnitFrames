@@ -21,6 +21,9 @@ for _, case in ipairs({
     { "opt_colors", "Mischia" }, { "opt_colors", "color painter" }, { "opt_colors", "average" },
     { "opt_colors", "Text color gf_party.healerManaTextR" }, { "profiles", "important" },
     { "opt_colors", "chi", state = "colorsCPToken", value = "CHI", section = "colors_class_power" },
+    -- Astral Power is a power bar color only; its prediction keeps the class resource route.
+    { "opt_colors", "astral power", section = "colors_power", power = "LUNAR_POWER", closed = "colors_class_power" },
+    { "opt_colors", "astral prediction", state = "colorsCPToken", value = "AP_PREDICTION", section = "colors_class_power" },
     { "opt_colors", "mana color", state = "colorsPowerToken", value = "MANA", section = "colors_power" },
     { "opt_colors", "Reset castbar colors", section = "colors_castbar", closed = "colors_bar_colors" },
     { "opt_colors", "Darker class colors", section = "colors_classes", closed = "colors_background" },
@@ -40,7 +43,7 @@ for _, case in ipairs({
     local page, text = case[1], case[2]
     local route = M.Search.RouteForTarget(page, text) or {}
     local state, open = route.state or {}, route.accordion or {}
-    assert(state[case.state or "colorsCPToken"] == case.value and (case.value or not state.colorsPowerToken), text .. " selects a wrong resource")
+    assert(state[case.state or "colorsCPToken"] == case.value and (case.value or state.colorsPowerToken == case.power), text .. " selects a wrong resource")
     if case.section then assert(open[page .. ":" .. case.section], text .. " does not open " .. case.section)
     else assert(not next(open), text .. " opens " .. tostring(next(open))) end
     assert(not (case.closed and open[page .. ":" .. case.closed]), text .. " also opens " .. tostring(case.closed))

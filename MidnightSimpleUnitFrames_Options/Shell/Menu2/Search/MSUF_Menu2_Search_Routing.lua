@@ -471,7 +471,6 @@ SOUL_FRAGMENTS=soul fragments|soul fragment
 MAELSTROM_ABOVE_5=maelstrom weapon 5
 MAELSTROM=maelstrom weapon
 AP_PREDICTION=astral prediction
-ASTRAL_POWER=astral power
 ECLIPSE_SOLAR=solar eclipse|eclipse solar
 ECLIPSE_LUNAR=lunar eclipse|eclipse lunar
 ECLIPSE_CA=celestial alignment
@@ -554,7 +553,7 @@ colors_gameplay=gameplay|crosshair|target sound*
 colors_power=power bar colors|power bar color|mana color|rage color|energy color|focus power|runic power|insanity color|fury color|pain color|]] ..
 [[essence color|astral power|lunar power|maelstrom color
 colors_class_power=class power colors|combo point color|holy power color|soul shard|chi color|arcane charges|runes color|essence color|]] ..
-[[soul fragments|maelstrom weapon|astral power|eclipse|stagger|icicles|ebon might
+[[soul fragments|maelstrom weapon|astral prediction|eclipse|stagger|icicles|ebon might
 colors_auras=auras*|aura color*|buff color*|debuff color*|timer color*|cooldown text color*|stack color*|own buff*|own debuff*|safe warning urgent|*pandemic*
 colors_portrait=portrait colors|portrait color
 ]],

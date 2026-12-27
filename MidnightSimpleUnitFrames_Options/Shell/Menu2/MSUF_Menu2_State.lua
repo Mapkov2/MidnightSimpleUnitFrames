@@ -9,7 +9,7 @@ MSUF = MSUF or {}
 local ExportPublic = MSUF.ExportPublic
 local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
-local MENU_STATE_VERSION = 8
+local MENU_STATE_VERSION = 9
 local MENU_STATE_TABLE_FIELDS = M.WordList [[
     accordionState navHeaderState unitTextTabSelection unitTextSlotSelection unitPortraitTabSelection
     unitStatusSelection unitStatusTabSelection gfTextTabSelection gfTextSlotSelection
@@ -77,6 +77,10 @@ local function MigrateMenuState(state, oldVersion)
     -- Earlier menus saved "all" even when the player never opened Export.
     if state.profileExportKind == nil or (oldVersion < 8 and state.profileExportKind == "all") then
         state.profileExportKind = MENU_STATE_SCALAR_DEFAULTS.profileExportKind
+    end
+    -- Class Resource Colors no longer offers Astral Power: it has only a power bar color.
+    if oldVersion < 9 and state.colorsCPToken == "ASTRAL_POWER" then
+        state.colorsCPToken = MENU_STATE_SCALAR_DEFAULTS.colorsCPToken
     end
 end
 local MENU_STATE_SCALAR_KEYS = {}
