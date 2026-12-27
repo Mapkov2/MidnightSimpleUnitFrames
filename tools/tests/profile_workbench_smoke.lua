@@ -241,6 +241,9 @@ do
     end
     local unrelated = { changes = {
         { path = { "general", "outline" }, selected = true },
+        { path = { "swingTimers", "other", "outline" }, selected = true },
+        { path = { "swingTimers", "off", "border", "outline" }, selected = true },
+        { path = { "swingTimers", "main", "outline" }, provider = true, selected = true },
         { path = { "foreign", "player", "textBackdrop" }, provider = true, selected = true },
         { path = { "suiteModules", "other", "boldText" }, selected = true },
         { path = { "player", "other", "noOutline" }, selected = true },
@@ -267,6 +270,52 @@ do
     assert(db.target.fontStyle == nil, "removing a complete style map left an empty override")
     assert(mw.core.History.Undo() and db.target.fontStyle.textBackdrop == false)
     db.target.fontStyle = oldOwners
+    assert(mw.core.History.ClearHistory())
+end
+-- Forever labels the timer's text flags "Font outline". The bar itself remains independently selectable.
+if flavor == "Forever" then
+    local timer, hands = assert(mw.core.SwingTimer), { "main", "off", "ranged" }
+    local old = F.CopySnapshot(db.swingTimers)
+    for i, hand in ipairs(hands) do
+        assert(timer.Store(hand, "outline", i == 2 and "THICKOUTLINE" or ""))
+        assert(timer.Store(hand, "fontSize", 10 + i))
+        assert(timer.Store(hand, "width", 240 + i))
+    end
+    assert(mw.core.History.ClearHistory())
+    local incoming = assert(W.Snapshot())
+    for i, hand in ipairs(hands) do
+        local bar = incoming.core.swingTimers[hand]
+        bar.outline, bar.fontSize, bar.width = i == 2 and "" or "THICKOUTLINE", 16 + i, 310 + i
+    end
+    local review = assert(W.ReviewSnapshot(incoming, "Timer text"))
+    W.Preserve(review, "fonts", true)
+    for _, change in ipairs(review.changes) do
+        if change.path[1] == "swingTimers" then
+            assert(change.selected == (change.path[3] == "width"), table.concat(change.path, "."))
+        end
+    end
+    assert(W.CommitReview(review))
+    for i, hand in ipairs(hands) do
+        assert(timer.Get(hand, "outline") == (i == 2 and "THICKOUTLINE" or ""))
+        assert(timer.Get(hand, "fontSize") == 10 + i and timer.Get(hand, "width") == 310 + i)
+    end
+    assert(mw.core.History.Undo() and timer.Get("off", "width") == 242)
+    local manual = assert(W.ReviewSnapshot(incoming, "Timer text selection"))
+    for _, change in ipairs(manual.changes) do
+        if table.concat(change.path, ".") == "swingTimers.off.outline" then change.selected = false end
+    end
+    assert(W.CommitReview(manual))
+    assert(timer.Get("off", "outline") == "THICKOUTLINE" and timer.Get("main", "outline") == "THICKOUTLINE")
+    assert(timer.Get("off", "fontSize") == 18 and timer.Get("off", "width") == 312)
+    assert(mw.core.History.Undo() and timer.Get("main", "outline") == "")
+    db.swingTimers.off = nil
+    assert(mw.core.History.ClearHistory())
+    local sparse = assert(W.ReviewSnapshot(incoming, "First off-hand timer"))
+    W.Preserve(sparse, "fonts", true)
+    assert(W.CommitReview(sparse))
+    assert(timer.Get("off", "outline") == timer.Default("off", "outline") and timer.Get("off", "fontSize") == timer.Default("off", "fontSize"))
+    assert(timer.Get("off", "width") == 312 and mw.core.History.Undo())
+    db.swingTimers = old
     assert(mw.core.History.ClearHistory())
 end
 -- Every kind of saved place stays with "Keep positions"; the sizes and growth directions beside them are imported.

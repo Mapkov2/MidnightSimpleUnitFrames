@@ -596,8 +596,15 @@ end
 local function FrameFonts(root)
     return UNIT_ROOTS[root] or ROOT_MODULES[root] == "groupframes"
 end
+local function SwingHand(root, hand)
+    return root == "swingTimers" and (hand == "main" or hand == "off" or hand == "ranged")
+end
+function Fields.ReviewFontGroup(root, key)
+    return key == "fontStyle" and FrameFonts(root) or SwingHand(root, key)
+end
 function Fields.ReviewFontStyle(path, provider)
     local name = path[#path]
+    if name == "outline" then return not provider and #path == 3 and SwingHand(path[1], path[2]) end
     if name ~= "boldText" and name ~= "noOutline" and name ~= "textBackdrop" then return false end
     if path[#path - 1] == "nameplates" then return true end
     if provider then return false end
@@ -616,9 +623,9 @@ function Fields.Diff(before, after, limit, scope)
         if failed or path[depth] == "blizzardEditModeSnapshot" or Fields.Equal(a,b) then return end
         if depth > 12 or #patch >= limit then failed=true
             return end
-        -- A frame can add or remove ownership of both lettering and name formatting in one map.
+        -- Both frame overrides and swing bars can add or remove font and non-font settings together.
         if scope == "review" and depth == 2 and (a == nil or b == nil) and type(a or b) == "table" and next(a or b)
-            and path[2] == "fontStyle" and FrameFonts(path[1]) then
+            and Fields.ReviewFontGroup(path[1], path[2]) then
             a, b = a or {}, b or {}
         end
         if type(a) == "table" and type(b) == "table" then

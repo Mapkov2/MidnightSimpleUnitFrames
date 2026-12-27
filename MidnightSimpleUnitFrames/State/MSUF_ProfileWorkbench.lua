@@ -584,9 +584,9 @@ function W.CommitReview(review)
             else
                 local path = change.path
                 Fields.Write(nextSnapshot.core, path, value)
-                if change.remove and #path == 3 and path[2] == "fontStyle" then
+                if change.remove and #path == 3 and Fields.ReviewFontGroup(path[1], path[2]) then
                     local owner, incoming = nextSnapshot.core[path[1]], review.after.core[path[1]]
-                    if not (incoming and incoming.fontStyle) and not next(owner.fontStyle) then owner.fontStyle = nil end
+                    if not (incoming and incoming[path[2]]) and not next(owner[path[2]]) then owner[path[2]] = nil end
                 end
             end
         end
