@@ -432,6 +432,8 @@ local API = {
     TargetHealthAnchor = TargetHealthAnchor,
     PartyCastAnchor = PartyCastAnchor,
     SetPlayerSpellCastColors = SetPlayerSpellCastColors,
+    -- Optional v1 getter for the native owner after anchoring and before SetUnit.
+    GetSharedUnitTooltipOwner = MSUF.Tooltips and MSUF.Tooltips.GetSharedUnitTooltipOwner,
     GetNativeUnitFrameTooltip = function() return MSUF.Tooltips.NativeUnitTooltip end,
     GetUnitFrameTooltipSetting = GetUnitFrameTooltipSetting,
     SetUnitFrameTooltipSetting = SetUnitFrameTooltipSetting,

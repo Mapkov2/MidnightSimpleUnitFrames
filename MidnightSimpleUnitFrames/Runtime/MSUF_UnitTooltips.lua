@@ -208,17 +208,20 @@ local function MSUF_NormalizeTooltipSettings(g)
 end
 
 local tooltipCache = {}
-local tooltipModifierWatcher, hoveredTooltipOwner, hoveredTooltipUnit
-local function MSUF_TrackUnitTooltipHover(owner, unit)
+local tooltipModifierWatcher, hoveredTooltipOwner, hoveredTooltipUnit, hoveredTooltipAllowed
+local hoverBuildPending
+local function MSUF_TrackUnitTooltipHover(owner, unit, allowed)
     if not owner or not unit then return end
     hoveredTooltipOwner = owner
     hoveredTooltipUnit = unit
+    hoveredTooltipAllowed, hoverBuildPending = allowed == true, nil
     if tooltipModifierWatcher then tooltipModifierWatcher:RegisterEvent("MODIFIER_STATE_CHANGED") end
 end
 local function MSUF_ClearUnitTooltipHover(owner)
     if owner ~= nil and hoveredTooltipOwner ~= owner then return end
     hoveredTooltipOwner = nil
     hoveredTooltipUnit = nil
+    hoveredTooltipAllowed, hoverBuildPending = nil, nil
     if tooltipModifierWatcher then tooltipModifierWatcher:UnregisterEvent("MODIFIER_STATE_CHANGED") end
 end
 -- Combat fast-path flag. hoverInert is true exactly when a hover cannot show a
@@ -282,6 +285,11 @@ local function MSUF_UnitInfo_IsSecret(value)
 end
 
 local useOwnedUnitTooltip = MSUF.Client.TaggedSecrets
+local sharedGameTooltip = MSUF.Client.IsRetail and not useOwnedUnitTooltip
+local nativeTooltipOwner
+if sharedGameTooltip then
+    function Tooltips.GetSharedUnitTooltipOwner() return nativeTooltipOwner end
+end
 local unitGameTooltip = GameTooltip
 if useOwnedUnitTooltip then
     -- The shared tooltip is protected in combat. Use Blizzard's native unit data on a frame we own.
@@ -302,22 +310,30 @@ end
 
 local function MSUF_AnchorGameTooltip(gt, owner, g, anchor)
     if anchor == TOOLTIP_ANCHOR_CURSOR then
-        gt:SetOwner(UIParent, "ANCHOR_CURSOR", 0, -100)
+        gt:SetOwner(owner or UIParent, "ANCHOR_CURSOR", 0, -100)
     elseif anchor == TOOLTIP_ANCHOR_FIXED then
-        gt:SetOwner(UIParent, "ANCHOR_NONE")
+        gt:SetOwner(owner or UIParent, "ANCHOR_NONE")
         MSUF_ApplyTooltipFixedPoint(gt, g, 16)
     else
         if type(GameTooltip_SetDefaultAnchor) == "function" then
             GameTooltip_SetDefaultAnchor(gt, owner or UIParent)
+            if sharedGameTooltip then
+                -- An external positioner may change the native owner before we supply the unit.
+                local native = gt:GetOwner()
+                if not MSUF_UnitInfo_IsSecret(native) then return native end
+                return nil
+            end
         elseif owner then
             gt:SetOwner(owner, "ANCHOR_RIGHT")
         else
             gt:SetOwner(UIParent, "ANCHOR_NONE")
         end
     end
+    return owner or UIParent
 end
 
 local function MSUF_ReleaseTrackedUnitTooltip(gt)
+    nativeTooltipOwner = nil
     if useOwnedUnitTooltip and gt._msufUnitTooltipOwner and tooltipModifierWatcher then
         tooltipModifierWatcher:UnregisterEvent("WORLD_CURSOR_TOOLTIP_UPDATE")
     end
@@ -326,12 +342,22 @@ local function MSUF_ReleaseTrackedUnitTooltip(gt)
     gt._msufUnitTooltipAnchor = nil
 end
 
+-- SetOwner can transfer a shared tooltip before its first Show, without firing OnHide.
+local function MSUF_OwnsTrackedTooltip(gt)
+    if not nativeTooltipOwner then return false end
+    local owned = gt:IsOwned(nativeTooltipOwner)
+    return not MSUF_UnitInfo_IsSecret(owned) and owned == true
+end
+
 local function MSUF_ClearTrackedGameTooltip(owner, force)
     local gt = unitGameTooltip
     if not MSUF_CanAccessUnitTooltip(gt) or gt._msufUnitTooltipOwner == nil then return end
     if not force and gt._msufUnitTooltipOwner ~= owner then return end
+    local owned = not sharedGameTooltip or MSUF_OwnsTrackedTooltip(gt)
     MSUF_ReleaseTrackedUnitTooltip(gt)
-    if gt:IsShown() then gt:Hide() end
+    if not owned then return end
+    local shown = gt:IsShown()
+    if not MSUF_UnitInfo_IsSecret(shown) and shown then gt:Hide() end
 end
 
 if unitGameTooltip then unitGameTooltip:HookScript("OnHide", MSUF_ReleaseTrackedUnitTooltip) end
@@ -615,6 +641,7 @@ do
         -- draw this unit's profile on its tooltip: the frame is still hovered.
         local portrait = owner.MSUFPortraitClickTarget
         if not ((portrait and portrait._msufPortraitHovered) or (owner.IsMouseOver and owner:IsMouseOver())) then return end
+        if sharedGameTooltip and not MSUF_OwnsTrackedTooltip(tooltip) then return end
         if MSUF_UnitInfo_PlainBoolean(UnitIsPlayer(unit)) ~= true then return end
         if not RaiderIOSetting("enableUnitTooltips", true) then return end
         if RaiderIOSetting("showScoreModifier", false) then
@@ -640,14 +667,16 @@ do
     end
 end
 
+local function MSUF_DeferUnitTooltipForRegen(owner, mode)
+    if mode == TOOLTIP_MODE_COMBAT_MODIFIER and owner and owner == hoveredTooltipOwner then hoverBuildPending = true end
+    return false
+end
+
 Tooltips.ShowUnit = function(owner, unit, opts)
     if not unit then return false end
     local exists = UnitExists(unit)
     if not MSUF_UnitInfo_IsSecret(exists) and not exists then return false end
     local cache = MSUF_GetTooltipCache()
-    if cache.mode == TOOLTIP_MODE_MODIFIER or cache.mode == TOOLTIP_MODE_COMBAT_MODIFIER and InCombat() then
-        MSUF_TrackUnitTooltipHover(owner, unit)
-    end
     local g = cache.general
     local provider, anchor = cache.provider, cache.anchor
     -- Fast disabled path: when the mode is NEVER, never reach gt:SetUnit (the
@@ -656,9 +685,11 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     if cache.mode == TOOLTIP_MODE_NEVER and not (opts and opts.ignoreMode == true) then
         return false
     end
-    if not (opts and opts.ignoreMode == true) and not MSUF_TooltipModeAllowed(cache.mode, cache.modifier) then
-        return false
+    local allowed = opts and opts.ignoreMode == true or MSUF_TooltipModeAllowed(cache.mode, cache.modifier)
+    if cache.mode == TOOLTIP_MODE_MODIFIER or cache.mode == TOOLTIP_MODE_COMBAT_MODIFIER and InCombat() then
+        MSUF_TrackUnitTooltipHover(owner, unit, allowed)
     end
+    if not allowed then return false end
     if opts and opts.provider == TOOLTIP_PROVIDER_MSUF then
         provider = TOOLTIP_PROVIDER_MSUF
     end
@@ -678,24 +709,26 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     -- Dedupe: re-hovering the same frame/unit (mouse jitter, or OnEnter
     -- re-firing) must not rebuild or re-anchor the tooltip. It is still ours
     -- while it shows, carries this owner/unit/anchor stamp and belongs to the
-    -- frame MSUF_AnchorGameTooltip handed to SetOwner (UIParent for the cursor
-    -- and fixed anchors). Never read the displayed unit back: GameTooltip:GetUnit
+    -- native owner established by the anchor. Never read the displayed unit back: GameTooltip:GetUnit
     -- resolves it through UnitTokenFromGUID, which is secret for an
     -- identity-restricted unit (an enemy player in an arena or battleground),
     -- and comparing that secret raises.
     local gt = unitGameTooltip
-    if not MSUF_CanAccessUnitTooltip(gt) then return false end
-    local tooltipOwner = owner or UIParent
-    if anchor == TOOLTIP_ANCHOR_CURSOR or anchor == TOOLTIP_ANCHOR_FIXED then tooltipOwner = UIParent end
+    if not MSUF_CanAccessUnitTooltip(gt) then return MSUF_DeferUnitTooltipForRegen(owner, cache.mode) end
+    local tooltipOwner = owner
+    if not sharedGameTooltip and (anchor == TOOLTIP_ANCHOR_CURSOR or anchor == TOOLTIP_ANCHOR_FIXED) then
+        tooltipOwner = UIParent
+    end
     if gt._msufUnitTooltipOwner == owner
         and gt._msufUnitTooltipUnit == unit
         and gt._msufUnitTooltipAnchor == anchor
-        and gt.IsShown and gt:IsShown()
-        and gt.IsOwned and gt:IsOwned(tooltipOwner) then
-        return true
+        and gt.IsShown and gt.IsOwned and MSUF_OwnsTrackedTooltip(gt) then
+        local visible = gt:IsShown()
+        if MSUF_UnitInfo_IsSecret(visible) then return false end
+        if visible then return true end
     end
     HidePlayerInfoTooltip()
-    MSUF_AnchorGameTooltip(gt, owner, g, anchor)
+    nativeTooltipOwner = MSUF_AnchorGameTooltip(gt, tooltipOwner, g, anchor)
     gt._msufUnitTooltipOwner = owner
     gt._msufUnitTooltipUnit = unit
     gt._msufUnitTooltipAnchor = anchor
@@ -703,11 +736,12 @@ Tooltips.ShowUnit = function(owner, unit, opts)
     local shown = gt:SetUnit(unit)
     if MSUF_UnitInfo_IsSecret(shown) or shown == false then
         MSUF_ClearTrackedGameTooltip(owner)
-        return false
+        return MSUF_DeferUnitTooltipForRegen(owner, cache.mode)
     end
     -- Legacy SetUnit builds the lines without a success result or calling Show.
     if not useOwnedUnitTooltip and shown == nil then gt:Show() end
     local visible = gt:IsShown()
+    if MSUF_UnitInfo_IsSecret(visible) then return false end
     if useOwnedUnitTooltip and visible == true and tooltipModifierWatcher then
         tooltipModifierWatcher:RegisterEvent("WORLD_CURSOR_TOOLTIP_UPDATE")
     end
@@ -716,8 +750,11 @@ end
 --- The frame whose unit the open MSUF panel or Game tooltip describes, or nil. The Edit Mode sample describes none.
 Tooltips.PanelOwner = function()
     local panel = MSUF_PlayerInfoFrame
-    return panel and panel._msufEditPreviewActive ~= true and panel:IsShown() and panelOwner
-        or unitGameTooltip._msufUnitTooltipOwner
+    if panel and panel._msufEditPreviewActive ~= true and panel:IsShown() and panelOwner then return panelOwner end
+    local owner = unitGameTooltip._msufUnitTooltipOwner
+    if not owner or not sharedGameTooltip then return owner end
+    if MSUF_CanAccessUnitTooltip(unitGameTooltip) and MSUF_OwnsTrackedTooltip(unitGameTooltip) then return owner end
+    return nil
 end
 Tooltips.HideUnit = function(owner)
     MSUF_ClearUnitTooltipHover(owner)
@@ -732,12 +769,12 @@ end
 --- Another unit took the hovered frame's token: describe it in the tooltip that is open for the frame. Close that one
 --- first, because ShowUnit keeps a Game tooltip that shows the same token.
 Tooltips.RefreshUnit = function(owner, unit)
-    if unitGameTooltip._msufUnitTooltipOwner ~= owner and Tooltips.PanelOwner() ~= owner then return end
+    if Tooltips.PanelOwner() ~= owner then return end
     Tooltips.HideUnit(owner)
     Tooltips.ShowUnit(owner, unit)
 end
 
-local function MSUF_HandleTooltipModifier()
+local function MSUF_HandleTooltipModifier(combatEnded)
     local cache = MSUF_GetTooltipCache()
     local owner = hoveredTooltipOwner
     -- A roster change can hand a party or raid button another unit while the mouse rests on it.
@@ -749,7 +786,16 @@ local function MSUF_HandleTooltipModifier()
         MSUF_ClearUnitTooltipHover(owner)
         return
     end
-    if MSUF_TooltipModeAllowed(cache.mode, cache.modifier) then
+    -- Either side of a modifier may still be held when another key changes.
+    local allowed = MSUF_TooltipModeAllowed(cache.mode, cache.modifier)
+    if allowed == hoveredTooltipAllowed then
+        -- A permitted build can fail in combat. Leave any replacement tooltip alone at regen.
+        if not (combatEnded and hoverBuildPending and MSUF_CanAccessUnitTooltip(unitGameTooltip)) then return end
+        local shown = unitGameTooltip:IsShown()
+        if MSUF_UnitInfo_IsSecret(shown) or shown then return end
+    end
+    hoveredTooltipAllowed, hoverBuildPending = allowed, nil
+    if allowed then
         Tooltips.ShowUnit(owner, unit)
     elseif cache.provider == TOOLTIP_PROVIDER_MSUF then
         HidePlayerInfoTooltip()
@@ -760,11 +806,11 @@ end
 
 -- "In combat only while holding a key" at a combat edge: the open tooltip closes unless the key is held and is
 -- watched from then on; the end of combat shows the hovered frame's tooltip again and stops watching the key.
-local function MSUF_ApplyTooltipCombatEdge()
+local function MSUF_ApplyTooltipCombatEdge(event)
     local inCombat = InCombat()
     local owner = inCombat and Tooltips.PanelOwner()
-    if owner then MSUF_TrackUnitTooltipHover(owner, owner.MSUFUnitKey or unitGameTooltip._msufUnitTooltipUnit) end
-    MSUF_HandleTooltipModifier()
+    if owner then MSUF_TrackUnitTooltipHover(owner, owner.MSUFUnitKey or unitGameTooltip._msufUnitTooltipUnit, true) end
+    MSUF_HandleTooltipModifier(not inCombat and event == "PLAYER_REGEN_ENABLED")
     if not inCombat then MSUF_ClearUnitTooltipHover() end
 end
 
@@ -785,7 +831,7 @@ MSUF_RecomputeHoverInert = function(event)
         inert = false
         if event and mode == TOOLTIP_MODE_COMBAT_MODIFIER then
             InCombat(event) -- The rest of this event's work asks without it.
-            MSUF_ApplyTooltipCombatEdge()
+            MSUF_ApplyTooltipCombatEdge(event)
         end
     end
     if inert == Tooltips.hoverInert then return end

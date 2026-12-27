@@ -122,9 +122,10 @@ local function Boot(flavor, withRaiderIO, ptr)
         self:RunPostCalls()
         if ptr then self:Show(); return true end
     end
-    function gt:IsShown() return self.shown end
+    function gt:IsShown() return state.secretShown and SECRET or self.shown end
     function gt:Show() self.shown = true end
     function gt:Hide()
+        Check(not state.secretShown, "hid a tooltip whose visibility was secret")
         if not self.shown then return end
         self.shown = false
         local onHide = self.scripts and self.scripts.OnHide
@@ -147,6 +148,62 @@ local function Boot(flavor, withRaiderIO, ptr)
     local frame = env.CreateFrame("Button", nil, env.UIParent)
     frame.mouseOver = true
     return world, env, Tooltips, gt, frame, state
+end
+
+local function RunSharedOwner(flavor, env, tooltips, tip, owner, state)
+    for _, anchor in ipairs({ "CURSOR", "FIXED", "EXTERNAL" }) do
+        env.MSUF_DB.general.unitTooltipAnchor = anchor
+        Check(tooltips.ShowUnit(owner, "party1") and tip:IsOwned(owner), flavor .. ": wrong " .. anchor .. " owner")
+        local calls = state.unitCalls
+        Check(tooltips.ShowUnit(owner, "party1") and state.unitCalls == calls, "identical hover rebuilt the unit")
+        tooltips.RefreshUnit(owner, "party1")
+        Check(state.unitCalls == calls + 1 and tooltips.PanelOwner() == owner, "unit change lost the hovered frame")
+        tip:Hide()
+        Check(tip._msufUnitTooltipOwner == nil and tooltips.PanelOwner() == nil, "OnHide retained the unit frame")
+
+        -- A different owner can take over before the first Show, without an OnHide.
+        local count = #state.drawn
+        local first = { kind = UNIT_TYPE, callback = function(t) t:SetOwner(env.UIParent, "ANCHOR_NONE") end }
+        table.insert(state.postCalls, 1, first)
+        Check(tooltips.ShowUnit(owner, "party1") and tip:IsOwned(env.UIParent), "missing foreign tooltip")
+        table.remove(state.postCalls, 1)
+        Check(#state.drawn == count and tooltips.PanelOwner() == nil, "the previous unit still owns the profile")
+        calls = state.unitCalls
+        tooltips.RefreshUnit(owner, "party1")
+        tooltips.HideUnit(owner)
+        Check(tip:IsShown() and tip:IsOwned(env.UIParent) and state.unitCalls == calls, "refresh or leave took another tooltip")
+        Check(tooltips.ShowUnit(owner, "party1") and tip:IsOwned(owner), "a new hover did not reclaim the tooltip")
+        tooltips.HideUnit(owner)
+        Check(not tip:IsShown() and tooltips.PanelOwner() == nil, "leave kept the owned tooltip")
+    end
+end
+
+local function RunExternalOwner(env, tooltips, tip, owner, state)
+    local defaultAnchor = env.GameTooltip_SetDefaultAnchor
+    env.GameTooltip_SetDefaultAnchor = function(t, frame)
+        defaultAnchor(t, frame)
+        t:SetOwner(env.UIParent, "ANCHOR_NONE")
+    end
+    env.MSUF_DB.general.unitTooltipAnchor = "EXTERNAL"
+    local profiles = #state.drawn
+    Check(tooltips.ShowUnit(owner, "party1") and tip:IsOwned(env.UIParent), "missing external anchor")
+    Check(tooltips.PanelOwner() == owner and #state.drawn == profiles + 1, "external anchor lost the logical unit")
+    local calls = state.unitCalls
+    Check(tooltips.ShowUnit(owner, "party1") and state.unitCalls == calls, "external anchor rebuilt the same tooltip")
+    tooltips.RefreshUnit(owner, "target")
+    Check(tip.unit == "target" and tip:IsOwned(env.UIParent), "external anchor lost the next unit")
+    tooltips.HideUnit(owner)
+    Check(not tip:IsShown() and tooltips.PanelOwner() == nil, "external tooltip survived leave")
+
+    -- A transfer back to the logical frame during SetUnit is still a different native owner.
+    table.insert(state.postCalls, 1, { kind = UNIT_TYPE, callback = function(t) t:SetOwner(owner, "ANCHOR_NONE") end })
+    Check(tooltips.ShowUnit(owner, "party1") and tip:IsOwned(owner), "missing transfer during external build")
+    table.remove(state.postCalls, 1)
+    Check(tooltips.PanelOwner() == nil and #state.drawn == profiles + 1, "external transfer inherited our profile")
+    tooltips.HideUnit(owner)
+    Check(tip:IsShown(), "external transfer lost its new tooltip")
+    tip:Hide()
+    env.GameTooltip_SetDefaultAnchor = defaultAnchor
 end
 
 local function RunWithRaiderIO(flavor)
@@ -211,6 +268,10 @@ local function RunWithRaiderIO(flavor)
     function other:GetPrimaryTooltipData() return self.data end
     state.postCalls[1].callback(other, other.data)
     Check(#state.drawn == count + 1, flavor .. ": another tooltip got a profile")
+    if flavor == "Mainline" or flavor == "Forever" then
+        RunSharedOwner(flavor, env, Tooltips, gt, frame, state)
+        RunExternalOwner(env, Tooltips, gt, frame, state)
+    end
 end
 
 local function RunPTR()
@@ -466,6 +527,93 @@ local function RunUnitChanges(flavor, ptr)
         world:LeaveCombat()
         Reads(nil, "after a fight the mouse left in")
         Becomes(change, "Hogger")
+    end
+    if world.core.Client.IsRetail then
+        local access = gt.CanBeAccessedInContext
+        db.general.unitTooltipProvider, db.general.unitTooltipMode = "GAME", "COMBAT_MODIFIER"
+        Tooltips.Refresh()
+        for _, failure in ipairs({ "unavailable", "failed", "secretShown" }) do
+            for _, held in ipairs({ true, false }) do
+                place = failure .. (held and " on hover" or " on ALT")
+                world:EnterCombat()
+                alt = held
+                gt.CanBeAccessedInContext = function() return failure ~= "unavailable" end
+                state.rejectUnit = failure ~= "unavailable"
+                state.secretShown = failure == "secretShown"
+                local calls = state.unitCalls
+                Mouse(frame, true)
+                if not held then Key(true) end
+                state.secretShown = false
+                local attempted = calls + (state.rejectUnit and 1 or 0)
+                Check(WatchesKey() and not gt:IsShown() and state.unitCalls == attempted, place .. ": missing denial")
+                gt.CanBeAccessedInContext, state.rejectUnit = access, false
+                world:FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+                Check(state.unitCalls == attempted, place .. ": SHIFT repeated a rejected build")
+                world:LeaveCombat()
+                Expect(true, "after combat ended")
+                Check(not WatchesKey() and state.unitCalls == attempted + 1, place .. ": expected exactly one build at regen")
+                Mouse(frame, false)
+            end
+        end
+        local calls = state.unitCalls
+        state.secretShown = true
+        Check(Tooltips.ShowUnit(frame, "target") == false, "secret visibility escaped from ShowUnit")
+        Check(Tooltips.ShowUnit(frame, "target") == false and state.unitCalls == calls + 1, "secret visibility caused a rebuild")
+        state.secretShown = false
+        Tooltips.HideUnit(frame)
+        for _, leave in ipairs({ true, false }) do
+            alt = true
+            world:EnterCombat()
+            state.rejectUnit = true
+            Mouse(frame, true)
+            state.rejectUnit = false
+            if leave then
+                Mouse(frame, false)
+            else
+                gt:SetOwner(env.UIParent, "ANCHOR_NONE")
+                gt:SetUnit("party1")
+                gt:Show()
+            end
+            local calls = state.unitCalls
+            world:LeaveCombat()
+            Check(not WatchesKey() and state.unitCalls == calls, "regen reclaimed a cancelled or occupied tooltip")
+            if not leave then
+                Check(gt:IsShown() and gt:IsOwned(env.UIParent), "regen closed the replacement tooltip")
+                Mouse(frame, false)
+                gt:Hide()
+            end
+        end
+        alt = false
+    end
+    if not ptr and world.core.Client.IsRetail then
+        for _, mode in ipairs({ "MODIFIER", "COMBAT_MODIFIER" }) do
+            if mode == "COMBAT_MODIFIER" then world:EnterCombat() end
+            alt = true
+            Hover(change, frame, "GAME", "CURSOR", mode)
+            gt:SetOwner(env.UIParent, "ANCHOR_NONE")
+            gt:SetUnit("party1")
+            local calls = state.unitCalls
+            world:FireEvent("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+            world:FireEvent("MODIFIER_STATE_CHANGED", "RALT", 1)
+            world:FireEvent("MODIFIER_STATE_CHANGED", "LALT", 0)
+            Check(gt:IsOwned(env.UIParent) and gt:IsShown() and state.unitCalls == calls, "held ALT reclaimed a foreign tooltip")
+            alt = false
+            world:FireEvent("MODIFIER_STATE_CHANGED", "RALT", 0)
+            Check(gt:IsShown() and gt:IsOwned(env.UIParent), "releasing ALT hid a foreign tooltip")
+            Key(true)
+            Check(gt:IsOwned(frame) and state.unitCalls == calls + 1, "pressing ALT again lost the unit")
+            gt:SetOwner(env.UIParent, "ANCHOR_NONE")
+            gt:SetUnit("party1")
+            if mode == "COMBAT_MODIFIER" then
+                world:LeaveCombat()
+                Check(gt:IsOwned(env.UIParent) and not WatchesKey(), "combat end reclaimed an already permitted tooltip")
+            end
+            Mouse(frame, false)
+            Mouse(frame, true)
+            Check(gt:IsOwned(frame), "a genuine hover could not reclaim the unit")
+            Mouse(frame, false)
+            alt = false
+        end
     end
     -- The Suite's page asks which choices this Core knows before it offers them.
     local api = world.core.HostAPI
