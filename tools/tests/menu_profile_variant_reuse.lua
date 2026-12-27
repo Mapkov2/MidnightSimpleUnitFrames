@@ -466,4 +466,74 @@ assert(V.RecordingName() == "A" and db.general.anchorToCooldown == true, "record
 assert(V.SaveRecording()) Settle()
 assert(db.general.anchorToCooldown == true and Saved("A") == true, "recording dropped a waiting setting")
 assert(V.Replace(db, valid)) Settle()
+-- Inserting the first review must leave all open editors bound to their unsaved values.
+do
+    local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    env.C_EncodingUtil = codec.New()
+    env.Enum.CompressionMethod, env.Enum.CompressionLevel = codec.CompressionMethod, codec.CompressionLevel
+    assert(V.Replace(db, { version = 1, entries = {
+        { name = "Caves", conditions = { context = "party", display = { minWidth = 100 } }, patch = {} },
+    } }))
+    M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+    local page = M.cache.profiles
+    assert(M.Widgets.EnsureSectionContent(page.sections.profiles_io))
+    local function Type(path, text)
+        local box = Control(path)
+        box:SetText(text)
+        MW.FireScript(box, "OnTextChanged", true)
+    end
+    local function Draft()
+        assert(Control("variant.select"):GetValue() == "Caves" and Control("variant.name"):GetText() == "Outdoors")
+        assert(Control("variant.condition.context"):GetValue() == "solo" and Control("variant.condition.dark"):GetValue() == "off")
+        assert(Control("variant.condition.hotkey"):GetValue() == 3 and not Control("variant.enabled"):GetChecked())
+        if arg[6] == "specs" then assert(Control("variant.spec.1"):GetChecked()) end
+        if flavor == "Forever" then assert(Control("variant.condition.input.mode"):GetValue() == "gamepad") end
+        assert(Control("sync.group.name"):GetText() == "Team" and Control("display.name"):GetText() == "Desk")
+        assert(V.Find(db, "Caves").conditions.context == "party")
+    end
+    local text = assert(mw.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
+    Control("variant.condition.context")._msuf2OnValueChanged("solo")
+    Control("variant.condition.dark")._msuf2OnValueChanged("off")
+    Control("variant.condition.hotkey")._msuf2OnValueChanged(3)
+    Control("variant.enabled"):Click()
+    if arg[6] == "specs" then Control("variant.spec.1"):Click() end
+    if flavor == "Forever" then Control("variant.condition.input.mode")._msuf2OnValueChanged("gamepad") end
+    Type("variant.name", "Outdoors")
+    Type("display.name", "Desk")
+    Type("sync.group.name", "Team")
+    Type("import.export.buffer", text)
+    Settle()
+    Draft()
+    mw.core.Util.InCombat("PLAYER_REGEN_DISABLED")
+    assert(not M.ProfileWorkbenchUI.ReviewImport(text) and not page.sections.workbench_review)
+    mw.world.widgets:SetCombat(true)
+    assert(not M.ProfileWorkbenchUI.ReviewImport(text) and not page.sections.workbench_review)
+    mw.world.widgets:SetCombat(false)
+    mw.core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    for i = 1, 2 do
+        Control("import.review"):Click() Settle()
+        assert(M.ProfileWorkbenchUI.HasReview())
+        Draft()
+        assert(page == M.cache.profiles and page.sections.workbench_review, "review replaced the page")
+    end
+    Control("variant.conditions.save"):Click() Settle()
+    local saved = V.Find(db, "Caves")
+    assert(saved.conditions.context == "solo" and saved.conditions.dark == false and saved.conditions.manual)
+    assert(saved.hotkey == 3 and saved.enabled == false and saved.conditions.display.minWidth == 100)
+    if arg[6] == "specs" then assert(saved.conditions.specs["71"]) end
+    if flavor == "Forever" then assert(saved.conditions.inputMode == "gamepad") end
+    Type("variant.name", "Stale")
+    Control("variant.condition.context")._msuf2OnValueChanged("raid")
+    assert(V.Replace(db, { version = 1, entries = { { name = "Caves", conditions = { context = "world" }, patch = {} } } }))
+    M.RequestRefresh(page.context, "profiles-change") Settle()
+    assert(Control("variant.condition.context"):GetValue() == "world" and Control("variant.name"):GetText() == "")
+    Type("variant.name", "Old profile")
+    Control("variant.condition.context")._msuf2OnValueChanged("raid")
+    account.profiles.Player.profileVariants = mw.core.ProfileFields.Copy(db.profileVariants)
+    assert(mw.core.PublicGlobals.MSUF_SwitchProfile("Player"))
+    M.RequestRefresh(page.context, "profiles-change") Settle()
+    assert(Control("variant.condition.context"):GetValue() == "world" and Control("variant.name"):GetText() == "")
+    assert(not M.ProfileWorkbenchUI.HasReview())
+end
 print("PASS profile variant page reuse and editor lifecycle " .. flavor .. " " .. (arg[5] or "enUS") .. " specs=" .. #M.GetProfileSpecializations())

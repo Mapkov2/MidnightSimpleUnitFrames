@@ -393,7 +393,20 @@ function UI.Profiles(ctx, builder, width, part)
     elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
     elseif part == "review" then
         importReviewShown = ImportReviewValid()
-        if importReviewShown then Editor(ctx, builder, width, Import, nil, ReviewStamp) end
+        if importReviewShown then
+            Editor(ctx, builder, width, Import, nil, ReviewStamp)
+        else
+            -- Insert the first review at its normal place without replacing any draft editors.
+            local slot, order = #builder.layoutEntries + 1, #builder.collapsibles + 1
+            function ctx.entry.InsertImportReview()
+                ctx.entry.InsertImportReview = nil
+                PAGE, importReviewShown = "profiles", true
+                Editor(ctx, builder, width, Import, nil, ReviewStamp)
+                table.insert(builder.layoutEntries, slot, table.remove(builder.layoutEntries))
+                table.insert(builder.collapsibles, order, table.remove(builder.collapsibles))
+                builder:RequestRelayoutCollapsibles()
+            end
+        end
     elseif part == "inspector" then
         LazyEditor(ctx, builder, width, "workbench_inspector", "Changed settings and sources", 245, false, Inspector, InspectorStamp)
     end
@@ -406,14 +419,16 @@ function UI.ImportChanged(text)
     if state.reviewSection then ShowReviewCard(state.reviewSection, false) end
 end
 function UI.ReviewImport(text, legacyRetailSource)
-    if M.profileImportCreateNew == true then return false end
+    if M.profileImportCreateNew == true or M.BlockCombatAction() then return false end
     text = text or ""
     local review, why = W.ReviewImport(text, legacyRetailSource, M.profileIncludeBindings ~= false)
     M.profileImportString = text
     state.reviewSource, state.reviewProfile = text, M.EnsureDB()
     StartReview(review, "profiles")
     if not review then return Result(false, why) end
-    if importReviewShown then RefreshReview() else Refresh() end
+    RefreshReview()
+    local page = M.cache.profiles
+    if page and page.InsertImportReview then page.InsertImportReview() end
     return true
 end
 function UI.Colors(ctx, builder)
