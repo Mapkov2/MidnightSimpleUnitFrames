@@ -171,6 +171,17 @@ assert(ApplyGlobalScale(nil) == 0.95, "a profile without MSUF scaling undid a la
 assert(ApplyGlobalScale(0.7) == 0.7 and ApplyGlobalScale(0.6) == 0.6 and ApplyGlobalScale(nil) == 0.95,
     "giving the scale back did not restore the one before the takeover")
 ApplyGlobalScale(0.7)
+do
+    local getScale, getBool, getCVar, getScreen = core.HostAPI.GetBlizzardUiScale, env.GetCVarBool, env.GetCVar, env.GetPhysicalScreenSize
+    env.GetCVarBool = function(key) assert(key == "useUiScale") return true end
+    env.GetCVar = function(key) assert(key == "uiScale") return "0.95" end
+    assert(getScale() == .95, "setup must project the manual Blizzard scale")
+    env.GetCVarBool = function() return false end
+    env.GetPhysicalScreenSize = function() return 1920, 1080 end
+    assert(getScale() == 768 / 1080 and env.UIParent:GetScale() == .7 and g.UIScale.Enabled,
+        "automatic scale preview must leave the active overlay untouched")
+    env.GetCVarBool, env.GetCVar, env.GetPhysicalScreenSize = getBool, getCVar, getScreen
+end
 core.PublicGlobals.MSUF_ResetGlobalUiScale(true)
 h:RunTimers()
 env.UIParent:SetScale(1.1)

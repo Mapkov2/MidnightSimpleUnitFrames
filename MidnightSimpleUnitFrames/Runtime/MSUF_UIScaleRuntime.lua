@@ -292,6 +292,8 @@ end
     if blizzardUiParentScale and blizzardUiParentScale > 0 then return Clamp(blizzardUiParentScale, 0.3, 2.0) end
     return nil
 end
+MSUF.GetBlizzardUiScale = GetBlizzardCVarScale
+
 -- Options may not be loaded. The visible menu owns its own viewport layout.
 local function RefreshVisibleMenuViewport()
     if M.frame and M.frame:IsShown() and not M.frame._msuf2Minimized and M.ApplyMenuFrameScale then

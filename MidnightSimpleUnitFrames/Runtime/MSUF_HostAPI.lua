@@ -417,6 +417,7 @@ local API = {
     end,
     PlaySetupSound = MSUF.PlaySetupSound,
     QuickSetup = function(open) return MSUF.FirstLoad6.QuickSetup(open) end,
+    GetBlizzardUiScale = MSUF.GetBlizzardUiScale,
     ApplyUIScaleProfile = ApplyUIScaleProfile,
     SetResourceStack = SetResourceStack,
     SetClassPowerPlate = function(parent, width, height, legacy)
