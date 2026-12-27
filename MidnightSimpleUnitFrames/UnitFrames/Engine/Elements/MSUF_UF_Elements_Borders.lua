@@ -1149,7 +1149,6 @@ local function RuntimeHighlightBorderLevel(frame, cfg, key)
   if key == "dispel" then return frame._msufBorderRuntimeLevelDispel or BORDER_LEVEL_OVER_NATIVE_DISPEL end
   if key == "aggro" then return frame._msufBorderRuntimeLevelAggro or HighlightBorderLevel(cfg, key) end
   if key == "purge" then return frame._msufBorderRuntimeLevelPurge or HighlightBorderLevel(cfg, key) end
-  if key == "bossTarget" then return frame._msufBorderRuntimeLevelBossTarget or HighlightBorderLevel(cfg, key) end
   return BORDER_LEVEL_OVER_NATIVE_DISPEL
 end
 
@@ -1223,6 +1222,11 @@ local function ApplyNormalBorder(frame, cfg)
   HideResolvedBorder(frame)
 end
 
+local function ApplyBossTargetBorder(frame, cfg)
+  return ApplyResolvedBorder(frame, cfg, "bossTarget", frame._msufBorderRuntimeLevelBossTarget or HighlightBorderLevel(cfg, "bossTarget"),
+    frame._msufBorderRuntimeHighlightThickness, BossTargetColor(cfg))
+end
+
 local function ApplyHighlightBorder(frame, cfg, key, testActive, threatKnown, threat)
   if key == "dispel" then
     if testActive and DispelTestApplies(frame) then
@@ -1262,8 +1266,7 @@ local function ApplyHighlightBorder(frame, cfg, key, testActive, threatKnown, th
   elseif key == "bossTarget" then
     if BossIndicator and not BossIndicator.HasBorder(cfg) then return false end
     if (testActive and BossTargetTestApplies(frame)) or BossTargetState(frame, cfg) then
-      return ApplyResolvedBorder(frame, cfg, key, RuntimeHighlightBorderLevel(frame, cfg, key),
-        frame._msufBorderRuntimeHighlightThickness, BossTargetColor(cfg))
+      return ApplyBossTargetBorder(frame, cfg)
     end
   end
   return false
@@ -1276,10 +1279,7 @@ function Borders.PaintScene(frame, unit)
   if BossIndicator then
     local marker = BossIndicator.Apply(frame, boss and cfg or nil, 1)
     if marker then marker:Show() end
-    if boss and BossIndicator.HasBorder(cfg) and not AggroTestApplies(frame) then
-      ApplyResolvedBorder(frame, cfg, "bossTarget", RuntimeHighlightBorderLevel(frame, cfg, "bossTarget"),
-        frame._msufBorderRuntimeHighlightThickness, BossTargetColor(cfg))
-    end
+    if boss and BossIndicator.HasBorder(cfg) and not AggroTestApplies(frame) then ApplyBossTargetBorder(frame, cfg) end
   end
 end
 
@@ -1288,6 +1288,7 @@ function Borders.Create(frame)
   EnsureTexturedBorderPieces(frame)
 end
 
+local UpdateResolved
 function Borders.Apply(frame, spec)
   -- UnitFrames/Engine/MSUF_UF_Factory.lua owns the boss bar geometry and loads
   -- after the elements; a spec applies only once the core has loaded.
@@ -1297,7 +1298,10 @@ function Borders.Apply(frame, spec)
   local barLayout
   if MODERN_OUTLINE then barLayout = Borders.RefreshPixelGeometry(frame, nil, nil, nil, true) end
   local cfg = spec and spec.border
+  local bossSample
   if frame then
+    local scene = frame._msufPreviewScene
+    bossSample = scene and BossIndicator and IsBossUnit(frame._msufSceneUnit) and not scene.barOnly and scene.sample.bossTargetPreview
     local customPriority = cfg and cfg.prioEnabled == true and type(cfg.prioOrder) == "table"
     frame._msufBorderRuntimeCfg = cfg
     frame._msufBorderRuntimeGroup = group or nil
@@ -1321,19 +1325,26 @@ function Borders.Apply(frame, spec)
     frame._msufBorderVisualCfg = nil
     frame._msufBorderNormalReadyCfg = nil
     frame._msufBorderAggroReadyCfg = nil
-    if BossIndicator and (frame._msufBorderRuntimeBossUnit or frame._msufBossTargetIndicator) then
+    if not bossSample and BossIndicator and (frame._msufBorderRuntimeBossUnit or frame._msufBossTargetIndicator) then
       BossIndicator.Apply(frame, frame._msufBorderRuntimeBossUnit and cfg or nil)
     end
-    if not group or bossPresenceFrames[frame] then ConfigureBossPresence(frame, cfg) end
+    if frame._msufBorderRuntimeBossUnit or bossPresenceFrames[frame] then ConfigureBossPresence(frame, cfg) end
   end
-  if not (frame and (frame._msufBorderRuntimeNormal or frame._msufBorderRuntimeHighlight)) then
+  -- PaintScene owns the sample after auras. Only shaped bands need its color during preparation.
+  if bossSample and BossIndicator.HasBorder(cfg) and not AggroTestApplies(frame) then
+    if roundedVisualCallback then ApplyBossTargetBorder(frame, cfg) end
+  elseif not (frame and (frame._msufBorderRuntimeNormal or frame._msufBorderRuntimeHighlight)) then
     LayoutBorder(frame, 1)
     HideResolvedBorder(frame)
   elseif frame._msufBorderRuntimeHighlight == true then
     -- Native/Classic aura state or a Bars test highlight that applies here,
     -- even when the frame's own normal border is off.
-    LayoutBorder(frame, BorderHighlightThickness(cfg))
-    Borders.Update(frame, "MSUF_BORDER_APPLY", frame.MSUFUnitKey)
+    LayoutBorder(frame, frame._msufBorderRuntimeHighlightThickness)
+    if bossSample then
+      UpdateResolved(frame, false, false)
+    else
+      Borders.Update(frame, "MSUF_BORDER_APPLY", frame.MSUFUnitKey)
+    end
   else
     ApplyNormalBorder(frame, cfg)
   end
@@ -1438,7 +1449,7 @@ function Borders.Disable(frame)
   NotifyCastbarOutline(frame)
 end
 
-local function UpdateResolved(frame, threatKnown, threat)
+UpdateResolved = function(frame, threatKnown, threat)
   local cfg = frame and frame._msufBorderRuntimeCfg
   if cfg == nil and frame and frame.MSUFSpec then
     cfg = frame.MSUFSpec.border

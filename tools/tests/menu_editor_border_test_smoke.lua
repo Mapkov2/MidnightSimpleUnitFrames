@@ -363,6 +363,34 @@ if offered.boss then
         assert(body._msufBossTargetIndicator:IsShown() and box.handleBossTarget:IsShown(), label .. ": lost marker or handle")
     end
     CheckBoss("initial")
+    local scene = box._unitScene
+    local body = scene:Frame()
+    local marker = body._msufBossTargetIndicator
+    local hides, paints = 0, 0
+    local hide, setShown = marker.Hide, marker.SetShown
+    function marker:Hide()
+        hides = hides + 1
+        return hide(self)
+    end
+    function marker:SetShown(shown)
+        if not shown then hides = hides + 1 end
+        return setShown(self, shown)
+    end
+    for _, edge in pairs(body.MSUFBorderEdges) do
+        local color = edge.SetColorTexture
+        function edge:SetColorTexture(...)
+            paints = paints + 1
+            return color(self, ...)
+        end
+    end
+    local function Repeat(label, refresh)
+        paints, hides = 0, 0
+        assert(refresh(scene, true))
+        CheckBoss(label)
+        assert(hides == 0 and paints == 0, ("%s reset the sample (%d hides, %d edge paints)"):format(label, hides, paints))
+    end
+    Repeat("show", scene.Show)
+    Repeat("geometry", scene.RefreshGeometry)
     core.UFPreviewZoomPan.Step(box, 1)
     Settle()
     CheckBoss("zoom")
@@ -370,6 +398,43 @@ if offered.boss then
     box:RequestRefresh("UNIT_PREVIEW_ZOOM")
     Settle()
     CheckBoss("pan")
+    db.boss.bossTargetIndicatorAnchor = "TOPRIGHT"
+    db.boss.bossTargetIndicatorOffsetX = 12
+    db.boss.bossTargetIndicatorOffsetY = -7
+    db.general.highlightBorderThickness = 4
+    M.ApplyService.NoteWrite()
+    assert(scene:Show())
+    Repeat("changed anchor", scene.RefreshGeometry)
+    local point, parent, relative, x, y = marker:GetPoint()
+    assert(point == "TOPRIGHT" and parent == body and relative == point and x == 12 and y == -7, "stale boss anchor")
+    assert(body._msufBorderVisualThickness == 4, "stale boss highlight width")
+    if body._msufBorderPhysicalLayout then
+        local pixel = body._msufBossPhysicalPixel
+        local pixels = math.max(1, math.floor(4 * body:GetEffectiveScale() / pixel + 0.5))
+        assert(body._msufBorderPhysicalEdgeSize == pixel * pixels, "stale physical boss edge")
+    else
+        assert(body._msufBorderThickness == 4, "stale boss edge")
+    end
+    db.bars.barOutlineTexture = "BORDER:DIALOG"
+    M.ApplyService.NoteWrite()
+    assert(scene:Show())
+    local corner = assert(body.MSUFBorderTexturePieces[1])
+    assert(corner:IsShown(), "boss texture missing")
+    local spec = body.MSUFSpec
+    spec.width, spec.height = 177, 19
+    assert(scene:Show() and scene:RefreshGeometry(true))
+    assert(body._msufBorderTrueOutlineWidth == 177 and body._msufBorderTrueOutlineHeight == 19, "stale boss texture size")
+    for _, shape in ipairs({ "ROUNDED", "SLANTED" }) do
+        local enabled = shape == "ROUNDED" and "roundedFramesEnabled" or "slantedBarsEnabled"
+        body._msufRUFForcedStyle, db.bars[enabled] = shape, true
+        G.MSUF_ApplyRoundedUnitframes()
+        assert(scene:Show() and scene:RefreshGeometry(true))
+        CheckBoss(shape)
+        assert(body._msufRoundedBorderStyledRings._msufArtShown and not corner:IsShown(), "missing shaped outline")
+        body._msufRUFForcedStyle, db.bars[enabled] = nil, false
+        G.MSUF_ApplyRoundedUnitframes()
+        assert(scene:Show() and corner:IsShown(), "square outline did not return")
+    end
     assert(ui:SetScope("player"))
     Settle()
     local player = box._unitScene:Frame()
