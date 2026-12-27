@@ -727,6 +727,14 @@ else
     assert(swing.Get("main", "display") == "bar" and preview.samples.main.Bar:IsShown())
     local palette = ui.unitEditorWidgets[preview.fields.main.palette.key]
     assert(palette._msuf2TileFace and #palette.buttons == 6)
+    -- A translated palette name can wrap below the bar, e.g. the German Clean Modern caption.
+    for _, tile in ipairs(palette.buttons) do
+        local barBottom = tile.sample:GetHeight() - select(5, tile.sample:GetPoint(1))
+        local inset = select(5, tile._msuf2Label:GetPoint(1))
+        assert(tile:GetHeight() - barBottom - inset >= 2 * M.Theme.editorType.editorTile, "swing swatch covers a two-line caption")
+        assert(tile:GetHeight() - select(5, tile:GetPoint(1)) <= palette:GetHeight(), "swing tile extends past its palette")
+    end
+    assert(palette:GetHeight() <= palette:GetParent():GetHeight(), "swing palette extends past its row")
     local original = swing.Get("main", "color")
     local originalBack = swing.Get("main", "backgroundColor")
     local originalEdge = swing.Get("main", "borderColor")

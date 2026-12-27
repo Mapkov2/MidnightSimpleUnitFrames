@@ -284,7 +284,7 @@ local function BuildParts(hand)
     part.presence = Add("module", "Style", "Enable Swing Timer module")
     module.switchTip = "Replaces all built-in swing bars while enabled. Turning it off restores their previous visibility."
     Pick("display", "Style", 2, 66)
-    Pick("palette", "Colors", 3, 50)
+    Pick("palette", "Colors", 3) -- Keep the standard picture height for two caption lines below the swatch.
     Add("fill", "Between two swings").valueText = function(h) return M.Tr(Swing.Get(h, "fill") == "elapsed" and "Fills up" or "Drains") end
     Add("direction", "Direction").valueText = function(h) return M.Tr(options.direction.names[Swing.Get(h, "direction")]) end
     Add("opacity", "Opacity").valueText = function(h) return Swing.Get(h, "opacity") .. "%" end
