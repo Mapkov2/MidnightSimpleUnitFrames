@@ -444,6 +444,40 @@ Case("supported roster subscriptions", function()
     party.enabled = true
     GF.RefreshHeaderLayout()
     assert(runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"), "Party did not restart roster updates")
+
+    -- The capability gate costs two VM instructions on Mainline visual5/roster5, no extra calls.
+    h:SetRoster({ "player" })
+    party.showSolo, mythic.showSolo, mythic.showPlayer = false, true, true
+    raid.enabled, raid.showSolo, raid.showPlayer = true, true, true
+    GF.RefreshHeaderLayout()
+    assert(GF.headers.raid._msufGFKind == "raid", "ordinary solo raid must take precedence")
+    raid.enabled = false
+    GF.RefreshHeaderLayout()
+    local header = GF.headers.raid
+    assert((header ~= nil) == supported and GF.WantsLiveGroupHeader("raid") == supported,
+        "wrong solo Mythic selection on " .. flavor)
+    if supported then assert(header._msufGFKind == "mythicraid") end
+    h:EnterCombat()
+    party.enabled = false
+    h.core.ApplyService.RequestGroup("party", "rebuild", "GF_PAGE")
+    h:RunTimers()
+    h:LeaveCombat()
+    h:RunDeferred()
+    assert(GF.headers.raid == header and runtime:IsEventRegistered("GROUP_ROSTER_UPDATE") == supported,
+        "Party shutdown left the wrong solo header or driver")
+    h:SetRaid(6)
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:RunDeferred()
+    assert(not GF.headers.raid and mythic.enabled and mythic.showSolo and mythic.showPlayer,
+        "ordinary raid inherited a solo header or lost the saved layout")
+
+    raid.enabled = true
+    GF.RefreshHeaderLayout()
+    header = assert(GF.headers.raid)
+    raid.enabled, mythic.enabled = false, false
+    GF.Rebuild("party")
+    assert(not GF.headers.raid and not header:IsShown() and not runtime:IsEventRegistered("GROUP_ROSTER_UPDATE"),
+        "last layout disabled with a live raid header")
 end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")

@@ -355,7 +355,9 @@ local function SetRuntimeEventsEnabled(enabled, regenOnly)
   end
 end
 
+local SUPPORTS_MYTHIC_RAID = MSUF.Client.SupportsGroupKind("mythicraid")
 local function LiveRaidKind()
+  if not SUPPORTS_MYTHIC_RAID then return "raid" end
   local kind = GF.GetLiveRaidKind and GF.GetLiveRaidKind() or nil
   if kind == "mythicraid" then return "mythicraid" end
   if LiveGroupKind() == nil then
@@ -477,8 +479,9 @@ local function SetupWantedHeaders(kind, enteringCombat)
   if scope ~= "raid" and scope ~= "priority" then housingHidden.party = HiddenByEnvironment("party") end
   if scope ~= "priority" then housingHidden.raid = HiddenByEnvironment(raidKind) end
   if not AnyGroupFrameEnabled() then
-    if not scope or scope == "party" then RetireHeader("party") end
-    if not scope or scope == "raid" then RetireHeader("raid") end
+    -- No later roster pass can retire another scope once the driver stops.
+    RetireHeader("party")
+    RetireHeader("raid")
     RetireHeader("priority")
     return FinishOwnershipHandoff(), true
   end
