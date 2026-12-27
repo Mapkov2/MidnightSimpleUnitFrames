@@ -358,10 +358,10 @@ did = true
     did = ApplyPowerLayoutForUnit(unit) or did
     return did
 end
-function Apply.PublishInterruptSettings()
+function Apply.PublishInterruptSettings(current)
     -- Mark only work already queued. A new request from a subscriber needs its own notification.
     interruptSettingsSent = pendingCastbar
-    MSUF.Castbars.KickReady.KickReady_RefreshAll()
+    MSUF.Castbars.KickReady.KickReady_RefreshAll(current)
 end
 local function RefreshTargetedGeneral(reason, opt, alphaDeferred)
     opt = opt or {}

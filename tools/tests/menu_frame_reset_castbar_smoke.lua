@@ -42,9 +42,10 @@ do
             local widget, row, ui = Rows.Show(mw, unit, "general." .. key)
             assert(widget:IsEnabled() and not widget:GetChecked())
             local notices = 0
-            assert(core.KickReady.Register(owner, function(reason)
+            local function OnChange(reason)
                 if reason == "settings" then notices = notices + 1 end
-            end))
+            end
+            assert(core.KickReady.Register(owner, OnChange))
             widget:Click()
             Check("Switch", true, true)
             assert(notices == 1, unit .. " switch sent " .. notices .. " settings notifications")
@@ -71,6 +72,23 @@ do
             Check("Undo frame reset", true, true)
             assert(M.Redo())
             Check("Redo frame reset", false, false)
+            -- Confirm while the switch still has a full castbar pass pending.
+            widget, row, ui = Rows.Show(mw, unit, "general." .. key)
+            notices, prompt = 0, nil
+            assert(core.KickReady.Register(owner, OnChange))
+            widget:Click()
+            assert(g[key] and notices == 0)
+            ui.mod.adapter.HeaderSecondaryAction(unit).click()
+            prompt.onAccept()
+            assert(not g[key] and notices == 1, unit .. " " .. tostring(g[key]) .. " notices " .. notices)
+            Check("Early frame reset", false, false)
+            assert(notices == 1, unit .. " reset published twice before the next cast")
+            assert(M.Undo())
+            Check("Undo early reset", true, true)
+            assert(M.Redo())
+            Check("Redo early reset", false, false)
+            assert(notices == 3, unit .. " repeated a reset history notification")
+            core.KickReady.Unregister(owner)
             assert(M.Undo())
             Check("Undo before All frames", true, true)
             assert(M.ResetPageToDefaults("frame_defaults"))

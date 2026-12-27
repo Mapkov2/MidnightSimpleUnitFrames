@@ -1388,7 +1388,7 @@ local function ResyncSetterOnlySettings(before, source, resetKind, fullCastbarAp
             -- The full castbar appearance pass notifies consumers after applying the new look.
             MSUF.Castbars.KickReady.RefreshEngine()
         elseif resetKind ~= "castbar" then
-            MSUF.Castbars.KickReady.KickReady_RefreshAll(true)
+            ApplyService.PublishInterruptSettings(true)
         end
     end
     local all, buffs, debuffs = BlizzardAuraSettings(db)
