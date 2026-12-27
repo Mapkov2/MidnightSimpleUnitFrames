@@ -252,6 +252,13 @@ Is("MSUF_GetPowerBarBackgroundTintRGBA", .1, .9, .2, .6)
 Check(GF.ResolveFontFlags("party") == "OUTLINE,SLUG" and select(2, GF.ResolveFontColor("party")) == 1
     and select(2, GF.ResolveNameColor("party")) ~= nil, "the group font getters no longer answer for the active profile")
 Use(plain)
+local resolveFontColor = GF.ResolveFontColor
+GF.ResolveFontColor = function(kind, conf, ...)
+    Check(conf == plain.gf_party and select("#", ...) == 0, "active name fallback passed a redundant profile argument")
+    return resolveFontColor(kind, conf, ...)
+end
+Check(GF.ResolveNameColor("party", "MAGE") == 1, "wrong inherited name color")
+GF.ResolveFontColor = resolveFontColor
 Is("MSUF_GetConfiguredFontColor", 1, 1, 1)
 Is("MSUF_GetFontFlags", "OUTLINE")
 Is("MSUF_GetPowerBarBackgroundTintRGBA", .3, .2, .1, 1)

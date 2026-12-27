@@ -187,8 +187,8 @@ local function ClassNameColor(classToken)
 end
 
 --- Resolve name text color (CLASS / CUSTOM / DEFAULT fallback to font color)
-function GF.ResolveNameColor(kind, classToken, conf, general)
-    conf = conf or GF.GetConf(kind)
+function GF.ResolveNameColor(kind, classToken)
+    local conf = GF.GetConf(kind)
 
     --- When override active: use GF-local nameColorMode
     if FontKeyOwned(conf, "nameColorMode") then
@@ -200,11 +200,11 @@ function GF.ResolveNameColor(kind, classToken, conf, general)
         if mode == "CUSTOM" then
             return conf.nameColorR or 1, conf.nameColorG or 1, conf.nameColorB or 1
         end
-        return GF.ResolveFontColor(kind, conf, general)
+        return GF.ResolveFontColor(kind, conf)
     end
 
     --- No override: the shared custom color, else the global nameClassColor boolean (shared with UF)
-    local gen = general or MSUF_DB and MSUF_DB.general
+    local gen = MSUF_DB and MSUF_DB.general
     if gen and gen.nameColorMode == "CUSTOM" then
         return gen.nameColorR or 1, gen.nameColorG or 1, gen.nameColorB or 1
     end
@@ -214,7 +214,7 @@ function GF.ResolveNameColor(kind, classToken, conf, general)
     end
 
     --- DEFAULT: use global font color
-    return GF.ResolveFontColor(kind, conf, general)
+    return GF.ResolveFontColor(kind, conf)
 end
 
 --- Resolve name truncation
