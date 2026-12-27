@@ -356,10 +356,11 @@ local function RegisterInterruptReady()
             dependents = true, gate = box },
     })
     AddRows("interrupt_ready.placement", {
+        -- Engine and consumers paint the projections directly, including casts that start before a queued apply.
         { "kickReadyTimeMarker", "flowToggle", false, "Show interrupt availability markers", "MSUF2_KICK_TIME_MARKER",
-            after = GP.ApplyCastbarKickReady, gate = kick },
+            castbar = false, after = GP.ApplyKickReady, gate = kick },
         { "kickReadyTimeSegment", "flowToggle", false, "Shade cast time after interrupts recover", "MSUF2_KICK_TIME_SEGMENT",
-            after = GP.ApplyCastbarKickReady, gate = kick },
+            castbar = false, after = GP.ApplyKickReady, gate = kick },
         { "kickReadyAnchor", "dropdown", "RIGHT", "Anchor", "MSUF2_KICK_READY_ANCHOR",
             values = M.ValueTextList("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM", "Bottom"), gate = box },
         { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = box },

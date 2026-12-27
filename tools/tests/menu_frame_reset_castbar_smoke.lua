@@ -262,6 +262,35 @@ do
     mw.world:FireEvent("PLAYER_REGEN_ENABLED")
     mw:RunTimers()
     assert(rebuilds == 2 and notices == 2, "repeated nameplate change after combat")
+    -- A new enemy cast can start before combat releases the appearance queue.
+    if ready.timeProjectionSupported then
+        switch:Click()
+        mw:RunTimers()
+        for _, field in ipairs({ "marker", "segment" }) do
+            local key = field == "marker" and "kickReadyTimeMarker" or "kickReadyTimeSegment"
+            local widget = Rows.Show(mw, "all frames", "general." .. key)
+            assert(widget:IsEnabled() and not ready.Look()[field])
+            notices, rebuilds = 0, 0
+            widget:Click()
+            core.ApplyService.Quiesce(true)
+            mw.world.widgets:SetCombat(true)
+            mw:RunTimers()
+            assert(ready.Look()[field] and notices == 1, field .. " reached casts before its settings notification")
+            mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+            mw.world.widgets:SetCombat(false)
+            mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+            mw:RunTimers()
+            assert(notices == 1 and rebuilds == 1, field .. " repeated after combat")
+            widget:Click()
+            mw:RunTimers()
+            assert(not ready.Look()[field] and notices == 2 and rebuilds == 2)
+        end
+        switch:Click()
+        mw:RunTimers()
+    else
+        assert(not M.SupportsSearchTarget("opt_castbar", "general.kickReadyTimeMarker"))
+        assert(not M.SupportsSearchTarget("opt_castbar", "general.kickReadyTimeSegment"))
+    end
     core.SuiteLink.HasNameplateKickReady = hasPlates
 
     -- Direct bridge/full pairs also deliver the final look just once.
