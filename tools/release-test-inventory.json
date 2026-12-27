@@ -2404,6 +2404,15 @@
       ]
     },
     {
+      "test": "tools/tests/arena_prep_name_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/module_switch_runtime_smoke.lua",
       "phase": "runtime",
       "clients": [

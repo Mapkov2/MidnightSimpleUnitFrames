@@ -267,6 +267,16 @@ local function ApplyPrepFrame(frame, index)
     return true
 end
 
+-- Prep shows the spec even in a switched-off name, and the disabled name element
+-- never hides it again. The font string is not protected, so this may run in combat.
+local function HideDisabledPrepName(frame)
+    local name, spec = frame.nameText, frame.MSUFSpec
+    if name and spec and spec.showName == false then
+        name:Hide()
+        name._msufShown = false
+    end
+end
+
 local function ClearPrepFrame(frame)
     if not frame or frame._msufArenaPrepForced ~= true then return false end
     frame._msufArenaPrepForced = nil
@@ -277,6 +287,7 @@ local function ClearPrepFrame(frame)
     frame._msufLastNameRaw, frame._msufLastNameText, frame._msufLastNameShortenStamp = nil, nil, nil
     local name = frame.nameText
     if name then name._aText, name._aTextPlain = nil, nil end
+    HideDisabledPrepName(frame)
     local bar = frame.hpBar or frame.Health
     if bar then
         bar._msufMinMax, bar._msufHealthMaxReady = nil, nil
@@ -308,16 +319,26 @@ local function AnyLiveArenaUnit()
 end
 
 local function SyncPrepDisplay(event)
-    -- The prep room is out of combat by definition; never touch protected
-    -- frame visibility once combat lockdown is up.
-    if InCombat(event) then return end
-
     local numSpecs = tonumber(GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()) or 0
     numSpecs = math.max(0, math.min(MAX_ARENA, math.floor(numSpecs)))
     local wantPrep = ArenaEnabled()
         and MatchPreparing()
         and numSpecs > 0
     local prepCount = wantPrep and numSpecs or 0
+
+    -- The prep room is out of combat by definition; never touch protected
+    -- frame visibility once combat lockdown is up. A match that starts in
+    -- combat still takes the spec out of a switched-off name at once.
+    if InCombat(event) then
+        for index = 1, MAX_ARENA do
+            local frame = ArenaFrame(index)
+            if frame and frame._msufArenaPrepForced == true
+                and (index > prepCount or LiveUnitExists("arena" .. index)) then
+                HideDisabledPrepName(frame)
+            end
+        end
+        return
+    end
 
     -- Swap visibility ownership before writing the synthetic opponent data.
     -- Otherwise RegisterUnitWatch can immediately hide these unitless frames.
