@@ -102,7 +102,7 @@ local function GlobalRow(prefix, def)
         row.write = def.write()
     elseif not def.set then
         local after = def.after
-        row.write = { call = toggle and GP.SetGBool or GP.SetG, keyOnly = true, args = { reason, { castbar = true, preview = true } },
+        row.write = { call = toggle and GP.SetGBool or GP.SetG, keyOnly = true, args = { reason, { castbar = def.castbar ~= false, preview = true } },
             numberDefault = slider and fallback or nil, round = slider and not def.precise,
             fallback = kind == "dropdown" and default or nil,
             after = function(value)
@@ -324,26 +324,26 @@ local function RegisterInterruptReady()
     local toggles = {}
     for _, info in ipairs({ { "target", "Show on Target castbar" }, { "focus", "Show on Focus castbar" },
         { "boss", "Show on Boss castbars" }, { "arena", "Show on Arena castbars" } }) do
-        toggles[#toggles + 1] = { KICK_TOGGLES[info[1]], "flowToggle", false, info[2], "MSUF2_KICK_READY_ENABLE", after = GP.ApplyKickReady,
+        toggles[#toggles + 1] = { KICK_TOGGLES[info[1]], "flowToggle", false, info[2], "MSUF2_KICK_READY_ENABLE", after = GP.ApplyCastbarKickReady,
             dependents = true }
     end
     AddRows("interrupt_ready", toggles)
     AddRows("interrupt_ready", {
         { "kickReadyShowNameplates", "flowToggle", false, "Show on enemy nameplates (MSUF Suite)", "MSUF2_KICK_READY_ENABLE",
-            after = GP.ApplyKickReady, dependents = true, gate = GATES.nameplates },
+            castbar = false, after = GP.ApplyKickReady, dependents = true, gate = GATES.nameplates },
         { "kickReadyStyle", "dropdown", "border", "Indicator style", "MSUF2_KICK_READY_STYLE",
             values = M.ValueTextList("border", "Castbar border", "box", "Color box next to cast", "fill", "Unavailable cast fill"),
-            after = GP.ApplyKickReady, dependents = true, gate = kick },
+            after = GP.ApplyCastbarKickReady, dependents = true, gate = kick },
         { "kickReadySize", "slider", 16, "Indicator size", "MSUF2_KICK_READY_SIZE", range = { 8, 32, 1 }, after = GP.RequestCastPreviewRefresh,
             gate = GATES.kickSize },
-        { "kickReadyAutoSize", "flowToggle", true, "Auto-size to castbar height", "MSUF2_KICK_READY_AUTO", after = GP.ApplyKickReady,
+        { "kickReadyAutoSize", "flowToggle", true, "Auto-size to castbar height", "MSUF2_KICK_READY_AUTO", after = GP.ApplyCastbarKickReady,
             dependents = true, gate = box },
     })
     AddRows("interrupt_ready.placement", {
         { "kickReadyTimeMarker", "flowToggle", false, "Show interrupt availability markers", "MSUF2_KICK_TIME_MARKER",
-            after = GP.ApplyKickReady, gate = kick },
+            after = GP.ApplyCastbarKickReady, gate = kick },
         { "kickReadyTimeSegment", "flowToggle", false, "Shade cast time after interrupts recover", "MSUF2_KICK_TIME_SEGMENT",
-            after = GP.ApplyKickReady, gate = kick },
+            after = GP.ApplyCastbarKickReady, gate = kick },
         { "kickReadyAnchor", "dropdown", "RIGHT", "Anchor", "MSUF2_KICK_READY_ANCHOR",
             values = M.ValueTextList("RIGHT", "Right", "LEFT", "Left", "TOP", "Top", "BOTTOM", "Bottom"), gate = box },
         { "kickReadyOffsetX", "slider", 4, "X", "MSUF2_KICK_READY_X", range = { -50, 50, 1 }, gate = box },

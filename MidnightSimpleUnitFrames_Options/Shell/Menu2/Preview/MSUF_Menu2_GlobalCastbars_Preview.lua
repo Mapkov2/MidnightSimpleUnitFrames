@@ -151,9 +151,14 @@ function GP.ShakeCastPreview(strength)
     if preview then preview:PlayShake(strength, false) end
 end
 function GP.ShowEmpoweredPreview() M.SetCastbarPreviewType("empowered", 0.62) end
-local function RefreshKickReady() Provider("MSUF_KickReady_RefreshAll")() end
+-- The nameplate switch has no castbar pass. Stop or start its consumers before combat can defer the queue.
 function GP.ApplyKickReady()
-    RefreshKickReady()
+    Provider("MSUF_KickReady_RefreshAll")()
+    GP.RequestCastPreviewRefresh()
+end
+-- The queued appearance pass notifies consumers once with the final look.
+function GP.ApplyCastbarKickReady()
+    MSUF.Castbars.KickReady.RefreshEngine()
     GP.RequestCastPreviewRefresh()
 end
 local function UpdateFocusKickOptions() Provider("MSUF_UpdateFocusKickIconOptions")() end
@@ -171,7 +176,7 @@ function GP.FocusKickCastbarChanged()
 end
 function GP.FocusKickToggled(enabled)
     Provider("MSUF_FocusKickDriver_ForceUpdate")()
-    RefreshKickReady()
+    MSUF.Castbars.KickReady.RefreshEngine()
     GP.ApplyFocusKickOptions()
     if not enabled then Provider("MSUF_FocusKick_SetPreviewEnabled")(false) end
 end

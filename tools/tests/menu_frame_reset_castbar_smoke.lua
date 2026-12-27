@@ -41,8 +41,18 @@ do
             end
             local widget, row, ui = Rows.Show(mw, unit, "general." .. key)
             assert(widget:IsEnabled() and not widget:GetChecked())
+            local notices = 0
+            assert(core.KickReady.Register(owner, function(reason)
+                if reason == "settings" then notices = notices + 1 end
+            end))
             widget:Click()
             Check("Switch", true, true)
+            assert(notices == 1, unit .. " switch sent " .. notices .. " settings notifications")
+            widget:Click()
+            widget:Click()
+            mw:RunTimers()
+            assert(notices == 2 and g[key] and events.events.SPELLS_CHANGED, "rapid switches lost or repeated the final look")
+            core.KickReady.Unregister(owner)
             M.SyncExternalHistoryState()
             prompt = nil
             ui.mod.adapter.HeaderSecondaryAction(unit).click()
@@ -176,6 +186,22 @@ do
     Check(M.ResetPageToDefaults, false, false, "opt_castbar")
     Check(M.Undo, true, true)
     Check(M.Redo, false, false)
+
+    local hasPlates = core.SuiteLink.HasNameplateKickReady
+    core.SuiteLink.HasNameplateKickReady = function() return true end
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local switch = Rows.Show(mw, "all frames", "general.kickReadyShowNameplates")
+    rebuilds, notices = 0, 0
+    switch:Click()
+    switch:Click()
+    assert(not g.kickReadyShowNameplates and notices == 2 and not events.events.SPELLS_CHANGED, "late nameplate shutdown")
+    mw.world.widgets:SetCombat(true)
+    core.ApplyService.Quiesce(true)
+    mw.world.widgets:SetCombat(false)
+    mw.world:FireEvent("PLAYER_REGEN_ENABLED")
+    mw:RunTimers()
+    assert(rebuilds == 2 and notices == 2, "repeated nameplate change after combat")
+    core.SuiteLink.HasNameplateKickReady = hasPlates
 
     -- Direct bridge/full pairs also deliver the final look just once.
     Check(core.NameplateSettings.Apply, true, true, { general = { kickReadyShowNameplates = true } })
