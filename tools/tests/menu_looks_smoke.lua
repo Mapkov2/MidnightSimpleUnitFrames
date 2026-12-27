@@ -1617,5 +1617,51 @@ do
     Check(visits == 1, "hidden menu font did not catch up once on activation")
 end
 
+-- Compiling the Before picture must not recolor the next live level paint.
+do
+    local config, gf, db = core.UF.Config, core.GF, M.EnsureDB()
+    local partyConf = gf.GetConf("party")
+    partyConf.levelText, partyConf.levelTextDifficultyColor = true, true
+    db.target.showLevelIndicator, db.target.levelIndicatorDifficultyColor = true, true
+    local function Standard(profile, r, g, b)
+        local general = profile.general
+        general.levelColorStandardR, general.levelColorStandardG, general.levelColorStandardB = r, g, b
+    end
+    Standard(db, 0, 1, 0)
+    Wrote()
+    config.Refresh()
+    gf.InvalidateCompiledSpecs("party")
+    local target, group = config.GetSpec("target"), gf.GetCompiledSpec("party")
+    local region = env.UIParent:CreateFontString(nil, "OVERLAY")
+    local function Color(spec, r, g, b, label)
+        local level = spec.status.level
+        Check(level.enabled and level.difficultyColor, label .. " has no colored level")
+        core.UFStatusRuntime.ApplyLevelDifficultyColor(region, { MSUFSpec = spec }, spec.unit, 75, level, 3)
+        local rgb = region.textColor
+        Check(rgb[1] == r and rgb[2] == g and rgb[3] == b, label .. " drew the wrong level color")
+    end
+    local picture, snapshot = M.FramePicture.Create(env.UIParent, 220, 80), Fields.CopySnapshot(db)
+    Color(target, 0, 1, 0, "live target")
+    Check(picture:Paint("target", snapshot), "matching level picture failed")
+    picture:Rest()
+    Color(group, 0, 1, 0, "party after matching picture")
+    Standard(snapshot, 1, 0, 0)
+    Check(picture:Paint("target", snapshot), "different level picture failed")
+    local private = picture.root.units.target.spec
+    Color(private, 1, 0, 0, "Before picture")
+    picture:Rest()
+    Check(env.MSUF_DB == db and db.general.levelColorStandardG == 1, "picture changed the live profile")
+    Color(target, 0, 1, 0, "target after Before picture")
+    Color(group, 0, 1, 0, "party after Before picture")
+    Standard(db, 0, 0, 1)
+    Wrote()
+    config.RefreshUnit("target")
+    Check(gf.RefreshCompiledSpecDomains("party", gf.DIRTY_COLOR), "party color refresh failed")
+    Color(config.GetSpec("target"), 0, 0, 1, "updated target")
+    Color(group, 0, 0, 1, "updated party")
+    Color(private, 1, 0, 0, "Before picture after live change")
+    picture:Hide()
+end
+
 print(("menu_looks_smoke %s: page ok (%d old routes)"):format(client, routes))
 print(("menu_looks_smoke %s: ok (%d looks, %d applied%s)"):format(client, #keys, applied, suiteRoot and "" or ", without Suite presets"))

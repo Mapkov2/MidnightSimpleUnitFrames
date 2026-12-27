@@ -126,7 +126,7 @@ function Shared.AddEvent(list, event)
   return list
 end
 
---- Level difficulty colors. One flat RGB table shared by every unit and group
+--- Level difficulty colors. One flat RGB table per palette for unit and group
 --- level text: tier 1 impossible ("??" and 5+ above), 2 very difficult,
 --- 3 standard (also every non-attackable unit), 4 easy, 5 trivial. The keys are
 --- global on purpose - the bands mean the same thing on every frame - and an
@@ -143,22 +143,27 @@ local levelDifficultyColors = {}
 
 function Shared.ResolveLevelDifficultyColors(general)
   local tiers = Shared.LEVEL_DIFFICULTY_TIERS
+  local previous, colors = levelDifficultyColors
   for i = 1, #tiers do
     local tier = tiers[i]
     local prefix = tier[1]
     local r = general and tonumber(general[prefix .. "R"])
     local g = general and tonumber(general[prefix .. "G"])
     local b = general and tonumber(general[prefix .. "B"])
-    local base = (i - 1) * 3
     if r and g and b then
-      levelDifficultyColors[base + 1] = Clamp01(r, tier[2])
-      levelDifficultyColors[base + 2] = Clamp01(g, tier[3])
-      levelDifficultyColors[base + 3] = Clamp01(b, tier[4])
+      r, g, b = Clamp01(r, tier[2]), Clamp01(g, tier[3]), Clamp01(b, tier[4])
     else
-      levelDifficultyColors[base + 1], levelDifficultyColors[base + 2], levelDifficultyColors[base + 3] =
-        tier[2], tier[3], tier[4]
+      r, g, b = tier[2], tier[3], tier[4]
     end
+    local base = (i - 1) * 3
+    if not colors and (previous[base + 1] ~= r or previous[base + 2] ~= g or previous[base + 3] ~= b) then
+      -- Live specs and private pictures can still be using the previous palette.
+      colors = {}
+      for j = 1, base do colors[j] = previous[j] end
+    end
+    if colors then colors[base + 1], colors[base + 2], colors[base + 3] = r, g, b end
   end
+  if colors then levelDifficultyColors = colors end
   return levelDifficultyColors
 end
 
