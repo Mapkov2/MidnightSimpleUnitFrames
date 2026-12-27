@@ -711,6 +711,21 @@ do
     local main = named.MSUF_SwingTimer_main
     function main:SetBackdropBorderColor(...) self.border = { ... } end
     function main.Title:SetTextColor(...) self.color = { ... } end
+    main.Time.SetTextColor = main.Title.SetTextColor
+    local normal = swing.Get("main", "textColor")
+    local function CheckCueFont(font, color)
+        local getFont = _G.MSUF_GetFontPath
+        _G.MSUF_GetFontPath = function() return font end
+        swing.ApplyFonts()
+        _G.MSUF_GetFontPath = getFont
+        assert(main.Title.font[1] == font and main.Time.font[1] == font, "the main hand must inherit the changed font")
+        for i = 1, 3 do
+            assert(main.Title.color[i] == color[i] and main.border[i] == color[i], "font refresh lost the queued attack color")
+            assert(main.Time.color[i] == normal[i], "the swing time must keep its normal color")
+        end
+        event("ACTIONBAR_UPDATE_STATE")
+        assert(main.Title.text == "Cleave" and main.Title.color[2] == color[2], "an unchanged cue must keep its title and color")
+    end
     assert(swing.Get("main", "nextSwingAttackColors") == false, "per-attack cue colors must be opt-in")
     assert(swing.Set("main", "display", "bar") and swing.Set("main", "nextSwingCue", true)
         and swing.Set("main", "nextSwingText", true))
@@ -726,10 +741,12 @@ do
     event("CURRENT_SPELL_CAST_CHANGED")
     assert(main.Cue:IsShown() and main.border[1] == common[1] and main.border[3] == common[3]
         and main.Title.text == "Cleave" and main.Title.color[1] == common[1], "default cue keeps the common color")
+    CheckCueFont("common-font", common)
     assert(swing.Set("main", "nextSwingColor845", { 0.1, 0.2, 0.3 }))
     assert(main.border[2] == common[2], "an attack color applied while per-attack colors were off")
     assert(swing.Set("main", "nextSwingAttackColors", true))
     assert(main.border[2] == 0.2 and main.Title.color[3] == 0.3, "queued Cleave did not take its own color")
+    CheckCueFont("attack-font", swing.Get("main", "nextSwingColor845"))
     local barWidth = swing.Get("main", "width")
     assert(swing.Set("main", "width", 40) and main.Cue:IsShown() and not main.Title:IsShown(),
         "the queued attack's name spills out of a bar with no room for it")
@@ -755,8 +772,9 @@ do
     event("CURRENT_SPELL_CAST_CHANGED")
     local frameBorder = swing.Get("main", "borderColor")
     assert(not main.Cue:IsShown() and main.border[1] == frameBorder[1], "the cleared cue restores the bar border")
+    assert(main.Title.color[2] == normal[2], "clearing the queued attack must restore the normal title color")
     assert(swing.Set("main", "nextSwingText", false))
-    main.SetBackdropBorderColor, main.Title.SetTextColor = nil, nil
+    main.SetBackdropBorderColor, main.Title.SetTextColor, main.Time.SetTextColor = nil, nil, nil
     C_Spell.IsCurrentSpell = isCurrent
     local legacyDB = _G.MSUF_DB
     _G.MSUF_DB = { swingTimers = { enabled = true, main = { nextSwingColor = { 0.5, 0.5, 0.5 } } } }

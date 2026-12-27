@@ -737,8 +737,6 @@ local function StyleFonts(frame, cfg)
     local font = cfg.font ~= "" and cfg.font or Require("MSUF_GetFontPath", FILE)() or STANDARD_TEXT_FONT
     frame.Title:SetFont(font, cfg.fontSize, cfg.outline)
     frame.Time:SetFont(font, cfg.fontSize, cfg.outline)
-    frame.Title:SetTextColor(unpack(cfg.textColor))
-    frame.Time:SetTextColor(unpack(cfg.textColor))
 end
 
 function Swing.ApplyFonts()
@@ -779,6 +777,8 @@ local function Style(frame, cfg, sample)
     StyleSurface(frame.Bar, cfg, inset, frame.texture)
     if frame.PreviewBar then StyleSurface(frame.PreviewBar, cfg, inset, frame.texture) end
     StyleFonts(frame, cfg)
+    frame.Title:SetTextColor(unpack(cfg.textColor))
+    frame.Time:SetTextColor(unpack(cfg.textColor))
     local titleRoom = cfg.width - (cfg.time and cfg.fontSize * 4 or 10)
     -- Less than about two letters of room shows no title at all.
     frame.titleFits = titleRoom >= cfg.fontSize * 2
