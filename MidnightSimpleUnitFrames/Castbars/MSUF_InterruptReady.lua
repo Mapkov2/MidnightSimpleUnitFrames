@@ -1835,6 +1835,8 @@ local function RefreshEngine()
     return remaining, resolved
 end
 
+KickReady.RefreshEngine = RefreshEngine
+
 -- MSUF's settings path (the castbar menu, the unit-frame spawn): every
 -- consumer re-reads the look, and an active one repaints, which also keeps
 -- the cooldown-event dedupe true for the readiness it shows.

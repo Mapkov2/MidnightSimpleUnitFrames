@@ -91,6 +91,56 @@ do
     mw:RunTimers()
 end
 
+-- A running nameplate module stays registered while its shared switch is off.
+do
+    local env, learned = mw.env, false
+    local class, book = env.UnitClass, env.C_SpellBook
+    env.UnitClass = function() return "Mage", "MAGE", 8 end
+    env.C_SpellBook = { IsSpellKnown = function(id) return learned and id == 2139 end }
+    local ready, plates, other = core.KickReady, {}, {}
+    local unregister, rebuilds, notices = events.UnregisterAllEvents, 0, 0
+    assert(core.UF.spawned)
+    assert(ready.Register(plates, function(reason)
+        if reason == "settings" then notices = notices + 1 end
+    end))
+    events.UnregisterAllEvents = function(self)
+        rebuilds = rebuilds + 1
+        return unregister(self)
+    end
+    local function Check(action, on, listening, ...)
+        rebuilds, notices = 0, 0
+        assert(action(...))
+        mw:RunTimers()
+        assert(ready.Look().show == on, "wrong nameplate switch after reset or history")
+        assert((events.events.SPELLS_CHANGED == true) == listening, "wrong nameplate spellbook subscription")
+        assert(rebuilds == 1 and notices == 1, "nameplate rebuilds/settings: " .. rebuilds .. "/" .. notices)
+    end
+    g.kickReadyShowNameplates = true
+    M.GlobalPage.ApplyKickReady()
+    mw:RunTimers()
+    M.SyncExternalHistoryState()
+    assert(events.events.SPELLS_CHANGED)
+    Check(M.ResetPageToDefaults, false, false, "frame_defaults")
+    Check(M.Undo, true, true)
+    assert(ready.Register(other, function() end, true))
+    ready.SetActive(other, true)
+    Check(M.Redo, false, true)
+    assert(events.events.SPELL_UPDATE_COOLDOWN)
+    ready.Unregister(other)
+    assert(not events.events.SPELLS_CHANGED and not events.events.SPELL_UPDATE_COOLDOWN)
+    Check(M.Undo, true, true)
+    assert(ready.SlotCount() == 0)
+    learned = true
+    mw.world:FireEvent("SPELLS_CHANGED")
+    assert(ready.Spell(1) == 2139, "Undo missed a newly learned Counterspell")
+    Check(M.Redo, false, false)
+    env.UnitClass, env.C_SpellBook = class, book
+    events.UnregisterAllEvents = unregister
+    ready.Unregister(plates)
+    assert(M.ResetHistorySession())
+    mw:RunTimers()
+end
+
 -- The Boss page also edits the shared marker and the interrupt indicator on Boss castbars.
 do
     local api, query = M.Search._CoreAPI, "Highlight style"

@@ -1353,6 +1353,7 @@ local function CaptureSetterOnlySettings()
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do values[key] = g[key] end
     for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do values[key] = g[key] == true end
+    values.kickReadyShowNameplates = g.kickReadyShowNameplates == true
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
     values.groupProviders = UI("CaptureGroupProviders")
@@ -1361,7 +1362,7 @@ local function CaptureSetterOnlySettings()
     CaptureRuntimeSettings(db, values)
     return values
 end
-local function ResyncSetterOnlySettings(before, source, castbarApplyPending)
+local function ResyncSetterOnlySettings(before, source, resetKind)
     local db = M.EnsureDB()
     local g = db and db.general
     if type(g) ~= "table" or type(before) ~= "table" then return end
@@ -1376,14 +1377,19 @@ local function ResyncSetterOnlySettings(before, source, castbarApplyPending)
     -- Backend changes and castbar history already refresh these settings through the castbar bridge.
     local focusChanged = false
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do focusChanged = focusChanged or before[key] ~= g[key] end
-    local readinessChanged = false
+    local readinessChanged = before.kickReadyShowNameplates ~= (g.kickReadyShowNameplates == true)
     for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
         if before[key] ~= (g[key] == true) then readinessChanged = true break end
     end
     if (focusChanged or readinessChanged) and not castbarsQueued and HistoryFeatureFromSource(source) ~= "castbar" then
         -- A unit castbar apply only updates its look. The interrupt listeners follow their switches here.
         if focusChanged then MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions() end
-        if not castbarApplyPending then MSUF.Castbars.KickReady.KickReady_RefreshAll(true) end
+        if resetKind == "frameDefaults" or source == "page:reset:frame_defaults" then
+            -- The full castbar appearance pass notifies consumers after applying the new look.
+            MSUF.Castbars.KickReady.RefreshEngine()
+        elseif resetKind ~= "castbar" then
+            MSUF.Castbars.KickReady.KickReady_RefreshAll(true)
+        end
     end
     local all, buffs, debuffs = BlizzardAuraSettings(db)
     if all ~= before.hideBlizzardAuraFrames or buffs ~= before.hideBlizzardBuffFrame or debuffs ~= before.hideBlizzardDebuffFrame then

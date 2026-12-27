@@ -598,7 +598,7 @@ local function ResetPageImpl(pageKey)
     MSUF.Castbars.Config.Invalidate()
     RetireLegacyUnitAliases(db)
     PurgeRuntimeCachesForReset(info)
-    ResyncSetterOnlySettings(setterOnly, nil, info.kind == "castbar")
+    ResyncSetterOnlySettings(setterOnly, nil, info.kind)
     ApplyAfterPageReset(pageKey, info)
     if M.ShowStatusFeedback then
         M.ShowStatusFeedback(Fmt("%s reset", M.Tr(tostring(info.label or pageKey))), "ok", 1.4, true)
