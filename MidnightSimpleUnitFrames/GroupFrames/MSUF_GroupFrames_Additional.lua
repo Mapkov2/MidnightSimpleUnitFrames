@@ -596,22 +596,26 @@ local function SampleButton(parent)
 end
 -- One sample target bar riding a member-sized frame (an Edit Mode party sample, the menu's mock frame) by the live attach
 -- rule; `scale` sizes it to a mock drawn at a zoom. It hides while the member targets are not attached.
-local targetSamples = setmetatable({}, {__mode = "k"})
+-- Keep the reusable child on its owner. Only visible samples need combat cleanup.
+local shownTargetSamples = setmetatable({}, {__mode = "k"})
 function GF.HideAttachedTargetSample(frame)
-    local bar = targetSamples[frame]
-    if bar then bar:Hide() end
+    local bar = shownTargetSamples[frame]
+    if bar then
+        shownTargetSamples[frame] = nil
+        bar:Hide()
+    end
 end
 function GF.RenderAttachedTargetSample(frame, kind, scale)
-    local bar = targetSamples[frame]
     -- The switch first: no spec table per preview refresh while the targets are not attached.
     local spec = not InCombat() and GF.GetConf(kind).targetsAttach == true and GF.GetAdditionalPreviewSpec(kind, "targets")
     if not (spec and spec.attach) then
-        if bar then bar:Hide() end
+        GF.HideAttachedTargetSample(frame)
         return nil
     end
+    local bar = frame._msufAttachedTargetSample
     if not bar then
         bar = SampleButton(frame)
-        targetSamples[frame] = bar
+        frame._msufAttachedTargetSample = bar
     end
     StyleHealth(bar, kind, GF.GetConf(kind), "targets")
     bar:SetScale(scale or 1)
@@ -620,7 +624,10 @@ function GF.RenderAttachedTargetSample(frame, kind, scale)
     bar.Health:SetValue(70)
     PaintColors(bar, kind, "targets", "HUNTER", .7)
     bar.Name:SetText(TARGET or "Target")
-    bar:Show()
+    if not shownTargetSamples[frame] then
+        shownTargetSamples[frame] = bar
+        bar:Show()
+    end
     return bar
 end
 function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
@@ -1310,7 +1317,7 @@ local function OnEvent(_, event)
     InCombat(event)
     if event == "PLAYER_REGEN_DISABLED" then
         for parent in pairs(previewPools) do GF.HideAdditionalPreview(parent) end
-        for _, bar in pairs(targetSamples) do bar:Hide() end
+        for frame in pairs(shownTargetSamples) do GF.HideAttachedTargetSample(frame) end
         pending = true
         return
     end

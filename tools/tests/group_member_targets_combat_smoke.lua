@@ -354,19 +354,42 @@ do
     assert(Show("party", 5, { singleSample = true }) == "1/1", "representative Bars sample lost its target")
     GF.HidePreview("party")
     conf.targetsIncludePlayer = true
+    local hides = 0
+    local function CountHides()
+        for _, frame in ipairs(GF._previewFrames.party) do
+            for _, child in ipairs(h.widgets.frames) do
+                if child._msufIsPreview and child.Name and child:GetParent() == frame and child:IsShown() then
+                    local hide = child.Hide
+                    child.Hide = function(self)
+                        hides = hides + 1
+                        return hide(self)
+                    end
+                end
+            end
+        end
+    end
     for _, when in ipairs({ "opened", "reopened" }) do
         local got = Show("party", 5)
         assert(got == "5/5", "the " .. when .. " party preview shows attached target bars on " .. got .. " frames")
+        if when == "opened" then CountHides() end
+        hides = 0
         GF.HidePreview("party")
+        assert(hides == 5, "closing five targets used " .. hides .. " hides")
     end
     assert(Show("party", 1) == "1/1" and Show("party", 5) == "5/5", "a grown party preview misses attached target bars: " .. Samples("party"))
+    hides = 0
     h:EnterCombat()
+    assert(hides == 5, "combat closed five targets with " .. hides .. " hides")
     assert(Samples("party") == "0/0" and GF.ShowPreview("party", 5) == false, "the party preview stayed in combat")
     h:LeaveCombat()
     h:RunTimers()
     assert(Show("party", 5) == "5/5", "after combat the party preview misses attached target bars: " .. Samples("party"))
     -- The Bars page: one party and one raid sample. Then the Party page without Show player and a change to Raid or Mythic Raid.
+    hides = 0
     assert(Show("party", 1) == "1/1")
+    assert(hides == 4, "shrinking five targets to one used " .. hides .. " hides")
+    GF.HideAdditionalGroupPreview("party")
+    assert(hides == 5 and Samples("party") == "0/1", "standalone cleanup missed the last target")
     assert(Show("raid", nil, { singleSample = true }) == "0/1", "a shrunk party preview left its target bar on a raid sample")
     GF.HidePreview("raid")
     for _, kind in ipairs({ "raid", "mythicraid" }) do
