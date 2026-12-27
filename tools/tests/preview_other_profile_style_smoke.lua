@@ -1,0 +1,112 @@
+-- preview_other_profile_style_smoke.lua <repoRoot> <flavor>
+-- A preview of a profile that is not applied shows that profile's own fonts, text colors and bar background tint on unit
+-- and group frames, whatever the active profile uses. The global getters still answer for the active one.
+local root = assert(arg and arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", "")
+local flavor = arg[2] or "Mainline"
+local world = assert(loadfile(root .. "/tools/tests/client_world.lua"))().New(root, flavor)
+local env, core = world.env, world.core
+env.TotemFrame, env.MAX_BOSS_FRAMES = false, 5
+for _, name in ipairs({ "UnitPower", "UnitPowerMax", "UnitHealth", "UnitHealthMax" }) do env[name] = function() return 100 end end
+env.UnitPowerType = function() return 0, "MANA" end
+world:Boot()
+local failure = world:FirstFailure()
+assert(not failure, failure and failure.file .. ": " .. failure.message)
+local GF, Config, exports = core.GF, core.UF.Config, core.PublicGlobals
+-- The first compile binds the profile; only later swaps of MSUF_DB stay.
+Config.Refresh()
+GF.EnsureDB()
+
+local function Check(ok, message) if not ok then error(flavor .. ": " .. message, 2) end end
+local function Copy(value)
+    if type(value) ~= "table" then return value end
+    local out = {}
+    for key, item in pairs(value) do out[key] = Copy(item) end
+    return out
+end
+local function Merge(target, source) for key, value in pairs(source) do target[key] = value end end
+
+local active, plain = env.MSUF_DB, Copy(env.MSUF_DB)
+Merge(plain.general, { boldText = false, noOutline = false, fontMonochrome = false, fontSlug = false, textBackdrop = true,
+    useCustomFontColor = false, fontColor = "white", nameColorMode = "DEFAULT", nameClassColor = false, darkMode = false,
+    barBgColorMode = "custom", classBarBgR = .3, classBarBgG = .2, classBarBgB = .1, classBarBgA = 1 })
+for _, key in ipairs({ "powerBarBgColorR", "powerBarBgColorG", "powerBarBgColorB", "powerBarBgColorA" }) do plain.general[key] = nil end
+Merge(active.general, { boldText = false, noOutline = false, fontMonochrome = false, fontSlug = true, textBackdrop = true,
+    useCustomFontColor = true, fontColorCustomR = 1, fontColorCustomG = 0, fontColorCustomB = 0, fontTextAlpha = .8,
+    fontBaselineOffset = 2, fontShadowOpacity = .3, fontShadowDistance = 3, colorHealthTextByHealth = "CLASS", darkMode = false,
+    barBgColorMode = "custom", classBarBgR = .8, classBarBgG = .1, classBarBgB = .9, classBarBgA = .7,
+    powerBarBgColorR = .1, powerBarBgColorG = .9, powerBarBgColorB = .2, powerBarBgColorA = .6 })
+local KINDS = { "party", "raid" }
+for _, kind in ipairs(KINDS) do
+    Merge(plain["gf_" .. kind], { enabled = true, showName = true, fontOverride = false, nameColorMode = "DEFAULT" })
+    Merge(active["gf_" .. kind], { fontOverride = true, useGlobalFontColor = false, fontR = 0, fontG = 1, fontB = 0, fontOutline = "THICKOUTLINE" })
+end
+
+local function Use(db)
+    env.MSUF_DB = db
+    GF.InvalidateConfCache(true)
+    Config.Refresh()
+    Check(env.MSUF_DB == db, "the test profile was not applied")
+end
+local function Style(spec)
+    local text = spec.text
+    local out = { font = spec.font, flags = spec.fontFlags, shadow = spec.fontShadow, shadowAlpha = spec.fontShadowAlpha,
+        shadowX = spec.fontShadowX, shadowY = spec.fontShadowY, r = spec.textColor.r, g = spec.textColor.g, b = spec.textColor.b,
+        a = spec.textColor.a, nameY = text.nameY, healthY = text.healthY, byClass = text.healthColorByClass }
+    for _, bar in ipairs(spec.scope ~= "group" and { "health", "power" } or {}) do
+        for _, channel in ipairs({ "r", "g", "b", "a" }) do out[bar .. channel] = spec[bar].background[channel] end
+    end
+    return out
+end
+local function CompileUnit(profile) return Style(Config.CompileSpec("player", {}, true, profile)) end
+local function CompileGroup(kind, profile)
+    return Style(GF.CompileSpecFromConf(kind, profile["gf_" .. kind], 5, profile ~= env.MSUF_DB and profile.general or nil))
+end
+
+for name, Compile in pairs({ player = CompileUnit, party = function(p) return CompileGroup("party", p) end,
+    raid = function(p) return CompileGroup("raid", p) end }) do
+    for _, case in ipairs({ { plain, active, "plain profile" }, { active, plain, "styled profile" } }) do
+        local shown, other, label = case[1], case[2], case[3]
+        Use(shown)
+        local applied = Compile(shown)
+        Use(other)
+        local preview, own = Compile(shown), Compile(other)
+        for field, value in pairs(applied) do
+            Check(preview[field] == value, name .. " preview of the " .. label .. " takes " .. field .. " from the active profile: "
+                .. tostring(preview[field]) .. ", its own is " .. tostring(value))
+        end
+        Check(own.flags ~= applied.flags and own.r + own.g * 2 + own.b * 4 ~= applied.r + applied.g * 2 + applied.b * 4, name .. " profiles do not differ; the check proves nothing")
+    end
+end
+
+-- The group painter colors the sample names itself.
+Use(active)
+local scenes = GF.NewPreviewScene(env.CreateFrame("Frame", nil, env.UIParent), function() end)
+scenes:Activate()
+local function PaintedName(profile)
+    local scene, conf = scenes:Group("party"), profile and profile.gf_party
+    scene.choiceProfile = profile
+    scene:Configure({ level = 5, ignoreOocFade = true })
+    scene:SetChoice(profile and GF.CompileSpecFromConf("party", conf, 4, profile.general), conf)
+    scene:Show(4, { immediate = true })
+    local name = scene:Frames()[1].nameText
+    local r, g, b, a = name:GetTextColor()
+    return table.concat({ r, g, b, a }, " ")
+end
+Check(PaintedName(plain) == "1 1 1 1", "party preview paints the names in the active profile's color: " .. PaintedName(plain))
+
+-- Callers without arguments (also the Suite) keep the active profile.
+local function Is(name, ...)
+    local got = { exports[name]() }
+    for index, value in ipairs({ ... }) do Check(got[index] == value, name .. " no longer answers for the active profile") end
+end
+Is("MSUF_GetConfiguredFontColor", 1, 0, 0)
+Is("MSUF_GetFontFlags", "OUTLINE,SLUG")
+Is("MSUF_GetBarBackgroundTintRGBA", .8, .1, .9, .7)
+Is("MSUF_GetPowerBarBackgroundTintRGBA", .1, .9, .2, .6)
+Check(GF.ResolveFontFlags("party") == "OUTLINE,SLUG" and select(2, GF.ResolveFontColor("party")) == 1
+    and select(2, GF.ResolveNameColor("party")) ~= nil, "the group font getters no longer answer for the active profile")
+Use(plain)
+Is("MSUF_GetConfiguredFontColor", 1, 1, 1)
+Is("MSUF_GetFontFlags", "OUTLINE")
+Is("MSUF_GetPowerBarBackgroundTintRGBA", .3, .2, .1, 1)
+print("preview_other_profile_style_smoke: OK (" .. flavor .. ")")

@@ -94,9 +94,9 @@ local function ClassColor(class)
   return 0.25, 0.75, 0.30
 end
 
-local function PreviewNameColor(kind, class)
+local function PreviewNameColor(kind, class, conf, general)
   if GF.ResolveNameColor then
-    return GF.ResolveNameColor(kind, class)
+    return GF.ResolveNameColor(kind, class, conf, general)
   end
   return ClassColor(class)
 end
@@ -453,8 +453,11 @@ local function ApplyPreviewData(frame, slot, kind, scene)
     else
       MSUF.UFText.UpdateName(frame, "MSUF_PREVIEW_NAME", frame.MSUFUnitKey)
     end
-    local r, g, b = PreviewNameColor(kind, class)
-    local a = GF.ResolveFontTextAlpha and GF.ResolveFontTextAlpha(kind) or 1
+    -- A scene of a profile that is not applied brings its own settings; nil reads the active ones.
+    local general = isolatedScene and isolatedScene.choiceProfile and isolatedScene.choiceProfile.general
+    local conf = general and isolatedScene.choiceConf
+    local r, g, b = PreviewNameColor(kind, class, conf, general)
+    local a = GF.ResolveFontTextAlpha and GF.ResolveFontTextAlpha(kind, conf, general) or 1
     frame.nameText:SetTextColor(r, g, b, a)
     frame.nameText:Show()
   end

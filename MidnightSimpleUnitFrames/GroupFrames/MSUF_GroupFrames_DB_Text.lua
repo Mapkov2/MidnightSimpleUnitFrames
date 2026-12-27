@@ -78,9 +78,11 @@ GF.DELIMITER_OPTIONS = {
 }
 
 
+--- The font resolvers read the applied profile; a preview of another one passes that profile's `conf` and `general`.
+
 --- Resolve font path (global MSUF font family)
-function GF.ResolveFontPath(kind)
-    return GetFontPath()
+function GF.ResolveFontPath(kind, conf, general)
+    return GetFontPath(general)
 end
 
 local function FontKeyOwned(conf, key)
@@ -90,9 +92,9 @@ local function FontKeyOwned(conf, key)
 end
 
 --- Resolve font outline flags
-function GF.ResolveFontFlags(kind)
-    local conf = GF.GetConf(kind)
-    local gen = MSUF_DB and MSUF_DB.general
+function GF.ResolveFontFlags(kind, conf, general)
+    conf = conf or GF.GetConf(kind)
+    local gen = general or MSUF_DB and MSUF_DB.general
     local monochrome = gen and gen.fontMonochrome == true
     local slug = gen and gen.fontSlug == true
     local ownMonochrome = FontKeyOwned(conf, "fontMonochrome")
@@ -114,34 +116,31 @@ function GF.ResolveFontFlags(kind)
         if gen.boldText then outline = "THICKOUTLINE"
         elseif gen.noOutline then outline = "NONE" end
     end
-    local fn = MSUF.Castbars and MSUF.Castbars._GetFontFlags
-    if type(fn) == "function" and not (ownOutline or ownMonochrome or ownSlug)
-        and not (gen and (gen.boldText or gen.noOutline or gen.fontMonochrome or gen.fontSlug)) then return fn() end
     if slug then monochrome = false end
     return ComposeFontFlags(outline, monochrome, slug)
 end
 
-function GF.ResolveFontTextAlpha(kind)
-    local conf = GF.GetConf(kind)
+function GF.ResolveFontTextAlpha(kind, conf, general)
+    conf = conf or GF.GetConf(kind)
     if FontKeyOwned(conf, "fontTextAlpha") and conf.fontTextAlpha ~= nil then
         return ClampTextAlpha(conf.fontTextAlpha)
     end
-    local gen = MSUF_DB and MSUF_DB.general
+    local gen = general or MSUF_DB and MSUF_DB.general
     return ClampTextAlpha(gen and gen.fontTextAlpha)
 end
 
-function GF.ResolveFontBaselineOffset(kind)
-    local conf = GF.GetConf(kind)
+function GF.ResolveFontBaselineOffset(kind, conf, general)
+    conf = conf or GF.GetConf(kind)
     if FontKeyOwned(conf, "fontBaselineOffset") and conf.fontBaselineOffset ~= nil then
         return ClampBaselineOffset(conf.fontBaselineOffset)
     end
-    local gen = MSUF_DB and MSUF_DB.general
+    local gen = general or MSUF_DB and MSUF_DB.general
     return ClampBaselineOffset(gen and gen.fontBaselineOffset)
 end
 
-function GF.ResolveFontShadow(kind)
-    local conf = GF.GetConf(kind)
-    local gen = MSUF_DB and MSUF_DB.general
+function GF.ResolveFontShadow(kind, conf, general)
+    conf = conf or GF.GetConf(kind)
+    local gen = general or MSUF_DB and MSUF_DB.general
     local enabled = not (gen and gen.textBackdrop == false)
     local alpha, x, y = ShadowMetrics(gen and gen.fontShadowOpacity, gen and gen.fontShadowDistance,
         gen and gen.fontShadowStrength)
@@ -154,13 +153,13 @@ function GF.ResolveFontShadow(kind)
     if ownOpacity ~= nil or ownDistance ~= nil or ownStrength ~= nil then
         alpha, x, y = ShadowMetrics(ownOpacity, ownDistance, ownStrength, alpha, x)
     end
-    if tostring(GF.ResolveFontFlags(kind) or ""):upper():find("SLUG", 1, true) then enabled = false end
+    if tostring(GF.ResolveFontFlags(kind, conf, general) or ""):upper():find("SLUG", 1, true) then enabled = false end
     return enabled, alpha, x, y
 end
 
 --- Resolve font color (base color for non-name text)
-function GF.ResolveFontColor(kind)
-    local conf = GF.GetConf(kind)
+function GF.ResolveFontColor(kind, conf, general)
+    conf = conf or GF.GetConf(kind)
     --- Override with local color only when override + useGlobalFontColor=false
     if FontKeyOwned(conf, "useGlobalFontColor") and conf.useGlobalFontColor == false then
         if conf.fontR then
@@ -169,7 +168,7 @@ function GF.ResolveFontColor(kind)
     end
     --- Fallback: global font color (shared with UF)
     local fn = MSUF.MSUF_GetConfiguredFontColor
-    if type(fn) == "function" then return fn() end
+    if type(fn) == "function" then return fn(general) end
     return 1, 1, 1
 end
 
@@ -188,8 +187,8 @@ local function ClassNameColor(classToken)
 end
 
 --- Resolve name text color (CLASS / CUSTOM / DEFAULT fallback to font color)
-function GF.ResolveNameColor(kind, classToken)
-    local conf = GF.GetConf(kind)
+function GF.ResolveNameColor(kind, classToken, conf, general)
+    conf = conf or GF.GetConf(kind)
 
     --- When override active: use GF-local nameColorMode
     if FontKeyOwned(conf, "nameColorMode") then
@@ -201,11 +200,11 @@ function GF.ResolveNameColor(kind, classToken)
         if mode == "CUSTOM" then
             return conf.nameColorR or 1, conf.nameColorG or 1, conf.nameColorB or 1
         end
-        return GF.ResolveFontColor(kind)
+        return GF.ResolveFontColor(kind, conf, general)
     end
 
     --- No override: the shared custom color, else the global nameClassColor boolean (shared with UF)
-    local gen = MSUF_DB and MSUF_DB.general
+    local gen = general or MSUF_DB and MSUF_DB.general
     if gen and gen.nameColorMode == "CUSTOM" then
         return gen.nameColorR or 1, gen.nameColorG or 1, gen.nameColorB or 1
     end
@@ -215,7 +214,7 @@ function GF.ResolveNameColor(kind, classToken)
     end
 
     --- DEFAULT: use global font color
-    return GF.ResolveFontColor(kind)
+    return GF.ResolveFontColor(kind, conf, general)
 end
 
 --- Resolve name truncation

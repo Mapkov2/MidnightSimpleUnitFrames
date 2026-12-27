@@ -211,13 +211,17 @@ end
 ExportPublic("MSUF_GetResolvedPowerColor", MSUF_GetResolvedPowerColor)
 MSUF.MSUF_GetResolvedPowerColor = MSUF_GetResolvedPowerColor
 
-local function MSUF_GetConfiguredFontColor()
-    local db = MSUF_DB
-    if not db then
-        EnsureDB()
-        db = MSUF_DB
+-- `general`: the settings of a profile that is not applied (previews); nil reads the active one.
+local function MSUF_GetConfiguredFontColor(general)
+    local g = general
+    if not g then
+        local db = MSUF_DB
+        if not db then
+            EnsureDB()
+            db = MSUF_DB
+        end
+        g = db.general or {}
     end
-    local g = db.general or {}
     if g.useCustomFontColor and g.fontColorCustomR and g.fontColorCustomG and g.fontColorCustomB then
         return g.fontColorCustomR, g.fontColorCustomG, g.fontColorCustomB
     end

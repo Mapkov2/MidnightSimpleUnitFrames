@@ -396,7 +396,7 @@ local function ResolveTextColor(general, dst)
   dst = dst or {}
   local getColor = MSUF.Optional("MSUF_GetConfiguredFontColor") or MSUF.MSUF_GetConfiguredFontColor
   if type(getColor) == "function" then
-    local r, g, b = getColor()
+    local r, g, b = getColor(general)
     if type(r) == "number" and type(g) == "number" and type(b) == "number" then
       CopyColor(dst, r, g, b, 1)
       return dst
@@ -481,7 +481,7 @@ end
 
 local function ResolveHealthBackground(general, bars, health, dst, conf)
   dst = dst or {}
-  local r, g, b, tintAlpha = MSUF.Require("MSUF_GetBarBackgroundTintRGBA", CONFIG_FILE)()
+  local r, g, b, tintAlpha = MSUF.Require("MSUF_GetBarBackgroundTintRGBA", CONFIG_FILE)(general)
   if ResolveBarBackgroundColorMode(general) == "match_health" and health then
     r, g, b = DarkTint(general, health.r, health.g, health.b)
   end
@@ -498,7 +498,7 @@ end
 
 local function ResolvePowerBackground(general, bars, health, dst, conf)
   dst = dst or {}
-  local r, g, b, tintAlpha = MSUF.Require("MSUF_GetPowerBarBackgroundTintRGBA", CONFIG_FILE)()
+  local r, g, b, tintAlpha = MSUF.Require("MSUF_GetPowerBarBackgroundTintRGBA", CONFIG_FILE)(general)
   if (general and general.powerBarBgMatchBarColor == true) or (bars and bars.powerBarBgMatchBarColor == true) then
     r, g, b = DarkTint(general, health and health.r or r, health and health.g or g, health and health.b or b)
   end
@@ -955,16 +955,11 @@ end
 
 -- Runtime/MSUF_Fonts.lua loads before this compiler.
 local GetFontPath = MSUF.Require("MSUF_GetFontPath", CONFIG_FILE)
-local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", CONFIG_FILE)
 local function FontFromGlobal(general)
   if general and general.fontKey ~= nil then
     return MSUF.MSUF_GetFontPathForKey(general.fontKey) or DEFAULT_FONT
   end
-  return GetFontPath() or DEFAULT_FONT
-end
-
-local function FontFlagsFromGlobal()
-  return GetFontFlags() or "OUTLINE"
+  return GetFontPath(general) or DEFAULT_FONT
 end
 
 local ComposeFontFlags = MSUF.Require("MSUF_ComposeFontFlags", CONFIG_FILE)
@@ -991,10 +986,6 @@ local function ResolveFontFlags(general, conf)
   end
   if ownSlug and conf.fontSlug ~= nil then
     slug = conf.fontSlug == true
-  end
-  if not (ownOutline or ownMonochrome or ownSlug)
-    and not (general and (general.noOutline or general.boldText or general.fontMonochrome or general.fontSlug)) then
-    return FontFlagsFromGlobal()
   end
   if slug then monochrome = false end
   return ComposeFontFlags(outline, monochrome, slug)

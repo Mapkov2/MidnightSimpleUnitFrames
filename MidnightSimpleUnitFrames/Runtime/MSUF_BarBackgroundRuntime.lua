@@ -142,20 +142,29 @@ MSUF.Bars._DarkTint = function(g, r, gg, b)
     return r, gg, b
 end
 
-local function MSUF_GetBarBackgroundTintRGBA()
-    EnsureDBSafe()
-    local g = (MSUF_DB and MSUF_DB.general) or {}
+-- `general`: the settings of a profile that is not applied (previews); nil reads the active one.
+local function MSUF_GetBarBackgroundTintRGBA(general)
+    local g = general
+    if not g then
+        EnsureDBSafe()
+        local db = MSUF_DB
+        g = db and db.general or {}
+    end
     local r, gg, b = MSUF.Bars._DarkTint(g, MSUF_Clamp01(g.classBarBgR), MSUF_Clamp01(g.classBarBgG), MSUF_Clamp01(g.classBarBgB))
     return r, gg, b, MSUF_Clamp01(type(g.classBarBgA) == "number" and g.classBarBgA or 1)
 end
 ExportPublic("MSUF_GetBarBackgroundTintRGBA", MSUF_GetBarBackgroundTintRGBA)
 
-local function MSUF_GetPowerBarBackgroundTintRGBA()
-    EnsureDBSafe()
-    local g = (MSUF_DB and MSUF_DB.general) or {}
+local function MSUF_GetPowerBarBackgroundTintRGBA(general)
+    local g = general
+    if not g then
+        EnsureDBSafe()
+        local db = MSUF_DB
+        g = db and db.general or {}
+    end
     local ar, ag, ab = g.powerBarBgColorR, g.powerBarBgColorG, g.powerBarBgColorB
     if type(ar) ~= "number" or type(ag) ~= "number" or type(ab) ~= "number" then
-        return MSUF_GetBarBackgroundTintRGBA()
+        return MSUF_GetBarBackgroundTintRGBA(g)
     end
     local r, gg, b = MSUF.Bars._DarkTint(g, MSUF_Clamp01(ar), MSUF_Clamp01(ag), MSUF_Clamp01(ab))
     return r, gg, b, MSUF_Clamp01(type(g.powerBarBgColorA) == "number" and g.powerBarBgColorA or 1)

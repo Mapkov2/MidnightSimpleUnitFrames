@@ -388,8 +388,9 @@ local function EnsureDB(db)
     return db
 end
 
-local function GetFontPath()
-    local general = EnsureDB().general
+-- `general`: the settings of a profile that is not applied (previews); nil reads the active one.
+local function GetFontPath(general)
+    general = general or EnsureDB().general
     return GetFontPathForKey(general.fontKey)
 end
 

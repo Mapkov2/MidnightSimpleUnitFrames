@@ -325,10 +325,10 @@ local function NameColorFlag(conf, general, key)
   return general and general[key] == true
 end
 
-local function ResolveNameTextOptions(kind, conf)
+local function ResolveNameTextOptions(kind, conf, draft)
   conf = conf or {}
   local text = {}
-  local general = GeneralDB()
+  local general = draft or GeneralDB()
   if FontKeyOwned(conf, "nameColorMode") then
     local mode = conf.nameColorMode or "DEFAULT"
     if mode == "CUSTOM" then
@@ -1704,18 +1704,19 @@ local function BumpCompiledSpecRevision(kind)
   end
 end
 
-local function ResolveFontDomain(kind)
-  local font = GF.ResolveFontPath and GF.ResolveFontPath(kind) or "Fonts\\FRIZQT__.TTF"
-  local fontFlags = GF.ResolveFontFlags and GF.ResolveFontFlags(kind) or "OUTLINE"
+--- `draft`: the general settings of a profile that is not applied; nil reads the active one.
+local function ResolveFontDomain(kind, conf, draft)
+  local font = GF.ResolveFontPath and GF.ResolveFontPath(kind, conf, draft) or "Fonts\\FRIZQT__.TTF"
+  local fontFlags = GF.ResolveFontFlags and GF.ResolveFontFlags(kind, conf, draft) or "OUTLINE"
   local tr, tg, tb = 1, 1, 1
   if GF.ResolveFontColor then
-    tr, tg, tb = GF.ResolveFontColor(kind)
+    tr, tg, tb = GF.ResolveFontColor(kind, conf, draft)
   end
-  local textAlpha = GF.ResolveFontTextAlpha and GF.ResolveFontTextAlpha(kind) or 1
-  local baselineOffset = GF.ResolveFontBaselineOffset and GF.ResolveFontBaselineOffset(kind) or 0
+  local textAlpha = GF.ResolveFontTextAlpha and GF.ResolveFontTextAlpha(kind, conf, draft) or 1
+  local baselineOffset = GF.ResolveFontBaselineOffset and GF.ResolveFontBaselineOffset(kind, conf, draft) or 0
   local fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = true, 1, 1, -1
   if GF.ResolveFontShadow then
-    fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = GF.ResolveFontShadow(kind)
+    fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = GF.ResolveFontShadow(kind, conf, draft)
   end
   return font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY
 end
@@ -1742,11 +1743,11 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft)
   local powerHeight = EffectivePowerHeight(kind, unit, role, conf, sampleCount)
   local texture = ResolveTexture(GF.ResolveBarTexture, kind, conf)
   local bgTexture = ResolveTexture(GF.ResolveBarBgTexture, kind, conf)
-  local font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = ResolveFontDomain(kind)
+  local font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = ResolveFontDomain(kind, conf, draft)
 
   local general = draft or GeneralDB() or {}
   local healthVisual = ResolveHealthVisual(conf, nil, draft)
-  local nameTextOptions = ResolveNameTextOptions(kind, conf)
+  local nameTextOptions = ResolveNameTextOptions(kind, conf, draft)
   if type(nameTextOptions.nameColor) == "table" then
     nameTextOptions.nameColor.a = textAlpha
   end
