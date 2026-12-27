@@ -48,6 +48,9 @@ local MENU = {
     -- Class resource, castbar and aura rows
     "Empowered background opacity (%)", "Text layer (0-30)", "Background opacity (%)", "Filled opacity (%)", "Empty opacity (%)",
     "Use player health text", "Show Ebon Might duration (Augmentation)", "Resource bar X", "Resource bar Y", "Bar icon position",
+    "Orders the class resource bar and pips. Their numbers and rune times use Text layer (0-30) instead.",
+    "Orders Class Resource numeric text and Rune times independently from the Class Resource bar and Player Power text.",
+    "Orders the Player Power text, including the Ebon Might time. The visible Essence count belongs to Class Resource text.",
     "Bar icon size", "Bar icon spacing", "Aura bar texture", "Space around icons", "Stealable marker style", "Grey out missing auras",
     "Missing aura opacity", "Missing aura opacity (%)",
     "Draws a missing aura's icon without color so it reads at a glance. Turn this off to keep the spell's own colors and separate the two states by opacity or tint alone.",

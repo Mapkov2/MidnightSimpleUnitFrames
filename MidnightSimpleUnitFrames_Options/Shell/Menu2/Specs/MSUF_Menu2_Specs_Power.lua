@@ -272,8 +272,8 @@ local function RegisterClassResource(K)
         { "slider", "x", 0, { "X", -800, 800, 1 }, field = "classPowerOffsetX", gate = "cpPlayer", needs = "cpPlayer" },
         { "slider", "y", 0, { "Y", -800, 800, 1 }, field = "classPowerOffsetY", gate = "cpPlayer", needs = "cpPlayer" },
         { "slider", "level", 5, { "Layer (0-30)", 0, 30, 1 }, field = "classPowerFrameLevelOffset", gate = "cp",
-            tip = Tip("Layer (0-30)", "Orders the class resource bar and pips. Their numbers, rune times and Ebon Might time "
-                .. "use Text layer (0-30) instead.") },
+            tip = Tip("Layer (0-30)", "Orders the class resource bar and pips. Their numbers and rune times use Text layer "
+                .. "(0-30) instead.") },
     }, "cp")
     K.Add("layout.shape_alignment", function()
         return { "segment", "alignment", nil, { "Shape alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") },
@@ -338,8 +338,8 @@ local function RegisterClassResource(K)
                 .. "Rune timers, Ebon Might duration and the Ironfur stack counter keep their native formats.") },
         { "slider", "font", 16, { "Font size", 6, 32, 1 }, field = "classPowerFontSize", gate = "cp" },
         { "slider", "layer", 5, { "Text layer (0-30)", 0, 30, 1 }, field = "classPowerTextLayer", apply = A.ApplyClassPower,
-            gate = "cp", tip = Tip("Text layer (0-30)", "Orders Class Resource numeric text, Rune times and the Ebon Might "
-                .. "duration text independently from the Class Resource bar and Player Power text.") },
+            gate = "cp", tip = Tip("Text layer (0-30)", "Orders Class Resource numeric text and Rune times independently "
+                .. "from the Class Resource bar and Player Power text.") },
         { "dropdown", "textAnchor", "CENTER", { "Alignment", VT("LEFT", "Left", "CENTER", "Center", "RIGHT", "Right") },
             field = "classPowerTextAlign", gate = "cp" },
         { "slider", "textX", 0, { "Text X", -200, 200, 1 }, field = "classPowerTextOffsetX", gate = "cp" },
@@ -488,8 +488,8 @@ local function RegisterDetachedPower(K)
             tip = Tip("Text X", "Moves all detached Player power text slots together. Slot X and Slot Y move each slot on top of that.") },
         { "slider", "y", 4, { "Text Y", -300, 300, 1 }, field = "powerOffsetY", gate = "dpbText" },
         { "slider", "layer", 2, { "Text layer (0-30)", 0, 30, 1 }, field = "powerTextLayer", gate = "dpbText",
-            tip = Tip("Text layer (0-30)", "Orders only the normal Player Power text. The visible Essence count and Ebon "
-                .. "Might time belong to Class Resource text.") },
+            tip = Tip("Text layer (0-30)", "Orders the Player Power text, including the Ebon Might time. The visible Essence "
+                .. "count belongs to Class Resource text.") },
     }, "dpbText")
     for _, slot in ipairs(SLOTS) do
         K.HideToggle("detached_power.text.powerText" .. slot .. "HidePercentSymbol", "Hide " .. slot:lower() .. " % sign",
