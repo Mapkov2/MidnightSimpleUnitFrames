@@ -267,9 +267,8 @@ local function HideFrame(frame, soft, unregister)
   return frame
 end
 
---- Return the raid container only after its proxy is visible. When the Party
---- layout becomes additive, the native state driver can reveal it first.
-local function ReleaseSoftHiddenFrame(frame, revealInSmallRaid)
+--- Only the native driver may reveal the proxy before returning the container.
+local function ReleaseSoftHiddenFrame(frame)
   frame = ResolveFrame(frame)
   local info = frame and ownedFrames[frame]
   if not (info and info.soft) then
@@ -277,7 +276,7 @@ local function ReleaseSoftHiddenFrame(frame, revealInSmallRaid)
   end
   if InCombat() then return false end
   if not (smallRaidProxy and smallRaidProxy:IsVisible()) then
-    if revealInSmallRaid then SetSmallRaidProxyReveal(true) end
+    SetSmallRaidProxyReveal(true)
     return false
   end
   local parent = info.original or UIParent
@@ -816,7 +815,7 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     SetSmallRaidProxyReveal(nil)
     HideFrame(CompactRaidFrameContainer, true)
   else
-    ReleaseSoftHiddenFrame(CompactRaidFrameContainer, partyUsesMSUF and partyConf.showPartyInRaid == true)
+    ReleaseSoftHiddenFrame(CompactRaidFrameContainer)
     ApplyDisabledRaidFallback(raidMode, quietRaidContainer)
   end
 

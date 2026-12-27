@@ -759,6 +759,33 @@ local function NativeRaidFallbackAlongsideParty()
   h:RunDeferred()
   Tick(h)
   assert(not Visible(container), "legacy behavior must return when the parallel setting is off")
+
+  h.Protect(container)
+  local function Replace(enabled)
+    party.smallRaidAsParty = enabled
+    gf.RefreshHeaderLayout("party")
+    h:RunDeferred()
+  end
+  Replace(false)
+  assert(not Visible(container) and not gf.headers.party, "only the secure driver may reveal the raid")
+  Tick(h)
+  assert(Visible(container) and not gf.headers.raid, "disabling replacement stranded Blizzard raid frames")
+  Replace(true)
+  Tick(h)
+  h:EnterCombat()
+  for _, count in ipairs({ 5, 6, 5 }) do
+    h:SetRaid(count, {2})
+    h:Event("GROUP_ROSTER_UPDATE")
+    Tick(h)
+    assert(Visible(container) == (count == 6), "secure raid visibility at " .. count)
+  end
+  Replace(false)
+  Tick(h)
+  assert(not Visible(container), "combat release must wait for regen")
+  h:LeaveCombat()
+  h:RunDeferred()
+  Tick(h)
+  assert(Visible(container) and not gf.headers.party, "deferred release stranded Blizzard raid frames")
   assert(#h.violations == 0, h.violations[1])
 end
 
