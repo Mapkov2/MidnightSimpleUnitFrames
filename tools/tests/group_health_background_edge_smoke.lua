@@ -144,6 +144,33 @@ do
         assert(frame.hpBar.value == 40 and frame.hpTextCenter.text == "40%",
             ("raid1 shows %s%% on the bar and %s as text"):format(tostring(frame.hpBar.value), tostring(frame.hpTextCenter.text)))
     end
+    -- If the health event itself clears the tint, its freshly painted fill
+    -- must survive color restoration, including an opaque native value.
+    for _, protected in ipairs({ false, true }) do
+        S.secret = protected
+        Return(frame, function()
+            assert(frame._msufGFDeadBgState == true, "missing death tint before recovery")
+            local write, writes = frame.hpBar.SetValue, 0
+            frame.hpBar.SetValue = function(bar, ...)
+                writes = writes + 1
+                return write(bar, ...)
+            end
+            local stop = secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Visuals.lua",
+                { strict = true })
+            world:StartCounting()
+            world:Fire(frame, "raid1", "UNIT_HEALTH")
+            local calls = world:StopCounting()
+            local violations = stop()
+            assert(#violations == 0, table.concat(violations, "\n"))
+            assert(calls.UnitHealthPercent == (protected and 2 or 1),
+                "health recovery resampled the foreground or the missing-health background")
+            frame.hpBar.SetValue = write
+            assert(frame._msufGFDeadBgState == false, "health recovery kept the death tint")
+            assert(writes == 1, "health recovery wrote the fill " .. writes .. " times")
+            assert(protected and secrets.IsSecret(frame.hpBar.value) or not protected and frame.hpBar.value == 100,
+                "health recovery lost the event's health value")
+        end)
+    end
     -- Protected health, all events within one wait: every value of the text is younger than the last event.
     local born, count, painted = {}, 0, nil
     secrets.New = function(kind)

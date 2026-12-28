@@ -1100,7 +1100,7 @@ local function ApplyDeadBgColor(region, texture, r, g, b, a, force)
   if fn then fn(region, texture, r, g, b, a, force) end
 end
 
-local function RestoreHealthBackground(frame)
+local function RestoreHealthBackground(frame, paintedUnit)
   local element = UF.elements and UF.elements.Health
   local active = frame and frame._msufActiveElements
   local unit = frame and frame.MSUFUnitKey
@@ -1110,7 +1110,14 @@ local function RestoreHealthBackground(frame)
       bar._msufStatusR = nil
       if frame._msufUnitState then frame._msufUnitState.ready = nil end
     end
-    element.Update(frame, "MSUF_GF_VISUALS", unit)
+    -- Only a health tick has already written the fill and its inverse.
+    -- Preserve the snap on recovery when the bar is still interpolating.
+    if issecretvalue(paintedUnit) ~= true and paintedUnit == unit and bar and not bar._msufInterpolating
+        and not frame._msufHealthRuntimeGradient and not frame._msufHealthBackgroundGradient then
+      element.UpdateColorOnly(frame, "MSUF_GF_VISUALS", unit)
+    else
+      element.Update(frame, "MSUF_GF_VISUALS", unit)
+    end
   end
   local fn = BarHelper("ApplyBackgrounds")
   if fn then fn(frame, true, false) end
@@ -1173,7 +1180,7 @@ local function ResolveGone(frame, cfg, unit, seedHP, event)
   return false
 end
 
-local function ApplyDeadBgState(frame, cfg, gone)
+local function ApplyDeadBgState(frame, cfg, gone, paintedUnit)
   local cached = frame._msufGFDeadBgState
   local firstResolve = cached == nil
   local bg = frame.bg
@@ -1201,7 +1208,7 @@ local function ApplyDeadBgState(frame, cfg, gone)
   if cached == gone then return end
   frame._msufGFDeadBgState = gone
   if not firstResolve then
-    RestoreHealthBackground(frame)
+    RestoreHealthBackground(frame, paintedUnit)
   end
 end
 
@@ -1254,7 +1261,7 @@ local function UpdateGoneStateFromHealth(frame, event, unit, seedHP)
   end
   -- Leaving the gone state: a released player is a ghost with 1 health.
   if gone ~= true and (frame._msufGFDeadBgOffline == true or cached == true and UnitIsGhost(frameUnit) == true) then gone = true end
-  return ApplyDeadBgState(frame, cfg, gone)
+  return ApplyDeadBgState(frame, cfg, gone, unit)
 end
 
 local HealthFadeActive
