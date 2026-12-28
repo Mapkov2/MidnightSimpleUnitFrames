@@ -43,6 +43,12 @@ Skins.Register("SHADOW2", {
     family = "Shadow", text = "Inner Shade",
     gloss = CRESCENT_OFF,
     layers = { { kind = "band", file = "msuf_skin_shadow_hard", outer = 0, inner = 13 } },
+    variants = {
+        CIRCLE = {
+            gloss = { file = GLOSS_DOME.file, enabled = false },
+            layers = { { kind = "quad", file = "msuf_skin_shadow2_circle", extent = 0 } },
+        },
+    },
 })
 Skins.Register("SHADOW3", {
     family = "Shadow", text = "Inner & Outer Shade",

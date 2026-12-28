@@ -199,6 +199,7 @@ class Canvas:
 
     def __init__(self, width, height):
         self.width, self.height = width, height
+        self.top_origin = False
         self.alpha = [[0] * width for _ in range(height)]
         self.lum = [[255] * width for _ in range(height)]
 
@@ -242,7 +243,8 @@ class Quad:
     fn(x, y) gets icon-centred coordinates in u (the icon spans -16..16) and
     returns (alpha, lum)."""
 
-    def __init__(self, extent, fn, size=128):
+    def __init__(self, extent, fn, size=128, *, pixel_center=False):
+        self.pixel_center = pixel_center
         self.extent, self.fn, self.size = extent, fn, size
 
     def sample(self, u, v):
@@ -316,6 +318,14 @@ def shadow_round(x, y):
     return 0.85 * ramp(1 - d / 5.0, 1.6), 0.0
 
 
+def shadow2_circle(x, y):
+    """Inner shade. Preserve the reference renderer's single-precision opacity ramps."""
+    radius = math.hypot(x, y) / 16.0
+    inner = struct.unpack("<f", struct.pack("<f", clamp01((radius - .21) / .79)))[0]
+    edge = struct.unpack("<f", struct.pack("<f", clamp01((1.002 - radius) * 170)))[0]
+    return edge * (.66 * inner ** 3.8 + .31 * inner ** 19), 1.0
+
+
 def shadow3_circle(x, y):
     d = circle_d(x, y)
     if d >= 0:
@@ -371,6 +381,7 @@ QUADS = {
     "msuf_skin_ring_segmented": Quad(4.0, ring_segmented),
     "msuf_skin_ring_simple": Quad(4.0, ring_simple),
     "msuf_skin_shadow_round": Quad(5.0, shadow_round),
+    "msuf_skin_shadow2_circle": Quad(0.0, shadow2_circle, 256, pixel_center=True),
     "msuf_skin_shadow3_circle": Quad(4.0, shadow3_circle),
     "msuf_skin_gear_ring": Quad(6.0, gear_ring),
     "msuf_skin_orb_ring": Quad(4.0, orb_ring),
@@ -382,9 +393,13 @@ QUADS = {
 
 def render_quad(quad):
     image = Canvas(quad.size, quad.size)
+    image.top_origin = quad.pixel_center
     for y in range(quad.size):
         for x in range(quad.size):
-            alpha, lum = supersample(quad.sample, x, y, quad.size)
+            if quad.pixel_center:
+                alpha, lum = quad.sample((x + .5) / quad.size, (y + .5) / quad.size)
+            else:
+                alpha, lum = supersample(quad.sample, x, y, quad.size)
             image.alpha[y][x] = round(255 * clamp01(alpha))
             image.lum[y][x] = round(255 * clamp01(lum))
     return image
@@ -394,10 +409,12 @@ TGA_FOOTER = b"\0" * 8 + b"TRUEVISION-XFILE.\0"
 
 
 def tga_bytes(image):
-    """Uncompressed 32-bit truecolor TGA, bottom-left origin, 8 alpha bits."""
-    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, image.width, image.height, 32, 0x08)
+    """Uncompressed 32-bit truecolor TGA, 8 alpha bits. Default origin is bottom left."""
+    header = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, image.width, image.height, 32,
+                         0x28 if image.top_origin else 0x08)
     body = bytearray()
-    for y in range(image.height - 1, -1, -1):
+    rows = range(image.height) if image.top_origin else range(image.height - 1, -1, -1)
+    for y in rows:
         alphas, lums = image.alpha[y], image.lum[y]
         for x in range(image.width):
             grey = lums[x]
