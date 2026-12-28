@@ -73,6 +73,93 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
 end })
 local A3 = h.core.MSUF_Auras3
 local Model, db = A3.MenuModel, A3.EnsureDB()
+-- The native button and the preview use the same Pandemic painter. Width grows inward from a fixed padded outline.
+do
+    local button = h.env.CreateFrame("Button", nil, h.env.UIParent)
+    local lane = { pandemicEnabled = true, iconShape = "CIRCLE", buttonWidth = 40, buttonHeight = 32, pandemicPadding = 1 }
+    function button:AddPandemicRegion(region)
+        assert(not self.pandemicRegion, "duplicate Pandemic registration")
+        self.pandemicRegion = region
+    end
+    function button:ClearPandemicRegions() self.pandemicRegion = nil end
+    button:SetSize(lane.buttonWidth, lane.buttonHeight)
+    local host, hole
+    local function Ring(thickness, preview)
+        lane.pandemicThickness = thickness
+        button._msufA3NativeButton = not preview
+        if preview then
+            assert(A3.ApplyPandemicVisual(button, lane, true) == host and host:IsShown())
+        else
+            assert(A3.BindPandemicRegion(button, lane))
+            host = host or button.pandemicRegion
+            assert(button.pandemicRegion == host and not host:IsShown())
+        end
+        local ring, pad = host.shapeBorder, lane.pandemicPadding
+        assert(ring:IsShown() and host.tint:IsShown() == (lane.pandemicStyle == "BORDER_TINT"))
+        for _, edge in ipairs(host.edges) do assert(not edge:IsShown()) end
+        local top, owner, _, x, y = ring:GetPoint(1)
+        local bottom, other, _, u, v = ring:GetPoint(2)
+        assert(top == "TOPLEFT" and bottom == "BOTTOMRIGHT" and owner == button and other == button)
+        assert(x == -pad and y == pad and u == pad and v == -pad, "Pandemic width moved the outer edge")
+        local media = A3.IconShape.MEDIA[lane.iconShape]
+        assert(ring:GetTexture() == (media.borderFill or media.swipe or media.mask), lane.iconShape .. " still paints a fixed ring")
+        local w, hgt = button:GetSize()
+        local innerW, innerH = w + 2 * (pad - thickness), hgt + 2 * (pad - thickness)
+        if innerW <= 0 or innerH <= 0 then
+            assert(ring:GetNumMaskTextures() == 0, "an exhausted opening must leave a solid circle")
+            return
+        end
+        hole = hole or ring:GetMaskTexture(1)
+        assert(hole and ring:GetNumMaskTextures() == 1 and ring:GetMaskTexture(1) == hole, "shape mask leaked on reuse")
+        assert(hole:GetTexture() == media.hole and hole:GetPoint() == "CENTER", lane.iconShape .. " kept the wrong cutout")
+        assert(hole:GetWidth() / 2 == innerW and hole:GetHeight() / 2 == innerH, lane.iconShape .. " has wrong Pandemic thickness")
+    end
+    local function CheckFiles(media)
+        for _, path in ipairs({ media.hole, media.borderFill or media.swipe or media.mask }) do
+            local file = assert(io.open(root .. "/" .. path:gsub("^Interface\\AddOns\\", ""):gsub("\\", "/"), "rb"))
+            file:close()
+        end
+    end
+    local shapes = { "BLIZZARD", "CIRCLE", "DIAMOND", "HEXAGON", "STAR" }
+    for strength = 1, 5 do
+        for _, name in ipairs({ "ROUNDED", "SLANTED", "SLANTED_MIRROR" }) do
+            shapes[#shapes + 1] = A3.IconShape.AtStrength(name, strength)
+        end
+    end
+    for _, style in ipairs({ "BORDER", "BORDER_TINT" }) do
+        lane.pandemicStyle, lane.pandemicPadding = style, 1
+        for _, shape in ipairs(shapes) do
+            lane.iconShape = shape
+            Ring(1)
+            Ring(12)
+            Ring(1)
+            if style == "BORDER" then CheckFiles(A3.IconShape.MEDIA[shape]) end
+        end
+        lane.iconShape = "CIRCLE"
+        Ring(1)
+        lane.pandemicPadding = 6
+        button:SetSize(40.5, 31.5)
+        Ring(12, true)
+        button:SetSize(lane.buttonWidth, lane.buttonHeight)
+        lane.pandemicPadding = -8
+        Ring(12)
+        button:SetScale(0.75)
+        Ring(2, true)
+        button:SetScale(1)
+        lane.pandemicStyle = "TINT"
+        assert(A3.BindPandemicRegion(button, lane) and host.tint:IsShown() and not host.shapeBorder:IsShown())
+        lane.iconShape, lane.pandemicStyle = "DIAMOND", style
+        Ring(1)
+        lane.iconShape = "BLIZZARD"
+        Ring(1)
+        lane.iconShape, lane.pandemicThickness = "RECTANGLE", 12
+        assert(A3.BindPandemicRegion(button, lane) and not host.shapeBorder:IsShown())
+        assert(host.shapeBorder:GetNumMaskTextures() == 0)
+        for i, edge in ipairs(host.edges) do
+            assert(edge:IsShown() and (i <= 2 and edge:GetHeight() or edge:GetWidth()) == 12)
+        end
+    end
+end
 -- A portrait lane uses the holder for icon geometry, but its Pandemic frame effect still binds to the owning health bar.
 do
     local owner = h.env.CreateFrame("Frame", nil, h.env.UIParent)

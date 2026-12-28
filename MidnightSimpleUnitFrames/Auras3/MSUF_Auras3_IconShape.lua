@@ -36,25 +36,33 @@ function Shape.PreviewGeometry(metrics, lane)
     metrics.stepX, metrics.stepY = lane.stepX, lane.stepY
     return metrics
 end
+local MASKS = Shape.MEDIA_ROOT .. "\\Media\\Masks\\"
+local CIRCLE_HOLE = MASKS .. "portrait_model_hole_circle.tga"
 Shape.MEDIA = {
     CIRCLE = {
-        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\circle_mask.tga",
+        mask = MASKS .. "circle_mask.tga",
+        hole = CIRCLE_HOLE,
         border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\circle_ring_thin.tga",
     },
     ROUNDED = {
-        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\rounded_mask.tga",
+        mask = MASKS .. "rounded_mask.tga",
+        hole = MASKS .. "portrait_model_hole_rounded.tga",
         border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\msuf_portrait_ring_rounded.tga",
     },
     DIAMOND = {
-        mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\diamond_mask.tga",
+        mask = MASKS .. "diamond_mask.tga",
+        hole = MASKS .. "portrait_model_hole_diamond.tga",
         border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\diamond_ring_thin.tga",
     },
     HEXAGON = {
         mask = "Interface\\AddOns\\Blizzard_SharedTalentUI\\talents-hexagon-mask.png",
         border = Shape.MEDIA_ROOT .. "\\Media\\ClassPower\\pip_hex_edge.tga",
+        borderFill = MASKS .. "pandemic_hexagon.tga",
+        hole = MASKS .. "pandemic_hole_hexagon.tga",
     },
     STAR = {
         mask = Shape.MEDIA_ROOT .. "\\Media\\Icons\\Shapes\\raid_star.tga",
+        hole = MASKS .. "pandemic_hole_star.tga",
         -- The filled silhouette sits behind the masked icon and therefore
         -- becomes a clean outline at the configured outward pixel offsets.
         border = Shape.MEDIA_ROOT .. "\\Media\\Icons\\Shapes\\raid_star.tga",
@@ -63,7 +71,8 @@ Shape.MEDIA = {
     },
     BLIZZARD = {
         maskAtlas = "UI-HUD-UnitFrame-Player-Portrait-Mask",
-        swipe = Shape.MEDIA_ROOT .. "\\Media\\Masks\\circle_mask.tga",
+        swipe = MASKS .. "circle_mask.tga",
+        hole = CIRCLE_HOLE,
         border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\circle_ring_thin.tga",
     },
 }
@@ -85,7 +94,8 @@ for strength = 1, 5 do
     if strength ~= 3 then
         local file = step:lower() .. ".tga"
         Shape.MEDIA[roundedId] = {
-            mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\rounded_mask" .. file,
+            mask = MASKS .. "rounded_mask" .. file,
+            hole = MASKS .. "pandemic_hole_rounded" .. file,
             border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\msuf_portrait_ring_rounded" .. file,
         }
         Shape.VALID[roundedId] = true
@@ -95,7 +105,8 @@ for strength = 1, 5 do
     for lean, mirror in ipairs({ "", "_mirror" }) do
         local id, file = Shape.STEP_IDS.SLANTED[strength][lean], mirror .. step:lower() .. ".tga"
         Shape.MEDIA[id] = {
-            mask = Shape.MEDIA_ROOT .. "\\Media\\Masks\\slanted_icon_mask" .. file,
+            mask = MASKS .. "slanted_icon_mask" .. file,
+            hole = MASKS .. "pandemic_hole_slanted" .. file,
             border = Shape.MEDIA_ROOT .. "\\Media\\Borders\\slanted_icon_ring" .. file,
         }
         Shape.VALID[id], Shape.SLANT_LEAN[id] = true, lean

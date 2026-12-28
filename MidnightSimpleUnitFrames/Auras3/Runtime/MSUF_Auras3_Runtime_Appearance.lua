@@ -53,6 +53,33 @@ function A3.NormalizePandemicStyle(value)
     return "BORDER"
 end
 
+local function ApplyPandemicRing(host, owner, config, media, padding, thickness)
+    local ring = host.shapeBorder
+    ring:SetTexture(media.borderFill or media.swipe or media.mask)
+    local width, height = config.buttonWidth or config.size, config.buttonHeight or config.size
+    -- Previews snap their layout to the canvas scale independently of the lane.
+    if not owner._msufA3NativeButton then width, height = owner:GetSize() end
+    local inset = 2 * (thickness - padding)
+    width, height = width - inset, height - inset
+    if width <= 0 or height <= 0 then
+        Shape.ClearMask(ring)
+        return
+    end
+    local hole = host.borderHole
+    if not hole then
+        hole = host:CreateMaskTexture()
+        hole:SetPoint("CENTER", host, "CENTER", 0, 0)
+        host.borderHole = hole
+    end
+    if hole._msufTexture ~= media.hole then
+        hole:SetTexture(media.hole, "CLAMP", "CLAMP")
+        hole._msufTexture = media.hole
+    end
+    -- The transparent silhouette occupies the middle half of the mask on each axis.
+    hole:SetSize(2 * width, 2 * height)
+    Shape.ApplyMask(ring, hole)
+end
+
 function A3.ApplyPandemicVisual(owner, config, visible)
     if not (owner and type(config) == "table") then return nil end
     local host = owner._msufA3PandemicRegion
@@ -88,7 +115,7 @@ function A3.ApplyPandemicVisual(owner, config, visible)
     local padding = ClampNumber(config.pandemicPadding, 1, -8, 16)
     local blend = tostring(config.pandemicBlend or "ADD"):upper() == "BLEND" and "BLEND" or "ADD"
     local shape = Shape.Normalize(config.iconShape)
-    local shapedBorder = shape ~= Shape.RECTANGLE and A3.AuraShapeBorderPath(shape) or nil
+    local media = Shape.MEDIA[shape]
 
     host.tint:ClearAllPoints()
     host.tint:SetAllPoints(owner)
@@ -99,38 +126,45 @@ function A3.ApplyPandemicVisual(owner, config, visible)
     if mask then Shape.ApplyMask(host.tint, mask) else Shape.ClearMask(host.tint) end
     host.tint:SetShown(hasTint)
 
-    host.shapeBorder:ClearAllPoints()
-    host.shapeBorder:SetPoint("TOPLEFT", owner, "TOPLEFT", -padding, padding)
-    host.shapeBorder:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", padding, -padding)
-    if shapedBorder then
-        host.shapeBorder:SetTexture(shapedBorder)
-        if host.shapeBorder.SetTexCoord then host.shapeBorder:SetTexCoord(0, 1, 0, 1) end
+    local ring = host.shapeBorder
+    local drawRing = hasBorder and media ~= nil
+    if drawRing then
+        ring:ClearAllPoints()
+        ring:SetPoint("TOPLEFT", owner, "TOPLEFT", -padding, padding)
+        ring:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", padding, -padding)
+        ApplyPandemicRing(host, owner, config, media, padding, thickness)
+        ring:SetVertexColor(r, g, b, borderAlpha)
+        ring:SetBlendMode(blend)
+    elseif host.borderHole then
+        Shape.ClearMask(ring)
     end
-    host.shapeBorder:SetVertexColor(r, g, b, borderAlpha)
-    host.shapeBorder:SetBlendMode(blend)
-    host.shapeBorder:SetShown(hasBorder and shapedBorder ~= nil)
+    ring:SetShown(drawRing)
 
     local edges = host.edges
-    edges[1]:ClearAllPoints()
-    edges[1]:SetPoint("TOPLEFT", owner, "TOPLEFT", -padding, padding)
-    edges[1]:SetPoint("TOPRIGHT", owner, "TOPRIGHT", padding, padding)
-    edges[1]:SetHeight(thickness)
-    edges[2]:ClearAllPoints()
-    edges[2]:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", -padding, -padding)
-    edges[2]:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", padding, -padding)
-    edges[2]:SetHeight(thickness)
-    edges[3]:ClearAllPoints()
-    edges[3]:SetPoint("TOPLEFT", owner, "TOPLEFT", -padding, padding)
-    edges[3]:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", -padding, -padding)
-    edges[3]:SetWidth(thickness)
-    edges[4]:ClearAllPoints()
-    edges[4]:SetPoint("TOPRIGHT", owner, "TOPRIGHT", padding, padding)
-    edges[4]:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", padding, -padding)
-    edges[4]:SetWidth(thickness)
-    for index = 1, 4 do
-        edges[index]:SetVertexColor(r, g, b, borderAlpha)
-        edges[index]:SetBlendMode(blend)
-        edges[index]:SetShown(hasBorder and shapedBorder == nil)
+    if hasBorder and not media then
+        edges[1]:ClearAllPoints()
+        edges[1]:SetPoint("TOPLEFT", owner, "TOPLEFT", -padding, padding)
+        edges[1]:SetPoint("TOPRIGHT", owner, "TOPRIGHT", padding, padding)
+        edges[1]:SetHeight(thickness)
+        edges[2]:ClearAllPoints()
+        edges[2]:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", -padding, -padding)
+        edges[2]:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", padding, -padding)
+        edges[2]:SetHeight(thickness)
+        edges[3]:ClearAllPoints()
+        edges[3]:SetPoint("TOPLEFT", owner, "TOPLEFT", -padding, padding)
+        edges[3]:SetPoint("BOTTOMLEFT", owner, "BOTTOMLEFT", -padding, -padding)
+        edges[3]:SetWidth(thickness)
+        edges[4]:ClearAllPoints()
+        edges[4]:SetPoint("TOPRIGHT", owner, "TOPRIGHT", padding, padding)
+        edges[4]:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", padding, -padding)
+        edges[4]:SetWidth(thickness)
+        for index = 1, 4 do
+            edges[index]:SetVertexColor(r, g, b, borderAlpha)
+            edges[index]:SetBlendMode(blend)
+            edges[index]:SetShown(true)
+        end
+    else
+        for index = 1, 4 do edges[index]:SetShown(false) end
     end
     host:SetShown(visible == true)
     return host
