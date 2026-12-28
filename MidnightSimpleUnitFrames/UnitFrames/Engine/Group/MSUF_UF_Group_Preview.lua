@@ -46,13 +46,23 @@ local function RootActivate(host)
   bus:Register("PLAYER_REGEN_DISABLED", key, root.onCombat)
 end
 
+-- An owner can replace the combat handler to close its window. Normal teardown
+-- releases the samples without treating a scene switch as combat.
+local function SuspendSamples(root)
+  for _, group in pairs(root.groups) do HideScene(group) end
+  for _, unitScene in pairs(root.units) do
+    if unitScene.want then unitScene:Conceal() end
+  end
+  for _, surface in pairs(root.surfaces) do surface:Suspend() end
+end
+
 local function RootDeactivate(host)
   local root = host.root
   local bus = MSUF.EventBus
   bus:Unregister("CONFIG_APPLIED", root.eventKey)
   bus:Unregister("PLAYER_REGEN_ENABLED", root.eventKey)
   bus:Unregister("PLAYER_REGEN_DISABLED", root.eventKey)
-  root.onCombat()
+  SuspendSamples(root)
 end
 
 --- Composite previews pass their own coalesced refresh for config and regen.
@@ -69,11 +79,7 @@ function GF.NewPreviewScene(parent, requestRefresh)
   root.onConfig = requestRefresh or function() root.host:Request("config") end
   root.onRegen = requestRefresh or function() root.host:Request("regen") end
   -- A root can be active without a live header driver. Keep each group's wanted count for regen.
-  root.onCombat = function()
-    for _, group in pairs(root.groups) do HideScene(group) end
-    for _, unitScene in pairs(root.units) do unitScene:Conceal() end
-    for _, surface in pairs(root.surfaces) do surface:Suspend() end
-  end
+  root.onCombat = function() SuspendSamples(root) end
   return root
 end
 

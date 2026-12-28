@@ -561,6 +561,47 @@ rootA:Activate()
 h:RunDeferred()
 Check(groupA:IsActive() and Shown(groupA) == 4, "re-activate did not bring the groups back")
 
+-- The installer closes its owner on combat, but swaps scenes on an ordinary hide.
+do
+    local scene, closes = GF.NewPreviewScene(host), 0
+    local group = scene:Group("party", 4)
+    scene.onCombat = function()
+        closes = closes + 1
+        scene:Deactivate()
+    end
+    local unit = scene:Unit("player")
+    unit.Compile = function() return nil end
+    for pass = 1, 2 do
+        scene:Activate()
+        h:RunDeferred()
+        Check(Shown(group) == 4, "missing owner preview before handoff")
+        unit:Show()
+        Check(unit.shown and not unit.frame, "expected an unbuilt unit after a missing spec")
+        scene:Deactivate()
+        Check(unit.want and not unit.shown, "scene handoff kept an unbuilt unit active")
+        Check(closes == pass - 1, "scene handoff invoked the owner's combat handler")
+        Check(not group:IsActive() and Shown(group) == 0, "scene handoff skipped group cleanup")
+        Check(not Subscribed("PLAYER_REGEN_DISABLED", scene.eventKey), "inactive owner still listens for combat")
+
+        scene:Activate()
+        if pass == 1 then
+            h:RunDeferred()
+            Check(group:IsActive() and Shown(group) == 4, "missing owner preview before combat")
+        else
+            Check(scene:Request("config") and scene.host.queued, "missing pending repaint before combat")
+        end
+        local serial = group.t.serial.party
+        h:EnterCombat()
+        Check(group.t.serial.party == serial + 1 and not scene.host.queued, "combat did not retire the group once")
+        Check(closes == pass and not scene:IsActive(), "combat did not close the active owner exactly once")
+        Check(not group:IsActive() and Shown(group) == 0, "combat left the owner's sample visible")
+        Check(unit.want and not unit.shown, "combat kept an unbuilt unit active")
+        h:LeaveCombat()
+        h:RunDeferred()
+        Check(not scene:IsActive() and Shown(group) == 0, "regen reopened a closed owner")
+    end
+end
+
 -- An active root owns combat cleanup even without a supported live layout.
 local function CheckIdleCombat()
     armed = false
