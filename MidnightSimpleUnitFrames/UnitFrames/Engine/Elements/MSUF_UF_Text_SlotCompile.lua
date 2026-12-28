@@ -5,7 +5,7 @@ MSUF.UFModuleFactories = MSUF.UFModuleFactories or {}
 MSUF.UFModuleFactories.TextSlotCompile = function(
   ABSORB_HEALTH_MODE_BASE, AbbreviateSecretNumber, BreakUpLargeNumbers, CompileSecretWriter, DISPATCH_KEY, MODE_PLAIN_WRITERS,
     MODE_WRITERS, ModeNeedsCurrent, ModeNeedsMax, ModeNeedsPercent, NormalizePercentDecimals, NormalizeTextDelimiter,
-    PlainWriteAbsorbCombined, PlainWriteCurMax, ResolveHealthTextModes, SECRET_MODE_CODES, SECRET_NEEDS_CUR, SECRET_NEEDS_MAX,
+    AbsorbPrefixes, PlainWriteAbsorbCombined, PlainWriteCurMax, ResolveHealthTextModes, SECRET_MODE_CODES, SECRET_NEEDS_CUR, SECRET_NEEDS_MAX,
     SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber
 )
 
@@ -55,7 +55,12 @@ local function AddTextSlot(slots, index, fs, mode, delimiter, short, hidePercent
   end
   slot.fs = fs
   slot.mode = mode
-  slot.absorbIcon = absorbIcon == true
+  slot.absorbIcon = absorbIcon or false
+  if absorbBaseMode or mode == "ABSORB" then
+    slot.absorbPrefix, slot.absorbLinkPrefix = AbsorbPrefixes(absorbIcon, absorbBaseMode ~= nil)
+  else
+    slot.absorbPrefix, slot.absorbLinkPrefix = nil, nil
+  end
   slot.absorbBaseWriter = absorbBaseMode and MODE_WRITERS[compiledMode] or nil
   slot.absorbBasePlainWriter = absorbBaseMode and MODE_PLAIN_WRITERS[compiledMode] or nil
   slot.writer = absorbBaseMode and WriteAbsorbCombined or (MODE_WRITERS[compiledMode] or WriteCurMax)

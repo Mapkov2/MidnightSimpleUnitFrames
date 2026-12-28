@@ -696,13 +696,35 @@ local function WriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
 end
 
 -- WriteDeficit rationale: docs/uf-responsibility-notes.md.
-local absorbLinkPrefix = {
-  [" + "] = "|h + ",
-  [FMT_CACHE.absorbIconCombined] = "|h" .. FMT_CACHE.absorbIconCombined,
-  [FMT_CACHE.absorbIconSolo] = "|h" .. FMT_CACHE.absorbIconSolo,
-}
+-- Old profiles store a boolean. A registered icon stores its path in the same slot.
+-- Never let a path add markup, change the icon's size or escape the Interface directory.
+function Text.ResolveAbsorbIcon(value, fallback)
+  if issecretvalue(value) then return false end
+  if value == nil then return fallback == true end
+  if type(value) ~= "string" then return value == true end
+  if #value <= 260 and value:match("^Interface[\\/].+") and not value:find("[:|%%%c]") and not value:find("..", 1, true) then
+    return value
+  end
+  return value ~= ""
+end
 
-local function SecretAbsorbText(value, text, prefix, formatted)
+-- Construct markup on slot compilation, including the body prefix for restricted numbers.
+local function AbsorbPrefixes(icon, combined)
+  if type(icon) == "string" then
+    local prefix = (combined and " + |T" or "|T") .. icon .. ":0|t "
+    return prefix, "|h" .. prefix
+  end
+  if icon then
+    if combined then return FMT_CACHE.absorbIconCombined, FMT_CACHE.linkCombined end
+    return FMT_CACHE.absorbIconSolo, FMT_CACHE.linkSolo
+  end
+  if combined then return " + ", "|h + " end
+  return nil, "|h"
+end
+FMT_CACHE.linkCombined = "|h" .. FMT_CACHE.absorbIconCombined
+FMT_CACHE.linkSolo = "|h" .. FMT_CACHE.absorbIconSolo
+
+local function SecretAbsorbText(value, text, prefix, formatted, linkPrefix)
   if TruncateWhenZero and type(value) == "number" then
     local digits = TruncateWhenZero(value)
     if not WrapString then return digits end
@@ -711,25 +733,21 @@ local function SecretAbsorbText(value, text, prefix, formatted)
       return digits
     end
     -- Empty digits suppress the entire link. Otherwise only its formatted body is visible.
-    local body = WrapString(text, absorbLinkPrefix[prefix] or "|h", "|h")
+    local body = WrapString(text, linkPrefix, "|h")
     return WrapString(digits, "|Habsorb:", body)
   end
   if formatted and prefix and WrapString then return WrapString(text, prefix, "") end
   return text
 end
 
-local function AbsorbDisplayText(slot, absorb, combined, plain)
+local function AbsorbDisplayText(slot, absorb, plain)
   local secret = issecretvalue(absorb) == true
   if not secret and absorb == nil then return "" end
-  local prefix
-  if combined then
-    prefix = slot.absorbIcon and FMT_CACHE.absorbIconCombined or " + "
-  elseif slot.absorbIcon then
-    prefix = FMT_CACHE.absorbIconSolo
-  end
+  local prefix = slot.absorbPrefix
   if secret then
     local text = FormatValue(absorb, slot.short, slot.canSecret)
-    return SecretAbsorbText(absorb, text, prefix, (slot.short and AbbreviateSecretNumber) or (not slot.short and BreakUpLargeNumbers))
+    local formatted = (slot.short and AbbreviateSecretNumber) or (not slot.short and BreakUpLargeNumbers)
+    return SecretAbsorbText(absorb, text, prefix, formatted, slot.absorbLinkPrefix)
   end
   absorb = FiniteNumberOr(absorb, 0)
   if absorb <= 0 then return "" end
@@ -738,11 +756,11 @@ local function AbsorbDisplayText(slot, absorb, combined, plain)
 end
 
 local function WriteAbsorb(slot, cur, maxValue, pct, pctKnown, rt)
-  SlotText(slot, AbsorbDisplayText(slot, rt and rt.healthAbsorb, false, false))
+  SlotText(slot, AbsorbDisplayText(slot, rt and rt.healthAbsorb, false))
 end
 
 local function WriteAbsorbCombined(slot, cur, maxValue, pct, pctKnown, rt)
-  slot.suffix = AbsorbDisplayText(slot, rt and rt.healthAbsorb, true, false)
+  slot.suffix = AbsorbDisplayText(slot, rt and rt.healthAbsorb, false)
   slot.appendSuffix = true
   slot.absorbBaseWriter(slot, cur, maxValue, pct, pctKnown, rt)
   slot.appendSuffix = false
@@ -844,11 +862,11 @@ local function PlainWriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
 end
 
 local function PlainWriteAbsorb(slot, cur, maxValue, pct, pctKnown, rt)
-  SlotTextPlain(slot, AbsorbDisplayText(slot, rt and rt.healthAbsorb, false, true))
+  SlotTextPlain(slot, AbsorbDisplayText(slot, rt and rt.healthAbsorb, true))
 end
 
 local function PlainWriteAbsorbCombined(slot, cur, maxValue, pct, pctKnown, rt)
-  slot.suffix = AbsorbDisplayText(slot, rt and rt.healthAbsorb, true, true)
+  slot.suffix = AbsorbDisplayText(slot, rt and rt.healthAbsorb, true)
   slot.appendSuffix = true
   slot.absorbBasePlainWriter(slot, cur, maxValue, pct, pctKnown, rt)
   slot.appendSuffix = false
@@ -1146,9 +1164,9 @@ local function ResolveHealthTextModes(text)
   if hideCenter == nil then hideCenter = fallbackHide else hideCenter = hideCenter == true end
   if hideRight == nil then hideRight = fallbackHide else hideRight = hideRight == true end
   local iconLeft, iconCenter, iconRight = text.healthLeftAbsorbIcon, text.healthCenterAbsorbIcon, text.healthRightAbsorbIcon
-  if iconLeft == nil then iconLeft = text.healthAbsorbIcon == true else iconLeft = iconLeft == true end
-  if iconCenter == nil then iconCenter = text.healthAbsorbIcon == true else iconCenter = iconCenter == true end
-  if iconRight == nil then iconRight = text.healthAbsorbIcon == true else iconRight = iconRight == true end
+  iconLeft = Text.ResolveAbsorbIcon(iconLeft, text.healthAbsorbIcon)
+  iconCenter = Text.ResolveAbsorbIcon(iconCenter, text.healthAbsorbIcon)
+  iconRight = Text.ResolveAbsorbIcon(iconRight, text.healthAbsorbIcon)
   if text.healthReverse == true then
     healthLeft, healthRight = healthRight, healthLeft
     hideLeft, hideRight = hideRight, hideLeft
@@ -1164,7 +1182,7 @@ local AddTextSlot, CompileTextRuntime, TrimTextSlots
 AddTextSlot, CompileTextRuntime, TrimTextSlots = RequireFactory("TextSlotCompile")(
   ABSORB_HEALTH_MODE_BASE, AbbreviateSecretNumber, BreakUpLargeNumbers, CompileSecretWriter, DISPATCH_KEY, MODE_PLAIN_WRITERS,
     MODE_WRITERS, ModeNeedsCurrent, ModeNeedsMax, ModeNeedsPercent, NormalizePercentDecimals, NormalizeTextDelimiter,
-    PlainWriteAbsorbCombined, PlainWriteCurMax, ResolveHealthTextModes, SECRET_MODE_CODES, SECRET_NEEDS_CUR, SECRET_NEEDS_MAX,
+    AbsorbPrefixes, PlainWriteAbsorbCombined, PlainWriteCurMax, ResolveHealthTextModes, SECRET_MODE_CODES, SECRET_NEEDS_CUR, SECRET_NEEDS_MAX,
     SECRET_NEEDS_PCT, SECRET_SETTERS, Text, WriteAbsorbCombined, WriteCurMax, floor, max, nativeSecrets, tonumber
 )
 
@@ -1418,15 +1436,10 @@ local function GroupAbsorbText(value, shortNumbers, absorbIcon, combined)
     local iss = issecretvalue
     local secret = iss and iss(value)
     if not secret and value == nil then return "" end
-    local prefix
-    if combined then
-        prefix = absorbIcon and FMT_CACHE.absorbIconCombined or " + "
-    elseif absorbIcon then
-        prefix = FMT_CACHE.absorbIconSolo
-    end
+    local prefix, linkPrefix = AbsorbPrefixes(Text.ResolveAbsorbIcon(absorbIcon), combined)
     if secret then
         local text = GroupValue(value, shortNumbers)
-        return SecretAbsorbText(value, text, prefix, AbbreviateSecretNumber or BreakUpLargeNumbers)
+        return SecretAbsorbText(value, text, prefix, AbbreviateSecretNumber or BreakUpLargeNumbers, linkPrefix)
     end
     value = tonumber(value) or 0
     if value <= 0 then return "" end
@@ -1449,7 +1462,7 @@ function Text.FormatHealthString(mode, hp, hpMax, delimiter, unit, hidePercentSy
         if not valueIsSecret and value == nil and unit and UnitGetTotalAbsorbs then
             value = UnitGetTotalAbsorbs(unit)
         end
-        absorbText = GroupAbsorbText(value, shortNumbers, absorbIcon == true, absorbBaseMode ~= nil)
+        absorbText = GroupAbsorbText(value, shortNumbers, absorbIcon, absorbBaseMode ~= nil)
         if mode == "ABSORB" then return absorbText end
         mode = absorbBaseMode
     end

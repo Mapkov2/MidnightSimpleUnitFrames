@@ -1415,9 +1415,9 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
   text.healthDelimiter = conf.hpTextSeparator or general.hpTextSeparator or " - "
   text.healthPercentDecimals = (conf.healthTextDecimals == true or conf.hpTextDecimals == true) and 1 or 0
   text.healthAbsorbIcon = conf.hpAbsorbIcon == true
-  text.healthLeftAbsorbIcon = conf.hpTextLeftAbsorbIcon == nil and text.healthAbsorbIcon or conf.hpTextLeftAbsorbIcon == true
-  text.healthCenterAbsorbIcon = conf.hpTextCenterAbsorbIcon == nil and text.healthAbsorbIcon or conf.hpTextCenterAbsorbIcon == true
-  text.healthRightAbsorbIcon = conf.hpTextRightAbsorbIcon == nil and text.healthAbsorbIcon or conf.hpTextRightAbsorbIcon == true
+  text.healthLeftAbsorbIcon = conf.hpTextLeftAbsorbIcon
+  text.healthCenterAbsorbIcon = conf.hpTextCenterAbsorbIcon
+  text.healthRightAbsorbIcon = conf.hpTextRightAbsorbIcon
   if conf.hpFullValueShort ~= nil then
     text.healthShortNumbers = conf.hpFullValueShort == true
   else

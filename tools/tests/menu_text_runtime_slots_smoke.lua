@@ -44,6 +44,39 @@ do
     conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = unpack(prior, 1, 4)
     core.UF.Config.RefreshUnit("target")
 end
+-- Reuse the same text regions across icon choices, including an explicit override of the global flag.
+local customShield = "Interface\\Test Media\\Ward.tga"
+do
+    local conf = db.target
+    local frame = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+    frame.MSUFUnitKey = "target"
+    local old = { conf.showHP, conf.textLeft, conf.textCenter, conf.textRight, conf.hpTextLeftAbsorbIcon, conf.hpAbsorbIcon, conf.hpTextReverse }
+    conf.showHP, conf.textLeft, conf.textCenter, conf.textRight, conf.hpAbsorbIcon = true, "ABSORB", "NONE", "NONE", true
+    local function Check(choice, reverse, expected)
+        conf.hpTextLeftAbsorbIcon, conf.hpTextReverse = choice, reverse
+        frame.MSUFSpec = core.UF.Config.RefreshUnit("target")
+        text.Apply(frame, frame.MSUFSpec)
+        local rt = frame._msufTextRuntime
+        local slot = assert(rt.healthAbsorbSlots[1])
+        assert(slot.fs == (reverse and frame.hpTextRight or frame.hpTextLeft))
+        for _, n in ipairs({ 25, 0, 25 }) do
+            rt.healthAbsorb = n
+            slot.plainWriter(slot, 50, 100, nil, false, rt)
+            local want = n == 0 and "" or expected .. "25"
+            assert(slot.fs:GetText() == want, "absorb icon mismatch: " .. tostring(slot.fs:GetText()) .. " expected " .. want)
+        end
+    end
+    local stock = "|TInterface\\Icons\\INV_Shield_06:0|t "
+    Check(nil, false, stock)
+    Check(false, false, "")
+    Check(customShield, false, "|T" .. customShield .. ":0|t ")
+    Check(customShield, true, "|T" .. customShield .. ":0|t ")
+    Check("Interface\\Ward.tga|t|Hinvalid", false, stock)
+    Check(true, false, stock)
+    Check(false, false, "")
+    conf.showHP, conf.textLeft, conf.textCenter, conf.textRight, conf.hpTextLeftAbsorbIcon, conf.hpAbsorbIcon, conf.hpTextReverse = unpack(old, 1, 7)
+    core.UF.Config.RefreshUnit("target")
+end
 -- Public health can be paired with a restricted absorb. The combined writer must
 -- forward the suffix to the font string without testing or caching its value.
 if Secrets then
@@ -125,11 +158,13 @@ if Secrets then
     local function Render(s) return (s:gsub("|H.-|h(.-)|h", "%1")) end
     function fs:SetFormattedText(pattern, ...) visible = Render(string.format(pattern, ...)) end
     stop = Secrets.Watch(path, { strict = true })
-    for _, mode in ipairs({ "value", "icon" }) do
-        local icon = mode == "icon"
+    for _, mode in ipairs({ "value", "icon", customShield, "icon", "value" }) do
+        local icon = mode ~= "value"
         local prefix = icon and "|TInterface\\Icons\\INV_Shield_06:0|t " or ""
+        if mode == customShield then prefix = "|T" .. customShield .. ":0|t " end
         party.hpFullValueShort = icon
         bars.SetAbsorb("party", center, mode)
+        assert(bars.AbsorbStyle("party", center) == mode, "wrong absorb selection")
         core.GF.InvalidateCompiledSpecs("party")
         spec = core.GF.GetCompiledSpec("party")
         rt = numeric.UFText.CompileTextRuntime({ hpTextCenter = fs }, spec, spec.text)
@@ -141,7 +176,8 @@ if Secrets then
             numeric.UFText.UpdateTextSlotsSecret(rt.healthSlots, rt.healthValueSlotCount, 50, nil, "party1", nil, false, rt)
             assert(visible == expected, mode .. " absorb rendered " .. tostring(visible))
             local function Group(modeKey)
-                return Render(numeric.UFText.FormatHealthString(modeKey, 50, nil, " ", "party1", false, icon, rt.healthAbsorb, icon, 0, "GROUP"))
+                return Render(numeric.UFText.FormatHealthString(modeKey, 50, nil, " ", "party1", false, icon,
+                    rt.healthAbsorb, party.hpTextCenterAbsorbIcon, 0, "GROUP"))
             end
             assert(Group("CURRENTABSORB") == expected and Group("ABSORB") == solo, mode .. " group absorb mismatch")
         end
@@ -220,6 +256,39 @@ for _, scope in ipairs(scopes) do
 end
 -- Older profiles store a delimiter with its display padding. Opening the
 -- inspector must select the matching option without rewriting that profile.
+-- Exercise the actual editor list and restore the stock icon, including after an imported media selection.
+do
+    local lsm = core.PublicGlobals.MSUF_GetSharedMedia()
+    assert(lsm and lsm:Register("msuf_statusicon", "Ward", customShield), "missing test media")
+    mw:RunTimers()
+    local function Pick(scope, key, conf)
+        local old = { conf.textCenter, conf.hpTextCenterAbsorbIcon, conf.showHP, conf.showHPText }
+        conf.textCenter, conf.hpTextCenterAbsorbIcon, conf.showHP, conf.showHPText = "CURRENTABSORB", false, true, true
+        local function Choose(from, to)
+            local button = Rows.Show(mw, scope, function(row)
+                return row.savedKey == key and row.textSlot == "center" and row.control:match("%.slot%.absorb$")
+            end)
+            assert(button._msuf2CommandAction.get() == from, "missing " .. from)
+            button:Click()
+            for _, row in ipairs(mw.world.widgets.frames) do
+                if row._msuf2Owner == button and row._msuf2Value == to and row:IsShown() then
+                    row:Click()
+                    mw:RunTimers()
+                    return
+                end
+            end
+            error("missing absorb option " .. to)
+        end
+        Choose("value", customShield)
+        assert(conf.hpTextCenterAbsorbIcon == customShield and conf.textCenter == "CURRENTABSORB")
+        Choose(customShield, "icon")
+        assert(conf.hpTextCenterAbsorbIcon == true and conf.textCenter == "CURRENTABSORB")
+        conf.textCenter, conf.hpTextCenterAbsorbIcon, conf.showHP, conf.showHPText = unpack(old, 1, 4)
+    end
+    Pick("player", "player.hpTextCenterAbsorbIcon", db.player)
+    Pick("party", "gf_party.hpTextCenterAbsorbIcon", core.GF.GetConf("party"))
+end
+
 local function CheckDelimiter(scope, key, saved, selected)
     local group = scope:find("^gf_")
     local unit = scope:gsub("^gf_", "")

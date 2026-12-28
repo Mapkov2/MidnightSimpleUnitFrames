@@ -5,7 +5,6 @@ local FILE = "Shell/Menu2/Model/MSUF_Menu2_Model_GroupBars.lua"
 
 local GP = M.GroupPage or {}
 local UnitSectionShared = M.UnitSectionsShared or {}
-local VT = M.ValueTextList
 local GF, Conf, Val, QueueGF, Set, Bool, Num = GP.GF, GP.Conf, GP.Val, GP.QueueGF, GP.Set, GP.Bool, GP.Num
 local CurrentScope = GP.CurrentScope
 local function RequestGroupBarsRefresh(ctx, reason)
@@ -88,8 +87,44 @@ local function SetPowerTextEnabled(enabled)
     end
 end
 M.GroupBarsParts.IsPowerTextEnabled, M.GroupBarsParts.SetPowerTextEnabled = IsPowerTextEnabled, SetPowerTextEnabled
-local ABSORB_STYLE_VALUES = VT("off", "Off", "value", "+ Value", "icon", "|TInterface\\Icons\\INV_Shield_06:14|t + Value")
-M.GroupBarsParts.AbsorbStyles = ABSORB_STYLE_VALUES
+-- Preserve the short segmented control if there are no extra assets. Unit
+-- and group editors use the same choice list and the same stored values.
+local defaultStyles = M.ValueTextList("off", "Off", "value", "+ Value", "icon", "|TInterface\\Icons\\INV_Shield_06:14|t + Value")
+local bars = M.GroupBarsParts
+
+function bars.AbsorbChoice(value, fallback)
+    local icon = MSUF.UFText.ResolveAbsorbIcon(value, fallback)
+    if type(icon) == "string" then return icon end
+    return icon and "icon" or "value"
+end
+
+function bars.AbsorbValue(choice)
+    if choice == "icon" then return true end
+    if choice == "value" or choice == "off" then return false end
+    return MSUF.UFText.ResolveAbsorbIcon(choice)
+end
+
+function bars.AbsorbChoices(saved)
+    local assets = GF().GetStatusIconAssetItems("absorb", nil, false, false)
+    local selected = MSUF.UFText.ResolveAbsorbIcon(saved)
+    local options, found
+    for _, item in ipairs(assets) do
+        local path = MSUF.UFText.ResolveAbsorbIcon(item.value)
+        if type(path) == "string" then
+            options = options or { unpack(defaultStyles) }
+            options[#options + 1] = item
+            if path == selected then found = true end
+        end
+    end
+    -- Keep imported icons selectable even before their media pack is registered.
+    if type(selected) == "string" and not found then
+        options = options or { unpack(defaultStyles) }
+        options[#options + 1] = { value = selected, text = selected, texture = selected, texturePreview = selected, previewKind = "icon" }
+    end
+    if options then return "dropdown", options end
+    return "segment", defaultStyles
+end
+
 -- The HP and Power value tabs: { kind, value label, switch label, key prefix of the slot modes, key prefix of the slot flags, font size
 -- key, font size default, delimiter key }, and the three slots of a tab. The editor spec rows (Specs/MSUF_Menu2_Specs_GroupLayoutAdditional.lua)
 -- read the same tables and the slot rules below.
@@ -125,13 +160,13 @@ end
 local function SlotSupportsAbsorb(scope, slot) return M.UnitSectionsShared.HealthModeSupportsAbsorb(SlotMode(scope, slot)) end
 local function AbsorbStyle(scope, slot)
     if not M.UnitSectionsShared.HealthModeHasAbsorb(SlotMode(scope, slot)) then return "off" end
-    return Bool(scope, slot.absorbIconKey, Bool(scope, HP_ABSORB_ICON, false)) and "icon" or "value"
+    return bars.AbsorbChoice(Val(scope, slot.absorbIconKey), Bool(scope, HP_ABSORB_ICON, false))
 end
 -- Returns the mode the slot now has.
 local function SetAbsorb(scope, slot, value)
     local mode = M.UnitSectionsShared.HealthModeWithAbsorb(SlotMode(scope, slot), value ~= "off")
     Set(scope, slot.key, mode, "visual")
-    if value ~= "off" then Set(scope, slot.absorbIconKey, value == "icon", "font") end
+    if value ~= "off" then Set(scope, slot.absorbIconKey, bars.AbsorbValue(value), "font") end
     return mode
 end
 local slotRules = M.GroupBarsParts

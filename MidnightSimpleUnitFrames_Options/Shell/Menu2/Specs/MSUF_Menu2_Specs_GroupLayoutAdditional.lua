@@ -258,8 +258,13 @@ local SLOT_ROWS = {
     end,
     absorb = function(env, info, slot)
         local Bars, group = M.GroupBarsParts, env.unit:sub(4)
-        return { "segment", "absorb", nil, { "Absorb", Bars.AbsorbStyles, env.width }, scope = "group", domain = "visual",
+        local kind, choices = Bars.AbsorbChoices(Page().Val(group, slot.absorbIconKey))
+        return { kind, "absorb", nil, { "Absorb", choices, env.width }, scope = "group", domain = "visual",
             customSetReason = SLOT, meta = SlotMeta(env.ctx, info.kind, "absorb"),
+            previewChoice = function(conf, value)
+                conf[slot.key] = M.UnitSectionsShared.HealthModeWithAbsorb(conf[slot.key] or slot.default, value ~= "off")
+                if value ~= "off" then conf[slot.absorbIconKey] = Bars.AbsorbValue(value) end
+            end,
             get = function() return Bars.AbsorbStyle(group, slot) end,
             set = function(value) Bars.SetAbsorb(group, slot, value) end },
             function(scope) return info.on(scope) and Bars.SlotSupportsAbsorb(scope:sub(4), slot) end

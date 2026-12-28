@@ -196,7 +196,6 @@ for _, kind in ipairs({ "name", "hp", "power" }) do
 end
 
 -- HP and power: slots, delimiter, reverse order, decimals and short numbers.
-local ABSORB_STYLE
 local function SlotMeta(ctx, unit, kind, field)
     local meta = M.UnitPage.ReviewedMeta(ctx, "text." .. kind .. ".slot." .. field, "setting", "dynamic",
         "This control targets the HP or power text slot selected in the slot editor.")
@@ -291,24 +290,25 @@ for kind, cfg in pairs(KINDS) do
         Specs.AddRow(prefix .. "absorb", function(env)
             local unit, slot, Mode, On = Env(env)
             local UP, Shared = M.UnitPage, M.UnitSectionsShared
-            ABSORB_STYLE = ABSORB_STYLE or M.ValueTextList("off", "Off", "value", "+ Value", "icon", "|TInterface\\Icons\\INV_Shield_06:14|t + Value")
-            return PageProjected({ kind = "segment", values = ABSORB_STYLE, dependents = true, reason = TextReason(unit, cfg),
+            local bars = M.GroupBarsParts
+            local control, choices = bars.AbsorbChoices(UP.ReadText(unit, slot.absorbIconKey, nil))
+            return PageProjected({ kind = control, values = choices, dependents = true, reason = TextReason(unit, cfg),
                 beforeBind = Relabel(env.setting, "Absorb"),
                 enabled = function() return On() and Shared.HealthModeSupportsAbsorb(Mode()) end,
                 previewChoice = function(conf, value)
                     conf[slot.key] = Shared.HealthModeWithAbsorb(Mode(), value ~= "off")
-                    if value ~= "off" then conf[slot.absorbIconKey] = value == "icon" end
+                    if value ~= "off" then conf[slot.absorbIconKey] = bars.AbsorbValue(value) end
                 end,
-                row = { "segment", "absorb", nil, { "Absorb", ABSORB_STYLE, 304 },
+                row = { control, "absorb", nil, { "Absorb", choices, 304 },
                     get = function()
                         if not Shared.HealthModeHasAbsorb(Mode()) then return "off" end
-                        return UP.ReadText(unit, slot.absorbIconKey, UP.ReadText(unit, cfg.absorbIconKey, false)) == true and "icon" or "value"
+                        return bars.AbsorbChoice(UP.ReadText(unit, slot.absorbIconKey, nil), UP.ReadText(unit, cfg.absorbIconKey, false))
                     end,
                     customSetReason = "Resolves the currently selected record or text slot at input time.",
                     set = function(v)
                         local mode = Shared.HealthModeWithAbsorb(Mode(), v ~= "off")
                         UP.SetText(unit, slot.key, mode, slot.reason)
-                        if v ~= "off" then UP.SetText(unit, slot.absorbIconKey, v == "icon", cfg.absorbIconReason) end
+                        if v ~= "off" then UP.SetText(unit, slot.absorbIconKey, bars.AbsorbValue(v), cfg.absorbIconReason) end
                     end,
                     meta = SlotMeta(env.ctx, unit, kind, "absorb"), scope = unit } })
         end)
