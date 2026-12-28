@@ -61,7 +61,12 @@ db.target.rangeFadeEnabled, db.target.rangeFadeAlpha = false, nil
 -- A frame's own One color (healthBarColorR/G/B) wins on that frame only, also under its own Unified scheme. Frames without
 -- one, a frame whose scheme is not Unified and the unified power bar keep the All frames color.
 local g = db.general
-g.barMode, g.powerBarColorMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB = "unified", "unified", .2, .3, .4
+g.barMode, g.unifiedBarR, g.unifiedBarG, g.unifiedBarB = "unified", .2, .3, .4
+-- The old field is a fallback. Check it alone, then transfer a profile whose current choice disagrees with it.
+g.powerColorMode, g.powerBarColorMode = nil, "unified"
+local legacy = source.core.UF.Config.CompileSpec("player", {}).power
+assert(legacy.mode == "unified" and legacy.r == .2 and legacy.g == .3 and legacy.b == .4, "legacy unified power color lost")
+g.powerColorMode, g.powerBarColorMode = "unified", "class"
 db.player.healthBarColorR, db.player.healthBarColorG, db.player.healthBarColorB = .7, .1, .5
 db.target.healthColorMode, db.target.healthBarColorR, db.target.healthBarColorG, db.target.healthBarColorB = "DARK", .9, .9, .9
 db.targettarget.healthColorMode, db.targettarget.healthBarColorR, db.targettarget.healthBarColorG, db.targettarget.healthBarColorB =
@@ -75,6 +80,7 @@ local function CheckOwnColor(world)
     assert(Color(own.health, .6, .5, .4), "the own color ignored the frame's own Unified scheme")
     assert(pet.health.mode == "unified" and Color(pet.health, .2, .3, .4), "a frame without its own color left All frames")
     assert(target.health.mode == "dark" and not Color(target.health, .9, .9, .9), "the own color leaked into Dark")
+    assert(profile.general.powerColorMode == "unified", "current power color setting lost")
     assert(player.power.mode == "unified" and Color(player.power, .2, .3, .4), "the power bar took the health color")
     assert(profile.pet.healthBarColorR == nil and profile.player.healthBarColorB == .5, "the own color changed in transfer")
 end
