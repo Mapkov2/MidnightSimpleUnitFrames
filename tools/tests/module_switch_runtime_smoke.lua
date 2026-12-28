@@ -391,6 +391,65 @@ local function MoverSystem(key)
     if Matches(key, UNIT_MOVERS) then return "unitframes" end
 end
 
+-- Exercise the live mirror timer through its registered events and the common tick painter.
+local function CheckTimerPaint(world, core)
+    local bars, g = core.TimerBars, world.env.MSUF_DB.general
+    local state, driver = bars.States.breath
+    for _, widget in ipairs(world.widgets.frames) do
+        if widget.events.MIRROR_TIMER_START then driver = widget break end
+    end
+    local event = assert(driver:GetScript("OnEvent"))
+    local frame = state.frame
+    local bar, time = frame.statusBar, frame.timeText
+    local color, alpha, shown = bar.SetStatusBarColor, frame.SetAlpha, frame.SetShown
+    local setText, formatted = time.SetText, time.SetFormattedText
+    local colors, alphas, shows, texts = 0, 0, 0, 0
+    function bar:SetStatusBarColor(...) colors = colors + 1 return color(self, ...) end
+    function frame:SetAlpha(...) alphas = alphas + 1 return alpha(self, ...) end
+    function frame:SetShown(...) shows = shows + 1 return shown(self, ...) end
+    function time:SetText(...) texts = texts + 1 return setText(self, ...) end
+    function time:SetFormattedText(...) texts = texts + 1 return formatted(self, ...) end
+    local originalTime = g.showPlayerCastTime
+    g.showPlayerCastTime = false
+    bars.Apply()
+    Check(time:GetAlpha() == 0, "time fixture is visible")
+    colors, alphas, shows, texts = 0, 0, 0, 0
+    for i = 1, 10 do
+        state.value = 65000 - i * 1000
+        event(driver, "MIRROR_TIMER_PAUSE", "BREATH", false)
+    end
+    Check(colors == 0 and alphas == 0 and shows == 0, "timer repainted unchanged colour, opacity or visibility")
+    Check(texts == 0, "hidden timer time was written")
+    state.lowWarning, state.warningPercent = true, 50
+    bars.Paint(state, .1, false)
+    bars.Paint(state, .2, false)
+    Check(colors == 1 and alphas == 2, "warning colour repeated or pulse stopped")
+    state.paused = true
+    bars.Paint(state, .3, false)
+    Check(frame:GetAlpha() == 1, "pause retained pulse")
+    state.paused, state.rising = false, true
+    bars.Paint(state, .4, false)
+    Check(colors == 2 and frame:GetAlpha() == 1, "recovery did not restore timer appearance")
+    event(driver, "MIRROR_TIMER_STOP", "BREATH")
+    Check(not frame:IsShown(), "timer did not stop")
+    g.showPlayerCastTime = true
+    bars.Apply()
+    Check(frame:IsShown() and time:GetAlpha() == 1 and texts > 0, "re-enabled timer lost visible time")
+    local oldR, oldG, oldB = state.r, state.g, state.b
+    local before = colors
+    Check(bars.SetColor("breath", .31, .54, .82) and colors > before, "style change retained a cached timer colour")
+    Check(bars.SetColor("breath", oldR, oldG, oldB), "timer colour restore failed")
+    Check(bars.SetPreview(true), "timer preview refused")
+    event(driver, "MIRROR_TIMER_STOP", "BREATH")
+    Check(frame:IsShown() and bars.IsPreview(), "stopped preview disappeared")
+    event(driver, "PLAYER_REGEN_DISABLED")
+    Check(not bars.IsPreview() and not frame:IsShown(), "combat kept an inactive preview visible")
+    bar.SetStatusBarColor, frame.SetAlpha, frame.SetShown = color, alpha, shown
+    time.SetText, time.SetFormattedText = setText, formatted
+    g.showPlayerCastTime = originalTime
+    bars.Apply()
+end
+
 -- Both on: the switches change nothing. Its frame count (it differs per flavor) is the bar below.
 local bothOnFrames
 do
@@ -398,6 +457,7 @@ do
     local extras = flavor == "Mainline" and "GCD event, timer events, GCD bar, " or flavor == "Forever" and "timer events, "
         or "GCD event, timer events, "
     Check(LiveExtras(world) == extras .. "breath bar, hidden Blizzard breath bar", "with both systems on the castbar extras run " .. LiveExtras(world))
+    CheckTimerPaint(world, core)
     Check(core.Lifecycle.SystemOff("unitframes") == false and core.Lifecycle.SystemOff("groupframes") == false,
         "systems reported off without a switch")
     Check(core.HostAPI.UnitFramesOff() == false, "the host API reports Unit Frames off with both systems on")

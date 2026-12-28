@@ -16,7 +16,6 @@ C_ClassColor	*	namespace	Blizzard C_* namespace the harness does not model
 C_CooldownViewer	Mainline,Forever	namespace	Blizzard C_* namespace the harness does not model
 C_CurveUtil	*	namespace	Blizzard C_* namespace the harness does not model
 C_DurationUtil	*	namespace	Blizzard C_* namespace the harness does not model
-C_EncodingUtil	*	namespace	Blizzard C_* namespace the harness does not model
 C_Housing	*	namespace	Blizzard C_* namespace the harness does not model
 C_IncomingSummon	*	namespace	Blizzard C_* namespace the harness does not model
 C_Item	*	namespace	Blizzard C_* namespace the harness does not model

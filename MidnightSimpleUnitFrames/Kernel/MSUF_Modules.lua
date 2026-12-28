@@ -3,7 +3,7 @@
 ---
 --- Modules register Enable/Disable/IsEnabled hooks here. The registry owns
 --- ordering, late registration and the idempotent enable/disable pass
---- (MSUF_ApplyModules), which State/MSUF_Profiles.lua runs after every profile
+--- (MSUF_ApplyModules), which State/MSUF_ProfileRuntime.lua runs after every profile
 --- apply and menu actions run after ownership changes. There is no Init phase:
 --- a module that needs login work wires it at file load (see
 --- Features/Versioning). Individual modules still own their runtime behavior.
@@ -71,14 +71,10 @@ function MSUF.MSUF_RegisterModule(key, module)
 
     MSUF.MSUF_ModulesByKey[key] = module
 
-    --- Late registration after sort/apply: re-sort once.
     MSUF.__MSUF_ModulesSorted = false
 
-    --- If core already applied desired states, apply this module immediately too.
-    if MSUF.__MSUF_ModulesApplied then
-        SortModulesIfNeeded()
-        MSUF.MSUF_ApplyModules() --- will handle idempotently
-    end
+    --- The apply pass sorts late registrations before querying any module.
+    if MSUF.__MSUF_ModulesApplied then MSUF.MSUF_ApplyModules() end
 end
 
 local function GetDesiredEnabled(module)

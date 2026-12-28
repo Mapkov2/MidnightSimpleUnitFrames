@@ -63,38 +63,38 @@ local function EnsureOptionsLoaded(reason)
         return false
     end
 
-    Loading.inProgress = true
     MSUF.OptionsLODLastReason = tostring(reason or "options-demand")
     local loader = MSUF.PublicGlobals.MSUF_EnsureAddonLoaded
-    --- The normal API reports loaded=false plus a reason. The wrapper can still
-    --- be supplied by another module, so protect this optional load boundary
-    --- and always clear the re-entry flag.
-    local ok, loaded, loadReason
-    if type(loader) == "function" and not IS_FOREVER then
-        ok, loaded = true, loader(OPTIONS_ADDON)
-    else
+    if IS_FOREVER or type(loader) ~= "function" then
         --- WoW Forever calls the client loader itself: its second return names
         --- why the addon did not load (DISABLED, MISSING, INTERFACE_VERSION, ...),
         --- which the MSUF_EnsureAddonLoaded wrapper drops.
         local api = _G.C_AddOns
         local direct = (api and api.LoadAddOn) or _G.LoadAddOn
-        if type(direct) ~= "function" then direct = loader end
-        if type(direct) == "function" then
-            ok, loaded, loadReason = true, direct(OPTIONS_ADDON)
-        else
-            ok, loaded = false, "LoadAddOn unavailable"
-        end
+        if type(direct) == "function" then loader = direct end
     end
+    if type(loader) ~= "function" then
+        PrintLoadFailure("LoadAddOn unavailable")
+        return false
+    end
+    -- One client error boundary for every caller, including a direct Suite
+    -- preview. Only a returned load can complete the current request.
+    local completed, loadReason
+    Loading.inProgress = true
+    MSUF.RunEach({ loader }, function(_, load)
+        local _, detail = load(OPTIONS_ADDON)
+        completed, loadReason = true, detail
+    end)
     Loading.inProgress = nil
 
-    if ok and (loaded or IsAddonLoaded()) and IsReady() then return true end
-    if IS_FOREVER and ok and type(loadReason) == "string" and loadReason ~= "" and not IsAddonLoaded() then
+    if completed and IsReady() then return true end
+    if IS_FOREVER and type(loadReason) == "string" and loadReason ~= "" and not IsAddonLoaded() then
         -- Blizzard's own localized label for the reason (ADDON_DISABLED, ...).
         local label = _G["ADDON_" .. loadReason]
         PrintLoadFailure(type(label) == "string" and label ~= "" and label or loadReason)
         return false
     end
-    PrintLoadFailure(ok and (MSUF.OptionsLODLoadError or "incomplete load") or loaded)
+    PrintLoadFailure(MSUF.OptionsLODLoadError or "incomplete load")
     return false
 end
 

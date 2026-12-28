@@ -67,3 +67,20 @@ ns.MSUF_RegisterModule("nested-b", { order = 2, Enable = function() nestedFollow
 ns.MSUF_ApplyModules()
 assert(nestedQuery == 1 and nestedEnable == 1 and nestedFollowing == 1, "reentrant query/enable applied twice")
 print("modules_enabled_boundary: reentrancy PASS")
+
+-- Late registrations must already be ordered in the immediate apply pass.
+ns.MSUF_Modules, ns.MSUF_ModulesByKey = {}, {}
+local queries = {}
+local function Record(m)
+    queries[#queries + 1] = m.key
+    return false
+end
+ns.MSUF_RegisterModule("z", { order = 5, IsEnabled = Record })
+ns.MSUF_RegisterModule("b", { order = 1, IsEnabled = Record })
+queries = {}
+ns.MSUF_RegisterModule("a", { order = 1, IsEnabled = Record })
+assert(table.concat(queries, ",") == "a,b,z", "late apply must sort by order, then key")
+queries = {}
+ns.MSUF_RegisterModule("z", { order = 0, IsEnabled = Record })
+assert(table.concat(queries, ",") == "z,a,b", "replacement must move without duplicating its key")
+print("modules_enabled_boundary: late ordering PASS")

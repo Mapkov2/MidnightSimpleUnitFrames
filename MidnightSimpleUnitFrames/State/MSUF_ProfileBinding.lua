@@ -23,23 +23,22 @@ end
 
 --- Copy the earlier Forever binding, including specialization assignments.
 --- Retain the original for older clients and any characters that shared it.
-function Binding.AdoptLegacyCharacter(globalDB, charKey)
+function Binding.AdoptLegacyCharacter(globalDB, charKey, firstName, realm)
     local chars = type(globalDB) == "table" and globalDB.char
     if type(chars) ~= "table" or type(charKey) ~= "string" or type(chars[charKey]) == "table" then return false end
-    local legacyKey = MSUF.GetLegacyCharacterProfileKey(chars, charKey)
+    local legacyKey = MSUF.GetLegacyCharacterProfileKey(chars, charKey, firstName, realm)
     local legacy = legacyKey and chars[legacyKey]
     if type(legacy) ~= "table" or getmetatable(legacy) ~= nil then return false end
     chars[charKey] = CopyTable(legacy)
     return true
 end
 
-function Binding.Migrate(legacy, clearLegacy)
+function Binding.Migrate(legacy, clearLegacy, charKey, firstName, realm)
     MSUF_DB = nil
     if clearLegacy and type(legacy) == "table" then legacy.assistant = nil end
     local globalDB = MSUF_GlobalDB
-    local charKey = MSUF.Require("MSUF_GetCharKey", "State/MSUF_ProfileBinding.lua")()
     -- Before resolving: MSUF_InitProfiles must resolve the same profile name.
-    Binding.AdoptLegacyCharacter(globalDB, charKey)
+    Binding.AdoptLegacyCharacter(globalDB, charKey, firstName, realm)
     local active, source = MSUF.ResolveStartupProfile(globalDB, legacy, charKey)
     local profiles = type(globalDB) == "table" and globalDB.profiles
     -- FirstLoad captured the untouched account before this startup-only pass.
@@ -54,6 +53,6 @@ function Binding.Migrate(legacy, clearLegacy)
         MSUF.ProfileNormalize.TranslateProfileToCurrent(profile, { source = "init", trustNormalizationMarker = true })
         MSUF.Require("MSUF_NormalizeProfileDefaults", "State/MSUF_ProfileBinding.lua")(profile, false, true)
     end
-    return { legacyDB = legacy, profile = profile }
+    return { legacyDB = legacy, profile = profile, charKey = charKey }
 end
 

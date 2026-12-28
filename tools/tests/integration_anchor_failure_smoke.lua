@@ -47,7 +47,11 @@ local function Session(general, provider)
         ExportPublic = function(_, value) return value end, Translate = function(text) return text end,
         EventBus = { Register = function(_, _, key, callback) if key == "MSUF_LIFECYCLE_BIND" then bind = callback end end,
             Unregister = Noop, UnregisterAll = Noop },
-        FirstLoad6 = { SettleSavedVariables = Noop, GetLegacyProfileDB = Noop }, ProfileBinding = { Migrate = Noop },
+        FirstLoad6 = { SettleSavedVariables = Noop, GetLegacyProfileDB = Noop, AbortFirstBinding = Noop,
+            ProtectSettingsAddedBeforeLogin = Noop, UnboundProfileForLogout = Noop,
+            ArmProfileCheck = Noop, ArmFirstOpen = Noop },
+        ProfileBinding = { Migrate = Noop },
+        GetCharacterProfileKey = function() return "Tester-Realm" end,
         ClearRetiredProfilerData = Noop, ClearRetiredAssistantData = Noop, MSUF_ApplyModules = Noop,
         ProfileWorkbench = { CompactStoredPoints = Noop } }
     ns.Require = function(name)

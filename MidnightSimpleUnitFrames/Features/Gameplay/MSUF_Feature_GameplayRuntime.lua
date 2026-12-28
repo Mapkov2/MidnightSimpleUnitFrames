@@ -1275,28 +1275,38 @@ do
     MSUF.MSUF_GetMeleeSpellCache = function() return meleeCache end
 end
 
+local function GameplayEnabled(g)
+    return g and (g.enableCombatTimer == true
+        or g.enableCombatStateText == true
+        or g.enableCombatCrosshair == true
+        or g.enablePlayerTotems == true) or false
+end
+
 do
     local _specChangeFrame = CreateFrame("Frame")
     _specChangeFrame:SetScript("OnEvent", function()
         if MSUF.MSUF_RequestGameplayApply then MSUF.MSUF_RequestGameplayApply() end
     end)
     SyncGameplaySpecEvents = function(g)
-        g = g or GetGameplayDB()
-        local wanted = g and (g.enableCombatTimer == true
-            or g.enableCombatStateText == true
-            or g.enableCombatCrosshair == true
-            or g.enablePlayerTotems == true)
+        local wanted = GameplayEnabled(g or GetGameplayDB())
         _specChangeFrame:UnregisterAllEvents()
         if wanted then _specChangeFrame:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED") end
-        return wanted == true
+        return wanted
     end
+end
+
+-- Before ADDON_LOADED the menu can still use temporary settings. Once
+-- settlement starts, only the lifecycle may bind a profile.
+local function AwaitingGameplayProfile()
+    local lifecycle = MSUF.Lifecycle
+    return lifecycle and lifecycle.Phase and not lifecycle.Bound
 end
 
 do
     local didApply = false
 
     local function AutoApplyOnce()
-        if didApply then return end
+        if didApply or AwaitingGameplayProfile() then return end
         didApply = true
 
         if type(MSUF.MSUF_RequestGameplayApply) == "function" then
@@ -1329,11 +1339,9 @@ local function StopGameplayModule()
 end
 
 local function IsGameplayModuleEnabled()
-    local g = GetGameplayDB()
-    return g and (g.enableCombatTimer == true
-        or g.enableCombatStateText == true
-        or g.enableCombatCrosshair == true
-        or g.enablePlayerTotems == true) or false
+    -- Forever also queries the module registry on world entry.
+    if AwaitingGameplayProfile() then return false end
+    return GameplayEnabled(GetGameplayDB())
 end
 
 Require("MSUF_RegisterModule", FILE)("Gameplay", {
