@@ -69,6 +69,9 @@ w = World.New(root, flavor, { beforeFile = function(path, env)
         function calculator:GetDamageAbsorbs()
             if not (w and w.S.secret) then return read(self) end
             local missing = math.floor((1 - w.S.pct) * MAX + 0.5)
+            if self.mode == env.Enum.UnitDamageAbsorbClampMode.MissingHealth then
+                missing = math.max(0, missing - w.S.incoming * MAX)
+            end
             return Opaque(math.min(w.S.absorb * MAX, missing), caps and caps.Scalar),
                 Opaque(w.S.absorb * MAX > missing, caps and allowToggle and caps.Toggle)
         end
@@ -288,6 +291,111 @@ local function Seen(region)
     end
     return alpha
 end
+local function DrainPrediction()
+    for _, widget in ipairs(w.h.widgets.frames) do
+        local update = widget.scripts and widget.scripts.OnUpdate
+        if update and debug.getinfo(update, "S").source:find("MSUF_UF_Prediction_Queue.lua", 1, true) then
+            assert(widget:IsShown())
+            update(widget, 1 / 60)
+            return widget
+        end
+    end
+    error("missing prediction driver")
+end
+
+-- At 60% health and 30% shield, the heal alone crosses the overflow threshold.
+-- Only the new heal is secret. A later shield event with identical amounts is the control.
+for _, case in ipairs({
+    { combat = true, heal = .05, edge = 0 },
+    { combat = true, heal = .2, edge = 1 },
+    { combat = false, heal = .2, edge = 1 },
+}) do
+    Configure({ healPredAnchorMode = ANCHOR.FOLLOW_HP, absorbAnchorMode = ANCHOR.RIGHT,
+        healAbsorbEnabled = true, fullHealthAbsorbStripe = false, overAbsorbOverlay = true }, .6)
+    S.secret, S.incoming = false, 0
+    w:Prime(frame, "target")
+    w:Fire(frame, "target", "UNIT_HEALTH")
+    Check(Seen(frame.overAbsorbGlow) == 0, "edge lit before the restriction change")
+    if case.combat then w.h:EnterCombat() end
+    local stop = w.Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Prediction.lua",
+        { strict = true })
+    S.secret, S.incoming, shieldWrites = true, case.heal, 0
+    w:StartCounting()
+    w:Fire(frame, "target", "UNIT_HEAL_PREDICTION")
+    DrainPrediction()
+    local calls = w:StopCounting()
+    local edge = Seen(frame.overAbsorbGlow)
+    Check(w.Secrets.IsSecret(frame._msufPredictionIncoming) and not w.Secrets.IsSecret(frame._msufPredictionAbsorb),
+        "expected a protected heal with a previously public shield")
+    Check(shieldWrites == 0, "heal rewrote the cached shield")
+    w:Fire(frame, "target", "UNIT_ABSORB_AMOUNT_CHANGED")
+    DrainPrediction()
+    Check(Seen(frame.overAbsorbGlow) == case.edge, "same amounts failed the shield control")
+    local violations = stop()
+    Check(#violations == 0, table.concat(violations, "\n"))
+    if case.combat then w.h:LeaveCombat() end
+    local label = "protected heal " .. case.heal .. " with public caches, combat=" .. tostring(case.combat)
+    Check(edge == case.edge, "wrong edge on " .. label)
+    Check(calls.UnitGetDetailedHealPrediction == 1 and not calls.UnitGetTotalAbsorbs, "wrong clamp count on " .. label)
+end
+
+for _, secret in ipairs({ false, true }) do
+    for _, anchor in ipairs({ ANCHOR.FOLLOW_HP, ANCHOR.RIGHT, ANCHOR.LEFT, ANCHOR.REVERSE_FROM_MAX }) do
+        Configure({ healPredAnchorMode = ANCHOR.FOLLOW_HP, absorbAnchorMode = anchor,
+            healAbsorbEnabled = true, fullHealthAbsorbStripe = false, overAbsorbOverlay = true }, .6)
+        S.secret, S.incoming = secret, 0
+        w:Prime(frame, "target")
+        w:Fire(frame, "target", "UNIT_HEALTH")
+        Check(Seen(frame.overAbsorbGlow) == 0, "edge lit before the heal")
+        local stop
+        if secret then
+            w.h:EnterCombat()
+            stop = w.Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Prediction.lua",
+                { strict = true })
+        end
+        for step, mask in ipairs({ 1, 1, 3, 5, 1, 5 }) do
+            S.incoming = .2 - S.incoming
+            shieldWrites = 0
+            w:StartCounting()
+            w:Fire(frame, "target", "UNIT_HEAL_PREDICTION")
+            if mask == 3 then w:Fire(frame, "target", "UNIT_ABSORB_AMOUNT_CHANGED") end
+            if secret and step == 6 then
+                w:Fire(frame, "target", "UNIT_HEALTH")
+                Check(frame._msufPredictionGlowDeferred, "missing deferred edge")
+            end
+            if mask == 5 then w:Fire(frame, "target", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED") end
+            Check(frame._msufPredictionDirtyMask == mask, "wrong prediction mask")
+            local driver = DrainPrediction()
+            local calls = w:StopCounting()
+            local label = "anchor " .. anchor .. ", mask " .. mask .. ", heal " .. S.incoming
+            Check(Seen(frame.overAbsorbGlow) == (S.incoming > 0 and 1 or 0), "stale edge on " .. label)
+            Check(not driver:IsShown() and not frame._msufPredictionGlowDeferred, "unfinished " .. label)
+            Check((calls.UnitGetDetailedHealPrediction or 0) == (secret and 1 or 0), "wrong clamp count on " .. label)
+            if mask ~= 3 and anchor ~= ANCHOR.FOLLOW_HP then
+                Check(not calls.UnitGetTotalAbsorbs and shieldWrites == 0, "fixed shield repainted on " .. label)
+            end
+        end
+        if stop then
+            local violations = stop()
+            Check(#violations == 0, table.concat(violations, "\n"))
+            w.h:LeaveCombat()
+        end
+    end
+end
+
+Check(#w.h.violations == 0, "protected write during a heal")
+for _, enemy in ipairs({ true, false }) do
+    hostile = enemy
+    Configure({ absorbAnchorMode = ANCHOR.RIGHT, overAbsorbOverlay = enemy, fullHealthAbsorbStripe = not enemy }, .6)
+    S.incoming, shieldWrites = .2, 0
+    w:StartCounting()
+    w:Fire(frame, "target", "UNIT_HEAL_PREDICTION")
+    DrainPrediction()
+    local calls = w:StopCounting()
+    Check(not calls.UnitGetDetailedHealPrediction and shieldWrites == 0 and Seen(frame.overAbsorbGlow) == 0,
+        "an inactive overlay reacted to a heal")
+end
+
 local conf = UF.Config.GetUnitDB("target")
 conf.rangeFadeEnabled, conf.rangeFadeLayerMode = true, "health"
 frame._msufRangeOutAlpha = 0.4
@@ -339,6 +447,26 @@ if caps then
         w:Fire(frame, "target", "UNIT_HEALTH")
         Check(Seen(frame.overAbsorbGlow) == (allowed and 1 or 0), "12.2 overflow permission transition")
     end
+    Configure({ healPredAnchorMode = ANCHOR.RIGHT, absorbAnchorMode = ANCHOR.RIGHT,
+        healAbsorbEnabled = true, overAbsorbOverlay = true, fullHealthAbsorbStripe = true }, .9)
+    for _, mask in ipairs({ 1, 5 }) do
+        for _, allowed in ipairs({ false, true }) do
+            allowToggle, shieldWrites = allowed, 0
+            w:StartCounting()
+            for _, value in ipairs({ 0, .05, .2 }) do
+                S.incoming = value
+                w:Fire(frame, "target", "UNIT_HEAL_PREDICTION")
+            end
+            if mask == 5 then w:Fire(frame, "target", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED") end
+            Check(frame._msufPredictionDirtyMask == mask, "wrong combined edge mask")
+            DrainPrediction()
+            local calls = w:StopCounting()
+            Check(calls.UnitGetDetailedHealPrediction == 1, "expected one native decision with both edges, mask " .. mask
+                .. ", Toggle " .. tostring(allowed) .. ", got " .. tostring(calls.UnitGetDetailedHealPrediction))
+            Check(Seen(frame.overAbsorbGlow) == (allowed and 1 or 0), "12.2 combined edge permission transition")
+            Check(not calls.UnitGetTotalAbsorbs and shieldWrites == 0, "combined edge repainted a fixed shield")
+        end
+    end
     -- Actual raid routing, with MAXHEALTH between enqueue and the native drain.
     local raid = w.group
     w.h:EnterCombat()
@@ -368,13 +496,7 @@ if caps then
         w:StartCounting()
         w:Fire(raid, "raid1", "UNIT_ABSORB_AMOUNT_CHANGED")
         w:Fire(raid, "raid1", "UNIT_MAXHEALTH")
-        local driver
-        for _, widget in ipairs(w.h.widgets.frames) do
-            local update = widget.scripts and widget.scripts.OnUpdate
-            if update and debug.getinfo(update, "S").source:find("MSUF_UF_Prediction_Queue.lua", 1, true) then driver = widget end
-        end
-        assert(driver and driver:IsShown())
-        driver.scripts.OnUpdate(driver, 1 / 60)
+        local driver = DrainPrediction()
         local calls = w:StopCounting()
         Check(calls.UnitGetTotalAbsorbs == 2 and calls.UnitGetDetailedHealPrediction == 1, "wrong 12.2 raid refresh count")
         Check(raid.overAbsorbGlowBar:IsShown() == allowed and raid.absorbBar:IsShown()

@@ -768,8 +768,11 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
   end
   if not holder then return end
 
-  if absorbSecret or hpSecret or maxSecret then
-    if overAbsorbEnabled and ShowProtectedOverAbsorb(frame, holder, unit, fullHealthStripeEnabled) then
+  -- A heal can become secret before the next health or shield event.
+  local incoming = frame._msufPredictionIncoming
+  if absorbSecret or hpSecret or maxSecret or (overAbsorbEnabled and issecretvalue(incoming)) then
+    -- A protected shield already requested the native decision above, even if Toggle was denied.
+    if not absorbSecret and overAbsorbEnabled and ShowProtectedOverAbsorb(frame, holder, unit, fullHealthStripeEnabled, unitPublic) then
       return
     end
     if not fullHealthStripeEnabled then HideOverAbsorbGlow(frame) return end
@@ -794,8 +797,7 @@ local function UpdateOverAbsorbGlow(frame, cfg, unit, hp, maxHP, absorb, refresh
     end
   else
     if type(hp) ~= "number" or type(maxHP) ~= "number" or maxHP <= 0 then HideOverAbsorbGlow(frame) return end
-    local incoming = frame._msufPredictionIncoming
-    if issecretvalue(incoming) == true or type(incoming) ~= "number" or incoming < 0 then incoming = 0 end
+    if not overAbsorbEnabled or type(incoming) ~= "number" or incoming < 0 then incoming = 0 end
     local atFullHealth = hp >= maxHP
     local show = fullHealthStripeEnabled and atFullHealth
     if not show and not atFullHealth and overAbsorbEnabled then
@@ -1518,6 +1520,15 @@ function Prediction.UpdateConnectionState(frame, event, unit, seedHP, seedMaxHP)
   return result
 end
 
+-- A fixed shield keeps its geometry and amount. Only its overflow edge depends on healing.
+local function UpdateHealEdge(frame, cfg, unit)
+  if frame._msufPredictionCacheUnit ~= unit or frame._msufPredictionCacheCfg ~= cfg
+    or frame._msufPredictionDisabled then return end
+  UpdateOverAbsorbGlow(frame, cfg, unit, nil, nil, frame._msufPredictionAbsorb, false, false,
+    frame._msufPredictionAbsorbSecret == true, true)
+  if not frame._msufPredictionQueued then frame._msufPredictionGlowDeferred = nil end
+end
+
 local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, maxHP,
     refreshHeal, refreshAbsorb, refreshHealAbsorb,
     showHeal, showAbsorb, showHealAbsorb, forceMax, maxSecret)
@@ -1636,6 +1647,8 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       -- its own pending edge, even if it arrived inside SetValue.
       if not frame._msufPredictionQueued then frame._msufPredictionGlowDeferred = nil end
     end
+  elseif refreshHeal and cacheUnit and frame._msufPredictionOverAbsorbOverlay and frame._msufPredictionHealthVisualActive then
+    UpdateHealEdge(frame, cfg, cacheUnit)
   end
 
   if showHealAbsorb and frame.healAbsorbBar then
@@ -1874,16 +1887,20 @@ UpdateBoundPredictionData = function(frame, mask)
     bar = frame.healAbsorbBar
   end
   if bar and bar._msufMaxReady == true then
-    local value
-    if mask == 1 then
-      value = ReadIncomingHeals(frame, unit)
-      frame._msufPredictionIncoming = value
-    else
-      value = ReadHealAbsorbs(unit)
-      frame._msufPredictionHealAbsorb = value
-    end
     frame._msufGlowTickBucket, frame._msufGlowTickUnit = nil, nil
-    return ShowValue(bar, nil, value, false)
+    if mask == 4 then
+      local value = ReadHealAbsorbs(unit)
+      frame._msufPredictionHealAbsorb = value
+      return ShowValue(bar, nil, value, false)
+    end
+    local value = ReadIncomingHeals(frame, unit)
+    local secret = issecretvalue(value) == true
+    local updateEdge = frame._msufPredictionOverAbsorbOverlay and frame._msufPredictionHealthVisualActive
+      and (secret or not bar._msufValuePlain or bar._msufValue ~= value or frame._msufPredictionGlowDeferred)
+    frame._msufPredictionIncoming = value
+    ShowValue(bar, nil, value, false, secret)
+    if updateEdge then UpdateHealEdge(frame, cfg, unit) end
+    return
   end
 
   return ApplyPredictionValues(frame, cfg, unit, unit, nil, nil, nil,

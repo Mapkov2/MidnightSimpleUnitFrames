@@ -372,14 +372,17 @@ local duplicate = measureShield(true, true)
 print(("duplicate shield %s vm=%d"):format(flavor, duplicate))
 assert(duplicate <= 11650, "duplicate shield event route budget exceeded")
 
--- A solitary heal changes its own bar and invalidates the plain glow key.
--- Mixed and following layouts must still go through their complete plans.
+-- A protected heal with a live overflow edge needs one native clamp per drain.
+-- Keep the independent bar budget for heal absorbs and a known empty shield.
 for _, case in ipairs({
-    { "UNIT_HEAL_PREDICTION", "UnitGetIncomingHeals", "incomingHealBar" },
+    { "UNIT_HEAL_PREDICTION", "UnitGetIncomingHeals", "incomingHealBar", edge = true },
     { "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UnitGetTotalHealAbsorbs", "healAbsorbBar" },
+    { "UNIT_HEAL_PREDICTION", "UnitGetIncomingHeals", "incomingHealBar", empty = true },
 }) do
-    S.secret, S.incoming = true, .2
+    S.secret, S.incoming = not case.empty, .2
+    if case.empty then S.absorb = 0 end
     w:Prime(frame, unit)
+    S.secret = true
     assert(not frame._msufPredictionFollowAbsorb and frame[case[3]]._msufMaxReady)
     local function batch()
         for i = 1, 20 do
@@ -393,10 +396,18 @@ for _, case in ipairs({
     w:StartCounting()
     local cost = instructions(batch)
     local calls = w:StopCounting()
-    print(("single prediction %s %s vm=%d"):format(flavor, case[1], cost))
+    print(("single prediction %s %s edge=%s vm=%d"):format(flavor, case[1], tostring(case.edge == true), cost))
     assert(calls[case[2]] == 20 and calls.SetValue == 20 and not calls.UnitHealthMax
-        and not calls.UnitGetTotalAbsorbs and not calls.UnitGetDetailedHealPrediction, "unexpected single-bar work")
-    assert(cost <= 3900, "single prediction plan budget exceeded")
+        and not calls.UnitGetTotalAbsorbs, "unexpected single-bar work")
+    if case.edge then
+        assert(calls.UnitGetDetailedHealPrediction == 20 and calls["calc:GetDamageAbsorbs"] == 20
+            and calls.SetAlphaFromBoolean == 20, "protected heal must resolve the edge exactly once")
+        assert(cost <= 5700, "protected heal and edge budget exceeded")
+    else
+        assert(not calls.UnitGetDetailedHealPrediction and not calls.SetAlphaFromBoolean, "unnecessary clamp")
+        assert(cost <= 3900, "single prediction plan budget exceeded")
+    end
+    if case.empty then S.absorb = .6 end
 end
 
 -- The compiled unit route must forward payloads and still resolve a missing
