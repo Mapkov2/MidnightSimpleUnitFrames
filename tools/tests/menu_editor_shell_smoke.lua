@@ -382,7 +382,8 @@ assert(hidden == 1, "preview ownership was kept after hide")
 -- The preview keeps its width first: list 200 and inspector 360 at most until it has 600 units, and it
 -- stays at its 420 target until list and inspector are at their minimum.
 local steps = { [860] = { 160, 320 }, [940] = { 160, 320 }, [990] = { 160, 360 }, [1100] = { 200, 360 },
-    [1287] = { 240, 400 }, [1288] = { 240, 432 }, [1440] = { 240, 432 } }
+    [1287] = { 240, 400 }, [1288] = { 240, 432 }, [1311] = { 240, 432 }, [1312] = { 264, 432 },
+    [1440] = { 264, 432 } }
 for w, step in pairs(steps) do
     ui.body:SetSize(w, 530)
     ui:Layout()
@@ -627,6 +628,35 @@ else
     local function Click(button)
         assert(button:IsVisible())
         World.FireScript(button, "OnClick", "LeftButton")
+        mw:RunTimers()
+    end
+    -- Off, the preview says so, offers no dragging and turns the module on; it never starts the preview by itself.
+    do
+        assert(ui.partByKey["Whole bar"].label == "Swing Timers", "the module's switch is not named after it")
+        local whole, was = ui.partByKey["Whole bar"], swing.GetEnabled()
+        assert(ui.mod.adapter.SetPresence(whole, ui.scope, true))
+        M.Refresh(ui.ctx)
+        mw:RunTimers()
+        assert(swing.GetEnabled() and preview.drag:IsEnabled() and not preview.offNote:IsShown())
+        preview.frame:SetSize(640, 480)
+        preview.Paint()
+        local enabledRoom = preview.canvasHeight
+        local alpha = preview.samples.main:GetAlpha()
+        assert(ui.mod.adapter.SetPresence(ui.partByKey["Whole bar"], ui.scope, false))
+        M.Refresh(ui.ctx)
+        mw:RunTimers()
+        assert(preview.offNote:IsShown() and not preview.drag:IsEnabled(), "the preview looks usable while the module is off")
+        assert(preview.samples.main:GetAlpha() < alpha and not swing.GetPreview() and not preview.drag:GetChecked())
+        assert(preview.canvasHeight <= enabledRoom - preview.offNote:GetHeight(), "disabled message covers the sample bars")
+        local steps = #M.historyUndo
+        Click(preview.offNote.turnOn)
+        assert(swing.GetEnabled() and not preview.offNote:IsShown() and preview.drag:IsEnabled(), "Turn on did not turn the module on")
+        assert(preview.samples.main:GetAlpha() == alpha and not swing.GetPreview(), "turning the module on started the preview")
+        assert(preview.canvasHeight == enabledRoom, "hidden module message still takes up space")
+        assert(#M.historyUndo == steps + 1 and M.Undo() and not swing.GetEnabled() and M.Redo(), "Turn on is not one undo step")
+        mw:RunTimers()
+        assert(ui.mod.adapter.SetPresence(whole, ui.scope, was))
+        M.Refresh(ui.ctx)
         mw:RunTimers()
     end
     do
