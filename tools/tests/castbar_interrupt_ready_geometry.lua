@@ -80,7 +80,11 @@ local function RunClient(flavor, ptr)
     local ns, env = world.core, world.env
     local Castbars = ns.Castbars
     local KickReady, Config = Castbars.KickReady, Castbars.Config
+    env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
+    -- Gameplay startup can replace the temporary DB. Edit the bound character profile.
+    ns.PublicGlobals.MSUF_InitProfiles()
     ns.Require("MSUF_EnsureDB", "interrupt-ready geometry test")(true)
+    local bound = assert(env.MSUF_GlobalDB.profiles[env.MSUF_ActiveProfile], "missing active profile")
     -- Read fresh: the profile code may replace the table.
     local function Profile() return env.MSUF_DB.general end
 
@@ -116,7 +120,9 @@ local function RunClient(flavor, ptr)
     Apply({ kickReadyShowTarget = true, kickReadyShowBoss = true, kickReadyStyle = "box", showGCDBar = false })
     ns.Require("MSUF_Castbars_OnSettingsChanged", "interrupt-ready geometry test")()
     world:Advance(0.5)
-    for index = #world.errors, 1, -1 do world.errors[index] = nil end
+    assert(#world.errors == 0, table.concat(world.errors, " | "))
+    assert(env.MSUF_DB == bound and Profile().kickReadyShowTarget and Profile().kickReadyShowBoss
+        and Profile().kickReadyStyle == "box", "startup lost interrupt-ready settings")
 
     local readyFrame = assert(world:Named("MSUF_InterruptReady_EventFrame"), "interrupt-ready event frame missing")
     local context = flavor
@@ -431,6 +437,7 @@ local function RunClient(flavor, ptr)
             world:Fire(readyFrame, "SPELL_UPDATE_COOLDOWN", INTERRUPT_SPELL, INTERRUPT_SPELL)
             assert(frame.kickReadyBox.shown and not frame._msufKickTimeProjections,
                 "protected PTR cooldown stopped readiness or created a marker")
+            Expect(#world.errors == 0, "PTR castbar errors: " .. table.concat(world.errors, " | "))
             return
         end
         local projection = assert(frame._msufKickTimeProjections[1], "the readable projection was not created")
