@@ -561,6 +561,43 @@ assert(mw.core.UF.Config.GetSpec("target").text.nameShortenMax == 14
     and not mw.core.UF.FontKeyOwned(db.target, "shortenNameMaxChars"),
     client .. ": Target did not return to the shared length after releasing its version 6 setting")
 
+-- Browsing the font list keeps a way back: the font the list started with stands beside the row, one click returns to it.
+local function CheckFontReturn()
+    ui = assert(M.EditorPilot.Open("all frames"))
+    Settle()
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    local row = EditorRow("font.family")
+    for _, part in ipairs(ui.parts) do
+        for _, setting in ipairs(part.settings) do
+            if setting == row then assert(ui:Reveal("all frames", part.key, row)) end
+        end
+    end
+    Settle()
+    local list = assert(ui.unitEditorWidgets[row.key], "All frames shows no font list")
+    local holder, start, others = list:GetParent(), list:GetValue(), {}
+    local startText
+    for _, item in ipairs(M.GlobalPage.FontValues(false)) do
+        if item.value == start then startText = item.text elseif #others < 2 then others[#others + 1] = item.value end
+    end
+    assert(#others == 2 and startText, "the world has too few fonts")
+    assert(not (holder.backLink and holder.backLink:IsShown()), "an untouched font offers a way back")
+    M.CheckpointHistory("fixture", "test:font_fixture")
+    local steps = #M.historyUndo
+    for _, value in ipairs(others) do list._msuf2OnValueChanged(value) Settle() end
+    local link = assert(holder.backLink, "a changed font has no way back")
+    assert(link:IsShown() and link._msuf2Label:GetText() == startText, "the way back does not name the first font")
+    link:GetScript("OnClick")(link, "LeftButton")
+    Settle()
+    assert(list:GetValue() == start and mw.env.MSUF_DB.general.fontKey == start and not link:IsShown() and #M.historyUndo == steps + 3,
+        "the way back is not one step to the first font")
+    assert(M.Undo())
+    Settle()
+    assert(mw.env.MSUF_DB.general.fontKey == others[2], "undo did not take the way back")
+end
+CheckFontReturn()
+
 -- "Same as All frames" once gave the group's name format back; a format picked on the page is the group's own again.
 db.gf_party.fontOverride, db.gf_party.fontStyle, db.gf_party.nameFormat = true, { nameFormat = false }, nil
 OpenPage("gf_party")

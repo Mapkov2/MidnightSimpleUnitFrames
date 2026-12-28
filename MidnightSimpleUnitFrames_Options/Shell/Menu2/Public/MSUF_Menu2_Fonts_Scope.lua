@@ -43,9 +43,9 @@ local function BuildScopeOverrideSection(ctx, builder, opts)
             meta = opts.overrideMeta or Meta("scope.override.enabled"),
             domain = "global" },
         { "text", scopeId .. "overrideInfo", nil, { "", T.spacing.lg, overrideY, ctx.width - 166, T.colors.text } },
-        { "button", scopeId .. "reset", nil, { "Reset all frames", 112, 22 },
+        { "button", scopeId .. "reset", nil, { "Reset font styles", 112, 22 },
             anchor = { "TOPRIGHT", scope, "TOPRIGHT", -16, overrideY + 8 }, center = true, action = type(opts.reset) == "function" and opts.reset or nil,
-            register = true, meta = opts.resetMeta or Meta("scope.overrides.reset", "action"), label = "Reset all frames",
+            register = true, meta = opts.resetMeta or Meta("scope.overrides.reset", "action"), label = "Reset font styles",
             kind = "button" },
         { "text", scopeId .. "hint", nil, { opts.hint or "", T.spacing.lg, hintY, ctx.width - 2 * T.spacing.lg, T.colors.muted } },
     }, rowOptions)

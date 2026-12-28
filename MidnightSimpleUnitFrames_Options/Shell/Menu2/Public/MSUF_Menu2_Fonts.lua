@@ -305,8 +305,8 @@ local function BuildFontsScope(ctx, b, scopeValues, ActiveFontOverrideLabels)
                 and "Has its own text style. Changes in All frames do not reach it."
                 or "Gives this frame or group its own text style, colors and name shortening. The font family always comes from All frames.",
             { hook = true, labelHit = true })
-        M.AddTooltip(scopeUI.reset, "Reset all frames",
-            "Turns off Own text style on every unit frame and group, so they all use All frames again.", { hook = true })
+        M.AddTooltip(scopeUI.reset, "Reset font styles",
+            "Resets custom text styles so all frames, groups and supported nameplates use the settings from All frames.", { hook = true })
     end
 end
 local function BuildGlobalFont(ctx, font, sample)
