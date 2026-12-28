@@ -88,16 +88,24 @@ local function UnitLabel(unit)
     return tostring(unit or "")
 end
 
-local function LaneLabel(unit, kind, spec)
+local function LaneLabel(unit, kind, spec, scope)
+    spec = spec or GROUP_SPECS[kind]
     if unit == "player" and kind == "custom4" then return "Defensive Buffs" end
-    if spec and spec.customIndex and spec.customIndex < 4 then
+    local customIndex = spec and spec.customIndex
+    if customIndex and customIndex < 4 then
         local db = MSUF_DB
         local auras = db and db.auras3
-        local scope = AuraScope(unit)
         local root = auras and auras.customContainers
-        local record = root and type(root.perUnit) == "table" and root.perUnit[scope] or nil
-        local item = record and type(record.items) == "table" and record.items[spec.customIndex] or nil
-        if item and type(item.name) == "string" and item.name ~= "" then return item.name end
+        if not root then return spec.label end
+        local perUnit = root.perUnit
+        local record = type(perUnit) == "table" and perUnit[scope or AuraScope(unit)]
+        if not record then return spec.label end
+        local items = record.items
+        local item = type(items) == "table" and items[customIndex]
+        if item then
+            local name = item.name
+            if type(name) == "string" and name ~= "" then return name, name ~= spec.label end
+        end
     end
     return spec and spec.label or tostring(kind or "")
 end
@@ -722,7 +730,7 @@ local function Build()
     return pf
 end
 
-local AuraPopup = {}
+local AuraPopup = { LaneLabel = LaneLabel }
 EM2.AuraPopup = AuraPopup
 
 function AuraPopup.RefreshHistory()

@@ -1698,8 +1698,67 @@ do
     auras.RequestScope, auras.RefreshEditPreview = PaintLane, PaintLane
     PaintLane()
     assert(EM2.AuraPopup.Open("player", lane))
-    CrossZero("buff lane", Popup("MSUF_EM2_AuraPopup"), lane)
-    EM2.AuraPopup.Close()
+    do
+        local selection, L = EM2.HUDSelection, EM2.HUDKit.L
+        local pattern = rawget(L, "%s: %s")
+        local player, aurasLabel, buffs = rawget(L, "Player"), rawget(L, "Auras"), rawget(L, "Buffs")
+        L.Player, L.Auras, L.Buffs, L["%s: %s"] = "Spieler", "Auren", "Stärkungen", "%s : %s"
+        local function CheckInspector()
+            local key, component, slot = selection.CurrentFocusSelection()
+            local text = selection.SelectionValues(key, component, slot)
+            Check(slot == "buff" and text == "Spieler / Auren : Stärkungen", "aura inspector: " .. tostring(text))
+        end
+        CheckInspector()
+        CrossZero("buff lane", Popup("MSUF_EM2_AuraPopup"), lane)
+        EM2.AuraPopup.Close()
+        CheckInspector()
+        Check(selection.SelectionValues("player", "auras") == "Spieler / Auren", "aura inspector: no lane")
+        Check(selection.SelectionValues("player") == "Spieler", "inspector: no component")
+        Check(selection.SelectionValues("player", "frame") == "Spieler / Frame", "inspector: frame")
+        Check(selection.SelectionValues("player", "frame", 2) == "Spieler / Frame 2", "inspector: frame slot")
+        local saved, customLabel = profile.customContainers, rawget(L, "Custom 1")
+        local item = {}
+        profile.customContainers = { perUnit = { player = { items = { item } } } }
+        L["Custom 1"] = "Benutzerdefiniert 1"
+        local function CheckCustomName(name, expected)
+            item.name = name
+            local text = selection.SelectionValues("player", "auras", "custom1")
+            Check(text == "Spieler / Auren : " .. expected, "aura inspector: name '" .. tostring(name) .. "' gave " .. tostring(text))
+        end
+        CheckCustomName(nil, "Benutzerdefiniert 1")
+        CheckCustomName("", "Benutzerdefiniert 1")
+        CheckCustomName("Custom 1", "Benutzerdefiniert 1")
+        CheckCustomName("Player", "Player")
+        profile.customContainers, L["Custom 1"] = saved, customLabel
+        L.Player, L.Auras, L.Buffs, L["%s: %s"] = nil, nil, nil, nil
+        Check(selection.SelectionValues("player", "auras", "buff") == "Player / Auras: Buffs", "aura inspector: English fallback")
+        L.Player, L.Auras, L.Buffs, L["%s: %s"] = player, aurasLabel, buffs, pattern
+    end
+    do
+        local saved = profile.customContainers
+        profile.customContainers = { perUnit = {
+            boss = { items = { { name = "Raid marks" } } },
+            arena = { items = { { name = "Enemy cooldowns" } } },
+        } }
+        local function CheckNamedLane(unit, scope, title, expected)
+            if not core.Client.SupportsUnit(unit) then return end
+            core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "custom1")
+            assert(EM2.AuraPopup.Open(unit, lane))
+            Check(Popup("MSUF_EM2_AuraPopup")._titleFS:GetText() == title, "aura popup: wrong name for " .. unit)
+            local function CheckSelection()
+                local key, component, slot = EM2.HUDSelection.CurrentFocusSelection()
+                local text = EM2.HUDSelection.SelectionValues(key, component, slot)
+                Check(key == scope and slot == "custom1" and text == expected, "aura inspector: " .. unit .. " " .. tostring(text))
+            end
+            CheckSelection()
+            EM2.AuraPopup.Close()
+            CheckSelection()
+        end
+        CheckNamedLane("boss2", "boss", "Boss 2: Raid marks", "Boss / Auras: Raid marks")
+        CheckNamedLane("arena2", "arena", "Arena 2: Enemy cooldowns", "Arena / Auras: Enemy cooldowns")
+        profile.customContainers = saved
+        core.ExportPublic("MSUF_EM2_ActiveAuraGroup", "buff")
+    end
     auras.RequestScope, auras.RefreshEditPreview = origRequestScope, origRefreshEditPreview
 
     -- A lane switch without an edit keeps a Shared Layout scope shared.

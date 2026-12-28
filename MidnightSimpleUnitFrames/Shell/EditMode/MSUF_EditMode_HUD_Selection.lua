@@ -13,7 +13,7 @@ local PublicGlobals = MSUF.PublicGlobals
 local HUD = EM2.HUD
 local Selection = {}
 EM2.HUDSelection = Selection
-local HelpText = EM2.HUDKit.HelpText
+local L, HelpText = EM2.HUDKit.L, EM2.HUDKit.HelpText
 local floor = math.floor
 local U = EM2.Util or {}
 local ApplyAllSettingsSafe = U.ApplyAllSettingsSafe
@@ -278,12 +278,6 @@ local function CurrentFocusSelection()
     return CurrentSelectionKey(), nil, nil
 end
 
-local function SelectionDetail(component, slot)
-    local label = component and (COMPONENT_LABEL[component] or component) or nil
-    if label and slot then return label .. " " .. tostring(slot) end
-    return label
-end
-
 local function AuraSelectionFrame(key, component)
     if component ~= "auras" then return nil end
     local unit = PublicGlobals.MSUF_EM2_ActiveAuraUnit
@@ -319,8 +313,18 @@ local function SelectionValues(key, component, slot)
 
     local label = LABEL_BY_KEY[key] and HelpText(LABEL_BY_KEY[key])
         or (cfg and U.ElementLabel and U.ElementLabel(key, cfg)) or HelpText(key)
-    local detail = SelectionDetail(component, slot)
-    if detail then label = label .. " / " .. HelpText(detail) end
+    if component then
+        local detail = COMPONENT_LABEL[component] or component
+        if not slot then
+            detail = HelpText(detail)
+        elseif component == "auras" then
+            local lane, hasCustomName = EM2.AuraPopup.LaneLabel(key, slot, nil, key)
+            detail = string.format(L["%s: %s"], L[detail], hasCustomName and lane or L[lane])
+        else
+            detail = HelpText(detail .. " " .. tostring(slot))
+        end
+        label = label .. " / " .. detail
+    end
     local frame = AuraSelectionFrame(key, component)
     if not frame and cfg and type(cfg.getFrame) == "function" then
         local resolved = cfg.getFrame()
