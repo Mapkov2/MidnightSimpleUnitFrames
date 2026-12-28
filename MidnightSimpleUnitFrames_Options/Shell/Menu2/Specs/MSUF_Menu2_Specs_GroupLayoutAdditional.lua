@@ -252,6 +252,8 @@ local SLOT_ROWS = {
         return { "dropdown", "mode", nil, { info.label, modes, env.width },
             scope = "group", domain = "visual", customSetReason = SLOT, meta = SlotMeta(env.ctx, info.kind, "mode"),
             get = function() return Bars.SlotModeShown(group, slot, absorb) end,
+            readLabel = function() return gp.Val(group, slot.key .. "Custom", "") end,
+            writeLabel = function(value) gp.Set(group, slot.key .. "Custom", value, "visual") end,
             write = { call = gp.Set, group = true, args = { "visual" }, resolve = Target(slot.key),
                 convert = function(value) return Bars.SlotModeConvert(gp.CurrentScope(), slot, absorb, value) end }
                 --[[schema setter: H4.GroupBars.8]] }, info.on
@@ -346,6 +348,7 @@ Specs.Late(function()
                     local side = env.setting.textSlot or "center"
                     local row, enabled = build(env, info, info.slots[side], side)
                     return { kind = row[1], row = row, enabled = enabled, values = LISTS[row[1]] and row[4][2] or nil,
+                        readLabel = row.readLabel, writeLabel = row.writeLabel,
                         value = field == "hide_percent" and { M.UnitEditorRows.SlotLabel(side, info.label), "Percent" }
                             or field == "size" and { M.UnitEditorRows.SlotLabel(side, info.label), "Value" } or nil,
                         beforeBind = Specs.Relabel(env.setting, row[4][1], field == "mode" and

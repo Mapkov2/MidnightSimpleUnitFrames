@@ -10,6 +10,33 @@ mw:RunTimers()
 local db = env.MSUF_DB
 local Model = core.MSUF_Auras3.MenuModel
 
+-- One header button serves every tab. Its tooltip must follow the current action in both directions.
+do
+    local line, owner
+    local oldOwner, oldLine = env.GameTooltip.SetOwner, env.GameTooltip.AddLine
+    local oldGet, oldHide = env.GameTooltip.GetOwner, env.GameTooltip.Hide
+    env.GameTooltip.SetOwner = function(_, frame) owner = frame end
+    env.GameTooltip.GetOwner = function() return owner end
+    env.GameTooltip.Hide = function() owner = nil end
+    env.GameTooltip.AddLine = function(_, text) line = text end
+    for _, scope in ipairs({ "party", "raid", "party" }) do
+        local ui = assert(M.GroupEditor.Open(scope))
+        line = nil
+        MenuWorld.FireScript(ui.headerSecondaryAction, "OnEnter")
+        local expected = scope == "raid" and "Also resets shared auras for Raid and Mythic Raid."
+            or "Resets only this group scope to defaults. Other group tabs stay unchanged."
+        assert(line == expected, flavor .. " " .. scope .. " reset tooltip: " .. tostring(line))
+        assert(owner == ui.headerSecondaryAction, "the reset tooltip uses the wrong owner")
+        MenuWorld.FireScript(ui.headerSecondaryAction, "OnHide")
+        assert(not owner, "hidden reset button kept its tooltip")
+        owner = ui.head
+        MenuWorld.FireScript(ui.headerSecondaryAction, "OnHide")
+        assert(owner == ui.head, "hidden reset button closed another tooltip")
+    end
+    env.GameTooltip.SetOwner, env.GameTooltip.AddLine = oldOwner, oldLine
+    env.GameTooltip.GetOwner, env.GameTooltip.Hide = oldGet, oldHide
+end
+
 local function Seed(key, max)
     db[key] = db[key] or {}
     db[key].auras = {

@@ -681,6 +681,7 @@ local function ResetSingleGroupScope(scope)
 end
 
 local GroupFrameSize = { label = "Member frame", Identity = function() return Editor.CurrentScope() end }
+GroupFrameSize.Scope = GroupFrameSize.Identity
 function GroupFrameSize.Read(box)
     local scope = Editor.CurrentScope()
     if not (scope and IsGroupOwner(scope)) then return nil end
@@ -831,7 +832,9 @@ function adapter.HeaderSecondaryAction(scope)
             label = "Reset " .. byScope[scope],
             role = "reset",
             minWidth = 96,
-            tip = { "Reset this group", "Resets only this group to defaults. The other groups stay unchanged." },
+            tip = { "Reset this group", (scope == "raid" or scope == "mythicraid")
+                and "Also resets shared auras for Raid and Mythic Raid."
+                or "Resets only this group scope to defaults. Other group tabs stay unchanged." },
             click = function() ResetSingleGroupScope(scope) end,
         }
         resetGroupActions[scope] = reset
