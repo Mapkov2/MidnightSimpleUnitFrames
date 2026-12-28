@@ -1088,20 +1088,26 @@ local function RefreshGroupPreviews()
   return fn() == true
 end
 
+local groupRuntimeIndex = 0
+local function ApplyGroupRuntimeFrame(frame, _, kind)
+  -- ForEachFrame already called IsShown when present, but a parent may still be hidden.
+  if frame._msufGFIsPreviewFrame ~= true and frame.IsShown and (not frame.IsVisible or frame:IsVisible()) then
+    groupRuntimeIndex = groupRuntimeIndex + 1
+    if PA.ApplyUnitFrame(frame, groupRuntimeIndex, kind or "group") then return true end
+  end
+end
+
 local function RefreshGroupRuntimeFrames()
   if not (PA.source == "edit_mode" and EditModePreviewActive()) then return false end
   if Dep("MSUF_GF_EM2_IsPreviewShown")() ~= true then return false end
   local gf = MSUF and MSUF.GF
   local each = gf and gf.ForEachFrame
   if type(each) ~= "function" then return false end
-  local any = false
-  local index = 0
-  each(function(frame)
-    if frame and frame._msufGFIsPreviewFrame ~= true and IsVisible(frame) then
-      index = index + 1
-      any = PA.ApplyUnitFrame(frame, index, frame._msufGFKind or "group") or any
-    end
-  end, false)
+  -- ForEachFrame is synchronous, so a nested refresh can save the outer position here.
+  local previousIndex = groupRuntimeIndex
+  groupRuntimeIndex = 0
+  local any = each(ApplyGroupRuntimeFrame, false)
+  groupRuntimeIndex = previousIndex
   return any
 end
 
