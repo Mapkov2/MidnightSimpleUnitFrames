@@ -31,15 +31,15 @@ local function Signature(index, row)
     return table.concat(values, "\031")
 end
 local first, expected = Decode(), {}
--- Decoded rows are plain tables (kept for the session): every field is read once at decode, no row
--- reaches back into the column store or the blob.
+-- A decoded row owns its search text and shares its page's fields with the page's other rows (a metatable). No row
+-- reaches back into the column store or the blob for them.
 do
     local rows = first.GetRecords()
     local row = rows[#rows]
-    assert(getmetatable(row) == nil and type(rawget(row, "haystack")) == "string", "decoded row is not a plain table")
-    local original = data.StaticIndexBlob
+    assert(type(rawget(row, "haystack")) == "string", "decoded row does not own its search text")
+    local before, original = Signature(first, row), data.StaticIndexBlob
     data.StaticIndexBlob = ""
-    assert(row.haystack == rawget(row, "haystack") and row.label ~= nil, "plain row lost its text")
+    assert(row.label ~= nil and Signature(first, row) == before, "decoded row lost its text with the blob")
     data.StaticIndexBlob = original
 end
 for i, row in ipairs(first.GetRecords()) do
