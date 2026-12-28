@@ -361,7 +361,7 @@ rules["Member frame"] = {
         .. "state.dead.offline.enabled state.dead.offline.include.offline",
 }
 rules["Name"] = {
-    ["Name/On and place"] = "gf_layout.group.field.@hidenameondeadoffline nameanchor namefontsize nametextlayer showname",
+    ["Name/On and place"] = "gf_layout.group.field.@deadskull hidenameondeadoffline nameanchor namefontsize nametextlayer showname",
     ["Name/Color"] = "opt.fonts.global.@colors.npc.name colors.player.name scope.override.enabled",
     ["Name/Length and format"] = "opt.fonts.global.name.shortening.@format max.length no.ellipsis style",
 }

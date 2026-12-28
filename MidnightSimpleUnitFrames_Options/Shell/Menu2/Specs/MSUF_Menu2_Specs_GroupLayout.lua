@@ -117,6 +117,7 @@ local PLAIN = {
     { "toggle", "offlineFadeEnabled", false, "Fade offline members", enabled = OfflineShown, needsOff = "Offline Members" },
     { "switch", "showName", true, "Show Name", domain = "font" },
     { "toggle", "hideNameOnDeadOffline", false, "Hide name on dead/offline", enabled = NameOn },
+    { "toggle", "deadSkull", false, "Show skull instead of Dead", domain = "visual", enabled = Flag("statusText", false), needs = "Dead Text" },
     { "dropdown", "nameAnchor", "LEFT", "Anchor", domain = "font", enabled = NameOn, values = function() return GP().ANCHORS end },
     { "slider", "nameFontSize", 12, "Size", 6, 48, 1, domain = "font", enabled = NameOn },
     { "slider", "nameTextLayer", 5, "Layer (0-30)", 0, 30, 1, domain = "font", enabled = NameOn },

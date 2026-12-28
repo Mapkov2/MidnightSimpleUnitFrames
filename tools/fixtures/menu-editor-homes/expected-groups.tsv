@@ -520,6 +520,7 @@ Member frame	opt.colors.advanced.group.frame.alpha.dead.bg.a	deadBgA	Whole group
 Member frame	gf_layout.group.field.height	height	Whole group		Size	1 2 3 5 6 8 9 11 12 14 15
 Member frame	gf_layout.group.field.width	width	Whole group		Size	1 2 3 5 6 8 9 11 12 14 15
 Name	gf_layout.group.field.hidenameondeadoffline	hideNameOnDeadOffline	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
+Name	gf_layout.group.field.deadskull	deadSkull	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
 Name	gf_layout.group.field.showname	showName	Name		On and place	1 2 3 5 6 8 9 11 12 14 15
 Name	opt.fonts.global.name.shortening.max.length	nameClipSide	Name		Length and format	1 2 3 5 6 8 9 11 12 14 15
 Name	opt.fonts.global.name.shortening.format	nameClipSide	Name		Length and format	1 2 3 5 6 8 9 11 12 14 15

@@ -563,6 +563,7 @@ local function CompileStatus(kind, conf, sampleCount)
   assist.customIcon = conf.assistIconCustomIcon
   local statusText = StatusRegionDef(conf, statusTextEnabled, "statusText", resize)
   statusText.showDead = conf.statusText == true
+  statusText.deadSkull = conf.deadSkull == true
   statusText.showGhost = conf.statusGhostText == true
   statusText.showAFK = conf.statusAFKText == true
   statusText.showDND = conf.statusDNDText == true

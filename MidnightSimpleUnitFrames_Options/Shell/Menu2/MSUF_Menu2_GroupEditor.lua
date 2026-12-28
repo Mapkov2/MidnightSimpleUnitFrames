@@ -194,6 +194,12 @@ local function AddFilterChoices(part, lane, add)
 end
 local function AddGroupEditorRows(scope, prefix, lookup, Part, Add)
     AddGroupStatusMarkerParts(scope, prefix, Part, Add)
+    if scope ~= "priority" then
+        Add(Part("Name"), { control = "menu2.gf_layout.group.field.deadskull",
+            key = prefix .. "deadSkull", page = "gf_layout", section = "group_text",
+            prepareKind = "groupScope", prepareValue = scope, label = "Show skull instead of Dead",
+            kind = "toggle", basics = true, group = "shown" })
+    end
     Add(Part("Pet frames"), { control = "menu2.gf_layout.group.field.petshealprediction",
         key = prefix .. "petsHealPrediction", page = "gf_layout", section = "group_pets",
         prepareKind = "groupScope", prepareValue = scope, label = "Show incoming pet heals",

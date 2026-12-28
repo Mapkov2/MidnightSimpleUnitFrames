@@ -533,6 +533,11 @@ local function StatusText(frame, cfg, unitState, seedHP)
   return nil
 end
 
+local function DisplayStatusText(cfg, text)
+  if text == "DEAD" and cfg.deadSkull then return "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t" end
+  return MSUF.Translate(text)
+end
+
 local function StatusTextIsGone(value)
   return value == "DEAD" or value == "GHOST" or value == "OFFLINE"
 end
@@ -705,7 +710,7 @@ function Runtime.UpdateStatusText(frame, status, event, seedHP)
     LayoutRegion(fs, frame, frame.MSUFSpec, layout, true)
     -- text stays the state token that the
     -- health element compares; only the font string gets the translation.
-    SetText(fs, MSUF.Translate(text))
+    SetText(fs, DisplayStatusText(cfg, text))
     SetShown(fs, true)
     if StatusTextIsGone(oldValue) and not StatusTextIsGone(text) then
       RefreshHealthAfterGoneStatus(frame, oldValue)
@@ -1050,7 +1055,7 @@ function Runtime.PaintSceneStatus(frame, status, selection, sample)
       fs = fs or EnsureText(frame, field, layout.layer)
       AdoptRegion(frame, fs, layout.layer)
       LayoutRegion(fs, frame, frame.MSUFSpec, layout, true)
-      SetText(fs, MSUF.Translate(row[4]))
+      SetText(fs, DisplayStatusText(cfg, row[4]))
       fs:SetAlpha((fs._msufStatusAlpha or 1) * (frame._msufAlphaLastFG or 1))
     end
     SetShown(fs, shown and true or false)
