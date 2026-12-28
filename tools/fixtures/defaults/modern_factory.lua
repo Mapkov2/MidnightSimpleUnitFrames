@@ -514,11 +514,10 @@ return {
         [1692] = {"string","BOTTOMRIGHT"}, -- auras3.perUnit.focus.layoutShared.buffStackCountAnchor
         [1719] = {"string","BOTTOMRIGHT"}, -- auras3.perUnit.focus.layoutShared.debuffStackCountAnchor
         [1721] = {"number",4}, -- auras3.perUnit.focus.layoutShared.maxBuffs
-        [1730] = {"nil"}, -- auras3.perUnit.pet.layout.buffGroupOffsetX
-        [1731] = {"nil"}, -- auras3.perUnit.pet.layout.buffGroupOffsetY
-        [1732] = {"nil"}, -- auras3.perUnit.pet.layout.debuffGroupOffsetX
-        [1733] = {"nil"}, -- auras3.perUnit.pet.layout.debuffGroupOffsetY
-        [1734] = {"nil"}, -- auras3.perUnit.pet.overrideLayout
+        [1730] = {"number",0}, -- auras3.perUnit.pet.layout.buffGroupOffsetX
+        [1731] = {"number",-19}, -- auras3.perUnit.pet.layout.buffGroupOffsetY
+        [1732] = {"number",0}, -- auras3.perUnit.pet.layout.debuffGroupOffsetX
+        [1733] = {"number",-19}, -- auras3.perUnit.pet.layout.debuffGroupOffsetY
         [1760] = {"string","TOPLEFT"}, -- auras3.perUnit.player.layout.buffAnchor
         [1763] = {"number",11}, -- auras3.perUnit.player.layout.buffCooldownTextSize
         [1765] = {"number",25}, -- auras3.perUnit.player.layout.buffGroupIconSize
