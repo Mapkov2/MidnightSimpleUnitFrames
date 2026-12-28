@@ -85,7 +85,9 @@ UF.AttachFrame(target, { scope = "single" })
 UF.frames.target = target
 local variantOff = target._msufVariantOff
 target._msufVariantOff = true
-assert(applyOne("target", config, true) == true and not target._msufElementApplyFailed, "single-frame apply failed")
+local batch = { unit = "target", units = { "target" }, config = config, applyMask = true, applied = true }
+assert(applyOne("target", batch) == true and not target._msufElementApplyFailed, "single-frame apply failed")
+assert(target._msufVariantOff == nil and batch.applied, "single-frame apply did not finish reactivation")
 target._msufVariantOff = variantOff
 -- A scan nested inside an element Apply keeps the outer batch.
 local nested = false
