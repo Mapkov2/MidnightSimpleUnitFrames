@@ -62,6 +62,8 @@ local function Run(flavor)
     local ns, env = world.core, world.env
     env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
     ns.Require("MSUF_EnsureDB", "idle castbar lifecycle")(true)
+    -- Let the login profile settle before configuring this session's indicators.
+    world:Advance(1)
     local general = env.MSUF_DB.general
     for _, key in ipairs({ "kickReadyShowTarget", "kickReadyShowFocus", "kickReadyShowBoss", "kickReadyShowArena",
         "enableFocusKickIcon", "kickReadyShowNameplates" }) do general[key] = false end
@@ -317,4 +319,81 @@ local function Run(flavor)
     print("PASS castbar idle lifecycle: " .. flavor)
 end
 
-for _, flavor in ipairs(clients) do Run(flavor) end
+local function CheckKickStop()
+    local world = World.New(root, { flavor = "Mainline", playerClass = "MAGE" })
+    local ns, env = world.core, world.env
+    env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
+    ns.Require("MSUF_EnsureDB", "kick stop")(true)
+    world:Advance(1)
+    world.secretCasts, world.secretCooldowns = false, false
+    local g, cb = env.MSUF_DB.general, ns.Castbars
+    g.enableTargetCastbar, g.enableFocusCastbar = true, true
+    g.kickReadyShowTarget, g.kickReadyShowFocus, g.enableFocusKickIcon = true, true, false
+    g.kickReadyStyle, g.castbarFadeEnabled, g.reducedMotion = "box", true, false
+    cb.Config.Invalidate()
+    ns.Require("MSUF_Castbars_OnSettingsChanged", "kick stop")()
+    local target, focus = cb.Frames.Get("target"), cb.Frames.Get("focus")
+    local events = assert(world:Named("MSUF_InterruptReady_EventFrame"))
+    local function Cast(bar, id, action)
+        local event = "UNIT_SPELLCAST_" .. action
+        if action == "START" then world:StartCast(bar.unit, "Bolt", 10, id, { notInterruptible = false })
+        else world.casting[bar.unit] = nil end
+        world:Fire(bar, event, world:Payload(event, bar.unit, id))
+    end
+    local function Armed()
+        for frame in pairs(world.cooldownFrames) do if frame.cooldownArmed then return true end end
+        return false
+    end
+    local cd = "SPELL_UPDATE_COOLDOWN"
+    local kick = assert(cb.KickReady.KickReady_GetSpellID())
+    Cast(target, 71, "START")
+    world:Fire(events, cd, kick)
+    assert(events.events[cd] and target.kickReadyBox:IsShown())
+    Cast(target, 71, "STOP")
+    assert(target.MSUF_castActive and events.events[cd], "pending stop released the active kick")
+    world:Advance(.15)
+    assert(not target.MSUF_castActive and target:IsShown() and target.kickReadyBox:IsShown(), "fade lost its indicator")
+    assert(not events.events[cd], "confirmed stop retained the last kick subscription")
+    world:Advance(1)
+    assert(not target:IsShown())
+
+    Cast(target, 72, "START")
+    world:Fire(events, cd, kick)
+    Cast(target, 72, "SUCCEEDED")
+    assert(not events.events[cd])
+    world.cooldowns[kick] = { startTime = world.clock, total = 12 }
+    local before = world.counts.GetSpellCooldownDuration
+    Cast(target, 73, "START")
+    assert(world.counts.GetSpellCooldownDuration > before and Armed() and target._msufKickReadyVisualReady == false,
+        "same-frame restart reused readiness from before the gap")
+    Cast(focus, 74, "START")
+    Cast(target, 73, "STOP")
+    world:Advance(.2)
+    assert(events.events[cd] and Armed() and focus.MSUF_castActive, "target stop released a live focus")
+    Cast(focus, 74, "STOP")
+    world:Advance(.2)
+    assert(not events.events[cd] and not Armed(), "last focus stop retained a cooldown wake")
+    g.kickReadyStyle = "fill"
+    cb.Config.Invalidate()
+    ns.Require("MSUF_Castbars_OnSettingsChanged", "kick stop")()
+    Cast(target, 75, "START")
+    assert(events.events[cd])
+    Cast(target, 75, "STOP")
+    world:Advance(.2)
+    assert(not events.events[cd] and not Armed(), "fill retained a cooldown subscription")
+    local owner = {}
+    ns.KickReady.Register(owner, function() end, true)
+    ns.KickReady.SetActive(owner, true)
+    Cast(target, 76, "START")
+    Cast(target, 76, "STOP")
+    world:Advance(.2)
+    assert(events.events[cd] and Armed(), "cast stop released an independent consumer")
+    ns.KickReady.Unregister(owner)
+    assert(not events.events[cd] and not Armed(), "consumer teardown left a stopped cast attached")
+    assert(#world.errors == 0, table.concat(world.errors, "\n"))
+end
+
+for _, flavor in ipairs(clients) do
+    Run(flavor)
+    if flavor == "Mainline" then CheckKickStop() end
+end

@@ -1189,6 +1189,7 @@ function Runtime:Stop(frame, reasonOrOptions)
     frame.castDuration = nil
     frame.castElapsed = nil
     frame.MSUF_castActive = false
+    Castbars.KickReady.ReleaseFrame(frame)
     frame._msufCastbarWorkMask = nil
     frame._msufCastbarGlowTick = nil
     frame._msufNativeCompletionUnsafe = false

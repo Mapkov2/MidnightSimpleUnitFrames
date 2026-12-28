@@ -38,6 +38,14 @@ world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 31935)
 assert(engine.SelectSlotColor(1, ready, unavailable) == unavailable
     and engine.SelectSlotColor(2, ready, unavailable) == unavailable,
     "one slot retained stale readiness")
+local cleared, empty = 0, 0
+for wake in pairs(world.cooldownFrames) do
+    local clear = wake.Clear
+    function wake:Clear()
+        if self.cooldownArmed then cleared = cleared + 1 else empty = empty + 1 end
+        clear(self)
+    end
+end
 world.cooldowns[96231] = nil
 world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
 world.cooldowns[31935] = nil
@@ -45,6 +53,28 @@ world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 31935)
 assert(changes[#changes] == "projection", "unchanged aggregate readiness lost its slot-change notification")
 assert(engine.SelectSlotColor(1, ready, unavailable) == ready
     and engine.SelectSlotColor(2, ready, unavailable) == ready, "slot readiness did not refresh")
+assert(cleared == 2, "the two running cooldowns must be cleared on reset")
+for i = 1, 20 do world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231) end
+assert(empty == 0, "an already cleared cooldown was cleared again")
+world.cooldowns[96231] = { startTime = world.clock, total = 20 }
+world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
+world.cooldowns[96231] = nil
+world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
+assert(cleared == 3 and empty == 0, "same-deadline restart lost its wake or cleared the other slot")
+-- Natural completion disarms the callback but still allows exactly one native clear.
+world.cooldowns[96231] = { startTime = world.clock, total = 2 }
+world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
+world.clock = world.clock + 2
+world.cooldowns[96231] = nil
+for wake in pairs(world.cooldownFrames) do
+    if wake.cooldownArmed then
+        wake.cooldownArmed = false
+        wake.scripts.OnCooldownDone(wake)
+    end
+end
+world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
+world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
+assert(cleared == 3 and empty == 1, "completed wake was never cleared or repeatedly cleared")
 local stop = world.Secrets.Watch(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_InterruptReady_Consumers.lua", { strict = true })
 world.secretCooldowns = true
 world:Fire(frame, "SPELL_UPDATE_COOLDOWN", 96231)
@@ -258,7 +288,9 @@ print("PASS demonology: Felguard and Felhunter interrupts follow the pet")
 do
     local w = World.New(root, { flavor = "Mainline", playerClass = "DRUID" })
     local core, e = w.core, w.env
+    e.TotemFrame = e.CreateFrame("Frame", "TotemFrame", e.UIParent)
     core.Require("MSUF_EnsureDB", "interrupt availability lifecycle")(true)
+    w:Advance(1)
     local general = e.MSUF_DB.general
     general.kickReadyShowTarget, general.enableTargetCastbar, general.kickReadyStyle = true, true, "box"
     e.MSUF_DB.gameplay.enablePlayerTotems = false

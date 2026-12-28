@@ -1234,10 +1234,15 @@ local function RefreshActiveProjections()
     end
 end
 
-local function HideIndicator(frame)
-    HideTimeProjection(frame)
+-- Stop tracking immediately, but leave the last paint intact for the castbar fade.
+function KickReady.ReleaseFrame(frame)
     MarkInactiveIndicatorFrame(frame)
     MarkInactiveFillFrame(frame)
+end
+
+local function HideIndicator(frame)
+    HideTimeProjection(frame)
+    KickReady.ReleaseFrame(frame)
     HideIndicatorVisual(frame)
 end
 
@@ -1587,17 +1592,19 @@ local function EnsureCooldownWakeFrame(slot)
     return frame
 end
 
+-- A completed wake (false) still needs its first clear. Only nil means already cleared or never bound.
+local function ClearSlotWake(slot)
+    slot.wakeArmed, slot.wakeEndTime = nil, nil
+    local wakeFrame = slot.wakeFrame
+    if wakeFrame and wakeFrame.Clear then wakeFrame:Clear() end
+end
+
 ClearCooldownWake = function()
     cooldownTimerGeneration = cooldownTimerGeneration + 1
     cooldownTimerEndTime = nil
     for index = 1, #slots do
         local slot = slots[index]
-        slot.wakeArmed = false
-        slot.wakeEndTime = nil
-        local wakeFrame = slot.wakeFrame
-        if wakeFrame and wakeFrame.Clear then
-            wakeFrame:Clear()
-        end
+        if slot.wakeArmed ~= nil then ClearSlotWake(slot) end
     end
 end
 
@@ -1658,12 +1665,8 @@ ScheduleCooldownRefresh = function(remaining, remainingResolved, cooldown, coold
                     slot.wakeArmed = true
                     wakeFrame:SetCooldownFromDurationObject(slotCooldown, true)
                 end
-            elseif not slotRunning then
-                slot.wakeArmed = false
-                local existingFrame = slot.wakeFrame
-                if existingFrame and existingFrame.Clear then
-                    existingFrame:Clear()
-                end
+            elseif not slotRunning and slot.wakeArmed ~= nil then
+                ClearSlotWake(slot)
             end
         end
     end
@@ -1978,6 +1981,8 @@ UpdateCooldownEventRegistration = function()
     elseif not shouldRegister and cooldownEventRegistered then
         eventFrame:UnregisterEvent("SPELL_UPDATE_COOLDOWN")
         cooldownEventRegistered = false
+        -- A cooldown can change without delivery before another cast in this same frame.
+        InvalidateCooldownSnapshot()
     end
     if not shouldRegister and ClearCooldownWake then
         ClearCooldownWake()
