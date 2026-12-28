@@ -37,6 +37,8 @@ Read(Rows.Open(mw, "raid"))
 -- A built-in spell must show its real default shape and size while still
 -- absent from the profile. A first edit should materialize only that spell.
 local ui = Rows.Open(mw, "party", "Whole group")
+-- Inspect editable controls even when the factory profile disables Party.
+M.EnsureDB().gf_party.enabled = true
 local cfg = M.EnsureDB().gf_party.spellIndicators
 local spec, spell, original
 for key, entries in pairs(registry.SpecDefaults) do
@@ -164,6 +166,24 @@ for _, case in ipairs({ { 54 }, { 68, width = 68 }, { 57, width = 68, barWidth =
     assert(drawn == case[1] and shown == drawn, ("Bar width shows %s while the frame draws %s"):format(tostring(shown), tostring(drawn)))
     assert(editable.barWidth == case.barWidth and editable.width == case.width, "reading the Bar width stored one")
 end
+-- A malformed addition must never replace a complete custom list or keep just its links.
+partial.custom, partial.spells = true, "123,456"
+M.SyncExternalHistoryState()
+ui:RefreshSelection()
+local function TypeIDs(text, blur)
+    local box = Row("selected.spell_ids")
+    box:SetFocus()
+    box:SetText(text)
+    if blur then box:ClearFocus() end
+    World.FireScript(box, blur and "OnEditFocusLost" or "OnEnterPressed")
+    settle()
+    return P.CurrentSpellConfig("party", false).spells
+end
+assert(TypeIDs("123,456,78x") == "123,456", "a typo dropped existing aura IDs")
+assert(TypeIDs("123,0") == "123,456", "invalid number allowed a partial replacement")
+assert(TypeIDs("|Hspell:789|h[Spell 2]|h,456,bad", true) == "123,456", "a broken list kept just the link")
+assert(TypeIDs("|Hspell:789|h[Spell 2]|h,456,789") == "789,456", "valid mixed IDs did not survive")
+assert(TypeIDs("", true) == "", "clearing an aura list failed")
 do
     local id = 9876543
     assert(P.AddCustomBuffResolved(nil, "party", spec, { id, id + 1 }))

@@ -85,6 +85,30 @@ local function AddCustomBuffSpellID(out, seen, value)
     return 1
 end
 
+local function PlainSpellIDs(value, replacement)
+    return value:gsub("|c%x%x%x%x%x%x%x%x", "")
+        :gsub("|Hspell:(%d+)[^|]*|h.-|h", replacement)
+        :gsub("spell:(%d+)", replacement)
+        :gsub("|r", "")
+end
+
+-- Validate the whole edit before the record is touched. Existing saved lists still use the tolerant reader below.
+function Parts.AcceptSpellIDs(value)
+    if issecretvalue(value) == true then return false end
+    value = tostring(value or "")
+    if not value:find("%S") then return true end
+    local plain = PlainSpellIDs(value, " %1 ")
+    local valid = plain:find("%d") and not plain:find("[^%d,%s;]")
+    if valid then
+        for token in plain:gmatch("%d+") do
+            local id = tonumber(token)
+            if not id or id <= 0 or id >= 2147483647 then valid = false break end
+        end
+    end
+    if not valid then M.ShowStatusFeedback("Check the aura IDs. Use numbers or spell links.", "warning", 3) end
+    return valid
+end
+
 local function CustomBuffSpellIDs(value)
     local out, seen = {}, {}
     if issecretvalue(value) == true then return nil end
@@ -97,11 +121,7 @@ local function CustomBuffSpellIDs(value)
     -- color codes, ranks, or digits inside a spell name as additional IDs.
     for token in value:gmatch("|Hspell:(%d+)") do AddCustomBuffSpellID(out, seen, token) end
     for token in value:gmatch("spell:(%d+)") do AddCustomBuffSpellID(out, seen, token) end
-    local plain = value
-        :gsub("|c%x%x%x%x%x%x%x%x", "")
-        :gsub("|Hspell:%d+[^|]*|h.-|h", " ")
-        :gsub("spell:%d+", " ")
-        :gsub("|r", "")
+    local plain = PlainSpellIDs(value, " ")
     if plain:match("^%s*[%d,%s;]+%s*$") then
         for token in plain:gmatch("%d+") do AddCustomBuffSpellID(out, seen, token) end
     end

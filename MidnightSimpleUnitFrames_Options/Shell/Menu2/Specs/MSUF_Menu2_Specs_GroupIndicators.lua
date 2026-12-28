@@ -573,7 +573,8 @@ local function SpellRows()
         end })
     Add(selected, "spell.selected.", { "toggle", "enabled", true, { "Show this spell" }, switch = true, enabled = has })
     Add(selected, "spell.selected.", { "textinput", "spells", "", { "Aura Spell IDs" }, path = "spell.selected.spell_ids",
-        commitOnBlur = true, requireRecord = true, convert = P.SpellIDsText, enabled = When("custom"), reason = customReason })
+        commitOnBlur = true, requireRecord = true, accept = P.AcceptSpellIDs, convert = P.SpellIDsText,
+        enabled = When("custom"), reason = customReason })
     Add(selected, "spell.selected.", { "toggle", "onlyOwn", true, { "Only show my casts" }, path = "spell.selected.only_mine",
         get = P.OnlyMineGet, customSetReason = ONLY_MINE_SET, companionWrites = ONLY_MINE_COMPANIONS, set = P.OnlyMineSet, enabled = has })
     Add(selected, "spell.selected.", { "toggle", "autoBlacklist", false, { "Hide duplicate Buff icon" }, path = "spell.selected.auto_blacklist",
