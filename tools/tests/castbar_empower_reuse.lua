@@ -72,6 +72,8 @@ local World = dofile(root .. "/tools/tests/castbar_secret_world.lua")
 for _, secret in ipairs({ false, true }) do
     local world = World.New(root, { budget = true, playerClass = "EVOKER", flavor = arg[2] })
     local env = world.env
+    -- Bind before setting options. Gameplay startup otherwise replaces the temporary DB.
+    world.core.PublicGlobals.MSUF_InitProfiles()
     world.core.Require("MSUF_EnsureDB", "empower reuse test")(true)
     env.MSUF_DB.gameplay.enablePlayerTotems = false
     env.MSUF_DB.general.showGCDBar = false
@@ -261,17 +263,21 @@ end
 -- UNIT_SPELLCAST_EMPOWER_UPDATE on a running empower must not re-blink
 -- already-reached stages, while still blinking the next stage on boundary crossing.
 do
-    local world = World.New(root, { budget = true, playerClass = "EVOKER" })
+    local world = World.New(root, { budget = true, playerClass = "EVOKER", setup = function(env)
+        env.TotemFrame = env.CreateFrame("Frame", nil, env.UIParent)
+    end })
     local env = world.env
+    world.core.PublicGlobals.MSUF_InitProfiles()
     world.core.Require("MSUF_EnsureDB", "empower update blink test")(true)
     env.MSUF_DB.general.showGCDBar = false
     env.MSUF_DB.general.empowerStageBlink = true
     world.core.Require("MSUF_Castbars_OnSettingsChanged", "empower update blink test")()
     world:Advance(0.5)
-    for i = #world.errors, 1, -1 do world.errors[i] = nil end
     world.secretCasts = false
     local player = assert(world.core.Castbars.Frames.Get("player"))
+    local zeroReads = 0
     env.GetUnitEmpowerStageDuration = function(_, idx)
+        if idx == 0 then zeroReads = zeroReads + 1 end
         if idx >= 0 and idx <= 2 then return 400 end
         if idx == 3 then return 800 end
         return 0
@@ -282,6 +288,8 @@ do
     -- Advance past stages 1 and 2, before stage 3.
     local stageEnds = assert(player.empowerStageEnds, "empowerStageEnds missing")
     assert(#stageEnds >= 3, "expected at least 3 empower stages, got " .. #stageEnds)
+    assert(zeroReads == 1, "first empower duration read twice")
+    assert(player._msufEmpowerStageEndsNum == stageEnds, "empower copied its own plain timeline")
     local plays = { 0, 0, 0 }
     for idx = 1, 3 do
         local group = assert(player.empowerTicks[idx] and player.empowerTicks[idx].MSUF_flashGroup, "missing flashGroup " .. idx)
@@ -299,6 +307,8 @@ do
     local stepMid = (stageEnds[3] - stageEnds[2]) * 0.25
     world:Advance(stepMid)
     world:Fire(player, "UNIT_SPELLCAST_EMPOWER_UPDATE", world:Payload("UNIT_SPELLCAST_EMPOWER_UPDATE", "player", 520))
+    assert(zeroReads == 2 and player.empowerStageEnds ~= stageEnds
+        and player._msufEmpowerStageEndsNum == player.empowerStageEnds, "continuation did not rebuild the timeline once")
     assert(player.empowerNextStage == 3,
         "continuation EMPOWER_UPDATE changed empowerNextStage to " .. tostring(player.empowerNextStage))
     assert(plays[1] == 1 and plays[2] == 1 and plays[3] == 0,
@@ -348,6 +358,22 @@ do
         "first available ID re-flashed an unconfirmed replacement")
     world.channeling.player = nil
     Fire(stop, 523)
+    -- An API without a count probes zero, then starts at one and stops at the first missing stage.
+    env.GetUnitEmpowerStageCount = nil
+    local reads = {}
+    env.GetUnitEmpowerStageDuration = function(_, index)
+        reads[#reads + 1] = index
+        if index == 1 then return 250 end
+        if index == 2 then return 500 end
+        return 0
+    end
+    world:StartChannel("player", "Fire Breath", 2.0, 524, { empowered = true, spellID = 357208 })
+    Fire("UNIT_SPELLCAST_EMPOWER_START", 524)
+    local ends = player.empowerStageEnds
+    assert(table.concat(reads, ",") == "0,1,2,3" and #ends == 2 and ends[1] == 0.25 and ends[2] == 0.75,
+        "one-based empower stages without a count")
+    world.channeling.player = nil
+    Fire(stop, 524)
     assert(#world.errors == 0, table.concat(world.errors, " | "))
 end
 
@@ -363,6 +389,7 @@ for index, takeover in ipairs({ "EMPOWER_START", "EMPOWER_UPDATE", "EMPOWER_STAR
         g.GetBuildInfo = function() return "12.1.7", "71586", "", 120107 end
         g.GetSpellBaseCooldown = function(id) return 0, id == INSTANT and 1500 or 0 end
     end })
+    world.core.PublicGlobals.MSUF_InitProfiles()
     world.core.Require("MSUF_EnsureDB", "empower reuse test")(true)
     world.env.MSUF_DB.gameplay.enablePlayerTotems = false
     local general = world.env.MSUF_DB.general

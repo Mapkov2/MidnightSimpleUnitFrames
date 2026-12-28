@@ -66,24 +66,14 @@ local function BuildEmpowerTimeline(unit, castState)
         end
     end
 
-    local zeroBased = GetEmpowerStageDuration(unit, 0) ~= nil
-    local firstStageIndex = zeroBased and 0 or 1
-
-    if stageCount then
-        for displayIndex = 1, stageCount do
-            local apiIndex = zeroBased and (displayIndex - 1) or displayIndex
-            local duration = GetEmpowerStageDuration(unit, apiIndex)
-            if not duration then break end
-            totalStage = totalStage + duration
-            stageEnds[#stageEnds + 1] = totalStage
-        end
-    else
-        for apiIndex = firstStageIndex, firstStageIndex + 9 do
-            local duration = GetEmpowerStageDuration(unit, apiIndex)
-            if not duration then break end
-            totalStage = totalStage + duration
-            stageEnds[#stageEnds + 1] = totalStage
-        end
+    local first = GetEmpowerStageDuration(unit, 0)
+    local zeroBased = first ~= nil
+    for displayIndex = 1, stageCount or 10 do
+        local apiIndex = zeroBased and displayIndex - 1 or displayIndex
+        local duration = apiIndex == 0 and first or GetEmpowerStageDuration(unit, apiIndex)
+        if not duration then break end
+        totalStage = totalStage + duration
+        stageEnds[displayIndex] = totalStage
     end
 
     local holdAtMax = 0
@@ -585,15 +575,8 @@ local function PlayerCastbarEmpowerStart(frame, castState, isUpdate)
     frame._msufEmpowerTotalNum = PlainNumber(frame.empowerTotalWithGrace) or 0
     frame._msufEmpowerBaseNum = PlainNumber(frame.empowerTotalBase) or frame._msufEmpowerTotalNum
 
-    if timeline.stageEnds then
-        local numericEnds = {}
-        for index = 1, #timeline.stageEnds do
-            numericEnds[index] = PlainNumber(timeline.stageEnds[index])
-        end
-        frame._msufEmpowerStageEndsNum = numericEnds
-    else
-        frame._msufEmpowerStageEndsNum = nil
-    end
+    -- The timeline contains only sums of validated stage durations.
+    frame._msufEmpowerStageEndsNum = timeline.stageEnds
 
     local reverseFill = Utils.GetReverseFillSafe(frame, true)
     local durationObj = castState and castState.durationObj
