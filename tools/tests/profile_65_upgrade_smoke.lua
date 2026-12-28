@@ -45,6 +45,65 @@ local function Load(saved)
     assert(#errors == 0, table.concat(errors, "; "))
     return world
 end
+-- A saved 7.0 profile can be as small as the values written during startup.
+-- Even a previously fresh account and a new character must keep those values.
+local function CheckFactoryBoundary()
+    local function Small()
+        return { _msufProfileSchema = 600, general = { showMinimapIcon = false, showGameMenuButton = false } }
+    end
+    local legacy = Load({ MSUF_DB = Small() }).env.MSUF_DB.general
+    assert(legacy.showGameMenuButton == false and legacy.showMinimapIcon == false and not legacy._msufFactoryProfileApplied,
+        "an existing standalone profile was treated as a temporary settings table")
+    local saved = Load({ MSUF_GlobalDB = {
+        profiles = { Default = Small(), Other = Small() },
+        global = { firstLoad6 = { revision = 1, installKind = "fresh", status = "completed" } },
+    } })
+    local env = saved.env
+    local detection = saved.core.FirstLoad6:GetDetection()
+    assert(detection.installKind == "fresh" and detection.hadSavedState == true, "lost the distinction between setup and login")
+    local function CheckSaved(stage)
+        local g = env.MSUF_DB.general
+        assert(g.showMinimapIcon == false and g.showGameMenuButton == false and not g._msufFactoryProfileApplied,
+            stage .. ": factory settings replaced a stored profile")
+    end
+    CheckSaved("upgrade")
+    local layouts = 0
+    local function Fit(frame)
+        layouts = layouts + 1
+        local boss = Copy(frame.boss)
+        boss.offsetX = -411
+        return { boss = boss }
+    end
+    saved.core.SuiteLink.RegisterFactoryLayout(Fit, true)
+    assert(layouts == 0, "Suite fitted an upgraded profile")
+    assert(env.MSUF_SwitchProfile("Other"))
+    CheckSaved("first switch")
+    assert(env.MSUF_CreateProfile("New") and env.MSUF_SwitchProfile("New"))
+    local profile = env.MSUF_DB
+    assert(layouts == 1 and profile.boss.offsetX == -411, "new profile missed the Suite layout")
+    local g = profile.general
+    assert(g._msufFactoryProfileApplied and g.barMode == "class" and g.useClassColors and g.darkMode == false)
+    assert(profile.player.width == 209 and profile.target.width == 209 and profile.gf_party.width == 156)
+    assert(profile.player.healthColorMode ~= "DARK" and profile.gf_party.gfBarMode ~= "dark")
+    g.barMode, g.useClassColors, g.darkMode = "dark", false, true
+    profile.gf_party.gfBarMode = "dark"
+    local again = Load({ MSUF_GlobalDB = Copy(env.MSUF_GlobalDB) }).env.MSUF_DB
+    assert(again.general.barMode == "dark" and again.general.useClassColors == false and again.general.darkMode
+        and again.gf_party.gfBarMode == "dark", "reload replaced the chosen dark mode")
+    assert(env.MSUF_SwitchProfile("Default"))
+    CheckSaved("return")
+    assert(layouts == 1, "an existing profile was fitted on selection")
+    assert(saved.core.PublicGlobals.MSUF_ResetProfile("Default"))
+    assert(env.MSUF_DB.player.width == 209 and env.MSUF_DB.general.barMode == "class", "active reset lost the factory")
+    assert(saved.core.PublicGlobals.MSUF_ResetProfile("Other") and env.MSUF_SwitchProfile("Other"))
+    assert(env.MSUF_DB.player.width == 209 and env.MSUF_DB.general.barMode == "class", "inactive reset lost the factory")
+    assert(layouts == 1, "reset ran the setup layout")
+    local clean = Load()
+    local boss = clean.env.MSUF_DB.boss
+    clean.core.SuiteLink.RegisterFactoryLayout(Fit, true)
+    assert(layouts == 2 and clean.env.MSUF_DB.boss == boss and boss.offsetX == -411, "fresh frame layout missing")
+end
+CheckFactoryBoundary()
 local function CheckWidths(profile, stage)
     for source in pairs(widthSwitches) do
         assert(profile.general[source] == nil, ("%s: a castbar with a manual width follows the unit frame again (%s = %s)"):format(
@@ -78,6 +137,7 @@ local account = {
 for _, row in ipairs(cases) do account.profiles[row[1]] = Profile(row) end
 local original, bindings = H.Literal(account.profiles), H.Literal(account.char)
 local fresh = Load()
+assert(fresh.core.FirstLoad6:GetDetection().hadSavedState == false, "fresh installation misclassified")
 local freshProfileBeforeChanges = H.Literal(fresh.env.MSUF_DB)
 local factoryChanges, factoryWhy = fresh.core.ProfileWorkbench.Changes()
 assert(factoryChanges, "fresh profile factory comparison failed: " .. tostring(factoryWhy))

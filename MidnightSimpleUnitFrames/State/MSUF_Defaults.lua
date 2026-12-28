@@ -56,14 +56,6 @@ end
 
 --- MSUF Defaults / DB initialization
 --- ---
---- Factory default profile (MSUF compact string)
----
---- If MSUF_DB is NEW (fresh install / full reset), we seed it from this payload
---- so the addon boots with your preferred baseline.
----
---- Existing installs are NOT overwritten. This only runs when MSUF_DB was
---- created empty in this session.
---- ---
 --- Player defensives are a product-level factory invariant. Keep this true for
 --- future factory payload replacements unless the requested baseline explicitly
 --- calls for defensive tracking to start disabled.

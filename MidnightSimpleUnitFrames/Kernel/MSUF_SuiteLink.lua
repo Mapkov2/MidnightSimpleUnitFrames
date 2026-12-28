@@ -53,6 +53,19 @@ function Link.IsLoaded()
     return Suite() ~= nil
 end
 
+-- Suite usually loads after Core has bound the first profile. On later logins it
+-- only supplies the fitter for profiles created explicitly in this session.
+function Link.RegisterFactoryLayout(fit, first)
+    Link.FitNewProfile = fit
+    if first and MSUF.FirstLoad6:GetDetection().hadSavedState == false then
+        if MSUF.Lifecycle and MSUF.Lifecycle.Phase == "waiting_for_identity" then
+            MSUF.Lifecycle.FitFirstProfile = MSUF.DefaultsSchema.FitNewProfile
+        else
+            MSUF.DefaultsSchema.FitNewProfile(MSUF_DB)
+        end
+    end
+end
+
 function Link.CanStageFactoryReset()
     return API() ~= nil or LegacyFunction("Database", "StageFactoryReset") ~= nil
 end

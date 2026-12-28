@@ -6,15 +6,18 @@ local Intro = {}
 EM2.LogoIntro = Intro
 
 local MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
+local GREETING = "MSUF_MoonwellLight.mp3"
+local CUES = { choose = "MSUF_SetupChoose.ogg", step = "MSUF_SetupStep.ogg", done = "MSUF_SetupDone.ogg" }
 local soundPlayed, logoShown = false, false
 local frame, reveal, light, shimmer
 
-function MSUF.PlaySetupSound()
-    if soundPlayed or MSUF.Util.InCombat() then return false end
+-- Without a cue: the greeting, once per session. "choose", "step" and "done" answer the player in a setup.
+function MSUF.PlaySetupSound(cue)
+    if not cue and soundPlayed or MSUF.Util.InCombat() then return false end
     local general = MSUF_DB and MSUF_DB.general
     if (general and general.muteMenuSounds) or not PlaySoundFile then return false end
-    soundPlayed = true
-    return PlaySoundFile(MEDIA .. "MSUF_MoonwellLight.mp3", "SFX")
+    if not cue then soundPlayed = true end
+    return PlaySoundFile(MEDIA .. (CUES[cue] or GREETING), "SFX")
 end
 
 local function Fade(group, order, from, to, duration, delay)

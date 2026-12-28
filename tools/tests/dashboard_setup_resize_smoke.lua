@@ -189,7 +189,45 @@ if M.IsUnitFrameSetupActive() then
 end
 -- A closed Changelog card owes no body; resizing the window before its first open must not leave that body at the old width.
 M.SetMenuStateValue("dashboardChangelogOpen", false)
+local getVersion = core.GetAddonVersion
+core.GetAddonVersion = function() return "8.0-test" end
 local closed = SelectHome(true)
+core.GetAddonVersion = getVersion
+do
+    local credits = assert(Button("Credits"), "missing Dashboard credits")
+    assert(credits:GetParent() == closed.wrapper._msuf2DashboardState.support)
+    local versionFound = false
+    for _, region in ipairs({ credits:GetParent():GetRegions() }) do
+        if region:GetObjectType() == "FontString" then
+            local text = region:GetText() or ""
+            assert(not text:find("Mapko", 1, true), "old byline still visible")
+            if text == "v8.0-test" then versionFound = true end
+        end
+    end
+    assert(versionFound, "credits replaced the version")
+    credits:Click()
+    Settle()
+    assert(M.activeKey == "credits", "credits did not open")
+    local names = {}
+    Find(M.cache.credits.wrapper, function(child)
+        for _, region in ipairs({ child:GetRegions() }) do
+            if region:GetObjectType() == "FontString" then names[region:GetText() or ""] = true end
+        end
+    end)
+    for _, line in ipairs({ "Mapko", "R41z0r", "Hayato", "Aur0r4", "Heel Classic, SIF, Flare Star, SlickRock, Uplift",
+        "Indsey, Skaffun", "Skaffun", "Kuro", "Cruzen", "Kev-Nikuki, Jaye", "Sha, ArchRomfour", "DUN" }) do
+        assert(names[line], "missing credit " .. line)
+    end
+    width = 1040
+    M.ApplyScrollMetrics()
+    Settle()
+    width = 1480
+    M.ApplyScrollMetrics()
+    Settle()
+    assert(Button("Back")):Click()
+    Settle()
+    assert(M.activeKey == "home" and M.cache.home == closed, "credits lost the Dashboard")
+end
 local changelogCard = closed.wrapper._msuf2DashboardState.cards.dashboardChangelogOpen
 assert(changelogCard.body == nil, "a closed Changelog card built its body with the page")
 width = 1040
@@ -588,7 +626,7 @@ do
         assert(text:find(tostring(2 - i), 1, true) and text:find(tostring(i), 1, true),
             "stale history on hover after undo " .. i .. ": " .. text)
         local strip = M.historyControls
-        assert(strip.label:GetText() == (i < 2 and "Last change: Calendar" or "") and not strip.undoAll:IsShown()
+        assert(strip.label:GetText() == (i < 2 and "Last change: Calendar" or "") and not strip.undoAll:IsEnabled()
             and not strip.count:IsShown(), "history strip shows a wrong last change or a session count without changes")
         assert(strip.nextRedo:GetText() == (i > 0 and "Redo: Mail" or ""), "history strip shows a stale Redo")
         if i == 2 then assert(not text:find("Mail", 1, true), "empty undo shows the next redo") end
@@ -614,7 +652,7 @@ do
     M.GetHistoryState = function() return { canResetAll = true, sessionUndoCount = 1, undoCount = 4, redoCount = 0 } end
     M.RefreshHistoryControls()
     local strip = M.historyControls
-    assert(strip.undoAll:IsShown() and strip.count:GetText() == "1 change this session",
+    assert(strip.undoAll:IsEnabled() and strip.count:GetText() == "1 change this session",
         "the strip lacks Undo all or a singular session count")
     strip.undoAll:Click()
     Answer("Undo all").onAccept()
@@ -781,9 +819,9 @@ picker._msuf2OnValueChanged("default")
 -- The fixture has no factory defaults, so it records the profile calls instead of running them.
 local createProfile, switchProfile = mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile
 local created, switched, reloads, cues = {}, {}, 0, 0
-local reload, playSound = mw.env.ReloadUI, mw.env.PlaySound
+local reload, playSound = mw.env.ReloadUI, mw.env.PlaySoundFile
 mw.env.ReloadUI = function() reloads = reloads + 1 end
-mw.env.PlaySound = function(id) if id == 888 then cues = cues + 1 end end
+mw.env.PlaySoundFile = function(path) if path:find("MSUF_SetupDone", 1, true) then cues = cues + 1 end return true end
 general.muteMenuSounds = false
 mw.env.MSUF_CreateProfile = function(name) created[#created + 1] = name return true end
 mw.env.MSUF_SwitchProfile = function(name) switched[#switched + 1] = name return true end
@@ -793,7 +831,7 @@ mw.env.MSUF_CreateProfile, mw.env.MSUF_SwitchProfile = createProfile, switchProf
 assert(#created == 1 and created[1] == "MSUF Default" and switched[1] == "MSUF Default",
     "Done did not apply the chosen preset as a new profile")
 assert(not M.IsUnitFrameSetupActive() and reloads == 1 and cues == 1,
-    "standalone setup did not finish with a reload and the level-up cue")
+    "standalone setup did not finish with a reload and its own cue")
 assert(FL:GetState().status == "completed", "Apply and reload must complete the setup lifecycle")
 SelectHome(true)
 assert(Button("Setup") and not Button("Apply and reload"), "reopening the menu still shows completed setup")
@@ -884,12 +922,22 @@ assert(M.activeKey == "home" and Button("Import a profile"), "Setup import could
 assert(M.SelectPage("profiles"))
 Settle()
 assert(M.cache.profiles == profileEntry and Button("Browse Wago Profiles"), "ordinary Profiles did not retain its cached view")
+-- Without the Suite no step is left after the import: the Dashboard opens, not the choice of a preset.
+installed = false
+assert(M.OpenUnitFrameSetup())
+assert(Button("Import a profile")):Click()
+Settle()
+M.ResumeUnitFrameSetupAfterImport()
+Settle()
+assert(M.activeKey == "home" and not M.IsUnitFrameSetupActive() and not Button("Import a profile"),
+    "a finished import opened the setup again")
+installed = true
 
--- Resizing the window with the setup open fits the kept scene like a freshly built one.
+-- Resizing the window with the setup open fits the kept scene into the page.
 do
     local function Fit()
-        local scene = assert(Find(M.cache.home.wrapper, function(child) return child.layoutPreview ~= nil end), "no setup scene")
-        return ("%.0f x%.4f, height %.1f"):format(scene:GetWidth(), scene:GetScale(), M.cache.home.height)
+        local scene = assert(Find(M.cache.home.wrapper, function(child) return child.canvas and child.picker end), "no setup scene")
+        return scene:GetWidth(), scene:GetHeight(), scene:GetScale(), M.cache.home.height
     end
     local metrics = M.GetContentMetrics
     M.GetContentMetrics = function() return width, 300 end
@@ -899,9 +947,11 @@ do
         local kept = SelectHome(true)
         width = sizes[2]
         assert(SelectHome() == kept, "the resize rebuilt the setup")
-        local resized = Fit()
+        local sceneWidth, sceneHeight, scale, page = Fit()
         SelectHome(true)
-        assert(resized == Fit(), ("setup resized from %d to %d: %s, not %s"):format(sizes[1], sizes[2], resized, Fit()))
+        local freshWidth, _, freshScale = Fit()
+        assert(sceneWidth * scale <= freshWidth * freshScale + 1 and math.abs(page - sceneHeight * scale - 24) < 0.01,
+            ("setup resized from %d to %d: %.0f x%.4f, height %.1f"):format(sizes[1], sizes[2], sceneWidth, scale, page))
     end
     M.GetContentMetrics = metrics
 end
@@ -964,10 +1014,15 @@ assert(mw.env.MSUF_ActiveProfile == originalProfile and general.msufUiScale == o
 installed = false
 local function SelectStyle(label, mode)
     local dropdown = assert(Find(M.cache.home.wrapper, function(widget)
-        return widget._msuf2OnValueChanged and widget._msuf2Title:GetText() == M.Tr(label)
+        return (widget._msuf2OnValueChanged or widget._msuf2TileFace) and widget._msuf2Title:GetText() == M.Tr(label)
     end), label)
-    dropdown:SetValue(mode)
-    dropdown._msuf2OnValueChanged(mode)
+    if dropdown._msuf2TileFace then
+        for _, tile in ipairs(dropdown.buttons) do if tile._msuf2Value == mode then tile:Click() end end
+        assert(dropdown:GetValue() == mode, label .. " ignored its tile")
+    else
+        dropdown:SetValue(mode)
+        dropdown._msuf2OnValueChanged(mode)
+    end
     return dropdown
 end
 -- This menu fixture does not simulate the unrelated native modules the full profile switch starts.
@@ -989,10 +1044,28 @@ Settle()
 SelectStyle("Preset", "current")
 local unit = SelectStyle("Unit frame colors", "gradient")
 local group = SelectStyle("Group frame colors", "profile")
-local unitLeft, unitRight = Span(unit, unit:GetParent():GetWidth())
-local groupLeft, groupRight = Span(group, group:GetParent():GetWidth())
-assert(unitLeft >= 20 and unitRight < groupLeft and groupRight <= unit:GetParent():GetWidth() - 20,
-    "health color dropdowns overlap at desktop width")
+-- Five tiles in one row at desktop width, two columns in a narrow menu; the group's choice sits below the unit's.
+local function CheckTiles(columns)
+    local unitRow, groupRow = unit:GetParent(), group:GetParent()
+    assert(unitRow:GetWidth() <= unitRow:GetParent():GetWidth() - 40, "the color tiles leave the page")
+    assert(-select(5, groupRow:GetPoint()) >= unitRow:GetHeight() - select(5, unitRow:GetPoint()), "the color choices overlap")
+    local first = select(5, unit.buttons[1]:GetPoint())
+    for index, tile in ipairs(unit.buttons) do
+        assert((select(5, tile:GetPoint()) == first) == (index <= columns), "wrong number of color tiles in a row")
+    end
+end
+CheckTiles(5)
+do
+    -- The sample shows the red, yellow and green this setup writes, whatever gradient the active profile has.
+    local sample
+    for _, tile in ipairs(unit.buttons) do if tile._msuf2Value == "gradient" then sample = tile.sample end end
+    local low, seen = sample.low, nil
+    local set = low.SetGradient
+    low.SetGradient = function(self, way, from, to) seen = { from, to } return set(self, way, from, to) end
+    unit:SetValue("gradient")
+    low.SetGradient = set
+    assert(seen[1].r == 1 and seen[1].g == 0 and seen[2].r == 1 and seen[2].g == 1, "the gradient tile shows the active profile's colors")
+end
 assert(mw.env.MSUF_DB == before and not before.general.enableHealthGradient and before.player.healthColorMode == oldUnitMode,
     "changing the selection wrote into the active profile before applying")
 Button("Apply and reload"):Click()
@@ -1013,7 +1086,7 @@ assert(M.OpenUnitFrameSetup())
 Settle()
 unit = SelectStyle("Unit frame colors", "dark")
 group = SelectStyle("Group frame colors", "gradient")
-assert(select(5, unit:GetPoint()) - select(5, group:GetPoint()) == 48, "compact setup did not stack the color choices")
+CheckTiles(2)
 Button("Apply and reload"):Click()
 Settle()
 styled = mw.env.MSUF_DB
@@ -1066,8 +1139,6 @@ for _, case in ipairs({
             Settle()
         end
         assert(#imported == 0, "customization committed before confirmation")
-        local _, unitEdge = Span(SelectStyle("Unit frame colors", unitPick), 612)
-        assert(unitEdge < Span(SelectStyle("Group frame colors", groupPick), 612), "the last details step stacks both color choices")
         assert(Button("Save frames and continue")):Click()
         Settle()
     end
@@ -1133,6 +1204,6 @@ assert(table.concat(said, "\n"):find(M.Tr("Suite Setup is waiting on the Dashboa
     "leaving the card did not say where Suite Setup waits")
 M.ShowStatusFeedback, core.SuiteLink.SetupFramePresets, mw.env.MSUF_ImportIntoNewProfile, core.SuiteLink.ContinueSetup =
     statusFeedback, suitePresets, importProfile, continueSetup
-mw.env.ReloadUI, mw.env.PlaySound, mw.env.MSUF_SwitchProfile = reload, playSound, switchProfile
+mw.env.ReloadUI, mw.env.PlaySoundFile, mw.env.MSUF_SwitchProfile = reload, playSound, switchProfile
 
 print("PASS Dashboard resize, Changelog tabs, frame setup lifecycle, first-run persistence and Suite Setup (" .. flavor .. ")")

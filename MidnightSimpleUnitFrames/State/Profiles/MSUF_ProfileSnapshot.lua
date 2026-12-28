@@ -35,7 +35,10 @@ local function MSUF_ProfileIO_StampScreenReference(payload, untaggedOnly)
     local function Stamp(conf)
         if type(conf) ~= "table" or (conf.offsetX == nil and conf.offsetY == nil
             and conf.x == nil and conf.y == nil) then return end
-        if conf.screenPositionMode ~= nil and (untaggedOnly or conf.screenPositionMode ~= "relativeHeight") then return end
+        -- Offsets count in the height beside them: a frame not shown since an import still holds the old one.
+        local previous = tonumber(conf.screenPositionHeight)
+        if conf.screenPositionMode ~= nil and (untaggedOnly or conf.screenPositionMode ~= "relativeHeight"
+            or (previous and previous >= 400 and previous <= 10000)) then return end
         conf.screenPositionHeight = height
         conf.screenPositionMode = "relativeHeight"
     end

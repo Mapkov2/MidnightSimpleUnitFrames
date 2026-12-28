@@ -172,6 +172,11 @@ local installEvidence, state
 ProfilePolicy.ArchivedThisLoad = 0
 local settled, savedVariablesLoaded = false, false
 
+-- Before ADDON_LOADED the menu can ask for profiles while the temporary
+-- settings table is still bound. It is never a legacy SavedVariable.
+function ProfilePolicy.IsSessionProfileDB(profile)
+    return profile == sessionProfileDB
+end
 function ProfilePolicy.NoteSessionProfileDB(profile)
     if not savedVariablesLoaded then sessionProfileDB = profile end
 end
@@ -366,14 +371,39 @@ function FirstLoad.SettleSavedVariables(loadedNow)
     SettleSavedVariables(loadedNow)
     -- The legacy value remains private install/migration evidence. Consumers
     -- get no runtime alias until Kernel's explicit bind phase publishes it.
-    if loadedNow then
-        MSUF_DB = nil
-        FirstLoad.ArmProfileCheck()
-        FirstLoad.ArmFirstOpen()
-    end
+    if loadedNow then MSUF_DB = nil end
 end
 function FirstLoad.GetLegacyProfileDB()
     return ProfilePolicy.AcceptsProfile(rawProfileDB) and rawProfileDB or nil
+end
+
+-- A full reset can be followed by a menu read which creates a different
+-- root. The private legacy profile belongs only to the original account.
+function FirstLoad.UnboundProfileForLogout()
+    local original = type(rawGlobalDB) == "table" and rawGlobalDB or placeholderGlobalDB
+    if original and original == MSUF_GlobalDB then return FirstLoad.GetLegacyProfileDB() end
+end
+
+-- A profile or setting can be added between ADDON_LOADED and PLAYER_LOGIN.
+-- Only the two records created above belong to initial detection.
+function FirstLoad.ProtectSettingsAddedBeforeLogin()
+    local root = placeholderGlobalDB
+    if hadSavedState or not root or root ~= MSUF_GlobalDB then return end
+    if type(root.global) ~= "table" then placeholderGlobalDB = nil return end
+    for key in pairs(root) do
+        if key ~= "global" then placeholderGlobalDB = nil return end
+    end
+    for key in pairs(root.global) do
+        if key ~= "firstLoad6" and key ~= "profileCheck70" then placeholderGlobalDB = nil return end
+    end
+end
+
+function FirstLoad.AbortFirstBinding()
+    -- Release the failed attempt now. A profile explicitly created later
+    -- owns its own root and must survive logout.
+    if hadSavedState == false and MSUF_GlobalDB == placeholderGlobalDB then
+        _G.MSUF_GlobalDB = nil
+    end
 end
 
 -- Session-only guard on top of the persisted status. It keeps the scene hidden
@@ -387,10 +417,8 @@ FirstLoad.deferredThisSession = false
 -- render a stale `pending` table even though the saved state is completed.
 function FirstLoad.ResolveLiveGlobalDB(fallback)
     local liveDB = MSUF_GlobalDB
-    if type(liveDB) ~= "table" then
-        MSUF_GlobalDB = fallback
-        return fallback, false
-    end
+    -- Only a full reset takes the root away. The old one stays private: published, it would save the deleted profiles again.
+    if type(liveDB) ~= "table" then return fallback, false end
     if type(liveDB.global) ~= "table" then liveDB.global = {} end
     return liveDB, true
 end
@@ -553,6 +581,7 @@ function FirstLoad:GetDetection()
         existingProfile = state.existingProfileDetected == true,
         legacyProfile = state.legacyProfileDetected == true,
         profileSchema = state.detectedProfileSchema,
+        hadSavedState = installEvidence.hadSavedState,
         rawDB = installEvidence.rawDB,
         rawProfiles = installEvidence.rawProfiles,
     }
@@ -616,12 +645,6 @@ function FirstLoad:IsFirstRunPending()
     return FirstRunPending() or self.suiteHandOffOwed == true
 end
 
-local function ShowSuiteInstaller()
-    -- The shared setup moves to Suite through its explicit Continue action.
-    if MSUF.SuiteLink.CanContinueSetup and MSUF.SuiteLink.CanContinueSetup() then return end
-    MSUF.SuiteLink.MaybeShowInstaller()
-end
-
 -- Leaving the pending first run (completed, dismissed, later) hands off to the
 -- Suite installer once per session, one frame later so a Suite error cannot
 -- abort the MSUF action that got here. Another active step, the profile import
@@ -634,6 +657,10 @@ local function SettleSuiteHandOff()
     FirstLoad.suiteHandOffOwed = nil
     if FirstLoad.suiteHandedOff then return end
     FirstLoad.suiteHandedOff = true
+    -- The shared setup moves to Suite through its explicit Continue action: nothing to schedule, also when combat closed it.
+    local link = MSUF.SuiteLink
+    if link.CanContinueSetup and link.CanContinueSetup() then return end
+    local ShowSuiteInstaller = link.MaybeShowInstaller
     local timer = _G.C_Timer
     local after = type(timer) == "table" and timer.After or nil
     if type(after) == "function" then after(0, ShowSuiteInstaller) else ShowSuiteInstaller() end

@@ -5,7 +5,7 @@ local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local exists, hidden = nil, Secrets.New("boolean")
-local greetings = 0
+local greetings, finished = 0, 0
 local function Open(saved)
     return MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
         beforeCore = function(world)
@@ -20,8 +20,10 @@ local function Open(saved)
             end
             env.SetPortraitTexture = function(texture, unit) texture.setupPortraitUnit = unit end
             env.PlaySoundFile = function(path, channel)
-                assert(path == "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\MSUF_MoonwellLight.mp3" and channel == "SFX")
-                greetings = greetings + 1
+                local file = path:match("^Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\(MSUF_%a+%.%a%w+)$")
+                assert(channel == "SFX" and (file == "MSUF_MoonwellLight.mp3" or file == "MSUF_SetupDone.ogg"), path)
+                assert(assert(io.open(root .. "/MidnightSimpleUnitFrames/Media/" .. file, "rb")):close())
+                if file == "MSUF_SetupDone.ogg" then finished = finished + 1 else greetings = greetings + 1 end
                 return true
             end
             env.C_EncodingUtil = codec.New()
@@ -102,11 +104,23 @@ for i = 1, 3 do mw.core.EventBus:Publish("UI_SCALE_CHANGED") end
 assert(Inline(false).db == beforeScale, "scale burst rebuilt a draft for intermediate sizes")
 mw.core.Scheduler.frame:GetScript("OnUpdate")()
 assert(Inline(false).db ~= beforeScale, "scale change did not rebuild the visible draft")
--- Each named preset opens directly without first selecting it or saving.
-local scene = Button(mw, "home", "Try on"):GetParent():GetParent()
+-- Each named preset is a row: hovering builds no scene, a click shows it without saving.
+local scene = Button(mw, "home", "Try on"):GetParent()
 local catalog = M.StandaloneFramePresets()
-assert(#catalog >= 10 and #scene.layoutCards == #catalog and scene:GetWidth() == 940 and scene:GetHeight() == 500)
-assert(scene.layoutPreview.canvas:GetWidth() == 312 and scene.brand:GetText() == M.Tr("Setup"))
+local list = scene.picker
+assert(#catalog >= 10 and #list.rows == #catalog + 2 and scene:GetScale() == 1, "the setup shrank its text or lost a preset")
+assert(scene.canvas:GetWidth() >= 400 and scene.canvas:GetHeight() == math.floor(scene.canvas:GetWidth() * 9 / 16),
+    "the live preview is smaller than half the page")
+do
+    local before, bottom = M.setupPreview.db, list:GetHeight()
+    for _, row in ipairs(list.rows) do
+        row:GetScript("OnEnter")(row)
+        row:GetScript("OnLeave")(row)
+    end
+    assert(M.setupPreview.db == before, "hovering a preset built a preview")
+    local _, _, _, _, last = list.rows[#list.rows]:GetPoint()
+    assert(bottom == list.rows[#list.rows]:GetHeight() - last, "the preset rows leave their list")
+end
 -- Compare against a separately installed profile, not a second preview.
 -- The other world owns its own emulated SavedVariables and client bindings.
 local installed = Open({ PlaySoundFile = function() return true end })
@@ -158,7 +172,8 @@ local function CheckTargetFill(sample, preset)
     local nr, ng, nb, alpha = bar:GetStatusBarColor()
     assert(nr == r and ng == g and nb == b and alpha > 0, preset .. " wrong target fill: " .. table.concat({ nr, ng, nb }, "/"))
 end
-for index, row in ipairs(scene.layoutCards) do
+for index = 1, #catalog do
+    local row = list.rows[index + 2]
     local watch
     if catalog[index].key == "blizzard" and (flavor == "Mainline" or flavor == "Forever") then
         exists = hidden
@@ -171,7 +186,8 @@ for index, row in ipairs(scene.layoutCards) do
     local general = env.MSUF_DB.general
     local previous = general.powerColorOverrides
     if checkMana then general.powerColorOverrides = { MANA = { .91, .12, .34 } } end
-    row.try:Click()
+    row:Click()
+    assert(Button(mw, "home", "Try on")):Click()
     if watch then
         local violations = watch()
         assert(#violations == 0, table.concat(violations, "\n"))
@@ -253,8 +269,10 @@ for index, row in ipairs(scene.layoutCards) do
         end
     end
     exists = nil
-    assert(M.setupPreviewKey("ESCAPE") and Preset(mw) == suggested)
+    assert(M.setupPreviewKey("ESCAPE") and Preset(mw) == item.value and env.MSUF_ActiveProfile == "Default")
 end
+for index, item in ipairs(list.values) do if item.value == suggested then list.rows[index]:Click() end end
+assert(Preset(mw) == suggested)
 local originalDB = env.MSUF_DB
 local raid = originalDB.gf_raid
 local tiers, oldWidth, oldHeight, oldScale = raid.layoutTiersEnabled, raid.tier40Width, raid.tier40Height, raid._resolvedFrameScale
@@ -419,10 +437,59 @@ mw:RunTimers()
 assert(M.activeKey == "profiles" and first:GetState().status == "active")
 M.Widgets.EnsureSectionContent(M.cache.profiles.sections.profiles_io)
 mw:RunTimers()
+-- The import of the setup makes a new profile: the name is there, only the text is missing.
+assert(M.profileImportNewName == "Imported profile", "the setup asks for a name before it imports: " .. tostring(M.profileImportNewName))
 assert(Button(mw, "profiles", "Back to setup")):Click()
 mw:RunTimers()
 assert(M.activeKey == "home" and Preset(mw) == suggested and (Button(mw, "home", "Skip") ~= nil) == steps,
     "Back to setup dropped the recommended layout: " .. tostring(Preset(mw)))
+-- A fight closes the menu but is no answer: the first setup comes back where it was, on its presets and in its import.
+-- These worlds have loaded Options themselves: the launcher asks the client for it.
+local function OptionsLoaded(menu)
+    local addons = menu.env.C_AddOns
+    local isLoaded = addons.IsAddOnLoaded
+    addons.IsAddOnLoaded = function(name)
+        if name == "MidnightSimpleUnitFrames_Options" then return true, true end
+        return isLoaded(name)
+    end
+end
+local function Fight(menu)
+    menu.world:EnterCombat()
+    menu:RunTimers()
+    assert(not menu.M.frame:IsShown(), "the menu stays open in combat")
+    menu.world:LeaveCombat()
+    menu:RunTimers()
+    return menu.M.frame:IsShown()
+end
+do
+    OptionsLoaded(mw)
+    local rows = Button(mw, "home", "Try on"):GetParent().picker.rows
+    rows[2]:Click()
+    assert(Fight(mw) and M.activeKey == "home" and Preset(mw) == "default", "the fight ended the first setup")
+    assert(Button(mw, "home", "Import a profile")):Click()
+    mw:RunTimers()
+    assert(Fight(mw) and M.activeKey == "profiles", "the fight ended the import of the first setup")
+    assert(Button(mw, "profiles", "Back to setup")):Click()
+    mw:RunTimers()
+    assert(Preset(mw) == "default")
+    -- A menu the player closed stays closed, also after the next fight.
+    M.HideSlashMenuAndMinibar(M.frame)
+    mw.world:EnterCombat()
+    mw.world:LeaveCombat()
+    mw:RunTimers()
+    assert(not M.frame:IsShown(), "a fight opened the closed menu")
+    assert(M.OpenUnitFrameSetup(suggested))
+    mw:RunTimers()
+    assert(Preset(mw) == suggested)
+    -- After a reload the setup waits behind its button. Opened there, it is a page like any other.
+    local later = Open({ MSUF_GlobalDB = M.DeepCopy(env.MSUF_GlobalDB), MSUF_DB = M.DeepCopy(env.MSUF_DB),
+        PlaySoundFile = function() return true end })
+    later.core.Lifecycle.Bound = true
+    OptionsLoaded(later)
+    assert(later.M.OpenUnitFrameSetup())
+    later:RunTimers()
+    assert(Preset(later) and not Fight(later), "a setup the player opened came back after the fight")
+end
 
 assert(Button(mw, "home", "Full setup")):Click()
 mw:RunTimers()
@@ -434,6 +501,38 @@ local function SetField(title, choice)
     widget._msuf2OnValueChanged(choice)
 end
 SetField("Pet", "off")
+-- What the quick setup (Retail and Forever) chose first, the full setup may change, and it stays changed.
+if steps then
+    local function Field(title)
+        return assert(Find(M.cache.home.wrapper, function(w)
+            return w._msuf2OnValueChanged and w._msuf2Title and w._msuf2Title:GetText() == title
+        end), title)
+    end
+    local function Go(...)
+        for _, label in ipairs({ ... }) do assert(Button(mw, "home", label), label):Click() mw:RunTimers() end
+    end
+    Go("Back", "Quick setup")
+    SetField("Party", "off")
+    Go("Back", "Full setup", "Next", "Next")
+    assert(Field("Party Frames"):GetValue() == "off")
+    SetField("Party Frames", "on")
+    Go("Back", "Back", "Back", "Full setup", "Next", "Next")
+    assert(Field("Party Frames"):GetValue() == "on", "Back to the presets dropped a choice of the full setup")
+    SetField("Party Frames", "preset")
+    Go("Back", "Back", "Back", "Quick setup")
+    SetField("Party", "preset")
+    Go("Back", "Full setup")
+end
+-- Back to the presets and in again: the choice is still set. The presets alone do not take along what they do not show.
+assert(Button(mw, "home", "Back")):Click()
+mw:RunTimers()
+assert(Button(mw, "home", "Try on")):Click()
+assert(preview.db.pet.enabled ~= false, "the presets take along a hidden choice")
+assert(M.setupPreviewKey("ESCAPE"))
+assert(Button(mw, "home", "Full setup")):Click()
+mw:RunTimers()
+assert(Find(M.cache.home.wrapper, function(w) return w._msuf2Title and w._msuf2Title:GetText() == "Pet" end):GetValue() == "off",
+    "Back to the presets dropped the frame choices")
 assert(Button(mw, "home", "Next")):Click()
 mw:RunTimers()
 SetField("Power Bar", "off")
@@ -445,6 +544,51 @@ assert(Button(mw, "home", "Next")):Click()
 mw:RunTimers()
 assert(Button(mw, "home", "Next")):Click()
 mw:RunTimers()
+-- "Profile colors" is painted like the preset, also after another one was tried on here.
+do
+    local paint, painted, samples = M.EditorTiles.PaintMode, {}, {}
+    local Methods = mw.world.widgets.Methods
+    local gradient, vertex = Methods.SetGradient, Methods.SetVertexColor
+    Methods.SetGradient = function(self, _, from, to) self.shown = { from.r, from.g, from.b, to.r, to.g, to.b } end
+    Methods.SetVertexColor = function(self, ...) self.shown = { ... } end
+    M.EditorTiles.PaintMode = function(tile, mode, ...)
+        painted[mode] = (painted[mode] or 0) + 1
+        paint(tile, mode, ...)
+        samples[#samples + 1] = tile.sample
+    end
+    assert(Button(mw, "home", "Back")):Click()
+    mw:RunTimers()
+    assert(Button(mw, "home", "Next")):Click()
+    mw:RunTimers()
+    assert(not painted.profile and painted.class > painted.dark, "Profile colors is not the preset's own mode")
+    painted, samples = {}, {}
+    assert(Button(mw, "home", "Try on")):Click()
+    while preview.choices[preview.index].key ~= "modernDark" do assert(M.setupPreviewKey("RIGHT")) end
+    local shared, party = preview.db.general, preview.db.gf_party
+    preview.keep:Click()
+    assert(not painted.profile and painted.dark > painted.class, "Profile colors kept the colors of the preset before")
+    -- Five tiles for the unit frames, then five for the group frames; the first is "Profile colors", the second "Dark mode".
+    local function Same(texture, message, ...)
+        for index, value in ipairs({ ... }) do
+            assert(math.abs(texture.shown[index] - value) < .0005, message .. ": " .. table.concat(texture.shown, " "))
+        end
+    end
+    assert(#samples == 10 and shared.healthGradientLowR ~= 1, "Modern Dark has its own gradient")
+    Same(samples[1].low, "Profile colors shows another gradient than the preset", shared.healthGradientLowR, shared.healthGradientLowG,
+        shared.healthGradientLowB, shared.healthGradientMidR, shared.healthGradientMidG, shared.healthGradientMidB)
+    Same(samples[2].fill, "Dark mode shows another profile's color", shared.darkBarR, shared.darkBarG, shared.darkBarB)
+    Same(samples[6].fill, "the group's Profile colors are not the preset's", party.gfDarkR or shared.darkBarR,
+        party.gfDarkG or shared.darkBarG, party.gfDarkB or shared.darkBarB)
+    M.EditorTiles.PaintMode, Methods.SetGradient, Methods.SetVertexColor = paint, gradient, vertex
+    -- Group frames that follow All frames: the picture of a draft has its health gradient too.
+    local draft = M.DeepCopy(env.MSUF_DB)
+    draft.general.barMode, draft.general.enableHealthGradient, draft.gf_party.gfBarMode = "gradient", true, nil
+    assert(mw.core.GF.CompileSpecFromConf("party", draft.gf_party, nil, draft.general).health.mode == "gradient",
+        "the draft's group frames lose the shared health gradient")
+    assert(Button(mw, "home", "Try on")):Click()
+    while preview.choices[preview.index].value ~= suggested do assert(M.setupPreviewKey("RIGHT")) end
+    preview.keep:Click()
+end
 SetField("Party Frames", "on")
 assert(Button(mw, "home", "Try on")):Click()
 assert(preview == M.setupPreview and preview.db.pet.enabled == false and preview.db.gf_party.enabled == true)
@@ -455,7 +599,7 @@ assert(Button(mw, "home", "Apply and reload")):Click()
 mw:RunTimers()
 assert(first:GetState().status == "completed" and env.MSUF_ActiveProfile ~= "Default")
 local after = Open({ MSUF_GlobalDB = env.MSUF_GlobalDB, MSUF_DB = env.MSUF_DB, MSUF_ActiveProfile = env.MSUF_ActiveProfile })
-assert(greetings == 1, "setup navigation or a regular Dashboard replayed the greeting")
+assert(greetings == 1 and finished == 1, "setup navigation or a regular Dashboard replayed the greeting, or the finish stayed silent")
 assert(after.env.MSUF_ActiveProfile == env.MSUF_ActiveProfile, "the reload changed the profile")
 local installed = after.env.MSUF_DB
 assert(installed.pet.enabled == false and installed.gf_party.enabled == true)

@@ -12,7 +12,6 @@ local MSUF_Defaults_CreateFactoryProfile = Parts.MSUF_Defaults_CreateFactoryProf
 local MSUF_Defaults_EnsureRootTables = Parts.MSUF_Defaults_EnsureRootTables
 local MSUF_Defaults_GetEffectiveLocale = Parts.MSUF_Defaults_GetEffectiveLocale
 local MSUF_Defaults_GetGlobalFontDefault = Parts.MSUF_Defaults_GetGlobalFontDefault
-local MSUF_Defaults_IsFreshInstallProfileDB = Parts.MSUF_Defaults_IsFreshInstallProfileDB
 local MSUF_Defaults_MigrateDispelPriorityProfile = Parts.MSUF_Defaults_MigrateDispelPriorityProfile
 local MSUF_Defaults_MuteForeverHealth = Parts.MSUF_Defaults_MuteForeverHealth
 local MSUF_Defaults_NormalizeFontField = Parts.MSUF_Defaults_NormalizeFontField
@@ -41,7 +40,6 @@ local MSUF_Defaults_Stage_SeedPortraitBaselineDefaults = Parts.MSUF_Defaults_Sta
 local MSUF_Defaults_Stage_SeedPredictionDefaults = Parts.MSUF_Defaults_Stage_SeedPredictionDefaults
 local MSUF_Defaults_Stage_SeedShellDefaults = Parts.MSUF_Defaults_Stage_SeedShellDefaults
 local MSUF_Defaults_Stage_SeedStatusIndicatorDefaults = Parts.MSUF_Defaults_Stage_SeedStatusIndicatorDefaults
-local MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall = Parts.MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall
 local StateHelpers = Parts.StateHelpers
 local MSUF_DB_LastHeavyRun
 -- Suite Modern Dark factory-profile repairs; the migration ledger below replays them.
@@ -188,7 +186,6 @@ local function DropEmptiedEntries(profile)
     DropEmptiedColors(profile.npcColors, true)
 end
 -- State schema is independent of the schema-600 wire/storage contract read by 6.50.
--- Factory seeding must precede this ledger: a stamp is saved data, never bootstrap.
 MSUF.ProfileMigrations = (function()
     local Migrations = { Schema = 700 }
     local groups = { "gf_party", "gf_raid", "gf_mythicraid" }
@@ -276,8 +273,7 @@ MSUF.ProfileMigrations = (function()
         { revision = 700, replay = true, name = "suite_modern_dark_power_color", apply = SuiteModernDarkRepairs.PowerColor },
     }
     function Migrations.Apply(profile, skipMedia)
-        if type(profile) ~= "table" or MSUF.DefaultsSchema.IsQuarantinedProfile(profile)
-            or MSUF_Defaults_IsFreshInstallProfileDB(profile) then return profile end
+        if type(profile) ~= "table" or MSUF.DefaultsSchema.IsQuarantinedProfile(profile) then return profile end
         local revision = tonumber(profile._msufStateSchema) or 0
         for _, step in ipairs(Migrations.Ledger) do
             if (not (revision >= step.revision) or step.replay == true)
@@ -328,8 +324,6 @@ local function MSUF_EnsureDB_Heavy(profileDB, keepUnitOverrides)
     if type(profileDB) ~= "table" then
         profileDB = {}
     end
-    --- Seed brand-new installs / hard-resets from the factory profile payload.
-    MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall(profileDB)
     MSUF_Defaults_EnsureRootTables(profileDB)
     local g = profileDB.general
     MSUF_Defaults_RepairFactoryNameShortening(profileDB)
@@ -455,7 +449,6 @@ local function MSUF_NormalizeProfileDefaults(profile, force, allowPersistedFastP
     assert(type(profile) == "table", "MSUF profile must be a table")
     local _, status = MSUF.DefaultsSchema.RestorePersistence(profile)
     if status == "rejected" then return MSUF.DefaultsSchema.QuarantineProfile(profile) end
-    MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall(profile)
     MSUF.ProfileMigrations.Apply(profile)
     MSUF_Defaults_PruneRetiredClassPowerTextFields(profile)
     local current = MSUF_Defaults_IsCurrentProfileDB(profile)
@@ -467,7 +460,7 @@ local function MSUF_NormalizeProfileDefaults(profile, force, allowPersistedFastP
 end
 ExportPublic("MSUF_NormalizeProfileDefaults", MSUF_NormalizeProfileDefaults)
 function MSUF.DefaultsSchema.BuildRecoveryDefaults()
-    return MSUF_NormalizeProfileDefaults({}, true)
+    return MSUF_NormalizeProfileDefaults(MSUF_Defaults_CreateFactoryProfile() or {}, true)
 end
 
 local function MSUF_EnsureDB(force, allowPersistedFastPath)

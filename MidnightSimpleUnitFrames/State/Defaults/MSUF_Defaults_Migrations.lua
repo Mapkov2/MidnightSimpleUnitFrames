@@ -3,7 +3,6 @@ local _, MSUF = ...
 local Parts = MSUF.DefaultsParts
 local ExportPublic = Parts.ExportPublic
 local MSUF_DEFAULTS_SPEC = Parts.MSUF_DEFAULTS_SPEC
-local MSUF_Defaults_IsFreshInstallProfileDB = Parts.MSUF_Defaults_IsFreshInstallProfileDB
 local StateHelpers = Parts.StateHelpers
 local MSUF_DEFAULTS_CURRENT_PROFILE_SCHEMA = 600
 --- Persisted completion marker for the broad default-fill/repair pass below.
@@ -226,11 +225,6 @@ end
 
 local function MSUF_Defaults_MigrateDispelPriorityProfile(db, force)
     if type(db) ~= "table" then return false end
-    --- A brand-new profile has nothing to migrate. Stamping it here, before the
-    --- heavy pass, made it look used, and first installs and profile resets then
-    --- never received the factory profile. The heavy pass runs this migration
-    --- again right after seeding, which is when the stamp belongs.
-    if MSUF_Defaults_IsFreshInstallProfileDB(db) then return false end
     --- The stamp is the version the data was last migrated to, also when it
     --- arrives inside an imported profile. A forced run (imports) still repeats
     --- every idempotent normalization below.

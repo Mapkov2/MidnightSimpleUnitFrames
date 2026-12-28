@@ -887,7 +887,7 @@ function M.RenderSetupPreview(canvas, db, modules, refresh, standalone)
     local height = modules and modules.height or UIParent:GetHeight()
     if width <= 0 or height <= 0 or canvas:GetWidth() <= 0 or canvas:GetHeight() <= 0 then return false end
     Mount(canvas, width, height, modules ~= nil, true)
-    view.installer = modules and modules.layout and canvas.setupWindow or nil
+    view.installer = modules and canvas.setupWindow or nil
     view.resume, view.refitPending = refresh, nil
     view.count = modules and modules.raid and modules.raid.count or 5
     view.boss = modules and modules.boss ~= nil or false
@@ -923,54 +923,3 @@ M.SetupPreview = {
     Open = M.OpenSetupPreview,
     Prepare = function(frames) return MSUF.ProfileImportReview.PrepareSnapshot(frames) end,
 }
-
--- The Suite installer layout also ships with standalone Core. Both owners
--- supply their own themed widgets and keep their own profile transaction.
-local Setup = M.SetupPreview
-function Setup.Header(window, label, count)
-    window.brand = label(window, "GameFontNormalSmall", 36, -19, 310, 17)
-    window.brand:SetText(Tr("Setup"))
-    window.step = label(window, "GameFontNormalSmall", 455, -19, 89, 17)
-    window.step:SetJustifyH("RIGHT")
-    window.title = label(window, "GameFontNormalLarge", 36, -47, 508, 30)
-    window.body = label(window, "GameFontHighlight", 36, -108, 508, 57)
-    window.progress = {}
-    local width = (508 - (count - 1) * 7) / count
-    for i = 1, count do
-        local segment = window:CreateTexture(nil, "ARTWORK")
-        segment:SetSize(width, 3)
-        segment:SetPoint("TOPLEFT", window, "TOPLEFT", 36 + (i - 1) * (width + 7), -87)
-        segment:SetColorTexture(1, 1, 1, 1)
-        window.progress[i] = segment
-    end
-end
-
-function Setup.PresetRow(window, index, card, button, name, select, trial)
-    local row = card(window, 36, 343 - (index - 1) * 20, select)
-    row:SetSize(508, 19)
-    row.title:ClearAllPoints()
-    row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 16, -1)
-    row.title:SetSize(256, 17)
-    row.title:SetJustifyH("LEFT")
-    row.title:SetText(name)
-    row.mark:ClearAllPoints()
-    row.mark:SetPoint("TOPLEFT", row, "TOPLEFT", 388, -1)
-    row.mark:SetSize(105, 17)
-    row.mark:SetJustifyH("RIGHT")
-    row.try = button(row, 275, 0, 110, Tr("Try on"), trial)
-    row.try:SetHeight(19)
-    row.try.caption:SetSize(106, 18)
-    row.try.caption:SetFontObject("GameFontHighlightSmall")
-    return row
-end
-
-function Setup.PreviewPanel(window, panel, label, pixel, create)
-    local pane = panel(window, 564, 58, 340, 390)
-    pane.title = label(pane, "GameFontNormal", 14, -12, 312, 24, "section")
-    pane.canvas = pixel(create("Frame", nil, pane))
-    pane.canvas.setupWindow = window
-    pane.canvas:SetPoint("TOPLEFT", pane, "TOPLEFT", 14, -44)
-    pane.canvas:SetSize(312, 175.5)
-    pane.canvas:SetClipsChildren(true)
-    return pane
-end

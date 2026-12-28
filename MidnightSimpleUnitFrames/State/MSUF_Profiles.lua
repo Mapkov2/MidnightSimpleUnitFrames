@@ -203,13 +203,17 @@ function MSUF.PublicGlobals.MSUF_InitProfiles(startup)
     local legacyDB = startup and startup.legacyDB or MSUF_DB
     local hadEstablishedOwner = previousActive ~= nil and previousActive ~= "" and previousDB ~= nil
     local profiles, chars = MSUF_ProfileIO_EnsureProfileRoots()
-    GetCharKey = GetCharKey or MSUF.Require("MSUF_GetCharKey", "State/MSUF_Profiles.lua")
-    local charKey = GetCharKey()
-    if not charKey then return false, "character identity unavailable" end
-    -- A restored backup may only have an earlier Forever character key.
-    -- State-only test slices load this file without the startup binding.
-    local binding = MSUF.ProfileBinding
-    if binding then binding.AdoptLegacyCharacter(MSUF_GlobalDB, charKey) end
+    local charKey = startup and startup.charKey
+    if issecretvalue and issecretvalue(charKey) then return false, "character identity unavailable" end
+    if not charKey then
+        -- Startup already adopted the earlier Forever key before migration.
+        -- A later backup restore or rebind still needs its own lookup.
+        GetCharKey = GetCharKey or MSUF.Require("MSUF_GetCharKey", "State/MSUF_Profiles.lua")
+        charKey = GetCharKey()
+        if not charKey then return false, "character identity unavailable" end
+        local binding = MSUF.ProfileBinding
+        if binding then binding.AdoptLegacyCharacter(MSUF_GlobalDB, charKey) end
+    end
     local char = type(chars[charKey]) == "table" and chars[charKey] or {}
     chars[charKey] = char
     local active = char.activeProfile
@@ -222,9 +226,11 @@ function MSUF.PublicGlobals.MSUF_InitProfiles(startup)
         active = nil
     end
     if not next(profiles) then
-        local base = legacyDB or {}
+        -- Only a missing profile needs a factory seed. Even a very small saved
+        -- profile can carry deliberate choices, including explicit false values.
         UpdateWorkbenchOwner("Default")
-        profiles["Default"] = CopyTable(type(base) == "table" and base or {})
+        local saved = type(legacyDB) == "table" and not MSUF.ProfilePolicy.IsSessionProfileDB(legacyDB)
+        profiles.Default = saved and CopyTable(legacyDB) or MSUF.MSUF_CreateFactoryDefaultProfile() or {}
         if not active then
             active = "Default"
         end
@@ -322,7 +328,9 @@ end
 local function MSUF_ProfileIO_NotifySuiteLifecycle(kind, source, target)
     return MSUF.SuiteLink.NotifyProfileLifecycle(kind, source, target)
 end
-function MSUF_CreateProfile(name)
+-- keepFrom: an import brings frames only, so the Suite keeps this profile's modules and skin for the new one.
+-- Without it they start from the factory like the frames.
+local function CreateProfile(name, keepFrom)
     if type(name) ~= "string" or not name:find("%S") or name:find("[%z\1-\31]") then
         return false, "invalid profile name"
     end
@@ -339,6 +347,7 @@ function MSUF_CreateProfile(name)
         ProfileChat("error", "Factory defaults are not available; profile was not created.")
         return false, "factory defaults unavailable"
     end
+    if not keepFrom then MSUF.DefaultsSchema.FitNewProfile(profile) end
     UpdateWorkbenchOwner(name)
     profiles[name] = profile
     if MSUF_ProfileIO_TranslateProfileToCurrent then
@@ -348,7 +357,9 @@ function MSUF_CreateProfile(name)
         })
     end
     MSUF_ProfileIO_EnsureProfileMenuDefaults(profiles[name])
-    local accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("create", name)
+    local accepted, refusal
+    if keepFrom then accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("copy", keepFrom, name)
+    else accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("create", name) end
     if accepted == false then
         profiles[name] = nil
         return false, refusal
@@ -356,7 +367,8 @@ function MSUF_CreateProfile(name)
     MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, name)
     ProfileChat("ok", "Created new profile '%s'.", name)
     return true
- end
+end
+function MSUF_CreateProfile(name) return CreateProfile(name) end
 local function BindProfile(name, profile, previous, importTarget)
     MSUF_ActiveProfile, MSUF_DB = name, profile
     if previous and Variants then Variants.ExchangeSelection(previous.manual, previous.equipped) end
@@ -501,6 +513,11 @@ local function MSUF_ResetProfile(name)
     name = name or MSUF_ActiveProfile
     local profiles = MSUF_ProfileIO_EnsureProfileRoots()
     if not name or not profiles[name] then return false, "unknown profile" end
+    local profile = MSUF.MSUF_CreateFactoryDefaultProfile()
+    if not profile then
+        ProfileChat("error", "Factory defaults are not available; profile was not reset.")
+        return false, "factory defaults unavailable"
+    end
     --- The restore point may be refused: it comes before the profile gives up its variant.
     if name == MSUF_ActiveProfile and MSUF.ProfileWorkbench then
         local ok, why = MSUF.ProfileWorkbench.Checkpoint("Before resetting settings", true)
@@ -508,25 +525,13 @@ local function MSUF_ResetProfile(name)
     end
     if name == MSUF_ActiveProfile then local ok,why=BeforeProfileSwitch()
         if not ok then return false,why end end
+    profiles[name] = profile
     if name ~= MSUF_ActiveProfile then
-        --- A stored profile needs its schema stamp (an unstamped table is
-        --- archived as pre-6.0 at the next login), so it is seeded the way
-        --- MSUF_CreateProfile seeds one; the active one is seeded by EnsureDB.
-        local createFactoryProfile = (type(MSUF) == "table" and MSUF.MSUF_CreateFactoryDefaultProfile)
-            or MSUF.PublicGlobals.MSUF_CreateFactoryDefaultProfile
-        local profile = type(createFactoryProfile) == "function" and createFactoryProfile() or nil
-        if type(profile) ~= "table" then
-            ProfileChat("error", "Factory defaults are not available; profile was not reset.")
-            return false, "factory defaults unavailable"
-        end
-        profiles[name] = profile
+        -- A stored profile needs its schema stamp before the next login.
         MSUF_ProfileIO_TranslateProfileToCurrent(profile, { source = "profile_reset", trustNormalizationMarker = true })
         MSUF_ProfileIO_EnsureProfileMenuDefaults(profile)
     else
-        profiles[name] = {}
-    end
-    if name == MSUF_ActiveProfile then
-        MSUF_DB = profiles[name]
+        MSUF_DB = profile
         if MSUF.Castbars then MSUF.Castbars.Config.Invalidate() end
         MSUF.PublicGlobals.MSUF_GF_InvalidateConfCache()
         MSUF_ProfileIO_RunEnsureDB(true)
@@ -993,6 +998,7 @@ Parts.MSUF_PROFILE_IMPORT_LIMITS = MSUF_PROFILE_IMPORT_LIMITS
 Parts.MSUF_ProfileIO_EnsureProfileMenuDefaults = MSUF_ProfileIO_EnsureProfileMenuDefaults
 Parts.MSUF_ProfileIO_EnsureProfileRoots = MSUF_ProfileIO_EnsureProfileRoots
 Parts.MSUF_ProfileIO_NotifySuiteLifecycle = MSUF_ProfileIO_NotifySuiteLifecycle
+Parts.CreateProfile = CreateProfile
 Parts.MSUF_ProfileIO_NotifySuiteProfileChanged = MSUF_ProfileIO_NotifySuiteProfileChanged
 Parts.MSUF_ProfileIO_RunEnsureDB = MSUF_ProfileIO_RunEnsureDB
 Parts.MSUF_ProfileIO_TranslateProfileToCurrent = MSUF_ProfileIO_TranslateProfileToCurrent

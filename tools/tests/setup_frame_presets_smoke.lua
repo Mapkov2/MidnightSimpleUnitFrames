@@ -221,6 +221,12 @@ local function CheckModernFactory(profile)
         local target = profile.auras3.perUnit.target
         assert(target.layoutShared.maxDebuffs == 8 and target.layoutShared.debuffGrowthX == "LEFT")
     end
+    if flavor == "Forever" then
+        local pet = profile.auras3.perUnit.pet
+        assert(pet.overrideLayout and pet.overrideSharedLayout and pet.layout.buffGroupOffsetX == 0
+            and pet.layout.buffGroupOffsetY == -19 and pet.layout.debuffGroupOffsetX == 0
+            and pet.layout.debuffGroupOffsetY == -19, "Forever pet auras lost their fitted position")
+    end
     assert(g.barMode == "class" and g.useClassColors == true and g.darkMode == false)
     assert(g.nameClassColor == false and profile.gf_party.nameColorMode == "DEFAULT" and profile.gf_raid.nameColorMode == "DEFAULT")
     for _, scope in ipairs({ "player", "target", "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
@@ -255,7 +261,7 @@ do
         env.GetPhysicalScreenSize = function() return size[1] * physical / size[2], physical end
         env.UIParent:SetSize(size[1], size[2])
         env.UIParent:SetScale(768 / size[2])
-        local fresh = core.PublicGlobals.MSUF_NormalizeProfileDefaults({}, true)
+        local fresh = core.PublicGlobals.MSUF_NormalizeProfileDefaults(assert(core.MSUF_CreateFactoryDefaultProfile()), true)
         CheckArenaStack(fresh, size[2], size[3])
         if size[1] == 1536 or size[1] == 1024 or size[1] == 672 * 16 / 10 or size[1] == 896 or size[1] == 960 then
             fresh.target.offsetY = -172

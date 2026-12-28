@@ -28,16 +28,10 @@ local function Open(width, height, scale)
     return world, world.env.MSUF_DB, world.core
 end
 local FULL_HD, SMALLER_UI = 768 / 1080, 0.64
--- Check both ends of the anchor as well as its offsets in units of screen height.
-local function Place(world, unit, attached)
-    local point, parent, relative, x, y = world.env["MSUF_" .. unit]:GetPoint(1)
-    if attached and unit == "targettarget" then
-        assert(point == "TOPRIGHT" and parent == world.env.MSUF_target and relative == "BOTTOMRIGHT", "lost target anchor")
-    elseif attached and unit == "pet" then
-        assert(point == "TOPLEFT" and parent == world.env.MSUF_player and relative == "BOTTOMLEFT", "lost player anchor")
-    else
-        assert(point == "CENTER" and parent == world.env.UIParent and relative == "CENTER", unit .. " lost its screen anchor")
-    end
+-- Where the spawned frame stands, in parts of the screen height from the middle of the screen.
+local function Place(world, unit)
+    local point, _, _, x, y = world.env["MSUF_" .. unit]:GetPoint(1)
+    assert(point == "CENTER", unit .. " does not stand on the middle of the screen")
     local height = world.env.UIParent:GetHeight()
     return { x / height, y / height }
 end
@@ -57,30 +51,39 @@ local function Healthy(world)
 end
 local UNITS, GROUPS = { "player", "target", "targettarget", "pet" }, { "gf_party", "gf_raid", "gf_mythicraid" }
 
-for _, attached in ipairs({ true, false }) do -- Profiles > Variants for your display > Record a variant for this display
-    local world, db, core = Open(1920, 1080, FULL_HD)
-    -- The corpus normally models no child centers. Supply the two laid-out parents for the factory attachments.
-    local function Center(frame)
-        local _, _, _, x, y = frame:GetPoint(1)
-        return world.env.UIParent:GetWidth() / 2 + x, world.env.UIParent:GetHeight() / 2 + y
+do -- A shared profile passed on before a party or raid was shown on this screen: its groups still count in the author's height.
+    local world, db, core = Open(1920, 1080, SMALLER_UI)
+    local P, place = core.PublicGlobals, { -560 / 1200, 180 / 1200 }
+    for _, key in ipairs(GROUPS) do
+        db[key].anchorToFrame, db[key].offsetX, db[key].offsetY = "UIParent", -560, 180
+        db[key].screenPositionMode, db[key].screenPositionHeight = nil, nil
     end
-    world.env.MSUF_player.GetCenter, world.env.MSUF_target.GetCenter = Center, Center
-    for _, key in ipairs({ "targettarget", "pet" }) do
-        if not attached then
-            local conf = db[key]
-            conf.anchorFrameName, conf.anchorToUnitframe = nil, "FREE"
-            conf.point, conf.relativePoint = "CENTER", "CENTER"
-            conf.offsetX, conf.offsetY = key == "pet" and -201 or 201, -321
+    local text = assert(P.MSUF_ExportSelectionToString("all"))
+    world.Screen(1920, 1080, FULL_HD)
+    for _, name in ipairs({ "Shared", "Passed on" }) do
+        assert(P.MSUF_ImportIntoNewProfile(name, text))
+        world.Settle()
+        for _, key in ipairs(GROUPS) do Same(Stored(world, world.env.MSUF_DB[key]), place, name .. ", " .. key) end
+        text = assert(P.MSUF_ExportSelectionToString("all"))
+    end
+    -- An upgraded profile follows the screen but has no usable height yet: its offsets count in the current one.
+    for name, height in pairs({ Upgraded = false, Broken = 0 }) do
+        for _, key in ipairs(GROUPS) do world.env.MSUF_DB[key].screenPositionHeight = height or nil end
+        assert(P.MSUF_ImportIntoNewProfile(name, assert(P.MSUF_ExportSelectionToString("all"))))
+        for _, key in ipairs(GROUPS) do
+            assert(world.env.MSUF_DB[key].screenPositionHeight == 1080, flavor .. ": " .. name .. " copy has no height, " .. key)
         end
-        core.UF.Config.RefreshUnit(key)
-        core.UF.Factory.Apply(key)
     end
-    world.Settle()
+    Healthy(world)
+end
+
+do -- Profiles > Variants for your display > Record a variant for this display
+    local world, db, core = Open(1920, 1080, FULL_HD)
     local places = {}
-    for _, unit in ipairs(UNITS) do places[unit] = Place(world, unit, attached) end
+    for _, unit in ipairs(UNITS) do places[unit] = Place(world, unit) end
     for _, key in ipairs(GROUPS) do places[key] = Stored(world, db[key]) end
     local function Unmoved(stage)
-        for _, unit in ipairs(UNITS) do Same(Place(world, unit, attached), places[unit], stage .. ", " .. unit) end
+        for _, unit in ipairs(UNITS) do Same(Place(world, unit), places[unit], stage .. ", " .. unit) end
         for _, key in ipairs(GROUPS) do Same(Stored(world, db[key]), places[key], stage .. ", " .. key) end
     end
     assert(core.ProfileWorkbench.BeginDisplayLayout("Desk"))

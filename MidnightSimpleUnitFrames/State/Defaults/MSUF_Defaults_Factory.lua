@@ -244,6 +244,15 @@ local function ApplyModernFactoryStyle(db)
     end
 end
 
+-- Keep the bound tables when Suite supplies the surrounding panels. Its
+-- fitter returns a private copy of just the regions it lays out.
+function MSUF.DefaultsSchema.FitNewProfile(profile)
+    local fit = MSUF.SuiteLink.FitNewProfile
+    if fit and profile and profile.general and profile.general._msufFactoryProfileApplied then
+        MSUF_Defaults_DeepCopy(profile, fit(profile))
+    end
+end
+
 -- The factory boss and arena bars both use manual widths, no embedded power
 -- and the same outside border. The pool snaps height and Y separately.
 local Snap = MSUF.Require("MSUF_Snap", "State/Defaults/MSUF_Defaults_Factory.lua")
@@ -462,68 +471,6 @@ local function MSUF_Defaults_CreateFactoryProfile()
     out._msufFactoryPlayerDefensivesEnabled_v1 = MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
     return MSUF.ProfileMigrations.Apply(out)
 end
-local MSUF_DEFAULTS_FACTORY_BOOTSTRAP_ROOTS = {
-    gameplay = true,
-    general = true,
-    _msufProfileSchema = true,
-    _msufProfileNormalizationRevision = true,
-}
-local MSUF_DEFAULTS_FACTORY_BOOTSTRAP_GENERAL_KEYS = {
-    fontBaselineOffset = true,
-    minimapIconDB = true,
-    showGameMenuButton = true,
-    showMinimapIcon = true,
-    previewDragHintAnimationEnabled = true,
-    --- Written by the profile init (State/MSUF_Profiles.lua) on every profile
-    --- that lacks it, brand-new ones included; the factory profile resets it.
-    _msufPreviewDragHintExperienced = true,
-}
-local function MSUF_Defaults_TableHasOnlyAllowedKeys(tbl, allowed)
-    if type(tbl) ~= "table" then return false end
-    for key in pairs(tbl) do
-        if not allowed[key] then
-            return false
-        end
-    end
-    return true
-end
-local function MSUF_Defaults_IsFreshInstallProfileDB(db)
-    if type(db) ~= "table" then return false end
-    if next(db) == nil then return true end
-
-    local g = (type(db.general) == "table") and db.general or nil
-    if g and g._msufFactoryProfileApplied then
-        return false
-    end
-
-    --- On a true first login, startup modules registered before the UF factory
-    --- may create harmless roots such as gameplay/general before EnsureDB runs.
-    --- Treat only that pre-seed shape as fresh; any unit/config root means this
-    --- profile already has real saved data and must not be overwritten.
-    for key, value in pairs(db) do
-        if not MSUF_DEFAULTS_FACTORY_BOOTSTRAP_ROOTS[key] then
-            return false
-        end
-        if key == "general"
-            and not MSUF_Defaults_TableHasOnlyAllowedKeys(value, MSUF_DEFAULTS_FACTORY_BOOTSTRAP_GENERAL_KEYS) then
-            return false
-        end
-    end
-    return true
-end
-local function MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall(profileDB)
-    if type(profileDB) ~= "table" then  return end
-    local g = (type(profileDB.general) == "table") and profileDB.general or nil
-    if g and g._msufFactoryProfileApplied then
-         return
-    end
-    if not MSUF_Defaults_IsFreshInstallProfileDB(profileDB) then return end
-    local payload = MSUF_Defaults_CreateFactoryProfile()
-    if type(payload) ~= "table" then  return end
-    --- Overlay the fresh DB with the decoded payload. DeepCopy replaces known
-    --- payload tables and leaves unrelated future bootstrap buckets intact.
-    MSUF_Defaults_DeepCopy(profileDB, payload)
-end
 local function MSUF_Defaults_RepairFactoryNameShortening(db)
     if type(db) ~= "table" then return false end
     local g = type(db.general) == "table" and db.general or nil
@@ -607,9 +554,7 @@ end
 
 
 Parts.MSUF_Defaults_CreateFactoryProfile = MSUF_Defaults_CreateFactoryProfile
-Parts.MSUF_Defaults_IsFreshInstallProfileDB = MSUF_Defaults_IsFreshInstallProfileDB
 Parts.MSUF_Defaults_MuteForeverHealth = MSUF_Defaults_MuteForeverHealth
 Parts.MSUF_Defaults_RepairFactoryNameShortening = MSUF_Defaults_RepairFactoryNameShortening
 Parts.MSUF_Defaults_RepairModernFactoryNamePresentation = MSUF_Defaults_RepairModernFactoryNamePresentation
 Parts.MSUF_Defaults_RepairModernFactoryPlayerStack = MSUF_Defaults_RepairModernFactoryPlayerStack
-Parts.MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall = MSUF_Defaults_TryApplyFactoryProfileIfFreshInstall

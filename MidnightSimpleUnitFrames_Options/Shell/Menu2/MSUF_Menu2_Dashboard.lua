@@ -778,7 +778,8 @@ local function GlobalState()
     ui.Scale = DirectClamp(ui.Scale, 0.3, 1.5)
     return g, ui
 end
-local function OpenSetup()
+--- The one way into the setup: the Suite's installer, or without it the frame setup of this menu.
+function M.OpenSetup()
     if not MSUF.SuiteLink.CanOpenInstaller() then return M.OpenUnitFrameSetup() end
     if M.BlockCombatAction and M.BlockCombatAction() then return end
     if MSUF.SuiteLink.OpenInstaller() == true then
@@ -814,7 +815,7 @@ function Dashboard.BuildSetupLauncher(state, mainTop)
     local actionY = wide and -31 or -88
     local help = MSUF.SuiteLink.CanOpenInstaller() and "Opens Suite Setup: profile, modules and UI scaling."
         or "Choose a preset for your unit frames, or keep your current profile."
-    local setup = Button(launcher, "Setup", 16, actionY, setupW, 34, OpenSetup,
+    local setup = Button(launcher, "Setup", 16, actionY, setupW, 34, M.OpenSetup,
         nil, "dashboard.frame_presets", "ephemeral",
         { keywords = { "Frame presets", "Unit frame presets", "Choose a preset", "Frame setup", "Suite Setup", "Redo Suite Setup" },
           help = help }, help)
@@ -1014,7 +1015,8 @@ function Dashboard.BuildRecoveryBody(state, recovery)
     Button(recovery, "Reset positions", 16, -94, 118, 22, function()
         if M.BlockCombatAction and M.BlockCombatAction() then return end
         M.ShowPrompt("MSUF2_RESET_POSITIONS_CONFIRM", {
-            text = M.Tr("Reset the positions, sizes and visibility of all unit frames to the defaults?\n\nThis cannot be undone."),
+            text = M.Tr("Reset positions, sizes, anchors and text display for supported unit frames? Pet target will be "
+                .. "turned off. Other frames keep their on/off settings.\n\nThis cannot be undone."),
             accept = M.Tr("Reset"),
             cancel = CANCEL or M.Tr("Cancel"),
             onAccept = function()
@@ -1023,7 +1025,8 @@ function Dashboard.BuildRecoveryBody(state, recovery)
             end,
         })
     end, "primary", "display_recovery.reset_positions", nil, { confirmRequired = true },
-        "Resets the positions, sizes and visibility of all unit frames after you confirm.")
+        "Resets the position, size, anchors and text display of supported unit frames. Pet target is turned "
+            .. "off. Other frames keep their on/off settings.")
     local factoryY = recoveryWrap and -126 or -94
     --- "all" includes the diagnostic commands: someone who opened this card
     --- is usually troubleshooting and wants the complete list, not a subset.
@@ -1385,6 +1388,75 @@ local function WrappedHeight(fs)
     local h = (fs.GetStringHeight and fs:GetStringHeight()) or 0
     return h < 12 and 12 or h
 end
+local function BuildCredits(ctx)
+    local groups = {
+        {
+            { "Lead Developer", "Mapko" },
+            { "Coding Assistance", "R41z0r" },
+            { "Skinning API Co-Developer", "Hayato" },
+        },
+        {
+            { "Lead QA", "Aur0r4" },
+            { "QA", "Heel Classic, SIF, Flare Star, SlickRock, Uplift" },
+            { "Healer QA", "Indsey, Skaffun" },
+            { "DPS QA", "Skaffun" },
+            { "DPS Feedback", "Kuro" },
+            { "Range DPS Feedback", "Cruzen" },
+            { "Warlock Feedback", "Kev-Nikuki, Jaye" },
+        },
+        {
+            { "Patreon Supporters", "Sha, ArchRomfour" },
+            { "Thank you to our moderators", "DUN" },
+        },
+    }
+    local header = Card(ctx.wrapper, "Credits", 12, -12, ctx.width, 48)
+    local back = T.Button(header, "Back", 112, 26)
+    AnchorRight(back, header, 12, -11)
+    back:SetScript("OnClick", function() M.SelectPage("home") end)
+    local cards = {}
+    for i, group in ipairs(groups) do
+        local card = Card(ctx.wrapper, "", 12, -70, ctx.width, 1)
+        cards[i] = card
+        for j, row in ipairs(group) do
+            local role = Label(card, "GameFontNormal", row[1], T.colors.accent, 0, 0, nil, "LEFT")
+            local names = Label(card, "GameFontHighlight", "", T.colors.text, 0, 0, nil, "LEFT")
+            names:SetText(row[2])
+            WordWrap(role)
+            WordWrap(names)
+            group[j] = { role, names }
+        end
+    end
+    local function Layout()
+        local top, width = 70, ctx.width - 64
+        local stacked = width < 500
+        local column = stacked and width or floor(width * 0.4)
+        for i, group in ipairs(groups) do
+            local card, y = cards[i], 16
+            AnchorCard(card, ctx.wrapper, 12, -top)
+            for _, row in ipairs(group) do
+                local role, names = row[1], row[2]
+                role:SetWidth(column)
+                role:ClearAllPoints()
+                role:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -y)
+                local roleH = WrappedHeight(role)
+                local offset = stacked and 0 or column + 16
+                local gap = stacked and roleH + 4 or 0
+                names:SetWidth(width - offset)
+                names:ClearAllPoints()
+                names:SetPoint("TOPLEFT", card, "TOPLEFT", 16 + offset, -y - gap)
+                y = y + max(roleH, gap + WrappedHeight(names)) + 14
+            end
+            card:SetHeight(y + 2)
+            top = top + y + 12
+        end
+        ctx:SetContentHeight(top + 24)
+    end
+    Layout()
+    ctx:AddResizeCallback(Layout)
+end
+
+M.RegisterPage("credits", { title = "Credits", build = BuildCredits, version = 1 })
+
 function Dashboard.BuildSupportCard(state)
     local recoveryW = state.recoveryW
     local supportCompact = recoveryW < 560
@@ -1399,22 +1471,32 @@ function Dashboard.BuildSupportCard(state)
     -- package never reports its own "## Version" here.
     local getVersion = MSUF.GetAddonVersion
     local aboutVer = type(getVersion) == "function" and getVersion() or nil
-    local aboutText = M.Tr("by Mapko with the help from R41z0r, Lead QA: Aur0r4")
+    local version
     if type(aboutVer) == "string" and aboutVer ~= "" then
         local displayVersion = aboutVer:match("^%d") and ("v" .. aboutVer) or aboutVer
-        aboutText = M.Format(M.Tr("%s  -  by Mapko with the help from R41z0r, Lead QA: Aur0r4"), displayVersion)
+        version = Label(support, "GameFontHighlight", displayVersion, T.colors.muted, 16, -60)
     end
-    local supportAbout = W.Text(support, aboutText, 16, -60, supportTextW, T.colors.muted)
-    WordWrap(supportAbout)
+    local credits = Button(support, "Credits", 16, -60, 120, 24, function()
+        M.SelectPage("credits")
+    end, nil, "support.credits", "ephemeral", { anchor = supportTitle })
     local function Layout(width)
         local textWidth = max(160, width - (supportCompact and 32 or 230))
         supportDesc:SetWidth(textWidth)
-        supportAbout:SetWidth(textWidth)
-        local aboutY = -48 - WrappedHeight(supportDesc)
-        supportAbout:ClearAllPoints()
-        supportAbout:SetPoint("TOPLEFT", support, "TOPLEFT", 16, aboutY)
-        local textBottom = WrappedHeight(supportAbout) - aboutY
-        local height = max(supportH, floor(textBottom + (supportCompact and 48 or 14)))
+        local rowTop = 50 + WrappedHeight(supportDesc)
+        local left = 16
+        if version then
+            version:ClearAllPoints()
+            version:SetPoint("TOPLEFT", support, "TOPLEFT", left, -rowTop - 5)
+            local offset = version:GetStringWidth() + 14
+            if offset + 120 <= textWidth then
+                left = left + offset
+            else
+                rowTop = rowTop + 24
+            end
+        end
+        credits:ClearAllPoints()
+        credits:SetPoint("TOPLEFT", support, "TOPLEFT", left, -rowTop)
+        local height = max(supportH, floor(rowTop + 24 + (supportCompact and 48 or 14)))
         support:SetHeight(height)
         return height
     end
@@ -1498,4 +1580,4 @@ function Dashboard.Build(ctx)
     end)
     M.TrackRefresh(ctx, function() RefreshDashboardDisclosures(state) end)
 end
-M.RegisterPage("home", { title = "Dashboard", build = Dashboard.Build, version = 10, refreshInPlace = true })
+M.RegisterPage("home", { title = "Dashboard", build = Dashboard.Build, version = 11, refreshInPlace = true })
