@@ -123,7 +123,41 @@ Layers(false, false, true)
 assert(not Result(first, texture, true)._current)
 assert(not Result("player.texLayerMirrorH", mirror, true), "inactive first layer borrowed the third gate")
 Click(Result("player.texLayer3Enabled", texture, true))
-Click(Result("player gradient texture layer", texture, true))
+do
+    -- A related result can fold several frames. Its title still opens the leading
+    -- player's layer, but a switch must never write through an ambiguous row.
+    local query = "player gradient texture layer"
+    local toggle, link, _, row = Result(query, texture, true)
+    local targetBefore = mw.env.MSUF_DB.target.texLayerEnabled
+    assert(row.key == "uf_player" and field(row, "settingKey") == first and field(row, "prepareValue") == "1_setup")
+    if row.foldMembers then
+        assert(not toggle and M.Search.PaintSwitch(parent, row, query) == 0)
+    else
+        assert(toggle and not toggle._current)
+        Click(toggle)
+        Layers(true, false, false)
+        Click(toggle)
+    end
+    assert(mw.env.MSUF_DB.target.texLayerEnabled == targetBefore)
+    Layers(false, false, false)
+    Click(link)
+    assert(M.activeKey == "uf_editor" and M.cache.uf_editor.editorUI.inspectedSetting.savedKey == first)
+    Layers(false, false, false)
+    local exactSwitch, _, _, exact = Result("player texture 1", texture, true)
+    assert(exact.exactQueryHit and not exact.foldMembers and exact.key == "uf_player")
+    assert(field(exact, "settingKey") == first and field(exact, "prepareValue") == "1_setup")
+    assert(exactSwitch and not exactSwitch._current)
+    Click(exactSwitch)
+    Layers(true, false, false)
+    assert(mw.env.MSUF_DB.target.texLayerEnabled == targetBefore)
+    assert(M.Undo())
+    Drain()
+    Layers(false, false, false)
+    assert(mw.env.MSUF_DB.target.texLayerEnabled == targetBefore)
+    assert(M.Redo())
+    Drain()
+    assert(mw.env.MSUF_DB.target.texLayerEnabled == targetBefore)
+end
 Layers(true, false, false)
 Click(Result("player.texLayerMirrorH", mirror, true))
 assert(Player().texLayerMirrorH and not Player().texLayer3MirrorH)
@@ -400,7 +434,19 @@ local function CheckLifetime()
             return entry
         end
         local query = "player castbar icon"
-        local toggle = assert(Result(query, "unit.castbar.portrait_cast_icon", full))
+        local suffix = "unit.castbar.portrait_cast_icon"
+        local toggle, caption, path, hit = Result(query, suffix, full)
+        local saved = "player.portraitCastSpellIcon"
+        assert(hit.key == "uf_player" and field(hit, "settingKey") == saved)
+        if hit.foldMembers then
+            -- A shared title has no single-frame binding. Exercise two real switches
+            -- together on the full page and the exact portrait switch in the palette.
+            assert(not toggle and M.Search.PaintSwitch(parent, hit, query) == 0)
+            query = full and "player castbar" or saved
+            toggle, caption, path, hit = Result(query, suffix, full, "player", full)
+            assert(hit.key == "uf_player" and field(hit, "settingKey") == saved)
+        end
+        assert(toggle and not hit.foldMembers, "missing player portrait switch")
         assert(first, "missing portrait binding")
         local castbarToggle
         if full then
