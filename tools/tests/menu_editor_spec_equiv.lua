@@ -1383,6 +1383,14 @@ local function CheckPercent(setting, widget, out)
     if not tail or out.enabled == false then return end
     assert(widget._msuf2ValueParser == M.ParsePercentValue and widget._msuf2ValueFormatter == M.PercentValue,
         "the row does not show its value in %: " .. setting.control)
+    if not percentSeen[tail] then
+        local parse, format = widget._msuf2ValueParser, widget._msuf2ValueFormatter
+        for _, text in ipairs({ "0", "1", "2", "100" }) do
+            assert(parse(text) == tonumber(text) / 100 and parse(text .. "%") == parse(text)
+                and format(parse(text)) == text .. "%", "percentage changed units at " .. text)
+        end
+        assert(parse("0,5") == 0.005 and parse("0.5%") == 0.005, "fractional percentages changed units")
+    end
     -- Click into the box, type, press Enter. The stub reports neither the slider's change nor the focus loss the client sends then.
     local edit = widget.editBox
     World.FireScript(edit, "OnEditFocusGained")
