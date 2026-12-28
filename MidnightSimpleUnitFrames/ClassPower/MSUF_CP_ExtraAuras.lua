@@ -83,9 +83,8 @@ local function TextFrom()
     return math.max(0, math.min(15, math.floor(seconds + 0.5)))
 end
 -- The Arcane window counts global cooldowns only for these choices.
-local function UsesGCD()
-    local b = E.db.bars
-    return ArcaneText() ~= "seconds" or b.arcaneWindowWarnLastGCD == true
+local function UsesGCD(mode)
+    return mode ~= "seconds" or E.db.bars.arcaneWindowWarnLastGCD == true
 end
 -- Blizzard's global cooldown for spells: 1.5 seconds shortened by spell
 -- haste, never below 0.75 seconds. Restricted haste keeps the last public
@@ -103,9 +102,9 @@ end
 -- Arcane window text rules: seconds (one decimal below ten seconds), the
 -- global cooldowns that can still start ("x3": the count rounds up, a
 -- started one counts), or both; from the chosen seconds up the text is blank.
-local function ArcaneRules(gcd)
-    local rounding, mode, from = Enum.NumericRuleFormatRounding, ArcaneText(), TextFrom()
-    local count = { div = gcd, step = 1, rounding = rounding.Up }
+local function ArcaneRules(gcd, mode, from)
+    local rounding = Enum.NumericRuleFormatRounding
+    local count = mode ~= "seconds" and { div = gcd, step = 1, rounding = rounding.Up }
     local rules
     if mode == "gcds" then
         rules = { { threshold = 0, format = "x%d", components = { count } } }
@@ -127,22 +126,22 @@ local function ArcaneRules(gcd)
     return rules
 end
 -- Ignore Pain counts seconds with one decimal.
-local function Formatter(key, formatter, gcd)
-    formatter = formatter or C_StringUtil.CreateNumericRuleFormatter()
-    local rounding = Enum.NumericRuleFormatRounding
-    if key == "PAIN" then
+local function Formatter(state, gcd, mode, from)
+    local formatter = state.formatter or C_StringUtil.CreateNumericRuleFormatter()
+    if state.key == "PAIN" then
+        local rounding = Enum.NumericRuleFormatRounding
         formatter:SetBreakpoints({ { threshold = 0, format = "%.1f s", components = { { step = .1, rounding = rounding.Nearest } } } })
-    else
-        formatter:SetBreakpoints(ArcaneRules(gcd))
+    elseif mode ~= "seconds" or state.secondsFrom ~= from then
+        formatter:SetBreakpoints(ArcaneRules(gcd, mode, from))
+        state.secondsFrom = mode == "seconds" and from or nil
     end
     return formatter
 end
 -- Arcane window text: the warning colour below the configured seconds, or
 -- during the last global cooldown.
-local function WarnCurve(state, curve, gcd)
-    local wr, wg, wb = RGB("arcaneWindowWarnColor", ARCANE_WARN_COLOR)
-    local warn = E.db.bars.arcaneWindowWarnLastGCD == true and gcd or WarnSeconds()
-    curve = curve or C_CurveUtil.CreateColorCurve()
+local function WarnCurve(state, warn, wr, wg, wb)
+    if state.warnAt == warn and state.warnR == wr and state.warnG == wg and state.warnB == wb then return state.curve end
+    local curve = state.curve or C_CurveUtil.CreateColorCurve()
     curve:ClearPoints()
     curve:SetType(Enum.LuaCurveType.Step)
     state.warnColor = state.warnColor or CreateColor(wr, wg, wb, 1)
@@ -151,6 +150,7 @@ local function WarnCurve(state, curve, gcd)
     -- 0 seconds turns the warning off: one plain point, never two at 0.
     if warn > 0 then curve:AddPoint(0, state.warnColor) end
     curve:AddPoint(warn, state.plainColor)
+    state.warnAt, state.warnR, state.warnG, state.warnB = warn, wr, wg, wb
     return curve
 end
 local function BarColor(key)
@@ -165,10 +165,11 @@ local function Initialize(state, button)
     local pain = state.key == "PAIN"
     local r, g, blue = BarColor(state.key)
     local wr, wg, wb = RGB("arcaneWindowWarnColor", ARCANE_WARN_COLOR)
-    local gcd = not pain and UsesGCD() and GlobalCooldown() or 1.5
+    local mode, from, seconds = ArcaneText(), TextFrom(), WarnSeconds()
+    local gcd = not pain and UsesGCD(mode) and GlobalCooldown() or 1.5
     -- A settings-only signature; no aura data enters it.
-    local signature = table.concat({ texture, font, size, flags, r, g, blue, wr, wg, wb, WarnSeconds(),
-        tostring(b.ignorePainTimeMarker ~= false), ArcaneText(), TextFrom(),
+    local signature = table.concat({ texture, font, size, flags, r, g, blue, wr, wg, wb, seconds,
+        tostring(b.ignorePainTimeMarker ~= false), mode, from,
         tostring(b.arcaneWindowWarnLastGCD == true), gcd }, ":")
     if state.button == button and state.signature == signature then return end
     -- The first style runs while Blizzard creates the slot, before it seals the button.
@@ -188,10 +189,10 @@ local function Initialize(state, button)
     local text = state.text or PixelLayoutRegion(button:CreateFontString(nil, "OVERLAY"))
     text:SetFont(font, size, flags)
     text:SetPoint("CENTER", button, "CENTER")
-    state.formatter = Formatter(state.key, state.formatter, gcd)
+    state.formatter = Formatter(state, gcd, mode, from)
     local options = { textFormatter = state.formatter }
     if not pain then
-        state.curve = WarnCurve(state, state.curve, gcd)
+        state.curve = WarnCurve(state, b.arcaneWindowWarnLastGCD == true and gcd or seconds, wr, wg, wb)
         options.textColor = { curve = state.curve, property = Enum.DurationTextBindingProperty.RemainingDuration }
     end
     button:SetDurationText(text, options)
@@ -391,20 +392,26 @@ local function ArcaneActive()
     return (states.ARCANE and states.ARCANE.active) or (states.SOUL and states.SOUL.active) or false
 end
 local function RefreshHaste()
-    if disabled or not ArcaneActive() or not UsesGCD() then return end
+    if disabled or not ArcaneActive() then return end
+    local mode = ArcaneText()
+    if not UsesGCD(mode) then return end
     local gcd = GlobalCooldown()
     if gcd == arcaneGCD then return end
     arcaneGCD = gcd
+    -- A sealed button may still have the previous settings. Compare the applied rules, not just the new mode.
+    local from = TextFrom()
+    local warn = E.db.bars.arcaneWindowWarnLastGCD == true and gcd or WarnSeconds()
+    local wr, wg, wb = RGB("arcaneWindowWarnColor", ARCANE_WARN_COLOR)
     for key, state in pairs(states) do
         if key ~= "PAIN" and state.active and state.formatter and state.curve then
-            Formatter(key, state.formatter, gcd)
-            WarnCurve(state, state.curve, gcd)
-            -- Formatter and warning curve changed; rebuild if haste later returns to the initial value.
+            Formatter(state, gcd, mode, from)
+            WarnCurve(state, warn, wr, wg, wb)
+            -- Rebuild if haste later returns to the initial value.
             state.signature = nil
         end
     end
 end
-local function UsesHaste() return not disabled and ArcaneActive() and UsesGCD() end
+local function UsesHaste() return not disabled and ArcaneActive() and UsesGCD(ArcaneText()) end
 local function IsPending() return pending end
 local function Disable()
     disabled = true

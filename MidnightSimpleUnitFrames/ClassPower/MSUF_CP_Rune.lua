@@ -33,18 +33,20 @@ modeBuilders.RUNE = function(E)
         return s
     end
 
+    -- Only a full clear of the linked outputs earns this stamp. LinkBars resets it.
+    local TEXT_CLEARED = -1
     local function ClearRuneText(bar)
-        if not bar then return end
+        if not bar or bar._runeTextQ == TEXT_CLEARED then return end
         local rfs = bar._runeText
         if rfs or bar._msufCPRuneBinding then nativeTimer.DisableBinding(bar, "_msufCPRuneBinding", rfs) end
-        bar._runeTextQ = -1
+        bar._runeTextQ = TEXT_CLEARED
         bar._runeTextVisible = false
     end
 
     local function StopNativeRune(bar)
         if not (bar and bar._runeNativeActive) then return end
         nativeTimer.ResetDuration(bar._msufCPRuneDuration)
-        nativeTimer.DisableBinding(bar, "_msufCPRuneBinding", bar._runeText)
+        ClearRuneText(bar)
         bar._msufCPValue = nil
         bar._runeNativeActive = nil
         bar._runeNativeStart = nil
@@ -77,7 +79,7 @@ modeBuilders.RUNE = function(E)
                 StopNativeRune(bar)
                 return false
             end
-            bar._runeTextVisible = true
+            bar._runeTextQ, bar._runeTextVisible = nil, true
         else
             ClearRuneText(bar)
         end
@@ -91,29 +93,19 @@ modeBuilders.RUNE = function(E)
             return
         end
 
-        if remaining < 0 then remaining = 0 end
         local q = math_floor(remaining * 10 + 0.5)
-        if q == (bar._runeTextQ or -1) then return end
+        if q == bar._runeTextQ then return end
+        if q <= 0 then return ClearRuneText(bar) end
 
         bar._runeTextQ = q
-        if q <= 0 then
-            rfs:SetText("")
-            if rfs._cpPaint then rfs:_cpPaint("SetText", "") end
-            if bar._runeTextVisible ~= false then
-                rfs:Hide()
-                if rfs._cpPaint then rfs:_cpPaint("Hide") end
-            end
-            bar._runeTextVisible = false
-        else
-            local value = GetRuneTimeText(q)
-            rfs:SetText(value)
-            if rfs._cpPaint then rfs:_cpPaint("SetText", value) end
-            if bar._runeTextVisible ~= true then
-                rfs:Show()
-                if rfs._cpPaint then rfs:_cpPaint("Show") end
-            end
-            bar._runeTextVisible = true
+        local value = GetRuneTimeText(q)
+        rfs:SetText(value)
+        if rfs._cpPaint then rfs:_cpPaint("SetText", value) end
+        if bar._runeTextVisible ~= true then
+            rfs:Show()
+            if rfs._cpPaint then rfs:_cpPaint("Show") end
         end
+        bar._runeTextVisible = true
     end
 
     --- Degraded per-bar tick logic; retail 12.1 uses native durations above.
@@ -289,7 +281,7 @@ modeBuilders.RUNE = function(E)
                         activeRuneOUA = activeRuneOUA + 1
                         activeBars[activeRuneOUA] = bar
                         if wasShowingTime ~= showRuneTime then
-                            bar._runeTextQ = -1
+                            bar._runeTextQ = nil
                         end
                         if showRuneTime and not bar._runeText then EnsureRuneTimeText(bar) end
                         ApplyRuneText(bar, duration - runeDuration)

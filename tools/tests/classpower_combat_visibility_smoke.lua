@@ -750,7 +750,7 @@ do
 end
 
 do
-    local calls, spent = 0, 0
+    local calls, spent, elapsed = 0, 0, 3
     local dk = Harness.New(root, "Mainline", { beforeBoot = function(h)
         InstallClientLevels(h.widgets)
         MenuWorld.InstallNativeUnitInputs(h.world)
@@ -760,7 +760,7 @@ do
         e.UnitPowerMax = function(_, kind) return kind == 5 and 6 or 100 end
         e.GetRuneCooldown = function(i)
             calls = calls + 1
-            if i <= spent then return e.GetTime() - 3, 10, false end
+            if i <= spent then return e.GetTime() - elapsed, 10, false end
             return 0, 10, true
         end
         e.UnitHasVehicleUI = function() return false end
@@ -811,6 +811,36 @@ do
         assert(bar:GetFrameLevel() == layers.ElementLevel(12, 5, 0), "the runes ignored Layer")
         assert(timer:GetFrameLevel() == layers.TextLevel(bar, 5, 5), "Layer moved the rune times")
     end
+    local blanks, hides = 0, 0
+    for _, out in pairs(byOwner) do
+        for _, bar in ipairs(out) do
+            local text = assert(bar._runeText)
+            local set, hide = text.SetText, text.Hide
+            function text:SetText(value)
+                if value == "" then blanks = blanks + 1 end
+                return set(self, value)
+            end
+            function text:Hide()
+                hides = hides + 1
+                return hide(self)
+            end
+        end
+    end
+    Sample(0)
+    assert(blanks == 18 and hides == 18, "clear each rune output once on completion")
+    blanks, hides = 0, 0
+    assert(Sample(0) == 6 and blanks == 0 and hides == 0, "ready runes repainted hidden countdowns")
+    Sample(1)
+    for _, out in pairs(byOwner) do
+        assert(out[1]._runeText:IsShown() and not out[2]._runeText:IsShown(), "rune time did not resume")
+    end
+    assert(blanks == 0 and hides == 0, "spending one rune cleared unrelated countdowns")
+    -- The fallback rounds the final fraction to zero before the ready event arrives.
+    elapsed = 9.99
+    Sample(1)
+    assert(blanks == 3 and hides == 3, "final rune tick did not clear the mirrored text")
+    Sample(0)
+    assert(blanks == 3 and hides == 3, "ready event cleared the final tick twice")
     print("PASS six rune reads with one or three outputs")
 end
 
@@ -1282,6 +1312,7 @@ print("PASS Ironfur visibility after Edit Mode")
 do
     local function noop() end
     local haste, spec, sealed, buttons, frames, timers = 0, 1, false, {}, {}, {}
+    local ruleWrites, curveWrites, combat = 0, 0, false
     local function Widget()
         local w = { events = {} }
         local mt = { __index = function(_, k) if type(k) == "string" and k:match("^%u") then return noop end end }
@@ -1301,7 +1332,7 @@ do
     local env = setmetatable({
         CreateFrame = function() local f = Widget() frames[#frames + 1] = f return f end,
         UnitSpellHaste = function() return haste end,
-        InCombatLockdown = function() return false end,
+        InCombatLockdown = function() return combat end,
         C_Spell = { DoesSpellExist = function() return true end },
         Enum = {
             NumericRuleFormatRounding = { Up = 1, Nearest = 2, Down = 3 },
@@ -1310,12 +1341,19 @@ do
             LuaCurveType = { Step = 1 },
             DurationTextBindingProperty = { RemainingDuration = 1 },
         },
-        C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function(s, b) s.rules = b end } end },
-        C_CurveUtil = { CreateColorCurve = function()
-            return { points = {}, ClearPoints = function(s) s.points = {} end, SetType = noop,
-                AddPoint = function(s, x) s.points[#s.points + 1] = x end }
+        C_StringUtil = { CreateNumericRuleFormatter = function()
+            return { SetBreakpoints = function(s, b) s.rules, ruleWrites = b, ruleWrites + 1 end }
         end },
-        CreateColor = function() return { SetRGBA = noop } end,
+        C_CurveUtil = { CreateColorCurve = function()
+            return { points = {}, ClearPoints = function(s) s.points, curveWrites = {}, curveWrites + 1 end, SetType = noop,
+                AddPoint = function(s, x, color)
+                    if #s.points == 0 then s.firstColor = color end
+                    s.points[#s.points + 1] = x
+                end }
+        end },
+        CreateColor = function()
+            return { SetRGBA = function(s, r, g, b) s.r, s.g, s.b = r, g, b end }
+        end,
         C_Timer = { After = function(_, f) timers[#timers + 1] = f end },
         STANDARD_TEXT_FONT = "font",
     }, { __index = _G })
@@ -1365,6 +1403,57 @@ do
     haste = 20 FireHaste()
     spec = 1 extras.Refresh()
     CheckGCD(1.25, "arcane spec return at 20% haste")
+    local function CheckHaste(value, formats, curves, divisor, warning)
+        ruleWrites, curveWrites, haste = 0, 0, value
+        FireHaste()
+        assert(ruleWrites == formats and curveWrites == curves,
+            ("unexpected haste work: %d format writes, %d curve writes"):format(ruleWrites, curveWrites))
+        for _, button in pairs(buttons) do
+            local options = button.options
+            local rule = options.textFormatter.rules[1]
+            local points = options.textColor.curve.points
+            if divisor then
+                assert(rule.components[1].div == divisor, "stale GCD count")
+            else
+                assert(rule.format == "%.1f" and not rule.components, "stale seconds format")
+            end
+            assert(points[#points] == warning, "stale warning threshold")
+        end
+    end
+    bars.arcaneWindowText = "seconds"
+    extras.Refresh()
+    CheckHaste(30, 0, 2, nil, 1.15)
+    CheckHaste(30.01, 0, 0, nil, 1.15)
+    bars.arcaneWindowText, bars.arcaneWindowWarnLastGCD, bars.arcaneWindowWarnSeconds = "gcds", false, 4
+    extras.Refresh()
+    CheckHaste(20, 2, 0, 1.25, 4)
+    -- While sealed, new settings can reach an existing binding through the next haste event.
+    sealed, combat = true, true
+    bars.arcaneWindowText, bars.arcaneWindowWarnLastGCD = "seconds", true
+    extras.Refresh()
+    CheckHaste(30, 2, 2, nil, 1.15)
+    bars.arcaneWindowTextFrom = 5
+    extras.Refresh()
+    CheckHaste(20, 2, 2, nil, 1.25)
+    for _, button in pairs(buttons) do
+        local rules = button.options.textFormatter.rules
+        assert(#rules == 2 and rules[2].threshold == 5 and rules[2].format == " ", "stale seconds cutoff")
+    end
+    CheckHaste(30, 0, 2, nil, 1.15)
+    bars.arcaneWindowText, bars.arcaneWindowWarnLastGCD = "gcds", false
+    extras.Refresh()
+    CheckHaste(20, 2, 2, 1.25, 4)
+    bars.arcaneWindowWarnColor = { 0.1, 0.2, 0.3 }
+    extras.Refresh()
+    CheckHaste(30, 2, 2, 1.15, 4)
+    for _, button in pairs(buttons) do
+        local color = button.options.textColor.curve.firstColor
+        assert(color.r == 0.1 and color.g == 0.2 and color.b == 0.3, "stale warning color")
+    end
+    CheckHaste(20, 2, 0, 1.25, 4)
+    sealed, combat, bars.arcaneWindowWarnLastGCD = false, false, true
+    extras.Refresh()
+    CheckGCD(1.25, "arcane restored")
     -- A sealed button takes no new style, but its text and warning still follow the next haste event.
     bars.showArcaneWindow = false extras.Refresh()
     haste, sealed = 50, true
