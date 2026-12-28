@@ -28,8 +28,15 @@ local function Settle()
     end
     M.Theme.StopAllMenuAnimations()
 end
+local buildPainter, paletteHint = M.ColorPainter.Build
+M.ColorPainter.Build = function(...)
+    local frame, state = buildPainter(...)
+    paletteHint = state.paletteHint
+    return frame, state
+end
 assert(mw:Select("opt_colors") ~= false)
 Settle()
+M.ColorPainter.Build = buildPainter
 local page = M.cache.opt_colors
 -- A closed section shows the live modified count before it owns any controls.
 local bars = page.sections.colors_bar_colors._msuf2CollapsibleEntry
@@ -73,11 +80,22 @@ do
     RefreshBadges()
     local first = assert(Slot(1), "no slot for a newly saved color")
     Check(first:IsShown() and Slot(2)._msuf2Hex == "ff8800" and not Slot(3), "palette order or duplicate removal changed")
-    first:GetScript("OnClick")(first, "LeftButton")
-    Check(M.colorsBrushHex == "123456", "a new palette slot did not arm its brush")
+    local idle = assert(paletteHint:GetText())
+    local click = first:GetScript("OnClick")
+    click(first, "LeftButton")
+    local armed = paletteHint:GetText()
+    Check(M.colorsBrushHex == "123456" and armed and armed ~= idle, "a new palette slot did not arm its brush")
+    click(first, "RightButton")
+    Check(not M.colorsBrushHex and paletteHint:GetText() == idle, "manual disarm left the brush hint active")
+    click(first, "LeftButton")
+    db.menu2ColorPicker.saved = {}
+    RefreshBadges()
+    Check(first:IsShown() and first._msuf2Hex == "123456" and M.colorsBrushHex == "123456" and paletteHint:GetText() == armed,
+        "removing a saved color still present in Recent lost the brush or its hint")
     db.menu2ColorPicker = saved
     RefreshBadges()
     Check(not first:IsShown() and not M.colorsBrushHex, "emptying the palette left a button or brush")
+    Check(paletteHint:IsShown() and paletteHint:GetText() == idle, "emptying the palette left the brush hint active")
 end
 local swatches, checked = {}, 0
 for id, section in pairs(page.sections) do

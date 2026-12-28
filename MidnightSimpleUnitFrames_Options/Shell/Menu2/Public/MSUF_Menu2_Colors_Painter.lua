@@ -1106,13 +1106,16 @@ function PainterBuild.Palette(state)
             paletteSlots[i]._msuf2Hex = nil
             paletteSlots[i]:Hide()
         end
-        if M.colorsBrushHex and not seen[M.colorsBrushHex] then M.colorsBrushHex = nil end
         if not paletteEmptyHint then
             paletteEmptyHint = Label(paletteSection, "Save or pick colors in the color picker to reuse them here.",
                 paletteX + 16, -62, innerW - paletteX - 16, T.colors.dim, "GameFontNormalSmall")
         end
         paletteEmptyHint:SetShown(shown == 0)
-        RefreshPaletteBrushVisuals()
+        if M.colorsBrushHex and not seen[M.colorsBrushHex] then
+            SetBrush(nil)
+        else
+            RefreshPaletteBrushVisuals()
+        end
     end
     RefreshPaletteSlots()
     M.TrackRefresh(ctx, RefreshPaletteSlots)
