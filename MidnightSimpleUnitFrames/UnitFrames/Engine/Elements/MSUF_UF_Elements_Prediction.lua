@@ -160,7 +160,6 @@ local PREDICTION_DISABLE_FIELDS = {
   "_msufPredictionAbsorbReverse",
   "_msufPredictionFollowAbsorb",
   "_msufPredictionMixedFollowClamp",
-  "_msufPredictionReadAbsorb",
   "_msufPredictionOverAbsorbOverlay",
   "_msufPredictionFullHealthStripe",
   "_msufPredictionFullHealthAlphaReady",
@@ -226,9 +225,11 @@ local function HideBar(bar)
     return
   end
   if bar._msufValuePlain ~= true or bar._msufValue ~= 0 then
+    -- A new shield delivered by the setter must stay visible.
+    bar._msufValuePlain = false
     bar:SetValue(0)
-    bar._msufValue = 0
-    bar._msufValuePlain = true
+    if bar._msufValuePlain ~= false then return end
+    bar._msufValue, bar._msufValuePlain = 0, true
   end
   if bar._msufShown ~= false then
     bar:SetShown(false)
@@ -347,18 +348,20 @@ local function ShowValue(bar, maxValue, value, maxSecret, valueSecret)
     SetBarRange(bar, maxValue, maxSecret)
   end
 
-  if valueSecret or bar._msufValuePlain ~= true or bar._msufValue ~= value then
+  if valueSecret then
+    bar._msufValue, bar._msufValuePlain = nil, nil
     bar:SetValue(value)
-    if valueSecret then
-      bar._msufValue = nil
-      bar._msufValuePlain = nil
-    else
-      bar._msufValue = value
-      bar._msufValuePlain = true
-    end
+  elseif bar._msufValuePlain ~= true or bar._msufValue ~= value then
+    -- A nested writer owns its newer value. Only a successful, uninterrupted
+    -- write may turn the pending stamp into a deduplication key.
+    bar._msufValuePlain = false
+    bar:SetValue(value)
+    if bar._msufValuePlain ~= false then return end
+    bar._msufValue, bar._msufValuePlain = value, true
   end
 
-  if bar._msufShown ~= true then
+  -- A nested clear during an opaque write owns the zero and the hidden state.
+  if bar._msufShown ~= true and bar._msufValue ~= 0 then
     bar:SetShown(true)
     bar._msufShown = true
     Layout.SyncClipHost(bar, true)
@@ -376,13 +379,9 @@ local function ReadIncomingHeals(frame, unit)
   return UnitGetIncomingHeals(unit)
 end
 
--- Bind direct unit reads once. The configurable reader also accepts a frame
--- for the mixed-layout calculator, which still owns its original signature.
+-- The flat and side-anchored layouts can use the native functions directly.
 local ReadAbsorb = UnitGetTotalAbsorbs or NoPrediction
 local ReadHealAbsorbs = UnitGetTotalHealAbsorbs or NoPrediction
-local function ReadDamageAbsorbs(_frame, unit)
-  return ReadAbsorb(unit)
-end
 
 -- Only the mixed legacy layout (absorb follows HP while an incoming-heal bar
 -- is anchored independently to a side/max) cannot be clipped correctly by the
@@ -893,13 +892,13 @@ local function FlushFlatPrediction(frame, mask)
   local doAbsorb = (mask % 4) >= 2 and frame._msufPredictionAbsorbActive == true and frame.absorbBar
   local doHealAbsorb = mask >= 4 and frame._msufPredictionHealAbsorbActive == true and frame.healAbsorbBar
   if doHeal or doAbsorb or doHealAbsorb then
-    local maxHP, maxSecret = nil, false
+    local maxHP, maxSecret
     local hpBar = frame.hpBar
     if hpBar and hpBar._msufHealthMaxReady == true and hpBar._msufHealthMaxUnit == unit then
+      -- UpdateAbsoluteValues sets ready only after storing a sanitized or opaque range.
       maxHP = hpBar._msufHealthMax
       maxSecret = issecretvalue(maxHP) == true
-    end
-    if not maxSecret and maxHP == nil then
+    else
       maxHP, maxSecret = ReadHealthMax(frame, unit)
     end
     if doHeal then
@@ -908,11 +907,12 @@ local function FlushFlatPrediction(frame, mask)
       ShowValue(frame.incomingHealBar, maxHP, incoming, maxSecret)
     end
     if doAbsorb then
-      local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
-      local absorb = readAbsorb(frame, unit)
+      -- The mixed clamp never selects this writer.
+      local absorb = ReadAbsorb(unit)
       frame._msufPredictionAbsorb = absorb
       if frame._msufShieldPulse then ShieldPulse(frame, frame.absorbBar, absorb) end
       ShowValue(frame.absorbBar, maxHP, absorb, maxSecret)
+      if mask == 2 then return absorb, true end
     end
     if doHealAbsorb then
       local healAbsorb = ReadHealAbsorbs(unit)
@@ -972,7 +972,6 @@ local function CompilePredictionRuntime(frame, cfg, spec)
   frame._msufPredictionNeedsHealth = NeedsHealthEvent(cfg)
   frame._msufPredictionFollowAbsorb = followAbsorb
   frame._msufPredictionMixedFollowClamp = mixedFollowClamp
-  frame._msufPredictionReadAbsorb = mixedFollowClamp and ReadMixedFollowAbsorbs or ReadDamageAbsorbs
   frame._msufPredictionOverAbsorbOverlay = cfg.absorb == true and cfg.overAbsorbOverlay == true
   frame._msufPredictionFullHealthStripe = cfg.absorb == true and cfg.fullHealthAbsorbStripe == true
   frame._msufPredictionFullHealthAlphaDirty = true
@@ -1192,8 +1191,7 @@ UF.ClearPredictionPreview = Prediction.ClearPreview
 local function UpdateMixedFollowHealthValue(frame, unit, cfg, seedHP, seedMaxHP)
   local bar = frame and frame.absorbBar
   if not bar then return end
-  local readAbsorb = frame._msufPredictionReadAbsorb or ReadMixedFollowAbsorbs
-  local absorb = readAbsorb(frame, unit)
+  local absorb = ReadMixedFollowAbsorbs(frame, unit)
   frame._msufPredictionAbsorb = absorb
   frame._msufPredictionCacheReady = true
   frame._msufPredictionCacheUnit = issecretvalue(unit) ~= true and unit or nil
@@ -1549,8 +1547,11 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
   -- Keep the local sample until a reader or widget can change the frame.
   local absorb, absorbSecret
   if refreshAbsorb then
-    local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
-    absorb = readAbsorb(frame, unit)
+    if frame._msufPredictionMixedFollowClamp then
+      absorb = ReadMixedFollowAbsorbs(frame, unit)
+    else
+      absorb = ReadAbsorb(unit)
+    end
     frame._msufPredictionAbsorb = absorb
     absorbSecret = issecretvalue(absorb) == true
     if absorbSecret then
@@ -1664,6 +1665,9 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
     end
     ShowValue(frame.healAbsorbBar, maxHP, frame._msufPredictionHealAbsorb, maxSecret)
   end
+  -- Keep the public first result empty. Only a fresh range can feed
+  -- immediate maximum text on the same percent-bar dispatch.
+  if event == "UNIT_MAXHEALTH" then return nil, maxHP end
 end
 
 local function ApplyPreviewValues(frame, cfg, unit, showHeal, showAbsorb, showHealAbsorb,
@@ -2110,10 +2114,44 @@ end
 -- A sole prediction listener consumes only the frame and event. Its writer
 -- resolves the bound unit when it runs, so it needs no unit-routing wrapper.
 if UF.RouteCompiler then
-  local function CompileDataRoute(_, _, list)
-    if #list == 2 and list[1] == QueuePredictionDataEvent then return QueuePredictionDataEvent end
+  local compiler = UF.RouteCompiler
+  local BeginFrameEvent, EndFrameEvent = compiler.BeginFrameEvent, compiler.EndFrameEvent
+  local function UpdateShieldAndText(frame, event, unit)
+    BeginFrameEvent(frame, event)
+    local token, source = frame._msufDispatchToken, frame.MSUFUnitKey
+    -- Only a synchronous, unclamped shield is the same sample as its text.
+    local absorb, sampled
+    if frame._msufPredictionFlushData == FlushFlatPrediction then
+      absorb, sampled = FlushFlatPrediction(frame, 2)
+    else
+      QueuePredictionDataEvent(frame, event)
+    end
+    -- Rebinding retires this dispatch. A nested update on the same unit
+    -- invalidates its sample, so let the text owner read the latest value.
+    local bound = frame.MSUFUnitKey
+    if issecretvalue(source) or issecretvalue(bound) or bound ~= source then
+      return EndFrameEvent(frame)
+    end
+    if sampled and token == frame._msufDispatchToken and issecretvalue(unit) ~= true
+        and (unit == nil or unit == bound) and frame._msufPredictionFlushData == FlushFlatPrediction then
+      MSUF.UFText.UpdateAbsorb(frame, event, bound, false, absorb, true)
+    else
+      if issecretvalue(unit) or unit == nil then unit = bound end
+      MSUF.UFText.UpdateAbsorb(frame, event, unit)
+    end
+    EndFrameEvent(frame)
   end
-  UF.RouteCompiler.Cache.sharedRoutes[QueuePredictionDataEvent] = true
+  local function CompileDataRoute(_, event, list, target)
+    if list[1] ~= QueuePredictionDataEvent then return end
+    if #list == 2 then return QueuePredictionDataEvent end
+    if event == "UNIT_ABSORB_AMOUNT_CHANGED" and #list == 4 and not target and not list[2] and not list[4]
+        and UnitGetTotalAbsorbs and MSUF.UFText and MSUF.UFText.UnitGetTotalAbsorbs == UnitGetTotalAbsorbs
+        and list[3] == MSUF.UFText.UpdateAbsorb then
+      return UpdateShieldAndText
+    end
+  end
+  compiler.Cache.sharedRoutes[UpdateShieldAndText] = true
+  compiler.Cache.sharedRoutes[QueuePredictionDataEvent] = true
   UF.RegisterRoute("prediction", CompileDataRoute, 20, PREDICTION_DATA_EVENT_BITS)
 end
 

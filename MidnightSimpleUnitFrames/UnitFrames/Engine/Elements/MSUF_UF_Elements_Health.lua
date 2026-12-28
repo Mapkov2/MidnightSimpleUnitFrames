@@ -1170,7 +1170,7 @@ end
 -- Distinct writers let a text-only plan change invalidate the previous bar sample.
 local function ArenaWriter(update)
   return function(frame, event, unit)
-    if frame._msufArenaPrepLabel then return Health.Update(frame, event, unit) end
+    if frame._msufArenaPrepLabel and not UF.ReadUnitExistsCached(frame, frame.MSUFUnitKey) then return end
     return update(frame, event, unit)
   end
 end
@@ -1191,8 +1191,11 @@ function Health.SelectUpdate(frame, spec)
   end
   local plan = HealthValuePlan(frame)
   local arena = spec and spec.key == "arena"
-  if plan == HEALTH_PLAN_ABSOLUTE then return arena and Health.UpdateArenaAbsolute or UpdateSingleAbsolute end
-  if plan == HEALTH_PLAN_CURRENT then return arena and Health.UpdateArenaCurrent or UpdateSingleCurrent end
+  -- Identity and maximum changes refresh the absolute range even for
+  -- CURRENT-only text. Forward it to prediction in the same dispatch.
+  if plan == HEALTH_PLAN_ABSOLUTE or plan == HEALTH_PLAN_CURRENT then
+    return arena and Health.UpdateArenaAbsolute or UpdateSingleAbsolute
+  end
   return arena and Health.UpdateArenaPercent or UpdateSingle
 end
 
@@ -1205,6 +1208,11 @@ function Health.SelectEventUpdate(frame, spec, event)
       return UpdateGroupPercentText
     end
     return UpdateGroupPercentLean
+  end
+  if event == "UNIT_HEALTH" and frame and frame._msufIsGroupFrame ~= true
+      and frame._msufHealthValuePlan == HEALTH_PLAN_CURRENT then
+    -- The warm bar's retained maximum is not a new sample.
+    return spec and spec.key == "arena" and Health.UpdateArenaCurrent or UpdateSingleCurrent
   end
   -- UNIT_FLAGS changes dead/ghost/AFK/DND status, not the health value. The
   -- color resolver performs the exact status and (for gradient mode) native
@@ -1600,6 +1608,10 @@ if UF.RouteCompiler then
         local hp, hpMax, percentReady
         if barFn then hp, hpMax, percentReady = barFn(self, ev, u) end
         if textFn then
+          if ev == "UNIT_MAXHEALTH" then
+            local bound = self.MSUFUnitKey
+            if issecretvalue(u) or issecretvalue(bound) or u ~= bound then return EndFrameEvent(self) end
+          end
           if percentReady == true then textFn(self, ev, u) else textFn(self, ev, u, hp, hpMax) end
         end
         if visualsFn then visualsFn(self, ev, u, hp, hpMax, percentReady) end
@@ -1612,13 +1624,28 @@ if UF.RouteCompiler then
       local u = routeUnitless == true and self.MSUFUnitKey or (unit or self.MSUFUnitKey)
       local hp, hpMax, percentReady
       if barFn then hp, hpMax, percentReady = barFn(self, ev, u) end
+      local token = self._msufDispatchToken
+      local _, maximum
       if percentReady == true then
-        predictionFn(self, ev, u)
+        _, maximum = predictionFn(self, ev, u)
       else
         predictionFn(self, ev, u, hp, hpMax)
       end
       if textFn then
-        if percentReady == true then textFn(self, ev, u) else textFn(self, ev, u, hp, hpMax) end
+        if ev == "UNIT_MAXHEALTH" then
+          local bound = self.MSUFUnitKey
+          if issecretvalue(u) or issecretvalue(bound) or u ~= bound then return EndFrameEvent(self) end
+        end
+        if percentReady == true then
+          local rt = self._msufHealthSample
+          if ev == "UNIT_MAXHEALTH" and rt and rt.healthNeedsMax and token == self._msufDispatchToken then
+            textFn(self, ev, u, nil, maximum)
+          else
+            textFn(self, ev, u)
+          end
+        else
+          textFn(self, ev, u, hp, hpMax)
+        end
       end
       if visualsFn then visualsFn(self, ev, u, hp, hpMax, percentReady) end
       EndFrameEvent(self)
