@@ -13,6 +13,8 @@ local function Ready()
     end
     error("search did not settle")
 end
+-- A closed color section builds its controls on first open.
+M.Widgets.EnsureSectionContent(M.cache.opt_colors.sections.colors_status_text)
 Ready()
 local id = "menu2.opt.colors.advanced.status.text.color.indicator"
 local catalog = assert(M.RuntimeControlCatalog.Get(id), "the Colors page did not register its indicator dropdown")
