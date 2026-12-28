@@ -1550,6 +1550,39 @@ do
         EM2.UnitPopup.Sync()
         return Popup("MSUF_EM2_UnitPopup")
     end
+    -- At non-unit scale the popup stores fractional offsets. Each arrow changes just its axis,
+    -- using the same displayed step as the corresponding popup button.
+    do
+        local popup = ResetUnit(.8, "CENTER", -100, -86.25)
+        Click(popup.xBox, 1)
+        local steppedX = settings.offsetX
+        Click(popup.yBox, 1)
+        local steppedY = settings.offsetY
+        EM2.UnitPopup.Close()
+        ResetUnit(.8, "CENTER", -100, -86.25)
+        EM2.State.SetUnitKey("player")
+        assert(EM2.Nudge.By(1, 0))
+        world.widgets:RunTimers()
+        Check(settings.offsetY == -86.25, "horizontal nudge rounded the untouched Y offset")
+        Check(settings.offsetX == steppedX, "horizontal nudge disagrees with the scaled X step")
+        EM2.UnitPopup.Close()
+        ResetUnit(.8, "CENTER", steppedX, -86.25)
+        assert(EM2.Nudge.By(0, 1))
+        world.widgets:RunTimers()
+        Check(settings.offsetX == steppedX, "vertical nudge rounded the untouched X offset")
+        Check(settings.offsetY == steppedY, "vertical nudge disagrees with the scaled Y step")
+        EM2.UnitPopup.Close()
+        local position = EM2.Util.FramePositionValues
+        EM2.Util.FramePositionValues = function(frame)
+            if frame ~= unit then return position(frame) end
+        end
+        for _, sign in ipairs({ 1, -1 }) do
+            settings.offsetY = sign * 4095.5
+            assert(EM2.Nudge.By(0, sign))
+            Check(settings.offsetY == sign * 4096 and settings.offsetX == steppedX, "missing rectangle lost the Y nudge limit")
+        end
+        EM2.Util.FramePositionValues = position
+    end
     local p = ResetUnit(1, "CENTER", -1, -86)
     CrossZero("player frame", p, unit)
     p.xBox.focused = true
@@ -2226,6 +2259,24 @@ do
     Press("target")
     Check(EM2.Movers.GroupCount() == 0 and EM2.State.GetUnitKey() == "target", "group: plain click kept the group")
     Check(Selected("target") and not Selected("player") and not Selected(riderKey), "group: a dropped member kept the selected look")
+    -- Selecting a member in the toolbar opens the single-frame popup, just like a plain click.
+    do
+        shift = true
+        Press("player")
+        shift = false
+        Check(EM2.Movers.GroupCount() == 2, "picker: could not form the group")
+        local oldPlayer, oldTarget = playerConf.offsetX, targetConf.offsetX
+        EM2.HUD.ToggleFramePicker()
+        for _, row in ipairs(EM2.HUDDock.framePicker._rows) do
+            if row:IsShown() and row._msufKey == "player" then row:GetScript("OnClick")(row, "LeftButton") break end
+        end
+        Check(EM2.UnitPopup.IsOpen() and EM2.Movers.GroupCount() == 0, "picker: opening Player kept a hidden group")
+        assert(EM2.Nudge.By(1, 0))
+        world.widgets:RunTimers()
+        Check(playerConf.offsetX > oldPlayer and targetConf.offsetX == oldTarget, "picker: nudging Player moved its old group")
+        EM2.Popups.CloseAll()
+        Press("target")
+    end
     -- The inspector's size popup edits the lead alone. Arrow keys must use that same target.
     do
         shift = true
@@ -2782,6 +2833,12 @@ do
     ClickAura(tDebuff)
     Check(EM2.Movers.GroupCount() == 3, "a3 group: target + auras did not form 3-member group")
     shift = false
+    EM2.Movers.SetSelectionOnly(true)
+    Check(EM2.Movers.Get("target"):IsShown() and tBuff:IsShown() and tDebuff:IsShown() and EM2.Movers.GroupCount() == 3,
+        "a3 group: Selected only lost a selected frame or lane")
+    Check(not EM2.Movers.Get("player"):IsShown(), "a3 group: unselected player remains in the selection")
+    EM2.Movers.SetSelectionOnly(false)
+    Check(EM2.Movers.GroupCount() == 3 and EM2.Movers.Get("player"):IsShown(), "a3 group: Show all lost the group or hid Player")
     local uX, uY = db.target.offsetX, db.target.offsetY
     local rbX, rbY = tLay.buffGroupOffsetX, tLay.buffGroupOffsetY
     local rdX, rdY = tLay.debuffGroupOffsetX, tLay.debuffGroupOffsetY

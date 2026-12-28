@@ -193,6 +193,47 @@ do
     Check(target:IsShown() and not player:IsShown(), "selection did not follow Target")
     Click(button)
     Check(player:IsShown() and target:IsShown() and not EM2.Movers.SelectionOnly(), "Show all did not restore movers")
+    local function SelectBoth()
+        local wasShift = env.IsShiftKeyDown
+        env.IsShiftKeyDown = function() return true end
+        EM2.Movers.GroupPress("player")
+        SelectFrame("player")
+        assert(EM2.Movers.GroupClick("player") and EM2.Movers.GroupCount() == 2, "could not select both frames")
+        env.IsShiftKeyDown = wasShift
+    end
+    SelectBoth()
+    local playerCfg, cfg = EM2.Registry.Get("player"), EM2.Registry.Get("target")
+    local playerBounds, targetBounds = playerCfg.getMoverBounds, cfg.getMoverBounds
+    playerCfg.getMoverBounds = function() return 500, 700, 500, 460 end
+    cfg.getMoverBounds = function() return 800, 1000, 400, 360 end
+    -- This widget world records anchors without resolving them to screen coordinates.
+    local x, y, tx, ty = player.left, player.bottom, target.left, target.bottom
+    player.left, player.bottom, target.left, target.bottom = 500, 460, 800, 360
+    Click(button)
+    Check(player:IsShown() and target:IsShown() and EM2.Movers.GroupCount() == 2, "Selected only lost the second frame")
+    local shade
+    for _, frame in ipairs(world.widgets.frames) do if frame.panes then shade = frame end end
+    local _, _, _, right, down = shade.panes[4]:GetPoint(2)
+    Check(right == 302 and down == -102, "selection shade covered part of the second frame")
+    player.left, player.bottom, target.left, target.bottom = x, y, tx, ty
+    playerCfg.getMoverBounds, cfg.getMoverBounds = playerBounds, targetBounds
+    Click(button)
+    Check(EM2.Movers.GroupCount() == 2, "Show all lost the selection")
+    Click(button)
+    EM2.Movers.GroupClick("player")
+    Check(player:IsShown() and not target:IsShown() and not EM2.Movers.ActiveGroup(), "plain click left the old group exposed")
+    Click(button)
+    SelectFrame("target")
+    SelectBoth()
+    Click(button)
+    -- An actual loss of membership still disbands the group.
+    local get = cfg.getFrame
+    cfg.getFrame = function() end
+    EM2.Movers.SyncAll()
+    Check(player:IsShown() and not target:IsShown() and not EM2.Movers.ActiveGroup(), "a missing member stayed in the group")
+    cfg.getFrame = get
+    Click(button)
+    Check(target:IsShown(), "Show all did not restore the returning frame")
 end
 for _, key in ipairs({ "player", "target", "gf_party", "gf_raid", "gf_mythicraid" }) do
     SelectFrame(key)

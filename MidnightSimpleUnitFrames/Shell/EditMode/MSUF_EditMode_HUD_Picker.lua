@@ -83,6 +83,8 @@ end
 local function SelectFrameFromPicker(key)
     if BlockHUDConfigLocked() then return end
     if not key then return end
+    -- Opening a single frame hands the arrow keys to it, including when it was the group lead.
+    EM2.Movers.ClearGroup()
     local auras = EM2.Movers.GetAuraGroupAdapter()
     if auras and auras.HasKey(key) then
         auras.Open(key)

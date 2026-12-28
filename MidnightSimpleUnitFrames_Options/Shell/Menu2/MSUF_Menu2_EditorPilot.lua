@@ -52,6 +52,22 @@ function Pilot.Open(scope, part)
     return M.NavigateMenu(Open, scope, part)
 end
 
+-- A bar preview may only exist once Edit Mode has placed its movers. Until
+-- then the unit itself is the valid fallback, including for attached bars.
+function Pilot.FocusEditMover(em)
+    local frame = M.frame
+    if not (frame and frame._msuf2EditModeParked and M.activeKey == pageKey) then return end
+    local ui = M.cache[pageKey] and M.cache[pageKey].editorUI
+    if not ui or em.State.GetUnitKey() ~= ui.scope then return end
+    local part, key = ui.partByKey[ui.inspectedKey]
+    if part and ui.mod.adapter.PartGroup(part) == "Castbar" then key = "castbar_" .. ui.scope
+    elseif ui.homeKey == "Power bar" then key = "power_" .. ui.scope
+    elseif ui.scope == "player" and ui.inspectedKey == "Class resource" then key = "classpower" end
+    if not key or not em.Movers.Groupable(key) then return end
+    if frame._msuf2EditTarget == ui.scope then frame._msuf2EditTarget = key end
+    em.State.SetUnitKey(key)
+end
+
 -- The Class Resources page offers its quick setup the first time it opens. The editor shows that part without building the
 -- page, so opening the part makes the same offer (MaybeOfferQuickSetup keeps the once-only flag).
 function Pilot.PartOpened(part)

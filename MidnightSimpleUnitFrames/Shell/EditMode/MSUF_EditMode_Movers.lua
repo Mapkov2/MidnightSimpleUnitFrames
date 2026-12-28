@@ -458,6 +458,7 @@ end
 function Movers.ClearGroup()
     if not group then return false end
     DropGroup()
+    if Movers.SelectionOnly() then Movers.SyncAll() end
     if EM2.HUD and EM2.HUD.RefreshControls then EM2.HUD.RefreshControls() end
     return true
 end
@@ -496,7 +497,7 @@ Movers.GroupPress = GroupPress
 local function GroupClick(key)
     if not group then return false end
     if IsShiftKeyDown() ~= true then
-        DropGroup()
+        Movers.ClearGroup()
         return false
     end
     if joinedOnPress == key then
@@ -847,10 +848,31 @@ local function UncoveredReach(mover)
     return l, r, t, b
 end
 
+-- The group moves as one. Keep the panes anchored to the lead and open them
+-- far enough to include the other members, including independent aura lanes.
+local function SelectionReach(mover)
+    local l, r, t, b = UncoveredReach(mover)
+    if not group then return l, r, t, b end
+    local left, right, top, bottom = FrameRectToUI(mover)
+    if not left then return l, r, t, b end
+    for key in pairs(group) do
+        local member = movers[key] or auraAdapter and auraAdapter.Frame(key)
+        if member and member ~= mover and member:IsShown() then
+            local x1, x2, y1, y2 = FrameRectToUI(member)
+            if x1 then
+                local ml, mr, mt, mb = UncoveredReach(member)
+                l, r = max(l, left - x1 + ml), max(r, x2 - right + mr)
+                t, b = max(t, y1 - top + mt), max(b, bottom - y2 + mb)
+            end
+        end
+    end
+    return l, r, t, b
+end
+
 local function ShadeAround(mover)
     if not (mover or shaded) then return end
     shaded = mover
-    if auraAdapter then auraAdapter.ShowOnly(mover) end
+    if auraAdapter then auraAdapter.ShowOnly(mover, mover and group, groupSize) end
     if not mover then
         if shade then shade:Hide() end
         return
@@ -870,7 +892,7 @@ local function ShadeAround(mover)
     end
     local top, bottom, left, right = unpack(shade.panes)
     local extent = 2 * max(UIParent:GetWidth(), UIParent:GetHeight())
-    local l, r, t, b = UncoveredReach(mover)
+    local l, r, t, b = SelectionReach(mover)
     for _, piece in ipairs(shade.panes) do piece:ClearAllPoints() end
     top:SetSize(extent, extent)
     bottom:SetSize(extent, extent)
@@ -896,7 +918,7 @@ local function SyncRegisteredMovers(reg)
     focus = focus or auraFrame
     local memberHidden = false
     for k, c in pairs(reg) do
-        local enabled = (not focus or k == selectionKey) and (not c.isEnabled or c.isEnabled() ~= false)
+        local enabled = (not focus or k == selectionKey or group and group[k]) and (not c.isEnabled or c.isEnabled() ~= false)
         local f = enabled and c.getFrame and c.getFrame()
         if enabled and not movers[k] and (c.popupType ~= "resource" or f) then CreateMover(k, c, true) end
         local m = movers[k]
@@ -924,7 +946,10 @@ local function SyncRegisteredMovers(reg)
         end
     end
     -- A member that cannot be seen cannot move with the others.
-    if memberHidden then Movers.ClearGroup() end
+    if memberHidden then
+        Movers.ClearGroup()
+        if isolated then return end -- ClearGroup already synced the single selection.
+    end
     ShadeAround(auraFrame or focus and movers[selectionKey] or nil)
 end
 
@@ -960,7 +985,12 @@ function Movers.Show()
     local reg = EM2.Registry and EM2.Registry.All()
     if not reg then return end
     SyncRegisteredMovers(reg)
-    if entering then U.PlayEntryFade(moverParent) end
+    if entering then
+        local onEntry = Movers.onEntry
+        Movers.onEntry = nil
+        if onEntry then onEntry(EM2) end
+        U.PlayEntryFade(moverParent)
+    end
 end
 
 function Movers.MarkSelection(key)
@@ -974,6 +1004,7 @@ function Movers.MarkSelection(key)
 end
 
 function Movers.Hide()
+    Movers.onEntry = nil
     if group then DropGroup() end
     local previous = selectionKey
     onlySelection, selectionKey, auraDragLead = nil, nil, nil

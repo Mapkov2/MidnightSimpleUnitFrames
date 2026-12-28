@@ -1207,7 +1207,7 @@ local function BuildResourcePopup()
         if U.SetMenuFocusRequest then
             U.SetMenuFocusRequest({
                 key = cfg.resourceKind == "classpower" and "classpower" or (cfg.resourceUnit or "player"),
-                component = cfg.resourceKind == "power" and "power" or "frame",
+                component = cfg.resourceKind == "power" and "powerbar" or "frame",
                 pageKey = page, source = "unit-popup", explicit = true,
             })
         end

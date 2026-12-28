@@ -59,15 +59,6 @@ end
 -- popup at 20 Hz and must not pay a lookup per tick.
 local CastbarProviders = {}
 
-local function Prefix(unit)
-    local fn = CastbarProviders.prefix
-    if fn == nil then
-        fn = MSUF.Require("MSUF_GetCastbarPrefix", CALLER)
-        CastbarProviders.prefix = fn
-    end
-    return fn(unit) or nil
-end
-
 local function DefaultOffsets(unit)
     local fn = CastbarProviders.defaultOffsets
     if fn == nil then

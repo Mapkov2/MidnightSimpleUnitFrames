@@ -405,10 +405,18 @@ local function NudgeTarget(dx, dy, exactDelta)
     if not conf then return false end
     MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)("unit", key, true)
     local frames = MSUF.UF.frames
-    local seenX, seenY = U.SeenFrameOffset(frames[key] or frames[key .. "1"],
-        tonumber(conf.offsetX) or 0, tonumber(conf.offsetY) or 0)
-    conf.offsetX = floor(seenX + ndx + 0.5)
-    conf.offsetY = floor(seenY + ndy + 0.5)
+    local frame = frames[key] or frames[key .. "1"]
+    -- Match the popup's scaled steps and leave the other axis at its exact saved offset.
+    if ndx ~= 0 then conf.offsetX = U.StepFrameOffsetX(frame, tonumber(conf.offsetX) or 0, ndx) end
+    if ndy ~= 0 then
+        local _, y = U.FramePositionValues(frame)
+        if y then
+            local _, nextY = U.TranslateFramePosition(frame, conf.offsetX, conf.offsetY, nil, y + ndy)
+            conf.offsetY = nextY
+        else
+            conf.offsetY = math.max(-4096, math.min(4096, (tonumber(conf.offsetY) or 0) + ndy))
+        end
+    end
     if not ApplySettingsForKeySafe(key) then
         ApplyAllSettingsSafe()
     end

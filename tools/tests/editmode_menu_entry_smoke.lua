@@ -145,6 +145,55 @@ if route == "focus" then
             unit .. " > " .. part .. " opened " .. M.activeKey .. " > " .. tostring(editor and editor.inspectedKey))
         return editor
     end
+    do
+        local power = em.Registry.Get("power_player")
+        local get = power.getFrame
+        local bar = env.CreateFrame("Frame", nil, env.UIParent)
+        bar:SetSize(150, 12)
+        bar:SetPoint("CENTER")
+        power.getFrame = function() return bar end
+        assert(em.ResourcePopup.Open("power_player"))
+        env.MSUF_EM2_ResourcePopup.settingsBtn:Click()
+        CheckEditor("uf_editor", "player", "Power")
+        em.State.Exit("test")
+        Settle()
+        local function EnterPart(part, key, available, reduced, direct)
+            assert(M.EditorPilot.Open("player", part))
+            CheckEditor("uf_editor", "player", part)
+            local cfg = assert(em.Registry.Get(key))
+            local enabled, source = cfg.isEnabled, cfg.getFrame
+            cfg.isEnabled, cfg.getFrame = function() return true end, function() if available then return bar end end
+            local motion, flash, lit = M.Theme.ReducedMotionEnabled, M.Theme.PlayNeonFlash
+            M.Theme.ReducedMotionEnabled = function() return reduced end
+            M.Theme.PlayNeonFlash = function(mover) if mover._barKey then lit = mover._barKey end end
+            if direct then
+                assert(em.State.Enter("player") and M.ParkMenuForEditMode())
+            else
+                M.frame.status.editModeButton:Click("LeftButton")
+            end
+            Settle()
+            local expected = available and not direct and key or "player"
+            assert(em.State.GetUnitKey() == expected, part .. " did not select " .. expected)
+            if not reduced then
+                local driver = M.frame._msuf2WindowLayoutDriver
+                driver:GetScript("OnUpdate")(driver, 1)
+            end
+            assert(not M.frame._msuf2EditTarget and ((reduced and not lit) or lit == expected and not reduced),
+                part .. " marked " .. tostring(lit) .. " instead of " .. expected)
+            em.State.Exit("test")
+            Settle()
+            M.Theme.ReducedMotionEnabled, M.Theme.PlayNeonFlash = motion, flash
+            cfg.isEnabled, cfg.getFrame = enabled, source
+        end
+        EnterPart("Power", "power_player", true)
+        EnterPart("Power", "power_player", false)
+        EnterPart("Castbar", "castbar_player", true)
+        EnterPart("Class resource", "classpower", true)
+        EnterPart("Castbar time", "castbar_player", true, true)
+        EnterPart("Castbar", "castbar_player", true, false, true)
+        power.getFrame = get
+        assert(em.State.Enter("player"))
+    end
     for _, lane in ipairs({ "debuff", "buff" }) do
         local part = lane == "debuff" and "Debuffs" or "Buffs"
         em.Focus.SetSelection(scope, "auras", lane, { menu = false })
