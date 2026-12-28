@@ -162,8 +162,8 @@ local function IsHiddenFrameParent(parent)
 end
 
 local function FlushLooseFrames()
-    -- Protected Blizzard frames cannot always be hidden or reparented while
-    -- combat is active. Queue the intended changes and replay them on regen.
+    -- Regen can arrive under a new lockdown. Keep the queues and watcher armed.
+    if InCombatLockdown and InCombatLockdown() then return false end
     for frame in next, pendingHide do
         pendingHide[frame] = nil
         if frame and (frame.HideBase or frame.Hide) then
@@ -188,6 +188,7 @@ local function FlushLooseFrames()
     if watcher then
         watcher:UnregisterEvent("PLAYER_REGEN_ENABLED")
     end
+    return true
 end
 
 local function EnsureWatcher()
@@ -206,11 +207,9 @@ local function FlushEditModeLooseFrames()
             EventRegistry:UnregisterCallback("EditMode.Exit", editModeCallbackOwner)
         end
     end
-    if InCombatLockdown and InCombatLockdown() == true then
+    if not FlushLooseFrames() then
         EnsureWatcher():RegisterEvent("PLAYER_REGEN_ENABLED")
-        return
     end
-    FlushLooseFrames()
 end
 
 local function ResetParent(frame, parent)

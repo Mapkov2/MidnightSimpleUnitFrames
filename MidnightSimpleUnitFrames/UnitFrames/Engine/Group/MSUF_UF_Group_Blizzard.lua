@@ -897,6 +897,8 @@ end
 
 local function OnEvent(self, event, arg1)
   if event == "PLAYER_REGEN_ENABLED" then
+    -- Keep both hard hides and small-raid parent changes queued for the next regen.
+    if InCombat() then return end
     if not blizzardEventsActive then return StopBlizzardOwnership() end
     RefreshRosterEventRegistration()
     FlushPending()

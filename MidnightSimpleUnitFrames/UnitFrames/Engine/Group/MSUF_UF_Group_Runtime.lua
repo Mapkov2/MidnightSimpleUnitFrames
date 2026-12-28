@@ -1207,6 +1207,8 @@ local function RuntimeOnEvent(self, event, unit)
     return
   end
   if event == "PLAYER_REGEN_ENABLED" then
+    -- InCombat() includes the roster freeze that only this handler can release.
+    if InCombatLockdown() then return end
     -- The short out-of-combat rez window must expire before its sampler resumes.
     GF.healthClassRosterRevision = (GF.healthClassRosterRevision or 0) + 1
     SyncCombatState(false)

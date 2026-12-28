@@ -93,6 +93,19 @@ h:LeaveCombat()
 h:RunTimers()
 assert(forces >= 6, "cancelled reanchor was not replayed after combat")
 
+-- Another pull can start after regen queued the repair but before its timer runs.
+local prior = forces
+env.MSUF_ApplyMsufScale(1.25)
+h:EnterCombat()
+h:RunTimers()
+h:LeaveCombat()
+h:EnterCombat()
+h:RunTimers()
+assert(forces == prior, "queued reanchor wrote during the next combat")
+h:LeaveCombat()
+h:RunTimers()
+assert(forces == prior + 1, "second regen lost or duplicated the queued reanchor")
+
 local before = forces
 h:Event("PLAYER_ENTERING_WORLD")
 h:RunTimers()

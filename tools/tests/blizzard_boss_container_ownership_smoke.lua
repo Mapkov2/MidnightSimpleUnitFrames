@@ -163,6 +163,8 @@ for _, frame in ipairs(roots) do
     frame:SetParent(env.UIParent)
     assert(frame:GetParent() == env.UIParent, "protected reparent was not deferred")
 end
+-- A stale combat-end notification must leave the watcher and its work intact.
+world:FireEvent("PLAYER_REGEN_ENABLED")
 widgets:SetCombat(false)
 world:FireEvent("PLAYER_REGEN_ENABLED")
 for _, frame in ipairs(roots) do assert(not frame:IsVisible(), "regen did not suppress the restored native root") end
@@ -172,6 +174,37 @@ for _, frame in ipairs(roots) do
     assert(probes[frame].parents == parentWrites[frame], "ownership watcher kept running after the queue drained")
 end
 
+-- Edit Mode owns the wait until it closes. If combat started in the meantime,
+-- the exit callback must rearm the idle regen watcher before it lets go.
+do
+    local registry, manager = env.EventRegistry, env.EditModeManagerFrame
+    local exit, owner
+    env.EditModeManagerFrame = { IsShown = function() return true end }
+    env.EventRegistry = {
+        RegisterCallback = function(_, event, callback, key)
+            assert(event == "EditMode.Exit" and not exit)
+            exit, owner = callback, key
+        end,
+        UnregisterCallback = function(_, event, key)
+            assert(event == "EditMode.Exit" and key == owner)
+            exit = nil
+        end,
+    }
+    local frame = compact or legacy
+    local hidden = frame:GetParent()
+    frame:SetParent(env.UIParent)
+    local writes = probes[frame].parents
+    assert(exit and frame:GetParent() == env.UIParent, "Edit Mode did not defer the parent change")
+    env.EditModeManagerFrame = manager
+    widgets:SetCombat(true)
+    exit(owner)
+    env.EventRegistry = registry
+    assert(not exit, "Edit Mode retained its exit callback")
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    widgets:LeaveCombat()
+    assert(frame:GetParent() == hidden and probes[frame].parents == writes + 1, "Edit Mode lost the deferred parent")
+end
+
 -- Initial suppression can also arrive from a combat-deferred profile apply.
 -- Newly encountered protected roots retain their state until regen.
 local fresh = NativeFrame(flavor == "Mainline" and "BossFrameContainer" or "BossTargetFrameContainer")
@@ -179,8 +212,10 @@ widgets:SetCombat(true)
 apply()
 assert(fresh:IsVisible() and probes[fresh].hides == 0 and probes[fresh].parents == 0,
     "initial protected hide/reparent ran during combat")
+world:FireEvent("PLAYER_REGEN_ENABLED")
 widgets:SetCombat(false)
 world:FireEvent("PLAYER_REGEN_ENABLED")
 assert(not fresh:IsVisible() and probes[fresh].hooks == 1, "initial combat suppression was lost at regen")
+assert(probes[fresh].hides == 1 and probes[fresh].parents == 1, "protected suppression must replay exactly once")
 local scope = compact and "native/legacy/compact, arena" or "native/legacy, absent compact containers"
 print("PASS Blizzard boss container ownership " .. flavor .. ": " .. scope .. ", combat, reparent and bounded apply")

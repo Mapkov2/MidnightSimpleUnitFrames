@@ -330,9 +330,16 @@ local function FrozenRoster(zone, raidAsParty)
   end
   h:RunDeferred()
   AssertFrozen("ordinary unit updates")
+  -- Keep the instance freeze and its pending changes until an unlocked regen.
+  h:Event("PLAYER_REGEN_ENABLED")
+  assert(h.GF._raidRosterCombatActive and h.GF._instanceRosterFrozen and header._msufRaidRosterFrozen
+    and header:GetAttribute("_ignore") and h.GF._pendingGroupRuntime, "locked regen released the instance roster")
+  AssertFrozen("locked regen")
   assert(#h.violations == 0, h.violations[1])
   h:LeaveCombat()
   h:RunDeferred()
+  assert(not h.GF._instanceRosterFrozen and not header._msufRaidRosterFrozen and not header:GetAttribute("_ignore"),
+    "unlocked regen left the instance roster frozen")
   assert(Ordered(h, assert(h.GF.headers[kind])) == table.concat(h.units, ","), "regen failed to reconcile latest slots")
   for _, unit in ipairs(h.units) do
     local frame = assert(h.GF.FrameForUnit(unit))
@@ -700,7 +707,7 @@ local function PartyAlongsideRaid()
   assert(#h.violations == 0, h.violations[1])
 end
 
-local function NativeRaidWorld()
+local function NativeRaidWorld(withParty)
   local proxy, driver, owner
   local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
   local function Tick(h)
@@ -739,6 +746,12 @@ local function NativeRaidWorld()
   end
   local parent = h.env.CreateFrame("Frame", nil, h.env.UIParent)
   local container = h.env.CreateFrame("Frame", "CompactRaidFrameContainer", parent)
+  if withParty then
+    local nativeParty = h.env.CreateFrame("Frame", "PartyFrame", parent)
+    h.Protect(container)
+    h.Protect(nativeParty)
+    h.env.PartyFrame = nativeParty
+  end
   h.env.CompactRaidFrameContainer = container
   local gf = h.GF
   local party, raid = gf.GetConf("party"), gf.GetConf("raid")
@@ -790,9 +803,26 @@ local function StopNativeRaidFallback(stage)
 end
 
 local function NativeRaidFallbackAlongsideParty()
-  local h, proxy, owner, container, parent, Tick, secrets = NativeRaidWorld()
+  local h, proxy, owner, container, parent, Tick, secrets = NativeRaidWorld(true)
   local gf = h.GF
   local party, raid = gf.GetConf("party"), gf.GetConf("raid")
+  local nativeParty = h.env.PartyFrame
+
+  -- Blizzard can restore either protected container while the addon cannot.
+  local hiddenParent = nativeParty:GetParent()
+  assert(hiddenParent ~= parent and not nativeParty:IsShown(), "party fixture must start hard-hidden")
+  h.widgets:SetCombat(true)
+  h.RunSecure(function()
+    nativeParty:SetParent(parent)
+    container:SetParent(parent)
+  end)
+  h:Event("PLAYER_REGEN_ENABLED")
+  assert(#h.violations == 0, h.violations[1])
+  assert(nativeParty:GetParent() == parent and container:GetParent() == parent, "locked regen reclaimed a container")
+  h:LeaveCombat()
+  assert(container:GetParent() == proxy, "locked regen lost the pending small raid parent")
+  assert(nativeParty:GetParent() == hiddenParent, "locked regen lost the pending party parent")
+  h:RunDeferred()
   party.showPartyInRaid = true
   gf.RefreshHeaderLayout("party")
   h:RunDeferred()
@@ -820,7 +850,6 @@ local function NativeRaidFallbackAlongsideParty()
   Tick(h)
   assert(not Visible(container), "legacy behavior must return when the parallel setting is off")
 
-  h.Protect(container)
   local function Replace(enabled)
     party.smallRaidAsParty = enabled
     gf.RefreshHeaderLayout("party")
