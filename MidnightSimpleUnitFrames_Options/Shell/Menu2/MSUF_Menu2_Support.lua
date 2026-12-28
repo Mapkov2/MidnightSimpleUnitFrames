@@ -291,6 +291,9 @@ local function AddTooltip(widget, title, body, opts)
 end
 ExportPublic("MSUF_AddTooltip", MSUF.Optional("MSUF_AddTooltip") or AddTooltip)
 M.AddTooltip = M.AddTooltip or AddTooltip
+function M.HideOwnedTooltip(widget)
+    if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == widget then GameTooltip:Hide() end
+end
 -- Rebuild the text only. Replaying OnEnter would also run the button's other hover hooks.
 function M.RefreshOwnedTooltip(widget)
     if widget and widget._msuf2TooltipTarget and GameTooltip and GameTooltip.GetOwner
@@ -969,16 +972,16 @@ function M.ResolveGameplaySpellInput(value)
     local linkID = text:match("[Ss][Pp][Ee][Ll][Ll]:(%d+)")
     if linkID then return tonumber(linkID) or 0 end
     local asNumber = tonumber(text)
-    if asNumber then return floor(asNumber + 0.5) end
+    if asNumber then return asNumber end
     if C_Spell and type(C_Spell.GetSpellInfo) == "function" then
         local info = C_Spell.GetSpellInfo(text)
         if type(info) == "table" and info.spellID then return tonumber(info.spellID) or 0 end
     end
     if text ~= "" and GetSpellInfo then
         local _, _, _, _, _, _, spellID = GetSpellInfo(text)
-        return tonumber(spellID) or 0
+        return tonumber(spellID)
     end
-    return 0
+    -- Only a deliberately cleared field means zero. A misspelling has no ID.
 end
 function M.GetGameplaySpellName(id)
     id = tonumber(id) or 0
@@ -1024,6 +1027,10 @@ function M.SeedGameplayMeleeSpellScope(scope)
 end
 function M.SetGameplayMeleeSpellID(value)
     local spellID = M.ResolveGameplaySpellInput(value)
+    if not spellID or spellID < 0 or spellID >= 2147483647 or spellID % 1 ~= 0 then
+        M.ShowStatusFeedback("Check the spell name or ID.", "warning", 3)
+        return false
+    end
     local g = GameplayDB()
     local specID = g.meleeSpellPerSpec and M.GetGameplayPlayerSpecID()
     if specID then
@@ -1055,11 +1062,9 @@ function M.PercentValue(value)
     return tostring(floor((tonumber(value) or 0) * 100 + 0.5)) .. "%"
 end
 function M.ParsePercentValue(text)
-    local raw = tostring(text or "")
-    local value = tonumber((raw:gsub("%%", ""):gsub(",", ".")))
-    if value == nil then return nil end
-    if raw:find("%%") or value > 1 then return value / 100 end
-    return value
+    -- The field always shows percent. Typing 1 means the same as typing 1%.
+    local value = tonumber((tostring(text or ""):gsub("%%%s*$", ""):gsub(",", ".")))
+    return value and value / 100
 end
 function M.UsePercentInput(widget)
     if widget and widget.SetValueFormatter then widget:SetValueFormatter(M.PercentValue) end
@@ -1294,7 +1299,7 @@ for tip in ([[
 Bigger steps: Hold SHIFT (5x) or CTRL (10x) while clicking slider buttons to change values faster.|]] ..
 [[Wheel sliders: Hold SHIFT + Mouse Wheel over a slider for single-step adjustments.|]] ..
 [[Quick reset: If something feels off, try /msuf reset for frame positions.|]] ..
-[[Factory reset: Use Dashboard > Display and recovery > MSUF Factory Reset or /msuf fullreset confirm + /reload.|]] ..
+[[Factory reset: Open Dashboard > Display and recovery > MSUF Factory Reset or type /msuf fullreset and follow the instructions in chat.|]] ..
 [[Edit Mode: Use Edit Mode to move frames quickly, then fine-tune with the position popup.|]] ..
 [[Profiles safety: Create a new profile before big experiments so you can switch back instantly.|]] ..
 [[Colors: The Colors tab lets you customize fonts, bars, castbars and highlights.|]] ..

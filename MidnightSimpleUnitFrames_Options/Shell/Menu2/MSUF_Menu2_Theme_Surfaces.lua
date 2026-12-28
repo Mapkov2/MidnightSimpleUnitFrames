@@ -868,10 +868,9 @@ function T.PlayNeonFlash(frame, kind, opts)
         frame._msuf2NeonFlash = flash
     end
     flash:SetVertexColor(color[1], color[2], color[3], opts.alpha or 0.26)
-    flash:SetAlpha(opts.alpha or 0.26)
-    flash:Show()
     local group = flash._msuf2FlashGroup
     if group and group.Stop then group:Stop() end
+    flash:Show()
     if T.ReducedMotionEnabled() then
         flash:SetAlpha(0)
         flash:Hide()
@@ -884,12 +883,16 @@ function T.PlayNeonFlash(frame, kind, opts)
             flash._msuf2FlashGroup = group
             flash._msuf2FlashAlpha = group:CreateAnimation("Alpha")
             if group.SetScript then
-                group:SetScript("OnFinished", function()
+                local function Rest()
                     if flash.SetAlpha then flash:SetAlpha(0) end
                     if flash.Hide then flash:Hide() end
-                end)
+                end
+                group:SetScript("OnFinished", Rest)
+                -- A menu that hides stops every menu animation: a wash on a frame outside it must not stay.
+                group:SetScript("OnStop", Rest)
             end
         end
+        flash:SetAlpha(opts.alpha or 0.26)
         ConfigureAlphaAnim(flash._msuf2FlashAlpha, opts.alpha or 0.26, 0, opts.duration or 0.70, "OUT")
         group:Play()
     else

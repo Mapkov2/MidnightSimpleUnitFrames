@@ -115,7 +115,8 @@ env.IsControlKeyDown = function() return false end
 assert(focused, "Ctrl+F did not focus the header search field")
 assert(box._msuf2SearchPlaceholder:IsShown() and box._msuf2SearchPlaceholder:GetText() == M.Tr("How do I hide the combat timer?"),
     "an empty focused field did not show a usable example question")
-assert(not M.Search._RenderContext.SEARCH_STATE.sliceQueued, "focus alone started a search")
+assert(M.Search._RenderContext.SEARCH_STATE.sliceQueued and not M.Search._RenderContext.SEARCH_STATE.request and not M.searchResultsPending,
+    "focus alone must build the index and ask for nothing")
 
 -- Typing lists matches under the field, as wide as the field; arrows move the pick; Enter opens it.
 local function Type(text)
@@ -273,6 +274,15 @@ end
 local wide = CheckHeader(1460, "wide")
 assert(box:GetWidth() == 690 and wide.field.left == 186, "wide: the field is not where the picture has it")
 assert(status.profileText:IsShown() and status.versionText:IsShown(), "wide: the profile or version line gave way")
+-- The profile line opens the profiles page and changes no profile.
+do
+    local button, page, profile = assert(status.profileButton, "the profile line is no button"), M.activeKey, env.MSUF_ActiveProfile
+    local _, text, _, _, _ = button:GetPoint(1)
+    assert(button:IsShown() and text == status.profileText, "the button does not cover the profile line")
+    button:Click("LeftButton")
+    assert(M.activeKey == "profiles" and env.MSUF_ActiveProfile == profile, "the profile line did not open the profiles page")
+    M.SelectPage(page)
+end
 assert(M.ActiveEditUnitKey and status.editModeButton._msuf2Label:GetText() == M.Tr("Move & resize"), "shared Edit Mode label")
 -- Each half highlights independently. Our stubs leave the native enable/disable scripts to the caller.
 do
@@ -318,7 +328,7 @@ Label(status.seeNewFeaturesButton, "Changelog entries")
 Label(status.resetPageButton, "Reset every group here")
 local smallest = 900 - 32 - 200 - M.Theme.spacing.sm
 CheckHeader(smallest, "smallest")
-assert(status._msuf2HeaderStacked and not status.profileText:IsShown() and not status.versionText:IsShown(),
+assert(status._msuf2HeaderStacked and not status.profileText:IsShown() and not status.profileButton:IsShown() and not status.versionText:IsShown(),
     "smallest: the profile and version lines did not give way")
 -- In between the field shrinks before the lines give way.
 Label(status.editModeButton, "Move & resize")
@@ -362,7 +372,7 @@ end
 MenuWorld.FireScript(box, "OnEscapePressed")
 MenuWorld.FireScript(box, "OnEscapePressed")
 
--- A typed query waiting on "Searching…" builds the index in 8 ms slices; a warm-up without a query keeps 2 ms.
+-- A warm-up nobody waits for builds the index in 2 ms slices, the focused field and a waiting query in 8 ms.
 local staticIndex = M.Search.StaticIndex
 local advance, slices = staticIndex.Advance, {}
 staticIndex.Advance = function(deadline)
@@ -379,9 +389,79 @@ local function FirstSlice(run)
 end
 local slice = FirstSlice(M.SearchBridge.WarmSearchIndex)
 assert(slice == 2, "a warm-up without a query took a " .. tostring(slice) .. " ms slice")
-box:SetFocus()
+slice = FirstSlice(function() box:SetFocus() end)
+assert(slice == 8, "the focused field did not start the build in 8 ms slices: " .. tostring(slice))
 slice = FirstSlice(function() Type("castbar") end)
 assert(slice == 8, "a typed query waited on a " .. tostring(slice) .. " ms slice")
+-- On a slow computer the wait's share doubles after one and after two seconds. The next search starts smooth again.
+do
+    local now, spent, getTime, stopwatch, step = 100, 0, env.GetTime, env.debugprofilestop, staticIndex.Advance
+    env.GetTime = function() return now end
+    env.debugprofilestop = function() return stopwatch() + spent end
+    staticIndex.Advance = function(deadline)
+        local done = step(deadline)
+        if #slices > 5 then return done end
+        now, spent = now + 0.6, spent + 40
+        return false
+    end
+    for _ = 1, 2 do
+        FirstSlice(function() Type("castbar") end)
+        assert(table.concat(slices, " ", 1, 6) == "8 8 16 16 32 32", "a long wait took " .. table.concat(slices, " ") .. " ms")
+    end
+    env.GetTime, env.debugprofilestop, staticIndex.Advance = getTime, stopwatch, step
+end
+-- An opened hit leaves its words in the field: the refresh behind the page nobody waits for stays small.
+MenuWorld.FireScript(box, "OnEnterPressed")
+Drain()
+assert(not palette:IsShown() and not focused and box:GetText() == "castbar", "the hit did not open")
+slice = FirstSlice(function() assert(M.searchResultsPending, "the kept words did not refresh") end)
+assert(slice == 2, "a hidden refresh took a " .. tostring(slice) .. " ms slice")
+-- A link that opens once the index is there is waited for.
+local opened
+slice = FirstSlice(function() M.Search._CoreAPI.WhenIndexReady(function() opened = true end) end)
+assert(opened and slice == 8, "a waiting link took a " .. tostring(slice) .. " ms slice")
+box:SetFocus()
+-- The first letter, and emptying the field again, leave the running build alone.
+staticIndex.ClearCache()
+M.SearchBridge.MarkSearchIndexDirty()
+M.SearchBridge.WarmSearchIndex()
+local tick, stopwatch = 0, env.debugprofilestop
+env.debugprofilestop = function() tick = tick + 1 return tick end
+mw:RunTimers(1)
+local searchState = M.Search._RenderContext.SEARCH_STATE
+local build = assert(searchState.indexQueue, "the warm-up did not start a build")
+for _, text in ipairs({ "c", "" }) do
+    setText(box, text)
+    MenuWorld.FireScript(box, "OnTextChanged", true)
+    assert(searchState.indexQueue == build and searchState.sliceQueued and not searchState.request, "a short query stopped the build")
+end
+env.debugprofilestop = stopwatch
+Drain()
+assert(searchState.recordsReady, "the build did not finish after a short query")
+MenuWorld.FireScript(box, "OnEscapePressed")
+MenuWorld.FireScript(box, "OnEscapePressed")
+-- So does emptying it on the results page, which goes back to the page before.
+staticIndex.ClearCache()
+M.SearchBridge.MarkSearchIndexDirty()
+env.debugprofilestop = function() tick = tick + 1 return tick end
+M.Search._CoreAPI.OpenSearchResults("castbar")
+mw:RunTimers(1)
+build = assert(M.activeKey == "search" and searchState.indexQueue, "the results page did not start a build")
+setText(box, "")
+M.SearchBridge.RunSearchInputQuery("", true)
+assert(M.activeKey ~= "search" and searchState.indexQueue == build, "leaving the results page threw the build away")
+env.debugprofilestop = stopwatch
+Drain()
+-- A provider that raises costs its own rows, not the search.
+local calls = 0
+assert(M.RegisterSearchProvider("broken", function() calls = calls + 1 error("broken provider") end))
+M.Search._CoreAPI.OpenSearchResults("castbar")
+local fine, message = pcall(Drain)
+assert(calls == 1 and not fine and tostring(message):find("broken provider", 1, true), "the provider did not raise")
+Drain()
+assert(calls == 1 and not M.searchResultsPending and #M.searchResults > 0, "a broken provider left the search waiting")
+assert(M.RegisterSearchProvider("broken", function() return {} end))
+Drain()
 MenuWorld.FireScript(box, "OnEscapePressed")
 MenuWorld.FireScript(box, "OnEscapePressed")
 

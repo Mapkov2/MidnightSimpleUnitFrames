@@ -96,14 +96,36 @@ function M.ActiveEditUnitKey()
     local page = unitPage and unitPage.UNIT_PAGES[M.activeKey]
     return page and page.unit or nil
 end
+-- Once the menu is parked, the element it was editing lights up once on its own mover: the open page's frame, or the Suite element
+-- its page handed over. A page without one (All frames, a Suite page's shared tab) lights nothing, nor does combat or a restore.
+local TARGET_FLASH = { alpha = 0.6, duration = 1.1 }
+local function EditTargetKey(em)
+    local key = em.State.GetUnitKey()
+    if not key or key == M.ActiveEditUnitKey() then return key end
+    local record, id = em.ExternalElements.GetRecord(key), tostring(M.activeKey):match("^suite_(.+)$")
+    return record and id and record.owner == "MSUFSuite." .. id and key or nil
+end
+-- The window's OnHide: the end of the glide into the bar. It takes the target whatever happens, so none waits for a later hide.
+local function FlashEditTarget(frame)
+    local key = frame._msuf2EditTarget
+    if not key then return end
+    frame._msuf2EditTarget = nil
+    if IsEditModeCombatLocked() or not (frame._msuf2EditModeParked and frame._msuf2Minimized and IsEditModeActive()) then return end
+    local em = MSUF.Require("MSUF_EM2", FILE)
+    local mover = em.State.GetUnitKey() == key and em.Movers.Get(key)
+    if mover and mover:IsVisible() then T.PlayNeonFlash(mover, "info", TARGET_FLASH) end
+end
 -- Edit Mode started from the toolbar or Move on screen parks the window in its
 -- minimized bar, so the frames are free to drag, and the window returns when Edit Mode ends.
--- Every mover stays movable; only the Edit Mode "Selected only" button isolates one.
-function M.ParkMenuForEditMode()
+function M.ParkMenuForEditMode(onMoversReady)
     local frame = M.frame
     if not (frame and frame:IsShown() and IsEditModeActive()) or frame._msuf2Minimized then return false end
     if not MinimizeSlashMenuWindow(frame) then return false end
     frame._msuf2EditModeParked = true
+    -- Reduced motion hides the window at once: then there is no effect to wait for.
+    local em = MSUF.Optional("MSUF_EM2")
+    if em and em.Movers then em.Movers.onEntry = onMoversReady end
+    frame._msuf2EditTarget = frame:IsShown() and em and EditTargetKey(em) or nil
     return true
 end
 -- A window the player restored, minimized again or closed in between is left
@@ -517,7 +539,7 @@ end
 -- Header geometry, used by BuildWindowChrome and LayoutWindowHeader (see there).
 local HEADER_PAD, HEADER_GAP, HEADER_BUTTON_GAP, HEADER_BUTTON_RIGHT, HEADER_PROFILE_X = 16, 16, 12, 24, 24
 local HEADER_FIELD_X, HEADER_FIELD_MIN_W, HEADER_FIELD_MAX_W, HEADER_FIELD_H, HEADER_STACKED_FIELD_H = 186, 220, 690, 36, 24
-local HISTORY_HALF_W = 30
+local HISTORY_HALF_W, HEADER_LINK_GAP = 30, 14
 local HEADER_ARROWS_RIGHT, HEADER_LINE_MIN_W = HEADER_PROFILE_X + 2 * HISTORY_HALF_W, 40
 
 local function HistoryNavButton(status, isBack, onClick)
@@ -578,6 +600,80 @@ local function HistoryNavButton(status, isBack, onClick)
     return btn
 end
 
+-- The profile line is the way to the profiles page: hovered it lights up, and the arrow says a page opens.
+local PROFILE_ARROW_W = 16
+local function BuildProfileButton(status, text)
+    local button = PixelLayoutRegion(CreateFrame("Button", nil, status))
+    button:SetHeight(20)
+    button:SetPoint("LEFT", text, "LEFT", 0, 0)
+    button:SetPoint("RIGHT", text, "RIGHT", PROFILE_ARROW_W, 0)
+    button._msuf2SkipHistoryCheckpoint = true
+    local arrow = PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK"))
+    arrow:SetSize(10, 10)
+    arrow:SetPoint("RIGHT", button, "RIGHT", -2, 0)
+    arrow:SetTexture(T.media.collapseArrow)
+    local function Paint(color)
+        text:SetTextColor(color[1], color[2], color[3], 1)
+        arrow:SetVertexColor(color[1], color[2], color[3], 0.9)
+    end
+    Paint(T.colors.muted)
+    button:SetScript("OnEnter", function() Paint(T.colors.text) end)
+    button:SetScript("OnLeave", function() Paint(T.colors.muted) end)
+    button:SetScript("OnClick", function()
+        M.Widgets.PlayMenuClickSound()
+        M.SelectPage("profiles")
+    end)
+    M.AddTooltip(button, "Profiles", "Switch, create or copy profiles.", { hook = true })
+    return button
+end
+-- Header texts that copy their web page. A faint rule marks them at rest; drags go on to the window behind them.
+local HOMEPAGE_URL = "https://msuf.dev/"
+local CORE_URL = "https://www.curseforge.com/wow/addons/midnightsimpleunitframes"
+local SUITE_URL = "https://www.curseforge.com/wow/addons/msuf-suite"
+local function BuildHeaderLink(f, parent, title, url)
+    local button = PixelLayoutRegion(CreateFrame("Button", nil, parent))
+    button._msuf2SkipHistoryCheckpoint = true
+    local rule = PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK"))
+    rule:SetHeight(1)
+    rule:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    rule:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    local accent = T.colors.accent
+    local function Paint(alpha) rule:SetColorTexture(accent[1], accent[2], accent[3], alpha) end
+    local function Rest() Paint(0.30) end
+    Rest()
+    button:SetScript("OnEnter", function() Paint(1) end)
+    button:SetScript("OnLeave", Rest)
+    button:SetScript("OnHide", function(self)
+        Rest()
+        if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+    end)
+    -- A drag released over the link still clicks it: that click copies nothing.
+    local dragged
+    button:SetScript("OnMouseDown", function() dragged = nil end)
+    button:SetScript("OnClick", function()
+        if dragged then return end
+        M.Widgets.PlayMenuClickSound()
+        MSUF.Require("MSUF_ShowCopyLink", FILE)(title, url)
+    end)
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", function()
+        dragged = true
+        f:GetScript("OnDragStart")(f)
+    end)
+    button:SetScript("OnDragStop", function() f:GetScript("OnDragStop")(f) end)
+    M.AddTooltip(button, title, url, { hook = true })
+    return button
+end
+local function TextWidth(text)
+    return math.ceil((text.GetUnboundedStringWidth or text.GetStringWidth)(text)) + 2
+end
+local function BuildVersionLink(f, status, text, title, url)
+    local button = BuildHeaderLink(f, status, title, url)
+    button:SetHeight(18)
+    button:SetPoint("LEFT", text, "LEFT", 0, 0)
+    button:SetPoint("RIGHT", text, "RIGHT", 0, 0)
+    return button
+end
 local function BuildHistoryPill(status)
     local back = HistoryNavButton(status, true, function() M.GoBackPage() end)
     local forward = HistoryNavButton(status, false, function() M.GoForwardPage() end)
@@ -618,6 +714,11 @@ local function BuildWindowChrome(state)
     f._msufNavStack = nav
     M.nav = nav
     local buildRows = BuildNav(nav, true)
+    -- Parented to the logo, so the folded rail takes the target away with the brand.
+    local brandIcon = nav._msuf2BrandIconFrame
+    nav._msuf2BrandLink = BuildHeaderLink(f, brandIcon, "MSUF Homepage", HOMEPAGE_URL)
+    nav._msuf2BrandLink:SetPoint("TOPLEFT", brandIcon, "TOPLEFT", 0, 0)
+    nav._msuf2BrandLink:SetSize(brandIcon:GetWidth() + 8 + TextWidth(nav._msuf2BrandTitle), brandIcon:GetHeight())
     InstallSupportLinkStrip(f)
     -- Undo/redo for every page, under the page area; the page area ends above it.
     local historyStrip = T.Panel(content, nil, T.colors.glassStatus or T.colors.header, T.colors.borderSoft)
@@ -698,7 +799,11 @@ local function BuildWindowChrome(state)
     M.RefreshPageHistoryNav()
     status.backButton, status.forwardButton = histBack, histForward
     status.profileText = StatusText("LEFT", status, "LEFT", HEADER_PROFILE_X, 15)
+    status.profileButton = BuildProfileButton(status, status.profileText)
     status.versionText = StatusText("RIGHT", status, "RIGHT", -HEADER_PAD, 15, "RIGHT", 0.50)
+    status.suiteText = StatusText("RIGHT", status, "RIGHT", -HEADER_PAD, 15, "RIGHT", 0.50)
+    status.versionLink = BuildVersionLink(f, status, status.versionText, "CurseForge: MSUF", CORE_URL)
+    status.suiteLink = BuildVersionLink(f, status, status.suiteText, "CurseForge: MSUF Suite", SUITE_URL)
     status.feedbackText = StatusText("RIGHT", status, "RIGHT", -HEADER_PAD, 15, "RIGHT", 0)
     status.text = status.profileText
     -- The menu's one search field. Callers reach it as M.nav.searchBox, the name the rail field had.
@@ -751,8 +856,31 @@ local function LayoutWindowHeader(status)
         feedback:SetPoint("RIGHT", status, "RIGHT", -HEADER_PAD, 15)
         feedback:SetWidth(max(1, width - HEADER_PAD - left - fieldW - HEADER_GAP))
     end
-    PlaceHeaderLine(status.profileText, left - HEADER_GAP - HEADER_PROFILE_X, not stacked)
-    PlaceHeaderLine(status.versionText, width - HEADER_PAD - left - fieldW - HEADER_GAP, not stacked)
+    local profile, profileRoom = status.profileText, left - HEADER_GAP - HEADER_PROFILE_X - PROFILE_ARROW_W
+    PlaceHeaderLine(profile, min(profileRoom, TextWidth(profile)), not stacked)
+    status.profileButton:SetShown(profile:IsShown())
+    -- The Suite version stands at the right edge, the Core version left of it; without the Suite the Core takes the edge.
+    local version, suite = status.versionText, status.suiteText
+    local room = width - HEADER_PAD - left - fieldW - HEADER_GAP
+    local hasVersion, hasSuite = (version:GetText() or "") ~= "", (suite:GetText() or "") ~= ""
+    local versionW = hasVersion and min(room, TextWidth(version)) or room
+    local suiteRoom = room - (hasVersion and versionW + HEADER_LINK_GAP or 0)
+    local suiteW = hasSuite and min(suiteRoom, TextWidth(suite)) or 0
+    -- The minimum is for the room, not the text: a short "v8.0" still shows.
+    suite:SetWidth(max(1, suiteW))
+    suite:SetShown(not stacked and hasSuite and suiteRoom >= HEADER_LINE_MIN_W)
+    version:SetWidth(max(1, versionW))
+    version:SetShown(not stacked and room >= HEADER_LINE_MIN_W)
+    version:ClearAllPoints()
+    if suite:IsShown() then
+        version:SetPoint("RIGHT", suite, "LEFT", -HEADER_LINK_GAP, 0)
+    else
+        version:SetPoint("RIGHT", status, "RIGHT", -HEADER_PAD, 15)
+    end
+    -- A status message covers both lines (InstallWindowFeedback), so their targets go with them.
+    local covered = status._msuf2FeedbackShown
+    status.versionLink:SetShown(not covered and hasVersion and version:IsShown())
+    status.suiteLink:SetShown(not covered and hasSuite and suite:IsShown())
     if back.returnLink then
         back.returnLink.room = left - HEADER_ARROWS_RIGHT - HEADER_GAP - 6
         back.returnLink:Fit()
@@ -779,6 +907,9 @@ local function InstallWindowFeedback(f)
         feedback:SetAlpha(0)
         feedback:SetText("")
         f.status.versionText:SetAlpha(0.50)
+        f.status.suiteText:SetAlpha(0.50)
+        f.status._msuf2FeedbackShown = nil
+        LayoutWindowHeader(f.status)
     end
     MenuRuntime:SetQuiesceSettler("status-feedback", ClearStatusFeedback)
     --- translated = true marks text the caller translated already (a formatted
@@ -794,6 +925,10 @@ local function InstallWindowFeedback(f)
         if feedback.SetTextColor then feedback:SetTextColor(color[1], color[2], color[3], color[4] or 1) end
         feedback:SetAlpha(1)
         f.status.versionText:SetAlpha(0)
+        f.status.suiteText:SetAlpha(0)
+        f.status._msuf2FeedbackShown = true
+        f.status.versionLink:Hide()
+        f.status.suiteLink:Hide()
         if T.PlayMotion then T.PlayMotion(feedback, "controlFocusIn", { fromAlpha = 0.25, toAlpha = 1, duration = 0.10 }) end
         local delay = tonumber(seconds) or 1.4
         local fade = C_Timer.After(delay, function()
@@ -833,7 +968,7 @@ local function BuildWindowToolbar(state)
         end
         local active = IsEditModeActive and IsEditModeActive()
         MSUF.Require("MSUF_SetMSUFEditModeDirect", FILE)(not active, not active and M.ActiveEditUnitKey() or nil)
-        if not active and M.ParkMenuForEditMode() then return end
+        if not active and M.ParkMenuForEditMode(M.EditorPilot and M.EditorPilot.FocusEditMover) then return end
         RefreshDashboardEditModeButton()
         if f.RefreshStatus then f:RefreshStatus() end
     end
@@ -975,12 +1110,10 @@ local function InstallWindowStatusRuntime(state)
                     and M.FormatSuiteTitle(overview) or ""
             end
         end
-        if suiteVersionText and suiteVersionText ~= "" then
-            versionText = versionText ~= "" and (versionText .. "  -  " .. suiteVersionText) or suiteVersionText
-        end
         -- The one condition that limits the next action leads the version line.
         if InCombatLockdown() then versionText = "|cffef4444" .. L.inCombat .. "|r  " .. versionText end
         SetCachedText(status, "_msuf2VersionText", sbVersion, versionText)
+        SetCachedText(status, "_msuf2SuiteVersionText", status.suiteText, suiteVersionText or "")
         RefreshDashboardEditModeButton()
         RefreshToolbarPageReset()
         if RefreshSeeNewFeaturesBadge then RefreshSeeNewFeaturesBadge() end
@@ -1184,6 +1317,8 @@ local function InstallWindowLifecycle(state)
             local reason = M.IsConfigCombatLocked and M.IsConfigCombatLocked() and "combat" or "menu-hide"
             MenuRuntime:Quiesce(reason)
         end
+        -- After Quiesce, which stops every menu animation.
+        FlashEditTarget(f)
         M.AttachRuntimeUI(false)
         f._msuf2Closing = nil
     end)

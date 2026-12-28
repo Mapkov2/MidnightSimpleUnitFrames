@@ -43,7 +43,10 @@ local function PaintHeaderButton(button, action)
         W.SetControlEnabled(button, enabled == true)
         if action.tip and not button._msuf2HeaderTipSet then
             button._msuf2HeaderTipSet = true
-            M.AddTooltip(button, action.tip[1], action.tip[2], { hook = true })
+            button:HookScript("OnHide", M.HideOwnedTooltip)
+            M.AddTooltip(button, function(self) return self.action and self.action.tip and self.action.tip[1] end,
+                function(self) return self.action and self.action.tip and self.action.tip[2] end,
+                { hook = true, enabled = function(self) return self.action and self.action.tip ~= nil end })
         end
     end
 end

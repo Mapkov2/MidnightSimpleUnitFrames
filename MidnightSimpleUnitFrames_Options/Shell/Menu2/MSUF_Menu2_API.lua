@@ -43,7 +43,10 @@ local function OpenExactSettingControl(settingKey, label, pageKey)
     local exactTarget = { pageKey = pageKey, settingKey = settingKey }
     local static = M.Search and M.Search.StaticIndex
     if static and not static.IsDecoded() then
-        return M.Search._CoreAPI.WhenIndexReady(function() OpenExactSettingControl(settingKey, label, pageKey) end)
+        local visit = M.pageVisit
+        return M.Search._CoreAPI.WhenIndexReady(function()
+            if M.pageVisit == visit then OpenExactSettingControl(settingKey, label, pageKey) end
+        end)
     end
     if static and type(static.GetRecords) == "function" then
         for _, record in ipairs(static.GetRecords()) do
