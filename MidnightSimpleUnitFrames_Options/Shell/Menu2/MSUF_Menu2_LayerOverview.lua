@@ -223,6 +223,7 @@ local function AddRow(target, kind, descriptor)
     if descriptor.rawLabel == true then row.rawLabel = true end
     if kind == "layer" then
         row.layer = Layer(descriptor.value, descriptor.default)
+        if descriptor.barMinimum and row.layer < descriptor.barMinimum then row.barMinimum = descriptor.barMinimum end
         row.automatic = descriptor.automatic == true
         -- Suite publishes the runtime base as the default rank for nameplates.
         if row.edit and row.edit.kind == "external" and row.edit.module == "nameplates" then
@@ -254,7 +255,8 @@ local function CollectRows(includeLegacyStrata)
         for _, row in pairs(strataByID) do strataRows[#strataRows + 1] = row end
     end
     sort(layers, function(a, b)
-        if a.layer ~= b.layer then return a.layer > b.layer end
+        local av, bv = a.barMinimum or a.layer, b.barMinimum or b.layer
+        if av ~= bv then return av > bv end
         if a.area ~= b.area then return a.area < b.area end
         if a.scope ~= b.scope then return a.scope < b.scope end
         return a.label < b.label
@@ -473,6 +475,8 @@ local function GroupRow(sink, g, kind, area, key, label, value, default, enabled
         id = "group." .. g.scope.key .. "." .. key,
         area = area, scope = g.scope.label, label = label,
         value = value, default = default, enabled = enabled, inherited = extra.inherited,
+        -- Group_Config lifts the text above a detached bar. Keep the requested rank editable for reattachment.
+        barMinimum = key == "powerTextLayer" and g.conf.powerBarDetached == true and Layer(g.conf.detachedPowerBarFrameLevelOffset, 6),
         settingKey = g.scope.dbKey .. "." .. (extra.setting or key),
         edit = { kind = "group", scope = g.scope.key, dbKey = g.scope.dbKey, path = path, mode = extra.mode },
     })
@@ -1001,7 +1005,8 @@ local function SortForContext(rows, context)
         local ar, br = rank[a.area] or 99, rank[b.area] or 99
         if ar ~= br then return ar < br end
         if a.area ~= b.area then return a.area < b.area end
-        local av, bv = a.layer or (STRATA_RANK[a.strata] or 0), b.layer or (STRATA_RANK[b.strata] or 0)
+        local av = a.barMinimum or a.layer or (STRATA_RANK[a.strata] or 0)
+        local bv = b.barMinimum or b.layer or (STRATA_RANK[b.strata] or 0)
         if av ~= bv then return av > bv end
         if a.scope ~= b.scope then return a.scope < b.scope end
         if a.label ~= b.label then return a.label < b.label end
@@ -1413,11 +1418,23 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode, sele
     end
     local label = data.rawLabel and data.label or Tr(data.label)
     if not data.enabled then label = M.Format("%s (off)", label) end
+    if data.barMinimum then
+        -- Keep the effective floor visible even when the name is clipped.
+        label = ">= " .. data.barMinimum .. "  " .. label
+        local edit = row._valueEdit
+        if not edit._msuf2BarMinimumTip then
+            edit._msuf2BarMinimumTip = true
+            M.AddTooltip(edit, "Power Text", function()
+                return M.Format("Bar minimum: %d", row._data.barMinimum)
+            end, { hook = true, enabled = function() return row._data and row._data.barMinimum ~= nil end })
+            edit:HookScript("OnHide", M.HideOwnedTooltip)
+        end
+    end
     T.SetTranslatedText(row._label, label)
     local alpha = data.enabled and 1 or (selected and 0.90 or 0.60)
     SetFontColor(row._value, Color(strataMode and "accent" or "success"), alpha)
     SetFontColor(row._area, Color("muted"), alpha)
-    SetFontColor(row._label, Color("text"), alpha)
+    SetFontColor(row._label, Color(data.barMinimum and "accent" or "text"), alpha)
     row._area:SetShown(showArea or data.inherited)
     row._label:Show()
     row:Show()
@@ -1475,7 +1492,8 @@ local function RefreshSteppedRows(popup, byID, editedID)
         local old = row._data
         local data = byID[old.id]
         if not data then return false end
-        if data.id == editedID or old.layer ~= data.layer or old.automatic ~= data.automatic or old.inherited ~= data.inherited then
+        if data.id == editedID or old.layer ~= data.layer or old.barMinimum ~= data.barMinimum
+            or old.automatic ~= data.automatic or old.inherited ~= data.inherited then
             ConfigureDataRow(row, data, (i - 1) * ROW_HEIGHT, popup._contentWidth, i % 2 == 0, false, row._selected, row._showArea)
         else
             row._data = data

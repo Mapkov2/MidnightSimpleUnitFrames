@@ -229,6 +229,42 @@ MenuWorld.FireVisibilityScripts(byId)
 byId:Hide()
 Check(not popup:IsShown(), "a hidden shortcut left a stale layer editor open")
 
+-- A detached power bar lifts its text without changing the saved rank.
+do
+    local party = env.MSUF_DB.gf_party
+    local detached, power, level = party.powerBarDetached, party.powerTextLayer, party.detachedPowerBarFrameLevelOffset
+    party.powerBarDetached, party.powerTextLayer, party.detachedPowerBarFrameLevelOffset = true, 2, 6
+    local name = party.nameTextLayer
+    party.nameTextLayer = 5
+    local powerIndex, nameIndex
+    for i, data in ipairs(M.CollectLayerOverviewRows()) do
+        if data.id == "group.party.powerTextLayer" then powerIndex = i end
+        if data.id == "group.party.nameTextLayer" then nameIndex = i end
+    end
+    party.nameTextLayer = name
+    Check(powerIndex < nameIndex, "power text was sorted by its dormant rank")
+    local button = M.CreateLayerShortcut(parent, "group.party.powerTextLayer")
+    Click(button)
+    local row = FirstDataRow(popup)
+    local minimum = ">= 6  "
+    Check(row._valueEdit:GetText() == "2" and row._label:GetText():find(minimum, 1, true) == 1,
+        "detached power text hides the effective layer")
+    local edit = row._valueEdit
+    Check(edit._msuf2TTEnabled(edit) and edit._msuf2TTBody(edit) == M.Format("Bar minimum: %d", 6),
+        "the minimum has no explanation on hover")
+    Click(row._plus)
+    Check(party.powerTextLayer == 3 and row._label:GetText():find(minimum, 1, true), "stepping lost the chosen layer")
+    Click(button)
+    party.powerBarDetached = false
+    Click(button)
+    row = FirstDataRow(popup)
+    Check(row._valueEdit:GetText() == "3" and not row._label:GetText():find(minimum, 1, true),
+        "reattached power bar still clamps its text")
+    Check(not edit._msuf2TTEnabled(edit), "a reused row kept the minimum tooltip")
+    Click(button)
+    party.powerBarDetached, party.powerTextLayer, party.detachedPowerBarFrameLevelOffset = detached, power, level
+end
+
 -- Step buttons share the same write path as the keyboard. In particular a
 -- repeated click must keep editing the same part after its rank changes.
 do
