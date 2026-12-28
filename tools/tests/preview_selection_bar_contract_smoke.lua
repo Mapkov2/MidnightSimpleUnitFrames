@@ -93,6 +93,14 @@ local function FrameOnly(box, fields, what)
         Check(tool and tool:IsShown() and tool:GetParent() == box and tool:GetFrameLevel() > canvas:GetFrameLevel(),
             what .. " lost " .. key .. " above its canvas")
     end
+    local hint = assert(box._msuf2GroupHint)
+    local left, anchor, edge, inset = hint:GetPoint(1)
+    local right, tool, side, gap = hint:GetPoint(2)
+    Check(hint:IsShown() and hint:GetText() == M.Tr("Shift-click to select multiple elements, then drag them together.")
+        and left == "TOPLEFT" and anchor == canvas and edge == "TOPLEFT" and inset == 10
+        and right == "TOPRIGHT" and tool == (box.zoomFitButton or box._zoomFitButton) and side == "TOPLEFT" and gap == -10,
+        what .. " lost the instruction or its space beside Fit")
+    if box._stage then Check(hint:GetParent() == canvas, "group hint moved off its stage") end
     for i = 1, canvas:GetNumPoints() do
         local _, relative = canvas:GetPoint(i)
         if relative == bar then onBar = onBar + 1 end
@@ -636,6 +644,98 @@ if ui.partByKey["Aura lists"] then
     Check(ui.inspectedKey == "Aura lists", "the target scope did not come back on its aura list")
     Pick("Health")
     Check(Zoomed(), "the first part picked after a scope switch that ended on an aura list did not zoom")
+    assert(ui:SetScope("player"))
+    Settle()
+end
+-- The zoomed sample can cross the instruction even when the text still fits beside the tools.
+do
+    local hint = editorBox._msuf2GroupHint
+    local function CheckHint(what)
+        local holder = hint:GetParent()
+        local top = mock._body:GetFrameLevel() + core.UF.Layers.ElementLevel(30, 30, core.UF.Layers.ELEMENT_DETAIL_MAX)
+        Check(Zoomed() and Overlay(), what .. " did not enter the automatic close-up")
+        Check(holder:GetFrameLevel() > top and holder:GetFrameLevel() > mock.cast:GetFrameLevel(),
+            what .. " draws the sample above the multi-select instruction")
+        Check(holder:GetParent() == canvas and holder:IsShown() and not holder:IsMouseEnabled()
+            and hint == editorBox._msuf2GroupHint and hint:IsShown(), what .. " lost the click-through hint")
+        local back
+        for _, region in ipairs({ holder:GetRegions() }) do
+            if region:GetObjectType() == "Texture" and region:GetDrawLayer() == "BACKGROUND" then back = region end
+        end
+        Check(back and back:IsShown() and select(4, back:GetVertexColor()) >= 0.5
+            and select(2, back:GetPoint(1)) == hint and select(2, back:GetPoint(2)) == hint,
+            what .. " has no contrast behind the instruction")
+    end
+    Fit()
+    Pick("Whole frame")
+    Pick("HP Text")
+    CheckHint("Player")
+    local function Visible(widget, rootFrame)
+        -- The stub's IsVisible only checks the region itself.
+        while widget and widget:IsShown() do
+            if widget == rootFrame then return true end
+            widget = widget:GetParent()
+        end
+        return false
+    end
+    local W, editActive, create = M.Widgets, M.IsMSUFEditModeActive, env.CreateFrame
+    MenuWorld.InstallColorSelect(mw)
+    local function Modal(edit)
+        M.IsMSUFEditModeActive = function() return edit end
+        M.RefreshMenuFramePriority()
+        local panel, open = nil, W.OpenColorContextPicker
+        W.OpenColorContextPicker = function(...)
+            panel = open(...)
+            return panel
+        end
+        assert(W.OpenContextColors(editorBox, { title = "Health bar" }, { M.EditorRows.FrameGradient("player", "health") }))
+        W.OpenColorContextPicker = open
+        MenuWorld.FireVisibilityScripts(panel)
+        local holder, blocker = hint:GetParent(), panel.blocker
+        -- The stub stores anchors without resolving rectangles. Coincident centres force overlap.
+        panel:ClearAllPoints()
+        panel:SetPoint("CENTER", hint, "CENTER", 0, 0)
+        local point, target, relative = panel:GetPoint(1)
+        Check(point == "CENTER" and target == hint and relative == "CENTER" and panel:GetWidth() > 0 and panel:GetHeight() > 0
+            and hint:GetWidth() > 0 and hint:GetHeight() > 0 and panel:IsMovable(), "picker did not overlap the instruction")
+        Check(Visible(panel, env.UIParent) and Visible(blocker, env.UIParent) and Visible(hint, M.frame)
+            and W.IsColorContextPickerOpen(), "picker or underlying instruction is hidden")
+        Check(blocker.allPoints == env.UIParent and blocker:IsMouseEnabled() and panel:IsMouseEnabled()
+            and not holder:IsMouseEnabled(), "picker lost its input shield")
+        -- The stub does not propagate the menu's strata to children.
+        local strata = edit and "FULLSCREEN_DIALOG" or "DIALOG"
+        Check(M.frame:GetFrameStrata() == strata and panel:GetFrameStrata() == strata
+            and blocker:GetFrameStrata() == strata, "picker left the menu priority")
+        local top = mock._body:GetFrameLevel() + core.UF.Layers.ElementLevel(30, 30, core.UF.Layers.ELEMENT_DETAIL_MAX)
+        local level, shield, dialog = holder:GetFrameLevel(), blocker:GetFrameLevel(), panel:GetFrameLevel()
+        print("picker overlap", flavor, strata, Zoomed() and "focus" or "Fit", top, level, shield, dialog)
+        Check(level > top and level > mock.cast:GetFrameLevel(), "instruction under the highest preview layer")
+        local ordered = level < shield and shield == dialog - 1
+        Click(blocker)
+        Check(not panel:IsShown() and not blocker:IsShown() and not W.IsColorContextPickerOpen()
+            and Visible(hint, M.frame) and hint == editorBox._msuf2GroupHint, "closing picker lost the instruction or left a blocker")
+        return ordered
+    end
+    local normal = Modal(false)
+    CheckHint("Player after picker")
+    Click(editorBox.zoomFitButton)
+    Check(AtFit() and not Overlay(), "Fit after the picker did not restore the scene")
+    local elevated = Modal(true)
+    M.IsMSUFEditModeActive, env.CreateFrame = editActive, create
+    M.RefreshMenuFramePriority()
+    Check(normal and elevated, "the preview instruction draws over the modal picker or blocker")
+    assert(ui:SetScope("target"))
+    Settle()
+    Fit()
+    Pick("Whole frame")
+    Pick("HP Text")
+    CheckHint("Target")
+    local shift = env.IsShiftKeyDown
+    env.IsShiftKeyDown = function() return true end
+    Check(M.PreviewHelpers.PreviewGroupPress(editorBox, editorBox.handleName), "Shift-click no longer starts a selection")
+    env.IsShiftKeyDown = shift
+    Click(editorBox.zoomFitButton)
+    Check(AtFit() and not Overlay() and hint == editorBox._msuf2GroupHint and hint:IsShown(), "Fit lost the instruction")
     assert(ui:SetScope("player"))
     Settle()
 end

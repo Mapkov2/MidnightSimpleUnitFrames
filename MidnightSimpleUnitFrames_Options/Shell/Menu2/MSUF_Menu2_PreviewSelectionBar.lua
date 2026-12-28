@@ -1325,7 +1325,22 @@ function SB.ShowFrameOnly(box, canvas, editor)
     local minus = CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, readout or plus, 24)
     local fit = CompactTool(box, canvas, box._zoomFitButton or box.zoomFitButton, minus, 36)
     -- One line left of the zoom tools. Its presence is what turns on Shift multi-select (Preview_Input).
-    local groupHint = PixelLayoutRegion(canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    local holder = canvas
+    if box.canvas == canvas then
+        -- A unit close-up can bring any visual layer under the instruction.
+        local layers = MSUF.UF.Layers
+        holder = PixelLayoutLeaf(CreateFrame("Frame", nil, canvas))
+        holder:SetAllPoints(canvas)
+        holder:SetFrameLevel(canvas:GetFrameLevel() + layers.ElementLevel(30, 30, layers.ELEMENT_DETAIL_MAX) + layers.ELEMENT_LEVEL_STRIDE)
+        holder:EnableMouse(false)
+    end
+    local groupHint = PixelLayoutRegion(holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    if holder ~= canvas then
+        local back = PixelLayoutLeaf(holder:CreateTexture(nil, "BACKGROUND"))
+        back:SetPoint("TOPLEFT", groupHint, "TOPLEFT", -4, 3)
+        back:SetPoint("BOTTOMRIGHT", groupHint, "BOTTOMRIGHT", 4, -3)
+        back:SetColorTexture(0, 0, 0, 0.65)
+    end
     groupHint:SetPoint("TOPLEFT", canvas, "TOPLEFT", 10, -8)
     if fit then
         groupHint:SetPoint("TOPRIGHT", fit, "TOPLEFT", -10, -6)
