@@ -1470,7 +1470,7 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
       nameCustomColor = {}
       text.nameCustomColor = nameCustomColor
     end
-    nameCustomColor.r, nameCustomColor.g, nameCustomColor.b, nameCustomColor.a = customR, customG, customB, 1
+    nameCustomColor.r, nameCustomColor.g, nameCustomColor.b, nameCustomColor.a = customR, customG, customB, out.textColor.a
     -- An explicit per-frame color has to beat the global NPC-type name rule,
     -- which NameTextColor checks before it honors the override. Only this
     -- frame's text flag is cleared; the global setting stays untouched.

@@ -580,15 +580,6 @@ local function DisableFrame(frame)
   frame._msufUnitWatched = nil
 end
 
--- Unit Frames turned off while running: every frame goes the way one turned off in its own settings goes.
-MSUF.Lifecycle.OnSystemStop("unitframes", function()
-  for _, frame in pairs(UF.frames) do
-    DisableFrame(frame)
-    UF.DetachFrame(frame)
-    frame._msufDisabledByConfig = true
-  end
-end)
-
 -- Off by a profile variant: the frame stays attached with its elements, hidden,
 -- its unit watch gone and its spec off, so the core drops and suspends its
 -- events. The load-condition visibility driver is the one thing that would show
@@ -634,7 +625,7 @@ ApplyOne = RequireFactory("FactorySpawn")(
 local ONE_TURN, turnDepth, turnResult = { true }, 0, nil
 
 local function RunApplyUnit(_, _, state, applyOne, unit)
-  if applyOne(unit, state.config, state.applyMask) == false then state.applied = false end
+  if applyOne(unit, state) == false then state.applied = false end
   turnDepth = turnDepth - 1
 end
 
@@ -669,6 +660,20 @@ local function FinishApplyBatch(state)
     Dep("MSUF_KickReady_RefreshAll")()
   end
   Dep("MSUF_ArenaTrinkets_RefreshLayout")(state.unit)
+  if state.arenaStealthChanged or state.arenaReenabled then
+    Dep("MSUF_ArenaMatch_SyncStealthOverlays")()
+  end
+  if state.arenaDetached or (state.arenaReenabled and not Factory.arenaRegenDue) then
+    -- Deferred applies can finish one slot at a time. Only the last one hands the family back.
+    if not state.applied or (state.unit and state.unit ~= "arena") then
+      local units = UF.UnitsForConfigKey("arena")
+      for i = 1, #units do
+        local frame = UF.frames[units[i]]
+        if frame and frame._msufVariantOff then return end
+      end
+    end
+    Dep("MSUF_ArenaMatch_SyncPrepDisplay")(nil, true)
+  end
 end
 
 local function ApplyBatch(state)
@@ -706,9 +711,19 @@ function Factory.SpawnAll(applyMask)
     Highlight.Refresh()
   end
   if UF.DisableBlizzardFrames then UF.DisableBlizzardFrames() end
+  if Factory.spawnPending then
+    -- Consume only this batch's marks before applying so new requests and failures survive.
+    for i = 1, #UF.unitOrder do UF.pendingApply[UF.unitOrder[i]] = nil end
+  end
   Factory.spawnPending = true
   local applied = ApplyBatch({ units = UF.unitOrder, config = config, applyMask = applyMask, spawning = true, applied = true })
-  if applied then Factory.spawnPending = nil end
+  if applied then
+    Factory.spawnPending = nil
+    if Factory.arenaPrepPending then
+      Factory.arenaPrepPending = nil
+      Dep("MSUF_ArenaMatch_SyncPrepDisplay")(nil, true)
+    end
+  end
   return applied
 end
 
@@ -726,7 +741,17 @@ end
 function Factory.Apply(unit, applyMask)
   if MSUF.Lifecycle.SystemOff("unitframes") then return nil end
   if InCombat() then return DeferApply(unit) end
-  if not UF.spawned and not unit then return Factory.SpawnAll(applyMask) end
+  if not unit then
+    if Factory.spawnPending then
+      -- A partial spawn can have every frame registered before its elements succeed.
+      if not UF.Surface.batch and (not applyMask or applyMask == true or applyMask == UF.Metadata.coordinatedApplyMask
+          or applyMask == UF.Metadata.defaultApplyMask) then
+        return Factory.SpawnAll(applyMask)
+      end
+    elseif not UF.spawned then
+      return Factory.SpawnAll(applyMask)
+    end
+  end
   local config = ResolveConfig(unit == nil and applyMask ~= LATE_ANCHOR_APPLY_MASK)
   if not config then return false end
 
@@ -989,6 +1014,30 @@ end
 -- RegisterEvent C-call each time.
 local deferredDriverArmed = false
 
+local function DisarmIfIdle(self)
+  if next(UF.pendingApply) or next(UF.pendingElementRefreshes) or Factory.spawnPending
+    or next(externalAnchorRefreshAfterCombat) or next(externalAnchorRefreshPending)
+    or frozenUnitAnchorProxies or frozenDirectUnitFrames or frozenGroupAnchors or frozenClassPower then return end
+  deferredDriverArmed = false
+  self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+-- Unit Frames turned off while running: every frame goes the way one turned off in its own settings goes.
+MSUF.Lifecycle.OnSystemStop("unitframes", function()
+  Factory.spawnPending = nil
+  if deferredDriverArmed then
+    UF.ApplyDirty()
+    -- A failed shared anchor still needs regen until its next pass is queued.
+    local late = MSUF.Optional("MSUF_LateAnchorReanchorState")
+    if not late or not late.failed or late.pending then DisarmIfIdle(Factory.deferredDriver) end
+  end
+  for _, frame in pairs(UF.frames) do
+    DisableFrame(frame)
+    UF.DetachFrame(frame)
+    frame._msufDisabledByConfig = true
+  end
+end)
+
 local function DeferredOnEvent(self)
   if InCombat() then return end
   -- Keep the driver armed until the real drains complete, also when one of them
@@ -1000,11 +1049,7 @@ local function DeferredOnEvent(self)
   local late = MSUF.Optional("MSUF_LateAnchorReanchorState")
   if late and late.failed then ScheduleLateAnchorReanchor(late.forcePosition) end
   if UF.FlushDeferredRefreshes then UF.FlushDeferredRefreshes() end
-  if next(UF.pendingApply) or next(UF.pendingElementRefreshes) or Factory.spawnPending
-    or next(externalAnchorRefreshAfterCombat) or next(externalAnchorRefreshPending)
-    or frozenUnitAnchorProxies or frozenDirectUnitFrames or frozenGroupAnchors or frozenClassPower then return end
-  deferredDriverArmed = false
-  self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+  DisarmIfIdle(self)
 end
 
 function Factory.EnsureDeferredDriver()
@@ -1666,6 +1711,13 @@ do
   lateAnchorEvents:RegisterEvent("PLAYER_REGEN_DISABLED")
   lateAnchorEvents:SetScript("OnEvent", function(_, event, addon)
     if event == "PLAYER_REGEN_DISABLED" then
+      -- A new combat supersedes an unfinished hand-off from the previous regen.
+      local runtime = MSUF.ProfileRuntime
+      if runtime and runtime.resumeArenaPrep then runtime.resumeArenaPrep = nil end
+      if deferredDriverArmed then
+        Factory.arenaRegenDue = true
+        Factory.arenaPrepPending = nil
+      end
       -- Delivered before lockdown: the last legal moment to detach external
       -- consumers so provider movement cannot drag MSUF frames mid-fight.
       -- Clear the latch in place; a combat edge must not create garbage.

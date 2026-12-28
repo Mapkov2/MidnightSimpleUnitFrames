@@ -1156,17 +1156,28 @@ local function UpdateIdentityBackground(frame)
 end
 
 function Health.Update(frame, event, unit)
-  -- Core installs UpdateGroup/UpdateSingle directly through SelectUpdate, so
-  -- event hot paths stay branch-free. Preserve the public update contract for
-  -- direct callers and compatibility paths that have a group frame.
   if frame and frame._msufIsGroupFrame == true then
     return UpdateGroup(frame, event, unit)
   end
+  -- A live sample can precede both the opponent event and protected frame cleanup.
+  if frame and frame._msufArenaPrepLabel and not UF.ReadUnitExistsCached(frame, frame.MSUFUnitKey) then return end
   local plan = HealthValuePlan(frame)
   if plan == HEALTH_PLAN_ABSOLUTE then return UpdateSingleAbsolute(frame, event, unit) end
   if plan == HEALTH_PLAN_CURRENT then return UpdateSingleCurrent(frame, event, unit) end
   return UpdateSingle(frame, event, unit)
 end
+
+-- Distinct writers let a text-only plan change invalidate the previous bar sample.
+local function ArenaWriter(update)
+  return function(frame, event, unit)
+    if frame._msufArenaPrepLabel then return Health.Update(frame, event, unit) end
+    return update(frame, event, unit)
+  end
+end
+
+Health.UpdateArenaPercent = ArenaWriter(UpdateSingle)
+Health.UpdateArenaCurrent = ArenaWriter(UpdateSingleCurrent)
+Health.UpdateArenaAbsolute = ArenaWriter(UpdateSingleAbsolute)
 
 function Health.SelectUpdate(frame, spec)
   if (spec and spec.scope == "group") or (frame and frame._msufIsGroupFrame == true) then
@@ -1179,9 +1190,10 @@ function Health.SelectUpdate(frame, spec)
     return UpdateGroup
   end
   local plan = HealthValuePlan(frame)
-  if plan == HEALTH_PLAN_ABSOLUTE then return UpdateSingleAbsolute end
-  if plan == HEALTH_PLAN_CURRENT then return UpdateSingleCurrent end
-  return UpdateSingle
+  local arena = spec and spec.key == "arena"
+  if plan == HEALTH_PLAN_ABSOLUTE then return arena and Health.UpdateArenaAbsolute or UpdateSingleAbsolute end
+  if plan == HEALTH_PLAN_CURRENT then return arena and Health.UpdateArenaCurrent or UpdateSingleCurrent end
+  return arena and Health.UpdateArenaPercent or UpdateSingle
 end
 
 function Health.SelectEventUpdate(frame, spec, event)

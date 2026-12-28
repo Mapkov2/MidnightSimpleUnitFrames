@@ -337,7 +337,7 @@ local function SpawnFrame(unit)
   return frame
 end
 
-local function ApplyFrame(frame, spec, applyMask)
+local function ApplyFrame(frame, spec, batch)
   if not (frame and spec) then return false end
   if InCombat() then return DeferApply(frame.MSUFUnitKey) end
 
@@ -356,10 +356,15 @@ local function ApplyFrame(frame, spec, applyMask)
     ApplySize(frame, spec)
     ApplyPosition(frame, spec)
     DisableFrame(frame)
+    if frame._msufArenaActive then
+      frame._msufArenaActive = nil
+      batch.arenaStealthChanged = true
+    end
     if frame._msufDisabledByConfig ~= true and VariantSwitchesFrame(frame, spec) then
       HoldVariantOff(frame)
       return nil
     end
+    if frame._msufArenaPrepForced then batch.arenaDetached = true end
     if UF.DetachFrame then UF.DetachFrame(frame) end
     frame._msufDisabledByConfig = true
     frame._msufVariantOff = nil
@@ -374,11 +379,10 @@ local function ApplyFrame(frame, spec, applyMask)
     return false
   end
 
+  local applyMask = batch.applyMask
   if UF.ApplySpec(frame, spec, "MSUF_APPLY", (applyMask == nil or fromVariantOff) and true or applyMask) ~= true then
     return false
   end
-  frame._msufVariantOff = nil
-
   local unitWatched = frame._msufUnitWatched == true
   if UnitWatchRegistered then
     unitWatched = UnitWatchRegistered(frame) == true
@@ -388,16 +392,25 @@ local function ApplyFrame(frame, spec, applyMask)
     frame:_msufActivate()
     frame._msufUnitWatched = true
   end
+  if fromVariantOff then
+    frame._msufVariantOff = nil
+    if spec.key == "arena" then batch.arenaReenabled = true end
+  end
+  -- Partial element refreshes can replace the spec before the slot actually changes state.
+  if spec.key == "arena" and not frame._msufArenaActive then
+    frame._msufArenaActive = true
+    if UF.arenaStealthPending then batch.arenaStealthChanged = true end
+  end
   return true
 end
 
 -- Tri-state: true applied, false failed, nil not applicable (unsupported or
 -- unmanaged unit, disabled/variant-off frame, or re-enable awaiting reload).
-local function ApplyOne(unit, config, applyMask)
+local function ApplyOne(unit, batch)
   if not (UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
   local frame = UF.frames[unit] or SpawnFrame(unit)
   local result = false
-  if frame then result = ApplyFrame(frame, config.GetSpec(unit), applyMask) end
+  if frame then result = ApplyFrame(frame, batch.config.GetSpec(unit), batch) end
   if result == false then
     RetryApply(unit)
     return false

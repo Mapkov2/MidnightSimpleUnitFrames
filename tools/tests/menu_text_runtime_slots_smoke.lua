@@ -329,6 +329,16 @@ do
     fs = Paint()
     assert(fs._msufTextR == .1 and fs._msufShadowA == 0, "dark slot text retained the fallback")
     assert(box.mock._body.hpTextCenter._msufTextR == .2, "custom health text color")
+    local hp, writes = box.mock._body.hpTextCenter, 0
+    local hpColor, powerColor = hp.SetTextColor, fs.SetTextColor
+    hp.SetTextColor = function(self, ...) writes = writes + 1; hpColor(self, ...) end
+    fs.SetTextColor = function(self, ...) writes = writes + 1; powerColor(self, ...) end
+    local previousX = conf.directNameOffsetX
+    conf.directNameOffsetX = (previousX or 0) + 3
+    Paint()
+    assert(writes == 0 and hp._msufTextR == .2 and fs._msufTextR == .1, "moving the name repainted direct slots: " .. writes)
+    hp.SetTextColor, fs.SetTextColor = hpColor, powerColor
+    conf.directNameOffsetX = previousX
     conf.directHealthCenterColor, conf.directPowerCenterColor = nil, nil
     fs = Paint()
     assert(box.mock._body.hpTextCenter._msufTextR == 1, "cleared health slot kept its custom color")

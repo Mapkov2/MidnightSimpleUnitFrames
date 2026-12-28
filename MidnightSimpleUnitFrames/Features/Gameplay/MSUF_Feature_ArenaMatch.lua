@@ -109,7 +109,7 @@ end
 
 local prepActive = false
 
-local function SyncPrepVisibility(opponentCount)
+local function SyncPrepVisibility(opponentCount, keepSpecs)
     opponentCount = math.floor(tonumber(opponentCount) or 0)
     if opponentCount < 0 then opponentCount = 0 end
     if opponentCount > MAX_ARENA then opponentCount = MAX_ARENA end
@@ -131,7 +131,7 @@ local function SyncPrepVisibility(opponentCount)
     ExportPublic("MSUF_ArenaPrepVisibilityCount", active and opponentCount or nil)
     local uf = MSUF.UF
     if uf and type(uf.RefreshVisibilityDrivers) == "function" then
-        uf.RefreshVisibilityDrivers("arena")
+        uf.RefreshVisibilityDrivers("arena", keepSpecs)
     end
     return true
 end
@@ -160,6 +160,13 @@ end
 
 local function SetPrepBar(bar, r, g, b)
     if not bar then return end
+    -- The next live update can precede protected frame cleanup in combat.
+    if bar._msufMinMax or bar._msufHealthMaxReady then
+        bar._msufMinMax, bar._msufHealthMaxReady = nil, nil
+        bar._msufHealthMax, bar._msufHealthMaxUnit = nil, nil
+        bar._msufHealthValue, bar._msufHealthValueUnit = nil, nil
+        bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
+    end
     if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 1) end
     if bar.SetValue then bar:SetValue(1) end
     if bar.SetStatusBarColor then
@@ -174,32 +181,7 @@ local function SetPrepBar(bar, r, g, b)
         fill._msufAlphaHealth = nil
         fill._msufAlphaStatusTexture = nil
     end
-end
-
-local function SetPrepNameClassColor(frame, r, g, b)
-    local spec = frame and frame.MSUFSpec
-    local textSpec = spec and spec.text
-    if not (textSpec and textSpec.nameClassColor == true) then return end
-
-    -- A prep opponent has no live unit identity, so the normal name-color
-    -- resolver cannot read UnitClass and falls back to its blue unknown color.
-    -- We already own a plain class token from GetArenaOpponentSpec; feed its
-    -- resolved RGB through the same cached text setter used by live frames.
-    local fallback = spec and spec.textColor
-    local alpha = fallback and fallback.a or 1
-    local text = MSUF.UFText
-    if text and type(text.SetNameTextColor) == "function" then
-        text.SetNameTextColor(frame, r, g, b, alpha)
-        return
-    end
-    if frame.nameText and frame.nameText.SetTextColor then
-        frame.nameText:SetTextColor(r, g, b, alpha)
-    end
-    if frame._msufNameDotsFS and frame._msufNameDotsFS.SetTextColor then
-        frame._msufNameDotsFS:SetTextColor(r, g, b, alpha)
-    end
-    frame._msufNameTextR, frame._msufNameTextG = r, g
-    frame._msufNameTextB, frame._msufNameTextA = b, alpha
+    return fill
 end
 
 local function SeedPrepFrameState(frame, classToken, className)
@@ -229,26 +211,23 @@ local function ApplyPrepFrame(frame, index)
         SeedPrepFrameState(frame)
         frame:Show()
         if frame.SetAlpha then frame:SetAlpha(1) end
-        local bar = frame.hpBar or frame.Health
-        SetPrepBar(bar, 1, 1, 1)
+        local fill = SetPrepBar(frame.hpBar or frame.Health, 1, 1, 1)
         local elements = frame._msufArenaPrepElements
         if not elements then
             elements = {}
             frame._msufArenaPrepElements = elements
         end
-        elements.specNameText = frame.nameText
-        elements.barTexture = bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() or nil
-        updateDisplay(elements, index)
-        if frame.nameText then
-            local updateName = util.UpdateArenaOpponentSpecDisplayName
-            if type(updateName) == "function" then
-                updateName(frame.nameText, index)
-            end
-            frame.nameText:Show()
+        local label = MSUF.UFText.EnsureArenaPrepText(frame)
+        frame._msufArenaPrepLabel = label
+        local updateName = util.UpdateArenaOpponentSpecDisplayName
+        if type(updateName) == "function" then
+            elements.specNameText = nil
+            updateName(label, index)
+        else
+            elements.specNameText = label
         end
-        local fallback = frame.MSUFSpec and frame.MSUFSpec.textColor
-        SetPrepNameClassColor(frame, fallback and fallback.r or 1,
-            fallback and fallback.g or 1, fallback and fallback.b or 1)
+        elements.barTexture = fill or nil
+        updateDisplay(elements, index)
         return true
     end
 
@@ -257,37 +236,43 @@ local function ApplyPrepFrame(frame, index)
     SeedPrepFrameState(frame, classToken, className)
     frame:Show()
     if frame.SetAlpha then frame:SetAlpha(1) end
-    if frame.nameText then
-        frame.nameText:SetText(specName .. (className and (" - " .. className) or ""))
-        frame.nameText:Show()
-    end
     local r, g, b = ClassColor(classToken)
-    SetPrepNameClassColor(frame, r, g, b)
+    local label = MSUF.UFText.EnsureArenaPrepText(frame, r, g, b)
+    frame._msufArenaPrepLabel = label
+    label:SetText(specName .. (className and (" - " .. className) or ""))
     SetPrepBar(frame.hpBar or frame.Health, r, g, b)
     return true
 end
 
-local function ClearPrepFrame(frame)
-    if not frame or frame._msufArenaPrepForced ~= true then return false end
+local function FinishPrepDisplay(frame, live)
+    local label = frame._msufArenaPrepLabel
+    local setShown = MSUF.UFText.SetShownCached
+    if label then
+        frame._msufArenaPrepLabel = nil
+        setShown(label, false)
+    end
+    -- Combat and shutdown release only font strings, without a live-unit check.
+    if live ~= nil then
+        if not live and frame.Hide then
+            frame:Hide()
+        elseif frame.ForceUpdate and frame:ForceUpdate("MSUF_ARENA_PREP_END") then
+            return
+        end
+    end
+    if label and frame.MSUFSpec.showName ~= false and not frame._msufNameStatusHidden then
+        setShown(frame.nameText, true)
+        local dots = frame._msufNameDotsFS
+        if dots and dots._msufShown == false then setShown(dots, true) end
+    end
+end
+
+local function ClearPrepFrame(frame, live)
     frame._msufArenaPrepForced = nil
     frame._msufUnitState = nil
-    -- Prep painted past the name and health write caches: drop them so a
-    -- rematch against the same opponent repaints.
-    frame._msufNameTextUnit = nil
-    frame._msufLastNameRaw, frame._msufLastNameText, frame._msufLastNameShortenStamp = nil, nil, nil
-    local name = frame.nameText
-    if name then name._aText, name._aTextPlain = nil, nil end
-    local bar = frame.hpBar or frame.Health
-    if bar then
-        bar._msufMinMax, bar._msufHealthMaxReady = nil, nil
-        bar._msufHealthMax, bar._msufHealthMaxUnit = nil, nil
-        bar._msufHealthValue, bar._msufHealthValueUnit = nil, nil
-        bar._msufHealthPercentValue, bar._msufHealthPercentUnit = nil, nil
-    end
     frame._msufAlphaLastFrame = nil
     frame._msufAlphaLastHP = nil
     frame._msufAlphaLastFG = nil
-    return true
+    FinishPrepDisplay(frame, live)
 end
 
 local function LiveUnitExists(unit)
@@ -307,42 +292,77 @@ local function AnyLiveArenaUnit()
     return false
 end
 
-local function SyncPrepDisplay(event)
-    -- The prep room is out of combat by definition; never touch protected
-    -- frame visibility once combat lockdown is up.
-    if InCombat(event) then return end
-
-    local numSpecs = tonumber(GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()) or 0
-    numSpecs = math.max(0, math.min(MAX_ARENA, math.floor(numSpecs)))
-    local wantPrep = ArenaEnabled()
-        and MatchPreparing()
-        and numSpecs > 0
-    local prepCount = wantPrep and numSpecs or 0
-
-    -- Swap visibility ownership before writing the synthetic opponent data.
-    -- Otherwise RegisterUnitWatch can immediately hide these unitless frames.
-    local changed = SyncPrepVisibility(prepCount)
+local function HasPrepFrame()
     for index = 1, MAX_ARENA do
         local frame = ArenaFrame(index)
-        if frame then
-            if index <= prepCount and not LiveUnitExists("arena" .. index) then
-                changed = ApplyPrepFrame(frame, index) or changed
-            else
-                if ClearPrepFrame(frame) then
-                    changed = true
-                    -- Hand visibility back to the secure unit watch: without a
-                    -- live unit the watch hides the frame on its own; with one
-                    -- it repaints from real data via the identity lane.
-                    if not LiveUnitExists("arena" .. index) and frame.Hide then
-                        frame:Hide()
-                    elseif frame.ForceUpdate then
-                        frame:ForceUpdate("MSUF_ARENA_PREP_END")
-                    end
+        if frame and not frame._msufDisabledByConfig and not frame._msufVariantOff then return true end
+    end
+    return false
+end
+
+local function SyncPrepDisplay(event, keepSpecs)
+    local combat = InCombat(event) or (event == "PLAYER_REGEN_ENABLED" and InCombatLockdown())
+    if combat then
+        if not prepActive then return end
+    else
+        if MSUF.ProfileRuntime and MSUF.ProfileRuntime.regenPending then return end
+        local uf = MSUF.UF
+        local factory = uf.Factory
+        if event == "PLAYER_REGEN_ENABLED" then
+            if factory then factory.arenaRegenDue = nil end
+            -- A failed slot still belongs to the variant until its successful apply.
+            if uf.pendingApply and next(uf.pendingApply) and ArenaEnabled() then
+                for index = 1, MAX_ARENA do
+                    local frame = ArenaFrame(index)
+                    if frame and frame._msufVariantOff then return end
                 end
             end
         end
+        if factory and factory.spawnPending then
+            factory.arenaPrepPending = true
+            return
+        end
     end
-    prepActive = wantPrep
+    local prepCount = 0
+    if ArenaEnabled() and MatchPreparing() and HasPrepFrame() then
+        local count = GetNumArenaOpponentSpecs and GetNumArenaOpponentSpecs()
+        if not issecretvalue or not issecretvalue(count) then
+            prepCount = math.max(0, math.min(MAX_ARENA, math.floor(tonumber(count) or 0)))
+        end
+    end
+    if combat then
+        prepActive = false
+        for index = 1, MAX_ARENA do
+            local frame = ArenaFrame(index)
+            if frame and frame._msufArenaPrepLabel then
+                if index > prepCount or LiveUnitExists("arena" .. index) then
+                    FinishPrepDisplay(frame)
+                else
+                    prepActive = true
+                end
+            end
+        end
+        return
+    end
+
+    -- Swap visibility ownership before writing the synthetic opponent data.
+    -- Otherwise RegisterUnitWatch can immediately hide these unitless frames.
+    local changed = SyncPrepVisibility(prepCount, keepSpecs)
+    for index = 1, MAX_ARENA do
+        local frame = ArenaFrame(index)
+        if frame then
+            if frame._msufDisabledByConfig or frame._msufVariantOff then
+                if frame._msufArenaPrepForced then ClearPrepFrame(frame) end
+            elseif index <= prepCount and not LiveUnitExists("arena" .. index) then
+                changed = ApplyPrepFrame(frame, index) or changed
+            elseif frame._msufArenaPrepForced == true then
+                -- A slot still on the prep roster already passed the live-unit check.
+                ClearPrepFrame(frame, index <= prepCount or LiveUnitExists("arena" .. index))
+                changed = true
+            end
+        end
+    end
+    prepActive = prepCount > 0
     return changed
 end
 
@@ -353,15 +373,10 @@ end
 local stealthOverlays = {}
 local unseenSlots = {}
 
-local function EnsureStealthOverlay(index)
-    local overlay = stealthOverlays[index]
-    if overlay then return overlay end
-    local frame = ArenaFrame(index)
-    if not frame then return nil end
-
-    overlay = ExportPublic("MSUF_ArenaStealthOverlay" .. index, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
+local function CreateStealthOverlay(index)
+    local overlay = ExportPublic("MSUF_ArenaStealthOverlay" .. index, PixelLayoutRegion(CreateFrame("Frame", nil, UIParent)))
     overlay:SetFrameStrata("MEDIUM")
-    overlay:Hide()
+    MSUF.UFText.SetShownCached(overlay, false)
 
     overlay.bg = PixelLayoutRegion(overlay:CreateTexture(nil, "BACKGROUND"))
     overlay.bg:SetAllPoints(overlay)
@@ -380,39 +395,43 @@ local function EnsureStealthOverlay(index)
     return overlay
 end
 
-local function PositionStealthOverlay(overlay, index)
-    local frame = ArenaFrame(index)
-    if not frame then return false end
+local function PositionStealthOverlay(overlay, frame)
     overlay:ClearAllPoints()
     -- Anchoring an insecure overlay to a secure frame is safe; only the
     -- overlay is manipulated from Lua and it never intercepts mouse input.
     overlay:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     overlay:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    return true
+    overlay._msufAnchorFrame = frame
 end
 
 local function SyncStealthOverlays()
-    local engaged = MatchEngaged()
+    local engaged = ArenaEnabled() and MatchEngaged()
+    local pending
+    local setShown = MSUF.UFText.SetShownCached
     for index = 1, MAX_ARENA do
         local overlay = stealthOverlays[index]
-        local wanted = ArenaEnabled()
-            and engaged
-            and unseenSlots[index] == true
-            and not LiveUnitExists("arena" .. index)
-        if wanted then
-            overlay = EnsureStealthOverlay(index)
-            if overlay and PositionStealthOverlay(overlay, index) then
-                overlay:Show()
-            end
+        local unseen = engaged and unseenSlots[index]
+        local frame = unseen and ArenaFrame(index)
+        local active = frame and frame._msufArenaActive and not frame._msufDisabledByConfig and not frame._msufVariantOff
+        if unseen and not active then pending = true end
+        if active and not LiveUnitExists("arena" .. index) then
+            overlay = overlay or CreateStealthOverlay(index)
+            if overlay._msufAnchorFrame ~= frame then PositionStealthOverlay(overlay, frame) end
+            setShown(overlay, true)
         elseif overlay then
-            overlay:Hide()
+            setShown(overlay, false)
         end
     end
+    MSUF.UF.arenaStealthPending = pending
 end
 
 ------------------------------------------------------------------------
 -- Event wiring (EventBus)
 ------------------------------------------------------------------------
+
+local function ResumePrep()
+    SyncPrepDisplay("PLAYER_REGEN_ENABLED", true)
+end
 
 local function HandleArenaMatchEvent(event, arg1, arg2)
     if event == "ARENA_PREP_OPPONENT_SPECIALIZATIONS" then
@@ -461,8 +480,12 @@ local function HandleArenaMatchEvent(event, arg1, arg2)
         return
     end
     if event == "PLAYER_REGEN_ENABLED" then
-        -- Combat blocked a pending prep hand-off (round transition edge).
-        SyncPrepDisplay(event)
+        local runtime = MSUF.ProfileRuntime
+        if runtime and runtime.regenPending and not InCombatLockdown() then
+            runtime.resumeArenaPrep = ResumePrep
+            return
+        end
+        ResumePrep()
         return
     end
 end
@@ -479,22 +502,26 @@ local function WireEvents()
 end
 
 local function StopArenaMatch()
+    if MSUF.ProfileRuntime then MSUF.ProfileRuntime.resumeArenaPrep = nil end
+    local factory = MSUF.UF.Factory
+    if factory then factory.arenaPrepPending, factory.arenaRegenDue = nil, nil end
     if MSUF.EventBus and MSUF.EventBus.UnregisterAll then
         MSUF.EventBus:UnregisterAll("MSUF_ARENA_MATCH_")
     end
     prepActive = false
     classicMatchEngaged = false
+    MSUF.UF.arenaStealthPending = nil
     SyncPrepVisibility(0)
     local inCombat = InCombat()
     for index = 1, MAX_ARENA do
         unseenSlots[index] = nil
         local frame = ArenaFrame(index)
         if frame then
-            ClearPrepFrame(frame)
+            if frame._msufArenaPrepForced == true then ClearPrepFrame(frame) end
             if not inCombat and frame.Hide then frame:Hide() end
         end
         local overlay = stealthOverlays[index]
-        if overlay and overlay.Hide then overlay:Hide() end
+        if overlay then MSUF.UFText.SetShownCached(overlay, false) end
     end
 end
 

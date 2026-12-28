@@ -119,7 +119,7 @@ end
 local ClampFontSize = UF.Shared.ClampFontSize
 local ApplyFontChecked = UF.Shared.ApplyFontChecked
 
-local function SetFont(fs, spec, size, role)
+local function SetFont(fs, spec, size, role, separateColor)
   if not fs then
     return true
   end
@@ -133,6 +133,8 @@ local function SetFont(fs, spec, size, role)
     or fs._msufFontSize ~= fontSize
     or fs._msufFontFlags ~= flags
   then
+    -- A new font can clear a color owned by the layout.
+    if separateColor then fs._msufTextR = nil end
     if ApplyFontChecked(fs, font, fontSize, flags) then
       fs._msufFont = font
       fs._msufFontSize = fontSize
@@ -154,11 +156,13 @@ local function SetFont(fs, spec, size, role)
       fontReady = false
     end
   end
-  local color = spec and spec.textColor
-  local r, g, b, a = color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1
-  if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
-    fs:SetTextColor(r, g, b, a)
-    fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = r, g, b, a
+  if not separateColor then
+    local color = spec and spec.textColor
+    local r, g, b, a = color and color.r or 1, color and color.g or 1, color and color.b or 1, color and color.a or 1
+    if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
+      fs:SetTextColor(r, g, b, a)
+      fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = r, g, b, a
+    end
   end
   if fs.SetShadowOffset then
     local shadowOn = spec and spec.fontShadow == true

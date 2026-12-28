@@ -150,7 +150,7 @@ local previewLevel = {}
 -- Name and level follow their options; the status element also colors the level by its difficulty.
 local function PaintPreviewIdentity(frame, name, level)
   local spec = frame.MSUFSpec
-  if frame.nameText and spec.showName ~= false then
+  if frame.nameText and spec.showName ~= false and not frame._msufArenaPrepLabel then
     ApplyText(frame.nameText, name)
     ShownPlain(frame.nameText, true)
   end

@@ -668,6 +668,7 @@ end
 
 -- The older shortening dots are a region of their own: they go and come back with the name.
 local function SetNameShown(frame, shown)
+  if frame._msufArenaPrepLabel then return end
   frame.nameText._msufShown = nil
   SetShownCached(frame.nameText, shown)
   local dots = frame._msufNameDotsFS
@@ -1581,6 +1582,7 @@ function Text.IsEnabled(frame, spec)
     or HealthTextEnabled(spec)
     or PowerTextEnabled(spec)
     or InlineEnabled(frame, spec)
+    or (frame and frame._msufArenaPrepLabel ~= nil)
 end
 local Runtime = {
   EMPTY_EVENTS = EMPTY_EVENTS,

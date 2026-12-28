@@ -104,7 +104,7 @@ function UF.RefreshElements(unit, names, reason, keepSpecs)
   for i = 1, #list do
     local frame
     if units then frame = frames[list[i]] else frame = list[i] end
-    if frame then
+    if frame and not frame._msufDisabledByConfig then
       local spec = frame.MSUFSpec
       if refreshedAll and config and type(config.GetSpec) == "function" then
         spec = config.GetSpec(frame.MSUFUnitKey)
@@ -202,9 +202,7 @@ function UF.ApplyDirty()
   if not (factory and factory.Apply) then return false end
   -- A combat login deferred the whole lifecycle, including the spawn-only seeds.
   if factory.spawnPending then
-    if not factory.SpawnAll() then return false end
-    for unit in pairs(UF.pendingApply) do UF.pendingApply[unit] = nil end
-    return true
+    return factory.SpawnAll()
   end
   -- Walk a snapshot: a failed unit is put back into pendingApply, and adding a
   -- key to a table during its own pairs() traversal is undefined in Lua 5.1.

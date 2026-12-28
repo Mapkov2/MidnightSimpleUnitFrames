@@ -90,6 +90,13 @@ local function LayoutDirectText(fs, text, prefix, fallbackPoint, fallbackRelPoin
   LayoutText(fs, point, relPoint, x, y, DirectJustify(point, fallbackJustify), relativeTo)
 end
 
+local function SetTextRGBA(fs, r, g, b, a)
+  if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
+    fs:SetTextColor(r, g, b, a)
+    fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = r, g, b, a
+  end
+end
+
 local function ApplyTextColor(fs, color)
   if not (fs and type(color) == "table") then
     return
@@ -103,10 +110,7 @@ local function ApplyTextColor(fs, color)
   if r == nil or g == nil or b == nil then
     return
   end
-  if fs._msufTextR ~= r or fs._msufTextG ~= g or fs._msufTextB ~= b or fs._msufTextA ~= a then
-    fs:SetTextColor(r, g, b, a)
-    fs._msufTextR, fs._msufTextG, fs._msufTextB, fs._msufTextA = r, g, b, a
-  end
+  SetTextRGBA(fs, r, g, b, a)
 end
 
 local function LayoutTextSpan(fs, relativeTo, leftX, rightX, y, justify, verticalPoint)
@@ -805,6 +809,42 @@ local function EnsureFontString(frame, key, template, layer, fallback, layerFiel
   return fs, changed
 end
 
+local function ApplyArenaPrepColor(label, spec, text)
+  if label._msufPrepR and text.nameClassColor then
+    SetTextRGBA(label, label._msufPrepR, label._msufPrepG, label._msufPrepB, spec.textColor.a or 1)
+  else
+    ApplyTextColor(label, text.nameColor or spec.textColor)
+  end
+end
+
+-- Prep has no live name and must stay visible even when the name layer is mouseover-only.
+local function LayoutArenaPrepText(frame, spec, r, g, b)
+  local text = spec.text
+  local label = EnsureFontString(frame, "_msufArenaPrepText", "GameFontNormal", text.nameLayer, 5, "_msufArenaPrepLayer")
+  label._msufPrepR, label._msufPrepG, label._msufPrepB = r, g, b
+  SetFont(label, spec, spec.nameFontSize, "name", true)
+  if text.directLayout then
+    LayoutDirectText(label, text, "directName", "CENTER", "CENTER", 0, 0, "CENTER")
+    SetTextLayer(label, text.nameLayer)
+  else
+    LayoutName(label, spec, text)
+  end
+  ApplyArenaPrepColor(label, spec, text)
+  return label
+end
+
+function Text.EnsureArenaPrepText(frame, r, g, b)
+  local label = frame._msufArenaPrepLabel
+  if not label or label._msufPrepR ~= r or label._msufPrepG ~= g or label._msufPrepB ~= b then
+    label = LayoutArenaPrepText(frame, frame.MSUFSpec, r, g, b)
+  end
+  SetShownCached(frame.nameText, false)
+  local dots = frame._msufNameDotsFS
+  if dots and dots._msufShown then SetShownCached(dots, false) end
+  SetShownCached(label, true)
+  return label
+end
+
 local function EnsureNameAnchorProxy(frame, spec)
   if not frame then return false end
   local text = spec and spec.text or EMPTY_EVENTS
@@ -1137,6 +1177,7 @@ local function RefreshAppliedTextColors(frame, spec, text)
   if frame.nameText then
     ApplyNameTextColor(frame, frame.MSUFUnitKey)
   end
+  if frame._msufArenaPrepLabel then ApplyArenaPrepColor(frame._msufArenaPrepLabel, spec, text) end
   frame._msufTextColorRevision = spec and spec._msufTextColorRevision
 end
 
@@ -1453,7 +1494,7 @@ local function PositionConfiguredText(frame, spec, text, inlineEnabled,
   SetTextLayer(frame.powerTextCenter, text.powerLayer)
   SetTextLayer(frame.powerTextRight, text.powerLayer)
   if directText then
-    ApplyDirectTextColors(frame, text)
+    ApplyDirectTextColors(frame, text, spec.textColor)
   end
   Text.RefreshPowerContrast(frame)
 end
@@ -1530,18 +1571,28 @@ function Text.Apply(frame, spec)
     HideDots(frame._msufInlineDotsFS)
     frame._msufInlineRaw, frame._msufInlineText, frame._msufInlineStamp = nil, nil, nil
   end
+  local prep = frame._msufArenaPrepLabel
+  if prep then LayoutArenaPrepText(frame, spec, prep._msufPrepR, prep._msufPrepG, prep._msufPrepB) end
   local fontsReady = SetFont(frame.nameText, spec, spec and spec.nameFontSize, "name") ~= false
   if inlineEnabled then
     if SetFont(frame.totInlineSep, spec, spec and spec.nameFontSize, "name") == false then fontsReady = false end
     if SetFont(frame.totInlineText, spec, spec and spec.nameFontSize, "name") == false then fontsReady = false end
   end
   local hpLeftSize, hpRightSize, hpLeftX, hpLeftY, hpRightX, hpRightY, hpLeftDirect, hpRightDirect = HealthSlotLayoutKeys(text)
-  if SetFont(frame.hpTextLeft, spec, hpLeftSize or (spec and spec.healthFontSize), "health") == false then fontsReady = false end
-  if SetFont(frame.hpTextCenter, spec, text.healthCenterFontSize or (spec and spec.healthFontSize), "health") == false then fontsReady = false end
-  if SetFont(frame.hpTextRight, spec, hpRightSize or (spec and spec.healthFontSize), "health") == false then fontsReady = false end
-  if SetFont(frame.powerTextLeft, spec, text.powerLeftFontSize or (spec and spec.powerFontSize), "power") == false then fontsReady = false end
-  if SetFont(frame.powerTextCenter, spec, text.powerCenterFontSize or (spec and spec.powerFontSize), "power") == false then fontsReady = false end
-  if SetFont(frame.powerTextRight, spec, text.powerRightFontSize or (spec and spec.powerFontSize), "power") == false then fontsReady = false end
+  local hpSize, powerSize = spec and spec.healthFontSize, spec and spec.powerFontSize
+  local directHP, directPower
+  if text.directLayout == true then
+    directHP = text.healthColorByHealth ~= true and text.healthColorByClass ~= true
+    directPower = text.powerColorByType ~= true
+  end
+  local left, center, right = frame.hpTextLeft, frame.hpTextCenter, frame.hpTextRight
+  if left and SetFont(left, spec, hpLeftSize or hpSize, "health", directHP) == false then fontsReady = false end
+  if center and SetFont(center, spec, text.healthCenterFontSize or hpSize, "health", directHP) == false then fontsReady = false end
+  if right and SetFont(right, spec, hpRightSize or hpSize, "health", directHP) == false then fontsReady = false end
+  left, center, right = frame.powerTextLeft, frame.powerTextCenter, frame.powerTextRight
+  if left and SetFont(left, spec, text.powerLeftFontSize or powerSize, "power", directPower) == false then fontsReady = false end
+  if center and SetFont(center, spec, text.powerCenterFontSize or powerSize, "power", directPower) == false then fontsReady = false end
+  if right and SetFont(right, spec, text.powerRightFontSize or powerSize, "power", directPower) == false then fontsReady = false end
   if fontsReady then
     frame._msufTextFontPending = nil
   else
@@ -1562,8 +1613,10 @@ function Text.Apply(frame, spec)
   if frame.nameText then
     frame.nameText._msufShown = nil
   end
-  SetShownCached(frame.nameText, showName)
-  if not showName then
+  SetShownCached(frame.nameText, showName and not prep)
+  if prep and frame._msufNameDotsFS and frame._msufNameDotsFS._msufShown then
+    SetShownCached(frame._msufNameDotsFS, false)
+  elseif not showName then
     HideDots(frame._msufNameDotsFS)
   end
   SetShownCached(frame.totInlineSep, inlineEnabled and showName)
