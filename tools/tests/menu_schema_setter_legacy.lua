@@ -489,8 +489,17 @@ return {
             elseif kind == "dropdown" then
                 nextValue = value or default
             end
-            if toggle then GP.SetGBool(key, nextValue, reason, { castbar = true, preview = true })
-            else GP.SetG(key, nextValue, reason, { castbar = true, preview = true }) end
+            -- Frozen dispatch contract. Geometry must reach an existing cast before combat
+            -- defers its layout. Nameplates and time projections already update directly.
+            local opts = { castbar = true, preview = true }
+            if key == "kickReadyShowNameplates" or key == "kickReadyTimeMarker" or key == "kickReadyTimeSegment" then
+                opts.castbar = false
+            elseif key == "kickReadyStyle" or key == "kickReadyAutoSize" or key == "kickReadySize"
+                or key == "kickReadyAnchor" or key == "kickReadyOffsetX" or key == "kickReadyOffsetY" then
+                opts.interruptLook = true
+            end
+            if toggle then GP.SetGBool(key, nextValue, reason, opts)
+            else GP.SetG(key, nextValue, reason, opts) end
             if def.after then def.after(nextValue) end
         end]====] } },
     ["Group.Portrait"] = { path = "MidnightSimpleUnitFrames_Options/Shell/Menu2/Specs/MSUF_Menu2_Specs_GroupPortrait.lua", source = [====[set = function(value)
