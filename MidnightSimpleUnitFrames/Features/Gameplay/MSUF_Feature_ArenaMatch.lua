@@ -88,21 +88,6 @@ local function MatchPreparing()
         and classicMatchEngaged ~= true
 end
 
-local function InArenaMatch()
-    local considered = C_PvP and C_PvP.IsMatchConsideredArena
-    if type(considered) == "function" then
-        if considered() ~= true then return false end
-        local active = C_PvP and C_PvP.IsMatchActive
-        local complete = C_PvP and C_PvP.IsMatchComplete
-        return (type(active) == "function" and active() == true)
-            or (type(complete) == "function" and complete() == true)
-            or MatchEngaged()
-    end
-    local activeArena = IsActiveBattlefieldArena
-    return HAS_PVP_MATCH_STATE_CHANGED ~= true
-        and type(activeArena) == "function" and activeArena() == true
-end
-
 ------------------------------------------------------------------------
 -- 1) Prep-room opponent display
 ------------------------------------------------------------------------
