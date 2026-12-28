@@ -31,11 +31,29 @@ assert(not ns.RestorePre70ProfileBackup(), "a damaged safety copy was restored")
 assert(env.MSUF_DB.player.width == 321 and ns.ProfileVariants.GetManual() == "Wide",
     "a refused restore switched the active variant off")
 env.MSUF_GlobalDB._pre70ProfileBackup = backup
-local store = { profiles = {} }
-for i = 1, 24 do store.profiles["Profile" .. i] = C.Copy(env.MSUF_DB) end
+-- Twelve independent copies fit below 1 MiB sparse on every client. In full
+-- the same profiles exceed the 8 MiB rollback budget, even without the envelope.
+local copies, store = 12, { profiles = {} }
+for i = 1, copies do store.profiles["Profile" .. i] = C.Copy(env.MSUF_DB) end
 assert(select(2, ns.DefaultsSchema.Persist(store)) > 0, "reconstruction-bound fixture was not sparse")
-assert(#H.Literal(store) < 1024 * 1024, "sparse fixture itself is oversize")
 local sparse = H.Literal(store)
-assert(not ns.DefaultsSchema.CaptureRollbackBackup(store), "expanded full snapshot exceeded its budget")
+assert(#sparse < 1024 * 1024, "sparse fixture itself is oversize")
+local one = { profiles = { A = C.Copy(store.profiles.Profile1) } }
+assert(ns.DefaultsSchema.CaptureRollbackBackup(one), "one sparse profile must reconstruct")
+local single = one._pre70ProfileBackup
+assert(single.source == "reconstructed", "missing sparse reconstruction")
+-- Discount a full KiB per copy for the small account wrapper in the single-profile cost.
+assert((single.validation.bytes - 1024) * copies > 8 * 1024 * 1024, "expanded fixture is too small")
+local restore, restored = ns.DefaultsSchema.RestorePersistence, 0
+ns.DefaultsSchema.RestorePersistence = function(...)
+    local result, status = restore(...)
+    if result == true and status == "restored" then restored = restored + 1 end
+    return result, status
+end
+local captured = ns.DefaultsSchema.CaptureRollbackBackup(store)
+ns.DefaultsSchema.RestorePersistence = restore
+assert(not captured, "expanded full snapshot exceeded its budget")
+assert(restored == copies, "compact input was rejected before reconstruction")
+print(flavor, "sparse", #sparse, "profiles", restored, "expanded-min", (single.validation.bytes - 1024) * copies)
 assert(store._pre70ProfileBackup == nil and H.Literal(store) == sparse, "expanded size rejection changed input")
 print("profile_rollback_guards_smoke: " .. flavor .. " variant-edit ownership / expanded snapshot bound ok")
