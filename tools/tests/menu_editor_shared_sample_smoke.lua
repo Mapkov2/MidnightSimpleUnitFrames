@@ -252,6 +252,33 @@ assert(preview.editorHost:IsVisible() and Visible(preview.frame) and sample.root
 assert(not sample.cast:IsActive(), "original generic cast was left below the selected cast")
 assert(preview.extraCastbars and #preview.extraCastbars == 2 and Visible(preview.extraCastbars[1].row) and Visible(preview.extraCastbars[2].row),
     "Castbar preview must display multiple castbar examples (interruptible, non-interruptible, channeled)")
+local options, german = {}, {}
+setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/Locales/deDE.lua")), mw.env)("MidnightSimpleUnitFrames_Options", options)
+options.clientLocaleLoader(german)
+local function CheckSpell(row, key)
+    local translated = assert(german[key], "missing deDE castbar sample: " .. key)
+    assert(translated ~= key, key)
+    if row == preview then
+        local g, castbars = db.general, mw.core.Castbars
+        local mode, cap = g.castbarSpellNameShortening, g.castbarSpellNameMaxLen
+        g.castbarSpellNameShortening, g.castbarSpellNameMaxLen = 1, 30
+        castbars.Config.Compile("style")
+        local short = castbars.Utils.ShortenCastbarSpellName({ unit = "player" }, translated)
+        assert(short ~= translated and short:sub(-3) == "...", "expected a long deDE sample: " .. key)
+        g.castbarSpellNameShortening, g.castbarSpellNameMaxLen = mode, cap
+        castbars.Config.Compile("style")
+    end
+    -- Late translations must reach the scene even if the English key was already seen.
+    local dict = mw.core.L
+    local previous = rawget(dict, key)
+    dict[key] = "test/" .. translated
+    preview:Refresh()
+    assert(row.sample.name == dict[key], "untranslated castbar sample: " .. key)
+    rawset(dict, key, previous)
+end
+CheckSpell(preview, "Glacial Spike of the Infinite Midnight Archive")
+CheckSpell(preview.extraCastbars[1], "Dark Ritual")
+CheckSpell(preview.extraCastbars[2], "Mind Flay")
 local _, castSlot = preview.castRow:GetPoint()
 local _, slotParent, _, _, slotY = castSlot:GetPoint()
 assert(castSlot == sample.castSlot and slotParent == sample.host and math.abs(slotY - sample.castOptions.y * sample.scale) < 1e-4,
@@ -291,6 +318,7 @@ assert(preview.unitButton._msuf2Label:GetText() == M.Format("Preview as %s", M.T
 assert(not ui.scopeBadge:IsShown() and ui.headerSubtitle:GetText() == M.Tr("Unit Frames"), "preview choice changed shared castbar scope")
 Pick(preview.typeButton, "Channel ticks")
 assert(ui.inspectedKey == "Channel ticks" and preview.typeButton:GetValue() == "Channel ticks" and preview.paintedKind == "channel")
+CheckSpell(preview, "Mind Flay: Insanity of the Devouring Void")
 assert(ui:SelectPart("Interrupt and latency"))
 assert(preview.paintedInterrupt and preview.part == ui.inspectedKey and preview.typeButton:GetValue() == ui.inspectedKey)
 preview.editorHost:SetSize(135, 250)
@@ -303,6 +331,7 @@ assert(not preview.paintedInterrupt and not preview.shakeUntil and preview.progr
 if ui.partByKey["Empowered Casts"] then
     Pick(preview.typeButton, "Empowered Casts")
     assert(preview.paintedKind == "empowered" and preview.frame.isEmpower)
+    CheckSpell(preview, "Fire Breath of the Obsidian Aspect")
     local scene, fullPaints = preview.scene, 0
     local setOptions = scene.SetOptions
     function scene:SetOptions(opts) fullPaints = fullPaints + 1 return setOptions(self, opts) end

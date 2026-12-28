@@ -282,7 +282,7 @@ local function PaintScene(self, kind, unit, width, height, scale, now)
     for field in pairs(sample) do sample[field] = nil end
     local progress = max(0, min(1, self.progress or 0))
     local empowered = kind == "empowered"
-    sample.class, sample.kind, sample.name, sample.icon = PlayerClass(), SCENE_KIND[kind], previewSpellNames[kind], PREVIEW_ICON
+    sample.class, sample.kind, sample.name, sample.icon = PlayerClass(), SCENE_KIND[kind], M.Tr(previewSpellNames[kind]), PREVIEW_ICON
     sample.duration, sample.progress = CastDuration(kind), progress
     if empowered then
         sample.stages = EMPOWER_STAGES
