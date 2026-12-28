@@ -242,7 +242,6 @@ end
 --- and the parser's byte-position errors are built at runtime and stay English.
 local IMPORT_FAILED_SENTENCES = {}
 for _, sentence in ipairs({
-    "Import failed: could not decode compact profile string (%s).",
     -- the table-literal parser (State/MSUF_ProfileCodec.lua)
     "Import failed: profile import is too large",
     "Import failed: unterminated comment",
@@ -297,6 +296,9 @@ local function ImportFailedLine(text, reason, template, inserted)
     end
     return ProfileChatLine("error", text, Translate(tostring(reason)))
 end
+local function BrokenText()
+    return ProfileChatLine("error", "Import failed: this text is incomplete or not an MSUF profile. Copy the whole text and paste it again.")
+end
 local function DecodeImport(str, mode)
     local external = (mode == "external")
     if type(str) ~= "string" or not str:match("%S") then
@@ -312,12 +314,13 @@ local function DecodeImport(str, mode)
         --- retried as a table literal.
         local prefix = str:match("^%s*(MSUF%d+):")
         if prefix == "MSUF2" or prefix == "MSUF3" or prefix == "MSUF4" then
-            why = "could not decode compact profile string (" .. prefix .. ")"
-            return nil, why, ImportFailedLine("Import failed: %s.", why, "could not decode compact profile string (%s)", prefix)
+            return nil, "could not decode compact profile string (" .. prefix .. ")", BrokenText()
         end
         decoded, why = MSUF.ProfileIOParseTableLiteral(str)
         if type(decoded) ~= "table" then
             if external then return nil, "invalid lua table string" end
+            -- A profile written as Lua starts with its table, "return" or a comment.
+            if not (str:find("^%s*[{%-]") or str:find("^%s*return%f[%W]")) then return nil, tostring(why), BrokenText() end
             -- Byte-position parse errors ("expected = at byte 12") are built at runtime and stay English.
             return nil, tostring(why), ImportFailedLine("Import failed: %s", why)
         end
@@ -391,7 +394,7 @@ local function PlanImport(input, mode, copy)
             and kind ~= "colors" and kind ~= "gameplay" and kind ~= "all" then
             return nil, "unknown kind", ImportFailedLine("Import failed: %s", "unknown kind")
         end
-        plan.snapshotKind, plan.payload = staged.kind, staged.payload
+        plan.snapshotKind, plan.payload, plan.sourceName = staged.kind, staged.payload, staged.profile
     else
         kind = "all"
         plan.payload = staged
@@ -421,7 +424,7 @@ local function PlanImport(input, mode, copy)
     if not AuraTransfer.Prepare(plan, input.auraClient, plan.variants, input.legacyRetail) then
         return nil, "invalid profile data", ImportFailedLine("Import failed: %s", "invalid profile data")
     end
-    if not MSUF_ProfileIO_ImportBlizzardEM and type(payload.general) == "table" then
+    if (kind ~= "all" or not MSUF_ProfileIO_ImportBlizzardEM) and type(payload.general) == "table" then
         payload.general.blizzardEditModeSnapshot = nil
     end
     MSUF.ProfileNormalize.PrepareGroupFrameImport(payload, kind)
@@ -689,6 +692,15 @@ function ImportTx.ReportKeptVariants(plan)
     ProfileChat("note", "Your profile variants were kept, but they do not match the imported settings and stay inactive (%s).",
         Translate(tostring(plan.keptVariantsProblem)))
 end
+local function ApplyImportedBlizzardLayout(payload, commitImportedStaged)
+    if MSUF.Client.SupportsBlizzardEditMode and type(payload.general) == "table"
+        and type(payload.general.blizzardEditModeSnapshot) == "table" then
+        MSUF.ProfileRuntime.AfterImport(function()
+            MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot(commitImportedStaged)
+        end)
+    end
+end
+
 -- A committed import can preserve both the profile table and the active history generation.
 local function InvalidateProfileDelete(db)
     if MSUF.SlashCommands then MSUF.SlashCommands.InvalidateProfileDelete(db) end
@@ -697,13 +709,6 @@ end
 --- Import transaction, step 3 of 3: swap the staged candidate into the active
 --- profile. Everything that can reject a string or raise already ran on the
 --- private candidate, so this step has no failure return.
-local function ApplyImportedBlizzardLayout(payload, commitImportedStaged)
-    if MSUF.Client.SupportsBlizzardEditMode and type(payload.general) == "table"
-        and type(payload.general.blizzardEditModeSnapshot) == "table" then
-        MSUF.PublicGlobals.MSUF_BlizzardEditMode_ApplyProfileSnapshot(commitImportedStaged)
-    end
-end
-
 local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     --- Pending edits reach the other sync members first; the imported
     --- settings themselves stay in this profile (re-based below). The Workbench
@@ -738,7 +743,7 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     end
     if ProfileSync then ProfileSync.Rebase() end
     if not plan.isSnapshot then
-        MSUF.ProfileIOCompleteFirstLoadImport()
+        MSUF.ProfileRuntime.AfterImport(MSUF.ProfileIOCompleteFirstLoadImport)
         MSUF_ProfileIO_PostImportApply_Auras(payload, plan.newProfile)
         MSUF_ProfileIO_PostImportApply_GroupFrames("all", payload)
         MSUF_ProfileIO_PostImportApply_UnitAlphas("all", payload)
@@ -754,7 +759,7 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     if not plan.skipNativeLayout then ApplyImportedBlizzardLayout(payload, not plan.preserveIdentity) end
     ApplyProfileRuntime("PROFILE_IMPORT", true)
     MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_IMPORT", MSUF_ActiveProfile)
-    MSUF.ProfileIOCompleteFirstLoadImport()
+    MSUF.ProfileRuntime.AfterImport(MSUF.ProfileIOCompleteFirstLoadImport)
     ImportTx.ReportKeptVariants(plan)
     return true
 end
@@ -765,15 +770,19 @@ function ImportTx.Refuse(why)
 end
 --- The end every import into the active profile shares: commit, then report.
 function ImportTx.Finish(plan)
-    if MSUF.ProfileWorkbench then
+    -- A new profile holds nothing of the player's yet.
+    if MSUF.ProfileWorkbench and not plan.newProfile then
         local ok, why = MSUF.ProfileWorkbench.Checkpoint("Before importing settings", true)
         if not ok then return ImportTx.Refuse(why) end
     end
     MSUF_ProfileIO_CommitImportToActiveProfile(plan)
-    if plan.isSnapshot then
-        ProfileChat("ok", "Imported %s settings into the active profile.", tostring(plan.snapshotKind))
-    else
-        ProfileChat("ok", "Profile imported into the active profile.")
+    -- A new profile was already reported by its name.
+    if not plan.newProfile then
+        if plan.isSnapshot then
+            ProfileChat("ok", "Imported %s settings into the active profile.", tostring(plan.snapshotKind))
+        else
+            ProfileChat("ok", "Profile imported into the active profile.")
+        end
     end
     MSUF_ProfileIO_ReportImportWarnings()
     return true
@@ -809,7 +818,8 @@ end
 --- Returns true, or false plus reason plus stage ("name", "exists", "decode",
 --- "create" or "switch").
 local function CheckNewImportName(name)
-    name = type(name) == "string" and name:match("^%s*(.-)%s*$") or ""
+    local first = type(name) == "string" and name:find("%S")
+    name = first and name:match(".*%S", first) or ""
     if name == "" then
         return nil, "enter a new profile name", "name"
     end
@@ -834,10 +844,11 @@ local function StageNewImport(plan)
     end
     local candidate, why = ImportTx.Stage(plan, base)
     if not candidate then ImportTx.Refuse(why) end
+    plan.staged = candidate
     return candidate ~= nil, why, not candidate and "decode" or nil
 end
 
-local SwitchProfile = Parts.SwitchProfile
+local CreateProfile, SwitchProfile = Parts.CreateProfile, Parts.SwitchProfile
 
 -- A new profile can be refused after the original profile was compacted.
 -- Rebind it through the normal switch with its original selection.
@@ -871,31 +882,36 @@ local function RollbackNewImport(name, previous, profiles, restore)
     return true
 end
 
+local function SwitchAndFinish(name, plan)
+    local ok, why = SwitchProfile(name, nil, nil, true)
+    if not ok or MSUF_ActiveProfile ~= name then return false, why or "could not switch profile", "switch" end
+    plan.newProfile = true
+    return ImportTx.Finish(plan)
+end
+
+-- An error ends its own turn only, so a broken import is always undone and its end always announced.
+local IMPORT_TURN = { true }
 local function ApplyNewImport(name, plan)
-    local previous, restore = MSUF.ProfileRuntime.CaptureImportSelection()
-    local created = MSUF_CreateProfile(name)
+    local previous, restore = MSUF.ProfileRuntime.CaptureImportSelection(name)
+    local created = CreateProfile(name, previous)
     local profiles = type(MSUF_GlobalDB) == "table" and MSUF_GlobalDB.profiles or nil
     if created ~= true or type(profiles) ~= "table" or type(profiles[name]) ~= "table" then
         return false, "could not create profile", "create"
     end
-    -- The initial switch stays provisional until the Workbench accepts the checkpoint.
+    -- The first switch stays provisional until the import is complete.
     local runtime = MSUF.ProfileRuntime
-    local outer = MSUF.ProfileWorkbench and runtime.BeginProfileImport()
-    local ok, why, stage = SwitchProfile(name, nil, nil, true)
-    if not ok or MSUF_ActiveProfile ~= name then
-        ok, why, stage = false, why or "could not switch profile", "switch"
-    else
-        plan.newProfile = true
-        ok, why = ImportTx.Finish(plan)
-    end
+    local outer = runtime.BeginProfileImport()
+    local ok, why, stage = false, "Profile import failed", "switch"
+    MSUF.RunEach(IMPORT_TURN, function() ok, why, stage = SwitchAndFinish(name, plan) end)
     if not ok then
-        local restored, detail = RollbackNewImport(name, previous, profiles, restore)
+        local restored, detail = false, "Could not restore profile '" .. previous .. "'."
+        MSUF.RunEach(IMPORT_TURN, function() restored, detail = RollbackNewImport(name, previous, profiles, restore) end)
         if not restored then
             why, stage = detail, "rollback"
             ImportTx.Refuse(why)
         end
     end
-    if outer then runtime.EndProfileImport(outer) end
+    runtime.EndProfileImport(outer)
     return ok, why, stage
 end
 
@@ -1177,6 +1193,13 @@ function ImportJob:Step()
     end
     if ok then self.completed = self.total end
     return ImportJobResult(self, ok, why, stage)
+end
+
+-- What the new profile would hold, once every part before the apply is done: its settings, the profile name the text
+-- carries and the kind of text. For a preview that never applies the job; the settings are only read.
+function ImportJob:Preview()
+    local plan = self.plan
+    if plan and plan.staged then return plan.staged, plan.sourceName, plan.kind end
 end
 
 local function BeginImport(text, name, legacyRetail)

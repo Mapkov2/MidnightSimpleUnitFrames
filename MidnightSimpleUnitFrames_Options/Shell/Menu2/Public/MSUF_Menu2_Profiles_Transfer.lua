@@ -114,7 +114,8 @@ local function Apply(_, _, data)
 end
 
 local ONE = { true }
-local function Offer(macros, general, character, done)
+-- over: a window the question must stay in front of (the Suite setup stands above the menu's popups).
+local function Offer(macros, general, character, done, over)
     local maxGeneral, maxCharacter = Limits()
     if type(macros) ~= "table" then return false end
     local data = {}
@@ -123,20 +124,25 @@ local function Offer(macros, general, character, done)
     local a, c = CheckTab(data.general, maxGeneral), CheckTab(data.character, maxCharacter)
     if not a or not c or a + c == 0 then return false end
     local identity = MSUF.ProfileRuntime.Identity()
-    M.ShowPrompt("MSUF2_IMPORT_MACROS", {
+    local prompt = M.ShowPrompt("MSUF2_IMPORT_MACROS", {
         owned = true,
         text = M.Format("Add general macros (%d) and character macros (%d)? Existing names are skipped. Only import from a trusted source.", a, c),
         accept = M.Tr("Import"), cancel = M.Tr("Cancel"),
         canAnswer = function(field) return field ~= "onAccept" or not M.BlockCombatAction() end,
         onCancel = done,
         onAccept = function()
-            if MSUF.Util.InCombat() or not MSUF.ProfileRuntime.IsCurrentIdentity(identity) then return end
-            MSUF.RunEach(ONE, Apply, data)
-            local added = data.added or 0
-            MSUF.Chat("info", "Macros added: %d. Skipped: %d.", added, a + c - added)
+            if not MSUF.Util.InCombat() and MSUF.ProfileRuntime.IsCurrentIdentity(identity) then
+                MSUF.RunEach(ONE, Apply, data)
+                local added = data.added or 0
+                MSUF.Chat("info", "Macros added: %d. Skipped: %d.", added, a + c - added)
+            elseif not over then
+                return
+            end
+            -- A window that waits for the answer goes on, also when another profile took over and nothing was added.
             if done then done() end
         end,
     })
+    if over then prompt:SetFrameStrata("FULLSCREEN_DIALOG") end
     return true
 end
 
@@ -206,52 +212,74 @@ function Transfer.Begin(suiteKind)
     end
 end
 
-function Transfer.Finish(context, name, reload)
+function Transfer.Finish(context, name, reload, over)
     if context and context.incoming ~= nil then
-        if Offer(context.incoming, context.general, context.character, function() reload(name) end) then return end
+        if Offer(context.incoming, context.general, context.character, function() reload(name) end, over) then return end
         MSUF.Chat("warn", "No valid macros to import.")
     end
     reload(name)
 end
 
+-- What a profile text may carry besides the profile. The Profiles page and the Suite setup show these switches and
+-- share the answers. bindings: the choice only applies while the Suite can read and offer key bindings.
+local EDIT_MODE_HELP =
+    "Off (default): profile strings never carry or change the Blizzard Edit Mode arrangement. On: full-profile exports include it and imports apply it."
+local MACRO_HELP = "Full profiles include the selected macros and their text. Macros only exports both tabs if neither is selected."
+Transfer.CHOICES = {
+    { field = "profileIncludeBlizzardEM", path = "blizzard_edit_mode", label = "Include Blizzard Edit Mode layout",
+        help = EDIT_MODE_HELP },
+    { field = "profileIncludeBindings", path = "bindings", label = "Include action bar key bindings", default = true, bindings = true,
+        help = "Include key bindings in Suite profiles and action bar transfers. Import asks before changing bindings." },
+    { field = "profileGeneralMacros", path = "general_macros", label = "Include general macros", help = MACRO_HELP },
+    { field = "profileCharacterMacros", path = "character_macros", label = "Include character macros", help = MACRO_HELP },
+}
+
+local function Stored(choice)
+    local on = M[choice.field]
+    if on == nil then return choice.default == true end
+    return on == true
+end
+
+local function ShareEditMode()
+    local on = M.profileIncludeBlizzardEM == true
+    MSUF.Require("MSUF_Profiles_SetExportBlizzardEditMode", "Profiles")(on)
+    MSUF.Require("MSUF_Profiles_SetImportBlizzardEditMode", "Profiles")(on)
+end
+
+-- -> whether the choice is on and whether it can be changed
+function Transfer.State(choice)
+    if not choice.bindings then return Stored(choice), true end
+    local profiles = MSUF.SuiteLink.Profiles()
+    local available = profiles and profiles.CaptureBindings and profiles.OfferBindings and profiles.Available() == true or false
+    return available and Stored(choice), available
+end
+
+function Transfer.Toggle(choice)
+    M[choice.field] = not Stored(choice)
+    ShareEditMode()
+    -- A review was read with the other answer.
+    if choice.bindings then M.ProfileWorkbenchUI.ImportChanged(nil) end
+end
+
+function Transfer.IncludesBindings() return M.profileIncludeBindings ~= false end
+
 function Transfer.Build(state, add, busy)
-    local edit = add("blizzard_edit_mode", "Include Blizzard Edit Mode layout", -292,
-        "Off (default): profile strings never carry or change the Blizzard Edit Mode arrangement. On: full-profile exports include it and imports apply it.")
-    local bindings = add("bindings", "Include action bar key bindings", -320,
-        "Include key bindings in Suite profiles and action bar transfers. Import asks before changing bindings.")
-    local help = "Full profiles include the selected macros and their text. Macros only exports both tabs if neither is selected."
-    local general = add("general_macros", "Include general macros", -348, help)
-    local character = add("character_macros", "Include character macros", -376, help)
+    local widgets = {}
     local function Sync(locked)
-        local profiles = MSUF.SuiteLink.Profiles()
-        local available = profiles and profiles.CaptureBindings and profiles.OfferBindings and profiles.Available() == true
-        local on = M.profileIncludeBlizzardEM == true
-        edit:SetChecked(on)
-        edit:SetEnabled(not locked)
-        MSUF.Require("MSUF_Profiles_SetExportBlizzardEditMode", "Profiles")(on)
-        MSUF.Require("MSUF_Profiles_SetImportBlizzardEditMode", "Profiles")(on)
-        bindings:SetEnabled(not locked and available == true)
-        bindings:SetChecked(available and M.profileIncludeBindings ~= false or false)
-        general:SetChecked(M.profileGeneralMacros == true)
-        character:SetChecked(M.profileCharacterMacros == true)
-        general:SetEnabled(not locked)
-        character:SetEnabled(not locked)
+        ShareEditMode()
+        for index, choice in ipairs(Transfer.CHOICES) do
+            local on, available = Transfer.State(choice)
+            widgets[index]:SetChecked(on)
+            widgets[index]:SetEnabled(not locked and available)
+        end
     end
-    local function Bind(widget, field, default)
-        widget:SetScript("OnClick", function()
-            if not busy() and not M.BlockCombatAction() then
-                local previous = M[field]
-                if previous == nil then previous = default end
-                M[field] = not previous
-                if widget == bindings then M.ProfileWorkbenchUI.ImportChanged(nil) end
-            end
+    for index, choice in ipairs(Transfer.CHOICES) do
+        widgets[index] = add(choice.path, choice.label, -264 - 28 * index, choice.help)
+        widgets[index]:SetScript("OnClick", function()
+            if not busy() and not M.BlockCombatAction() then Transfer.Toggle(choice) end
             Sync(busy())
         end)
     end
-    Bind(edit, "profileIncludeBlizzardEM")
-    Bind(bindings, "profileIncludeBindings", true)
-    Bind(general, "profileGeneralMacros")
-    Bind(character, "profileCharacterMacros")
     state.syncTransfer = Sync
     M.TrackRefresh(state.ctx, function() Sync(busy()) end)
     Sync(busy())

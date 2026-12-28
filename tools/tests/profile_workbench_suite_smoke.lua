@@ -14,6 +14,13 @@ env.C_AddOns = {
     LoadAddOn = function() return false, "MISSING" end,
     GetNumAddOns = function() return 0 end,
 }
+-- The client's error boundary; catching: an error ends its own call only, as there.
+local securecall, catching = env.securecallfunction or function(run, ...) return run(...) end, false
+env.securecallfunction = function(run, ...)
+    if not catching then return securecall(run, ...) end
+    local results = { pcall(run, ...) }
+    if results[1] then return unpack(results, 2, table.maxn(results)) end
+end
 local Suite = {}
 local Support = assert(loadfile(suiteRoot .. "/tools/tests/suite_test_support.lua"))()
 for _, file in ipairs(Support.TocFiles(suiteRoot, "MSUF_Suite", "Mainline")) do
@@ -103,6 +110,289 @@ do
     assert(S.Flush() and Suite.DB.suite.modules.objectives.width == oldWidth, "the reviewed Suite settings were not applied")
     assert(member.width == oldWidth + 50, "reviewed Suite settings overwrote a synced profile")
     assert(S.Replace({}))
+end
+-- MSUF frames imported into a new profile (the menu's button and the one-step API) keep the player's Suite modules
+-- and Skin; the profile they come from stays as it was. A profile created by hand still starts from the factory.
+do
+    local DB, skins = Suite.Database, {}
+    local engine = { addonName = "MSUF_Suite_Skin", ProfileIO = {
+        ExportProfile = function() return "MSKIN1:" .. skins[DB.GetActiveProfileName()].accent end,
+        PrepareProfile = function(text) return { accent = text:match("^MSKIN1:(.+)$") } end,
+    }, Database = {
+        GetHistoryEpoch = function() return 0 end,
+        GetProfile = function(name) return skins[name] end,
+        CreateProfile = function(name) skins[name] = { accent = "factory" } return true end,
+        SetProfile = function(name, value) skins[name] = value return true end,
+        DeleteProfile = function(name) skins[name] = nil return true end,
+        GetActiveProfileName = function() return DB.GetActiveProfileName() end,
+        SetActiveProfile = function() return true end,
+        CanActivate = function() return true end,
+    } }
+    local skinOwner, suiteOwner = env.MapkoSkin, env.MSUFSuite
+    env.MapkoSkin, env.MSUFSuite = engine, Suite
+    local M, home = mw.M, env.MSUF_ActiveProfile
+    assert(DB.GetActiveProfileName() == home, "the Suite did not follow the active profile")
+    skins[home] = { accent = "mine" }
+    local chat, minimap = Suite.DB.suite.modules.chat, Suite.DB.suite.modules.minimap
+    chat.enabled, minimap.enabled = false, false
+    local harness = assert(loadfile(root .. "/tools/tests/profile_state_harness.lua"))()
+    local width = env.MSUF_DB.player.width + 19
+    local text = harness.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = "unitframe", payload = { player = { width = width } } })
+    local function Check(name, way)
+        assert(env.MSUF_ActiveProfile == name and env.MSUF_DB.player.width == width, way .. ": frames were not imported")
+        assert(DB.GetActiveProfileName() == name, way .. ": the Suite did not follow")
+        local modules = Suite.DB.suite.modules
+        assert(modules.chat.enabled == false and modules.minimap.enabled == false, way .. ": Suite modules fell back to the factory")
+        assert(skins[name].accent == "mine" and skins[name] ~= skins[home], way .. ": the Skin fell back to the factory")
+        modules.chat.enabled, skins[name].accent = true, "other"
+        assert(env.MSUF_SwitchProfile(home) ~= false and env.MSUF_ActiveProfile == home, way .. ": could not return")
+        modules = Suite.DB.suite.modules
+        assert(modules.chat.enabled == false and modules.minimap.enabled == false and skins[home].accent == "mine"
+            and env.MSUF_DB.player.width ~= width, way .. ": the import changed the profile it started from")
+    end
+    assert(core.MSUF_ImportIntoNewProfile("One step", text))
+    Check("One step", "one-step import")
+
+    local function Drain()
+        for _ = 1, 60 do
+            if #mw.world.widgets.timers == 0 then return end
+            mw:RunTimers(1000)
+        end
+        error("menu timers did not settle")
+    end
+    assert(mw:Select("profiles") ~= false)
+    Drain()
+    local section = M.cache.profiles.sections.profiles_io
+    assert(M.Widgets.FocusCollapsibleSection(section) and M.Widgets.EnsureSectionContent(section))
+    Drain()
+    local function Control(suffix)
+        for _, widget in ipairs(M.cache.profiles.searchWidgets or {}) do
+            local record = widget._msuf2RuntimeControlRecord
+            if record and record.controlId:sub(-#suffix) == suffix then return widget end
+        end
+        error("the menu has no control " .. suffix)
+    end
+    M.ShowPrompt = function() end
+    M.profileImportCreateNew, M.profileImportString = true, text
+    Control("import.new.profile.name"):SetText("Menu")
+    Control("import.export.buffer"):SetText(text)
+    local button = Control("import.execute")
+    button:GetScript("OnClick")(button)
+    Drain()
+    Check("Menu", "menu import")
+
+    -- The setup reads a text part by part before it becomes a profile: what it shows is what the import makes, a broken
+    -- text never reaches the picture, and nothing is saved.
+    local function Read(payload, kind)
+        local reading = assert(Suite.SuiteProfiles.BeginReading(env.MSUF_EncodeCompactTable({ addon = "MSUF", fmt = 2, schema = 600,
+            kind = kind, profile = "Friend", payload = payload }, "MSUF3"), "Unused"))
+        local steps, done, found, reason = 0, nil, nil, nil
+        repeat
+            done, found, reason = reading:Step()
+            steps = steps + 1
+        until done
+        assert(env.MSUF_ActiveProfile == home and not env.MSUF_GlobalDB.profiles.Unused and not env.MSUF_GlobalDB.profiles.Friend,
+            "reading a text made or changed a profile")
+        return found, reason, steps
+    end
+    local found, _, steps = Read({ player = { width = width } }, "unitframe")
+    assert(found.kind == "frames" and found.part and found.name == "Friend" and steps == 4, "a text of unit frames is not read as one")
+    local made = env.MSUF_GlobalDB.profiles.Menu
+    assert(found.frames.player.width == width and found.frames.target.height == (made.target.height or found.frames.target.height)
+        and type(found.frames.general) == "table", "the picture is not what the import makes")
+    for kind, payload in pairs({ groupframe = { pet = 123 }, unitframe = { player = 5 }, all = { target = "x", general = 1 } }) do
+        local broken, why = Read(payload, kind)
+        assert(broken and type(broken.frames.pet) ~= "number" and type(broken.frames.player) == "table"
+            and type(broken.frames.target) == "table" and type(broken.frames.general) == "table" or not broken and why,
+            kind .. ": broken settings reached the picture")
+    end
+    assert(core.ProfileImportReview.BeginImport("MSUF3:broken", "Unused"):Preview() == nil, "an unread text has a preview")
+    -- MSUF's older texts are a plain Lua table: the setup takes what the Profiles page takes.
+    for _, old in ipairs({ text, "-- Saved settings\n" .. text, "return -- mine\n" .. text }) do
+        local plain, done, seen = assert(Suite.SuiteProfiles.BeginReading(old, "Unused")), nil, nil
+        repeat done, seen = plain:Step() until done
+        assert(seen and seen.kind == "frames" and seen.frames.player.width == width, "the setup refuses an older text: " .. old:sub(1, 24))
+    end
+
+    -- A copy on this account never moves Blizzard's frames: its text leaves Blizzard's Edit Mode layout out, although
+    -- the player's own export brings it while the switch of the Profiles page is on.
+    core.PublicGlobals.MSUF_Profiles_SetExportBlizzardEditMode(true)
+    env.MSUF_DB.general.blizzardEditModeSnapshot = { layout = "mine" }
+    local export, texts = env.MSUF_Profiles_ExportSelectionToString, {}
+    env.MSUF_Profiles_ExportSelectionToString = function(...)
+        texts[#texts + 1] = export(...)
+        return texts[#texts]
+    end
+    local function Layout() return env.MSUF_TryDecodeCompactString(table.remove(texts)).msuf6.payload.general.blizzardEditModeSnapshot end
+    env.MSUF_Profiles_ExportSelectionToString("all")
+    assert(Layout().layout == "mine", "the player's export lost Blizzard's layout")
+    -- Its variants stay in it too: the page's switches are about texts the player shares or gets.
+    assert(core.ProfileVariants.Replace(env.MSUF_DB, { version = 1, entries = { { name = "Wide",
+        conditions = { context = "raid" }, patch = { { path = { "player", "width" }, value = 321 } } } } }))
+    local function Variant() return env.MSUF_DB.profileVariants and env.MSUF_DB.profileVariants.entries[1] end
+    local share, take = core.PublicGlobals.MSUF_Profiles_SetExportVariants, core.PublicGlobals.MSUF_Profiles_SetImportVariants
+    share(false) take(false)
+    assert(mw.world:LoadFile(suiteRoot .. "/MSUF_Suite/Core/InstallerFrameColors.lua", "MSUF_Suite", Suite))
+    assert(env.MSUF_TryDecodeCompactString(assert(export("all"))).msuf6.payload.profileVariants == nil, "a shared text has the variants")
+    local module = assert(Suite.SuiteProfiles.ExportModule("chat"))
+    for way, copy in pairs({ ["save as"] = function() return Suite.SuiteProfiles.SaveAs("Copy") end,
+        ["one module"] = function() return Suite.SuiteProfiles.ImportModuleIntoNew("Module", module) end,
+        ["one module in steps"] = function()
+            local job, done, ok, why = assert(Suite.SuiteProfiles.BeginImport(module, "Steps")), nil, nil, nil
+            repeat done, ok, why = job:Step() until done
+            return ok, why
+        end,
+        ["the setup with its own colors"] = function()
+            return Suite.SuiteProfiles.InstallSuiteFactory(home, Suite.CopyValue(Suite.DB), nil, nil, nil,
+                { colorProfileName = "Colors", frameColors = { unit = "class" } })
+        end }) do
+        assert(copy())
+        assert(#texts == 1 and Layout() == nil, way .. " carries Blizzard's Edit Mode layout")
+        assert(Variant() and Variant().name == "Wide", way .. " lost the variants of the profile")
+        assert(env.MSUF_SwitchProfile(home) ~= false)
+    end
+    -- Only the code that made a copy knows it as one: a text that calls itself a copy is someone else's text.
+    share(true)
+    local claims = assert(env.MSUF_TryDecodeCompactString(assert(export("all"))))
+    claims.copy, claims.msuf6.copy = true, true
+    assert(claims.msuf6.payload.profileVariants.entries[1].name == "Wide", "fixture: the shared text has no variants")
+    assert(core.MSUF_ImportIntoNewProfile("Claims", env.MSUF_EncodeCompactTable(claims, "MSUF3")))
+    assert(Variant() == nil, "a text that calls itself a copy brought its variants along")
+    assert(env.MSUF_SwitchProfile(home) ~= false)
+    take(true)
+    assert(core.ProfileVariants.Replace(env.MSUF_DB, { version = 1, entries = {} }))
+    env.MSUF_Profiles_ExportSelectionToString = export
+    core.PublicGlobals.MSUF_Profiles_SetExportBlizzardEditMode(false)
+    env.MSUF_DB.general.blizzardEditModeSnapshot = nil
+
+    -- A Skin that refuses the new profile, or fails while it takes it, leaves none of the three behind.
+    local database, reports = engine.Database, core.RunEach
+    core.RunEach = function(list, run, ...) for key, value in pairs(list) do pcall(run, key, value, ...) end end
+    catching = true
+    local set, firstLoads = database.SetProfile, 0
+    local complete = core.FirstLoad6.CompleteProfileImport
+    core.FirstLoad6.CompleteProfileImport = function() firstLoads = firstLoads + 1 return true end
+    local names = 0
+    for _ in pairs(env.MSUF_GlobalDB.profiles) do names = names + 1 end
+    for how, refuse in pairs({ refuses = function() return false, "refused" end, fails = function() error("broken") end }) do
+        database.SetProfile = function(profile, value)
+            if profile == "Refused" then return refuse() end
+            return set(profile, value)
+        end
+        for way, import in pairs({
+            ["one step"] = function() return core.MSUF_ImportIntoNewProfile("Refused", text) end,
+            ["one module"] = function() return Suite.SuiteProfiles.ImportModuleIntoNew("Refused", module) end,
+            copy = function() return core.PublicGlobals.MSUF_CopyProfile(home, "Refused") end }) do
+            local ok, why = import()
+            local left = 0
+            for _ in pairs(env.MSUF_GlobalDB.profiles) do left = left + 1 end
+            assert(not ok and why, way .. ": a Skin that " .. how .. " did not refuse the profile")
+            assert(env.MSUF_ActiveProfile == home and DB.GetActiveProfileName() == home and left == names
+                and not DB.HasProfile("Refused") and not skins.Refused and firstLoads == 0,
+                way .. ": a Skin that " .. how .. " left a part of the profile behind or ended the first start")
+        end
+    end
+    database.SetProfile = set
+    -- Once the profile is in use, an error while the history restarts is no failed import.
+    local restart = Suite.HostBridge.RestartHistory
+    Suite.HostBridge.RestartHistory = function() error("broken") end
+    local ok = Suite.SuiteProfiles.ImportModuleIntoNew("Kept", module)
+    Suite.HostBridge.RestartHistory = restart
+    assert(ok == true and env.MSUF_ActiveProfile == "Kept" and DB.GetActiveProfileName() == "Kept",
+        "an import that is in use was reported as failed")
+    assert(env.MSUF_SwitchProfile(home) ~= false)
+    core.FirstLoad6.CompleteProfileImport = complete
+    core.RunEach, catching = reports, false
+
+    -- Frames imported through the setup keep the notes beside the Suite's settings too, like the menu's import.
+    local states = { nameplates = { edited = { enemyLevelX = true }, beforeClassic = { enemyLevelX = -6 } } }
+    Suite.DB.suite.moduleState = states
+    local job, done, imported, why = assert(Suite.SuiteProfiles.BeginImport(env.MSUF_EncodeCompactTable({ addon = "MSUF", fmt = 2,
+        schema = 600, kind = "unitframe", payload = { player = { width = width } } }, "MSUF3"), "Setup")), nil, nil, nil
+    repeat done, imported, why = job:Step() until done
+    assert(imported and DB.GetActiveProfileName() == "Setup", why)
+    local notes = Suite.DB.suite.moduleState
+    notes = notes and notes.nameplates
+    assert(notes and notes ~= states.nameplates and notes.edited.enemyLevelX == true and notes.beforeClassic.enemyLevelX == -6,
+        "frames imported through the setup lost the notes of the modules")
+    assert(env.MSUF_SwitchProfile(home) ~= false)
+    Suite.DB.suite.moduleState = nil
+
+    -- A setup or an import that is taken back leaves the restore points as they were, the oldest included.
+    local function Labels()
+        local labels = {}
+        for i, point in ipairs(W.Points(true)) do labels[i] = point.label end
+        return table.concat(labels, "|")
+    end
+    local function Refused() return false, "refused" end
+    env.MSUF_GlobalDB.global.profileWorkbench = nil
+    assert(not Suite.SuiteProfiles.InstallSuiteFactory(home, Suite.CopyValue(Suite.DB), nil, nil, Refused))
+    assert(Labels() == "", "a setup that was taken back left its restore point")
+    for i = 1, 12 do assert(W.Checkpoint("Working " .. i)) end
+    local labels, apply = Labels(), Suite.Suite.SetMany
+    assert(not Suite.SuiteProfiles.InstallSuiteFactory(home, Suite.CopyValue(Suite.DB), nil, nil, Refused))
+    assert(Labels() == labels, "a setup that was taken back changed the restore points")
+    local before = Suite.ProfileVariants.BeforeMutation
+    Suite.ProfileVariants.BeforeMutation = Refused
+    assert(not Suite.SuiteProfiles.InstallSuiteFactory(home, Suite.CopyValue(Suite.DB)) and not Suite.SuiteProfiles.ImportModule(module))
+    Suite.ProfileVariants.BeforeMutation = before
+    assert(Labels() == labels, "a refused change changed the restore points")
+    local refuse = true
+    Suite.Suite.SetMany = function(...)
+        if refuse then refuse = false return false, "refused" end
+        return apply(...)
+    end
+    assert(not Suite.SuiteProfiles.ImportModule(module) and not refuse)
+    Suite.Suite.SetMany = apply
+    assert(Labels() == labels, "a module import that was taken back changed the restore points")
+    database.SetProfile = function(name, value)
+        if value.accent == "new" then return false, "refused" end
+        return set(name, value)
+    end
+    assert(not Suite.SuiteProfiles.ImportModule("MSKIN1:new") and skins[home].accent == "mine")
+    database.SetProfile = set
+    assert(Labels() == labels, "a skin import that was taken back changed the restore points")
+    -- Unless a part did not come back: then the restore point is the only way there.
+    local enabled = Suite.Client.AddOnEnabled
+    Suite.Client.AddOnEnabled = function(name) return name == "MSUF_Suite_Skin" or enabled(name) end
+    database.SetProfile = function(name, value)
+        if value.accent == "mine" then return false, "refused" end
+        return set(name, value)
+    end
+    assert(not Suite.SuiteProfiles.InstallSuiteFactory(home, Suite.CopyValue(Suite.DB), "MSKIN1:new", nil, Refused, { preserveSkinLayout = true }))
+    assert(skins[home].accent == "new" and Labels():find("Before Suite setup", 1, true), "a skin that stayed changed lost its restore point")
+    Suite.Client.AddOnEnabled, database.SetProfile = enabled, set
+    skins[home] = { accent = "mine" }
+
+    -- Modules that did not follow the last switch: the restore point still holds the settings the setup replaces.
+    local own = Suite.DB.suite.modules.objectives.width
+    assert(Suite.SuiteProfiles.SaveAs("Behind"))
+    Suite.DB.suite.modules.objectives.width = own + 5
+    assert(env.MSUF_SwitchProfile(home) ~= false and DB.Activate("Behind") and env.MSUF_ActiveProfile == home)
+    local replaced = Suite.CopyValue(Suite.DB)
+    replaced.suite.modules.objectives.width = own + 9
+    assert(Suite.SuiteProfiles.InstallSuiteFactory(home, replaced))
+    assert(DB.GetActiveProfileName() == home and Suite.DB.suite.modules.objectives.width == own + 9)
+    assert(W.Restore(W.Points(true)[1].id))
+    assert(DB.GetActiveProfileName() == home and Suite.DB.suite.modules.objectives.width == own,
+        "the restore point of a setup brought the settings of another profile: " .. Suite.DB.suite.modules.objectives.width .. " / " .. own)
+
+    -- MSUF profiles with names the Suite cannot store keep the Suite settings that were active before them.
+    local long = ("L"):rep(90)
+    env.MSUF_GlobalDB.profiles[long] = core.ProfileFields.CopySnapshot(env.MSUF_GlobalDB.profiles[home])
+    assert(env.MSUF_SwitchProfile(long) ~= false and env.MSUF_ActiveProfile == long and DB.GetActiveProfileName() == home,
+        "fixture: the Suite followed a name it cannot store")
+    assert(core.MSUF_ImportIntoNewProfile("From a long name", text) and DB.GetActiveProfileName() == "From a long name")
+    assert(Suite.DB.suite.modules.chat.enabled == false and skins["From a long name"].accent == "mine",
+        "frames imported beside a profile the Suite cannot store lost the modules or the Skin in use")
+    assert(env.MSUF_SwitchProfile(home) ~= false)
+
+    assert(env.MSUF_CreateProfile("Fresh"))
+    assert(DB.GetProfile("Fresh").suite.modules.chat.enabled ~= false and skins.Fresh.accent == "factory",
+        "a new profile did not start from the factory")
+    chat = Suite.DB.suite.modules
+    chat.chat.enabled, chat.minimap.enabled = true, true
+    env.MapkoSkin, env.MSUFSuite = skinOwner, suiteOwner
 end
 local persisted, active = { accent = 1 }, "Default"
 local fake = {

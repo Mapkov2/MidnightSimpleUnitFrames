@@ -172,11 +172,12 @@ local function UpdateLegacyRetailSource(state, text)
     if not toggle then return end
     text = text or state.blob:GetText()
     local standalone = Transfer.IsStandalone(text)
-    if state.standalone ~= standalone then
-        state.standalone = standalone
+    local suiteKind = SuiteImportKind(text)
+    if state.standalone ~= standalone or state.importSuiteKind ~= suiteKind then
+        state.standalone, state.importSuiteKind = standalone, suiteKind
         if state.syncMode then state.syncMode() end
     end
-    local enabled = not standalone and not SuiteImportKind(text)
+    local enabled = not standalone and not suiteKind
     if not enabled then
         state.legacyRetailSource = nil
         toggle:SetChecked(false)
@@ -636,8 +637,8 @@ local ProfilePrompts = {}
 local RESET_PROFILE_TEXT = "Reset profile '%s' to defaults?\n\n"
     .. "This resets the entire selected profile to the current MSUF factory defaults. Every menu in that profile will be affected. "
     .. "This cannot be undone."
-local DELETE_PROFILE_TEXT = "Delete profile '%s'?\n\nThis removes the selected profile from MSUF. Other profiles are not affected, "
-    .. "but this profile cannot be restored unless you exported or copied it first."
+local DELETE_PROFILE_TEXT = "Delete profile '%s' and its restore points?\n\nLinked Suite and skin profiles with the same name may also be "
+    .. "deleted. Export or copy the profile first if you want to keep it."
 function ProfilePrompts.ConfirmReset(name, after)
     M.ShowPrompt("MSUF2_CONFIRM_RESET_PROFILE", {
         text = string.format(M.Tr(RESET_PROFILE_TEXT), name),
@@ -721,7 +722,7 @@ function ProfilesPage.Prepare(ctx)
     local contentW = b.width or ctx.width or 920
     local buttonW, buttonH, buttonGap = 190, 24, 14
     local PROFILE_TOOLTIP = { hook = true, titleAsLine = true, bodyColor = { 0.85, 0.85, 0.85 } }
-    local function AddProfileTooltip(frame, title, text) return M.AddTooltip and M.AddTooltip(frame, tostring(title or ""), text, PROFILE_TOOLTIP) or frame end
+    local function AddProfileTooltip(frame, title, text) return M.AddTooltip and M.AddTooltip(frame, title or "", text, PROFILE_TOOLTIP) or frame end
     local function PlaceActionRow(parent, x, left, right, y)
         left:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
         right:SetPoint("LEFT", left, "RIGHT", buttonGap, 0)
@@ -1082,32 +1083,36 @@ local function BuildCreateRow(state)
         end
         return prepared
     end
-    -- An empty name creates nothing; the click says so instead of doing nothing.
-    local function TypedName()
+    local function Submit(copyCurrent)
+        if BlockCombatAction() then return end
         local name = Trim(nameInput:GetText())
-        if name ~= "" then return name end
-        M.ShowStatusFeedback("Enter a name for the new profile first.", "warning", 2)
+        if name == "" then
+            M.ShowStatusFeedback("Enter a name for the new profile first.", "warning", 2)
+            return
+        end
+        M.profileCreateCopyName = name
+        if ProfileExists(name) then
+            M.ShowStatusFeedback(M.Format("Profile '%s' already exists.", name), "warning", 3, true)
+            nameInput:SetFocus()
+            nameInput:HighlightText()
+            return
+        end
+        local ok, reason
+        if copyCurrent then ok, reason = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
+        else ok, reason = MSUF.Require("MSUF_CreateProfile", FILE)(name) end
+        if not ok then
+            M.ShowStatusFeedback(reason or "Action unavailable", "danger", 3)
+            return
+        end
+        SwitchFromMenu(name)
+        M.profileCreateCopyName = ""
+        nameInput:SetText("")
+        RefreshAfterProfileChange(ctx)
     end
-    local create = ProfileButton(createCard, "Create profile", function()
-        if BlockCombatAction() then return end
-        local name = TypedName()
-        if not name then return end
-        local created = MSUF.Require("MSUF_CreateProfile", FILE)(name)
-        if created == true then SwitchFromMenu(name) end
-        M.profileCreateCopyName = ""
-        nameInput:SetText("")
-        RefreshAfterProfileChange(ctx)
-    end, nil, "profile.create", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)
-    local copy = ProfileButton(createCard, "Copy current profile", function()
-        if BlockCombatAction() then return end
-        local name = TypedName()
-        if not name then return end
-        local copied = MSUF.Require("MSUF_CopyProfile", FILE)(ActiveProfileName(), name)
-        if copied then SwitchFromMenu(name) end
-        M.profileCreateCopyName = ""
-        nameInput:SetText("")
-        RefreshAfterProfileChange(ctx)
-    end, nil, "profile.copy_current", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)
+    local create = ProfileButton(createCard, "Create profile", function() Submit(false) end,
+        nil, "profile.create", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)
+    local copy = ProfileButton(createCard, "Copy current profile", function() Submit(true) end,
+        nil, "profile.copy_current", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)
     return nameInput, create, copy, createFieldW
 end
 -- Reset and Delete act on the active profile; Search reaches them through the command tables,
@@ -1451,8 +1456,7 @@ function ProfilesPage.ImportExport(state, io)
             end,
         },
     }), "Import to current profile", "button")
-    AddProfileTooltip(import, "Import to current profile",
-        "Applies the import string to the active profile. Export or copy your profile first if you want an easy backup.")
+    AddProfileTooltip(import, function() return state.importTitle end, function() return state.importHint end)
     importCreateNew = AP.Row(nil, actionsCard, { "switch", ProfilesMeta("import.create_new_mode").controlId, nil, { "Import and create new profile", 20, -176,
         max(220, actionsCardW - 40) }, bind = AP.NativeInput })
     RegisterControl(importCreateNew, ProfilesMeta("import.create_new_mode", "ephemeral"), "Import and create new profile", "toggle")
@@ -1485,8 +1489,8 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage, job, tran
     local ctx = state.ctx
     if ok ~= true then
         if suiteKind then
-            local message = name and "Suite import failed: %s" or "Module import failed: %s"
-            PrintProfileMessage("|cffff0000", message, tostring(reason))
+            local message = suiteKind == "full" and "Suite import failed: %s" or "Module import failed: %s"
+            PrintProfileMessage("|cffff0000", message, Tr(tostring(reason)))
         elseif stage == "create" then
             PrintProfileMessage("|cffff0000", "Import failed: could not create profile '%s'.", name)
             RefreshAfterProfileChange(ctx)
@@ -1706,7 +1710,8 @@ function ImportUI.Execute(state, rawName, synchronous)
     end
     local suite = suiteKind and SuiteProfiles()
     if suiteKind and not suite then
-        local message = name and "Install MSUF Suite to import this profile." or "Install MSUF Suite to import this module."
+        local message = suiteKind == "full" and "Install MSUF Suite to import this profile."
+            or "Install MSUF Suite to import this module."
         PrintProfileMessage("|cffff0000", message)
         return false
     end
@@ -1747,15 +1752,19 @@ local function TrackImportMode(state, importModeHelp)
         importCreateNew:SetChecked(M.profileImportCreateNew == true)
         importCreateNew:SetEnabled(not single)
         state.reviewImport:SetEnabled(not single and not createNew and not ImportUI.pending)
-        if import.SetText then import:SetText(single and "Import" or createNew and "Import new profile" or "Import to current profile") end
+        local needsName = state.importSuiteKind == "full" and not createNew
+        state.importTitle = single and "Import" or (createNew or needsName) and "Import new profile" or "Import to current profile"
+        if import.SetText then import:SetText(state.importTitle) end
         if T.ApplyButtonRole then T.ApplyButtonRole(import, createNew and "success" or "danger") end
         W.SetControlShown(importProfileName, createNew)
         if not createNew and importProfileName.HasFocus and importProfileName:HasFocus() then importProfileName:ClearFocus() end
-        if importModeHelp then
-            importModeHelp:SetText(single and "Only the selected data will be imported. Your profiles stay unchanged." or createNew
-                and "Imports into a separate profile. Your current profile remains available."
-                or "Warning: importing now changes the active profile. Export or copy it first if you need a backup.")
-        end
+        state.importHint = single and "Only the selected data will be imported. Your profiles stay unchanged."
+            or needsName and "Full MSUF + Suite imports create a new profile. Enter a name and import again."
+            or createNew
+            and "Imports into a separate profile. Your current profile remains available."
+            or "Warning: importing now changes the active profile. Export or copy it first if you need a backup."
+        if importModeHelp then importModeHelp:SetText(state.importHint) end
+        if M.SetSearchTooltipText then M.SetSearchTooltipText(import, state.importTitle, state.importHint) end
     end
     M.TrackRefresh(state.ctx, state.syncMode)
     state.syncMode()

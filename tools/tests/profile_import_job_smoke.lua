@@ -54,6 +54,23 @@ local function Said(world, from, reason)
     end
     return count
 end
+-- What the chat tells a player: a half copied or a foreign text is called that, and a new profile is not "the active" one.
+do
+    local world = World()
+    local api = world.core.PublicGlobals
+    local text = assert(api.MSUF_ExportSelectionToString("all"))
+    for _, bad in ipairs({ text:sub(1, 60), "hello, can you invite me?", "MSUF9:abc" }) do
+        local lines = #world.prints
+        assert(not api.MSUF_ImportIntoNewProfile("Bad", bad), "accepted " .. bad:sub(1, 20))
+        assert(#world.prints == lines + 1 and Said(world, lines, "this text is incomplete or not an MSUF profile.") == 1,
+            "the chat does not explain a broken text: " .. tostring(world.prints[#world.prints]))
+    end
+    local lines = #world.prints
+    assert(api.MSUF_ImportIntoNewProfile("Friend", text))
+    local said = table.concat(world.prints, "\n", lines + 1)
+    assert(said:find("Created new profile 'Friend'.", 1, true) and said:find("Switched to profile 'Friend'.", 1, true)
+        and not said:find("into the active profile", 1, true), "the import of a new profile says: " .. said)
+end
 local sync, async = World(), World()
 local begin = async.core.HostAPI.Profiles_BeginImport
 assert(begin == async.env.MSUF_HostAPI.Profiles_BeginImport)
@@ -181,9 +198,13 @@ do
     receiver.env.MSUF_DB.general.blizzardEditModeSnapshot.bags.x = 999
 
     local partial = Fixture("base_msuf4_castbar")
+    -- A hand-made text can carry a layout where none belongs.
+    local stray = H.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = "unitframe",
+        payload = { player = { width = 233 }, general = { blizzardEditModeSnapshot = C.Copy(layout) } } })
     for _, include in ipairs({ false, true }) do
         receive.MSUF_Profiles_SetImportBlizzardEditMode(include)
         assert(receive.MSUF_ImportFromString(partial))
+        assert(receive.MSUF_ImportFromString(stray) and receiver.env.MSUF_DB.player.width == 233)
         assert(workbench.CommitReview(assert(workbench.ReviewImport(partial))))
         assert(applied == previousCalls, "a castbar-only import reapplied the local Blizzard layout")
         assert(receiver.env.MSUF_DB.general.blizzardEditModeSnapshot.bags.x == 999, "partial import replaced the stored layout")
@@ -265,6 +286,79 @@ do
     })
     assert(not workbench.CommitReview(assert(workbench.ReviewImport(text))))
     assert(restores == 2 and applied == previousCalls, "provider refusal reapplied a layout the transaction never changed")
+end
+
+-- A new profile whose import fails, also by an error in the middle of it, leaves nothing behind: not the profile, not a
+-- finished first start, not Blizzard's layout, and later changes are announced again. What an import changes outside its
+-- profile waits until the outermost import (the Suite's) is decided.
+do
+    local sender, receiver = World(), World()
+    local layout = assert(C.LoadSavedVariablesFixture(root, "tools/fixtures/profiles/sv/sv_retail_rev16_17.lua")
+        .MSUF_GlobalDB.profiles.Profile01.general.blizzardEditModeSnapshot)
+    sender.env.MSUF_DB.general.blizzardEditModeSnapshot = C.Copy(layout)
+    sender.core.PublicGlobals.MSUF_Profiles_SetExportBlizzardEditMode(true)
+    local text = assert(sender.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
+    local core, env = receiver.core, receiver.env
+    local public, runtime, home = core.PublicGlobals, core.ProfileRuntime, env.MSUF_ActiveProfile
+    public.MSUF_Profiles_SetImportBlizzardEditMode(true)
+    -- As the client: an error ends its own turn only.
+    core.RunEach = function(list, run, ...) for key, value in pairs(list) do pcall(run, key, value, ...) end end
+    local layouts, firstLoads, systems = 0, 0, 0
+    public.MSUF_BlizzardEditMode_ApplyProfileSnapshot = function() layouts = layouts + 1 end
+    core.FirstLoad6.CompleteProfileImport = function() firstLoads = firstLoads + 1 return true end
+    local applySystems = core.Lifecycle.ApplyProfileSystems
+    core.Lifecycle.ApplyProfileSystems = function(...) systems = systems + 1 return applySystems(...) end
+    local once = core.Client.SupportsBlizzardEditMode and 1 or 0
+    -- A full list of restore points: the automatic point of a failed import must not cost the oldest one.
+    for index = 1, 12 do assert(core.ProfileWorkbench.Checkpoint("Working " .. index)) end
+    local function Points()
+        local labels = {}
+        for index, point in ipairs(core.ProfileWorkbench.Points(true)) do labels[index] = point.label end
+        return table.concat(labels, ",")
+    end
+    local points = Points()
+    local function Untouched(way)
+        assert(Points() == points, way .. ": a refused import cost a restore point")
+        assert(env.MSUF_ActiveProfile == home and env.MSUF_DB == env.MSUF_GlobalDB.profiles[home]
+            and not env.MSUF_GlobalDB.profiles.New, way .. ": the refused profile was left behind")
+        assert(layouts == 0 and firstLoads == 0, way .. ": a refused import changed Blizzard's layout or ended the first start")
+    end
+    for way, broken in pairs({ ["error while applying"] = { core.UF, "DisableBlizzardFrames" } }) do
+        local owner, key = broken[1], broken[2]
+        local original, raised = owner[key], false
+        owner[key] = function(...)
+            if not raised and env.MSUF_ActiveProfile == "New" then
+                raised = true
+                error("broken")
+            end
+            return original(...)
+        end
+        local ok, why = public.MSUF_ImportIntoNewProfile("New", text)
+        owner[key] = original
+        assert(raised and ok == false and why, way .. ": the import did not fail")
+        Untouched(way)
+        systems = 0
+        assert(public.MSUF_SwitchProfile(home) and systems == 1, way .. ": later profile changes stay unannounced")
+    end
+    -- The Suite imports the frames, then refuses.
+    local outer = runtime.BeginProfileImport()
+    local _, back = runtime.CaptureImportSelection("New")
+    assert(public.MSUF_ImportIntoNewProfile("New", text))
+    assert(layouts == 0 and firstLoads == 0, "an undecided import already changed something outside its profile")
+    assert(back() and public.MSUF_DeleteProfile("New"))
+    runtime.EndProfileImport(outer)
+    Untouched("refused by the Suite")
+    outer = runtime.BeginProfileImport()
+    assert(public.MSUF_ImportIntoNewProfile("New", text))
+    runtime.EndProfileImport(outer)
+    assert(layouts == once and firstLoads == 1, "an accepted import lost Blizzard's layout or the end of the first start")
+    assert(public.MSUF_ImportIntoNewProfile("Direct", text) and layouts == 2 * once and firstLoads == 2,
+        "a direct import lost Blizzard's layout or the end of the first start")
+    -- A name of blanks is read once from each side.
+    local blanks, started = (" "):rep(20000), os.clock()
+    assert(select(3, public.MSUF_ImportIntoNewProfile(blanks, text)) == "name"
+        and select(3, public.MSUF_ImportIntoNewProfile("a" .. blanks .. "b", text)) == "name"
+        and os.clock() - started < 1, "a long name of blanks holds the game")
 end
 
 -- Settings no restore point can hold are refused before anything changes. One table level less imports and restores.
@@ -430,10 +524,11 @@ assert(done and ok == false, "did not reject changed import options")
 assert(H.Literal(async.env.MSUF_GlobalDB) == optionBefore)
 async.core.PublicGlobals.MSUF_Profiles_SetImportVariants(true)
 
-pending = assert(begin(subset, "Refused checkpoint"))
+pending = assert(begin(subset))
 assert(not Prepare(pending))
 local workbench = async.core.ProfileWorkbench
 local checkpoint, currentDB = workbench.Checkpoint, async.env.MSUF_DB
+local beforeRefusal, beforeName = H.Literal(async.env.MSUF_GlobalDB), async.env.MSUF_ActiveProfile
 workbench.Checkpoint = function()
     assert(pending:Step() == false, "job could re-enter its own commit")
     return false, "checkpoint refused"
@@ -444,8 +539,14 @@ done, ok, refusal = pending:Step()
 workbench.Checkpoint = checkpoint
 assert(done and ok == false and refusal == "checkpoint refused")
 assert(Said(async, lines, refusal) == 1, "the chat does not say that the restore point before the import was refused")
-assert(async.env.MSUF_DB == currentDB and not async.env.MSUF_GlobalDB.profiles["Refused checkpoint"],
-    "failed checkpoint left the factory profile active or persisted")
+assert(async.env.MSUF_DB == currentDB and H.Literal(async.env.MSUF_GlobalDB) == beforeRefusal, "a refused checkpoint changed the profile")
+-- A new profile has nothing to go back to: a point would hold the factory settings and push out one of another profile.
+workbench.Checkpoint = function() error("a new profile got a restore point") end
+pending = assert(begin(subset, "No restore point"))
+while not pending:Step() do end
+workbench.Checkpoint = checkpoint
+assert(async.env.MSUF_ActiveProfile == "No restore point")
+assert(async.core.PublicGlobals.MSUF_SwitchProfile(beforeName))
 
 pending = assert(begin(subset, "Combat blocked"))
 assert(not Prepare(pending))

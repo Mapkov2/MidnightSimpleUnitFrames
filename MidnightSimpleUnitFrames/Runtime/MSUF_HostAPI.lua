@@ -406,15 +406,18 @@ local function TargetHealthAnchor()
     return frame and frame.Health
 end
 
+-- Only an opened installer may demand Options. Older hosts have no such parts.
+local function SetupPart(key)
+    if PlayerInCombat() then return end
+    if not MSUF.OptionsLODReady and not MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded("setup preview") then return end
+    return MSUF.MSUF2[key]
+end
+
 local API = {
     version = 1,
     OpenUnitFrameSetup = OpenUnitFrameSetup,
-    -- Only an opened installer may demand Options. Older hosts have no scene provider.
-    GetSetupPreview = function()
-        if PlayerInCombat() then return end
-        if not MSUF.OptionsLODReady and not MSUF.PublicGlobals.MSUF_EnsureOptionsLoaded("setup preview") then return end
-        return MSUF.MSUF2.SetupPreview
-    end,
+    GetSetupPreview = function() return SetupPart("SetupPreview") end,
+    GetProfileTransfer = function() return SetupPart("ProfileTransfer") end,
     PlaySetupSound = MSUF.PlaySetupSound,
     QuickSetup = function(open) return MSUF.FirstLoad6.QuickSetup(open) end,
     GetBlizzardUiScale = MSUF.GetBlizzardUiScale,

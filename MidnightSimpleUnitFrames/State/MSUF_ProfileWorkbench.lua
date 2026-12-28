@@ -296,9 +296,10 @@ local function Checkpoint(label, automatic, provisional)
     end
     return true, point.id, undo, #saved.points
 end
-function W.Checkpoint(label, automatic)
-    local ok, id = Checkpoint(label, automatic)
-    return ok, id
+-- provisional: also returns undo(), which takes this point back and returns the older ones it displaced.
+function W.Checkpoint(label, automatic, provisional)
+    local ok, id, undo, count = Checkpoint(label, automatic, provisional)
+    return ok, id, undo and function() undo(count) end
 end
 function W.Points(metadataOnly)
     local result = {}

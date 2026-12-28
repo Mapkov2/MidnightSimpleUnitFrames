@@ -136,7 +136,7 @@ local function MSUF_ProfileIO_DeferPostProfileRuntimeApply(reason, applyAll)
 end
 -- Frame shutdown lasts until reload. A nested Suite variant apply or a staged
 -- import must not stop systems or change the locale before the final decision.
-local importDepth, pendingEffects = 0, false
+local importDepth, pendingEffects, importEffects = 0, false, {}
 local function CommitSelection()
     if not pendingEffects or importDepth > 0 or MSUF.ProfileRuntime.PendingSelection() then return end
     pendingEffects = false
@@ -240,6 +240,11 @@ MSUF_ProfileIO_PostProfileRuntimeApply = function(reason, applyAll)
     if not pendingEffects then MSUF_ProfileIO_CheckLocaleReload() end
 end
 
+-- What an import changes outside its new profile: only the one that is still in use at the final decision keeps it.
+local function RunImportEffect(_, effect)
+    if effect.name == _G.MSUF_ActiveProfile then effect.run() end
+end
+
 local REGEN_TURN = { true }
 local function RunRegenApply(_, _, apply, ...)
     apply(...)
@@ -261,6 +266,10 @@ MSUF.ProfileRuntime = {
         end
     end,
     CommitSelection = CommitSelection,
+    AfterImport = function(run)
+        if importDepth == 0 then return run() end
+        importEffects[#importEffects + 1] = { name = _G.MSUF_ActiveProfile, run = run }
+    end,
     BeginProfileImport = function()
         local outer = importDepth
         importDepth = outer + 1
@@ -268,6 +277,11 @@ MSUF.ProfileRuntime = {
     end,
     EndProfileImport = function(outer)
         importDepth = outer
+        if outer == 0 and importEffects[1] then
+            local effects = importEffects
+            importEffects = {}
+            MSUF.RunEach(effects, RunImportEffect)
+        end
         CommitSelection()
     end,
     Apply = MSUF_ProfileIO_PostProfileRuntimeApply,
