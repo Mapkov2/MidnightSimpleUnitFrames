@@ -2,7 +2,13 @@
 local root = assert(arg[1]):gsub("\\", "/"):gsub("/$", "")
 local flavor = arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
+local mana
 local h = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(h)
+    local unitPower = h.env.UnitPower
+    h.env.UnitPower = function(unit, power, ...)
+        if mana and unit == "raid2" and power == 0 then return mana end
+        return unitPower(unit, power, ...)
+    end
     local load = h.world.LoadGraph
     function h.world:LoadGraph(addon, ...)
         if addon ~= "MidnightSimpleUnitFrames_Options" then return load(self, addon, ...) end
@@ -162,6 +168,37 @@ if supportsMythic then
     h:RunTimers()
     local manaHolder = h.core.PublicGlobals.MSUF_GroupAdditional_HealerMana
     assert(manaHolder and manaHolder:IsShown(), "fixture: raid healer mana holder was not shown at difficulty 14")
+    local row
+    for _, frame in ipairs(h.widgets.frames) do
+        if frame:GetParent() == manaHolder and frame.unit == "raid2" then row = frame end
+    end
+    assert(row and row.value:IsShown(), "missing healer mana value")
+    local set, writes = row.value.SetText, 0
+    mana = 610
+    function row.value:SetText(value)
+        writes = writes + 1
+        return set(self, value)
+    end
+    local function ShowManaText(show)
+        GF.GetConf("raid").healerManaShowValue = show
+        GF.RebuildAll()
+        h:RunTimers()
+        assert(row.value:IsShown() == show)
+    end
+    ShowManaText(false)
+    writes = 0
+    for i = 1, 10 do
+        mana = 610 + i
+        row:GetScript("OnEvent")(row, "UNIT_POWER_UPDATE", "raid2", "MANA")
+    end
+    assert(writes == 0 and row.bar:GetValue() == mana, "hidden healer text painted or mana bar stopped")
+    mana = 712
+    ShowManaText(true)
+    assert(writes == 1 and row.value:GetText() == mana, "same healer did not get one fresh value on re-enable")
+    mana = 703
+    row:GetScript("OnEvent")(row, "UNIT_POWER_UPDATE", "raid2", "MANA")
+    assert(writes == 2 and row.value:GetText() == mana, "visible mana stopped updating")
+    row.value.SetText, mana = set, nil
     difficulty = 16
     h:Event("PLAYER_DIFFICULTY_CHANGED")
     h:RunTimers()

@@ -1092,23 +1092,20 @@ local function ApplyBosses(kind, conf, enabled)
     end
     holder:Show()
 end
--- The value path: mana changes many times a second on a healer, the maximum
--- only with UNIT_MAXPOWER and a new unit (PaintManaIdentity sets it there).
-local function UpdateManaValue(row)
+-- Rebinding refreshes identity and maximum. Power events only need the current value.
+local function UpdateMana(row, event, _, powerType)
     local unit = row.unit
     if not unit then return end
-    local mana = UnitPower(unit, 0)
-    row.bar:SetValue(mana)
-    row.value:SetText(mana)
-end
-local function UpdateMana(row, event, _, powerType)
     if event == "UNIT_NAME_UPDATE" then
-        if row.unit then row.name:SetText(ReadDisplayName(row.unit)) end
+        row.name:SetText(ReadDisplayName(unit))
         return
     end
     if powerType and powerType ~= "MANA" then return end
-    if event == "UNIT_MAXPOWER" and row.unit then row.bar:SetMinMaxValues(0, UnitPowerMax(row.unit, 0)) end
-    UpdateManaValue(row)
+    if event == "UNIT_MAXPOWER" then row.bar:SetMinMaxValues(0, UnitPowerMax(unit, 0)) end
+    local mana = UnitPower(unit, 0)
+    row.bar:SetValue(mana)
+    local text = row.manaText
+    if text then text:SetText(mana) end
 end
 local function ManaRow(holder, index)
     local row = manaRows[index]
@@ -1133,8 +1130,7 @@ for i = 1, 40 do RAID_UNITS[i] = "raid" .. i end
 -- A row listens to its own unit; rebinding happens only when the unit changes.
 local function PaintManaIdentity(row)
     row.name:SetText(ReadDisplayName(row.unit))
-    row.bar:SetMinMaxValues(0, UnitPowerMax(row.unit, 0))
-    UpdateManaValue(row)
+    UpdateMana(row, "UNIT_MAXPOWER")
 end
 local function BindManaRow(row, unit)
     if row.unit == unit then return false end
@@ -1167,6 +1163,7 @@ local function ApplyMana(kind, conf, enabled, refreshIdentity)
             if unit and GF.GetUnitGroupRole(unit) == "HEALER" then
                 rows = rows + 1
                 local row = ManaRow(holder, rows)
+                local resumeText
                 -- Style before binding: binding writes the name and value, and a
                 -- new row's font strings have no font until this sets one.
                 if row._msufStyleSerial ~= styleSerial or row._msufKind ~= kind then
@@ -1177,11 +1174,20 @@ local function ApplyMana(kind, conf, enabled, refreshIdentity)
                     row.value:SetFont(font, size, flags)
                     row.name:SetTextColor(r, g, b)
                     row.value:SetTextColor(r, g, b)
-                    row.value:SetShown(conf.healerManaShowValue ~= false)
+                    local showValue = conf.healerManaShowValue ~= false
+                    resumeText = showValue and not row.manaText
+                    row.manaText = showValue and row.value or nil
+                    row.value:SetShown(showValue)
                     row._msufStyleSerial, row._msufKind = styleSerial, kind
                 end
                 local rebound = BindManaRow(row, unit)
-                if refreshIdentity and not rebound then PaintManaIdentity(row) end
+                if not rebound then
+                    if refreshIdentity then
+                        PaintManaIdentity(row)
+                    elseif resumeText then
+                        row.value:SetText(UnitPower(unit, 0))
+                    end
+                end
                 local y = -(rows - 1) * (height + 2)
                 if row._msufW ~= width or row._msufH ~= height or row._msufY ~= y then
                     row:SetSize(width, height)
