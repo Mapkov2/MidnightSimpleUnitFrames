@@ -48,6 +48,7 @@ local POWER_EVENTS = C.POWER_EVENTS
 local POWER_EVENTS_FAST = {
   "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_POWER_BAR_SHOW", "UNIT_POWER_BAR_HIDE",
 }
+local POWER_METADATA_EVENTS = { "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_POWER_BAR_SHOW", "UNIT_POWER_BAR_HIDE" }
 local EMPTY_EVENTS = {}
 -- UnitPowerType's display token can name encounter-specific art (for example
 -- POWER_TYPE_VOID_ENERGY). UNIT_POWER_* instead names the numeric resource.
@@ -322,6 +323,7 @@ function Power.SetClassResourceOocHidden(frame, hidden)
   if not frame then return end
   hidden = hidden == true
   if not hidden and frame._msufClassPowerOocHidden ~= true then return end
+  local changed = (frame._msufClassPowerOocHidden == true) ~= hidden
   frame._msufClassPowerOocHidden = hidden or nil
   local bar, bg = frame.targetPowerBar, frame.powerBarBG
   SetClassResourceOocAlpha(bar, hidden)
@@ -341,6 +343,16 @@ function Power.SetClassResourceOocHidden(frame, hidden)
   local text = MSUF.UFText
   if text and text.SyncPlayerPowerOocHidden then
     text.SyncPlayerPowerOocHidden(frame, hidden)
+  end
+  -- The alpha gate leaves the bar shown. Suspend its value stream separately
+  -- and let the route compiler retain any other subscribers, including text.
+  local spec = frame.MSUFSpec
+  if changed and spec and spec.enabled ~= false and spec.power.enabled and spec.power.smooth then
+    UF.RefreshFrameUnitEventRouting(frame)
+    if not hidden and not frame._msufPowerEbonMight then
+      local update = Power.SelectUpdate(frame, spec)
+      update(frame, "UNIT_DISPLAYPOWER", "player")
+    end
   end
 end
 UF.SetPlayerPowerClassResourceHidden = Power.SetClassResourceOocHidden
@@ -885,9 +897,8 @@ function Power.GetEvents(frame, spec)
     return EMPTY_EVENTS
   end
   local power = spec and spec.power
-  -- Realtime player text is the only unit-frame feature that needs Blizzard's
-  -- high-frequency stream.  The compiler publishes that decision on the
-  -- power spec so ordinary player bars stay on UNIT_POWER_UPDATE.
+  if frame and frame._msufClassPowerOocHidden and power and power.smooth then return POWER_METADATA_EVENTS end
+  -- Smooth Player bars and realtime text share one power stream.
   if power and power.frequent == true then
     return POWER_EVENTS_FAST
   end

@@ -1938,7 +1938,7 @@ function PowerText.SelectEventUpdate(frame, spec, event, update)
   -- text consumes the value the bar already resolved in this event. Ordinary
   -- power text remains on the shared 250 ms coalescer.
   if event == "UNIT_POWER_FREQUENT"
-    and spec and spec.power and spec.power.frequent == true then
+    and spec and spec.power and spec.power.frequent == true and spec.power.realtimeText ~= false then
     return UpdatePowerTextValues
   end
   if event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" then

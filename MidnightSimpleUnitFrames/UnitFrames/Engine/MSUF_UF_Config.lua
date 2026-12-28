@@ -1610,7 +1610,7 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   power.texture = PowerTextureFromScope(conf, bars, out.texture)
   power.backgroundTexture = PowerBackgroundTextureFromScope(conf, bars, out.backgroundTexture)
   local text = out.text
-  power.frequent = unit == "player"
+  power.realtimeText = unit == "player"
     and out.enabled ~= false
     and out.showPowerText == true
     and bars.realtimePowerText == true
@@ -1715,6 +1715,7 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   else
     power.smooth = unit == "player" and bars.smoothPowerBar == true and power.chunked ~= true or false
   end
+  power.frequent = power.realtimeText or (unit == "player" and out.enabled ~= false and power.enabled and power.smooth)
 end
 
 local function CompileUnitPrediction(out, conf, general, key)
