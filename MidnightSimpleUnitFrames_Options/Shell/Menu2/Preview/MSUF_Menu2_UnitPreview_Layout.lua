@@ -387,9 +387,12 @@ function Stage.MeasureTextFootprint(st)
             minX, maxX, minY, maxY = ExpandRect(minX, maxX, minY, maxY, x, y, x + w, y + h)
         end
     end
+    local joined = body._msufGFCombinedAuraBars and body._msufGFFrameAuraPreviewHosts
     for i = 1, #FOOTPRINT_HOST_FIELDS do
         for _, host in pairs(body[FOOTPRINT_HOST_FIELDS[i]] or EMPTY) do
-            if host and host.IsShown and host:IsShown() then
+            -- Joined debuffs inherit their filter from a host with no layout of its own.
+            if joined and host == joined.debuff then host = nil end
+            if host and host.IsShown and (host:IsShown() or (joined and host == joined.buff and joined.debuff:IsShown())) then
                 local x, y, w, h = RegionRect(host, body)
                 minX, maxX, minY, maxY = ExpandRect(minX, maxX, minY, maxY, x, y, x + w, y + h)
             end
@@ -582,7 +585,11 @@ function Stage.MeasureLayerFootprint(st)
     if laneKey then
         local hosts = auraFrame._msufGFFrameAuraPreviewHosts
         local host = hosts and hosts[laneKey]
-        if host and host:IsShown() then CheckBarView(st, RegionRect(host, auraFrame)) end
+        if auraFrame._msufGFCombinedAuraBars and (laneKey == "buff" or laneKey == "debuff") then
+            if hosts.buff:IsShown() or hosts.debuff:IsShown() then CheckBarView(st, RegionRect(hosts.buff, auraFrame)) end
+        elseif host and host:IsShown() then
+            CheckBarView(st, RegionRect(host, auraFrame))
+        end
     end
     local auraPreviewState = auraFrame._msufSceneAuraLanes
     local auraScene = auraFrame._msufPreviewScene

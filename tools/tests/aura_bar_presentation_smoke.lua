@@ -598,6 +598,41 @@ local function AssertJoinedDrag(both)
     snap.IsEnabled = isSnapEnabled
 end
 
+local function AssertBarLayers(body, joined)
+    local preview, pool = body._msufPreviewScene, body._msufGFFrameAuraPreviews
+    local buff, debuff = pool[1], pool[3]
+    local function Check(visual, kind, expected)
+        local bar = assert(visual._msufA3AuraBarSample)
+        assert(visual._sceneAuraKind == kind and bar.auraBarSmokeTexture)
+        local region, alpha = bar, 1
+        while region and region ~= body and region:IsShown() do
+            alpha = alpha * region:GetAlpha()
+            region = region:GetParent()
+        end
+        assert((region == body and body:IsShown() and alpha > 0) == expected, kind .. " bar visibility")
+        if expected then assert(alpha == (visual._sceneAuraLane.alpha or 1), kind .. " bar opacity") end
+    end
+    local function Verify(buffs, debuffs)
+        assert(pool[1] == buff and pool[3] == debuff, "bar slots were replaced")
+        assert((select(2, buff:GetPoint(1)) == select(2, debuff:GetPoint(1))) == joined, "bar anchors")
+        Check(buff, "buff", buffs)
+        Check(debuff, "debuff", debuffs)
+    end
+    local function Filter(buffs, debuffs)
+        preview:SetLayerFilter({ buff = buffs, debuff = debuffs })
+        Verify(buffs, debuffs)
+        assert(preview:RefreshData(true))
+        Verify(buffs, debuffs)
+    end
+    Filter(true, true)
+    Filter(false, true)
+    Filter(true, false)
+    Filter(false, false)
+    Filter(true, true)
+    preview:SetLayerFilter(nil)
+    return debuff
+end
+
 local function AssertGrowthAndJoining()
     editState.active = true
     core.ExportPublic("MSUF_UnitPreviewActive", true)
@@ -632,6 +667,7 @@ local function AssertGrowthAndJoining()
         if direction == "UP" or direction == "RIGHT" then AssertJoinedDrag(both) end
     end
 
+    local reused = AssertBarLayers(scene:Refresh(), true)
     -- Editing a filter on the second group reuses its native owner and leaves Buffs intact.
     local cfg = auras.ResolveUnitFrameConfig("target")
     cfg.lanes.debuff.nativeFilter = "HARMFUL|PLAYER"
@@ -644,6 +680,7 @@ local function AssertGrowthAndJoining()
     model.WriteLaneAuraBarStyle("target", "buff", core.AuraConfig.CopyAuraBarStyle(saved, "combineDebuffs", false))
     auras.BumpRuntimeConfig()
     local separate = auras.ResolveUnitFrameConfig("target")
+    assert(AssertBarLayers(scene:Refresh(), false) == reused, "split replaced the debuff slot")
     assert(separate.lanes.buff.xSign == 1 and separate.lanes.buff.verticalGrowth == false)
     assert(auras.Runtime.NativeApply.ApplyConfig(nativeFrame, separate, "AURA_BAR_TEST"))
     assert(nativeFrame.Auras.GroupAuraFlow == nil and owner.auraSmokeEnabled == false and not owner:IsShown())
@@ -651,10 +688,87 @@ local function AssertGrowthAndJoining()
     assert(auras.EditMode.groups.target.debuff:IsShown(), "the separate Debuff mover did not return")
     model.WriteLaneAuraBarStyle("target", "buff", saved)
     auras.BumpRuntimeConfig()
+    assert(AssertBarLayers(scene:Refresh(), true) == reused, "rejoin replaced the debuff slot")
     assert(AssertJoinedNative(auras.ResolveUnitFrameConfig("target"), nativeFrame, "RIGHT") == owner, "joined owner did not survive a toggle")
 end
 
 AssertGrowthAndJoining()
+
+local function AssertJoinedMenuGeometry()
+    local preview = core.UFPreview
+    local box = preview._BuildPreview(host, { _msufLastApplyKey = "target" }, 880, 480)
+    box.canvas:SetSize(720, 360)
+    box:Show()
+    local saved = model.ReadLaneAuraBarStyle("target", "buff")
+    local unit = db.auras3.perUnit.target
+    local offsetKey = auras.LaneKeySchema.LANE_SPECS.debuff.xKey
+    assert(offsetKey == "debuffGroupOffsetX")
+    local original, override = unit.layout and unit.layout[offsetKey], unit.overrideLayout
+    local lead, tail = box.handleAuraBuffs, box.handleAuraDebuffs
+    local function Paint()
+        box._manualZoom = nil
+        preview.Refresh(box, "UNIT_PREVIEW_ZOOM_FIT")
+        local st = assert(box._msufPreviewScene)
+        assert(st.complete and st.key == "target" and box._mockScale == box._mockAutoScale)
+        return st.maxX, box._mockScale
+    end
+    local function Join(joined)
+        model.WriteLaneAuraBarStyle("target", "buff", core.AuraConfig.CopyAuraBarStyle(saved, "combineDebuffs", joined))
+        auras.BumpRuntimeConfig()
+        return Paint()
+    end
+    model.WriteNumber("target", offsetKey, 1800, -4096, 4096)
+    assert(unit.layout[offsetKey] == 1800 and model.ReadNumber("target", offsetKey, 0, -4096, 4096) == 1800)
+    box.layerVisibility.buff, box.layerVisibility.debuff = true, true
+    local right, zoom = Join(true)
+    local body = box.mock._body
+    local hosts = body._msufGFFrameAuraPreviewHosts
+    local function CheckHandle(handle, anchor)
+        assert(handle:IsShown() and handle._msufAuraDragVisual == anchor and select(2, handle:GetPoint(1)) == anchor,
+            "aura hit target missed its drag anchor")
+    end
+    local function Split()
+        local far, scale = Join(false)
+        assert(body._msufSceneAuraLanes.debuff.x == 1800, "separate preview lost the configured debuff offset")
+        assert(far > right + 500 and scale < zoom, "offset did not affect separate Fit")
+        CheckHandle(tail, hosts.debuff)
+    end
+    Split()
+    local rejoined, scale = Join(true)
+    assert(rejoined == right and scale == zoom, "combined Fit retained the separate debuff offset")
+    local function CheckHandleState(any)
+        assert(not tail:IsShown(), "combined debuffs kept a separate hit target")
+        if any then CheckHandle(lead, hosts.buff) else assert(not lead:IsShown()) end
+    end
+    -- SetShown in this harness dispatches through Show or Hide, so count each request once.
+    MenuWorld.FireVisibilityScripts(lead)
+    local show, hide = lead.Show, lead.Hide
+    local shows, hides, onShow, onHide = 0, 0, 0, 0
+    function lead:Show() shows = shows + 1 return show(self) end
+    function lead:Hide() hides = hides + 1 return hide(self) end
+    lead:HookScript("OnShow", function() onShow = onShow + 1 end)
+    lead:HookScript("OnHide", function() onHide = onHide + 1 end)
+    for _, key in ipairs({ "buff", "debuff", "debuff", "buff", "debuff", "debuff" }) do
+        local chip
+        for _, button in ipairs(box.layerButtons) do if button.key == key then chip = button break end end
+        local was = box.layerVisibility[key]
+        assert(chip):Click()
+        assert(box.layerVisibility[key] ~= was, "layer click was ignored")
+        local any = box.layerVisibility.buff or box.layerVisibility.debuff
+        CheckHandleState(any)
+        shows, hides, onShow, onHide = 0, 0, 0, 0
+        Paint()
+        assert(onHide == 0 and onShow == 0, "combined handle switched visibility during paint")
+        assert(shows == (any and 1 or 0) and hides == (any and 0 or 1), "combined handle received redundant visibility writes")
+        CheckHandleState(any)
+    end
+    Split()
+    unit.layout[offsetKey], unit.overrideLayout = original, override
+    model.WriteLaneAuraBarStyle("target", "buff", saved)
+    auras.BumpRuntimeConfig()
+    box:Hide()
+end
+AssertJoinedMenuGeometry()
 
 party.auras.buff.auraBarStyle = { growth = "LEFT", combineDebuffs = true, iconPlacement = "OUTSIDE_LEFT" }
 groupFrames.InvalidateCompiledSpecs("party")

@@ -93,16 +93,24 @@ local function SetPreviewFont(fontString, size, font)
 end
 
 
-local function EnsureAuraPreview(frame, index, poolKey)
+local function EnsureAuraPreview(frame, index, poolKey, laneHost)
   local pool = frame[poolKey]
   if not pool then
     pool = {}
     frame[poolKey] = pool
   end
   local visual = pool[index]
-  if visual then return visual end
+  if visual then
+    -- Combined bars share an anchor but inherit different layer filters.
+    if laneHost and visual._sceneAuraParent ~= laneHost then
+      visual:SetParent(laneHost)
+      visual._sceneAuraParent = laneHost
+    end
+    return visual
+  end
 
-  visual = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
+  visual = PixelLayoutRegion(CreateFrame("Frame", nil, laneHost or frame))
+  visual._sceneAuraParent = laneHost
   visual:EnableMouse(false)
   if visual.SetMouseMotionEnabled then visual:SetMouseMotionEnabled(false) end
   visual._texture = PixelLayoutRegion(visual:CreateTexture(nil, "ARTWORK"))

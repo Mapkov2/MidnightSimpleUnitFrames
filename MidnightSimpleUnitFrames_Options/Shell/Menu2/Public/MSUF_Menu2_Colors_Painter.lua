@@ -243,7 +243,7 @@ end
 local UNIT_FOCUS = {
     unit = { body = true, nameText = true, hpText = true, powerText = true, portrait = true, power = true, texLayer = true },
     cast = { castbar = true },
-    auras = { auras = true },
+    auras = { auras = true, buff = true, debuff = true },
     resources = { power = true, classPower = true },
 }
 local COLOR_FIT_CATEGORIES = { cast = true, auras = true }

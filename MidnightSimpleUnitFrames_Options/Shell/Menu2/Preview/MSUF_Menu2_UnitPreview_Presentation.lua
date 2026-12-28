@@ -269,17 +269,21 @@ function Stage.RenderSceneHandles(st, Preview)
         local handle = box[field]
         if handle then
             local host = auras[key]
-            if key == "custom4" then
+            if key == "debuff" and body._msufGFCombinedAuraBars then
+                host = nil
+            elseif key == "custom4" then
                 local portrait = auras.defensivePortrait
                 if not (portrait and portrait:IsShown()) then portrait = auras.targetDotPortrait end
                 if portrait and portrait:IsShown() then host = portrait end
                 handle._msufAuraOnPortrait = host ~= auras[key]
             end
             handle._msufAuraDragVisual = host
-            if host and host:IsShown() then
+            local joined = key == "buff" and body._msufGFCombinedAuraBars
+            if host and (joined or host:IsShown()) then
                 handle:SetSize(st.max(18, host:GetWidth() * st.scale + 8), st.max(18, host:GetHeight() * st.scale + 8))
-                st.PlaceHandle(handle, host)
-                handle:Show()
+                -- ApplyLayerVisibility owns the joined handle, even when only debuffs are visible.
+                st.PlaceHandle(handle, host, nil, joined)
+                if not joined then handle:Show() end
             else handle:Hide() end
         end
     end
