@@ -1,29 +1,32 @@
 <Bindings>
-    <Binding name="CLICK MSUF_UnitMenuTarget:LeftButton" category="BINDING_HEADER_MSUF_HEADER"></Binding>
-    <Binding name="CLICK MSUF_UnitMenuPlayer:LeftButton" category="BINDING_HEADER_MSUF_HEADER"></Binding>
+    <!-- hidden: the game's key binding page builds a row for every listed command, and a row named by an
+         addon costs it more than twice as much as its own. The menu sets these keys instead
+         (Miscellaneous > Key bindings). Saved keys keep working. -->
+    <Binding name="CLICK MSUF_UnitMenuTarget:LeftButton" category="BINDING_HEADER_MSUF_HEADER" hidden="true"></Binding>
+    <Binding name="CLICK MSUF_UnitMenuPlayer:LeftButton" category="BINDING_HEADER_MSUF_HEADER" hidden="true"></Binding>
     <Binding name="MSUF_TOGGLE_OPTIONS"
-             category="BINDING_HEADER_MSUF_HEADER"
+             category="BINDING_HEADER_MSUF_HEADER" hidden="true"
              >
         MSUF_Keybind_ToggleOptions()
     </Binding>
 
     <Binding name="MSUF_TOGGLE_EDITMODE"
-             category="BINDING_HEADER_MSUF_HEADER"
+             category="BINDING_HEADER_MSUF_HEADER" hidden="true"
              >
         MSUF_Keybind_ToggleEditMode()
     </Binding>
 
     <Binding name="MSUF_PRIORITY_TOGGLE"
-             category="BINDING_HEADER_MSUF_HEADER"
+             category="BINDING_HEADER_MSUF_HEADER" hidden="true"
              >
         MSUF_Keybind_TogglePriorityFrame()
     </Binding>
-    <Binding name="MSUF_VARIANT_1" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(1)</Binding>
-    <Binding name="MSUF_VARIANT_2" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(2)</Binding>
-    <Binding name="MSUF_VARIANT_3" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(3)</Binding>
-    <Binding name="MSUF_VARIANT_4" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(4)</Binding>
-    <Binding name="MSUF_VARIANT_5" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(5)</Binding>
-    <Binding name="MSUF_VARIANT_6" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(6)</Binding>
-    <Binding name="MSUF_VARIANT_7" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(7)</Binding>
-    <Binding name="MSUF_VARIANT_8" category="BINDING_HEADER_MSUF_HEADER">MSUF_ToggleProfileVariant(8)</Binding>
+    <Binding name="MSUF_VARIANT_1" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(1)</Binding>
+    <Binding name="MSUF_VARIANT_2" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(2)</Binding>
+    <Binding name="MSUF_VARIANT_3" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(3)</Binding>
+    <Binding name="MSUF_VARIANT_4" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(4)</Binding>
+    <Binding name="MSUF_VARIANT_5" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(5)</Binding>
+    <Binding name="MSUF_VARIANT_6" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(6)</Binding>
+    <Binding name="MSUF_VARIANT_7" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(7)</Binding>
+    <Binding name="MSUF_VARIANT_8" category="BINDING_HEADER_MSUF_HEADER" hidden="true">MSUF_ToggleProfileVariant(8)</Binding>
 </Bindings>

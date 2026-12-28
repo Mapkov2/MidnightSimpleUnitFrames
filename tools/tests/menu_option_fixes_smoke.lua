@@ -318,12 +318,15 @@ if raid then
     Greyed(Row(raid, "raid", "Whole group", LAYOUT .. "centersolo"), "Party frames only", "Raid centersolo")
 end
 
--- 6. The Priority Frames hotkey button: the client writes Shift and the minus key as "SHIFT--".
+-- 6. The Priority Frames hotkey button: the client writes Shift and the minus key as "SHIFT--" and names it itself.
 do
     local bound, down, asked = nil, {}, nil
-    env.IsShiftKeyDown = function() return down.shift == true end
-    env.IsControlKeyDown = function() return down.ctrl == true end
-    env.IsAltKeyDown = function() return down.alt == true end
+    env.GetConvertedKeyOrButton = function(key) return key end
+    env.IsKeyPressIgnoredForBinding = function() return false end
+    env.CreateKeyChordStringUsingMetaKeyState = function(key)
+        return (down.alt and "ALT-" or "") .. (down.ctrl and "CTRL-" or "") .. (down.shift and "SHIFT-" or "") .. key
+    end
+    env.GetBindingText = function(key) return "<" .. key .. ">" end
     env.GetBindingKey = function(command) if command == "MSUF_PRIORITY_TOGGLE" then return bound end end
     env.GetBindingAction = function(key) return key == "ALT--" and "JUMP" or "" end
     env.SetBinding = function(key, command)
@@ -345,14 +348,14 @@ do
     assert(button, "no hotkey button on Priority Frames")
     local show = M.ShowPrompt
     M.ShowPrompt = function(_, spec) asked = spec.text end
-    for _, case in ipairs({ { "G", "G" }, { "-", "-" }, { "G", "Shift + G", "shift" }, { "-", "Shift + -", "shift" },
-        { "-", "Shift + Ctrl + -", "shift", "ctrl" }, { "-", nil, "alt" } }) do
+    for _, case in ipairs({ { "G", "<G>" }, { "-", "<->" }, { "G", "<SHIFT-G>", "shift" }, { "-", "<SHIFT-->", "shift" },
+        { "-", "<CTRL-SHIFT-->", "shift", "ctrl" }, { "-", nil, "alt" } }) do
         down = { [case[3] or 0] = true, [case[4] or 0] = true }
         button:GetScript("OnClick")(button, "LeftButton")
         button:GetScript("OnKeyDown")(button, case[1])
         if case[2] then Check(button:GetText() == case[2], "the hotkey button reads " .. tostring(button:GetText()) .. ", not " .. case[2]) end
     end
-    Check(asked and asked:find("Alt + - ", 1, true) == 1, "the question about a taken key reads " .. tostring(asked))
+    Check(asked and asked:find("<ALT--> ", 1, true) == 1, "the question about a taken key reads " .. tostring(asked))
     M.ShowPrompt = show
 end
 

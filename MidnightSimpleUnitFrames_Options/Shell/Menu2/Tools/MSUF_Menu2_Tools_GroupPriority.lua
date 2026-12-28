@@ -1,15 +1,7 @@
---- Menu2 Priority Frames tools: the hover hotkey capture and the manual pin list the group editor shows in the
+--- Menu2 Priority Frames tools: the hover hotkey button and the manual pin list the group editor shows in the
 --- Priority centre column (Edit Mode opens from the toolbar). The option write and the value lists are the priority model's.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local FILE = "Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua"
--- Core functions these tools call by their global names: required here at
--- load, resolved through MSUF.Require when called so a hook installed on one later still applies.
-M.RequireGlobals(FILE, {
-    "MSUF_SetManagedBinding",
-    "MSUF_ClearManagedBinding",
-})
-
 local W = M.Widgets
 local Schema = M.ControlSchema
 local T = M.Theme
@@ -69,33 +61,6 @@ local function TextRow(ctx, parent, id, text, x, y, width, color, wrap)
     return widget
 end
 
-local function FormatBindingKey(key)
-    if type(key) ~= "string" or key == "" then return Tr("Not bound") end
-    local parts = {}
-    for modifier in key:gmatch("(%u+)%-") do
-        parts[#parts + 1] = modifier:sub(1, 1) .. modifier:sub(2):lower()
-    end
-    parts[#parts + 1] = key:match("[^%-]+$") or "-" -- "SHIFT--": the minus key ends in the separator
-    return table.concat(parts, " + ")
-end
-
-local function BindingActionLabel(action)
-    if type(action) ~= "string" or action == "" then return Tr("another action") end
-    return _G["BINDING_NAME_" .. action] or action
-end
-
--- Blizzard's generic confirmation (M.ShowPrompt); nothing is written to
--- StaticPopupDialogs.
-local function ShowBindingConflictPrompt(fullKey, action, commit)
-    M.ShowPrompt("MSUF2_PRIORITY_BINDING_CONFLICT", {
-        text = string.format(Tr("%s is currently bound to %s. Replace that binding?"),
-            FormatBindingKey(fullKey), BindingActionLabel(action)),
-        accept = ACCEPT or Tr("Replace"),
-        cancel = CANCEL or Tr("Cancel"),
-        onAccept = function() commit(fullKey, true) end,
-    })
-end
-
 local function ShowClearPinsPrompt(clear)
     M.ShowPrompt("MSUF2_PRIORITY_CLEAR_PINS", {
         text = Tr("Clear every manually pinned Priority Frame for this character?"),
@@ -105,141 +70,25 @@ local function ShowClearPinsPrompt(clear)
     })
 end
 
-local MODIFIER_KEYS = {
-    LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
-}
--- Keyboard and wheel capture are on only while the hotkey button listens for a key.
-local function SetKeyCapture(button, on)
-    if button.EnableKeyboard then button:EnableKeyboard(on) end
-    if button.EnableMouseWheel then button:EnableMouseWheel(on) end
-    if button.SetPropagateKeyboardInput then button:SetPropagateKeyboardInput(not on) end
-end
 local function BuildBindingCapture(ctx, parent, x, y, width, compact)
     local heading = W.LabelAt(parent, "Hover hotkey", x, y, width, "GameFontNormalSmall", T.colors.accent)
     Schema.Custom(heading, {
         id = "menu2.gf_priority.binding.title", kind = "font", scope = "profile", applyDomain = "presentation", owner = heading })
-    local button = T.Button(parent, "Not bound", min(250, width), 26)
+    local button = M.BuildKeyBindingButton(ctx, parent, PRIORITY_BINDING, "Priority Frames hotkey", min(250, width), function(reason)
+        RequestPageRefresh(ctx, "priority-binding-" .. reason)
+        Feedback("Priority hotkey updated", "ok", 1.3)
+    end)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - 24)
-    if button.RegisterForClicks then button:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    SetKeyCapture(button, false)
-    CenterLabels(button)
     RegisterAction(button, ctx, "binding.capture", "Priority Frames hotkey", nil, "keyBinding")
 
     TextRow(ctx, parent, "menu2.gf_priority.bindingcapture.hint",
         "Hover an MSUF group frame and press this key to pin or unpin that player.",
         compact and x or x + min(250, width) + 14, compact and y - 57 or y - 22,
         compact and width or max(180, width - min(250, width) - 14), T.colors.muted, true)
-
-    local listening = false
-    -- CurrentKey runs on every page refresh (RefreshLabel): resolve the provider exactly once.
-    local getKeys
-    local function CurrentKey()
-        getKeys = getKeys or MSUF.Require("MSUF_GetManagedBindingKeys", FILE)
-        local keys = getKeys(PRIORITY_BINDING)
-        return type(keys) == "table" and keys[1] or nil
-    end
-    local function RefreshLabel()
-        if listening then return end
-        button:SetText(FormatBindingKey(CurrentKey()), true)
-    end
-    local function StopListening(refresh)
-        listening = false
-        SetKeyCapture(button, false)
-        if refresh ~= false then RefreshLabel() end
-    end
-    local function BeginListening()
-        if listening then return end
-        listening = true
-        button:SetText("Press a key...")
-        SetKeyCapture(button, true)
-    end
-    local function Changed(reason)
-        StopListening()
-        RequestPageRefresh(ctx, reason or "priority-binding")
-        Feedback("Priority hotkey updated", "ok", 1.3)
-    end
-    local function BindingFailed(code)
-        if code == "COMBAT" then
-            Feedback("Keybindings cannot be changed during combat.", "danger", 1.8)
-        else
-            Feedback("Could not update that keybinding.", "danger", 1.8)
-        end
-    end
-    local function ClearBinding()
-        if not CurrentKey() then
-            StopListening()
-            return true
-        end
-        local ok, code = MSUF.Require("MSUF_ClearManagedBinding", FILE)(PRIORITY_BINDING)
-        if ok then Changed("priority-binding-cleared") end
-        if not ok then BindingFailed(code) end
-        return ok
-    end
-    local function ApplyKey(key, replaceConflict)
-        if CurrentKey() == key then
-            StopListening()
-            return true
-        end
-        local ok, code, action = MSUF.Require("MSUF_SetManagedBinding", FILE)(PRIORITY_BINDING, key, replaceConflict == true)
-        if ok then Changed(replaceConflict and "priority-binding-replaced" or "priority-binding-set") end
-        if not ok and code ~= "CONFLICT" then BindingFailed(code) end
-        return ok, code, action
-    end
-    local function CommitKey(key)
-        if not listening or type(key) ~= "string" then return end
-        key = key:upper()
-        if MODIFIER_KEYS[key] or key == "UNKNOWN" then return end
-        if key == "ESCAPE" then
-            StopListening()
-            return
-        end
-        if key == "BACKSPACE" or key == "DELETE" then
-            ClearBinding()
-            return
-        end
-        local prefix = ""
-        if IsShiftKeyDown and IsShiftKeyDown() then prefix = prefix .. "SHIFT-" end
-        if IsControlKeyDown and IsControlKeyDown() then prefix = prefix .. "CTRL-" end
-        if IsAltKeyDown and IsAltKeyDown() then prefix = prefix .. "ALT-" end
-        local fullKey = prefix .. key
-        local ok, code, action = ApplyKey(fullKey, false)
-        if ok then return end
-        StopListening()
-        if code == "CONFLICT" then ShowBindingConflictPrompt(fullKey, action, ApplyKey) end
-    end
-
-    button:SetScript("OnClick", function(_, mouseButton)
-        if mouseButton == "RightButton" then
-            StopListening(false)
-            ClearBinding()
-        elseif listening then
-            StopListening()
-        else
-            BeginListening()
-        end
-    end)
-    button:SetScript("OnKeyDown", function(_, key)
-        local captured = listening
-        if captured then CommitKey(key) end
-        if button.SetPropagateKeyboardInput then button:SetPropagateKeyboardInput(not captured) end
-    end)
-    button:HookScript("OnMouseDown", function(_, mouseButton)
-        if not listening or mouseButton == "LeftButton" or mouseButton == "RightButton" then return end
-        local key = mouseButton == "MiddleButton" and "BUTTON3" or tostring(mouseButton):upper()
-        key = key:gsub("^BUTTON", "BUTTON")
-        CommitKey(key)
-    end)
-    button:SetScript("OnMouseWheel", function(_, delta)
-        if listening then CommitKey(delta >= 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end
-    end)
-    button:HookScript("OnHide", function() StopListening(false) end)
-    if type(M.AddTooltip) == "function" then
-        M.AddTooltip(button, "Priority Frames hotkey",
-            "Left-click and press a key. Right-click, Backspace, or Delete clears it. Existing bindings are never replaced without confirmation.",
-                { hook = true })
-    end
-    M.TrackRefresh(ctx, RefreshLabel)
-    return button, RefreshLabel, StopListening
+    M.AddTooltip(button, "Priority Frames hotkey",
+        "Left-click and press a key. Right-click, Backspace, or Delete clears it. Existing bindings are never replaced without confirmation.",
+            { hook = true })
+    return button
 end
 
 -- Snapshot first in the page refresher list. Overview and the pooled pin

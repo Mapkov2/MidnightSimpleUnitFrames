@@ -386,7 +386,7 @@ function MenuWorld.Open(root, flavor, options)
         HasFocus = function() return false end, ClearFocus = function() end, SetFocus = function() end,
         HighlightText = function() end, SetCursorPosition = function() end, GetCursorPosition = function() return 0 end,
         SetTextInsets = function() end, SetTimerDuration = function() end,
-        EnableKeyboard = function() end, SetPropagateKeyboardInput = function() end,
+        EnableKeyboard = function() end, SetPropagateKeyboardInput = Store("propagateKeyboardInput"),
         SetScrollChild = Store("scrollChild"), GetScrollChild = Fetch("scrollChild"), SetVerticalScroll = Store("verticalScroll"),
         GetVerticalScroll = function(self) return self.verticalScroll or 0 end, GetVerticalScrollRange = function() return 0 end,
         Click = function(self, button)

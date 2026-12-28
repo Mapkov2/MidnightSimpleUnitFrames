@@ -197,6 +197,8 @@ function Methods:GetAttribute(key) return self.attributes[key] end
 function Methods:EnableMouse(enabled) self.mouseEnabled = enabled end
 function Methods:IsMouseEnabled() return self.mouseEnabled end
 function Methods:EnableMouseWheel(enabled) self.mouseWheelEnabled = enabled end
+function Methods:EnableGamePadButton(enabled) self.gamePadButtonEnabled = enabled end
+function Methods:EnableGamePadStick(enabled) self.gamePadStickEnabled = enabled end
 function Methods:SetMouseClickEnabled(enabled) self.mouseClickEnabled = enabled end
 function Methods:SetMouseMotionEnabled(enabled) self.mouseMotionEnabled = enabled end
 function Methods:SetPropagateMouseClicks(propagate) self.propagateMouseClicks = propagate end

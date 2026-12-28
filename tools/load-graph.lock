@@ -396,7 +396,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mainline MidnightSimpleUnitFrames_Options (300 files)
+@ Mainline MidnightSimpleUnitFrames_Options (301 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -636,6 +636,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicat
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_KeyBinding.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorHomesData.lua
@@ -1109,7 +1110,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Forever MidnightSimpleUnitFrames_Options (300 files)
+@ Forever MidnightSimpleUnitFrames_Options (301 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -1349,6 +1350,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicat
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_KeyBinding.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorHomesData.lua
@@ -1763,7 +1765,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Vanilla MidnightSimpleUnitFrames_Options (299 files)
+@ Vanilla MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -2002,6 +2004,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicat
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_KeyBinding.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorHomesData.lua
@@ -2414,7 +2417,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ Mists MidnightSimpleUnitFrames_Options (299 files)
+@ Mists MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -2653,6 +2656,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicat
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_KeyBinding.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorHomesData.lua
@@ -3067,7 +3071,7 @@ MidnightSimpleUnitFrames/State/MSUF_HistoryProviders.lua
 MidnightSimpleUnitFrames/State/MSUF_History.lua
 MidnightSimpleUnitFrames/Runtime/MSUF_FrameShapes.lua
 MidnightSimpleUnitFrames/Kernel/MSUF_RuntimeContracts.lua
-@ TBC MidnightSimpleUnitFrames_Options (299 files)
+@ TBC MidnightSimpleUnitFrames_Options (300 files)
 MidnightSimpleUnitFrames_Options/State/MSUF_Changelog.lua
 MidnightSimpleUnitFrames_Options/State/MSUF_ChangelogFull.lua
 MidnightSimpleUnitFrames/Locales/enUS.lua
@@ -3306,6 +3310,7 @@ MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupIndicat
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriorityAppearance.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Model/MSUF_Menu2_Model_GroupPriority.lua
+MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_KeyBinding.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/Tools/MSUF_Menu2_Tools_GroupPriority.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorSections.lua
 MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_GroupEditorHomesData.lua

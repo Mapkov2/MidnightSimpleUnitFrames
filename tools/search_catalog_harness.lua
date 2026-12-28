@@ -87,6 +87,8 @@ end
 assert(loadfile(Join(CORE, "ClassPower/MSUF_CP_ExtraAuras.lua")))("MidnightSimpleUnitFrames", MSUF)
 -- Load the shared specialization provider before pages query it.
 assert(loadfile(Join(CORE, "Kernel/MSUF_Util.lua")))("MidnightSimpleUnitFrames", MSUF)
+-- Miscellaneous lists the key binding commands and their names, right behind Util as in the TOC.
+assert(loadfile(Join(CORE, "Kernel/MSUF_Keybinds.lua")))("MidnightSimpleUnitFrames", MSUF)
 -- Load the event bus and lifecycle before castbar providers compile config (matching TOC order).
 if not _G.MSUF_EventBus_Register then
     assert(loadfile(Join(CORE, "Kernel/MSUF_EventBus.lua")))("MidnightSimpleUnitFrames", MSUF)

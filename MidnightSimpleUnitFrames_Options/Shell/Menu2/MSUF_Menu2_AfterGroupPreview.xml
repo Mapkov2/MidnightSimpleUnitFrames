@@ -17,6 +17,7 @@
     <Script file="Model\MSUF_Menu2_Model_GroupPriorityAppearance.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_GroupPriorityAppearance.lua"/>
     <Script file="Model\MSUF_Menu2_Model_GroupPriority.lua"/>
+    <Script file="Tools\MSUF_Menu2_Tools_KeyBinding.lua"/>
     <Script file="Tools\MSUF_Menu2_Tools_GroupPriority.lua"/>
     <Script file="MSUF_Menu2_GroupEditorSections.lua"/>
     <Script file="MSUF_Menu2_GroupEditorHomesData.lua"/>

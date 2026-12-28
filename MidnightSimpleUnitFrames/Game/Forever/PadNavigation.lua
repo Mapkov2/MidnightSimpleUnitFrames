@@ -70,7 +70,7 @@ local tracked = setmetatable({}, weakKeys)
 local lastSelection = setmetatable({}, weakKeys)
 local watches, rootList, promptList, anchorList = {}, {}, {}, {}
 local input, ring
-local capturing, inCombat, moveMode, tooltipsHidden = false, false, false, false
+local capturing, paused, inCombat, moveMode, tooltipsHidden = false, false, false, false, false
 local current, heldButton, heldElapsed, heldTime = nil, nil, 0, 0
 -- A trigger held for LB/RB undo/redo; it switches windows on release unless used.
 local heldTrigger, triggerUsed = nil, false
@@ -1067,7 +1067,7 @@ end
 
 function UpdateCapture()
     local scope = TopScope()
-    SetCapturing(scope ~= nil and not inCombat and PadUIEnabled() and not BlizzardNavigationActive())
+    SetCapturing(scope ~= nil and not paused and not inCombat and PadUIEnabled() and not BlizzardNavigationActive())
     if capturing then Validate(scope) end
     local keyboard = PadNav.Keyboard
     if keyboard then keyboard.Check() end
@@ -1271,8 +1271,18 @@ function CheckWatches()
     end
 end
 
+-- A menu button that waits for a key to bind takes every pad button itself.
+function PadNav.SetPaused(on)
+    paused = on
+    if input then
+        UpdateCapture()
+        RefreshPrompts()
+    end
+end
+
+-- Also while paused: the menu still has the pad, so the unit menu keys stay off (PadUnitMenu.lua).
 function PadNav.IsCapturing()
-    return capturing
+    return capturing or paused
 end
 
 function PadNav.GetSelection()

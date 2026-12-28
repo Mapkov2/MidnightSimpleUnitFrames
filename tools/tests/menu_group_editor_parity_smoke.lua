@@ -120,14 +120,16 @@ Check(button._msuf2Label:GetText() == "Reset all groups" and shown[1] == "Reset 
 -- The reset belongs to the whole of Group Frames: another scope's tab and a part of the priority frames keep the button.
 Check(ui:SetScope("priority") and HomeReset(), "the Priority frames lost the Reset page")
 do
-    local binding, propagate = ui.priorityTools.binding
-    function binding:SetPropagateKeyboardInput(on) propagate = on end
+    local binding = ui.priorityTools.binding
+    env.GetConvertedKeyOrButton = function(key) return key end
+    env.IsKeyPressIgnoredForBinding = function() return false end
+    env.CreateKeyChordStringUsingMetaKeyState = function(key) return key end
     for _, key in ipairs({ "ESCAPE", "F8" }) do
         World.FireScript(binding, "OnClick", "LeftButton")
+        Check(binding:GetScript("OnKeyDown"), "the binding capture did not start")
         World.FireScript(binding, "OnKeyDown", key)
-        Check(propagate == false, "captured key propagated: " .. key)
-        World.FireScript(binding, "OnKeyDown", "B")
-        Check(propagate == true, "idle binding capture swallowed a key")
+        Check(binding.propagateKeyboardInput == false, "captured key propagated: " .. key)
+        Check(not binding:GetScript("OnKeyDown"), "idle binding capture swallowed a key")
     end
 end
 Check(ui:SetScope("raid"), "the Raid scope did not open")

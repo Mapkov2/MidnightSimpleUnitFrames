@@ -46,9 +46,10 @@ end
 
 --- Keybinding support (Bindings.xml auto-discovered by WoW, NOT in TOC).
 --- The menu language is known only once the saved locale is read at
---- ADDON_LOADED, so the translated labels are set again then. Every binding's
---- category is "BINDING_HEADER_MSUF_HEADER": the key binding UI of every client
---- shows the global of that name. "Toggle" names a switch, "Open" a window.
+--- ADDON_LOADED, so the translated labels are set again then. Bindings.xml hides
+--- every command from the game's own key binding page; the labels name them on
+--- Miscellaneous > Key bindings and in the game's message about a replaced key.
+--- "Toggle" names a switch, "Open" a window.
 local function ApplyBindingLabels()
     local translate = MSUF.Translate
     BINDING_HEADER_MSUF_HEADER = translate("Midnight Simple Unit Frames (MSUF)")
@@ -69,15 +70,35 @@ local function ApplyBindingLabels()
 end
 ApplyBindingLabels()
 MSUF.RegisterLocaleCallback("MSUF_Keybinds", ApplyBindingLabels)
-local MSUF_BINDING_COMMANDS = {
+-- The commands whose keys MSUF_GlobalDB mirrors.
+local MSUF_MIRRORED_COMMANDS = {
     "MSUF_TOGGLE_OPTIONS",
     "MSUF_TOGGLE_EDITMODE",
     "MSUF_PRIORITY_TOGGLE",
 }
+-- The sections of Miscellaneous that set keys: { id, title, commands in menu order }.
 local MSUF_MANAGED_BINDING_COMMANDS = {}
-for i = 1, #MSUF_BINDING_COMMANDS do
-    MSUF_MANAGED_BINDING_COMMANDS[MSUF_BINDING_COMMANDS[i]] = true
+MSUF.KeyBindingGroups = {}
+--- Gives the commands of a Bindings.xml their section and lets the menu set their keys. The Suite adds its own.
+function MSUF.AddKeyBindings(id, title, commands)
+    MSUF.KeyBindingGroups[#MSUF.KeyBindingGroups + 1] = { id = id, title = title, commands = commands }
+    for i = 1, #commands do MSUF_MANAGED_BINDING_COMMANDS[commands[i]] = true end
 end
+MSUF.AddKeyBindings("misc_key_bindings", "Key bindings", {
+    "MSUF_TOGGLE_OPTIONS",
+    "MSUF_TOGGLE_EDITMODE",
+    UnitMenus.TargetBinding,
+    UnitMenus.PlayerBinding,
+    "MSUF_PRIORITY_TOGGLE",
+    "MSUF_VARIANT_1",
+    "MSUF_VARIANT_2",
+    "MSUF_VARIANT_3",
+    "MSUF_VARIANT_4",
+    "MSUF_VARIANT_5",
+    "MSUF_VARIANT_6",
+    "MSUF_VARIANT_7",
+    "MSUF_VARIANT_8",
+})
 
 local function MSUF_EnsureGlobalBindingState()
     ExportPublic("MSUF_GlobalDB", _G.MSUF_GlobalDB or {})
@@ -95,17 +116,26 @@ local function MSUF_GetBindingKeysForCommand(command)
     end
 
     local seen = {}
-    local count = select("#", _G.GetBindingKey(command))
-    for i = 1, count do
-        local key = select(i, _G.GetBindingKey(command))
-        if type(key) == "string" and key ~= "" and not seen[key] then
-            seen[key] = true
-            keys[#keys + 1] = key
+    local function Collect(...)
+        for i = 1, select("#", ...) do
+            local key = select(i, ...)
+            if type(key) == "string" and key ~= "" and not seen[key] then
+                seen[key] = true
+                keys[#keys + 1] = key
+            end
         end
     end
+    Collect(_G.GetBindingKey(command))
+    -- Forever returns gamepad keys only for their own key mode (Game/Forever/PadUnitMenu.lua).
+    if MSUF.Client.IsForever then Collect(_G.GetBindingKey(command, 1)) end
 
     table.sort(keys)
     return keys
+end
+
+-- "PAD1", "ALT-PADRSTICK"; never "NUMPAD1".
+local function MSUF_IsGamepadKey(key)
+    return key:find("^PAD") ~= nil or key:find("-PAD", 1, true) ~= nil
 end
 
 local function MSUF_CopyBindingKeys(keys)
@@ -147,8 +177,8 @@ local function MSUF_SetStoredBindingKeys(command, keys)
 end
 
 local function MSUF_SyncCurrentBindingsIntoGlobalStore()
-    for i = 1, #MSUF_BINDING_COMMANDS do
-        local command = MSUF_BINDING_COMMANDS[i]
+    for i = 1, #MSUF_MIRRORED_COMMANDS do
+        local command = MSUF_MIRRORED_COMMANDS[i]
         local liveKeys = MSUF_GetBindingKeysForCommand(command)
         if not MSUF_BindingListsEqual(liveKeys, MSUF_GetStoredBindingKeys(command)) then
             MSUF_SetStoredBindingKeys(command, liveKeys)
@@ -194,7 +224,6 @@ end
 local function FinishOpen(request)
     if pendingOpen == request then pendingOpen = nil end
     if not pendingOpen and loadingPanel then loadingPanel:Hide() end
-    if request.loading then Loading.inProgress = nil end
     if not request.opened then CancelFocus(request.focus) end
     if request.shown and not pendingOpen then
         local menu = MSUF.MSUF2
@@ -233,10 +262,7 @@ local function AdvanceOpen(request)
     local api = MSUF.PublicGlobals
     if not api.MSUF_IsOptionsLoaded() then
         local reason = request.message and "slash:/msuf" or "MSUF_OpenStandaloneOptionsWindow"
-        request.loading = true
-        local loaded = api.MSUF_EnsureOptionsLoaded(reason)
-        request.loading = nil
-        return loaded == true
+        return api.MSUF_EnsureOptionsLoaded(reason) == true
     end
     if request.window and not menu.frame then
         request.reveal = menu.PrepareLauncherWindow()
@@ -380,7 +406,8 @@ local function MSUF_SetManagedBinding(command, key, replaceConflict)
     local cleared = {}
     for i = 1, #live do
         local oldKey = live[i]
-        if oldKey ~= key then
+        -- A keyboard key and a gamepad button can both hold the command.
+        if oldKey ~= key and MSUF_IsGamepadKey(oldKey) == MSUF_IsGamepadKey(key) then
             if _G.SetBinding(oldKey) == false then
                 for j = 1, #cleared do _G.SetBinding(cleared[j], command) end
                 if action and action ~= "" and action ~= command then
@@ -393,7 +420,6 @@ local function MSUF_SetManagedBinding(command, key, replaceConflict)
             cleared[#cleared + 1] = oldKey
         end
     end
-    MSUF_SetStoredBindingKeys(command, { key })
     MSUF_SaveCurrentBindings()
     return true
 end
@@ -415,7 +441,6 @@ local function MSUF_ClearManagedBinding(command)
         end
         cleared[#cleared + 1] = key
     end
-    MSUF_SetStoredBindingKeys(command, {})
     MSUF_SaveCurrentBindings()
     return true
 end
@@ -441,7 +466,7 @@ do
             -- MSUF keys here can steal spell/action bindings on another
             -- character when both use the same physical key. Explicit menu
             -- changes still use the conflict-aware managed-binding functions.
-            MSUF_SyncCurrentBindingsIntoGlobalStore()
+            if MSUF.Lifecycle.Bound and _G.MSUF_GlobalDB then MSUF_SyncCurrentBindingsIntoGlobalStore() end
         end
     end)
 end

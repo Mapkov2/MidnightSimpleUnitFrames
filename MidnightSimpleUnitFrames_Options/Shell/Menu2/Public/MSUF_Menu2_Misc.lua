@@ -45,6 +45,7 @@ local C_Timer = M.MenuTimer or C_Timer
 local ReadGBool = MSUF.Require("ReadGBool", FILE, GP)
 local G, ReadG, SetG, SetGBool, MenuFontValues = GP.G, GP.ReadG, GP.SetG, GP.SetGBool, GP.MenuFontValues
 local MenuFontKeyGet, MenuFontKeySet, ControlMeta = GP.MenuFontKeyGet, GP.MenuFontKeySet, GP.ControlMeta
+local RegisterControl = GP.RegisterControl
 local SETTING_KEY_BY_PATH = {
     ["language.selection"] = "general.menuLocale",
     ["menu.font"] = "general.menuFontKey",
@@ -535,6 +536,43 @@ function MiscSection.MenuAccent(s)
         end
     end
 end
+local KEY_ROW_HEIGHT, KEY_ROWS_TOP = 32, -104
+local function KeyBindingMeta(command, label)
+    local id = command:gsub(":LeftButton$", ""):gsub("^CLICK ", ""):gsub("^MSUF_", "")
+    return Meta("keyBinding." .. id, "action",
+        { actionKey = "open_page", actionFixedArgs = { page = "opt_misc", label = label } })
+end
+-- One row per command of a key binding group (Kernel/MSUF_Keybinds.lua): its name and the button with its keys.
+local function KeyBindings(s, keys, group)
+    local ctx, textId = s.ctx, "menu2.opt_misc." .. group.id .. "."
+    local width = keys._msuf2Width or ctx.width or 720
+    local buttonW = min(250, floor(width * 0.4))
+    HelpText(ctx, keys, textId .. "whereHelp",
+        "MSUF keys are set here, not in the game's key binding menu.", 30, -42, width - 70)
+    HelpText(ctx, keys, textId .. "captureHelp",
+        "Left-click and press a key. Right-click, Backspace, or Delete clears it. Existing bindings are never replaced without confirmation.",
+        30, -60, width - 70)
+    -- A key taken from another MSUF command leaves that row too.
+    local function Changed()
+        M.Refresh(ctx)
+        M.ShowStatusFeedback("Key binding updated", "ok", 1.3)
+    end
+    for i, command in ipairs(group.commands) do
+        local y = KEY_ROWS_TOP - (i - 1) * KEY_ROW_HEIGHT
+        local label = M.KeyBindingLabel(command)
+        local name = Schema.Build(ctx, keys, {
+            { "text", textId .. i, nil, { label, 30, y - 6, width - buttonW - 78, T.colors.text } },
+        })[textId .. i]
+        -- Both ends hang on the section: a resized window keeps the page and only changes the section's width.
+        name:SetPoint("TOPRIGHT", keys, "TOPRIGHT", -buttonW - 48, y - 6)
+        -- The Suite names a shortcut slot after the tab it opens.
+        M.TrackRefresh(ctx, function() name:SetText(M.KeyBindingLabel(command)) end)
+        local button = M.BuildKeyBindingButton(ctx, keys, command, label, buttonW, Changed)
+        button:SetPoint("TOPRIGHT", keys, "TOPRIGHT", -36, y)
+        RegisterControl(button, KeyBindingMeta(command, label), label, "button")
+        Schema.Owned(button, "account", "keyBinding")
+    end
+end
 function MiscSection.MapkoSkin(s, mapkoSkin)
     local ctx, BindMiscToggle = s.ctx, s.BindMiscToggle
     BindMiscToggle(mapkoSkin, "Use MapkoSkin for MSUF menus", "mapkoSkinMenus", true,
@@ -791,6 +829,10 @@ local function BuildMisc(ctx)
     end
     Section("misc_language", "Language", 268, true, MiscSection.Language, first)
     Section("misc_menu_behavior", "Menu behavior", s.hasAppearancePresets and 542 or 414, true, MiscSection.MenuBehavior)
+    for i, group in ipairs(MSUF.KeyBindingGroups) do
+        Section(group.id, group.title, 16 - KEY_ROWS_TOP + #group.commands * KEY_ROW_HEIGHT, i == 1,
+            function(_, body) KeyBindings(s, body, group) end)
+    end
     Section("misc_mapkoskin", "MapkoSkin", 108, true, MiscSection.MapkoSkin)
     Section("misc_startup", "Startup", 196, true, MiscSection.Startup)
     Section("misc_nickname_integration", "Nickname integration", 124, true, MiscSection.NicknameIntegration)
@@ -807,4 +849,18 @@ local function BuildMisc(ctx)
     Section("misc_blizzard_frames", "Blizzard frames", IS_MAINLINE and 170 or 138, false, MiscSection.BlizzardFrames)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end
-M.RegisterPage("opt_misc", { title = "Miscellaneous", build = BuildMisc, version = 17 })
+M.RegisterPage("opt_misc", { title = "Miscellaneous", build = BuildMisc, version = 18 })
+-- The shipped search index knows MSUF's own rows; these are the ones another addon added (MSUF.AddKeyBindings).
+M.RegisterSearchProvider("key-bindings", function()
+    local rows = {}
+    for i = 2, #MSUF.KeyBindingGroups do
+        local group = MSUF.KeyBindingGroups[i]
+        for _, command in ipairs(group.commands) do
+            local label = M.KeyBindingLabel(command)
+            rows[#rows + 1] = { pageKey = "opt_misc", kind = "button", label = label, section = group.title,
+                sectionId = group.id, controlId = KeyBindingMeta(command, label).controlId,
+                keywords = { "Key bindings", M.Tr("Key bindings"), "keybind", "hotkey" } }
+        end
+    end
+    return rows
+end)
