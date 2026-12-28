@@ -538,24 +538,24 @@ end
 -- [unit][spellID] = known: each unit's compile replaces its own set, so a removed reminder is not watched on.
 A3._reminderSelfCastState = A3._reminderSelfCastState or {}
 
---- A preview compiles another profile. It must not change what the live reminders watch.
-local function DraftProfile()
-    return A3.MenuModel ~= nil and A3.MenuModel.editorReadProfile ~= nil
+local function LiveReminderState()
+    if A3.MenuModel and A3.MenuModel.editorReadProfile ~= nil then return nil end
+    return A3._reminderSelfCastState
 end
 
 local function SetReminderSelfCastEvents(frame, enabled)
-    local update = enabled and frame.RegisterEvent or frame.UnregisterEvent
-    update(frame, "SPELLS_CHANGED")
-    update(frame, "PLAYER_SPECIALIZATION_CHANGED")
-    update(frame, "PLAYER_TALENT_UPDATE")
-    if not enabled then frame:UnregisterEvent("PLAYER_REGEN_ENABLED") end
+    if enabled then
+        frame:RegisterEvent("SPELLS_CHANGED")
+        frame:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
+        frame:RegisterEvent("PLAYER_TALENT_UPDATE")
+    else
+        frame:UnregisterAllEvents()
+        frame.waitingForRegen = nil
+    end
     frame.watching = enabled
 end
 
---- Lazily created, and only once a container actually uses the filter. The
---- spellbook cannot change during combat, so an in-combat event is never a
---- real change: the entire in-combat cost of this feature is the lockdown
---- check below, and the recheck is handed to PLAYER_REGEN_ENABLED.
+-- Coalesce spellbook notifications during combat into one recheck after combat.
 function CustomConfig.EnsureReminderSelfCastWatch()
     local frame = A3._reminderSelfCastWatch
     if frame then
@@ -565,10 +565,16 @@ function CustomConfig.EnsureReminderSelfCastWatch()
     frame = CreateFrame("Frame")
     frame:SetScript("OnEvent", function(self)
         if InCombat() then
-            self:RegisterEvent("PLAYER_REGEN_ENABLED")
+            if not self.waitingForRegen then
+                self.waitingForRegen = true
+                self:RegisterEvent("PLAYER_REGEN_ENABLED")
+            end
             return
         end
-        self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        if self.waitingForRegen then
+            self.waitingForRegen = nil
+            self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        end
         local changed = false
         for _, watched in pairs(A3._reminderSelfCastState) do
             for spellID, known in pairs(watched) do
@@ -692,6 +698,7 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
     -- once out of combat and never consults the aura state it sits on.
     local clickCast = placed.reminderClickCast ~= false
     local selfCastOnly = placed.reminderOnlyCastable == true
+    local watchState = selfCastOnly and LiveReminderState()
     -- Items bound to a tracked aura: the slot keeps tracking the aura but
     -- shows the item and uses it on click. Flasks, runes and stones apply
     -- their own buff, so one whitelist entry covers both halves.
@@ -729,12 +736,11 @@ function CustomConfig.CompileCustomReminderItems(lane, entry, index, placed)
         local visible = true
         if selfCastOnly and not boundItemID and not (keepSpells and keepSpells[spellID] == true) then
             visible = CustomConfig.ReminderSpellIsSelfCastable(spellID)
-            if not DraftProfile() then
-                local watched = A3._reminderSelfCastState[lane.unit]
+            if watchState then
+                local watched = watchState[lane.unit]
                 if not watched then
                     watched = {}
-                    A3._reminderSelfCastState[lane.unit] = watched
-                    CustomConfig.EnsureReminderSelfCastWatch()
+                    watchState[lane.unit] = watched
                 end
                 watched[spellID] = visible
             end
@@ -1019,19 +1025,22 @@ local function CompileUnitCustomLane(unit, entry, index, lanePadding, frameSpec,
         includeSpellIDs, layoutPlaced, sourceUnit)
 end
 
-local function ReleaseUnusedReminderWatch()
-    if not next(A3._reminderSelfCastState) then SetReminderSelfCastEvents(A3._reminderSelfCastWatch, false) end
+-- Wait for all lanes to finish so a replacement cannot cancel a pending combat recheck.
+local function SyncReminderSelfCastWatch(unit, previous)
+    if A3._reminderSelfCastState[unit] then
+        if not previous then CustomConfig.EnsureReminderSelfCastWatch() end
+    elseif previous and not next(A3._reminderSelfCastState) then
+        SetReminderSelfCastEvents(A3._reminderSelfCastWatch, false)
+    end
 end
 
 local function CompileUnitCustomContainers(auras, unit, frameSpec)
-    local previous
-    if not DraftProfile() then
-        previous = A3._reminderSelfCastState[unit]
-        A3._reminderSelfCastState[unit] = nil
-    end
+    local watchState = LiveReminderState()
+    local previous = watchState and watchState[unit]
+    if previous then watchState[unit] = nil end
     local source = EffectiveUnitCustomContainers(auras, unit)
     if type(source) ~= "table" then
-        if previous then ReleaseUnusedReminderWatch() end
+        if previous then SyncReminderSelfCastWatch(unit, previous) end
         return nil, nil
     end
     -- Custom containers carry their own spacing in the per-container record;
@@ -1053,8 +1062,7 @@ local function CompileUnitCustomContainers(auras, unit, frameSpec)
             bucket[#bucket + 1] = effect
         end
     end
-    -- Only the completed replacement tells us whether a pending combat recheck is still needed.
-    if previous then ReleaseUnusedReminderWatch() end
+    if watchState then SyncReminderSelfCastWatch(unit, previous) end
     local effects, targetDotEffects
     if #effectItems > 0 then
         effects = SpellIndicatorsRuntime.CompileSlots(unit, { enabled = true, items = effectItems, layer = 9, strata = "AUTO", rootKey = "SpellIndicators" })

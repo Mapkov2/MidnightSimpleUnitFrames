@@ -216,7 +216,9 @@ A3.RefreshAll = function() refreshes = refreshes + 1 end
 local function SpellsChanged(times)
     reads, bumps, refreshes = 0, 0, 0
     local watch = A3._reminderSelfCastWatch
-    for _ = 1, times or 1 do watch:GetScript("OnEvent")(watch, "SPELLS_CHANGED") end
+    for _ = 1, times or 1 do
+        if watch:IsEventRegistered("SPELLS_CHANGED") then watch:GetScript("OnEvent")(watch, "SPELLS_CHANGED") end
+    end
     return table.concat({ reads, bumps, refreshes }, " ")
 end
 item = Reminder(8, true)
@@ -233,14 +235,38 @@ local function CheckWatch(active, pending)
     Equal(watch:IsEventRegistered("PLAYER_REGEN_ENABLED"), pending, "deferred self-cast check")
 end
 CheckWatch(true, false)
+local liveSpells = A3._reminderSelfCastState.player
+Model.editorReadProfile = {}
+A3.UnitFrameAuraEnabled("player", {})
+Model.editorReadProfile = nil
+assert(A3._reminderSelfCastState.player == liveSpells, "preview detached the player's live watch")
+w.world:EnterCombat()
+Equal(SpellsChanged(2), "0 0 0", "a spellbook burst during combat")
+CheckWatch(true, true)
 item.enabled = false
 Compile()
 CheckWatch(false, false)
+w.world:LeaveCombat()
+assert(not next(watch.events), "last disabled reminder retained spellbook or deferred events")
+Model.editorReadProfile = {}
+Reminder(8, true)
+A3.UnitFrameAuraEnabled("player", {})
+Model.editorReadProfile = nil
+assert(not next(watch.events) and not next(A3._reminderSelfCastState),
+    "a draft reminder started a live spellbook watch")
 Equal(SpellsChanged(100), "0 0 0", "100 spellbook events with the reminder off")
 known[22812] = true
 Equal(SpellsChanged(), "0 0 0", "a spell change with the reminder off")
+local specUnit, registerUnit = nil, watch.RegisterUnitEvent
+function watch:RegisterUnitEvent(event, unit, ...)
+    if event == "PLAYER_SPECIALIZATION_CHANGED" then specUnit = unit end
+    return registerUnit(self, event, unit, ...)
+end
 local targetReminder = Container("target", { 22812 }, nil, { reminderEnabled = true, reminderOnlyCastable = true })
 Compile("target")
+watch.RegisterUnitEvent = registerUnit
+assert(watch == A3._reminderSelfCastWatch and specUnit == "player" and watch:IsEventRegistered("PLAYER_TALENT_UPDATE"),
+    "reminder reactivation must reuse its frame and listen to the player's specialization")
 Compile()
 CheckWatch(true, false)
 known[22812] = nil
@@ -249,6 +275,19 @@ item.enabled, known[22812] = true, true
 Compile()
 known[1459] = true
 Equal(SpellsChanged(), "3 1 1", "a reminder that is switched on again")
+
+targetReminder.enabled = false
+Compile("target")
+w.world:EnterCombat()
+known[1459] = nil
+Equal(SpellsChanged(2), "0 0 0", "last remaining unit defers changes")
+CheckWatch(true, true)
+w.world:LeaveCombat()
+CheckWatch(true, false)
+assert(reads == 2 and bumps == 1 and refreshes == 1, "deferred recheck did not run exactly once")
+targetReminder.enabled, known[1459] = true, true
+Compile("target")
+Compile()
 
 -- Replacing one unit's set must not cancel another unit's deferred work.
 w.world:EnterCombat()

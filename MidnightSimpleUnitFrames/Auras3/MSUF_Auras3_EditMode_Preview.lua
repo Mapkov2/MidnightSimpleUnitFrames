@@ -466,11 +466,12 @@ local function ApplyGroupChrome(group, spec, chrome)
     end
 end
 
---- Edit Mode's "Only show this": the one frame that stays uncovered, nil without
---- the view. Every other lane hides and keeps its layout current for the way back.
-local onlyFrame
+--- Keep the focused frame and its selected lanes uncovered. Other lanes hide
+--- and keep their layout current for the way back.
+local onlyFrame, onlyMembers, onlyCount
 local function ShowGroup(group)
-    group._msufA3Covered = onlyFrame and onlyFrame ~= group or nil
+    group._msufA3Covered = onlyFrame and onlyFrame ~= group
+        and not (onlyMembers and onlyMembers[EM.GroupAdapter.KeyFor(group._msufA3Unit, group._msufA3MoverKind)]) or nil
     if group._msufA3Covered then
         group:Hide()
         return
@@ -484,9 +485,9 @@ local function HideGroup(group)
     group:Hide()
 end
 
-local function ShowOnly(frame)
-    if onlyFrame == frame then return end
-    onlyFrame = frame
+local function ShowOnly(frame, members, count)
+    if onlyFrame == frame and onlyMembers == members and (not members or onlyCount == count) then return end
+    onlyFrame, onlyMembers, onlyCount = frame, members, count
     if not EM.groups then return end
     for _, byUnit in pairs(EM.groups) do
         for _, group in pairs(byUnit) do
