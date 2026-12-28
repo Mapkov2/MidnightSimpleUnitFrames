@@ -7,6 +7,7 @@ local mw = MenuWorld.Open(root, flavor, {
     page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
+        world.env.GetPhysicalScreenSize = function() return 1920, 1080 end
         world.env.C_EncodingUtil = Emulator.New()
         world.env.Enum.CompressionMethod = Emulator.CompressionMethod
         world.env.Enum.CompressionLevel = Emulator.CompressionLevel
@@ -64,6 +65,113 @@ local original = env.MSUF_DB.player.width
 assert(env.MSUF_ActiveProfile == "Default" and env.MSUF_ProfileWasUnboundAtLogin == true)
 -- Core boots before Options. Fresh login and the creator used by New and Reset must agree
 -- with the recommended standalone HUD while leaving the user's global scale alone.
+local function CheckArenaStack(profile, height, fits)
+    local arena, slots = profile.arena, core.Client.MaxArenaOpponents
+    local target, boss, raid, g = profile.target, profile.boss, profile.gf_raid, profile.general
+    local _, physical = env.GetPhysicalScreenSize()
+    local width, pixel = env.UIParent:GetWidth(), height / physical
+    local snap = core.Require("MSUF_Snap", "setup_frame_presets_smoke")
+    local function Grid(value) return snap(env.UIParent, value, pixel) end
+    local context = ("%s %gx%g"):format(flavor, width, height)
+    assert(arena.anchorFrameName == "UIParent" and arena.anchorToUnitframe == "FREE", "arena is no longer independent")
+    assert(arena.point == "CENTER" and arena.relativePoint == "CENTER" and arena.offsetX == target.offsetX + 343)
+    assert(arena.width == 248 and arena.height == 38 and arena.spacing == -96
+        and (arena.bossLayoutMode or "VERTICAL_DOWN") == "VERTICAL_DOWN", "arena geometry changed " .. context)
+    assert(target.offsetX == 268.5 and target.offsetY == -168 and target.width == 209, "target moved " .. context)
+    assert(boss.offsetX == -24 and boss.offsetY == -174 and boss.width == 192 and boss.spacing == -58
+        and (boss.bossLayoutMode or "VERTICAL_DOWN") == "VERTICAL_DOWN", "boss layout changed " .. context)
+    assert(raid.offsetX == 12 and raid.offsetY == -218 and raid.width == 94 and raid.height == 46, "raid moved " .. context)
+    local originalBottom = height / 2 - 243 - (slots - 1) * 96 - 19
+    assert(profile.bars.showBarBorder and profile.bars.barOutlineThickness == 1 and not arena.showPowerBar)
+    local inset = math.max(pixel, Grid(profile.bars.barOutlineThickness))
+    local castbar = Grid(g.arenaCastbarHeight) - Grid(g.arenaCastbarOffsetY) + inset + 3 * pixel
+    if slots == 0 or (fits and not fits:find(flavor, 1, true)) then
+        assert(arena.offsetY == target.offsetY - 75, "moved an unsupported or obstructed arena " .. context)
+        return
+    end
+    if originalBottom >= castbar + pixel then
+        assert(arena.offsetY == target.offsetY - 75, "moved a fitting arena " .. context)
+    else
+        assert(arena.offsetY > -243, "did not lift the clipped arena " .. context)
+    end
+    local gf, offset = core.GF, core.UF.Config.BossLayoutOffset
+    local function RaidBounds(count)
+        local xkey, ykey = gf.ResolveGroupPositionKeys("raid", raid, count, true)
+        local x, y = gf.ResolvePreviewPositionOffsets("raid", raid, xkey, ykey, env.UIParent, env.UIParent)
+        local _, _, w, h = gf.GetGridMetrics("raid", count, count / 5, nil, true, raid)
+        assert(x >= 0 and y <= 0 and x + w <= width and height + y >= h, "raid grid off screen")
+        return function(left, bottom, right, top)
+            assert(right <= x or left >= x + w or top <= height + y - h or bottom >= height + y,
+                ("arena covers the %d-member raid at %s"):format(count, context))
+        end
+    end
+    local raid30, raid40 = RaidBounds(30), RaidBounds(40)
+    local targetRight = (width + target.width) / 2 + Grid(target.offsetX)
+    local outline = profile.bars.barOutlineThickness
+    local targetBottom = (height - target.height) / 2 + Grid(target.offsetY)
+    local targetCastBottom = targetBottom + target.height + g.castbarTargetOffsetY
+    local targetAura = profile.auras3.perUnit.target
+    local layout, shared = targetAura.layout, targetAura.layoutShared
+    if flavor == "Mists" or flavor == "TBC" then
+        assert(layout.debuffAnchor == "BOTTOMRIGHT" and shared.debuffGrowthX == "LEFT" and shared.debuffGrowthY == "UP")
+    end
+    local rows = math.ceil(shared.maxDebuffs / shared.debuffPerRow)
+    local debuffTop = targetBottom + layout.debuffGroupOffsetY + rows * layout.debuffGroupIconSize
+        + (rows - 1) * layout.debuffSpacing
+    local previous, leftEdge, split
+    for index = 1, slots do
+        local x, y = offset(arena, index)
+        local bottom = height / 2 + Grid(y) - arena.height / 2
+        local hpBottom = Grid(bottom)
+        local left = math.max(0, math.min(width - arena.width, (width - arena.width) / 2 + Grid(x)))
+        local function CheckBox(l, b, r, t)
+            assert(b >= -.001 and t <= height, "arena attachment outside vertical bounds " .. context)
+            assert(l >= targetRight or t <= targetCastBottom or b >= debuffTop, "arena covers target or attachments " .. context)
+            assert(l >= targetRight + outline or t <= targetBottom - outline or b >= targetBottom + target.height + outline,
+                "arena covers target border " .. context)
+            raid30(l, b, r, t)
+            raid40(l, b, r, t)
+            if core.Client.SupportsUnit("boss") then
+                for row = 1, 5 do
+                    local bx, by = offset(boss, row)
+                    local right, top = width + Grid(bx), height + Grid(by)
+                    local bossBottom = Grid(top - boss.height) - Grid(g.bossCastbarHeight) + Grid(g.bossCastbarOffsetY) - inset - 3 * pixel
+                    assert(r <= right - boss.width or l >= right or t <= bossBottom + .001 or b >= top,
+                        ("arena%d overlaps boss%d at %s"):format(index, row, context))
+                end
+            end
+        end
+        assert(x == arena.offsetX and y == arena.offsetY - (index - 1) * 96, "arena origin or step changed")
+        leftEdge = Grid(left) - inset
+        CheckBox(left, bottom, left + arena.width, bottom + arena.height)
+        CheckBox(leftEdge, hpBottom - inset, Grid(left) + Grid(arena.width) + inset, hpBottom + Grid(arena.height) + inset)
+        local barLeft = Grid(left) + Grid(g.arenaCastbarOffsetX)
+        CheckBox(barLeft, hpBottom - castbar, barLeft + Grid(g.arenaCastbarWidth), hpBottom - castbar + Grid(g.arenaCastbarHeight))
+        local owner = profile.auras3.perUnit["arena" .. index]
+        local aura = owner.layout
+        assert(owner.layoutShared.maxBuffs == 3 and owner.layoutShared.maxDebuffs == 4)
+        local buffLeft, buffTop = left + aura.buffGroupOffsetX, bottom + aura.buffGroupOffsetY + aura.buffGroupIconSize
+        local debuffRight = left + arena.width + aura.debuffGroupOffsetX
+        leftEdge = math.min(leftEdge, buffLeft)
+        CheckBox(buffLeft, bottom + aura.buffGroupOffsetY, buffLeft + 3 * aura.buffGroupIconSize, buffTop)
+        CheckBox(debuffRight - 4 * aura.debuffGroupIconSize, bottom + aura.debuffGroupOffsetY,
+            debuffRight, bottom + aura.debuffGroupOffsetY + aura.debuffGroupIconSize)
+        assert(not previous or previous - castbar >= buffTop, "arena castbar covers a buff " .. context)
+        if previous and previous - inset >= targetBottom + target.height + outline and buffTop <= targetBottom - outline then
+            split = true
+        end
+        previous = hpBottom
+    end
+    if originalBottom < castbar + pixel then
+        if leftEdge >= targetRight and leftEdge < targetRight + outline then
+            assert(split, "target border must fit between two arena rows " .. context)
+        else
+            local base = leftEdge < targetRight and debuffTop or 0
+            local free = previous - base - castbar
+            assert(free >= -.001 and free <= 2 * pixel + .001, "incorrect arena castbar clearance " .. context)
+        end
+    end
+end
 local function CheckModernFactory(profile)
     local g, player, bars = profile.general, profile.player, profile.bars
     assert(player.width == 209 and player.height == 33 and profile.target.width == 209, "factory lost Modern Raid UI frames")
@@ -87,12 +195,7 @@ local function CheckModernFactory(profile)
     local bossX = core.UF.Config.BossLayoutOffset(boss, 2)
     assert(boss.point == "TOPRIGHT" and 1024 + bossX - boss.width > raid.offsetX + 8 * raid.width + 7 * raid.spacing,
         "boss stack overlaps the rightmost group on a narrow screen")
-    -- Arena stands free like the boss frames, at the place beside the target frame it was drawn for.
-    local arena = profile.arena
-    assert(arena.anchorFrameName == "UIParent" and arena.anchorToUnitframe == "FREE", "the factory arena frames hang on another frame")
-    assert(arena.point == "CENTER" and arena.relativePoint == "CENTER"
-        and arena.offsetX == profile.target.offsetX + 343 and arena.offsetY == profile.target.offsetY - 75,
-        "the factory arena frames left their place on the screen")
+    CheckArenaStack(profile, env.UIParent:GetHeight())
     if flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists" then
         assert(bars.showAltMana and bars.altManaHeight == 6 and bars.altManaOffsetY == -14)
         assert(player.powerBarHeight == 7 and profile.target.powerBarHeight == 7)
@@ -116,6 +219,78 @@ end
 CheckModernFactory(env.MSUF_DB)
 local factory = assert(core.MSUF_CreateFactoryDefaultProfile())
 CheckModernFactory(factory)
+do
+    local width, height = env.UIParent:GetSize()
+    local scale, getPhysical = env.UIParent:GetScale(), env.GetPhysicalScreenSize
+    -- Clients where a clipped column fits at its original X and step. Else require the exact authored Y.
+    local all, mainAndTBC = "Mainline TBC Mists", "Mainline TBC"
+    for _, size in ipairs({
+        { 1536, 768, mainAndTBC }, { 768 * 16 / 9, 768, mainAndTBC }, { 1228.8, 768, "TBC" }, { 1024, 768, "" },
+        { 672 * 16 / 9, 672, "" }, { 672 * 16 / 10, 672, "" }, { 672 * 3 / 2, 672, "" }, { 672 * 4 / 3, 672, "" },
+        { 1152, 720, "" }, { 960, 720, "" }, { 1024, 640, "" }, { 640 * 4 / 3, 640, "" },
+        { 1280, 800, mainAndTBC }, { 1600, 900, all }, { 1728, 1080, all }, { 1920, 1080, all },
+        { 768 * 21 / 9, 768, mainAndTBC }, { 2048, 768, mainAndTBC }, { 768 * 32 / 9, 768, all },
+        { 2520, 1080, all }, { 2560, 1440, all },
+        { 768 * 16 / 9, 768, mainAndTBC, 2160 }, { 1228.8, 768, "TBC", 2160 },
+        { 1600, 900, all, 2160 },
+        -- At 779 the normal target border fits between rows. At 780 the columns clear each other.
+        { 1248, 780, mainAndTBC, 1200 }, { 1246.4, 779, mainAndTBC, 1200 },
+    }) do
+        local physical = size[4] or 1080
+        env.GetPhysicalScreenSize = function() return size[1] * physical / size[2], physical end
+        env.UIParent:SetSize(size[1], size[2])
+        env.UIParent:SetScale(768 / size[2])
+        local fresh = core.PublicGlobals.MSUF_NormalizeProfileDefaults({}, true)
+        CheckArenaStack(fresh, size[2], size[3])
+        if size[1] == 1536 or size[1] == 1024 or size[1] == 672 * 16 / 10 or size[1] == 896 or size[1] == 960 then
+            fresh.target.offsetY = -172
+            fresh.gf_raid.offsetX, fresh.gf_raid.offsetY = 37, -243
+            fresh.boss.offsetX, fresh.boss.offsetY, fresh.arena.width = -29, -187, 255
+            fresh.boss.bossLayoutMode, fresh.boss.spacing = "VERTICAL_UP", -73
+            fresh.arena.offsetX, fresh.arena.offsetY, fresh.arena.spacing = 71, -311, -83
+            core.PublicGlobals.MSUF_NormalizeProfileDefaults(fresh, true)
+            assert(fresh.target.offsetY == -172, "saved target position changed")
+            assert(fresh.gf_raid.offsetX == 37 and fresh.gf_raid.offsetY == -243, "saved raid position changed")
+            assert(fresh.boss.bossLayoutMode == "VERTICAL_UP" and fresh.boss.spacing == -73, "saved boss layout changed")
+            assert(fresh.boss.offsetX == -29 and fresh.boss.offsetY == -187 and fresh.arena.width == 255, "saved dimensions changed")
+            assert(fresh.arena.offsetX == 71 and fresh.arena.offsetY == -311 and fresh.arena.spacing == -83, "saved FREE position changed")
+        end
+    end
+    env.GetPhysicalScreenSize = getPhysical
+    env.UIParent:SetSize(width, height)
+    env.UIParent:SetScale(scale)
+end
+if flavor == "Mainline" then
+    local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+    local oldType, oldNumber, oldString, oldSecret = env.type, env.tonumber, env.tostring, env.issecretvalue
+    setfenv(Secrets.Install, { _G = env })
+    Secrets.Install()
+    local getHeight, getWidth, secret = env.UIParent.GetHeight, env.UIParent.GetWidth, Secrets.New("number")
+    local path = debug.getinfo(core.MSUF_CreateFactoryDefaultProfile, "S").source:sub(2)
+    local stop
+    env.UIParent.GetHeight = function()
+        stop = stop or Secrets.Watch(path, { strict = true })
+        return secret
+    end
+    local unknown = assert(core.MSUF_CreateFactoryDefaultProfile())
+    assert(stop, "factory did not read the height")
+    local violations = stop()
+    env.UIParent.GetHeight = function() return 672 end
+    stop = nil
+    env.UIParent.GetWidth = function()
+        stop = stop or Secrets.Watch(path, { strict = true })
+        return secret
+    end
+    local narrow = assert(core.MSUF_CreateFactoryDefaultProfile())
+    assert(stop, "factory did not check the boss column")
+    local widthViolations = stop()
+    env.UIParent.GetHeight, env.UIParent.GetWidth = getHeight, getWidth
+    assert(#widthViolations == 0, table.concat(widthViolations, "\n"))
+    assert(narrow.arena.offsetY == -243 and narrow.arena.spacing == -96 and narrow.arena.width == 248, "used an unreadable screen width")
+    env.type, env.tonumber, env.tostring, env.issecretvalue = oldType, oldNumber, oldString, oldSecret
+    assert(#violations == 0, table.concat(violations, "\n"))
+    assert(unknown.arena.offsetY == unknown.target.offsetY - 75, "used an unreadable screen height")
+end
 factory.general.useClassColors, factory.general.barMode, factory.general.darkMode = false, "dark", true
 factory.classColors.MAGE.r = .123
 -- A profile saved while the arena frames still hung on the target keeps that place.

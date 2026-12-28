@@ -244,6 +244,110 @@ local function ApplyModernFactoryStyle(db)
     end
 end
 
+-- The factory boss and arena bars both use manual widths, no embedded power
+-- and the same outside border. The pool snaps height and Y separately.
+local Snap = MSUF.Require("MSUF_Snap", "State/Defaults/MSUF_Defaults_Factory.lua")
+local function FactoryCastbarDepth(height, offsetY, borderPixels, pixel)
+    local heightPixels = math.floor(height / pixel + 0.5)
+    local offsetPixels = math.floor(offsetY / pixel + 0.5)
+    return (heightPixels - offsetPixels + borderPixels + 3) * pixel
+end
+
+-- Lift the whole fresh column only if it fits without moving its neighbours.
+-- The factory aura lanes are final here, including Classic's second target row.
+local function FitFactoryArenaStack(db)
+    local slots = MSUF.Client.MaxArenaOpponents
+    if slots == 0 then return end
+    local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    if MSUF.Util.IsSecret(height) or type(height) ~= "number" or height <= 0 then return end
+    local _, physicalHeight = GetPhysicalScreenSize()
+    if type(physicalHeight) ~= "number" or physicalHeight <= 0 then return end
+    local arena, g = db.arena, db.general
+    local pixel = height / physicalHeight
+    local gap = 4 * pixel
+    local thickness = db.bars.barOutlineThickness
+    local borderPixels = db.bars.showBarBorder ~= false and thickness > 0
+        and math.max(1, math.floor(thickness / pixel + 0.5)) or 0
+    local depth = FactoryCastbarDepth(g.arenaCastbarHeight, g.arenaCastbarOffsetY, borderPixels, pixel)
+    local clearance = depth + pixel -- allow one pixel for the frame and HP edge rounding
+    local span = (1 - slots) * arena.spacing
+    local origin = (height - arena.height) / 2
+    local bottom = origin + arena.offsetY - span
+    if bottom >= clearance then return end
+    local width = UIParent:GetWidth()
+    if MSUF.Util.IsSecret(width) or type(width) ~= "number" or width <= 0 then return end
+
+    local raid, target, units = db.gf_raid, db.target, db.auras3.perUnit
+    local lane = units.arena1.layout
+    local left = math.min(width - arena.width, (width - arena.width) / 2 + arena.offsetX)
+    local buffLeft = left + lane.buffGroupOffsetX
+    local buffTop = lane.buffGroupOffsetY + lane.buffGroupIconSize
+    local high = math.max(arena.height, buffTop)
+    local minimum, split = clearance, false
+    local hpLeft = Snap(UIParent, left, pixel)
+    local inset = borderPixels * pixel
+    local arenaLeft = math.min(buffLeft, hpLeft - inset)
+    local targetRight = (width + target.width) / 2 + Snap(UIParent, target.offsetX, pixel)
+    local outline = borderPixels > 0 and thickness or 0
+    local targetEdge = targetRight + outline
+    if arenaLeft < targetEdge then
+        local targetTop = (height + target.height) / 2 + Snap(UIParent, target.offsetY, pixel)
+        local targetLow = targetTop - target.height - outline
+        -- Where just the target outline reaches the column, only the parts
+        -- crossing that edge constrain the gap between consecutive rows.
+        if arenaLeft >= targetRight and hpLeft + Snap(UIParent, g.arenaCastbarOffsetX, pixel) >= targetEdge then
+            local hpOrigin = Snap(UIParent, origin, pixel)
+            local minOffset = targetTop + outline - (hpLeft - inset < targetEdge
+                and hpOrigin - inset or origin + lane.buffGroupOffsetY)
+            local maxOffset = targetLow - (buffLeft < targetEdge
+                and origin + buffTop or hpOrigin + Snap(UIParent, arena.height, pixel) + inset)
+                - Snap(UIParent, arena.spacing, pixel)
+            local offset = Snap(UIParent, (minOffset + maxOffset) / 2, pixel)
+            local rowsBelow = math.min(slots - 1, math.floor((origin + offset - clearance) / -arena.spacing))
+            if offset >= minOffset and offset <= maxOffset and rowsBelow > 0 then
+                minimum = origin + offset + rowsBelow * arena.spacing
+                split = true
+            end
+        end
+        if not split and minimum + span + high > targetTop + g.castbarTargetOffsetY - gap then
+            local layout, shared = units.target.layout, units.target.layoutShared
+            local rows = math.ceil(shared.maxDebuffs / shared.debuffPerRow)
+            minimum = targetTop - target.height + layout.debuffGroupOffsetY
+                + rows * layout.debuffGroupIconSize + (rows - 1) * layout.debuffSpacing + clearance
+        end
+    end
+    local y = minimum + span - origin
+    local first = origin + Snap(UIParent, y, pixel)
+    if first + high > height then return end
+    local raidRight = raid.offsetX + raid.maxColumns * (raid.width + raid.spacing) - raid.spacing
+    local raidBottom = height + raid.offsetY - raid.unitsPerColumn * (raid.height + raid.spacing) + raid.spacing
+    if buffLeft < raidRight + gap and first + high > raidBottom - gap then return end
+    if MSUF.Client.SupportsUnit("boss") then
+        local boss = db.boss
+        local bossLeft = width + boss.offsetX - boss.width - pixel
+        local bossBottom = height + Snap(UIParent, boss.offsetY + 4 * boss.spacing, pixel) - boss.height
+        local below = Snap(UIParent, bossBottom, pixel)
+            - FactoryCastbarDepth(g.bossCastbarHeight, g.bossCastbarOffsetY, borderPixels, pixel)
+        local right = left + arena.width
+        if right > bossLeft then
+            -- A tight gap can consume the rounding allowance. Bound the snapped
+            -- top outline, then verify the last HP edge still clears the floor.
+            local cap = below - Snap(UIParent, arena.height, pixel) - inset - Snap(UIParent, origin, pixel)
+            if y > cap then
+                if split then return end -- lowering the column would invalidate the gap
+                local last = origin + Snap(UIParent, cap - span, pixel)
+                if cap <= arena.offsetY or Snap(UIParent, last, pixel) < minimum - pixel then return end
+                y, first = cap, origin + Snap(UIParent, cap, pixel)
+            end
+        end
+        if buffLeft + units.arena1.layoutShared.maxBuffs * lane.buffGroupIconSize > bossLeft
+            and first + buffTop > below then return end
+        if right + lane.debuffGroupOffsetX > bossLeft
+            and first + lane.debuffGroupOffsetY + lane.debuffGroupIconSize > below then return end
+    end
+    arena.offsetY = y
+end
+
 local function MSUF_Defaults_CreateFactoryProfile()
     local tbl = MSUF.DecodeShippedCompactString(MSUF_FACTORY_DEFAULT_PROFILE_COMPACT)
     local payload = MSUF_Defaults_GetProfilePayload(tbl)
@@ -349,6 +453,7 @@ local function MSUF_Defaults_CreateFactoryProfile()
             shared.debuffSortMethod = "DEFAULT"
         end
     end
+    FitFactoryArenaStack(out)
     out._msufFactoryPlayerDefensivesEnabled_v1 = MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
     return MSUF.ProfileMigrations.Apply(out)
 end
