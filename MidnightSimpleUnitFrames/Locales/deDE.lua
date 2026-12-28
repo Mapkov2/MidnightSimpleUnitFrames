@@ -7447,6 +7447,8 @@ L["Preview Layers"] = "Vorschau-Ebenen"
 -- Resource visibility.
 L["Independent of Player Frame visibility"] = "Unabhängig von der Spielerrahmen-Sichtbarkeit"
 L["Uses this resource's Auto-Hide rules when Player Frame visibility hides Player. Player Power must be detached."] = "Auch wenn die Sichtbarkeitsregeln den Spielerframe ausblenden, gelten für diese Ressource die eigenen Regeln zum automatischen Ausblenden. Die Ressourcenleiste des Spielers muss dafür abgekoppelt sein."
+L["Hide out of combat (helpers)"] = "Außerhalb des Kampfes ausblenden (Hilfen)"
+L["Independent of Player Frame visibility (helpers)"] = "Unabhängig von der Spielerrahmen-Sichtbarkeit (Hilfen)"
 L["Resource helpers stay visible when Player is hidden. Marks and mana overlays keep their resource bar as the position source."] = "Eigenständige Ressourcenhilfen können bei ausgeblendetem Spielerrahmen sichtbar bleiben. Markierungen und Mana-Einblendungen verwenden ihre Ressourcenleiste weiterhin als Positionsquelle."
 
 L["Icon height (percent)"] = "Symbolhöhe (Prozent)"

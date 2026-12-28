@@ -7306,6 +7306,8 @@ L["Preview Layers"] = "Capas de vista previa"
 -- Resource visibility.
 L["Independent of Player Frame visibility"] = "Independiente de la visibilidad del marco del jugador"
 L["Uses this resource's Auto-Hide rules when Player Frame visibility hides Player. Player Power must be detached."] = "Esta fuente de recursos permanece visible cuando las reglas de visibilidad ocultan el marco del jugador. Sus propias reglas de ocultación automática siguen activas. El poder del jugador requiere una barra separada."
+L["Hide out of combat (helpers)"] = "Ocultar fuera de combate (ayudas)"
+L["Independent of Player Frame visibility (helpers)"] = "Independiente de la visibilidad del marco del jugador (ayudas)"
 L["Resource helpers stay visible when Player is hidden. Marks and mana overlays keep their resource bar as the position source."] = "Los indicadores de recursos independientes pueden permanecer visibles cuando el jugador está oculto. Las marcas y las superposiciones de maná siguen usando su barra de recursos como referencia de posición."
 
 L["Icon height (percent)"] = "Altura del icono (porcentaje)"

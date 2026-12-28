@@ -7310,6 +7310,8 @@ L["Preview Layers"] = "Слои предпросмотра"
 -- Resource visibility.
 L["Independent of Player Frame visibility"] = "Независимо от видимости рамки игрока"
 L["Uses this resource's Auto-Hide rules when Player Frame visibility hides Player. Player Power must be detached."] = "Этот ресурс остаётся видимым, когда правила видимости скрывают рамку игрока. Его собственные правила автоматического скрытия продолжают действовать. Для ресурса игрока нужна отдельная полоса."
+L["Hide out of combat (helpers)"] = "Скрывать вне боя (индикаторы)"
+L["Independent of Player Frame visibility (helpers)"] = "Независимо от видимости рамки игрока (индикаторы)"
 L["Resource helpers stay visible when Player is hidden. Marks and mana overlays keep their resource bar as the position source."] = "Отдельные индикаторы ресурсов могут оставаться видимыми, когда рамка игрока скрыта. Метки и наложения маны по-прежнему используют свою полосу ресурсов как источник положения."
 
 L["Icon height (percent)"] = "Высота значка (проценты)"
