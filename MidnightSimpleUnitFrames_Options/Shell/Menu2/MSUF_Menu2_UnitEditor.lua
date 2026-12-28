@@ -22,6 +22,14 @@ local markerControls = {
     ["placement.msuf2_pet_xp_width"] = { "width", "Bar width", "size" },
     ["selected.reset"] = { "anchor", "Reset selected", "look" },
 }
+-- Legacy links point at the same marker fields as the corresponding editor rows.
+local markerAliases = { ["advanced.reset"] = "selected.reset", ["placement.msuf2_status_adv_layer"] = "placement.msuf2_status_layer" }
+function Editor.StatusField(control)
+    local suffix = control:match("%.unit%.status%.(.+)$")
+    local descriptor = markerControls[markerAliases[suffix] or suffix]
+    return descriptor and descriptor[1]
+end
+
 -- An indicator's properties share controls across several icons. Resolve the
 -- exact spec used by the inspector, including client-only indicators and translations.
 function Editor.StatusQueryTarget(query, normalize)
@@ -100,7 +108,7 @@ end
 
 local function AddMarkerRows(part, scope, row, seen)
     local suffix = row.control:match("%.unit%.status%.(.+)$")
-    if suffix == "selected.iconstyle" or suffix == "advanced.reset" or suffix == "placement.msuf2_status_adv_layer" then return true end
+    if suffix == "selected.iconstyle" or markerAliases[suffix] then return true end
     -- Each legacy indicator link is an alias of its real sidebar switch.
     if row.prepareKind == "unitStatusIndicator" and suffix and suffix:match("^indicator%.") then return true end
     local descriptor = markerControls[suffix]

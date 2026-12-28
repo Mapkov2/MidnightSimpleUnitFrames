@@ -355,12 +355,14 @@ local function PartPreparation(hint, contracts)
     return StaticIndex.PartView(contracts, kind, prefix)
 end
 
--- Only the baked indicator name identifies the shared switch. Leader and Assist even share a saved key.
-local function StatusPreparation(unit, label, contracts)
+-- The untranslated indicator name disambiguates shared fields. Leader and Assist even share an anchor.
+local function StatusPreparation(page, label, contracts, field)
+    local unit = page:sub(4)
     local value, key
     for id, setting in contracts:gmatch("unitStatus=([^|=]+)=([^|]+)") do
         local spec = M.UnitPage.FindStatusSpec(unit, id)
-        if spec and spec.value == id and spec.text == label and spec.show and setting == unit .. "." .. spec.show then
+        if spec and spec.value == id and spec.text == label and spec[field] and setting == unit .. "." .. spec[field]
+            and M.SupportsSearchTarget(page, setting, "unitStatus", id) then
             if value then return end
             value, key = id, setting
         end
@@ -433,7 +435,13 @@ local function DecodeLine(decoder, line)
         if hintInfo[3] then haystack = IncludePhrase(haystack, hintInfo[3]) end
 
         local prepareKind, prepareValue, declaredSetting
-        if exactTargetContracts == "" then
+        local controlId = ControlId(searchIdentity, pageKey)
+        local field = settingKey == "" and exactTargetContracts ~= "" and controlId and exactTargetKinds:find("unitStatus", 1, true)
+            and M.SupportsSearchTarget and M.UnitEditor and M.UnitEditor.StatusField(controlId)
+        if field then
+            prepareKind, prepareValue, declaredSetting = StatusPreparation(pageKey, hint, exactTargetContracts, field)
+            if field == "show" or not prepareKind then exactTargetContracts = "" end
+        elseif exactTargetContracts == "" then
             declaredSetting = settingKey ~= "" and settingKey or nil
         else
             local prepKey = pageKey .. "\031" .. exactTargetContracts .. "\031" .. settingKey .. "\031" .. kind
@@ -446,15 +454,8 @@ local function DecodeLine(decoder, line)
                 prepareKind, prepareValue, declaredSetting = prep[1], prep[2], prep[3]
             end
         end
-        local controlId = ControlId(searchIdentity, pageKey)
         if kind == "toggle" and not declaredSetting and not prepareKind and exactTargetContracts ~= "" and pageKey:match("^uf_") then
-            if controlId and controlId:match("%.unit%.status%.selected%.enabled$") and M.SupportsSearchTarget then
-                prepareKind, prepareValue, declaredSetting = StatusPreparation(pageKey:sub(4), label, exactTargetContracts)
-                -- Frame scoping must not retarget this caption to the first indicator in the family.
-                exactTargetContracts = ""
-            else
-                prepareKind, prepareValue, declaredSetting = PartPreparation(hint, exactTargetContracts)
-            end
+            prepareKind, prepareValue, declaredSetting = PartPreparation(hint, exactTargetContracts)
         end
         local target
         if controlId or declaredSetting or actionKey ~= "" then

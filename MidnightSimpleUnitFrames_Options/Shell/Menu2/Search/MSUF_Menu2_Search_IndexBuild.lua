@@ -1133,6 +1133,8 @@ local function FrameTarget(rec, context)
     local key = exact and exact.settingKey
     if rawKey and key == rawKey and recKey ~= "opt_colors" then return nil, true end
     local contracts = exact and exact.prepareContracts
+    -- A frame alone cannot pick another marker. Keep aliases available for a pasted setting key.
+    if contracts and not rawKey and exact.prepareKind == "unitStatus" then contracts = nil end
     local cacheKey
     if cache and not rawKey and contracts then
         -- The two ranking passes can share a part result only for the same source row.

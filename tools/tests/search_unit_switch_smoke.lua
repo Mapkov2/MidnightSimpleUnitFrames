@@ -434,6 +434,67 @@ local function CheckLifetime()
 end
 CheckLifetime()
 
+-- A frame qualifier must retain the named marker on its shared dropdowns.
+local function CheckMarkerOptions()
+    local errors = {}
+    local function CheckChoice(unit, query, value, suffix, key, other, choice)
+        if not M.SupportsUnitPage("uf_" .. unit) then return end
+        local _, caption, _, row = Result(query, "unit.status.selected." .. suffix, false, unit)
+        Click(caption)
+        local ui = assert(M.cache.uf_editor.editorUI)
+        -- The offline frame has no layout dimensions until the first editor opens.
+        if not ui.columns then
+            ui.body:SetSize(1250, 540)
+            ui.inspectorPanel:SetSize(380, 470)
+            ui:Layout()
+            Drain()
+        end
+        local setting = assert(ui.inspectedSetting)
+        local expected = unit .. "." .. key
+        if ui.scope ~= unit or ui.inspectedKey ~= "status:" .. value or setting.savedKey ~= expected
+            or field(row, "prepareValue") ~= value or field(row, "settingKey") ~= expected then
+            errors[#errors + 1] = query .. " " .. suffix .. " opened " .. tostring(setting.savedKey) .. ", expected " .. expected
+            return
+        end
+        local function Read(fieldName) return mw.env.MSUF_DB[unit][fieldName] end
+        local saved, untouched = Read(key), Read(other)
+        local widget = assert(ui.unitEditorWidgets[setting.key])
+        assert(widget:IsVisible() and widget:IsEnabled() and saved ~= choice, expected)
+        local button
+        if suffix == "anchor" then
+            for _, item in ipairs(widget.buttons) do
+                if item._msuf2Value == choice then button = item break end
+            end
+        else
+            Click(widget)
+            for _, item in ipairs(mw.world.widgets.frames) do
+                if item._msuf2Owner == widget and item._msuf2Value == choice and item:IsVisible() then
+                    button = item
+                    break
+                end
+            end
+        end
+        Click(assert(button, "missing choice for " .. expected .. ": " .. choice))
+        assert(Read(key) == choice and Read(other) == untouched, "wrong write for " .. expected)
+        assert(M.Undo())
+        Drain()
+        assert(Read(key) == saved and Read(other) == untouched, "wrong undo for " .. expected)
+        assert(M.Redo())
+        Drain()
+        assert(Read(key) == choice and Read(other) == untouched, "wrong redo for " .. expected)
+        assert(M.Undo())
+        Drain()
+        assert(Read(key) == saved and Read(other) == untouched, "did not restore " .. expected)
+    end
+    local icons = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Icons\\Classic\\"
+    CheckChoice("player", "player leader", "leader", "anchor", "leaderIconAnchor", "classTextIndicatorAnchor", "BOTTOMRIGHT")
+    CheckChoice("player", "player leader", "leader", "customicon", "leaderIconCustomIcon", "assistIconCustomIcon", icons .. "leader")
+    CheckChoice("boss", "boss raid icon", "raidmarker", "anchor", "raidMarkerAnchor", "bossNumberIndicatorAnchor", "BOTTOMRIGHT")
+    CheckChoice("boss", "boss raid icon", "raidmarker", "customicon", "raidMarkerCustomIcon", "eliteIconCustomIcon", icons .. "raid_skull")
+    assert(#errors == 0, table.concat(errors, "\n"))
+end
+CheckMarkerOptions()
+
 -- The title and the child switch must use the same editor row, independent of the legacy selection.
 local function CheckStatus(unit, query, value, previous, full)
     if not M.SupportsUnitPage("uf_" .. unit) then return end
