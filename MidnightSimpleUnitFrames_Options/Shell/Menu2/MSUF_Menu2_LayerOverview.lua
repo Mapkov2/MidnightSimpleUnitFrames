@@ -219,6 +219,8 @@ local function AddRow(target, kind, descriptor)
         paths = descriptor.paths,
         edit = descriptor.edit,
     }
+    -- A provider can supply a user name that happens to match a locale key.
+    if descriptor.rawLabel == true then row.rawLabel = true end
     if kind == "layer" then
         row.layer = Layer(descriptor.value, descriptor.default)
         row.automatic = descriptor.automatic == true
@@ -1123,7 +1125,7 @@ end
 -- The menu search's folding: string.lower leaves Cyrillic and accented capitals as they are.
 local function SearchMatches(row, query)
     local haystack = M.Search.Text.FoldSearchCase(table.concat({ row.area or "", row.scope or "", row.label or "", row.settingKey or "", row.id or "",
-        AreaLabel(row.area), Tr(row.scope), Tr(row.label), tostring(row.layer or row.strata or "") }, " "))
+        AreaLabel(row.area), Tr(row.scope), row.rawLabel and "" or Tr(row.label), tostring(row.layer or row.strata or "") }, " "))
     for token in query:gmatch("%S+") do
         if not haystack:find(token, 1, true) then return false end
     end
@@ -1409,7 +1411,9 @@ local function ConfigureDataRow(row, data, y, width, alternate, strataMode, sele
         if data.inherited then areaText = M.Format("%s (shared)", areaText) end
         row._area:SetText(areaText)
     end
-    row._label:SetText(data.enabled and Tr(data.label) or M.Format("%s (off)", Tr(data.label)))
+    local label = data.rawLabel and data.label or Tr(data.label)
+    if not data.enabled then label = M.Format("%s (off)", label) end
+    T.SetTranslatedText(row._label, label)
     local alpha = data.enabled and 1 or (selected and 0.90 or 0.60)
     SetFontColor(row._value, Color(strataMode and "accent" or "success"), alpha)
     SetFontColor(row._area, Color("muted"), alpha)

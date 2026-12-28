@@ -528,6 +528,49 @@ do
     Check(Visible(popup) == friend.id and popup._more:GetText() == "More Nameplates (+3)", "new shortcut inherited scope")
     popup:Hide()
 end
+-- An external name can spell a locale key exactly. Only the provider knows its origin.
+do
+    local entry = Part("suite.nameplates.auraEnemyCustom1Layer", "Custom 1", 7)
+    entry.area, entry.scope, entry.edit.module, entry.default = "Suite Nameplates", "Enemy", "nameplates", 5
+    local L = mw.core.L
+    local oldCustom, oldTarget, oldOff = rawget(L, "Custom 1"), rawget(L, "Target"), rawget(L, "%s (off)")
+    L["Custom 1"], L["Target"], L["%s (off)"] = "Benutzerdefiniert 1", "Ziel", "%s (aus)"
+    M.RegisterLayerOverviewProvider("literal-name", function(sink) sink:Layer(entry) end)
+    Click(M.CreateLayerShortcut(parent, entry.id))
+    local overview = Popup()
+    local function ExpectLabel(expected)
+        local row = FirstDataRow(overview)
+        Check(Visible(overview) == entry.id, "external layer selection changed")
+        Check(row._label:GetText() == expected, "expected " .. expected .. ", got " .. tostring(row._label:GetText()))
+    end
+    local function SearchName(token, expected)
+        overview._search:SetText(token and entry.id .. " " .. token or "")
+        overview._search:GetScript("OnTextChanged")(overview._search)
+        Check(Visible(overview) == expected, "unexpected external name search for " .. tostring(token))
+    end
+    ExpectLabel("Benutzerdefiniert 1")
+    entry.rawLabel = true
+    M.RefreshLayerOverviewContext()
+    ExpectLabel("Custom 1")
+    entry.label = "Target"
+    M.RefreshLayerOverviewContext()
+    ExpectLabel("Target")
+    SearchName("Target", entry.id)
+    SearchName("Ziel", "")
+    SearchName(nil, entry.id)
+    entry.enabled = false
+    M.RefreshLayerOverviewContext()
+    ExpectLabel("Target (aus)")
+    entry.rawLabel = nil
+    M.RefreshLayerOverviewContext()
+    ExpectLabel("Ziel (aus)")
+    SearchName("Ziel", entry.id)
+    SearchName("Target", entry.id)
+    SearchName(nil, entry.id)
+    overview:Hide()
+    M.LayerOverview.providers["literal-name"] = nil
+    L["Custom 1"], L["Target"], L["%s (off)"] = oldCustom, oldTarget, oldOff
+end
 M.activeKey = oldPage
 
 -- A profile switch closes the open window and drops a number typed but not confirmed in it: the next profile keeps its own layer.
