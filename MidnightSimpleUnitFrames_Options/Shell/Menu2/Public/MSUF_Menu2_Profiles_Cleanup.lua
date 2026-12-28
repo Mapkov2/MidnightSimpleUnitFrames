@@ -134,7 +134,7 @@ end
 
 -- Rebuilds the list from the stored profiles. Names are shown as typed, never
 -- translated; a selection survives only while its profile can still be deleted.
-local function RefreshRows()
+local function RefreshRows(selectUnused)
     local active = MSUF_ActiveProfile or PROTECTED
     local usage = ProfileUsage()
     names = MSUF.Require("MSUF_GetAllProfiles", FILE)() or {}
@@ -143,7 +143,8 @@ local function RefreshRows()
         local name = names[i]
         local locked = IsLocked(name, active)
         present[name] = true
-        if locked then selected[name] = nil end
+        if selectUnused then selected[name] = not locked and not usage[name] or nil
+        elseif locked then selected[name] = nil end
         local row = EnsureRow(i)
         row._msuf2ProfileName, row._msuf2Locked = name, locked
         T.SetTranslatedText(row._msuf2Label, name)
@@ -161,13 +162,7 @@ local function RefreshRows()
 end
 
 local function SelectUnused()
-    local active = MSUF_ActiveProfile or PROTECTED
-    local usage = ProfileUsage()
-    for i = 1, #names do
-        local name = names[i]
-        if not IsLocked(name, active) and not usage[name] then selected[name] = true end
-    end
-    RefreshRows()
+    RefreshRows(true)
 end
 
 local function ClearSelection()
@@ -195,7 +190,8 @@ local function ConfirmDelete()
     if #list > SHOWN_NAMES then text = text .. " " .. M.Format("and %d more", #list - SHOWN_NAMES) end
     M.ShowPrompt("MSUF2_CONFIRM_DELETE_PROFILES", {
         text = M.Format(
-            "Delete %d selected profiles?\n\n%s\n\nCharacters using them switch to Default. Without an export this cannot be undone.",
+            "Delete %d selected profiles and their restore points?\n\n%s\n\nCharacters using them switch to Default. "
+                .. "Linked Suite and skin profiles with the same names may also be deleted. Export first to keep a backup.",
             #list, text),
         accept = DELETE or M.Tr("Delete"),
         cancel = CANCEL or M.Tr("Cancel"),
@@ -256,7 +252,7 @@ function Cleanup.Open(changed)
     if M.BlockCombatAction() then return end
     onChanged = changed
     if not popup then BuildPopup() end
-    RefreshRows()
+    ClearSelection()
     M.ApplyPopupFramePriority(popup)
     popup:ClearAllPoints()
     popup:SetPoint("CENTER", M.frame or UIParent, "CENTER", 0, 0)

@@ -4,7 +4,7 @@ local FILE="Shell/Menu2/Public/MSUF_Menu2_Profiles_Sync.lua"
 local T=M.Theme
 local AP=M.AdvancedPage
 local VariantPage,Fields,Sync= M.ProfileVariantPage,MSUF.ProfileFields,MSUF.ProfileSync
-local selected,selectedField,excludedField
+local selected,selectedField
 local labels={unitframes="Unit frames",groupframes="Group frames",castbars="Castbars",colors="Colors",
     auras="Auras",resources="Class resources",gameplay="Gameplay"}
 function M.ProfileSyncModuleLabel(id)
@@ -50,6 +50,22 @@ end
 local function Save(ctx,groups) return VariantPage.Result(ctx,Sync.Replace(groups)) end
 local function Exclusions(state,section,group,groups,y,width,query)
     local input=VariantPage.Input(section,"Find a setting to exclude","sync.field.search",20,y,width,state.keepDraft)
+    -- Only submit a changed list. A refused write must leave the current draft intact.
+    local function ChangeExclusion(id,add)
+        local old,list,found=group.exclude,{},false
+        for _,path in ipairs(old) do
+            if not found and Fields.ID(path)==id then
+                if add then return end
+                found=true
+            else
+                list[#list+1]=path
+            end
+        end
+        if add then list[#list+1]=Fields.Copy(add)
+        elseif not found then return end
+        group.exclude=list
+        if not Save(state.ctx,groups) then group.exclude=old end
+    end
     if query then input:SetText(query) end
     local function Values()
         local normalize=M.Search.Text.FoldSearchCase
@@ -68,11 +84,7 @@ local function Exclusions(state,section,group,groups,y,width,query)
     y=y-78
     VariantPage.Button(state,section,"Exclude this setting","sync.field.exclude",20,y,function()
         for _,field in ipairs(FieldCatalog()) do
-            if field.id==selectedField then
-                for _,path in ipairs(group.exclude) do if Fields.ID(path)==field.id then return end end
-                group.exclude[#group.exclude+1]=Fields.Copy(field.path)
-                return Save(state.ctx,groups)
-            end
+            if field.id==selectedField and group.modules[field.module] then return ChangeExclusion(field.id,field.path) end
         end
     end,width)
     local function Excluded()
@@ -81,12 +93,46 @@ local function Exclusions(state,section,group,groups,y,width,query)
         return out
     end
     y=y-56
-    VariantPage.Drop(state,section,"Excluded settings","sync.exclusion.select",Excluded,function() return excludedField or "" end,
-        function(value) excludedField=value end,20,y,width)
-    VariantPage.Button(state,section,"Remove exclusion","sync.exclusion.remove",30+width,y-24,function()
-        VariantPage.RemoveFirst(group.exclude,function(path) return Fields.ID(path)==excludedField end)
-        return Save(state.ctx,groups)
+    VariantPage.RemovalRow(state,section,y,width,
+        { label="Excluded settings",path="sync.exclusion.select",values=Excluded,hint="Choose an excluded setting" },
+        { label="Remove exclusion",path="sync.exclusion.remove" },function(id)
+            ChangeExclusion(id)
+        end)
+end
+
+-- Sync.Flush always reads the saved groups, never the editor's draft.
+local function SyncActions(state,section,group,groups,y,width)
+    local ctx=state.ctx
+    local function MatchesSaved()
+        local global=MSUF_GlobalDB.global
+        local saved=global and global.profileSyncGroups
+        return state.draft==groups and selected==group.name and saved and Fields.Equal(group,Entry(saved))
+    end
+    local flush=VariantPage.Button(state,section,"Synchronize changes now","sync.flush",20,y,function()
+        if MatchesSaved() then return VariantPage.Result(ctx,Sync.Flush()) end
     end,width)
+    local copy=VariantPage.Button(state,section,"Copy shared modules now","sync.initialize",30+width,y,function()
+        if not MatchesSaved() then return end
+        local source=MSUF_ActiveProfile
+        VariantPage.Confirm(state,"MSUF2_CONFIRM_COPY_SYNC_MODULES",
+            M.Format("Copy the shared modules of \"%s\" to the other profiles in its sync groups?\n\n"
+                .."Their settings for these modules are replaced. Excluded settings and variant values are kept.",source),
+            M.Tr("Copy"),function()
+                if source==MSUF_ActiveProfile and MatchesSaved() and Fields.Equal(groups,(Sync.GetGroups())) then
+                    return VariantPage.Result(ctx,Sync.Flush(true))
+                end
+            end)
+    end,width)
+    local W=M.Widgets
+    W.SetControlDisabledReason(flush,"Save the sync group first.")
+    W.SetControlDisabledReason(copy,"Save the sync group first.")
+    local function Update()
+        local enabled=MatchesSaved()==true
+        W.SetControlEnabled(flush,enabled)
+        W.SetControlEnabled(copy,enabled)
+    end
+    Update()
+    return Update
 end
 
 -- Opening the import review rebuilds the page. Carry this editor only across that rebuild.
@@ -134,7 +180,6 @@ local function DrawSync(state)
         function(value)
             selected=value
             selectedField=nil
-            excludedField=nil
             VariantPage.Refresh(ctx)
         end,20,-108,width)
     local input=VariantPage.Input(section,"New sync group name","sync.group.name",30+width,-108,width,state.keepDraft)
@@ -142,12 +187,20 @@ local function DrawSync(state)
     VariantPage.Button(state,section,"Create sync group","sync.group.create",30+width,-178,function()
         local current=Sync.GetGroups() or {}
         local name=tostring(input:GetText() or ""):match("^%s*(.-)%s*$")
-        current[#current+1]={name=name,members={[MSUF_ActiveProfile]=true},modules={unitframes=true},exclude={}}
+        local defaults={unitframes=true}
+        for _,saved in ipairs(current) do
+            if saved.members[MSUF_ActiveProfile] and saved.modules.unitframes then
+                defaults.unitframes=nil
+                break
+            end
+        end
+        current[#current+1]={name=name,members={[MSUF_ActiveProfile]=true},modules=defaults,exclude={}}
         local ok,why=Sync.Replace(current)
-        if ok then selected=name end
+        if ok then selected,selectedField=name,nil end
         return VariantPage.Result(ctx,ok,why)
     end,width)
     if not group then return end
+    local updateActions
     VariantPage.Row(nil, section, { "text", "profilesync.text.4", nil,
         { "Member profiles",20,-234,state.contentW-40,T.colors.text } })
     for i,name in ipairs(names) do
@@ -155,7 +208,10 @@ local function DrawSync(state)
             { name,20+((i-1)%2)*(width+10),-266-math.floor((i-1)/2)*32,width,"RIGHT",true },
             bind = AP.NativeInput }) -- a profile name, shown as typed
         VariantPage.BindBool(ctx,toggle,function() return group.members[name]==true end,
-            function(value) group.members[name]=value and true or nil end,VariantPage.Meta("profiles_sync","sync.member."..i))
+            function(value)
+                group.members[name]=value and true or nil
+                updateActions()
+            end,VariantPage.Meta("profiles_sync","sync.member."..i))
     end
     local y=-282-rows*32
     VariantPage.Row(nil, section, { "text", "profilesync.text.6", nil,
@@ -166,7 +222,10 @@ local function DrawSync(state)
             { M.ProfileSyncModuleLabel(id),20+((i-1)%2)*(width+10),y-math.floor((i-1)/2)*32,width },
             bind = function(toggle)
                 VariantPage.BindBool(ctx,toggle,function() return group.modules[id]==true end,
-                    function(value) group.modules[id]=value and true or nil end,VariantPage.Meta("profiles_sync","sync.module."..id))
+                    function(value)
+                        group.modules[id]=value and true or nil
+                        updateActions()
+                    end,VariantPage.Meta("profiles_sync","sync.module."..id))
             end })
     end
     y=y-20-math.ceil(#Sync.Modules/2)*32
@@ -177,19 +236,14 @@ local function DrawSync(state)
             M.Format("Delete sync group \"%s\"?\n\nIts profiles keep their current settings and stop syncing.",name),
             DELETE or M.Tr("Delete"),function()
                 local current=Sync.GetGroups() or {}
-                VariantPage.RemoveFirst(current,function(g) return g.name==name end)
-                selected=nil
-                return Save(ctx,current)
+                if not VariantPage.RemoveFirst(current,function(g) return g.name==name end) then return end
+                local ok,why=Sync.Replace(current)
+                if ok then selected,selectedField=nil,nil end
+                return VariantPage.Result(ctx,ok,why)
             end)
     end,width)
     y=y-44
-    VariantPage.Button(state,section,"Synchronize changes now","sync.flush",20,y,function() return VariantPage.Result(ctx,Sync.Flush()) end,width)
-    VariantPage.Button(state,section,"Copy shared modules now","sync.initialize",30+width,y,function()
-        VariantPage.Confirm(state,"MSUF2_CONFIRM_COPY_SYNC_MODULES",
-            M.Format("Copy the shared modules of \"%s\" to the other profiles in its sync groups?\n\n"
-                .."Their settings for these modules are replaced. Excluded settings and variant values are kept.",MSUF_ActiveProfile),
-            M.Tr("Copy"),function() return VariantPage.Result(ctx,Sync.Flush(true)) end)
-    end,width)
+    updateActions=SyncActions(state,section,group,groups,y,width)
     y=y-42
     VariantPage.Row(nil, section, { "text", "profilesync.text.8", nil,
         { "Copy shared modules now uses the active profile as the starting point for its groups."
@@ -224,6 +278,5 @@ end
 M.ProfileSearch.RegisterSelector("sync",function(name)
     selected=name
     selectedField=nil
-    excludedField=nil
     VariantPage.Dirty()
 end)

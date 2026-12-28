@@ -314,6 +314,17 @@ M.ShowStatusFeedback = function(text) said[#said + 1] = text end
 Control("draft.create.copy.name"):SetText("  ")
 Control("profile.create"):Click()
 assert(creates == 0 and said[1] == "Enter a name for the new profile first.", "an empty profile name failed without a word")
+local duplicate = mw.env.MSUF_ActiveProfile
+for _, action in ipairs({ "profile.create", "profile.copy.current" }) do
+    local field = Control("draft.create.copy.name")
+    field:SetText(duplicate)
+    Control(action):Click()
+    Drain()
+    assert(creates == 0 and field:GetText() == duplicate and said[#said]:find(duplicate, 1, true),
+        "a taken name was submitted or erased without a specific error: " .. action)
+end
+Control("draft.create.copy.name"):SetText("")
+M.profileCreateCopyName = ""
 core.PublicGlobals.MSUF_CreateProfile, M.ShowStatusFeedback = createProfile, feedback
 
 -- A one-visit shortcut opens a collapsed section without erasing the player's saved collapse.

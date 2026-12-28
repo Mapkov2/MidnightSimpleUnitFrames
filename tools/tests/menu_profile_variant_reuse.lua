@@ -58,6 +58,20 @@ local function Choose(name)
     assert(#fields == (a and 2 or 3), "stale overridden settings")
 end
 Choose("B") Choose("A")
+do
+    local remove = Control("variant.field.remove")
+    local schema, cleared, clear = M.EnsureDB().profileVariants, 0, M.ClearHistory
+    M.ClearHistory = function() cleared = cleared + 1 end
+    assert(not remove:IsEnabled(), "return-to-base active without a setting")
+    remove:GetScript("OnClick")(remove)
+    assert(cleared == 0 and M.EnsureDB().profileVariants == schema, "empty return-to-base wrote a profile or cleared Undo")
+    M.ClearHistory = clear
+    local dropdown = Control("variant.field.select")
+    dropdown._msuf2OnValueChanged(dropdown.values[2].value)
+    assert(remove:IsEnabled(), "return-to-base stayed disabled after selection")
+    dropdown._msuf2OnValueChanged("")
+    assert(not remove:IsEnabled(), "return-to-base did not release its selection")
+end
 local frames, refreshers = mw:Frames(), #M.cache.profiles.refreshers
 for i = 1, 8 do
     Choose(i % 2 == 1 and "B" or "A")
@@ -201,6 +215,16 @@ do
     M.ShowStatusFeedback = feedback
 end
 S.Flush = flush
+do
+    local replace = S.Replace
+    S.Replace = function() return false, "finish editing the variant first" end
+    Asked("sync.group.delete")()
+    S.Replace = replace
+    local colors = Control("sync.module.colors")
+    colors:Click()
+    colors:Click()
+    assert(Control("sync.flush"):IsEnabled(), "a refused delete deselected the visible sync group")
+end
 local function Delete(path, count)
     local before = count()
     accept = Asked(path)
@@ -391,6 +415,24 @@ end
 local members, count = Members()
 assert(members.P2:GetChecked() and members.P3:GetChecked() and members.P4:GetChecked(), "sync members are not ticked")
 members.P2:Click()
+do
+    local sync, copyNow, remove = Control("sync.flush"), Control("sync.initialize"), Control("sync.exclusion.remove")
+    local calls, originalFlush = 0, S.Flush
+    S.Flush = function() calls = calls + 1 return true end
+    assert(not sync:IsEnabled() and not copyNow:IsEnabled(), "sync can still use the old membership")
+    sync:GetScript("OnClick")(sync)
+    assert(not remove:IsEnabled(), "remove exclusion active without a choice")
+    remove:GetScript("OnClick")(remove)
+    assert(calls == 0 and S.GetGroups()[1].members.P2 and not members.P2:GetChecked(), "empty action saved or lost the draft")
+    S.Flush = originalFlush
+    members.P2:Click()
+    assert(sync:IsEnabled() and copyNow:IsEnabled(), "returning to saved members did not re-enable sync")
+    local module = Control("sync.module.colors")
+    module:Click()
+    assert(not sync:IsEnabled() and not copyNow:IsEnabled(), "module edits did not block sync")
+    module:Click()
+    members.P2:Click()
+end
 Control("sync.group.name"):SetText("Next team")
 assert(mw.core.Require("MSUF_DeleteProfiles", "profile pool test")({ "P3" }) == 1)
 assert(mw.core.Require("MSUF_RenameProfile", "profile pool test")("P4", "P9"))
@@ -403,6 +445,29 @@ Control("sync.group.save"):Click() Settle()
 local saved = S.GetGroups()[1].members
 assert(not saved.P2 and saved[env.MSUF_ActiveProfile], "save ignored the kept choices")
 assert(saved.P9, "save dropped a renamed profile from its group")
+do
+    assert(Control("sync.flush"):IsEnabled(), "sync remained locked after saving")
+    Control("sync.group.name"):SetText("Next team")
+    Control("sync.group.create"):Click() Settle()
+    local groups = S.GetGroups()
+    assert(#groups == 2 and groups[1].modules.unitframes and groups[2].members[env.MSUF_ActiveProfile]
+        and not next(groups[2].modules), "a second group silently claimed a module already in use")
+    local field = { "player", "width" }
+    groups[2].exclude = { field }
+    assert(S.Replace(groups))
+    M.ProfileVariantPage.Refresh(M.cache.profiles.context) Settle()
+    local remove = Control("sync.exclusion.remove")
+    Control("sync.exclusion.select")._msuf2OnValueChanged(mw.core.ProfileFields.ID(field))
+    assert(remove:IsEnabled(), "valid exclusion could not be removed")
+    local conflict = Control("sync.module.unitframes")
+    conflict:Click()
+    remove:Click() Settle()
+    assert(#S.GetGroups()[2].exclude == 1, "failed sync changed the stored exclusion")
+    conflict:Click()
+    assert(Control("sync.flush"):IsEnabled(), "a refused removal changed the group draft")
+    remove:Click() Settle()
+    assert(#S.GetGroups()[2].exclude == 0 and not Control("sync.exclusion.remove"):IsEnabled(), "exclusion was not removed once")
+end
 -- Save conditions writes the drawn conditions only: values changed since the page was drawn stay.
 local db = M.EnsureDB()
 local base = { player = db.player.width, target = db.target.width }

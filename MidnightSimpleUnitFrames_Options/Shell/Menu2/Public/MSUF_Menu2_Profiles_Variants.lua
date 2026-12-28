@@ -5,7 +5,7 @@ local Fields,Variants=MSUF.ProfileFields,MSUF.ProfileVariants
 local FILE="Shell/Menu2/Public/MSUF_Menu2_Profiles_Variants.lua"
 local P={}
 M.ProfileVariantPage=P
-local selected,fieldID,editorBar
+local selected,editorBar
 local editorRevision=0
 -- A saved schema that fails validation (a newer import, too many variants, a
 -- tightened rule) must never look empty: the page names the error and every write
@@ -206,7 +206,7 @@ function P.RemoveFirst(list,match)
     for i,item in ipairs(list) do
         if match(item) then
             table.remove(list,i)
-            return
+            return true
         end
     end
 end
@@ -259,6 +259,19 @@ function P.BindBool(ctx,widget,get,set,meta)
     AP.RegisterControl(widget,meta,widget._msuf2SearchText or widget._msuf2SearchTitle,"toggle")
     M.ControlSchema.Owned(widget,"profiles","menuState")
     return widget
+end
+-- The selection belongs to this editor drawing. Never reuse a field from another group or variant.
+function P.RemovalRow(state,section,y,width,choice,action,remove)
+    local id,button
+    P.Drop(state,section,choice.label,choice.path,choice.values,function() return id or "" end,function(value)
+        id=value~="" and value or nil
+        W.SetControlEnabled(button,id~=nil)
+    end,20,y,width)
+    button=P.Button(state,section,action.label,action.path,30+width,y-24,function()
+        if id then return remove(id) end
+    end,width)
+    W.SetControlDisabledReason(button,choice.hint)
+    W.SetControlEnabled(button,false)
 end
 local function VariantValues()
     local out,schema={{value="",text="Choose a variant"}},Schema()
@@ -334,7 +347,7 @@ local function DrawVariants(state,specs)
         selected=schema.entries[1].name
         entry=schema.entries[1]
     end
-    if not entry then selected,fieldID=nil,nil end
+    if not entry then selected=nil end
     M.ProfileSearch.Selecting("variant",selected)
     local width=math.max(180,math.floor((state.contentW-50)/2))
     local section=P.Section(state,"profiles_variants","Profile variants",entry and (850+math.ceil(#specs/2)*32+(MSUF.Client.IsForever and 72 or 0)) or 250,true)
@@ -350,7 +363,6 @@ local function DrawVariants(state,specs)
     local picker=P.Drop(state,section,"Variant","variant.select",VariantValues,function() return selected or "" end,
         function(value)
             selected=value
-            fieldID=nil
             P.Refresh(ctx)
         end,20,-98,width)
     W.SetControlDisabledReason(picker,schemaError or "Create variant")
@@ -367,7 +379,7 @@ local function DrawVariants(state,specs)
     end,width)
     if not entry then return end
     P.Row(nil, section, { "text", "profilevariants.text.11", nil,
-        { "Change conditions below, then save them. Assign hotkey slots in the game's MSUF key bindings.",
+        { M.Format("Change conditions below, then save them. Assign hotkey slots in %s.", M.NavPath("opt_misc", "Key bindings")),
         20,-218,state.contentW-40,T.colors.muted } })
     local y=Conditions(state,section,entry,schema,width,specs)
     P.Button(state,section,"Save conditions","variant.conditions.save",20,y,function() return SaveConditions(ctx,entry) end,width)
@@ -412,15 +424,16 @@ local function DrawVariants(state,specs)
     y=y-56
     local fields={{value="",text="Choose an overridden setting"}}
     for _,field in ipairs(entry.patch) do fields[#fields+1]={value=Fields.ID(field.path),text=P.FieldLabel(field.path)} end
-    P.Drop(state,section,M.Format("Overridden settings (%d)",#entry.patch),"variant.field.select",fields,
-        function() return fieldID or "" end,function(value) fieldID=value end,20,y,width)
-    P.Button(state,section,"Return setting to base","variant.field.remove",30+width,y-24,function()
-        local current,err=Schema(true)
-        if not current then return P.Result(ctx,false,err) end
-        local owner=Entry(current,selected)
-        if owner then P.RemoveFirst(owner.patch,function(field) return Fields.ID(field.path)==fieldID end) end
-        return Put(ctx,current)
-    end,width)
+    P.RemovalRow(state,section,y,width,
+        { label=M.Format("Overridden settings (%d)",#entry.patch),path="variant.field.select",values=fields,hint="Choose an overridden setting" },
+        { label="Return setting to base",path="variant.field.remove" },function(id)
+            local current,err=Schema(true)
+            if not current then return P.Result(ctx,false,err) end
+            local owner=Entry(current,entry.name)
+            if owner and P.RemoveFirst(owner.patch,function(field) return Fields.ID(field.path)==id end) then
+                return Put(ctx,current)
+            end
+        end)
 end
 function P.Build(state,specs)
     if not Variants then return end
@@ -448,6 +461,5 @@ end
 
 M.ProfileSearch.RegisterSelector("variant",function(name)
     selected=name
-    fieldID=nil
     P.Dirty()
 end)

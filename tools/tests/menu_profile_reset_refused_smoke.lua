@@ -57,6 +57,23 @@ local function DeleteCurrent()
     end
     error(flavor .. ": no delete button")
 end
+-- Select unused replaces prior picks. Reopening the dialog starts without a deletion request.
+do
+    assert(P.MSUF_CopyProfile("Default", "In use"))
+    mw.env.MSUF_GlobalDB.char["Other-Realm"] = { activeProfile = "In use" }
+    M.ProfileCleanup.Open()
+    Click(popup._content, "_msuf2ProfileName", "In use")
+    local unused
+    for _, button in ipairs({ popup:GetChildren() }) do
+        if button._msuf2Label and button._msuf2Label:GetText() == M.Tr("Select unused") then unused = button end
+    end
+    assert(unused, "no unused filter"):Click()
+    popup._deleteBtn:Click()
+    assert(prompt and prompt.text:find("Spare", 1, true) and not prompt.text:find("In use", 1, true), "unused filter kept a used profile")
+    popup:Hide()
+    M.ProfileCleanup.Open()
+    assert(not popup._deleteBtn:IsEnabled(), "reopened cleanup kept a deletion selection")
+end
 local function DeleteSeveral()
     M.ProfileCleanup.Open()
     Click(popup._content, "_msuf2ProfileName", "Spare")
