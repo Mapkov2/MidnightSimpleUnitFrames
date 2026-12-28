@@ -382,6 +382,7 @@ local GROUP_MENU_DOMAIN_REPAIR = {
     },
     sortModes = { INDEX = true, NAME = true, ROLE = true, GROUP = true, GROUP_ROLE = true },
     powerTextModes = {
+        POWERLABEL = true, SHORTLABEL = true, CUSTOMTEXT = true,
         NONE = true, PERCENT = true, CURRENT = true, FULLVALUE = true, MAX = true, DEFICIT = true,
         CURMAX = true, CURPERCENT = true, CURMAXPERCENT = true, MAXPERCENT = true,
         PERCENTCUR = true, PERCENTMAX = true, PERCENTCURMAX = true,

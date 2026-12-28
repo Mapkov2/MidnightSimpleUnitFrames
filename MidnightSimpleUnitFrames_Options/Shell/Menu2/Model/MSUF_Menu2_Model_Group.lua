@@ -407,6 +407,7 @@ local GF_COPY_CATEGORIES = {
             dispelOverlayOnHealth dispelOverlayAlpha dispelOverlayTrigger dispelOverlayLayer dispelOverlayStrata]], prefix = WL [[dispelSymbol]] },
     { key = "text", label = "Text and name", keys = WL [[showName hideNameOnDeadOffline deadSkull nameFontSize nameAnchor
             nameOffsetX nameOffsetY nameTextLayer nameColorMode nameColorR nameColorG nameColorB npcNameRed nameNpcClassColor
+            textLeftCustom textCenterCustom textRightCustom powerTextLeftCustom powerTextCenterCustom powerTextRightCustom
             nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis nameFormat showHPText hpFontSize textLeft textCenter textRight
             hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol hpTextRightHidePercentSymbol
             hpTextLeftAbsorbIcon hpTextCenterAbsorbIcon hpTextRightAbsorbIcon textDelimiter hpTextReverse

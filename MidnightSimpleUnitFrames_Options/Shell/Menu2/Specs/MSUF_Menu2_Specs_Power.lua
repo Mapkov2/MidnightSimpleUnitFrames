@@ -160,6 +160,7 @@ local function Helpers(K)
             local row = build(env)
             local kind = ROW_KIND[row[1]]
             return { kind = kind, row = row, enabled = gate, dependents = o.dependents, beforeBind = row.beforeBind,
+                readLabel = row.readLabel, writeLabel = row.writeLabel,
                 reason = o.reason or K.reason[o.needs], value = o.value, spec = function() return (o.declare or Declaration)(row, kind) end }
         end)
     end
@@ -175,6 +176,11 @@ local function Helpers(K)
                 local row = { def[1], def[2], def[3], def.args and def.args() or def[4], field = def.field, policy = def.policy,
                     apply = def.apply, labelKey = def.labelKey, meta = Meta(path) }
                 row.get, row.set = Page.RowAccessors(NO_PAGE, row, source, apply)
+                if def.powerSlot or (prefix == "player_hp.text" and row[4][2] == A.PLAYER_HP_TEXT_VALUES) then
+                    local custom = def.field .. "Custom"
+                    row.readLabel = function() return source()[custom] end
+                    row.writeLabel = function(value) A.SetValue(source(), custom, value, apply) end
+                end
                 if def.powerSlot then
                     row.beforeBind = function(control)
                         control._msuf2TextFormat = Specs.TextFormat("player", true, def.field .. "HidePercentSymbol")
@@ -773,7 +779,15 @@ local function RegisterMarks(K)
     end
     local function Contract(row, key)
         if key == "spellID" then
-            row.write = { keyOnly = true, call = WriteMark, convert = function(value) return MSUF.CPBuilders.ResourceMarkSpellID(value) or 0 end }
+            row.write = { keyOnly = true, call = function(field, value)
+                if not tostring(value or ""):find("%S") or tonumber(value) == 0 then return WriteMark(field, 0) end
+                local id = MSUF.CPBuilders.ResourceMarkSpellID(value)
+                if not id then
+                    M.ShowStatusFeedback("Choose a spell you have learned.", "warning", 3)
+                    return
+                end
+                WriteMark(field, id)
+            end }
         elseif key == "mode" then
             row.customSetReason = "Changes the value mode and clamps the stored resource value."
             row.set = function(value) WriteMark(key, value) end

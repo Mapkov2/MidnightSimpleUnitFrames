@@ -82,6 +82,7 @@ local function ReadB(key, default)
 end
 local UNIT_SCOPE_KEYS = M.KeySetFromWords "player target targettarget focustarget focus pet pettarget boss arena"
 local TEXT_SCOPE_KEYS = M.KeySetFromWords [[
+    textLeftCustom textCenterCustom textRightCustom powerTextLeftCustom powerTextCenterCustom powerTextRightCustom
     hpTextMode textLeft textCenter textRight hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol
     hpTextRightHidePercentSymbol hpTextReverse hpTextSeparator powerTextMode powerTextLeft powerTextCenter
     powerTextRight powerTextLeftHidePercentSymbol powerTextCenterHidePercentSymbol powerTextRightHidePercentSymbol

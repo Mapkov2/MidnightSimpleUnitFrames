@@ -188,6 +188,7 @@ local function ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
     text.UpdateTextSlots(rt.healthAbsorbSlots, rt.healthAbsorbSlotCount, nil, nil, frame.MSUFUnitKey, nil, false, rt)
   end
 
+  if rt.powerLabels then text.PaintPowerLabels(frame, 0, "MANA") end
   text.UpdateTextSlots(rt.powerSlots, rt.powerSlotCount, power, powerMax, frame.MSUFUnitKey, BossPreviewPowerPercent, rt.powerNeedsPercent, rt)
 end
 
@@ -242,6 +243,10 @@ local function BuildClearFrame(forcedKey, handoffReason, boss)
   return function(frame, restoreVisuals)
     if not frame or frame[forcedKey] ~= true then return false end
     frame[forcedKey] = nil
+    if frame._msufTextRuntime and frame._msufTextRuntime.powerLabels then
+      frame._msufTextPowerTypeKnown, frame._msufTextPowerTypeUnit = nil, nil
+      MSUF.UFText.PaintPowerLabels(frame, nil, nil)
+    end
     if boss and UF.RefreshBossTargetPreview then UF.RefreshBossTargetPreview(frame) end
     frame._msufUnitState = nil
     frame._msufAlphaLastFrame = nil
@@ -316,6 +321,7 @@ local function ApplyArenaPreviewText(frame, hp, hpMax, power, powerMax, classTok
   end
   rt.healthMissing = nil
   text.UpdateTextSlots(rt.healthSlots, rt.healthSlotCount, hp, hpMax, frame.MSUFUnitKey, ArenaPreviewPercent, rt.healthNeedsPercent, rt)
+  if rt.powerLabels then text.PaintPowerLabels(frame, 0, "MANA") end
   text.UpdateTextSlots(rt.powerSlots, rt.powerSlotCount, power, powerMax, frame.MSUFUnitKey, ArenaPreviewPowerPercent, rt.powerNeedsPercent, rt)
 end
 

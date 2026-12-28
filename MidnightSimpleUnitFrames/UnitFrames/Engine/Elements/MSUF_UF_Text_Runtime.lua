@@ -328,6 +328,42 @@ local function RegionShown(region)
   return region.IsShown and region:IsShown() or false
 end
 
+local function PaintPowerLabels(frame, id, token)
+  local rt = frame._msufTextRuntime
+  local labels = rt and rt.powerLabels
+  if not labels then return end
+  for fs, short in pairs(labels) do
+    Text.SetTextCached(fs, Text.PowerLabel(id, token, short))
+  end
+end
+
+Text.PaintPowerLabels = PaintPowerLabels
+
+-- Sample scenes paint their own identity. The group text layer can blank every string without recompiling.
+function Text.PaintSampleLabels(frame, rt, id, token)
+  if rt.sampleLabelsHidden then
+    if rt.previewCaptions then
+      for fs, caption in pairs(rt.previewCaptions) do Text.SetTextCached(fs, caption) end
+    end
+    rt.sampleLabelsHidden = nil
+    rt.sampleLabelType, rt.sampleLabelToken = nil, nil
+  end
+  if rt.powerLabels and (rt.sampleLabelType ~= id or rt.sampleLabelToken ~= token) then
+    PaintPowerLabels(frame, id, token)
+    rt.sampleLabelType, rt.sampleLabelToken = id, token
+  end
+end
+
+local function StorePowerIdentity(frame, cacheUnit, powerType, powerToken, displayMana, changed)
+  frame._msufTextPowerType = powerType
+  frame._msufTextPowerToken = powerToken
+  frame._msufTextPowerTypeKnown = true
+  frame._msufTextPowerTypeUnit = cacheUnit
+  frame._msufTextPowerDisplayMana = displayMana
+  if changed then PaintPowerLabels(frame, powerType, powerToken) end
+  return changed
+end
+
 -- hot path: kept whole (perf rule)
 local function RefreshCachedPowerType(frame, unit)
   -- Power type changes less often than power values. Cache token/type per frame so frequent
@@ -358,19 +394,15 @@ local function RefreshCachedPowerType(frame, unit)
     and powerToken == nil
     and frame._msufTextPowerTypeKnown == true
     and sameUnit
-    and sameDisplayMana then
+    and sameDisplayMana
+    and not (frame._msufTextRuntime and frame._msufTextRuntime.powerLabels) then
     return false
   end
   local changed = powerType ~= frame._msufTextPowerType
     or powerToken ~= frame._msufTextPowerToken
     or not sameUnit
     or not sameDisplayMana
-  frame._msufTextPowerType = powerType
-  frame._msufTextPowerToken = powerToken
-  frame._msufTextPowerTypeKnown = true
-  frame._msufTextPowerTypeUnit = cacheUnit
-  frame._msufTextPowerDisplayMana = displayMana
-  return changed
+  return StorePowerIdentity(frame, cacheUnit, powerType, powerToken, displayMana, changed)
 end
 
 -- hot path: kept whole (perf rule)
@@ -396,12 +428,8 @@ local function SeedCachedPowerType(frame, unit, powerType, powerToken)
     or frame._msufTextPowerDisplayMana ~= displayMana
     or powerType ~= frame._msufTextPowerType
     or powerToken ~= frame._msufTextPowerToken
-  frame._msufTextPowerType = powerType
-  frame._msufTextPowerToken = powerToken
-  frame._msufTextPowerTypeKnown = true
-  frame._msufTextPowerTypeUnit = cacheUnit
-  frame._msufTextPowerDisplayMana = displayMana
-  return changed
+  if not changed then return false end
+  return StorePowerIdentity(frame, cacheUnit, powerType, powerToken, displayMana, changed)
 end
 
 local function SeedCachedPowerMax(frame, unit, powerMax, powerMaxSecret)
@@ -812,7 +840,21 @@ end
 local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
   unit = unit or frame.MSUFUnitKey
   local rt = frame._msufTextRuntime
-  if not rt or not rt.healthSlotCount or rt.healthSlotCount <= 0 then return end
+  if not rt or not rt.healthSlotCount or rt.healthSlotCount <= 0 then
+    if rt and rt.healthHasLabel and rt.healthColorByHealth then
+      -- A label has no value writer. Consume the same fresh bar sample as numeric text, or
+      -- read the unit once at drain time on frames without a bar.
+      if rt._dispatchHealthPercentReady == true then
+        hp, hpMax = rt._dispatchHealthPercent, 100
+        rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = nil, nil
+      else
+        if not issecretvalue(hp) and hp == nil then hp = UnitHealth(unit) end
+        if not issecretvalue(hpMax) and hpMax == nil then hpMax = UnitHealthMax(unit) end
+      end
+      UpdateHealthTextColor(frame, rt, unit, hp, hpMax)
+    end
+    return
+  end
 
   local healthTick = event == "UNIT_HEALTH"
   local needsPercent = rt.healthNeedsPercent == true
@@ -946,20 +988,20 @@ local function UpdateHealthRuntime(frame, event, unit, hp, hpMax)
     pctOverride, pctOverrideSet, hpSecret, hpMaxSecret, pctSecret)
 end
 
-local function UpdateAbsorbRuntime(frame, event, unit, skipCombinedRefresh)
+local function UpdateAbsorbRuntime(frame, event, unit, skipCombinedRefresh, absorb, sampled)
   unit = unit or frame.MSUFUnitKey
   local rt = frame._msufTextRuntime
-  local count = rt and rt.healthAbsorbSlotCount or 0
-  local combinedCount = rt and rt.healthCombinedAbsorbSlotCount or 0
+  if not rt then return end
+  local count = rt.healthAbsorbSlotCount or 0
+  local combinedCount = rt.healthCombinedAbsorbSlotCount or 0
   if count + combinedCount <= 0 then return end
 
-  local absorb = 0
-  if UnitGetTotalAbsorbs then absorb = UnitGetTotalAbsorbs(unit) end
+  if sampled ~= true then
+    if UnitGetTotalAbsorbs then absorb = UnitGetTotalAbsorbs(unit) else absorb = 0 end
+  end
   local secret = nativeSecrets and issecretvalue(absorb) == true
   if not secret and rt._lastAbsorbTextValue == absorb then return end
-  local selectedValue1
-  if not (secret) then selectedValue1 = absorb end
-  rt._lastAbsorbTextValue = selectedValue1
+  if secret then rt._lastAbsorbTextValue = nil else rt._lastAbsorbTextValue = absorb end
   rt.healthAbsorb = absorb
   if count > 0 then
     if secret then
@@ -1047,30 +1089,50 @@ local function WritePowerValueSlots(frame, event, unit, rt, power, powerMax, nee
   end
 end
 
+local function UpdateLabelIdentity(frame, unit, powerType, powerToken)
+  if issecretvalue(powerType) or issecretvalue(powerToken) or (powerType == nil and powerToken == nil) then
+    RefreshCachedPowerType(frame, unit)
+  else
+    SeedCachedPowerType(frame, unit, powerType, powerToken)
+  end
+end
+
+local function RefreshPowerIdentityEvent(frame, rt, unit, powerType, powerToken)
+  frame._msufTextPowerMax, frame._msufTextPowerMaxUnit = nil, nil
+  if issecretvalue(powerType) ~= true and issecretvalue(powerToken) ~= true
+    and (powerType ~= nil or powerToken ~= nil) then
+    SeedCachedPowerType(frame, unit, powerType, powerToken)
+    return false
+  end
+  frame._msufTextPowerType = nil
+  frame._msufTextPowerToken = nil
+  frame._msufTextPowerTypeKnown = nil
+  frame._msufTextPowerTypeUnit = nil
+  frame._msufTextPowerDisplayMana = nil
+  if rt.powerColorByType ~= true and not rt.powerLabels then return false end
+  RefreshCachedPowerType(frame, unit)
+  return true
+end
+
 -- hot path: kept whole (perf rule)
 local function UpdatePowerRuntime(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged)
   unit = unit or frame.MSUFUnitKey
   local rt = frame._msufTextRuntime
-  if not rt or not rt.powerSlotCount or rt.powerSlotCount <= 0 then return end
+  if not rt or not rt.powerSlotCount or rt.powerSlotCount <= 0 then
+    if rt and (rt.powerLabels or (rt.powerHasCustom and rt.powerColorByType == true))
+      and (POWER_IDENTITY_EVENTS[event] or POWER_TEXT_COLOR_EVENTS[event]) then
+      UpdateLabelIdentity(frame, unit, powerType, powerToken)
+      if rt.powerColorByType == true then
+        local r, g, b = PowerColor(frame, unit, frame._msufTextPowerType, frame._msufTextPowerToken, true)
+        SetPowerTextColor(frame, r, g, b, rt.textColorA or 1)
+      end
+    end
+    return
+  end
   local animate = event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT"
   local powerTypeReread = false
   if not animate and POWER_IDENTITY_EVENTS[event] == true then
-    frame._msufTextPowerMax, frame._msufTextPowerMaxUnit = nil, nil
-    if (powerType ~= nil or powerToken ~= nil)
-      and issecretvalue(powerType) ~= true
-      and issecretvalue(powerToken) ~= true then
-      SeedCachedPowerType(frame, unit, powerType, powerToken)
-    else
-      frame._msufTextPowerType = nil
-      frame._msufTextPowerToken = nil
-      frame._msufTextPowerTypeKnown = nil
-      frame._msufTextPowerTypeUnit = nil
-      frame._msufTextPowerDisplayMana = nil
-      if rt.powerColorByType == true then
-        RefreshCachedPowerType(frame, unit)
-        powerTypeReread = true
-      end
-    end
+    powerTypeReread = RefreshPowerIdentityEvent(frame, rt, unit, powerType, powerToken)
   elseif not (powerMetaChanged == false
       and animate
       and frame._msufTextPowerTypeKnown == true
@@ -1287,6 +1349,7 @@ Text.RuntimeHotFunctions = {
   groupHealthDirty = MarkGroupHealthTextDirty,
   absorbHot = UpdateAbsorbRuntime,
   powerHot = UpdatePowerRuntime,
+  seedLabels = RefreshCachedPowerType,
   powerDrain = SelectPowerTextDrain,
   powerDirty = MarkPowerTextDirty,
 }
@@ -1319,7 +1382,7 @@ local function PowerModeNeedsValueTicks(mode)
   if not ModeEnabled(mode) then
     return false
   end
-  return mode ~= "MAX"
+  return mode ~= "MAX" and not Text.IsLabel(mode)
 end
 
 local TEXT_MAX_EVENT_MODES = {
@@ -1345,7 +1408,7 @@ local function HealthModeNeedsValueTicks(mode)
     return false
   end
   mode = ABSORB_HEALTH_MODE_BASE[mode] or mode
-  return mode ~= "MAX" and mode ~= "ABSORB"
+  return mode ~= "MAX" and mode ~= "ABSORB" and not Text.IsLabel(mode)
 end
 
 local function HealthModeNeedsMaxEvents(mode)
@@ -1714,7 +1777,7 @@ function HealthText.GetEvents(frame, spec)
   local player = (frame and frame.MSUFUnitKey == "player") or (spec and spec.key == "player")
   if not needsValue then
     if not needsMax then
-      if not absorb then return EMPTY_EVENTS end
+      if not absorb then return classColor and not player and EventLists.NAME_EVENTS or EMPTY_EVENTS end
       if player then return EventLists.ABSORB_TEXT_PLAYER_EVENTS end
       return classColor and EventLists.ABSORB_TEXT_CLASS_EVENTS or EventLists.ABSORB_TEXT_EVENTS
     end
@@ -1756,7 +1819,8 @@ UpdateHealthTextValues = function(frame, event, unit, hp, hpMax)
   end
   -- Only a value refresh supersedes queued health text or an outer group sample.
   if frame and frame._msufGroupPercentCurrent then frame._msufGroupPercentCurrent = nil end
-  if frame and frame._msufTextDirtyMask ~= nil then
+  local mask = frame and frame._msufTextDirtyMask
+  if mask and mask ~= TEXT_DIRTY_POWER then
     CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
   end
   local percentFn = rt and rt.healthHotFromPercent
@@ -1806,7 +1870,8 @@ function HealthText.SelectVitalsUpdate(frame)
 end
 
 local function UpdateGroupHealthPercentDecimal(frame, event, unit, hp, hpMax)
-  if frame and frame._msufTextDirtyMask ~= nil then
+  local mask = frame and frame._msufTextDirtyMask
+  if mask and mask ~= TEXT_DIRTY_POWER then
     CancelDirtyTextFrame(frame, TEXT_DIRTY_HEALTH, true)
   end
   unit = unit or frame.MSUFUnitKey
@@ -1880,6 +1945,8 @@ function PowerText.IsEnabled(frame, spec)
   return PowerTextEnabled(spec)
 end
 
+local function FixedPowerText(mode) return not ModeEnabled(mode) or mode == "CUSTOMTEXT" end
+
 function PowerText.GetEvents(frame, spec)
   if frame and frame._msufPowerEbonMight == true then
     return EMPTY_EVENTS
@@ -1888,6 +1955,10 @@ function PowerText.GetEvents(frame, spec)
     return EMPTY_EVENTS
   end
   if not PowerTextNeedsValueTicks(spec) then
+    local text = spec.text
+    if not PowerTextNeedsMaxEvents(spec) and text.powerColorByType ~= true then
+      if FixedPowerText(text.powerLeft) and FixedPowerText(text.powerCenter) and FixedPowerText(text.powerRight) then return EMPTY_EVENTS end
+    end
     return EventLists.POWER_TEXT_MAX_EVENTS
   end
   local power = spec and spec.power
@@ -1899,7 +1970,8 @@ function PowerText.GetEvents(frame, spec)
 end
 
 UpdatePowerTextValues = function(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged)
-  if frame and frame._msufTextDirtyMask ~= nil then
+  local mask = frame and frame._msufTextDirtyMask
+  if mask and mask ~= TEXT_DIRTY_HEALTH then
     CancelDirtyTextFrame(frame, TEXT_DIRTY_POWER, true)
   end
   local rt = frame and frame._msufTextRuntime
@@ -1927,7 +1999,25 @@ local function UpdatePresentPowerText(frame, ...)
   if frame._msufPowerResourceMissing ~= true then return UpdatePowerTextValues(frame, ...) end
 end
 
-function PowerText.SelectUpdate(_, spec)
+-- Group value and direct percent writers already own the numeric payload. Only the identity
+-- route must refresh a neighbouring caption. Steady value events keep their original writers.
+local function UpdateMixedPower(frame, event, unit, power, powerMax, id, token, changed)
+  local rt = frame._msufTextRuntime
+  if frame.MSUFSpec and frame.MSUFSpec.power and frame.MSUFSpec.power.hideMissingResource
+    and frame._msufPowerResourceMissing == true then return end
+  if POWER_IDENTITY_EVENTS[event] and (rt._dispatchPowerPercentReady or issecretvalue(power) or power ~= nil) then
+    UpdateLabelIdentity(frame, unit or frame.MSUFUnitKey, id, token)
+  end
+  return UpdatePowerTextValues(frame, event, unit, power, powerMax, id, token, changed)
+end
+
+PowerText.UpdateMixed = UpdateMixedPower
+
+function PowerText.SelectUpdate(frame, spec)
+  local rt = frame and frame._msufTextRuntime
+  if rt and rt.powerLabels and (rt.powerHotFromPercent or (rt.powerHot and rt.powerHot ~= UpdatePowerRuntime)) then
+    return UpdateMixedPower
+  end
   if spec and spec.power and spec.power.hideMissingResource == true then return UpdatePresentPowerText end
   return UpdatePowerTextValues
 end

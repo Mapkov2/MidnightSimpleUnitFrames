@@ -710,6 +710,15 @@ end
 -- The same health/power formats appear on unit, group and default pages. Show their order
 -- with one example. Keep the localized name first, even on a narrow field or a reused list row.
 local textExamples = {
+    HEALTHLABEL = function() return "HP" end,
+    POWERLABEL = function()
+        local id, token = UnitPowerType("player")
+        return MSUF.UFText.PowerLabel(id, token)
+    end,
+    SHORTLABEL = function()
+        local id, token = UnitPowerType("player")
+        return MSUF.UFText.PowerLabel(id, token, true)
+    end,
     CURPERCENT = function(d, p) return "900" .. d .. p end,
     PERCENTCUR = function(d, p) return p .. d .. "900" end,
     CURMAX = function(d) return "900" .. d .. "1200" end,
@@ -1655,6 +1664,7 @@ function W.Dropdown(section, label, values, width, opts)
             PaintFieldArt(self, selectedItem)
             if sampling and not trial.task then PreviewDropdownFocus(nil, true) end
         end
+        if self._msuf2SlotEditor then self:_msuf2SlotEditor(value) end
         local meta = self._msuf2SearchMeta
         if meta and dynamic then M.RegisterSearchWidget(self, meta) end
     end

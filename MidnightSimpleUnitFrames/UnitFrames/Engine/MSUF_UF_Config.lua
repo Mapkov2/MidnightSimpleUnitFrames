@@ -593,7 +593,7 @@ local function NormalizePowerTextMode(mode, fallback)
 end
 
 local function PowerTextModeNeedsValueTicks(mode)
-  return mode ~= nil and mode ~= "NONE" and mode ~= "MAX"
+  return mode ~= nil and mode ~= "NONE" and mode ~= "MAX" and not MSUF.UFText.IsLabel(mode)
 end
 
 local function ResolveNameShortening(db, general, conf, unit, text)
@@ -1401,6 +1401,9 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
   text.healthLeft = NormalizeHealthTextMode(conf.textLeft, "NONE")
   text.healthCenter = NormalizeHealthTextMode(conf.textCenter, "NONE")
   text.healthRight = NormalizeHealthTextMode(conf.textRight or conf.hpTextMode or general.hpTextMode, "CURPERCENT")
+  text.healthLeftCustom = conf.textLeftCustom
+  text.healthCenterCustom = conf.textCenterCustom
+  text.healthRightCustom = conf.textRightCustom
   text.healthLeftHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol(conf, general, "hpTextLeftHidePercentSymbol")
   text.healthCenterHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol(conf, general, "hpTextCenterHidePercentSymbol")
   text.healthRightHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol(conf, general, "hpTextRightHidePercentSymbol")
@@ -1440,6 +1443,9 @@ local function CompileUnitText(out, db, unit, key, conf, general, bars)
   if key == "player" and MSUF.ClassPowerOwnership and MSUF.ClassPowerOwnership.augEvoker == true then
     text.powerLeft, text.powerCenter, text.powerRight = "NONE", "NONE", "NONE"
   end
+  text.powerLeftCustom = conf.powerTextLeftCustom
+  text.powerCenterCustom = conf.powerTextCenterCustom
+  text.powerRightCustom = conf.powerTextRightCustom
   text.powerLeftHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol(conf, general, "powerTextLeftHidePercentSymbol")
   text.powerCenterHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol(conf, general, "powerTextCenterHidePercentSymbol")
   text.powerRightHidePercentSymbol = Shared.ResolveTextSlotHidePercentSymbol(conf, general, "powerTextRightHidePercentSymbol")

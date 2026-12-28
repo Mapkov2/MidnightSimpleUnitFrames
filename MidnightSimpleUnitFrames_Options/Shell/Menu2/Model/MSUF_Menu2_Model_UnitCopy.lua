@@ -59,6 +59,7 @@ local COPY_TEXT_FIELDS = WL [[
     nameTextMouseover hpTextMouseover powerTextMouseover
     nameTextMouseoverFadeIn nameTextMouseoverFadeOut hpTextMouseoverFadeIn hpTextMouseoverFadeOut powerTextMouseoverFadeIn powerTextMouseoverFadeOut
     showName showHP showPower showPowerText nameTextAnchor nameOffsetX nameOffsetY nameFontSize
+    textLeftCustom textCenterCustom textRightCustom powerTextLeftCustom powerTextCenterCustom powerTextRightCustom
     hpOffsetX hpOffsetY hpFontSize hpTextMode textLeft textCenter textRight
     hpTextLeftHidePercentSymbol hpTextCenterHidePercentSymbol hpTextRightHidePercentSymbol
     hpTextLeftAbsorbIcon hpTextCenterAbsorbIcon hpTextRightAbsorbIcon

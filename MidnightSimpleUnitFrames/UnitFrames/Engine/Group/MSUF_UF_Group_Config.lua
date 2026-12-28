@@ -200,7 +200,7 @@ end
 --- code receives concrete mode/color fields instead of profile fallback logic.
 local function ResolveHealthVisual(conf, out, draft)
   conf = conf or {}
-  local cache = not draft and SettingsCache()
+  local cache = not draft and SettingsCache() or nil
   local general = draft or GeneralDB()
   local mode = NormalizeHealthMode(conf.gfBarMode)
   local fixed = conf
@@ -1555,6 +1555,9 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     healthLeftFontSize = ResolveTextSlotFontSize(conf, nil, "hpTextLeftFontSize", hpFontSize),
     healthCenterFontSize = ResolveTextSlotFontSize(conf, nil, "hpTextCenterFontSize", hpFontSize),
     healthRightFontSize = ResolveTextSlotFontSize(conf, nil, "hpTextRightFontSize", hpFontSize),
+    healthLeftCustom = conf.textLeftCustom,
+    healthCenterCustom = conf.textCenterCustom,
+    healthRightCustom = conf.textRightCustom,
     healthLeftHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "hpTextLeftHidePercentSymbol"),
     healthCenterHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "hpTextCenterHidePercentSymbol"),
     healthRightHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "hpTextRightHidePercentSymbol"),
@@ -1581,6 +1584,9 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
     powerLeftFontSize = ResolveTextSlotFontSize(conf, nil, "powerTextLeftFontSize", powerFontSize),
     powerCenterFontSize = ResolveTextSlotFontSize(conf, nil, "powerTextCenterFontSize", powerFontSize),
     powerRightFontSize = ResolveTextSlotFontSize(conf, nil, "powerTextRightFontSize", powerFontSize),
+    powerLeftCustom = conf.powerTextLeftCustom,
+    powerCenterCustom = conf.powerTextCenterCustom,
+    powerRightCustom = conf.powerTextRightCustom,
     powerLeftHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "powerTextLeftHidePercentSymbol"),
     powerCenterHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "powerTextCenterHidePercentSymbol"),
     powerRightHidePercentSymbol = ResolveTextSlotHidePercentSymbol(conf, general, "powerTextRightHidePercentSymbol"),

@@ -1063,6 +1063,7 @@ local SIG_TEXT_KEYS = {
   "directPowerLeftPoint", "directPowerLeftRelativePoint", "directPowerLeftX", "directPowerLeftY",
   "directPowerCenterPoint", "directPowerCenterRelativePoint", "directPowerCenterX", "directPowerCenterY",
   "directPowerRightPoint", "directPowerRightRelativePoint", "directPowerRightX", "directPowerRightY",
+  "healthLeftCustom", "healthCenterCustom", "healthRightCustom", "powerLeftCustom", "powerCenterCustom", "powerRightCustom",
   "shortNumbers", "hidePercentSymbol", "hideNameOnDeadOffline",
 }
 local SIG_INLINE_KEYS = {
@@ -1161,7 +1162,8 @@ local function RefreshAppliedTextColors(frame, spec, text)
     -- A cleared slot inherits the base color even when the layout is reused.
     ApplyDirectTextColors(frame, text, base)
     Text.RefreshPowerContrast(frame)
-  elseif text and text.powerColorByType ~= true and rt and (rt.powerSlotCount or 0) > 0 then
+  elseif text and text.powerColorByType ~= true and rt
+    and ((rt.powerSlotCount or 0) > 0 or rt.powerLabels or rt.powerHasCustom) then
     Text.SetPowerTextColor(frame, rt.textColorR, rt.textColorG, rt.textColorB, rt.textColorA)
   end
   frame._msufPowerTextColorInitialized = nil
@@ -1235,6 +1237,7 @@ local function ConfigureTextFade(overlay, fadeIn, fadeOut)
 end
 
 local function SetTextHoverAlpha(overlay, target, instant)
+  if target == 1 and overlay._msufHoverPending then Text.ResumeHoverText(overlay) end
   local group = overlay._msufHoverAnimation
   local current = overlay._msufHoverAlpha or 1
   if overlay._msufHoverFading then

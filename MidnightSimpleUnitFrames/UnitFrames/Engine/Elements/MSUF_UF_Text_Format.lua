@@ -1149,6 +1149,50 @@ local function SetModeText(fs, mode, cur, max, delimiter, unit, percentFn, short
   slot.fs = nil
 end
 
+-- Label slots share the regular text anchors but never participate in numeric formatting.
+function Text.IsLabel(mode)
+  return mode == "HEALTHLABEL" or mode == "CUSTOMTEXT" or mode == "POWERLABEL" or mode == "SHORTLABEL"
+end
+
+function Text.CleanLabel(value)
+  if issecretvalue(value) or type(value) ~= "string" then return "" end
+  -- A profile can supply arbitrary markup. Keep a single line and complete UTF-8 characters.
+  value = value:sub(1, 128):gsub("[%c|]", "")
+  local endAt = 0
+  for _ = 1, 24 do
+    local first, last = value:find("[^\128-\193\245-\255][\128-\191]*", endAt + 1)
+    if first ~= endAt + 1 then break end
+    local n = value:byte(first)
+    local size = n < 128 and 1 or n < 224 and 2 or n < 240 and 3 or 4
+    if last - endAt ~= size then break end
+    endAt = last
+  end
+  return value:sub(1, endAt)
+end
+
+do
+  local resources = {
+    MANA = { "Mana", "MP" }, RAGE = { "Rage", "RG" }, FOCUS = { "Focus (resource)", "FP" }, ENERGY = { "Energy", "EN" },
+    COMBO_POINTS = { "Combo Points", "CP" }, RUNES = { "Runes", "RU" }, RUNIC_POWER = { "Runic Power", "RP" },
+    SOUL_SHARDS = { "Soul Shards", "SS" }, LUNAR_POWER = { "Astral Power", "AP" }, HOLY_POWER = { "Holy Power", "HoP" },
+    ALTERNATE = { "Power", "P" }, MAELSTROM = { "Maelstrom", "MS" }, CHI = { "Chi", "CHI" },
+    INSANITY = { "Insanity", "IN" }, ARCANE_CHARGES = { "Arcane Charges", "AC" }, FURY = { "Fury", "FY" },
+    PAIN = { "Pain", "PN" }, ESSENCE = { "Essence", "ES" },
+  }
+  local ids = { [0] = "MANA", "RAGE", "FOCUS", "ENERGY", "COMBO_POINTS", "RUNES", "RUNIC_POWER", "SOUL_SHARDS",
+    "LUNAR_POWER", "HOLY_POWER", "ALTERNATE", "MAELSTROM", "CHI", "INSANITY", [16] = "ARCANE_CHARGES",
+    [17] = "FURY", [18] = "PAIN", [19] = "ESSENCE" }
+  function Text.PowerLabel(id, token, short)
+    if issecretvalue(token) or issecretvalue(id) then return "" end
+    local entry = resources[token] or resources[ids[id]]
+    if not entry then return "" end
+    if short then return entry[2] end
+    local name = MSUF.L and MSUF.L[entry[1]] or entry[1]
+    if name == "Focus (resource)" then return "Focus" end
+    return name
+  end
+end
+
 local function ResolveHealthTextModes(text)
   text = text or {}
   local healthLeft = text.healthLeft

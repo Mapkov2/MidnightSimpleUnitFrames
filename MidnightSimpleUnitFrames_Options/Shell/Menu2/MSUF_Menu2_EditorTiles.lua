@@ -202,6 +202,7 @@ local function ChoiceFace(opts)
         return widget
     end
 end
+Tiles.Choices = ChoiceFace
 
 -- A switch drawn as two tiles (Icons / Bars): the bound toggle. pair = { off = { name, paint }, on = { name, paint } }.
 local function PairFace(pair)
@@ -461,7 +462,8 @@ local function OwnTiles(holder)
             for _, setting in ipairs(holder.held or {}) do list[#list + 1], scope = setting, M.EditorSpecs.ScopeOf(ui, setting) end
             if scope and M.FrameDefaultsOwn.Back(list, scope) then ui:RefreshSelection() end
         end, nil, "Click: this frame follows All frames again.")
-        M.UnitEditorOverrides.FitAllFramesButton(button)
+        -- The section's own heading keeps the left half of the line.
+        M.UnitEditorOverrides.FitAllFramesButton(button, holder.width / 2)
         button:SetFrameLevel(holder:GetFrameLevel() + 8)
         if holder.captions then button:SetPoint("RIGHT", holder, "TOPRIGHT", 0, -Row.text / 2)
         else button:SetPoint("RIGHT", holder, "TOPRIGHT", -52, 30 - PAD) end
@@ -528,8 +530,22 @@ end
 local MODE_NAMES = { class = "Class color", unified = "One color", dark = "Dark", gradient = "By health",
     healthclassic = "Green to red", classred = "Class to red" }
 local MODE_ORDER = { "class", "unified", "dark", "gradient", "healthclassic", "classred" }
--- The class color the picture draws (Warrior): a sample, never a frame's color.
-local CLASS_SAMPLE = { 0.78, 0.61, 0.43 }
+-- Use the same sample as the picture, including the selected party or raid member.
+local function SampleClass(holder)
+    if not holder then return "WARRIOR" end
+    local ui, sample = holder.ui
+    if ui.scope == "all frames" then
+        sample = ui.sharedSample and ui.sharedSample.unit.sample
+    elseif ui.mod.id == "groupframes" then
+        sample = ui.groupBox and ui.groupBox._msufGFCellSample
+    elseif ui.unitBox and ui.unitBox.key == ui.scope then
+        sample = ui.unitBox._unitSample
+    end
+    local token = sample and sample.class
+    if not MSUF.Util.IsSecret(token) and token then return token end
+    local samples = MSUF.UF.UnitScene.SAMPLES
+    return (samples[ui.scope] or samples.player).class or "WARRIOR"
+end
 local function Lower(value) return type(value) == "string" and value:lower() or value end
 -- The mode a color row belongs to: the gradient stops, the dark tone, else the one color. A group's one health color row edits the
 -- color of whichever of its modes is picked (Dark, One color, Custom: the provider's GroupHealthColorEditable).
@@ -587,7 +603,9 @@ local function PaintMode(tile, value, widget, cache)
     s.low:SetShown(gradient)
     s.high:SetShown(gradient)
     if preset then
-        local p = MSUF.UFBarTextCommon.HealthBarPalette(mode, "WARRIOR")
+        local class = mode == "classred" and SampleClass(holder) or nil
+        if class and widget then widget._msuf2SampleClass = class end
+        local p = MSUF.UFBarTextCommon.HealthBarPalette(mode, class)
         local mid = CreateColor(p.gradientMidR, p.gradientMidG, p.gradientMidB, 1)
         s.low:SetGradient("HORIZONTAL", CreateColor(p.gradientLowR, p.gradientLowG, p.gradientLowB, 1), mid)
         s.high:SetGradient("HORIZONTAL", mid, CreateColor(p.gradientHighR, p.gradientHighG, p.gradientHighB, 1))
@@ -613,14 +631,21 @@ local function PaintMode(tile, value, widget, cache)
         elseif own and type(own.healthBarColorR) == "number" and type(own.healthBarColorG) == "number" and type(own.healthBarColorB) == "number" then
             s.fill:SetVertexColor(own.healthBarColorR, own.healthBarColorG, own.healthBarColorB, 1)
         else s.fill:SetVertexColor(cache.unifiedBarR, cache.unifiedBarG, cache.unifiedBarB, 1) end
+    elseif holder then
+        local class = SampleClass(holder)
+        widget._msuf2SampleClass = class
+        local r, g, b = MSUF.UF.Config.ClassColor(class)
+        s.fill:SetVertexColor(r, g, b, 1)
     else
-        s.fill:SetVertexColor(CLASS_SAMPLE[1], CLASS_SAMPLE[2], CLASS_SAMPLE[3], 1)
+        s.fill:SetVertexColor(0.78, 0.61, 0.43, 1)
     end
 end
+Tiles.PaintMode = PaintMode
 local MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, follow = "global", paint = PaintMode })
 local GROUP_MODE_FACE = ChoiceFace({ order = MODE_ORDER, names = MODE_NAMES, follow = "global", paint = PaintMode })
 -- Repaint only the samples that use the changed color.
-local REPAINTS = { gradient = { gradient = true }, group = GROUP_COLOR_MODES, dark = { dark = true }, unified = { unified = true, custom = true } }
+local REPAINTS = { gradient = { gradient = true }, group = GROUP_COLOR_MODES, dark = { dark = true },
+    unified = { unified = true, custom = true }, class = { class = true, classred = true } }
 local function RepaintMode(face, kind)
     local wanted = REPAINTS[kind]
     for _, tile in ipairs(face.buttons or {}) do
@@ -679,6 +704,7 @@ function STYLES.color(holder, settings, width)
         end
     end
     function holder:Update()
+        if mode then self.ui._msuf2ClassFace = mode.widget end
         local current = mode and mode.widget and Lower(mode.widget:GetValue())
         if current == nil or current == "global" then current = SharedMode() end
         for _, entry in ipairs(colors) do
@@ -729,7 +755,8 @@ local function PaintTextureField(holder, field)
         for _, tex in pairs(s) do tex:SetTexture(texture) end
     end
     local mode = Lower(conf and (group and conf.gfBarMode or conf.healthColorMode)) or "global"
-    field._msuf2TileHolder = holder
+    field._msuf2TileHolder, field._msuf2SampleClass = holder, nil
+    ui._msuf2HealthField = field
     local cache = MSUF.UF.Config.GetSettingsCache()
     PaintMode(field, mode, field, cache)
     -- A frame's own One color, as the frame draws it (UF Config's OwnHealthColor).
@@ -742,6 +769,17 @@ local function PaintTextureField(holder, field)
         field._msuf2TexturePreview:Hide()
         if field._msuf2TexturePreviewBorder then field._msuf2TexturePreviewBorder:Hide() end
         field._msuf2Label:SetPoint("LEFT", field, "LEFT", Space.sm + 3, 0)
+    end
+end
+-- The preview can switch members without rebinding a setting. Only update visible class-dependent samples.
+function Tiles.PreviewReady(box)
+    local ui = box._msuf2TextEditor
+    local face, field = ui._msuf2ClassFace, ui._msuf2HealthField
+    if face and face:IsVisible() and face._msuf2SampleClass ~= SampleClass(face._msuf2TileHolder) then
+        RepaintMode(face, "class")
+    end
+    if field and field._msuf2SampleClass and field:IsVisible() and field._msuf2SampleClass ~= SampleClass(field._msuf2TileHolder) then
+        PaintTextureField(field._msuf2TileHolder, field)
     end
 end
 -- The bar texture as one tall field under the section's name: the field is the bound dropdown, its title only names the step.
@@ -777,7 +815,8 @@ function STYLES.texture(holder, settings, width)
 end
 
 -- ---------------------------------------------------------------------------------------------------------------
--- pick: the section's first two to four way choice as tiles (Icons / Bars), the rest as rows.
+-- pick: the section's choices with pictures of their own (setting.tileOptions) as tiles, each on its lines, else its first two to
+-- four way choice (Icons / Bars); the rest as rows.
 -- ---------------------------------------------------------------------------------------------------------------
 
 local AURA_ICONS = { 871, 6673, 1126, 21562 }
@@ -807,19 +846,29 @@ end
 
 function STYLES.pick(holder, settings, width)
     holder.rest = {}
-    local pick
+    local picks, pictured = {}, false
+    for _, setting in ipairs(settings) do pictured = pictured or setting.tileOptions ~= nil end
     for _, setting in ipairs(settings) do
-        local face = not pick and PickFace(setting)
+        local face
+        if pictured then face = setting.tileOptions and PickFace(setting)
+        elseif not picks[1] then face = PickFace(setting) end
         if face then
             local entry = Add(holder, setting, width, face, true)
-            if entry.tile then pick = entry else holder.rest[#holder.rest + 1] = entry end
+            local list = entry.tile and picks or holder.rest
+            list[#list + 1] = entry
         end
     end
     function holder:Layout()
-        local y = 0
-        if pick then
-            Place(pick.frame, self, 0, 0, width, pick.frame:GetHeight())
-            y = pick.frame:GetHeight() + Row.gap
+        local y, note = 0, pictured and QuietTiles(self) or 0
+        for _, pick in ipairs(picks) do
+            -- A quiet tile's reason line takes no height of its own.
+            local height = pictured and pick.widget:GetHeight() + 2 * PAD or pick.frame:GetHeight()
+            Place(pick.frame, self, 0, y, width, height)
+            y = y + height + Row.gap
+        end
+        if note > 0 then
+            Place(self.note, self, 0, y, width, Row.needs)
+            y = y + note
         end
         RestLayout(self, y)
     end

@@ -56,11 +56,13 @@ local Specs = {
             "Keeps the Raid Manager invisible and click-through at all times. Switch back to reach its buttons again." },
     },
     HEALTH_MODES = VTP "CLASS=Class|GRADIENT=Gradient|CUSTOM=Custom",
-    TEXT_MODES = VTP("NONE=None|PERCENT=Percent|CURRENT=Current|FULLVALUE=Full Value|MAX=Max|DEFICIT=Deficit|" ..
+    TEXT_MODES = VTP("NONE=None|POWERLABEL=Power Label|SHORTLABEL=Short Label|CUSTOMTEXT=Custom Text|" ..
+        "PERCENT=Percent|CURRENT=Current|FULLVALUE=Full Value|MAX=Max|DEFICIT=Deficit|" ..
         "CURMAX=Current / Max|CURPERCENT=Current / Percent|CURMAXPERCENT=Current / Max / Percent|" ..
         "MAXPERCENT=Max / Percent|PERCENTCUR=Percent / Current|PERCENTMAX=Percent / Max|" ..
         "PERCENTCURMAX=Percent / Current / Max"),
-    HEALTH_TEXT_MODES = VTP("NONE=None|ABSORB=Absorb|CURRENTABSORB=Current + Absorb|FULLVALUEABSORB=Full Value + Absorb|" ..
+    HEALTH_TEXT_MODES = VTP("NONE=None|HEALTHLABEL=Health Label|CUSTOMTEXT=Custom Text|" ..
+        "ABSORB=Absorb|CURRENTABSORB=Current + Absorb|FULLVALUEABSORB=Full Value + Absorb|" ..
         "MAXABSORB=Max + Absorb|DEFICITABSORB=Deficit + Absorb|CURMAXABSORB=Current / Max + Absorb|" ..
         "PERCENTABSORB=Percent + Absorb|CURPERCENTABSORB=Current / Percent + Absorb|" ..
         "CURMAXPERCENTABSORB=Current / Max / Percent + Absorb|MAXPERCENTABSORB=Max / Percent + Absorb|" ..

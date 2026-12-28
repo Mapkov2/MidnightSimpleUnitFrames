@@ -397,6 +397,7 @@ local function Resolve(env)
         get = function() return Read(field) end, set = function(value) Project(field, value) end,
         customSetReason = "Propagates one default through the supported editors' native setters." }
     return { kind = field.kind, row = row, alwaysOn = true, switch = field.kind == "toggle",
+        readLabel = field.readLabel, writeLabel = field.writeLabel,
         beforeBind = field.beforeBind, dependents = field.dependents }
 end
 
@@ -508,10 +509,14 @@ local function Text(part, power)
         Add(part, "showHP", "Show health text", true, label, 1, nil, nil, "showHPText")
         Add(part, "healthTextDecimals", "Decimal percent", false, "Format").dependents = true
     end
-    local modes = power and M.UnitPage.POWER_MODES or M.UnitPage.HP_MODES
+    local modes = { unpack(power and M.UnitPage.POWER_MODES or M.UnitPage.HP_MODES) }
+    modes[#modes + 1] = { value = "CUSTOMTEXT", text = "Custom Text" }
     for _, side in ipairs({ "Left", "Center", "Right" }) do
         local mode = Add(part, (power and "powerText" or "text") .. side, side, side == "Right" and "CURPERCENT" or "NONE", side, nil, modes)
         local key = (power and "powerText" or "hpText") .. side
+        local custom = { id = mode.id .. "Custom", part = mode.part, initial = "", kind = "textinput" }
+        mode.readLabel = function() return Read(custom) end
+        mode.writeLabel = function(value) Project(custom, value) end
         mode.beforeBind = function(control)
             control._msuf2TextFormat = M.EditorSpecs.TextFormat("all frames", power, key .. "HidePercentSymbol")
         end

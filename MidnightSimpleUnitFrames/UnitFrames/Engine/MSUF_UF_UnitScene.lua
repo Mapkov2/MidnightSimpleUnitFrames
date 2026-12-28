@@ -178,6 +178,7 @@ local function PaintTexts(frame, unit, sample, hp, hpMax, power, powerMax)
   local text = MSUF.UFText
   local rt = frame._msufTextRuntime
   if not (text and rt) then return end
+  if rt.powerLabels then text.PaintSampleLabels(frame, rt, sample.powerType, sample.powerToken) end
   rt.healthMissing = max(0, hpMax - hp)
   rt.healthAbsorb = floor(hpMax * (sample.absorb or 0) + 0.5)
   samplePercent = hp * 100 / hpMax

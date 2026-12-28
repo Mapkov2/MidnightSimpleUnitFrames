@@ -63,4 +63,74 @@ assert(calls[#calls] == "producer" and extra._msufTextDirtyQueued == true, "writ
 assert(cancelled._msufTextDirtyQueued == nil and hidden._msufTextDirtyQueued == nil, "skipped item remained queued")
 assert(Tick(nextTicker) and calls[#calls] == "extra", "writer-enqueued work was lost")
 assert(Tick(nextTicker) and not nextTicker.armed)
+local hover = Frame("hover")
+local mask, writes = nil, 0
+setmetatable(hover, {
+    __index = function(_, key)
+        if key == "_msufTextDirtyMask" then return mask end
+    end,
+    __newindex = function(self, key, value)
+        if key == "_msufTextDirtyMask" then
+            mask, writes = value, writes + 1
+        else
+            rawset(self, key, value)
+        end
+    end,
+})
+hover._msufHoverHealth, hover._msufHoverPower = { _msufHoverAlpha = 0 }, { _msufHoverAlpha = 0 }
+markHealth(hover)
+markPower(hover)
+assert(hover._msufHoverHealth._msufHoverPending and hover._msufHoverPower._msufHoverPending)
+assert(hover._msufTextDirtyMask == 3 and not hover._msufTextDirtyQueued,
+    "hidden texts must keep the event gate closed without a running ticker")
+for _ = 1, 20 do
+    markPower(hover)
+    markHealth(hover)
+end
+assert(writes == 2 and mask == 3 and not hover._msufTextDirtyQueued,
+    "already deferred texts kept rewriting the combined mask")
+cancel(hover)
+assert(not hover._msufHoverHealth._msufHoverPending and not hover._msufHoverPower._msufHoverPending,
+    "full cancellation left deferred hover samples")
+writes = 0
+markPower(hover)
+markHealth(hover)
+markPower(hover)
+markHealth(hover)
+assert(writes == 2 and mask == 3 and hover._msufHoverHealth._msufHoverPending == hover
+    and hover._msufHoverPower._msufHoverPending == hover, "reverse order after cancellation lost a marker")
+cancel(hover, 1)
+assert(mask == 2 and not hover._msufHoverHealth._msufHoverPending and hover._msufHoverPower._msufHoverPending == hover,
+    "waking health dropped the hidden power sample")
+hover._msufHoverHealth._msufHoverAlpha, hover.fail = 1, true
+markHealth(hover)
+local failedTicker = tickers[#tickers]
+ok, why = Tick(failedTicker)
+assert(not ok and why:find("writer failure", 1, true))
+markPower(hover)
+assert(mask == 2 and not hover._msufTextDirtyQueued, "pending power did not restore its bit after a writer error")
+assert(Tick(failedTicker) and not failedTicker.armed)
+cancel(hover)
+-- A visible peer can enqueue a frame with one deferred channel. Hiding the
+-- entire frame before the tick must release both the old sample and its bit.
+for _, key in ipairs({ "_msufHoverHealth", "_msufHoverPower" }) do
+    local mixed = Frame("mixed")
+    local overlay = { _msufHoverAlpha = 0 }
+    mixed[key] = overlay
+    markHealth(mixed)
+    markPower(mixed)
+    local mixedTicker = tickers[#tickers]
+    assert(mixed._msufTextDirtyMask == 3 and mixed._msufTextDirtyQueued and overlay._msufHoverPending == mixed)
+    local previous = #calls
+    assert(Tick(mixedTicker))
+    assert(#calls == previous + 1 and overlay._msufHoverPending == mixed
+        and mixed._msufTextDirtyMask == (key == "_msufHoverHealth" and 1 or 2), "visible peer lost deferred text")
+    markHealth(mixed)
+    markPower(mixed)
+    mixed.visible = false
+    assert(Tick(mixedTicker))
+    assert(#calls == previous + 1 and not mixed._msufTextDirtyMask and not overlay._msufHoverPending,
+        "discarded frame retained a hover sample without its dirty bit")
+    assert(Tick(mixedTicker) and not mixedTicker.armed)
+end
 print("PASS text_drain_writer_recovery_smoke")

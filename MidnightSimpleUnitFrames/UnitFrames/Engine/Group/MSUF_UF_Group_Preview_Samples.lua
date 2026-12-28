@@ -164,6 +164,8 @@ local PREVIEW_TEXT_REGIONS = {
 }
 
 local function ClearPreviewTexts(frame)
+  local rt = frame._msufTextRuntime
+  if rt and (rt.previewCaptions or rt.powerLabels) then rt.sampleLabelsHidden = true end
   -- Use the runtime writer so its cached glyph value agrees with the region.
   -- Clearing only the native text would make an unchanged sample skip repaint.
   for i = 1, #PREVIEW_TEXT_REGIONS do MSUF.UFText.SetTextCached(frame[PREVIEW_TEXT_REGIONS[i]], "") end
@@ -177,6 +179,10 @@ local function ApplyPreviewText(frame, hp, hpMax, power, powerMax, class, absorb
   local rt = frame and frame._msufTextRuntime
   if not (text and rt and text.UpdateTextSlots) then return end
 
+  if rt.sampleLabelsHidden or rt.powerLabels then
+    local sample = isolated and isolated.sample
+    text.PaintSampleLabels(frame, rt, sample and sample.powerType or 0, sample and sample.powerToken)
+  end
   rt.healthMissing = max(0, (hpMax or 0) - (hp or 0))
   -- A scene sample carries the absorb amount its absorb text and combined health text show (the live frame asks
   -- the unit for it); nil clears the previous one.

@@ -108,7 +108,73 @@ end
 local HEALTH_SLOT_FIELDS = { "hpTextLeft", "hpTextCenter", "hpTextRight" }
 local POWER_SLOT_FIELDS = { "powerTextLeft", "powerTextCenter", "powerTextRight" }
 
+local function SetCaption(frame, rt, fs, caption)
+  Text.SetTextCached(fs, caption)
+  if frame._msufGFPreviewScene or frame._msufPreviewScene then
+    local captions = rt.previewCaptions or {}
+    rt.previewCaptions = captions
+    captions[fs] = caption
+  end
+end
+
+local function BindTextWriters(frame, rt, spec)
+  local hot = Text.RuntimeHotFunctions
+  if hot then
+    local groupScope = spec and spec.scope == "group"
+    if rt.healthValueSlotCount > 0 then
+      local fromValues
+      if groupScope and (rt.healthNeedsCurrent == true
+        or rt.healthNeedsMax == true
+        or rt.healthNeedsMissing == true) then
+        fromValues = hot.healthFromValues and hot.healthFromValues(frame, rt) or nil
+      end
+      rt.healthHot = fromValues or hot.healthHot
+      rt.healthDrain = hot.healthDrain and hot.healthDrain(rt) or nil
+      rt.healthHotFromPercent = hot.healthFromPercent and hot.healthFromPercent(frame, rt) or nil
+      rt.healthDirty = groupScope and hot.groupHealthDirty or hot.healthDirty
+      rt.healthDefersUnitHealthText = not (groupScope and rt.healthHotFromPercent
+        and rt.healthUsesAbsorb ~= true) and true or nil
+    else
+      rt.healthHot = nil
+      rt.healthDrain = nil
+      rt.healthHotFromPercent = nil
+      rt.healthDirty = nil
+      rt.healthDefersUnitHealthText = nil
+    end
+    if rt.powerLabels and not frame._msufPreviewScene and not frame._msufGFPreviewScene then
+      local unit = frame.unit or frame.MSUFUnitKey
+      if unit then hot.seedLabels(frame, unit) end
+    end
+    if rt.powerSlotCount > 0 then
+      local fromValues
+      if groupScope and (rt.powerNeedsCurrent == true or rt.powerNeedsMax == true) then
+        fromValues = hot.powerFromValues and hot.powerFromValues(frame, rt) or nil
+      end
+      rt.powerHot = fromValues or hot.powerHot
+      rt.powerDrain = hot.powerDrain and hot.powerDrain(rt, groupScope) or nil
+      rt.powerHotFromPercent = hot.powerFromPercent and hot.powerFromPercent(frame, rt) or nil
+      rt.powerDirty = hot.powerDirty
+    else
+      rt.powerHot = nil
+      rt.powerDrain = nil
+      rt.powerHotFromPercent = nil
+      rt.powerDirty = nil
+    end
+  else
+    rt.healthHot = nil
+    rt.healthDrain = nil
+    rt.healthHotFromPercent = nil
+    rt.healthDirty = nil
+    rt.healthDefersUnitHealthText = nil
+    rt.powerHot = nil
+    rt.powerDrain = nil
+    rt.powerHotFromPercent = nil
+    rt.powerDirty = nil
+  end
+end
+
 local function CompilePowerRuntime(frame, rt, spec, text, plainText)
+  rt.powerLabels, rt.powerHasCustom = nil, nil
   local showPower = spec and spec.showPowerText ~= false
   -- Per-slot override wins whenever it is set, including an explicit false.
   local powerFallbackHide = text.hidePercentSymbol == true
@@ -128,19 +194,30 @@ local function CompilePowerRuntime(frame, rt, spec, text, plainText)
       local fs = frame[fields[i]]
       if fs and fs:IsShown() then
         local mode = i == 1 and text.powerLeft or (i == 2 and text.powerCenter or text.powerRight)
-        -- Branch-selected for the same reason as the health slots: a false flag
-        -- would otherwise fall through to the Right slot's flag.
-        local hidePercentSymbol
-        if i == 1 then hidePercentSymbol = powerHideLeft
-        elseif i == 2 then hidePercentSymbol = powerHideCenter
-        else hidePercentSymbol = powerHideRight end
-        local slotNeeds, slotMissing, slotCurrent, slotMax
-        nextIndex, slotNeeds, slotMissing, slotCurrent, slotMax = AddTextSlot(slots, nextIndex, fs, mode, delimiter, short, hidePercentSymbol,
-          percentDecimals)
-        needsPercent = needsPercent or slotNeeds
-        needsMissing = needsMissing or slotMissing
-        needsCurrent = needsCurrent or slotCurrent
-        needsMax = needsMax or slotMax
+        if mode == "POWERLABEL" or mode == "SHORTLABEL" then
+          local labels = rt.powerLabels or {}
+          rt.powerLabels = labels
+          labels[fs] = mode == "SHORTLABEL"
+        elseif mode == "CUSTOMTEXT" then
+          rt.powerHasCustom = true
+          local value
+          if i == 1 then value = text.powerLeftCustom elseif i == 2 then value = text.powerCenterCustom else value = text.powerRightCustom end
+          SetCaption(frame, rt, fs, Text.CleanLabel(value))
+        else
+          -- Branch-selected for the same reason as the health slots: a false flag
+          -- would otherwise fall through to the Right slot's flag.
+          local hidePercentSymbol
+          if i == 1 then hidePercentSymbol = powerHideLeft
+          elseif i == 2 then hidePercentSymbol = powerHideCenter
+          else hidePercentSymbol = powerHideRight end
+          local slotNeeds, slotMissing, slotCurrent, slotMax
+          nextIndex, slotNeeds, slotMissing, slotCurrent, slotMax = AddTextSlot(slots, nextIndex, fs, mode, delimiter, short, hidePercentSymbol,
+            percentDecimals)
+          needsPercent = needsPercent or slotNeeds
+          needsMissing = needsMissing or slotMissing
+          needsCurrent = needsCurrent or slotCurrent
+          needsMax = needsMax or slotMax
+        end
       end
     end
   end
@@ -173,7 +250,7 @@ local function CompilePowerRuntime(frame, rt, spec, text, plainText)
   -- the text layout itself remains unchanged, so keep its cached identity path
   -- available. Steady bar-fed value events still consume Power's shared payload
   -- and perform no extra native reads.
-  frame._msufTextPowerNeedsType = rt.powerSlotCount > 0
+  frame._msufTextPowerNeedsType = rt.powerLabels ~= nil or rt.powerSlotCount > 0
     and (frame.MSUFUnitKey == "player"
       or rt.powerColorByType == true
       or needsMax == true
@@ -197,55 +274,7 @@ local function CompilePowerRuntime(frame, rt, spec, text, plainText)
   frame._msufTextPowerDisplayMana = nil
   frame._msufTextPowerMax = nil
   frame._msufTextPowerMaxUnit = nil
-  local hot = Text.RuntimeHotFunctions
-  if hot then
-    local groupScope = spec and spec.scope == "group"
-    if rt.healthValueSlotCount > 0 then
-      local fromValues
-      if groupScope and (rt.healthNeedsCurrent == true
-        or rt.healthNeedsMax == true
-        or rt.healthNeedsMissing == true) then
-        fromValues = hot.healthFromValues and hot.healthFromValues(frame, rt) or nil
-      end
-      rt.healthHot = fromValues or hot.healthHot
-      rt.healthDrain = hot.healthDrain and hot.healthDrain(rt) or nil
-      rt.healthHotFromPercent = hot.healthFromPercent and hot.healthFromPercent(frame, rt) or nil
-      rt.healthDirty = groupScope and hot.groupHealthDirty or hot.healthDirty
-      rt.healthDefersUnitHealthText = not (groupScope and rt.healthHotFromPercent
-        and rt.healthUsesAbsorb ~= true) and true or nil
-    else
-      rt.healthHot = nil
-      rt.healthDrain = nil
-      rt.healthHotFromPercent = nil
-      rt.healthDirty = nil
-      rt.healthDefersUnitHealthText = nil
-    end
-    if rt.powerSlotCount > 0 then
-      local fromValues
-      if groupScope and (rt.powerNeedsCurrent == true or rt.powerNeedsMax == true) then
-        fromValues = hot.powerFromValues and hot.powerFromValues(frame, rt) or nil
-      end
-      rt.powerHot = fromValues or hot.powerHot
-      rt.powerDrain = hot.powerDrain and hot.powerDrain(rt, groupScope) or nil
-      rt.powerHotFromPercent = hot.powerFromPercent and hot.powerFromPercent(frame, rt) or nil
-      rt.powerDirty = hot.powerDirty
-    else
-      rt.powerHot = nil
-      rt.powerDrain = nil
-      rt.powerHotFromPercent = nil
-      rt.powerDirty = nil
-    end
-  else
-    rt.healthHot = nil
-    rt.healthDrain = nil
-    rt.healthHotFromPercent = nil
-    rt.healthDirty = nil
-    rt.healthDefersUnitHealthText = nil
-    rt.powerHot = nil
-    rt.powerDrain = nil
-    rt.powerHotFromPercent = nil
-    rt.powerDirty = nil
-  end
+  BindTextWriters(frame, rt, spec)
   return rt
 end
 
@@ -253,6 +282,8 @@ local function CompileHealthRuntime(frame, rt, spec, text)
   rt.healthSlots = rt.healthSlots or {}
   rt.healthAbsorbSlots = rt.healthAbsorbSlots or {}
   rt.powerSlots = rt.powerSlots or {}
+  rt.healthHasLabel, rt.previewCaptions, rt.sampleLabelsHidden = nil, nil, nil
+  rt.sampleLabelToken, rt.sampleLabelType = nil, nil
   local showHealth = spec and spec.showHealthText ~= false
   local healthLeft, healthCenter, healthRight, healthHideLeft, healthHideCenter, healthHideRight,
     healthIconLeft, healthIconCenter, healthIconRight = ResolveHealthTextModes(text)
@@ -269,34 +300,47 @@ local function CompileHealthRuntime(frame, rt, spec, text)
       local fs = frame[HEALTH_SLOT_FIELDS[i]]
       if fs and fs:IsShown() then
         local mode = i == 1 and healthLeft or (i == 2 and healthCenter or healthRight)
-        -- Booleans must be selected by branch, never by and/or: a slot whose
-        -- flag is false makes `i == n and flagN` yield false and fall through
-        -- to the Right slot's flag, so a Left/Center slot silently inherited
-        -- Right's "Hide % sign" and absorb icon.
-        local hidePercentSymbol, absorbIcon
-        if i == 1 then
-          hidePercentSymbol, absorbIcon = healthHideLeft, healthIconLeft
-        elseif i == 2 then
-          hidePercentSymbol, absorbIcon = healthHideCenter, healthIconCenter
+        if mode == "HEALTHLABEL" then
+          rt.healthHasLabel = true
+          SetCaption(frame, rt, fs, "HP")
+        elseif mode == "CUSTOMTEXT" then
+          rt.healthHasLabel = true
+          local index = text.healthReverse and 4 - i or i
+          local value
+          if index == 1 then value = text.healthLeftCustom
+          elseif index == 2 then value = text.healthCenterCustom
+          else value = text.healthRightCustom end
+          SetCaption(frame, rt, fs, Text.CleanLabel(value))
         else
-          hidePercentSymbol, absorbIcon = healthHideRight, healthIconRight
+          -- Booleans must be selected by branch, never by and/or: a slot whose
+          -- flag is false makes `i == n and flagN` yield false and fall through
+          -- to the Right slot's flag, so a Left/Center slot silently inherited
+          -- Right's "Hide % sign" and absorb icon.
+          local hidePercentSymbol, absorbIcon
+          if i == 1 then
+            hidePercentSymbol, absorbIcon = healthHideLeft, healthIconLeft
+          elseif i == 2 then
+            hidePercentSymbol, absorbIcon = healthHideCenter, healthIconCenter
+          else
+            hidePercentSymbol, absorbIcon = healthHideRight, healthIconRight
+          end
+          local absorbOnly = mode == "ABSORB"
+          local slots = absorbOnly and absorbSlots or valueSlots
+          local index = absorbOnly and absorbIndex or valueIndex
+          local slotNeeds, slotMissing, slotCurrent, slotMax, slotAbsorb, slotAbsorbOnly
+          index, slotNeeds, slotMissing, slotCurrent, slotMax, slotAbsorb, slotAbsorbOnly = AddTextSlot(
+            slots, index, fs, mode, delimiter, short, hidePercentSymbol, percentDecimals, absorbIcon)
+          if slotAbsorbOnly then
+            absorbIndex = index
+          else
+            valueIndex = index
+            if slotAbsorb then combinedAbsorbCount = combinedAbsorbCount + 1 end
+          end
+          needsPercent = needsPercent or slotNeeds
+          needsMissing = needsMissing or slotMissing
+          needsCurrent = needsCurrent or slotCurrent
+          needsMax = needsMax or slotMax
         end
-        local absorbOnly = mode == "ABSORB"
-        local slots = absorbOnly and absorbSlots or valueSlots
-        local index = absorbOnly and absorbIndex or valueIndex
-        local slotNeeds, slotMissing, slotCurrent, slotMax, slotAbsorb, slotAbsorbOnly
-        index, slotNeeds, slotMissing, slotCurrent, slotMax, slotAbsorb, slotAbsorbOnly = AddTextSlot(
-          slots, index, fs, mode, delimiter, short, hidePercentSymbol, percentDecimals, absorbIcon)
-        if slotAbsorbOnly then
-          absorbIndex = index
-        else
-          valueIndex = index
-          if slotAbsorb then combinedAbsorbCount = combinedAbsorbCount + 1 end
-        end
-        needsPercent = needsPercent or slotNeeds
-        needsMissing = needsMissing or slotMissing
-        needsCurrent = needsCurrent or slotCurrent
-        needsMax = needsMax or slotMax
       end
     end
   end

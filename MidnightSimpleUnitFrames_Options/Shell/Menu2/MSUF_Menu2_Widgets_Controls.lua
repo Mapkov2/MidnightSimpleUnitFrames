@@ -1724,6 +1724,36 @@ local function TextInputSetOnValueCommitted(self, fn) self._msuf2OnCommit = fn e
 W.TEXT_INPUT_OFFSET = 48 - T.controlHeights.input
 --- Text inputs commit on Enter or focus loss; callers attach the actual profile
 --- write through SetOnValueCommitted.
+local function EditField(section)
+    local edit = PixelLayoutRegion(CreateFrame("EditBox", nil, section, "InputBoxTemplate"))
+    edit:SetAutoFocus(false)
+    edit:SetJustifyH("LEFT")
+    T.SkinEditBox(edit)
+    edit.SetOnValueCommitted = TextInputSetOnValueCommitted
+    edit:SetScript("OnEscapePressed", TextInputEscape)
+    edit:SetScript("OnEnterPressed", TextInputEnter)
+    edit:SetScript("OnEditFocusGained", TextInputFocus)
+    edit:SetScript("OnEditFocusLost", TextInputBlur)
+    return edit
+end
+
+-- Keep the chevron available while the selected slot is edited in place.
+function W.InlineSlotText(button)
+    local edit = EditField(button)
+    edit:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -1)
+    edit:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -28, 1)
+    edit:SetMaxLetters(24)
+    edit._msuf2Title = button._msuf2Title
+    edit._msuf2RefreshTextOnChange = true
+    local hint = T.Font(edit, "GameFontHighlightSmall", "Custom Text", T.colors.muted, "control")
+    hint:SetPoint("LEFT", edit, "LEFT", 8, 0)
+    local function Hint() hint:SetShown(edit:GetText() == "" and not edit:HasFocus()) end
+    edit:HookScript("OnTextChanged", Hint)
+    edit:HookScript("OnEditFocusGained", Hint)
+    edit:HookScript("OnEditFocusLost", Hint)
+    return edit
+end
+
 function W.TextInput(section, label, width, translatedLabel)
     local x, y = NextRow(section, 48)
     width = width or 260
@@ -1731,20 +1761,12 @@ function W.TextInput(section, label, width, translatedLabel)
     if translatedLabel then T.SetTranslatedText(title, label or "") end
     SetSearchText(title, label)
     title:SetPoint("TOPLEFT", x, y)
-    local edit = PixelLayoutRegion(CreateFrame("EditBox", nil, section, "InputBoxTemplate"))
+    local edit = EditField(section)
     edit._msuf2Title = title
     edit._msuf2ControlKind = "textinput"
     RegisterSearchObject(edit, label, "textinput", { anchor = title })
     edit:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or W.TEXT_INPUT_OFFSET))
     edit:SetSize(width, T.controlHeights.input)
-    edit:SetAutoFocus(false)
-    edit:SetJustifyH("LEFT")
     edit:SetMaxLetters(200000)
-    T.SkinEditBox(edit)
-    edit.SetOnValueCommitted = TextInputSetOnValueCommitted
-    edit:SetScript("OnEscapePressed", TextInputEscape)
-    edit:SetScript("OnEnterPressed", TextInputEnter)
-    edit:SetScript("OnEditFocusGained", TextInputFocus)
-    edit:SetScript("OnEditFocusLost", TextInputBlur)
     return edit
 end

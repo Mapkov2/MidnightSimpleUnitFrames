@@ -4,9 +4,37 @@ local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "M
 local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
 local Secrets = (flavor == "Mainline" or flavor == "Forever") and assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+local hoverHP, hoverPower, powerReads
+local unknownResource, typeReads = false, 0
 local mw = MW.Open(root, flavor, { clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
         MW.InstallNativeUnitInputs(world)
+        local powerType = world.env.UnitPowerType
+        world.env.UnitPowerType = function(unit, ...)
+            if unknownResource and unit == "target" then
+                if Secrets then return Secrets.New("number"), Secrets.New("string") end
+                return nil, nil
+            end
+            if unit == "target" then typeReads = typeReads + 1 end
+            return powerType(unit, ...)
+        end
+        local maximum = world.env.UnitHealthMax
+        world.env.UnitHealthMax = function(unit, ...)
+            if unit == "target" and hoverHP then return 100 end
+            return maximum(unit, ...)
+        end
+        local hp, power = world.env.UnitHealth, world.env.UnitPower
+        world.env.UnitHealth = function(unit, ...)
+            if unit == "target" and hoverHP then return hoverHP end
+            return hp(unit, ...)
+        end
+        world.env.UnitPower = function(unit, ...)
+            if unit == "target" and hoverPower then
+                powerReads = (powerReads or 0) + 1
+                return hoverPower
+            end
+            return power(unit, ...)
+        end
         if Secrets then world.env.issecretvalue = Secrets.IsSecret end
         world.env.AbbreviateNumbers = function(value)
             return value >= 1000 and "short:" .. value or tostring(value)
@@ -17,6 +45,142 @@ local mw = MW.Open(root, flavor, { clientScriptBindings = true, nativeButtonLife
     end })
 local M, core, db = mw.M, mw.core, mw.env.MSUF_DB
 local text = core.UFText
+do
+    local frame, hooks = mw.env.CreateFrame("Frame", nil, mw.env.UIParent), {}
+    frame.MSUFUnitKey, frame._msufCoreVisible = "target", true
+    frame._msufActiveElements = { HealthText = true, PowerText = true }
+    core.UF.attachedFrames[frame] = true
+    local over = false
+    function frame:IsMouseOver() return over end
+    function frame:HookScript(name, callback) hooks[name] = callback end
+    local spec = core.UF.Config.RefreshUnit("target")
+    local cfg = spec.text
+    spec.showHealthText, spec.showPowerText = true, true
+    cfg.healthLeft, cfg.healthCenter, cfg.healthRight = "NONE", "CURRENT", "NONE"
+    cfg.powerLeft, cfg.powerCenter, cfg.powerRight = "NONE", "CURRENT", "NONE"
+    cfg.healthMouseover, cfg.powerMouseover = true, true
+    cfg.healthMouseoverFadeOut, cfg.powerMouseoverFadeOut = 0, 0
+    cfg.healthMouseoverFadeIn, cfg.powerMouseoverFadeIn = 0, 0
+    frame.MSUFSpec = spec
+    text.Apply(frame, spec)
+    local rt = frame._msufTextRuntime
+    assert(frame._msufHoverHealth and frame._msufHoverPower and rt.healthSlotCount > 0 and rt.powerSlotCount > 0,
+        "missing mouseover text fixture")
+    local hp, power = core.UF.elements.HealthText, core.UF.elements.PowerText
+    local markHP = hp.SelectEventUpdate(frame, spec, "UNIT_HEALTH", hp.Update)
+    local markPower = power.SelectEventUpdate(frame, spec, "UNIT_POWER_UPDATE", power.Update)
+    hoverHP, hoverPower = 51, 32
+    markHP(frame)
+    markPower(frame)
+    assert(not frame._msufTextDirtyQueued, "hidden text armed the periodic queue")
+    hoverHP, hoverPower, over = 63, 24, true
+    hooks.OnEnter(frame)
+    local function CheckValues(health, energy)
+        local h, e = tostring(frame.hpTextCenter:GetText()), tostring(frame.powerTextCenter:GetText())
+        assert(h:find(tostring(health), 1, true) and e:find(tostring(energy), 1, true),
+            "mouseover restored stale values: " .. h .. " / " .. e)
+    end
+    CheckValues(63, 24)
+    over = false
+    hooks.OnLeave(frame)
+    hoverHP, hoverPower = 72, 18
+    markHP(frame)
+    markPower(frame)
+    over = true
+    hooks.OnShow(frame)
+    CheckValues(72, 18)
+    over = false
+    hooks.OnLeave(frame)
+    hoverHP, hoverPower = 81, 13
+    markHP(frame)
+    markPower(frame)
+    cfg.healthMouseover, cfg.powerMouseover = false, false
+    text.Apply(frame, spec)
+    CheckValues(81, 13)
+    cfg.healthMouseover, cfg.powerMouseover = true, true
+    text.Apply(frame, spec)
+    -- A bar-only update can publish a dispatch sample after the last hidden text event.
+    cfg.healthCenter, cfg.powerCenter = "CURPERCENT", "CURPERCENT"
+    rt = text.CompileTextRuntime(frame, spec, cfg)
+    hoverHP, hoverPower = 57, 34
+    markHP(frame)
+    markPower(frame)
+    rt._dispatchHealthPercent, rt._dispatchHealthPercentReady = 7, true
+    rt._dispatchPowerPercent, rt._dispatchPowerPercentReady = 9, true
+    over = true
+    hooks.OnEnter(frame)
+    local currentHP, currentPower = frame.hpTextCenter:GetText(), frame.powerTextCenter:GetText()
+    hp.UpdateHealthTextValues(frame, "UNIT_HEALTH", "target")
+    power.Update(frame, "UNIT_POWER_UPDATE", "target")
+    assert(currentHP == frame.hpTextCenter:GetText() and currentPower == frame.powerTextCenter:GetText(),
+        "a prior bar-only dispatch leaked into the next mouse entry")
+
+    cfg.healthCenter, cfg.powerCenter = "CURRENT", "CURRENT"
+    rt = text.CompileTextRuntime(frame, spec, cfg)
+    hoverHP, hoverPower = 71, 29
+    markHP(frame)
+    markPower(frame)
+    local tickers = mw.world.widgets.tickers
+    local ticker = tickers[#tickers]
+    over = false
+    hooks.OnLeave(frame)
+    ticker.callback()
+    assert(not frame._msufTextDirtyQueued and frame._msufHoverHealth._msufHoverPending and frame._msufHoverPower._msufHoverPending,
+        "work queued before hiding was not deferred")
+    hoverHP, hoverPower, over = 76, 35, true
+    hooks.OnEnter(frame)
+    CheckValues(76, 35)
+    ticker.callback()
+    assert(ticker.cancelled, "idle hover queue did not release its ticker")
+
+    over = false
+    hooks.OnLeave(frame)
+    markHP(frame)
+    markPower(frame)
+    hoverHP, hoverPower = 45, 37
+    hp.UpdateHealthTextValues(frame, "UNIT_MAXHEALTH", "target")
+    power.Update(frame, "UNIT_MAXPOWER", "target")
+    CheckValues(45, 37)
+    assert(not frame._msufHoverHealth._msufHoverPending and not frame._msufHoverPower._msufHoverPending,
+        "a newer authoritative value left a redundant hover refresh")
+    markPower(frame)
+    frame._msufPowerResourceMissing, powerReads, over = true, 0, true
+    hooks.OnEnter(frame)
+    assert(powerReads == 0, "missing resource reread on mouse entry")
+    frame._msufPowerResourceMissing, over = nil, false
+    hooks.OnLeave(frame)
+    local realtime = power.SelectEventUpdate(frame, { power = { frequent = true } }, "UNIT_POWER_FREQUENT", power.Update)
+    markHP(frame)
+    markPower(frame)
+    realtime(frame, "UNIT_POWER_FREQUENT", "target", 21)
+    realtime(frame, "UNIT_POWER_FREQUENT", "target", 22)
+    CheckValues(45, 22)
+    assert(frame._msufTextDirtyMask == 1 and frame._msufHoverHealth._msufHoverPending == frame
+        and not frame._msufHoverPower._msufHoverPending, "realtime power cancelled the wrong channel")
+    hoverHP, hoverPower = 47, 28
+    markPower(frame)
+    hp.UpdateHealthTextValues(frame, "UNIT_MAXHEALTH", "target")
+    hp.UpdateHealthTextValues(frame, "UNIT_MAXHEALTH", "target")
+    CheckValues(47, 22)
+    assert(frame._msufTextDirtyMask == 2 and frame._msufHoverPower._msufHoverPending == frame
+        and not frame._msufHoverHealth._msufHoverPending, "direct HP cancelled the wrong channel")
+    over = true
+    hooks.OnEnter(frame)
+    CheckValues(47, 28)
+    over = false
+    hooks.OnLeave(frame)
+    frame._msufHealthTextMirror = function() end
+    markHP(frame)
+    assert(frame._msufTextDirtyMask == 1, "hidden HP stopped feeding the visible mirror")
+    frame._msufHoverPower._msufHoverFading = true
+    markPower(frame)
+    assert(frame._msufTextDirtyMask == 3, "a still-fading layer lost its updates")
+    hp.Disable(frame)
+    power.Disable(frame)
+    core.UF.attachedFrames[frame] = nil
+    hoverHP, hoverPower = nil, nil
+    core.UF.Config.RefreshUnit("target")
+end
 do
     local frame = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
     frame.MSUFUnitKey = "target"
@@ -460,5 +624,220 @@ do
     local number, bar = cell.powerTextRight, cell.targetPowerBar
     assert(bar:IsShown() and number:IsShown() and select(2, number:GetPoint()) == bar, "party fixture has no text on the detached bar")
     assert(number:GetParent():GetFrameLevel() > bar:GetFrameLevel(), "the detached party bar covers its number")
+end
+-- Re-enter the actual migration pass; reopening a ready menu would skip enum repair.
+do
+    local testDB = {}
+    local groups = { "gf_party", "gf_raid", "gf_mythicraid" }
+    for _, key in ipairs(groups) do
+        testDB[key] = { powerTextLeft = "POWERLABEL", powerTextCenter = "SHORTLABEL",
+            powerTextRight = "CUSTOMTEXT", powerTextRightCustom = "Guard" }
+    end
+    core.GF.RepairGroupDB(testDB)
+    for _, key in ipairs(groups) do
+        local c = testDB[key]
+        assert(c.powerTextLeft == "POWERLABEL" and c.powerTextCenter == "SHORTLABEL", key .. " resource labels lost on repair")
+        assert(c.powerTextRight == "CUSTOMTEXT" and c.powerTextRightCustom == "Guard", key .. " custom text lost on repair")
+    end
+    testDB.gf_party.powerTextLeft = "UNKNOWN"
+    core.GF.RepairGroupDB(testDB)
+    assert(testDB.gf_party.powerTextLeft ~= "UNKNOWN", "invalid value survived repair")
+end
+-- Labels are not numeric slots. A mixed layout still paints its numeric neighbours.
+do
+    local conf = db.target
+    local frame = mw.env.CreateFrame("Frame", nil, mw.env.UIParent)
+    frame.MSUFUnitKey = "target"
+    conf.showHP, conf.showPowerText, conf.powerTextReverse = true, true, false
+    conf.textLeft, conf.textCenter, conf.textRight = "HEALTHLABEL", "CUSTOMTEXT", "NONE"
+    conf.textCenterCustom, conf.hpTextReverse = "Garde|c\n", false
+    conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRight = "POWERLABEL", "SHORTLABEL", "CUSTOMTEXT"
+    conf.powerTextRightCustom = "Focus 50%"
+    local function Layout()
+        frame.MSUFSpec = core.UF.Config.RefreshUnit("target")
+        text.Apply(frame, frame.MSUFSpec)
+        return frame._msufTextRuntime
+    end
+    local rt = Layout()
+    assert(frame.hpTextLeft:GetText() == "HP", "missing health label")
+    assert(frame.hpTextCenter:GetText() == "Gardec", "unsafe or missing custom label")
+    assert(rt.healthValueSlotCount == 0 and rt.powerSlotCount == 0, "fixed labels became number writers")
+    local function Power(id, token, full, short)
+        text.UpdatePower(frame, "UNIT_DISPLAYPOWER", "target", nil, nil, id, token, true)
+        assert(frame.powerTextLeft:GetText() == full, "wrong resource " .. tostring(frame.powerTextLeft:GetText()))
+        assert(frame.powerTextCenter:GetText() == short and frame.powerTextRight:GetText() == "Focus 50%")
+    end
+    local events = core.UF.elements.PowerText.GetEvents(frame, frame.MSUFSpec)
+    for _, event in ipairs(events) do
+        assert(event ~= "UNIT_POWER_FREQUENT" and event ~= "UNIT_POWER_UPDATE", "label-only subscribed to value ticks")
+    end
+    Power(3, "ENERGY", "Energy", "EN")
+    local writes, original = 0, frame.powerTextLeft.SetText
+    frame.powerTextLeft.SetText = function(...) writes = writes + 1 return original(...) end
+    for i = 1, 25 do text.UpdatePower(frame, "UNIT_POWER_UPDATE", "target", i, 100, 3, "ENERGY", false) end
+    frame.powerTextLeft.SetText = nil
+    assert(writes == 0, "power label rewrote on steady resource")
+    assert(text.CleanLabel(string.rep("Ö", 48)) == string.rep("Ö", 24))
+    if Secrets then assert(text.PowerLabel(Secrets.New("number"), Secrets.New("string")) == "") end
+    unknownResource = true
+    text.UpdatePower(frame, "PLAYER_TARGET_CHANGED", "target")
+    assert(frame.powerTextLeft:GetText() == "" and frame.powerTextCenter:GetText() == "", "stale resource on target change")
+    unknownResource = false
+    Power(1, "RAGE", "Rage", "RG")
+    Power(6, "RUNIC_POWER", "Runic Power", "RP")
+    Power(2, "FOCUS", "Focus", "FP")
+    Power(0, "MANA", "Mana", "MP")
+    local oldHP, oldPower = db.general.colorHealthTextByHealth, db.general.colorPowerTextByType
+    local prevHP, prevPower = conf.colorHealthTextByHealth, conf.colorPowerTextByType
+    conf.colorHealthTextByHealth, db.general.colorHealthTextByHealth = "CLASS", "CLASS"
+    Layout()
+    local nameEvents = core.UF.elements.HealthText.GetEvents(frame, frame.MSUFSpec)
+    assert(#nameEvents == 1 and nameEvents[1] == "UNIT_NAME_UPDATE", "label dropped late class data")
+    conf.colorHealthTextByHealth, db.general.colorHealthTextByHealth = "HEALTH", "HEALTH"
+    conf.colorPowerTextByType, db.general.colorPowerTextByType = true, true
+    rt = Layout()
+    assert(rt.healthColorByHealth and rt.powerColorByType == true, "label color fixture inactive")
+    frame._msufCoreVisible, frame._msufActiveElements = true, { HealthText = true }
+    core.UF.attachedFrames[frame] = true
+    local element = core.UF.elements.HealthText
+    local mark = element.SelectEventUpdate(frame, frame.MSUFSpec, "UNIT_HEALTH", element.Update)
+    local mirrored = 0
+    frame._msufHealthTextMirror = function() mirrored = mirrored + 1 end
+    for _, hp in ipairs({ 100, 22 }) do
+        hoverHP = hp
+        mark(frame, "UNIT_HEALTH", "target")
+        local tickers = mw.world.widgets.tickers
+        assert(frame._msufTextDirtyQueued and tickers[#tickers], "health label missed normal queue")
+        for _, ticker in ipairs(tickers) do
+            if ticker.delay == 0.25 and not ticker.cancelled then ticker.callback() end
+        end
+        assert(rt._textGradientPct == hp, "queued label ignored gradient at " .. hp)
+    end
+    assert(mirrored == 2, "mirror missed queued label color")
+    frame._msufHealthTextMirror, core.UF.attachedFrames[frame], hoverHP = nil, nil, nil
+    conf.textRight = "CURRENT"
+    Layout()
+    text.UpdateHealth(frame, "UNIT_HEALTH", "target", 87, 100)
+    assert(frame.hpTextLeft._msufTextR == frame.hpTextRight._msufTextR, "health label lost mixed gradient")
+    conf.textRight = "NONE"
+    conf.powerTextLeft, conf.powerTextCenter = "NONE", "NONE"
+    Layout()
+    text.UpdatePower(frame, "UNIT_DISPLAYPOWER", "target", nil, nil, 1, "RAGE", true)
+    assert(frame._msufTextPowerType == 1, "custom-only power text ignored type color")
+    conf.powerTextLeft, conf.powerTextCenter = "POWERLABEL", "SHORTLABEL"
+    db.general.colorHealthTextByHealth, db.general.colorPowerTextByType = oldHP, oldPower
+    conf.colorHealthTextByHealth, conf.colorPowerTextByType = prevHP, prevPower
+    conf.hpTextReverse, conf.textCenterCustom = true, "Défense"
+    conf.powerTextRight = "CURRENT"
+    Layout()
+    assert(frame.hpTextRight:GetText() == "HP" and frame.hpTextCenter:GetText() == "Défense")
+    text.UpdatePower(frame, "UNIT_DISPLAYPOWER", "target", 40, 100, 3, "ENERGY", true)
+    assert(frame.powerTextLeft:GetText() == "Energy" and frame.powerTextRight:GetText():find("40"))
+    conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRight = "NONE", "NONE", "NONE"
+    conf.hpTextReverse, conf.textCenter = false, "NONE"
+    assert(not Layout().powerLabels and not frame.powerTextLeft:IsShown(), "label survived rebind")
+    local function SelectCustom(scope, key, cfg, override, target)
+        target = target or "textCenter"
+        local button = Rows.Show(mw, scope, function(row)
+            if override then return row.control == override end
+            return row.savedKey == key and row.textSlot == "center" and row.control:match("%.slot%.mode$")
+        end)
+        button:Click()
+        for _, row in ipairs(mw.world.widgets.frames) do
+            if row._msuf2Owner == button and row._msuf2Value == "CUSTOMTEXT" and row:IsShown() then
+                row:Click()
+                mw:RunTimers()
+                local edit = assert(button._msuf2CustomText, "no editor for " .. target)
+                assert(edit:IsShown())
+                edit:SetText("Armor")
+                edit:GetScript("OnEnterPressed")(edit)
+                mw:RunTimers()
+                assert(cfg[target] == "CUSTOMTEXT" and cfg[target .. "Custom"] == "Armor", "choice did not reach " .. target)
+                edit:GetScript("OnEditFocusGained")(edit)
+                edit:SetText("Never committed")
+                edit:GetScript("OnEscapePressed")(edit)
+                assert(edit:GetText() == "Armor" and cfg[target .. "Custom"] == "Armor")
+                button._msuf2OnValueChanged("CURRENT")
+                mw:RunTimers()
+                assert(not edit:IsShown() and cfg[target] == "CURRENT" and cfg[target .. "Custom"] == "Armor")
+                button._msuf2OnValueChanged("CUSTOMTEXT")
+                mw:RunTimers()
+                assert(edit:IsShown() and edit:GetText() == "Armor" and cfg[target] == "CUSTOMTEXT")
+                return
+            end
+        end
+        error("custom text is missing in " .. scope)
+    end
+    SelectCustom("target", "target.textCenter", conf)
+    SelectCustom("party", "gf_party.textCenter", party)
+    db.bars.playerHPBarEnabled, db.bars.playerHPBarUsePlayerText, db.bars.playerHPBarTextEnabled = true, false, true
+    SelectCustom("player", nil, db.bars, "menu2.classpower.advanced.player.hp.text.left", "playerHPBarTextLeft")
+    db.player.showPowerText, db.player.powerBarDetached = true, true
+    SelectCustom("player", nil, db.player, "menu2.classpower.advanced.detached.power.text.right", "powerTextRight")
+    db.focus.textCenter, db.focus.textCenterCustom = "CUSTOMTEXT", "Local"
+    SelectCustom("all frames", "general.frameDefaults.textCenter", db.general.frameDefaults, "menu2.frame.defaults.shared.text.center")
+    assert(db.focus.textCenterCustom == "Local", "All frames replaced an explicit user override")
+    assert(db.general.frameDefaults.textCenterCustom == "Armor", "shared caption was not saved")
+    local followers = 0
+    for _, key in ipairs({ "player", "pet", "boss", "targettarget", "focustarget" }) do
+        if db[key] and db[key].textCenter == "CUSTOMTEXT" and db[key].textCenterCustom == "Armor" then followers = followers + 1 end
+    end
+    assert(followers > 0, "missing projection into default frames")
+end
+do
+    local source = { textLeft = "CUSTOMTEXT", textLeftCustom = "Life", powerTextRight = "CUSTOMTEXT", powerTextRightCustom = "Fuel" }
+    local copy = { player = source, target = { textLeftCustom = "Old" }, gf_party = source, gf_raid = { textLeftCustom = "Old" } }
+    assert(M.UnitPage.CopyUnitInto(copy, "player", "target", { text = true }))
+    assert(copy.target.textLeftCustom == "Life" and copy.target.powerTextRightCustom == "Fuel", "frame copy lost custom labels")
+    assert(M.GroupPage.CopyGroupSettings("party", "raid", { text = true }, copy))
+    assert(copy.gf_raid.textLeftCustom == "Life" and copy.gf_raid.powerTextRightCustom == "Fuel", "group copy lost custom labels")
+    for _, side in ipairs({ "Left", "Center", "Right" }) do
+        assert(core.ProfileSync.Owner({ "bars", "playerHPBarText" .. side .. "Custom" }) == "resources", "custom text not in resource sync")
+    end
+end
+do
+    local conf = db.target
+    conf.showPowerText, conf.powerTextLeft, conf.powerTextRight = true, "POWERLABEL", "SHORTLABEL"
+    local _, _, ui = Rows.Show(mw, "target", "target.powerFullValueShort")
+    core.UF.Config.Refresh()
+    core.UFPreview.Refresh(ui.unitBox, "SETTINGS")
+    mw:RunTimers()
+    local frame = ui.unitBox.mock._body
+    local sample = frame._msufPreviewScene.sample
+    assert(frame.powerTextLeft:GetText() == text.PowerLabel(sample.powerType, sample.powerToken), "scene used live label")
+    assert(frame.powerTextRight:GetText() == text.PowerLabel(sample.powerType, sample.powerToken, true), "scene used live abbreviation")
+    local before = typeReads
+    text.Apply(frame, frame.MSUFSpec)
+    assert(typeReads == before, "preview read target resource type")
+    party.textLeft, party.textCenter, party.textCenterCustom = "HEALTHLABEL", "CUSTOMTEXT", "Life"
+    party.powerTextRight, party.showPowerText, party.showPower = "POWERLABEL", true, true
+    core.GF.InvalidateCompiledSpecs("party")
+    local _, _, group = Rows.Show(mw, "party", "gf_party.powerBarDetached")
+    mw:RunTimers()
+    local cell = group.groupBox._msufGFRenderState.mock._cell
+    local scene = cell._msufGFPreviewScene or cell._msufPreviewScene
+    local hp = cell.MSUFSpec.text.healthReverse and cell.hpTextRight or cell.hpTextLeft
+    assert(hp:GetText() == "HP" and cell.hpTextCenter:GetText() == "Life", "preview fixture missing labels")
+    scene:SetLayerFilter({ text = false })
+    assert(hp:GetText() == "", "text layer did not turn off")
+    scene:SetLayerFilter(nil)
+    assert(hp:GetText() == "HP" and cell.hpTextCenter:GetText() == "Life", "preview did not restore labels")
+    assert(cell.powerTextRight:GetText() == "Mana", "group preview did not restore resource")
+    local active = { MSUFUnitKey = "party1", powerTextLeft = mw.env.UIParent:CreateFontString(),
+        powerTextRight = mw.env.UIParent:CreateFontString() }
+    local element = core.UF.elements.PowerText
+    for _, mode in ipairs({ "PERCENT", "CURRENT" }) do
+        local spec = { scope = "group", showPowerText = true, text = { powerLeft = "POWERLABEL", powerRight = mode } }
+        local rt = text.CompileTextRuntime(active, spec, spec.text)
+        if mode == "PERCENT" then assert(rt.powerHotFromPercent, "mixed group lost percent writer")
+        else assert(rt.powerHot and rt.powerHot ~= text.UpdatePower, "mixed group lost value writer") end
+        local update = element.SelectUpdate(active, spec)
+        update(active, "UNIT_DISPLAYPOWER", "party1", 50, 100, 1, "RAGE", true)
+        assert(active.powerTextLeft:GetText() == "Rage", "mixed group missed identity")
+        local fast = mode == "PERCENT" and rt.powerHotFromPercent or rt.powerHot
+        if mode == "PERCENT" then fast(active, "UNIT_POWER_UPDATE", "party1", 68, false)
+        else fast(active, "UNIT_POWER_UPDATE", "party1", 68, 100, 1, "RAGE", false) end
+        assert(active.powerTextRight:GetText():find("68") and active.powerTextLeft:GetText() == "Rage", "mixed group lost number")
+    end
 end
 print("menu_text_runtime_slots_smoke " .. flavor .. ": power formats and runtime writers passed")

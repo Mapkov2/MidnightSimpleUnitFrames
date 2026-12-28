@@ -48,11 +48,13 @@ local function CancelDirtyTextFrame(frame, mask, preserveDispatch)
   if not frame then return end
   if mask == TEXT_DIRTY_HEALTH or mask == TEXT_DIRTY_POWER then
     ClearDirtyTextBit(frame, mask)
-    if preserveDispatch ~= true then ClearDirtyTextDispatch(frame, mask) end
   else
     frame._msufTextDirtyMask = nil
-    if preserveDispatch ~= true then ClearDirtyTextDispatch(frame, TEXT_DIRTY_BOTH) end
+    mask = TEXT_DIRTY_BOTH
   end
+  if mask ~= TEXT_DIRTY_POWER and frame._msufHoverHealth then frame._msufHoverHealth._msufHoverPending = nil end
+  if mask ~= TEXT_DIRTY_HEALTH and frame._msufHoverPower then frame._msufHoverPower._msufHoverPending = nil end
+  if not preserveDispatch then ClearDirtyTextDispatch(frame, mask) end
 end
 
 local function ArmDirtyTextTimer()
@@ -61,26 +63,42 @@ local function ArmDirtyTextTimer()
   end
 end
 
-local function MarkDirtyText(frame, bit)
-  if not frame then return end
+local function MarkDirtyText(frame, bit, deferred)
   local mask = frame._msufTextDirtyMask
   if mask == nil then
     frame._msufTextDirtyMask = bit
   elseif mask ~= bit then
     frame._msufTextDirtyMask = TEXT_DIRTY_BOTH
   end
-  if frame._msufTextDirtyQueued == true then return end
+  if deferred or frame._msufTextDirtyQueued == true then return end
   frame._msufTextDirtyQueued = true
   dirtyTextWriteCount = dirtyTextWriteCount + 1
   dirtyTextWriteQueue[dirtyTextWriteCount] = frame
   ArmDirtyTextTimer()
 end
 
+-- A fully transparent hover layer owes its next reader a fresh sample, never the event payload.
+local function DeferHoverText(frame, overlay, bit)
+  if overlay._msufHoverAlpha ~= 0 or overlay._msufHoverFading then return false end
+  if overlay._msufHoverPending then
+    local mask = frame._msufTextDirtyMask
+    if mask == bit or mask == TEXT_DIRTY_BOTH then return true end
+  end
+  -- Keep the route's dirty bit so later health events skip the marker without starting a ticker.
+  MarkDirtyText(frame, bit, true)
+  overlay._msufHoverPending = frame
+  return true
+end
+
 local function MarkHealthTextDirty(frame)
-  MarkDirtyText(frame, TEXT_DIRTY_HEALTH)
+  if not frame then return end
+  local overlay = frame._msufHoverHealth
+  if not (overlay and not frame._msufHealthTextMirror and DeferHoverText(frame, overlay, TEXT_DIRTY_HEALTH)) then
+    MarkDirtyText(frame, TEXT_DIRTY_HEALTH)
+  end
   -- The bar route may have published a restricted percent for a synchronous
   -- text writer. A deferred marker must never retain that event payload.
-  local rt = frame and frame._msufTextRuntime
+  local rt = frame._msufTextRuntime
   if rt and (rt._dispatchHealthPercentReady == true
       or rt._dispatchHealthMissingReady == true) then
     ClearDirtyTextDispatch(frame, TEXT_DIRTY_HEALTH)
@@ -90,8 +108,11 @@ end
 local MarkGroupHealthTextDirty = MarkHealthTextDirty
 
 local function MarkPowerTextDirty(frame)
-  MarkDirtyText(frame, TEXT_DIRTY_POWER)
-  ClearDirtyTextDispatch(frame, TEXT_DIRTY_POWER)
+  if not frame then return end
+  local overlay = frame._msufHoverPower
+  if not (overlay and DeferHoverText(frame, overlay, TEXT_DIRTY_POWER)) then MarkDirtyText(frame, TEXT_DIRTY_POWER) end
+  local rt = frame._msufTextRuntime
+  if rt and rt._dispatchPowerPercentReady then ClearDirtyTextDispatch(frame, TEXT_DIRTY_POWER) end
 end
 
 local function DirtyTextFrameState(frame)
@@ -138,7 +159,10 @@ FlushDirtyText = function()
       local rt, unit, active = DirtyTextFrameState(frame)
       if rt then
         if (mask == TEXT_DIRTY_HEALTH or mask == TEXT_DIRTY_BOTH)
-          and active.HealthText == true and (rt.healthSlotCount or 0) > 0 then
+          and active.HealthText == true
+          and ((rt.healthSlotCount or 0) > 0 or (rt.healthHasLabel and rt.healthColorByHealth))
+          and not (frame._msufHoverHealth and not frame._msufHealthTextMirror
+            and DeferHoverText(frame, frame._msufHoverHealth, TEXT_DIRTY_HEALTH)) then
           -- No event payload is retained. Force max-dependent modes to resolve
           -- the authoritative value at drain time rather than reusing a cache
           -- that may predate the dirty window.
@@ -180,7 +204,8 @@ FlushDirtyText = function()
           ClearDirtyTextDispatch(frame, TEXT_DIRTY_HEALTH)
         end
         if (mask == TEXT_DIRTY_POWER or mask == TEXT_DIRTY_BOTH)
-          and active.PowerText == true and (rt.powerSlotCount or 0) > 0 then
+          and active.PowerText == true and (rt.powerSlotCount or 0) > 0
+          and not (frame._msufHoverPower and DeferHoverText(frame, frame._msufHoverPower, TEXT_DIRTY_POWER)) then
           local bar = frame.targetPowerBar
           local power, powerMax
           if bar and bar._msufShown == true then
@@ -209,7 +234,7 @@ FlushDirtyText = function()
           ClearDirtyTextDispatch(frame, TEXT_DIRTY_POWER)
         end
       else
-        ClearDirtyTextDispatch(frame, mask)
+        CancelDirtyTextFrame(frame, mask)
       end
     end
   end
@@ -217,7 +242,24 @@ FlushDirtyText = function()
   -- New work queued during the drain already shares the active ticker.
 end
 
+local function ResumeHoverText(overlay)
+  local frame = overlay._msufHoverPending
+  local health = frame._msufHoverHealth == overlay
+  -- Drop the marker and any stale sample published by a later bar-only repaint.
+  CancelDirtyTextFrame(frame, health and TEXT_DIRTY_HEALTH or TEXT_DIRTY_POWER)
+  local active = frame._msufActiveElements
+  local unit = frame.MSUFUnitKey or frame.unit
+  if not (active and unit and UF.attachedFrames[frame]) then return end
+  if health and active.HealthText then
+    frame._msufTextHealthMaxReady = nil
+    UpdateHealthTextValues(frame, "UNIT_HEALTH", unit)
+  elseif not health and active.PowerText and frame._msufPowerResourceMissing ~= true then
+    UpdatePowerTextValues(frame, "UNIT_POWER_UPDATE", unit)
+  end
+end
+
 local function BindTextDrain(values)
+  MSUF.UFText.ResumeHoverText = ResumeHoverText
   UpdateHealthTextValues = values.UpdateHealthTextValues
   UpdatePowerTextValues = values.UpdatePowerTextValues
 end

@@ -353,6 +353,7 @@ end
 local function WriteModeText(fs, mode, hp, maxHP, delimiter, hidePercentSymbol)
     if not fs then return end
     mode = UpperMode(mode, "NONE")
+    if mode == "HEALTHLABEL" or mode == "CUSTOMTEXT" then return end
     if mode == "NONE" then SetText(fs, "") return end
     if mode == "CURRENT" then SetText(fs, ShortValue(hp)) return end
     if mode == "MAX" then SetText(fs, ShortValue(maxHP)) return end
@@ -486,7 +487,11 @@ local function BindPlayerText(playerFrame)
     local source = PHP._textSource
     if source == playerFrame then return end
     if source then source._msufHealthTextMirror = nil end
-    if playerFrame then playerFrame._msufHealthTextMirror = CopyPlayerTextSlots end
+    if playerFrame then
+        local overlay = playerFrame._msufHoverHealth
+        if overlay and overlay._msufHoverPending then MSUF.UFText.ResumeHoverText(overlay) end
+        playerFrame._msufHealthTextMirror = CopyPlayerTextSlots
+    end
     PHP._textSource = playerFrame
 end
 
@@ -495,7 +500,7 @@ local function PlayerTextSource()
     local source = PHP._textSource
     if not source then return end
     local active, rt = source._msufActiveElements, source._msufTextRuntime
-    if not (active and active.HealthText == true and rt and (rt.healthSlotCount or 0) > 0) then return end
+    if not (active and active.HealthText == true and rt and (rt.healthHasLabel or (rt.healthSlotCount or 0) > 0)) then return end
     return source, not MSUF.UF.FrameVisibleForEvent(source)
 end
 
@@ -530,6 +535,7 @@ local function ApplyFont()
     end
     -- Cache the attempt after all three strings have been processed. A
     -- failed requested font remains readable and retries on the next epoch.
+    PHP._textSize = size
     PHP._fontStamp = stamp
 end
 
@@ -715,6 +721,55 @@ local function ResolveWidth(playerFrame, mode, manualWidth)
     return width
 end
 
+-- Resolve independent captions once per layout. Only value slots join health updates.
+local function ApplyCaption(fs, mode, custom, tint)
+    local label = mode == "HEALTHLABEL" or mode == "CUSTOMTEXT"
+    if label then
+        SetText(fs, mode == "HEALTHLABEL" and "HP" or MSUF.UFText.CleanLabel(custom))
+    elseif mode == "NONE" then
+        SetText(fs, "")
+    end
+    if label and tint then
+        ApplyCopiedTextColor(fs, PHP._darkR, PHP._darkG, PHP._darkB, 1)
+    elseif label or fs._phpCaption or fs._phpTextR then
+        ApplyCopiedTextColor(fs, 1, 1, 1, 1)
+    end
+    fs._phpCaption = label
+    return label or mode == "NONE"
+end
+
+local function ApplyCaptions(b, compact, offset)
+    local mirror = UsePlayerText(b)
+    local left, center, right, a, mid, z, reverse
+    if mirror then
+        local player = PlayerConfig() or {}
+        left = UpperMode(player.textLeft, "NONE")
+        center = UpperMode(player.textCenter, "NONE")
+        right = UpperMode(player.textRight or player.hpTextMode, "CURPERCENT")
+        a, mid, z = player.textLeftCustom, player.textCenterCustom, player.textRightCustom
+        reverse = player.hpTextReverse == true
+    else
+        left = UpperMode(b.playerHPBarTextLeft, "NONE")
+        center = UpperMode(b.playerHPBarTextCenter, "NONE")
+        right = UpperMode(b.playerHPBarTextRight, "CURPERCENT")
+        a, mid, z = b.playerHPBarTextLeftCustom, b.playerHPBarTextCenterCustom, b.playerHPBarTextRightCustom
+        reverse = b.playerHPBarTextReverse == true
+    end
+    if reverse then left, right, a, z = right, left, z, a end
+    if compact then
+        if center == "NONE" then center, mid = right, z end
+        if center == "NONE" then center, mid = left, a end
+        left, right = "NONE", "NONE"
+    end
+    -- Keep normal white text over dark fills. Only an external caption can take a bright bar's tint.
+    local tint = not mirror and not compact and PHP._colorMode == "DARK"
+        and (PHP._darkR * 0.2126 + PHP._darkG * 0.7152 + PHP._darkB * 0.0722) >= 0.55
+    local fixedLeft = ApplyCaption(PHP.left, left, a, tint and offset < 0)
+    local fixedCenter = ApplyCaption(PHP.center, center, mid)
+    local fixedRight = ApplyCaption(PHP.right, right, z, tint and offset > 0)
+    PHP._fixedText = not mirror and fixedLeft and fixedCenter and fixedRight
+end
+
 local function ApplyTextLayout(b)
     if not PHP.left then return end
     local x = Clamp(b.playerHPBarTextOffsetX, 0, -300, 300)
@@ -732,7 +787,9 @@ local function ApplyTextLayout(b)
     local centerW = innerW
     local textH = height + 8
     if textH < 12 then textH = 12 end
-    local stamp = tostring(enabled) .. ":" .. tostring(compact) .. ":" .. x .. ":" .. y .. ":" .. width .. ":" .. height
+    local lineHeight = (PHP._textSize or 0) + 2
+    if textH < lineHeight then textH = lineHeight end
+    local stamp = tostring(enabled) .. ":" .. tostring(compact) .. ":" .. x .. ":" .. y .. ":" .. width .. ":" .. height .. ":" .. textH
     if PHP._textLayoutStamp ~= stamp then
         PHP._textLayoutStamp = stamp
         PHP.left:ClearAllPoints()
@@ -757,6 +814,8 @@ local function ApplyTextLayout(b)
         if PHP.center.SetMaxLines then PHP.center:SetMaxLines(1) end
         if PHP.right.SetMaxLines then PHP.right:SetMaxLines(1) end
     end
+    PHP._fixedText = false
+    if enabled then ApplyCaptions(b, compact, x) end
     PHP.left:SetShown(enabled and not compact)
     PHP.center:SetShown(enabled)
     PHP.right:SetShown(enabled and not compact)
@@ -961,22 +1020,22 @@ local function EnsureSecretSlots(compact, left, center, right, hideLeft, hideCen
     local nextIndex, needsPercent, needsMissing = 1, false, false
     local slotPct, slotMiss
     if compact then
-        if center ~= "NONE" then
+        if center ~= "NONE" and not PHP.center._phpCaption then
             nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.center, center, sep, true, hideCenter, 0)
             needsPercent, needsMissing = slotPct, slotMiss
         end
     else
-        if left ~= "NONE" then
+        if left ~= "NONE" and not PHP.left._phpCaption then
             nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.left, left, sep, true, hideLeft, 0)
             needsPercent = needsPercent or slotPct
             needsMissing = needsMissing or slotMiss
         end
-        if center ~= "NONE" then
+        if center ~= "NONE" and not PHP.center._phpCaption then
             nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.center, center, sep, true, hideCenter, 0)
             needsPercent = needsPercent or slotPct
             needsMissing = needsMissing or slotMiss
         end
-        if right ~= "NONE" then
+        if right ~= "NONE" and not PHP.right._phpCaption then
             nextIndex, slotPct, slotMiss = addSlot(slots, nextIndex, PHP.right, right, sep, true, hideRight, 0)
             needsPercent = needsPercent or slotPct
             needsMissing = needsMissing or slotMiss
@@ -1162,9 +1221,9 @@ local function Update(event)
     if hpSecret or PHP._hp ~= hp then
         SetBarValueKnown(PHP.bar, hp, hpSecret, true)
         if hpSecret then PHP._hp = nil else PHP._hp = hp end
-        UpdateText(hp, maxHP, event)
+        if not PHP._fixedText then UpdateText(hp, maxHP, event) end
     elseif maxSecret or PHP._textMaxHP ~= maxHP then
-        UpdateText(hp, maxHP, event)
+        if not PHP._fixedText then UpdateText(hp, maxHP, event) end
     end
     if maxSecret then PHP._textMaxHP = nil else PHP._textMaxHP = maxHP end
     ApplyColor(hp, maxHP, event)

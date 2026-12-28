@@ -183,24 +183,57 @@ local function Release(ui, list, scope)
     if ui.sharedSample then ui.sharedSample:RequestRefresh() end
     PaintRows(ui)
 end
-local function ChipClick(chip) Release(chip.ui, chip.list, chip.scope) end
-local function SameClick(button) Release(button.ui, button.list) end
-local function ChipTitle(chip) return chip.name end
-local function ChipPart(chip) return chip.part end
-local function Partial(chip) return chip.part ~= nil end
+local function HideTip(button)
+    if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == button then GameTooltip:Hide() end
+end
+local function ChipClick(button)
+    HideTip(button)
+    Release(button.ui, button.list, button.scope)
+end
+-- Describe the affected rows on hover only, using the same snapshot that painted the chips.
+local function ReleaseTip(button)
+    local lines, seen = { button:GetText(), button.part }, button.ui.ownSeen or EMPTY
+    for _, setting in ipairs(button.list) do
+        for _, frame in ipairs(seen[Own.Key(setting)] or EMPTY) do
+            if not button.scope or frame.scope == button.scope then
+                lines[#lines + 1] = setting.localizedLabel and setting.label or Tr(setting.label)
+                break
+            end
+        end
+    end
+    return table.concat(lines, "\n")
+end
+local ICON_SPACE = 15
+local function ReturnButton(button)
+    local icon, color = button:CreateTexture(nil, "ARTWORK"), T.colors.warning
+    icon:SetTexture(T.media.historyUndo)
+    icon:SetDesaturated(true)
+    icon:SetVertexColor(color[1], color[2], color[3])
+    icon:SetSize(12, 12)
+    icon:SetPoint("LEFT", button, "LEFT", Space.xs, 0)
+    local label = button._msuf2Label
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", icon, "RIGHT", 3, 0)
+    label:SetPoint("RIGHT", button, "RIGHT", -Space.xs, 0)
+    M.AddTooltip(button, "Use All frames", ReleaseTip, { hook = true })
+    button:HookScript("OnHide", HideTip)
+end
 local function BuildOwn(child)
     local frame = CreateFrame("Frame", nil, child)
     frame.chips = {}
-    frame.same = Panels.Button(frame, "All the same", SameClick, 68)
+    frame.same = Panels.Button(frame, "All the same", ChipClick, 68)
+    frame.sameWidth = frame.same:GetWidth() + ICON_SPACE
+    ReturnButton(frame.same)
     return frame
 end
--- The chips flow left to right beside the button; a frame that owns only some of the rows' slots says how many in its tip.
+-- Only the first line shares its width with the button. Even the first chip may need a new line.
 local function LayoutOwn(frame, ui, list, frames)
     local width = ui.inspectWidth
     if frame.frames == frames and frame.width == width then return end
     frame.frames, frame.width = frames, width
     local same, chips, gap = frame.same, frame.chips, Space.xs
     same.ui, same.list = ui, list
+    same:SetWidth(math.min(width, frame.sameWidth))
     local room = width - same:GetWidth() - Space.sm
     local x, y, height = 0, 0, 0
     for i, own in ipairs(frames) do
@@ -209,15 +242,15 @@ local function LayoutOwn(frame, ui, list, frames)
             chip = M.EditorTiles.Chip(frame, "")
             chip._msuf2LabelColor = T.colors.warning
             chip:SetScript("OnClick", ChipClick)
-            M.AddTooltip(chip, ChipTitle, ChipPart, { hook = true, enabled = Partial })
+            ReturnButton(chip)
             chips[i] = chip
         end
-        chip.ui, chip.list, chip.scope, chip.name = ui, list, own.scope, Names()[own.scope].text
+        chip.ui, chip.list, chip.scope = ui, list, own.scope
         chip.part = own.own < own.total and M.Format("%d of %d", own.own, own.total) or nil
-        chip:SetText(chip.name)
+        chip:SetText(Names()[own.scope].text)
         chip:RefreshVisual()
-        local w, h = T.MeasureTabWidth(chip:GetText(), 56, chip._msuf2Label), chip:GetHeight()
-        if x > 0 and x + w > room then x, y = 0, y + h + gap end
+        local w, h = math.min(width, T.MeasureTabWidth(chip:GetText(), 56, chip._msuf2Label) + ICON_SPACE), chip:GetHeight()
+        if x + w > room then x, y, room = 0, y + h + gap, width end
         chip:ClearAllPoints()
         chip:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
         chip:SetWidth(w)
@@ -360,14 +393,34 @@ local function PaintPortrait(tile, value)
     tile.portraitPieces = {}
     Symbols.Draw(tile, tile.portraitPieces, MINI[value] or MINI["2D"], "TOP", 0, -Space.sm - 12)
 end
+-- The portrait at x beside, off or on a bar of width w at barX: a frame page's side and placement.
+local function PlacedMini(x, barX, w)
+    local fill = math.floor(w * .7)
+    return { { false, w + 2, 24, barX, 0, { 0, 0, 0 } }, { false, w, 22, barX, 0, { .06, .07, .08 } },
+        { false, fill, 22, barX - (w - fill) / 2, 0, { .25, .6, .29 } }, { false, 24, 24, x, 0, { .35, .38, .42 } },
+        { false, 22, 22, x, 0, { .17, .19, .21 } }, Symbols.Nav(1, 0, x) }
+end
+local PLACED = { LEFT = PlacedMini(-25, 12, 48), RIGHT = PlacedMini(25, -12, 48), ATTACHED = PlacedMini(-25, 12, 48),
+    DETACHED = PlacedMini(-32, 14, 48), OVERLAY = PlacedMini(-13, 0, 50) }
+local function PaintPlaced(tile, value)
+    if tile.portraitPieces then return end
+    tile.portraitPieces = {}
+    Symbols.Draw(tile, tile.portraitPieces, PLACED[value], "TOP", 0, -Space.sm - 12)
+end
+local GOLD = { .86, .68, .28 }
 -- A shape tile is the portrait's own mask; the shape's name is the tile's tip (and names its undo step).
 local function PaintShape(tile, value)
     if tile.shapePieces then return end
     tile.shapePieces = {}
     local visuals = MSUF.UFVisuals
-    local mask = visuals and visuals.PORTRAIT_MASKS[value]
+    local masks = visuals and visuals.PORTRAIT_MASKS
+    local ring = masks and value == "BLIZZARD"
+    local mask = masks and masks[ring and "CIRCLE" or value]
     if not mask then return end
-    Symbols.Draw(tile, tile.shapePieces, { { mask, 22, 22, 0, 0 } }, "CENTER", 0, 0)
+    local pieces = { { mask, 22, 22, 0, 0, ring and GOLD or nil } }
+    -- The Blizzard ring: gold around the round picture.
+    if ring then pieces[2] = { mask, 15, 15, 0, 0, { .17, .19, .21 } } end
+    Symbols.Draw(tile, tile.shapePieces, pieces, "CENTER", 0, 0)
     tile._msuf2Label:Hide()
     tile._msuf2Label._msuf2AlwaysHidden = true
     M.AddTooltip(tile, tile:GetText(), nil, { hook = true })
@@ -396,6 +449,21 @@ local function PortraitPick(mode, render)
     end)
     mode.editorTwin, mode.revealAs, render.editorTwin, render.revealAs = pick, pick, pick, pick
     return pick
+end
+-- A frame page's portrait choices as the same pictures: type, shape, side and placement stay their own settings.
+local UNIT_TILES = {
+    portraitrender = { cols = 3, names = { ["2D"] = "2D", ["3D"] = "3D", CLASS = "Class" }, paint = PaintPortrait },
+    portraitshape = { cols = 5, height = 44, paint = PaintShape },
+    position = { cols = 2, paint = PaintPlaced },
+    -- Leave two caption lines below the miniature, e.g. "An Leiste angedockt".
+    portraitplacement = { cols = 3, height = 90, paint = PaintPlaced },
+}
+function Steps.AttachUnit(parts)
+    for _, part in ipairs(parts) do
+        for _, s in ipairs(part.key == "Portrait" and part.settings or {}) do
+            s.tileOptions = UNIT_TILES[(s.control or ""):match("%.unit%.portrait%.([%w]+)$") or ""]
+        end
+    end
 end
 -- After FrameDefaults.Attach (UnitEditor's Parts): the portrait tiles after Show portrait, the shapes as pictures.
 function Steps.Attach(parts)

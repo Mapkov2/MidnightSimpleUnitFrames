@@ -242,6 +242,57 @@ end
 
 -- ---------------------------------------------------------------------------------------------------------------
 local function Lower(value) return type(value) == "string" and value:lower() or value end
+-- A cached tile follows the class painted in the editor, including a different preview member.
+local function CheckClassSamples(ui, widget, grouped)
+    local box = grouped and ui.groupBox or ui.unitBox
+    local field = grouped and "_msufGFCellSample" or "_unitSample"
+    local sample = box[field]
+    local fill, high = widget.buttons[1].sample.fill, widget.buttons[6].sample.high
+    local vertex, gradient = fill.SetVertexColor, high.SetGradient
+    local r, g, b, preset
+    function fill:SetVertexColor(red, green, blue) r, g, b = red, green, blue end
+    function high:SetGradient(_, _, last) preset = last end
+    for i, token in ipairs({ "MAGE", "PRIEST" }) do
+        box[field] = { class = token }
+        if i == 1 then
+            widget:SetValue(widget:GetValue())
+        else
+            assert(box._msuf2PaintReady, "the preview has no class-change callback")
+            box:_msuf2PaintReady()
+        end
+        local cr, cg, cb = core.UF.Config.ClassColor(token)
+        assert(r == cr and g == cg and b == cb, ui.scope .. ": Class color sample ignores " .. token)
+        local palette = core.UFBarTextCommon.HealthBarPalette("classred", token)
+        assert(preset and preset.r == palette.gradientHighR and preset.g == palette.gradientHighG
+            and preset.b == palette.gradientHighB, ui.scope .. ": Class to red sample ignores " .. token)
+        r, preset = nil, nil
+        if box._msuf2PaintReady then box:_msuf2PaintReady() end
+        assert(not r and not preset, "unchanged class repainted the samples")
+    end
+    box[field] = sample
+    fill.SetVertexColor, high.SetGradient = vertex, gradient
+end
+local function TextureClass()
+    local ui = Open("player")
+    local list = Collect(ui, function(s) return s.savedKey == "player.healthBarTexture" end)
+    local conf, box = DB().player, ui.unitBox
+    local oldMode, oldSample = conf.healthColorMode, box._unitSample
+    conf.healthColorMode = "class"
+    local holder = Build(ui, list, 290, "texture")
+    local field = assert(holder.widgets[list[1].key])
+    local fill = assert(field.sample, "no texture sample").fill
+    local vertex, r, g, b = fill.SetVertexColor
+    function fill:SetVertexColor(red, green, blue) r, g, b = red, green, blue end
+    box._unitSample = { class = "MAGE" }
+    holder:RefreshEditorRow()
+    local cr, cg, cb = core.UF.Config.ClassColor("MAGE")
+    assert(r == cr and g == cg and b == cb, "texture field does not show the preview class")
+    box._unitSample, r, g, b = { class = "PRIEST" }
+    box:_msuf2PaintReady()
+    cr, cg, cb = core.UF.Config.ClassColor("PRIEST")
+    assert(r == cr and g == cg and b == cb, "texture field did not follow the preview")
+    fill.SetVertexColor, conf.healthColorMode, box._unitSample = vertex, oldMode, oldSample
+end
 local function Color(scope)
     local ui = Open(scope)
     local grouped = ui.mod.id == "groupframes"
@@ -261,6 +312,7 @@ local function Color(scope)
     Covers(holder, list, scope .. " color")
     local widget = holder.widgets[mode.key]
     assert(widget._msuf2TileFace and #widget.buttons >= 6, scope .. ": missing health color tiles")
+    if scope ~= "all frames" then CheckClassSamples(ui, widget, grouped) end
     for i, key in ipairs({ "healthclassic", "classred" }) do
         local tile = widget.buttons[4 + i]
         assert(Lower(tile._msuf2Value) == key and tile.sample.low:IsShown() and tile.sample.high:IsShown(), scope .. ": " .. key)
@@ -698,6 +750,7 @@ Run("Color player", Color("player"))
 Run("Color target", Color("target"))
 Run("Color all frames", Color("all frames"))
 Run("Color party", Color("party"))
+TextureClass()
 Run("Pick player show as", Pick("player", function(s) return (s.control or ""):find("lane%.buff%.layout%.show%-as%-bars$") end, "show as"))
 Run("Pick player fill direction", Pick("player", function(s) return (s.control or ""):find("unit%.basics%.fill_direction$") end, "fill direction"))
 Run("Pick party show as", Pick("party", function(s) return (s.control or ""):find("lane%.buff%.layout%.show%-as%-bars$") end, "group show as"))

@@ -37,6 +37,29 @@ end
 -- A value control: the editor factory's widget, bound by Schema.Bind with the editor's guards around the
 -- page row's own read and write (Active scope, Enabled, the row's refresh after a write). face: a tile layout's
 -- factory (MSUF_Menu2_EditorTiles.lua) that draws the same control as a tile, or nil where it keeps the row's own.
+local function BindLabel(ctx, control, spec, decl)
+    local read, write = spec.wrapAccess(decl.readLabel, decl.writeLabel)
+    local function Get() return MSUF.UFText.CleanLabel(read()) end
+    local function Set(value)
+        if control.value == "CUSTOMTEXT" then write(MSUF.UFText.CleanLabel(value)) end
+    end
+    control._msuf2SlotEditor = function(button, value)
+        local visible = value == "CUSTOMTEXT"
+        local edit = button._msuf2CustomText
+        if visible and not edit then
+            edit = W.InlineSlotText(button)
+            button._msuf2CustomText = edit
+            M.BindTextInput(ctx, edit, Get, Set, true)
+        end
+        if edit then
+            if visible and not edit:HasFocus() then edit:SetText(Get()) end
+            edit:EnableMouse(button._msuf2AppliedEnabled ~= false)
+            edit:SetShown(visible)
+            button._msuf2Label:SetShown(not visible)
+        end
+    end
+end
+
 local function ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
     local Specs = M.EditorSpecs
     -- A switch is a single-line row; the other rows hold a title above their field (Theme.editorRow).
@@ -68,6 +91,7 @@ local function ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
                     return After(before)
                 end
         end
+        if decl.readLabel then BindLabel(ctx, control, spec, decl) end
         Schema.Bind(ctx, control, spec)
         -- The picker's cancel puts a swatch with companion state (a mode, an enable switch) back through its provider.
         if decl.state then
@@ -329,6 +353,13 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
         local refresh = after
         after = function() if refresh then refresh() end sample() end
     end
+    if decl.back then
+        local refresh = after
+        after = function()
+            if refresh then refresh() end
+            if holder and holder.RefreshBack then holder.RefreshBack() end
+        end
+    end
     local widget
     if decl.kind == "tool" then
         widget, holder = ToolRow(parent, setting, ui, width)
@@ -389,6 +420,7 @@ function SpecRows.Build(parent, setting, ui, width, scope, resolve)
     if counterpart then
         M.UnitEditorOverrides.StyleActions(holder, widget, ui, setting, scope, Enabled, widget ~= nil and widget._msuf2TileFace == true)
     end
+    if decl.back then M.UnitEditorOverrides.WireBack(holder, widget, decl.back, ctx, ui, setting, Enabled) end
     Rows.WireRefresh(holder, ctx, setting, scope, ui, Active, widget, reason and widget or nil, decl.invoke, not decl.alwaysOn and unit, decl.frame)
     building = false
     return widget, holder

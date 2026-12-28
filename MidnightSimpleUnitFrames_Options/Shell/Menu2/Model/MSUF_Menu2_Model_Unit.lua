@@ -251,13 +251,15 @@ end
 -- those values to TOPLEFT/TOP/TOPRIGHT; FRAME* keeps the new middle row
 -- unambiguous even when an old profile is imported later.
 local TEXT_ANCHORS = VTP "TOPLEFT=Top Left|TOP=Top Center|TOPRIGHT=Top Right|FRAMELEFT=Left|FRAMECENTER=Center|FRAMERIGHT=Right"
-local HP_MODES = VTP("ABSORB=Absorb|CURRENTABSORB=Current + Absorb|FULLVALUEABSORB=Full Value + Absorb|MAXABSORB=Max + Absorb|DEFICITABSORB=Deficit " ..
+local HP_MODES = VTP("HEALTHLABEL=Health Label|" ..
+    "ABSORB=Absorb|CURRENTABSORB=Current + Absorb|FULLVALUEABSORB=Full Value + Absorb|MAXABSORB=Max + Absorb|DEFICITABSORB=Deficit " ..
     "+ Absorb|CURMAXABSORB=Current / Max + Absorb|PERCENTABSORB=Percent + Absorb|CURPERCENTABSORB=Current / Percent + Absorb|" ..
     "CURMAXPERCENTABSORB=Current / Max / Percent + Absorb|MAXPERCENTABSORB=Max / Percent + Absorb|PERCENTCURABSORB=Percent / Current + Absorb|" ..
     "PERCENTMAXABSORB=Percent / Max + Absorb|PERCENTCURMAXABSORB=Percent / Current / Max + Absorb|PERCENT=Percent|CURRENT=Current|FULLVALUE=Full " ..
     "Value|MAX=Max|DEFICIT=Deficit|CURMAX=Current / Max|CURPERCENT=Current / Percent|CURMAXPERCENT=Current / Max / Percent|MAXPERCENT=Max / Percent|" ..
     "PERCENTCUR=Percent / Current|PERCENTMAX=Percent / Max|PERCENTCURMAX=Percent / Current / Max|NONE=None")
-local POWER_MODES = VTP("CURRENT=Current|MAX=Max|CURMAX=Current / Max|PERCENT=Percent|CURPERCENT=Current / Percent|CURMAXPERCENT=Current / Max / " ..
+local POWER_MODES = VTP("POWERLABEL=Power Label|SHORTLABEL=Short Label|" ..
+    "CURRENT=Current|MAX=Max|CURMAX=Current / Max|PERCENT=Percent|CURPERCENT=Current / Percent|CURMAXPERCENT=Current / Max / " ..
     "Percent|NONE=None")
 local BOSS_LAYOUT_OPTIONS = VTP("VERTICAL_DOWN=Vertical (top -> bottom)|VERTICAL_UP=Vertical (bottom -> top)|HORIZONTAL_RIGHT=Horizontal (left -> " ..
     "right)|HORIZONTAL_LEFT=Horizontal (right -> left)")
@@ -588,6 +590,58 @@ function UnitPage.SetPortraitValue(unit, key, value, reason)
         if defensive and defensive.portraitIcon == true then mask.auras = true end
     end
     M.SetUnitValue(unit, key, value, reason or "MSUF2_PORTRAIT", mask)
+end
+-- The size mode, inferred for a profile that never chose one.
+function UnitPage.PortraitSeparate(conf)
+    local mode = conf.portraitSizeMode
+    if mode == "SEPARATE" then return true end
+    if mode == "UNIFORM" or (tonumber(conf.portraitSizeOverride) or 0) > 0 then return false end
+    return (tonumber(conf.portraitWidth) or 0) > 0 or (tonumber(conf.portraitHeight) or 0) > 0
+end
+-- The size the frame draws the portrait in: an unset one follows the frame's height, an unset axis the uniform size.
+function UnitPage.PortraitSize(conf)
+    local size = tonumber(conf.portraitSizeOverride) or 0
+    if size <= 0 then size = math.max(16, (tonumber(conf.height) or 40) - 4) end
+    if not UnitPage.PortraitSeparate(conf) then return size, size end
+    local w, h = tonumber(conf.portraitWidth) or 0, tonumber(conf.portraitHeight) or 0
+    return w > 0 and w or size, h > 0 and h or size
+end
+-- One number for the portrait: its height. A portrait with a width of its own keeps its proportions.
+function UnitPage.SetPortraitHeight(unit, value)
+    local conf = GetConf(unit)
+    if not UnitPage.PortraitSeparate(conf) then
+        return UnitPage.SetPortraitValue(unit, "portraitSizeOverride", math.min(128, value), "MSUF2_PORTRAIT_SIZE")
+    end
+    local w, h = UnitPage.PortraitSize(conf)
+    value = math.min(value, 256 * h / w)
+    UnitPage.SetPortraitValue(unit, "portraitWidth", math.max(8, math.floor(w * value / h + 0.5)), "MSUF2_PORTRAIT_WIDTH")
+    UnitPage.SetPortraitValue(unit, "portraitHeight", math.max(8, math.floor(value + 0.5)), "MSUF2_PORTRAIT_HEIGHT")
+end
+local function Across(point)
+    return type(point) == "string" and (point:find("LEFT", 1, true) and -0.5 or point:find("RIGHT", 1, true) and 0.5) or 0
+end
+-- The side a free portrait stands on, from its points and offset: the stored side only places an attached one.
+function UnitPage.PortraitSide(unit)
+    local conf = GetConf(unit)
+    if conf.portraitPlacement ~= "DETACHED" then return UnitPage.NormalizePortrait(unit) == "RIGHT" and "RIGHT" or "LEFT" end
+    local center = Across(conf.portraitDetachedTo or "LEFT") * (tonumber(conf.width) or 250) + (tonumber(conf.portraitOffsetX) or 0)
+        - Across(conf.portraitDetachedPoint or "RIGHT") * (UnitPage.PortraitSize(conf))
+    return center > 0 and "RIGHT" or "LEFT", center
+end
+local function Mirror(point)
+    return (point:gsub("%u+", { LEFT = "RIGHT", RIGHT = "LEFT", TOPLEFT = "TOPRIGHT", TOPRIGHT = "TOPLEFT",
+        BOTTOMLEFT = "BOTTOMRIGHT", BOTTOMRIGHT = "BOTTOMLEFT" }))
+end
+-- Moves a free portrait to the same place on the other side. One in the middle has no other side and goes next to the frame.
+function UnitPage.SetDetachedPortraitSide(unit, side)
+    local conf = GetConf(unit)
+    local current, center = UnitPage.PortraitSide(unit)
+    if not center or center ~= 0 and current == side then return end
+    local point, to, x = Mirror(conf.portraitDetachedPoint or "RIGHT"), Mirror(conf.portraitDetachedTo or "LEFT"), -(tonumber(conf.portraitOffsetX) or 0)
+    if center == 0 then point, to, x = Mirror(side), side, 0 end
+    UnitPage.SetPortraitValue(unit, "portraitDetachedPoint", point, "MSUF2_PORTRAIT_DETACHED_POINT")
+    UnitPage.SetPortraitValue(unit, "portraitDetachedTo", to, "MSUF2_PORTRAIT_DETACHED_TO")
+    UnitPage.SetPortraitValue(unit, "portraitOffsetX", x, "MSUF2_PORTRAIT_MODE")
 end
 function UnitPage.NormalizeBossLayoutMode(value, legacyInvert)
     if type(value) == "string" and BOSS_LAYOUT_VALID[value] then return value end

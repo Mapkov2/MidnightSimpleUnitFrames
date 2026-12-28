@@ -111,6 +111,11 @@ local function ApplyPartsEnabled(parts, enabled)
 end
 local function ApplyEnabledVisuals(control, enabled)
     SetEnabledState(control, enabled)
+    local input = control._msuf2CustomText
+    if input then
+        if not enabled and input:HasFocus() then input:ClearFocus() end
+        input:EnableMouse(enabled)
+    end
     if control._msuf2DisabledReasonProxy then control._msuf2DisabledReasonProxy:SetShown(not enabled) end
     if control.SetAlpha and control._msuf2EnabledAlphaState ~= enabled then
         control._msuf2EnabledAlphaState = enabled

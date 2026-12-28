@@ -251,7 +251,8 @@ local function SetHealthTextSlotColorSecret(fs, r, g, b, a)
 end
 
 local function SetHealthTextSlotsColor(rt, setter, r, g, b, a)
-  if not rt then return false end
+  -- Captions share the physical font strings but never enter the numeric writer arrays.
+  if not rt or rt.healthHasLabel then return false end
   local slots, count = rt.healthSlots, rt.healthValueSlotCount or 0
   for i = 1, count do setter(slots[i].fs, r, g, b, a) end
   local absorbs = rt.healthAbsorbSlotCount or 0

@@ -240,10 +240,12 @@ local PLAYER_HP_WIDTH_VALUES = VTP "class=Class Resource|power=Player Power|play
 local ALT_MANA_WIDTH_VALUES = VTP "player=Player Frame|custom=Custom"
 local PLAYER_HP_SHAPE_VALUES = VTP "BAR=Bar|FOLLOW_POWER=Follow Player Power|ROUND=Round|CRYSTAL=Crystal|ORB=Orb"
 local PLAYER_HP_COLOR_VALUES = VTP "GLOBAL=Global|CLASS=Class Color|DARK=Dark Mode|GRADIENT=Health gradient"
-local PLAYER_HP_TEXT_VALUES = VTP("PERCENT=Percent|CURRENT=Current|MAX=Max|DEFICIT=Deficit|CURMAX=Current / Max|CURPERCENT=Current / Percent|"
+local PLAYER_HP_TEXT_VALUES = VTP("HEALTHLABEL=Health Label|CUSTOMTEXT=Custom Text|" ..
+    "PERCENT=Percent|CURRENT=Current|MAX=Max|DEFICIT=Deficit|CURMAX=Current / Max|CURPERCENT=Current / Percent|"
     .. "CURMAXPERCENT=Current / Max / Percent|MAXPERCENT=Max / Percent|PERCENTCUR=Percent / Current|PERCENTMAX=Percent / Max|"
     .. "PERCENTCURMAX=Percent / Current / Max|NONE=None")
-local DETACHED_POWER_SLOT_VALUES = VTP("CURRENT=Current|MAX=Max|CURMAX=Current / Max|PERCENT=Percent|CURPERCENT=Current / Percent|"
+local DETACHED_POWER_SLOT_VALUES = VTP("POWERLABEL=Power Label|SHORTLABEL=Short Label|CUSTOMTEXT=Custom Text|" ..
+    "CURRENT=Current|MAX=Max|CURMAX=Current / Max|PERCENT=Percent|CURPERCENT=Current / Percent|"
     .. "CURMAXPERCENT=Current / Max / Percent|NONE=None")
 local DETACHED_POWER_SEPARATORS = VT("", "space", "-", "-", "/", "/", "\\", "\\", "|", "|", "<", "<", ">", ">", "~", "~", ":", ":")
 local TEXT_SLOT_VALUES = VT("left", "Left", "center", "Center", "right", "Right")

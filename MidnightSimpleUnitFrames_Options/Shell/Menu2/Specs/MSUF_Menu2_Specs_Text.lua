@@ -226,7 +226,9 @@ for kind, cfg in pairs(KINDS) do
     Specs.AddRow(prefix .. "mode", function(env)
         local unit, slot, Mode, On = Env(env)
         local UP, Shared = M.UnitPage, M.UnitSectionsShared
-        local modes = kind == "power" and UP.POWER_MODES or Shared.HealthBaseModeValues(UP.HP_MODES)
+        local modes = kind == "power" and { unpack(UP.POWER_MODES) } or Shared.HealthBaseModeValues(UP.HP_MODES)
+        modes[#modes + 1] = { value = "CUSTOMTEXT", text = "Custom Text" }
+        local custom = slot.key .. "Custom"
         local function ConvertMode(value)
             local mode, oldMode = value or "NONE", Mode()
             if hasAbsorb and Shared.HealthModeHasAbsorb(oldMode) and Shared.HealthModeSupportsAbsorb(mode) then
@@ -236,6 +238,8 @@ for kind, cfg in pairs(KINDS) do
         end
         return PageProjected({ kind = "dropdown", values = modes, dependents = true, reason = TextReason(unit, cfg), enabled = On,
             beforeBind = Relabel(env.setting, cfg.valueLabel, Specs.TextFormat(unit, kind == "power", slot.hidePercentKey)),
+            readLabel = function() return UP.ReadText(unit, custom, "") end,
+            writeLabel = function(value) UP.SetText(unit, custom, value, slot.reason) end,
             previewChoice = hasAbsorb and function(conf, value) conf[slot.key] = ConvertMode(value) end or nil,
             row = { "dropdown", "mode", nil, { cfg.valueLabel, modes, 260 },
                 get = function()
@@ -813,20 +817,14 @@ local function PActive(unit) return M.UnitPage.NormalizePortrait(unit) ~= "OFF" 
 local function PConf(unit) return M.UnitPage.GetConf(unit) end
 local function PBlizzard(conf) return (conf.portraitShape or "SQUARE") == "BLIZZARD" end
 local function PFillsBar(conf) return (conf.portraitPlacement or "ATTACHED") == "OVERLAY" and (conf.portraitOverlayAlign or "LEFT") == "FULL" end
-local function PSeparate(conf)
-    local mode = conf.portraitSizeMode
-    if mode == "SEPARATE" then return true end
-    if mode == "UNIFORM" then return false end
-    if (tonumber(conf.portraitSizeOverride) or 0) > 0 then return false end
-    return (tonumber(conf.portraitWidth) or 0) > 0 or (tonumber(conf.portraitHeight) or 0) > 0
-end
+local function PSeparate(conf) return M.UnitPage.PortraitSeparate(conf) end
 local function PBordered(conf) return (conf.portraitBorderStyle or "NONE") ~= "NONE" end
 local function PDragon(conf)
     return conf.portraitDragonArtwork == true or (PBlizzard(conf) and conf.portraitBlizzardElite == true)
 end
 local GATE = {
     active = function(unit) return PActive(unit) end,
-    attached = function(unit) return PActive(unit) and (PConf(unit).portraitPlacement or "ATTACHED") == "ATTACHED" end,
+    side = function(unit) return PActive(unit) and PConf(unit).portraitPlacement ~= "OVERLAY" end,
     detached = function(unit) return PActive(unit) and PConf(unit).portraitPlacement == "DETACHED" end,
     overlay = function(unit) return PActive(unit) and PConf(unit).portraitPlacement == "OVERLAY" end,
     sizeMode = function(unit) return PActive(unit) and not PFillsBar(PConf(unit)) end,
@@ -921,7 +919,7 @@ local function PortraitReason(unit, gate)
     local bordered = W.SetValueReason("Border", nil, function() return not PActive(unit) or PBordered(c()) end)
     local notFull = W.SetValueReason("Overlay alignment", "Not Fill bar", function() return not PActive(unit) or not PFillsBar(c()) end)
     local map = {
-        attached = { portrait, W.SetValueReason("Placement", "Attached to bar", function() return GATE.attached(unit) end) },
+        side = { portrait, W.SetValueReason("Placement", "Attached to bar", function() return GATE.side(unit) end) },
         detached = { portrait, W.SetValueReason("Placement", "Detached", function() return GATE.detached(unit) end) },
         overlay = { portrait, W.SetValueReason("Placement", "Overlay on bar", function() return GATE.overlay(unit) end) },
         sizeMode = { portrait, notFull },
@@ -1063,11 +1061,15 @@ Specs.AddRow("unit.portrait.enabled", function(env)
 end)
 Specs.AddRow("unit.portrait.position", function(env)
     local unit, UP = env.unit, M.UnitPage
-    return { kind = "segment", enabled = function() return GATE.attached(unit) end, reason = PortraitReason(unit, "attached"),
+    return { kind = "segment", enabled = function() return GATE.side(unit) end, reason = PortraitReason(unit, "side"),
         row = { "segment", "portrait", "LEFT", { "Position", PortraitLists().sides, 220 },
-            get = function() return UP.NormalizePortrait(unit) == "RIGHT" and "RIGHT" or "LEFT" end,
+            get = function() return (UP.PortraitSide(unit)) end,
             write = { call = UP.SetPortraitValue, fallback = "LEFT", args = { "MSUF2_PORTRAIT_MODE" },
-                before = function(value) LastSide()[unit] = value == "RIGHT" and "RIGHT" or "LEFT" end }, --[[schema setter: J5.UnitPortrait.Position]]
+                before = function(value)
+                    value = value == "RIGHT" and "RIGHT" or "LEFT"
+                    LastSide()[unit] = value
+                    UP.SetDetachedPortraitSide(unit, value)
+                end }, --[[schema setter: J5.UnitPortrait.Position]]
             scope = unit, meta = Meta(env.ctx, unit, "portrait.position", "portraitMode") } }
 end)
 Specs.AddRow("unit.portrait.portraitsizemode", function(env)
@@ -1147,11 +1149,13 @@ FontRow("scope.override.enabled", function(P, Meta, _, _, env)
 end)
 FontRow("font.family", function(P, Meta)
     local link = Specs.SetInFrameDefaults("Global Font")
-    return FontDecl(P, P.Rows.family, Meta, function(_, linkOnly)
+    local decl = FontDecl(P, P.Rows.family, Meta, function(_, linkOnly)
         if P.Rows.family.enabled() then return nil end
         if linkOnly then return link() end
         return M.Tr("Set in All frames. Every frame uses the same font.")
     end)
+    decl.back = P.Rows.family.values
+    return decl
 end)
 local function PreviewTextStyle(which, isGroup)
     return function(conf, value, owned)

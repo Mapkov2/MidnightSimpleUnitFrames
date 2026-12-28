@@ -205,6 +205,31 @@ for _, isSecret in ipairs(NATIVE_SECRETS and { false, true } or { false }) do
     assert(Same("healed to full"):find("100%", 1, true), "the player text itself did not reach 100%")
 end
 
+do
+    local mouse, previous = player.IsMouseOver, db.player.hpTextMouseover
+    bars.playerHPBarUsePlayerText = false
+    Apply()
+    db.player.hpTextMouseover = true
+    player.IsMouseOver = function() return false end
+    h.UF.Config.Refresh()
+    assert(h.UF.Apply("player"))
+    Drain()
+    health = 53000
+    Fire("UNIT_HEALTH")
+    Drain()
+    assert(player._msufHoverHealth and player._msufHoverHealth._msufHoverPending, "no pending hidden HP")
+    bars.playerHPBarUsePlayerText = true
+    Apply()
+    assert(Same("new mirror while hidden"):find("53000", 1, true))
+    health = 54000
+    Fire("UNIT_HEALTH")
+    Drain()
+    assert(Same("hidden source with active mirror"):find("54000", 1, true))
+    db.player.hpTextMouseover = previous
+    h.UF.Config.Refresh()
+    assert(h.UF.Apply("player"))
+    player.IsMouseOver = mouse
+end
 local writes, native = 0, PHP.right.SetText
 PHP.right.SetText = function(...) writes = writes + 1 return native(...) end
 for value = 90000, 90004 do
@@ -236,6 +261,86 @@ h.UF.Config.Refresh()
 assert(h.UF.Apply("player"))
 Drain()
 
+-- The thin independent bar needs no numeric paint for an all-label layout.
+do
+    bars.playerHPBarTextEnabled, bars.playerHPBarUsePlayerText = true, false
+    bars.playerHPBarTextLeft, bars.playerHPBarTextCenter, bars.playerHPBarTextRight = "HEALTHLABEL", "NONE", "CUSTOMTEXT"
+    bars.playerHPBarTextRightCustom, bars.playerHPBarTextReverse = "Armor", false
+    local h0, size0 = bars.playerHPBarHeight, bars.playerHPBarTextSize
+    bars.playerHPBarHeight, bars.playerHPBarTextSize = 6, 15
+    Apply()
+    assert(Text(PHP.left) == "HP" and Text(PHP.right) == "Armor", "independent labels missing")
+    assert(PHP.left:GetHeight() >= 15, "font exceeds the thin HP bar text region")
+    local g, color, x = db.general, bars.playerHPBarColorMode, bars.playerHPBarTextOffsetX
+    local oldR, oldG, oldB = g.darkBarR, g.darkBarG, g.darkBarB
+    bars.playerHPBarColorMode, bars.playerHPBarTextOffsetX = "DARK", -31
+    g.darkBarR, g.darkBarG, g.darkBarB = 0.07, 0.07, 0.07
+    h.UF.Config.RefreshSettingsCache()
+    Apply()
+    assert(PHP.left:GetTextColor() == 1, "caption disappeared into a dark fill")
+    g.darkBarR, g.darkBarG, g.darkBarB = 0.4, 0.95, 0.5
+    h.UF.Config.RefreshSettingsCache()
+    Apply()
+    local red, green = PHP.left:GetTextColor()
+    assert(red == 0.4 and green == 0.95, "bright accent was lost")
+    bars.playerHPBarColorMode, bars.playerHPBarTextOffsetX = color, x
+    g.darkBarR, g.darkBarG, g.darkBarB = oldR, oldG, oldB
+    h.UF.Config.RefreshSettingsCache()
+    bars.playerHPBarTextSize = 22
+    Apply()
+    assert(PHP.left:GetHeight() >= 22, "text region stale after font size change")
+    bars.playerHPBarHeight, bars.playerHPBarTextSize = h0, size0
+    Apply()
+    local writes, original = 0, PHP.left.SetText
+    PHP.left.SetText = function(...) writes = writes + 1 return original(...) end
+    for i = 1, 25 do health = 50000 + i Fire("UNIT_HEALTH") end
+    Drain()
+    assert(writes == 0, "fixed label repainted on health tick")
+    PHP.left.SetText = nil
+    bars.playerHPBarTextReverse, bars.playerHPBarTextRight = true, "CURRENT"
+    Apply()
+    assert(Text(PHP.right) == "HP" and Text(PHP.left):find("50025"), "mixed reverse slots")
+    bars.playerHPBarUsePlayerText, bars.playerHPBarTextReverse = true, false
+    Apply()
+end
+-- Switching from independent captions to a numeric-free mirror must not drop its source.
+do
+    local conf = db.player
+    local left, mid, right, custom = conf.textLeft, conf.textCenter, conf.textRight, conf.textLeftCustom
+    local show, wasSecret = conf.showHP, secretHealth
+    local function Refresh()
+        h.UF.Config.Refresh()
+        assert(h.UF.Apply("player"))
+        Apply()
+    end
+    conf.showHP, conf.textLeft, conf.textCenter, conf.textRight = true, "HEALTHLABEL", "NONE", "NONE"
+    for _, protected in ipairs({ false, NATIVE_SECRETS }) do
+        secretHealth = protected
+        conf.textLeft = "HEALTHLABEL"
+        Refresh()
+        assert(Same("only HP", player.hpTextLeft, PHP.left) == "HP")
+        conf.textLeft, conf.textLeftCustom = "CUSTOMTEXT", "Life"
+        Refresh()
+        assert(Same("only custom", player.hpTextLeft, PHP.left) == "Life")
+        conf.showHP = false
+        Refresh()
+        assert(not PHP.left:IsShown() or Text(PHP.left) == "", "hidden player caption leaked")
+        conf.showHP = true
+    end
+    local mode, before, previousMax = db.general.colorHealthTextByHealth, health, secretMaximum
+    db.general.colorHealthTextByHealth, secretHealth, secretMaximum = "HEALTH", false, false
+    conf.textLeft = "HEALTHLABEL"
+    Refresh()
+    health = 22000
+    Fire("UNIT_HEALTH")
+    Drain()
+    assert(Same("queued mirror color", player.hpTextLeft, PHP.left) == "HP")
+    assert(player._msufTextRuntime._textGradientPct == 22, "mirror missed the 22% health tick")
+    db.general.colorHealthTextByHealth, health, secretMaximum = mode, before, previousMax
+    conf.textLeft, conf.textCenter, conf.textRight, conf.textLeftCustom = left, mid, right, custom
+    conf.showHP, secretHealth = show, wasSecret
+    Refresh()
+end
 -- A login while the player frame's load condition hides it.
 local function LoginWithHiddenPlayer()
     health, absorb, secretMaximum, secretHealth = 60000, 0, false, NATIVE_SECRETS
