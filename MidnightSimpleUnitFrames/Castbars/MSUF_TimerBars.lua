@@ -123,6 +123,11 @@ end
 function Bars.IsPreview()
     return editing or manualPreview
 end
+local function SetVisible(state, visible)
+    if state.lastShown == visible then return end
+    state.frame:SetShown(visible)
+    state.lastShown = visible
+end
 local function Clear(state)
     if state.wakeAt then
         MSUF.Scheduler.CancelScheduled(state)
@@ -130,10 +135,9 @@ local function Clear(state)
     end
     state.active, state.paused, state.deadline, state.lastSecond = false, false, nil, nil
     if not state.frame then return end
-    if state.enabled and Bars.IsPreview() then
-        Bars.Paint(state, Clock(), true)
-        state.frame:Show()
-    else state.frame:Hide() end
+    local preview = state.enabled and Bars.IsPreview()
+    if preview then Bars.Paint(state, Clock(), true) end
+    SetVisible(state, preview == true)
 end
 -- A countdown hidden behind the native numbers needs only its final wakeup.
 for _, state in pairs(byCountdown) do
@@ -164,7 +168,7 @@ local function Show(state, now)
         state.value = math.max(0, state.deadline - now) * 1000
     end
     if visible then Bars.Paint(state, now, preview) end
-    state.frame:SetShown(visible == true)
+    SetVisible(state, visible == true)
 end
 local function StartMirror(timer, value, maximum, scale, paused, label)
     if not Public(timer) or type(timer) ~= "string" then return end

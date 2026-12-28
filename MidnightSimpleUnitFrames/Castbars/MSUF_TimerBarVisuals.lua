@@ -21,6 +21,7 @@ end
 -- A timer's own text choices answer for those keys in a view of the profile;
 -- every other key, and every choice left empty, reads the profile itself.
 local function TextSource(state, general)
+    state.showTime = Castbars.Visuals.ShowTimeForUnit(general, "player")
     local view = state.textSource
     if not view then
         view = setmetatable({}, { __index = general })
@@ -107,6 +108,7 @@ function Bars.ApplyStyle(state)
     frame.statusBar:SetReverseFill(Castbars.Utils.GetReverseFillSafe(frame, true) == true)
     Castbars.Core.ApplyCastbarSparkVisual(frame, general)
     state.lastSecond, state.lastLabel = nil, nil
+    state.lastWarning, state.lastAlpha, state.lastShown = nil, nil, nil
 end
 function Bars.CreateMenuPreview(parent, id)
     local state = { previewOnly = true, id = id }
@@ -138,21 +140,28 @@ function Bars.Paint(state, now, preview)
         frame.castText:SetText(label)
         state.lastLabel = label
     end
-    local seconds = math.max(0, math.ceil(preview and 65 or state.value / 1000))
-    if state.lastSecond ~= seconds then
-        local format = state.timeFormat
-        if format and format ~= "CURRENT" then
-            frame.timeText:SetText(TimeText(format, seconds, math.ceil((preview and 100000 or state.maximum) / 1000)))
-        elseif seconds >= 60 then frame.timeText:SetFormattedText("%d:%02d", math.floor(seconds / 60), seconds % 60)
-        else frame.timeText:SetFormattedText("%d", seconds) end
-        state.lastSecond = seconds
+    if state.showTime then
+        local seconds = math.max(0, math.ceil(preview and 65 or state.value / 1000))
+        if state.lastSecond ~= seconds then
+            local format = state.timeFormat
+            if format and format ~= "CURRENT" then
+                frame.timeText:SetText(TimeText(format, seconds, math.ceil((preview and 100000 or state.maximum) / 1000)))
+            elseif seconds >= 60 then frame.timeText:SetFormattedText("%d:%02d", math.floor(seconds / 60), seconds % 60)
+            else frame.timeText:SetFormattedText("%d", seconds) end
+            state.lastSecond = seconds
+        end
     end
     frame.statusBar:SetValue(fraction)
-    local r, g, b, alpha = state.r, state.g, state.b, 1
-    if state.lowWarning and (preview or not state.rising) and fraction * 100 <= state.warningPercent then
-        r, g, b = 1, 0.1, 0.1
-        if not preview and not state.paused then alpha = 0.45 + 0.55 * math.abs(math.sin(now * 6)) end
+    local warning = state.lowWarning and (preview or not state.rising) and fraction * 100 <= state.warningPercent
+    if state.lastWarning ~= warning then
+        if warning then frame.statusBar:SetStatusBarColor(1, 0.1, 0.1)
+        else frame.statusBar:SetStatusBarColor(state.r, state.g, state.b) end
+        state.lastWarning = warning
     end
-    frame.statusBar:SetStatusBarColor(r, g, b)
-    frame:SetAlpha(alpha)
+    local alpha = 1
+    if warning and not preview and not state.paused then alpha = 0.45 + 0.55 * math.abs(math.sin(now * 6)) end
+    if state.lastAlpha ~= alpha then
+        frame:SetAlpha(alpha)
+        state.lastAlpha = alpha
+    end
 end
