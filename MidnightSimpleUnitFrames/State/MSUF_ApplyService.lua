@@ -690,10 +690,6 @@ end
 local function RefreshGroupFonts(scope)
     return RefreshGroupScope(scope, MSUF.GF.RefreshFonts)
 end
-local function RefreshGroupVisuals(mask)
-    MSUF.GF.RefreshVisuals(nil, mask or MSUF.GF.DIRTY_VISUAL)
-    return true
-end
 local function RefreshGroupBarVisuals(mask, scope)
     return RefreshGroupScope(scope, MSUF.GF.RefreshVisuals, mask or MSUF.GF.DIRTY_VISUAL)
 end

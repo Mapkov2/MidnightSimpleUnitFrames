@@ -62,13 +62,10 @@ local type = type
 local tonumber = tonumber
 local CreateFrame = CreateFrame
 local InCombatLockdown = InCombatLockdown
-local RegisterUnitWatch = RegisterUnitWatch
 local UnregisterUnitWatch = UnregisterUnitWatch
-local UnitWatchRegistered = UnitWatchRegistered
 local RegisterStateDriver = RegisterStateDriver
 local UIParent = UIParent
 local issecretvalue = issecretvalue
-local UnitGUID = UnitGUID
 
 local COOLDOWN_ANCHORS = {
   EssentialCooldownViewer = true,
