@@ -187,12 +187,25 @@ do
     local function Expect(value)
         assert(menu.GetGameplayMeleeSpellID(g) == value and runtime(g) == value, "wrong fallback spell, expected " .. value)
     end
+    local warning
+    menu.ShowStatusFeedback = function(message) warning = message end
+    scope.C_Spell = { GetSpellInfo = function(text) if text == "Hit" then return { spellID = 100 } end end }
+    assert(menu.SetGameplayMeleeSpellID("Hit") == 100)
+    assert(menu.SetGameplayMeleeSpellID("|Hspell:100|h[Hit]|h") == 100)
     assert(menu.SetGameplayMeleeSpellID("100") == 100)
+    menu.SetGameplayMeleeSpellID("Hitt")
+    assert(warning == "Check the spell name or ID." and g.nameplateMeleeSpellID == 100, "a typo cleared the shared spell")
+    for _, invalid in ipairs({ "-1", "12.5", "2147483647" }) do
+        assert(menu.SetGameplayMeleeSpellID(invalid) == false)
+        Expect(100)
+    end
     for _, key in ipairs({ "class", "spec" }) do
         g.meleeSpellPerClass, g.meleeSpellPerSpec = key == "class", key == "spec"
         menu.SeedGameplayMeleeSpellScope(key)
         Expect(100)
         assert(menu.SetGameplayMeleeSpellID("200") == 200)
+        menu.SetGameplayMeleeSpellID("Hitt")
+        Expect(200)
         Expect(200)
         assert(g.nameplateMeleeSpellID == 100, key .. " edit replaced the shared spell")
         class, spec = "MAGE", 62
