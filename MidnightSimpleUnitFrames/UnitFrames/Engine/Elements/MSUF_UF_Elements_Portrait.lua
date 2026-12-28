@@ -96,23 +96,23 @@ local PORTRAIT_MASKS = Visuals.PORTRAIT_MASKS or {
   CIRCLE = ADDON_PATH .. "\\Media\\Masks\\circle_mask.tga",
   ROUNDED = ADDON_PATH .. "\\Media\\Masks\\rounded_mask.tga",
   DIAMOND = ADDON_PATH .. "\\Media\\Masks\\diamond_mask.tga",
+  SHIELD = ADDON_PATH .. "\\Media\\Masks\\shield_mask.png",
 }
 --- Shape-aware feather masks are resolved once at addon load. Portrait.Apply
 --- only indexes these tables when a compiled spec changes; gameplay events
 --- never build paths, calculate gradients, or revisit the mask selection.
 local PORTRAIT_SOFT_EDGE_MASKS = Visuals.PORTRAIT_SOFT_EDGE_MASKS
 if not PORTRAIT_SOFT_EDGE_MASKS then
-  PORTRAIT_SOFT_EDGE_MASKS = { SQUARE = {}, CIRCLE = {}, ROUNDED = {}, DIAMOND = {} }
+  PORTRAIT_SOFT_EDGE_MASKS = { SQUARE = {}, CIRCLE = {}, ROUNDED = {}, DIAMOND = {}, SHIELD = {} }
   local squareRoot = ADDON_PATH .. "\\Media\\Masks\\texture_layer_edge_softness_"
-  local circleRoot = ADDON_PATH .. "\\Media\\Masks\\portrait_edge_softness_circle_"
-  local roundedRoot = ADDON_PATH .. "\\Media\\Masks\\portrait_edge_softness_rounded_"
-  local diamondRoot = ADDON_PATH .. "\\Media\\Masks\\portrait_edge_softness_diamond_"
+  local portraitRoot = ADDON_PATH .. "\\Media\\Masks\\portrait_edge_softness_"
   for level = 1, 15 do
     local suffix = (level < 10 and "0" or "") .. tostring(level) .. ".png"
     PORTRAIT_SOFT_EDGE_MASKS.SQUARE[level] = squareRoot .. suffix
-    PORTRAIT_SOFT_EDGE_MASKS.CIRCLE[level] = circleRoot .. suffix
-    PORTRAIT_SOFT_EDGE_MASKS.ROUNDED[level] = roundedRoot .. suffix
-    PORTRAIT_SOFT_EDGE_MASKS.DIAMOND[level] = diamondRoot .. suffix
+    PORTRAIT_SOFT_EDGE_MASKS.CIRCLE[level] = portraitRoot .. "circle_" .. suffix
+    PORTRAIT_SOFT_EDGE_MASKS.ROUNDED[level] = portraitRoot .. "rounded_" .. suffix
+    PORTRAIT_SOFT_EDGE_MASKS.DIAMOND[level] = portraitRoot .. "diamond_" .. suffix
+    PORTRAIT_SOFT_EDGE_MASKS.SHIELD[level] = portraitRoot .. "shield_" .. suffix
   end
 end
 Visuals.PORTRAIT_SOFT_EDGE_MASKS = PORTRAIT_SOFT_EDGE_MASKS
@@ -131,6 +131,7 @@ local SHAPED_PORTRAIT_BORDER = {
   CIRCLE = true,
   ROUNDED = true,
   DIAMOND = true,
+  SHIELD = true,
 }
 --- Beveled ring art, one file per portrait shape. The art is greyscale so the
 --- configured border colour tints it: white reads as steel, a warm colour gives
@@ -140,6 +141,7 @@ local PORTRAIT_RING_ART = Visuals.PORTRAIT_RING_ART or {
   CIRCLE = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_circle.tga",
   ROUNDED = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_rounded.tga",
   DIAMOND = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_diamond.tga",
+  SHIELD = ADDON_PATH .. "\\Media\\Borders\\msuf_portrait_ring_shield.png",
 }
 --- Pre-baked 90 degree rotations for the 8-argument SetTexCoord form
 --- (ULx,ULy, LLx,LLy, URx,URy, LRx,LRy). The art is lit from the top, so these

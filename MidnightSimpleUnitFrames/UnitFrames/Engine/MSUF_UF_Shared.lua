@@ -243,7 +243,7 @@ end
 --- portrait mask plus the untinted gold ring cut from Blizzard's frame atlas.
 --- Unit frames only; the group compiler keeps its own shape set without it.
 function Shared.NormalizePortraitShape(shape)
-  if shape == "CIRCLE" or shape == "ROUNDED" or shape == "DIAMOND" or shape == "BLIZZARD" then
+  if shape == "CIRCLE" or shape == "ROUNDED" or shape == "DIAMOND" or shape == "SHIELD" or shape == "BLIZZARD" then
     return shape
   end
   return "SQUARE"
@@ -380,7 +380,7 @@ end
 --- shipped mask art (circle_mask, rounded_mask, diamond_mask and the Blizzard
 --- contour). A PlayerModel cannot be masked, so a shaped 3D portrait keeps its
 --- model inside this square while background, ring and border keep the shape.
-local PORTRAIT_MODEL_INSETS = { SQUARE = 1, CIRCLE = 0.70, ROUNDED = 0.90, DIAMOND = 0.49, BLIZZARD = 0.66 }
+local PORTRAIT_MODEL_INSETS = { SQUARE = 1, CIRCLE = 0.70, ROUNDED = 0.90, DIAMOND = 0.49, SHIELD = 0.76, BLIZZARD = 0.66 }
 --- Facing in radians for the Flip option: a model cannot be mirrored, so Flip
 --- turns it a quarter towards the viewer's right instead.
 local PORTRAIT_MODEL_FLIP_FACING = 0.5

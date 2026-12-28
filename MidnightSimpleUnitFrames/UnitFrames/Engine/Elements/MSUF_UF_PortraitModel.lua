@@ -141,6 +141,7 @@ local MASKS = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\Masks\\"
 local RING_HOLES = {
   CIRCLE = MASKS .. "portrait_model_hole_circle.tga",
   ROUNDED = MASKS .. "portrait_model_hole_rounded.tga",
+  SHIELD = MASKS .. "portrait_model_hole_shield.png",
   DIAMOND = MASKS .. "portrait_model_hole_diamond.tga",
 }
 local RING_HOLE_PAD = 0.5
