@@ -81,6 +81,42 @@ return function(world, w)
         end
         return frame
     end
+    -- Copy is an explicit action, like Save. A mouse click can blur the channel first.
+    do
+        local owner = { r = 0, g = 1, b = 0 }
+        function owner:GetRGB() return self.r, self.g, self.b end
+        function owner:SetRGB(r, g, b) self.r, self.g, self.b = r, g, b end
+        local other = { r = 0, g = 0, b = 1, GetRGB = owner.GetRGB, SetRGB = owner.SetRGB }
+        local picker = M.Widgets.OpenColorContextPicker("RGB", { owner, other })
+        picker:SetAdvanced(true)
+        local red = picker.rgb[1]
+        red:SetFocus()
+        red:SetText("17")
+        world.FireScript(red, "OnTextChanged", true)
+        red:ClearFocus()
+        picker.copy:Click("LeftButton")
+        assert(picker.hex:GetText() == "#11FF00" and owner.r == 17 / 255,
+            "Copy selected the previous HEX value after an RGB edit")
+        picker.hex:ClearFocus()
+        local dropdown, picked = M.Widgets.OpenDropdown
+        M.Widgets.OpenDropdown = function(_, _, _, choose) picked = choose return true end
+        local function Switch(box, text, target)
+            picked = nil
+            box:SetText(text)
+            world.FireScript(box, "OnTextChanged", true)
+            picker.selector:Click("LeftButton")
+            if picked then picked(target) end
+        end
+        Switch(picker.hex, "#112233", other)
+        assert(picker.owner == other and owner.g == 34 / 255, "changing targets dropped the HEX edit")
+        Switch(picker.rgb[1], "35", owner)
+        assert(picker.owner == owner and other.r == 35 / 255, "changing targets dropped the RGB edit")
+        Switch(picker.hex, "bad hex", other)
+        assert(picker.owner == owner and picker.hex:GetText() == "bad hex", "invalid HEX silently switched targets")
+        M.Widgets.OpenDropdown = dropdown
+        picker.cancel:Click("LeftButton")
+        assert(owner.r == 0 and owner.g == 1 and other.r == 0, "Cancel kept the colors submitted by Copy or switching targets")
+    end
     local function OpenPicker(button)
         local open, panel = M.Widgets.OpenColorContextPicker
         M.Widgets.OpenColorContextPicker = function(...)

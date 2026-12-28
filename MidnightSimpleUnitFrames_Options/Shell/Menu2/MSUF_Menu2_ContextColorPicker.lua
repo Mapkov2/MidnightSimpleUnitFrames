@@ -817,6 +817,7 @@ function Picker.EnsureAdvancedCard(panel)
     local copy = FlatButton("Copy", "copy")
     panel.copy = copy
     copy:SetScript("OnClick", function()
+        if not panel.owner or not CommitInput(panel) then return end
         hex:SetFocus()
         hex:HighlightText()
         if M.ShowStatusFeedback then M.ShowStatusFeedback("Press Ctrl+C to copy the HEX color.", "info", 2) end
@@ -964,6 +965,8 @@ function Picker.DefineContextList(panel)
             if W.CloseDropdown then W.CloseDropdown({ immediate = true }) end
             return
         end
+        -- Submit the old target before reading its swatch or handing off to another color.
+        if not CommitInput(self) then return end
         local values = self._ownerDropdownValues or {}
         self._ownerDropdownValues = values
         local owners = self.owners or {}
