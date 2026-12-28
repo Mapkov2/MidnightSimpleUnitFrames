@@ -1,6 +1,6 @@
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
-local w = World.Open(root, client, {
+local options = {
     beforeCore = function(fixture)
         World.InstallNativeUnitInputs(fixture)
         local env = fixture.env
@@ -34,7 +34,84 @@ local w = World.Open(root, client, {
         end
     end,
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
-})
+}
+local function ColorsHistory(editFirst)
+    local menu = World.Open(root, client, { clientScriptBindings = true, tocMetadata = true, keepFlush = true,
+        beforeCore = function(fixture)
+            options.beforeCore(fixture)
+            fixture.env.MAX_TOTEMS = 4
+        end })
+    local M = menu.M
+    local tabs, mode = "preview.scope.selector", "appearance.bar.mode"
+    local function Settle()
+        menu:RunTimers(12000)
+        assert(#menu.world.widgets.timers == 0, "Colors timer backlog")
+        assert(#menu.world.reported == 0, table.concat(menu.world.reported, "\n"))
+    end
+    local function Select(id, value)
+        local row = assert(M.RuntimeControlCatalog.Get("menu2.opt.colors.advanced." .. id), id).widget
+        for _, button in ipairs(row.buttons) do
+            if button._msuf2Value == value then
+                assert(button:IsEnabled() and button:IsVisible(), value)
+                World.FireScript(button, "OnClick", "LeftButton")
+                Settle()
+                assert(row:GetValue() == value, value)
+                return
+            end
+        end
+        error("missing " .. value)
+    end
+    local function Steps(undo, redo)
+        local state = M.GetHistoryState()
+        assert(state.undoCount == undo and state.redoCount == redo,
+            "Colors expected " .. undo .. "/" .. redo .. " steps, got " .. state.undoCount .. "/" .. state.redoCount)
+    end
+    assert(menu:Select("opt_colors") ~= false)
+    Settle()
+    assert(not M.CheckpointHistory("Colors", "test:open"), "opening Colors left an unrecorded profile change")
+    local positions = {}
+    for _, key in ipairs({ "gf_party", "gf_raid" }) do
+        local conf = M.EnsureDB()[key]
+        assert(conf.positionMode == "GRID_CENTER_V1", key .. " already migrated")
+        positions[key] = { conf.offsetX - conf.positionMigrationDX, conf.offsetY - conf.positionMigrationDY }
+    end
+    Steps(0, 0)
+    if editFirst then Select(mode, "dark") end
+    local count = editFirst and 1 or 0
+    Steps(count, 0)
+    Select(tabs, "group")
+    Steps(count, 0)
+    if not editFirst then
+        Select(tabs, "unit")
+        Select(mode, "dark")
+        Steps(1, 0)
+    end
+    for _, change in ipairs(M.historyUndo[1].diff) do
+        local path = change.path
+        if positions[path[2]] then
+            assert(path[3] ~= "offsetX" and path[3] ~= "offsetY" and not path[3]:match("^position"),
+                "Dark inherited " .. table.concat(path, "."))
+        end
+    end
+    assert(M.Undo())
+    Settle()
+    assert(M.EnsureDB().general.barMode == "class", "one Undo must take back Dark")
+    Select(tabs, "unit")
+    Select(tabs, "group")
+    Steps(0, 1)
+    assert(M.Redo())
+    Settle()
+    Steps(1, 0)
+    assert(M.EnsureDB().general.barMode == "dark")
+    for key, expected in pairs(positions) do
+        local conf = M.EnsureDB()[key]
+        assert(conf.positionMode == "GRID_BOUNDS_V2" and conf.offsetX == expected[1] and conf.offsetY == expected[2]
+            and not conf.positionMigrationCount and not conf.positionMigrationDX and not conf.positionMigrationDY, key)
+    end
+end
+ColorsHistory(true)
+ColorsHistory(false)
+local w = World.Open(root, client, options)
 local M, core, db = w.M, w.core, w.env.MSUF_DB
 local function Click(widget) World.FireScript(widget, "OnClick", "LeftButton") end
 local said

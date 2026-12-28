@@ -657,6 +657,7 @@ function PainterBuild.Selector(state)
     local pageW = tonumber(builder.width) or tonumber(ctx.width) or 720
     local selectorOpts = {
         values = selectorValues,
+        history = false,
         width = pageW,
         label = "Editing",
         labelWidth = 64,

@@ -1010,7 +1010,7 @@ function W.ScopeOverrideBar(ctx, section, opts)
         -- A scope switch the page stores in the profile stays undoable; a
         -- click on the scope already shown records nothing.
         btn:SetScript("OnClick", function(self)
-            if bar:SetValue(item.value) then
+            if bar:SetValue(item.value) and opts.history ~= false then
                 M.CheckpointHistory(self:GetText() or "Scope", "button:" .. tostring(self))
             end
         end)

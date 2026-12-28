@@ -453,6 +453,19 @@ local function CopySpecialStyleValue(value)
     for key, child in pairs(value) do out[key] = CopySpecialStyleValue(child) end
     return out
 end
+local function StoreSpecialStyle(record, entry, placed)
+    local stylePlaced = record and type(record.placed) == "table" and record.placed or nil
+    if stylePlaced then
+        entry.placed = placed
+        for name in pairs(A3._specialCustomStylePlacedKeys) do
+            if stylePlaced[name] ~= nil then placed[name] = CopySpecialStyleValue(stylePlaced[name]) end
+        end
+    end
+    if record and type(record.frame) == "table" then
+        entry.frame = CopySpecialStyleValue(record.frame)
+    end
+    entry._msufA3LocalStyleFromShared_v1 = true
+end
 CustomConfig.ResolveSpecialCustomStyle = function(auras, unit, index, entry)
     local placed = type(entry) == "table" and type(entry.placed) == "table" and entry.placed or {}
     local frame = type(entry) == "table" and type(entry.frame) == "table" and entry.frame or nil
@@ -463,19 +476,17 @@ CustomConfig.ResolveSpecialCustomStyle = function(auras, unit, index, entry)
     local styles = shared and type(shared.specialStyles) == "table" and shared.specialStyles or nil
     local key = unit == "player" and "playerDefensives" or "targetDots"
     local record = styles and type(styles[key]) == "table" and styles[key] or nil
-    local stylePlaced = record and type(record.placed) == "table" and record.placed or nil
-    if stylePlaced then
-        entry.placed = placed
-        for name in pairs(A3._specialCustomStylePlacedKeys) do
-            if stylePlaced[name] ~= nil then placed[name] = CopySpecialStyleValue(stylePlaced[name]) end
-        end
+    local history = MSUF.History
+    -- First-time preview compilation can migrate the saved item outside a menu edit.
+    if history and not history.IsHistoryCapturing() and history.GetHistoryState().activeSurfaces > 0
+        and history.EnsureDB().auras3 == auras then
+        local path = { "auras3", "customContainers", "perUnit", UnitCustomContainerScope(unit), "items", index }
+        if not record then path[7] = "_msufA3LocalStyleFromShared_v1" end
+        history.MaterializeHistoryDefaults(path, function() StoreSpecialStyle(record, entry, placed) end)
+    else
+        StoreSpecialStyle(record, entry, placed)
     end
-    if record and type(record.frame) == "table" then
-        entry.frame = CopySpecialStyleValue(record.frame)
-        frame = entry.frame
-    end
-    entry._msufA3LocalStyleFromShared_v1 = true
-    return placed, frame
+    return placed, type(entry.frame) == "table" and entry.frame or nil
 end
 
 --- Spell catalog lookup for a Buff Reminder placeholder. Spell art is plain
