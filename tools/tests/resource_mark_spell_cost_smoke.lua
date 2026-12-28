@@ -102,7 +102,10 @@ local function Region()
     function r:SetShown(v) self.shown = v end
     function r:Hide() self.shown = false end
     function r:GetStatusBarColor() return 1, 1, 1, 1 end
-    function r:SetStatusBarColor() end
+    function r:SetStatusBarColor(red, green, blue, alpha)
+        self.writes, self.red, self.alpha = (self.writes or 0) + 1, red, alpha
+        if self.onColor then self.onColor(self, red, green, blue, alpha) end
+    end
     function r:HookScript() end
     function r:SetScript(_, fn) self.event = fn end
     function r:RegisterEvent(e) self.registered[e] = true end
@@ -115,11 +118,11 @@ end
 local created = {}
 function CreateFrame() local r = Region() created[#created+1] = r return r end
 function InCombatLockdown() return combat end
-function hooksecurefunc() end
+function hooksecurefunc(region, method, fn) assert(method == "SetStatusBarColor") region.onColor = fn end
 function wipe(t) for k in pairs(t) do t[k] = nil end end
 local bar, events = Region(), Region()
 local rule = { target = "PLAYER", mode = "SPELL", spellID = 123, mark = true }
-local power, token = 3, "ENERGY"
+local power, token, amount, restricted = 3, "ENERGY", 30, nil
 local maxima, reads = { [0] = 100, [3] = 100 }, 0
 local function Maximum(unit, id)
     assert(unit == "player")
@@ -129,7 +132,8 @@ end
 local E = { CP = {}, AM = {}, db = { bars = { resourceMarks = { rule } } }, events = events,
     NotSecret = MSUF.Secrets.NotSecret, GetPlayerFrame = function() return { targetPowerBar = bar } end,
     UnitPowerType = function() return power, token end, UnitPowerMax = Maximum,
-    UnitPower = function() return 30 end, SupportsEvent = function() return true end }
+    UnitPowerPercent = function() if restricted ~= nil then return restricted end return amount / 100 end,
+    UnitPower = function() return amount end, SupportsEvent = function() return true end }
 local marks = B.ResourceMarks(E)
 E.RequestRefresh = marks.Refresh
 marks.Refresh()
@@ -229,6 +233,80 @@ rule.enabled = false
 marks.Refresh()
 Check(not mark.shown and next(events.registered) == nil, "disabled waiting mark kept a subscription")
 rule.enabled, maxima[0] = true, 100
+rule.value = 30
+
+-- The owner can replace the threshold colour even when the resource stays in the same band.
+do
+    rule.threshold, rule.color = true, { .2, 1, 1 }
+    for _, target in ipairs({ "PLAYER", "ALTMANA" }) do
+        rule.target, amount = target, 30
+        E.AM = { visible = true, bar = bar }
+        local function Sample(value)
+            amount = value
+            events.event(events, "UNIT_POWER_FREQUENT", "player", target == "PLAYER" and "ENERGY" or "MANA")
+        end
+        marks.Refresh()
+        local writes = bar.writes
+        Check(bar.red == .2, target .. " threshold not applied")
+        for value = 31, 40 do Sample(value) end
+        Check(bar.writes == writes, target .. " repainted an unchanged threshold")
+        Sample(29)
+        Check(bar.red == 1 and bar.writes == writes + 1, "base colour not restored")
+        Sample(30)
+        Check(bar.red == .2 and bar.writes == writes + 2, "boundary change lost")
+        bar:SetStatusBarColor(1, 1, 1, .6)
+        Check(bar.red == .2 and bar.alpha == .6, "external colour or alpha change lost")
+        marks.Disable()
+        Check(bar.red == 1, "disable retained threshold colour")
+    end
+    rule.target, rule.threshold, E.AM = "PLAYER", nil, {}
+end
+
+-- The client curve and the public step lookup share the same ordered boundaries.
+do
+    local oldCurve, oldColor, oldEnum = C_CurveUtil, CreateColor, Enum
+    local function Color(r, g, b)
+        return { GetRGB = function() return r, g, b end, SetRGBA = function(_, x, y, z) r, g, b = x, y, z end }
+    end
+    CreateColor, Enum = Color, { LuaCurveType = { Step = 1 } }
+    local points, opaque = {}, Secrets.New("number")
+    local curve = {}
+    function curve:SetType(kind) Check(kind == 1, "wrong threshold curve type") end
+    function curve:ClearPoints() wipe(points) end
+    function curve:AddPoint(fraction, color) points[fraction] = color end
+    function curve:Evaluate(sample)
+        Check(rawequal(sample, opaque), "expected a protected sample")
+        return Color(opaque, opaque, opaque)
+    end
+    C_CurveUtil = { CreateColorCurve = function() return curve end }
+    MSUF.Client.SecretCaps = true
+    local function Rule(value, direction, red)
+        return { target = "PLAYER", mode = "PERCENT", value = value, threshold = true, direction = direction, color = { red, 1, 1 } }
+    end
+    E.db.bars.resourceMarks = { Rule(70, "ABOVE", .7), Rule(35, "BELOW", .1), Rule(70, "ABOVE", .8), Rule(95, "ABOVE", .9) }
+    marks.Refresh()
+    local function Sample(value)
+        amount = value
+        events.event(events, "UNIT_POWER_FREQUENT", "player", "ENERGY")
+    end
+    for _, value in ipairs({ 0, 34, 35, 69, 70, 71, 95, 100, 34, 99, 36, 76 }) do
+        Sample(value)
+        local expected = value < 35 and .1 or value < 70 and 1 or value < 95 and .8 or .9
+        Check(bar.red == expected, "wrong threshold at " .. value)
+    end
+    Check(points[.35]:GetRGB() == 1 and points[.70]:GetRGB() == .8, "curve and public rule priority disagree")
+    local finish = Secrets.Watch(source, { strict = true })
+    restricted = opaque
+    Sample(76)
+    restricted = nil
+    Check(rawequal(bar.red, opaque), "restricted colour lost on the way to the bar")
+    Sample(76)
+    Check(bar.red == .8, "plain colour did not resume after a protected sample")
+    Check(#finish() == 0, "protected threshold sample was inspected")
+    marks.Disable()
+    C_CurveUtil, CreateColor, Enum = oldCurve, oldColor, oldEnum
+    MSUF.Client.SecretCaps = nil
+end
 
 -- A form change in combat brings back the current marks only: a slot whose mark
 -- was deleted, or belongs to another form's power, stays hidden.

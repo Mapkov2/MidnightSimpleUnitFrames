@@ -106,22 +106,14 @@ local function Number(v) return E.NotSecret(v) and type(v) == "number" and v == 
 -- the base colour. Compile builds the step curve from the same rules, so both
 -- agree for every fraction in [0, 1].
 local function RuleColor(view, fraction)
-    local color
-    for _, rule in ipairs(view.rules) do
+    local rules = view.rules
+    for i = #rules, 1, -1 do
+        local rule = rules[i]
         if rule.threshold and ((rule.direction == "BELOW" and fraction < rule.fraction)
             or (rule.direction ~= "BELOW" and fraction >= rule.fraction)) then
-            color = rule.color
+            return rule.color
         end
     end
-    return color
-end
--- A plain percentage through the curve, or through the rules on a client
--- without curves.
-local function EvaluatePlain(view, percent)
-    if view.curve then return view.curve:EvaluateUnpacked(percent) end
-    local color = RuleColor(view, percent)
-    if color then return color[1], color[2], color[3] end
-    return view.r, view.g, view.b
 end
 -- What a view's power reads: a plain fraction, or nil and whether the client
 -- restricts it (then only its native curve evaluation may see the value).
@@ -175,10 +167,8 @@ local function PaintNative(view, percent)
     view.pr = nil
     Write(view, color:GetRGB())
 end
--- A class resource pip: the rule colour, or the pip's own base colour. The
--- plain colour is stamped, so a tick that keeps it writes nothing; an owner
--- write clears the stamp (View).
-local function PaintPip(view, color)
+-- Only plain samples reach these rules. An owner write invalidates the last colour, including alpha changes.
+local function PaintPlain(view, color)
     local r, g, b
     if color then r, g, b = color[1], color[2], color[3] else r, g, b = view.r, view.g, view.b end
     if view.pr == r and view.pg == g and view.pb == b then return end
@@ -189,8 +179,19 @@ local function Paint(view)
     if not view.enabled or not view.hasThreshold or view.suspended or view.writing then return end
     local fraction, restricted, _, sample = Read(view)
     if fraction then
-        if view.classResource then return PaintPip(view, RuleColor(view, fraction)) end
-        Write(view, EvaluatePlain(view, fraction))
+        if view.classResource or not view.curve then return PaintPlain(view, RuleColor(view, fraction)) end
+        -- The curve's sorted points also delimit each plain colour. Reuse the current step until a boundary is crossed.
+        local step = view.plainStep
+        if view.pr and step and fraction >= step.fraction and fraction < step.limit then return end
+        local points = view.points
+        local low, high = 1, #points
+        while low < high do
+            local mid = math.floor((low + high + 1) / 2)
+            if fraction < points[mid].fraction then high = mid - 1 else low = mid end
+        end
+        step = points[low]
+        view.plainStep = step
+        PaintPlain(view, step.rgb)
     elseif restricted then
         PaintNative(view, sample)
     end
@@ -212,7 +213,7 @@ local function PaintBatched(view)
         batchColor = batchFraction and RuleColor(view, batchFraction) or nil
     end
     if batchFraction then
-        PaintPip(view, batchColor)
+        PaintPlain(view, batchColor)
     elseif batchRestricted then
         PaintNative(view, batchSample)
     end
@@ -221,8 +222,9 @@ local function UpdateCurve(view)
     if not view.curve then return end
     view.curve:ClearPoints()
     for _, point in ipairs(view.points) do
-        if point.base then point.color:SetRGBA(view.r, view.g, view.b, view.a)
-        else point.color:SetRGBA(point.r, point.g, point.b, view.a) end
+        local rgb = point.rgb
+        if rgb then point.color:SetRGBA(rgb[1], rgb[2], rgb[3], view.a)
+        else point.color:SetRGBA(view.r, view.g, view.b, view.a) end
         view.curve:AddPoint(point.fraction, point.color)
     end
 end
@@ -238,22 +240,16 @@ local function Compile(view)
     table.sort(boundaries)
     local curve = view.curve or C_CurveUtil.CreateColorCurve()
     curve:SetType(Enum.LuaCurveType.Step)
-    view.points = {}
+    view.points, view.plainStep = {}, nil
     local previous
     for _, fraction in ipairs(boundaries) do
-        if fraction ~= previous then
-            local r, g, b = view.r or 1, view.g or 1, view.b or 1
-            local base = true
-            for _, rule in ipairs(view.rules) do
-                if rule.threshold and ((rule.direction == "BELOW" and fraction < rule.fraction)
-                    or (rule.direction ~= "BELOW" and fraction >= rule.fraction)) then
-                    local color = rule.color
-                    r, g, b = color[1], color[2], color[3]
-                    base = false
-                end
-            end
-            view.points[#view.points + 1] = { fraction = fraction, color = CreateColor(r, g, b, view.a), base = base, r = r, g = g, b = b }
-            previous = fraction
+        if not previous or fraction ~= previous.fraction then
+            local rgb = RuleColor(view, fraction)
+            local r, g, b = view.r, view.g, view.b
+            if rgb then r, g, b = rgb[1], rgb[2], rgb[3] end
+            if previous then previous.limit = fraction end
+            previous = { fraction = fraction, limit = math.huge, rgb = rgb, color = CreateColor(r, g, b, view.a) }
+            view.points[#view.points + 1] = previous
         end
     end
     view.curve = curve
@@ -404,7 +400,7 @@ local function PaintStagger(fraction, maximum)
     if view.suspended then return end
     if staggerHost and maximum ~= staggerMax then MoveStaggerMarks(maximum) end
     if view.hasThreshold then
-        if fraction and maximum then PaintPip(view, RuleColor(view, fraction))
+        if fraction and maximum then PaintPlain(view, RuleColor(view, fraction))
         elseif view.pr then RestoreColor(view) end
     end
 end
