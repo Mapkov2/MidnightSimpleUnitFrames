@@ -163,9 +163,12 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- eight timers from 8 to 1m, four from 8 to 15 and four stacks from 2 to 1. No drawing calls moved.
 -- Numeric class colors replace placeholder objects in four SetStatusBarColor
 -- calls. The other arguments, call count and order match the previous trace.
+-- The scene skips 20 full-opacity writes and name caching skips four white tints.
+-- Four health fills now pass alpha explicitly. Outside Forever the modern palette
+-- changes six texture tints and eight label tints. Call order is otherwise unchanged.
 local drawingPins = {
-    Mainline = { 1038, 3277090351 }, Vanilla = { 1116, 2782475700 }, TBC = { 1144, 697236743 },
-    Mists = { 1136, 1284218543 }, Forever = { 1062, 1039261036 },
+    Mainline = { 1014, 3320660002 }, Vanilla = { 1092, 322242471 }, TBC = { 1120, 4069183226 },
+    Mists = { 1112, 1513386146 }, Forever = { 1038, 1323741033 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")
