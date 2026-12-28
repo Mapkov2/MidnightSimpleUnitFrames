@@ -56,6 +56,7 @@ if suiteRoot then
     end
     presets = { { key = "modernDark", compact = P.ModernDarkUnitFramesCompact }, { key = "wayfarer", compact = P.WayfarerFramesCompact },
         { key = "yulu", compact = P.YuluFramesCompact }, { key = "blizzard", compact = P.BlizzardFramesCompact } }
+    for _, preset in ipairs(presets) do preset.name = preset.key end
     keys = { "wayfarer", "modernDark", "yulu", "blizzard" }
 else
     -- Made-up looks, exported like a profile string: every number moved by the look's step.
@@ -73,7 +74,7 @@ else
         Commit(made)
         local ok, compact = env.MSUF_ExportExternal(env.MSUF_ActiveProfile)
         Check(ok and type(compact) == "string", "a made-up look did not export")
-        presets[#presets + 1] = { key = "made" .. step, compact = compact }
+        presets[#presets + 1] = { key = "made" .. step, name = "made" .. step, compact = compact }
         keys[#keys + 1] = "made" .. step
     end
 end
