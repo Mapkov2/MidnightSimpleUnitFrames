@@ -346,6 +346,12 @@ function BoxBuild.Selection(box, s)
             HandleList = function(owner) return owner.handles end,
             HandleLabel = function(handle) return handle._label or handle._key end,
             ReadStatusSize = function(owner, handle)
+                if handle and handle == owner.handlePortrait then
+                    local conf = M2.UnitPage.GetConf(owner.key)
+                    if conf.portraitPlacement == "OVERLAY" and conf.portraitOverlayAlign == "FULL" then return end
+                    local _, height = M2.UnitPage.PortraitSize(conf)
+                    return height, 8, 256, M2.UnitPage.FrameEnabled(owner.key) and M2.UnitPage.NormalizePortrait(owner.key) ~= "OFF"
+                end
                 local spec = StatusSizeSpec(owner, handle)
                 if spec then
                     return M2.UnitPage.ReadStatusSize(owner.key, spec), 8, 64,
@@ -353,9 +359,15 @@ function BoxBuild.Selection(box, s)
                 end
             end,
             WriteStatusSize = function(owner, handle, value)
+                local unit, label = owner.key, TR("Size")
+                if handle == owner.handlePortrait then
+                    M2.CaptureHistory(label, "uf_" .. unit .. ":portrait:" .. label, function()
+                        M2.UnitPage.SetPortraitHeight(unit, value)
+                    end, unit)
+                    return
+                end
                 local spec = StatusSizeSpec(owner, handle)
                 if not spec then return end
-                local unit, label = owner.key, TR("Size")
                 M2.CaptureHistory(label, "uf_" .. unit .. ":slider:" .. label, function()
                     M2.UnitPage.SetNumber(unit, spec.size, value, "MSUF2_STATUS_SIZE", { preview = true })
                     M2.UnitPage.RefreshStatusRuntime(unit, spec)

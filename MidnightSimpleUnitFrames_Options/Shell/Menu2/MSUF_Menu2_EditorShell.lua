@@ -2,7 +2,8 @@ local _, MSUF = ...
 local M = MSUF.MSUF2
 
 -- The core menu's editor shell; MSUF_Menu2_EditorShellHost.lua supplies its registry, controls and preview.
-local LIST_WIDTH, LIST_NARROW, LIST_MIN, GAP, MIN_PREVIEW = 240, 200, 160, 8, 420
+-- Leave room for long names such as Gesundheitsbalken and the status dot between the symbol and the switch.
+local LIST_WIDE, LIST_WIDTH, LIST_NARROW, LIST_MIN, GAP, MIN_PREVIEW = 264, 240, 200, 160, 8, 420
 local INSPECTOR_WIDE, INSPECTOR_NARROW, INSPECTOR_MIN = 432, 400, 320
 -- Menu units the preview reaches before the list passes 200 and the inspector 360.
 local PREVIEW_COMFORT = 600
@@ -196,8 +197,8 @@ local function Plain(width, gap, order)
 end
 
 -- { list, inspector, comfortable }: a comfortable step needs the preview at PREVIEW_COMFORT or more.
-local COLUMN_STEPS = { { LIST_WIDTH, INSPECTOR_WIDE, true }, { LIST_WIDTH, INSPECTOR_NARROW, true }, { LIST_WIDTH, 360, true },
-    { LIST_NARROW, 360 }, { LIST_MIN, 360 }, { LIST_MIN, INSPECTOR_MIN } }
+local COLUMN_STEPS = { { LIST_WIDE, INSPECTOR_WIDE, true }, { LIST_WIDTH, INSPECTOR_WIDE, true }, { LIST_WIDTH, INSPECTOR_NARROW, true },
+    { LIST_WIDTH, 360, true }, { LIST_NARROW, 360 }, { LIST_MIN, 360 }, { LIST_MIN, INSPECTOR_MIN } }
 
 local function Columns(P, width, hasPreview, gap, frame, noStack, expanded)
     gap = gap or GAP

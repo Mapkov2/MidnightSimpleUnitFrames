@@ -815,13 +815,11 @@ local TIPS = {
     value = "Click: this frame follows All frames again.",
 }
 TIPS.font = TIPS.bar
--- The All frames button of a frame page's own row, or of a tile group (EditorTiles): a click takes the All frames value back,
--- a right-click runs More (nil: none).
-function Overrides.AllFramesButton(parent, Back, More, tip)
+-- The arrow of a way back with its caption, on a row's title line.
+local function BackButton(parent)
     local T = M.Theme
     local link = CreateFrame("Button", nil, parent)
     link:SetHeight(Heights.buttonCompact)
-    link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     local icon = link:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(T.media.historyUndo)
     icon:SetDesaturated(true)
@@ -830,14 +828,22 @@ function Overrides.AllFramesButton(parent, Back, More, tip)
     icon:SetPoint("LEFT", link, "LEFT", 0, 0)
     local caption = T.Font(link, "GameFontHighlightSmall", "", ORANGE, "control")
     caption:SetPoint("LEFT", icon, "RIGHT", 3, 0)
-    T.SetTranslatedText(caption, "Use All frames")
     link._msuf2Label, link._msuf2IconWidth = caption, 15
+    link:SetScript("OnEnter", function() caption:SetTextColor(1, 1, 1, 1) end)
+    link:SetScript("OnLeave", function() caption:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4]) end)
+    return link
+end
+-- The All frames button of a frame page's own row, or of a tile group (EditorTiles): a click takes the All frames value back,
+-- a right-click runs More (nil: none).
+function Overrides.AllFramesButton(parent, Back, More, tip)
+    local link = BackButton(parent)
+    link:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    link._msuf2Captions = { M.Tr("Use All frames"), M.Tr("All frames") }
+    M.Theme.SetTranslatedText(link._msuf2Label, link._msuf2Captions[1])
     link:SetScript("OnClick", function(_, button)
         if button ~= "RightButton" then return Back() end
         if More then More() end
     end)
-    link:SetScript("OnEnter", function() caption:SetTextColor(1, 1, 1, 1) end)
-    link:SetScript("OnLeave", function() caption:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3], ORANGE[4]) end)
     M.AddTooltip(link, "Use All frames", tip, { hook = true })
     return link
 end
@@ -849,13 +855,56 @@ function Overrides.OwnDot(parent)
     dot:SetSize(8, 8)
     return dot
 end
--- The button's width: its caption when room has it, else the icon alone (the row keeps its height).
+-- The button's width: its caption when room has it, else the short one ("All frames"; the tooltip keeps the full sentence), else
+-- the icon alone (the row keeps its height).
 function Overrides.FitAllFramesButton(button, room)
-    local caption = button._msuf2Label
-    local full = button._msuf2IconWidth + math.ceil(caption:GetStringWidth() or 0) + 2
-    local fits = room == nil or room >= full
+    local caption, captions = button._msuf2Label, button._msuf2Captions
+    local full, fits
+    for i = 1, captions and #captions or 1 do
+        if captions then M.Theme.SetTranslatedText(caption, captions[i]) end
+        full = button._msuf2IconWidth + math.ceil(caption:GetStringWidth() or 0) + 2
+        fits = room == nil or room >= full
+        if fits then break end
+    end
     caption:SetShown(fits)
     button:SetWidth(fits and full or button._msuf2IconWidth)
+end
+local function ChoiceText(values, value)
+    for _, item in ipairs(values()) do
+        if item.value == value then return item.text end
+    end
+    return tostring(value)
+end
+-- A list that is browsed (decl.back, the list's values: the fonts): once its choice changed, the choice the visit began with stands
+-- on the row's title line, and a click returns to it as any other choice. Kept for the session and the profile, never saved.
+function Overrides.WireBack(holder, widget, values, ctx, ui, setting, enabled)
+    local link
+    local function Refresh()
+        local starts = ui.choiceStarts or {}
+        ui.choiceStarts = starts
+        local start, value = starts[setting.key], widget._msuf2CommandAction.get()
+        if not start or start.profile ~= MSUF_DB then
+            start = { profile = MSUF_DB, value = value }
+            starts[setting.key] = start
+        end
+        local on = value ~= start.value and enabled()
+        if on and not link then
+            link = BackButton(holder)
+            link:SetFrameLevel(holder:GetFrameLevel() + 8)
+            link:SetScript("OnClick", function() widget._msuf2OnValueChanged(starts[setting.key].value) end)
+            M.AddTooltip(link, "Undo", function() return starts[setting.key].text end, { hook = true })
+            M.MarkRuntimeControlComponent(link, widget)
+            holder.backLink = link
+        end
+        if not link then return end
+        link:SetShown(on)
+        if not on then return end
+        start.text = start.text or ChoiceText(values, start.value)
+        link._msuf2Label:SetText(start.text)
+        Overrides.FitAllFramesButton(link, M.UnitEditorRows.TitleButton(holder, widget, link))
+    end
+    holder.RefreshBack = Refresh
+    M.TrackRefresh(ctx, Refresh)
 end
 -- A frame page's row with an All frames counterpart (FrameDefaultsOwn.Of). While the frame owns the value: an orange mark at the
 -- row's left and the All frames button on its title line; a bar or text row's right-click shows Set in All frames and Copy to

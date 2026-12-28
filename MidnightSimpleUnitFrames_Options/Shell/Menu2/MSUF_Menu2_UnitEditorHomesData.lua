@@ -64,6 +64,7 @@ Data.homes = {
     {
         key = "Portrait", switch = "Portrait",
         sections = { "+Picture", "Place and size", "Zoom and rotation", "Background and opacity", "Border", "Dragon artwork" },
+        styles = { ["Picture"] = "pick", ["Place and size"] = "pick" },
     },
     {
         key = "Name", switch = "Name and texts",
@@ -516,8 +517,8 @@ rules["Portrait"] = {
     ["Portrait/Border"] = "unit.portrait.@portraitborderart portraitborderdirection portraitborderstyle portraitborderthickness "
         .. "portraitedgesoftness portraitfillborder portraitinnershadow",
     ["Portrait/Place and size"] = "unit.portrait.@portraitdetachedpoint portraitdetachedto portraitheight portraitleveloffset portraitplacement "
-        .. "portraitsizemode portraitsizeoverride portraitwidth",
-    ["Portrait/Zoom and rotation"] = "unit.portrait.@portraitmodelrotation portraitoverlayalign portraitpanx portraitpany portraitzoom",
+        .. "portraitoverlayalign portraitsizemode portraitsizeoverride portraitwidth",
+    ["Portrait/Zoom and rotation"] = "unit.portrait.@portraitmodelrotation portraitpanx portraitpany portraitzoom",
 }
 rules["Power Text"] = {
     ["Power text/Format and color"] = "opt.fonts.global.colors.color.power.text.by.type unit.text.advanced.powertextlayer "

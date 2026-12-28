@@ -516,6 +516,52 @@ function Homes.Open(ui, key, matched)
     ui.homeWanted = key
     return ui:SelectPart(part.key)
 end
+-- Where one frame keeps what a step of All frames sets for every frame; a step not named here has a home of its own name.
+local FRAME_HOME = { ["Bar color"] = "Health bar", Texture = "Health bar", Font = "Name", ["Border and shape"] = "Borders and highlights",
+    Texts = "Health text", ["Aura icons"] = "Buffs", ["Absorbs and effects"] = "Health bar" }
+local function OpenOnFrame(scope, key)
+    local ui = (M.CopyPlan.IsGroup(scope) and M.GroupEditor or M.EditorPilot).Open(scope)
+    return ui and Homes.Open(ui, key) or false
+end
+--- The frames that have the step's section, as dropdown entries; a frame without it (a group's castbar) is left out.
+function Homes.FrameChoices(step)
+    local key, choices = FRAME_HOME[step] or step, {}
+    for _, scope in ipairs(M.CopyPlan.Frames()) do
+        local kind = M.CopyPlan.IsGroup(scope) and "groups" or "units"
+        if not M.LooksPage.Off(kind) then
+            local homes = M.EditorShell.Module(M.LooksPage.KINDS[kind].editor).adapter.Homes(scope)
+            if homes and homes.byKey[key] then choices[#choices + 1] = { value = scope, text = M.CopyPlan.Label(scope), translate = false } end
+        end
+    end
+    return choices, key
+end
+--- Under a home's title: which frames its settings reach. All frames also offers the same section of one frame; that
+--- opens it and changes nothing.
+function Homes.PaintScope(ui, part)
+    if ui.homes.direct then return end
+    local panel, line = ui.inspector, ui.scopeLine
+    if not line then
+        line = T.Font(panel, "GameFontHighlightSmall", "", T.colors.muted, "control")
+        line:SetPoint("TOPLEFT", panel, "TOPLEFT", Space.sm, -(Space.sm + 26))
+        line:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.sm, -(Space.sm + 26))
+        line:SetJustifyH("LEFT")
+        line:SetWordWrap(false)
+        ui.scopeLine = line
+        if ui.scope == "all frames" then
+            local button = Panels.Button(panel, "Change only one frame…", function(self)
+                if M.BlockCombatAction() then return end
+                local choices, key = Homes.FrameChoices(ui.homeKey)
+                M.Widgets.OpenDropdown(self, choices, nil, function(scope) M.NavigateMenu(OpenOnFrame, scope, key) end)
+            end, 160)
+            button:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -Space.xs)
+            M.AddTooltip(button, "Change only one frame…", "Opens this section for the frame you pick. Nothing is changed.", { hook = true })
+            ui.oneFrame = button
+        end
+    end
+    local all = ui.scope == "all frames"
+    local applies = all and (ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting) or "All supported frames")
+    T.SetTranslatedText(line, M.Format("Applies to: %s", all and Tr(applies) or M.CopyPlan.Label(ui.scope)))
+end
 -- A section, tab or action of another part takes the focus without a new list: the preview, the reset and the layer button follow.
 function Homes.Focus(ui, part, openedSection)
     -- Repaint the saved loss sample even when the Health part already has focus.

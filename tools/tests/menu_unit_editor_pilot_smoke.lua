@@ -216,22 +216,37 @@ local function CheckBarLook(ui)
     db.player.powerSmoothFill, db.player.powerChunkedFill = previousSmooth, previousChunked
     g.enableGradient = previousShade
     g.barMode, g.darkMode, g.useClassColors, g.enableHealthGradient, target.healthColorMode = unpack(previous, 1, 5)
-    -- Choices too wide for their row are offered in a dropdown field that writes through the same segment (EditorRows' FitSegment).
-    -- Exercise both layouts with explicit narrow and wide rows.
     local side = ShowSetting(ui, "target", "menu2.uf_target.unit.portrait.position")
-    local before, wide = target.portraitMode, side:GetWidth()
-    local other = before == "LEFT" and "RIGHT" or "LEFT"
-    side:SetWidth(60)
-    World.FireScript(side, "OnSizeChanged", 60, 26)
-    local face = assert(side._msuf2DropdownFace, "a segment too narrow for its choices has no dropdown")
-    assert(face:IsShown() and face:IsEnabled() and not side.buttons[1]:IsShown() and face:GetValue() == before)
+    assert(side._msuf2TileFace and #side.buttons == 2, "portrait side needs both pictures")
+    local original = target.portraitMode
+    local function PickSide(value)
+        for _, button in ipairs(side.buttons) do
+            if button._msuf2Value == value then
+                assert(button:IsVisible() and button:IsEnabled())
+                Click(button)
+                assert(target.portraitMode == value and side:GetValue() == value and button._msuf2Active)
+                return
+            end
+        end
+        error("missing portrait side " .. tostring(value))
+    end
+    PickSide(original == "LEFT" and "RIGHT" or "LEFT")
+    PickSide(original)
+    -- Size mode remains a text segment. Exercise EditorRows' narrow dropdown and wide buttons.
+    local size = ShowSetting(ui, "target", "menu2.uf_target.unit.portrait.portraitsizemode")
+    local before, wide = size:GetValue(), size:GetWidth()
+    local other = before == "UNIFORM" and "SEPARATE" or "UNIFORM"
+    size:SetWidth(60)
+    World.FireScript(size, "OnSizeChanged", 60, 26)
+    local face = assert(size._msuf2DropdownFace, "a segment too narrow for its choices has no dropdown")
+    assert(face:IsShown() and face:IsEnabled() and not size.buttons[1]:IsShown() and face:GetValue() == before)
     face._msuf2OnValueChanged(other)
-    assert(target.portraitMode == other and face:GetValue() == other and side:GetValue() == other,
+    assert(target.portraitSizeMode == other and face:GetValue() == other and size:GetValue() == other,
         "the dropdown did not write through the segment")
     face._msuf2OnValueChanged(before)
-    side:SetWidth(wide)
-    World.FireScript(side, "OnSizeChanged", wide, 26)
-    assert(target.portraitMode == before and not face:IsShown() and side.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
+    size:SetWidth(wide)
+    World.FireScript(size, "OnSizeChanged", wide, 26)
+    assert(target.portraitSizeMode == before and not face:IsShown() and size.buttons[1]:IsShown(), "a segment that fits kept the dropdown")
     assert(M.EditorPilot.RevealResult("opt_bars", { controlId = "menu2.opt.bars.global.gradient.health.strength",
         settingKey = "general.gradientStrength" }))
     assert(M.activeKey == "frame_defaults" and ui.scope == "all frames")

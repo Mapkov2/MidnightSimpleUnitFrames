@@ -345,10 +345,10 @@ rules["Portrait"] = {
     ["Portrait/Border"] = "gf_layout.group.portrait.@portraitborderart portraitborderdirection portraitborderstyle portraitborderthickness "
         .. "portraitedgesoftness portraitfillborder",
     ["Portrait/Place and size"] = "gf_layout.group.@portrait.portraitdetachedpoint portrait.portraitdetachedto portrait.portraitheight "
-        .. "portrait.portraitleveloffset portrait.portraitplacement portrait.portraitsizemode portrait.portraitsizeoverride portrait.portraitwidth "
+        .. "portrait.portraitleveloffset portrait.portraitplacement portrait.portraitoverlayalign portrait.portraitsizemode "
+        .. "portrait.portraitsizeoverride portrait.portraitwidth "
         .. "portrait.position preview.selection.portrait_offset_x preview.selection.portrait_offset_y",
-    ["Portrait/Zoom and rotation"] = "gf_layout.group.portrait.@portraitmodelinstancecombat portraitmodelrotation portraitoverlayalign portraitpanx "
-        .. "portraitpany portraitzoom",
+    ["Portrait/Zoom and rotation"] = "gf_layout.group.portrait.@portraitmodelinstancecombat portraitmodelrotation portraitpanx portraitpany portraitzoom",
 }
 rules["Text settings"] = {
     ["Whole group/Font"] = "opt.fonts.global.@font.family text.style.baseline text.style.opacity text.style.outline text.style.rendering "

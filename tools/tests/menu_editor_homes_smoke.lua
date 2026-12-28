@@ -246,6 +246,12 @@ local function CheckPortrait(ui, scope)
         if not (dot and dot:IsShown()) then return false end
         for _, s in ipairs(part.settings) do
             if (s.savedKey or ""):find("%.portraitRender$") then
+                local widget = ui.unitEditorWidgets[s.key]
+                if widget and widget._msuf2TileFace then
+                    local row = widget:GetParent()
+                    local tiles = row:GetParent()
+                    return row.styleOwn and tiles.ownDot and tiles.ownDot:IsShown()
+                end
                 local row = ui.currentRows.widgets[s.key]
                 return row and row.styleOwn == true and row.styleCustomMark:IsShown() or false
             end
@@ -687,12 +693,29 @@ for _, part in ipairs(ui.parts) do
         picks = picks + 1
     end
 end
--- The Health bar and Whole frame homes show the frame's width and height on the preview's size row; the other homes do not.
+-- At the default window (a body of 1418) a frame row holds its longest one-word name in the menu's own font at 17 (deDE
+-- "Gesundheitsbalken", 145.4 wide) and the orange dot behind it (8 apart, 8 wide) before the switch: no name breaks inside a word.
+do
+    local width, height = ui.body:GetSize()
+    ui.body:SetSize(1418, 540)
+    ui:Layout()
+    ui:Paint()
+    for _, key in ipairs({ "Health bar", "Power bar" }) do
+        local row = ListRow(ui, list.byKey[key])
+        local room, left = row._msuf2Label:GetWidth(), row.nameX
+        assert(room >= 146 + 8 + 8, key .. ": the parts list leaves the name " .. room .. " units, Gesundheitsbalken breaks")
+        assert(left + room <= ui.listWidth - 36, key .. ": the name's room reaches under the switch")
+    end
+    ui.body:SetSize(width, height)
+    ui:Layout()
+end
+-- Every home shows the frame's width and height on the preview's size row while no element is selected.
 for _, key in ipairs({ "Health bar", "Whole frame", "Name" }) do
     Homes.Open(ui, key)
     mw:RunTimers()
-    local sized = ui.unitBox._msuf2SelectionBar.frameSize ~= nil
-    assert(sized == (key ~= "Name"), "player: the " .. key .. " home " .. (sized and "shows" or "does not show") .. " Width and Height")
+    local element = ui.unitBox._selectedHandle ~= nil
+    assert(ui.unitBox._msuf2SelectionBar.axisW:IsShown() == not element, "player: the " .. key .. " home "
+        .. (element and "shows" or "does not show") .. " Width and Height")
 end
 -- Aura lists has no home row: its tool still opens (the route and the list cards select the part) and keeps the open home.
 if ui.partByKey["Aura lists"] then

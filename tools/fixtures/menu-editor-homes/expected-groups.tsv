@@ -480,7 +480,7 @@ Portrait	gf_layout.group.portrait.portraitdetachedto	portraitDetachedTo	Portrait
 Portrait	gf_layout.group.portrait.portraitclassstyle	portraitClassStyle	Portrait		Picture	1 5 8 11 14
 Portrait	gf_layout.group.portrait.portraitclickable	portraitClickable	Portrait		Picture	1 5 8 11 14
 Portrait	gf_layout.group.portrait.portraitmodelinstancecombat	portraitModelInstanceCombat	Portrait		Zoom and rotation	1 5
-Portrait	gf_layout.group.portrait.portraitoverlayalign	portraitOverlayAlign	Portrait		Zoom and rotation	1 5 8 11 14
+Portrait	gf_layout.group.portrait.portraitoverlayalign	portraitOverlayAlign	Portrait		Place and size	1 5 8 11 14
 Portrait	gf_layout.group.portrait.portraitplacement	portraitPlacement	Portrait		Place and size	1 5 8 11 14
 Portrait	gf_layout.group.portrait.enabled	portraitMode	Portrait		Picture	1 5 8 11 14
 Portrait	gf_layout.group.portrait.portraitedgesoftness	portraitEdgeSoftness	Portrait		Border	1 5 8 11 14
