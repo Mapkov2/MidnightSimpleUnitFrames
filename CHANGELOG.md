@@ -1,5 +1,30 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta10 - 2026-12-28
+
+Changes since 8.0.0 Beta 9.
+
+### Highlights
+
+- Health bars now support slanted segments and fitted textures, with optional flashes when you take damage or gain a shield.
+<!-- msuf-menu-link: none -->
+- Choose an absorb icon for health text on individual, party and raid frames.
+<!-- msuf-menu-link: none -->
+- Player power now updates smoothly when the bar is visible and stops repainting when hidden.
+<!-- msuf-menu-link: none -->
+
+### Unit frames and auras
+
+- Portraits can use a shield shape. Party and raid frames can show a skull in place of a dead player's name.
+- Shield overflow now refreshes when incoming heals change. Switching targets at the same health clears the previous target's damage and healing effects.
+- Shaped aura icons respect the selected Pandemic border thickness and can use a circular shadow.
+
+### Editing and profiles
+
+- Importing a profile with Keep positions preserves cooldown bar positions.
+- Changing a frame layout during a cast preserves the soul shard prediction.
+- The layer overview now shows custom nameplate labels as written.
+
 ## 8.0.0-beta9 - 2026-12-26
 
 Changes since 8.0.0 Beta 8.

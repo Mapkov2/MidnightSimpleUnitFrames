@@ -8,38 +8,47 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "260CE8F128607DAA1C213BCA902726A64ECA12D37D397FDCF8084761C3762A7B",
-    currentVersion = "8.0.0-beta9",
+    sourceSha256 = "FCA5C997DC5E7CCCF9FE743DD0EFF77560FE6049F0C6746E7B55C76B9A980121",
+    currentVersion = "8.0.0-beta10",
     historyFromVersion = "7.0.4",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta9",
+    rangeLabel = "7.0.51 -> 8.0.0-beta10",
     entries = {
         {
-            version = "8.0.0-beta9",
-            date = "2026-12-26",
+            version = "8.0.0-beta10",
+            date = "2026-12-28",
             sections = {
                 {
                     title = "Highlights",
                     bullets = {
                         {
-                            text = "Copying an inactive profile now keeps its migrated variants.",
+                            text = "Health bars now support slanted segments and fitted textures, with optional flashes when you take damage or gain a shield.",
                             linkless = true,
                         },
                         {
-                            text = "Party and raid frames return to their saved positions when combat closes Edit Mode.",
+                            text = "Choose an absorb icon for health text on individual, party and raid frames.",
                             linkless = true,
                         },
                         {
-                            text = "Resetting frame positions keeps attached frames next to their anchors.",
+                            text = "Player power now updates smoothly when the bar is visible and stops repainting when hidden.",
                             linkless = true,
                         },
                     },
                 },
                 {
-                    title = "Frames and auras",
+                    title = "Unit frames and auras",
                     bullets = {
-                        "Group spell icons now follow specialization changes. Health percentages refresh when a group member is revived.",
-                        "On Classic, the dispel highlight no longer flags debuffs your group cannot remove. On WoW Forever, buff reminders skip unavailable blessings.",
+                        "Portraits can use a shield shape. Party and raid frames can show a skull in place of a dead player's name.",
+                        "Shield overflow now refreshes when incoming heals change. Switching targets at the same health clears the previous target's damage and healing effects.",
+                        "Shaped aura icons respect the selected Pandemic border thickness and can use a circular shadow.",
+                    },
+                },
+                {
+                    title = "Editing and profiles",
+                    bullets = {
+                        "Importing a profile with Keep positions preserves cooldown bar positions.",
+                        "Changing a frame layout during a cast preserves the soul shard prediction.",
+                        "The layer overview now shows custom nameplate labels as written.",
                     },
                 },
             },
