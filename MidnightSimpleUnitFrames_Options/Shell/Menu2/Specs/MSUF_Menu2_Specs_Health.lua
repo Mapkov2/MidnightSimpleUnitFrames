@@ -370,33 +370,46 @@ Specs.AddRow(GROUP_FIELD .. "healthtenths", function(env)
                 MSUF.RoundedSurfaceKit.RefreshHealthDivisions(env.unit)
             end } }
 end)
-for _, option in ipairs(TENTHS) do
-    local key, path, title = option[1], "basics." .. option[2], option[3]
-    Specs.AddRow("unit." .. path, function(env)
-        local unit, UP = env.unit, M.UnitPage
-        if key == "healthTenths" then
-            local row = { "dropdown", key, "off", { title, HP_DIVISIONS, env.width },
-                get = function() return ReadDivisions(UP.GetConf(unit).healthTenths) end,
-                write = { call = M.SetUnitValue, convert = HealthDivision, args = { "MSUF2_BAR_TENTHS", { preview = true } },
-                    after = function() MSUF.RoundedSurfaceKit.RefreshHealthDivisions(unit) end },
-                tip = Specs.Tip(title, "Mark each 10% with a line or split the health bar into ten sections with gaps.", Specs.TipOpts.right),
+local function RegisterUnitDivisionRows()
+    local UNIT_HP_DIVISIONS = {}
+    for i, item in ipairs(HP_DIVISIONS) do UNIT_HP_DIVISIONS[i] = item end
+    UNIT_HP_DIVISIONS[#UNIT_HP_DIVISIONS + 1] = { value = "angled", text = "Slanted segments" }
+    local function UnitDivision(value)
+        return value == "angled" and value or HealthDivision(value)
+    end
+    local function PreviewUnitDivision(conf, value) conf.healthTenths = UnitDivision(value) end
+    for _, option in ipairs(TENTHS) do
+        local key, path, title = option[1], "basics." .. option[2], option[3]
+        Specs.AddRow("unit." .. path, function(env)
+            local unit, UP = env.unit, M.UnitPage
+            if key == "healthTenths" then
+                local row = { "dropdown", key, "off", { title, UNIT_HP_DIVISIONS, env.width },
+                    get = function()
+                        local mode = UP.GetConf(unit).healthTenths
+                        return mode == "angled" and mode or ReadDivisions(mode)
+                    end,
+                    write = { call = M.SetUnitValue, convert = UnitDivision, args = { "MSUF2_BAR_TENTHS", { preview = true } },
+                        after = function() MSUF.RoundedSurfaceKit.RefreshHealthDivisions(unit) end },
+                    tip = Specs.Tip(title, "Mark each 10% with a line or split the health bar into ten sections with gaps.", Specs.TipOpts.right),
+                    meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
+                return { kind = "dropdown", values = UNIT_HP_DIVISIONS, previewChoice = PreviewUnitDivision, row = row, reason = true }
+            end
+            local row = { "toggle", key, false, { title, 0, 0, env.width },
+                get = function() return UP.ReadBool(unit, key, false) end,
+                write = { call = UP.SetBool, args = { "MSUF2_BAR_TENTHS", { preview = true } }, after = function()
+                    if key == "resourceTenths" then
+                        MSUF.Require("MSUF_Menu2_ApplyService", FILE).RequestClassPowerDomains("MSUF2_BAR_TENTHS", { full = true })
+                    else
+                        MSUF.TextureLayer.Refresh(unit)
+                    end
+                end },
+                tip = Specs.Tip(title, "Marks every 10% without changing the fill. Combo points and runes keep their own count.", Specs.TipOpts.right),
                 meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
-            return { kind = "dropdown", values = HP_DIVISIONS, previewChoice = PreviewDivision, row = row, reason = true }
-        end
-        local row = { "toggle", key, false, { title, 0, 0, env.width },
-            get = function() return UP.ReadBool(unit, key, false) end,
-            write = { call = UP.SetBool, args = { "MSUF2_BAR_TENTHS", { preview = true } }, after = function()
-                if key == "resourceTenths" then
-                    MSUF.Require("MSUF_Menu2_ApplyService", FILE).RequestClassPowerDomains("MSUF2_BAR_TENTHS", { full = true })
-                else
-                    MSUF.TextureLayer.Refresh(unit)
-                end
-            end },
-            tip = Specs.Tip(title, "Marks every 10% without changing the fill. Combo points and runes keep their own count.", Specs.TipOpts.right),
-            meta = UP.SettingMeta(env.ctx, path, unit, key), scope = unit }
-        return { kind = "toggle", row = row, reason = true, enabled = key == "powerTenths" and Specs.UnitPowerOn or nil }
-    end)
+            return { kind = "toggle", row = row, reason = true, enabled = key == "powerTenths" and Specs.UnitPowerOn or nil }
+        end)
+    end
 end
+RegisterUnitDivisionRows()
 
 -- Pet only: paint the Pet health bar with the player's class color (7.0 showed it beside Health Color Scheme). The Colors
 -- page keeps its own switch for the same saved key (Public/MSUF_Menu2_Colors_Frames.lua, AdvancedColors.7).

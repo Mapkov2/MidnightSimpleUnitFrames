@@ -140,7 +140,7 @@ end
 
 local function SplitMode(conf)
   local mode = conf and conf.healthTenths
-  return (mode == "split" or mode == "wide") and mode or nil
+  return (mode == "split" or mode == "wide" or mode == "angled") and mode or nil
 end
 
 local function IsConfiguredEnabled(includeHealthGaps)
@@ -325,7 +325,7 @@ local function HealthGapPath(f, conf)
       if band > 0 then shape = shape .. "_p" .. band end
     end
   end
-  return GAP_ROOT .. (mode == "wide" and "_wide" or "") .. axis .. shape .. ".png"
+  return GAP_ROOT .. (mode == "wide" and "_wide" or mode == "angled" and "_angled" or "") .. axis .. shape .. ".png"
 end
 
 local dispelSignatureFrame = {}
