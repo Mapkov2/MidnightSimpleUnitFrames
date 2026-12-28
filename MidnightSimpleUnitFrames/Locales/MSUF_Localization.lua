@@ -97,7 +97,7 @@ end
 -- Profile ownership uses the full character identity, independently of the
 -- display-name setting. Forever returns a surname where other clients return
 -- a realm; their ordinary name-realm keys therefore stay unchanged.
-function MSUF.GetCharacterProfileKey()
+function MSUF.GetCharacterProfileKey(includeParts)
     local name, second = UnitName("player")
     local realm = GetRealmName()
     if issecretvalue and (issecretvalue(name) or issecretvalue(realm)) then return nil end
@@ -106,6 +106,7 @@ function MSUF.GetCharacterProfileKey()
         if issecretvalue and issecretvalue(second) then return nil end
         if type(second) ~= "string" then second = "" end
     else second = "" end
+    local firstName = name
     if second ~= "" then
         local separators = Constants and Constants.CharacterNameSeparatorConsts
         local separator = separators and separators.CHARACTERNAME_SURNAME_SEPARATOR
@@ -113,16 +114,23 @@ function MSUF.GetCharacterProfileKey()
         name = name .. separator .. second
     end
     if type(realm) ~= "string" then realm = "" end
-    return name .. "-" .. realm
+    local key = name .. "-" .. realm
+    if includeParts then return key, firstName, realm end
+    return key
 end
 
 -- When the realm disappears, look for a unique old full-name binding.
 -- Only use the shorter 6.5x key for an exact lookup, as on older clients.
-function MSUF.GetLegacyCharacterProfileKey(characters, charKey)
+function MSUF.GetLegacyCharacterProfileKey(characters, charKey, name, realm)
     if not MSUF.Client.HasCharacterSurnames then return nil end
-    local name = UnitName("player")
-    local realm = GetRealmName()
-    if issecretvalue and (issecretvalue(name) or issecretvalue(realm)) then return nil end
+    -- Startup passes the same public name and realm that made the full key.
+    if issecretvalue and issecretvalue(name) then return nil end
+    if name == nil then
+        name = UnitName("player")
+        realm = GetRealmName()
+        if issecretvalue and issecretvalue(name) then return nil end
+    end
+    if issecretvalue and issecretvalue(realm) then return nil end
     if type(name) ~= "string" or name == "" then return nil end
     charKey = charKey or MSUF.GetCharacterProfileKey()
     if not charKey then return nil end

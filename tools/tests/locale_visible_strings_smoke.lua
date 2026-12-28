@@ -21,7 +21,6 @@ local CORE = {
     "Absorb bars are on.", "Absorb bars are off.", "Unit Frames are off. A reload unloads them completely.", "Unit Frames start after a reload.",
     "Group Frames are off. A reload unloads them completely.", "Group Frames start after a reload.", "Turning a unit frame on or off",
     "This puts back all your profiles from before MSUF 7.0; every later change and profile is lost.",
-    "This puts the position, size and visibility of every frame back to the defaults.",
     "This deletes every MSUF profile and setting on this account.", "This deletes every profile backup for good.",
     "This deletes the profile backup '%s' for good.", "Reset group position", "Copied group size",
 }
@@ -35,7 +34,7 @@ local MENU = {
     "Puts this frame back to its default width and height.", "Custom preview background",
     "Choose a solid color. Changes are shown live in every preview.", "Drag to move", "Collapse", "Grid and snap", "Keep selected",
     "Sample icon", "Sample: %s", "Steps the preview through this icon's variants. Only the preview changes; no setting is saved.",
-    "X/Y: Move & resize (top right)", "Shift-click to select multiple elements, then drag them together.",
+    "X/Y: Move & resize (top right)",
     -- Color picker and text colors
     "%s (all frames)", "Default font color", "Cast text", "Bar outline", "Unified health bar", "Interrupt unavailable", "Player cast override",
     "Last channel tick", "Cast spell text", "Cast time text", "Cooldown warning", "Cooldown urgent", "Group health bar",
@@ -88,7 +87,6 @@ local MENU = {
     "Unit Frames and Group Frames", "Resets the own bar and text values of all unit frames and group frames to All frames.", "Set in All frames",
     "Promotes this value to All frames for all frames that follow defaults. Press Undo to revert.", "Friendly boss", "All groups",
     "Reset %s to defaults?\n\nThe other groups stay unchanged.",
-    "Resets only this group to defaults. The other groups stay unchanged.",
     "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins.",
     "Hover an MSUF group frame and press this key to pin or unpin that player.",
     "No manual pins yet. In a group, hover an MSUF group frame and press the hotkey.", "No spells in this list. Add one above.",
@@ -118,7 +116,7 @@ local MENU = {
     -- Looks, profiles, swing timer and setup
     "Player, Target, Focus, Party and the rest match. Size and position stay.",
     "Party, Raid, Mythic raid and Priority match. Size, position and font stay.", "textures, colors, text, castbar, for all frames",
-    "textures, colors, text, shared with your unit frames", "‹ Looks", "Sample frames. Click one to edit.", "Current look", "As it was before",
+    "textures, colors, text, shared with your unit frames", "‹ Looks", "Sample frames. Click one to edit.", "Current look",
     "Unit Frames are off", "Unit Frames are off. A reload unloads them completely. Reload now?", "Unit Frames start after a reload. Reload now?",
     "Group Frames are off", "Group Frames are off. A reload unloads them completely. Reload now?",
     "Group Frames start after a reload. Reload now?", "None of their code runs, so they cost nothing. Blizzard's frames are shown.",
