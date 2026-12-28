@@ -29,9 +29,8 @@ local headerProbe = string.rep("q", 257)
 local stringHeader = (collectgarbage("count") - stringBefore) * 1024 - #headerProbe - 1
 collectgarbage("restart")
 assert(stringHeader == 16 or stringHeader == 24, "unexpected Lua string header: " .. stringHeader)
--- 2026-11-27: long Classic casts and channels skip one text write. VM
--- ceilings stay within 2% of the uncapped checkout: 2130/2177 CAST and
--- 2179/2181 CHANNEL (repeat/distinct).
+-- Separate repeat and identity-change ceilings. Legacy has one initial
+-- fill, modern keeps one duration read and one mandatory timer rebind.
 local function Budget(world, label, fire, maxVM, maxKB, maxNatives, strings)
     for _ = 1, 30 do fire() end
     local vm = world:AddonInstructions(fire)
@@ -185,28 +184,28 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
         end
     end
     local castVM, castNative = Budget(world, flavor .. " CAST repeat", function() Fire("UNIT_SPELLCAST_START") end,
-        legacy and 2152 or 2186, 0, legacy and 2 or 4)
+        legacy and 1935 or 2015, 0, legacy and 1 or 2)
     local function DistinctCast()
         if not legacy then id = id + 1; cast.castBarID = id end
         cast.startMS, cast.endMS = cast.startMS + 1, cast.endMS + 1
         Fire("UNIT_SPELLCAST_START")
     end
     local distinctCastVM = Budget(world, flavor .. " CAST distinct", DistinctCast,
-        legacy and 2200 or 2193, legacy and .556640625 or 0, legacy and 2 or 5, legacy and 20 or 0)
+        legacy and 1955 or 2025, legacy and .556640625 or 0, legacy and 1 or 3, legacy and 20 or 0)
     world.casting.player = nil
     local channel = world:StartChannel("player", "Provider channel", 600, id)
     Fire("UNIT_SPELLCAST_CHANNEL_START")
     assert(frame._msufCountsDown == true, "normal channel did not drain")
     local channelVM, channelNative = Budget(world, flavor .. " CHANNEL repeat", function() Fire("UNIT_SPELLCAST_CHANNEL_START") end,
-        legacy and 2214 or 2660, 0, 2)
+        legacy and 1995 or 2375, 0, legacy and 1 or 2)
     local function DistinctChannel()
         if not legacy then id = id + 1; channel.castBarID = id end
         channel.startMS, channel.endMS = channel.startMS + 1, channel.endMS + 1
         Fire("UNIT_SPELLCAST_CHANNEL_START")
     end
     local distinctChannelVM = Budget(world, flavor .. " CHANNEL distinct", DistinctChannel,
-        legacy and 2216 or 2666, 0, 2)
-    assert(castNative == (legacy and 2 or 4) and channelNative == 2, "native budget changed")
+        legacy and 2000 or 2385, 0, legacy and 1 or 2)
+    assert(castNative == (legacy and 1 or 2) and channelNative == (legacy and 1 or 2), "native budget changed")
     -- Frozen before/after ceilings are filled from the real baseline measurement.
     if not measure then
         local utils, saved = world.core.Castbars.Utils, {}

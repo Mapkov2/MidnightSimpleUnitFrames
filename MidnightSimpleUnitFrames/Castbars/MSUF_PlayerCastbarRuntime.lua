@@ -269,6 +269,15 @@ local ACTIVE_DURATION_OPTIONS = {
     skipTimeText = true,
     skipShow = true,
 }
+-- Player channels always take their bound time from the manager immediately
+-- after registration. CaptureCastTimes discards the earlier scalar snapshot.
+local CHANNEL_DURATION_OPTIONS = {
+    skipColor = true,
+    skipRegister = true,
+    skipTimeText = true,
+    skipShow = true,
+    skipSnapshot = true,
+}
 local INTERRUPT_IDENTITY_GRACE = 0.25
 
 -- MSUF_CastbarUtils.lua loads first and owns the shared OnUpdate teardown and
@@ -729,11 +738,9 @@ local function SetStatusBarRemaining(frame, totalSeconds, remainingSeconds, coun
     frame.statusBar:SetMinMaxValues(0, totalSeconds)
     -- Draining is a channel property, not an anchor property: the fill keeps the
     -- cast's anchor and only the value runs the other way.
-    if countsDown then
-        frame.statusBar:SetValue(remainingSeconds)
-    else
-        frame.statusBar:SetValue(totalSeconds - remainingSeconds)
-    end
+    local value = countsDown and remainingSeconds or (totalSeconds - remainingSeconds)
+    frame.statusBar:SetValue(value)
+    return value
 end
 
 local function PlainBoolean(value)
@@ -863,22 +870,13 @@ local function ClearPendingChannelStart(frame)
     frame._msufChannelStartTarget, frame._msufChannelStartHasTarget, frame._msufChannelStartSpellID = nil, nil, nil
 end
 
-local function ApplyActiveCast(
-    frame,
-    unit,
-    castType,
-    spellName,
-    text,
-    icon,
-    startMS,
-    endMS,
-    apiNotInterruptibleRaw,
-    spellID,
-    castGUID,
-    castBarID,
-    spellSequenceID,
-    durationObj
-)
+local function ApplyActiveCast(frame, source, castType, icon)
+    local unit = source.unit or frame.unit or "player"
+    local spellName, text, spellID = source.spellName, source.text, source.spellId
+    local startMS, endMS = source.startTimeMS, source.endTimeMS
+    local castGUID, castBarID = source.castID, source.castBarID
+    local spellSequenceID, durationObj = source.spellSequenceID, source.durationObj
+    local apiNotInterruptibleRaw = source.apiNotInterruptibleRaw
     local isChannel = castType == "CHANNEL"
     if frame._msufFadeDriver then Fade.Begin(frame) end
 
@@ -910,9 +908,7 @@ local function ApplyActiveCast(
     frame.MSUF_channelTotal = nil
 
     local reverseFill = Utils.GetReverseFillSafe(frame, isChannel)
-    -- The anchor never flips per cast type any more, so the drain has to come
-    -- from the value: channels count down unless unified direction is on.
-    local countsDown = Utils.GetCastbarCountsDown(frame, isChannel) == true
+    local countsDown
     local timerDriven = false
 
     if durationObj then
@@ -929,15 +925,19 @@ local function ApplyActiveCast(
         state.startTimeMS = startMS
         state.endTimeMS = endMS
         state.durationObj = durationObj
+        state.castID, state.delayTimeMS = castGUID, source.delayTimeMS
         state.castBarID = castBarID
         state.spellSequenceID = spellSequenceID or castBarID
         state.reverseFill = reverseFill
-        Runtime.Castbar_ApplyActiveDuration(frame, state, ACTIVE_DURATION_OPTIONS)
+        Runtime.Castbar_ApplyActiveDuration(frame, state, isChannel and CHANNEL_DURATION_OPTIONS or ACTIVE_DURATION_OPTIONS)
         timerDriven = frame.MSUF_timerDriven == true
+        countsDown = frame._msufCountsDown
     else
+        countsDown = Utils.GetCastbarCountsDown(frame, isChannel) == true
         frame.MSUF_durationObj = nil
         frame.MSUF_isChanneled = isChannel
         frame.MSUF_timerDriven = nil
+        frame._msufPushbackMS = ResolvePushbackMS(frame, source)
         if frame.icon then frame.icon:SetTexture(icon) end
         if frame.castText then
             if not issecretvalue(spellName) and not spellName then spellName = "" end
@@ -958,12 +958,13 @@ local function ApplyActiveCast(
     end
     frame.isNotInterruptible = notInterruptible
 
-    -- CaptureCastTimes resets the timing fields, so restore the count direction
-    -- after it and before anything reads the bar back for the time text.
+    -- Keep the delay used by the first spell-name paint across the timing reset.
+    local pushback = frame._msufPushbackMS
     CaptureCastTimes(frame, startMS, endMS)
-    frame._msufCountsDown = countsDown
+    frame._msufPushbackMS, frame._msufCountsDown = pushback, countsDown
+    local initialValue
     if not timerDriven and frame._msufPlainTotal and frame._msufRemaining then
-        SetStatusBarRemaining(frame, frame._msufPlainTotal, frame._msufRemaining, countsDown)
+        initialValue = SetStatusBarRemaining(frame, frame._msufPlainTotal, frame._msufRemaining, countsDown)
     end
 
     UpdateColorForInterruptible(frame)
@@ -991,6 +992,9 @@ local function ApplyActiveCast(
     if Config.fadeEnabled or frame._msufFadeDriver then Fade.Show(frame) else frame:Show() end
     if Manager.RegisterCastbar then Manager.RegisterCastbar(frame) end
     if Manager.UpdateCastbarFrame then
+        -- Registration clears the previous cast's stamp. The legacy fill
+        -- already painted this cast before Show. A later time still advances it.
+        if frame._msufLuaFill then frame._msufLuaFillValue = initialValue end
         Manager.UpdateCastbarFrame(frame, 0, GetTime())
     end
 
@@ -1039,30 +1043,7 @@ local function ApplyCastState(frame, state)
             frame.icon:SetTexture(nil)
         end
     end
-    ApplyActiveCast(
-        frame,
-        state.unit or frame.unit or "player",
-        castType,
-        state.spellName,
-        state.text,
-        icon,
-        state.startTimeMS,
-        state.endTimeMS,
-        state.apiNotInterruptibleRaw,
-        state.spellId,
-        state.castID,
-        state.castBarID,
-        state.spellSequenceID,
-        state.durationObj
-    )
-    -- After ApplyActiveCast: it runs CaptureCastTimes, which resets the timing
-    -- fields this value lives next to. delayTimeMs is NeverSecret, so it needs
-    -- no secret-safe unwrapping. The shared resolver also measures the legacy
-    -- start shift on clients whose cast tuple carries no delay.
-    frame._msufPushbackMS = ResolvePushbackMS(frame, state)
-    if frame.castText then
-        Utils.RefreshCastbarSpellNameText(frame, true)
-    end
+    ApplyActiveCast(frame, state, castType, icon)
     return true
 end
 

@@ -1206,9 +1206,9 @@ local function InferRemainingFromStatusBar(frame)
     return remaining, total
 end
 
-local function ResolveDurationTotal(frame, durationObj, inferredTotal)
-    local total = frame._msufPlainTotal
-    if not total and durationObj.GetTotalDuration then
+local function ReadDurationTotal(frame, durationObj, inferredTotal)
+    local total
+    if durationObj.GetTotalDuration then
         total = ToPlainNumber(durationObj:GetTotalDuration())
     end
     if not total and inferredTotal then total = inferredTotal end
@@ -1223,9 +1223,20 @@ end
 
 local function UpdateDurationObjectFrame(frame, now)
     local durationObj = frame.MSUF_durationObj
-    if not (durationObj and (durationObj.GetRemainingDuration or durationObj.GetRemaining)) then return false end
+    if not durationObj then return false end
+    local readRemaining = durationObj.GetRemainingDuration or durationObj.GetRemaining
+    if not readRemaining then return false end
 
+    local firstTextRemaining, firstChannel
     if frame._msufLastDurationObj ~= durationObj then
+        -- Player activation resets the text key before registration. A fast
+        -- CURRENT paint at elapsed zero can therefore only belong to this cast.
+        firstChannel = frame.unit == "player" and frame.MSUF_isChanneled
+        if firstChannel and frame._msufLastTimeDecimal
+            and frame._msufLastTimeTotalDecimal == -1 and frame._msufLastTimeFormat == "CURRENT"
+            and (frame._msufCastTimeFormat or "CURRENT") == "CURRENT" then
+            firstTextRemaining = frame._msufRemaining
+        end
         frame._msufLastDurationObj = durationObj
         frame._msufTimerAssumeCountdown = nil
         frame._msufPlainEndTime = nil
@@ -1245,13 +1256,11 @@ local function UpdateDurationObjectFrame(frame, now)
         -- Hottest duration read in the addon (up to 20 Hz per bar in a cast's
         -- final second). 12.1 contract: no-arg getters cannot violate
         -- SecretArguments; secret returns are rejected by ToPlainNumber.
-        local rawRemaining
-        if durationObj.GetRemainingDuration then
-            rawRemaining = durationObj:GetRemainingDuration()
-        else
-            rawRemaining = durationObj:GetRemaining()
-        end
+        local rawRemaining = readRemaining(durationObj)
         remaining = ToPlainNumber(rawRemaining)
+        if firstChannel then
+            frame._msufDurationSnapshotUnsafe = remaining == nil
+        end
 
         local inferKey = frame._msufLastIncomingDuration or durationObj
         if not remaining and frame.statusBar and frame.MSUF_timerDriven and frame._msufInferSecretObj ~= inferKey then
@@ -1298,12 +1307,20 @@ local function UpdateDurationObjectFrame(frame, now)
     local needsTotal = frame._msufCastbarGlowTick or needsLuaTimeText
     local total
     if needsTotal then
-        total = ResolveDurationTotal(frame, durationObj, inferredTotal)
-        if total then frame._msufPlainTotal = total end
+        total = frame._msufPlainTotal
+        if not total then
+            total = ReadDurationTotal(frame, durationObj, inferredTotal)
+            if total then frame._msufPlainTotal = total end
+        end
     end
 
     if needsLuaTimeText then
-        SetCastTimeTextIfChanged(frame, remaining, total)
+        -- Comparing just floor(seconds * 10) would hide rounding changes.
+        if firstTextRemaining == remaining then
+            frame._msufLastTimeTotalDecimal = total and math_floor(total * 10) or -1
+        else
+            SetCastTimeTextIfChanged(frame, remaining, total)
+        end
     end
 
     if frame._msufCastbarGlowTick and applyGlowFade then

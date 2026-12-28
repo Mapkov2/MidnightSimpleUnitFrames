@@ -13,17 +13,15 @@ local function Load(world)
     setfenv(chunk, world.env)
     chunk("MidnightSimpleUnitFrames", world.core)
 end
--- ce4767d34 before -> bound provider, START / DELAYED / CHANNEL_START / CHANNEL_UPDATE:
--- Mainline + Forever: 2185/2233/2651/2692 -> 2178/2226/2644/2685 VM/event.
--- Vanilla + TBC + Mists: 2164/2208/2178/2215 -> 2157/2201/2171/2208 VM/event.
--- Both: 0 KB/1000 events; native calls, objects and provider calls stay unchanged.
+-- bed82bc63 before, START / DELAYED / CHANNEL_START / CHANNEL_UPDATE:
+-- Mainline + Forever: 2162/2190/2581/2602 VM/event, two redundant name writes on casts.
+-- Vanilla + TBC + Mists: 2090/2114/2107/2124 VM/event, two initial fill writes.
+-- Preserve zero steady allocation and the native timer rebind per event.
 local VM = {
-    modern = { 2178, 2226, 2644, 2685 },
-    -- 2026-11-17: optional rank/recipient/fade dispatch; at most 2% over
-    -- the preserved working-source measurements, with unchanged native/heap budgets.
-    legacy = { 2200, 2245, 2214, 2252 },
+    modern = { 2015, 2045, 2375, 2395 },
+    legacy = { 1955, 1980, 2000, 2010 },
 }
-local function Measure(world, label, fire, budget, legacy, channel)
+local function Measure(world, label, fire, budget, legacy)
     for _ = 1, 30 do fire() end
     local instructions = world:AddonInstructions(fire)
     local counts = {}
@@ -36,7 +34,7 @@ local function Measure(world, label, fire, budget, legacy, channel)
         if key == "SetTimerDuration" then timers = delta end
         if key == "UnitDuration" then objects = delta end
     end
-    local expected = legacy and { SetValue = 2 } or { UnitDuration = 1, SetTimerDuration = 1, SetText = channel and 0 or 2 }
+    local expected = legacy and { SetValue = 1 } or { UnitDuration = 1, SetTimerDuration = 1 }
     for key, value in pairs(world.counts) do
         assert(value - (counts[key] or 0) == (expected[key] or 0), label .. " native count changed: " .. key .. "=" .. (value - (counts[key] or 0)))
     end
@@ -54,7 +52,7 @@ local function Measure(world, label, fire, budget, legacy, channel)
         label, instructions, minimum, natives, objects, timers))
     if not measure then assert(instructions <= budget, label .. " VM budget exceeded: " .. instructions) end
     assert(minimum <= .001, label .. " allocated")
-    assert(natives == ((legacy or channel) and 2 or 4) and objects == (legacy and 0 or 1) and timers == (legacy and 0 or 1),
+    assert(natives == (legacy and 1 or 2) and objects == (legacy and 0 or 1) and timers == (legacy and 0 or 1),
         label .. " native budget changed")
 end
 for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
@@ -114,14 +112,14 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     for index, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED" }) do
         Measure(world, flavor .. " " .. event, function() Fire(event) end, budgets[index], legacy)
     end
-    -- The player applies the real provider once in addition to the shared duration runtime.
+    -- The first name paint already includes the delay, even on the first shared duration.
     local calls = 0
     debug.sethook(function(event)
         if event == "call" and debug.getinfo(2, "f").func == provider then calls = calls + 1 end
     end, "c")
     Fire("UNIT_SPELLCAST_DELAYED")
     debug.sethook()
-    assert(calls == (legacy and 1 or 2), flavor .. " provider call budget changed: " .. calls)
+    assert(calls == 1, flavor .. " provider call budget changed: " .. calls)
     world.casting.player = nil
     if not legacy then payloadID = 502 end
     local channel = world:StartChannel("player", "Channel", 600, payloadID)
@@ -129,15 +127,44 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
     assert(player.MSUF_isChanneled == true and player._msufPushbackMS == nil, flavor .. " channel retained pushback")
     assert((player.MSUF_timerDriven == true) == (not legacy), flavor .. " timer capability changed")
     for index, event in ipairs({ "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE" }) do
-        Measure(world, flavor .. " " .. event, function() Fire(event) end, budgets[index + 2], legacy, true)
+        Measure(world, flavor .. " " .. event, function() Fire(event) end, budgets[index + 2], legacy)
     end
-    if not legacy then
+    if legacy then
+        local fill = player.statusBar
+        channel.endMS = math.floor(world.clock * 1000) + 3600
+        Fire("UNIT_SPELLCAST_CHANNEL_UPDATE")
+        assert(math.abs(fill.value - 3.6) < .002, flavor .. " changed channel end did not reach the fill")
+        world:Advance(.15)
+        assert(fill.value < 3.6 and fill.value > 3.4, flavor .. " the first frame froze the countdown")
+    else
         -- A static long-channel label needs no writes until the remaining time drops below the cap.
         world:Advance(.26)
         assert(player.timeText:GetText() == ">300", flavor .. " fast countdown replaced the long-channel cap")
         channel.endMS = math.floor(world.clock * 1000) + 6300
+        local write, reads, writes = player.timeText.SetFormattedText, 0, 0
+        local remaining = World.Duration.GetRemainingDuration
+        function player.timeText:SetFormattedText(...)
+            writes = writes + 1
+            return write(self, ...)
+        end
+        function World.Duration:GetRemainingDuration(...)
+            if self == player.MSUF_durationObj then reads = reads + 1 end
+            return remaining(self, ...)
+        end
         Fire("UNIT_SPELLCAST_CHANNEL_UPDATE")
+        assert(reads == 1, flavor .. " bound channel was sampled " .. reads .. " times")
+        assert(writes == 1, flavor .. " channel time was written " .. writes .. " times")
         assert(player.timeText:GetText() == "6.3", flavor .. " channel timer did not resume below the cap")
+        -- Equal floor(t * 10) is insufficient. The bound timer can round up
+        -- while the tuple used by fast registration still rounds down.
+        channel.endMS = math.floor(world.clock * 1000) + 3040
+        function World.Duration:GetRemainingDuration(...)
+            if self == player.MSUF_durationObj then return 3.06 end
+            return remaining(self, ...)
+        end
+        Fire("UNIT_SPELLCAST_CHANNEL_UPDATE")
+        assert(player.timeText:GetText() == "3.1", flavor .. " tuple time masked a newer duration")
+        player.timeText.SetFormattedText, World.Duration.GetRemainingDuration = write, remaining
         world.channeling.player = nil
         world.secretCasts = true
         payloadID = 501
