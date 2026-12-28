@@ -168,9 +168,9 @@ local function CP_MountEbonMight(bar)
     if CP.augCompositeActive ~= true then return false end
     if type(CP.SetEbonSensorActive) ~= "function" then return false end
     -- Power can remount independently of the ClassPower apply that normally binds regen.
-    local pending = CP.ebonStyleRetryPending == true
+    local pending = CP.ebonStyleRetryPending or CP.ebonTextLayerRetryPending
     local mounted = CP.SetEbonSensorActive(true) == true
-    if pending ~= (CP.ebonStyleRetryPending == true) then CP.RefreshEventBindings() end
+    if pending ~= (CP.ebonStyleRetryPending or CP.ebonTextLayerRetryPending) then CP.RefreshEventBindings() end
     return mounted
 end
 

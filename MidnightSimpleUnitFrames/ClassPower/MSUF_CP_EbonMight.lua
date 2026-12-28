@@ -22,6 +22,7 @@ local CreateFrame = CreateFrame
 --- Native option tables, resolved on first use in each build.
 local durationTextOptions
 local durationBarOptions
+local hostLevel
 
 --- The combat harnesses swap InCombatLockdown at runtime, so it is read on
 --- every call rather than captured.
@@ -152,7 +153,7 @@ local function ApplyTextStyle()
         return true
     end
 
-    if InCombat() then
+    if InCombat() or (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret()) then
         CP.ebonTextLayerRetryPending = true
         return false
     end
@@ -267,11 +268,12 @@ local function SetActive(active)
                 if button.SetMouseClickEnabled then button:SetMouseClickEnabled(false) end
                 if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(false) end
                 if button.EnableMouse then button:EnableMouse(false) end
-                if button.SetFrameLevel and host.GetFrameLevel then
-                    button:SetFrameLevel((host:GetFrameLevel() or 0) + 1)
-                end
+                local level = host.GetFrameLevel and host:GetFrameLevel()
+                if button.SetFrameLevel and level then button:SetFrameLevel(level + 1) end
 
                 local bar = PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
+                -- Power parks its own fill. Its replacement sits below even the lowest timer (host + 1).
+                if bar.SetFrameLevel and level then bar:SetFrameLevel(level) end
                 bar:SetAllPoints(button)
                 appliedOrientation = nil
                 ApplyBarStyle(bar, style)
@@ -310,10 +312,8 @@ local function SetActive(active)
             end)
             if CP.ebonSensor then
                 CP.ebonSensorHost = host
+                hostLevel = host.GetFrameLevel and host:GetFrameLevel()
                 CP.ebonSensor:SetAllPoints(host)
-                if CP.ebonSensor.SetFrameLevel and host.GetFrameLevel then
-                    CP.ebonSensor:SetFrameLevel(host:GetFrameLevel() or 0)
-                end
             end
         end
     end
@@ -329,13 +329,18 @@ local function SetActive(active)
             sensor:SetParent(host)
             sensor:ClearAllPoints()
             sensor:SetAllPoints(host)
+            hostLevel = nil
             CP.ebonTextFrameLevel = nil
         end
         if type(sensor.SetEnabled) == "function" then sensor:SetEnabled(active) end
         sensor:SetShown(active)
         if active then
-            if sensor.SetFrameLevel and host.GetFrameLevel then
-                sensor:SetFrameLevel(host:GetFrameLevel() or 0)
+            -- Moving the sensor after initializeFrame would shift the already sealed text.
+            -- Leave it on its inherited layer and invalidate only when the host moved.
+            local level = host.GetFrameLevel and host:GetFrameLevel()
+            if hostLevel ~= level then
+                hostLevel = level
+                CP.ebonTextFrameLevel = nil
             end
             RefreshStyle()
             ApplyTextStyle()

@@ -66,12 +66,18 @@ local function Style(state, maximum)
     local signature = table.concat({ texture, font, flags, size, r, g, blue,
         v.filledAlpha or 1, tr, tg, tb, ta, sa, sx, sy, maximum, format, tostring(showText),
         tostring(b.classPowerFillReverse == true), ox, oy, point, textLevel }, ":")
-    if state.signature == signature then return true end
+    -- Moving the unrestricted container also shifts the sealed count frame.
+    local level = CP.container:GetFrameLevel()
+    local sameStyle = state.signature == signature
+    if sameStyle and state.containerLevel == level then return true end
     -- The first style runs while Blizzard creates the slot, before it seals the button.
     if state.signature and not Mutable(state) then
         pending = true
         return false
     end
+    state.textOwner:SetFrameLevel(textLevel)
+    state.containerLevel = level
+    if sameStyle then return true end
     local bar, text = state.bar, state.text
     bar:SetStatusBarTexture(texture)
     bar:SetStatusBarColor(r, g, blue, v.filledAlpha or 1)
@@ -82,7 +88,6 @@ local function Style(state, maximum)
     text:SetShadowOffset(sx, sy)
     text:ClearAllPoints()
     text:SetPoint(point, state.button, point, ox, oy)
-    state.textOwner:SetFrameLevel(textLevel)
     state.button:SetApplicationBar(bar, { maxApplications = maximum,
         interpolation = Enum.StatusBarInterpolation.Immediate })
     if showText then

@@ -1540,8 +1540,9 @@ print("PASS native aura counts follow Resource Text colour, alpha and shadow")
 -- The count of a native aura bar uses the Class Resource text layer, on the Player and on the Target copy, and a background
 -- colour reaches the painted bar without a layout pass.
 do
-    local spec, slots = 2, {}
+    local spec, slots, sealed = 2, {}, false
     local warrior = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        InstallClientLevels(h.widgets)
         MenuWorld.InstallNativeUnitInputs(h.world)
         local e = h.env
         e.MAX_BOSS_FRAMES = 5
@@ -1561,7 +1562,7 @@ do
         local button = warrior.env.CreateFrame("Frame", nil, proxy)
         local slot = { container = proxy:GetParent() }
         slots[id] = slot
-        function button:CanBeAccessedInContext() return true end
+        function button:CanBeAccessedInContext() return not sealed end
         function button:SetApplicationBar(bar) slot.bar = bar end
         function button:SetApplicationCount(text) slot.text = text end
         function button:ClearApplicationCount() end
@@ -1603,6 +1604,21 @@ do
                     ("%s: text layer %d gives the count frame level %d"):format(id, layer, level))
             end
         end
+        for _, offset in ipairs({ 15, 0, 5 }) do
+            bars.classPowerFrameLevelOffset = offset
+            sealed = offset == 0
+            refresh()
+            if sealed then
+                sealed = false
+                warrior.world:FireEvent("PLAYER_REGEN_ENABLED")
+            end
+            for _, output in ipairs({ "", "_target" }) do
+                local id = "msuf_cp_" .. case[2] .. output
+                local slot = slots[id]
+                assert(slot.text:GetParent():GetFrameLevel() == layers.TextLevel(slot.container, 20, 5),
+                    id .. ": native count followed bar layer " .. offset)
+            end
+        end
         bars.classPowerTextLayer = nil
         local wanted = {}
         for _, output in ipairs({ "", "_target" }) do
@@ -1621,6 +1637,81 @@ do
     assert(#warrior.eventErrors == 0, warrior.eventErrors[1])
 end
 print("PASS native aura text layer and background colour")
+
+-- A detached Power bar moves its descendants even when the text setting stays unchanged.
+do
+    local h = Harness.New(root, "Mainline", { beforeBoot = function(harness)
+        InstallClientLevels(harness.widgets)
+        MenuWorld.InstallNativeUnitInputs(harness.world)
+        harness.env.C_Secrets = { ShouldAurasBeSecret = function() return false end }
+    end })
+    local builders = h.core.Require("MSUF_CP_CONST", "detached power layer test").BuilderRegistry("MSUF_CP_CORE_BUILDERS")
+    local player = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+    local host = h.env.CreateFrame("StatusBar", nil, player)
+    host:SetFrameLevel(h.UF.Layers.FrameElementLevel(player, 6, 6, 0))
+    local CP = { ebonHost = host }
+    h.env.MSUF_DB.player.powerTextLayer = 0
+    local getLevel = h.core.ClassPowerConfig.CreatePowerTextLevel(CP)
+    local allowed = false
+    local ebon = builders.EBON_MIGHT({
+        CP = CP,
+        EBON = { SPELL_ID = 395296 },
+        _cpDB = { bars = {}, general = {} },
+        CreateFrame = function(...)
+            local widget = h.env.CreateFrame(...)
+            function widget:CanBeAccessedInContext() return allowed end
+            return widget
+        end,
+        GetHost = function() return host end,
+        GetStyle = function()
+            return {
+                texture = "Interface\\Buttons\\WHITE8x8", orientation = "HORIZONTAL", reverse = false,
+                barR = 1, barG = 1, barB = 1, barA = 1,
+                fontPath = "Fonts\\FRIZQT__.TTF", fontSize = 14, fontFlags = "OUTLINE",
+                textR = 1, textG = 1, textB = 1, textA = 1,
+                shadowR = 0, shadowG = 0, shadowB = 0, shadowA = 1, shadowX = 1, shadowY = -1,
+                textOffsetX = 0, textOffsetY = 0, textLevel = getLevel(),
+            }
+        end,
+        GetTextLevel = getLevel,
+        CreateSensor = function(parent, id, _, initializeFrame)
+            local sensor = h.env.CreateFrame("Frame", nil, parent)
+            local button = h.env.CreateFrame("Frame", nil, sensor)
+            button.SetDurationBar = function() end
+            button.SetDurationText = function() end
+            button.GetDurationTextBinding = function() return nil end
+            button.CanBeAccessedInContext = function() return true end
+            initializeFrame(button)
+            return sensor
+        end,
+    })
+    ebon.SetActive(true)
+    local textOwner = CP.ebonTextFrame
+    assert(textOwner:GetFrameLevel() == host:GetFrameLevel() + 1 and not CP.ebonTextLayerRetryPending,
+        "Ebon Might lost the initial text layer before the slot became accessible")
+    local fill = CP.ebonNativeBar
+    assert(textOwner:GetFrameLevel() > fill:GetFrameLevel(), "Ebon Might timer is under the opaque fill at layer zero")
+    allowed = true
+    h.env.MSUF_DB.player.powerTextLayer = 5
+    for _, layer in ipairs({ 15, 0, 6 }) do
+        host:SetFrameLevel(h.UF.Layers.FrameElementLevel(player, layer, 6, 0))
+        allowed = layer ~= 0
+        local inherited = textOwner:GetFrameLevel()
+        ebon.SetActive(true)
+        if not allowed then
+            assert(CP.ebonTextLayerRetryPending and textOwner:GetFrameLevel() == inherited, "sealed text was moved or forgotten")
+            allowed = true
+            assert(ebon.ApplyTextStyle())
+        end
+        assert(textOwner:GetFrameLevel() == host:GetFrameLevel() + 6 and not CP.ebonTextLayerRetryPending,
+            "Ebon Might lost the text offset from the power bar")
+        assert(textOwner:GetFrameLevel() > fill:GetFrameLevel(), "Ebon Might fill covered the timer")
+    end
+    h.env.MSUF_DB.player.powerTextLayer = 0
+    ebon.SetActive(true)
+    assert(textOwner:GetFrameLevel() == host:GetFrameLevel() + 1 and textOwner:GetFrameLevel() > fill:GetFrameLevel(),
+        "Ebon Might timer disappeared when the text layer was reset")
+end
 
 -- A /reload between two pulls of a running key: auras stay secret for the whole key, out of combat too. Blizzard runs the
 -- addon's initializeFrame before it seals a slot button (Blizzard_AuraContainerFrameProviders.lua), so a slot can be
