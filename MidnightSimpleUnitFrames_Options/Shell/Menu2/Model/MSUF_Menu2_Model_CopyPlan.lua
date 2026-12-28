@@ -297,13 +297,17 @@ local function Diff(a, b, keep, changes, parent, field)
     return n
 end
 -- Compare the roots the trial read, excluding the aura model's runtime marker.
-local function Compare(before, profile, keep, changes)
-    local n = 0
+local function Compare(before, profile, keep, changes, partner)
+    local n, mirrored = 0
     held = 0
     for key, value in pairs(profile) do
-        if key ~= "normalized" then n = n + Diff(before[key], value, keep, changes, "", key) end
+        if key ~= "normalized" then
+            local count = Diff(before[key], value, keep, changes, "", key)
+            if key == partner and count > 0 then mirrored = true end
+            n = n + count
+        end
     end
-    return n, held
+    return n, held, mirrored
 end
 function Plan.Changes(trial, keep) return Compare(M.EnsureDB(), trial, keep and geometric) end
 
@@ -449,7 +453,10 @@ local function Count(src, dst, manual, only, known, keep)
         entry.dimension = cats.field == "width" and width or height
     end
     local kept = held
-    entry.total, entry.held = Compare(M.EnsureDB(), trial, not sized and not migrated and geometric, entry.changes)
+    -- Only a Party aura copy can write the other raid. Reuse the trial's diff so a layout-only change shows no warning.
+    local partner = src == "party" and (cats.auras or cats.aurastyle)
+        and (dst == "raid" and "gf_mythicraid" or dst == "mythicraid" and "gf_raid")
+    entry.total, entry.held, entry.sharedAuras = Compare(M.EnsureDB(), trial, not sized and not migrated and geometric, entry.changes, partner)
     if migrated and not sized then entry.held = kept end
     session.counts[key] = entry
     if keep then session.trialKey, session.trial = key, trial end
@@ -460,12 +467,13 @@ function Plan.ProjectedDimension(src, dst, manual)
     local _, _, _, _, entry = Count(src, dst, manual, nil, true)
     return entry and entry.dimension
 end
---- How many saved values the copy from src to dst would change. only: that chip alone; known: nil instead of running
+--- How many saved values the copy from src to dst would change, and whether it also changes the other raid's auras.
+--- only: that chip alone; known: nil instead of running
 --- the engine when the open window has not counted it yet (fourth: the cost of the run it needs, 1 to 3 plain unit
 --- copies).
 function Plan.Try(src, dst, manual, only, known)
-    local n, _, _, cost = Count(src, dst, manual, only, known)
-    return n, nil, nil, cost
+    local n, _, _, cost, entry = Count(src, dst, manual, only, known)
+    return n, entry and entry.sharedAuras, nil, cost
 end
 --- Plan.Try and the private profile after the copy.
 function Plan.Trial(src, dst, manual, only, known)

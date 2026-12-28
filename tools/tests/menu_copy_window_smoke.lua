@@ -1491,9 +1491,34 @@ do
     Reopen()
     M.CopyWindow.Pick("party")
     Click(popup.family)
+    local pinnedTarget
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() and card.scope == "party" then pinnedTarget = card end
+    end
+    Check(pinnedTarget and pinnedTarget.mark:IsShown(), "folding Group Frames dropped the chosen destination")
+    M.CopyWindow.PickAll(true)
+    Check(state.picked.party, "All dropped a visible destination from the other family")
     Click(popup.none)
     Click(popup.family)
     Check(not state.picked.party, "None reselected a hidden destination")
+    popup:Hide()
+    -- Folding the other family must not silently replace a chosen source with the first sibling.
+    M.CopyWindow.Toggle(ui.headerAction, ui, "party")
+    Click(popup.from)
+    Click(popup.family)
+    M.CopyWindow.Pick("player")
+    Click(popup.family)
+    local pinned = 0
+    for _, card in ipairs(popup.cards) do
+        if card:IsShown() and not Plan.IsGroup(card.scope) then
+            Check(card.scope == "player" and card.dot:IsShown(), "the wrong source stayed visible")
+            pinned = pinned + 1
+        end
+    end
+    Check(pinned == 1 and state.choice.party == "player" and popup.run:GetText() == "Copy from Player",
+        "folding Unit Frames switched the Party copy source")
+    Click(popup.family)
+    Check(state.choice.party == "player", "expanding the list changed the source")
     popup:Hide()
     M.CopyWindow.Toggle(ui.headerAction, ui, "party")
     Click(popup.checkNone)
@@ -1557,11 +1582,28 @@ if listed.mythicraid then
     db.gf_party.auras.buff.enabled, db.gf_raid.auras.buff.enabled, db.gf_mythicraid.auras.buff.enabled = true, false, false
     db.gf_party.auras.buff.filterToken, db.gf_raid.auras.buff.filterToken, db.gf_mythicraid.auras.buff.filterToken = "Player", "ALL", "ALL"
     M.SyncExternalHistoryState()
+    M.CopyWindow.Toggle(ui.headerAction, ui, "raid")
+    state.manual, state.shares = Only("auras"), {}
+    M.CopyWindow.SetTab("from")
+    M.CopyWindow.Pick("party")
+    Settle()
+    Check(popup.note:IsShown() and popup.note:GetText() == "Raid and Mythic Raid share aura settings.",
+        "Raid copying from Party does not disclose the shared change")
+    popup:Hide()
     M.CopyWindow.Toggle(ui.headerAction, ui, "party")
     state.manual, state.shares = Only("aurastyle"), {}
     state.manual.auras = true
     M.CopyWindow.SetTab("to")
     M.CopyWindow.Pick("raid")
+    Settle()
+    Check(popup.note:IsShown() and popup.note:GetText() == "Raid and Mythic Raid share aura settings.",
+        "Party to Raid does not disclose the shared change before copying")
+    state.manual, state.shares = Only("texts"), {}
+    M.CopyWindow.Paint()
+    Settle()
+    Check(not popup.note:IsShown(), "a non-aura copy still shows the shared notice")
+    state.manual, state.shares = Only("aurastyle"), {}
+    state.manual.auras = true
     M.CopyWindow.Pick("mythicraid")
     Settle()
     local before, count = Snapshot(), ChipSum()

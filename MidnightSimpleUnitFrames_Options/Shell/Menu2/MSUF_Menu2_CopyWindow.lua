@@ -451,10 +451,13 @@ local function HideFrom(list, first)
 end
 local function Candidates()
     local list, others = {}, {}
+    local source = state.tab == "from" and state.choice[state.scope]
     for _, scope in ipairs(Plan.Frames()) do
         if scope ~= state.scope then
             if Plan.Family(scope, state.scope) == "cross" then
-                if state.expanded and not state.manual.field then others[#others + 1] = scope end
+                -- Keep explicit picks visible and included in the copy when collapsing the alternatives.
+                local picked = source == scope or state.tab == "to" and state.picked[scope]
+                if (state.expanded or picked) and not state.manual.field then others[#others + 1] = scope end
             else list[#list + 1] = scope end
         end
     end
@@ -611,7 +614,7 @@ local function ChipStates(copies, parts)
     end
     return states
 end
-local function Options(y, src, copies, parts)
+local function Options(y, src, copies, parts, sharedAuras)
     local field = state.manual.field
     for key, btn in pairs(popup.fields) do
         btn:SetShown(field ~= nil)
@@ -639,7 +642,6 @@ local function Options(y, src, copies, parts)
         return D.Comparison(popup, y + 49, lines), 0, 0, label .. "  " .. M.Format("%s px", Plan.Dimension(src, field))
     end
     D.Comparison(popup, y)
-    popup.note:Hide()
     local states = ChipStates(copies, parts)
     local selected, size = 0, false
     for i, item in ipairs(states) do
@@ -663,13 +665,20 @@ local function Options(y, src, copies, parts)
         W.SetControlShown(button, true)
     end
     HideFrom(popup.chips, #states + 1)
-    return y + math.ceil(#states / 2) * 28, selected, #states, M.Tr(size and "Frame size" or "Frame size unchanged")
+    y = y + math.ceil(#states / 2) * 28
+    popup.note:SetShown(sharedAuras == true)
+    if sharedAuras then
+        popup.note:SetText(M.Tr("Raid and Mythic Raid share aura settings."))
+        Place(popup.note, popup, PAD, y + 3)
+        y = y + 20
+    end
+    return y, selected, #states, M.Tr(size and "Frame size" or "Frame size unchanged")
 end
 local function PaintFrom(list, y)
     local scope = state.scope
     local choice = state.choice[scope]
-    local n = Try(choice, scope)
-    local bottom, selected, total, detail = Options(y, choice, { { choice, scope } })
+    local n, sharedAuras = Try(choice, scope)
+    local bottom, selected, total, detail = Options(y, choice, { { choice, scope } }, nil, sharedAuras)
     local note = Plan.Note(choice, scope, state.manual)
     local path = Plan.Label(choice) .. "  >  " .. Plan.Label(scope)
     D.Bottom(popup, bottom, selected, total, path, note or Join(Changes(n), detail),
@@ -679,12 +688,13 @@ end
 -- Copy to…: the picked frames ({ src, dst } each), those of them the copy would change (what the button names and Run
 -- copies), and whether a picked frame is still being counted.
 local function PickedCopies(list)
-    local picked, changed, counting = {}, {}, false
+    local picked, changed, counting, sharedAuras = {}, {}, false, false
     for _, dst in ipairs(list) do
         if state.picked[dst] then
             local pair = { state.scope, dst }
             picked[#picked + 1] = pair
-            local n = Plan.Try(state.scope, dst, state.manual, nil, true)
+            local n, mirrored = Plan.Try(state.scope, dst, state.manual, nil, true)
+            if mirrored then sharedAuras = true end
             pair.total = n
             if n == nil then
                 counting = true
@@ -694,13 +704,13 @@ local function PickedCopies(list)
             end
         end
     end
-    return picked, changed, counting
+    return picked, changed, counting, sharedAuras
 end
 
 local function PaintTo(list, y)
-    local copies, changed, counting = PickedCopies(list)
+    local copies, changed, counting, sharedAuras = PickedCopies(list)
     local parts, labels = {}, {}
-    local bottom, selected, total, detail = Options(y, state.scope, copies, parts)
+    local bottom, selected, total, detail = Options(y, state.scope, copies, parts, sharedAuras)
     for i, scope in ipairs(list) do
         local card = popup.cards[i]
         card.detail = ToLine(scope, card.changes, parts[scope])
@@ -760,9 +770,12 @@ function Window.Pick(scope)
     Window.Paint()
 end
 function Window.PickAll(selected)
-    state.picked = {}
-    if selected ~= false then
-        for _, dst in ipairs(Candidates()) do state.picked[dst] = true end
+    if selected == false then
+        state.picked = {}
+    else
+        local list = Candidates()
+        state.picked = {}
+        for _, dst in ipairs(list) do state.picked[dst] = true end
     end
     Window.Paint()
 end
