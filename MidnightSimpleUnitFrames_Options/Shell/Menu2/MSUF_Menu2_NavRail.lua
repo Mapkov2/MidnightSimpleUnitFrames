@@ -414,8 +414,8 @@ local function ConfirmResetHistorySession()
     if not (s.canResetAll and M.ResetHistorySession) then return end
     local count = SessionChangeCount(s)
     M.ShowPrompt("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
-        text = M.Format("Undo all changes to this profile in this session?\n\nChanges undone: %d. Undo and redo will be cleared.",
-            count),
+        text = M.Format("Undo all changes to this profile in this session?\n\nAffected: %s\nChanges undone: %d. Undo and redo will be cleared.",
+            M.HistoryAreaNames(M.GetHistorySessionAreas()), count),
         accept = M.Tr("Undo all"),
         cancel = CANCEL or M.Tr("Cancel"),
         onAccept = function() M.ResetHistorySession() end,
@@ -428,7 +428,8 @@ local function StyleHistoryButton(btn, label, texture)
         btn._msuf2Label:SetPoint("LEFT", btn, "LEFT", 32, 0)
         btn._msuf2Label:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
         btn._msuf2Label:SetJustifyH("LEFT")
-        btn._msuf2Label:SetText(label)
+        T.SetTranslatedText(btn._msuf2Label, M.Tr(label))
+        btn._msuf2Label:SetWordWrap(false)
         T.StyleFontString(btn._msuf2Label, T.colors.text, NAV_TEXT_BUMP)
     end
     local icon = PixelLayoutRegion(btn:CreateTexture(nil, "ARTWORK", nil, 5))
@@ -444,7 +445,6 @@ end
 -- rendered widths. Let the font strings clip at the edge, never at a fixed character count.
 local HISTORY_PAD, HISTORY_GAP, HISTORY_BUTTON_W, HISTORY_LABEL_MIN_W = 8, 12, 88, 120
 local HISTORY_REDO_OFF_ALPHA = 0.42 * 85 / 117
-local HISTORY_LABEL_X = HISTORY_PAD + 2 * HISTORY_BUTTON_W + HISTORY_PAD + HISTORY_GAP
 local function HistoryTextWidth(text)
     local value = text:GetText()
     if not value or value == "" then return 0 end
@@ -457,10 +457,9 @@ local function ShowHistoryLabels(row, show)
     row.divider:SetShown(show and row.showDivider)
 end
 local function LayoutHistoryStrip(row)
-    local session = row.undoAll:IsShown()
-    local room = (tonumber(row:GetWidth()) or 0) - HISTORY_LABEL_X
-        - (session and (row.undoAll:GetWidth() + HISTORY_PAD + HISTORY_GAP) or HISTORY_PAD)
-    local countW = session and HistoryTextWidth(row.count) or 0
+    local buttons = row.undo:GetWidth() + row.redo:GetWidth() + row.undoAll:GetWidth()
+    local room = (tonumber(row:GetWidth()) or 0) - buttons - 3 * HISTORY_PAD - 2 * HISTORY_GAP
+    local countW = HistoryTextWidth(row.count)
     local last, nextStep = HistoryTextWidth(row.label), HistoryTextWidth(row.nextRedo)
     local both = last > 0 and nextStep > 0
     local minimum = both and HISTORY_LABEL_MIN_W * 2 + HISTORY_GAP or HISTORY_LABEL_MIN_W
@@ -551,6 +550,8 @@ local function CreateHistoryButton(row, kind, label, texture, relativeTo, relati
     btn._msuf2HistoryLabel = label
     btn:SetPoint("LEFT", relativeTo, relativePoint, HISTORY_PAD, 0)
     StyleHistoryButton(btn, label, texture)
+    -- Account for the 32 px icon inset and the 8 px gap at the right edge.
+    btn:SetWidth(max(HISTORY_BUTTON_W, HistoryTextWidth(btn._msuf2Label) + 40))
     btn:SetScript("OnClick", onClick)
     -- A click can disable the button under the mouse (the last step undone or redone); a disabled button runs no OnLeave
     -- unless told to, and its tooltip would stay up.
@@ -639,13 +640,18 @@ local function BuildHistoryStrip(row)
         local change = s.undoChange or s.undoLabel
         local label = canUndo and change and M.Format("Last change: %s", change)
             or not canUndo and canResetAll and s.stepsDropped and M.Tr(OLDER_CHANGES) or ""
+        if canUndo or canRedo or canResetAll then controls.resetNote = nil end
+        local resetNote = controls.resetNote
+        if not (canUndo or canRedo or canResetAll) then label = resetNote or M.Tr("No open changes") end
         T.SetTranslatedText(controls.label, label)
+        local labelColor = resetNote and colors.ok or colors.text
+        controls.label:SetTextColor(labelColor[1], labelColor[2], labelColor[3], 1)
         local nextChange = canRedo and (s.redoChange or s.redoLabel)
         T.SetTranslatedText(controls.nextRedo, nextChange and M.Format("Redo: %s", nextChange) or "")
         local count = canResetAll and SessionChangeCount(s) or 0
         T.SetTranslatedText(controls.count, count > 0 and M.Format(count == 1 and "%d change this session"
             or "%d changes this session", count) or "")
-        controls.undoAll:SetShown(canResetAll)
+        controls.undoAll:SetEnabled(canResetAll)
         LayoutHistoryStrip(controls)
         undoButton:SetEnabled(canUndo)
         redoButton:SetEnabled(canRedo)

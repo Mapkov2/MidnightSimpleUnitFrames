@@ -135,6 +135,29 @@ local function CommandFeedback(text, kind, seconds, translated)
     if type(fn) == "function" then fn(text, kind or "info", seconds or 1.25, translated) end
 end
 
+-- Where a history area is edited; every other owner (Edit Mode, another addon's settings) reads "Other".
+local AREA_LABELS = { general = "General", bars = "General", shortenNames = "General", auras3 = "Auras", classColors = "Colors",
+    npcColors = "Colors", gameplay = "Gameplay", profileRouting = "Profiles" }
+--- The names of M.GetHistorySessionAreas(): the frames in menu order, then the shared settings.
+function M.HistoryAreaNames(areas)
+    local names, seen, rest = {}, {}, {}
+    for _, scope in ipairs(M.CopyPlan.Frames()) do
+        local root = M.CopyPlan.IsGroup(scope) and "gf_" .. scope or scope
+        if areas[root] then
+            names[#names + 1], seen[root] = M.CopyPlan.Label(scope), true
+        end
+    end
+    for root in pairs(areas) do
+        local label = not seen[root] and M.Tr(AREA_LABELS[root] or "Other")
+        if label and not seen[label] then
+            rest[#rest + 1], seen[label] = label, true
+        end
+    end
+    table.sort(rest)
+    for _, label in ipairs(rest) do names[#names + 1] = label end
+    return table.concat(names, ", ")
+end
+
 local handlers = {}
 function handlers.RequestHistoryApply(method, ...)
     local legacy = method == "RequestUnitDomains" and "RequestUnitApply" or "RequestGeneralApply"
@@ -147,6 +170,7 @@ function handlers.NotifyHistoryChanged()
     if M.frame and M.frame.RefreshStatus then M.frame.RefreshStatus(M.frame) end
 end
 function handlers.ProfileChange()
+    if M.historyControls then M.historyControls.resetNote = nil end
     if M.stopSliderDrag then M.stopSliderDrag(true) end
     M.CloseOutlineOverview()
     M.LayerOverview.CloseForProfileChange()
@@ -168,7 +192,13 @@ function handlers.ShowHistoryFeedback(label, change)
     if M.ShowHistoryFeedback then M.ShowHistoryFeedback(change or M.HistoryDisplayLabel(label), 2.0) end
 end
 function handlers.CommandFeedback(action, label, change)
-    if action == "reset" then return CommandFeedback("Session changes reset", "ok", 1.4) end
+    if action == "reset" then
+        -- It stays in the strip until the next change; label and change carry the areas and the number of changes.
+        local strip = M.historyControls
+        if not strip then return end
+        strip.resetNote = M.Format("Changes undone: %d (%s)", change, M.HistoryAreaNames(label))
+        return M.RefreshHistoryControls()
+    end
     local key = action == "undo" and "Undid %s" or "Redid %s"
     local text = M.Format(key, change or M.HistoryDisplayLabel(label))
     if M.ShowHistoryFeedback then return M.ShowHistoryFeedback(text, 1.4) end
@@ -266,7 +296,7 @@ for _, name in ipairs(M.WordList [[
     DeferPreparedHistory EndHistorySession FlushApplyServiceNow FlushDeferredHistory GetHistoryState
     HistoryRetainedBytes IsHistoryCapturing IsHistoryTransactionActive PrepareHistoryChange
     RebaseHistoryForProfileChange Redo RegisterHistoryProvider RequestGeneralApply RequestGeneralDomains
-    RequestUnitApply RequestUnitDomains ResetHistorySession
+    RequestUnitApply RequestUnitDomains ResetHistorySession GetHistorySessionAreas
     ResyncSetterOnlySettings RunWithHistory StartHistorySession SyncExternalHistoryState Undo
     UnregisterHistoryProvider
 ]]) do M[name] = H[name] end

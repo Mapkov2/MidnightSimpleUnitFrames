@@ -686,14 +686,14 @@ function Commands.ResetPositions()
     if type(updateFonts) == "function" then
         updateFonts()
     end
-    Chat("info", "Frame positions, sizes and visibility are back to the defaults.")
+    Chat("info", "Frame positions, sizes, anchors and text displays have been reset.")
 end
 
 Commands.Register({
     name = "reset",
     group = "profiles",
     usage = "/msuf reset [confirm]",
-    help = "Reset frame positions, sizes and visibility to the defaults.",
+    help = "Reset unit frame positions, sizes, anchors and text display.",
     run = function(rest)
         if RefusedInCombat() then return end
         if rest:lower() == "confirm" and MSUF.ProfileRuntime.IsCurrentIdentity(Commands.TakeArmed("reset")) then
@@ -701,7 +701,8 @@ Commands.Register({
             return
         end
         Commands.AskConfirm("reset", MSUF.ProfileRuntime.Identity(), "/msuf reset confirm",
-            "This puts the position, size and visibility of every frame back to the defaults.")
+            "Resets the position, size, anchors and text display of supported unit frames. Pet target is turned "
+                .. "off. Other frames keep their on/off settings.")
     end,
 })
 

@@ -214,11 +214,11 @@ Check(M.RunWithHistory("Earlier change", "test:earlier", function() db.gf_party.
     "the earlier change was not recorded")
 Reopen()
 Count(1, "after the reopen")
-Check(strip.undoAll:IsShown() and strip.undo:IsEnabled(), "the reopened menu lost Undo all or Undo")
+Check(strip.undoAll:IsEnabled() and strip.undo:IsEnabled(), "the reopened menu lost Undo all or Undo")
 Check(M.Undo(), "Undo of the earlier session's change refused")
 FinishFeedback(strip)
 Count(0, "Undo of the earlier change")
-Check(not strip.undoAll:IsShown(), "an undone change still offers Undo all")
+Check(strip.undoAll:IsShown() and not strip.undoAll:IsEnabled(), "Undo all must stay in place, disabled, once nothing is left to undo")
 Check(M.GetHistoryState().canRedo and strip.redo:IsEnabled(), "Redo is off after the Undo")
 Check(strip.nextRedo:IsShown() and strip.nextRedo:GetText() == "Redo: Earlier change" and not strip.divider:IsShown(),
     "the only Redo step lost the empty strip")
@@ -230,4 +230,32 @@ Count(0, "after the second reopen")
 Check(M.Redo(), "Redo of the earlier session's undone change refused")
 w:RunTimers()
 Count(1, "Redo after the second reopen")
+-- Undo all names what it changes back before it asks and keeps saying what it did until the next change.
+M.ClearHistory()
+Check(strip.label:GetText() == "No open changes" and strip.undoAll:IsShown() and not strip.undoAll:IsEnabled(),
+    "an empty history does not say so")
+local targetWidth, fontKey = db.target.width, db.general.fontKey
+Check(M.RunWithHistory("Raid", "test:raid", function() db.gf_raid.gradientStrength = 0.11 return true end)
+    and M.RunWithHistory("Raid back", "test:raid2", function() db.gf_raid.gradientStrength = 0.12 return true end)
+    and M.RunWithHistory("Target", "test:target", function() db.target.width = targetWidth + 9 return true end)
+    and M.RunWithHistory("Font", "test:font", function() db.general.fontKey = "UX_TEST" return true end), "no changes to undo")
+local petWidth = db.pet.width
+Check(M.RunWithHistory("Pet", "test:pet", function() db.pet.width = petWidth + 5 return true end)
+    and M.RunWithHistory("Pet back", "test:pet2", function() db.pet.width = petWidth return true end), "no net-zero change")
+local asked, showPrompt = nil, M.ShowPrompt
+M.ShowPrompt = function(_, spec) asked = spec end
+strip.undoAll:Click("LeftButton")
+M.ShowPrompt = showPrompt
+Check(asked and asked.text:find("Affected: Target, Raid, General\n", 1, true) and asked.text:find("Changes undone: 6.", 1, true),
+    "Undo all does not name the areas it changes back: " .. tostring(asked and asked.text))
+Check(db.target.width == targetWidth + 9, "Undo all did not wait for the answer")
+asked.onAccept()
+Check(db.target.width == targetWidth and db.general.fontKey == fontKey, "Undo all kept a change")
+w:RunTimers()
+M.RefreshHistoryControls()
+Check(strip.label:IsShown() and strip.label:GetText() == "Changes undone: 6 (Target, Raid, General)",
+    "the strip does not keep saying what Undo all did: " .. tostring(strip.label:GetText()))
+Check(M.RunWithHistory("Next", "test:next", function() db.target.width = targetWidth + 1 return true end) and M.Undo(), "no next change")
+FinishFeedback(strip)
+Check(strip.label:GetText() == "", "the next change did not end the message")
 print(("history step labels: ok (%s)"):format(client))

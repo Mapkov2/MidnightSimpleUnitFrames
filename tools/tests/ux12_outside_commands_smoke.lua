@@ -46,11 +46,12 @@ assert(Profiles().Second == nil, "confirmed delete kept the profile")
 
 env.MSUF_DB.player.offsetX = 777
 asked = Run("reset")
+assert(Has(asked, "Pet target is turned off. Other frames keep their on/off settings."), "reset lost the pet target exception")
 assert(Has(asked, "Type /msuf reset confirm within 30 seconds to confirm."), "reset did not ask: " .. asked)
 now = now + 31
 assert(Has(Run("reset confirm"), "Type /msuf reset confirm"), "expired reset did not ask again")
 assert(env.MSUF_DB.player.offsetX == 777, "reset ran before its confirm")
-assert(Has(Run("reset confirm"), "Frame positions, sizes and visibility are back to the defaults."), "confirmed reset was silent")
+assert(Has(Run("reset confirm"), "Frame positions, sizes, anchors and text displays have been reset."), "confirmed reset was silent")
 assert(env.MSUF_DB.player.offsetX ~= 777, "confirmed reset kept the position")
 
 -- A confirm belongs to the profile that was active at the ask: after a profile switch it asks again.
@@ -370,4 +371,7 @@ assert(Has(asked, "This deletes every MSUF profile and setting on this account."
 assert(type(env.MSUF_GlobalDB) == "table", "full reset ran before its confirm")
 assert(Has(Run("fullreset confirm"), "Reset done. Type /reload to finish."), "confirmed full reset was silent")
 assert(env.MSUF_GlobalDB == nil, "confirmed full reset kept the saved data")
+-- The menu and the Suite ask for the first setup's state before the /reload.
+assert(core.FirstLoad6:GetState() and core.FirstLoad6:GetInstallKind(), "no first setup state until the reload")
+assert(env.MSUF_GlobalDB == nil, "the deleted profiles came back before the reload")
 print("PASS ux12_outside_commands_smoke " .. flavor)

@@ -191,7 +191,8 @@ asked.onAccept()
 w:RunTimers()
 Same(opened, "Undo all")
 s = M.GetHistoryState()
-Check(not s.canResetAll and s.sessionUndoCount == 0 and strip.label:GetText() == "", "after Undo all the strip still shows changes")
+Check(not s.canResetAll and s.sessionUndoCount == 0 and strip.label:GetText():find("^Changes undone: " .. left .. " %(.+%)$")
+    and not strip.undoAll:IsEnabled(), "after Undo all the strip says " .. tostring(strip.label:GetText()))
 
 ------------------------------------------------------------------ window state
 -- A resize writes the window size outside history: the next step does not take it, no Undo writes the old size back.
@@ -223,5 +224,38 @@ for _, kind in ipairs({ "units", "groups" }) do
     w:RunTimers()
     Check(not Looks.Before() and M.GetHistoryState().sessionUndoCount == count, kind .. ": identical preset changed history")
     Same(original, kind .. ": identical preset")
+end
+-- A card says that it only changes the look, and a click says what it kept. The complete layout has its own way in.
+do
+    Commit(M.DeepCopy(factory))
+    local page = Check(M.LooksPage.Select("units"), "could not open units")
+    w:RunTimers()
+    M.LooksPage.Paint(page)
+    for i, card in ipairs(page.cards) do
+        Check(card.before:IsShown() == (i > 1) and (i == 1 or card.before:GetText() == "Look only"),
+            card.key .. " does not say it is a look only")
+    end
+    local card = page.cards[#page.cards]
+    local db = env.MSUF_DB
+    db.player.width, db.player.offsetX = 311, 17
+    World.FireScript(card, "OnClick", "LeftButton")
+    Check(strip.feedback:IsShown() and strip.feedback:GetText():find("^Look applied: .+%. Size and position unchanged%.$"),
+        "a look gave no confirmation: " .. tostring(strip.feedback:GetText()))
+    db = env.MSUF_DB
+    Check(db.player.width == 311 and db.player.offsetX == 17, "a look moved or resized the player frame")
+    Check(card.selected:IsShown() and not card.before:IsShown(), "the picked card shows two notes")
+    w:RunTimers()
+    -- Opening the setup applies nothing, whether the Suite installer is there or not.
+    local link, applied, opened = core.SuiteLink, Profile(), {}
+    local can, open, frames = link.CanOpenInstaller, link.OpenInstaller, M.OpenUnitFrameSetup
+    link.OpenInstaller = function(...) opened[#opened + 1] = "suite" .. select("#", ...) return false end
+    M.OpenUnitFrameSetup = function(...) opened[#opened + 1] = "core" .. select("#", ...) return true end
+    for _, suite in ipairs({ true, false }) do
+        link.CanOpenInstaller = function() return suite end
+        page.setup:Click("LeftButton")
+    end
+    link.CanOpenInstaller, link.OpenInstaller, M.OpenUnitFrameSetup = can, open, frames
+    Check(table.concat(opened, " ") == "suite0 core0", "the complete layout opened " .. table.concat(opened, " "))
+    Same(applied, "opening the setup")
 end
 print(("history_look_session_smoke %s: ok (%s)"):format(client, suiteRoot and "Suite looks" or "made-up looks"))

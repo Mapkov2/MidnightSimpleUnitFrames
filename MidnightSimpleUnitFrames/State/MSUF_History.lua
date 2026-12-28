@@ -2007,6 +2007,22 @@ function M.CancelHistoryTransaction()
     NoteWrite()
     return true
 end
+--- The profile roots ("target", "gf_party", "general") and history owners whose saved values Undo all would change back.
+function M.GetHistorySessionAreas()
+    local areas, base, cursor = {}, historySessionBaseSnapshot, historySessionSnapshot
+    if not base or type(cursor) ~= "table" then return areas end
+    for owner, node in pairs(base.tree.kids or {}) do
+        if owner == "profileDB" and not node.saved then
+            local profile = cursor.profileDB
+            for root, child in pairs(node.kids or {}) do
+                if PointDiffers({ kids = { [root] = child } }, profile) then areas[root] = true end
+            end
+        elseif PointDiffers({ kids = { [owner] = node } }, cursor) then
+            areas[owner] = true
+        end
+    end
+    return areas
+end
 function M.ResetHistorySession()
     if M.BlockCombatAction() then return false end
     if not historySessionActive or type(historySessionBaseSnapshot) ~= "table" then return false end
@@ -2015,6 +2031,7 @@ function M.ResetHistorySession()
         RebaseHistoryToActiveProfile()
         return false
     end
+    local areas = M.GetHistorySessionAreas()
     local cursor, changes, replaced, skipped = RewindCursorToPoint(base)
     if not cursor then return false end
     if skipped then
@@ -2028,7 +2045,7 @@ function M.ResetHistorySession()
             return false
         end
     end
-    local ok, why
+    local count, ok, why = historySessionChanges
     ok, why, skipped = RestoreBulk(cursor, "MSUF2_HISTORY_RESET_SESSION", nil, RestoreHistorySnapshot, changes, skipped)
     if not ok then RevertChanges(cursor, changes, replaced, "before") end
     if ok then M.ClearHistory() end
@@ -2036,7 +2053,7 @@ function M.ResetHistorySession()
     if ok and skipped then
         MSUF.Chat("warn", "Some add-on settings could not be restored. Check the affected elements.")
     elseif ok then
-        UI("CommandFeedback", "reset")
+        UI("CommandFeedback", "reset", areas, count)
     end
     return ok
 end
