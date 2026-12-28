@@ -323,6 +323,21 @@ local function CheckStatus(scope)
     assert(count > 0 and row.countText:IsShown() and row.countText:GetText() == count .. " on", scope .. ": wrong status count")
     local dots = assert(groups.homeStatusDots, scope .. ": no selected text dots")
     assert(dots:IsVisible() and dots:IsEnabled() and dots.dots.part == level and #groups.homeDotButtons == 0)
+    local holder, reset = dots:GetParent()
+    for _, entry in ipairs(holder.entries) do
+        if entry.status == holder.selected and (entry.setting.control or ""):match("%.selected%.reset$") and Shown(entry.widget) then
+            reset = entry.widget
+        end
+    end
+    assert(reset, scope .. ": no selected Reset")
+    local function Left(frame)
+        if frame == holder then return 0 end
+        local point, parent, relative, x = frame:GetPoint(1)
+        assert(frame:GetNumPoints() == 1 and (point:find("LEFT") or point:find("RIGHT")))
+        return Left(parent) + (relative:find("RIGHT") and parent:GetWidth() or 0) + x - (point:find("RIGHT") and frame:GetWidth() or 0)
+    end
+    assert(Left(reset) + reset:GetWidth() <= Left(dots), scope .. ": status colors overlap Reset")
+    assert(Left(dots) + dots:GetWidth() <= holder:GetWidth(), scope .. ": status colors outside the tile group")
     picked = nil
     World.FireScript(dots, "OnClick", "LeftButton")
     assert(picked and #picked == 5, scope .. ": missing level colors")

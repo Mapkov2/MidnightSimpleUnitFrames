@@ -1445,9 +1445,10 @@ local function StatusDots(holder, status)
     ui.homeStatusDots = button
     button.dots = { ui = ui, part = part, sources = { action }, title = action.label }
     button:ClearAllPoints()
-    button:SetPoint("RIGHT", holder.heading, "RIGHT", 0, 0)
+    local gap = Space.xs
+    button:SetPoint("LEFT", holder.heading, "RIGHT", gap, 0)
     button:SetFrameLevel(holder:GetFrameLevel() + 3)
-    holder.heading:SetWidth(holder.width - button:GetWidth() - Space.xs)
+    holder.heading:SetWidth(holder.width - button:GetWidth() - gap)
     SyncDots(button)
     button:Show()
 end
