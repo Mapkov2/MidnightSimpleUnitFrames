@@ -26,38 +26,38 @@ the larger all-pages-built state rather than adding isolated index numbers.
 The harness models native frames with retained Lua widget tables; it neither
 estimates native frame/GPU bytes nor establishes in-game CPU or memory usage.
 
-Search rebuild measurements (2026-12-18, live tree of that day plus the search
-rebuild: plain decoded static rows, word ranking index packed three bytes per
-posting; KiB after full GC). What the closed menu keeps is one switch,
-`Search.KEEP_ON_CLOSE` in `MSUF_Menu2_Search_IndexBuild.lua`; the owner picks.
-Measured side by side on Mainline/enUS (closed heap relative to the heap before
-the first search; Lua calls with a call-driven clock, 2 ms slices):
+Closed menu and build time (2026-12-25). A closed menu keeps nothing of the search: no records, no rows, no word
+index. Keeping any of it would leave memory for the client's collector to walk in combat, and "no cost at all"
+could not be guaranteed. Every search after an opening therefore builds the index again, so the build itself is
+what has to be fast:
 
-| KEEP_ON_CLOSE | Closed menu | First search after a reopen | Worst slice |
-| --- | ---: | ---: | ---: |
-| "all": records, rows and word index kept | +17,169 KiB | 379 calls (no build) | - |
-| "words" (default): only the packed word index kept | +3,713 KiB | 1,669,837 calls in 1,167 slices | 3,616 calls |
-| "none": everything freed | +1,019 KiB | 2,292,679 calls | 3,616 calls |
+- The word index is no list per word any more. The build collects each distinct text once, with its rows, and joins
+  them into one string; a query finds its words in it with the client's `string.find`
+  (`MSUF_Menu2_Search_Rank.lua`). A text and its translation are two entries, so each is filed once.
+- The build starts when the search field gets the keyboard, not after typing. It takes 8 ms of a frame while the
+  field has the keyboard, 16 ms once a query has waited a second on "Searching…" and 32 ms after two, otherwise 2 ms. The first letter and emptying
+  the field leave it running.
+- Combat stops it at once, wherever it is; it goes on when combat ends (`search_combat_quiet_smoke.lua`). Closing
+  the menu drops it (`search_entrypoint_slices.lua`, `search_persist_smoke.lua`).
 
-Before the rebuild the closed menu kept +1,017 KiB. The first open builds in
-1,511 slices (2,439,902 calls, worst slice 4,405; before 1,882,195 and 3,991).
-"words" is the default: 2.6 MiB over the old closed value (764 KiB of it are the
-rows' identity and label strings kept for the exact reattach compare), inside the 6 MiB
-allowance, and the cheapest reopen inside it. The kept index is reused only when
-the rebuilt rows are the same: same locale, same row count, each row's identity
-and label equal to the kept ones in the same order (exact string compares), and
-a fingerprint of the hint and text lengths equal; otherwise it is rebuilt.
+Process CPU time of one complete first search, Core and Suite together, 13,541 rows, offline Lua 5.1, best of four:
 
-`search_combined_heap_smoke.lua` with "words" (closed / kept word index, KiB):
+| Client/locale | Before | After |
+| --- | ---: | ---: |
+| Mainline/deDE | 1594 ms | 1000 ms |
+| Mainline/enUS | 1172 ms | 875 ms |
 
-| Client/locale | Combined peak | Closed (before: 66379 / 58068) | Kept word index |
-| --- | ---: | ---: | ---: |
-| Mainline/enUS | 97430 | 70246 | 2888 |
-| Vanilla/enUS | 81158 | 61135 | 2247 |
+The build produces the same rows field by field on Retail and WoW Forever in German and English. 1,162 player
+queries gave the same rows, order and scores. One deliberate difference came afterwards: 30 static rows whose area
+name ("Rahmen", "Stil") was not searchable now count it, which moved rows in 3 of 194 German queries and in no English one.
 
-The kept index budget in the test is 4,096 KiB. Nothing of the search runs while
-the menu is closed or in combat: no search task or timer is left after close
-(`search_entrypoint_slices.lua`), and an open menu's build pauses at the combat
-edge and resumes on the menu's combat-end signal with 0 search calls between
-(`search_combat_quiet_smoke.lua`). The decoded static rows stay under
-`HEAP_BUDGET_KIB` (11776) in `MSUF_Menu2_Search_StaticIndex.lua` while open.
+## Search words and new settings
+
+Every setting has German and English everyday words in `tools/search_words/setting_words.<locale>.tsv`: Core's here, the
+Suite's in the Suite's own folder of that name. The two `*_words_*` tests fail for a setting without words and for words
+without a setting. After adding a setting:
+
+1. Refresh the static index as described in `tools/menu_schema_coverage.py`.
+2. `python tools/search_words/new_settings.py --lua <lua51> new.tsv` lists the settings without words in both repos, with
+   the writing rules on top.
+3. Fill in the words, then `python tools/search_words/new_settings.py --add new.tsv` files them and rebuilds both word files.

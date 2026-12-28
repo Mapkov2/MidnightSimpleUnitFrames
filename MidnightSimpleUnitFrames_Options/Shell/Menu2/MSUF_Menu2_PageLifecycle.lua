@@ -476,7 +476,7 @@ local function SelectPage(key, restoring)
     local searchBox = M.nav and M.nav.searchBox
     if key ~= "search" and M.activeKey == "search" and not (searchBox and M.Search.SearchBoxHasText(searchBox)) then
         BumpSearchInputSerial()
-        CancelSearchBackgroundIndex()
+        CancelSearchBackgroundIndex(true)
         M.searchResultsPending = nil
     end
     local spec = M.pages[key]

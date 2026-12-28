@@ -25,8 +25,8 @@ function box:SetFocus() focused = true MenuWorld.FireScript(self, "OnEditFocusGa
 function box:ClearFocus() focused = false MenuWorld.FireScript(self, "OnEditFocusLost") end
 env.GetCurrentKeyBoardFocus = function() return focused and box or nil end
 -- The build advances with the work done, so it spans many timer runs.
-local clock = 0
-env.debugprofilestop = function() clock = clock + 0.05 return clock end
+local clock, tick = 0, 0.05
+env.debugprofilestop = function() clock = clock + tick return clock end
 local function Drain()
     for _ = 1, 200000 do
         if #widgets.timers == 0 then return end
@@ -36,7 +36,7 @@ local function Drain()
 end
 
 -- 1. Typing starts the first build; switching pages part-way does not stop it.
-local query = "player castbar icon"
+local query = "player castbar"
 box:SetFocus()
 box:SetText(query)
 MenuWorld.FireScript(box, "OnTextChanged", true)
@@ -93,29 +93,69 @@ assert(palette.rows[palette.selectedIndex]._msuf2SearchSwitch._current == not be
 M.HideSlashMenuAndMinibar(M.frame)
 Drain()
 assert(box:GetText() == "", "closing the menu kept the search")
--- 5. A kept word index never serves look-alike rows that traded places (same lengths, same label ends).
+-- 5. The word index only collects the rows' texts, each once; a query reads the words it asks for.
 local Rank = M.Search.Rank
 local function Row(n) return { key = "bars", kind = "slider", label = "Bar " .. n .. " X offset",
     labelNorm = "bar " .. n .. " x offset", haystack = "bar " .. n .. " x offset", searchIdentity = "id:bars:bar" .. n .. "x" } end
-local one, two = Row(1), Row(2)
--- A common word crosses two packing boundaries, followed by short lists.
 local repeated = {}
-for i = 1, 2001 do repeated[i] = Row(i) end
-local long = Rank.New(repeated)
-while not Rank.Advance(long, function() return true end) do end
-assert(not next(long.cache), "the first build retained all decoded word lists")
-assert(#Rank.Search(long, "bar", 5) == 5 and long.cache.bar and not long.cache["2001"],
-    "a query should decode only the postings it reads")
-assert(not long.bytes and #long.post.bar == 3 * #repeated and #long.post["2001"] == 3, "word buffer leaked across postings")
-for i = 1, #repeated do
-    local hi, lo, weight = long.post.bar:byte(3 * i - 2, 3 * i)
-    assert(hi * 256 + lo == i and weight == Rank.FIELD_LABEL * 2, "wrong packed rank at " .. i)
+for i = 1, 2001 do
+    repeated[i] = Row(i)
+    repeated[i].hintNorm = "shared place"
 end
-local kept = Rank.New({ one, two })
-assert(Rank.Advance(kept) and kept.ready, "word index of two rows did not build")
-Rank.Detach(kept)
-assert(Rank.Reattach(kept, { Row(1), Row(2) }), "the same rows did not reattach")
-assert(not Rank.Reattach(kept, { Row(2), Row(1) }), "swapped look-alike rows reattached to the old word index")
+local wordSlices, settingSlices = 0, 0
+local function Build(rows)
+    local index = Rank.New(rows or repeated)
+    while not Rank.Advance(index, function() return true end) do
+        if index.at then wordSlices = wordSlices + 1
+        elseif index.index == 1 then settingSlices = settingSlices + 1 end
+    end
+    return index
+end
+local long = Build()
+local shippedWords = M.SearchData.SETTING_WORDS
+local lists = select(2, (shippedWords .. M.SearchData.LOCALE_SETTING_WORDS):gsub("|", ""))
+local settingIds = select(2, (M.SearchData.SETTING_IDS .. M.SearchData.LOCALE_SETTING_IDS):gsub("[^,\n]+", ""))
+assert(wordSlices > 1, "the vocabulary was read in one step")
+assert(settingSlices >= settingIds / 64 - 1, "the setting ids were read in long steps")
+assert(#long.textRows == 2002 + lists, "a text shared by several fields or rows was collected more than once")
+assert(not next(long.wordTexts) and not next(long.cache), "the build already read words nobody asked for")
+assert(#Rank.Search(long, "bar", 5) == 5 and long.wordTexts.bar and not long.wordTexts["2001"], "a query read more than its words")
+local bars = Rank.Search(long, "bar", 3000)
+for i = 1, #repeated do assert(bars[i] == repeated[i], "a common word lost or moved row " .. i) end
+assert(#Rank.Search(long, "place", 3000) == #repeated, "a query lost rows of a shared text")
+-- A query cut off by its time goes on where it stopped and finds the same rows with the same scores.
+local function CutOff(rows, words)
+    local whole, scores = Rank.Search(Build(rows), words, 20), {}
+    for i, rec in ipairs(whole) do scores[i] = rec.wordScore end
+    local cut, calls, known, most, found = Build(rows), 0, 0, 0, nil
+    repeat
+        calls = calls + 1
+        found = Rank.Search(cut, words, 20, env.debugprofilestop())
+        assert(calls < 1000, "a cut-off query never finishes")
+        local read = 0
+        for _ in pairs(cut.labels) do read = read + 1 end
+        known, most = read, math.max(most, read - known)
+    until found
+    assert(most <= 64, words .. " read " .. most .. " labels in one step")
+    assert(#whole > 0 and calls > 2 and #found == #whole, words .. " was not cut off, or lost rows: " .. #found .. " of " .. #whole)
+    for i, rec in ipairs(whole) do assert(found[i] == rec and rec.wordScore == scores[i], "a cut-off " .. words .. " ranks row " .. i .. " differently") end
+end
+CutOff(repeated, "bar 77 offset place")
+-- A synonym of two words ("skada": damage meter) survives the cut too.
+CutOff({
+    { key = "a", kind = "slider", label = "Damage meter font", labelNorm = "damage meter font" },
+    { key = "a", kind = "slider", label = "Damage text", labelNorm = "damage text" },
+}, "skada")
+-- "on" asks for a switch; a label that merely contains the word gains nothing from it.
+local switches = {
+    { key = "a", kind = "slider", label = "Tracker", labelNorm = "tracker" },
+    { key = "a", kind = "slider", label = "Show on tracker", labelNorm = "show on tracker" },
+}
+local plain = Rank.New(switches)
+assert(Rank.Advance(plain))
+local base = Rank.Search(plain, "tracker", 5)[1].wordScore
+local found = Rank.Search(plain, "tracker on", 5)
+assert(found[1] == switches[1] and found[1].wordScore == base, "the switch word \"on\" counted as part of a label")
 -- Abbreviations can find several words in reverse lexical order. Rank ties follow scope and row order.
 local abbreviations = {
     { key = "late", label = "Zyxqvv", labelNorm = "zyxqvv", searchIdentity = "one" },
@@ -124,15 +164,9 @@ local abbreviations = {
 }
 local short = Rank.New(abbreviations, { early = 1, late = 2 })
 assert(Rank.Advance(short))
-for pass = 1, 2 do
-    local found = Rank.Search(short, "zqv")
-    assert(#found == 3 and found[1] == abbreviations[2] and found[2] == abbreviations[1] and found[3] == abbreviations[3],
-        "abbreviation changed tie order, pass " .. pass)
-    if pass == 1 then
-        Rank.Detach(short)
-        assert(Rank.Reattach(short, abbreviations))
-    end
-end
+found = Rank.Search(short, "zqv")
+assert(#found == 3 and found[1] == abbreviations[2] and found[2] == abbreviations[1] and found[3] == abbreviations[3],
+    "abbreviation changed tie order")
 -- 6. "third container" finds Container 3: a synonym may be a bare number.
 local containers = {}
 for i = 1, 5 do
@@ -144,26 +178,43 @@ for i, word in ipairs({ "first", "second", "third", "fourth", "fifth" }) do
     local found = Rank.Search(numbered, word .. " container", 5)
     assert(found.covered and found[1] == containers[i], word .. " container did not find " .. containers[i].label)
 end
--- 7. Only a finished word index can be reused after closing the menu.
+-- 7. A word written for a whole area leaves the rows that carry it themselves in front, with the same score.
+local placed, shippedIds, shippedDistinct = {}, M.SearchData.SETTING_IDS, M.SearchData.SETTING_DISTINCT
+for i = 1, 40 do
+    placed[i] = { key = "uf_player", kind = "slider", label = "Slot " .. i, labelNorm = "slot " .. i,
+        exactTarget = { controlId = "menu2.uf_player.slots.slot" .. i } }
+end
+local function Zephyr(ids, words)
+    M.SearchData.SETTING_IDS, M.SearchData.SETTING_WORDS, M.SearchData.SETTING_DISTINCT = ids, words, nil
+    local list = Rank.Search(Build(placed), "zephyr", 50)
+    return #list, list[1], list[1].wordScore
+end
+local count, best, score = Zephyr("menu2.uf_*.slots.slot33", " zephyr |")
+assert(count == 1 and best == placed[33], "a setting word did not find its row")
+local all, first, same = Zephyr("menu2.uf_*.slots.slot33\nmenu2.uf_*.slots.*", " zephyr |\n zephyr |")
+assert(all == 40 and first == best and same == score, "a word of the whole area changed the row that carries it")
+M.SearchData.SETTING_IDS, M.SearchData.SETTING_WORDS, M.SearchData.SETTING_DISTINCT = shippedIds, shippedWords, shippedDistinct
+-- 8. A closed menu keeps no word index, finished or not.
 local api = M.Search._CoreAPI
-assert(state.rank and state.rank.ready and not state.rank.records, "completed word index did not detach")
-state.rank = nil -- start with a cold search
-for _, phase in ipairs({ "rows", "pack" }) do
+assert(state.rank == nil, "closed menu retained the word index")
+tick = 1 -- small slices, to stop inside each step
+for _, phase in ipairs({ "rows", "words" }) do
     assert(M.Open("home") ~= false)
     api.GetSearchRecords()
     for _ = 1, 20000 do
-        if state.rank and (state.rank.bytes ~= nil) == (phase == "pack") then break end
+        if state.rank and (state.rank.at ~= nil) == (phase == "words") then break end
         widgets:RunTimers(1)
     end
-    assert(state.rank and not state.rank.ready and (state.rank.bytes ~= nil) == (phase == "pack"),
+    assert(state.rank and not state.rank.ready and (state.rank.at ~= nil) == (phase == "words"),
         "missed interrupted build at " .. phase)
     M.HideSlashMenuAndMinibar(M.frame)
     Drain()
     assert(state.rank == nil, "closed menu retained an unfinished word index at " .. phase)
 end
+tick = 0.05
 assert(M.Open("home") ~= false)
 api.OpenSearchResults(query)
 Drain()
 assert(state.rank.ready and #M.searchResults > 0, "search did not recover after an interrupted build")
 print("search_persist_smoke " .. flavor .. ": build survives a page switch, search and pick survive opening, new state shown, "
-    .. "swapped rows rebuild, ordinals find their number, interrupted searches release and recover")
+    .. "cut-off queries go on, ordinals find their number, interrupted searches release and recover")

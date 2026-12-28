@@ -892,15 +892,29 @@ SearchEditDistanceWithin = function(a, b, maxDistance)
     return SearchSymbolDistanceWithin(a, b, maxDistance, true)
 end
 
--- Memoize both matches and misses per query, since many records repeat the same tokens.
-local function SearchFuzzyTokenMatch(rec, term, distanceCache)
-    if not rec then return false end
+--- The spelling slip a typed word may have (false: none) and its length, kept per query.
+local function FuzzyTerm(term, distanceCache)
     local termCache = distanceCache[term]
     if not termCache then
         local maxDistance = not term:find(" ", 1, true) and SearchTypoDistance(term) or false
         termCache = { maxDistance or false, maxDistance and SearchCharCount(term) or 0 }
         distanceCache[term] = termCache
     end
+    return termCache
+end
+local function IsFuzzyWord(token, term, maxDistance, lengthDelta)
+    if maxDistance < 1 then
+        return (lengthDelta == 0 and IsAdjacentTransposition(token, term))
+            or (lengthDelta >= 1 and lengthDelta <= 3 and IsVowelDropMatch(term, token))
+    end
+    return (lengthDelta <= maxDistance and lengthDelta >= -maxDistance and SearchEditDistanceWithin(token, term, maxDistance))
+        or (lengthDelta >= 1 and lengthDelta <= 3 and IsVowelDropMatch(term, token))
+end
+
+-- Memoize both matches and misses per query, since many records repeat the same tokens.
+local function SearchFuzzyTokenMatch(rec, term, distanceCache)
+    if not rec then return false end
+    local termCache = FuzzyTerm(term, distanceCache)
     local maxDistance = termCache[1]
     if not maxDistance then return false end
     local tokens = rec.tokens
@@ -910,20 +924,11 @@ local function SearchFuzzyTokenMatch(rec, term, distanceCache)
         rec.tokens, rec.tokensLexicon = tokens, SEARCH_STATE.lexiconGeneration
     end
     local termLength = termCache[2]
-    local transposeOnly = maxDistance < 1
     for i = 1, #tokens do
         local token = tokens[i]
         local matched = termCache[token]
         if matched == nil then
-            local lengthDelta = SearchCharCount(token) - termLength
-            if transposeOnly then
-                matched = (lengthDelta == 0 and IsAdjacentTransposition(token, term))
-                    or (lengthDelta >= 1 and lengthDelta <= 3 and IsVowelDropMatch(term, token))
-            else
-                matched = (lengthDelta <= maxDistance and lengthDelta >= -maxDistance
-                    and SearchEditDistanceWithin(token, term, maxDistance))
-                    or (lengthDelta >= 1 and lengthDelta <= 3 and IsVowelDropMatch(term, token))
-            end
+            matched = IsFuzzyWord(token, term, maxDistance, SearchCharCount(token) - termLength)
             termCache[token] = matched
         end
         if matched then return token end
@@ -1240,3 +1245,4 @@ Parts.SearchResultSpecificityBoost = SearchResultSpecificityBoost
 Parts.SearchSoftStopWord = function(word) return SEARCH_QUERY_SOFT_STOP_WORDS[word] end
 Parts.SearchSupportQuestionBoost = SearchSupportQuestionBoost
 Parts.SearchTypoDistance = SearchTypoDistance
+Parts.FuzzyTerm, Parts.IsFuzzyWord = FuzzyTerm, IsFuzzyWord

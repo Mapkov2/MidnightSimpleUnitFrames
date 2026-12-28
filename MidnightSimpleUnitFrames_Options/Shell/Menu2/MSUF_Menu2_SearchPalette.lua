@@ -715,6 +715,8 @@ local function InstallHeaderFieldScripts(field, palette)
     field:HookScript("OnEditFocusGained", function(self)
         self:HighlightText()
         bridge.UpdateSearchPlaceholder(self)
+        -- The index is built while the player types, not after.
+        bridge.WarmSearchIndex()
         local query = TrimText(self:GetText() or "")
         -- Coming back to a kept search shows the same list (switches repaint with their current state).
         if query == "" then palette:ShowRecent()

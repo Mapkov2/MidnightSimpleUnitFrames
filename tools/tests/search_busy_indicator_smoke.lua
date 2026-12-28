@@ -18,8 +18,8 @@ local box = M.nav.searchBox
 local palette
 for _, item in ipairs(palettes) do if item.searchBox == box then palette = item end end
 assert(palette, "navigation suggestions were not created")
-local clock = 0
-env.debugprofilestop = function() clock = clock + 0.05; return clock end
+local clock, tick = 0, 0.05
+env.debugprofilestop = function() clock = clock + tick; return clock end
 local function Type(text)
     box:SetText(text)
     MenuWorld.FireScript(box, "OnTextChanged", true)
@@ -254,12 +254,15 @@ palette:Hide()
 M.RegisterSearchProvider("late-result", nil)
 Drain()
 assert(not palette:IsShown() and M.searchResultsQuery == late and #M.searchResults == 0, "a hidden palette reopened or kept a removed target")
+-- A slow computer: the scan of the rows does not fit into one slice.
+tick = 0.5
 Type("target health")
 for i = 1, 2000 do
     mw:RunTimers(1)
     if state.request and state.request.job and state.request.job.index > 1 then break end
 end
 local paused = assert(state.request and state.request.job, "did not enter sliced scoring")
+tick = 0.05
 palette:Hide()
 MenuWorld.FireScript(box, "OnEditFocusGained")
 assert(state.request and state.request.job == paused, "restoring focus restarted the same search")

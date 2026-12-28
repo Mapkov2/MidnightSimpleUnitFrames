@@ -98,7 +98,7 @@ Data.KEYWORDS = {
         "highlight hover gradient hover border highlight style highlight size tooltip tooltips unitframe tooltip group frame tooltip mouseover " ..
         "tooltip modifier tooltip combat settings general blizzard frames default frames hide blizzard disable blizzard minimap minimap icon " ..
         "target sounds version check startup notices menu behavior menu font msuf menu font options font menu typeface snap edge snap navigation " ..
-        "icons nav icons navigation symbols nav symbols navi symbole navigationssymbole",
+        "icons nav icons navigation symbols nav symbols navi symbole navigationssymbole key bindings keybinds hotkeys shortcuts",
     classpower = "class resources combo points holy power soul shards chi maelstrom eclipse essence evoker runes runic power stagger brewmaster " ..
         "resource prediction auto hide detached power bar alternative mana behavior style quick actions class power resource bar alternate mana " ..
         "monk druid rogue paladin warlock death knight hide percent sign hide percent symbol percent sign prozentzeichen",

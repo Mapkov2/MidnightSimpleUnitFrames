@@ -62,8 +62,9 @@ local T = Parts.T
 local TrimText = Parts.TrimText
 local UpdateSearchPlaceholder = Parts.UpdateSearchPlaceholder
 local W = Parts.W
--- TYPED_SLICE_MS: while a query the player typed waits on "Searching…", a quarter of the frames finish the build.
-local SearchIndexBuild = { SLICE_MS = 2, TYPED_SLICE_MS = 8 }
+-- How much of a frame the build takes: 2 ms, and 8 ms while the search field has the keyboard or the player waits on
+-- "Searching…" (the menu stays smooth). In combat it never runs.
+local SearchIndexBuild = { SLICE_MS = 2, FOCUS_SLICE_MS = 8 }
 function SearchIndexBuild.Due(deadline)
     return deadline ~= nil and debugprofilestop() >= deadline
 end
@@ -169,9 +170,8 @@ SearchIndexBuild.PHASES = {
         if deadline and staticIndex and staticIndex.Advance then
             -- The decoder caps each call at 1 ms. Use the remaining input
             -- budget instead of waiting a whole frame between chunks.
-            local typed = SEARCH_STATE.request and SEARCH_STATE.request.box
             while not staticIndex.Advance(deadline) do
-                if not typed or SearchIndexBuild.Due(deadline) or SearchCombatLocked() then return false end
+                if SearchIndexBuild.Due(deadline) or SearchCombatLocked() then return false end
             end
         end
         return AddStaticIndexSearchRecords(job, deadline)
@@ -378,7 +378,7 @@ function SearchIndexBuild.Advance(deadline)
         return false
     end
     local rank = SEARCH_STATE.rank
-    if not rank or rank.records ~= SEARCH_STATE.records and not Search.Rank.Reattach(rank, SEARCH_STATE.records) then
+    if not rank or rank.records ~= SEARCH_STATE.records then
         rank = Search.Rank.New(SEARCH_STATE.records, SearchIndexBuild.SCOPE_TIE_ORDER)
         SEARCH_STATE.rank = rank
     end
@@ -413,6 +413,22 @@ local function RefreshVisibleInput(request)
     end
 end
 
+function SearchIndexBuild.SliceMs()
+    local request, box = SEARCH_STATE.request, M.nav and M.nav.searchBox
+    local palette = request and request.box and request.box._msuf2SearchPalette
+    -- Somebody waits for an open list, the results page, or a link that opens once the index is there. A refresh
+    -- behind a page the player reads has time.
+    if SEARCH_STATE.readyCallbacks or request and (M.activeKey == "search" or palette and palette:IsShown()) then
+        -- A slow computer: the share doubles after one and after two seconds, so that the wait ends within three.
+        local now = GetTime()
+        SEARCH_STATE.waitSince = SEARCH_STATE.waitSince or now
+        local waited = now - SEARCH_STATE.waitSince
+        return SearchIndexBuild.FOCUS_SLICE_MS * (waited < 1 and 1 or waited < 2 and 2 or 4)
+    end
+    SEARCH_STATE.waitSince = nil
+    return box and box:HasFocus() and SearchIndexBuild.FOCUS_SLICE_MS or SearchIndexBuild.SLICE_MS
+end
+
 function SearchIndexBuild.Pump()
     SEARCH_STATE.sliceTask = nil
     SEARCH_STATE.sliceQueued = nil
@@ -426,11 +442,12 @@ function SearchIndexBuild.Pump()
         request.refresh = nil
         RefreshVisibleInput(request)
     end
-    local typed = request and request.box and M.searchResultsPending
-    local deadline = debugprofilestop() + (typed and SearchIndexBuild.TYPED_SLICE_MS or SearchIndexBuild.SLICE_MS)
+    local deadline = debugprofilestop() + SearchIndexBuild.SliceMs()
     if not SearchIndexBuild.Advance(deadline) then SearchIndexBuild.Queue() return end
     local callbacks = SEARCH_STATE.readyCallbacks
     SEARCH_STATE.readyCallbacks = nil
+    -- Queued first: a callback that raises ends this slice, not the search waiting behind it.
+    if callbacks then SearchIndexBuild.Queue() end
     for i = 1, #(callbacks or EMPTY_SEARCH_RECORDS) do callbacks[i]() end
     request = SEARCH_STATE.request
     if not request or not request.debounced then return end
@@ -446,7 +463,7 @@ function SearchIndexBuild.Pump()
         records = SEARCH_STATE.records, lexicon = SEARCH_STATE.lexiconGeneration, sourcePage = request.sourcePage }
     local results = SearchPages(request.query, request.job, deadline)
     if not results then SearchIndexBuild.Queue() return end
-    SEARCH_STATE.request = nil
+    SEARCH_STATE.request, SEARCH_STATE.waitSince = nil, nil
     M.searchQuery, M.searchResultsPending = request.query, nil
     SetSearchResults(results, request.query)
     local callback, box = request.onComplete, request.box or (M.nav and M.nav.searchBox)
@@ -461,6 +478,7 @@ end
 --- The menu's combat-end path: a build or search that combat paused goes on.
 function Search.ResumeAfterCombat()
     if SearchCombatLocked() or SearchMenuClosed() then return end
+    SEARCH_STATE.waitSince = nil
     if SEARCH_STATE.request or SEARCH_STATE.indexQueue or SEARCH_STATE.readyCallbacks then SearchIndexBuild.Queue() end
 end
 
@@ -1488,21 +1506,17 @@ function SearchIndexBuild.CompoundRetry(context, curated, job, sourcePage)
     if retry.empty then return nil end
     job = job or { fuzzy = {}, sourcePage = sourcePage }
     job.context, job.index, job.results, job.selection = retry, 1, {}, nil
-    job.fuzzyPass, job.fuzzyIndex, job.pass1Matched = nil, nil, nil
+    job.fuzzyPass, job.fuzzyIndex, job.pass1Matched, job.fuzzyScan, job.fuzzyRows = nil, nil, nil, nil, nil
     job.compound, job.fallback = split, curated
     return job
 end
 
 local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache, haystack)
     local normalized, clauses, exactQueryTarget = context.normalized, context.clauses, context.exactQueryTarget
-    local supportQuestion, genericLocationClauses = context.supportQuestion, context.genericLocationClauses
-    local genericLocationQuestion, controlQuestion = context.genericLocationQuestion, context.controlQuestion
-    local profileTransferQuestion, wagoBrowseQuestion = context.profileTransferQuestion, context.wagoBrowseQuestion
     local requiredMatches = context.requiredMatches
     local score = 0
     local matched = true
-    local matchedClauses = 0
-    local missedClauses, virtualClauses = 0, 0
+    local matchedClauses, missedClauses, virtualClauses = 0, 0, 0
     local clauseCount = #clauses
     for c = 1, clauseCount do
         local ok, clauseScore = SearchClauseScore(rec, clauses[c], fuzzyDistanceCache, haystack)
@@ -1519,8 +1533,7 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
             score = score + clauseScore
         end
     end
-    local labelNorm = rec.labelNorm
-    local sourceLabelNorm = rec.sourceLabelNorm
+    local labelNorm, sourceLabelNorm = rec.labelNorm, rec.sourceLabelNorm
     local frameTarget, ownerHit
     local part = context.part
     local partHit = part and rec.key == part.page and MatchesPart(rec, part)
@@ -1585,11 +1598,19 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
         for i = 1, actionWords and #actionWords or 0 do
             if NamesWholeWord(labelNorm, actionWords[i]) then score = score + 200 end
         end
-        if supportQuestion and not genericLocationQuestion then score = score + SearchSupportQuestionBoost(rec, clauses) end
-        if genericLocationQuestion then
-            score = score + SearchGenericLocationBoost(rec, genericLocationClauses, matchedClauses, missedClauses, normalized)
+        if context.genericLocationQuestion then
+            score = score + SearchGenericLocationBoost(rec, context.genericLocationClauses, matchedClauses, missedClauses, normalized)
+        elseif context.supportQuestion then
+            score = score + SearchSupportQuestionBoost(rec, clauses)
         end
         score = score + SearchResultSpecificityBoost(rec, clauses)
+        -- "raid frame height" is the frame's own height before its pets' or its healer mana's.
+        local property = context.frameScope and not exactLabel and Search.Rank.Property(rec)
+        for c = 1, property and clauseCount or 0 do
+            local clause = clauses[c]
+            if clause.word == property or clause.equivalent == property
+                or (clause.correctedTerms and clause.correctedTerms[property]) then score = score + 60 break end
+        end
         if missedClauses > 0 then score = score - (missedClauses * 60) end
         if kind ~= "page" then score = score + 45 end
         if currentPageKey and recKey == currentPageKey then score = score + 120 end
@@ -1605,7 +1626,7 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
         end
         -- A record whose exact name was typed (a section, an FAQ question) keeps up with
         -- the controls this boost lifts, however few clauses its words left.
-        if controlQuestion and (labelNorm == normalized
+        if context.controlQuestion and (labelNorm == normalized
             or ((kind == "toggle" or kind == "dropdown" or kind == "slider" or kind == "segment"
                 or kind == "textinput" or kind == "color" or (kind == "button" and labelNamed))
             and clauseCount >= 2 and missedClauses == 0 and matchedClauses == clauseCount)) then
@@ -1622,10 +1643,10 @@ local function RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzz
             elseif Search.StaticIndex.TargetField(rec, "settingKey") == "general.barMode" then priority = priority + 550 end
         end
         score = score + priority
-        if profileTransferQuestion then
+        if context.profileTransferQuestion then
             if recKey == "profiles" then score = score + 520 end
             if recKey == "home" and labelNorm == "wago profile hub" then score = score - 520 end
-        elseif wagoBrowseQuestion then
+        elseif context.wagoBrowseQuestion then
             if recKey == "home" and labelNorm == "wago profile hub" then score = score + 720 end
             if recKey == "profiles" and kind == "page" then score = score - 180 end
         end
@@ -1663,6 +1684,24 @@ function SearchIndexBuild.NeedsFuzzyPass(context, results)
     return true
 end
 
+-- A row's own text and, where a clause needs them, the words its companion module gives for the setting.
+local function WithSettingWords(hay, lists, i)
+    for k = 1, #lists do
+        local words = lists[k][i]
+        if words then hay = hay .. " " .. words end
+    end
+    return hay
+end
+local function SettingWordsHold(terms, lists, i)
+    for k = 1, #lists do
+        local words = lists[k][i]
+        for t = 1, words and #terms or 0 do
+            if words:find(terms[t], 1, true) then return true end
+        end
+    end
+    return false
+end
+
 function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageKey, results, pass1Matched, job, deadline)
     local haystacks, labelNorms = SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms
     local normalized, clauses = context.normalized, context.clauses
@@ -1695,9 +1734,12 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     local c2Count = c2Terms and #c2Terms or 0
     local c2Single = c2Count == 1 and c2Terms[1] or nil
     local find = string.find
+    local lists = SEARCH_STATE.rank and SEARCH_STATE.rank.records == records and SEARCH_STATE.rank.matched or EMPTY_SEARCH_RECORDS
+    local lists1 = lists[1]
     for i = job and job.index or 1, #records do
         local rec = records[i]
         local hay = haystacks[i]
+        local worded = lists1 and lists1[i]
         local skip = false
         if canFastReject then
             if c1Single then
@@ -1708,6 +1750,7 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
                     if find(hay, c1Terms[t], 1, true) then skip = false break end
                 end
             end
+            if skip and worded and SettingWordsHold(c1Terms, lists, i) then skip = false end
             if not skip and c2Terms then
                 if c2Single then
                     if not find(hay, c2Single, 1, true) then skip = true end
@@ -1717,6 +1760,7 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
                         if find(hay, c2Terms[t], 1, true) then skip = false break end
                     end
                 end
+                if skip and worded and SettingWordsHold(c2Terms, lists, i) then skip = false end
             end
             if skip then
                 if labelNorms[i] == normalized or rec.kind == "dropdown" and rawget(rec, "choiceSet")
@@ -1730,7 +1774,7 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
             end
         end
         if not skip then
-            local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, nil, hay)
+            local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, nil, worded and WithSettingWords(hay, lists, i) or hay)
             if result then
                 results[#results + 1] = result
                 if pass1Matched then pass1Matched[i] = true end
@@ -1745,10 +1789,37 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     return true
 end
 
+-- A row the first pass left out can only join through a word that is a typed word with a slip: the word index names
+-- those rows, so the other rows are not split into words and ranked again. Nil when the time is up.
+local function FuzzyRows(context, fuzzyDistanceCache, job, deadline)
+    local terms, distance, length = {}, {}, {}
+    local shortest, longest = math.huge, 0
+    for _, clause in ipairs(context.clauses) do
+        local known = clause.word and Parts.FuzzyTerm(clause.word, fuzzyDistanceCache)
+        if known and known[1] then
+            local n = #terms + 1
+            terms[n], distance[n], length[n] = clause.word, known[1], known[2]
+            -- The longest accepted slip leaves out three vowels (IsFuzzyWord).
+            shortest, longest = math.min(shortest, known[2] - math.floor(known[1])), math.max(longest, known[2] + 3)
+        end
+    end
+    local scan = job and job.fuzzyScan or { length = shortest, last = longest }
+    if job then job.fuzzyScan = scan end
+    local IsFuzzyWord = Parts.IsFuzzyWord
+    return Search.Rank.WordRows(SEARCH_STATE.rank, function(word, size)
+        for t = 1, #terms do
+            if IsFuzzyWord(word, terms[t], distance[t], size - length[t]) then return true end
+        end
+    end, scan, deadline)
+end
+
 function SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline)
     local haystacks = SEARCH_STATE.haystacks
+    local rows = job and job.fuzzyRows or FuzzyRows(context, fuzzyDistanceCache, job, deadline)
+    if not rows then return false end
+    if job then job.fuzzyRows = rows end
     for i = job and job.fuzzyIndex or 1, #records do
-        if not (pass1Matched and pass1Matched[i]) then
+        if rows[i] and not (pass1Matched and pass1Matched[i]) then
             local rec = records[i]
             local hay = haystacks and haystacks[i] or rec.haystack or ""
             local result = RankSearchRecord(rec, context, currentPageKey, namedPageKey, fuzzyDistanceCache, hay)
@@ -1768,21 +1839,23 @@ end
 --- ranking, then the matcher's other rows. Vague queries, where the matcher is not sure, are ranked by words alone.
 --- A query that names a frame opens shared rows on that frame and leaves out rows of a sibling group frame.
 local MATCHER_LEAD = 3
-local function MatcherLeads(rec, normalized, context, wordsCovered)
+local function MatcherLeads(rec, normalized, context, words)
     local clauses = context and context.clauses
     if rec.exactQueryHit or rec.labelNorm == normalized or rec.sourceLabelNorm == normalized then return true end
     if rec.matchScore and rec.score and rec.score > rec.matchScore then return true end
     local count = rec.queryClauseCount or 0
     if count == 0 or rec.missedClauses ~= 0 or rec.matchedClauses ~= count then return false end
     -- No row has every typed word (a compound such as "Lebensbalkenfarbe"): the matcher's full match is surer.
-    if count >= 2 or not wordsCovered then return true end
+    if count >= 2 or not words.covered then return true end
+    -- A companion module's row leads only when the query names its page ("font" alone means the frames' own).
+    if rec.providerRow and not words.named[rec.key] then return false end
     -- "hide buffs": the label names the verb the matcher kept out of its clauses.
     for _, word in ipairs(context and context.actionWords or {}) do
         if NamesWholeWord(rec.labelNorm, word) then return true end
     end
     local clause = clauses and clauses[1]
-    return clause ~= nil and ((clause.word and NamesWholeWord(rec.labelNorm, clause.word))
-        or (clause.literal and NamesWholeWord(rec.labelNorm, clause.literal))) or false
+    -- A longer label that only mentions the word ("Font of the timer text") competes in the word ranking.
+    return clause ~= nil and (rec.labelNorm == clause.word or rec.labelNorm == clause.literal)
 end
 
 -- Section result: when three or more of the first eight results share one section ("player health text"), the
@@ -1820,8 +1893,8 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
     local index = SEARCH_STATE.rank
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
     local words = index and index.records == SEARCH_STATE.records
-        and Search.Rank.Search(index, normalized, SEARCH_MAX_RESULTS, job, deadline)
-    if job and job.nearLen then return nil end
+        and Search.Rank.Search(index, normalized, SEARCH_MAX_RESULTS, job and deadline)
+    if index and words == nil then return nil end
     if not words or #words == 0 then return curated end
     local ordered, used, fromMatcher = {}, {}, {}
     local function Add(rec)
@@ -1831,6 +1904,9 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
     for _, fold in pairs(curated.folds or {}) do
         for i = 1, #fold.members do fromMatcher[fold.members[i]] = true end
     end
+    -- One broad word ("color") opens with the page of that name, then the settings called so.
+    if words.broad and words.covered and words[1].kind == "page" and not normalized:find(" ", 1, true)
+        and not (curated[1] and curated[1].exactQueryHit) then Add(words[1]) end
     -- Keep every exact caption ahead of partial word hits, even when more
     -- than three settings on different pages share the same visible name.
     -- A pinned part switch precedes the regular caption matches.
@@ -1840,7 +1916,7 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
         local rec = curated[i]
         if i > lead then
             if rec.labelNorm ~= normalized and rec.sourceLabelNorm ~= normalized then break end
-        elseif not MatcherLeads(rec, normalized, context, words.covered) then break end
+        elseif not MatcherLeads(rec, normalized, context, words) then break end
         Add(rec)
     end
     local scoped = context and (context.frameScope or context.rawSettingKey or context.part)
@@ -2018,8 +2094,6 @@ function SearchPages(query, job, deadline)
                 if not SearchIndexBuild.ScanFuzzy(records, context, currentPageKey, namedPageKey, results, pass1Matched, fuzzyDistanceCache, job, deadline) then
                     return nil
                 end
-            elseif job and deadline and SearchIndexBuild.Due(deadline) then
-                return nil
             end
         else
             local fuzzyDistanceCache = job and job.fuzzy or {}
@@ -2084,7 +2158,7 @@ RunSearchInputQuery = function(query, openPage)
     end
     query = TrimText(query)
     if query == "" or SearchText.QueryLength(query) < MIN_SEARCH_QUERY_LEN then
-        CancelSearchBackgroundIndex()
+        CancelSearchBackgroundIndex(true)
     end
     M.searchQuery = query
     M.searchResultsPending = nil
@@ -2265,22 +2339,13 @@ if type(MSUF.RegisterLocaleCallback) == "function" then
     end)
 end
 
--- What a closed menu keeps of the search (the owner picks; measured in docs/search-memory-budget.md):
---   "all"   the built index stays, word postings packed: the next first search costs nothing;
---   "words" only the packed word index stays, rows are rebuilt on the next first search;
---   "none"  everything is freed, as before the rebuild.
--- Nothing here runs while the menu is closed.
-Search.KEEP_ON_CLOSE = "words"
+-- A closed menu keeps nothing of the search (measured in docs/search-memory-budget.md), and nothing here runs while
+-- the menu is closed.
 M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     CancelSearchBackgroundIndex()
     M.searchResults, M.searchResultsQuery = nil, nil
     if Search.ReleaseSwitchRows then Search.ReleaseSwitchRows() end
     if Search._Render then Search._Render.ReleaseResults() end
-    local keep = Search.KEEP_ON_CLOSE
-    if keep == "all" then
-        Search.Rank.Detach(SEARCH_STATE.rank, SEARCH_STATE.records)
-        return
-    end
     ClearSearchLocaleCaches()
     SEARCH_STATE.records, SEARCH_STATE.pageNames = nil, nil
     SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms, SEARCH_STATE.captions = nil, nil, nil
@@ -2293,11 +2358,8 @@ M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     SEARCH_STATE.multiWordAliases, SEARCH_STATE.queryCompounds = nil, nil
     SearchData.ClearNaturalQueryCache()
     Search.StaticIndex.ClearCache()
-    Search.Rank.Detach(SEARCH_STATE.rank)
-    -- Only a completed word index can reattach to rebuilt rows. Dropping
-    -- an interrupted build also releases its unpacked posting lists.
-    local rank = SEARCH_STATE.rank
-    if keep == "none" or (rank and not rank.ready) then SEARCH_STATE.rank = nil end
+    Search.Rank.ReleaseCaches()
+    SEARCH_STATE.rank = nil
     MarkSearchIndexDirty()
 end)
 

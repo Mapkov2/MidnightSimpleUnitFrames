@@ -661,16 +661,14 @@ local function AddSearchRecord(records, seenRecords, pageInfo, label, anchor, ki
     return record
 end
 
+local SEARCH_IDENTITY_ESCAPES = { ["%"] = "%25", ["\031"] = "%1F", ["."] = "%2E" }
 local function SearchIdentityComponent(value)
     local text = tostring(value or "")
     if not text:find("[%%\031%.]") then return text end
     -- Search identities are baked into a Lua long-string. Escape the separator
     -- and dotted catalog IDs so code analyzers cannot mistake this derived
     -- routing key for a SavedVariables setting path.
-    text = text:gsub("%%", "%%25")
-    text = text:gsub("\031", "%%1F")
-    text = text:gsub("%.", "%%2E")
-    return text
+    return (text:gsub("[%%\031%.]", SEARCH_IDENTITY_ESCAPES))
 end
 
 local function CatalogSearchIdentity(kind, pageKey, ...)

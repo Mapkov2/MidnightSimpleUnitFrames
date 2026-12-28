@@ -203,9 +203,11 @@ for _, query in ipairs({ "castbar", "cstbr", "helth", "player power", "auras", "
     Drain()
 end
 local records = assert(M.Search._RenderContext.SEARCH_STATE.records)
+-- Only rows that can hold a misspelled word are split into words (see search_typo_rows_smoke.lua).
 local tokens = 0
 for _, row in ipairs(records) do if row.tokens and #row.tokens > 0 then tokens = tokens + 1 end end
-assert(#pages >= 11 and editorScopes >= (flavor == "Mainline" and 14 or 9) and #records > 3000 and tokens > 3000, "combined heap did not warm pages/index/fuzzy together")
+assert(#pages >= 11 and editorScopes >= (flavor == "Mainline" and 14 or 9) and #records > 3000 and tokens > 0, "combined heap did not warm pages/index/fuzzy together")
+assert(tokens < #records / 4, "the typo pass split " .. tokens .. " of " .. #records .. " rows into words")
 do
     local warm = M.Search._RenderContext.SEARCH_STATE.indexQueue
     assert(not warm or (not warm.seenRecords and not warm.covered and not warm.registryPageInfos),
@@ -233,20 +235,12 @@ collectgarbage("collect")
 local closed = collectgarbage("count") - baseline
 assert(not M.Search.StaticIndex.IsDecoded() and M.Search._RenderContext.SEARCH_STATE.records == nil,
     "combined heap: close retained index or fuzzy records")
--- The packed word index is the one part kept after close (owner decision 2026-12-18); measure it alone.
-local state = M.Search._RenderContext.SEARCH_STATE
-assert(state.rank and state.rank.ready and state.rank.records == nil, "combined heap: the word index was not kept packed")
-state.rank = nil
-collectgarbage("collect")
-local keptIndex = closed - (collectgarbage("count") - baseline)
+assert(M.Search._RenderContext.SEARCH_STATE.rank == nil, "combined heap: the closed menu kept the word index")
 print(string.format("combined heap %s/%s: %d pages, %d records, %d tokenized; built=%.1f combined=%.1f/%d closed=%.1f/%d KiB",
     flavor, locale, #pages, recordCount, tokens, built, combined, OPEN_KIB, closed, CLOSED_KIB))
 assert(combined <= OPEN_KIB, "combined search/page heap budget exceeded: " .. combined)
 assert(closed <= CLOSED_KIB, "closed page heap budget exceeded: " .. closed)
--- Measured 2026-12-18 (32-bit test Lua): Mainline enUS/deDE and Vanilla 1.2-2.5 MiB; WoW's 64-bit tables cost more.
-local KEPT_INDEX_KIB = 4096
-print(string.format("kept word index %s/%s: %.1f/%d KiB", flavor, locale, keptIndex, KEPT_INDEX_KIB))
-assert(keptIndex <= KEPT_INDEX_KIB, "kept word index budget exceeded: " .. keptIndex)
+assert(closed - built <= 4096, "the closed menu kept search data: " .. (closed - built) .. " KiB")
 -- Retained token lists remain independent, including a long provider list and
 -- a nested conversion while the ordinary token scratch buffer is in use.
 local tokenize = M.Search._RoutingContext.BuildSearchTokenList

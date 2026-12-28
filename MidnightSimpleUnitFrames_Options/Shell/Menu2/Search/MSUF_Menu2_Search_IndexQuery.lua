@@ -117,12 +117,11 @@ local function SearchMenuClosed()
     return not (M.frame and M.frame.IsShown and M.frame:IsShown())
 end
 
-local function CancelSearchBackgroundIndex()
-    if SEARCH_STATE.sliceTask then SEARCH_STATE.sliceTask:Cancel() end
-    SEARCH_STATE.sliceTask = nil
+--- Ends the pending search. Its index build ends too, unless `keepBuild`: an emptied field is typed in again.
+local function CancelSearchBackgroundIndex(keepBuild)
     local request = SEARCH_STATE.request
     if request and request.delay then request.delay:Cancel() end
-    SEARCH_STATE.watched = nil
+    SEARCH_STATE.watched, SEARCH_STATE.waitSince = nil, nil
     SEARCH_STATE.inputSerial = SEARCH_STATE.inputSerial + 1
     -- A search cut off before it ran left an empty list labelled with its query.
     -- Forget the label, so the next paint searches again instead of showing
@@ -132,9 +131,12 @@ local function CancelSearchBackgroundIndex()
         Search._Render.ReleaseResults()
     end
     M.searchResultsPending = nil
+    SEARCH_STATE.request = nil
+    if keepBuild == true then return end
+    if SEARCH_STATE.sliceTask then SEARCH_STATE.sliceTask:Cancel() end
+    SEARCH_STATE.sliceTask, SEARCH_STATE.sliceQueued = nil, nil
     SEARCH_STATE.indexing = false
-    SEARCH_STATE.indexQueue = nil
-    SEARCH_STATE.request, SEARCH_STATE.sliceQueued, SEARCH_STATE.readyCallbacks = nil, nil, nil
+    SEARCH_STATE.indexQueue, SEARCH_STATE.readyCallbacks = nil, nil
 end
 
 local SEARCH_NOISE_TEXT, SEARCH_STOP_WORDS = SearchData.NOISE_TEXT or {}, SearchData.STOP_WORDS or {}
@@ -166,7 +168,7 @@ local BREADCRUMB_SKIP_TAILS = {
     ["Player/Target Frames"] = true, ["Individual Frames"] = true,
     ["Party/Raid Frames"] = true, ["Group Frames"] = true, ["Status and Indicators"] = true,
     Fonts = true, Shared = true, ["All frames"] = true, ["Frame Defaults"] = true,
-    Layout = true, Buffs = true, Debuffs = true, Auras = true, Boss = true, Player = true,
+    Layout = true, Auras = true, Boss = true, Player = true,
     Target = true, Focus = true, Pet = true, Arena = true, ["Target of Target"] = true,
     ["Focus Target"] = true, ["Pet Target"] = true, ["Global Font"] = true, Colors = true,
     Gameplay = true, Miscellaneous = true, Profiles = true, ["Icon Skins"] = true,

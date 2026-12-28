@@ -26,8 +26,8 @@ end
 function Bridge.MarkSearchIndexDirty()
     SearchCall("MarkIndexDirty")
 end
-function Bridge.CancelSearchBackgroundIndex()
-    SearchCall("CancelBackgroundIndex")
+function Bridge.CancelSearchBackgroundIndex(keepBuild)
+    SearchCall("CancelBackgroundIndex", keepBuild)
 end
 function Bridge.RefreshSearchResultsPage()
     SearchCall("RefreshResultsPage")

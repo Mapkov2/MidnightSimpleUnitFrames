@@ -269,8 +269,12 @@ local function AddUniqueSearchPart(parts, seen, text)
     parts[#parts + 1] = text
 end
 
-local searchLocaleSeenScratch = {}
-local searchLocaleSeenScratchBusy = false
+local function Translation(text, translated)
+    translated = translated and translated ~= text and DisplaySearchText(translated)
+    return translated ~= "" and translated or nil
+end
+-- The answers are shared: callers only read them. Most texts have none.
+local NO_TRANSLATIONS = {}
 local function SearchLocaleTranslations(text)
     if type(text) ~= "string" then text = tostring(text or "") end
     -- SearchEffectiveLocale's own first answer, without the call.
@@ -284,30 +288,12 @@ local function SearchLocaleTranslations(text)
     local cached = localeCache[text]
     if cached then return cached end
 
-    local out = {}
-    local wasBusy = searchLocaleSeenScratchBusy
-    local seen = wasBusy and {} or searchLocaleSeenScratch
-    searchLocaleSeenScratchBusy = true
-    local function add(value)
-        value = DisplaySearchText(value)
-        if value == "" or seen[value] then return end
-        seen[value] = true
-        out[#out + 1] = value
-    end
-
-    if type(M.Tr) == "function" then
-        local translated = M.Tr(text)
-        if translated and translated ~= text then add(translated) end
-    end
-
-    if type(MSUF.RegisterLocale) == "function" then
-        local L = MSUF.RegisterLocale(locale)
-        local translated = L and L[text]
-        if translated and translated ~= text then add(translated) end
-    end
-
-    for i = 1, #out do seen[out[i]] = nil end
-    searchLocaleSeenScratchBusy = wasBusy
+    local first = type(M.Tr) == "function" and Translation(text, M.Tr(text)) or nil
+    local L = type(MSUF.RegisterLocale) == "function" and MSUF.RegisterLocale(locale)
+    local second = L and Translation(text, L[text]) or nil
+    if first == nil then first, second = second, nil end
+    local out = NO_TRANSLATIONS
+    if second and second ~= first then out = { first, second } elseif first then out = { first } end
     localeCache[text] = out
     return out
 end
@@ -486,4 +472,6 @@ Text.KIND_ACTION_KEYWORDS = SEARCH_KIND_ACTION_KEYWORDS
 Text.KIND_PATTERNS = SEARCH_KIND_PATTERNS
 Text.ClearLocaleCaches = function()
     SEARCH_LOCALE_TEXT_CACHE = {}
+    normalizedTextCache, normalizedTextCacheOld, normalizedTextCacheCount = {}, {}, 0
+    displayTextCache, displayTextCacheOld, displayTextCacheCount = {}, {}, 0
 end

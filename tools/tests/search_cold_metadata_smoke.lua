@@ -100,7 +100,8 @@ assert(not Promoted("shared diagnostic phrase"))
 -- A long open session can see thousands of different misses. Guessed word splits
 -- must not accumulate forever, and rotating the word forms must not change hits.
 do
-    local ns = { MSUF2 = { Search = { Text = { SearchEffectiveLocale = function() return "deDE" end } } } }
+    local ns = { MSUF2 = { Search = { Text = { SearchEffectiveLocale = function() return "deDE" end,
+        CharCount = function(text) return #text end } } } }
     local file = root .. "/MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_Rank.lua"
     assert(loadfile(file))("Options", ns)
     local rank = ns.MSUF2.Search.Rank

@@ -163,6 +163,23 @@ for _, rec in ipairs(api.SearchPages("all frames")) do
 end
 assert(allFramesPages >= 2, "all frames lost a page result")
 
+-- Same caption, different place: the path tells the player which one it is.
+local function PathsOf(...)
+    local seen = {}
+    for _, key in ipairs({ ... }) do
+        local crumb
+        for _, rec in ipairs(records) do
+            local target = rec.exactTarget
+            if target and target.settingKey == key then crumb = M.Search.FormatBreadcrumb(rec) break end
+        end
+        assert(crumb, "no search row for " .. key)
+        assert(not seen[crumb], key .. " reads the same place as " .. tostring(seen[crumb]) .. ": " .. crumb)
+        seen[crumb] = key
+    end
+end
+PathsOf("auras3.perUnit.target.layout.buffAnchor", "auras3.perUnit.target.layout.debuffAnchor")
+PathsOf("gameplay.combatOffsetX", "gameplay.combatStateOffsetX", "gameplay.playerTotemsOffsetX")
+
 local forbidden = {
     "Boss > Frame Basics", "Boss Layout", "Dashboard > MSUF Edit Mode",
     "Style > Fonts", "Frames > Cast Bars", "Frames > Party/Raid Frames",

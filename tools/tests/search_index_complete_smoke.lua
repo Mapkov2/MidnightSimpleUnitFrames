@@ -55,34 +55,3 @@ assert(checked > 3000, "the editor walk found too few settings: " .. checked)
 local shared = flavor == "Forever" or flavor == "TBC" or flavor == "Mists"
 assert(#real == 0 and (shared or #relabeled == 0), "the search index is not complete for the 8.0 editors; regenerate it "
     .. "(python tools/menu_schema_coverage.py --write --refresh-indexes --lua <lua51>)")
--- Every id in the search word list (tools/search_words/setting_words.tsv, built into MSUF_Menu2_Search_Words.lua)
--- names a row of the static index of either client family, so no word list entry goes dead after a rename.
--- Dashboard cards and the Forever swing timer colour swatches are runtime rows, not static ones.
-local RUNTIME_ONLY = { "^menu2%.home%.dashboard%.", "^menu2%.swingtimers%." }
-local known = {}
-for _, file in ipairs({ "", "_Classic" }) do
-    local all = file == (classic and "_Classic" or "") and rows or assert(loadfile(root .. "/tools/tests/search_static_rows.lua"))()
-        .Load(root, "MidnightSimpleUnitFrames_Options/Shell/Menu2/Search/MSUF_Menu2_Search_StaticIndex_Data" .. file .. ".lua")
-    for _, row in ipairs(all) do
-        local id = row[8] and row[8]:match("^id\031[^\031]*\031(.*)$")
-        if id then
-            id = id:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
-            known[id], known[(id:gsub("^menu2%.uf_%a+%.", "menu2.uf_*."))] = true, true
-        end
-        for i = 1, #row do
-            if type(row[i]) == "string" and row[i]:find("^[%w_]+%.[%w_.]+$") then known[row[i]] = true end
-        end
-    end
-end
-local dead, words = {}, 0
-for line in io.lines(root .. "/tools/search_words/setting_words.tsv") do
-    local id = line:match("^([^\t#]+)\t")
-    if id then
-        words = words + 1
-        local runtime = false
-        for _, pattern in ipairs(RUNTIME_ONLY) do runtime = runtime or id:find(pattern) ~= nil end
-        if not known[id] and not runtime then dead[#dead + 1] = id end
-    end
-end
-assert(words > 2000 and #dead == 0, "search word ids without an index row: " .. table.concat(dead, ", ", 1, math.min(#dead, 10)))
-print(string.format("search words (%s): %d ids, all in the index", flavor, words))

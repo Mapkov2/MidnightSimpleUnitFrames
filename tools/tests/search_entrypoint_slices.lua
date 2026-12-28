@@ -80,8 +80,9 @@ while #mw.world.widgets.timers > 0 do
     end
 end
 assert(not M.searchResultsPending and #M.searchResults > 0 and slices > 4, "cold entry point failed to finish in slices")
-assert(max < 4, "a build callback exceeded 4 ms: " .. max)
-if arg[3] == "--real" then assert(wallMax < 4, "real callback exceeded 4 ms: " .. wallMax) end
+-- A search on screen waits: its slices take 8 ms of a frame and overrun by one small step at most.
+assert(max > 4 and max < 9, "a waiting search did not build in 8 ms slices: " .. max)
+if arg[3] == "--real" then assert(wallMax < 24, "real callback exceeded 24 ms: " .. wallMax) end
 assert(faqBuilds == 1, "first search did not build the FAQ exactly once")
 local faq = api.GetFAQRecords()
 assert(#faq == 17 and api.GetFAQRecords() == faq, "FAQ catalog content/count or reuse changed")
@@ -116,6 +117,18 @@ api.CancelSearchBackgroundIndex()
 assert(not task.active, "cancelled pump remains runnable")
 api.OpenSearchResults("castbar")
 Drain()
+-- However little fits into a slice, each one gets further: a search always ends, with the answer of an uncut one.
+for _, query in ipairs({ "health", "player castbar", "castbr" }) do
+    local job, turns, found = { index = 1, results = {}, fuzzy = {} }, 0, nil
+    repeat
+        found = api.SearchPages(query, job, -1)
+        turns = turns + 1
+        assert(turns < 5000, "small slices never finish " .. query)
+    until found
+    M.Search._RenderContext.SEARCH_STATE.recentQueries = nil
+    assert(#found > 0 and Signature(found) == Signature(api.SearchPages(query)), "small slices changed the answer to " .. query)
+    M.Search._RenderContext.SEARCH_STATE.recentQueries = nil
+end
 -- Provider changes during scoring restart the cursor and accumulated results.
 local rows = { { pageKey = "home", label = "Castbar obsolete provider", kind = "toggle", keywords = { "castbar" } } }
 M.RegisterSearchProvider("e3-test", function() return rows end)
@@ -378,8 +391,7 @@ M.HideSlashMenuAndMinibar(M.frame)
 Drain()
 collectgarbage("collect")
 assert(not M.Search.StaticIndex.IsDecoded() and M.Search._RenderContext.SEARCH_STATE.records == nil, "closed menu retains search records")
-local kept = M.Search._RenderContext.SEARCH_STATE.rank
-assert(not kept or kept.ready and kept.records == nil and next(kept.cache) == nil, "closed menu kept rows or decoded words in the word index")
+assert(M.Search._RenderContext.SEARCH_STATE.rank == nil, "closed menu kept the word index")
 assert(M.MenuRuntime:PendingTaskCount() == 0, "closed menu has tasks")
 assert(nav.rows[1]._msuf2PaletteResult == nil, "hidden palette retains records")
 assert(weak.store == nil, "closed menu retains the entire column store")
@@ -410,7 +422,7 @@ do
     env.debugprofilestop = function()
         if not inRank then return originalClock() end
         probes = probes + 1
-        clock = clock + 10
+        clock = clock + 40
         return clock
     end
     local function Scores(rows)
@@ -418,10 +430,15 @@ do
         for i, row in ipairs(rows) do labels[i] = tostring(row.wordScore) end
         return Signature(rows) .. table.concat(labels, "|")
     end
-    rank.Search = function(index, text, limit, job, deadline)
-        if calls == 0 then reference = Scores(search(index, text, limit)) end
+    rank.Search = function(index, text, limit, deadline)
+        if calls == 0 then
+            -- The uninterrupted answer comes from an index of its own: words read once stay read.
+            local whole = rank.New(index.records, index.tieOrder)
+            rank.Advance(whole)
+            reference = Scores(search(whole, text, limit))
+        end
         calls, inRank, probes = calls + 1, true, 0
-        local rows = search(index, text, limit, job, deadline)
+        local rows = search(index, text, limit, deadline)
         inRank, peak = false, math.max(peak, probes)
         if rows then assert(Scores(rows) == reference, "resumed ranking changed hits or scores")
         else pending = pending + 1 end

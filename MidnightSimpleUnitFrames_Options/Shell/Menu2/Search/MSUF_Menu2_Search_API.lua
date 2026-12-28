@@ -520,7 +520,18 @@ local function EmitSpellIndicatorRow(emit, label, groupCrumb, sectionLabel, spec
     })
 end
 
-local function EmitSpellIndicatorRows(emit, seenIDs, step)
+-- The rows are built in steps, so a slow client can spread them over several frames: a step handles the next entry of
+-- its list and answers true while entries are left.
+local function Each(steps, list, handle)
+    local k = 0
+    steps[#steps + 1] = function()
+        k = k + 1
+        if list[k] ~= nil then handle(list[k]) end
+        return k < #list
+    end
+end
+
+local function EmitSpellIndicatorRows(steps, emit, seenIDs)
     if not M.PageDescriptor("gf_auras") then return end
     local si = MSUF.GF and MSUF.GF.SpellIndicators
     if not (si and type(si.TrackableAuras) == "table") then return end
@@ -529,13 +540,11 @@ local function EmitSpellIndicatorRows(emit, seenIDs, step)
     local groupCrumb = PageBreadcrumb("gf_auras")
     local sectionLabel = Tr("Spell indicators")
     for _, specKey in ipairs(SortedKeys(si.TrackableAuras)) do
-        if step then step() end
         local list = si.TrackableAuras[specKey]
         local sInfo = specInfo[specKey]
         local specDisplay = type(sInfo) == "table" and sInfo.display or specKey
         local specDisplayTr = Tr(specDisplay)
-        for i = 1, type(list) == "table" and #list or 0 do
-            local info = list[i]
+        Each(steps, type(list) == "table" and list or {}, function(info)
             local auraName = type(info) == "table" and info.name or nil
             if auraName and auraName ~= "" and info.custom ~= true then
                 local ids = TrackableSpellIDs(si, specKey, info)
@@ -558,7 +567,7 @@ local function EmitSpellIndicatorRows(emit, seenIDs, step)
                 emitted[specKey .. "\031" .. auraName] = true
                 EmitSpellIndicatorRow(emit, label, groupCrumb, sectionLabel, specDisplayTr, ":" .. specKey .. ":" .. auraName, kw)
             end
-        end
+        end)
     end
     local db = type(MSUF_DB) == "table" and MSUF_DB or nil
     if not db then return end
@@ -566,12 +575,11 @@ local function EmitSpellIndicatorRows(emit, seenIDs, step)
         local gf = SupportsGroup(kind) and db["gf_" .. kind]
         local specs = type(gf) == "table" and type(gf.spellIndicators) == "table" and gf.spellIndicators.specs or nil
         for _, specKey in ipairs(SortedKeys(specs)) do
-            if step then step() end
             local specCfg = specs[specKey]
             local sInfo = specInfo[specKey]
             local specDisplay = type(sInfo) == "table" and sInfo.display or specKey
             local specDisplayTr = Tr(specDisplay)
-            for _, auraName in ipairs(SortedKeys(specCfg)) do
+            Each(steps, SortedKeys(specCfg), function(auraName)
                 local entry = specCfg[auraName]
                 local dedupe = specKey .. "\031" .. auraName
                 if type(entry) == "table" and (entry.custom == true or tonumber(auraName)) and not emitted[dedupe] then
@@ -595,19 +603,18 @@ local function EmitSpellIndicatorRows(emit, seenIDs, step)
                     emitted[dedupe] = true
                     EmitSpellIndicatorRow(emit, label, groupCrumb, sectionLabel, specDisplayTr, kind .. ":" .. specKey .. ":" .. auraName, kw)
                 end
-            end
+            end)
         end
     end
 end
 
-local function EmitCuratedSpellMap(emit, dataMap, pageKey, partName, sectionId, extraWords, seenIDs, step)
+local function EmitCuratedSpellMap(steps, emit, dataMap, pageKey, partName, sectionId, extraWords, seenIDs)
     if type(dataMap) ~= "table" or not M.PageDescriptor(pageKey) then return end
     local section = Tr(partName)
     local hint = PageBreadcrumb(pageKey) .. " > " .. section
     local byName = {}
     local order = {}
-    for _, classKey in ipairs(SortedKeys(dataMap)) do
-        if step then step() end
+    Each(steps, SortedKeys(dataMap), function(classKey)
         local entries = dataMap[classKey]
         for i = 1, type(entries) == "table" and #entries or 0 do
             local item = entries[i]
@@ -634,9 +641,8 @@ local function EmitCuratedSpellMap(emit, dataMap, pageKey, partName, sectionId, 
                 end
             end
         end
-    end
-    for i = 1, #order do
-        local bucket = order[i]
+    end)
+    Each(steps, order, function(bucket)
         local liveName = SafeSpellName(bucket.ids[1])
         local label = liveName or bucket.english
         local kw, kwSeen = {}, {}
@@ -656,18 +662,17 @@ local function EmitCuratedSpellMap(emit, dataMap, pageKey, partName, sectionId, 
             prepareKind = "coreAuraTarget", prepareValue = partName,
             keywords = kw,
         })
-    end
+    end)
 end
 
-local function EmitGroupHighlightsRows(emit, seenIDs, step)
+local function EmitGroupHighlightsRows(steps, emit, seenIDs)
     local a3 = MSUF.MSUF_Auras3
     if not (a3 and a3.GetGroupHighlightsSpellIDHash and M.PageDescriptor("gf_auras")) then return end
     local hash = a3.GetGroupHighlightsSpellIDHash()
     local section = Tr("Group Highlights")
     local hint = PageBreadcrumb("gf_auras") .. " > " .. section
     local emittedNames = {}
-    for _, spellID in ipairs(SortedKeys(hash)) do
-        if step then step() end
+    Each(steps, SortedKeys(hash), function(spellID)
         local id = tonumber(spellID)
         if id and id > 0 and not seenIDs[id] then
             local liveName = SafeSpellName(id)
@@ -688,19 +693,17 @@ local function EmitGroupHighlightsRows(emit, seenIDs, step)
                 })
             end
         end
-    end
+    end)
 end
 
-local function EmitAuraPresetRows(emit, step)
+local function EmitAuraPresetRows(steps, emit)
     local a3 = MSUF.MSUF_Auras3
     local model = a3 and a3.MenuModel
     if not (model and model.BlacklistPresetValues and model.BlacklistSpellValues and M.PageDescriptor("uf_player")) then return end
     local presets = model.BlacklistPresetValues()
     local section = Tr("Aura lists")
     local hint = PageBreadcrumb("uf_player") .. " > " .. section
-    for i = 1, type(presets) == "table" and #presets or 0 do
-        if step then step() end
-        local item = presets[i]
+    Each(steps, type(presets) == "table" and presets or {}, function(item)
         if type(item) == "table" and not item.header and type(item.value) == "string" and item.value ~= "" then
             local kw, kwSeen = {}, {}
             PushTranslated(kw, kwSeen, item.text)
@@ -727,7 +730,7 @@ local function EmitAuraPresetRows(emit, step)
                 keywords = kw,
             })
         end
-    end
+    end)
 end
 
 local function EmitSavedSpellID(emit, seen, pageKey, section, sectionId, prepareKind, prepareValue, spellID, extraWord)
@@ -764,10 +767,11 @@ local function SavedContainers(db, scope)
     return type(record) == "table" and type(record.items) == "table" and record.items or nil
 end
 
-local function EmitSavedAuraRows(emit)
+local function EmitSavedAuraRows(steps, emit)
     local db = type(MSUF_DB) == "table" and MSUF_DB or nil
     if not db then return end
-    local seen = {}
+    local seen, saved = {}, {}
+    local function Add(...) saved[#saved + 1] = { ... } end
     local blacklistLabel = M.Tr and M.Tr("Aura lists") or "Aura lists"
     local perUnit = type(db.auras3) == "table" and type(db.auras3.perUnit) == "table" and db.auras3.perUnit or nil
     if perUnit then
@@ -781,7 +785,7 @@ local function EmitSavedAuraRows(emit)
                         local spells = lanes[i][1].spells
                         for _, idKey in ipairs(SortedKeys(spells)) do
                             if spells[idKey] then
-                                EmitSavedSpellID(emit, seen, unitInfo.page, blacklistLabel, unitInfo.page .. "_aura_lists",
+                                Add(unitInfo.page, blacklistLabel, unitInfo.page .. "_aura_lists",
                                     "coreAuraList", lanes[i][2], idKey, "blacklist")
                             end
                         end
@@ -797,7 +801,7 @@ local function EmitSavedAuraRows(emit)
             local partName = idx <= 3 and ("Custom container " .. idx) or (unitInfo.db == "player" and "Defensive Buffs" or "Dots on target")
             local spells = model.CustomContainerSpellSet(items[idx])
             for _, spellID in ipairs(SortedKeys(spells)) do
-                EmitSavedSpellID(emit, seen, unitInfo.page, M.Tr and M.Tr(partName) or partName,
+                Add(unitInfo.page, M.Tr and M.Tr(partName) or partName,
                     unitInfo.page .. "_custom_" .. idx, "coreAuraTarget", partName, spellID, "whitelist")
             end
         end
@@ -811,7 +815,7 @@ local function EmitSavedAuraRows(emit)
                     local bl = type(auras[lane]) == "table" and type(auras[lane].blacklist) == "table" and auras[lane].blacklist.spells or nil
                     for _, idKey in ipairs(SortedKeys(bl)) do
                         if bl[idKey] then
-                            EmitSavedSpellID(emit, seen, "gf_auras", blacklistLabel, "gf_auras_blacklist",
+                            Add("gf_auras", blacklistLabel, "gf_auras_blacklist",
                                 "coreAuraList", kind .. ":" .. lane, idKey, "blacklist")
                         end
                     end
@@ -823,7 +827,7 @@ local function EmitSavedAuraRows(emit)
                     local cfg = gf["ciCustom" .. slot]
                     if type(cfg) == "table" and type(cfg.spells) == "string" and cfg.spells ~= "" then
                         for idText in cfg.spells:gmatch("%d+") do
-                            EmitSavedSpellID(emit, seen, "gf_indicators", cornerLabel, "gf_indicators_corners",
+                            Add("gf_indicators", cornerLabel, "gf_indicators_corners",
                                 "coreAuraTarget", kind .. ":Corner indicators:" .. slot, idText, "corner indicator")
                         end
                     end
@@ -831,14 +835,15 @@ local function EmitSavedAuraRows(emit)
             end
         end
     end
+    Each(steps, saved, function(row) EmitSavedSpellID(emit, seen, unpack(row)) end)
 end
 
-local function EmitDynamicKnobRows(emit)
+local function EmitDynamicKnobRows(steps, emit)
     local client = MSUF.Client
     if not (client and client.SupportsPartyFrameDebuffFilter and M.PageDescriptor("gf_auras")) then return end
     local label = M.Tr and M.Tr("Hide debuffs Blizzard hides") or "Hide debuffs Blizzard hides"
     local section = M.Tr and M.Tr("Debuffs") or "Debuffs"
-    for _, kind in ipairs(GROUP_KINDS) do
+    Each(steps, GROUP_KINDS, function(kind)
         if SupportsGroup(kind) then
             local kw, kwSeen = {}, {}
             PushTranslated(kw, kwSeen, "Hide debuffs Blizzard hides")
@@ -854,23 +859,24 @@ local function EmitDynamicKnobRows(emit)
                 keywords = kw,
             })
         end
-    end
+    end)
 end
 
-local function RunCoreSpellEmit(emit, step)
-    local seenIDs = {}
-    EmitSpellIndicatorRows(emit, seenIDs, step)
+local function CoreSpellSteps(emit)
+    local steps, seenIDs = {}, {}
+    EmitSpellIndicatorRows(steps, emit, seenIDs)
     local a3 = MSUF.MSUF_Auras3
     if a3 then
-        EmitCuratedSpellMap(emit, a3.BigDefensiveData, "uf_player", "Defensive Buffs", "uf_player_defensives",
-            { "defensive", "defensives", "big defensive", "defensive buffs", "group highlights", "cooldown", "buff" }, seenIDs, step)
-        EmitCuratedSpellMap(emit, a3.TargetDotData, "uf_target", "Dots on target", "uf_target_dots",
-            { "dot", "dots", "dots on target", "debuff", "target", "aura" }, nil, step)
-        EmitGroupHighlightsRows(emit, seenIDs, step)
-        EmitAuraPresetRows(emit, step)
+        EmitCuratedSpellMap(steps, emit, a3.BigDefensiveData, "uf_player", "Defensive Buffs", "uf_player_defensives",
+            { "defensive", "defensives", "big defensive", "defensive buffs", "group highlights", "cooldown", "buff" }, seenIDs)
+        EmitCuratedSpellMap(steps, emit, a3.TargetDotData, "uf_target", "Dots on target", "uf_target_dots",
+            { "dot", "dots", "dots on target", "debuff", "target", "aura" })
+        EmitGroupHighlightsRows(steps, emit, seenIDs)
+        EmitAuraPresetRows(steps, emit)
     end
-    EmitSavedAuraRows(emit)
-    EmitDynamicKnobRows(emit)
+    EmitSavedAuraRows(steps, emit)
+    EmitDynamicKnobRows(steps, emit)
+    return steps
 end
 
 -- The saved spells the current rows came from: saved table -> key -> value.
@@ -963,35 +969,30 @@ local function CoreSpellContextChanged()
     return true
 end
 
-local function CollectCoreSpellRows()
-    RecordSavedSpells()
-    local rows = {}
-    RunCoreSpellEmit(function(row) rows[#rows + 1] = row end)
-    return rows
+local function BeginCoreSpellRows()
+    local rows, at, steps = {}, 1, nil
+    return function(due)
+        if not steps then
+            RecordSavedSpells()
+            steps = CoreSpellSteps(function(row) rows[#rows + 1] = row end)
+        end
+        while steps[at] do
+            if not steps[at]() then at = at + 1 end
+            if #rows >= 6 or due() then break end
+        end
+        local batch = rows
+        rows = {}
+        return batch, steps[at] == nil
+    end
 end
 
-local function BeginCoreSpellRows()
-    return coroutine.wrap(function(due)
-        RecordSavedSpells()
-        local batch = {}
-        local function Step()
-            if due() then
-                local out = #batch > 0 and batch or nil
-                batch = {}
-                due = coroutine.yield(out, false)
-            end
-        end
-        local function Emit(row)
-            batch[#batch + 1] = row
-            if #batch >= 6 or due() then
-                local out = batch
-                batch = {}
-                due = coroutine.yield(out, false)
-            end
-        end
-        RunCoreSpellEmit(Emit, Step)
-        return batch, true
-    end)
+local function CollectCoreSpellRows()
+    local rows = {}
+    RecordSavedSpells()
+    for _, step in ipairs(CoreSpellSteps(function(row) rows[#rows + 1] = row end)) do
+        while step() do end
+    end
+    return rows
 end
 
 local function ResolveCoreSpellTarget(pageKey, target)

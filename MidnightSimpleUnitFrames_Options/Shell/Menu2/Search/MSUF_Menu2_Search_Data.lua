@@ -49,7 +49,8 @@ Data.STOP_WORDS = WordSet [[
     las los un una esta este donde como est le les des du une ou il lo gli di da dove per para o os as um uma onde найти где как опция setting
     settings setup so sorry thanks the thx to want where why with would t etc functioning n wtf dumb stupid plsfix s see image screenshot happening
     here still even though wie kann ich ist sind das die der den dem ein eine einer mein meine nicht warum wo was aendern andern einstellen
-    einstellungen finde finden bitte du fuer fur mal man mich mir mit nur optionen noch immer aus obwohl trotzdem werden und oder zu zur zum
+    einstellungen eigene eigener eigenes eigenen finde finden bitte du fuer fur mal man mich mir mit nur optionen noch immer aus
+    obwohl trotzdem werden und oder zu zur zum
 ]]
 
 Data.QUERY_SOFT_STOP_WORDS = WordSet [[

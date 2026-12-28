@@ -408,7 +408,18 @@ local function Titleize(segment)
 end
 
 -- "auras/unit-workspace/lane/buff/filters/hide-permanent" -> "Buff > Filters"
+-- The dashboard has cards instead of collapsible sections: their visible titles, by the path of their controls.
+local DASHBOARD_CARDS = {
+    ["home/dashboard/scaling/global/ui/"] = "Scaling > Global UI Scale",
+    ["home/dashboard/scaling/menu/"] = "Scaling > MSUF Menu Scale",
+    ["home/dashboard/scaling/msuf/frames/"] = "Scaling > MSUF Frame Scale",
+    ["home/dashboard/display/recovery/"] = "Display and recovery",
+    ["home/dashboard/support/"] = "Support",
+}
 local function HintFromControlPath(controlPath, pageKey)
+    for prefix, title in pairs(DASHBOARD_CARDS) do
+        if controlPath:sub(1, #prefix) == prefix then return title end
+    end
     local segments = {}
     for segment in tostring(controlPath or ""):gmatch("[^/]+") do
         segments[#segments + 1] = segment
@@ -472,14 +483,14 @@ local function RuntimeExactContract(M, Catalog, record)
     local widget = raw and raw.widget
     if not widget then return "", "", "" end
 
-    local sectionId = ""
+    local sectionId, sectionTitle = "", nil
     local node = widget
     while node do
         local entry = node._msuf2CollapsibleEntry
         local stateKey = entry and tostring(entry.stateKey or "") or ""
         local pageKey, id = stateKey:match("^([^:]+):(.+)$")
         if pageKey == tostring(record.pageKey or "") and id and id ~= "" then
-            sectionId = id
+            sectionId, sectionTitle = id, node._msuf2SearchTitle
             break
         end
         node = node.GetParent and node:GetParent() or nil
@@ -525,7 +536,7 @@ local function RuntimeExactContract(M, Catalog, record)
         end
     end
     table.sort(contracts)
-    return sectionId, table.concat(kinds, ","), table.concat(contracts, "|")
+    return sectionId, table.concat(kinds, ","), table.concat(contracts, "|"), sectionTitle
 end
 
 -- The finite Aura workspace views: the same matrix of selectable views is collected
@@ -829,7 +840,8 @@ local function Collect(M, Catalog, buildFailures)
         return tostring(record.pageKey or "") .. "\031" .. tostring(record.controlId or "")
     end
     for _, record in ipairs(Catalog.GetRecords()) do
-        record.exactSectionId, record.exactTargetKinds, record.exactTargetContracts = RuntimeExactContract(M, Catalog, record)
+        record.exactSectionId, record.exactTargetKinds, record.exactTargetContracts, record.sectionTitle =
+            RuntimeExactContract(M, Catalog, record)
         sources[#sources + 1] = record
         metadata[record] = SearchMetadata(M, Catalog, record)
         origin[record] = ORIGIN_RUNTIME
@@ -923,7 +935,8 @@ local function Collect(M, Catalog, buildFailures)
                 local settingKey = tostring(record.settingKey or "")
                 local actionKey = tostring(record.actionKey or "")
                 local kind = tostring(record.kind or "control")
-                local hint = record.editorHint or HintFromControlPath(controlPath, pageKey)
+                -- The place is what the player reads above the control; words of an internal path are only a fallback.
+                local hint = record.editorHint or record.sectionTitle or HintFromControlPath(controlPath, pageKey)
                 if pageKey == "gf_layout" and record.exactSectionId == "scaling" then
                     local tab = tostring(record.exactTargetContracts or ""):match("groupSizingTab=([^=|]+)=")
                     local tabLabel = ({ general = "General", tier10 = "1-10 players", tier20 = "11-20 players",

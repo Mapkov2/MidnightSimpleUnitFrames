@@ -271,19 +271,26 @@ function SearchProviders.Text(value, maxLen)
     return value
 end
 
-function SearchProviders.Keywords(out, keywords)
-    local count = 0
-    local function Add(keyword)
-        if count < SearchProviders.KEYWORD_LIMIT and type(keyword) == "string" and keyword ~= "" then
-            count = count + 1
-            out[#out + 1] = keyword
+-- Adds the keywords behind the first `n` texts of the list and returns their new number.
+function SearchProviders.Keywords(out, n, keywords)
+    local limit = SearchProviders.KEYWORD_LIMIT
+    if type(keywords) == "string" then
+        local last = n + limit
+        for keyword in keywords:gmatch("[^|]+") do
+            if n == last then return n end
+            n = n + 1
+            out[n] = keyword
+        end
+    elseif type(keywords) == "table" then
+        for i = 1, math.min(#keywords, limit) do
+            local keyword = keywords[i]
+            if type(keyword) == "string" and keyword ~= "" then
+                n = n + 1
+                out[n] = keyword
+            end
         end
     end
-    if type(keywords) == "string" then
-        for keyword in keywords:gmatch("[^|]+") do Add(keyword) end
-    elseif type(keywords) == "table" then
-        for i = 1, math.min(#keywords, SearchProviders.KEYWORD_LIMIT) do Add(keywords[i]) end
-    end
+    return n
 end
 
 -- Dropdowns can share large translated lists across many rows (notably DataTexts).
@@ -304,48 +311,152 @@ local function ChoiceText(labels)
     return choiceText[labels]
 end
 
--- Only the current collection owns this lookup. Many Suite controls share
--- the same page, section and keyword strings. Expand those once, preserving
--- the exact order, spaces and byte limit of the original translated parts.
-local function ProviderText(parts, expanded)
-    local n = 0
-    for i = 1, #parts do
-        local source = parts[i]
-        local text = expanded[source]
-        if not text then
-            local values = expanded[1]
-            AddSearchText(values, source)
-            text = table.concat(values, " ")
-            for k = #values, 1, -1 do values[k] = nil end
-            expanded[source] = text
+-- The lookups and work lists of one collection. Many Suite controls share the same page, section and keyword
+-- strings: translate and normalize those once. A row only allocates what its record keeps.
+local function NewShared()
+    return { values = {}, partNorm = {}, partSize = {}, partText = {}, partWords = {}, sets = {}, texts = {}, helps = {},
+        normal = {}, routes = {}, pages = {}, hints = {}, sources = {}, norms = {}, words = {}, rowOf = {}, row = 0 }
+end
+
+-- What a source text adds to a row, by the source: its size and text (where it differs) for the byte limit, and its
+-- normalized text for the haystack, returned too; false where that needs its neighbours. The word index gets a text
+-- and its translation apart (partWords), so that each is filed once however many rows say either of them.
+local function ExpandPart(source, shared)
+    local values = shared.values
+    AddSearchText(values, source)
+    local count = #values
+    local text = count == 1 and values[1] or table.concat(values, " ")
+    -- A color code or a "+" (Mythic+) can only be normalized together with its neighbours.
+    local plus = text:find("+", 1, true)
+    local joined = text:find("|", 1, true) ~= nil or plus and text:find("^%s*%+") ~= nil or false
+    local norm = false
+    if not joined then
+        local apart = count > 1 and not plus
+        for k = 1, apart and count or 0 do
+            values[k] = NormalizeSearchText(values[k])
+            if values[k] == "" then apart = false end
         end
-        if text ~= "" then
-            n = n + 1
-            parts[n] = text
+        if apart then shared.partWords[source] = { unpack(values, 1, count) } end
+        norm = apart and table.concat(values, " ") or NormalizeSearchText(text)
+    end
+    for k = count, 1, -1 do values[k] = nil end
+    shared.partSize[source], shared.partNorm[source] = text ~= "" and #text + 1 or 0, norm
+    if text ~= source then shared.partText[source] = text end
+    return norm
+end
+
+-- Words that many rows share (row.keywordSets): a provider hands over the same list for all of them. It is read once
+-- and is one text, for the haystack and for the word index. The lists hold the English texts (translated here) and all
+-- of the row's words: its name, help and path are not read again.
+Search.KEYWORD_SETS = true
+local function SetText(shared, set)
+    local text = shared.sets[set]
+    if text then return text end
+    local norms, seen, n = {}, {}, 0
+    for i = 1, #set do
+        local source = set[i]
+        if type(source) == "string" and source ~= "" then
+            local norm = shared.partNorm[source]
+            if norm == nil then norm = ExpandPart(source, shared) end
+            norm = norm or NormalizeSearchText(shared.partText[source] or source)
+            if norm ~= "" and not seen[norm] then
+                n = n + 1
+                norms[n], seen[norm] = norm, true
+            end
         end
     end
-    return table.concat(parts, " ", 1, n)
+    text = table.concat(norms, " ")
+    shared.sets[set] = text
+    return text
+end
+
+-- The normalized haystack of the row's first `count` sources and its word lists in the original order and byte limit,
+-- and its distinct parts for the word index (nil where the text had to be normalized as a whole). The limit cuts what
+-- the clause matcher reads; the word index keeps every part.
+local function ProviderHaystack(shared, count, kind, label, labelNorm, page, sets, hintNorm)
+    local sources, norms, words, rowOf = shared.sources, shared.norms, shared.words, shared.rowOf
+    local partNorm, partSize, partWords = shared.partNorm, shared.partSize, shared.partWords
+    local row, length, joined, n, w = shared.row + 1, -1, false, 0, 0
+    shared.row = row
+    if sets then
+        -- The word index has the name and the path of every row already.
+        norms[1], norms[2], n, length = labelNorm, hintNorm, 2, #labelNorm + #hintNorm + 1
+    end
+    for i = 1, count do
+        local source = sources[i]
+        local norm = partNorm[source]
+        if norm == nil then norm = ExpandPart(source, shared) end
+        length = length + partSize[source]
+        if not norm then
+            joined = true
+        elseif norm ~= "" then
+            n = n + 1
+            norms[n] = norm
+            if rowOf[norm] ~= row then
+                rowOf[norm] = row
+                local own = partWords[source]
+                if own then
+                    for k = 1, #own do
+                        local word = own[k]
+                        if rowOf[word] ~= row then
+                            rowOf[word] = row
+                            w = w + 1
+                            words[w] = word
+                        end
+                    end
+                else
+                    w = w + 1
+                    words[w] = norm
+                end
+            end
+        end
+    end
+    for i = 0, sets and #sets or 0 do
+        local text = SetText(shared, i == 0 and page or sets[i])
+        if text ~= "" then
+            n, w = n + 1, w + 1
+            norms[n], words[w], length = text, text, length + #text + 1
+        end
+    end
+    -- "toggle Name": the kind phrase of every row. Its label is a part of its own already.
+    length = length + #kind + #label + 2
+    if not joined then
+        norms[n + 1], words[w + 1] = kind .. " " .. labelNorm, kind
+        local haystack = table.concat(norms, " ", 1, n + 1)
+        if length > SEARCH_CONTROL_HAYSTACK_MAX_LEN then haystack = SearchText.Utf8BytePrefix(haystack, SEARCH_CONTROL_HAYSTACK_MAX_LEN) end
+        return haystack, { unpack(words, 1, w + 1) }
+    end
+    n = sets and 2 or 0
+    for i = 1, count do
+        local text = shared.partText[sources[i]] or sources[i]
+        if text ~= "" then
+            n = n + 1
+            norms[n] = text
+        end
+    end
+    for i = 0, sets and #sets or 0 do
+        n = n + 1
+        norms[n] = SetText(shared, i == 0 and page or sets[i])
+    end
+    norms[n + 1] = kind .. " " .. label
+    return NormalizeSearchText(SearchText.Utf8BytePrefix(table.concat(norms, " ", 1, n + 1), SEARCH_CONTROL_HAYSTACK_MAX_LEN))
 end
 
 -- Shared for this collection only. Exact targets and provider actions remain private to each result.
-local function ProviderPage(expanded, info)
-    local meta = expanded[info]
+local function ProviderPage(shared, info)
+    local meta = shared.pages[info]
     if not meta then
         meta = { __index = {
             title = info.title, group = info.group, titleNorm = "", groupNorm = NormalizeSearchText(info.group),
             tokenLimit = SEARCH_CONTROL_MAX_TOKENS, provided = true,
-        } }
-        expanded[info] = meta
+        }, words = { info.label, info.group, info.title } }
+        shared.pages[info] = meta
     end
     return meta
 end
 
-local function ProviderRoute(expanded, pageKey, sectionId)
-    local routes = expanded[2]
-    if not routes then
-        routes = {}
-        expanded[2] = routes
-    end
+local function ProviderRoute(shared, pageKey, sectionId)
+    local routes = shared.routes
     local path = pageKey .. ":" .. sectionId
     local route = routes[path]
     if not route then
@@ -355,8 +466,54 @@ local function ProviderRoute(expanded, pageKey, sectionId)
     return route
 end
 
-function SearchProviders.Record(row, info, expanded)
-    local label = SearchProviders.Text(row.label)
+-- Rows of one collection repeat most of their short texts: clean and normalize each once.
+local function RowText(shared, value)
+    if type(value) ~= "string" then return nil end
+    -- Setting ids hold nothing to clean and hardly repeat.
+    if not value:find("[|%s]") then return value ~= "" and #value <= SEARCH_TEXT_MAX_LEN and value or nil end
+    local texts = shared.texts
+    local text = texts[value]
+    if text == nil then
+        text = SearchProviders.Text(value) or false
+        texts[value] = text
+    end
+    return text or nil
+end
+local function RowHelp(shared, value)
+    if type(value) ~= "string" then return nil end
+    local help = shared.helps[value]
+    if help == nil then
+        help = SearchProviders.Text(value, SearchProviders.HELP_MAX_LEN) or false
+        shared.helps[value] = help
+    end
+    return help or nil
+end
+local function RowNorm(shared, text)
+    local norm = shared.normal[text]
+    if not norm then
+        norm = NormalizeSearchText(text)
+        shared.normal[text] = norm
+    end
+    return norm
+end
+-- The place of a row without its own: its page, and the section unless that says the same as the label.
+local function RowHint(shared, info, section, labelNorm)
+    local hints = shared.hints[info]
+    if not hints then
+        hints = { info.group ~= "" and (info.group .. " > " .. info.label) or info.title }
+        shared.hints[info] = hints
+    end
+    if not section or RowNorm(shared, section) == labelNorm then return hints[1] end
+    local hint = hints[section]
+    if not hint then
+        hint = hints[1] .. " > " .. section
+        hints[section] = hint
+    end
+    return hint
+end
+
+function SearchProviders.Record(row, info, shared)
+    local label = RowText(shared, row.label)
     -- A coordinate slider has a real destination despite its one-letter axis label.
     local axis = row.kind == "slider" and (label == "X" or label == "Y") and SearchProviders.Text(row.settingKey)
     if not (label and (axis or IsSearchableDisplayText(label))) then return nil end
@@ -365,13 +522,13 @@ function SearchProviders.Record(row, info, expanded)
     local controlId = row.controlId
     if controlId ~= nil and (type(controlId) ~= "string" or #controlId < 3 or #controlId > 160
         or not controlId:match("^[%w_%.:/%-]+$")) then return nil end
-    local settingKey = SearchProviders.Text(row.settingKey)
-    local sectionId = SearchProviders.Text(row.sectionId)
-    local help = SearchProviders.Text(row.help, SearchProviders.HELP_MAX_LEN)
-    local anchorText = SearchProviders.Text(row.anchorText)
+    local settingKey = RowText(shared, row.settingKey)
+    local sectionId = RowText(shared, row.sectionId)
+    local help = RowHelp(shared, row.help)
+    local anchorText = RowText(shared, row.anchorText)
     if kind == "faq" then
         local extra = { help, anchorText }
-        SearchProviders.Keywords(extra, row.keywords)
+        SearchProviders.Keywords(extra, #extra, row.keywords)
         local rec = AddSearchRecord(nil, nil, info, label, nil, "faq", extra)
         if rec then
             rec.answer, rec.anchorFallback, rec.priority, rec.faq = help, anchorText or label, 0, true
@@ -385,48 +542,45 @@ function SearchProviders.Record(row, info, expanded)
         end
         return rec
     end
-    local labelNorm = NormalizeSearchText(label)
-    local section = SearchProviders.Text(row.section)
-    local hint = SearchProviders.Text(row.hint)
-    if not hint then
-        hint = info.group ~= "" and (info.group .. " > " .. info.label) or info.title
-        if section and NormalizeSearchText(section) ~= labelNorm then hint = hint .. " > " .. section end
+    local labelNorm = RowNorm(shared, label)
+    local section = RowText(shared, row.section)
+    local hint = RowText(shared, row.hint) or RowHint(shared, info, section, labelNorm)
+    local hintNorm = RowNorm(shared, hint)
+    local sources, count, page, sets = shared.sources, 0, ProviderPage(shared, info), row.keywordSets
+    if not sets then
+        sources[1], sources[2], sources[3] = label, hint, help
+        count = help and 3 or 2
     end
-    local parts = { label, hint, info.label, info.group, info.title }
-    parts[#parts + 1] = help
-    SearchProviders.Keywords(parts, row.keywords)
-    -- The kind phrase already includes "toggle" for switches.
-    AddControlQuestionSearchText(parts, label, kind, nil)
-    local haystackText = ProviderText(parts, expanded)
-    if #haystackText > SEARCH_CONTROL_HAYSTACK_MAX_LEN then
-        haystackText = SearchText.Utf8BytePrefix(haystackText, SEARCH_CONTROL_HAYSTACK_MAX_LEN)
-    end
+    count = SearchProviders.Keywords(sources, count, row.keywords)
+    local haystack, haystackWords = ProviderHaystack(shared, count, kind, label, labelNorm, page.words, sets, hintNorm)
     -- Providers may separate result metadata from temporary indexing inputs (e.g. lists of synonyms).
     local metadata = type(row.searchResultData) == "table" and row.searchResultData or row
+    local target, route
+    if controlId or settingKey or sectionId then
+        target = { pageKey = info.key, controlId = controlId, settingKey = settingKey,
+            sectionId = sectionId, label = label, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
+    end
+    if sectionId then
+        route = metadata ~= row and ProviderRoute(shared, info.key, sectionId)
+            or { accordion = { [info.key .. ":" .. sectionId] = true } }
+    end
+    -- At most sixteen fields, `order` included (set when the row joins the index): one more doubles the table, and there
+    -- are thousands.
     local rec = setmetatable({
         key = info.key, label = label, kind = kind, hint = hint, labelNorm = labelNorm,
-        hintNorm = NormalizeSearchText(hint), haystack = NormalizeSearchText(haystackText),
-        answer = help, anchorFallback = anchorText or label,
-        providerRow = metadata, sectionId = sectionId, controlId = controlId,
-    }, ProviderPage(expanded, info))
+        hintNorm = hintNorm, haystack = haystack, haystackWords = haystackWords,
+        answer = help, anchorFallback = anchorText or label, providerRow = metadata, sectionId = sectionId,
+        exactTarget = target, route = route, order = 0,
+    }, page)
     if row.searchSourceLabel and row.searchSourceLabel ~= label then
         local source = SearchProviders.Text(row.searchSourceLabel)
         if source then rec.sourceLabelNorm = NormalizeSearchText(source) end
     end
     local choices = kind == "dropdown" and ChoiceText(row.choiceLabels)
     if choices and choices.text ~= "" then
-        rec.haystack = rec.haystack .. " " .. choices.text
+        rec.haystack = haystack .. " " .. choices.text
+        if haystackWords then haystackWords[#haystackWords + 1] = choices.text end
         rec.choiceSet, rec.choiceLabels = choices.exact, row.choiceLabels
-    end
-    rec.searchIdentity = controlId and CatalogSearchIdentity("id", info.key, controlId)
-        or CatalogSearchIdentity("provided", info.key, settingKey or kind, labelNorm, hint)
-    if controlId or settingKey or sectionId then
-        rec.exactTarget = { pageKey = info.key, controlId = controlId, settingKey = settingKey,
-            sectionId = sectionId, label = label, prepareKind = row.prepareKind, prepareValue = row.prepareValue }
-    end
-    if sectionId then
-        if metadata ~= row then rec.route = ProviderRoute(expanded, info.key, sectionId)
-        else rec.route = { accordion = { [info.key .. ":" .. sectionId] = true } } end
     end
     return rec
 end
@@ -521,7 +675,7 @@ function SearchProviders.CompactTarget(cache, normalized)
 end
 
 
-function SearchProviders.AddRow(cache, row, pageInfoByKey, expanded)
+function SearchProviders.AddRow(cache, row, pageInfoByKey, shared)
     if type(row) ~= "table" then return false end
     local pageKey = row.pageKey
     if type(pageKey) ~= "string" or pageKey == "" or pageKey == "search"
@@ -530,7 +684,7 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey, expanded)
         return false
     end
     if row.kind ~= "page" then
-        local rec = SearchProviders.Record(row, pageInfoByKey[pageKey] or BuildSearchPageInfoForKey(pageKey), expanded)
+        local rec = SearchProviders.Record(row, pageInfoByKey[pageKey] or BuildSearchPageInfoForKey(pageKey), shared)
         if not rec then return false end
         cache.records[#cache.records + 1] = rec
         cache.pageKeys[pageKey] = true
@@ -562,7 +716,7 @@ function SearchProviders.AddRow(cache, row, pageInfoByKey, expanded)
         page = { parts = {} }
         cache.pages[pageKey] = page
     end
-    SearchProviders.Keywords(page.parts, row.keywords)
+    SearchProviders.Keywords(page.parts, #page.parts, row.keywords)
     local help = SearchProviders.Text(row.help, SearchProviders.HELP_MAX_LEN)
     local hint = SearchProviders.Text(row.hint)
     page.parts[#page.parts + 1] = help
@@ -583,8 +737,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
     if cache then return cache end
     local walk = job and job.collect
     if not walk then
-        walk = { cache = { pages = {}, records = {}, pageKeys = {}, rows = 0, skipped = 0 }, names = {}, n = 1, expanded = { {} } }
-        walk.shared = {}
+        walk = { cache = { pages = {}, records = {}, pageKeys = {}, rows = 0, skipped = 0 }, names = {}, n = 1, shared = {}, rowLookups = NewShared() }
         walk.serial = SEARCH_STATE.dirtySerial
         walk.due = function() return SearchIndexBuild.Due(walk.deadline) end
         for name in pairs(SEARCH_STATE.providers) do walk.names[#walk.names + 1] = name end
@@ -598,6 +751,8 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
             local rows, done
             if entry and not entry.failed then
                 entry.failed = true
+                -- Queued first: a provider that raises ends this slice, and the next one goes on without it.
+                if job then SearchIndexBuild.Queue() end
                 if entry.begin then
                     walk.step = walk.step or entry.begin()
                     if type(walk.step) == "function" then rows, done = walk.step(walk.due, walk.shared)
@@ -620,7 +775,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
             if deadline and SearchIndexBuild.Due(deadline) then return nil end
         end
         while walk.i <= walk.last do
-            if SearchProviders.AddRow(cache, walk.rows[walk.i], pageInfoByKey, walk.expanded) then
+            if SearchProviders.AddRow(cache, walk.rows[walk.i], pageInfoByKey, walk.rowLookups) then
                 cache.rows = cache.rows + 1
             else
                 cache.skipped = cache.skipped + 1
@@ -631,7 +786,7 @@ function SearchProviders.Collect(pageInfoByKey, job, deadline)
         walk.rows = nil
         if walk.done then
             walk.step, walk.remaining, walk.n = nil, nil, walk.n + 1
-        elseif deadline and (walk.last == 0 or SearchIndexBuild.Due(deadline)) then
+        elseif deadline and SearchIndexBuild.Due(deadline) then
             return nil
         end
     end
@@ -683,7 +838,7 @@ function SearchProviders.Append(records, cache, job, deadline)
             -- record's, so the provider's tail is what a long merge cuts.
             merged.haystack = SearchText.Utf8BytePrefix((merged.haystack or "") .. " " .. (rec.haystack or ""),
                 SEARCH_CONTROL_HAYSTACK_MAX_LEN)
-            merged.tokens = nil
+            merged.tokens, merged.haystackWords = nil, nil
             merged.providerRow = rec.providerRow
             if rec.providerRow and rec.providerRow.inactive then
                 merged.hint, merged.hintNorm = rec.hint, rec.hintNorm
@@ -808,7 +963,7 @@ function SearchProviders.FilterAvailable(records, job, deadline)
             rec.order = write
             records[write] = rec
         end
-        if deadline and SearchIndexBuild.Due(deadline) then
+        if deadline and read % 8 == 0 and SearchIndexBuild.Due(deadline) then
             job.index, job.filterWrite = read + 1, write
             return false
         end
@@ -959,6 +1114,7 @@ end
 
 function SearchProviders.ReleaseStaticRows()
     staticRowsWithoutClientSupport = nil
+    choiceText = setmetatable({}, { __mode = "k" })
 end
 
 Parts.AddStaticIndexSearchRecords = AddStaticIndexSearchRecords

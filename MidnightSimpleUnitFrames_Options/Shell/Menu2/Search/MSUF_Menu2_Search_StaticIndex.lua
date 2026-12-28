@@ -54,6 +54,8 @@ local function Translate(text)
     if subject then return M.Tr("Open %s settings"):format(M.Tr(subject)) end
     subject = text:match("^Search for (.+)$")
     if subject then return M.Tr("Search for %s"):format(M.Tr(subject)) end
+    subject = text:match("^Toggle profile variant (%d)$")
+    if subject then return M.Tr("Toggle profile variant %d"):format(subject) end
     subject = text:match("^(.+) / %% / None$")
     if subject then return M.Tr(subject) .. " / % / " .. M.Tr("None") end
     return text
@@ -140,23 +142,12 @@ local function DecodeIdentityPart(value)
     return value and value:gsub("%%(%x%x)", HEX_ESCAPE_BYTES)
 end
 
-local function ValidEncodedControl(value)
-    if not value or value == "" or value:find("[^%w_%%%.:/%-]") then return false end
-    local offset = 1
-    while true do
-        local first = value:find("%", offset, true)
-        if not first then return true end
-        local decoded = HEX_ESCAPE_BYTES[value:sub(first + 1, first + 2)]
-        if not decoded or decoded:find("[^%w_%.:/%-]") then return false end
-        offset = first + 3
-    end
-end
-
 local function ControlId(identity, pageKey)
     local encodedPage, encoded = identity:match("^id\031([^\031]+)\031([^\031]+)$")
-    if not encoded or (encodedPage ~= pageKey and DecodeIdentityPart(encodedPage) ~= pageKey)
-        or not ValidEncodedControl(encoded) then return nil end
-    return DecodeIdentityPart(encoded)
+    if not encoded or (encodedPage ~= pageKey and DecodeIdentityPart(encodedPage) ~= pageKey) then return nil end
+    -- A broken escape leaves its "%" behind, which no control id contains.
+    local decoded = encoded:gsub("%%(%x%x)", HEX_ESCAPE_BYTES)
+    return not decoded:find("[^%w_%.:/%-]") and decoded or nil
 end
 
 -- Contracts carry exact view identities. A multi-view selector without one
@@ -232,10 +223,10 @@ local function SupportedPreparation(page, contracts, key, rowKind)
     local requiredKind, requiredValue = valid and kind, value
     local best = 0
     for k, v, s in contracts:gmatch("([^|=]+)=([^|=]+)=([^|]+)") do
-        if s ~= "*" and (not requiredKind or k == requiredKind and v == requiredValue) and supports(page, s, k, v) then
+        if s ~= "*" and (not requiredKind or k == requiredKind and v == requiredValue) then
             local prefix = s:match("^([%a_]+)%.")
             local rank = (prefix == "general" or prefix == "bars") and 4 or prefix == "player" and 3 or prefix == "gf_party" and 2 or 1
-            if rank > best then best, kind, value, actual = rank, k, v, s end
+            if rank > best and supports(page, s, k, v) then best, kind, value, actual = rank, k, v, s end
         end
     end
     if best == 0 and not valid and rowKind == "button" then
@@ -248,9 +239,10 @@ local function SupportedPreparation(page, contracts, key, rowKind)
     return kind, value, actual
 end
 
-local function IncludePhrase(haystack, phrase)
-    if phrase ~= "" and not haystack:find(phrase, 1, true) then return haystack .. " " .. phrase end
-    return haystack
+-- A phrase the row's text (its own, then the shared metadata) does not hold yet joins the few words added behind it.
+local function IncludePhrase(own, metadata, added, phrase)
+    if phrase == "" or own:find(phrase, 1, true) or metadata:find(phrase, 1, true) or added:find(phrase, 1, true) then return added end
+    return added .. " " .. phrase
 end
 
 local function DescriptionPrefix(text, limit)
@@ -260,7 +252,7 @@ local function DescriptionPrefix(text, limit)
     return text:sub(1, last)
 end
 
-local function LocalizedMetadata(decoder, metadata)
+local function LocalizeMetadata(decoder, metadata)
     local id = metadata:match("^@(%d+)$")
     if id then
         id = tonumber(id)
@@ -288,6 +280,16 @@ local function LocalizedMetadata(decoder, metadata)
         if translated ~= "" then normalized = normalized .. " " .. translated end
     end
     return normalized
+end
+
+-- The same control on several frames shares its metadata.
+local function LocalizedMetadata(decoder, metadata)
+    local text = decoder.metadataText[metadata]
+    if not text then
+        text = LocalizeMetadata(decoder, metadata)
+        decoder.metadataText[metadata] = text
+    end
+    return text
 end
 
 local function ContextValue(decoder, id)
@@ -387,10 +389,16 @@ local function DecodeLine(decoder, line)
         -- The compact extension keeps the twelve TSV columns and accepts older
         -- blobs too. Both pieces are already normalized by the generator.
         local base, metadataNorm = haystack:match("^(.-)|(.*)$")
+        -- For the word index: how much of the haystack is this row's own text, and the metadata many rows repeat.
+        -- It reads label, place, page and group from the row itself.
+        local words
         if base then
             base = ContextWords(decoder, base)
             metadataNorm = LocalizedMetadata(decoder, metadataNorm)
-            haystack = metadataNorm ~= "" and (base .. " " .. metadataNorm) or base
+            words = { #base, metadataNorm }
+        else
+            base, metadataNorm = haystack, ""
+            words = { #haystack }
         end
         local page = EnsurePage(pageKey)
         local labelInfo = decoder.labels[label]
@@ -430,9 +438,10 @@ local function DecodeLine(decoder, line)
         -- title, so page/group words have to be present here too.
         -- The baked base already contains the English breadcrumb. Retain it
         -- once; append only page/group names and genuinely translated segments.
-        if labelInfo[3] then haystack = IncludePhrase(haystack, labelInfo[2]) end
-        haystack = IncludePhrase(IncludePhrase(haystack, page.titleNorm), page.groupNorm)
-        if hintInfo[3] then haystack = IncludePhrase(haystack, hintInfo[3]) end
+        local added = labelInfo[3] and IncludePhrase(base, metadataNorm, "", labelInfo[2]) or ""
+        added = IncludePhrase(base, metadataNorm, IncludePhrase(base, metadataNorm, added, page.titleNorm), page.groupNorm)
+        if hintInfo[3] then added = IncludePhrase(base, metadataNorm, added, hintInfo[3]) end
+        haystack = metadataNorm ~= "" and base .. " " .. metadataNorm .. added or base .. added
 
         local prepareKind, prepareValue, declaredSetting
         local controlId = ControlId(searchIdentity, pageKey)
@@ -477,7 +486,7 @@ local function DecodeLine(decoder, line)
         records[count] = setmetatable({ count, static = true, tokenLimit = CONTROL_TOKEN_LIMIT, exactTarget = target,
             key = pageKey, kind = kind ~= "" and kind or "control", searchIdentity = searchIdentity,
             label = labelInfo[1], labelNorm = labelInfo[2], sourceLabelNorm = labelInfo[3],
-            hint = hintInfo[1], hintNorm = hintInfo[2], haystack = haystack }, page.recordMeta)
+            hint = hintInfo[1], hintNorm = hintInfo[2], haystack = haystack, haystackWords = words }, page.recordMeta)
     end
 end
 
@@ -491,7 +500,7 @@ local function Decode(deadline)
         if type(blob) ~= "string" or blob == "" then return {} end
         local _, EnsurePage = BuildPageInfo()
         decoder = { lines = blob:gmatch("[^\n]+"), records = {}, hintCache = {}, EnsurePage = EnsurePage,
-            labels = {}, hints = {}, prepCache = {}, translations = {},
+            labels = {}, hints = {}, prepCache = {}, translations = {}, metadataText = {},
             locale = Search.Text.SearchEffectiveLocale and Search.Text.SearchEffectiveLocale(), metadata = {},
             contextValues = Search.StaticIndexContextBlob and {},
             contextText = {}, contextLines = (Search.StaticIndexContextBlob or ""):gmatch("[^\n]+"),
