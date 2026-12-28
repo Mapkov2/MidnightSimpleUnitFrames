@@ -321,6 +321,64 @@ M.RehydratePageAccordion(M.cache.icon_skins)
 assert(P.preview.scroll:IsShown() and M.accordionState["icon_skins:icon_skins_strip"] ~= false, "layout restore closed the preview")
 World.FireVisibilityScripts(M.cache.icon_skins.wrapper)
 local count = Inventory(P)
+do
+    local view = P.preview
+    local host, hint, text, scene = view.host, view.hint, view.hintText, view.scene
+    local initialWidth, message, setScale = host:GetWidth(), text:GetText(), scene.SetScale
+    local unbounded, getHeight = text.GetUnboundedStringWidth, text.GetStringHeight
+    local scales, controls, update = 0, 0, view.zoom.UpdateControls
+    function view.zoom.UpdateControls(box) controls = controls + 1 update(box) end
+    local translate, shortCalls, messageCalls = mw.core.Translate, 0, 0
+    local short = "Your icons"
+    assert(message == "Click a group to give it its own skin")
+    local function CountTranslation(key, ...)
+        if key == short then shortCalls = shortCalls + 1 end
+        if key == message then messageCalls = messageCalls + 1 end
+        return translate(key, ...)
+    end
+    function text:GetUnboundedStringWidth() return self:GetText() == message and 600 or 70 end
+    function text:GetStringHeight() return self:GetText() == message and 32 or 18 end
+    function scene:SetScale(value) scales = scales + 1 setScale(self, value) end
+    host:SetWidth(560)
+    M.Theme.RefreshTabLayouts(true)
+    for _, menuZoom in ipairs({ true, false }) do
+        scales, controls, shortCalls, messageCalls = 0, 0, 0, 0
+        mw.core.Translate = CountTranslation
+        Click(hint)
+        mw.core.Translate = translate
+        local closeShort, closeMessage = shortCalls, messageCalls
+        assert(text:GetText() == short and not view.scroll:IsShown())
+        if menuZoom then M.Theme.RefreshTabLayouts(true) end
+        assert(scales == 0 and controls == 0 and hint:GetWidth() == 106 and hint:GetHeight() == 28 and select(2, Offset(hint)) == 10,
+            "closed strip kept the long message layout")
+        shortCalls, messageCalls = 0, 0
+        mw.core.Translate = CountTranslation
+        Click(hint)
+        mw.core.Translate = translate
+        print("strip translations", "menu zoom", menuZoom, "close", closeShort, closeMessage, "open", shortCalls, messageCalls)
+        assert(host:GetWidth() == 560 and text:GetText() == message and view.scroll:IsShown())
+        assert(hint:GetWidth() == 536 and hint:GetHeight() == 42 and select(2, Offset(hint)) == 42,
+            "opening without resize kept the short caption metrics")
+        assert(select(2, Offset(view.scroll)) == 92 and scales == 1 and controls == 1, "strip scaled before its final scroll origin")
+        assert(closeShort == 1 and closeMessage == 0 and shortCalls == 0 and messageCalls == 0,
+            "a strip caption already translated for display went through Translate again")
+    end
+    local oldHeight, oldZoom, keepFit = host:GetHeight(), host._manualZoom, host._msuf2KeepFit
+    view.zoom.SetZoom(host, 0.75)
+    local scale, room = scene:GetScale(), view.scroll:GetHeight()
+    scales, controls = 0, 0
+    host:SetHeight(oldHeight + 1)
+    World.FireScript(host, "OnSizeChanged", host:GetWidth(), host:GetHeight())
+    assert(scene:GetScale() == scale and view.scroll:GetHeight() == room + 1 and scales == 1 and controls == 1,
+        "an unchanged scale skipped the scroll layout")
+    host:SetHeight(oldHeight)
+    view.zoom.SetZoom(host, oldZoom)
+    host._msuf2KeepFit, view.zoom.UpdateControls = keepFit, update
+    text.GetUnboundedStringWidth, text.GetStringHeight, scene.SetScale = unbounded, getHeight, setScale
+    host:SetWidth(initialWidth)
+    M.Theme.RefreshTabLayouts(true)
+    view.Refresh()
+end
 local states = mw.core.MSUF_Auras3.IconSkins.states
 Click(P.selector.buttons[1])
 for _, width in ipairs({ 1000, 1500, 1650, 720, 630, 1000 }) do

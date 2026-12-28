@@ -518,6 +518,29 @@ function H.BindPreviewWheel(frame, box, wheelHandler)
     return true
 end
 
+local function LayoutFitButton(button)
+    local bar = button._msuf2FitBar
+    local textWidth = (button.fs or button._fs):GetStringWidth()
+    if not MSUF.Util.IsSecret(textWidth) and textWidth and textWidth > 0 then
+        local width = math.max(bar and 30 or 36, math.ceil(textWidth) + 8)
+        if button._msuf2FitWidth ~= width then
+            button._msuf2FitWidth = width
+            button:SetWidth(width)
+            if bar then bar:SetWidth(bar._msuf2BaseWidth + width - 30) end
+        end
+    end
+    -- The neighbouring caption can change width independently of Fit.
+    if bar and bar._msuf2LayoutHint then bar._msuf2LayoutHint() end
+end
+
+-- Linked menu fonts on hidden pages are applied just before OnShow.
+local function RefreshVisibleFit(button)
+    local visible = button:IsVisible()
+    if MSUF.Util.IsSecret(visible) or not visible then return end
+    LayoutFitButton(button)
+    return true
+end
+
 function H.BuildZoomBar(box, surface, opts)
     if not (box and surface) then return nil end
     opts = opts or {}
@@ -533,7 +556,8 @@ function H.BuildZoomBar(box, surface, opts)
     local createButton = opts.CreateZoomButton
     local prefix = opts.fieldPrefix or ""
     local zoomBar = PixelLayoutRegion(CreateFrame("Frame", nil, surface, template))
-    zoomBar:SetSize(opts.width or (opts.lockButton and 226 or 200), opts.height or 24)
+    zoomBar._msuf2BaseWidth = opts.width or (opts.lockButton and 226 or 200)
+    zoomBar:SetSize(zoomBar._msuf2BaseWidth, opts.height or 24)
     zoomBar:SetPoint("TOPRIGHT", surface, "TOPRIGHT", -8, -8)
     if opts.flatChrome ~= false and (opts.T or opts.flatChrome == true) then
         FlatBackdrop(zoomBar, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, tex)
@@ -589,6 +613,16 @@ function H.BuildZoomBar(box, surface, opts)
     box[prefix .. "zoomReadout"] = readout
     local zoomIn = AddZoomButton("zoomInButton", "+", 20, "Zoom in", function() stepZoom(box, 1) end, readout)
     local fitButton = AddZoomButton("zoomFitButton", "Fit", 30, "Fit preview", function() setZoom(box, "fit", opts.fitReason) end, zoomIn)
+    fitButton._msuf2FitBar, fitButton._msuf2FitWidth = zoomBar, 30
+    T.TrackZoomTabLayout(fitButton, RefreshVisibleFit, true)
+    local entry = (fitButton.fs or fitButton._fs)._msuf2FontCollectionEntry
+    if entry and not entry._msuf2VisibleFontSettled then
+        local layouts = entry._msuf2FontLayouts or {}
+        entry._msuf2FontLayouts = layouts
+        layouts[#layouts + 1] = fitButton
+    end
+    fitButton:SetScript("OnShow", LayoutFitButton)
+    local fitVisible = RefreshVisibleFit(fitButton)
     local oneButton = AddZoomButton("zoomOneButton", "1:1", 32, "Real size", function() setZoom(box, 1, opts.oneReason) end, fitButton)
     local helpButton = AddZoomButton("zoomHelpButton", "?", 20, "Preview controls", function(self)
         H.ShowPreviewControlsHelp(self, {
@@ -638,7 +672,7 @@ function H.BuildZoomBar(box, surface, opts)
         surface:SetScript("OnDragStop", function(self) stopPan(self, "LeftButton") end)
         surface:SetScript("OnHide", function(self) stopPan(self) end)
     end
-    return zoomBar, ZoomWheel
+    return zoomBar, ZoomWheel, fitVisible
 end
 
 -- One logical zoom setting owns the +/-/Fit/1:1 button cluster.  The buttons

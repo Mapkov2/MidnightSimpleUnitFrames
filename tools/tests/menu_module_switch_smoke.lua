@@ -83,12 +83,296 @@ local function Build(page, contentW)
     w:RunTimers()
     return M.cache[page].looksUI
 end
+local function CheckStacked(ui, label)
+    local view, body = ui.preview, ui.body
+    local host, scene, zoom = view.host, view.scene, view.zoom
+    local caption, text = host.zoomFitButton.fs, view.hintText
+    local bodyWidth, hostWidth, setSize = body.GetWidth, host.GetWidth, host.SetSize
+    local setScale, update = scene.SetScale, zoom.UpdateControls
+    local sceneW, sceneH, fitMetric, hintMetric = view.sceneW, view.sceneH, caption.GetStringWidth, text.GetStringWidth
+    local scales, controls, natural = 0, 0, 400
+    local hintReads, cropReads, otherReads = 0, 0, 0
+    local hostHeight, scaleReads, cropHeights, otherHeights, heightErrors = host.GetHeight, 0, 0, 0, 0
+    local Secrets = assert(loadfile(root .. "/tools/tests/classpower_secrets.lua"))()
+    local secret, isSecret = Secrets.New("number"), core.Util.IsSecret
+    local width = 636
+    local section = body:GetParent()
+    local setHeight, savedHeight = section.SetHeight, body:GetHeight()
+    local defer, pending, feedback, duplicateLayouts = false, nil, 0, 0
+    local hostSizes, resets, resetPair = 0, 0, ui.resetPair
+    local function DeliverHeight()
+        if not pending then return end
+        local height = pending
+        pending, feedback = nil, feedback + 1
+        World.FireScript(body, "OnSizeChanged", width, height)
+    end
+    -- The stub does not resolve the body's two anchors when the section grows or shrinks.
+    function section:SetHeight(height)
+        local changed = self:GetHeight() ~= height
+        setHeight(self, height)
+        if changed then
+            body:SetHeight(height - 24)
+            pending = body:GetHeight()
+            if not defer then DeliverHeight() end
+        end
+    end
+    function ui.resetPair() resets = resets + 1 return resetPair() end
+    local cardResizes, sizeCards = 0, ui.looks.SetSize
+    function ui.looks:SetSize(...) cardResizes = cardResizes + 1 sizeCards(self, ...) end
+    function body:GetWidth() return width end
+    function host:GetWidth()
+        local caller = debug.getinfo(2, "Sf")
+        if caller.func == self.zoomBar._msuf2LayoutHint then
+            hintReads = hintReads + 1
+        elseif caller.source:match("MSUF_Menu2_Preview_Backgrounds%.lua$") then
+            cropReads = cropReads + 1
+        else
+            otherReads = otherReads + 1
+        end
+        return hostWidth(self)
+    end
+    function host:GetHeight()
+        local caller = debug.getinfo(2, "Sf")
+        if caller.func == self.Refresh then
+            scaleReads = scaleReads + 1
+        elseif caller.source:match("MSUF_Menu2_Preview_Backgrounds%.lua$") then
+            cropHeights = cropHeights + 1
+        else
+            otherHeights = otherHeights + 1
+        end
+        return hostHeight(self)
+    end
+    local function CheckReads(expectedHint, expectedCrop, expectedScale)
+        print("stacked heights", label, natural, hostHeight(host), "Rescale", scaleReads, "crop", cropHeights, "other", otherHeights)
+        if scaleReads ~= expectedScale or cropHeights ~= expectedCrop or otherHeights ~= 0 then heightErrors = heightErrors + 1 end
+        local counts = ("hint %d, background %d, other %d"):format(hintReads, cropReads, otherReads)
+        print("stacked widths", label, natural, hostHeight(host), counts, "scales", scales, "controls", controls)
+        Check(hintReads == expectedHint and cropReads == expectedCrop and otherReads == 0,
+            label .. ": unexpected host width reads, " .. counts)
+    end
+    function host:SetSize(width, height)
+        hostSizes = hostSizes + 1
+        local changed = width ~= hostWidth(self) or height ~= hostHeight(self)
+        setSize(self, width, height)
+        if changed then World.FireScript(self, "OnSizeChanged", width, height) end
+    end
+    function scene:SetScale(value) scales = scales + 1 setScale(self, value) end
+    function zoom.UpdateControls(box) controls = controls + 1 update(box) end
+    function caption:GetStringWidth() return 58.2 end
+    function text:GetStringWidth() return natural end
+    local redundant = 0
+    local function Change(value, height, scale)
+        local changed = height ~= hostHeight(host)
+        local expected = scene:GetScale() == scale and 0 or 1
+        hintReads, cropReads, otherReads = 0, 0, 0
+        scaleReads, cropHeights, otherHeights = 0, 0, 0
+        natural, scales, controls, cardResizes = value, 0, 0, 0
+        feedback, hostSizes, resets, defer = 0, 0, 0, value == 400
+        local oldSection, oldHost = section:GetHeight(), hostHeight(host)
+        T.RefreshTabLayouts(true)
+        DeliverHeight()
+        defer = false
+        print("section feedback", label, value, height, feedback, "cards", cardResizes, "host sizes", hostSizes, "pair resets", resets)
+        Check(feedback == (changed and 1 or 0) and section:GetHeight() - oldSection == height - oldHost,
+            label .. ": section did not follow the preview height")
+        Check(body:GetHeight() == section:GetHeight() - 24, label .. ": body did not follow its anchors")
+        Check(ui.stacked and ui.previewH == height and hostHeight(host) == height, label .. ": stacked height")
+        Check(scene:GetScale() == scale and host._mockAutoScale == scale and host._mockScale == scale,
+            label .. ": wrong scale after heading change")
+        if scales ~= expected or controls ~= expected then redundant = redundant + 1 end
+        CheckReads(1, changed and 1 or 0, changed and 0 or 1)
+        local placements = changed and 1 or 0
+        if cardResizes ~= 0 or hostSizes ~= placements or resets ~= placements then duplicateLayouts = duplicateLayouts + 1 end
+    end
+    for _, height in ipairs({ 700, 100 }) do
+        view.sceneW, view.sceneH = 500, height
+        T.RefreshTabLayouts(true)
+        World.FireScript(body, "OnSizeChanged", 636, body:GetHeight())
+        Change(460, height == 700 and 798 or 300, height == 700 and 1 or 620 / 500)
+        Change(400, height == 700 and 766 or 300, height == 700 and 1 or 620 / 500)
+    end
+    Check(duplicateLayouts == 0, label .. ": section feedback repeated the stacked layout")
+    Check(redundant == 0, label .. ": heading repainted the same scale or controls")
+    local function FitColor(red, green, blue)
+        local r, g, b = caption:GetTextColor()
+        Check(r == red and g == green and b == blue, label .. ": stale Fit colour")
+    end
+    local keepFit = host._msuf2KeepFit
+    zoom.SetZoom(host, 620 / 500)
+    FitColor(0.72, 0.78, 0.90)
+    World.FireScript(host.zoomFitButton, "OnClick", "LeftButton")
+    Check(not host._manualZoom and scene:GetScale() == 620 / 500, label .. ": Fit changed equal scale")
+    FitColor(0.25, 0.95, 1)
+    host._msuf2KeepFit = keepFit
+    hintReads, cropReads, otherReads, scales, controls = 0, 0, 0, 0, 0
+    scaleReads, cropHeights, otherHeights = 0, 0, 0
+    host:SetSize(635, 300)
+    CheckReads(0, 1, 0)
+    Check(heightErrors == 0, label .. ": unexpected host height reads")
+    Check(scales == 1 and controls == 1 and scene:GetScale() == 619 / 500 and host._mockAutoScale == 619 / 500,
+        label .. ": wrong work on width change")
+    zoom.SetZoom(host, 1)
+    scales, controls = 0, 0
+    host:SetSize(636, 300)
+    Check(scales == 0 and controls == 0 and host._mockAutoScale == 620 / 500 and scene:GetScale() == 1,
+        label .. ": manual zoom lost the new automatic scale")
+    host:SetSize(635, 300)
+    World.FireScript(host.zoomFitButton, "OnClick", "LeftButton")
+    FitColor(0.25, 0.95, 1)
+    host._msuf2KeepFit = keepFit
+    local paint = view.paint
+    local oldW, oldH = scene:GetSize()
+    view.paint = function() return 500, 100 end
+    scales, controls = 0, 0
+    scaleReads = 0
+    view.Refresh()
+    Check(scaleReads == 1, label .. ": explicit refresh must read the current host height once")
+    Check(scales == 1 and controls == 1 and scene:GetScale() == 619 / 500, label .. ": explicit refresh lost its scale")
+    view.paint, scales, controls = paint, 0, 0
+    scene:SetSize(oldW, oldH)
+    local watcher = Secrets.Watch({ debug.getinfo(body:GetScript("OnSizeChanged"), "S").source:sub(2),
+        debug.getinfo(host.Refresh, "S").source:sub(2) }, { strict = true })
+    core.Util.IsSecret, width = Secrets.IsSecret, secret
+    scaleReads = 0
+    host.zoomBar._msuf2LayoutHint(host, 635, secret)
+    Check(scaleReads == 0 and scales == 0 and controls == 0, label .. ": secret height fell back to the host")
+    World.FireScript(body, "OnSizeChanged", secret, body:GetHeight())
+    width = 636
+    World.FireScript(body, "OnSizeChanged", width, secret)
+    local sectionHeight, scrollHeight = section.GetHeight, M.scrollFrame.GetHeight
+    function section:GetHeight() return secret end
+    ui.fit(500)
+    section.GetHeight = sectionHeight
+    function M.scrollFrame:GetHeight() return secret end
+    ui.fit(500)
+    M.scrollFrame.GetHeight = scrollHeight
+    core.Util.IsSecret = isSecret
+    local violations = watcher()
+    Check(#violations == 0 and hostWidth(host) == 635, label .. ": secret page width used in stacked layout")
+    local titleHeight, lineHeight = ui.title.GetStringHeight, ui.line.GetStringHeight
+    function ui.title:GetStringHeight()
+        Check(self:GetWidth() == 652 and ui.line:GetWidth() == 652, label .. ": measured heading before setting both widths")
+        return 42
+    end
+    function ui.line:GetStringHeight() return 60 end
+    width, cardResizes = 660, 0
+    World.FireScript(body, "OnSizeChanged", width, body:GetHeight())
+    Check(ui.stacked and ui.looks:GetWidth() == width and hostWidth(host) == width and cardResizes == 1,
+        label .. ": stacked width change lost its layout")
+    local _, _, _, _, cardY = ui.cards[1]:GetPoint(1)
+    Check(cardY == -124, label .. ": tall heading overlaps the first card")
+    ui.title.GetStringHeight, ui.line.GetStringHeight = titleHeight, lineHeight
+    local function ExternalHeight()
+        cardResizes = 0
+        setHeight(section, section:GetHeight() + 17)
+        body:SetHeight(section:GetHeight() - 24)
+        World.FireScript(body, "OnSizeChanged", width, body:GetHeight())
+        Check(cardResizes > 0, label .. ": external height change lost its layout")
+    end
+    ExternalHeight()
+    Check(cardResizes == 1, label .. ": repeated stacked layout after external resize")
+    cardResizes, ui.previewFirst = 0, not ui.previewFirst
+    World.FireScript(body, "OnShow")
+    Check(cardResizes == 1 and ui.previewFirst == M.EditorShell.PreviewFirst(), label .. ": explicit show layout skipped")
+    width, cardResizes = 1200, 0
+    World.FireScript(body, "OnSizeChanged", width, body:GetHeight())
+    Check(not ui.stacked and cardResizes > 0 and ui.looks:GetWidth() < width, label .. ": side-by-side layout skipped")
+    ExternalHeight()
+    width, cardResizes = 636, 0
+    World.FireScript(body, "OnSizeChanged", width, body:GetHeight())
+    Check(ui.stacked and ui.looks:GetWidth() == width and cardResizes == 1, label .. ": return to stacked layout")
+    section.SetHeight, ui.resetPair = setHeight, resetPair
+    body:SetHeight(savedHeight)
+    ui.looks.SetSize = sizeCards
+    body.GetWidth, host.GetWidth, host.SetSize = bodyWidth, hostWidth, setSize
+    host.GetHeight = hostHeight
+    scene.SetScale, zoom.UpdateControls = setScale, update
+    view.sceneW, view.sceneH, caption.GetStringWidth, text.GetStringWidth = sceneW, sceneH, fitMetric, hintMetric
+    World.FireScript(body, "OnSizeChanged", body:GetWidth(), body:GetHeight())
+    T.RefreshTabLayouts()
+end
 local rooms = {}
 for _, info in pairs(KINDS) do
     for _, contentW in ipairs({ 668, 820, 1400 }) do
         local ui = Build(info.page, contentW)
         local label = info.page .. " at " .. contentW
         Check(ui and ui.moduleSwitch and not ui.off, label .. ": no switch in the head")
+        if contentW == 668 then
+            CheckStacked(ui, label)
+            local view = ui.preview
+            local preview, hint, text = view.host, view.hint, view.hintText
+            local fit, bar = preview.zoomFitButton, preview.zoomBar
+            local caption = fit.fs
+            local fw, tw = caption.GetStringWidth, text.GetStringWidth
+            local hostWidth, hostHeight = preview:GetWidth(), preview:GetHeight()
+            local sceneW, sceneH, onScene = view.sceneW, view.sceneH, view.OnScene
+            view.OnScene = nil
+            view.sceneW, view.sceneH = 500, 700
+            local function CheckHead(width, fitText, hintText, settle)
+                caption.GetStringWidth = function() return fitText end
+                text.GetStringWidth = function() return hintText end
+                preview:SetSize(width, 600)
+                preview:Refresh()
+                if settle then T.SettlePageFonts(M.cache[info.page]) else T.RefreshTabLayouts() end
+                Check(fit:GetWidth() >= fitText + 8, label .. ": Fit overlaps adjacent tools")
+                Check(bar:GetWidth() == 110 + fit:GetWidth() - 30, label .. ": zoom tools moved past the right edge")
+                local _, _, _, x, y = hint:GetPoint(1)
+                Check(hint:GetWidth() >= hintText + 20, label .. ": stale hint width")
+                Check(x + hint:GetWidth() <= width - 8 - bar:GetWidth() or -y >= 8 + bar:GetHeight(),
+                    label .. ": hint overlaps zoom tools")
+                local _, relative, _, _, sceneY = view.scene:GetPoint(1)
+                local centerY = 300
+                if relative ~= preview then
+                    local point, parent, target, _, offset = relative:GetPoint(1)
+                    Check(point == "CENTER" and parent == preview and target == "CENTER", label .. ": scene centre detached")
+                    centerY = centerY - offset
+                end
+                local scale = preview._mockAutoScale
+                local tagTop = centerY - (sceneY + view.sceneH / 2 - 56) * scale
+                Check(-y + hint:GetHeight() <= tagTop, label .. ": hint overlaps first tag at Fit")
+                Check(centerY + (view.sceneH / 2 - sceneY) * scale <= 600.001, label .. ": Fit clipped the scene bottom")
+                local stackedHeight = math.ceil(view.sceneH * math.min(1, (width - 16) / view.sceneW))
+                Check(view.HeightFor(width) == stackedHeight + 16 + (width < hintText + 20 + bar:GetWidth() + 24 and 82 or 50),
+                    label .. ": stacked preview height lost header space")
+            end
+            CheckHead(440, 43.494, 240)
+            CheckHead(440, 58.2, 322)
+            CheckHead(440, 58.2, 240)
+            CheckHead(440, 58.2, 322, true)
+            CheckHead(420, 58.2, 240)
+            CheckHead(480, 58.2, 240)
+            CheckHead(420, 58.2, 240)
+            for _, size in ipairs({ { 1500, 1860 }, { 500, 1800 }, { 500, 4000 } }) do
+                view.sceneW, view.sceneH = size[1], size[2]
+                for _, width in ipairs({ 420, 430, 431, 432, 430 }) do
+                    CheckHead(width, 58.2, 240)
+                end
+            end
+            view.sceneW, view.sceneH = 500, 700
+            CheckHead(440, 15, 240)
+            Check(fit:GetWidth() == 30, label .. ": short Fit caption did not recover its original width")
+            local fitReads, hintReads = 0, 0
+            local visible, visibilityReads = fit.IsVisible, 0
+            fit.IsVisible = function(self) visibilityReads = visibilityReads + 1 return visible(self) end
+            T.RefreshTabLayouts(true)
+            Check(visibilityReads == 1, label .. ": menu zoom queried Fit visibility twice")
+            fit.IsVisible = visible
+            caption.GetStringWidth = function() fitReads = fitReads + 1 return 58.2 end
+            text.GetStringWidth = function() hintReads = hintReads + 1 return 322 end
+            World.FireVisibilityScripts(fit)
+            fit:Hide()
+            T.RefreshTabLayouts(true)
+            T.RefreshTabLayouts()
+            Check(fitReads == 0 and hintReads == 0 and fit:GetWidth() == 30 and bar:GetWidth() == 110,
+                label .. ": a hidden Fit button measured or resized its preview")
+            fit:Show()
+            Check(fitReads == 1 and hintReads == 1 and fit:GetWidth() == 67 and bar:GetWidth() == 147 and hint:GetWidth() == 342,
+                label .. ": Fit did not catch up on first show")
+            caption.GetStringWidth, text.GetStringWidth = fw, tw
+            view.sceneW, view.sceneH, view.OnScene = sceneW, sceneH, onScene
+            preview:SetSize(hostWidth, hostHeight)
+            T.RefreshTabLayouts()
+        end
         local layout = ui.selector._msuf2ScopeLayout
         local width, maxRight = layout.width, layout.width - layout.inset
         Check(width == contentW - 32, label .. ": head width " .. tostring(width))

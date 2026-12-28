@@ -433,9 +433,9 @@ local function WireStrip(P)
     local entry = { header = hint, sectionId = id, pageKey = PAGE, stateKey = key, outer = view.host, body = view.scroll, arrow = arrow,
         defaultOpen = true }
     local function Display(open)
+        if entry.open ~= nil and open ~= entry.open then view.SetHint(open and message or M.Tr("Your icons")) end
         entry.open = open
         view.scroll:SetShown(open)
-        view.hintText:SetText(open and message or M.Tr("Your icons"))
         T.ApplyCollapseVisual(arrow, nil, open, true)
         if open then view.Refresh() end
     end

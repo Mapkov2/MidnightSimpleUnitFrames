@@ -319,6 +319,10 @@ function T.SettlePageFonts(entry)
     elseif entry.wrapper then
         T.RefreshMenuFonts(entry.wrapper, forceAll, true)
     end
+    local layouts = entry._msuf2FontLayouts
+    if layouts then
+        for i = 1, #layouts do layouts[i]:_msuf2TabLayoutRefresh() end
+    end
     settledMenuFontKey = activeKey
     return true
 end

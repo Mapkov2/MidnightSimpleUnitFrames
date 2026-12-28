@@ -1323,7 +1323,12 @@ function SB.ShowFrameOnly(box, canvas, editor)
         readout:Show()
     end
     local minus = CompactTool(box, canvas, box._zoomOutButton or box.zoomOutButton, readout or plus, 24)
-    local fit = CompactTool(box, canvas, box._zoomFitButton or box.zoomFitButton, minus, 36)
+    local fit = box._zoomFitButton or box.zoomFitButton
+    if fit then
+        fit._msuf2FitBar = nil
+        fit._msuf2FitWidth = math.max(36, fit._msuf2FitWidth)
+        CompactTool(box, canvas, fit, minus, fit._msuf2FitWidth)
+    end
     -- One line left of the zoom tools. Its presence is what turns on Shift multi-select (Preview_Input).
     local holder = canvas
     if box.canvas == canvas then
