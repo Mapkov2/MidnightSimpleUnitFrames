@@ -95,6 +95,17 @@
       ]
     },
     {
+      "test": "tools/tests/key_bindings_page_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/unit_inline_target_position_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -1399,6 +1410,17 @@
       ]
     },
     {
+      "test": "tools/tests/startup_failure_recovery_smoke.lua",
+      "phase": "runtime",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla",
+        "TBC",
+        "Mists"
+      ]
+    },
+    {
       "test": "tools/tests/startup_login_budget_smoke.lua",
       "phase": "runtime",
       "clients": [
@@ -1475,6 +1497,17 @@
     },
     {
       "test": "tools/tests/search_entrypoint_slices.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Vanilla",
+        "TBC",
+        "Mists",
+        "Forever"
+      ]
+    },
+    {
+      "test": "tools/tests/menu_header_links_smoke.lua",
       "phase": "menu",
       "clients": [
         "Mainline",
@@ -4508,6 +4541,16 @@
       ]
     },
     {
+      "test": "tools/tests/search_words_complete_smoke.lua",
+      "phase": "generated",
+      "clients": [
+        "Mainline"
+      ],
+      "arguments": [
+        "{root}"
+      ]
+    },
+    {
       "test": "tools/tests/search_index_complete_smoke.lua",
       "phase": "generated",
       "clients": [
@@ -4555,6 +4598,70 @@
       "arguments": [
         "{root}",
         "{client}"
+      ]
+    },
+    {
+      "test": "tools/tests/search_typo_rows_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever",
+        "Vanilla"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "enUS"
+      ]
+    },
+    {
+      "test": "tools/tests/search_typo_rows_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "deDE"
+      ]
+    },
+    {
+      "test": "tools/tests/search_typo_rows_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline",
+        "Forever"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "zhCN"
+      ]
+    },
+    {
+      "test": "tools/tests/search_typo_rows_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "ruRU"
+      ]
+    },
+    {
+      "test": "tools/tests/search_typo_rows_smoke.lua",
+      "phase": "menu",
+      "clients": [
+        "Mainline"
+      ],
+      "arguments": [
+        "{root}",
+        "{client}",
+        "koKR"
       ]
     },
     {

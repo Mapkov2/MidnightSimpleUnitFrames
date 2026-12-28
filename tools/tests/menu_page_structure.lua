@@ -137,8 +137,8 @@ end
 -- 2026-12-26: 5499 -> 5503 (Classic 4807 -> 4811) rows. New: Style, Incoming pet heals, Darker class colors, Play a
 -- sound on channel ticks and the MSUF Homepage button, which replaced the Wago Profiles button on purpose (4c0525e5f).
 local indexes = {
-    { "", 5503, 2822896159, 1744, 1785 },
-    { "_Classic", 4811, 573960977, 1561, 1600 },
+    { "", 5516, 2480368404, 1744, 1798 },
+    { "_Classic", 4824, 310466977, 1561, 1613 },
 }
 local moved = {
     { "opt_colors", "workbench_accessibility", "accessibility", "preview review" },
