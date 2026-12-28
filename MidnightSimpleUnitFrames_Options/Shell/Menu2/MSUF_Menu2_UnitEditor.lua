@@ -294,7 +294,10 @@ local function Parts(scope)
         M.UnitEditorSections.PrepareShared(parts)
         M.FrameDefaults.Attach(parts)
         M.FrameDefaultsSteps.Attach(parts)
-    else parts = M.UnitEditorSections.Arrange(parts, scope) end
+    else
+        parts = M.UnitEditorSections.Arrange(parts, scope)
+        M.FrameDefaultsSteps.AttachUnit(parts)
+    end
     if M.UnitEditorOverrides then M.UnitEditorOverrides.Decorate(parts, scope) end
     M.AuraLists.AddPart(parts, scope)
     if scope == "player" then M.UnitEditorAuraRows.AddBlizzardFrames(parts) end
@@ -372,8 +375,8 @@ local function BuildUnit(parent, ui)
     box:SetClipsChildren(true)
     M.PreviewSelectionBar.ShowFrameOnly(box, box.canvas, ui)
     SamplePicker(box, ui)
-    -- W/H stand on the bar from the first paint and go live when the Whole frame part is picked (PickPart).
-    M.PreviewSelectionBar.SetFrameSize(box, false)
+    -- The frame's own size and place stand on the bar from the first paint, whenever no element is selected.
+    M.PreviewSelectionBar.SetFrameSize(box, M.UnitFrameSize)
     panel.unitPreviewBox = box
     if ui._msuf2BindPreviewBox then ui._msuf2BindPreviewBox(box, box.canvas, box._msuf2SelectionBar) end
     function ui.previewSelected(tab, part, handle, source)
@@ -676,11 +679,8 @@ local function PickPart(ui, part)
         SyncAuraSamples(ui, part)
         M.EditorPreview.SyncSampleLayers(box, part.key)
         local bar = box._msuf2SelectionBar
-        local previous = not bar.inspectedStatus and not box._selectedHandle and bar.frameSize
+        local onFrame = not bar.inspectedStatus and not box._selectedHandle
         bar.inspectedStatus = nil
-        -- The frame's width and height belong to the Whole frame part, and in the home list to the Whole frame and Health bar homes.
-        local sized = part.key == "Whole frame" or ui.homeKey == "Whole frame" or ui.homeKey == "Health bar"
-        M.PreviewSelectionBar.SetFrameSize(box, sized and M.UnitFrameSize or false)
         local status = part.status or setting and setting.status
         local handle = status and box.statusHandles[MSUF.UFPreview.Model.NormalizeStatusPreviewId(status)]
         if handle and M.PreviewSelectionBar.InspectStatus(box, handle) then
@@ -701,7 +701,7 @@ local function PickPart(ui, part)
             and not M.IsConfigCombatLocked() and M.PreviewSelectionBar.SelectHandle(box, nil)
         -- Clearing the selection already refreshed the bar.
         if not cleared then
-            if previous and previous == bar.frameSize and not selected and not box._selectedHandle and bar.lastPick == ui.controlRevision
+            if onFrame and not selected and not box._selectedHandle and bar.lastPick == ui.controlRevision
                 and bar.lastScope == ui.scope and not M.IsConfigCombatLocked() then
                 -- Only the name and region changed. The frame dimensions still belong to the same selection.
                 M.EditorPreview.RefreshMark(box)

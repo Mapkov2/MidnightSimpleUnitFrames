@@ -1602,6 +1602,8 @@ local function LayoutInspectorHeader(ui)
     if prev then ui.partTitle:SetPoint("TOPRIGHT", prev, "TOPLEFT", -Space.xs, -InspectorLayout.titleToolOffset)
     else ui.partTitle:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Space.sm, -titleY) end
     local y = ui.homes and HOMES_TOP or Space.sm + Heights.tab + Space.sm
+    -- All frames keeps a row for the way to one frame (UnitEditorHomes.PaintScope).
+    if ui.homes and ui.scope == "all frames" then y = y + Heights.tab + Space.xs end
     if oldMask and math.floor(oldMask / 4) == math.floor(mask / 4) then return end
     if ui.scopeBadge and ui.scopeBadge:IsShown() then
         ui.scopeBadge:ClearAllPoints()
@@ -3054,6 +3056,7 @@ function Inspector.RefreshHome(ui, part, width)
     ui.focusOffPart = part.presence and M.UnitEditorRows.PartOff(ui, part) and part or nil
     if wasOff and not homeOff or focusWasOff and not ui.focusOffPart then M.EditorPreview.AfterEnable(ui, part) end
     T.SetTranslatedText(ui.partTitle, Tr(home.label))
+    Homes.PaintScope(ui, part)
     -- All frames' steps name the frames the part in focus reaches under the page title, as its parts list did.
     if ui.scope == "all frames" and ui.headerSubtitle then
         local applies = ui.mod.adapter.AppliesTo and ui.mod.adapter.AppliesTo(part, ui.scope, ui.inspectedSetting)
@@ -3119,6 +3122,7 @@ function Inspector.Refresh(ui)
     ui.partOffNow, ui.partOffTarget = OffLock.State(ui, part)
     -- Undo/redo can restore the inspected part without clicking its switch.
     if wasOff and not ui.partOffNow then M.EditorPreview.AfterEnable(ui, part) end
+    if ui.scopeLine then ui.scopeLine:SetText("") end
     local scopeLabels = ui.mod.spec.scopeLabels
     local scope = type(scopeLabels) == "function" and scopeLabels(ui.scope) or scopeLabels and scopeLabels[ui.scope] or ui.scope
     local path = Tr(PartLabel(ui, part))

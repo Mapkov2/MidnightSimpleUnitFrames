@@ -96,7 +96,7 @@ local function FrameOnly(box, fields, what)
     local hint = assert(box._msuf2GroupHint)
     local left, anchor, edge, inset = hint:GetPoint(1)
     local right, tool, side, gap = hint:GetPoint(2)
-    Check(hint:IsShown() and hint:GetText() == M.Tr("Shift-click to select multiple elements, then drag them together.")
+    Check(hint:IsShown() and hint:GetText() == M.Tr("Shift-click several, then drag")
         and left == "TOPLEFT" and anchor == canvas and edge == "TOPLEFT" and inset == 10
         and right == "TOPRIGHT" and tool == (box.zoomFitButton or box._zoomFitButton) and side == "TOPLEFT" and gap == -10,
         what .. " lost the instruction or its space beside Fit")
@@ -119,15 +119,16 @@ for _, key in ipairs({ "Health", "Anchor", "Opacity", "Visibility", "Name and te
     Settle()
     barHeight = barHeight or editorBar:GetHeight()
     Check(editorBar:GetHeight() == barHeight, "the bar changed its height on " .. key)
-    -- In the home list the Whole frame and Health bar homes both show the frame's size.
-    local sized = key == "Whole frame" or ui.homes ~= nil and (ui.homeKey == "Whole frame" or ui.homeKey == "Health bar")
+    -- The frame is the selection whenever no element is.
+    local sized = editorBox._selectedHandle == nil
     Check(sized and FrameLive(editorBar) or not sized and FrameIdle(editorBar),
         "W/H do not follow the frame selection on " .. key)
 end
 -- UX12 E18: a part without a handle of its own (Health draws on a region) is named on the bar, not "No element selected";
 -- in the home list the bar names its home.
 local named = editorBar.label:GetText()
-Check(ui.homeKey == "Health bar" and named == "Size" and editorBar.sizeLook and editorBar.resetButton._msuf2Label:GetText() == "Reset size",
+Check(ui.homeKey == "Health bar" and named == "Size (only " .. M.CopyPlan.Label(ui.scope) .. ")"
+    and editorBar.sizeLook and editorBar.resetButton._msuf2Label:GetText() == "Reset size",
     "the Health bar needs the Size caption and Reset size action")
 -- Whole frame makes the frame the selection: a selected element does not stay behind it.
 local element = SB.PlacedHandles(editorBox)[1]
@@ -136,8 +137,102 @@ Settle()
 Check(FrameIdle(editorBar) and editorBar.label:GetText() ~= "Whole frame", "a selected element left W/H live")
 assert(ui:SelectPart("Whole frame") ~= false)
 Settle()
-Check(editorBox._selectedHandle == nil and FrameLive(editorBar) and editorBar.label:GetText() == "Size" and ui.homeKey == "Whole frame",
+Check(editorBox._selectedHandle == nil and FrameLive(editorBar) and editorBar.label:GetText() == "Size (only " .. M.CopyPlan.Label(ui.scope) .. ")"
+    and ui.homeKey == "Whole frame",
     "Whole frame kept the element selected or did not show Size")
+
+-- Side answers where a free portrait stands and moves it to the other side; the preview strip sizes the selected portrait.
+local function CheckPortrait()
+    -- The offline world computes no anchor-driven size: rows are built in a body that has one.
+    local bodyWidth, bodyHeight = ui.body:GetSize()
+    local panelWidth, panelHeight = ui.inspectorPanel:GetSize()
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    assert(ui:SetScope("target"))
+    local conf, saved = env.MSUF_DB.target, {}
+    local fields = { portraitMode = "LEFT", portraitPlacement = "DETACHED", portraitDetachedPoint = "RIGHT", portraitDetachedTo = "LEFT",
+        portraitOffsetX = 275, portraitOffsetY = 4, portraitSizeMode = "UNIFORM", portraitSizeOverride = 40, portraitWidth = 112,
+        portraitHeight = 52, width = 132, height = 33 }
+    for key, value in pairs(fields) do saved[key], conf[key] = conf[key] == nil and saved or conf[key], value end
+    ui:RefreshSelection()
+    local function SideRow()
+        for _, part in ipairs(ui.parts) do
+            for _, row in ipairs(part.settings) do
+                if row.control == "menu2.uf_target.unit.portrait.position" then
+                    assert(ui:Reveal("target", part.key, row))
+                    Settle()
+                    return assert(ui.unitEditorWidgets[row.key])
+                end
+            end
+        end
+    end
+    local side = SideRow()
+    assert(side:IsEnabled() and side:GetValue() == "RIGHT", "a free portrait right of its frame reads " .. tostring(side:GetValue()))
+    M.CheckpointHistory("fixture", "test:portrait_fixture")
+    local steps = #M.historyUndo
+    Click(side.buttons[1])
+    assert(conf.portraitMode == "LEFT" and conf.portraitDetachedPoint == "LEFT" and conf.portraitDetachedTo == "RIGHT"
+        and conf.portraitOffsetX == -275 and conf.portraitOffsetY == 4 and side:GetValue() == "LEFT",
+        "Left did not mirror the free portrait")
+    assert(#M.historyUndo == steps + 1 and M.Undo(), "the mirrored portrait is not one undo step")
+    Settle()
+    conf = env.MSUF_DB.target
+    assert(conf.portraitDetachedPoint == "RIGHT" and conf.portraitDetachedTo == "LEFT" and conf.portraitOffsetX == 275,
+        "undo left the portrait half mirrored")
+    conf.portraitDetachedPoint, conf.portraitDetachedTo, conf.portraitOffsetX = "CENTER", "CENTER", 0
+    side = SideRow()
+    Click(side.buttons[2])
+    assert(conf.portraitDetachedPoint == "LEFT" and conf.portraitDetachedTo == "RIGHT" and side:GetValue() == "RIGHT",
+        "a centered portrait did not go to the right")
+    conf.portraitPlacement = "OVERLAY"
+    ui:RefreshSelection()
+    side = SideRow()
+    assert(not side:IsEnabled(), "a portrait on the bar offers a side")
+    conf.portraitPlacement = "DETACHED"
+
+    local box = ui.unitBox
+    local bar, handle = box._msuf2SelectionBar, box.handlePortrait
+    local function Size(text)
+        assert(SB.SelectHandle(box, handle))
+        SB.Refresh(box)
+        assert(bar.axisSize:IsShown() and bar.editSize:IsEnabled(), "the strip has no Size for the portrait")
+        if not text then return bar.editSize:GetText() end
+        bar.editSize:GetScript("OnEditFocusGained")(bar.editSize)
+        bar.editSize:SetText(text)
+        bar.editSize:GetScript("OnEnterPressed")(bar.editSize)
+        Settle()
+        conf = env.MSUF_DB.target
+    end
+    assert(Size() == "40", "the strip shows another portrait size")
+    steps = #M.historyUndo
+    Size("44")
+    assert(conf.portraitSizeOverride == 44 and conf.portraitWidth == 112 and #M.historyUndo == steps + 1, "Size missed the uniform size")
+    conf.portraitSizeOverride = 0
+    assert(Size() == "29", "an automatic portrait does not show the size it has")
+    conf.portraitSizeMode = "SEPARATE"
+    assert(Size() == "52")
+    steps = #M.historyUndo
+    Size("26")
+    assert(conf.portraitWidth == 56 and conf.portraitHeight == 26 and #M.historyUndo == steps + 1, "Size lost the portrait's proportions")
+    Size("256")
+    assert(conf.portraitWidth == 256 and conf.portraitHeight == 119, "Size left the width limit or the proportions")
+    conf.portraitPlacement, conf.portraitOverlayAlign = "OVERLAY", "FULL"
+    SB.Refresh(box)
+    assert(not bar.axisSize:IsShown(), "a portrait that fills the bar offers a size")
+    conf.portraitOverlayAlign = nil
+    for key, value in pairs(saved) do
+        if value == saved then conf[key] = nil else conf[key] = value end
+    end
+    SB.SelectHandle(box, nil)
+    ui.body:SetSize(bodyWidth, bodyHeight)
+    ui.inspectorPanel:SetSize(panelWidth, panelHeight)
+    ui:Layout()
+    assert(ui:SetScope("player"))
+    Settle()
+    checks = checks + 1
+end
+CheckPortrait()
 
 local function FindFrame(name)
     for _, candidate in ipairs(mw.world.widgets.frames) do
@@ -169,7 +264,8 @@ for _, pair in ipairs({ { "player", "player" }, { "boss", "boss1" } }) do
         assert(ui:SetScope(scope))
         assert(ui:SelectPart("Whole frame") ~= false)
         Settle()
-        Check(FrameLive(editorBar) and editorBar.label:GetText() == "Size" and ui.homeKey == "Whole frame", scope .. ": Whole frame lost its W/H fields")
+        Check(FrameLive(editorBar) and editorBar.label:GetText() == "Size (only " .. M.CopyPlan.Label(scope) .. ")"
+            and ui.homeKey == "Whole frame", scope .. ": Whole frame lost its W/H fields")
         -- UF.GetFrame answers the fake only while a size is typed; the runtime's own frame table never sees it.
         local function Type(edit, text)
             local getFrame = core.UF.GetFrame
@@ -212,6 +308,61 @@ for _, pair in ipairs({ { "player", "player" }, { "boss", "boss1" } }) do
         Type(editorBar.editW, "300")
         Check(#M.historyUndo == steps + 1 and conf.width == 300, scope .. ": a W commit is not one undo step")
         Check(M.Undo() and conf.width == 200 and conf.offsetX == -300, scope .. ": one undo did not restore width and offset")
+        Settle()
+        -- The frame's own X/Y stand beside its size without a second readout.
+        Reset(-300, 200, 40)
+        local place, barWidth = editorBar.place, editorBar:GetWidth()
+        Check(place and not place.x:IsShown() and not place.y:IsShown(), scope .. ": a narrow bar shows the frame's X/Y")
+        editorBar:SetWidth(613)
+        editorBar:LayoutFields()
+        SB.Refresh(editorBox)
+        local rows = editorBar:GetHeight()
+        Check( place.x:IsShown() and place.y:IsShown() and place.x.edit:GetText() == "-300"
+            and place.y.edit:GetText() == "-80", scope .. ": the size bar has no X/Y of the frame")
+        local rightmost = 10 + editorBar.axisW:GetWidth() + editorBar.axisH:GetWidth() + place.x:GetWidth() + place.y:GetWidth() + 36
+        Check(rightmost <= editorBar:GetWidth(), scope .. ": the frame's X/Y leave the bar")
+        -- The longest offset fits with its sign and decimal: a digit is 8.2 wide in the field's font, "-" 5 and "." 4 (measured at
+        -- 1080p), beside 5 of insets. Seven letters hold it: a field that cuts it would save the cut value on blur.
+        for _, edit in ipairs({ place.x.edit, place.y.edit }) do
+            Check(edit:GetWidth() >= 5 + 5 * 8.2 + 5 + 4 and (edit.maxLetters or 0) >= 7, scope .. ": -4095.5 is cut in the frame's X/Y")
+        end
+        Check(editorBar.editW:GetWidth() == 44 and editorBar.editX:GetWidth() <= 46, scope .. ": another field changed its width")
+        -- One decimal is shown; a visit that types nothing keeps the exact value.
+        conf.offsetX, conf.offsetY = -269.54321, -1234.5
+        SB.Refresh(editorBox)
+        Check(place.x.edit:GetText() == "-269.5" and place.y.edit:GetText() == "-1234.5", scope .. ": wrong decimals in the frame's X/Y")
+        steps = #M.historyUndo
+        Type(place.x.edit, "-269.5")
+        Type(place.y.edit, "-1234.5")
+        Check(conf.offsetX == -269.54321 and conf.offsetY == -1234.5 and #M.historyUndo == steps, scope .. ": leaving X/Y untouched saved a value")
+        -- A bar one unit too narrow leaves X/Y out instead of cutting them.
+        local need = 46 + editorBar.axisW:GetWidth() + editorBar.axisH:GetWidth() + place.x:GetWidth() + place.y:GetWidth()
+        for _, case in ipairs({ { need - 1, false }, { need, true }, { 613, true } }) do
+            editorBar:SetWidth(case[1])
+            SB.Refresh(editorBox)
+            Check(place.x:IsShown() == case[2] and place.y:IsShown() == case[2], scope .. ": wrong X/Y at bar width " .. case[1])
+        end
+        Reset(-300, 200, 40)
+        SB.Refresh(editorBox)
+        steps = #M.historyUndo
+        Type(place.x.edit, "-217,5")
+        Check(conf.offsetX == -217.5 and conf.offsetY == -80 and conf.width == 200 and #M.historyUndo == steps + 1,
+            scope .. ": X did not write one undo step of its own field")
+        Type(place.y.edit, "9999")
+        Check(conf.offsetY == -80 and place.y.edit:GetText() == "-80" and #M.historyUndo == steps + 1, scope .. ": Y left its limits")
+        Click(place.y.plusButton)
+        Check(conf.offsetY == -79 and conf.offsetX == -217.5, scope .. ": the Y step missed its field")
+        Check(M.Undo() and conf.offsetY == -80 and M.Undo() and conf.offsetX == -300, scope .. ": undo did not restore X/Y")
+        Settle()
+        Reset(-300, 200, 40)
+        Check(not place.text, scope .. ": redundant size and position readout")
+        assert(SB.SelectHandle(editorBox, SB.PlacedHandles(editorBox)[1]))
+        Settle()
+        Check(not place.x:IsShown() and not place.y:IsShown(), scope .. ": the frame's X/Y stay on an element")
+        Check(editorBar:GetHeight() == rows, scope .. ": the frame's X/Y changed the bar's rows")
+        editorBar:SetWidth(barWidth)
+        editorBar:LayoutFields()
+        assert(ui:SelectPart("Whole frame") ~= false)
         Settle()
         Reset(-300, 200, 40)
         M.IsConfigCombatLocked("PLAYER_REGEN_DISABLED")
@@ -1408,7 +1559,7 @@ GroupPick("Whole group")
 -- Party frames start turned off in the test profile: W/H show the member frame's size and stay off like its other rows.
 -- The group frame has one size, so its bar is the unit homes' size bar: Size, Width, Height and Reset size, no X/Y hint.
 local memberBar = groupEditor._msuf2SelectionBar
-Check(memberBar.label:GetText() == M.Tr("Size") and memberBar.axisW:IsShown() and memberBar.editW:GetText() ~= ""
+Check(memberBar.label:GetText() == "Size (only Party)" and memberBar.axisW:IsShown() and memberBar.editW:GetText() ~= ""
     and memberBar.editH:GetText() ~= "" and memberBar.editX:GetText() == "", "the group editor's member frame lost its W/H fields: "
     .. tostring(memberBar.label:GetText()))
 Check(memberBar.sizeLook and memberBar.axisW.title:GetText() == "Width" and memberBar.axisH.title:GetText() == "Height"

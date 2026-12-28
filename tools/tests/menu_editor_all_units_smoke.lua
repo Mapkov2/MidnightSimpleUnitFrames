@@ -554,14 +554,14 @@ for _, tab in ipairs(ui.selector.values) do
                 assert(M.PreviewSelectionBar.SelectHandle(ui.unitBox, left) and ui.unitBox._selectedHandle == left)
                 assert(ui:SelectPart(key) ~= false)
                 assert(ui.unitBox._selectedHandle == nil, "the preview kept HP left text on " .. key)
-                -- A home names itself for a part with no mark on the preview, and its Whole frame and Health bar homes size the frame.
+                -- A home names itself for a part with no mark on the preview, and the bar sizes the frame while no element is selected.
                 local home = ui.homes and ui.homes.byKey[ui.homeKey]
                 local shown = bar.label:GetText()
-                assert(bar.sizeLook and shown == M.Tr("Size") or not bar.sizeLook and (shown == M.Tr(key) or home and shown == M.Tr(home.label)),
+                assert(bar.sizeLook and shown == "Size (only " .. M.CopyPlan.Label(scope) .. ")"
+                    or not bar.sizeLook and (shown == M.Tr(key) or home and shown == M.Tr(home.label)),
                     "wrong selection bar name on " .. key)
-                local frame = home and (home.key == "Whole frame" or home.key == "Health bar") or not home and key == "Whole frame"
-                assert(bar.axisW:IsShown() == frame and bar.axisH:IsShown() == frame and bar.axisW.title:GetText() == (frame and "Width" or "W")
-                    and bar.axisH.title:GetText() == (frame and "Height" or "H") and (bar.frameSize == M.UnitFrameSize) == frame,
+                assert(bar.axisW:IsShown() and bar.axisH:IsShown() and bar.axisW.title:GetText() == "Width"
+                    and bar.axisH.title:GetText() == "Height" and bar.frameSize == M.UnitFrameSize,
                     "wrong W/H fields on " .. key)
             end
             -- Combat refuses the selection change; SelectPart's nil there is not an answer about the route.
@@ -990,7 +990,7 @@ local function CheckAccordion(unit)
     assert(ui:SelectPart("Whole frame", false))
     if unitHomes then
         -- A home lists its parts' rows itself, so it has no links to related parts; the frame size sits under the preview
-        -- of the Whole frame and Health bar homes (checked above). No action strip offers Move on screen.
+        -- (checked above). No action strip offers Move on screen.
         for key, widget in pairs(ui.currentRows and ui.currentRows.widgets or {}) do
             for _, b in ipairs(key:match("^actions:") and widget.box and widget.box.buttons or {}) do
                 assert(not (b:IsShown() and b.action and b.action.label == "Move on screen"), unit .. ": a home offers Move on screen")
@@ -1459,5 +1459,50 @@ for _, pair in ipairs({ { "HP Text", "hpRight" }, { "Class resource", "classPowe
     assert(coldUI:SelectPart(part, true))
     local selected = coldUI.unitBox._selectedHandle
     assert(selected and selected._key == handle, "cold open of " .. part .. " selected " .. tostring(selected and selected._key))
+end
+-- A home says which frames it reaches, and All frames leads to the same section of one frame without changing a value.
+do
+    -- The fixture resolves no opposing anchors: a page built new gets its size here.
+    local function Fit(page)
+        page.body:SetSize(1250, 540)
+        page.inspectorPanel:SetSize(380, 470)
+        page:Layout()
+        mw:RunTimers()
+        return page
+    end
+    Fit(coldUI)
+    assert(coldUI:SetScope("target") and coldUI:SelectPart("Portrait", true))
+    mw:RunTimers()
+    assert(coldUI.scopeLine:GetText() == "Applies to: Target", "one frame's section reads " .. tostring(coldUI.scopeLine:GetText()))
+    assert(not coldUI.oneFrame, "one frame offers the way to one frame")
+    local open, entries, pick = M.Widgets.OpenDropdown
+    M.Widgets.OpenDropdown = function(_, list, _, onSelect) entries, pick = list, onSelect return true end
+    local before, steps = M.DeepCopy(mw.env.MSUF_DB), #M.historyUndo
+    local wanted = { ["Bar color"] = "Health bar", Texture = "Health bar", Font = "Name", ["Border and shape"] = "Borders and highlights",
+        Texts = "Health text", Portrait = "Portrait", ["Aura icons"] = "Buffs", Castbar = "Castbar", ["Status icons"] = "Status icons",
+        ["Absorbs and effects"] = "Health bar" }
+    for step, home in pairs(wanted) do
+        for _, scope in ipairs({ "target", "party" }) do
+            local all = Fit(assert(M.EditorPilot.Open("all frames")))
+            assert(M.UnitEditorHomes.Open(all, step))
+            mw:RunTimers()
+            assert(all.scopeLine:GetText() == "Applies to: " .. (step == "Castbar" and "Unit Frames" or "Unit Frames and Group Frames"),
+                step .. " reads " .. tostring(all.scopeLine:GetText()))
+            World.FireScript(all.oneFrame, "OnClick", "LeftButton")
+            local offered = {}
+            for _, entry in ipairs(entries) do offered[entry.value] = true end
+            assert(offered.target and (offered.party == true) == (step ~= "Castbar") and not offered["all frames"], "wrong frames for " .. step)
+            if offered[scope] then
+                pick(scope)
+                mw:RunTimers()
+                local one = Fit(M.cache[scope == "party" and "gf_editor" or "uf_editor"].editorUI)
+                assert(M.activeKey == one.ctx.key and one.scope == scope and one.homeKey == home,
+                    step .. " opened " .. tostring(one.scope) .. " " .. tostring(one.homeKey))
+                assert(one.scopeLine:GetText() == "Applies to: " .. M.CopyPlan.Label(scope))
+            end
+        end
+    end
+    M.Widgets.OpenDropdown = open
+    assert(#M.historyUndo == steps and mw.core.ProfileFields.Equal(before, mw.env.MSUF_DB), "the way to one frame changed the profile")
 end
 print("PASS native frame tabs, left switches, scope isolation, copy, texture undo and exact search: " .. client)

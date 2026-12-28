@@ -1,7 +1,7 @@
 --- Shell/Menu2/MSUF_Menu2_UnitFrameSize.lua
 --- Frame width and height of the unit editor's Whole frame part, edited from the preview selection bar.
 --- A commit writes what Edit Mode's size popup writes: width, height and the horizontal offset that keeps the
---- anchored edge in place, as one undo step. The bar takes this table as its frame-size provider.
+--- anchored edge in place, as one undo step. X and Y write the frame's anchor offsets. The bar takes this table as its frame-size provider.
 local _, MSUF = ...
 local FILE = "Shell/Menu2/MSUF_Menu2_UnitFrameSize.lua"
 local M = MSUF.MSUF2
@@ -25,6 +25,8 @@ function Size.Read(box)
     local conf = M.GetUnitDB(box.key)
     return tonumber(conf.width) or DEFAULT.w, tonumber(conf.height) or DEFAULT.h, M.UnitPage.FrameEnabled(box.key)
 end
+
+function Size.Scope(box) return box.key end
 
 function Size.Limits(axis)
     if axis == "w" then return Bounds.minW, Bounds.maxW end
@@ -52,6 +54,23 @@ end
 
 function Size.Write(box, axis, value)
     Apply(box.key, { [FIELD[axis]] = value }, M.Tr(axis == "w" and "Width" or "Height"))
+end
+
+-- The frame's own offsets, the values of the inspector's Anchor X and Anchor Y (Specs_Anchor AnchorOffset).
+function Size.ReadPlace(box)
+    local conf = M.GetUnitDB(box.key)
+    return tonumber(conf.offsetX or conf.x) or 0, tonumber(conf.offsetY or conf.y) or 0
+end
+local PLACE = { x = { "offsetX", "Anchor X" }, y = { "offsetY", "Anchor Y" } }
+function Size.WritePlace(box, axis, value)
+    local unit, field = box.key, PLACE[axis][1]
+    local x, y = Size.ReadPlace(box)
+    local old = axis == "x" and x or y
+    if value == old then return end
+    local step = M.HistoryStepLabel(function() return M.CopyPlan.Label(unit) end, M.Tr(PLACE[axis][2]), tostring(value), nil, tostring(old))
+    M.CaptureHistory(step, "uf_" .. unit .. ":frame_place:" .. axis, function()
+        M.SetUnitValue(unit, field, value, "MSUF2_ANCHORING", { preview = true })
+    end, unit)
 end
 
 -- The bar's Reset size: the frame's default width and height.

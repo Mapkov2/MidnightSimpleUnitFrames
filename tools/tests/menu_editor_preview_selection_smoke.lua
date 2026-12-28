@@ -1,4 +1,4 @@
--- Usage: lua5.1 menu_editor_preview_selection_smoke.lua <root> <client> [section 1-7]
+-- Usage: lua5.1 menu_editor_preview_selection_smoke.lua <root> <client> [section 1-8]
 -- The unit and group editors keep their preview in step with the parts list:
 --  1. The preview comes back drawn and wired after an aura list tool (Buffs, Debuffs, Spell indicators). A pick from the list
 --     replaces the selection the tool held, in combat as well; Back keeps the element's own and holds nothing back for a repaint.
@@ -14,8 +14,9 @@
 --     with no size is not marked.
 --  6. Growth stays marked and coincident status samples share a single visible slot while remaining selectable.
 --  7. At every menu scale a spell tile lands under the cursor, and a dragged name or value text follows it.
+--  8. A freshly opened unit frame shows its own size and X/Y at once, and again whenever its element is deselected.
 local root, client, only = ...
-assert(root and client, "usage: <root> <client> [section 1-7]")
+assert(root and client, "usage: <root> <client> [section 1-8]")
 only = tonumber(only)
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw, M
@@ -103,7 +104,7 @@ local function MarkText(box)
     local bar = assert(box._msuf2SelectionBar)
     assert(bar.label:IsShown(), "the selection bar lost its region title")
     if bar.sizeLook and not bar.partOff then
-        assert(bar.label:GetText() == M.Tr("Size"), "frame dimensions lost the Size caption")
+        assert(bar.label:GetText():find("^Size %(only .+%)$"), "frame dimensions lost the Size caption")
         return M.Tr(assert(bar.partName))
     end
     return bar.label:GetText()
@@ -243,6 +244,57 @@ if only == nil or only == 2 then
     Tool(ui, "Buffs")
     ui:SelectPart("status:statusPvp") mw:RunTimers()
     assert(box._msuf2SelectionBar.inspectedStatus, "a status icon picked as the list tool closed was not inspected")
+end
+
+-- 8. The frame's own size and place: from the first paint, without a pick, on every unit frame; an element takes the bar and gives it back.
+if only == nil or only == 8 then
+    local ui, box = OpenEditor("unit", "player")
+    local bar, db = box._msuf2SelectionBar, mw.env.MSUF_DB
+    local part, steps = ui.inspectedKey, #M.historyUndo
+    -- The bar's width at 1920x1080 with the menu at 80 %.
+    bar:SetWidth(700)
+    World.FireScript(bar, "OnSizeChanged", 700, bar:GetHeight())
+    local function Shown(scope, where)
+        local place = bar.place
+        assert(not box._selectedHandle and bar.axisW:IsShown() and bar.axisH:IsShown() and bar.editW:IsEnabled() and bar.editH:IsEnabled(),
+            where .. ": the frame's Width and Height are not on the bar")
+        assert(place and place.x:IsShown() and place.y:IsShown() and place.x.edit:IsEnabled() and place.y.edit:IsEnabled(),
+            where .. ": the frame's X/Y are not on the bar")
+        assert(not bar.axisX:IsShown() and not bar.axisY:IsShown(), where .. ": empty element fields stand on the frame's")
+        local conf = db[scope]
+        assert(tonumber(bar.editW:GetText()) == conf.width and tonumber(bar.editH:GetText()) == conf.height
+            and tonumber(place.x.edit:GetText()) == conf.offsetX and tonumber(place.y.edit:GetText()) == conf.offsetY,
+            where .. ": the bar shows another frame's values")
+        assert(bar.label:GetText() == "Size (only " .. M.CopyPlan.Label(scope) .. ")", where .. ": the bar says " .. bar.label:GetText())
+    end
+    Shown("player", "cold open")
+    assert(ui.inspectedKey == part and #M.historyUndo == steps, "showing the frame's size picked a part or saved something")
+    local name = assert(HandleOf(box, "unit", "name"), "no name handle on player")
+    ui:SelectPart("Name and texts") mw:RunTimers()
+    name:Show()
+    assert(M.PreviewSelectionBar.SelectHandle(box, name))
+    assert(not bar.axisW:IsShown() and not bar.place.x:IsShown() and bar.axisX:IsShown() and bar.editX:IsEnabled(),
+        "a selected element lost its own X/Y to the frame's")
+    local inspected = ui.inspectedKey
+    assert(M.PreviewSelectionBar.SelectHandle(box, nil))
+    Shown("player", "after deselecting the name")
+    assert(ui.inspectedKey == inspected, "deselecting changed the open part")
+    local scopes = client == "Vanilla" and { "target", "pet" } or { "target", "focus", "pet" }
+    for _, scope in ipairs(scopes) do
+        assert(ui:SetScope(scope)) mw:RunTimers()
+        if box._selectedHandle then assert(M.PreviewSelectionBar.SelectHandle(box, nil)) end
+        Shown(scope, scope)
+    end
+    assert(ui:SetScope("target")) mw:RunTimers()
+    if box._selectedHandle then assert(M.PreviewSelectionBar.SelectHandle(box, nil)) end
+    local player, x = db.player.offsetX, db.target.offsetX + 5
+    steps = #M.historyUndo
+    local edit = bar.place.x.edit
+    edit:GetScript("OnEditFocusGained")(edit)
+    edit:SetText(tostring(x))
+    edit:GetScript("OnEnterPressed")(edit)
+    mw:RunTimers()
+    assert(db.target.offsetX == x and db.player.offsetX == player and #M.historyUndo == steps + 1, "X did not move the target alone in one undo step")
 end
 
 -- 3. The Dispel parts paint their sample while inspected.

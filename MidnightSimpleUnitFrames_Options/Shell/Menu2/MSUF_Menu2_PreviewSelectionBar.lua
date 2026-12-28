@@ -359,7 +359,8 @@ end
 -- A specific selection names the bar even when frame dimensions are available.
 local function PaintLabel(box, bar, text, color)
     if not text and bar.frameLabel == "Size" and not bar.partOff then
-        text = Tr(box, "Size")
+        local scope = bar.frameSize and bar.frameSize.Scope and bar.frameSize.Scope(box)
+        text = scope and M.Format("Size (only %s)", M.CopyPlan.Label(scope)) or Tr(box, "Size")
     elseif not text and bar.partName then
         text = Tr(box, bar.partName)
         if bar.partOff then text = text .. " " .. Tr(box, "(off)") end
@@ -388,6 +389,73 @@ local function SizeCaption(box, controls, text)
     controls.titleHolder:SetWidth(w)
     controls:SetWidth(controls.baseWidth + w - 8)
 end
+local function PlaceText(value) return (("%.1f"):format(value):gsub("%.0$", "")) end
+-- Build X and Y beside Width and Height for the first frame that provides them.
+local function BuildPlace(box, bar)
+    local place = {}
+    local function Commit(axis, raw)
+        local frame = FrameProvider(box)
+        local value = raw and tonumber((raw:gsub(",", ".")))
+        -- The field rounds: text left as it was shown keeps the exact offset.
+        if value and frame and frame.ReadPlace then
+            local x, y = frame.ReadPlace(box)
+            if raw == PlaceText(axis == "x" and x or y) then value = nil end
+        end
+        if value and value >= -4096 and value <= 4096 and frame and frame.WritePlace and not ConfigLocked() then
+            frame.WritePlace(box, axis, value)
+        end
+        SB.Refresh(box)
+    end
+    local provider = { Commit = Commit }
+    function provider.Step(axis, delta)
+        local frame = FrameProvider(box)
+        if not (frame and frame.ReadPlace) then return end
+        local x, y = frame.ReadPlace(box)
+        Commit(axis, tostring((axis == "x" and x or y) + delta))
+    end
+    function provider.Tab(axis, back)
+        if axis == "x" and back then return SB.FocusFrameSize(box, true) end
+        local edit = axis == "x" and place.y.edit or back and place.x.edit
+        if edit and edit:IsVisible() and edit:IsEnabled() then edit:SetFocus() end
+    end
+    local _, x = SB.BuildAxis(box, bar, "x", "X", bar.axisH, 12, provider)
+    local _, y = SB.BuildAxis(box, bar, "y", "Y", x, 12, provider)
+    place.x, place.y = x, y
+    -- Room for a sign, four digits and a decimal ("-1234.5"); the bar's other fields keep their size.
+    for _, controls in ipairs({ x, y }) do
+        controls:SetWidth(controls:GetWidth() + 16)
+        controls.edit:SetWidth(60)
+        controls.edit:SetMaxLetters(7)
+    end
+    return place
+end
+-- Keep both offsets on the same row as the size fields when they fit.
+local function FitPlace(bar)
+    local place, width = bar.place, bar:GetWidth()
+    local fields = place.on and width >= 46 + bar.axisW:GetWidth() + bar.axisH:GetWidth() + place.x:GetWidth() + place.y:GetWidth()
+    place.x:SetShown(fields)
+    place.y:SetShown(fields)
+end
+local function PaintPlace(box, bar, frame, enabled)
+    local place = bar.place
+    local on = frame ~= nil and frame.ReadPlace ~= nil
+    if on and not place then place = BuildPlace(box, bar) bar.place = place end
+    if not place then return end
+    place.on = on
+    for _, controls in ipairs({ place.x, place.y }) do
+        local edit = controls.edit
+        if edit._msuf2Focused and (not on or edit.unit ~= box.key) then
+            edit._msuf2Focused = nil
+            edit:ClearFocus()
+        end
+    end
+    if on then
+        local x, y = frame.ReadPlace(box)
+        ShowValue(place.x, PlaceText(x), enabled, Focused(place.x.edit))
+        ShowValue(place.y, PlaceText(y), enabled, Focused(place.y.edit))
+    end
+    FitPlace(bar)
+end
 local function PaintSizeBar(box, bar, frame, enabled)
     local on = frame ~= nil and frame.Reset ~= nil
     local reset = bar.resetButton
@@ -398,11 +466,12 @@ local function PaintSizeBar(box, bar, frame, enabled)
         SizeCaption(box, bar.axisH, on and "Height" or "H")
         local T = Theme(box)
         if reset and T then
-            T.SetTranslatedText(reset._msuf2Label, on and "Reset size" or "Reset position")
+            T.SetTranslatedText(reset._msuf2Label, Tr(box, on and "Reset size" or "Reset position"))
             if T.FitButtonWidth then T.FitButtonWidth(reset, 60, 160) end
         end
         bar:LayoutFields()
     end
+    PaintPlace(box, bar, on and frame or nil, enabled)
     if not on then return end
     if reset then
         local want = enabled == true and not ConfigLocked()
@@ -646,6 +715,11 @@ function SB.FocusFrameSize(box, height)
     input:HighlightText()
 end
 
+-- Tab goes on from the frame's Height to its own X.
+local function FocusPlace(bar)
+    if bar.place and bar.place.x:IsVisible() then bar.place.x.edit:SetFocus() end
+end
+
 -- A first mouse release can move the caret after focus. Later clicks
 -- within the same edit should still let the user position the caret.
 local function SelectValue(edit)
@@ -748,7 +822,7 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
         self:ClearFocus()
         if not valid or ConfigLocked() then return end
         if axis == "w" or axis == "h" then
-            if (axis == "h") == back then SB.FocusFrameSize(box, axis == "w") end
+            if (axis == "h") == back then SB.FocusFrameSize(box, axis == "w") elseif axis == "h" then FocusPlace(bar) end
             return
         end
         if not handle or handle ~= SelectedHandle(box) then return end
@@ -954,7 +1028,10 @@ local function FollowWidth(bar)
     if bar._msuf2FollowsWidth then return end
     bar._msuf2FollowsWidth = true
     bar:HookScript("OnSizeChanged", function(self, width)
-        if self.fieldWidth ~= width then self.fieldWidth = width self:LayoutFields() end
+        if self.fieldWidth == width then return end
+        self.fieldWidth = width
+        self:LayoutFields()
+        if self.place then FitPlace(self) end
     end)
 end
 
@@ -1154,7 +1231,9 @@ end
 
 --- Gives the bar the frame's own W/H fields beside X/Y. The provider is
 --- { label, Read(box) -> width, height, enabled; Limits(axis) -> min, max; Write(box, axis, value) } for axis "w" or "h",
---- optionally Identity(box) -> what a typed value belongs to (a value typed for one frame never lands on another);
+--- optionally Identity(box) -> what a typed value belongs to (a value typed for one frame never lands on another) and
+--- Scope(box) -> the one frame it sizes, which the bar then names;
+--- ReadPlace(box) -> x, y and WritePlace(box, axis, value) add the frame's own X/Y fields.
 --- it answers while the frame is the selection. false keeps W/H in place but off, nil removes them. The caller refreshes the bar.
 function SB.SetFrameSize(box, provider)
     local bar = box and box._msuf2SelectionBar
@@ -1305,6 +1384,7 @@ end
 
 function SB.ShowFrameOnly(box, canvas, editor)
     box._msuf2TextEditor = editor
+    box._msuf2PaintReady = M.EditorTiles.PreviewReady
     local animate = box.animateCombatButton or box._previewAnimationButton
     if animate then animate._msuf2BesideSnap = true end
     box:ApplyCompactPreviewPresentation(true)
@@ -1356,7 +1436,7 @@ function SB.ShowFrameOnly(box, canvas, editor)
     groupHint:SetWordWrap(false)
     local theme = Theme(box)
     if theme and theme.StyleFontString then theme.StyleFontString(groupHint, theme.colors.text, 1, "card", canvas) end
-    groupHint:SetText(Tr(box, "Shift-click to select multiple elements, then drag them together."))
+    groupHint:SetText(Tr(box, "Shift-click several, then drag"))
     box._msuf2GroupHint = groupHint
     SB.LayoutEditor(box, canvas)
     local bar = box._msuf2SelectionBar
