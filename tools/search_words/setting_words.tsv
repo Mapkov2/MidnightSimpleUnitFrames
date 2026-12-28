@@ -896,7 +896,7 @@ menu2.gf_layout.group.field.healthgainstyle	gain, gain flash, green flash, gain 
 menu2.gf_layout.group.field.healthlossstyle	damage trail, lost trail, drain look, drop effect, ghost, trail, damage shadow, lag bar, catch up, shadow, damage effect, decline look, sliding, chase
 menu2.gf_layout.group.field.healthtenths	health ticks, tenths, divisions, dividers, health chunks, health notches, ten pieces, partition, health grid, bar cuts, slices, health blocks, split count, cut count
 menu2.gf_layout.group.field.healthtextdecimals	one place, fraction, precise, exact, tenths, point figure, float, fine number, fractional, accurate, detailed, fine-grained, point one, sub unit
-menu2.gf_layout.group.field.height	tall, taller, shorter, thickness, vertical size, thin, thick, pixels high, upright, stature, frame tall, vertical, elevation, bigger vertical, smaller vertical
+menu2.gf_layout.group.field.height	tall, taller, shorter, thickness, vertical size, thin, thick, pixels high, upright, stature, frame tall, vertical, elevation, bigger vertical, smaller vertical, bars, raid bars, group frame, party frame, raid frame
 menu2.gf_layout.group.field.hideinclientscene	cutscene, cinematic, movie, intro, loading screen, cinema, story screen, cut away, film mode, intermission, conceal in cutscenes, cutaway, theatre mode
 menu2.gf_layout.group.field.hideinhousing	home, player home, home decor, decor area, estate, house mode, neighborhood, plot, homestead, dwelling, residence, nest, personal house, home base
 menu2.gf_layout.group.field.hidemythicgroupsfivetoeight	bench, reserve sets, sit out, benched, reserves, extra sets, sideline, standby sets, unused sets, bottom sets, benchwarmers, spare sets, mid bench, extra five
@@ -1009,7 +1009,7 @@ menu2.gf_layout.group.field.tier40width	wide, wider, narrower, tier width, huge 
 menu2.gf_layout.group.field.tier40x	sideways, left right, x shift, across, lateral, column, huge group sideways, forty man sideways, tier x, sideways nudge, shift huge group, massive group across, forty man x, tier shift
 menu2.gf_layout.group.field.tier40y	up down, height place, raise lower, move up, move down, huge group lift, forty man lift, tier lift, elevation, upward, downward, tier drop, sink, climb
 menu2.gf_layout.group.field.unitspercolumn	members stacked, lane length, stack length, stack depth, lane depth, lane count, stack count, vertical count, lane members, stack members, cells in stack, people in lane, height count, members in lane
-menu2.gf_layout.group.field.width	size, scaling, scale, wide, bigger, smaller, stretch, narrow, group frame, party frame, pixels, horizontal, broader, slim
+menu2.gf_layout.group.field.width	size, scaling, scale, wide, bigger, smaller, stretch, narrow, bars, raid bars, group frame, party frame, raid frame, pixels, horizontal, broader, slim
 menu2.gf_layout.group.portrait.enabled	face, avatar, picture, headshot, model, character art, bust, likeness, show face, show picture, face on, picture on, avatar on, face toggle
 menu2.gf_layout.group.portrait.portraitalpha	face transparency, face alpha, see through face, face dim, avatar alpha, picture transparency, face fade, translucent face, face faint, avatar transparency, picture alpha, face ghost, faded face
 menu2.gf_layout.group.portrait.portraitbgcolor	face backdrop tint, avatar back tint, picture backing hue, face fill, face shade, avatar tint, face back hue, picture shade, face wall, back tone, face hue, backdrop shade, face bg tint, backing tone
