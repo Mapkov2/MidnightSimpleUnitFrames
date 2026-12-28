@@ -60,23 +60,31 @@ local function ShowResults(query, full)
     local view = full and M.cache.search._msuf2SearchView
     return view
 end
+local function More(view)
+    if not view.showMoreButton or not view.showMoreButton:IsShown() then return false end
+    MenuWorld.FireScript(view.showMoreButton, "OnClick")
+    return true
+end
+local function VisibleResult(view, suffix, unit)
+    for i, item in ipairs(view and view.rows or palette.rows) do
+        local hit = view and item.rec or palette.visibleResults[i]
+        local title = view and item.button or item
+        if hit and title:IsVisible() and field(hit, "controlId") == "menu2.uf_" .. (unit or "player") .. "." .. suffix then
+            local switch = title._msuf2SearchSwitch
+            local path = view and item.path or title._msuf2PaletteBreadcrumb
+            return switch and switch:IsVisible() and switch, title, path:GetText(), hit
+        end
+    end
+end
 local function Result(query, suffix, full, unit, expand)
     local view = ShowResults(query, full)
     if view and (expand or suffix:find("custom-container", 1, true)) then
         for _ = 1, #M.searchResults do
-            if not view.showMoreButton or not view.showMoreButton:IsShown() then break end
-            MenuWorld.FireScript(view.showMoreButton, "OnClick")
+            if not More(view) then break end
         end
     end
-    for i, item in ipairs(full and view.rows or palette.rows) do
-        local hit = full and item.rec or palette.visibleResults[i]
-        local title = full and item.button or item
-        if hit and title:IsVisible() and field(hit, "controlId") == "menu2.uf_" .. (unit or "player") .. "." .. suffix then
-            local switch = title._msuf2SearchSwitch
-            local path = full and item.path or title._msuf2PaletteBreadcrumb
-            return switch and switch:IsVisible() and switch, title, path:GetText(), hit
-        end
-    end
+    local switch, title, path, hit = VisibleResult(view, suffix, unit)
+    if title then return switch, title, path, hit end
     error("missing " .. suffix .. " for " .. query)
 end
 local function Click(b)
@@ -393,11 +401,26 @@ local function CheckLifetime()
         end
         local query = "player castbar icon"
         local toggle = assert(Result(query, "unit.castbar.portrait_cast_icon", full))
-        assert(first and (not full or enabled))
+        assert(first, "missing portrait binding")
+        local castbarToggle
+        if full then
+            -- The second binding may be on a later page. Reveal it in the same search session.
+            local view = M.cache.search._msuf2SearchView
+            for _ = 1, #M.searchResults do
+                if enabled or not More(view) then break end
+                Drain()
+            end
+            castbarToggle = assert(VisibleResult(view, "unit.castbar.enabled"))
+            assert(enabled, "missing castbar binding")
+        end
         for _ = 1, 3 do
             if full then M.Search._Render.ShowSearchPage() else palette:Refresh(query, false) end
             Drain()
             assert(toggle:IsVisible() and toggle._current == first.get())
+            if full then
+                assert(castbarToggle:IsVisible() and field(castbarToggle._result, "controlId") == castbar)
+                assert(castbarToggle._current == (enabled.get() == true))
+            end
         end
         specs.RowAccess = access
     end
