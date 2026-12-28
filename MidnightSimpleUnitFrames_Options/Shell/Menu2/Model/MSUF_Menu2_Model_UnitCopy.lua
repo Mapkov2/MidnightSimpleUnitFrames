@@ -137,17 +137,18 @@ local COPY_TRANSPARENCY_FIELDS = WL [[
     opacityEnabled
     hpBarAlpha powerBarAlpha hpBgAlpha powerBarBgAlpha alphaExcludeTextPortrait alphaExcludePredictionBars
     fadeInOnShow oocFadeEnabled oocFadeAlpha rangeFadeEnabled rangeFadeAlpha rangeFadeLayerMode]]
--- Keep this as a WL literal (even though the shared prefix list is empty) so
+-- Keep the first-slot-only field in a WL literal so
 -- unit_copy_coverage_smoke.lua can audit the dynamically-prefixed suffix set.
-local COPY_TEXLAYER_FIELDS = WL [[]]
+local COPY_TEXLAYER_FIELDS = WL [[texLayerNameBanner
+    texLayerCombatRail texLayerCombatPortrait texLayerCombatLevel texLayerReturnFlash texLayerShieldPulse texLayerImpact]]
 AppendCombinedFields(COPY_TEXLAYER_FIELDS, "", { "texLayer", "texLayer2", "texLayer3" },
     WL [[
-        Enabled SourceMode Atlas Texture CustomTexturePath Alpha FollowFrameAlpha Strata Level AnchorTarget
+        Enabled SourceMode Atlas Texture CustomTexturePath Alpha FollowFrameAlpha Strata Level AnchorTarget IncludePower
         Anchor OffsetX OffsetY ResponsiveSize SizeMode EdgeAttach Width Height ColorMode ColorTreatment
         ColorR ColorG ColorB GradientEnabled Gradient2R Gradient2G Gradient2B GradientDirRight
         GradientDirLeft GradientDirUp GradientDirDown BlendMode MirrorH MirrorV CropMode EdgeSoftness
         Motion MotionSpeed MotionStrength MotionReverse MotionClip
-        Visibility RoundedClip TargetOnly HealthCondition HealthThreshold HealthLowAlphaEnabled
+        Visibility Transition TransitionSpeed RoundedClip TargetOnly HealthCondition HealthThreshold HealthLowAlphaEnabled
         HealthLowAlpha HealthAboveMode]])
 local COPY_LOAD_CONDITION_FIELDS = WL [[
     loadCondHideInHousing loadCondHideInCombat loadCondHideInGroup loadCondHideInInstance loadCondHideInVehicle

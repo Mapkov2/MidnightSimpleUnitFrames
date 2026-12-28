@@ -653,7 +653,7 @@ function Scene:RefreshData(layout)
     MSUF.TextureLayer.RefreshTenths(frame)
   elseif not self.barOnly and MSUF.TextureLayer and MSUF.TextureLayer.PaintSample then
     MSUF.TextureLayer.PaintSample(frame, unit, sample.hpCur or (sample.hp or 1) * (sample.hpMax or UnitScene.HEALTH_MAX),
-      sample.hpMax or UnitScene.HEALTH_MAX, sample.class, self.choiceProfile and self.unitDB)
+      sample.hpMax or UnitScene.HEALTH_MAX, sample.class, self.choiceProfile and self.unitDB, layout)
   end
   -- The paint can build regions the opacity pass has not seen (the threat text): settle it again, without the unit.
   local alpha = UF.elements.Alpha
@@ -702,7 +702,7 @@ function Scene:ClearChoice()
   self.inputs, self.savedInputs, self.spec = nil, nil, nil
   if self.frame then
     self.frame:ClearAllPoints()
-    self.frame.MSUFSpec, self.frame._msufScenePlaced = nil, nil
+    self.frame.MSUFSpec, self.frame._msufScenePlaced, self.frame._msufTexturePreviewConf = nil, nil, nil
   end
 end
 

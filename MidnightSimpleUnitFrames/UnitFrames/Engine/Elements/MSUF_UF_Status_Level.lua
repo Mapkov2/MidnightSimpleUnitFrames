@@ -124,12 +124,13 @@ function Runtime.UpdateIdentityTexts(frame, status)
   local levelCfg = status and status.level
   local raceCfg = status and status.race
   local classCfg = status and status.classText
-  local showLevel = levelCfg and levelCfg.enabled == true and frame.levelText ~= nil
+  local showLevel = not frame._msufCompactLevel and levelCfg and levelCfg.enabled == true and frame.levelText ~= nil
   local showRace = raceCfg and raceCfg.enabled == true and frame.raceText ~= nil
   local showClass = classCfg and classCfg.enabled == true and frame.classStatusText ~= nil
 
   if not (showLevel or showRace or showClass) then
     HideField(frame, IDENTITY_TEXT_FIELDS)
+    Runtime.SetForeverLevelBadgeShown(frame, false)
     return
   end
 
@@ -177,11 +178,12 @@ end
 --- Scene form of UpdateIdentityTexts: the sample's level (graded by its tier), race and class texts.
 function Runtime.PaintSampleIdentityTexts(frame, status, sample)
   local levelCfg = status and status.level
-  local showLevel = IdentityWanted(frame, levelCfg, "levelText")
+  local showLevel = not frame._msufCompactLevel and IdentityWanted(frame, levelCfg, "levelText")
   local showRace = IdentityWanted(frame, status and status.race, "raceText")
   local showClass = IdentityWanted(frame, status and status.classText, "classStatusText")
   if not (showLevel or showRace or showClass) then
     HideField(frame, IDENTITY_TEXT_FIELDS)
+    Runtime.SetForeverLevelBadgeShown(frame, false)
     return
   end
   local level = showLevel and tonumber(sample.level) or nil

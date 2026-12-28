@@ -13,18 +13,20 @@ local max = math.max
 local SLOT_PREFIXES = { "texLayer", "texLayer2", "texLayer3" }
 local TEXLAYER_ANCHORS = VTP("TOPLEFT=Top Left|TOP=Top|TOPRIGHT=Top Right|LEFT=Left|CENTER=Center|RIGHT=Right|BOTTOMLEFT=Bottom Left|BOTTOM=Bottom|" ..
     "BOTTOMRIGHT=Bottom Right")
-local TEXLAYER_ANCHOR_TARGETS = VTP "FRAME=Whole frame|HEALTH=Health bar|POWER=Power bar|PORTRAIT=Portrait"
+local TEXLAYER_ANCHOR_TARGETS = VTP "FRAME=Whole frame|HEALTH=Health bar|HEALTH_FIT=Fit to health bar|POWER=Power bar|PORTRAIT=Portrait"
 local TEXLAYER_COLOR_MODES = VTP "CUSTOM=Single color|CLASS=Class color|HEALTH=HP gradient"
 local TEXLAYER_ABOVE_THRESHOLD_MODES = VTP "HEALTH=Continue HP gradient|CLASS=Class color|CUSTOM=Single color (monochrome)"
-local TEXLAYER_VISIBILITY = VTP "ALWAYS=Any combat state|COMBAT=In combat|OOC=Out of combat"
+local TEXLAYER_VISIBILITY = VTP "ALWAYS=Any combat state|COMBAT=In combat|OOC=Out of combat|FADE_OOC=Fade out in combat|FADE_COMBAT=Fade in during combat"
+local TEXLAYER_TRANSITION = VTP("FADE=Fade only|LEFT=Slide left|RIGHT=Slide right|UP=Slide up|DOWN=Slide down")
 local TEXLAYER_HEALTH_CONDITIONS = VTP "ANY=Any health|BELOW=Below threshold"
 local TEXLAYER_CROP_MODES = VTP "FULL=Full texture|TOP_HALF=Top half|BOTTOM_HALF=Bottom half"
-local TEXLAYER_MOTION = VTP "NONE=Off|SWEEP=Light sweep|FLOW=Flow|SHIMMER=Shimmer|PULSE=Pulse|WAVE=Wave|MOLTEN=Molten|EMBERS=Embers"
+local TEXLAYER_MOTION = VTP("NONE=Off|FRAME_GLOW=Frame glow|FRAME_SCAN=Frame light sweep|FRAME_BEACON=Frame pulse|" ..
+    "SWEEP=HP light sweep|FLOW=HP flow|SHIMMER=HP shimmer|PULSE=HP pulse|EDGE_PULSE=Pulse on the upper edge|WAVE=HP wave|MOLTEN=HP lava|EMBERS=HP embers")
 local TEXLAYER_COLOR_TREATMENTS = VTP "ORIGINAL=Original|MONOCHROME=Monochrome"
 -- The editor rows (Specs/MSUF_Menu2_Specs_TextureLayer.lua) offer these same choice lists.
 M.TextureLayerChoices = { motion = TEXLAYER_MOTION, anchor = TEXLAYER_ANCHORS, anchorTarget = TEXLAYER_ANCHOR_TARGETS, colorMode = TEXLAYER_COLOR_MODES,
     aboveThreshold = TEXLAYER_ABOVE_THRESHOLD_MODES, visibility = TEXLAYER_VISIBILITY, healthCondition = TEXLAYER_HEALTH_CONDITIONS,
-    cropMode = TEXLAYER_CROP_MODES, colorTreatment = TEXLAYER_COLOR_TREATMENTS }
+    transition = TEXLAYER_TRANSITION, cropMode = TEXLAYER_CROP_MODES, colorTreatment = TEXLAYER_COLOR_TREATMENTS }
 -- What every quick setup resets: the drawing, the placement and the visibility
 -- rules. The recipes below only state what makes each of them different.
 local TEXLAYER_DRAW_RESET = {
@@ -39,6 +41,7 @@ local TEXLAYER_DRAW_RESET = {
     RoundedClip = false,
 }
 local TEXLAYER_PLACEMENT_RESET = {
+    IncludePower = false,
     Anchor = "CENTER",
     OffsetX = 0,
     OffsetY = 0,
@@ -54,6 +57,10 @@ local TEXLAYER_PLACEMENT_RESET = {
 }
 local TEXLAYER_RULES_RESET = {
     Visibility = "ALWAYS",
+    Transition = "FADE",
+    TransitionSpeed = 1,
+    CombatRail = false, CombatPortrait = false, CombatLevel = false,
+    ReturnFlash = false, ShieldPulse = false, Impact = false,
     TargetOnly = false,
     HealthCondition = "ANY",
     HealthLowAlphaEnabled = false,
@@ -87,7 +94,7 @@ local HIGHLIGHT_TEXTURE_PRESET = TextureLook(TEXLAYER_DRAW_RESET, TEXLAYER_PLACE
 })
 
 -- What a slot saved before source and sizing modes existed reads as.
-local TEXLAYER_LEGACY_VALUES = { Motion = "NONE", SizeMode = "MANUAL", ResponsiveSize = false, EdgeAttach = "FREE" }
+local TEXLAYER_LEGACY_VALUES = { Motion = "NONE", IncludePower = false, SizeMode = "MANUAL", ResponsiveSize = false, EdgeAttach = "FREE" }
 
 -- Writes each suffix = value pair into the slot's keys and reports whether anything changed.
 local function WriteSlotValues(conf, prefix, values)
@@ -145,7 +152,7 @@ local function ApplyHighlightTextureConfig(conf, prefix, enabled)
     return changed
 end
 
--- Bundled MSUF textures behind the third quick setup button. The catalog lives
+-- Bundled MSUF textures in the gallery and Presets list. The catalog lives
 -- in this load-on-demand page: the runtime only ever sees the chosen file path,
 -- so the catalog costs nothing while the options are closed. Frame art leaves
 -- an 82% x 30% window for the unit frame (ResolveLayerSize in the runtime fits
@@ -182,7 +189,7 @@ local TEXLAYER_PACK_ITEMS = {}
 for groupIndex = 1, #TEXLAYER_PACK_GROUPS do
     local group = TEXLAYER_PACK_GROUPS[groupIndex]
     TEXLAYER_PACK_ITEMS[#TEXLAYER_PACK_ITEMS + 1] = { value = "HEADER_" .. group.role, text = group.text, header = true }
-    for value, text in group.textures:gmatch("([%u_]+)=([^|\r\n]+)") do
+    for value, text in group.textures:gmatch("([%u%d_]+)=([^|\r\n]+)") do
         local texture = { value = value, text = text, role = group.role, path = TEXLAYER_PACK_ROOT .. "msuf_texlayer_" .. value:lower() .. ".png" }
         TEXLAYER_PACK_BY_VALUE[value] = texture
         TEXLAYER_PACK_BY_PATH[texture.path] = texture
@@ -207,6 +214,24 @@ local TEXLAYER_PACK_STATIC_LOOK = TextureLook(TEXLAYER_DRAW_RESET, TEXLAYER_RULE
     ColorB = 1,
     BlendMode = "BLEND",
     CropMode = "FULL",
+})
+
+-- One complete layer. The other slots may already hold a fill effect or an ornament.
+local VECTOR_SCAN_PRESET = TextureLook(TEXLAYER_PACK_STATIC_LOOK, TEXLAYER_PLACEMENT_RESET, {
+    Enabled = true,
+    SourceMode = "PACK",
+    Texture = "",
+    Atlas = "",
+    CustomTexturePath = TEXLAYER_PACK_BY_VALUE.MIDNIGHT_VECTOR.path,
+    SizeMode = "FRAME",
+    ResponsiveSize = true,
+    AnchorTarget = "HEALTH_FIT",
+    IncludePower = true,
+    Motion = "FRAME_SCAN",
+    MotionSpeed = 1,
+    MotionStrength = 0.8,
+    MotionReverse = false,
+    MotionClip = true,
 })
 
 local LOW_HEALTH_PRESET = TextureLook(TEXLAYER_DRAW_RESET, TEXLAYER_PLACEMENT_RESET, TEXLAYER_RULES_RESET, {
@@ -241,7 +266,8 @@ local function ApplyTexturePackConfig(conf, prefix, value, frameW, frameH)
     local previous = conf[prefix .. "SourceMode"] ~= "SHAREDMEDIA" and conf[prefix .. "Enabled"] == true
         and TEXLAYER_PACK_BY_PATH[tostring(conf[prefix .. "CustomTexturePath"] or "")] or nil
     local ornament = texture.role == "ORNAMENT"
-    local keepPlacement = previous and ((previous.role == "ORNAMENT") == ornament)
+    local keepPlacement = (not ornament and conf[prefix .. "AnchorTarget"] == "HEALTH_FIT")
+        or (previous and ((previous.role == "ORNAMENT") == ornament))
     local changed = WriteSlotValues(conf, prefix, { Enabled = true, SourceMode = "PACK", Texture = "", CustomTexturePath = texture.path })
     if not keepPlacement then
         frameW = max(40, tonumber(frameW) or 180)
@@ -302,6 +328,9 @@ local function TexturePresets(ctx, unit, slot)
         if M.BlockCombatAction and M.BlockCombatAction() then return false end
         return Finish(WriteSlotValues(UP.GetConf(unit), prefix, values), reason)
     end
+    function presets.ApplyVectorScan()
+        return presets.Apply(VECTOR_SCAN_PRESET, "MSUF2_TEXLAYER_MSUF_TEXTURE")
+    end
     function presets.SetHighlight(enabled)
         if M.BlockCombatAction and M.BlockCombatAction() then return false end
         local conf = UP.GetConf(unit)
@@ -326,7 +355,7 @@ local function TexturePresets(ctx, unit, slot)
         local changed
         if type(M.RunWithHistory) == "function" then
             changed = M.RunWithHistory(M.TranslatedHistoryLabel(M.Format("Texture: %s", M.Tr(texture.text))),
-                "unit:texture-layer-texture:" .. tostring(unit) .. ":" .. tostring(slot), Write)
+                "unit:" .. unit .. ":texture-layer-texture:" .. slot, Write, unit)
         else
             changed = Write()
         end
@@ -340,6 +369,15 @@ local function TexturePresets(ctx, unit, slot)
     }
     if unit == "player" then
         presets.list[#presets.list + 1] = { label = "Low HP", run = function() presets.Apply(LOW_HEALTH_PRESET, "MSUF2_TEXLAYER_LOW_HEALTH_PRESET") end }
+    end
+    if slot == 1 then
+        presets.list[#presets.list + 1] = { label = "Compact combat frame", run = function()
+            return presets.Apply(TextureLook(VECTOR_SCAN_PRESET, {
+                Visibility = "FADE_OOC", Transition = unit == "target" and "RIGHT" or "LEFT",
+                TransitionSpeed = 1.2, CombatRail = true, CombatLevel = true, ReturnFlash = true,
+                CombatPortrait = not UP.GetConf(unit).portraitClickable,
+            }), "MSUF2_TEXLAYER_COMPACT_PRESET")
+        end }
     end
     return presets
 end

@@ -27,7 +27,12 @@ local function Meta(ctx, slot, path, base, unit, step)
     local meta = M.UnitPage.ReviewedMeta(ctx, "texture_layer." .. path, "setting", "dynamic", NOTE)
     meta.settingKey = unit .. "." .. SLOT_PREFIXES[slot] .. base
     meta.searchSettingKeys = {}
-    for i, prefix in ipairs(SLOT_PREFIXES) do meta.searchSettingKeys[i] = unit .. "." .. prefix .. base end
+    if base == "NameBanner" or base == "CombatRail" or base == "CombatPortrait" or base == "CombatLevel"
+        or base == "ReturnFlash" or base == "ShieldPulse" or base == "Impact" then
+        meta.searchSettingKeys[1] = meta.settingKey
+    else
+        for i, prefix in ipairs(SLOT_PREFIXES) do meta.searchSettingKeys[i] = unit .. "." .. prefix .. base end
+    end
     if step then meta.step, meta.roundStep = step, true end
     return meta
 end
@@ -146,7 +151,7 @@ end
 -- Combat state and Current target only share the legacy TARGET visibility: each one retires it on its own write.
 local function ReadVisibility(unit, slot)
     local value = M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "Visibility"]
-    if value ~= "COMBAT" and value ~= "OOC" then return "ALWAYS" end
+    if value ~= "COMBAT" and value ~= "OOC" and value ~= "FADE_OOC" and value ~= "FADE_COMBAT" then return "ALWAYS" end
     return value
 end
 local function SetVisibility(unit, slot, value)
@@ -207,18 +212,115 @@ local function BlendModeConvert(value) return value and "ADD" or "BLEND" end
 -- Extra rows belong to each existing texture slot. Use the same descriptors for
 -- the part list and the row factories so search, undo and preview agree.
 local motionRows = {
-    { "Motion", "dropdown", "NONE", "HP bar animation", { choices = "motion", dependents = true,
-        tip = { "HP bar animation", "Runs even at full health. Off restores this slot's static texture and placement.", { hook = true } } } },
+    { "Motion", "dropdown", "NONE", "Effect", { choices = "motion", dependents = true,
+        tip = { "Effect",
+            "HP effects keep the frame in place. Frame effects light up the artwork. Use a second layer to run both.",
+            { hook = true } } } },
     { "MotionSpeed", "slider", 1, "Animation speed", { slider = { 0.25, 2, 0.05 } } },
     { "MotionStrength", "slider", 0.35, "Effect strength", { slider = { 0, 1, 0.05 } } },
     { "MotionReverse", "toggle", false, "Reverse", {} },
     { "MotionClip", "toggle", true, "Only on filled HP", {} },
 }
-function M.EditorSpecs.AddTextureMotionRows(part, setting, scope)
+local function Fitted(unit, slot)
+    return M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "AnchorTarget"] == "HEALTH_FIT"
+end
+local function FitReason()
+    return function() return M.Tr("Fit to health bar"), "Anchor to" end
+end
+local fitRows = {
+    { "IncludePower", "toggle", false, "Include embedded power bar", {
+        enabled = Fitted, why = FitReason,
+        tip = { "Include embedded power bar", "Fit the frame around health and embedded power. Detached bars stay separate.", { hook = true } },
+    } },
+}
+local firstFitRows = {
+    fitRows[1],
+    { "NameBanner", "toggle", false, "Slanted name banner", {
+        enabled = Fitted, why = FitReason,
+        tip = { "Slanted name banner",
+            "Adds a banner behind the name. A dark custom name gets a light banner. Move the name in Text settings. The banner stays visible in combat.",
+            { hook = true } },
+    } },
+}
+local function TransitionEnabled(unit, slot)
+    local visibility = ReadVisibility(unit, slot)
+    return visibility == "FADE_OOC" or visibility == "FADE_COMBAT"
+end
+local function TransitionReason()
+    return function() return M.Tr("Fade out in combat"), "Combat state" end
+end
+local transitionRows = {
+    { "Transition", "dropdown", "FADE", "Combat transition", { choices = "transition",
+        enabled = TransitionEnabled, why = TransitionReason,
+        tip = { "Combat transition", "Choose the side the texture slides to and from. The health bar stays in place.",
+            { hook = true } } } },
+    { "TransitionSpeed", "slider", 1, "Transition speed", { slider = { 0.25, 2, 0.05 },
+        enabled = TransitionEnabled, why = TransitionReason } },
+}
+local function CompactEnabled(unit, slot)
+    return Fitted(unit, slot) and ReadVisibility(unit, slot) == "FADE_OOC"
+end
+local function CompactReason(unit, slot)
+    if not Fitted(unit, slot) then return FitReason(unit, slot) end
+    return TransitionReason()
+end
+local function ImpactEnabled(unit, slot)
+    return Fitted(unit, slot) and MSUF.UFBarTextCommon.CanFlashImpact(M.UnitPage.GetConf(unit))
+end
+local function ImpactReason(unit, slot)
+    if not Fitted(unit, slot) then return FitReason(unit, slot) end
+    return function() return M.Tr("Choose a damage trail, healing effect or edge effect first."), "Health change" end
+end
+local function PortraitEnabled(unit, slot)
+    return CompactEnabled(unit, slot) and not M.UnitPage.GetConf(unit).portraitClickable
+end
+local function PortraitReason(unit, slot)
+    if not CompactEnabled(unit, slot) then return CompactReason(unit, slot) end
+    return function() return M.Tr("Turn off portrait clicking first."), "Portrait" end
+end
+local firstRules = {
+    transitionRows[1], transitionRows[2],
+    { "CombatRail", "toggle", false, "Keep blue line in combat", {
+        enabled = CompactEnabled, why = CompactReason,
+        tip = { "Keep blue line in combat",
+            "Leaves a thin line along the bottom of the health bar when the frame slides away.", { hook = true } },
+    } },
+    { "CombatPortrait", "toggle", false, "Shrink portrait in combat", {
+        enabled = PortraitEnabled, why = PortraitReason,
+        tip = { "Shrink portrait in combat",
+            "Reduces a non-clickable portrait to 70% until combat ends.", { hook = true } },
+    } },
+    { "CombatLevel", "toggle", false, "Hide level in combat", {
+        enabled = CompactEnabled, why = CompactReason,
+        tip = { "Hide level in combat",
+            "Hides the level number and badge until combat ends.", { hook = true } },
+    } },
+    { "ReturnFlash", "toggle", false, "Flash when the frame returns", {
+        enabled = CompactEnabled, why = CompactReason,
+        tip = { "Flash when the frame returns",
+            "Plays one brief blue pulse when combat ends.", { hook = true } },
+    } },
+    { "ShieldPulse", "toggle", false, "Animate shield gains", {
+        enabled = Fitted, why = FitReason,
+        tip = { "Animate shield gains",
+            "Fades in a growing absorb shield when the shield amount is readable.", { hook = true } },
+    } },
+    { "Impact", "toggle", false, "Flash on heavy damage", {
+        enabled = ImpactEnabled, why = ImpactReason,
+        tip = { "Flash on heavy damage",
+            "Flashes at the health edge after losing at least 10% of maximum health in one update. Requires readable health and a health change animation.",
+            { hook = true } },
+    } },
+}
+
+function M.EditorSpecs.AddTextureRows(part, setting, scope, suffix)
     local slot = tonumber(setting.prepareValue:match("^(%d)_"))
-    for _, item in ipairs(motionRows) do
+    local rows, tab = motionRows, "_motion"
+    if suffix == "unit.texture_layer.anchortarget" then rows, tab = slot == 1 and firstFitRows or fitRows, "_setup"
+    elseif suffix == "unit.texture_layer.combat_state" then rows, tab = slot == 1 and firstRules or transitionRows, "_rules" end
+    local value = slot .. tab
+    for _, item in ipairs(rows) do
         local control = "menu2.uf_" .. scope .. ".unit.texture_layer." .. item[1]:lower()
-        local value = slot .. "_motion"
         part.settings[#part.settings + 1] = {
             key = control .. "\031unitTextureLayer\031" .. value, control = control, page = setting.page,
             section = "texture_layer", savedKey = scope .. "." .. SLOT_PREFIXES[slot] .. item[1],
@@ -226,30 +328,62 @@ function M.EditorSpecs.AddTextureMotionRows(part, setting, scope)
         }
     end
 end
+for slot = 1, 3 do
+    for _, item in ipairs(slot == 1 and firstRules or transitionRows) do
+        ValueRow(slot, "rules", item[1]:lower(), item[1], item[2], item[3], item[4], item[5])
+    end
+end
+local frameEffects = { FRAME_GLOW = "Frame glow", FRAME_SCAN = "Frame light sweep", FRAME_BEACON = "Frame pulse" }
 for _, item in ipairs(motionRows) do
     local field, extra = item[1], item[5]
     if field ~= "Motion" then
         extra.enabled = function(unit, slot)
             local style = M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "Motion"] or "NONE"
-            return style ~= "NONE" and (field ~= "MotionReverse" or style ~= "PULSE")
+            if style == "NONE" then return false end
+            if field == "MotionClip" then return not frameEffects[style] end
+            if field == "MotionReverse" then return style ~= "PULSE" and style ~= "EDGE_PULSE" and (not frameEffects[style] or style == "FRAME_SCAN") end
+            return true
         end
         extra.why = function(unit, slot)
             return function()
-                if not extra.enabled(unit, slot) then return M.Tr("Choose a moving effect first."), "HP bar animation" end
+                if not extra.enabled(unit, slot) then
+                    local style = M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "Motion"]
+                    if frameEffects[style] then return M.Tr(frameEffects[style]), "Effect" end
+                    if style == "PULSE" then return M.Tr("HP pulse"), "Effect" end
+                    return M.Tr("Choose a moving effect first."), "Effect"
+                end
             end
         end
     end
     for slot = 1, 3 do ValueRow(slot, "motion", field:lower(), field, item[2], item[3], item[4], extra) end
 end
 
+local function ManualPlacement(extra)
+    extra.enabled = function(unit, slot)
+        return M.UnitPage.GetConf(unit)[SLOT_PREFIXES[slot] .. "AnchorTarget"] ~= "HEALTH_FIT"
+    end
+    extra.why = function(unit, slot)
+        return function()
+            if not extra.enabled(unit, slot) then return M.Tr("Fit to health bar"), "Anchor to" end
+        end
+    end
+    return extra
+end
+
 for slot = 1, 3 do
     -- Setup
+    for _, item in ipairs(slot == 1 and firstFitRows or fitRows) do
+        ValueRow(slot, "setup", item[1]:lower(), item[1], item[2], item[3], item[4], item[5])
+    end
     ValueRow(slot, "setup", "enabled", "Enabled", "toggle", false, "Enable Texture Layer", { master = true, dependents = true })
     ValueRow(slot, "setup", "texture", "Texture", "dropdown", "", "Texture",
         { values = function() return M.StatusBarTextureItems("Same as bar texture") end, dependents = true, reapply = true,
-            afterSet = UseMediaTexture, preview = PreviewMediaTexture })
+            afterSet = UseMediaTexture, preview = PreviewMediaTexture,
+            tip = { "Texture", "Choosing a bar texture replaces the current artwork on this layer. For frame artwork, use MSUF textures above.",
+                { hook = true } } })
     ValueRow(slot, "setup", "customtexturepath", "CustomTexturePath", "textinput", "", "Custom texture path",
-        { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode" })
+        { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode",
+            tip = { "Custom texture path", "Paste an image path here. Clear it to return to the bar texture.", { hook = true } } })
     ValueRow(slot, "setup", "colormode", "ColorMode", "dropdown", "CUSTOM", "Color mode", {
         choices = "colorMode",
         dependents = true,
@@ -258,11 +392,16 @@ for slot = 1, 3 do
     })
     ValueRow(slot, "setup", "colortreatment", "ColorTreatment", "dropdown", "ORIGINAL", "Source color",
         { choices = "colorTreatment" })
-    ValueRow(slot, "setup", "anchortarget", "AnchorTarget", "dropdown", "FRAME", "Anchor to", { choices = "anchorTarget" })
-    ValueRow(slot, "setup", "anchor", "Anchor", "dropdown", "TOP", "Anchor", { choices = "anchor" })
-    ValueRow(slot, "setup", "width", "Width", "slider", 0, "Width", { slider = { 0, 600, 1, true }, afterSet = KeepManualSize })
+    ValueRow(slot, "setup", "anchortarget", "AnchorTarget", "dropdown", "FRAME", "Anchor to", {
+        choices = "anchorTarget", dependents = true,
+        tip = { "Fit to health bar", "Choose Fit to health bar for automatic sizing. For manual placement choose Whole frame or Health bar.",
+            { hook = true } },
+    })
+    ValueRow(slot, "setup", "anchor", "Anchor", "dropdown", "TOP", "Anchor", ManualPlacement({ choices = "anchor" }))
+    ValueRow(slot, "setup", "width", "Width", "slider", 0, "Width",
+        ManualPlacement({ slider = { 0, 600, 1, true }, afterSet = KeepManualSize }))
     ValueRow(slot, "setup", "height", "Height", "slider", 16, "Height (0 = auto)",
-        { slider = { 0, 220, 1, true }, afterSet = KeepManualSize })
+        ManualPlacement({ slider = { 0, 220, 1, true }, afterSet = KeepManualSize }))
     ValueRow(slot, "setup", "alpha", "Alpha", "slider", 1, "Opacity", { slider = { 0, 1, 0.05 } })
     -- HP & Visibility
     ValueRow(slot, "rules", "healthcondition", "HealthCondition", "dropdown", "ANY", "Show by health", {
@@ -304,7 +443,10 @@ for slot = 1, 3 do
         end,
     })
     ValueRow(slot, "rules", "combat_state", "Visibility", "dropdown", "ALWAYS", "Combat state",
-        { choices = "visibility", get = ReadVisibility, set = SetVisibility, companion = "TargetOnly", reason = NORMALIZES })
+        { choices = "visibility", get = ReadVisibility, set = SetVisibility, companion = "TargetOnly", reason = NORMALIZES, dependents = true,
+            tip = { "Fade out in combat",
+                "Fade in or out when combat starts. The reverse transition plays when combat ends. In combat and Out of combat switch instantly.",
+                { hook = true } } })
     ValueRow(slot, "rules", "current_target_only", "TargetOnly", "toggle", false, "Current target only",
         { get = ReadTargetOnly, set = SetTargetOnly, companion = "Visibility", reason = NORMALIZES })
     -- Advanced

@@ -1,0 +1,11 @@
+menu2.gf_layout.group.field.deadskull	death bones died icon party raid replace text deceased
+menu2.uf_*.unit.texture_layer.combatlevel	level number suppress fighting remove player target entering combat disappear
+menu2.uf_*.unit.texture_layer.combatportrait	smaller face character image scale down portrait size compact fighting head combat start
+menu2.uf_*.unit.texture_layer.combatrail	blue stripe bottom edge thin strip rail border stay visible fighting bar outline
+menu2.uf_*.unit.texture_layer.impact	hit health loss burst warning hurt impact glow critical strike
+menu2.uf_*.unit.texture_layer.includepower	mana resource bar energy rage fit both bars connected frame height combined
+menu2.uf_*.unit.texture_layer.namebanner	name background diagonal contrast readable text backdrop label player tilted
+menu2.uf_*.unit.texture_layer.returnflash	leave combat reappear highlight glow pulse end fight reveal return effect
+menu2.uf_*.unit.texture_layer.shieldpulse	absorb barrier protection pulse glow new shield shielding absorption
+menu2.uf_*.unit.texture_layer.transition	slide fade direction move away fighting entrance exit animation
+menu2.uf_*.unit.texture_layer.transitionspeed	duration faster slower timing slide speed fade time animation length delay

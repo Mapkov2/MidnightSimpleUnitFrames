@@ -247,7 +247,10 @@ local function AddSources(parts, scope, sources)
                         part.settings[#part.settings + 1] = { key = id, control = id, page = row.page, section = row.section,
                             kind = "toggle", group = "size", label = "Detach castbar from unit frame", savedKey = "general.castbarPlayerDetached" }
                     end
-                    if suffix == "unit.texture_layer.enabled" then M.EditorSpecs.AddTextureMotionRows(part, setting, scope) end
+                    if suffix == "unit.texture_layer.enabled" or suffix == "unit.texture_layer.anchortarget"
+                        or suffix == "unit.texture_layer.combat_state" then
+                        M.EditorSpecs.AddTextureRows(part, setting, scope, suffix)
+                    end
                     if suffix == "unit.basics.health_color_mode" and scope ~= "all frames" then
                         M.EditorSpecs.AddBarSettings(part, scope, setting.section)
                         local own = "menu2.uf_" .. scope .. ".unit.basics.health_color"
@@ -857,10 +860,7 @@ function adapter.Actions(part, scope, ui, home)
             end,
         }
     end
-    if part.textureSlot then
-        actions = { { label = "Presets", enabled = M.UnitPage.FrameEnabled(scope),
-            click = function(button) M.UnitPage.OpenEditorTexturePresets(ui, part.textureSlot, button) end } }
-    end
+    if part.textureSlot then actions = M.UnitPage.EditorTextureActions(ui, scope, part.textureSlot) end
     actions = M.ClassPowerWorkspace.EditorActions(ui, part, actions)
     if M.UnitEditorOverrides then return M.UnitEditorOverrides.Actions(part, scope, ui, actions) end
     return actions

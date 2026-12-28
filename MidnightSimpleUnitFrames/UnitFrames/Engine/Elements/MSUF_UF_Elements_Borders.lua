@@ -517,6 +517,10 @@ local function SyncBarLayout(frame, overlay)
   if frame.targetPowerBar and power and not power.detached then
     UF.elements.Power.LayoutInline(frame, frame.targetPowerBar, power, tonumber(power.height) or 3)
   end
+  -- Snap changes can happen without a spec commit (e.g. moving the frame).
+  if frame._msufArtPath and frame.MSUFUnitKey then
+    UF.Surface.OnVisualChanged(frame, "barAnchor")
+  end
 end
 
 local function RememberScreenFallback(frame, left, bottom, width, height, step, disabled)
@@ -917,6 +921,7 @@ local function SetBorder(frame, show, r, g, b, a)
     frame._msufBorderR, frame._msufBorderG, frame._msufBorderB, frame._msufBorderA = r, g, b, a
   end
   local visible = show and frame._msufRUFModernBorderSuppressed ~= true
+    and not (frame._msufArtPath and frame._msufBorderVisualSource == "normal")
   local pieces
   if trueOutline and visible then
     pieces = EnsureTexturedBorderPieces(frame, texture)
@@ -995,6 +1000,22 @@ local function RefreshSquareBorderVisual(frame)
   SetBorder(frame, shown, CurrentBorderColor(frame))
 end
 ExportPublic("MSUF_RefreshSquareFrameBorderVisual", RefreshSquareBorderVisual)
+
+-- Ownership changes do not change the resolved colour, thickness or strata.
+-- Only a textured nine-slice needs a full repaint to restore its pieces.
+function Borders.SyncFittedOutline(frame)
+  if frame._msufBorderVisualSource ~= "normal" or not frame._msufBorderShown
+    or frame._msufRUFModernBorderSuppressed then return end
+  if frame._msufBorderRuntimeTexture and frame._msufBorderRuntimeTextureMode == BorderStyles.FRAME_BORDER then
+    return RefreshSquareBorderVisual(frame)
+  end
+  local edges = frame.MSUFBorderEdges
+  local visible = not frame._msufArtPath
+  for i = 1, #EDGE_KEYS do
+    local edge = edges[EDGE_KEYS[i]]
+    if edge then SetShown(edge, visible) end
+  end
+end
 
 local function NotifyRoundedBorder(frame, shown, source, thickness, r, g, b, a, prepare)
   if roundedVisualCallback then
@@ -1178,6 +1199,7 @@ local function ApplyResolvedBorder(frame, cfg, source, level, thickness, r, g, b
     return true
   end
   frame._msufBorderVisualCfg = cfg
+  if frame._msufArtPath and frame._msufBorderVisualSource ~= source then frame._msufBorderShown = nil end
   frame._msufBorderVisualSource = source
   frame._msufBorderNormalReadyCfg = (source == "normal" and not secret) and cfg or nil
   frame._msufBorderAggroReadyCfg = (source == "aggro" and not secret) and cfg or nil

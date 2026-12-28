@@ -41,6 +41,7 @@ local PORTRAIT_MASKS = {
   CIRCLE = ADDON_PATH .. "\\Media\\Masks\\circle_mask.tga",
   ROUNDED = ADDON_PATH .. "\\Media\\Masks\\rounded_mask.tga",
   DIAMOND = ADDON_PATH .. "\\Media\\Masks\\diamond_mask.tga",
+  SHIELD = ADDON_PATH .. "\\Media\\Masks\\shield_mask.png",
 }
 local DYNAMIC_PORTRAIT_BORDER = {
   CLASS_COLOR = true,

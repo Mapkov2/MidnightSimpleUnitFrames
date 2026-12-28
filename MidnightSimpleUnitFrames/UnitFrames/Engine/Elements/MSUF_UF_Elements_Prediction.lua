@@ -298,6 +298,30 @@ local function SetBarRange(bar, maxValue, maxSecret)
 end
 
 -- Flags belong to the exact local samples. Reclassify any newly read field.
+local function ShieldPulse(frame, bar, value)
+  if not bar or issecretvalue(value) or type(value) ~= "number" or value <= 0 then return end
+  local previous = bar._msufValue
+  if issecretvalue(previous) or bar._msufValuePlain ~= true or type(previous) ~= "number" or value <= previous then return end
+  local fill = bar:GetStatusBarTexture()
+  if not fill then return end
+  local group = frame._msufShieldIntro
+  if frame._msufShieldFill ~= fill then
+    if group then group:Stop() end
+    group = fill:CreateAnimationGroup()
+    local pulse = group:CreateAnimation("Alpha")
+    pulse:SetDuration(.24)
+    frame._msufShieldFade = pulse
+    pulse:SetSmoothing("OUT")
+    frame._msufShieldIntro, frame._msufShieldFill = group, fill
+  end
+  local alpha = fill:GetAlpha()
+  if issecretvalue(alpha) or type(alpha) ~= "number" then return end
+  group:Stop()
+  frame._msufShieldFade:SetFromAlpha(.35 * alpha)
+  frame._msufShieldFade:SetToAlpha(alpha)
+  group:Play()
+end
+
 local function ShowValue(bar, maxValue, value, maxSecret, valueSecret)
   if not bar then return end
   if valueSecret == nil then valueSecret = issecretvalue(value) == true end
@@ -885,6 +909,7 @@ local function FlushFlatPrediction(frame, mask)
       local readAbsorb = frame._msufPredictionReadAbsorb or ReadDamageAbsorbs
       local absorb = readAbsorb(frame, unit)
       frame._msufPredictionAbsorb = absorb
+      if frame._msufShieldPulse then ShieldPulse(frame, frame.absorbBar, absorb) end
       ShowValue(frame.absorbBar, maxHP, absorb, maxSecret)
     end
     if doHealAbsorb then
@@ -1567,6 +1592,9 @@ local function ApplyPredictionValues(frame, cfg, unit, cacheUnit, event, hp, max
       absorbSecret = nil
     end
     if absorbSecret == nil then absorb = frame._msufPredictionAbsorb end
+    if frame._msufShieldPulse and refreshAbsorb and not forceMax and cacheUnit and frame._msufPredictionCacheUnit == cacheUnit then
+      ShieldPulse(frame, frame.absorbBar, absorb)
+    end
     ShowValue(frame.absorbBar, maxHP, absorb, maxSecret, absorbSecret)
     if frame._msufPredictionOverAbsorbOverlay == true
       or frame._msufPredictionFullHealthStripe == true then
@@ -1908,6 +1936,7 @@ local function CreateAbsorbDataWriter(followAbsorb, withGlow, fullStripe)
       -- A nested update can replace both the value and its classification.
       absorb, absorbSecret = frame._msufPredictionAbsorb, nil
     end
+    if frame._msufShieldPulse then ShieldPulse(frame, bar, absorb) end
     ShowValue(bar, maxHP, absorb, maxSecret, absorbSecret)
     if withGlow then
       -- SetValue can switch layouts. A mixed layout clamps the bar, but

@@ -303,7 +303,11 @@ function Stage.RenderSceneHandles(st, Preview)
         and (symbol:IsShown() or (specOn and symbolCfg ~= nil and symbolCfg.enabled == true))
     for i, handle in pairs(box.texLayerHandles) do
         local holder = mock.texLayers and mock.texLayers[i]
-        if holder and holder.motion and holder.motion.style then handle:Hide() else PlaceOver(st, handle, holder) end
+        if holder and (holder.healthFit or (holder.motion and holder.motion.style)) then
+            handle:Hide()
+        else
+            PlaceOver(st, handle, holder)
+        end
     end
     local specs, handles = st.D.STATUS_PREVIEW, box.statusHandles
     for i = 1, #specs do

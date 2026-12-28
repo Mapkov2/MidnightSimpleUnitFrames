@@ -41,7 +41,6 @@ local type = type
 local tonumber = tonumber
 local tostring = tostring
 local pairs = pairs
-local ipairs = ipairs
 local floor = math.floor
 local max = math.max
 local issecretvalue = issecretvalue
@@ -74,6 +73,8 @@ local function BuildSlotKeys(prefix)
     prefix = prefix,
     Enabled = prefix .. "Enabled",
     Motion = prefix .. "Motion",
+    Transition = prefix .. "Transition",
+    TransitionSpeed = prefix .. "TransitionSpeed",
     MotionSpeed = prefix .. "MotionSpeed",
     MotionStrength = prefix .. "MotionStrength",
     MotionReverse = prefix .. "MotionReverse",
@@ -97,6 +98,7 @@ local function BuildSlotKeys(prefix)
     FollowFrameAlpha = prefix .. "FollowFrameAlpha",
     Alpha = prefix .. "Alpha",
     AnchorTarget = prefix .. "AnchorTarget",
+    IncludePower = prefix .. "IncludePower",
     Anchor = prefix .. "Anchor",
     SizeMode = prefix .. "SizeMode",
     ResponsiveSize = prefix .. "ResponsiveSize",
@@ -219,7 +221,7 @@ end
 TextureLayer.ApplyColorTreatment = ApplyColorTreatment
 
 local function ResolveAnchorTarget(frame, mode)
-  if mode == "HEALTH" then
+  if mode == "HEALTH" or mode == "HEALTH_FIT" then
     return frame.hpBar or frame.Health or frame
   elseif mode == "POWER" then
     return frame.powerBar or frame.power or frame
@@ -319,6 +321,8 @@ end
 
 --- The regen/retarget driver exists only while some applied layer needs it.
 local wantRegenEvents = false
+local Artwork = {}
+local pendingFit
 local wantTargetEvents = false
 local wantFocusEvents = false
 local wantUnitTargetTarget = false
@@ -328,7 +332,7 @@ local wantBossEvents = false
 local wantArenaEvents = false
 local RefreshUnitTextureLayers
 local RefreshDynamicTextureLayers, RefreshDynamicMask
-local ApplyHealthStateFrame
+local ApplyHealthStateFrame, ApplyHealthStateSlot
 local DYNAMIC_MASK_FIELDS = {
   "_msufTexLayerRegenMask",
   "_msufTexLayerTargetMask",
@@ -356,6 +360,7 @@ end
 
 local function DriverOnEvent(_, event, unit)
   if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+    if pendingFit and event == "PLAYER_REGEN_ENABLED" then Artwork.FlushTrackMasks() end
     -- The lockdown lags both edges; the event carries the new combat state.
     RefreshDynamicTextureLayers("_msufTexLayerRegenMask", nil, event)
   elseif event == "PLAYER_TARGET_CHANGED" then
@@ -386,7 +391,7 @@ end
 
 local function SyncDriverEvents()
   Surface.SetEvent("TextureLayer", "identity", "PLAYER_REGEN_DISABLED", wantRegenEvents)
-  Surface.SetEvent("TextureLayer", "identity", "PLAYER_REGEN_ENABLED", wantRegenEvents)
+  Surface.SetEvent("TextureLayer", "identity", "PLAYER_REGEN_ENABLED", wantRegenEvents or pendingFit ~= nil)
   Surface.SetEvent("TextureLayer", "identity", "PLAYER_TARGET_CHANGED", wantTargetEvents)
   Surface.SetEvent("TextureLayer", "identity", "PLAYER_FOCUS_CHANGED", wantFocusEvents)
   Surface.SetEvent("TextureLayer", "identity", "UNIT_TARGET", wantUnitTargetTarget or wantUnitTargetFocus,
@@ -402,6 +407,25 @@ local function AddMaskBit(mask, bit)
   return mask % (bit + bit) >= bit and mask or (mask + bit)
 end
 
+local function SetHealthDemand(frame, healthMask, healthColorMask, healthDirectGradientMask)
+  frame._msufTexLayerHealthMask = healthMask > 0 and healthMask or nil
+  frame._msufTexLayerHealthColorMask = healthColorMask > 0 and healthColorMask or nil
+  frame._msufTexLayerHealthDirectGradientMask = healthDirectGradientMask > 0 and healthDirectGradientMask or nil
+  frame._msufTexLayerHealthUpdate = healthMask > 0 and ApplyHealthStateFrame or nil
+  frame._msufSurfaceHealthUpdate = frame._msufTexLayerHealthUpdate
+  frame._msufSurfaceHealthColor = frame._msufTexLayerHealthColorMask
+end
+
+local function SelectHealthDemand(frame, demand, event)
+  -- Edit mode closes on combat entry. Its listener may run after this one.
+  -- Menu samples never register live demand or install the fade parent.
+  if InCombat(event) then
+    SetHealthDemand(frame, demand.live, demand.liveColor, demand.liveDirect)
+  else
+    SetHealthDemand(frame, demand.full, demand.color, demand.direct)
+  end
+end
+
 -- Compile the exact slot set each dynamic event can affect. The masks are
 -- rebuilt only by the cold visual-refresh path; combat/target events merely
 -- consume them and never rescan configuration or restamp unrelated slots.
@@ -412,6 +436,8 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   local unitTargetTargetColorMask, unitTargetFocusColorMask, unitTargetPetColorMask, bossColorMask = 0, 0, 0, 0
   local arenaMask, arenaColorMask, petColorMask = 0, 0, 0
   local healthMask, healthColorMask, healthDirectGradientMask = 0, 0, 0
+  local fadeMask, fadeColor, fadeDirect = 0, 0, 0
+  local enterMask, enterColor, enterDirect = 0, 0, 0
   local bossUnit = unitKey:match("^boss") ~= nil
   local arenaUnit = unitKey:match("^arena") ~= nil
   for slot = 1, #SLOT_KEYS do
@@ -426,15 +452,21 @@ local function CompileDynamicMasks(frame, unitKey, conf)
       if colorMode == "HEALTH" or conf[keys.HealthCondition] == "BELOW"
         or conf[keys.HealthLowAlphaEnabled] == true then
         healthMask = AddMaskBit(healthMask, bit)
+        if visibility == "FADE_OOC" then fadeMask = fadeMask + bit end
+        if visibility == "FADE_COMBAT" then enterMask = enterMask + bit end
       end
       if colorMode == "HEALTH" then
         healthColorMask = AddMaskBit(healthColorMask, bit)
+        if visibility == "FADE_OOC" then fadeColor = fadeColor + bit end
+        if visibility == "FADE_COMBAT" then enterColor = enterColor + bit end
         local aboveMode = conf[keys.HealthAboveMode]
         if aboveMode ~= "CLASS" and aboveMode ~= "CUSTOM" then
           healthDirectGradientMask = AddMaskBit(healthDirectGradientMask, bit)
+          if visibility == "FADE_OOC" then fadeDirect = fadeDirect + bit end
+          if visibility == "FADE_COMBAT" then enterDirect = enterDirect + bit end
         end
       end
-      if visibility == "COMBAT" or visibility == "OOC" then
+      if visibility == "COMBAT" or visibility == "OOC" or visibility == "FADE_OOC" or visibility == "FADE_COMBAT" then
         regenMask = AddMaskBit(regenMask, bit)
       end
       -- A Current Target layer can belong to any displayed single unit; both
@@ -482,7 +514,9 @@ local function CompileDynamicMasks(frame, unitKey, conf)
       if unitKey == "pet" and colorMode == "CLASS" and not targetOnly then
         petColorMask = AddMaskBit(petColorMask, bit)
       end
+      -- Target visibility alone never requests boss or arena lifecycle events.
       if bossUnit and (targetOnly or classColor) then
+        if classColor then wantBossEvents = true end
         if targetOnly then
           bossMask = AddMaskBit(bossMask, bit)
         else
@@ -490,6 +524,7 @@ local function CompileDynamicMasks(frame, unitKey, conf)
         end
       end
       if arenaUnit and (targetOnly or classColor) then
+        if classColor then wantArenaEvents = true end
         if targetOnly then
           arenaMask = AddMaskBit(arenaMask, bit)
         else
@@ -517,43 +552,24 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   frame._msufTexLayerBossColorMask = bossColorMask > 0 and bossColorMask or nil
   frame._msufTexLayerArenaMask = arenaMask > 0 and arenaMask or nil
   frame._msufTexLayerArenaColorMask = arenaColorMask > 0 and arenaColorMask or nil
-  frame._msufTexLayerHealthMask = healthMask > 0 and healthMask or nil
-  frame._msufTexLayerHealthColorMask = healthColorMask > 0 and healthColorMask or nil
-  frame._msufTexLayerHealthDirectGradientMask = healthDirectGradientMask > 0 and healthDirectGradientMask or nil
-  frame._msufTexLayerHealthUpdate = healthMask > 0 and ApplyHealthStateFrame or nil
-  frame._msufSurfaceHealthUpdate = frame._msufTexLayerHealthUpdate
-  frame._msufSurfaceHealthColor = frame._msufTexLayerHealthColorMask
+  if fadeMask ~= 0 or enterMask ~= 0 then
+    -- Store both demand sets only for health-dependent fading layers.
+    -- Regen swaps them once, keeping the health tick itself unchanged.
+    local demand = frame._msufFadeHealth or {}
+    frame._msufFadeHealth = demand
+    demand.full, demand.color, demand.direct = healthMask-enterMask, healthColorMask-enterColor, healthDirectGradientMask-enterDirect
+    demand.live, demand.liveColor, demand.liveDirect = healthMask-fadeMask, healthColorMask-fadeColor, healthDirectGradientMask-fadeDirect
+    SelectHealthDemand(frame, demand)
+  else
+    frame._msufFadeHealth = nil
+    SetHealthDemand(frame, healthMask, healthColorMask, healthDirectGradientMask)
+  end
   if regenMask > 0 then wantRegenEvents = true end
   if targetMask > 0 or targetColorMask > 0 then wantTargetEvents = true end
   if focusMask > 0 or focusColorMask > 0 then wantFocusEvents = true end
   if unitTargetTargetMask > 0 or unitTargetTargetColorMask > 0 then wantUnitTargetTarget = true end
   if unitTargetFocusMask > 0 or unitTargetFocusColorMask > 0 then wantUnitTargetFocus = true end
   if unitTargetPetMask > 0 or unitTargetPetColorMask > 0 then wantUnitTargetPet = true end
-  -- Match the previous registration contract: boss lifecycle events exist only
-  -- for class-colored boss layers; TARGET visibility is refreshed incidentally
-  -- when such a layer is present, just as the former scoped full refresh did.
-  if bossUnit then
-    for slot = 1, #SLOT_KEYS do
-      local keys = SLOT_KEYS[slot]
-      local colorMode = conf[keys.ColorMode]
-      if conf[keys.Enabled] == true and (colorMode == "CLASS"
-          or (colorMode == "HEALTH" and conf[keys.HealthAboveMode] == "CLASS")) then
-        wantBossEvents = true
-        break
-      end
-    end
-  end
-  if arenaUnit then
-    for slot = 1, #SLOT_KEYS do
-      local keys = SLOT_KEYS[slot]
-      local colorMode = conf[keys.ColorMode]
-      if conf[keys.Enabled] == true and (colorMode == "CLASS"
-          or (colorMode == "HEALTH" and conf[keys.HealthAboveMode] == "CLASS")) then
-        wantArenaEvents = true
-        break
-      end
-    end
-  end
 end
 
 local function NewLayerTexture(holder, sublevel)
@@ -748,6 +764,8 @@ end
 TextureLayer.ApplyLayerStrata = ApplyLayerStrata
 
 local function ApplyBaseColor(holder, tex, r, g, b)
+  local effect = holder.fillEffect
+  if effect and effect.active then effect.tex:SetVertexColor(r, g, b, 1) end
   if tex.SetGradient and CreateColor then
     -- One SetGradient call with equal ends keeps the base texture solid and
     -- doubles as the "clear gradient" path after profile/copy changes. Reuse
@@ -774,6 +792,8 @@ end
 -- those values in 12.x, while SetGradient does not in tainted execution. Plain
 -- values retain the same no-op cache used by the class-color warm path.
 local function ApplyHealthBaseColor(holder, tex, r, g, b)
+  local effect = holder.fillEffect
+  if effect and effect.active then effect.tex:SetVertexColor(r, g, b, 1) end
   local secret = issecretvalue(r) == true or issecretvalue(g) == true or issecretvalue(b) == true
   if not secret
     and holder._msufTexLayerBaseR == r
@@ -1013,25 +1033,33 @@ local function ApplyGradientOverlay(frame, holder, direction, clipWanted, dorman
   return overlay
 end
 
--- An animated slot uses its own source instead of covering the bar with
--- the slot's static artwork. The holder stays on the full bar (preview,
--- masks, mouse geometry). Only the texture follows the native fill.
+-- A fill-only slot uses a native flipbook. With explicit artwork the same
+-- flipbook has its own surface, leaving the frame and aperture stationary.
 local MOTION_ROOT = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\TextureLayers\\msuf_motion_"
 local MOTION = {
   SWEEP = { "sweep", 256, 4 }, FLOW = { "flow", 256, 6 },
   SHIMMER = { "shimmer", 256, 5 }, PULSE = { "pulse", 128, 3 },
+  EDGE_PULSE = { "pulse", 128, 3 },
   WAVE = { "wave", 128, 4 }, MOLTEN = { "molten", 128, 5 }, EMBERS = { "embers", 128, 4 },
 }
 for _, style in pairs(MOTION) do style[1] = MOTION_ROOT .. style[1] .. ".png" end
 
 local function PlayMotion(holder)
   local m = holder.motion
-  if m.style and not m.muted and not m.group:IsPlaying() then m.group:Play(m.reverse) end
+  if m and m.style and not m.muted and not m.group:IsPlaying() then m.group:Play(m.reverse) end
+  local glow = holder.frameGlow
+  if glow and glow.active and not glow.group:IsPlaying() then glow.group:Play() end
+  local rail = holder.rail
+  if rail and rail.active and not rail.group:IsPlaying() then rail.group:Play(rail.reverse) end
 end
 
 local function StopMotion(holder)
   local m = holder.motion
-  if m.group:IsPlaying() then m.group:Stop() end
+  if m and m.group:IsPlaying() then m.group:Stop() end
+  local glow = holder.frameGlow
+  if glow and glow.group:IsPlaying() then glow.group:Stop() end
+  local rail = holder.rail
+  if rail and rail.group:IsPlaying() then rail.group:Stop() end
 end
 
 -- Only the existing animated health texture changes intensity. Leave holder
@@ -1042,6 +1070,7 @@ local function UpdateMotionFactor(frame)
   if not layers then return end
   for slot = 1, #SLOT_PREFIXES do
     local holder = layers[slot]
+    if holder and holder.fillEffect and holder.fillEffect.active then holder = holder.fillEffect end
     local m = holder and holder.motion
     if m and m.style and m.strength then
       holder.tex:SetAlpha(m.strength * healthMotionFactor)
@@ -1060,6 +1089,11 @@ function TextureLayer.SetHealthMotionFactor(factor)
   end
 end
 
+local function InvisibleMotion(conf, keys)
+  return Clamp01(conf[keys.Alpha], 1) == 0
+    and (conf[keys.HealthLowAlphaEnabled] ~= true or Clamp01(conf[keys.HealthLowAlpha], 1) == 0)
+end
+
 local function BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
   local m = holder.motion
   if not m then
@@ -1073,13 +1107,19 @@ local function BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
     holder:SetScript("OnHide", StopMotion)
     holder:SetScript("OnShow", PlayMotion)
   end
-  local reverse = conf[keys.MotionReverse] == true and style ~= "PULSE"
+  local reverse = conf[keys.MotionReverse] == true and style ~= "PULSE" and style ~= "EDGE_PULSE"
   local speed = tonumber(conf[keys.MotionSpeed]) or 1
   if speed < 0.25 then speed = 0.25 elseif speed > 2 then speed = 2 end
   local region = conf[keys.MotionClip] ~= false and bar:GetStatusBarTexture() or bar
-  if m.region ~= region then
+  if m.region ~= region or (style == "EDGE_PULSE") ~= (m.style == "EDGE_PULSE") then
     tex:ClearAllPoints()
-    tex:SetAllPoints(region)
+    if style == "EDGE_PULSE" then
+      tex:SetPoint("TOPLEFT", region, "TOPLEFT", 0, -1)
+      tex:SetPoint("TOPRIGHT", region, "TOPRIGHT", 0, -1)
+      tex:SetHeight(3)
+    else
+      tex:SetAllPoints(region)
+    end
     m.region = region
   end
   if m.style ~= style or m.speed ~= speed or m.reverse ~= reverse then
@@ -1095,7 +1135,7 @@ local function BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
     m.style, m.speed, m.reverse = style, speed, reverse
   end
   local strength = Clamp01(conf[keys.MotionStrength], 0.35)
-  m.muted = strength == 0 or (Clamp01(conf[keys.Alpha], 1) == 0 and not conf[keys.HealthLowAlphaEnabled])
+  m.muted = strength == 0 or InvisibleMotion(conf, keys)
   if m.muted then StopMotion(holder) end
   m.strength = strength
   local scaled = unitKey == "player" or unitKey == "target"
@@ -1110,45 +1150,741 @@ local function RestoreStatic(holder, tex)
   tex:SetAlpha(1)
 end
 
+-- BEGIN generated frame apertures
+-- tools/texture_layer_fit.py --write   (image width, height, left, top, right, bottom)
+local ART = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\TextureLayers\\"
+local FRAME_APERTURES = {
+  [ART .. "msuf_texlayer_midnight_rail.png"] = { 768, 256, 82, 101, 699, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_midnight_vector.png"] = { 768, 256, 82, 100, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_voidglass_horizon.png"] = { 768, 256, 82, 92, 699, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_titanweave.png"] = { 768, 256, 84, 98, 698, 159, "0123", "0123", true },
+  [ART .. "msuf_texlayer_runeblade.png"] = { 768, 256, 82, 101, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_emberforge.png"] = { 768, 256, 84, 98, 698, 158, "0123", "0123", true },
+  [ART .. "msuf_texlayer_frostward.png"] = { 768, 256, 83, 100, 698, 159, "0123", "0123", true },
+  [ART .. "msuf_texlayer_wildwood_night.png"] = { 768, 256, 82, 101, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_dawnsteel.png"] = { 768, 256, 83, 96, 698, 157, "0123", "0123", true },
+  [ART .. "msuf_texlayer_bloodstone_edge.png"] = { 768, 256, 82, 100, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_astral_circuit.png"] = { 768, 256, 82, 96, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_grimthorn.png"] = { 768, 256, 82, 100, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_nightforged.png"] = { 768, 256, 74, 90, 698, 166, "0123", "0123", true },
+  [ART .. "msuf_texlayer_obsidian_vanguard.png"] = { 768, 256, 75, 90, 698, 167, "0123", "0123", true },
+  [ART .. "msuf_texlayer_astral_rune.png"] = { 768, 256, 83, 92, 698, 164, "0123", "0123", true },
+  [ART .. "msuf_texlayer_dragonbone.png"] = { 768, 256, 84, 100, 698, 158, "0123", "0123", true },
+  [ART .. "msuf_texlayer_verdant_thorn.png"] = { 768, 256, 75, 89, 698, 166, "0123", "0123", true },
+  [ART .. "msuf_texlayer_minimal_eclipse.png"] = { 768, 256, 82, 101, 698, 156, "0123", "0123", true },
+  [ART .. "msuf_texlayer_min_base_hairline.png"] = { 768, 256, 83, 91, 698, 165, "0123", "0123", true },
+  [ART .. "msuf_texlayer_min_base_double_rail.png"] = { 768, 256, 100, 90, 668, 167, "0123", "0123" },
+  [ART .. "msuf_texlayer_min_base_open_bracket.png"] = { 768, 256, 71, 60, 694, 196, "0123", "0123" },
+  [ART .. "msuf_texlayer_min_base_center_notch.png"] = { 768, 256, 78, 91, 691, 167, "0123", "0123" },
+  [ART .. "msuf_texlayer_min_base_stepped_tech.png"] = { 768, 256, 84, 96, 698, 160, "0123", "0123", true },
+  [ART .. "msuf_texlayer_min_base_arcane_capsule.png"] = { 768, 256, 166, 79, 602, 179, "0123", "0123" },
+  [ART .. "msuf_texlayer_min_base_split_horizon.png"] = { 768, 256, 69, 85, 699, 172, nil, "0123" },
+  [ART .. "msuf_texlayer_min_base_asym_vector.png"] = { 768, 256, 70, 101, 686, 163, "0123", "0123" },
+  [ART .. "msuf_texlayer_min_base_shard_corners.png"] = { 768, 256, 111, 65, 657, 191, "0123", "0123" },
+  [ART .. "msuf_texlayer_min_base_eclipse_arc.png"] = { 768, 256, 120, 67, 647, 189, "0123", "0123" },
+  [ART .. "msuf_texlayer_mod_safe_core.png"] = { 768, 256, 83, 94, 698, 163, "0123", "0123", true },
+}
+-- END generated frame apertures
+
+-- One placement pass for the scene and the live frame. Coordinates describe
+-- the inner window, measured from the top left. The HP track is independent
+-- of its changing fill. Unknown files and atlases use their full rectangle.
+-- The outer rectangle is stable when a unit temporarily has no resource:
+-- HP then occupies the same rectangle. Keep the hidden fill masked for its
+-- return, without registering for power events or doing work on HP writes.
+function Artwork.FitAnchor(frame, includePower)
+  if includePower == true and (frame.targetPowerBar or frame.powerBar) then
+    local power = frame.MSUFSpec and frame.MSUFSpec.power
+    if power and power.enabled == true and power.embed ~= false and power.detached ~= true then return frame._msufBarLayoutAnchor or frame end
+  end
+  return frame.hpBar or frame.Health or frame
+end
+
+function Artwork.PlaceStatic(holder, frame, conf, prefix, keys, source)
+  local mode = conf[keys.AnchorTarget]
+  holder.healthFit = mode == "HEALTH_FIT"
+  local target = holder.healthFit and Artwork.FitAnchor(frame, conf[keys.IncludePower]) or ResolveAnchorTarget(frame, mode)
+  local point, width, height, x, y
+  if holder.healthFit then
+    point, x, y = "CENTER", 0, 0
+    width = RegionDimension(target, "GetWidth", 100)
+    height = RegionDimension(target, "GetHeight", 16)
+    local a = FRAME_APERTURES[source]
+    if a then
+      local sx, sy = width / (a[5] - a[3]), height / (a[6] - a[4])
+      width, height = a[1] * sx, a[2] * sy
+      x = (a[1] - a[3] - a[5]) * sx * 0.5
+      y = (a[4] + a[6] - a[2]) * sy * 0.5
+      if conf[keys.MirrorH] == true then x = -x end
+      if conf[keys.MirrorV] == true then y = -y end
+      local crop = conf[keys.CropMode]
+      if crop == "TOP_HALF" or crop == "BOTTOM_HALF" then
+        height = height * 0.5
+        y = y + ((crop == "TOP_HALF") ~= (conf[keys.MirrorV] == true) and height or -height) * 0.5
+      end
+    end
+  else
+    point = conf[keys.Anchor]
+    if not VALID_POINTS[point] then point = "TOP" end
+    width, height = ResolveLayerSize(target, frame, conf, prefix, 100, 16, 1, keys)
+    x, y = ResolveLayerOffsets(target, frame, conf, prefix, 100, 1, keys)
+  end
+  holder:SetSize(width, height)
+  holder:ClearAllPoints()
+  holder:SetPoint(point, target, point, x, y)
+end
+
+function Artwork.SetArtwork(tex, atlas, source, conf, prefix, keys)
+  if atlas then
+    tex:SetAtlas(atlas, false)
+  else
+    tex:SetTexture(source)
+    if tex.SetTexCoord then tex:SetTexCoord(ResolveTexCoords(conf, prefix, keys)) end
+  end
+  tex._msufTexLayerAtlas = atlas
+  ApplyColorTreatment(tex, conf, prefix, keys)
+end
+
+-- A native alpha animation on an additive copy preserves the actual artwork,
+-- including the accent rails. No per-frame Lua, HP sampling or replacement fill.
+function Artwork.BindFrameGlow(holder, atlas, source, conf, prefix, keys)
+  local glow = holder.frameGlow
+  if not glow then
+    local tex = NewLayerTexture(holder, 1)
+    tex:SetBlendMode("ADD")
+    local group = tex:CreateAnimationGroup()
+    group:SetLooping("BOUNCE")
+    local fade = group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0)
+    fade:SetSmoothing("IN_OUT")
+    glow = { tex = tex, group = group, fade = fade }
+    holder.frameGlow = glow
+    if not holder.motion then
+      holder:SetScript("OnHide", StopMotion)
+      holder:SetScript("OnShow", PlayMotion)
+    end
+  end
+  Artwork.SetArtwork(glow.tex, atlas, source, conf, prefix, keys)
+  local strength = Clamp01(conf[keys.MotionStrength], 0.35)
+  local speed = tonumber(conf[keys.MotionSpeed]) or 1
+  if speed < 0.25 then speed = 0.25 elseif speed > 2 then speed = 2 end
+  local muted = strength == 0 or InvisibleMotion(conf, keys)
+  if muted or strength ~= glow.strength or speed ~= glow.speed then
+    if glow.group:IsPlaying() then glow.group:Stop() end
+    glow.fade:SetToAlpha(strength)
+    glow.fade:SetDuration(1.5 / speed)
+    glow.strength, glow.speed = strength, speed
+  end
+  glow.active = not muted
+  glow.tex:SetShown(glow.active)
+  if glow.active then return glow.tex end
+end
+
+local RAIL = ART .. "Rail\\"
+
+function Artwork.DeferFit(frame, layout)
+  if not frame.MSUFUnitKey then return end
+  if not pendingFit then
+    pendingFit = {}
+    Surface.SetEvent("TextureLayer", "identity", "PLAYER_REGEN_ENABLED", true)
+  end
+  pendingFit[frame] = layout or pendingFit[frame] or true
+end
+
+function Artwork.RetireGlow(frame, glow)
+  if glow.active then
+    glow.active = false
+    glow.group:Stop()
+    glow.tex:Hide()
+  end
+  if glow.tex._msufTextureLayerRoundedClip then ApplyClip(frame, glow.tex, false, false) end
+end
+
+-- The mask is a full-size coverage map of the inlay. A native flipbook
+-- moves the intensity across it without translating the artwork or reading HP.
+function Artwork.NewRail(holder)
+  local tex = NewLayerTexture(holder, 1)
+  tex:SetBlendMode("ADD")
+  local mask = holder:CreateMaskTexture(nil, "ARTWORK")
+  mask:SetAllPoints(holder)
+  tex:AddMaskTexture(mask)
+  local rail = { tex = tex, mask = mask }
+  holder.rail = rail
+  if not holder.motion and not holder.frameGlow then
+    holder:SetScript("OnHide", StopMotion)
+    holder:SetScript("OnShow", PlayMotion)
+  end
+  return rail
+end
+
+function Artwork.RailAnimation(rail, scan)
+  if scan then
+    if not rail.scan then
+      local group = rail.tex:CreateAnimationGroup()
+      group:SetLooping("REPEAT")
+      local flip = group:CreateAnimation("FlipBook")
+      flip:SetSmoothing("NONE")
+      flip:SetFlipBookColumns(1)
+      flip:SetFlipBookRows(128)
+      flip:SetFlipBookFrames(128)
+      rail.scan, rail.flip = group, flip
+    end
+    rail.tex:SetTexture(RAIL .. "scan.png")
+    rail.tex:SetVertexColor(1, 1, 1)
+    rail.group = rail.scan
+  else
+    if not rail.pulse then
+      local group = rail.tex:CreateAnimationGroup()
+      group:SetLooping("BOUNCE")
+      local fade = group:CreateAnimation("Alpha")
+      fade:SetFromAlpha(0)
+      fade:SetSmoothing("IN_OUT")
+      rail.pulse, rail.fade = group, fade
+    end
+    rail.tex:SetTexture(WHITE8)
+    rail.tex:SetTexCoord(0, 1, 0, 1)
+    rail.tex:SetVertexColor(.32, .75, 1)
+    rail.tex:SetAlpha(1)
+    rail.group = rail.pulse
+  end
+end
+
+function Artwork.BindRail(frame, holder, source, variants, conf, keys, scan)
+  local flip = 1 + (conf[keys.MirrorH] == true and 1 or 0) + (conf[keys.MirrorV] == true and 2 or 0)
+  local rail = holder.rail
+  local reverse = scan and conf[keys.MotionReverse] == true
+  local speed = math.max(.25, math.min(2, tonumber(conf[keys.MotionSpeed]) or 1))
+  local strength = Clamp01(conf[keys.MotionStrength], .35)
+  local changed = not rail or rail.source ~= source or rail.orientation ~= flip or rail.scanning ~= scan
+  if changed and InCombatLockdown and InCombatLockdown() then
+    if rail then Artwork.RetireGlow(frame, rail) end
+    Artwork.DeferFit(frame, "layout")
+    return
+  end
+  if not rail then rail = Artwork.NewRail(holder) end
+  if changed or rail.speed ~= speed or rail.strength ~= strength or rail.reverse ~= reverse then
+    if rail.group and rail.group:IsPlaying() then rail.group:Stop() end
+    if rail.source ~= source or rail.orientation ~= flip then
+      local map = RAIL .. source:sub(#ART + 1, -5) .. "_" .. variants:sub(flip, flip) .. ".png"
+      rail.mask:SetTexture(map, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+      rail.source, rail.orientation = source, flip
+    end
+    if rail.scanning ~= scan then Artwork.RailAnimation(rail, scan) end
+    if scan then
+      rail.flip:SetDuration(2.4 / speed)
+      rail.tex:SetAlpha(strength)
+    else
+      rail.fade:SetToAlpha(strength)
+      rail.fade:SetDuration(1 / speed)
+    end
+    rail.speed, rail.strength, rail.reverse, rail.scanning = speed, strength, reverse, scan
+  end
+  if strength == 0 or InvisibleMotion(conf, keys) then
+    if rail.active then Artwork.RetireGlow(frame, rail) else rail.tex:Hide() end
+    return
+  end
+  rail.active = true
+  rail.tex:Show()
+  return rail.tex
+end
+
+function Artwork.ApplyArtwork(holder, tex, frame, conf, prefix, keys, style)
+  if holder.motion and holder.motion.style then RestoreStatic(holder, tex) end
+  local atlas = ResolveLayerAtlas(conf, prefix, keys)
+  if not tex.SetAtlas then atlas = nil end
+  local source
+  if not atlas then source = ResolveLayerTexture(conf, prefix, keys) end
+  Artwork.PlaceStatic(holder, frame, conf, prefix, keys, source)
+  Artwork.SetArtwork(tex, atlas, source, conf, prefix, keys)
+  if tex.SetBlendMode then
+    tex:SetBlendMode(conf[keys.BlendMode] == "ADD" and "ADD" or "BLEND")
+  end
+  local directed = style == "FRAME_SCAN" or style == "FRAME_BEACON"
+  local crop = conf[keys.CropMode]
+  local data = FRAME_APERTURES[source]
+  if holder.healthFit and data and data[9] and crop ~= "TOP_HALF" and crop ~= "BOTTOM_HALF" then
+    local joint = holder.joint
+    if not joint then
+      joint = NewLayerTexture(holder, -1)
+      joint:SetVertexColor(.072, .082, .108)
+      holder.joint = joint
+    end
+    if joint._source ~= source then
+      joint:SetTexture(ART .. "Fit\\" .. source:sub(#ART + 1, -5) .. "_joint.png")
+      joint._source = source
+    end
+    local mh, mv = conf[keys.MirrorH] == true, conf[keys.MirrorV] == true
+    if joint._mirrorH ~= mh or joint._mirrorV ~= mv then
+      joint:SetTexCoord(mh and 1 or 0, mh and 0 or 1, mv and 1 or 0, mv and 0 or 1)
+      joint._mirrorH, joint._mirrorV = mh, mv
+    end
+    if not joint._active then joint:Show() joint._active = true end
+  elseif holder.joint and holder.joint._active then
+    holder.joint:Hide()
+    holder.joint._active = nil
+  end
+  if directed and data and data[8] and crop ~= "TOP_HALF" and crop ~= "BOTTOM_HALF" then
+    if holder.frameGlow then Artwork.RetireGlow(frame, holder.frameGlow) end
+    return Artwork.BindRail(frame, holder, source, data[8], conf, keys, style == "FRAME_SCAN")
+  end
+  if holder.rail then Artwork.RetireGlow(frame, holder.rail) end
+  if style == "FRAME_GLOW" or directed then return Artwork.BindFrameGlow(holder, atlas, source, conf, prefix, keys) end
+  if holder.frameGlow then Artwork.RetireGlow(frame, holder.frameGlow) end
+end
+
+
+-- The first full frame with stable geometry owns the track, including during a fade.
+-- Conditional layers and half-frames must never leave a hidden cutout behind.
+function Artwork.TrackMask(conf)
+  for i = 1, #SLOT_KEYS do
+    local k = SLOT_KEYS[i]
+    if conf[k.Enabled] == true and conf[k.AnchorTarget] == "HEALTH_FIT"
+      and conf[k.SourceMode] ~= "SHAREDMEDIA" and conf[k.SourceMode] ~= "ATLAS"
+      and conf[k.CropMode] ~= "TOP_HALF" and conf[k.CropMode] ~= "BOTTOM_HALF"
+      and conf[k.TargetOnly] ~= true and (not conf[k.Visibility] or conf[k.Visibility] == "ALWAYS"
+        or conf[k.Visibility] == "FADE_OOC" or conf[k.Visibility] == "FADE_COMBAT")
+      and conf[k.HealthCondition] ~= "BELOW" and conf[k.HealthLowAlphaEnabled] ~= true
+      and (tonumber(conf[k.Alpha]) or 1) > 0 then
+      local path = conf[k.CustomTexturePath]
+      local a = FRAME_APERTURES[path]
+      if a then
+        if not a[7] then return end
+        local flip = 1 + (conf[k.MirrorH] == true and 1 or 0) + (conf[k.MirrorV] == true and 2 or 0)
+        return ART .. "Fit\\" .. path:sub(#ART + 1, -5) .. "_" .. a[7]:sub(flip, flip) .. ".png", conf[k.IncludePower]
+      end
+    end
+  end
+end
+
+local MASK, BOUND = "_msufArtMask", "_msufArtBound"
+
+-- Compare the actual fill textures. A status bar can replace its fill in
+-- place, so caching only the anchor or the artwork would leave stale masks.
+function Artwork.AddFill(list, bar)
+  if bar and bar.GetStatusBarTexture and bar._msufPredictionMode ~= 4 then
+    list[#list + 1] = bar:GetStatusBarTexture()
+    list[#list + 1] = bar._msufFillOverlay
+  end
+end
+
+function Artwork.AddSurface(list, gloss, gradients)
+  if gloss then
+    list[#list + 1] = gloss.upper
+    list[#list + 1] = gloss.lower
+  end
+  if gradients then
+    for direction in pairs(GRADIENT_DIR_SUFFIXES) do list[#list + 1] = gradients[direction] end
+  end
+end
+
+function Artwork.AddTrail(list, trail)
+  if not trail then return end
+  local pool = trail._msufLossTrailPool
+  if not pool then return Artwork.AddFill(list, trail) end
+  for i = 1, #pool do Artwork.AddFill(list, pool[i]) end
+end
+
+function Artwork.CollectTrackRegions(f, list, anchor, conf)
+  for i = #list, 1, -1 do list[i] = nil end
+  Artwork.AddFill(list, f.hpBar)
+  Artwork.AddFill(list, f.healthBackgroundBar)
+  list[#list + 1] = f.hpBarBG
+  list[#list + 1] = f.hpBar._msufTenths
+  if f._msufCombatArt then
+    list[#list + 1] = f._msufCombatArt.line
+    list[#list + 1] = f._msufCombatArt.lock
+    list[#list + 1] = f.hpBar._msufImpactLight
+  end
+  Artwork.AddFill(list, f.tempMaxHealthBar)
+  Artwork.AddFill(list, f.absorbBar)
+  Artwork.AddFill(list, f.healAbsorbBar)
+  Artwork.AddFill(list, f.overAbsorbGlowBar)
+  Artwork.AddFill(list, f.incomingHealBar)
+  if f.selfHealPredBar ~= f.incomingHealBar then Artwork.AddFill(list, f.selfHealPredBar) end
+  Artwork.AddSurface(list, f.hpGloss, f.hpGradients)
+  Artwork.AddTrail(list, f.healthLossTrail)
+  list[#list + 1] = f.tempMaxHealthBackground
+  local parts = f._msufHealthFxRegions
+  for i = 1, parts and #parts or 0 do
+    if not parts[i]._msufFxFree then list[#list + 1] = parts[i] end
+  end
+  -- A flipbook follows the size of the fill, not its mask stack. Apply
+  -- the same outer silhouette to it, independently of the ten HP gaps.
+  local layers = f._msufTexLayers
+  if layers then
+    for i = 1, #SLOT_KEYS do
+      local layer, k = layers[i], SLOT_KEYS[i]
+      if layer and layer.fillEffect and layer.fillEffect.active then layer = layer.fillEffect end
+      if layer and layer.motion and layer.motion.style and conf[k.Enabled] == true and MOTION[conf[k.Motion]] then
+        list[#list + 1] = layer.tex
+      end
+    end
+  end
+  if anchor == (f._msufBarLayoutAnchor or f) then
+    local power = f.targetPowerBar or f.powerBar
+    Artwork.AddFill(list, power)
+    list[#list + 1] = power and power._msufTenths
+    list[#list + 1] = f.powerBarBG
+    Artwork.AddSurface(list, f.powerGloss, f.powerGradients)
+    Artwork.AddTrail(list, f.powerLossTrail)
+  end
+end
+
+function Artwork.SameTrack(f, list, path, anchor)
+  if f._msufArtPath ~= path or f._msufArtAnchor ~= anchor or f._msufArtCount ~= #list then return false end
+  local bound = f[BOUND]
+  if not bound then return false end
+  for i = 1, #list do
+    if not bound[list[i]] then return false end
+  end
+  return true
+end
+
+function Artwork.FitTrack(f, conf)
+  if not f.hpBar then return end
+  local path, includePower, anchor
+  if conf then path, includePower = Artwork.TrackMask(conf) end
+  local list = f._msufArtRegions
+  if path then
+    if not list then list = {} f._msufArtRegions = list end
+    anchor = Artwork.FitAnchor(f, includePower)
+    Artwork.CollectTrackRegions(f, list, anchor, conf)
+    if f._msufArtHover then list[#list + 1] = f.hpBar._msufFitHover end
+    if Artwork.SameTrack(f, list, path, anchor) then return end
+  elseif not f[BOUND] then
+    return
+  end
+  if InCombatLockdown and InCombatLockdown() then
+    Artwork.DeferFit(f)
+    return
+  end
+  local kit = MSUF.RoundedSurfaceKit
+  local changed = (f._msufArtPath ~= nil) ~= (path ~= nil)
+  local previous = f._msufArtHover
+  local hovered = previous and previous:IsShown()
+  if hovered then previous:Hide() end
+  f._msufArtHover = nil
+  if path then
+    -- Hover is functional feedback. Keep it on the masked HP surface even
+    -- when the decorative artwork is invisible in combat.
+    local bar = f.hpBar
+    local hover = bar._msufFitHover
+    if not hover then
+      hover = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 7))
+      hover:SetAllPoints(bar)
+      hover:SetColorTexture(1, 1, 1, 1)
+      hover:SetBlendMode("ADD")
+      hover:Hide()
+      bar._msufFitHover = hover
+    end
+    if list[#list] ~= hover then list[#list + 1] = hover end
+    f._msufArtHover = hover
+    if f._msufHL and f._msufHL:IsShown() then
+      f._msufHL:Hide()
+      hovered = true
+    end
+    kit.BeginMaskRefresh(f, BOUND)
+    for i = 1, #list do kit.MaskTextureWith(f, list[i], MASK, BOUND, anchor, path) end
+    kit.EndMaskRefresh(f, MASK, BOUND)
+    f._msufArtPath, f._msufArtAnchor, f._msufArtCount = path, anchor, #list
+  else
+    kit.ClearMasks(f, MASK, BOUND)
+    f._msufArtPath, f._msufArtAnchor, f._msufArtCount = nil, nil, nil
+    if list then for i = #list, 1, -1 do list[i] = nil end end
+  end
+  if changed and f.MSUFBorderEdges then UF.elements.Borders.SyncFittedOutline(f) end
+  if hovered then MSUF.Highlight.UnitEnter(f) end
+end
+
+function Artwork.FlushTrackMasks()
+  if InCombatLockdown and InCombatLockdown() then return end
+  local pending = pendingFit
+  pendingFit = nil
+  for f, kind in pairs(pending) do
+    if kind == "layout" then
+      -- The full layout runs before the dynamic slots. Keep the return
+      -- transition on this first pass, before it consumes the combat state.
+      TextureLayer.ApplyToUnitFrame(f, "PLAYER_REGEN_ENABLED")
+    else
+      Artwork.FitTrack(f, ConfForUnitKey(f.MSUFUnitKey))
+    end
+  end
+  Surface.SetEvent("TextureLayer", "identity", "PLAYER_REGEN_ENABLED", wantRegenEvents)
+end
+
+-- Animate a separate alpha lane. The holder may carry a secret health
+-- curve. Never read or replace that alpha, and never move the HP track.
+local function SettleFade(fade)
+  fade:SetAlpha(fade.goal)
+  if fade.goal == 0 and fade:IsShown() then fade:Hide() end
+end
+
+local function NewFade(parent)
+  local fade = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+  fade.goal = 1
+  fade:EnableMouse(false)
+  fade:SetAllPoints(parent)
+  fade.group = fade:CreateAnimationGroup()
+  if fade.group.SetToFinalAlpha then fade.group:SetToFinalAlpha(true) end
+  fade.blend = fade.group:CreateAnimation("Alpha")
+  fade.blend:SetSmoothing("NONE")
+  fade.group:SetScript("OnFinished", function() SettleFade(fade) end)
+  fade:SetScript("OnHide", function()
+    if fade.group:IsPlaying() then fade.group:Stop() end
+    SettleFade(fade)
+  end)
+  return fade
+end
+
+local function AttachFade(holder, parent)
+  local fade = holder._msufIdleFade
+  if fade then
+    holder._msufIdleFade = nil
+    if fade:GetParent() ~= parent then
+      fade:SetParent(parent)
+      fade:SetAllPoints(parent)
+    end
+  else
+    fade = NewFade(parent)
+  end
+  holder:SetParent(fade)
+  holder._msufTexLayerLevel = nil
+  holder._msufFade = fade
+  return fade
+end
+
+-- Only the decoration moves. A short native placement step puts the returning
+-- art at its previous position, including when a combat transition reverses.
+local travel = { LEFT = { -18, 0 }, RIGHT = { 18, 0 }, UP = { 0, 9 }, DOWN = { 0, -9 } }
+local function ConfigureTransition(fade, conf, keys)
+  local move = travel[conf[keys.Transition]]
+  local speed = math.max(.25, math.min(2, tonumber(conf[keys.TransitionSpeed]) or 1))
+  if fade.move == move and fade.speed == speed then return false end
+  if fade.group:IsPlaying() then fade.group:Stop() SettleFade(fade) end
+  if move and not fade.slide then
+    fade.origin = fade.group:CreateAnimation("Translation")
+    fade.origin:SetOrder(1)
+    fade.origin:SetDuration(.001)
+    fade.slide = fade.group:CreateAnimation("Translation")
+    fade.slide:SetOrder(2)
+    fade.slide:SetSmoothing("NONE")
+    fade.blend:SetOrder(2)
+  end
+  fade.move, fade.speed = move, speed
+  return true
+end
+
+local function CombatFade(fade, active, event)
+  -- Never suppress a combat-only layer on the editable out-of-combat frame.
+  -- A real regen edge still owns the transition while edit mode shuts down.
+  local editing = fade.combatOnly and not event and MSUF_UnitEditModeActive == true
+  -- Synthetic preview edges must never update Util.InCombat's live combat latch.
+  local goal = 1
+  if active and not editing then
+    local fighting = event == "PREVIEW_IN" or (event ~= "PREVIEW_OUT" and InCombat(event) == true)
+    if fighting ~= fade.combatOnly then goal = 0 end
+  end
+  if fade.goal == goal and event then return end
+  local start = fade.goal
+  if fade.group:IsPlaying() then
+    if active and start == goal then return end
+    start = fade.start + (start - fade.start) * fade.blend:GetProgress()
+    fade.group:Stop()
+  end
+  fade.goal = goal
+  if goal == 1 then fade:Show() end
+  if not event or not start or start == goal or not fade:IsVisible() then
+    SettleFade(fade)
+    return
+  end
+  fade.start = start
+  fade.blend:SetFromAlpha(start)
+  fade.blend:SetToAlpha(goal)
+  local duration = (goal == 0 and .20 or .36) * math.abs(goal - start) / fade.speed
+  fade.blend:SetDuration(duration)
+  if fade.slide then
+    local move = fade.move
+    local x, y = move and move[1] or 0, move and move[2] or 0
+    fade.origin:SetOffset(x * (1 - start), y * (1 - start))
+    fade.slide:SetOffset(x * (start - goal), y * (start - goal))
+    fade.slide:SetDuration(duration)
+  end
+  fade:SetAlpha(start)
+  fade.group:Play()
+end
+
 local function SyncHolderParent(frame, holder, visualParent)
-  if not frame._msufHealthVisualRoot or not holder or holder:GetParent() == visualParent then return true end
+  if not frame._msufHealthVisualRoot or not holder then return true end
+  local root = holder._msufFade or holder
+  if root:GetParent() == visualParent then return true end
   if InCombatLockdown and InCombatLockdown() then return false end
-  holder:SetParent(visualParent)
+  root:SetParent(visualParent)
+  if root ~= holder then root:SetAllPoints(visualParent) end
   holder._msufTexLayerLevel = nil
   return true
 end
 
-local function ApplySlot(frame, conf, unitKey, slot, event)
-  local keys = SLOT_KEYS[slot]
+-- Old effect-only slots intentionally have no artwork. If a source is
+-- selected, keep it and give the flipbook its own reusable, masked surface.
+function Artwork.SelectedArtwork(conf, keys)
+  local mode = conf[keys.SourceMode]
+  local source = conf[keys.CustomTexturePath]
+  if mode == "ATLAS" then source = conf[keys.Atlas] elseif mode == "SHAREDMEDIA" then source = conf[keys.Texture] end
+  if not mode and (not source or source == "") then source = conf[keys.Texture] end
+  return type(source) == "string" and source ~= ""
+end
+
+function Artwork.RetireFillEffect(frame, child)
+  if not child or not child.active then return end
+  child:Hide()
+  StopMotion(child)
+  ApplyClip(frame, child.tex, false)
+  child.active = nil
+end
+
+function Artwork.SyncFillEffect(holder, frame, bar, style, def, conf, keys, unitKey)
+  local child = holder.fillEffect
+  if not def or not Artwork.SelectedArtwork(conf, keys) then
+    Artwork.RetireFillEffect(frame, child)
+    return def
+  end
+  if not child then
+    if InCombatLockdown and InCombatLockdown() then
+      Artwork.DeferFit(frame, "layout")
+      return
+    end
+    child = PixelLayoutRegion(CreateFrame("Frame", nil, holder))
+    child:EnableMouse(false)
+    child.tex = NewLayerTexture(child, 0)
+    holder.fillEffect = child
+  end
+  if child.bar ~= bar then
+    child:ClearAllPoints()
+    child:SetAllPoints(bar)
+    child.bar = bar
+  end
+  child.tex:SetBlendMode(conf[keys.BlendMode] == "ADD" and "ADD" or "BLEND")
+  ApplyColorTreatment(child.tex, conf, keys.prefix, keys)
+  BindMotion(child, child.tex, bar, style, def, conf, keys, unitKey)
+  ApplyClip(frame, child.tex, true, not Surface.IsDecoratorActive("RoundedFrames"))
+  child.active = true
+  child:Show()
+  if child:IsVisible() then PlayMotion(child) end
+end
+
+local function SyncFade(holder, parent, fade, fading, conf, keys, event, preview)
+  if fading and not fade then fade = AttachFade(holder, parent) end
+  if not fade then return end
+  local combatOnly = conf[keys.Visibility] == "FADE_COMBAT"
+  local changed = ConfigureTransition(fade, conf, keys) or fade.combatOnly ~= combatOnly
+  fade.combatOnly = combatOnly
+  if preview and not fade:IsShown() then
+    fade.goal = 1
+    fade:SetAlpha(1)
+    fade:Show()
+    changed = true
+  end
+  if preview and changed and fade:IsVisible() then
+    fade.goal = 0
+    CombatFade(fade, false, "preview")
+  elseif not preview then
+    CombatFade(fade, fading, event)
+  end
+  return fade
+end
+
+-- Visual changes only. The secure unit button, anchors and HP geometry never move.
+function Artwork.NewCombatLight(bar, height, red, green, blue)
+  local light = PixelLayoutRegion(bar:CreateTexture(nil, "OVERLAY", nil, 5))
+  light:SetColorTexture(red, green, blue, 1)
+  light:SetBlendMode("ADD")
+  light:SetAlpha(0)
+  light:SetHeight(height)
+  local group = light:CreateAnimationGroup()
+  local flash = group:CreateAnimation("Alpha")
+  flash:SetFromAlpha(.82)
+  flash:SetToAlpha(0)
+  flash:SetDuration(.26)
+  flash:SetSmoothing("OUT")
+  light.pulse, light.flash = group, flash
+  return light
+end
+
+function Artwork.NewCombatArt(bar)
+  local line = Artwork.NewCombatLight(bar, 1, .19, .62, 1)
+  line:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 12, 1)
+  line:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -12, 1)
+  local lock = Artwork.NewCombatLight(bar, 2, .38, .79, 1)
+  lock:SetPoint("BOTTOMLEFT", line)
+  lock:SetPoint("BOTTOMRIGHT", line)
+  lock.flash:SetStartDelay(.28)
+  return { line = line, lock = lock }
+end
+
+local function SyncCombatArt(frame, conf, event, live, preparing)
+  local bar = frame.hpBar
+  local art = frame._msufCombatArt
+  local fit = conf.texLayerEnabled and conf.texLayerAnchorTarget == "HEALTH_FIT"
+  local compact = fit and conf.texLayerVisibility == "FADE_OOC"
+  local active = compact and (conf.texLayerCombatRail or conf.texLayerCombatPortrait or conf.texLayerCombatLevel or conf.texLayerReturnFlash)
+  local feedback = fit and (conf.texLayerShieldPulse or conf.texLayerImpact)
+  if not bar or not (art or active or feedback) then return end
+  if not art then
+    if InCombatLockdown and InCombatLockdown() then return Artwork.DeferFit(frame, "layout") end
+    art = Artwork.NewCombatArt(bar)
+    frame._msufCombatArt = art
+  end
+  local combat = compact and ((live and InCombat(event) == true) or (not live and frame._msufPreviewCombat == true)) or false
+  if not event or preparing then
+    bar._msufImpactThreshold = fit and conf.texLayerImpact and .10 or nil
+    frame._msufShieldPulse = fit and conf.texLayerShieldPulse or nil
+    if bar._msufImpactThreshold and not bar._msufImpactLight then
+      local light = Artwork.NewCombatLight(bar, 1, 1, .73, .45)
+      bar._msufImpactLight = light
+    elseif not bar._msufImpactThreshold and bar._msufImpactLight then
+      bar._msufImpactLight.pulse:Stop()
+    end
+    if bar._msufImpactThreshold then MSUF.UFBarTextCommon.AnchorImpactLight(bar, bar._msufImpactLight) end
+    if not frame._msufShieldPulse and frame._msufShieldIntro then frame._msufShieldIntro:Stop() end
+  end
+  local holder = frame.MSUFPortraitHolder
+  local reduce = combat and conf.texLayerCombatPortrait == true and not conf.portraitClickable
+  if holder and reduce ~= (art.reduced == true) then
+    -- The edge chooses the look. A new lockdown can already block the restore.
+    local locked = combat or InCombatLockdown and InCombatLockdown()
+    local protected = locked and holder.IsProtected and holder:IsProtected()
+    if issecretvalue(protected) or protected then
+      if art.reduced then Artwork.DeferFit(frame, "layout") end
+    elseif reduce then
+      local scale = holder:GetScale()
+      if not issecretvalue(scale) and type(scale) == "number" then
+        art.baseScale, art.reduced = scale, true
+        holder:SetScale(scale * .7)
+      end
+    else
+      holder:SetScale(art.baseScale)
+      art.reduced = nil
+    end
+  end
+  local hide = combat and conf.texLayerCombatLevel == true or false
+  if hide ~= (frame._msufCompactLevel == true) then
+    frame._msufCompactLevel = hide or nil
+    if live and frame.levelText and frame.MSUFSpec then UF.RefreshCompactLevel(frame) end
+
+  end
+  if combat ~= art.inCombat or not event or preparing then
+    art.lock.pulse:Stop()
+    art.line:SetAlpha(combat and conf.texLayerCombatRail and .75 or 0)
+    if (event == "PLAYER_REGEN_ENABLED" or event == "PREVIEW_OUT") and art.inCombat and compact and conf.texLayerReturnFlash and bar:IsVisible() then
+      art.lock.pulse:Play()
+    end
+    art.inCombat = combat
+  end
+end
+
+-- Only prepared slots reach the painter. Combat-only transitions return in ApplySlot.
+local function PaintSlot(frame, holder, conf, unitKey, keys, style, fade, visible)
   local prefix = keys.prefix
-  local holders = frame._msufTexLayers
-  local holder = holders and holders[slot]
-  local enabled = conf[keys.Enabled]
-  if enabled ~= true or not LayerVisible(conf, prefix, frame, unitKey, keys, event) then
-    if holder then
-      if holder.motion then StopMotion(holder) end
-      ClearSoftEdgeMask(holder)
-      holder:Hide()
-    end
-    return enabled
-  end
-
-  local visualParent = frame._msufHealthVisualRoot or frame
-  if frame._msufHealthVisualRoot and conf[keys.FollowFrameAlpha] == false then
-    visualParent = MSUF.UF.EnsureHealthVisualRoot(frame, true)
-    if not visualParent then return end
-  end
-  if not SyncHolderParent(frame, holder, visualParent) then return end
-  if not holder then
-    if not holders then
-      holders = {}
-      frame._msufTexLayers = holders
-    end
-    holder = PixelLayoutRegion(CreateFrame("Frame", nil, visualParent))
-    holder:EnableMouse(false)
-    holders[slot] = holder
-  end
-
   ApplyLayerStrata(frame, holder, conf[keys.Strata])
   if holder.SetFrameLevel and frame.GetFrameLevel then
     local offset = tonumber(conf[keys.Level]) or 1
@@ -1165,50 +1901,29 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   -- unless the user detaches the layer from it; the layer's own alpha always
   -- applies on top.
   if holder.SetIgnoreParentAlpha then
-    holder:SetIgnoreParentAlpha(not frame._msufHealthVisualRoot and conf[keys.FollowFrameAlpha] == false)
+    local ignore = not frame._msufHealthVisualRoot and conf[keys.FollowFrameAlpha] == false
+    if fade then fade:SetIgnoreParentAlpha(ignore) end
+    holder:SetIgnoreParentAlpha(not fade and ignore)
   end
   -- Placement: anchor to the frame or one of its elements.
-  local style = conf[keys.Motion]
   local bar = frame.hpBar or frame.Health
   local def = bar and bar.GetStatusBarTexture and MOTION[style]
+  if def or holder.fillEffect then def = Artwork.SyncFillEffect(holder, frame, bar, style, def, conf, keys, unitKey) end
   local clipWanted = (def and true) or conf[keys.RoundedClip] == true
   local dormant = clipWanted and not Surface.IsDecoratorActive("RoundedFrames")
   local tex = EnsureBaseTexture(holder, clipWanted)
+  local accent
   if def then
+    if holder.joint and holder.joint._active then holder.joint:Hide() holder.joint._active = nil end
+    if holder.frameGlow then Artwork.RetireGlow(frame, holder.frameGlow) end
+    if holder.rail then Artwork.RetireGlow(frame, holder.rail) end
     holder:ClearAllPoints()
     holder:SetAllPoints(bar)
     BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
     ApplyColorTreatment(tex, conf, prefix, keys)
     tex:SetBlendMode(conf[keys.BlendMode] == "ADD" and "ADD" or "BLEND")
   else
-    if holder.motion and holder.motion.style then RestoreStatic(holder, tex) end
-    local anchorMode = conf[keys.AnchorTarget]
-    local target = ResolveAnchorTarget(frame, anchorMode)
-    local point = conf[keys.Anchor]
-    if not VALID_POINTS[point] then point = "TOP" end
-    local width, height = ResolveLayerSize(target, frame, conf, prefix, 100, 16, 1, keys)
-    local offsetX, offsetY = ResolveLayerOffsets(target, frame, conf, prefix, 100, 1, keys)
-    holder:SetSize(width, height)
-    holder:ClearAllPoints()
-    holder:SetPoint(point, target, point, offsetX, offsetY)
-
-    local atlas = ResolveLayerAtlas(conf, prefix, keys)
-    if atlas and tex.SetAtlas then
-      tex:SetAtlas(atlas, false)
-      tex._msufTexLayerAtlas = atlas
-    else
-      tex:SetTexture(ResolveLayerTexture(conf, prefix, keys))
-      tex._msufTexLayerAtlas = nil
-    end
-    ApplyColorTreatment(tex, conf, prefix, keys)
-    if tex.SetBlendMode then
-      tex:SetBlendMode(conf[keys.BlendMode] == "ADD" and "ADD" or "BLEND")
-    end
-    -- SetAtlas owns atlas-relative UVs. A subsequent full 0..1 SetTexCoord would
-    -- sample the complete backing texture instead of the selected atlas entry.
-    if not atlas and tex.SetTexCoord then
-      tex:SetTexCoord(ResolveTexCoords(conf, prefix, keys))
-    end
+    accent = Artwork.ApplyArtwork(holder, tex, frame, conf, prefix, keys, style)
   end
 
   local colorMode = conf[keys.ColorMode]
@@ -1241,30 +1956,141 @@ local function ApplySlot(frame, conf, unitKey, slot, event)
   end
   featherTextures[1] = tex
   local featherCount = 1
+  if accent then
+    accent._msufStaticDecoration = true
+    ApplyClip(frame, accent, clipWanted, dormant)
+    featherTextures[2], featherCount = accent, 2
+  end
+
+  local joint = holder.joint
+  if joint then
+    if joint._active then
+      joint._msufStaticDecoration = true
+      if clipWanted or joint._msufTextureLayerRoundedClip then ApplyClip(frame, joint, clipWanted, dormant) end
+      featherCount = featherCount + 1
+      featherTextures[featherCount] = joint
+    elseif joint._msufTextureLayerRoundedClip then
+      ApplyClip(frame, joint, false)
+    end
+  end
 
   -- Bars-style multi-direction gradient: one WHITE8 overlay per active edge,
   -- fading from transparent to the gradient end color toward that edge.
-  local gradientOn = not def and conf[keys.GradientEnabled] == true
-  local r2 = Clamp01(conf[keys.Gradient2R], 0)
-  local g2 = Clamp01(conf[keys.Gradient2G], 0)
-  local b2 = Clamp01(conf[keys.Gradient2B], 0)
-  for direction, suffix in pairs(GRADIENT_DIR_SUFFIXES) do
-    local value = conf[keys[suffix]]
-    local active = gradientOn and (direction == "right" and value ~= false or value == true)
-    if active then
-      featherCount = featherCount + 1
-      featherTextures[featherCount] = ApplyGradientOverlay(frame, holder, direction, clipWanted, dormant, r2, g2, b2)
-    else
-      local overlay = holder.grads and holder.grads[direction]
-      if overlay then overlay:Hide() end
+  if not def and conf[keys.GradientEnabled] == true then
+    local r2 = Clamp01(conf[keys.Gradient2R], 0)
+    local g2 = Clamp01(conf[keys.Gradient2G], 0)
+    local b2 = Clamp01(conf[keys.Gradient2B], 0)
+    for direction, suffix in pairs(GRADIENT_DIR_SUFFIXES) do
+      local value = conf[keys[suffix]]
+      if (direction == "right" and value ~= false) or value == true then
+        featherCount = featherCount + 1
+        featherTextures[featherCount] = ApplyGradientOverlay(frame, holder, direction, clipWanted, dormant, r2, g2, b2)
+      else
+        local overlay = holder.grads and holder.grads[direction]
+        if overlay then overlay:Hide() end
+      end
     end
+  elseif holder.grads then
+    for _, overlay in pairs(holder.grads) do overlay:Hide() end
   end
   for i = featherCount + 1, #featherTextures do featherTextures[i] = nil end
   ApplySoftEdgeMask(holder, featherTextures, conf[keys.EdgeSoftness])
   holder.clipApplied = clipWanted or nil
-  holder:Show()
-  if def and holder.motion and holder:IsVisible() then PlayMotion(holder) end
+  if visible then
+    holder:Show()
+    if (def or accent) and holder:IsVisible() then PlayMotion(holder) end
+  end
   ApplyHealthVisibility(holder, conf, keys, unitKey, hp, maxHP)
+end
+
+local function ApplySlot(frame, conf, unitKey, slot, event, preparing)
+  if slot == 1 then SyncCombatArt(frame, conf, event, unitKey ~= nil, preparing) end
+  local keys = SLOT_KEYS[slot]
+  local prefix = keys.prefix
+  local holders = frame._msufTexLayers
+  local holder = holders and holders[slot]
+  local enabled = conf[keys.Enabled]
+  if not enabled then
+    if not holder then return end
+    if holder.fillEffect then Artwork.RetireFillEffect(frame, holder.fillEffect) end
+  end
+  local fading = enabled and (conf[keys.Visibility] == "FADE_OOC" or conf[keys.Visibility] == "FADE_COMBAT")
+  local fade = holder and holder._msufFade
+  if fade and not fading then
+    -- Restore the ordinary hierarchy before follow-alpha and hidden-slot
+    -- preparation run. Keep one dormant native group for the next opt-in.
+    if InCombatLockdown and InCombatLockdown() then
+      holder:Hide()
+      Artwork.DeferFit(frame, "layout")
+      return
+    end
+    if fade.group:IsPlaying() then fade.group:Stop() end
+    holder:SetParent(fade:GetParent())
+    holder._msufTexLayerLevel = nil
+    holder._msufFade, holder._msufIdleFade = nil, fade
+    fade:Hide()
+    fade = nil
+  end
+  if event and fading and fade and not preparing then
+    CombatFade(fade, true, event)
+    if fade.goal == 1 and frame._msufFadeHealth and (conf[keys.ColorMode] == "HEALTH"
+      or conf[keys.HealthCondition] == "BELOW" or conf[keys.HealthLowAlphaEnabled] == true) then
+      ApplyHealthStateSlot(frame, conf, unitKey, slot, ColdHealthValues(unitKey))
+    end
+    return
+  end
+  local style = conf[keys.Motion]
+  local visible = enabled == true and LayerVisible(conf, prefix, frame, unitKey, keys, event)
+  if not visible then
+    if holder then
+      if fade then CombatFade(fade, false) end
+      if holder.motion or holder.frameGlow or holder.rail then StopMotion(holder) end
+      if holder.rail and (not enabled or (style ~= "FRAME_SCAN" and style ~= "FRAME_BEACON")) then
+        Artwork.RetireGlow(frame, holder.rail)
+      end
+      if holder.frameGlow and (not enabled or style ~= "FRAME_GLOW") then Artwork.RetireGlow(frame, holder.frameGlow) end
+      ClearSoftEdgeMask(holder)
+      holder:Hide()
+    end
+    -- Prepare conditional frame artwork in the normal layout pass. Its
+    -- animation stays stopped until the visibility event shows the holder.
+    if not (preparing and enabled and ((fading and not fade) or (not holder and conf[keys.AnchorTarget] == "HEALTH_FIT")
+      or (style == "FRAME_GLOW" and not (holder and holder.frameGlow))
+      or style == "FRAME_SCAN" or style == "FRAME_BEACON"
+      or (MOTION[style] and (conf.texLayerAnchorTarget == "HEALTH_FIT"
+        or conf.texLayer2AnchorTarget == "HEALTH_FIT" or conf.texLayer3AnchorTarget == "HEALTH_FIT"))))
+      then return enabled end
+    if InCombatLockdown and InCombatLockdown() then
+      Artwork.DeferFit(frame, "layout")
+      return enabled
+    end
+  end
+
+  local visualParent = frame._msufHealthVisualRoot or frame
+  if frame._msufHealthVisualRoot and conf[keys.FollowFrameAlpha] == false then
+    visualParent = MSUF.UF.EnsureHealthVisualRoot(frame, true)
+    if not visualParent then return end
+  end
+  if fading and not fade and InCombatLockdown and InCombatLockdown() then
+    if holder then holder:Hide() end
+    Artwork.DeferFit(frame, "layout")
+    return
+  end
+  if not SyncHolderParent(frame, holder, visualParent) then return end
+  if not holder then
+    if not holders then
+      holders = {}
+      frame._msufTexLayers = holders
+    end
+    holder = PixelLayoutRegion(CreateFrame("Frame", nil, visualParent))
+    holder:EnableMouse(false)
+    if not visible then holder:Hide() end
+    holders[slot] = holder
+  end
+
+  fade = SyncFade(holder, visualParent, fade, fading, conf, keys, event, not unitKey)
+  if not unitKey and fade and frame._msufPreviewCombat then CombatFade(fade, true, "PREVIEW_IN") end
+  PaintSlot(frame, holder, conf, unitKey, keys, style, fade, visible)
 end
 
 -- Nine boundaries, one static texture. Anchor to the whole track, so
@@ -1312,6 +2138,66 @@ function TextureLayer.PaintGroupTenths(frame, bar, enabled, vertical)
   PaintTenths(bar, enabled, vertical, slant)
 end
 
+-- The name and its contrast surface remain in the information lane even
+-- while the decorative layer is fading. Never move or duplicate live text.
+local function PaintNameBanner(frame, conf)
+  local banner = frame._msufNameBanner
+  if not (conf.showName ~= false and conf.texLayerNameBanner and conf.texLayerEnabled and conf.texLayerAnchorTarget == "HEALTH_FIT") then
+    if banner then banner:Hide() end
+    return
+  end
+  if InCombatLockdown and InCombatLockdown() then
+    Artwork.DeferFit(frame, "layout")
+    return
+  end
+  local parent = frame._msufHealthVisualRoot or frame
+  if not banner then
+    banner = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
+    banner:EnableMouse(false)
+    banner:SetAllPoints(frame)
+    local strip = PixelLayoutRegion(banner:CreateTexture(nil, "BACKGROUND"))
+    strip:SetTexture(ART .. "name_banner.png")
+    local stripe = PixelLayoutRegion(banner:CreateTexture(nil, "ARTWORK"))
+    stripe:SetTexture(ART .. "name_accent.png")
+    stripe:SetWidth(16)
+    banner.strip, banner.stripe = strip, stripe
+    frame._msufNameBanner = banner
+  end
+  if banner:GetParent() ~= parent then banner:SetParent(parent) end
+  local right = conf.portraitMode == "RIGHT"
+  if banner.right ~= right then
+    local stripe = banner.stripe
+    stripe:ClearAllPoints()
+    stripe:SetPoint(right and "TOPLEFT" or "TOPRIGHT", frame, right and "TOPRIGHT" or "TOPLEFT", right and -3 or 3, 1)
+    stripe:SetPoint(right and "BOTTOMLEFT" or "BOTTOMRIGHT", frame, right and "BOTTOMRIGHT" or "BOTTOMLEFT", right and -5 or 5, -1)
+    banner.right = right
+  end
+  local clip = frame._msufNameClipFrame
+  local label = clip and clip:IsShown() and clip or frame.nameText
+  local strip = banner.strip
+  -- Use saved, public colour settings only. Class and reaction names stay
+  -- readable on graphite without overwriting existing text settings.
+  local dark = conf.nameColorMode ~= "CUSTOM"
+    or .213 * (conf.nameColorR or 1) + .715 * (conf.nameColorG or 1) + .072 * (conf.nameColorB or 1) > .47
+  if dark ~= banner.dark then
+    if dark then strip:SetVertexColor(.054, .081, .127, .87)
+    else strip:SetVertexColor(1, 1, 1, 1) end
+    banner.dark = dark
+  end
+  local level = (frame.hpBar or parent):GetFrameLevel() + 1
+  if banner:GetFrameLevel() ~= level then banner:SetFrameLevel(level) end
+  strip:ClearAllPoints()
+  if label then
+    strip:SetPoint("TOPLEFT", label, "TOPLEFT", -12, 4)
+    strip:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 12, -4)
+  else
+    strip:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 8, 39)
+    strip:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", 3, 39)
+    strip:SetHeight(30)
+  end
+  banner:Show()
+end
+
 -- Reuse the surface owner's anchors and mask lifecycle. Detached power
 -- shapes have their own silhouette even on otherwise square unit frames.
 local function PaintBarTenths(frame, conf, fromShape)
@@ -1319,7 +2205,7 @@ local function PaintBarTenths(frame, conf, fromShape)
   local hp, power = frame.hpBar, frame.targetPowerBar
   local hpOn, powerOn = conf.healthTenths == true, conf.powerTenths == true
   local kit = MSUF.RoundedSurfaceKit
-  if not fromShape and kit and (conf.healthTenths == "split" or conf.healthTenths == "wide" or frame._msufHealthGap) then
+  if not fromShape and kit and (conf.healthTenths == "split" or conf.healthTenths == "wide" or conf.healthTenths == "angled" or frame._msufHealthGap) then
     local path = kit.HealthGapPath(frame, conf)
     if path ~= frame._msufHealthGap or (path and kit.HealthGapAnchor(frame) ~= frame._msufHealthGapAnchor) then
       if InCombat() then kit.DeferApply() return end
@@ -1349,7 +2235,14 @@ local function PaintBarTenths(frame, conf, fromShape)
 end
 
 function TextureLayer.RefreshTenths(frame, fromShape)
-  PaintBarTenths(frame, ConfForUnitKey(frame.MSUFUnitKey or frame.configKey or frame.unit), fromShape)
+  local conf = ConfForUnitKey(frame.MSUFUnitKey or frame.configKey or frame.unit)
+  PaintBarTenths(frame, conf, fromShape)
+  local bound = frame[BOUND]
+  if not bound then return end
+  local grid = frame.hpBar and frame.hpBar._msufTenths
+  local power = frame._msufArtAnchor == (frame._msufBarLayoutAnchor or frame) and (frame.targetPowerBar or frame.powerBar)
+  local marks = power and power._msufTenths
+  if (grid and not bound[grid]) or (marks and not bound[marks]) then Artwork.FitTrack(frame, conf) end
 end
 
 -- Don't subdivide pips, runes, timers or Devourer's fragment notches.
@@ -1366,23 +2259,57 @@ function TextureLayer.PaintResourceTenths(cp, direction)
   return PaintTenths(bar, enabled, false, direction)
 end
 
-function TextureLayer.PaintSample(frame, unit, hp, hpMax, class, previewConf)
-  frame._msufSceneHP, frame._msufSceneHPMax, frame._msufSceneClass = hp, hpMax, class
-  local conf = previewConf or ConfForUnitKey(unit)
-  PaintBarTenths(frame, conf)
-  for slot = 1, #SLOT_PREFIXES do ApplySlot(frame, conf, nil, slot) end
+-- Preview operates exclusively on the editor scene. No profile writes, events or live-unit changes.
+function TextureLayer.PreviewCombat(frame, active)
+  local conf = frame._msufTexturePreviewConf
+  if not conf or (InCombatLockdown and InCombatLockdown()) then return end
+  local event = active and "PREVIEW_IN" or "PREVIEW_OUT"
+  frame._msufPreviewCombat = active or nil
+  SyncCombatArt(frame, conf, event, false)
+  local holders = frame._msufTexLayers
+  for i = 1, #SLOT_KEYS do
+    local holder = holders and holders[i]
+    if holder and holder._msufFade then CombatFade(holder._msufFade, true, event) end
+  end
 end
 
-local function ApplyToUnitFrame(frame)
+function TextureLayer.PaintSample(frame, unit, hp, hpMax, class, previewConf, layout)
+  local conf = previewConf or ConfForUnitKey(unit)
+  local dataOnly = layout == false and frame._msufTexturePreviewConf == conf and frame._msufSceneClass == class
+  frame._msufSceneHP, frame._msufSceneHPMax, frame._msufSceneClass = hp, hpMax, class
+  if frame._msufPreviewCombat and frame._msufTexturePreviewUnit ~= unit then frame._msufPreviewCombat = nil end
+  frame._msufTexturePreviewUnit = unit
+  frame._msufTexturePreviewConf = conf
+  if dataOnly then
+    for slot = 1, #SLOT_KEYS do
+      local k = SLOT_KEYS[slot]
+      if conf[k.Enabled] == true and (conf[k.ColorMode] == "HEALTH" or conf[k.HealthCondition] == "BELOW"
+        or conf[k.HealthLowAlphaEnabled] == true) then
+        ApplyHealthStateSlot(frame, conf, nil, slot, hp, hpMax)
+      end
+    end
+    return
+  end
+  PaintBarTenths(frame, conf)
+  if conf.texLayerNameBanner or frame._msufNameBanner then PaintNameBanner(frame, conf) end
+  for slot = 1, #SLOT_PREFIXES do ApplySlot(frame, conf, nil, slot) end
+  if frame[BOUND] or conf.texLayerAnchorTarget == "HEALTH_FIT" or conf.texLayer2AnchorTarget == "HEALTH_FIT"
+    or conf.texLayer3AnchorTarget == "HEALTH_FIT" then Artwork.FitTrack(frame, conf) end
+end
+
+local function ApplyToUnitFrame(frame, event)
   if not frame or frame._msufIsGroupFrame == true then return end
   local unitKey = frame.MSUFUnitKey
   if not unitKey then return end
   local conf = ConfForUnitKey(unitKey)
   if not conf then return end
   PaintBarTenths(frame, conf)
+  if conf.texLayerNameBanner or frame._msufNameBanner then PaintNameBanner(frame, conf) end
   for slot = 1, #SLOT_PREFIXES do
     -- Only enabled but hidden slots can first need a different parent during lockdown.
-    if ApplySlot(frame, conf, unitKey, slot) == true and frame._msufHealthVisualRoot then
+    local layers = frame._msufTexLayers
+    if (conf[SLOT_KEYS[slot].Enabled] or (layers and layers[slot]))
+      and ApplySlot(frame, conf, unitKey, slot, event, true) == true and frame._msufHealthVisualRoot then
       local parent = frame._msufHealthIndependentVisualRoot or frame._msufPreparedIndependentRoot
       if conf[SLOT_KEYS[slot].FollowFrameAlpha] == false then
         parent = parent or UF.EnsureHealthVisualRoot(frame, true, true)
@@ -1392,6 +2319,8 @@ local function ApplyToUnitFrame(frame)
       if parent and frame._msufTexLayers then SyncHolderParent(frame, frame._msufTexLayers[slot], parent) end
     end
   end
+  if frame[BOUND] or conf.texLayerAnchorTarget == "HEALTH_FIT" or conf.texLayer2AnchorTarget == "HEALTH_FIT"
+    or conf.texLayer3AnchorTarget == "HEALTH_FIT" then Artwork.FitTrack(frame, conf) end
 end
 TextureLayer.ApplyToUnitFrame = ApplyToUnitFrame
 
@@ -1450,7 +2379,7 @@ local function ApplyClassColorSlot(frame, conf, unitKey, slot)
   ApplyBaseColor(holder, tex, r, g, b)
 end
 
-local function ApplyHealthStateSlot(frame, conf, unit, slot, hp, maxHP, r, g, b)
+ApplyHealthStateSlot = function(frame, conf, unit, slot, hp, maxHP, r, g, b)
   local keys = SLOT_KEYS[slot]
   if conf[keys.Enabled] ~= true then return end
   local holders = frame._msufTexLayers
@@ -1541,6 +2470,7 @@ local function RecomputeDriverNeeds(frames)
         end
       else
         for i = 1, #DYNAMIC_MASK_FIELDS do frame[DYNAMIC_MASK_FIELDS[i]] = nil end
+        frame._msufFadeHealth = nil
         frame._msufTexLayerHealthMask = nil
         frame._msufTexLayerHealthColorMask = nil
         frame._msufTexLayerHealthDirectGradientMask = nil
@@ -1564,6 +2494,7 @@ RefreshDynamicMask = function(maskField, colorOnly, event)
       local unitKey = frame.MSUFUnitKey
       local conf = unitKey and ConfForUnitKey(unitKey)
       if conf then
+        if event and frame._msufFadeHealth then SelectHealthDemand(frame, frame._msufFadeHealth, event) end
         if colorOnly then
           ApplyMask(frame, conf, unitKey, mask, ApplyClassColorSlot)
         else
@@ -1636,7 +2567,10 @@ UF.RegisterDecorator("TextureLayer", {
   OnEvent = DriverOnEvent,
   OnVisualChanged = function(frame, event, unit)
     if event == "commit" then return RefreshUnitTextureLayers(unit) end
-    if event == "layout" then return ApplyDecorator(frame) end
+    if event == "layout" or event == "barAnchor" then return ApplyDecorator(frame) end
+    if (event == "healthFx" or event == "barGloss") and frame and frame[BOUND] then
+      return Artwork.FitTrack(frame, ConfForUnitKey(frame.MSUFUnitKey))
+    end
     if event == "MSUF_COLOR_CHANGE" then RefreshClassColors(unit) end
     return false
   end,

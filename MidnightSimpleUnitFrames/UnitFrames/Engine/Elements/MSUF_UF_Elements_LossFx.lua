@@ -496,6 +496,18 @@ local function GrowingSide(bar)
   return reverse and "LEFT" or "RIGHT", false
 end
 
+function Common.AnchorImpactLight(bar, light)
+  local side, vertical = GrowingSide(bar)
+  local fill = bar:GetStatusBarTexture()
+  if light.impactSide == side and light.impactFill == fill then return end
+  local points = GLOW_ANCHORS[side]
+  light:ClearAllPoints()
+  light:SetPoint(points[1], fill, points[1], 0, 0)
+  light:SetPoint(points[2], fill, points[2], 0, 0)
+  if vertical then light:SetHeight(4) else light:SetWidth(4) end
+  light.impactSide, light.impactFill = side, fill
+end
+
 local function AnchorGlow(glow, fill, side, vertical)
   local points = GLOW_ANCHORS[side]
   glow:ClearAllPoints()
@@ -1284,6 +1296,19 @@ end
 -- old is the value the bar was last handed (_msufShownValue), kept for
 -- forwarding: on 12.2 bar:GetValue() answers an untagged secret that SetValue
 -- refuses while tainted.
+-- The normal trail remains available when the health delta is private.
+local function ImpactThreshold(bar, previous, current)
+  if issecretvalue(previous) or issecretvalue(current) or type(previous) ~= "number" or type(current) ~= "number" then return end
+  if current >= previous then return end
+  local _, maximum = bar:GetMinMaxValues()
+  if issecretvalue(maximum) or type(maximum) ~= "number" or maximum <= 0 then return end
+  if previous - current >= maximum * bar._msufImpactThreshold then
+    local pulse = bar._msufImpactLight.pulse
+    pulse:Stop()
+    pulse:Play()
+  end
+end
+
 local function LossFxSetValue(bar, value, interpolation)
   local native = bar._msufNativeSetValue
   local old = bar._msufShownValue
@@ -1297,6 +1322,7 @@ local function LossFxSetValue(bar, value, interpolation)
   -- A plain value the bar already holds (a preview repaint, a repeated event)
   -- is no change: nothing starts. Secret values are never compared.
   if not issecretvalue(value) and not issecretvalue(old) and old == value then return end
+  if bar._msufImpactThreshold then ImpactThreshold(bar, old, value) end
   local gain = bar._msufGainFx
   if gain then StartGain(bar, gain, old) end
   local play = bar._msufTrailPlay
@@ -1342,6 +1368,11 @@ local function LossFxSetMinMaxValues(bar, minValue, maxValue)
 end
 
 Common.ResolveHealthChange = ResolveHealthChange
+function Common.CanFlashImpact(conf)
+  local loss = LossStyleOf(conf)
+  return (LOSS[loss].trail ~= nil and loss ~= "chunked") or GainStyleOf(conf) ~= "none"
+    or (EDGE[conf.healthEdgeStyle] or EDGE.none) ~= EDGE.none
+end
 Common.LossFxActive = Active
 Common.LossFxBind = Bind
 Common.LossFxRelease = Release

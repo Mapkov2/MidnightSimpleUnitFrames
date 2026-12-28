@@ -845,6 +845,10 @@ function Status.GetUnitlessEvents()
   return EMPTY_EVENTS
 end
 
+function UF.RefreshCompactLevel(frame)
+  Runtime.UpdateIdentityTexts(frame, frame.MSUFSpec.status)
+end
+
 function Status.Apply(frame, spec)
   if frame then
     frame._msufStatusTextValue = nil

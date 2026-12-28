@@ -4939,3 +4939,39 @@ zhCN weak = 框体 图标 文字 颜色 大小 数字
 zhTW weak = 框架 圖示 文字 顏色 大小 數字
 koKR weak = 프레임 아이콘 텍스트 색상 크기 숫자
 ]]
+
+-- deDE words per setting; only a deDE client keeps them after load.
+if GetLocale and GetLocale() == "deDE" then
+    Data.LOCALE_SETTING_WORDS_LOCALE = "deDE"
+    Data.LOCALE_SETTING_WORDS = [[
+menu2.gf_layout.group.field.deadskull	tot totenkopf gestorben todessymbol gruppe text leiche raid
+menu2.uf_*.unit.texture_layer.combatlevel	stufe ausblenden level verstecken kampfbeginn zahl entfernen gegnerstufe spielerstufe kampf stufenanzeige
+menu2.uf_*.unit.texture_layer.combatportrait	portraet verkleinern kleineres bild gesicht kopf kampfbeginn kompakt portraitgroesse charakterbild
+menu2.uf_*.unit.texture_layer.combatrail	blaue linie streifen unterkante restanzeige balkenrand kampfmodus leiste behalten rahmen weg
+menu2.uf_*.unit.texture_layer.impact	schaden treffer aufblitzen hp verlust aufleuchten verletzung warnung grosse hits
+menu2.uf_*.unit.texture_layer.includepower	mana einschliessen ressourcenleiste energie wut rahmen anpassen balken einbetten kombiniertes leben manaleiste
+menu2.uf_*.unit.texture_layer.namebanner	name hintergrund namensschild schraeg lesbarkeit kontrast schrift unterlegen streifen spielername
+menu2.uf_*.unit.texture_layer.returnflash	kampfende aufleuchten rahmen zurueck pulsieren aufblitzen rueckkehr kampf effekt
+menu2.uf_*.unit.texture_layer.shieldpulse	absorption schildgewinn pulsieren barriere schutzschild aufleuchten absorb heilung
+menu2.uf_*.unit.texture_layer.transition	ausblenden einschieben richtung kampfbeginn herausfahren gleiten einblenden animation
+menu2.uf_*.unit.texture_layer.transitionspeed	tempo schneller langsamer dauer zeit einblendgeschwindigkeit schieben kampfwechsel
+]]
+end
+
+-- enUS words per setting; only a enUS client keeps them after load.
+if GetLocale and GetLocale() == "enUS" then
+    Data.LOCALE_SETTING_WORDS_LOCALE = "enUS"
+    Data.LOCALE_SETTING_WORDS = [[
+menu2.gf_layout.group.field.deadskull	death bones died icon party raid replace text deceased
+menu2.uf_*.unit.texture_layer.combatlevel	level number suppress fighting remove player target entering combat disappear
+menu2.uf_*.unit.texture_layer.combatportrait	smaller face character image scale down portrait size compact fighting head combat start
+menu2.uf_*.unit.texture_layer.combatrail	blue stripe bottom edge thin strip rail border stay visible fighting bar outline
+menu2.uf_*.unit.texture_layer.impact	hit health loss burst warning hurt impact glow critical strike
+menu2.uf_*.unit.texture_layer.includepower	mana resource bar energy rage fit both bars connected frame height combined
+menu2.uf_*.unit.texture_layer.namebanner	name background diagonal contrast readable text backdrop label player tilted
+menu2.uf_*.unit.texture_layer.returnflash	leave combat reappear highlight glow pulse end fight reveal return effect
+menu2.uf_*.unit.texture_layer.shieldpulse	absorb barrier protection pulse glow new shield shielding absorption
+menu2.uf_*.unit.texture_layer.transition	slide fade direction move away fighting entrance exit animation
+menu2.uf_*.unit.texture_layer.transitionspeed	duration faster slower timing slide speed fade time animation length delay
+]]
+end

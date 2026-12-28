@@ -30,6 +30,428 @@ local function HealthCalls()
 end
 layers.Refresh("target")
 local static = HealthCalls()
+do
+    local old = w.env.MSUF_DB.target
+    local trial = {}
+    for key, value in pairs(old) do trial[key] = value end
+    w.env.MSUF_DB.target = trial
+    local path = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\TextureLayers\\msuf_texlayer_"
+    trial.texLayerSourceMode, trial.texLayerCustomTexturePath = "PACK", path .. "midnight_vector.png"
+    trial.texLayerAnchorTarget, trial.texLayerSizeMode = "HEALTH_FIT", "MANUAL"
+    trial.texLayerWidth, trial.texLayerHeight = 17, 7
+    trial.texLayerOffsetX, trial.texLayerOffsetY = 250, -90
+    local bar = frame.hpBar
+    local bw, bh = bar:GetWidth(), bar:GetHeight()
+    bar:SetSize(335, 36)
+    layers.Refresh("target")
+    local point, parent, relative, x, y = holder:GetPoint(1)
+    assert(parent == bar and point == "CENTER" and relative == "CENTER", "fit must use the whole HP track")
+    assert(holder:GetWidth() > 385 and holder:GetWidth() < 430 and holder:GetHeight() < 175 and holder:GetHeight() > 100)
+    assert(holder.joint and holder.joint:IsShown() and holder.joint:GetTexture():find("_joint.png", 1, true))
+    assert(math.abs(x) < 10 and math.abs(y) < 4 and not holder.scripts.OnUpdate)
+    local fill = bar:GetStatusBarTexture()
+    local original = assert(frame._msufArtBound[fill])
+    assert(original:GetTexture():find("midnight_vector_0.png", 1, true))
+    do
+        -- A fill effect never displaces explicitly selected artwork.
+        local faults = {}
+        local function check(ok, label) if not ok then faults[#faults+1] = label end end
+        local saved = trial.texLayerMotion
+        trial.texLayerMotion = "SWEEP"
+        Apply()
+        local overlay = holder.fillEffect
+        check(holder.tex:GetTexture() == trial.texLayerCustomTexturePath and holder.joint:IsShown(), "artwork replaced")
+        check(frame._msufArtBound and frame._msufArtBound[fill] and overlay and frame._msufArtBound[overlay.tex], "lost HP contour")
+        check(overlay and overlay.motion.group:IsPlaying() and not overlay.scripts.OnUpdate, "missing independent sweep")
+        trial.texLayerMotion = saved
+        Apply()
+        check(not overlay or (not overlay:IsShown() and not overlay.motion.group:IsPlaying()
+            and not frame._msufArtBound[overlay.tex]), "stale sweep after Off")
+        trial.texLayerVisibility = "FADE_OOC"
+        trial.texLayerTransition, trial.texLayerTransitionSpeed = "LEFT", 2
+        layers.Refresh("target")
+        local fade = holder._msufFade
+        local dispatch = w.UF.Decorators.TextureLayer.OnEvent
+        dispatch(nil, "PLAYER_REGEN_DISABLED")
+        check(fade.slide and fade.slide:GetDuration() == .1 and fade.blend:GetDuration() == .1, "no native exit")
+        fade.group:Stop()
+        fade.group:GetScript("OnFinished")(fade.group)
+        dispatch(nil, "PLAYER_REGEN_ENABLED")
+        check(fade.slide and fade.slide:GetDuration() == .18 and fade.blend:GetDuration() == .18, "no native entrance")
+        trial.texLayerVisibility, trial.texLayerTransition, trial.texLayerTransitionSpeed = "ALWAYS", nil, nil
+        layers.Refresh("target")
+        local kit = w.core.RoundedSurfaceKit
+        trial.healthTenths = "angled"
+        local cut = kit.HealthGapPath(frame, trial)
+        check(cut and cut:find("_angled.png", 1, true), "no slanted segments")
+        trial.healthTenths = nil
+        trial.texLayerNameBanner = true
+        Apply()
+        local banner = frame._msufNameBanner
+        check(banner and banner:IsShown() and banner.stripe:IsShown(), "missing name banner")
+        local mode,r,g,b=trial.nameColorMode,trial.nameColorR,trial.nameColorG,trial.nameColorB
+        trial.nameColorMode,trial.nameColorR,trial.nameColorG,trial.nameColorB="CUSTOM",1,1,1
+        Apply()
+        check(banner.dark and banner:GetFrameLevel()>bar:GetFrameLevel(), "default white label has no contrast")
+        trial.nameColorR,trial.nameColorG,trial.nameColorB=.04,.08,.14
+        Apply()
+        check(not banner.dark, "dark label needs light ribbon")
+        trial.nameColorMode,trial.nameColorR,trial.nameColorG,trial.nameColorB=mode,r,g,b
+        trial.showName = false
+        Apply()
+        check(not banner:IsShown(), "banner without a name")
+        trial.showName = true
+        local parent = frame._msufHealthVisualRoot
+        frame._msufHealthVisualRoot = w.env.CreateFrame("Frame", nil, frame)
+        local clip = frame._msufNameClipFrame
+        frame._msufNameClipFrame = w.env.CreateFrame("Frame", nil, frame)
+        Apply()
+        check(banner:GetParent() == frame._msufHealthVisualRoot, "banner ignores root")
+        check(select(2,banner.strip:GetPoint(1)) == frame._msufNameClipFrame, "oversized label")
+        frame._msufHealthVisualRoot, frame._msufNameClipFrame = parent, clip
+        trial.texLayerVisibility = "FADE_OOC"
+        layers.PaintSample(frame, "target", 40, 100, "MAGE", trial)
+        check(holder._msufFade and holder._msufFade:IsShown(), "dormant preview after reattach")
+        frame._msufSceneHP, frame._msufTexturePreviewConf, frame._msufSceneClass = nil,nil,nil
+        trial.texLayerVisibility = "FADE_COMBAT"
+        layers.Refresh("target")
+        local inverse = holder._msufFade
+        check(inverse and inverse.goal == 0, "combat-only idle")
+        w.env.MSUF_UnitEditModeActive=true
+        Apply()
+        check(inverse and inverse.goal == 1 and inverse:IsShown(), "invisible in edit mode")
+        w.env.MSUF_UnitEditModeActive=false
+        Apply()
+        dispatch(nil, "PLAYER_REGEN_DISABLED")
+        check(inverse and inverse.goal == 1 and inverse:IsShown(), "combat-only enter")
+        dispatch(nil, "PLAYER_REGEN_ENABLED")
+        trial.texLayerVisibility = "ALWAYS"
+        layers.Refresh("target")
+        check(w.UF.Shared.NormalizePortraitShape("SHIELD") == "SHIELD", "shield portrait option")
+        trial.texLayerNameBanner = nil
+        Apply()
+        check(not banner or not banner:IsShown(), "banner persisted after reset")
+        assert(#faults == 0, table.concat(faults, ", "))
+    end
+    local width, height = holder:GetWidth(), holder:GetHeight()
+    trial.texLayerMirrorH, trial.texLayerMirrorV = true, true
+    bar:SetSize(670, 72)
+    Apply()
+    local _, _, _, mx, my = holder:GetPoint(1)
+    assert(frame._msufArtBound[fill] == original and original:GetTexture():find("midnight_vector_3.png", 1, true))
+    assert(mx == -2*x and my == -2*y and holder:GetWidth() == 2*width and holder:GetHeight() == 2*height)
+    bar:SetSize(bw, bh)
+    local function SameCost()
+        assert(not frame._msufTexLayerHealthMask and not holder.scripts.OnUpdate)
+        local calls = HealthCalls()
+        for api, count in pairs(calls) do assert(static[api] == count, api .. " extra cost") end
+        for api, count in pairs(static) do assert(calls[api] == count, api .. " changed") end
+    end
+    Apply()
+    SameCost()
+    -- Only a real embedded power track shares the frame opening.
+    local spec, previousBar, previousBG = frame.MSUFSpec, frame.targetPowerBar, frame.powerBarBG
+    local oldPower, missing = spec.power, frame._msufPowerResourceMissing
+    local power = w.env.CreateFrame("StatusBar", nil, frame)
+    power:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    local powerFill = assert(power:GetStatusBarTexture())
+    frame.targetPowerBar, frame.powerBarBG = power, power:CreateTexture(nil, "BACKGROUND")
+    spec.power = { enabled = true, embed = true }
+    frame._msufPowerResourceMissing = nil
+    trial.powerTenths = true
+    local function CheckFit(both)
+        Apply()
+        local anchor = both and frame or bar
+        assert(select(2, holder:GetPoint(1)) == anchor, "wrong power fit anchor")
+        assert(frame._msufArtAnchor == anchor and frame._msufArtBound[fill])
+        assert((frame._msufArtBound[powerFill] ~= nil) == both, "power mask")
+        assert((frame._msufArtBound[frame.powerBarBG] ~= nil) == both, "power background")
+        local grid = assert(power._msufTenths)
+        assert((frame._msufArtBound[grid] ~= nil) == both, "power marks must follow the power mask")
+        assert(math.abs(holder:GetHeight() - height * anchor:GetHeight() / 36) < .001)
+    end
+    CheckFit(false)
+    trial.texLayerIncludePower = true
+    CheckFit(true)
+    SameCost()
+    do
+        local prev = frame._msufBarLayoutAnchor
+        local snapped = w.env.CreateFrame("Frame", nil, frame)
+        snapped:SetSize(333, 35)
+        frame._msufBarLayoutAnchor = snapped
+        Apply()
+        assert(frame._msufArtAnchor == snapped and select(2, holder:GetPoint(1)) == snapped, "fit ignores the actual bar inset")
+        assert(frame._msufArtBound[powerFill] and frame._msufArtBound[fill])
+        if flavor == "Mainline" then
+            local borders = w.UF.elements.Borders
+            local overlay = frame.MSUFBorderOverlay
+            frame.MSUFBorderOverlay = overlay or snapped
+            borders.RefreshPixelGeometry(frame, true, 1, 1)
+            assert(frame._msufBarLayoutAnchor == nil and frame._msufArtAnchor == frame, "stale mask on pixel anchor change")
+            assert(select(2, holder:GetPoint(1)) == frame, "artwork kept the old snap offset")
+            frame.MSUFBorderOverlay = overlay
+            w.UF.elements.Health.SetLayoutAnchor(frame, prev)
+            Apply()
+        end
+        trial.texLayerVisibility = "FADE_OOC"
+        layers.Refresh("target")
+        local fade = assert(holder._msufFade, "no native combat blend")
+        local hover = assert(frame._msufArtHover)
+        w.core.Highlight.UnitEnter(frame)
+        assert(hover:IsShown() and not (frame._msufHL and frame._msufHL:IsShown()))
+        w.core.Highlight.UnitLeave(frame)
+        assert(not hover:IsShown())
+        -- The headless clock has no animation sampler. Reverse at 40% of the exit.
+        function fade.blend:GetProgress() return .4 end
+        local bound = frame._msufArtBound[fill]
+        assert(bound and not fade.group:IsPlaying() and fade:IsShown())
+        locked = true
+        w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+        assert(fade.group:IsPlaying() and fade.goal == 0 and not fade.scripts.OnUpdate)
+        assert(frame._msufArtBound[fill] == bound and frame._msufArtBound[powerFill])
+        SameCost()
+        locked = false
+        w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+        assert(fade.goal == 1 and fade:IsShown())
+        assert(fade:GetAlpha() == fade.start)
+        assert(fade.start == .6 and math.abs(fade.blend:GetDuration() - .144) < .001)
+        local function Finish()
+            fade.group:Stop()
+            fade.group:GetScript("OnFinished")(fade.group)
+        end
+        Finish()
+        assert(fade:IsShown() and fade:GetAlpha() == 1)
+        w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+        Finish()
+        assert(not fade:IsShown() and fade:GetAlpha() == 0 and frame._msufArtBound[fill] == bound)
+        w.core.Highlight.UnitEnter(frame)
+        assert(hover:IsVisible() and hover:GetParent() == bar and frame._msufArtBound[hover], "combat hover")
+        w.core.Highlight.UnitLeave(frame)
+        w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+        assert(fade:IsShown() and fade.start == 0 and fade.group:IsPlaying())
+        trial.texLayerVisibility = "ALWAYS"
+        frame._msufBarLayoutAnchor = prev
+        layers.Refresh("target")
+        assert(not fade.group:IsPlaying() and holder:IsShown() and holder:GetParent() ~= fade)
+        trial.texLayerVisibility = "FADE_OOC"
+        layers.Refresh("target")
+        assert(holder._msufFade == fade and fade:IsShown() and holder:GetParent() == fade)
+        trial.texLayerVisibility = "ALWAYS"
+        layers.Refresh("target")
+    end
+    do
+        -- A second layer may still need live health while the first is hidden.
+        trial.texLayerVisibility = "FADE_OOC"
+        trial.texLayerHealthLowAlphaEnabled = true
+        trial.texLayerHealthLowAlpha, trial.texLayerHealthThreshold = .22, .55
+        trial.texLayerRoundedClip, trial.texLayerEdgeSoftness = true, .12
+        layers.Refresh("target")
+        local joint = assert(holder.joint)
+        local soft = holder.softEdgeMaskedTextures and holder.softEdgeMaskedTextures[joint]
+        local clipped = joint._msufTextureLayerRoundedClip
+        local dispatch = w.UF.Decorators.TextureLayer.OnEvent
+        assert(frame._msufTexLayerHealthMask == 1)
+        locked = true
+        dispatch(nil, "PLAYER_REGEN_DISABLED")
+        local asleep = not frame._msufTexLayerHealthMask and not frame._msufSurfaceHealthUpdate
+        assert(asleep and soft and clipped, "hidden HP idle=" .. tostring(asleep)
+            .. ", joint soft=" .. tostring(not not soft) .. ", joint clip=" .. tostring(not not clipped))
+        SameCost()
+        locked = false
+        dispatch(nil, "PLAYER_REGEN_ENABLED")
+        assert(frame._msufTexLayerHealthMask == 1 and frame._msufSurfaceHealthUpdate)
+        trial.texLayer2Enabled, trial.texLayer2HealthCondition = true, "BELOW"
+        layers.Refresh("target")
+        assert(frame._msufTexLayerHealthMask == 3)
+        locked = true
+        dispatch(nil, "PLAYER_REGEN_DISABLED")
+        assert(frame._msufTexLayerHealthMask == 2 and frame._msufSurfaceHealthUpdate)
+        locked = false
+        dispatch(nil, "PLAYER_REGEN_ENABLED")
+        assert(frame._msufTexLayerHealthMask == 3)
+        trial.texLayer2Enabled, trial.texLayer2HealthCondition = false, nil
+        trial.texLayerHealthLowAlphaEnabled, trial.texLayerVisibility = false, "ALWAYS"
+        trial.texLayerRoundedClip, trial.texLayerEdgeSoftness = false, 0
+        layers.Refresh("target")
+        assert(not joint._msufTextureLayerRoundedClip and not holder.softEdgeMaskedTextures[joint])
+        SameCost()
+    end
+    spec.power.detached = true
+    CheckFit(false)
+    spec.power.detached, spec.power.embed = false, false
+    CheckFit(false)
+    spec.power.embed, spec.power.enabled = true, false
+    CheckFit(false)
+    spec.power.enabled, frame._msufPowerResourceMissing = true, true
+    -- Hidden resource: full-size HP and stable outer bounds through its return.
+    CheckFit(true)
+    frame._msufPowerResourceMissing = false
+    CheckFit(true)
+    trial.texLayerIncludePower = false
+    CheckFit(false)
+    trial.texLayerIncludePower, trial.powerTenths = nil, nil
+    frame.targetPowerBar, frame.powerBarBG = previousBar, previousBG
+    spec.power, frame._msufPowerResourceMissing = oldPower, missing
+    -- Light on the filled portion is a separate texture. It must not
+    -- illuminate the empty corners of a slanted frame.
+    trial.texLayer2Enabled, trial.texLayer2Motion = true, "SWEEP"
+    trial.texLayer2MotionClip = true
+    local fx, free = bar:CreateTexture(), bar:CreateTexture()
+    free._msufFxFree = true
+    local effects = frame._msufHealthFxRegions
+    frame._msufHealthFxRegions = { fx, free }
+    Apply()
+    local second = frame._msufTexLayers[2]
+    local beam = second.tex
+    assert(frame._msufArtBound[beam], "HP animation escapes the artwork contour")
+    assert(frame._msufArtBound[fx] and not frame._msufArtBound[free], "in-bar flash or free particles")
+    assert(second.motion.region == fill and not second.scripts.OnUpdate)
+    local firstBeam = frame._msufArtBound[beam]
+    trial.texLayer2Motion = "WAVE"
+    Apply()
+    assert(frame._msufArtBound[beam] == firstBeam, "motion replacement recreated a mask")
+    trial.texLayer2Motion = "NONE"
+    Apply()
+    assert(not frame._msufArtBound[beam], "former HP overlay still clips decoration")
+    -- A new flat layer has no gradients. Once used, all gradient regions
+    -- must retire both on disable and when changing to a moving fill.
+    assert(not second.grads)
+    trial.texLayer2GradientEnabled, trial.texLayer2GradientDirLeft = true, true
+    Apply()
+    local gradients = assert(second.grads)
+    assert(gradients.right:IsShown() and gradients.left:IsShown())
+    trial.texLayer2GradientEnabled = false
+    Apply()
+    assert(not gradients.right:IsShown() and not gradients.left:IsShown())
+    trial.texLayer2GradientEnabled, trial.texLayer2GradientDirLeft = true, false
+    Apply()
+    assert(gradients.right:IsShown() and not gradients.left:IsShown())
+    trial.texLayer2Motion = "SWEEP"
+    Apply()
+    assert(not gradients.right:IsShown())
+    trial.texLayer2Motion, trial.texLayer2GradientEnabled = "NONE", false
+    Apply()
+    frame._msufHealthFxRegions = effects
+    trial.texLayer2Motion, trial.texLayer2Enabled = nil, false
+    trial.texLayerMotion = "FRAME_GLOW"
+    Apply()
+    local glow = assert(holder.frameGlow, "missing native frame animation")
+    assert(glow.group:IsPlaying() and glow.group.looping == "BOUNCE" and not holder.motion)
+    SameCost()
+    trial.texLayerMotionStrength = 0
+    Apply()
+    assert(not glow.group:IsPlaying())
+    trial.texLayerMotionStrength = 0.6
+    Apply()
+    assert(glow.group:IsPlaying())
+    holder.scripts.OnHide(holder)
+    assert(not glow.group:IsPlaying())
+    holder.scripts.OnShow(holder)
+    assert(glow.group:IsPlaying())
+    trial.texLayerRoundedClip = true
+    Apply()
+    trial.texLayerRoundedClip = false
+    trial.texLayerMotion = "NONE"
+    Apply()
+    assert(not glow.tex._msufTextureLayerRoundedClip, "retired glow kept a clip request")
+    trial.texLayerMotion, trial.texLayerMotionReverse = "FRAME_SCAN", true
+    trial.texLayerMirrorH, trial.texLayerMirrorV = false, false
+    Apply()
+    local rail = assert(holder.rail, "missing rail")
+    assert(rail.active and rail.group:IsPlaying() and rail.reverse and not glow.group:IsPlaying())
+    assert(rail.mask:GetTexture():find("midnight_vector_0.png", 1, true) and rail.tex ~= holder.tex)
+    assert(not frame._msufArtBound[rail.tex] and not holder.scripts.OnUpdate)
+    trial.texLayerAlpha, trial.texLayerHealthLowAlphaEnabled, trial.texLayerHealthLowAlpha = 0, true, 0
+    Apply()
+    assert(not rail.group:IsPlaying(), "both opacity endpoints are zero")
+    trial.texLayerAlpha, trial.texLayerHealthLowAlphaEnabled = 1, false
+    Apply()
+    local scan = rail.group
+    SameCost()
+    trial.texLayerMirrorH = true
+    Apply()
+    assert(rail.mask:GetTexture():find("midnight_vector_1.png", 1, true))
+    holder.scripts.OnHide(holder)
+    assert(not scan:IsPlaying())
+    holder.scripts.OnShow(holder)
+    assert(scan:IsPlaying())
+    trial.texLayerMotion = "FRAME_BEACON"
+    Apply()
+    assert(rail.group ~= scan and rail.group:IsPlaying() and not scan:IsPlaying() and not rail.reverse)
+    trial.texLayerMotionStrength = 0
+    Apply()
+    assert(not rail.group:IsPlaying() and not rail.tex:IsShown())
+    trial.texLayerMotionStrength = .6
+    trial.texLayerCustomTexturePath = "Interface\\Example\\Art"
+    Apply()
+    assert(not rail.active and glow.group:IsPlaying(), "unknown frame must retain glow")
+    local stop = glow.group.Stop
+    glow.group.Stop = function() error("unchanged fallback glow was stopped") end
+    Apply()
+    glow.group.Stop = stop
+    trial.texLayerCustomTexturePath = path .. "midnight_vector.png"
+    trial.texLayerMotion = "NONE"
+    Apply()
+    assert(not rail.active and not glow.group:IsPlaying())
+    trial.texLayer3Enabled, trial.texLayer3Visibility = true, "COMBAT"
+    trial.texLayer3AnchorTarget, trial.texLayer3Motion = "HEALTH_FIT", "FRAME_GLOW"
+    trial.texLayer3SourceMode, trial.texLayer3CustomTexturePath = "PACK", trial.texLayerCustomTexturePath
+    layers.Refresh("target")
+    local prepared = assert(frame._msufTexLayers[3], "missing combat artwork")
+    local pulse = assert(prepared.frameGlow, "first combat reveal creates a glow")
+    assert(not prepared:IsShown() and not pulse.group:IsPlaying())
+    locked = true
+    w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+    assert(prepared:IsShown() and prepared.frameGlow == pulse and pulse.group:IsPlaying())
+    locked = false
+    w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+    assert(not prepared:IsShown() and not pulse.group:IsPlaying())
+    trial.texLayer3Motion = "FRAME_SCAN"
+    layers.Refresh("target")
+    local hidden = assert(prepared.rail)
+    assert(not hidden.group:IsPlaying())
+    locked = true
+    trial.texLayer3Visibility, trial.texLayer3MirrorV = "OOC", true
+    layers.Refresh("target")
+    assert(hidden.orientation == 1)
+    locked = false
+    w.h:Event("PLAYER_REGEN_ENABLED")
+    assert(hidden.orientation == 3 and hidden.group:IsPlaying(), "prewarm after lockdown")
+    trial.texLayer3Visibility = "COMBAT"
+    layers.Refresh("target")
+    locked = true
+    w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+    assert(hidden.group:IsPlaying() and prepared.rail == hidden)
+    locked = false
+    w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+    assert(not hidden.group:IsPlaying())
+    trial.texLayer3Enabled = false
+    trial.texLayerSourceMode, trial.texLayerTexture = "SHAREDMEDIA", "Flat"
+    Apply()
+    assert(not glow.group:IsPlaying() and not glow.tex:IsShown())
+    assert(not frame._msufArtBound)
+    trial.texLayerSourceMode = "PACK"
+    trial.texLayerCustomTexturePath = path .. "min_base_eclipse_arc.png"
+    locked = true
+    layers.Refresh("target")
+    assert(not frame._msufArtBound, "created a protected mask in combat")
+    w.h:Event("PLAYER_REGEN_ENABLED")
+    assert(not frame._msufArtBound, "lockdown race")
+    locked = false
+    w.h:Event("PLAYER_REGEN_ENABLED")
+    assert(frame._msufArtBound[fill]:GetTexture():find("eclipse_arc", 1, true))
+    trial.texLayerTargetOnly = true
+    Apply()
+    assert(not frame._msufArtBound, "hidden frame left a cutout")
+    trial.texLayerTargetOnly, trial.texLayerSourceMode = false, "SHAREDMEDIA"
+    Apply()
+    assert(holder:GetWidth() == bw and holder:GetHeight() == bh, "stale frame aperture after switching source")
+    trial.texLayerAnchorTarget = "FRAME"
+    Apply()
+    assert(holder:GetWidth() == 17 and holder:GetHeight() == 7, "lost manual values")
+    w.env.MSUF_DB.target = old
+    layers.Refresh("target")
+end
 assert(not frame.hpBar._msufTenths)
 conf.healthTenths, conf.powerTenths = true, true
 conf.texLayerMotion = "SWEEP"
@@ -605,5 +1027,59 @@ do
     w.S.pct = oldPct
     UF.frames.player, db.player = oldFrame, oldConf
     layers.Refresh("player")
+end
+-- Exercise the real edge renderer with identical colours on a source change.
+do
+    local borders = w.UF.elements.Borders
+    local refresh = w.core.Require("MSUF_RefreshSquareFrameBorderVisual", "texture_motion_smoke")
+    local db = w.env.MSUF_DB.target
+    db.texLayerEnabled, db.texLayerVisibility = true, "ALWAYS"
+    db.texLayerAnchorTarget, db.texLayerSourceMode, db.texLayerMotion = "HEALTH_FIT", "PACK", "NONE"
+    db.texLayerCustomTexturePath = "Interface\\AddOns\\MidnightSimpleUnitFrames\\Media\\TextureLayers\\msuf_texlayer_midnight_vector.png"
+    db.texLayerTargetOnly, db.texLayerHealthLowAlphaEnabled, db.texLayerAlpha = false, false, 1
+    db.texLayerHealthCondition, db.texLayerCropMode = "ALWAYS", "FULL"
+    if not frame.MSUFBorderEdges then borders.Create(frame) end
+    frame._msufBorderShown, frame._msufBorderVisualSource = true, "normal"
+    frame._msufBorderR, frame._msufBorderG, frame._msufBorderB, frame._msufBorderA = 0, 0, 0, 1
+    frame._msufRUFModernBorderSuppressed = nil
+    refresh(frame)
+    Apply()
+    assert(frame._msufArtPath and not frame.MSUFBorderEdges.left:IsShown(), "square normal outline over fitted art")
+    frame._msufBorderVisualSource = "aggro"
+    refresh(frame)
+    assert(frame.MSUFBorderEdges.left:IsShown(), "lost warning border")
+    frame._msufBorderVisualSource = "normal"
+    refresh(frame)
+    db.texLayerEnabled = false
+    Apply()
+    assert(not frame._msufArtHover and frame.MSUFBorderEdges.left:IsShown(), "outline did not return")
+    -- Resolve the actual eight-piece media directly for the renderer.
+    -- RefreshUnit can still return the previous spec within a combat edge.
+    local mode, key, texture = w.core.BorderStyles.ResolveFrame("BORDER:GLOW")
+    assert(texture and mode == w.core.BorderStyles.FRAME_BORDER, "expected eight-piece glow")
+    frame._msufBorderRuntimeTextureKey = key
+    frame._msufBorderRuntimeTexture, frame._msufBorderRuntimeTextureMode = texture, mode
+    refresh(frame)
+    local pieces = assert(frame.MSUFBorderTexturePieces)
+    for _, active in ipairs({false, true, false}) do
+        db.texLayerEnabled = active
+        Apply()
+        for i = 1, 8 do
+            assert(pieces[i]:IsShown() == not active, "textured outline part " .. i)
+        end
+        assert(not frame.MSUFBorderEdges.left:IsShown(), "two outline renderers active")
+    end
+    local previousMode = w.env.MSUF_UnitEditModeActive
+    db.texLayerEnabled, db.texLayerVisibility = true, "FADE_OOC"
+    db.texLayerHealthLowAlphaEnabled = true
+    w.env.MSUF_UnitEditModeActive = true
+    layers.Refresh("target")
+    locked = true
+    w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+    w.env.MSUF_UnitEditModeActive = previousMode
+    assert(holder._msufFade.goal == 0 and not frame._msufTexLayerHealthMask,
+        "edit mode listener ran after the texture driver and cancelled combat fade")
+    locked = false
+    w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_ENABLED")
 end
 print("PASS idle texture motion and fixed tenths", flavor)

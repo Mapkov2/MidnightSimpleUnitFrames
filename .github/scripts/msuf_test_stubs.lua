@@ -427,6 +427,8 @@ function Methods:GetDuration() return self.duration end
 function Methods:SetSmoothing(smoothing) self.smoothing = smoothing end
 function Methods:SetOrder(order) self.order = order end
 function Methods:SetStartDelay(delay) self.startDelay = delay end
+-- No wall clock in this mock. Reversal tests inject a mid-point explicitly.
+function Methods:GetProgress() return self.progress or 0 end
 function Methods:SetFromAlpha(alpha) self.fromAlpha = alpha end
 function Methods:SetToAlpha(alpha) self.toAlpha = alpha end
 function Methods:SetToFinalAlpha(enabled) self.toFinalAlpha = enabled end

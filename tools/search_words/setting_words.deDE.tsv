@@ -1,0 +1,11 @@
+menu2.gf_layout.group.field.deadskull	tot totenkopf gestorben todessymbol gruppe text leiche raid
+menu2.uf_*.unit.texture_layer.combatlevel	stufe ausblenden level verstecken kampfbeginn zahl entfernen gegnerstufe spielerstufe kampf stufenanzeige
+menu2.uf_*.unit.texture_layer.combatportrait	portraet verkleinern kleineres bild gesicht kopf kampfbeginn kompakt portraitgroesse charakterbild
+menu2.uf_*.unit.texture_layer.combatrail	blaue linie streifen unterkante restanzeige balkenrand kampfmodus leiste behalten rahmen weg
+menu2.uf_*.unit.texture_layer.impact	schaden treffer aufblitzen hp verlust aufleuchten verletzung warnung grosse hits
+menu2.uf_*.unit.texture_layer.includepower	mana einschliessen ressourcenleiste energie wut rahmen anpassen balken einbetten kombiniertes leben manaleiste
+menu2.uf_*.unit.texture_layer.namebanner	name hintergrund namensschild schraeg lesbarkeit kontrast schrift unterlegen streifen spielername
+menu2.uf_*.unit.texture_layer.returnflash	kampfende aufleuchten rahmen zurueck pulsieren aufblitzen rueckkehr kampf effekt
+menu2.uf_*.unit.texture_layer.shieldpulse	absorption schildgewinn pulsieren barriere schutzschild aufleuchten absorb heilung
+menu2.uf_*.unit.texture_layer.transition	ausblenden einschieben richtung kampfbeginn herausfahren gleiten einblenden animation
+menu2.uf_*.unit.texture_layer.transitionspeed	tempo schneller langsamer dauer zeit einblendgeschwindigkeit schieben kampfwechsel

@@ -177,11 +177,16 @@ local function DetailGroup(part, s)
     end
     if part.textureSlot then
         local field = id:match("%.texture_layer%.(.+)$") or ""
+        if field:match("^combat") or field == "returnflash" or field == "shieldpulse" or field == "impact" then return "Visibility" end
         if field:match("^motion") then return "Motion" end
         if field:find("gradient",1,true) then return "Gradient" end
-        if field:find("health",1,true) or field == "combat_state" or field == "current_target_only" then return "Visibility" end
+        if field:find("health",1,true) or field:match("^transition") or field == "combat_state" or field == "current_target_only" then
+            return "Visibility"
+        end
         if field:find("alpha",1,true) then return "Opacity" end
-        if field:find("anchor",1,true) or field == "width" or field == "height" then return "Placement" end
+        if field:find("anchor",1,true) or field == "includepower" or field == "namebanner" or field == "width" or field == "height" then
+            return "Placement"
+        end
         return "Look"
     end
     if part.key == "Power" then
@@ -243,7 +248,7 @@ local common = {
     ["Focus kick"] = "focusKickShowCastbar focusKickIconWidth focusKickIconHeight focusKickTextSize",
     Dispel = "unitDispelOverlayTrigger unitDispelOverlayStyle unitDispelOverlayAlpha dispelOverlayPreview",
     ["Dispel Symbol"] = "unitDispelSymbolTrigger unitDispelSymbolStyle unitDispelSymbolAnchor unitDispelSymbolMode dispelSymbolPreview",
-    ["Texture Layer"] = "texture anchor width height",
+    ["Texture Layer"] = "texture anchortarget includepower namebanner anchor width height motion motionspeed motionstrength",
     Auras = "aura-type icon-size size max-icons max spacing anchor onlymine showcooldown showcooldowntext showstacks showstackcount cooldownsize stacksize",
 }
 

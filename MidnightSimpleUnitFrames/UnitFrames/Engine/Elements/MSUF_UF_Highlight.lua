@@ -25,6 +25,7 @@ local cfgGen = 0
 local sawDB = false
 
 local function HideFrameHighlight(frame)
+  if frame and frame._msufArtHover then frame._msufArtHover:Hide() end
   local hb = frame and frame._msufHL
   if hb and hb.Hide then
     hb:Hide()
@@ -278,6 +279,8 @@ end
 
 RefreshExistingHighlights = function(frame)
   local function RefreshFrame(current)
+    local hover = current and current._msufArtHover
+    if hover then hover:SetVertexColor(cfgR, cfgG, cfgB, .14) end
     local hb = current and current._msufHL
     if hb and hb.IsShown and hb:IsShown() then EnsureHighlight(current) end
   end
@@ -308,6 +311,14 @@ end
 -- These are the callbacks installed directly on live buttons. Rounded state is
 -- resolved only when settings change, so mouseover never reads globals or DB.
 local function UnitEnter(frame)
+  local hover = frame._msufArtHover
+  if hover then
+    if cfgEnabled then
+      hover:SetVertexColor(cfgR, cfgG, cfgB, .14)
+      hover:Show()
+    end
+    return
+  end
   local rounded = roundedUnitMouseover
   if rounded then return rounded(frame, true) end
   if not cfgEnabled then return end
@@ -315,6 +326,7 @@ local function UnitEnter(frame)
 end
 
 local function UnitLeave(frame)
+  if frame._msufArtHover then frame._msufArtHover:Hide() return end
   local rounded = roundedUnitMouseover
   if rounded then return rounded(frame, false) end
   if not cfgEnabled then return end

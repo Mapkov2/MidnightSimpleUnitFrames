@@ -14,7 +14,7 @@ local sections1 = { "+Show as", "+Set up", "~Which buffs", "Show only", "Spells"
 local sections2 = { "+Show as", "+Set up", "~Which debuffs", "Show only", "Spells", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown",
     "Stack count", "Duration bar", "Pandemic", "~How they look", "Rows and place", "Icon look", "Glow effect", "Bars: color and outline",
     "Bars: shape and icon" }
-local sections3 = { "+Picture", "Place and size", "Color and opacity", "When shown", "Animation" }
+local sections3 = { "+Picture", "+Place and size", "+Animation", "Color and opacity", "When shown" }
 Data.homes = {
     {
         key = "Whole frame", sub = "Position, visibility, fonts", switch = "Whole frame",
@@ -602,8 +602,10 @@ rules["Status icons"] = {
 rules["Texture layer"] = {
     ["Extra textures/Color and opacity"] = "unit.texture_layer.@alpha blendmode colormode colortreatment followframealpha gradient_direction.up "
         .. "gradientenabled",
-    ["Extra textures/Place and size"] = "unit.texture_layer.@anchor anchortarget height level width",
-    ["Extra textures/When shown"] = "unit.texture_layer.@combat_state current_target_only healthabovemode healthcondition healthlowalpha "
+    ["Extra textures/Place and size"] = "unit.texture_layer.@anchor anchortarget includepower namebanner height level width",
+    ["Extra textures/When shown"] = "unit.texture_layer.@combat_state transition transitionspeed current_target_only "
+        .. "combatrail combatportrait combatlevel returnflash shieldpulse impact "
+        .. "healthabovemode healthcondition healthlowalpha "
         .. "healthlowalphaenabled healththreshold",
     ["Extra textures/Picture"] = "unit.texture_layer.@cropmode customtexturepath edgesoftness enabled mirrorh mirrorv roundedclip texture",
     ["Extra textures/Animation"] = "unit.texture_layer.@motion motionclip motionreverse motionspeed motionstrength",

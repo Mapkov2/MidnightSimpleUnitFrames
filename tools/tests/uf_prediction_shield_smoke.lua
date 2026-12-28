@@ -105,6 +105,65 @@ shield.SetValue = function(self, value, ...)
     return setShield(self, value, ...)
 end
 
+-- Frame reuse, protected values and disabled settings must not start a new flash.
+do
+    Configure({ absorbAnchorMode = ANCHOR.LEFT, fullHealthAbsorbStripe = false, overAbsorbOverlay = false }, .5)
+    local fill = shield:GetStatusBarTexture()
+    local create, alpha = fill.CreateAnimationGroup, fill.GetAlpha
+    local plays, impact = 0, 0
+    fill.GetAlpha = function() return .8 end
+    fill.CreateAnimationGroup = function()
+        local fade = {}
+        function fade:SetDuration(value) assert(value == .24) end
+        function fade:SetSmoothing(value) assert(value == "OUT") end
+        function fade:SetFromAlpha(value) assert(math.abs(value - .28) < .001) end
+        function fade:SetToAlpha(value) assert(value == .8) end
+        return { CreateAnimation = function() return fade end, Stop = function() end,
+            Play = function() plays = plays + 1 end }
+    end
+    local function Shield(value, secret)
+        S.absorb, S.secret = value, secret
+        w:Fire(frame, "target", "UNIT_ABSORB_AMOUNT_CHANGED")
+    end
+    frame._msufShieldPulse = true
+    Shield(.1, false)
+    Shield(.25, false)
+    Check(plays == 1, "readable shield gain did not pulse exactly once: " .. plays)
+    Shield(.25, false)
+    Shield(.5, true)
+    Shield(.6, false)
+    Check(plays == 1, "repeat or protected shield retriggered a flash")
+    S.absorb = .8
+    w:Fire(frame, nil, "PLAYER_TARGET_CHANGED")
+    Check(plays == 1, "new target inherited the previous shield amount")
+    frame._msufShieldPulse = nil
+    Shield(.9, false)
+    Check(plays == 1, "disabled shield pulse played")
+    fill.CreateAnimationGroup, fill.GetAlpha = create, alpha
+    frame._msufShieldIntro, frame._msufShieldFade, frame._msufShieldFill = nil, nil, nil
+
+    local common, maximum = w.core.UFBarTextCommon, 100
+    local bar = { _msufImpactThreshold = .1, _msufShownValue = 100, _msufNativeSetValue = function() end,
+        GetMinMaxValues = function() return 0, maximum end,
+        _msufImpactLight = { pulse = { Stop = function() end, Play = function() impact = impact + 1 end } } }
+    local function Paint(v) common.LossFxSetValue(bar, v, common.SMOOTH_INTERP) end
+    Paint(91)
+    Check(impact == 0, "minor damage started an impact")
+    Paint(81)
+    Check(impact == 1, "threshold did not start an impact")
+    Paint(81)
+    Paint(Opaque(50))
+    Paint(40)
+    maximum = Opaque(100)
+    Paint(20)
+    maximum, bar._msufShownUnknown = 100, true
+    Paint(10)
+    bar._msufImpactThreshold = nil
+    Paint(0)
+    Check(impact == 1, "repeated, protected, rebound or disabled impact played")
+end
+
+
 -- Reapply the same frame across both healer scopes, including the mixed clamp.
 for _, all in ipairs({ false, true, false }) do
     directHealer, detailHealer = "unread", "unread"
