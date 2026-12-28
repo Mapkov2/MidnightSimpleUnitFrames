@@ -25,6 +25,8 @@ local CUE = { key = "cue", label = "Next swing", setting = "nextSwingCue" }
 local PART_LAYER = { ["Whole bar"] = "border", Bar = "bar", Time = "time", ["Next swing"] = "cue" }
 local RANGE = { label = "Out of range", setting = "reachOpacity" }
 local BORDERS = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
+-- The menu's opacity while a sample drags its real bar, which lies behind the menu.
+local MOVING_ALPHA = 0.12
 
 local function FocusSetting(ui, layer)
     if M.BlockCombatAction() then return end
@@ -115,6 +117,23 @@ local function BuildLayers(ui, rail)
     end
 end
 
+-- Dragging a part of a sample moves that hand's real bar by the same way; hand is nil for the selected one.
+local function BindMove(button, ui, hand)
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnDragStart", function()
+        if M.BlockCombatAction() then return end
+        local window, alpha = M.frame, M.frame:GetAlpha()
+        local function Ended(dropped)
+            window:SetAlpha(alpha)
+            if dropped and hand and hand ~= ui.selected then ui.editor:SetScope(hand) end
+        end
+        if not Swing.StartMove(hand or ui.selected, Ended) then return end
+        window:SetAlpha(MOVING_ALPHA)
+        if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+    end)
+    button:SetScript("OnDragStop", function() Swing.StopMove() end)
+end
+
 local function SelfTarget(button) return button end
 
 local function HitTarget(parent, ui, layer, level)
@@ -131,6 +150,7 @@ local function HitTarget(parent, ui, layer, level)
     end)
     if M.AddTooltip then M.AddTooltip(button, layer.label, "Open settings") end
     BindHover(button, ui, SelfTarget)
+    BindMove(button, ui)
     return button
 end
 
@@ -317,6 +337,16 @@ local function Fit(ui)
     if width < 100 then width = ui.editor.columns and ui.editor.columns.preview or 420 end
     Layout(ui, width)
     local margin = ui.rail:IsShown() and ui.rail:GetHeight() + 44 or 42
+    local note = ui.offNote
+    if note and note:IsShown() then
+        if note.topMargin ~= margin then
+            note.topMargin = margin
+            note:ClearAllPoints()
+            note:SetPoint("TOPLEFT", ui.canvas, "TOPLEFT", 24, -margin)
+            note:SetPoint("TOPRIGHT", ui.canvas, "TOPRIGHT", -24, -margin)
+        end
+        margin = margin + note:GetHeight() + 8
+    end
     local usable = math.max(48, height - ui.bar:GetHeight() - 6 - ui.bottom - margin)
     local span, depth = 1, 0
     for _, hand in ipairs(HANDS) do
@@ -347,6 +377,7 @@ local function Fit(ui)
     ui.outline:ClearAllPoints()
     ui.outline:SetPoint("TOPLEFT", frame, "TOPLEFT", -4, 4)
     ui.outline:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 4, -4)
+    ui.grip:SetShown(Swing.CanMove(ui.selected))
 end
 
 local function Scene(ui)
@@ -399,10 +430,17 @@ local function Paint(ui, showing)
         frame.targets:SetShown(key == hand)
     end
     PaintLayers(ui, ui.samples[hand])
+    local on = Swing.GetEnabled() == true
+    ui.offNote:SetShown(not on)
     Fit(ui)
     RefreshGuide(ui)
     RefreshAxes(ui)
-    ui.editor.inspector:SetAlpha(Swing.GetEnabled() and 1 or 0.48)
+    ui.editor.inspector:SetAlpha(on and 1 or 0.48)
+    -- PaintMenuPreview set each bar's own opacity just now.
+    if not on then
+        for _, frame in pairs(ui.samples) do frame:SetAlpha(frame:GetAlpha() * 0.35) end
+    end
+    M.Widgets.SetControlEnabled(ui.drag, on)
     for i, button in ipairs(ui.sceneButtons) do button:MSUF2RefreshPreviewPill(SCENES[i] == ui.scene) end
 end
 
@@ -454,6 +492,20 @@ local function Outline(canvas, hover)
     return guide
 end
 
+-- The four-way arrow beside the selected sample shows that it can be dragged, and drags it too.
+local function BuildGrip(ui)
+    local grip = PixelLayoutRegion(CreateFrame("Button", nil, ui.canvas))
+    grip:SetSize(24, 24)
+    grip:SetPoint("LEFT", ui.outline, "RIGHT", 4, 0)
+    grip:SetFrameLevel(ui.outline:GetFrameLevel() + 1)
+    local icon = PixelLayoutRegion(grip:CreateTexture(nil, "ARTWORK"))
+    icon:SetTexture("Interface\\Cursor\\UI-Cursor-Move")
+    icon:SetAllPoints()
+    if M.AddTooltip then M.AddTooltip(grip, "Move on screen") end
+    BindMove(grip, ui)
+    return grip
+end
+
 function Preview.Build(editor, parent, fields, labels, reset)
     M.EditorShell.PreviewHeight(editor, 370)
     local box = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
@@ -472,6 +524,7 @@ function Preview.Build(editor, parent, fields, labels, reset)
         guide = Outline(canvas, true), outline = Outline(canvas), scene = "Fighting", attack = attacks[1] }
     box.key = ui.selected
     ui.outline:Show()
+    ui.grip = BuildGrip(ui)
     ui.pick = { host = canvas, handles = {}, pickScope = function() return ui.selected end,
         pickFocus = function(hit) SetHover(ui, canvas, hit) end }
     function ui.Paint(showing) Paint(ui, showing) end
@@ -503,6 +556,7 @@ function Preview.Build(editor, parent, fields, labels, reset)
         sample.selectButton = CreateFrame("Button", nil, sample)
         sample.selectButton:SetAllPoints()
         sample.selectButton:SetScript("OnClick", Select)
+        BindMove(sample.selectButton, ui, hand)
         sample.handButton = T.Button(canvas, labels[hand], 62, 20, { history = false, noSearch = true })
         sample.handButton:SetScript("OnClick", Select)
         ui.samples[hand] = sample
@@ -513,7 +567,10 @@ function Preview.Build(editor, parent, fields, labels, reset)
     canvas:SetPoint("TOPLEFT", box, "TOPLEFT")
     canvas:SetPoint("BOTTOMRIGHT", ui.bar, "TOPRIGHT", 0, 6)
     BuildTools(ui)
-    box:HookScript("OnHide", function() SetHover(ui) end)
+    box:HookScript("OnHide", function()
+        SetHover(ui)
+        Swing.StopMove(true)
+    end)
     box:HookScript("OnSizeChanged", function()
         if box:IsVisible() and ui.samples.main.config then Fit(ui) end
     end)

@@ -626,9 +626,25 @@ assert(not main.mouse and driver.events.PLAYER_SWING, "leaving Edit Mode must re
 editModeChanged(true)
 assert(swing.Set("main","scale",150))
 main.centerX,main.centerY=400,300
+local moveSteps = {}
+ns.History = { RunWithHistory = function(label, _, write)
+    moveSteps[#moveSteps + 1] = label
+    return write()
+end }
 main.scripts.OnDragStart(main)
 main.scripts.OnDragStop(main)
 assert(swing.Get("main","x")==100 and swing.Get("main","y")==50, "drag persists screen offsets at custom scale")
+assert(#moveSteps == 1, "a dragged bar is not one undo step")
+main.scripts.OnDragStart(main)
+main.scripts.OnDragStop(main)
+assert(#moveSteps == 1 and main.point[1] == "CENTER", "a bar dropped where it was wrote its position again")
+main.centerX = 9000
+main.scripts.OnDragStart(main)
+main.scripts.OnDragStop(main)
+assert(swing.Get("main","x") == 2000, "a dropped bar left the range its X field accepts")
+main.centerX = 400
+main.scripts.OnDragStart(main)
+main.scripts.OnDragStop(main)
 
 assert(swing.SetPreview(true))
 editModeChanged(false)
@@ -1049,14 +1065,7 @@ local function CheckSizeHistory()
     ns.PublicGlobals.MSUF_EM_RefreshHistoryControls = noop
     ns.PublicGlobals.MSUF_EM_RefreshAfterHistoryRestore = noop
     ns.PublicGlobals.MSUF_ApplySpecProfileIfEnabled = noop
-    ns.Castbars = {
-        Backend = { Resolve = noop, IsForceOff = function() return false end },
-        Config = { Invalidate = noop },
-        KickReadyUnits = { ShowKey = {
-            target = "kickReadyShowTarget", focus = "kickReadyShowFocus",
-            boss = "kickReadyShowBoss", arena = "kickReadyShowArena",
-        } },
-    }
+    ns.Castbars = { Backend = { Resolve = noop, IsForceOff = function() return false end }, Config = { Invalidate = noop } }
     ns.TimerBars = { GetEnabled = noop }
     _G.MSUF_DB.general, _G.MSUF_DB.bars = {}, {}
     _G.MSUF_ActiveProfile = "Swing test"
@@ -1090,9 +1099,101 @@ local function CheckSizeHistory()
             assert(live[key] == changed, hand .. " runtime redo: " .. key)
         end
     end
+    -- The menu covers the real bars: dragging a sample moves the real bar while the menu steps aside.
+    local function Moves(hand)
+        local live = named["MSUF_SwingTimer_" .. hand]
+        live.StartMoving = function(self) self.moving, self.point = true, { "DRAGGED" } end
+        live.StopMovingOrSizing = function(self) self.moving = false end
+        live.centerX, live.centerY = nil, nil
+        return live
+    end
+    local function Positions()
+        local list = {}
+        for i, hand in ipairs({ "main", "off", "ranged" }) do
+            list[i] = swing.Get(hand, "x") .. "|" .. swing.Get(hand, "y") .. "|" .. tostring(swing.Get(hand, "enabled"))
+        end
+        return table.concat(list, " ")
+    end
+    local fire, menu, tip = World.FireScript, M.frame, mw.env.GameTooltip
+    tip.IsOwned = tip.IsOwned or function() return false end
+    ns.MSUF2 = M
+    menu:SetAlpha(0.9)
+    SelectHand("main")
+    assert(swing.Set("main", "offhandLane", false) and swing.Set("ranged", "enabled", false))
+    for _, hand in ipairs({ "main", "off", "ranged" }) do
+        local live, sample = Moves(hand), swingPreview.samples[hand]
+        local source = hand == editor.scope and sample.hitTargets.bar or sample.selectButton
+        local before, shown = Positions(), live:IsShown()
+        local x, y = swing.Get(hand, "x"), swing.Get(hand, "y")
+        fire(source, "OnDragStart", "LeftButton")
+        assert(live.moving and live:IsVisible(), hand .. ": dragging the sample does not move the real bar")
+        assert(menu:GetAlpha() < 0.3 and menu:IsShown(), hand .. ": the menu still covers the moving bar")
+        assert(Positions() == before, hand .. ": a drag wrote before the drop")
+        local scale = live:GetScale()
+        live.centerX, live.centerY = (500 + x + 60) / scale, (400 + y - 35) / scale
+        -- The release can reach the sample or the bar that is being moved; the other one's then changes nothing.
+        local bySample = hand == "off"
+        if bySample then fire(source, "OnDragStop", "LeftButton") else live.scripts.OnDragStop(live) end
+        assert(menu:GetAlpha() == 0.9, hand .. ": the menu stayed faded after the drop")
+        if bySample then live.scripts.OnDragStop(live) else fire(source, "OnDragStop", "LeftButton") end
+        assert(swing.Get(hand, "x") == x + 60 and swing.Get(hand, "y") == y - 35, hand .. ": the drop did not save the position")
+        assert(not live.moving and menu:GetAlpha() == 0.9 and live:IsShown() == shown, hand .. ": the drop left the drag view on")
+        assert(editor.scope == hand and swingPreview.axes.x.edit:GetText() == tostring(x + 60), hand .. ": X does not show the drop")
+        assert(not swing.GetPreview(), hand .. ": the drag switched the preview on")
+        local after = Positions()
+        assert(history.Undo() and Positions() == before, hand .. ": one undo does not restore only this drag")
+        assert(history.Redo() and Positions() == after, hand .. ": redo lost the drag")
+    end
+    SelectHand("main")
+    local live, grip = Moves("main"), swingPreview.grip
+    local start = Positions()
+    assert(grip:IsVisible(), "nothing shows that the selected sample can be dragged")
+    -- A click only selects; a drag that ends early puts everything back and saves nothing.
+    for _, stop in ipairs({ "combat", "hide", "profile" }) do
+        fire(grip, "OnDragStart", "LeftButton")
+        assert(live.moving and menu:GetAlpha() < 0.3, stop)
+        live.centerX = 900
+        if stop == "combat" then
+            combat = true
+            event("PLAYER_REGEN_DISABLED")
+        elseif stop == "hide" then
+            fire(swingPreview.frame, "OnHide")
+        else
+            swing.RefreshSettings()
+        end
+        assert(not live.moving and live.point[1] == "CENTER" and menu:GetAlpha() == 0.9, stop .. " left the drag running")
+        fire(grip, "OnDragStop", "LeftButton")
+        assert(Positions() == start, stop .. " saved a cancelled drag")
+        assert(not live.mouse and not swing.GetPreview(), stop .. " left the preview on")
+        if stop == "combat" then
+            fire(grip, "OnDragStart", "LeftButton")
+            assert(not live.moving and menu:GetAlpha() == 0.9, "a drag started in combat")
+            combat = false
+            event("PLAYER_REGEN_ENABLED")
+        end
+    end
+    -- The off hand drawn inside the main bar has no place of its own.
+    assert(swing.Set("main", "offhandLane", true))
+    SelectHand("off")
+    local off = Moves("off")
+    assert(not grip:IsShown(), "the merged off hand offers a drag")
+    fire(swingPreview.samples.off.hitTargets.bar, "OnDragStart", "LeftButton")
+    assert(not off.moving and menu:GetAlpha() == 0.9 and Positions() == start, "the merged off hand moved something")
+    assert(swing.Set("main", "offhandLane", false))
+    swingPreview.Paint()
+    assert(grip:IsShown(), "the separate off hand lost its drag")
+    assert(swing.SetEnabled(false))
+    swingPreview.Paint()
+    assert(not grip:IsShown(), "a switched-off module offers a drag")
+    fire(swingPreview.samples.off.hitTargets.bar, "OnDragStart", "LeftButton")
+    assert(not off.moving and Positions() == start, "a switched-off module moved a bar")
+    assert(swing.SetEnabled(true))
+    menu:SetAlpha(1)
+    ns.MSUF2 = nil
     assert(history.EndHistorySession("menu"))
 end
 CheckSizeHistory()
+print("PASS Swing move: a sample drag moves its real bar in one undo step and a cancelled one saves nothing")
 print("PASS Swing history: width and height follow undo and redo in the live bars and menu preview")
 
 -- A fresh login with the feature disabled must leave no subscriber behind.

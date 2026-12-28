@@ -40,6 +40,8 @@ local LIMITS = {
 }
 local frames, byType = {}, {}
 local active, preview, manualPreview, editPreview, driver, nativeEnabled, formatter
+-- The hand a menu sample drags right now, and what the menu does when that ends.
+local moveHand, moveEnded, EndMove
 local rangedSpellID, rangeTicker
 local RANGE_INTERVAL = 0.2
 -- Duel interaction distance is a short-range fallback when auto-attack range is unavailable.
@@ -199,21 +201,51 @@ local function OnDragStart(frame)
         frame:StartMoving()
     end
 end
-local function OnDragStop(frame)
+local function Place(frame)
+    local cfg, scale = frame.config, frame:GetScale()
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", cfg.x / scale, cfg.y / scale)
+end
+
+local function CancelDrag(frame)
     if not frame.dragging then return end
     frame.dragging = nil
     frame:StopMovingOrSizing()
-    if not preview or InCombatLockdown() then return end
+    Place(frame)
+    if moveHand then EndMove() end
+end
+
+local function Limit(key, value)
+    return math.max(LIMITS[key][1], math.min(LIMITS[key][2], math.floor(value + 0.5)))
+end
+
+local function SaveDrop(frame)
     local x, y = frame:GetCenter()
     local parentX, parentY = UIParent:GetCenter()
-    local scale = frame:GetScale()
-    frame.config.x = math.floor(x * scale - parentX + 0.5)
-    frame.config.y = math.floor(y * scale - parentY + 0.5)
-    Swing.Apply()
+    local scale, cfg = frame:GetScale(), frame.config
+    x, y = Limit("x", x * scale - parentX), Limit("y", y * scale - parentY)
+    local L, name = MSUF.L, LABELS[frame.hand]
+    local label = (L and L["Move %s"] or "Move %s"):format(L and L[name] or name)
+    if x == cfg.x and y == cfg.y or MSUF.History.RunWithHistory(label, "swing:move:" .. frame.hand, function()
+        cfg.x, cfg.y = x, y
+        Swing.Apply()
+    end) == false then
+        Place(frame)
+        return
+    end
     local menu = MSUF.MSUF2
     if menu and menu.activeKey == "swingtimers" and menu.Refresh and Swing.menuContext then
         menu.Refresh(Swing.menuContext)
     end
+end
+
+-- The bar owns the end of its drag, whether the release reaches it or the menu sample that started the drag.
+local function OnDragStop(frame)
+    if not frame.dragging then return end
+    frame.dragging = nil
+    frame:StopMovingOrSizing()
+    if preview and not InCombatLockdown() then SaveDrop(frame) end
+    if moveHand then EndMove(true) end
 end
 
 local function CreateSurface(frame, backgroundParent)
@@ -393,19 +425,21 @@ local function RefreshVisibility()
         local equipped = i == 1 or Equipped(frame.speed)
         frame.handlesSwings = cfg.enabled and equipped == true
         if frame.handlesSwings and not preview then listen = true end
-        local shown = active and cfg.enabled and (preview or (equipped
-            and (cfg.visibility == "always" or UnitAffectingCombat("player"))))
+        -- A switched-off timer shows only while its own sample is dragged.
+        local staged = preview and (cfg.enabled or moveHand == frame.hand)
+        local shown = active and (staged or cfg.enabled and equipped
+            and (cfg.visibility == "always" or UnitAffectingCombat("player")))
         -- The off-hand lane draws the off-hand timer inside the main-hand bar.
         local lane = frame.hand == "off" and frames.main.config.offhandLane == true
             and frames.main.config.display == "bar" and frames.main.handlesSwings == true
         if frame.Lane then frame.Lane:SetShown(lane and shown and frame.handlesSwings and frames.main:IsShown() or false) end
         if lane then shown = false end
         frame:SetShown(shown == true)
-        frame:EnableMouse(preview == true and cfg.enabled)
+        frame:EnableMouse(staged == true)
         if not cfg.enabled or not equipped then Stop(frame) end
         local barShown = cfg.display == "bar"
         frame.Bar:SetShown(barShown and not preview)
-        if preview and cfg.enabled then
+        if staged then
             frame.binding:SetEnabled(false)
             if barShown and not frame.PreviewBar then
                 -- A static surface never inherits the live native duration driver.
@@ -419,7 +453,7 @@ local function RefreshVisibility()
         else
             Stop(frame)
         end
-        if frame.PreviewBar then frame.PreviewBar:SetShown(preview and cfg.enabled and barShown or false) end
+        if frame.PreviewBar then frame.PreviewBar:SetShown(staged and barShown or false) end
         if not shown then frame.binding:SetEnabled(false) end
     end
     -- Keep combat-only bars subscribed before their first swing reveals them.
@@ -747,25 +781,16 @@ function Swing.ApplyFonts()
     end
 end
 
-local function Place(frame)
-    local cfg, scale = frame.config, frame:GetScale()
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER", UIParent, "CENTER", cfg.x / scale, cfg.y / scale)
-end
-
-local function CancelDrag(frame)
-    if not frame.dragging then return end
-    frame.dragging = nil
-    frame:StopMovingOrSizing()
-    Place(frame)
-end
-
 local function Style(frame, cfg, sample)
     frame.config = cfg
     frame:SetSize(cfg.width, cfg.height)
     frame:SetScale(cfg.scale / 100)
     frame:SetAlpha(cfg.opacity / 100)
-    if not sample then Place(frame) end
+    if not sample then
+        -- A profile switch or an undo ends a running drag, or its drop would land in the new settings.
+        CancelDrag(frame)
+        Place(frame)
+    end
     local inset = math.min(cfg.borderSize, (cfg.height - 1) / 2, (cfg.width - 1) / 2)
     local border = frame.PreviewBorder or frame
     PixelLayoutRegion(border, "SetBackdrop", cfg.display == "bar" and cfg.borderSize > 0 and {
@@ -836,7 +861,7 @@ function Swing.PaintMenuPreview(samples, outsideHand)
 end
 
 local function SyncPreview()
-    local wanted = active == true and (manualPreview == true or editPreview == true)
+    local wanted = active == true and (manualPreview == true or editPreview == true or moveHand ~= nil)
     if wanted == (preview == true) then return end
     preview = wanted
     for i = 1, #HANDS do
@@ -846,6 +871,35 @@ local function SyncPreview()
     RefreshVisibility()
     SyncRanges()
     UpdateCue()
+end
+
+function EndMove(dropped)
+    local done, was = moveEnded, preview
+    moveHand, moveEnded = nil, nil
+    SyncPreview()
+    if was and preview then RefreshVisibility() end
+    done(dropped)
+end
+
+-- The menu covers the real bars, so dragging a menu sample moves that hand's real bar. A drag that combat, a
+-- profile switch or the closing menu ends puts the bar back; done(dropped) runs once either way.
+function Swing.CanMove(hand)
+    if not active then return false end
+    local main = frames.main.config
+    -- The off-hand lane inside the main-hand bar has no place of its own.
+    return not (hand == "off" and main.offhandLane and main.display == "bar" and main.enabled)
+end
+function Swing.StartMove(hand, done)
+    if moveHand or InCombatLockdown() or not Swing.CanMove(hand) then return false end
+    moveHand, moveEnded = hand, done
+    if preview then RefreshVisibility() else SyncPreview() end
+    OnDragStart(frames[hand])
+    return true
+end
+function Swing.StopMove(cancel)
+    if not moveHand then return end
+    local EndDrag = cancel and CancelDrag or OnDragStop
+    EndDrag(frames[moveHand])
 end
 
 local function EditModeChanged(value)
@@ -920,6 +974,7 @@ local function OnEvent(_, event, a, b, c)
     else
         if event == "PLAYER_REGEN_DISABLED" and preview then
             manualPreview, editPreview = false, false
+            Swing.StopMove(true)
             SyncPreview()
             return
         end

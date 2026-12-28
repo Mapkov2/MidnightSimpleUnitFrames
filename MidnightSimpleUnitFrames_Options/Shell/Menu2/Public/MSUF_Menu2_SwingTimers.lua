@@ -2,7 +2,7 @@
 local _, MSUF = ...
 if not MSUF.Client.IsForever then return end
 local M = MSUF.MSUF2
-local W, AP = M.Widgets, M.AdvancedPage
+local W, AP, T = M.Widgets, M.AdvancedPage, M.Theme
 local Swing = MSUF.SwingTimer
 local Schema = M.ControlSchema
 local HANDS = { "main", "off", "ranged" }
@@ -256,8 +256,8 @@ local function BuildParts(hand)
     local list, lookup = {}, {}
     parts[hand], fields[hand] = list, lookup
     local part
-    local function Home(key, sub, sections)
-        part = { key = key, label = key, sub = sub, settings = {}, sections = sections }
+    local function Home(key, sub, sections, label)
+        part = { key = key, label = label or key, sub = sub, settings = {}, sections = sections }
         list[#list + 1] = part
     end
     local function Add(key, section, label, kind, derived)
@@ -279,7 +279,8 @@ local function BuildParts(hand)
         local s = Add(key, section)
         s.tileOptions = { cols = cols, height = height, paint = function(tile, value) PaintTile(tile, value, hand) end }
     end
-    Home("Whole bar", "Style, size, place", { "+Style", "+Colors", "~The bar", "Between two swings", "Direction", "Opacity", "Off-hand lane" })
+    Home("Whole bar", "Style, size, place", { "+Style", "+Colors", "~The bar", "Between two swings", "Direction", "Opacity", "Off-hand lane" },
+        "Swing Timers")
     part.styles = { Style = "pick", Colors = "pick" }
     part.presence = Add("module", "Style", "Enable Swing Timer module")
     module.switchTip = "Replaces all built-in swing bars while enabled. Turning it off restores their previous visibility."
@@ -551,6 +552,27 @@ local function Reveal(ui, target)
     return false
 end
 
+-- While the module is off nothing can be previewed or dragged: the preview says so and turns the module on, nothing else.
+local function BuildOffNote(ui, preview)
+    local canvas = preview.canvas
+    local box = CreateFrame("Frame", nil, canvas, T.Template())
+    T.ApplyBackdrop(box, T.colors.panel, T.colors.cardBorder)
+    box:SetFrameLevel(canvas:GetFrameLevel() + 40)
+    box:SetHeight(96)
+    box.text = T.Font(box, "GameFontHighlight", "Swing Timers are off. Turn them on to preview and drag the bars.", T.colors.text, "body")
+    box.text:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -10)
+    box.text:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -10)
+    box.text:SetHeight(38)
+    box.text:SetMaxLines(3)
+    box.turnOn = T.Button(box, "Turn on Swing Timers", 180, 26, { history = false, noSearch = true })
+    T.FitButtonWidth(box.turnOn, 180)
+    box.turnOn:SetPoint("BOTTOM", box, "BOTTOM", 0, 12)
+    box.turnOn:SetScript("OnClick", function()
+        if ui ~= Active() or M.BlockCombatAction() then return end
+        if adapter.SetPresence(ui.partByKey["Whole bar"], ui.scope, true) then M.Refresh(ui.ctx) end
+    end)
+    return box
+end
 local function BuildPreview(ui, parent)
     local preview = M.SwingTimerPreview.Build(ui, parent, fields, LABELS, function() Reset(ui, ui.scope, true) end)
     local label = "Preview and drag Swing Timers"
@@ -562,6 +584,7 @@ local function BuildPreview(ui, parent)
         meta = Meta("preview", nil, "ephemeral"), get = Swing.GetPreview, set = Swing.SetPreview,
         customSetReason = "Changes only the temporary preview outside combat.",
     })
+    preview.offNote = BuildOffNote(ui, preview)
     M.AddTooltip(preview.drag, label, "Enable the module, then drag the selected bars outside combat. Positions are saved in this profile.")
     return preview
 end
