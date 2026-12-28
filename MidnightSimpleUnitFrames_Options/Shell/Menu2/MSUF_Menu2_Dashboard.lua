@@ -64,10 +64,13 @@ end
 local MENU_SCALE_REFERENCE = 0.80
 local MENU_SCALE_MIN_PERCENT, MENU_SCALE_MAX_PERCENT, MENU_SCALE_STEP_PERCENT = 25, 200, 5
 local MSUF_SCALE_MIN_PERCENT, MSUF_SCALE_MAX_PERCENT, MSUF_SCALE_STEP_PERCENT = 25, 200, 5
-local function MenuScalePercentFromStored(value)
+local function SavedMenuScale(g)
+    local value = (g or M.GetGeneralDB()).slashMenuScale
     local minStored = MENU_SCALE_REFERENCE * (MENU_SCALE_MIN_PERCENT / 100)
     local maxStored = MENU_SCALE_REFERENCE * (MENU_SCALE_MAX_PERCENT / 100)
-    return DirectPercent(DirectClamp(tonumber(value) or MENU_SCALE_REFERENCE, minStored, maxStored) / MENU_SCALE_REFERENCE, 1)
+    local requested = DirectPercent(DirectClamp(tonumber(value) or MENU_SCALE_REFERENCE, minStored, maxStored) / MENU_SCALE_REFERENCE, 1)
+    local limit = M.frame and M.frame._msuf2MenuScaleFitPercent
+    return requested / 100, limit and limit < requested and limit or requested
 end
 local function MenuScaleStoredFromPercent(value)
     return (DirectSnapPercent(value, MENU_SCALE_MIN_PERCENT, MENU_SCALE_MAX_PERCENT, MENU_SCALE_STEP_PERCENT) / 100)
@@ -1066,24 +1069,33 @@ function M.ApplyUnitFrameScaleSetting(scale)
     end
 end
 
+local function RefreshMenuScalePill(pills, appliedPct)
+    if pills and pills[2] then T.SetTranslatedText(pills[2], M.Format("Menu %d%%", appliedPct)) end
+end
+local function RefreshGlobalScalePill(pills, ui)
+    if not (pills and pills[1]) then return end
+    local uiValue = ui.Enabled and M.Format("%d%%", DirectPercent(ui.Scale, 1)) or M.Tr("Off")
+    T.SetTranslatedText(pills[1], M.Format("UI %s", uiValue))
+end
 local function RefreshScalePills(state)
     local pills = state.scalePills
     if not pills then return end
     local g, ui = GlobalState()
-    local uiValue = ui.Enabled and M.Format("%d%%", DirectPercent(ui.Scale, 1)) or M.Tr("Off")
-    if pills[1] then
-        T.SetTranslatedText(pills[1], M.Format("UI %s", uiValue))
-        T.SetTranslatedText(pills[2], M.Format("Menu %d%%", MenuScalePercentFromStored(g.slashMenuScale)))
+    RefreshGlobalScalePill(pills, ui)
+    if pills[2] then
+        local _, appliedPct = SavedMenuScale(g)
+        RefreshMenuScalePill(pills, appliedPct)
     end
     T.SetTranslatedText(pills[3], M.Format("Frames %d%%", DirectPercent(g.msufUiScale, 1)))
 end
-function M.RefreshDashboardMenuScale()
+function M.RefreshDashboardMenuScale(g, displayOnly)
     local entry = M.cache and M.cache.home
     local wrapper = entry and entry.wrapper
     local state = wrapper and wrapper._msuf2DashboardState
     if not state or not wrapper:IsShown() then return end
-    RefreshScalePills(state)
-    if state.refreshMenuScale then state.refreshMenuScale() end
+    local saved, appliedPct = SavedMenuScale(g)
+    RefreshMenuScalePill(state.scalePills, appliedPct)
+    if state.refreshMenuScale then state.refreshMenuScale(saved, appliedPct, displayOnly) end
 end
 function Dashboard.BuildScalingCard(state, ctx)
     local recoveryW, scalingOpen = state.recoveryW, state.scalingOpen
@@ -1118,8 +1130,8 @@ end
 --- One scale column: help line, status line, percent slider and an Apply / Revert pair.
 --- `spec` names the paths and bounds, the shared `pending` table with the column's `key`
 --- (and `enableKey` for the global on/off choice), and either selected() -> selected on,
---- selected scale, applied on, applied scale (the global column) or applied() and
---- current() -> scale (the percent columns); apply(); revert(). `presets` ({ text, dx,
+--- selected scale, applied on, applied scale (the global column) or saved() -> requested scale,
+--- optional displayed percent and current() -> scale (the percent columns); apply(); revert(). `presets` ({ text, dx,
 --- width, key, run }) and `extra(column, buttonsTop, Refresh)` add the global column's own buttons.
 --- The refresh and the drag hook read and write those directly: a slider drag step makes
 --- no call through a spec wrapper.
@@ -1155,9 +1167,9 @@ local function BuildScaleColumn(scaling, colW, spec)
         settingKey = spec.settingKey,
     }), spec.label, "slider")
     local apply, revert
-    local selected, appliedScale, currentScale = spec.selected, spec.applied, spec.current
+    local selected, savedScale, currentScale = spec.selected, spec.saved, spec.current
     local pending, pendingKey, enableKey = spec.pending, spec.key, spec.enableKey
-    local function Refresh()
+    local function Refresh(saved, appliedPct, displayOnly)
         local text, percent, changed
         if selected then
             local selectedEnabled, selectedScale, appliedEnabled, appliedValue = selected()
@@ -1166,15 +1178,17 @@ local function BuildScaleColumn(scaling, colW, spec)
             text, percent = M.Format("Applied: %s   Selected: %s", appliedText, selectedText), selectedScale * 100
             changed = (selectedEnabled ~= appliedEnabled) or math.abs(selectedScale - appliedValue) > 0.001
         else
-            local applied, current = appliedScale(), currentScale()
-            text = M.Format("Applied: %d%%  Selected: %d%%", DirectPercent(applied, 1), DirectPercent(current, 1))
-            percent, changed = current * 100, math.abs(applied - current) > 0.001
+            if not saved then saved, appliedPct = savedScale() end
+            local current = currentScale(saved)
+            text = M.Format("Applied: %d%%  Selected: %d%%", appliedPct or DirectPercent(saved, 1), DirectPercent(current, 1))
+            percent, changed = current * 100, math.abs(saved - current) > 0.001
         end
+        T.SetTranslatedText(status, text)
+        if displayOnly then return end
         if not changed then
             pending[pendingKey] = nil
             if enableKey then pending[enableKey] = nil end
         end
-        T.SetTranslatedText(status, text)
         SetSliderValueSafe(slider, DirectSnapPercent(percent, minPct, maxPct, stepPct))
         if apply then
             if changed then apply:Enable() else apply:Disable() end
@@ -1241,11 +1255,8 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
     local function PendingMsufScale()
         return DirectClamp(pending.msuf or AppliedMsufScale(), 0.25, 2.0)
     end
-    local function AppliedMenuScale()
-        return MenuScalePercentFromStored(M.GetGeneralDB().slashMenuScale) / 100
-    end
-    local function PendingMenuScale()
-        return DirectClamp(pending.menu or AppliedMenuScale(), MENU_SCALE_MIN_PERCENT / 100, MENU_SCALE_MAX_PERCENT / 100)
+    local function PendingMenuScale(saved)
+        return DirectClamp(pending.menu or saved or SavedMenuScale(), MENU_SCALE_MIN_PERCENT / 100, MENU_SCALE_MAX_PERCENT / 100)
     end
     local function ApplyGlobalScale(enabled, value, preset)
         local dbScale, ui = GlobalState()
@@ -1254,6 +1265,7 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
         dbScale.globalUiScalePreset = preset or (ui.Enabled and "custom" or "auto")
         dbScale.globalUiScaleValue = ui.Enabled and ui.Scale or nil
         pending.globalEnabled, pending.global = nil, nil
+        local layoutVersion = M._msuf2LayoutVersion
         if ui.Enabled then
             local setScale = MSUF.Optional("MSUF_SetGlobalUiScale")
             if type(setScale) == "function" then setScale(ui.Scale, true) end
@@ -1261,7 +1273,8 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
             MSUF.Require("MSUF_ResetGlobalUiScale", FILE)(true)
         end
         if M.RequestGeneralDomains then M.RequestGeneralDomains("MSUF2_DASH_GLOBAL_SCALE", { preview = true, applyAll = false }) end
-        RefreshScalePills(state)
+        -- A synchronous resize already refreshed the whole card.
+        if M._msuf2LayoutVersion == layoutVersion then RefreshGlobalScalePill(state.scalePills, ui) end
     end
     local RefreshGlobalScale, LayoutGlobalScale = BuildScaleColumn(scaling, colW, {
         index = 0, top = -94, label = "Global UI Scale", settingKey = "general.globalUiScale",
@@ -1290,7 +1303,7 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
         index = msufIndex, top = msufTop, label = "MSUF Frame Scale", settingKey = "general.msufUiScale", help = "Changes the actual MSUF unit frames in-game.",
         semanticPath = "scaling.msuf_frames",
         minPct = MSUF_SCALE_MIN_PERCENT, maxPct = MSUF_SCALE_MAX_PERCENT, stepPct = MSUF_SCALE_STEP_PERCENT,
-        pending = pending, key = "msuf", applied = AppliedMsufScale, current = PendingMsufScale,
+        pending = pending, key = "msuf", saved = AppliedMsufScale, current = PendingMsufScale,
         revert = function() pending.msuf = nil end,
         apply = function()
             local scaleValue = PendingMsufScale()
@@ -1304,7 +1317,7 @@ function Dashboard.BuildScalingColumns(state, ctx, scaling)
         help = "Changes this configuration menu window (also in the bottom-right footer).",
         semanticPath = "scaling.menu",
         minPct = MENU_SCALE_MIN_PERCENT, maxPct = MENU_SCALE_MAX_PERCENT, stepPct = MENU_SCALE_STEP_PERCENT,
-        pending = pending, key = "menu", applied = AppliedMenuScale, current = PendingMenuScale,
+        pending = pending, key = "menu", saved = SavedMenuScale, current = PendingMenuScale,
         revert = function() pending.menu = nil end,
         apply = function()
             local scaleValue = PendingMenuScale()

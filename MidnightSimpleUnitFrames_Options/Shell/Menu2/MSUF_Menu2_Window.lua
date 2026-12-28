@@ -130,8 +130,11 @@ local function MenuScaleFitPercent()
     return max(MENU_SCALE_MIN_PERCENT, min(MENU_SCALE_MAX_PERCENT, percent))
 end
 -- The saved value stays as chosen; only the applied scale stops where the window fits this screen.
+local function MenuScaleAtLimit(value, limit)
+    return min(ClampScale(value), MENU_SCALE_REFERENCE * limit / 100) * MENU_BASE_SCALE
+end
 local function EffectiveMenuScale(value)
-    return min(ClampScale(value), MENU_SCALE_REFERENCE * MenuScaleFitPercent() / 100) * MENU_BASE_SCALE
+    return MenuScaleAtLimit(value, MenuScaleFitPercent())
 end
 -- A fresh install opens at a size that leaves room around the window. The
 -- 860-unit default fills a 768-unit screen (UI scale 100%) from edge to edge,
@@ -161,7 +164,7 @@ local function WindowMaxBounds()
     if parent and parent.GetWidth and parent.GetHeight then
         local scale = 1
         local g = M.GetGeneralDB and M.GetGeneralDB()
-        if type(g) == "table" then scale = EffectiveMenuScale(g.slashMenuScale) end
+        if type(g) == "table" then scale = MenuScaleAtLimit(g.slashMenuScale, MenuScaleFitPercent()) end
         maxW = min(maxW, floor(((parent:GetWidth() or maxW) / scale) - 32))
         maxH = min(maxH, floor(((parent:GetHeight() or maxH) / scale) - 32))
     end
@@ -1081,8 +1084,9 @@ ApplyMenuFrameScale = function(frame, viewportChanged)
     if not (frame and frame.SetScale) then return end
     local g = M.GetGeneralDB()
     local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+    local sameZoom = frame._msuf2ViewportZoom == g.slashMenuScale
     if frame._msuf2ViewportW == screenW and frame._msuf2ViewportH == screenH then
-        if viewportChanged and frame._msuf2ViewportZoom == g.slashMenuScale then return end
+        if viewportChanged and sameZoom then return end
     elseif not viewportChanged and frame._msuf2ViewportW and not frame:IsShown() then
         -- A closed menu did not receive display events.
         viewportChanged = true
@@ -1092,7 +1096,9 @@ ApplyMenuFrameScale = function(frame, viewportChanged)
     local previousH = frame.GetHeight and frame:GetHeight() or WINDOW_H
     local previousScale, previousContentW = frame:GetScale(), CONTENT_W
     if viewportChanged and frame._msuf2WindowLayoutAnim then SettleWindowLayoutAnimation(frame) end
-    local scale = EffectiveMenuScale(g.slashMenuScale)
+    local limit = MenuScaleFitPercent()
+    frame._msuf2MenuScaleFitPercent = limit
+    local scale = MenuScaleAtLimit(g.slashMenuScale, limit)
     if frame:GetScale() ~= scale then frame:SetScale(scale) end
     if frame.windowControls and frame.windowControls._msuf2CaptionGroup then RefreshWindowControls(frame) end
     local maximized = frame._msuf2WindowState == "maximized"
@@ -1109,15 +1115,21 @@ ApplyMenuFrameScale = function(frame, viewportChanged)
     KeepWindowOnScreen(frame, viewportChanged and not maximized and M._persistentMenuState)
     local currentW = frame.GetWidth and frame:GetWidth() or WINDOW_W
     local currentH = frame.GetHeight and frame:GetHeight() or WINDOW_H
-    if math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1 or CONTENT_W ~= previousContentW then
+    local layoutChanged = math.abs(currentW - previousW) >= 1 or math.abs(currentH - previousH) >= 1 or CONTENT_W ~= previousContentW
+    if layoutChanged then
         -- Scaling can reduce the screen-safe local window bounds. Rebuild once
         -- so cached responsive pages use the new content width immediately.
         if frame:IsShown() then RebuildActivePageForResize(frame, { source = "menu-scale" }) end
     end
     if frame:GetScale() ~= previousScale then
         T.RefreshTabLayouts(true)
-        -- The saved place is in the window's own units: a shown window keeps the place it has at the new scale after a reload.
-        if frame:IsShown() and not viewportChanged and not maximized then SaveWindowPosition(frame) end
+        if frame:IsShown() then
+            if viewportChanged and not layoutChanged and M.activeKey == "home" then
+                M.RefreshDashboardMenuScale(g, sameZoom)
+            end
+            -- The saved place is in the window's own units: a shown window keeps the place it has at the new scale after a reload.
+            if not viewportChanged and not maximized then SaveWindowPosition(frame) end
+        end
     end
     if type(frame.RefreshMenuScaleControl) == "function" then frame:RefreshMenuScaleControl() end
 end

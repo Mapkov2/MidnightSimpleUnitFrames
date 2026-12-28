@@ -338,6 +338,187 @@ do
     assert(dashSlider:GetValue() == 105 and dashApply:IsEnabled(), "footer commit dropped an active Dashboard scale draft")
     dashRevert:Click()
     assert(dashSlider:GetValue() == committedPct and not dashApply:IsEnabled(), "Revert did not return to committed footer scale")
+    local screen = mw.env.UIParent
+    local oldW, oldH = screen.width, screen.height
+    local function CheckAppliedZoom(applied, selected, dirty)
+        local expected = M.Format("Applied: %d%%  Selected: %d%%", applied, selected)
+        local matched
+        for _, region in ipairs({ dashSlider:GetParent():GetRegions() }) do
+            if region.GetText and region:GetText() == expected then matched = region end
+        end
+        assert(math.abs(mw.win:GetScale() - 0.864 * applied / 100) < 0.001 and footer:GetValue() == applied, "window zoom")
+        assert(matched, "Dashboard status should read " .. expected)
+        assert(state.scalePills[2]:GetText() == M.Format("Menu %d%%", applied), "Dashboard zoom pill disagrees with footer")
+        assert(general.slashMenuScale == 1.6 and dashSlider:GetValue() == selected, "screen limit replaced the requested zoom")
+        assert(dashApply:IsEnabled() == dirty and dashRevert:IsEnabled() == dirty, "zoom draft compared against the screen limit")
+        return matched
+    end
+    local function CheckZoomBounds(maxW, maxH)
+        local win, env = mw.win, mw.env
+        local getCursor, mouseDown, snap = env.GetCursorPosition, env.IsMouseButtonDown, general.slashMenuSnapEnabled
+        local x, y = 0, screen.height
+        env.GetCursorPosition = function() return x, y end
+        env.IsMouseButtonDown = function() return true end
+        general.slashMenuSnapEnabled = true
+        local w, h = win:GetWidth(), win:GetHeight()
+        MenuWorld.FireScript(win.resizeGrip, "OnMouseDown", "LeftButton")
+        local proxy = assert(win._msuf2ResizeProxy)
+        x, y = screen.width, 0
+        MenuWorld.FireScript(proxy, "OnUpdate", 0.016)
+        local resize = assert(win._msuf2ResizeState)
+        assert(resize.w == maxW and resize.h == maxH, "resize preview missed the scaled screen bounds")
+        MenuWorld.FireScript(win.resizeGrip, "OnHide")
+        assert(not win._msuf2ResizeState and not proxy:GetScript("OnUpdate"))
+        x, y = 0, 0
+        win:_msuf2BeginWindowDrag()
+        MenuWorld.FireScript(win, "OnUpdate", 0.016)
+        local layout = assert(win._msuf2LastSnapLayout)
+        assert(layout.left and layout.bottom and layout.w == 900 and layout.h == 660, "corner snap missed the minimum size")
+        win._msuf2FinishWindowDrag(false)
+        assert(not win:GetScript("OnUpdate") and not win._msuf2LastSnapLayout and not proxy:IsShown())
+        assert(win:GetWidth() == w and win:GetHeight() == h and general.slashMenuScale == 1.6, "cancelled preview committed")
+        env.GetCursorPosition, env.IsMouseButtonDown, general.slashMenuSnapEnabled = getCursor, mouseDown, snap
+    end
+    screen.width, screen.height = 1366, 768
+    dashSlider:SetValue(200)
+    dashApply:Click()
+    CheckAppliedZoom(125, 200, false)
+    CheckZoomBounds(1232, 679)
+    dashSlider:SetValue(125)
+    CheckAppliedZoom(125, 125, true)
+    dashRevert:Click()
+    CheckAppliedZoom(125, 200, false)
+    local savedW, savedH = general.msuf2WindowW, general.msuf2WindowH
+    general.msuf2WindowW, general.msuf2WindowH = 1100, 660
+    screen.width, screen.height = 2560, 1440
+    M.ApplyMenuFrameScale(mw.win, true)
+    local status = CheckAppliedZoom(200, 200, false)
+    CheckZoomBounds(1449, 801)
+    local setText, refreshMenu = M.Theme.SetTranslatedText, M.RefreshDashboardMenuScale
+    local statuses, pills, direct
+    local otherPills, directReads, controlWrites = 0, 0, 0
+    local viewportOnly, inRefresh
+    local getDB, restore = M.GetGeneralDB, {}
+    M.GetGeneralDB = function(...)
+        if inRefresh then directReads = directReads + 1 end
+        return getDB(...)
+    end
+    local function WatchControl(widget, key)
+        local setter = widget[key]
+        if not setter then return end
+        restore[#restore + 1] = function() widget[key] = setter end
+        widget[key] = function(...)
+            if viewportOnly then controlWrites = controlWrites + 1 end
+            return setter(...)
+        end
+    end
+    WatchControl(dashSlider, "SetValue")
+    for _, button in ipairs({ dashApply, dashRevert }) do
+        WatchControl(button, "Enable")
+        WatchControl(button, "Disable")
+        WatchControl(button, "SetActive")
+    end
+    M.Theme.SetTranslatedText = function(region, ...)
+        if viewportOnly and (region == state.scalePills[1] or region == state.scalePills[3]) then
+            otherPills = otherPills + 1
+        end
+        if region == status then statuses = statuses + 1 end
+        if region == state.scalePills[2] then pills = pills + 1 end
+        return setText(region, ...)
+    end
+    M.RefreshDashboardMenuScale = function(...)
+        direct = direct + 1
+        inRefresh = true
+        refreshMenu(...)
+        inRefresh = false
+    end
+    local function ChangeScreen(w, h, expected, reflow, draft)
+        local oldHeight = mw.win:GetHeight()
+        viewportOnly = not reflow
+        statuses, pills, direct = 0, 0, 0
+        screen.width, screen.height = w, h
+        M.ApplyMenuFrameScale(mw.win, true)
+        assert((mw.win:GetHeight() ~= oldHeight) == reflow, "fixture missed the expected resize path")
+        assert(M.activeKey == "home" and M.cache.home.wrapper:IsShown() and M.cache.home.wrapper._msuf2DashboardState == state)
+        assert(CheckAppliedZoom(expected, draft or 200, draft ~= nil) == status)
+        assert(statuses == 1 and pills == 1 and direct == (reflow and 0 or 1),
+            ("zoom reflow=%s status=%d pill=%d direct=%d"):format(tostring(reflow), statuses, pills, direct))
+        M.ApplyMenuFrameScale(mw.win, true)
+        assert(statuses == 1 and pills == 1 and direct == (reflow and 0 or 1), "duplicate viewport event repainted zoom")
+        viewportOnly = false
+    end
+    ChangeScreen(1366, 768, 125, false)
+    ChangeScreen(2560, 1440, 200, false)
+    dashSlider:SetValue(150)
+    ChangeScreen(1366, 768, 125, false, 150)
+    ChangeScreen(2560, 1440, 200, false, 150)
+    dashRevert:Click()
+    CheckAppliedZoom(200, 200, false)
+    general.msuf2WindowH = 800
+    ChangeScreen(1366, 768, 125, true)
+    ChangeScreen(2560, 1440, 200, true)
+    M.Theme.SetTranslatedText, M.RefreshDashboardMenuScale = setText, refreshMenu
+    M.GetGeneralDB = getDB
+    for _, undo in ipairs(restore) do undo() end
+    -- Legacy values between slider steps retain their exact window scale and whole-percent status.
+    general.slashMenuScale = 0.90
+    M.ApplyMenuFrameScale(mw.win)
+    M.RefreshDashboardMenuScale()
+    assert(general.slashMenuScale == 0.90 and math.abs(mw.win:GetScale() - 0.972) < 0.001)
+    assert(not dashApply:IsEnabled() and not dashRevert:IsEnabled() and dashSlider:GetValue() == 115)
+    assert(status:GetText() == M.Format("Applied: %d%%  Selected: %d%%", 113, 113)
+        and state.scalePills[2]:GetText() == M.Format("Menu %d%%", 113)
+        and otherPills == 0 and directReads == 0 and controlWrites == 0,
+        ("legacy 113/113 expected, got %s, %s. Viewport other pills=%d DB reads=%d control writes=%d")
+            :format(status:GetText(), state.scalePills[2]:GetText(), otherPills, directReads, controlWrites))
+    -- The global setter resizes UIParent synchronously before the Dashboard click returns.
+    do
+        local prefix = "menu2.home.dashboard.scaling.global.ui."
+        local globalSlider = assert(M.RuntimeControlCatalog.Get(prefix .. "percent")).widget
+        local globalApply = assert(M.RuntimeControlCatalog.Get(prefix .. "apply")).widget
+        local oldUI, preset, value = general.UIScale, general.globalUiScalePreset, general.globalUiScaleValue
+        local setScale, parentScale = screen.SetScale, screen:GetScale()
+        general.UIScale = { Enabled = true, Scale = 0.8 }
+        general.msuf2WindowH, general.slashMenuScale = 660, 1.6
+        setScale(screen, 0.8)
+        function screen:SetScale(scale)
+            setScale(self, scale)
+            self.width, self.height = 2048 / scale, 1152 / scale
+        end
+        M.ApplyMenuFrameScale(mw.win, true)
+        CheckAppliedZoom(200, 200, false)
+        local function ApplyGlobal(percent, zoom, reflow, expectedMenuWrites)
+            globalSlider:SetValue(percent)
+            MenuWorld.FireScript(globalSlider, "OnValueChanged", percent, true)
+            assert(globalApply:IsEnabled(), "global scale selection was not pending")
+            local oldHeight = mw.win:GetHeight()
+            local ui, menu, frames, menuStatus = 0, 0, 0, 0
+            M.Theme.SetTranslatedText = function(region, ...)
+                if region == state.scalePills[1] then ui = ui + 1
+                elseif region == state.scalePills[2] then menu = menu + 1
+                elseif region == state.scalePills[3] then frames = frames + 1
+                elseif region == status then menuStatus = menuStatus + 1 end
+                return setText(region, ...)
+            end
+            globalApply:Click()
+            M.Theme.SetTranslatedText = setText
+            assert(screen:GetScale() == percent / 100 and general.UIScale.Enabled and general.UIScale.Scale == percent / 100)
+            assert((mw.win:GetHeight() ~= oldHeight) == reflow and not globalApply:IsEnabled())
+            assert(CheckAppliedZoom(zoom, 200, false) == status)
+            assert(state.scalePills[1]:GetText() == M.Format("UI %s", M.Format("%d%%", percent)))
+            assert(ui == 1 and menu == expectedMenuWrites and frames == (reflow and 1 or 0) and menuStatus == expectedMenuWrites,
+                ("global UI %d%% paints ui=%d menu=%d frames=%d status=%d"):format(percent, ui, menu, frames, menuStatus))
+        end
+        ApplyGlobal(150, 125, false, 1)
+        general.msuf2WindowH = 800
+        ApplyGlobal(80, 200, true, 1)
+        ApplyGlobal(75, 200, false, 0)
+        screen.SetScale = setScale
+        setScale(screen, parentScale)
+        general.UIScale, general.globalUiScalePreset, general.globalUiScaleValue = oldUI, preset, value
+    end
+    general.msuf2WindowW, general.msuf2WindowH = savedW, savedH
+    screen.width, screen.height = oldW, oldH
     general.slashMenuScale = oldScale
     M.ApplyMenuFrameScale(mw.win)
 end
