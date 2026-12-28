@@ -142,11 +142,19 @@ end
 local function PaintCard(ui, card)
     local T, key = M.Theme, card.key
     local selected = Looks.Selected(ui.kind) == key
-    T.ApplyBackdrop(card, selected and T.colors.panel2 or T.colors.panel, selected and (T.editorAccent or T.colors.accent) or T.colors.cardBorder)
-    T.SelectRing(card.ring, selected, card.wasSelected)
-    card.wasSelected = selected
+    local modified = selected and Looks.Modified(ui.kind)
+    local accent = modified and T.colors.warning or T.editorAccent or T.colors.accent
+    local match = selected and not modified
+    T.ApplyBackdrop(card, selected and T.colors.panel2 or T.colors.panel, selected and accent or T.colors.cardBorder)
+    T.SelectRing(card.ring, match, card.wasSelected)
+    card.wasSelected = match
+    if selected then
+        card.selected:SetText(modified and "Customized" or "Selected")
+        card.selected:SetTextColor(accent[1], accent[2], accent[3])
+    end
     card.selected:SetShown(selected)
-    card.before:SetShown(key == "current" and Looks.Before() ~= nil and not selected)
+    if key == "current" then card.caption:SetText(Looks.Before() and "Original look" or "Current look") end
+    card.before:SetShown(not selected and (key ~= "current" or Looks.Before() ~= nil))
     if key ~= "current" or not card.liveWidth then return end
     local db = Looks.BeforePicture()
     -- Group members as the group preview shows them: three people, not one sample three times.
@@ -178,10 +186,15 @@ local function NewCard(ui, info)
     end
     card.ring = M.Theme.SelectionRing(card, 0.08)
     local name = T.Font(card, "GameFontNormalLarge", info.name, T.colors.title, "editorSection")
+    card.caption = name
     name:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 10)
     card.selected = T.Font(card, "GameFontHighlightSmall", "Selected", T.editorAccent or T.colors.accent, "control")
     card.selected:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 12)
-    card.before = T.Font(card, "GameFontHighlightSmall", "As it was before", T.colors.muted, "control")
+    card.selected:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 6, 2)
+    card.selected:SetJustifyH("RIGHT")
+    card.selected:SetMaxLines(2)
+    card.before = T.Font(card, "GameFontHighlightSmall", info.key == "current" and "" or "Look only", T.colors.muted, "control")
+    if info.key == "current" then T.SetTranslatedText(card.before, "|T" .. T.media.historyUndo .. ":14:14|t") end
     card.before:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 9)
     card.before:SetPoint("BOTTOMLEFT", name, "BOTTOMRIGHT", 6, -1)
     card.before:SetJustifyH("RIGHT")
@@ -191,6 +204,7 @@ local function NewCard(ui, info)
         local applied, alreadyMatches = Looks.Apply(info.key, ui.kind)
         if applied then
             M.RunEntryRefreshers(ui.ctx.entry, { force = true })
+            M.ShowHistoryFeedback(M.Format("Look applied: %s. Size and position unchanged.", name:GetText()), 6)
         elseif alreadyMatches then
             M.ShowStatusFeedback("This look already matches your settings.", "info", 2)
         end
@@ -275,6 +289,24 @@ function LooksPage.DetailButton(parent, heading, subtitle, click, primary)
     return row
 end
 
+-- A look card restyles; the whole layout has its own setup. Two lines, so the longer languages keep theirs.
+local SETUP_H = 56
+local function SetupButton(parent)
+    local row = LooksPage.DetailButton(parent, "Set up the complete layout", "Opens the setup. Nothing changes until you confirm there.",
+        function() M.OpenSetup() end)
+    local title, line = row.title, row.line
+    title:ClearAllPoints()
+    title:SetPoint("TOPLEFT", row, "TOPLEFT", 18, -9)
+    title:SetPoint("RIGHT", row.arrow, "LEFT", -8, 0)
+    title:SetJustifyH("LEFT")
+    title:SetWordWrap(false)
+    line:ClearAllPoints()
+    line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 18, 9)
+    line:SetPoint("RIGHT", row.arrow, "LEFT", -8, 0)
+    line:SetWordWrap(false)
+    return row
+end
+
 function LooksPage.Split(width)
     local settings = math.floor((width - GAP) * 0.46)
     local first = M.EditorShell.PreviewFirst()
@@ -348,7 +380,7 @@ local function Layout(ui, width, bodyHeight)
     local rows = math.ceil(#ui.cards / 2)
     -- Side by side the column fits the visible page: cards get less high down to MIN_CARD_H, only then the page scrolls.
     local room = not stacked and VisibleRoom(ui)
-    if room then cardH = math.max(MIN_CARD_H, math.min(cardH, math.floor((room - y - 4 - 64) / rows) - CARD_GAP)) end
+    if room then cardH = math.max(MIN_CARD_H, math.min(cardH, math.floor((room - y - 4 - 64 - 8 - SETUP_H) / rows) - CARD_GAP)) end
     local pictureH = cardH - 16 - CARD_LINE
     for i, card in ipairs(ui.cards) do
         local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
@@ -367,7 +399,10 @@ local function Layout(ui, width, bodyHeight)
     ui.customize:SetSize(looksW, 64)
     ui.customize:ClearAllPoints()
     ui.customize:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", 0, -y)
-    local height = y + 64
+    ui.setup:SetSize(looksW, SETUP_H)
+    ui.setup:ClearAllPoints()
+    ui.setup:SetPoint("TOPLEFT", ui.customize, "BOTTOMLEFT", 0, -8)
+    local height = y + 64 + 8 + SETUP_H
     ui.looks:SetSize(looksW, height)
     LayoutUnitText(ui, looksW)
     ui.previewFirst = M.EditorShell.PreviewFirst()
@@ -504,6 +539,7 @@ local function Build(ctx, kind)
     end
     ui.customize = LooksPage.DetailButton(ui.looks, "Customize every detail", info.customize,
         function() Customize(kind) end, kind == "units")
+    ui.setup = SetupButton(ui.looks)
     PaintCustomizeAvailability(ui)
     ui.preview = M.LooksPreview.Create(body, kind)
     -- Only the preview height changes when its scene or heading changes.

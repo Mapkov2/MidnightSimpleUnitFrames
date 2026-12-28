@@ -886,17 +886,32 @@ local function CheckCards(ui)
     ui.line.GetStringHeight = function(self) return self:GetWidth() < 520 and 44 or 22 end
     local scroll, child, body = M.scrollFrame, M.scrollChild, ui.body
     local oldH, childTop, bodyTop = scroll:GetHeight(), child.GetTop, body.GetTop
-    scroll:SetHeight(716)
     child.GetTop, body.GetTop = function() return 1000 end, function() return 900 end
-    for _, size in ipairs({ 1412, 944, 1412 }) do
+    local function CheckHeader(size, room)
+        scroll:SetHeight(room + 100 + 16)
         body:SetWidth(size)
         World.FireScript(body, "OnSizeChanged", size, 900)
         local top = -select(5, ui.cards[1]:GetPoint(1))
         local bottom = 34 - select(5, ui.title:GetPoint(1)) - select(5, ui.line:GetPoint(1)) + ui.line:GetStringHeight()
         Check(top > bottom, ui.kind .. ": subtitle crosses the first card at " .. size)
         Check(size ~= 1412 or top == 84, ui.kind .. ": wide header did not return to its original height")
-        Check(ui.looks:GetHeight() <= 600 and ui.cards[1]:GetHeight() >= 130, ui.kind .. ": header broke card fit")
+        -- At minimum card height the setup row may scroll, but Customize must still fit.
+        local point, parent, anchor, _, y = ui.customize:GetPoint(1)
+        Check(point == "TOPLEFT" and parent == ui.looks and anchor == "TOPLEFT", ui.kind .. ": unexpected Customize anchor")
+        local customizeBottom = ui.customize:GetHeight() - y
+        Check(customizeBottom <= room and ui.cards[1]:GetHeight() >= 130, ui.kind .. ": header broke card fit at " .. size)
+        local setupPoint, relative, edge, _, offset = ui.setup:GetPoint(1)
+        Check(setupPoint == "TOPLEFT" and relative == ui.customize and edge == "BOTTOMLEFT" and offset < 0,
+            ui.kind .. ": setup must follow Customize")
+        Check(ui.looks:GetHeight() == customizeBottom - offset + ui.setup:GetHeight(), ui.kind .. ": column must end at setup")
     end
+    for _, size in ipairs({ 1412, 944, 1412 }) do CheckHeader(size, 600) end
+    CheckHeader(944, 664)
+    local narrowHeight = ui.looks:GetHeight()
+    Check(narrowHeight <= 664, ui.kind .. ": column with both buttons at width 944 is " .. narrowHeight .. " high, expected <= 664")
+    -- Back at the wide header, both buttons fit in 648 pixels for units and groups.
+    CheckHeader(1412, 648)
+    Check(ui.looks:GetHeight() <= 648, ui.kind .. ": column still scrolls with room for both buttons")
     child.GetTop, body.GetTop = childTop, bodyTop
     scroll:SetHeight(oldH)
     ui.title.GetStringHeight, ui.line.GetStringHeight = titleHeight, lineHeight
@@ -1197,8 +1212,16 @@ do
     scroll:SetHeight(700)
     child.GetTop, body.GetTop = function() return 1000 end, function() return 900 end
     World.FireScript(body, "OnSizeChanged", body:GetWidth(), body:GetHeight())
-    Check(units.looks:GetHeight() <= 700 - 100 - 16, "Customize every detail ends " .. units.looks:GetHeight() .. " below the column top on a 584 high room")
+    -- The complete-layout shortcut now follows Customize. Measure the button itself.
+    local point, parent, anchor, _, y = units.customize:GetPoint(1)
+    Check(point == "TOPLEFT" and parent == units.looks and anchor == "TOPLEFT", "unexpected Customize anchor")
+    local bottom = units.customize:GetHeight() - y
+    Check(bottom <= 700 - 100 - 16, "Customize every detail ends " .. bottom .. " below the column top on a 584 high room")
     Check(units.cards[2]:GetHeight() >= 130, "the cards got lower than 130: " .. units.cards[2]:GetHeight())
+    -- With room for the second button, the full column should fit without scrolling.
+    scroll:SetHeight(764)
+    World.FireScript(body, "OnSizeChanged", body:GetWidth(), body:GetHeight())
+    Check(units.looks:GetHeight() <= 764 - 100 - 16, "the looks column still scrolls with room for both buttons")
     child.GetTop, body.GetTop = childTop, bodyTop
     scroll:SetHeight(oldH)
     World.FireScript(body, "OnSizeChanged", body:GetWidth(), body:GetHeight())
@@ -1294,6 +1317,28 @@ Check(drawn.player == oldDrawn, "the Current look card's Player draws " .. tostr
 Check(M.GetHistoryState().undoLabel == Looks.Label("units", units.cards[pick].key), "a card click is not one undo step")
 Check(next(Diff(before, Profile(), nil, {})) ~= nil, "a card click changed nothing")
 Check(units.cards[pick].selected:IsShown() and units.cards[1].before:IsShown(), "the picked card is not selected")
+do
+    local card, player, party = units.cards[pick], M.EnsureDB().player, M.EnsureDB().gf_party
+    local function Status(text)
+        Wrote()
+        M.LooksPage.Paint(units)
+        Check(card.selected:GetText() == M.Tr(text), "look marker should read " .. text)
+    end
+    Check(units.cards[1].caption:GetText() == M.Tr("Original look"), "the restore card still claims to be current")
+    Check(Looks.Label("units", "current"):find(M.Tr("Original look"), 1, true), "restore history names a different card")
+    local x, size, texture = player.offsetX, player.nameFontSize, party.barTexture
+    player.offsetX = (x or 0) + 10
+    Status("Selected")
+    player.nameFontSize = size == 23 and 24 or 23
+    Status("Customized")
+    Check(player.nameFontSize ~= size, "comparing a look changed the active profile")
+    player.offsetX, player.nameFontSize = x, size
+    Status("Selected")
+    party.barTexture = texture == "Flat" and "RaidHP" or "Flat"
+    Status("Customized")
+    party.barTexture = texture
+    Status("Selected")
+end
 Click(units.cards[1])
 Check(next(Diff(before, Profile(), nil, {})) == nil, "Current look did not bring the profile back")
 -- The frame tabs open the editor; the editor's first tab comes back here; afterwards the rail opens the last tab.
@@ -1591,15 +1636,18 @@ do
     Check(next(Diff(expected, Profile(), nil, {})) == nil and Looks.Selected("units") == selected,
         "font restore changed more than the global font")
     Check(ui.line:IsShown() and not ui.restoreFont:IsShown(), "stale font notice after restore")
+    Check(Looks.Modified("units"), "restoring my own font should mark the preset customized")
     local prior = calls
     Check(M.Undo(), "font restore undo refused")
     w:RunTimers()
     Check(Looks.PreviousFont() == original and M.GetGeneralDB().fontKey == styled.general.fontKey, "undo lost the font offer")
+    Check(not Looks.Modified("units"), "undo left a stale customized marker")
     Check(calls == prior + 1, "undo failed to update the linked menu font once")
     Check(M.Redo(), "font restore redo refused")
     w:RunTimers()
     Check(visits == 0, "linked font traversed a hidden page")
     Check(not Looks.PreviousFont() and M.GetGeneralDB().fontKey == original, "redo lost the font choice")
+    Check(Looks.Modified("units"), "redo lost the customized marker")
     Click(ui.cards[2])
     M.GetGeneralDB().fontKey = "EXPRESSWAY_CONDENSED_LIGHT"
     Click(ui.restoreFont)

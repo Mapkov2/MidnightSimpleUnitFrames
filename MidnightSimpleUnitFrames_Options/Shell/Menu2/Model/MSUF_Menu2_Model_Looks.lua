@@ -504,6 +504,41 @@ end
 function Looks.Selected(scope)
     return Before() and before.picked[scope] or "current"
 end
+-- Would picking the highlighted card change the look? Compare the result, not the write count:
+-- fitting text into a shorter frame can write a preset size and then restore the size already shown.
+local function WouldRestyle(profile, look, groupsOnly)
+    local trial = {}
+    for root, value in pairs(profile) do
+        local family = Rules.roots[root]
+        if family and (not groupsOnly or family == "group" or Rules.groupShared[root]) then
+            trial[root] = DeepCopy(value)
+        elseif root == "general" or not groupsOnly and Looks.Classify("root", tostring(root)) == "look" then
+            -- Group pinning only reads general. Whole-root look fields are replaced, never edited in place.
+            trial[root] = value
+        end
+    end
+    if Looks.Merge(trial, look, groupsOnly) == 0 then return false end
+    for root, value in pairs(trial) do
+        if value ~= profile[root] and not Equal(value, profile[root]) then return true end
+    end
+    for root in pairs(profile) do
+        if trial[root] == nil and not groupsOnly and Looks.Classify("root", tostring(root)) == "look" then return true end
+    end
+    return false
+end
+local function Mark(scope, key, modified)
+    before[scope] = { serial = MSUF.ApplyService.writeSerial, key = key, modified = modified }
+    return modified
+end
+function Looks.Modified(scope)
+    local session = Before()
+    if not session or M.IsConfigCombatLocked() then return false end
+    local key, serial = Looks.Selected(scope), MSUF.ApplyService.writeSerial
+    local mark = session[scope]
+    if mark and mark.serial == serial and mark.key == key then return mark.modified end
+    local look = key == "current" and session.look or staged[key]
+    return Mark(scope, key, look and WouldRestyle(M.EnsureDB(), look, scope == "groups") or false)
+end
 -- While trying several looks, keep the font from before the first change. A manual edit supersedes the offer.
 local SamePath = MSUF.Require("MSUF_FontPathEquals", "Model_Looks")
 local FontPath = MSUF.MSUF_GetFontPathForKey
@@ -552,7 +587,7 @@ end
 function Looks.Label(scope, key)
     local name = key
     for _, card in ipairs(Looks.CARDS) do
-        if card.key == key then name = M.Tr(card.name) end
+        if card.key == key then name = M.Tr(key == "current" and Before() and "Original look" or card.name) end
     end
     return M.Format("%s, Look: %s", M.Tr(scope == "groups" and "All groups" or "All frames"), name)
 end
@@ -591,5 +626,10 @@ function Looks.Apply(key, scope)
         if scope == "units" then UpdateFontOffer(key, previous, original) end
         return true
     end)
+    -- Applying already produced the final, fitted style. Only an intervening edit needs a comparison.
+    if done ~= false and Before() then
+        Mark(scope, key, false)
+        if scope == "units" then Mark("groups", key, false) end
+    end
     return done ~= false, alreadyMatches
 end

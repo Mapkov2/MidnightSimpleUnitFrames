@@ -1583,6 +1583,93 @@ Case("indicator_baseline", function()
     Check("showLeaderIcon", false)
 end)
 
+-- Resource art is stored directly on the frame, outside the generic bar-style flags.
+Case("powertextures", function()
+    Catalog()
+    local front, back = assert(globals["bars.powerBarTexture"]), assert(globals["bars.powerBarBgTexture"])
+    db.bars.powerBarTexture, db.bars.powerBarBgTexture = "Blizzard", "Blizzard"
+    db.player.powerBarTexture, db.player.powerBarBgTexture = "Solid", "Solid"
+    db.target.powerBarTexture, db.target.powerBarBgTexture = "Blizzard", ""
+    db.gf_party.powerBarTexture, db.gf_party.powerBarBgTexture = nil, ""
+    M.SyncExternalHistoryState()
+    local function Owned(s, scope)
+        for _, frame in ipairs(Own.Frames(s)) do if frame.scope == scope then return true end end
+        return false
+    end
+    assert(Owned(front, "player") and Owned(back, "player"), "Player's own power art is missing")
+    assert(not Owned(front, "target") and not Owned(back, "target"), "Target follows the shared power art")
+    assert(not Owned(front, "party") and Owned(back, "party"), "Party's empty background follows its health bar, not shared power")
+    local _, playerRow = Find(M.EditorShell.Module("unitframes").adapter.Parts("player"), "player.powerBarTexture")
+    local _, partyRow = Find(M.EditorShell.Module("groupframes").adapter.Parts("party"), "gf_party.powerBarBgTexture")
+    assert(playerRow and Own.Side(playerRow, "player") and Own.Comparison(playerRow, "player"):find("Solid", 1, true))
+    assert(partyRow and Own.Side(partyRow, "gf_party") and Own.Back({ partyRow }, "gf_party"))
+    assert(db.gf_party.powerBarBgTexture == nil and M.Undo())
+    mw:RunTimers()
+    assert(db.gf_party.powerBarBgTexture == "")
+    local steps = Steps()
+    Access(front).write("Solid B")
+    assert(db.bars.powerBarTexture == "Solid B" and db.player.powerBarTexture == "Solid" and db.target.powerBarTexture == "",
+        "the global power edit captured Player or left Target behind")
+    assert(Steps() == steps + 1 and M.Undo())
+    mw:RunTimers()
+    assert(db.bars.powerBarTexture == "Blizzard" and db.target.powerBarTexture == "Blizzard")
+    local ui = AllFrames()
+    M.NavigateMenu(M.UnitEditorHomes.Open, ui, "Texture")
+    assert(ui:Reveal("all frames", "Health", front))
+    mw:RunTimers()
+    local block
+    for _, candidate in pairs(Blocks(ui)) do
+        for _, setting in ipairs(candidate.same.list) do
+            if setting.savedKey == front.savedKey then block = candidate end
+        end
+    end
+    assert(block, "no power exception chips")
+    local function Chip(scope)
+        for _, button in ipairs(block.chips) do
+            if button:IsShown() and button.scope == scope then return button end
+        end
+        error("no power chip for " .. scope)
+    end
+    local player, party = Chip("player"), Chip("party")
+    local function Tip(button)
+        local _, icon = button._msuf2Label:GetPoint(1)
+        assert(icon and icon:IsShown() and icon.GetTexture and icon:GetTexture() == M.Theme.media.historyUndo,
+            "the chip looks like a frame selector")
+        assert(button._msuf2TTTitle == "Use All frames" and not button._msuf2TTEnabled, "missing return tooltip")
+        return button._msuf2TTBody(button)
+    end
+    for _, button in ipairs({ player, block.same }) do
+        local text = Tip(button)
+        assert(text:find(front.label, 1, true) and text:find(back.label, 1, true), "missing power fields in " .. text)
+    end
+    local tip = Tip(party)
+    assert(tip:find(back.label, 1, true) and not tip:find(front.label, 1, true), "Party's tooltip lists unrelated fields")
+    for _, entry in ipairs(ui.entries) do
+        if entry.custom and ui.currentRows.widgets[entry.custom.key] == block then
+            local width = ui.inspectWidth
+            ui.inspectWidth = block.same:GetWidth() + 10
+            entry.custom.onPaint(block)
+            local _, _, _, _, y = block.chips[1]:GetPoint()
+            assert(y < 0 and block:GetHeight() >= block.chips[1]:GetHeight() * 2, "first chip overlaps the return button")
+            ui.inspectWidth = width
+            entry.custom.onPaint(block)
+        end
+    end
+    steps = Steps()
+    mw.core.Util.InCombat("PLAYER_REGEN_DISABLED")
+    World.FireScript(player, "OnClick", "LeftButton")
+    mw.core.Util.InCombat("PLAYER_REGEN_ENABLED")
+    assert(db.player.powerBarTexture == "Solid" and Steps() == steps, "combat click released the override")
+    World.FireScript(player, "OnClick", "LeftButton")
+    assert(db.player.powerBarTexture == "" and db.player.powerBarBgTexture == "" and db.gf_party.powerBarBgTexture == "")
+    assert(Steps() == steps + 1 and M.Undo())
+    mw:RunTimers()
+    assert(db.player.powerBarTexture == "Solid" and db.player.powerBarBgTexture == "Solid")
+    assert(Own.Release({ front, back }))
+    assert(db.gf_party.powerBarBgTexture == nil and db.player.powerBarTexture == "" and db.player.powerBarBgTexture == "")
+    assert(M.Undo())
+end)
+
 local ran = 0
 for _, name in ipairs(order) do
     if not only or only == name then
