@@ -670,6 +670,13 @@ function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleSc
     return dx, dy, totalW, totalH, w, h, sp, growth, upc, count, firstDX, firstDY
 end
 
+local function StoreStablePosition(conf, x, y)
+    conf.offsetX, conf.offsetY = x, y
+    conf.positionMode = STABLE_GRID_POSITION_MODE
+    conf.positionMigrationCount = nil
+    conf.positionMigrationDX, conf.positionMigrationDY = nil, nil
+end
+
 --- GRID_CENTER_V1 was rendered by shifting an already full-size header by the
 --- origin-to-center delta. That made the stored point a count-dependent corner
 --- in practice. Convert only when a group is actually about to be displayed so
@@ -689,11 +696,15 @@ function GF.EnsureStableGridPosition(kind, count, conf, preservedGroupCount)
         dx, dy = GF.GetGridMetrics(kind, pinnedCount or count, preservedGroupCount, nil, true, conf)
     end
     local fallbackX = IsRaidLikeKind(kind) and -500 or -400
-    conf.offsetX = (tonumber(conf.offsetX) or fallbackX) - (tonumber(dx) or 0)
-    conf.offsetY = (tonumber(conf.offsetY) or 0) - (tonumber(dy) or 0)
-    conf.positionMode = STABLE_GRID_POSITION_MODE
-    conf.positionMigrationCount = nil
-    conf.positionMigrationDX, conf.positionMigrationDY = nil, nil
+    local x = (tonumber(conf.offsetX) or fallbackX) - (tonumber(dx) or 0)
+    local y = (tonumber(conf.offsetY) or 0) - (tonumber(dy) or 0)
+    local history = MSUF.History
+    -- First display can migrate a saved grid while the user is only browsing.
+    if history and conf == GF.GetConf(kind) and not history.IsHistoryCapturing() then
+        history.MaterializeHistoryDefaults({ GF.GetConfigDBKey(kind) }, function() StoreStablePosition(conf, x, y) end)
+    else
+        StoreStablePosition(conf, x, y)
+    end
     return true
 end
 

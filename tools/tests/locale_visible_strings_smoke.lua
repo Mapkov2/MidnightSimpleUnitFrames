@@ -153,7 +153,7 @@ local MENU = {
     "Opens: Frames > Unit Frames > All frames > Absorbs and effects", "Opens: Frames > Unit Frames > Player > Castbar > Timer bars > Breath",
 }
 -- The menu builds these from another label ("Show ...", "Reset " .. page), so no code string holds them.
-local BUILT = { "On enemy nameplates (MSUF Suite)", "Group number", "Eating / drinking text", "Reset Priority frames" }
+local BUILT = { "On enemy nameplates (MSUF Suite)", "Group number", "Eating / drinking text", "Incoming pet heals", "Reset Priority frames" }
 
 local function Formats(text)
     local list = {}

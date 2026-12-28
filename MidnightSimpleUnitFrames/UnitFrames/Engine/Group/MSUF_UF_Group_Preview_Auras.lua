@@ -401,8 +401,14 @@ local function PaintAuraBarSegment(frame, host, lead, lane, descriptor, count, u
   local config = MSUF.AuraConfig
   local anchor = lead.initialAnchor
   local padX, padY = Auras.PaddingInset(anchor, lead.padding or 0)
+  local laneHost = frame._msufPreviewScene and host
+  if laneHost and lane ~= lead then
+    laneHost = EnsureFrameAuraLaneHost(frame, descriptor.key)
+    -- Separate lanes carry their own opacity, joined bars apply it per sample.
+    if not frame._msufGFCombinedAuraBars then laneHost:SetAlpha(1) end
+  end
   for index = 1, count do
-    local visual = EnsureAuraPreview(frame, used + index, "_msufGFFrameAuraPreviews")
+    local visual = EnsureAuraPreview(frame, used + index, "_msufGFFrameAuraPreviews", laneHost)
     local distance = start + config.AuraBarFlowAdvance(lead, lane, index - 1)
     local x, y = config.AuraBarFlowOffset(lead, distance)
     PlaceFrameAuraPreview(visual, lane, host, anchor, x + padX, y + padY, lane.alpha or 1)
@@ -475,12 +481,15 @@ local function PaintFrameAuraLanes(frame, kind, lanes, descriptors, previewIndex
       local animateReflow = sampleCount > 0 and lane.anchorTarget ~= "portrait" and not lane.auraBarFill
         and not (lane.showDurationBar == true and lane.durationBarDisplay == "BAR_ONLY")
         and not (reminderPlaced and reminderPlaced.reminderEnabled == true)
+      local laneHost = kind == "unit" and host
       for sampleIndex = 1, sampleCount do
         used = used + 1
-        ApplyFrameAuraPreview(frame, kind, EnsureAuraPreview(frame, used, "_msufGFFrameAuraPreviews"),
+        ApplyFrameAuraPreview(frame, kind, EnsureAuraPreview(frame, used, "_msufGFFrameAuraPreviews", laneHost),
           lane, descriptor, sampleIndex - 1, sampleIndex + previewIndex + laneIndex,
           host, reminderPlaced, scene, sample, animateReflow)
       end
+    elseif combined and kind == "unit" and descriptor.key == "debuff" then
+      host:Show()
     elseif not (combined and descriptor.key == "buff") then
       host:Hide()
     end

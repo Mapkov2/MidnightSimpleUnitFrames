@@ -180,7 +180,7 @@ local function Names(setting, label, anyKind)
     end
     if kind ~= "toggle" then return end
     if M.Tr(name) == label then return true end
-    if not setting.plainLabel then return end
+    if not setting.plainLabel or setting.searchAlias then return end
     local lower = name:sub(1, 1):lower() .. name:sub(2)
     for _, verb in ipairs(SHORTENED) do
         if M.Tr(verb .. name) == label or M.Tr(verb .. lower) == label then return true end
@@ -515,6 +515,14 @@ function Rows.SwitchLabel(row)
     end
     if row.key == "player.detachedPowerBarHeight" then return "Detached height" end
     if row.kind ~= "toggle" or type(label) ~= "string" then return label end
+    if row.key == "bars.resourceExtraHideOOC" then
+        row.searchAlias = label
+        return "Hide out of combat (helpers)"
+    end
+    if row.key == "bars.resourceExtraIndependentVisibility" then
+        row.searchAlias = label
+        return "Independent of Player Frame visibility (helpers)"
+    end
     local rest = label:match("^Show (.+)$") or label:match("^Enable (.+)$")
     return rest and (rest:sub(1, 1):upper() .. rest:sub(2)) or label
 end

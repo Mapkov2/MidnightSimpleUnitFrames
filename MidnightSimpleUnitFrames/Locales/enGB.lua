@@ -4950,6 +4950,7 @@ L["Non-Player Auras"] = "Non-Player Auras"
 L["Non-player auras"] = "Non-player auras"
 L["Only mine"] = "Only mine"
 L["Show incoming pet heals"] = "Show incoming pet heals"
+L["Incoming pet heals"] = "Incoming pet heals"
 L["Play a sound on channel ticks"] = "Play a sound on channel ticks"
 L["Show HoTs"] = "Show HoTs"
 L["Hide permanent"] = "Hide permanent"
@@ -5040,6 +5041,8 @@ L["Preview Layers"] = "Preview Layers"
 -- Resource visibility.
 L["Independent of Player Frame visibility"] = "Independent of Player Frame visibility"
 L["Uses this resource's Auto-Hide rules when Player Frame visibility hides Player. Player Power must be detached."] = "Uses this resource's Auto-Hide rules when Player Frame visibility hides Player. Player Power must be detached."
+L["Hide out of combat (helpers)"] = "Hide out of combat (helpers)"
+L["Independent of Player Frame visibility (helpers)"] = "Independent of Player Frame visibility (helpers)"
 L["Resource helpers stay visible when Player is hidden. Marks and mana overlays keep their resource bar as the position source."] = "Resource helpers stay visible when Player is hidden. Marks and mana overlays keep their resource bar as the position source."
 
 

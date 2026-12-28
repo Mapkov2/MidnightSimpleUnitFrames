@@ -321,9 +321,21 @@ local function ShiftPair(ui, blend)
     if not ui.stacked then host:SetPoint("BOTTOM", ui.body, "BOTTOM", 0, 0) end
 end
 
-local function Layout(ui)
-    local width = math.floor(ui.body:GetWidth() or 0)
-    if width < 200 then return end
+local function PlaceStackedPreview(ui, height)
+    ui.previewH = height
+    ui.preview.host:SetSize(ui.stackedWidth, height)
+    ui.resetPair()
+    ui.fit(ui.stackedLooksH + GAP + height)
+end
+
+local function Layout(ui, width, bodyHeight)
+    if MSUF.Util.IsSecret(width) or MSUF.Util.IsSecret(bodyHeight) or not width or width < 200 then return end
+    width = math.floor(width)
+    if bodyHeight and ui.fittedBodyHeight then
+        local fitted = ui.fittedBodyHeight
+        ui.fittedBodyHeight = nil
+        if ui.stacked and ui.stackedWidth == width and math.floor(bodyHeight + 0.5) == fitted then return end
+    end
     local stacked = width - math.floor((width - GAP) * 0.46) - GAP < MIN_PREVIEW
     ui.stacked = stacked
     local looksW = stacked and width or math.floor((width - GAP) * 0.46)
@@ -361,10 +373,8 @@ local function Layout(ui)
     ui.previewFirst = M.EditorShell.PreviewFirst()
     local host = ui.preview.host
     if stacked then
-        ui.previewH = math.max(MIN_STACK_PREVIEW, ui.preview.HeightFor(width) or STACK_PREVIEW)
-        host:SetSize(width, ui.previewH)
-        ui.resetPair()
-        return ui.fit(height + GAP + ui.previewH)
+        ui.stackedWidth, ui.stackedLooksH = width, height
+        return PlaceStackedPreview(ui, math.max(MIN_STACK_PREVIEW, ui.preview.HeightFor(width) or STACK_PREVIEW))
     end
     host:SetWidth(width - looksW - GAP)
     ui.resetPair()
@@ -410,13 +420,17 @@ function LooksPage.Header(ctx, builder, ui, title, values, get, selectTab, shift
     ui.head = head
 end
 
-local function Fitter(ctx, builder, section)
+local function Fitter(ui, builder, section)
+    local ctx = ui.ctx
     return function(height)
         local scroll = M.scrollFrame
-        local visible = scroll and math.floor(scroll:GetHeight() or 0) or 0
-        local want = math.max(height + 24, visible - PAGE_BOTTOM)
-        local old = section:GetHeight() or 0
+        local visible, old = scroll and scroll:GetHeight(), section:GetHeight()
+        if MSUF.Util.IsSecret(visible) or MSUF.Util.IsSecret(old) then return end
+        local want = math.max(height + 24, math.floor(visible or 0) - PAGE_BOTTOM)
+        old = old or 0
         if math.floor(old + 0.5) == want then return end
+        -- The two body anchors report this height back, sometimes after SetHeight returns.
+        ui.fittedBodyHeight = ui.stacked and want - 24 or nil
         section:SetHeight(want)
         builder.y = builder.y - (want - old)
         if ctx.SetContentHeight then ctx:SetContentHeight(math.abs(builder.y) + 28) end
@@ -459,7 +473,7 @@ local function Build(ctx, kind)
     local body = CreateFrame("Frame", nil, section)
     body:SetPoint("TOPLEFT", section, "TOPLEFT", 12, -12)
     body:SetPoint("BOTTOMRIGHT", section, "BOTTOMRIGHT", -12, 12)
-    ui.body, ui.fit = body, Fitter(ctx, builder, section)
+    ui.body, ui.fit = body, Fitter(ui, builder, section)
     ui.looks = CreateFrame("Frame", nil, body)
     local title = T.Font(ui.looks, "GameFontNormalHuge", info.title, T.colors.title, "editorHero")
     title:SetPoint("TOPLEFT", ui.looks, "TOPLEFT", 4, -6)
@@ -492,17 +506,20 @@ local function Build(ctx, kind)
         function() Customize(kind) end, kind == "units")
     PaintCustomizeAvailability(ui)
     ui.preview = M.LooksPreview.Create(body, kind)
-    -- A stacked preview takes its height from the painted scene: lay out again once that is known or has changed.
+    -- Only the preview height changes when its scene or heading changes.
     function ui.preview.OnScene()
-        local want = ui.stacked and math.max(MIN_STACK_PREVIEW, ui.preview.HeightFor(math.floor(body:GetWidth() or 0)))
-        if want and want ~= ui.previewH then Layout(ui) end
+        if not ui.stacked then return end
+        local want = math.max(MIN_STACK_PREVIEW, ui.preview.HeightFor(ui.stackedWidth))
+        if want == ui.previewH then return end
+        PlaceStackedPreview(ui, want)
+        return true
     end
     ctx.entry.looksUI = ui
-    body:SetScript("OnSizeChanged", function() Layout(ui) end)
+    body:SetScript("OnSizeChanged", function(_, width, height) Layout(ui, width, height) end)
     body:HookScript("OnShow", function()
-        if ui.previewFirst ~= M.EditorShell.PreviewFirst() then Layout(ui) end
+        if ui.previewFirst ~= M.EditorShell.PreviewFirst() then Layout(ui, body:GetWidth()) end
     end)
-    Layout(ui)
+    Layout(ui, body:GetWidth())
     M.TrackRefresh(ctx, function()
         if M.activeKey == info.page and body:IsVisible() then LooksPage.Paint(ui) end
     end)

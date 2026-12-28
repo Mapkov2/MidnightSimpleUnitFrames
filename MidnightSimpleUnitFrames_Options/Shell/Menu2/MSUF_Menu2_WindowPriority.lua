@@ -23,7 +23,9 @@ local MENU_EDIT_FRAME_LEVEL = MENU_NORMAL_FRAME_LEVEL
 -- and bounds another ~90 above that. At 120 the Copy To panel was drawn under a
 -- pinned preview and read as see-through. Raising only the popup band is safe --
 -- these frames are not descendants of the window, so nothing ratchets with them.
-local MENU_NORMAL_POPUP_FRAME_LEVEL = 400
+-- Keep the existing clearance above the full range of embedded preview layers.
+local layers = MSUF.UF.Layers
+local MENU_NORMAL_POPUP_FRAME_LEVEL = 400 + layers.ElementLevel(30, 30, layers.ELEMENT_DETAIL_MAX)
 local MENU_EDIT_POPUP_FRAME_LEVEL = MENU_NORMAL_POPUP_FRAME_LEVEL
 local function IsMenuEditPriorityActive()
     if type(M.IsMSUFEditModeActive) ~= "function" then return false end

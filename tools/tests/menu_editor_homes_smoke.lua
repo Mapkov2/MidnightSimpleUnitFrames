@@ -1014,6 +1014,61 @@ do
         assert(not EntryOf(id).expanded, "player: " .. id .. ", opened by a search, does not close")
     end
 end
+-- Only the class resource switch enables synchronization. A renamed helper is not a shortened switch.
+do
+    local db = M.EnsureDB()
+    local player, bars = db.player, db.bars
+    local enabled, show, hide = player.enabled, bars.showClassPower, bars.classPowerHideOOC
+    player.enabled, bars.showClassPower, bars.classPowerHideOOC = true, true, false
+    local part, sync = Rows.Find(ui, "bars.classPowerSyncPlayerPowerOOC")
+    local _, main = Rows.Find(ui, "bars.classPowerHideOOC")
+    assert(ui:Reveal("player", part.key, sync))
+    Settle()
+    local link = assert(ui.currentRows.widgets[sync.key].needsLine, "player: missing synchronization hint")
+    assert(link:IsVisible() and link.goal and link.goal.key == main.key, "player: synchronization needs the main switch")
+    Click(link)
+    assert(ui.inspectedSetting == main, "player: synchronization hint did not reveal the main switch")
+    for _, verb in ipairs({ "Show ", "Enable " }) do
+        for _, name in ipairs({ "Hide out of combat (helpers)", "hide out of combat (helpers)" }) do
+            assert(not M.localeKeys[verb .. name], "player: invented translation key " .. verb .. name)
+        end
+    end
+    player.enabled, bars.showClassPower, bars.classPowerHideOOC = enabled, show, hide
+end
+-- Scoped searches must still find both rows after the helper labels are disambiguated.
+do
+    local id = "Class resource/Resource/Hide when"
+    local function Search(query, suffix, pick)
+        ui.search:SetText(query)
+        World.FireScript(ui.search, "OnTextChanged", true)
+        Settle()
+        local main, helper
+        for i, hit in ipairs(ui.matches) do
+            local key = hit.setting and hit.setting.savedKey
+            if key == "bars.classPower" .. suffix then main = i end
+            if key == "bars.resourceExtra" .. suffix then helper = i end
+        end
+        assert(main and helper, "player: missing class resource or helper hit for " .. query)
+        ui.cursor = pick and helper or main
+        local target = ui.matches[ui.cursor].setting
+        World.FireScript(ui.search, "OnEnterPressed")
+        Settle()
+        assert(ui.inspectedSetting == target and EntryOf(id).expanded, "player: wrong search destination for " .. query)
+        local widget = assert(ui.unitEditorWidgets[target.key])
+        assert(widget:IsVisible() and (widget._msuf2Label or widget._msuf2Title):GetText() == M.Tr(target.label))
+        Click(HeadingFrame(ui, EntryOf(id)))
+        return target.label
+    end
+    local main = Search("class resource independent", "IndependentVisibility", false)
+    local helper = Search("class resource independent of player frame visibility", "IndependentVisibility", true)
+    assert(main ~= helper, "player: ambiguous player frame visibility switches")
+    main = Search("hide out of combat", "HideOOC", false)
+    helper = Search("class resource hide out of combat", "HideOOC", true)
+    assert(main ~= helper, "player: ambiguous combat visibility switches")
+    ui.search:SetText("")
+    World.FireScript(ui.search, "OnTextChanged", true)
+    Settle()
+end
 -- Every action of a home's strip has its own label.
 for _, home in ipairs(list) do
     Homes.Open(ui, home.key)

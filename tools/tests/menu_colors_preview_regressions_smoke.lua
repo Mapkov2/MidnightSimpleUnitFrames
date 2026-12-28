@@ -150,10 +150,45 @@ if mode == "resize" then
             Check(box:IsShown(), "settlement left a preview hidden")
         end
         Check(boxes == 2, "reopening Colors lost either unit preview")
+        return calls
+    end
+    local function CheckAuraFocus(boxes, expected)
+        for box in pairs(boxes) do
+            local scene, unit = box._unitScene, box._msuf2ColorPainterUnitKey
+            local body = scene:Frame()
+            if not expected then
+                -- Keep both lanes populated even when factory auras are off.
+                scene.sample.auraForceStandard = true
+                Check(scene:RefreshData(true), unit .. " could not paint aura samples")
+            end
+            local pool, hosts = body._msufGFFrameAuraPreviews, body._msufGFFrameAuraPreviewHosts
+            for _, key in ipairs({ "buff", "debuff" }) do
+                local count = 0
+                for i = 1, pool.used do
+                    local icon = pool[i]
+                    if icon._sceneAuraLayoutHost == hosts[key] then
+                        local region = icon._texture
+                        Check(region:GetTexture() ~= nil, unit .. " missing " .. key .. " texture")
+                        -- The stub's IsVisible only checks the region itself.
+                        while region and region:IsShown() and region:GetAlpha() > 0 and region ~= body do
+                            region = region:GetParent()
+                        end
+                        Check((region == body and body:IsShown()) == expected, unit .. " wrong " .. key .. " texture visibility")
+                        count = count + 1
+                    end
+                end
+                Check(count > 0 and hosts[key]:IsShown() == expected, unit .. " wrong " .. key .. " lane visibility")
+            end
+        end
     end
     ReopenColors()
     ReopenColors("width")
-    ReopenColors("attachment")
+    local unitBoxes = ReopenColors("attachment")
+    CheckAuraFocus(unitBoxes, false)
+    Category("auras")
+    CheckAuraFocus(unitBoxes, true)
+    Category("unit")
+    CheckAuraFocus(unitBoxes, false)
     Category("auras")
     width = 1500
     mw.win.maximizeButton:Click()

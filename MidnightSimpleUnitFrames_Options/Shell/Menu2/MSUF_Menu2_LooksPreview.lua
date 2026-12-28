@@ -15,6 +15,7 @@ local LABELS = { player = "Player", target = "Target", targettarget = "Target of
     raid = "Raid", mythicraid = "Mythic raid", priority = "Priority" }
 local GROUPS = { party = true, raid = true, mythicraid = true, priority = true }
 local TAG_H, ROW_GAP, COLUMN_GAP, PAD, TOP, MEMBER_GAP = 20, 22, 56, 24, 56, 6
+local HEADER, WRAPPED_HEADER = 10 + 40, 42 + 40
 
 -- Who each frame of a stack shows. Party and Boss as in the picture; one entry `false` = the frame's own sample.
 local UNIT_MEMBERS = {
@@ -176,12 +177,21 @@ local function PaintCells(view)
 end
 
 -- Zoom, Fit and a resize only scale the painted scene; nothing is compiled again.
-local function Rescale(host)
+local function Rescale(host, _, hostWidth, hostHeight)
     local view = host.view
     local width, height = view.sceneW, view.sceneH
     if not width or not host:IsVisible() then return end
     if view.scroll and not view.scroll:IsShown() then return end
-    local roomW, roomH = host:GetWidth() - 16, host:GetHeight() - 16
+    if not hostHeight then
+        hostHeight = host:GetHeight()
+        if MSUF.Util.IsSecret(hostHeight) then return end
+    end
+    local availableWidth = hostWidth
+    if not availableWidth then
+        availableWidth = host:GetWidth()
+        if MSUF.Util.IsSecret(availableWidth) then return end
+    end
+    local roomW, roomH = availableWidth - 16, hostHeight - view.heightInset
     if view.scroll then
         local _, _, _, _, y = view.hint:GetPoint()
         local top = view.hint:GetHeight() - y + 8
@@ -197,11 +207,13 @@ local function Rescale(host)
         view.child:SetSize(roomW, math.max(roomH, math.ceil(height * (host._manualZoom or host._mockAutoScale))))
         view.scroll:_msuf2RefreshScrollBar()
     else
-        -- The scene is centred 14 below the host's centre. Only manual zoom has a minimum.
-        host._mockAutoScale = math.min(1.5, math.max(1, roomW) / width, math.max(1, roomH - 28) / height)
+        -- Auto-fit and the scene centre reserve the same space for the heading.
+        host._mockAutoScale = math.min(1.5, math.max(1, roomW) / width, math.max(1, roomH) / height)
     end
-    host._mockScale = host._manualZoom or host._mockAutoScale
-    view.scene:SetScale(host._mockScale)
+    local scale = host._manualZoom or host._mockAutoScale
+    if hostWidth and not view.scroll and scale == host._mockScale then return end
+    host._mockScale = scale
+    view.scene:SetScale(scale)
     view.zoom.UpdateControls(host)
 end
 -- Paints every frame again (on show and after a change), then scales.
@@ -209,7 +221,6 @@ local function PreviewTools(view)
     local host, T = view.host, M.Theme
     host.zoomReadout:Hide()
     host.zoomOneButton:Hide()
-    host.zoomBar:SetWidth(110)
     host.zoomInButton:ClearAllPoints()
     host.zoomInButton:SetPoint("LEFT", host.zoomOutButton, "RIGHT", 4, 0)
     host.zoomHelpButton:ClearAllPoints()
@@ -261,8 +272,7 @@ local function Refresh(host)
     if view.scroll and not view.scroll:IsShown() then return end
     view.sceneW, view.sceneH = view.paint(view)
     view.scene:SetSize(view.sceneW, view.sceneH)
-    Rescale(host)
-    if view.OnScene then view.OnScene() end
+    if not (view.OnScene and view.OnScene()) then Rescale(host) end
 end
 
 --- The preview of kind ("units" or "groups") in parent; view:Refresh() repaints it.
@@ -276,8 +286,8 @@ function LooksPreview.Create(parent, kind, paint, message)
     H.InstallZoomPan(zoom, { themeButton = true })
     zoom.Configure({ T = T, TR = M.Tr })
     host._msuf2SmartEditor = true
-    H.BuildZoomBar(host, host, { T = T, Tr = M.Tr, themeReadout = true, CreateZoomButton = zoom.CreateButton,
-        StepZoom = zoom.Step, SetZoom = zoom.SetZoom })
+    local _, _, fitVisible = H.BuildZoomBar(host, host, { T = T, Tr = M.Tr, themeReadout = true, CreateZoomButton = zoom.CreateButton,
+        width = not message and not paint and 110 or nil, StepZoom = zoom.Step, SetZoom = zoom.SetZoom })
     -- Only the frame and group overviews have a fixed background.
     host.previewBackgroundButton:Hide()
     local hint = CreateFrame(message and "Button" or "Frame", nil, host, T.Template())
@@ -287,7 +297,6 @@ function LooksPreview.Create(parent, kind, paint, message)
     hint:SetFrameLevel(host:GetFrameLevel() + 60)
     local text = T.Font(hint, "GameFontNormal", message or "Sample frames. Click one to edit.", T.colors.title, message and "section" or "editorSection")
     text:SetPoint("LEFT", hint, "LEFT", message and 26 or 10, 0)
-    hint:SetWidth(math.ceil(text:GetStringWidth() or 240) + 20)
     local scroll, child
     if message then
         scroll, child = M.EditorShellPanels.ScrollPanel(host, 0)
@@ -297,34 +306,94 @@ function LooksPreview.Create(parent, kind, paint, message)
         end
         scroll:SetScript("OnMouseWheel", Wheel)
         child:SetScript("OnMouseWheel", Wheel)
-        local natural = hint:GetWidth() + 16
         text:SetPoint("RIGHT", hint, "RIGHT", -10, 0)
         text:SetJustifyH("LEFT")
         text:SetWordWrap(true)
-        host:HookScript("OnSizeChanged", function()
-            local width = host:GetWidth()
-            local wrap = width < natural + 224
-            hint:ClearAllPoints()
-            hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, wrap and -42 or -10)
-            hint:SetWidth(math.max(60, math.min(natural, width - 24)))
-            hint:SetHeight(math.max(28, text:GetStringHeight() + 10))
-        end)
+    end
+    -- Keep the heading offset in host units when the scene scales.
+    local center = child or CreateFrame("Frame", nil, host)
+    if not child then
+        center:SetSize(1, 1)
+        center:SetPoint("CENTER", host, "CENTER", 0, -HEADER / 2)
     end
     local scene = CreateFrame("Frame", nil, child or host)
-    scene:SetPoint("CENTER", child or host, "CENTER", 0, child and 0 or -14)
+    scene:SetPoint("CENTER", center, "CENTER", 0, 0)
     local view = { kind = kind, host = host, scene = scene, zoom = zoom, cells = {}, paint = paint or PaintCells,
-        hint = hint, hintText = text, scroll = scroll, child = child }
+        hint = hint, hintText = text, scroll = scroll, child = child, heightInset = child and 16 or 16 + HEADER }
     host.view, host.Refresh = view, Rescale
     if not message and not paint then PreviewTools(view) end
     -- The Looks pages paint the cards and scene together in their activation refresher.
     if paint then host:HookScript("OnShow", Refresh) end
-    host:HookScript("OnSizeChanged", Rescale)
+    local natural, tools, hintWidth, hintHeight, wrapped = message and 276 or 260, nil, 0, message and 28 or 40, false
+    local function LayoutHint(source, width, hostHeight)
+        if source and not tools then return end
+        if source ~= host then
+            width, hostHeight = host:GetWidth(), nil
+        elseif MSUF.Util.IsSecret(hostHeight) then return end
+        if MSUF.Util.IsSecret(width) then return end
+        if source ~= host then
+            local measure = message and text.GetUnboundedStringWidth or text.GetStringWidth
+            local measured = measure(text)
+            if not MSUF.Util.IsSecret(measured) and measured and measured > 0 then
+                natural = math.ceil(measured) + (message and 36 or 20)
+            end
+            if not source then
+                local barWidth = host.zoomBar:GetWidth()
+                if MSUF.Util.IsSecret(barWidth) then return end
+                tools = barWidth
+            end
+        end
+        local wrap = width > 0 and width < natural + tools + 24
+        local moved = wrap ~= wrapped
+        if moved then
+            wrapped = wrap
+            hint:ClearAllPoints()
+            hint:SetPoint("TOPLEFT", host, "TOPLEFT", 12, wrap and -42 or -10)
+            if not message then
+                local space = wrap and WRAPPED_HEADER or HEADER
+                view.heightInset = 16 + space
+                center:ClearAllPoints()
+                center:SetPoint("CENTER", host, "CENTER", 0, -space / 2)
+            end
+        end
+        local target = message and math.max(60, math.min(natural, width - 24)) or natural
+        local resized = target ~= hintWidth
+        if resized then
+            hintWidth = target
+            hint:SetWidth(target)
+        end
+        local heightChanged = false
+        if message and (resized or source ~= host) then
+            local height = text:GetStringHeight()
+            if not MSUF.Util.IsSecret(height) and height then
+                local wanted = math.max(28, height + 10)
+                if wanted ~= hintHeight then
+                    hintHeight, heightChanged = wanted, true
+                    hint:SetHeight(wanted)
+                end
+            end
+        end
+        if source == text then return end
+        -- A stacked height change already scales via OnSizeChanged.
+        if moved and not source and view.OnScene and view.sceneW and view.OnScene() then return end
+        if source or moved or heightChanged then Rescale(host, nil, width, hostHeight) end
+    end
+    host.zoomBar._msuf2LayoutHint = LayoutHint
+    host:HookScript("OnSizeChanged", LayoutHint)
+    if fitVisible then LayoutHint() end
+    if message then
+        function view.SetHint(value)
+            T.SetTranslatedText(text, value)
+            LayoutHint(text)
+        end
+    end
     function view.Refresh() Refresh(host) end
     -- The host height at which the whole scene fits width at its largest scale up to 1 (nil before the first paint).
     function view.HeightFor(width)
         if not view.sceneW then return nil end
         local scale = math.min(1, (width - 16) / view.sceneW)
-        return math.ceil(view.sceneH * scale) + 16 + 28
+        local space = not message and tools and width < natural + tools + 24 and WRAPPED_HEADER or HEADER
+        return math.ceil(view.sceneH * scale) + 16 + space
     end
     return view
 end

@@ -314,10 +314,38 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
       conf.readyCheckIcon, conf.resurrectIcon = false, false
       h.GF.RefreshAll()
       h:RunDeferred()
+      local animation, each = h.core.PreviewAnimation, h.GF.ForEachFrame
+      local apply, current, visitor, paints = animation.ApplyUnitFrame, nil, nil, 0
+      local isShown, savedShown = live.IsShown, rawget(live, "IsShown")
+      local shownReads, selectionReads = 0, 0
+      live.IsShown = function(self)
+        shownReads = shownReads + 1
+        return isShown(self)
+      end
+      h.GF.ForEachFrame = function(fn, ...)
+        local previous, previousReads = current, shownReads
+        current, shownReads = fn, 0
+        local any, success = each(fn, ...)
+        current, shownReads = previous, previousReads
+        return any, success
+      end
+      animation.ApplyUnitFrame = function(frame, ...)
+        if frame == live then
+          visitor = visitor or assert(current)
+          assert(current == visitor, "Motion created another group visitor")
+          selectionReads = selectionReads + shownReads
+          paints = paints + 1
+        end
+        return apply(frame, ...)
+      end
       for _ = 1, 80 do
         driver:GetScript("OnUpdate")(driver, 0.1)
         assert(not readyCheck:IsShown() and not resurrection:IsShown(), "Motion showed a status icon that is switched off")
       end
+      live.IsShown = savedShown
+      animation.ApplyUnitFrame, h.GF.ForEachFrame = apply, each
+      assert(paints == 80, "Motion must paint the live member once per step")
+      assert(selectionReads == paints, "Motion must reuse the group adapter's IsShown check before painting")
       hp, mana = 700 + step, 300 + step
       h:Event("UNIT_HEALTH", "party1")
       h:Event("UNIT_POWER_UPDATE", "party1", "MANA")

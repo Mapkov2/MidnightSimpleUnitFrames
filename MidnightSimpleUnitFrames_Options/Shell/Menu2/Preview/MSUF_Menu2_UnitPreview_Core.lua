@@ -45,11 +45,11 @@ function Core.ClampLayer(v, fallback)
     if v > 30 then return 30 end
     return v
 end
-function Core.PlaceHandle(handle, target, pad)
+function Core.PlaceHandle(handle, target, pad, positionOnly)
     if not handle or handle._msuf2ReadOnlyHandle or not target or not target.GetCenter then return end
     handle:ClearAllPoints()
     handle:SetPoint("CENTER", target, "CENTER", pad or 0, 0)
-    handle:SetShown(target:IsShown())
+    if not positionOnly then handle:SetShown(target:IsShown()) end
 end
 function Core.InteractionFrameLevel(parent, extra)
     local parentLevel = parent and parent.GetFrameLevel and tonumber(parent:GetFrameLevel()) or 0
@@ -93,6 +93,8 @@ function Core.ApplyLayerVisibility(box)
     local function On(key) return visible[key] ~= false and available[key] ~= false end
     local mock = box.mock
     if box._unitScene then box._unitScene:SetLayerFilter(visible) end
+    local joined = mock._body and mock._body._msufGFCombinedAuraBars
+    if joined then Core.SetShownSafe(box.handleAuraBuffs, On("buff") or On("debuff")) end
     local layers = {
         nameText = { box.handleName }, hpText = { box.handleHP, box.handleHPLeft, box.handleHPCenter, box.handleHPRight },
         powerText = { box.handlePower, box.handlePowerLeft, box.handlePowerCenter, box.handlePowerRight },
@@ -101,7 +103,7 @@ function Core.ApplyLayerVisibility(box)
         castbar = { mock.cast, box.handleCastbar, box.handleCastbarIcon, box.handleCastbarText,
             box.handleCastbarTarget, box.handleCastbarTime, box.handleGcdBar,
             mock.cast and mock.cast._featureSamples and mock.cast._featureSamples.gcd },
-        buff = { box.handleAuraBuffs }, debuff = { box.handleAuraDebuffs },
+        buff = { not joined and box.handleAuraBuffs or nil }, debuff = { box.handleAuraDebuffs },
         auras = { box.handleAuraCustom1, box.handleAuraCustom2, box.handleAuraCustom3, box.handleAuraCustom4 },
         dispelSymbol = { box.handleDispelSymbol },
     }

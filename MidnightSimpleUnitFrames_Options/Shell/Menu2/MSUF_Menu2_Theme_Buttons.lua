@@ -940,16 +940,22 @@ function T.MeasureTabWidth(text, minimum, label)
 end
 
 local tabLayouts = setmetatable({}, { __mode = "k" })
+local CHECKS_VISIBILITY = "checksVisibility"
 function T.TrackTabLayout(owner, refresh, remeasureOnZoom)
     tabLayouts[owner] = remeasureOnZoom == true
     owner._msuf2TabLayoutRefresh = refresh
 end
-function T.TrackZoomTabLayout(owner, refresh)
+function T.TrackZoomTabLayout(owner, refresh, checksVisibility)
     T.TrackTabLayout(owner, refresh, true)
+    if checksVisibility then tabLayouts[owner] = CHECKS_VISIBILITY end
 end
 function T.RefreshTabLayouts(zoomOnly)
     for owner, remeasureOnZoom in pairs(tabLayouts) do
-        if not zoomOnly or (remeasureOnZoom and owner:IsVisible()) then owner:_msuf2TabLayoutRefresh() end
+        if not zoomOnly or remeasureOnZoom == CHECKS_VISIBILITY then
+            owner:_msuf2TabLayoutRefresh()
+        elseif remeasureOnZoom and owner:IsVisible() then
+            owner:_msuf2TabLayoutRefresh()
+        end
     end
 end
 
