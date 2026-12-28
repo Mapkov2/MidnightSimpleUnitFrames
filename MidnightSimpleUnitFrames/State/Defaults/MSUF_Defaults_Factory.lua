@@ -380,6 +380,11 @@ local function MSUF_Defaults_CreateFactoryProfile()
             out[scope] = conf
             if type(state) == "table" then
                 conf.auras = state.auras
+                -- Reserve the upper line for names and health without changing historical repair defaults.
+                if not IS_CLASSIC_FAMILY and (scope == "gf_raid" or scope == "gf_mythicraid") then
+                    local buff = conf.auras.buff
+                    buff.anchor, buff.x, buff.y = "BOTTOMLEFT", 42, 2
+                end
                 conf.privateAuras = state.privateAuras
                 conf.spellIndicators = state.spellIndicators
             end

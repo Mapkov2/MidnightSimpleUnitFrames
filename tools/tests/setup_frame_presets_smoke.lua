@@ -191,6 +191,21 @@ local function CheckModernFactory(profile)
     local raid = profile.gf_raid
     assert(raid.anchorToFrame == "UIParent" and raid.preserveRaidGroups and raid.unitsPerColumn == 5 and raid.maxColumns == 8)
     assert(raid.offsetX + 8 * raid.width + 7 * raid.spacing < 1280 and -raid.offsetY + 5 * raid.height + 4 * raid.spacing < 720)
+    if flavor == "Mainline" then
+        for _, key in ipairs({ "gf_raid", "gf_mythicraid" }) do
+            local group = profile[key]
+            local buff, debuff, external = group.auras.buff, group.auras.debuff, group.auras.externals
+            assert(buff.anchor == "BOTTOMLEFT" and buff.y >= 0 and buff.y + buff.size < group.height / 2,
+                key .. ": buff and timer must clear the upper name and health line")
+            assert(debuff.anchor == "BOTTOMLEFT" and external.anchor == "BOTTOMLEFT"
+                and buff.x > math.max(debuff.x + debuff.size, external.x + external.size) and buff.x + buff.size <= group.width,
+                key .. ": buff must fit beside debuffs and externals")
+            assert(buff.enabled and buff.showCooldown and buff.cooldownAnchor == "CENTER" and buff.showCooldownText ~= false,
+                key .. ": factory buff or timer hidden")
+        end
+        local party = profile.gf_party.auras.buff
+        assert(party.anchor == "TOPLEFT" and party.x == 44 and party.y == -2, "party buff moved")
+    end
     local boss = profile.boss
     local bossX = core.UF.Config.BossLayoutOffset(boss, 2)
     assert(boss.point == "TOPRIGHT" and 1024 + bossX - boss.width > raid.offsetX + 8 * raid.width + 7 * raid.spacing,
@@ -290,6 +305,20 @@ if flavor == "Mainline" then
     env.type, env.tonumber, env.tostring, env.issecretvalue = oldType, oldNumber, oldString, oldSecret
     assert(#violations == 0, table.concat(violations, "\n"))
     assert(unknown.arena.offsetY == unknown.target.offsetY - 75, "used an unreadable screen height")
+end
+if flavor == "Mainline" then
+    local saved = assert(core.MSUF_CreateFactoryDefaultProfile())
+    local function CheckSavedBuff(key, anchor, x, y)
+        local group = saved[key]
+        local buff = group.auras.buff
+        buff.anchor, buff.x, buff.y, buff.enabled = anchor, x, y, false
+        buff.cooldownAnchor = nil
+        core.GF.MigrateAuraConfig(group, true)
+        assert(buff.cooldownAnchor == "CENTER" and group.auras.buff == buff and buff.enabled == false
+            and buff.anchor == anchor and buff.x == x and buff.y == y, key .. ": repair moved a saved buff")
+    end
+    CheckSavedBuff("gf_raid", "TOPLEFT", 14, -2)
+    CheckSavedBuff("gf_mythicraid", "RIGHT", -7, 0)
 end
 factory.general.useClassColors, factory.general.barMode, factory.general.darkMode = false, "dark", true
 factory.classColors.MAGE.r = .123
