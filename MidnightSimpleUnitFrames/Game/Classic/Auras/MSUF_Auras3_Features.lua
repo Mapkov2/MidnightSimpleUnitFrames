@@ -824,7 +824,8 @@ function Features.ApplyAutoExclusions(buff, debuff, customLanes, source, unit)
         else
             allow = true
         end
-        if allow and target then
+        -- A lane that shows nothing (Max 0) leaves its auras in the base lane.
+        if allow and target and lane.enabled == true then
             local exclusions = target.classicExcludeLanes or {}
             target.classicExcludeLanes = exclusions
             exclusions[#exclusions + 1] = lane

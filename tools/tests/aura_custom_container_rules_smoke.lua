@@ -459,6 +459,31 @@ do
     w.env.C_Item = originalItem
 end
 
+-- The preset container takes its auras out of the normal row only while it shows them: with Max 0 they stay there, unless
+-- they stand at the portrait, which has a cap of its own.
+do
+    local auras = Model.EnsureDB()
+    auras.enabled, auras.showPlayer, auras.showTarget = true, true, true
+    local function Excluded(unit, row, spell)
+        A3.InvalidateUnitRuntimeConfig(unit)
+        local lane = assert(A3.ResolveUnitFrameConfig(unit, { portrait = { enabled = true, width = 30, height = 30 } }).lanes[row])
+        local filters = lane.candidateFilters
+        return filters ~= nil and filters.excludeSpellIDs ~= nil and filters.excludeSpellIDs[spell] == true
+    end
+    for _, case in ipairs({ { "target", "debuff", 589 }, { "player", "buff", 22812 } }) do
+        local unit, row, spell = case[1], case[2], case[3]
+        local preset = Model.ResetCustomContainer(unit, 4)
+        preset.enabled, preset.portraitIcon, preset.placed.max = true, false, 8
+        assert(Model.AddCustomContainerSpell(unit, 4, tostring(spell)) or unit == "player")
+        Equal(Excluded(unit, row, spell), true, unit .. " row beside a container that shows " .. spell)
+        preset.placed.max = 0
+        Equal(Excluded(unit, row, spell), false, unit .. " row beside a container with Max 0")
+        preset.portraitIcon = true
+        Equal(Excluded(unit, row, spell), true, unit .. " row beside a portrait that shows " .. spell)
+        Model.ResetCustomContainer(unit, 4)
+    end
+end
+
 -- A reminder inherits shared motion until its container explicitly opts in or out.
 local shared = Model.EnsureDB().shared
 local priorMotion = shared.animateNewIcons

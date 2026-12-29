@@ -162,12 +162,10 @@ end
 
 CustomConfig.AddPlayerDefensiveAutoBlacklist = function(candidateFilters, candidateFilterSignature, entry, tracked)
     if type(entry) ~= "table" or entry.autoBlacklistPlayerBuffs == false
-        or entry.enabled ~= true
+        or entry.enabled ~= true or type(tracked) ~= "table"
     then
         return candidateFilters, candidateFilterSignature
     end
-    tracked = tracked or CustomConfig.PlayerDefensiveTrackedSpellIDHash(entry)
-    if not tracked then return candidateFilters, candidateFilterSignature end
     candidateFilters = candidateFilters or {}
     local excluded = candidateFilters.excludeSpellIDs
     if type(excluded) ~= "table" then

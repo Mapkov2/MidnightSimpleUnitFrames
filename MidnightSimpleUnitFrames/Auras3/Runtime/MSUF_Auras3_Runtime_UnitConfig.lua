@@ -61,6 +61,15 @@ function A3.InvalidateUnitRuntimeConfig(unit)
     end
     return InvalidateUnitRuntimeConfig(unit)
 end
+
+-- The preset container (Defensive Buffs, Dots on target) takes its auras out of the normal row only while it
+-- shows them itself. With Max 0 its bar shows none, so they stay in the row, as External Defensives do on groups.
+local function PresetTrackedSpellIDs(customLanes, portraitKind)
+    local lane = customLanes and (customLanes.custom4 or customLanes[portraitKind])
+    if not (lane and lane.enabled == true) then return nil end
+    return lane.candidateFilters and lane.candidateFilters.includeSpellIDs
+end
+
 local function BuildUnitFrameConfig(unit, frameSpec)
     unit = NormalizeRuntimeUnit(unit)
     if not unit then return nil end
@@ -102,22 +111,18 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         local buffCandidates, buffCandidateSignature = CandidateFiltersFromBlacklist(buffBlacklist, highlights)
         local debuffCandidates, debuffCandidateSignature = CandidateFiltersFromBlacklist(debuffBlacklist)
         if unit == "player" then
-            local defensiveLane = customLanes and (customLanes.custom4 or customLanes.defensivePortrait)
-            local tracked = defensiveLane and defensiveLane.candidateFilters
-                and defensiveLane.candidateFilters.includeSpellIDs
             buffCandidates, buffCandidateSignature = CustomConfig.AddPlayerDefensiveAutoBlacklist(
                 buffCandidates, buffCandidateSignature,
-                preset, tracked)
+                preset,
+                PresetTrackedSpellIDs(customLanes, "defensivePortrait"))
         elseif UnitSupportsTargetDots(unit) then
             -- Each UnitFrame resolves its own saved Target/Focus/Boss/Arena scope.
             -- Reuse the already compiled player-owned DoT IDs; no extra aura
             -- query or runtime filtering is introduced by this convenience.
-            local targetDotLane = customLanes and (customLanes.custom4 or customLanes.targetDotPortrait)
-            local tracked = targetDotLane and targetDotLane.candidateFilters
-                and targetDotLane.candidateFilters.includeSpellIDs
             debuffCandidates, debuffCandidateSignature = CustomConfig.AddTargetDotAutoBlacklist(
                 debuffCandidates, debuffCandidateSignature,
-                preset, tracked)
+                preset,
+                PresetTrackedSpellIDs(customLanes, "targetDotPortrait"))
         end
         local portraitShape = frameSpec and frameSpec.portrait and frameSpec.portrait.shape
         buff = CompileUnitLane(unit, laneLayout, layout, filtersRoot, "buff", buffCandidates, buffCandidateSignature, portraitShape, auras.shared)
