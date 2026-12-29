@@ -147,6 +147,31 @@ assert(SquareBorderEdges() == 4, ("back on the square shape the power bar has %d
 hasResource, maximum = nil, 0
 Fire("UNIT_MAXPOWER", "target", "RAGE")
 CheckVisibility(false)
+-- Shown anyway, the same unit reads "0 / 0" after every event: the bar's own range of 0 to 1 is no maximum.
+target.powerHideMissingResource, current = false, 0
+for _, mode in ipairs({ "CURMAX", "MAX" }) do
+    target.powerTextRight = mode
+    Apply()
+    local expected = mode == "MAX" and "0" or "0 " .. frame.MSUFSpec.text.powerDelimiter .. " 0"
+    local function CheckText(step)
+        local text = frame.powerTextRight:GetText()
+        assert(text == expected, ("%s %s: the power text is '%s' instead of '%s'"):format(mode, step, tostring(text), expected))
+        local low, high = frame.targetPowerBar:GetMinMaxValues()
+        assert(low == 0 and high > 0 and frame.targetPowerBar:GetValue() == 0, mode .. " " .. step .. ": the bar has no range")
+    end
+    for _, event in ipairs({ "PLAYER_TARGET_CHANGED", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_POWER_UPDATE" }) do
+        Fire(event, "target", "RAGE")
+        for _, ticker in ipairs(mw.world.widgets.tickers) do
+            if ticker.delay == 0.25 and not ticker.cancelled then ticker.callback() end
+        end
+        CheckText(event)
+    end
+    UF.FrameForceUpdate(frame)
+    CheckText("full refresh")
+end
+target.powerHideMissingResource, target.powerTextRight, current = true, "CURRENT", 27
+Apply()
+CheckVisibility(false)
 hasResource, maximum = true, 100
 Fire("UNIT_MAXPOWER", "target", "RAGE")
 CheckVisibility(true)
