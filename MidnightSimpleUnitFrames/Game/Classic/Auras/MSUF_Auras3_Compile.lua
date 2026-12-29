@@ -597,20 +597,6 @@ local function GrowthParts(growth, rowWrap)
     return growth, rowWrap, xSign, ySign, vertical
 end
 
-local function GroupGrowthParts(growthX, growthY)
-    if growthX ~= "LEFT" and growthX ~= "UP" and growthX ~= "DOWN" then growthX = "RIGHT" end
-    if growthY ~= "UP" then growthY = "DOWN" end
-    local xSign = growthX == "LEFT" and -1 or 1
-    local ySign = growthY == "UP" and 1 or -1
-    local vertical = false
-    if growthX == "UP" or growthX == "DOWN" then
-        vertical = true
-        xSign = 1
-        ySign = growthX == "UP" and 1 or -1
-    end
-    return growthX, growthY, xSign, ySign, vertical
-end
-
 local function ButtonAnchor(xSign, ySign)
     if ySign > 0 then
         return xSign < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT"
@@ -1384,7 +1370,7 @@ local function CompileGroupLane(unit, source, kind, forceScan, visual, renderAll
     local perRow = ClampNumber(source[spec.perRowKey] or source.perRow, spec.defaultPerRow, 1, 40)
     local maxCount = ClampNumber(source[spec.maxKey], spec.defaultMax, 0, 80)
     local renderEnabled = renderAllowed ~= false and source[spec.showKey] == true and maxCount > 0
-    local growthX, growthY, xSign, ySign, verticalGrowth = GroupGrowthParts(source[spec.growthXKey], source[spec.growthYKey])
+    local growthX, growthY, xSign, ySign, verticalGrowth = GrowthParts(source[spec.growthXKey], source[spec.growthYKey])
     local x = ClampNumber(source[spec.xKey], 0, -4096, 4096)
     local y = ClampNumber(source[spec.yKey], 0, -4096, 4096)
     local anchor = ReadAnchor(source, nil, spec.anchorKey, spec.defaultAnchor)

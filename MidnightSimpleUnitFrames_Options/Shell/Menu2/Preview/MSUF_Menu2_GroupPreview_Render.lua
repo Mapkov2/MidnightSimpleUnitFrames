@@ -110,8 +110,6 @@ function Render.HideAdditionalPreview(box)
         MSUF.GF.HideBuffCoveragePreview(box._mock)
     end
 end
-local function DefaultCompiledAuraLane(_, _, fallback) return fallback or {} end
-
 
 local SetPreviewFrameLevel, PreviewElementLevel, PreviewInteractionLevel
 

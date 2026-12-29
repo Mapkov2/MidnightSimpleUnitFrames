@@ -366,9 +366,6 @@ local function DefinePoolAnchorBase(desc)
     local DB_OFFSET_X = desc.db.offsetX
     local DB_OFFSET_Y = desc.db.offsetY
     local DB_DETACHED = desc.db.detached
-    local DB_WIDTH = desc.db.width
-    local DB_HEIGHT = desc.db.height
-    local LAYOUT_DELTA = desc.layoutDelta
 
     --- Anchor/size pass for one bar. Called from settings, login, lifecycle
     --- events and preview sync, so it only mutates when values changed.
@@ -534,11 +531,9 @@ local function DefinePoolBars(desc, pool, ApplyLayout, UpdateAnchor, UpdateAncho
     local MAX_FRAMES = desc.maxFrames
     local HAS_UNITS = desc.hasUnits ~= false
     local FRAME_PREFIX = desc.framePrefix
-    local POOL_GLOBAL = desc.poolGlobal
     local KIND_FLAG = desc.kindFlag
     local INDEX_FIELD = desc.indexField
     local FRAME_LEVEL_BASE = desc.frameLevelBase
-    local ENABLE_KEY = desc.enableKey
     local PUBLISH_POOL = desc.publishPool
 
     local function Enabled()
@@ -664,7 +659,6 @@ end
 
 --- Pools.Define stage 4: the queued pool pass and the anchor prewarm.
 local function DefinePoolPasses(desc, Enabled, RefreshFromUnit)
-    local POOL_GLOBAL = desc.poolGlobal
     local SCHEDULE_PASS = desc.scheduleKeys.pass
     local SCHEDULE_PREWARM = desc.scheduleKeys.prewarm
 
@@ -763,7 +757,6 @@ end
 local function DefinePoolLifecycle(desc, pool, EnsureCastbars, RefreshFromUnit, QueuePass, QueuePrewarm, CancelLifecycle)
     local UNIT_PREFIX = desc.unitPrefix
     local MAX_FRAMES = desc.maxFrames
-    local POOL_GLOBAL = desc.poolGlobal
     local SCHEDULE_PREWARM = desc.scheduleKeys.prewarm
 
     -- event -> lifecycle row, for the events this client supports.
@@ -890,9 +883,7 @@ end
 local function DefinePoolSettings(desc, Enabled, EnsureCastbars, SyncLifecycle)
     local KIND = desc.kind
     local HAS_UNITS = desc.hasUnits ~= false
-    local POOL_GLOBAL = desc.poolGlobal
     local ENABLE_KEY = desc.enableKey
-    local PREVIEW_UPDATE = desc.previewUpdate
 
     -- Menu/profile entry points
 

@@ -55,17 +55,14 @@ local function MSUF_Defaults_ConvertLegacyAuras2Geometry(auras, profile)
     -- Treating those dead aliases as live group offsets moves migrated auras.
     local useRetiredLaneOffsetAliases = shared._msufA2_migrated_v11f ~= true
     local repairV1 = auras._msufAuras3LegacyGeometry_v1 == true
-    local changed = false
     if type(auras.perUnit) == "table" then
         for unit, unitCfg in pairs(auras.perUnit) do
             if type(unitCfg) == "table" then
                 local storedLayout = type(unitCfg.layout) == "table" and unitCfg.layout or nil
                 local layout = unitCfg.overrideLayout == true and storedLayout or {}
-                if unitCfg.layout ~= layout then unitCfg.layout = layout
-                    changed = true end
+                if unitCfg.layout ~= layout then unitCfg.layout = layout end
                 if unitCfg.overrideSharedLayout ~= true and type(unitCfg.layoutShared) == "table" then
                     unitCfg.layoutShared = {}
-                    changed = true
                 end
                 local width, height = MSUF_Defaults_A2AuraFrameSize(profile, unit)
                 local baseX = MSUF_Defaults_A2AuraReadNumber(layout, shared, "offsetX", 0)
@@ -106,15 +103,11 @@ local function MSUF_Defaults_ConvertLegacyAuras2Geometry(auras, profile)
                         x = baseX + ReadLaneNumber(layout, shared, lane[1], lane[4], 0)
                         y = height + baseY + ReadLaneNumber(layout, shared, lane[2], lane[5], 0)
                     end
-                    if layout[lane[3]] ~= anchor then layout[lane[3]] = anchor
-                        changed = true end
-                    if layout[lane[1]] ~= x then layout[lane[1]] = x
-                        changed = true end
-                    if layout[lane[2]] ~= y then layout[lane[2]] = y
-                        changed = true end
+                    if layout[lane[3]] ~= anchor then layout[lane[3]] = anchor end
+                    if layout[lane[1]] ~= x then layout[lane[1]] = x end
+                    if layout[lane[2]] ~= y then layout[lane[2]] = y end
                 end
-                if unitCfg.overrideLayout ~= true then unitCfg.overrideLayout = true
-                    changed = true end
+                if unitCfg.overrideLayout ~= true then unitCfg.overrideLayout = true end
             end
         end
     end

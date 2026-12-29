@@ -963,22 +963,11 @@ local function UnitClassToken(unit)
   return nil
 end
 
-local function LiveUnitExists(unit)
-  if not (unit and UnitExists) then
-    return false
-  end
-  local exists = UnitExists(unit)
-  if issecretvalue(exists) == true then
-    return true
-  end
-  return exists == true or exists == 1
-end
-
 local function BossPreviewActive(unit, frame)
   if type(unit) ~= "string" or not unit:match("^boss[1-5]$") then
     return false
   end
-  if LiveUnitExists(unit) then
+  if UnitExistsPlain(unit) then
     return false
   end
   return (frame and frame._msufBossPreviewForced == true)
@@ -1001,7 +990,7 @@ local function ArenaPreviewClassToken(unit, frame)
     return nil
   end
   -- An opponent that arrives while the preview is open keeps its own class.
-  if frame and frame._msufArenaPreviewForced == true and not LiveUnitExists(unit) then
+  if frame and frame._msufArenaPreviewForced == true and not UnitExistsPlain(unit) then
     local state = frame._msufUnitState
     local token = type(state) == "table" and state.classToken or nil
     if type(token) == "string" and token ~= "" then return token end

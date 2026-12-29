@@ -266,13 +266,6 @@ do
         --- Compress/Decompress are optional depending on branch/client.
          return E
     end
-    local function GetDeflateEnum()
-        local Enum = _G.Enum
-        if Enum and Enum.CompressionMethod and Enum.CompressionMethod.Deflate then
-            return Enum.CompressionMethod.Deflate
-        end
-         return nil
-    end
     local function StripWS(s)
         return (s:gsub("%s+", ""))
     end

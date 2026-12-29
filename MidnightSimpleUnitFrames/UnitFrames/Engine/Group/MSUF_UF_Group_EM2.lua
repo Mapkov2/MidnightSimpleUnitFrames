@@ -295,10 +295,6 @@ local function ResolveAnchorFrame(conf, owner)
   return frame
 end
 
-local function AnchorPoint(conf)
-  return GF().GetAnchorPoint(conf)
-end
-
 --- Both sides of a group anchor come from the single visible Anchor Point; see
 --- GF.ResolveAnchorPoint (MSUF_GroupFrames_DB.lua) for the legacy pair it retires.
 local function ResolveAnchorPoint(kind, conf, parent)

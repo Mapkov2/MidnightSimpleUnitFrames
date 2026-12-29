@@ -951,7 +951,7 @@ local function PortraitReason(unit, gate)
 end
 for _, def in ipairs(PORTRAIT_ROWS) do
     local key, kind, default, label, list, reason, gate = def[1], def[2], def[3], def[4], def[5], def[6], def[7]
-    local slider, dropdown = kind == "slider", kind == "dropdown"
+    local slider = kind == "slider"
     Specs.AddRow("unit.portrait." .. key:lower(), function(env)
         local unit, UP = env.unit, M.UnitPage
         local normalize = def.normalize

@@ -40,7 +40,7 @@ local subparts = {
 }
 -- A row belongs to a sub-part when its field is the sub-part's switch or starts with its name: either way the two share their
 -- first letter, so Parts tries only the sub-parts of the field's letter, in the order above.
-local subsByLetter, noSubs = {}, {}
+local subsByLetter = {}
 for _, sub in ipairs(subparts) do
     masters[sub[2]] = sub[3]
     for letter in pairs({ [sub[1]:sub(1, 1)] = true, [sub[3]:sub(1, 1)] = true }) do
