@@ -1881,7 +1881,9 @@ function SearchIndexBuild.AddSectionRow(list)
     end
     if not best then return list end
     local first = best.members[1]
-    local leaf = first.hint:match("([^>]+)$"):gsub("^%s+", ""):gsub("%s+$", "")
+    -- Consume " > " from the left so a name can start or end with ">".
+    local leaf, levels = first.hint:gsub(".- > ", "")
+    if levels == 0 then return list end
     local row = setmetatable({ kind = "section", sectionMembers = best.members,
         label = M.Format("%s (%d settings)", leaf, #best.members) }, { __index = first })
     table.insert(list, best.at + 1, row)

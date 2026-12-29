@@ -242,6 +242,40 @@ local fresh = Query("zzzxqvvzzz")
 assert(fresh ~= empty and fresh[1] and fresh[1].key == "opt_bars", "an index change did not invalidate the cached query")
 M.RegisterSearchProvider("search-cache-test", nil)
 
+-- A section name can start or end with '>'. Only " > " separates the path.
+do
+    local rows = {}
+    for i = 1, 3 do
+        rows[i] = { pageKey = "opt_bars", kind = "toggle", label = "zzgroupbar option " .. i, section = "Goldstats" }
+    end
+    assert(M.RegisterSearchProvider("group-caption", function() return rows end))
+    local function CheckGroup(name)
+        local group = M.searchResults[2]
+        assert(not M.searchResultsPending and group and group.sectionMembers and #group.sectionMembers == 3)
+        assert(group.label == M.Format("%s (%d settings)", name, 3), group.label)
+    end
+    local function UpdateGroup(section, hint)
+        for _, row in ipairs(rows) do row.section, row.hint = section, hint end
+        assert(M.InvalidateSearchProvider("group-caption"))
+        Drain()
+    end
+    Query("zzgroupbar")
+    CheckGroup("Goldstats")
+    for _, name in ipairs({ "<Goldstats>", ">", "Gold>", "Gold>Stats", "> Goldstats>" }) do
+        UpdateGroup(name)
+        CheckGroup(name)
+    end
+    UpdateGroup("Off > Quests and professions > Profession appearance remover")
+    CheckGroup("Profession appearance remover")
+    UpdateGroup("Gold  > Stats>")
+    CheckGroup("Stats>")
+    UpdateGroup("Other", "Interface > Nested > <Custom>")
+    CheckGroup("<Custom>")
+    UpdateGroup(nil, ">")
+    assert(not M.searchResultsPending and #M.searchResults == 3, "an empty path must keep just the individual results")
+    assert(M.RegisterSearchProvider("group-caption", nil))
+end
+
 -- No polling. A supplied result arriving after the empty result wakes the same query once.
 local late = "nurzzlate456"
 local function LateRows() return { { pageKey = "opt_bars", kind = "toggle", label = late } } end
