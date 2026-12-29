@@ -73,6 +73,21 @@ do
     CheckBar(2, false, true, true)
     placed.showDurationBar = false
     CheckBar(2, true, true, false)
+
+    -- The stack count sits at every anchor the menu offers, compiled lane and placeholder alike.
+    placed.reminderEnabled = false
+    local stackAnchor = placed.stackAnchor
+    for _, spells in ipairs({ "1459", "" }) do
+        custom.spellIDs = spells
+        for _, anchor in ipairs({ "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }) do
+            placed.stackAnchor = anchor
+            A3.InvalidateUnitRuntimeConfig("target")
+            A3.EditMode.RefreshUnit("target")
+            local shown = A3.EditMode.groups.target.custom2._icons[1].Count:GetPoint(1)
+            assert(shown == anchor, ("spells=%q: Stack anchor %s is previewed at %s"):format(spells, anchor, tostring(shown)))
+        end
+    end
+    placed.stackAnchor, custom.spellIDs = stackAnchor, "1459"
     dots.placed.showDurationBar, dots.placed.durationBarDisplay = true, "BAR_ONLY"
     CheckBar(4, true, false, true) -- Presets ignore a stale reminder flag.
     A3.EditMode.HideUnit("target")

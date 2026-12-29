@@ -169,9 +169,7 @@ local function ApplyPreviewIconText(icon, unit, cfg, index, fontPath, fontFlags,
     if icon.Shade then icon.Shade:SetShown(not barOnly) end
     if icon.Count then
         ApplyCachedFont(icon.Count, cfg.stackSize, fontPath, fontFlags, r, g, b, 1, useShadow)
-        local anchor = cfg.stackAnchor
-        if anchor ~= "TOPLEFT" and anchor ~= "BOTTOMLEFT" and anchor ~= "BOTTOMRIGHT" then anchor = "TOPRIGHT" end
-        PlaceText(icon.Count, icon, anchor, cfg.stackX, cfg.stackY)
+        PlaceText(icon.Count, icon, cfg.stackAnchor, cfg.stackX, cfg.stackY)
         icon.Count:SetShown(cfg.showStackCount ~= false)
     end
     if icon.CooldownText then
