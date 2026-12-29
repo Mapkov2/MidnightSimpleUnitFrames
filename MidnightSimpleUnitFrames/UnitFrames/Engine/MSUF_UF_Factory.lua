@@ -655,6 +655,10 @@ local function FinishApplyBatch(state)
     state.applied = false
   end
   if state.spawning then
+    -- The castbar login pass ran before these frames existed. An off Target or Focus frame runs no element that
+    -- queues the next one, but its castbar still stands on it. The other frames have this queued already.
+    UF.QueueCastbarRefresh("target")
+    UF.QueueCastbarRefresh("focus")
     Dep("MSUF_FocusKickDriver_ForceUpdate")()
     Dep("MSUF_KickReady_RefreshAll")()
   end
