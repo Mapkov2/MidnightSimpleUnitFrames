@@ -15,8 +15,8 @@ local SLANTED_MASK_PATHS, SLANTED_EDGE_PATHS = Kit.SLANTED_MASK_PATHS, Kit.SLANT
 local IsCombatLocked, DeferApply, CanCreateRoundedRegion = Kit.IsCombatLocked, Kit.DeferApply, Kit.CanCreateRoundedRegion
 local BarsDB, ReadRoundedBool, IsEnabled = Kit.BarsDB, Kit.ReadRoundedBool, Kit.IsEnabled
 local UpdateRoundedMediaState, CurrentRoundedMedia = Kit.UpdateRoundedMediaState, Kit.CurrentRoundedMedia
-local SlantedBarsEnabled, SlantedPowerBarsEnabled = Kit.SlantedBarsEnabled, Kit.SlantedPowerBarsEnabled
-local SlantedScopeEnabled, SlantedDirection = Kit.SlantedScopeEnabled, Kit.SlantedDirection
+local RoundedPowerBarsEnabled, ResolveFrameStyle = Kit.RoundedPowerBarsEnabled, Kit.ResolveFrameStyle
+local SlantedBarsEnabled, SlantedDirection = Kit.SlantedBarsEnabled, Kit.SlantedDirection
 local ClampEdgeSize, LayoutRoundedEdge, SE_SnapOff = Kit.ClampEdgeSize, Kit.LayoutRoundedEdge, Kit.SE_SnapOff
 local ClearMasks, BeginMaskRefresh, EndMaskRefresh = Kit.ClearMasks, Kit.BeginMaskRefresh, Kit.EndMaskRefresh
 local MaskTextureWith, SetRoundedEdgeTexture = Kit.MaskTextureWith, Kit.SetRoundedEdgeTexture
@@ -380,19 +380,14 @@ local function ClearAltManaRounded(AM)
   end
 end
 
--- Alternative Mana follows the effective Player power-bar surface.
+-- Alternative Mana follows the effective Player power-bar surface: its rule is the power bar's own.
+local PLAYER_FRAME = { configKey = "player" }
 local function ApplyAltManaRounded(AM, masterEnabled)
   local container = AM and AM.container
   if not container then return false end
   local master = masterEnabled
   if master == nil then master = IsEnabled() end
-  local db = MSUF_DB
-  local explicit = db and db.player and db.player.frameBarShape
-  local selectedSlanted = explicit == "SLANTED" and SlantedScopeEnabled(false)
-  local slanted = selectedSlanted and SlantedPowerBarsEnabled()
-  local rounded = explicit == "ROUNDED" or ((explicit == nil or explicit == "SLANTED" and not selectedSlanted)
-    and ReadRoundedBool("roundedFramesEnabled", false) and ReadRoundedBool("roundedUnitFrames", true))
-  local active = master == true and (slanted or (rounded and ReadRoundedBool("roundedPowerBars", true)))
+  local active = master == true and RoundedPowerBarsEnabled(PLAYER_FRAME)
   if IsCombatLocked() then
     DeferApply()
     local edge = AM._msufRAMOutlineEdge
@@ -403,6 +398,7 @@ local function ApplyAltManaRounded(AM, masterEnabled)
     return false
   end
 
+  local slanted = ResolveFrameStyle(PLAYER_FRAME) == "SLANTED"
   if not slanted then UpdateRoundedMediaState() end
   local roundedMaskPath, roundedEdgePath = CurrentRoundedMedia()
   local direction = slanted and SlantedDirection("player")
