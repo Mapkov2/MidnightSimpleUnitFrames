@@ -108,7 +108,7 @@ MSUF_TryDecodeCompactString = function(str)
                 width = 140, height = 55, offsetX = -994, offsetY = 460 },
             bars = { powerBarHeight = 3, classPowerHeight = 4 },
         },
-        -- The portable payload has no Focus Target; the native section does.
+        -- This portable payload has no Focus Target; the native section does.
         msuf6 = { schema = 600, payload = { focustarget = { width = 123, enabled = true } } },
     }
 end

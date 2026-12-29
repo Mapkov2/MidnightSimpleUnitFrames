@@ -128,6 +128,24 @@ SwitchAndCheck("Rebuilt from export", true)
 SwitchAndCheck("Local copy", false)
 SwitchAndCheck(existing, false)
 
+-- A tool can keep only the portable part of a full export (no msuf6): it holds every section of settings, each frame's own
+-- as well. The auras go as auras2, and private marks stay out.
+do
+    local units = { "player", "target", "targettarget", "focustarget", "focus", "pet", "pettarget", "boss", "arena" }
+    for index, unit in ipairs(units) do env.MSUF_DB[unit].width = 200 + index end
+    local kept = assert(profiles.MSUF_TryDecodeCompactString(assert(profiles.MSUF_ExportSelectionToString("all"))))
+    for key in pairs(kept.msuf6.payload) do
+        assert(kept.payload[key] ~= nil or key == "auras3" and kept.payload.auras2 or key:find("^_msuf"),
+            "the portable part of an export has no " .. key)
+    end
+    kept.msuf6 = nil
+    assert(profiles.MSUF_ImportIntoNewProfile("Portable part", profiles.MSUF_EncodeCompactTable(kept)))
+    assert(env.MSUF_ActiveProfile == "Portable part")
+    for index, unit in ipairs(units) do
+        assert(env.MSUF_DB[unit].width == 200 + index, "the portable part of an export lost " .. unit)
+    end
+end
+
 local errors = Corpus.UnexpectedErrors({ world = world, flavor = flavor }, {})
 assert(#errors == 0, "unexpected profile errors:\n" .. table.concat(errors, "\n"))
 print("profile_castbar_layout_smoke " .. flavor .. ": passed (fresh, copied, imported and existing profile layouts)")
