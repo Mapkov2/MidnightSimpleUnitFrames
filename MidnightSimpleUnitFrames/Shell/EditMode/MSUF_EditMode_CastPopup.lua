@@ -224,18 +224,20 @@ end
 
 --- Puts a castbar on its shipped place, inside the undo step of the caller (this popup, or the menu preview).
 local function WriteDefaultPosition(unit)
-    local g, xKey, yKey = EditableGeneral(), OffsetKeys(unit)
-    local dx, dy = MSUF.Defaults.Get("general", xKey) or 0, MSUF.Defaults.Get("general", yKey) or 0
-    local utility = unit == "player" and MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true
-    if utility then dx, dy = 0, 0 end
-    g[xKey], g[yKey] = dx, dy
-    -- The shipped place is measured from the unit frame. A detached castbar goes there attached; detaching it again
-    -- turns the offsets into the same spot measured from the screen.
-    local key = DetachedKey(unit)
-    local detached = g[key] == true and not utility
-    if detached then g[key] = nil end
+    local g, key = EditableGeneral(), DetachedKey(unit)
+    local xKey, yKey = OffsetKeys(unit)
+    if unit == "player" and MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true then
+        g[xKey], g[yKey] = 0, 0
+        ReapplyCastbar(unit)
+        return
+    end
+    -- The shipped offsets count from the anchor the bar ships with: the screen for a detached one, else its unit frame. A bar
+    -- on the other anchor goes there on the shipped one; its own anchor then turns the offsets into the same spot.
+    local detached, shipped = g[key] == true, MSUF.Defaults.Get("general", key) == true
+    g[xKey], g[yKey] = MSUF.Defaults.Get("general", xKey) or 0, MSUF.Defaults.Get("general", yKey) or 0
+    if detached ~= shipped then g[key] = shipped or nil end
     ReapplyCastbar(unit)
-    if detached then MSUF.Require("MSUF_EM_SetCastbarAnchoredToUnit", CALLER)(unit, false) end
+    if detached ~= shipped then MSUF.Require("MSUF_EM_SetCastbarAnchoredToUnit", CALLER)(unit, shipped) end
 end
 
 --- The popup's "Reset position", and the toolbar's Reset for a selected castbar.
