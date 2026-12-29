@@ -326,33 +326,25 @@ function Controller:ClearPosition(externalKey, cfg, key)
         self:SyncProxy(externalKey, cfg, true)
         return
     end
-    local create = MSUF.MSUF_CreateFactoryDefaultProfile
-    local defaults = type(create) == "function" and create() or nil
     local conf = cfg and cfg.getConf and cfg.getConf() or nil
-    if type(defaults) ~= "table" or type(conf) ~= "table" then return end
+    if type(conf) ~= "table" then return end
     if self:IsUnitConfig(cfg) and not EM2.Util.CanResetUnitPosition(key) then return end
     self:BridgeUndoCall(MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER), category, historyKey)
     if cfg.subframeOffsetXKey then
-        local source = cfg.resourceKind == "classpower" and defaults.bars or defaults[cfg.resourceUnit]
-        source = source or {}
-        conf[cfg.subframeOffsetXKey] = source[cfg.subframeOffsetXKey] or 0
-        conf[cfg.subframeOffsetYKey] = source[cfg.subframeOffsetYKey]
-            or (cfg.resourceKind == "power" and -4 or 0)
+        EM2.ResourcePopup.WriteDefaultPlace(cfg, conf)
         self.sessionDirty = true
         self:ApplyKey(key)
         self:SyncProxy(externalKey, cfg, true)
         return
     end
     local unit = self:CastbarUnit(cfg, key)
+    self.sessionDirty = true
     if unit then
-        local fields = CASTBAR_FIELDS[unit]
-        local defaultGeneral = defaults.general or {}
-        conf[fields.x], conf[fields.y] = defaultGeneral[fields.x], defaultGeneral[fields.y]
+        EM2.CastPopup.WriteDefaultPosition(unit)
     else
         MSUF.Require("MSUF_ResetFramePlace", CALLER)(key, conf)
+        self:ApplyKey(key)
     end
-    self.sessionDirty = true
-    self:ApplyKey(key)
     self:SyncProxy(externalKey, cfg, true)
 end
 

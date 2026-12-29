@@ -1093,8 +1093,15 @@ local function CheckDetached(unit, how, reset)
             tostring(factory[key])))
     end
 end
+local shell = em.ExternalProviders.Get("ellesmere")
 for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
     CheckDetached(unit, "Edit Mode reset", em.CastPopup.ResetPosition)
+    if shell then
+        CheckDetached(unit, "EllesmereUI reset", function()
+            local key = "castbar_" .. unit
+            shell:ClearPosition("test-" .. key, em.Registry.Get(key), key)
+        end)
+    end
 end
 local box = assert(M.EditorPilot.Open("player", "Castbar")).unitBox
 CheckDetached("player", "menu reset", function()
@@ -1104,4 +1111,41 @@ CheckDetached("player", "menu reset", function()
     mw:RunTimers()
     box._msuf2SelectionBar.resetButton:Click()
 end)
+-- The class resource goes back to the place of its Edit Mode popup: a new profile's, on the cooldown row right on the row, in
+-- Player width flush with the frame. An untouched one keeps its exact offsets.
+do
+    local view = assert(M.EditorPilot.Open("player", "Class resource")).unitBox
+    mw:RunTimers()
+    local bars, shipped = mw.env.MSUF_DB.bars, fresh.bars
+    for _, case in ipairs({ { false, "custom", shipped.classPowerOffsetX, shipped.classPowerOffsetY }, { true, "custom", 0, 0 },
+        { false, "player", 0, shipped.classPowerOffsetY } }) do
+        bars.classPowerAnchorToCooldown, bars.classPowerWidthMode = case[1], case[2]
+        view:RequestRefresh("TEST")
+        mw:RunTimers()
+        for _, moved in ipairs({ false, true }) do
+            bars.classPowerOffsetX, bars.classPowerOffsetY = moved and 40 or case[3], moved and 12 or case[4]
+            assert(view.handleClassPower:IsShown() and M.PreviewSelectionBar.SelectHandle(view, view.handleClassPower), "no class resource in the preview")
+            view._msuf2SelectionBar.resetButton:Click()
+            mw:RunTimers()
+            assert(bars.classPowerOffsetX == case[3] and bars.classPowerOffsetY == case[4], ("%s: the menu reset stored %s/%s for the class resource, not %s/%s")
+                :format(flavor, bars.classPowerOffsetX, bars.classPowerOffsetY, case[3], case[4]))
+        end
+    end
+    bars.classPowerAnchorToCooldown, bars.classPowerWidthMode = false, shipped.classPowerWidthMode
+    -- Its text is a part of its own: the text goes back, the bar stays.
+    local text = view.handleClassPowerText
+    bars.classPowerShowText = true
+    view:RequestRefresh("TEST")
+    mw:RunTimers()
+    local xKey, yKey = text._fields.barsX, text._fields.barsY
+    local x, y = bars[xKey], bars[yKey]
+    bars.classPowerOffsetX, bars.classPowerOffsetY, bars[xKey], bars[yKey] = 40, 12, 9, 7
+    assert(text:IsShown() and M.PreviewSelectionBar.SelectHandle(view, text), "no class resource text in the preview")
+    view._msuf2SelectionBar.resetButton:Click()
+    mw:RunTimers()
+    assert(bars.classPowerOffsetX == 40 and bars.classPowerOffsetY == 12 and (bars[xKey] or 0) == (x or 0) and (bars[yKey] or 0) == (y or 0),
+        ("%s: resetting the class resource text left it at %s/%s and the bar at %s/%s"):format(flavor, tostring(bars[xKey]), tostring(bars[yKey]),
+            bars.classPowerOffsetX, bars.classPowerOffsetY))
+    bars.classPowerOffsetX, bars.classPowerOffsetY = shipped.classPowerOffsetX, shipped.classPowerOffsetY
+end
 print("menu_frame_reset_castbar_smoke " .. flavor .. ": ok")

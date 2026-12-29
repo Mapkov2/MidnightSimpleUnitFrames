@@ -752,9 +752,20 @@ local function ResetCastbarPosition(handle, reason)
     CommitHandleMove(handle, reason)
     return true
 end
+local function ResetResourcePosition(handle, reason, cfg)
+    MSUF.EditModeController.ResourcePopup.WriteDefaultPlace(cfg, cfg.getConf())
+    cfg.commitSubframePosition()
+    CommitHandleMove(handle, reason)
+    return true
+end
 function Preview.ResetSelectionOffsets(owner, handle, reason)
-    -- Its place also depends on what the castbar hangs on, so the reset is the one of the Edit Mode popup.
-    if handle and handle._fields.castbar then return InMoveHistory(handle, "Move", ResetCastbarPosition, handle, reason) end
+    -- The place of a castbar and a resource bar also depends on what they hang on, so the reset is the one of their Edit Mode popup.
+    local fields = handle and handle._fields or {}
+    if fields.castbar then return InMoveHistory(handle, "Move", ResetCastbarPosition, handle, reason) end
+    local resource = fields.detachedPower and "power_" .. handle._preview.key
+        or handle and handle._key == "classPower" and handle._preview.key == "player" and "classpower"
+    local cfg = resource and MSUF.EditModeController.Registry.Get(resource)
+    if cfg then return InMoveHistory(handle, "Move", ResetResourcePosition, handle, reason, cfg) end
     local x, y = Preview.DefaultSelectionOffsets(owner, handle)
     return WriteHandleOffsets(handle, x, y, reason)
 end

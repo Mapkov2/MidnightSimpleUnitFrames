@@ -1094,9 +1094,32 @@ function ResourcePopup.Sync(committed)
     if isPlayerPower then resourceFrame.anchorBtn:SetCheckedVisual(conf.detachedPowerBarAnchorToClassPower == true) end
 end
 
--- resetPlayer: "Reset position" below the player frame. The power bar's toggles pass their own state here.
--- resetX/resetY: exact saved coordinates from "Reset position" so fractional defaults are preserved.
-local function ApplyResource(resetPlayer, resetX, resetY)
+-- The place "Reset position" gives a part with offsets of its own: X, Y and, for the class resource, the marker of what its Y
+-- counts from. Shipped offsets belong to the anchor of a fresh profile. On the cooldown row the class resource sits right on
+-- the row, in Player width flush with the frame. A power bar on another anchor has the common gap of 4, which is also how
+-- HostAPI knows the stack on the cooldown row.
+function ResourcePopup.DefaultPlace(cfg, conf)
+    local Fresh, bars = MSUF.Defaults.Get, MSUF_DB.bars
+    if cfg.resourceKind == "classpower" then
+        if bars.classPowerAnchorToCooldown == true then return 0, 0, true end
+        local x = (bars.classPowerWidthMode or "player") ~= "player" and Fresh("bars", "classPowerOffsetX") or 0
+        return x, Fresh("bars", "classPowerOffsetY") or 0, Fresh("bars", "classPowerCooldownTopAnchor")
+    end
+    if cfg.resourceKind == "power"
+        and (conf.detachedPowerBarAnchorToClassPower ~= true or bars.classPowerAnchorToCooldown == true) then return 0, -4 end
+    return Fresh(cfg.resourceUnit, cfg.subframeOffsetXKey) or 0, Fresh(cfg.resourceUnit, cfg.subframeOffsetYKey) or 0
+end
+
+--- Puts such a part on its default place, inside the undo step of the caller (the EllesmereUI shell, or the menu preview).
+function ResourcePopup.WriteDefaultPlace(cfg, conf)
+    local x, y, top = ResourcePopup.DefaultPlace(cfg, conf)
+    conf[cfg.subframeOffsetXKey], conf[cfg.subframeOffsetYKey] = x, y
+    if cfg.resourceKind == "classpower" then conf.classPowerCooldownTopAnchor = top end
+end
+
+-- The power bar's toggles pass their own state first.
+-- resetX/resetY/resetTop: the exact default place from "Reset position" so fractional defaults are preserved.
+local function ApplyResource(_, resetX, resetY, resetTop)
     if BlockConfigCombatLocked() then return end
     local cfg, conf = ResourceConfig()
     if not (cfg and conf) then return end
@@ -1133,9 +1156,9 @@ local function ApplyResource(resetPlayer, resetX, resetY)
     local orbSize = orbEdited and ResourceValue(resourceFrame.orbBox:GetText(), oldOrb, 20, 160) or oldOrb
     local orbChanged = orbEdited and orbSize ~= oldOrb
     local sync = isPlayerPower and not isOrb and resourceFrame.syncBtn._checked == true or false
-    local resetAnchor = kind == "classpower" and resetPlayer == true
+    local resetAnchor = kind == "classpower" and resetX ~= nil
     local changed = x ~= oldX or y ~= oldY or heightChanged or widthChanged or orbChanged
-        or (resetAnchor and conf.classPowerCooldownTopAnchor ~= nil)
+        or (resetAnchor and conf.classPowerCooldownTopAnchor ~= resetTop)
     if isPlayerPower then
         changed = changed or anchor ~= (conf.detachedPowerBarAnchorToClassPower == true)
             or (not isOrb and sync ~= (conf.detachedPowerBarSyncClassPower ~= false))
@@ -1146,8 +1169,7 @@ local function ApplyResource(resetPlayer, resetX, resetY)
     if orbChanged then conf.detachedPowerOrbSize = orbSize end
     if heightChanged then conf[heightKey] = height end
     if resetAnchor then
-        -- Measured from the player frame: a later cooldown anchor has to convert it, as on a fresh profile.
-        conf.classPowerCooldownTopAnchor = nil
+        conf.classPowerCooldownTopAnchor = resetTop
     elseif kind == "classpower" and y ~= oldY then
         -- An explicit Edit Mode Y value uses the current cooldown-top offset,
         -- even if the legacy layout has not yet performed its one-time conversion.
@@ -1219,12 +1241,7 @@ local function BuildResourcePopup()
             anchor = "BOTTOM", bottomGap = 12,
             onResetPosition = function()
                 local cfg, conf = ResourceConfig()
-                if not (cfg and conf) then return end
-                -- The class resource has a fresh profile's place below the player frame; on the cooldown row it is 0.
-                local onPlayer = cfg.resourceKind == "classpower" and conf.classPowerAnchorToCooldown ~= true
-                local y = cfg.resourceKind == "power" and -4
-                    or onPlayer and MSUF.Defaults.Get("bars", "classPowerOffsetY") or 0
-                ApplyResource(onPlayer, 0, y)
+                if cfg and conf then ApplyResource(nil, ResourcePopup.DefaultPlace(cfg, conf)) end
             end,
         })
     end

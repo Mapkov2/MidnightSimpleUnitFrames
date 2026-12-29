@@ -708,8 +708,11 @@ if classpower then
         Check(popup and Text(popup.syncBtn) == "Same width as class resource", "class resource: Sync class caption stays")
         Check(popup and Text(popup.anchorBtn) == "Attach to class resource", "class resource: Anchor class caption stays")
 
-        -- Reset: a fresh profile's place on the player frame, or directly on the cooldown row.
-        local freshY = assert(core.MSUF_CreateFactoryDefaultProfile()).bars.classPowerOffsetY
+        -- Reset: a fresh profile's place on the player frame, or directly on the cooldown row. The shipped X belongs to the
+        -- shipped width: a bar in Player width stays flush with the frame.
+        local fresh = assert(core.MSUF_CreateFactoryDefaultProfile()).bars
+        local freshX, freshY, freshTop = fresh.classPowerOffsetX, fresh.classPowerOffsetY, tostring(fresh.classPowerCooldownTopAnchor)
+        Check(freshX ~= 0 and fresh.classPowerWidthMode == "custom", "fixture: the shipped class resource has no place of its own")
         local function Place()
             local bars = env.MSUF_DB.bars
             return ("%s, %s, %s"):format(bars.classPowerOffsetX, bars.classPowerOffsetY, tostring(bars.classPowerCooldownTopAnchor))
@@ -730,17 +733,23 @@ if classpower then
             local place = Reset(true, run)
             Check(place == "0, 0, true", label .. " reset on the cooldown row stored " .. place)
             place = Reset(false, run)
-            Check(place == ("0, %s, nil"):format(freshY), label .. " reset on the player frame stored " .. place)
+            Check(place == ("%s, %s, %s"):format(freshX, freshY, freshTop), label .. " reset on the player frame stored " .. place)
             Public("MSUF_EM_UndoUndo")()
             Check(Place() == "3, -25, true", label .. " reset, undone: " .. Place())
-            -- The fresh place typed by hand (the box takes whole numbers): the reset only drops its marker, one undo step of its own.
-            local get = core.Defaults.Get
-            core.Defaults.Get = function(scope, key) if key == "classPowerOffsetY" then return -41 end return get(scope, key) end
-            place = Reset(false, run, 0, -41)
-            core.Defaults.Get = get
-            Check(place == "0, -41, nil", label .. " reset at the fresh place stored " .. place)
+            env.MSUF_DB.bars.classPowerWidthMode = "player"
+            place = Reset(false, run)
+            Check(place == ("0, %s, %s"):format(freshY, freshTop), label .. " reset in Player width stored " .. place)
             Public("MSUF_EM_UndoUndo")()
-            Check(Place() == "0, -41, true", label .. " reset at the fresh place, undone: " .. Place())
+            env.MSUF_DB.bars.classPowerWidthMode = "custom"
+            -- A fresh place typed by hand (the box takes whole numbers) that ships without the marker: the reset only drops it, one
+            -- undo step of its own.
+            local get, shipped = core.Defaults.Get, { classPowerOffsetX = 5, classPowerOffsetY = -41 }
+            core.Defaults.Get = function(scope, key) if key:find("^classPower") then return shipped[key] end return get(scope, key) end
+            place = Reset(false, run, 5, -41)
+            core.Defaults.Get = get
+            Check(place == "5, -41, nil", label .. " reset at the fresh place stored " .. place)
+            Public("MSUF_EM_UndoUndo")()
+            Check(Place() == "5, -41, true", label .. " reset at the fresh place, undone: " .. Place())
         end
         local bars = env.MSUF_DB.bars
         local width, height, mode = bars.classPowerWidth, bars.classPowerHeight, bars.classPowerWidthMode
@@ -783,11 +792,18 @@ if classpower then
         local power = EM2.Registry.Get("power_player")
         local getPower, conf = power.getFrame, env.MSUF_DB.player
         power.getFrame = classpower.getFrame
-        conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 5, 9
         assert(EM2.ResourcePopup.Open("power_player"))
-        Click(popup._resetPosBtn)
-        Check(conf.detachedPowerBarOffsetX == 0 and conf.detachedPowerBarOffsetY == -4, "detached power reset stored "
-            .. conf.detachedPowerBarOffsetX .. ", " .. conf.detachedPowerBarOffsetY)
+        -- The shipped offset belongs to the class resource at the frame. Elsewhere the bar has the common gap.
+        local shipped, bars, onClass = core.MSUF_CreateFactoryDefaultProfile().player, env.MSUF_DB.bars, conf.detachedPowerBarAnchorToClassPower
+        for _, case in ipairs({ { true, false, shipped.detachedPowerBarOffsetY }, { true, true, -4 }, { false, false, -4 } }) do
+            conf.detachedPowerBarAnchorToClassPower, bars.classPowerAnchorToCooldown = case[1], case[2]
+            conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY = 5, 9
+            EM2.ResourcePopup.Sync()
+            Click(popup._resetPosBtn)
+            Check(conf.detachedPowerBarOffsetX == 0 and conf.detachedPowerBarOffsetY == case[3], ("detached power reset stored %s, %s, not 0, %s")
+                :format(conf.detachedPowerBarOffsetX, conf.detachedPowerBarOffsetY, case[3]))
+        end
+        conf.detachedPowerBarAnchorToClassPower, bars.classPowerAnchorToCooldown = onClass, false
         EM2.Popups.CloseAll()
         power.getFrame = getPower
     end
@@ -868,6 +884,23 @@ if controller then
         controller:ClearPosition("test-" .. fresh.key, { getConf = function() return db[fresh.key] end }, fresh.key)
         CheckFresh(fresh, "EllesmereUI")
     end
+    -- Parts with offsets of their own go to the place of a new profile, the class resource on the cooldown row right on the row.
+    local factory, bars = core.MSUF_CreateFactoryDefaultProfile(), db.bars
+    local function CheckPart(key, conf, shipped, x, y)
+        local cfg = EM2.Registry.Get(key)
+        local xKey, yKey = cfg.subframeOffsetXKey, cfg.subframeOffsetYKey
+        conf[xKey], conf[yKey] = 40, 12
+        controller:ClearPosition("test-" .. key, cfg, key)
+        x, y = x or shipped[xKey], y or shipped[yKey]
+        Check(conf[xKey] == x and conf[yKey] == y, ("the EllesmereUI reset stored %s, %s for %s, not %s, %s"):format(conf[xKey], conf[yKey], key, x, y))
+    end
+    CheckPart("classpower", bars, factory.bars)
+    Check(bars.classPowerCooldownTopAnchor == factory.bars.classPowerCooldownTopAnchor, "the EllesmereUI reset left another class resource marker")
+    CheckPart("power_player", db.player, factory.player)
+    if EM2.Registry.Get("arena_trinket") then CheckPart("arena_trinket", db.arena, factory.arena) end
+    bars.classPowerAnchorToCooldown = true
+    CheckPart("classpower", bars, factory.bars, 0, 0)
+    bars.classPowerAnchorToCooldown = false
     controller.BridgeUndoCall, controller.ApplyKey, controller.SyncProxy = undo, apply, sync
 end
 for _, fresh in ipairs(FRESH_PLACE) do Displace(fresh) end
