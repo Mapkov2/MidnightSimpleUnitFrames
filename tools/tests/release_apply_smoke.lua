@@ -157,7 +157,8 @@ if arg[3] == "edit" then
             h:RunDeferred()
             local want = { Values() }
             want[1] = want[1] + 1
-            local plus = assert(em.QuickPopup.ShownResetPopup(), popup .. " has no popup")[box]._msufPlus
+            local shown = assert(em.QuickPopup.ShownResetPopup(), popup .. " has no popup")
+            local plus = (shown[box] or shown._activeControlSet.numbers[1].box)._msufPlus
             plus:GetScript("OnClick")(plus)
             h:RunDeferred()
             for i, value in ipairs({ Values() }) do
@@ -206,7 +207,20 @@ if arg[3] == "edit" then
         if row:GetAlpha() < 1 then wrong[#wrong + 1] = "gf_priority: X and Y stay grey after the menu set a free position" end
         Step("gf_priority", "yBox", function() SetStrip(nil, "offsetY", strip.offsetY + 90) end,
             function() return strip.offsetY, strip.offsetX end)
+        -- An element with controls of its own, as the GCD bar and the Suite register them.
+        local bar, width = env.CreateFrame("Frame", nil, env.UIParent), 180
+        assert(ns.EditModeAPI.RegisterElement("ReleaseEdit", {
+            id = "bar", label = "Release bar", getFrame = function() return bar end,
+            getPosition = function() return {} end, setPosition = function() return true end, resetPosition = function() return true end,
+            extraControls = { { id = "width", label = "Width", kind = "number", min = 40, max = 600,
+                get = function() return width end, set = function(value) width = value return true end } },
+        }))
+        Step("external:releaseedit:bar", "first control", function()
+            width = 260
+            ns.EditModeAPI.RefreshElement("ReleaseEdit", "bar")
+        end, function() return width end)
         em.Popups.CloseAll()
+        assert(ns.EditModeAPI.UnregisterElement("ReleaseEdit", "bar"))
         assert(#wrong == 0, table.concat(wrong, "\n"))
     end)
     Case("edit:boxes", function()

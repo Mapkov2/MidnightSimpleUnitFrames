@@ -68,6 +68,7 @@ function Popups.Sync()
     EM2.CastPopup.Sync()
     EM2.AuraPopup.Sync(true)
     EM2.ResourcePopup.Sync()
+    if EM2.ExternalPopup.IsOpen() then EM2.ExternalPopup.Sync() end
     MSUF.Require("MSUF_EM2_SyncGFPopups", CALLER)()
 end
 
