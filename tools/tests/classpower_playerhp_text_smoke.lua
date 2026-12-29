@@ -35,6 +35,16 @@ local function InstallClient(h)
     end
     env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = Abbreviate, Abbreviate, Abbreviate
     env.AbbreviateShortNumber = false -- no client has it
+    env.C_StringUtil = {
+        TruncateWhenZero = function(value)
+            local whole = math.floor(Shown(value))
+            return Secret("string", whole == 0 and "" or tostring(whole))
+        end,
+        WrapString = function(infix, prefix, suffix)
+            local body = Shown(infix)
+            return Secret("string", body == "" and "" or (Shown(prefix) or "") .. body .. (Shown(suffix) or ""))
+        end,
+    }
     env.issecretvalue, env.type, env.tonumber = Secrets.IsSecret, type, tonumber
     env.UnitHealth = function() return secretHealth and Secret("number", health) or health end
     env.UnitHealthMax = function() return secretMaximum and Secret("number", MAXIMUM) or MAXIMUM end
@@ -55,7 +65,8 @@ PHP.frame:GetScript("OnShow")(PHP.frame)
 assert(PHP.visible and bars.playerHPBarUsePlayerText == true, "the bar does not start as a copy of the player text")
 local ApplyClassPower = h.core.Require("MSUF_ClassPower_Apply", "classpower_playerhp_text_smoke")
 
-local function Text(fontString) return tostring(Shown(fontString:GetText() or "")) end
+-- A link shows only its body.
+local function Text(fontString) return (tostring(Shown(fontString:GetText() or "")):gsub("|H.-|h(.-)|h", "%1")) end
 local function Fire(event) h.world:FireEvent(event, "player") end
 local function Drain()
     for _, widgets in ipairs({ h.widgets, h.world.widgets ~= h.widgets and h.world.widgets or nil }) do
@@ -416,6 +427,10 @@ for _, isSecret in ipairs({ false, true }) do
         local got = Text(PHP.right)
         assert(got == want, "own text " .. modeName .. " (secretMax=" .. tostring(isSecret) .. "): expected '" .. want .. "', got '" .. got .. "'")
     end
+    bars.playerHPBarTextRight, health = "DEFICIT", MAXIMUM
+    Apply()
+    assert(Text(PHP.right) == "", "own text DEFICIT (secretMax=" .. tostring(isSecret) .. "): full health shows " .. Text(PHP.right))
+    health = 70000
 end
 -- Reversed slots swap left/right and reverse paired modes; hide-symbol follows the slot.
 bars.playerHPBarTextLeft = "CURRENT"

@@ -29,6 +29,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(harness)
   env.UnitHealth = function(unit) return secretHealth or HEALTH[Of(unit)] end
   env.UnitHealthMax = function() return secretHealth or 100 end
   env.UnitHealthPercent = env.UnitHealth
+  env.UnitHealthMissing = function(unit) return secretHealth or 100 - HEALTH[Of(unit)] end
   if secretHealth then
     -- The client formats a secret health number natively.
     harness.world.widgets.Methods.SetFormattedText = function(self, pattern, ...)
