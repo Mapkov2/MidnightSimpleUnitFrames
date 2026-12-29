@@ -2057,8 +2057,9 @@ RoundedDecorator.Visuals.barGloss = function(frame)
   if IsGroupFrame(frame) then return ApplyToGroupFrame(frame) end
   return ApplyToUnitFrame(frame)
 end
--- A health change style created its parts after the last mask pass.
+-- A health change style or the maximum-health loss created its parts after the last mask pass.
 RoundedDecorator.Visuals.healthFx = RoundedDecorator.Visuals.barGloss
+RoundedDecorator.Visuals.tempMaxHealth = RoundedDecorator.Visuals.barGloss
 -- The bulk apply never reaches a pooled isolated scene frame. Once the group
 -- hook retires, its next structural apply releases leftover masks and
 -- suppressed square edges; a clean frame costs two field reads.

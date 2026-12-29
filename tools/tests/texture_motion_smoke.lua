@@ -1513,4 +1513,50 @@ do
     locked = false
     w.UF.Decorators.TextureLayer.OnEvent(nil, "PLAYER_REGEN_ENABLED")
 end
+-- Turning Maximum-health loss on adds its bar to finished frames by an element refresh alone. The bar takes the frame's shape
+-- and the fitted artwork's outline at once; the refreshes after it lay out no surface again.
+do
+    local UF, group, bars = w.UF, w.group, w.env.MSUF_DB.bars
+    local all, db = w.env.MSUF_DB, w.env.MSUF_DB.target
+    assert(not frame.tempMaxHealthBar and not group.tempMaxHealthBar, "the fixture built the bar too early")
+    db.texLayerEnabled, db.texLayerVisibility, db.texLayerHealthLowAlphaEnabled = true, "ALWAYS", false
+    bars.slantedBarsEnabled, bars.slantedUnitFrames, bars.slantedGroupFrames = true, true, true
+    db.frameBarShape, all.gf_raid.frameBarShape = "ROUNDED", "SLANTED"
+    w.core.PublicGlobals.MSUF_ApplyRoundedUnitframes()
+    Apply()
+    assert(frame._msufArtBound and w.core.RoundedSurfaceKit.IsEnabled(), "the fixture has no fitted artwork or no shape")
+    local notify, passes = UF.Surface.OnVisualChanged, {}
+    UF.Surface.OnVisualChanged = function(f, event, ...)
+        if event == "tempMaxHealth" then passes[f] = (passes[f] or 0) + 1 end
+        return notify(f, event, ...)
+    end
+    -- The target gets its bar in a factory batch after the login, the group frame in a session with Unit Frames off, which
+    -- never spawns one. Only the login's batch may leave the shape to the pass after it.
+    local function Refresh()
+        UF.Config.Refresh()
+        local wasSpawned = UF.spawned
+        UF.spawned, UF.Surface.batch = true, true
+        local unit = UF.RefreshTempMaxHealth("target")
+        UF.spawned, UF.Surface.batch = nil, false
+        local raid = UF.RefreshTempMaxHealth("raid")
+        UF.spawned = wasSpawned
+        assert(unit and raid, "the maximum-health loss was not refreshed")
+    end
+    all.general.tempMaxHealthEnabled, all.general.tempMaxHealthOpacity = true, 1
+    -- Clients without the reduced maximum show the bar in its test mode only.
+    w.core.Require("MSUF_SetAbsorbTextureTestMode", "texture_motion_smoke")(true, "shared", "tempMaxHealth")
+    Refresh()
+    for _, case in ipairs({ { frame, "_msufRUF_MaskedTextures" }, { group, "_msufRGF_MaskedTextures" } }) do
+        local f, masked = case[1], case[1][case[2]]
+        assert(f.tempMaxHealthBar and f.tempMaxHealthBar:IsShown(), f.MSUFUnitKey .. ": no maximum-health loss")
+        assert(masked[f.tempMaxHealthBar:GetStatusBarTexture()] and masked[f.tempMaxHealthBackground],
+            f.MSUFUnitKey .. ": the maximum-health loss stayed square on a shaped frame")
+    end
+    assert(frame._msufArtBound[frame.tempMaxHealthBar:GetStatusBarTexture()] and frame._msufArtBound[frame.tempMaxHealthBackground],
+        "the maximum-health loss sticks out of the fitted artwork")
+    all.general.tempMaxHealthOpacity = 0.5
+    Refresh()
+    assert(passes[frame] == 1 and passes[group] == 1, "a later refresh laid the surfaces out again")
+    UF.Surface.OnVisualChanged = notify
+end
 print("PASS idle texture motion and fixed tenths", flavor)
