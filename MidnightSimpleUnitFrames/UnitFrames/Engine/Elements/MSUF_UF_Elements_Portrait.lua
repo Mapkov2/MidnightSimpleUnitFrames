@@ -178,6 +178,8 @@ local PORTRAIT_GUID_BUST_EVENTS = {
   -- The core OnShow seed can consume the following target/focus event.
   -- Rebind once even when a restricted GUID left the old cache key unchanged.
   MSUF_UF_ONSHOW = true,
+  -- A hidden group frame missed its model events, and the same member keeps the same cache key.
+  MSUF_GF_ONSHOW = true,
   UNIT_PORTRAIT_UPDATE = true,
   UNIT_MODEL_CHANGED = true,
   UNIT_CONNECTION = true,
