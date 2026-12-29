@@ -1025,8 +1025,9 @@ function Quick.MenuButtonAt(parent, text, x, y, w, h, entries, onSelect, opts)
     menu:SetScript("OnUpdate", function(self)
         if not self:IsShown() then return end
         -- _msufPadHeld: the gamepad navigation (Game/Forever/PadNavigation.lua)
-        -- is using the list, so the pointer is not on it.
-        if btn:IsMouseOver() or self:IsMouseOver() or self._msufPadHeld then
+        -- is using the list, so the pointer is not on it; that ends with the Gamepad UI.
+        if btn:IsMouseOver() or self:IsMouseOver()
+            or (self._msufPadHeld and MSUF.PadNavigation.IsGamepadUI()) then
             self._closeTimer = nil
         else
             if not self._closeTimer then self._closeTimer = GetTime() + (opts.closeDelay or 0.35)

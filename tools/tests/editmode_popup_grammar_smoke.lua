@@ -849,6 +849,41 @@ if pad then
         if press then press(frame, "PAD2") end
     end
     Check(not priority:IsShown() and EM2.State.IsActive(), "B does not close the position popup, or it leaves Edit Mode")
+
+    -- A hover list the pad holds stays open without the pointer, and closes like any other once the Gamepad UI is off.
+    local clock, getTime = env.GetTime(), env.GetTime
+    env.GetTime = function() return clock end
+    local function Away(list, owner)
+        list.IsMouseOver, owner.IsMouseOver = function() return false end, function() return false end
+        for _ = 1, 3 do
+            if list:IsShown() then list:GetScript("OnUpdate")(list, 0.02) end
+            clock = clock + 1
+        end
+        list.IsMouseOver, owner.IsMouseOver = nil, nil
+        return not list:IsShown()
+    end
+    local function PadHeldList(what, list, owner)
+        pad.Attach(list)
+        pad.Activate(list)
+        Check(list:IsShown() and list._msufPadHeld == true, what .. ": the gamepad does not hold the open list")
+        Check(not Away(list, owner), what .. ": the list closes under the gamepad")
+        PadPoll(false)
+        Check(Away(list, owner), what .. ": the list stays open after the switch to mouse and keyboard")
+        list:Hide()
+        PadPoll(true)
+    end
+    assert(EM2.Popups.Open("player"))
+    local copy = assert(ChildByText(Named("MSUF_EM2_UnitPopup"), "Copy size to…"), "the player popup has no copy menu")
+    Click(copy)
+    PadHeldList("popup menu", copy._menu, copy)
+    EM2.Popups.CloseAll()
+    local getText = world.widgets.Methods.GetText
+    world.widgets.Methods.GetText = function(self) return getText(self) or "" end -- the native search field starts empty, not nil
+    EM2.HUD.ToggleFramePicker()
+    local framePicker = EM2.HUDDock.framePicker
+    framePicker:GetScript("OnShow")(framePicker)
+    PadHeldList("frame picker", framePicker, EM2.HUDDock.contextBtn)
+    world.widgets.Methods.GetText, env.GetTime = getText, getTime
     PadPoll(false)
 end
 EM2.Popups.CloseAll()
