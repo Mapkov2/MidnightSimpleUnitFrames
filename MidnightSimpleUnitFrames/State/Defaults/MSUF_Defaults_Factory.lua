@@ -253,11 +253,17 @@ function MSUF.DefaultsSchema.FitNewProfile(profile)
     end
 end
 
+-- The screen height the factory places depend on, nil while it is unknown.
+local function FactoryScreenHeight()
+    local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    if not MSUF.Util.IsSecret(height) and type(height) == "number" and height > 0 then return height end
+end
+
 -- Match the Modern Raid UI drop at any UI scale (106 pixels on a 1440p display).
 -- Only the free anchors move. Attached bars, auras and units follow their owners.
 local function PlaceFactoryHUD(db)
-    local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-    if MSUF.Util.IsSecret(height) or type(height) ~= "number" or height <= 0 then return end
+    local height = FactoryScreenHeight()
+    if not height then return end
     -- Leave 130 units below the detached castbar for the bottom action bars.
     local castBottom = db.general.castbarPlayerOffsetY - db.general.castbarPlayerBarHeight / 2
     local room = math.max(0, math.floor(height / 2 + castBottom) - 130)
@@ -568,6 +574,7 @@ local function MSUF_Defaults_RepairModernFactoryNamePresentation(db)
 end
 
 
+Parts.FactoryScreenHeight = FactoryScreenHeight
 Parts.MSUF_Defaults_CreateFactoryProfile = MSUF_Defaults_CreateFactoryProfile
 Parts.MSUF_Defaults_MuteForeverHealth = MSUF_Defaults_MuteForeverHealth
 Parts.MSUF_Defaults_RepairFactoryNameShortening = MSUF_Defaults_RepairFactoryNameShortening
