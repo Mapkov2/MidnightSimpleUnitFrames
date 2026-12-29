@@ -370,6 +370,11 @@ local function MergeSpellEntry(saved, defaults)
   return out
 end
 
+--- The icon size and bar width a placement is drawn with. The menu reads it to place a dropped spell tile.
+function GF.GetSpellPlacedSize(placed, iconScale)
+  return Scaled(placed.size, iconScale, 18), Scaled(placed.barWidth, iconScale, Num(placed.width, 54))
+end
+
 local function NormalizePlaced(placed, iconScale)
   if type(placed) ~= "table" then return nil end
   local kind = tostring(placed.type or "icon"):lower()
@@ -380,13 +385,14 @@ local function NormalizePlaced(placed, iconScale)
   if growth ~= "RIGHTDOWN" and growth ~= "LEFTDOWN" and growth ~= "RIGHTUP" and growth ~= "LEFTUP" then
     growth = "RIGHTDOWN"
   end
+  local size, barWidth = GF.GetSpellPlacedSize(placed, iconScale)
   return {
     type = kind,
     anchor = tostring(placed.anchor or "TOPLEFT"):upper(),
     x = Num(placed.x, 0),
     y = Num(placed.y, 0),
-    size = Scaled(placed.size, iconScale, 18),
-    barWidth = Scaled(placed.barWidth, iconScale, Num(placed.width, 54)),
+    size = size,
+    barWidth = barWidth,
     growth = growth,
     barSmoothFill = placed.barSmoothFill == true,
     barShowTimer = placed.barShowTimer == true,
@@ -549,12 +555,14 @@ end
 function GF.CompileSpellIndicators(conf, kind, sampleCount)
   local si = SpellIndicatorModule()
   local siCfg = type(conf and conf.spellIndicators) == "table" and conf.spellIndicators or nil
+  local iconScale = IconScale(siCfg and siCfg.iconScale)
+  if conf and conf.autoScaleIndicatorsOnResize == true then iconScale = iconScale * GF.GetResizeScale(conf, kind, sampleCount) end
   if not (siCfg and siCfg.enabled == true) then
     return {
       enabled = false,
       layer = 9,
       iconZoom = IconZoom(siCfg and siCfg.iconZoom),
-      iconScale = IconScale(siCfg and siCfg.iconScale),
+      iconScale = iconScale,
       style = CopyTable(siCfg and siCfg.style),
       strata = NormalizeFrameStrata(siCfg and siCfg.strata, "AUTO"),
       spec = siCfg and siCfg.spec or "auto",
@@ -568,7 +576,6 @@ function GF.CompileSpellIndicators(conf, kind, sampleCount)
   end
   local layer = Layer(siCfg.layer, 9)
   local strata = NormalizeFrameStrata(siCfg.strata, "AUTO")
-  local iconScale = IconScale(siCfg.iconScale) * (conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind, sampleCount) or 1)
   local specs = CollectSpecs(siCfg, si)
   local items, watched, watchedCount = {}, {}, 0
   for i = 1, #specs do

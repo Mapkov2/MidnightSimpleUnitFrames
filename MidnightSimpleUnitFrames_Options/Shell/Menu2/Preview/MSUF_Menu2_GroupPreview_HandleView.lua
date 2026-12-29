@@ -406,13 +406,13 @@ function Stage.BindSpellDrop(st)
             _cfgSpellItem = { specKey = specKey, auraName = auraName },
             _previewText = auraName,
         }
-        local existingCfg = SpellConfigForHandle(dropHandle, false)
-        local placedForSize = existingCfg and type(existingCfg.placed) == "table" and existingCfg.placed or {}
+        -- The icon is centered under the cursor at the size the engine draws it with.
+        local current = SpellPlacedForHandle(dropHandle, false) or {}
+        local drawn = box._msufGFRenderState.CompiledSpec(kind).spellIndicators
+        local iconHeight, barWidth = st.MSUF.GF.GetSpellPlacedSize(current, drawn.iconScale)
+        local iconWidth = current.type == "bar" and barWidth or iconHeight
         local previewScale = tonumber(box._mockScale) or tonumber(box._mockAutoScale) or 1
         if previewScale <= 0 then previewScale = 1 end
-        local iconWidth = tonumber(placedForSize.size) or 18
-        if (placedForSize.type or "icon") == "bar" then iconWidth = tonumber(placedForSize.barWidth) or (iconWidth * 3) end
-        local iconHeight = tonumber(placedForSize.size) or 18
         iconWidth, iconHeight = iconWidth * previewScale, iconHeight * previewScale
         local rx = (cursorX - left) / width
         local ry = 1 - ((cursorY - bottom) / height)
