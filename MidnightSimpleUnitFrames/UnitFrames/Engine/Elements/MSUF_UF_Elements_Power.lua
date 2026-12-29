@@ -761,6 +761,7 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
 
   bar:ClearAllPoints()
   bar:SetSize(math_max(1, width), math_max(1, height))
+  local lastWidth = bar._msufDetachedWidth
   bar._msufDetachedWidth = width
   local originX, originY
   if power.detachedScreen then
@@ -784,6 +785,10 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   end
   bar._msufDetachedClassAnchor = anchor
   bar._msufDetached = true
+  -- A texture layer on the bar carries a copy of its width. A factory batch restamps all layers itself.
+  if lastWidth and lastWidth ~= width and not sample and not UF.Surface.batch then
+    UF.Surface.OnVisualChanged(frame, "layout")
+  end
 end
 
 -- Player was placed again: a free bar without its origin, or laid out at another scale, follows once.
@@ -811,6 +816,8 @@ local function RefreshDetachedWidthOnly(frame, bar, power)
     bar:SetWidth(math_max(1, width))
     bar._msufDetachedWidth = width
     NotifyRoundedPowerBorder(frame, bar._msufShown == true)
+    -- A texture layer on the bar carries a copy of its width.
+    UF.Surface.OnVisualChanged(frame, "layout")
   end
   return true
 end

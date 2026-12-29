@@ -268,11 +268,43 @@ local function RunWidthSources()
     frame.MSUFSpec = spec
     core.UF.Elements.Power.Apply(frame, spec)
     Check(frame.targetPowerBar:GetWidth() == 152, "live bar applied Utility width")
+    -- A texture layer with Width 0 on this bar is as wide as the bar, whatever moves the bar's width source.
+    player.texLayerEnabled, player.texLayerVisibility, player.texLayerSourceMode = true, "ALWAYS", "SHAREDMEDIA"
+    player.texLayerAnchorTarget, player.texLayerWidth, player.texLayerHeight, player.texLayerEdgeAttach = "POWER", 0, 0, "RIGHT"
+    core.TextureLayer.ApplyToUnitFrame(frame)
+    local function LayerFollows(width, label)
+        local layer = frame._msufTexLayers[1]
+        local _, target, _, x = layer:GetPoint(1)
+        Check(frame.targetPowerBar:GetWidth() == width and target == frame.targetPowerBar and layer:GetWidth() == width
+            and x == width / 2, ("%s: the bar is %s wide, its texture layer %s at %s"):format(label,
+            tostring(frame.targetPowerBar:GetWidth()), tostring(layer:GetWidth()), tostring(x)))
+    end
+    LayerFollows(152, "Utility width")
     Check(env.MSUF_EnsureCooldownWidthObservers() == true, "observer scan retried once the anchor became usable")
     suiteUti:SetSize(174, 32)
     MenuWorld.FireScript(suiteUti, "OnSizeChanged", 174, 32)
     mw:RunTimers()
     Check(frame.targetPowerBar:GetWidth() == 174, "Utility resize updated detached power bar width")
+    LayerFollows(174, "Utility resize")
+    suiteUti:SetSize(181, 32)
+    core.UF.Elements.Power.Apply(frame, spec)
+    LayerFollows(181, "power layout refresh")
+    -- A free bar keeps the source's screen width, so another MSUF scale gives it another width when Player is placed again.
+    Check(spec.power.detachedScreen == true, "the bar is not placed on the screen")
+    suiteUti:SetSize(240, 32)
+    for _, step in ipairs({ { 0.8, 300 }, { 1.25, 192 }, { 1, 240 } }) do
+        frame:SetScale(step[1])
+        core.UF.Elements.Power.SettleFreeLayout(frame)
+        LayerFollows(step[2], "MSUF scale " .. step[1])
+    end
+    bars.detachedPowerBarWidthMode, player.detachedPowerBarSyncClassPower = nil, true
+    core.UF.Config.Refresh()
+    frame.MSUFSpec = core.UF.Config.GetSpec("player")
+    core.UF.Elements.Power.Apply(frame, frame.MSUFSpec)
+    anchor:SetSize(110, 12)
+    core.UF.Elements.Power.RefreshDetachedSyncedWidth(frame)
+    LayerFollows(110, "Class Resource resize")
+    player.texLayerEnabled = false
     if classic then
         Check(suiteReads == 0, "Classic queried the Suite API")
         env.EssentialCooldownViewer, env.UtilityCooldownViewer, env.BuffIconCooldownViewer = cooldown, previousUtility, previousBuff
