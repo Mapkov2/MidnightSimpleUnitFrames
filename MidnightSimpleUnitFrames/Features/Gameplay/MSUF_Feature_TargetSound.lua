@@ -53,10 +53,18 @@ do
         hadTarget = UnitExists and UnitExists("target") or false
     end
 
+    --- Blizzard's TargetFrame plays the same sounds as long as it listens: Unit Frames off, or the target or its
+    --- target left to Blizzard. MSUF_BlizzardFrames.lua takes its events when MSUF replaces it.
+    local function BlizzardPlaysTargetSounds()
+        local frame = TargetFrame
+        return frame ~= nil and frame:IsEventRegistered("PLAYER_TARGET_CHANGED") == true
+    end
+
     local function MSUF_TargetSoundDriver_OnTargetChanged()
         local hasTarget = UnitExists and UnitExists("target") or false
         local previouslyHadTarget = hadTarget
         hadTarget = hasTarget
+        if BlizzardPlaysTargetSounds() then return end
 
         if not hasTarget then
             if previouslyHadTarget
