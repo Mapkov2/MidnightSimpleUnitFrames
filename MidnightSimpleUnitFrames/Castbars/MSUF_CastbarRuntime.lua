@@ -504,10 +504,12 @@ function Runtime:PrepareWork(frame)
     if isChanneled then mask = mask + WORK_CHANNEL end
     if isEmpower then mask = mask + WORK_EMPOWER end
     local fallback = not timerDriven or not durationObj
-    local canUseNativeText = not isChanneled
-        and not isEmpower
+    -- The manager keeps a channel for its hard stop and writes its time as well.
+    -- A restricted time it cannot read, so the client fills in the saved format.
+    local canUseNativeText = not isEmpower
         and timerDriven
         and durationObj ~= nil
+        and (not isChanneled or DurationHasSecretValues(durationObj))
 
     if frame.timeText and castTimeEnabled then
         if canUseNativeText
