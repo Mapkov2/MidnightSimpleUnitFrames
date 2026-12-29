@@ -1522,7 +1522,6 @@ local function ShowNoCast(frame)
     frame.MSUF_castActive = false
     frame.MSUF_kickInterruptibleConfirmed = nil
     if not Config.fadeEnabled then UpdateCastTargetText(frame, nil) end
-    if frame.kickReadyBox then frame.kickReadyBox:Hide() end
     if KickReady.KickReady_RefreshFrame then KickReady.KickReady_RefreshFrame(frame, nil) end
 
     if frame.hideTimer then
@@ -1571,8 +1570,8 @@ local function InstallDriverCastMethods(frame)
         if spellName and (durationObj or ApplyFallbackActiveDuration(self, state, isChannel)) then
             ShowActiveCast(self, state, durationObj, isChannel, spellName, label, icon)
         elseif state and state.filterReason then
-            if self.kickReadyBox then self.kickReadyBox:Hide() end
             StopDriverFrame(self, "HARDHIDE", true)
+            if KickReady.KickReady_RefreshFrame then KickReady.KickReady_RefreshFrame(self, nil) end
         else
             ShowNoCast(self)
         end
@@ -1589,7 +1588,6 @@ local function InstallDriverCastMethods(frame)
         self._msufApiNotInterruptibleRaw = nil
         self.MSUF_castActive = false
         self.MSUF_kickInterruptibleConfirmed = nil
-        if self.kickReadyBox then self.kickReadyBox:Hide() end
         if KickReady.KickReady_RefreshFrame then KickReady.KickReady_RefreshFrame(self, nil) end
         local configUnit = CastbarConfigUnitKey(self.unit)
         local unitDB = (configUnit and Config.Read()[configUnit]) or nil

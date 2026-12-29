@@ -228,6 +228,21 @@ local function RunClient(flavor, ptr)
         world.cooldowns[INTERRUPT_SPELL] = nil
     end
 
+    -- Readable data only: a cast MSUF hides (longer than five minutes) starts while the last bar still waits for its
+    -- stop check. The indicator leaves with that bar, and the next cast shows it again.
+    local function HiddenCast(frame)
+        local unit, id = frame.unit, Begin(frame, "cast")
+        world.casting[unit] = nil
+        world:Fire(frame, "UNIT_SPELLCAST_STOP", world:Payload("UNIT_SPELLCAST_STOP", unit, id))
+        Expect(frame:IsShown() and frame.kickReadyBox.shown == true, "the bar did not wait for its stop check")
+        castID = castID + 1
+        world:StartChannel(unit, "Long ritual", 600, castID)
+        world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", world:Payload("UNIT_SPELLCAST_CHANNEL_START", unit, castID))
+        Expect(not frame:IsShown() and frame.kickReadyBox.shown == false, "a hidden cast left the last bar or its indicator up")
+        Finish(frame, "channel", castID)
+        Cast(frame, "cast")
+    end
+
     local function Restricted(on) world.secretCasts, world.secretCooldowns = on, on end
 
     local function Everything(frame, restricted)
@@ -250,6 +265,7 @@ local function RunClient(flavor, ptr)
         Step(tag .. " cooldown repaints", frame, function() Cast(frame, "cast", Repaints) end)
         if not restricted then
             Step("cooldown recovery", frame, function() Cast(frame, "cast", Recovery) end)
+            Step("cast after a hidden one", frame, function() HiddenCast(frame) end)
         end
     end
 
