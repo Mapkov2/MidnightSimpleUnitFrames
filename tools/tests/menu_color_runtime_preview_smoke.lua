@@ -246,6 +246,46 @@ general.aurasCooldownTextSafeColor = nil
 Cancel("auras.color.aurasCooldownTextSafeColor", function() return general.aurasCooldownTextSafeColor[1] == .31 end)
 Check(general.aurasCooldownTextSafeColor == nil, "Cancel stopped the Safe timer following the font color")
 
+-- A command typed while the picker is open ends the pick's undo step and stays out of it. The next pick is a step of its own, and
+-- Cancel puts the color back, never the command.
+do
+    local H = core.History
+    local function Red() return env.MSUF_DB.general.healthLossColorR end
+    local function Absorb() return env.MSUF_DB.general.enableAbsorbBar end
+    local before = Absorb()
+    local function Undo(red, why)
+        Check(H.Undo() and Red() == red and Absorb() == false, why .. ": Undo set the color to " .. tostring(Red()) .. ", absorb to " .. tostring(Absorb()))
+    end
+    local target = { id = "test", label = "Health loss", getRGB = function() return Red(), .2, .3 end, setRGB = function(r, g, b)
+        general.healthLossColorR, general.healthLossColorG, general.healthLossColorB = r, g, b
+    end }
+    for source, Start in pairs({ ["Colors page"] = function() Pick("bar.health_loss_color") end,
+        ["palette"] = function() Check(M.Widgets.OpenContextColors(nil, { targets = { target } }), "the palette did not open") end }) do
+        for _, close in ipairs({ "Done", "Cancel" }) do
+            local label = source .. ", " .. close
+            Save(general, "healthLossColor", .1)
+            general.enableAbsorbBar = true
+            M.Refresh()
+            mw:RunTimers()
+            Check(H.ClearHistory(), label .. ": the history was not cleared")
+            Start()
+            panel:Apply(.31, .43, .57)
+            core.SlashCommands.Dispatch("absorb")
+            if close == "Done" then panel:Apply(.7, .6, .5) end
+            panel:Finish(close == "Cancel")
+            mw:RunTimers()
+            Check(Red() == (close == "Done" and .7 or .1) and Absorb() == false, label .. " left the color at " .. tostring(Red()))
+            Check(#H.historyUndo == 2, label .. ": " .. #H.historyUndo .. " undo steps instead of 2")
+            Undo(.31, label)
+            Undo(.1, label)
+            Check(H.Redo() and Red() == .31 and Absorb() == false, label .. ": Redo set the color to " .. tostring(Red()))
+        end
+    end
+    general.enableAbsorbBar = not before
+    core.SlashCommands.Dispatch("absorb")
+    H.ClearHistory()
+end
+
 -- 5. Combat: a start refuses; the edge ends a running dummy while the frames still accept the refresh.
 core.Util.InCombat("PLAYER_REGEN_DISABLED")
 widgets:SetCombat(true)

@@ -265,4 +265,84 @@ do
     assert(H.Undo() and env.MSUF_DB.player.width == prev, "Second undo did not restore scalar change")
     H.EndHistorySession("diff-validation")
 end
+-- Reset positions, /msuf absorb, the answer to "Attach your unit frames?" and a drag of the live interrupt icon write the profile
+-- without a step of their own. Undo and Redo of a menu change before, after or around them move only that change, also when combat
+-- closed the menu before its step was complete.
+do
+    local profile, general = env.MSUF_DB, env.MSUF_DB.general
+    local function Written()
+        return profile.player.offsetX .. "/" .. profile.player.width .. "/" .. tostring(general.enableAbsorbBar)
+            .. "/" .. tostring(general.anchorToCooldown) .. "/" .. tostring(general.focusKickIconOffsetX)
+    end
+    local function NameSize(scope)
+        H.CaptureHistory("Name size", "advanced:nameFontSize", function() general.nameFontSize = 21 return true end, scope)
+    end
+    local function CombatCloses()
+        world:EnterCombat()
+        H.EndHistorySession("commands")
+        world:LeaveCombat()
+    end
+    local CHANGES = {
+        ["after a scoped change"] = function(command) NameSize("general.nameFontSize") command() end,
+        ["after a change"] = function(command) NameSize() command() end,
+        ["before a scoped change"] = function(command) command() NameSize("general.nameFontSize") end,
+        ["before a change"] = function(command) command() NameSize() end,
+        ["while a change is open"] = function(command)
+            assert(H.BeginHistoryTransaction("Name size", "advanced:nameFontSize"))
+            general.nameFontSize = 21
+            command()
+            H.CommitHistoryTransaction()
+        end,
+        ["after combat closed the menu"] = function(command) NameSize("general.nameFontSize") CombatCloses() command() end,
+        ["after combat cut a drag"] = function(command)
+            assert(H.BeginHistoryTransaction("Name size", "advanced:nameFontSize"))
+            general.nameFontSize = 21
+            CombatCloses()
+            command()
+        end,
+    }
+    local commands, api = core.SlashCommands, core.PublicGlobals
+    local factory = api.MSUF_CreateFactoryDefaultProfile
+    -- This world cannot decode the factory string: the reset only needs a profile to read its sizes from.
+    api.MSUF_CreateFactoryDefaultProfile = function() return { general = {}, player = { width = 209 } } end
+    local WRITERS = { ["reset"] = commands.ResetPositions, ["absorb"] = function() commands.Dispatch("absorb") end }
+    if core.Client.Family == "Mainline" then
+        local ShowPrompt, isLoaded = api.MSUF_UI.ShowPrompt, env.C_AddOns.IsAddOnLoaded
+        api.MSUF_UI.ShowPrompt = function(_, spec) WRITERS["attach answer"] = spec.onAccept end
+        env.C_AddOns.IsAddOnLoaded = function(addon)
+            if addon == "CooldownManagerCentered" then return true, true end
+            return isLoaded(addon)
+        end
+        general.anchorToCooldown = false
+        -- The question waits for the frame setup and comes when that closes.
+        core.SetFrameSetupVisible(true)
+        core.SetFrameSetupVisible(false)
+        api.MSUF_UI.ShowPrompt, env.C_AddOns.IsAddOnLoaded = ShowPrompt, isLoaded
+        assert(WRITERS["attach answer"], "the cooldown addon did not ask to attach the frames")
+        general.enableFocusKickIcon = true
+        core.Castbars.Config.Invalidate()
+        api.MSUF_UpdateFocusKickIconOptions()
+        local icon = assert(core.Castbars.Frames.focusKick, "no live interrupt icon")
+        icon.GetCenter = function() return 640, 360 end
+        WRITERS["interrupt icon drag"] = function() icon:GetScript("OnDragStop")(icon) end
+    end
+    for name, command in pairs(WRITERS) do
+        for when, change in pairs(CHANGES) do
+            profile.player.offsetX, profile.player.width, general.enableAbsorbBar, general.nameFontSize = -111, 333, true, 12
+            general.anchorToCooldown, general.focusKickIconOffsetX = false, 5
+            local own = Written()
+            assert(H.ClearHistory() and H.StartHistorySession("commands"))
+            change(command)
+            local written = Written()
+            assert(written ~= own, name .. " wrote nothing")
+            assert(H.StartHistorySession("commands") and #H.historyUndo == 1, name .. " " .. when .. ": the change is not the one undo step")
+            assert(H.Undo() and general.nameFontSize == 12, name .. " " .. when .. ": Undo kept the change")
+            assert(Written() == written, name .. " " .. when .. ": Undo took the command back, " .. Written() .. " instead of " .. written)
+            assert(H.Redo() and general.nameFontSize == 21 and Written() == written, name .. " " .. when .. ": Redo changed more than its step")
+            H.EndHistorySession("commands")
+        end
+    end
+    H.ClearHistory()
+    api.MSUF_CreateFactoryDefaultProfile = factory
+end
 print("PASS profile history ownership " .. flavor .. ": late sparse undo/redo, aliases, partial fallback, rollback, metadata, refusal")

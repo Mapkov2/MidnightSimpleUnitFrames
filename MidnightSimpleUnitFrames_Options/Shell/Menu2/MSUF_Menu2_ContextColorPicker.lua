@@ -479,11 +479,15 @@ local function OwnerState(owner)
     if not (owner and type(owner._msuf2CaptureColorState) == "function") then return nil end
     return owner:_msuf2CaptureColorState()
 end
--- First edit of a session opens the owner's history entry; every edit marks it touched.
+-- First edit of a session opens the owner's history entry; every edit marks it touched. A typed command ends the entry while
+-- the picker stays open: the next edit opens another one. Without a history there is no token and nothing to open again.
 local function BeginOwnerEdit(panel, owner)
-    if not panel.historyOwner then
+    local previous = panel.historyOwner
+    if not previous or panel.historyToken and not M.IsHistoryTransactionActive(panel.historyToken) then
+        if previous and type(previous._msuf2CommitColorInteraction) == "function" then previous:_msuf2CommitColorInteraction() end
         panel.historyOwner = owner
         if type(owner._msuf2BeginColorInteraction) == "function" then owner:_msuf2BeginColorInteraction() end
+        panel.historyToken = MSUF.History.OpenHistoryTransaction()
     end
     panel.touched[owner] = true
 end
@@ -1306,12 +1310,7 @@ function Picker.DefineSession(panel)
         local currentR, currentG, currentB = self.owner:GetRGB()
         if not useLocalTint and abs(r - currentR) < 0.000001 and abs(g - currentG) < 0.000001 and abs(b - currentB) < 0.000001 then return end
         if not self.nativeColorTicket then self.nativeColorTicket = W.BeginNativeColorInteraction() end
-        -- BeginOwnerEdit inline: the colour wheel applies on every drag tick.
-        if not self.historyOwner then
-            self.historyOwner = self.owner
-            if type(self.owner._msuf2BeginColorInteraction) == "function" then self.owner:_msuf2BeginColorInteraction() end
-        end
-        self.touched[self.owner] = true
+        BeginOwnerEdit(self, self.owner)
         ApplyOwner(self.owner, r, g, b, nil, true)
         self:NotifyLiveChange(self.owner)
         if self.owner._msuf2GetColorMode then self:RefreshColorMode() end
@@ -1330,12 +1329,7 @@ function Picker.DefineSession(panel)
             return
         end
         if not self.nativeColorTicket then self.nativeColorTicket = W.BeginNativeColorInteraction() end
-        -- BeginOwnerEdit inline: the opacity slider applies on every drag tick.
-        if not self.historyOwner then
-            self.historyOwner = self.owner
-            if type(self.owner._msuf2BeginColorInteraction) == "function" then self.owner:_msuf2BeginColorInteraction() end
-        end
-        self.touched[self.owner] = true
+        BeginOwnerEdit(self, self.owner)
         local r, g, b = self.owner:GetRGB()
         ApplyOwner(self.owner, r, g, b, alpha, true)
         self:NotifyLiveChange(self.owner)
@@ -1352,6 +1346,7 @@ function Picker.DefineSession(panel)
             for owner in pairs(self.touched or {}) do
                 local value = self.originals and self.originals[owner]
                 if value then
+                    BeginOwnerEdit(self, owner)
                     if value[5] ~= nil and type(owner._msuf2RestoreColorState) == "function" then owner:_msuf2RestoreColorState(value[5])
                     else ApplyOwner(owner, value[1], value[2], value[3], value[4]) end
                     self:NotifyLiveChange(owner)
@@ -1374,7 +1369,7 @@ function Picker.DefineSession(panel)
         HidePickerInfo(self.infoButton)
         self._ownerDropdownValues = nil
         self._msuf2OnLiveChange = nil
-        self.owner, self.owners, self.originals, self.touched, self.historyOwner = nil, nil, nil, nil, nil
+        self.owner, self.owners, self.originals, self.touched, self.historyOwner, self.historyToken = nil, nil, nil, nil, nil, nil
         self:Hide()
         self.finishing = nil
         if type(onFinish) == "function" then onFinish(cancelled == true) end

@@ -403,8 +403,11 @@ local function EnsureIconFrame()
         local centerX, centerY = frame:GetCenter()
         local parentX, parentY = anchorFrame:GetCenter()
         if centerX and centerY and parentX and parentY then
+            -- Moved on the live frame, outside the menu: no undo step, and Undo of another change keeps the place.
+            MSUF.History.PrepareExternalWrite()
             general.focusKickIconOffsetX = Round(centerX - parentX)
             general.focusKickIconOffsetY = Round(centerY - parentY)
+            MSUF.History.SyncExternalHistoryState()
             Config.Invalidate()
         end
 
