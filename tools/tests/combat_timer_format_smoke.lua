@@ -1,8 +1,10 @@
 local root, flavor = assert(arg[1]), assert(arg[2])
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local narrow = flavor == "Vanilla" or flavor == "Forever"
+local cursor = 400
 local w = World.Open(root, flavor, { open = false, beforeCore = function(world)
     world.env.TotemFrame = false
+    world.env.GetCursorPosition = function() return cursor, 300 end
 end })
 local M, core = w.M, w.core
 M.formContentMaxWidth = narrow and 580 or 900
@@ -95,12 +97,25 @@ for _, sample in ipairs({ { "24", 24 }, { "100", 64 }, { false, 24 }, { {}, 24 }
     assert(normalized.playerTotemsAnchorFrom == "TOPLEFT", "defaults after playerTotemsIconSize were skipped")
 end
 
--- Dragging past +-800 clamps on commit, and perpendicular arrow nudges never clamp an untouched axis.
-local timerFrame
-for _, frame in ipairs(w.world.widgets.frames) do
-    if frame:GetName() == "MSUF_CombatTimerFrame" then timerFrame = frame break end
+-- Every place on the screen can be stored, and the menu shows it: one range for drag, arrow keys and sliders.
+-- Past it a drag clamps on commit, and perpendicular arrow nudges never clamp an untouched axis.
+local _, limit = xOffset:GetMinMaxValues()
+for _, id in ipairs({ "gameplay_state", "gameplay_class_specific" }) do
+    M.cache.gameplay.sections[id]._msuf2CollapsibleEntry.SetOpenImmediate(true)
+    assert(M.Widgets.EnsureSectionContent(M.cache.gameplay.sections[id]), id .. " did not build")
 end
-assert(timerFrame, "Combat Timer frame not found")
+for _, key in ipairs({ "combatOffsetY", "combatStateOffsetX", "combatStateOffsetY", "playerTotemsOffsetX", "playerTotemsOffsetY" }) do
+    local low, high = Control(key):GetMinMaxValues()
+    assert(low == -limit and high == limit, key .. " has a range of its own: " .. low .. " to " .. high)
+end
+gameplay.enableCombatStateText, gameplay.lockCombatState = true, false
+core.MSUF_ApplyGameplayVisuals()
+local timerFrame, stateFrame
+for _, frame in ipairs(w.world.widgets.frames) do
+    if frame:GetName() == "MSUF_CombatTimerFrame" then timerFrame = frame end
+    if frame:GetName() == "MSUF_CombatStateFrame" then stateFrame = frame end
+end
+assert(timerFrame and stateFrame, "Combat Timer or Combat Enter/Leave frame not found")
 gameplay.lockCombatTimer = false
 gameplay.combatTimerClickThrough = false
 gameplay.combatTimerAnchor = "none"
@@ -108,24 +123,38 @@ gameplay.combatOffsetX, gameplay.combatOffsetY = 0, 0
 core.MSUF_ApplyGameplayVisuals()
 local savedUIParentCenter = w.world.env.UIParent.GetCenter
 w.world.env.UIParent.GetCenter = function() return 1280, 720 end
-timerFrame.GetCenter = function() return 2280, 720 end
+local dropX = 2280
+timerFrame.GetCenter = function() return dropX, 720 end
 timerFrame.GetEffectiveScale = function() return 1 end
+stateFrame.GetCenter, stateFrame.GetEffectiveScale = timerFrame.GetCenter, timerFrame.GetEffectiveScale
 timerFrame:Show()
-core.EditModeKinds.gameplay:beginDrag(timerFrame, "Combat timer position", "gameplay:combatTimer:position")
-timerFrame:GetScript("OnDragStop")(timerFrame)
-local draggedX = gameplay.combatOffsetX
-assert(draggedX == 800, "drag past limit stored unclamped X=" .. tostring(draggedX))
+local function Drop(x)
+    dropX = x
+    core.EditModeKinds.gameplay:beginDrag(timerFrame, "Combat timer position", "gameplay:combatTimer:position")
+    timerFrame:GetScript("OnDragStop")(timerFrame)
+    core.EditModeKinds.gameplay:beginDrag(stateFrame, "Combat enter/leave position", "gameplay:combatState:position")
+    stateFrame:GetScript("OnDragStop")(stateFrame)
+    return gameplay.combatOffsetX, gameplay.combatStateOffsetX
+end
+local draggedX, stateX = Drop(2280)
+assert(draggedX == 1000 and stateX == 1000,
+    ("near the edge of a 2560 wide screen the timer went to %s and the combat text to %s"):format(draggedX, stateX))
+draggedX, stateX = Drop(1280 + 2 * limit)
+assert(draggedX == limit and stateX == limit, ("drag past limit stored X=%s and %s"):format(draggedX, stateX))
+stateFrame._msufGameplayNudgeFn(stateFrame, 1, 0)
+assert(gameplay.combatStateOffsetX == limit, "arrow key stored a combat text X outside its slider: " .. gameplay.combatStateOffsetX)
 timerFrame._msufGameplayNudgeFn(timerFrame, 0, 1)
 assert(gameplay.combatOffsetX == draggedX and gameplay.combatOffsetY == 1,
     "vertical nudge shifted X from " .. tostring(draggedX) .. " to " .. tostring(gameplay.combatOffsetX))
--- Legacy saved offset beyond +-800 must stay untouched during a perpendicular nudge.
-gameplay.combatOffsetX, gameplay.combatOffsetY = 1000, 0
+-- Legacy saved offset beyond the range must stay untouched during a perpendicular nudge.
+local beyond = limit + 200
+gameplay.combatOffsetX, gameplay.combatOffsetY = beyond, 0
 timerFrame._msufGameplayNudgeFn(timerFrame, 0, 1)
-assert(gameplay.combatOffsetX == 1000 and gameplay.combatOffsetY == 1,
-    "vertical nudge clamped legacy X from 1000 to " .. tostring(gameplay.combatOffsetX))
-gameplay.combatOffsetY = -925
+assert(gameplay.combatOffsetX == beyond and gameplay.combatOffsetY == 1,
+    "vertical nudge clamped legacy X from " .. beyond .. " to " .. tostring(gameplay.combatOffsetX))
+gameplay.combatOffsetY = -beyond
 timerFrame._msufGameplayNudgeFn(timerFrame, -1, 0)
-assert(gameplay.combatOffsetX == 800 and gameplay.combatOffsetY == -925, "horizontal nudge changed legacy Y")
+assert(gameplay.combatOffsetX == limit and gameplay.combatOffsetY == -beyond, "horizontal nudge changed legacy Y")
 
 -- A chat anchor can have no coordinates yet. Finishing the drag must then preserve both saved axes.
 local chat = w.env.CreateFrame("Frame", nil, w.env.UIParent)
@@ -140,10 +169,32 @@ assert(gameplay.combatOffsetX == 1000 and gameplay.combatOffsetY == -925,
     ("unavailable chat anchor changed saved offsets to %s, %s"):format(gameplay.combatOffsetX, gameplay.combatOffsetY))
 local _, restoredAnchor, point, x, y = timerFrame:GetPoint()
 assert(restoredAnchor == chat and point == "TOPRIGHT" and x == 1000 and y == -925, "failed drag did not reanchor the timer")
-chat.GetRight, chat.GetTop = function() return 100 end, function() return 1700 end
+dropX = 2 * limit
+chat.GetRight, chat.GetTop = function() return 100 end, function() return 2 * limit end
 core.EditModeKinds.gameplay:beginDrag(timerFrame, "Combat timer position", "gameplay:combatTimer:position")
 timerFrame:GetScript("OnDragStop")(timerFrame)
-assert(gameplay.combatOffsetX == 800 and gameplay.combatOffsetY == -800, "valid chat drag did not clamp both axes")
+assert(gameplay.combatOffsetX == limit and gameplay.combatOffsetY == -limit, "valid chat drag did not clamp both axes")
 w.world.env.UIParent.GetCenter = savedUIParentCenter
+
+-- The TotemFrame preview keeps to the same range with the mouse and the arrow keys.
+w.env.TotemFrame = w.env.CreateFrame("Frame", nil, w.env.UIParent)
+gameplay.enablePlayerTotems, gameplay.playerTotemsAnchor = true, "none"
+gameplay.playerTotemsOffsetX, gameplay.playerTotemsOffsetY = limit - 5, -6
+core.MSUF_ApplyGameplayVisuals()
+core.MSUF_PlayerTotems_TogglePreview()
+local handle
+for _, frame in ipairs(w.world.widgets.frames) do
+    if frame._msufGameplayNudgeFn and frame ~= timerFrame and frame ~= stateFrame then handle = frame end
+end
+assert(handle, "TotemFrame preview handle not found"):GetScript("OnMouseDown")(handle, "LeftButton")
+cursor = 700
+local driver = core.EditModeDragDriver.GetFrame()
+driver:GetScript("OnUpdate")(driver, .02)
+assert(gameplay.playerTotemsOffsetX == limit and gameplay.playerTotemsOffsetY == -6,
+    "TotemFrame drag stored X outside its slider: " .. gameplay.playerTotemsOffsetX)
+handle:GetScript("OnMouseUp")(handle, "LeftButton")
+handle._msufGameplayNudgeFn(handle, 1, 1)
+assert(gameplay.playerTotemsOffsetX == limit and gameplay.playerTotemsOffsetY == -5,
+    ("TotemFrame arrow keys stored %s, %s"):format(gameplay.playerTotemsOffsetX, gameplay.playerTotemsOffsetY))
 
 print("PASS Combat Timer format, compatibility and " .. (narrow and "stacked" or "wide") .. " layout: " .. flavor)

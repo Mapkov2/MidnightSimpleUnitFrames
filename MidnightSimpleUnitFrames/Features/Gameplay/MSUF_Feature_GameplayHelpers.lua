@@ -69,6 +69,17 @@ if not _MSUF_RoundInt then
     ExportPublic("_MSUF_RoundInt", _MSUF_RoundInt)
 end
 
+-- One X/Y range for every movable Gameplay frame: drag, arrow keys, position popup and menu sliders.
+-- Half of the widest UI (8K at pixel-perfect scale) is 3840.
+local OFFSET_LIMIT = 4000
+local function MSUF_Gameplay_ClampOffset(value)
+    return _MSUF_Clamp(_MSUF_RoundInt(value), -OFFSET_LIMIT, OFFSET_LIMIT)
+end
+local function MSUF_Gameplay_NudgeOffset(db, key, fallback, delta)
+    -- An axis that does not move keeps its saved number.
+    if delta and delta ~= 0 then db[key] = MSUF_Gameplay_ClampOffset((tonumber(db[key]) or fallback) + delta) end
+end
+
 local gameplayNudgeSelection
 local gameplayNudgeFrames = setmetatable({}, { __mode = "k" })
 local gameplayNudgeEventFrame
@@ -290,6 +301,9 @@ Gameplay.GetPlayerSpecID = MSUF_Gameplay_GetPlayerSpecID
 MSUF.MSUF_GetPlayerSpecID = MSUF_Gameplay_GetPlayerSpecID
 Gameplay.Clamp = _MSUF_Clamp
 Gameplay.RoundInt = _MSUF_RoundInt
+Gameplay.OFFSET_LIMIT = OFFSET_LIMIT
+Gameplay.ClampOffset = MSUF_Gameplay_ClampOffset
+Gameplay.NudgeOffset = MSUF_Gameplay_NudgeOffset
 Gameplay.IsTextInputFocused = MSUF_Gameplay_IsTextInputFocused
 Gameplay.GetNudgeStep = MSUF_Gameplay_GetNudgeStep
 Gameplay.CheckpointHistory = MSUF_Gameplay_CheckpointHistory
