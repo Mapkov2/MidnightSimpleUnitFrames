@@ -462,7 +462,14 @@ function API.RefreshElement(owner, id)
     return true
 end
 function API.RefreshOwner(owner)
-    if not owners[owner] then return false, "not_registered" end
+    local owned = owners[owner]
+    if not owned then return false, "not_registered" end
+    -- A provider can replace its live frame without moving the previous one.
+    if EM2.Registry.HasAnchors() then
+        for _, record in pairs(owned) do
+            if record.getAnchorFrame then EM2.Registry.RefreshAnchor(record.key) end
+        end
+    end
     Refresh()
     RefreshPositionLockPopup(owner)
     return true

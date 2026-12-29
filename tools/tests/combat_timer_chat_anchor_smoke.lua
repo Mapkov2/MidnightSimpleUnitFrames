@@ -118,6 +118,128 @@ do
     assert(not parent._msufFollows, "regen ignored missing anchor")
     Register()
     assert(parent._msufFollows == anchor, "regen lost the configured key")
+    -- Stable links do no target work at the end of combat. Multiple changes
+    -- to one target coalesce without waking unrelated followers.
+    count = reads
+    w.world:EnterCombat()
+    w.world:LeaveCombat()
+    assert(reads == count, "unchanged combat exit resolved a stable anchor")
+    local otherKey, otherReads = key .. "_other", 0
+    local second = env.CreateFrame("Frame", nil, env.UIParent)
+    second.GetRect = function() return 20, 40, 100, 40 end
+    reg.Register({ key = otherKey, label = "Second", getAnchorFrame = function()
+        otherReads = otherReads + 1
+        return second
+    end })
+    local host = env.CreateFrame("Frame", nil, env.UIParent)
+    local marker = reg.AnchorParent(host, otherKey, "CENTER")
+    assert(marker._msufFollows == second, "second anchor missing")
+    for _, corner in ipairs({ { "TOPLEFT", 20, 80 }, { "BOTTOMRIGHT", 120, 40 }, { "CENTER", 70, 60 } }) do
+        assert(reg.AnchorParent(host, otherKey, corner[1]) == marker)
+        local point, _, _, x, y = marker:GetPoint()
+        assert(point == corner[1] and x == corner[2] and y == corner[3], "stale point coordinates")
+    end
+    local before = otherReads
+    w.world:EnterCombat()
+    for i = 1, 5 do reg.RefreshAnchor(otherKey) end
+    assert(otherReads == before, "target refreshed during combat")
+    w.world:LeaveCombat()
+    assert(otherReads == before + 1 and reads == count, "regen did not isolate pending target")
+    local probe
+    for _, candidate in ipairs(w.world.widgets.frames) do
+        if candidate.link and candidate.link.marker == marker then probe = candidate break end
+    end
+    local moved = assert(probe and probe:GetScript("OnSizeChanged"), "missing movement probe")
+    local initialX = select(4, marker:GetPoint())
+    local rect = second.GetRect
+    w.world:EnterCombat()
+    second.GetRect = function() return 180, 40, 100, 40 end
+    moved(probe)
+    assert(select(4, marker:GetPoint()) == initialX, "movement changed the marker during combat")
+    w.world:LeaveCombat()
+    assert(select(4, marker:GetPoint()) ~= initialX and reads == count, "deferred movement lost")
+    second.GetRect = function() return nil end
+    reg.RefreshAnchor(otherKey)
+    assert(select(3, marker:GetPoint()) == "CENTER", "unmeasurable target did not fall back")
+    second.GetRect = rect
+    w.world:EnterCombat()
+    w.world:LeaveCombat()
+    assert(select(4, marker:GetPoint()) == initialX, "unmeasurable target never recovered")
+    -- A movement notification can restore readable geometry before regen.
+    second.GetRect = function() return nil end
+    moved(probe)
+    assert(select(3, marker:GetPoint()) == "CENTER")
+    second.GetRect = rect
+    moved(probe)
+    assert(select(4, marker:GetPoint()) == initialX)
+    before = otherReads
+    w.world:EnterCombat()
+    w.world:LeaveCombat()
+    assert(otherReads == before, "recovered geometry left a stale retry")
+    w.world:EnterCombat()
+    reg.ReleaseAnchor(host)
+    assert(reg.AnchorParent(host, key, "CENTER") == marker, "rebind lost its own marker")
+    w.world:LeaveCombat()
+    assert(marker._msufFollows == anchor, "pending release won over new attachment")
+    count = reads
+    reg.RefreshAnchor(otherKey)
+    assert(reads == count and otherReads == before, "retarget left a stale subscription")
+    reg.RefreshAnchor(key)
+    assert(reads == count + 2, "shared target missed a follower")
+    w.world:EnterCombat()
+    reg.ReleaseAnchor(host)
+    w.world:LeaveCombat()
+    assert(not marker._msufFollows and reads == count + 2, "releasing one follower touched another")
+    reg.Unregister(otherKey)
+    -- Reversing a link during combat must not see the previous graph.
+    local left, right = env.CreateFrame("Frame", nil, env.UIParent), env.CreateFrame("Frame", nil, env.UIParent)
+    left.GetRect, right.GetRect = second.GetRect, second.GetRect
+    local leftKey, rightKey = key .. "_left", key .. "_right"
+    local function Target(frame) return function() return frame end end
+    reg.Register({ key = leftKey, getAnchorFrame = Target(left) })
+    reg.Register({ key = rightKey, getAnchorFrame = Target(right) })
+    local leftMarker = reg.AnchorParent(left, rightKey, "CENTER")
+    left:SetPoint("CENTER", leftMarker, "CENTER")
+    for i = 1, 2 do
+        assert(leftMarker._msufFollows == right)
+        local rejected = reg.AnchorParent(right, leftKey, "CENTER")
+        right:ClearAllPoints()
+        right:SetPoint("CENTER", rejected, "CENTER")
+        assert(not rejected._msufFollows, "reverse cycle accepted")
+        w.world:FireEvent("UI_SCALE_CHANGED")
+        assert(leftMarker._msufFollows == right and not rejected._msufFollows, "scale change reversed a stable link")
+        w.world:EnterCombat()
+        reg.ReleaseAnchor(left)
+        local rightMarker = reg.AnchorParent(right, leftKey, "CENTER")
+        right:ClearAllPoints()
+        right:SetPoint("CENTER", rightMarker, "CENTER")
+        w.world:LeaveCombat()
+        assert(not leftMarker._msufFollows and rightMarker._msufFollows == left, "stale edge blocked reverse link")
+        left, right, leftKey, rightKey, leftMarker = right, left, rightKey, leftKey, rightMarker
+    end
+    reg.ReleaseAnchor(left)
+    reg.Unregister(leftKey)
+    reg.Unregister(rightKey)
+    -- Refreshing an owner can swap a live frame without moving the old one.
+    local api, current = env.MSUF_EditModeAPI, anchor
+    local function Current() return current end
+    assert(api.RegisterElement("ColdTest", { id = "bar", label = "Bar",
+        getFrame = Current, getAnchorFrame = Current,
+        getPosition = function() return 0, 0 end, setPosition = function() return true end }))
+    local owned = reg.AnchorParent(host, "external:coldtest:bar", "CENTER")
+    assert(owned._msufFollows == anchor)
+    w.world:EnterCombat()
+    current = second
+    assert(api.RefreshOwner("ColdTest") and owned._msufFollows == anchor, "owner rebound during combat")
+    -- An old frame can move after lockdown ends, before our regen handler.
+    w.world.widgets:AdvanceTime(1 / 60)
+    w.world.widgets.inCombat = false
+    assert(not core.Util.InCombat() and probe.link.marker == owned)
+    moved(probe)
+    w.world:FireEvent("PLAYER_REGEN_ENABLED")
+    assert(owned._msufFollows == second, "old frame movement suppressed a pending owner refresh")
+    reg.ReleaseAnchor(host)
+    assert(api.UnregisterOwner("ColdTest"))
     local probeHost = env.CreateFrame("Frame", nil, env.UIParent)
     local fallback = reg.AnchorParent(probeHost, key, "CENTER")
     reg.ReleaseAnchor(probeHost)

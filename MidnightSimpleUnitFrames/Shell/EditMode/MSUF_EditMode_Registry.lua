@@ -118,14 +118,17 @@ function Registry.IsAnchorTarget(key)
     return AnchorReader(key) ~= nil
 end
 
-local function ResolveTarget(host, key)
+local function ResolveTarget(host, key, path)
     local read, enabled = AnchorReader(key)
     if not read or (enabled and not enabled()) then return end
     local target = read()
     if issecretvalue(target) or type(target) ~= "table" or target == host then return end
     if enabled and (target._msufDisabledByConfig or target._msufVariantOff or MSUF.Lifecycle.SystemOff("unitframes")) then return end
     -- Include measured links as well as native SetPoint and parent edges.
-    if MSUF.UF.Factory.AnchorDependsOn(target, host, { follow = true }) or not target.GetRect then return end
+    path.follow = true
+    local cycle = MSUF.UF.Factory.AnchorDependsOn(target, host, path)
+    wipe(path)
+    if cycle or not target.GetRect then return end
     return target
 end
 
@@ -133,48 +136,76 @@ local function Number(value)
     return not issecretvalue(value) and type(value) == "number" and value > -math.huge and value < math.huge
 end
 
-local function Coordinates(target, point)
-    if target.IsForbidden then
-        local forbidden = target:IsForbidden()
-        if issecretvalue(forbidden) or forbidden then return end
-    end
-    if not MSUF.UF.Factory.AnchorRegionReadable(target) then return end
+-- Read immediately after the dependency walk or the movement probe's access check.
+local function Coordinates(target, link)
     local left, bottom, width, height = target:GetRect()
     if not (Number(left) and Number(bottom) and Number(width) and Number(height)) then return end
     local scale, root = target:GetEffectiveScale(), UIParent:GetEffectiveScale()
     if not (Number(scale) and Number(root)) or scale <= 0 or root <= 0 then return end
     local ratio = scale / root
-    if point:find("RIGHT", 1, true) then left = left + width
-    elseif not point:find("LEFT", 1, true) then left = left + width * .5 end
-    if point:find("TOP", 1, true) then bottom = bottom + height
-    elseif not point:find("BOTTOM", 1, true) then bottom = bottom + height * .5 end
-    return left * ratio, bottom * ratio
+    return (left + width * link.fx) * ratio, (bottom + height * link.fy) * ratio
 end
 
 -- Only an empty probe joins the target's anchor family. The movable host
 -- follows a point in UIParent space, retaining its own scale and local X/Y.
 -- A hidden frame may still point at its marker. Reuse it only for that host.
 local active, dormant = {}, {}
-local function Place(link)
-    local marker, target, point = link.marker, link.target, link.point
-    local x, y
-    if target then x, y = Coordinates(target, point) end
-    marker._msufFollows = target
+-- A provider refresh only visits its own followers. The pending set contains
+-- deferred writes and unresolved targets that need another chance after combat.
+local followers, pending = {}, {}
+local function ChangeTarget(link, key)
+    local old = link.key
+    if old == key then return end
+    if old then
+        local group = followers[old]
+        group[link.host] = nil
+        if not next(group) then followers[old] = nil end
+    end
+    link.key = key
+    if key then
+        local group = followers[key]
+        if not group then
+            group = {}
+            followers[key] = group
+        end
+        group[link.host] = link
+    end
+end
+
+local function Place(link, x, y)
+    local marker, point = link.marker, link.point
+    marker._msufFollows = link.target
     if link.placed == point and link.x == x and link.y == y then return end
     link.placed, link.x, link.y = point, x, y
     marker:ClearAllPoints()
     marker:SetPoint(point, UIParent, x and "BOTTOMLEFT" or point, x or 0, y or 0)
 end
 
-local function ProbeChanged(probe)
-    local link = probe.link
-    if not link.target or link.binding or MSUF.Util.InCombat() then return end
-    Place(link)
+local function ProbeCoordinates(target, link)
+    if target.IsForbidden then
+        local forbidden = target:IsForbidden()
+        if issecretvalue(forbidden) or forbidden then return end
+    end
+    if MSUF.UF.Factory.AnchorRegionReadable(target) then return Coordinates(target, link) end
 end
 
-local function NewLink()
+local function ProbeChanged(probe)
+    local link = probe.link
+    if not link.target or link.binding or link.release then return end
+    if MSUF.Util.InCombat() then
+        pending[link.host] = "bind"
+        return
+    end
+    Place(link, ProbeCoordinates(link.target, link))
+    -- A movement can settle a missing measurement, never a provider change.
+    if pending[link.host] ~= "bind" then
+        pending[link.host] = not link.x and "measure" or nil
+    end
+end
+
+local function NewLink(host)
     local probe, marker = CreateFrame("Frame", nil, UIParent), CreateFrame("Frame", nil, UIParent)
-    local link = { probe = probe, marker = marker }
+    local link = { host = host, probe = probe, marker = marker, path = {} }
     marker:SetSize(1, 1)
     probe.link = link
     probe:SetScript("OnSizeChanged", ProbeChanged)
@@ -182,7 +213,10 @@ local function NewLink()
 end
 
 local function Bind(host, link)
-    local target = ResolveTarget(host, link.key)
+    local target = ResolveTarget(host, link.key, link.path)
+    -- AnchorDependsOn already checked forbidden/restricted access for this target.
+    local x, y
+    if target then x, y = Coordinates(target, link) end
     if target ~= link.target or link.bound ~= link.point then
         link.binding = true
         link.probe:ClearAllPoints()
@@ -193,13 +227,30 @@ local function Bind(host, link)
         end
         link.binding = nil
     end
-    Place(link)
+    Place(link, x, y)
+    link.boundKey = link.key
+    pending[host] = not x and "measure" or nil
 end
 
 local EVENT_KEY = "MSUF_FRAME_ANCHORS"
 local function OnAnchorEvent(event)
-    if MSUF.Util.InCombat(event) or InCombatLockdown() then return end
-    for host, link in pairs(active) do
+    local regen = event == "PLAYER_REGEN_ENABLED"
+    if MSUF.Util.InCombat(event) or InCombatLockdown() then
+        if not regen then
+            for host in pairs(active) do pending[host] = "bind" end
+        end
+        return
+    end
+    local work = regen and pending or active
+    if not next(work) then return end
+    -- Detach outgoing edges before a reversal, but keep established links
+    -- visible to cycle detection when retrying a rejected opposite link.
+    for host in pairs(pending) do
+        local link = active[host]
+        if link.release or link.boundKey ~= link.key then link.marker._msufFollows = nil end
+    end
+    for host in pairs(work) do
+        local link = active[host]
         if link.release then Registry.ReleaseAnchor(host) else Bind(host, link) end
     end
 end
@@ -213,9 +264,13 @@ function Registry.HasAnchors()
 end
 
 function Registry.RefreshAnchor(key)
-    if not next(active) then return end
-    for host, link in pairs(active) do
-        if not link.release and link.key == key and not MSUF.Util.InCombat() then Bind(host, link) end
+    local group = followers[key]
+    if not group then return end
+    local locked = MSUF.Util.InCombat()
+    for host, link in pairs(group) do
+        if not link.release then
+            if locked then pending[host] = "bind" else Bind(host, link) end
+        end
     end
 end
 
@@ -240,9 +295,13 @@ end
 function Registry.ReleaseAnchor(host)
     local link = active[host]
     if not link then return end
-    if MSUF.Util.InCombat() then link.release = true return end
-    active[host] = nil
-    link.target, link.key, link.bound, link.release = nil, nil, nil, nil
+    if MSUF.Util.InCombat() then
+        link.release, pending[host] = true, "bind"
+        return
+    end
+    active[host], pending[host] = nil, nil
+    ChangeTarget(link, nil)
+    link.target, link.bound, link.boundKey, link.release = nil, nil, nil, nil
     link.probe:ClearAllPoints()
     link.marker._msufFollows = nil
     link.marker:ClearAllPoints()
@@ -261,14 +320,20 @@ function Registry.AnchorParent(host, key, point)
     if not host then return UIParent end
     if not link then
         if not next(active) then Listen(true) end
-        link = dormant[host] or NewLink()
+        link = dormant[host] or NewLink(host)
         active[host], dormant[host] = link, nil
     end
-    link.key, link.point, link.release = key, point, nil
-    if not MSUF.Util.InCombat() then
+    ChangeTarget(link, key)
+    if link.point ~= point then
+        link.point = point
+        link.fx, link.fy = MSUF.UF.Shared.PointFraction(point)
+    end
+    link.release = nil
+    if MSUF.Util.InCombat() then
+        pending[host] = "bind"
+        if not link.placed then Place(link) end
+    else
         Bind(host, link)
-    elseif not link.placed then
-        Place(link)
     end
     return link.marker
 end
