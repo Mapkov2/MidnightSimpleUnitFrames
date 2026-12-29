@@ -137,7 +137,6 @@ GetCollapsingStarCost	api	Blizzard client API the harness does not model; the sh
 GetComboPoints	api	Blizzard client API the harness does not model; Game/Shared/ClassPower/MSUF_CP_TargetCombo.lua binds it at load on every client and calls it only where the provider routes target-owned combo points; already reviewed in client-boot-globals.tsv (*)
 GetCurrentKeyBoardFocus	api	Blizzard client API the harness does not model
 GetCursorPosition	api	Blizzard client API the harness does not model
-GetDefaultScale	api	Blizzard UI/client API; upstream/classic:Blizzard_SharedXMLBase/FrameUtil.lua:227 defines or uses this global
 GetFramerate	api	Blizzard UI/client API; upstream/live:Blizzard_FramerateFrame/Classic/FramerateFrame.lua:22 defines or uses this global
 GetInstanceInfo	api	Blizzard client API the harness does not model
 GetInventoryItemTexture	api	Blizzard UI/client API; upstream/live:Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua:276 defines or uses this global
@@ -295,7 +294,6 @@ StaticPopup_IsAnyDialogShown	api	StaticPopup.lua on all five clients, returns wh
 StaticPopup_ShowCustomGenericConfirmation	api	Blizzard client API
 StaticPopup_ShowCustomGenericInputBox	api	Blizzard client API
 TARGET	constant	Blizzard constant/shared value; upstream/live:Blizzard_UnitPopupShared/UnitPopupSharedButtonMixins.lua:299 defines or uses this global
-TargetFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TargetFrame.xml:549 defines or uses this global
 TextureKitConstants	constant	Blizzard UI constant, enum or shared string
 TotemFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TotemFrame.xml:57 defines or uses this global
 UIErrorsFrame	frame	Blizzard UI frame or object MSUF reads
@@ -417,9 +415,11 @@ time	luaenv	WoW's time() global (there is no os table in the client)
 wipe	luaenv	WoW's table-clearing global
 GetPVPTimer	api	Forever native player PvP timer; reviewed loaded call in Gethe bebcb6bf309cf41b41bd74f8ca651e6a105b2676 Blizzard_UnitFrame/Mainline/PlayerFrame.lua
 debugstack	luaenv	Blizzard Lua environment function; upstream/live:Blizzard_ScriptErrors/Blizzard_ScriptErrors.lua:59 uses this global
+TargetFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TargetFrame.xml:549 defines or uses this global
 GetInventoryItemID	api	Blizzard inventory lookup used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
 INVSLOT_RANGED	constant	Blizzard ranged equipment slot used by upstream/forever:Blizzard_GamepadActionBars/TargetActionBars/HostileTargetingActionBar.lua:101
 UnitThreatPercentageOfLead	unit	Blizzard tank lead percentage reviewed in client-boot-globals.tsv (Vanilla,TBC,Forever)
+GetDefaultScale	api	Blizzard UI/client API; upstream/classic:Blizzard_SharedXMLBase/FrameUtil.lua:227 defines or uses this global
 PlaySoundFile	api	Optional native file playback, checked at first use. Blizzard_PrivateAurasUI.lua on classic, classic_era and classic_anniversary.
 UnregisterAttributeDriver	api	Blizzard secure attribute-driver API paired with RegisterAttributeDriver; removes the owned boss/arena right-click driver outside combat
 C_Macro	namespace	Blizzard_MacroUI/Blizzard_MacroIconSelector.lua uses this macro API or limit

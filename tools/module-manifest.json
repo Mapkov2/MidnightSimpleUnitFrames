@@ -5775,7 +5775,12 @@
           "order": 142,
           "line": "{file}\n"
         }
-      ]
+      ],
+      "reviews": {
+        "tools/lua-global-reads.tsv": [
+          "TargetFrame\tframe\tBlizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TargetFrame.xml:549 defines or uses this global"
+        ]
+      }
     },
     {
       "path": "MidnightSimpleUnitFrames/Features/Gameplay/MSUF_Feature_TotemPreview.lua",
@@ -9573,7 +9578,12 @@
           "order": 230,
           "line": "{file}\n"
         }
-      ]
+      ],
+      "reviews": {
+        "tools/lua-global-reads.tsv": [
+          "GetDefaultScale\tapi\tBlizzard UI/client API; upstream/classic:Blizzard_SharedXMLBase/FrameUtil.lua:227 defines or uses this global"
+        ]
+      }
     },
     {
       "path": "MidnightSimpleUnitFrames/Runtime/MSUF_UnitTooltips.lua",
