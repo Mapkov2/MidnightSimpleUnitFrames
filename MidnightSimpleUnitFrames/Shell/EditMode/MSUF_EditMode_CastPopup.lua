@@ -226,7 +226,7 @@ end
 local function WriteDefaultPosition(unit)
     local g, key = EditableGeneral(), DetachedKey(unit)
     local xKey, yKey = OffsetKeys(unit)
-    if unit == "player" and MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true then
+    if unit == "player" and MSUF.Castbars.Anchors.UsesPlayerUtilityAnchor(g) then
         g[xKey], g[yKey] = 0, 0
         ReapplyCastbar(unit)
         return
@@ -341,7 +341,7 @@ function Sync(committedX)
     Quick.PaintScreenSize(pf, frame, w, h)
     if pf.detachBtn and pf.detachBtn.SetCheckedVisual then
         local dKey = DetachedKey(unit)
-        local utility = unit == "player" and g.castbarPlayerAnchorToUtility == true
+        local utility = unit == "player" and MSUF.Castbars.Anchors.UsesPlayerUtilityAnchor(g)
         pf.detachBtn:SetCheckedVisual(utility or (dKey and g[dKey] == true))
     end
 end
