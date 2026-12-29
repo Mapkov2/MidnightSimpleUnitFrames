@@ -591,17 +591,21 @@ local function CopyGroupSpellIndicatorStyle(srcKind, dstKind, db)
     ApplySpellStyle(dstConf.spellIndicators, temp.spellIndicators)
     return true
 end
--- The master switch also governs fields outside Highlight. Copy only the selected values
--- and express any difference in effective ownership as a per-field mark.
-local HEALTH_GATED = WL [[barOutlineTexture barOutlineClassColor barOutlineInside powerSmoothFill powerChunkedFill]]
-local GROUP_FILL = WL [[reverseFill verticalFillBars healthTenths powerFillDirection powerTenths]]
-local HIGHLIGHT_SKIP = M.KeySetFromWords [[
+-- The master switch (hlOverride) governs the values of two categories. Each copies only its own and expresses any difference in
+-- effective ownership as a per-field mark. Highlight and aggro has what the borders mark, their order and the outline's color and
+-- layer; every other value of the switch is the look of the bars, as in a unit frame's Health bar copy.
+local HIGHLIGHT_GATED = M.KeySetFromWords [[
+    aggroMode aggroOutlineMode dispelOutlineMode dispelBorderTrigger dispelBorderShowOn purgeOutlineMode
+    highlightPrioEnabled highlightPrioOrder hlPrioEnabled hlPrioOrder hlHoverSize hlAggroEnabled hlDispelEnabled
+    barOutlineColorR barOutlineColorG barOutlineColorB barOutlineColorA barOutlineLayer barOutlineStrata
+]]
+-- Copied on their own: the switch and its marks, the textures, both thicknesses, the shape (Size and layout) and the fill keys.
+local GATED_SKIP = M.KeySetFromWords [[
     hlOverride hpPowerTextOverride barStyle barTextureOverride barTexture barBackgroundTexture barBgTexture
     powerBarTexture powerBarBgTexture
     frameBarShape slantedBarDirection barOutlineThickness highlightBorderThickness hlAggroSize
+    reverseFill verticalFillBars healthTenths powerFillDirection powerTenths
 ]]
-for _, key in ipairs(HEALTH_GATED) do HIGHLIGHT_SKIP[key] = true end
-for _, key in ipairs(GROUP_FILL) do HIGHLIGHT_SKIP[key] = true end
 local GF_BARS_GATED_COPY_EXTRA = WL [[
     hlHoverSize hlAggroEnabled hlDispelEnabled
     powerGradientDirUp powerGradientDirDown powerGradientDirLeft powerGradientDirRight powerGradientDirection
@@ -633,16 +637,21 @@ local function CopyGated(src, dst, key)
     dst[key] = type(value) == "table" and DeepCopy(value) or value
     CopyOwnership(src, dst, key, key:find("[Gg]radient") and MSUF.UF.GradientKeyActive or MSUF.UF.BarKeyOwned)
 end
-local function EachHighlightField(callback, src, dst)
-    for key in pairs(M.BarsScopeKeys) do
-        if not HIGHLIGHT_SKIP[key] then callback(src, dst, key) end
+-- category: "highlight" or "health".
+local function EachGatedField(category, callback, src, dst)
+    local highlight = category == "highlight"
+    local function Visit(key)
+        if (HIGHLIGHT_GATED[key] == true) == highlight then callback(src, dst, key) end
     end
-    for _, key in ipairs(GF_BARS_GATED_COPY_EXTRA) do callback(src, dst, key) end
+    for key in pairs(M.BarsScopeKeys) do
+        if not GATED_SKIP[key] then Visit(key) end
+    end
+    for _, key in ipairs(GF_BARS_GATED_COPY_EXTRA) do Visit(key) end
 end
-local function CopyGroupBarsGatedValues(src, dst)
+local function CopyGroupBarLook(src, dst)
     dst.gradientOverride, dst.gradientOverrideVersion = src.gradientOverride, src.gradientOverrideVersion
     dst.gradientOverrideKeys = DeepCopy(src.gradientOverrideKeys)
-    EachHighlightField(CopyGated, src, dst)
+    EachGatedField("health", CopyGated, src, dst)
     if type(src.gradientOverrideKeys) == "table" then
         for key in pairs(src.gradientOverrideKeys) do
             if type(key) == "string" and key:find("[Gg]radient") and not GF_COPY_EXCLUDE[key] then CopyGated(src, dst, key) end
@@ -923,10 +932,10 @@ local function CopyGroupSettings(srcKind, dstKind, scopes, db, settle)
         dstConf.targetIndicatorSize = srcConf.targetIndicatorSize
         dstConf.targetIndicatorLayer = srcConf.targetIndicatorLayer
         if scopes.health then dstConf.hlOverride = srcConf.hlOverride end
-        CopyGroupBarsGatedValues(srcConf, dstConf)
+        EachGatedField("highlight", CopyGated, srcConf, dstConf)
     end
     if scopes.health then
-        for _, key in ipairs(HEALTH_GATED) do CopyGated(srcConf, dstConf, key) end
+        CopyGroupBarLook(srcConf, dstConf)
         CopyGroupTextures(srcConf, dstConf)
         local overrides = M.UnitEditorOverrides
         overrides.SetBorders(ConfKey(dstKind), dstConf, overrides.BorderValues(ConfKey(srcKind), srcConf))
@@ -999,7 +1008,7 @@ M.Assign(GroupPage, {
     RaidManagerMode = RaidManagerMode, SetRaidManagerMode = SetRaidManagerMode,
     GF_COPY_CATEGORIES = GF_COPY_CATEGORIES, NewGFCopyScopes = NewGFCopyScopes, CopyGroupSettings = CopyGroupSettings,
     CopyDimension = CopyDimension, CopyPrioritySettings = CopyPrioritySettings, SyncLookToAllGroups = SyncLookToAllGroups, FrameSizeLimits = FrameSizeLimits,
-    EachHighlightField = EachHighlightField, MirrorSharedGroupAuras = MirrorSharedGroupAuras,
+    EachGatedField = EachGatedField, MirrorSharedGroupAuras = MirrorSharedGroupAuras,
     ResolveControlMeta = ResolveGroupControlMeta,
 })
 

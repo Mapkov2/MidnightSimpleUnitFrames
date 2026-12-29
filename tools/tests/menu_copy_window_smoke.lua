@@ -360,7 +360,9 @@ local function SweepOwnership(src, dst, categories)
     elseif family == "group" then
         Register(nil, "barStyle", from, to)
         from.auras.renderer, to.auras.renderer = "CUSTOM", "OFF"
-        M.GroupPage.EachHighlightField(function(_, _, key) Register(byCategory.highlight, key, from, to) end)
+        for _, key in ipairs({ "highlight", "health" }) do
+            M.GroupPage.EachGatedField(key, function(_, _, field) Register(byCategory[key], field, from, to) end)
+        end
         for _, cat in ipairs(categories) do
             for _, key in ipairs(cat.tables or {}) do
                 local a, b = from[key], to[key]
@@ -730,6 +732,46 @@ do
     Check(raid.barBackgroundTexture == "Flat" and M.GlobalPage.GroupEntryOwnsTextures(raid, "barBackgroundTexture")
         and not M.GlobalPage.GroupEntryOwnsTextures(raid, "barTexture"), "Group copy lost the background override")
     Restore(base)
+    -- "Health and power bars" carries the look of the bars (absorbs, heal prediction, gradient, gloss, maximum-health loss) and "Highlight
+    -- and aggro" what the borders mark: each chip leaves the other's part of the destination, also under the switch both share.
+    for _, switch in ipairs({ true, false }) do
+        local look = { enableAbsorbBar = true, absorbBarOpacity = .37, healAbsorbEnabled = true, healPredEnabled = true, healPredictionBarOpacity = .41,
+            enableGradient = true, gradientStrength = .77, healthGlossEnabled = true, healthGlossStrength = .66, tempMaxHealthEnabled = true,
+            tempMaxHealthOpacity = .55 }
+        local marks = { aggroOutlineMode = 1, dispelOutlineMode = 1, highlightPrioEnabled = true, barOutlineColorA = .45, barOutlineLayer = 3 }
+        local function Other(value)
+            if type(value) == "boolean" then return not value end
+            return value + (value < 1 and .2 or 1)
+        end
+        local function Owned(conf, key)
+            return (key:find("[Gg]radient") and mw.core.UF.GradientKeyActive or mw.core.UF.BarKeyOwned)(conf, key)
+        end
+        party.hlOverride, party.barStyle, raid.hlOverride, raid.barStyle = true, nil, switch, nil
+        for _, list in ipairs({ look, marks }) do
+            for key, value in pairs(list) do
+                party[key], raid[key] = value, Other(value)
+                if not switch then raid.barStyle = raid.barStyle or {} raid.barStyle[key] = true end
+            end
+        end
+        local kept = Snapshot()
+        for chip, lists in pairs({ bars = { look, marks }, highlight = { marks, look } }) do
+            local owned = {}
+            for key in pairs(lists[2]) do owned[key] = Owned(raid, key) end
+            Copy("party", "raid", Only(chip))
+            for key, value in pairs(lists[1]) do
+                Check(raid[key] == value and Owned(raid, key) == Owned(party, key), chip .. " does not carry " .. key)
+            end
+            for key, value in pairs(lists[2]) do
+                Check(raid[key] == Other(value) and Owned(raid, key) == owned[key], chip .. " also carries " .. key)
+            end
+            local spec = GF.CompileSpecFromConf("raid", raid)
+            local prediction = spec.prediction
+            Check(prediction.absorb == (chip == "bars") and prediction.heal == (chip == "bars")
+                and spec.health.barGloss.enabled == (chip == "bars"), chip .. " alone draws Party's absorbs, heal prediction or gloss wrongly on Raid")
+            Restore(kept)
+        end
+        Restore(base)
+    end
     party.reverseFill, party.verticalFillBars, party.healthTenths, party.powerFillDirection, party.powerTenths = true, true, nil, nil, nil
     raid.reverseFill, raid.verticalFillBars, raid.healthTenths, raid.powerFillDirection, raid.powerTenths = false, false, true, "tb", true
     Copy("party", "raid", Only("highlight"))
@@ -743,7 +785,7 @@ do
         powerGradientDirRight = false, powerGradientDirection = "UP" }
     party.barStyle, party.hlOverride, party.enablePowerGradient = { enablePowerGradient = true }, false, true
     for key, value in pairs(directions) do party[key], party.barStyle[key], raid[key] = value, true, not value end
-    Copy("party", "raid", Only("highlight"))
+    Copy("party", "raid", Only("bars"))
     local gradient = mw.core.UF.ResolveBarGradient(raid, db.general, "enablePowerGradient")
     Check(gradient.enabled and gradient.up and not gradient.right, "Raid did not draw an upward power gradient")
     for key, value in pairs(directions) do
@@ -1682,13 +1724,12 @@ do
     from.hlOverride, from.barStyle, from.gradientOverride, from.gradientOverrideVersion = true, nil, true, 2
     from.gradientOverrideKeys = { healthBarGradientColorR = true }
     from.healthBarGradientColorR, from.gradientStrength = .87, .92
-    to.barOutlineThickness, to.hlOverride, to.barStyle = 6, false, nil
+    to.hlOverride, to.barStyle = false, nil
     Plan.Begin()
-    local _, trial = Plan.Trial("party", "raid", Only("highlight"))
-    Plan.Run({ { "party", "raid" } }, Only("highlight"), "Copy test")
+    local _, trial = Plan.Trial("party", "raid", Only("bars"))
+    Plan.Run({ { "party", "raid" } }, Only("bars"), "Copy test")
     local gradient = GF.CompileSpecFromConf("raid", to).health.barGradient
-    Check(gradient.r == .87 and gradient.strength == .33 and to.hlOverride == false and to.barOutlineThickness == 6
-        and Plan.Changes(trial) == 0, "Raid lost gradient ownership, red " .. gradient.r .. ", strength " .. gradient.strength)
+    Check(gradient.r == .87 and gradient.strength == .33 and to.hlOverride == false and Plan.Changes(trial) == 0, "Raid lost gradient ownership, red " .. gradient.r .. ", strength " .. gradient.strength)
     Restore(initial)
 end
 
