@@ -231,6 +231,56 @@ local function Enable(frame)
     Drain()
 end
 
+-- Each priority group must drop BIG_DEFENSIVE on the first edit after creation, keeping the other tokens.
+do
+    local methods, player = h.widgets.Methods, h.UF.frames.player
+    local add = methods.AddAuraGroup
+    function methods:AddAuraGroup(key, filter)
+        self.filters = self.filters or {}
+        self.filters[key] = { value = filter, writes = 0 }
+    end
+    local item = Model.ResetCustomContainer("player", 1)
+    item.enabled, item.auraType, item.placed.reminderEnabled = true, "BUFF", false
+    item.spellIDs = "1459, 22812"
+    item.filters.enabled, item.filters.bigDefensive, item.filters.onlyMine = true, true, true
+    assert(Model.EnableCustomContainerSpellPriority("player", 1))
+    Enable(player)
+    methods.AddAuraGroup = add
+    local owner = assert(player.Auras.CustomAuras1)
+    local keys = assert(owner._msufA3PriorityGroupKeys)
+    assert(#keys == 2)
+    function owner:SetAuraGroupFilterString(key, filter)
+        local group = assert(self.filters[key])
+        group.value, group.writes = filter, group.writes + 1
+    end
+    local function Check(expected, writes)
+        assert(player.Auras.CustomAuras1 == owner, "filter change rebuilt the priority groups")
+        for _, key in ipairs(keys) do
+            local group = owner.filters[key]
+            assert(group.value == expected and group.writes == writes,
+                ("%s: got %s after %d writes, expected %s after %d"):format(key, group.value, group.writes, expected, writes))
+        end
+    end
+    local function Apply(enabled)
+        local errors = #h.eventErrors
+        item.filters.bigDefensive = enabled
+        h.core.ApplyService.RequestAuras("player", "AURAS3_CUSTOM_FILTER")
+        Drain()
+        Drain()
+        assert(#h.eventErrors == errors, h.eventErrors[errors + 1])
+    end
+    Check("HELPFUL|BIG_DEFENSIVE|PLAYER", 0)
+    Apply(false)
+    Check("HELPFUL|PLAYER", 1)
+    Apply(false)
+    Check("HELPFUL|PLAYER", 1)
+    Apply(true)
+    Check("HELPFUL|BIG_DEFENSIVE|PLAYER", 2)
+    owner.SetAuraGroupFilterString = nil
+    Model.ResetCustomContainer("player", 1)
+    Enable(player)
+end
+
 -- Another pet takes over the "pet" token without an aura event, only with UNIT_PET. Every container of the Pet frame has to read
 -- its unit again then, once, or the icons and the dispel border of the previous pet stay.
 for _, hots in ipairs({ false, true }) do

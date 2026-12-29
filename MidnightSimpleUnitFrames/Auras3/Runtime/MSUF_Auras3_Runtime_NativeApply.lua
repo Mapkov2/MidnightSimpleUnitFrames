@@ -134,7 +134,6 @@ local CreateNativeDispelSensorRoot = dependencies.Containers.CreateNativeDispelS
 local CreateNativeGroupSlots = dependencies.Containers.CreateNativeGroupSlots
 local EFFECT_ROOT_FIELDS = dependencies.OwnerConfig.EFFECT_ROOT_FIELDS
 local EFFECT_ROOT_KEYS = dependencies.OwnerConfig.EFFECT_ROOT_KEYS
-local EffectiveLaneFilters = dependencies.ConfigValues.EffectiveLaneFilters
 local EnsureAuraGroupMaxFrameCount = dependencies.Containers.EnsureAuraGroupMaxFrameCount
 local IsDeferBatchBlocked = dependencies.Containers.IsDeferBatchBlocked
 local EnsureBlizzardAuraContainerLoaded = dependencies.Platform.EnsureBlizzardAuraContainerLoaded
@@ -461,7 +460,6 @@ ApplyLane = function(root, lane, parentFrame, forceRecreate)
             return current
         end
     end
-    local nativeFilter, _, candidateFilterSignature = EffectiveLaneFilters(lane)
     RetireNativeLane(root, key, current, parentFrame, forceRecreate == true)
     current = NativeApply.CreateNativeLane(root, lane, parentFrame)
     if current then
@@ -469,8 +467,6 @@ ApplyLane = function(root, lane, parentFrame, forceRecreate)
         current._msufA3StructuralSignature = structuralSignature
         current._msufA3LayoutSignature = layoutSignature
         current._msufA3MaxFrameCount = lane.max
-        current._msufA3FilterString = nativeFilter
-        current._msufA3CandidateFilterSignature = candidateFilterSignature
         root[key] = current
     end
     return current
