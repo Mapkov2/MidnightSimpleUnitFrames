@@ -1313,6 +1313,75 @@ end
 local function Pill(popup) return popup._liveStatus and popup._liveStatus._label:GetText() end
 local function Reason(popup) return LineText(popup._lockReason) end
 
+-- Identical rows share widgets, but each owner supplies its own increments.
+do
+    local function Number(id, step, axis, label)
+        local value = 50
+        return { kind = "number", id = id, label = label or axis or "Scale %", min = 0, max = 200, step = step, positionAxis = axis,
+            get = function() return value end, set = function(v) value = v return true end }
+    end
+    local function Register(id, step, second)
+        local controls = { Number("scale", step) }
+        if second then
+            controls = { Number("x", step, "x"), { kind = "toggle", id = "show", label = "Show",
+                get = function() return true end, set = function() return true end }, Number("y", second, "y") }
+        end
+        assert(API.RegisterElement("GrammarSuite", Element(id, id, { extraControls = controls })))
+    end
+    Register("coarse", 5)
+    Register("fine", 1)
+    Register("free")
+    Register("pair", 2, 7)
+    Register("nextpair", 1, 3)
+    EM2.Movers.SyncAll()
+    local function Step(id, button, first, second)
+        local key = "external:grammarsuite:" .. id
+        local set = OpenExternal(key)._activeControlSet
+        for i, expected in ipairs({ first, second }) do
+            local field = set.numbers[i]
+            local name = second and (i == 1 and "x" or "y") or "scale"
+            Check(field.id == name and field.index == (i == 1 and 1 or 3), id .. " lost the field mapping for " .. name)
+            Click(field.box[button])
+            local actual = EM2.ExternalElements.GetControlValue(key, name)
+            Check(actual == expected, ("%s %s stored %s, expected %s"):format(id, name, tostring(actual), expected))
+        end
+        return set
+    end
+    local single = Step("coarse", "_msufPlus", 55)
+    Check(single == Step("fine", "_msufPlus", 51), "different increments duplicated the scale row")
+    Step("coarse", "_msufMinus", 50)
+    Step("free", "_msufMinus", 49)
+    local pair = Step("pair", "_msufMinus", 48, 43)
+    Check(pair == Step("nextpair", "_msufMinus", 49, 47), "different increments duplicated the position row")
+
+    -- Use fresh IDs for each opening order so neither layout is already cached.
+    for _, id in ipairs({ "a", "c" }) do
+        local layouts = {
+            pair = { Number(id, 2, nil, "A"), Number("b", 7, nil, "B") },
+            single = { Number(id, 1, nil, "A:|number:b:B") },
+            left = { Number(id, 3, nil, "A\0B") },
+            right = { Number(id, 4, nil, "A\0C") },
+        }
+        local order = id == "a" and { "pair", "single", "left", "right" } or { "right", "left", "single", "pair" }
+        for _, name in ipairs(order) do
+            assert(API.RegisterElement("GrammarSuite", Element(id .. name, name, { extraControls = layouts[name] })))
+        end
+        EM2.Movers.SyncAll()
+        local seen = {}
+        for _, name in ipairs(order) do
+            local set = OpenExternal("external:grammarsuite:" .. id .. name)._activeControlSet
+            Check(not seen[set], id .. name .. " reused a different layout")
+            seen[set] = true
+            Check(#set.numbers == #layouts[name], id .. name .. " has the wrong field count")
+            for j, spec in ipairs(layouts[name]) do
+                if set.numbers[j] then Click(set.numbers[j].box._msufPlus) end
+                Check(spec.get() == 50 + spec.step, id .. name .. " applied the wrong step to " .. spec.id)
+            end
+        end
+    end
+    EM2.Popups.CloseAll()
+end
+
 local popup = OpenExternal("external:grammarsuite:minimap")
 Check(Pill(popup) == "Changes apply live", "a Suite element reads as a foreign addon: " .. tostring(Pill(popup)))
 Check(Text(popup._settingsBtn) == "Open Minimap settings", "a full-caption settingsLabel is not shown as given: "

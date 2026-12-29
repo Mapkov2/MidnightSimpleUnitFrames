@@ -123,7 +123,9 @@ end
 local function ControlSignature(controls)
     local parts = {}
     for i = 1, #controls do
-        parts[i] = ("%s:%s:%s:%s"):format(controls[i].kind, controls[i].id, controls[i].label, controls[i].positionAxis or "")
+        local spec = controls[i]
+        -- Labels can contain separators and null bytes, so preserve their full length and contents.
+        parts[i] = spec.kind .. ":" .. spec.id .. ":" .. #spec.label .. ":" .. spec.label .. ":" .. (spec.positionAxis or "")
     end
     return table.concat(parts, "|")
 end
@@ -210,7 +212,7 @@ local function BuildControlSet(controls, lift)
     local numbers, toggles, choices = {}, {}, {}
     for i = 1, #controls do
         local spec = controls[i]
-        if spec.kind == "number" then numbers[#numbers + 1] = spec
+        if spec.kind == "number" then numbers[#numbers + 1] = i
         elseif spec.kind == "choice" then choices[#choices + 1] = spec
         else toggles[#toggles + 1] = spec end
     end
@@ -219,7 +221,8 @@ local function BuildControlSet(controls, lift)
     while index <= #numbers do
         rowIndex = rowIndex + 1
         local y = top - (rowIndex - 1) * CONTROL_ROW_H
-        local first, second = numbers[index], numbers[index + 1]
+        local firstIndex, secondIndex = numbers[index], numbers[index + 1]
+        local first, second = controls[firstIndex], controls[secondIndex]
         if second and LabelWidth(first.label) + LabelWidth(second.label) > PAIR_LABEL_BUDGET then
             second = nil
         end
@@ -230,17 +233,14 @@ local function BuildControlSet(controls, lift)
                 second.label, "boxB", function() ApplyNumberControl(second.id, holder.boxB) end,
                 { boxWidth = 48, onStepFirst = NumberStepper(first, holder, "boxA"),
                     onStepSecond = NumberStepper(second, holder, "boxB") })
-            holder.boxA._msufStep = tonumber(first.step)
-            holder.boxB._msufStep = tonumber(second.step)
-            set.numbers[#set.numbers + 1] = { id = first.id, box = holder.boxA }
-            set.numbers[#set.numbers + 1] = { id = second.id, box = holder.boxB }
+            set.numbers[index] = { id = first.id, index = firstIndex, box = holder.boxA }
+            set.numbers[index + 1] = { id = second.id, index = secondIndex, box = holder.boxB }
             index = index + 2
         else
             row = Quick.SingleValueAt(holder, frame, 20, y,
                 first.label, "boxA", function() ApplyNumberControl(first.id, holder.boxA) end,
                 { boxWidth = 48, onStep = NumberStepper(first, holder, "boxA") })
-            holder.boxA._msufStep = tonumber(first.step)
-            set.numbers[#set.numbers + 1] = { id = first.id, box = holder.boxA }
+            set.numbers[index] = { id = first.id, index = firstIndex, box = holder.boxA }
             index = index + 1
         end
         set.rows[#set.rows + 1] = row
@@ -279,8 +279,7 @@ local function SetControlSetShown(set, shown)
     end
 end
 
-local function LayoutControls(key, lift)
-    local controls = External.GetControls and External.GetControls(key)
+local function LayoutControls(controls, lift)
     local set
     if controls then
         frame._controlSets = frame._controlSets or {}
@@ -299,7 +298,7 @@ local function LayoutControls(key, lift)
     return set
 end
 
-local function SyncControlValues(set, key, committedBox)
+local function SyncControlValues(set, controls, key, committedBox)
     if not set then return end
     for _, choice in ipairs(set.choices) do
         local value = External.GetControlValue(key, choice.id)
@@ -315,8 +314,12 @@ local function SyncControlValues(set, key, committedBox)
         end
     end
     for i = 1, #set.numbers do
-        local value = External.GetControlValue(key, set.numbers[i].id)
-        Quick.SetBoxText(set.numbers[i].box, value ~= nil and value or "", set.numbers[i].box == committedBox)
+        local field = set.numbers[i]
+        local box = field.box
+        local value = External.GetControlValue(key, field.id)
+        -- Shared rows take their step from the current owner, including a return to free stepping.
+        box._msufStep = controls[field.index].step
+        Quick.SetBoxText(box, value ~= nil and value or "", box == committedBox)
     end
     for i = 1, #set.toggles do
         set.toggles[i].btn:SetCheckedVisual(External.GetControlValue(key, set.toggles[i].id) == true)
@@ -385,7 +388,8 @@ function Popup.Sync(committedBox)
     frame._positionRow:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, POSITION_TOP + lift)
     Quick.SetBoxText(frame.xBox, x ~= nil and x or "", frame.xBox == committedBox)
     Quick.SetBoxText(frame.yBox, y ~= nil and y or "")
-    local ownedPosition = OwnerPositionControls(External.GetControls(frame._key))
+    local controls = External.GetControls(frame._key)
+    local ownedPosition = OwnerPositionControls(controls)
     frame._positionRow:SetShown(not ownedPosition)
     local enabled = not ownedPosition and External.GetPositionFrame(frame._key) ~= nil
     frame._positionRow:SetAlpha(enabled and 1 or 0.42)
@@ -408,8 +412,8 @@ function Popup.Sync(committedBox)
     frame._lockReason:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, POSITION_TOP + lift - 34)
     frame._lockReason:SetReason(rowGreyed and reason or nil, reasonLink)
     local rowsLift = lift - (rowGreyed and REASON_H or 0)
-    local set = LayoutControls(frame._key, rowsLift)
-    SyncControlValues(set, frame._key, committedBox)
+    local set = LayoutControls(controls, rowsLift)
+    SyncControlValues(set, controls, frame._key, committedBox)
     local extra = (set and set.height or 0) - (ownedPosition and CONTROL_ROW_H or 0) - rowsLift
     frame._settingsBtn:ClearAllPoints()
     frame._settingsBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", 20, BUTTONS_TOP - extra)
