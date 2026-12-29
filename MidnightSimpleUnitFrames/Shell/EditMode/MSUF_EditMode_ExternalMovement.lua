@@ -179,6 +179,10 @@ function Controller:ClearBindingMoveState(binding)
     end
     local ticker = self:DragAdapter()
     if ticker and binding.externalDrag then ticker.EndExternalDrag(binding.externalDrag, false) end
+    if changed then
+        self.sessionDirty = true
+        self:ApplyKey(binding.key)
+    end
     if binding.historyChange and EM2.Undo then
         if changed then self:BridgeUndoCall(EM2.Undo.CommitChange)
         elseif EM2.Undo.CancelChange then EM2.Undo.CancelChange() end
@@ -187,7 +191,6 @@ function Controller:ClearBindingMoveState(binding)
     binding.externalApplied = nil
     binding.historyChange = nil
     binding.moveStart = nil
-    if changed then self.sessionDirty = true end
 end
 
 function Controller:ClearMoveState()

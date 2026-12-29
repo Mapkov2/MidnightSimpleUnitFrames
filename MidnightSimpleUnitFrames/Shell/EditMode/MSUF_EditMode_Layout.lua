@@ -482,6 +482,7 @@ local function ApplyCastbarDragPosition(d, centerX, centerY, uiScale)
 
     g[d.castbarXKey] = nextX
     g[d.castbarYKey] = nextY
+    d.castbarMoved = true
     MSUF.Castbars.Config.Invalidate()
 
     local positionPreview = DragProviders.positionCastbarPreview
@@ -1554,7 +1555,8 @@ end
 
 --- Edit Mode closes while a drag is still held (combat start, Exit, a
 --- profile switch). Native drags wrote their offsets on every tick and the
---- exit re-applies them; an external element only previewed its position,
+--- exit re-applies the unit frames. A castbar drag moves only the preview, so
+--- the live bar follows here. An external element only previewed its position,
 --- and its provider persists it on "commit". The combat exit runs this inside
 --- PLAYER_REGEN_DISABLED, before lockdown, and defers nothing; a provider
 --- that refuses gets its start state back.
@@ -1581,6 +1583,7 @@ local function CommitHeldDragOnStop(d)
             CacheDraggedUnitPosition(d.key)
         end
     end
+    if d.castbarMoved then MSUF.Require("MSUF_ApplyCastbarUnitAndSync", CALLER)(d.castbarUnit) end
     if not (d and d.externalPublicElement and d.mover) then return end
     local _, cx, _, _, cy = GetFrameEdgesUI(d.mover)
     if cx == nil or cy == nil then return end

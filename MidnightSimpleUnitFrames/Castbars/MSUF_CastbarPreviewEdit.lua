@@ -285,7 +285,8 @@ local function PreviewMouseDown(unit, config, tick)
     end
 end
 
---- Only a release takes a final sample. Hiding keeps the last previewed settings.
+--- Only a release takes a final sample. Hiding keeps the last previewed settings, and
+--- the live bar follows either way: a move placed only the preview so far.
 local function PreviewDragStop(unit, update)
     return function(self, button)
         if not self.isDragging or (button and button ~= "LeftButton") then return end
@@ -303,8 +304,8 @@ local function PreviewDragStop(unit, update)
         if released then
             if moved then Config.Invalidate() end
             PulsePreview(unit)
-            if moved then ApplyUnitAndSync(unit) end
         end
+        if moved then ApplyUnitAndSync(unit) end
         if self._msufCastbarHistoryDrag then
             self._msufCastbarHistoryDrag = nil
             -- Shared history defers the pending step at the combat edge.
