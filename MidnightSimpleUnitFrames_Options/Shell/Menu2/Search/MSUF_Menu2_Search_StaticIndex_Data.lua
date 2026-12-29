@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "3C20D0FD0F1D44EF0A0FEECC7FBE09EAAE0E44758DA5400218F87DE01B87C46F"
+Search.StaticIndexSourceSha256 = "6C9676193B5371A17728931E4BC140E547D17FBF285E3A716AB284588B114939"
 Search.StaticIndexRecordCount = 5619
 Search.StaticIndexClientMasks = "cccccccccccccccccaacccccccccccccccccccccccccccccccccccccccccccaaabcccccbbccbbbccccccccccccccccaaaacccccccccccbccccccccccccccccccccccccccccaacccccaaaccaccbbcbbcccccccccccccccccccccccccccbccaaaaccaccccccaccacccccccaccccccccccccccacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbcccccccccccccccccccccbbbbbbccccccccccccccccccbbbbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccaccccaacccccccccccccccccccccccccccccccccaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaccacccccaccbcccccccbccccacccaccbbccacccccccccccbbaccacccaccaccaccaccccaccacccccccaccccaccccbbccccccccccccbcccccccccccccbcccccccccccccccccccccccccccccbcbcccccccccccccccbbbcccccccccccccbccccccccccccccccccccccccccccacccccbcccccccccbbbccccbcbccbccbccccccccccccccccccccbccccccbccccccccccccccccccbccccccccbbcccccccccccccccccbacccaccccccbcccccbccccbbbcbcccccccccccccccccccccccbbbbbcccbccbcccccccccbcbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccabcccccacccccaccccccccaacccccccccccccccaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccacccccccccccccccccccaaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccacccccccccccccccccccccccaccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccbcacccccccbcccbccbcccccccccccccccccccccccccccbcccccccccccccccccccccccccccbcccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaacccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbbbbbbcccccccccccccccccccccccccccbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbbbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccccccccccbccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -10215,7 +10215,7 @@ Restores the minimized or maximized MSUF menu window.
 Runs this built-in MSUF support search.
 !96!Undo
 Shows the aggro color on the border when the unit has threat: your frame while you hold aggro, enemies attacking you, and group members with high threat.
-Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files.
+Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead.
 Width in pixels of the normal frame outline; 0 hides it. Aggro, dispel and other highlight borders use their own thickness.
 Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only in All frames.
 Uses each player character's class color when available. All other units use the selected outline color.
@@ -10505,11 +10505,11 @@ Shifts name, health and power text up (+) or down (-) by up to 4 px on top of th
 Full name
 First name
 Surname
+!320!All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
 !320!Has its own text style. Changes in All frames do not reach it.
-!320!The typeface for all unit and group frame text; every scope shares it. Fonts other addons register through SharedMedia also appear here.
 !96!Font
+All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
 Font
-The typeface for all unit and group frame text; every scope shares it. Fonts other addons register through SharedMedia also appear here.
 !320!Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color.
 Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color.
 !320!About how many letters of a name stay visible before it is cut. Names with wide letters may show a little less.
@@ -10683,7 +10683,7 @@ Fade in or out when combat starts. The reverse transition plays when combat ends
 Choose the side the texture slides to and from. The health bar stays in place.
 Shows the tracked DoT's remaining duration over its portrait icon. Blizzard updates the duration natively.
 Crowd-control Debuffs.
-Paste an image path here. Clear it to return to the bar texture.
+Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture.
 !320!Shows HP percent with one decimal (for example, 63.4 instead of 63) in every HP slot that shows a percent.
 !96!Decimal percent
 Shows HP percent with one decimal (for example, 63.4 instead of 63) in every HP slot that shows a percent.
@@ -10802,7 +10802,7 @@ Only non-cancelable Buffs.
 !96!Show only below 100%25 health
 Show only below 100%25 health
 Show this frame only when its unit is below full health. At full health it is transparent, even in combat or with a target. Replaces the Out of combat, No target, and Out of combat and no target rules; other hide conditions still apply. Edit Mode keeps the frame visible for editing. The transparent frame can still receive mouse clicks.
-Shows this effect only while a tracked DoT is in its native Pandemic window. Multiple DoTs in Pandemic can intensify the same effect. On 12.1.0 Blizzard runs an OnUpdate on each visible aura button while its Pandemic timing is available; 12.1.5 and WoW Forever use a native timer instead.
+Shows the effect only while at least one tracked DoT is in its Pandemic window. Multiple DoTs can make the effect stronger.
 Only auras applied by the player.
 Only Debuffs applied by the player.
 !320!Keeps this text hidden until your mouse is over the unit frame. Name, HP and power text each have their own switch.
@@ -10813,7 +10813,7 @@ Bottom Fade
 Left Fade
 Right Fade
 Top Fade
-Disabled by default. On 12.1.0 Blizzard's native implementation enables a per-frame OnUpdate for each visible aura button as soon as that aura has a calculated pandemic window; this can begin before the warning becomes visible. 12.1.5 and WoW Forever use a native timer instead.
+Highlights the DoT icon when you can refresh the effect without losing any remaining duration.
 How strongly the icon of a missing aura is drawn. Lower values keep the frame calm; the running aura always covers it completely either way.
 Inside Left
 Inside Right
@@ -11289,7 +11289,7 @@ restores the minimized or maximized msuf menu window restore restore the minimiz
 runs this built in msuf support search511
 undo512
 shows the aggro color on the border when the unit has threat your frame while you hold aggro enemies attacking you and group members with high threat513
-choose path to use your own image under interface addons restart wow after adding files514
+choose path to use your own image under interface addons restart wow after adding files for file checks use local media py instead514
 width in pixels of the normal frame outline 0 hides it aggro dispel and other highlight borders use their own thickness515
 outline highlights the boss frame of the boss you are targeting it is shared by all boss frames so it changes only in all frames516
 uses each player character s class color when available all other units use the selected outline color517
@@ -11506,7 +11506,7 @@ status text color r your level right click resets this color to its default797,
 baseline shifts name health and power text up or down by up to 4 px on top of their own offsets handy when a font sits too high or low798,799,800
 full name first name surname801,802,803
 all frames player target target of target focus target focus pet pet target boss arena party raid all frames player target target of target focus target focus pet pet target boss party raid45,697,698,247,248,699,700,701,702,703,704,705
-key friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen gilroy bold gilroy heavy gilroy light gilroy medium gilroy regular itc avant garde gothic book regular expressway condensed light msuf default font the typeface for all unit and group frame text every scope shares it fonts other addons register through sharedmedia also appear here has its own style changes in frames do not reach804,805,806,630,639,634,647,637,636,633,635,807,638,629,641,642,643,644,645,640,646,648,631,632,808
+key friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen gilroy bold gilroy heavy gilroy light gilroy medium gilroy regular itc avant garde gothic book regular expressway condensed light msuf default font all frames share this font sharedmedia fonts appear here too for your own fonts run local media py extract msuf localmedia into interface addons and restart wow has its text style changes in do not reach it804,805,806,807,630,639,634,647,637,636,633,635,808,638,629,641,642,643,644,645,640,646,648,631,632
 name power default font color class color health gradient health text color health gradient colors the health text by current health using the health bar s gradient colors class color uses the unit s class color809,724,251,717,667,810,725
 name power
 max name length about how many letters of a name stay visible before it is cut names with wide letters may show a little less approx811,812,586,813
@@ -11524,7 +11524,7 @@ reset font styles resets custom text styles so all frames groups and supported n
 100 85 70845,846,847
 on off text shadow adds a black drop shadow below and to the right of the text so it stands out from the bar unavailable while slug rendering is active848,849,850,92,476
 keep end last letters keep start first letters truncation style chooses which side of a long name is cut keep end drops the front which helps when many names start the same way851,852,853,854,855
-own text style gives this frame or group its own text style colors and name shortening the font family always comes from all frames has changes in do not reach it856,804,857,858
+own text style gives this frame or group its own text style colors and name shortening the font family always comes from all frames has changes in do not reach it856,805,857,858
 behavior
 highlight thickness
 blizzard frames ping system health mana pingsystem native player resource pings contextual pings over the msuf player frame can call out health and when blizzard supports it mana blizzard does not expose separate health power selection or energy rage and focus pings the portrait keeps the normal player unit ping and radial wheel859,860,861
@@ -11632,7 +11632,7 @@ aura frame basics per unit layout shared show
 containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively980
 per crowd control debuffs981
 name
-paste an image path here clear it to return to the bar texture982
+manual image paths are not checked clear the path to use the bar texture for checked images use local media py and select msuf local under texture982
 health decimal percent shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent983,984,985
 space delimiter symbol placed between values that share one slot like current and percent used by all slots of this text986,987,988,989,990,991,992,993,994,995,996,997
  bar detached height308
@@ -11722,7 +11722,7 @@ per only debuffs not caused by any player or player pet1095
 per only non cancelable buffs1096
  show on current health only174
 conditions cond when injured show only below 100 health show this frame only when its unit is below full health at full health it is transparent even in combat or with a target replaces the out of combat no target and out of combat and no target rules other hide conditions still apply edit mode keeps the frame visible for editing the transparent frame can still receive mous mouse clicks1097,1098,1099,1100
-aura style full containers per unit in shows this effect only while a tracked dot is in its native pandemic window multiple dots in pandemic can intensify the same effect on 12 1 0 blizzard runs an onupdate on each visible aura button while its pandemic timing is available 12 1 5 and wow forever use a native timer instead1101
+aura style full containers per unit in shows the effect only while at least one tracked dot is in its pandemic window multiple dots can make the effect stronger1101
 per only auras applied by the player1102
 per only debuffs applied by the player1103
 only show on mouseover keeps this text hidden until your mouse is over the unit frame name hp and power text each have their own switch1104,1105,1106
@@ -11736,7 +11736,7 @@ trigger same as dispel border dispellable by me dispellable by group any dispel 
 alpha opacity180
 full frame top fade bottom fade left fade right fade style1108,182,1109,1110,185,1111
 aura style pandemic containers per unit
-aura style containers per unit disabled by default on 12 1 0 blizzard s native implementation enables a per frame onupdate for each visible aura button as soon as that aura has a calculated pandemic window this can begin before the warning becomes visible 12 1 5 and wow forever use a native timer instead1112
+aura style containers per unit highlights the dot icon when you can refresh the effect without losing any remaining duration1112
 shared
 aura 1 how strongly the icon of a missing aura is drawn lower values keep the frame calm the running aura always covers it completely either way1113
 aura 1

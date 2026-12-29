@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "BCD3D817CB41161938ACE4E2FC3A5F20C71DC2063B729C5C0B24B522C483A422"
+Search.StaticIndexSourceSha256 = "54C4DF0B786A80AA22445214DD9DEC99150ADF4CB91FD089B3F0092739ED6A2A"
 Search.StaticIndexRecordCount = 4926
 Search.StaticIndexClientMasks = "|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|ll|||||||||||||||||||||||||||l||||p||||||p||||||||||||||||||||||||||||||||||||||||||||||pppppp|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllllllllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||||||||||||||p||||||||||||||||||||||||||p|||||||||||p|||||||||||||||||||||||||p||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||p||||||||||p||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||p||||x||||||xx||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||x|||||||||||||||||||||||||x|||||||||||x|||||||x||||||||x|||||||||||||||||||||||xpx|||||x||||||||||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||||x||||||x|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||l|||l||l|||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxhhhxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ddddd||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||lll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||l|||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -9264,7 +9264,7 @@ Restores the minimized or maximized MSUF menu window.
 Runs this built-in MSUF support search.
 !96!Undo
 Shows the aggro color on the border when the unit has threat: your frame while you hold aggro, enemies attacking you, and group members with high threat.
-Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files.
+Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead.
 Width in pixels of the normal frame outline; 0 hides it. Aggro, dispel and other highlight borders use their own thickness.
 Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only in All frames.
 Uses each player character's class color when available. All other units use the selected outline color.
@@ -9554,10 +9554,10 @@ Custom slots
 !320!Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. Handy when a font sits too high or low.
 !96!Baseline
 Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. Handy when a font sits too high or low.
-!320!The typeface for all unit and group frame text; every scope shares it. Fonts other addons register through SharedMedia also appear here.
+!320!All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
 !96!Font
+All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
 Font
-The typeface for all unit and group frame text; every scope shares it. Fonts other addons register through SharedMedia also appear here.
 !320!Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color.
 Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color.
 !320!About how many letters of a name stay visible before it is cut. Names with wide letters may show a little less.
@@ -9712,7 +9712,7 @@ Single color uses this layer's configured tint. HP gradient follows the shared l
 Fade in or out when combat starts. The reverse transition plays when combat ends. In combat and Out of combat switch instantly.
 Choose the side the texture slides to and from. The health bar stays in place.
 Shows the tracked DoT's remaining duration over its portrait icon. Blizzard updates the duration natively.
-Paste an image path here. Clear it to return to the bar texture.
+Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture.
 !320!Shows HP percent with one decimal (for example, 63.4 instead of 63) in every HP slot that shows a percent.
 !96!Decimal percent
 Shows HP percent with one decimal (for example, 63.4 instead of 63) in every HP slot that shows a percent.
@@ -10246,7 +10246,7 @@ restores the minimized or maximized msuf menu window restore restore the minimiz
 runs this built in msuf support search476
 undo477
 shows the aggro color on the border when the unit has threat your frame while you hold aggro enemies attacking you and group members with high threat478
-choose path to use your own image under interface addons restart wow after adding files479
+choose path to use your own image under interface addons restart wow after adding files for file checks use local media py instead479
 width in pixels of the normal frame outline 0 hides it aggro dispel and other highlight borders use their own thickness480
 outline highlights the boss frame of the boss you are targeting it is shared by all boss frames so it changes only in all frames481
 uses each player character s class color when available all other units use the selected outline color482
@@ -10462,7 +10462,7 @@ classes warrior right click resets this color to its default764,620
 status text color r your level right click resets this color to its default765,620
 baseline shifts name health and power text up or down by up to 4 px on top of their own offsets handy when a font sits too high or low766,767,768
 all frames player target target of target pet pet target party raid all frames player target target of target focus target focus pet pet target boss arena party raid all frames player target target of target focus target focus pet pet target arena party raid664,665,666,218,667,668,669,670,219,671,672,673
-key friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen gilroy bold gilroy heavy gilroy light gilroy medium gilroy regular itc avant garde gothic book regular expressway condensed light msuf default font the typeface for all unit and group frame text every scope shares it fonts other addons register through sharedmedia also appear here769,770,595,604,599,612,602,601,598,600,771,603,594,606,607,608,609,610,605,611,613,596,597,772
+key friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen gilroy bold gilroy heavy gilroy light gilroy medium gilroy regular itc avant garde gothic book regular expressway condensed light msuf default font all frames share this font sharedmedia fonts appear here too for your own fonts run local media py extract msuf localmedia into interface addons and restart wow769,770,771,595,604,599,612,602,601,598,600,772,603,594,606,607,608,609,610,605,611,613,596,597
 name power default font color class color health gradient health text color health gradient colors the health text by current health using the health bar s gradient colors class color uses the unit s class color773,692,222,685,634,774,693
 name power
 max name length about how many letters of a name stay visible before it is cut names with wide letters may show a little less775,552,776
@@ -10567,7 +10567,7 @@ choose the side the texture slides to and from the health bar stays in place925
 aura frame basics per unit layout shared show
 containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively926
 name
-paste an image path here clear it to return to the bar texture927
+manual image paths are not checked clear the path to use the bar texture for checked images use local media py and select msuf local under texture927
 health decimal percent shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent928,929,930
 space delimiter symbol placed between values that share one slot like current and percent used by all slots of this text931,932,933,934,935,936,937,938,939,940,941,942
  bar detached height277
