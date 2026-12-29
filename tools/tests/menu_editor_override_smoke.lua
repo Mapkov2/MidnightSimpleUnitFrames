@@ -357,6 +357,158 @@ db.target.healthBarTexture = "Addon texture not installed"
 assert(UF.Config.CompileSpec("target", {}).health.texture == spec.texture and db.target.healthBarTexture == "Addon texture not installed")
 db.target.healthBarTexture = nil
 
+-- Set in All frames must use the same texture as the group renderer, including on a Health and bars copy.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local gf, value = mw.core.GF, M.UnitEditorOverrides.FrameValue
+    local resolve = mw.core.Media.ResolveStatusbarTextureKey
+    local function PromoteTexture(label, case)
+        local front = case.front
+        local shared = front and "barTexture" or "barBackgroundTexture"
+        local peer = front and "barBackgroundTexture" or "barTexture"
+        local key = front and "healthBarTexture" or "healthBarBackgroundTexture"
+        local art = front and "texture" or "backgroundTexture"
+        local g = db.general
+        local old, savedPeer, savedAlias = g[shared], g[peer], g.barBgTexture
+        local player, other, target = db.player[key], db[second][key], db.target[key]
+        local party, raid = M.DeepCopy(db.gf_party), M.DeepCopy(db.gf_raid)
+        g[shared], g[peer], g.barBgTexture = "Blizzard", "Blizzard", case.globalAlias
+        db.player[key], db[second][key], db.target[key] = "Blizzard", "RaidHP", nil
+        db.gf_party.hlOverride, db.gf_party.barStyle, db.gf_party.barTextureOverride = false, nil, nil
+        db.gf_raid.hlOverride, db.gf_raid.barStyle, db.gf_raid.barTextureOverride = true, nil, nil
+        db.gf_raid.barTexture = front and "Blizzard" or "RaidHP"
+        db.gf_raid.barBackgroundTexture, db.gf_raid.barBgTexture = case.background, case.alias
+        assert(M.GroupPage.CopyGroupSettings("raid", "party", { health = true }))
+        M.SyncExternalHistoryState()
+        local widget, record, editor
+        if case.source then
+            widget, record, editor = Rows.Show(mw, "party", "gf_party." .. shared)
+        else
+            widget, record, editor = Rows.Show(mw, "target", "target." .. key)
+            widget._msuf2CommandAction.set("Flat")
+            mw:RunTimers()
+        end
+        local row = assert(RowFrame(editor, record))
+        local function Check(stage, applied)
+            local conf = db.gf_party
+            local context = label .. " " .. stage
+            local common = applied and "Flat" or "Blizzard"
+            local expected = case.keep and "RaidHP" or case.source and "Flat" or common
+            local owner = (case.keep or case.source) and "own" or "same"
+            if applied and not case.keep then owner = nil end
+            assert(g.barBgTexture == case.globalAlias, context .. " changed global alias")
+            assert(g[shared] == common and g[peer] == "Blizzard", context .. " wrong default")
+            assert(gf.ResolveBarTexture("party", conf, g) == resolve(front and expected or "RaidHP"), context .. " foreground")
+            assert(gf.ResolveBarBgTexture("party", conf, g) == resolve(front and "RaidHP" or expected), context .. " background")
+            assert(conf.barTextureOverride == true and not conf.hlOverride, context .. " lost shared switch")
+            assert(value("gf_party", "bar", shared) == owner and value("gf_party", "bar", peer) == "own", context .. " ownership")
+            assert(value("player", "bar", key) == (not applied and "same" or nil) and value(second, "bar", key) == "own", context)
+            assert(db.player[key] == (not applied and "Blizzard" or nil) and UF.Config.CompileSpec("player", {}).health[art] == resolve(common),
+                context .. " Player kept the old default")
+            assert(db[second][key] == "RaidHP" and UF.Config.CompileSpec(second, {}).health[art] == resolve("RaidHP"), context .. " custom unit")
+            if not case.source then assert(db.target[key] == (not applied and "Flat" or nil), context .. " source") end
+        end
+        assert(db.gf_party.barBackgroundTexture == case.background and db.gf_party.barBgTexture == case.alias, label)
+        Check("before", false)
+        ShowMore(row)
+        assert(row.styleApplyAll:IsVisible() and row.styleApplyAll:IsEnabled(), label)
+        World.FireScript(row.styleApplyAll, "OnClick", "LeftButton")
+        mw:RunTimers()
+        Check("click", true)
+        assert(M.Undo())
+        mw:RunTimers()
+        Check("undo", false)
+        assert(M.Redo())
+        mw:RunTimers()
+        Check("redo", true)
+        assert(M.Undo())
+        mw:RunTimers()
+        g[shared], g[peer], g.barBgTexture = old, savedPeer, savedAlias
+        db.player[key], db[second][key], db.target[key] = player, other, target
+        db.gf_party, db.gf_raid = party, raid
+        gf.InvalidateConfCache()
+        M.SyncExternalHistoryState()
+    end
+    PromoteTexture("front", { front = true, background = "RaidHP" })
+    PromoteTexture("front with alias", { front = true, alias = "RaidHP" })
+    PromoteTexture("background", { background = "Blizzard" })
+    PromoteTexture("matching alias", { alias = "Blizzard" })
+    PromoteTexture("both match", { background = "Blizzard", alias = "Blizzard" })
+    PromoteTexture("matching primary", { background = "Blizzard", alias = "RaidHP" })
+    PromoteTexture("own primary", { background = "RaidHP", alias = "Blizzard", keep = true })
+    PromoteTexture("own alias", { alias = "RaidHP", keep = true })
+    PromoteTexture("stale global alias", { alias = "RaidHP", globalAlias = "RaidHP", keep = true })
+    PromoteTexture("alias source", { source = true, alias = "Flat" })
+    PromoteTexture("duplicate source", { source = true, background = "Flat", alias = "Flat" })
+    PromoteTexture("conflicting source", { source = true, background = "Flat", alias = "RaidHP" })
+    -- Copy the Party background through the visible single-setting action, without changing either foreground.
+    local function CopyPartyBackground(globalAlias, aliasFlag)
+        local g, p, r = db.general, db.gf_party, db.gf_raid
+        local party, raid = M.DeepCopy(p), M.DeepCopy(r)
+        local front, back, alias = g.barTexture, g.barBackgroundTexture, g.barBgTexture
+        g.barTexture, g.barBackgroundTexture, g.barBgTexture = "Blizzard", "Flat", globalAlias
+        p.enabled, r.enabled = true, true
+        p.hlOverride, p.barTextureOverride, p.barStyle = false, true, { barBgTexture = aliasFlag }
+        p.barTexture, p.barBackgroundTexture, p.barBgTexture = "RaidHP", nil, "RaidPower"
+        r.hlOverride, r.barTextureOverride, r.barStyle = false, true, nil
+        r.barTexture, r.barBackgroundTexture, r.barBgTexture = "Skills", "Blizzard", nil
+        gf.InvalidateCompiledSpecs()
+        M.SyncExternalHistoryState()
+        local _, record, editor = Rows.Show(mw, "party", "gf_party.barBackgroundTexture")
+        local row = assert(RowFrame(editor, record))
+        local function Check(expected)
+            local src, dst = db.gf_party, db.gf_raid
+            assert(g.barTexture == "Blizzard" and g.barBackgroundTexture == "Flat" and g.barBgTexture == globalAlias)
+            assert(src.barBackgroundTexture == nil and src.barBgTexture == "RaidPower" and src.barStyle.barBgTexture == aliasFlag)
+            assert(gf.ResolveBarTexture("party", src, g) == resolve("RaidHP") and gf.ResolveBarBgTexture("party", src, g) == resolve("RaidPower"))
+            assert(gf.ResolveBarTexture("raid", dst, g) == resolve("Skills"))
+            assert(gf.ResolveBarBgTexture("raid", dst, g) == resolve(expected), "Raid did not draw " .. expected)
+            assert(gf.CompileSpec("raid").health.backgroundTexture == resolve(expected))
+        end
+        Check("Blizzard")
+        ShowMore(row)
+        assert(row.styleCopy:IsVisible() and row.styleCopy:IsEnabled())
+        World.FireScript(row.styleCopy, "OnClick", "LeftButton")
+        local popup = assert(editor.styleCopy.popup.GetPopup())
+        for i, category in ipairs(editor.styleCopy.categories) do
+            if category.key == "gf_raid" then
+                local check = popup._checks[i]
+                assert(check:IsEnabled())
+                check:SetChecked(true)
+                World.FireScript(check, "OnClick", "LeftButton")
+            end
+        end
+        assert(popup._runBtn:IsEnabled())
+        World.FireScript(popup._runBtn, "OnClick", "LeftButton")
+        mw:RunTimers()
+        Check("RaidPower")
+        assert(M.Undo())
+        mw:RunTimers()
+        Check("Blizzard")
+        assert(M.Redo())
+        mw:RunTimers()
+        Check("RaidPower")
+        g.barTexture, g.barBackgroundTexture, g.barBgTexture = front, back, alias
+        db.gf_party, db.gf_raid = party, raid
+        gf.InvalidateConfCache()
+        gf.InvalidateCompiledSpecs()
+        M.SyncExternalHistoryState()
+    end
+    -- An imported false disables the group fallback independently of a single texture's mark.
+    for _, field in ipairs({ "barTexture", "barBackgroundTexture" }) do
+        local conf = db.gf_party
+        local style, master, switch = conf.barStyle, conf.hlOverride, conf.barTextureOverride
+        conf.barStyle, conf.hlOverride, conf.barTextureOverride = { [field] = true }, false, false
+        M.UnitEditorOverrides.UseAllFrames("gf_party", "bar", field)
+        assert(conf.barStyle[field] == false and conf.barTextureOverride == false, field .. " lost the explicit switch")
+        conf.barStyle, conf.hlOverride, conf.barTextureOverride = style, master, switch
+    end
+    CopyPartyBackground("RaidPower")
+    CopyPartyBackground(nil)
+    CopyPartyBackground(nil, false)
+    Rows.Open(mw, "target")
+end
+
 -- A frame's own One color (owner 2026-12-16): the row reads All frames until this frame has its own color, writes only this
 -- frame, and Use Frame Defaults, Copy to (unit frames only), Set as Frame Default, Undo and the frame reset carry it.
 local g, CompileHealth = db.general, function(unit) return UF.Config.CompileSpec(unit, {}).health end

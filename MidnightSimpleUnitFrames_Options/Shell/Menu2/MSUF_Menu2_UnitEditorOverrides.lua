@@ -186,7 +186,11 @@ local function OwnsBarKey(conf, key)
     if NaturalBarKey(key) then
         return type(value) == "string" and value ~= "" and (key ~= "slantedBarDirection" or value ~= "DEFAULT")
     end
-    if key == "barTexture" or key == "barBackgroundTexture" or key == "barBgTexture" then
+    -- The group renderer uses the legacy background only under the current key's ownership and only when that key is absent.
+    if key == "barBgTexture" then
+        return conf.barBackgroundTexture == nil and M.GlobalPage.GroupEntryOwnsTextures(conf, "barBackgroundTexture")
+    end
+    if key == "barTexture" or key == "barBackgroundTexture" then
         return M.GlobalPage.GroupEntryOwnsTextures(conf, key)
     end
     if key:lower():find("gradient", 1, true) then return MSUF.UF.GradientKeyActive(conf, key) end
@@ -276,10 +280,10 @@ local function ResetBarField(dest, key)
         dest[key] = nil
     elseif key == "barTexture" or key == "barBackgroundTexture" or key == "barBgTexture" then
         M.GlobalPage.SetBarKeyOwner(dest, key, false)
-        if not dest.hlOverride then
-            local style = type(dest.barStyle) == "table" and dest.barStyle
+        if dest.barTextureOverride == true and not dest.hlOverride then
             local other = key == "barTexture" and "barBackgroundTexture" or "barTexture"
-            if not (style and style[other] == true) then dest.barTextureOverride = nil end
+            -- A copied texture without a per-field flag still relies on the shared switch.
+            if not Customized(nil, dest, "bar", other) then dest.barTextureOverride = nil end
         end
     elseif key == "powerGradientDirection" or OwnsBarKey(dest, key) or type(dest.barStyle) == "table" and dest.barStyle[key] then
         M.GlobalPage.SetBarKeyOwner(dest, key, false)
@@ -287,11 +291,13 @@ local function ResetBarField(dest, key)
 end
 
 local function TransferBarKey(dest, source, key)
-    local own = source and OwnsBarKey(source, key)
+    -- Copy a legacy-only background to the key whose flag the group renderer reads.
+    local from = key == "barBackgroundTexture" and source and source[key] == nil and "barBgTexture" or key
+    local own = source and OwnsBarKey(source, from)
     if NaturalBarKey(key) then
         dest[key] = own and source[key] or nil
     elseif own then
-        dest[key] = M.DeepCopy(source[key])
+        dest[key] = M.DeepCopy(source[from])
         M.GlobalPage.SetBarKeyOwner(dest, key, true)
     else
         ResetBarField(dest, key)
@@ -484,11 +490,15 @@ local function Same(a, b)
     for key in pairs(b) do if a[key] == nil then return false end end
     return true
 end
--- The All frames key a frame's own key is compared with, where Set in All frames (PromoteToDefault) writes it.
+-- Compare and promote through the same All frames key.
+local function SharedBarKey(key)
+    if key == "healthBarBackgroundTexture" or key == "barBgTexture" then return "barBackgroundTexture" end
+    return OWN_HEALTH_COLOR[key] or key
+end
 local function SharedValue(g, key)
     if BarTextureField(key) then return g.barTexture end
     local shared = BARS_TABLE_FIELDS[key] and M.GlobalPage.Bars() or g
-    return shared[OWN_HEALTH_COLOR[key] or key == "healthBarBackgroundTexture" and "barBackgroundTexture" or key]
+    return shared[SharedBarKey(key)]
 end
 function Overrides.CompareField(scope, kind, field)
     local conf, g = ScopeConf(scope), M.GlobalPage.G()
@@ -592,7 +602,10 @@ local function PromoteToDefault(sourceScope, kind, field)
     end
     if BarTextureField(field) then
         local srcKey = IsGroupScope(sourceScope) and "barTexture" or "healthBarTexture"
-        if OwnsBarKey(source, srcKey) then g.barTexture = source[srcKey] end
+        if OwnsBarKey(source, srcKey) then
+            M.FrameDefaultsOwn.Follow("general.barTexture")
+            g.barTexture = source[srcKey]
+        end
         ResetBarField(source, srcKey)
     else
         FreezePowerGradient(sourceScope, field)
@@ -600,7 +613,9 @@ local function PromoteToDefault(sourceScope, kind, field)
         for _, key in ipairs(keys) do
             if OwnsBarKey(source, key) then
                 local shared = BARS_TABLE_FIELDS[key] and bars or g
-                shared[OWN_HEALTH_COLOR[key] or key == "healthBarBackgroundTexture" and "barBackgroundTexture" or key] = M.DeepCopy(source[key])
+                local sharedKey = SharedBarKey(key)
+                if sharedKey == "barBackgroundTexture" then M.FrameDefaultsOwn.Follow("general.barBackgroundTexture") end
+                shared[sharedKey] = M.DeepCopy(source[key])
             end
         end
         for _, key in ipairs(keys) do ResetBarField(source, key) end
