@@ -394,6 +394,37 @@ if flavor ~= "Mists" then
     A3.InvalidateUnitRuntimeConfig("target")
 end
 
+-- The countdown takes font, outline and shadow of the Fonts page and exactly its Text Size, beside its own color --------
+do
+    local general, perUnit = env.MSUF_DB.general, env.MSUF_DB.auras3.perUnit.target.layout
+    local cooldown = frame._msufA3State.lanes.buff[1].Cooldown
+    local text = cooldown:CreateFontString(nil, "OVERLAY")
+    -- What the client gives the countdown of a CooldownFrameTemplate.
+    text:SetFont("Fonts\\FRIZQT__.TTF", 16, "")
+    cooldown._msufA3TextRegion = nil
+    rawset(cooldown, "GetNumRegions", function() return 1 end)
+    rawset(cooldown, "GetRegions", function() return text end)
+    local oldBold, oldSize = general.boldText, perUnit.buffCooldownTextSize
+    for _, bold in ipairs({ false, true }) do
+        general.boldText = bold
+        for size = 13, 15 do
+            perUnit.buffCooldownTextSize = size
+            text:SetTextColor(0.1, 0.2, 0.3)
+            A3.RefreshUnit("target")
+            Settle()
+            local wantPath, wantFlags = core.MSUF_GetGlobalFontSettings()
+            local path, height, flags = text:GetFont()
+            assert(path == wantPath and flags == wantFlags and height == size, ("countdown at Text Size %d: %s %s %s instead of %s %s"):format(
+                size, tostring(path), tostring(height), tostring(flags), tostring(wantPath), tostring(wantFlags)))
+        end
+    end
+    assert(text:GetTextColor() == 0.1, "the font pass recolors a countdown its color cache holds for painted")
+    general.boldText, perUnit.buffCooldownTextSize = oldBold, oldSize
+    A3.RefreshUnit("target")
+    Settle()
+    cooldown._msufA3TextRegion = nil
+end
+
 -- 3. Color by time off: countdown and duration bar take the default font color --------------------------------
 local general = env.MSUF_DB.general
 local shown = frame._msufA3State.lanes.buff[1]

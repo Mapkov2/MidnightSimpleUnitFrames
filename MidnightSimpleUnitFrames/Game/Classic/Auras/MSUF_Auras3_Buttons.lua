@@ -44,7 +44,6 @@ local C_UnitAuras = C_UnitAuras
 local GetAuraDataByIndex = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
 local GetAuraApplicationDisplayCount = C_UnitAuras and C_UnitAuras.GetAuraApplicationDisplayCount
 
-local DEFAULT_SHARED = Compile.DEFAULT_SHARED
 local PlainNumber = Compile.PlainNumber
 local PlainString = Compile.PlainString
 local ColorObjectRGBA = Compile.ColorObjectRGBA
@@ -114,15 +113,16 @@ local function OnAuraLeave(button)
     end
 end
 
+--- The Fonts page's font, outline and shadow for the stack count and the
+--- countdown. Their colours are their owners' (cfg.stackR, PaintCooldownTextColor).
 local function ApplyFont(fs, size)
     if not fs then return end
     -- Castbars_Core.lua owns the global font settings; it loads after this
     -- file, before any aura button exists.
-    local fontPath, fontFlags, r, g, b, _, useShadow = MSUF.MSUF_GetGlobalFontSettings()
+    local fontPath, fontFlags, _, _, _, _, useShadow = MSUF.MSUF_GetGlobalFontSettings()
     fontPath = fontPath or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     fontFlags = fontFlags or "OUTLINE"
     if fs.SetFont then fs:SetFont(fontPath, size or 14, fontFlags) end
-    if fs.SetTextColor then fs:SetTextColor(r or 1, g or 1, b or 1, 1) end
     if fs.SetShadowOffset then
         if useShadow then fs:SetShadowOffset(1, -1) else fs:SetShadowOffset(0, 0) end
     end
@@ -185,39 +185,13 @@ end
 local CooldownTextRegion
 local PaintCooldownBaseColor
 
-local function CooldownTextLayoutCustom(cfg)
-    if not cfg then return false end
-    if (cfg.cooldownSize or DEFAULT_SHARED.cooldownTextSize) ~= DEFAULT_SHARED.cooldownTextSize then return true end
-    if (cfg.cooldownX or 0) ~= 0 or (cfg.cooldownY or 0) ~= 0 then return true end
-    return cfg.cooldownAnchor ~= nil and cfg.cooldownAnchor ~= "CENTER"
-end
-
 local function ApplyCooldownTextLayout(cooldown, button, cfg)
-    if not (cooldown and button and cfg) then return end
-    local custom = CooldownTextLayoutCustom(cfg)
-    local fs = cooldown._msufA3TextRegion
-    if not custom and not fs then return end
-    fs = fs or (CooldownTextRegion and CooldownTextRegion(cooldown))
+    if cfg.showCooldownText == false then return end
+    local fs = CooldownTextRegion(cooldown)
     if not fs then return end
-
-    if fs.GetFont and not fs._msufA3BaseFont then
-        fs._msufA3BaseFont, fs._msufA3BaseSize, fs._msufA3BaseFlags = fs:GetFont()
-    end
-
-    if fs.SetFont then
-        local font = fs._msufA3BaseFont
-        local size = custom and (cfg.cooldownSize or DEFAULT_SHARED.cooldownTextSize) or fs._msufA3BaseSize
-        local flags = fs._msufA3BaseFlags
-        if font and size and fs._msufA3AppliedSize ~= size then
-            fs:SetFont(font, size, flags or "")
-            fs._msufA3AppliedSize = size
-        end
-    end
-
+    ApplyFont(fs, cfg.cooldownSize)
     if fs.ClearAllPoints and fs.SetPoint then
-        local anchor = custom and (cfg.cooldownAnchor or "CENTER") or "CENTER"
-        local x = custom and (cfg.cooldownX or 0) or 0
-        local y = custom and (cfg.cooldownY or 0) or 0
+        local anchor, x, y = cfg.cooldownAnchor or "CENTER", cfg.cooldownX or 0, cfg.cooldownY or 0
         if fs._msufA3Anchor ~= anchor or fs._msufA3X ~= x or fs._msufA3Y ~= y then
             fs:ClearAllPoints()
             fs:SetPoint(anchor, button, anchor, x, y)
