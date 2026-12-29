@@ -326,6 +326,32 @@ Case("colors", function()
     local restored = { Health(player):GetStatusBarColor() }
     assert(restored[1] == before[1] and restored[2] == before[2] and restored[3] == before[3], "undo lost health color")
 end)
+Case("purge-color", function()
+    -- On Retail the Purge border is an aura sensor with its colour painted in. A colour written without the picker, as Reset
+    -- Bar Colors does, reaches it at once and leaves the other aura containers alone.
+    if ns.Client.IsClassic then return end
+    local A3, general, target = ns.MSUF_Auras3, env.MSUF_DB.general, assert(ns.UF.GetFrame("target"))
+    local mode = general.purgeOutlineMode
+    general.purgeOutlineMode = 1
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+    local style = A3.GetNativeVisualSignature()
+    for _, color in ipairs({ { 0, 0, 1 }, { 0, 1, 0 }, {} }) do
+        for i, channel in ipairs({ "R", "G", "B" }) do
+            general["hlPurgeColor" .. channel], general["purgeBorderColor" .. channel] = color[i], color[i]
+        end
+        M.ApplyService.RequestColors("MSUF2_COLORS")
+        Settle()
+        local sensor = assert(target.Auras._msufA3Config.sensors.purgeBorder, "Target has no Purge sensor")
+        local shown = ("%.2f %.2f %.2f"):format(sensor.r, sensor.g, sensor.b)
+        local want = ("%.2f %.2f %.2f"):format(color[1] or 1, color[2] or 0.85, color[3] or 0)
+        assert(shown == want, "the live Purge border has the colour " .. shown .. " instead of " .. want)
+    end
+    assert(A3.GetNativeVisualSignature() == style, "the Purge colour rebuilt every aura container")
+    general.purgeOutlineMode = mode
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+end)
 Case("color-drag", function()
     -- A color drag writes on every tick: the ticks of one frame end in one all-unit refresh, and the live border then has the last color.
     -- The dots of its section set this color and the editor lists no row for it: the drag runs on the dots' swatch, as the picker's does.
