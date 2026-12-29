@@ -52,6 +52,7 @@ local DataMatchesLane = Filters.DataMatchesLane
 local ResetLaneVisualCache = FrameVisuals.ResetLaneVisualCache
 local ConsiderLaneAuraVisual = FrameVisuals.ConsiderLaneAuraVisual
 local ClearFrameAuraVisualState = FrameVisuals.ClearFrameAuraVisualState
+local ElementLevel = MSUF.UF.Layers.ElementLevel
 
 -- Read-only stand-in for a missing lanes table, so lane walks never allocate.
 local EMPTY_LANES = {}
@@ -68,9 +69,11 @@ local function ApplyLaneLayout(lane)
     -- stored per-lane strata is a legacy value no menu edits, and it must not
     -- lift one container out of the frame's 0..30 layer order.
     A3.SyncFrameStrata(lane.frame, A3.ReadParentFrameStrata(lane.root))
-    if lane.root.GetFrameLevel and lane.frame.SetFrameLevel then
-        lane.frame:SetFrameLevel((lane.root:GetFrameLevel() or 0) + cfg.layer)
-    end
+    -- Layer is a slot of the addon-wide 0..30 scale, as on Retail
+    -- (ManagedLaneFrameLevel, Auras3/Runtime/MSUF_Auras3_Runtime_CustomConfig.lua).
+    -- A lane on the portrait stands in for it and stays on its holder's plane.
+    lane.frame:SetFrameLevel(cfg.portraitOverlay == true and lane.root:GetFrameLevel() + cfg.layer
+        or ElementLevel(cfg.layer))
     for i = 1, lane.createdButtons or 0 do
         local button = lane[i]
         if button then ApplyButtonLayout(lane, button, i) end

@@ -330,6 +330,48 @@ do
     Settle()
 end
 
+-- Icons, dispel symbols and frame effects sit in the slot their Layer picks on the scale of the texts and bars -------------
+do
+    local Layers, V, perUnit = UF.Layers, A3.ClassicVisuals, env.MSUF_DB.auras3.perUnit.target.layout
+    local lanes, name = frame._msufA3State.lanes, frame.nameText:GetParent()
+    local oldLayer = perUnit.buffLayer
+    local function BuffLevel(layer)
+        perUnit.buffLayer = layer
+        A3.RefreshUnit("target")
+        Settle()
+        return lanes.buff.frame:GetFrameLevel()
+    end
+    local nameLayer = (name:GetFrameLevel() - Layers.TextLevel(frame, 0, 0)) / Layers.ELEMENT_LEVEL_STRIDE
+    assert(BuffLevel(nameLayer + 1) > name:GetFrameLevel(), "a Layer above the name's keeps the buff icons under the name")
+    assert(BuffLevel(nameLayer - 1) < name:GetFrameLevel(), "a Layer below the name's puts the buff icons over the name")
+    assert(BuffLevel(0) > frame.hpBar:GetFrameLevel(), "Layer 0 puts the buff icons behind the health bar")
+    perUnit.buffLayer = oldLayer
+    A3.RefreshUnit("target")
+    Settle()
+
+    local symbol = { enabled = true, mode = "ALL", anchor = "TOPRIGHT" }
+    local function SymbolLevel(layer)
+        symbol.layer = layer
+        V.UpdateDispelSymbols(frame, { symbol = symbol }, { Magic = true }, true)
+        return frame._msufA3ClassicDispelSymbolPreviewHost:GetFrameLevel()
+    end
+    assert(SymbolLevel(nameLayer + 1) > name:GetFrameLevel() and SymbolLevel(nameLayer - 1) < name:GetFrameLevel(),
+        "the dispel symbols ignore their Layer")
+    V.HideDispelSymbols(frame, true)
+
+    local owner = lanes.buff[1]
+    local function EffectLevel(kind, layer, priority)
+        V.ApplyPreviewFrameEffect(owner, { type = kind, layer = layer, priority = priority }, frame)
+        return owner._msufA3ClassicFrameEffectRoot:GetFrameLevel()
+    end
+    assert(EffectLevel("namecolor", 0) > name:GetFrameLevel(), "the coloured name is painted under the original")
+    local tint = EffectLevel("healthtint", 0)
+    assert(tint > frame.hpBar:GetFrameLevel() and tint < Layers.TextLevel(frame, 0, 0), "a health tint left the band between bar and texts")
+    assert(EffectLevel("healthtint", nameLayer + 1) > name:GetFrameLevel(), "a frame effect ignores its Layer")
+    assert(EffectLevel("healthtint", 0, 1) > EffectLevel("healthtint", 0, 10), "priority 1 is no longer the strongest effect")
+    V.HidePreviewFrameEffect(owner)
+end
+
 -- The Deadly Poison preset covers every rank: these clients name each rank apart ("Deadly Poison II").
 if flavor ~= "Mists" then
     local container = A3.MenuModel.CustomContainer("target", 4, true)
