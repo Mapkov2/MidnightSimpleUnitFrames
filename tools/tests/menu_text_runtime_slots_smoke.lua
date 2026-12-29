@@ -241,6 +241,19 @@ do
     conf.showHP, conf.textLeft, conf.textCenter, conf.textRight, conf.hpTextLeftAbsorbIcon, conf.hpAbsorbIcon, conf.hpTextReverse = unpack(old, 1, 7)
     core.UF.Config.RefreshUnit("target")
 end
+-- "Deficit" is what is missing: full health shows nothing, as in the class resource health text, and never "-0".
+do
+    local fs = mw.env.UIParent:CreateFontString()
+    local spec = { scope = "single", showHealthText = true, text = { healthCenter = "DEFICIT" } }
+    local rt = text.CompileTextRuntime({ MSUFUnitKey = "target", hpTextCenter = fs }, spec, spec.text)
+    for _, writer in ipairs({ "writer", "plainWriter" }) do
+        for _, step in ipairs({ { 25, "-25" }, { 0, "" }, { 25, "-25" } }) do
+            rt.healthMissing = step[1]
+            rt.healthSlots[1][writer](rt.healthSlots[1], 100 - step[1], 100, nil, false, rt)
+            assert(fs:GetText() == step[2], writer .. " deficit of " .. step[1] .. " shows " .. tostring(fs:GetText()))
+        end
+    end
+end
 -- Public health can be paired with a restricted absorb. The combined writer must
 -- forward the suffix to the font string without testing or caching its value.
 if Secrets then
@@ -313,14 +326,16 @@ if Secrets then
             return (left or "") .. body .. (right or "")
         end,
     }
-    local numeric = { UFText = setmetatable({
+    local numeric = { Apply = { Text = function(target, value) target:SetText(value) end }, UFText = setmetatable({
         type = function(value) return Secrets.IsSecret(value) and "number" or type(value) end,
         BreakUpLargeNumbers = Number, AbbreviateNumbers = Short,
     }, { __index = text }) }
+    env.UnitHealthMissing = function() return Secrets.New("number") end
     setfenv(assert(loadfile(folder .. "MSUF_UF_Text_SlotCompile.lua")), env)("MSUF", numeric)
     setfenv(assert(loadfile(path)), env)("MSUF", numeric)
     local function Render(s) return (s:gsub("|H.-|h(.-)|h", "%1")) end
     function fs:SetFormattedText(pattern, ...) visible = Render(string.format(pattern, ...)) end
+    function fs:SetText(value) visible = Render(value) end
     stop = Secrets.Watch(path, { strict = true })
     for _, mode in ipairs({ "value", "icon", customShield, "icon", "value" }) do
         local icon = mode ~= "value"
@@ -344,6 +359,21 @@ if Secrets then
                     rt.healthAbsorb, party.hpTextCenterAbsorbIcon, 0, "GROUP"))
             end
             assert(Group("CURRENTABSORB") == expected and Group("ABSORB") == solo, mode .. " group absorb mismatch")
+        end
+    end
+    -- A restricted deficit of zero shows nothing either.
+    for _, short in ipairs({ true, false }) do
+        party.textCenter, party.hpFullValueShort = "DEFICIT", short
+        core.GF.InvalidateCompiledSpecs("party")
+        spec = core.GF.GetCompiledSpec("party")
+        rt = numeric.UFText.CompileTextRuntime({ hpTextCenter = fs }, spec, spec.text)
+        for _, n in ipairs({ 1250, 0, 1250 }) do
+            amount, visible, rt.healthMissing = n, nil, Secrets.New("number")
+            local expected = n == 0 and "" or short and "-1.25k" or "-1,250"
+            numeric.UFText.UpdateTextSlotsSecret(rt.healthSlots, rt.healthValueSlotCount, 50, nil, "party1", nil, false, rt)
+            assert(visible == expected, "restricted deficit rendered " .. tostring(visible))
+            local group = Render(numeric.UFText.FormatHealthString("DEFICIT", 50, nil, " ", "party1", false, short, nil, false, 0, "GROUP"))
+            assert(group == expected, "restricted group deficit rendered " .. group)
         end
     end
     violations = stop()

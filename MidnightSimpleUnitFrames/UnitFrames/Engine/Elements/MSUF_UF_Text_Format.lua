@@ -64,7 +64,6 @@ local FMT_CACHE = {
   suffix = {},
   pair = {},
   triple = {},
-  deficit = { ["%s"] = "-%s", ["%d"] = "-%d" },
   absorbIconCombined = " + " .. ABSORB_ICON_MARKUP .. " ",
   absorbIconSolo = ABSORB_ICON_MARKUP .. " ",
 }
@@ -676,25 +675,6 @@ local function WritePercentCurMax(slot, cur, maxValue, pct, pctKnown)
   if p then FMT_CACHE.WriteTriple(slot, p, c, m) else FMT_CACHE.WritePair(slot, c, m) end
 end
 
-local function WriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
-  local missing = rt and rt.healthMissing
-  if issecretvalue(missing) == true then
-    local value, valueFormat = SlotFormattedValue(slot, missing)
-    SlotFormatted(slot, FMT_CACHE.deficit[valueFormat] or ("-" .. valueFormat), value)
-    return
-  end
-  if missing ~= nil then
-    local formatted = FormatValue(missing, slot.short, slot.canSecret) or "0"
-    if slot.fs and slot.fs.SetFormattedText then
-      FMT_CACHE.SlotFormattedPlain(slot, "-%s", formatted)
-    else
-      SlotText(slot, "-" .. formatted)
-    end
-    return
-  end
-  SlotText(slot, "")
-end
-
 -- WriteDeficit rationale: docs/uf-responsibility-notes.md.
 -- Old profiles store a boolean. A registered icon stores its path in the same slot.
 -- Never let a path add markup, change the icon's size or escape the Interface directory.
@@ -738,6 +718,30 @@ local function SecretAbsorbText(value, text, prefix, formatted, linkPrefix)
   end
   if formatted and prefix and WrapString then return WrapString(text, prefix, "") end
   return text
+end
+
+-- Full health shows no deficit, like an absent absorb. Empty digits hide the text of a secret zero.
+local function SecretDeficitText(missing, text, formatted)
+  return SecretAbsorbText(missing, text, "-", formatted, "|h-")
+end
+
+local function WriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
+  local missing = rt and rt.healthMissing
+  if issecretvalue(missing) == true then
+    SlotText(slot, SecretDeficitText(missing, FormatValue(missing, slot.short, slot.canSecret),
+      (slot.short and AbbreviateSecretNumber) or (not slot.short and BreakUpLargeNumbers)))
+    return
+  end
+  if missing ~= nil and missing > 0 then
+    local formatted = FormatValue(missing, slot.short, slot.canSecret) or "0"
+    if slot.fs and slot.fs.SetFormattedText then
+      FMT_CACHE.SlotFormattedPlain(slot, "-%s", formatted)
+    else
+      SlotText(slot, "-" .. formatted)
+    end
+    return
+  end
+  SlotText(slot, "")
 end
 
 local function AbsorbDisplayText(slot, absorb, plain)
@@ -849,7 +853,7 @@ end
 
 local function PlainWriteDeficit(slot, cur, maxValue, pct, pctKnown, rt)
   local missing = rt and rt.healthMissing
-  if missing ~= nil then
+  if missing ~= nil and missing > 0 then
     local formatted = SlotValuePlain(slot, missing) or "0"
     if slot.fs and slot.fs.SetFormattedText then
       FMT_CACHE.SlotFormattedPlain(slot, "-%s", formatted)
@@ -1451,7 +1455,8 @@ local function FormatModeString(mode, sCur, sMax, delim, pctStr, hasPct, missing
     if mode == "DEFICIT" then
         local iss = issecretvalue
         if iss and iss(missingVal) then
-            return "-" .. GroupValue(missingVal, shortNumbers)
+            return SecretDeficitText(missingVal, GroupValue(missingVal, shortNumbers),
+                AbbreviateSecretNumber or BreakUpLargeNumbers)
         end
         if missingVal == nil then return "" end
         local m = tonumber(missingVal) or 0
