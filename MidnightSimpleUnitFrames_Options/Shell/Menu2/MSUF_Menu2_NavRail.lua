@@ -413,7 +413,7 @@ local function ConfirmResetHistorySession()
     local s = M.GetHistoryState and M.GetHistoryState() or {}
     if not (s.canResetAll and M.ResetHistorySession) then return end
     local count = SessionChangeCount(s)
-    M.ShowPrompt("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
+    M.ConfirmEditorReset("MSUF2_RESET_HISTORY_SESSION_CONFIRM", {
         text = M.Format("Undo all changes to this profile in this session?\n\nAffected: %s\nChanges undone: %d. Undo and redo will be cleared.",
             M.HistoryAreaNames(M.GetHistorySessionAreas()), count),
         accept = M.Tr("Undo all"),

@@ -33,6 +33,14 @@ local floor = Parts.floor
 local issecretvalue = Parts.issecretvalue
 local max = Parts.max
 
+-- A buff is added to the profile it was asked for: an answer after that profile changed adds nothing.
+local function ForAskedProfile(answer)
+    local profile = MSUF.ProfileRuntime.Identity()
+    return function(text)
+        if MSUF.ProfileRuntime.IsCurrentIdentity(profile) then return answer(text) end
+        M.ShowStatusFeedback("The active profile changed. Review again.", "danger", 4)
+    end
+end
 -- Escape does not answer it: a menu-owned prompt (M.ShowPrompt). Only the
 -- second button picks the entered ID; a replaced question adds nothing.
 local function ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellIDs, suggestedID, spellName)
@@ -40,13 +48,13 @@ local function ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellI
         text = M.Format("%s is active on you with Aura ID %d. Your entered ID is %d. Track both IDs?",
             tostring(spellName or Tr("This buff")), tonumber(suggestedID) or 0, tonumber(spellIDs and spellIDs[1]) or 0),
         accept = Tr("Use both IDs"), cancel = Tr("Entered ID only"), hideOnEscape = false,
-        onAccept = function()
+        onAccept = ForAskedProfile(function()
             local combined, seen = {}, {}
             for i = 1, #(spellIDs or {}) do AddCustomBuffSpellID(combined, seen, spellIDs[i]) end
             AddCustomBuffSpellID(combined, seen, suggestedID)
             AddCustomBuffResolved(refreshPage, kind, specKey, combined)
-        end,
-        onCancel = function() AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs) end,
+        end),
+        onCancel = ForAskedProfile(function() AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs) end),
     })
     return true
 end
@@ -70,7 +78,7 @@ local function ShowCustomBuffPopup(refreshPage, kind, specKey)
     M.ShowPrompt("MSUF2_GF_SPELL_CUSTOM_BUFF_ID", {
         text = Tr("Enter buff Spell ID, link, or name"), accept = Tr("Add"), cancel = CANCEL or Tr("Cancel"),
         input = { maxLetters = 255 },
-        onAccept = function(text) AddCustomBuff(refreshPage, kind, specKey, text or "") end,
+        onAccept = ForAskedProfile(function(text) AddCustomBuff(refreshPage, kind, specKey, text or "") end),
     })
     return true
 end
@@ -208,7 +216,7 @@ function SpellTileGrid:OnMouseUp(tile, button)
         if tile._customBuff then
             local name = tile._info and (tile._info.display or tile._info.name) or tostring(tile._auraName or "")
             local refreshPage, specKey, auraName = self.refreshPage, tile._specKey, tile._auraName
-            M.ShowPrompt("MSUF2_REMOVE_CUSTOM_SPELL_INDICATOR", {
+            M.ConfirmEditorReset("MSUF2_REMOVE_CUSTOM_SPELL_INDICATOR", {
                 text = M.Format("Remove custom buff \"%s\"?", name),
                 accept = DELETE or M.Tr("Delete"),
                 cancel = CANCEL or M.Tr("Cancel"),
