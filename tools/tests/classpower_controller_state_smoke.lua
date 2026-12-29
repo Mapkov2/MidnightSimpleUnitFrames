@@ -603,6 +603,38 @@ do
 end
 print("classpower_controller_state_smoke: background colour PASS")
 
+-- Moving or resizing the row, or its Target copy alone, runs without the painter: the backgrounds stay as it coloured them.
+do
+    local META = 1217607
+    local t = Start("DEMONHUNTER", 3, 17, { showTargetClassPower = true }, { beforeLoad = function()
+        C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+            if id == META then return { spellId = id, auraInstanceID = id, applications = 7, expirationTime = 0 } end
+        end
+    end })
+    local target = CreateFrame("Frame", nil, UIParent)
+    target:SetSize(200, 30)
+    t.ns.UF.frames.target = target
+    local meta = { .9, .1, .2 }
+    MSUF_DB.general.classPowerBgColorOverrides = { SOUL_FRAGMENTS = { .1, .1, .1 }, SOUL_FRAGMENTS_META = meta }
+    MSUF_ClassPower_Apply({ full = true, cdm = true })
+    local copy = assert(t.CP.outputs.target, "the fixture shows no Target copy")
+    local function InMeta(label)
+        for name, view in pairs({ Player = t.CP, Target = copy }) do
+            local red = view.bars[1]._bg.vertexColor[1]
+            assert(red == meta[1], ("%s: the %s row lost its Void Metamorphosis background, red %s"):format(label, name, red))
+        end
+    end
+    InMeta("full refresh")
+    MSUF_DB.bars.targetClassPowerWidth = 140
+    t.ns.ClassPowerConfig.PlaceTarget()
+    InMeta("Target copy placed again")
+    MSUF_DB.bars.classPowerHeight = 9
+    MSUF_ClassPower_Apply({ anchor = true, cdm = true, syncNow = false })
+    assert(t.CP.container:GetHeight() == 9, "the fixture did not lay the row out again")
+    InMeta("row laid out again")
+end
+print("classpower_controller_state_smoke: background of a moved row PASS")
+
 -- A recharging Essence runs on a native timer: its update skips a stable pip, but not a new text format.
 do
     local now, cur, partial = 1000, 4, 300

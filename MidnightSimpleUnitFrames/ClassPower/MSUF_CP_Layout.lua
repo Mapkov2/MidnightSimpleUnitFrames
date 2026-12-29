@@ -487,9 +487,9 @@ builders.LAYOUT = function(E)
                 if CP.ticks[i] then CP_LayoutShown(CP.ticks[i], false) end
             end
         end
-        --- The rune painter recolours only when its gate opens; the pip
-        --- backgrounds were just repainted, so the next rune update owns them
-        --- again.
+        --- The rune painter recolours only when its gate opens; a full layout
+        --- just repainted the pip backgrounds, so the next rune update owns
+        --- them again.
         CP._runeColorVersion = nil
     end
 
@@ -570,8 +570,8 @@ builders.LAYOUT = function(E)
         Layout.Outline()
         Layout.Metrics()
         Layout.Surface()
-        -- Moving a row does not replay the source painter's charged backgrounds.
-        Layout.PlaceBars(geometryOnly and (CP.source or CP).chargedAny)
+        -- No painter follows a geometry pass, so the pip backgrounds it coloured (charged, Void Metamorphosis) stay.
+        Layout.PlaceBars(geometryOnly)
         Layout.Finish()
         return true
     end
