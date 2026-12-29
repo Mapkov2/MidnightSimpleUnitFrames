@@ -27,6 +27,9 @@ end
 -- Points the Spell Indicators page at an aura. Multi-spec selection owns the aura dropdown namespace: switch it
 -- before recording the aura, otherwise a spell from spec B is written under the previously selected spec A.
 local function SelectSpellAura(M, scope, si, specKey, auraName)
+    -- Dropping the searched spell itself still needs its inspection override.
+    local inspected = M.gfSpellInspectSpec and M.gfSpellInspectSpec[scope]
+    if inspected and inspected ~= specKey then M.gfSpellInspectSpec[scope] = nil end
     if si and si.spec == "multi" then
         M.gfSpellMultiSpecSelection = M.gfSpellMultiSpecSelection or {}
         M.gfSpellMultiSpecSelection[scope] = specKey

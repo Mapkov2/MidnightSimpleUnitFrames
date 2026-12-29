@@ -137,6 +137,24 @@ do
     assert(M.Undo() and M.Undo())
     settle()
     assert(before == snapshot(), "undoing both moves left the spell in the profile")
+
+    -- A real preview icon supersedes the search sample, even with the menu still open.
+    local party = M.EnsureDB().gf_party
+    local prior = party.spellIndicators
+    local handle = box:EnsureSpellIndicatorHandle({ specKey = spec, auraName = spell, placed = original.placed }, 1)
+    for _, mode in ipairs({ "multi", spec }) do
+        local records = { [other] = { [aura] = { onlyOwn = true } }, [spec] = { [spell] = { onlyOwn = true } } }
+        party.spellIndicators = { enabled = true, spec = mode, specs = records, multiSpecs = { [spec] = true, [other] = true } }
+        M.gfSpellInspectSpec = { party = other, raid = other }
+        P.SetCurrentSpellAura("party", aura, other)
+        assert(P.EffectiveSpellSpec("party") == other and P.CurrentSpellAura("party") == aura)
+        assert(M.PreviewSelectionBar.SelectHandle(box, handle))
+        P.OnlyMineSet(false)
+        assert(records[other][aura].onlyOwn == true, mode .. ": preview edit changed the search result")
+        assert(records[spec][spell].onlyOwn == false, mode .. ": preview edit missed the picked spell")
+        assert(M.gfSpellInspectSpec.raid == other, "party pick changed raid inspection")
+    end
+    party.spellIndicators = prior
     M.gfSpellInspectSpec = nil
     P.SetCurrentSpellAura("party", spell, spec)
 end
