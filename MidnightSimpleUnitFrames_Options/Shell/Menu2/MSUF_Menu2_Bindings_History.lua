@@ -257,14 +257,13 @@ local function HistoryUIBridge(name, ...)
     local handler = handlers[name] or M[name]
     if handler then return handler(...) end
 end
--- A history restore is a user action, also while closed: a language or group frame provider change it brings back
--- prompts for the reload at once, and a Gameplay step it restores reaches the runtime (History asks its bridge for
--- them whenever one is attached).
-local function ClosedHistoryUIBridge(name, before)
-    if name == "ApplyLocaleSelection" then return handlers.ApplyLocaleSelection() end
-    if name == "CaptureGroupProviders" then return handlers.CaptureGroupProviders() end
-    if name == "ResyncGroupProviders" then return handlers.ResyncGroupProviders(before) end
-    if name == "ApplyGameplay" then return M.ApplyGameplay() end
+-- A history restore is a user action, also while closed: a language, menu look or group frame provider change it
+-- brings back prompts for the reload at once, and a Gameplay step it restores reaches the runtime (History asks its
+-- bridge for them whenever one is attached).
+local closedCalls = KS("ApplyLocaleSelection", "CaptureMenuLook", "ResyncMenuLook", "CaptureGroupProviders", "ResyncGroupProviders",
+    "ApplyGameplay")
+local function ClosedHistoryUIBridge(name, ...)
+    if closedCalls[name] then return HistoryUIBridge(name, ...) end
 end
 H.AttachUI(ClosedHistoryUIBridge)
 -- The core calls back into the menu only while its window is shown: OnShow

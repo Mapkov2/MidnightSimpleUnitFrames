@@ -3,7 +3,7 @@
 -- Closed-state contract of the Options addon (M6.3b ZERO-IDLE): after an open and
 -- a close no menu timer task is pending, no Options frame listens for an event,
 -- the core ApplyService UI bridge is detached, the History bridge answers only the
--- language prompt and the Gameplay runtime apply, and the unit preview refresh
+-- reload prompts and the Gameplay runtime apply, and the unit preview refresh
 -- export is gone. Deferred work
 -- queued before the close (a page refresh, the health change demo steps, the
 -- shared sample paint) is cancelled and never refuses the next request. A write
@@ -12,8 +12,8 @@
 -- closed is applied on the next show, also past a show that combat refused; an
 -- Edit Mode change while closed repaints the Edit Mode button on the next show,
 -- not before; a Gameplay step an undo restores while closed reaches the runtime
--- apply once; a language change an undo brings back while closed prompts for the
--- reload at once, and not again on the next show.
+-- apply once; a language or accent change an undo brings back while closed prompts
+-- for the reload at once, and not again on the next show.
 --
 -- Plain Lua 5.1, repo root as arg 1.
 
@@ -260,7 +260,10 @@ do
     M.HidePrompt(unit)
 end
 
--- An undo is a user action: the language change it brings back while closed prompts for the reload at once, as when open.
+-- An undo is a user action: a language or menu accent change it brings back while closed prompts for the reload at once, as when open.
+local ACCENT, theme = "MSUF2_ACCENT_RELOAD_REQUIRED", M.Theme
+local drawnAccent = theme._menuAccentApplied
+Check(M.SetGeneralValue("menuAccent", "ember"), "the accent change was refused")
 local localePrompts, showPrompt = 0, M.ShowPrompt
 M.ShowPrompt = function(key, ...)
     if key == "MSUF2_LOCALE_RELOAD_REQUIRED" then localePrompts = localePrompts + 1 end
@@ -271,9 +274,17 @@ Check(M.SetGeneralValue("menuLocale", "auto") and localePrompts == 1, "the chang
 Close()
 Check(core.History.Undo(), "the undo of the language change was refused while closed")
 Check(localePrompts == 2, "a language change restored while closed did not prompt at once")
+-- As after a reload with the accent: undoing it leaves the menu drawn in a color that is no longer saved.
+theme._menuAccentApplied = theme.MenuAccentSignature(core.History.EnsureDB().general)
+Check(core.History.Undo() and core.History.EnsureDB().general.menuLocale ~= "deDE" and not M.IsPromptShown(ACCENT),
+    "the undo of the language prompted for the accent")
+Check(core.History.Undo() and M.IsPromptShown(ACCENT), "a menu accent restored while closed did not prompt at once")
+M.HidePrompt(ACCENT)
+theme._menuAccentApplied = drawnAccent
 Check(M.Open(KEY), "the menu did not reopen after the language undo")
 -- Last check: the undo queued a full class power apply that this world cannot run, so no timer runs after it.
 Check(localePrompts == 2, "the reopened menu prompted again for a language change it already prompted for")
+Check(not M.IsPromptShown(ACCENT), "the reopened menu prompted again for the accent")
 print("menu_closed_state_contract_smoke " .. flavor .. ": closed tasks, listeners, bridges, preview export, hidden write "
     .. "via open and restore, deferred demo and sample cancel, look resync (also past a show refused in combat), "
-    .. "Edit Mode toolbar, Gameplay apply and language prompt on a closed undo passed")
+    .. "Edit Mode toolbar, Gameplay apply, language and accent prompt on a closed undo passed")

@@ -1366,6 +1366,7 @@ local function CaptureSetterOnlySettings()
     values.kickReadyShowNameplates = g.kickReadyShowNameplates == true
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
     values.menu = UI("CaptureMenuSettings", g)
+    values.menuLook = UI("CaptureMenuLook", g)
     values.groupProviders = UI("CaptureGroupProviders")
     if MSUF.SwingTimer then values.swingTimers = DeepCopy(db.swingTimers) end
     values.timerBars = MSUF.TimerBars.GetEnabled()
@@ -1421,6 +1422,8 @@ local function ResyncSetterOnlySettings(before, source, resetKind, fullCastbarAp
             end
         end
     end
+    -- After the setters: the MapkoSkin switch is one of them and applies without a reload.
+    UI("ResyncMenuLook", before.menuLook, g)
 end
 local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded)
     if MSUF.ProfileVariants then MSUF.ProfileVariants.Restore(false) end
