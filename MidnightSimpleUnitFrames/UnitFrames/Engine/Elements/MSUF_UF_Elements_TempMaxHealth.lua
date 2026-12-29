@@ -138,10 +138,14 @@ function TempMaxHealth.Apply(frame, spec)
   if not bar then return end
 
   local cfg = Config(frame, spec)
+  local created = bar._msufTempMaxTexture == nil
   Layout(frame, bar, spec)
   SetTexture(bar, cfg and cfg.texture)
   SetColor(bar, cfg)
   bar:Show()
+  -- A finished frame's shape and its fitted texture were laid out without these regions. Only the login's own batch lays
+  -- them out after it.
+  if created and (UF.spawned or not UF.Surface.batch) then UF.Surface.OnVisualChanged(frame, "tempMaxHealth") end
 end
 
 function TempMaxHealth.GetEvents(frame, spec)
