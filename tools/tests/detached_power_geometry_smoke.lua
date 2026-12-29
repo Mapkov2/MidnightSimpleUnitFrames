@@ -100,8 +100,14 @@ local function RunControls()
         if not setting.editorTwin and setting.savedKey == "player.detachedPowerBarWidth" then width = setting end
         if setting.savedKey == "bars.detachedPowerBarWidthMode" then mode = setting end
     end
-    local picker = assert(ui.unitEditorWidgets[mode.key])
-    Choose(picker, "cooldown")
+    -- Without a Cooldown Manager the mode only comes with an imported profile, and its row is listed until Manual is picked.
+    if core.Client.HostsCooldownManager then Choose(assert(ui.unitEditorWidgets[mode.key]), "cooldown")
+    else
+        env.MSUF_DB.bars.detachedPowerBarWidthMode = "cooldown"
+        ui:RefreshSelection()
+        mw:RunTimers()
+    end
+    local picker = assert(ui.unitEditorWidgets[mode.key], "no way out of the saved width mode")
     Check(widthWidget:IsEnabled() == false, "Manual width stayed enabled in Main Cooldowns mode")
     local reasonText = M.Widgets.DisabledReasonText(widthWidget)
     Check(type(reasonText) == "string" and reasonText:find("Manual", 1, true) ~= nil, "missing Width mode: Manual reason")

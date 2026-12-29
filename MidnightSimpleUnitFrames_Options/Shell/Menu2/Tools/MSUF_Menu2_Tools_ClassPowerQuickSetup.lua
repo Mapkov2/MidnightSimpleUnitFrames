@@ -151,8 +151,11 @@ local function QuickApplyPhase1(offsets)
     db.player = db.player or {}
     local bars = db.bars
     local player = db.player
+    -- Without a Cooldown Manager the bars keep the widths these clients can measure, as the width mode lists do (WidthModeValues).
+    local manager = MSUF.Client.HostsCooldownManager == true
     M.Assign(bars, {
-        showClassPower = true, classPowerShowText = true, classPowerWidthMode = "cooldown", detachedPowerBarWidthMode = "cooldown",
+        showClassPower = true, classPowerShowText = true,
+        classPowerWidthMode = manager and "cooldown" or "player", detachedPowerBarWidthMode = manager and "cooldown" or "manual",
         showEleMaelstrom = true, showEbonMight = true, showChargedComboPoints = true, runeShowTime = true, runeShowTimeText = true,
         classPowerOutline = 1,
         -- One-click always opts the managed Player power bar into native smooth

@@ -49,12 +49,13 @@ end
 
 -- Build this cold dropdown list on demand. Imported unavailable targets remain
 -- visible and read-only so merely opening a portable profile never rewrites it.
-function menu.AnchorTargetValues(items, selected, excluded)
+function menu.AnchorTargetValues(items, selected, excluded, supports)
+    supports = supports or menu.SupportsAnchorTarget
     local values = {}
     for i = 1, #items do
         local item = items[i]
         if item.value ~= excluded then
-            if menu.SupportsAnchorTarget(item.value) then
+            if supports(item.value) then
                 values[#values + 1] = item
             elseif item.value == selected then
                 values[#values + 1] = { value = item.value, disabled = true,
@@ -63,6 +64,15 @@ function menu.AnchorTargetValues(items, selected, excluded)
         end
     end
     return values
+end
+
+-- The width modes that measure a Cooldown Manager viewer (castbars: essential; class resource and detached power: cooldown).
+local COOLDOWN_WIDTHS = { essential = true, cooldown = true, utility = true, tracked_buffs = true }
+local function SupportsWidthMode(mode) return not COOLDOWN_WIDTHS[mode] end
+-- The choices of a width mode dropdown: all of them where the client has the viewers, else the list rule above. read() is the saved mode.
+function menu.WidthModeValues(items, read)
+    if main.Client.HostsCooldownManager == true then return items end
+    return function() return menu.AnchorTargetValues(items, read(), nil, SupportsWidthMode) end
 end
 
 function menu.NormalizeGroupScope(scope)

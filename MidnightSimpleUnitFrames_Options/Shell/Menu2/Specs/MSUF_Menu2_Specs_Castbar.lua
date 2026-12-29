@@ -129,10 +129,12 @@ Specs.AddRow("unit.castbar.provider", function(env)
 end)
 
 Specs.AddRow("unit.castbar.width_mode", function(env)
-    local unit, UP, values = env.unit, M.UnitPage, Kit().values.widthSource
+    local unit, UP = env.unit, M.UnitPage
+    local function Read() return ReadWidthSource(unit) end
+    local values = M.WidthModeValues(Kit().values.widthSource, Read)
     return { kind = "dropdown", enabled = MsufOn, reason = BackendReason(unit), dependents = true, values = values,
         row = { "dropdown", "widthMode", "manual", { "Width mode", values, env.width },
-            get = function() return ReadWidthSource(unit) end,
+            get = Read,
             customSetReason = COMPOSITE,
             write = { call = SetValue, keyOnly = true, convert = NormalizeWidthSource,
                 accept = function() return WidthSourceKey(unit) ~= nil end, args = { "MSUF2_CASTBAR_WIDTH_MODE" } }, --[[schema setter: H4.UnitFrameVisuals.21]]
