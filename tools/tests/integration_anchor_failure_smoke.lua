@@ -53,7 +53,8 @@ local function Session(general, provider)
         ProfileBinding = { Migrate = Noop },
         GetCharacterProfileKey = function() return "Tester-Realm" end,
         ClearRetiredProfilerData = Noop, ClearRetiredAssistantData = Noop, MSUF_ApplyModules = Noop,
-        ProfileWorkbench = { CompactStoredPoints = Noop } }
+        ProfileWorkbench = { CompactStoredPoints = Noop },
+        History = { PrepareExternalWrite = Noop, SyncExternalHistoryState = Noop } }
     ns.Require = function(name)
         if name == "MSUF_PixelLayoutRegion" then return function(frame) return frame end end
         if name == "MSUF_InitProfiles" then return Noop end

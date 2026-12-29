@@ -167,13 +167,15 @@ local function ContextColorVirtualOwner(spec, opts)
             if not label:lower():find("color", 1, true) then label = label .. " color" end
         end
         local source = opts.historySource or "menu:context-color-shortcut"
-        self._msuf2ContextColorHistoryActive = M.BeginHistoryTransaction(label, source) == true
+        local _, token = M.BeginHistoryTransaction(label, source)
+        self._msuf2ContextColorHistoryToken = token
     end
     function owner:_msuf2CommitColorInteraction()
         M.RequestRefresh(nil, "context-color") -- the page or editor behind the picker re-reads what the palette wrote
-        if not self._msuf2ContextColorHistoryActive then return end
-        self._msuf2ContextColorHistoryActive = nil
-        if type(M.CommitHistoryTransaction) == "function" then M.CommitHistoryTransaction() end
+        local token = self._msuf2ContextColorHistoryToken
+        if not token then return end
+        self._msuf2ContextColorHistoryToken = nil
+        if M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
     end
     return owner
 end

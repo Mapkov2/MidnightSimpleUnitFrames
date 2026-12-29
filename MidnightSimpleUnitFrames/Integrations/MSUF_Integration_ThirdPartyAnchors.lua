@@ -397,11 +397,14 @@ local function ResolveCooldownConsent(data, enabled)
     if type(data) ~= "table" or data.providerId ~= automaticCooldownProviderId then return end
     if InCombat() then return end
     RememberCooldownConsent(data.providerId, enabled)
+    -- The answer is no undo step: Undo of another change must not take it back.
+    MSUF.History.PrepareExternalWrite()
     -- Written before the layout switch, so its reanchor recompiles the unit
     -- configuration with the class power width source already in place.
     local classPowerAdopted = enabled == true and data.providerId == SUITE_COOLDOWN_ADDON
         and AdoptSuiteClassPowerAnchor()
     MSUF.SetCooldownAnchorEnabled(enabled, false, data.position)
+    MSUF.History.SyncExternalHistoryState()
     if classPowerAdopted then RefreshAdoptedSuiteClassPower() end
 end
 

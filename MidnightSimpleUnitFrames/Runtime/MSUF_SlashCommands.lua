@@ -48,11 +48,15 @@ local SwitchProfile = MSUF.Require("MSUF_SwitchProfile", "Runtime/MSUF_SlashComm
 local DeleteProfile = MSUF.Require("MSUF_DeleteProfile", "Runtime/MSUF_SlashCommands.lua")
 local ResetProfile = MSUF.Require("MSUF_ResetProfile", "Runtime/MSUF_SlashCommands.lua")
 local GetAllProfiles = MSUF.Require("MSUF_GetAllProfiles", "Runtime/MSUF_SlashCommands.lua")
+--- A command writes the active profile without an undo step of its own. RunEnsureDB runs before the write and ends every step of
+--- the menu there, RunApplyAllSettings runs after it and gives the history the new values: Undo of another change keeps them.
 local function MSUF_Chat_RunEnsureDB()
     EnsureDB()
+    MSUF.History.PrepareExternalWrite()
     return true
 end
 local function MSUF_Chat_RunApplyAllSettings()
+    MSUF.History.SyncExternalHistoryState()
     local UF = MSUF and MSUF.UF
     if UF and UF.Apply then
         UF.Apply(nil)

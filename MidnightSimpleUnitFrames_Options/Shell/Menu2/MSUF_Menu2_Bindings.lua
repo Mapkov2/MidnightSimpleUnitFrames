@@ -638,18 +638,17 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
     AttachCommandAction(ctx, colorButton, "color", getRGB, setRGB, metadata)
     local function BeginColorHistory(self)
         if BlockCombatAndRefresh(ctx) then return end
-        if self._msuf2ColorHistoryTransaction then return end
-        if not M.BeginHistoryTransaction then return end
+        if not M.BeginHistoryTransaction or M.IsHistoryTransactionActive(self._msuf2ColorHistoryToken) then return end
         local stepLabel, label = WidgetStepLabel(ctx, self)
-        -- Every pick writes through CaptureWidgetChange: the transaction is announced.
-        if M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true) then
-            self._msuf2ColorHistoryTransaction = true
-        end
+        -- Every pick writes through CaptureWidgetChange: the transaction is announced. The Suite reads the boolean.
+        local started, token = M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true)
+        self._msuf2ColorHistoryTransaction, self._msuf2ColorHistoryToken = started or nil, token
     end
     local function CommitColorHistory(self)
-        if not self._msuf2ColorHistoryTransaction then return end
-        self._msuf2ColorHistoryTransaction = nil
-        M.CommitHistoryTransaction()
+        local token = self._msuf2ColorHistoryToken
+        if not token then return end
+        self._msuf2ColorHistoryTransaction, self._msuf2ColorHistoryToken = nil, nil
+        if M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
     end
     colorButton._msuf2BeginColorInteraction = BeginColorHistory
     colorButton._msuf2CommitColorInteraction = CommitColorHistory

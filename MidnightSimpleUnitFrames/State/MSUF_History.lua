@@ -1578,6 +1578,13 @@ local function FinishPendingHistory(warn)
     if warn then MSUF.Chat("warn", "The settings could not be restored; the history entry was kept.") end
     return false
 end
+-- Before a write that gets no step of its own: a typed command, the answer to a question. The step that is open (a color still
+-- being picked) and one that combat left unfinished end here, so neither takes the write along.
+-- SyncExternalHistoryState() after the write gives the history the new values.
+function M.PrepareExternalWrite()
+    if historyTransaction then M.CommitHistoryTransaction() end
+    return FinishPendingHistory()
+end
 function M.CaptureHistory(label, source, fn, scope)
     if type(fn) ~= "function" then return nil end
     if M.BlockCombatAction() then return false end
