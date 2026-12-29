@@ -248,6 +248,66 @@ for scope, spec in pairs({
         scope .. ": Dispellable by group shows " .. visual.overlayTrigger .. " as overlay and " .. visual.symbol.trigger .. " as symbol")
 end
 
+-- "Dispellable by me" asks for a unit the player can assist: its filter names dispel types, never a reaction. The border,
+-- overlay and symbol of a hostile unit stay off on every Show on, and Any dispel type keeps them.
+do
+    local db, general, friendly, oldAssist = env.MSUF_DB, env.MSUF_DB.general, false, env.UnitCanAssist
+    local asked = 0
+    env.UnitCanAssist = function(_, unit) asked = asked + 1 return unit == "player" or friendly end
+    local keys = { "dispelOutlineMode", "dispelBorderTrigger", "dispelBorderShowOn" }
+    local unitKeys = { "unitDispelOverlayEnabled", "unitDispelOverlayTrigger", "unitDispelSymbolEnabled", "unitDispelSymbolTrigger" }
+    local saved, savedUnit = {}, {}
+    for _, key in ipairs(keys) do saved[key] = general[key] end
+    for _, key in ipairs(unitKeys) do savedUnit[key] = db.target[key] end
+    local function Apply()
+        UF.Config.Refresh()
+        UF.ApplySpec(frame, UF.Config.GetSpec("target"), "MSUF_APPLY", true)
+        A3.RefreshUnit("target")
+        Settle()
+    end
+    local function Shows()
+        return (frame._msufA3DispelActive and "border " or "") .. (frame._msufA3DispelOverlayActive and "overlay " or "")
+            .. (frame._msufA3ClassicDispelSymbolsActive and "symbol" or "")
+    end
+    auras = { Aura(false, 30, "Magic") }
+    general.dispelOutlineMode = 1
+    db.target.unitDispelOverlayEnabled, db.target.unitDispelOverlayTrigger = true, "BORDER"
+    db.target.unitDispelSymbolTrigger = "BORDER"
+    -- With the symbol the lane answers, without it the unit is read directly.
+    for _, symbol in ipairs({ true, false }) do
+        db.target.unitDispelSymbolEnabled = symbol
+        local all = "border overlay " .. (symbol and "symbol" or "")
+        for _, case in ipairs({ { "BY_ME", "BOTH", "", all }, { "BY_ME", "FRIENDLY", "", all },
+            { "BY_ME", "ENEMY", "", (all:gsub("border ", "")) }, { "DISPEL_TYPE", "BOTH", all, all } }) do
+            local trigger, showOn, hostile, assisted = unpack(case)
+            general.dispelBorderTrigger, general.dispelBorderShowOn = trigger, showOn
+            for _, side in ipairs({ false, true }) do
+                friendly = side
+                Apply()
+                local want = side and assisted or hostile
+                assert(Shows() == want, ("%s, Show on %s, %s unit: '%s' instead of '%s'"):format(
+                    trigger, showOn, side and "friendly" or "hostile", Shows(), want))
+            end
+        end
+        -- A duel or mind control flips the side with no aura event.
+        general.dispelBorderTrigger, general.dispelBorderShowOn = "BY_ME", "BOTH"
+        Apply()
+        friendly = false
+        world:FireEvent("UNIT_FACTION", "target")
+        assert(Shows() == "", "the unit turned hostile and keeps: " .. Shows())
+        -- Without a debuff to show the client is never asked for the side.
+        local magic = auras
+        auras, asked = {}, 0
+        Update("ForceUpdate")
+        assert(asked == 0, "a unit without debuffs asked for its side " .. asked .. " times")
+        auras = magic
+    end
+    for _, key in ipairs(keys) do general[key] = saved[key] end
+    for _, key in ipairs(unitKeys) do db.target[key] = savedUnit[key] end
+    env.UnitCanAssist, auras = oldAssist, timed
+    Apply()
+end
+
 -- A lane on the portrait keeps the portrait's place while the portrait is off -----------------------------------------------
 do
     local db, dot = env.MSUF_DB, Aura(false, 30)

@@ -1090,18 +1090,23 @@ local function CompileFrameAuraVisual(spec)
     -- Bars > Show on is Retail's border-only unit filter (CompileDispelSensor in
     -- Auras3/Runtime/MSUF_Auras3_Runtime_DispelConfig.lua): Friendly shows the
     -- border only on a unit the player can assist, Enemy only on one it cannot,
-    -- Both adds nothing. A unit frame's cleanse trigger (Dispellable by me or by
-    -- group, both BY_ME here) already needs a friendly unit, so Enemy compiles
-    -- no border there. Overlay, symbol and stripe keep their own policy even
-    -- when they inherit this trigger.
+    -- Both adds nothing. A cleanse trigger (Dispellable by me or by group, both
+    -- BY_ME here) needs a friendly unit on a unit frame: the client's filter
+    -- names dispel types, never a reaction. Border, overlay and symbol with it
+    -- are Friendly, and Enemy compiles no border. Group frames stay neutral.
+    local cleanseShowOn = spec.scope ~= "group" and "FRIENDLY" or nil
     local borderShowOn = border and border.dispelShowOn
     if borderShowOn ~= "FRIENDLY" and borderShowOn ~= "ENEMY" then borderShowOn = nil end
-    if borderShowOn == "ENEMY" and borderTrigger == "BY_ME" and spec.scope ~= "group" then
-        borderEnabled = false
+    if borderTrigger == "BY_ME" and cleanseShowOn then
+        if borderShowOn == "ENEMY" then borderEnabled = false end
+        borderShowOn = cleanseShowOn
     end
+    if borderEnabled ~= true then borderShowOn = nil end
     local overlayActualTrigger = overlayTrigger == "BORDER" and borderTrigger or overlayTrigger
+    local overlayShowOn = overlayEnabled == true and overlayActualTrigger == "BY_ME" and cleanseShowOn or nil
     local symbolTrigger = NormalizeDispelTrigger(symbol and symbol.trigger, "BORDER")
     if symbolTrigger == "BORDER" then symbolTrigger = borderTrigger end
+    local symbolShowOn = symbolEnabled and symbolTrigger == "BY_ME" and cleanseShowOn or nil
     local needsScan = borderEnabled == true or overlayEnabled == true or stripeEnabled == true or symbolEnabled == true
     if not needsScan then return nil end
     local directVisualEligible = stripeEnabled ~= true and symbolEnabled ~= true
@@ -1117,8 +1122,11 @@ local function CompileFrameAuraVisual(spec)
         overlayEnabled = overlayEnabled == true,
         stripeEnabled = stripeEnabled == true,
         borderTrigger = borderTrigger,
-        -- nil for Both: the runtime then never asks UnitCanAssist.
-        borderShowOn = borderEnabled == true and borderShowOn or nil,
+        -- nil shows on every unit: the runtime then never asks UnitCanAssist.
+        borderShowOn = borderShowOn,
+        overlayShowOn = overlayShowOn,
+        symbolShowOn = symbolShowOn,
+        followsFaction = (borderShowOn or overlayShowOn or symbolShowOn) ~= nil,
         overlayTrigger = overlayActualTrigger,
         directVisualEligible = directVisualEligible == true,
         needsPlayerFlag = borderTrigger == "PLAYER_CAST" or overlayActualTrigger == "PLAYER_CAST",
