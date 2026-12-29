@@ -1096,6 +1096,18 @@ local function HasPoint(id)
     for _, point in ipairs(W.Points(true)) do if point.id == id then return true end end
     return false
 end
+-- An import into this profile saves a version without telling the page: the picker lists it with the import's refresh, also
+-- when it was made while another page showed. The typed name stays.
+for index, away in ipairs({ false, true }) do
+    if away then assert(mw:Select("home")) mw:RunTimers() end
+    local _, id = assert(W.Checkpoint("Before importing settings", true))
+    M.RequestRefresh(nil, "profiles-change")
+    mw:RunTimers()
+    if away then assert(mw:Select("profiles")) mw:RunTimers() end
+    assert(M.cache.profiles == page and Control("version.select").values[2].value == id,
+        "Saved versions misses the version of import " .. index)
+    assert(draft:GetText() == "Pooled draft", "a version saved elsewhere cleared the typed name")
+end
 local savedPoints = W.Points(true)
 local victim = assert(savedPoints[#savedPoints], "no restore point to delete")
 Control("version.select")._msuf2OnValueChanged(victim.id)
