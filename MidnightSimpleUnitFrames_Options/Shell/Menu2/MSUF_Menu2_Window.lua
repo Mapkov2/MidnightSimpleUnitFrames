@@ -619,6 +619,8 @@ local function RestoreMinimizedSlashMenu(frame, immediate)
     return true
 end
 local function HideSlashMenuAndMinibar(frame)
+    -- The minimap button and /msuf close the window without a press inside it: finish a typed number while its row is visible.
+    T.CommitFocusedInput()
     frame = frame or M.frame
     if frame then
         frame._msuf2Closing = true
@@ -1034,6 +1036,7 @@ local function InstallWindowInteractions(state)
     PixelLayoutRegion(grip, "SetHighlightTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     PixelLayoutRegion(grip, "SetPushedTexture", "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnMouseDown", function(_, button)
+        T.CommitFocusedInput() -- the release rebuilds the page
         BeginResizeProxy(button)
     end)
     grip:SetScript("OnMouseUp", function()
