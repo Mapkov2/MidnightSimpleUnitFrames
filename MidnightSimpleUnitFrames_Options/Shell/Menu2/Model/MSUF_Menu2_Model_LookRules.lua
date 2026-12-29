@@ -61,7 +61,7 @@ walk ^barStyle$
 keep ^hlOverride$ ^dispel ^hlDispel ^debuffStripeEnabled$ ^auras%.blizzardDispel ^auras%.%a+%.dispel ^auras%.%a+%.showDispel
 keep [Ff]ontSize$ TextSize$ fontKey$ ^font$ fontOutline$ fontMonochrome$ fontSlug$ ^powerHeight$
 keep ^powerBarHeight$ ^leaderIcon$ ^assistIcon$ ^roleIcon$ ^roleIconShow ^raidMarker$ ^phaseIcon$ ^pvpIcon$ ^readyCheckIcon$
-keep ^resurrectIcon$ ^summonIcon$ ^targetIndicator$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$
+keep ^resurrectIcon$ ^summonIcon$ ^targetIndicator$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$ ^levelText$
 walk ^fontStyle$
 keep ^powerBarEnabled$ ^powerShow%a+$ [Ss]howTooltip$
 keep ^_ %._ ^enabled$ ^hideInClientScene$ ^hideInHousing$ ^hideOffline ^showPartyInRaid$ ^showPlayer$ ^showSolo$
