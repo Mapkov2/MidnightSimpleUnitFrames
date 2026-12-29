@@ -197,7 +197,8 @@ local function EnsureFramePicker()
     CreatePickerSearch(picker)
     --- Close once the pointer has left both the button and the list, the same
     --- forgiving behaviour the quick popups use for their small menus. The
-    --- Forever gamepad navigation (Game/Forever/PadNavigation.lua) holds it open.
+    --- Forever gamepad navigation (Game/Forever/PadNavigation.lua) holds it open
+    --- while the Gamepad UI is on.
     --- A typed query holds it too, until a click lands somewhere else.
     --- Detach OnUpdate on hide so a closed or combat-hidden picker uses 0.0 CPU.
     local function PickerOnUpdate(self)
@@ -207,7 +208,8 @@ local function EnsureFramePicker()
             return
         end
         local owner = self._owner
-        if self._msufPadHeld or (owner and owner:IsMouseOver()) or self:IsMouseOver() then
+        if (self._msufPadHeld and MSUF.PadNavigation.IsGamepadUI())
+            or (owner and owner:IsMouseOver()) or self:IsMouseOver() then
             self._closeAt = nil
         elseif self._search:GetText() ~= "" then
             self._closeAt = nil
