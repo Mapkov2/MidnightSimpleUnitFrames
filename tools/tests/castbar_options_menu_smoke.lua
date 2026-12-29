@@ -835,6 +835,24 @@ local function CheckEditorDetails()
             end
             core.Castbars.FocusKick.FocusKick_ApplyCastState(nil)
         end
+        -- A far drop stays reachable in the menu: both sliders show it instead of their old end.
+        local dragged = CheckPreview("The preview before a far drop")
+        local centerX, centerY = env.UIParent:GetCenter()
+        local getCenter = dragged.GetCenter
+        dragged.GetCenter = function() return centerX + 700, centerY - 640 end
+        MW.FireScript(dragged, "OnDragStart")
+        MW.FireScript(dragged, "OnDragStop")
+        dragged.GetCenter = getCenter
+        Settle()
+        for key, value in pairs({ focusKickIconOffsetX = 700, focusKickIconOffsetY = -640 }) do
+            local setting = assert(rows["general." .. key])
+            assert(ui:Reveal("focus", "Focus kick", setting))
+            ui:RefreshSelection()
+            Settle()
+            local slider = assert(ui.unitEditorWidgets[setting.key], key .. " has no slider")
+            assert(g[key] == value and slider:GetValue() == value, ("%s: saved %s, slider %s, dropped at %d"):format(
+                key, tostring(g[key]), tostring(slider:GetValue()), value))
+        end
         assert(ui:SelectPart("Castbar text", true))
         Settle()
         assert(ui.inspectedKey == "Castbar text" and not isPreview(), "the preview stayed open on another part")

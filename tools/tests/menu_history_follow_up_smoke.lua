@@ -298,14 +298,22 @@ do
     Step("Redo")
     assert(General().focusKickIconOffsetX == 42, "Redo did not restore the focus-kick preview nudge")
     local icon = castbars.Frames.Get("focusKick")
-    -- Live drag can place the icon beyond the preview sliders on either axis.
+    local function Drag(frame, x, y)
+        local getCenter = frame.GetCenter
+        frame.GetCenter = function() return parentX + x, parentY + y end
+        frame:GetScript("OnDragStart")(frame)
+        frame:GetScript("OnDragStop")(frame)
+        frame.GetCenter = getCenter
+    end
+    local function At(what, x, y)
+        local g = General()
+        assert(g.focusKickIconOffsetX == x and g.focusKickIconOffsetY == y,
+            ("%s: saved (%s,%s), expected (%d,%d)"):format(what, tostring(g.focusKickIconOffsetX), tostring(g.focusKickIconOffsetY), x, y))
+    end
+    -- The icon and its preview, the arrow keys and the sliders share one place rule: no step jumps back from a far drop.
     local function NudgeAfterDrag(x, y, key, expectedX, expectedY)
         setPreviewEnabled(false)
-        local getCenter = icon.GetCenter
-        icon.GetCenter = function() return parentX + x, parentY + y end
-        icon:GetScript("OnDragStart")(icon)
-        icon:GetScript("OnDragStop")(icon)
-        icon.GetCenter = getCenter
+        Drag(icon, x, y)
         setPreviewEnabled(true)
         Fresh()
         preview:GetScript("OnKeyDown")(preview, key)
@@ -320,6 +328,39 @@ do
     NudgeAfterDrag(-620, 0, "DOWN", -620, -1)
     NudgeAfterDrag(0, 515, "RIGHT", 1, 515)
     NudgeAfterDrag(0, -515, "LEFT", -1, -515)
+    NudgeAfterDrag(700, 0, "RIGHT", 701, 0)
+    NudgeAfterDrag(-700, 0, "RIGHT", -699, 0)
+    NudgeAfterDrag(0, 640, "UP", 0, 641)
+    -- The right edge of a 5120 wide UI, and the top edge seen from an anchor below the screen centre.
+    NudgeAfterDrag(2400, 0, "RIGHT", 2401, 0)
+    NudgeAfterDrag(0, 1300, "UP", 0, 1301)
+    local limit = core.Gameplay.OFFSET_LIMIT
+    NudgeAfterDrag(limit, limit, "RIGHT", limit, limit)
+    NudgeAfterDrag(limit, limit, "UP", limit, limit)
+    for name, frame in pairs({ icon = icon, preview = preview }) do
+        Drag(frame, 5, 5)
+        Fresh()
+        Drag(frame, 700, -640)
+        At("the dragged " .. name, 700, -640)
+        Step("Undo")
+        At("Undo of the dragged " .. name, 5, 5)
+        Step("Redo")
+        At("Redo of the dragged " .. name, 700, -640)
+        Drag(frame, 2 * limit, -2 * limit)
+        At("the " .. name .. " dropped too far away", limit, -limit)
+    end
+    -- The icon can be dragged in combat; the history is closed then and must neither record nor complain.
+    Drag(icon, 5, 5)
+    Fresh()
+    local complaints = 0
+    local combatMessage = core.PublicGlobals.MSUF_ShowConfigCombatLockMessage
+    core.PublicGlobals.MSUF_ShowConfigCombatLockMessage = function() complaints = complaints + 1 end
+    mw.world:EnterCombat()
+    Drag(icon, 650, 20)
+    mw.world:LeaveCombat()
+    core.PublicGlobals.MSUF_ShowConfigCombatLockMessage = combatMessage
+    At("the icon dragged in combat", 650, 20)
+    assert(complaints == 0, "dragging the icon in combat was refused")
     env.GetCurrentKeyBoardFocus, env.IsControlKeyDown, env.IsShiftKeyDown = oldFocus, oldCtrl, oldShift
     -- The icon and its preview take a shape or width from Undo and Redo as they do from the page that changed it.
     local function Shaped(frame)

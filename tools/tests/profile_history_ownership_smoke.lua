@@ -265,9 +265,9 @@ do
     assert(H.Undo() and env.MSUF_DB.player.width == prev, "Second undo did not restore scalar change")
     H.EndHistorySession("diff-validation")
 end
--- Reset positions, /msuf absorb, the answer to "Attach your unit frames?" and a drag of the live interrupt icon write the profile
--- without a step of their own. Undo and Redo of a menu change before, after or around them move only that change, also when combat
--- closed the menu before its step was complete.
+-- Reset positions, /msuf absorb and the answer to "Attach your unit frames?" write the profile without a step of their own. Undo
+-- and Redo of a menu change before, after or around them move only that change, also when combat closed the menu before its step
+-- was complete. A drag of the live interrupt icon is a step of its own while a history runs, and never part of another one.
 do
     local profile, general = env.MSUF_DB, env.MSUF_DB.general
     local function Written()
@@ -326,6 +326,7 @@ do
         icon.GetCenter = function() return 640, 360 end
         WRITERS["interrupt icon drag"] = function() icon:GetScript("OnDragStop")(icon) end
     end
+    local dragSteps = 0
     for name, command in pairs(WRITERS) do
         for when, change in pairs(CHANGES) do
             profile.player.offsetX, profile.player.width, general.enableAbsorbBar, general.nameFontSize = -111, 333, true, 12
@@ -335,13 +336,25 @@ do
             change(command)
             local written = Written()
             assert(written ~= own, name .. " wrote nothing")
-            assert(H.StartHistorySession("commands") and #H.historyUndo == 1, name .. " " .. when .. ": the change is not the one undo step")
-            assert(H.Undo() and general.nameFontSize == 12, name .. " " .. when .. ": Undo kept the change")
-            assert(Written() == written, name .. " " .. when .. ": Undo took the command back, " .. Written() .. " instead of " .. written)
-            assert(H.Redo() and general.nameFontSize == 21 and Written() == written, name .. " " .. when .. ": Redo changed more than its step")
+            local steps, moved = H.StartHistorySession("commands") and #H.historyUndo, 0
+            for _ = 1, steps do
+                local size, place = general.nameFontSize, Written()
+                assert(H.Undo(), name .. " " .. when .. ": Undo refused")
+                if Written() ~= place then
+                    moved = moved + 1
+                    assert(general.nameFontSize == size, name .. " " .. when .. ": Undo took the command back with the change")
+                end
+            end
+            assert(steps == moved + 1 and general.nameFontSize == 12, name .. " " .. when .. ": the change is not one undo step")
+            assert(moved == 0 or name == "interrupt icon drag" and Written() == own, name .. " " .. when .. ": Undo took the command back, "
+                .. Written() .. " instead of " .. written)
+            for _ = 1, steps do assert(H.Redo(), name .. " " .. when .. ": Redo refused") end
+            assert(general.nameFontSize == 21 and Written() == written, name .. " " .. when .. ": Redo changed more than its steps")
+            dragSteps = dragSteps + moved
             H.EndHistorySession("commands")
         end
     end
+    assert(not WRITERS["interrupt icon drag"] or dragSteps >= 4, "a drag of the interrupt icon beside the open menu is no undo step")
     H.ClearHistory()
     api.MSUF_CreateFactoryDefaultProfile = factory
 end

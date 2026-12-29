@@ -70,12 +70,6 @@ local function Clamp(value, minValue, maxValue)
     return value
 end
 
-local function Round(value)
-    value = tonumber(value) or 0
-    if value >= 0 then return math.floor(value + 0.5) end
-    return math.ceil(value - 0.5)
-end
-
 local function ResolveTextSize(general)
     local configured = tonumber(general.focusKickTextSize)
     if configured then return Clamp(configured, 8, 24) end
@@ -357,6 +351,27 @@ local function IconLayoutCurrent(general)
         and iconFrame._msufFocusKickLayoutY == general.focusKickIconOffsetY
 end
 
+--- Saves the icon's place and moves the icon and an open preview there; a nil axis keeps its value.
+--- Both drags and the arrow keys take the range of the movable Gameplay frames, as the menu's X and Y sliders do.
+local function SavePlace(x, y)
+    local general = EnsureOptions()
+    local ClampOffset = MSUF.Gameplay.ClampOffset
+    if x then general.focusKickIconOffsetX = ClampOffset(x) end
+    if y then general.focusKickIconOffsetY = ClampOffset(y) end
+    Config.Invalidate()
+    ApplyIconLayout()
+    if refreshPreviewLayout then refreshPreviewLayout() end
+end
+
+--- Saves where the icon or its preview was dropped; false when the client gives no coordinates.
+local function SaveDroppedPlace(frame)
+    local centerX, centerY = frame:GetCenter()
+    local parentX, parentY = anchorFrame:GetCenter()
+    if not (centerX and centerY and parentX and parentY) then return false end
+    SavePlace(centerX - parentX, centerY - parentY)
+    return true
+end
+
 local function EnsureIconFrame()
     if iconFrame then return iconFrame end
 
@@ -402,21 +417,13 @@ local function EnsureIconFrame()
     end)
     iconFrame:SetScript("OnDragStop", function(frame)
         frame:StopMovingOrSizing()
-
-        local general = EnsureOptions()
-        local centerX, centerY = frame:GetCenter()
-        local parentX, parentY = anchorFrame:GetCenter()
-        if centerX and centerY and parentX and parentY then
-            -- Moved on the live frame, outside the menu: no undo step, and Undo of another change keeps the place.
-            MSUF.History.PrepareExternalWrite()
-            general.focusKickIconOffsetX = Round(centerX - parentX)
-            general.focusKickIconOffsetY = Round(centerY - parentY)
-            MSUF.History.SyncExternalHistoryState()
-            Config.Invalidate()
-        end
-
-        ApplyIconLayout()
-        if refreshPreviewLayout then refreshPreviewLayout() end
+        -- One undo step while the menu or Edit Mode keeps a history. Else, and in combat, where the history takes no step and a
+        -- focus cast can show the icon as well, Undo of another change keeps the place.
+        local history = MSUF.History
+        local historyStarted = not MSUF.Util.InCombat() and UndoBeginChange("castbar", "focus", "Move") == true
+        if not historyStarted then history.PrepareExternalWrite() end
+        if not SaveDroppedPlace(frame) then ApplyIconLayout() end
+        if historyStarted then UndoCommitChange() else history.SyncExternalHistoryState() end
     end)
 
     ApplyIconLayout()
@@ -516,16 +523,11 @@ local function NudgePreview(deltaX, deltaY)
     local historyStarted = UndoBeginChange("castbar", "focus", "Move") == true
     local step = (IsControlKeyDown and IsControlKeyDown()) and 10
         or ((IsShiftKeyDown and IsShiftKeyDown()) and 5 or 1)
-    -- Live drag can place the other axis outside the preview limits.
     if deltaX ~= 0 then
-        general.focusKickIconOffsetX = Clamp(Round((general.focusKickIconOffsetX or 0) + deltaX * step), -500, 500)
+        SavePlace((general.focusKickIconOffsetX or 0) + deltaX * step)
     else
-        general.focusKickIconOffsetY = Clamp(Round((general.focusKickIconOffsetY or 0) + deltaY * step), -500, 500)
+        SavePlace(nil, (general.focusKickIconOffsetY or 0) + deltaY * step)
     end
-
-    Config.Invalidate()
-    ApplyIconLayout()
-    if refreshPreviewLayout then refreshPreviewLayout() end
     SetPreviewSelected(true)
     if historyStarted then UndoCommitChange() end
     return true
@@ -641,17 +643,7 @@ local function EnsurePreviewFrame()
         frame:StopMovingOrSizing()
         if not previewEnabled then return end
 
-        local general = EnsureOptions()
-        local centerX, centerY = frame:GetCenter()
-        local parentX, parentY = anchorFrame:GetCenter()
-        if centerX and centerY and parentX and parentY then
-            general.focusKickIconOffsetX = Clamp(Round(centerX - parentX), -500, 500)
-            general.focusKickIconOffsetY = Clamp(Round(centerY - parentY), -500, 500)
-            Config.Invalidate()
-            ApplyIconLayout()
-            if refreshPreviewLayout then refreshPreviewLayout() end
-            SetPreviewSelected(true)
-        end
+        if SaveDroppedPlace(frame) then SetPreviewSelected(true) end
         if frame._msufFocusKickHistoryDrag then UndoCommitChange() end
         frame._msufFocusKickHistoryDrag = nil
     end)
