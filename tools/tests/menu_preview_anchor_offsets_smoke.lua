@@ -539,4 +539,59 @@ do
         assert(label:GetText() == (index == 1 and "Cat Form" or core.Translate("Stance")), "stance preview lost the active form or fallback")
     end
 end
+if client == "Forever" then
+    -- The ring can leave the selected text slot before Y starts moving it.
+    Pick(unitUI, "HP Text")
+    local power, hp = unit.handlePowerRight, unit.handleHPRight
+    local env, pad, input = mw.env, assert(core.PadNavigation)
+    local methods = mw.world.widgets.Methods
+    env.InputUtil = { IsGamepadUIEnabled = function() return true end }
+    env.IsModifierKeyDown = function() return false end
+    methods.EnableGamePadButton = function(self, on) if on then input = self end end
+    methods.EnableGamePadStick = function() end
+    env.GameTooltip = false
+    for _, handle in ipairs({ power, hp }) do
+        function handle:MouseDown(button) World.FireScript(self, "OnMouseDown", button) end
+        function handle:MouseUp(button) World.FireScript(self, "OnMouseUp", button) end
+    end
+    function power:GetRect() return 1000, 500, 40, 20 end
+    function hp:GetRect() return 1000, 540, 40, 20 end
+    M.ResumeForeverPadNavigation()
+    assert(pad.SelectControl(power) and pad.IsCapturing())
+    local now = env.GetTime()
+    env.GetTime = function() return now end
+    local function Press(button)
+        now = now + 0.2
+        World.FireScript(input, "OnGamePadButtonDown", button)
+        World.FireScript(input, "OnGamePadButtonUp", button)
+    end
+    local function Nudge(powerY, hpY)
+        Press("PAD4")
+        Press("PADDUP")
+        assert(player.powerTextRightOffsetY == powerY and player.hpTextRightOffsetY == hpY,
+            ("Y moved power/HP to %s/%s, expected %s/%s"):format(player.powerTextRightOffsetY, player.hpTextRightOffsetY, powerY, hpY))
+        Press("PAD4")
+    end
+    local powerY, hpY = player.powerTextRightOffsetY, player.hpTextRightOffsetY
+    Press("PAD1")
+    assert(unit._selectedHandle == power and not M.previewHandleDriver)
+    Nudge(powerY + 1, hpY)
+    Press("PADDUP")
+    assert(pad.GetSelection() == hp and unit._selectedHandle == power)
+    Nudge(powerY + 1, hpY + 1)
+    assert(unit._selectedHandle == hp and pad.GetSelection() == hp)
+    local plus = unitBar.axisX.plusButton
+    function plus:GetRect() return 1100, 500, 20, 20 end
+    plus:EnableMouse(true)
+    assert(pad.SelectControl(plus))
+    Nudge(powerY + 1, hpY + 2)
+    -- A resting pointer over both handles must not turn Y into a mouse pick.
+    function hp:GetRect() return 1000, 512, 40, 20 end
+    local scale = hp:GetEffectiveScale()
+    cursorX, cursorY = 1010 * scale, 516 * scale
+    assert(barAPI.SelectHandle(unit, power) and pad.SelectControl(hp))
+    assert(M.PreviewHelpers.PickPreviewOverlap(unit, hp, unit.handles), "expected overlapping handles")
+    Nudge(powerY + 1, hpY + 3)
+    assert(unit._selectedHandle == hp and pad.GetSelection() == hp and not M.Widgets.IsDropdownOpen())
+end
 print("PASS: " .. client .. " preview aura anchors, text slots, shared offsets and axis snapping")

@@ -646,21 +646,20 @@ local function SetMoveMode(enabled)
     Haptic("mode")
 end
 
--- A preview handle the preview has not selected yet: Y selects it the way a
--- click does (the box takes it as _selectedHandle), so it can move at once.
--- Only element handles are clicked, never a chip or a bar button (Reset). An
--- aura icon of the unit preview forwards its clicks to its element's handle
--- (_msufDragProxyHandle); Y selects that handle.
-local function SelectPreviewHandle(control)
+-- Y selects the highlighted handle or its proxy like LB/RB, independent of the mouse pointer.
+-- Bar buttons and layer chips keep the preview's current selection.
+local function PrepareMove(control)
     local box = PreviewOwner(control)
-    if not box then return false end
-    local proxied = control._msufDragProxyHandle
-    local handle = IsPreviewHandle(box, control) and control or (IsPreviewHandle(box, proxied) and proxied) or nil
-    if not handle or not handle:IsObjectType("Button") or type(handle.MouseDown) ~= "function" then
-        return false
+    if box and box._selectedHandle ~= control then
+        local proxy = control._msufDragProxyHandle
+        local handle = IsPreviewHandle(box, control) and control or (proxy and IsPreviewHandle(box, proxy) and proxy)
+        if handle and handle ~= box._selectedHandle then
+            local menu = MSUF.Optional("MSUF2")
+            local bar = type(menu) == "table" and menu.PreviewSelectionBar
+            if not (bar and type(bar.SelectHandle) == "function") then return false end
+            if not bar.SelectHandle(box, handle, "keyboard") or box._selectedHandle ~= handle then return false end
+        end
     end
-    handle:MouseDown("LeftButton")
-    handle:MouseUp("LeftButton")
     return NudgeMode() ~= nil
 end
 
@@ -982,7 +981,7 @@ local function OnButtonDown(_, button)
     elseif button == ALTERNATE then
         Accept(scope, "RightButton")
     elseif button == MOVE then
-        if moveMode or NudgeMode() or SelectPreviewHandle(current) then
+        if moveMode or PrepareMove(current) then
             SetMoveMode(not moveMode)
         elseif not OpenSearch(scope, options) then
             Bump()
