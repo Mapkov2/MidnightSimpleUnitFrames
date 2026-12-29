@@ -307,8 +307,10 @@ local function ApplyIconLayout()
     local width = Clamp(general.focusKickIconWidth, 16, 128)
     local height = Clamp(general.focusKickIconHeight, 16, 128)
 
-    if general.focusKickIconAnchor and general.focusKickIconAnchor ~= "none" and IsFocusKickEnabled() then
-        anchorFrame = MSUF.EditModeController.Registry.AnchorParent(iconFrame, general.focusKickIconAnchor, "CENTER")
+    -- An off tracker follows no frame.
+    local anchor = IsFocusKickEnabled() and general.focusKickIconAnchor or "none"
+    if anchor ~= "none" then
+        anchorFrame = MSUF.EditModeController.Registry.AnchorParent(iconFrame, anchor, "CENTER")
     elseif anchorFrame ~= ParentFrame then
         MSUF.EditModeController.Registry.ReleaseAnchor(iconFrame)
         anchorFrame = ParentFrame
@@ -326,6 +328,7 @@ local function ApplyIconLayout()
     iconFrame._msufFocusKickLayoutShape = general.focusKickIconShape
     iconFrame._msufFocusKickLayoutW = general.focusKickIconWidth
     iconFrame._msufFocusKickLayoutH = general.focusKickIconHeight
+    iconFrame._msufFocusKickLayoutAnchor = anchor
     iconFrame._msufFocusKickLayoutX = general.focusKickIconOffsetX
     iconFrame._msufFocusKickLayoutY = general.focusKickIconOffsetY
     iconFrame._msufFocusKickLayoutValid = true
@@ -349,6 +352,7 @@ local function IconLayoutCurrent(general)
         and iconFrame._msufFocusKickLayoutShape == general.focusKickIconShape
         and iconFrame._msufFocusKickLayoutW == general.focusKickIconWidth
         and iconFrame._msufFocusKickLayoutH == general.focusKickIconHeight
+        and iconFrame._msufFocusKickLayoutAnchor == (general.focusKickIconAnchor or "none")
         and iconFrame._msufFocusKickLayoutX == general.focusKickIconOffsetX
         and iconFrame._msufFocusKickLayoutY == general.focusKickIconOffsetY
 end
@@ -664,6 +668,9 @@ refreshPreviewLayout = function()
     end
 
     local general = EnsureOptions()
+    -- The preview stands on the icon's anchor, and a profile switch changes that one without the options path.
+    EnsureIconFrame()
+    if not IconLayoutCurrent(general) then ApplyIconLayout() end
     local frame = EnsurePreviewFrame()
     local width = Clamp(general.focusKickIconWidth, 16, 128)
     local height = Clamp(general.focusKickIconHeight, 16, 128)

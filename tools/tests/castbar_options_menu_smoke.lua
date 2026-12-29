@@ -784,6 +784,7 @@ local function CheckEditorDetails()
             local _, _, _, x = shown:GetPoint(1)
             assert(shown:GetWidth() == g.focusKickIconWidth and x == g.focusKickIconOffsetX,
                 step .. ": the preview does not show the saved size and place")
+            return shown
         end
         -- The preview belongs to the tracker: Undo of switching it on closes both.
         Write("enableFocusKickIcon", true)
@@ -816,6 +817,24 @@ local function CheckEditorDetails()
         g.focusKickIconWidth = width
         core.PublicGlobals.MSUF_Castbars_OnSettingsChanged("editor castbars test")
         CheckPreview("A profile with another size")
+        -- Another anchor with the same offsets is another place: the open preview moves at once, the icon with its next cast.
+        local icon = core.Castbars.Frames.Get("focusKick")
+        for _, anchor in ipairs({ "player", "target", "none" }) do
+            g.focusKickIconAnchor = anchor
+            core.PublicGlobals.MSUF_Castbars_OnSettingsChanged("editor castbars test")
+            local preview = CheckPreview("A profile with the anchor " .. anchor)
+            core.Castbars.FocusKick.FocusKick_ApplyCastState({ active = true, icon = 136243 })
+            local wanted = env.UIParent
+            if anchor ~= "none" then
+                wanted = core.EditModeController.Registry.AnchorParent(icon, anchor, "CENTER")
+                assert(wanted._msufFollows == core.UF.frames[anchor], "the fixture has no " .. anchor .. " frame to stand on")
+            end
+            for name, frame in pairs({ icon = icon, preview = preview }) do
+                local _, parent = frame:GetPoint(1)
+                assert(parent == wanted, "a profile with the anchor " .. anchor .. " left the " .. name .. " on the last one")
+            end
+            core.Castbars.FocusKick.FocusKick_ApplyCastState(nil)
+        end
         assert(ui:SelectPart("Castbar text", true))
         Settle()
         assert(ui.inspectedKey == "Castbar text" and not isPreview(), "the preview stayed open on another part")
