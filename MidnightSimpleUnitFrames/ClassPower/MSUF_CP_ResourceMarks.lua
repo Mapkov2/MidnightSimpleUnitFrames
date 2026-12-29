@@ -457,7 +457,8 @@ local function Refresh(minMana, minPlayer, sampleManaMax)
             if rule.mode == "SPELL" then value = MSUF.CPBuilders.ResourceMarkCost(rule.spellID, power) end
             local absolute = rule.mode == "ABSOLUTE" or rule.mode == "SPELL"
             local maximum
-            if sampleManaMax and rule.target == "ALTMANA" then maximum = sampleManaMax
+            if sampleManaMax and rule.target ~= "CLASS" then
+                maximum = rule.target == "ALTMANA" and sampleManaMax or host._msufPowerMax
             elseif minMana and rule.target ~= "CLASS" and power == 0 then maximum = manaMax
             elseif minPlayer and rule.target == "PLAYER" and power == playerPower then maximum = playerMax
             elseif power ~= STAGGER then maximum = UnitPowerMax(unit, power) end

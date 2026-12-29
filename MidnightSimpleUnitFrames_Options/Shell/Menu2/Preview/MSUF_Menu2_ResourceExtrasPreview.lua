@@ -202,7 +202,11 @@ function Extras.PaintOnFrame(st)
     else
         local _
         _, class = UnitClass("player")
-        powerType, token = UnitPowerType("player")
+        if box._playerManaSourcePreviewActive then
+            powerType, token = 0, "MANA"
+        else
+            powerType, token = UnitPowerType("player")
+        end
         pain, arcane = bars.showIgnorePain == true and class == "WARRIOR", bars.showArcaneWindow == true and class == "MAGE"
     end
     if not HAS_EXTRA_AURAS then pain, arcane = false, false end

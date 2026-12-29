@@ -160,9 +160,58 @@ do
         count, fraction = Position(entry.extrasPainter.owner.targetPowerBar)
         assert(count == 1 and math.abs(fraction - .5) < .001, part .. ": 50 energy moved with the mana mark")
     end
-    mw.env.C_CurveUtil = curves
     altMana.enabled = false
     assert(Marks("Resource marks", "own") == 0, "a disabled Alternative mana mark stayed")
+    do
+        local env, config = mw.env, mw.env.MSUF_DB.player
+        local exists, power, powerMax = env.UnitExists, env.UnitPower, env.UnitPowerMax
+        local source, energy = config.playerPowerSource, env.UnitPowerType
+        local maximum, current = 1000, 600
+        env.UnitExists = function(unit) return unit == "player" or exists(unit) end
+        env.UnitPowerType = function() return 0, "MANA" end
+        env.UnitPowerMax = function(_, id) return id == 0 and maximum or 100 end
+        env.UnitPower = function(_, id) return id == 0 and current or 40 end
+        player.threshold = true
+        local function PlayerMark(mode, value, direction, expected, red)
+            player.mode, player.value, player.direction = mode, value, direction
+            Marks("Resource marks", "own")
+            local bar = entry.extrasPainter.owner.targetPowerBar
+            local _, high = bar:GetMinMaxValues()
+            local count, fraction = Position(bar)
+            assert(bar:IsShown() and high == maximum and bar:GetValue() == current, "Player bar " .. bar:GetValue() .. "/" .. high)
+            assert(count == 1 and math.abs(fraction - expected) < .00001,
+                mode .. " " .. value .. "/" .. high .. " at " .. tostring(fraction))
+            local r, g, b = bar:GetStatusBarColor()
+            assert((r == 1 and g == 0 and b == 0) == red, "wrong Player power threshold " .. direction)
+        end
+        PlayerMark("PERCENT", 50, "ABOVE", .5, true)
+        PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+        maximum, current = 2000, 800
+        PlayerMark("ABSOLUTE", 50, "ABOVE", .025, true)
+        PlayerMark("ABSOLUTE", 50, "BELOW", .025, false)
+        PlayerMark("PERCENT", 50, "ABOVE", .5, false)
+        local ownership = mw.core.ClassPowerOwnership
+        local override = ownership.playerManaOverride
+        env.UnitPowerType = energy
+        config.playerPowerSource, ownership.playerManaOverride, player.resource = "MANA", true, "MANA"
+        PlayerMark("ABSOLUTE", 1000, "BELOW", .5, true)
+        config.playerPowerSource, ownership.playerManaOverride, player.resource = "AUTO", false, "ENERGY"
+        maximum, current = 150, 90
+        env.UnitPowerMax = function() return maximum end
+        env.UnitPower = function() return current end
+        PlayerMark("ABSOLUTE", 75, "ABOVE", .5, true)
+        PlayerMark("ABSOLUTE", 120, "ABOVE", .8, false)
+        PlayerMark("PERCENT", 50, "ABOVE", .5, true)
+        config.playerPowerSource, ownership.playerManaOverride, player.resource = "MANA", true, "ALL"
+        maximum, current = 100, 60
+        env.UnitPowerMax = function() return 0 end
+        PlayerMark("ABSOLUTE", 50, "ABOVE", .5, true)
+        ownership.playerManaOverride = override
+        env.UnitExists, env.UnitPower, env.UnitPowerMax = exists, power, powerMax
+        config.playerPowerSource = source
+        player.threshold = false
+    end
+    mw.env.C_CurveUtil = curves
     if client == "Mainline" then
         local player, box = mw.env.MSUF_DB.player, ui.unitBox
         local oldSource, oldEnabled, oldSpec = player.playerPowerSource, bars.showClassPower, M._msuf2ClassPowerPreviewSpecKey
