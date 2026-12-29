@@ -43,6 +43,7 @@ local ResetUnitframeColors = Parts.ResetUnitframeColors
 local RowColorAt = Parts.RowColorAt
 local RowMeta = Parts.RowMeta
 local Schema = Parts.Schema
+local SavedDefault = Parts.SavedDefault
 local SchemaRows = Parts.SchemaRows
 local ScopeHasOverride = Parts.ScopeHasOverride
 local SetControlEnabled = Parts.SetControlEnabled
@@ -200,7 +201,7 @@ function Build.Background(ctx, b)
             end
             refreshBackgroundPreview()
         end,
-        nil, nil, Meta("general.classBarBg"), { 0, 0, 0 }), "unitColors")
+        nil, nil, Meta("general.classBarBg"), SavedDefault("general", "classBarBg", 0, 0, 0)), "unitColors")
     ValueToggleAt(ctx, background, "Custom color in Dark Mode", 12, -280,
         function() return G().darkBgCustomColor == true end,
         { write = { source = G, boolean = true, after = ApplyBackgroundColorPreview
@@ -319,7 +320,7 @@ function Build.Unit(ctx, b)
     local function NPCRows(values, columns, xStep, y, yStep)
         local rows = {}
         for i, value in ipairs(values) do
-            rows[i] = { "color", value.key, { value.dr, value.dg, value.db }, { value.label },
+            rows[i] = { "color", value.key, SavedDefault("npcColors", value.key, value.dr, value.dg, value.db), { value.label },
                 position = { 12 + ((i - 1) % columns) * xStep, y - floor((i - 1) / columns) * yStep },
                 apiGet = "GetNPCColor", apiSet = "SetNPCColor", arg = value.key, path = "npc.color." .. tostring(value.key) }
         end
@@ -327,18 +328,19 @@ function Build.Unit(ctx, b)
     end
     local reactions = NPCRows(COLOR_DATA.NPC_ROWS, 1, 0, -10, 36)
     -- Any saved pet color replaces the reaction color of the pet's health bar, so the default is none.
-    local petDefault = { 0, 0.8, 0, reset = function()
+    local petDefault = SavedDefault("general", "petFrameColor", 0, 0.8, 0)
+    petDefault.reset = function()
         ClearRGB(G(), "petFrameColor")
         ApplyUnitframeColorWithReload()
-    end }
+    end
     local pet = { "color", "pet", petDefault, { "Pet Frame Color" }, position = { rightX, -10 - down },
         apiGet = "GetPetFrameColor", apiSet = "SetPetFrameColor", path = "api.SetPetFrameColor" }
     reactions[#reactions + 1] = pet
     local tapped
     -- Tagged colors read their own stored kind: the general getter falls back to enemy red.
     if tap then
-        tapped = { "color", "tapped", { 0.5, 0.5, 0.5 }, { "Tagged by others" }, position = { 12, -154 },
-            path = "npc.color.tapped",
+        tapped = { "color", "tapped", SavedDefault("npcColors", "tapped", 0.5, 0.5, 0.5), { "Tagged by others" },
+            position = { 12, -154 }, path = "npc.color.tapped",
             get = function()
                 local colors = DB().npcColors
                 local stored = type(colors) == "table" and colors.tapped or nil
@@ -620,10 +622,10 @@ local function FillGameplay(ctx, gameplay, rows)
 end
 function Build.Gameplay(ctx, b)
     local rows = {
-        { "color", "combatTimerColor", { 1, 1, 1 }, { "Combat timer text color" }, position = { 12, -10 },
-            path = "table.combatTimerColor", source = Gameplay, apply = ApplyGameplayColors },
-        { "color", "combatStateEnterColor", { 1, 1, 1 }, { "Combat Enter text color" }, position = { 12, -46 },
-            path = "gameplay.combat_enter_color", source = Gameplay,
+        { "color", "combatTimerColor", SavedDefault("gameplay", "combatTimerColor", 1, 1, 1), { "Combat timer text color" },
+            position = { 12, -10 }, path = "table.combatTimerColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "combatStateEnterColor", SavedDefault("gameplay", "combatStateEnterColor", 1, 1, 1), { "Combat Enter text color" },
+            position = { 12, -46 }, path = "gameplay.combat_enter_color", source = Gameplay,
             customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
             companionWrites = { "gameplay.combatStateLeaveColor" },
             set = function(r, g, c)
@@ -632,12 +634,12 @@ function Build.Gameplay(ctx, b)
                 if gp.combatStateColorSync then SetTableRGB(gp, "combatStateLeaveColor", r, g, c) end
                 ApplyGameplayColors()
             end },
-        { "color", "combatStateLeaveColor", { 0.7, 0.7, 0.7 }, { "Combat Leave text color" }, position = { 12, -82 },
-            path = "table.combatStateLeaveColor", source = Gameplay, apply = ApplyGameplayColors },
-        { "color", "crosshairInRangeColor", { 0, 1, 0 }, { "Crosshair in-range color" }, position = { 12, -142 },
-            path = "table.crosshairInRangeColor", source = Gameplay, apply = ApplyGameplayColors },
-        { "color", "crosshairOutRangeColor", { 1, 0, 0 }, { "Crosshair out-of-range color" }, position = { 12, -178 },
-            path = "table.crosshairOutRangeColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "combatStateLeaveColor", SavedDefault("gameplay", "combatStateLeaveColor", 0.7, 0.7, 0.7), { "Combat Leave text color" },
+            position = { 12, -82 }, path = "table.combatStateLeaveColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "crosshairInRangeColor", SavedDefault("gameplay", "crosshairInRangeColor", 0, 1, 0), { "Crosshair in-range color" },
+            position = { 12, -142 }, path = "table.crosshairInRangeColor", source = Gameplay, apply = ApplyGameplayColors },
+        { "color", "crosshairOutRangeColor", SavedDefault("gameplay", "crosshairOutRangeColor", 1, 0, 0), { "Crosshair out-of-range color" },
+            position = { 12, -178 }, path = "table.crosshairOutRangeColor", source = Gameplay, apply = ApplyGameplayColors },
     }
     Parts.SwatchSection(ctx, b, "colors_gameplay", "Combat Feedback", 310, rows, function(body, specs)
         FillGameplay(ctx, body, specs)

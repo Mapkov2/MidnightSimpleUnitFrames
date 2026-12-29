@@ -9,6 +9,10 @@ local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocM
     beforeCore = function(world)
         MenuWorld.InstallNativeUnitInputs(world)
         local client = world.env
+        -- A client decodes the shipped factory profile; without the codec a new profile would show the runtime's fallbacks.
+        local Codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+        rawset(client, "C_EncodingUtil", Codec.New())
+        client.Enum.CompressionMethod, client.Enum.CompressionLevel = Codec.CompressionMethod, Codec.CompressionLevel
         client.C_ClassColor = { GetClassColor = function(token)
             if token == "MAGE" then return { GetRGB = function() return .25, .78, .92 end } end
         end }
@@ -27,6 +31,12 @@ local function Settle()
         mw:RunTimers(1000)
     end
     M.Theme.StopAllMenuAnimations()
+end
+-- Where the page looks up a swatch's shipped color.
+local shippedAt, readDefault = {}, core.Defaults.Get
+core.Defaults.Get = function(owner, key)
+    shippedAt[tostring(owner) .. "." .. tostring(key)] = true
+    return readDefault(owner, key)
 end
 local buildPainter, paletteHint = M.ColorPainter.Build
 M.ColorPainter.Build = function(...)
@@ -134,17 +144,42 @@ do
     general.aurasCooldownTextUseBuckets = oldBuckets
     RefreshPage()
 end
-local marked = {}
-for name, control in pairs(swatches) do
-    if control._msuf2ColorModified then marked[#marked + 1] = name end
+core.Defaults.Get = readDefault
+local function Marked()
+    local marked = {}
+    for name, control in pairs(swatches) do
+        if control._msuf2ColorModified then marked[#marked + 1] = name end
+    end
+    table.sort(marked)
+    return table.concat(marked, ", ")
 end
-table.sort(marked)
-Check(#marked == 0, "untouched swatches are marked as modified: " .. table.concat(marked, ", "))
+Check(Marked() == "", "untouched swatches are marked as modified: " .. Marked())
+-- A section's reset button brings the same colors as a right-click on each of its swatches. The class colors are left out:
+-- their reset is the way back to the game's own colors, beside the button for the shipped darker ones.
+M.ClearHistory()
+for _, path in ipairs({ "appearance.gradient.reset", "bar.reset", "castbar.reset", "unitframe.reset", "npc_type.reset",
+    "portrait.reset", "auras.reset", "gameplay.reset" }) do
+    local record = Check(M.RuntimeControlCatalog.Get(M.ControlMeta("opt_colors", "advanced", path).controlId), "no button " .. path)
+    record.widget:GetScript("OnClick")(record.widget, "LeftButton")
+    Settle()
+    Check(Marked() == "", path .. " left colors marked as modified: " .. Marked())
+    while M.GetHistoryState().undoCount > 0 do
+        Check(M.Undo(), path .. " has no Undo")
+        Settle()
+    end
+end
+M.ClearHistory()
 
 local function Swatch(name) return Check(swatches[name], "missing swatch " .. name) end
 local function Shows(control, r, g, b)
     local cr, cg, cb = control._msuf2CommandAction.get()
     return math.abs(cr - r) < .003 and math.abs(cg - g) < .003 and math.abs(cb - b) < .003
+end
+-- The channels the factory profile saves for a general color.
+local function Shipped(prefix)
+    local r = core.Defaults.Get("general", prefix .. "R")
+    return Check(r, "the factory profile saves no " .. prefix), core.Defaults.Get("general", prefix .. "G"),
+        core.Defaults.Get("general", prefix .. "B")
 end
 local function Pick(control, r, g, b)
     control._msuf2OnColorChanged(r, g, b)
@@ -246,10 +281,9 @@ do
     Check(general.powerBarBgColorR == .8 and power._msuf2ColorModified,
         "picking a power background did not create an own color")
     RightClick(power)
-    Check(general.powerBarBgColorR == nil and general.powerBarBgColorG == nil and general.powerBarBgColorB == nil,
-        "right-click saved black instead of restoring the inherited power background")
-    Check(Shows(power, .18, .32, .47) and not power._msuf2ColorModified,
-        "right-click did not return the power background swatch to the bar background")
+    -- New profiles ship an own power background, so it does not go back to following the bar background.
+    Check(Shows(power, Shipped("powerBarBgColor")) and not power._msuf2ColorModified,
+        "right-click did not return the power background to the shipped color")
     Check(M.Undo(), "power background reset did not create its own Undo entry")
     Settle()
     Check(general.powerBarBgColorR == .8 and Shows(power, .8, .2, .3),
@@ -263,7 +297,8 @@ do
     local Painted = core.PublicGlobals.MSUF_GetPowerBarBackgroundTintRGBA
     local pr, pg, pb = Painted()
     Check(pr > 0 and pr < .18, "Dark Mode does not darken the inherited power background")
-    Check(not power._msuf2ColorModified, "an unset power background is marked as modified in Dark Mode")
+    Check(Shows(power, .18, .32, .47) and not power._msuf2ColorModified,
+        "an unset power background shows the darkened color or a mark in Dark Mode")
     r, g, b = power:GetRGB()
     power._msuf2OnColorChanged(r, g, b, .5)
     Settle()
@@ -281,17 +316,21 @@ end
 
 -- The picker's Cancel leaves a color that was never set unset. Saved, the power background would stop following the bar
 -- background and the pet frame would leave its class or reaction color.
-for name, key in pairs({ ["colors_bar_colors/Power Bar Background Color"] = "powerBarBgColorR",
-    ["colors_unit/Pet Frame Color"] = "petFrameColorR" }) do
-    local control = Swatch(name)
-    Check(general[key] == nil, name .. " is saved before the test")
+for name, prefix in pairs({ ["colors_bar_colors/Power Bar Background Color"] = "powerBarBgColor",
+    ["colors_unit/Pet Frame Color"] = "petFrameColor" }) do
+    local control, key = Swatch(name), prefix .. "R"
+    for _, channel in ipairs({ "R", "G", "B", "A" }) do general[prefix .. channel] = nil end
+    M.RequestRefresh(nil, "test-unset-color")
+    Settle()
+    local r, g, b = control._msuf2CommandAction.get()
     local state = control._msuf2CaptureColorState and control:_msuf2CaptureColorState()
     Check(state, name .. " has no undo state: Cancel saves the shown color")
     Pick(control, .8, .2, .3)
     Check(general[key] == .8, "the pick did not save " .. name)
     control:_msuf2RestoreColorState(state)
     Settle()
-    Check(general[key] == nil and not control._msuf2ColorModified, "Cancel saved the shown color of " .. name)
+    Check(general[key] == nil and Shows(control, r, g, b) and not control._msuf2ColorModified,
+        "Cancel saved the shown color of " .. name)
 end
 -- The same through the real picker for every swatch: Cancel leaves the saved fields as they were, absent ones included, and
 -- neither an Undo step nor a lost Redo behind.
@@ -310,15 +349,20 @@ do
     end
     local open, picker = M.Widgets.OpenColorContextPicker
     M.Widgets.OpenColorContextPicker = function(...) picker = open(...) return picker end
-    local function Changed(old, new, path)
+    local function Changed(old, new, path, out)
         for key, value in pairs(old) do
             local other = new[key]
-            if type(value) == "table" and type(other) == "table" then
-                local found = Changed(value, other, path .. tostring(key) .. ".")
-                if found then return found end
-            elseif value ~= other then return path .. tostring(key) end
+            if type(value) == "table" and type(other) == "table" then Changed(value, other, path .. tostring(key) .. ".", out)
+            elseif value ~= other then out[#out + 1] = path .. tostring(key) end
         end
-        for key in pairs(new) do if old[key] == nil then return path .. tostring(key) end end
+        for key in pairs(new) do if old[key] == nil then out[#out + 1] = path .. tostring(key) end end
+        return out
+    end
+    -- The shipped color was looked up where the pick saves: "general.castbarBgR", "general.kickReadyColor.1", "npcColors.dead".
+    local function SavedWhereShipped(paths)
+        for _, path in ipairs(paths) do
+            if shippedAt[path] or shippedAt[path:match("^(.*)%.[%drgb]$")] then return true end
+        end
     end
     local power = Swatch("colors_bar_colors/Power Bar Background Color")
     M.ClearHistory() -- the restores above wrote outside a step
@@ -333,11 +377,17 @@ do
             local r, g, b = picker.owner:GetRGB()
             picker:Apply(r > .5 and .2 or .8, g > .5 and .3 or .7, b > .5 and .4 or .6)
             if picker.owner._msuf2ColorHasOpacity then picker:ApplyOpacity(.37) end
-            if Changed(saved, env.MSUF_DB, "") then cancelled = cancelled + 1 end
+            local picked = Changed(saved, env.MSUF_DB, "", {})
+            if picked[1] then
+                cancelled = cancelled + 1
+                -- The groups have literal defaults, and a gradient color follows its scope.
+                Check(name:find("^colors_group_frames") or name:find("^colors_bar_gradients") or SavedWhereShipped(picked),
+                    name .. ": the default is not read where the color is saved (" .. picked[1] .. ")")
+            end
             picker.cancel:Click("LeftButton")
             Settle()
-            local left, now = Changed(saved, env.MSUF_DB, ""), M.GetHistoryState()
-            Check(not left, name .. ": Cancel left " .. tostring(left) .. " saved")
+            local left, now = Changed(saved, env.MSUF_DB, "", {}), M.GetHistoryState()
+            Check(not left[1], name .. ": Cancel left " .. tostring(left[1]) .. " saved")
             Check(now.undoCount == history.undoCount and now.redoCount == history.redoCount, name .. ": Cancel changed the Undo steps")
         end
     end
@@ -381,9 +431,10 @@ general.playerCastbarOverrideMode = "CUSTOM"
 M.RequestRefresh(nil, "test")
 Settle()
 for _, case in ipairs({
-    { "colors_castbar/Non-interruptible cast color", 1, 0, 0 },
+    { "colors_castbar/Interruptible cast color", Shipped("castbarInterruptible") },
+    { "colors_castbar/Non-interruptible cast color", Shipped("castbarNonInterruptible") },
     { "colors_castbar/Interrupt color (all castbars)", 1, 1, 0 },
-    { "colors_castbar/Custom color", 1, 1, 1 },
+    { "colors_castbar/Custom color", Shipped("playerCastbarOverride") },
 }) do
     local control = Swatch(case[1])
     Check(control:IsEnabled(), case[1] .. " is disabled")
@@ -397,6 +448,8 @@ for _, case in ipairs({
 end
 
 -- A color that follows another one until it is set: no mark while it follows, and a right-click makes it follow again.
+-- The factory profile gives each group a copy of the All frames background tint, which a right-click drops.
+RightClick(Swatch("colors_group_frames_background/Background Color"))
 for _, case in ipairs({
     { "colors_castbar/Castbar text color", "colors_font/Default font color" },
     { "colors_auras/Safe", "colors_font/Default font color" },
@@ -468,7 +521,7 @@ end
 -- Group Frames > Bar Background keeps no color of its own in any of the three groups.
 local background = Swatch("colors_group_frames_background/Background Color")
 local tr, tg, tb = background._msuf2CommandAction.get()
-Check(tr == 0 and tg == 0 and tb == 0, "the untouched group background does not show the All frames tint")
+Check(Shows(background, Shipped("classBarBg")), "the untouched group background does not show the All frames tint")
 local function Follows()
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do
         local conf = env.MSUF_DB[key]
@@ -527,5 +580,47 @@ do
     Check(env.MSUF_ActiveProfile == "Other" and not picker:IsShown(), "the spec did not switch the profile")
     Check(env.MSUF_GlobalDB.profiles[old].general.healPredictionColorR == nil, "the profile that was left kept the cancelled color")
     Check(switches == 1, "one spec change switched the profile " .. switches .. " times")
+end
+
+-- A stored profile from before the shipped colors saves nothing for most of them: it keeps the look it had, and only what it
+-- really saves can be marked.
+do
+    local fixture = ({ Mainline = "retail_rev16_17", Forever = "forever_beta_rev17", Vanilla = "era_rev15", TBC = "tbcptr_rev14",
+        Mists = "mists_rev15" })[flavor]
+    local corpus = assert(loadfile(root .. "/tools/profile_corpus_golden.lua"))()
+    local clientWorld = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
+    local stored = corpus.LoadSavedVariablesFixture(root, "tools/fixtures/profiles/sv/sv_" .. fixture .. ".lua")
+    local characters = {}
+    for key in pairs(stored.MSUF_GlobalDB.char) do characters[#characters + 1] = key end
+    table.sort(characters)
+    local world = corpus.NewWorld(root, flavor, characters[1])
+    local Codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua"))()
+    rawset(world.env, "C_EncodingUtil", Codec.New())
+    world.env.Enum.CompressionMethod, world.env.Enum.CompressionLevel = Codec.CompressionMethod, Codec.CompressionLevel
+    corpus.Login(world, stored)
+    world:LoadGraph("MidnightSimpleUnitFrames_Options", clientWorld.Graph(root, clientWorld.OptionsTOC(world.client.tocSuffix or flavor),
+        "enUS", world.client.isForever and "camelot" or nil), world.options)
+    local old = MenuWorld.Open(root, flavor, { world = world, page = "opt_colors", clientScriptBindings = true, nativeButtonLifecycle = true })
+    for _, category in ipairs({ "unit", "group", "cast", "auras", "resources" }) do
+        old.M.ColorsSetPainterCategory(category)
+        old:RunTimers()
+        for _, section in pairs(old.M.cache.opt_colors.sections) do old.M.Widgets.EnsureSectionContent(section) end
+        old:RunTimers()
+    end
+    local unsaved, modified = 0, 0
+    for _, section in pairs(old.M.cache.opt_colors.sections) do
+        local entry = section._msuf2CollapsibleEntry
+        for _, control in ipairs(entry and entry._msuf2DefaultColorControls or {}) do
+            local place = control._msuf2DefaultRGB
+            local owner = place.root and old.env.MSUF_DB[place.root] or {}
+            if place.root and owner[place.key] == nil and owner[place.key .. "R"] == nil then
+                unsaved = unsaved + 1
+                Check(not control._msuf2ColorModified, "the stored profile saves no " .. control._msuf2ColorLabel .. " but it is marked")
+            elseif control._msuf2ColorModified then
+                modified = modified + 1
+            end
+        end
+    end
+    Check(unsaved > 15 and modified > 0, "the stored profile has " .. unsaved .. " unsaved and " .. modified .. " marked colors")
 end
 print("menu_color_default_marks_smoke " .. flavor .. ": " .. checked .. " swatches")
