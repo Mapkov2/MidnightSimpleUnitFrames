@@ -460,21 +460,23 @@ do
     end
 
 
-    local function TryEncodeCompactPayload(E, tbl, prefix)
+    local function TryEncodeCompactPayload(E, tbl, prefix, sizeError)
         local bin = E.SerializeCBOR(tbl)
         assert(type(bin) == "string", "MSUF: native CBOR serialization failed")
         --- Profile exports require the native compression contract.
         local payload = TryBlizzardCompress(E, bin)
         assert(type(payload) == "string", "MSUF: native profile compression failed")
+        -- Only profile snapshots opt into the reader's limit. Other compact transports own their size policy.
+        if sizeError and #payload > MSUF_PROFILE_IMPORT_LIMITS.compressedBytes then return nil, sizeError end
         local b64 = E.EncodeBase64(payload)
         assert(type(b64) == "string", "MSUF: native profile base64 encoding failed")
         return tostring(prefix or "MSUF4") .. ":" .. b64
     end
-    local function EncodeCompactTable(tbl, prefix)
-        return TryEncodeCompactPayload(_G.C_EncodingUtil, tbl, prefix)
+    local function EncodeCompactTable(tbl, prefix, sizeError)
+        return TryEncodeCompactPayload(_G.C_EncodingUtil, tbl, prefix, sizeError)
     end
-    local function EncodeCompactTableMSUF3(tbl)
-        return EncodeCompactTable(tbl, "MSUF3")
+    local function EncodeCompactTableMSUF3(tbl, sizeError)
+        return EncodeCompactTable(tbl, "MSUF3", sizeError)
     end
     local function TryDecodeExternalPrint(E, payload)
         local ld = _G.LibDeflate

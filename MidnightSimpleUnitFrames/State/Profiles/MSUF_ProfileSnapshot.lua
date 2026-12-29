@@ -7,6 +7,7 @@ local MSUF_CopyGroupFramePayload = Parts.MSUF_CopyGroupFramePayload
 local MSUF_DeepCopy = Parts.MSUF_DeepCopy
 local MSUF_GeneralKeysOfKind = Parts.MSUF_GeneralKeysOfKind
 local MSUF_PROFILEIO_CURRENT_PROFILE_SCHEMA = Parts.MSUF_PROFILEIO_CURRENT_PROFILE_SCHEMA
+local SNAPSHOT_LIMIT_ERROR = "profile exceeds snapshot limits"
 local MSUF_PROFILEIO_UNIT_KEYS = Parts.MSUF_PROFILEIO_UNIT_KEYS
 local MSUF_ProfileIO_EnsureCompleteProfileDB = Parts.MSUF_ProfileIO_EnsureCompleteProfileDB
 local MSUF_ProfileIO_MakeWagoSnapshot = Parts.MSUF_ProfileIO_MakeWagoSnapshot
@@ -322,13 +323,10 @@ local function MSUF_ExportSelectionToString(kind, selectedUnits, copy)
         if transfer and transfer.outgoing then
             exportSnap.macros, transfer.outgoing = transfer.outgoing, nil
         end
-        local text = MSUF.PublicGlobals.MSUF_EncodeCompactTableMSUF3(exportSnap)
-        if exportSnap.macros and #text > 6 + 4 * math.ceil(MSUF.ProfileIOImportLimits.compressedBytes / 3) then
-            return nil, "Profile with macros is too large."
-        end
-        return text
+        local sizeError = exportSnap.macros and "Profile with macros is too large." or SNAPSHOT_LIMIT_ERROR
+        return MSUF.PublicGlobals.MSUF_EncodeCompactTableMSUF3(exportSnap, sizeError)
     end
-    return _G.MSUF_EncodeCompactTable(snap)
+    return _G.MSUF_EncodeCompactTable(snap, nil, SNAPSHOT_LIMIT_ERROR)
 end
 
 --- Imports schema-600 MSUF2/MSUF3/MSUF4 strings or safe text snapshots into
@@ -345,7 +343,7 @@ function MSUF.PublicGlobals.MSUF_ExportExternal(profileKey)
         profileTbl = MSUF_DB
         local snapshotWhy
         if Variants then payload,snapshotWhy=Variants.BaseSnapshot(profileTbl,true) else payload=MSUF_DeepCopy(profileTbl) end
-        if not payload then return false,snapshotWhy or "profile exceeds snapshot limits" end
+        if not payload then return false,snapshotWhy or SNAPSHOT_LIMIT_ERROR end
     else
         payload = MSUF_DeepCopy(profileTbl)
         local materialized, why = MSUF_ProfileIO_MaterializeProfileCopyForExport(payload, profileKey)
@@ -374,7 +372,9 @@ function MSUF.PublicGlobals.MSUF_ExportExternal(profileKey)
         MSUF_ProfileIO_StampScreenReference(snap.payload)
     end
     local exportSnap = MSUF_ProfileIO_MakeWagoSnapshot(snap)
-    return true, MSUF.PublicGlobals.MSUF_EncodeCompactTableMSUF3(exportSnap)
+    local text, reason = MSUF.PublicGlobals.MSUF_EncodeCompactTableMSUF3(exportSnap, SNAPSHOT_LIMIT_ERROR)
+    if not text then return false, reason end
+    return true, text
 end
 ExportPublic("MSUF_ExportExternal", MSUF.PublicGlobals.MSUF_ExportExternal)
 

@@ -62,6 +62,45 @@ local oversized = string.rep("x", ns.ProfileIOImportLimits.compressedBytes + 1)
 assert(decode("MSUF3:" .. E.EncodeBase64(oversized)) == nil)
 assert(calls == beforeCalls, "oversized input reached native decompression")
 
+-- Control the compressor output at the exact import boundary, independent of client compression ratios.
+do
+    local api, limit = ns.PublicGlobals, ns.ProfileIOImportLimits.compressedBytes
+    local compress, encode = E.CompressString, E.EncodeBase64
+    local stream, encoded = oversized:sub(1, limit), 0
+    E.CompressString = function() return stream end
+    E.EncodeBase64 = function(bytes)
+        assert(bytes == stream)
+        encoded = encoded + 1
+        return "encoded"
+    end
+    local function Export(macros)
+        if macros then ns.ProfileMacroTransfer = { outgoing = { general = { { name = "Test", body = "/wave" } } } } end
+        local text, reason = api.MSUF_ExportSelectionToString("all")
+        ns.ProfileMacroTransfer = nil
+        return text, reason
+    end
+    assert(Export(false) == "MSUF3:encoded" and Export(true) == "MSUF3:encoded")
+    local ok, text = api.MSUF_ExportExternal(env.MSUF_ActiveProfile)
+    assert(ok and text == "MSUF3:encoded" and encoded == 3)
+    stream = oversized
+    local value, reason = Export(false)
+    assert(value == nil and reason == "profile exceeds snapshot limits", "oversized profile published")
+    value, reason = Export(true)
+    assert(value == nil and reason == "Profile with macros is too large.", "lost macro size error")
+    value, reason = api.MSUF_ExportSelectionToString("colors")
+    assert(value == nil and reason == "profile exceeds snapshot limits", "oversized partial profile published")
+    value, reason = api.MSUF_ExportSelectionToString("all", nil, true)
+    assert(value == nil and reason == "profile exceeds snapshot limits", "oversized copy string published")
+    assert(api.MSUF_CopyProfile(env.MSUF_ActiveProfile, "Inactive"), "direct copy should not need a string")
+    for _, key in ipairs({ env.MSUF_ActiveProfile, "Inactive" }) do
+        ok, reason = api.MSUF_ExportExternal(key)
+        assert(ok == false and reason == "profile exceeds snapshot limits", "oversized external profile published: " .. key)
+    end
+    assert(encoded == 3, "oversized profile reached base64")
+    assert(api.MSUF_EncodeCompactTableMSUF3({ kind = "bindings" }) == "MSUF3:encoded", "generic encoder contract changed")
+    E.CompressString, E.EncodeBase64 = compress, encode
+end
+
 -- Reject before any active, new-profile or external import writes.
 local before = H.Literal(env.MSUF_GlobalDB)
 local db, active = env.MSUF_DB, env.MSUF_ActiveProfile
