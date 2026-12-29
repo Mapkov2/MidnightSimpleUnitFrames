@@ -1292,8 +1292,11 @@ local function UpdateAbsolute(frame, event, unit, animate)
   if not valueSecret then
     if type(value) ~= "number" or value ~= value or (value - value) ~= 0 then value = 0 end
   end
+  -- The bar needs a range. The text and the cached maximum keep the 0 of a unit without a resource.
+  local range = maxValue
   if not maxSecret then
-    if type(maxValue) ~= "number" or maxValue ~= maxValue or (maxValue - maxValue) ~= 0 or maxValue <= 0 then maxValue = 1 end
+    if type(maxValue) ~= "number" or maxValue ~= maxValue or (maxValue - maxValue) ~= 0 then maxValue = 1 end
+    range = maxValue > 0 and maxValue or 1
   end
   local cachedMinMax = bar._msufMinMax
   local maxChanged = false
@@ -1303,10 +1306,10 @@ local function UpdateAbsolute(frame, event, unit, animate)
       bar._msufMinMax = nil
     end
   else
-    maxChanged = cachedMinMax ~= maxValue
+    maxChanged = cachedMinMax ~= range
     if maxChanged then
-      bar:SetMinMaxValues(0, maxValue)
-      bar._msufMinMax = maxValue
+      bar:SetMinMaxValues(0, range)
+      bar._msufMinMax = range
     end
   end
   local cachedValue = bar._msufPowerValue
