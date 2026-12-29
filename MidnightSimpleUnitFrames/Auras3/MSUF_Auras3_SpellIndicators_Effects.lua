@@ -98,7 +98,7 @@ local FRAME_GLOW_INSET = 2
 ---
 --- Everything here is protected-frame work, so it runs strictly out of
 --- combat; the caller re-queues an apply for PLAYER_REGEN_ENABLED instead.
---- The buttons are children of the UnitFrame, never of an AuraButton: that
+--- The buttons are descendants of the UnitFrame, never of an AuraButton: that
 --- tree is access-restricted while auras are secret and forbids scripts.
 --- The cast button covers the AuraButton, so it also swallows the mouse
 --- motion that would raise Blizzard's aura tooltip. Show the slot's own
@@ -130,10 +130,53 @@ local function ReminderCastButtonOnLeave(self)
     end
 end
 
-local function EnsureReminderCastButton(store, parentFrame, slot)
+--- An identity-gated root hides its icons while the unit has the wrong
+--- reaction (ApplyUnitIdentityGate). Lua cannot hide a secure button in combat,
+--- so the buttons of such a root share one secure parent, and Blizzard's state
+--- driver shows it only while the unit can be helped or attacked: one polled
+--- condition per UnitFrame and reaction, however many icons it has.
+local CAST_HOST_CONDITIONS = { assist = "[@%s,help] show; hide", hostile = "[@%s,harm] show; hide" }
+
+local function ReminderCastHost(parentFrame, slotRoot)
+    local mode = slotRoot.identityCandidateMode
+    local condition = CAST_HOST_CONDITIONS[mode]
+    if not condition then return parentFrame end
+    local hosts = parentFrame._msufA3ReminderCastHosts or {}
+    parentFrame._msufA3ReminderCastHosts = hosts
+    local host = hosts[mode]
+    if not host then
+        host = PixelLayoutRegion(CreateFrame("Frame", nil, parentFrame, "SecureHandlerStateTemplate"))
+        host:SetAllPoints(parentFrame)
+        hosts[mode] = host
+    end
+    local driver = condition:format(slotRoot.unit)
+    if host._msufDriver ~= driver then
+        RegisterStateDriver(host, "visibility", driver)
+        host._msufDriver = driver
+    end
+    return host
+end
+
+-- A host without a button must not keep its condition polled.
+local function ReleaseIdleCastHosts(parentFrame, store)
+    for _, host in pairs(parentFrame._msufA3ReminderCastHosts or {}) do
+        local used = false
+        for _, button in pairs(store) do
+            used = used or button._msufA3CastOwnerKey ~= nil and button:GetParent() == host
+        end
+        if not used and host._msufDriver then
+            UnregisterStateDriver(host, "visibility")
+            host._msufDriver = nil
+        end
+    end
+end
+
+local function EnsureReminderCastButton(store, host, slot)
     local button = store[slot.slotKey]
-    if not button then
-        button = PixelLayoutRegion(CreateFrame("Button", nil, parentFrame, "SecureActionButtonTemplate"))
+    if button then
+        if button:GetParent() ~= host then button:SetParent(host) end
+    else
+        button = PixelLayoutRegion(CreateFrame("Button", nil, host, "SecureActionButtonTemplate"))
         -- Both edges, exactly like Blizzard's action buttons: the secure
         -- handler itself decides which one fires from ActionButtonUseKeyDown,
         -- so registering only one would drop the click for half the users.
@@ -519,6 +562,7 @@ function Runtime.HideReminderCastButtons(parentFrame)
         button._msufA3CastOwnerKey = nil
         button:Hide()
     end
+    ReleaseIdleCastHosts(parentFrame, store)
     parentFrame._msufA3ReminderCastSignatures = nil
     return false
 end
@@ -585,12 +629,13 @@ function Runtime.SyncReminderCastButtons(parentFrame, slotRoot, container)
     for _, button in pairs(store) do
         if button._msufA3CastOwnerKey == rootKey then button._msufA3CastRetire = true end
     end
+    local host = wantsCast and ReminderCastHost(parentFrame, slotRoot)
     for i = 1, (slots and #slots or 0) do
         local slot = slots[i]
         local spellID = slot and slot.castSpellID
         local castItem = slot and slot.castItem
         if spellID or castItem then
-            local button = EnsureReminderCastButton(store, parentFrame, slot)
+            local button = EnsureReminderCastButton(store, host, slot)
             button._msufA3CastRetire = nil
             button._msufA3CastOwnerKey = rootKey
             button:ClearAllPoints()
@@ -623,6 +668,7 @@ function Runtime.SyncReminderCastButtons(parentFrame, slotRoot, container)
             button:Hide()
         end
     end
+    ReleaseIdleCastHosts(parentFrame, store)
     signatures = signatures or {}
     parentFrame._msufA3ReminderCastSignatures = signatures
     signatures[rootKey] = wanted
@@ -659,7 +705,7 @@ function Runtime.RetireRoot(parentFrame, rootKey, ownerContainer)
     local store = parentFrame._msufA3ReminderCastButtons
     if not store then return false end
     rootKey = rootKey or "SpellIndicators"
-    local pending = false
+    local pending, retired = false, false
     for _, button in pairs(store) do
         if button._msufA3CastOwnerKey == rootKey then
             if InCombat() then
@@ -667,9 +713,11 @@ function Runtime.RetireRoot(parentFrame, rootKey, ownerContainer)
             else
                 button._msufA3CastOwnerKey = nil
                 button:Hide()
+                retired = true
             end
         end
     end
+    if retired then ReleaseIdleCastHosts(parentFrame, store) end
     local signatures = parentFrame._msufA3ReminderCastSignatures
     if signatures and not pending then signatures[rootKey] = nil end
     return pending

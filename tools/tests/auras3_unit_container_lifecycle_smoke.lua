@@ -1,6 +1,7 @@
 -- What stays on a unit frame when its Auras 3 containers go away, against the real Core: the aura root after
 -- Edit Mode, the reminder icons and the frame effects of a changed container, the auras of a replaced pet, and what comes
--- after a container that Blizzard's code stopped updating. And which debuff lists stay on for a friendly unit.
+-- after a container that Blizzard's code stopped updating. And which debuff lists stay on for a friendly unit, and where a
+-- reminder takes a click.
 -- Usage: lua tools/tests/auras3_unit_container_lifecycle_smoke.lua <repoRoot> [Mainline|Forever]
 local root, flavor = assert(arg[1], "repo root required"):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
@@ -485,6 +486,102 @@ do
     A3.BumpRuntimeConfig()
     Apply()
 end
+-- A click on a reminder casts its spell, so nothing may take the click where no icon is drawn: a Buff reminder on an enemy, a
+-- Debuff reminder on a friend. In combat only Blizzard's state driver can move a secure button out of the way.
+do
+    local drivers, polls = {}, 0
+    local register, unregister = h.env.RegisterStateDriver, h.env.UnregisterStateDriver
+    -- SecureStateDriver.lua, resolveDriver: secure code shows or hides the frame, at once and then with every poll.
+    local function Resolve(frame)
+        local unit, reaction = drivers[frame]:match("^%[@(%w+),(%a+)%] show; hide$")
+        polls = polls + 1
+        h.RunSecure(function()
+            frame:SetShown((h.env.UnitCanAssist("player", unit) == true) == (reaction == "help"))
+        end)
+    end
+    h.env.RegisterStateDriver = function(frame, state, values)
+        register(frame)
+        assert(state == "visibility", "unexpected driver " .. state)
+        drivers[frame] = values
+        Resolve(frame)
+    end
+    h.env.UnregisterStateDriver = function(frame)
+        unregister(frame)
+        drivers[frame] = nil
+    end
+    local canAssist, friendly = h.env.UnitCanAssist, true
+    h.env.UnitCanAssist = function(_, unit)
+        if unit == "target" then return friendly end
+        return canAssist("player", unit)
+    end
+    local target = Frame("target")
+    local item = Model.ResetCustomContainer("target", 1)
+    item.enabled, item.auraType, item.placed.reminderEnabled = true, "BUFF", true
+    for _, id in ipairs({ 21562, 6673 }) do Model.AddCustomContainerSpell("target", 1, id, true) end
+    local function React(isFriendly)
+        friendly = isFriendly
+        h:Event("PLAYER_TARGET_CHANGED")
+        for frame in pairs(drivers) do Resolve(frame) end
+        Drain()
+    end
+    local function Visible(frame)
+        while frame and frame ~= h.env.UIParent do
+            if not frame:IsShown() then return false end
+            frame = frame:GetParent()
+        end
+        return true
+    end
+    local function Clicks(expected, when)
+        for _, id in ipairs({ 21562, 6673 }) do
+            local key = "msuf_si_reminder_1_" .. id
+            local icon, button = target._msufA3SpellIndicatorMissingFrames[key], target._msufA3ReminderCastButtons[key]
+            local drawn = icon:IsShown() and icon:GetAlpha() > 0
+            assert(drawn == expected, ("%s: the icon of %d is %s"):format(when, id, drawn and "drawn" or "hidden"))
+            assert(Visible(button) == expected, ("%s: %d %s a click"):format(when, id, expected and "misses" or "takes"))
+        end
+    end
+    Enable(target)
+    React(true)
+    Clicks(true, "Buff reminder, friend")
+    React(false)
+    Clicks(false, "Buff reminder, enemy")
+    local violations = #h.violations
+    h:EnterCombat()
+    React(true)
+    Clicks(true, "Buff reminder, friend in combat")
+    React(false)
+    Clicks(false, "Buff reminder, enemy in combat")
+    h:LeaveCombat()
+    assert(#h.violations == violations, "a protected call in combat: " .. tostring(h.violations[#h.violations]))
+    polls = 0
+    React(false)
+    assert(polls == 1, "two icons of one unit are polled " .. polls .. " times")
+    -- The same slots change their polarity with the aura type.
+    item.auraType = "DEBUFF"
+    Model.Apply("target", "TEST")
+    Drain()
+    Clicks(true, "Debuff reminder, enemy")
+    React(true)
+    Clicks(false, "Debuff reminder, friend")
+    -- A display without click-to-cast, and one that is off, leaves no condition behind.
+    item.placed.reminderClickCast = false
+    Model.Apply("target", "TEST")
+    Drain()
+    assert(next(drivers) == nil, "a reminder without a click keeps its condition polled")
+    item.placed.reminderClickCast = nil
+    Model.Apply("target", "TEST")
+    Drain()
+    React(false)
+    Clicks(true, "click-to-cast on again")
+    item.enabled = false
+    Model.Apply("target", "TEST")
+    Drain()
+    assert(next(drivers) == nil, "a reminder that is off keeps its condition polled")
+    A3.DisableFrame(target)
+    Model.ResetCustomContainer("target", 1)
+    h.env.UnitCanAssist, h.env.RegisterStateDriver, h.env.UnregisterStateDriver = canAssist, register, unregister
+end
+
 -- Frame effects of two containers on one unit. Rebuilding one container drops only its own buttons from the frame's
 -- effect list, so the other's Name color overlay keeps following the name. A name change while an overlay's container
 -- is parked is caught up when the container comes back. Both orders: a debuff container left alone changes its place.
