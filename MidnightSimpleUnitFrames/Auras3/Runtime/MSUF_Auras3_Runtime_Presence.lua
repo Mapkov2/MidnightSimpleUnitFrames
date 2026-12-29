@@ -222,6 +222,7 @@ Presence.UpdateGroupAuraPresenceConnectionState = function(
     local state = Presence.EnsureGroupAuraPresenceState(unit, allowUnregistered)
     if not state then return false end
     if unit == "player" then return Presence.CommitGroupAuraPresenceState(unit, state, forceApply) end
+    local wasOffline = state.offline == true
     if issecretvalue(connectedPayload) ~= true and type(connectedPayload) == "boolean" then
         state.offline = connectedPayload == false or nil
     elseif type(UnitIsConnected) == "function" then
@@ -229,6 +230,11 @@ Presence.UpdateGroupAuraPresenceConnectionState = function(
         if issecretvalue(connected) ~= true and type(connected) == "boolean" then
             state.offline = connected == false or nil
         end
+    end
+    -- A phase reason read while the unit was offline says nothing about it now:
+    -- Blizzard's party frame asks a connected unit only.
+    if wasOffline and state.offline ~= true then
+        return Presence.UpdateGroupAuraPresencePhaseState(unit, forceApply, allowUnregistered)
     end
     return Presence.CommitGroupAuraPresenceState(unit, state, forceApply)
 end
@@ -299,6 +305,15 @@ Presence.UpdateGroupAuraPresenceState = function(
     return Presence.CommitGroupAuraPresenceState(unit, state, forceApply)
 end
 
+-- Combat never reaches the full reader, so a latch that waits for it would hide
+-- a returned member for the rest of the fight. The two combat-live readers
+-- answer instead; map and other-party keep their last out-of-combat value.
+local function ReleaseGroupAuraPresenceLatch(unit, state)
+    Presence.UpdateGroupAuraPresenceConnectionState(unit, nil, false, true)
+    state.awaitingFullPresence = nil
+    return Presence.UpdateGroupAuraPresencePhaseState(unit, false, true)
+end
+
 Presence.SetGroupAuraPresenceDisabled = function(unit, disabled, deferReveal)
     if issecretvalue(unit) == true or not Identity.IsGroupUnitToken(unit)
         or (not Presence.GroupAuraPresenceUnitHasOwners(unit)
@@ -321,7 +336,11 @@ Presence.SetGroupAuraPresenceDisabled = function(unit, disabled, deferReveal)
         -- this instance. Keep the previous fail-closed output until the
         -- coalesced reader has refreshed map, phase and connection state.
         state.awaitingFullPresence = true
-        Presence.CommitGroupAuraPresenceState(unit, state, false)
+        if InCombat() then
+            ReleaseGroupAuraPresenceLatch(unit, state)
+        else
+            Presence.CommitGroupAuraPresenceState(unit, state, false)
+        end
         return true
     end
     Presence.CommitGroupAuraPresenceState(unit, state, false)
@@ -390,14 +409,17 @@ end
 Presence.FlushScheduledGroupAuraPresenceRefreshAll = function()
     A3._groupAuraPresenceRefreshAllTimerPending = nil
     if A3._groupAuraPresenceRefreshAllPending ~= true then return false end
-    -- A roster event queued just before the pull still needs the combat-safe
-    -- identity and assist pass. Keep the full presence request for regen.
+    -- A roster or ENABLE event queued just before the pull still needs its
+    -- combat-safe pass. Keep the full presence request for regen.
     local roster = A3._groupAuraRosterIdentityPending
     A3._groupAuraRosterIdentityPending = nil
     if InCombat() then
         if roster then
             Presence.UpdateAllGroupAuraPresenceIdentityStates()
             Identity.ScheduleGroupAuraAssistRefreshAll(true, false)
+        end
+        for unit, state in pairs(A3._groupAuraPresenceState or {}) do
+            if state.awaitingFullPresence == true then ReleaseGroupAuraPresenceLatch(unit, state) end
         end
         return false
     end

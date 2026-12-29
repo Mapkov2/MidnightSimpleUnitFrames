@@ -49,7 +49,7 @@ local function NewWorld(mutate)
         Platform = {
             RunNextFrame = function(fn) world.pending[#world.pending + 1] = fn end,
             issecretvalue = function(value) return Secrets.IsSecret(value) or (type(value) == "table" and value.secret == true) end,
-            InCombat = function() return false end,
+            InCombat = function() return world.combat == true end,
         },
         OwnerConfig = { GetGroupSlotsRootConfig = function(cfg) return cfg and cfg.groupSlotsRoot end },
         ConfigValues = {
@@ -371,6 +371,65 @@ local function CheckMemberHints(world)
     Fire("PARTY_MEMBER_DISABLE")
     state = A3._groupAuraPresenceState.raid2
     assert(state.guid == guid and state.offline and state.disabled, "first readable hint discarded an unconfirmed absence")
+
+    -- Combat never runs the full reader. A member who returns during the fight is visible again as soon as the
+    -- combat-live readers allow it, and no later than at the first readable connection or phase edge.
+    local connected, phase, mapReads, savedPosition = true, nil, 0, UnitPosition
+    UnitIsConnected = function() return connected end
+    UnitPhaseReason = function() return phase end
+    UnitPosition = function() mapReads = mapReads + 1 end
+    local function Alpha(expected, when)
+        assert(owner.alpha == expected and frame.Auras.alpha == expected,
+            ("%s: owner %s, root %s, expected %d"):format(when, tostring(owner.alpha), tostring(frame.Auras.alpha), expected))
+    end
+    FirstSeed("Player-1-C", false)
+    Alpha(1, "member before the fight")
+    world.combat, mapReads = true, 0
+    Fire("PARTY_MEMBER_DISABLE")
+    Alpha(0, "member gone in combat")
+    local revealWrites = owner.writes
+    Fire("PARTY_MEMBER_ENABLE")
+    Alpha(1, "connected member back in combat")
+    assert(owner.writes == revealWrites + 1, "the combat reveal must write the owner once")
+    Fire("PARTY_MEMBER_DISABLE")
+    connected = false
+    Fire("PARTY_MEMBER_ENABLE")
+    Alpha(0, "ENABLE of a member who is still offline")
+    world.OnEvent(nil, "UNIT_CONNECTION", "raid2", true)
+    Alpha(1, "connection edge after ENABLE")
+    -- The same order with a phase reason that the client reports for the offline unit only.
+    Fire("PARTY_MEMBER_DISABLE")
+    connected, phase = false, 1
+    Fire("PARTY_MEMBER_ENABLE")
+    Alpha(0, "ENABLE of an offline member with a phase reason")
+    connected, phase = true, nil
+    world.OnEvent(nil, "UNIT_CONNECTION", "raid2", true)
+    Alpha(1, "connection edge after the phase reason of an offline member")
+    connected, phase = true, 1
+    Fire("PARTY_MEMBER_DISABLE")
+    Fire("PARTY_MEMBER_ENABLE")
+    Alpha(0, "ENABLE of a member in another phase")
+    phase = nil
+    world.OnEvent(nil, "UNIT_PHASE", "raid2")
+    Alpha(1, "phase edge after ENABLE")
+    A3._groupAuraPresenceState.raid2.mapMismatch = true
+    Fire("PARTY_MEMBER_DISABLE")
+    Fire("PARTY_MEMBER_ENABLE")
+    Alpha(0, "ENABLE of a member last seen on another map")
+    assert(mapReads == 0, "the combat release read a map")
+    world.combat = nil
+    world.OnEvent(nil, "GROUP_ROSTER_UPDATE")
+    world.Flush()
+    Alpha(1, "full read after the fight")
+    -- ENABLE outside combat, but the pull lands before its coalesced reader.
+    Fire("PARTY_MEMBER_DISABLE")
+    world.Flush()
+    Fire("PARTY_MEMBER_ENABLE")
+    Alpha(0, "ENABLE before the full reader")
+    world.combat = true
+    world.Flush()
+    Alpha(1, "pull between ENABLE and its reader")
+    world.combat, UnitPosition = nil, savedPosition
     UnitIsConnected, UnitPhaseReason, UnitInOtherParty, UnitGUID = savedConn, savedPhase, savedOther, savedGUID
 end
 
