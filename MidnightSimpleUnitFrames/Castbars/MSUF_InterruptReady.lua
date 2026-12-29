@@ -1900,6 +1900,10 @@ local function ConsumerUnregister(owner)
     RefreshEngine()
 end
 
+function KickReady.HasNameplateConsumers()
+    return consumerCount > independentConsumerCount
+end
+
 local function ConsumerSelectColor(readyColor, notReadyColor)
     return SelectReadyColor(InterruptStatus(), readyColor, notReadyColor)
 end

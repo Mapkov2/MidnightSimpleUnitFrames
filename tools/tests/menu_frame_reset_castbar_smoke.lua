@@ -184,9 +184,10 @@ do
     local ready, plates, other = core.KickReady, {}, {}
     local unregister, rebuilds, notices = events.UnregisterAllEvents, 0, 0
     assert(core.UF.spawned)
-    assert(ready.Register(plates, function(reason)
+    local function OnPlateChange(reason)
         if reason == "settings" then notices = notices + 1 end
-    end))
+    end
+    assert(ready.Register(plates, OnPlateChange))
     events.UnregisterAllEvents = function(self)
         rebuilds = rebuilds + 1
         return unregister(self)
@@ -280,7 +281,23 @@ do
     local hasPlates = core.SuiteLink.HasNameplateKickReady
     core.SuiteLink.HasNameplateKickReady = function() return true end
     local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    -- CDM subscribes independently of the nameplate switch.
+    assert(ready.Register(other, function() end, true))
+    ready.Unregister(plates)
+    local locked, plateRow = Rows.Show(mw, "all frames", "general.kickReadyShowNameplates")
+    assert(ready.HasConsumers() and not locked:IsEnabled(), "CDM alone unlocked the nameplate switch")
+    assert(locked._msuf2DisabledReason(locked):find("Nameplates", 1, true))
+    local saved = g.kickReadyShowNameplates
+    locked:Click()
+    mw:RunTimers()
+    assert(g.kickReadyShowNameplates == saved, "CDM alone allowed a nameplate write")
+    local access = M.EditorSpecs.RowAccess(plateRow, "all frames")
+    assert(ready.Register(plates, OnPlateChange))
+    assert(access.enabled() and not access.decl.reason(), "CDM blocked a registered nameplate consumer")
+    ready.Unregister(other)
+    Rows.Open(mw, "player")
     local switch, _, ui, part = Rows.Show(mw, "all frames", "general.kickReadyShowNameplates")
+    assert(switch:IsEnabled())
     -- Both a direct command and the inspector reset fall back to a general history apply.
     M.SyncExternalHistoryState()
     switch._msuf2CommandAction.set(true)

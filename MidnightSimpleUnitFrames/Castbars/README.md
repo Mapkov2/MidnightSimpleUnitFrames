@@ -286,8 +286,8 @@ retains every v1 member and its original two-argument Register semantics:
       "projection" while the owner is active, "settings" always
       (NotifyConsumers above)
   Unregister(owner)
-  HasConsumers() -> boolean   a consumer is registered (MSUF's menu gates the
-      nameplate switch on it)
+  HasConsumers() -> boolean   any consumer is registered, including independent
+      consumers. Only non-independent registrations enable the nameplate switch.
   SetActive(owner, active)    the owner shows readiness on a running cast
   Look() -> table             MSUF's indicator settings (ConsumerLook below)
   RGBA(rawNotInterruptible) -> r, g, b, a    MSUF's border and box color
