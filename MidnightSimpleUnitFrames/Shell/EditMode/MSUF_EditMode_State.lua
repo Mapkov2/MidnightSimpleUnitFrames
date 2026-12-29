@@ -367,6 +367,9 @@ function State.Enter(key, opts)
     StartEditSession(requestedProvider)
 
     active  = true
+    --- The flag is up from here, the listeners hear it with the deferred work
+    --- below. Forget what they heard last, so an exit in between still reaches them.
+    lastNotified = nil
     unitKey = key or "player"
     provider = requestedProvider
     externalPreviewSuspended = false
