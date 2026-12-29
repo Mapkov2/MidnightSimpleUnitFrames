@@ -233,8 +233,27 @@ if not selected or selected == "controls" then
     Settle()
     Check(M.Undo() and M.EnsureDB().general.healthGradientLowR == .33 and Accent() == accent, "Colors reset is not undoable")
     Settle()
+    -- A full Undo queues a class power apply this world cannot run: no timer runs from here on.
+    -- The menu draws its accent and appearance preset once per session: a reset or Undo that changes them asks for the reload.
+    local T, ACCENT, PRESET = M.Theme, "MSUF2_ACCENT_RELOAD_REQUIRED", "MSUF2_APPEARANCE_RELOAD_REQUIRED"
+    T._menuAccentApplied, T.menuAppearancePreset = accent, T.GetMenuAppearancePreset(M.EnsureDB().general)
+    defaults.general.menuAppearancePreset = T.menuAppearancePreset
+    M.EnsureDB().general.menuAppearancePreset = T.menuAppearancePreset
+    M.SyncExternalHistoryState()
     Check(M.ResetPageToDefaults("opt_misc") and M.EnsureDB().general.menuAccentColor == nil and Accent() ~= accent,
         "Miscellaneous reset kept the menu accent")
+    Check(M.IsPromptShown(ACCENT), "the reset changed the menu accent without the reload question")
+    Check(M.Undo() and Accent() == accent and not M.IsPromptShown(ACCENT), "the question stayed after Undo brought the drawn accent back")
+    Check(M.Redo() and M.IsPromptShown(ACCENT), "Redo changed the menu accent without the reload question")
+    M.HidePrompt(ACCENT)
+    M.EnsureDB().general.muteMenuSounds = M.EnsureDB().general.muteMenuSounds ~= true
+    M.SyncExternalHistoryState()
+    Check(M.Undo() and not M.IsPromptShown(ACCENT), "Undo of another setting repeated the declined reload question")
+    Check(M.Undo() and Accent() == accent, "the Miscellaneous reset is not undoable")
+    defaults.general.menuAppearancePreset = T.menuAppearancePreset == "midnightDark" and "classicGlass" or "midnightDark"
+    Check(M.ResetPageToDefaults("opt_misc") and M.IsPromptShown(PRESET) and not M.IsPromptShown(ACCENT),
+        "a reset of preset and accent did not ask the one appearance question")
+    Check(M.Undo() and not M.IsPromptShown(PRESET) and not M.IsPromptShown(ACCENT), "Undo left a reload question for the drawn look")
 end
 do
     local raid, mythic = GF.GetConf("raid"), GF.GetConf("mythicraid")

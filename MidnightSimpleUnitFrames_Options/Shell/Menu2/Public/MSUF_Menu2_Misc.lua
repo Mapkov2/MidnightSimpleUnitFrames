@@ -379,6 +379,9 @@ local function UseCustomAccent(pickingColor)
         SetG("mapkoSkinMenus", false, "MSUF2_MENU_ACCENT", MENU_WRITE_OPTS)
     end
 end
+local function AskAppearanceReload()
+    M.ShowReloadPrompt("MSUF2_APPEARANCE_RELOAD_REQUIRED", M.Tr("The menu appearance preset applies after a reload.\n\nReload now?"))
+end
 local function AccentReloadCheck()
     local applied = T._menuAccentApplied
     local sig = type(T.MenuAccentSignature) == "function" and T.MenuAccentSignature(M.GetGeneralDB and M.GetGeneralDB()) or nil
@@ -393,6 +396,16 @@ local function AccentReloadCheck()
     else
         M.HidePrompt("MSUF2_ACCENT_RELOAD_REQUIRED")
     end
+end
+-- What the menu draws once per session. A page reset, Undo or Redo that changes it asks as the rows here do.
+function M.CaptureMenuLook(g)
+    return T.GetMenuAppearancePreset(g) .. "/" .. T.MenuAccentSignature(g) .. "/" .. tostring(g.mapkoSkinMenus)
+end
+function M.ResyncMenuLook(before, g)
+    if not before or before == M.CaptureMenuLook(g) then return end
+    if T.GetMenuAppearancePreset(g) ~= T.menuAppearancePreset then return AskAppearanceReload() end
+    M.HidePrompt("MSUF2_APPEARANCE_RELOAD_REQUIRED")
+    AccentReloadCheck()
 end
 
 function MiscSection.MenuAccent(s)
@@ -512,7 +525,7 @@ function MiscSection.MenuAccent(s)
                 -- Use the MSUF-only skin switch so the chosen material can paint after reload.
                 SetG("mapkoSkinMenus", value == "mapkoSkin", "MSUF2_MENU_APPEARANCE", MENU_WRITE_OPTS)
                 M.Refresh(ctx)
-                M.ShowReloadPrompt("MSUF2_APPEARANCE_RELOAD_REQUIRED", M.Tr("The menu appearance preset applies after a reload.\n\nReload now?"))
+                AskAppearanceReload()
             end,
             "setting.menuAppearancePreset")
         local opacity = Schema.Build(ctx, menuBehavior, {
