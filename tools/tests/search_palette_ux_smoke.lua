@@ -265,4 +265,27 @@ local minimapBtnRows = api.SearchPages("minimapbutton")
 assert(#minimapBtnRows > 0 and minimapBtnRows[1].label == "Show MSUF minimap icon",
     "intent 'minimapbutton' did not prioritize Show MSUF minimap icon")
 
+-- 8. A result opens its own Dashboard card and leaves the shared route as it was: the next "ui scale" result opens only Scaling.
+do
+    local function Cards(query, label)
+        M.dashboardScalingOpen, M.dashboardRecoveryOpen = false, false
+        local found
+        for _, record in ipairs(api.SearchPages(query)) do
+            if record.key == "home" and record.label == label and not found then found = record end
+        end
+        assert(found, "no Dashboard result " .. label)
+        local field = M.Search.StaticIndex.TargetField
+        M.SearchBridge.OpenSearchTarget("home", query, label, nil, nil, { controlId = field(found, "controlId"), settingKey = field(found, "settingKey"),
+            sectionId = field(found, "sectionId"), prepareKind = field(found, "prepareKind"), prepareValue = field(found, "prepareValue") })
+        DrainTimers()
+        return M.dashboardScalingOpen == true, M.dashboardRecoveryOpen == true
+    end
+    local scaling, recovery = Cards("ui scale", "Global UI Scale")
+    assert(scaling and not recovery, "a scale result does not open the Scaling card alone")
+    scaling, recovery = Cards("ui scale reset", "Reset positions")
+    assert(recovery, "Reset positions does not open Display and recovery")
+    scaling, recovery = Cards("ui scale", "Global UI Scale")
+    assert(scaling and not recovery, "an earlier result opens a second Dashboard card for good")
+end
+
 print("search_palette_ux_smoke " .. flavor .. ": palette, FAQ wrap, >12 Show More, filters, highlight, stale-refresh, typos, compounds, routing and 8.0 breadcrumbs passed")
