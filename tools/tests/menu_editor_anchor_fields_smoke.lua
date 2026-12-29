@@ -505,7 +505,51 @@ do
         check(158, 67)
         step(bar.place.x.minusButton, "75")
         check(158, 74)
-        x.HasFocus, x.ClearFocus, env.GetCurrentKeyBoardFocus = has, clear, previous
+        x.HasFocus, x.ClearFocus = has, clear
+        -- The bar's own fields: their + and - take the typed number and save it once with the step. Any other press saves it.
+        local fields = { w = { bar.editW, bar.axisW, "width" }, x = { bar.place.x.edit, bar.place.x, "offsetX" } }
+        for _, field in pairs(fields) do
+            local edit = field[1]
+            field.has, field.clear = edit.HasFocus, edit.ClearFocus
+            edit.HasFocus = function() return focus == edit end
+            edit.ClearFocus = function()
+                if focus ~= edit then return end
+                focus = nil
+                World.FireScript(edit, "OnEditFocusLost")
+            end
+        end
+        local function typeInto(field, text)
+            focus = field[1]
+            World.FireScript(focus, "OnEditFocusGained")
+            if text then focus:SetText(text) end
+        end
+        for _, field in pairs(fields) do
+            local saved, steps = conf[field[3]], #M.historyUndo
+            typeInto(field, tostring(saved + 20))
+            field[2].plusButton:Click()
+            settle()
+            assert(conf[field[3]] == saved + 21 and tonumber(field[1]:GetText()) == saved + 21 and not focus,
+                field[3] .. ": + ignored the typed number or left it in the field")
+            assert(#M.historyUndo == steps + 1, field[3] .. ": the typed number and its step were saved one after the other")
+            -- A focused field without a new number steps the saved one, and leaving it writes nothing back.
+            typeInto(field)
+            field[2].minusButton:Click()
+            field[1]:ClearFocus()
+            settle()
+            assert(conf[field[3]] == saved + 20 and tonumber(field[1]:GetText()) == saved + 20, field[3] .. ": the blur took the step back")
+            typeInto(field, "-")
+            field[2].plusButton:Click()
+            assert(conf[field[3]] == saved + 20 and focus == field[1], field[3] .. ": + dropped an unfinished number")
+            World.FireScript(field[1], "OnEscapePressed")
+            field[1]:ClearFocus()
+            typeInto(field, tostring(saved))
+            World.FireScript(M.frame.status.seeNewFeaturesButton, "OnMouseDown", "LeftButton")
+            settle()
+            assert(conf[field[3]] == saved and not focus, field[3] .. ": another button discarded the typed number")
+        end
+        check(158, 74)
+        for _, field in pairs(fields) do field[1].HasFocus, field[1].ClearFocus = field.has, field.clear end
+        env.GetCurrentKeyBoardFocus = previous
     end
     -- (68.5 + 209) * .75 rounds to 208. The new offset rounds to 120.
     resize(0.75, 68.5, 120)

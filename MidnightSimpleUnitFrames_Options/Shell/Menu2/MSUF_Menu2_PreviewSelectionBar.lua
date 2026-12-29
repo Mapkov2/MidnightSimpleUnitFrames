@@ -724,6 +724,7 @@ end
 -- within the same edit should still let the user position the caret.
 local function SelectValue(edit)
     edit._selectOnRelease = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
+    edit._msuf2StartText = edit:GetText()
     edit:HighlightText()
 end
 local function FinishSelection(edit, button)
@@ -735,6 +736,13 @@ end
 function SB.BindNumberSelection(edit)
     edit:HookScript("OnEditFocusGained", SelectValue)
     edit:HookScript("OnMouseUp", FinishSelection)
+    edit._msuf2CommitOnPointer = true -- a press on another control saves the typed number (Theme CommitFocusedInput)
+end
+-- The base of a step from a focused field: the number typed into it, nil while it still shows the saved one, false for no number.
+local function TypedNumber(edit)
+    local text = edit:GetText()
+    if text == edit._msuf2StartText then return nil end
+    return tonumber((text:gsub(",", "."))) or false
 end
 local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     local T = Theme(box)
@@ -742,6 +750,26 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
     local controls = PixelLayoutLeaf(CreateFrame("Frame", nil, bar))
     controls:SetSize(98, 18)
     controls:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
+
+    local function FinishAxis(self, submit, value)
+        if not self._msuf2Focused then return end
+        local valid = submit and (provider and self.unit == box.key and self.profile == MSUF_DB and box:IsVisible()
+            or not provider and MatchesAxisTarget(box, self))
+        self._msuf2Focused, self.profile, self.handle = nil, nil, nil
+        value = value or self:GetText()
+        if provider then provider.Commit(axis, valid and value or nil)
+        elseif valid then CommitAxis(box, axis, value) else SB.Refresh(box) end
+    end
+    -- A step from the field's own + or - is saved once with the number typed into it. False: there is none, step the saved value.
+    local function StepTyped(edit, delta)
+        if not edit._msuf2Focused then return false end
+        local typed = TypedNumber(edit)
+        if typed == false then return true end -- stays in the field until corrected or cancelled, as on a slider
+        if typed then FinishAxis(edit, true, tostring(typed + delta))
+        else edit._msuf2Focused, edit.profile, edit.handle = nil, nil, nil end
+        edit:ClearFocus()
+        return typed ~= nil
+    end
 
     local function StepButton(delta, glyph)
         local btn = PixelLayoutLeaf(CreateFrame("Button", nil, controls))
@@ -756,9 +784,9 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
         -- Same control role as the axis value and checkbox labels.
         if T and T.ApplyMenuFont then T.ApplyMenuFont(btn.fs, 0, "control") end
         btn:SetScript("OnClick", function()
-            -- Settle the anchor draft before reading the frame's position or resizing it.
-            local frame = FrameProvider(box)
-            if frame and frame.ReadPlace then T.CommitFocusedInput() end
+            if StepTyped(controls.edit, delta) then return end
+            -- Settle another field's draft before reading the frame's position or resizing it.
+            M.Theme.CommitFocusedInput()
             if provider then provider.Step(axis, delta) else StepAxis(box, axis, delta) end
         end)
         return btn
@@ -796,14 +824,6 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
         self._msuf2Focused = true
     end)
     SB.BindNumberSelection(edit)
-    local function FinishAxis(self, submit)
-        if not self._msuf2Focused then return end
-        local valid = submit and (provider and self.unit == box.key and self.profile == MSUF_DB and box:IsVisible()
-            or not provider and MatchesAxisTarget(box, self))
-        self._msuf2Focused, self.profile, self.handle = nil, nil, nil
-        if provider then provider.Commit(axis, valid and self:GetText() or nil)
-        elseif valid then CommitAxis(box, axis, self:GetText()) else SB.Refresh(box) end
-    end
     edit:SetScript("OnEscapePressed", function(self)
         FinishAxis(self, false)
         self:ClearFocus()
@@ -878,11 +898,25 @@ local function WriteQuickSize(box, handle, row, current, raw)
     if size ~= current then Call(box, "WriteQuick", box, handle, row, row.size, size) end
 end
 
+-- A number typed for one profile or element never lands in the next.
+local function MatchesQuickTarget(box, edit)
+    return MSUF.ProfileRuntime.IsCurrentIdentity(edit.profile)
+        and MatchesSelectedTarget(box, edit.handle, edit.scope, edit.spec, edit.spell)
+end
+
 local function StepQuickSize(box, step)
     local handle = SelectedHandle(box)
     if not handle then return end
+    local edit, typed = box._msuf2SelectionBar.quick.size, nil
+    if edit.handle then
+        if MatchesQuickTarget(box, edit) then typed = TypedNumber(edit) end
+        if typed == false then return end
+        -- The step saves the result once: the blur must not write the field.
+        edit.handle = nil
+        edit:ClearFocus()
+    end
     local row, size = Call(box, "ReadQuick", box, handle)
-    if size then WriteQuickSize(box, handle, row, size, size + step) end
+    if size then WriteQuickSize(box, handle, row, size, (typed or size) + step) end
     SB.Refresh(box)
 end
 
@@ -900,12 +934,10 @@ local function BindQuickSize(box, edit)
     end)
     edit:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     edit:SetScript("OnEditFocusLost", function(self)
-        local handle, profile = self.handle, self.profile
+        local handle, matches = self.handle, MatchesQuickTarget(box, self)
         self.handle, self.profile = nil, nil
         self:GetParent().shownSize = nil
-        -- A number typed for one profile never lands in the next.
-        if MSUF.ProfileRuntime.IsCurrentIdentity(profile)
-            and MatchesSelectedTarget(box, handle, self.scope, self.spec, self.spell) then
+        if matches then
             local row, size = Call(box, "ReadQuick", box, handle)
             WriteQuickSize(box, handle, row, size, self:GetText())
         end
@@ -962,6 +994,8 @@ local function CreateQuickControls(box, bar)
     anchor:SetPoint("LEFT", anchorLabel, "RIGHT", 6, 0)
     anchor:SetScript("OnClick", function(self) OpenQuickAnchor(box, self) end)
     quick.label, quick.size, quick.minus, quick.plus, quick.anchor = label, edit, minus, plus, anchor
+    -- Its own - and + take the typed number themselves (Theme CommitFocusedInput leaves it to them).
+    edit._msuf2ControlPartOf, quick.editBox, quick.minusButton, quick.plusButton = quick, edit, minus, plus
     quick:Hide()
     return quick
 end
