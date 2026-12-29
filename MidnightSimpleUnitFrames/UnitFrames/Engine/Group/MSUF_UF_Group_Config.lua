@@ -504,6 +504,26 @@ local function StatusRegionDef(conf, enabled, key, resize)
   return StatusRegion(conf, enabled, resize, d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8], d[9], d[10])
 end
 
+--- The one status line of a group frame and the place of each state it can show.
+local function CompileStatusText(conf, enabled, consumptionEnabled, resize)
+  local statusText = StatusRegionDef(conf, enabled, "statusText", resize)
+  statusText.showDead = conf.statusText == true
+  statusText.deadSkull = conf.deadSkull == true
+  statusText.showGhost = conf.statusGhostText == true
+  statusText.showAFK = conf.statusAFKText == true
+  statusText.showDND = conf.statusDNDText == true
+  if IS_FOREVER then
+    statusText.showConsumption = consumptionEnabled
+    statusText.consumption = StatusRegionDef(conf, consumptionEnabled, "consumption", resize)
+  end
+  statusText.dead = StatusRegionDef(conf, conf.statusText == true, "statusText", resize)
+  statusText.ghost = StatusRegionDef(conf, conf.statusGhostText == true, "statusGhost", resize)
+  statusText.afk = StatusRegionDef(conf, conf.statusAFKText == true, "statusAFK", resize)
+  statusText.dnd = StatusRegionDef(conf, conf.statusDNDText == true, "statusDND", resize)
+  statusText.afkTimer = StatusRegionDef(conf, conf.statusAFKTimerText == true, "statusAFKTimer", resize)
+  return statusText
+end
+
 local function CompileStatus(kind, conf, sampleCount)
   local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind, sampleCount) or 1
   local roleEnabled = conf.roleIcon == true
@@ -561,21 +581,7 @@ local function CompileStatus(kind, conf, sampleCount)
   local assist = StatusRegionDef(conf, assistEnabled, "assist", resize)
   assist.style = conf.assistIconStyle
   assist.customIcon = conf.assistIconCustomIcon
-  local statusText = StatusRegionDef(conf, statusTextEnabled, "statusText", resize)
-  statusText.showDead = conf.statusText == true
-  statusText.deadSkull = conf.deadSkull == true
-  statusText.showGhost = conf.statusGhostText == true
-  statusText.showAFK = conf.statusAFKText == true
-  statusText.showDND = conf.statusDNDText == true
-  if IS_FOREVER then
-    statusText.showConsumption = consumptionEnabled
-    statusText.consumption = StatusRegionDef(conf, consumptionEnabled, "consumption", resize)
-  end
-  statusText.dead = StatusRegionDef(conf, conf.statusText == true, "statusText", resize)
-  statusText.ghost = StatusRegionDef(conf, conf.statusGhostText == true, "statusGhost", resize)
-  statusText.afk = StatusRegionDef(conf, conf.statusAFKText == true, "statusAFK", resize)
-  statusText.dnd = StatusRegionDef(conf, conf.statusDNDText == true, "statusDND", resize)
-  statusText.afkTimer = StatusRegionDef(conf, conf.statusAFKTimerText == true, "statusAFKTimer", resize)
+  local statusText = CompileStatusText(conf, statusTextEnabled, consumptionEnabled, resize)
   local raidGroup = StatusRegionDef(conf, raidGroupEnabled, "raidGroup", resize)
   raidGroup.style = conf.groupNumberStyle or "PAREN"
   local level = StatusRegionDef(conf, levelEnabled, "level", resize)
@@ -636,6 +642,8 @@ local function CompileStatus(kind, conf, sampleCount)
     runtimePVP = pvpEnabled,
     kind = kind,
     alpha = 1,
+    -- The factor on every size and offset above; a preview drag divides it out again, as it does the aura config's.
+    dynamicScaleValue = resize,
     iconStyle = conf.iconStyle or "BLIZZARD",
     useMidnight = conf.useMidnightIcons == true,
     role = role,

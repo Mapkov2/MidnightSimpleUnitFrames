@@ -1111,6 +1111,26 @@ if only == nil or only == 6 then
         local h = assert(HandleOf(box, "group", "status_" .. key))
         assert(h._msufEngineVisual:GetAlpha() > 0, "separated sample still concealed " .. key)
     end
+    -- "Scale indicators with frame dimensions": the engine draws a saved offset times the resize ratio, and the icon stays where
+    -- it was dropped at every frame scale.
+    marker = assert(HandleOf(box, "group", "status_raidMarker"))
+    M.GroupPage.Set("party", "autoScaleIndicatorsOnResize", true, "rebuild")
+    M.GroupPage.Set("party", "frameScaleMode", "manual", "rebuild")
+    for _, percent in ipairs({ 100, 60, 150 }) do
+        M.GroupPage.Set("party", "frameScaleManual", percent, "rebuild")
+        box:Refresh("SETTINGS") mw:RunTimers()
+        local function Drawn() return box._mock._cell.MSUFSpec.status.raidMarker.x end
+        local from = Drawn()
+        x, y, dragging = 110, 110, true
+        World.FireScript(marker, "OnMouseDown", "LeftButton")
+        assert(driver._handle == marker, "wrong target for the marker drag")
+        x = x + 40 * marker._dragScale
+        World.FireScript(driver, "OnUpdate", .016)
+        World.FireScript(marker, "OnMouseUp", "LeftButton") mw:RunTimers()
+        dragging = false
+        local moved, unit = (Drawn() - from) * marker._previewScale, marker._previewScale
+        assert(math.abs(moved - 40) <= unit, ("frame scale %d%%: the marker was dragged 40 px and lands %.1f px on"):format(percent, moved))
+    end
 end
 if only == nil or only == 7 then
     local ui, box = OpenEditor("group", "party")
