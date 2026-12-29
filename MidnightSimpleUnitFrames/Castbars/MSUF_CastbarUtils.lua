@@ -31,6 +31,7 @@ local type = type
 local tonumber = tonumber
 local tostring = tostring
 local string_byte = string.byte
+local string_find = string.find
 local string_sub = string.sub
 local math_floor = math.floor
 local math_abs = math.abs
@@ -883,30 +884,33 @@ local function ApplyCastbarColor(frame, reason)
 end
 Utils.CB_ApplyColor = ApplyCastbarColor
 
+--- Cuts after maxChars visible characters. A class-coloured name carries |cAARRGGBB
+--- and |r, which the client draws without width: they are kept whole, not counted.
 local function Utf8Truncate(text, maxChars)
     if not text or text == "" then return text, false end
 
     maxChars = tonumber(maxChars) or 0
     if maxChars <= 0 then return "", text ~= "" end
 
-    local index, last, count = 1, #text, 0
-    while index <= last and count < maxChars do
+    local index, last, count, colored = 1, #text, 0, false
+    while index <= last do
         local byte = string_byte(text, index)
-        if not byte then break end
-        if byte < 128 then
-            index = index + 1
-        elseif byte < 224 then
-            index = index + 2
-        elseif byte < 240 then
-            index = index + 3
+        if byte == 124 and string_find(text, "^|r", index) then
+            index, colored = index + 2, false
+        elseif count >= maxChars then
+            break
+        elseif byte == 124 and string_find(text, "^|c%x%x%x%x%x%x%x%x", index) then
+            index, colored = index + 10, true
         else
-            index = index + 4
+            index = index + (byte < 128 and 1 or byte < 224 and 2 or byte < 240 and 3 or 4)
+            count = count + 1
         end
-        count = count + 1
     end
 
     if index > last then return text, false end
-    return string_sub(text, 1, index - 1), true
+    local cut = string_sub(text, 1, index - 1)
+    if colored then cut = cut .. "|r" end
+    return cut, true
 end
 
 --- Measures a candidate string in the spell text's own font. Mirrors
