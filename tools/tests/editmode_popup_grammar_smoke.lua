@@ -380,6 +380,19 @@ do
     end
     OpenUnit("player")
     Check(player:IsShown() and target:IsShown() and not only._checked, "a popup hides the other frames unasked")
+    -- A drag can change the toolbar selection while the Player popup stays open.
+    EM2.Movers.SelectDragged("target", EM2.Registry.Get("target"))
+    Click(assert(ChildByText(hud, "Selected only")))
+    Check(target:IsShown() and not player:IsShown() and EM2.UnitPopup.IsOpen(), "toolbar ignored the dragged Target")
+    Click(only)
+    Check(EM2.State.GetUnitKey() == "target" and player:IsShown() and target:IsShown(), "leaving isolation changed selection")
+    EM2.Movers.SelectDragged("gf_raid", EM2.Registry.Get("gf_raid"))
+    Check(EM2.UnitPopup.IsOpen() and EM2.State.GetUnitKey() == "gf_raid", "raid drag lost the open Player popup or selection")
+    Click(only)
+    Check(EM2.State.GetUnitKey() == "player" and EM2.Focus.GetSelection() == "player"
+        and player:IsShown() and not target:IsShown(), "Player popup isolated the last dragged frame")
+    Click(only)
+    Check(player:IsShown() and target:IsShown() and not only._checked, "popup could not leave the restored Player view")
     Click(only)
     Check(player:IsShown() and not target:IsShown() and only._checked, "Only show this did not isolate Player")
     CloseUnit()
