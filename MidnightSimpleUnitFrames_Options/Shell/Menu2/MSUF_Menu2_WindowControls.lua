@@ -265,6 +265,7 @@ local function CreateWindowControlButton(parent, kind, tooltipTitle, tooltipText
         PaintWindowControlButton(self, false, false)
     end)
     btn:SetScript("OnMouseDown", function(self)
+        T.CommitFocusedInput()
         self._msuf2ControlDown = true
         PaintWindowControlButton(self, self._msuf2ControlHover, true)
     end)

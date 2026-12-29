@@ -726,6 +726,27 @@ do
     Click(icon)
     shiftDown = false
     assert(focus == nil and M.EnsureDB().gf_party.unitsPerColumn == typed, "the group preview discarded the typed number")
+
+    -- The window's own buttons leave the page too. They hide it on the click, so the press has to finish the number.
+    local status = M.frame.status
+    for name, button in pairs({ close = M.frame.closeButton, minimize = M.frame.minimizeButton, maximize = M.frame.maximizeButton,
+        ["page back"] = status.backButton, ["page forward"] = status.forwardButton, ["profile line"] = status.profileButton,
+        ["resize grip"] = M.frame.resizeGrip }) do
+        typed = TypeNumber(count)
+        World.FireScript(assert(button, name), "OnMouseDown", "LeftButton")
+        assert(focus == nil and M.EnsureDB().gf_party.unitsPerColumn == typed, name .. " discarded the typed number")
+        World.FireScript(button, "OnMouseUp", "LeftButton")
+        mw:RunTimers()
+    end
+    -- The minimap button and /msuf close the window without a press on it.
+    typed = TypeNumber(count)
+    local hide, open = M.frame.Hide, nil
+    function M.frame:Hide() open = focus return hide(self) end
+    M.Toggle()
+    M.frame.Hide = nil
+    assert(open == nil and M.EnsureDB().gf_party.unitsPerColumn == typed, "closing the window discarded the typed number")
+    M.Open("home")
+    mw:RunTimers()
 end
 print(("menu_editor_fold_motion_smoke %s: groups and sections fold along the accordion curve at no layout per frame; %d full lists "
     .. "show their headings as folding sections (%d multi-row, %d one-row) and no row under a folded one; %d homes and %d long lists start on "
