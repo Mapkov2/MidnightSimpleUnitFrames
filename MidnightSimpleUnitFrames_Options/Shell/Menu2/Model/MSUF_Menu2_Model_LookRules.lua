@@ -107,6 +107,8 @@ keep Backend$ TestMode$ PreviewEnabled$ ^enable%a+Castbar$ Detached$ MatchUnitWi
 keep ^castbar%a+BarHeight$ ^castbar%a+BarWidth$ ^castbarPlayerOffset[XY]$ ^castbarTargetOffset[XY]$ ^castbarFocusOffset[XY]$ ^castbarGlobal
 keep ^bossCastbarHeight$ ^bossCastbarWidth$ ^bossCastbarOffset[XY]$ ^arenaCastbarHeight$ ^arenaCastbarWidth$ ^arenaCastbarOffset[XY]$
 keep ^castbarHide ^castbarTimers$ ^anchorName$ ^anchorToCooldown$
+keep BackendBeforeHide$ ^castbarShowLatency ^castbarShowPushback$ ^castbarShowChannelTicks$ ^castbarChannelTickSound$ ^castbarAccentLastTick$
+keep ^castbarPlayerShowSpellRank$ ^kickReadyTime
 look ^gcdBarOpacity$ ^showGCDBarSpell$ ^showGCDBarTime$ ^focusKickIconShape$ ^focusKickTextSize$
 keep ^gcdBar ^showGCDBar$ ^focusKick ^enableFocusKickIcon$ ^kickReadyShow
 keep ^unitTooltip ^unitInfoTooltipStyle$ ^disableUnitInfoTooltips$ ^tooltip ^playTargetSelectLostSounds$ ^playerResourcePingEnabled$
