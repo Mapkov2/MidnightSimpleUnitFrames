@@ -236,7 +236,9 @@ function Auxiliary:PaintExtras(pain, arcane, seconds, soul)
     end
     self.manaExtras.HideSample()
     local power = self.AM.visible and self.AM.bar or self.owner.targetPowerBar
-    if power and (self.AM.visible or self.powerType == 0) then
+    if power and (self.AM.visible or self.powerType == 0)
+        and (b.manaUpcomingCost == true or (b.manaRegenPause == true or b.manaGainPulse == true)
+            and MSUF.CPBuilders.ManaRegenTimersSupported()) then
         for key, bar in pairs(self.manaExtras.PaintSample(power) or {}) do
             bar._sampleActive, bar._sampleLayer = bar:IsShown(), "power"
             if bar:IsShown() then frames[key] = bar end

@@ -151,7 +151,9 @@ local function Editing()
     return MSUF_UnitEditModeActive == true
 end
 local function HideSamples()
-    for _, bar in pairs(state.samples or {}) do bar:Hide() end
+    local samples = state.samples
+    if not samples then return end
+    for _, bar in pairs(samples) do bar:Hide() end
 end
 -- Public sample values feed the same strips and masked cost surface as live
 -- observations. Edit Mode and menu previews retain no second set of regions.

@@ -232,6 +232,55 @@ do
         env.UnitPowerType = energy
         config.playerPowerSource, ownership.playerManaOverride, player.resource = "MANA", true, "MANA"
         PlayerMark("ABSOLUTE", 1000, "BELOW", .5, true)
+        do
+            -- A cost example leaves a reusable bar behind when only the forced Mana mark is wanted.
+            local oldCost, oldPause, oldPulse = bars.manaUpcomingCost, bars.manaRegenPause, bars.manaGainPulse
+            bars.showAltMana, bars.manaUpcomingCost, bars.manaRegenPause, bars.manaGainPulse = false, false, false, false
+            maximum, current = 1000, 600
+            Marks("Class resource", "cost")
+            local aux = entry.extrasPainter
+            local cost = assert(aux.frames.cost, "missing Mana spend example")
+            local mask = assert(cost:GetStatusBarTexture():GetMaskTexture(1), "missing cost mask")
+            local writes, hides = 0, 0
+            local setValue, hide = cost.SetValue, mask.Hide
+            function cost:SetValue(value)
+                writes = writes + 1
+                setValue(self, value)
+            end
+            function mask:Hide()
+                hides = hides + 1
+                hide(self)
+            end
+            for i = 1, 2 do
+                PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+                assert(aux.powerType == 0 and not aux.AM.visible and not cost:IsShown() and not aux.frames.cost)
+                assert(writes == 0 and hides == 0, "disabled cost repainted: values=" .. writes .. ", mask hides=" .. hides)
+            end
+            bars.manaUpcomingCost = true
+            PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+            assert(writes > 0 and aux.frames.cost == cost and cost:IsShown() and cost:GetValue() == .18)
+            assert(mask:IsShown() and cost:GetStatusBarTexture():GetMaskTexture(1) == mask, "cost mask not rebound")
+            bars.manaUpcomingCost = false
+            PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+            assert(not cost:IsShown() and not cost._sampleActive and not aux.frames.cost)
+            local duration = env.C_DurationUtil
+            env.C_DurationUtil = {}
+            bars.manaRegenPause, bars.manaGainPulse = true, true
+            writes, hides = 0, 0
+            PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+            assert(writes == 0 and hides == 0 and not aux.frames.five and not aux.frames.tick, "timers without duration API")
+            cost.SetValue, mask.Hide = nil, nil
+            env.C_DurationUtil = { CreateDuration = function() return {} end }
+            local supported = client == "Vanilla" or client == "TBC" or client == "Forever"
+            bars.manaGainPulse = false
+            PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+            assert((aux.frames.five ~= nil) == supported and not aux.frames.tick and not aux.frames.cost, "pause only")
+            bars.manaRegenPause, bars.manaGainPulse = false, true
+            PlayerMark("ABSOLUTE", 500, "ABOVE", .5, true)
+            assert((aux.frames.tick ~= nil) == supported and not aux.frames.five and not aux.frames.cost, "pulse only")
+            env.C_DurationUtil = duration
+            bars.showAltMana, bars.manaUpcomingCost, bars.manaRegenPause, bars.manaGainPulse = true, oldCost, oldPause, oldPulse
+        end
         config.playerPowerSource, ownership.playerManaOverride, player.resource = "AUTO", false, "ENERGY"
         maximum, current = 150, 90
         env.UnitPowerMax = function() return maximum end
