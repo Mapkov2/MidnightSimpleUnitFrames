@@ -87,8 +87,9 @@ local GROUP_PINS = {
 local NO_GEAR = "party|Group Border|gf_party.groupBorderPadding"
 -- Rows that carry a gear, per client; a change here is a change of what the rule finds. Counted with every section of the full
 -- list open (the counts before, 76 51 65 69 64, left out the rows of sections that opened closed).
--- Group Border and Focus Highlight now expose their color gears in each supported raid scope as well.
-local COUNTS = { Mainline = 89, Vanilla = 56, TBC = 73, Mists = 80, Forever = 74 }
+-- Group Border and Focus Highlight now expose their color gears in each supported raid scope as well. Target of Target and Focus
+-- Target draw no highlight border and list no thickness for it.
+local COUNTS = { Mainline = 87, Vanilla = 55, TBC = 71, Mists = 78, Forever = 72 }
 
 local popup
 local function Popup(gear)

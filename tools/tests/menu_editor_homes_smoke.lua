@@ -514,6 +514,9 @@ local function CheckDispelHome(ui, scope, owner)
     end
     if not home then
         assert(next(offered) == nil, where .. "settings of the Dispel parts and no Dispel home")
+        -- The next frame opens on the home left here: not on Extra textures, whose fold would stand open there.
+        Homes.Open(ui, list[1].key)
+        mw:RunTimers()
         return
     end
     -- Every Dispel section is there, in one place: no tab, no switch of its own (the row counts), directly below Debuffs.

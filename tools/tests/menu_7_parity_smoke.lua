@@ -374,7 +374,8 @@ local GENERIC_ACTION = { open_page = true }
 -- exceptions.tsv: scopes (* = any, or a comma list), 7.0 control (* = any text), class, proof, reason, clients (optional: a
 -- comma list of the clients it holds on; none = every client). "approved" quotes the owner's decision and its source in the
 -- reason ("<file>.md:<line> "..."" or "commit <sha> "...""); its proof is "-", or the route to where the control stays
--- reachable. "replaced" names the 8.0 route to the same destination from the same place. This test walks every route, and a
+-- reachable. "pending" is a removal the owner has not decided: its reason names the change, its proof is as for "approved", and
+-- it is listed on its own. "replaced" names the 8.0 route to the same destination from the same place. This test walks every route, and a
 -- route that does not hold leaves the control lost. Checks join with " + ", arguments with " / "; {scope} and {page} are
 -- the 7.0 row's.
 local function Set(list)
@@ -388,10 +389,11 @@ local function LoadExceptions()
         if line:sub(1, 1) ~= "#" then
             local scope, control, class, proof, reason, clients =
                 line:match("^([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t([^\t]+)\t?([^\t]*)$")
-            assert(class == "approved" or class == "replaced", "malformed exception line: " .. line)
-            assert(class == "replaced" or reason:find("%.md:%d+ \"") or reason:find("^commit %x+ \""),
+            assert(class == "approved" or class == "replaced" or class == "pending", "malformed exception line: " .. line)
+            assert(class ~= "approved" or reason:find("%.md:%d+ \"") or reason:find("^commit %x+ \""),
                 "an approval quotes the owner's decision and its source: " .. line)
-            assert(class == "approved" or proof ~= "-", "a replacement names its route: " .. line)
+            assert(class ~= "replaced" or proof ~= "-", "a replacement names its route: " .. line)
+            assert(class ~= "pending" or reason:find("not decided by the owner", 1, true), "a pending removal says so: " .. line)
             for name in clients:gmatch("[^,]+") do assert(CLIENT_BITS[name], "unknown client " .. name .. ": " .. line) end
             local pattern = "^" .. control:gsub("[%^%$%(%)%%%.%[%]%+%-%?]", "%%%0"):gsub("%*", ".*") .. "$"
             list[#list + 1] = { scopes = Set(scope), control = control, pattern = pattern, class = class, proof = proof,
@@ -510,16 +512,18 @@ local function Cause(row)
 end
 
 local losses, approved, replaced, changed, renamed, skipped = {}, {}, {}, {}, {}, { menu = 0, link = 0, hidden = 0 }
+local pending = {}
 local kept, compared = 0, 0
 local function Lost(row)
     local exception = Excepted(row)
     local route = exception and exception.proof ~= "-" and (exception.proof:gsub("{scope}", row.scope):gsub("{page}", row.page))
     if exception and (not route or Proven(route)) then
         if observe then observe.migration(row, exception.class, route or exception.reason) end
-        if exception.class == "approved" then
-            approved[#approved + 1] = row.line .. "\t" .. exception.reason .. (route and "\t8.0: " .. route or "")
-        else
+        if exception.class == "replaced" then
             replaced[#replaced + 1] = row.line .. "\t8.0: " .. route
+        else
+            local list = exception.class == "approved" and approved or pending
+            list[#list + 1] = row.line .. "\t" .. exception.reason .. (route and "\t8.0: " .. route or "")
         end
         return
     end
@@ -612,6 +616,7 @@ local function Finish()
         Print("LOST: " .. cause, losses[cause])
     end
     Print("owner-approved removals", approved)
+    Print("removals the owner has not decided", pending)
     Print("replaced: the 8.0 route this test walked", replaced)
     if report then
         local stale = {}
@@ -624,7 +629,8 @@ local function Finish()
             :format(skipped.menu, skipped.link, skipped.hidden))
         Print("exceptions that match nothing on this client", stale)
     end
-    print(("%d of %d 7.0 controls kept, %d replaced, %d owner-approved, %d lost"):format(kept, compared, #replaced, #approved, lost))
+    print(("%d of %d 7.0 controls kept, %d replaced, %d owner-approved, %d not decided, %d lost"):format(kept, compared, #replaced,
+        #approved, #pending, lost))
     if lost > 0 then error("menu_7_parity_smoke: " .. flavor .. ": " .. lost .. " controls of the 7.0 menu are missing in 8.0 (listed above)", 0) end
     print("menu_7_parity_smoke: " .. flavor .. " passed (" .. compared .. " checks)")
 end

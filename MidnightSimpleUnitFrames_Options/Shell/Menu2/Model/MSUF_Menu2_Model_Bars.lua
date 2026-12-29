@@ -982,6 +982,7 @@ Parts.TempMaxHealthColor = TempMaxHealthColor
 Parts.TextureControlsActive = TextureControlsActive
 Parts.TextureValues = TextureValues
 Parts.ToggleGradientDirectionForScope = ToggleGradientDirectionForScope
+Parts.UnitFrameAuraScopeUnits = UnitFrameAuraScopeUnits
 Parts.VT = VT
 Parts.floor = floor
 Parts.max = max
