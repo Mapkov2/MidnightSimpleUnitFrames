@@ -2,6 +2,8 @@
 -- default) differs from the value All frames shows, saved or not; a normal All frames edit keeps it, a release brings it back. The page
 -- shows and a write keeps the same set.
 --   Own.Value(field)               the All frames value of a pushed field: the saved one, else what most frames use
+--   Own.Learned(field)             true and what most frames use, once learned; false while not (never computes)
+--   Own.SLICE                      the values one frame may learn
 --   Own.Frames(setting)            the own frames of an All frames row, { { scope = "player", own = 2, total = 10 }, ... },
 --                                  scopes as the unit editor ("player") and the group editor ("party") name them
 --   Own.Known(setting)             the row's own frames as Frames lists them once learned, nil while not (never computes)
@@ -356,6 +358,12 @@ function Own.Value(field)
     if field.wordOf then return entry.word end
     return entry.value
 end
+function Own.Learned(field)
+    local entry = Valid() and cache[KeyOf(field)]
+    if not entry then return false end
+    if field.wordOf then return true, entry.word end
+    return true, entry.value
+end
 function Own.Frames(setting)
     local key = KeyOf(setting)
     return key and Entry(key).owned or EMPTY
@@ -567,6 +575,7 @@ end
 ------------------------------------------------------------------ slices
 -- After the page opens, one slice per frame while All frames stays the open page; nothing runs or waits while it is closed.
 local SLICE = 10
+Own.SLICE = SLICE
 local queue, head, task, onDone = {}, 1, nil, nil
 local function Open() return M.activeKey == "frame_defaults" and M.frame ~= nil and M.frame:IsShown() end
 function Own.Stop()

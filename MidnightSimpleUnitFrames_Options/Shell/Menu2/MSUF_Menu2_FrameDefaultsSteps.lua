@@ -122,6 +122,7 @@ end
 -- frame of it, when its rows were listed before the step's rows were read: ui.ownBlind).
 local function Learned(ui)
     PaintRows(ui)
+    if ui.sharedSample then ui.sharedSample:Learned() end
     local home = ui.homes.byKey[ui.homeKey or ""]
     local lists, seen, blind = home and home.ownLists, ui.ownSeen or EMPTY, ui.ownBlind == home
     for _, s in ipairs(lists and lists.all or EMPTY) do

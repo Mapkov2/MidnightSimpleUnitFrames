@@ -1450,3 +1450,98 @@ do
         "closing Global Font did not restore the sample font")
 end
 print("PASS " .. client .. ": painted borders, aura labels and moving castbar details")
+
+-- What the open step's rows show, the sample shows: also a value nobody saved for All frames (a row then reads what most frames use).
+do
+    local w = World.Open(root, client, {
+        beforeCore = function(fixture)
+            World.InstallNativeUnitInputs(fixture)
+            fixture.env.GetCurrentKeyBoardFocus = function() return nil end
+        end,
+        clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
+    })
+    local menu, profile = w.M, w.env.MSUF_DB
+    for key, conf in pairs(profile) do
+        if type(conf) == "table" and (conf.showPowerText ~= nil or conf.showPower ~= nil) then conf.showPowerText, conf.showPower = false, false end
+    end
+    menu.ApplyService.NoteWrite()
+    local editor = assert(menu.EditorPilot.Open("all frames"))
+    editor.body:SetSize(1250, 540)
+    editor.inspectorPanel:SetSize(380, 470)
+    editor:Layout()
+    w:RunTimers()
+    assert(not profile.general.frameDefaults, "the fixture saved All frames values")
+    local dummy, rows = editor.sharedSample, {}
+    local function Row(id)
+        if not rows[id] then
+            for _, part in ipairs(editor.parts) do for _, s in ipairs(part.settings or {}) do if s.frameDefault then rows[s.id] = s end end end
+        end
+        return menu.EditorSpecs.RowAccess(assert(rows[id], "no All frames row " .. id), "all frames")
+    end
+    local function Width(scene, region)
+        local icon = scene:Frame()[region]
+        return icon and icon:IsVisible() and icon:GetWidth() or nil
+    end
+    assert(editor:SelectPart("Power Text"))
+    assert(Row("showPowerText").get() == false and not dummy.unit:Frame().powerTextRight:IsShown(),
+        "the dummy draws the power text its row shows as off")
+    local icons = {
+        { "showLeaderIcon", "leaderIconSize", "leaderIcon" }, { "showCombatStateIndicator", "combatStateIndicatorSize", "combatStateIndicatorIcon" },
+        { "showRestingIndicator", "restedStateIndicatorSize", "restingIndicatorIcon" }, { "showPvpIndicator", "pvpIndicatorSize", "pvpIndicatorIcon" },
+        { "showIncomingResIndicator", "incomingResIndicatorSize", "incomingResIndicatorIcon" }, { "showEliteIcon", "eliteIconSize", "eliteIcon" },
+        { "showRaidMarker", "raidMarkerSize", "raidTargetIcon" }, { "roleIcon", "roleIconSize", "roleIcon", 1 },
+        { "summonIcon", "summonIconSize", "summonIcon", 1 }, { "assistIcon", "assistIconSize", "assistIcon", 2 },
+        { "readyCheckIcon", "readyCheckSize", "readyCheckIcon", 2 }, { "phaseIcon", "phaseIconSize", "phaseIcon", 2 },
+    }
+    assert(editor:SelectPart("Status icons"))
+    for _, icon in ipairs(icons) do
+        local show, size, region = Row(icon[1]), Row(icon[2]), icon[3]
+        local scene = icon[4] and dummy.groupTiles[icon[4]] or dummy.unit
+        assert(show.get() == true, icon[1] .. " is off in the fixture")
+        assert(Width(scene, region) == size.get(), icon[1] .. " is on, the sample shows it " .. tostring(Width(scene, region)) .. " wide, not " .. size.get())
+        size.set(size.get() + 9)
+        dummy:Refresh()
+        assert(Width(scene, region) == size.get(), icon[2] .. " changed nothing in the sample")
+    end
+    for _, key in ipairs({ "leaderIcon", "restingIndicatorIcon", "eliteIcon", "gf1_roleIcon", "gf2_phaseIcon" }) do
+        assert(dummy.links[key] and dummy.links[key]:IsVisible(), key .. " cannot be clicked in the sample")
+    end
+    Row("showEliteIcon").set(false)
+    dummy:Refresh()
+    assert(not Width(dummy.unit, "eliteIcon") and not dummy.links.eliteIcon:IsVisible(), "a switched off icon stays in the sample")
+    -- After a write that drops every learned value (an undo, a shared setting) the step's paint learns no more than a timer slice per
+    -- scene: the other icons keep what they show, and the slices bring the rest.
+    do
+        local slots, inspected = menu.FrameDefaults.Slots, {}
+        menu.FrameDefaults.Slots = function(field, ...) inspected[field] = true return slots(field, ...) end
+        local function Count() local n = 0 for _ in pairs(inspected) do n = n + 1 end inspected = {} return n end
+        assert(editor:SelectPart("Health"))
+        for key, conf in pairs(profile) do
+            if type(conf) == "table" and conf.leaderIconLayer ~= nil then conf.leaderIconLayer = 23 end
+        end
+        menu.MarkMenuDataDirty()
+        menu.ApplyService.NoteWrite()
+        editor.sharedSample.home = nil -- the paint alone, without the rows a pick lists
+        Count()
+        editor.homeKey = "Status icons"
+        dummy:ShowPart("Status icons")
+        local learned = Count()
+        assert(learned > 0 and learned <= 3 * menu.FrameDefaultsOwn.SLICE, "one paint of the sample learned " .. learned .. " values")
+        w:RunTimers()
+        assert(not dummy.waits, "the slices left the sample without a value")
+        for _, icon in ipairs(icons) do
+            local scene = icon[4] and dummy.groupTiles[icon[4]] or dummy.unit
+            local want = Row(icon[1]).get() == true and Row(icon[2]).get() or nil
+            assert(Width(scene, icon[3]) == want, icon[1] .. " was not painted once it was learned")
+        end
+        menu.FrameDefaults.Slots = slots
+        assert(editor:SelectPart("Status icons"))
+    end
+    -- A step without these rows shows the calm dummy again.
+    assert(editor:SelectPart("Health"))
+    for _, icon in ipairs(icons) do
+        local scene = icon[4] and dummy.groupTiles[icon[4]] or dummy.unit
+        assert(icon[3] == "raidTargetIcon" or not Width(scene, icon[3]), icon[3] .. " outlived its step")
+    end
+end
+print("PASS " .. client .. ": the sample follows the rows of the open step")

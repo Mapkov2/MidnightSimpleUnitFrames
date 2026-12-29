@@ -429,6 +429,14 @@ local function InputsChanged(self, db, unitDB)
   self.savedInputs = saved
   return SettingsChanged(inputs, saved)
 end
+--- A private scene previews its configured icons even outside their live context (the PvP flag outside War Mode).
+function UnitScene.ShowConfiguredIcons(spec)
+  local status = spec and spec.status
+  if status and status.pvp then
+    status.pvp.enabled = status.pvp.configuredEnabled == true
+    status.enabled = status.enabled or status.pvp.enabled
+  end
+end
 -- Every announced write of a saved setting moves the write stamp (ApplyService.NoteWrite), so the same stamp, profile
 -- tables and config serial mean nothing this scene compiles from changed. The walk decides while a write may still be
 -- unannounced (History.IsHistoryWriteOpen) and in a world without the apply service (a fixture that loads the engine alone).
@@ -448,12 +456,7 @@ function Scene:Compile()
     self.stamp, self.db, self.unitDB = stamp, db, unitDB
     self.serial = UF.Config.serial
     self.spec = UF.Config.CompileSpec(self.unit, self.spec, self.barOnly, profile)
-    -- The private scene previews configured icons even outside their live context.
-    local status = self.spec and self.spec.status
-    if status and status.pvp then
-      status.pvp.enabled = status.pvp.configuredEnabled == true
-      status.enabled = status.enabled or status.pvp.enabled
-    end
+    UnitScene.ShowConfiguredIcons(self.spec)
     local p = self.spec and self.spec.portrait
     if p and p.blizzardCorner then
       if MSUF.Client.IsVanilla then self.cornerAvailable = false end
