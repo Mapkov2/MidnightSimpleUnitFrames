@@ -3936,6 +3936,30 @@ do
                 and (db.general.castbarTargetOffsetX ~= castX) == (dragged == "castbar_target") and layout.buffGroupOffsetX == buffX,
                 "Reset did not put back the dragged element: " .. dragged)
         end
+        -- The PvP trinket edits in the arena frame's popup: Reset puts back its own offset, not the arena frames.
+        if EM2.Registry.Get("arena_trinket") then
+            local factory = core.ArenaTrinkets.DEFAULTS
+            for _, popupOpen in ipairs({ true, false }) do
+                local arena = db.arena
+                EM2.Undo.BeforeChange("unit", "arena")
+                arena.offsetX, arena.offsetY, arena.trinketOffsetX, arena.trinketOffsetY = 57, 43, 31, -17
+                world.widgets:RunTimers()
+                EM2.State.SetUnitKey("arena_trinket")
+                EM2.Popups.Open("arena_trinket")
+                if not popupOpen then EM2.Popups.CloseAll() end
+                Check(EM2.UnitPopup.IsOpen() == popupOpen and EM2.HUDSelection.ResetTarget() ~= nil, "Reset is greyed for the PvP trinket")
+                EM2.HUD.ResetCurrentPosition()
+                world.widgets:RunTimers()
+                Check(Place(arena) == "57,43", "Reset of the PvP trinket moved the arena frames to " .. Place(arena))
+                Check(arena.trinketOffsetX == factory.x and arena.trinketOffsetY == factory.y,
+                    ("Reset left the PvP trinket at %s,%s"):format(tostring(arena.trinketOffsetX), tostring(arena.trinketOffsetY)))
+                EM2.Undo.DoUndo()
+                arena = db.arena
+                Check(arena.trinketOffsetX == 31 and arena.trinketOffsetY == -17, "Undo did not bring the PvP trinket's place back")
+            end
+        else
+            Check(not core.Client.SupportsUnit("arena1"), "the PvP trinket has no mover on a client with arena frames")
+        end
         EM2.Popups.CloseAll()
     end
     EM2.State.Exit()

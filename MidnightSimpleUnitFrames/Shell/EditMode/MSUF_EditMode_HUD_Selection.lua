@@ -403,10 +403,13 @@ end
 local NOTHING_TO_RESET = "Nothing to reset for this frame."
 
 --- A drag, the gamepad and "/msuf edit" can select another element while the
---- popup of the one before stays open.
+--- popup of the one before stays open. The PvP trinket's card sits in the arena
+--- frame's popup, whose reset moves the frames.
 local function PopupEditsSelection()
     local popupKey = EM2.Focus.GetPopupKey()
     if popupKey and popupKey ~= CurrentFocusSelection() then return false end
+    local cfg = popupKey and EM2.Registry.Get(popupKey)
+    if cfg and cfg.resourceKind == "trinket" then return false end
     return EM2.AuraPopup.IsOpen() or not Selection.AuraGroup()
 end
 
@@ -425,6 +428,7 @@ local function ResetTarget()
     local key = CurrentSelectionKey()
     if not key then return nil, nil, "EM_SELECT_FIRST" end
     local cfg = EM2.Registry.Get(key)
+    if cfg and cfg.resourceKind == "trinket" then return "trinket", key end
     if cfg and cfg.externalPublicElement == true then
         local external = EM2.ExternalElements
         if external.CanReset(key) then return "external", key end
@@ -468,6 +472,16 @@ function HUD.ResetCurrentPosition()
     if kind == "castbar" then
         EM2.CastPopup.ResetPosition(cfg.castbarUnit or key:sub(9))
         if EM2.Focus and EM2.Focus.NotifyPositionChanged then EM2.Focus.NotifyPositionChanged(key, true) end
+        HUD.SetStatus(string.format(HelpText("Reset %s"), U.ElementLabel(key, cfg)), "ok")
+        HUD.RefreshControls()
+        return
+    end
+    if kind == "trinket" then
+        local conf, defaults = cfg.getConf(), MSUF.ArenaTrinkets.DEFAULTS
+        MSUF.Require("MSUF_EM_UndoBeforeChange", CALLER)(cfg.historyCategory, cfg.historyKey)
+        conf[cfg.subframeOffsetXKey], conf[cfg.subframeOffsetYKey] = defaults.x, defaults.y
+        cfg.commitSubframePosition()
+        U.SyncMoversAndNotify(key, true)
         HUD.SetStatus(string.format(HelpText("Reset %s"), U.ElementLabel(key, cfg)), "ok")
         HUD.RefreshControls()
         return
