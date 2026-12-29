@@ -52,8 +52,8 @@ if arg[3] == "positions" then
     Check(env.MSUF_SetMSUFEditModeDirect(true, "player") == true, "position entry refused")
     local cases = {
         { "gf_priority", "gf_priority", "offsetX", "offsetY", 4000 },
-        { "external:msuf_gameplay:combat_timer", "gameplay", "combatOffsetX", "combatOffsetY", 800 },
-        { "external:msuf_gameplay:combat_state", "gameplay", "combatStateOffsetX", "combatStateOffsetY", 800 },
+        { "external:msuf_gameplay:combat_timer", "gameplay", "combatOffsetX", "combatOffsetY", 4000 },
+        { "external:msuf_gameplay:combat_state", "gameplay", "combatStateOffsetX", "combatStateOffsetY", 4000 },
     }
     local function Typed(box, value)
         box:SetText(tostring(value))

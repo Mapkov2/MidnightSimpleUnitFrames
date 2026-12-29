@@ -35,7 +35,7 @@ local _EnsureGameplayDefaults = MSUF.MSUF_EnsureGameplayDefaults
 local _GetGameplayDB = MSUF.MSUF_GetGameplayDBFast or _EnsureGameplayDefaults
 local _GetPlayerSpecID = GameplayShared.GetPlayerSpecID
 local _Clamp = GameplayShared.Clamp
-local _RoundInt = GameplayShared.RoundInt
+local _ClampOffset, _NudgeOffset = GameplayShared.ClampOffset, GameplayShared.NudgeOffset
 local _SetupArrowNudge = GameplayShared.SetupArrowNudge
 local _BeginHistory = GameplayShared.BeginHistory
 local _CommitHistory = GameplayShared.CommitHistory
@@ -513,8 +513,8 @@ do
             x = x / uiScale
             y = y / uiScale
 
-            local offX = _RoundInt(frame._msufDragStartOffX + (x - frame._msufDragStartCursorX))
-            local offY = _RoundInt(frame._msufDragStartOffY + (y - frame._msufDragStartCursorY))
+            local offX = _ClampOffset(frame._msufDragStartOffX + (x - frame._msufDragStartCursorX))
+            local offY = _ClampOffset(frame._msufDragStartOffY + (y - frame._msufDragStartCursorY))
             if offX == frame._msufDragLastOffX and offY == frame._msufDragLastOffY then return end
 
             frame._msufDragLastOffX = offX
@@ -569,11 +569,9 @@ do
                 local g = _GetGameplayDB()
                 if not previewFrame or not previewFrame._msufPreviewActive then return false end
 
-                local offX = _RoundInt((tonumber(g.playerTotemsOffsetX) or 0) + (dx or 0))
-                local offY = _RoundInt((tonumber(g.playerTotemsOffsetY) or -6) + (dy or 0))
-                g.playerTotemsOffsetX = offX
-                g.playerTotemsOffsetY = offY
-                _ApplyPreviewAnchorOnly(g, offX, offY)
+                _NudgeOffset(g, "playerTotemsOffsetX", 0, dx)
+                _NudgeOffset(g, "playerTotemsOffsetY", -6, dy)
+                _ApplyPreviewAnchorOnly(g)
                 if _RefreshBlizzardTotems then
                     _RefreshBlizzardTotems()
                 end

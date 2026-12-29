@@ -56,24 +56,25 @@ local function MeleeSpecEnabled(g)
 end
 local function GameplayDeclarations(anchorValues,frameAnchors)
     local timerFormats = VT("none", "1:23", "square", "[1:23]", "round", "(1:23)", "curly", "{1:23}", "angle", "<1:23>")
+    local limit = MSUF.Gameplay.OFFSET_LIMIT
     return {
         combatTimerAnchor = { "dropdown", "combatTimerAnchor", nil, { "Anchor", anchorValues("combatTimerAnchor", "combat_timer") } },
         combatFontSize = { "slider", "combatFontSize", nil, { "Timer size", 10, 64, 1 } },
         lockCombatTimer = { "flowToggle", "lockCombatTimer", nil, { "Lock position" } },
         combatTimerClickThrough = { "flowToggle", "combatTimerClickThrough", nil, { "Click-through (ALT to drag when unlocked)" } },
         combatTimerBrackets = { "dropdown", "combatTimerBrackets", nil, { "Format", timerFormats } },
-        combatOffsetX = { "slider", "combatOffsetX", nil, { "X", -800, 800, 1 } },
-        combatOffsetY = { "slider", "combatOffsetY", nil, { "Y", -800, 800, 1 } },
+        combatOffsetX = { "slider", "combatOffsetX", nil, { "X", -limit, limit, 1 } },
+        combatOffsetY = { "slider", "combatOffsetY", nil, { "Y", -limit, limit, 1 } },
         combatStateAnchor = { "dropdown", "combatStateAnchor", nil, { "Anchor", anchorValues("combatStateAnchor", "combat_state") } },
         playerTotemsAnchor = { "dropdown", "playerTotemsAnchor", nil, { "Anchor", anchorValues("playerTotemsAnchor") } },
         lockCombatState = { "flowToggle", "lockCombatState", nil, { "Lock position" } },
         combatStateFontSize = { "slider", "combatStateFontSize", nil, { "Text size", 10, 64, 1 } },
         combatStateDuration = { "slider", "combatStateDuration", nil, { "Duration (s)", 0.5, 5.0, 0.5 } },
-        combatStateOffsetX = { "slider", "combatStateOffsetX", nil, { "X", -800, 800, 1 } },
-        combatStateOffsetY = { "slider", "combatStateOffsetY", nil, { "Y", -800, 800, 1 } },
+        combatStateOffsetX = { "slider", "combatStateOffsetX", nil, { "X", -limit, limit, 1 } },
+        combatStateOffsetY = { "slider", "combatStateOffsetY", nil, { "Y", -limit, limit, 1 } },
         playerTotemsIconSize = { "slider", "playerTotemsIconSize", nil, { "Icon size", 8, 64, 1 } },
-        playerTotemsOffsetX = { "slider", "playerTotemsOffsetX", nil, { "X", -200, 200, 1 } },
-        playerTotemsOffsetY = { "slider", "playerTotemsOffsetY", nil, { "Y", -200, 200, 1 } },
+        playerTotemsOffsetX = { "slider", "playerTotemsOffsetX", nil, { "X", -limit, limit, 1 } },
+        playerTotemsOffsetY = { "slider", "playerTotemsOffsetY", nil, { "Y", -limit, limit, 1 } },
         playerTotemsAnchorFrom = { "dropdown", "playerTotemsAnchorFrom", nil, { "From", frameAnchors } },
         playerTotemsAnchorTo = { "dropdown", "playerTotemsAnchorTo", nil, { "To", frameAnchors } },
         enableCombatCrosshairMeleeRangeColor = { "flowToggle", "enableCombatCrosshairMeleeRangeColor", nil,

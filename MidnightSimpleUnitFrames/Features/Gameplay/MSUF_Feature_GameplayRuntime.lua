@@ -27,6 +27,7 @@ local EditModeAPI = MSUF.EditModeAPI
 local GameplayHelpers = MSUF.Gameplay or {}
 local GetPlayerSpecID = GameplayHelpers.GetPlayerSpecID
 local Clamp, RoundInt = GameplayHelpers.Clamp or Optional("_MSUF_Clamp"), GameplayHelpers.RoundInt or Optional("_MSUF_RoundInt")
+local OFFSET_LIMIT, ClampOffset, NudgeOffset = GameplayHelpers.OFFSET_LIMIT, GameplayHelpers.ClampOffset, GameplayHelpers.NudgeOffset
 local CheckpointHistory, BeginHistory, CommitHistory = GameplayHelpers.CheckpointHistory, GameplayHelpers.BeginHistory, GameplayHelpers.CommitHistory
 local SelectNudgeFrame, SetupArrowNudge = GameplayHelpers.SelectNudgeFrame, GameplayHelpers.SetupArrowNudge
 local RefreshKeyboardNudge, ReleaseKeyboardNudge = GameplayHelpers.RefreshKeyboardNudge, GameplayHelpers.ReleaseKeyboardNudge
@@ -151,7 +152,9 @@ local function SyncGameplayPanel()
 end
 
 local function StoreCenteredOffset(frame, db, xKey, yKey, anchor, roundValues, anchorPoint)
-    return MSUF.EditModeKinds.gameplay:applyDrag(frame, db, xKey, yKey, anchor, roundValues, RoundInt, anchorPoint)
+    if MSUF.EditModeKinds.gameplay:applyDrag(frame, db, xKey, yKey, anchor, roundValues, RoundInt, anchorPoint) then
+        db[xKey], db[yKey] = ClampOffset(db[xKey]), ClampOffset(db[yKey])
+    end
 end
 
 local function BeginGameplayDrag(frame, label, source)
@@ -567,8 +570,8 @@ EnsureCombatStateText = function()
             function(self, dx, dy)
                 local db = GameplayDefaults()
                 if db.lockCombatState then return false end
-                db.combatStateOffsetX = RoundInt((tonumber(db.combatStateOffsetX) or 0) + (dx or 0))
-                db.combatStateOffsetY = RoundInt((tonumber(db.combatStateOffsetY) or 80) + (dy or 0))
+                NudgeOffset(db, "combatStateOffsetX", 0, dx)
+                NudgeOffset(db, "combatStateOffsetY", 80, dy)
                 ApplyCombatStatePosition(db)
                 SyncGameplayPanel()
                 CheckpointHistory("Combat enter/leave position", "gameplay:combatState:position")
@@ -862,12 +865,8 @@ local function CreateCombatTimerFrame()
         function(self, dx, dy)
             local db = GameplayDefaults()
             if db.lockCombatTimer then return false end
-            if dx and dx ~= 0 then
-                db.combatOffsetX = Clamp(RoundInt((tonumber(db.combatOffsetX) or 0) + dx), -800, 800)
-            end
-            if dy and dy ~= 0 then
-                db.combatOffsetY = Clamp(RoundInt((tonumber(db.combatOffsetY) or 0) + dy), -800, 800)
-            end
+            NudgeOffset(db, "combatOffsetX", 0, dx)
+            NudgeOffset(db, "combatOffsetY", 0, dy)
             ApplyCombatTimerAnchor(db)
             TickCombatTimer()
             SyncGameplayPanel()
@@ -893,10 +892,7 @@ local function CreateCombatTimerFrame()
         local db = GameplayDefaults()
         local anchorFrame = GetCombatTimerAnchorFrame(db)
         local point = CombatTimerAnchorPoint(db, anchorFrame)
-        if StoreCenteredOffset(self, db, "combatOffsetX", "combatOffsetY", anchorFrame, nil, point) then
-            db.combatOffsetX = Clamp(db.combatOffsetX, -800, 800)
-            db.combatOffsetY = Clamp(db.combatOffsetY, -800, 800)
-        end
+        StoreCenteredOffset(self, db, "combatOffsetX", "combatOffsetY", anchorFrame, nil, point)
         self._msufAppliedAnchor = nil
         ApplyCombatTimerAnchor(db)
 
@@ -1202,6 +1198,7 @@ do
     S.GetPlayerSpecID = GetPlayerSpecID
     S.Clamp = Clamp
     S.RoundInt = RoundInt
+    S.ClampOffset, S.NudgeOffset = ClampOffset, NudgeOffset
     S.SetupArrowNudge = SetupArrowNudge
     S.BeginHistory = BeginHistory
     S.CommitHistory = CommitHistory
@@ -1320,8 +1317,8 @@ do
                 if not x or not y or x ~= x or y ~= y or x == math.huge or x == -math.huge
                     or y == math.huge or y == -math.huge then return false end
                 local db = GetGameplayDB()
-                MSUF.History.SetAdvancedValue(db, xKey, math.floor(Clamp(x, -800, 800) + 0.5), MSUF.MSUF_RequestGameplayApply)
-                MSUF.History.SetAdvancedValue(db, yKey, math.floor(Clamp(y, -800, 800) + 0.5), MSUF.MSUF_RequestGameplayApply)
+                MSUF.History.SetAdvancedValue(db, xKey, math.floor(Clamp(x, -OFFSET_LIMIT, OFFSET_LIMIT) + 0.5), MSUF.MSUF_RequestGameplayApply)
+                MSUF.History.SetAdvancedValue(db, yKey, math.floor(Clamp(y, -OFFSET_LIMIT, OFFSET_LIMIT) + 0.5), MSUF.MSUF_RequestGameplayApply)
                 return true
             end
             api.RegisterElement("msuf_gameplay", {
@@ -1341,7 +1338,7 @@ do
             })
             local cfg = em.Registry.Get("external:msuf_gameplay:" .. id)
             if cfg then cfg.positionPopup = { dbKey = "gameplay", xKey = xKey, yKey = yKey,
-                limit = 800, title = title, page = "gameplay" } end
+                limit = OFFSET_LIMIT, title = title, page = "gameplay" } end
         end
         RegisterPosition("combat_timer", "gameplay_timer", "Combat Timer", "enableCombatTimer", "combatOffsetX", "combatOffsetY",
             function() return combatFrame end)
