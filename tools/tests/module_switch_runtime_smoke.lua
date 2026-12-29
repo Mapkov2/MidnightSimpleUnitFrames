@@ -702,15 +702,19 @@ if flavor == "Mainline" or flavor == "Forever" then
 end
 
 -- Blizzard's SecureStateDriver.lua answers a registration at once: the frame shows when its unit exists, else it hides.
--- MSUF does not show a frame Blizzard just hid.
+-- A frame that is off gets no such owner back, and MSUF does not show one Blizzard just hid.
 do
-    local watched = {}
+    local watched, drivers = {}, {}
     local world, core = Login({}, nil, true, nil, function(env)
         env.UnitExists = function(unit) return unit == "player" end
         local function Resolve(frame) frame:SetShown(env.UnitExists(frame:GetAttribute("unit"))) end
         env.RegisterUnitWatch = function(frame) watched[frame] = true Resolve(frame) end
         env.UnregisterUnitWatch = function(frame) watched[frame] = nil end
         env.UnitWatchRegistered = function(frame) return watched[frame] == true end
+        env.RegisterStateDriver = function(frame, state, rules)
+            if state == "visibility" then drivers[frame] = rules Resolve(frame) end
+        end
+        env.UnregisterStateDriver = function(frame, state) if state == "visibility" then drivers[frame] = nil end end
     end)
     local UF, db = core.UF, world.env.MSUF_DB
     local player, target = UF.frames.player, UF.frames.target
@@ -723,6 +727,15 @@ do
         UF.Config.Refresh()
         UF.Apply("target")
         Check((watched[target] == true) == on and not target:IsShown(), "Target without a unit is shown, variant " .. tostring(on))
+    end
+    db.player.loadCondHideMounted = true
+    UF.Config.Refresh()
+    UF.Apply("player")
+    Check(drivers[player] and not watched[player] and player:IsShown(), "the visibility condition did not install its driver")
+    Check(core.Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+    for _, frame in ipairs({ player, target }) do
+        Check(not frame:IsShown() and not drivers[frame] and not watched[frame],
+            frame.MSUFUnitKey .. " is still shown by its visibility condition after Unit Frames went off")
     end
 end
 

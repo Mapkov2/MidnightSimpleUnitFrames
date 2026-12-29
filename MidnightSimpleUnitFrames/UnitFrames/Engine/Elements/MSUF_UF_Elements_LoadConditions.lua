@@ -463,7 +463,8 @@ function LoadConditions.Disable(frame)
   -- native existence owner immediately when the last condition is removed;
   -- targeted RefreshElements calls do not pass through Factory's post-apply
   -- fallback that normally performs this hand-off for fresh single frames.
-  if RegisterUnitWatch and not (frame.MSUFSpec and frame.MSUFSpec.enabled == false) then
+  -- A frame turned off, alone or with all Unit Frames, gets no owner back.
+  if RegisterUnitWatch and frame._msufDisabledByConfig ~= true and not (frame.MSUFSpec and frame.MSUFSpec.enabled == false) then
     local watched = UnitWatchRegistered and UnitWatchRegistered(frame) == true
     if not watched then
       RegisterUnitWatch(frame)
