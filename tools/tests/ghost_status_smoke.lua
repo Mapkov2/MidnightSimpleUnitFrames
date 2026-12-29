@@ -2,6 +2,7 @@
 -- A released player is a ghost with 1 health. The GHOST text of the unit and group frames and the dead background of the
 -- group frames stay until the resurrection, whatever health, maximum-health or connection event arrives meanwhile.
 -- Health is secret on Mainline and Forever and a plain number on the Classic clients.
+-- The health text of the same frames keeps its real value across a disconnect.
 local root, flavor = assert(arg[1]), assert(arg[2])
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 Secrets.Install()
@@ -30,8 +31,10 @@ local h = Harness.New(root, flavor, { beforeBoot = function(harness)
   env.UnitHealthPercent = env.UnitHealth
   if secretHealth then
     -- The client formats a secret health number natively.
-    harness.world.widgets.Methods.SetFormattedText = function(self, pattern) self.text = pattern end
-    env.AbbreviateNumbers = function() return Secrets.New("string") end
+    harness.world.widgets.Methods.SetFormattedText = function(self, pattern, ...)
+      self.text = secretHealth and pattern or pattern:format(...)
+    end
+    env.AbbreviateNumbers = function(value) return secretHealth and Secrets.New("string") or tostring(value) end
     env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = env.AbbreviateNumbers, env.AbbreviateNumbers
   end
 end })
@@ -105,5 +108,42 @@ end
 Run("party1", assert(GF.FrameForUnit("party1")), true)
 Run("player", assert(UF.frames.player))
 Run("target", assert(UF.frames.target))
-if failures[1] then error("a ghost looks alive:\n" .. table.concat(failures, "\n"), 0) end
+
+-- UNIT_CONNECTION also carries isConnected, where the health text and its siblings take a health
+-- value. The status text (target) and the offline fade (party) listen along, so these frames have no direct health route.
+secretHealth = nil
+state.party1, state.target = nil, nil
+local function HealthTexts(frame)
+  local shown = {}
+  for _, field in ipairs({ "hpTextLeft", "hpTextCenter", "hpTextRight" }) do
+    local text = frame[field]
+    if text and text:IsShown() then shown[#shown + 1] = text:GetText() end
+  end
+  return table.concat(shown, " ")
+end
+party.offlineFadeEnabled, party.showHPText = true, true
+for _, mode in ipairs({ "CURRENT", "PERCENT", "CURMAX", "CURPERCENT", "DEFICIT" }) do
+  party.textLeft, party.textCenter, party.textRight = "NONE", mode, "NONE"
+  db.target.textLeft, db.target.textCenter, db.target.textRight = "NONE", "NONE", mode
+  GF.InvalidateCompiledSpecs()
+  UF.Config.Refresh()
+  GF.RefreshHeaderLayout()
+  UF.Apply("target")
+  for _ = 1, 4 do h:RunTimers() end
+  for unit, frame in pairs({ target = UF.frames.target, party1 = GF.FrameForUnit("party1") }) do
+    h:Event("UNIT_MAXHEALTH", unit)
+    local online = HealthTexts(frame)
+    assert(online:find("%d"), unit .. " shows no health text for " .. mode)
+    for _, connected in ipairs({ false, true }) do
+      offline[unit] = not connected or nil
+      h:Event("UNIT_CONNECTION", unit, connected)
+      local text = HealthTexts(frame)
+      if text ~= online then
+        failures[#failures + 1] = ("%s %s: the health text is '%s' instead of '%s' after UNIT_CONNECTION(%s)"):format(
+          unit, mode, text, online, tostring(connected))
+      end
+    end
+  end
+end
+if failures[1] then error("a ghost or an offline unit shows a wrong text:\n" .. table.concat(failures, "\n"), 0) end
 print(flavor .. " ghost status: ok")

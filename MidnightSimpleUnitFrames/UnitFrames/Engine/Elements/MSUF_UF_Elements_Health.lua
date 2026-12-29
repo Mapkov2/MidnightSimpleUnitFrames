@@ -1901,6 +1901,20 @@ if UF.RouteCompiler then
     return route
   end
 
+  -- UNIT_CONNECTION carries isConnected in the slot where its followers take the health handoff. The direct routes
+  -- never forward it; this is the same for a frame with a listener they do not know (portrait, status text, fade).
+  local function BuildMixedConnectionRoute(list, target)
+    local count = #list
+    return function(self, ev, unit)
+      BeginFrameEvent(self, ev)
+      local u = target or unit or self.MSUFUnitKey
+      for i = 1, count, 2 do
+        list[i](self, ev, list[i + 1] == true and self.MSUFUnitKey or u)
+      end
+      EndFrameEvent(self)
+    end
+  end
+
   local function Compile(frame, event, list, target)
     local count = #list
     local barElement = Health
@@ -1964,6 +1978,7 @@ if UF.RouteCompiler then
         barFn, textFn, predictionFn, visualsFn, routeUnitless, target,
         predictionGated == true, textDirtyGated == true)
     end
+    if event == "UNIT_CONNECTION" and count > 2 then return BuildMixedConnectionRoute(list, target) end
   end
   UF.RegisterRoute("health", Compile, 20, HEALTH_EVENTS)
 end
