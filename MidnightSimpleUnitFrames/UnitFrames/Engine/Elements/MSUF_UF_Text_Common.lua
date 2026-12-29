@@ -18,7 +18,6 @@ end
 -- Pulls the shared bar/text helper bundle into local symbols for legacy split modules. Keep
 -- behavioral changes in MSUF_UF_Elements_BarsCommon.lua so the text runtime stays consistent.
 local UF = C.UF
-local FreshUnitState = UF.FreshUnitState
 local ReadUnitIsPlayerCached = UF.ReadUnitIsPlayerCached
 local ReadUnitClassCached = UF.ReadUnitClassCached
 local CreateFrame = C.CreateFrame
@@ -465,18 +464,10 @@ local function PlainUnitIsPlayer(frame, unit)
   if IsArenaOpponentUnit(unit) then
     return true
   end
-  local unitState = FreshUnitState and FreshUnitState(frame, unit)
-  if unitState and unitState.isPlayerKnown == true then
-    return unitState.isPlayer == true
-  end
+  -- ReadUnitIsPlayerCached already checks the bound dispatch state first.
   local isPlayer, known = ReadUnitIsPlayerCached(frame, unit)
   if known == true then return isPlayer == true end
   return nil
-end
-
-local function DispatchClassToken(frame, unit)
-  local _, class = ReadUnitClassCached(frame, unit)
-  return class
 end
 
 local function TextWantsNPCTypeColor(text)
@@ -509,7 +500,7 @@ local function NameTextColorFor(frame, unit, classNames, npcNames, keyOverride, 
     end
   else
     if npcClassNames then
-      local class = DispatchClassToken(frame, unit)
+      local _, class = ReadUnitClassCached(frame, unit)
       if issecretvalue(class) ~= true and class then
         local r, g, b
         if ClassColorForToken then
@@ -603,7 +594,7 @@ local function InlineTextColor(frame, unit, inline)
     if r ~= nil then return r, g or 1, b or 1, fa end
   else
     if inline and inline.targetNameNpcClassColor == true then
-      local class = DispatchClassToken(frame, unit)
+      local _, class = ReadUnitClassCached(frame, unit)
       if issecretvalue(class) ~= true and class then
         local r, g, b = DispatchClassColor(frame, unit)
         return r, g, b, fa

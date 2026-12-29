@@ -54,6 +54,45 @@ for _, flavor in ipairs({"Forever", "Mainline"}) do
     Check("npcBoss")
     assert(#stop() == 0, "inspected a restricted level")
 
+    -- One validation at the public entry covers all private type helpers.
+    do
+        local kind, token = world.core.UFBarTextCommon.UnitNPCKind, world.core.UF.IsUnitToken
+        local invalid = Secrets.New("string")
+        local finish = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_BarsCommon.lua", { strict = true })
+        assert(kind({}, invalid, spec, true) == nil, "restricted unit reached NPC classification")
+        assert(#finish() == 0, "inspected a restricted NPC unit")
+        assert(kind({}, "", spec, true) == nil and kind({}, false, spec, false) == nil)
+        local function Calls(fn, callback, ...)
+            local count = 0
+            debug.sethook(function()
+                if debug.getinfo(2, "f").func == fn then count = count + 1 end
+            end, "c")
+            local value = callback(...)
+            debug.sethook()
+            return count, value
+        end
+        effective, actual, classification, mana = 30, 30, "elite", true
+        for _, text in ipairs({true, false}) do
+            local reads, result = Calls(token, kind, {}, "target", spec, text)
+            assert(result == "npcCaster" and reads == 1, flavor .. " caster token checks: " .. reads)
+            mana = false
+            reads, result = Calls(token, kind, {}, "target", spec, text)
+            assert(result == "npcMelee" and reads == 1, flavor .. " melee token checks: " .. reads)
+            mana = true
+        end
+        local name = world.core.UFText.NameTextColorFor
+        local frame = { MSUFSpec = spec }
+        local reads = Calls(world.core.UF.FreshUnitState, name, frame, "target", false, false)
+        assert(reads == 0, "disabled colors queried unit state")
+        reads = Calls(world.core.UF.FreshUnitState, name, frame, "target", false, true)
+        assert(reads == 2, flavor .. " expected one player check and one NPC check, got " .. reads)
+        frame._msufDispatchActive, frame._msufDispatchToken = true, 1
+        frame._msufUnitState = { ready = true, unit = "target", dispatchToken = 1, isPlayerKnown = true, isPlayer = true }
+        assert(Calls(token, name, frame, "target", false, true) == 0, "bound player classified as an NPC")
+        frame._msufDispatchToken = 2
+        assert(Calls(token, name, frame, "target", false, true) == 1, "stale player state hid the new NPC")
+    end
+
     -- A target acquired dead can revive with just a health event.
     actual, effective, classification = 30, 30, "normal"
     local UF = world.core.UF

@@ -1063,10 +1063,8 @@ local function PlainTrue(value)
   return issecretvalue(value) ~= true and (value == true or value == 1)
 end
 
+-- UnitNPCKind validates the unchanged token before calling these private type helpers.
 local function UnitIsNeutralForNPCType(unit)
-  if not IsUnitToken(unit) then
-    return false
-  end
   if UnitSelectionType then
     local selection = SafeNumber(UnitSelectionType(unit))
     if selection ~= nil then
@@ -1080,9 +1078,6 @@ local function UnitIsNeutralForNPCType(unit)
 end
 
 local function UnitHasMana(unit)
-  if not IsUnitToken(unit) then
-    return false
-  end
   if UnitHasPowerType then
     return PlainTrue(UnitHasPowerType(unit, POWER_TYPE_MANA))
   end
@@ -1119,9 +1114,6 @@ local function NPCTypeReferenceLevel()
 end
 
 local function NPCEliteKind(unit)
-  if not IsUnitToken(unit) then
-    return nil
-  end
   if UnitIsBossMob and PlainTrue(UnitIsBossMob(unit)) then
     return "npcBoss"
   end
@@ -1152,7 +1144,7 @@ local function NPCEliteKind(unit)
 end
 
 local function UnitNPCClassificationKind(unit)
-  if not IsUnitToken(unit) or not UnitClassification then
+  if not UnitClassification then
     return nil
   end
   local classification = UnitClassification(unit)
