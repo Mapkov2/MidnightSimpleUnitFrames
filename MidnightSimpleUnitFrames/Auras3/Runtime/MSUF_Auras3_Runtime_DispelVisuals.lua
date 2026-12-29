@@ -275,11 +275,10 @@ local function PrepareDispelSensorVisual(button, sensor, parentFrame, index, own
     if button.EnableMouse then button:EnableMouse(false) end
     button:SetMouseMotionEnabled(false)
     if not LayoutDispelSensorButton(button, sensor, parentFrame, index, true) then return false end
-    -- Reset reused native buttons before a visual-specific alpha is applied.
-    -- The overlay deliberately owns alpha on the button below: Blizzard's
-    -- PreserveAsset path recolors its texture with SetVertexColor(..., 1) on
-    -- every aura update, which otherwise erases the configured opacity.
-    button:SetAlpha(1)
+    -- The button (or its host) owns the configured opacity of every visual, never
+    -- the texture: Blizzard repaints a dispel texture with SetVertexColor(..., 1)
+    -- on every aura update, which erases the alpha of the texture itself.
+    button:SetAlpha(Clamp01(sensor.alpha, 1))
 
     if sensor.visual == "border" or sensor.visual == "purge" then
         return PrepareDispelSensorBorder(button, sensor, parentFrame, owner)
@@ -295,7 +294,6 @@ local function PrepareDispelSensorVisual(button, sensor, parentFrame, index, own
         end
         region:ClearAllPoints()
         region:SetAllPoints(button)
-        region:SetAlpha(Clamp01(sensor.alpha, 1))
         owner:AddDispelTypeTexture(region, DS.Options(sensor.style, sensor._msufA3NativeVisualInputs))
         return true
     end
@@ -312,7 +310,6 @@ local function PrepareDispelSensorVisual(button, sensor, parentFrame, index, own
             button._msufA3DispelSensorRegions = regions
         end
         local size = ClampNumber(sensor.size, 8, 1, 64)
-        local alpha = Clamp01(sensor.alpha, 1)
         for i = 1, #slots do
             local slot = slots[i]
             local region = regions[i]
@@ -324,7 +321,6 @@ local function PrepareDispelSensorVisual(button, sensor, parentFrame, index, own
             region:SetSize(size, size)
             region:SetPoint(slot.anchor or "TOPLEFT", button, slot.anchor or "TOPLEFT", slot.x or 0, slot.y or 0)
             region:SetTexture("Interface\\Buttons\\WHITE8X8")
-            region:SetAlpha(alpha)
             owner:AddDispelTypeTexture(region, GetSensorOverlayOptions(sensor._msufA3NativeVisualInputs))
         end
         for i = #slots + 1, #regions do regions[i]:Hide() end
@@ -342,8 +338,6 @@ local function PrepareDispelSensorVisual(button, sensor, parentFrame, index, own
     end
     if sensor.visual == "overlay" then
         region:SetTexture("Interface\\Buttons\\WHITE8X8")
-        region:SetAlpha(1)
-        button:SetAlpha(Clamp01(sensor.alpha, 0.35))
         PrepareRoundedDispelOverlayRegion(parentFrame, region, button)
         if sensor.r then
             region:SetVertexColor(sensor.r, sensor.g, sensor.b, 1)
