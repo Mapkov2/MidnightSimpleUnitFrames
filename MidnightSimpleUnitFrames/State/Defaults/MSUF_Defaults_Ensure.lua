@@ -2,6 +2,7 @@
 local _, MSUF = ...
 local Parts = MSUF.DefaultsParts
 local ExportPublic = Parts.ExportPublic
+local FactoryScreenHeight = Parts.FactoryScreenHeight
 local IS_CLASSIC_FAMILY = Parts.IS_CLASSIC_FAMILY
 local MSUF_DEFAULTS_CURRENT_PROFILE_SCHEMA = Parts.MSUF_DEFAULTS_CURRENT_PROFILE_SCHEMA
 local MSUF_DEFAULTS_CURRENT_REVISION = Parts.MSUF_DEFAULTS_CURRENT_REVISION
@@ -495,7 +496,7 @@ ExportPublic("MSUF_EnsureDB", MSUF_EnsureDB)
 MSUF.MSUF_CreateFactoryDefaultProfile = MSUF_Defaults_CreateFactoryProfile
 
 do
-    local factory, factoryLocale
+    local factory, factoryLocale, factoryHeight
     MSUF.Defaults = {}
     -- Scope is a root profile owner ("general", "bars", "player", ...).
     -- nil scope reads root keys. Table results are independent copies.
@@ -511,11 +512,11 @@ do
                 return extra
             end
         end
-        local locale = MSUF_Defaults_GetEffectiveLocale()
-        if factory == nil or factoryLocale ~= locale then
+        local locale, height = MSUF_Defaults_GetEffectiveLocale(), FactoryScreenHeight()
+        if factory == nil or factoryLocale ~= locale or factoryHeight ~= height then
             factory = MSUF_Defaults_CreateFactoryProfile() or {}
             MSUF_NormalizeProfileDefaults(factory, true)
-            factoryLocale = locale
+            factoryLocale, factoryHeight = locale, height
         end
         local owner = factory
         if scope ~= nil then owner = factory[scope] end

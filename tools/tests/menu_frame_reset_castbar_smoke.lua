@@ -1103,6 +1103,21 @@ for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
         end)
     end
 end
+-- The shipped place depends on the screen height. After a UI scale change a reset goes where a new profile has the bar now.
+do
+    local fields, screen = core.Castbars.UNIT_CASTBAR.player, mw.env.UIParent
+    local getHeight = screen.GetHeight
+    for _, height in ipairs({ 768, 1200 }) do
+        screen.GetHeight = function() return height end
+        local want = core.MSUF_CreateFactoryDefaultProfile().general
+        g[fields.detached] = want[fields.detached]
+        assert(em.CastPopup.ResetPosition("player"))
+        mw:RunTimers()
+        assert(g[fields.x] == want[fields.x] and g[fields.y] == want[fields.y], ("%s: on a screen of height %d the reset left the castbar at %s/%s, not %s/%s")
+            :format(flavor, height, g[fields.x], g[fields.y], want[fields.x], want[fields.y]))
+    end
+    screen.GetHeight = getHeight
+end
 local box = assert(M.EditorPilot.Open("player", "Castbar")).unitBox
 CheckDetached("player", "menu reset", function()
     box:RequestRefresh("TEST")
