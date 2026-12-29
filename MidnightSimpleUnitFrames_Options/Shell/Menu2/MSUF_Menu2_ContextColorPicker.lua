@@ -1201,10 +1201,10 @@ function Picker.DefineReadout(panel)
             self._readoutHex = hexValue
             self.compactHex:SetText(hexValue)
             if self._advancedBuilt then
-                if not self.hex:HasFocus() then self.hex:SetText(hexValue) end
-                if not self.rgb[1]:HasFocus() then self.rgb[1]:SetText(byteR) end
-                if not self.rgb[2]:HasFocus() then self.rgb[2]:SetText(byteG) end
-                if not self.rgb[3]:HasFocus() then self.rgb[3]:SetText(byteB) end
+                self.hex:SetText(hexValue)
+                self.rgb[1]:SetText(byteR)
+                self.rgb[2]:SetText(byteG)
+                self.rgb[3]:SetText(byteB)
                 self:RefreshSelectedSwatch(r, g, b, hexValue)
             end
         end
@@ -1300,7 +1300,8 @@ function Picker.DefineSession(panel)
         return MSUF.ProfileRuntime.IsCurrentIdentity(self.profileIdentity)
     end
     function panel:Apply(r, g, b, fromColorSelect, useLocalTint)
-        self.pendingInput = nil
+        -- The new color ends a typed draft; without its readout key the refresh below writes that field again.
+        if self.pendingInput then self.pendingInput, self._readoutR = nil, nil end
         if not self.owner then return end
         if not self:IsCurrentProfile() then
             self:Finish(false)
@@ -1308,7 +1309,10 @@ function Picker.DefineSession(panel)
         end
         r, g, b = Clamp01(r), Clamp01(g), Clamp01(b)
         local currentR, currentG, currentB = self.owner:GetRGB()
-        if not useLocalTint and abs(r - currentR) < 0.000001 and abs(g - currentG) < 0.000001 and abs(b - currentB) < 0.000001 then return end
+        if not useLocalTint and abs(r - currentR) < 0.000001 and abs(g - currentG) < 0.000001 and abs(b - currentB) < 0.000001 then
+            if not self._readoutR then self:RefreshColorReadout(false, currentR, currentG, currentB) end
+            return
+        end
         if not self.nativeColorTicket then self.nativeColorTicket = W.BeginNativeColorInteraction() end
         BeginOwnerEdit(self, self.owner)
         ApplyOwner(self.owner, r, g, b, nil, true)

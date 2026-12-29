@@ -98,6 +98,31 @@ return function(world, w)
         assert(picker.hex:GetText() == "#11FF00" and owner.r == 17 / 255,
             "Copy selected the previous HEX value after an RGB edit")
         picker.hex:ClearFocus()
+        -- Copy leaves the keyboard focus in HEX, and only a typed draft may keep a field from following the color.
+        local fields, focused = { picker.hex, picker.rgb[1], picker.rgb[2], picker.rgb[3] }
+        for _, box in ipairs(fields) do
+            box.SetFocus = function(self) focused = self end
+            box.ClearFocus = function(self) if focused == self then focused = nil end end
+            box.HasFocus = function(self) return focused == self end
+        end
+        picker.copy:Click("LeftButton")
+        assert(focused == picker.hex, "Copy did not select the HEX field")
+        world.FireScript(picker.colorSelect, "OnColorSelect", 1, 0, 0)
+        picker.copy:Click("LeftButton")
+        assert(picker.hex:GetText() == "#FF0000", "a second Copy selected the color from before the wheel")
+        picker:SetOwner(other)
+        assert(picker.hex:GetText() == "#0000FF", "the focused HEX field kept the previous target's color")
+        picker:SetOwner(owner)
+        red:SetFocus()
+        world.FireScript(picker.colorSelect, "OnColorSelect", 0, 1, 0)
+        assert(tonumber(red:GetText()) == 0, "the focused R field kept the color from before the wheel")
+        picker.hex:SetFocus()
+        picker.hex:SetText("#778899")
+        world.FireScript(picker.hex, "OnTextChanged", true)
+        picker:Apply(0, 1, 0)
+        assert(picker.hex:GetText() == "#00FF00", "choosing the current color again left the typed HEX in its field")
+        picker.hex:ClearFocus()
+        for _, box in ipairs(fields) do box.SetFocus, box.ClearFocus, box.HasFocus = nil, nil, nil end
         local dropdown, picked = M.Widgets.OpenDropdown
         M.Widgets.OpenDropdown = function(_, _, _, choose) picked = choose return true end
         local function Switch(box, text, target)
