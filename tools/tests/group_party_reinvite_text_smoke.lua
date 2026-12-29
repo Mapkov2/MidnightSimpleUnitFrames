@@ -8,6 +8,7 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
   local delayed = location == "none" and joinInCombat and (flavor == "Mainline" or flavor == "Forever")
   local ready, leaderLocation, readyResponse = true, location, nil
   local maxMana, powerType, powerToken = 2000, 0, "MANA"
+  local portraits = {}
   local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
     local env = world.env
     env.MAX_BOSS_FRAMES = 5
@@ -34,6 +35,7 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
     end
     if delayed then env.UnitGetTotalAbsorbs = function() if ready or equalShieldAtBind then return 388 end end end
     env.UnitPowerType = function() return powerType, powerToken end
+    env.SetPortraitTexture = function(texture, unit) portraits[texture] = unit .. " " .. powerToken end
     env.UnitGroupRolesAssigned = function() return role end
     env.GetReadyCheckStatus = function() return readyResponse end
     env.AbbreviateNumbers, env.AbbreviateLargeNumbers, env.BreakUpLargeNumbers = tostring, tostring, tostring
@@ -271,10 +273,12 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
         end
       end
     end
-    -- Alt+Z or a cinematic hides the frame while the member changes form: it hears no power event then, so the show
-    -- has to read the resource and its maximum again.
+    -- Alt+Z or a cinematic hides the frame while the member changes form: it hears no power or model event then, so the
+    -- show has to read the resource, its maximum and the 2D portrait again.
     local savedMana, colorByType = mana, h.env.MSUF_DB.general.colorPowerTextByType
     h.env.MSUF_DB.general.colorPowerTextByType = false
+    local portraitMode, portraitRender = conf.portraitMode, conf.portraitRender
+    conf.portraitMode, conf.portraitRender = "LEFT", "2D"
     for _, slots in ipairs({ { "CURMAX", "NONE" }, { "POWERLABEL", "NONE" }, { "POWERLABEL", "PERCENT" } }) do
       conf.powerTextLeft, conf.powerTextRight = slots[1], slots[2]
       h.GF.RefreshAll()
@@ -287,11 +291,14 @@ local function CheckGroup(location, joinInCombat, equalShieldAtBind)
       local text, expected = member.powerTextLeft:GetText(), slots[1] == "CURMAX" and "40 / 100" or "Rage"
       assert(text == expected, ("%s beside %s shows '%s' instead of '%s' after a form change while hidden"):format(
         slots[1], slots[2], tostring(text), expected))
+      local portrait = member.portrait and portraits[member.portrait]
+      assert(portrait == "party1 RAGE", "the portrait shows '" .. tostring(portrait) .. "' after a form change while hidden")
       mana, maxMana, powerType, powerToken = savedMana, 2000, 0, "MANA"
       h:Event("UNIT_DISPLAYPOWER", "party1")
     end
     h.env.MSUF_DB.general.colorPowerTextByType = colorByType
     conf.powerTextLeft, conf.powerTextRight = "CURRENT", "NONE"
+    conf.portraitMode, conf.portraitRender = portraitMode, portraitRender
     h.GF.RefreshAll()
     h:RunDeferred()
     CheckTexts(h.GF.FrameForUnit("party1"), "after the form changes")
