@@ -107,6 +107,43 @@ do
     extras.RemoveMark(source)
     mw.env.UnitPowerMax, mw.env.UnitPowerType = oldMax, oldType
     print("PASS resource mark ranges and class resource size titles")
+    -- The part leads with the mark its rows edit: every saved mark is reached there, and the pick itself is no setting.
+    local picker = Mark("select")
+    assert(ui.entries[3].setting.control == M.ControlMeta("classpower", "advanced", "resource_extras.marks.select").controlId,
+        "the mark selector does not lead the part")
+    assert(not picker:IsEnabled(), "the mark selector is live without a mark")
+    local oldMarks, saved = bars.resourceMarks, {}
+    for i, value in ipairs({ 30, 55, 80 }) do
+        saved[i] = { target = "PLAYER", resource = "ALL", mode = "PERCENT", value = value, width = i, mark = true, color = { 1, 1, 1 } }
+    end
+    bars.resourceMarks = { saved[1], saved[2], saved[3] }
+    extras.SelectMark(1) -- what a new session starts with
+    ui:RefreshSelection()
+    mw:RunTimers()
+    local steps = #M.historyUndo
+    assert(picker:IsEnabled() and picker:GetValue() == 1 and Mark("value"):GetValue() == 30, "a new session does not start at mark 1")
+    for i = 3, 1, -1 do
+        Mark("select")._msuf2OnValueChanged(i)
+        mw:RunTimers()
+        assert(picker:GetValue() == i and Mark("value"):GetValue() == saved[i].value and Mark("width"):GetValue() == i,
+            "the rows do not show mark " .. i)
+    end
+    assert(#M.historyUndo == steps, "picking a mark made an undo step")
+    Mark("select")._msuf2OnValueChanged(2)
+    mw:RunTimers()
+    slider:SetValue(60)
+    World.FireScript(slider, "OnValueChanged", 60)
+    assert(saved[1].value == 30 and saved[2].value == 60 and saved[3].value == 80, "the value row wrote another mark")
+    local remove = M.ControlMeta("classpower", "advanced", "resource_extras.marks.remove").controlId
+    assert(ui:Reveal("player", marks.key, remove))
+    ui.unitEditorWidgets[remove]:Click("LeftButton")
+    mw:RunTimers()
+    assert(#bars.resourceMarks == 2 and bars.resourceMarks[1] == saved[1] and bars.resourceMarks[2] == saved[3],
+        "Remove took another mark than the one picked")
+    assert(picker:GetValue() == 2 and Mark("value"):GetValue() == 80, "the rows do not follow the selection after Remove")
+    bars.resourceMarks = oldMarks
+    ui:RefreshSelection()
+    print("PASS every resource mark is reached from its part")
 end
 do
     -- A saved mark on Alternative mana is drawn on the bar the preview shows, and leaves with a single-effect example.

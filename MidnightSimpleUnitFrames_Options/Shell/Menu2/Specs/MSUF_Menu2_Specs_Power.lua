@@ -745,7 +745,7 @@ local function MarkRows()
     return rows
 end
 
--- Resource marks: the rows of the selected mark (the page's own list selection stays at its first mark) and the buttons that
+-- Resource marks: the mark selector (the Colors page shows the same choice), the rows of the selected mark and the buttons that
 -- add and remove a mark.
 local function RegisterMarks(K)
     local A, Extras = K.A, M.ResourceExtrasPage
@@ -811,6 +811,9 @@ local function RegisterMarks(K)
     -- Every row edits the selected mark: with none, it waits for one and says so (Add resource mark is the way).
     local function HasMark() return Rule() ~= nil end
     local function NoMark() if not Rule() then return M.Tr("Add a resource mark first.") end end
+    K.Register(ControlId("resource_extras.marks.select"), function()
+        return Extras.MarkSelectRow(A.Bars, Extras.Meta("marks.select", nil, "ephemeral"))
+    end, { gate = HasMark, reason = NoMark, dependents = true, declare = Extras.Declaration })
     for _, def in ipairs(MarkRows()) do
         local key = def[2]
         local path = "marks." .. key

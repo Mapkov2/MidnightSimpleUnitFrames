@@ -532,6 +532,7 @@ rules["Resource marks"] = {
     ["Class resource/Marks"] = "classpower.advanced.resource.extras.marks.add classpower.advanced.resource.extras.marks.direction "
         .. "classpower.advanced.resource.extras.marks.mark classpower.advanced.resource.extras.marks.mode "
         .. "classpower.advanced.resource.extras.marks.remove classpower.advanced.resource.extras.marks.resource "
+        .. "classpower.advanced.resource.extras.marks.select "
         .. "classpower.advanced.resource.extras.marks.spell.id classpower.advanced.resource.extras.marks.target "
         .. "classpower.advanced.resource.extras.marks.threshold classpower.advanced.resource.extras.marks.value "
         .. "classpower.advanced.resource.extras.marks.width colors.advanced.resource.extras.marks.color",

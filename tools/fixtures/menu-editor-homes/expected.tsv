@@ -831,6 +831,7 @@ Power Text	unit.text.power.mouseover	powerTextMouseover	Power text		Mouseover an
 Power Text	unit.text.power.slot.mode	powerTextCenter	Power text		Center	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Power Text	unit.text.power.slot.mode	powerTextLeft	Power text		Left	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Power Text	unit.text.power.slot.mode	powerTextRight	Power text		Right	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Resource marks	classpower.advanced.resource.extras.marks.select	select	Class resource	Marks	Marks	1 10 18 27 35
 Resource marks	classpower.advanced.resource.extras.marks.add	resourceMarks	Class resource	Marks	Marks	1 10 18 27 35
 Resource marks	classpower.advanced.resource.extras.marks.threshold	threshold	Class resource	Marks	Marks	1 10 18 27 35
 Resource marks	colors.advanced.resource.extras.marks.color	resourceMarks	Class resource	Marks	Marks	1 10 18 27 35
