@@ -841,7 +841,7 @@ for _, pattern in ipairs(FRAME) do table.insert(STAY.group, pattern) end
 -- Power bar heights are size; status icons and indicators are never switched on or off (text switches may be).
 local SWITCHES = { "%.powerBarHeight$", "%.leaderIcon$", "%.assistIcon$", "%.roleIcon$", "%.roleIconShow%a+$", "%.raidMarker$",
     "%.phaseIcon$", "%.pvpIcon$", "%.readyCheckIcon$", "%.resurrectIcon$", "%.summonIcon$", "%.targetIndicator$",
-    "%.show%a*Icon$", "%.show%a*Indicator$", "%.showRaidMarker$", "%.showGroupNumber$", "%.showTrinket$" }
+    "%.show%a*Icon$", "%.show%a*Indicator$", "%.showRaidMarker$", "%.showGroupNumber$", "%.showTrinket$", "%.levelText$" }
 STAY.general, STAY.bars = {}, { "%.powerBarHeight$" }
 for _, pattern in ipairs(SWITCHES) do
     table.insert(STAY.unit, pattern)
