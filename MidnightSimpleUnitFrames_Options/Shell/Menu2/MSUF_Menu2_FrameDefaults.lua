@@ -356,6 +356,8 @@ local function Project(field, value, force, only, inspect, frame)
     local edit = { value = value, inspect = inspect, db = db, force = force, only = only, frame = frame, initial = field.initial,
         first = not general.frameDefaults or general.frameDefaults[field.id] == nil }
     if not force and not inspect then edit.own = M.FrameDefaultsOwn.Prepare(field) end
+    -- Custom Text takes the All frames word along: a slot it reaches never shows a word it kept from an earlier choice.
+    local word = value == "CUSTOMTEXT" and field.word and Read(field.word)
     -- An unsaved indicator follows the value shown by most frames. Only returning to that value releases the edit.
     local defaults = general.frameDefaults or {}
     edit.project = field.indicator and (field.kind == "slider" or field.kind == "toggle") and not force and not only and not inspect
@@ -373,7 +375,13 @@ local function Project(field, value, force, only, inspect, frame)
     end
     if auraKeys[field.id] then Auras(edit, field)
     elseif castKeys[field.id] then Castbars(edit, field)
-    else Frames(edit, field) end
+    else
+        Frames(edit, field)
+        if word then
+            edit.value, edit.only = word, only and only .. "Custom"
+            Frames(edit, field.word)
+        end
+    end
     if inspect then return end
     M.FrameDefaultsOwn.Wrote(field)
     if edit.reset then
@@ -385,6 +393,7 @@ local function Project(field, value, force, only, inspect, frame)
     end
     general.frameDefaults = defaults
     defaults[field.id] = value
+    if word then defaults[field.word.id] = word end
 end
 Defaults.Project = Project
 function Defaults.Slots(field, visit) Project(field, nil, false, nil, visit) end
@@ -503,14 +512,19 @@ local function Icons(icons, text)
 end
 
 -- The word a slot shows as Custom Text: no row of its own (its mode's row edits it), but a field like any other, so the samples and
--- a reset take it along.
+-- a reset take it along. A frame owns or follows both as one value (FrameDefaultsOwn).
 local function Word(mode)
     if mode.word then return end
     local id = mode.id .. "Custom"
-    local word = { id = id, part = mode.part, initial = "", kind = "textinput" }
+    local word = { id = id, part = mode.part, initial = "", kind = "textinput", frameDefault = true, wordOf = mode }
     fields[id], mode.word = word, word
     mode.readLabel = function() return Read(word) end
-    mode.writeLabel = function(value) Project(word, value) end
+    -- The box shows only while the row shows Custom Text: a typed word saves the choice too, as a pick saves the word, so a reset takes
+    -- both back.
+    mode.writeLabel = function(value)
+        Project(word, value)
+        Values()[mode.id] = "CUSTOMTEXT"
+    end
 end
 
 local function Text(part, power)
