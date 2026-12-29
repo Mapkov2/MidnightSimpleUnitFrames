@@ -112,9 +112,12 @@ end
 local function SameResult(a, b)
     if a == b then return true end
     if type(a) ~= "table" or type(b) ~= "table" then return false end
-    if a.searchIdentity and a.searchIdentity == b.searchIdentity then return true end
-    if a.key ~= b.key or a.kind ~= b.kind or a.label ~= b.label then return false end
+    if a.kind ~= b.kind or a.key ~= b.key then return false end
     local ea, eb = a.exactTarget, b.exactTarget
+    -- Without a control id, Collect distinguishes results by their place and name.
+    if not (ea and ea.controlId) then
+        if a.hint ~= b.hint or a.label ~= b.label or a.sectionId ~= b.sectionId then return false end
+    elseif a.label ~= b.label and not (a.searchIdentity and a.searchIdentity == b.searchIdentity) then return false end
     if ea == eb then return true end
     if not ea or not eb then return false end
     return ea.controlId == eb.controlId and ea.settingKey == eb.settingKey
@@ -454,6 +457,26 @@ local function SubmitRecent(self)
     return rec ~= nil and UseRecent(self, rec)
 end
 
+-- Keep the displayed order, but bind switches to this build's records. Sections inherit their first setting's identity.
+local function RebindKeptResults(kept, results)
+    for i = 1, #kept do
+        local previous = kept[i]
+        if previous ~= results[i] then
+            local kind, match = previous.kind, nil
+            for j = 1, #results do
+                local current = results[j]
+                if current.kind == kind and SameResult(current, previous) then
+                    match = current
+                    break
+                end
+            end
+            if not match then return results end
+            kept[i] = match
+        end
+    end
+    return kept
+end
+
 local function OpenPaletteResult(self, rec, query)
     if type(rec) ~= "table" then return false end
     if rec.recentQuery then return UseRecent(self, rec) end
@@ -561,7 +584,8 @@ local function CreatePaletteController(parent, searchBox)
         local results = type(M.searchResults) == "table" and M.searchResults or {}
         if M.searchResultsQuery ~= query then results = {} end
         pending = pending == true or M.searchResultsPending == true
-        if query == self.keptQuery and self.keptList and not pending then results = self.keptList
+        if query == self.keptQuery and self.keptList and not pending then
+            results = RebindKeptResults(self.keptList, results)
         elseif query ~= self.keptQuery then self.keptQuery, self.keptResult, self.keptList = nil, nil, nil end
 
         -- Stale-while-revalidate: while typing refines an active list, keep the

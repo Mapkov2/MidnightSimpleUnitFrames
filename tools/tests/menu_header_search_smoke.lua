@@ -159,6 +159,99 @@ MenuWorld.FireScript(view.rows[1].button, "OnClick")
 Drain()
 assert(M.activeKey ~= "search" and box:GetText() == "global font", "a hit opened from the results page lost the search")
 
+-- Opening Gameplay for the first time replaces the indexed switch with its live control.
+do
+    local timer = "combat timer"
+    local field = M.Search.StaticIndex.TargetField
+    box:SetFocus()
+    Type(timer)
+    local original = palette.visibleResults
+    assert(field(original[1], "settingKey") == "gameplay.enableCombatTimer")
+    MenuWorld.FireScript(box, "OnEnterPressed")
+    Drain()
+    assert(M.activeKey == "gameplay" and box:GetText() == timer)
+    box:SetFocus()
+    Drain()
+    local switch = palette.rows[1]._msuf2SearchSwitch
+    assert(switch:IsVisible() and field(switch._result, "settingKey") == "gameplay.enableCombatTimer")
+    local initial = switch._current
+    for _, expected in ipairs({ not initial, initial }) do
+        MenuWorld.FireScript(switch, "OnClick", "LeftButton")
+        Drain()
+        assert(M.AdvancedPage.Gameplay().enableCombatTimer == expected and switch._current == expected,
+            "reopened search did not toggle the combat timer")
+    end
+    for i, old in ipairs(original) do
+        local current = palette.visibleResults[i]
+        assert(current.kind == old.kind and current.searchIdentity == old.searchIdentity, "reordered match " .. i)
+    end
+end
+
+-- Equal labels on one page can open different sections even without a control id or setting key.
+local function CheckProviderSections()
+    local name, query, values = "TestIdenticalNames", "zzquickbind", {}
+    local function Switch(row, value)
+        if value ~= nil then values[row.sectionId] = value end
+        return values[row.sectionId] == true
+    end
+    local function Rows()
+        return {
+            { pageKey = "gameplay", kind = "toggle", section = "Timer", sectionId = "gameplay_timer", label = query, searchSwitch = Switch },
+            { pageKey = "gameplay", kind = "toggle", section = "Crosshair", sectionId = "gameplay_crosshair", label = query, searchSwitch = Switch },
+        }
+    end
+    -- The first Enter may only confirm what was visible before the provider changed.
+    assert(M.RegisterSearchProvider(name, function() return { Rows()[1] } end))
+    Type(query)
+    MenuWorld.FireScript(palette.rows[1], "OnClick", "LeftButton")
+    Drain()
+    box:SetFocus()
+    Drain()
+    assert(palette:IsShown() and #palette.visibleResults == 1 and palette.visibleResults[1].sectionId == "gameplay_timer")
+    assert(M.pageHistoryAnchor == "gameplay_timer")
+    assert(M.RegisterSearchProvider(name, function() return { Rows()[2] } end))
+    assert(M.searchResultsPending and palette.visibleResults[1].sectionId == "gameplay_timer")
+    MenuWorld.FireScript(box, "OnEnterPressed")
+    Drain()
+    assert(palette:IsShown() and palette.visibleResults[1].sectionId == "gameplay_crosshair"
+        and M.pageHistoryAnchor == "gameplay_timer", "Enter opened an unseen provider section")
+    MenuWorld.FireScript(box, "OnEnterPressed")
+    Drain()
+    assert(not palette:IsShown() and M.pageHistoryAnchor == "gameplay_crosshair", "second Enter missed the visible replacement")
+
+    query = "zzbothsections"
+    box:SetFocus()
+    assert(M.RegisterSearchProvider(name, Rows))
+    Type(query)
+    local first, second = palette.visibleResults[1].sectionId, palette.visibleResults[2].sectionId
+    assert(first ~= second)
+    MenuWorld.FireScript(palette.rows[1], "OnClick", "LeftButton")
+    Drain()
+    assert(not palette:IsShown() and box:GetText() == query)
+    assert(M.RegisterSearchProvider(name, Rows))
+    Drain()
+    box:SetFocus()
+    Drain()
+    local current = {}
+    for _, row in ipairs(M.searchResults) do current[row.sectionId] = row end
+    assert(current[first] and current[second] and palette.visibleResults[1] == current[first]
+        and palette.visibleResults[2] == current[second], "reopened search mixed up provider sections")
+    MenuWorld.FireScript(palette.rows[2]._msuf2SearchSwitch, "OnClick", "LeftButton")
+    Drain()
+    assert(values[second] and values[first] == nil, "switch wrote to the wrong provider section")
+    MenuWorld.FireScript(box, "OnArrowPressed", "DOWN")
+    assert(palette.selectedIndex == 2)
+    MenuWorld.FireScript(box, "OnEnterPressed")
+    Drain()
+    assert(not palette:IsShown() and M.pageHistoryAnchor == second, "Enter opened the wrong provider section")
+    box:SetFocus()
+    Drain()
+    assert(palette.selectedIndex == 2, "reopened search lost the second provider section")
+    M.RegisterSearchProvider(name, nil)
+    Drain()
+end
+CheckProviderSections()
+
 -- A shared settings hit from Party or All groups is a Unit Frames visit. Only Customize carries the group origin.
 for _, page in ipairs({ "gf_editor", "looks_groups" }) do
     if page == "gf_editor" then assert(M.GroupEditor.Open("party")) else assert(M.LooksPage.Open("groups")) end
