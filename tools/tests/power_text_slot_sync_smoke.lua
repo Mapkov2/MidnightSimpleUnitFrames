@@ -146,4 +146,15 @@ mw.world:EnterCombat()
 Set(locked, 47)
 Check(F.Equal(beforeCombat, env.MSUF_DB), "slot size write bypassed combat refusal")
 mw.world:LeaveCombat()
+-- With the direct layout a slot draws at the text's offset plus its own. The login checks the saved profile and keeps every sum
+-- the two offsets can make: -300 is the end of both sliders, 500 the most each field holds.
+for _, offset in ipairs({ -300, 500 }) do
+    local conf = Player()
+    conf.directTextLayout, conf.powerOffsetX, conf.powerTextCenterOffsetX = true, offset, offset
+    M.SyncDirectTextOffsets(conf, "powerTextCenterOffsetX")
+    mw.core.PublicGlobals.MSUF_EnsureDB(true)
+    conf = Player()
+    Check(conf.powerOffsetX == offset and conf.powerTextCenterOffsetX == offset and conf.directPowerCenterOffsetX == offset * 2,
+        ("the login moved a text saved at %d to %s"):format(offset * 2, tostring(conf.directPowerCenterOffsetX)))
+end
 print("power_text_slot_sync_smoke " .. flavor .. ": " .. checks .. " checks passed")

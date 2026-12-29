@@ -642,8 +642,9 @@ local function NormalizeTextScope(scope, groupScope, spec, inferFontOverride)
             local key = "direct" .. directSuffixes[i]
             changed = CopyIfMissing(scope, key .. "OffsetX", key .. "X") or changed
             changed = CopyIfMissing(scope, key .. "OffsetY", key .. "Y") or changed
-            changed = NormalizeNumberField(scope, key .. "OffsetX", -500, 500) or changed
-            changed = NormalizeNumberField(scope, key .. "OffsetY", -500, 500) or changed
+            -- The menu stores the text's offset plus its side's here: both limits above together.
+            changed = NormalizeNumberField(scope, key .. "OffsetX", -1000, 1000) or changed
+            changed = NormalizeNumberField(scope, key .. "OffsetY", -1000, 1000) or changed
             changed = UpperStringField(scope, key .. "Point", nilEmpty) or changed
             changed = UpperStringField(scope, key .. "RelativePoint", nilEmpty) or changed
         end
