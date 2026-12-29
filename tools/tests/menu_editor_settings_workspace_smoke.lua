@@ -967,6 +967,34 @@ do
     Outline(2, true, 2, "redo of the outline drag lost the border")
     assert(M.Undo())
     mw:RunTimers()
+    -- The outline and the Border rows are one setting: with both on screen, each shows the step made on the other.
+    do
+        local height = ui.inspectorPanel:GetHeight()
+        ui.inspectorPanel:SetHeight(2400)
+        edge = Power("bars.detachedPowerBarOutline")
+        local switch = rows.Show(mw, "player", "player.powerBarBorderEnabled")
+        local thickness = rows.Show(mw, "player", "player.powerBarBorderThickness")
+        assert(edge:IsVisible() and switch:IsVisible() and thickness:IsVisible(), "the outline and Border rows are not on screen together")
+        local function Step(slider, value, why)
+            World.FireScript(slider, "OnMouseDown", "LeftButton")
+            World.FireScript(slider, "OnValueChanged", value)
+            World.FireScript(slider, "OnMouseUp", "LeftButton")
+            mw:RunTimers()
+            assert(db.bars.detachedPowerBarOutline == value and edge:GetValue() == value and thickness:GetValue() == value
+                and (switch:GetChecked() == true) == (value > 0) and thickness:IsEnabled() == (value > 0), why)
+        end
+        Step(edge, 2, "the Border rows do not show the outline that was switched on")
+        Step(edge, 3, "the Border thickness does not show the next outline step")
+        Step(thickness, 5, "the outline does not show the Border thickness")
+        switch:Click("LeftButton")
+        mw:RunTimers()
+        assert(db.bars.detachedPowerBarOutline == 0 and edge:GetValue() == 0, "the Border switch did not turn off the border it shows")
+        for _ = 1, 4 do assert(M.Undo()) end
+        mw:RunTimers()
+        Outline(0, false, 1, "undo of the paired rows left the border on")
+        ui.inspectorPanel:SetHeight(height)
+        ui:RefreshSelection()
+    end
     local _, link = Power("player.powerTextCenterHidePercentSymbol")
     assert(link and link:IsVisible() and link.goal and link.goal.part == "Power" and link.goal.name == "Power text",
         "percent toggle sent the user to a locked slot while power text was off")
