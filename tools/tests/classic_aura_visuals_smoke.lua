@@ -308,6 +308,18 @@ do
     container.portraitPositionWhenDisabled = true
     Portrait("OFF")
     Check("Position kept again")
+    -- The Debuffs row leaves a dot to its own container only while that one shows it: with Max 0 the dot stays in the row.
+    local placed, max = container.placed, container.placed.max
+    container.portraitIcon = false
+    for _, case in ipairs({ { 2, "custom4", "debuff" }, { 0, "debuff", "custom4" } }) do
+        placed.max = case[1]
+        Portrait("OFF")
+        local shown, other = frame._msufA3State.lanes[case[2]], frame._msufA3State.lanes[case[3]]
+        assert(shown and shown.visibleByID[dot.auraInstanceID], "Max " .. case[1] .. ": the dot is not in " .. case[2])
+        assert(not (other and other.visibleByID[dot.auraInstanceID]), "Max " .. case[1] .. ": the dot is in " .. case[3] .. " as well")
+    end
+    container.portraitIcon, placed.max = true, max
+    Portrait("OFF")
     A3.DisableFrame(frame)
     assert(not holder:IsShown(), "disabled auras keep the place of the portrait shown")
     for key in pairs(container) do container[key] = saved[key] end
