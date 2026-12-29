@@ -270,7 +270,7 @@ do
 end
 
 -- The raid difficulty setting stays on Mythic in other content (Blizzard's ReadyCheck.lua asks the instance first).
--- The shipped profile has the Mythic Raid layout off, so taking it there leaves the raid without frames.
+-- With the Mythic Raid layout off, as in profiles made before it shipped on, taking it there leaves the raid without frames.
 if supportsMythic then
     GF.GetConf("mythicraid").enabled = false
     local setting, instanceType, instanceDifficulty

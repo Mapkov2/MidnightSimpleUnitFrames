@@ -940,8 +940,8 @@ local function NativeRaidFallbackAlongsideParty()
   assert(#h.violations == 0, h.violations[1])
 end
 
--- Raid on MSUF and Mythic raid on Blizzard's frames, as in the shipped profile, or the other way round: one Blizzard
--- container serves both kinds, so whatever the first kind takes from the screen has to come back for the second.
+-- Raid on MSUF and Mythic raid on Blizzard's frames, as in profiles made before both shipped on, or the other way round:
+-- one Blizzard container serves both kinds, so whatever the first kind takes from the screen has to come back for the second.
 -- Blizzard decides about it on two events (CompactRaidFrameManager_OnEvent) and with its saved options, which can come
 -- after PLAYER_LOGIN; its XML leaves it shown until then.
 local function SharedRaidContainer(raidOn, startInRaid)

@@ -205,7 +205,7 @@ end)
 Case("vote", function()
     local marker = Access(Row("raidMarkerSize"))
     assert(marker.get() == 14, "a fresh profile shows raid marker size " .. tostring(marker.get()) .. ", not what most frames use (14)")
-    assert(OwnScopes(Row("raidMarkerSize")) == (mythic and "mythicraid" or ""), "own raid marker frames: " .. OwnScopes(Row("raidMarkerSize")))
+    assert(OwnScopes(Row("raidMarkerSize")) == "", "own raid marker frames: " .. OwnScopes(Row("raidMarkerSize")))
     -- Modern Raid UI ships 11 for Player, Target and the groups. Pet and Target of Target are smaller.
     local name = Row("nameFontSize")
     local larger = (M.SupportsFrameScope("arena") and "arena " or "") .. (M.SupportsFrameScope("focus") and "focus focustarget " or "")

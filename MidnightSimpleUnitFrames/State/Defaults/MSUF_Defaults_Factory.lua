@@ -488,6 +488,12 @@ local function MSUF_Defaults_CreateFactoryProfile()
             shared.debuffSortMethod = "DEFAULT"
         end
     end
+    -- Mythic raids start on the Raid layout (owner, 2026-12-29). The snapshot left them to Blizzard's frames, which share
+    -- one container with the Raid frames MSUF replaces.
+    if MSUF.Client.SupportsGroupKind("mythicraid") then
+        out.gf_mythicraid = {}
+        MSUF_Defaults_DeepCopy(out.gf_mythicraid, out.gf_raid)
+    end
     FitFactoryArenaStack(out, height)
     out._msufFactoryPlayerDefensivesEnabled_v1 = MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
     return MSUF.ProfileMigrations.Apply(out)

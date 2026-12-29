@@ -242,8 +242,31 @@ local function CheckModernFactory(profile)
     assert(not g.blizzardEditModeSnapshot, "factory inherited the preset author's Blizzard layout")
 end
 CheckModernFactory(env.MSUF_DB)
+-- A Mythic raid of a new profile looks like its Raid, in tables of its own; no other client has Mythic raids.
+local function CheckMythicLayout(profile)
+    local mythic, raid = profile.gf_mythicraid, profile.gf_raid
+    if not core.Client.SupportsGroupKind("mythicraid") then
+        assert(mythic.enabled == false, "Mythic raid frames are on without Mythic raids")
+        return
+    end
+    local function Same(a, b, path)
+        for key, value in pairs(a) do
+            local other = b[key]
+            if type(value) == "table" and type(other) == "table" then
+                assert(value ~= other, path .. key .. " is one table for Raid and Mythic")
+                Same(value, other, path .. key .. ".")
+            else
+                assert(value == other, ("%s%s: Raid %s, Mythic %s"):format(path, key, tostring(value), tostring(other)))
+            end
+        end
+    end
+    assert(raid.enabled == true and mythic ~= raid)
+    Same(raid, mythic, "gf_raid.")
+    Same(mythic, raid, "gf_mythicraid.")
+end
 local factory = assert(core.MSUF_CreateFactoryDefaultProfile())
 CheckModernFactory(factory)
+CheckMythicLayout(factory)
 do
     local width, height = env.UIParent:GetSize()
     local scale, getPhysical = env.UIParent:GetScale(), env.GetPhysicalScreenSize
@@ -266,6 +289,7 @@ do
         env.UIParent:SetSize(size[1], size[2])
         env.UIParent:SetScale(768 / size[2])
         local fresh = core.PublicGlobals.MSUF_NormalizeProfileDefaults(assert(core.MSUF_CreateFactoryDefaultProfile()), true)
+        CheckMythicLayout(fresh)
         CheckArenaStack(fresh, size[2], size[3])
         if size[1] == 1536 or size[1] == 1024 or size[1] == 672 * 16 / 10 or size[1] == 896 or size[1] == 960 then
             fresh.target.offsetY, fresh.player.offsetY, fresh.general.castbarPlayerOffsetY = -172, -155, -210

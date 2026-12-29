@@ -320,6 +320,15 @@ return {
         [7293] = {"number",112}, -- targettarget.width
     },
     Mainline = {
+        -- Mythic raids start on the Raid layout (owner, 2026-12-29).
+        [4081] = {"boolean",true}, -- gf_mythicraid.enabled
+        [4271] = {"number",14}, -- gf_mythicraid.pvpIconSize
+        [4280] = {"number",14}, -- gf_mythicraid.raidMarkerSize
+        [4308] = {"boolean",false}, -- gf_mythicraid.roleIconShowDPS
+        [4309] = {"boolean",false}, -- gf_mythicraid.roleIconShowHealer
+        [4310] = {"boolean",false}, -- gf_mythicraid.roleIconShowTank
+        [4311] = {"number",16}, -- gf_mythicraid.roleIconSize
+        [4318] = {"boolean",false}, -- gf_mythicraid.showGroupNumber
         -- Retail Modern Raid UI uses the compact bottom-left raid buff layout.
         [3869] = {"string","BOTTOMLEFT"}, -- gf_mythicraid.auras.buff.anchor
         [3906] = {"number",42}, -- gf_mythicraid.auras.buff.x
