@@ -706,9 +706,21 @@ do
     SelectHome(true)
     assert(Button("Reset positions"), "missing Reset positions"):Click()
     local asked = Answer("Reset positions")
+    mw:RunTimers()
     assert(resets == 0, "Reset positions ran before the answer")
     asked.onAccept()
     assert(resets == 1, "the Reset positions answer did not reset once")
+    -- An answer after the profile changed resets nothing.
+    -- This world cannot apply a whole profile: bind the other one the way a switch leaves it.
+    local env, profiles = mw.env, mw.env.MSUF_GlobalDB.profiles
+    local own, ownDB, other = env.MSUF_ActiveProfile, env.MSUF_DB, mw.world.core.ProfileFields.CopySnapshot(mw.env.MSUF_DB)
+    Button("Reset positions"):Click()
+    asked = Answer("Reset positions")
+    profiles.Other, env.MSUF_ActiveProfile, env.MSUF_DB = other, "Other", other
+    asked.onAccept()
+    assert(M.EnsureDB() == other and resets == 1, "Reset positions reset a profile the question was not about")
+    profiles.Other, env.MSUF_ActiveProfile, env.MSUF_DB = nil, own, ownDB
+    assert(M.EnsureDB() == ownDB)
     -- The factory reset question names its action on the button, never Yes/No.
     local stage, staged = M.StageFactoryReset, 0
     M.StageFactoryReset = function() staged = staged + 1 end

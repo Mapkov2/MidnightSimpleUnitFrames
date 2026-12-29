@@ -248,6 +248,7 @@ strip.undoAll:Click("LeftButton")
 M.ShowPrompt = showPrompt
 Check(asked and asked.text:find("Affected: Target, Raid, General\n", 1, true) and asked.text:find("Changes undone: 6.", 1, true),
     "Undo all does not name the areas it changes back: " .. tostring(asked and asked.text))
+w:RunTimers()
 Check(db.target.width == targetWidth + 9, "Undo all did not wait for the answer")
 asked.onAccept()
 Check(db.target.width == targetWidth and db.general.fontKey == fontKey, "Undo all kept a change")
@@ -258,4 +259,20 @@ Check(strip.label:IsShown() and strip.label:GetText() == "Changes undone: 6 (Tar
 Check(M.RunWithHistory("Next", "test:next", function() db.target.width = targetWidth + 1 return true end) and M.Undo(), "no next change")
 FinishFeedback(strip)
 Check(strip.label:GetText() == "", "the next change did not end the message")
+-- The question counts for its profile only: after a switch the answer leaves the changes made since then alone.
+do
+    local own, switch = w.env.MSUF_ActiveProfile, w.core.PublicGlobals.MSUF_SwitchProfile
+    w.env.MSUF_GlobalDB.profiles.Other = w.core.ProfileFields.CopySnapshot(w.env.MSUF_DB)
+    Check(M.RunWithHistory("Own", "test:own", function() db.target.width = targetWidth + 3 return true end), "no change to ask about")
+    asked = nil
+    M.ShowPrompt = function(_, spec) asked = spec end
+    strip.undoAll:Click("LeftButton")
+    M.ShowPrompt = showPrompt
+    Check(asked and switch("Other"), "Undo all did not ask, or the switch was refused")
+    local other = w.env.MSUF_DB
+    Check(M.RunWithHistory("Other", "test:other", function() other.target.width = targetWidth + 5 return true end), "no change in the other profile")
+    asked.onAccept()
+    Check(other.target.width == targetWidth + 5, "Undo all took back the changes of a profile it did not ask about")
+    Check(switch(own) and w.env.MSUF_DB.target.width == targetWidth + 3, "the asked profile lost its change")
+end
 print(("history step labels: ok (%s)"):format(client))

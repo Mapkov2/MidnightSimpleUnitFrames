@@ -95,7 +95,20 @@ mw.world:EnterCombat()
 spec.onAccept()
 Check(Player().detachedPowerBarWidth == SEED, "accept reset a bar in combat")
 mw.world:LeaveCombat()
-spec.onAccept()
+-- An answer closes the question, so the next one comes from a new question. It belongs to the profile that was active then.
+do
+    local own, ownDB, other = env.MSUF_ActiveProfile, env.MSUF_DB, F.CopySnapshot(env.MSUF_DB)
+    Action("Reset detached power bar"):Click("LeftButton")
+    -- This world cannot apply a whole profile: bind the other one the way a switch leaves it.
+    env.MSUF_GlobalDB.profiles.Other, env.MSUF_ActiveProfile, env.MSUF_DB = other, "Other", other
+    prompts[2].spec.onAccept()
+    Check(M.EnsureDB() == other and Player().detachedPowerBarWidth == SEED, "accept reset a profile the question was not about")
+    env.MSUF_GlobalDB.profiles.Other, env.MSUF_ActiveProfile, env.MSUF_DB = nil, own, ownDB
+    Check(M.EnsureDB() == ownDB and Player().detachedPowerBarWidth == SEED, "the asked profile lost its width")
+end
+Action("Reset detached power bar"):Click("LeftButton")
+mw:RunTimers() -- the page's own work after the click must not take the question back
+prompts[3].spec.onAccept()
 Check(Player().detachedPowerBarWidth == defaults.player.detachedPowerBarWidth, "accept did not reset the bar")
 
 -- The Copy to popup shows the Model's reason at the old level and duration.

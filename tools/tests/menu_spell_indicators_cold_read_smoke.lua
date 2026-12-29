@@ -217,7 +217,7 @@ do
     -- Drive the + tile's input. A suggested pair must be addable before the menu offers it.
     local show, spells, auras = M.ShowPrompt, env.C_Spell, env.C_UnitAuras
     local prompt, active
-    M.ShowPrompt = function(key, options) prompt = { key = key, accept = options.onAccept } end
+    M.ShowPrompt = function(key, options) prompt = { key = key, accept = options.onAccept, cancel = options.onCancel } end
     env.C_Spell = setmetatable({ GetSpellInfo = function() return { name = "Test buff", iconID = 123 } end }, { __index = spells })
     env.C_UnitAuras = setmetatable({ GetAuraDataBySpellName = function() return { spellId = active } end }, { __index = auras })
     local function Enter(entered, suggested, targetSpec)
@@ -240,6 +240,37 @@ do
     pair.accept()
     settle()
     assert(P.CurrentSpellConfig("party", false).spells == (id + 2) .. "," .. (id + 3), "confirmed pair lost a new ID")
+    -- Every question belongs to the profile it was asked for: a late answer changes no profile.
+    do
+        local own, switch = env.MSUF_ActiveProfile, core.PublicGlobals.MSUF_SwitchProfile
+        env.MSUF_GlobalDB.profiles.Other = core.ProfileFields.CopySnapshot(env.MSUF_DB)
+        local custom = { _customBuff = true, _specKey = spec, _auraName = tostring(id + 2), _info = { name = "Test buff" } }
+        local add = { _isAddTile = true, _specKey = spec }
+        for name, question in pairs({
+            ["buff ID"] = { ask = function() P.SpellTileGrid.OnMouseUp({}, add, "LeftButton") end, text = tostring(id + 7) },
+            ["both IDs"] = { ask = function() assert(Enter(id + 7, id + 8), "the pair was not offered") end },
+            ["entered ID"] = { ask = function() assert(Enter(id + 7, id + 8), "the pair was not offered") end, answer = "cancel" },
+            ["remove buff"] = { ask = function() P.SpellTileGrid.OnMouseUp({}, custom, "RightButton") end },
+        }) do
+            question.ask()
+            local answer = prompt[question.answer or "accept"]
+            assert(switch("Other"))
+            local before = snapshot()
+            answer(question.text)
+            settle()
+            assert(before == snapshot(), "a late answer to the question for " .. name .. " changed another profile")
+            assert(switch(own))
+            settle()
+        end
+        -- In time it does its work.
+        P.SpellTileGrid.OnMouseUp({}, custom, "RightButton")
+        settle()
+        prompt.accept()
+        settle()
+        assert(not M.EnsureDB().gf_party.spellIndicators.specs[spec][tostring(id + 2)], "the answer did not remove the buff")
+        assert(M.Undo())
+        settle()
+    end
 
     -- A custom cast ID and its aura ID share a slot only where the client maps them.
     local paladin = (client == "Forever" or client == "Vanilla") and "ClassicPaladin" or "HolyPaladin"

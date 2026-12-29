@@ -13,10 +13,9 @@ local PREVIEW_WIDTH = { class = "_runtimeClassPowerW", power = "_runtimeDetached
 -- Asks first, then resets the kind; `after` runs once the history step is closed.
 local function ResetResource(kind, after)
     if M.BlockCombatAction() or not LABELS[kind] then return false end
-    M.ShowPrompt("MSUF2_RESOURCE_BAR_RESET", {
+    M.ConfirmEditorReset("MSUF2_RESOURCE_BAR_RESET", {
         text = M.Format("Reset %s to defaults?", M.Tr(LABELS[kind])), accept = M.Tr("Reset"), cancel = CANCEL,
         onAccept = function()
-            if M.BlockCombatAction() then return end
             Workspace.ResetToDefaults(kind)
             if after then after() end
         end,
@@ -27,10 +26,9 @@ end
 -- the part's list keeps only for a search (UnitEditorSections toolbarTwins).
 local function ResetColors(after)
     local rows = M.ColorsPage.ClassPowerRows()
-    M.ShowPrompt("MSUF2_RESOURCE_BAR_RESET", {
+    M.ConfirmEditorReset("MSUF2_RESOURCE_BAR_RESET", {
         text = M.Tr("Reset the class resource colors to defaults?"), accept = M.Tr("Reset"), cancel = CANCEL,
         onAccept = function()
-            if M.BlockCombatAction() then return end
             M.RunWithHistory("Reset class resource colors", "classpower:reset:colors", function()
                 rows.resetColor.action()
                 rows.resetBackground.action()

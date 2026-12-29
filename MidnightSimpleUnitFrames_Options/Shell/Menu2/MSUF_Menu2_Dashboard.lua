@@ -1014,15 +1014,12 @@ function Dashboard.BuildRecoveryBody(state, recovery)
     -- the button runs the reset itself.
     Button(recovery, "Reset positions", 16, -94, 118, 22, function()
         if M.BlockCombatAction and M.BlockCombatAction() then return end
-        M.ShowPrompt("MSUF2_RESET_POSITIONS_CONFIRM", {
+        M.ConfirmEditorReset("MSUF2_RESET_POSITIONS_CONFIRM", {
             text = M.Tr("Reset positions, sizes, anchors and text display for supported unit frames? Pet target will be "
                 .. "turned off. Other frames keep their on/off settings.\n\nThis cannot be undone."),
             accept = M.Tr("Reset"),
             cancel = CANCEL or M.Tr("Cancel"),
-            onAccept = function()
-                if M.BlockCombatAction and M.BlockCombatAction() then return end
-                MSUF.SlashCommands.ResetPositions()
-            end,
+            onAccept = MSUF.SlashCommands.ResetPositions,
         })
     end, "primary", "display_recovery.reset_positions", nil, { confirmRequired = true },
         "Resets the position, size, anchors and text display of supported unit frames. Pet target is turned "
