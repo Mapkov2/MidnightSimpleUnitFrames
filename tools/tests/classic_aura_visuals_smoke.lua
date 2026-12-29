@@ -252,7 +252,7 @@ end
 do
     local db, dot = env.MSUF_DB, Aura(false, 30)
     dot.spellId, dot.sourceUnit, dot.isFromPlayerOrPlayerPet = 589, "player", true
-    local before, oldMode, oldShow = auras, db.target.portraitMode, db.target.showPortrait
+    local before, oldMode, oldShow, oldShape = auras, db.target.portraitMode, db.target.showPortrait, db.target.portraitShape
     local container = A3.MenuModel.CustomContainer("target", 4, true)
     local saved = {}
     for key, value in pairs(container) do saved[key] = value end
@@ -282,8 +282,15 @@ do
         assert(lane.frame:GetParent() == holder and Visible(lane.frame), what .. ": the dot on the portrait is not visible")
         return holder
     end
+    db.target.portraitShape = "CIRCLE"
     Portrait("LEFT")
     Check("Portrait on")
+    local function DotShape(kind) return frame._msufA3State.lanes[kind][1]._msufA3IconShape end
+    assert(DotShape("targetDotPortrait") == "CIRCLE", "the dot on a round portrait is " .. tostring(DotShape("targetDotPortrait")))
+    container.portraitIcon = false
+    Portrait("LEFT")
+    assert(DotShape("custom4") == "RECTANGLE", "the normal dot icons lost their own shape: " .. tostring(DotShape("custom4")))
+    container.portraitIcon, db.target.portraitShape = true, oldShape
     Portrait("OFF")
     local holder = Check("Portrait switched off")
     assert(not frame.portrait:IsShown(), "the portrait itself came back with its place")
