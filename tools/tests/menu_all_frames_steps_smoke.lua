@@ -6,6 +6,7 @@
 -- result and by EditorRoutes.ResultHome; the Group Frames aura link stays in Aura icons. The steps: in order, the foot leads to the step before
 -- and after, a step left by its foot or by a list click is checked in the character's menu state (never the profile), and its row
 -- shows the check. The six column orders and the stacked layout keep the open step. Opening the page reads no status indicator.
+-- "Change only one frame…" of the Font step leads to the rows of that step on a unit's and on a group's page.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local mw = World.Open(root, client, {
@@ -680,6 +681,30 @@ assert(not Steps.IsDone("Border and shape"))
 M.frame:Hide()
 World.FireScript(ui.body, "OnHide")
 assert(Steps.IsDone("Border and shape"), "closing the menu did not check the open step")
+
+------------------------------------------------------------------ the way to one frame opens the step's section there
+assert(M.Open("home"))
+local openDropdown, pick = M.Widgets.OpenDropdown
+M.Widgets.OpenDropdown = function(_, _, _, onSelect) pick = onSelect return true end
+for scope, page in pairs({ target = "uf_editor", party = "gf_editor" }) do
+    ui = assert(M.EditorPilot.Open(ALL))
+    assert(Homes.Open(ui, "Font"))
+    mw:RunTimers()
+    World.FireScript(ui.oneFrame, "OnClick", "LeftButton")
+    pick(scope)
+    mw:RunTimers()
+    local one, open = M.cache[page].editorUI, {}
+    assert(M.activeKey == page and one.scope == scope, "the Font step did not open " .. scope)
+    one.body:SetSize(1250, 540)
+    one.inspectorPanel:SetSize(380, 470)
+    one:Layout()
+    mw:RunTimers()
+    for _, entry in ipairs(one.entries) do if entry.setting then open[entry.setting.control] = true end end
+    for _, control in ipairs({ "font.family", "text.style.outline", "text.style.shadow.enabled" }) do
+        assert(open["menu2.opt.fonts.global." .. control], "the Font step opened " .. scope .. ", " .. one.homeKey .. ", without " .. control)
+    end
+end
+M.Widgets.OpenDropdown = openDropdown
 
 print(("PASS all frames steps %s: %d steps, %d rows in their checked step, %d moved rows on their frame page, search and ResultHome,"
     .. " foot, list click and done marks in the menu state, step symbols, tile sections, portrait tiles (marks, writes, one undo,"

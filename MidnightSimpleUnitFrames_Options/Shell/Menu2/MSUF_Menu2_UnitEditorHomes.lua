@@ -516,24 +516,29 @@ function Homes.Open(ui, key, matched)
     ui.homeWanted = key
     return ui:SelectPart(part.key)
 end
--- Where one frame keeps what a step of All frames sets for every frame; a step not named here has a home of its own name.
-local FRAME_HOME = { ["Bar color"] = "Health bar", Texture = "Health bar", Font = "Name", ["Border and shape"] = "Borders and highlights",
+-- Where one frame keeps what a step of All frames sets for every frame; a step not named here has a home of its own name. Font is
+-- one section of the whole frame's home, which units and groups name differently: its part opens that section in both.
+local FRAME_HOME = { ["Bar color"] = "Health bar", Texture = "Health bar", ["Border and shape"] = "Borders and highlights",
     Texts = "Health text", ["Aura icons"] = "Buffs", ["Absorbs and effects"] = "Health bar" }
-local function OpenOnFrame(scope, key)
+local FRAME_PART = { Font = "Text settings" }
+local function OpenOnFrame(scope, step)
     local ui = (M.CopyPlan.IsGroup(scope) and M.GroupEditor or M.EditorPilot).Open(scope)
-    return ui and Homes.Open(ui, key) or false
+    if not ui then return false end
+    if FRAME_PART[step] then return ui:SelectPart(FRAME_PART[step], true) end
+    return Homes.Open(ui, FRAME_HOME[step] or step)
 end
 --- The frames that have the step's section, as dropdown entries; a frame without it (a group's castbar) is left out.
 function Homes.FrameChoices(step)
-    local key, choices = FRAME_HOME[step] or step, {}
+    local key, part, choices = FRAME_HOME[step] or step, FRAME_PART[step], {}
     for _, scope in ipairs(M.CopyPlan.Frames()) do
         local kind = M.CopyPlan.IsGroup(scope) and "groups" or "units"
         if not M.LooksPage.Off(kind) then
             local homes = M.EditorShell.Module(M.LooksPage.KINDS[kind].editor).adapter.Homes(scope)
-            if homes and homes.byKey[key] then choices[#choices + 1] = { value = scope, text = M.CopyPlan.Label(scope), translate = false } end
+            local section = homes and (part and homes.partByKey[part] or not part and homes.byKey[key])
+            if section then choices[#choices + 1] = { value = scope, text = M.CopyPlan.Label(scope), translate = false } end
         end
     end
-    return choices, key
+    return choices
 end
 --- Under a home's title: which frames its settings reach. All frames also offers the same section of one frame; that
 --- opens it and changes nothing.
@@ -550,8 +555,8 @@ function Homes.PaintScope(ui, part)
         if ui.scope == "all frames" then
             local button = Panels.Button(panel, "Change only one frame…", function(self)
                 if M.BlockCombatAction() then return end
-                local choices, key = Homes.FrameChoices(ui.homeKey)
-                M.Widgets.OpenDropdown(self, choices, nil, function(scope) M.NavigateMenu(OpenOnFrame, scope, key) end)
+                local step = ui.homeKey
+                M.Widgets.OpenDropdown(self, Homes.FrameChoices(step), nil, function(scope) M.NavigateMenu(OpenOnFrame, scope, step) end)
             end, 160)
             button:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -Space.xs)
             M.AddTooltip(button, "Change only one frame…", "Opens this section for the frame you pick. Nothing is changed.", { hook = true })
