@@ -892,9 +892,14 @@ end
 
 --- Layout-only refreshes and Edit Mode can also create the first hidden anchor.
 function CP.EnsureHiddenAnchor(playerFrame, height, forEditMode)
-    if not CPSurface.EnsureHiddenAnchorGeometry(playerFrame, height, forEditMode) then return false end
-    CP.RefreshDetachedPower(playerFrame, CP.container)
-    return true
+    local built = CP.container ~= nil
+    local placed, maintained = CPSurface.EnsureHiddenAnchorGeometry(playerFrame, height, forEditMode)
+    CP.hiddenPlace = placed
+    --- Built for an anchored element alone, it is no class resource to the Player Health bar yet.
+    if maintained then CP.placeOnly = nil elseif placed and not built then CP.placeOnly = true end
+    if CP.container then CP.container._msufAnchorOnly = maintained or nil end
+    if maintained then CP.RefreshDetachedPower(playerFrame, CP.container) end
+    return placed, maintained
 end
 
 --- WoW Forever Druid form arrangement (Game/Forever/ClassPower.lua). Every
@@ -1221,6 +1226,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     CP_RunActiveUpdate(powerType, maxP)
 
     CP.container._msufAnchorOnly = nil
+    CP.placeOnly = nil
     CP_SetContainerShown(b.showClassPower ~= false)
     CP.SyncNativeAuras()
     if CP.augCompositeActive == true then
@@ -1258,15 +1264,10 @@ function Refresh.HideClassPower(playerFrame, cpHeight)
     end
     if (CP.essenceOUAAny or CP.essenceNativeAny) and CP_StopEssenceOnUpdates then CP_StopEssenceOnUpdates() end
     CP_StopCentralTick()
-    local maintainedAnchor = CP.EnsureHiddenAnchor(
+    local _, maintainedAnchor = CP.EnsureHiddenAnchor(
         playerFrame, cpHeight, CP_CanEditInactiveClassResource())
     CP.visible = false
-    if CP.container then
-        if not maintainedAnchor then
-            CP.container._msufAnchorOnly = nil
-        end
-        CP_SetContainerShown(false)
-    end
+    if CP.container then CP_SetContainerShown(false) end
     if CP.nativeAuras then CP.nativeAuras.Disable() end
     if not maintainedAnchor then CP.RefreshDetachedPower(playerFrame, nil) end
     CP.powerType = nil
@@ -1867,9 +1868,16 @@ CP.SyncControllerEvents(true)
 
 --- Public API (for Options, Edit Mode, and other modules)
 
--- A hidden fallback or an edit-only sample is not a live resource anchor.
+-- A form or vehicle hides the class resource, not its place: what is anchored to it stays, as on a hidden unit frame.
+-- A refresh keeps the hidden place laid out while something hangs on it; the first follower can ask before one did.
 function MSUF.ClassPowerConfig.AnchorFrame()
-    if CP.visible and CPConfig.ClassPowerEnabled() then return CP.container end
+    if not CPConfig.ClassPowerEnabled() then return end
+    if not CP.visible and not CP.hiddenPlace then
+        CPConfig.RefreshConfig()
+        local height = CPConfig.ResolveClassPowerHeight(_cpDB.bars)
+        if not CP.EnsureHiddenAnchor(GetPlayerFrame(), height) then return end
+    end
+    return CP.container
 end
 
 CP.IsRuntimeActive = function()
@@ -1988,8 +1996,8 @@ ExportPublic("MSUF_ClassPower_EnsureEditModeAnchor", function()
     if b.showClassPower == false then return false end
     local playerFrame = GetPlayerFrame()
     if not playerFrame then return false end
-    return CP.EnsureHiddenAnchor(
-        playerFrame, CPConfig.ResolveClassPowerHeight(b), true)
+    return (CP.EnsureHiddenAnchor(
+        playerFrame, CPConfig.ResolveClassPowerHeight(b), true))
 end)
 
 -- Source-size callbacks already run against the live profile table. Avoid the
