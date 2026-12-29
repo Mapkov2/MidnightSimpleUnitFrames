@@ -200,6 +200,7 @@ local function EnsureHolder(index)
     if holder then return holder end
 
     holder = MSUF.ExportPublic("MSUF_ArenaTrinket" .. index, CreateHolder(UIParent))
+    holder:SetScale(Require("MSUF_GetSavedMsufScale", FILE)())
     holders[index] = holder
     return holder
 end
