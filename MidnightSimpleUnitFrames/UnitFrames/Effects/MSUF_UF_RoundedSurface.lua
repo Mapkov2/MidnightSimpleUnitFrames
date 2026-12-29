@@ -1177,10 +1177,6 @@ local function SlantedBarsEnabled()
   return slantedBarsEnabled
 end
 
-local function SlantedPowerBarsEnabled()
-  return slantedPowerBarsEnabled
-end
-
 --- The rounded mask and edge paths as last resolved, without re-reading the
 --- corner strength (RoundedSurface.ResolveMedia re-reads it first).
 local function CurrentRoundedMedia()
@@ -1214,7 +1210,6 @@ MSUF.RoundedSurfaceKit = {
   UpdateRoundedMediaState = UpdateRoundedMediaState,
   CurrentRoundedMedia = CurrentRoundedMedia,
   SlantedBarsEnabled = SlantedBarsEnabled,
-  SlantedPowerBarsEnabled = SlantedPowerBarsEnabled,
   SetForceDisabled = SetForceDisabled,
   IsConfiguredEnabled = IsConfiguredEnabled,
   IsEnabled = IsEnabled,

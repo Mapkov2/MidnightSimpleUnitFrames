@@ -114,6 +114,41 @@ assert(shape == "ROUNDED" and anchor == cp.bars[3], "the saved Class resources t
 for _, key in ipairs(core.FrameShapes.ALL_KEYS) do profile[key].frameBarShape = nil end
 Paint("BAR", false, false)
 
+-- The Alternative Mana bar wears the Player power bar's shape: the frame's own, or the shared one while "Power bars" is on.
+do
+    local plate = h.env.CreateFrame("Frame", nil, h.env.UIParent)
+    plate:SetSize(200, 6)
+    local bar = h.env.CreateFrame("StatusBar", nil, plate)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    local altMana = { container = plate, bar = bar, bgTex = plate:CreateTexture(nil, "BACKGROUND"),
+        _border = h.env.CreateFrame("Frame", nil, plate) }
+    local player, seen = { configKey = "player" }, {}
+    local function Follows()
+        Kit.UpdateSlantedBarState()
+        local want = Kit.IsEnabled() and Kit.RoundedPowerBarsEnabled(player) and Kit.ResolveFrameStyle(player) or "SQUARE"
+        local shaped = Surface.ApplyAltMana(altMana)
+        local path = shaped and plate._msufRAMMaskPathByOwner[altMana.bgTex]
+        local drawn = shaped and (path == paths.RIGHT_DOWN and "SLANTED" or path == Kit.CurrentRoundedMedia() and "ROUNDED") or "SQUARE"
+        assert(drawn == want, ("alternative mana is %s beside a %s power bar: frame %s, rounded %s, power bars %s/%s"):format(drawn, want,
+            tostring(profile.player.frameBarShape), tostring(bars.roundedFramesEnabled), tostring(bars.roundedPowerBars), tostring(bars.slantedPowerBars)))
+        seen[drawn] = true
+    end
+    local SWITCHES = { "roundedFramesEnabled", "roundedUnitFrames", "roundedPowerBars", "slantedBarsEnabled", "slantedUnitFrames", "slantedPowerBars" }
+    local saved = {}
+    for _, key in ipairs(SWITCHES) do saved[key] = bars[key] end
+    for _, own in ipairs({ false, "ROUNDED", "SLANTED", "SQUARE" }) do
+        profile.player.frameBarShape = own or nil
+        for state = 0, 2 ^ #SWITCHES - 1 do
+            for index, key in ipairs(SWITCHES) do bars[key] = math.floor(state / 2 ^ (index - 1)) % 2 == 1 end
+            Follows()
+        end
+    end
+    assert(seen.ROUNDED and seen.SLANTED and seen.SQUARE, "a shape was not covered")
+    for _, key in ipairs(SWITCHES) do bars[key] = saved[key] end
+    profile.player.frameBarShape = nil
+    Kit.UpdateSlantedBarState()
+end
+
 -- Icons and portraits: a square one follows the bar, a picked one stays.
 local Shape = core.MSUF_Auras3.IconShape
 for _, id in ipairs({ "SLANTED", "SLANTED_MIRROR" }) do
