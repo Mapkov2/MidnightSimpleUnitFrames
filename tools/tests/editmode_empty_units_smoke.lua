@@ -24,6 +24,7 @@ env.UnitName = function(u) if live[u] then return restricted and secrets.New("st
 env.UnitIsConnected = env.UnitExists
 env.UnitHealth, env.UnitHealthMax, env.UnitHealthPercent = Value(800), Value(1000), Value(80)
 env.UnitPower, env.UnitPowerMax, env.UnitPowerPercent = Value(50), Value(100), Value(50)
+env.UnitGetTotalAbsorbs, env.UnitHealthMissing = Value(40), Value(200)
 env.UnitHasPowerType = function(u) return live[u] == true end
 env.UnitLevel = function(u) return live[u] and (restricted and secrets.New("number") or 60) or 0 end
 env.AbbreviateLargeNumbers = tostring
@@ -764,6 +765,37 @@ do
                 assert(Sample(family) == closed, ("%s: %s painted a sample although the %s is closed"):format(family[1], apply[1], place))
             end
         end
+    end
+    -- The sample fills the deficit and absorb slots of both families. An opponent that meets the open page keeps its own
+    -- absorb when the page paints its samples again.
+    for _, family in ipairs(FAMILIES) do
+        local conf = db[family[1]]
+        conf.textLeft, conf.textCenter, conf.textRight = "DEFICIT", "CURRENTABSORB", "ABSORB"
+    end
+    core.UF.Config.Refresh()
+    for _, family in ipairs(FAMILIES) do assert(core.UF.Apply(family[1])) end
+    settle()
+    for _, family in ipairs(FAMILIES) do
+        local unit = family[1] .. "1"
+        local f = core.UF.frames[unit]
+        local function Slots() return ("%s | %s | %s"):format(f.hpTextLeft:GetText(), f.hpTextCenter:GetText(), f.hpText:GetText()) end
+        for _, place in ipairs({ "page", "Edit Mode" }) do
+            if place == "page" then Page(family, true) else assert(EM2.State.Enter("player")); settle() end
+            local _, top = f.hpBar:GetMinMaxValues()
+            local hp = f.hpBar:GetValue()
+            local want = ("-%d | %d + 125000 | 125000"):format(top - hp, hp)
+            assert(f.hpText:IsShown() and Slots() == want, ("%s sample on the %s: %s, not %s"):format(unit, place, Slots(), want))
+            if place == "page" then Page(family, false) else EM2.State.Exit("save"); settle() end
+        end
+        Page(family, true)
+        Visit(family, true)
+        assert(Slots() == "-200 | 800 + 40 | 40", unit .. ": the opponent on the open page shows " .. Slots())
+        Public("MSUF_Apply" .. family[3] .. "UnitframePreviewState")(true, "MSUF2_" .. family[1]:upper() .. "_PAGE_CORE")
+        settle()
+        core.UFText.UpdateHealth(f, "UNIT_HEALTH", unit)
+        assert(Slots() == "-200 | 800 + 40 | 40", unit .. ": the opponent after a repeated page preview shows " .. Slots())
+        Page(family, false)
+        Visit(family, false)
     end
 end
 -- A unit frame that is switched off stays hidden in Edit Mode. The client evaluates its visibility driver only every

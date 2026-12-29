@@ -10,7 +10,7 @@ Preview.Validate("UnitFrames/Engine/MSUF_UF_PreviewFamilies.lua")
 local state = Preview.State
 local ExportPublic = MSUF.ExportPublic
 local PublicGlobals = MSUF.PublicGlobals
-local UnitExistsPlain = MSUF.Secrets.UnitExistsPlain
+local UnitExistsPlain, IsSecret = MSUF.Secrets.UnitExistsPlain, MSUF.Secrets.IsSecret
 local InCombatLockdown, UnitAffectingCombat = InCombatLockdown, UnitAffectingCombat
 local type, tonumber = type, tonumber
 local FILE = "UnitFrames/Engine/MSUF_UF_PreviewFamilies.lua"
@@ -20,7 +20,7 @@ local GetResolvedPowerColor = MSUF.Require("MSUF_GetResolvedPowerColor", FILE)
 local EditModeController = MSUF.Optional("MSUF_EM2")
 local REFRESH_ELEMENTS = { "LoadConditions", "Health", "Power", "Prediction", "Text", "NameText", "HealthText", "PowerText", "Portrait", "Borders" }
 local ALPHA_ELEMENTS = { "Alpha" }
-local BOSS_PREVIEW_ABSORB = 125000
+local PREVIEW_ABSORB = 125000
 local PREVIEW_MANA = 240000
 local LoadConditions = assert(UF.elements.LoadConditions, "MSUF: missing required dependency 'LoadConditions' required by PreviewFamilies")
 -- The samples paint regions of live elements, so they write through the caches those elements read.
@@ -160,12 +160,31 @@ local function PaintPreviewIdentity(frame, name, level)
   MSUF.UFStatusRuntime.PaintSampleIdentityTexts(frame, spec.status, previewLevel)
 end
 
-local function BossPreviewPercent(unit)
-  return unit == "boss1" and 55 or 72
+local function PreviewPowerPercent()
+  return 100
 end
 
-local function BossPreviewPowerPercent()
-  return 100
+-- Health, absorb and power text of a boss or arena sample, through the live slot writers.
+local function PaintPreviewTexts(frame, hp, hpMax, power, powerMax, healthPercent)
+  local text = MSUF and MSUF.UFText
+  local rt = frame._msufTextRuntime
+  if not (text and text.UpdateTextSlots and rt) then
+    return
+  end
+  rt.healthMissing = hpMax - hp
+  rt.healthAbsorb = PREVIEW_ABSORB
+  rt._lastAbsorbTextValue = nil
+  text.UpdateTextSlots(rt.healthSlots, rt.healthSlotCount, hp, hpMax, frame.MSUFUnitKey, healthPercent, rt.healthNeedsPercent, rt)
+  if (rt.healthAbsorbSlotCount or 0) > 0 then
+    text.UpdateTextSlots(rt.healthAbsorbSlots, rt.healthAbsorbSlotCount, nil, nil, frame.MSUFUnitKey, nil, false, rt)
+  end
+
+  if rt.powerLabels then text.PaintPowerLabels(frame, 0, "MANA") end
+  text.UpdateTextSlots(rt.powerSlots, rt.powerSlotCount, power, powerMax, frame.MSUFUnitKey, PreviewPowerPercent, rt.powerNeedsPercent, rt)
+end
+
+local function BossPreviewPercent(unit)
+  return unit == "boss1" and 55 or 72
 end
 
 local function ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
@@ -176,22 +195,7 @@ local function ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
   local slot = state.unitPage and state.editMode and frame.MSUFUnitKey:match("^boss(%d+)$")
   -- The preview boss is a "??" unit, so it takes the top difficulty band.
   PaintPreviewIdentity(frame, slot and MSUF.Translate("Boss") .. " " .. slot or MSUF.Translate("Boss Preview"), -1)
-
-  local text = MSUF and MSUF.UFText
-  local rt = frame._msufTextRuntime
-  if not (text and text.UpdateTextSlots and rt) then
-    return
-  end
-  rt.healthMissing = nil
-  rt.healthAbsorb = BOSS_PREVIEW_ABSORB
-  rt._lastAbsorbTextValue = nil
-  text.UpdateTextSlots(rt.healthSlots, rt.healthSlotCount, hp, hpMax, frame.MSUFUnitKey, BossPreviewPercent, rt.healthNeedsPercent, rt)
-  if (rt.healthAbsorbSlotCount or 0) > 0 then
-    text.UpdateTextSlots(rt.healthAbsorbSlots, rt.healthAbsorbSlotCount, nil, nil, frame.MSUFUnitKey, nil, false, rt)
-  end
-
-  if rt.powerLabels then text.PaintPowerLabels(frame, 0, "MANA") end
-  text.UpdateTextSlots(rt.powerSlots, rt.powerSlotCount, power, powerMax, frame.MSUFUnitKey, BossPreviewPowerPercent, rt.powerNeedsPercent, rt)
+  PaintPreviewTexts(frame, hp, hpMax, power, powerMax, BossPreviewPercent)
 end
 
 local function SeedPreviewIdentity(state)
@@ -251,10 +255,11 @@ local function BuildClearFrame(forcedKey, handoffReason, boss)
     frame._msufAlphaLastFrame = nil
     frame._msufAlphaLastHP = nil
     frame._msufAlphaLastFG = nil
-    if boss then
-      if UF.ClearPredictionPreview then UF.ClearPredictionPreview(frame) end
-      local rt = frame._msufTextRuntime
-      if rt then rt.healthAbsorb, rt._lastAbsorbTextValue = nil, nil end
+    if boss and UF.ClearPredictionPreview then UF.ClearPredictionPreview(frame) end
+    -- An opponent that is already there wrote its own absorb over the sample's.
+    local rt = frame._msufTextRuntime
+    if rt and not IsSecret(rt.healthAbsorb) and rt.healthAbsorb == PREVIEW_ABSORB then
+      rt.healthAbsorb, rt._lastAbsorbTextValue = nil, nil
     end
 
     -- An absent opponent hides its level again, one that is already there paints its own.
@@ -292,10 +297,6 @@ local function ArenaPreviewPercent(unit)
   return ARENA_PREVIEW_HP_PERCENT[index] or 65
 end
 
-local function ArenaPreviewPowerPercent()
-  return 100
-end
-
 local function ArenaPreviewLevel()
     local cap = type(GetMaxLevelForPlayerExpansion) == "function" and tonumber(GetMaxLevelForPlayerExpansion()) or nil
     local playerCap = type(GetMaxPlayerLevel) == "function" and tonumber(GetMaxPlayerLevel()) or nil
@@ -312,16 +313,7 @@ local function ApplyArenaPreviewText(frame, hp, hpMax, power, powerMax, classTok
   -- the way GameRulesUtil.GetEffectiveMaxLevelForPlayer does (a capped
   -- player level, such as a Classic pre-patch, wins).
   PaintPreviewIdentity(frame, (type(names) == "table" and names[classToken]) or MSUF.Translate("Arena Preview"), ArenaPreviewLevel())
-
-  local text = MSUF and MSUF.UFText
-  local rt = frame._msufTextRuntime
-  if not (text and text.UpdateTextSlots and rt) then
-    return
-  end
-  rt.healthMissing = nil
-  text.UpdateTextSlots(rt.healthSlots, rt.healthSlotCount, hp, hpMax, frame.MSUFUnitKey, ArenaPreviewPercent, rt.healthNeedsPercent, rt)
-  if rt.powerLabels then text.PaintPowerLabels(frame, 0, "MANA") end
-  text.UpdateTextSlots(rt.powerSlots, rt.powerSlotCount, power, powerMax, frame.MSUFUnitKey, ArenaPreviewPowerPercent, rt.powerNeedsPercent, rt)
+  PaintPreviewTexts(frame, hp, hpMax, power, powerMax, ArenaPreviewPercent)
 end
 
 local function ApplyArenaPreviewFrameData(frame, index)
