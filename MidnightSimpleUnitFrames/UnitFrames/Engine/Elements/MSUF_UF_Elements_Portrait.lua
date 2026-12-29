@@ -1759,17 +1759,6 @@ local CLASSIFICATION_DRAGONS = {
   rare = { atlas = "ui-hud-unitframe-target-portraiton-boss-rare-silver", x = 15 },
   worldboss = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged", x = 34 },
 }
-local CLASSIFICATION_REFRESH_EVENTS = {
-  MSUF_DEPENDENT_TARGET_POLL = true,
-  PLAYER_ENTERING_WORLD = true, ZONE_CHANGED_NEW_AREA = true,
-  UNIT_CLASSIFICATION_CHANGED = true, PLAYER_TARGET_CHANGED = true,
-  PLAYER_FOCUS_CHANGED = true, UNIT_TARGET = true, MSUF_FORCE_UPDATE = true,
-  MSUF_UNIT_IDENTITY_VISUAL = true, MSUF_UNIT_IDENTITY_SOFT = true,
-  MSUF_UNIT_IDENTITY_SOFT_VISUAL = true, MSUF_PORTRAIT_ONSHOW = true,
-  UNIT_PORTRAIT_UPDATE = true, UNIT_MODEL_CHANGED = true, UNIT_CONNECTION = true,
-  MSUF_UF_ONSHOW = true,
-  PORTRAITS_UPDATED = true, PARTY_MEMBER_ENABLE = true, PARTY_MEMBER_DISABLE = true,
-}
 
 function Portrait.PaintClassification(holder, enabled, classification, width, height, renderParent, p, unit)
   if not holder then return end
@@ -2213,12 +2202,9 @@ function Portrait.Update(frame, event, unit)
     return
   end
 
-  if (p.dragonArtwork == true or p.blizzardElite == true) and CLASSIFICATION_REFRESH_EVENTS[event] then
-    UpdatePortraitClassification(frame, p)
-  end
-  if event == "UNIT_CLASSIFICATION_CHANGED" then return end
-  -- A cast never changes the unit, so it never changes a class or reaction tint.
-  local dynamicBg = p.bg and p.bg.dynamic == true and PORTRAIT_CAST_EVENT[event] ~= true
+  -- A cast never changes the unit, so it never changes the dragon or a class or reaction tint.
+  local castEvent = PORTRAIT_CAST_EVENT[event] == true
+  local dynamicBg = p.bg and p.bg.dynamic == true and not castEvent
   if event == "UNIT_FACTION" then
     if Details.DragonFollowsReaction(p) then UpdatePortraitClassification(frame, p) end
     if PortraitBorderNeedsUpdate(event, p) then
@@ -2227,6 +2213,10 @@ function Portrait.Update(frame, event, unit)
     if dynamicBg then ApplyPortraitBackground(frame, p) end
     return
   end
+  if (p.dragonArtwork == true or p.blizzardElite == true) and not castEvent then
+    UpdatePortraitClassification(frame, p)
+  end
+  if event == "UNIT_CLASSIFICATION_CHANGED" then return end
 
   local showingCast = p.castSpellIcon == true and UpdateCastPortrait(frame, p, event) or false
   if showingCast then
