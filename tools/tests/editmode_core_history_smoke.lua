@@ -598,6 +598,18 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
                 "drag moved boss marker anchors off the unit button")
             marker:GetScript("OnDragStop")(marker)
         end, function() return db.boss.bossTargetIndicatorOffsetX .. " " .. db.boss.bossTargetIndicatorOffsetY end, "-28 0", "-108 40")
+        -- The drag ends where the marker's sliders end, saved and drawn alike.
+        cursorX, cursorY = 500, 500
+        marker:GetScript("OnDragStart")(marker)
+        for _, side in ipairs({ 1, -1 }) do
+            cursorX, cursorY = 500 + side * 2000, 500 - side * 2000
+            marker:GetScript("OnUpdate")(marker, 0.02)
+            local _, _, _, drawnX, drawnY = marker:GetPoint(1)
+            Check(db.boss.bossTargetIndicatorOffsetX == side * 500 and db.boss.bossTargetIndicatorOffsetY == -side * 500,
+                "the drag left the marker's range: " .. db.boss.bossTargetIndicatorOffsetX .. " " .. db.boss.bossTargetIndicatorOffsetY)
+            Check(drawnX == side * 500 and drawnY == -side * 500, "the marker stands beside its saved place")
+        end
+        marker:GetScript("OnDragStop")(marker)
         env.GetCursorPosition = cursor
         bars.SetPreview(false)
         em.State.SetUnitKey("player")

@@ -156,6 +156,17 @@ for _, scope in ipairs(ClientScopes({ "player", "target", "focus", "boss" })) do
 end
 assert(#dragonScopes > 0, client .. ": no unit lists the dragon shift")
 
+-- The boss target marker: its handle keeps the offsets in the range of the rows.
+if box.handleBossTarget then
+    assert(ui:SetScope("boss")) mw:RunTimers()
+    local conf = db.boss
+    local beforeX, beforeY = conf.bossTargetIndicatorOffsetX, conf.bossTargetIndicatorOffsetY
+    box._msuf2SelectionDeps.WriteOffsets(box, box.handleBossTarget, -9999, 9999, "SMOKE_BOSS_MARKER")
+    assert(conf.bossTargetIndicatorOffsetX == -500 and conf.bossTargetIndicatorOffsetY == 500, client .. ": the boss target marker left its range: "
+        .. tostring(conf.bossTargetIndicatorOffsetX) .. " " .. tostring(conf.bossTargetIndicatorOffsetY))
+    conf.bossTargetIndicatorOffsetX, conf.bossTargetIndicatorOffsetY = beforeX, beforeY
+end
+
 -- 4. The resource bars beside the Player frame and their texts: a handle while the bar (its text) is drawn, made on that first
 -- draw; while it is off, the rows are back. The selection bar's writer keeps each offset in its row's range.
 assert(ui:SetScope("player")) mw:RunTimers()
