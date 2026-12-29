@@ -2081,6 +2081,8 @@ function UF.RunDependentVitals(frame, withinDispatch)
   local barPath = frame._msufIdentityBarPath
   local healthText = frame._msufDependentHealthText
   local powerText = active and active.PowerText == true and frame._msufUpdatePowerText
+  -- The flags and connection events of this unit are as absent as its health events.
+  local statusText = active and active.StatusTextIndicator == true and frame._msufUpdateStatusTextIndicator
   local healthAlpha = frame._msufLoadHealthAlphaApply
   if not (barPath or healthText or powerText or healthAlpha) then return false end
 
@@ -2102,6 +2104,7 @@ function UF.RunDependentVitals(frame, withinDispatch)
     healthText(frame, event, unit, hp, hpMax)
   end
   if powerText then powerText(frame, event, unit, power, powerMax, powerType, powerToken, powerMetaChanged) end
+  if statusText then statusText(frame, event, unit) end
   if healthAlpha then healthAlpha(frame) end
   if withinDispatch ~= true then EndFrameEvent(frame) end
   return true
