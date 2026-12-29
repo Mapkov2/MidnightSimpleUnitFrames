@@ -1214,6 +1214,11 @@ function Power.Apply(frame, spec, sample)
   end
 end
 
+-- A new unit with the same power still ends the loss trail of the previous unit. Ticks never bring a new unit.
+local function EndsPreviousTrail(bar, event, lastUnit, unit)
+  return bar._msufLossTrail and (lastUnit ~= unit or UNIT_SWAP_EVENT[event])
+end
+
 local function UpdatePercent(frame, event, unit, animate)
   if not (UnitPowerPercent and UnitPowerType and SCALE_100) then return false end
   local bar = frame.targetPowerBar
@@ -1234,7 +1239,8 @@ local function UpdatePercent(frame, event, unit, animate)
     bar._msufMinMax = 100
   end
   local cachedPct = bar._msufPowerPercentValue
-  if secret or cachedPct ~= pct then
+  if secret or cachedPct ~= pct
+    or not animate and EndsPreviousTrail(bar, event, bar._msufPowerPercentUnit, unit) then
     SetPowerBarValue(bar, pct, animate or event == "MSUF_DEPENDENT_TARGET_POLL")
     if secret then
       bar._msufPowerPercentValue = nil
@@ -1242,6 +1248,7 @@ local function UpdatePercent(frame, event, unit, animate)
       bar._msufPowerPercentValue = pct
     end
   end
+  if not animate then bar._msufPowerPercentUnit = unit end
   local rt = frame._msufTextRuntime
   if rt and rt.powerNeedsPercent == true then
     rt._dispatchPowerPercent = pct
@@ -1478,7 +1485,8 @@ local function UpdateGroupPercentPathLean(frame, event, unit, eventPowerToken)
     bar:SetMinMaxValues(0, 100)
     bar._msufMinMax = 100
   end
-  if secret or bar._msufPowerPercentValue ~= pct then
+  if secret or bar._msufPowerPercentValue ~= pct
+    or not animate and EndsPreviousTrail(bar, event, bar._msufPowerPercentUnit, unit) then
     SetPowerBarValue(bar, pct, animate)
     if secret then
       bar._msufPowerPercentValue = nil
@@ -1486,7 +1494,10 @@ local function UpdateGroupPercentPathLean(frame, event, unit, eventPowerToken)
       bar._msufPowerPercentValue = pct
     end
   end
-  if not animate then SetColor(frame, false, powerType, token, true) end
+  if not animate then
+    bar._msufPowerPercentUnit = unit
+    SetColor(frame, false, powerType, token, true)
+  end
   return nil, nil, powerType, token, event == "UNIT_DISPLAYPOWER"
 end
 

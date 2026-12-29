@@ -18,8 +18,8 @@ local function AddInterpolation(_, env)
         env.UnitExists = function(unit) return unit == "focus" or unit == "targettarget" or unit == "pet" or exists(unit) end
         power = 100
     end
-    -- The bar reads the plain value, as on every client without a power percent.
-    env.UnitPowerPercent = false
+    -- A text with the current value reads the plain value, every other bar the percentage.
+    env.UnitPowerPercent = function(_, _, _, curve) return curve and power or power / 100 end
     env.UnitPower = function() return power end
     env.UnitPowerMax = function() return 100 end
     env.UnitPowerType = function() return 0, "MANA" end
@@ -786,19 +786,20 @@ do
             UF.AttachFrame(frame, { scope = "single" })
         end
         conf.enabled, conf.showPowerBar, conf.powerChunkedFill, conf.powerSmoothFill = true, true, true, false
-        conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRight = "NONE", "NONE", "CURRENT"
+        conf.powerTextLeft, conf.powerTextCenter = "NONE", "NONE"
         Configure(conf, "chunked", "glow", "splash")
         local side = { conf.textLeft, conf.textCenter, conf.textRight }
         conf.textLeft, conf.textCenter = "NONE", "NONE"
+        local powerTexts = { CURPERCENT = "CURRENT", PERCENT = "PERCENT", CURRENT = "NONE", CURMAX = "CURPERCENT" }
         for _, text in ipairs({ "CURPERCENT", "PERCENT", "CURRENT", "CURMAX" }) do
-            conf.textRight = text
+            conf.textRight, conf.powerTextRight = text, powerTexts[text]
             UF.Config.Refresh()
             assert(UF.ApplySpec(frame, UF.Config.GetSpec(unit), "MSUF_APPLY", true))
             world.S.pct, power = 1, 100
             UF.RunLeanIdentity(frame, "MSUF_UF_ONSHOW")
             Tick(frame, unit, 0.7)
             Tick(frame, unit, 0.8)
-            local label = unit .. " " .. event .. " " .. text
+            local label = unit .. " " .. event .. " " .. text .. ", power text " .. conf.powerTextRight
             Check(frame.healthLossTrail:IsShown() and frame.healthGainFlash:IsShown() and frame.healthEdgeFx:IsShown(),
                 label .. ": the previous unit started no effects")
             power = 70
@@ -818,6 +819,33 @@ do
         end
         conf.textLeft, conf.textCenter, conf.textRight = side[1], side[2], side[3]
     end
+end
+-- A raid button that takes over another member of the same power, without and with a percent text.
+do
+    local conf, button = GF.GetConf("raid"), world.group
+    local bar, chunked, shown, left = conf.powerBarEnabled, conf.powerChunkedFill, conf.showPowerText, conf.powerTextLeft
+    conf.powerBarEnabled, conf.powerHeight, conf.powerChunkedFill = true, 6, true
+    for _, role in ipairs({ "Tank", "Healer", "Damager" }) do conf["powerShow" .. role] = true end
+    for _, text in ipairs({ "NONE", "PERCENT" }) do
+        conf.showPowerText, conf.powerTextLeft = text ~= "NONE", text
+        GF.InvalidateCompiledSpecs()
+        assert(UF.ApplySpec(button, GF.CompileSpec("raid", button, "raid1"), "MSUF_APPLY", true))
+        power = 100
+        UF.RefreshGroupFrameState(button, "MSUF_GF_UNIT_IDENTITY")
+        power = 70
+        world:Fire(button, "raid1", "UNIT_POWER_UPDATE", "MANA")
+        Check(button.powerLossTrail:IsShown(), "raid1, power text " .. text .. ": no power loss started")
+        UF.RefreshGroupFrameState(button, "MSUF_GF_UNIT_IDENTITY")
+        Check(button.powerLossTrail:IsShown(), "raid1, power text " .. text .. ": a roster event ended the loss of the same member")
+        button.MSUFUnitKey = "raid2"
+        UF.RefreshGroupFrameState(button, "MSUF_GF_UNIT_IDENTITY")
+        Check(not button.powerLossTrail:IsShown() and button.targetPowerBar:GetValue() == 70,
+            "raid2, power text " .. text .. ": the power loss of raid1 plays on raid2")
+        button.MSUFUnitKey = "raid1"
+    end
+    conf.powerBarEnabled, conf.powerChunkedFill, conf.showPowerText, conf.powerTextLeft = bar, chunked, shown, left
+    GF.InvalidateCompiledSpecs()
+    assert(UF.ApplySpec(button, GF.CompileSpec("raid", button, "raid1"), "MSUF_APPLY", true))
 end
 
 -- Heal styles alone keep a snapping fill and a snapping missing-health background.
