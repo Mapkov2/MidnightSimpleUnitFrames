@@ -686,19 +686,22 @@ end
 
 -- One font string shows every state text; each state has a place of its own.
 local STATUS_TEXT_STATES = { "dead", "ghost", "afk", "dnd", "consumption" }
-local function HasNameRelativeState(statusText)
-  if not (statusText and statusText.enabled == true) then return false end
+local function HasNameRelative(status)
+  for i = 1, #CONFIGURED_REGION_DEFS do
+    if IsNameRelative(status[CONFIGURED_REGION_DEFS[i][1]]) then return true end
+  end
+  local statusText = status.statusText
+  if not (statusText and statusText.enabled == true) then return nil end
   for i = 1, #STATUS_TEXT_STATES do
     if IsNameRelative(statusText[STATUS_TEXT_STATES[i]]) then return true end
   end
-  return false
 end
 
 local function ApplyConfiguredRegions(frame, spec)
   local status = spec and spec.status
   if not status then
     if frame then
-      frame._msufNameRelativeStatus = nil
+      frame._msufNameRelativeStatus, frame._msufNameRelativeSource = nil, nil
       local textRuntime = MSUF.UFText
       if textRuntime and textRuntime.EnsureNameAnchorProxy then
         textRuntime.EnsureNameAnchorProxy(frame, spec)
@@ -706,14 +709,12 @@ local function ApplyConfiguredRegions(frame, spec)
     end
     return
   end
-  local nameRelative = HasNameRelativeState(status.statusText) or nil
-  for i = 1, #CONFIGURED_REGION_DEFS do
-    if IsNameRelative(status[CONFIGURED_REGION_DEFS[i][1]]) then
-      nameRelative = true
-    end
-  end
   if frame then
-    frame._msufNameRelativeStatus = nameRelative
+    -- As for the PvP icon: a live group frame keeps its compiled entries between color refreshes, a setting compiles new ones.
+    local compiled = status.group and not frame._msufGFIsPreviewFrame and status.statusText or nil
+    if not compiled or frame._msufNameRelativeSource ~= compiled then
+      frame._msufNameRelativeStatus, frame._msufNameRelativeSource = HasNameRelative(status), compiled
+    end
     local textRuntime = MSUF.UFText
     if textRuntime and textRuntime.EnsureNameAnchorProxy then
       textRuntime.EnsureNameAnchorProxy(frame, spec)
@@ -905,7 +906,7 @@ function Status.Disable(frame)
   Runtime.HidePVPCountdown(frame)
   frame._msufStatusTextValue = nil
   frame._msufStatusTextLayout = nil
-  frame._msufNameRelativeStatus = nil
+  frame._msufNameRelativeStatus, frame._msufNameRelativeSource = nil, nil
   CancelReadyCheckTimer(frame)
 end
 
