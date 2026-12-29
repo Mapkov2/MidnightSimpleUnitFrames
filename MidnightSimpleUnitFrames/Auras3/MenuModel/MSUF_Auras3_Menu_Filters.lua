@@ -413,16 +413,19 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
     function Model.RemoveBlacklistSpell(scope, value, kind)
         local raw = tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", "")
         local spellID = SpellIDFromInput(raw)
+        local key = spellID and tostring(spellID)
         local changed = false
         ForEachFrameBlacklist(scope, true, kind, function(list)
             if type(list) == "table" and type(list.spells) == "table" then
-                if spellID and list.spells[tostring(spellID)] ~= nil then
-                    list.spells[tostring(spellID)] = nil
-                    if list.rankFamilySpellIDs then list.rankFamilySpellIDs[tostring(spellID)] = nil end
+                -- Imported profiles can store the same spell under both key types.
+                local spells, ranks = list.spells, list.rankFamilySpellIDs
+                if spellID and (spells[key] ~= nil or spells[spellID] ~= nil) then
+                    spells[key], spells[spellID] = nil, nil
+                    if type(ranks) == "table" then ranks[key], ranks[spellID] = nil, nil end
                     changed = true
                 end
-                if raw ~= "" and list.spells[raw] ~= nil then
-                    list.spells[raw] = nil
+                if raw ~= key and raw ~= "" and spells[raw] ~= nil then
+                    spells[raw] = nil
                     changed = true
                 end
             end

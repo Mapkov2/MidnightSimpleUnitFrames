@@ -42,6 +42,11 @@ end
 local sender = World(source)
 local sourceSpell, localSpell, editedSpell = "299991", "299992", "299993"
 Configure(sender, sourceSpell)
+local blacklist = DB(sender).auras3.perUnit.target.blacklist
+blacklist.buffs.spells[1459] = true
+blacklist.buffs.rankFamilySpellIDs = true
+blacklist.debuffs.spells = { [1459] = true, ["1459"] = true }
+blacklist.debuffs.rankFamilySpellIDs = { [1459] = true, ["1459"] = true }
 DB(sender).auras3.shared.iconSize = 37
 DB(sender).player.width = 239
 DB(sender).gf_party.ciSlotTL = "custom"
@@ -56,6 +61,20 @@ for _, target in ipairs(clients) do
         local same = World(target)
         assert(API(same).MSUF_ImportIntoNewProfile("Same", initial))
         assert(List(same)[sourceSpell] == true and DB(same)[key] == nil)
+
+        local model = same.core.MSUF_Auras3.MenuModel
+        local lists = DB(same).auras3.perUnit.target.blacklist
+        local buffs, debuffs = lists.buffs.spells, lists.debuffs.spells
+        assert(buffs[1459] and not buffs["1459"] and debuffs[1459] and debuffs["1459"])
+        local ranks = lists.debuffs.rankFamilySpellIDs
+        assert(ranks[1459] and ranks["1459"])
+        assert(lists.buffs.rankFamilySpellIDs == true, "import changed the foreign rank value")
+        assert(model.RemoveBlacklistSpell("target", "1459", "buff"), "could not remove imported numeric spell key")
+        assert(lists.buffs.rankFamilySpellIDs == true, "removal changed the foreign rank value")
+        assert(buffs[1459] == nil and buffs[sourceSpell] and debuffs[1459] and debuffs["1459"])
+        assert(not model.RemoveBlacklistSpell("target", 1459, "buff"))
+        assert(model.RemoveBlacklistSpell("target", 1459, "debuff"))
+        assert(not next(debuffs) and not next(ranks), "duplicate spell or rank marker survived")
 
         -- A temporary root switch must not turn a missing lane override into a saved opt-in.
         local variants, db = same.core.ProfileVariants, DB(same)
