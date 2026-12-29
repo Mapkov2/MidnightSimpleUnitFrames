@@ -762,9 +762,9 @@ function GF.ShouldShowNameText(frame, conf)
     return conf and conf.showName ~= false and not (frame and frame._msufGFNameHiddenForStatus == true)
 end
 
-local function ResolveLegacyHealPredictionEnabled(db)
+local function ResolveLegacyHealPredictionEnabled(db, general)
     db = db or MSUF_DB
-    local gen = db and db.general
+    local gen = general or db and db.general
     if type(gen) ~= "table" then return false end
     if gen.healPredEnabled ~= nil then return gen.healPredEnabled == true end
     if gen.showSelfHealPrediction ~= nil then return gen.showSelfHealPrediction == true end
@@ -1145,14 +1145,14 @@ function GF.Val(kind, key)
     return GetDefaultsTable(kind)[key]
 end
 
-function GF.IsHealPredictionEnabled(kind, conf)
+function GF.IsHealPredictionEnabled(kind, conf, general)
     conf = conf or GF.GetConf(kind)
     local barOwned = MSUF.UF and MSUF.UF.BarKeyOwned
     if conf and (barOwned and barOwned(conf, "healPredEnabled") or not barOwned and conf.hlOverride == true)
         and conf.healPredEnabled ~= nil then
         return conf.healPredEnabled == true
     end
-    return ResolveLegacyHealPredictionEnabled()
+    return ResolveLegacyHealPredictionEnabled(nil, general)
 end
 
 --- Alpha is now unified and coldpath: per-frame `hpBarAlpha` (HP fill) and

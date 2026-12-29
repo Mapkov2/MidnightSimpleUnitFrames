@@ -158,9 +158,9 @@ end
 
 --- Corner indicators use normal runtime logic for threat slots and native
 --- AuraContainer sensors for dispellable slots.
-function GF.CompileCornerIndicators(conf, kind, sampleCount)
+function GF.CompileCornerIndicators(conf, kind, sampleCount, general)
   conf = conf or {}
-  local general = GeneralDB() or {}
+  general = general or GeneralDB() or {}
   local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind, sampleCount) or 1
   local size = math.max(1, math.floor(Num(conf.ciSize, 8) * resize + .5))
   local alpha = Alpha(conf.ciAlpha, 1)

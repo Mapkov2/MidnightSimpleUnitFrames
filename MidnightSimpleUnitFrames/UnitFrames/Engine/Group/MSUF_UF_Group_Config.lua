@@ -95,14 +95,14 @@ end
 
 local ResolveStatusbarTextureKey = Shared.ResolveStatusbarTextureKey
 
--- The active profile's shared sections; MSUF_DB is rebound on profile switches.
+-- The active profile's shared sections; MSUF_DB is rebound on profile switches. The compilers below take `general` or
+-- `bars` as their last argument for a profile that is not applied, and read the active one without it.
 local function ProfileSection(key)
   local db = MSUF_DB
   return db and db[key]
 end
 
-local function ResolveHighlightRGB()
-  local general = ProfileSection("general")
+local function ResolveHighlightRGB(general)
   local color = general and general.highlightColor
   if type(color) == "table" then
     return Num(color[1], 1), Num(color[2], 1), Num(color[3], 1)
@@ -524,7 +524,7 @@ local function CompileStatusText(conf, enabled, consumptionEnabled, resize)
   return statusText
 end
 
-local function CompileStatus(kind, conf, sampleCount)
+local function CompileStatus(kind, conf, sampleCount, general)
   local resize = conf.autoScaleIndicatorsOnResize == true and GF.GetResizeScale(conf, kind, sampleCount) or 1
   local roleEnabled = conf.roleIcon == true
   local raidMarkerEnabled = conf.raidMarker == true
@@ -587,7 +587,7 @@ local function CompileStatus(kind, conf, sampleCount)
   local level = StatusRegionDef(conf, levelEnabled, "level", resize)
   level.difficultyColor = levelColored
   level.difficultyColors = levelColored
-    and Shared.ResolveLevelDifficultyColors(ProfileSection("general")) or nil
+    and Shared.ResolveLevelDifficultyColors(general) or nil
   -- Threat % text: each member's threat on the player's target. Its runtime lives in
   -- Game/Shared/UnitFrames/MSUF_UF_ThreatText.lua; only the clients offering it
   -- compile an entry, so Midnight and Mists specs stay as they were.
@@ -663,8 +663,8 @@ local function CompileStatus(kind, conf, sampleCount)
   }
 end
 
-local function CompilePrediction(kind, conf, texture, out)
-  local general = ProfileSection("general") or {}
+local function CompilePrediction(kind, conf, texture, out, general)
+  general = general or ProfileSection("general") or {}
   local absorbEnabled = ScopedValue(conf, general, "enableAbsorbBar", nil)
   if absorbEnabled == nil and conf and BarKeyOwned(conf, "absorbEnabled") and conf.absorbEnabled ~= nil then
     absorbEnabled = conf.absorbEnabled
@@ -674,7 +674,7 @@ local function CompilePrediction(kind, conf, texture, out)
     absorbEnabled = absorbMode == nil or absorbMode == ABSORB_DISPLAY.BAR or absorbMode == ABSORB_DISPLAY.LEGACY_BAR_AND_TEXT
   end
   local absorb = absorbEnabled ~= false
-  local heal = GF.IsHealPredictionEnabled(kind, conf)
+  local heal = GF.IsHealPredictionEnabled(kind, conf, general)
   local healAbsorb = ScopedValue(conf, general, "healAbsorbEnabled", true) ~= false
   local healTest = AbsorbTextureTestEnabledForScope(kind, "heal")
   local absorbTest = AbsorbTextureTestEnabledForScope(kind, "absorb")
@@ -719,8 +719,8 @@ end
 
 local ResolveTextSlotFontSize = Shared.ResolveTextSlotFontSize
 
-local function CompileTempMaxHealth(kind, conf, texture)
-  local general = ProfileSection("general") or {}
+local function CompileTempMaxHealth(kind, conf, texture, general)
+  general = general or ProfileSection("general") or {}
   local textureKey = ScopedValue(conf, general, "tempMaxHealthTexture", "")
   local resolvedTexture = texture
   if type(textureKey) == "string" and textureKey ~= "" then
@@ -786,7 +786,7 @@ local function GroupBackgroundAlpha(conf)
 end
 
 local function FillGroupColors(group, conf, general)
-  local hoverR, hoverG, hoverB = ResolveHighlightRGB()
+  local hoverR, hoverG, hoverB = ResolveHighlightRGB(general)
   local frameHighlightEnabled = not (general and general.highlightEnabled == false)
   if general and general.highlightEnabled == nil and general.enableHighlightOnHover ~= nil then
     frameHighlightEnabled = general.enableHighlightOnHover == true
@@ -820,11 +820,10 @@ local function FillGroupColors(group, conf, general)
   group.debuffStripeColorB = Num(conf.debuffStripeColorB, 0.2)
 end
 
-local function CompileGroupVisuals(kind, conf, sampleCount)
-  local general = ProfileSection("general")
-  local hoverSize = general and general.highlightThickness
+local function CompileGroupVisuals(kind, conf, sampleCount, general)
+  local hoverSize = general.highlightThickness
   if hoverSize == nil then
-    hoverSize = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlHoverSize") or conf.hlHoverSize
+    hoverSize = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlHoverSize", conf, general) or conf.hlHoverSize
   end
   local targetGradient = conf.targetIndicatorStyle == "GRADIENT"
   local targetSize = math.max(1, math.min(8, floor(Num(conf.targetIndicatorSize, 2) + 0.5)))
@@ -1448,12 +1447,12 @@ end
 --- Single writer for every colour-domain power field. CompileSpecUncached and
 --- RefreshColorDomain both go through this, so the cheap in-place DIRTY_COLOR
 --- lane can never leave a power field stale against a full recompile.
-local function FillPowerVisualDomain(power, conf, general, texture, bgTexture)
+local function FillPowerVisualDomain(power, conf, general, texture, bgTexture, bars)
   local visual = ResolvePowerVisual(conf, general)
   -- The Bars page owns shared power art. Resolve it once in the cached group
   -- spec; an empty/invalid key preserves the scope's effective Health texture.
   -- Runtime power events therefore only consume a finished path.
-  local bars = ProfileSection("bars")
+  bars = bars or ProfileSection("bars")
   local powerTexture = conf.powerBarTexture
   local powerBackground = conf.powerBarBgTexture
   if powerTexture == nil then powerTexture = bars and bars.powerBarTexture end
@@ -1612,14 +1611,14 @@ local function CompileTextSpec(kind, conf, general, baselineOffset, nameTextOpti
   }
 end
 
-local function CompileBorderSpec(kind, conf, general)
-  local dispelBorderEnabled = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlDispelEnabled")
+local function CompileBorderSpec(kind, conf, general, bars)
+  local dispelBorderEnabled = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlDispelEnabled", conf, general)
   if dispelBorderEnabled == nil then
     dispelBorderEnabled = conf.dispelEnabled == true
   end
-  local aggroBorderMode = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlAggroEnabled")
+  local aggroBorderMode = GF.GetHighlightVal and GF.GetHighlightVal(kind, "hlAggroEnabled", conf, general)
   if aggroBorderMode == nil and GF.GetHighlightVal then
-    aggroBorderMode = GF.GetHighlightVal(kind, "aggroOutlineMode")
+    aggroBorderMode = GF.GetHighlightVal(kind, "aggroOutlineMode", conf, general)
   end
   if aggroBorderMode == nil then
     aggroBorderMode = ScopedValue(conf, general, "aggroOutlineMode", nil)
@@ -1630,9 +1629,9 @@ local function CompileBorderSpec(kind, conf, general)
   else
     aggroBorderEnabled = tonumber(aggroBorderMode) == 1 or aggroBorderMode == true
   end
-  local highlightThickness = GF.GetHighlightVal and GF.GetHighlightVal(kind, "highlightBorderThickness")
+  local highlightThickness = GF.GetHighlightVal and GF.GetHighlightVal(kind, "highlightBorderThickness", conf, general)
   if highlightThickness == nil and GF.GetHighlightVal then
-    highlightThickness = GF.GetHighlightVal(kind, "hlAggroSize")
+    highlightThickness = GF.GetHighlightVal(kind, "hlAggroSize", conf, general)
   end
   if highlightThickness == nil then
     highlightThickness = ScopedValue(conf, general, "highlightBorderThickness", nil)
@@ -1641,8 +1640,9 @@ local function CompileBorderSpec(kind, conf, general)
   local dispelBorderTrigger = ScopedValue(conf, general, "dispelBorderTrigger", "DISPEL_TYPE")
   local dispelShowOn = ScopedValue(conf, general, "dispelBorderShowOn", "BOTH")
   local prioEnabled, prioOrder = CompileBorderPriority(conf, general)
-  local borderThickness = GF.GetBarOutlineThickness and GF.GetBarOutlineThickness(kind) or Num(conf.borderSize, 1)
-  local bars = ProfileSection("bars") or nil
+  bars = bars or ProfileSection("bars")
+  local borderThickness = GF.GetBarOutlineThickness and GF.GetBarOutlineThickness(kind, conf, bars)
+    or Num(conf.borderSize, 1)
   local borderStrata = NormalizeFrameOutlineStrata(ScopedValue(conf, bars, "barOutlineStrata", nil))
   local borderLayer = Layer(ScopedValue(conf, bars, "barOutlineLayer", nil), 0)
   -- Optional typed outline media, same scope rails as thickness/layer. True
@@ -1756,14 +1756,15 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, 
   local font, fontFlags, tr, tg, tb, textAlpha, baselineOffset, fontShadow, fontShadowAlpha, fontShadowX, fontShadowY = ResolveFontDomain(kind, conf, draft)
 
   local general = draft or GeneralDB() or {}
+  local bars = profile and (profile.bars or {}) or nil
   local healthVisual = ResolveHealthVisual(conf, nil, draft)
   local nameTextOptions = ResolveNameTextOptions(kind, conf, draft, profile)
   if type(nameTextOptions.nameColor) == "table" then
     nameTextOptions.nameColor.a = textAlpha
   end
   local textSpec = CompileTextSpec(kind, conf, general, baselineOffset, nameTextOptions, sampleCount)
-  local status = CompileStatus(kind, conf, sampleCount)
-  local group = CompileGroupVisuals(kind, conf, sampleCount)
+  local status = CompileStatus(kind, conf, sampleCount, general)
+  local group = CompileGroupVisuals(kind, conf, sampleCount, general)
   local alpha = Shared.CompileAlpha({}, conf, true)
   local portrait = CompilePortrait(kind, conf, h)
   local nameFontSize = Num(conf.nameFontSize, 12)
@@ -1837,13 +1838,13 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, 
       height = powerHeight,
       chunked = conf.powerChunkedFill == true,
       smooth = conf.powerSmoothFill == true and conf.powerChunkedFill ~= true,
-    }, conf, general, texture, bgTexture), conf, w),
+    }, conf, general, texture, bgTexture, bars), conf, w),
     text = textSpec,
-    tempMaxHealth = CompileTempMaxHealth(kind, conf, texture),
-    prediction = CompilePrediction(kind, conf, texture),
+    tempMaxHealth = CompileTempMaxHealth(kind, conf, texture, general),
+    prediction = CompilePrediction(kind, conf, texture, nil, general),
     dispel = { r = 0.25, g = 0.75, b = 1, a = 1 },
     status = status,
-    border = CompileBorderSpec(kind, conf, general),
+    border = CompileBorderSpec(kind, conf, general, bars),
     alpha = alpha,
     portrait = portrait,
     auras = CompileCoreAuras(kind, conf, sampleCount),
@@ -1853,7 +1854,8 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, 
       hideInClientScene = conf.hideInClientScene ~= false,
       hideInHousing = conf.hideInHousing == true,
     },
-    cornerIndicators = GF.CompileCornerIndicators and GF.CompileCornerIndicators(conf, kind, sampleCount) or { enabled = false },
+    cornerIndicators = GF.CompileCornerIndicators and GF.CompileCornerIndicators(conf, kind, sampleCount, general)
+      or { enabled = false },
     dispelSymbol = CompileDispelSymbol(conf),
     spellIndicators = GF.CompileSpellIndicators and GF.CompileSpellIndicators(conf, kind, sampleCount) or { enabled = false, items = {} },
   }

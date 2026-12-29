@@ -78,6 +78,53 @@ for name, Compile in pairs({ player = CompileUnit, party = function(p) return Co
     end
 end
 
+-- The shared bar, prediction and highlight settings of a group come from that profile as well: its whole compiled spec is the
+-- one it gets once it is applied.
+do
+    local draft, other = Copy(plain), Copy(plain)
+    Merge(draft.general, { highlightEnabled = true, highlightThickness = 2, highlightColor = "white", highlightBorderThickness = 2,
+        aggroOutlineMode = 1, dispelOutlineMode = 1, healPredEnabled = true, enableAbsorbBar = true, healAbsorbEnabled = true,
+        absorbBarHeight = 10, tempMaxHealthEnabled = true, tempMaxHealthOpacity = .5, aggroMode = "ALL",
+        levelColorEasyR = .1, levelColorEasyG = .2, levelColorEasyB = .3 })
+    Merge(other.general, { highlightEnabled = false, highlightThickness = 5, highlightColor = "red", highlightBorderThickness = 6,
+        aggroOutlineMode = 0, dispelOutlineMode = 0, healPredEnabled = false, enableAbsorbBar = false, healAbsorbEnabled = false,
+        absorbBarHeight = 40, tempMaxHealthEnabled = false, tempMaxHealthOpacity = .9, aggroMode = "TANK",
+        levelColorEasyR = .4, levelColorEasyG = .5, levelColorEasyB = .6 })
+    Merge(draft.bars, { barOutlineThickness = 2, barOutlineLayer = 1, powerBarTexture = "Flat", powerBarBgTexture = "Flat" })
+    Merge(other.bars, { barOutlineThickness = 7, barOutlineLayer = 9, powerBarTexture = "Blizzard", powerBarBgTexture = "Skills" })
+    local function Flat(value, path, out)
+        for key, item in pairs(value) do
+            local name = path .. tostring(key)
+            if type(item) == "table" then Flat(item, name .. ".", out)
+            elseif type(item) ~= "function" and not name:find("Revision", 1, true) and not name:find("Serial", 1, true) then out[name] = item end
+        end
+        return out
+    end
+    local function Whole(kind, profile)
+        return Flat(GF.CompileSpecFromConf(kind, profile["gf_" .. kind], 5, profile.general, profile), "", {})
+    end
+    for _, kind in ipairs(KINDS) do
+        draft["gf_" .. kind].levelText, other["gf_" .. kind].levelText = true, true
+        Use(draft)
+        local applied = Whole(kind, draft)
+        Use(other)
+        local preview, own = Whole(kind, draft), Whole(kind, other)
+        for _, field in ipairs({ "border.thickness", "border.layer", "border.highlightThickness", "border.aggro", "border.dispel",
+            "border.aggroMode", "power.texture", "power.backgroundTexture", "prediction.heal", "prediction.absorb",
+            "prediction.healAbsorb", "prediction.absorbHeight", "tempMaxHealth.enabled", "tempMaxHealth.a",
+            "group.hoverHighlightEnabled", "group.hoverHighlightSize", "group.hoverHighlightG", "cornerIndicators.aggroMode",
+            "status.level.difficultyColors.10" }) do
+            Check(own[field] ~= applied[field], kind .. " " .. field .. " is the same in both profiles; the check proves nothing")
+        end
+        local wrong = {}
+        for field, value in pairs(applied) do
+            if preview[field] ~= value then wrong[#wrong + 1] = field .. " " .. tostring(preview[field]) .. " instead of " .. tostring(value) end
+        end
+        table.sort(wrong)
+        Check(#wrong == 0, kind .. " preview reads the active profile: " .. table.concat(wrong, ", "))
+    end
+end
+
 -- The group painter colors the sample names itself.
 Use(active)
 local scenes = GF.NewPreviewScene(env.CreateFrame("Frame", nil, env.UIParent), function() end)
