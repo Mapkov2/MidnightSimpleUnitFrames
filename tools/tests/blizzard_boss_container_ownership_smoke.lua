@@ -278,12 +278,10 @@ CheckPet("both suppressed", {})
 CheckPet("player only", { player = true })
 CheckPet("both native", { player = true, pet = true })
 CheckPet("detached", { pet = true, detached = true })
-if flavor == "Mainline" then
-    CheckPet("managed", { pet = true, needsPlayer = true })
-    CheckPet("later summon", { pet = true, laterSummon = true, needsPlayer = true })
-    CheckPet("late managed layout", { pet = true, laterSummon = true, lateLayout = true, needsPlayer = true })
-    CheckPet("late detached layout", { pet = true, detached = true, lateLayout = true })
-end
+CheckPet("managed", { pet = true, needsPlayer = true })
+CheckPet("later summon", { pet = true, laterSummon = true, needsPlayer = true })
+CheckPet("late managed layout", { pet = true, laterSummon = true, lateLayout = true, needsPlayer = true })
+CheckPet("late detached layout", { pet = true, detached = true, lateLayout = true })
 -- Blizzard's TargetFrame plays the target sounds itself while it is in use, also when only its Target of Target child
 -- is left to Blizzard. MSUF plays them for the frame it parked, which comes back with a reload only.
 do

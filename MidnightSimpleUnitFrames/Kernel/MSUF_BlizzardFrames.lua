@@ -533,7 +533,7 @@ local function ApplyPlayerAndPetFrames(event)
     if event and (hidePet or MSUF.Lifecycle.SystemOff("unitframes")) then return end
     local hidePlayer = ShouldHideBlizzardUnitFrame("player")
     local pet = _G.PetFrame
-    if hidePlayer and not hidePet and not IS_CLASSIC and not IS_FOREVER and pet and pet.IsInDefaultPosition then
+    if hidePlayer and not hidePet and pet and pet.IsInDefaultPosition then
         -- The default pet needs PlayerFrame even before summon. Only a custom layout detaches it.
         if pet:IsInDefaultPosition() then return end
         -- Before the first layout IsInDefaultPosition also returns false.
