@@ -20,6 +20,14 @@ local mw = Open(root, flavor, { page = "home", clientScriptBindings = true, tocM
         end
     end }, arg[3] ~= "-" and arg[3] or nil)
 local M, V, env = mw.M, mw.core.ProfileVariants, mw.env
+-- The recording bar is built once, on the first recording: keep its buttons.
+local bar, buildRow = {}, M.AdvancedPage.Row
+M.AdvancedPage.Row = function(ctx, parent, spec)
+    local widget = buildRow(ctx, parent, spec)
+    local id = type(spec[2]) == "string" and spec[2]:match("^profilevariants%.(%a+)")
+    if id then bar[id] = widget end
+    return widget
+end
 mw.env.GetPhysicalScreenSize = function() return 1920, 1080 end -- the size of the world's UIParent
 assert(V.Replace(M.EnsureDB(), { version = 1, entries = {
     { name = "A", conditions = { context = "party", dark = true, specs = { ["71"] = true } }, hotkey = 1, patch = {
@@ -528,6 +536,28 @@ assert(db.general.anchorToCooldown == true and Saved("A") == true, "a new displa
 Waiting()
 Control("variant.values.edit"):Click() Settle()
 assert(V.RecordingName() == "A" and db.general.anchorToCooldown == true, "recording began with an old value")
+-- The bar of the recording stays without the menu: a refusal is in the header while the window shows, else in the chat.
+do
+    local combat, chat, show = env.InCombatLockdown, env.print, M.ShowStatusFeedback
+    for _, open in ipairs({ true, false }) do
+        if not open then M.HideSlashMenuAndMinibar(mw.win) Settle() end
+        env.InCombatLockdown = function() return true end
+        for button, reason in pairs({ save = "profile variants cannot be edited in combat", cancel = "Not available in combat." }) do
+            local said, shown = {}, {}
+            env.print = function(text) said[#said + 1] = text end
+            M.ShowStatusFeedback = function(text) shown[#shown + 1] = text end
+            assert(bar[button]:IsVisible(), "the recording lost its " .. button .. " button")
+            bar[button]:Click()
+            env.print, M.ShowStatusFeedback = chat, show
+            assert(#shown == (open and 1 or 0) and #said == (open and 0 or 1), ("%s refused in combat, menu %s: %d header, %d chat")
+                :format(button, open and "open" or "closed", #shown, #said))
+            assert((shown[1] or said[1]):find(open and reason or M.Tr(reason), 1, true), button .. " refused with: " .. (shown[1] or said[1]))
+        end
+        env.InCombatLockdown = combat
+    end
+    assert(V.RecordingName() == "A", "a refusal ended the recording")
+    assert(M.Open("profiles") ~= false) Settle()
+end
 assert(V.SaveRecording()) Settle()
 assert(db.general.anchorToCooldown == true and Saved("A") == true, "recording dropped a waiting setting")
 assert(V.Replace(db, valid)) Settle()

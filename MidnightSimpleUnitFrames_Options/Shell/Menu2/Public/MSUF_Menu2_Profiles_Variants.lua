@@ -144,6 +144,11 @@ function P.Refresh(ctx)
     if M.RebuildPageKeepingScroll("profiles") then return end
     if ctx then M.RequestRefresh(ctx,"profile-variants") end
 end
+-- The bar outlives the menu window, and a refusal in the header of a closed window reaches nobody: the chat says it then.
+local function BarResult(ok,err)
+    if ok or M.frame:IsShown() then return P.Result(editorBar.ctx,ok,err) end
+    MSUF.Chat("error",tostring(err or "Action unavailable"))
+end
 function P.EditorBar(ctx)
     if not Variants.IsRecording() then
         if editorBar then
@@ -159,12 +164,12 @@ function P.EditorBar(ctx)
         editorBar.title=AP.Row(nil, editorBar, { "text", "profilevariants.title.1", nil, { "",16,-14,428,T.colors.text } })
         local save=AP.Row(nil, editorBar, { "button", "profilevariants.save.2", nil, { "Save variant values",206,26 } })
         save:SetPoint("TOPLEFT",editorBar,"TOPLEFT",16,-46)
-        save:SetScript("OnClick",function() P.Result(editorBar.ctx,Variants.SaveRecording()) end)
+        save:SetScript("OnClick",function() BarResult(Variants.SaveRecording()) end)
         local cancel=AP.Row(nil, editorBar, { "button", "profilevariants.cancel.3", nil, { "Cancel variant editing",206,26 } })
         cancel:SetPoint("TOPRIGHT",editorBar,"TOPRIGHT",-16,-46)
         cancel:SetScript("OnClick",function()
-            if InCombatLockdown() then return end
-            P.Result(editorBar.ctx,Variants.CancelRecording())
+            if InCombatLockdown() then return BarResult(false,MSUF.COMBAT_REFUSAL) end
+            BarResult(Variants.CancelRecording())
         end)
     end
     editorBar.ctx=ctx
