@@ -537,7 +537,7 @@ local MSUF_EM_SetCastbarAnchoredToUnit = function(unit, anchored)
     local detachedKey, oxKey, oyKey = fields.detached, fields.x, fields.y
 
     local wantDetached = (anchored == false)
-    local utility = unit == "player" and g.castbarPlayerAnchorToUtility == true
+    local utility = unit == "player" and MSUF.Castbars.Anchors.UsesPlayerUtilityAnchor(g)
     if not utility and (g[detachedKey] == true) == wantDetached then return end
 
     local castbar, beforeX, beforeY = CastbarToggleFrameCenter(unit)

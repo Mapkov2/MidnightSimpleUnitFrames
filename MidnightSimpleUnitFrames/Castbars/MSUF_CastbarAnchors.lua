@@ -412,9 +412,11 @@ function Anchors.GetCastbarAnchorOffsets(g, unit)
     return Round(x), Round(y)
 end
 
+--- The Utility viewer exists on Mainline only; a Retail profile used on another client keeps its switch, unread.
 local function UsesPlayerUtilityAnchor(g)
     return MSUF.Client.Family == "Mainline" and g.castbarPlayerAnchorToUtility == true
 end
+Anchors.UsesPlayerUtilityAnchor = UsesPlayerUtilityAnchor
 
 function Anchors.GetPlayerUtilityAnchor(g)
     if UsesPlayerUtilityAnchor(g) then

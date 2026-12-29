@@ -164,5 +164,23 @@ do
         local point = assert(castbar, unit .. ": no castbar at login").points[1]
         assert(point and point.relativeTo == frame, unit .. ": the castbar of the off frame has no place after login")
     end
+
+    -- The popup's anchor button with the Utility switch of a Retail profile saved: on Mainline the bar hangs there and one
+    -- click attaches it to its frame. Elsewhere nothing reads the switch, so the button toggles and the switch stays saved.
+    local g, mainline, popup = menu.env.MSUF_DB.general, core.Client.Family == "Mainline", nil
+    g.castbarPlayerAnchorToUtility, g.castbarPlayerDetached = true, nil
+    core.PublicGlobals.MSUF_EM2.CastPopup.Open("player", menu.env.UIParent)
+    menu:RunTimers()
+    for _, frame in ipairs(menu.world.widgets.frames) do
+        if rawget(frame, "detachBtn") and rawget(frame, "unitCastbarBtn") then popup = frame end
+    end
+    assert(popup, "the castbar popup did not open")
+    for click, detached in ipairs(mainline and { false, true } or { true, false }) do
+        MenuWorld.FireScript(popup.detachBtn, "OnClick", "LeftButton")
+        menu:RunTimers()
+        assert((g.castbarPlayerDetached == true) == detached, ("click %d on the anchor button: detached is %s"):format(
+            click, tostring(g.castbarPlayerDetached)))
+        assert(g.castbarPlayerAnchorToUtility == (not mainline or nil), "the Utility switch is " .. tostring(g.castbarPlayerAnchorToUtility))
+    end
 end
 print("castbar_anchor_toggle_clamp_smoke: " .. flavor .. " ok")
