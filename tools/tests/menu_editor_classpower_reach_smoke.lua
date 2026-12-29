@@ -444,6 +444,33 @@ do
 end
 print("PASS Astral Power has one color")
 
+-- An entry that colors a part of another bar has no background: its swatch and reset are off on the page and in the editor's rows.
+do
+    local page = M.ColorsPage
+    local rows = page.ClassPowerRows()
+    local without = { MAELSTROM_ABOVE_5 = true, AP_PREDICTION = true, EBON_MIGHT = true, RESOURCE_TEXT = true,
+        ECLIPSE_SOLAR = client ~= "Mists", ECLIPSE_LUNAR = client ~= "Mists", ECLIPSE_CA = client ~= "Mists" }
+    local old = M.colorsCPToken
+    assert(M.Open("opt_colors") ~= false)
+    M.ColorsSetPainterCategory("resources")
+    M.Widgets.EnsureSectionContent(assert(M.cache.opt_colors.sections.colors_class_power))
+    local function Control(path) return assert(M.RuntimeControlCatalog.Get(page.Meta(path).controlId), path .. " is missing").widget end
+    local swatch, reset = Control("class_power.editor.background_color"), Control("class_power.editor.reset_background")
+    for _, item in ipairs(page.COLOR_CP_TOKENS) do
+        M.colorsCPToken = item.value
+        M.Refresh(M.cache.opt_colors.ctx)
+        local has = not without[item.value]
+        assert(rows.background.enabled() == has and rows.resetBackground.enabled() == has, item.value .. ": wrong background row")
+        assert(swatch:IsEnabled() == has and reset:IsEnabled() == has, item.value .. ": wrong background swatch on the Colors page")
+        local targets = M.ResolveContextColorReferences("class_power.current", { resourceToken = item.value })
+        local second = targets[2] and targets[2]._msuf2ContextColorId == "class_power.background." .. item.value
+        assert((second == true) == has, item.value .. ": wrong color choices")
+    end
+    M.colorsCPToken = old
+    M.Refresh(M.cache.opt_colors.ctx)
+end
+print("PASS background only for resources that paint one")
+
 -- Elemental and Enhancement share a power token, not a color: the part edits the entry of the resource it shows.
 if client == "Mainline" then
     local spec = 1

@@ -33,14 +33,12 @@ local function SecretTest(env)
     return function(value) return not public(value) end
 end
 
-local function SignedPowerColor(visual, auras, value)
-    if not (visual and visual.solarR) then
-        return visual and visual.baseR or 1, visual and visual.baseG or 1, visual and visual.baseB or 1
-    end
+--- The Colors page entry of an Eclipse bar: both buffs, the one buff, else the side the power stands on.
+local function SignedColorEntry(auras, value)
     local solar, lunar = auras and auras[48517], auras and auras[48518]
-    if solar and lunar then return visual.eclipseR, visual.eclipseG, visual.eclipseB end
-    if lunar or (not solar and value and value < 0) then return visual.lunarR, visual.lunarG, visual.lunarB end
-    return visual.solarR, visual.solarG, visual.solarB
+    if solar and lunar then return "ECLIPSE_CA" end
+    if lunar or (not solar and value and value < 0) then return "ECLIPSE_LUNAR" end
+    return "ECLIPSE_SOLAR"
 end
 
 local function CP_StampAlpha(region, alpha)
@@ -634,6 +632,13 @@ local function CP_StampSingleBarSurface(CP, bar, visual, visualVersion)
     CP._singleVisualMode = CP.renderMode
 end
 
+--- A single bar with one Colors page entry per state (Stagger tier, Eclipse side) paints that entry's fill and
+--- background over the surface above, on a change of the entry or of the compiled visual only.
+local function CP_PaintColorEntry(bar, visual, r, g, b, bgR, bgG, bgB)
+    CP_StampStatusBarColor(bar, r, g, b, 1)
+    CP_StampVertexColor(bar._bg, bgR, bgG, bgB, visual and visual.bgAlpha or 0.3)
+end
+
 --- MSUF_CP_Mode_Continuous.lua
 --- Phase 4 ClassPower split: continuous single-bar mode extracted from the core
 --- file (e.g. Elemental Maelstrom).
@@ -734,6 +739,9 @@ modeBuilders.CONTINUOUS = function(E)
     --- lets the native StatusBar represent both directions.
     local UpdateSigned
     if IS_CLASSIC then
+        --- Fill and background are resolved once per entry and compiled visual.
+        local ResolveClassPowerColor, ResolveClassPowerBgColor = E.ResolveClassPowerColor, E.ResolveClassPowerBgColor
+        local signedEntry, signedVersion
         -- hot path: kept whole (perf rule)
         UpdateSigned = function(powerType, maxPower)
             local rawCur = UnitPower("player", powerType)
@@ -755,11 +763,16 @@ modeBuilders.CONTINUOUS = function(E)
             CP_StampAlpha(bar, visual and visual.filledAlpha or (CP.filledAlpha or 1))
             CP_StampShown(bar, true)
 
-            local red, green, blue = SignedPowerColor(visual, E.TrackedPlayerAuras, cur)
-            CP_StampStatusBarColor(bar, red, green, blue, 1)
             local visualVersion = visual and visual.version or 0
             if CP._singleVisualVersion ~= visualVersion or CP._singleVisualMode ~= CP.renderMode then
                 CP_StampSingleBarSurface(CP, bar, visual, visualVersion)
+            end
+            local entry = SignedColorEntry(E.TrackedPlayerAuras, cur)
+            if entry ~= signedEntry or visualVersion ~= signedVersion then
+                signedEntry, signedVersion = entry, visualVersion
+                local red, green, blue = 1, 1, 1
+                if visual and visual.colorByType then red, green, blue = ResolveClassPowerColor(entry) end
+                CP_PaintColorEntry(bar, visual, red, green, blue, ResolveClassPowerBgColor(entry))
             end
 
             local txt = CP.text
@@ -805,12 +818,14 @@ modeBuilders.STAGGER = function(E)
     local UnitStagger = E.UnitStagger
     local UnitHealthMax = E.UnitHealthMax
     local CP_CheckAutoHide = E.CP_CheckAutoHide
+    local ResolveClassPowerBgColor = E.ResolveClassPowerBgColor
     local STAGGER_CONST = E.STAGGER_CONST or {}
 
-    --- The tier colour is resolved once per tier and compiled visual: every
+    --- The tier colours are resolved once per tier and compiled visual: every
     --- FullRefresh, mode entry and colour edit compiles a new visual version,
     --- so a colour edit or a return to Brewmaster repaints the current tier.
-    local staggerCachedTier, staggerCachedVersion = 0, nil
+    --- A restricted sample has no readable tier and keeps the last one.
+    local staggerCachedTier, staggerCachedVersion = 1, nil
 
     local lastPercent, percentLabel
     local function ResolveStaggerColor(tier)
@@ -861,28 +876,27 @@ modeBuilders.STAGGER = function(E)
         CP_StampAlpha(bar, visual and visual.filledAlpha or (CP.filledAlpha or 1))
         CP_StampShown(bar, true)
         local visualVersion = visual and visual.version or 0
+        if CP._singleVisualVersion ~= visualVersion or CP._singleVisualMode ~= CP.renderMode then
+            CP_StampSingleBarSurface(CP, bar, visual, visualVersion)
+        end
 
         local perc
+        local tier = staggerCachedTier
         if curSafe and mxSafe then
             perc = cur / mx
-            local tier
             if perc >= (STAGGER_CONST.RED_TRANSITION or 0.6) then tier = 3
             elseif perc >= (STAGGER_CONST.YELLOW_TRANSITION or 0.3) then tier = 2
             else tier = 1 end
-
-            if tier ~= staggerCachedTier or visualVersion ~= staggerCachedVersion then
-                staggerCachedTier, staggerCachedVersion = tier, visualVersion
-                local r, g, b = ResolveStaggerColor(tier)
-                CP_StampStatusBarColor(bar, r, g, b, 1)
-            end
+        end
+        if tier ~= staggerCachedTier or visualVersion ~= staggerCachedVersion then
+            staggerCachedTier, staggerCachedVersion = tier, visualVersion
+            local r, g, b = ResolveStaggerColor(tier)
+            local token = STAGGER_CONST.TOKENS and STAGGER_CONST.TOKENS[tier]
+            CP_PaintColorEntry(bar, visual, r, g, b, ResolveClassPowerBgColor(token))
         end
         -- Reuse the guarded sample, including maximum-only changes in combat.
         local paintMarks = CP.PaintStaggerMarks
         if paintMarks then paintMarks(perc, hasMaximum and mx or nil) end
-
-        if CP._singleVisualVersion ~= visualVersion or CP._singleVisualMode ~= CP.renderMode then
-            CP_StampSingleBarSurface(CP, bar, visual, visualVersion)
-        end
 
         local txt = CP.text
         if txt then

@@ -15,7 +15,7 @@ local AM, _cpDB, PT, PLAYER_CLASS, GetSpec, NotSecret, Ownership
 local UnitPowerType, UnitPower, UnitPowerMax, UnitPowerPercent, SCALE_100
 local SMOOTH_INTERP
 local tonumber = tonumber
-local CreateFrame, ResolveClassPowerColor, GetBarTexture
+local CreateFrame, ResolveClassPowerColor, ResolveClassPowerBgColor, GetBarTexture
 local SetModeText, ModeNeedsPercent
 local GetFontPath = MSUF.Require("MSUF_GetFontPath", FILE)
 local GetFontFlags = MSUF.Require("MSUF_GetFontFlags", FILE)
@@ -72,7 +72,6 @@ local function AM_Create(playerFrame)
     local bg = PixelLayoutRegion(c:CreateTexture(nil, "BACKGROUND"))
     bg:SetTexture("Interface\\Buttons\\WHITE8x8")
     bg:SetAllPoints(c)
-    bg:SetVertexColor(0, 0, 0, 0.4)
     AM.bgTex = bg
 
     local border = PixelLayoutRegion(CreateFrame("Frame", nil, c))
@@ -269,6 +268,8 @@ local function AM_ApplyColor()
     if mr then r, g, bl = mr, mg, mb end
 
     AM.bar:SetStatusBarColor(r, g, bl, 1)
+    r, g, bl = ResolveClassPowerBgColor(PT.Mana)
+    AM.bgTex:SetVertexColor(r, g, bl, 0.4)
 end
 
 local function AM_UpdateValue()
@@ -315,7 +316,7 @@ end
     SMOOTH_INTERP = StatusBarInterpolation and StatusBarInterpolation.ExponentialEaseOut or nil
     tonumber = E.tonumber or tonumber
     CreateFrame = E.CreateFrame
-    ResolveClassPowerColor = E.ResolveClassPowerColor
+    ResolveClassPowerColor, ResolveClassPowerBgColor = E.ResolveClassPowerColor, E.ResolveClassPowerBgColor
     GetBarTexture = E.GetBarTexture
     return {
         NeedsAltManaBar = NeedsAltManaBar,

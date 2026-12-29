@@ -57,9 +57,9 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
     if MSUF.Client.SupportsClassResource and not MSUF.Client.SupportsClassResource(M.colorsCPToken) then
         M.colorsCPToken = "COMBO_POINTS"
     end
-    local cpColor, cpBg, slotMode, slotReset, fullToggle, fullColor, fullReset, slotChrome
+    local cpColor, cpBg, bgControls, slotMode, slotReset, fullToggle, fullColor, fullReset, slotChrome
     local slotControls = {}
-    local visibleSlotCount, slotControlsAvailable, slotColorsUsed
+    local visibleSlotCount, slotControlsAvailable, slotColorsUsed, backgroundUsed
     local function RefreshSlotControls()
         local resourceToken = M.colorsCPToken or "COMBO_POINTS"
         local count = min(#slotControls, ClassPowerSlotCount(resourceToken))
@@ -93,6 +93,11 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
             W.SetControlsEnabled(slotControls, used)
             slotColorsUsed = used
         end
+        local hasBackground = CP.ClassPowerHasBackground(resourceToken)
+        if backgroundUsed ~= hasBackground then
+            W.SetControlsEnabled(bgControls, hasBackground)
+            backgroundUsed = hasBackground
+        end
     end
     ValueDropdownAt(ctx, classPower, "Resource type", 12, -10, COLOR_DATA.CP_TOKENS, 310,
         function() return M.colorsCPToken or "COMBO_POINTS" end,
@@ -106,7 +111,8 @@ local function BuildPowerAndClassPowerColors(ctx, b, CH)
     cpColor = RowColorAt(ctx, classPower, rows.color, 360, -10)
     cpBg = RowColorAt(ctx, classPower, rows.background, 360, -46)
     ResetAt(classPower, rows.resetColor, 360, -86, 110, function() if cpColor then cpColor:SetRGB(rows.color.get()) end end)
-    ResetAt(classPower, rows.resetBackground, 480, -86, 110, function() if cpBg then cpBg:SetRGB(rows.background.get()) end end)
+    bgControls = { cpBg, ResetAt(classPower, rows.resetBackground, 480, -86, 110,
+        function() if cpBg then cpBg:SetRGB(rows.background.get()) end end) }
     slotMode = ValueDropdownAt(ctx, classPower, mode.label, 12, -92, mode.values, 230, mode.get, mode.set, Meta(mode.path))
     fullToggle = ValueSwitchAt(ctx, classPower, switch.label, 360, -116, 150, switch.get, { write = switch.write }, Meta(switch.path))
     fullColor = RowColorAt(ctx, classPower, rows.full, 540, -116, 36, 44)

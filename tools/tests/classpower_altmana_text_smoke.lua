@@ -66,7 +66,7 @@ local painter = builders.ALT_MANA({
         return S.manaPercent
     end,
     Enum = env.Enum, tonumber = tonumber, CreateFrame = env.CreateFrame,
-    ResolveClassPowerColor = function() return nil end,
+    ResolveClassPowerColor = function() return nil end, ResolveClassPowerBgColor = function() return 0, 0, 0 end,
     GetBarTexture = function() return "Interface\\Buttons\\WHITE8x8" end,
 })
 Check(painter.NeedsAltManaBar(), "Feral with Energy primary does not need the Mana bar")
@@ -193,7 +193,7 @@ painter = builders.ALT_MANA({
     UnitPowerType = function() return 3, "ENERGY" end,
     UnitPower = function() return S.mana end, UnitPowerMax = function() return S.manaMax end,
     UnitPowerPercent = false, Enum = env.Enum, tonumber = tonumber, CreateFrame = env.CreateFrame,
-    ResolveClassPowerColor = function() return nil end, GetBarTexture = function() return "x" end,
+    ResolveClassPowerColor = function() return nil end, ResolveClassPowerBgColor = function() return 0, 0, 0 end, GetBarTexture = function() return "x" end,
 })
 db.bars.altManaTextMode = "PERCENT"
 painter.AM_ApplyText()
