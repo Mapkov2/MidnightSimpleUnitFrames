@@ -2,7 +2,7 @@
 -- No extra profile lookup in frame updates, aura filtering, timers or combat.
 local _, MSUF = ...
 local M = MSUF.MSUF2
-local Defaults, fields = {}, {}
+local Defaults, fields, sampled = {}, {}, {}
 M.FrameDefaults = Defaults
 
 local EMPTY = {}
@@ -10,16 +10,11 @@ local function Values()
     return M.EnsureDB().general.frameDefaults
 end
 
--- The row shows the All frames value: the saved one, else what most frames use (FrameDefaultsOwn). The samples pass the
--- saved values and keep the field's initial value for an unsaved one.
-local function Read(field, values)
-    if values == nil then
-        values = Values()
-        if values and values[field.id] ~= nil then return values[field.id] end
-        return M.FrameDefaultsOwn.Value(field)
-    end
+-- The All frames value a row and the samples show: the saved one, else what most frames use (FrameDefaultsOwn).
+local function Read(field)
+    local values = Values()
     if values and values[field.id] ~= nil then return values[field.id] end
-    return field.initial
+    return M.FrameDefaultsOwn.Value(field)
 end
 
 -- A slot's value: the saved one, else the factory profile's, the field's fallback, its initial value. FACTORY reads the factory
@@ -426,7 +421,8 @@ end
 
 local function Add(part, id, label, initial, group, rank, options, maximum, alias)
     -- A frame page may have declared the fields before the catalog (EnsureFields): its parts then take the same tables.
-    local field = fields[id]
+    -- Defaults.Sample draws every field but those of auras and castbars, whose samples paint themselves.
+    local field, drawn = fields[id], not auraKeys[id] and not castKeys[id]
     if not (field and field.id == id) then
         local kind = maximum and "slider" or options and "dropdown" or "toggle"
         field = { id = id, kind = kind, initial = initial, args = { label, options, maximum, 1 } }
@@ -438,14 +434,18 @@ local function Add(part, id, label, initial, group, rank, options, maximum, alia
         field.page, field.section, field.label = "frame_defaults", "frame_defaults", label
         field.group, field.detailGroup, field.basicRank = "look", group, rank
         field.frameDefault, field.scalarReset = true, true
+        if drawn then sampled[#sampled + 1] = field end
     end
     part.settings[#part.settings+1] = field
     part.hasDefaults = true
+    part.sampled = part.sampled or drawn
     return field
 end
 
--- Spread centered indicators across the two compact Party / Raid examples.
-local groupIcons = {
+-- Icons the engine never paints on a sample's own frame: Elite on the dummy (0), a Player frame, and the group icons, spread
+-- across the two compact Party / Raid examples because they stand centered. { sample, icon type, variant, region }
+local sampleIcons = {
+    eliteicon = { 0, "elite", "ELITE", "eliteIcon" },
     roleIcon = { 1, "role", "TANK" }, readyCheckIcon = { 2, "readyCheck", "ready" },
     assistIcon = { 2, "assist" }, summonIcon = { 1, "summon", 1 }, phaseIcon = { 2, "phase" },
 }
@@ -463,8 +463,9 @@ local function Icons(icons, text)
     local seen = {}
     local function Indicator(id, unit, group)
         local spec = unit or group
-        if groupIcons[id] then groupIcons[id].spec = group end
         local show = unit and unit.show or group.enabled
+        local sample = sampleIcons[id]
+        if sample then sample.spec, sample.show = spec, show end
         if seen[show] then return end
         seen[show] = true
         local isText = id:match("Text") or id == "statusAFKTimer" or unit and (unit.textIndicator or unit.statusTextState)
@@ -517,7 +518,7 @@ local function Word(mode)
     if mode.word then return end
     local id = mode.id .. "Custom"
     local word = { id = id, part = mode.part, initial = "", kind = "textinput", frameDefault = true, wordOf = mode }
-    fields[id], mode.word = word, word
+    fields[id], mode.word, sampled[#sampled + 1] = word, word, word
     mode.readLabel = function() return Read(word) end
     -- The box shows only while the row shows Custom Text: a typed word saves the choice too, as a pick saves the word, so a reset takes
     -- both back.
@@ -553,6 +554,7 @@ end
 local function DeferStatus(icons, text)
     local i, t = icons.settings, text.settings
     icons.hasDefaults, text.hasDefaults = true, true
+    icons.sampled, text.sampled = true, true
     icons.settings, text.settings = nil, nil
     loadStatus = function()
         setmetatable(icons, nil)
@@ -637,44 +639,56 @@ function Defaults.FieldOf(setting, known)
     return Field(setting)
 end
 
--- Apply saved defaults to the sample only. No local overrides are copied into it.
-function Defaults.RestoreSample(conf, base)
-    for id in pairs(conf) do
-        if fields[id] then conf[id] = base[id] end
-    end
-end
-function Defaults.Sample(conf, db)
-    local values = db.general and db.general.frameDefaults
-    if not values then return end
-    for id, value in pairs(values) do
+-- Fills the conf of a sample's scene: its base under what is saved for All frames, never a frame's own value. An unsaved field counts while the
+-- open step (home) lists its row, at the value that row shows, so the sample agrees with the rows beside it; elsewhere the base
+-- keeps the dummy calm. The group icons stand in the center of the compact Party / Raid tiles, so they show in their step only; of
+-- the other unsaved fields a tile takes the texts the rows turn off, its layout stays compact. room: how many values not learned yet
+-- (FrameDefaultsOwn) it may read now; any other stays as drawn last. Returns whether conf changed and whether a value was left out.
+function Defaults.Sample(scene, sample, room)
+    local conf, base, compact, home, parts = scene.conf, scene.base, scene.compact, sample.home, sample.ui.partByKey
+    local values, changed, waits, Own = Values() or EMPTY, false, false, M.FrameDefaultsOwn
+    if loadStatus and home and home.partSet[parts["Status icons"]] then loadStatus() end
+    for id in pairs(values) do
         if loadStatus and not fields[id] then loadStatus() end
-        local field = fields[id]
-        if field and not field.groupOnly and not auraKeys[id] and not castKeys[id] then
-            if id == "portraitMode" then value = value and "LEFT" or "OFF" end
-            conf[id] = value
+    end
+    for _, field in ipairs(sampled) do
+        if compact or not field.groupOnly then
+            local id = field.id
+            local listed, value = home and home.partSet[parts[field.part]], values[id]
+            local known = true
+            if field.groupOnly and not listed then value = nil
+            elseif value == nil and listed and (field.groupOnly or not compact or base[id] == true) then
+                known, value = Own.Learned(field)
+                if not known and room > 0 then known, value, room = true, Read(field), room - 1 end
+            end
+            if not known then waits = true
+            else
+                if value == nil then value = base[id]
+                elseif id == "portraitMode" then value = value and "LEFT" or "OFF" end
+                if conf[id] ~= value then conf[id], changed = value, true end
+            end
         end
     end
+    return changed, waits
 end
 
 local iconLayout = {}
-function Defaults.SampleGroupIcons(frame, index, active)
-    if active and loadStatus then loadStatus() end
-    local values = active and Values() or false
-    for id, sample in pairs(groupIcons) do
+function Defaults.SampleIcons(frame, conf, index)
+    for id, sample in pairs(sampleIcons) do
         if sample[1] == index then
-            local spec = sample.spec
-            if active and spec and Read(fields[spec.enabled], values) then
+            local spec, region = sample.spec, sample[4] or id
+            if spec and conf[sample.show] then
                 local cfg = iconLayout
-                cfg.size, cfg.layer = Read(fields[spec.size], values), Read(fields[spec.layer], values)
-                cfg.anchor = Read(fields[spec.anchor], values)
-                cfg.x, cfg.y = Read(fields[spec.x], values), Read(fields[spec.y], values)
-                local icon = MSUF.UFStatusRuntime.LayoutSampleIcon(frame, id, cfg)
+                cfg.size, cfg.layer = conf[spec.size] or spec.defaultSize, conf[spec.layer] or spec.defaultLayer
+                cfg.anchor = conf[spec.anchor] or spec.defaultAnchor
+                cfg.x, cfg.y = conf[spec.x] or spec.defaultX or 0, conf[spec.y] or spec.defaultY or 0
+                local icon = MSUF.UFStatusRuntime.LayoutSampleIcon(frame, region, cfg)
                 local texture, l, r, t, b = MSUF.GF.GetStatusIconTexture("BLIZZARD", sample[2], sample[3])
                 icon:SetTexture(texture)
                 icon:SetTexCoord(l, r, t, b)
                 icon:Show()
-            elseif frame[id] then
-                frame[id]:Hide()
+            elseif frame[region] then
+                frame[region]:Hide()
             end
         end
     end

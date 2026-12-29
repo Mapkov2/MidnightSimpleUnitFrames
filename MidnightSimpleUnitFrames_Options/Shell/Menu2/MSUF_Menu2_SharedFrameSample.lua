@@ -16,7 +16,7 @@ local regions = {
     { "powerTextCenter", "Power Text", 5 }, { "leaderIcon", "Status icons", 6 },
     { "raidTargetIcon", "Status icons", 6 }, { "combatStateIndicatorIcon", "Status icons", 6 },
     { "restingIndicatorIcon", "Status icons", 6 }, { "incomingResIndicatorIcon", "Status icons", 6 },
-    { "pvpIndicatorIcon", "Status icons", 6 }, { "levelText", "Status icons", 6 },
+    { "pvpIndicatorIcon", "Status icons", 6 }, { "eliteIcon", "Status icons", 6 }, { "levelText", "Status icons", 6 },
 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local CAST_SLOT_Y = -42
@@ -175,7 +175,7 @@ local function PaintGroupLinks(sample)
     if not tiles then return end
     for i = 1, #tiles do
         local tf = tiles[i]:Frame()
-        M.FrameDefaults.SampleGroupIcons(tf, i, sample.part == "Status icons")
+        M.FrameDefaults.SampleIcons(tf, tiles[i].conf, i)
         for _, spec in ipairs(groupTileRegions) do
             local key, part, level = spec[1], spec[2], spec[3]
             local visual = tf[key]
@@ -196,6 +196,7 @@ local function HideGroupLinks(sample)
 end
 local function PaintLinks(sample, frame)
     wipe(sample.firstLink)
+    M.FrameDefaults.SampleIcons(frame, sample.unit.conf, 0)
     for _, spec in ipairs(regions) do
         local key, part, level = spec[1], spec[2], spec[3]
         local visual = frame[key]
@@ -207,6 +208,33 @@ local function PaintLinks(sample, frame)
     Link(sample, "cast", "Castbar", sample.cast:Frame(), 1)
     if sample.hasDetail then HideGroupLinks(sample) else PaintGroupLinks(sample) end
     if not sample.hasDetail then Highlight(sample) end
+end
+-- Takes the All frames values into a scene's private conf. A paint reads as many values not learned yet as a timer slice does
+-- (FrameDefaultsOwn), the slices bring the others: Learned paints them.
+local function Feed(sample, scene, room)
+    local changed, waits = M.FrameDefaults.Sample(scene, sample, room)
+    scene.stale = scene.stale or changed or waits
+    if waits and not sample.waits then
+        sample.waits = true
+        M.FrameDefaultsSteps.Wrote(sample.ui)
+    end
+end
+-- Whether a scene shows other values than its last paint, without reading a new one.
+local function Stale(sample)
+    Feed(sample, sample.unit, 0)
+    local stale = sample.unit.stale
+    for _, tile in ipairs(sample.groupTiles) do
+        Feed(sample, tile, 0)
+        stale = stale or tile.stale
+    end
+    return stale
+end
+-- The open step while it lists rows the samples can show (FrameDefaults), else nil.
+local function SampledStep(ui)
+    local home = ui.homes and ui.homes.byKey[ui.homeKey or ""]
+    for _, part in ipairs(home and home.parts or EMPTY_CONF) do
+        if part.sampled then return home end
+    end
 end
 local function ResolveSharedUnitShape()
     local db = MSUF.UF.Config.GetDB()
@@ -286,6 +314,7 @@ local function CreateGroupStrip(sample)
                 showStatusText = false, showThreat = false, showInlineToT = false,
             }
             local tileBase = M.DeepCopy(tileConf)
+            tile.conf, tile.base, tile.compact = tileConf, tileBase, true
             local tileMeta = {}
             local tileProfile = setmetatable({ [info.unit] = tileConf }, tileMeta)
             function tile:Compile()
@@ -299,18 +328,17 @@ local function CreateGroupStrip(sample)
                 f._msufRUFDirectionConfig = EMPTY_CONF
                 f._msufRUFScopeGroup = true
                 f._msufRUFForcedStyle = shape
-                if self.spec and stamp ~= nil and stamp == self._tileStamp and db == self._tileDB
+                if self.spec and not self.stale and stamp ~= nil and stamp == self._tileStamp and db == self._tileDB
                     and serial == self._tileSerial and sig == self._tileShape
                     and not (history and history.IsHistoryWriteOpen()) then
                     return self.spec
                 end
                 local generalSize = db and db.general and tonumber(db.general.fontSize) or 14
                 local compactSize = math.max(8, math.min(11, generalSize - 3))
-                M.FrameDefaults.RestoreSample(tileConf, tileBase)
-                tileConf.nameFontSize = compactSize
+                tileBase.nameFontSize, tileBase.hpTextRightFontSize = compactSize, compactSize
                 tileConf.hpFontSize = compactSize
-                tileConf.hpTextRightFontSize = compactSize
-                M.FrameDefaults.Sample(tileConf, db)
+                self.stale = false
+                Feed(sample, self, M.FrameDefaultsOwn.SLICE)
                 tileMeta.__index = db
                 self._tileStamp, self._tileDB, self._tileSerial, self._tileShape = stamp, db, serial, sig
                 self.spec = MSUF.UF.Config.CompileSpec(info.unit, self.spec, true, tileProfile)
@@ -401,8 +429,13 @@ end
 function Sample:ShowPart(part)
     local detail, wasDetail = M.GlobalPage.IsEditorCastbarPart(part), self.hasDetail
     local timerDetail, wasTimerDetail = part == "GCD bar", self.isTimerDetail
-    local statusChanged = (self.part == "Status icons") ~= (part == "Status icons")
+    local home, stale = SampledStep(self.ui), false
     self.part, self.hasDetail, self.isTimerDetail = part, detail, timerDetail
+    -- Another step lists other rows: the scenes whose values it changes are painted again.
+    if self.home ~= home then
+        self.home = home
+        stale = Stale(self)
+    end
     if detail and not self.ui.castPreview then
         self.ui.castPreview = M.GlobalPage.BuildEditorCastbarPreview(self.detail, self.ui, self.castSlot)
     end
@@ -417,7 +450,7 @@ function Sample:ShowPart(part)
         if wasDetail ~= detail and (wasDetail or detail) then M.RequestBossPagePreviewForKey(self.ui.ctx.key) end
     end
     self.host:Show()
-    if not self.root:IsActive() or self.paintTask then self:Refresh() return end
+    if not self.root:IsActive() or self.paintTask or stale then self:Refresh() return end
     if not self.host:IsVisible() or M.IsConfigCombatLocked() then return end
     if self.fitDirty then Fit(self) end
     if detail then
@@ -440,11 +473,15 @@ function Sample:ShowPart(part)
                 for i = 1, #self.groupTiles do self.groupTiles[i]:Show() end
                 PaintGroupLinks(self)
             end
-        elseif statusChanged then
-            PaintGroupLinks(self)
         end
         Highlight(self)
     end
+end
+-- A step's values were learned (FrameDefaultsSteps): paint the ones a scene waited for.
+function Sample:Learned()
+    if not self.waits then return end
+    self.waits = false
+    if Stale(self) then self:RequestRefresh() end
 end
 function Sample:Hide()
     if self.ui.castPreview then self.ui.castPreview.editorHost:Hide() end
@@ -498,7 +535,7 @@ function Sample.Attach(parent, ui)
     hint:SetScript("OnSizeChanged", function(self) self:SetHeight(math.max(24, (hintText:GetStringHeight() or 0) + 10)) end)
     sample.modeHint, sample.modeHintText = hint, hintText
     sample.root = MSUF.GF.NewPreviewScene(body)
-    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, resting = false, pvp = nil, leader = true } })
+    sample.unit = sample.root:Unit("player", { sample = { omitUnitAuras = true, incomingRes = true } })
     -- Compile only the dummy geometry over the active shared profile. Player overrides never enter the sample.
     local meta = {}
     local profile = setmetatable({ player = {
@@ -511,7 +548,7 @@ function Sample.Attach(parent, ui)
         showCombatStateIndicator = false, showRestingIndicator = false, showPvpIndicator = false,
         showLevelIndicator = false, showIncomingResIndicator = false, showStatusText = false,
     } }, meta)
-    local unitBase = M.DeepCopy(profile.player)
+    sample.unit.conf, sample.unit.base = profile.player, M.DeepCopy(profile.player)
     function sample.unit:Compile()
         local db = sample._msuf2ChoiceProfile or MSUF.UF.Config.GetDB()
         local apply, history = MSUF.ApplyService, MSUF.History
@@ -522,17 +559,18 @@ function Sample.Attach(parent, ui)
         local f = self:Frame()
         f._msufRUFDirectionConfig = EMPTY_CONF
         f._msufRUFForcedStyle = shape
-        if self.spec and stamp ~= nil and stamp == self._unitStamp and db == self._unitDB
+        if self.spec and not self.stale and stamp ~= nil and stamp == self._unitStamp and db == self._unitDB
             and serial == self._unitSerial and sig == self._unitShape
             and not (history and history.IsHistoryWriteOpen()) then
             return self.spec
         end
-        M.FrameDefaults.RestoreSample(profile.player, unitBase)
-        M.FrameDefaults.Sample(profile.player, db)
+        self.stale = false
+        Feed(sample, self, M.FrameDefaultsOwn.SLICE)
         meta.__index = db
         self._unitStamp, self._unitDB, self._unitSerial, self._unitShape = stamp, db, serial, sig
         -- The four shared aura workbenches own their paint. Skip private player aura configuration.
         self.spec = MSUF.UF.Config.CompileSpec("player", self.spec, true, profile)
+        MSUF.UF.UnitScene.ShowConfiguredIcons(self.spec)
         return self.spec
     end
     sample.castOptions = { width = 232, height = 16, y = CAST_SLOT_Y,
