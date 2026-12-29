@@ -1196,6 +1196,38 @@ if only == nil or only == 7 then
         assert(Drop(tile._specKey, tile._auraName) and Placed(tile).anchor == "TOPRIGHT", "menu scale " .. scale .. ": wrong corner")
         assert(M.Undo()) mw:RunTimers()
     end
+    -- The engine draws a placement times Icon scale and, when asked, the frame's resize ratio: the tile still lands centered.
+    do
+        local tile, point = Tile(), M.GroupPreviewSpecs.ANCHOR_FRAC
+        for _, case in ipairs({ { 50 }, { 100 }, { 200 }, { 200, 60 }, { 100, 60, "bar" } }) do
+            local party = M.GroupPage.Conf("party")
+            party.spellIndicators.iconScale = case[1]
+            party.autoScaleIndicatorsOnResize = case[2] ~= nil
+            party.frameScaleMode, party.frameScaleManual = case[2] and "manual" or "off", case[2] or 100
+            party.spellIndicators.specs = { [tile._specKey] = { [tile._auraName] = case[3]
+                and { enabled = true, placed = { type = "bar", size = 12, barWidth = 60, anchor = "CENTER", x = 0, y = 0 } } } }
+            mw.core.GF.InvalidateCompiledSpecs()
+            box:Refresh("SETTINGS") mw:RunTimers()
+            Cursor(1100, 560)
+            assert(M.GroupPreview.DropSpellIndicatorAtCursor(tile._specKey, tile._auraName)) mw:RunTimers()
+            local placed
+            for _, item in ipairs(mw.core.GF.CompileSpellIndicators(M.GroupPage.Conf("party"), "party").items) do
+                if item.specKey == tile._specKey and item.auraName == tile._auraName then placed = item.placed end
+            end
+            local zoom, at = box._mockScale or box._mockAutoScale, point[placed.anchor]
+            local atX = 900 + at[1] * 240 + (placed.x - (at[1] - .5) * (case[3] and placed.barWidth or placed.size)) * zoom
+            local atY = 500 + at[2] * 90 + (placed.y - (at[2] - .5) * placed.size) * zoom
+            assert(math.abs(atX - 1100) <= zoom and math.abs(atY - 560) <= zoom, ("Icon scale %d%%, frame scale %s: the %s lands %.1f, %.1f px beside the cursor")
+                :format(case[1], tostring(case[2]), placed.type, atX - 1100, atY - 560))
+            assert(M.Undo()) mw:RunTimers()
+        end
+        local party = M.GroupPage.Conf("party")
+        party.spellIndicators.iconScale, party.autoScaleIndicatorsOnResize, party.frameScaleMode = 100, false, "off"
+        party.spellIndicators.specs = {}
+        M.SyncExternalHistoryState()
+        mw.core.GF.InvalidateCompiledSpecs()
+        box:Refresh("SETTINGS") mw:RunTimers()
+    end
     env.IsAltKeyDown = function() return true end -- free drag, no snap
     env.IsModifierKeyDown = env.IsShiftKeyDown
     for _, key in ipairs({ "nameText", "hpTextCenter" }) do
