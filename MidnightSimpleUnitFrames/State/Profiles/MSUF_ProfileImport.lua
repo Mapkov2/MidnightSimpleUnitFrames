@@ -448,6 +448,7 @@ local function PlanImport(input, mode, copy)
             StateHelpers.NormalizeAuraLayoutTable(conf.layoutShared, StateHelpers.ProfileIOSpec)
         end
         plan.payload = UnitSelection.Copy(payload, selectedUnits)
+        plan.payload.frameGeneral = UnitSelection.FrameGeneral(staged.frameGeneral, selectedUnits)
         if plan.foreignAuraPartial then plan.payload.auras3 = nil end
         plan.selectedUnits = selectedUnits
         return plan
@@ -601,6 +602,7 @@ function ImportTx.Stage(plan, base)
             MSUF.DefaultsSchema.IsCurrentProfile(base))
         MSUF_ProfileIO_EnsureUnitframeAlphaDB(candidate)
         plan.selection = UnitSelection.Copy(candidate, plan.selectedUnits)
+        if not payload.frameGeneral then plan.selection.frameGeneral = nil end
         if plan.foreignAuraPartial then plan.selection.auras3 = nil end
         return ImportTx.Storable(candidate)
     end

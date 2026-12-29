@@ -200,6 +200,45 @@ do
         "a target frame without custom aura containers left the one of the replaced frame, or an empty record")
 end
 
+-- What a frame's Castbar page sets for that frame alone travels with it, beside the payload: released importers refuse a string
+-- whose payload holds such a key.
+do
+    local friend, mine = returning, freshActive
+    local sent = { showGCDBar = true, gcdBarWidth = 177, castbarTimers = { theirs = { enabled = true } }, enableFocusKickIcon = true,
+        focusKickIconWidth = 44, kickReadyShowFocus = true, kickReadyShowTarget = true, kickReadyStyle = "theirs" }
+    local own = { showGCDBar = false, gcdBarWidth = 88, castbarTimers = { ours = { enabled = false } }, enableFocusKickIcon = false,
+        focusKickIconWidth = 22, kickReadyShowFocus = false, kickReadyShowTarget = false, kickReadyStyle = "ours" }
+    local OWNER = { showGCDBar = "player", gcdBarWidth = "player", castbarTimers = "player", enableFocusKickIcon = "focus",
+        focusKickIconWidth = "focus", kickReadyShowFocus = "focus", kickReadyShowTarget = "target" }
+    local function Set(w, values) for key, value in pairs(values) do DB(w).general[key] = value end end
+    local function Expect(unit, step)
+        for key in pairs(own) do
+            local want = OWNER[key] and OWNER[key] == unit and sent[key] or own[key]
+            assert(H.Literal(DB(mine).general[key]) == H.Literal(want), ("%s: %s is %s"):format(step, key, H.Literal(DB(mine).general[key])))
+        end
+    end
+    Set(friend, sent)
+    for _, unit in ipairs({ "player", "target", "focus" }) do
+        if friend.core.Client.SupportsUnit(unit) then
+            local text = assert(API(friend).MSUF_ExportSelectionToString("unitselection", { [unit] = true }))
+            local string = assert(API(mine).MSUF_TryDecodeCompactString(text))
+            for key in pairs(OWNER) do assert(string.payload.general[key] == nil, key .. " is in the payload") end
+            Set(mine, own)
+            ImportJob(mine, text)
+            Expect(unit, "import of " .. unit)
+            -- A string without them, and one with a key of a frame it does not hold, leave the receiver's own.
+            Set(mine, own)
+            string.frameGeneral = nil
+            ImportJob(mine, API(mine).MSUF_EncodeCompactTable(string))
+            Expect(nil, "older string of " .. unit)
+            string.frameGeneral = API(friend).MSUF_TryDecodeCompactString(text).frameGeneral
+            for key, owner in pairs(OWNER) do if owner ~= unit then string.frameGeneral[key] = sent[key] end end
+            ImportJob(mine, API(mine).MSUF_EncodeCompactTable(string))
+            Expect(unit, "foreign keys in a string of " .. unit)
+        end
+    end
+end
+
 DB(sender).profileVariants = { version = 1, entries = { {
     name = "Aura rule", enabled = false, conditions = {},
     patch = { { path = { "auras3", "shared", "iconSize" }, value = 49 } },
