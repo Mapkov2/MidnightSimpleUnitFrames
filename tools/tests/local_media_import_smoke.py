@@ -22,6 +22,18 @@ def refused(action):
     raise AssertionError("invalid input accepted")
 
 
+def check_names(tmp):
+    dest = tmp / "Invalid.zip"
+    for bad in (["Two (1).png"], ["Other.exe"], ["Dawn.png", "dawn.border.jpg"]):
+        try:
+            m.build([tmp / "Valid.png", *(tmp / name for name in bad)], dest)
+        except ValueError as error:
+            assert all(name in str(error) for name in bad), error
+        else:
+            raise AssertionError("invalid name accepted")
+        assert not dest.exists()
+
+
 def check_rules(tmp):
     for name in ("X.exe", "Y.lua.png", "photo|T.png", "a" * 33 + ".tga", "bad\nname.jpg", ".png", "A.ttf.jpg", " a.png"):
         refused(lambda: m.describe(Path(name)))
@@ -235,6 +247,16 @@ def check_block_width(tmp):
                     assert decoded.getpixel((0, 0))[3] == (0 if depth else 255)
 
 
+def check_font_path(tmp):
+    font = (ROOT / "MidnightSimpleUnitFrames/Media/Fonts/Expressway Regular.ttf").read_bytes()
+    normal = m.font_bytes(font, "ttf")
+    work = tmp / "Иван 中文"
+    work.mkdir()
+    with patch.object(tempfile, "tempdir", str(work)):
+        assert m.font_bytes(font, "ttf") == normal
+        refused(lambda: m.font_bytes(font[:150], "ttf"))
+
+
 def check_conversion(tmp):
     from PIL import Image
     art, edge, font = tmp / "Dawn.png", tmp / "Brass.border.png", tmp / "Oak.ttf"
@@ -330,8 +352,10 @@ def check_conversion(tmp):
 
 
 with tempfile.TemporaryDirectory() as work:
+    check_names(Path(work))
     check_rules(Path(work))
     if "--convert" in sys.argv:
+        check_font_path(Path(work))
         check_jpeg(Path(work))
         check_tga_alpha(Path(work))
         check_profiles(Path(work))

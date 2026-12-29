@@ -320,10 +320,11 @@ def font_bytes(data, ext):
     with tempfile.TemporaryDirectory() as work:
         source, cleaned = Path(work) / ("input." + ext), Path(work) / ("clean." + ext)
         source.write_bytes(data)
-        result = subprocess.run([ots.OTS_SANITIZE, str(source), str(cleaned)], timeout=15,
+        # OTS on Windows cannot open every Unicode path passed on its command line.
+        result = subprocess.run([ots.OTS_SANITIZE, source.name, cleaned.name], cwd=work, timeout=15,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if result.returncode or not cleaned.is_file():
-            raise ValueError("OpenType Sanitizer rejected this font.")
+            raise ValueError("OpenType Sanitizer could not process this font.")
         output = read_file(cleaned, 4 * MIB)
     try:
         with TTFont(BytesIO(output), lazy=True) as font:
@@ -348,9 +349,17 @@ def build(paths, destination):
         raise ValueError("Choose 1–32 files.")
     if destination.suffix.lower() != ".zip" or destination.exists():
         raise ValueError("Choose a new .zip file. Existing files are never replaced.")
-    items = [(path, *describe(path)) for path in paths]
-    if len({name.lower() for _, _, name, _ in items}) != len(items):
-        raise ValueError("Each image, border and font needs a unique name.")
+    items, names = [], {}
+    for path in paths:
+        try:
+            kind, name, ext = describe(path)
+        except ValueError as error:
+            raise ValueError(f"{path.name}: {error}") from error
+        key = name.lower()
+        if key in names:
+            raise ValueError(f"{names[key]} and {path.name}: choose different media names.")
+        names[key] = path.name
+        items.append((path, kind, name, ext))
     toc = [f"## Interface: {INTERFACES}", "## Title: MSUF Local Media", "## X-MSUF-Media: 1", f"## X-MSUF-Count: {len(items)}"]
     archive = BytesIO()
     total = 0
