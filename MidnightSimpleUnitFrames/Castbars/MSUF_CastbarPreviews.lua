@@ -108,14 +108,6 @@ local UpdateCastbarTextures = Core.UpdateCastbarTextures
 local SetupCastbarPreviewEditHandlers = PreviewEdit.SetupCastbarPreviewEditHandlers
 local UpdateLatencyZone = Player.PlayerCastbar_UpdateLatencyZone
 
-local function GetPreviewScale()
-    local general = EnsureGeneralDB()
-    local scale = tonumber(general.msufUiScale or general.uiScale) or 1
-    if scale < 0.25 then return 0.25 end
-    if scale > 2.0 then return 2.0 end
-    return scale
-end
-
 local function SetTextIfChanged(fontString, text)
     if not fontString then return end
     text = text or ""
@@ -153,7 +145,6 @@ local function CreatePreview(unit)
     })
     if not frame then return nil end
 
-    frame:SetScale(GetPreviewScale())
     Frames.Register(unit .. "Preview", nil, frame)
     SetupCastbarPreviewEditHandlers(frame, unit)
     return frame

@@ -3,7 +3,6 @@
 --- while the 5 MB options addon has never been loaded.
 
 local _, MSUF = ...
-local MAX_ARENA_FRAMES = MSUF.Require("MSUF", "Runtime/MSUF_UIScaleRuntime.lua").Client.MaxArenaOpponents
 local ExportPublic, Optional = MSUF.ExportPublic, MSUF.Optional
 local PublicGlobals = MSUF.PublicGlobals
 local M = MSUF.MSUF2 or Optional("MSUF2") or {}
@@ -70,7 +69,6 @@ local UI_SCALE_1080 = 768 / 1080
 local UI_SCALE_1440 = 768 / 1440
 local UI_SCALE_4K = 768 / 2160
 local UI_SCALE_PRESETS = { ["1080p"] = UI_SCALE_1080, ["1440p"] = UI_SCALE_1440, ["4k"] = UI_SCALE_4K }
-local CASTBAR_SCALE_KINDS = { "player", "target", "focus" }
 local function IsGroupFrameUnitKey(unitKey)
     if type(unitKey) ~= "string" then return false end
     return unitKey:sub(1, 5) == "party" or unitKey:sub(1, 4) == "raid"
@@ -95,20 +93,7 @@ local function CollectMsufScaleFrames()
         end
     end
     ForEachCoreFrame(add)
-    local castbarFrames = MSUF.Castbars.Frames
-    for i = 1, #CASTBAR_SCALE_KINDS do
-        local kind = CASTBAR_SCALE_KINDS[i]
-        add(castbarFrames.Get(kind))
-        add(castbarFrames.Get(kind .. "Preview"))
-    end
-    for i = 1, 5 do
-        add(castbarFrames.Get("boss", i))
-        add(castbarFrames.Get("bossPreview", i))
-    end
-    for i = 1, tonumber(MAX_ARENA_FRAMES) or 3 do
-        add(castbarFrames.Get("arena", i))
-        add(castbarFrames.Get("arenaPreview", i))
-    end
+    MSUF.Castbars.Frames.ForEachScaled(add)
     return frames
 end
 local function GetSavedMsufScale()
