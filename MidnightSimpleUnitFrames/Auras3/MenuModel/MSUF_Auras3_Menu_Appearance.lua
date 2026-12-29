@@ -64,6 +64,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
     local STYLE_SCOPES = Schema.STYLE_SCOPES
     local STYLE_SHARED_LAYOUT_KEYS = Schema.STYLE_SHARED_LAYOUT_KEYS
     local ClampNumber = Common.ClampNumber
+    local DeepCopy = Common.DeepCopy
     local NormalizeDebuffTypeBorderMode = Common.NormalizeDebuffTypeBorderMode
     local NormalizeKind = Common.NormalizeKind
     local NormalizeScope = Common.NormalizeScope
@@ -177,7 +178,9 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         if A3.IconSkins then A3.IconSkins.BeforeWrite(kind, style) end -- combat snapshot
         if type(style) ~= "table" then style = {} shared.appearanceIconStyles[kind] = style end
         if style[key] == value then return false end
-        style[key] = value
+        -- A color goes to several kinds in one write: each stores its own table, or an Undo, which restores saved tables in
+        -- place, would write every kind's old color into the shared one.
+        style[key] = DeepCopy(value)
         return true
     end
 

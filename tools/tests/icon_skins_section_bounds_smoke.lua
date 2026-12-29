@@ -637,6 +637,38 @@ for id, item in pairs({ ["border-thickness"] = { "styleBorderThickness", 5 }, ["
         assert(value == item[2], "write missed " .. kind .. " " .. id)
     end
 end
+-- Each aura type keeps a color of its own: a change for all of them and its Undo must not merge them into one.
+do
+    local channels = {}
+    for i, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+        channels[kind] = { i / 10, i / 20, i / 40, 1 - i / 10 }
+        model.WriteSharedAppearanceValue(kind, "styleBorderColor", channels[kind])
+    end
+    local function Color(kind) return model.ReadSharedAppearanceValue(kind, "styleBorderColor") end
+    M.ClearHistory()
+    M.CaptureHistory("test", "test:all-aura-types", function()
+        model.WriteAllSharedAppearanceValue("styleBorderColor", { .7, .8, .9, .6 })
+    end)
+    for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do assert(Color(kind)[1] == .7, "write missed " .. kind) end
+    assert(M.Undo(), "no Undo for a color of all aura types")
+    Settle()
+    for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+        for i = 1, 4 do assert(Color(kind)[i] == channels[kind][i], "Undo gave " .. kind .. " the color of another aura type") end
+    end
+end
+-- The same for a color written to all boss frames.
+if mw.core.Client.SupportsUnit("boss") then
+    local key = "buffFrameEffectColor"
+    model.WriteValue("boss", key, { 1, 1, 1, 1 })
+    local perUnit = mw.env.MSUF_DB.auras3.perUnit
+    for i = 1, 5 do perUnit["boss" .. i].layoutShared[key] = { i / 10, 0, 0, 1 } end
+    M.ClearHistory()
+    M.CaptureHistory("test", "test:all-bosses", function() model.WriteValue("boss", key, { .7, .8, .9, 1 }) end)
+    assert(perUnit.boss5.layoutShared[key][1] == .7, "write missed a boss frame")
+    assert(M.Undo(), "no Undo for a color of all boss frames")
+    Settle()
+    for i = 1, 5 do assert(perUnit["boss" .. i].layoutShared[key][1] == i / 10, "Undo gave boss" .. i .. " the color of another one") end
+end
 local shape = Field("custom-look.icon-shape")
 shape._msuf2OnValueChanged("CIRCLE")
 Settle()

@@ -171,6 +171,7 @@ Load("Auras3/MenuModel/MSUF_Auras3_Menu_Appearance.lua")
 local Model = { EnsureDB = A3.EnsureDB }
 namespace.Auras3MenuModelFactories.Appearance(A3, Model, {}, {
     ClampNumber = deps.Platform.ClampNumber,
+    DeepCopy = Shipped("MidnightSimpleUnitFrames/Auras3/MenuModel/MSUF_Auras3_Menu_Common.lua", "    local function DeepCopy", "DeepCopy"),
     Round = deps.Platform.Round,
 }, {})
 shared = Profile()
