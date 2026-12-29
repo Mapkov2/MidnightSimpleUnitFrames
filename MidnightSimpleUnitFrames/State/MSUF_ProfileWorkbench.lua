@@ -511,6 +511,7 @@ local function ReviewImportedSnapshot(snapshot, validateProvider)
     end
     return review, why
 end
+-- A refused text returns nil, the English reason and, where the import has one, that reason as the player reads it.
 function W.ReviewImport(text, legacyRetail, includeBindings)
     local before, why = W.Snapshot()
     if not before then return nil, why end
@@ -518,18 +519,18 @@ function W.ReviewImport(text, legacyRetail, includeBindings)
         if provider.AcceptsImport and provider.AcceptsImport(text) then
             local incoming, reason = Invoke(id, "PrepareImport", text, includeBindings)
             if not incoming then return nil, reason end
-            local candidate = before.core
+            local candidate, line = before.core
             if incoming.coreText then
-                candidate, reason = MSUF.ProfileImportReview.Prepare(incoming.coreText, before.core)
-                if not candidate then return nil, reason end
+                candidate, reason, line = MSUF.ProfileImportReview.Prepare(incoming.coreText, before.core)
+                if not candidate then return nil, reason, line end
             end
             candidate.suiteModules = incoming.modules or before.core.suiteModules
             before.providers[id] = incoming.provider or before.providers[id]
             return ReviewImportedSnapshot({ core = candidate, providers = before.providers }, provider.ValidateReview and id)
         end
     end
-    local candidate, reason = MSUF.ProfileImportReview.Prepare(text, before.core, legacyRetail)
-    if not candidate then return nil, reason end
+    local candidate, reason, line = MSUF.ProfileImportReview.Prepare(text, before.core, legacyRetail)
+    if not candidate then return nil, reason, line end
     candidate.suiteModules = before.core.suiteModules
     return ReviewImportedSnapshot({ core = candidate, providers = before.providers })
 end

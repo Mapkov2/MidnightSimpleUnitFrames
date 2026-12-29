@@ -491,11 +491,11 @@ end
 function UI.ReviewImport(text, legacyRetailSource)
     if M.profileImportCreateNew == true or M.BlockCombatAction() then return false end
     text = text or ""
-    local review, why = W.ReviewImport(text, legacyRetailSource, M.profileIncludeBindings ~= false)
+    local review, why, line = W.ReviewImport(text, legacyRetailSource, M.profileIncludeBindings ~= false)
     M.profileImportString = text
     state.reviewSource, state.reviewProfile = text, M.EnsureDB()
     StartReview(review, "profiles")
-    if not review then return Result(false, why) end
+    if not review then return Result(false, line or why) end
     RefreshReview()
     local page = M.cache.profiles
     if page and page.RefreshImportReview then page.RefreshImportReview() end

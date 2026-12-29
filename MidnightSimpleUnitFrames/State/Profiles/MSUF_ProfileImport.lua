@@ -37,7 +37,6 @@ local MSUF_WipeTable = Parts.MSUF_WipeTable
 local Normalize = Parts.Normalize
 local PrepareProfileMutation = Parts.PrepareProfileMutation
 local ProfileChat = Parts.ProfileChat
-local ProfileChatLine = Parts.ProfileChatLine
 local ProfileNameTooLong = Parts.ProfileNameTooLong
 local ProfileSync = Parts.ProfileSync
 local StateHelpers = Parts.StateHelpers
@@ -234,9 +233,10 @@ local function MSUF_ProfileIO_PostImportApply_UnitAlphas(kind, payload)
         end
     end
 end
---- Import failure chat lines. Every fixed reason the import path prints has a
---- full-sentence key in the language packs: the sentence is translated whole,
---- a frame key or value type goes in after, and the chat tag goes in front.
+--- What a player reads about a refused import: ProfileChat prints it behind the
+--- chat tag, and the menu gets the same text for its page. Every fixed reason of
+--- the import path has a full-sentence key in the language packs: the sentence
+--- is translated whole and a frame key or value type goes in after.
 --- Callers keep receiving the English reason. Any other reason keeps the
 --- translated-reason route: the profile variant reasons have their own keys,
 --- and the parser's byte-position errors are built at runtime and stay English.
@@ -292,17 +292,17 @@ for _, sentence in ipairs({
 local function ImportFailedLine(text, reason, template, inserted)
     local sentence = text:format(tostring(template or reason))
     if IMPORT_FAILED_SENTENCES[sentence] then
-        return ProfileChatLine("error", sentence, inserted ~= nil and tostring(inserted) or nil)
+        return Translate(sentence):format(inserted ~= nil and tostring(inserted) or nil)
     end
-    return ProfileChatLine("error", text, Translate(tostring(reason)))
+    return Translate(text):format(Translate(tostring(reason)))
 end
 local function BrokenText()
-    return ProfileChatLine("error", "Import failed: this text is incomplete or not an MSUF profile. Copy the whole text and paste it again.")
+    return Translate("Import failed: this text is incomplete or not an MSUF profile. Copy the whole text and paste it again.")
 end
 local function DecodeImport(str, mode)
     local external = (mode == "external")
     if type(str) ~= "string" or not str:match("%S") then
-        return nil, "empty string", ProfileChatLine("error", "Import failed (empty string).")
+        return nil, "empty string", Translate("Import failed (empty string).")
     end
     local decoded, why
     local tryDec = _G.MSUF_TryDecodeCompactString
@@ -336,8 +336,8 @@ end
 --- reject (the Kernel checks them before native reads them), so a garbled string is an
 --- ordinary rejection here. mode is "active" (current or new profile) or
 --- "external" (MSUF_ImportExternal). Returns a plan table, or nil plus reason
---- plus (active mode) the exact chat line the pre-transaction entry points
---- printed for that rejection. External reasons keep their old strings too.
+--- plus (active mode) what the player reads about that rejection. External
+--- reasons keep their old strings too.
 local function ValidateImport(decoded, mode, legacyRetail)
     local external = (mode == "external")
     local selected = MSUF_ProfileIO_SelectSupportedProfile(decoded)
@@ -764,9 +764,11 @@ local function MSUF_ProfileIO_CommitImportToActiveProfile(plan)
     return true
 end
 --- An accepted string can still be refused, by staging or by its restore point: the player reads why, as for any other string.
-function ImportTx.Refuse(why)
-    print(ImportFailedLine("Import failed: %s", why))
-    return false, why
+--- Every refusal returns false, the English reason, the stage and that text.
+function ImportTx.Refuse(why, stage)
+    local line = ImportFailedLine("Import failed: %s", why)
+    ProfileChat("error", line)
+    return false, why, stage, line
 end
 --- The end every import into the active profile shares: commit, then report.
 function ImportTx.Finish(plan)
@@ -804,8 +806,8 @@ local function MSUF_ImportFromString(str, legacyRetail)
     MSUF_ProfileIO_ResetImportWarnings()
     local plan, why, chatLine = MSUF_ProfileIO_PrepareImport(str, "active", legacyRetail)
     if not plan then
-        print(chatLine)
-        return false, why
+        ProfileChat("error", chatLine)
+        return false, why, nil, chatLine
     end
     return ApplyCurrentImport(plan)
 end
@@ -816,7 +818,7 @@ end
 --- leaves SavedVariables untouched. A failed create stops there; a failed
 --- switch switches back and removes the created profile, from Suite too.
 --- Returns true, or false plus reason plus stage ("name", "exists", "decode",
---- "create" or "switch").
+--- "create" or "switch") plus the text of a refusal the chat already shows.
 local function CheckNewImportName(name)
     local first = type(name) == "string" and name:find("%S")
     name = first and name:match(".*%S", first) or ""
@@ -843,9 +845,9 @@ local function StageNewImport(plan)
         end
     end
     local candidate, why = ImportTx.Stage(plan, base)
-    if not candidate then ImportTx.Refuse(why) end
+    if not candidate then return ImportTx.Refuse(why, "decode") end
     plan.staged = candidate
-    return candidate ~= nil, why, not candidate and "decode" or nil
+    return true
 end
 
 local CreateProfile, SwitchProfile = Parts.CreateProfile, Parts.SwitchProfile
@@ -901,18 +903,15 @@ local function ApplyNewImport(name, plan)
     -- The first switch stays provisional until the import is complete.
     local runtime = MSUF.ProfileRuntime
     local outer = runtime.BeginProfileImport()
-    local ok, why, stage = false, "Profile import failed", "switch"
-    MSUF.RunEach(IMPORT_TURN, function() ok, why, stage = SwitchAndFinish(name, plan) end)
+    local ok, why, stage, line = false, "Profile import failed", "switch"
+    MSUF.RunEach(IMPORT_TURN, function() ok, why, stage, line = SwitchAndFinish(name, plan) end)
     if not ok then
         local restored, detail = false, "Could not restore profile '" .. previous .. "'."
         MSUF.RunEach(IMPORT_TURN, function() restored, detail = RollbackNewImport(name, previous, profiles, restore) end)
-        if not restored then
-            why, stage = detail, "rollback"
-            ImportTx.Refuse(why)
-        end
+        if not restored then ok, why, stage, line = ImportTx.Refuse(detail, "rollback") end
     end
     runtime.EndProfileImport(outer)
-    return ok, why, stage
+    return ok, why, stage, line
 end
 
 local function MSUF_ImportIntoNewProfile(name, str, legacyRetail, copy)
@@ -923,12 +922,12 @@ local function MSUF_ImportIntoNewProfile(name, str, legacyRetail, copy)
     local plan, chatLine
     plan, why, chatLine = MSUF_ProfileIO_PrepareImport(str, "active", legacyRetail, copy)
     if not plan then
-        print(chatLine)
-        return false, why, "decode"
+        ProfileChat("error", chatLine)
+        return false, why, "decode", chatLine
     end
     local staged
-    staged, why, stage = StageNewImport(plan)
-    if not staged then return false, why, stage end
+    staged, why, stage, chatLine = StageNewImport(plan)
+    if not staged then return false, why, stage, chatLine end
     return ApplyNewImport(target, plan)
 end
 ---
@@ -1124,10 +1123,10 @@ local ImportJob = {}
 ImportJob.__index = ImportJob
 local IMPORT_PHASES = { "decode", "validate", "stage", "stage" }
 
-local function ImportJobResult(job, ok, why, stage)
-    job.finished, job.ok, job.why, job.stage = true, ok, why, stage
+local function ImportJobResult(job, ok, why, stage, line)
+    job.finished, job.ok, job.why, job.stage, job.line = true, ok, why, stage, line
     job.text, job.input, job.plan, job.identity, job.applying = nil, nil, nil, nil, nil
-    return true, ok, why, stage
+    return true, ok, why, stage, line
 end
 
 local function CheckImportJob(job)
@@ -1163,19 +1162,20 @@ function ImportJob:Prepare()
     else
         return StageNewImport(self.plan)
     end
-    if chatLine then print(chatLine) end
-    return value ~= nil, why, "decode"
+    if chatLine then ProfileChat("error", chatLine) end
+    return value ~= nil, why, "decode", chatLine
 end
 
 function ImportJob:Step()
-    if self.finished then return true, self.ok, self.why, self.stage end
+    if self.finished then return true, self.ok, self.why, self.stage, self.line end
     if self.applying then return false end
     local ready, why, stage = CheckImportJob(self)
     if not ready then return ImportJobResult(self, false, why, stage) end
+    local line
     if self.completed < self.total - 1 then
         local ok
-        ok, why, stage = self:Prepare()
-        if not ok then return ImportJobResult(self, false, why, stage) end
+        ok, why, stage, line = self:Prepare()
+        if not ok then return ImportJobResult(self, false, why, stage, line) end
         self.completed = self.completed + 1
         self.phase = self.completed == self.total - 1 and "apply" or IMPORT_PHASES[self.completed + 1]
         return false
@@ -1185,14 +1185,14 @@ function ImportJob:Step()
     MSUF_ProfileIO_CollectProfileMediaWarnings(self.plan.payload)
     local ok
     if self.name then
-        ok, why, stage = ApplyNewImport(self.name, self.plan)
+        ok, why, stage, line = ApplyNewImport(self.name, self.plan)
     else
         -- Partial imports and preserved variants must merge with the live
         -- base from this frame. A profile identity stamp misses field edits.
-        ok, why, stage = ApplyCurrentImport(self.plan)
+        ok, why, stage, line = ApplyCurrentImport(self.plan)
     end
     if ok then self.completed = self.total end
-    return ImportJobResult(self, ok, why, stage)
+    return ImportJobResult(self, ok, why, stage, line)
 end
 
 -- What the new profile would hold, once every part before the apply is done: its settings, the profile name the text
@@ -1220,9 +1220,11 @@ MSUF.ProfileImportReview = {
     AuraReviewChanges = AuraTransfer.ReviewChanges,
     ApplyAuraReview = AuraTransfer.ApplyReview,
     Prepare = function(text, base, legacyRetail)
-        local plan, why = MSUF_ProfileIO_PrepareImport(text, "active", legacyRetail)
-        if not plan then return nil, why end
-        return ImportTx.Stage(plan, base)
+        local plan, why, line = MSUF_ProfileIO_PrepareImport(text, "active", legacyRetail)
+        if not plan then return nil, why, line end
+        local candidate
+        candidate, why = ImportTx.Stage(plan, base)
+        return candidate, why, not candidate and ImportFailedLine("Import failed: %s", why) or nil
     end,
     Factory = ImportTx.FactoryBase,
     PrepareSnapshot = function(snapshot)

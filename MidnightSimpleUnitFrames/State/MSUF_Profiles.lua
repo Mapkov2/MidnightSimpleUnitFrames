@@ -1029,7 +1029,6 @@ Parts.Normalize = Normalize
 Parts.PixelLayoutRegion = PixelLayoutRegion
 Parts.PrepareProfileMutation = PrepareProfileMutation
 Parts.ProfileChat = ProfileChat
-Parts.ProfileChatLine = ProfileChatLine
 Parts.ProfileNameTooLong = ProfileNameTooLong
 Parts.ProfileSync = ProfileSync
 Parts.StateHelpers = StateHelpers
