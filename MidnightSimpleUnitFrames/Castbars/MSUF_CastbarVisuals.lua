@@ -10,6 +10,7 @@ local Frames = Castbars.Frames
 local KickReady = Castbars.KickReady
 local PublicAPI = Castbars.PublicAPI
 local Rounded = Castbars.Rounded
+local Runtime = Castbars.Runtime
 local Style = Castbars.Style
 local Utils = Castbars.Utils
 local Visuals = Castbars.Visuals
@@ -980,6 +981,11 @@ local function RefreshCastbarFrame(frame, forcedUnit, general)
 
         if frame.backgroundBar and frame.MSUF_cachedCastbarBackgroundTexture then
             frame.backgroundBar:SetTexture(frame.MSUF_cachedCastbarBackgroundTexture)
+        end
+
+        -- A real cast brings its fill direction along; a preview only has the settings.
+        if frame._msufIsPreview or frame.MSUF_testMode then
+            Runtime.ApplyCastbarTimerDirection(frame.statusBar, nil, Utils.GetCastbarReverseFillForFrame(frame, false))
         end
     end
 

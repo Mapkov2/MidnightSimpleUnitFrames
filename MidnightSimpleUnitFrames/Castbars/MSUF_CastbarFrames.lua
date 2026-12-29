@@ -176,6 +176,7 @@ function Frames.CreateCastbarPreviewFrame(unit, name, options)
 
     statusBar:SetMinMaxValues(0, 1)
     statusBar:SetValue(tonumber(options.initialValue) or 0)
+    Runtime.ApplyCastbarTimerDirection(statusBar, nil, Utils.GetCastbarReverseFillForFrame(frame, false))
     frame.statusBar = statusBar
 
     frame.backgroundBar = PixelLayoutRegion(statusBar:CreateTexture(nil, "BACKGROUND"))
