@@ -375,8 +375,8 @@
         },
         {
           "file": "Model/MSUF_Menu2_Model_GroupBars.lua",
-          "source_sha256": "619631a24e04c3d4784f74cfbe22d4ada6a833c65a8e5757f4902b01b99951bf",
-          "review_note": "2026-12-07 PORT7 M6: moved from Pages/MSUF_Menu2_GroupBars.lua into the group bars model; only its FILE string changed and the page registration stays in the Pages stub. No painter changed. 2026-12-07 PORT7 S-Group/Auras: the dispel trigger, symbol mode, growth and anchor value lists and the preview reason string moved into Specs/MSUF_Menu2_Specs_GroupIndicators.lua, their only reader; SetDispelPreview takes the group as an argument, which its only caller always passes, and no longer falls back to the shown group; nothing in Preview/ reads any of them. No painter changed."
+          "source_sha256": "9641037a3d073ecbb82f279cde2e5cfd016a845e1179a449ba79e11f7e2bd45b",
+          "review_note": "2026-12-07 PORT7 M6: moved from Pages/MSUF_Menu2_GroupBars.lua into the group bars model; only its FILE string changed and the page registration stays in the Pages stub. No painter changed. 2026-12-07 PORT7 S-Group/Auras: the dispel trigger, symbol mode, growth and anchor value lists and the preview reason string moved into Specs/MSUF_Menu2_Specs_GroupIndicators.lua, their only reader; SetDispelPreview takes the group as an argument, which its only caller always passes, and no longer falls back to the shown group; nothing in Preview/ reads any of them. No painter changed. 2026-12-29. The absorb selector lists available icons and retains imported choices. UFText resolves icon values and still draws the text."
         },
         {
           "file": "Model/MSUF_Menu2_Model_UnitSectionShared.lua",
@@ -595,13 +595,13 @@
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_UnitScene.lua",
-          "source_sha256": "ed01edf403f5889174652b0c86989b4cb6eab3af074b8ec0f40d5fb304e85270",
-          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-10: Optional scene.elementMask narrows which elements ApplySceneSpec paints for compact Party/Raid preview tiles in SharedFrameSample, and RefreshScene also calls RoundedFrames.Apply to release leftover masks when rounded/slanted turns off; no element painter changed. 2026-12-20. The unit scene recompiles when its draft changes and passes the temporary texture settings to TextureLayer.PaintSample. The runtime element painters remain shared. 2026-12-24. ClearChoice releases the hidden scene, transient preset inputs and frame references after try-on. The runtime painters are unchanged. 2026-12-28. UnitScene routes profile samples to the shared text painters, tracks level backdrops and refreshes boss target borders through the runtime border element."
+          "source_sha256": "e92c187358b806c8239c1d3a362dd8751dd578fa4d87ab14ef4f943761a8cfba",
+          "review_note": "2026-11-17: independently reviewed PvP elapsed input and timer layer region; existing runtime painter retained. 2026-12-02: StepHealth paints the scene health through the runtime Health element, and the health region list includes loss and gain layers. 2026-12-10: Optional scene.elementMask narrows which elements ApplySceneSpec paints for compact Party/Raid preview tiles in SharedFrameSample, and RefreshScene also calls RoundedFrames.Apply to release leftover masks when rounded/slanted turns off; no element painter changed. 2026-12-20. The unit scene recompiles when its draft changes and passes the temporary texture settings to TextureLayer.PaintSample. The runtime element painters remain shared. 2026-12-24. ClearChoice releases the hidden scene, transient preset inputs and frame references after try-on. The runtime painters are unchanged. 2026-12-28. UnitScene routes profile samples to the shared text painters, tracks level backdrops and refreshes boss target borders through the runtime border element. 2026-12-29. UnitScene calls the runtime sample label writer, forwards layout changes to TextureLayer.PaintSample and clears the sample texture configuration on release."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Preview_Samples.lua",
-          "source_sha256": "00ce1513c5bc6858706da0fa00929e98264c850cb6bc9faeef1eb367d8b84c91",
-          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset. 2026-12-23. Group fixtures supply status variants and visibility to UFStatusRuntime.PaintIconSample and use the runtime scene for PvP regions. 2026-12-23. Only the comment about refreshing sample identity changed. 2026-12-24. The group sample resolves class colors from the selected preview profile through UF.Config.ResolveClassColor. The normal ClassColor path remains the default. 2026-12-25. The role sample uses UFStatusRuntime.PaintIconSample for stock art too. The PvP sample comes from the sample's own compiled status instead of a second scene apply. The shortening dots hide with the name. 2026-12-28. The group runtime sample owner resolves isolated profile colors and caches the sample power class. Name and health updates use the runtime text and bar helpers."
+          "source_sha256": "caf86603a6efc6980ded0c0355659215b6a34bbc9416bdde85480ce712bcea7c",
+          "review_note": "2026-12-02: The runtime sample routes stepped health and chunked power into its existing shared group painters. The duplicate class helper is consolidated. 2026-12-17: The group sample passes its class to the common health gradient helper for the class-to-red preset. 2026-12-23. Group fixtures supply status variants and visibility to UFStatusRuntime.PaintIconSample and use the runtime scene for PvP regions. 2026-12-23. Only the comment about refreshing sample identity changed. 2026-12-24. The group sample resolves class colors from the selected preview profile through UF.Config.ResolveClassColor. The normal ClassColor path remains the default. 2026-12-25. The role sample uses UFStatusRuntime.PaintIconSample for stock art too. The PvP sample comes from the sample's own compiled status instead of a second scene apply. The shortening dots hide with the name. 2026-12-28. The group runtime sample owner resolves isolated profile colors and caches the sample power class. Name and health updates use the runtime text and bar helpers. 2026-12-29. Group samples mark hidden labels and restore captions and power labels through the shared text writer."
         },
         {
           "file": "../../../MidnightSimpleUnitFrames/Auras3/MSUF_Auras3_MockAuraPainter.lua",
@@ -619,8 +619,8 @@
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Presentation.lua",
-          "source_sha256": "e1a64f2f0a03ef76574ba520a2ab4b2afec505100428a2be4e4d5f2192c31661",
-          "review_note": "2026-12-28. A joined aura bar uses one handle on its shared host. Layer visibility controls that handle and the runtime keeps drawing the auras."
+          "source_sha256": "f1eebd3f5c051a520f6195c03f6165d96bdb4931c0e45486bf65470cd263d218",
+          "review_note": "2026-12-28. A joined aura bar uses one handle on its shared host. Layer visibility controls that handle and the runtime keeps drawing the auras. 2026-12-29. Health-fitted layers hide their editor handle. The texture layer still owns rendering."
         },
         {
           "file": "Preview/MSUF_Menu2_UnitPreview_Selection.lua",
@@ -931,7 +931,7 @@
           800
         ]
       ],
-      "source_sha256": "51e98f59f614114c71666a1117531322629145b2b1c7ec03ff8b187e3e3d0df0",
+      "source_sha256": "ced573dc00eb85b1b8f73ce443ea079b125b00039e5510339d399e3170aeb432",
       "adapter_exclusions": [
         {
           "name": "AddDropdownBarPreviewLane",
@@ -953,7 +953,7 @@
         }
       ],
       "declaration_exclusions": [],
-      "review_note": "2026-12-20 hover. The shared list samples the existing field art and dispatches a scene callback once per tick. Health animation and prediction still use NewRuntimeUnitSurface. The dropdown owns focus, labels and cleanup. 2026-12-16 menu rebuild: btn:TextFor returns a value's list text for undo labels; no menu-side preview drawing added. Before: 2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The dropdown manages tooltip anchoring and lifetime of row-provided samples. The row painter supplies health animations. 2026-12-10: The closed health texture field reads its inherited label directly. Opening it still builds the full media list and its existing texture previews. 2026-12-15. Font samples, formatted values, separators and tints are widget chrome. Prediction samples still use the native runtime unit surface. 2026-12-17: The popup uses the visible owner rectangle when a scroll child reports unshifted bounds. Hit checks and placement share the correction. 2026-12-23. ResolveHealthChange receives the shared settings for the UnitScene sample. Runtime code still paints prediction. 2026-12-28. Dropdown focus, tooltip ownership and callback ordering govern selection. Reapplying a choice uses the existing hover preview."
+      "review_note": "2026-12-20 hover. The shared list samples the existing field art and dispatches a scene callback once per tick. Health animation and prediction still use NewRuntimeUnitSurface. The dropdown owns focus, labels and cleanup. 2026-12-16 menu rebuild: btn:TextFor returns a value's list text for undo labels; no menu-side preview drawing added. Before: 2026-11-24: bar preview lanes still use NewRuntimeUnitSurface; counts unchanged. 2026-12-02: The dropdown manages tooltip anchoring and lifetime of row-provided samples. The row painter supplies health animations. 2026-12-10: The closed health texture field reads its inherited label directly. Opening it still builds the full media list and its existing texture previews. 2026-12-15. Font samples, formatted values, separators and tints are widget chrome. Prediction samples still use the native runtime unit surface. 2026-12-17: The popup uses the visible owner rectangle when a scroll child reports unshifted bounds. Hit checks and placement share the correction. 2026-12-23. ResolveHealthChange receives the shared settings for the UnitScene sample. Runtime code still paints prediction. 2026-12-28. Dropdown focus, tooltip ownership and callback ordering govern selection. Reapplying a choice uses the existing hover preview. 2026-12-29. The dropdown supplies text examples and informs the slot editor. Prediction samples still use UnitScene."
     }
   ],
   "before_physical": 2303,

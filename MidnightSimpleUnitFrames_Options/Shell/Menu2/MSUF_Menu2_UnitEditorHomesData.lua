@@ -643,7 +643,7 @@ rules["status:eliteicon"] = {
         .. "selected.size",
 }
 rules["Focus kick"] = {
-    ["Castbar/Focus interrupt icon"] = "opt.castbar.global.focus.kick.@enable.focus.kick.icon focus.kick.icon.height focus.kick.icon.offset.x "
+    ["Castbar/Focus interrupt icon"] = "opt.castbar.global.focus.kick.@enable.focus.kick.icon focus.kick.icon.height focus.kick.icon.anchor focus.kick.icon.offset.x "
         .. "focus.kick.icon.offset.y focus.kick.icon.width focus.kick.show.castbar reset.position text",
 }
 rules["Stack spacing"] = {
@@ -668,42 +668,42 @@ rules["status:statusPetXP"] = {
         .. "selected.reset selected.size",
 }
 rules["GCD bar"] = {
-    ["Castbar/GCD bar"] = "opt.castbar.global.gcd.@show.gcdbar gcd.bar.detached gcd.bar.idle gcd.bar.combat.only gcd.bar.x gcd.bar.y",
+    ["Castbar/GCD bar"] = "opt.castbar.global.gcd.@show.gcdbar gcd.bar.detached gcd.bar.idle gcd.bar.combat.only gcd.bar.anchor gcd.bar.x gcd.bar.y",
     ["Castbar/GCD look"] = "opt.castbar.global.gcd.gcd.bar.opacity opt.colors.advanced.castbar.gcd.override.enabled "
         .. "opt.colors.advanced.castbar.gcd.override.custom.color",
     ["Castbar/GCD text"] = "opt.castbar.global.gcd.show.gcdbar.@spell time",
     ["Castbar/GCD own size"] = "opt.castbar.global.gcd.gcd.bar.@width height",
 }
 rules["timer:breath"] = {
-    ["Castbar/Breath"] = "opt.castbar.global.timers.breath.@enabled hide.blizzard low.warning warning.percent x y",
+    ["Castbar/Breath"] = "opt.castbar.global.timers.breath.@enabled hide.blizzard low.warning warning.percent anchor x y",
     ["Castbar/Breath look"] = "opt.castbar.global.timers.breath.@background.texture texture",
     ["Castbar/Breath text"] = "opt.castbar.global.timers.breath.@label.position label.size label.x label.y time.font time.format time.position "
         .. "time.size time.x time.y",
     ["Castbar/Breath own size"] = "opt.castbar.global.timers.breath.@height own.size width",
 }
 rules["timer:fatigue"] = {
-    ["Castbar/Fatigue"] = "opt.castbar.global.timers.fatigue.@enabled hide.blizzard low.warning warning.percent x y",
+    ["Castbar/Fatigue"] = "opt.castbar.global.timers.fatigue.@enabled hide.blizzard low.warning warning.percent anchor x y",
     ["Castbar/Fatigue look"] = "opt.castbar.global.timers.fatigue.@background.texture texture",
     ["Castbar/Fatigue text"] = "opt.castbar.global.timers.fatigue.@label.position label.size label.x label.y time.font time.format time.position "
         .. "time.size time.x time.y",
     ["Castbar/Fatigue own size"] = "opt.castbar.global.timers.fatigue.@height own.size width",
 }
 rules["timer:feign"] = {
-    ["Castbar/Feign death"] = "opt.castbar.global.timers.feign.@enabled hide.blizzard low.warning warning.percent x y",
+    ["Castbar/Feign death"] = "opt.castbar.global.timers.feign.@enabled hide.blizzard low.warning warning.percent anchor x y",
     ["Castbar/Feign death look"] = "opt.castbar.global.timers.feign.@background.texture texture",
     ["Castbar/Feign death text"] = "opt.castbar.global.timers.feign.@label.position label.size label.x label.y time.font time.format time.position "
         .. "time.size time.x time.y",
     ["Castbar/Feign death own size"] = "opt.castbar.global.timers.feign.@height own.size width",
 }
 rules["timer:battle"] = {
-    ["Castbar/Battle start"] = "opt.castbar.global.timers.battle.@enabled hide.blizzard low.warning show.under.numbers warning.percent x y",
+    ["Castbar/Battle start"] = "opt.castbar.global.timers.battle.@enabled hide.blizzard low.warning show.under.numbers warning.percent anchor x y",
     ["Castbar/Battle start look"] = "opt.castbar.global.timers.battle.@background.texture texture",
     ["Castbar/Battle start text"] = "opt.castbar.global.timers.battle.@label.position label.size label.x label.y time.font time.format time.position "
         .. "time.size time.x time.y",
     ["Castbar/Battle start own size"] = "opt.castbar.global.timers.battle.@height own.size width",
 }
 rules["timer:countdown"] = {
-    ["Castbar/Group countdown"] = "opt.castbar.global.timers.countdown.@enabled hide.blizzard low.warning show.under.numbers warning.percent x y",
+    ["Castbar/Group countdown"] = "opt.castbar.global.timers.countdown.@enabled hide.blizzard low.warning show.under.numbers warning.percent anchor x y",
     ["Castbar/Group countdown look"] = "opt.castbar.global.timers.countdown.@background.texture texture",
     ["Castbar/Group countdown text"] = "opt.castbar.global.timers.countdown.@label.position label.size label.x label.y time.font time.format time.position "
         .. "time.size time.x time.y",

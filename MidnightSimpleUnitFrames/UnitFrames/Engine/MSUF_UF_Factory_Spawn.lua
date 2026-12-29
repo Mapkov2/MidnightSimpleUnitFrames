@@ -415,6 +415,7 @@ local function ApplyOne(unit, batch)
     RetryApply(unit)
     return false
   end
+  if UF.RefreshAnchor then UF.RefreshAnchor(unit) end
   return result
 end
 

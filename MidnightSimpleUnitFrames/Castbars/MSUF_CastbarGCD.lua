@@ -153,7 +153,22 @@ local function EnsureDetached()
 end
 --- Geometry, opacity and fonts follow the settings, not the GCD: only the
 --- settings, profile and Edit Mode paths pass layout = true.
+local function ReleaseDetachedAnchor(frame)
+    if frame._msufGCDAttached then
+        ns.EditModeController.Registry.ReleaseAnchor(frame)
+        frame._msufGCDAttached = nil
+    end
+end
+
 local function LayoutDetached(frame, g, parent)
+    if frame == detachedFrame then
+        if g.gcdBarAnchor and g.gcdBarAnchor ~= "none" and (g.showGCDBar or detachedPreview) then
+            parent = ns.EditModeController.Registry.AnchorParent(frame, g.gcdBarAnchor, "CENTER")
+            frame._msufGCDAttached = true
+        else
+            ReleaseDetachedAnchor(frame)
+        end
+    end
     PaintGCDColor(frame, g)
     local height = math.max(4, math.min(50, tonumber(g.gcdBarHeight) or 12))
     frame:SetSize(math.max(40, math.min(600, tonumber(g.gcdBarWidth) or 180)), height)
@@ -192,6 +207,7 @@ RefreshDetached = function(layout, general)
     if not g then return end
     if not DetachedWantedFromGeneral(g) then
         if detachedFrame then
+            ReleaseDetachedAnchor(detachedFrame)
             detachedFrame:Hide()
             detachedFrame._msufDetachedShown = false
             detachedFrame._msufDetachedAlpha = nil
@@ -251,7 +267,7 @@ end
 -- the captured state so its popup controls also participate in undo/discard.
 local function DetachedPosition()
     local g = GeneralDB() or {}
-    return { x = g.gcdBarX or 0, y = g.gcdBarY or -180,
+    return { x = g.gcdBarX or 0, y = g.gcdBarY or -180, anchor = g.gcdBarAnchor or "none",
         width = g.gcdBarWidth or 180, height = g.gcdBarHeight or 12 }
 end
 local function SetDetachedPosition(position)
@@ -259,6 +275,7 @@ local function SetDetachedPosition(position)
     local g = db and db.general
     if not g or InCombatLockdown() then return false end
     g.gcdBarX, g.gcdBarY = position.x, position.y
+    if type(position.anchor) == "string" then g.gcdBarAnchor = position.anchor end
     if position.width then g.gcdBarWidth = position.width end
     if position.height then g.gcdBarHeight = position.height end
     Config.Refresh()
@@ -295,9 +312,10 @@ RegisterDetachedMover = function()
         -- Placement stays editable while the master toggle or combat-only rule
         -- keeps the real bar hidden; entering Edit Mode never enables gameplay.
         isEnabled = DetachedWanted,
+        getAnchorFrame = function() if DetachedWanted() and IsGCDBarEnabled() then return detachedFrame end end,
         getPosition = DetachedPosition, setPosition = SetDetachedPosition,
         captureState = DetachedPosition, restoreState = SetDetachedPosition,
-        resetPosition = function() return SetDetachedPosition({ x = 0, y = -180, width = 180, height = 12 }) end,
+        resetPosition = function() return SetDetachedPosition({ x = 0, y = -180, anchor = "none", width = 180, height = 12 }) end,
         extraControls = {
             DimensionControl("width", "Width", "gcdBarWidth", 180, 40, 600),
             DimensionControl("height", "Height", "gcdBarHeight", 12, 4, 50),

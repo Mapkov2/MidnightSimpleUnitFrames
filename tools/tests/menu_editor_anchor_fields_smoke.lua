@@ -359,6 +359,12 @@ for _, name in ipairs({ "Texture layer", "Texture 2", "Texture 3" }) do
     ui.mod.adapter.SetPresence(ui.partByKey[name], "player", true)
     ui:RefreshSelection()
     settle()
+    -- SetPresence bypasses the switch's selection step. Select the newly
+    -- visible texture before testing its fields, as for the member frame above.
+    ui:SelectPart(name, true)
+    settle()
+    local handle = ui.unitBox._selectedHandle
+    assert(handle and handle._key == "texLayer" .. (name:match("%d$") or ""), "wrong selection for " .. name)
     assert(ui.mod.adapter.Presence(ui.partByKey[name], "player"))
     local bar = ui.unitBox._msuf2SelectionBar
     assert(not bar.editW:IsEnabled() and not bar.editH:IsEnabled())

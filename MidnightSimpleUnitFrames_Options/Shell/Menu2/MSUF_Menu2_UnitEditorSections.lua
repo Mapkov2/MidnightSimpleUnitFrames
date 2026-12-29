@@ -240,12 +240,12 @@ local common = {
     ["Extra health bar"] = "playerHPBarAnchor playerHPBarHeight playerHPBarWidthMode playerHPBarWidth",
     ["Resource marks"] = "marks.target marks.resource marks.value marks.mark marks.add",
     Castbar = "castbar.provider castbar.detached castbar.width_mode castbar.manual_width castbar.height castbar.show_interrupt",
-    ["GCD bar"] = "gcdBarDetached gcdBarCombatOnly gcdBarIdle gcdBarX gcdBarY gcdBarWidth gcdBarHeight",
+    ["GCD bar"] = "gcdBarDetached gcdBarCombatOnly gcdBarIdle gcdBarAnchor gcdBarX gcdBarY gcdBarWidth gcdBarHeight",
     ["Castbar icon"] = "msuf2_castbar_icon_position msuf2_castbar_icon_size msuf2_castbar_icon_spacing",
     ["Castbar text"] = "msuf2_castbar_spell_position msuf2_castbar_spell_size spell_text_width_mode",
     ["Castbar time"] = "msuf2_castbar_time_format msuf2_castbar_time_position msuf2_castbar_time_size",
     ["Cast target text"] = "msuf2_castbar_target_name_position msuf2_castbar_target_name_size",
-    ["Focus kick"] = "focusKickShowCastbar focusKickIconWidth focusKickIconHeight focusKickTextSize",
+    ["Focus kick"] = "focusKickShowCastbar focusKickIconWidth focusKickIconHeight focusKickTextSize focusKickIconAnchor",
     Dispel = "unitDispelOverlayTrigger unitDispelOverlayStyle unitDispelOverlayAlpha dispelOverlayPreview",
     ["Dispel Symbol"] = "unitDispelSymbolTrigger unitDispelSymbolStyle unitDispelSymbolAnchor unitDispelSymbolMode dispelSymbolPreview",
     ["Texture Layer"] = "texture anchortarget includepower namebanner anchor width height motion motionspeed motionstrength",
@@ -853,6 +853,16 @@ function Sections.PlaceLater(parts)
         end
     end
 end
+-- Additional rows for surfaces that can be positioned independently of a unit.
+local function AddFrameAnchor(part, suffix, field)
+    if not part then return end
+    local id = "menu2.opt.castbar.global." .. suffix
+    local row = { key = id, control = id, savedKey = "general." .. field, page = "opt_castbar", section = "global",
+        kind = "dropdown", group = "size", label = "Anchor", factoryValue = "none", scalarReset = true }
+    part.settings[#part.settings+1], part.unplaced[#part.unplaced+1] = row, row
+    if part.resetCandidates then part.resetCandidates[#part.resetCandidates+1] = row end
+end
+
 -- Player's timer bars (MSUF_TimerBars): one part per timer this client has, in the Castbar home (UnitEditorHomesData). Its switch is
 -- the timer's Enable, its reset reaches the shared keys (resetScope) and the preview places the bar, its label and its time
 -- (TimerBarPreview.PlaceRow). Their rows (rows(): the All frames catalog's) are read when one of them is first asked for, as a home,
@@ -866,6 +876,7 @@ function Sections.AddTimers(parts, rows)
         for _, timer in ipairs(timers) do
             setmetatable(timer, nil)
             timer.settings, timer.unplaced, timer.resetCandidates = {}, {}, {}
+            AddFrameAnchor(timer, "timers." .. timer.timer .. ".anchor", "castbarTimers." .. timer.timer .. ".anchor")
         end
         for _, s in ipairs(rows()) do
             local id, field = s.savedKey:match("^general%.castbarTimers%.(%a+)%.(%w+)$")
@@ -930,6 +941,8 @@ function Sections.Arrange(parts, scope)
             part.settings[#part.settings+1] = s
         end
     end
+    AddFrameAnchor(byKey["Focus kick"], "focus.kick.focus.kick.icon.anchor", "focusKickIconAnchor")
+    AddFrameAnchor(byKey["GCD bar"], "gcd.gcd.bar.anchor", "gcdBarAnchor")
     -- Like the other Player timers, the GCD can be placed separately even with the unit frame off.
     local gcd = byKey["GCD bar"]
     if gcd then

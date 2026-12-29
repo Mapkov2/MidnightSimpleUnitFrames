@@ -2267,3 +2267,12 @@ menu2.uf_*.unit.texture_layer.returnflash	kampfende aufleuchten rahmen zurueck p
 menu2.uf_*.unit.texture_layer.shieldpulse	absorption schildgewinn pulsieren barriere schutzschild aufleuchten absorb heilung
 menu2.uf_*.unit.texture_layer.transition	ausblenden einschieben richtung kampfbeginn herausfahren gleiten einblenden animation
 menu2.uf_*.unit.texture_layer.transitionspeed	tempo schneller langsamer dauer zeit einblendgeschwindigkeit schieben kampfwechsel
+menu2.gameplay.advanced.setting.combat.state.anchor	kampftext anheften kampfbeginn andocken kampfende befestigen spieler ziel meldung verschieben status fixieren fokus
+menu2.gameplay.advanced.setting.player.totems.anchor	totemleiste anheften schamane symbole totemtimer verschieben spieler ziel fokus icons andocken laufzeit befestigen
+menu2.opt.castbar.global.focus.kick.focus.kick.icon.anchor	kick symbol unterbrechung anheften fokusrahmen an zauberleiste ziel bereitschaft fixieren icon andocken kicktimer verschieben
+menu2.opt.castbar.global.gcd.gcd.bar.anchor	globale abklingzeit globaler cooldown an zauberleiste spieler ziel fokus andocken abklingzeitleiste verschieben
+menu2.opt.castbar.global.timers.battle.anchor	schlachtfeld timer arena start kampfbeginn verschieben spieler ziel fokus startzeit fixieren andocken
+menu2.opt.castbar.global.timers.breath.anchor	luftleiste tauchen unter wasser sauerstoff verschieben spieler ziel fokus atemleiste andocken
+menu2.opt.castbar.global.timers.countdown.anchor	pulltimer anheften pull timer bereit schlachtzug spieler ziel fokus zeit
+menu2.opt.castbar.global.timers.fatigue.anchor	erschoepfungsleiste offenes meer weit draussen rueckkehr timer spieler ziel fokus warnung andocken
+menu2.opt.castbar.global.timers.feign.anchor	totstellen timer jaeger scheintod leiste dauer anheften spieler ziel fokus andocken

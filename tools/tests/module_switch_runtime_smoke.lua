@@ -517,7 +517,13 @@ do
         Check(#listening == 0, when .. " registered events on stopped unit frame(s): " .. table.concat(listening, ", "))
     end
     world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    local registry = core.EditModeController.Registry
+    local host = env.CreateFrame("Frame", nil, env.UIParent)
+    local follower = registry.AnchorParent(host, "castbar_player", "CENTER")
+    Check(follower._msufFollows and follower._msufFollows == core.Castbars.Frames.player, "missing player castbar before stop")
     Check(Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+    Check(not follower._msufFollows, "Unit Frames stop left a hidden castbar attached")
+    registry.ReleaseAnchor(host)
     StoppedFramesListen("a zoning queued before the stop")
     world:FireEvent("PLAYER_ENTERING_WORLD", false, false)
     StoppedFramesListen("zoning")

@@ -2267,3 +2267,12 @@ menu2.uf_*.unit.texture_layer.returnflash	leave combat reappear highlight glow p
 menu2.uf_*.unit.texture_layer.shieldpulse	absorb barrier protection pulse glow new shield shielding absorption
 menu2.uf_*.unit.texture_layer.transition	slide fade direction move away fighting entrance exit animation
 menu2.uf_*.unit.texture_layer.transitionspeed	duration faster slower timing slide speed fade time animation length delay
+menu2.gameplay.advanced.setting.combat.state.anchor	combat text position entered message leaving notification dock player attach target pin focus reposition alert status placement
+menu2.gameplay.advanced.setting.player.totems.anchor	totem icons shaman totems move timers dock player attach target pin focus tray duration placement
+menu2.opt.castbar.global.focus.kick.focus.kick.icon.anchor	kick icon dock castbar attach target pin player interrupt cooldown position readiness indicator move timer focus frame
+menu2.opt.castbar.global.gcd.gcd.bar.anchor	global cooldown spell position dock castbar attach player pin target move strip focus frame detached timer
+menu2.opt.castbar.global.timers.battle.anchor	battleground timer arena countdown gates open attach player dock target pin focus match position pvp
+menu2.opt.castbar.global.timers.breath.anchor	oxygen meter underwater diving timer air supply position drowning warning dock player attach target pin focus
+menu2.opt.castbar.global.timers.countdown.anchor	pull timer pulltimer raid party placement boss attach player dock target pin focus
+menu2.opt.castbar.global.timers.fatigue.anchor	exhaustion meter deep water open sea out bounds return timer dock player attach target pin focus
+menu2.opt.castbar.global.timers.feign.anchor	hunter timer play dead fake death duration move fd remaining time dock player attach target pin focus

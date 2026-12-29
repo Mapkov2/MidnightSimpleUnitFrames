@@ -1238,6 +1238,7 @@ local function ReanchorTargetOrFocusCastbarBase(unit)
     EnsureDB()
     local g = Config.Read().general or {}
     local frame, preview = TargetFocusCastbar(unit)
+    if MSUF.UF.RefreshAnchor then MSUF.UF.RefreshAnchor("castbar_" .. unit) end
     if not ShouldUseMSUFCastbar(unit, g) then
         HideCastbar(frame, preview)
         return
@@ -1285,6 +1286,7 @@ end
 
 local function ReanchorPlayerCastBarBase()
     EnsureDB()
+    if MSUF.UF.RefreshAnchor then MSUF.UF.RefreshAnchor("castbar_player") end
     local g = Config.Read().general or {}
 
     if not (Backend.ShouldUseBlizzardCastbar and Backend.ShouldUseBlizzardCastbar("player", g))

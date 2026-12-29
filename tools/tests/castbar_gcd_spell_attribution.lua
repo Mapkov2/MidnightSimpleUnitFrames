@@ -278,11 +278,21 @@ local function DetachedAttribution(world, driver)
         invalidations = invalidations + 1
         return invalidate(id)
     end
-    g.gcdBarDetached, g.gcdBarCombatOnly = true, false
+    local registry = world.core.EditModeController.Registry
+    local anchor = env.CreateFrame("Frame", nil, env.UIParent)
+    anchor.GetRect = function() return 0, 0, 200, 80 end
+    local key = "external:msufsuite.test:gcd"
+    registry.Register({ key = key, label = "Test bar", getAnchorFrame = function() return anchor end })
+    local follower = env.CreateFrame("Frame", nil, env.UIParent)
+    local castbar = registry.AnchorParent(follower, "castbar_player", "CENTER")
+    assert(castbar._msufFollows == world.core.Castbars.Frames.player, "missing active player castbar")
+    g.gcdBarDetached, g.gcdBarCombatOnly, g.gcdBarAnchor = true, false, key
     for _, backend in ipairs({ "BLIZZARD", "HIDE" }) do
         g.castbarPlayerBackend = backend
         apply()
+        assert(not castbar._msufFollows, backend .. " left an inactive MSUF castbar as a target")
         local detached = assert(world:Named("MSUF_DetachedGCDBar"))
+        assert(select(2, detached:GetPoint())._msufFollows == anchor, "GCD lost the selected target")
         for _, unit in ipairs({ "player", "vehicle" }) do
             local context = backend .. " " .. unit
             castTime = 0
@@ -309,6 +319,7 @@ local function DetachedAttribution(world, driver)
         end
         g.castbarPlayerBackend = "MSUF"
         apply()
+        assert(castbar._msufFollows == world.core.Castbars.Frames.player, "restored MSUF castbar lost its follower")
         assert(not driver.events.UNIT_SPELLCAST_START, "GCD driver kept a duplicate START listener")
         invalidations = 0
         world:StartCast("player", "Spell 100", .5, 89, { spellID = 100 })
@@ -318,8 +329,37 @@ local function DetachedAttribution(world, driver)
         world:Broadcast("UNIT_SPELLCAST_STOP", world:Payload("UNIT_SPELLCAST_STOP", "player", 89))
         world:Advance(1.7)
     end
+    local stop = world.Secrets.Watch({
+        root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_Registry.lua",
+        root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_Factory.lua",
+    }, { strict = true })
+    local rect = anchor.GetRect
+    local restricted = world.Secrets.New("number")
+    local probe = registry.AnchorParent(follower, key, "CENTER")
+    anchor.GetRect = function() return restricted, 0, 100, 25 end
+    registry.RefreshAnchor(key)
+    assert(select(3, probe:GetPoint()) == "CENTER", "secret coordinates reached the marker")
+    anchor.GetRect, anchor._msufFollows = rect, world.Secrets.New("table")
+    registry.RefreshAnchor(key)
+    assert(not probe._msufFollows, "secret dependency accepted")
+    anchor._msufFollows = nil
+    registry.RefreshAnchor(key)
+    assert(probe._msufFollows == anchor, "public anchor failed to recover")
+    local violations = stop()
+    assert(#violations == 0, table.concat(violations, "\n"))
+    local marker = registry.AnchorParent(follower, "external:msuf.gcd:bar", "CENTER")
+    assert(marker._msufFollows == world:Named("MSUF_DetachedGCDBar"), "GCD not available as a target")
     g.castbarPlayerBackend, g.showGCDBar = "HIDE", false
     apply()
+    assert(select(2, world:Named("MSUF_DetachedGCDBar"):GetPoint()) == env.UIParent, "disabled GCD kept its anchor")
+    assert(not marker._msufFollows, "disabled GCD kept its follower")
+    g.showGCDBar = true
+    apply()
+    assert(marker._msufFollows == world:Named("MSUF_DetachedGCDBar"), "reactivated GCD did not rebind")
+    registry.ReleaseAnchor(follower)
+    g.showGCDBar = false
+    apply()
+    registry.Unregister(key)
     assert(not driver.events.UNIT_SPELLCAST_START and not driver.events.UNIT_SPELLCAST_SUCCEEDED,
         "disabled GCD kept cast listeners")
     gcd.InvalidateInstantSpell, env.C_Spell.GetSpellInfo = invalidate, original
@@ -357,6 +397,9 @@ for _, mode in ipairs({ "readable", "missing", "nil", "secret" }) do
                 return 0, id == 100 and 1500 or 0
             end
             if mode == "missing" then env.GetSpellBaseCooldown = nil end
+            -- Complete profile activation before configuring the two surfaces.
+            -- Otherwise the first Advance replaces the fixture's general table.
+            world.core.PublicGlobals.MSUF_InitProfiles()
             world.core.Require("MSUF_EnsureDB", "GCD attribution test")(true)
             env.MSUF_DB.general.showGCDBar = true
             if offFirst then

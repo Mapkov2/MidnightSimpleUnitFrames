@@ -144,20 +144,44 @@ do
         return 136099
     end
 
-    local function _AnchorFrameToPlayer(frame, g, offX, offY)
+    -- Keep the original player parent by default. A selected external
+    -- attachment supplies geometry only and never becomes TotemFrame's parent.
+    local attachedTotem
+    local function _ReleaseTotem()
+        if not attachedTotem then return end
+        MSUF.EditModeController.Registry.ReleaseAnchor(attachedTotem)
+        attachedTotem = nil
+    end
+
+    local function _TotemTarget(g, point)
+        local key = g and g.playerTotemsAnchor
+        if key and key ~= "player" then
+            if key == "none" then
+                _ReleaseTotem()
+                return UIParent
+            end
+            if attachedTotem ~= TotemFrame then _ReleaseTotem() end
+            attachedTotem = TotemFrame
+            return MSUF.EditModeController.Registry.AnchorParent(attachedTotem, key, point)
+        end
+        _ReleaseTotem()
+        return MSUF.UF.frames.player
+    end
+
+    local function _AnchorPreview(frame, g, offX, offY)
         if not frame then return end
         -- Preview and live override use the same anchor resolver so saved offsets match what
         -- the user drags in EditMode.
 
-        local playerFrame = MSUF.UF.frames.player
         local anchorFrom = _AnchorValue(g and g.playerTotemsAnchorFrom, "TOPLEFT")
         local anchorTo = _AnchorValue(g and g.playerTotemsAnchorTo, "BOTTOMLEFT")
         local x = (type(offX) == "number") and offX or (tonumber(g and g.playerTotemsOffsetX) or 0)
         local y = (type(offY) == "number") and offY or (tonumber(g and g.playerTotemsOffsetY) or -6)
 
         frame:ClearAllPoints()
-        if playerFrame then
-            frame:SetPoint(anchorFrom, playerFrame, anchorTo, x, y)
+        local target = _TotemTarget(g, anchorTo)
+        if target then
+            frame:SetPoint(anchorFrom, target, anchorTo, x, y)
         else
             frame:SetPoint("CENTER", UIParent, "CENTER", x, y)
         end
@@ -243,10 +267,14 @@ do
     end
 
     local function _RestoreBlizzardTotemFrame()
-        if not managed then return true end
+        if not managed then
+            if not previewWanted then _ReleaseTotem() end
+            return true
+        end
 
         local frame = TotemFrame
         if not frame then
+            _ReleaseTotem()
             managed = false
             originalLayout = nil
             return true
@@ -258,6 +286,7 @@ do
             return false
         end
 
+        if not previewWanted then _ReleaseTotem() end
         local info = originalLayout
         managed = false
         originalLayout = nil
@@ -315,10 +344,12 @@ do
             return false
         end
 
-        local playerFrame = MSUF.UF.frames.player
+        local playerFrame = (not g.playerTotemsAnchor or g.playerTotemsAnchor == "player") and MSUF.UF.frames.player
         local db = MSUF_DB
         local playerConf = db and db.player
-        if playerConf and playerConf.enabled == false then return _RestoreBlizzardTotemFrame() end
+        if (not g.playerTotemsAnchor or g.playerTotemsAnchor == "player") and playerConf and playerConf.enabled == false then
+            return _RestoreBlizzardTotemFrame()
+        end
         _StoreOriginalLayout(frame)
         _HookBlizzardTotemFrame(frame)
 
@@ -353,10 +384,11 @@ do
         local anchorTo = _AnchorValue(g and g.playerTotemsAnchorTo, "BOTTOMLEFT")
         local x = tonumber(g and g.playerTotemsOffsetX) or 0
         local y = tonumber(g and g.playerTotemsOffsetY) or -6
-        if playerFrame then
-            if not _TotemAnchorMatches(frame, anchorFrom, playerFrame, anchorTo, x, y) then
+        local target = _TotemTarget(g, anchorTo)
+        if target then
+            if not _TotemAnchorMatches(frame, anchorFrom, target, anchorTo, x, y) then
                 frame:ClearAllPoints()
-                frame:SetPoint(anchorFrom, playerFrame, anchorTo, x, y)
+                frame:SetPoint(anchorFrom, target, anchorTo, x, y)
             end
         elseif not _TotemAnchorMatches(frame, "CENTER", UIParent, "CENTER", x, y) then
             frame:ClearAllPoints()
@@ -398,7 +430,7 @@ do
 
     local function _ApplyPreviewAnchorOnly(g, offX, offY)
         if not previewFrame then return end
-        _AnchorFrameToPlayer(previewFrame, g, offX, offY)
+        _AnchorPreview(previewFrame, g, offX, offY)
     end
 
     local function _SetPreviewDragEnabled(enabled)
@@ -567,7 +599,7 @@ do
         -- Every Blizzard TotemFrame rebuild now reaches this function too, so the button
         -- decoration only runs when the preview is opened or the icon size actually changed.
         -- The live TotemFrame is a child of the player frame and takes its scale; the preview is not.
-        local playerFrame = MSUF.UF.frames.player
+        local playerFrame = (not g.playerTotemsAnchor or g.playerTotemsAnchor == "player") and MSUF.UF.frames.player
         local scale = _TotemIconScale(g) * (playerFrame and playerFrame:GetScale() or 1)
         if firstApply or frame._msufAppliedIconScale ~= scale then
             frame._msufAppliedIconScale = scale
@@ -603,7 +635,7 @@ do
             end
         end
 
-        _AnchorFrameToPlayer(frame, g)
+        _AnchorPreview(frame, g)
         frame:Show()
         _SetPreviewDragEnabled(true)
     end

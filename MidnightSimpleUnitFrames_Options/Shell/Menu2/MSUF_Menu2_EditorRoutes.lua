@@ -179,7 +179,7 @@ end
 local MOVED = {}
 Routes.MovedFromAllFrames = MOVED
 for _, control in ipairs(M.WordList [[
-    enable.focus.kick.icon focus.kick.icon.height focus.kick.icon.width focus.kick.icon.offset.x focus.kick.icon.offset.y
+    enable.focus.kick.icon focus.kick.icon.height focus.kick.icon.width focus.kick.icon.anchor focus.kick.icon.offset.x focus.kick.icon.offset.y
     focus.kick.show.castbar reset.position text
 ]]) do MOVED["menu2.opt.castbar.global.focus.kick." .. control] = "focus" end
 for _, control in ipairs(M.WordList "native-flow.weapon-enchants blizzard-aura-frames.hide-buffs blizzard-aura-frames.hide-debuffs") do

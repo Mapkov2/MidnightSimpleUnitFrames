@@ -11,7 +11,7 @@ local START_TYPES = Enum and Enum.StartTimerType or {}
 local TYPES = { breath = "BREATH", fatigue = "EXHAUSTION", feign = "FEIGNDEATH" }
 local DEFAULTS = {
     enabled = false, hideBlizzard = true, ownSize = false, width = 250, height = 18,
-    x = 0, y = 200, lowWarning = false, warningPercent = 30, showUnderNumbers = false,
+    anchor = "none", x = 0, y = 200, lowWarning = false, warningPercent = 30, showUnderNumbers = false,
     r = 0.2, g = 0.65, b = 1, texture = "", backgroundTexture = "", timeFont = "",
     -- Text settings. An empty position and a size of 0 follow the Player castbar.
     labelPosition = "", labelSize = 0, labelX = 0, labelY = 0,
@@ -427,6 +427,14 @@ SyncEvents = function()
     end
 end
 local timerBarsModule
+local function DisableTimer(state)
+    if state.anchorFrame then
+        MSUF.EditModeController.Registry.ReleaseAnchor(state.frame)
+        state.anchorFrame = nil
+    end
+    Clear(state)
+end
+
 Apply = function()
     local wanted = Bars.GetEnabled()
     local started = wanted and not enabled
@@ -439,7 +447,7 @@ Apply = function()
             state.frame = state.frame or Bars.Create(state)
             Bars.ApplyStyle(state)
             Show(state, Clock())
-        else Clear(state) end
+        else DisableTimer(state) end
     end
     if enabled then
         SyncEvents()
@@ -521,7 +529,7 @@ local function Shutdown()
     driver:SetScript("OnUpdate", nil)
     driver:Hide()
     MSUF.EventBus:Unregister("CONFIG_APPLIED", "TimerBars")
-    for _, id in ipairs(Bars.Order) do Clear(Bars.States[id]) end
+    for _, id in ipairs(Bars.Order) do DisableTimer(Bars.States[id]) end
     SyncNative()
     if timerBarsModule then timerBarsModule.__msufEnabled = false end
 end

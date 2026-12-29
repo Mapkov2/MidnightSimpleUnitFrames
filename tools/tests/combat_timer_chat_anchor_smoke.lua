@@ -58,6 +58,87 @@ dropdown._msuf2CommandAction.set("none")
 core.MSUF_ApplyGameplayVisuals()
 local _, resetAnchor, resetPoint = timer:GetPoint()
 assert(resetAnchor == env.UIParent and resetPoint == "CENTER", "Combat timer kept the chat anchor after changing it")
+-- Optional movers can register long after the Gameplay page was built.
+do
+    local reg = core.EditModeController.Registry
+    local key = "external:msufsuite.test:bar"
+    local anchor = env.CreateFrame("Frame", nil, env.UIParent)
+    anchor.GetRect = function() return 100, 200, 80, 40 end
+    anchor.GetEffectiveScale = function() return .5 * env.UIParent:GetEffectiveScale() end
+    local reads = 0
+    local function Register()
+        reg.Register({ key = key, label = "Test bar", group = "MSUF Suite", externalPublicElement = true,
+            getAnchorFrame = function() reads = reads + 1 return anchor end,
+            getFrame = function() error("anchor created an edit preview") end })
+    end
+    Register()
+    local _, state = M.RuntimeControlCatalog.FindBySettingKey("gameplay.combatStateAnchor", "gameplay")
+    assert(state, "Combat Enter/Leave anchor dropdown missing")
+    local function Choices(control)
+        local seen = {}
+        local rows = control.values
+        if type(rows) == "function" then rows = rows() end
+        for _, row in ipairs(rows) do
+            assert(not seen[row.value], "duplicate target " .. row.value)
+            seen[row.value] = row
+        end
+        return seen
+    end
+    M.Refresh(M.cache.gameplay.ctx)
+    local targets = Choices(dropdown)
+    assert(targets.player and targets.target and targets.pet and targets.targettarget and targets[key], "missing frame anchors")
+    assert(not targets["external:msuf_gameplay:combat_timer"], "self listed as anchor")
+    assert(reads == 0, "building choices resolved live frames")
+    gameplay.enableCombatStateText = true
+    dropdown._msuf2CommandAction.set(key)
+    state._msuf2CommandAction.set("external:msuf_gameplay:combat_timer")
+    core.MSUF_ApplyGameplayVisuals()
+    local notice = reg.Get("external:msuf_gameplay:combat_state").getFrame()
+    local parent = select(2, timer:GetPoint())
+    local _, origin, corner, px, py = parent:GetPoint()
+    assert(origin == env.UIParent and corner == "BOTTOMLEFT" and px == 70 and py == 110, "scaled Suite anchor")
+    assert(core.EditModeController.Snap.RidesOn(notice, anchor, 0), "group drag could double move a follower")
+    local preview = env.CreateFrame("Frame", nil, env.UIParent)
+    assert(core.EditModeController.Snap.RidesOnDrag(timer, { bar = preview, liveBar = anchor }),
+        "grouped castbar preview would double-move its follower")
+    local count = reads
+    for i = 1, 50 do timer._msufGameplayNudgeFn(timer, 1, 0) end
+    assert(reads == count and select(2, timer:GetPoint()) == parent, "nudges re-resolved the target")
+    reg.Unregister(key)
+    assert(not parent._msufFollows and gameplay.combatTimerAnchor == key, "unregister lost target or held a stale frame")
+    Register()
+    assert(parent._msufFollows == anchor, "returning target did not rebind")
+    w.world:EnterCombat()
+    count = reads
+    reg.Unregister(key)
+    Register()
+    assert(reads == count and parent._msufFollows == anchor, "combat rebound the probe")
+    reg.Unregister(key)
+    w.world:LeaveCombat()
+    assert(not parent._msufFollows, "regen ignored missing anchor")
+    Register()
+    assert(parent._msufFollows == anchor, "regen lost the configured key")
+    local probeHost = env.CreateFrame("Frame", nil, env.UIParent)
+    local fallback = reg.AnchorParent(probeHost, key, "CENTER")
+    reg.ReleaseAnchor(probeHost)
+    local other = env.CreateFrame("Frame", nil, env.UIParent)
+    assert(reg.AnchorParent(other, key, "CENTER") ~= fallback, "released anchor redirected an unrelated host")
+    reg.ReleaseAnchor(other)
+    assert(reg.AnchorParent(probeHost, key, "CENTER") == fallback, "new frames allocated on re-enable")
+    reg.ReleaseAnchor(probeHost)
+    gameplay.combatTimerAnchor = "external:msuf_gameplay:combat_state"
+    core.MSUF_ApplyGameplayVisuals()
+    assert(not core.EditModeController.Snap.RidesOn(timer, timer, 0), "indirect anchor loop")
+    gameplay.combatTimerAnchor, gameplay.combatStateAnchor = "none", "none"
+    gameplay.enableCombatStateText = false
+    core.MSUF_ApplyGameplayVisuals()
+    assert(select(2, timer:GetPoint()) == env.UIParent and not parent._msufFollows, "screen reset kept follower")
+    count = reads
+    reg.Unregister(key)
+    Register()
+    assert(reads == count, "disabled target subscription")
+    reg.Unregister(key)
+end
 local link = assert(M.RuntimeControlCatalog.Get(M.ControlMeta("gameplay", "advanced", "timer.open_colors").controlId),
     "The Combat Timer has no Colors link")
 link.widget:Click()
@@ -157,6 +238,22 @@ print("PASS Totem preview drag")
 
 gameplay.enablePlayerTotems = true
 env.TotemFrame:SetScale(0.9)
+do
+    local reg = core.EditModeController.Registry
+    local key = "external:msufsuite.test:totems"
+    local bar = env.CreateFrame("Frame", nil, env.UIParent)
+    bar.GetRect = function() return 55, 75, 120, 25 end
+    reg.Register({ key = key, label = "Test bar", getAnchorFrame = function() return bar end })
+    gameplay.playerTotemsAnchor = key
+    core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+    local _, marker, point = env.TotemFrame:GetPoint()
+    assert(marker._msufFollows == bar and select(2, sample:GetPoint()) == marker and point == gameplay.playerTotemsAnchorTo,
+        "totem override and preview did not share the selected anchor")
+    gameplay.playerTotemsAnchor = "player"
+    core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)
+    assert(not marker._msufFollows and select(2, sample:GetPoint()) ~= marker, "totem anchor survived player reset")
+    reg.Unregister(key)
+end
 for _, size in ipairs({ 8, 9, 10, 11, 12, 13, 64 }) do
     gameplay.playerTotemsIconSize = size
     core.MSUF_Gameplay_PlayerTotems_Apply(gameplay)

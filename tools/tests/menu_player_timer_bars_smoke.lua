@@ -108,7 +108,7 @@ for _, id in ipairs(Bars.Order) do
     Check((part ~= nil) == (Bars.IsAvailable(id) == true), "Player " .. (part and "offers" or "lacks") .. " the " .. id .. " timer")
     if part then
         timers[#timers + 1] = id
-        Check(#part.settings == byTimer[id], "the " .. id .. " part holds " .. #part.settings .. " rows, the catalog " .. tostring(byTimer[id]))
+        Check(#part.settings == byTimer[id] + 1, "the " .. id .. " part holds " .. #part.settings .. " rows, expected one anchor besides catalog " .. tostring(byTimer[id]))
         Check(part.presence and part.presence.savedKey == "general.castbarTimers." .. id .. ".enabled", id .. " has no Enable switch")
     end
 end
@@ -127,7 +127,7 @@ if gcd then
     Check(section.home.key == "Castbar" and section.caption == "Timer bars" and section.name == "GCD bar",
         "the GCD switch is outside Castbar > Timer bars")
     Check(not heading.entry.expanded and Visible(heading.presence), "no GCD switch on the closed timer")
-    Check(#gcd.settings == 13 and gcd.presence.savedKey == "general.showGCDBar", "missing GCD settings")
+    Check(#gcd.settings == 14 and gcd.presence.savedKey == "general.showGCDBar", "missing GCD settings")
     for _, setting in ipairs(gcd.settings) do
         local dest = Homes.SectionOf(ui.homes, gcd, setting)
         Check(dest == section or dest and dest.parent == section, setting.control .. " is outside the GCD timer")
@@ -234,6 +234,14 @@ for _, row in ipairs(catalog) do
     end
 end
 Check(#timers == 0 or moved > 0, "no timer row reached Player")
+for _, timer in ipairs(timers) do
+    local _, row = Rows.Find(ui, "general.castbarTimers." .. timer .. ".anchor")
+    Check(row and row.kind == "dropdown", "missing timer anchor")
+    local access = M.EditorSpecs.RowAccess(row, "player")
+    access.write("target")
+    Check(core.TimerBars.Get(timer, "anchor") == "target", "timer anchor write")
+    access.write("none")
+end
 if gcd then
     for _, setting in ipairs(gcd.settings) do
         Check(ui:Reveal("player", gcd.key, setting), "cannot reveal " .. setting.control)
@@ -303,6 +311,13 @@ if first then
         widget:Click("LeftButton")
         Settle()
         Check(env.MSUF_DB.general.gcdBarDetached, "Player off: cannot detach GCD timer")
+        local _, anchor = Rows.Find(ui, "general.gcdBarAnchor")
+        Check(anchor and anchor.kind == "dropdown", "missing GCD anchor")
+        local access = M.EditorSpecs.RowAccess(anchor, "player")
+        access.write("target")
+        Settle()
+        Check(env.MSUF_DB.general.gcdBarAnchor == "target", "GCD lost target")
+        access.write("none")
         widget:Click("LeftButton")
         Settle()
         switch:Click("LeftButton")

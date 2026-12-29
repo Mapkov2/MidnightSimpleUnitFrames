@@ -208,6 +208,9 @@ local function RegisterResourceMovers()
         historyCategory = "classpower", historyKey = "bars",
         subframeOffsetXKey = "classPowerOffsetX", subframeOffsetYKey = "classPowerOffsetY",
         getFrame = GetClassResourceFrame,
+        getAnchorFrame = function()
+            if not MSUF.Lifecycle.SystemOff("unitframes") then return MSUF.ClassPowerConfig.AnchorFrame() end
+        end,
         getMoverBounds = function() return ResourceMoverBounds(GetClassResourceFrame(), true) end,
         getConf = function() return GetConf("bars") end,
         commitSubframePosition = CommitClassResourcePosition,
@@ -306,6 +309,13 @@ local function RegisterCastbarMover(unit, label, order)
         canNudge    = true,
         castbarUnit = unit,
         getFrame    = function() return GetCastbarFrame(unit) end,
+        getAnchorFrame = unit ~= "boss" and unit ~= "arena" and function()
+            local g = GetConf("general")
+            if g and not MSUF.Lifecycle.SystemOff("unitframes")
+                and MSUF.Require("MSUF_ShouldUseMSUFCastbar", CALLER)(unit, g) then
+                return MSUF.Castbars.Frames.Get(unit)
+            end
+        end or nil,
         inspectAt   = unit == "boss" and InspectFamily(GetBossCastbarFrame, 5, inspect)
             or unit == "arena" and InspectFamily(GetArenaCastbarFrame, tonumber(MAX_ARENA_FRAMES) or 3, inspect)
             or nil,

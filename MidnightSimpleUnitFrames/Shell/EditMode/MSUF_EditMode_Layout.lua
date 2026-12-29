@@ -674,7 +674,7 @@ end
 --- Shift-click groups (EM2.Movers.GroupOf): the pressed member leads, and every
 --- other member gets a drag of its own that moves by the same screen delta.
 
-local RidesOn = EM2.Snap.RidesOn
+local RidesOnDrag = EM2.Snap.RidesOnDrag
 
 local function AuraGroupAdapter()
     return EM2.Movers and EM2.Movers.GetAuraGroupAdapter and EM2.Movers.GetAuraGroupAdapter() or nil
@@ -714,7 +714,7 @@ local function MemberDrags(members, lead, items)
     for i = 1, #items do
         local d, rides = items[i], false
         for j = 1, #items do
-            rides = rides or j ~= i and RidesOn(d.bar, items[j].bar, 1)
+            rides = rides or j ~= i and RidesOnDrag(d.bar, items[j])
         end
         d.rides = rides
     end
@@ -1111,7 +1111,9 @@ local function BuildDrag(mover, key, cfg, start)
     local isBossLayout = not isCastbar and key == "boss"
     local isArenaLayout = not isCastbar and key == "arena"
 
+    local liveBar = isCastbar and cfg.getAnchorFrame and cfg.getAnchorFrame()
     local drag = {
+        liveBar      = liveBar ~= bar and liveBar or nil,
         mover        = mover,
         key          = key,
         cfg          = cfg,

@@ -33,7 +33,7 @@ local ApplyResolvedFont = Require("MSUF_ApplyResolvedFont", FILE)
 local UndoBeginChange = Require("MSUF_EM_UndoBeginChange", FILE)
 local UndoCommitChange = Require("MSUF_EM_UndoCommitChange", FILE)
 
-local ParentFrame = UIParent
+local ParentFrame, anchorFrame = UIParent, UIParent
 local After = C_Timer and C_Timer.After
 
 local iconFrame
@@ -307,9 +307,15 @@ local function ApplyIconLayout()
     local width = Clamp(general.focusKickIconWidth, 16, 128)
     local height = Clamp(general.focusKickIconHeight, 16, 128)
 
+    if general.focusKickIconAnchor and general.focusKickIconAnchor ~= "none" and IsFocusKickEnabled() then
+        anchorFrame = MSUF.EditModeController.Registry.AnchorParent(iconFrame, general.focusKickIconAnchor, "CENTER")
+    elseif anchorFrame ~= ParentFrame then
+        MSUF.EditModeController.Registry.ReleaseAnchor(iconFrame)
+        anchorFrame = ParentFrame
+    end
     iconFrame:SetParent(ParentFrame)
     iconFrame:ClearAllPoints()
-    iconFrame:SetPoint("CENTER", ParentFrame, "CENTER", general.focusKickIconOffsetX or 300, general.focusKickIconOffsetY or 0)
+    iconFrame:SetPoint("CENTER", anchorFrame, "CENTER", general.focusKickIconOffsetX or 300, general.focusKickIconOffsetY or 0)
     iconFrame:SetSize(width, height)
 
     LayoutBorderEdges()
@@ -395,7 +401,7 @@ local function EnsureIconFrame()
 
         local general = EnsureOptions()
         local centerX, centerY = frame:GetCenter()
-        local parentX, parentY = ParentFrame:GetCenter()
+        local parentX, parentY = anchorFrame:GetCenter()
         if centerX and centerY and parentX and parentY then
             general.focusKickIconOffsetX = Round(centerX - parentX)
             general.focusKickIconOffsetY = Round(centerY - parentY)
@@ -452,7 +458,7 @@ local function PlayInterruptFeedback()
         iconFrame:ClearAllPoints()
         iconFrame:SetPoint(
             "CENTER",
-            ParentFrame,
+            anchorFrame,
             "CENTER",
             (general.focusKickIconOffsetX or 300) + direction * shakePixels,
             general.focusKickIconOffsetY or 0
@@ -626,7 +632,7 @@ local function EnsurePreviewFrame()
 
         local general = EnsureOptions()
         local centerX, centerY = frame:GetCenter()
-        local parentX, parentY = ParentFrame:GetCenter()
+        local parentX, parentY = anchorFrame:GetCenter()
         if centerX and centerY and parentX and parentY then
             general.focusKickIconOffsetX = Clamp(Round(centerX - parentX), -500, 500)
             general.focusKickIconOffsetY = Clamp(Round(centerY - parentY), -500, 500)
@@ -657,7 +663,7 @@ refreshPreviewLayout = function()
 
     frame:SetParent(ParentFrame)
     frame:ClearAllPoints()
-    frame:SetPoint("CENTER", ParentFrame, "CENTER", general.focusKickIconOffsetX or 0, general.focusKickIconOffsetY or 0)
+    frame:SetPoint("CENTER", anchorFrame, "CENTER", general.focusKickIconOffsetX or 0, general.focusKickIconOffsetY or 0)
     frame:SetSize(width, height)
 
     if frame.icon then

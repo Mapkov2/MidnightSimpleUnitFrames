@@ -313,6 +313,9 @@ local function RegisterFocusKick()
                     args = { "MSUF2_FOCUS_KICK_TEXT", { castbar = true, preview = true } }, after = GP.FocusKickTextChanged }
                     --[[schema setter: H4.GlobalCastbars.5]]
             end },
+        { "focusKickIconAnchor", "dropdown", "none", "Anchor", "MSUF2_FOCUS_KICK_ANCHOR",
+            values = function() return M.FrameAnchorValues(GP.ReadG("focusKickIconAnchor", "none")) end,
+            after = GP.ApplyFocusKickOptions, gate = focus },
         -- Unset reads as 300 (off screen); a write that falls back, and the part reset, use 0.
         { "focusKickIconOffsetX", "slider", 300, "X", "MSUF2_FOCUS_KICK_X", range = { -500, 500, 1 }, writeDefault = 0,
             after = GP.ApplyFocusKickOptions, gate = focus },
@@ -327,6 +330,7 @@ local function RegisterFocusKick()
                     meta = meta, actionKey = meta.actionKey, setting = M.ControlSchema.FromMeta(meta), settingPath = meta.settingKey }
             end,
             action = function()
+                GP.SetG("focusKickIconAnchor", "none", "MSUF2_FOCUS_KICK_RESET", { castbar = true, preview = true })
                 GP.SetG("focusKickIconOffsetX", 300, "MSUF2_FOCUS_KICK_RESET", { castbar = true, preview = true })
                 GP.SetG("focusKickIconOffsetY", 0, "MSUF2_FOCUS_KICK_RESET", { castbar = true, preview = true })
                 GP.ApplyFocusKickOptions()
@@ -392,6 +396,9 @@ local function RegisterGCDBar()
             gate = detached },
         { "gcdBarHeight", "slider", 12, "Separate GCD bar height", "MSUF2_CASTBAR_GCD_HEIGHT", range = { 4, 50, 1 }, after = RefreshGCDLayout,
             gate = detached },
+        { "gcdBarAnchor", "dropdown", "none", "Anchor", "MSUF2_CASTBAR_GCD_ANCHOR",
+            values = function() return M.FrameAnchorValues(GP.ReadG("gcdBarAnchor", "none"), "external:msuf.gcd:bar") end,
+            after = RefreshGCDLayout, gate = detached },
         { "gcdBarX", "slider", 0, "Separate GCD horizontal position", "MSUF2_CASTBAR_GCD_X", range = { -2000, 2000, 1 },
             after = RefreshGCDLayout, gate = detached },
         { "gcdBarY", "slider", -180, "Separate GCD vertical position", "MSUF2_CASTBAR_GCD_Y", range = { -1500, 1500, 1 },
@@ -416,7 +423,7 @@ end
 
 -- One tab of the "Other timer bars" section per timer; this list names each field once for every timer.
 -- on: the field that has to be on, named: the field that has to name a place.
-local function TimerFields(Preview)
+local function TimerFields(Preview, id)
     return {
         { "enabled", "switch", "Enable" },
         { "hideBlizzard", "flowToggle", "Hide Blizzard timer bar" },
@@ -425,6 +432,7 @@ local function TimerFields(Preview)
         { "warningPercent", "slider", "Warning threshold (%)", range = { 1, 100, 1 }, on = "lowWarning" },
         { "width", "slider", "Width", range = { 40, 1200, 1 }, on = "ownSize" },
         { "height", "slider", "Height", range = { 4, 100, 1 }, on = "ownSize" },
+        { "anchor", "dropdown", "Anchor", values = function() return M.FrameAnchorValues(MSUF.TimerBars.Get(id, "anchor")) end },
         { "x", "slider", "X", range = { -2000, 2000, 1 } },
         { "y", "slider", "Y", range = { -1200, 1200, 1 } },
         { "texture", "dropdown", "Timer bar texture", values = TextureItems("Same as castbar texture") },
@@ -460,9 +468,8 @@ end
 
 local function RegisterTimers()
     local Bars, Preview = MSUF.TimerBars, M.TimerBarPreview
-    local fields = TimerFields(Preview)
     for _, id in ipairs(Bars.Order) do
-        for _, field in ipairs(fields) do
+        for _, field in ipairs(TimerFields(Preview, id)) do
             if not field.counts or Bars.States[id].numbersAt then
                 local key, kind = field[1], field[2]
                 local enabled = TimerGate(Bars, id, field)

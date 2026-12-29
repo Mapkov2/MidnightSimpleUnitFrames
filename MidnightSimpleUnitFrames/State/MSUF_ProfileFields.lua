@@ -93,10 +93,10 @@ DeclareGeneral("castbarColors", [[
 -- indicator, the focus kick icon and the cast time switches.
 DeclareGeneral("castbars", [[
     showGCDBar showGCDBarSpell showGCDBarTime gcdBarCombatOnly gcdBarDetached gcdBarHeight gcdBarIdle
-    gcdBarOpacity gcdBarWidth gcdBarX gcdBarY kickReadyAnchor kickReadyAutoSize kickReadyOffsetX
+    gcdBarOpacity gcdBarWidth gcdBarAnchor gcdBarX gcdBarY kickReadyAnchor kickReadyAutoSize kickReadyOffsetX
     kickReadyOffsetY kickReadyShowArena kickReadyShowBoss kickReadyShowFocus kickReadyShowNameplates kickReadyShowTarget
     kickReadySize kickReadyStyle kickReadyTimeMarker kickReadyTimeSegment enableFocusKickIcon
-    focusKickIconHeight focusKickIconOffsetX focusKickIconOffsetY focusKickIconShape focusKickIconWidth
+    focusKickIconHeight focusKickIconAnchor focusKickIconOffsetX focusKickIconOffsetY focusKickIconShape focusKickIconWidth
     focusKickShowCastbar focusKickTextSize showPlayerCastTime showTargetCastTime showFocusCastTime
 ]])
 -- Unit frame settings whose names read like colours to the fallback rule.

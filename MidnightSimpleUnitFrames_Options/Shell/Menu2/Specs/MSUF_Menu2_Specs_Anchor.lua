@@ -206,6 +206,33 @@ function Specs.AddCooldownLayout(part, source)
     Add("cooldownAnchorPosition", alignLabel, "cooldown_alignment", "dropdown", CooldownAnchorEnabled)
     Add("cooldownAnchorLayoutY", originLabel, "cooldown_origin", "textinput", OriginAvailable)
 end
+-- Read labels only when a selector opens. Opening it must never construct live or preview frames.
+function M.FrameAnchorValues(selected, exclude, chat)
+    local registry = MSUF.EditModeController.Registry
+    local values, found = M.ValueTextList("none", "None"), selected == "none"
+    local keys = registry.Order()
+    for i = 1, #keys do
+        local key = keys[i]
+        if key ~= exclude and registry.IsAnchorTarget(key) then
+            local element = registry.Get(key)
+            local label = M.Tr(element.label)
+            if element.externalPublicElement then label = M.Tr(element.group) .. " - " .. label end
+            values[#values + 1] = { value = key, text = label, translate = false }
+            if key == selected then found = true end
+        end
+    end
+    if chat then
+        values[#values + 1] = { value = "chat", text = "Chat" }
+        if selected == "chat" then found = true end
+    end
+    if not found and type(selected) == "string" and selected ~= "" then
+        local element = registry.Get(selected)
+        values[#values + 1] = { value = selected, disabled = true, translate = false,
+            text = M.Format("%s (unavailable on this client)", element and M.Tr(element.label) or M.Tr("Anchor")) }
+    end
+    return values
+end
+
 -- The one Cooldown Manager switch (a global key) and its layout sit in every unit frame's Whole frame > Position, under the catalog
 -- alias of that unit; All frames lists them no more (EditorRoutes.MovedFromAllFrames).
 function Specs.AddCooldownAnchor(part, scope)

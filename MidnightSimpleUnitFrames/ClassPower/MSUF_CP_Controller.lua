@@ -1381,6 +1381,7 @@ local function FullRefresh()
         Refresh.HideClassPower(playerFrame, cpHeight)
     end
 
+    if MSUF.UF.RefreshAnchor then MSUF.UF.RefreshAnchor("classpower") end
     Refresh.ApplyAltMana(playerFrame, amEnabled, inEditMode)
     CP.RefreshDruidFormStack("all", inEditMode)
 
@@ -1865,6 +1866,11 @@ eventFrame:SetScript("OnEvent", ClassPowerOnEvent)
 CP.SyncControllerEvents(true)
 
 --- Public API (for Options, Edit Mode, and other modules)
+
+-- A hidden fallback or an edit-only sample is not a live resource anchor.
+function MSUF.ClassPowerConfig.AnchorFrame()
+    if CP.visible and CPConfig.ClassPowerEnabled() then return CP.container end
+end
 
 CP.IsRuntimeActive = function()
     return CP.visible == true

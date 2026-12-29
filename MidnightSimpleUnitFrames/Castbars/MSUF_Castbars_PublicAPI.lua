@@ -46,6 +46,10 @@ function Frames.Register(kind, index, frame)
         pool[index or 1] = frame
     else
         Frames[kind] = frame
+        if kind == "player" or kind == "target" or kind == "focus" then
+            local refresh = MSUF.UF and MSUF.UF.RefreshAnchor
+            if refresh then refresh("castbar_" .. kind) end
+        end
     end
     return frame
 end

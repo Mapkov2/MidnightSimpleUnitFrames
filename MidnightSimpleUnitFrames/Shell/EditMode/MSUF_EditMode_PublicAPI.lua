@@ -176,7 +176,7 @@ local function SyncHistory()
 end
 
 local CALLBACKS = {
-    "isEnabled", "peekFrame", "getPosition", "setPosition", "captureState", "restoreState", "movePosition",
+    "isEnabled", "peekFrame", "getAnchorFrame", "getPosition", "setPosition", "captureState", "restoreState", "movePosition",
     "resetPosition", "getInspectorValues", "onSelect", "openSettings", "onSessionChanged", "isPositionLocked",
 }
 
@@ -304,6 +304,14 @@ local function PeekFrame(record)
     return ok and frame or nil
 end
 
+local function AnchorReader(record)
+    if not record.getAnchorFrame then return end
+    return function()
+        local ok, frame = Invoke(record, "getAnchorFrame")
+        if ok then return frame end
+    end
+end
+
 local function Add(record)
     records[record.key] = record
     owners[record.owner] = owners[record.owner] or {}
@@ -316,6 +324,7 @@ local function Add(record)
         canReset = type(record.resetPosition) == "function",
         canOpenSettings = type(record.openSettings) == "function",
         getFrame = function() return Frame(record) end,
+        getAnchorFrame = AnchorReader(record),
         peekFrame = type(record.peekFrame) == "function" and function() return PeekFrame(record) end or nil,
         isEnabled = function() return Enabled(record) end,
         getInspectorValues = function()
@@ -447,6 +456,7 @@ end
 function API.RefreshElement(owner, id)
     local record = Record(owner, id)
     if not record then return false, "not_registered" end
+    if record.getAnchorFrame then EM2.Registry.RefreshAnchor(record.key) end
     Refresh()
     if record.isPositionLocked then RefreshPositionLockPopup(record.owner, record.key) end
     return true

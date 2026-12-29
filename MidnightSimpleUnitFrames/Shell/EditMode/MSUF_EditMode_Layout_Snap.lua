@@ -268,6 +268,8 @@ end
 --- Boss 2-5 and the other arena frames are not anchored to the first one.
 local function RidesOnDrag(frame, item)
     if RidesOn(frame, item.bar, 1) then return true end
+    -- Castbars can drag a preview while followers track the real bar.
+    if item.liveBar and RidesOn(frame, item.liveBar, 1) then return true end
     local family = item.isBossLayout and "boss" or item.isArenaLayout and "arena"
     for i = 2, family and 5 or 0 do
         local other = MSUF.UF.frames[family .. i]
@@ -275,6 +277,8 @@ local function RidesOnDrag(frame, item)
     end
     return false
 end
+
+Snap.RidesOnDrag = RidesOnDrag
 
 local function MovesWith(d, key, frame)
     local members = d.members

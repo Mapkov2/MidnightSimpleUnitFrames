@@ -62,7 +62,7 @@ local function DragStop(frame)
     frame:StopMovingOrSizing()
     if not Bars.IsPreview() or MSUF.Util.InCombat() then return end
     local x, y = frame:GetCenter()
-    local cx, cy = UIParent:GetCenter()
+    local cx, cy = (Bars.States[frame.timerID].anchorFrame or UIParent):GetCenter()
     if Bars.IsPublicNumber(x) and Bars.IsPublicNumber(y) and Bars.IsPublicNumber(cx) and Bars.IsPublicNumber(cy) then
         MSUF.Require("MSUF_EM_UndoBeginChange", FILE)("castbar", MSUF.Translate(Bars.Labels[frame.timerID]), "Move")
         Bars.SavePosition(frame.timerID, x - cx, y - cy)
@@ -94,7 +94,15 @@ function Bars.ApplyStyle(state)
     frame:StopMovingOrSizing()
     frame:ClearAllPoints()
     if state.previewOnly then frame:SetPoint("CENTER", frame:GetParent(), "CENTER", 0, 0)
-    else frame:SetPoint("CENTER", UIParent, "CENTER", state.x, state.y) end
+    else
+        if state.enabled and state.anchor and state.anchor ~= "none" then
+            state.anchorFrame = MSUF.EditModeController.Registry.AnchorParent(frame, state.anchor, "CENTER")
+        elseif state.anchorFrame then
+            MSUF.EditModeController.Registry.ReleaseAnchor(frame)
+            state.anchorFrame = nil
+        end
+        frame:SetPoint("CENTER", state.anchorFrame or UIParent, "CENTER", state.x, state.y)
+    end
     frame:EnableMouse(not state.previewOnly and Bars.IsPreview())
     Castbars.Visuals.RefreshCastbarFrame(frame, "player", TextSource(state, general))
     ApplyOwnTextures(state, frame)

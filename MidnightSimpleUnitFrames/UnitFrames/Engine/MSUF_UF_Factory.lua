@@ -222,6 +222,12 @@ local function AnchorDependsOn(region, target, state, depth)
   end
   if not Factory.AnchorRegionReadable(region) then return FinishAnchorDependencyCheck(state, region, true) end
   state[region] = ANCHOR_CHECK_VISITING
+  if state.follow and type(region) == "table" then
+    local followed = rawget(region, "_msufFollows")
+    if (issecretvalue and issecretvalue(followed)) or (type(followed) == "table" and AnchorDependsOn(followed, target, state, depth)) then
+      return FinishAnchorDependencyCheck(state, region, true)
+    end
+  end
   local getNumPoints = region.GetNumPoints
   local getPoint = region.GetPoint
   if type(getNumPoints) == "function" and type(getPoint) == "function" then

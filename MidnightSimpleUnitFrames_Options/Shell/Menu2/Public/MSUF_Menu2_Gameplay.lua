@@ -57,13 +57,15 @@ end
 local function GameplayDeclarations(anchorValues,frameAnchors)
     local timerFormats = VT("none", "1:23", "square", "[1:23]", "round", "(1:23)", "curly", "{1:23}", "angle", "<1:23>")
     return {
-        combatTimerAnchor = { "dropdown", "combatTimerAnchor", nil, { "Anchor", anchorValues } },
+        combatTimerAnchor = { "dropdown", "combatTimerAnchor", nil, { "Anchor", anchorValues("combatTimerAnchor", "combat_timer") } },
         combatFontSize = { "slider", "combatFontSize", nil, { "Timer size", 10, 64, 1 } },
         lockCombatTimer = { "flowToggle", "lockCombatTimer", nil, { "Lock position" } },
         combatTimerClickThrough = { "flowToggle", "combatTimerClickThrough", nil, { "Click-through (ALT to drag when unlocked)" } },
         combatTimerBrackets = { "dropdown", "combatTimerBrackets", nil, { "Format", timerFormats } },
         combatOffsetX = { "slider", "combatOffsetX", nil, { "X", -800, 800, 1 } },
         combatOffsetY = { "slider", "combatOffsetY", nil, { "Y", -800, 800, 1 } },
+        combatStateAnchor = { "dropdown", "combatStateAnchor", nil, { "Anchor", anchorValues("combatStateAnchor", "combat_state") } },
+        playerTotemsAnchor = { "dropdown", "playerTotemsAnchor", nil, { "Anchor", anchorValues("playerTotemsAnchor") } },
         lockCombatState = { "flowToggle", "lockCombatState", nil, { "Lock position" } },
         combatStateFontSize = { "slider", "combatStateFontSize", nil, { "Text size", 10, 64, 1 } },
         combatStateDuration = { "slider", "combatStateDuration", nil, { "Duration (s)", 0.5, 5.0, 0.5 } },
@@ -135,7 +137,7 @@ local function GameplayContentWidth(ctx)
     return min(tonumber(M.formContentMaxWidth) or 980, tonumber(ctx.width) or 900)
 end
 local TOTEM_LAYOUT_KEYS = { "playerTotemsIconSize", "playerTotemsOffsetX", "playerTotemsOffsetY",
-    "playerTotemsAnchorFrom", "playerTotemsAnchorTo" }
+    "playerTotemsAnchor", "playerTotemsAnchorFrom", "playerTotemsAnchorTo" }
 -- Search metadata plus schema declaration for one totem button; only Preview reads runtime state.
 local function RegisterTotemButton(button, label, path, classification, domain, getState)
     local meta = Meta(path, classification)
@@ -364,6 +366,7 @@ local STATE_ROWS = {
     { "combatStateDuration", 2, -328, -152 },
     { "combatStateOffsetX", 1, -398, -238 },
     { "combatStateOffsetY", 2, -468, -238 },
+    { "combatStateAnchor", 1, -538, -312, 220, 220 },
 }
 local function BuildGameplayState(env, state, stacked)
     local controls = {}
@@ -372,7 +375,7 @@ local function BuildGameplayState(env, state, stacked)
         "Combat Enter/Leave text follows All frames.")
     local geo = SectionGeometry(env.ctx, state, 260)
     local x1, x2, w = Columns(stacked, geo)
-    AddCards(state, geo.cardW, stacked and { -38, 196, -250, 282 } or { -38, 136, -144, 154 })
+    AddCards(state, geo.cardW, stacked and { -38, 196, -250, 352 } or { -38, 136, -144, 228 })
     local enable = SwitchAt(env.ctx, state, "Combat Enter/Leave", x1, -40, min(270, w), "enableCombatStateText", env.apply, Meta("combat_state.enabled"))
     local lock = AddRow(env, controls, state, "lockCombatState", x2, stacked and -74 or -40)
     local inputW = stacked and w or min(220, w)
@@ -392,6 +395,7 @@ local TOTEM_ROWS = {
     { "playerTotemsIconSize", 2, -238, -84 },
     { "playerTotemsOffsetX", 2, -308, -168 },
     { "playerTotemsOffsetY", 2, -378, -252 },
+    { "playerTotemsAnchor", 1, -558, -300, 220, 220 },
 }
 local function BuildGameplayTotems(env, sec, stacked)
     local ctx, controls = env.ctx, {}
@@ -400,7 +404,7 @@ local function BuildGameplayTotems(env, sec, stacked)
     local description = TotemFrameAvailable()
         and "Uses Blizzard TotemFrame; MSUF only re-anchors it out of combat."
         or "Blizzard TotemFrame is not available on this client."
-    AddCards(sec, geo.cardW, stacked and { -38, 520 } or { -38, 276 })
+    AddCards(sec, geo.cardW, stacked and { -38, 584 } or { -38, 334 })
     LabelAt(sec, "Totem / Statue frame", x1, -38, min(360, stacked and geo.width - 60 or w), "GameFontNormalSmall", T.colors.text)
     LabelAt(sec, description, x1, -60, min(520, stacked and geo.width - 60 or geo.cardW - 32), "GameFontDisableSmall", T.colors.muted)
     local enable = SwitchAt(ctx, sec, "Blizzard TotemFrame", x1, -92, min(300, w), "enablePlayerTotems", env.apply, Meta("totem_frame.enabled"))
@@ -578,12 +582,9 @@ local function BuildGameplay(ctx)
         ApplyGameplay()
         for i = 1, #gates do gates[i]() end
     end
-    -- Only frames this client has (Classic Era has no Focus); a stored one stays listed, read-only.
-    local anchorItems = VT("none", "None", "player", "Player", "target", "Target", "focus", "Focus")
-    local function anchorValues()
-        local values = M.AnchorTargetValues(anchorItems, Gameplay().combatTimerAnchor)
-        values[#values + 1] = { value = "chat", text = "Chat" }
-        return values
+    local function anchorValues(setting, id)
+        local exclude = id and "external:msuf_gameplay:" .. id
+        return function() return M.FrameAnchorValues(Gameplay()[setting], exclude, setting == "combatTimerAnchor") end
     end
     local env = { ctx = ctx, b = b, apply = ApplyGameplayUI, gates = gates,
         declarations = GameplayDeclarations(anchorValues, M.UnitSectionsShared.PointValues()) }
@@ -593,8 +594,8 @@ local function BuildGameplay(ctx)
     local first, later = { shell = Shell }, { shell = Shell, deferOpen = true }
     --- Old order: Combat Timer, Combat Enter/Leave, Class-specific toggles, Combat Crosshair.
     OpenSection(env, first, "gameplay_timer", "Combat Timer", 656, 484, true, BuildGameplayTimer)
-    OpenSection(env, later, "gameplay_state", "Combat Enter/Leave", 580, 340, false, BuildGameplayState)
-    OpenSection(env, later, "gameplay_class_specific", "Class-specific toggles", 620, 390, false, BuildGameplayTotems)
+    OpenSection(env, later, "gameplay_state", "Combat Enter/Leave", 650, 414, false, BuildGameplayState)
+    OpenSection(env, later, "gameplay_class_specific", "Class-specific toggles", 684, 448, false, BuildGameplayTotems)
     OpenSection(env, later, "gameplay_crosshair", "Combat Crosshair", 800, 588, false, BuildGameplayCrosshair)
     ctx:SetContentHeight(math.abs(b.y) + 42)
 end

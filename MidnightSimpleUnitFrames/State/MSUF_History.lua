@@ -1230,7 +1230,7 @@ local function FlushApplyServiceNow()
     return true
 end
 local FOCUS_INTERRUPT_SETTINGS = { "enableFocusKickIcon", "focusKickShowCastbar", "focusKickIconShape", "focusKickIconWidth",
-    "focusKickIconHeight", "focusKickIconOffsetX", "focusKickIconOffsetY", "focusKickTextSize" }
+    "focusKickIconHeight", "focusKickIconAnchor", "focusKickIconOffsetX", "focusKickIconOffsetY", "focusKickTextSize" }
 -- Settings of general, or of the root an entry names.
 local SETTER_ONLY_SETTINGS = {
     msufUiScale = { "MSUF_ApplyMsufScale", "scale" },

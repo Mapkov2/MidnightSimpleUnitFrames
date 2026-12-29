@@ -44,7 +44,7 @@ local stages = {
         gcdBarIdle = false,
         gcdBarOpacity = 100,
         gcdBarWidth = 180,
-        gcdBarX = 0,
+        gcdBarAnchor = "none", gcdBarX = 0,
         gcdBarY = -180,
         showGCDBar = false,
         showGCDBarSpell = true,
@@ -168,7 +168,7 @@ local stages = {
     ["bars_17"] = {
         enableFocusKickIcon = false,
         focusKickIconHeight = 40,
-        focusKickIconOffsetX = 300,
+        focusKickIconAnchor = "none", focusKickIconOffsetX = 300,
         focusKickIconOffsetY = 0,
         focusKickIconWidth = 40,
         focusKickShowCastbar = false,
@@ -821,7 +821,7 @@ local values = {
     },
     GCD = {
         gcdBarCombatOnly = false, gcdBarDetached = false, gcdBarHeight = 12, gcdBarIdle = false, gcdBarOpacity = 100, gcdBarWidth = 180,
-        gcdBarX = 0, gcdBarY = -180, kickReadyTimeMarker = false,
+        gcdBarAnchor = "none", gcdBarX = 0, gcdBarY = -180, kickReadyTimeMarker = false,
     },
     ArenaTrinket = { showTrinket = true, trinketSize = 20, trinketAnchor = "RIGHT", trinketOffsetX = 4, trinketOffsetY = 0, trinketLayer = 10 },
     PetHappiness = {
@@ -980,6 +980,7 @@ Schema.ReadDefaults = {
     gameplay = {
         combatFontSize = 24, combatOffsetX = 0, combatOffsetY = -200, combatStateDuration = 1.5, combatStateEnterText = "+Combat",
         combatStateFontSize = 24, combatStateLeaveText = "-Combat", combatStateOffsetX = 0, combatStateOffsetY = 80,
+        combatStateAnchor = "none", playerTotemsAnchor = "player",
         combatTimerAnchor = "none", combatTimerBrackets = "none", combatTimerClickThrough = false, crosshairSize = 40, crosshairThickness = 3,
         enableCombatCrosshair = false, enableCombatCrosshairMeleeRangeColor = false, enableCombatStateText = false,
         enableCombatTimer = false, enablePlayerTotems = false, lockCombatState = false, lockCombatTimer = false,

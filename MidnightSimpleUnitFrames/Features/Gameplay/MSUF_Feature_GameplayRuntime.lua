@@ -538,6 +538,23 @@ CombatStateOnEvent = function(event)
     end
 end
 
+local Registry = MSUF.EditModeController.Registry
+local function PlaceGameplay(frame, anchor, point, x, y)
+    if frame._msufAppliedAnchor == anchor and frame._msufAppliedAnchorPoint == point
+        and frame._msufAppliedPositionX == x and frame._msufAppliedPositionY == y then return end
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", anchor, point, x, y)
+    frame._msufAppliedAnchor, frame._msufAppliedAnchorPoint = anchor, point
+    frame._msufAppliedPositionX, frame._msufAppliedPositionY = x, y
+end
+
+local function ApplyCombatStatePosition(g)
+    if not stateFrame or stateFrame._msufDragging then return end
+    g = g or GameplayDefaults()
+    local anchor = Registry.AnchorParent(stateFrame, g.enableCombatStateText and g.combatStateAnchor, "CENTER")
+    PlaceGameplay(stateFrame, anchor, "CENTER", tonumber(g.combatStateOffsetX) or 0, tonumber(g.combatStateOffsetY) or 80)
+end
+
 EnsureCombatStateText = function()
     if stateText then return end
 
@@ -545,20 +562,14 @@ EnsureCombatStateText = function()
 
     if not stateFrame then
         stateFrame = CreateMovableGameplayFrame("MSUF_CombatStateFrame", 220, 60)
-        local startX, startY = tonumber(g.combatStateOffsetX) or 0, tonumber(g.combatStateOffsetY) or 80
-        stateFrame:SetPoint("CENTER", UIParent, "CENTER", startX, startY)
-        stateFrame._msufAppliedPositionX = startX
-        stateFrame._msufAppliedPositionY = startY
+        ApplyCombatStatePosition(g)
         SetupArrowNudge(stateFrame,
             function(self, dx, dy)
                 local db = GameplayDefaults()
                 if db.lockCombatState then return false end
                 db.combatStateOffsetX = RoundInt((tonumber(db.combatStateOffsetX) or 0) + (dx or 0))
                 db.combatStateOffsetY = RoundInt((tonumber(db.combatStateOffsetY) or 80) + (dy or 0))
-                self:ClearAllPoints()
-                self:SetPoint("CENTER", UIParent, "CENTER", db.combatStateOffsetX, db.combatStateOffsetY)
-                self._msufAppliedPositionX = db.combatStateOffsetX
-                self._msufAppliedPositionY = db.combatStateOffsetY
+                ApplyCombatStatePosition(db)
                 SyncGameplayPanel()
                 CheckpointHistory("Combat enter/leave position", "gameplay:combatState:position")
                 return true
@@ -578,14 +589,9 @@ EnsureCombatStateText = function()
             if not MSUF.EditModeKinds.EndGameplayDrag(self) then return end
 
             local db = GameplayDefaults()
-            StoreCenteredOffset(self, db, "combatStateOffsetX", "combatStateOffsetY")
-            -- Re-anchor to the stored (rounded) offsets and sync the applied cache, otherwise the
-            -- next ApplyCombatStatePosition sees stale values and snaps the frame back.
-            self:ClearAllPoints()
-            self:SetPoint("CENTER", UIParent, "CENTER", tonumber(db.combatStateOffsetX) or 0, tonumber(db.combatStateOffsetY) or 80)
-            self._msufAppliedPositionX = tonumber(db.combatStateOffsetX) or 0
-            self._msufAppliedPositionY = tonumber(db.combatStateOffsetY) or 80
-
+            StoreCenteredOffset(self, db, "combatStateOffsetX", "combatStateOffsetY", self._msufAppliedAnchor)
+            self._msufAppliedAnchor = nil
+            ApplyCombatStatePosition(db)
             SyncGameplayPanel()
             SelectNudgeFrame(self, true)
             CommitHistory(self)
@@ -605,16 +611,6 @@ EnsureCombatStateText = function()
     ClearCombatStateText()
 end
 
-local function ApplyCombatStatePosition(g)
-    if not stateFrame or stateFrame._msufDragging then return end
-    g = g or GameplayDefaults()
-    local x, y = tonumber(g.combatStateOffsetX) or 0, tonumber(g.combatStateOffsetY) or 80
-    if stateFrame._msufAppliedPositionX == x and stateFrame._msufAppliedPositionY == y then return end
-    stateFrame:ClearAllPoints()
-    stateFrame:SetPoint("CENTER", UIParent, "CENTER", x, y)
-    stateFrame._msufAppliedPositionX = x
-    stateFrame._msufAppliedPositionY = y
-end
 
 local function PlayerNamePlate()
     local api = C_NamePlate
@@ -825,78 +821,30 @@ local function ApplyLockState()
     end
 end
 
-local function ValidateCombatTimerAnchor(v)
-    if v == "player" or v == "target" or v == "focus" or v == "chat" then
-        return v
-    end
-    return "none"
-end
-
 local function GetCombatTimerAnchorFrame(g)
-    local key = ValidateCombatTimerAnchor(g and g.combatTimerAnchor)
-    if key == "none" then
-        return UIParent
+    local key = g and g.enableCombatTimer and g.combatTimerAnchor
+    if key == "chat" then
+        Registry.ReleaseAnchor(combatFrame)
+        return ChatFrame1 or UIParent
     end
-    if key == "chat" then return ChatFrame1 or UIParent end
-    local uf = MSUF and MSUF.UF
-    local frame = uf and type(uf.GetFrame) == "function" and uf.GetFrame(key) or nil
-    local list = uf and uf.frames
-    return frame or (list and list[key]) or (_G and _G["MSUF_" .. key]) or UIParent
+    return Registry.AnchorParent(combatFrame, key, "CENTER")
 end
 
 local function CombatTimerAnchorPoint(g, anchor)
     return g.combatTimerAnchor == "chat" and anchor ~= UIParent and "TOPRIGHT" or "CENTER"
 end
 
-local MAX_ANCHOR_RETRIES = 10
-local ApplyCombatTimerAnchor
-local function RetryCombatTimerAnchor()
-    if combatFrame then
-        combatFrame._msufAnchorRetryPending = nil
-        ApplyCombatTimerAnchor(nil, true)
-    end
-end
-
-ApplyCombatTimerAnchor = function(g, fromRetry)
-    if not combatFrame then return end
-
-    if combatFrame._msufDragging then return end
-
-    if not fromRetry then combatFrame._msufAnchorRetries = 0 end
+local function ApplyCombatTimerAnchor(g)
+    if not combatFrame or combatFrame._msufDragging then return end
     g = g or GameplayDefaults()
     local anchor = GetCombatTimerAnchorFrame(g)
-    local anchorPoint = CombatTimerAnchorPoint(g, anchor)
-    local x, y = tonumber(g.combatOffsetX) or 0, tonumber(g.combatOffsetY) or 0
-
-    if combatFrame._msufAppliedAnchor ~= anchor or combatFrame._msufAppliedAnchorPoint ~= anchorPoint
-        or combatFrame._msufAppliedPositionX ~= x
-        or combatFrame._msufAppliedPositionY ~= y
-    then
-        combatFrame:ClearAllPoints()
-        combatFrame:SetPoint("CENTER", anchor, anchorPoint, x, y)
-        combatFrame._msufAppliedAnchor = anchor
-        combatFrame._msufAppliedAnchorPoint = anchorPoint
-        combatFrame._msufAppliedPositionX = x
-        combatFrame._msufAppliedPositionY = y
-    end
-    local textPoint = anchorPoint == "TOPRIGHT" and "RIGHT" or "CENTER"
+    local point = CombatTimerAnchorPoint(g, anchor)
+    PlaceGameplay(combatFrame, anchor, point, tonumber(g.combatOffsetX) or 0, tonumber(g.combatOffsetY) or 0)
+    local textPoint = point == "TOPRIGHT" and "RIGHT" or "CENTER"
     if timerText and timerText._msufCombatTextPoint ~= textPoint then
         timerText:ClearAllPoints()
         timerText:SetPoint(textPoint, combatFrame, "CENTER", 0, 0)
         timerText._msufCombatTextPoint = textPoint
-    end
-
-    local want = ValidateCombatTimerAnchor(g.combatTimerAnchor)
-    if want ~= "none" and anchor == UIParent and g.enableCombatTimer
-        and MSUF.Client.SupportsUnit(want) then
-        local retries = (combatFrame._msufAnchorRetries or 0) + 1
-        if retries <= MAX_ANCHOR_RETRIES and not combatFrame._msufAnchorRetryPending then
-            combatFrame._msufAnchorRetries = retries
-            combatFrame._msufAnchorRetryPending = true
-            C_Timer.After(0.2, RetryCombatTimerAnchor)
-        end
-    else
-        combatFrame._msufAnchorRetries = 0
     end
 end
 
@@ -1098,6 +1046,7 @@ local function ApplyCombatStateText(g)
         BusUnregister("PLAYER_REGEN_DISABLED", "MSUF_COMBAT_STATE")
         BusUnregister("PLAYER_REGEN_ENABLED", "MSUF_COMBAT_STATE")
         CancelCombatStateClear()
+        ApplyCombatStatePosition(g)
     end
     ClearCombatStateText()
     SetCombatStateClickThrough(false)
@@ -1208,6 +1157,8 @@ ApplyGameplayNow = function()
 
     ApplyCombatTimer(g)
     ApplyCombatStateText(g)
+    Registry.RefreshAnchor("external:msuf_gameplay:combat_timer")
+    Registry.RefreshAnchor("external:msuf_gameplay:combat_state")
     ApplyCombatCrosshair(g)
     local applyTotems = MSUF.MSUF_Gameplay_PlayerTotems_Apply
     if applyTotems then applyTotems(g) end
@@ -1326,6 +1277,8 @@ do
 end
 
 local function StopGameplayModule()
+    Registry.ReleaseAnchor(combatFrame)
+    Registry.ReleaseAnchor(stateFrame)
     _StopCombatTimerTick()
     UnregisterGameplayEventBus(true, true)
     if SyncGameplaySpecEvents then SyncGameplaySpecEvents({}) end
@@ -1374,6 +1327,7 @@ do
             api.RegisterElement("msuf_gameplay", {
                 id = id, label = title, group = "MSUF Gameplay", order = 90,
                 getFrame = resolve, isEnabled = function() return GetGameplayDB()[enabledKey] == true end,
+                getAnchorFrame = function() if GetGameplayDB()[enabledKey] then return resolve() end end,
                 getPosition = Read, setPosition = Write,
                 openSettings = function(_, context)
                     em.Util.SetMenuFocusRequest({ key = context.key, pageKey = "gameplay",

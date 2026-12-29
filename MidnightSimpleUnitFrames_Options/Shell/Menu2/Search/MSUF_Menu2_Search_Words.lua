@@ -7599,6 +7599,15 @@ menu2.uf_*.unit.texture_layer.returnflash
 menu2.uf_*.unit.texture_layer.shieldpulse
 menu2.uf_*.unit.texture_layer.transition
 menu2.uf_*.unit.texture_layer.transitionspeed
+menu2.gameplay.advanced.setting.combat.state.anchor
+menu2.gameplay.advanced.setting.player.totems.anchor
+menu2.opt.castbar.global.focus.kick.focus.kick.icon.anchor
+menu2.opt.castbar.global.gcd.gcd.bar.anchor
+menu2.opt.castbar.global.timers.battle.anchor
+menu2.opt.castbar.global.timers.breath.anchor
+menu2.opt.castbar.global.timers.countdown.anchor
+menu2.opt.castbar.global.timers.fatigue.anchor
+menu2.opt.castbar.global.timers.feign.anchor
 ]]
     Data.LOCALE_SETTING_WORDS = [[
  einblenden auftauchen bewegung effekt erscheinen schweben huepfen gleiten fliegen schieben pop aufpoppen sanft springen flackern poppen |
@@ -10065,14 +10074,23 @@ menu2.uf_*.unit.texture_layer.transitionspeed
  absorption schildgewinn pulsieren barriere schutzschild aufleuchten absorb heilung |
  ausblenden einschieben richtung kampfbeginn herausfahren gleiten einblenden animation |
  tempo schneller langsamer dauer zeit einblendgeschwindigkeit schieben kampfwechsel |
+ kampftext anheften kampfbeginn andocken kampfende befestigen spieler ziel meldung verschieben status fixieren fokus |
+ totemleiste anheften schamane symbole totemtimer verschieben spieler ziel fokus icons andocken laufzeit befestigen |
+ kick symbol unterbrechung anheften fokusrahmen an zauberleiste ziel bereitschaft fixieren icon andocken kicktimer verschieben |
+ globale abklingzeit globaler cooldown an zauberleiste spieler ziel fokus andocken abklingzeitleiste verschieben |
+ schlachtfeld timer arena start kampfbeginn verschieben spieler ziel fokus startzeit fixieren andocken |
+ luftleiste tauchen unter wasser sauerstoff verschieben spieler ziel fokus atemleiste andocken |
+ pulltimer anheften pull timer bereit schlachtzug spieler ziel fokus zeit |
+ erschoepfungsleiste offenes meer weit draussen rueckkehr timer spieler ziel fokus warnung andocken |
+ totstellen timer jaeger scheintod leiste dauer anheften spieler ziel fokus andocken |
 ]]
     Data.LOCALE_SETTING_DISTINCT = [[
 10 100 100000 100k 1080 12k 1k 1m 20er 2160p 2973 2d 2k 30 3d 40er 5er 90 ab abbau abbild abblenden abbrechbar abbrechbarer abbrechen abbrecher abbruch
 abbruchbar abbruchfaehig abbruchfarbe abbruchsymbol abbruchzaehler abc abdecken abdunkeln abdunkelung abdunklung abfall abfallend abfluss abfolge abfragerate
 abgang abgangsfarbe abgeblendet abgebrochen abgedunkelt abgedunkelte abgekoppelt abgekuerzt abgeloest abgemeldet abgemeldete abgerundet abgerundete abgerundetes
 abgeschraegt abgetrennt abgleich abgleichen abgrenzung abhaengen abhaengig abheften abkling abklingbild abklingen abklingfarbe abklingkreis abklingrichtung
-abklingring abklingwischer abklingzeit abkoppeln abkuehl abkuehlbild abkuehlung abkuerzen abkuerzung ablaeuft ablauf ablaufabhaengig ablaufen ablaufzahl
-ablaufzeit abloesen abmessung abnabeln abnahme abnehmen abnehmend abruecken abrunden abrundung abschaffen abschalten abschied abschiedshinweis
+abklingring abklingwischer abklingzeit abklingzeitleiste abkoppeln abkuehl abkuehlbild abkuehlung abkuerzen abkuerzung ablaeuft ablauf ablaufabhaengig ablaufen
+ablaufzahl ablaufzeit abloesen abmessung abnabeln abnahme abnehmen abnehmend abruecken abrunden abrundung abschaffen abschalten abschied abschiedshinweis
 abschiedsnachricht abschiedstext abschliessen abschluss abschlussfarbe abschlusstoenung abschlusston abschlusswelle abschneiden abschnitt abschnitte
 abschraegung abseits absender absenken absinken absolut absorb absorbschild absorption absorptionsbalken absorptionsschild abspalten abspaltung abspeichern
 abstammung abstammungstext abstand absteigend abstimmen abstufung abteiler abteilung abtragen abtrennen abwaerts abwaertslauf abwarten abwehr abwehrkraefte
@@ -10169,321 +10187,321 @@ energieverlauf energiewert energiezahlen energieziffer eng enger engine englisch
 entferner entfernt entfernung entleeren entspannen entspannt entwickler entzauber entzauberbar entzauberbaren entzaubern entzauberung erd erdbraun erde ereignis
 erfahrung erfahrungsbalken erfahrungsbonus erfassen erfasst ergaenzen ergaenzung ergebnis erhoehen erholen erholt erholung erinnern erinnerung erkannt erkennbar
 erkennen erkennt erkennung erkennungsart erklaeren erklaerung erlauben erlaubt erleiden ermaechtigte ermuedung erneuerbar erneuern erneuerung ernte erreichbar
-ersatz ersatzort ersatzton erscheinen erscheint erscheinungsbild erscheinzeit ersetzen erst erste erstellen ersteller ersten erster erstes ertrinken
-ertrinkwarnung erwartet erwarteter erwartung erweitert erweiterung erzeugt erzwingen erzwungen esc escape essenz essenzen etage etikett eule eulen eulenform
-eulengestalt ewige ewiger exakt expandieren experten export exportieren exportierten externe extra extrabalken extras extrem fabrikreset fach fade fadenkreuz
-faehigkeit faehigkeiten faehigkeitsbild faehigkeitscode faehnchen faenger faengt faerben faerbt faerbung fahne fahnensymbol fahrt fahrzeug faktor fallback
-fallend fallensteller fangen farb farbart farbauswahl farbbalken farbcode farbe farbeinstellungen farben farbenblind farbenblindheit farbflaeche farbfluss
-farbgebung farbherkunft farbig farbiger farblich farbmethode farbmodus farbpalette farbquelle farbregel farbsammlung farbsatz farbschema farbschicht farbset
-farbskala farbsorte farbstich farbstil farbstufen farbtest farbtoene farbton farbtyp farbuebergang farbumschlag farbverlauf farbwaehler farbwahl farbwechsel
-fassung fast fatigue faustkaempfer fausttraeger favorit favoriten fehde fehlend fehlende fehler fehlt feign fein feinabstimmung feind feindbeschriftung
-feindbuff feinde feinden feindlich feindliche feindmarke feindschrift feindton feine feineinstellung feiner feinjustierung feinkorrektur feinprozent feinton
-feinzahl fel feld feldanzahl felder feldgrund feldton feldzahl felklinge fellform fenster fensterbreite fensterebene fensterfarbe fenstergroesse fenstern
-fenstername fensterzeit fensterzoom fern fernangriff ferne ferner fernkaempfer fernkampf fernseher fernton fernwaffe fertig fertige fertiges fesseln fest feste
-fester festes festgelegt festgenagelt festgesetzt festgroesse festhalten festheften festkleben festlegen festmachen festnageln festpunkt festsetzen feststellen
-fett feuer feuerfarbe feuerschwinge feuerstaub feuerzauber fhd fieber fight fighten figur figurart figurbild figuren figurenart figurenfarbe figurenform
-figurenname figurenrahmen figurfarbe figurfenster figurform figurgrund figurkopf figurname figuroptik film filmclips filmsequenz filter filterliste filtern
-filterung finale finaler finisher fix fixe fixieren fixiert fixierter fixpunkt flach flache flacher flackern flaeche flaechen flaechenangriff flaechenfarbe
-flaechenmuster flaechenschlag flaechenstruktur flaechenton flagge flaggen flaggensymbol flamme flammen flash fliegen flieger fliessen fliessend fliessende
-fliesst flip flirren flott fluch fluchbringer fluchfarbe fluchmagie flueche fluegel fluessig fluestern flug flussrichtung flut focus fokus fokusfarbe
-fokusfenster fokusframe fokuspunkt fokusrahmen fokussieren fokusziel folge folgeglied folgen folgende folie fond fondton font fontwahl fork form format formen
-formwechsel fortlaufende fortschritt fortschrittsbalken fortschrittsfarbe forum fragezeichen fraktion fraktionsabzeichen fraktionsbild fraktionszeichen frame
-frames frei freie freier freigeben freihalten freimachen freiraum freischalten freistehend freistellen fremd fremdaura fremde fremden fremder fremdes
-fremdschutz frequenz freund freunde freunden freundlich freundliche freundlicher frieden friedlich frisch frisches frontleute frontlinie frost frostritter
-frueher frueheren fu fuehlen fuehrt fuehrung fuehrungskraft fuehrungslinien fuell fuellart fuellbalken fuellbild fuellbilder fuelle fuellen fuellfarbe fuellform
-fuellgrafik fuelllogik fuellmethode fuellmodus fuellmuster fuellrichtung fuellseite fuellstand fuellstil fuellstruktur fuellton fuelltyp fuellung fuellweg
-fuellweise fuenf fuenfer fuenffach fuenfte fuenfter fuge full funke funkel funkeln funken funkenpunkt funktion funktionen furcht fusslinie fusszeile gabe
-galerie gange ganze ganzer ganzes ganzzahlig gap gasthaus gauner gaunerfarbe gcd geballt geber gebiet gebrechen gebunden gecastet gedaempft gedaempfte
-gedankenbalken gedankenleiste gedreht gedrungen gefaehrlich gefaehrliche gefaehrlichste gefaehrt gefaehrte gefaehrten gefaerbt gefaess gefahr gefahrenfarbe
-gefahrfarbe gefahrlos gefallen gefallene gefangen gefecht gefechten gefechtsmodus gefechtsschrift gefechtsuhr gefechtszaehler gefechtszahl gefechtszeichen
-gefechtszeit gefesselt gefuellt gefuellte gefuellter gegangene gegenheilung gegenrichtung gegenschaden gegenseitig gegenstand gegenteilige gegenwirkung
-gegenziel gegner gegnerart gegnerbeschriftung gegnerische gegnerischer gegnerkante gegnerleiste gegnern gegnername gegnerrand gegnerring gegnerschaft
-gegnerschrift gegnerstufe gegnertoenung gegnerton gegnertyp gegnertypen gegnerzahl gegnerziffer geheime gehilfe geist geistbalken geister geisteranzeige
-geisterform geisterheld geisterschrift geistersymbol geisterwort geisterzustand geistesbalken geisteskennung geisteskraft geistesleiste geistleiste gekickt
-gekippt gekoppelt gekreuzte gekuerzt geladen gelb gelbe gelber gelbgruen geltungsbereich gemarkt gemeinsam gemeinsame gemeinschaft gemerkt gemerkter gemischt
-gemustert genaue genauer genauigkeit geneigt geneigte generell genug genutzt gepinnt geplante geplanter gequetscht geraete geraeusch geraeusche gereizter gering
-gerundet gesamt gesamtaufbau gesamte gesamter gesamtes gesamtform gesamtgroesse gesamthoehe gesamtlage gesamtschaden gesamtzoom geschlichen geschmeidig
-geschuetz geschuetzt geschwindigkeit gesichert gesicht gesichtsbild gesichtsfarbe gesichtsgrund gesichtsstil gesichtsunterlage gespenst gesperrt gespiegelt
-gestalt gestaltanzeige gestalten gestaltet gestaltung gesteuert gestochen gestoppt gestorben gestorbene gestreckt gestreift gesund gesundheit gesundheitsbalken
-gesundheitsfarbe gesundheitsleiste gesundheitsstand gesundheitston gesundheitszahl getarnt getoent getrennt getrennte getroffen gewaehlt gewaehlter gewaehltes
-gewinkelt gewinn gewirkt gewirkte gewirkter gewoehnlich gewoehnlicher gewoelbe gezaubert gezeichnet gg gift giftdauer gifte giftet giftfarbe giftgruen giftig
-giftton gilt github gitter gitterlinien gitterrahmen gladi gladiator gladiatorenmedaille gladiatorenmedaillon glaenzen glaenzend glaenzende glaenzender glaenzt
-glaette glaetten glaettung glanz glanzbalken glanzbild glanzeffekt glanzlicht glanzmuster glanzpunkt glanzpunkte glanzstaerke glanzstreifen glanzwelle glasur
-glatt glatte gleiche gleicher gleiches gleichfarbig gleichmaessig gleichschalten gleichstark gleichstarker gleichwertig gleichzeitig gleitbalken gleiten
-gleitend gleitende gleitender glied glimmen glimmer glimmern glimmfarbe glitzer glitzern glitzerpunkte global globale globaler gloss glossy glow glueck
-gluecklich gluehen gluehend gluehende gluehfarbe gluehfunken gluehstaerke gluehstrahl glut gnosis goal gold golden goldener goldfarbe goldgelb goldglanz goldig
-goldklammer goldlinie goldrahmen goldschein goldschimmer goldstrahl goldstreifen goldtoenung goldton grab grad gradient grafik grafikpaket grafikstil grau graue
-grauer gray grell grenze grenzlinie grenzprozent grenzwert grey grid grid2 grob groesse groessen groessenfaktor groesser groessere gross grosse grossen grosser
-grosses grossgegner grossgruppe gruen gruenbereich gruene gruener gruenes gruenfarbe gruenlicher gruenphase gruenton gruenwald grund grundaussehen grundbild
-grundeinstellung grundfarbe grundfarben grundflaeche grundform grundfuellung grundgrau grundierung grundlage grundmuster grundpause grundsaetzlich grundset
-grundtakt grundton grundzeit gruppe gruppen gruppenabstand gruppenanzeige gruppenauren gruppenaussehen gruppenbann gruppenbild gruppenbuffs gruppenfenster
-gruppenform gruppenframes gruppenfuehrer gruppenhilfe gruppenkampf gruppenkanten gruppenleiter gruppenmitglieder gruppenmodus gruppenname gruppennummer
-gruppenoptik gruppenportraets gruppenrahmen gruppenraster gruppenwahl gruppenzahl gruppenzeichen gruppieren gruppierung gruss guides gut gute gutmuetige
-haekchen haelfte haelt haendisch haendische haendler haengen haengt haeufig haeufigkeit haften haftung haken halb halbe halber halbton halbtransparent halbvoll
-halbzeit halteecke halten haltepunkt haltepunkte halterung haltung haltungs haltungsanzeige halunke hand handeln handgemacht handgemenge handlanger handschrift
-handwerk handwerken happy harmful harmlos hart hass hassfarbe hassrand hasswert hasszahl haupt hauptarm hauptfarbe haupthand hauptleiste hauptsache
-hauptschalter haupttank hauptton hauptwaffe hauptzauber haus hausbereich hausbesuch hause hausgebiet haustier haustiere haustierkasten haustierton
-haustierumriss hd heal healbot healer heals heil heilabsorption heilanzeige heilbalken heilbar heilbare heilbarer heilblitz heile heilen heiler heilerbuffs
-heilerframes heilern heilerrolle heilersymbol heilfunke heilglanz heilhilfe heilig heilige heiligen heiliger heiliges heiligritter heiligrosa heilkante
-heilmenge heilprognose heilsbringer heilschein heilschild heilschimmer heilt heilung heilungen heilungsabzug heilungsblitz heilungsbremse heilungseffekt
-heilungseffekte heilvorhersage heilvorschau heilzeichen heilziele heim heimat heimatbereich heimatgebiet heimbereich heisst held helden heldenart heldenbalken
-heldenbild heldenenergie heldenfarbe heldenfenster heldenform heldenkante heldenoptik heldenrahmen heldenrand heldenton heldentyp heldenumriss helfer
-helferbadge helferbild helferfahne helferkennung helferlage helfermarke helfern helferstern helfersymbol helferzeichen hell helle heller helligkeit hellton
-heranrollend heranzoomen herausfahren herausfiltern herausnehmen herausragen herbeirufen hereinkommen hereinladen herkunft herkunftstext herrscher herstellen
-herstellung herunterladen hervor hervorgehoben hervorgehobene hervorheben hervorhebung hervorhebungen hervorhebungseffekt hervorhebungsfarbe herz herzfarbe
-hetzer hexcode hexe hexer hg hieb highlight hilfe hilfeanzeige hilfetext hilfezeichen hilfsbereit hilfsbild hilfsgitter hilfslinien hilfsmarke hilfsmarkierung
-hilfsschutz hilfszeichen hinaus hineingleiten hinten hinter hintere hinterer hintergrund hintergrundbild hintergrundfarbe hintergrundgrafik hintergrundstaerke
-hintergrundtransparenz hinterlegen hinterlegt hinterlegung hinweis hinweise hinweisfeld hinweisfenster hinweissignal hinzu hinzufuegen hits hoch hochformat
-hochladen hochlaufen hochlaufend hochruecken hochrunden hochrutschen hochschieben hochstellen hochverlauf hochziehen hoechst hoechstdauer hoechste hoechstens
-hoechster hoechstlaenge hoechststand hoechstwert hoechstzahl hoechstzeit hoehe hoehenlage hoehenversatz hoeher hoehere hoeherer hoehergestellt hoellenfeuer hohe
-hoher hohes holen holy homepage horizontal horizontale horizontaler hot hotkey hots hotspot hover hovern hp hpfarbe huckepack hue huelle huepfen hundert hunter
-icon icongroesse iconrahmen icons id identifizieren identisch idiom idle ignorieren ignorierliste illidari illustration import importieren inaktiv inaktive
-index indikator indikatoren individuell individuelle individueller individuelles infektion info infobox infofenster infoherkunft infos infotext inhalt innen
-innenkante innenraum innenschatten innenvignette innerhalb ins insanity inset insgesamt instanz instanzen instanzkampf int integrieren intellekt intelligenz
-intensitaet intensiv interaktiv internetauftritt internetseite interrupt interruptable intro invers invertieren isst item jade jaeger jaegerfarbe jaegerklasse
-jaegertier jagd jagdwerte jagdzauber jagt je jetziges job kachel kachelfond kaempfe kaempfen kaempfende kaempfer kaestchen kaesten kamera kamerawinkel kampf
-kampfansage kampfanzeige kampfart kampfbanner kampfbeginn kampfdauer kampfeintritt kampfende kampfflagge kampfform kampfhaltung kampfindikator kampfkuenstler
-kampfkunst kampfmarke kampfmarkierung kampfmedaille kampfmeldung kampfmodus kampfmoench kampfpunkte kampfraid kampfrand kampfrolle kampfrufe kampfschluss
-kampfschrei kampfstart kampfstatistik kampfstatus kampfstellung kampfsymbol kampftext kampftimer kampfton kampfuhr kampfwechsel kampfzahlen kampfzeichen
-kampfzeit kampfzustand kanal kanalbalken kanalbild kanalende kanalisieren kanalisierte kanalisierung kanalname kanalstrich kante kanten kantenart kantendicke
-kantenfarbe kantenform kantenglaettung kantenposition kantenschaerfe kantenstaerke kantenstil kantenton kantentyp kantig kapazitaet kapo kappe kappen karos
-karte karten kartenbutton kartenknopf kartensymbol kartenzeichen kasten kastenfarbe kastenrand kaster katalog kategorie katze katzen katzenform katzengestalt
-kaum keil kennnummer kennnummern kennung kennzahl kennzeichen kennzeichnen kerbe kerben kerbungen kerker kern kernzahl kettenende kettenglied ki kick kickbar
-kickbild kicker kickfaehig kickton kippbalken kippen kissen klammer klang klar klare klarheit klasse klassen klassenanzeige klassenbalken klassenbeschriftung
-klassenbild klassenfaerbung klassenfarbe klassenfarben klassenfarbiger klassenglanz klassenlabel klassenleiste klassenlicht klassenliste klassenname
-klassenprofil klassenrand klassenressource klassenressourcen klassenschrift klassenskillung klassenspezifisch klassenstatus klassenstil klassensymbol
-klassentext klassenton klassenumriss klassenweise klassenwort klassenzeile klassisch klau klaubare klauen kleben klebt klein kleine kleinen kleiner kleineres
-kleines kleriker klerus klick klickbar klickbereich klicken klickflaeche klicks klickziel klinge klingen klon klonen klopfen knacken knapp knoepfchen knoepfe
-knopf ko koepfe koernung kollegen kolorieren kolorierung kolorit kombi kombinationspunkte kombinieren kombiniertes kombo kombopunkte komma kommandos kommas
-kommastelle kommastellen kommawert kommawerte kommazahl kommende kompakt kompakte kompaktzahl kompass komplett komplettes konfig konfiguration konfigurieren
-konterfei kontextmenue kontrast kontrolle kontrolleffekte kontrollieren kontur konturdicke konturstaerke konzentration konzentrieren koordinate koordinaten kopf
-kopfart kopfbild kopfgrund kopfrahmen kopfrueckseite kopfseite kopfstil kopfteil kopie kopieren koppeln korn kosenamen kosten kostenblick kostenvorschau kostuem
-kraefte kraeftig kraeftiger kraenklich kraft kraftbalken kraftleiste kraftpunkte kraftverlust kraftwert kraftzahl kraftzeit krank krankes krankheit kreatur
-kreaturen kreis kreisdrehung kreisen kreisform kreisrichtung kreisrund kreisschlag kreuz kreuzfarbe kreuzritter krieger kriegs kriegsfaehnchen kriegsfahne
-kriegsform kriegsrot kriegsrufe kriterien kriterium kritisch kritische kroenchen krone kronensymbol kronenzeichen kuenftig kuenftiger kuenftiges kuerzbar
-kuerzel kuerzen kuerzer kugel kugelbalken kugelgroesse kugelig kugeln kumpels kung kurz kurze kurzes kurzform kurzinfo kurzname kurzschreibweise kurzzahlen
-label lack lade ladebalken laden ladestufe ladezeit ladung ladungen laedt laehmung laenge laenger laenglich laengs laengste laengstens laeuft lag lagband lage
-lagenfarbe lagenton lagern lagerung lagometer lagstreifen lagton lagzone lagzonen landesidiom lang lange langer langsam langsamer latenz laufbalken laufen
-laufend laufende laufrichtung lauftext laufzeit laune lautlos layer layout leader leave leben lebendig lebens lebensabzug lebensanzeige lebensbalken
-lebensbeschriftung lebensbuff lebensdauer lebensebene lebensfaerbung lebensfarbe lebensgrenze lebensgruen lebenskugel lebensleiste lebensleistenfarbe
-lebenspunkte lebenspunkten lebensrahmen lebensschaden lebensschein lebensschicht lebensschrift lebensstand lebenstext lebenstoenung lebenston lebensuebergang
-lebensverlauf lebensverlust lebenswert lebenswerte lebenszahl lebenszahlen lebensziffer lebewesen leblos leblose leer leere leeren leerer leeres leerflaeche
-leerlauf leerlaufen leerraum leerteil leerung leerzeichen leiche leichen leichenton leicht leichte leichter leiden leidenston leise leiste leisten leistenbalken
-leistenbelag leistenbild leistenbreite leistendesign leistenfarbe leistenform leistengroesse leistenhoehe leistenlaenge leistenmuster leistenname
-leistenschattierung leistenstil leistenstruktur leistentapete leistentitel leistenton leiter leitung lesbar lesbarer lesbarkeit lesegroesse lesen letter
-letterform lettering lettern lettertyp letzte letzter letztes leuchtart leuchteffekt leuchten leuchtend leuchtende leuchtet leuchtfarbe leuchtlinie leuchtmodus
-leuchtpunkt leuchtrahmen leuchtrand leuchtring leuchtspitze leuchtstaerke leuchtstreifen leuchtton leuchtweise leuchtzeit leuten level levelangabe levelanzeige
-levelwert levelzahl licht lichtband lichtblitz lichtfarbe lichtfleck lichtglanz lichtheld lichtkante lichtkrieger lichtpunkt lichtreflex lichtritter lichtschein
-lichtschimmer lichtschwenk lichtstaerke lichtstreifen lichtwirkung lieblings lieblingsfarbe lieblingsspieler lieblingsziel lieferant liegen liegend lieutenant
-lila limit lineal lingo linie linien linienart linienbreite linienfarbe linienform linienoptik linienrand linienstaerke linienstil linienton linientyp link
-linke linken linker linkes links linksbuendig linkslaeufig linksrum linksseitig liste live locale lodern loeschen loesen log lokale lokalisierung look loop
-lootmodus losgehen losgeht losgeloest losloesen lp lt luecke luecken luft luftanzeige luftbalken luftgrenze luftleiste luftschwelle luftvorrat luftwarnung lupe
-lvl machbar maechtig maechtige maelstrom mage magie magieart magiebalken magiebenutzer magieeffekte magiefarbe magiefeind magiephase magiepunkte magier
-magiestufe magietyp magiewirker magiezustand magische magnet magnetisch mahl mahlstrom mahlstrombalken mahlstromwaffe mahlzeit mahlzeitanzeige mahnung mainhand
-maintank malen malus malusse mana manaanzeige manabalken manafarbe manakosten manaleiste manapunkte manatext manaverbrauch manazahlen mann manuell manuelle mark
-marke marken marker markier markieren markierfarbe markiert markierte markierter markiertes markierung markierungen markierungs markierungsabfolge
-markierungsart markierungsfarbe markierungsicon markierungsrand markierungsstaerke markierungston maserung maske masque mass massart masse massenloeschung
-massiv master material maus mausaktion mausbelegung mausinfo mausklick mausover mausrand maustaste mauston mauszeiger mausziel max maximal maximale
-maximalschaden maximum medaillen medaillon medic mega mehrere mehreren mehrfach meinesgleichen meins meisten meister melden meldung melee menge mengen
-mengenzahl menschen menuedesign menuefarbe menues menueschrift merk merken merkgegner merkt merkziel meter methode meuchler mickrig midpunkt mil milchig million
-millionen millisekunden minderung mindestwert mini minimap minimapknopf minimieren minion minus minuswerte minuten minutenanzeige minutenform mirror mischen
-mischungsart mitausblenden mitfaerben mitfahren mitfolgen mitgeheilt mitgehen mitglied mitglieder mitgliedern mitnehmen mitrechnen mitskalieren mitspieler
-mitspielern mitspielerschrift mitspielertoenung mitstreiter mitte mittel mittelachse mittelbereich mittelfarbe mittelfeld mittellinie mittelplatz mittelposition
-mittelpunkt mittelstufe mittelteil mittelton mittelwarnung mittelwert mitten mittenmarke mittenmarkierung mittig mittlere mittlerer mitwachsen mitwirkende
-mitziehen mix mm mob mobs mod mode modell modifikatortaste modul modus moeglichen moment mond mondbalken mondenergie mondform mondgestalt mondkin mondkinform
-monitor monk monster monsterarten monsterfarben monstersorten monstertoenung monstertypen moos moosgruen motiv motive motor mount mouse mouseover ms msuf mt
-mueder muedigkeit muedigkeitsleiste muedigkeitsrueckseite muenze muster mystik mystiker mystiktoenung mystischer mythic mythischer nach nachahmen nachbau
-nachbauen nachfolgen nachfuellen nachhaengen nachjustieren nachkomma nachkommas nachkommastellen nachkommend nachlaeufer nachlauf nachname nachricht nachruecken
-nachschieben nachtansicht nachteil nachteile nachteilen nachteilige nachteilsleiste nachteilsreihe nachteilssymbol nachtmodus nachts nachzieh nachziehen
-nachzieher naechste naechsten naechster naechstes naehe naeher nah nahansicht nahaufnahme nahbereich nahe nahkampf nahkampfangriff nahkampfreichweite
-nahkampfspruch nahrung name namen namenlaenge namens namensanzeige namensbereich namenschrift namensfarbe namensfeld namensflaeche namensgroesse namenskasten
-namensliste namensort namensplakette namensplaketten namensplatte namensposition namensschild namensschilder namensschrift namenstafel namenstext namenston
-namenszeile namenzeichen nameplate nameplates natur naturbuff naturheiler naturs navi navigationspfeil navigationspfeile nebelwirker neben nebenaddon nebenan
-nebenanzeige nebenbalken nebenboss nebenchef nebeneinander nebenhand nebenleiste nebensaechlich nebentext nebenton nebenwaffe needtoknow negativ negative
-negativen negatives neigen nervige netz netzwerk neu neue neuen neuer neues neuigkeiten neustart neustarten neutral neutrale neutraler neuzeichnen nichtspieler
-nickname nicknames nie niedrig niedrige niedriger night niveau nochmal nordseite normal normale normaler normalo northern not notfall notfarbe notiz notizen
-notton npc npcs nr nsc nsrt nuance null nullen nummer nummerierung nummern nummerntext nutzbar oben obenauf obenlaufend obere oberer oberes oberfeind
-oberflaeche obergegner obergrenze oberhalb obermotz oberschicht oberseite oberste oberster oeffnen oel oestliche of offen offensiv offhand offline offset online
-only opak opfer optik optikliste optionsfarbe optionsfenster orange orb order ordnen ordnung orginal orientierung original originalansicht originalbalken
-originale originalfenster originalleiste originalreihe ornament ort ortswahl ost osten ostrand ostverlauf ostwaerts outline oval overlay overshield paar pack
-padding paket pakt pala paladin palette pally pandemie panel panelfarbe panther pantherform panzer panzerkaempfer panzerrolle panzerton papier parallel partikel
-party partyframes passend passende passt patchnotes patreon pauschal pause pausen pausenfarbe pausenknopf pausenzeit pausiert paypal pc pelz per perl permanent
-permanente permanentes persoenlich persoenliche persoenlicher pest pestfarbe pet pfad pfaffe pfeil pfeile pfeiltasten pferd pfote phantom phase phasen
-phasenanzeige phasenhinweis phasenmarke phasenstatus phasensymbol phasenzeichen phasing pi piep piepen pieps ping pingsystem pink pinke pinkfarben pinned pinnen
-pip pipe pips pirsch pitbull pixel pixelbreite pixelhoehe pixelig pixeln plaetschern plaetze plage plakette plaketten plakettenmodus plastik plastisch platte
-plattenfarbe plattform platz platzhalter platzieren platziert platzierung platzpolster platzwahl plauderraum ploppen plugin plus pluswerte points polster
-polsterung pop poppen popup portal portraet portraetform portrait portraitgroesse portraitrand portraits pos position positionieren positionsanker
-positionsbezug positive power powerwert praesent praezise preset presets preview priester priesterbalken priesterleiste priesterstaerkung priesterweiss primaer
-prio priorisieren prioritaet prioritaetsframes prioritaetsrahmen prioziel pro probe probeansicht probeanzeige probelage probelauf probezustand probieren profil
-profile profilsuche prognose projektseite projizierte proportional prozent prozentangabe prozentanzeige prozentchen prozentlos prozentschild prozentsymbol
-prozentual prozentwert prozentzahl prozentzeichen pruefen pruefmodus pruefrate prueftakt prunk puffer pufferzone pull puls pulsen pulsieren pulston punkt punkte
-punkteanzeige punkteleiste punkten punktform punktzahl pur purge pvp qi quadrat quadratisch qualitaet quartz quelle quer quest questfarbe questgeber raender
-raeuber raeumlich raeumlicher rage ragt rahmen rahmenfarbe rahmenform rahmengroesse rahmenintensitaet rahmenlinie rahmenlose rahmenstaerke rahmenvariante raid
-raidfenster raidframes raidgegner raidgroesse raidgruppennummer raidkampf raidleiter raidmarker raidrahmen raids raidsymbol raidsymbole raidweit raidzone ran
-rand randart randfarbe randfeld randlinie randstaerke randton randtyp randvoll rang rangabzeichen range ranger rangfolge rangieren rangliste rangordnung
-rangstufe rangzahl ranking rar rare raritaetszeichen raserei rasse rassen rassenanzeige rassengroesse rassenname rassennamen rassenschrift rassentext rast
-rasten rastend raster rasterleiste rasterlinien rasterung rate rau raub raubbar raubtier rauf rausgeben raute readme readycheck reagieren reagiert reaktion
-reaktionsfarbe reaktionsfarben rechnung rechte rechteck rechteckig rechten rechter rechtes rechts rechtsausgerichtet rechtsbuendig rechtsfade rechtsfuellung
-rechtsklick rechtslaeufig rechtsmaus rechtsseitig rechtswaerts rechtzeitig reflex reflexion reflexschaden refresh regel regeln regen regenart regeneration
-reichweite reichweitenampel reichweitenanzeige reihe reihen reihenabstand reihenbreite reihenfolge reihenlaenge reihenraum reihenzahl reihung reinigbar
-reinigbarer reinigbares reinige reinigen reinigt reinigung reinigungs reinigungsbild reinigungsrand reinigungston reinigungszeichen reinladen reiten reitend
-reiter reittier relativ release relevant relief reload res reserve reservefarbe reserveton reserviere reservieren reserviert reset resource ressource ressourcen
-ressourcenanzeige ressourcenbalken ressourcenbreite ressourcenfarbe ressourcenfarben ressourcenhoehe ressourcenleiste ressourcenmarkierung ressourcentext
-ressourcenwert ressourcenzahl rest restanzeige restauration restdauer restlaufzeit restlebens restlich restmana resttimer restwert restzahl restzeit retina rez
-rezi rezz rgb richtung richtungssymbole riesen riesenmonster riesig ring ritter rittertoenung ritterton ritual rituale rivalen roemische rollback rolle rollen
-rollenabzeichen rollenanzeige rollenbadge rollenbalken rollenbild rollenfarbe rollenicon rollenlogo rollenmarke rollenname rollenrand rollensymbol rollenton
-rollenumriss rollenwort rollenzeichen rosa rot rotation rote rotes rotgruen rotieren rotorange rotton routen ruckeln rueber rueck ruecken rueckfluss
-rueckgaengig rueckholen rueckkehr rueckmuster rueckpunkt rueckschaden rueckschlag rueckseite rueckseitenton ruecksetzen ruecksetzung rueckstand rueckstellen
-rueckstoss rueckt rueckwaertig rueckwaerts rueckwaertsgang rueckwand rueckzug ruestung ruetteln ruf rufe rufen rufer rufname rufnamen rufsymbol rufzeichen ruhe
-ruhemodus ruhen ruhend ruhephase ruhestand ruhesymbol ruhezeichen ruhezone ruhezustand ruhig ruhige ruhiger ruhigstellung rund runde runden runder rundes
-rundform rundlauf rundum rundumschlag rundung rundungsgrad rune runen runenfarbe runenklinge runenleiste runenmacht runenritter runenzeit runter runterlaufen
-runterruecken runterschieben runterzaehlen runterziehen rutschen rutscht sachte saemtliche saeubern saeuberungston saeule saeulen saeure saeurefarbe saeuretoene
-saftbalken sagen sammel sammelbox sammeln sammelrahmen sammlung sanft sanfte sanfter sanftere sanitaet sanitaeter sattel satz sauerstoff saum scale scan
-schablone schaden schadenmacher schadensbalken schadensbereich schadensblitz schadenseffekt schadenseffekte schadensfarbe schadenshaendler schadensicon
-schadenskaempfer schadensleuchten schadensliste schadensmesser schadensobergrenze schadensreflex schadensrolle schadensrot schadenstabelle schadenstick
-schadenswert schadenswerte schadenszaehler schaedel schaedlich schaedliche schaedlichen schaedlicher schaedliches schaerfe schaetzung schalten schalter schamane
-schamanen schamanentotems scharf schatten schattenausdehnung schattenenergie schattenintensitaet schattenklinge schattenleiste schattenmacht schattenmagie
-schattenpriester schattenpunkte schattenrand schattenritter schattentiefe schattenwurf schattieren schattiert schattierung schaut schein schema schemen schicht
-schichtebene schichtfarbe schichthoehe schichtnummer schichtton schichtung schieben schieberegler schiebt schiebung schief schiefe schiene schiessen schild
-schildanzeige schildbalken schildchen schilde schilder schildfarbe schildgewinn schildhand schildschimmer schildtoenung schildton schildtraeger
-schildtransparenz schildueberschuss schildueberzug schildwert schildzahl schimmelton schimmer schimmern schimmerstaerke schimmerstreifen schimmerwelle
-schimmerwisch schirm schirmplatz schlacht schlachtbeginn schlachten schlachtfahne schlachtfeld schlachtfeldbeginn schlachtross schlachtuhr schlachtzeit
-schlachtzug schlachtzugs schlachtzugsfenster schlachtzugsrahmen schlachtzugssymbole schlaechter schlaeft schlaege schlaeger schlaegerei schlaf schlafen
-schlafend schlafmodus schlafsymbol schlag schlagbar schlagen schlagfaehigkeit schlagfertigkeit schlagschatten schlangenton schlank schlanker schlecht schlechte
-schlechter schleichen schleichend schleicher schleichmodus schleier schleifstein schleppend schlicht schliessbar schliessen schlitz schluessel schluss
-schlussimpuls schmal schmaler schmelzend schmerz schmerzlos schmerzschild schmerzschutz schmuck schmuckrand schmuckstueck schneiden schnell schnellauswahl
-schnelleinrichtung schnelleinstellung schneller schnellplatz schnellzugriff schnitt schnittart schnitte schnittkante schnittwinkel schock schraeg schraege
-schraeglage schraegstreifen schraegstrich schraffiert schraffur schreiben schreibschrift schreibstil schreibweise schrift schriftart schriftbild schriftbreite
-schriften schriftfamilie schriftfarb schriftfarbauswahl schriftfarbe schriftfarben schriftgesicht schriftgrad schriftgroesse schriftkontur schriftlage
-schriftlinie schrifton schriftort schriftrand schriftsatz schriftstil schriftton schrifttyp schriftwahl schriftweite schriftzug schritte schrumpf schrumpfen
-schub schuetteln schuetze schuetzen schuld schule schulen schuppen schuppenheld schurken schurkenpunkte schuss schutz schutzanzeige schutzbalken schutzbonus
-schutzbuff schutzbuffs schutzeffekte schutzfarbe schutzkraefte schutzkraft schutzkrieger schutzlage schutzleute schutzliste schutzmenge schutzpunkte
-schutzritter schutzschild schutzschimmer schutzstapel schutzstufen schutztoenung schutzton schutzwert schutzwerte schutzzaehler schutzzauber schwach schwache
-schwaeche schwaechen schwaechende schwaecher schwaechung schwaechungen schwaechungsfarbe schwaechungsleiste schwaechungssymbol schwaechungszauber schwaerze
-schwaerzen schwaerzer schwall schwapp schwappeffekt schwappen schwarz schwarze schwarzer schwarzliste schwarzmacht schwarzmagier schwebeeffekt schwebefeld
-schweben schwebend schweigen schwelle schwellenwert schwellwert schwenk schwenken schwer schwere schwerpunkt schwert schwerter schwertkaempfer schwertritter
-schwertsymbol schwerttraeger schwertzeichen schwierig schwierigkeit schwimmen schwingen schwund schwung scope seele seelen seelenbalken seelenkraft seelenlos
-seelenmagie seelenphase seelensplitter seelenstaerke seelenstufe seelenzustand segen segment segmente segmentierte segmentierung segnet sehtest sein seite
-seitenabstand seitenfluss seitenlage seitenmitte seitenpfeile seitenrichtung seitenschub seitenton seitenverkehrt seitenverlauf seitenversatz seitenverschiebung
-seitenwahl seitenwechsel seitenzahl seitlich seitliche seitlicher seitwaerts sektion sekundaerressource sekunde sekunden sekundenzahl selbe selbstaendig
-selbstfilter selbstheilung selbstschutz selbsttaetig selektion seltene seltener senden senken senkrecht senkrechte sensei separat separater separator sequenz
-serien server set sets setup setups setzen seuche seuchen seuchenfarbe seuchenrot seuchenton shading shadowed shaman shaolin sharedmedia shift shop sicher
-sicherheitsfenster sicherheitszeit sichern sicherung sicherungskopie sicherungspunkt sicht sichtbar sichtbare sichtbarkeit sichtbarkeitsregel sieb sieben
-siebenfach siebte siebter siebung siechtum sign signal simulation simulieren sinken situation sitz sitze sitzen sitzt sitzzahl skala skalenstrich skalieren
-skalierung skalierungsart skalierungsweise skill skillicon skills skillung skillungswechsel skin skins skull sky slash slot slots small smaragd smaragdschein
-smooth snack snapshot sockel soeldner sofortzauber solide sonder sonderfall sondergegner sonderpunkte sonderregel sonderressource sonderstatus sonstige
-sonstiges sorglos sorte sortier sortierart sortieren sortierfilter sortiermodus sortierrang sortiert sortierung sortierweise sound spaeher spaet spaete spaeter
-spalt spalte spalten spaltenumbruch spaltenzahl spam spanne spec specs speed speichern speicherpunkt speisen spell spellbare spellbild spenden sperre sperren
-sperrliste sperrung spezi spezial spezialeffekt spezialisierung spezialisierungen spezialpunkte spezialwerte speziell spezielle spezies spezifische spiegel
-spiegelbild spiegeln spiegelung spiegelverkehrt spiel spielbalken spieler spielerbuffs spielerfarbton spielerfenster spielerframe spielerhaus spielerkante
-spielermenue spielern spielername spielerportraet spielerrahmen spielerschrift spielerstufe spielertoenung spielerton spielerumriss spielfarben spielleiste
-spielstandard spieltoene spielverhalten spielwerte spitze spitzenwert spitznamen splitter spotlight sprechblase springen spritzeffekt spritzen spritzer
-spritzfarbe spruch spruchbalken spruchbeschriftung spruchbild spruchleiste spruchname spruchschild spruchtitel sprueche spruehen spruehregen sprung spuert spuk
-spur spurabstand spuren spurenluecke spurzwischenraum ss stabform stabil stachel stacks stadt staebe staendige staerke staerken staerkende staerker staerkerer
-staerkung staerkungen staerkungs staerkungsleiste staerkungszauber staffel staffelung stahl stahlrot stand standard standardbalken standardbuffs standardfarbe
-standardfarben standardfenster standardleiste standardliste standardoberflaeche standardoptik standardort standardpause standardplaetze standardplatz
-standardprofil standardrahmen standardreihe standardsatz standardsymbole standardtakt standardtimer standardtoenung standardton standardverlaeufe
-standardverlauf standardverwaltung standardwert standardwerte standhaft standlinie standort stapel stapelhoehe stapeln stapelordnung stapelreihenfolge stapelton
-stapelung stapelzahl stark starke starker starr start startbildschirm starten startfarbe startklar startmeldung startnachricht startpunkt startrand startseite
-startset startton stat statistik stattdessen status statusanzeige statusleiste statussymbole stealth stehl stehlbar stehlbare stehlen steigend stellung
-stellvertreter sterbend stern sternchen sterne sternkraft stichwort stil stile still stille stillhalten stillstand stillstehen stilname stimmung stirn stockwerk
-stoebern stoer stoerfarbe stoerung stoesse stoff stopfen stopp stoppbar stoppbare stoppbild stoppen stopper stoppfarbe stopps stoppsicher stoppt stoppton
-stoppuhr stoss stossen strahl strahlen strata streckart strecken streichen streifen streifenfarbe streifenform streifenmass streit streiter strg strich
-strichart strichbreite striche strichfarbe strichform strichliste strichstaerke strichton strikes string struktur stueck stuecke stueckeln stueckweise
-stueckzahl stufe stufen stufenanzeige stufenkreis stufennummer stufenschrift stufenwechsel stufenweise stufenzahl stun stunden sturm stutzen style sub subgroup
-suchen suchfeld suf summon summoning support sweep sweeping symbol symbolart symbole symbolen symbolform symbolgrafik symbolgroesse symbolmass symbolpaket
-symbolplatz symbolrahmen symbolrand symbolrichtung symbols symbolseite symbolstil symbolthema symbolvariante symbolzeichen sync synchron synchronisierung system
-tab taeter tafel tag tai takt talent talentbaum talente tank tankfenster tankframes tankgruppe tankrahmen tankrolle tanks tanzer tanzmoench tapete tapfer target
-tarnen tarnform tarnmodus tarnstatus tarnung tastatur taste tasten tastenbelegung tastenkombi tastenkuerzel tastenwahl tatze tatzen tauchanzeige tauchen taucher
-tauchleiste tauchzeit taufen tauschen tausend tausender team teamfarbe teamflaeche teamform teamfuellung teamkarte teamkasten teamlook teammitglied
-teammitglieder teammuster teamnummer teamschutz teamspiel teamzeichen teil teile teilen teiler teilerbreite teilnehmer teilnummer teilstrich teilstriche teilung
-teilungslinie teilweise telemetrie teleport tellmewhen tempo test testansicht testanzeige testbild testdaten testen tester testfall testlage testlauf testmodus
-testsymbole testwert testzustand text textanker textart textausrichtung texte textfarbe textform textgroesse texthoehe textposition textton textur texturpaket
-thema theme threat tick tickende ticker tickmarke ticks tief tiefe tiefenton tiefenwert tiefer tieferlegen tiefrot tiefster tiefton tier tierbox tiere
-tierheilung tierherrschaft tierkamerad tierkante tierkasten tierleiste tiermensch tierrand tiertoenung tierton tierumriss tierzahl tiger tilgen timer
-timerbalken timing tint tipp tippbar tippen titel tod todes todesanzeige todesgardist todesgefahr todesgrau todesgrund todesklinge todesreiter todesritter
-todessymbol todeszustand toedlich toene toenen toenung toenungen toenungswert token ton tonlos tonstufen tonwert tools tooltip top tot totalschaden tote totem
-totembalken totemfenster totemframe totemist totemleiste totems totemtimer toten totenanzeige totengeist totengrund totenkopf totenmarkierung totenstatus toter
-totes totgeist totstell totstellen toxisch tracken tracker tracking transfer transparent transparenter transparenz transporter treffen treffer trefferflaeche
-trefferpunkte treffpunkt treffsicherheit treiber trennen trenner trennlinie trennstrich trennstriche trennung trennzeichen trifft trigger trimmen trinken
-trinket trinkt trivial tropfen trotzdem trueb truncate trupp truppanzeige truppe truppen truppmarke truppnummer trupps truppzeichen tutorial twink typ typen
-typfarbe typfarben typfilter typo typografie ueberall ueberblenden ueberdecken ueberdeckung uebereinander ueberfahr ueberfahren ueberfahrton ueberfluessige
-ueberfuellt uebergabe uebergaenge uebergang uebergangsbalken uebergangsende uebergangsfarbe uebergangspunkte uebergangston uebergelaufen uebergeordnet
-uebergreifend ueberhaengen ueberhang ueberladen ueberlagern ueberlagerung ueberlappen ueberlappt ueberlappung ueberlauf ueberlaufschild ueberleben
-ueberlebensfaehigkeit ueberlebenshilfe ueberlebenssymbole ueberlebenszauber ueberlegen uebernahme uebernamen uebernehmen ueberpruefen ueberragt ueberschild
-ueberschreiben ueberschreibung ueberschrift ueberschuss uebersetzen uebersetzer uebersetzung uebersicht ueberstand ueberstehen uebersteht uebersteuern
-ueberstufe uebertragen uebertragung ueberwachen ueberwachung ueberzug ueblich uebliche uebrig uebrige uebrigen uebungsmodus uhd uhr uhrschrift uhrzeiger
-uhrzeigersinn uhrzeit uhrziffern ui ultra umbenennen umbrechen umbruch umbruchpunkt umdrehen umdrehung umfaerben umfaerbung umfang umfassung umgedreht umgekehrt
-umkehr umkehren umpositionieren umrahmen umrahmt umrahmung umrandet umrandete umrandung umrandungsart umrandungsbild umrandungsfarbe umrandungsform
-umrandungsmuster umrandungston umrandungstyp umriss umrissart umrissfarbe umrissfarbton umrissform umrissoptik umrisstoenung umrisston umschalten umschalttaste
-umschlag umsetzen umsortieren umstellen unabbrechbar unabhaengig unaufhaltsam unbedenklich unbefuellter unbegrenzte unbekannt unbekannte unbeschaeftigt
-unbesiegbar unbeteiligt unbeweglich unbrechbar undurchsichtig unempfindlich unendliche unerreichbar unfreunde unfreundliche ungebunden ungefaehrlich unheil
-unheilsheld uniform uninteressant unit unitframes universal unkickbar unkritisch unleserlich unruhig unschaerfe unscharf unscharfe unsichtbar unsichtbare
-unsichtbarkeit unstoppbar untaetig unten unter unterboss unterbrach unterbrech unterbrechbar unterbrechbarkeit unterbrechen unterbrecher unterbrecherbild
-unterbrechung unterbrechungsbild unterbrechungsmarke unterbrochen unterbruch unterchef untere untereinander unteren unterer unteres untergrenze untergrund
-untergrundmuster untergruppe unterhalb unterhaltung unterkante unterlage unterlagen unterlagenfarbe unterlagenmuster unterlegen unterlegt unterlegung
-unterleiste unterm unteroffizier unterschiedlich unterseite unterstuetzer unterstuetzerrolle unterstuetzung unterteilen unterteilt unterteilung unterwasser
-unterwasserbalken unterwasserluft unterwegs untoter unwichtig unwichtige update updatehinweis updates upgrade urheber urspruenglich urspruengliche ursprung
-ursprungsfarbe ursprungsfarben vanilla variante varianten veraltet verankern verbannen verbergen verbinden verbindung verbindungspunkt verblassen verblasst
-verblassungszeit verbleibend verbleibende verborgen verborgene verboten verbrauch verbrauchen verbrauchsfarbe verbrauchsvorschau verbraucht verbuendete
-verbuendeter verbunden verdammt verdecken verdeckt verdoppeln verdrehen verdunkeln vereinen verfolgen verfuegbar verfuegbare vergeltung vergessen vergiftet
-vergleichen vergroessern vergroesserung verhalten verhext verhexte verhexung verhexungston verhindern verjuengung verkehren verkehrt verkleidung verkleinern
-verkleinerungsart verknuepfen verknuepfung verkuerzen verlaengerbar verlaengern verlaengerung verlaengerungszeit verlaeufe verlassen verlauf verlaufen verlaufs
-verlaufsdichte verlaufsende verlaufsfarbe verlaufsfarben verlaufsintensitaet verlaufskraft verlaufsrichtung verlaufsschimmer verlaufsstaerke verlaufstoenung
-verlaufston verlaufszahl verletzt verletzte verletzung verlies verliese verloren verlorene verlust vermehren vermeiden vermischen vernichten verortung
-verpflegung verpixelte verringern verruecken verrueckt verrutschen versatz verschiebemodus verschieben verschiebung verschiedenes verschmelzen verschmolzen
-verschnoerkelung verschoben verschoenern verschweissen verschwimmen verschwinden verschwindet verschwindezeit verschwommen verschwunden verschwundene versetzen
-versetzt version versionshinweise verstaerker verstaerkt verstaerkte verstaerkung versteck verstecken versteckt versteckte verstecktes verstorben verstorbene
-verteidiger verteidigung vertikal vertikale vertikaler vertrauter verursacher verursacht verursachte vervielfaeltigen verwaltungsfenster verwandlung
-verwandlungsform verwaschen verwendbar verwendbare verwendet verwerfen verwirrt verwirrung verwischen verwuenscht verwuenschung verwuestung verzauberung
-verzierung verzoegern verzoegert verzoegerung verzoegerungs verzoegerungsband verzoegerungsbereich verzoegerungsstreifen verzoegerungstoenung verzoegerungston
-verzug vibrieren videos viele vielen vier viereck vignette violett vip visier vize volk volks volksanzeige volksbezeichnung volksname volksschrift volkstext
-volkszugehoerigkeit voll vollbild volle voller volles vollfarbe vollleben vollstaendig vollwert vor vorab voran vorausberechnung vorausblick vorausheilung
-vorausschau voraussicht vorbei vordefiniert vorder vordergrund vorderkante vorderseite vorderste voreingestellt voreinstellung voreinstellungen vorfuehren
-vorfuehrung vorgabe vorgaben vorgegeben vorgemerkte vorgemerkten vorgemerkter vorhandenes vorher vorherige vorheriger vorhersage vorige vorlage vorlagen vormerk
-vormerken vorn vorne vorrang vorrangig vorrangliste vorrangstufe vorrat vorrecht vorschau vorschaubild vorsicht vorstehen vorteil vorteile vorteilhafte
-vorwaerts vorwarnung vorwarnzeit vorziehen vorzug vorzugsliste vuhdo waagerecht waagerechte waagrecht wache wachsart wachsen wachsmodus wachsrichtung wachstum
-wachstumsrichtung wackel wackeln waechst waechter waehlbar waehlbarer waehlen waehler waehrend waffe waffen waffenbonus waffenbuff waffengift waffenoel
-waffenstaerke waffenverzauberung waffenwirkung waffenzeichen wagen wago wahl wahnsinn waldheld waldkaempfer waldlaeufer wallen wappen warn warnen warnfarbe
-warnkante warnschwelle warnstufe warntext warnton warnumriss warnung warnzeit warte wartebereich wartefarbe warten wartet wartezeit wartezone wasser wasserwelle
-weakauras webadresse webauftritt webseite website wechsel wechseln wechselnd weg wegbar wegblenden wegfaden wegklappen wegklickbar wegklicken weglassen
-wegmachbar wegnehmbar wegnehmen wegpunkt wegrutschen wegschubsen wegweiser wegwerfen weich weiche weichen weicher weiches weichzeichnen weise weiss weisser
-weissraum weit weite weiter weiterblaettern weitere weiteren weiteres weitergeben weiterschalten weitreichend weitreichende welle wellen welleneffekt
-wellenfarbe welt wende wenden wenigen weniger werks werkseinstellung werkseinstellungen werksfarben wert werte werten wertung wesen wesensfarben wesentlich west
-westecke westen westseite westwaerts wetzstein wichtig wichtige wichtiger wichtiges wichtigkeit wichtigste widerrufen widersacher wiederaufbau wiederbeleben
-wiederbelebt wiederbelebung wiederbelebungs wiederbelebungssymbol wiedererwecken wiedererweckung wiedergabe wiedergeburt wiederherstellen wiederhersteller
-wiederherstellung wiederholen wiederoeffnen wieviele wiki wildnis wildtier willkommen willkommensnachricht wimpel wimpelzeichen windlaeufer windzorn winkel
-winkelig winzig wirk wirkanzeige wirkbalken wirkbalkenform wirkbare wirkbereich wirkbeschriftung wirkbild wirkdauer wirken wirkens wirker wirkername wirkfigur
-wirkflaeche wirkfond wirkform wirkfortschritt wirkkante wirkleiste wirkname wirkrand wirkschrift wirkt wirktitel wirkung wirkungen wirkungsart wirkungsbalken
-wirkungsbild wirkungsform wirkungsziel wirkweise wirkzeichen wirkzeit wirte wisch wischanimation wischanzeige wischeffekt wischen wischer wischlicht
-wischrichtung wischweg woerter woge wogen wohnbereich wohngebiet wohnort wohnung wonach woran wort wortbild wortgroesse wortlaut wortschrift wortwahl wucht
-wuerfel wuetender wunde wunden wundenrot wunsch wunschfarbe wunschfarbton wunschnuance wunschrot wunschtoenung wunschton wurf wut wutbalken wutfarbe wutleiste
-wutrand wutwert xp xperl zackenrichtung zaehlen zaehler zaehlerort zaehlerposition zaehlerschrift zaehlerstand zaehlerzahl zaehlnummer zaehlt zaehlung
-zaehlweise zaehlwerk zaehne zaesur zahl zahlen zahlenanzeige zahlenart zahlenbild zahlenbuchstaben zahlendarstellung zahlenfont zahlenform zahlenformat
-zahlenschrift zahlenstand zahlenstil zahlenton zahlentyp zahlenweise zahlenwert zahlenzeichen zahlzeichen zahnrad zappeln zart zauber zauberanzeige zauberbalken
-zauberbezogen zauberbild zauberblau zaubereintrag zauberer zauberfarbe zauberfeind zauberform zauberfortschritt zaubergeber zaubergegner zaubergestalt
-zaubericon zauberkennung zauberkosten zauberkraft zauberkundiger zauberleiste zauberleistenfarbe zauberleistensymbol zauberlicht zauberliste zaubermodus zaubern
-zaubername zauberrand zauberraub zauberschaden zauberschein zauberschule zauberschuss zauberspezifisch zauberspezifische zaubersymbol zaubersymbole zaubert
-zaubertafel zauberticks zaubertitel zauberton zaubertyp zauberueberwachung zauberwandel zauberwirker zauberzeichen zauberzeit zauberzustand zehn zehnte
-zehnteilung zehntel zehntelgenau zehntelprozent zehntelsekunde zehntelsekunden zehnter zehntes zehrung zeichen zeichenanzahl zeichenart zeichenfarbe zeichenform
-zeichengrenze zeichengroesse zeichenlimit zeichens zeichensatz zeichenstil zeichenzahl zeichnen zeichnung zeig zeige zeigen zeiger zeigerbild zeigerfarbe
-zeigerleuchten zeigermarkierung zeigerrand zeigerton zeigerwahl zeigerwirkung zeigt zeile zeilen zeilenabstand zeilenanzahl zeilenbreite zeilenfarbe zeilenhoehe
-zeilenlaenge zeilenschimmer zeilenton zeilenzahl zeit zeitabhaengig zeitangabe zeitanzeige zeitart zeitbalken zeitdauer zeitdeckel zeiten zeitfenster zeitformat
-zeitfrist zeitgeber zeitgrenze zeitgroesse zeitheilung zeitkerbe zeitkreis zeitleiste zeitlich zeitlimit zeitlinie zeitmarke zeitobergrenze zeitort zeitpunkt
-zeitschaden zeitschrift zeitstil zeitstrafe zeitstreifen zeitstrich zeitteiler zeittext zeitton zeitwert zeitwort zeitzaehler zeitzahl zeitzeichen zeitziffern
-zentral zentrale zentrales zentralfeld zentrieren zentriert zentriertes zentrierung zentrum zentrumspunkt zentrumswert zerstoeren zerstoerung zieh ziehen
-ziehrand ziel zielauswahl zielbeschriftung zielbezogen zieldebuffs zieldistanz zielecke zielen zielfarbe zielfenster zielfilter zielgruppe zielhilfe zielkraft
-zielkreuz zielmarke zielmarkierung zielmenue zielname zielort zielplatz zielpunkt zielrahmen zielressource ziels zielschaden zielschrift zielsymbole zielton
-zielvoreinstellung zielvorlage zielwert zielzeichen zielziel zier zierart zierbild zierde zierform zierrand ziert ziffer ziffergroesse ziffern ziffernform
-ziffernschrift ziffernstil ziffernweise zitieren zittern zivil zivilisten zone zoom zoomart zoomen zoomstufe zucken zuenden zuerst zufriedenheit zufuegen
-zufuellen zug zugewiesen zuhause zukuenftige zukuenftiges zukunft zulassen zuletzt zumachbar zumachen zunahme zunehmend zuordnen zuordnung zurechtstutzen
-zurueck zurueckblaettern zurueckdrehen zurueckholen zuruecknehmen zurueckpfeil zurueckschalten zurueckschieben zuruecksetzen zurueckwerfen zusaetzlich
-zusaetzliche zusaetzlicher zusaetzliches zusage zusammen zusammenbeissen zusammenfassen zusammenklappen zusammenlegen zusammenreissen zusammenruecken
-zusammenstellung zusammenstreichen zusatz zusatzanzeige zusatzanzeigen zusatzbalken zusatzknopf zusatzleiste zusatzleisten zusatzpunkte zusatzschutz
-zusatzsymbol zusatztaste zusatzzahl zuschalten zuschneiden zuschnitt zustaende zustand zustandsanzeige zustandsbalken zustimmung zuwachs zuweisen zuwendungen
-zwang zwei zweifach zweig zweimal zweite zweiten zweiter zweites zweitfassung zweitmarke zweitversion zwischenfarbe zwischenfilme zwischenluecke zwischenluft
-zwischenphase zwischenraum zwischensequenzen zwischenspeichern zwischenstrich zwischenstueck zwischenstufe zwischentoene zwischenton zwischenzeichen zylinder
-zzz
+ersatz ersatzort ersatzton erscheinen erscheint erscheinungsbild erscheinzeit erschoepfungsleiste ersetzen erst erste erstellen ersteller ersten erster erstes
+ertrinken ertrinkwarnung erwartet erwarteter erwartung erweitert erweiterung erzeugt erzwingen erzwungen esc escape essenz essenzen etage etikett eule eulen
+eulenform eulengestalt ewige ewiger exakt expandieren experten export exportieren exportierten externe extra extrabalken extras extrem fabrikreset fach fade
+fadenkreuz faehigkeit faehigkeiten faehigkeitsbild faehigkeitscode faehnchen faenger faengt faerben faerbt faerbung fahne fahnensymbol fahrt fahrzeug faktor
+fallback fallend fallensteller fangen farb farbart farbauswahl farbbalken farbcode farbe farbeinstellungen farben farbenblind farbenblindheit farbflaeche
+farbfluss farbgebung farbherkunft farbig farbiger farblich farbmethode farbmodus farbpalette farbquelle farbregel farbsammlung farbsatz farbschema farbschicht
+farbset farbskala farbsorte farbstich farbstil farbstufen farbtest farbtoene farbton farbtyp farbuebergang farbumschlag farbverlauf farbwaehler farbwahl
+farbwechsel fassung fast fatigue faustkaempfer fausttraeger favorit favoriten fehde fehlend fehlende fehler fehlt feign fein feinabstimmung feind
+feindbeschriftung feindbuff feinde feinden feindlich feindliche feindmarke feindschrift feindton feine feineinstellung feiner feinjustierung feinkorrektur
+feinprozent feinton feinzahl fel feld feldanzahl felder feldgrund feldton feldzahl felklinge fellform fenster fensterbreite fensterebene fensterfarbe
+fenstergroesse fenstern fenstername fensterzeit fensterzoom fern fernangriff ferne ferner fernkaempfer fernkampf fernseher fernton fernwaffe fertig fertige
+fertiges fesseln fest feste fester festes festgelegt festgenagelt festgesetzt festgroesse festhalten festheften festkleben festlegen festmachen festnageln
+festpunkt festsetzen feststellen fett feuer feuerfarbe feuerschwinge feuerstaub feuerzauber fhd fieber fight fighten figur figurart figurbild figuren figurenart
+figurenfarbe figurenform figurenname figurenrahmen figurfarbe figurfenster figurform figurgrund figurkopf figurname figuroptik film filmclips filmsequenz filter
+filterliste filtern filterung finale finaler finisher fix fixe fixieren fixiert fixierter fixpunkt flach flache flacher flackern flaeche flaechen
+flaechenangriff flaechenfarbe flaechenmuster flaechenschlag flaechenstruktur flaechenton flagge flaggen flaggensymbol flamme flammen flash fliegen flieger
+fliessen fliessend fliessende fliesst flip flirren flott fluch fluchbringer fluchfarbe fluchmagie flueche fluegel fluessig fluestern flug flussrichtung flut
+focus fokus fokusfarbe fokusfenster fokusframe fokuspunkt fokusrahmen fokussieren fokusziel folge folgeglied folgen folgende folie fond fondton font fontwahl
+fork form format formen formwechsel fortlaufende fortschritt fortschrittsbalken fortschrittsfarbe forum fragezeichen fraktion fraktionsabzeichen fraktionsbild
+fraktionszeichen frame frames frei freie freier freigeben freihalten freimachen freiraum freischalten freistehend freistellen fremd fremdaura fremde fremden
+fremder fremdes fremdschutz frequenz freund freunde freunden freundlich freundliche freundlicher frieden friedlich frisch frisches frontleute frontlinie frost
+frostritter frueher frueheren fu fuehlen fuehrt fuehrung fuehrungskraft fuehrungslinien fuell fuellart fuellbalken fuellbild fuellbilder fuelle fuellen
+fuellfarbe fuellform fuellgrafik fuelllogik fuellmethode fuellmodus fuellmuster fuellrichtung fuellseite fuellstand fuellstil fuellstruktur fuellton fuelltyp
+fuellung fuellweg fuellweise fuenf fuenfer fuenffach fuenfte fuenfter fuge full funke funkel funkeln funken funkenpunkt funktion funktionen furcht fusslinie
+fusszeile gabe galerie gange ganze ganzer ganzes ganzzahlig gap gasthaus gauner gaunerfarbe gcd geballt geber gebiet gebrechen gebunden gecastet gedaempft
+gedaempfte gedankenbalken gedankenleiste gedreht gedrungen gefaehrlich gefaehrliche gefaehrlichste gefaehrt gefaehrte gefaehrten gefaerbt gefaess gefahr
+gefahrenfarbe gefahrfarbe gefahrlos gefallen gefallene gefangen gefecht gefechten gefechtsmodus gefechtsschrift gefechtsuhr gefechtszaehler gefechtszahl
+gefechtszeichen gefechtszeit gefesselt gefuellt gefuellte gefuellter gegangene gegenheilung gegenrichtung gegenschaden gegenseitig gegenstand gegenteilige
+gegenwirkung gegenziel gegner gegnerart gegnerbeschriftung gegnerische gegnerischer gegnerkante gegnerleiste gegnern gegnername gegnerrand gegnerring
+gegnerschaft gegnerschrift gegnerstufe gegnertoenung gegnerton gegnertyp gegnertypen gegnerzahl gegnerziffer geheime gehilfe geist geistbalken geister
+geisteranzeige geisterform geisterheld geisterschrift geistersymbol geisterwort geisterzustand geistesbalken geisteskennung geisteskraft geistesleiste
+geistleiste gekickt gekippt gekoppelt gekreuzte gekuerzt geladen gelb gelbe gelber gelbgruen geltungsbereich gemarkt gemeinsam gemeinsame gemeinschaft gemerkt
+gemerkter gemischt gemustert genaue genauer genauigkeit geneigt geneigte generell genug genutzt gepinnt geplante geplanter gequetscht geraete geraeusch
+geraeusche gereizter gering gerundet gesamt gesamtaufbau gesamte gesamter gesamtes gesamtform gesamtgroesse gesamthoehe gesamtlage gesamtschaden gesamtzoom
+geschlichen geschmeidig geschuetz geschuetzt geschwindigkeit gesichert gesicht gesichtsbild gesichtsfarbe gesichtsgrund gesichtsstil gesichtsunterlage gespenst
+gesperrt gespiegelt gestalt gestaltanzeige gestalten gestaltet gestaltung gesteuert gestochen gestoppt gestorben gestorbene gestreckt gestreift gesund
+gesundheit gesundheitsbalken gesundheitsfarbe gesundheitsleiste gesundheitsstand gesundheitston gesundheitszahl getarnt getoent getrennt getrennte getroffen
+gewaehlt gewaehlter gewaehltes gewinkelt gewinn gewirkt gewirkte gewirkter gewoehnlich gewoehnlicher gewoelbe gezaubert gezeichnet gg gift giftdauer gifte
+giftet giftfarbe giftgruen giftig giftton gilt github gitter gitterlinien gitterrahmen gladi gladiator gladiatorenmedaille gladiatorenmedaillon glaenzen
+glaenzend glaenzende glaenzender glaenzt glaette glaetten glaettung glanz glanzbalken glanzbild glanzeffekt glanzlicht glanzmuster glanzpunkt glanzpunkte
+glanzstaerke glanzstreifen glanzwelle glasur glatt glatte gleiche gleicher gleiches gleichfarbig gleichmaessig gleichschalten gleichstark gleichstarker
+gleichwertig gleichzeitig gleitbalken gleiten gleitend gleitende gleitender glied glimmen glimmer glimmern glimmfarbe glitzer glitzern glitzerpunkte global
+globale globaler gloss glossy glow glueck gluecklich gluehen gluehend gluehende gluehfarbe gluehfunken gluehstaerke gluehstrahl glut gnosis goal gold golden
+goldener goldfarbe goldgelb goldglanz goldig goldklammer goldlinie goldrahmen goldschein goldschimmer goldstrahl goldstreifen goldtoenung goldton grab grad
+gradient grafik grafikpaket grafikstil grau graue grauer gray grell grenze grenzlinie grenzprozent grenzwert grey grid grid2 grob groesse groessen
+groessenfaktor groesser groessere gross grosse grossen grosser grosses grossgegner grossgruppe gruen gruenbereich gruene gruener gruenes gruenfarbe gruenlicher
+gruenphase gruenton gruenwald grund grundaussehen grundbild grundeinstellung grundfarbe grundfarben grundflaeche grundform grundfuellung grundgrau grundierung
+grundlage grundmuster grundpause grundsaetzlich grundset grundtakt grundton grundzeit gruppe gruppen gruppenabstand gruppenanzeige gruppenauren gruppenaussehen
+gruppenbann gruppenbild gruppenbuffs gruppenfenster gruppenform gruppenframes gruppenfuehrer gruppenhilfe gruppenkampf gruppenkanten gruppenleiter
+gruppenmitglieder gruppenmodus gruppenname gruppennummer gruppenoptik gruppenportraets gruppenrahmen gruppenraster gruppenwahl gruppenzahl gruppenzeichen
+gruppieren gruppierung gruss guides gut gute gutmuetige haekchen haelfte haelt haendisch haendische haendler haengen haengt haeufig haeufigkeit haften haftung
+haken halb halbe halber halbton halbtransparent halbvoll halbzeit halteecke halten haltepunkt haltepunkte halterung haltung haltungs haltungsanzeige halunke
+hand handeln handgemacht handgemenge handlanger handschrift handwerk handwerken happy harmful harmlos hart hass hassfarbe hassrand hasswert hasszahl haupt
+hauptarm hauptfarbe haupthand hauptleiste hauptsache hauptschalter haupttank hauptton hauptwaffe hauptzauber haus hausbereich hausbesuch hause hausgebiet
+haustier haustiere haustierkasten haustierton haustierumriss hd heal healbot healer heals heil heilabsorption heilanzeige heilbalken heilbar heilbare heilbarer
+heilblitz heile heilen heiler heilerbuffs heilerframes heilern heilerrolle heilersymbol heilfunke heilglanz heilhilfe heilig heilige heiligen heiliger heiliges
+heiligritter heiligrosa heilkante heilmenge heilprognose heilsbringer heilschein heilschild heilschimmer heilt heilung heilungen heilungsabzug heilungsblitz
+heilungsbremse heilungseffekt heilungseffekte heilvorhersage heilvorschau heilzeichen heilziele heim heimat heimatbereich heimatgebiet heimbereich heisst held
+helden heldenart heldenbalken heldenbild heldenenergie heldenfarbe heldenfenster heldenform heldenkante heldenoptik heldenrahmen heldenrand heldenton heldentyp
+heldenumriss helfer helferbadge helferbild helferfahne helferkennung helferlage helfermarke helfern helferstern helfersymbol helferzeichen hell helle heller
+helligkeit hellton heranrollend heranzoomen herausfahren herausfiltern herausnehmen herausragen herbeirufen hereinkommen hereinladen herkunft herkunftstext
+herrscher herstellen herstellung herunterladen hervor hervorgehoben hervorgehobene hervorheben hervorhebung hervorhebungen hervorhebungseffekt
+hervorhebungsfarbe herz herzfarbe hetzer hexcode hexe hexer hg hieb highlight hilfe hilfeanzeige hilfetext hilfezeichen hilfsbereit hilfsbild hilfsgitter
+hilfslinien hilfsmarke hilfsmarkierung hilfsschutz hilfszeichen hinaus hineingleiten hinten hinter hintere hinterer hintergrund hintergrundbild hintergrundfarbe
+hintergrundgrafik hintergrundstaerke hintergrundtransparenz hinterlegen hinterlegt hinterlegung hinweis hinweise hinweisfeld hinweisfenster hinweissignal hinzu
+hinzufuegen hits hoch hochformat hochladen hochlaufen hochlaufend hochruecken hochrunden hochrutschen hochschieben hochstellen hochverlauf hochziehen hoechst
+hoechstdauer hoechste hoechstens hoechster hoechstlaenge hoechststand hoechstwert hoechstzahl hoechstzeit hoehe hoehenlage hoehenversatz hoeher hoehere hoeherer
+hoehergestellt hoellenfeuer hohe hoher hohes holen holy homepage horizontal horizontale horizontaler hot hotkey hots hotspot hover hovern hp hpfarbe huckepack
+hue huelle huepfen hundert hunter icon icongroesse iconrahmen icons id identifizieren identisch idiom idle ignorieren ignorierliste illidari illustration import
+importieren inaktiv inaktive index indikator indikatoren individuell individuelle individueller individuelles infektion info infobox infofenster infoherkunft
+infos infotext inhalt innen innenkante innenraum innenschatten innenvignette innerhalb ins insanity inset insgesamt instanz instanzen instanzkampf int
+integrieren intellekt intelligenz intensitaet intensiv interaktiv internetauftritt internetseite interrupt interruptable intro invers invertieren isst item jade
+jaeger jaegerfarbe jaegerklasse jaegertier jagd jagdwerte jagdzauber jagt je jetziges job kachel kachelfond kaempfe kaempfen kaempfende kaempfer kaestchen
+kaesten kamera kamerawinkel kampf kampfansage kampfanzeige kampfart kampfbanner kampfbeginn kampfdauer kampfeintritt kampfende kampfflagge kampfform
+kampfhaltung kampfindikator kampfkuenstler kampfkunst kampfmarke kampfmarkierung kampfmedaille kampfmeldung kampfmodus kampfmoench kampfpunkte kampfraid
+kampfrand kampfrolle kampfrufe kampfschluss kampfschrei kampfstart kampfstatistik kampfstatus kampfstellung kampfsymbol kampftext kampftimer kampfton kampfuhr
+kampfwechsel kampfzahlen kampfzeichen kampfzeit kampfzustand kanal kanalbalken kanalbild kanalende kanalisieren kanalisierte kanalisierung kanalname kanalstrich
+kante kanten kantenart kantendicke kantenfarbe kantenform kantenglaettung kantenposition kantenschaerfe kantenstaerke kantenstil kantenton kantentyp kantig
+kapazitaet kapo kappe kappen karos karte karten kartenbutton kartenknopf kartensymbol kartenzeichen kasten kastenfarbe kastenrand kaster katalog kategorie katze
+katzen katzenform katzengestalt kaum keil kennnummer kennnummern kennung kennzahl kennzeichen kennzeichnen kerbe kerben kerbungen kerker kern kernzahl
+kettenende kettenglied ki kick kickbar kickbild kicker kickfaehig kicktimer kickton kippbalken kippen kissen klammer klang klar klare klarheit klasse klassen
+klassenanzeige klassenbalken klassenbeschriftung klassenbild klassenfaerbung klassenfarbe klassenfarben klassenfarbiger klassenglanz klassenlabel klassenleiste
+klassenlicht klassenliste klassenname klassenprofil klassenrand klassenressource klassenressourcen klassenschrift klassenskillung klassenspezifisch
+klassenstatus klassenstil klassensymbol klassentext klassenton klassenumriss klassenweise klassenwort klassenzeile klassisch klau klaubare klauen kleben klebt
+klein kleine kleinen kleiner kleineres kleines kleriker klerus klick klickbar klickbereich klicken klickflaeche klicks klickziel klinge klingen klon klonen
+klopfen knacken knapp knoepfchen knoepfe knopf ko koepfe koernung kollegen kolorieren kolorierung kolorit kombi kombinationspunkte kombinieren kombiniertes
+kombo kombopunkte komma kommandos kommas kommastelle kommastellen kommawert kommawerte kommazahl kommende kompakt kompakte kompaktzahl kompass komplett
+komplettes konfig konfiguration konfigurieren konterfei kontextmenue kontrast kontrolle kontrolleffekte kontrollieren kontur konturdicke konturstaerke
+konzentration konzentrieren koordinate koordinaten kopf kopfart kopfbild kopfgrund kopfrahmen kopfrueckseite kopfseite kopfstil kopfteil kopie kopieren koppeln
+korn kosenamen kosten kostenblick kostenvorschau kostuem kraefte kraeftig kraeftiger kraenklich kraft kraftbalken kraftleiste kraftpunkte kraftverlust kraftwert
+kraftzahl kraftzeit krank krankes krankheit kreatur kreaturen kreis kreisdrehung kreisen kreisform kreisrichtung kreisrund kreisschlag kreuz kreuzfarbe
+kreuzritter krieger kriegs kriegsfaehnchen kriegsfahne kriegsform kriegsrot kriegsrufe kriterien kriterium kritisch kritische kroenchen krone kronensymbol
+kronenzeichen kuenftig kuenftiger kuenftiges kuerzbar kuerzel kuerzen kuerzer kugel kugelbalken kugelgroesse kugelig kugeln kumpels kung kurz kurze kurzes
+kurzform kurzinfo kurzname kurzschreibweise kurzzahlen label lack lade ladebalken laden ladestufe ladezeit ladung ladungen laedt laehmung laenge laenger
+laenglich laengs laengste laengstens laeuft lag lagband lage lagenfarbe lagenton lagern lagerung lagometer lagstreifen lagton lagzone lagzonen landesidiom lang
+lange langer langsam langsamer latenz laufbalken laufen laufend laufende laufrichtung lauftext laufzeit laune lautlos layer layout leader leave leben lebendig
+lebens lebensabzug lebensanzeige lebensbalken lebensbeschriftung lebensbuff lebensdauer lebensebene lebensfaerbung lebensfarbe lebensgrenze lebensgruen
+lebenskugel lebensleiste lebensleistenfarbe lebenspunkte lebenspunkten lebensrahmen lebensschaden lebensschein lebensschicht lebensschrift lebensstand
+lebenstext lebenstoenung lebenston lebensuebergang lebensverlauf lebensverlust lebenswert lebenswerte lebenszahl lebenszahlen lebensziffer lebewesen leblos
+leblose leer leere leeren leerer leeres leerflaeche leerlauf leerlaufen leerraum leerteil leerung leerzeichen leiche leichen leichenton leicht leichte leichter
+leiden leidenston leise leiste leisten leistenbalken leistenbelag leistenbild leistenbreite leistendesign leistenfarbe leistenform leistengroesse leistenhoehe
+leistenlaenge leistenmuster leistenname leistenschattierung leistenstil leistenstruktur leistentapete leistentitel leistenton leiter leitung lesbar lesbarer
+lesbarkeit lesegroesse lesen letter letterform lettering lettern lettertyp letzte letzter letztes leuchtart leuchteffekt leuchten leuchtend leuchtende leuchtet
+leuchtfarbe leuchtlinie leuchtmodus leuchtpunkt leuchtrahmen leuchtrand leuchtring leuchtspitze leuchtstaerke leuchtstreifen leuchtton leuchtweise leuchtzeit
+leuten level levelangabe levelanzeige levelwert levelzahl licht lichtband lichtblitz lichtfarbe lichtfleck lichtglanz lichtheld lichtkante lichtkrieger
+lichtpunkt lichtreflex lichtritter lichtschein lichtschimmer lichtschwenk lichtstaerke lichtstreifen lichtwirkung lieblings lieblingsfarbe lieblingsspieler
+lieblingsziel lieferant liegen liegend lieutenant lila limit lineal lingo linie linien linienart linienbreite linienfarbe linienform linienoptik linienrand
+linienstaerke linienstil linienton linientyp link linke linken linker linkes links linksbuendig linkslaeufig linksrum linksseitig liste live locale lodern
+loeschen loesen log lokale lokalisierung look loop lootmodus losgehen losgeht losgeloest losloesen lp lt luecke luecken luft luftanzeige luftbalken luftgrenze
+luftleiste luftschwelle luftvorrat luftwarnung lupe lvl machbar maechtig maechtige maelstrom mage magie magieart magiebalken magiebenutzer magieeffekte
+magiefarbe magiefeind magiephase magiepunkte magier magiestufe magietyp magiewirker magiezustand magische magnet magnetisch mahl mahlstrom mahlstrombalken
+mahlstromwaffe mahlzeit mahlzeitanzeige mahnung mainhand maintank malen malus malusse mana manaanzeige manabalken manafarbe manakosten manaleiste manapunkte
+manatext manaverbrauch manazahlen mann manuell manuelle mark marke marken marker markier markieren markierfarbe markiert markierte markierter markiertes
+markierung markierungen markierungs markierungsabfolge markierungsart markierungsfarbe markierungsicon markierungsrand markierungsstaerke markierungston
+maserung maske masque mass massart masse massenloeschung massiv master material maus mausaktion mausbelegung mausinfo mausklick mausover mausrand maustaste
+mauston mauszeiger mausziel max maximal maximale maximalschaden maximum medaillen medaillon medic meer mega mehrere mehreren mehrfach meinesgleichen meins
+meisten meister melden meldung melee menge mengen mengenzahl menschen menuedesign menuefarbe menues menueschrift merk merken merkgegner merkt merkziel meter
+methode meuchler mickrig midpunkt mil milchig million millionen millisekunden minderung mindestwert mini minimap minimapknopf minimieren minion minus minuswerte
+minuten minutenanzeige minutenform mirror mischen mischungsart mitausblenden mitfaerben mitfahren mitfolgen mitgeheilt mitgehen mitglied mitglieder mitgliedern
+mitnehmen mitrechnen mitskalieren mitspieler mitspielern mitspielerschrift mitspielertoenung mitstreiter mitte mittel mittelachse mittelbereich mittelfarbe
+mittelfeld mittellinie mittelplatz mittelposition mittelpunkt mittelstufe mittelteil mittelton mittelwarnung mittelwert mitten mittenmarke mittenmarkierung
+mittig mittlere mittlerer mitwachsen mitwirkende mitziehen mix mm mob mobs mod mode modell modifikatortaste modul modus moeglichen moment mond mondbalken
+mondenergie mondform mondgestalt mondkin mondkinform monitor monk monster monsterarten monsterfarben monstersorten monstertoenung monstertypen moos moosgruen
+motiv motive motor mount mouse mouseover ms msuf mt mueder muedigkeit muedigkeitsleiste muedigkeitsrueckseite muenze muster mystik mystiker mystiktoenung
+mystischer mythic mythischer nach nachahmen nachbau nachbauen nachfolgen nachfuellen nachhaengen nachjustieren nachkomma nachkommas nachkommastellen nachkommend
+nachlaeufer nachlauf nachname nachricht nachruecken nachschieben nachtansicht nachteil nachteile nachteilen nachteilige nachteilsleiste nachteilsreihe
+nachteilssymbol nachtmodus nachts nachzieh nachziehen nachzieher naechste naechsten naechster naechstes naehe naeher nah nahansicht nahaufnahme nahbereich nahe
+nahkampf nahkampfangriff nahkampfreichweite nahkampfspruch nahrung name namen namenlaenge namens namensanzeige namensbereich namenschrift namensfarbe namensfeld
+namensflaeche namensgroesse namenskasten namensliste namensort namensplakette namensplaketten namensplatte namensposition namensschild namensschilder
+namensschrift namenstafel namenstext namenston namenszeile namenzeichen nameplate nameplates natur naturbuff naturheiler naturs navi navigationspfeil
+navigationspfeile nebelwirker neben nebenaddon nebenan nebenanzeige nebenbalken nebenboss nebenchef nebeneinander nebenhand nebenleiste nebensaechlich nebentext
+nebenton nebenwaffe needtoknow negativ negative negativen negatives neigen nervige netz netzwerk neu neue neuen neuer neues neuigkeiten neustart neustarten
+neutral neutrale neutraler neuzeichnen nichtspieler nickname nicknames nie niedrig niedrige niedriger night niveau nochmal nordseite normal normale normaler
+normalo northern not notfall notfarbe notiz notizen notton npc npcs nr nsc nsrt nuance null nullen nummer nummerierung nummern nummerntext nutzbar oben obenauf
+obenlaufend obere oberer oberes oberfeind oberflaeche obergegner obergrenze oberhalb obermotz oberschicht oberseite oberste oberster oeffnen oel oestliche of
+offen offenes offensiv offhand offline offset online only opak opfer optik optikliste optionsfarbe optionsfenster orange orb order ordnen ordnung orginal
+orientierung original originalansicht originalbalken originale originalfenster originalleiste originalreihe ornament ort ortswahl ost osten ostrand ostverlauf
+ostwaerts outline oval overlay overshield paar pack padding paket pakt pala paladin palette pally pandemie panel panelfarbe panther pantherform panzer
+panzerkaempfer panzerrolle panzerton papier parallel partikel party partyframes passend passende passt patchnotes patreon pauschal pause pausen pausenfarbe
+pausenknopf pausenzeit pausiert paypal pc pelz per perl permanent permanente permanentes persoenlich persoenliche persoenlicher pest pestfarbe pet pfad pfaffe
+pfeil pfeile pfeiltasten pferd pfote phantom phase phasen phasenanzeige phasenhinweis phasenmarke phasenstatus phasensymbol phasenzeichen phasing pi piep piepen
+pieps ping pingsystem pink pinke pinkfarben pinned pinnen pip pipe pips pirsch pitbull pixel pixelbreite pixelhoehe pixelig pixeln plaetschern plaetze plage
+plakette plaketten plakettenmodus plastik plastisch platte plattenfarbe plattform platz platzhalter platzieren platziert platzierung platzpolster platzwahl
+plauderraum ploppen plugin plus pluswerte points polster polsterung pop poppen popup portal portraet portraetform portrait portraitgroesse portraitrand
+portraits pos position positionieren positionsanker positionsbezug positive power powerwert praesent praezise preset presets preview priester priesterbalken
+priesterleiste priesterstaerkung priesterweiss primaer prio priorisieren prioritaet prioritaetsframes prioritaetsrahmen prioziel pro probe probeansicht
+probeanzeige probelage probelauf probezustand probieren profil profile profilsuche prognose projektseite projizierte proportional prozent prozentangabe
+prozentanzeige prozentchen prozentlos prozentschild prozentsymbol prozentual prozentwert prozentzahl prozentzeichen pruefen pruefmodus pruefrate prueftakt prunk
+puffer pufferzone pull pulltimer puls pulsen pulsieren pulston punkt punkte punkteanzeige punkteleiste punkten punktform punktzahl pur purge pvp qi quadrat
+quadratisch qualitaet quartz quelle quer quest questfarbe questgeber raender raeuber raeumlich raeumlicher rage ragt rahmen rahmenfarbe rahmenform rahmengroesse
+rahmenintensitaet rahmenlinie rahmenlose rahmenstaerke rahmenvariante raid raidfenster raidframes raidgegner raidgroesse raidgruppennummer raidkampf raidleiter
+raidmarker raidrahmen raids raidsymbol raidsymbole raidweit raidzone ran rand randart randfarbe randfeld randlinie randstaerke randton randtyp randvoll rang
+rangabzeichen range ranger rangfolge rangieren rangliste rangordnung rangstufe rangzahl ranking rar rare raritaetszeichen raserei rasse rassen rassenanzeige
+rassengroesse rassenname rassennamen rassenschrift rassentext rast rasten rastend raster rasterleiste rasterlinien rasterung rate rau raub raubbar raubtier rauf
+rausgeben raute readme readycheck reagieren reagiert reaktion reaktionsfarbe reaktionsfarben rechnung rechte rechteck rechteckig rechten rechter rechtes rechts
+rechtsausgerichtet rechtsbuendig rechtsfade rechtsfuellung rechtsklick rechtslaeufig rechtsmaus rechtsseitig rechtswaerts rechtzeitig reflex reflexion
+reflexschaden refresh regel regeln regen regenart regeneration reichweite reichweitenampel reichweitenanzeige reihe reihen reihenabstand reihenbreite
+reihenfolge reihenlaenge reihenraum reihenzahl reihung reinigbar reinigbarer reinigbares reinige reinigen reinigt reinigung reinigungs reinigungsbild
+reinigungsrand reinigungston reinigungszeichen reinladen reiten reitend reiter reittier relativ release relevant relief reload res reserve reservefarbe
+reserveton reserviere reservieren reserviert reset resource ressource ressourcen ressourcenanzeige ressourcenbalken ressourcenbreite ressourcenfarbe
+ressourcenfarben ressourcenhoehe ressourcenleiste ressourcenmarkierung ressourcentext ressourcenwert ressourcenzahl rest restanzeige restauration restdauer
+restlaufzeit restlebens restlich restmana resttimer restwert restzahl restzeit retina rez rezi rezz rgb richtung richtungssymbole riesen riesenmonster riesig
+ring ritter rittertoenung ritterton ritual rituale rivalen roemische rollback rolle rollen rollenabzeichen rollenanzeige rollenbadge rollenbalken rollenbild
+rollenfarbe rollenicon rollenlogo rollenmarke rollenname rollenrand rollensymbol rollenton rollenumriss rollenwort rollenzeichen rosa rot rotation rote rotes
+rotgruen rotieren rotorange rotton routen ruckeln rueber rueck ruecken rueckfluss rueckgaengig rueckholen rueckkehr rueckmuster rueckpunkt rueckschaden
+rueckschlag rueckseite rueckseitenton ruecksetzen ruecksetzung rueckstand rueckstellen rueckstoss rueckt rueckwaertig rueckwaerts rueckwaertsgang rueckwand
+rueckzug ruestung ruetteln ruf rufe rufen rufer rufname rufnamen rufsymbol rufzeichen ruhe ruhemodus ruhen ruhend ruhephase ruhestand ruhesymbol ruhezeichen
+ruhezone ruhezustand ruhig ruhige ruhiger ruhigstellung rund runde runden runder rundes rundform rundlauf rundum rundumschlag rundung rundungsgrad rune runen
+runenfarbe runenklinge runenleiste runenmacht runenritter runenzeit runter runterlaufen runterruecken runterschieben runterzaehlen runterziehen rutschen rutscht
+sachte saemtliche saeubern saeuberungston saeule saeulen saeure saeurefarbe saeuretoene saftbalken sagen sammel sammelbox sammeln sammelrahmen sammlung sanft
+sanfte sanfter sanftere sanitaet sanitaeter sattel satz sauerstoff saum scale scan schablone schaden schadenmacher schadensbalken schadensbereich schadensblitz
+schadenseffekt schadenseffekte schadensfarbe schadenshaendler schadensicon schadenskaempfer schadensleuchten schadensliste schadensmesser schadensobergrenze
+schadensreflex schadensrolle schadensrot schadenstabelle schadenstick schadenswert schadenswerte schadenszaehler schaedel schaedlich schaedliche schaedlichen
+schaedlicher schaedliches schaerfe schaetzung schalten schalter schamane schamanen schamanentotems scharf schatten schattenausdehnung schattenenergie
+schattenintensitaet schattenklinge schattenleiste schattenmacht schattenmagie schattenpriester schattenpunkte schattenrand schattenritter schattentiefe
+schattenwurf schattieren schattiert schattierung schaut schein scheintod schema schemen schicht schichtebene schichtfarbe schichthoehe schichtnummer schichtton
+schichtung schieben schieberegler schiebt schiebung schief schiefe schiene schiessen schild schildanzeige schildbalken schildchen schilde schilder schildfarbe
+schildgewinn schildhand schildschimmer schildtoenung schildton schildtraeger schildtransparenz schildueberschuss schildueberzug schildwert schildzahl
+schimmelton schimmer schimmern schimmerstaerke schimmerstreifen schimmerwelle schimmerwisch schirm schirmplatz schlacht schlachtbeginn schlachten schlachtfahne
+schlachtfeld schlachtfeldbeginn schlachtross schlachtuhr schlachtzeit schlachtzug schlachtzugs schlachtzugsfenster schlachtzugsrahmen schlachtzugssymbole
+schlaechter schlaeft schlaege schlaeger schlaegerei schlaf schlafen schlafend schlafmodus schlafsymbol schlag schlagbar schlagen schlagfaehigkeit
+schlagfertigkeit schlagschatten schlangenton schlank schlanker schlecht schlechte schlechter schleichen schleichend schleicher schleichmodus schleier
+schleifstein schleppend schlicht schliessbar schliessen schlitz schluessel schluss schlussimpuls schmal schmaler schmelzend schmerz schmerzlos schmerzschild
+schmerzschutz schmuck schmuckrand schmuckstueck schneiden schnell schnellauswahl schnelleinrichtung schnelleinstellung schneller schnellplatz schnellzugriff
+schnitt schnittart schnitte schnittkante schnittwinkel schock schraeg schraege schraeglage schraegstreifen schraegstrich schraffiert schraffur schreiben
+schreibschrift schreibstil schreibweise schrift schriftart schriftbild schriftbreite schriften schriftfamilie schriftfarb schriftfarbauswahl schriftfarbe
+schriftfarben schriftgesicht schriftgrad schriftgroesse schriftkontur schriftlage schriftlinie schrifton schriftort schriftrand schriftsatz schriftstil
+schriftton schrifttyp schriftwahl schriftweite schriftzug schritte schrumpf schrumpfen schub schuetteln schuetze schuetzen schuld schule schulen schuppen
+schuppenheld schurken schurkenpunkte schuss schutz schutzanzeige schutzbalken schutzbonus schutzbuff schutzbuffs schutzeffekte schutzfarbe schutzkraefte
+schutzkraft schutzkrieger schutzlage schutzleute schutzliste schutzmenge schutzpunkte schutzritter schutzschild schutzschimmer schutzstapel schutzstufen
+schutztoenung schutzton schutzwert schutzwerte schutzzaehler schutzzauber schwach schwache schwaeche schwaechen schwaechende schwaecher schwaechung
+schwaechungen schwaechungsfarbe schwaechungsleiste schwaechungssymbol schwaechungszauber schwaerze schwaerzen schwaerzer schwall schwapp schwappeffekt schwappen
+schwarz schwarze schwarzer schwarzliste schwarzmacht schwarzmagier schwebeeffekt schwebefeld schweben schwebend schweigen schwelle schwellenwert schwellwert
+schwenk schwenken schwer schwere schwerpunkt schwert schwerter schwertkaempfer schwertritter schwertsymbol schwerttraeger schwertzeichen schwierig schwierigkeit
+schwimmen schwingen schwund schwung scope seele seelen seelenbalken seelenkraft seelenlos seelenmagie seelenphase seelensplitter seelenstaerke seelenstufe
+seelenzustand segen segment segmente segmentierte segmentierung segnet sehtest sein seite seitenabstand seitenfluss seitenlage seitenmitte seitenpfeile
+seitenrichtung seitenschub seitenton seitenverkehrt seitenverlauf seitenversatz seitenverschiebung seitenwahl seitenwechsel seitenzahl seitlich seitliche
+seitlicher seitwaerts sektion sekundaerressource sekunde sekunden sekundenzahl selbe selbstaendig selbstfilter selbstheilung selbstschutz selbsttaetig selektion
+seltene seltener senden senken senkrecht senkrechte sensei separat separater separator sequenz serien server set sets setup setups setzen seuche seuchen
+seuchenfarbe seuchenrot seuchenton shading shadowed shaman shaolin sharedmedia shift shop sicher sicherheitsfenster sicherheitszeit sichern sicherung
+sicherungskopie sicherungspunkt sicht sichtbar sichtbare sichtbarkeit sichtbarkeitsregel sieb sieben siebenfach siebte siebter siebung siechtum sign signal
+simulation simulieren sinken situation sitz sitze sitzen sitzt sitzzahl skala skalenstrich skalieren skalierung skalierungsart skalierungsweise skill skillicon
+skills skillung skillungswechsel skin skins skull sky slash slot slots small smaragd smaragdschein smooth snack snapshot sockel soeldner sofortzauber solide
+sonder sonderfall sondergegner sonderpunkte sonderregel sonderressource sonderstatus sonstige sonstiges sorglos sorte sortier sortierart sortieren sortierfilter
+sortiermodus sortierrang sortiert sortierung sortierweise sound spaeher spaet spaete spaeter spalt spalte spalten spaltenumbruch spaltenzahl spam spanne spec
+specs speed speichern speicherpunkt speisen spell spellbare spellbild spenden sperre sperren sperrliste sperrung spezi spezial spezialeffekt spezialisierung
+spezialisierungen spezialpunkte spezialwerte speziell spezielle spezies spezifische spiegel spiegelbild spiegeln spiegelung spiegelverkehrt spiel spielbalken
+spieler spielerbuffs spielerfarbton spielerfenster spielerframe spielerhaus spielerkante spielermenue spielern spielername spielerportraet spielerrahmen
+spielerschrift spielerstufe spielertoenung spielerton spielerumriss spielfarben spielleiste spielstandard spieltoene spielverhalten spielwerte spitze
+spitzenwert spitznamen splitter spotlight sprechblase springen spritzeffekt spritzen spritzer spritzfarbe spruch spruchbalken spruchbeschriftung spruchbild
+spruchleiste spruchname spruchschild spruchtitel sprueche spruehen spruehregen sprung spuert spuk spur spurabstand spuren spurenluecke spurzwischenraum ss
+stabform stabil stachel stacks stadt staebe staendige staerke staerken staerkende staerker staerkerer staerkung staerkungen staerkungs staerkungsleiste
+staerkungszauber staffel staffelung stahl stahlrot stand standard standardbalken standardbuffs standardfarbe standardfarben standardfenster standardleiste
+standardliste standardoberflaeche standardoptik standardort standardpause standardplaetze standardplatz standardprofil standardrahmen standardreihe standardsatz
+standardsymbole standardtakt standardtimer standardtoenung standardton standardverlaeufe standardverlauf standardverwaltung standardwert standardwerte standhaft
+standlinie standort stapel stapelhoehe stapeln stapelordnung stapelreihenfolge stapelton stapelung stapelzahl stark starke starker starr start startbildschirm
+starten startfarbe startklar startmeldung startnachricht startpunkt startrand startseite startset startton startzeit stat statistik stattdessen status
+statusanzeige statusleiste statussymbole stealth stehl stehlbar stehlbare stehlen steigend stellung stellvertreter sterbend stern sternchen sterne sternkraft
+stichwort stil stile still stille stillhalten stillstand stillstehen stilname stimmung stirn stockwerk stoebern stoer stoerfarbe stoerung stoesse stoff stopfen
+stopp stoppbar stoppbare stoppbild stoppen stopper stoppfarbe stopps stoppsicher stoppt stoppton stoppuhr stoss stossen strahl strahlen strata streckart
+strecken streichen streifen streifenfarbe streifenform streifenmass streit streiter strg strich strichart strichbreite striche strichfarbe strichform
+strichliste strichstaerke strichton strikes string struktur stueck stuecke stueckeln stueckweise stueckzahl stufe stufen stufenanzeige stufenkreis stufennummer
+stufenschrift stufenwechsel stufenweise stufenzahl stun stunden sturm stutzen style sub subgroup suchen suchfeld suf summon summoning support sweep sweeping
+symbol symbolart symbole symbolen symbolform symbolgrafik symbolgroesse symbolmass symbolpaket symbolplatz symbolrahmen symbolrand symbolrichtung symbols
+symbolseite symbolstil symbolthema symbolvariante symbolzeichen sync synchron synchronisierung system tab taeter tafel tag tai takt talent talentbaum talente
+tank tankfenster tankframes tankgruppe tankrahmen tankrolle tanks tanzer tanzmoench tapete tapfer target tarnen tarnform tarnmodus tarnstatus tarnung tastatur
+taste tasten tastenbelegung tastenkombi tastenkuerzel tastenwahl tatze tatzen tauchanzeige tauchen taucher tauchleiste tauchzeit taufen tauschen tausend
+tausender team teamfarbe teamflaeche teamform teamfuellung teamkarte teamkasten teamlook teammitglied teammitglieder teammuster teamnummer teamschutz teamspiel
+teamzeichen teil teile teilen teiler teilerbreite teilnehmer teilnummer teilstrich teilstriche teilung teilungslinie teilweise telemetrie teleport tellmewhen
+tempo test testansicht testanzeige testbild testdaten testen tester testfall testlage testlauf testmodus testsymbole testwert testzustand text textanker textart
+textausrichtung texte textfarbe textform textgroesse texthoehe textposition textton textur texturpaket thema theme threat tick tickende ticker tickmarke ticks
+tief tiefe tiefenton tiefenwert tiefer tieferlegen tiefrot tiefster tiefton tier tierbox tiere tierheilung tierherrschaft tierkamerad tierkante tierkasten
+tierleiste tiermensch tierrand tiertoenung tierton tierumriss tierzahl tiger tilgen timer timerbalken timing tint tipp tippbar tippen titel tod todes
+todesanzeige todesgardist todesgefahr todesgrau todesgrund todesklinge todesreiter todesritter todessymbol todeszustand toedlich toene toenen toenung toenungen
+toenungswert token ton tonlos tonstufen tonwert tools tooltip top tot totalschaden tote totem totembalken totemfenster totemframe totemist totemleiste totems
+totemtimer toten totenanzeige totengeist totengrund totenkopf totenmarkierung totenstatus toter totes totgeist totstell totstellen toxisch tracken tracker
+tracking transfer transparent transparenter transparenz transporter treffen treffer trefferflaeche trefferpunkte treffpunkt treffsicherheit treiber trennen
+trenner trennlinie trennstrich trennstriche trennung trennzeichen trifft trigger trimmen trinken trinket trinkt trivial tropfen trotzdem trueb truncate trupp
+truppanzeige truppe truppen truppmarke truppnummer trupps truppzeichen tutorial twink typ typen typfarbe typfarben typfilter typo typografie ueberall
+ueberblenden ueberdecken ueberdeckung uebereinander ueberfahr ueberfahren ueberfahrton ueberfluessige ueberfuellt uebergabe uebergaenge uebergang
+uebergangsbalken uebergangsende uebergangsfarbe uebergangspunkte uebergangston uebergelaufen uebergeordnet uebergreifend ueberhaengen ueberhang ueberladen
+ueberlagern ueberlagerung ueberlappen ueberlappt ueberlappung ueberlauf ueberlaufschild ueberleben ueberlebensfaehigkeit ueberlebenshilfe ueberlebenssymbole
+ueberlebenszauber ueberlegen uebernahme uebernamen uebernehmen ueberpruefen ueberragt ueberschild ueberschreiben ueberschreibung ueberschrift ueberschuss
+uebersetzen uebersetzer uebersetzung uebersicht ueberstand ueberstehen uebersteht uebersteuern ueberstufe uebertragen uebertragung ueberwachen ueberwachung
+ueberzug ueblich uebliche uebrig uebrige uebrigen uebungsmodus uhd uhr uhrschrift uhrzeiger uhrzeigersinn uhrzeit uhrziffern ui ultra umbenennen umbrechen
+umbruch umbruchpunkt umdrehen umdrehung umfaerben umfaerbung umfang umfassung umgedreht umgekehrt umkehr umkehren umpositionieren umrahmen umrahmt umrahmung
+umrandet umrandete umrandung umrandungsart umrandungsbild umrandungsfarbe umrandungsform umrandungsmuster umrandungston umrandungstyp umriss umrissart
+umrissfarbe umrissfarbton umrissform umrissoptik umrisstoenung umrisston umschalten umschalttaste umschlag umsetzen umsortieren umstellen unabbrechbar
+unabhaengig unaufhaltsam unbedenklich unbefuellter unbegrenzte unbekannt unbekannte unbeschaeftigt unbesiegbar unbeteiligt unbeweglich unbrechbar undurchsichtig
+unempfindlich unendliche unerreichbar unfreunde unfreundliche ungebunden ungefaehrlich unheil unheilsheld uniform uninteressant unit unitframes universal
+unkickbar unkritisch unleserlich unruhig unschaerfe unscharf unscharfe unsichtbar unsichtbare unsichtbarkeit unstoppbar untaetig unten unter unterboss
+unterbrach unterbrech unterbrechbar unterbrechbarkeit unterbrechen unterbrecher unterbrecherbild unterbrechung unterbrechungsbild unterbrechungsmarke
+unterbrochen unterbruch unterchef untere untereinander unteren unterer unteres untergrenze untergrund untergrundmuster untergruppe unterhalb unterhaltung
+unterkante unterlage unterlagen unterlagenfarbe unterlagenmuster unterlegen unterlegt unterlegung unterleiste unterm unteroffizier unterschiedlich unterseite
+unterstuetzer unterstuetzerrolle unterstuetzung unterteilen unterteilt unterteilung unterwasser unterwasserbalken unterwasserluft unterwegs untoter unwichtig
+unwichtige update updatehinweis updates upgrade urheber urspruenglich urspruengliche ursprung ursprungsfarbe ursprungsfarben vanilla variante varianten veraltet
+verankern verbannen verbergen verbinden verbindung verbindungspunkt verblassen verblasst verblassungszeit verbleibend verbleibende verborgen verborgene verboten
+verbrauch verbrauchen verbrauchsfarbe verbrauchsvorschau verbraucht verbuendete verbuendeter verbunden verdammt verdecken verdeckt verdoppeln verdrehen
+verdunkeln vereinen verfolgen verfuegbar verfuegbare vergeltung vergessen vergiftet vergleichen vergroessern vergroesserung verhalten verhext verhexte verhexung
+verhexungston verhindern verjuengung verkehren verkehrt verkleidung verkleinern verkleinerungsart verknuepfen verknuepfung verkuerzen verlaengerbar verlaengern
+verlaengerung verlaengerungszeit verlaeufe verlassen verlauf verlaufen verlaufs verlaufsdichte verlaufsende verlaufsfarbe verlaufsfarben verlaufsintensitaet
+verlaufskraft verlaufsrichtung verlaufsschimmer verlaufsstaerke verlaufstoenung verlaufston verlaufszahl verletzt verletzte verletzung verlies verliese verloren
+verlorene verlust vermehren vermeiden vermischen vernichten verortung verpflegung verpixelte verringern verruecken verrueckt verrutschen versatz verschiebemodus
+verschieben verschiebung verschiedenes verschmelzen verschmolzen verschnoerkelung verschoben verschoenern verschweissen verschwimmen verschwinden verschwindet
+verschwindezeit verschwommen verschwunden verschwundene versetzen versetzt version versionshinweise verstaerker verstaerkt verstaerkte verstaerkung versteck
+verstecken versteckt versteckte verstecktes verstorben verstorbene verteidiger verteidigung vertikal vertikale vertikaler vertrauter verursacher verursacht
+verursachte vervielfaeltigen verwaltungsfenster verwandlung verwandlungsform verwaschen verwendbar verwendbare verwendet verwerfen verwirrt verwirrung
+verwischen verwuenscht verwuenschung verwuestung verzauberung verzierung verzoegern verzoegert verzoegerung verzoegerungs verzoegerungsband verzoegerungsbereich
+verzoegerungsstreifen verzoegerungstoenung verzoegerungston verzug vibrieren videos viele vielen vier viereck vignette violett vip visier vize volk volks
+volksanzeige volksbezeichnung volksname volksschrift volkstext volkszugehoerigkeit voll vollbild volle voller volles vollfarbe vollleben vollstaendig vollwert
+vor vorab voran vorausberechnung vorausblick vorausheilung vorausschau voraussicht vorbei vordefiniert vorder vordergrund vorderkante vorderseite vorderste
+voreingestellt voreinstellung voreinstellungen vorfuehren vorfuehrung vorgabe vorgaben vorgegeben vorgemerkte vorgemerkten vorgemerkter vorhandenes vorher
+vorherige vorheriger vorhersage vorige vorlage vorlagen vormerk vormerken vorn vorne vorrang vorrangig vorrangliste vorrangstufe vorrat vorrecht vorschau
+vorschaubild vorsicht vorstehen vorteil vorteile vorteilhafte vorwaerts vorwarnung vorwarnzeit vorziehen vorzug vorzugsliste vuhdo waagerecht waagerechte
+waagrecht wache wachsart wachsen wachsmodus wachsrichtung wachstum wachstumsrichtung wackel wackeln waechst waechter waehlbar waehlbarer waehlen waehler
+waehrend waffe waffen waffenbonus waffenbuff waffengift waffenoel waffenstaerke waffenverzauberung waffenwirkung waffenzeichen wagen wago wahl wahnsinn waldheld
+waldkaempfer waldlaeufer wallen wappen warn warnen warnfarbe warnkante warnschwelle warnstufe warntext warnton warnumriss warnung warnzeit warte wartebereich
+wartefarbe warten wartet wartezeit wartezone wasser wasserwelle weakauras webadresse webauftritt webseite website wechsel wechseln wechselnd weg wegbar
+wegblenden wegfaden wegklappen wegklickbar wegklicken weglassen wegmachbar wegnehmbar wegnehmen wegpunkt wegrutschen wegschubsen wegweiser wegwerfen weich
+weiche weichen weicher weiches weichzeichnen weise weiss weisser weissraum weit weite weiter weiterblaettern weitere weiteren weiteres weitergeben
+weiterschalten weitreichend weitreichende welle wellen welleneffekt wellenfarbe welt wende wenden wenigen weniger werks werkseinstellung werkseinstellungen
+werksfarben wert werte werten wertung wesen wesensfarben wesentlich west westecke westen westseite westwaerts wetzstein wichtig wichtige wichtiger wichtiges
+wichtigkeit wichtigste widerrufen widersacher wiederaufbau wiederbeleben wiederbelebt wiederbelebung wiederbelebungs wiederbelebungssymbol wiedererwecken
+wiedererweckung wiedergabe wiedergeburt wiederherstellen wiederhersteller wiederherstellung wiederholen wiederoeffnen wieviele wiki wildnis wildtier willkommen
+willkommensnachricht wimpel wimpelzeichen windlaeufer windzorn winkel winkelig winzig wirk wirkanzeige wirkbalken wirkbalkenform wirkbare wirkbereich
+wirkbeschriftung wirkbild wirkdauer wirken wirkens wirker wirkername wirkfigur wirkflaeche wirkfond wirkform wirkfortschritt wirkkante wirkleiste wirkname
+wirkrand wirkschrift wirkt wirktitel wirkung wirkungen wirkungsart wirkungsbalken wirkungsbild wirkungsform wirkungsziel wirkweise wirkzeichen wirkzeit wirte
+wisch wischanimation wischanzeige wischeffekt wischen wischer wischlicht wischrichtung wischweg woerter woge wogen wohnbereich wohngebiet wohnort wohnung wonach
+woran wort wortbild wortgroesse wortlaut wortschrift wortwahl wucht wuerfel wuetender wunde wunden wundenrot wunsch wunschfarbe wunschfarbton wunschnuance
+wunschrot wunschtoenung wunschton wurf wut wutbalken wutfarbe wutleiste wutrand wutwert xp xperl zackenrichtung zaehlen zaehler zaehlerort zaehlerposition
+zaehlerschrift zaehlerstand zaehlerzahl zaehlnummer zaehlt zaehlung zaehlweise zaehlwerk zaehne zaesur zahl zahlen zahlenanzeige zahlenart zahlenbild
+zahlenbuchstaben zahlendarstellung zahlenfont zahlenform zahlenformat zahlenschrift zahlenstand zahlenstil zahlenton zahlentyp zahlenweise zahlenwert
+zahlenzeichen zahlzeichen zahnrad zappeln zart zauber zauberanzeige zauberbalken zauberbezogen zauberbild zauberblau zaubereintrag zauberer zauberfarbe
+zauberfeind zauberform zauberfortschritt zaubergeber zaubergegner zaubergestalt zaubericon zauberkennung zauberkosten zauberkraft zauberkundiger zauberleiste
+zauberleistenfarbe zauberleistensymbol zauberlicht zauberliste zaubermodus zaubern zaubername zauberrand zauberraub zauberschaden zauberschein zauberschule
+zauberschuss zauberspezifisch zauberspezifische zaubersymbol zaubersymbole zaubert zaubertafel zauberticks zaubertitel zauberton zaubertyp zauberueberwachung
+zauberwandel zauberwirker zauberzeichen zauberzeit zauberzustand zehn zehnte zehnteilung zehntel zehntelgenau zehntelprozent zehntelsekunde zehntelsekunden
+zehnter zehntes zehrung zeichen zeichenanzahl zeichenart zeichenfarbe zeichenform zeichengrenze zeichengroesse zeichenlimit zeichens zeichensatz zeichenstil
+zeichenzahl zeichnen zeichnung zeig zeige zeigen zeiger zeigerbild zeigerfarbe zeigerleuchten zeigermarkierung zeigerrand zeigerton zeigerwahl zeigerwirkung
+zeigt zeile zeilen zeilenabstand zeilenanzahl zeilenbreite zeilenfarbe zeilenhoehe zeilenlaenge zeilenschimmer zeilenton zeilenzahl zeit zeitabhaengig
+zeitangabe zeitanzeige zeitart zeitbalken zeitdauer zeitdeckel zeiten zeitfenster zeitformat zeitfrist zeitgeber zeitgrenze zeitgroesse zeitheilung zeitkerbe
+zeitkreis zeitleiste zeitlich zeitlimit zeitlinie zeitmarke zeitobergrenze zeitort zeitpunkt zeitschaden zeitschrift zeitstil zeitstrafe zeitstreifen zeitstrich
+zeitteiler zeittext zeitton zeitwert zeitwort zeitzaehler zeitzahl zeitzeichen zeitziffern zentral zentrale zentrales zentralfeld zentrieren zentriert
+zentriertes zentrierung zentrum zentrumspunkt zentrumswert zerstoeren zerstoerung zieh ziehen ziehrand ziel zielauswahl zielbeschriftung zielbezogen zieldebuffs
+zieldistanz zielecke zielen zielfarbe zielfenster zielfilter zielgruppe zielhilfe zielkraft zielkreuz zielmarke zielmarkierung zielmenue zielname zielort
+zielplatz zielpunkt zielrahmen zielressource ziels zielschaden zielschrift zielsymbole zielton zielvoreinstellung zielvorlage zielwert zielzeichen zielziel zier
+zierart zierbild zierde zierform zierrand ziert ziffer ziffergroesse ziffern ziffernform ziffernschrift ziffernstil ziffernweise zitieren zittern zivil
+zivilisten zone zoom zoomart zoomen zoomstufe zucken zuenden zuerst zufriedenheit zufuegen zufuellen zug zugewiesen zuhause zukuenftige zukuenftiges zukunft
+zulassen zuletzt zumachbar zumachen zunahme zunehmend zuordnen zuordnung zurechtstutzen zurueck zurueckblaettern zurueckdrehen zurueckholen zuruecknehmen
+zurueckpfeil zurueckschalten zurueckschieben zuruecksetzen zurueckwerfen zusaetzlich zusaetzliche zusaetzlicher zusaetzliches zusage zusammen zusammenbeissen
+zusammenfassen zusammenklappen zusammenlegen zusammenreissen zusammenruecken zusammenstellung zusammenstreichen zusatz zusatzanzeige zusatzanzeigen zusatzbalken
+zusatzknopf zusatzleiste zusatzleisten zusatzpunkte zusatzschutz zusatzsymbol zusatztaste zusatzzahl zuschalten zuschneiden zuschnitt zustaende zustand
+zustandsanzeige zustandsbalken zustimmung zuwachs zuweisen zuwendungen zwang zwei zweifach zweig zweimal zweite zweiten zweiter zweites zweitfassung zweitmarke
+zweitversion zwischenfarbe zwischenfilme zwischenluecke zwischenluft zwischenphase zwischenraum zwischensequenzen zwischenspeichern zwischenstrich
+zwischenstueck zwischenstufe zwischentoene zwischenton zwischenzeichen zylinder zzz
 ]]
 end
 if locale == "enUS" or locale == "enGB" then
@@ -12707,6 +12725,15 @@ menu2.uf_*.unit.texture_layer.returnflash
 menu2.uf_*.unit.texture_layer.shieldpulse
 menu2.uf_*.unit.texture_layer.transition
 menu2.uf_*.unit.texture_layer.transitionspeed
+menu2.gameplay.advanced.setting.combat.state.anchor
+menu2.gameplay.advanced.setting.player.totems.anchor
+menu2.opt.castbar.global.focus.kick.focus.kick.icon.anchor
+menu2.opt.castbar.global.gcd.gcd.bar.anchor
+menu2.opt.castbar.global.timers.battle.anchor
+menu2.opt.castbar.global.timers.breath.anchor
+menu2.opt.castbar.global.timers.countdown.anchor
+menu2.opt.castbar.global.timers.fatigue.anchor
+menu2.opt.castbar.global.timers.feign.anchor
 ]]
     Data.LOCALE_SETTING_WORDS = [[
  fade pop slide bounce motion appear effect glide flash zoom movement springy |
@@ -14874,6 +14901,15 @@ menu2.uf_*.unit.texture_layer.transitionspeed
  absorb barrier protection pulse glow new shield shielding absorption |
  slide fade direction move away fighting entrance exit animation |
  duration faster slower timing slide speed fade time animation length delay |
+ combat text position entered message leaving notification dock player attach target pin focus reposition alert status placement |
+ totem icons shaman totems move timers dock player attach target pin focus tray duration placement |
+ kick icon dock castbar attach target pin player interrupt cooldown position readiness indicator move timer focus frame |
+ global cooldown spell position dock castbar attach player pin target move strip focus frame detached timer |
+ battleground timer arena countdown gates open attach player dock target pin focus match position pvp |
+ oxygen meter underwater diving timer air supply position drowning warning dock player attach target pin focus |
+ pull timer pulltimer raid party placement boss attach player dock target pin focus |
+ exhaustion meter deep water open sea out bounds return timer dock player attach target pin focus |
+ hunter timer play dead fake death duration move fd remaining time dock player attach target pin focus |
 ]]
     Data.LOCALE_SETTING_DISTINCT = [[
 10 100 100000 100k 1080 1k 1m 20 2160p 2973 2d 2k 2nd 30 3d 40 abbreviate abbreviated abc abilities ability able abort abortable about above abridged absent
@@ -14891,14 +14927,14 @@ barrier bars base based basic basis batch battle battleground beacon bear beast 
 behind beings bell below bend beneath beneficial bent berserk berserker beside better between bevel beware bezel bg big bigdebuffs bigger bike bin bind binding
 bindings binds bit bitter black blacken blacker blacklist blade blank blaze bleed bleeding bleeds blend blesses blessing blessings blind blink blinking blip
 blizz blizzard block blocker blocking blocklist blocks blood bloody bloom blue blur blurry board boat bold bolder boldness bolt bones bonus bonuses boons boost
-boosted boosts border borderless borders borrow boss both bother bottom bounce bouncing bound boundary bow bowman box boxed boxes boxy brace bracket branch
-brand brave brawl brawler brb breadth break breakable breakpoints breath breathing brewmaster bridge brief bright brighten brighter brightness brimming bring
-broad broader broadness bronze bruiser brute bubble bucket buff buffer buffet buffs bug build builds built bulk bullseye bulwark bump bumper bundle burning
-burns burst bust busy button buttonfacade buttons bye call caller calling callout callsign calm calmer camera camouflaged camp camping can cancel cancelable
-cannon cannot cant cap capacity capped captain caption capture car card carry case cast castable castables castbar caster casters casting casts cat catalog
-catch catches categories categorize category caution cc cd ceiling cell cells center centered centering central centre centred certain chain chamfer champ
-champion change changelog changes changing channel channeled channeling channelling channels chaos char character characters charge charged charges charging
-charm chars chat check checker checkmark cheerfulness chi chief chill chime choice choices choose chop chosen chow chunk chunked chunkier chunks chunky
+boosted boosts border borderless borders borrow boss both bother bottom bounce bouncing bound boundary bounds bow bowman box boxed boxes boxy brace bracket
+branch brand brave brawl brawler brb breadth break breakable breakpoints breath breathing brewmaster bridge brief bright brighten brighter brightness brimming
+bring broad broader broadness bronze bruiser brute bubble bucket buff buffer buffet buffs bug build builds built bulk bullseye bulwark bump bumper bundle
+burning burns burst bust busy button buttonfacade buttons bye call caller calling callout callsign calm calmer camera camouflaged camp camping can cancel
+cancelable cannon cannot cant cap capacity capped captain caption capture car card carry case cast castable castables castbar caster casters casting casts cat
+catalog catch catches categories categorize category caution cc cd ceiling cell cells center centered centering central centre centred certain chain chamfer
+champ champion change changelog changes changing channel channeled channeling channelling channels chaos char character characters charge charged charges
+charging charm chars chat check checker checkmark cheerfulness chi chief chill chime choice choices choose chop chosen chow chunk chunked chunkier chunks chunky
 cinematic cinematics circle circles circular civilians clarity clash class classes classic classification claw clean cleanable cleansable cleanse clear
 clearable clearance cleared clearness cleave cleric click clickable clicks clip cloaked clock clockwise clone close closed closer closeup closing clutter co
 coat coating code codes coin collapse collect colon color colorblind colored colorful coloring colorize colors colour coloured colourful colouring colours
@@ -14923,27 +14959,27 @@ dungeon dungeons duo dupe duplicate duplicates duration during dusky dust duty d
 eastward easy easyframes ebb ebon edge edges edging edit editing editor effect effects elapsed ele element elemental elevated elevation eliminate elite
 elkbuffbars ellipsis else elsewhere elvui ember embers emblem emerald emerge emergency emphasis emphasize empower empowered empty enable enabled enchant
 enchants encounter end endable ending endless endpoint ends endurance endure enemies enemy energy engage engaged engine english enhanced enhancer enlarge enlist
-enough enrage enter entering entrance entry equal erase esc escape essence essential estimate ethereal even every everyday everyone everything everywhere evoker
-exact example examples exception exceptions excess exchange exclude excluded exclusion exempt exhausted exhaustion exit exp expand expected expense experience
-expert expire expires expiring expiry explanation explore export extend extended extends extent external extra extras extreme eye fabric face facing faction
-factor factory fade faded fades fading faint fainter faintness faith fake fall fallback fallen falling familiar fancy far faraway farewell farther fast fasten
-faster fat fatigue fatter favorite favourite fear feast feather feathering feed feel feeling feign fel feline feral fever fewer fhd field fields fifth fight
-fighter fighting fights figure figures file fill filled filler filling film filter filtered filtering final finale find finder finds fine finish finisher fire
-first fist fit five fix fixed fizz flag flair flame flare flash flat flatter flecks flicker flickering flip flipped float floating flood floor flourish flow
-flowing flows fluid flush flying focus foe foes fold follow following follows font fonts food foot footer footing force forced forecast foreground foreign
-foresight forest forever fork form format forms forth fortitude forum forward four fraction fractional fractions frame frameless frames free freed freedom
-freely freeze frequency frequent fresh friend friendly friends fringe front frontline frontliner frontliners frost frozen fu full fullscreen fully function fur
-further fury fuse fused future fuzzy fx gain gallery game gameplay gap gaps gather gathering gauge gcd gear general gentle gently german get gets getting gg
-ghost ghostly gif gilded girth github give giver gives gladiator glare glaze gleam glide glider gliding glimmer glimpse glint glints glitter global globally
-globe gloomier gloss glossiness glossy glow glowing glue glyph glyphs gnosis go goal goes gold golden gone good goodbye gore grace grade gradient gradients
-gradual gradually graduation grafic grain graphic graphics grave gray greater greatest green greet greeting grey greyed grid grid2 grim grit groove grooves
-ground group grouped grouping groups grove grow growing grows growth guard guarded guardian guardians guards guide guidelines guides guise gutter hair half
-halfway halo halt halted halts hand handle handler handpicked hands handwriting hang hangout happy hard harmful harmless has hatch hatching hate havoc haze hd
-he head headcount header heading headline heads headshot heal healable healbot healer healers healing heals health healthy heart heat heavenly heavier heaviness
-heavy heft height held hellfire hello help helper helpers helpful helping hem hemorrhage henchman here heritage hero heroes hex hexed hflip hh hidden hide high
-higher highest highlight highlighted highlights hinge hint his history hit hitch hits hitter hold holder hole holes holy home homeland homepage homes homestead
-hook horizontal horizontally horse horseback host hostile hostiles hostility hot hotbar hotkey hots hotspot hours house housing hover hovered hovering hp hub
-hue hues huge human hundred hunter hunts hurry hurt hurts hush hyphen ice icon icons id identifier identify idioms idle idling ids ignite ignore illidari
+enough enrage enter entered entering entrance entry equal erase esc escape essence essential estimate ethereal even every everyday everyone everything
+everywhere evoker exact example examples exception exceptions excess exchange exclude excluded exclusion exempt exhausted exhaustion exit exp expand expected
+expense experience expert expire expires expiring expiry explanation explore export extend extended extends extent external extra extras extreme eye fabric face
+facing faction factor factory fade faded fades fading faint fainter faintness faith fake fall fallback fallen falling familiar fancy far faraway farewell
+farther fast fasten faster fat fatigue fatter favorite favourite fd fear feast feather feathering feed feel feeling feign fel feline feral fever fewer fhd field
+fields fifth fight fighter fighting fights figure figures file fill filled filler filling film filter filtered filtering final finale find finder finds fine
+finish finisher fire first fist fit five fix fixed fizz flag flair flame flare flash flat flatter flecks flicker flickering flip flipped float floating flood
+floor flourish flow flowing flows fluid flush flying focus foe foes fold follow following follows font fonts food foot footer footing force forced forecast
+foreground foreign foresight forest forever fork form format forms forth fortitude forum forward four fraction fractional fractions frame frameless frames free
+freed freedom freely freeze frequency frequent fresh friend friendly friends fringe front frontline frontliner frontliners frost frozen fu full fullscreen fully
+function fur further fury fuse fused future fuzzy fx gain gallery game gameplay gap gaps gates gather gathering gauge gcd gear general gentle gently german get
+gets getting gg ghost ghostly gif gilded girth github give giver gives gladiator glare glaze gleam glide glider gliding glimmer glimpse glint glints glitter
+global globally globe gloomier gloss glossiness glossy glow glowing glue glyph glyphs gnosis go goal goes gold golden gone good goodbye gore grace grade
+gradient gradients gradual gradually graduation grafic grain graphic graphics grave gray greater greatest green greet greeting grey greyed grid grid2 grim grit
+groove grooves ground group grouped grouping groups grove grow growing grows growth guard guarded guardian guardians guards guide guidelines guides guise gutter
+hair half halfway halo halt halted halts hand handle handler handpicked hands handwriting hang hangout happy hard harmful harmless has hatch hatching hate havoc
+haze hd he head headcount header heading headline heads headshot heal healable healbot healer healers healing heals health healthy heart heat heavenly heavier
+heaviness heavy heft height held hellfire hello help helper helpers helpful helping hem hemorrhage henchman here heritage hero heroes hex hexed hflip hh hidden
+hide high higher highest highlight highlighted highlights hinge hint his history hit hitch hits hitter hold holder hole holes holy home homeland homepage homes
+homestead hook horizontal horizontally horse horseback host hostile hostiles hostility hot hotbar hotkey hots hotspot hours house housing hover hovered hovering
+hp hub hue hues huge human hundred hunter hunts hurry hurt hurts hush hyphen ice icon icons id identifier identify idioms idle idling ids ignite ignore illidari
 illness image immobile immovable immune impact impacted import importance important inactive inbound incapacitate incapacitates include included incoming
 increase independent index indicator indicators individual infection infill infilling infinite inflicted inflow influence influenced info infusion inherit
 initial injured inline inn inner input insanity insert inset inside inspect install instance instances instant instead int integer integrate intellect
@@ -14982,20 +15018,20 @@ polling pool pop popup portal portrait portraits pos pose position positioning p
 practice pre precedence precise precision predator predict predicted prediction preferred prefix premade prep prepared present preservation preset presets press
 pressing prettier prevent preview previous priest primary prime primed print prio prior prioritize priority privacy profession profile profiles progress
 progression progressive project projected projectile projection promote prompt proof proportional proportions prot protanopia protect protected protecting
-protection protective protector protectors protrude protrudes provider prowler pull pulse punch purge purgeable purple push put pve pvp px qi quake quality
-quantity quarters quartz query quest queue queued quick quiet quit quiver race radial radiance radius rage raid raids rail raise ramp range ranged ranger rank
-ranking rare rarity raster rate rating rattle raw rdy reach reachable react reaction reacts read readability readable readiness reading readme readout reads
-ready real realm reaper reappear reapply rear rebirth reboot rebuild recall receive receiver recenter recharge recharging recipient recognize recolor recolour
-recolouring recover recovered recovering recovery rectangle rectangular red redraw reduce reduced reduction reference refill reflect reflection reflex refresh
-refreshable refreshed refreshment regain regardless regen region regional regrowth rejuvenation relative relax relaxed relaxing release reliant relief reload
-reloading relocate relog remain remainder remaining remains remember remind reminder removable removal remove removed rename render reopen reorder repeat
-repeated repeats replace replacement replenish replica replicate report reposition request res rescue reserve reserved reset reshuffle residence resist resize
-resolution resource resources respec responds responsive rest restart rested restful resting resto restoration restore restyle resurrect resurrection
+protection protective protector protectors protrude protrudes provider prowler pull pulltimer pulse punch purge purgeable purple push put pve pvp px qi quake
+quality quantity quarters quartz query quest queue queued quick quiet quit quiver race radial radiance radius rage raid raids rail raise ramp range ranged
+ranger rank ranking rare rarity raster rate rating rattle raw rdy reach reachable react reaction reacts read readability readable readiness reading readme
+readout reads ready real realm reaper reappear reapply rear rebirth reboot rebuild recall receive receiver recenter recharge recharging recipient recognize
+recolor recolour recolouring recover recovered recovering recovery rectangle rectangular red redraw reduce reduced reduction reference refill reflect reflection
+reflex refresh refreshable refreshed refreshment regain regardless regen region regional regrowth rejuvenation relative relax relaxed relaxing release reliant
+relief reload reloading relocate relog remain remainder remaining remains remember remind reminder removable removal remove removed rename render reopen reorder
+repeat repeated repeats replace replacement replenish replica replicate report reposition request res rescue reserve reserved reset reshuffle residence resist
+resize resolution resource resources respec responds responsive rest restart rested restful resting resto restoration restore restyle resurrect resurrection
 resuscitate reticle retribution return returning reuse reveal reverse reversed revert revival revive reviving revolve rewind rez rgb rid ride rider rides riding
 right rightward rigid rim ring ripple rise rising risk ritual rival rivals rmb robust rock rods rogue role roll rollback rollover roman room root roots roster
 rotate rotating rotation rotten round rounded rounder rounding route routing row rows rule ruler rulers rules run rune runeblade runes runic running runs
 runtime rush saddle saddled safe safety same sample samples sandbox save saved saving scale scaling scan scarce scarlet scene scheme school schools scope score
-scout scrap screen script seal seam search seat seats sec second secondary seconds secret secs section sections secure see seen sees segment segmentation
+scout scrap screen script sea seal seam search seat seats sec second secondary seconds secret secs section sections secure see seen sees segment segmentation
 segmented segments select selectable selected selection selector self semi send sender sense sensei senses separate separated separately separation separator
 sequence sequences sequencing sergeant series server servers set sets setting settings setup setups seven seventh several shade shaded shades shading shadow
 shadowed shake shaman shaolin shape shapes shapeshift shapeshifter shard shards share shared sharedmedia sharing sharp sharpening sharpness sheared sheen sheet
@@ -15022,9 +15058,9 @@ through throw thru thumbnail thunder tick ticker ticking ticks tidal tidy tie ti
 timed timeleft timeless timeline timeout timer timers times timing tinge tint tinted tinting tints tiny tip tipped tips tired tiredness title together toggle
 token tone toned tones tongue tool tools tooltip top topmost topped tot total totally totem totemframe totems touching tough tougher toward townsfolk toxic
 track tracked tracker tracking trade tradeskill traffic trail trailer trailing transfer transform transition transitions translate translation translators
-translucency translucent transparency transparent transport trash tree tremble trial triangle trigger triggers trim trimmed trinket trip trivial trough truncate
-truncation try tube tune tuning turn turned turning tutorial tv tweak tweaks tween tweened twice twin twinkle twirl two type typed typeface types typeset
-typical typo typography uf uhd ui ultra un unaccompanied unassigned unattach unavailable unbind uncancelable uncommon uncouple under undercoat underlay
+translucency translucent transparency transparent transport trash tray tree tremble trial triangle trigger triggers trim trimmed trinket trip trivial trough
+truncate truncation try tube tune tuning turn turned turning tutorial tv tweak tweaks tween tweened twice twin twinkle twirl two type typed typeface types
+typeset typical typo typography uf uhd ui ultra un unaccompanied unassigned unattach unavailable unbind uncancelable uncommon uncouple under undercoat underlay
 underneath underwater undo undock unengaged unfilled unfix unfriendly unhide unholy unhook unified uniform unify unimportant uninterruptible uninvolved unique
 unit unitframes units universal unkickable unknown unlimited unlink unlinked unlock unmark unmovable unpin unreachable unscaled unseen unselect unset unshown
 unshrink unstoppable untethered until untimed unused unwanted up upcoming update updates upgrade upload upper upright upside upsides upward upwards urgency

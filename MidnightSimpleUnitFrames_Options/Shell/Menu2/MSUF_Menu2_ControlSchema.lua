@@ -46,6 +46,7 @@ end
 -- Reading a declaration never seeds a saved key or repairs a partial import.
 local UI_DEFAULTS = {
     gameplay = {
+        combatStateAnchor = "none", playerTotemsAnchor = "player",
         combatTimerAnchor = "none", combatFontSize = 24, lockCombatTimer = false, combatTimerClickThrough = false,
         combatTimerBrackets = "none",
         combatOffsetX = 0, combatOffsetY = -200, lockCombatState = false, combatStateFontSize = 24,
@@ -273,10 +274,12 @@ local ACTION_TARGETS = {
         "gameplay.playerTotemsIconSize",
         "gameplay.playerTotemsOffsetX",
         "gameplay.playerTotemsOffsetY",
+        "gameplay.playerTotemsAnchor",
         "gameplay.playerTotemsAnchorFrom",
         "gameplay.playerTotemsAnchorTo",
     },
     reset_focus_kick_position = {
+        "general.focusKickIconAnchor",
         "general.focusKickIconOffsetX",
         "general.focusKickIconOffsetY",
     },
