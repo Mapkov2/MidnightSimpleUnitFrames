@@ -532,11 +532,13 @@ local function CheckDispelHome(ui, scope, owner)
         if entry.home == above then assert(ui.listEntries[index + 1].home == home, where .. "the Dispel row is not directly below " .. above.key) end
     end
     -- The row counts the switches that are on, as the Status icons and Extra textures rows do.
+    local unit = (scope == "boss" or scope == "arena") and scope .. "1" or scope
+    local hasBorder = owner == gmod or mw.core.MSUF_Auras3.LaneKeySchema.UNIT_FLAG[unit] ~= nil
     local function Expected()
         local key = owner == gmod and "gf_" .. scope or scope
         local db = mw.env.MSUF_DB
         local mode = mw.core.UF.ConfigScopedValue(db[key], db.general, "dispelOutlineMode", 1)
-        local on = tonumber(mode) == 1 and 1 or 0
+        local on = hasBorder and tonumber(mode) == 1 and 1 or 0
         for _, part in ipairs(home.parts) do
             if part.presence and api.Presence(part, scope) then on = on + 1 end
         end
@@ -588,7 +590,15 @@ local function CheckDispelHome(ui, scope, owner)
     ui.search:SetText("")
     World.FireScript(ui.search, "OnTextChanged", true)
     mw:RunTimers()
-    CheckDispelLinks(ui, scope)
+    if hasBorder then
+        CheckDispelLinks(ui, scope)
+    else
+        assert(Homes.Open(ui, "Borders and highlights"))
+        mw:RunTimers()
+        assert(not ui.currentRows.widgets["jump:dispel"], where .. "link to an unavailable Dispel border")
+        assert(Homes.Open(ui, "Dispel"))
+        mw:RunTimers()
+    end
     dispelHomes = dispelHomes + 1
 end
 local function CheckMyDotsHome(ui, scope, owner)

@@ -1198,6 +1198,7 @@ Castbar time	unit.castbar.feature.msuf2_castbar_time	showFocusCastTime	Castbar		
 Castbar time	unit.castbar.detail.msuf2_castbar_time_position	castbarFocusTimePosition	Castbar		Time	3 12 20 29
 Castbar time	unit.castbar.detail.msuf2_castbar_time_size	castbarFocusTimeFontSize	Castbar		Time	3 12 20 29
 Castbar time	unit.castbar.detail.msuf2_castbar_time_format	castbarFocusTimeFormat	Castbar		Time	3 12 20 29
+Focus kick	opt.castbar.global.focus.kick.focus.kick.icon.anchor	focusKickIconAnchor	Castbar		Focus interrupt icon	3 12 20 29
 Focus kick	opt.castbar.global.focus.kick.enable.focus.kick.icon	enableFocusKickIcon	Castbar		Focus interrupt icon	3 12 20 29
 Focus kick	opt.castbar.global.focus.kick.focus.kick.show.castbar	focusKickShowCastbar	Castbar		Focus interrupt icon	3 12 20 29
 Focus kick	opt.castbar.global.focus.kick.focus.kick.icon.height	focusKickIconHeight	Castbar		Focus interrupt icon	3 12 20 29
@@ -1346,6 +1347,7 @@ Class resource	unit.resource.width	targetClassPowerWidth	Class resource	Resource
 Class resource	unit.resource.height	targetClassPowerHeight	Class resource	Resource	Size and place	2 11 19 28 36
 Class resource	unit.resource.x	targetClassPowerOffsetX	Class resource	Resource	Size and place	2 11 19 28 36
 Class resource	unit.resource.y	targetClassPowerOffsetY	Class resource	Resource	Size and place	2 11 19 28 36
+timer:breath	opt.castbar.global.timers.breath.anchor	anchor	Castbar		Breath	1 10 18 27 35
 timer:breath	opt.castbar.global.timers.breath.enabled	enabled	Castbar		Breath	1 10 18 27 35
 timer:breath	opt.castbar.global.timers.breath.height	height	Castbar		Breath own size	1 10 18 27 35
 timer:breath	opt.castbar.global.timers.breath.hide.blizzard	hideBlizzard	Castbar		Breath	1 10 18 27 35
@@ -1367,6 +1369,7 @@ timer:breath	opt.castbar.global.timers.breath.warning.percent	warningPercent	Cas
 timer:breath	opt.castbar.global.timers.breath.width	width	Castbar		Breath own size	1 10 18 27 35
 timer:breath	opt.castbar.global.timers.breath.x	x	Castbar		Breath	1 10 18 27 35
 timer:breath	opt.castbar.global.timers.breath.y	y	Castbar		Breath	1 10 18 27 35
+timer:fatigue	opt.castbar.global.timers.fatigue.anchor	anchor	Castbar		Fatigue	1 10 18 27 35
 timer:fatigue	opt.castbar.global.timers.fatigue.enabled	enabled	Castbar		Fatigue	1 10 18 27 35
 timer:fatigue	opt.castbar.global.timers.fatigue.height	height	Castbar		Fatigue own size	1 10 18 27 35
 timer:fatigue	opt.castbar.global.timers.fatigue.hide.blizzard	hideBlizzard	Castbar		Fatigue	1 10 18 27 35
@@ -1388,6 +1391,7 @@ timer:fatigue	opt.castbar.global.timers.fatigue.warning.percent	warningPercent	C
 timer:fatigue	opt.castbar.global.timers.fatigue.width	width	Castbar		Fatigue own size	1 10 18 27 35
 timer:fatigue	opt.castbar.global.timers.fatigue.x	x	Castbar		Fatigue	1 10 18 27 35
 timer:fatigue	opt.castbar.global.timers.fatigue.y	y	Castbar		Fatigue	1 10 18 27 35
+timer:feign	opt.castbar.global.timers.feign.anchor	anchor	Castbar		Feign death	1 10 18 27 35
 timer:feign	opt.castbar.global.timers.feign.enabled	enabled	Castbar		Feign death	1 10 18 27 35
 timer:feign	opt.castbar.global.timers.feign.height	height	Castbar		Feign death own size	1 10 18 27 35
 timer:feign	opt.castbar.global.timers.feign.hide.blizzard	hideBlizzard	Castbar		Feign death	1 10 18 27 35
@@ -1409,6 +1413,7 @@ timer:feign	opt.castbar.global.timers.feign.warning.percent	warningPercent	Castb
 timer:feign	opt.castbar.global.timers.feign.width	width	Castbar		Feign death own size	1 10 18 27 35
 timer:feign	opt.castbar.global.timers.feign.x	x	Castbar		Feign death	1 10 18 27 35
 timer:feign	opt.castbar.global.timers.feign.y	y	Castbar		Feign death	1 10 18 27 35
+timer:battle	opt.castbar.global.timers.battle.anchor	anchor	Castbar		Battle start	1 10 18 27 35
 timer:battle	opt.castbar.global.timers.battle.enabled	enabled	Castbar		Battle start	1 10 18 27 35
 timer:battle	opt.castbar.global.timers.battle.height	height	Castbar		Battle start own size	1 10 18 27 35
 timer:battle	opt.castbar.global.timers.battle.hide.blizzard	hideBlizzard	Castbar		Battle start	1 10 18 27 35
@@ -1431,6 +1436,7 @@ timer:battle	opt.castbar.global.timers.battle.warning.percent	warningPercent	Cas
 timer:battle	opt.castbar.global.timers.battle.width	width	Castbar		Battle start own size	1 10 18 27 35
 timer:battle	opt.castbar.global.timers.battle.x	x	Castbar		Battle start	1 10 18 27 35
 timer:battle	opt.castbar.global.timers.battle.y	y	Castbar		Battle start	1 10 18 27 35
+timer:countdown	opt.castbar.global.timers.countdown.anchor	anchor	Castbar		Group countdown	1 10 18 27 35
 timer:countdown	opt.castbar.global.timers.countdown.enabled	enabled	Castbar		Group countdown	1 10 18 27 35
 timer:countdown	opt.castbar.global.timers.countdown.height	height	Castbar		Group countdown own size	1 10 18 27 35
 timer:countdown	opt.castbar.global.timers.countdown.hide.blizzard	hideBlizzard	Castbar		Group countdown	1 10 18 27 35
