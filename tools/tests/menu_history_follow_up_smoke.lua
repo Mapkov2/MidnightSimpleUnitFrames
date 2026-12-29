@@ -292,14 +292,36 @@ do
     env.IsControlKeyDown, env.IsShiftKeyDown = function() return false end, function() return false end
     preview:GetScript("OnMouseDown")(preview, "LeftButton")
     preview:GetScript("OnKeyDown")(preview, "RIGHT")
-    env.GetCurrentKeyBoardFocus, env.IsControlKeyDown, env.IsShiftKeyDown = oldFocus, oldCtrl, oldShift
     assert(General().focusKickIconOffsetX == 42, "nudge did not save the focus-kick preview position")
     Step("Undo")
     assert(General().focusKickIconOffsetX == 41, "Undo did not restore the focus-kick preview nudge")
     Step("Redo")
     assert(General().focusKickIconOffsetX == 42, "Redo did not restore the focus-kick preview nudge")
-    -- The icon and its preview take a shape or width from Undo and Redo as they do from the page that changed it.
     local icon = castbars.Frames.Get("focusKick")
+    -- Live drag can place the icon beyond the preview sliders on either axis.
+    local function NudgeAfterDrag(x, y, key, expectedX, expectedY)
+        setPreviewEnabled(false)
+        local getCenter = icon.GetCenter
+        icon.GetCenter = function() return parentX + x, parentY + y end
+        icon:GetScript("OnDragStart")(icon)
+        icon:GetScript("OnDragStop")(icon)
+        icon.GetCenter = getCenter
+        setPreviewEnabled(true)
+        Fresh()
+        preview:GetScript("OnKeyDown")(preview, key)
+        assert(General().focusKickIconOffsetX == x and General().focusKickIconOffsetY == y, "unselected preview moved after drag")
+        preview:GetScript("OnMouseDown")(preview, "LeftButton")
+        preview:GetScript("OnKeyDown")(preview, key)
+        local g = General()
+        assert(g.focusKickIconOffsetX == expectedX and g.focusKickIconOffsetY == expectedY,
+            ("%s from (%d,%d) saved (%d,%d)"):format(key, x, y, g.focusKickIconOffsetX, g.focusKickIconOffsetY))
+    end
+    NudgeAfterDrag(650, 0, "UP", 650, 1)
+    NudgeAfterDrag(-620, 0, "DOWN", -620, -1)
+    NudgeAfterDrag(0, 515, "RIGHT", 1, 515)
+    NudgeAfterDrag(0, -515, "LEFT", -1, -515)
+    env.GetCurrentKeyBoardFocus, env.IsControlKeyDown, env.IsShiftKeyDown = oldFocus, oldCtrl, oldShift
+    -- The icon and its preview take a shape or width from Undo and Redo as they do from the page that changed it.
     local function Shaped(frame)
         return frame.icon.masks ~= nil and #frame.icon.masks > 0
     end

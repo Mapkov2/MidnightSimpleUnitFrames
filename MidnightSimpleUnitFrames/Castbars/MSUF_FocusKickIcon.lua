@@ -509,8 +509,12 @@ local function NudgePreview(deltaX, deltaY)
     local historyStarted = UndoBeginChange("castbar", "focus", "Move") == true
     local step = (IsControlKeyDown and IsControlKeyDown()) and 10
         or ((IsShiftKeyDown and IsShiftKeyDown()) and 5 or 1)
-    general.focusKickIconOffsetX = Clamp(Round((general.focusKickIconOffsetX or 0) + (deltaX or 0) * step), -500, 500)
-    general.focusKickIconOffsetY = Clamp(Round((general.focusKickIconOffsetY or 0) + (deltaY or 0) * step), -500, 500)
+    -- Live drag can place the other axis outside the preview limits.
+    if deltaX ~= 0 then
+        general.focusKickIconOffsetX = Clamp(Round((general.focusKickIconOffsetX or 0) + deltaX * step), -500, 500)
+    else
+        general.focusKickIconOffsetY = Clamp(Round((general.focusKickIconOffsetY or 0) + deltaY * step), -500, 500)
+    end
 
     Config.Invalidate()
     ApplyIconLayout()
