@@ -86,6 +86,16 @@ for _, scope in ipairs(UNITS) do
     NEVER.dispel[scope] = core.MSUF_Auras3.LaneKeySchema.UNIT_FLAG[unit] == nil or nil
 end
 assert(NEVER.aggro.targettarget and not NEVER.aggro.pettarget and NEVER.dispel.pettarget and not NEVER.dispel.arena, "wrong runtime units")
+-- The editor and the copy dialog build the same filter. One scope lookup is enough for all its dispel rows.
+local parts, count = M.GlobalBarsParts, 0
+local resolve = parts.UnitFrameAuraScopeUnits
+parts.UnitFrameAuraScopeUnits = function(scope)
+    count = count + 1
+    return resolve(scope)
+end
+M.EditorSpecs.HiddenOn("player")
+parts.UnitFrameAuraScopeUnits = resolve
+assert(count <= 1, "repeated dispel scope lookups: " .. count)
 local listed = 0
 for _, scope in ipairs(scopes) do
     local ui = Rows.Open(mw, scope)

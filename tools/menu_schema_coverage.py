@@ -368,7 +368,7 @@ def build_projection(root, lua, refresh_indexes=False):
                     identity = "id\x1f" + page + "\x1f" + control.replace("%", "%25").replace(".", "%2E")
                     migration.setdefault(identity, set()).add(result)
             retired = {identity for identity, states in migration.items()
-                       if states <= {"layout", "approved", "pending", "replaced", "replacement", "hidden"}}
+                       if states <= {"layout", "approved", "replaced", "replacement", "hidden"}}
             lost = lost_search_identities(baseline[name]["identities"], current["identities"], retired)
             print("%s: %d -> %d rows; %d lost" % (name, baseline[name]["rowCount"], current["rowCount"], len(lost)), flush=True)
             if lost:

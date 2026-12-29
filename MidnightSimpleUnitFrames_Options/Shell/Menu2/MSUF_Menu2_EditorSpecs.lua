@@ -181,8 +181,8 @@ local UNIT_SCOPES = M.KeySetFromWords "player target targettarget focus focustar
 -- The units of MSUF_UF_Elements_Borders' IsAggroBorderUnit (menu_editor_border_test_smoke.lua holds the two together).
 local AGGRO_UNITS = M.KeySetFromWords "player target focus pet pettarget boss"
 local function ShowsAggro(scope) return not UNIT_SCOPES[scope] or AGGRO_UNITS[scope] == true end
-local function ShowsDispel(scope) return not UNIT_SCOPES[scope] or M.GlobalBarsParts.UnitFrameAuraScopeUnits(scope) ~= nil end
-local function ShowsHighlight(scope) return ShowsAggro(scope) or ShowsDispel(scope) end
+local function ShowsDispel(scope, dispel) return dispel end
+local function ShowsHighlight(scope, dispel) return dispel or ShowsAggro(scope) end
 local ONLY_ON = {
     ["menu2.uf_pettarget.unit.basics.force_blizzard_frame"] = function() return false end,
     ["menu2.gf_layout.group.portrait.portraitmodelinstancecombat"] = function() return MSUF.Client.IsRetail == true end,
@@ -203,8 +203,9 @@ local ONLY_ON = {
 -- from All frames to a frame page (EditorRoutes.MovedFromAllFrames) are no row of All frames.
 function Specs.HiddenOn(scope)
     local hidden = {}
+    local dispel = not UNIT_SCOPES[scope] or M.GlobalBarsParts.UnitFrameAuraScopeUnits(scope) ~= nil
     for control, only in pairs(ONLY_ON) do
-        if not only(scope) then hidden[control] = true end
+        if not only(scope, dispel) then hidden[control] = true end
     end
     if scope == "all frames" then
         for control in pairs(M.EditorRoutes.MovedFromAllFrames) do hidden[control] = true end
