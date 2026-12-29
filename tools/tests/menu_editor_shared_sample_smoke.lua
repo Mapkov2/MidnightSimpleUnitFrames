@@ -409,6 +409,35 @@ sample:Refresh()
 assert(sample.unit:Frame().MSUFSpec.fontSize == 21 and db.player.fontSize == 39, "shared font edit did not reach sample")
 assert(sample.groupTiles[1]:Frame().MSUFSpec.fontSize == 21 and sample.groupTiles[2]:Frame().MSUFSpec.fontSize == 21,
     "shared font edit did not reach Party / Raid sample tiles")
+do
+    -- The portrait stands outside the dummy's own width: showing, enlarging and hiding it fits the whole sample again.
+    local rows, width, height = {}, sample.host:GetSize()
+    for _, setting in ipairs(ui.partByKey.Portrait.settings) do rows[setting.id] = setting end
+    local restore = M.FrameDefaults.Backup(db, rows.portraitMode)
+    local function Set(id, value)
+        M.EditorSpecs.RowAccess(rows[id], "all frames").set(value)
+        sample:Refresh()
+        local portrait = sample.unit:Frame().MSUFPortraitHolder
+        return portrait and portrait:IsShown() and portrait:GetWidth() or 0
+    end
+    local function Fitted(portrait, label)
+        local fit = math.min(2.5, (560 - 24) / (across + 2 * portrait), (600 - 44) / 204)
+        assert(math.abs(sample.scale - fit) < 1e-6, label .. ": the sample is scaled " .. sample.scale .. ", its fit is " .. fit)
+    end
+    Set("portraitPick", "OFF")
+    Fill(560, 600)
+    Fitted(0, "no portrait")
+    local size = Set("portraitPick", "2D")
+    assert(size > 0, "the dummy shows no portrait")
+    Fitted(size, "portrait shown")
+    assert(Set("portraitSizeOverride", 96) == 96)
+    Fitted(96, "portrait enlarged")
+    Set("portraitPick", "OFF")
+    Fitted(0, "portrait hidden")
+    restore()
+    M.ApplyService.NoteWrite()
+    Fill(width, height)
+end
 local sampleCast = sample.cast:Frame().castText:GetText()
 local targetUI = assert(M.EditorPilot.Open("target"))
 World.FireScript(ui.body, "OnHide")
