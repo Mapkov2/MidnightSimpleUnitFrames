@@ -1,6 +1,7 @@
 -- The native aura buttons of a party frame: the dispel icon and the dispel corner lie on the Layer the player chose,
--- every dispel display keeps its opacity when Blizzard paints it, only the buffs of the player's own unit frame take a
--- right-click, and a dispel display that a fight built takes the shape of its frame when the fight is over.
+-- every dispel display keeps its opacity when Blizzard paints it, icons and weapon enchants keep theirs in a container
+-- they share, only the buffs of the player's own unit frame take a right-click, and a dispel display that a fight built
+-- takes the shape of its frame when the fight is over.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 
@@ -19,10 +20,10 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     local function Noop() end
     for _, name in ipairs({ "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
         "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "SetAuraSlotFilterString", "SetAuraSlotCandidateFilters",
-        "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection",
+        "SetAuraSlotSortMethod", "SetItemEnchantmentLayout", "SetFlowLayoutAxis", "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection",
         "SetFlowLayoutMaximumLineSize", "SetIcon", "ClearIcon", "SetDurationCooldown", "ClearDurationCooldown", "SetDurationBar",
         "ClearDurationBar", "SetDurationText", "ClearDurationText", "SetApplicationCount", "ClearApplicationCount",
-        "ClearDispelTypeTextures", "SetDispelTypeText", "ClearDispelTypeText" }) do
+        "ClearDispelTypeTextures", "SetDispelTypeText", "ClearDispelTypeText", "SetSpellName", "ClearSpellName" }) do
         M[name] = Noop
     end
     function M:SetMouseClickEnabled(enabled) self.clicks = enabled end
@@ -37,6 +38,12 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     function M:AddAuraGroup(_, _, options)
         for _ = 1, 10 do options.initializeFrame(env.CreateFrame("Button", nil, self)) end
     end
+    function M:AddItemEnchantment(_, options)
+        local button = env.CreateFrame("Button", nil, self)
+        button.enchant = true
+        options.initializeFrame(button)
+    end
+    function M:AddAuraShownAnimation(group) self.entrance = group end
     function M:SetEnabled(enabled) self.nativeEnabled = enabled end
     function M:IsEnabled() return self.nativeEnabled ~= false end
     function M:GetUnit() return self.nativeUnit end
@@ -122,6 +129,39 @@ for _, opacity in ipairs({ 0.3, 1 }) do
 end
 conf.dispelOverlayEnabled = false
 
+-- An icon in a container it shares carries its own opacity, an indicator with a frame effect leaves it to its visual host.
+-- An Alpha animation replaces the opacity of the button while it runs, so the entrance has to end there.
+local function Icons(frame, opacity, what, wanted)
+    local buttons = Buttons(frame, function(button) return button._msufA3Prepared and wanted(button) end)
+    assert(#buttons > 0, what .. " has no icon")
+    for _, button in ipairs(buttons) do
+        local shown = Opacity(button._msufA3SpellIndicatorVisualHost or button, frame)
+        assert(math.abs(shown - opacity) < 0.001, ("%s: an icon is drawn at %.2f instead of %.2f"):format(what, shown, opacity))
+        for _, animation in ipairs(button.entrance and button.entrance.animations or {}) do
+            local final = animation.objectType == "Alpha" and animation.toAlpha
+            assert(not final or final == button:GetAlpha(), ("%s: an icon fades in to %.2f and drops to %.2f"):format(
+                what, final or 0, button:GetAlpha()))
+        end
+    end
+    return buttons
+end
+local function OfKind(kind) return function(button) return button._msufA3LaneKind == kind end end
+A3.EnsureDB().shared.animateNewIcons = true
+local spec = "RestorationDruid"
+for key, ids in pairs(GF.SpellIndicators.SpellIDs) do if ids.Rejuvenation and not GF.SpellIndicators.SpellIDs[spec] then spec = key end end
+conf.spellIndicators = { enabled = true, spec = spec, style = { alpha = 0.4 }, specs = { [spec] = { Rejuvenation = {
+    enabled = true, placed = { type = "icon", size = 20, anchor = "TOPLEFT", x = 0, y = 0 } } } } }
+conf.auras.buff.behindBar, conf.auras.buff.behindBarAlpha = true, 40
+for _, max in ipairs({ 1, 4 }) do
+    conf.auras.buff.max = max
+    Apply()
+    for _, button in ipairs(Icons(Member("party1"), 0.4, "party1, " .. max .. " buffs", OfKind("buff"))) do
+        assert(button.entrance, "a buff has no entrance animation")
+    end
+end
+assert(Icons(Member("party1"), 0.4, "Spell Indicator", OfKind("spellIndicator"))[1].entrance, "no entrance animation")
+conf.spellIndicators, conf.auras.buff.behindBar, A3.EnsureDB().shared.animateNewIcons = nil, nil, nil
+
 local function Buffs(frame)
     local buttons = Buttons(frame, function(button) return button._msufA3LaneKind == "buff" end)
     assert(#buttons > 0, "no buff buttons")
@@ -152,6 +192,27 @@ for _, button in ipairs(Buffs(player)) do
     if button.clicks and button.cancel == "RightButtonUp" then cancelable = cancelable + 1 end
 end
 assert(cancelable > 0, "the player's unit frame lost the right-click that cancels a buff")
+
+-- Weapon enchants stand in the row of the buffs, in a container of their own and in the shared one of combined aura bars.
+local lanes = A3.LaneKeySchema.LANE_SPECS
+db.perUnit.player = db.perUnit.player or {}
+local own = db.perUnit.player
+own.layout, own.layoutShared = own.layout or {}, own.layoutShared or {}
+own.layout[lanes.buff.opacityPercentKey], db.shared.showWeaponEnchants = 40, true
+own.layoutShared[lanes.buff.showKey], own.layoutShared[lanes.debuff.showKey] = true, true
+for _, combined in ipairs({ false, true }) do
+    own.layoutShared[lanes.buff.showAuraBarsKey], own.layoutShared[lanes.debuff.showAuraBarsKey] = combined, combined
+    own.layoutShared[lanes.buff.auraBarStyleKey] = { combineDebuffs = combined }
+    A3.BumpRuntimeConfig()
+    A3.EnableFrame(player)
+    h:RunTimers()
+    h:RunDeferred()
+    local what, enchants = combined and "combined bars" or "icons", 0
+    for _, button in ipairs(Icons(player, 0.4, what, OfKind("buff"))) do
+        if button.enchant then enchants = enchants + 1 end
+    end
+    assert(enchants == 2, what .. ": the weapon enchants are missing")
+end
 
 -- The client seals the regions of a native button, so one built in a fight can only be replaced.
 local bars = h.env.MSUF_DB.bars

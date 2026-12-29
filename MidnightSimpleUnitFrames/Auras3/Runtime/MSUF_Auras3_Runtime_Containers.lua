@@ -21,6 +21,9 @@ local function CopyNativeConfig(container, config, inputs)
     local template = getmetatable(config)
     if template and template._msufA3GroupLayout then setmetatable(copy, template) end
     copy._msufA3NativeVisualInputs = inputs
+    -- A shared owner stays at alpha 1, so that range can gate it and each slot
+    -- keeps its own opacity. There the buttons carry the opacity of their lane.
+    copy._msufA3ButtonOwnsAlpha = container._msufA3GroupSlotsRoot
     configs[config] = copy
     configs[#configs + 1] = copy
     return copy
@@ -163,10 +166,6 @@ local function PrepareStyledGroupButton(container, button, lane, slotIndex, prio
         didSuspend = true
     end
     PrepareLaneButton(container, button, lane, slotIndex)
-    -- A mixed owner stays at alpha 1 so fixed slots retain their own opacity
-    -- and group range can gate the owner. Carry flow opacity on its buttons
-    -- instead of multiplying every sibling AuraSlot.
-    if container._msufA3GroupSlotsRoot == true then button:SetAlpha(lane.alpha or 1) end
     if didSuspend then resume(button) end
 end
 
@@ -557,10 +556,6 @@ local function BuildGroupLaneSlotOptions(container, lane, parentFrame, buttonInd
             -- that icon by the configured outer anchor preserves its position.
             button:ClearAllPoints()
             button:SetPoint(lane.anchor, anchorFrame, lane.anchor, x, y)
-            -- Standalone slots inherit the lane alpha from their container.
-            -- Shared GroupSlots cannot do that because every slot can have a
-            -- different alpha, so those buttons continue to own it directly.
-            button:SetAlpha(container._msufA3StandaloneAuraSlot == true and 1 or (lane.alpha or 1))
         end,
     }
 end
