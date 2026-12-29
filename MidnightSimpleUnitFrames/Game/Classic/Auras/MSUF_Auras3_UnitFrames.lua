@@ -168,9 +168,12 @@ local function UpdateAuras(frame, event, unit, updateInfo, forceFull)
         state.rosterGUID = RosterGUID(unit)
     end
 
-    local purgeChanged = false
-    if cfg.purgeEnabled and (full or membershipBumped) then
-        purgeChanged = FrameVisuals.UpdatePurgeVisual(frame, cfg, unit) == true
+    local sensorChanged = false
+    if full or membershipBumped then
+        if cfg.purgeEnabled then sensorChanged = FrameVisuals.UpdatePurgeVisual(frame, cfg, unit) == true end
+        if cfg.dispelCorners then
+            sensorChanged = FrameVisuals.UpdateDispelCorners(frame, cfg, unit) == true or sensorChanged
+        end
     end
 
     -- needFullUpdate and the scanning sentinel are cleared only where the lane
@@ -182,7 +185,7 @@ local function UpdateAuras(frame, event, unit, updateInfo, forceFull)
     if cfg.visualDirect == true and not ConfigHasEnabledAuraLane(cfg) then
         state.scanning, state.needFullUpdate = nil, false
         if not (full or membershipBumped) then return false end
-        return UpdateFrameAuraVisualState(frame, state, cfg, unit) == true or purgeChanged
+        return UpdateFrameAuraVisualState(frame, state, cfg, unit) == true or sensorChanged
     end
 
     if full and UnitExists then
@@ -247,7 +250,7 @@ local function UpdateAuras(frame, event, unit, updateInfo, forceFull)
             visualChanged = UpdateFrameAuraVisualState(frame, state, cfg, unit) == true
         end
     end
-    return changedCount > 0 or visualChanged == true or purgeChanged
+    return changedCount > 0 or visualChanged == true or sensorChanged
 end
 
 local function ResetAurasForIdentity(frame)

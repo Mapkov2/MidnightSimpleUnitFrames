@@ -1,11 +1,12 @@
 -- Group Frames > Debuff Stripe: a member with a debuff carries the stripe on every client, with the chosen edge, height,
 -- colour and opacity. It follows the Debuffs filter of the group, needs no aura icons and goes with the debuff.
+-- Corner Indicators > Dispellable: the scan clients light the chosen corners for a debuff the player can dispel.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local classic = flavor == "Vanilla" or flavor == "TBC" or flavor == "Mists"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 
 local WEAKENED = 6788
-local present, slots = true, {}
+local present, slots, lookups = true, {}, 0
 local debuff = { name = "Weakened Soul", icon = 136211, applications = 0, duration = 15, expirationTime = 500, spellId = WEAKENED,
     sourceUnit = "party2", isHelpful = false, isHarmful = true, isFromPlayerOrPlayerPet = false, auraInstanceID = 77 }
 
@@ -14,10 +15,16 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.MAX_BOSS_FRAMES = 5
     if classic then
         local auras = env.C_UnitAuras
-        local function Has(unit, filter) return present and unit == "party1" and filter == "HARMFUL" end
+        local function Has(unit, filter)
+            return present and unit == "party1" and (filter == "HARMFUL"
+                or debuff.dispelName ~= nil and filter == h.world.core.Client.DispellableDebuffFilter)
+        end
         auras.GetAuraSlots = function(unit, filter) if Has(unit, filter) then return nil, 1 end end
         auras.GetAuraDataBySlot = function(unit) return present and unit == "party1" and debuff or nil end
-        auras.GetAuraDataByIndex = function(unit, index, filter) return index == 1 and Has(unit, filter) and debuff or nil end
+        auras.GetAuraDataByIndex = function(unit, index, filter)
+            lookups = lookups + 1
+            return index == 1 and Has(unit, filter) and debuff or nil
+        end
         auras.GetAuraDataByAuraInstanceID = function(unit, id) return present and unit == "party1" and id == 77 and debuff or nil end
         return
     end
@@ -141,4 +148,49 @@ if not classic then
 end
 conf.debuffStripeEnabled = false
 Check("none", "Debuff Stripe off again")
+
+if classic then
+    --- The lit corners of party1 as the player sees them, or "none".
+    local function Corners()
+        local host, lit = Member()._msufA3ClassicDispelCornerHost, {}
+        for _, region in ipairs(host and host:IsVisible() and host.regions or {}) do
+            if region:IsShown() then
+                local point, on, _, x, y = region:GetPoint(1)
+                assert(on == host and host:GetParent() == Member(), "a corner does not lie on the member's frame")
+                lit[#lit + 1] = ("%s %d/%d %d px %.2f/%.2f/%.2f"):format(point, x, y, region:GetWidth(),
+                    region._aCTR, region._aCTG, region._aCTB)
+            end
+        end
+        return #lit > 0 and table.concat(lit, ", ") or "none"
+    end
+    local function CheckCorners(want, what)
+        local got = Corners()
+        assert(got == want, "Corner indicators, " .. what .. ": " .. got .. " instead of " .. want)
+    end
+    conf.ciEnabled, conf.auras.enabled = true, false
+    assert(conf.ciSlotTL == "dispel", "precondition: Dispellable is no longer the factory choice of the top left corner")
+    Apply()
+    CheckCorners("none", "a debuff nobody dispels")
+    -- Not Magic: its type colour is close to the frame's dispel colour, which the squares take for every type.
+    debuff.dispelName = "Disease"
+    Apply()
+    CheckCorners("TOPLEFT 2/-2 8 px 0.25/0.75/1.00", "factory settings, every other dispel display and all icons off")
+    local host = Member()._msufA3ClassicDispelCornerHost
+    assert(host:GetFrameLevel() == h.core.UF.Layers.FrameElementLevel(Member(), conf.ciLayer, 7, 8), "the corners ignore their Layer")
+    present = false
+    h:Event("UNIT_AURA", "party1", { removedAuraInstanceIDs = { 77 } })
+    CheckCorners("none", "the debuff was dispelled")
+    present = true
+    h:Event("UNIT_AURA", "party1", { addedAuras = { debuff } })
+    CheckCorners("TOPLEFT 2/-2 8 px 0.25/0.75/1.00", "a new debuff")
+    lookups = 0
+    h:Event("UNIT_AURA", "party1", { updatedAuraInstanceIDs = { 77 } })
+    assert(lookups == 0, "a refreshed debuff looked the corners up again")
+    conf.ciSlotTL, conf.ciSlotBR, conf.ciSize = "none", "dispel", 12
+    Apply()
+    CheckCorners("BOTTOMRIGHT -2/2 12 px 0.25/0.75/1.00", "another corner and size")
+    conf.ciSlotBR = "none"
+    Apply()
+    CheckCorners("none", "no corner set to Dispellable")
+end
 print("group_debuff_stripe_smoke " .. flavor .. ": PASS")

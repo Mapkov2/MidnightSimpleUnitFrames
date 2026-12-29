@@ -280,6 +280,14 @@ local function UpdatePurgeVisual(frame, cfg, unit)
     return true
 end
 
+-- The corner squares read the unit like Purge does, on membership and full
+-- events only: one filtered lookup, whatever the border or a lane shows.
+local function UpdateDispelCorners(frame, cfg, unit)
+    local corners = cfg and cfg.dispelCorners
+    if not corners then return renderer.HideDispelCorners(frame) end
+    return renderer.UpdateDispelCorners(frame, corners, ResolveDirectDispelTriggerVisual(unit, corners, "BY_ME"))
+end
+
 local function SetFrameAuraVisualState(frame,
     borderActive, br, bg, bb, ba, borderSecret, borderToken,
     overlayActive, orr, og, ob, oa, overlaySecret, overlayToken, stripeActive, visual)
@@ -352,7 +360,8 @@ end
 local function ClearFrameAuraVisualState(frame, cfg)
     if not frame then return false end
     local purgeChanged = frame._msufA3PurgeActive == true and not (cfg and cfg.purgeEnabled) and UpdatePurgeVisual(frame) or false
-    local symbolChanged = renderer.HideDispelSymbols(frame) or purgeChanged
+    local cornersChanged = not (cfg and cfg.dispelCorners) and UpdateDispelCorners(frame) or false
+    local symbolChanged = renderer.HideDispelSymbols(frame) or purgeChanged or cornersChanged
     if not FrameHasAuraVisualState(frame) then
         return symbolChanged
     end
@@ -468,6 +477,7 @@ local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
 end
 
 FrameVisuals.UpdatePurgeVisual = UpdatePurgeVisual
+FrameVisuals.UpdateDispelCorners = UpdateDispelCorners
 FrameVisuals.ResetLaneVisualCache = ResetLaneVisualCache
 FrameVisuals.ConsiderLaneAuraVisual = ConsiderLaneAuraVisual
 FrameVisuals.ClearFrameAuraVisualState = ClearFrameAuraVisualState

@@ -11,6 +11,7 @@ local A3 = MSUF.MSUF_Auras3
 -- this backend (nil only in partial test loads).
 local Skins = A3.IconSkins
 local Layers = MSUF.UF.Layers
+local Apply = MSUF.Apply
 
 local V = A3.ClassicVisuals or {}
 A3.ClassicVisuals = V
@@ -1297,6 +1298,53 @@ function V.UpdateDispelOverlay(frame, visual, active, r, g, b, a, preview)
     region:Show()
     frame[activeKey] = true
     frame[signatureKey] = signature
+    host:Show()
+    return true
+end
+
+function V.HideDispelCorners(frame)
+    local host = frame._msufA3ClassicDispelCornerHost
+    if not (host and host:IsShown()) then return false end
+    host:Hide()
+    return true
+end
+
+--- The squares of the corner slots set to Dispellable, a region per slot as in
+--- Retail's corner sensor, in the frame's dispel colour like border and overlay.
+--- Size, place and level follow the compiled corners (a new table per compile).
+function V.UpdateDispelCorners(frame, corners, active, r, g, b, a)
+    if active ~= true then return V.HideDispelCorners(frame) end
+    local host = frame._msufA3ClassicDispelCornerHost
+    if not host then
+        host = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
+        host:SetAllPoints(frame)
+        host:EnableMouse(false)
+        host:Hide()
+        host.regions = {}
+        frame._msufA3ClassicDispelCornerHost = host
+    end
+    local slots, regions, strata = corners.slots, host.regions, corners.strata
+    if strata == "AUTO" then strata = A3.ReadParentFrameStrata(frame) end
+    if host._corners ~= corners or host._resolvedStrata ~= strata then
+        for i = 1, #slots do
+            local slot, region = slots[i], regions[i]
+            if not region then
+                region = PixelLayoutRegion(host:CreateTexture(nil, "OVERLAY"))
+                regions[i] = region
+            end
+            region:ClearAllPoints()
+            region:SetSize(corners.size, corners.size)
+            region:SetPoint(slot.anchor, host, slot.anchor, slot.x, slot.y)
+            region:SetAlpha(corners.alpha)
+            region:Show()
+        end
+        for i = #slots + 1, #regions do regions[i]:Hide() end
+        if strata then host:SetFrameStrata(strata) end
+        host:SetFrameLevel(Layers.FrameElementLevel(frame, corners.layer, 7, 8))
+        host._corners, host._resolvedStrata = corners, strata
+    end
+    for i = 1, #slots do Apply.ColorTexture(regions[i], r, g, b, a) end
+    if host:IsShown() then return false end
     host:Show()
     return true
 end

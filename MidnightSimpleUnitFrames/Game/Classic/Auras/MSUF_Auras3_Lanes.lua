@@ -236,6 +236,7 @@ end
 local function ApplyConfig(frame, cfg)
     local state = EnsureState(frame)
     if frame._msufA3PurgeActive == true and cfg.purgeEnabled ~= true then Backend.FrameVisuals.UpdatePurgeVisual(frame) end
+    if not cfg.dispelCorners then FrameVisuals.UpdateDispelCorners(frame) end
     local root = state.root
     root:SetAllPoints(frame)
     root:Show()
