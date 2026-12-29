@@ -372,7 +372,7 @@ local function NormalizeDebuffBorderMode(value, useLegacy)
     return useLegacy == true and "SYMBOL" or "OFF"
 end
 
-local function ReadTextConfig(unit, kind)
+local function ReadTextConfig(unit, kind, reminder)
     kind = NormalizeKind(kind)
     local customSpec = GROUPS[kind]
     if customSpec and customSpec.customIndex then
@@ -391,7 +391,7 @@ local function ReadTextConfig(unit, kind)
             cooldownX = Clamp(placed.cooldownX, 0, -2000, 2000),
             cooldownY = Clamp(placed.cooldownY, 0, -2000, 2000),
             cooldownDecimalSeconds = Clamp(placed.cooldownDecimalSeconds, 3, 0, 30),
-            showDurationBar = placed.showDurationBar == true,
+            showDurationBar = placed.showDurationBar == true and not reminder,
             durationBarHeight = Clamp(placed.durationBarHeight, 2, 1, 16),
             durationBarDisplay = placed.durationBarDisplay == "OVERLAY" and "OVERLAY" or "BAR_ONLY",
             durationBarPosition = placed.durationBarPosition == "TOP" and "TOP" or "BOTTOM",

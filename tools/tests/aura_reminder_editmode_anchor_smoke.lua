@@ -45,6 +45,36 @@ do
     dots.targetDots, dots.customSpellIDs = true, "589"
     Look(4, false, "DEBUFF", "589", false, "ROUNDED", "GLASS")
     A3.ApplyIconStyleSkinned = paint
+    local function CheckBar(index, reminder, expectIcon, expectBar)
+        local placed = Model.CustomContainer("target", index, true).placed
+        placed.reminderEnabled = reminder
+        A3.InvalidateUnitRuntimeConfig("target")
+        A3.EditMode.RefreshUnit("target")
+        assert(A3.RefreshEditPreviewAnimation("target", 0.5), "missing preview animation")
+        local group = A3.EditMode.groups.target["custom" .. index]
+        local cell = group._icons[1]
+        assert(group:IsShown() and cell:IsShown(), "missing custom preview")
+        assert(cell.Icon:IsShown() == expectIcon and cell.DurationBar:IsShown() == expectBar,
+            ("custom %d reminder=%s %s icon=%s bar=%s"):format(index, tostring(reminder), placed.durationBarDisplay,
+                tostring(cell.Icon:IsShown()), tostring(cell.DurationBar:IsShown())))
+    end
+    local custom = Model.CustomContainer("target", 2, true)
+    custom.enabled, custom.auraType, custom.spellIDs = true, "BUFF", ""
+    local placed = custom.placed
+    placed.showDurationBar, placed.durationBarDisplay = true, "BAR_ONLY"
+    CheckBar(2, false, false, true) -- Empty active placeholder.
+    CheckBar(2, true, not core.Client.IsClassic, core.Client.IsClassic)
+    custom.spellIDs = "1459"
+    CheckBar(2, false, false, true)
+    CheckBar(2, true, not core.Client.IsClassic, core.Client.IsClassic)
+    CheckBar(2, false, false, true)
+    placed.durationBarDisplay = "OVERLAY"
+    CheckBar(2, true, true, core.Client.IsClassic)
+    CheckBar(2, false, true, true)
+    placed.showDurationBar = false
+    CheckBar(2, true, true, false)
+    dots.placed.showDurationBar, dots.placed.durationBarDisplay = true, "BAR_ONLY"
+    CheckBar(4, true, false, true) -- Presets ignore a stale reminder flag.
     A3.EditMode.HideUnit("target")
 end
 if core.Client.IsClassic then

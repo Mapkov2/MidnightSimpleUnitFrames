@@ -804,7 +804,7 @@ local function RefreshLane(unit, kind, spec, frame, frameSig, chrome, runtimeCon
     -- Existing lanes use the compiler-finalized Runtime contract.
     -- ReadTextConfig remains only for edit-only placeholders that do
     -- not have a compiled lane yet.
-    local textCfg = (metrics and metrics.textConfig) or ReadTextConfig(unit, kind)
+    local textCfg = (metrics and metrics.textConfig) or ReadTextConfig(unit, kind, cfg.reminder)
     local lane = ResolveLaneState(unit, kind, spec, cfg, metrics, textCfg, entries, frame)
     lane.trailingAuraBar = trailingBar and lane.auraBar and trailingBar or nil
     lane.firstBarCount = nil
