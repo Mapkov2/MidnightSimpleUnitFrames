@@ -173,9 +173,10 @@ local TIMERS = "^menu2%.opt%.castbar%.global%.timers%."
 local function IsTimer(control, key)
     return control:find(TIMERS) ~= nil or type(key) == "string" and key:find("^general%.castbarTimers%.") ~= nil
 end
--- The shared rows All frames lists no more (EditorSpecs.HiddenOn) and the frame page each lives on now: Focus > Castbar for the
--- Focus interrupt tracker, Player > Buffs / Debuffs for Blizzard's aura frames and the weapon enchants. false: the Cooldown Manager
--- anchor is on every unit frame's Whole frame > Position (EditorSpecs.AddCooldownAnchor), no one page.
+-- The shared rows All frames does not list (EditorSpecs.HiddenOn) and the frame page each lives on: Focus > Castbar for the Focus
+-- interrupt tracker, Player > Castbar for the GCD bar's anchor (the rest of the GCD bar is on both), Player > Buffs / Debuffs for
+-- Blizzard's aura frames and the weapon enchants. false: the Cooldown Manager anchor is on every unit frame's Whole frame >
+-- Position (EditorSpecs.AddCooldownAnchor), no one page.
 local MOVED = {}
 Routes.MovedFromAllFrames = MOVED
 for _, control in ipairs(M.WordList [[
@@ -185,6 +186,7 @@ for _, control in ipairs(M.WordList [[
 for _, control in ipairs(M.WordList "native-flow.weapon-enchants blizzard-aura-frames.hide-buffs blizzard-aura-frames.hide-debuffs") do
     MOVED["menu2.auras3_styling.auras.style.appearance." .. control] = PLAYER
 end
+MOVED["menu2.opt.castbar.global.gcd.gcd.bar.anchor"] = PLAYER
 for _, unit in ipairs(M.WordList "arena boss pet") do MOVED["menu2.uf_" .. unit .. ".unit.anchoring.cooldown_manager"] = false end
 local function MovedHome(control)
     local scope = MOVED[control]

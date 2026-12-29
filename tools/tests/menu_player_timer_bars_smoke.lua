@@ -252,6 +252,22 @@ if gcd then
             Check(widget and Visible(widget), "hidden GCD control " .. setting.control)
         end
     end
+    -- A search result of a GCD row opens the GCD bar of All frames; the anchor is a row of Player only and opens there.
+    for _, setting in ipairs(gcd.settings) do
+        if setting.page == "opt_castbar" then
+            Check(M.Open("home"), "the home page did not open")
+            local opened, matched = M.SearchBridge.OpenSearchTarget("opt_castbar", setting.label, setting.label, nil, nil,
+                { controlId = setting.control, settingKey = setting.savedKey })
+            Settle()
+            local editor = M.cache[M.activeKey] and M.cache[M.activeKey].editorUI
+            local scope = setting.savedKey == "general.gcdBarAnchor" and "player" or "all frames"
+            Check(opened and matched and editor and editor.scope == scope and editor.inspectedKey == "GCD bar", ("the result %s opened %s / %s"):format(
+                setting.control, tostring(editor and editor.scope or M.activeKey), tostring(editor and editor.inspectedKey)))
+            if scope == "player" then Check(editor.inspectedSetting == setting, "the anchor result shows another row") end
+        end
+    end
+    Check(M.EditorPilot.Open("player") == ui, "the Player page did not open again")
+    Settle()
 end
 
 if first then
