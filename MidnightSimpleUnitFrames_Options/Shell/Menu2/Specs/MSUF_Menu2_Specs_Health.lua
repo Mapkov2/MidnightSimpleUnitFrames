@@ -528,7 +528,8 @@ Specs.AddRow("unit.power.powerbarborderthickness", function(env)
     local function BorderOn() return Border.Enabled(unit) end
     return { kind = "slider", reason = W.ReasonChain(PowerReason(unit), W.TurnOnReason("Power bar border", BorderOn)),
         enabled = function() return PowerOn(unit) and BorderOn() end,
-        dependents = unit == "player" or nil, follows = unit == "player" and BorderOn or nil,
+        -- Player's thickness is also its "Power bar outline" (Specs_Power): each step shows there.
+        dependents = unit == "player" or nil,
         row = { "slider", "borderSize", 1, { "Border thickness", 0, unit == "player" and 8 or 6, 1, env.width },
             get = function() return Border.Thickness(unit) end,
             companionWrites = { "bars.detachedPowerBarOutline", unit .. ".powerBarBorderEnabled" },

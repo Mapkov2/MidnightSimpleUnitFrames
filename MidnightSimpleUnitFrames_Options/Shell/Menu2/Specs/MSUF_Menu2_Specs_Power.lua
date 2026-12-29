@@ -468,9 +468,11 @@ local function RegisterDetachedPower(K)
             tip = Tip("Independent Powerbar Shape", "Changes only the detached Player Powerbar. Class Resource shape on the left "
                 .. "changes only Class Resources.") }
     end, { gate = "dpb", needs = "dpb", dependents = true })
+    -- The Border switch and its thickness (unit.power.powerbarborder*, Specs_Health) are this same setting while the bar is detached.
     K.Controls("detached_power.textures", "bars", A.ApplyDetachedPowerBar, {
         { "slider", "outline", 1, { "Power bar outline", 0, 8, 1 }, field = "detachedPowerBarOutline", policy = "playerPowerOutline",
-            apply = A.ApplyDetachedPowerBarOutline, gate = "dpb", tip = Tip("Power Bar Outline", "Edge strength of every detached "
+            apply = A.ApplyDetachedPowerBarOutline, gate = "dpb", dependents = true,
+            tip = Tip("Power Bar Outline", "Edge strength of every detached "
                 .. "Player power shape, including Bar, Round, Crystal and Orb. 0 disables only that edge.") },
     }, "dpb")
     K.Controls("detached_power.text", "player", A.ApplyDetachedPowerText, {
