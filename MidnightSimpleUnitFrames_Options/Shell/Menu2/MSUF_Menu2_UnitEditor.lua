@@ -547,9 +547,13 @@ function adapter.IsAvailable(setting, scope)
         local UP = M.UnitPage
         return not (UP.ReadBool("focus", "enabled", true) and UP.ReadBool("focustarget", "enabled", true))
     end
-    if setting.page == "classpower" and setting.prepareValue == "extras" then
-        if not clientExtras then clientExtras, supportedExtras = M.ResourceExtrasPage.ClientOnlySettings() end
-        if clientExtras[savedKey] then return supportedExtras[savedKey] == true end
+    if setting.page == "classpower" then
+        -- The rule search drops these rows by (Search_Catalog).
+        if not MSUF.Client.SupportsClassResourceSetting(savedKey) then return false end
+        if setting.prepareValue == "extras" then
+            if not clientExtras then clientExtras, supportedExtras = M.ResourceExtrasPage.ClientOnlySettings() end
+            if clientExtras[savedKey] then return supportedExtras[savedKey] == true end
+        end
     end
     if setting.section == "castbar_gcd" then return M.CastbarGCDBarSupported() end
     -- A client without a Cooldown Manager never shows the switch.

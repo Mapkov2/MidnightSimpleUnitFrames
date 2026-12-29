@@ -220,7 +220,7 @@ Class resource	classpower.advanced.behavior.ironfur	showGuardianIronfur	Class re
 Class resource	classpower.advanced.behavior.ele	showEleMaelstrom	Class resource	Resource	Class extras	1
 Class resource	classpower.advanced.behavior.sweeping	showSweepingStrikes	Class resource	Resource	Class extras	1
 Class resource	classpower.advanced.behavior.charged	showChargedComboPoints	Class resource	Resource	Combo points	1
-Class resource	classpower.advanced.behavior.prediction	classPowerShowPrediction	Class resource	Resource	Class extras	1 10 18 27 35
+Class resource	classpower.advanced.behavior.prediction	classPowerShowPrediction	Class resource	Resource	Class extras	1 18
 Class resource	classpower.advanced.behavior.rune	runeShowTime	Class resource	Resource	Class extras	1 18
 Class resource	opt.colors.advanced.class.power.resource.slots.slot.1	ARCANE_CHARGES_1	Class resource	Resource	Combo points	1 10 18 27 35
 Class resource	opt.colors.advanced.class.power.resource.slots.slot.2	ARCANE_CHARGES_2	Class resource	Resource	Combo points	1 10 18 27 35
