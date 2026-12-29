@@ -61,10 +61,11 @@ local scaleEvents
 local scaleReanchorTimer
 local scaleReanchorAfterCombat
 local EnsureScaleApplyAfterCombat
-local restoreBlizzardScaleTimers = {}
 local UpdateGlobalScaleEvents
+-- What MSUF's overlay wrote on UIParent, and what the client had there before.
 local lastGlobalUiParentScale
 local blizzardUiParentScale
+local blizzardScaleSource
 local UI_SCALE_1080 = 768 / 1080
 local UI_SCALE_1440 = 768 / 1440
 local UI_SCALE_4K = 768 / 2160
@@ -159,26 +160,13 @@ local function CancelScaleTimer(timer)
     if not (timer and type(timer.Cancel) == "function") then return end
     timer.Cancel(timer)
 end
---- Cancels the Blizzard-scale restores RestoreBlizzardUiScale scheduled and
---- returns how many were pending.
-local function CancelBlizzardRestoreTimers()
-    local restoreCount = 0
-    while true do
-        local record = next(restoreBlizzardScaleTimers)
-        if record == nil then break end
-        restoreBlizzardScaleTimers[record] = nil
-        CancelScaleTimer(record.timer)
-        restoreCount = restoreCount + 1
-    end
-    return restoreCount
-end
 local function CancelPendingScaleTimers()
     local reanchorPending = PublicGlobals.MSUF_ScaleReanchorPending == true
     local reanchorTimer = scaleReanchorTimer
     scaleReanchorTimer = nil
     CancelScaleTimer(reanchorTimer)
     ExportPublic("MSUF_ScaleReanchorPending", false)
-    return reanchorPending, CancelBlizzardRestoreTimers()
+    return reanchorPending
 end
 local function ApplyMsufScale(scale, onlyChanged)
     scale = tonumber(scale)
@@ -260,39 +248,19 @@ local function SetGlobalUiScaleState(enabled, scale, preset)
     end
     if UpdateGlobalScaleEvents then UpdateGlobalScaleEvents() end
 end
-local function CaptureBlizzardUiScale()
-    if blizzardUiParentScale then return end
+--- What the client scales UIParent by: its uiScale CVar with "Use UI Scale" on, else its own default for the screen.
+local function GetBlizzardScaleSource()
+    return GetCVarBool("useUiScale") and tonumber(GetCVar("uiScale")) or GetDefaultScale()
+end
+--- The client's scale for UIParent, also while MSUF's overlay stands there. The one seen before the overlay is exact
+--- (the client keeps uiScale within its own limits); its source answers only once that changed under the overlay.
+local function GetBlizzardUiScale()
     local current = GetCurrentGlobalUiScale()
-    if current and current > 0 then blizzardUiParentScale = current end
+    if not lastGlobalUiParentScale or abs(current - lastGlobalUiParentScale) > 0.001 then return current end
+    local source = GetBlizzardScaleSource()
+    return source == blizzardScaleSource and blizzardUiParentScale or source
 end
-local function GetBlizzardCVarScale()
-    local useUiScale
-    if type(GetCVarBool) == "function" then
-        local value = GetCVarBool("useUiScale")
-        do
-useUiScale = value
-end
-    end
-    if useUiScale == nil and type(GetCVar) == "function" then
-        local value = GetCVar("useUiScale")
-        do
-useUiScale = tostring(value) == "1"
-end
-    end
-    if useUiScale and type(GetCVar) == "function" then
-        local value = GetCVar("uiScale")
-        value = tonumber(value) or nil
-        if value and value > 0 then return Clamp(value, 0.3, 2.0) end
-    end
-    if type(GetPhysicalScreenSize) == "function" then
-        local _, height = GetPhysicalScreenSize()
-        height = tonumber(height)
-        if height and height > 0 then return Clamp(768 / height, 0.3, 2.0) end
-    end
-    if blizzardUiParentScale and blizzardUiParentScale > 0 then return Clamp(blizzardUiParentScale, 0.3, 2.0) end
-    return nil
-end
-MSUF.GetBlizzardUiScale = GetBlizzardCVarScale
+MSUF.GetBlizzardUiScale = GetBlizzardUiScale
 
 -- Options may not be loaded. The visible menu owns its own viewport layout.
 local function RefreshVisibleMenuViewport()
@@ -300,54 +268,23 @@ local function RefreshVisibleMenuViewport()
         M.ApplyMenuFrameScale(M.frame, true)
     end
 end
-local function RestoreBlizzardUiScaleOnce()
-    if type(UIParent_UpdateScale) == "function" then
-        local previousScale = UIParent and UIParent:GetScale()
-        UIParent_UpdateScale()
-        if UIParent and UIParent:GetScale() ~= previousScale then RefreshVisibleMenuViewport() end
-        do
-return true
-end
-    end
-    local scale = GetBlizzardCVarScale()
-    if scale and UIParent and UIParent.SetScale then
-        local previousScale = UIParent:GetScale()
-        UIParent.SetScale(UIParent, scale)
-        if UIParent:GetScale() ~= previousScale then RefreshVisibleMenuViewport() end
-        do
-return true
-end
-    end
-    return false
-end
+-- MSUF's global scale only overlays UIParent:SetScale and never writes Blizzard's useUiScale/uiScale CVars, so giving
+-- the scale back takes the overlay off and nothing else.
 local function RestoreBlizzardUiScale(silent)
     if BlockConfigCombatLocked(silent) then return false end
-    RestoreBlizzardUiScaleOnce()
-    local function ScheduleRestore(delay)
-        local record = {}
-        restoreBlizzardScaleTimers[record] = true
-        local function Run()
-            -- Cancelled (C_Timer.After has no handle to cancel).
-            if not restoreBlizzardScaleTimers[record] then return end
-            restoreBlizzardScaleTimers[record] = nil
-            if IsConfigCombatLocked() then return end
-            RestoreBlizzardUiScaleOnce()
-        end
-        if C_Timer and type(C_Timer.NewTimer) == "function" then
-            record.timer = C_Timer.NewTimer(delay, Run)
-        else
-            C_Timer.After(delay, Run)
-        end
-    end
-    ScheduleRestore(0)
-    ScheduleRestore(0.25)
-    ScheduleRestore(1.0)
+    local scale = GetBlizzardUiScale()
+    -- Blizzard owns the scale again; the next takeover captures it anew.
     lastGlobalUiParentScale = nil
+    if abs(GetCurrentGlobalUiScale() - scale) > 0.0001 then
+        UIParent:SetScale(scale)
+        RefreshVisibleMenuViewport()
+        ScheduleUnitframeReanchorAfterScale()
+    end
     if not silent then MSUF.Chat("info", "Global UI scale restored to Blizzard settings.") end
     return true
 end
 Runtime._quiesceScale = function(inCombat)
-    local reanchorPending, restoreCount = CancelPendingScaleTimers()
+    local reanchorPending = CancelPendingScaleTimers()
     if inCombat then
         if reanchorPending then
             pendingMsufScale = GetSavedMsufScale()
@@ -356,7 +293,6 @@ Runtime._quiesceScale = function(inCombat)
         return true
     end
     if reanchorPending then FlushUnitframeReanchorAfterScale() end
-    if restoreCount > 0 then RestoreBlizzardUiScaleOnce() end
     return true
 end
 local function EnforceUIParentScale(scale)
@@ -381,10 +317,7 @@ local function SetGlobalUiScale(scale, silent)
         if not silent then ShowConfigCombatLockMessage() end
         return
     end
-    -- A reset just before (ApplyUIScaleProfile resets, then sets) scheduled
-    -- Blizzard-scale restores for 0, 0.25 and 1 s; they must not undo this scale.
-    CancelBlizzardRestoreTimers()
-    CaptureBlizzardUiScale()
+    blizzardUiParentScale, blizzardScaleSource = GetBlizzardUiScale(), GetBlizzardScaleSource()
     EnforceUIParentScale(scale)
     if UpdateGlobalScaleEvents then UpdateGlobalScaleEvents() end
     ScheduleUnitframeReanchorAfterScale()
@@ -398,11 +331,7 @@ ResetGlobalUiScale = function(silent)
         if not silent then ShowConfigCombatLockMessage() end
         return false
     end
-    -- MSUF global scaling only overlays UIParent:SetScale. Off must never copy
-    -- that overlay into Blizzard's useUiScale/uiScale CVars; restoring from
-    -- those untouched CVars recreates the UI state that existed without MSUF.
     RestoreBlizzardUiScale(true)
-    blizzardUiParentScale = nil
     SetGlobalUiScaleState(false, nil, "auto")
     pendingGlobalScale = nil
     if not silent then MSUF.Chat("info", "Global UI scale disabled. Restored Blizzard UI scale settings.") end
@@ -493,18 +422,7 @@ local function ApplyCurrentProfileGlobalUiScale()
             UpdateGlobalScaleEvents()
         end
     else
-        -- Profile switches must restore the scale seen before MSUF first
-        -- overlaid UIParent. UIParent_UpdateScale can choose a new automatic
-        -- pixel scale mid-session, producing a jarring jump until /reload.
-        local baseline = blizzardUiParentScale
-        local current = GetCurrentGlobalUiScale()
-        if baseline and current and abs(current - baseline) > 0.0001 then
-            UIParent:SetScale(baseline)
-            RefreshVisibleMenuViewport()
-            ScheduleUnitframeReanchorAfterScale()
-        end
-        -- Blizzard owns the scale again; the next takeover captures it anew.
-        blizzardUiParentScale, lastGlobalUiParentScale = nil, nil
+        RestoreBlizzardUiScale(true)
         if UpdateGlobalScaleEvents then UpdateGlobalScaleEvents() end
     end
     return true

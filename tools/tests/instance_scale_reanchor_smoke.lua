@@ -183,20 +183,51 @@ env.UIParent:SetScale(0.95)
 assert(ApplyGlobalScale(nil) == 0.95, "a profile without MSUF scaling undid a later Blizzard scale")
 assert(ApplyGlobalScale(0.7) == 0.7 and ApplyGlobalScale(0.6) == 0.6 and ApplyGlobalScale(nil) == 0.95,
     "giving the scale back did not restore the one before the takeover")
-ApplyGlobalScale(0.7)
+-- Off and a setup without a global scale give back the client's scale. Only the client knows it: with "Use UI Scale"
+-- off a 1080 or 1440 pixel screen runs at the client's own default, not at 768 / height.
 do
-    local getScale, getBool, getCVar, getScreen = core.HostAPI.GetBlizzardUiScale, env.GetCVarBool, env.GetCVar, env.GetPhysicalScreenSize
-    env.GetCVarBool = function(key) assert(key == "useUiScale") return true end
-    env.GetCVar = function(key) assert(key == "uiScale") return "0.95" end
-    assert(getScale() == .95, "setup must project the manual Blizzard scale")
-    env.GetCVarBool = function() return false end
+    local host, off = core.HostAPI, core.PublicGlobals.MSUF_ResetGlobalUiScale
+    local getBool, getCVar, getDefault, getScreen = env.GetCVarBool, env.GetCVar, env.GetDefaultScale, env.GetPhysicalScreenSize
+    local useUiScale, uiScale, default = false, "1", 1
+    env.GetCVarBool = function(key) assert(key == "useUiScale") return useUiScale end
+    env.GetCVar = function(key) assert(key == "uiScale") return uiScale end
+    env.GetDefaultScale = function() return default end
     env.GetPhysicalScreenSize = function() return 1920, 1080 end
-    assert(getScale() == 768 / 1080 and env.UIParent:GetScale() == .7 and g.UIScale.Enabled,
-        "automatic scale preview must leave the active overlay untouched")
-    env.GetCVarBool, env.GetCVar, env.GetPhysicalScreenSize = getBool, getCVar, getScreen
+    local function Expect(want, label)
+        assert(host.GetBlizzardUiScale() == want, label .. ": setup projects " .. tostring(host.GetBlizzardUiScale()))
+        off(true)
+        h:RunTimers()
+        assert(env.UIParent:GetScale() == want and not g.UIScale.Enabled, label .. ": Off left " .. env.UIParent:GetScale())
+    end
+    env.UIParent:SetScale(default)
+    Expect(1, "MSUF scaling never on")
+    assert(host.ApplyUIScaleProfile({ msufScale = 1.25 }))
+    h:RunTimers()
+    assert(env.UIParent:GetScale() == 1, "a setup without a global scale changed the client's scale")
+    assert(host.ApplyUIScaleProfile({ msufScale = 1.25, global = { preset = "custom", scale = 0.8 } }))
+    h:RunTimers()
+    assert(env.UIParent:GetScale() == 0.8 and host.GetBlizzardUiScale() == 1 and g.UIScale.Enabled,
+        "reading the client's scale touched the active overlay")
+    Expect(1, "Use UI Scale off")
+    -- The client's own limit on uiScale is only visible on UIParent.
+    useUiScale, uiScale = true, "0.5"
+    env.UIParent:SetScale(0.64)
+    ApplyGlobalScale(0.8)
+    Expect(0.64, "uiScale below the client's limit")
+    -- The option moves to the overlay's own value: the client's write is not visible, its CVar is.
+    ApplyGlobalScale(0.8)
+    uiScale = "0.8"
+    Expect(0.8, "the overlay's scale taken over in the game options")
+    useUiScale = false
+    env.UIParent:SetScale(default)
+    ApplyGlobalScale(0.8)
+    -- Another resolution: the client writes its new default over the overlay, and MSUF puts the overlay back.
+    default = 0.64
+    env.UIParent:SetScale(default)
+    ApplyGlobalScale(0.8)
+    Expect(0.64, "resolution changed under the overlay")
+    env.GetCVarBool, env.GetCVar, env.GetDefaultScale, env.GetPhysicalScreenSize = getBool, getCVar, getDefault, getScreen
 end
-core.PublicGlobals.MSUF_ResetGlobalUiScale(true)
-h:RunTimers()
 env.UIParent:SetScale(1.1)
 assert(ApplyGlobalScale(nil) == 1.1, "switching the MSUF scale off kept an old Blizzard scale")
 
