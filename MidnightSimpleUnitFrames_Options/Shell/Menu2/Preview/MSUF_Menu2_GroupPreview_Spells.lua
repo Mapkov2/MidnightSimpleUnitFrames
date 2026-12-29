@@ -250,6 +250,8 @@ local function ApplyRuntimeSpellEffect(env, runtime, handle, effect)
             runtimeRoot._msufSpellPreviewPriority = SpellEffectPriority(previewEffect.priority)
             runtimeRoot._msufSpellPreviewLayer = env.ClampLayer(previewEffect.layer, 0)
             runtimeRoot._msufSpellPreviewKind = kind
+            -- The runtime has just put it back on its live level.
+            runtimeRoot._msuf2PreviewFrameLevel = nil
             return
         end
     end
