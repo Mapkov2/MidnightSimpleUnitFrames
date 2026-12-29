@@ -428,12 +428,24 @@ do
     local function Pick(scope, key, conf)
         local old = { conf.textCenter, conf.hpTextCenterAbsorbIcon, conf.showHP, conf.showHPText }
         conf.textCenter, conf.hpTextCenterAbsorbIcon, conf.showHP, conf.showHPText = "CURRENTABSORB", false, true, true
+        local direct = [[Interface\AddOns\My Art\Blue Sea.tga]]
         local function Choose(from, to)
             local button = Rows.Show(mw, scope, function(row)
                 return row.savedKey == key and row.textSlot == "center" and row.control:match("%.slot%.absorb$")
             end)
             assert(button._msuf2CommandAction.get() == from, "missing " .. from)
             button:Click()
+            if to == direct then
+                for _, frame in ipairs(mw.world.widgets.frames) do
+                    if frame:GetName() == "MSUF2NativeDropdownList" then
+                        local box = assert(frame._msuf2SearchBox)
+                        assert(box._msuf2PathButton):Click()
+                        box:SetText(direct)
+                        MW.FireScript(box, "OnTextChanged")
+                        break
+                    end
+                end
+            end
             for _, row in ipairs(mw.world.widgets.frames) do
                 if row._msuf2Owner == button and row._msuf2Value == to and row:IsShown() then
                     row:Click()
@@ -443,7 +455,9 @@ do
             end
             error("missing absorb option " .. to)
         end
-        Choose("value", customShield)
+        Choose("value", direct)
+        assert(conf.hpTextCenterAbsorbIcon == direct and conf.textCenter == "CURRENTABSORB")
+        Choose(direct, customShield)
         assert(conf.hpTextCenterAbsorbIcon == customShield and conf.textCenter == "CURRENTABSORB")
         Choose(customShield, "icon")
         assert(conf.hpTextCenterAbsorbIcon == true and conf.textCenter == "CURRENTABSORB")

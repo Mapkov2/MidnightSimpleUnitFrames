@@ -497,6 +497,7 @@ local function AddStatusbarItem(out, used, value, text, texture, translate)
         texture = texture,
         texturePreview = texture,
         previewKind = "statusbar",
+        texturePath = "texture",
         translate = translate,
     }
 end

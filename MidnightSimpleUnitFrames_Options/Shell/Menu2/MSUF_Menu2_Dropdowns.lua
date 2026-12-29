@@ -70,7 +70,6 @@ local DROPDOWN_BAR_PREVIEW_H = 8
 local DROPDOWN_BAR_PREVIEW_RIGHT = 24
 local DROPDOWN_BAR_PREVIEW_LABEL_GAP = 22
 local DROPDOWN_BAR_PREVIEW_ROW_H = 38
-local DROPDOWN_ABSORB_EDGE_TEXTURE = "Interface\\RaidFrame\\Shield-Overshield"
 local DROPDOWN_SCROLLBAR_W = 12
 local DROPDOWN_POSITION_INTERVAL = 0.10
 local DROPDOWN_SMOOTH_SCROLL_SPEED = 14
@@ -329,6 +328,8 @@ local function ResetDropdownSearch(hide)
     if not (dropdownSearch and dropdownSearch:IsShown()) then return end
     if dropdownSearch._msuf2Values then
         dropdownSearch._msuf2Values = nil
+        dropdownSearch._msuf2PathMode = nil
+        dropdownSearch._msuf2EditingPath = nil
         dropdownFrame:UnregisterEvent("GLOBAL_MOUSE_DOWN")
         dropdownSearch:ClearFocus()
         dropdownSearch:EnableMouse(false)
@@ -1376,6 +1377,54 @@ local function FilterDropdownItems(values, query)
     return matches
 end
 
+-- A path is a temporary choice in the open picker. Only the normal click / Enter
+-- route commits it, so preview, disabled controls and undo keep a single owner.
+local PATH_ROOT = "Interface\\AddOns\\"
+local IMAGE_TYPES = { tga = true, blp = true, png = true, jpg = true, jpeg = true }
+local function TexturePathInput(query, relative)
+    if not query:find("[/\\]") then return nil end
+    local path = query:match("^%s*(.-)%s*$"):gsub('^"(.*)"$', "%1"):gsub("[/\\]+", "\\")
+    local lower = path:lower()
+    -- Explorer's Copy as path includes the local drive and quotes. Never persist that prefix.
+    local start = lower:find("\\interface\\", 1, true)
+    if lower:sub(1, 10) == "interface\\" then
+        path = "Interface\\" .. path:sub(11)
+    elseif lower:sub(1, 7) == "addons\\" then
+        path = PATH_ROOT .. path:sub(8)
+    elseif start and (lower:match("^%a:\\") or lower:sub(1, 1) == "\\") then
+        path = "Interface\\" .. path:sub(start + 11)
+    elseif relative and path:sub(1, 1) ~= "\\" then
+        path = PATH_ROOT .. path
+    else
+        return nil
+    end
+    local file = path:match("([^\\]+)$")
+    if not file or #path > 260 or path:find('[%c|:"<>?*]') or path:find("[. ]\\") or file:find("[. ]$") then return false end
+    local ext = file:match("%.([^.]+)$")
+    if ext and not IMAGE_TYPES[ext:lower()] then return false end
+    return path, file
+end
+local function FrameEdgeValue(value)
+    if type(value) == "string" then return value:match("^" .. MSUF.BorderStyles.FRAME_BORDER_PREFIX .. "(.+)$") end
+end
+local function TexturePathChoices(search, query, owner)
+    if query == "" then search._msuf2EditingPath = nil return end
+    local mode = search._msuf2PathMode
+    local path, file = TexturePathInput(query, search._msuf2EditingPath)
+    if path == nil and not search._msuf2EditingPath then return end
+    if not path or (mode == "absorbIcon" and MSUF.UFText.ResolveAbsorbIcon(path) ~= path) then return {} end
+    local label = mode == "frame" and "Texture" or mode == "edge" and "Border" or "Apply"
+    local item = { value = path, text = Tr(label) .. "  ·  " .. file,
+        translate = false, tooltip = path, tooltipTitle = Tr("Custom texture path") }
+    if mode == "frame" then
+        local edge = { value = MSUF.BorderStyles.FRAME_BORDER_PREFIX .. path, text = Tr("Border") .. "  ·  " .. file,
+            translate = false, tooltip = path, tooltipTitle = Tr("Outline style") }
+        if FrameEdgeValue(owner._msuf2DropdownListValue or owner.value) then return { edge, item } end
+        return { item, edge }
+    end
+    return { item }
+end
+
 local function DropdownSearchChanged(self)
     local query = self:GetText() or ""
     self._msuf2Placeholder:SetShown(query == "")
@@ -1384,7 +1433,8 @@ local function DropdownSearchChanged(self)
     local owner = dropdownOwner
     if not (owner and values) or self._msuf2Query == query then return end
     self._msuf2Query = query
-    local matches = FilterDropdownItems(values, query)
+    local paths = self._msuf2PathMode and TexturePathChoices(self, query, owner)
+    local matches = paths or FilterDropdownItems(values, query)
     local height = min(self._msuf2PageHeight, max(1, #matches) * dropdownActiveRowHeight)
     if height ~= dropdownFrame._msuf2ListHeight then
         dropdownFrame._msuf2ListHeight = height
@@ -1392,7 +1442,8 @@ local function DropdownSearchChanged(self)
     end
     local empty = self._msuf2Empty
     if #matches == 0 then
-        T.SetTranslatedText(empty, M.Format("No results for \"%s\".", (query:gsub("|", "||"))))
+        local hint = paths and (PATH_ROOT .. "MyArt\\Image.tga") or M.Format("No results for \"%s\".", (query:gsub("|", "||")))
+        T.SetTranslatedText(empty, hint)
     end
     empty:SetShown(#matches == 0)
     HideDropdownItemTooltip()
@@ -1402,6 +1453,36 @@ local function DropdownSearchChanged(self)
     local index = firstEnabled
     if matches == values and selectedIndex and not dropdownRows[selectedIndex]._msuf2DropdownDisabled then index = selectedIndex end
     ScrollToDropdownRow(index)
+end
+
+local function EditTexturePath(self)
+    local search = dropdownSearch
+    if not (dropdownOwner and search._msuf2PathMode) or CloseIfCombatBlocked() then return end
+    M.HideOwnedTooltip(self)
+    local value = dropdownOwner._msuf2DropdownListValue or dropdownOwner.value
+    if search._msuf2PathMode == "frame" then value = FrameEdgeValue(value) or value end
+    local current = type(value) == "string" and value:find("Interface\\", 1, true) == 1
+    search._msuf2EditingPath = true
+    search:SetText(current and value or PATH_ROOT)
+    search:SetFocus()
+    search:HighlightText()
+end
+
+local function SetTexturePathMode(search, mode)
+    local button = search._msuf2PathButton
+    if not mode and not button then return end
+    if mode and not button then
+        button = T.Button(search, "Path", 64, 26, { history = false })
+        search._msuf2PathButton = button
+        button:SetPoint("LEFT", search, "RIGHT", 4, 0)
+        button:SetScript("OnClick", EditTexturePath)
+        M.AddTooltip(button, "Custom texture path",
+            "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file.", { hook = true })
+        button:HookScript("OnHide", M.HideOwnedTooltip)
+    end
+    search._msuf2PathMode = mode
+    search:SetMaxLetters(mode and 1024 or 80)
+    if button then button:SetShown(mode ~= nil) end
 end
 
 local function EnsureDropdownSearch()
@@ -1475,7 +1556,9 @@ local function OpenDropdown(owner, valuesTable)
         dropdownFrame:SetScale(menu:GetScale())
     end
     local hasIcons, hasStatusbarPreviews, hasBarPreviews, hasFonts = false, false, false, false
+    local pathMode
     for i = 1, #valuesTable do
+        if not pathMode and type(valuesTable[i]) == "table" then pathMode = valuesTable[i].texturePath end
         if DropdownItemBarPreview(valuesTable[i]) then
             hasBarPreviews = true
         elseif DropdownItemStatusbarTexture(valuesTable[i]) then
@@ -1496,7 +1579,8 @@ local function OpenDropdown(owner, valuesTable)
     local pageRows = (hasIcons or hasStatusbarPreviews or hasBarPreviews) and 12 or 14
     local searchable = owner._msuf2DropdownSearchable
     if searchable == nil then searchable = (hasStatusbarPreviews or hasFonts) and #valuesTable > pageRows end
-    local search = searchable and EnsureDropdownSearch()
+    local search = (pathMode or searchable) and EnsureDropdownSearch()
+    if pathMode then width = max(width, 260) end
     local headerHeight = search and DROPDOWN_SEARCH_H or 0
     local chromeHeight = headerHeight + 4
     local visible, openAbove = DropdownVisibleRows(owner, #valuesTable, pageRows, rowHeight, chromeHeight)
@@ -1514,11 +1598,12 @@ local function OpenDropdown(owner, valuesTable)
     -- Filtering changes the height away from the owner, leaving the search field still.
     local top, bottom = openAbove and 0 or headerHeight, openAbove and headerHeight or 0
     if search then
+        SetTexturePathMode(search, pathMode)
         search._msuf2PageHeight = listHeight
         local left, right = openAbove and "BOTTOMLEFT" or "TOPLEFT", openAbove and "BOTTOMRIGHT" or "TOPRIGHT"
         search:ClearAllPoints()
         search:SetPoint(left, dropdownFrame, left, 8, openAbove and 5 or -5)
-        search:SetPoint(right, dropdownFrame, right, -8, openAbove and 5 or -5)
+        search:SetPoint(right, dropdownFrame, right, pathMode and -76 or -8, openAbove and 5 or -5)
     end
     dropdownScroll:ClearAllPoints()
     dropdownScroll:SetPoint("TOPLEFT", dropdownFrame, "TOPLEFT", 2, -2 - top)
@@ -1565,6 +1650,7 @@ function W.IsDropdownOpen(owner)
     return dropdownOwner ~= nil and (not owner or dropdownOwner == owner)
 end
 local function CloseOwnerDropdown(owner)
+    HideDropdownItemTooltip(owner)
     if dropdownOwner == owner then CloseDropdown() end
 end
 function W.BindDropdownPreview(owner, paint)
@@ -1604,6 +1690,21 @@ local function FindDropdownItem(owner, value)
     for i = 1, #valuesTable do
         local item = valuesTable[i]
         if DropdownItemValue(item) == value then return item, dynamic end
+    end
+    if type(value) == "string" and value:find("Interface\\", 1, true) then
+        for _, item in ipairs(valuesTable) do
+            if type(item) == "table" and item.texturePath then
+                local edge = item.texturePath == "frame" and FrameEdgeValue(value)
+                local path = edge or value
+                if path:find("Interface\\", 1, true) ~= 1 then break end
+                local file = path:match("[^\\]+$") or path
+                if item.texturePath == "icon" or item.texturePath == "absorbIcon" then
+                    return { value = value, text = file, translate = false, previewKind = "icon", texture = path }, dynamic
+                end
+                return { value = value, text = edge and Tr("Border") .. "  ·  " .. file or file, translate = false,
+                    previewKind = "statusbar", texturePreview = path }, dynamic
+            end
+        end
     end
     return nil, dynamic
 end

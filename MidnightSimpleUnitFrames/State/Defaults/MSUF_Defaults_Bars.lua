@@ -230,6 +230,7 @@ local function MSUF_Defaults_Stage_SeedBarTextureDefaults(g)
     --- that runs during the core load validates through LibSharedMedia below.
     local function _MSUF_IsValidStatusbarKey(key)
         if type(key) ~= "string" or key == "" then  return false end
+        if key:find("Interface\\", 1, true) == 1 then return true end
         local resolveKey = MSUF.Optional("MSUF_ResolveStatusbarTextureKey")
         if resolveKey then
             local tex = resolveKey(key)

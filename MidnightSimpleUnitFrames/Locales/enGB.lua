@@ -14,6 +14,9 @@ L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("enGB")) or (MSUF.L or {})
 -- Keep wording and spelling overrides below this block.
 L["EM_HELP_HINT"] = "New to Edit Mode? The ? button opens a guided tour."
 if not live then
+L["Path"] = "Path"
+L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."
 L["Health Label"] = "Health Label"
 L["Power Label"] = "Power Label"
 L["Short Label"] = "Short Label"

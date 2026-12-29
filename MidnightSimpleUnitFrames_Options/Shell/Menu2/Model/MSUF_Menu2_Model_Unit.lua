@@ -664,15 +664,14 @@ end
 --- list first, no repeats), or the single "Use default icon" row.
 local assetValuesFn
 function UnitPage.StatusIconAssetValues(entries)
-    if type(entries) ~= "table" then
-        return { { value = "", text = "Use default icon" } }
-    end
+    local out = { { value = "", text = "Use default icon", texturePath = "icon" } }
+    if type(entries) ~= "table" then return out end
     assetValuesFn = assetValuesFn or MSUF.Require("MSUF_GetStatusIconAssetValues", SELF)
     local valuesFn = assetValuesFn
-    local out, used = {}, {}
+    local used = { [""] = true }
     for i = 1, #entries do
         local entry = entries[i]
-        local values = valuesFn(entry[1], entry[2], i == 1, true)
+        local values = valuesFn(entry[1], entry[2], false, true)
         for j = 1, #(values or {}) do
             local item = values[j]
             local value = item and item.value
@@ -682,7 +681,6 @@ function UnitPage.StatusIconAssetValues(entries)
             end
         end
     end
-    if #out == 0 then out[1] = { value = "", text = "Use default icon" } end
     return out
 end
 

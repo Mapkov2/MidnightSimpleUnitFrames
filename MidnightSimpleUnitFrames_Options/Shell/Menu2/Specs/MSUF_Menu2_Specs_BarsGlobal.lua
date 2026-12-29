@@ -110,6 +110,7 @@ end, { rows = { "menu2.opt.bars" } })
 
 -- ---- Textures --------------------------------------------------------------------------------------------------------
 
+local LOCAL_MEDIA_HELP = "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."
 local POWER_TIP = "Art for every unit's power bar. Leave on Same as bar texture to keep the bar art. Each unit frame can override this, "
     .. "and a detached Player power bar keeps its own texture."
 
@@ -146,7 +147,7 @@ Specs.Late(function()
         BarsRow(tail, function(GB, env)
             return { kind = "dropdown", options = TextureOptions(GB), enabled = GB.TextureControlsActive, reason = TextureReason(GB),
                 row = { "dropdown", key, "", { label, function() return GB.TextureValues(noneLabel) end, env.width }, path = path,
-                    get = GB[getter],
+                    get = GB[getter], tip = Specs.Tip(label, LOCAL_MEDIA_HELP, Specs.TipOpts.right),
                     customSetReason = "Executes the existing composite command, conversion or selection-dependent policy.",
                     set = function(value) if GB[setter](value) then GB.ApplyBars(applyReason) end end } }
         end)

@@ -87,9 +87,10 @@ local function SetPowerTextEnabled(enabled)
     end
 end
 M.GroupBarsParts.IsPowerTextEnabled, M.GroupBarsParts.SetPowerTextEnabled = IsPowerTextEnabled, SetPowerTextEnabled
--- Preserve the short segmented control if there are no extra assets. Unit
--- and group editors use the same choice list and the same stored values.
+-- Keep the path action available even without a registered icon pack.
+-- Unit and group editors use the same choices and stored values.
 local defaultStyles = M.ValueTextList("off", "Off", "value", "+ Value", "icon", "|TInterface\\Icons\\INV_Shield_06:14|t + Value")
+defaultStyles[1].texturePath = "absorbIcon"
 local bars = M.GroupBarsParts
 
 function bars.AbsorbChoice(value, fallback)
@@ -119,10 +120,10 @@ function bars.AbsorbChoices(saved)
     -- Keep imported icons selectable even before their media pack is registered.
     if type(selected) == "string" and not found then
         options = options or { unpack(defaultStyles) }
-        options[#options + 1] = { value = selected, text = selected, texture = selected, texturePreview = selected, previewKind = "icon" }
+        options[#options + 1] = { value = selected, text = selected:match("[^\\/]+$") or selected,
+            texture = selected, texturePreview = selected, previewKind = "icon", translate = false }
     end
-    if options then return "dropdown", options end
-    return "segment", defaultStyles
+    return "dropdown", options or defaultStyles
 end
 
 -- The HP and Power value tabs: { kind, value label, switch label, key prefix of the slot modes, key prefix of the slot flags, font size

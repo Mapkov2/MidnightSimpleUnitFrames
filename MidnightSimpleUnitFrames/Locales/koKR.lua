@@ -9485,6 +9485,9 @@ L["Health Label"] = "생명력 표시"
 L["Power Label"] = "자원 이름"
 L["Short Label"] = "약어"
 L["Custom Text"] = "사용자 지정 텍스트"
+L["Path"] = "경로"
+L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Interface/AddOns 아래의 경로를 붙여넣으세요. Enter로 적용하거나 Esc로 취소하세요. MSUF는 파일을 검사할 수 없습니다."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "Interface/AddOns 아래의 이미지를 사용하려면 ‘경로’를 선택하세요. 파일을 추가한 후에는 WoW를 다시 시작하세요."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale, nil, true)

@@ -9653,6 +9653,9 @@ L["Health Label"] = "生命值标签"
 L["Power Label"] = "资源名称"
 L["Short Label"] = "简称"
 L["Custom Text"] = "自定义文本"
+L["Path"] = "路径"
+L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "粘贴 Interface/AddOns 下的路径。按 Enter 应用，按 Esc 取消。MSUF 无法检查文件。"
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "选择“路径”即可使用 Interface/AddOns 下的自定义图片。添加文件后请重启魔兽世界。"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhCN", LoadLocale, nil, true)

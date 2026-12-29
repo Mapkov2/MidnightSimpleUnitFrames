@@ -9507,6 +9507,9 @@ L["Health Label"] = "Rótulo de vida"
 L["Power Label"] = "Nome do recurso"
 L["Short Label"] = "Abreviação"
 L["Custom Text"] = "Texto personalizado"
+L["Path"] = "Caminho"
+L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Cole um caminho dentro de Interface/AddOns. Pressione Enter para aplicar ou Esc para cancelar. O MSUF não pode verificar o arquivo."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "Escolha “Caminho” para usar uma imagem em Interface/AddOns. Reinicie o WoW após adicionar arquivos."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ptBR", LoadLocale, nil, true)

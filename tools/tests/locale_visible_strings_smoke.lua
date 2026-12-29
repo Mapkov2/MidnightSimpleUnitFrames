@@ -25,6 +25,9 @@ local CORE = {
     "This deletes the profile backup '%s' for good.", "Reset group position", "Copied group size",
 }
 local MENU = {
+    "Path",
+    "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file.",
+    "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files.",
     -- Editor tiles, layer overview, preview bar and window
     "By health", "One color", "Incoming rez", "PvP flag", "Race", "Same on all frames", "Click: this frame follows All frames again.",
     "Click: this frame follows All frames again. Right-click: show it in All frames.",

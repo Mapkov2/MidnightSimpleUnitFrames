@@ -610,6 +610,11 @@
       ]
     },
     {
+      "test": "tools/tests/texture_path_smoke.lua",
+      "phase": "runtime",
+      "clients": ["Mainline", "Forever", "Vanilla", "TBC", "Mists"]
+    },
+    {
       "test": "tools/tests/blizzard_preset_texture_smoke.lua",
       "phase": "runtime",
       "clients": [

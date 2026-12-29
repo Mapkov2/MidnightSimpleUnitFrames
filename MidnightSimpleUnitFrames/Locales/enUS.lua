@@ -12,6 +12,9 @@ L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("enUS")) or (MSUF.L or {})
 -- Template only. The live English dictionary already returns the key for missing text.
 -- Keep wording and spelling overrides below this block.
 if not live then
+L["Path"] = "Path"
+L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."
 L["Health Label"] = "Health Label"
 L["Power Label"] = "Power Label"
 L["Short Label"] = "Short Label"

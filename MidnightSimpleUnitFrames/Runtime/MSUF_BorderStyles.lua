@@ -103,7 +103,7 @@ end
 function B.List()
     local items = {}
     for _, entry in ipairs(BUILTIN) do
-        items[#items + 1] = { value = entry.value, text = entry.text }
+        items[#items + 1] = { value = entry.value, text = entry.text, texturePath = "edge" }
     end
     local lsm = GetLSM()
     local hash = lsm and type(lsm.HashTable) == "function" and lsm:HashTable("border") or nil
@@ -132,7 +132,7 @@ end
 --- ring. True edgeFiles get a prefix; existing statusbar values stay unchanged.
 function B.FrameList(solidText)
     local items = {
-        { text = "True Outline", header = true, disabled = true, translate = false },
+        { text = "True Outline", header = true, disabled = true, translate = false, texturePath = "frame" },
         { value = "", text = solidText or "None (solid color)" },
     }
     local styles = B.List()
@@ -187,6 +187,7 @@ function B.Resolve(key)
     if type(key) ~= "string" or key == "" or key == B.SOLID then return nil end
     local entry = BUILTIN_BY_KEY[key]
     if entry then return AssetAllowed(entry.path) end
+    if key:find("Interface\\", 1, true) == 1 then return AssetAllowed(key) end
     local name = key:match("^LSM:(.+)$")
     if name then
         local lsm = GetLSM()
