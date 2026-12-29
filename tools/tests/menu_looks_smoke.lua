@@ -193,6 +193,11 @@ own.general.cooldownAnchorLayoutPlayerY, own.general.cooldownAnchorLayoutTargetY
 for _, conf in ipairs({ own.general, own.player, ownParty }) do conf.enableAbsorbBar, conf.absorbTextMode = false, 1 end
 ownParty.barStyle = ownParty.barStyle or {}
 ownParty.barStyle.dispelOutlineMode = true
+-- Castbar and interrupt features that are switched on, and the provider a switched-off castbar goes back to.
+local FEATURES = { "castbarShowLatency", "castbarShowLatencyText", "castbarShowPushback", "castbarShowChannelTicks", "castbarChannelTickSound",
+    "castbarAccentLastTick", "castbarPlayerShowSpellRank", "kickReadyTimeMarker", "kickReadyTimeSegment" }
+for _, key in ipairs(FEATURES) do own.general[key] = true end
+own.general.castbarPlayerBackendBeforeHide = "BLIZZARD"
 -- Timer bars live in one table, Weapon Enchants is a switch: no look has a value for them.
 own.general.castbarTimers = { breath = { enabled = true, x = 321, y = -45, width = 333, anchor = "player" } }
 own.auras3 = own.auras3 or {}
@@ -307,6 +312,8 @@ for _, key in ipairs({ "general.unitDispelOverlayEnabled", "general.unitDispelSy
     "gf_party.spellIndicators.style.showTooltip", "gf_party.auras.buff.trackedShowTooltip" }) do
     FIXED[#FIXED + 1] = key
 end
+for _, key in ipairs(FEATURES) do FIXED[#FIXED + 1] = "general." .. key end
+FIXED[#FIXED + 1] = "general.castbarPlayerBackendBeforeHide"
 -- Look settings that must come out as the look has them.
 local FOLLOW = { units = { "player.opacityEnabled", "gf_party.opacityEnabled", "general.frameDefaults",
     "general.frameDefaultOverrides" }, groups = { "gf_party.opacityEnabled" } }
