@@ -496,48 +496,11 @@ local function GrowthAttributes(growth, spacing, groupGrowth)
   return "TOP", 0, -spacing, groupGrowth == "LEFT" and "RIGHT" or "LEFT"
 end
 
-local function ClampInt(value, fallback, minValue, maxValue)
-  value = floor((tonumber(value) or fallback or minValue or 1) + 0.5)
-  if minValue and value < minValue then value = minValue end
-  if maxValue and value > maxValue then value = maxValue end
-  return value
-end
-
+-- How many members a layout shows is decided in MSUF_GroupFrames_DB_Geometry.lua, for the previews and Edit Mode as well.
+local ClampInt = GF.ClampLayoutInt
+local PreservedRaidGroupLimit = GF.GetPreservedRaidGroupLimit
+local ResolvePreservedRaidGroupCount = GF.GetPreservedRaidGroupCount
 local RaidGroupAllowed
-local function PreservedRaidGroupLimit(conf)
-  if not conf then return nil end
-  local mythicCap = conf.hideMythicGroupsFiveToEight == true and GF.IsMythicRaidContext and GF.IsMythicRaidContext()
-  if conf.preserveRaidGroups ~= true then return mythicCap and 4 or nil end
-  return math.min(ClampInt(conf.maxColumns, 8, 1, 8), mythicCap and 4 or 8)
-end
-
-local function ResolvePreservedRaidGroupCount(conf, maxRosterGroup)
-  local groups = PreservedRaidGroupLimit(conf) or 8
-  if maxRosterGroup and maxRosterGroup > groups then groups = maxRosterGroup end
-  return groups > 8 and 8 or groups
-end
-
---- keepEmpty: count every configured group (previews, Edit Mode movers);
---- only the live layout collapses empty subgroups.
-function GF.GetPreservedRaidGroupCount(conf, keepEmpty)
-  local maxRosterGroup = 0
-  local occupied = keepEmpty ~= true and conf.collapseEmptyGroups == true and {} or nil
-  if IsInRaid and IsInRaid() and GetNumGroupMembers and GetRaidRosterInfo then
-    for index = 1, GetNumGroupMembers() or 0 do
-      local _, _, subgroup = GetRaidRosterInfo(index)
-      if issecretvalue(subgroup) == true then return ResolvePreservedRaidGroupCount(conf) end
-      subgroup = tonumber(subgroup) or 0
-      if subgroup > maxRosterGroup then maxRosterGroup = subgroup end
-      if occupied and subgroup > 0 and RaidGroupAllowed(conf, subgroup) then occupied[subgroup] = true end
-    end
-  end
-  if occupied then
-    local count = 0
-    for _ in pairs(occupied) do count = count + 1 end
-    return math.max(1, count)
-  end
-  return ResolvePreservedRaidGroupCount(conf, maxRosterGroup)
-end
 
 local function RaidGroupingOrder(conf)
   local limit = PreservedRaidGroupLimit(conf)
@@ -552,17 +515,7 @@ local function RaidGroupingOrder(conf)
 end
 
 local function RequiredHeaderColumns(kind, conf, count)
-  if kind == "party" then
-    local columns = ClampInt(conf and conf.maxColumns, 1, 1, 8)
-    -- Party layout for a raid of up to five: a member who joins in combat stays
-    -- on this header (SetupHeader defers, so the raid header cannot take over
-    -- until combat ends), so it keeps raid capacity like the raid header below.
-    if GF.IsSmallRaidPartyContext and GF.IsSmallRaidPartyContext() == true then
-      local upc = ClampInt(conf and conf.unitsPerColumn, 5, 1, 40)
-      return math.max(columns, math.ceil(40 / upc))
-    end
-    return columns
-  end
+  if kind == "party" then return GF.GetHeaderColumnLimit(kind, conf) end
   count = floor((tonumber(count) or 0) + 0.5)
   if count < 1 then return 1 end
   if conf and conf.preserveRaidGroups == true then
@@ -580,7 +533,7 @@ local function RequiredHeaderColumns(kind, conf, count)
   -- Keep configured capacity for ordinary roster updates rather than capping
   -- at the current count. Dedicated raid headers pause native updates in combat
   -- and catch up at regen; out-of-combat joins still need the configured cap.
-  return ClampInt(conf and conf.maxColumns, 8, 1, 40)
+  return GF.GetHeaderColumnLimit(kind, conf)
 end
 
 local function RoleOrder(conf)
@@ -1009,6 +962,7 @@ local function ResolveSortMode(key, conf)
   end
   return mode
 end
+GF.ResolveSortMode = ResolveSortMode
 
 -- The combat handover keeps the span already laid out before the pull.
 local lastPreservedBlockSpan

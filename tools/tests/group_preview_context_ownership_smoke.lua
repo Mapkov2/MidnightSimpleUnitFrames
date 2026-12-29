@@ -11,6 +11,7 @@ GF.EnsureDB()
 core.ExportPublic("MSUF2_GFPagePreviewActive", true)
 local conf = GF.GetConf("party")
 conf.enabled, conf.levelText, conf.roleIcon = true, true, true
+conf.maxColumns = 3 -- room for the scene of twelve below: a preview shows what the live header would
 GF.InvalidateCompiledSpecs("party")
 local function New(name, class, clock)
     local parent = env.CreateFrame("Frame", nil, env.UIParent)

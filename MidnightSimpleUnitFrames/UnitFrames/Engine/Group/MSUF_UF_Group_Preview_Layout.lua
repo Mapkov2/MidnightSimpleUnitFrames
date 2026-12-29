@@ -138,13 +138,6 @@ end
 local function PositionContainer(scene, count)
   local kind, isolated = scene.kind, not scene.default
   local conf = scene.choiceConf or (GF.GetConf and GF.GetConf(kind)) or {}
-  -- A layout that keeps the raid groups apart sizes itself by the groups the live roster fills unless it is told how
-  -- many there are; a scene reads no roster, so it lays out the configured number.
-  local groups
-  if isolated then
-    groups = floor((tonumber(conf.maxColumns) or 8) + 0.5)
-    if groups < 1 then groups = 1 elseif groups > 8 then groups = 8 end
-  end
   local posCount = GetPositionCount(scene) or DefaultPreviewCount(kind)
   -- The saved grid position is the on-screen preview's; an isolated scene never reads or migrates it.
   if GF.EnsureStableGridPosition and not isolated then
@@ -155,9 +148,9 @@ local function PositionContainer(scene, count)
   local sampleScale = scene.choiceConf ~= nil or not isolated and parent and parent._msufGFLogicalPreviewAnchor
     and not (kind == "party" and GF.WantsLiveGroupHeader(kind))
   local _, _, posW, posH, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH =
-    GF.GetGridMetrics(kind, count, groups, nil, sampleScale, scene.choiceConf)
+    GF.GetGridMetrics(kind, count, nil, nil, sampleScale, scene.choiceConf)
   if posCount ~= count then
-    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, groups, nil, sampleScale, scene.choiceConf)
+    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, nil, nil, sampleScale, scene.choiceConf)
   end
   if isolated then parent = parent or UIParent end
   if not isolated then scene.sizeStep = GF.GetSampleSizeStep(kind, count) end

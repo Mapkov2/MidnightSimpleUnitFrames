@@ -223,6 +223,56 @@ do
   end
 end
 
+-- A layout shows as many samples as it shows members of a real group. A column limit hides members of a party and of a
+-- raid without groups; occupied raid groups extend it, raid-wide role blocks do not.
+do
+  local party, raid = GF.GetConf("party"), GF.GetConf("raid")
+  local function Real(kind)
+    EditMode(false)
+    if kind == "party" then h:SetRoster({ "player", "party1", "party2", "party3", "party4" }) else h:SetRaid(40) end
+    GF.RefreshAll()
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+    local shown, anchor = 0, GF.anchors[kind]
+    GF.ForEachHeader(kind, function(header)
+      for _, child in ipairs(header:IsShown() and h:Children(header) or {}) do shown = shown + (child:IsShown() and 1 or 0) end
+    end)
+    local width, height = anchor:GetWidth(), anchor:GetHeight()
+    h:SetRoster({ "player" })
+    GF.RefreshAll()
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+    EditMode(true)
+    if kind == "raid" then OpenRaid() end
+    return shown, width, height
+  end
+  local keys = { "unitsPerColumn", "maxColumns", "preserveRaidGroups", "sortMode", "sortRolesAcrossRaid" }
+  for _, case in ipairs({
+    { "Party, 3 per column", party, 3, { unitsPerColumn = 3, maxColumns = 1 } },
+    { "Party, 2 per column, 2 columns", party, 4, { unitsPerColumn = 2, maxColumns = 2 } },
+    { "Raid, 4 columns", raid, 20, { unitsPerColumn = 5, maxColumns = 4 } },
+    { "Raid, groups preserved, 4 columns", raid, 40, { unitsPerColumn = 5, maxColumns = 4, preserveRaidGroups = true } },
+    { "Raid, groups preserved, 4 columns, roles across the raid", raid, 20, { unitsPerColumn = 5, maxColumns = 4,
+      preserveRaidGroups = true, sortMode = "ROLE", sortRolesAcrossRaid = true } },
+  }) do
+    local label, conf, expected, settings = unpack(case)
+    local kind, saved = conf == party and "party" or "raid", {}
+    for _, key in ipairs(keys) do saved[key] = conf[key] end
+    conf.preserveRaidGroups, conf.sortMode, conf.sortRolesAcrossRaid = false, "INDEX", false
+    for key, value in pairs(settings) do conf[key] = value end
+    local shown, width, height = Real(kind)
+    local samples, block = #GF._previewFrames[kind], GF._previewLayoutFrame[kind]
+    assert(shown == expected, ("%s: a real group shows %d members"):format(label, shown))
+    Check(samples == shown, ("%s: %d samples, a real group shows %d members"):format(label, samples, shown))
+    -- The harness measures no secure header; the block of preserved groups is sized without one.
+    Check(not conf.preserveRaidGroups or block:GetWidth() == width and block:GetHeight() == height, ("%s: the samples stand in %g x %g, a real group in %g x %g"):format(
+      label, block:GetWidth(), block:GetHeight(), width, height))
+    for _, key in ipairs(keys) do conf[key] = saved[key] end
+  end
+  GF.RefreshAll()
+  Settle()
+end
+
 -- WoW Forever: the missing-buff reminders stand on the samples of the groups they are switched on for, and only there.
 if flavor == "Forever" then
   assert(GF.RefreshBuffCoverage, "the missing-buff reminders did not load")
