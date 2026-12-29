@@ -137,6 +137,7 @@ GetCollapsingStarCost	api	Blizzard client API the harness does not model; the sh
 GetComboPoints	api	Blizzard client API the harness does not model; Game/Shared/ClassPower/MSUF_CP_TargetCombo.lua binds it at load on every client and calls it only where the provider routes target-owned combo points; already reviewed in client-boot-globals.tsv (*)
 GetCurrentKeyBoardFocus	api	Blizzard client API the harness does not model
 GetCursorPosition	api	Blizzard client API the harness does not model
+GetDefaultScale	api	Blizzard UI/client API; upstream/classic:Blizzard_SharedXMLBase/FrameUtil.lua:227 defines or uses this global
 GetFramerate	api	Blizzard UI/client API; upstream/live:Blizzard_FramerateFrame/Classic/FramerateFrame.lua:22 defines or uses this global
 GetInstanceInfo	api	Blizzard client API the harness does not model
 GetInventoryItemTexture	api	Blizzard UI/client API; upstream/live:Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua:276 defines or uses this global
