@@ -192,11 +192,13 @@ local function GroupExcluded(path, group)
     for _,excluded in ipairs(group.exclude) do if Fields.Overlaps(path,excluded) then return true end end
     return false
 end
-local function VariantExcluded(path, db)
+local function VariantExcluded(path, db, exact)
     local entries = db.profileVariants and db.profileVariants.entries
     if not entries then return false end
     for _, entry in ipairs(entries) do
-        for _, field in ipairs(entry.patch or {}) do if Fields.Overlaps(path, field.path) then return true end end
+        for _, field in ipairs(entry.patch or {}) do
+            if (not exact or #path == #field.path) and Fields.Overlaps(path, field.path) then return true end
+        end
     end
     return false
 end
@@ -207,7 +209,7 @@ end
 -- parent wholesale would bypass excluded descendants in the receiving profile.
 -- Every changed leaf is an edit, a first value for an unset (nil) key included:
 -- late default fills are absorbed into the baseline (see FillLazyDefaults).
-local function Changes(before,after,full)
+local function Changes(before,after,full,marksOnly)
     local out,path,count={}, {},0
     local function Visit(a,b,depth)
         count=count+1
@@ -232,6 +234,11 @@ local function Changes(before,after,full)
         end
         return true
     end
+    if marksOnly then
+        path[1], path[2] = "bars", "resourceMarks"
+        if not Visit(before, after, 2) then return nil, "sync exceeds field limits" end
+        return out
+    end
     for root in pairs(roots) do
         path[1]=root
         if not Visit(before[root],after[root],1) then return nil,"sync exceeds field limits" end
@@ -255,13 +262,135 @@ local function FillLazyDefaults()
     if MSUF.GF and MSUF.GF.EnsureDB then MSUF.GF.EnsureDB() end
     if MSUF.MSUF_Auras3 and MSUF.MSUF_Auras3.EnsureDB then MSUF.MSUF_Auras3.EnsureDB() end
 end
+local markSlots
+local function ResourceMarks(db)
+    local marks = db and type(db.bars) == "table" and db.bars.resourceMarks
+    if type(marks) == "table" then return marks end
+end
+local function BaseMarks()
+    return Variants.BaseMarkRows(MSUF_DB, ResourceMarks(MSUF_DB))
+end
+-- History restores values into reused tables. Keep row identity outside the profile.
+local rowIDs, nextRowID = setmetatable({}, { __mode = "k" }), 0
+local function MarkID(row)
+    local id = rowIDs[row]
+    if not id then
+        nextRowID = nextRowID + 1
+        id = nextRowID
+        rowIDs[row] = id
+    end
+    return id
+end
+function Sync.CaptureMarkOrder(base)
+    local marks = BaseMarks()
+    if not marks then return end
+    -- A variant-created row can acquire real base fields. History already knows which rows survived.
+    local saved = base and ResourceMarks(base)
+    if base and not saved then return end
+    local order
+    for i, row in pairs(marks) do
+        if type(i) == "number" and i > 0 and type(row) == "table" and (not saved or saved[i]) then
+            order = order or {}
+            order[i] = MarkID(row)
+        end
+    end
+    return order
+end
+function Sync.RestoreMarkOrder(order, db)
+    local marks = order and ResourceMarks(db)
+    if not marks then return end
+    for i, row in pairs(marks) do
+        if type(i) == "number" and i > 0 and type(row) == "table" then rowIDs[row] = order[i] end
+    end
+end
+-- A raid-only row can leave a hole before the next base row. Only the snapshot owns the slots.
+local function MarkExtent(marks, live)
+    local last, count, kept = 0, 0, 0
+    if marks then
+        for i in pairs(marks) do
+            if type(i) == "number" and i > 0 then
+                if i > last then last = i end
+                count = count + 1
+                if live and markSlots[rowIDs[live[i]]] == i then kept = kept + 1 end
+            end
+        end
+    end
+    return last, count, kept
+end
+local function SetBaseline(snapshot, name, sameRows)
+    baseline, activeName = snapshot, name
+    if sameRows then return end
+    markSlots = nil
+    local marks = ResourceMarks(snapshot)
+    local last, count = MarkExtent(marks)
+    if count == 0 then return end
+    local live = BaseMarks()
+    markSlots = { last = last, count = count }
+    for index in pairs(marks) do
+        local mark = live and live[index]
+        if type(index) == "number" and index > 0 and type(mark) == "table" then markSlots[MarkID(mark)] = index end
+    end
+end
+local function HasResourceMarkExclusion(group)
+    for _, path in ipairs(group and group.exclude or {}) do
+        if type(path) == "table" and path[1] == "bars" and path[2] == "resourceMarks" then return true end
+    end
+    return false
+end
+local function SharedMarkMembers(groups, source)
+    for _, group in ipairs(groups) do
+        if group.modules.resources and group.members[source] and not HasResourceMarkExclusion(group) then
+            return group.members
+        end
+    end
+end
+local function KeepShared(bound, source, groups, after)
+    if not bound then return end
+    local before = SharedMarkMembers(groups, source)
+    local members = after and SharedMarkMembers(after, source)
+    for name in pairs(bound) do
+        if not (before and before[name] and (not after or members and members[name])) then bound[name] = nil end
+    end
+    if next(bound) then return bound end
+end
+-- Only the mark lists from successful transfers survive a switch. Account
+-- recovery can also replace the profiles table inside the same store.
+local parked, owner = {}, setmetatable({}, { __mode = "v" })
+local function CheckStore()
+    local profiles = MSUF_GlobalDB and MSUF_GlobalDB.profiles
+    if owner.db ~= MSUF_GlobalDB or owner.profiles ~= profiles then
+        owner.db, owner.profiles = MSUF_GlobalDB, profiles
+        parked = {}
+        SetBaseline(nil)
+    end
+end
+local function ChangeReceiver(bound, name, replacement)
+    if not bound then return end
+    if replacement then bound[replacement] = bound[name] end
+    bound[name] = nil
+end
+local function ChangeParked(name, replacement)
+    if not name or not next(parked) then return end
+    if replacement then parked[replacement] = parked[name] end
+    parked[name] = nil
+    for source, saved in pairs(parked) do
+        ChangeReceiver(saved.bound, name, replacement)
+        if not next(saved.bound) then parked[source] = nil end
+    end
+end
 function Sync.Activate(force)
+    CheckStore()
     local name=MSUF_ActiveProfile
     if force or name~=activeName or not baseline then
-        activeName=name
-        local enabled=next(Groups())~=nil
+        local groups = Groups()
+        local enabled = next(groups) ~= nil
         if enabled then FillLazyDefaults() end
-        baseline=enabled and Variants.BaseSnapshot(MSUF_DB,true) or nil
+        local saved = not force and parked[name]
+        ChangeParked(name)
+        SetBaseline(enabled and Variants.BaseSnapshot(MSUF_DB,true) or nil, name)
+        if saved and markSlots and Fields.Equal(saved.marks, ResourceMarks(baseline)) then
+            markSlots.bound = KeepShared(saved.bound, name, groups)
+        end
     end
 end
 -- A reset or import replaces the active profile on purpose; it stays in that
@@ -278,7 +407,7 @@ local function MemberTarget(profile, migrate)
     end
     return target, dormant and target == profile
 end
-local function CopyChanges(target, group, source)
+local function MemberSnapshot(target, group, source)
     -- Only a shared, available provider may open or compare an add-on profile.
     local skip = {suiteModules=true}
     if source.suiteModules then
@@ -286,9 +415,7 @@ local function CopyChanges(target, group, source)
             if id:match("^suite:") then skip=nil break end
         end
     end
-    local member, why = Variants.BaseSnapshot(target, true, skip)
-    if not member then return nil, why end
-    return Changes(member, source, true)
+    return Variants.BaseSnapshot(target, true, skip)
 end
 local function WriteField(target, field, source, owner)
     local path, value = field.path, field.value
@@ -401,12 +528,6 @@ local function IsResourceMarkField(field)
     local path = field and field.path
     return path and path[1] == "bars" and path[2] == "resourceMarks"
 end
-local function HasResourceMarkExclusion(group)
-    for _, path in ipairs(group and group.exclude or {}) do
-        if type(path) == "table" and path[1] == "bars" and path[2] == "resourceMarks" then return true end
-    end
-    return false
-end
 local RESOURCE_MARK_IDENTITY = { "target", "resource", "mode", "value", "spellID", "spellName" }
 local function ResourceMarkIdentity(mark)
     if type(mark) ~= "table" then return nil end
@@ -420,90 +541,493 @@ local function ResourceMarkIdentity(mark)
     if not identified then return nil end
     return table.concat(parts, "\031")
 end
-local function CompactResourceMarks(profile, expectedCount)
-    local bars = type(profile) == "table" and profile.bars
-    local marks = type(bars) == "table" and bars.resourceMarks
-    if type(marks) ~= "table" then return marks, 0 end
-    local indices, numericKeys = {}, {}
-    for index, mark in pairs(marks) do
-        if type(index) == "number" and index >= 1 and index % 1 == 0 then
-            numericKeys[#numericKeys + 1] = index
-            if (expectedCount == nil or index <= expectedCount) and type(mark) == "table" and next(mark) ~= nil then
-                indices[#indices + 1] = index
+local function AlignMarks(marks, layout)
+    local rows = {}
+    for old, slot in pairs(layout.mapped) do rows[slot] = marks[old] end
+    return rows
+end
+local function SourceMarkLayout(source)
+    if not markSlots or activeName ~= MSUF_ActiveProfile then return end
+    local current = ResourceMarks(source)
+    local before, live = markSlots.last, BaseMarks()
+    local after, count, kept = MarkExtent(current, live)
+    if kept == count and kept == markSlots.count then return nil, true end
+    local mapped, append = {}, kept == markSlots.count
+    if current and live then
+        for i in pairs(current) do
+            if type(i) == "number" and i > 0 then
+                local old = markSlots[rowIDs[live[i]]]
+                if old then mapped[old] = i end
+                if i <= before and old ~= i then append = false end
             end
         end
+    end
+    return { before = before, after = after, mapped = mapped, append = append, gap = count < after }
+end
+-- A field edit keeps the source order, but the member can have different rows.
+local function FieldMarkLayout(source, changes)
+    local last = 0
+    for _, field in ipairs(changes) do
+        if IsResourceMarkField(field) and type(field.path[3]) == "number" then last = math.max(last, field.path[3]) end
+    end
+    if last == 0 then return end
+    local mapped, count = {}, markSlots.last
+    for i in pairs(ResourceMarks(source)) do
+        if type(i) == "number" and i > 0 then mapped[i] = i end
+    end
+    return { before = count, after = count, mapped = mapped, changes = changes, last = last, gap = markSlots.count < count }
+end
+local function AlignedChanges(layout, source, changes, rows, last)
+    local aligned = AlignMarks(ResourceMarks(baseline), layout)
+    if last then
+        for _, slot in pairs(layout.mapped) do
+            if slot <= last and not (rows and rows[slot]) then aligned[slot] = nil end
+        end
+    end
+    local fields, why = Changes(aligned, ResourceMarks(source) or {}, false, true)
+    if not fields then return nil, why end
+    for _, field in ipairs(changes) do
+        if not IsResourceMarkField(field) then fields[#fields + 1] = field end
+    end
+    return fields
+end
+local function SameMark(row, base, index, group, source, target)
+    if type(row) ~= "table" or type(base) ~= "table" then return false end
+    for _, key in ipairs(RESOURCE_MARK_IDENTITY) do
+        if row[key] ~= base[key] and (not group or not Excluded({ "bars", "resourceMarks", index, key }, group, source, target)) then
+            return false
+        end
+    end
+    return true
+end
+local function LinkedMarks(marks, previous, before, group, source, target)
+    for i = 1, math.min(#marks, before) do
+        if not SameMark(marks[i], previous[i], i, group, source, target) then return false end
+    end
+    return true
+end
+-- Prefer surviving duplicates when the member has fewer occurrences.
+local function MatchResourceMarks(marks, previous, layout, before, indices)
+    local slots, own, used, complete = {}, {}, {}, true
+    for n = indices and #indices or before, 1, -1 do
+        local i = indices and indices[n] or n
+        local key = ResourceMarkIdentity(previous[i])
+        if key then
+            local list = slots[key] or { needed = 0 }
+            list[#list + 1] = i
+            slots[key] = list
+        end
+    end
+    for i, mark in ipairs(marks) do
+        local list = slots[ResourceMarkIdentity(mark)]
+        if list and list.needed < #list then
+            list.needed = list.needed + 1
+            own[i] = list
+        elseif i <= before then
+            -- An extra local tail must not invalidate an otherwise complete permutation.
+            complete = false
+        end
+    end
+    for i = 1, #marks do
+        local list = own[i]
+        if list then
+            while layout and #list > list.needed and not layout.mapped[list[#list]] do table.remove(list) end
+            local old = table.remove(list)
+            list.needed = list.needed - 1
+            own[i], used[old] = old, i
+        end
+    end
+    return own, used, complete
+end
+local function SortedMarkIndices(marks)
+    local indices = {}
+    for i in pairs(marks) do
+        if type(i) == "number" and i > 0 then indices[#indices + 1] = i end
     end
     table.sort(indices)
-    local ordered = {}
-    for i = 1, #indices do ordered[i] = marks[indices[i]] end
-    for _, index in ipairs(numericKeys) do marks[index] = nil end
-    for i = 1, #ordered do marks[i] = ordered[i] end
-    return marks, #ordered
+    return indices
 end
-local function RemapResourceMarkVariantPaths(profile, previous, current, currentCount)
-    local variants = profile.profileVariants
-    local entries = type(variants) == "table" and variants.entries
-    if type(entries) ~= "table" or type(previous) ~= "table" or type(current) ~= "table" then return end
-    if currentCount >= #previous then return end
-    local mapped, ambiguous, oldOccurrences, newOccurrences = {}, {}, {}, {}
-    for oldIndex, mark in ipairs(previous) do
-        local key = ResourceMarkIdentity(mark)
-        if key then
-            local occurrences = oldOccurrences[key]
-            if not occurrences then
-                occurrences = {}
-                oldOccurrences[key] = occurrences
+local function FirstMemberSlots(marks, previous, group, source, target, layout, slots)
+    local before = slots.last
+    local function Slot(old)
+        if layout then return layout.mapped[old] end
+        if previous[old] then return old end
+    end
+    -- Preserve duplicate order without walking every empty index in an imported profile.
+    local indices = slots.indices
+    if not indices and slots.count < before then
+        indices = SortedMarkIndices(previous)
+        slots.indices = indices
+    end
+    local own, used, complete = MatchResourceMarks(marks, previous, layout, before, indices)
+    if not complete then
+        -- A local tail must not displace a protected row in an otherwise linked list.
+        if #marks > before and LinkedMarks(marks, previous, before, group, source, target) then
+            for i = before + 1, #marks do
+                if own[i] then used[own[i]], own[i] = nil, nil end
             end
-            occurrences[#occurrences + 1] = oldIndex
-        else
-            ambiguous[oldIndex] = true
         end
-    end
-    for index = 1, currentCount do
-        local mark = current[index]
-        local key = ResourceMarkIdentity(mark)
-        if key then
-            local occurrences = newOccurrences[key]
-            if not occurrences then
-                occurrences = {}
-                newOccurrences[key] = occurrences
+        -- Prefer the duplicate already in place unless that would discard the other one.
+        for i = 1, math.min(#marks, before) do
+            local holder, old = used[i], own[i]
+            local keep
+            if holder then
+                -- The displaced member gets our old source row, or its own position if still free.
+                local other = old or (holder <= before and not used[holder] and holder)
+                keep = not Slot(i) or (other and Slot(other))
+            else keep = Slot(i) end
+            if old ~= i and keep and ResourceMarkIdentity(marks[i]) == ResourceMarkIdentity(previous[i]) then
+                own[i], used[i] = i, i
+                if holder then own[holder] = old end
+                if old then used[old] = holder end
             end
-            occurrences[#occurrences + 1] = index
         end
     end
-    for key, oldIndices in pairs(oldOccurrences) do
-        local currentIndices = newOccurrences[key] or {}
-        for occurrence, oldIndex in ipairs(oldIndices) do
-            local nextIndex = currentIndices[occurrence]
-            if nextIndex then mapped[oldIndex] = nextIndex end
+    -- A different local value can still refer to the same surviving row.
+    for i = 1, math.min(#marks, before) do
+        if not own[i] and not used[i] and Slot(i) then own[i], used[i] = i, true end
+    end
+    local rank, total = 1, indices and #indices or before
+    for i = 1, #marks do
+        if not own[i] then
+            while rank <= total do
+                local old = indices and indices[rank] or rank
+                rank = rank + 1
+                if not used[old] and Slot(old) then
+                    own[i], used[old] = old, true
+                    break
+                end
+            end
         end
     end
+    return own
+end
+-- A local delta keeps a divergent value unless its original identity was only moved.
+local function DeletedMark(mark, old, previous, origin)
+    if not old then return false end
+    if SameMark(mark, previous[old]) then return true end
+    if origin and SameMark(mark, origin[old]) then
+        for _, row in pairs(previous) do
+            if SameMark(mark, row) then return true end
+        end
+    end
+    return false
+end
+local function MemberMarkLayout(marks, group, source, target, layout, full, origin)
+    local current = ResourceMarks(source) or {}
+    local previous = activeName == MSUF_ActiveProfile and ResourceMarks(baseline)
+    local slots = previous and markSlots
+    if not slots then
+        previous = layout and layout.initial or current
+        local last, count = MarkExtent(previous)
+        slots = { last = last, count = count }
+    end
+    local before = slots.last
+    local order = origin and origin.order
+    if order then
+        origin = origin.base
+    elseif layout and layout.last then
+        if origin or LinkedMarks(marks, previous, before) then
+            if layout.last <= #marks then return end
+            if not target.profileVariants then return layout end
+            return { before = #marks, after = layout.last, mapped = layout.mapped }
+        end
+    elseif #marks == before and (origin and full or not origin and LinkedMarks(marks, previous, before)) then
+        return layout
+    end
+    -- A successful sync already put this member's rows in source order.
+    local own
+    if not origin then own = FirstMemberSlots(marks, previous, group, source, target, layout, slots) end
+    local mapped, count, moved = {}, layout and layout.after or before, layout ~= nil
+    local last = layout and layout.last
+    for i = 1, #marks do
+        local old = own and own[i]
+        if origin and i <= before then
+            old = order and order[i] or i
+            if old > before then old = nil end
+        end
+        local slot = old
+        if layout and old then slot = layout.mapped[old] end
+        if not slot and not full and not DeletedMark(marks[i], old, previous, origin) then
+            count = count + 1
+            slot = count
+        end
+        mapped[i] = slot
+        moved = moved or slot ~= i
+        if last and slot and slot > last then last = slot end
+    end
+    -- A variant-only suffix follows the actual receiving list, even if its prefix did not move.
+    if moved or #marks < count then return { before = #marks, after = last or count, mapped = mapped } end
+end
+-- All variants share the same slots. Keep fields before the first displaced
+-- row in place and preserve the order of the remaining suffix.
+local function DisplacedMarkTail(entries, rows, before)
+    local first
     for _, entry in ipairs(entries) do
-        local patch = type(entry) == "table" and entry.patch
-        if type(patch) == "table" then
-            for index = #patch, 1, -1 do
+        for _, field in ipairs(entry.patch or {}) do
+            local slot = IsResourceMarkField(field) and field.path[3]
+            if type(slot) == "number" and slot > before and (#field.path == 3 or rows[slot])
+                and (not first or slot < first) then first = slot end
+        end
+    end
+    return first
+end
+-- A covered row can still have base fields. Only close slots left empty after all writes.
+local function CanSkipMark(field, source, rows)
+    local path = field.path
+    -- A reset can protect the only base field of a row missing from the member.
+    return #path == 3 or field.value ~= nil
+        or (field.remove and not rows[path[3]] and Fields.Read(source, path) ~= nil)
+end
+-- Structural matching uses base rows in order. A hole belongs to the private suffix, never to a deleted row.
+local function OrderedMemberMarks(marks)
+    local last, count = MarkExtent(marks)
+    if last == count then return marks end
+    local indices, rows = SortedMarkIndices(marks), {}
+    for rank, slot in ipairs(indices) do rows[rank] = marks[slot] end
+    return rows, indices
+end
+local function MemberMarkIndex(indices, slot)
+    local low, high = 1, #indices
+    while low <= high do
+        local mid = math.floor((low + high) / 2)
+        local index = indices[mid]
+        if index == slot then return mid end
+        if index < slot then low = mid + 1 else high = mid - 1 end
+    end
+    -- Subtract preceding base rows to keep all variant-only slots in their original order.
+    return #indices + slot - high
+end
+local function PlanResourceMarks(group, source, target, layout, full, origin)
+    if not group.modules.resources or not (layout or full) then return end
+    local marks = ResourceMarks(target)
+    local empty = not marks or (not marks[1] and not next(marks))
+    if HasResourceMarkExclusion(group) then
+        -- Positions stay fixed. LastMarkEdit and the writes check each group and variant exclusion.
+        local short = not full and not layout.last and not empty and #marks < layout.before and #marks < layout.after
+        return nil, empty and not full, (short or layout and layout.last) and marks
+    end
+    -- A reset can remove the base list while leaving a variant-only suffix.
+    -- Plan against an empty prefix. Only real field writes may create bars or the list.
+    if empty then
+        if not (source.profileVariants or target.profileVariants) then return nil, not full end
+        marks = marks or {}
+    end
+    -- A positional delta can bind the member only when appending to a confirmed prefix.
+    -- Deletions move whole rows, including local fields absent from the source diff.
+    local plain = not source.profileVariants and not target.profileVariants
+    local needsVariant = full or (layout.append and #marks == layout.before
+        and (origin or LinkedMarks(marks, ResourceMarks(baseline), layout.before)))
+    -- A deleted variant can leave a gap before the first transfer. A full copy can reuse the unchanged baseline.
+    local gap
+    if layout then gap = layout.gap
+    elseif markSlots then gap = markSlots.count < markSlots.last
+    else
+        -- The first full copy can precede the first baseline rows.
+        local last, count = MarkExtent(ResourceMarks(source))
+        gap = count < last
+    end
+    local compact = gap or (origin and origin.order)
+    if needsVariant and plain and not compact then return end
+    local original, indices = marks
+    if not empty then
+        marks, indices = OrderedMemberMarks(marks)
+        if indices and origin and not origin.order then origin = { base = origin, order = indices } end
+    end
+    local own = MemberMarkLayout(marks, group, source, target, layout, full, origin)
+    -- Matching dense ranks still requires moving the original rows and their private paths.
+    if not own and indices then
+        local mapped = {}
+        for i = 1, #indices do mapped[i] = i end
+        own = { before = #indices, after = #indices, mapped = mapped }
+    end
+    if not own then
+        -- A full copy can skip planning for equal rows. A blocked list still cannot establish a binding.
+        if full and not origin and not plain then
+            local path = { "bars", "resourceMarks" }
+            if VariantExcluded(path, source, true) or VariantExcluded(path, target, true) then return false end
+        end
+        if layout and layout.last and not origin then return nil, nil, marks end
+        return
+    end
+    local plan = { marks = original, rows = AlignMarks(marks, own) }
+    if compact then plan.limit = own.after end
+    if indices then plan.indices = indices end
+    if plain then return plan end
+    for _, db in ipairs({ source, target }) do
+        -- The editor already moved source exclusions with their base rows.
+        local places = db == target and own
+        local entries = db.profileVariants and db.profileVariants.entries
+        local displaced = places and not indices and entries and not full and layout.last and places.after > places.before
+            and DisplacedMarkTail(entries, plan.rows, places.before)
+        for _, entry in ipairs(entries or {}) do
+            local patch = entry.patch
+            for index = patch and #patch or 0, 1, -1 do
                 local field = patch[index]
-                local path = type(field) == "table" and field.path
-                if type(path) == "table" and path[1] == "bars" and path[2] == "resourceMarks"
-                    and type(path[3]) == "number" then
-                    local nextIndex = mapped[path[3]]
-                    if nextIndex then
-                        path[3] = nextIndex
-                    elseif not ambiguous[path[3]] then
-                        table.remove(patch, index)
+                if IsResourceMarkField(field) then
+                    local path = field.path
+                    local old = path[3]
+                    if #path == 2 then return false end
+                    if type(old) ~= "number" then return nil, nil, layout and layout.last and marks end
+                    if places and indices then old = MemberMarkIndex(indices, old) end
+                    local slot = old
+                    if not places and not plan.limit and old <= own.after and CanSkipMark(field, source, plan.rows) then
+                        plan.limit = own.after
+                    end
+                    local move = {}
+                    if places then
+                        if old <= places.before then
+                            slot = places.mapped[old]
+                        elseif indices or full or not layout.last or #path == 3 or (displaced and old >= displaced) then
+                            move.tail = old - places.before
+                            slot = places.after + move.tail
+                        end
+                        -- A private field can block the only write to a missing member row.
+                        if slot and slot <= own.after and not plan.rows[slot] then plan.limit = own.after end
+                    end
+                    if slot then
+                        move.path = Fields.Copy(path)
+                        move.path[3] = slot
+                    end
+                    if db == target then move.patch, move.index = patch, index end
+                    plan[#plan + 1] = move
+                end
+            end
+        end
+    end
+    if #plan == 0 and needsVariant and not indices and not compact then return nil, empty and not full end
+    return plan, empty and not full
+end
+local function MarkExcluded(path, plan)
+    for _, move in ipairs(plan) do
+        if move.path and Fields.Overlaps(path, move.path) then return true end
+    end
+    return false
+end
+local function HasMarkField(rows, path)
+    local value = rows
+    for i = 3, #path do
+        if type(value) ~= "table" then return false end
+        value = value[path[i]]
+    end
+    return value ~= nil
+end
+-- Exclusions pin slots. A missing row with no writable field blocks new rows beyond it.
+local function OpenMarkField(value, path, group, source, target)
+    if type(value) ~= "table" then return Fields.Path(path) and not Excluded(path, group, source, target) end
+    local depth = #path + 1
+    for key, child in pairs(value) do
+        if not Fields.IsPrivateKey(key) then
+            path[depth] = key
+            if OpenMarkField(child, path, group, source, target) then return true end
+            path[depth] = nil
+        end
+    end
+    return false
+end
+local function FirstMarkGap(rows, marks, group, source, target)
+    local slot = 1
+    while true do
+        if not (marks and marks[slot]) then
+            local row = rows and rows[slot]
+            if type(row) ~= "table" or not OpenMarkField(row, { "bars", "resourceMarks", slot }, group, source, target) then
+                return slot
+            end
+        end
+        slot = slot + 1
+    end
+end
+local function PastMarkGap(path, gap, marks)
+    local slot = path[3]
+    return path[1] == "bars" and path[2] == "resourceMarks"
+        and type(slot) == "number" and slot >= gap and not (marks and marks[slot])
+end
+-- Test the original edits against the proposed member order before synthesizing any missing fields.
+local function LastMarkEdit(changes, rows, plan, group, source, target, gap)
+    local last, identity = 0, false
+    for _, field in ipairs(changes) do
+        local path = field.path
+        local slot = path[3]
+        if IsResourceMarkField(field) and type(slot) == "number" and slot > last
+            and (not field.remove or HasMarkField(rows, path)) then
+            local excluded
+            if plan then excluded = MarkExcluded(path, plan)
+            else excluded = (gap and PastMarkGap(path, gap, rows)) or Excluded(path, group, source, target) end
+            if not excluded then
+                last = slot
+            elseif not identity and rows and rows[slot] and not field.remove then
+                for _, key in ipairs(RESOURCE_MARK_IDENTITY) do
+                    if path[4] == key then
+                        identity = not GroupExcluded(path, group) and not VariantExcluded(path, source)
+                        break
                     end
                 end
             end
         end
     end
+    -- A protected value swap still needs its previous row identities, but must never add a row.
+    if last == 0 and identity then
+        local count = plan and #(plan.indices or plan.marks) or #rows
+        for i = 1, count do if not rows[i] then return 0 end end
+        return count
+    end
+    return last
 end
-local function HasResourceMarkVariantPaths(entries)
-    for _, entry in ipairs(entries or {}) do
-        for _, field in ipairs(type(entry) == "table" and entry.patch or {}) do
-            if IsResourceMarkField(field) and type(field.path[3]) == "number" then return true end
+local function ApplyMarkPlan(plan)
+    if plan.indices then
+        for _, slot in ipairs(plan.indices) do plan.marks[slot] = nil end
+    else
+        for i = 1, #plan.marks do plan.marks[i] = nil end
+    end
+    for slot, mark in pairs(plan.rows) do plan.marks[slot] = mark end
+    for _, move in ipairs(plan) do
+        if move.patch then
+            if move.path then move.patch[move.index].path = move.path
+            else table.remove(move.patch, move.index) end
         end
     end
-    return false
+end
+-- Keep comparisons and exclusions in source coordinates until all writes succeed.
+local function CloseMarkGaps(plan)
+    local marks = ResourceMarks(plan.target) or plan.marks
+    local limit = plan.limit
+    local first = 1
+    while first <= limit and marks[first] do first = first + 1 end
+    if first > limit then return end
+    -- A released override can leave another hole before the last surviving row.
+    local order, positions, count = {}, {}, 0
+    for _, index in ipairs(SortedMarkIndices(marks)) do
+        if index > limit then break end
+        count = count + 1
+        order[count], positions[index] = index, count
+        if count ~= index then marks[count], marks[index] = marks[index], nil end
+    end
+    -- Reserve one place per private slot without a base row, in front of the existing tail.
+    local private
+    for _, move in ipairs(plan) do
+        local index = move.patch and move.path and move.path[3]
+        if index and index <= limit and positions[index] == nil then
+            positions[index] = false
+            private = private or {}
+            private[#private + 1] = index
+        end
+    end
+    if private then
+        table.sort(private)
+        for _, index in ipairs(private) do
+            count = count + 1
+            positions[index] = count
+        end
+    end
+    local shift = limit - count
+    for _, move in ipairs(plan) do
+        if move.patch and move.path then
+            local index = move.path[3]
+            if index > limit then move.path[3] = index - shift
+            elseif positions[index] then move.path[3] = positions[index] end
+        end
+    end
+    return order
 end
 local function HasSharedChange(changes, group)
     for _, field in ipairs(changes) do
@@ -511,29 +1035,85 @@ local function HasSharedChange(changes, group)
     end
     return false
 end
-local function ApplyMemberChanges(profile, group, source, changes, pending)
-    local why, oldMarks, marksTouched, resolvedRoot
+local function ApplyMemberChanges(profile, group, source, changes, pending, layout, origin)
+    local why, member, resolvedRoot, wroteMarks
+    local watchMarks = group.modules.resources and next(parked)
     local target, restored = MemberTarget(profile, group.modules.castbars == true)
     if pending then
-        changes, why = CopyChanges(target, group, source)
-        if not changes then return restored, why, target end
+        member, why = MemberSnapshot(target, group, source)
+        if not member then return restored, why end
+    end
+    local plan, absent, fixed = PlanResourceMarks(group, source, target, layout, pending, origin)
+    local rows = plan and plan.rows or fixed
+    local gap, marks
+    if group.modules.resources and HasResourceMarkExclusion(group) then
+        marks = ResourceMarks(target)
+        gap = FirstMarkGap(ResourceMarks(source), marks, group, source, target)
+    end
+    if pending then
+        if plan and type(member.bars) == "table" then member.bars.resourceMarks = plan.rows end
+        changes, why = Changes(member, source, true)
+        if not changes then return restored, why end
+    elseif fixed and not layout.last then
+        -- Group exclusions pin positions. Fill only through the last writable edit.
+        local last = LastMarkEdit(changes, fixed, nil, group, source, target, gap)
+        if last > #fixed then
+            local mapped = {}
+            for i in pairs(ResourceMarks(baseline)) do
+                if type(i) == "number" and i > 0 and (i <= #fixed or i > last) then mapped[i] = i end
+            end
+            changes, why = AlignedChanges({ mapped = mapped }, source, changes)
+            if not changes then return restored, why end
+        end
+    elseif absent or rows then
+        changes = layout.changes
+        local last = layout.after
+        if layout.last or absent then
+            last = LastMarkEdit(changes, rows, plan, group, source, target, gap)
+            if last == 0 then
+                -- False keeps the existing binding and discards every provisional move.
+                plan = false
+            elseif plan then
+                for slot in pairs(rows) do last = math.max(last, slot) end
+                if last < (layout.last or layout.after) then
+                    for _, move in ipairs(plan) do
+                        if move.tail then move.path[3] = last + move.tail end
+                    end
+                    if plan.limit then plan.limit = last end
+                end
+            end
+        end
+        if last > 0 and not (fixed and last <= #fixed) then
+            for _, slot in pairs(layout.mapped) do
+                if slot <= last and not (rows and rows[slot]) then
+                    changes, why = AlignedChanges(layout, source, changes, rows, last)
+                    if not changes then return restored, why end
+                    break
+                end
+            end
+        end
     end
     local entries = target.profileVariants and target.profileVariants.entries
     local isExternal = entries and entries[1] and Fields.IsExternal
     changes = ScaleScreenPositionChanges(changes, group, source, target, pending ~= nil)
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
-            if not Excluded(field.path, group, source, target) then
-                if IsResourceMarkField(field) and not marksTouched then
-                    marksTouched = true
-                    local bars = target.bars
-                    if type(bars) == "table" and type(bars.resourceMarks) == "table" then
-                        oldMarks = Fields.CopySnapshot(bars.resourceMarks)
-                    end
-                end
+            local excluded
+            if plan == false and IsResourceMarkField(field) then excluded = true
+            elseif field.remove and IsResourceMarkField(field) and (absent or (layout and layout.last
+                and not HasMarkField(rows or ResourceMarks(target), field.path))) then excluded = true
+            elseif plan and IsResourceMarkField(field) then excluded = MarkExcluded(field.path, plan)
+            else excluded = (gap and PastMarkGap(field.path, gap, marks)) or Excluded(field.path, group, source, target) end
+            if not excluded then
+                if watchMarks and IsResourceMarkField(field) then wroteMarks = true end
                 if pending then
                     field.target = target
                     pending[#pending + 1] = field
+                elseif layout and IsResourceMarkField(field) then
+                    -- Another member can still refuse alignment. Keep shared delta fields unmodified.
+                    local writes = layout.writes or {}
+                    writes[#writes + 1], writes[#writes + 2] = target, field
+                    layout.writes = writes
                 elseif isExternal and field.path[1] ~= resolvedRoot and isExternal(field.path[1]) then
                     -- Opening the provider for the first eligible edit can migrate the member's variants.
                     local owner = Fields.ProfileRoot(target, field.path[1], not field.remove)
@@ -547,14 +1127,20 @@ local function ApplyMemberChanges(profile, group, source, changes, pending)
             end
         end
     end
-    return restored, nil, target, oldMarks, marksTouched
+    if plan and plan.limit then plan.target = target end
+    return restored, nil, plan, wroteMarks
 end
 
 function Sync.Flush(full, incoming)
+    CheckStore()
+    if activeName then parked[activeName] = nil end
     if Variants.IsRecording and Variants.IsRecording() then return false,"finish editing the variant first" end
     local groups=Groups()
-    if #groups==0 then baseline=nil
-        return true end
+    if #groups==0 then
+        if next(parked) then parked = {} end
+        SetBaseline(nil)
+        return true
+    end
     local source,why=Variants.BaseSnapshot(MSUF_DB,true)
     if not source then return false,why end
     local changes, pending, errorText
@@ -565,37 +1151,64 @@ function Sync.Flush(full, incoming)
         changes,errorText=Changes(baseline,source)
         if not changes then return false,errorText end
     else
-        baseline,activeName=source,MSUF_ActiveProfile
+        SetBaseline(source, MSUF_ActiveProfile)
         return true
     end
+    local layout, sameRows = SourceMarkLayout(source)
+    if layout and not full then
+        layout.changes, errorText = AlignedChanges(layout, source, changes)
+        if not layout.changes then return false, errorText end
+    elseif sameRows and not full and changes[1] then
+        layout = FieldMarkLayout(source, changes)
+    elseif not full and changes[1] then
+        -- No row IDs exist before the first insertion. The delta already contains every new leaf.
+        local current = ResourceMarks(source)
+        if current and next(current) then
+            local initial = ResourceMarks(baseline) or {}
+            if not next(initial) then
+                local last, count = MarkExtent(current)
+                layout = { before = 0, after = last, mapped = {}, changes = changes, initial = initial, gap = count < last }
+            end
+        end
+    end
     local profiles=MSUF_GlobalDB.profiles
-    local restored, remapPending
+    local restored, remapPending, bindings, touched, compact
     for _,group in ipairs(groups) do
         if group.members[MSUF_ActiveProfile] then
-            local shared = pending or HasSharedChange(changes, group)
+            local bind = (layout or full) and group.modules.resources and not HasResourceMarkExclusion(group)
+            local shared = pending or (layout and group.modules.resources) or HasSharedChange(changes, group)
             for name in pairs(group.members) do
                 local target = profiles[name]
                 -- Without a shared change a member stays packed: unpacking and repacking it costs a whole migration.
                 if not errorText and name ~= MSUF_ActiveProfile and type(target) == "table"
                     and (shared or not MSUF.DefaultsSchema.HasCurrentSparseProfile(target)) then
-                    local expanded
-                    local member, oldMarks, marksTouched
-                    expanded, errorText, member, oldMarks, marksTouched = ApplyMemberChanges(target, group, source, changes, pending)
-                    local entries = member and member.profileVariants and member.profileVariants.entries
-                    if marksTouched and oldMarks and member and type(entries) == "table"
-                        and not HasResourceMarkExclusion(group) then
-                        local sourceBars = source.bars
-                        local sourceMarks = type(sourceBars) == "table" and sourceBars.resourceMarks
-                        local expectedCount = type(sourceMarks) == "table" and #sourceMarks or 0
-                        if expectedCount < #oldMarks and HasResourceMarkVariantPaths(entries) then
-                            if pending then
-                                remapPending = remapPending or {}
-                                remapPending[#remapPending + 1] = { member = member, oldMarks = oldMarks, expectedCount = expectedCount }
-                            elseif not errorText then
-                                local marks, count = CompactResourceMarks(member, expectedCount)
-                                RemapResourceMarkVariantPaths(member, oldMarks, marks, count)
-                            end
+                    local expanded, plan, wroteMarks
+                    local bound = bind and markSlots and markSlots.bound
+                    local origin = bound and bound[name]
+                    expanded, errorText, plan, wroteMarks = ApplyMemberChanges(target, group, source, changes, pending, layout, origin)
+                    if wroteMarks or (plan and next(parked)) then
+                        if pending or layout then
+                            touched = touched or {}
+                            touched[name] = true
+                        else
+                            ChangeParked(name)
                         end
+                    end
+                    if bind and not errorText and (plan ~= false or (sameRows and origin)) then
+                        bindings = bindings or {}
+                        if plan == false then bindings[name] = origin
+                        elseif layout and layout.initial then bindings[name] = layout.initial
+                        -- The first full copy can precede the first row IDs.
+                        elseif not layout and not sameRows then bindings[name] = ResourceMarks(source)
+                        else bindings[name] = origin and origin.base or origin or ResourceMarks(baseline) end
+                    end
+                    if plan and plan.limit then
+                        compact = compact or {}
+                        compact[name] = plan
+                    end
+                    if plan then
+                        remapPending = remapPending or {}
+                        remapPending[#remapPending + 1] = plan
                     end
                     if expanded and name ~= incoming then
                         restored = restored or {}
@@ -605,16 +1218,53 @@ function Sync.Flush(full, incoming)
             end
         end
     end
-    if pending and not errorText then
-        for _, field in ipairs(pending) do WriteField(field.target, field, source) end
-        for _, record in ipairs(remapPending or {}) do
-            local marks, count = CompactResourceMarks(record.member, record.expectedCount)
-            RemapResourceMarkVariantPaths(record.member, record.oldMarks, marks, count)
+    if not errorText then
+        if remapPending then
+            for _, plan in ipairs(remapPending) do ApplyMarkPlan(plan) end
+        end
+        if pending then
+            for _, field in ipairs(pending) do WriteField(field.target, field, source) end
+        elseif layout and layout.writes then
+            local writes = layout.writes
+            for i = 1, #writes, 2 do WriteField(writes[i], writes[i + 1], source) end
+        end
+        if compact then
+            for name, plan in pairs(compact) do
+                compact[name] = CloseMarkGaps(plan)
+            end
         end
     end
     if restored then MSUF.DefaultsSchema.CompactInactiveProfiles(MSUF_GlobalDB, restored) end
     if errorText then return false,errorText end
-    baseline,activeName=source,MSUF_ActiveProfile
+    if touched then
+        for name in pairs(touched) do ChangeParked(name) end
+    end
+    SetBaseline(source, MSUF_ActiveProfile, sameRows)
+    if bindings and markSlots then
+        if layout and not sameRows then
+            -- Members first aligned together share the same snapshot of surviving rows.
+            local remapped = {}
+            for name, origin in pairs(bindings) do
+                local rows = remapped[origin]
+                if not rows then
+                    rows = AlignMarks(origin, layout)
+                    for slot, mark in pairs(ResourceMarks(source)) do rows[slot] = rows[slot] or mark end
+                    remapped[origin] = rows
+                end
+                bindings[name] = rows
+            end
+        end
+        if compact then
+            for name, order in pairs(compact) do
+                if bindings[name] then bindings[name] = { base = bindings[name], order = order } end
+            end
+        end
+        markSlots.bound = bindings
+    end
+    if incoming and incoming ~= activeName and markSlots then
+        local bound = KeepShared(markSlots.bound, activeName, groups)
+        if bound then parked[activeName] = { marks = ResourceMarks(source), bound = bound } end
+    end
     return true
 end
 function Sync.RegisterModule(id,label)
@@ -650,15 +1300,31 @@ function Sync.Replace(groups)
     -- flush that cannot run is reported and never locks the editor.
     local ok,why=Sync.Flush()
     if not ok then Report("Profile sync skipped (%s).",why) end
+    -- Only uninterrupted sharing preserves the receiver's established order.
+    local kept = ok and markSlots and markSlots.bound
+    if kept or next(parked) then
+        local before = Groups()
+        kept = KeepShared(kept, MSUF_ActiveProfile, before, clean)
+        for source, saved in pairs(parked) do
+            if not KeepShared(saved.bound, source, before, clean) then parked[source] = nil end
+        end
+    end
     MSUF_GlobalDB.global=MSUF_GlobalDB.global or {}
     MSUF_GlobalDB.global.profileSyncGroups=clean
-    baseline,activeName=nil,nil
+    SetBaseline(nil)
     Sync.Activate()
+    if markSlots and kept then markSlots.bound = kept end
     Sync.RefreshEvents()
     return true
 end
 Sync.Report=Report
+function Sync.ForgetMember(name)
+    ChangeReceiver(markSlots and markSlots.bound, name)
+    ChangeParked(name)
+end
 function Sync.RenameOrDelete(name,replacement)
+    ChangeReceiver(markSlots and markSlots.bound, name, replacement)
+    ChangeParked(name, replacement)
     for _,group in ipairs(Groups()) do
         if group.members[name] then group.members[name]=nil
             if replacement then group.members[replacement]=true end end

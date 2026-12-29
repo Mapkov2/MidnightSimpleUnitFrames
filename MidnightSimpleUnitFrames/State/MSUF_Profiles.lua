@@ -537,6 +537,7 @@ local function MSUF_ResetProfile(name)
         if not ok then return false,why end end
     profiles[name] = profile
     if name ~= MSUF_ActiveProfile then
+        if ProfileSync then ProfileSync.ForgetMember(name) end
         -- A stored profile needs its schema stamp before the next login.
         MSUF_ProfileIO_TranslateProfileToCurrent(profile, { source = "profile_reset", trustNormalizationMarker = true })
         MSUF_ProfileIO_EnsureProfileMenuDefaults(profile)

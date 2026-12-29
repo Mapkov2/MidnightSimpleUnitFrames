@@ -132,9 +132,8 @@ function ResourceExtras.AddMark(Bars)
     selectedMark=#rules
 end
 function ResourceExtras.RemoveMark(Bars)
-    local rules=ResourceExtras.MarkRules(Bars)
-    table.remove(rules,selectedMark)
-    selectedMark=math.max(1,math.min(selectedMark,#rules))
+    MSUF.ProfileVariants.RemoveResourceMark(ResourceExtras.MarkRules(Bars),selectedMark)
+    MarkIndex(Bars)
 end
 -- The Resource mark dropdown (MarkSelectRow) selects the rule the mark rows and the mark color edit.
 function ResourceExtras.SelectMark(index) selectedMark=index end

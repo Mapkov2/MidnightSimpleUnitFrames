@@ -3,6 +3,7 @@ local Fields, Variants = MSUF.ProfileFields, {}
 MSUF.ProfileVariants = Variants
 local activeDB, journal, manual = nil, {}, nil
 local equipmentDB, equipmentVariant
+local activeMatches, ApplyMatches
 local DARK_PATH = { "general", "darkMode" }
 local DARK_ID = Fields.ID(DARK_PATH)
 local NO_CONDITIONS, NO_ENTRIES = {}, {}
@@ -18,9 +19,9 @@ local SNAPSHOT_PROBLEMS = {
     limits = "profile exceeds snapshot limits",
 }
 local CONTEXTS = { party=true, raid=true, arena=true, pvp=true, solo=true, world=true }
-local function AddPath(tree,path)
+local function AddPath(tree,path,first)
     local node=tree
-    for i=1,#path do
+    for i=first,#path do
         if node.terminal then return false end
         node.children=node.children or {}
         node.children[path[i]]=node.children[path[i]] or {}
@@ -28,7 +29,7 @@ local function AddPath(tree,path)
     end
     if node.children and next(node.children) then return false end
     node.terminal=true
-    return true
+    return node
 end
 local function Entries(db)
     local schema = type(db) == "table" and db.profileVariants
@@ -51,7 +52,7 @@ function Variants.Validate(schema)
         if patch then patch, err = Fields.TranslatePatch(patch) end
         if not patch then return nil, err end
         for _, field in ipairs(patch) do
-            if not AddPath(allPaths,field.path) then return nil,"overlapping variant table paths" end
+            if not AddPath(allPaths,field.path,1) then return nil,"overlapping variant table paths" end
         end
         local input, condition = entry.conditions or {}, {}
         if type(input) ~= "table" or getmetatable(input) ~= nil then return nil, "invalid variant conditions" end
@@ -173,10 +174,10 @@ end
 
 -- Capture edits of an overlaid setting back into its owning variant. An ordinary
 -- menu slider must never silently overwrite the remembered base value.
-local function CaptureEdits()
+local function CaptureEdits(records)
     local schema = activeDB and activeDB.profileVariants
     if type(schema) ~= "table" or schema.version ~= 1 then return end -- an unreadable list stays as it is
-    for _, record in pairs(journal) do
+    for _, record in pairs(records or journal) do
         local ownerName = record.owner
         if ownerName then
             local value = Fields.Read(activeDB, record.path)
@@ -197,10 +198,33 @@ local function CaptureEdits()
     end
 end
 
-local function RestoreInto(db)
-    local created={}
+local function MarkTable(path)
+    return path[1] == "bars" and path[2] == "resourceMarks" and #path <= 3
+end
+
+-- Sync and history track the base row tables, including ones detached by an overlay.
+function Variants.BaseMarkRows(db, live)
+    if db ~= activeDB then return live end
+    local rows
     for _, record in pairs(journal) do
-        Fields.Write(db, record.path, Fields.CopySnapshot(record.base))
+        if MarkTable(record.path) then
+            local slot = record.path[3]
+            if not slot then return record.markBase end
+            if not rows then
+                rows = {}
+                for index, row in pairs(live or NO_ENTRIES) do rows[index] = row end
+            end
+            rows[slot] = record.markBase
+        end
+    end
+    return rows or live
+end
+
+local function RestoreInto(db, records)
+    local created={}
+    for _, record in pairs(records or journal) do
+        local base = db == activeDB and record.markBase or Fields.CopySnapshot(record.base)
+        Fields.Write(db, record.path, base)
         for _,path in ipairs(record.created) do created[#created+1]=path end
     end
     table.sort(created,function(a,b) return #a>#b end)
@@ -214,7 +238,7 @@ function Variants.Restore(capture)
     if not activeDB then return end
     if capture ~= false then CaptureEdits() end
     RestoreInto(activeDB)
-    journal, activeDB = {}, nil
+    journal, activeDB, activeMatches = {}, nil, nil
 end
 
 -- Explicit module resets discard both saved overrides and remembered overlay
@@ -230,6 +254,340 @@ function Variants.ClearModuleOverrides(db, module)
         for i = #patch, 1, -1 do
             if Fields.RootModules[patch[i].path[1]] == module then table.remove(patch, i) end
         end
+    end
+end
+
+local function MarkSlot(path)
+    if path[1] == "bars" and path[2] == "resourceMarks" and type(path[3]) == "number" then return path[3] end
+end
+
+-- A variant can own the entire list, a whole row, or individual fields of a new row.
+local function MarkOverlay(index)
+    local affected, creator, writers = false
+    for _, record in pairs(journal) do
+        local path = record.path
+        if path[1] == "bars" and path[2] == "resourceMarks" then
+            if #path == 2 then return true, record.owner, true end
+            if type(path[3]) == "number" and path[3] >= index then affected = true end
+            if path[3] == index then
+                if #path == 3 then return true, record.owner end
+                creator = creator or record.markCreator
+                if record.applied ~= nil then
+                    writers = writers or {}
+                    writers[record.owner] = true
+                end
+            end
+        end
+    end
+    -- The first surviving writer in application order owns the added row.
+    -- If every field was reset, only the creator's empty table remains.
+    if creator and writers then
+        for _, entry in ipairs(activeMatches) do
+            if writers[entry.name] then return true, entry.name end
+        end
+    end
+    return affected, creator
+end
+
+local function RemoveMarkPaths(entries, index, owner)
+    for _, entry in ipairs(entries) do
+        if not owner or entry.name == owner then
+            local patch, count = entry.patch or NO_ENTRIES, 0
+            for i, field in ipairs(patch) do
+                local slot = MarkSlot(field.path)
+                if slot ~= index then
+                    if not owner and slot and slot > index then field.path[3] = slot - 1 end
+                    count = count + 1
+                    if count ~= i then patch[count] = field end
+                end
+            end
+            for i = #patch, count + 1, -1 do patch[i] = nil end
+        end
+    end
+end
+
+-- Check compatibility as in ValidateForProfile and whether a base value would be covered.
+local function FitsMarkBase(field, row)
+    for i = 4, #field.path do
+        if row == nil then return true end
+        if type(row) ~= "table" then return false end
+        row = row[field.path[i]]
+    end
+    return row == nil or field.value == nil or type(row) == type(field.value), row ~= nil
+end
+
+-- A whole-row mask keeps its slot. A child reset reserves only its path.
+local function HoldsMarkSlot(field)
+    return #field.path == 3 or not field.remove
+end
+
+local function PatchFieldBefore(a, b)
+    return Fields.ID(a.path) < Fields.ID(b.path)
+end
+
+local function ShiftAddedMarkTail(entries, index, last, wholeRowOwner, active)
+    if index == last then return end
+    local base = activeDB.bars and activeDB.bars.resourceMarks
+    if wholeRowOwner and #activeMatches > 1 then
+        local owned, occupied = {}, {}
+        for _, entry in ipairs(activeMatches) do
+            for _, field in ipairs(entry.patch) do
+                local slot = MarkSlot(field.path)
+                if slot and slot >= index and slot <= last then
+                    if entry.name ~= wholeRowOwner then
+                        if HoldsMarkSlot(field) then occupied[slot] = true end
+                    elseif #field.path == 3 and type(field.value) == "table" and not (base and base[slot]) then
+                        owned[slot] = field.path
+                    end
+                end
+            end
+        end
+        -- Only while another active row remains does the owner's sequence move alone.
+        while occupied[index] and owned[index + 1] do
+            owned[index + 1][3] = index
+            index = index + 1
+        end
+        if index == last or occupied[index] then return end
+    end
+    -- Project patch suffixes onto their destination before moving the shared tail.
+    -- Equal paths may alternate across variants. Prefixes and duplicates in one patch cannot.
+    -- A remaining child reset can reserve a path even when every variant is active.
+    local targets = (#activeMatches < #entries or not wholeRowOwner) and {}
+    local resets, heldThrough
+    for _, entry in ipairs(targets and entries or NO_ENTRIES) do
+        local order, run = active[entry]
+        for _, field in ipairs(entry.patch) do
+            local slot = MarkSlot(field.path)
+            if slot == index and order and HoldsMarkSlot(field) then return end
+            if slot and slot >= index and slot <= last then
+                -- An inactive variant keeps its own consecutive rows starting at the gap.
+                if not order and (slot == index or (run and slot == run + 1
+                    and #field.path == 3 and type(field.value) == "table")) then
+                    run = slot
+                end
+                local moving = slot > index and slot ~= run and (order or (base and base[slot]))
+                local dest = moving and slot - 1 or slot
+                if dest >= index and dest < last then
+                    targets[dest] = targets[dest] or {}
+                    local node = AddPath(targets[dest], field.path, 4)
+                    if not node or node[entry] then
+                        last = dest
+                    else
+                        node[entry] = true
+                        if not moving then
+                            local fits, present = FitsMarkBase(field, base and base[dest + 1])
+                            if not fits then last = dest end
+                            if order then
+                                resets = resets or {}
+                                resets[node] = math.max(resets[node] or 0, order)
+                                if present and not node.writer then node.writer = 0 end
+                            end
+                        elseif dest == index and order and order > (node.writer or 0) then
+                            node.writer, node.remove = order, field.remove
+                        end
+                    end
+                end
+            end
+        end
+        if run and run > index then
+            heldThrough = heldThrough or {}
+            heldThrough[entry] = run
+        end
+    end
+    if index == last then return end
+    -- The base writes first. A destination reset may not erase the last visible source value.
+    if resets then
+        for node, order in pairs(resets) do
+            if node.writer and not node.remove and order > node.writer then return end
+        end
+    end
+    -- Only a merge with stationary fields can break the order from ValidatePatch.
+    for _, entry in ipairs(entries) do
+        local stationary, reorder
+        local after = heldThrough and heldThrough[entry] or index
+        for _, field in ipairs(entry.patch) do
+            local slot = MarkSlot(field.path)
+            if slot and slot > after and slot <= last and (active[entry] or (base and base[slot])) then
+                field.path[3] = slot - 1
+                if stationary and stationary.path[3] == slot - 1 and PatchFieldBefore(field, stationary) then
+                    reorder = true
+                end
+                stationary = nil
+            elseif slot then
+                stationary = field
+            end
+        end
+        if reorder then table.sort(entry.patch, PatchFieldBefore) end
+    end
+    if base then
+        for slot = index + 1, last do base[slot - 1] = base[slot] end
+        base[last] = nil
+    end
+end
+
+-- Split a successor only where a reserved branch requires finer paths.
+-- Existing alternatives may share a leaf. Never claim a new reserved leaf.
+local function AddMarkFields(fields, path, row, reserved, owned, limit)
+    for key, value in pairs(row) do
+        path[#path + 1] = key
+        local branch = reserved.children[key]
+        if branch and branch.children then
+            if type(value) ~= "table" or not next(value) then return end
+            if not AddMarkFields(fields, path, value, branch, owned, limit) then return end
+        else
+            if branch and not owned[Fields.ID(path)] then return end
+            if #fields >= limit then return end
+            fields[#fields + 1] = { path = Fields.Copy(path), value = value }
+        end
+        path[#path] = nil
+    end
+    return true
+end
+
+local function ReuseMarkFields(entries, index, owner, active)
+    local current = Entry(activeDB, owner)
+    local owned, patch, row, at = {}, {}
+    for _, field in ipairs(current.patch) do
+        local slot = MarkSlot(field.path)
+        if slot == index then
+            if #field.path == 3 then return end
+            at = at or #patch + 1
+            owned[Fields.ID(field.path)] = true
+        elseif slot == index + 1 and #field.path == 3 then
+            row = field.value
+        else
+            patch[#patch + 1] = field
+        end
+    end
+    if not at or type(row) ~= "table" or not next(row) then return end
+
+    local reserved = {}
+    for _, entry in ipairs(entries) do
+        if entry ~= current then
+            for _, field in ipairs(entry.patch) do
+                local slot = MarkSlot(field.path)
+                -- An inactive alternative contributes nothing to the successor being split.
+                if slot == index + 1 and active[entry] then return end
+                if slot == index then
+                    local order = active[entry]
+                    if order and HoldsMarkSlot(field) then return end
+                    -- A later reset would erase even a field both variants already share.
+                    if order and order > active[current] then owned[Fields.ID(field.path)] = nil end
+                    if not AddPath(reserved, field.path, 4) then return end
+                end
+            end
+        end
+    end
+    if not reserved.children then return end
+
+    -- Build from the successor alone, so obsolete fields leave no resets or empty parents.
+    local fields, path = {}, { "bars", "resourceMarks", index }
+    if not AddMarkFields(fields, path, row, reserved, owned, 512 - #patch) then return end
+    local clean = Fields.ValidatePatch(fields)
+    if not clean then return end
+    -- Keep all other fields and their journal references in the original order.
+    for i = #patch, at, -1 do patch[i + #clean] = patch[i] end
+    for i, field in ipairs(clean) do patch[at + i - 1] = field end
+    current.patch = patch
+    return true
+end
+
+-- An inactive variant can leave a hole even with an empty journal.
+local function RemoveBaseMark(rows, entries, index)
+    local tail = {}
+    for slot, row in pairs(rows) do
+        if type(slot) == "number" and slot > index then tail[slot - 1], rows[slot] = row, nil end
+    end
+    rows[index] = nil
+    for slot, row in pairs(tail) do rows[slot] = row end
+    RemoveMarkPaths(entries, index)
+end
+
+-- One row may combine owners or conceal an earlier write to the same path.
+local function RemoveOverlayMark(rows, entries, index, owner)
+    local marks, hidden, wholeRowOwner, successor = {}
+    for id, record in pairs(journal) do
+        local slot = MarkSlot(record.path)
+        if slot then
+            marks[id], journal[id] = record, nil
+            if #record.path == 3 then
+                if slot == index then
+                    wholeRowOwner = owner
+                elseif slot == index + 1 and record.owner == owner and record.base == nil then
+                    successor = true
+                elseif slot > index and record.base ~= nil and not rows[slot] then
+                    hidden = hidden or {}
+                    hidden[slot] = true
+                end
+            end
+        end
+    end
+    -- A hidden base row belongs to the same sequence. A real hole still ends it.
+    local last = index
+    while rows[last + 1] or (hidden and hidden[last + 1]) do last = last + 1 end
+    CaptureEdits(marks)
+    RestoreInto(activeDB, marks)
+    local base = activeDB.bars and activeDB.bars.resourceMarks
+    -- An edit outside the overlay may have added base fields since Resolve.
+    local hasBase = base and base[index] ~= nil
+    if hasBase and not wholeRowOwner then
+        RemoveBaseMark(base, entries, index)
+    elseif hasBase or index == last then
+        -- No tail shift when an underlying row still occupies the slot.
+        RemoveMarkPaths(entries, index, owner)
+    else
+        local active = {}
+        for order, entry in ipairs(activeMatches) do active[entry] = order end
+        if #entries > 1 and not wholeRowOwner and successor and ReuseMarkFields(entries, index, owner, active) then
+            index, wholeRowOwner = index + 1, owner
+        else
+            RemoveMarkPaths(entries, index, owner)
+        end
+        ShiftAddedMarkTail(entries, index, last, wholeRowOwner, active)
+    end
+    ApplyMatches(activeDB, activeMatches, true)
+end
+
+-- Resolve shares paths with the patch. Detach moved records before its indices change.
+local function ShiftMarkJournal(index)
+    local moved = {}
+    for id, record in pairs(journal) do
+        local slot = MarkSlot(record.path)
+        if slot and slot >= index then
+            journal[id] = nil
+            if slot > index then
+                local path = Fields.Copy(record.path)
+                path[3] = slot - 1
+                record.path, record.id = path, Fields.ID(path)
+                for _, prefix in ipairs(record.created) do
+                    if #prefix >= 3 then prefix[3] = slot - 1 end
+                end
+                moved[record.id] = record
+            end
+        end
+    end
+    for id, record in pairs(moved) do journal[id] = record end
+end
+
+function Variants.RemoveResourceMark(rows, index)
+    local db = MSUF_DB
+    local entries = Entries(db)
+    -- A rejected list stays as it is. Only the base row goes.
+    if not entries or not entries[1] or db.profileVariants.version ~= 1 or Variants.IsRecording()
+        or (db ~= activeDB and not Variants.Validate(db.profileVariants)) then
+        table.remove(rows, index)
+        return
+    end
+    local affected, owner, wholeList
+    if db == activeDB then affected, owner, wholeList = MarkOverlay(index) end
+    if wholeList then
+        table.remove(rows, index)
+        CaptureEdits()
+    elseif owner then
+        RemoveOverlayMark(rows, entries, index, owner)
+    else
+        if affected then ShiftMarkJournal(index) end
+        RemoveBaseMark(rows, entries, index)
     end
 end
 
@@ -254,17 +612,24 @@ function Variants.Resolve(db, context)
     if not entries or #entries == 0 then return false end
     activeDB = db
     context = context or Variants.Context(db)
+    activeMatches = OrderedMatches(db, entries, context)
+    return ApplyMatches(db, activeMatches)
+end
+
+ApplyMatches = function(db, matches, marksOnly)
     local applied = false
-    for _, entry in ipairs(OrderedMatches(db, entries, context)) do
+    for _, entry in ipairs(matches) do
         for _, field in ipairs(entry.patch) do
-            if not Fields.ExternalAvailable or Fields.ExternalAvailable(db,field.path) then
+            if (not marksOnly or MarkSlot(field.path)) and (not Fields.ExternalAvailable or Fields.ExternalAvailable(db,field.path)) then
                 local id = Fields.ID(field.path)
                 local record = journal[id]
                 if not record then
-                    local base,valid=Fields.CopySnapshot(Fields.Read(db,field.path))
+                    local original = Fields.Read(db, field.path)
+                    local base,valid=Fields.CopySnapshot(original)
                     if not valid then Variants.Restore(false)
                         return false,"setting base exceeds copy limits" end
                     record = { id=id, path=field.path, base=base, created={} }
+                    if MarkTable(field.path) and type(original) == "table" then record.markBase = original end
                     local prefix={}
                     for i=1,#field.path-1 do
                         prefix[i]=field.path[i]
@@ -294,6 +659,12 @@ function Variants.Resolve(db, context)
                 if record.base~=nil and value~=nil and type(record.base)~=type(value) then
                     Variants.Restore(false)
                     return false,"invalid setting value"
+                end
+                -- A missing prefix recorded on a reset is not proof of creation.
+                -- A later writer may reuse this record after a sibling created the row.
+                if value ~= nil and #record.created > 0 and #field.path > 3 and MarkSlot(field.path) then
+                    local rows = db.bars and db.bars.resourceMarks
+                    if not rows or rows[field.path[3]] == nil then record.markCreator = entry.name end
                 end
                 Fields.Write(db,field.path,value)
                 record.applied, record.owner = Fields.Copy(value), entry.name

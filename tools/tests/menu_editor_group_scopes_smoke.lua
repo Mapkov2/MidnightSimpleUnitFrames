@@ -8,30 +8,7 @@ local options = {
         env.GetCursorPosition = function() return 360, 240 end
         env.IsControlKeyDown = function() return false end
         env.IsShiftKeyDown = function() return false end
-        do
-            -- Group copy and Undo rebuild empty native lanes. Only the container receives the native methods.
-            local create = env.CreateFrame
-            local function Noop() end
-            env.CreateFrame = function(kind, ...)
-                local frame = create(kind, ...)
-                if kind == "AuraContainer" then
-                    for _, method in ipairs({
-                        "AddAuraGroup", "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
-                        "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "AddAuraSlot", "SetAuraSlotFilterString",
-                        "SetAuraSlotCandidateFilters", "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint",
-                        "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize",
-                    }) do frame[method] = Noop end
-                    function frame:SetUnit(unit) self.unit = unit end
-                    function frame:GetUnit() return self.unit end
-                end
-                return frame
-            end
-            local loaded = env.C_AddOns.IsAddOnLoaded
-            env.C_AddOns.IsAddOnLoaded = function(name, ...)
-                if name == "Blizzard_AuraContainer" then return true end
-                return loaded(name, ...)
-            end
-        end
+        World.InstallEmptyAuraContainer(fixture)
     end,
     clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
 }

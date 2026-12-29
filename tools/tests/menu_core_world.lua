@@ -261,6 +261,32 @@ local function InstallClassColors(env)
     end
 end
 
+-- Copying settings and undoing edits rebuild empty aura lanes. Only the container receives native methods.
+function MenuWorld.InstallEmptyAuraContainer(world)
+    local env = world.env
+    local create = env.CreateFrame
+    local function Noop() end
+    env.CreateFrame = function(kind, ...)
+        local frame = create(kind, ...)
+        if kind == "AuraContainer" then
+            for _, method in ipairs({
+                "AddAuraGroup", "SetAuraGroupFilterString", "SetAuraGroupLayout", "SetAuraGroupMaxFrameCount",
+                "SetAuraGroupCandidateFilters", "SetAuraGroupSortMethod", "AddAuraSlot", "SetAuraSlotFilterString",
+                "SetAuraSlotCandidateFilters", "SetAuraSlotSortMethod", "AddItemEnchantment", "SetFlowLayoutAnchorPoint",
+                "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize",
+            }) do frame[method] = Noop end
+            function frame:SetUnit(unit) self.unit = unit end
+            function frame:GetUnit() return self.unit end
+        end
+        return frame
+    end
+    local loaded = env.C_AddOns.IsAddOnLoaded
+    env.C_AddOns.IsAddOnLoaded = function(name, ...)
+        if name == "Blizzard_AuraContainer" then return true end
+        return loaded(name, ...)
+    end
+end
+
 -- A world that spawns real unit frames reads native inputs client_world leaves opaque: the idle Warrior's
 -- power API, the numeric formatters the text writers capture at load, the class colours and the totem
 -- frame. These are the same inputs the schema smokes give their worlds (menu_portrait_schema_smoke.lua);

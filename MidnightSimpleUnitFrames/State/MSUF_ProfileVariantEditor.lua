@@ -48,7 +48,7 @@ function Variants.BeginRecording(name)
     local ok,why=MSUF.ProfileSync.Flush()
     if not ok then return false,why end
     Variants.Restore()
-    recording={name=name,db=MSUF_DB,base=base,entry=entry}
+    recording={name=name,db=MSUF_DB,base=base,entry=entry,markOrder=MSUF.ProfileSync.CaptureMarkOrder()}
     for _,field in ipairs(entry.patch) do
         local value=Fields.Copy(field.value)
         if Fields.CheckExternal then value=Fields.CheckExternal(field.path,value,field.remove) end
@@ -74,6 +74,7 @@ function Variants.CancelRecording(apply,msufFirst)
     if msufFirst then recording=nil end
     local ok,why=ReplaceContents(current.db,current.base,msufFirst)
     if not ok then return false,why end
+    MSUF.ProfileSync.RestoreMarkOrder(current.markOrder, current.db)
     recording=nil
     if apply~=false then ApplyAfterRecording(current,"PROFILE_VARIANT_EDIT_CANCEL") end
     return true

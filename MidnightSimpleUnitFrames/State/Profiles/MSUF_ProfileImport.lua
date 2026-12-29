@@ -1039,6 +1039,7 @@ local function MSUF_ProfileIO_OverwriteProfile(profileKey, plan)
         ImportTx.ReportKeptVariants(plan)
         return true
     end
+    if ProfileSync then ProfileSync.ForgetMember(profileKey) end
     if type(existing) == "table" and not MSUF.DefaultsSchema.IsQuarantinedProfile(existing) then
         --- For non-active profiles we can still preserve reference stability if something else points at it.
         MSUF_WipeTable(existing)
