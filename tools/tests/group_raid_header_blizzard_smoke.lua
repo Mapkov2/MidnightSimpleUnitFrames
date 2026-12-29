@@ -195,16 +195,16 @@ local function NewWorld(sghSource, conf, liveKind, mythic)
     local MSUF = {
         Client = { IsClassic = false, Family = "Mainline" },
         Secrets = { UnitMissing = function() return false end },
+        Lifecycle = { SystemOff = function() return false end },
     }
     local GF = {
         GetLiveGroupKind = function() return liveKind end,
         GetLiveRaidKind = function() return liveKind end,
         IsMythicRaidContext = function() return mythic == true end,
-        GetAnchorPoint = function() return "TOPLEFT" end,
+        GRID_POSITION_MODES = {},
         -- This fixture supplies the scope directly; no SavedVariables need repair.
         EnsureDB = Noop,
         GetConf = function() return conf end,
-        GroupFilterAllowsSubgroup = function(filter) return filter == nil end,
     }
     -- Runtime is deliberately absent in this native-header component fixture.
     -- Its defer provider records only the input the real Runtime consumes.
@@ -242,6 +242,8 @@ local function NewWorld(sghSource, conf, liveKind, mythic)
     -- Keep the shipped rebind transaction and its error/cleanup boundary.
     env.geterrorhandler = function() return function(message) error(message, 2) end end
     RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/Kernel/MSUF_Boundary.lua", MSUF, env)
+    -- The column and subgroup limits of a header, and the grid it is placed on.
+    RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/GroupFrames/MSUF_GroupFrames_DB_Geometry.lua", MSUF, env)
     RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/UnitFrames/Engine/Group/MSUF_UF_Group_Adapter.lua", MSUF, env)
     -- Native buttons have no MSUF visual layer here. Its scan boundary only
     -- validates the requested header; native roster/layout assertions stay below.

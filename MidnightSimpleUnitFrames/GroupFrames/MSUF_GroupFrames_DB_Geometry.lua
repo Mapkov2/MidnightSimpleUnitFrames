@@ -535,43 +535,76 @@ function GF.GetEffectivePowerHeight(kind, unit, role, conf, sampleCount)
     return GF.GetScaledPowerHeight(kind, sampleCount, conf)
 end
 
+---
+--- Shown members. One rule for the live header (MSUF_UF_Group_Headers.lua), the
+--- previews, Edit Mode and the grid metrics below: what a column limit hides in
+--- play is not drawn as a sample either.
+---
+local function ClampInt(value, fallback, minValue, maxValue)
+    value = math_floor((tonumber(value) or fallback or minValue or 1) + 0.5)
+    if minValue and value < minValue then value = minValue end
+    if maxValue and value > maxValue then value = maxValue end
+    return value
+end
+GF.ClampLayoutInt = ClampInt
+
+--- Column cap of a header without preserved subgroups. Raid keeps imported and
+--- manual values above the menu slider range.
+function GF.GetHeaderColumnLimit(kind, conf)
+    if kind ~= "party" then return ClampInt(conf.maxColumns, 8, 1, 40) end
+    local columns = ClampInt(conf.maxColumns, 1, 1, 8)
+    -- Party layout for a raid of up to five: a member who joins in combat stays
+    -- on this header (SetupHeader defers, so the raid header cannot take over
+    -- until combat ends), so it keeps raid capacity like the raid header.
+    if GF.IsSmallRaidPartyContext() then
+        columns = math_max(columns, math_ceil(40 / ClampInt(conf.unitsPerColumn, 5, 1, 40)))
+    end
+    return columns
+end
+
+--- "Max columns" as a number of subgroups; nil when nothing limits them.
+function GF.GetPreservedRaidGroupLimit(conf)
+    if not conf then return nil end
+    local mythicCap = conf.hideMythicGroupsFiveToEight == true and GF.IsMythicRaidContext()
+    if conf.preserveRaidGroups ~= true then return mythicCap and 4 or nil end
+    return math_min(ClampInt(conf.maxColumns, 8, 1, 8), mythicCap and 4 or 8)
+end
+
+--- Occupied subgroups extend that limit.
+function GF.GetPreservedRaidGroupCount(conf, maxRosterGroup)
+    local groups = GF.GetPreservedRaidGroupLimit(conf) or 8
+    if maxRosterGroup and maxRosterGroup > groups then groups = maxRosterGroup end
+    return groups > 8 and 8 or groups
+end
+
+--- The subgroup blocks of a raid of `count` members, five in each. Raid-wide role
+--- blocks are slices of the raid, not subgroups, and end at the limit.
+local function PreservedBlockCount(conf, count)
+    if conf.sortRolesAcrossRaid == true and GF.ResolveSortMode("raid", conf) == "ROLE" then
+        return GF.GetPreservedRaidGroupLimit(conf)
+    end
+    return GF.GetPreservedRaidGroupCount(conf, math_ceil((tonumber(count) or 0) / 5))
+end
+
+--- How many frames a group of `count` members gets.
+function GF.GetVisibleLayoutCount(kind, count, conf)
+    count = math_floor((tonumber(count) or 0) + 0.5)
+    if count < 1 then return count end
+    conf = conf or GF.GetConf(kind)
+    if IsRaidLikeKind(kind) and conf.preserveRaidGroups == true then
+        return math_min(count, 5 * PreservedBlockCount(conf, count))
+    end
+    return math_min(count, ClampInt(conf.unitsPerColumn, 5, 1, 40) * GF.GetHeaderColumnLimit(kind, conf))
+end
+
 local function GetRaidGroupLayoutParts(conf, count, preservedGroupCount)
     local upc = math_floor((tonumber(conf and conf.unitsPerColumn) or 5) + 0.5)
     if upc < 1 then upc = 1 elseif upc > 40 then upc = 40 end
     local primary = math_min(upc, 5)
-    local groups = math_floor((tonumber(conf and conf.maxColumns) or 8) + 0.5)
-    if groups < 1 then groups = 1 elseif groups > 8 then groups = 8 end
-    if preservedGroupCount ~= nil then
-        groups = tonumber(preservedGroupCount) or groups
-        if groups < 1 then groups = 1 elseif groups > 8 then groups = 8 end
-    elseif type(GF.GetPreservedRaidGroupCount) == "function" then
-        -- Without a live snapshot count this sizes a preview or an Edit Mode
-        -- mover: empty live subgroups must not collapse sample groups.
-        groups = tonumber(GF.GetPreservedRaidGroupCount(conf, true)) or groups
-        if groups < 1 then groups = 1 elseif groups > 8 then groups = 8 end
-    end
+    local groups = ClampInt(preservedGroupCount or PreservedBlockCount(conf, count), 8, 1, 8)
     local blockColumns = math_ceil(5 / primary)
     if blockColumns < 1 then blockColumns = 1 end
     return upc, primary, groups, blockColumns
-end
-
-function GF.GetVisibleLayoutCount(kind, count, conf)
-    count = math_floor((tonumber(count) or 0) + 0.5)
-    if count < 1 then return count end
-    if not IsRaidLikeKind(kind) then return count end
-
-    conf = conf or (GF.GetConf and GF.GetConf(kind)) or {}
-    if conf and conf.preserveRaidGroups == true then
-        local groups = math_floor((tonumber(conf.maxColumns) or 8) + 0.5)
-        if groups < 1 then groups = 1 elseif groups > 8 then groups = 8 end
-        return math_min(count, groups * 5)
-    end
-
-    local upc = math_floor((tonumber(conf and conf.unitsPerColumn) or 5) + 0.5)
-    if upc < 1 then upc = 1 elseif upc > 40 then upc = 40 end
-    local columns = math_floor((tonumber(conf and conf.maxColumns) or 8) + 0.5)
-    if columns < 1 then columns = 1 elseif columns > 40 then columns = 40 end
-    return math_min(count, upc * columns)
 end
 
 local function GridCenterOffsets(kind, w, h, totalW, totalH, growth)
@@ -647,13 +680,7 @@ function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleSc
 
     local numCols = math_ceil(count / upc)
     if numCols < 1 then numCols = 1 end
-    -- Non-preserve raid columns use maxColumns as a real display cap. The wider
-    -- column cap preserves imported/manual values above the menu slider range.
-    local columnCap = IsRaidLikeKind(kind) and 40 or 8
-    local maxDefault = IsRaidLikeKind(kind) and 8 or numCols
-    local maxColumns = math_floor((tonumber(conf.maxColumns) or maxDefault) + 0.5)
-    if maxColumns < 1 then maxColumns = 1 elseif maxColumns > columnCap then maxColumns = columnCap end
-    if numCols > maxColumns then numCols = maxColumns end
+    numCols = math_min(numCols, GF.GetHeaderColumnLimit(kind, conf))
     local major = math_min(count, upc)
 
     local totalW, totalH
