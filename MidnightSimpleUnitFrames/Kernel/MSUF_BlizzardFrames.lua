@@ -528,22 +528,33 @@ local function SilencePlayerChildBars()
     end
 end
 
+local function ApplyPlayerAndPetFrames(event)
+    local hidePet = ShouldHideBlizzardUnitFrame("pet")
+    if event and (hidePet or MSUF.Lifecycle.SystemOff("unitframes")) then return end
+    local hidePlayer = ShouldHideBlizzardUnitFrame("player")
+    local pet = _G.PetFrame
+    if hidePlayer and not hidePet and not IS_CLASSIC and not IS_FOREVER and pet and pet.IsInDefaultPosition then
+        -- The default pet needs PlayerFrame even before summon. Only a custom layout detaches it.
+        if pet:IsInDefaultPosition() then return end
+        -- Before the first layout IsInDefaultPosition also returns false.
+        if not pet:IsInitialized() then
+            if not event then
+                MSUF.EventBus:Register("EDIT_MODE_LAYOUTS_UPDATED", "MSUF_PetFrameLayout", ApplyPlayerAndPetFrames, nil, true)
+            end
+            return
+        end
+    end
+    if hidePlayer then
+        HandleFrame(_G.PlayerFrame, nil, "player")
+        if not IS_CLASSIC then SilencePlayerChildBars() end
+    end
+    if hidePet then HandleFrame(pet, nil, "pet") end
+end
+
 local function DisableBlizzardFrames()
     -- Unit Frames off this session: Blizzard keeps every frame MSUF would replace.
     if MSUF.Lifecycle.SystemOff("unitframes") then return end
-    --- PlayerFrame owns no castbar on 12.x (Blizzard_UnitFrame/Mainline/
-    --- PlayerFrame.lua), so suppressing it loses no castbar handling. Keep
-    --- Blizzard's anchored resource bars by turning the player unit's
-    --- useBlizzardFrame on instead.
-    if ShouldHideBlizzardUnitFrame("player") then
-        HandleFrame(_G.PlayerFrame, nil, "player")
-        if not IS_CLASSIC then
-            SilencePlayerChildBars()
-        end
-    end
-    if ShouldHideBlizzardUnitFrame("pet") then
-        HandleFrame(_G.PetFrame, nil, "pet")
-    end
+    ApplyPlayerAndPetFrames()
 
     -- Blizzard Target-of-Target and Focus-Target are children of their parent
     -- frames. Keeping either child therefore also keeps its Blizzard parent.

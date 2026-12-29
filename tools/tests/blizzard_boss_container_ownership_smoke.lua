@@ -217,5 +217,57 @@ widgets:SetCombat(false)
 world:FireEvent("PLAYER_REGEN_ENABLED")
 assert(not fresh:IsVisible() and probes[fresh].hooks == 1, "initial combat suppression was lost at regen")
 assert(probes[fresh].hides == 1 and probes[fresh].parents == 1, "protected suppression must replay exactly once")
+
+-- A default pet starts under PlayerFrame and joins its managed container on
+-- show. A custom layout detaches it to UIParent, even before a summon.
+local function CheckPet(label, config)
+    local keepPlayer, keepPet = config.player == true, config.pet == true
+    local managed, summoned = not config.detached, not config.laterSummon
+    local expectPlayer = keepPlayer or config.needsPlayer == true
+    local player = NativeFrame("PlayerFrame")
+    local bars = NativeFrame("RuneFrame", player)
+    local container = NativeFrame(nil, player)
+    local pet = NativeFrame("PetFrame", player)
+    local ready = not config.lateLayout
+    function pet:IsInitialized() return ready end
+    function pet:IsInDefaultPosition() return ready and managed end
+    pet:SetShown(summoned)
+    local function Layout()
+        if not managed then pet:SetParent(env.UIParent)
+        elseif pet:IsShown() then pet:SetParent(container) end
+    end
+    if ready then Layout() end
+    db.player.useBlizzardFrame, db.pet.useBlizzardFrame = keepPlayer, keepPet
+    apply()
+    if config.lateLayout then
+        assert(probes[player].hooks == 0 and probes[bars].unregisters == 0, label .. ": premature suppression")
+        ready = true
+        Layout()
+        world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+        world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    end
+    if keepPet then
+        assert(pet:IsVisible() == summoned, label .. ": initial visibility")
+        pet:Show()
+        assert(pet:IsVisible(), label .. ": summon under XML parent")
+        Layout()
+    end
+    assert(pet:IsVisible() == keepPet and player:IsVisible() == expectPlayer, label .. ": ownership")
+    assert(probes[pet].unregisters == (keepPet and 0 or 1), label .. ": pet events")
+    assert(probes[player].hooks == (expectPlayer and 0 or 1), label .. ": player hook")
+    assert(probes[bars].unregisters == ((expectPlayer or core.Client.IsClassic) and 0 or 1), label .. ": resource events")
+    assert(db.player.useBlizzardFrame == keepPlayer and db.pet.useBlizzardFrame == keepPet)
+    print("PASS " .. label .. " player=" .. tostring(player:IsVisible()) .. " pet=" .. tostring(pet:IsVisible()))
+end
+CheckPet("both suppressed", {})
+CheckPet("player only", { player = true })
+CheckPet("both native", { player = true, pet = true })
+CheckPet("detached", { pet = true, detached = true })
+if flavor == "Mainline" then
+    CheckPet("managed", { pet = true, needsPlayer = true })
+    CheckPet("later summon", { pet = true, laterSummon = true, needsPlayer = true })
+    CheckPet("late managed layout", { pet = true, laterSummon = true, lateLayout = true, needsPlayer = true })
+    CheckPet("late detached layout", { pet = true, detached = true, lateLayout = true })
+end
 local scope = compact and "native/legacy/compact, arena" or "native/legacy, absent compact containers"
 print("PASS Blizzard boss container ownership " .. flavor .. ": " .. scope .. ", combat, reparent and bounded apply")
