@@ -311,7 +311,7 @@ local function DeactivateFrame(self)
   if self.Hide then self:Hide() end
 end
 
-local function SpawnFrame(unit)
+local function SpawnFrame(unit, batch)
   if not (UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
 
   local name = UF.FrameName(unit)
@@ -323,6 +323,9 @@ local function SpawnFrame(unit)
     frame:SetParent(parent)
   end
   frame._msufOwnedAnchorRoot = true
+  -- A frame is born at the saved scale. The pass over all frames only follows changes, and combat holds the login's back.
+  batch.scale = batch.scale or MSUF.Require("MSUF_GetSavedMsufScale", "UnitFrames/Engine/MSUF_UF_Factory_Spawn.lua")()
+  frame:SetScale(batch.scale)
   EnableScreenClamp(frame)
   UF.AttachFrame(frame, { scope = "single" })
   EnsureRuntimeOnShow(frame)
@@ -408,7 +411,7 @@ end
 -- unmanaged unit, disabled/variant-off frame, or re-enable awaiting reload).
 local function ApplyOne(unit, batch)
   if not (UF.IsManagedUnit and UF.IsManagedUnit(unit)) then return nil end
-  local frame = UF.frames[unit] or SpawnFrame(unit)
+  local frame = UF.frames[unit] or SpawnFrame(unit, batch)
   local result = false
   if frame then result = ApplyFrame(frame, batch.config.GetSpec(unit), batch) end
   if result == false then

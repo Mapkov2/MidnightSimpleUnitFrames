@@ -171,6 +171,87 @@ local _, restoredAnchor = player:GetPoint(1)
 assert(restoredAnchor == proxy and not player._msufLoadedFromScreenCache,
     "returning provider left the live frame anchored to the cached screen position")
 
+-- The frame keeps hanging on the place its lost provider had: whatever changes meanwhile, a new frame scale included,
+-- puts it where the returned provider puts it.
+local function PlayerPlace()
+    local x, y = player:GetCenter()
+    return x * player:GetEffectiveScale(), y * player:GetEffectiveScale()
+end
+do
+    -- The fixture does not stretch the proxy to its provider.
+    function proxy:GetWidth() return replacement:GetWidth() end
+    function proxy:GetHeight() return replacement:GetHeight() end
+    assert(core.UF.Factory.Apply("player"))
+    local conf, savedScale = env.MSUF_DB.player, g.msufUiScale
+    local offsetX, offsetY = conf.offsetX, conf.offsetY
+    local function Check(label, change)
+        env.InstanceTestAnchor = nil
+        assert(core.UF.Factory.Apply("player"))
+        change()
+        core.UF.Config.Refresh()
+        assert(core.UF.Factory.Apply("player"))
+        h:RunTimers()
+        assert(player._msufMissingAnchorName == "InstanceTestAnchor", label .. ": the provider is not missing")
+        local lostX, lostY = PlayerPlace()
+        env.InstanceTestAnchor = replacement
+        assert(core.UF.Factory.Apply("player"))
+        local x, y = PlayerPlace()
+        assert(math.abs(lostX - x) < 0.001 and math.abs(lostY - y) < 0.001,
+            ("%s: at %.1f/%.1f without its provider, at %.1f/%.1f with it"):format(label, lostX, lostY, x, y))
+    end
+    local function Scale(scale)
+        g.msufUiScale = scale
+        env.MSUF_ApplyMsufScale(scale)
+        h:RunTimers()
+        assert(player:GetScale() == scale, "a lost provider put the old frame scale back: " .. player:GetScale())
+    end
+    Check("nothing changed", function() end)
+    Check("offsets", function() conf.offsetX, conf.offsetY = 33.5, -21 end)
+    Check("points", function() conf.point, conf.relativePoint = "RIGHT", "TOPLEFT" end)
+    Check("frame scale", function() Scale(0.8) end)
+    Scale(savedScale)
+    -- An entry of an older version: the place of the frame itself, with the scale it had.
+    local bucket = core.PublicGlobals.MSUF_GetProfileScopedCache("unitFrameScreenCache")
+    Check("older entry", function()
+        local edge, ratio = player:GetRight(), player:GetEffectiveScale() / env.UIParent:GetEffectiveScale()
+        local _, middle = player:GetCenter()
+        local ux, uy = env.UIParent:GetCenter()
+        bucket.player = { v = 3, x = edge * ratio - ux, y = middle * ratio - uy, w = player:GetWidth(), h = player:GetHeight(),
+            scale = player:GetScale(), point = "RIGHT" }
+        assert(core.UF.Factory.Apply("player"))
+        conf.offsetX, conf.offsetY = 12, 8
+    end)
+    -- Saved while the frame still hung by another point: it stays where it stood, and new offsets count from there.
+    env.InstanceTestAnchor = nil
+    assert(core.UF.Factory.Apply("player"))
+    local ratio, ux, uy = player:GetEffectiveScale() / env.UIParent:GetEffectiveScale(), env.UIParent:GetCenter()
+    local stoodX, stoodY = PlayerPlace()
+    bucket.player = { v = 3, x = player:GetLeft() * ratio - ux, y = player:GetTop() * ratio - uy, w = player:GetWidth(), h = player:GetHeight(),
+        scale = player:GetScale(), point = "TOPLEFT" }
+    for step = 0, 1 do
+        conf.offsetX = 12 + step * 10
+        core.UF.Config.Refresh()
+        assert(core.UF.Factory.Apply("player"))
+        local x, y = PlayerPlace()
+        assert(math.abs(x - stoodX - step * 10 * player:GetEffectiveScale()) < 0.001 and math.abs(y - stoodY) < 0.001,
+            ("an older entry saved at another point moved the frame from %.1f/%.1f to %.1f/%.1f"):format(stoodX, stoodY, x, y))
+    end
+    conf.offsetX = 12
+    -- The place of one provider is no place for another one.
+    env.InstanceTestAnchor = nil
+    conf.anchorFrameName = "InstanceOtherAnchor"
+    core.UF.Config.Refresh()
+    assert(core.UF.Factory.Apply("player"))
+    local point, relative, relativePoint, atX, atY = player:GetPoint(1)
+    assert(relative == env.UIParent and point == "RIGHT" and relativePoint == "TOPLEFT" and math.abs(atX - 12) < 1 and math.abs(atY - 8) < 1,
+        ("an anchor that never was there put the frame at %s %s/%s"):format(relativePoint, atX, atY))
+    env.InstanceTestAnchor = replacement
+    conf.anchorFrameName, conf.point, conf.relativePoint = "InstanceTestAnchor", "CENTER", "CENTER"
+    conf.offsetX, conf.offsetY = offsetX, offsetY
+    core.UF.Config.Refresh()
+    assert(core.UF.Factory.Apply("player"))
+end
+
 -- MSUF remembers Blizzard's scale only while its own is on, so it never puts back an older one.
 local function ApplyGlobalScale(scale)
     g.UIScale = { Enabled = scale ~= nil, Scale = scale or 1 }
@@ -280,4 +361,42 @@ end
 
 assert(#h.eventErrors == 0, table.concat(h.eventErrors, "\n"))
 assert(#h.violations == 0, table.concat(h.violations, "\n"))
+
+-- A login with a saved profile; screenCache holds the places of an earlier session.
+local function SavedLogin(profile, screenCache)
+    return Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(fixture)
+        MenuWorld.InstallNativeUnitInputs(fixture.world)
+        fixture.env.MAX_BOSS_FRAMES = 5
+        local boot = fixture.world.Boot
+        function fixture.world:Boot()
+            boot(self)
+            local character = self.core.GetCharacterProfileKey()
+            profile._msufProfileSchema = self.core.ProfilePolicy.CurrentSchema
+            self:LoadSavedVariables("MidnightSimpleUnitFrames", { MSUF_GlobalDB = { profiles = { Late = profile },
+                char = { [character] = { activeProfile = "Late" } }, unitFrameScreenCache = { [character] = { Late = screenCache } } } })
+            return self
+        end
+    end })
+end
+
+-- A reload in combat: the login builds the frames, then the lockdown holds the scale pass back until the fight is over.
+do
+    local late = SavedLogin({ general = { msufUiScale = 0.7 }, player = { anchorFrameName = "GoneProvider", offsetX = 40, offsetY = 10 } },
+        { player = { v = 4, anchor = "GoneProvider", x = -200, y = -100, w = 0, h = 0, point = "CENTER" } })
+    late:EnterCombat()
+    late:RunTimers()
+    local frame, target, ui = late.UF.frames.player, late.UF.frames.target, late.env.UIParent
+    local function Check(label)
+        local x, y = frame:GetCenter()
+        local ux, uy = ui:GetCenter()
+        assert(frame:GetScale() == 0.7 and target:GetScale() == 0.7, label .. ": unit frames at scale " .. frame:GetScale() .. "/" .. target:GetScale())
+        assert(math.abs(x * 0.7 - ux + 200 - 40 * 0.7) < 0.001 and math.abs(y * 0.7 - uy + 100 - 10 * 0.7) < 0.001,
+            ("%s: Player at %.1f/%.1f from the screen center"):format(label, x * 0.7 - ux, y * 0.7 - uy))
+    end
+    Check("reload in combat")
+    late:LeaveCombat()
+    late:RunTimers()
+    Check("after the fight")
+    assert(#late.eventErrors == 0, table.concat(late.eventErrors, "\n"))
+end
 print("PASS instance_scale_reanchor_smoke " .. flavor .. ": unchanged, drift, new frame, explicit apply, combat replay and world repair")

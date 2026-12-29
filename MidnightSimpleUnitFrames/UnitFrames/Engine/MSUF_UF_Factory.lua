@@ -278,7 +278,7 @@ AnchorWouldCreateCycle, AttachUnitExternalAnchorProxy, CanonicalAnchorFrameName,
   IsGlobalCooldownAnchorEnabled, IsMSUFOwnedAnchor, ResolveAnchor, ResolveNamedAnchor, ScreenCacheKey,
   SetFrameUnitExternalAnchorProxy, ShouldCacheScreenPosition, SnapshotFrameToUIParent,
   unitExternalAnchorProxies = RequireFactory("FactoryAnchors")(
-  COOLDOWN_ANCHORS, CreateFrame, ExportPublic, Factory, InCombat, PixelLayoutRegion, UF, UIParent, issecretvalue, type,
+  CreateFrame, ExportPublic, Factory, InCombat, PixelLayoutRegion, UF, UIParent, issecretvalue, type,
     IsCooldownViewerAnchor, ResolveCooldownViewerAnchor, IsCooldownViewerAnchorFrameUsable, AnchorDependsOn, AnchorHasResolvedCenter
 )
 
@@ -357,14 +357,13 @@ local function ApplyPosition(frame, spec, placement)
     if not missingCooldownAnchor then
       ScheduleLateAnchorReanchor()
     end
-    local applied, frameScale = ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement)
+    local applied, frameScale = ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement, requestedAnchor,
+      point, relativePoint, x, y)
     if applied then
       InvalidateFramePositionCache(frame)
       SetFrameUnitExternalAnchorProxy(frame, nil)
       frame._msufStableExternalAnchor = nil
       if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel, frameScale) end
-    end
-    if applied or frame._msufPositionInitialized == true then
       UF.elements.Power.SettleFreeLayout(frame)
       return true
     end
@@ -395,7 +394,7 @@ local function ApplyPosition(frame, spec, placement)
       -- otherwise use the safe UIParent fallback and retry on the normal
       -- bounded late-anchor lifecycle.
       externalAnchor = false
-      if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement) then
+      if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement, requestedAnchor, point, relativePoint, x, y) then
         InvalidateFramePositionCache(frame)
         SetFrameUnitExternalAnchorProxy(frame, nil)
         frame._msufStableExternalAnchor = nil
@@ -418,17 +417,14 @@ local function ApplyPosition(frame, spec, placement)
     frame._msufY = y
   end
 
-  frame._msufPositionInitialized = true
   SetFrameUnitExternalAnchorProxy(frame, externalProxy)
   frame._msufStableExternalAnchor = externalAnchor and not externalProxy and anchor or nil
-  if not missingAnchorName and ShouldCacheScreenPosition(spec, requestedAnchor) then
-    Dep("MSUF_CacheUnitFrameScreenPosition")(frame, key, frame.MSUFUnitKey, point)
+  if not missingAnchorName and anchor ~= UIParent and ShouldCacheScreenPosition(spec, requestedAnchor) then
+    Dep("MSUF_CacheUnitFrameScreenPosition")(anchor, key, frame.MSUFUnitKey, point, requestedAnchor)
   end
-  if not missingAnchorName then
-    frame._msufHardLockedToUIParent = nil
-    frame._msufHardLockPoint = nil
-    frame._msufLoadedFromScreenCache = nil
-  end
+  frame._msufHardLockedToUIParent = nil
+  frame._msufHardLockPoint = nil
+  frame._msufLoadedFromScreenCache = nil
   ApplyBossPhysicalBarGeometry(frame)
   if MSUF.Client.IsRetail then UF.elements.Borders.RefreshPixelGeometry(frame, nil, viewportPixel) end
   frame._msufExternalAnchorFrozen = nil
@@ -861,7 +857,8 @@ local function FreezeExternalAnchorConsumer(frame, cacheKey, cacheUnit, preserve
   -- A provider that lost its rect right at the combat edge cannot be
   -- snapshotted; the last known screen position is still better than carrying
   -- a live foreign link into lockdown.
-  if cacheKey and ApplyCachedUnitFrameScreenPosition(frame, cacheKey, cacheUnit) then
+  if cacheKey and ApplyCachedUnitFrameScreenPosition(frame, cacheKey, cacheUnit, nil, nil, frame._msufPoint, frame._msufRelativePoint,
+      frame._msufX, frame._msufY) then
     frame._msufExternalAnchorFrozen = true
     InvalidateFramePositionCache(frame)
     return true

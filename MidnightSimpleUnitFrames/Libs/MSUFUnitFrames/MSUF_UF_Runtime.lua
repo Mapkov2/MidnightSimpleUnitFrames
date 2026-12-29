@@ -12,7 +12,6 @@ local type = type
 local pairs = pairs
 local tostring = tostring
 local tonumber = tonumber
-local math_floor = math.floor
 local InCombatLockdown = InCombatLockdown
 local issecretvalue = issecretvalue
 
@@ -247,61 +246,38 @@ local function GetUnitFrameScreenCacheBucket()
   return GetProfileScopedCache("unitFrameScreenCache")
 end
 
-local function GetFramePoint(frame, point)
-  if not frame then return nil, nil, nil end
-  point = point or "CENTER"
-  if point == "CENTER" and frame.GetCenter then
-    local x, y = frame:GetCenter()
-    return x, y, "CENTER"
-  end
-  if not (frame.GetLeft and frame.GetRight and frame.GetTop and frame.GetBottom) then
-    if frame.GetCenter then
-      local x, y = frame:GetCenter()
-      return x, y, "CENTER"
-    end
-    return nil, nil, nil
-  end
-  local l, r, t, b = frame:GetLeft(), frame:GetRight(), frame:GetTop(), frame:GetBottom()
-  if not (l and r and t and b) then return nil, nil, nil end
-  local cx, cy = (l + r) * 0.5, (t + b) * 0.5
-  if point == "TOPLEFT" then return l, t, point end
-  if point == "TOP" then return cx, t, point end
-  if point == "TOPRIGHT" then return r, t, point end
-  if point == "LEFT" then return l, cy, point end
-  if point == "RIGHT" then return r, cy, point end
-  if point == "BOTTOMLEFT" then return l, b, point end
-  if point == "BOTTOM" then return cx, b, point end
-  if point == "BOTTOMRIGHT" then return r, b, point end
-  return cx, cy, "CENTER"
-end
-
-local function CacheUnitFrameScreenPosition(frame, key, unit, point, allowLocked)
-  local uiParent = UIParent
-  if not frame or not key or not uiParent or not uiParent.GetCenter then return false end
-  if allowLocked ~= true and InCombat() then return false end
-  local fx, fy, usedPoint = GetFramePoint(frame, point or frame._msufHardLockPoint or "CENTER")
-  local ux, uy = uiParent:GetCenter()
-  if not (fx and fy and ux and uy) then return false end
-  local fs = frame.GetEffectiveScale and frame:GetEffectiveScale() or 1
-  local us = uiParent.GetEffectiveScale and uiParent:GetEffectiveScale() or 1
-  if fs == 0 then fs = 1 end
-  if us == 0 then us = 1 end
+-- What a frame hangs on while its anchor is missing: where that anchor stood, as its center from UIParent's and its size
+-- in UIParent units. The frame's scale, points and offsets are settings and count anew every time the place is applied.
+-- region is the anchor. Given the frame itself with its offsets x and y, its place less the offsets is the point of the
+-- anchor it hangs on. The class resource bar is cached and applied without offsets and so keeps its own last place.
+local function CacheUnitFrameScreenPosition(region, key, unit, point, anchorName, x, y)
+  if not (region and key) or InCombat() then return false end
+  local left, bottom, width, height = region:GetRect()
+  local ux, uy = UIParent:GetCenter()
+  if not (left and ux) then return false end
   local id = GetUnitFrameScreenCacheKey(key, unit)
   local bucket = GetUnitFrameScreenCacheBucket()
   if not (id and bucket) then return false end
+  local cx, cy = left + width / 2, bottom + height / 2
+  if x and y then
+    local fx, fy = UF.Shared.PointFraction(point)
+    cx, cy = cx + (fx - 0.5) * width - x, cy + (fy - 0.5) * height - y
+    width, height = 0, 0
+  end
+  local ratio = region:GetEffectiveScale() / UIParent:GetEffectiveScale()
   bucket[id] = {
-    v = 3,
-    x = math_floor(((fx * fs - ux * us) / us) + 0.5),
-    y = math_floor(((fy * fs - uy * us) / us) + 0.5),
-    w = frame.GetWidth and frame:GetWidth() or nil,
-    h = frame.GetHeight and frame:GetHeight() or nil,
-    scale = frame.GetScale and frame:GetScale() or nil,
-    point = usedPoint or point or "CENTER",
+    v = 4,
+    anchor = anchorName,
+    x = cx * ratio - ux,
+    y = cy * ratio - uy,
+    w = width * ratio,
+    h = height * ratio,
+    point = point or "CENTER",
   }
   return true
 end
 
-local function ApplyCachedUnitFrameScreenPosition(frame, key, unit, placement)
+local function ApplyCachedUnitFrameScreenPosition(frame, key, unit, placement, anchorName, point, relativePoint, x, y)
   local uiParent = UIParent
   local bucket = placement and placement.screenCache
   if not bucket then
@@ -310,16 +286,27 @@ local function ApplyCachedUnitFrameScreenPosition(frame, key, unit, placement)
   end
   local id = GetUnitFrameScreenCacheKey(key, unit)
   local cached = bucket and id and bucket[id]
-  if not (frame and uiParent and type(cached) == "table" and (cached.v == 2 or cached.v == 3)) then
+  if not (frame and uiParent and type(cached) == "table" and (cached.v == 2 or cached.v == 3 or cached.v == 4)) then
     return false
   end
-  local x, y = tonumber(cached.x), tonumber(cached.y)
-  if not (x and y) then return false end
-  local scale = cached.v == 3 and frame.SetScale and tonumber(cached.scale)
-  if scale then frame:SetScale(scale) end
-  local point = type(cached.point) == "string" and cached.point ~= "" and cached.point or "CENTER"
-  -- Both cache versions store UIParent-space offsets. SetPoint consumes
-  -- offsets in the restored frame's coordinate space, after SetScale above.
+  -- The place of one anchor says nothing about another.
+  if anchorName and cached.anchor and cached.anchor ~= anchorName then return false end
+  local cx, cy = tonumber(cached.x), tonumber(cached.y)
+  if not (cx and cy) then return false end
+  local cachedPoint = type(cached.point) == "string" and cached.point ~= "" and cached.point or "CENTER"
+  point = point or cachedPoint
+  x, y = x or 0, y or 0
+  if cached.v ~= 4 then
+    -- Older entries hold where one point of the frame stood, its size and its scale, not how it hung on the anchor. So the
+    -- frame stays there, also when it hangs by another point today, and what is left without its offsets is the anchor.
+    local scale = tonumber(cached.scale) or frame:GetScale()
+    local fx, fy = UF.Shared.PointFraction(point)
+    local cachedX, cachedY = UF.Shared.PointFraction(cachedPoint)
+    cx = cx + ((fx - cachedX) * (tonumber(cached.w) or 0) - x) * scale
+    cy = cy + ((fy - cachedY) * (tonumber(cached.h) or 0) - y) * scale
+    cached.v, cached.anchor, cached.x, cached.y, cached.w, cached.h, cached.scale = 4, anchorName, cx, cy, 0, 0, nil
+  end
+  -- SetPoint consumes offsets in the frame's coordinate space.
   local frameScale = frame:GetEffectiveScale()
   local parentScale = placement and placement.parentScale
   if not parentScale then
@@ -328,9 +315,11 @@ local function ApplyCachedUnitFrameScreenPosition(frame, key, unit, placement)
   end
   if frameScale <= 0 or parentScale <= 0 then return false end
   local ratio = parentScale / frameScale
+  local fx, fy = UF.Shared.PointFraction(relativePoint or point)
+  cx = cx + (fx - 0.5) * (tonumber(cached.w) or 0)
+  cy = cy + (fy - 0.5) * (tonumber(cached.h) or 0)
   frame:ClearAllPoints()
-  frame:SetPoint(point, uiParent, "CENTER", x * ratio, y * ratio)
-  frame._msufPositionInitialized = true
+  frame:SetPoint(point, uiParent, "CENTER", cx * ratio + x, cy * ratio + y)
   frame._msufHardLockedToUIParent = true
   frame._msufHardLockPoint = point
   frame._msufLoadedFromScreenCache = true
