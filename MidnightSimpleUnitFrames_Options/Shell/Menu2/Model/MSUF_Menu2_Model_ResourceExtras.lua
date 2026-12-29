@@ -136,8 +136,15 @@ function ResourceExtras.RemoveMark(Bars)
     table.remove(rules,selectedMark)
     selectedMark=math.max(1,math.min(selectedMark,#rules))
 end
--- The Colors page's Resource mark dropdown selects the rule its color picker edits.
+-- The Resource mark dropdown (MarkSelectRow) selects the rule the mark rows and the mark color edit.
 function ResourceExtras.SelectMark(index) selectedMark=index end
+-- The editor's Resource marks part leads with that dropdown. Its placeholder saved key is menu state: nothing reads or writes it.
+function ResourceExtras.AddSelector(part)
+    local id=Meta("marks.select",nil,"ephemeral").controlId
+    local row={key=id,control=id,savedKey="menu.resourceMarks.select",page="classpower",section="resource_extras",
+        kind="dropdown",label="Resource mark",group="shown"}
+    part.settings[#part.settings+1],part.unplaced[#part.unplaced+1]=row,row
+end
 
 -- Percent marks span 0-100; absolute marks retain the wide raw-power range.
 local function ValueMax(rule)
@@ -205,6 +212,19 @@ end
 local function MarkColorMeta(path,kind)
     return M.ControlMeta("colors","advanced","resource_extras.marks."..path,kind or "setting",{searchSettingKeys={"bars.resourceMarks"}})
 end
+local function MarkValues(Bars)
+    local values={}
+    for i=1,#ResourceExtras.MarkRules(Bars) do values[i]={value=i,text=tostring(i)} end
+    if #values==0 then values[1]={value=1,text="No resource marks"} end
+    return values
+end
+-- The rule selector as a dropdown row: the Colors page and the editor share one selection, each with its own meta.
+local function MarkSelectRow(Bars,meta)
+    return {"dropdown","select",nil,{"Resource mark",function() return MarkValues(Bars) end,260},
+        meta=meta,scope="resourceMarks",domain="navigation",get=function() return MarkIndex(Bars) end,
+        customSetReason="Changes editor selection or input state rather than a fixed profile field.",
+        set=ResourceExtras.SelectMark}
+end
 local function ReadMarkColor(Bars)
     local rule=ResourceExtras.MarkRule(Bars)
     local c=rule and rule.color or MARK_DEFAULTS.color
@@ -249,6 +269,7 @@ end
 ResourceExtras.Meta=Meta
 ResourceExtras.Declaration=Declaration
 ResourceExtras.ColorRows=ColorRows
+ResourceExtras.MarkSelectRow=MarkSelectRow
 ResourceExtras.MarkColorRow=MarkColorRow
 ResourceExtras.MarkColorMeta=MarkColorMeta
 ResourceExtras.MarkIndex=MarkIndex

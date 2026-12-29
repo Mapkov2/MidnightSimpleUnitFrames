@@ -238,7 +238,7 @@ local common = {
         .. " classPowerShowText classPowerHideOOC",
     ["Alt mana bar"] = "altManaHeight altManaWidthMode altManaWidth altManaTextAnchor",
     ["Extra health bar"] = "playerHPBarAnchor playerHPBarHeight playerHPBarWidthMode playerHPBarWidth",
-    ["Resource marks"] = "marks.target marks.resource marks.value marks.mark marks.add",
+    ["Resource marks"] = "marks.select marks.target marks.resource marks.value marks.mark marks.add",
     Castbar = "castbar.provider castbar.detached castbar.width_mode castbar.manual_width castbar.height castbar.show_interrupt",
     ["GCD bar"] = "gcdBarDetached gcdBarCombatOnly gcdBarIdle gcdBarAnchor gcdBarX gcdBarY gcdBarWidth gcdBarHeight",
     ["Castbar icon"] = "msuf2_castbar_icon_position msuf2_castbar_icon_size msuf2_castbar_icon_spacing",
@@ -960,6 +960,7 @@ function Sections.Arrange(parts, scope)
     -- The Class resource part hosts the example picker of the frame preview.
     local class = byKey["Class resource"]
     if class and scope == "player" then M.ResourceExtrasPreview.AddPicker(class) end
+    if byKey["Resource marks"] then M.ResourceExtrasPage.AddSelector(byKey["Resource marks"]) end
     if class and scope == "target" then class.targetOutput = true end
     return result
 end
