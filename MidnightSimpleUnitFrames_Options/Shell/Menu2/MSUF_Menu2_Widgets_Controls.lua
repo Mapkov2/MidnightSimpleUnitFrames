@@ -1764,6 +1764,7 @@ function W.TextInput(section, label, width, translatedLabel)
     local edit = EditField(section)
     edit._msuf2Title = title
     edit._msuf2ControlKind = "textinput"
+    edit:HookScript("OnHide", M.HideOwnedTooltip)
     RegisterSearchObject(edit, label, "textinput", { anchor = title })
     edit:SetPoint("TOPLEFT", x, y - (section._msuf2FieldTop or W.TEXT_INPUT_OFFSET))
     edit:SetSize(width, T.controlHeights.input)
