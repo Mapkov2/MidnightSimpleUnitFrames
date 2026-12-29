@@ -253,6 +253,22 @@ function MSUF.DefaultsSchema.FitNewProfile(profile)
     end
 end
 
+-- Match the Modern Raid UI drop at any UI scale (106 pixels on a 1440p display).
+-- Only the free anchors move. Attached bars, auras and units follow their owners.
+local function PlaceFactoryHUD(db)
+    local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    if MSUF.Util.IsSecret(height) or type(height) ~= "number" or height <= 0 then return end
+    -- Leave 130 units below the detached castbar for the bottom action bars.
+    local castBottom = db.general.castbarPlayerOffsetY - db.general.castbarPlayerBarHeight / 2
+    local room = math.max(0, math.floor(height / 2 + castBottom) - 130)
+    local drop = math.min(math.floor(height * 106 / 1440 + .5), room)
+    db.player.offsetY = db.player.offsetY - drop
+    db.target.offsetY = db.target.offsetY - drop
+    db.arena.offsetY = db.arena.offsetY - drop
+    db.general.castbarPlayerOffsetY = db.general.castbarPlayerOffsetY - drop
+    return height
+end
+
 -- The factory boss and arena bars both use manual widths, no embedded power
 -- and the same outside border. The pool snaps height and Y separately.
 local Snap = MSUF.Require("MSUF_Snap", "State/Defaults/MSUF_Defaults_Factory.lua")
@@ -264,11 +280,9 @@ end
 
 -- Lift the whole fresh column only if it fits without moving its neighbours.
 -- The factory aura lanes are final here, including Classic's second target row.
-local function FitFactoryArenaStack(db)
+local function FitFactoryArenaStack(db, height)
     local slots = MSUF.Client.MaxArenaOpponents
-    if slots == 0 then return end
-    local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-    if MSUF.Util.IsSecret(height) or type(height) ~= "number" or height <= 0 then return end
+    if slots == 0 or not height then return end
     local _, physicalHeight = GetPhysicalScreenSize()
     if type(physicalHeight) ~= "number" or physicalHeight <= 0 then return end
     local arena, g = db.arena, db.general
@@ -367,6 +381,7 @@ local function MSUF_Defaults_CreateFactoryProfile()
     out.bars = out.bars or {}
     out.general._msufFactoryProfileApplied = true
     ApplyModernFactoryStyle(out)
+    local height = PlaceFactoryHUD(out)
     if MSUF.Client.IsForever then
         fresh.Shell(out)
         out.bars.manaRegenPause, out.bars.manaGainPulse = true, true
@@ -467,7 +482,7 @@ local function MSUF_Defaults_CreateFactoryProfile()
             shared.debuffSortMethod = "DEFAULT"
         end
     end
-    FitFactoryArenaStack(out)
+    FitFactoryArenaStack(out, height)
     out._msufFactoryPlayerDefensivesEnabled_v1 = MSUF_FACTORY_DEFAULT_PLAYER_DEFENSIVES_ENABLED
     return MSUF.ProfileMigrations.Apply(out)
 end

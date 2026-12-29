@@ -10,7 +10,7 @@ return {
         [58] = {"string"," - "}, -- arena.hpTextSeparator
         [60] = {"number",-5}, -- arena.nameOffsetY
         [66] = {"number",611.5}, -- arena.offsetX
-        [67] = {"number",-243}, -- arena.offsetY
+        [67] = {"number",-323}, -- arena.offsetY
         [126] = {"number",11}, -- arena.powerFontSize
         [128] = {"number",5}, -- arena.powerOffsetY
         [174] = {"boolean",false}, -- arena.showPowerBar
@@ -84,7 +84,7 @@ return {
         [3412] = {"number",10}, -- general.castbarPlayerFrameLevelOffset
         [3418] = {"number",0}, -- general.castbarPlayerIconSpacing
         [3420] = {"number",0}, -- general.castbarPlayerOffsetX
-        [3421] = {"number",-221}, -- general.castbarPlayerOffsetY
+        [3421] = {"number",-301}, -- general.castbarPlayerOffsetY
         [3434] = {"string","ELAPSED_MAX"}, -- general.castbarPlayerTimeFormat
         [3450] = {"number",17}, -- general.castbarTargetBarHeight
         [3451] = {"number",209}, -- general.castbarTargetBarWidth
@@ -241,7 +241,7 @@ return {
         [6390] = {"number",7}, -- player.nameOffsetX
         [6391] = {"number",-5}, -- player.nameOffsetY
         [6397] = {"number",-269.5}, -- player.offsetX
-        [6398] = {"number",-168}, -- player.offsetY
+        [6398] = {"number",-248}, -- player.offsetY
         [6402] = {"number",28}, -- player.portraitAlpha
         [6433] = {"number",52}, -- player.portraitHeight
         [6435] = {"number",2}, -- player.portraitLevelOffset
@@ -277,7 +277,7 @@ return {
         [6716] = {"number",4}, -- target.nameOffsetX
         [6717] = {"number",-5}, -- target.nameOffsetY
         [6723] = {"number",268.5}, -- target.offsetX
-        [6724] = {"number",-168}, -- target.offsetY
+        [6724] = {"number",-248}, -- target.offsetY
         [6728] = {"number",28}, -- target.portraitAlpha
         [6759] = {"number",52}, -- target.portraitHeight
         [6761] = {"number",2}, -- target.portraitLevelOffset

@@ -77,11 +77,15 @@ local function CheckArenaStack(profile, height, fits)
     assert(arena.point == "CENTER" and arena.relativePoint == "CENTER" and arena.offsetX == target.offsetX + 343)
     assert(arena.width == 248 and arena.height == 38 and arena.spacing == -96
         and (arena.bossLayoutMode or "VERTICAL_DOWN") == "VERTICAL_DOWN", "arena geometry changed " .. context)
-    assert(target.offsetX == 268.5 and target.offsetY == -168 and target.width == 209, "target moved " .. context)
+    local drop = math.min(math.floor(height * 106 / 1440 + .5), math.max(0, math.floor(height / 2) - 360))
+    assert(target.offsetX == 268.5 and target.offsetY == -168 - drop and target.width == 209, "target position " .. context)
+    assert(profile.player.offsetY == target.offsetY and g.castbarPlayerOffsetY == target.offsetY - 53,
+        "factory HUD lost its vertical alignment " .. context)
+    assert(profile.bars.classPowerOffsetY == 22.5, "resource bar moved twice " .. context)
     assert(boss.offsetX == -24 and boss.offsetY == -174 and boss.width == 192 and boss.spacing == -58
         and (boss.bossLayoutMode or "VERTICAL_DOWN") == "VERTICAL_DOWN", "boss layout changed " .. context)
     assert(raid.offsetX == 12 and raid.offsetY == -218 and raid.width == 94 and raid.height == 46, "raid moved " .. context)
-    local originalBottom = height / 2 - 243 - (slots - 1) * 96 - 19
+    local originalBottom = height / 2 + target.offsetY - 75 - (slots - 1) * 96 - 19
     assert(profile.bars.showBarBorder and profile.bars.barOutlineThickness == 1 and not arena.showPowerBar)
     local inset = math.max(pixel, Grid(profile.bars.barOutlineThickness))
     local castbar = Grid(g.arenaCastbarHeight) - Grid(g.arenaCastbarOffsetY) + inset + 3 * pixel
@@ -92,7 +96,7 @@ local function CheckArenaStack(profile, height, fits)
     if originalBottom >= castbar + pixel then
         assert(arena.offsetY == target.offsetY - 75, "moved a fitting arena " .. context)
     else
-        assert(arena.offsetY > -243, "did not lift the clipped arena " .. context)
+        assert(arena.offsetY > target.offsetY - 75, "did not lift the clipped arena " .. context)
     end
     local gf, offset = core.GF, core.UF.Config.BossLayoutOffset
     local function RaidBounds(count)
@@ -177,7 +181,7 @@ local function CheckModernFactory(profile)
     assert(player.width == 209 and player.height == 33 and profile.target.width == 209, "factory lost Modern Raid UI frames")
     assert(player.powerBarDetached and player.detachedPowerBarAnchorToClassPower and player.detachedPowerBarWidth == 290)
     assert(bars.classPowerWidth == 290 and bars.classPowerHeight == 7 and not bars.classPowerAnchorToCooldown)
-    assert(g.castbarPlayerDetached and g.castbarPlayerOffsetY == -221 and not g.castbarPlayerAnchorToUtility)
+    assert(g.castbarPlayerDetached and g.castbarPlayerOffsetY == player.offsetY - 53 and not g.castbarPlayerAnchorToUtility)
     local height = env.UIParent.GetHeight
     env.UIParent.GetHeight = function() return 768 end
     for _, key in ipairs({ "player", "target", "arena", "gf_raid", "gf_mythicraid" }) do
@@ -264,13 +268,14 @@ do
         local fresh = core.PublicGlobals.MSUF_NormalizeProfileDefaults(assert(core.MSUF_CreateFactoryDefaultProfile()), true)
         CheckArenaStack(fresh, size[2], size[3])
         if size[1] == 1536 or size[1] == 1024 or size[1] == 672 * 16 / 10 or size[1] == 896 or size[1] == 960 then
-            fresh.target.offsetY = -172
+            fresh.target.offsetY, fresh.player.offsetY, fresh.general.castbarPlayerOffsetY = -172, -155, -210
             fresh.gf_raid.offsetX, fresh.gf_raid.offsetY = 37, -243
             fresh.boss.offsetX, fresh.boss.offsetY, fresh.arena.width = -29, -187, 255
             fresh.boss.bossLayoutMode, fresh.boss.spacing = "VERTICAL_UP", -73
             fresh.arena.offsetX, fresh.arena.offsetY, fresh.arena.spacing = 71, -311, -83
             core.PublicGlobals.MSUF_NormalizeProfileDefaults(fresh, true)
-            assert(fresh.target.offsetY == -172, "saved target position changed")
+            assert(fresh.target.offsetY == -172 and fresh.player.offsetY == -155 and fresh.general.castbarPlayerOffsetY == -210,
+                "saved HUD position changed")
             assert(fresh.gf_raid.offsetX == 37 and fresh.gf_raid.offsetY == -243, "saved raid position changed")
             assert(fresh.boss.bossLayoutMode == "VERTICAL_UP" and fresh.boss.spacing == -73, "saved boss layout changed")
             assert(fresh.boss.offsetX == -29 and fresh.boss.offsetY == -187 and fresh.arena.width == 255, "saved dimensions changed")
@@ -307,10 +312,10 @@ if flavor == "Mainline" then
     local widthViolations = stop()
     env.UIParent.GetHeight, env.UIParent.GetWidth = getHeight, getWidth
     assert(#widthViolations == 0, table.concat(widthViolations, "\n"))
-    assert(narrow.arena.offsetY == -243 and narrow.arena.spacing == -96 and narrow.arena.width == 248, "used an unreadable screen width")
+    assert(narrow.arena.offsetY == narrow.target.offsetY - 75 and narrow.arena.spacing == -96 and narrow.arena.width == 248, "used an unreadable screen width")
     env.type, env.tonumber, env.tostring, env.issecretvalue = oldType, oldNumber, oldString, oldSecret
     assert(#violations == 0, table.concat(violations, "\n"))
-    assert(unknown.arena.offsetY == unknown.target.offsetY - 75, "used an unreadable screen height")
+    assert(unknown.target.offsetY == -168 and unknown.arena.offsetY == -243, "used an unreadable screen height")
 end
 if flavor == "Mainline" then
     local saved = assert(core.MSUF_CreateFactoryDefaultProfile())
