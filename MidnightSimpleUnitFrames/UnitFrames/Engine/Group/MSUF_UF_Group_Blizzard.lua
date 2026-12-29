@@ -168,6 +168,14 @@ local function SetSmallRaidProxyReveal(reveal, onShow)
   smallRaidProxy:SetAttribute("state-msuf-smallraid", nil)
 end
 
+local function RetireSmallRaidProxy()
+  SetSmallRaidProxyReveal(nil)
+  if proxyDriverActive then
+    UnregisterStateDriver(smallRaidProxy, "msuf-smallraid")
+    proxyDriverActive = nil
+  end
+end
+
 local function CreateSmallRaidProxy()
   smallRaidProxy = PixelLayoutRegion(CreateFrame("Frame", "MSUF_GF_BlizzardSmallRaidParent", UIParent, "SecureHandlerStateTemplate"))
   smallRaidProxy:SetAllPoints()
@@ -217,6 +225,7 @@ local function ReparentHidden(frame)
     if info then info.original = current end
   end
   frame:SetParent(parent)
+  if smallRaidProxy and current == smallRaidProxy and parent == hiddenParent then RetireSmallRaidProxy() end
 end
 
 local function ResetParent(frame, parent)
@@ -278,7 +287,6 @@ local function HideFrame(frame, soft, unregister)
     softParked = frame
   elseif softParked == frame then
     softParked = nil
-    SetSmallRaidProxyReveal(nil)
   end
 
   if InCombat() and frame.IsProtected and frame:IsProtected() then
@@ -324,11 +332,7 @@ local function ReleaseSoftHiddenFrame(frame)
   info.hidden, info.soft = false, nil
   softParked = nil
   if restoreParent then frame:SetParent(parent) end
-  SetSmallRaidProxyReveal(nil)
-  if proxyDriverActive then
-    UnregisterStateDriver(smallRaidProxy, "msuf-smallraid")
-    proxyDriverActive = nil
-  end
+  RetireSmallRaidProxy()
   return true
 end
 

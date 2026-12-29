@@ -1061,6 +1061,10 @@ local function SharedRaidContainer(raidOn, startInRaid)
   Settle()
   Go(20)
   assert(container:GetParent() == proxy and not Visible(container) and select(2, Proxy()), "raid proxy did not restart")
+  gf.GetConf("mythicraid").enabled = true
+  gf.RefreshHeaderLayout()
+  Settle()
+  assert(container:GetParent() ~= proxy and not select(2, Proxy()), "hard hide retained its secure driver")
   assert(#h.violations == 0, h.violations[1])
 end
 
