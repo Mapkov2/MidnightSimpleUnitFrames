@@ -38,7 +38,7 @@ look ^classColors$ ^npcColors$ ^shortenNames$
 keep ^unitDispel ^dispel ^hlDispel ^hlOverride$
 walk ^barStyle$
 keep ^powerBarHeight$ ^leaderIcon$ ^assistIcon$ ^roleIcon$ ^roleIconShow ^raidMarker$ ^phaseIcon$ ^pvpIcon$ ^readyCheckIcon$
-keep ^resurrectIcon$ ^summonIcon$ ^targetIndicator$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$
+keep ^resurrectIcon$ ^summonIcon$ ^targetIndicator$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$ ^showTrinket$
 keep ^_ %._ ^enabled$ ^useBlizzardFrame$ ^loadCond
 keep ^point$ ^relativePoint$ ^offsetX$ ^offsetY$ ^anchor ^screenPosition ^cooldownAnchor ^width$ ^height$ ^spacing$
 keep ^bossLayout ^invertBossOrder$ ^castbar%.

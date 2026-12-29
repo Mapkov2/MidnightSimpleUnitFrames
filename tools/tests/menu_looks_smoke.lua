@@ -183,6 +183,7 @@ own.gf_raid.height = 16
 own.player.height, own.target.height, own.targettarget.height = 22, 18, 12
 -- Switches a look never turns (power bars, tooltips), look switches it does (opacity), and remembered shared defaults.
 own.player.showPowerBar, own.player.opacityEnabled, own.bars.showPlayerPowerBar = false, false, false
+own.arena.showTrinket = false
 local ownParty = own.gf_party
 ownParty.powerBarEnabled, ownParty.powerShowHealer, ownParty.opacityEnabled = false, false, false
 own.general.dispelOutlineMode, ownParty.dispelOutlineMode = 1, 0
@@ -424,6 +425,15 @@ for _, start in ipairs(starts) do
     end
 end
 Check(applied >= #keys * 2, "too few looks changed anything: " .. applied)
+
+do
+    local target = { arena = { showTrinket = false, trinketSize = 31 } }
+    Looks.Merge(target, { arena = { showTrinket = true, trinketSize = 20 } }, false)
+    Check(target.arena.trinketSize == 20, "look did not apply arena trinket size")
+    Check(target.arena.showTrinket == false, "look enabled the arena trinket")
+    Looks.Merge(target, { arena = {} }, false)
+    Check(target.arena.showTrinket == false, "sparse look cleared the arena trinket switch")
+end
 
 -- Shared and per-frame appearance must leave display switches, their owners and missing aura sensors intact.
 do
@@ -826,7 +836,7 @@ for _, pattern in ipairs(FRAME) do table.insert(STAY.group, pattern) end
 -- Power bar heights are size; status icons and indicators are never switched on or off (text switches may be).
 local SWITCHES = { "%.powerBarHeight$", "%.leaderIcon$", "%.assistIcon$", "%.roleIcon$", "%.roleIconShow%a+$", "%.raidMarker$",
     "%.phaseIcon$", "%.pvpIcon$", "%.readyCheckIcon$", "%.resurrectIcon$", "%.summonIcon$", "%.targetIndicator$",
-    "%.show%a*Icon$", "%.show%a*Indicator$", "%.showRaidMarker$", "%.showGroupNumber$" }
+    "%.show%a*Icon$", "%.show%a*Indicator$", "%.showRaidMarker$", "%.showGroupNumber$", "%.showTrinket$" }
 STAY.general, STAY.bars = {}, { "%.powerBarHeight$" }
 for _, pattern in ipairs(SWITCHES) do
     table.insert(STAY.unit, pattern)
