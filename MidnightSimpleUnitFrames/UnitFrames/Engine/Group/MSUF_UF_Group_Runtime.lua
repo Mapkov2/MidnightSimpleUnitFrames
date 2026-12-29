@@ -389,6 +389,13 @@ function GF.WantsLiveGroupHeader(kind)
   return WantRaid()
 end
 
+-- Edit Mode arranges one kind at a time: the raid header draws Raid or Mythic Raid. A hidden block is not there, nor is
+-- the Party block of a raid subgroup that holds nobody but the player with Show player off.
+function GF.WantsLiveGroupKind(kind)
+  return GF.WantsLiveGroupHeader(kind) and (kind == "party" or kind == LiveRaidKind())
+    and not HiddenByEnvironment(kind) and (kind ~= "party" or GF.GetLiveLayoutCount(kind) > 0)
+end
+
 local function PreviewSuppressesHeader(key)
   if MSUF_UnitEditModeActive == true then return false end
   local active = GF._previewActive
@@ -1278,6 +1285,7 @@ local function RuntimeOnEvent(self, event, unit)
     if HousingVisibilityStale() then
       GF.UpdateGroupVisibility()
       if GF.RequestAdditionalGroupsRefresh then GF.RequestAdditionalGroupsRefresh() end
+      if GF._groupEditActive then NotifyRuntimeObservers("headerLayout") end
     end
   end
 end

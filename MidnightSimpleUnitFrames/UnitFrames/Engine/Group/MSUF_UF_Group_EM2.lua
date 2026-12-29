@@ -18,7 +18,6 @@ if not EM2 or not EM2.Registry then return end
 local Reg = EM2.Registry
 local C_Timer = C_Timer
 local CreateFrame = CreateFrame
-local GetNumGroupMembers = GetNumGroupMembers
 local GetTime = GetTime
 local UIParent = UIParent
 local floor, max, min = math.floor, math.max, math.min
@@ -147,14 +146,14 @@ local function RuntimeHeaderKey(kind)
 end
 
 local function MatchesLiveGroup(kind)
-  if NormalizeKind(kind) == "priority" then
-    local gf = GF()
+  kind = NormalizeKind(kind)
+  local gf = GF()
+  if kind == "priority" then
     local anchor = gf and gf.anchors and gf.anchors.priority
     return anchor and anchor.IsShown and anchor:IsShown() and anchor.GetLeft and anchor:GetLeft() ~= nil or false
   end
-  local live = GetLiveGroupKind()
-  if not live then return false end
-  return NormalizeKind(kind) == live
+  -- Not only the kind of the group: Show while solo and Show Party Frames in Raid keep a block live as well.
+  return kind ~= nil and gf.WantsLiveGroupKind(kind)
 end
 
 local function HeaderShown(header)
@@ -194,13 +193,13 @@ local function EnsureRuntimeAnchor(kind)
   if kind == "priority" then return nil end
 
   local gf = GF()
-  local headerKey = RuntimeHeaderKey(kind)
   -- A subgroup filter can leave every physical header hidden. The
   -- runtime owns that layout. Rebuilding it here cannot make it visible.
-  local header = gf and gf.headers and gf.headers[headerKey]
+  local header = gf and gf.headers and gf.headers[RuntimeHeaderKey(kind)]
   if header and header._msufRaidGroupIndex then return nil end
-  if gf and headerKey and not ConfigLocked() then
-    gf.SetupHeader(headerKey, kind)
+  if gf and not ConfigLocked() then
+    -- A menu preview may have retired the header. The runtime pass also shows it; its setup alone leaves it hidden.
+    gf.RefreshHeaderLayout(kind)
     return RuntimeAnchor(kind)
   end
   return nil
@@ -230,15 +229,11 @@ local function GetRuntimePreviewCount(kind, hasLiveAnchor)
   end
   if kind == "party" then
     if not MatchesLiveGroup(kind) then return nil end
-    local gf = GF()
-    local n = gf and gf.GetLiveLayoutCount and gf.GetLiveLayoutCount(kind) or 0
-    return n > 0 and n or nil
+  elseif hasLiveAnchor == false or (hasLiveAnchor == nil and not RuntimeAnchor(kind)) then
+    return nil
   end
-
-  if hasLiveAnchor == false or (hasLiveAnchor == nil and not RuntimeAnchor(kind)) then return nil end
   local gf = GF()
-  local n = gf and gf.GetLayoutGroupCount and gf.GetLayoutGroupCount(kind)
-    or (GetNumGroupMembers and (GetNumGroupMembers() or 0) or 0)
+  local n = gf and gf.GetLiveLayoutCount and gf.GetLiveLayoutCount(kind) or 0
   return n > 0 and n or nil
 end
 
