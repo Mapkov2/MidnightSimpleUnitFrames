@@ -1084,6 +1084,14 @@ local function CheckDetached(unit, how, reset)
         ("%s stands at %.1f/%.1f, not on its place at the frame, %.1f/%.1f"):format(label, toX, toY, x, y))
     em.Undo.DoUndo()
     Check(moved, false, "Undo of the " .. how .. ", detached castbar of " .. unit)
+    -- On the anchor it ships with, the reset writes the shipped offsets themselves.
+    g[fields.detached] = factory[fields.detached]
+    reset(unit)
+    mw:RunTimers()
+    for _, key in ipairs({ fields.x, fields.y, fields.detached }) do
+        assert((g[key] or false) == (factory[key] or false), ("%s: %s left %s at %s, a new profile has %s"):format(flavor, how, key, tostring(g[key]),
+            tostring(factory[key])))
+    end
 end
 for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
     CheckDetached(unit, "Edit Mode reset", em.CastPopup.ResetPosition)
