@@ -209,8 +209,8 @@ local function NewView(parent, db, colors, class, key, constants)
     return view
 end
 
-local function Place(view)
-    if not view.layout.CP_Layout(view.parent, view.currentMax, view.height, view.powerType) then
+local function Place(view, geometryOnly)
+    if not view.layout.CP_Layout(view.parent, view.currentMax, view.height, view.powerType, geometryOnly) then
         view.source.outputPending = true
         return
     end
@@ -318,7 +318,7 @@ function shared.NewOutputs(source, db, colors, class, constants)
         if not (view and view.visible) then return end
         view.width, view.height = b.targetClassPowerWidth or 114, b.targetClassPowerHeight or 5
         view.x, view.y = b.targetClassPowerOffsetX or 5, b.targetClassPowerOffsetY or -8
-        Place(view)
+        Place(view, true)
         if view.nativeMaximum then view.nativeAuras.Sync(view.nativeMaximum) end
     end
 
@@ -328,7 +328,7 @@ function shared.NewOutputs(source, db, colors, class, constants)
         local view = outputs.plate
         if not (view and view.visible) then return end
         view.width, view.height = width, height
-        Place(view)
+        Place(view, true)
         if view.nativeMaximum then view.nativeAuras.Sync(view.nativeMaximum) end
     end
 

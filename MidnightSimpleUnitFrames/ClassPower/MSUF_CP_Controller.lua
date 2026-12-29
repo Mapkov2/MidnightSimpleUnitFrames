@@ -1956,7 +1956,7 @@ CP.RefreshLayoutCurrent = function(refreshScale)
     if maxP <= 0 then
         return false
     end
-    if not CP_Layout(playerFrame, maxP, cpHeight, CP.powerType) then return false end
+    if not CP_Layout(playerFrame, maxP, cpHeight, CP.powerType, true) then return false end
     CP.RefreshDruidFormStack("class")
     if CP.ironfur and CP.ironfur.InvalidateLayout then
         CP.ironfur.InvalidateLayout()

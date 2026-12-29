@@ -631,6 +631,49 @@ local function VerifyMirrors(n)
         end
     end
 end
+do
+    local resize = combo.core.Require("MSUF_ClassPower_RefreshLayout", "mirror test")
+    local oldCharge, oldShape, oldWidth = charged, comboBars.classPowerShape, comboBars.targetClassPowerWidth
+    local function CheckBackground(expected, alpha)
+        for name, row in pairs({ player = slots, target = copies, plate = plateBars }) do
+            local r, g, b, a = row[4]._bg:GetVertexColor()
+            assert(r == expected[1] and g == expected[2] and b == expected[3] and a == alpha,
+                name .. " lost the combo point background")
+        end
+    end
+    local function CheckPlacement(width, color, alpha)
+        CheckBackground(color, alpha)
+        reads = 0
+        comboBars.targetClassPowerWidth = width
+        combo.core.ClassPowerConfig.PlaceTarget()
+        setPlate(plate, width, 7)
+        assert(math.abs(copies[4]:GetParent():GetWidth() - width) < 1, "target width did not change")
+        assert(math.abs(plateBars[4]:GetParent():GetWidth() - width) < 1, "plate width did not change")
+        assert(resize())
+        assert(reads == 0, "placing charged pips reread combo points")
+        CheckBackground(color, alpha)
+    end
+    charged = { 4 }
+    combo.world:FireEvent("UNIT_POWER_POINT_CHARGE", "player")
+    CheckPlacement(137, { green[1] * .45, green[2] * .45, green[3] * .45 }, 1)
+    local custom = { .8, .7, .1 }
+    comboDB.general.classPowerBgColorOverrides.CHARGED = custom
+    comboBars.classPowerShape = "CIRCLE"
+    comboBars.chargedComboPointBgMode, comboBars.chargedComboPointBgAlpha = "custom", .7
+    update()
+    CheckPlacement(159, custom, .7)
+    VerifyMirrors(4)
+    CheckBackground(black, 1)
+    VerifyMirrors(3)
+    CheckBackground(custom, .7)
+    charged = {}
+    combo.world:FireEvent("UNIT_POWER_POINT_CHARGE", "player")
+    CheckBackground(black, 1)
+    charged, comboBars.classPowerShape, comboBars.targetClassPowerWidth = oldCharge, oldShape, oldWidth
+    comboBars.chargedComboPointBgMode, comboBars.chargedComboPointBgAlpha = nil, nil
+    comboDB.general.classPowerBgColorOverrides.CHARGED = nil
+    update()
+end
 VerifyMirrors(4)
 reads = 0
 setPlate(plate, 148, 8)

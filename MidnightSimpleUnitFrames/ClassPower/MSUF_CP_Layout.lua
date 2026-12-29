@@ -382,7 +382,7 @@ builders.LAYOUT = function(E)
 
     --- Stage 8: place the pips (shape mode) or the row segments and their
     --- tick separators, then hide every bar and tick past maxPower.
-    function Layout.PlaceBars()
+    function Layout.PlaceBars(keepBackgrounds)
         local maxPower, h, b = pass.maxPower, pass.h, pass.b
         local shapeInfo, shapeMode, fillReverse = pass.shapeInfo, pass.shapeMode, pass.fillReverse
         local pixel, framePixels = pass.pixel, pass.widthPixels
@@ -417,7 +417,7 @@ builders.LAYOUT = function(E)
                             bar._bg:SetTexture(shapeBg)
                             bar._bg._msufCPTexturePath = shapeBg
                         end
-                        CP_LayoutBackground(bar._bg, bgR, bgG, bgB, bgA)
+                        if not keepBackgrounds then CP_LayoutBackground(bar._bg, bgR, bgG, bgB, bgA) end
                     end
                     if fillReverse then
                         bar:SetPoint("TOPRIGHT", CP.container, "TOPRIGHT", -(rightInset + xPos) * pixel, 0)
@@ -452,7 +452,7 @@ builders.LAYOUT = function(E)
                         bar:SetPoint("TOPLEFT", CP.container, "TOPLEFT", xPos * pixel, 0)
                     end
                     bar:SetSize(thisW * pixel, h)
-                    CP_LayoutBackground(bar._bg, bgR, bgG, bgB, bgA)
+                    if not keepBackgrounds then CP_LayoutBackground(bar._bg, bgR, bgG, bgB, bgA) end
                     CP_LayoutShown(bar, true)
                     if tickPixels > 0 and i < maxPower then
                         local tick = CP.ticks[i]
@@ -546,7 +546,7 @@ builders.LAYOUT = function(E)
     --- Applies size, anchor, segment placement, tick separators, and outline.
     --- This is warm-path code: it can run often during option changes, but it
     --- must not be called for every power value update.
-    local function CP_Layout(playerFrame, maxPower, height, powerType)
+    local function CP_Layout(playerFrame, maxPower, height, powerType, geometryOnly)
         if not CP.container or maxPower <= 0 then return end
         if not Layout.Gate(playerFrame, maxPower, height, powerType) then return end
         Layout.Prepare()
@@ -570,7 +570,8 @@ builders.LAYOUT = function(E)
         Layout.Outline()
         Layout.Metrics()
         Layout.Surface()
-        Layout.PlaceBars()
+        -- Moving a row does not replay the source painter's charged backgrounds.
+        Layout.PlaceBars(geometryOnly and (CP.source or CP).chargedAny)
         Layout.Finish()
         return true
     end
