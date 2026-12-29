@@ -466,9 +466,7 @@ Choice("duration-direction", "Bar fill", function() return CP().DURATION_BAR_DIR
 local function PandemicOn(item) return item.placed.pandemicEnabled == true end
 local function PandemicReason(item) return W.TurnOnReason("Show Pandemic State", function() return PandemicOn(item) end) end
 Flag("pandemic.enabled", "Show Pandemic State", "pandemicEnabled", false, "AURAS3_TARGET_DOT_PANDEMIC", true,
-    { "12.1 Pandemic state", "Disabled by default. On 12.1.0 Blizzard's native implementation enables a per-frame OnUpdate for each visible aura button " ..
-            "as soon as that aura has a calculated pandemic window; this can begin before the warning becomes visible. 12.1.5 and WoW Forever use a " ..
-            "native timer instead." })
+    { "Pandemic window", "Highlights the DoT icon when you can refresh the effect without losing any remaining duration." })
 Choice("pandemic.style", "Style", function() return PANDEMIC_STYLE_VALUES end, "pandemicStyle", "BORDER",
     "AURAS3_TARGET_DOT_PANDEMIC_STYLE", true, PandemicOn, PandemicReason)
 Custom("style", "appearance.pandemic.blend", ALL, function(ctx, _, item, C, Apply)
@@ -564,9 +562,8 @@ Custom("style", "effect.only-during-pandemic-window", ALL, function(ctx, _, item
     return { kind = "toggle", label = "Only during Pandemic window", get = function() return item.frame.onlyInPandemicWindow == true end,
         set = Strict(C, item, Apply, "AURAS3_TARGET_DOT_EFFECT_PANDEMIC_ONLY", true),
         meta = CMeta(ctx, "effect.only-during-pandemic-window"),
-        tip = { "Pandemic-only Full-Frame effect", "Shows this effect only while a tracked DoT is in its native Pandemic window. Multiple DoTs in " ..
-                "Pandemic can intensify the same effect. On 12.1.0 Blizzard runs an OnUpdate on each visible aura button while its Pandemic timing is " ..
-                "available; 12.1.5 and WoW Forever use a native timer instead." } }
+        tip = { "Full-frame effect",
+            "Shows the effect only while at least one tracked DoT is in its Pandemic window. Multiple DoTs can make the effect stronger." } }
 end)
 
 -- Behavior > Ordering (the sort lane follows the container's aura type; Dots on target are always harmful)

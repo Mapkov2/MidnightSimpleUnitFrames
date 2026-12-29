@@ -3590,7 +3590,6 @@ L["Zoom changes only this preview, not your Aura settings."] = "Zoom changes onl
 
 -- Menu localization pass 2026-08-06 (part 2): dropdown values, tooltips and labels routed through Tr() that the coverage extractor could not see.
 L["+ Value"] = "+ Value"
-L["12.1 Pandemic state"] = "12.1 Pandemic state"
 L["Absorb (negative)"] = "Absorb (negative)"
 L["Absorb (positive)"] = "Absorb (positive)"
 L["Add enemy debuff"] = "Add enemy debuff"
@@ -3651,7 +3650,9 @@ L["Curated Retail 12.0+ and 12.1 DoT auras. Tracking is restricted to this UnitF
 L["Curated DoT auras for this game version. Tracking is restricted to this UnitFrame's unit and your own aura source; Boss settings bind separately to boss1 through boss5."] = "Curated DoT auras for this game version. Tracking is restricted to this UnitFrame's unit and your own aura source; Boss settings bind separately to boss1 through boss5."
 L["Custom Spell ID"] = "Custom Spell ID"
 L["Dark Border"] = "Dark Border"
-L["Disabled by default. On 12.1.0 Blizzard's native implementation enables a per-frame OnUpdate for each visible aura button as soon as that aura has a calculated pandemic window; this can begin before the warning becomes visible. 12.1.5 and WoW Forever use a native timer instead."] = "Disabled by default. On 12.1.0 Blizzard's native implementation enables a per-frame OnUpdate for each visible aura button as soon as that aura has a calculated pandemic window; this can begin before the warning becomes visible. 12.1.5 and WoW Forever use a native timer instead."
+L["Highlights the DoT icon when you can refresh the effect without losing any remaining duration."] = "Highlights the DoT icon when you can refresh the effect without losing any remaining duration."
+L["Full-frame effect"] = "Full-frame effect"
+L["Shows the effect only while at least one tracked DoT is in its Pandemic window. Multiple DoTs can make the effect stronger."] = "Shows the effect only while at least one tracked DoT is in its Pandemic window. Multiple DoTs can make the effect stronger."
 L["Dispellable by Group"] = "Dispellable by Group"
 L["Dispellable by Me (Raid)"] = "Dispellable by Me (Raid)"
 L["Dispellable by group"] = "Dispellable by group"
