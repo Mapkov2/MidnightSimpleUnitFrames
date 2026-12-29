@@ -142,6 +142,36 @@ do
     assert(mw:Select("opt_misc"))
 end
 
+-- The reset question names every section whose settings the reset puts back, and no other.
+for _, page in ipairs({ "opt_misc", "gameplay" }) do
+    assert(mw:Select(page))
+    mw:RunTimers()
+    local sections, rows, named = M.cache[page].sections, {}, {}
+    for _, section in pairs(sections) do M.Widgets.EnsureSectionContent(section) end
+    for _, record in ipairs(M.RuntimeControlCatalog.GetRecords()) do
+        local root, key = tostring(record.pageKey == page and record.settingKey):match("^(%w+)%.(%w+)$")
+        if root then
+            local section = M.RuntimeControlCatalog.Get(record.controlId).widget
+            while not section._msuf2SectionId do section = section:GetParent() end
+            rows[#rows + 1], named[section._msuf2SearchTitle] = { root, key }, true
+            env.MSUF_DB[root][key] = "edited"
+        end
+    end
+    local question = M.BuildPageResetWarning(page)
+    Reset(page)
+    for _, row in ipairs(rows) do
+        assert(env.MSUF_DB[row[1]][row[2]] ~= "edited", "the reset of " .. page .. " left " .. row[2])
+    end
+    for _, section in pairs(sections) do
+        local title = section._msuf2SearchTitle
+        assert((question:find(M.Tr(title), 1, true) ~= nil) == (named[title] == true),
+            "the reset question of " .. page .. (named[title] and " leaves out " or " names ") .. title .. ": " .. question)
+    end
+end
+assert(M.BuildPageResetWarning("modules"):find("This resets MSUF Style for the active profile.", 1, true),
+    "the reset question of Modules names more than MSUF Style")
+assert(mw:Select("opt_misc"))
+
 -- A held slider or an open color picker owns the cursor: Undo and Redo wait for its commit, so each step keeps its own change.
 do
     Fresh()

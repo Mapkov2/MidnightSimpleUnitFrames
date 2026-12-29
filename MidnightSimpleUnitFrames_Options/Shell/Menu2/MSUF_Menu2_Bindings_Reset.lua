@@ -25,6 +25,7 @@ local UNIT_PAGE_RESETS = { uf_player = { unit = "player", label = "Player" }, uf
     uf_targettarget = { unit = "targettarget", label = "Target of Target" }, uf_focustarget = { unit = "focustarget", label = "Focus Target" },
     uf_focus = { unit = "focus", label = "Focus" }, uf_boss = { unit = "boss", label = "Boss Frames" }, uf_arena = { unit = "arena", label = "Arena Frames" },
     uf_pet = { unit = "pet", label = "Pet" }, uf_pettarget = { unit = "pettarget", label = "Pet Target" } }
+-- summary: what the question names, a text or the titles of the page's sections with settings to reset.
 local function ResetInfo(label, kind, summary)
     return { label = label, kind = kind, summary = summary }
 end
@@ -46,12 +47,12 @@ local PAGE_RESET_INFO = {
     opt_castbar = ResetInfo("Castbar", "castbar", "global castbar behavior, textures, boss castbar and interrupt indicator settings"),
     opt_colors = ResetInfo("Colors", "colors",
         "frame colors, group-frame colors, class/NPC colors, power colors, castbar colors, aura colors and gameplay color settings"),
-    opt_misc = ResetInfo("Miscellaneous", "misc",
-        "language/menu behavior, update pacing, tooltips, Blizzard-frame handling, minimap icon, sounds and range-fade settings"),
+    opt_misc = ResetInfo("Miscellaneous", "misc", { "Language", "Menu behavior", "MapkoSkin", "Startup", "Nickname integration",
+        "External Edit Mode", "Frame highlights", "Unit frame tooltips", "Blizzard frames" }),
     classpower = ResetInfo("Class resources", "classpower",
         "class-resource layout, behavior, style, auto-hide, detached power bar and alternative mana settings"),
-    gameplay = ResetInfo("Gameplay", "gameplay", "gameplay enhancement settings such as combat text, crosshair and click-cast behavior"),
-    modules = ResetInfo("Modules", "modules", "optional style/module settings such as MSUF Style and dropdown style"),
+    gameplay = ResetInfo("Gameplay", "gameplay", { "Combat Timer", "Combat Enter/Leave", "Class-specific toggles", "Combat Crosshair" }),
+    modules = ResetInfo("Modules", "modules", "MSUF Style"),
     profiles = ResetInfo("Profiles", "profile", "the entire active profile"),
 }
 for pageKey, info in pairs(UNIT_PAGE_RESETS) do
@@ -635,6 +636,13 @@ function M.PageHasReset(pageKey)
     if provider then return provider.canReset(pageKey) == true end
     return PAGE_RESET_INFO[pageKey or ""] ~= nil
 end
+local function ResetSummary(info, title)
+    if info.summaryFormat then return Fmt(info.summaryFormat, M.Tr(info.label or title)) end
+    if type(info.summary) ~= "table" then return M.Tr(info.summary or title) end
+    local names = {}
+    for i, section in ipairs(info.summary) do names[i] = M.Tr(section) end
+    return table.concat(names, ", ")
+end
 function M.BuildPageResetWarning(pageKey)
     local provider = PageResetProviders[pageKey]
     local providerWarning = provider and M.ProviderPageResetWarning(pageKey, provider, PAGE_RESET_INFO[pageKey] ~= nil)
@@ -655,8 +663,7 @@ function M.BuildPageResetWarning(pageKey)
         M.Tr("Reset %s to defaults?\n\nThis resets %s for the active profile. Defaults are read from the current MSUF factory profile, so future " ..
             "default changes are used automatically."),
         tostring(title),
-        tostring(info.summaryFormat and Fmt(info.summaryFormat, M.Tr(info.label or title))
-            or (M.Tr and M.Tr(info.summary or title)) or info.summary or title)
+        ResetSummary(info, title)
     )
 end
 function M.ResetPageToDefaults(pageKey)
