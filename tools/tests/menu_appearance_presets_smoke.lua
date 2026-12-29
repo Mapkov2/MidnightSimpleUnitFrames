@@ -49,6 +49,42 @@ assert(#choices == #expected, 'appearance dropdown lost its legacy choices')
 for i, value in ipairs(expected) do assert(choices[i].value == value, 'missing preset: ' .. value) end
 local general = M.GetGeneralDB()
 local theme = M.Theme
+-- A first Custom selection must paint exactly like saving the blue shown by the picker.
+do
+    local function FreshTheme()
+        local ns = { MSUF2 = { Lines = M.Lines, GetGeneralDB = M.GetGeneralDB }, ApplyClassicMenuTheme = world.options.ApplyClassicMenuTheme }
+        assert(world:LoadFile(root .. '/MidnightSimpleUnitFrames_Options/Shell/Menu2/MSUF_Menu2_Theme_Tokens.lua',
+            'MidnightSimpleUnitFrames_Options', ns))
+        local t = ns.MSUF2.Theme
+        t.ApplyMenuAccent()
+        return t
+    end
+    assert(general.menuAccentColor == nil)
+    for material, takesTint in pairs({ classicGlass = true, midnightBlue = true, modernMSUF = false, midnightDark = false }) do
+        style.set(material)
+        accent.set('custom')
+        local r, g, b = swatch:GetRGB()
+        assert(theme.MenuAccentRGBToHex(r, g, b) == '3b82f6')
+        swatch._msuf2OnColorChanged(r, g, b)
+        assert(general.menuAccentColor == nil, 'confirming the default swatch wrote a new color')
+        assert(theme.MenuAccentSignature(general) == 'custom:3b82f6', material .. ': missing first custom accent')
+        general.menuAccentTintSurfaces = true
+        local first = FreshTheme()
+        assert(first.menuAppearancePreset == material, material .. ': wrong material after reload')
+        local expectedAccent = takesTint and 'custom:3b82f6+tint' or 'custom:3b82f6'
+        assert(first._menuAccentApplied == expectedAccent, material .. ': wrong first custom tint')
+        assert(general.menuAccentColor == nil)
+        general.menuAccentColor = '3b82f6'
+        local saved = FreshTheme()
+        assert(first._menuAccentApplied == saved._menuAccentApplied, material)
+        for _, key in ipairs({'accent', 'panel'}) do
+            for i = 1, 3 do
+                assert(first.colors[key][i] == saved.colors[key][i], material .. ': wrong first custom ' .. key)
+            end
+        end
+        general.menuAccentColor = nil
+    end
+end
 local default = flavor == 'Forever' and 'classicGlass' or 'modernMSUF'
 assert(theme.GetMenuAppearancePreset(nil) == default and theme.GetMenuAppearancePreset({}) == default)
 assert(theme.GetMenuAppearancePreset({menuAppearancePreset = 'unknown'}) == default)

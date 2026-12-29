@@ -599,6 +599,10 @@ function T.MenuAccentRehueLiteral(color)
     end
     return color
 end
+function T.MenuCustomAccentHex(hex)
+    if hex == nil then return "3b82f6" end
+    return hex
+end
 function T.MenuAccentHexToRGB(hex)
     local r, g, b = tostring(hex or ""):match("^%s*#?(%x%x)(%x%x)(%x%x)%s*$")
     if not r then return nil end
@@ -646,7 +650,7 @@ function T.MenuAccentSignature(g)
         local r, _, _, class = PlayerClassAccent()
         if r then return "class:" .. tostring(class) .. suffix end
     elseif mode == "custom" then
-        local hex = type(g) == "table" and g.menuAccentColor or nil
+        local hex = T.MenuCustomAccentHex(g.menuAccentColor)
         if T.MenuAccentHexToRGB(hex) then return "custom:" .. tostring(hex):lower() .. suffix end
     elseif mode ~= nil and T.MENU_ACCENT_PRESETS[mode] then
         return "preset:" .. tostring(mode) .. suffix
@@ -689,7 +693,7 @@ function T.ApplyMenuAccent()
         r, gr, b = PlayerClassAccent()
     else
         local presetHex = T.MENU_ACCENT_PRESETS[g.menuAccent]
-        r, gr, b = T.MenuAccentHexToRGB(presetHex or g.menuAccentColor)
+        r, gr, b = T.MenuAccentHexToRGB(presetHex or T.MenuCustomAccentHex(g.menuAccentColor))
     end
     if not r then return sig end
     -- Keep murky picks readable, then dim every non-midnight pick before

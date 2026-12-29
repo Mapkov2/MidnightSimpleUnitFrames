@@ -432,7 +432,7 @@ function MiscSection.MenuAccent(s)
         { "color", "setting.menuAccentColor", nil, { "Custom accent color" },
         companionWrites = { "general.mapkoSkinMenus" },
         get = function()
-            local r, g2, b2 = T.MenuAccentHexToRGB(ReadG("menuAccentColor", "3b82f6"))
+            local r, g2, b2 = T.MenuAccentHexToRGB(T.MenuCustomAccentHex(ReadG("menuAccentColor")))
             if not r then r, g2, b2 = 0.231, 0.510, 0.965 end
             return r, g2, b2
         end,
