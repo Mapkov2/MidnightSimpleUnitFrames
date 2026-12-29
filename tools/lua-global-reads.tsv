@@ -295,6 +295,7 @@ StaticPopup_IsAnyDialogShown	api	StaticPopup.lua on all five clients, returns wh
 StaticPopup_ShowCustomGenericConfirmation	api	Blizzard client API
 StaticPopup_ShowCustomGenericInputBox	api	Blizzard client API
 TARGET	constant	Blizzard constant/shared value; upstream/live:Blizzard_UnitPopupShared/UnitPopupSharedButtonMixins.lua:299 defines or uses this global
+TargetFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TargetFrame.xml:549 defines or uses this global
 TextureKitConstants	constant	Blizzard UI constant, enum or shared string
 TotemFrame	frame	Blizzard UI frame or font object; upstream/live:Blizzard_UnitFrame/Mainline/TotemFrame.xml:57 defines or uses this global
 UIErrorsFrame	frame	Blizzard UI frame or object MSUF reads

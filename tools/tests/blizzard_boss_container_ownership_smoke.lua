@@ -14,6 +14,21 @@ env.hooksecurefunc = function(target, method, callback)
     if probe and method == "SetParent" then probe.hooks = probe.hooks + 1 end
     return hook(target, method, callback)
 end
+-- The natives of the target sounds; MSUF_Feature_TargetSound.lua binds them when it loads.
+local hasTarget, sounds = false, {}
+do
+    local exists = env.UnitExists
+    env.SOUNDKIT = setmetatable({ INTERFACE_SOUND_LOST_TARGET_UNIT = "lost", IG_CREATURE_AGGRO_SELECT = "hostile" },
+        { __index = env.SOUNDKIT })
+    env.PlaySound = function(kit) sounds[#sounds + 1] = kit end
+    env.UnitExists = function(unit)
+        if unit == "target" then return hasTarget end
+        return exists(unit)
+    end
+    env.UnitIsEnemy = function() return true end
+    env.IsTargetLoose = function() return false end
+    env.C_PlayerInteractionManager = { IsReplacingUnit = function() return false end }
+end
 world:Boot()
 local failure = world:FirstFailure()
 assert(not failure, failure and failure.message)
@@ -268,6 +283,31 @@ if flavor == "Mainline" then
     CheckPet("later summon", { pet = true, laterSummon = true, needsPlayer = true })
     CheckPet("late managed layout", { pet = true, laterSummon = true, lateLayout = true, needsPlayer = true })
     CheckPet("late detached layout", { pet = true, detached = true, lateLayout = true })
+end
+-- Blizzard's TargetFrame plays the target sounds itself while it is in use, also when only its Target of Target child
+-- is left to Blizzard. MSUF plays them for the frame it parked, which comes back with a reload only.
+do
+    local target = NativeFrame("TargetFrame")
+    target:RegisterEvent("PLAYER_TARGET_CHANGED")
+    env.TargetFrameToT = NativeFrame("TargetFrameToT", target)
+    env.ComboFrame = NativeFrame("ComboFrame", target)
+    db.general.playTargetSelectLostSounds = true
+    core.PublicGlobals.MSUF_TargetSoundDriver_ApplySetting()
+    for _, case in ipairs({
+        { "both native", true, true, "" }, { "target native", true, false, "" }, { "target of target native", false, true, "" },
+        { "both replaced", false, false, "hostile lost" }, { "handed back before a reload", true, true, "hostile lost" },
+    }) do
+        db.target.useBlizzardFrame, db.targettarget.useBlizzardFrame = case[2], case[3]
+        apply()
+        sounds = {}
+        for _, exists in ipairs({ true, false }) do
+            hasTarget = exists
+            world:FireEvent("PLAYER_TARGET_CHANGED")
+        end
+        local played = table.concat(sounds, " ")
+        assert(played == case[4], ("target sounds, %s: expected %q, played %q"):format(case[1], case[4], played))
+        assert(target:IsEventRegistered("PLAYER_TARGET_CHANGED") == (case[4] == ""), case[1] .. ": wrong owner of the target events")
+    end
 end
 local scope = compact and "native/legacy/compact, arena" or "native/legacy, absent compact containers"
 print("PASS Blizzard boss container ownership " .. flavor .. ": " .. scope .. ", combat, reparent and bounded apply")
