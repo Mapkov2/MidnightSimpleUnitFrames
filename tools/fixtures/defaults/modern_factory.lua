@@ -320,6 +320,13 @@ return {
         [7293] = {"number",112}, -- targettarget.width
     },
     Mainline = {
+        -- Retail Modern Raid UI uses the compact bottom-left raid buff layout.
+        [3869] = {"string","BOTTOMLEFT"}, -- gf_mythicraid.auras.buff.anchor
+        [3906] = {"number",42}, -- gf_mythicraid.auras.buff.x
+        [3907] = {"number",2}, -- gf_mythicraid.auras.buff.y
+        [5183] = {"string","BOTTOMLEFT"}, -- gf_raid.auras.buff.anchor
+        [5220] = {"number",42}, -- gf_raid.auras.buff.x
+        [5221] = {"number",2}, -- gf_raid.auras.buff.y
         [2635] = {"number",241.5}, -- focus.offsetY
         [4785] = {"number",11}, -- gf_party.hpFontSize
         [4788] = {"number",0}, -- gf_party.hpOffsetY

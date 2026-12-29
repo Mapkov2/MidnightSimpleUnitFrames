@@ -27,6 +27,8 @@ local world = World.New(root, { flavor = flavor, setup = function(env)
     end
 end })
 local C, env = world.core.Castbars, world.env
+-- Bind the active profile before setting options in either fixture world.
+world.core.PublicGlobals.MSUF_InitProfiles()
 world.core.Require("MSUF_EnsureDB", "castbar player options test")(true)
 local g = env.MSUF_DB.general
 g.showGCDBar, g.castbarShowPushback = false, false
@@ -822,6 +824,7 @@ Check(#world.errors == 0, table.concat(world.errors, "\n"))
 local fallback = World.New(root, { flavor = flavor, setup = function(api)
     api.UnitCastingDuration, api.UnitChannelDuration = nil, nil
 end })
+fallback.core.PublicGlobals.MSUF_InitProfiles()
 fallback.core.Require("MSUF_EnsureDB", "castbar fallback options test")(true)
 fallback.env.MSUF_DB.general.castbarFadeEnabled = true
 fallback.core.Require("MSUF_Castbars_OnSettingsChanged", "castbar fallback options test")()

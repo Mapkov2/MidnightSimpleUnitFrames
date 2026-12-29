@@ -33,10 +33,13 @@ local function Check(profile, mode)
 end
 local function Stages()
     local stages = {}
+    -- New empty anchor defaults extend the frozen repair-stage fixture.
+    local addedAnchors = { bars_04 = "gcdBarAnchor", bars_17 = "focusKickIconAnchor" }
     for id, row in pairs(S.stages) do
         stages[id] = {}
         for key, value in pairs(row.fields) do stages[id][key] = value[2] end
     end
+    for stage, key in pairs(addedAnchors) do stages[stage][key] = "none" end
     assert(H.Literal(stages) == H.Literal(ns.DefaultsSchema.SeedStages), 'historical repair seed stages differ')
 end
 local function Complete(profile)
