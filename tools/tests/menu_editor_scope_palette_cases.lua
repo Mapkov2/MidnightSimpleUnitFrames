@@ -141,6 +141,26 @@ return function(world, w)
         M.Widgets.OpenDropdown = dropdown
         picker.cancel:Click("LeftButton")
         assert(owner.r == 0 and owner.g == 1 and other.r == 0, "Cancel kept the colors submitted by Copy or switching targets")
+        -- The Editing list closes itself on Escape, so the next Escape belongs to the picker.
+        picker = M.Widgets.OpenColorContextPicker("RGB", { owner, other })
+        local selector = picker.selector
+        selector.GetLeft, selector.GetRight = function() return 100 end, function() return 400 end
+        selector.GetTop, selector.GetBottom = function() return 500 end, function() return 470 end
+        selector:Click("LeftButton")
+        assert(M.Widgets.IsDropdownOpen(selector), "the Editing list did not open")
+        for _, frame in ipairs(w.world.widgets.frames) do
+            if frame:GetName() == "MSUF2NativeDropdownList" then world.FireScript(frame, "OnKeyDown", "ESCAPE") break end
+        end
+        assert(not M.Widgets.IsDropdownOpen() and picker:IsShown(), "Escape closed more than the Editing list")
+        world.FireScript(picker, "OnKeyDown", "ESCAPE")
+        assert(not picker:IsShown(), "the closed Editing list swallowed the picker's Escape")
+        -- The picker can get the key first. Then it closes only its list.
+        picker = M.Widgets.OpenColorContextPicker("RGB", { owner, other })
+        selector:Click("LeftButton")
+        world.FireScript(picker, "OnKeyDown", "ESCAPE")
+        assert(not M.Widgets.IsDropdownOpen() and picker:IsShown(), "Escape closed the picker under its open list")
+        picker.cancel:Click("LeftButton")
+        selector.GetLeft, selector.GetRight, selector.GetTop, selector.GetBottom = nil, nil, nil, nil
     end
     local function OpenPicker(button)
         local open, panel = M.Widgets.OpenColorContextPicker
