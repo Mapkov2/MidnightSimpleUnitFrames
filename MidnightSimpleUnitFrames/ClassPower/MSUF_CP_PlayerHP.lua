@@ -685,6 +685,10 @@ local function ApplyBarOutline(outline)
     end
 end
 
+local function ClassBar()
+    if CP and not CP.placeOnly then return CP.container end
+end
+
 local function ResolveAnchor(playerFrame, mode)
     mode = tostring(mode or "CLASS_TOP"):upper()
     local power = playerFrame and playerFrame.targetPowerBar
@@ -692,7 +696,7 @@ local function ResolveAnchor(playerFrame, mode)
     if (mode == "POWER_TOP" or mode == "POWER_BOTTOM") and powerVisible then
         return power, mode
     end
-    local classAnchor = CP and CP.container
+    local classAnchor = ClassBar()
     if classAnchor and classAnchor.GetWidth and classAnchor:GetWidth() > 0 then
         if mode == "CLASS_BOTTOM" then return classAnchor, "CLASS_BOTTOM" end
         return classAnchor, "CLASS_TOP"
@@ -712,7 +716,8 @@ local function ResolveWidth(playerFrame, mode, manualWidth)
     elseif mode == "player" then
         width = playerFrame and playerFrame.GetWidth and playerFrame:GetWidth() or nil
     else
-        width = CP and CP.container and CP.container.GetWidth and CP.container:GetWidth() or nil
+        local classBar = ClassBar()
+        width = classBar and classBar.GetWidth and classBar:GetWidth() or nil
     end
     if not width or width < 20 then
         width = playerFrame and playerFrame.GetWidth and playerFrame:GetWidth() or 160

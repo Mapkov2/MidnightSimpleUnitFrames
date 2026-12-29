@@ -1056,6 +1056,120 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla" }) do
 end
 print("PASS a unit frame anchored to the class resource leaves it free in combat")
 
+-- Elements anchored to the class resource (GCD bar, Focus interrupt icon, timers, totems) hold its place while a form hides it,
+-- from a login outside Cat Form on, and need no move when the resource comes back during a fight.
+for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "Mists" }) do
+    local form = 0
+    local druid = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(h)
+        MenuWorld.ApplyCoreTocMetadata(h.world)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.UnitClass = function() return "Druid", "DRUID", 11 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 2 end
+        e.GetShapeshiftFormID = function() return form end
+        e.UnitHasVehicleUI = function() return false end
+        e.UnitPowerType = function() return form == 1 and 3 or 0, form == 1 and "ENERGY" or "MANA" end
+        e.UnitPowerMax = function(_, kind) return kind == 4 and 5 or 100 end
+        e.UnitPower = function(_, kind) return kind == 4 and 3 or 50 end
+        e.GetComboPoints = function() return 3 end
+        local create = e.CreateFrame
+        e.CreateFrame = function(kind, name, ...)
+            local frame = create(kind, name, ...)
+            if name == "MSUF_ClassPowerContainer" then e[name] = frame end
+            return frame
+        end
+    end })
+    local UF, db = druid.UF, druid.UF.Config.GetDB()
+    db.bars.showClassPower = true
+    -- Player Power matches the width of the shown class resource; its own width is due while there is none.
+    db.player.showPowerBar, db.player.powerBarDetached, db.player.detachedPowerBarWidth = true, true, 130
+    db.player.detachedPowerBarSyncClassPower, db.player.detachedPowerBarAnchorToClassPower = true, false
+    -- The extra Player health bar stands on the Player frame until the character has a class resource.
+    db.bars.playerHPBarEnabled, db.bars.classPowerWidthMode, db.bars.classPowerWidth = true, "custom", 120
+    assert(UF.Factory.SpawnAll(), "the unit frames did not spawn")
+    local power = UF.frames.player.targetPowerBar
+    local rebuild = druid.core.Require("MSUF_ClassPower_Refresh", "class resource follower test")
+    rebuild()
+    druid:RunTimers()
+    local function Container()
+        for _, frame in ipairs(druid.widgets.frames) do
+            if frame:GetName() == "MSUF_ClassPowerContainer" then return frame end
+        end
+    end
+    assert(not Container(), flavor .. ": caster form built a class resource nothing hangs on")
+    local health = UF.PlayerHP.State.frame
+    local function HealthOn(region, width, label)
+        assert(select(2, health:GetPoint(1)) == region and health:GetWidth() == width,
+            ("%s: the extra health bar is %s wide or on another bar %s"):format(flavor, health:GetWidth(), label))
+    end
+    HealthOn(UF.frames.player, UF.frames.player:GetWidth(), "without a class resource")
+    local registry = druid.core.EditModeController.Registry
+    local host = druid.env.CreateFrame("Frame", nil, druid.env.UIParent)
+    local marker = registry.AnchorParent(host, "classpower", "CENTER")
+    local home
+    local function PowerWidth(label, own)
+        local shown = Container():IsShown()
+        local width = shown and Container():GetWidth() or own or 130
+        assert(power:GetWidth() == width, ("%s: Player Power is %s wide %s, wants %s"):format(flavor, power:GetWidth(), label, width))
+        assert(not shown or width ~= 130, "fixture: the class resource has Player Power's own width")
+    end
+    local function Follows(label, dx)
+        local container = assert(Container(), flavor .. ": the class resource has no place " .. label)
+        local point, _, relative, x, y = marker:GetPoint(1)
+        home = home or x
+        assert(point == "CENTER" and relative == "BOTTOMLEFT" and x == home + (dx or 0) and select(2, container:GetCenter()) == y,
+            ("%s: the follower stands at %s %s, %s %s"):format(flavor, relative, tostring(x), tostring(y), label))
+    end
+    local function Form(id, label, dx)
+        form = id
+        druid:Event("UPDATE_SHAPESHIFT_FORM")
+        druid:Event("UNIT_DISPLAYPOWER", "player")
+        druid:RunTimers()
+        assert(Container():IsShown() == (id == 1), flavor .. ": wrong combo points " .. label)
+        Follows(label, dx)
+    end
+    Follows("before the first Cat Form")
+    rebuild()
+    PowerWidth("beside a followed resource never shown")
+    HealthOn(UF.frames.player, UF.frames.player:GetWidth(), "beside a followed resource never shown")
+    db.player.detachedPowerBarWidth = 180
+    UF.Config.Refresh()
+    assert(UF.Apply("player"))
+    PowerWidth("after its own width changed", 180)
+    db.player.detachedPowerBarWidth = 130
+    UF.Config.Refresh()
+    assert(UF.Apply("player"))
+    Form(1, "in Cat Form")
+    PowerWidth("in Cat Form")
+    HealthOn(Container(), 120, "in Cat Form")
+    assert((Container():GetCenter()) == home, flavor .. ": the follower stands off the class resource")
+    Form(0, "after leaving Cat Form")
+    PowerWidth("after leaving Cat Form")
+    local moves, setPoint = 0, marker.SetPoint
+    marker.SetPoint = function(...) moves = moves + 1 return setPoint(...) end
+    druid:EnterCombat()
+    Form(1, "in Cat Form in combat")
+    Form(0, "after leaving Cat Form in combat")
+    druid:LeaveCombat()
+    druid:RunTimers()
+    Follows("after combat")
+    assert(moves == 0, flavor .. ": a form change moved the follower")
+    -- The hidden place follows its settings.
+    db.bars.classPowerOffsetX = (tonumber(db.bars.classPowerOffsetX) or 0) + 30
+    rebuild()
+    Follows("beside a hidden resource moved 30 px", 30)
+    db.bars.showClassPower = false
+    rebuild()
+    assert(select(3, marker:GetPoint(1)) == "CENTER", flavor .. ": the follower kept the place of a disabled class resource")
+    db.bars.showClassPower = true
+    rebuild()
+    Follows("after switching the class resource on again", 30)
+    registry.ReleaseAnchor(host)
+    assert(#druid.eventErrors == 0, tostring(druid.eventErrors[1]))
+end
+print("PASS elements anchored to the class resource keep their place while a form hides it")
+
 -- Destruction shards: a partly filled first shard is not an empty bar.
 do
     local fragments, spec = 0, 3

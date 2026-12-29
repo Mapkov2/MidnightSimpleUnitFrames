@@ -283,8 +283,13 @@ local function AnchorChanged(unit)
     Registry.RefreshAnchor(unit)
 end
 
+-- Lets a provider keep the place of a hidden frame only while something hangs on it.
+local function IsFollowed(key)
+    return followers[key] ~= nil
+end
+
 local function Listen(on)
-    MSUF.UF.RefreshAnchor = on and AnchorChanged or nil
+    MSUF.UF.RefreshAnchor, MSUF.UF.IsAnchorFollowed = on and AnchorChanged or nil, on and IsFollowed or nil
     local fn = on and MSUF.Require("MSUF_EventBus_Register", EVENT_KEY) or MSUF.Require("MSUF_EventBus_Unregister", EVENT_KEY)
     if on then Registry.RegisterChangeListener(EVENT_KEY, Changed) else Registry.UnregisterChangeListener(EVENT_KEY) end
     fn("PLAYER_ENTERING_WORLD", EVENT_KEY, OnAnchorEvent)

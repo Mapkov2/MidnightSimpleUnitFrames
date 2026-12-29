@@ -174,6 +174,7 @@ local function CP_MountEbonMight(bar)
     return mounted
 end
 
+--- Player Power and Edit Mode use the hidden bar itself, with its width.
 local function CP_ShouldMaintainHiddenAnchor(forEditMode)
     local b = _cpDB.bars or {}
     if forEditMode == true and MSUF_UnitEditModeActive == true
@@ -187,9 +188,17 @@ local function CP_ShouldMaintainHiddenAnchor(forEditMode)
     return b.showClassPower ~= false
 end
 
+--- An element anchored through Edit Mode's registry needs the place only.
+local function CP_IsPlaceFollowed()
+    local followed = MSUF.UF.IsAnchorFollowed
+    return followed ~= nil and followed("classpower") and (_cpDB.bars or {}).showClassPower ~= false
+end
+
+--- Answers whether the hidden bar was laid out, and whether for Player Power or Edit Mode.
 local function CP_EnsureHiddenAnchorGeometry(playerFrame, cpHeight, forEditMode)
     if not (playerFrame and CP_Create and CP_EnsureBars and CP_Layout) then return false end
-    if not CP_ShouldMaintainHiddenAnchor(forEditMode) then return false end
+    local maintained = CP_ShouldMaintainHiddenAnchor(forEditMode)
+    if not maintained and not CP_IsPlaceFollowed() then return false end
 
     CP_Create(playerFrame)
 
@@ -201,11 +210,7 @@ local function CP_EnsureHiddenAnchorGeometry(playerFrame, cpHeight, forEditMode)
     CP_Layout(playerFrame, maxP, cpHeight, CP.powerType)
     CP._pf = playerFrame
     CP._layoutH = cpHeight
-
-    if CP.container then
-        CP.container._msufAnchorOnly = true
-    end
-    return true
+    return true, maintained
 end
 
 local function CP_CDMWidthResolveFrame(frameName)
