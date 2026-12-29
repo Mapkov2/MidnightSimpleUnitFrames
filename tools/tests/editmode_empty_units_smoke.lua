@@ -716,6 +716,20 @@ do
         methods.SetFormattedText = setFormattedText
     end
     -- An applied option or a font pass runs the live elements over an open sample; the sample stands again after it.
+    db.general.powerColorMode = "power"
+    db.general.powerColorOverrides = { MANA = { 1, 0, 0 } }
+    for _, family in ipairs(FAMILIES) do
+        local conf = db[family[1]]
+        conf.opacityEnabled, conf.powerBarAlpha = true, 0.37
+    end
+    core.UF.Config.Refresh()
+    local function CheckMana(family, place)
+        local bar = core.UF.frames[family[1] .. "1"].targetPowerBar
+        local color = bar.color
+        assert(bar:IsShown() and color[1] == 1 and color[2] == 0 and color[3] == 0 and color[4] == 0.37,
+            ("%s %s Mana RGBA: %s"):format(family[1], place, table.concat(color, ", ")))
+        assert(bar:GetAlpha() == 1 and bar:GetStatusBarTexture():GetAlpha() == 1, "power opacity applied twice")
+    end
     local APPLIES = {
         { "an applied frame option", function(family)
             core.ApplyService.RequestUnitDomains(family[1], "TEST_FRAME", { applyUnit = true, preview = true })
@@ -737,8 +751,10 @@ do
                 if place == "page" then Page(family, true) else assert(EM2.State.Enter("player")); settle() end
                 local open = Sample(family)
                 assert(open ~= closed, family[1] .. ": no sample on the " .. place)
+                CheckMana(family, place)
                 apply[2](family)
                 settle()
+                CheckMana(family, place)
                 assert(Sample(family) == open, ("%s sample on the %s after %s: %s, was %s"):format(
                     family[1], place, apply[1], Sample(family), open))
                 if place == "page" then Page(family, false) else EM2.State.Exit("save"); settle() end

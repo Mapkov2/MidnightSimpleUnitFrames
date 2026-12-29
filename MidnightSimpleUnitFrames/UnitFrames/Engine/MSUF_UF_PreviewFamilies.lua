@@ -16,10 +16,12 @@ local type, tonumber = type, tonumber
 local FILE = "UnitFrames/Engine/MSUF_UF_PreviewFamilies.lua"
 -- The health element loads before this file; Edit Mode's controller loads before every element.
 local RefreshHealthBarColor = MSUF.Require("MSUF_UFCore_RefreshHealthBarColor", FILE)
+local GetResolvedPowerColor = MSUF.Require("MSUF_GetResolvedPowerColor", FILE)
 local EditModeController = MSUF.Optional("MSUF_EM2")
 local REFRESH_ELEMENTS = { "LoadConditions", "Health", "Power", "Prediction", "Text", "NameText", "HealthText", "PowerText", "Portrait", "Borders" }
 local ALPHA_ELEMENTS = { "Alpha" }
 local BOSS_PREVIEW_ABSORB = 125000
+local PREVIEW_MANA = 240000
 local LoadConditions = assert(UF.elements.LoadConditions, "MSUF: missing required dependency 'LoadConditions' required by PreviewFamilies")
 -- The samples paint regions of live elements, so they write through the caches those elements read.
 local ShownPlain, ApplyText = MSUF.Apply.ShownPlain, MSUF.Apply.Text
@@ -206,8 +208,6 @@ local function ApplyBossPreviewFrameData(frame, index)
   index = tonumber(index) or 1
   local hpMax = 1000000
   local hp = index == 1 and 550000 or 720000
-  local powerMax = 240000
-  local power = powerMax
 
   frame._msufBossPreviewForced = true
   if UF.RefreshBossTargetPreview then UF.RefreshBossTargetPreview(frame) end
@@ -221,9 +221,8 @@ local function ApplyBossPreviewFrameData(frame, index)
   SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a, HealthSampleAlpha(frame))
   UF.elements.Health.PaintSampleBackgroundValue(frame, hp / hpMax)
   frame._msufAlphaLastHP = nil
-  if frame.MSUFSpec.power.enabled then SetBarPreview(frame.targetPowerBar, power, powerMax, 0.05, 0.64, 0.92) end
   if UF.ApplyPredictionPreview then UF.ApplyPredictionPreview(frame, BossPreviewPercent(frame.MSUFUnitKey)) end
-  ApplyBossPreviewText(frame, hp, hpMax, power, powerMax)
+  ApplyBossPreviewText(frame, hp, hpMax, PREVIEW_MANA, PREVIEW_MANA)
 end
 
 local function InvalidateBossPreviewBar(bar, restoreFill)
@@ -334,8 +333,6 @@ local function ApplyArenaPreviewFrameData(frame, index)
   local pct = ARENA_PREVIEW_HP_PERCENT[index] or 65
   local hpMax = 1000000
   local hp = math.floor(hpMax * pct / 100)
-  local powerMax = 240000
-  local power = powerMax
 
   frame._msufArenaPreviewForced = true
   local state = frame._msufUnitState
@@ -354,8 +351,8 @@ local function ApplyArenaPreviewFrameData(frame, index)
   SetBarPreview(frame.hpBar or frame.Health, hp, hpMax, r, g, b, a, HealthSampleAlpha(frame))
   UF.elements.Health.PaintSampleBackgroundValue(frame, hp / hpMax)
   frame._msufAlphaLastHP = nil
-  if frame.MSUFSpec.power.enabled then SetBarPreview(frame.targetPowerBar, power, powerMax, 0.05, 0.64, 0.92) end
-  ApplyArenaPreviewText(frame, hp, hpMax, power, powerMax, classToken)
+  ApplyArenaPreviewText(frame, hp, hpMax, PREVIEW_MANA, PREVIEW_MANA, classToken)
+  return classToken
 end
 
 -- Capture a family's stable data once. Resolved apply/cleanup state is private
@@ -372,6 +369,7 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
     -- A frame stopped with Unit Frames has no unit watch or visibility driver left: a sample shown on it would never hide.
     active = active and not MSUF.Lifecycle.SystemOff("unitframes")
     local cleared = false
+    local manaR, manaG, manaB
     local frames = UF.frames
     for i = 1, count do
       local unit = units[i]
@@ -386,7 +384,21 @@ local function BuildFrameOperations(kind, forcedKey, paint, clear, trinkets)
         if frame._msufAppearance then MSUF.UFVisuals.SetFrameAlpha(frame, 1)
         elseif frame.SetAlpha then frame:SetAlpha(1) end
         if frame.EnableMouse then frame:EnableMouse(true) end
-        paint(frame, i)
+        local classToken = paint(frame, i)
+        local power = frame.MSUFSpec.power
+        if power.enabled then
+          local r, g, b
+          if power.mode == "power" then
+            -- All missing opponents share the current Mana palette for this pass.
+            if not manaR then manaR, manaG, manaB = GetResolvedPowerColor(0, "MANA") end
+            r, g, b = manaR, manaG, manaB
+          elseif power.mode == "class" then
+            r, g, b = UF.Config.ClassColor(classToken)
+          else
+            r, g, b = power.r, power.g, power.b
+          end
+          SetBarPreview(frame.targetPowerBar, PREVIEW_MANA, PREVIEW_MANA, r, g, b, power.alpha)
+        end
       elseif clear(frame, true) then
         cleared = true
         if active and state.editMode then MSUF.PreviewAnimation.ReleaseOpponentSample(frame) end
