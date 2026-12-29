@@ -55,7 +55,7 @@ local function Meta(path, classification, settingKey)
     }
     if settingKey then meta.historyScope = false end
     if classification == "ephemeral" then meta.historyMode = "none" end
-    if path == "default-skin.skin" then meta.reapplySelection = true end
+    if path == "default-skin.skin" or path == "custom-look.icon-shape" then meta.reapplySelection = true end
     -- Custom look reads the Buff example, but its setters update every appearance kind.
     if path:match("^custom%-look%.") and Model.ALL_APPEARANCE_KINDS then
         local keys = {}
@@ -1107,7 +1107,7 @@ local function BuildCustomLook(P, b, section)
         function() return A3.IconShape.AtStrength(Model.ReadSharedAppearanceIconShape("buff"), 3) end,
         function(value)
             if Model.WriteAllSharedAppearanceIconShape then
-                Model.WriteAllSharedAppearanceIconShape(value or RECTANGLE)
+                if not Model.WriteAllSharedAppearanceIconShape(value or RECTANGLE) then return end
             else
                 Model.WriteSharedAppearanceIconShape("buff", value or RECTANGLE)
             end

@@ -299,6 +299,56 @@ do
     World.FireScript(scroll, "OnVerticalScroll", 0)
 end
 
+local function Field(id)
+    return assert(Catalog.Get("menu2.icon_skins.icon_skins." .. id)).widget
+end
+do
+    local function Choose(field, value)
+        Click(field)
+        for _, entry in ipairs(mw.world.widgets.frames) do
+            if entry._msuf2Owner == field and entry._msuf2Value == value and entry:IsVisible() then
+                assert(not entry._msuf2DropdownDisabled)
+                return Click(entry)
+            end
+        end
+        error("missing dropdown choice " .. value)
+    end
+    local shape = Field("custom-look.icon-shape")
+    local function ReapplyRectangle()
+        assert(shape:GetValue() == "RECTANGLE")
+        Choose(shape, "RECTANGLE")
+        for _, kind in ipairs(mw.core.MSUF_Auras3.MenuModel.ALL_APPEARANCE_KINDS) do
+            assert(Page.ProductShape(kind) == "RECTANGLE", kind .. " stayed " .. Page.ProductShape(kind))
+        end
+    end
+    Click(P.customize)
+    assert(Page.ProductShape("playerDefensives") == "FOLLOW_PORTRAIT")
+    M.ClearHistory()
+    local owner, applies = {}, 0
+    Page.OnChange(owner, function() applies = applies + 1 end)
+    ReapplyRectangle()
+    assert(applies == 1, "mixed shape applied " .. applies .. " times")
+    ReapplyRectangle()
+    Page.OnChange(owner, nil)
+    assert(applies == 1, "uniform shape triggered another apply")
+    assert(M.GetHistoryState().undoCount == 1 and M.Undo(), "uniform shape added an undo step")
+    Settle()
+    assert(Page.ProductShape("playerDefensives") == "FOLLOW_PORTRAIT")
+    Click(P.back)
+    Click(P.selector.buttons[2])
+    Choose(Field("where-it-applies.debuff"), "RING")
+    assert(Page.ProductShape("debuff") == "CIRCLE")
+    Click(P.selector.buttons[1])
+    Click(P.customize)
+    ReapplyRectangle()
+    assert(Page.ProductSkin("debuff") == "RING" and M.Undo())
+    Settle()
+    assert(Page.ProductShape("debuff") == "CIRCLE" and Page.ProductShape("buff") == "RECTANGLE")
+    assert(M.Undo())
+    Settle()
+    Click(P.back)
+end
+
 -- The mock does not propagate parent visibility events to the scroll frame.
 for _, fraction in ipairs({ 0.75, 0.25 }) do
     local scroll = P.galleryScroll
@@ -564,9 +614,6 @@ end
 colors[1].setRGB(0.1, 0.2, 0.3)
 colors[2].setRGB(0.4, 0.5, 0.6)
 assert(Page.Look().styleSkinColor[1] == 0.1 and Page.Look().styleSkinGlossColor[3] == 0.6)
-local function Field(id)
-    return assert(Catalog.Get("menu2.icon_skins.icon_skins." .. id)).widget
-end
 local function Toggle(id)
     local widget = Field(id)
     local before = widget:GetChecked() == true
