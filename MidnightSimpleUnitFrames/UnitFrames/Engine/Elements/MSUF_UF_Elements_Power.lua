@@ -749,6 +749,11 @@ local function FreePlayerPowerPoint(frame, power, point, sample)
   return ox / ratio, oy / ratio
 end
 
+-- The extra Player health bar can stand at this bar's width.
+local function PowerWidthChanged(frame)
+  if UF.PlayerHP then UF.PlayerHP.FollowWidth("power", frame) end
+end
+
 local function LayoutDetached(frame, bar, power, defaultHeight, sample)
   local shape = NormalizeShape(power.shape)
   local size = shape == "ORB"
@@ -783,6 +788,7 @@ local function LayoutDetached(frame, bar, power, defaultHeight, sample)
       or ((frame:GetFrameLevel() or 1) + layer)
     SetPowerFrameLevel(bar, level)
   end
+  if lastWidth ~= width then PowerWidthChanged(frame) end
   bar._msufDetachedClassAnchor = anchor
   bar._msufDetached = true
   -- A texture layer on the bar carries a copy of its width. A factory batch restamps all layers itself.
@@ -815,6 +821,7 @@ local function RefreshDetachedWidthOnly(frame, bar, power)
   if bar._msufDetachedWidth ~= width then
     bar:SetWidth(math_max(1, width))
     bar._msufDetachedWidth = width
+    PowerWidthChanged(frame)
     NotifyRoundedPowerBorder(frame, bar._msufShown == true)
     -- A texture layer on the bar carries a copy of its width.
     UF.Surface.OnVisualChanged(frame, "layout")
@@ -1097,12 +1104,15 @@ function Power.Apply(frame, spec, sample)
   if detached then
     LayoutDetached(frame, bar, power, h, sample)
   else
+    local wasDetached = bar._msufDetachedWidth
     bar._msufDetachedClassAnchor = nil
     bar._msufDetached = nil
     bar._msufDetachedWidth = nil
     local inlineLevel = frame.GetFrameLevel and ((frame:GetFrameLevel() or 1) + 1) or nil
     if inlineLevel then SetPowerFrameLevel(bar, inlineLevel) end
     Power.LayoutInline(frame, bar, power, h)
+    -- Attached again it is as wide as the frame.
+    if wasDetached then PowerWidthChanged(frame) end
   end
   local trail = ApplyPowerMedia(frame, bar, power, spec, detached)
   -- ApplyShapeMedia already set the axis for detached shapes.
