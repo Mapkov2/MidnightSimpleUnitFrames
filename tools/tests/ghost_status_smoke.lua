@@ -110,6 +110,42 @@ Run("party1", assert(GF.FrameForUnit("party1")), true)
 Run("player", assert(UF.frames.player))
 Run("target", assert(UF.frames.target))
 
+-- Dead, ghost and AFK share one font string, each with its own place. A new name layout moves the state on show with the
+-- name only if that state is anchored to the name.
+local function CheckPlace(unit, find, conf, apply)
+  local function Setup(dead, ghost, size)
+    conf.statusTextAnchor, conf.statusGhostTextAnchor, conf.nameFontSize = dead, ghost, size
+    apply()
+    for _ = 1, 4 do h:RunTimers() end
+    local frame = find()
+    local text = frame.statusIndicatorText
+    if not (text:IsShown() and text:GetText() == GHOST) then
+      failures[#failures + 1] = unit .. ": no ghost text to place"
+    end
+    return frame, select(2, text:GetPoint(1))
+  end
+  state[unit] = "ghost"
+  h:Event("UNIT_FLAGS", unit)
+  Setup("NAMERIGHT", "CENTER", 15)
+  local frame, target = Setup("NAMERIGHT", "CENTER", 18)
+  if target ~= frame then failures[#failures + 1] = unit .. ": the centered ghost text took the place of the dead text" end
+  frame, target = Setup("CENTER", "NAMERIGHT", 15)
+  local clip, overflow = frame._msufNameInlineClip, frame._msufNameCenterClipOverflow
+  frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = h.env.CreateFrame("Frame"), true
+  h.core.UFStatusRuntime.RefreshNameRelativeAnchors(frame)
+  if target == frame or select(2, frame.statusIndicatorText:GetPoint(1)) ~= frame._msufNameInlineClip then
+    failures[#failures + 1] = unit .. ": the ghost text beside the name did not follow the name"
+  end
+  frame._msufNameInlineClip, frame._msufNameCenterClipOverflow = clip, overflow
+  state[unit] = nil
+  h:Event("UNIT_FLAGS", unit)
+end
+CheckPlace("target", function() return UF.frames.target end, db.target, function()
+  UF.Config.Refresh()
+  UF.Apply("target")
+end)
+CheckPlace("party1", function() return GF.FrameForUnit("party1") end, party, GF.RefreshAll)
+
 -- UNIT_CONNECTION also carries isConnected, where the health text and its siblings take a health
 -- value. The status text (target) and the offline fade (party) listen along, so these frames have no direct health route.
 secretHealth = nil

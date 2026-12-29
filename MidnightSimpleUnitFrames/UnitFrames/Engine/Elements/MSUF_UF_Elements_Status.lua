@@ -680,6 +680,20 @@ for i = 1, #CONFIGURED_REGION_DEFS do
   APPLY_CONFIGURED_REGION[i] = CONFIGURED_REGION_DEFS[i][1] == "pvp" and ApplyConfiguredPVP or ApplyConfiguredRegion
 end
 
+local function IsNameRelative(cfg)
+  return cfg and cfg.enabled == true and (cfg.anchor == "NAMERIGHT" or cfg.anchor == "NAMELEFT")
+end
+
+-- One font string shows every state text; each state has a place of its own.
+local STATUS_TEXT_STATES = { "dead", "ghost", "afk", "dnd", "consumption" }
+local function HasNameRelativeState(statusText)
+  if not (statusText and statusText.enabled == true) then return false end
+  for i = 1, #STATUS_TEXT_STATES do
+    if IsNameRelative(statusText[STATUS_TEXT_STATES[i]]) then return true end
+  end
+  return false
+end
+
 local function ApplyConfiguredRegions(frame, spec)
   local status = spec and spec.status
   if not status then
@@ -692,11 +706,9 @@ local function ApplyConfiguredRegions(frame, spec)
     end
     return
   end
-  local nameRelative
+  local nameRelative = HasNameRelativeState(status.statusText) or nil
   for i = 1, #CONFIGURED_REGION_DEFS do
-    local def = CONFIGURED_REGION_DEFS[i]
-    local cfg = status[def[1]]
-    if cfg and cfg.enabled == true and (cfg.anchor == "NAMERIGHT" or cfg.anchor == "NAMELEFT") then
+    if IsNameRelative(status[CONFIGURED_REGION_DEFS[i][1]]) then
       nameRelative = true
     end
   end
@@ -724,7 +736,9 @@ local function RefreshNameRelativeAnchors(frame)
   for i = 1, #CONFIGURED_REGION_DEFS do
     local def = CONFIGURED_REGION_DEFS[i]
     local cfg = status[def[1]]
-    if cfg and cfg.enabled == true and (cfg.anchor == "NAMERIGHT" or cfg.anchor == "NAMELEFT") then
+    -- The state on show owns the font string, not the base table it was created with.
+    if def[1] == "statusText" then cfg = frame._msufStatusTextLayout or cfg end
+    if IsNameRelative(cfg) then
       local field = status.group and def[3] or def[2]
       local region = field and frame[field]
       if region then
