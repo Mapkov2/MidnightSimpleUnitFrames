@@ -1647,7 +1647,7 @@ local function SetupPreservedRaidHeaders(kind, conf, anchor, w, h, spacing, layo
     end
 
     if header:GetParent() ~= anchor then header:SetParent(anchor) end
-    header._msufGFKind = kind
+    GF.SetHeaderKind(header, kind)
     header._msufRaidGroupIndex = groupIndex
     local _, wasHiddenForLayout, sortState = ConfigureHeader(header, "raid", kind, conf, w, h, spacing, layoutCount, groupIndex, sortSnapshot)
     header._msufPreservedGroupAllowed = PreservedBlockAllowed(conf, sortState, groupIndex)
@@ -1747,7 +1747,8 @@ local function ConfigurePriorityHeader(header, kind, conf, nameList, w, h, spaci
   values.columnSpacing, values.columnAnchorPoint = spacing, columnAnchor
   values.unitsPerColumn, values.maxColumns = unitsPerColumn, math.ceil(5 / unitsPerColumn)
   local changed, hidden = GF.HeaderController(header, GF.HeaderRecipes.priority, values, BuildInitialConfigFunction)
-  header._msufGFKind, header._msufGFKey, header._msufGFPriorityHeader = kind, "priority", true
+  GF.SetHeaderKind(header, kind)
+  header._msufGFKey, header._msufGFPriorityHeader = "priority", true
   return changed, hidden
 end
 
@@ -1931,7 +1932,7 @@ function GF.SetupHeader(key, kind, liveRoster)
 
   local attrChanged, wasHiddenForLayout = ConfigureHeader(header, key, kind, conf, w, h, spacing, layoutCount,
     nil, nil, liveRoster)
-  header._msufGFKind = kind
+  GF.SetHeaderKind(header, kind)
   header._msufGFKey = key
   if header:GetParent() ~= anchor then
     header:SetParent(anchor)
