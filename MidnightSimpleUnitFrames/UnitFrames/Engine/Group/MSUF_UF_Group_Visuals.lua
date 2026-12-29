@@ -500,6 +500,7 @@ local focusIndicatorCount = 0
 local targetDriverRegistered
 local focusDriverRegistered
 local connectionDriverRegistered
+-- Who is watched, online or not. UpdateUnitEdges hides the highlight of an offline member.
 local targetIndicatorCurrentGUID
 local focusIndicatorCurrentGUID
 local targetIndicatorGUIDKnown
@@ -518,21 +519,6 @@ local function PlainUnitGUID(unit)
     return nil, false
   end
   if type(guid) ~= "string" or guid == "" then
-    return nil, true
-  end
-  return guid, true
-end
-
-local function PlainConnectedUnitGUID(unit)
-  local guid, guidKnown = PlainUnitGUID(unit)
-  if guidKnown ~= true or guid == nil then
-    return guid, guidKnown
-  end
-  local connected, connectedKnown = ReadConnectedCached(nil, unit)
-  if connectedKnown ~= true then
-    return nil, false
-  end
-  if connected ~= true then
     return nil, true
   end
   return guid, true
@@ -665,7 +651,7 @@ local function RunIndicatorEvent(event)
     secretFrame = focusIndicatorSecretFrame
   end
 
-  local newGuid, newKnown = PlainConnectedUnitGUID(watchedUnit)
+  local newGuid, newKnown = PlainUnitGUID(watchedUnit)
   if event == "PLAYER_TARGET_CHANGED" then
     targetIndicatorCurrentGUID, targetIndicatorGUIDKnown = newGuid, newKnown
   else
@@ -797,7 +783,7 @@ local function RefreshIndicatorDriver()
   local wantTarget = targetIndicatorCount > 0
   if wantTarget ~= targetDriverRegistered then
     if wantTarget then
-      targetIndicatorCurrentGUID, targetIndicatorGUIDKnown = PlainConnectedUnitGUID("target")
+      targetIndicatorCurrentGUID, targetIndicatorGUIDKnown = PlainUnitGUID("target")
       driver:RegisterEvent("PLAYER_TARGET_CHANGED")
     else
       driver:UnregisterEvent("PLAYER_TARGET_CHANGED")
@@ -810,7 +796,7 @@ local function RefreshIndicatorDriver()
   local wantFocus = focusIndicatorCount > 0
   if wantFocus ~= focusDriverRegistered then
     if wantFocus then
-      focusIndicatorCurrentGUID, focusIndicatorGUIDKnown = PlainConnectedUnitGUID("focus")
+      focusIndicatorCurrentGUID, focusIndicatorGUIDKnown = PlainUnitGUID("focus")
       driver:RegisterEvent("PLAYER_FOCUS_CHANGED")
     else
       driver:UnregisterEvent("PLAYER_FOCUS_CHANGED")
