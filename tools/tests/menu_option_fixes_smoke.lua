@@ -723,12 +723,17 @@ local function ExerciseBarOwnership(scope)
         assert(groupInvoke(GB.PriorityOrder)[1] == expected[1], "Party order shows All frames instead of its own priority")
         party.hlPrioEnabled, party.highlightPrioEnabled = true, saved
         assert(M.CopyPlan.Run({ { "party", scope } }, health, "Copy old order") == 1)
-        Check(not frame.hlOverride and frame.highlightPrioOrder and UF.BarKeyOwned(frame, "highlightPrioOrder"), scope .. " missing alias")
-        Order("aggro", "copied alias")
-        Drag()
-        Order("dispel", "drag over copied alias")
-        general.hlPrioOrder = { "purge" }
-        Order("dispel", "explicit order after drag")
+        if M.EditorSpecs.HiddenOn(scope)["menu2.opt.bars.global.highlight.priority.order.order"] then
+            -- Target of Target and Focus Target draw no highlight border to rank, so a copy leaves the order out.
+            Check(not UF.BarKeyOwned(frame, "highlightPrioOrder"), scope .. " got the order of borders it never draws")
+        else
+            Check(not frame.hlOverride and frame.highlightPrioOrder and UF.BarKeyOwned(frame, "highlightPrioOrder"), scope .. " missing alias")
+            Order("aggro", "copied alias")
+            Drag()
+            Order("dispel", "drag over copied alias")
+            general.hlPrioOrder = { "purge" }
+            Order("dispel", "explicit order after drag")
+        end
     end
     list:Hide()
     for _, kind in ipairs({ "health", "power" }) do

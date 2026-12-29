@@ -392,10 +392,8 @@ Allow("the selected indicator's own switch lives in the indicator list, not in t
     "Preview status icons (advanced)|Raid group style|Color by level difficulty|Color by threat|Background|DPS|Healer|Tank")
 -- (UX12 C8-05: the Corner indicators Custom spell rows name the selected slot and its Custom choice, so they need no rule here.)
 -- (The Resource marks color sits behind its section's dots, whose grey state says why; its other rows say "Add a resource mark first.")
--- Does not apply to this frame. (UX12 C8-06 / C8-11: the boss target border, the group threat roles and the purge border are no rows
--- where they can never apply, so they need no rule here.)
-Allow("these units list no Dispel switch, so the preview has nothing to turn on", "Dispel|Dispel Symbol",
-    "Preview dispel highlight|Preview dispel icons (drag)", "focustarget|pet|pettarget|targettarget")
+-- (UX12 C8-06 / C8-11: the highlight borders, the group threat roles and the previews of the Dispel cards are no rows where they can
+-- never apply, so they need no rule here.)
 -- (The group layout rows of another frame kind say which frames they are for, and Use MSUF says the group uses MSUF, so they need
 -- no rule here.)
 

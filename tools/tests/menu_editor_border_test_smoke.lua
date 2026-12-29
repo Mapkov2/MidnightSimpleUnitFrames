@@ -68,20 +68,33 @@ local offered, scopes = {}, {}
 for _, editor in ipairs({ "player", "party" }) do
     for _, tab in ipairs(Rows.Open(mw, editor).selector.values) do offered[tab.value] = true end
 end
-for _, scope in ipairs({ "all frames", "player", "target", "focus", "boss", "party", "raid" }) do
+local UNITS = { "player", "target", "targettarget", "focus", "focustarget", "pet", "pettarget", "boss", "arena" }
+for _, scope in ipairs({ "all frames", "party", "raid", unpack(UNITS) }) do
     if offered[scope] then scopes[#scopes + 1] = scope end
 end
 
 -- The rows: one test row per mode row, directly under it in the same part, and none where the client has no core setter.
 -- UX12 C8-06 / C8-11: where a border can never apply (the shared boss target border outside Frame Defaults, the purge border
 -- outside Target and Focus) the editor lists neither its mode row nor its test row.
-local NEVER = { purge = M.KeySetFromWords "player boss party raid", boss_target = M.KeySetFromWords "player target focus boss party raid" }
+local NEVER = { purge = M.KeySetFromWords "player targettarget focustarget pet pettarget boss arena party raid",
+    boss_target = M.KeySetFromWords(table.concat(UNITS, " ") .. " party raid"), aggro = {}, dispel = {} }
+-- The aggro and dispel borders: what the runtime draws. The first waits for threat events, the second for the unit's aura sensor.
+for _, scope in ipairs(UNITS) do
+    local unit = (scope == "boss" or scope == "arena") and scope .. "1" or scope
+    local threat = core.UF.elements.Borders.GetEvents({ MSUFUnitKey = unit }, { border = { aggro = true } })
+    NEVER.aggro[scope] = #threat == 0 or nil
+    NEVER.dispel[scope] = core.MSUF_Auras3.LaneKeySchema.UNIT_FLAG[unit] == nil or nil
+end
+assert(NEVER.aggro.targettarget and not NEVER.aggro.pettarget and NEVER.dispel.pettarget and not NEVER.dispel.arena, "wrong runtime units")
 local listed = 0
 for _, scope in ipairs(scopes) do
     local ui = Rows.Open(mw, scope)
     for _, kind in ipairs(KINDS) do
         local modePart, _, modes = Find(ui, Control(kind.mode))
-        assert(not (NEVER[kind.id] and NEVER[kind.id][scope]) or modes == 0, scope .. " still lists the " .. kind.id .. " mode row")
+        assert(NEVER[kind.id][scope] == nil or modes == 0, scope .. " still lists the " .. kind.id .. " mode row")
+        if kind.id == "aggro" or kind.id == "dispel" then
+            assert(NEVER[kind.id][scope] or modes == 1, scope .. " lists no " .. kind.id .. " mode row")
+        end
         local part, setting, tests, index = Find(ui, Control("highlight.preview." .. kind.id))
         local want = G[kind.setter] and modes or 0
         assert(tests == want, ("%s %s: %d test rows for %d mode rows"):format(scope, kind.id, tests, modes))
@@ -92,6 +105,39 @@ for _, scope in ipairs(scopes) do
             assert(setting.kind == "toggle" and setting.savedKey:find("BorderTest$"), scope .. " " .. kind.id .. ": the test setting lost its identity")
         end
     end
+    -- What hangs on a border goes with it: its rules, its size and rank, the card previews and the Dispel home.
+    local none = NEVER.aggro[scope] and NEVER.dispel[scope]
+    for _, id in ipairs({ "highlight.border.thickness", "highlight.priority.enabled", "highlight.priority.order.order" }) do
+        assert(select(3, Find(ui, Control(id))) == (none and 0 or 1), scope .. ": wrong count of " .. id)
+    end
+    for _, id in ipairs({ "highlight.dispel.trigger", "highlight.dispel.show.on" }) do
+        assert(select(3, Find(ui, Control(id))) == (NEVER.dispel[scope] and 0 or 1), scope .. ": wrong count of " .. id)
+    end
+    if scope ~= "all frames" then
+        assert((ui.homes.byKey.Dispel == nil) == (NEVER.dispel[scope] == true), scope .. ": wrong Dispel home")
+    end
+    -- Without them the border home starts at the first section that has a row here, and opens it.
+    if none then
+        ui.body:SetSize(1250, 540)
+        ui.inspectorPanel:SetSize(380, 470)
+        ui:Layout()
+        assert(M.UnitEditorHomes.Open(ui, "Borders and highlights"))
+        mw:RunTimers()
+        local shown = false
+        for _, entry in ipairs(ui.entries) do shown = shown or entry.setting and entry.setting.control == Control("outline.thickness") end
+        assert(shown, scope .. ": Borders and highlights opens with every section shut")
+    end
+end
+-- A section whose only row repeats another one's value is not empty: the old aura page still opens at a group's Blacklist card.
+do
+    assert(M.SelectPage("gf_auras"))
+    mw:RunTimers()
+    local ui = M.cache.gf_editor.editorUI
+    assert(ui.homeKey == "Buffs", "gf_auras opens " .. tostring(ui.homeKey))
+    local open = {}
+    for _, entry in ipairs(ui.entries) do if entry.heading and entry.expanded then open[entry.label] = true end end
+    assert(open["Never show"] and open.Blacklist, "gf_auras does not open at the Blacklist")
+    assert(not open["Rows and growth"], "gf_auras opens at a later section than the Blacklist")
 end
 if noSetter then
     assert(listed == 0 and #calls == 0, "a test row or a setter call without the core setters")

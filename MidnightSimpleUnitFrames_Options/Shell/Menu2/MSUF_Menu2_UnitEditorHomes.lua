@@ -69,12 +69,14 @@ local function PathOf(part, setting, list)
     return path
 end
 
--- Whether a part has a setting for this frame (path: one its rules place in that "Home/Section").
-local function Offered(part, list, path)
+-- Whether a part has a setting for this frame (path: one its rules place in that "Home/Section"; twins: a repeated row counts too).
+local function Offered(part, list, path, twins)
     -- All frames' status catalog, not built yet (FrameDefaults DeferStatus), counts as offered: reading it would build it at the open.
     if rawget(part, "settings") == nil and part.hasDefaults then return true end
     for _, s in ipairs(part.settings) do
-        if not s.editorTwin and list.adapter.IsAvailable(s, list.scope) and (not path or PathOf(part, s, list) == path) then return true end
+        if (twins or not s.editorTwin) and list.adapter.IsAvailable(s, list.scope) and (not path or PathOf(part, s, list) == path) then
+            return true
+        end
     end
 end
 local function NewOwner(home, tab)
@@ -197,6 +199,28 @@ local function FirstSections(home, list)
     for _, tab in ipairs(home.tabs or {}) do Walk(tab.owner) end
     Walk(home)
 end
+-- Where a picked part starts: its first section, or the next one when that has no row for this frame. A repeated row counts: the row it
+-- repeats stands in that section (a group's Blacklist card). Asked for the picked part only, since it reads the part's settings:
+-- asking for every part at the open (FirstSections) would place them all.
+local function StartSection(list, home, part)
+    if not home.firstSection[part] then return end
+    local rules, tab = list.data.rules[part.key], home.tabOf[part.key]
+    for _, section in ipairs((tab and tab.owner or home).sections) do
+        local path = home.key .. "/" .. section.name
+        if rules[path] and Offered(part, list, path, true) then return section end
+    end
+end
+-- Whether a home has a setting for this frame: its parts can keep all of theirs in other homes here (the Dispel home's border rows
+-- are Borders and highlights', which has none on Target of Target).
+local function Holds(home, list)
+    if home.focusPart or home.switchPart or home.tabs or home.statusParts[1] then return true end
+    for _, part in ipairs(home.parts) do
+        for path in pairs(list.data.rules[part.key]) do
+            if path:match("^([^/]+)/") == home.key and Offered(part, list, path) then return true end
+        end
+    end
+    return false
+end
 
 --[[ adapter.Homes(scope) for a unit frame (All frames: its steps, FrameDefaultsStepsData): the homes of that frame in list order, a frame's missing homes
 left out (Target of target has no Castbar). Built once per parts list of the scope. Shape:
@@ -228,10 +252,10 @@ function Homes.For(scope, owner, data)
     end
     for _, spec in ipairs(data.homes) do
         local home = BuildHome(list, spec, parts)
-        if home then
+        if home then FirstSections(home, list) end
+        if home and Holds(home, list) then
             list[#list + 1], list.byKey[home.key] = home, home
             if home.switchPart then list.switchOf[home.switchPart] = home end
-            FirstSections(home, list)
         end
     end
     -- A part's primary home: the one with most of its rules. A part no rule names gets a home of its own at the end; a part
@@ -476,7 +500,7 @@ function Homes.Place(ui, part, setting, asked)
     local open = OpenState(ui, home)
     -- A section it opens lists the rows anew, also for the part and setting already in focus (a second pick after a close).
     if section and not section.open and not open[section.id] then open[section.id], ui.homeOpened = true, true end
-    local first = not section and part ~= home.switchPart and (home ~= current or asked) and home.firstSection[part]
+    local first = not section and part ~= home.switchPart and (home ~= current or asked) and StartSection(list, home, part)
     if first then
         -- A focus change inside the open home lists no rows anew (EditorShellPanels' RefreshHome): a section it opens asks for that.
         if not first.open and not open[first.id] then open[first.id], ui.homeOpened = true, true end

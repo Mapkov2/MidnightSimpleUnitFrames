@@ -173,14 +173,28 @@ function Specs.PresenceFor(setting, scope)
 end
 -- A row that can never apply on a scope is no row there (N12), and the border test switch under it goes with it: the boss target
 -- border is one setting for all boss frames (Frame Defaults; Boss sets it as its Highlight style), the group threat roles drive
--- group frames only, and only Target and Focus show the purge border. WoW Classic keeps 3D portraits in every fight, so the
+-- group frames only, and only Target and Focus show the purge border. The aggro border is not drawn on Target of Target, Focus Target
+-- and Arena, the dispel border has no aura sensor on Target of Target, Focus Target and Pet Target, and a frame with neither has no
+-- highlight border to size or to rank. WoW Classic keeps 3D portraits in every fight, so the
 -- instanced-combat switch exists on Retail clients only. Pet Target has no Blizzard frame to keep, so it has no Force Blizzard frame row.
 local UNIT_SCOPES = M.KeySetFromWords "player target targettarget focus focustarget pet pettarget boss arena"
+-- The units of MSUF_UF_Elements_Borders' IsAggroBorderUnit (menu_editor_border_test_smoke.lua holds the two together).
+local AGGRO_UNITS = M.KeySetFromWords "player target focus pet pettarget boss"
+local function ShowsAggro(scope) return not UNIT_SCOPES[scope] or AGGRO_UNITS[scope] == true end
+local function ShowsDispel(scope) return not UNIT_SCOPES[scope] or M.GlobalBarsParts.UnitFrameAuraScopeUnits(scope) ~= nil end
+local function ShowsHighlight(scope) return ShowsAggro(scope) or ShowsDispel(scope) end
 local ONLY_ON = {
     ["menu2.uf_pettarget.unit.basics.force_blizzard_frame"] = function() return false end,
     ["menu2.gf_layout.group.portrait.portraitmodelinstancecombat"] = function() return MSUF.Client.IsRetail == true end,
     ["menu2.opt.bars.global.highlight.boss.target.mode"] = function(scope) return scope == "all frames" end,
     ["menu2.opt.bars.global.highlight.aggro.roles"] = function(scope) return not UNIT_SCOPES[scope] end,
+    ["menu2.opt.bars.global.highlight.border.mode.aggro.outline.mode"] = ShowsAggro,
+    ["menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode"] = ShowsDispel,
+    ["menu2.opt.bars.global.highlight.dispel.trigger"] = ShowsDispel,
+    ["menu2.opt.bars.global.highlight.dispel.show.on"] = ShowsDispel,
+    ["menu2.opt.bars.global.highlight.border.thickness"] = ShowsHighlight,
+    ["menu2.opt.bars.global.highlight.priority.enabled"] = ShowsHighlight,
+    ["menu2.opt.bars.global.highlight.priority.order.order"] = ShowsHighlight,
     ["menu2.opt.bars.global.highlight.border.mode.purge.outline.mode"] = function(scope)
         return scope == "all frames" or scope == "target" or scope == "focus"
     end,
