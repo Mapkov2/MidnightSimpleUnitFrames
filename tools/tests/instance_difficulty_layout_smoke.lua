@@ -211,6 +211,64 @@ if supportsMythic then
     env.MAX_BOSS_FRAMES = savedMaxBoss
 end
 
+-- A group header that comes back for another kind is measured with that kind's buttons: raid and Mythic raid share the
+-- raid headers, party and raid the Priority strip. A wrong measure moves the block until the next roster event.
+do
+    local priority, widths = GF.GetPriorityConf(), { party = 120, raid = 90, mythicraid = 70 }
+    for kind, width in pairs(widths) do
+        local conf = GF.GetConf(kind)
+        conf.enabled, conf.width, conf.height, conf.spacing, conf.unitsPerColumn, conf.frameScaleMode = true, width, 40, 1, 5, "off"
+        conf.maxColumns = kind == "party" and 1 or 8
+    end
+    priority.enabled, priority.autoTanks, priority.width, priority.height, priority.unitsPerColumn = true, false, 0, 0, 5
+    local function Enter(kind)
+        difficulty = kind == "mythicraid" and 16 or 14
+        if kind == "party" then h:SetRoster({ "player", "party1", "party2" })
+        elseif kind then h:SetRaid(20)
+        else h:SetRoster({ "player" }) end
+        h:Event("GROUP_ROSTER_UPDATE")
+        h:RunTimers()
+    end
+    local function Check(kind, label)
+        local columns, width = kind == "party" and 1 or 4, widths[kind]
+        if kind ~= "party" and GF.GetConf(kind).preserveRaidGroups then columns = 1 end
+        local key = kind == "party" and "party" or "raid"
+        for name, header in pairs({ [key] = GF.headers[key], priority = GF.headers.priority }) do
+            local count = name == "priority" and 1 or columns
+            local expected = count * width + (count - 1)
+            assert(header:IsShown() and header:GetWidth() == expected, ("%s: the %s header is %g wide, its buttons take %g"):format(
+                label, name, header:GetWidth(), expected))
+            assert(h:Children(header)[1]:GetWidth() == width, label .. ": a button kept the width of the former layout")
+        end
+    end
+    for _, preserve in ipairs({ false, true }) do
+        GF.GetConf("raid").preserveRaidGroups, GF.GetConf("mythicraid").preserveRaidGroups = preserve, preserve
+        Enter("raid")
+        GF.RebuildAll()
+        h:RunTimers()
+        if not preserve then
+            assert(GF.TogglePriorityUnit("raid2"))
+            Enter("party")
+            assert(GF.TogglePriorityUnit("party1"))
+        end
+        for _, kind in ipairs({ "raid", "mythicraid", "raid", "party", "mythicraid", "party", "raid" }) do
+            if kind ~= "mythicraid" or supportsMythic then
+                for _, between in ipairs({ "alone", "directly" }) do
+                    if between == "alone" then Enter(nil) end
+                    Enter(kind)
+                    Check(kind, ("%s, joined %s%s"):format(kind, between, preserve and ", groups preserved" or ""))
+                end
+            end
+        end
+    end
+    GF.ClearPriorityPins()
+    priority.enabled = false
+    GF.GetConf("raid").preserveRaidGroups, GF.GetConf("mythicraid").preserveRaidGroups = false, false
+    difficulty = 14
+    GF.RebuildAll()
+    h:RunTimers()
+end
+
 -- The raid difficulty setting stays on Mythic in other content (Blizzard's ReadyCheck.lua asks the instance first).
 -- The shipped profile has the Mythic Raid layout off, so taking it there leaves the raid without frames.
 if supportsMythic then

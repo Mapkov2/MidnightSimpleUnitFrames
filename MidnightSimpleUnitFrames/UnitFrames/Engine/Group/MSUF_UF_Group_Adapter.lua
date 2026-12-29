@@ -990,6 +990,20 @@ local function InstallChildAttrHook(child, kind)
   child:HookScript("OnAttributeChanged", OnChildAttributeChanged)
 end
 
+--- A header that draws another kind now takes its buttons along before it shows. The native update measures the first
+--- button right after it wrote the units, and the unit hook sizes a button for the kind that button carries.
+function GF.SetHeaderKind(header, kind)
+  if header._msufGFKind == kind then return end
+  header._msufGFKind = kind
+  local index = 1
+  local child = header:GetAttribute("child1")
+  while child do
+    childKind[child], child._msufGFKind = kind, kind
+    index = index + 1
+    child = header:GetAttribute("child" .. index)
+  end
+end
+
 --- Called from the header's secure snippet (Headers.lua OnHeaderChildInit) for
 --- every child SecureGroupHeader births, before the header writes its unit, in
 --- and out of combat. HookScript is not protected, so the unit hook goes on at

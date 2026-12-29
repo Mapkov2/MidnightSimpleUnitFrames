@@ -550,7 +550,6 @@ function Harness.New(root, flavor, options)
                     h.born[#h.born + 1] = { child = child, header = header, combat = env.InCombatLockdown() == true }
                 end
             end
-            if options.nativeLayout then LayoutChildren(header, displayed) end
             for index = 1, displayed do
                 local child = attributes["child" .. index]
                 child:SetAttribute("unit", units[index])
@@ -566,6 +565,8 @@ function Harness.New(root, flavor, options)
                     child:SetAttribute("unit", nil)
                 end
             until not child
+            -- Measured last: a unit hook may have resized the first button.
+            if options.nativeLayout then LayoutChildren(header, displayed) end
         end)
     end
     h.UpdateHeader = UpdateHeader
