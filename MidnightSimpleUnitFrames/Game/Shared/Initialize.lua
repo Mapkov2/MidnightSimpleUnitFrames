@@ -271,7 +271,7 @@ local classResourceSettings = {
 }
 function Client.SupportsClassResourceSetting(settingKey)
     if settingKey == "bars.classPowerAnchorToCooldown" then return Client.HostsCooldownManager == true end
-    if settingKey == "bars.showResourcePrediction" then return Client.IsMists == true or (Client.IsRetail == true and Client.IsForever ~= true) end
+    if settingKey == "bars.classPowerShowPrediction" then return Client.IsMists == true or (Client.IsRetail == true and Client.IsForever ~= true) end
     local resource = classResourceSettings[settingKey]
     return resource == nil or Client.SupportsClassResource(resource)
 end

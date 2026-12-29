@@ -584,7 +584,8 @@ local function HiddenHere(row)
         end
     end
     -- 7.0 listed these on clients that cannot use them.
-    if key == "bars.detachedPowerBarWidthMode" and not core.Client.HostsCooldownManager then
+    if key and not core.Client.SupportsClassResourceSetting(key)
+        or key == "bars.detachedPowerBarWidthMode" and not core.Client.HostsCooldownManager then
         assert(not HasId(row) and not HasKeys(row), "a setting this client cannot use is offered: " .. key)
         return true
     end

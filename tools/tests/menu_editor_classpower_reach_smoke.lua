@@ -325,6 +325,16 @@ do
     end
     print("PASS width modes of the Cooldown Manager")
 end
+do
+    -- Resource prediction draws on Soul Shards and Astral Power only: a client without them lists no switch, in the editor and in search.
+    local row
+    for _, setting in ipairs(resource.settings) do if setting.savedKey == "bars.classPowerShowPrediction" then row = setting end end
+    local predicts = mw.core.Client.SupportsClassResource("SOUL_SHARDS")
+    assert(predicts == (client == "Mainline" or client == "Mists"))
+    assert(ui.mod.adapter.IsAvailable(assert(row), "player") == predicts, "resource prediction: wrong switch for this client")
+    assert(M.Search.ClientHasControl("classpower", row.section, row.control, row.savedKey) == predicts, "resource prediction: wrong search result")
+    print("PASS resource prediction switch")
+end
 local found = 0
 for _, setting in ipairs(resource.settings) do
     if setting.control == "menu2.classpower.advanced.style.resources.combo.color" then
