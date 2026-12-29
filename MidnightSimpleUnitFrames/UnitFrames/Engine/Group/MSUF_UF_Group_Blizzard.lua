@@ -154,6 +154,7 @@ local function OnRaidProxyShown()
   if blizzardEventsActive then ScheduleApply("raid-proxy-shown") end
 end
 
+--- reveal: true shows the proxy, false hides it, nil leaves it to the size of the raid.
 local function SetSmallRaidProxyReveal(reveal)
   if not smallRaidProxy or smallRaidProxy:GetAttribute("msufRevealRaid") == reveal then return end
   smallRaidProxy:SetScript("OnShow", reveal and OnRaidProxyShown or nil)
@@ -168,10 +169,13 @@ local function SmallRaidProxy()
   end
   smallRaidProxy = PixelLayoutRegion(CreateFrame("Frame", "MSUF_GF_BlizzardSmallRaidParent", UIParent, "SecureHandlerStateTemplate"))
   smallRaidProxy:SetAllPoints()
+  -- A frame can take over the strata of its new parent; the container keeps its own.
+  smallRaidProxy:SetFrameStrata(CompactRaidFrameContainer:GetFrameStrata())
   smallRaidProxy:SetAttribute("_onstate-msuf-smallraid", [[
-    if newstate == "show" or (newstate == "hide" and self:GetAttribute("msufRevealRaid")) then
+    local reveal = self:GetAttribute("msufRevealRaid")
+    if (newstate == "show" and reveal ~= false) or (newstate == "hide" and reveal) then
       self:Show()
-    elseif newstate == "hide" then
+    elseif newstate == "show" or newstate == "hide" then
       self:Hide()
     end
   ]])
@@ -315,6 +319,29 @@ local function ReleaseSoftHiddenFrame(frame)
   softParked = nil
   if restoreParent then frame:SetParent(parent) end
   SetSmallRaidProxyReveal(nil)
+  return true
+end
+
+--- Raid and Mythic Raid share this container. With one of them on MSUF and the other on Blizzard's frames, a hard hide
+--- for the first would also take it from the second. So it lives under the proxy instead, and the driver shows or hides
+--- it for the kind that is live. It only moves there while its own shown state is off: no parent can put it on screen
+--- then, so the move runs no Blizzard OnShow or OnHide from addon code.
+--- First result: the container is under the proxy. Second: not yet, but outside a raid there is nothing to hide;
+--- Blizzard switches it off with its saved options or on PLAYER_ENTERING_WORLD, and a later pass parks it. Neither: it is
+--- on screen in a raid, or MSUF hid it hard before, and the hard hide with its reload stays.
+local function ShareRaidContainer(hidden, bySize, inRaid)
+  local container = ResolveFrame(CompactRaidFrameContainer)
+  if not container or IsForbidden(container) then return false end
+  if softParked ~= container then
+    local info = ownedFrames[container]
+    if info and info.hidden then return false end
+    local shown = container:IsShown()
+    if issecretvalue(shown) or shown then return false, not inRaid end
+    HideFrame(container, true)
+  end
+  local reveal
+  if hidden then reveal = false elseif not bySize then reveal = true end
+  SetSmallRaidProxyReveal(reveal)
   return true
 end
 
@@ -804,13 +831,15 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     and IsScopeHardHidden(raidBaseConf)
     and (not SUPPORTS_MYTHIC_RAID or IsScopeHardHidden(mythicConf))
     and (not SUPPORTS_ARENA or ShouldHideBlizzardArena())
+  local raidHidden = IsScopeHardHidden(raidConf)
+  local mixedRaid = SUPPORTS_MYTHIC_RAID and IsScopeHardHidden(raidBaseConf) ~= IsScopeHardHidden(mythicConf)
   local compactParty = quietPartyContainers and ResolveFrame("CompactPartyFrame") or nil
   local compactPartyNeedsQuiet = compactParty ~= nil
     and not IsForbidden(compactParty)
     and compactParty.UnregisterAllEvents ~= nil
     and not unregisteredFrames[compactParty]
   -- The driver or original parent can become visible without a roster change.
-  if softParked and not smallRaidPark and not raidUsesMSUF and raidMode ~= "NONE" then
+  if softParked and not mixedRaid and not smallRaidPark and not raidHidden then
     ReleaseSoftHiddenFrame(softParked)
   end
   local sig = "on|" .. tostring(groupCount)
@@ -827,6 +856,7 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     .. "|" .. tostring(raidMode)
     .. "|" .. tostring(quietPartyContainers)
     .. "|" .. tostring(quietRaidContainer)
+    .. "|" .. tostring(mixedRaid)
     .. "|" .. tostring(ResolveRaidManagerMode())
 
   if not force and lastOwnershipSig == sig and not next(pendingHide) and not compactPartyNeedsQuiet then
@@ -838,7 +868,11 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     ApplyDisabledPartyFallback(partyMode, quietPartyContainers)
   end
 
-  if raidUsesMSUF then
+  local shared, parkLater
+  if mixedRaid then shared, parkLater = ShareRaidContainer(raidHidden, smallRaidWanted, inRaid) end
+  if shared or parkLater then
+    -- The driver owns the container's visibility, or will once it is parked.
+  elseif raidUsesMSUF then
     HideRaidFrames(quietRaidContainer)
   elseif raidMode == "NONE" then
     ApplyDisabledRaidFallback(raidMode, quietRaidContainer)
@@ -851,7 +885,7 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
   ApplyRaidManagerMode()
 
   RefreshRosterEventRegistration()
-  lastOwnershipSig = sig
+  lastOwnershipSig = not parkLater and sig or nil
   return true
 end
 

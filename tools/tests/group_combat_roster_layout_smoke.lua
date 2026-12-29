@@ -707,10 +707,11 @@ local function PartyAlongsideRaid()
   assert(#h.violations == 0, h.violations[1])
 end
 
-local function NativeRaidWorld(withParty)
-  local proxy, driver, owner
-  local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+-- The client's side of the proxy above Blizzard's raid container: the native state driver with its 0.2 s update.
+local function RaidProxyDriver()
+  local proxy, driver
   local function Tick(h)
+    if not proxy then return end
     local shown = proxy:IsShown()
     local value = h.env.UnitExists("raid6") and "show" or "hide"
     local state = "state-" .. driver
@@ -728,17 +729,25 @@ local function NativeRaidWorld(withParty)
     local onShow = proxy:GetScript("OnShow")
     if not shown and proxy:IsShown() and onShow then onShow(proxy) end
   end
-
-  local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
-    local env = world.env
-    env.issecretvalue = secrets.IsSecret
-    local register = env.RegisterStateDriver
-    env.RegisterStateDriver = function(frame, state, condition)
+  local function Install(world)
+    local register = world.env.RegisterStateDriver
+    world.env.RegisterStateDriver = function(frame, state, condition)
       if frame:GetName() ~= "MSUF_GF_BlizzardSmallRaidParent" then return register(frame, state, condition) end
       assert(condition == "[@raid6,exists] show; hide", "unexpected native raid proxy driver")
       proxy, driver = frame, state
       Tick(world)
     end
+  end
+  return Tick, Install, function() return proxy end
+end
+
+local function NativeRaidWorld(withParty)
+  local owner
+  local secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
+  local Tick, Install, Proxy = RaidProxyDriver()
+  local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
+    world.env.issecretvalue = secrets.IsSecret
+    Install(world)
   end })
   for _, frame in ipairs(h.widgets.frames) do
     local handler = frame.scripts and frame.scripts.OnEvent
@@ -760,6 +769,7 @@ local function NativeRaidWorld(withParty)
   h:SetRaid(4, {2, 4})
   gf.RefreshHeaderLayout()
   h:RunDeferred()
+  local proxy = Proxy()
   assert(container:GetParent() == proxy and not Visible(container), "legacy small raid must hide the Blizzard raid frames")
 
   return h, proxy, owner, container, parent, Tick, secrets
@@ -913,12 +923,98 @@ local function NativeRaidFallbackAlongsideParty()
   Replace(true)
   Tick(h)
   Replace(false)
-  raid.blizzardFallbackMode = "NONE"
+  raid.blizzardFallbackMode, gf.GetConf("mythicraid").blizzardFallbackMode = "NONE", "NONE"
   gf.RefreshHeaderLayout("raid")
   Tick(h)
   h:RunDeferred()
   assert(not Visible(container) and container:GetParent() ~= proxy and not proxy:GetScript("OnShow"),
     "hard ownership must cancel pending handback")
+  assert(#h.violations == 0, h.violations[1])
+end
+
+-- Raid on MSUF and Mythic raid on Blizzard's frames, as in the shipped profile, or the other way round: one Blizzard
+-- container serves both kinds, so whatever the first kind takes from the screen has to come back for the second.
+-- Blizzard decides about it on two events (CompactRaidFrameManager_OnEvent) and with its saved options, which can come
+-- after PLAYER_LOGIN; its XML leaves it shown until then.
+local function SharedRaidContainer(raidOn, startInRaid)
+  local Tick, Install = RaidProxyDriver()
+  local mythic, container, edges = false, nil, 0
+  local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
+    local env = world.env
+    env.GetInstanceInfo = function() return "Place", world.raid and "raid" or "none", world.raid and (mythic and 16 or 15) or 0 end
+    env.GetRaidDifficultyID = function() return 15 end
+    Install(world)
+    container = env.CreateFrame("Frame", "CompactRaidFrameContainer", env.CreateFrame("Frame", nil, env.UIParent))
+    env.CompactRaidFrameContainer = container
+    container:SetFrameStrata("HIGH")
+    local manager = env.CreateFrame("Frame")
+    manager:SetScript("OnEvent", function() world.RunSecure(function() container:SetShown(env.IsInRaid()) end) end)
+    manager:RegisterEvent("PLAYER_ENTERING_WORLD")
+    manager:RegisterEvent("GROUP_ROSTER_UPDATE")
+    world.Protect(container)
+    -- A change of its visibility from addon code runs the scripts of Blizzard's raid buttons in that code.
+    for _, name in ipairs({ "Show", "Hide", "SetParent" }) do
+      local original = container[name]
+      container[name] = function(self, ...)
+        local before = Visible(self)
+        original(self, ...)
+        if world.secure == 0 and world.env.IsInRaid() and before ~= Visible(self) then edges = edges + 1 end
+      end
+    end
+  end })
+  local gf = h.GF
+  gf.GetConf("party").enabled, gf.GetConf("party").smallRaidAsParty = true, false
+  gf.GetConf("raid").enabled, gf.GetConf("mythicraid").enabled = raidOn, not raidOn
+  local label = (raidOn and "Raid" or "Mythic raid") .. " on MSUF"
+  local function Settle() for _ = 1, 3 do h:RunDeferred() Tick(h) end h:RunDeferred() end
+  local function Go(count, isMythic)
+    mythic = isMythic == true
+    if count == 1 then h:SetRoster({ "player" }) else h:SetRaid(count) end
+    h:Event("GROUP_ROSTER_UPDATE")
+    h:Event("PLAYER_DIFFICULTY_CHANGED")
+    Settle()
+  end
+  local function Check(step)
+    local own = gf.headers.raid ~= nil
+    local wanted = h.env.IsInRaid() and mythic ~= raidOn
+    assert(own == wanted and Visible(container) == (h.env.IsInRaid() and not wanted),
+      ("%s, %s: MSUF raid frames %s, Blizzard raid frames %s"):format(label, step, own and "shown" or "off",
+        Visible(container) and "shown" or "off"))
+  end
+  if startInRaid then h:SetRaid(20) end
+  gf.RefreshHeaderLayout() -- what the runtime does on PLAYER_LOGIN, here before Blizzard's first decision
+  assert(startInRaid or container.shown, label .. ": the login pass hid a container that nobody sees")
+  h:Event("PLAYER_ENTERING_WORLD")
+  Settle()
+  Check("login")
+  if startInRaid then
+    -- On screen when MSUF first hides it: that stays a hard hide until a reload.
+    if raidOn then assert(not container.shown, "the container on screen was not hidden hard") return end
+    Go(1)
+  end
+  Go(20)
+  Check("Heroic")
+  Go(20, true)
+  Check("Mythic")
+  Go(20)
+  Check("Heroic again")
+  Go(1)
+  Check("alone")
+  Go(20, true)
+  Check("Mythic after a break")
+  Go(4)
+  Check("Heroic with four")
+  h:EnterCombat()
+  h:SetRaid(12)
+  h:Event("GROUP_ROSTER_UPDATE")
+  h:RunDeferred()
+  Tick(h)
+  assert(Visible(container) == not raidOn, label .. ", raid grows in a fight: wrong Blizzard raid frames")
+  h:LeaveCombat()
+  Settle()
+  Check("after the fight")
+  assert(container:GetFrameStrata() == "HIGH" and container:GetParent():GetFrameStrata() == "HIGH", "wrong strata")
+  assert(edges == 0, label .. ": addon code changed what is on screen of Blizzard's raid frames " .. edges .. " times")
   assert(#h.violations == 0, h.violations[1])
 end
 
@@ -968,6 +1064,11 @@ ResizedSoloParty(true)
 PartyAlongsideRaid()
 NativeRaidFallbackAlongsideParty()
 for _, stage in ipairs({ "waiting", "shown", "direct" }) do StopNativeRaidFallback(stage) end
+if flavor == "Mainline" then
+  for _, raidOn in ipairs({ true, false }) do
+    for _, startInRaid in ipairs({ false, true }) do SharedRaidContainer(raidOn, startInRaid) end
+  end
+end
 
 FrozenRoster("raid")
 FrozenRoster("party")
