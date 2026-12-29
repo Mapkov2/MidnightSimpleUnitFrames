@@ -86,12 +86,12 @@ local function ListStep(C, label, reason, op)
     end)
 end
 --- Dragging a tracked-spell row moves its spell and activates Custom Priority.
-local function RowPriorityDrag(C, row, listChild, rowHeight, reason)
+local function RowPriorityDrag(C, L, row, reason)
     local unit, index = C.unit, C.index
     AddTooltip(row, "Drag to reorder", "Drag this row to a new position. Reordering activates Custom Priority.")
-    ConfigureAuraSpellPriorityDrag(row, row, listChild, rowHeight, function(spellID, target)
+    ConfigureAuraSpellPriorityDrag(row, row, L.listChild, L.rowHeight, function(spellID, target)
         if ListStep(C, "Priority Order", reason, function()
-            return Model.MoveCustomContainerSpellToIndex(unit, index, spellID, target)
+            return Model.MoveCustomContainerSpellToIndex(unit, index, spellID, target, L.entries)
                 and Model.EnableCustomContainerSpellPriority(unit, index)
         end) then Repaint(C.ctx) end
     end)
@@ -115,6 +115,7 @@ local function PriorityList(C, L)
     return function()
         local ctx, customActionPath, item = C.ctx, C.customActionPath, C.item
         local entries = Model.CustomContainerSpellEntries(C.unit, C.index)
+        L.entries = entries
         local query, visible = FilterSpellEntries(entries, L.search.value)
         local customPriority = tostring(item.placed.sortMethod or ""):upper() == "CUSTOM_PRIORITY"
         -- Whole sentence per lane: the noun cannot be joined to a fragment, so each
@@ -385,15 +386,15 @@ local function NewDotRow(C, L, i)
     row.remove:SetPoint("LEFT", row.down, "RIGHT", 3, 0)
     row.text:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
     RowAction(C, row, row.up, "AURAS3_TARGET_DOT_PRIORITY",
-        function(spellID) return Model.MoveCustomContainerSpell(unit, index, spellID, -1) end)
+        function(spellID) return Model.MoveCustomContainerSpell(unit, index, spellID, -1, L.entries) end)
     RowAction(C, row, row.down, "AURAS3_TARGET_DOT_PRIORITY",
-        function(spellID) return Model.MoveCustomContainerSpell(unit, index, spellID, 1) end)
+        function(spellID) return Model.MoveCustomContainerSpell(unit, index, spellID, 1, L.entries) end)
     RowAction(C, row, row.remove, "AURAS3_TARGET_DOT_REMOVE",
         function(spellID) return Model.RemoveCustomContainerSpell(unit, index, spellID) end)
     AddTooltip(row.up, "Move up", "Raises this DoT in the fixed priority order.")
     AddTooltip(row.down, "Move down", "Lowers this DoT in the fixed priority order.")
     AddTooltip(row.remove, "Remove DoT", "Stops tracking this DoT.")
-    RowPriorityDrag(C, row, listChild, 34, "AURAS3_TARGET_DOT_PRIORITY")
+    RowPriorityDrag(C, L, row, "AURAS3_TARGET_DOT_PRIORITY")
     return row
 end
 --- A Dots on target row's name, its three search actions and Up/Down state.
@@ -591,7 +592,7 @@ local function NewWhitelistRow(C, L, i)
     RowAction(C, row, row.remove, "AURAS3_CUSTOM_WHITELIST_REMOVE",
         function(spellID) return Model.RemoveCustomContainerSpell(unit, index, spellID) end)
     AddTooltip(row.remove, "Remove from whitelist", L.removeBody)
-    RowPriorityDrag(C, row, L.listChild, 44, "AURAS3_CUSTOM_PRIORITY")
+    RowPriorityDrag(C, L, row, "AURAS3_CUSTOM_PRIORITY")
     return row
 end
 --- A Whitelist row's name, its click and filter notes, the keep switch pair

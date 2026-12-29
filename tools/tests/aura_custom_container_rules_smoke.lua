@@ -417,6 +417,48 @@ Equal(Model.CustomContainerSpellEntries("player", 1)[1].spellID, 1459, "editable
 item.placed.reminderEnabled = false
 Equal(Preview(), "1459 17 22812", "ordinary preview still sorts by name")
 
+-- A cached item can put its row after a spell that would follow the underlying aura.
+do
+    local originalItem = w.env.C_Item
+    local itemName = "Zoned item"
+    w.env.C_Item = { GetItemNameByID = function(id) if id == 6948 then return itemName end end }
+    local list = Model.ResetCustomContainer("player", 1)
+    assert(Model.AddCustomContainerSpell("player", 1, "1459 item:6948"))
+    assert(Model.AddCustomContainerSpell("player", 1, "22812"))
+    local rows = Model.CustomContainerSpellEntries("player", 1)
+    Equal(rows[1].spellID, 22812, "first row before dragging")
+    Equal(rows[2].itemName, "Zoned item", "bound item label")
+    assert(Model.MoveCustomContainerSpellToIndex("player", 1, rows[1].spellID, 2), "first drag followed the hidden spell name")
+    assert(Model.EnableCustomContainerSpellPriority("player", 1))
+    Equal(table.concat(list.prioritySpellIDs, ","), "1459,22812", "first drop order")
+    Equal(list.placed.sortMethod, "CUSTOM_PRIORITY", "first drop sort method")
+
+    list.prioritySpellIDs = nil
+    assert(not Model.MoveCustomContainerSpellToIndex("player", 1, 22812, 1))
+    Equal(list.prioritySpellIDs, nil, "unchanged drop wrote a priority")
+
+    -- The item name can arrive between painting the list and dropping a row.
+    itemName = nil
+    rows = Model.CustomContainerSpellEntries("player", 1)
+    Equal(rows[1].spellID, 1459, "first row without item name")
+    itemName = "Zoned item"
+    assert(Model.MoveCustomContainerSpellToIndex("player", 1, 1459, 2, rows), "late item name cancelled the drop")
+    Equal(table.concat(list.prioritySpellIDs, ","), "22812,1459", "drop after item name loaded")
+
+    list.prioritySpellIDs, itemName = nil, nil
+    assert(Model.AddCustomContainerSpell("player", 1, "6673"))
+    rows = Model.CustomContainerSpellEntries("player", 1)
+    Equal(rows[3].spellID, 6673, "third row before item name loaded")
+    itemName = "Zoned item"
+    assert(Model.MoveCustomContainerSpellToIndex("player", 1, 6673, 1, rows))
+    Equal(table.concat(list.prioritySpellIDs, ","), "6673,1459,22812", "other rows kept their painted order")
+
+    list.prioritySpellIDs = { 6673 }
+    assert(Model.EnableCustomContainerSpellPriority("player", 1))
+    Equal(table.concat(list.prioritySpellIDs, ","), "6673,22812,1459", "saved prefix followed by displayed labels")
+    w.env.C_Item = originalItem
+end
+
 -- A reminder inherits shared motion until its container explicitly opts in or out.
 local shared = Model.EnsureDB().shared
 local priorMotion = shared.animateNewIcons

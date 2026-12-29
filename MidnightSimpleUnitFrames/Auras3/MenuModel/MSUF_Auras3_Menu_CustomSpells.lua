@@ -53,18 +53,25 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         return (value:gsub("^%s+", ""):gsub("%s+$", ""))
     end
 
+    local function ItemName(itemID)
+        local CI = C_Item
+        if type(CI) == "table" and type(CI.GetItemNameByID) == "function" then return CI.GetItemNameByID(itemID) end
+    end
+
+    local function ItemIcon(itemID)
+        local CI = C_Item
+        if type(CI) == "table" and type(CI.GetItemIconByID) == "function" then return CI.GetItemIconByID(itemID) end
+    end
+
     function Model.ItemInfo(itemID)
         itemID = tonumber(itemID)
         if not itemID then return nil end
         local CI = C_Item
-        local name, icon, spellID
-        if type(CI) == "table" then
-            if type(CI.GetItemNameByID) == "function" then name = CI.GetItemNameByID(itemID) end
-            if type(CI.GetItemIconByID) == "function" then icon = CI.GetItemIconByID(itemID) end
-            if type(CI.GetItemSpell) == "function" then
-                local _, id = CI.GetItemSpell(itemID)
-                spellID = tonumber(id)
-            end
+        local name, icon = ItemName(itemID), ItemIcon(itemID)
+        local spellID
+        if type(CI) == "table" and type(CI.GetItemSpell) == "function" then
+            local _, id = CI.GetItemSpell(itemID)
+            spellID = tonumber(id)
         end
         return itemID, name, icon, spellID
     end
@@ -151,7 +158,20 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         item.spellIDs = table.concat(ids, ", ")
     end
 
-    local function ReconcileCustomContainerSpellPriority(item, create)
+    -- New priorities must follow the editable rows, including a bound item's label.
+    local function CustomSpellDisplay(spellID, reminderItems, reminderPreview)
+        local id, name, icon = SpellInfo(spellID)
+        id = reminderPreview and spellID or id or spellID
+        local itemID = reminderItems and tonumber(reminderItems[id]) or nil
+        local itemName = itemID and ItemName(itemID)
+        return id, SpellIDText(itemName, id, name), icon, itemID, itemName
+    end
+
+    local function ByDisplayText(a, b)
+        return a.text < b.text
+    end
+
+    local function BuildCustomContainerSpellPriority(item, create, shown)
         local set = CustomContainerSpellSet(item)
         local raw = item and item.prioritySpellIDs
         local ordered, seen = {}, {}
@@ -173,28 +193,32 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
                 end
             end
         end
+        -- Item names can load after painting. Move the rows in the order the user saw.
+        if shown then
+            for i = 1, #shown do Add(shown[i].spellID) end
+        end
         if create == true then
-            local missing = {}
+            local missing
+            local reminderItems = CustomContainerReminderItems(item, false)
             for spellID in pairs(set) do
                 if not seen[spellID] then
-                    local _, name = SpellInfo(spellID)
-                    missing[#missing + 1] = {
-                        spellID = spellID,
-                        key = tostring(name or ""):lower() .. "\030" .. tostring(spellID),
-                    }
+                    local _, text = CustomSpellDisplay(spellID, reminderItems)
+                    missing = missing or {}
+                    missing[#missing + 1] = { spellID = spellID, text = text }
                 end
             end
-            table_sort(missing, function(a, b) return a.key < b.key end)
-            for i = 1, #missing do ordered[#ordered + 1] = missing[i].spellID end
+            if missing then
+                table_sort(missing, ByDisplayText)
+                for i = 1, #missing do ordered[#ordered + 1] = missing[i].spellID end
+            end
         end
-        if create == true or raw ~= nil then item.prioritySpellIDs = ordered end
         return ordered
     end
 
     function Model.EnableCustomContainerSpellPriority(unit, index)
         local item = Model.CustomContainer(unit, index, true)
         if not item then return false end
-        ReconcileCustomContainerSpellPriority(item, true)
+        item.prioritySpellIDs = BuildCustomContainerSpellPriority(item, true)
         item.placed = type(item.placed) == "table" and item.placed or {}
         item.placed.sortMethod = "CUSTOM_PRIORITY"
         item.placed.sortReverse = false
@@ -202,11 +226,11 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
     end
 
     -- One container's reconciled priority list and the input spell's place in it.
-    local function PrioritySpellSlot(unit, index, value)
+    local function PrioritySpellSlot(unit, index, value, shown)
         local spellID = SpellIDFromInput(value)
         local item = Model.CustomContainer(unit, index, true)
         if not (spellID and item) then return nil end
-        local ordered = ReconcileCustomContainerSpellPriority(item, true)
+        local ordered = BuildCustomContainerSpellPriority(item, true, shown)
         local from
         for i = 1, #ordered do
             if ordered[i] == spellID then
@@ -217,8 +241,8 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         return item, ordered, from, spellID
     end
 
-    function Model.MoveCustomContainerSpell(unit, index, value, direction)
-        local item, ordered, from = PrioritySpellSlot(unit, index, value)
+    function Model.MoveCustomContainerSpell(unit, index, value, direction, shown)
+        local item, ordered, from = PrioritySpellSlot(unit, index, value, shown)
         if not item then return false, "invalid" end
         direction = tonumber(direction) or 0
         local to = from and (direction < 0 and from - 1 or direction > 0 and from + 1 or from)
@@ -228,8 +252,8 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         return true
     end
 
-    function Model.MoveCustomContainerSpellToIndex(unit, index, value, targetIndex)
-        local item, ordered, from, spellID = PrioritySpellSlot(unit, index, value)
+    function Model.MoveCustomContainerSpellToIndex(unit, index, value, targetIndex, shown)
+        local item, ordered, from, spellID = PrioritySpellSlot(unit, index, value, shown)
         if not item then return false, "invalid" end
         local to = math_floor(tonumber(targetIndex) or 0)
         if not from or to < 1 or to > #ordered or to == from then return false, "unchanged" end
@@ -293,7 +317,7 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         end
         set[spellID] = true
         WriteCustomContainerSpellSet(item, set)
-        if item.prioritySpellIDs ~= nil then ReconcileCustomContainerSpellPriority(item, true) end
+        if item.prioritySpellIDs ~= nil then item.prioritySpellIDs = BuildCustomContainerSpellPriority(item, true) end
         return true
     end
 
@@ -310,7 +334,7 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         local keepSpells = CustomContainerKeepSpells(item, false)
         if keepSpells then keepSpells[spellID] = nil end
         WriteCustomContainerSpellSet(item, set)
-        if item.prioritySpellIDs ~= nil then ReconcileCustomContainerSpellPriority(item, false) end
+        if item.prioritySpellIDs ~= nil then item.prioritySpellIDs = BuildCustomContainerSpellPriority(item, false) end
         return true
     end
 
@@ -365,21 +389,12 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
         local keepSpells = CustomContainerKeepSpells(item, false)
         local set = CustomContainerSpellSet(item)
         for spellID in pairs(set) do
-            local id, name, icon = SpellInfo(spellID)
-            id = reminderPreview and spellID or id or spellID
-            -- A bound item owns the row's face: the reminder placeholder and the
-            -- click both use the item, so the list has to show the same thing.
-            local itemID = reminderItems and tonumber(reminderItems[id]) or nil
-            local itemName, itemIcon
-            if itemID then
-                local _, resolvedName, resolvedIcon = Model.ItemInfo(itemID)
-                itemName, itemIcon = resolvedName, resolvedIcon
-                if resolvedIcon then icon = resolvedIcon end
-            end
+            local id, text, icon, itemID, itemName = CustomSpellDisplay(spellID, reminderItems, reminderPreview)
+            local itemIcon = itemID and ItemIcon(itemID)
             local entry = {
-                value = tostring(id), spellID = id, icon = icon,
+                value = tostring(id), spellID = id, icon = itemIcon or icon,
                 itemID = itemID, itemName = itemName, itemIcon = itemIcon,
-                text = SpellIDText((type(itemName) == "string" and itemName ~= "") and itemName or name, id),
+                text = text,
                 customID = customSpellIDs and customSpellIDs[id] == true or false,
                 clickAction = Model.ReminderClickAction(id, itemID),
                 -- A bound item already proves the row is not class bound.
@@ -394,10 +409,13 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
             -- A fixed slot follows the configured ID, even when its localized name or item label sorts differently.
             priority = A3.Runtime.CustomConfig.CustomPrioritySpellIDs(item.prioritySpellIDs, set) or {}
         else
-            table_sort(out, function(a, b) return tostring(a.text) < tostring(b.text) end)
-            priority = ReconcileCustomContainerSpellPriority(item, false)
+            table_sort(out, ByDisplayText)
+            if item and item.prioritySpellIDs ~= nil then
+                priority = BuildCustomContainerSpellPriority(item, false)
+                item.prioritySpellIDs = priority
+            end
         end
-        if #priority > 0 then
+        if priority and #priority > 0 then
             local prioritized, used = {}, {}
             for i = 1, #priority do
                 local entry = bySpellID[priority[i]]
