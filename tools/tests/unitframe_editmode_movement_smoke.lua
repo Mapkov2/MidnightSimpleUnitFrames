@@ -3942,6 +3942,65 @@ do
     Check(not EM2.State.IsActive() and EM2.Movers.GroupCount() == 0 and ticker:GetScript("OnUpdate") == nil,
         "a3 group: Edit Mode exit left group or ticker OnUpdate active")
 end
+-- A castbar drag moves only the preview. When Edit Mode closes with the button still held, the live bar takes the saved place too.
+-- The preview takes the mouse itself where the castbar has no mover ("only this" view of its unit frame).
+do
+    local general, controller = db.general, EM2.ExternalProviders.Get("ellesmere")
+    local ways = {
+        escape = function() EM2.State.Exit("hud_escape") end,
+        combat = function() world:FireEvent("PLAYER_REGEN_DISABLED") end,
+    }
+    ways["escape on the preview"], ways["combat on the preview"] = ways.escape, ways.combat
+    if controller then
+        ways.shell = function(mover, cfg)
+            EM2.Ticker.Stop()
+            local drag = assert(EM2.Ticker.BeginExternalDrag(mover, "castbar_target", cfg))
+            local x, y = CenterUI(mover)
+            mover:ClearAllPoints()
+            mover:SetPoint("CENTER", ui, "BOTTOMLEFT", x + 40, y + 20)
+            controller:ClearBindingMoveState({ key = "castbar_target", externalKey = "held-castbar", cfg = cfg,
+                externalDrag = drag, externalApplied = EM2.Ticker.ApplyExternalDrag(drag) })
+        end
+    end
+    general.editModeSnapEnabled = false
+    for how, close in pairs(ways) do
+        assert(EM2.State.Enter("target"))
+        general.enableTargetCastbar, general.castbarPlayerPreviewEnabled = true, true
+        Public("MSUF_UpdatePlayerCastbarPreview")()
+        Public("MSUF_ApplyCastbarUnitAndSync")("target")
+        world.widgets:RunTimers()
+        EM2.Movers.SyncAll()
+        local live = assert(core.Castbars.Frames.Get("target"), "live target castbar missing")
+        local mover, cfg = assert(EM2.Movers.Get("castbar_target")), EM2.Registry.Get("castbar_target")
+        local preview = core.Castbars.Frames.Get("targetPreview")
+        NativeGeometry(preview)
+        NativeGeometry(mover)
+        EM2.Movers.SyncKey("castbar_target")
+        world.widgets:AdvanceTime(1)
+        local held = how:find("preview", 1, true) and preview or mover
+        local _, _, _, liveX, liveY = live:GetPoint(1)
+        local savedX, savedY = general.castbarTargetOffsetX, general.castbarTargetOffsetY
+        if how ~= "shell" then
+            cursorX, cursorY = Physical(mover)
+            mouseDown = true
+            held:GetScript("OnMouseDown")(held, "LeftButton")
+            assert(held._dragging or held.isDragging, how .. ": castbar drag rejected")
+            cursorX, cursorY = cursorX + 40, cursorY + 20
+            ticker:GetScript("OnUpdate")(ticker, .06)
+        end
+        close(mover, cfg)
+        held:GetScript("OnHide")(held) -- the fixture hides without the script
+        local _, _, _, x, y = live:GetPoint(1)
+        local dx, dy = general.castbarTargetOffsetX - savedX, general.castbarTargetOffsetY - savedY
+        Check(dx ~= 0 and dy ~= 0 and x - liveX == dx and y - liveY == dy,
+            ("held castbar, %s: saved %+d,%+d but the live bar moved %+d,%+d"):format(how, dx, dy, x - liveX, y - liveY))
+        mouseDown = false
+        if how:find("combat", 1, true) then world:FireEvent("PLAYER_REGEN_ENABLED") end
+        world.widgets:RunTimers()
+        Check(not preview:IsShown() or how == "shell", "held castbar, " .. how .. ": the preview came back after Edit Mode closed")
+        EM2.State.Exit()
+    end
+end
 -- An inactive Mists Druid resource keeps its editor anchor even while hidden.
 if arg[2] == "Mists" then
     EM2.State.Exit()
