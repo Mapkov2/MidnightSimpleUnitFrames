@@ -965,7 +965,6 @@ end
 function Picker.DefineContextList(panel)
     function panel:SetContextListShown(shown)
         if shown ~= true then
-            self._ownerDropdownOpen = nil
             if W.CloseDropdown then W.CloseDropdown({ immediate = true }) end
             return
         end
@@ -987,11 +986,7 @@ function Picker.DefineContextList(panel)
         end
         for i = #owners + 1, #values do values[i] = nil end
         if #values == 0 then return end
-        local opened = W.OpenDropdown(self.selector, values, self.owner, function(owner)
-            self._ownerDropdownOpen = nil
-            self:SetOwner(owner)
-        end)
-        self._ownerDropdownOpen = opened and true or nil
+        W.OpenDropdown(self.selector, values, self.owner, function(owner) self:SetOwner(owner) end)
     end
 
     panel.colorMode = T.Button(panel, "", 306, 24)
@@ -1472,7 +1467,7 @@ function Picker.Ensure()
 
     panel:SetScript("OnKeyDown", function(self, key)
         if key == "ESCAPE" then
-            if self._ownerDropdownOpen then self:SetContextListShown(false) else self:Finish(true) end
+            if W.IsDropdownOpen(self.selector) then self:SetContextListShown(false) else self:Finish(true) end
             if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
         elseif self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(true) end
     end)
