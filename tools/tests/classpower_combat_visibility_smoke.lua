@@ -602,9 +602,9 @@ comboBars.targetClassPowerWidth, comboBars.targetClassPowerHeight = 121, 9
 comboBars.targetClassPowerOffsetX, comboBars.targetClassPowerOffsetY = 3, -17
 local update = combo.core.Require("MSUF_ClassPower_Refresh", "mirror test")
 update()
-local function Output(parent)
+local function Output(parent, fixture)
     local list = {}
-    for _, frame in ipairs(combo.widgets.frames) do
+    for _, frame in ipairs((fixture or combo).widgets.frames) do
         local container = frame:GetParent()
         if frame:GetObjectType() == "StatusBar" and container and container:GetParent() == parent and container:IsShown()
             and frame:IsShown() then list[#list + 1] = frame end
@@ -706,6 +706,96 @@ update()
 setPlate(nil, nil, nil, legacy)
 assert(comboBars.showTargetClassPower == false and #Output(target) == 0, "disabled target was reimported")
 print("PASS migration and explicit Target opt-out")
+
+-- Void Metamorphosis paints the same resource with a different background.
+do
+    local stacks
+    local dh = Harness.New(root, "Mainline", { beforeBoot = function(h)
+        MenuWorld.InstallNativeUnitInputs(h.world)
+        local e = h.env
+        e.MAX_BOSS_FRAMES = 5
+        e.SPEC_DEMONHUNTER_DEVOURER = 3
+        -- Let the controller use its numeric spell IDs instead of the world's opaque constants.
+        e.Constants = setmetatable({ UnitPowerSpellIDs = {} }, { __index = e.Constants })
+        e.UnitClass = function() return "Demon Hunter", "DEMONHUNTER", 12 end
+        e.C_SpecializationInfo.GetSpecialization = function() return 3 end
+        e.UnitPowerType = function() return 17, "FURY" end
+        e.C_Spell = { GetSpellMaxCumulativeAuraApplications = function() return 40 end }
+        e.GetCollapsingStarCost = function() return 20 end
+        e.C_UnitAuras.GetPlayerAuraBySpellID = function(id)
+            if stacks and (id == 1217607 or id == 1227702) then
+                return { spellId = id, auraInstanceID = id, applications = id == 1217607 and 1 or stacks }
+            end
+        end
+    end })
+    local db = dh.UF.Config.GetDB()
+    local b = db.bars
+    b.showClassPower, b.showTargetClassPower, b.classPowerBgAlpha = true, true, 1
+    b.targetClassPowerWidth = 121
+    local normal, meta = { 1, 0, 0 }, { 0, 0, 1 }
+    db.general.classPowerBgColorOverrides = { SOUL_FRAGMENTS = normal, SOUL_FRAGMENTS_META = meta }
+    local function Parent()
+        local frame = dh.env.CreateFrame("Frame", nil, dh.env.UIParent)
+        frame:SetSize(200, 30)
+        return frame
+    end
+    local owner, unit, host = Parent(), Parent(), Parent()
+    dh.UF.frames.player, dh.UF.frames.target = owner, unit
+    local rebuild = dh.core.Require("MSUF_ClassPower_Refresh", "Devourer mirrors")
+    local placePlate = dh.core.HostAPI.SetClassPowerPlate
+    placePlate(host, 104, 7)
+    dh:RunDeferred()
+    assert(dh.core.CPBuilders.ClassPowerType() == "SOUL_FRAGMENTS")
+    local rows = { player = Output(owner, dh)[1], target = Output(unit, dh)[1], plate = Output(host, dh)[1] }
+    local failures = {}
+    local function Check(label, color)
+        assert(#dh.eventErrors == 0, dh.eventErrors[1])
+        for _, name in ipairs({ "player", "target", "plate" }) do
+            local bar = assert(rows[name], name .. " missing")
+            local r, g, blue, a = bar._bg:GetVertexColor()
+            if r ~= color[1] or g ~= color[2] or blue ~= color[3] or a ~= 1 then
+                failures[#failures + 1] = name .. " background " .. label
+            end
+            assert(bar:GetValue() == (stacks or 0) / 20, name .. " fill " .. label)
+        end
+    end
+    local function Aura(count)
+        stacks = count
+        dh.world:FireEvent("UNIT_AURA", "player")
+        dh:RunDeferred()
+    end
+    local function Resize(width)
+        b.targetClassPowerWidth = width
+        dh.core.ClassPowerConfig.PlaceTarget()
+        placePlate(host, width, 7)
+        assert(math.abs(rows.target:GetParent():GetWidth() - width) < 1)
+        assert(math.abs(rows.plate:GetParent():GetWidth() - width) < 1)
+    end
+    Resize(137)
+    Check("outside Meta", normal)
+    Aura(5)
+    Check("entering Meta", meta)
+    placePlate(host, 137, 7)
+    Check("at unchanged plate width", meta)
+    Resize(159)
+    Check("after resize", meta)
+    Aura(10)
+    Check("after stack change", meta)
+    rebuild()
+    Check("after rebuild", meta)
+    b.classPowerBgAlpha = .5
+    local layout = dh.core.Require("MSUF_ClassPower_RefreshLayout", "Devourer undo")
+    assert(layout())
+    local r, g, blue, alpha = rows.player._bg:GetVertexColor()
+    assert(alpha == .5, "layout ignored restored background alpha")
+    if r ~= 0 or g ~= 0 or blue ~= 1 then failures[#failures + 1] = "player background after alpha restore" end
+    b.classPowerBgAlpha = 1
+    assert(layout())
+    Check("after layout", meta)
+    Aura(nil)
+    Check("leaving Meta", normal)
+    assert(#failures == 0, table.concat(failures, ", "))
+end
 
 -- The count under a resource row, checked for its painted colour.
 local function CheckCountColor(container, r, g, b, a, label)

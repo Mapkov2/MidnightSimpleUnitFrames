@@ -571,7 +571,16 @@ builders.LAYOUT = function(E)
         Layout.Metrics()
         Layout.Surface()
         -- No painter follows a geometry pass, so the pip backgrounds it coloured (charged, Void Metamorphosis) stay.
-        Layout.PlaceBars(geometryOnly)
+        local keepBackgrounds = geometryOnly
+        if geometryOnly and powerType == "SOUL_FRAGMENTS" then
+            -- A restored opacity still needs the Meta colour from the source.
+            local bg = (CP.source or CP).bars[1]._bg
+            keepBackgrounds = bg._msufCPA == pass.bgA and CP.bars[1]._bg._msufCPA == pass.bgA
+            if not keepBackgrounds and bg._msufCPR then
+                pass.bgR, pass.bgG, pass.bgB = bg._msufCPR, bg._msufCPG, bg._msufCPB
+            end
+        end
+        Layout.PlaceBars(keepBackgrounds)
         Layout.Finish()
         return true
     end
