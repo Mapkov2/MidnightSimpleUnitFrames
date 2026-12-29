@@ -197,10 +197,6 @@ local function ConfigureClickTarget(button, unit)
     button._msufSecureType2Menu = true
   end
   ConfigureCombatRightClickFocus(button, unit)
-  if button._msufSecureToggleVehicle ~= true then
-    button:SetAttribute("toggleForVehicle", true)
-    button._msufSecureToggleVehicle = true
-  end
   if button.RegisterForClicks and button._msufClicksRegistered ~= true then
     button:RegisterForClicks("AnyUp")
     button._msufClicksRegistered = true

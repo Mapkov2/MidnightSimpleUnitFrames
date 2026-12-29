@@ -388,6 +388,8 @@ local function OpenWorldInvite(partyMode)
     assert(Visible(newcomer.MSUFPortraitHolder) and newcomer.portrait.portraitUnit == unit,
       "first invite after a solo pull did not paint the 2D portrait during combat")
     assert(newcomer:GetAttribute("*type1") == "target", "first invite lost secure targeting")
+    -- With toggleForVehicle, Blizzard's secure click swaps in the vehicle, which this frame never shows.
+    assert(not newcomer:GetAttribute("toggleForVehicle"), "a click on a member in a vehicle hits the vehicle")
   end
   local layouts, born = h.headerUpdates, #h.born
   for i = 1, 8 do

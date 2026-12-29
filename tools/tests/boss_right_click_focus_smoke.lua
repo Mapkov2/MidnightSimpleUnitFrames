@@ -75,6 +75,7 @@ if supported then
         local otherCount = other == "arena" and world.core.Client.MaxArenaOpponents or 5
         for i = 1, otherCount do units[#units + 1] = other .. i end
     end
+    units[#units + 1], units[#units + 2] = "player", "pet"
     for _, unit in ipairs(units) do
         local frame = env.CreateFrame("Button", nil, env.UIParent)
         -- A spawned unit frame carries its activate method (Factory_Spawn SpawnFrame); the factory calls it on apply.
@@ -86,6 +87,14 @@ if supported then
         local f = assert(UF.frames[scope .. i], "missing boss button")
         assert(f:GetAttribute("*type2") == "togglemenu", "opt-out lost context menu")
         assert(f:GetAttribute("*type1") == "target", "left click changed")
+    end
+    -- With toggleForVehicle, Blizzard's secure click trades Player and Pet in a vehicle; the frames keep showing their unit.
+    UF.Factory.Apply("player")
+    UF.Factory.Apply("pet")
+    for _, unit in ipairs({ "player", "pet" }) do
+        local f = UF.frames[unit]
+        assert(f:GetAttribute("unit") == unit and f:GetAttribute("*type1") == "target" and not f:GetAttribute("toggleForVehicle"),
+            unit .. ": a click in a vehicle hits another unit than the frame shows")
     end
     assert(registrations == 0, "opt-out registered drivers")
     db[scope].rightClickFocusInCombat = true

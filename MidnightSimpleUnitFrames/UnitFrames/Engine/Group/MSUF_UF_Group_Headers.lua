@@ -1215,7 +1215,6 @@ self:SetAttribute('*type1', 'target')
 self:SetAttribute('type2', nil)
 self:SetAttribute('*type2', 'togglemenu')
 self:SetAttribute('*clickbutton2', nil)
-self:SetAttribute('toggleForVehicle', true)
 self:SetAttribute('ping-receiver', true)
 local header = self:GetParent()
 if header then header:CallMethod('%s', self:GetName()) end
