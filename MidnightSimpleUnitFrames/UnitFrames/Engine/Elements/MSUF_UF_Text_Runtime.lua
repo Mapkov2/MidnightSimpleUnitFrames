@@ -123,7 +123,9 @@ local POWER_IDENTITY_EVENTS = {
   -- Shuffle round); the lifecycle handler forwards the raw event name.
   ARENA_OPPONENT_UPDATE = true,
   MSUF_DEPENDENT_IDENTITY = true,
+  -- A hidden frame drops its power events, single and group frames alike.
   MSUF_UF_ONSHOW = true,
+  MSUF_GF_ONSHOW = true,
   -- The displayed resource itself changed. A frame with a power bar re-seeds
   -- from the bar payload here, but a text-only frame is handed no metadata at
   -- all, so without these it would keep painting the previous resource.
