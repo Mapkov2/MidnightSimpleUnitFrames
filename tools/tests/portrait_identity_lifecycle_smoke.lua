@@ -26,11 +26,17 @@ local w = World.New(root, flavor, { beforeFile = function(_, env)
     return guid(unit)
   end
   env.UnitIsPlayer = function(unit)
-    if unit == "target" then return false end
+    if unit == "target" or unit == state.present then return false end
     return isPlayer(unit)
   end
+  local exists = env.UnitExists
+  env.UnitExists = function(unit) return unit == state.present or exists(unit) end
+  env.UnitPowerMax = function() return 5 end
   env.UnitIsVisible = function() return true end
-  env.UnitClassification = function() return state.classification end
+  env.UnitClassification = function()
+    state.reads = (state.reads or 0) + 1
+    return state.classification
+  end
   local inInstance, canAttack = env.IsInInstance, env.UnitCanAttack
   env.IsInInstance = function()
     if state.inside then return true, "raid" end
@@ -125,6 +131,42 @@ do
   assert(Turn(true), "the instance rule reached the open world")
   Configure(nil)
   assert(not Listens())
+end
+-- A shown boss, arena or pet frame keeps its token while another unit takes it over: each token's own identity event
+-- repaints the dragon, not only the ones of target and focus. A cast changes no unit, so it reads no classification.
+for _, case in ipairs({ { "boss1", "INSTANCE_ENCOUNTER_ENGAGE_UNIT" }, { "arena1", "ARENA_OPPONENT_UPDATE" }, { "pet", "UNIT_PET" } }) do
+  local unit, event = case[1], case[2]
+  if w.core.Client.SupportsUnit(unit) then
+    local key = unit:gsub("%d", "")
+    local conf = db[key]
+    conf.enabled, conf.showPortrait, conf.portraitMode, conf.portraitRender = true, true, "LEFT", "2D"
+    conf.portraitShape, conf.portraitBlizzardElite, conf.portraitCastSpellIcon = "BLIZZARD", true, true
+    UF.Config.Refresh()
+    local other = w.env.CreateFrame("Button", "MSUF_" .. unit, w.env.UIParent)
+    other.MSUFUnitKey, UF.frames[unit] = unit, other
+    UF.AttachFrame(other, { scope = "single" })
+    state.present, state.classification = unit, "normal"
+    UF.ApplySpec(other, UF.Config.GetSpec(unit), "MSUF_APPLY", true)
+    local function Takeover(classification)
+      state.classification = classification
+      w.h.widgets:AdvanceTime(1)
+      w:Fire(other, unit == "pet" and "player" or unit, event)
+      -- Boss and arena queue their identity refresh for the next frame.
+      local scheduler = w.core.Scheduler.frame
+      local nextFrame = scheduler:GetScript("OnUpdate")
+      if nextFrame then nextFrame(scheduler, 1 / 60) end
+      local shown = other.MSUFPortraitHolder.blizzElite
+      return shown and shown:IsShown() and shown._msufDragonAtlas or nil
+    end
+    assert(not Takeover("normal"), unit .. ": dragon on a normal unit")
+    assert(Takeover("elite") == "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold", unit .. ": the elite taking over the token has no dragon")
+    assert(Takeover("worldboss") == "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold-Winged", unit .. ": the dragon of the previous unit stayed")
+    assert(not Takeover("normal"), unit .. ": the previous unit's dragon stayed on a normal unit")
+    local reads = state.reads
+    w:Fire(other, unit, "UNIT_SPELLCAST_START")
+    w:Fire(other, unit, "UNIT_SPELLCAST_STOP")
+    assert(state.reads == reads, unit .. ": a cast read the classification")
+  end
 end
 if flavor == "Mainline" or flavor == "Forever" then
   -- Actual core dispatch, out of combat and outside an instance. A native
