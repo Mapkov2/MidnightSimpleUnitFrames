@@ -20,6 +20,13 @@ for _, name in ipairs({ "SetRoundLayoutToNearestPixel", "SetScaleAnimationMode",
     methods[name] = methods[name] or function() end
 end
 
+-- Two ranks of one spell, which these clients give one name. The aura backend keeps the reader from its load.
+local getSpellInfo = env.GetSpellInfo
+env.GetSpellInfo = function(id)
+    if id == 172 or id == 6222 then return "Corruption", nil, 136118, 0, 0, 0, id end
+    return getSpellInfo and getSpellInfo(id)
+end
+
 local auras, nextID = {}, 0
 local function Aura(helpful, duration, dispelName)
     nextID = nextID + 1
@@ -452,6 +459,32 @@ if flavor ~= "Mists" then
     end
     container.enabled, container.spellIDs, container.customSpellIDs = enabled, spells, custom
     A3.InvalidateUnitRuntimeConfig("target")
+end
+
+-- A preset blocks every rank of its spells, also on a list from an older or imported profile that holds the spell under a
+-- number: the add keeps that key and marks the rank family beside it. A foreign marker value is no list to add to.
+do
+    local target, Model = env.MSUF_DB.auras3.perUnit.target, A3.MenuModel
+    local override, saved, before = target.overrideBlacklist, target.blacklist, auras
+    auras = { Aura(false, 30) }
+    auras[1].spellId, auras[1].name = 6222, "Corruption"
+    local function Blocked(spells, ranks, preset)
+        local list = { spells = spells, rankFamilySpellIDs = ranks }
+        target.overrideBlacklist, target.blacklist = true, { spells = {}, buffs = { spells = {} }, debuffs = list }
+        Model.AddBlacklistSpell("target", 172, "debuff", preset)
+        assert(Model.BlacklistCount("target", "debuff") == 1, "the add stored the spell twice")
+        A3.RefreshUnit("target")
+        Settle()
+        return frame._msufA3State.lanes.debuff.visible == 0
+    end
+    assert(not Blocked({}, nil, false), "a spell added by hand blocks its other ranks")
+    assert(Blocked({}, nil, true), "a preset leaves the other ranks of its spell visible")
+    assert(Blocked({ [172] = true }, nil, true), "a preset leaves the other ranks of a spell listed as a number visible")
+    assert(Blocked({ [172] = true }, { [172] = true }, true), "a rank marker saved as a number is dead")
+    assert(Blocked({ [172] = true }, true, true), "a foreign marker value keeps the ranks visible")
+    target.overrideBlacklist, target.blacklist, auras = override, saved, before
+    A3.RefreshUnit("target")
+    Settle()
 end
 
 -- The countdown takes font, outline and shadow of the Fonts page and exactly its Text Size, beside its own color --------

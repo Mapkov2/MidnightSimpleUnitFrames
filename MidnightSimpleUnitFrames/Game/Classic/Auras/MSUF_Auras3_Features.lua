@@ -116,8 +116,10 @@ end
 function Features.ActiveRankFamilyNames(list)
     if type(list) ~= "table" or type(list.spells) ~= "table" or type(list.rankFamilySpellIDs) ~= "table" then return nil end
     local ids = {}
-    for id, enabled in pairs(list.rankFamilySpellIDs) do
-        if enabled == true and (list.spells[id] == true or list.spells[tostring(id)] == true) then ids[id] = true end
+    for key, enabled in pairs(list.rankFamilySpellIDs) do
+        -- Marker and spell can each be saved under the ID as text or as a number.
+        local id = enabled == true and tonumber(key)
+        if id and (list.spells[id] == true or list.spells[tostring(id)] == true) then ids[id] = true end
     end
     return NameHash(ids)
 end
