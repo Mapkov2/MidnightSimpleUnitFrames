@@ -996,6 +996,7 @@ local function SharedRaidContainer(raidOn, startInRaid)
   Check("Heroic")
   Go(20, true)
   Check("Mythic")
+  assert(not container:GetParent():GetScript("OnShow"), "a shared container is not waiting for a handback")
   Go(20)
   Check("Heroic again")
   Go(1)
@@ -1013,6 +1014,22 @@ local function SharedRaidContainer(raidOn, startInRaid)
   h:LeaveCombat()
   Settle()
   Check("after the fight")
+  if raidOn and not startInRaid then
+    -- Without MSUF headers the fallback still depends on difficulty, even when the roster has not changed.
+    gf.GetConf("party").enabled, gf.GetConf("raid").enabled = false, false
+    gf.GetConf("raid").blizzardFallbackMode, gf.GetConf("mythicraid").blizzardFallbackMode = "NONE", "SHOW"
+    gf.RefreshHeaderLayout()
+    Settle()
+    assert(not Visible(container), "the Heroic fallback did not hide Blizzard's frames")
+    mythic = true
+    h:Event("PLAYER_DIFFICULTY_CHANGED")
+    Settle()
+    assert(Visible(container), "the Mythic fallback missed a difficulty change without a roster update")
+    mythic = false
+    h:Event("PLAYER_DIFFICULTY_CHANGED")
+    Settle()
+    assert(not Visible(container), "the Heroic fallback missed the change back")
+  end
   assert(container:GetFrameStrata() == "HIGH" and container:GetParent():GetFrameStrata() == "HIGH", "wrong strata")
   assert(edges == 0, label .. ": addon code changed what is on screen of Blizzard's raid frames " .. edges .. " times")
   assert(#h.violations == 0, h.violations[1])

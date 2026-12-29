@@ -33,6 +33,7 @@ local pendingHide = {}
 local unregisteredFrames = {}
 local lastOwnershipSig
 local rosterEventRegistered = false
+local fallbackDifficultyRegistered = false
 local BlizzardRosterEventWanted
 local MSUFOwnsLiveGroupFrames
 local blizzardEventsActive = false
@@ -135,7 +136,7 @@ end
 --- and Blizzard shows the container only in a raid (ShouldShowRaidFrames), so
 --- "raid6 exists" is exactly "more than five members".
 local SMALL_RAID_PROXY_VISIBILITY = "[@raid6,exists] show; hide"
-local smallRaidProxy
+local smallRaidProxy, proxyOnShow
 local softParked
 
 local function ApplyScheduledOwnership()
@@ -155,9 +156,13 @@ local function OnRaidProxyShown()
 end
 
 --- reveal: true shows the proxy, false hides it, nil leaves it to the size of the raid.
-local function SetSmallRaidProxyReveal(reveal)
-  if not smallRaidProxy or smallRaidProxy:GetAttribute("msufRevealRaid") == reveal then return end
-  smallRaidProxy:SetScript("OnShow", reveal and OnRaidProxyShown or nil)
+local function SetSmallRaidProxyReveal(reveal, onShow)
+  if not smallRaidProxy then return end
+  if proxyOnShow ~= onShow then
+    smallRaidProxy:SetScript("OnShow", onShow)
+    proxyOnShow = onShow
+  end
+  if smallRaidProxy:GetAttribute("msufRevealRaid") == reveal then return end
   smallRaidProxy:SetAttribute("msufRevealRaid", reveal)
   -- Let the next native driver update make the visibility change.
   smallRaidProxy:SetAttribute("state-msuf-smallraid", nil)
@@ -304,7 +309,7 @@ local function ReleaseSoftHiddenFrame(frame)
   end
   if InCombat() then return false end
   if not (smallRaidProxy and IsKnownVisible(smallRaidProxy)) then
-    SetSmallRaidProxyReveal(true)
+    SetSmallRaidProxyReveal(true, OnRaidProxyShown)
     return false
   end
   local parent = info.original or UIParent
@@ -312,7 +317,7 @@ local function ReleaseSoftHiddenFrame(frame)
   if issecretvalue(current) then return false end
   local restoreParent = current == smallRaidProxy
   if restoreParent and not IsKnownVisible(parent) then
-    SetSmallRaidProxyReveal(true)
+    SetSmallRaidProxyReveal(true, OnRaidProxyShown)
     return false
   end
   info.hidden, info.soft = false, nil
@@ -686,7 +691,7 @@ local BASE_EVENTS = {
 local function SetBlizzardEventsEnabled()
   local frame = EnsureEventFrame()
   frame:UnregisterAllEvents()
-  rosterEventRegistered = false
+  rosterEventRegistered, fallbackDifficultyRegistered = false, false
   blizzardEventsActive = true
   for i = 1, #BASE_EVENTS do frame:RegisterEvent(BASE_EVENTS[i]) end
   RefreshRosterEventRegistration()
@@ -825,14 +830,21 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
   local partyHardHidden = partyUsesMSUF or partyMode == "NONE"
   local profileResolved = not MSUF.Lifecycle or MSUF.Lifecycle.Phase == "running"
   local quietPartyContainers = not IS_CLASSIC_FAMILY and profileResolved and partyHardHidden
-  local raidBaseConf = GF.GetConf and GF.GetConf("raid") or {}
-  local mythicConf = GF.GetConf and GF.GetConf("mythicraid") or {}
-  local quietRaidContainer = quietPartyContainers
-    and IsScopeHardHidden(raidBaseConf)
-    and (not SUPPORTS_MYTHIC_RAID or IsScopeHardHidden(mythicConf))
+  local raidHidden = raidUsesMSUF or raidMode == "NONE"
+  local mixedRaid = false
+  if SUPPORTS_MYTHIC_RAID then
+    local other = GF.GetConf and GF.GetConf(raidKind == "raid" and "mythicraid" or "raid")
+    mixedRaid = raidHidden ~= IsScopeHardHidden(other)
+    -- Without an enabled header the group runtime stops listening for difficulty changes.
+    local fallbackOnly = mixedRaid and not (partyUsesMSUF or raidUsesMSUF or (other and other.enabled == true))
+    if fallbackOnly ~= fallbackDifficultyRegistered then
+      if fallbackOnly then eventFrame:RegisterEvent("PLAYER_DIFFICULTY_CHANGED")
+      else eventFrame:UnregisterEvent("PLAYER_DIFFICULTY_CHANGED") end
+      fallbackDifficultyRegistered = fallbackOnly
+    end
+  end
+  local quietRaidContainer = quietPartyContainers and raidHidden and not mixedRaid
     and (not SUPPORTS_ARENA or ShouldHideBlizzardArena())
-  local raidHidden = IsScopeHardHidden(raidConf)
-  local mixedRaid = SUPPORTS_MYTHIC_RAID and IsScopeHardHidden(raidBaseConf) ~= IsScopeHardHidden(mythicConf)
   local compactParty = quietPartyContainers and ResolveFrame("CompactPartyFrame") or nil
   local compactPartyNeedsQuiet = compactParty ~= nil
     and not IsForbidden(compactParty)
@@ -856,7 +868,7 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     .. "|" .. tostring(raidMode)
     .. "|" .. tostring(quietPartyContainers)
     .. "|" .. tostring(quietRaidContainer)
-    .. "|" .. tostring(mixedRaid)
+    .. (mixedRaid and "|mixed" or "")
     .. "|" .. tostring(ResolveRaidManagerMode())
 
   if not force and lastOwnershipSig == sig and not next(pendingHide) and not compactPartyNeedsQuiet then
@@ -911,7 +923,7 @@ local function FlushPending()
 end
 
 local function StopBlizzardOwnership()
-  blizzardEventsActive, rosterEventRegistered = false, false
+  blizzardEventsActive, rosterEventRegistered, fallbackDifficultyRegistered = false, false, false
   applyScheduled, GF._pendingBlizzardGroupOwnership = nil, nil
   eventFrame:UnregisterAllEvents()
   if InCombat() then
@@ -922,7 +934,6 @@ local function StopBlizzardOwnership()
   if frame and not ReleaseSoftHiddenFrame(frame) then
     -- Leave visibility to the native driver until Blizzard reparents or the UI reloads.
     SetSmallRaidProxyReveal(true)
-    if smallRaidProxy then smallRaidProxy:SetScript("OnShow", nil) end
     local info = ownedFrames[frame]
     info.hidden, info.soft, softParked = false, nil, nil
   end
