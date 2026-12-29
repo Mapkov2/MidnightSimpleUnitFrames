@@ -146,7 +146,7 @@ local function RuntimeHeaderKey(kind)
   return nil
 end
 
-local function UsesRuntimeAnchor(kind)
+local function MatchesLiveGroup(kind)
   if NormalizeKind(kind) == "priority" then
     local gf = GF()
     local anchor = gf and gf.anchors and gf.anchors.priority
@@ -157,9 +157,13 @@ local function UsesRuntimeAnchor(kind)
   return NormalizeKind(kind) == live
 end
 
+local function HeaderShown(header)
+  return header:IsShown()
+end
+
 local function RuntimeAnchor(kind)
   kind = NormalizeKind(kind)
-  if not (kind and UsesRuntimeAnchor(kind)) then return nil end
+  if not (kind and MatchesLiveGroup(kind)) then return nil end
   local gf = GF()
   local headerKey = RuntimeHeaderKey(kind)
   local anchor = gf and gf.anchors and headerKey and gf.anchors[headerKey]
@@ -167,7 +171,7 @@ local function RuntimeAnchor(kind)
   -- geometry remains stable.  The retained anchor alone therefore cannot prove
   -- that live frames currently own the Edit Mode visual; require the matching
   -- shown header before suppressing the logical preview.
-  local headerShown = gf and gf.ForEachHeader and gf.ForEachHeader(headerKey, function(header) return header:IsShown() end)
+  local headerShown = gf and gf.ForEachHeader and gf.ForEachHeader(headerKey, HeaderShown)
   if headerShown
     and anchor and anchor.IsShown and anchor:IsShown()
     and anchor.GetLeft and anchor:GetLeft() then
@@ -180,7 +184,7 @@ end
 --- instead of a fake preview anchor so dragging edits the actual saved position.
 local function EnsureRuntimeAnchor(kind)
   kind = NormalizeKind(kind)
-  if not (kind and UsesRuntimeAnchor(kind)) then return nil end
+  if not (kind and MatchesLiveGroup(kind)) then return nil end
   local anchor = RuntimeAnchor(kind)
   if anchor then return anchor end
 
@@ -191,6 +195,10 @@ local function EnsureRuntimeAnchor(kind)
 
   local gf = GF()
   local headerKey = RuntimeHeaderKey(kind)
+  -- A subgroup filter can leave every physical header hidden. The
+  -- runtime owns that layout. Rebuilding it here cannot make it visible.
+  local header = gf and gf.headers and gf.headers[headerKey]
+  if header and header._msufRaidGroupIndex then return nil end
   if gf and headerKey and not ConfigLocked() then
     gf.SetupHeader(headerKey, kind)
     return RuntimeAnchor(kind)
@@ -213,21 +221,21 @@ local function EnsurePreviewAnchor(kind)
   return anchor
 end
 
-local function GetRuntimePreviewCount(kind)
+local function GetRuntimePreviewCount(kind, hasLiveAnchor)
   kind = NormalizeKind(kind)
   if kind == "priority" then
     -- Runtime bounds come from the live header children below. Avoid rescanning
     -- the raid roster merely to size an EditMode proxy.
     return nil
   end
-  if not (kind and UsesRuntimeAnchor(kind)) then return nil end
-
   if kind == "party" then
+    if not MatchesLiveGroup(kind) then return nil end
     local gf = GF()
     local n = gf and gf.GetLiveLayoutCount and gf.GetLiveLayoutCount(kind) or 0
     return n > 0 and n or nil
   end
 
+  if hasLiveAnchor == false or (hasLiveAnchor == nil and not RuntimeAnchor(kind)) then return nil end
   local gf = GF()
   local n = gf and gf.GetLayoutGroupCount and gf.GetLayoutGroupCount(kind)
     or (GetNumGroupMembers and (GetNumGroupMembers() or 0) or 0)
@@ -235,8 +243,8 @@ local function GetRuntimePreviewCount(kind)
 end
 
 local raidPreviewCount = 40
-local function GetRequestedPreviewCount(kind)
-  local liveCount = GetRuntimePreviewCount(kind)
+local function GetRequestedPreviewCount(kind, hasLiveAnchor)
+  local liveCount = GetRuntimePreviewCount(kind, hasLiveAnchor)
   if liveCount then return liveCount end
   if kind == "priority" then
     local conf = GetConf(kind)
@@ -302,6 +310,24 @@ local function ResolveAnchorPoint(kind, conf, parent)
 end
 
 
+-- Only the native raid popup owns sample members. Live headers and external
+-- editors keep their own presentation and must not be hidden with the popup.
+local function NativeRaid(kind)
+  return (kind == "raid" or kind == "mythicraid")
+    and not (EM2.State.GetProvider and EM2.State.GetProvider() == "ellesmere")
+end
+
+local function PopupOwnsSamples(kind)
+  return NativeRaid(kind) and not RuntimeAnchor(kind)
+end
+
+-- Called for the logical preview only, after resolving the live anchor.
+local function ClosedRaidPreview(kind)
+  if not NativeRaid(kind) then return false end
+  local popup = _popups[kind]
+  return not (popup and popup:IsVisible())
+end
+
 local function IsPreviewActive(kind)
   if not (_em2Active and _previewShownByEM2 and ShouldShowPreviewKind(kind)) or MSUF.Lifecycle.SystemOff("groupframes") then
     return false
@@ -312,7 +338,7 @@ local function IsPreviewActive(kind)
     return KindEnabled(kind) or GetSelectedPreviewKind() == "priority"
   end
   if not KindEnabled(kind) then return false end
-  if UsesRuntimeAnchor(kind) then
+  if MatchesLiveGroup(kind) or ClosedRaidPreview(kind) then
     return true
   end
   local gf = GF()
@@ -433,6 +459,10 @@ end
 
 local function PreviewBounds(kind)
   local gf = GF()
+  -- The grid already has its final size while member painting is still queued.
+  if gf and NativeRaid(kind) and gf._previewActive and gf._previewActive[kind] then
+    return ExpandBounds(nil, gf._previewLayoutFrame[kind])
+  end
   local frames = gf and gf._previewFrames and gf._previewFrames[kind]
   local bounds
   if frames then
@@ -456,7 +486,7 @@ local function CaptureChildren(...)
   return count
 end
 
-local function RuntimeBounds(kind)
+local function RuntimeBounds(kind, runtime)
   local gf = GF()
   local headerKey = RuntimeHeaderKey(kind)
   local bounds
@@ -469,7 +499,7 @@ local function RuntimeBounds(kind)
   end
   if gf and gf.ForEachHeader then gf.ForEachHeader(headerKey, AddHeaderBounds) end
   if bounds then return bounds end
-  return ExpandBounds(nil, RuntimeAnchor(kind))
+  return ExpandBounds(nil, runtime)
 end
 
 local function InspectGroupAt(kind, x, y)
@@ -520,24 +550,24 @@ end
 --- The conf keys of the layout Edit Mode shows: a size tier's own position or
 --- size when it sets one, else the base offsets and size (the live anchor uses
 --- the same resolver, GF.ResolveGroupPositionKeys).
-local function PositionKeys(kind, conf)
+local function PositionKeys(kind, conf, count)
   local gf = GF()
   if kind ~= "priority" and gf then
-    local xKey, yKey = gf.ResolveGroupPositionKeys(kind, conf, GetPositionCount(kind))
+    local xKey, yKey = gf.ResolveGroupPositionKeys(kind, conf, count or GetPositionCount(kind))
     if xKey then return xKey, yKey end
   end
   return "offsetX", "offsetY"
 end
 
-local function SizeKeys(kind, conf)
+local function SizeKeys(kind, conf, count)
   local gf = GF()
   if kind ~= "priority" and gf then
-    return gf.ResolveGroupSizeKeys(kind, conf, GetPositionCount(kind))
+    return gf.ResolveGroupSizeKeys(kind, conf, count or GetPositionCount(kind))
   end
   return "width", "height"
 end
 
-local function PositionLogicalPreviewAnchor(kind, conf, totalW, totalH)
+local function PositionLogicalPreviewAnchor(kind, conf, totalW, totalH, count)
   local anchor = EnsurePreviewAnchor(kind)
   if not anchor then return nil end
   anchor:SetSize(max(totalW or 1, 1), max(totalH or 1, 1))
@@ -568,7 +598,7 @@ local function PositionLogicalPreviewAnchor(kind, conf, totalW, totalH)
   -- Resolving can retire a legacy relativePoint into the offsets, so read those
   -- afterwards.
   local point, relativePoint = ResolveAnchorPoint(kind, conf, parent)
-  local xKey, yKey = PositionKeys(kind, conf)
+  local xKey, yKey = PositionKeys(kind, conf, count)
   local gf = GF()
   if parent == UIParent and EM2.State.IsActive() then
     -- Without a screen reference of its own the strip follows the screen the way its group does.
@@ -613,24 +643,25 @@ local function SyncContainer(kind)
 
   local totalW, totalH = tonumber(conf.width) or 80, tonumber(conf.height) or 32
   local gridDX, gridDY = 0, 0
-  local positionCount = GetPositionCount(kind)
+  local runtime = EnsureRuntimeAnchor(kind)
+  local positionCount = GetPositionCount(kind, runtime ~= nil)
+  local outline = not runtime and ClosedRaidPreview(kind)
   if kind == "priority" then
     totalW, totalH = PriorityMetrics(conf, positionCount)
   else
     if gf then
       gf.EnsureStableGridPosition(kind, positionCount, conf)
-      local layout = not UsesRuntimeAnchor(kind) and gf._previewLayoutFrame[kind]
+      local layout = not outline and not runtime and gf._previewLayoutFrame[kind]
       if layout then
         totalW, totalH = layout:GetWidth(), layout:GetHeight()
       else
-        local _, _, w, h = gf.GetGridMetrics(kind, positionCount)
+        local _, _, w, h = gf.GetGridMetrics(kind, positionCount, nil, nil, outline)
         totalW = tonumber(w) or totalW
         totalH = tonumber(h) or totalH
       end
     end
   end
 
-  local runtime = RuntimeAnchor(kind) or ((not ConfigLocked()) and EnsureRuntimeAnchor(kind)) or nil
   if runtime then
     runtime.msufConfigKey = KIND_TO_KEY[kind]
     runtime._msufIsGroupFrame = true
@@ -641,7 +672,7 @@ local function SyncContainer(kind)
     totalH = max((runtime.GetHeight and runtime:GetHeight()) or totalH, totalH, 1)
   end
 
-  container._msufGFOffsetKeyX, container._msufGFOffsetKeyY = PositionKeys(kind, conf)
+  container._msufGFOffsetKeyX, container._msufGFOffsetKeyY = PositionKeys(kind, conf, positionCount)
   container:SetSize(max(totalW, 1), max(totalH, 1))
   container._msufGFGridWidth = max(totalW, 1)
   container._msufGFGridHeight = max(totalH, 1)
@@ -655,14 +686,14 @@ local function SyncContainer(kind)
     container._msufGFLogicalAnchor = nil
   else
     container._msufGFLiveAnchor = nil
-    container._msufGFLogicalAnchor = PositionLogicalPreviewAnchor(kind, conf, totalW, totalH)
+    container._msufGFLogicalAnchor = PositionLogicalPreviewAnchor(kind, conf, totalW, totalH, positionCount)
     if container._msufGFLogicalAnchor then
       container:SetPoint("CENTER", container._msufGFLogicalAnchor, "CENTER", 0, 0)
     else
       local parent = ResolveAnchorFrame(conf, container)
       local point, relativePoint = ResolveAnchorPoint(kind, conf, parent)
       local defX, defY = GetDefaultCenter(kind)
-      local xKey, yKey = PositionKeys(kind, conf)
+      local xKey, yKey = container._msufGFOffsetKeyX, container._msufGFOffsetKeyY
       local cx = tonumber(conf[xKey])
       local cy = tonumber(conf[yKey])
       if cx == nil then cx = defX end
@@ -674,11 +705,15 @@ local function SyncContainer(kind)
     and not ConfigLocked()
     and gf._previewActive
     and gf._previewActive[kind] == true
-  local fallbackVisuals = not (nativeActive or runtime)
+  if container._msufOutlineOnly ~= outline then
+    container._msufOutlineOnly = outline
+    container:EnableMouse(not outline)
+  end
+  local fallbackVisuals = not (outline or nativeActive or runtime)
   if container._msufGFEditBg then container._msufGFEditBg:SetShown(fallbackVisuals) end
-  if container._msufGFEditEdge then container._msufGFEditEdge:SetShown(fallbackVisuals) end
+  if container._msufGFEditEdge then container._msufGFEditEdge:SetShown(outline or fallbackVisuals) end
   if container._msufGFEditLabel then container._msufGFEditLabel:SetShown(fallbackVisuals) end
-  local bounds = runtime and RuntimeBounds(kind) or PreviewBounds(kind)
+  local bounds = not outline and (runtime and RuntimeBounds(kind, runtime) or PreviewBounds(kind))
   local centerToGridX, centerToGridY = gridDX, gridDY
   if bounds then
     local anchor = runtime or container._msufGFLogicalAnchor
@@ -714,7 +749,7 @@ local function SyncContainer(kind)
       layout._msufGFKind = kind
     end
   end
-  return container
+  return container, runtime, positionCount
 end
 
 local function SyncAllContainers()
@@ -770,10 +805,16 @@ local function BeginGroupDrag(frame, kind, source)
   local mover = key and EM2.Movers and EM2.Movers.Get and EM2.Movers.Get(key)
   if not (key and cfg and mover and EM2.Ticker) then return end
   if frame._msufGFEM2Dragging then return true end
+  frame._suppressNextClick = nil
   if BlockConfigLocked() then return end
   EM2.QuickPopup.CommitFocusedEdits()
   if kind ~= "priority" then PrepareGroupDrag(kind) end
   EM2.Movers.GroupPress(key)
+  -- Joining a Shift group closes the popup and returns the pressed member
+  -- to the pool. Finish this gesture on the persistent group container.
+  if source == "group-preview" and EM2.Movers.GroupOf(key) and ClosedRaidPreview(kind) then
+    frame = _containers[kind]
+  end
   EM2.Movers.SelectDragged(key, cfg)
   if EM2.Focus and EM2.Focus.SetSelection then
     EM2.Focus.SetSelection(key, kind == "priority" and "placement" or nil, nil, { source = source or "group-drag" })
@@ -812,6 +853,10 @@ end
 local function ClickGroupFrame(frame, kind, button, source)
   if button ~= "LeftButton" and button ~= "RightButton" then return end
   if frame and frame._msufGFEM2Dragging then return end
+  if button == "LeftButton" and frame and frame._suppressNextClick then
+    frame._suppressNextClick = nil
+    return
+  end
   local now = GetTime and GetTime() or 0
   if frame and frame._msufGFEM2LastDragEnd and (now - frame._msufGFEM2LastDragEnd) < 0.12 then return end
   kind = NormalizeKind(kind)
@@ -819,7 +864,11 @@ local function ClickGroupFrame(frame, kind, button, source)
   if not key then return end
   if button == "LeftButton" and EM2.Movers.GroupClick(key) then return end
   local picker, movers = EM2.OverlapPicker, EM2.Movers
-  if picker and movers and picker.TryOpen(movers.Get(key), frame, function(anchor)
+  -- The picker closes the popup before dispatch, releasing the sample button.
+  -- Keep its registered mover as both menu owner and selection anchor.
+  local mover = movers and movers.Get(key)
+  if mover and PopupOwnsSamples(kind) then frame = mover end
+  if picker and mover and picker.TryOpen(mover, frame, function(anchor)
     OpenGroupFramePopup(anchor, kind, key, source)
   end) then return end
   OpenGroupFramePopup(frame, kind, key, source)
@@ -830,7 +879,6 @@ local function WireDragFrame(frame, kind, source)
   frame._msufGFEM2DragWired = DRAG_WIRE_VERSION
   frame._msufGFEM2Kind = kind
   if frame.RegisterForDrag then frame:RegisterForDrag("LeftButton") end
-  if frame.EnableMouse then frame:EnableMouse(true) end
   frame:SetScript("OnMouseDown", function(self, button)
     if button ~= "LeftButton" then return end
     BeginGroupDrag(self, self._msufGFEM2Kind or kind, source)
@@ -842,9 +890,13 @@ local function WireDragFrame(frame, kind, source)
   frame:SetScript("OnDragStop", EndGroupDrag)
   frame:SetScript("OnMouseUp", function(self, button)
     local moved = EndGroupDrag(self, button)
-    if not moved then ClickGroupFrame(self, self._msufGFEM2Kind or kind, button, source) end
+    if not moved and not self._msufOutlineOnly then
+      ClickGroupFrame(self, self._msufGFEM2Kind or kind, button, source)
+    end
   end)
   frame:SetScript("OnHide", HideGroupDrag)
+  -- Mouse handlers implicitly enable input. Apply the hollow hit area last.
+  if frame._msufOutlineOnly then frame:EnableMouse(false) end
 end
 
 local function WirePreviewMouse(kind)
@@ -887,19 +939,49 @@ local function WirePreviewMouse(kind)
   end
 end
 
-local function CanResizeRaidPreview()
-  return not ConfigLocked() and IsPreviewActive("raid") and not UsesRuntimeAnchor("raid")
+local function CanResizeRaidPreview(hasLiveAnchor)
+  if ConfigLocked() or not IsPreviewActive("raid") or ClosedRaidPreview("raid") then return false end
+  if hasLiveAnchor ~= nil then return not hasLiveAnchor end
+  return not RuntimeAnchor("raid")
 end
 
-local function SyncRaidSlider()
+local function SyncRaidSlider(hasLiveAnchor)
   local slider = _popups.raid and _popups.raid.previewSlider
   if not slider then return end
-  local enabled = CanResizeRaidPreview()
+  local enabled = CanResizeRaidPreview(hasLiveAnchor)
   slider:EnableMouse(enabled)
   slider:SetAlpha(enabled and 1 or 0.45)
   slider:SetValue(raidPreviewCount)
   local visible = GF().GetVisibleLayoutCount("raid", raidPreviewCount)
   slider.valueText:SetText(visible < raidPreviewCount and (visible .. "/" .. raidPreviewCount) or raidPreviewCount)
+end
+
+local popupPreview = { keepAdditional = true }
+local function SyncSampleMembers(gf, kind, liveAnchor, popupChanged)
+  if liveAnchor or ClosedRaidPreview(kind) then
+    gf.SetPreviewAnchor(kind, nil)
+    -- Popup dismissal only releases members. The independent blocks stay
+    -- at their own anchors and keep their current samples.
+    gf.HidePreview(kind, popupChanged)
+    if gf.ShowAdditionalGroupPreview then
+      gf.ShowAdditionalGroupPreview(kind, GetRequestedPreviewCount(kind, liveAnchor ~= nil), popupChanged)
+    end
+  else
+    gf.SetPreviewAnchor(kind, EnsurePreviewAnchor(kind) or EnsureContainer(kind))
+    gf.ShowPreview(kind, GetRequestedPreviewCount(kind, false), popupChanged and popupPreview)
+    WirePreviewMouse(kind)
+  end
+end
+
+local function SyncPreviewKind(gf, kind, keepAdditional)
+  if not KindEnabled(kind) or not ShouldShowPreviewKind(kind) then
+    gf.SetPreviewAnchor(kind, nil)
+    gf.HidePreview(kind)
+    return
+  end
+  local liveAnchor = EnsureRuntimeAnchor(kind)
+  SyncSampleMembers(gf, kind, liveAnchor, keepAdditional)
+  return liveAnchor
 end
 
 --- EM2 preview mode shows logical group previews without subscribing them to
@@ -917,22 +999,7 @@ local function ShowPreviewOnly()
   local needsLiveVisibility = false
   if nativeAllowed then
     for _, kind in ipairs(GROUP_KINDS) do
-      if KindEnabled(kind) and ShouldShowPreviewKind(kind) then
-        local liveAnchor = UsesRuntimeAnchor(kind) and (RuntimeAnchor(kind) or EnsureRuntimeAnchor(kind)) or nil
-        if liveAnchor then
-          gf.SetPreviewAnchor(kind, nil)
-          gf.HidePreview(kind)
-          if gf.ShowAdditionalGroupPreview then gf.ShowAdditionalGroupPreview(kind, GetRequestedPreviewCount(kind)) end
-          needsLiveVisibility = true
-        else
-          gf.SetPreviewAnchor(kind, EnsurePreviewAnchor(kind) or EnsureContainer(kind))
-          gf.ShowPreview(kind, GetRequestedPreviewCount(kind))
-          WirePreviewMouse(kind)
-        end
-      else
-        gf.SetPreviewAnchor(kind, nil)
-        gf.HidePreview(kind)
-      end
+      if SyncPreviewKind(gf, kind) then needsLiveVisibility = true end
     end
     if needsLiveVisibility and gf.UpdateGroupVisibility then
       gf.UpdateGroupVisibility()
@@ -1184,6 +1251,26 @@ local function RegisterAdditionalMovers()
   end
 end
 
+-- Keep the full rectangle for snapping and positioning. Only narrow strips
+-- around its perimeter participate in clicks, drags and overlap selection.
+local function RaidEdgeBounds(kind)
+  local frame = _containers[kind]
+  if not (frame and frame._msufOutlineOnly) then return end
+  local l, r, t, b = FrameRectToUI(frame)
+  if not l then return end
+  local edges = frame._msufRaidEdges
+  if not edges then
+    edges = { {}, {}, {}, {} }
+    frame._msufRaidEdges = edges
+  end
+  local inset = min(8, (r - l) / 4, (t - b) / 4)
+  edges[1].l, edges[1].r, edges[1].t, edges[1].b = l, r, t, t - inset
+  edges[2].l, edges[2].r, edges[2].t, edges[2].b = l, r, b + inset, b
+  edges[3].l, edges[3].r, edges[3].t, edges[3].b = l, l + inset, t, b
+  edges[4].l, edges[4].r, edges[4].t, edges[4].b = r - inset, r, t, b
+  return edges
+end
+
 local function RegisterGF()
   RegisterAdditionalMovers()
   for i, kind in ipairs(GROUP_KINDS) do
@@ -1196,8 +1283,9 @@ local function RegisterGF()
       popupType = key,
       canResize = false,
       canNudge  = true,
-      getFrame  = function() return SyncContainer(regKind) end,
+      getFrame  = function() return (SyncContainer(regKind)) end,
       peekFrame = function() return _containers[regKind] end,
+      getSupplementalMoverBounds = regKind ~= "party" and function() return RaidEdgeBounds(regKind) end or nil,
       inspectAt = function(x, y) return InspectGroupAt(regKind, x, y) end,
       getConf   = function() return GetConf(regKind) end,
       prepareDrag = function() PrepareGroupDrag(regKind) end,
@@ -1213,7 +1301,7 @@ local function RegisterGF()
     popupType = KIND_TO_KEY.priority,
     canResize = false,
     canNudge  = true,
-    getFrame  = function() return SyncContainer("priority") end,
+    getFrame  = function() return (SyncContainer("priority")) end,
     peekFrame = function() return _containers.priority end,
     prepareGroupMove = DetachPriorityForFreeMove,
     getConf   = function() return GetConf("priority") end,
@@ -1327,9 +1415,51 @@ local function InstallHUDToggle()
   end
 end
 
+-- A size change can land between a new press and its release. The ticker
+-- then owns the next hit-area update, for both members and independent pets.
+local function SyncPopupMover(key)
+  if not EM2.Ticker.DeferPopupMoverSync(key) then EM2.Movers.SyncKey(key) end
+end
+
+local function SyncRaidPetMover(kind, queuedKeys)
+  if kind == "party" or GetConf(kind).petsEnabled ~= true then return end
+  local key = "external:msuf_group_extras:" .. kind .. "_pets"
+  if not (queuedKeys and queuedKeys[key]) then SyncPopupMover(key) end
+end
+
+-- A roster can cross the small-raid threshold mid-drag. Resolve the final
+-- owners on release, before the next click, without rebuilding other samples.
+local function SyncRosterAfterDrag(syncAll, queuedKeys)
+  if not (_em2Active and _previewShownByEM2) or ConfigLocked() or MSUF.Lifecycle.SystemOff("groupframes") then return end
+  local gf = GF()
+  for _, kind in ipairs(GROUP_KINDS) do
+    if KindEnabled(kind) and ShouldShowPreviewKind(kind) then
+      local live = RuntimeAnchor(kind)
+      local wantSamples = not live and not ClosedRaidPreview(kind)
+      local changed = (gf._previewActive[kind] == true) ~= wantSamples
+      local key = KIND_TO_KEY[kind]
+      local container = _containers[kind]
+      local queued = queuedKeys and queuedKeys[key]
+      if changed or live or queued or (container and container._msufGFLiveAnchor) then
+        if changed then
+          SyncSampleMembers(gf, kind, live, true)
+        elseif kind ~= "party" and gf.ShowAdditionalGroupPreview then
+          gf.ShowAdditionalGroupPreview(kind, GetRequestedPreviewCount(kind, live ~= nil), true)
+        end
+        if not syncAll then
+          if not queued then EM2.Movers.SyncKey(key) end
+          SyncRaidPetMover(kind, queuedKeys)
+        end
+      end
+    end
+  end
+  SyncGFPopups()
+end
+
 --- Runtime notifications refresh EM2 movers after GF rebuild/refresh paths mutate
 --- header anchors without replacing the runtime's public functions.
 local function OnGroupRuntimeMutation(operation)
+  if operation == "headerLayout" and _em2Active and EM2.Ticker.DeferGroupPreviewSync(SyncRosterAfterDrag) then return end
   RefreshEditModePreviewAfterRuntimeChange()
   -- Another group size can bring another size layout, and the popup writes its boxes into the one that is shown.
   if operation == "headerLayout" then SyncGFPopups() end
@@ -1377,24 +1507,23 @@ local function InstallCombatHooks()
   SyncCombatHooks(_em2Active)
 end
 
-local GROUP_COPY_TARGETS = {
+local GroupPopup = {}
+GroupPopup.copyTargets = {
   { "party", "Party" },
   { "raid", "Raid" },
   { "mythicraid", "Mythic Raid" },
 }
-for i = #GROUP_COPY_TARGETS, 1, -1 do
-  if not SupportedGroupKind(GROUP_COPY_TARGETS[i][1]) then table.remove(GROUP_COPY_TARGETS, i) end
+for i = #GroupPopup.copyTargets, 1, -1 do
+  if not SupportedGroupKind(GroupPopup.copyTargets[i][1]) then table.remove(GroupPopup.copyTargets, i) end
 end
-local GROUP_PAGE_COMPONENT = { gf_bars = "dispel", gf_auras = "auras", gf_indicators = "status" }
-local GROUP_PAGE_SECTION = { gf_auras = "buffs", gf_indicators = "sicons" }
+GroupPopup.pageComponents = { gf_bars = "dispel", gf_auras = "auras", gf_indicators = "status" }
+GroupPopup.pageSections = { gf_auras = "buffs", gf_indicators = "sicons" }
 --- The group's own page (gf_layout) is the primary "Open <group> settings" button.
-local GROUP_PAGE_BUTTONS = {
+GroupPopup.pageButtons = {
   { "Dispel", "gf_bars", "dispel" },
   { "Auras", "gf_auras", "auras" },
   { "Status", "gf_indicators", "status" },
 }
-
-local GroupPopup = {}
 
 -- The edit popup style table (Shell/UI/MSUF_EditPopupUI.lua), read where it is used.
 local function Menu2Style()
@@ -1436,11 +1565,17 @@ function GroupPopup.RefreshAfterPopupApply(mode)
   RefreshGroupBounds(gf, mode)
 
   if _em2Active then
-    if _previewShownByEM2 and gf then
-      ShowPreviewOnly()
-    else
-      SyncContainer(mode)
+    -- Only the edited block changed. RefreshGroupBounds has already
+    -- updated its live header. Keep unrelated samples and pets intact.
+    if _previewShownByEM2 then
+      if ConfigLocked() then
+        HidePreviewVisualsForCombat()
+        return
+      end
+      SyncPreviewKind(gf, mode, true)
+      if mode == "raid" then SyncRaidSlider() end
     end
+    SyncContainer(mode)
     GF_EM2_SetPreviewNudgeTarget(mode)
   end
 
@@ -1456,7 +1591,7 @@ function GroupPopup.SetHUDStatus(text, kind)
 end
 
 function GroupPopup.GroupComponentForPage(pageKey)
-  return GROUP_PAGE_COMPONENT[pageKey] or "layout"
+  return GroupPopup.pageComponents[pageKey] or "layout"
 end
 
 function GroupPopup.GroupSectionForPage(pageKey, component)
@@ -1472,7 +1607,7 @@ function GroupPopup.GroupSectionForPage(pageKey, component)
     if component == "border" or component == "alpha" or component == "transparency" then return "transparency" end
     if component == "layout" then return "layout_advanced" end
   end
-  return GROUP_PAGE_SECTION[pageKey] or "layout"
+  return GroupPopup.pageSections[pageKey] or "layout"
 end
 
 --- The screen offsets of a fresh profile's place, counted from this group's own Anchor and Attach to instead.
@@ -1488,7 +1623,7 @@ local function OffsetsFromOwnAnchor(kind, conf, x, y)
   end
   -- x and y belong to today's screen; bring the saved places there first, or the next refresh scales these two as well.
   if parent == UIParent then MSUF.UF.Config.AdaptScreenPosition(conf) end
-  local layout = block or (not UsesRuntimeAnchor(kind) and gf._previewLayoutFrame[kind])
+  local layout = block or (not ClosedRaidPreview(kind) and gf._previewLayoutFrame[kind])
   local w, h
   if layout then
     w, h = layout:GetWidth(), layout:GetHeight()
@@ -1671,8 +1806,8 @@ function GroupPopup.EndOffsetEdit(box)
   end
 end
 
-local function GroupPixelFrame(mode)
-  if not IsPreviewActive(mode) or UsesRuntimeAnchor(mode) then return nil end
+local function GroupPixelFrame(mode, runtime)
+  if runtime or not IsPreviewActive(mode) then return nil end
   local gf = GF()
   if not (gf and gf._previewActive and gf._previewActive[mode]) then return nil end
   local frames = gf._previewFrames and gf._previewFrames[mode]
@@ -1687,23 +1822,30 @@ function GroupPopup.Sync(popup)
   if not conf then return end
   local quick = GroupPopup.QuickPopup()
 
-  if mode == "raid" then SyncRaidSlider() end
-  SyncContainer(mode)
+  -- Share the container's live header and tier for this paint only.
+  local container, runtime, count = SyncContainer(mode)
+  if not container then
+    runtime = RuntimeAnchor(mode)
+    count = GetPositionCount(mode, runtime ~= nil)
+  end
+  -- Only an outline will populate its samples and slider together on Show.
+  -- With the preview off there is no container, but the toolbar still opens Size.
+  if mode == "raid" and not (container and container._msufOutlineOnly) then SyncRaidSlider(runtime ~= nil) end
   local defaultX, defaultY = GetDefaultCenter(mode)
   local isRaid = mode == "raid" or mode == "mythicraid"
-  local xKey, yKey = PositionKeys(mode, conf)
-  local widthKey, heightKey = SizeKeys(mode, conf)
+  local xKey, yKey = PositionKeys(mode, conf, count)
+  local widthKey, heightKey = SizeKeys(mode, conf, count)
   GroupPopup.SyncOffsetBox(quick, popup.xBox, xKey, tonumber(conf[xKey]) or defaultX)
   GroupPopup.SyncOffsetBox(quick, popup.yBox, yKey, tonumber(conf[yKey]) or defaultY)
   local shownWidth = conf[widthKey] or (isRaid and 80 or 120)
   local shownHeight = conf[heightKey] or (isRaid and 32 or 40)
   quick.SetBoxText(popup.wBox, shownWidth)
   quick.SetBoxText(popup.hBox, shownHeight)
-  local member = GroupPixelFrame(mode)
+  local member = GroupPixelFrame(mode, runtime)
   local memberWidth, memberHeight
   if member then memberWidth, memberHeight = member:GetWidth(), member:GetHeight() end
   if not (memberWidth and memberWidth > 0 and memberHeight and memberHeight > 0) then
-    local width, height = GF().GetScaledFrameMetrics(mode, GetPositionCount(mode), true, conf)
+    local width, height = GF().GetScaledFrameMetrics(mode, count, true, conf)
     memberWidth, memberHeight, member = width or shownWidth, height or shownHeight, UIParent
   end
   quick.PaintScreenSize(popup, member, memberWidth, memberHeight)
@@ -1843,10 +1985,11 @@ function GroupPopup.AddRaidPreviewSlider(popup, Q)
   local nextFrame = MSUF.Require("MSUF_Scheduler", EM2_FILE).RunNextFrame
   local function RefreshRaidPreview()
     if not CanResizeRaidPreview() then return end
-    GF().ShowPreview("raid", raidPreviewCount)
+    GF().ShowPreview("raid", raidPreviewCount, popupPreview)
     WirePreviewMouse("raid")
     GroupPopup.Sync(popup)
-    EM2.Movers.SyncKey(KIND_TO_KEY.raid)
+    SyncPopupMover(KIND_TO_KEY.raid)
+    SyncRaidPetMover("raid")
   end
   slider:SetScript("OnValueChanged", function(_, value)
     local count = max(10, min(40, floor(value + 0.5)))
@@ -1881,8 +2024,8 @@ function GroupPopup.BuildControls(popup)
   popup.ratioBtn = Q.ToggleAt(sizeCard, "Lock ratio", 208, -80, 80, 32,
     function(checked) Q.LockSizeRatio(popup, checked) end, { hoverWash = true })
 
-  for i = 1, #GROUP_PAGE_BUTTONS do
-    local def = GROUP_PAGE_BUTTONS[i]
+  for i = 1, #GroupPopup.pageButtons do
+    local def = GroupPopup.pageButtons[i]
     local pageKey, component = def[2], def[3]
     GroupPopup.WireFocus(Q.ButtonAt(popup, def[1], 20 + (i - 1) * 176, -204, 168, 34,
       function() GroupPopup.OpenMenu2Page(popup, pageKey) end, { hoverWash = true }), mode, component)
@@ -1893,7 +2036,7 @@ function GroupPopup.BuildControls(popup)
   Q.SetButtonText(settingsBtn, GroupPopup.Tr("Open %s settings"):format(GroupPopup.Tr(popup._msufGFTitle)))
   Q.MenuButtonAt(popup, "Copy size to…", 366, -250, 174, 36, function()
     local entries = {}
-    for _, target in ipairs(GROUP_COPY_TARGETS) do
+    for _, target in ipairs(GroupPopup.copyTargets) do
       if target[1] ~= mode then entries[#entries + 1] = { key = target[1], label = target[2] } end
     end
     return entries
@@ -1907,6 +2050,33 @@ function GroupPopup.BuildControls(popup)
     Quick.AddFooterControls(popup, { anchor = "BOTTOM", bottomGap = 12,
       onResetPosition = function() GroupPopup.ResetPosition(popup) end })
   end
+end
+
+local function SyncRaidPopupPreview(popup)
+  local kind = popup._msufGFMode
+  if not (_em2Active and _previewShownByEM2 and kind) or ConfigLocked() or MSUF.Lifecycle.SystemOff("groupframes")
+    or not NativeRaid(kind) or not KindEnabled(kind) then return end
+  -- The toolbar can open a popup before the first mover pass. Both exit
+  -- paths stop the native ticker before closing popups.
+  if not EM2.Ticker.IsActive() then return end
+  -- A live header can keep the pressed surface clickable after dismissal.
+  -- Consume that release on the original button, never on a different mover.
+  if not popup:IsShown() and EditDragActive() then
+    local mover = EM2.Movers.Get(KIND_TO_KEY[kind])
+    local pressed = mover and (mover._msufGFEM2DragSourceFrame or (mover._dragging and mover))
+    if pressed then pressed._suppressNextClick = true end
+  end
+  local gf, live = GF(), RuntimeAnchor(kind)
+  -- A real header can appear while a drag still owns the old samples.
+  if live and not gf._previewActive[kind] then return end
+  -- Closing before the scheduled slider paint applies the new count here.
+  -- Read the last painted size before HidePreview clears it.
+  local resizing = kind == "raid" and gf._previewActive.raid
+    and (live or gf._previewShownCounts.raid ~= raidPreviewCount)
+  SyncSampleMembers(gf, kind, live, true)
+  if kind == "raid" and popup:IsShown() then SyncRaidSlider(live ~= nil) end
+  SyncPopupMover(KIND_TO_KEY[kind])
+  if resizing then SyncRaidPetMover(kind) end
 end
 
 local function BuildGFPopup(mode)
@@ -1924,10 +2094,12 @@ local function BuildGFPopup(mode)
     liveStatus = true,
     blocker = BlockConfigLocked,
     hoverSource = "group-popup",
+    onHide = isRaid and SyncRaidPopupPreview or nil,
   })
   if not popup then return nil end
 
   popup._msufGFMode, popup._msufGFTitle = mode, title
+  if isRaid then popup:HookScript("OnShow", SyncRaidPopupPreview) end
   popup.Sync = function() GroupPopup.Sync(popup) end
   popup.Apply = function() GroupPopup.Apply(popup) end
   GroupPopup.BuildControls(popup)
@@ -1958,9 +2130,10 @@ local function RefreshFocus()
   if EM2.Focus and EM2.Focus.RefreshPopupFocus then EM2.Focus.RefreshPopupFocus() end
 end
 
-local function HideGFPopup(mode)
+local function HideGFPopup(mode, keepGroup)
+  -- Forever normalizes the unsupported Mythic slot to the ordinary raid.
   mode = NormalizeKind(mode)
-  if not mode then return end
+  if not mode or (keepGroup and KIND_TO_KEY[mode] == keepGroup) then return end
   if _popups[mode] then _popups[mode]:Hide() end
   -- Edit Mode exit cancels the pending refresh and resets the popup focus itself.
   if EM2.State and EM2.State.IsActive() then EM2.State.After(RefreshFocus, 0, RefreshFocus) end

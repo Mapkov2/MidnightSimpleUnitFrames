@@ -63,6 +63,13 @@ GF.GetConf("party").enabled, GF.GetConf("raid").enabled = true, true
 GF.RefreshHeaderLayout()
 Settle()
 EditMode(true)
+assert(not GF._previewActive.raid and #(GF._previewFrames.raid or {}) == 0, "raid samples before popup")
+local function OpenRaid()
+  core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
+  Settle()
+  assert(GF._previewActive.raid and #GF._previewFrames.raid > 0, "raid popup did not show samples")
+end
+OpenRaid()
 assert(#GF._previewFrames.party == 5 and #GF._previewFrames.raid == 40, "Edit Mode does not show 5 party and 40 raid samples")
 
 -- The frame outline and the font refresh the compiled settings of the group in place.
@@ -177,6 +184,7 @@ do
     h:Event("GROUP_ROSTER_UPDATE")
     Settle()
     EditMode(true)
+    OpenRaid()
     return sizes
   end
   raid.width, raid.height, raid.maxColumns = 100, 40, 8
@@ -236,6 +244,7 @@ if flavor == "Forever" then
     GF.RefreshAll()
     Settle()
     EditMode(true)
+    OpenRaid()
   end
   Reopen(true, false)
   CheckReminders("Edit Mode opened", false)

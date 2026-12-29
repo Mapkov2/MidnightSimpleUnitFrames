@@ -4,12 +4,12 @@ local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$
 local World = assert(loadfile(root .. "/tools/tests/client_world.lua"))()
 local world = World.New(root, arg[2] or "Forever")
 local env, core = world.env, world.core
-local inRaid = false
+local inRaid, raidSize = false, 10
 env.IsInRaid = function() return inRaid end
 env.IsInGroup = function() return inRaid end
-env.GetNumGroupMembers = function() return inRaid and 10 or 0 end
+env.GetNumGroupMembers = function() return inRaid and raidSize or 0 end
 env.GetRaidRosterInfo = function(index)
-    if not inRaid or index > 10 then return nil end
+    if not inRaid or index > raidSize then return nil end
     return "Member" .. index, 0, math.floor((index - 1) / 5) + 1, 60, "WARRIOR", "WARRIOR", "zone", true, false, nil, nil, "DAMAGER"
 end
 -- Native EditBoxes fire focus loss synchronously when ClearFocus is called.
@@ -613,6 +613,15 @@ do
     EM2.UnitPopup.Close()
 end
 
+local function FlushGroupPreview()
+    local frame = core.Require("MSUF_Scheduler", "movement").frame
+    for i = 1, 128 do
+        local update = frame:GetScript("OnUpdate")
+        if not update then break end
+        update(frame, 0.016)
+    end
+end
+
 -- A wide raid block must move by one unit across X = 0, even while its
 -- bounds still span the screen center. Drive the real popup's +/- callbacks.
 do
@@ -622,6 +631,26 @@ do
     ui:SetScale(0.8)
     local GF = core.GF
     GF.EnsureDB()
+    -- The base stub only flips a boolean. Deliver actual popup visibility transitions.
+    local methods = world.widgets.Methods
+    local show, hide = methods.Show, methods.Hide
+    local setScript = methods.SetScript
+    methods.SetScript = function(frame, event, handler)
+        setScript(frame, event, handler)
+        -- Binding mouse scripts enables input even on a previously passive Frame.
+        if handler and (((frame.frameName == "MSUF_GF_Container_raid" or frame.frameName == "MSUF_GF_Container_mythicraid") and (event == "OnMouseDown" or event == "OnMouseUp"))
+            or (frame._msufOutlineOnly and event == "OnDoubleClick")) then
+            frame:EnableMouse(true)
+        end
+    end
+    local function DispatchPopup(frame, wasShown)
+        if wasShown == frame:IsShown() then return end
+        if frame.frameName ~= "MSUF_EM2_GFPopup_raid" and frame.frameName ~= "MSUF_EM2_GFPopup_mythicraid" then return end
+        local handler = frame:GetScript(wasShown and "OnHide" or "OnShow")
+        if handler then handler(frame) end
+    end
+    methods.Show = function(frame) local was = frame:IsShown() show(frame) DispatchPopup(frame, was) end
+    methods.Hide = function(frame) local was = frame:IsShown() hide(frame) DispatchPopup(frame, was) end
     local raid = GF.GetConf("raid")
     raid.enabled, raid.width, raid.height, raid.spacing = true, 150, 50, 4
     raid.unitsPerColumn, raid.maxColumns = 5, 2
@@ -641,10 +670,591 @@ do
     Public("MSUF_GF_EM2_ShowPreview")()
     world.widgets:RunTimers()
     local registry = assert(EM2.Registry.Get("gf_raid"), "raid mover missing")
+    -- Open for the first time while a live header owns the raid.
+    do
+        inRaid = true
+        GF.InvalidateLayoutRoster()
+        assert(GF.SetupHeader("raid", "raid"))
+        Public("MSUF_GF_EM2_ShowPreview")()
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        local slider
+        for _, f in ipairs(world.widgets.frames) do
+            if f.frameName == "MSUF_EM2_GFPopup_raid" then slider = f.previewSlider end
+        end
+        assert(slider)
+        local visible = GF.GetVisibleLayoutCount("raid", 40)
+        local text = visible < 40 and (visible .. "/40") or "40"
+        Check(not GF._previewActive.raid and not slider:IsMouseEnabled() and slider:GetAlpha() == 0.45
+            and slider:GetValue() == 40 and tostring(slider.valueText:GetText()) == text, "first live raid slider was not initialized")
+        Public("MSUF_EM2_HideGFPopup")("raid")
+        inRaid = false
+        GF.InvalidateLayoutRoster()
+        GF.UpdateGroupVisibility()
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+    end
+    -- The toolbar still offers Size and position with group samples off.
+    -- Change capacity while closed so an old disabled readout cannot pass.
+    do
+        EM2.State.SetUnitKey("gf_raid")
+        EM2.Focus.SetSelection("gf_raid", nil, nil, { source = "mover" })
+        local size = assert(EM2.HUDDock.inspectorSize)
+        local function OpenDisabled(label)
+            size:GetScript("OnClick")(size, "LeftButton")
+            local popup
+            for _, f in ipairs(world.widgets.frames) do
+                if f.frameName == "MSUF_EM2_GFPopup_raid" then popup = f end
+            end
+            assert(popup and popup:IsShown(), label .. " toolbar did not open raid size")
+            local slider = popup.previewSlider
+            Check(not slider:IsMouseEnabled() and slider:GetAlpha() == 0.45, label .. " slider accepted input")
+            Check(slider:GetValue() == 40 and tostring(slider.valueText:GetText()) == "40",
+                label .. " stale or missing slider count " .. tostring(slider.valueText:GetText()))
+            slider:GetScript("OnValueChanged")(slider, 15)
+            Check(not GF._previewActive.raid, label .. " showed raid samples")
+            return slider
+        end
+        Public("MSUF_GF_EM2_HidePreview")()
+        raid.maxColumns = 8
+        local slider = OpenDisabled("hidden group preview")
+        Public("MSUF_GF_EM2_ShowPreview")()
+        Check(slider:IsMouseEnabled() and slider:GetAlpha() == 1 and slider:GetValue() == 40
+            and GF._previewActive.raid, "restored group preview did not enable raid size")
+        EM2.Popups.CloseAll()
+        raid.enabled, raid.maxColumns = false, 2
+        Public("MSUF_GF_EM2_ShowPreview")()
+        raid.maxColumns = 8
+        OpenDisabled("disabled raid")
+        EM2.Popups.CloseAll()
+        raid.enabled, raid.maxColumns = true, 2
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+    end
+    local function CheckRaidShade(handle, peer)
+        EM2.Movers.SetSelectionOnly(true)
+        local panes
+        for _, f in ipairs(world.widgets.frames) do
+            if f.panes and f:IsVisible() then panes = f.panes end
+        end
+        local _, lead, _, _, top = assert(panes)[1]:GetPoint(1)
+        local _, _, _, _, bottom = panes[2]:GetPoint(1)
+        local left, right = select(4, panes[3]:GetPoint(1)), select(4, panes[4]:GetPoint(1))
+        local l, r, t, b = 2, 2, 2, 2
+        if peer then
+            local bounds = Public("MSUF_UF_FrameRectToUI")
+            local x1, x2, y1, y2 = bounds(lead)
+            local a, c, u, v = bounds(lead == handle and peer or handle)
+            l, r, t, b = 2 + math.max(0, x1-a), 2 + math.max(0, c-x2), 2 + math.max(0, u-y1), 2 + math.max(0, y2-v)
+        end
+        Check(handle._msufOutlineOnly and handle:IsVisible() and (lead == handle or peer and lead == peer)
+            and Near(left, -l) and Near(right, r) and Near(top, t) and Near(bottom, -b),
+            ("%s %s shade: left %g right %g top %g bottom %g"):format(handle._barKey, peer and "group" or "solo", left, right, top, bottom))
+        EM2.Movers.SetSelectionOnly(false)
+    end
+    local function ReadyRaidMember()
+        FlushGroupPreview()
+        world.widgets:RunTimers()
+        local sample = assert(GF._previewFrames.raid[1])
+        NativeGeometry(GF._previewContainer.raid)
+        NativeGeometry(GF._previewLayoutFrame.raid)
+        NativeGeometry(sample)
+        cursorX, cursorY = Physical(sample)
+        local scale = sample:GetEffectiveScale()
+        Check(sample:IsVisible() and sample:IsMouseEnabled() and cursorX > sample:GetLeft()*scale and cursorX < sample:GetRight()*scale
+            and cursorY > sample:GetBottom()*scale and cursorY < sample:GetTop()*scale, "raid member was not an active mouse target")
+        return sample
+    end
+    local function CheckRaidIsolation(kind)
+        local key = "gf_" .. kind
+        local handle = assert(EM2.Movers.Get(key))
+        EM2.Movers.SetSelectionOnly(true)
+        EM2.State.SetUnitKey("player")
+        Check(not handle:IsShown(), kind .. " mover stayed visible in player isolation")
+        Public("MSUF_EM2_HideGFPopup")(kind)
+        world.widgets:RunTimers()
+        local edges = assert(handle._msufSupplementalRegions)
+        for _, edge in ipairs(edges) do
+            Check(not edge:IsShown(), kind .. " hidden mover resurrected an input strip")
+        end
+        EM2.Movers.SetSelectionOnly(false)
+        Check(handle:IsShown() and edges[1]:IsVisible() and not handle:IsMouseEnabled(),
+            kind .. " Show all did not restore the hollow outline")
+        NativeGeometry(handle)
+        EM2.State.SetUnitKey(key)
+        CheckRaidShade(handle)
+        EM2.State.SetUnitKey("player")
+        local function CheckPad()
+            if not core.Client.IsForever then return end
+            local function upvalue(fn, name)
+                for i = 1, 100 do
+                    local n, v = debug.getupvalue(fn, i)
+                    if n == name then return v end
+                    if not n then break end
+                end
+                error("Missing pad helper " .. name)
+            end
+            local pad = assert(core.PadNavigation)
+            local reachable = upvalue(upvalue(pad.SelectControl, "Usable"), "Reachable")
+            local stops = 0
+            local function stop(f)
+                local alpha, rect = f.GetEffectiveAlpha, f.GetRect
+                f.GetEffectiveAlpha = function() return 1 end
+                f.GetRect = function(self) return 0, 0, self:GetWidth(), self:GetHeight() end
+                local ok = reachable(f)
+                f.GetEffectiveAlpha, f.GetRect = alpha, rect
+                return ok
+            end
+            for _, edge in ipairs(edges) do if stop(edge) then stops = stops + 1 end end
+            Check(stop(handle) and handle._barKey == key and stops == 0,
+                kind .. " pad lost full mover or retained edge stops " .. stops)
+            Check(stop(EM2.Movers.Get("player")), "pad lost normal player mover")
+        end
+        CheckPad()
+        if core.Client.IsForever then
+            local pad, input, poll = core.PadNavigation
+            local before, playerX = raid.offsetX, db.player.offsetX
+            local oldUI, oldTip, oldTicker = env.InputUtil, env.GameTooltip, env.C_Timer.NewTicker
+            local oldButton, oldStick = methods.EnableGamePadButton, methods.EnableGamePadStick
+            local parent, popup = handle:GetParent()
+            for _, f in ipairs(world.widgets.frames) do
+                if f.frameName == "MSUF_EM2_GFPopup_raid" then popup = f end
+            end
+            local oldParent, oldPopup = env.MSUF_EM2_MoverParent, env.MSUF_EM2_GFPopup_raid
+            env.MSUF_EM2_MoverParent, env.MSUF_EM2_GFPopup_raid = parent, assert(popup)
+            -- The shared widget stub exposes AnimationGroup:Finish on ordinary frames too.
+            local oldFinish = rawget(popup, "Finish")
+            popup.Finish = false
+            env.InputUtil = { IsGamepadUIEnabled = function() return true end }
+            env.GameTooltip = false
+            local oldRect, oldAlpha, oldClick = handle.GetRect, handle.GetEffectiveAlpha, handle.Click
+            function handle:GetRect() return self:GetLeft(), self:GetBottom(), self:GetWidth(), self:GetHeight() end
+            function handle:GetEffectiveAlpha() return 1 end
+            function handle:Click(button) self:GetScript("OnClick")(self, button) end
+            methods.EnableGamePadButton = function(self, on) if on then input = self end end
+            methods.EnableGamePadStick = function() end
+            env.C_Timer.NewTicker = function(_, fn) poll = fn return { Cancel = function() end } end
+            for _, f in ipairs(world.widgets.frames) do
+                local fn = f:GetScript("OnEvent")
+                if fn and f:IsEventRegistered("INPUT_DEVICE_INTERFACE_TRANSITION") and debug.getinfo(fn, "S").source:find("PadNavigation", 1, true) then
+                    fn(f, "INPUT_DEVICE_INTERFACE_TRANSITION")
+                end
+            end
+            env.C_Timer.NewTicker = oldTicker
+            assert(poll, "missing Forever input watcher")()
+            assert(input and pad.IsCapturing() and pad.SelectControl(handle), "pad could not select the raid outline")
+            local function Press(button, trigger)
+                world.widgets:AdvanceTime(.2)
+                local down, up = input:GetScript("OnGamePadButtonDown"), input:GetScript("OnGamePadButtonUp")
+                if trigger then down(input, trigger) end
+                down(input, button)
+                up(input, button)
+                if trigger then up(input, trigger) end
+            end
+            EM2.Undo.Clear()
+            Press("PAD4")
+            Press("PADDRIGHT")
+            Press("PAD4")
+            Check(raid.offsetX == before+1 and db.player.offsetX == playerX and not popup:IsShown(), "Y nudge missed the closed raid")
+            Press("PADLSHOULDER", "PADLTRIGGER")
+            Check(raid.offsetX == before, "pad raid undo")
+            Press("PADRSHOULDER", "PADLTRIGGER")
+            Check(raid.offsetX == before+1, "pad raid redo")
+            Press("PADLSHOULDER", "PADLTRIGGER")
+            Check(raid.offsetX == before and pad.GetSelection() == handle, "pad lost the outlined raid")
+            Press("PAD1")
+            Check(popup:IsShown() and GF._previewActive.raid, "pad did not open raid")
+            Press("PAD2")
+            Check(not popup:IsShown() and handle._msufOutlineOnly, ("pad close: shown %s active %s outline %s edit %s"):format(
+                tostring(popup:IsShown()), tostring(GF._previewActive.raid), tostring(handle._msufOutlineOnly), tostring(EM2.State.IsActive())))
+            popup.Finish = oldFinish
+            pad.Release(parent)
+            env.InputUtil, env.GameTooltip = oldUI, oldTip
+            poll()
+            methods.EnableGamePadButton, methods.EnableGamePadStick = oldButton, oldStick
+            handle.GetRect, handle.GetEffectiveAlpha, handle.Click = oldRect, oldAlpha, oldClick
+            env.MSUF_EM2_MoverParent, env.MSUF_EM2_GFPopup_raid = oldParent, oldPopup
+            EM2.Undo.Clear()
+            world.widgets:RunTimers()
+        end
+        edges[1]:GetScript("OnClick")(edges[1], "LeftButton")
+        Check(GF._previewActive[kind] and EM2.State.GetUnitKey() == key,
+            kind .. " edge did not reopen its popup after Show all")
+        CheckPad()
+        local player = assert(EM2.Movers.Get("player"))
+        local popup
+        for _, f in ipairs(world.widgets.frames) do
+            if f.frameName == "MSUF_EM2_GFPopup_" .. kind then popup = f end
+        end
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(player)
+        mouseDown = true
+        player:GetScript("OnMouseDown")(player, "LeftButton")
+        Check(EM2.Ticker.IsDragging(), kind .. " player press did not arm")
+        popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+        Check(not GF._previewActive[kind] and EM2.State.IsActive(), kind .. " Escape left popup open")
+        mouseDown = false
+        player:GetScript("OnMouseUp")(player, "LeftButton")
+        local oldMenu, oldMod = env.MenuUtil, env.IsModifierKeyDown
+        local oldAlpha, oldHandleAlpha = player.GetEffectiveAlpha, handle.GetEffectiveAlpha
+        local oldCenter = player.GetCenter
+        NativeGeometry(handle)
+        player.GetEffectiveAlpha = function() return 1 end
+        handle.GetEffectiveAlpha = player.GetEffectiveAlpha
+        player.GetCenter = function() return handle:GetCenter() end
+        env.IsModifierKeyDown = function() return false end
+        local staleRow
+        env.MenuUtil = { CreateContextMenu = function(_, _, rows)
+            for _, row in ipairs(rows) do if row.frame == handle then staleRow = true end end
+        end }
+        cursorX, cursorY = Physical(handle)
+        player:GetScript("OnClick")(player, "LeftButton")
+        Check(not staleRow and EM2.UnitPopup.IsOpen(), kind .. " stale overlap intercepted Player click before timers")
+        EM2.Popups.CloseAll()
+        player.GetCenter, player.GetEffectiveAlpha, handle.GetEffectiveAlpha = oldCenter, oldAlpha, oldHandleAlpha
+        env.MenuUtil, env.IsModifierKeyDown = oldMenu, oldMod
+        world.widgets:RunTimers()
+        Check(not EM2.Ticker.IsDragging() and handle:IsShown() and not handle:IsMouseEnabled()
+            and edges[1]:IsVisible(), kind .. " Escape during held player press left full hit area")
+        Public("MSUF_EM2_ShowGFPopup")(kind)
+        world.widgets:AdvanceTime(1)
+        local before = db.player.offsetX
+        cursorX, cursorY = Physical(player)
+        mouseDown = true
+        player:GetScript("OnMouseDown")(player, "LeftButton")
+        popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+        cursorX, mouseDown = cursorX + 41, false
+        player:GetScript("OnMouseUp")(player, "LeftButton")
+        world.widgets:RunTimers()
+        Check(not handle:IsMouseEnabled() and edges[1]:IsVisible() and db.player.offsetX ~= before,
+            kind .. " moved player release lost the outline or drag")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(db.player.offsetX == before, kind .. " moved player could not undo")
+        EM2.Popups.Open(key, handle)
+        -- The original button may still receive a click after its body turns passive on release.
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(handle)
+        mouseDown = true
+        handle:GetScript("OnMouseDown")(handle, "LeftButton")
+        Check(EM2.Ticker.IsDragging(), kind .. " direct mover press did not arm")
+        popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+        mouseDown = false
+        handle:GetScript("OnMouseUp")(handle, "LeftButton")
+        handle:GetScript("OnClick")(handle, "LeftButton")
+        Check(not popup:IsShown() and handle._msufOutlineOnly, kind .. " direct click reopened the dismissed popup")
+        EM2.Popups.Open(key, handle)
+        local container = assert(EM2.Registry.Get(key).getFrame())
+        NativeGeometry(container)
+        local function press()
+            world.widgets:AdvanceTime(1)
+            cursorX, cursorY = Physical(container)
+            mouseDown = true
+            container:GetScript("OnMouseDown")(container, "LeftButton")
+            Check(EM2.Ticker.IsDragging(), kind .. " container did not arm")
+        end
+        local function release()
+            mouseDown = false
+            container:GetScript("OnMouseUp")(container, "LeftButton")
+            world.widgets:RunTimers()
+        end
+        press()
+        release()
+        Check(popup:IsShown() and GF._previewActive[kind], kind .. " normal click closed popup")
+        press()
+        popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+        release()
+        Check(not popup:IsShown() and not GF._previewActive[kind] and not handle:IsMouseEnabled(),
+            kind .. " container release reopened dismissed popup")
+        EM2.Popups.Open(key, handle)
+        popup._onlyThisBtn:GetScript("OnClick")(popup._onlyThisBtn, "LeftButton")
+        Check(not player:IsShown() and EM2.Movers.SelectionOnly(), kind .. " isolation was not active")
+        press()
+        popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+        world.widgets:RunTimers()
+        mouseDown = false
+        ticker:GetScript("OnUpdate")(ticker, .016)
+        world.widgets:RunTimers()
+        Check(not EM2.Ticker.IsDragging() and not popup:IsShown() and player:IsShown()
+            and not EM2.Movers.SelectionOnly() and edges[1]:IsVisible(), kind .. " stale isolation after lost release")
+        release()
+        Check(not popup:IsShown(), kind .. " late mouse-up reopened popup")
+        EM2.Movers.SetSelectionOnly(false)
+        EM2.Popups.Open(key, handle)
+        local conf = GF.GetConf(kind)
+        local oldX = conf.offsetX
+        press()
+        cursorX = cursorX + 40
+        release()
+        Check(conf.offsetX ~= oldX and EM2.Undo.CanUndo(), kind .. " container drag could not move")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(conf.offsetX == oldX, kind .. " container drag could not undo")
+        local hides, shows = 0, 0
+        local hidePreview, showPreview = GF.HidePreview, GF.ShowPreview
+        GF.HidePreview = function(mode, ...)
+            if mode == kind then hides = hides + 1 end
+            return hidePreview(mode, ...)
+        end
+        GF.ShowPreview = function(mode, ...)
+            if mode == kind then shows = shows + 1 end
+            return showPreview(mode, ...)
+        end
+        EM2.Popups.Open(key, handle)
+        GF.HidePreview, GF.ShowPreview = hidePreview, showPreview
+        Check(hides == 0 and shows == 0, kind .. " reopen rebuilt samples " .. hides .. "/" .. shows)
+        popup._onlyThisBtn:GetScript("OnClick")(popup._onlyThisBtn, "LeftButton")
+        Check(EM2.Movers.SelectionOnly() and not player:IsShown(), kind .. " footer missed isolation")
+        popup._doneBtn:GetScript("OnClick")(popup._doneBtn, "LeftButton")
+        world.widgets:RunTimers()
+        Check(not GF._previewActive[kind] and not EM2.Movers.SelectionOnly() and player:IsShown()
+            and not handle:IsMouseEnabled() and edges[1]:IsVisible(), kind .. " footer Close lost outline")
+        EM2.Movers.SetSelectionOnly(false)
+        EM2.Popups.Open(key, handle)
+    end
+    local savedPets = raid.petsEnabled
+    raid.petsEnabled = true
+    Public("MSUF_GF_EM2_ShowPreview")()
+    world.widgets:RunTimers()
     local groupMover = assert(registry.getFrame(), "raid mover has no frame")
     local logical = assert(groupMover._msufGFLogicalAnchor, "standalone raid preview anchor missing")
     NativeGeometry(logical)
     NativeGeometry(groupMover)
+    do
+        EM2.Movers.SyncKey("gf_raid")
+        local handle = assert(EM2.Movers.Get("gf_raid"))
+        local function CheckOutline()
+            Check(not GF._previewActive.raid and #(GF._previewFrames.raid or {}) == 0, "closed raid popup kept dummy members")
+            Check(groupMover:IsShown() and groupMover._msufGFEditEdge:IsShown() and not groupMover._msufGFEditBg:IsShown(),
+                "raid outline missing or filled")
+            Check(GF.GetAdditionalEditPreviewFrame and GF.GetAdditionalEditPreviewFrame("raid", "pets"),
+                "closed raid popup removed independent pets")
+            Check(not groupMover:IsMouseEnabled() and not handle:IsMouseEnabled(), "raid interior blocked other movers")
+            local edges = assert(handle._msufSupplementalRegions, "missing raid edge targets")
+            Check(#edges == 4 and edges[1]:IsShown() and edges[1]:GetHeight() < groupMover:GetHeight() / 2,
+                "raid edges not interactive or too large")
+        end
+        CheckOutline()
+        local top = handle._msufSupplementalRegions[1]
+        cursorX, cursorY = Physical(top)
+        mouseDown = true
+        top:GetScript("OnMouseDown")(top, "LeftButton")
+        Check(not handle:IsMouseEnabled(), "edge press reactivated the raid interior")
+        mouseDown = false
+        top:GetScript("OnMouseUp")(top, "LeftButton")
+        world.widgets:AdvanceTime(1)
+        top:GetScript("OnMouseDown")(top, "LeftButton")
+        top:GetScript("OnMouseUp")(top, "LeftButton")
+        Check(not handle:IsMouseEnabled(), "follow-up press reactivated the raid interior")
+        local edges = registry.getSupplementalMoverBounds()
+        local l, r, t, b = Public("MSUF_UF_FrameRectToUI")(groupMover)
+        for _, edge in ipairs(edges) do
+            Check(edge.l >= l and edge.r <= r and edge.t <= t and edge.b >= b,
+                "raid hit area distorted snap distances")
+        end
+        local picker, clicked, rightClick = EM2.OverlapPicker, nil, true
+        local tryOpen = picker.TryOpen
+        picker.TryOpen = function(frame, anchor)
+            clicked = frame == handle and anchor == top and anchor:IsMouseEnabled()
+            return rightClick
+        end
+        top:GetScript("OnDoubleClick")(top, "RightButton")
+        Check(clicked, "right double click lost the raid edge")
+        clicked = nil
+        rightClick = false
+        top:GetScript("OnClick")(top, "LeftButton")
+        picker.TryOpen = tryOpen
+        Check(clicked, "raid overlap picker did not receive the interactive edge")
+        CheckRaidIsolation("raid")
+        Check(GF._previewActive.raid and #GF._previewFrames.raid == 10 and handle:IsMouseEnabled(), "opening raid did not restore members")
+        -- Picking another mover closes the raid popup before the native menu
+        -- dispatches its button. The same raid is still available at its edges.
+        do
+            local player = EM2.Movers.Get("player")
+            local oldMenu, oldMod = env.MenuUtil, env.IsModifierKeyDown
+            local callback, row, close, owner, hover, leave
+            env.IsModifierKeyDown = function() return false end
+            env.MenuUtil = { CreateContextMenu = function(anchor, build, rows)
+                owner = anchor
+                build(anchor, {
+                    SetScrollMode = function() end,
+                    CreateButton = function(_, _, onPick, data)
+                        if data.frame == handle then
+                            callback, row = onPick, data
+                            return { SetOnEnter = function(_, f) hover = f end, SetOnLeave = function(_, f) leave = f end }
+                        end
+                        return { SetOnEnter = function() end, SetOnLeave = function() end }
+                    end,
+                }, rows)
+                return { SetClosedCallback = function(_, done) close = done end }
+            end }
+            NativeGeometry(handle)
+            cursorX, cursorY = Physical(handle)
+            local oldAlpha, oldHandleAlpha = player.GetEffectiveAlpha, handle.GetEffectiveAlpha
+            player.GetEffectiveAlpha = function() return 1 end
+            handle.GetEffectiveAlpha = player.GetEffectiveAlpha
+            for _, edge in ipairs(handle._msufSupplementalRegions) do edge.GetEffectiveAlpha = player.GetEffectiveAlpha end
+            EM2.State.SetUnitKey("player")
+            Check(EM2.OverlapPicker.TryOpen(player) and callback and handle._msufOutlineOnly,
+                "overlap: closing the raid popup did not retain the raid row")
+            local function CheckHover()
+                assert(hover)()
+                local border
+                for _, f in ipairs(world.widgets.frames) do
+                    if f:IsShown() and f:GetFrameStrata() == "FULLSCREEN_DIALOG" and f.allPoints == handle then border = f end
+                end
+                Check(border, "overlap: hover did not outline the full raid")
+                leave()
+                Check(not border or not border:IsShown(), "overlap: hover highlight leaked")
+            end
+            CheckHover()
+            if callback then callback(row) end
+            if close then close() end
+            Check(GF._previewActive.raid and EM2.State.GetUnitKey() == "gf_raid",
+                "overlap: selecting the raid after closing its popup did nothing")
+            local sample = ReadyRaidMember()
+            local oldSampleAlpha = sample.GetEffectiveAlpha
+            sample.GetEffectiveAlpha = player.GetEffectiveAlpha
+            local oldPoint = player.GetCenter
+            player.GetCenter = function() return sample:GetCenter() end
+            EM2.State.SetUnitKey("player")
+            owner, callback, close = nil, nil, nil
+            cursorX, cursorY = Physical(sample)
+            sample:GetScript("OnClick")(sample, "LeftButton")
+            Check(owner == handle and callback and row.anchor == handle,
+                "overlap: released member retained as native menu owner or anchor")
+            if callback then callback(row) end
+            if close then close() end
+            Check(GF._previewActive.raid and EM2.State.GetUnitKey() == "gf_raid", "member did not select raid")
+            Public("MSUF_EM2_HideGFPopup")("raid")
+            NativeGeometry(top)
+            cursorX, cursorY = Physical(top)
+            player.GetCenter = function() return top:GetCenter() end
+            callback, hover, leave = nil, nil, nil
+            Check(EM2.OverlapPicker.TryOpen(handle, top) and callback, "overlap: missing raid edge row")
+            if hover then CheckHover() end
+            if callback then callback(row) end
+            if close then close() end
+            player.GetCenter, sample.GetEffectiveAlpha = oldPoint, oldSampleAlpha
+            player.GetEffectiveAlpha, handle.GetEffectiveAlpha = oldAlpha, oldHandleAlpha
+            for _, edge in ipairs(handle._msufSupplementalRegions) do edge.GetEffectiveAlpha = nil end
+            env.MenuUtil, env.IsModifierKeyDown = oldMenu, oldMod
+            if not GF._previewActive.raid then Public("MSUF_EM2_ShowGFPopup")("raid") end
+        end
+        -- Members paint in batches. The first painted member must never define the hit area.
+        local members = GF._previewFrames.raid
+        members[1]:Show()
+        for i = 2, #members do members[i]:Hide() end
+        local layout = GF._previewLayoutFrame.raid
+        local mover = registry.getFrame()
+        Check(math.abs(mover:GetWidth() - layout:GetWidth()) < 1 and math.abs(mover:GetHeight() - layout:GetHeight()) < 1,
+            "partially painted raid shrank its mover")
+        local partyExtra = GF.GetConf("party")
+        local wasPets, wasEnabled = partyExtra.petsEnabled, partyExtra.enabled
+        partyExtra.petsEnabled, partyExtra.enabled = true, true
+        GF.ShowAdditionalGroupPreview("party", 5)
+        local partyPets = assert(GF.GetAdditionalEditPreviewFrame("party", "pets"))
+        local pets = assert(GF.GetAdditionalEditPreviewFrame("raid", "pets"))
+        local hidePets, resizePet = pets.Hide, pets.buttons[1].SetSize
+        local render, hides, sizes, other = GF.RenderAdditionalPreview, 0, 0, 0
+        pets.Hide = function(self, ...) hides = hides + 1 return hidePets(self, ...) end
+        pets.buttons[1].SetSize = function(self, ...) sizes = sizes + 1 return resizePet(self, ...) end
+        GF.RenderAdditionalPreview = function(parent, mode, ...)
+            if mode ~= "raid" then other = other + 1 end
+            return render(parent, mode, ...)
+        end
+        Public("MSUF_EM2_HideGFPopup")("raid")
+        Check(hides == 0 and sizes == 0 and other == 0, ("raid close rewrote extras: hides %d sizes %d unrelated %d"):format(hides,sizes,other))
+        Check(GF.GetAdditionalEditPreviewFrame("party", "pets") == partyPets and partyPets:IsVisible(),
+            "raid close lost party pet preview")
+        hides, sizes, other = 0, 0, 0
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        Check(hides == 0 and sizes == 0 and other == 0, ("raid open rewrote extras: hides %d sizes %d unrelated %d"):format(hides,sizes,other))
+        Public("MSUF_EM2_HideGFPopup")("raid")
+        GF.HideAdditionalGroupPreview("raid")
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        Check(GF.GetAdditionalEditPreviewFrame("raid", "pets") == pets and sizes > 0, "raid open skipped missing pets")
+        Public("MSUF_EM2_HideGFPopup")("raid")
+        pets.Hide, pets.buttons[1].SetSize, GF.RenderAdditionalPreview = hidePets, resizePet, render
+        partyExtra.petsEnabled, partyExtra.enabled = wasPets, wasEnabled
+        GF.HideAdditionalGroupPreview("party")
+        world.widgets:RunTimers()
+        CheckOutline()
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        GF.HideAdditionalGroupPreview("raid")
+        Check(not GF.GetAdditionalEditPreviewFrame("raid", "pets"), "missing extras setup")
+        Public("MSUF_EM2_HideGFPopup")("raid")
+        world.widgets:RunTimers()
+        CheckOutline()
+        local setHover, clearHover, mouseOver = EM2.Focus.SetHover, EM2.Focus.ClearHover, handle.IsMouseOver
+        local hovered
+        EM2.Focus.SetHover = function(k, ...) hovered = k return setHover(k, ...) end
+        EM2.Focus.ClearHover = function(...) hovered = nil return clearHover(...) end
+        local function UnderCursor(f)
+            local sc = f:GetEffectiveScale()
+            return f:IsVisible() and cursorX >= f:GetLeft()*sc and cursorX <= f:GetRight()*sc
+                and cursorY >= f:GetBottom()*sc and cursorY <= f:GetTop()*sc
+        end
+        handle.IsMouseOver = UnderCursor
+        for _, strip in ipairs(handle._msufSupplementalRegions) do
+            NativeGeometry(strip)
+            strip.IsMouseOver = UnderCursor
+        end
+        local oldX, oldY = raid.offsetX, raid.offsetY
+        local oldApply, oldEnabled = EM2.Snap.Apply, EM2.Snap.IsEnabled
+        EM2.Snap.IsEnabled = function() return true end
+        EM2.Snap.Apply = function(x, y) return x, y + 16 end
+        mouseDown = true
+        cursorX, cursorY = Physical(top)
+        local originX, originY = cursorX, cursorY
+        top:GetScript("OnMouseDown")(top, "LeftButton")
+        cursorX, cursorY = cursorX + 36, cursorY + 25
+        ticker:GetScript("OnUpdate")(ticker, .016)
+        local function CheckEdgeGeometry(phase)
+            local strips = handle._msufSupplementalRegions
+            Check(Near(strips[1]:GetTop(),handle:GetTop()) and Near(strips[2]:GetBottom(),handle:GetBottom())
+                and Near(strips[3]:GetLeft(),handle:GetLeft()) and Near(strips[4]:GetRight(),handle:GetRight()),
+                phase .. " raid strips stayed at former position")
+        end
+        CheckEdgeGeometry("drag")
+        mouseDown = false
+        top:GetScript("OnMouseUp")(top, "LeftButton")
+        CheckEdgeGeometry("release")
+        Check(handle:IsMouseOver() and not top:IsMouseOver(), "snap did not put mouse inside outline")
+        Check(hovered ~= "gf_raid", "raid interior retained hover after border moved away")
+        cursorX, cursorY = originX, originY
+        Check(not top:IsMouseOver(), "former edge still hit before timers")
+        cursorX, cursorY = Physical(top)
+        Check(top:IsMouseOver(), "new top edge missed before timers")
+        EM2.Snap.Apply, EM2.Snap.IsEnabled = oldApply, oldEnabled
+        world.widgets:RunTimers()
+        top:GetScript("OnEnter")(top)
+        Check(hovered == "gf_raid", "raid edge lost hover")
+        top:GetScript("OnLeave")(top)
+        Check(not hovered, "raid edge lost leave")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == oldX and raid.offsetY == oldY, "snapped raid drag could not undo")
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(top)
+        mouseDown = true
+        top:GetScript("OnMouseDown")(top, "LeftButton")
+        cursorX, cursorY = ui:GetWidth()*ui:GetEffectiveScale() - 1, cursorY + 27
+        ticker:GetScript("OnUpdate")(ticker, .016)
+        CheckEdgeGeometry("clamp")
+        Check(Near(handle:GetRight(), ui:GetWidth()), "raid did not clamp at the right edge")
+        mouseDown = false
+        top:GetScript("OnMouseUp")(top, "LeftButton")
+        CheckEdgeGeometry("clamped release")
+        for _, strip in ipairs(handle._msufSupplementalRegions) do strip.IsMouseOver = nil end
+        EM2.Focus.SetHover, EM2.Focus.ClearHover, handle.IsMouseOver = setHover, clearHover, mouseOver
+        Check(raid.offsetX ~= oldX and raid.offsetY ~= oldY, "raid border drag did not move the group")
+        EM2.Undo.DoUndo()
+        world.widgets:RunTimers()
+        Check(raid.offsetX == oldX and raid.offsetY == oldY, "raid border drag undo")
+        CheckOutline()
+        raid.petsEnabled = savedPets
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+    end
     NativeGeometry(GF._previewContainer.raid)
     NativeGeometry(GF._previewLayoutFrame.raid)
     for _, sample in ipairs(GF._previewFrames.raid) do NativeGeometry(sample) end
@@ -766,10 +1376,13 @@ do
             EM2.State.SetUnitKey("player")
             EM2.Popups.Open(popup)
             Check(EM2.Popups.IsAnyOpen(), "the popup did not open: " .. popup)
-            cursorX, cursorY = Physical(sample)
-            sample:GetScript("OnMouseDown")(sample, "LeftButton")
+            local edge = assert(handle._msufSupplementalRegions[1])
+            Check(edge:IsVisible() and edge:IsMouseEnabled() and not sample:IsVisible(), "drag source must be a live edge")
+            world.widgets:AdvanceTime(1)
+            cursorX, cursorY = Physical(edge)
+            edge:GetScript("OnMouseDown")(edge, "LeftButton")
             cursorX, cursorY = cursorX + 40, cursorY + 16
-            sample:GetScript("OnMouseUp")(sample, "LeftButton")
+            edge:GetScript("OnMouseUp")(edge, "LeftButton")
             world.widgets:RunTimers()
             Check(raid.offsetX ~= savedX, "the raid drag did not move the group")
             Check(EM2.State.GetUnitKey() == "gf_raid" and not EM2.CastPopup.IsOpen(), "a raid drag did not select the raid group")
@@ -795,6 +1408,9 @@ do
             EM2.Undo.Clear()
         end
 
+        Public("MSUF_EM2_ShowGFPopup")("raid")
+        sample = assert(GF._previewFrames.raid[2])
+        world.widgets:RunTimers()
         -- A different mouse button and a hidden source are not LeftButton releases.
         cursorX, cursorY = Physical(sample)
         sample:GetScript("OnMouseDown")(sample, "LeftButton")
@@ -957,27 +1573,38 @@ do
             calls = calls + 1
             return original(kind, ...)
         end
-        local function FlushSlider()
-            local frame = core.Require("MSUF_Scheduler", "movement").frame
-            for i = 1, 128 do
-                local update = frame:GetScript("OnUpdate")
-                if not update then break end
-                update(frame, 0.016)
-            end
-        end
         change(slider, 25)
         change(slider, 17)
-        FlushSlider()
+        FlushGroupPreview()
         world.widgets:RunTimers()
         GF.ShowPreview = original
         Check(calls == 1 and GF._previewShownCounts.raid == 17, "raid preview did not coalesce to 17")
         Check(#GF._previewFrames.raid == 17 and GF._previewFrames.raid[17]:IsShown(), "raid preview retained extra dummies")
         popup:Hide()
+        Check(not GF._previewActive.raid and #GF._previewFrames.raid == 0, "direct hide left raid members visible")
         Public("MSUF_EM2_ShowGFPopup")("raid")
         Check(slider:GetValue() == 17, "popup lost raid sample count")
+        CheckScreenSize(popup, GF._previewFrames.raid[1], "reopened raid")
+        do
+            local sample = ReadyRaidMember()
+            EM2.Movers.SelectDragged("player", EM2.Registry.Get("player"))
+            env.IsShiftKeyDown = function() return true end
+            cursorX, cursorY = Physical(sample)
+            mouseDown = true
+            sample:GetScript("OnMouseDown")(sample, "LeftButton")
+            Check(EM2.Movers.GroupCount() == 2 and not popup:IsShown(), "shift press did not join the group")
+            Check(not sample._msufGFEM2Dragging, "released sample still owns shift drag")
+            mouseDown = false
+            ticker:GetScript("OnUpdate")(ticker, .016)
+            Check(not EM2.Ticker.IsDragging(), "shift press kept the ticker active")
+            env.IsShiftKeyDown = function() return false end
+            CheckRaidShade(EM2.Movers.Get("gf_raid"), EM2.Movers.Get("player"))
+            EM2.Movers.ClearGroup()
+            Public("MSUF_EM2_ShowGFPopup")("raid")
+        end
         for _, count in ipairs({ 10, 40 }) do
             change(slider, count)
-            FlushSlider()
+            FlushGroupPreview()
             world.widgets:RunTimers()
             Check(GF._previewShownCounts.raid == count and tonumber(slider.valueText:GetText()) == count, "raid sample count mismatch")
         end
@@ -988,7 +1615,7 @@ do
             raid.frameScaleMode, raid.layoutTiersEnabled = "auto", false
             raid.width, raid.height, raid.scaleAt10, raid.scaleOver25 = 100, 40, 100, 70
             change(slider, 10)
-            FlushSlider()
+            FlushGroupPreview()
             world.widgets:RunTimers()
             local f10 = GF._previewFrames.raid[1]
             CheckScreenSize(popup, f10, "10-player raid member")
@@ -996,7 +1623,7 @@ do
             Check(math.abs(f10:GetWidth() * s10 - 100) < 0.5 and math.abs(f10:GetHeight() * s10 - 40) < 0.5,
                 "auto-scaled 10-player raid sample had the wrong effective size")
             change(slider, 40)
-            FlushSlider()
+            FlushGroupPreview()
             world.widgets:RunTimers()
             local f40 = GF._previewFrames.raid[1]
             local s40 = f40:GetEffectiveScale() / world.widgets.UIParent:GetEffectiveScale()
@@ -1020,14 +1647,17 @@ do
                     label .. "overwrote the solo scale")
             end
             CheckGrid(70, 28)
+            popup:Hide()
+            Public("MSUF_EM2_ShowGFPopup")("raid")
+            CheckScreenSize(popup, GF._previewFrames.raid[1], "reopened 40-player raid")
             raid.layoutTiersEnabled = true
             for _, sizes in ipairs({ { 123, 0, 123, 28 }, { 0, 29, 70, 29 }, { 123, 29, 123, 29 } }) do
                 raid.tier40Width, raid.tier40Height = sizes[1], sizes[2]
                 raid.preserveRaidGroups = sizes[2] > 0
                 change(slider, 10)
-                FlushSlider()
+                FlushGroupPreview()
                 change(slider, 40)
-                FlushSlider()
+                FlushGroupPreview()
                 world.widgets:RunTimers()
                 CheckGrid(sizes[3], sizes[4])
             end
@@ -1038,7 +1668,7 @@ do
             world.widgets:RunTimers()
         end
         change(slider, 23)
-        FlushSlider()
+        FlushGroupPreview()
         registry.onExit()
         registry.onEnter()
         Public("MSUF_EM2_ShowGFPopup")("raid")
@@ -1410,12 +2040,7 @@ do
     end
     CheckReset("raid preview", "raid", logical, "tier10", function(count)
         popup.previewSlider:GetScript("OnValueChanged")(popup.previewSlider, count)
-        local scheduler = core.Require("MSUF_Scheduler", "movement").frame
-        for _ = 1, 128 do
-            local update = scheduler:GetScript("OnUpdate")
-            if not update then break end
-            update(scheduler, 0.016)
-        end
+        FlushGroupPreview()
         world.widgets:RunTimers()
     end)
     if core.Client.SupportsGroupKind("mythicraid") then
@@ -1426,7 +2051,18 @@ do
         world.widgets:RunTimers()
         local block = assert(EM2.Registry.Get("gf_mythicraid").getFrame()._msufGFLogicalAnchor, "mythic raid preview anchor missing")
         NativeGeometry(block)
+        local mythicMover = EM2.Registry.Get("gf_mythicraid").getFrame()
+        Check(mythicMover._msufOutlineOnly and not GF._previewActive.mythicraid, "mythic raid started with names")
+        Public("MSUF_EM2_ShowGFPopup")("mythicraid")
+        Check(GF._previewActive.mythicraid and #GF._previewFrames.mythicraid == 20, "mythic raid popup missing members")
+        CheckRaidIsolation("mythicraid")
+        Public("MSUF_EM2_HideGFPopup")("mythicraid")
+        world.widgets:RunTimers()
+        Check(mythicMover._msufOutlineOnly and not GF._previewActive.mythicraid, "mythic raid did not close")
+        local oldWidth = mythic.width
+        mythic.width = (oldWidth or 80) + 32
         CheckReset("mythic raid preview", "mythicraid", block, "tier10")
+        mythic.width = oldWidth
         mythic.enabled = enabled
     end
     inRaid = true
@@ -2935,6 +3571,39 @@ do
         Check(Gaps() == "", "distance: stayed on screen after the release: " .. Gaps())
         EM2.Popups.CloseAll()
     end
+    -- Input strips lie inside the grid. They are never additional visible bars.
+    do
+        OnlyMovers()
+        local function Box(x, y, w, h)
+            local f = env.CreateFrame("Frame", nil, ui)
+            NativeGeometry(f)
+            f:SetSize(w, h)
+            f:SetPoint("BOTTOMLEFT", ui, "BOTTOMLEFT", x, y)
+            f:Show()
+            return f
+        end
+        local outer, inside = Box(0, 0, 400, 200), Box(50, 50, 30, 30)
+        local strips = { Box(0, 0, 8, 200), Box(392, 0, 8, 200), Box(0, 0, 400, 8), Box(0, 192, 400, 8) }
+        outer._msufSupplementalRegions = strips
+        local all, adapter = EM2.Movers.All, EM2.Movers.GetAuraGroupAdapter
+        EM2.Movers.All = function() return { player = outer } end
+        EM2.Movers.GetAuraGroupAdapter = function() end
+        local function Measure(outline)
+            outer._msufOutlineOnly = outline
+            EM2.Snap.BeginGaps({ key = "target", bar = inside, mover = inside })
+            EM2.Snap.ShowGaps(0, 0)
+            local text = Gaps()
+            EM2.Snap.HideGuides(true)
+            return text
+        end
+        Check(Measure(false) == "42 px 42 px", "distance: additional visible frames were ignored")
+        local text = Measure(true)
+        Check(text == "", "distance: hollow raid input strips reported " .. text)
+        EM2.Movers.All, EM2.Movers.GetAuraGroupAdapter = all, adapter
+        outer:Hide()
+        inside:Hide()
+        for _, strip in ipairs(strips) do strip:Hide() end
+    end
     local targetMover, playerMover = EM2.Movers.Get("target"), EM2.Movers.Get("player")
     OnlyMovers("player", "target")
     Hold(targetMover, nil, -40, 0)
@@ -3380,6 +4049,454 @@ if arg[2] == "Vanilla" or arg[2] == "TBC" then
     end
     mouseDown = false
     Public("MSUF_Set" .. cap .. "CastbarTestMode")(false)
+    EM2.State.Exit()
+end
+
+-- The toolbar accepts input after the group listener, one frame before the movers.
+do
+    local GF = core.GF
+    inRaid = false
+    GF.InvalidateLayoutRoster()
+    GF.GetConf("raid").enabled = true
+    local show, entered = EM2.Movers.Show, false
+    EM2.Movers.Show = function()
+        EM2.Movers.Show = show
+        entered = true
+        Check(GF._groupEditActive and not EM2.Movers.IsShown() and not GF._previewActive.raid,
+            "raid entry test missed the frame before the movers")
+        local size = assert(EM2.HUDDock.inspectorSize)
+        size:GetScript("OnClick")(size, "LeftButton")
+        Check(EM2.Popups.IsAnyOpen() and GF._previewActive.raid, "raid entry popup opened without members")
+        return show()
+    end
+    assert(EM2.State.Enter("gf_raid"))
+    world.widgets:RunTimers()
+    local handle = EM2.Movers.Get("gf_raid")
+    Check(entered and GF._previewActive.raid and handle and handle:IsShown() and not handle._msufOutlineOnly,
+        "raid entry lost popup members or the full mover")
+    local sync, syncs = GF.ShowAdditionalGroupPreview, 0
+    GF.ShowAdditionalGroupPreview = function(...)
+        syncs = syncs + 1
+        return sync(...)
+    end
+    EM2.State.Exit()
+    GF.ShowAdditionalGroupPreview = sync
+    Check(syncs == 0 and not GF._previewActive.raid and not EM2.Movers.IsShown(), "exit repainted or retained raid samples")
+    local raid, partyExtra = GF.GetConf("raid"), GF.GetConf("party")
+    raid.petsEnabled, partyExtra.enabled = true, true
+    assert(EM2.State.Enter("gf_party"))
+    world.widgets:RunTimers()
+    local pets = assert(GF.GetAdditionalEditPreviewFrame("raid", "pets"))
+    local hidePets, resizePet = pets.Hide, pets.buttons[1].SetSize
+    local hides, sizes = 0, 0
+    pets.Hide = function(self, ...) hides = hides + 1 return hidePets(self, ...) end
+    pets.buttons[1].SetSize = function(self, ...) sizes = sizes + 1 return resizePet(self, ...) end
+    -- Moving Party through its actual offset editor must not release or repaint Raid pets.
+    do
+        EM2.Popups.Open("gf_party")
+        local box
+        for _, f in ipairs(world.widgets.frames) do
+            if f.frameName == "MSUF_EM2_GFPopup_party" then box = f.xBox end
+        end
+        world.widgets:RunTimers()
+        local start = assert(tonumber(box:GetText()))
+        local function MoveParty(x)
+            hides, sizes = 0, 0
+            box:SetText(tostring(x))
+            box:GetScript("OnEnterPressed")(box)
+            world.widgets:RunTimers()
+            Check(partyExtra.offsetX == x, "party offset test did not move Party")
+            Check(hides == 0 and sizes == 0 and GF.GetAdditionalEditPreviewFrame("raid", "pets") == pets,
+                ("party offset rewrote raid pets: hides %d sizes %d"):format(hides, sizes))
+        end
+        MoveParty(start + 1)
+        MoveParty(start)
+        EM2.Popups.CloseAll()
+        world.widgets:RunTimers()
+    end
+    pets.Hide, pets.buttons[1].SetSize = hidePets, resizePet
+    EM2.State.Exit()
+end
+
+-- X edits move the member block only. Count writes to every independent
+-- pet button, then prove a real settings refresh still updates the same pets.
+for _, kind in ipairs(core.Client.SupportsGroupKind("mythicraid")
+    and { "party", "raid", "mythicraid" } or { "party", "raid" }) do
+    local GF = core.GF
+    local conf = GF.GetConf(kind)
+    local enabled, petsEnabled, cap, width = conf.enabled, conf.petsEnabled, conf.petsMaxCount, conf.petsWidth
+    conf.enabled, conf.petsEnabled, conf.petsMaxCount, conf.petsWidth = true, true, 40, 100
+    assert(EM2.State.Enter("gf_" .. kind))
+    world.widgets:RunTimers()
+    EM2.Popups.Open("gf_" .. kind)
+    FlushGroupPreview()
+    world.widgets:RunTimers()
+    local box, slider
+    for _, f in ipairs(world.widgets.frames) do
+        if f.frameName == "MSUF_EM2_GFPopup_" .. kind then box, slider = f.xBox, f.previewSlider end
+    end
+    local _, plus = assert(box):GetPoint()
+    local key = assert(box._msufGFOffsetKey)
+    local saved = conf[key]
+    local start = tonumber(saved) or assert(tonumber(box:GetText()))
+    local pets = assert(GF.GetAdditionalEditPreviewFrame(kind, "pets"))
+    local n = kind == "raid" and 40 or kind == "mythicraid" and 20 or 5
+    local methods, sizes, clears, points = {}, 0, 0, 0
+    for i = 1, n do
+        local b = assert(pets.buttons[i])
+        local size, clear, place = b.SetSize, b.ClearAllPoints, b.SetPoint
+        methods[i] = { size, clear, place }
+        b.SetSize = function(...) sizes = sizes + 1 return size(...) end
+        b.ClearAllPoints = function(...) clears = clears + 1 return clear(...) end
+        b.SetPoint = function(...) points = points + 1 return place(...) end
+    end
+    plus:GetScript("OnClick")(plus)
+    FlushGroupPreview()
+    world.widgets:RunTimers()
+    Check(conf[key] == start + 1 and GF._previewActive[kind] and pets:IsVisible(),
+        kind .. " X +1 did not move the shown group with visible pets")
+    Check(sizes == 0 and clears == 0 and points == 0,
+        ("%s X +1 repainted pets: sizes %d clears %d points %d"):format(kind, sizes, clears, points))
+    sizes, clears, points = 0, 0, 0
+    conf.petsWidth = 111
+    Public("MSUF_GF_EM2_ShowPreview")()
+    world.widgets:RunTimers()
+    Check(sizes >= n and clears >= n and points >= n and pets.buttons[n]:GetWidth() == 111,
+        kind .. " full refresh skipped a changed pet width")
+    if kind == "raid" then
+        local function VisiblePets()
+            local visible = 0
+            for i = 1, n do
+                if pets.buttons[i]:IsVisible() then visible = visible + 1 end
+            end
+            return visible
+        end
+        local function Resize(requested, visible, writes)
+            sizes, clears, points = 0, 0, 0
+            slider:GetScript("OnValueChanged")(slider, requested)
+            FlushGroupPreview()
+            world.widgets:RunTimers()
+            Check(GF._previewShownCounts.raid == requested and VisiblePets() == visible,
+                ("raid size %d expected %d pets, got %d"):format(requested, visible, VisiblePets()))
+            Check(sizes == writes and clears == writes and points == writes,
+                ("raid size %d cap %d: sizes %d clears %d points %d, expected %d each"):format(
+                    requested, conf.petsMaxCount, sizes, clears, points, writes))
+        end
+        conf.petsMaxCount = 10
+        GF.RefreshAdditionalGroups()
+        Check(GF._previewShownCounts.raid == 40 and VisiblePets() == 10, "ten-pet cap setup failed")
+        Resize(39, 10, 0)
+        -- Refresh the independent block from its stored request, not the slider.
+        conf.petsMaxCount = 40
+        GF.RefreshAdditionalGroups()
+        Check(VisiblePets() == 39, "uncapping restored the previous request instead of 39 pets")
+        conf.petsMaxCount = 12
+        GF.RefreshAdditionalGroups()
+        Check(VisiblePets() == 12, "second cap did not take effect")
+        Resize(12, 12, 0)
+        Resize(10, 10, 10)
+        Resize(11, 11, 11)
+        Resize(39, 12, 12)
+        Resize(40, 12, 0)
+    end
+    for i = 1, n do
+        local b, m = pets.buttons[i], methods[i]
+        b.SetSize, b.ClearAllPoints, b.SetPoint = m[1], m[2], m[3]
+    end
+    EM2.State.Exit()
+    conf.enabled, conf.petsEnabled, conf.petsMaxCount, conf.petsWidth = enabled, petsEnabled, cap, width
+    conf[key] = saved
+end
+
+-- A raid roster can exist without a visible header. Only subgroup 3 is
+-- allowed, but all ten members are in the first two subgroups.
+do
+    local GF = core.GF
+    local raid = GF.GetConf("raid")
+    inRaid = true
+    raid.enabled, raid.preserveRaidGroups, raid.sortMode = true, true, "GROUP"
+    raid.collapseEmptyGroups, raid.maxColumns, raid.layoutTiersEnabled = false, 2, false
+    raid.groupFilter = { false, false, true }
+    GF.InvalidateLayoutRoster()
+    local function HeaderShown(header) return header:IsShown() end
+    local function RefreshRaid()
+        GF.RefreshGeometry("raid")
+        Public("MSUF_GF_EM2_ShowPreview")()
+        world.widgets:RunTimers()
+    end
+    assert(EM2.State.Enter("gf_raid"))
+    world.widgets:RunTimers()
+    RefreshRaid()
+    local first = assert(GF.headers.raid)
+    local handle = assert(EM2.Movers.Get("gf_raid"))
+    local popup
+    for _, f in ipairs(world.widgets.frames) do
+        if f.frameName == "MSUF_EM2_GFPopup_raid" then popup = f end
+    end
+    Check(GF.GetLiveGroupKind() == "raid" and first._msufRaidGroupCount == 2 and not GF.ForEachHeader("raid", HeaderShown),
+        "raid filter setup did not hide both headers")
+    local function CheckFiltered()
+        Check(handle:IsShown() and handle._msufOutlineOnly and not handle:IsMouseEnabled()
+            and not GF._previewActive.raid, "filtered raid showed members or blocked clicks with popup closed")
+    end
+    CheckFiltered()
+    EM2.Popups.Open("gf_raid")
+    world.widgets:RunTimers()
+    Check(GF._previewActive.raid and not handle._msufOutlineOnly and popup.previewSlider:IsMouseEnabled(),
+        "filtered raid popup did not own its samples and size")
+    popup.previewSlider:GetScript("OnValueChanged")(popup.previewSlider, 15)
+    FlushGroupPreview()
+    world.widgets:RunTimers()
+    Check(GF._previewShownCounts.raid == 15, "filtered raid ignored sample size")
+    EM2.Popups.CloseAll()
+    world.widgets:RunTimers()
+    CheckFiltered()
+    EM2.Popups.Open("gf_raid")
+    world.widgets:RunTimers()
+    Check(GF._previewShownCounts.raid == 15, "filtered raid lost sample size on reopen")
+    raid.groupFilter[2] = true
+    RefreshRaid()
+    Check(not first:IsShown() and GF.raidGroupHeaders[2]:IsShown() and not GF._previewActive.raid
+        and not handle._msufOutlineOnly and not popup.previewSlider:IsMouseEnabled(),
+        "showing only the second header did not transfer ownership to the raid")
+    -- Visibility and child bounds each need one walk. Tier selection, pixel
+    -- fallback and the raid slider must use this same layout snapshot.
+    local visit, size = GF.ForEachHeader, GF.GetLayoutGroupCount
+    local walks, counts = 0, 0
+    GF.ForEachHeader = function(key, ...)
+        if key == "raid" then walks = walks + 1 end
+        return visit(key, ...)
+    end
+    GF.GetLayoutGroupCount = function(key, ...)
+        if key == "raid" then counts = counts + 1 end
+        return size(key, ...)
+    end
+    popup.Sync()
+    GF.ForEachHeader, GF.GetLayoutGroupCount = visit, size
+    Check(walks == 2, "one live popup update walked raid headers " .. walks .. " times")
+    Check(counts == 1, "one live popup update resolved raid size " .. counts .. " times")
+    EM2.Popups.CloseAll()
+    world.widgets:RunTimers()
+    Check(GF.raidGroupHeaders[2]:IsShown() and not handle._msufOutlineOnly and not GF._previewActive.raid,
+        "closing the popup hid the restored live raid")
+    raid.groupFilter[2] = false
+    RefreshRaid()
+    CheckFiltered()
+    EM2.State.Exit()
+end
+
+-- A held player mover must not lose a real roster handoff. Exercise
+-- both Escape during the press and a popup that stays open at release.
+do
+    local GF = core.GF
+    local party, raid = GF.GetConf("party"), GF.GetConf("raid")
+    party.enabled, party.smallRaidAsParty, party.showPartyInRaid = true, true, false
+    party.showPlayer, party.targetsEnabled, party.targetsAttach, party.targetsIncludePlayer = true, true, true, false
+    raid.petsEnabled, raid.petsMaxCount, raid.petsColumns = true, 40, 4
+    raid.maxColumns = 8
+    raid.enabled, raid.preserveRaidGroups, raid.groupFilter = true, false, nil
+    inRaid, raidSize = true, 5
+    GF.InvalidateLayoutRoster()
+    GF.RefreshGeometry()
+    assert(EM2.State.Enter("gf_raid"))
+    world.widgets:RunTimers()
+    EM2.Popups.Open("gf_raid")
+    world.widgets:RunTimers()
+    local player = assert(EM2.Movers.Get("player"))
+    local popup, runtime
+    for _, f in ipairs(world.widgets.frames) do
+        if f.frameName == "MSUF_EM2_GFPopup_raid" then popup = f end
+        local handler = f:GetScript("OnEvent")
+        if handler and f:IsEventRegistered("GROUP_ROSTER_UPDATE")
+            and debug.getinfo(handler, "S").source:find("MSUF_UF_Group_Runtime", 1, true) then runtime = f end
+    end
+    assert(runtime and popup, "missing roster observer or raid popup")
+    local pets = assert(GF.GetAdditionalEditPreviewFrame("raid", "pets"))
+    local petMover = assert(EM2.Movers.Get("external:msuf_group_extras:raid_pets"))
+    local function CheckPets(count, context)
+        local spec = GF.GetAdditionalPreviewSpec("raid", "pets", count)
+        local scale = pets:GetEffectiveScale() / ui:GetEffectiveScale()
+        Check(pets:IsVisible() and pets:GetHeight() == spec.totalHeight and pets:GetWidth() == spec.totalWidth,
+            context .. " wrong raid pet layout for " .. count .. " members")
+        Check(petMover:IsShown() and math.abs(petMover:GetHeight() - pets:GetHeight() * scale) <= 0.51
+            and math.abs(petMover:GetWidth() - pets:GetWidth() * scale) <= 0.51,
+            context .. " raid pet click height " .. petMover:GetHeight() .. " expected " .. pets:GetHeight() * scale)
+    end
+    local function CheckPartyTargets(context)
+        local members = GF._previewFrames.party
+        local bars, playerBar = 0, false
+        for i = 1, #members do
+            local bar = members[i]._msufAttachedTargetSample
+            if bar and bar:IsVisible() then
+                if i == 1 then playerBar = true else bars = bars + 1 end
+            end
+        end
+        Check(#members == 5 and not playerBar and bars == 4,
+            context .. " attached party targets " .. bars .. " for " .. #members .. " members")
+    end
+    popup.previewSlider:GetScript("OnValueChanged")(popup.previewSlider, 40)
+    FlushGroupPreview()
+    CheckPets(40, "slider")
+    world.widgets:RunTimers()
+    local function HoldPlayer()
+        cursorX, cursorY = Physical(player)
+        mouseDown = true
+        player:GetScript("OnMouseDown")(player, "LeftButton")
+        Check(EM2.Ticker.IsDragging() and popup:IsShown(), "player press did not keep raid popup open")
+    end
+    local function ChangeWhileHeld(n)
+        world.widgets:AdvanceTime(1)
+        HoldPlayer()
+        raidSize = n
+        runtime:GetScript("OnEvent")(runtime, "GROUP_ROSTER_UPDATE")
+        world.widgets:RunTimers()
+        Check(EM2.Ticker.IsDragging() and GF.GetLiveGroupKind() == (n == 5 and "party" or "raid")
+            and GF.headers[n == 5 and "party" or "raid"]:IsShown(), "live header did not change during press")
+    end
+    local function Release()
+        mouseDown = false
+        player:GetScript("OnMouseUp")(player, "LeftButton")
+        Check(not EM2.Ticker.IsDragging(), "player release did not finish")
+    end
+    -- Read the existing hit regions without calling the layout getter, which
+    -- would itself update the container. A click can precede the next frame.
+    local raidMover = assert(EM2.Movers.Get("gf_raid"))
+    local container = assert(EM2.Registry.Get("gf_raid").peekFrame())
+    local slider = popup.previewSlider
+    local resize = slider:GetScript("OnValueChanged")
+    local scheduler = core.Require("MSUF_Scheduler", "movement").frame
+    local function NextPreviewFrame()
+        local update = scheduler:GetScript("OnUpdate")
+        if update then update(scheduler, 0.016) end
+    end
+    local function CheckRaidHit(count, phase)
+        local scale = container:GetEffectiveScale() / ui:GetEffectiveScale()
+        local w, h = container:GetWidth() * scale, container:GetHeight() * scale
+        Check(GF._previewShownCounts.raid == count and raidMover:IsVisible() and raidMover:IsMouseEnabled()
+            and math.abs(raidMover:GetWidth() - w) <= 0.51 and math.abs(raidMover:GetHeight() - h) <= 0.51,
+            ("%s raid hit %gx%g expected %gx%g"):format(phase, raidMover:GetWidth(), raidMover:GetHeight(), w, h))
+    end
+    Check(GF.GetLiveGroupKind() == "party" and GF.headers.party:IsShown()
+        and GF._previewActive.raid and not GF._previewActive.party, "small raid did not begin with raid samples")
+    CheckRaidHit(40, "before resize")
+    resize(slider, 10)
+    Check(GF._previewShownCounts.raid == 40, "slider did not defer the member resize")
+    popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+    Check(not raidMover:IsMouseEnabled() and petMover:IsVisible() and petMover:IsMouseEnabled(),
+        "Escape left the member area active or the independent pets inactive")
+    CheckPets(10, "immediately after Escape")
+    NextPreviewFrame()
+    CheckPets(10, "first frame after Escape")
+    world.widgets:RunTimers()
+    CheckPets(10, "idle after Escape")
+    EM2.Popups.Open("gf_raid")
+    world.widgets:RunTimers()
+    CheckRaidHit(10, "reopen")
+    local smallWidth, smallHeight = container:GetWidth(), container:GetHeight()
+    world.widgets:AdvanceTime(1)
+    resize(slider, 40)
+    HoldPlayer()
+    NextPreviewFrame()
+    Check(EM2.Ticker.IsDragging() and GF._previewShownCounts.raid == 40
+        and (container:GetWidth() ~= smallWidth or container:GetHeight() ~= smallHeight),
+        "pending size did not change the raid geometry during the press")
+    Release()
+    CheckRaidHit(40, "immediately after release")
+    CheckPets(40, "immediately after release")
+    NextPreviewFrame()
+    CheckRaidHit(40, "first frame after release")
+    world.widgets:RunTimers()
+    CheckRaidHit(40, "idle after release")
+    ChangeWhileHeld(6)
+    popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+    Check(not popup:IsShown() and not GF._previewActive.raid and GF.headers.raid:IsShown(),
+        "Escape retained samples after the live raid took over during a press")
+    Release()
+    Check(GF._previewActive.party and not GF._previewActive.raid and GF.headers.raid:IsShown(),
+        "release lost the party-to-raid handoff after Escape")
+    CheckPartyTargets("Escape to six")
+    CheckPets(6, "Escape to six")
+    world.widgets:RunTimers()
+    EM2.Popups.Open("gf_raid")
+    world.widgets:RunTimers()
+    ChangeWhileHeld(5)
+    Release()
+    Check(popup:IsShown() and popup.previewSlider:IsMouseEnabled() and GF._previewActive.raid
+        and not GF._previewActive.party, "release did not restore raid samples and slider for five members")
+    CheckPets(40, "open to five")
+    ChangeWhileHeld(6)
+    Release()
+    Check(popup:IsShown() and not popup.previewSlider:IsMouseEnabled() and not GF._previewActive.raid
+        and GF._previewActive.party, "release did not retire raid samples for six members")
+    CheckPartyTargets("open to six")
+    CheckPets(6, "open to six")
+    world.widgets:RunTimers()
+    Check(GF._previewActive.party and not GF._previewActive.raid, "idle settlement reversed the roster handoff")
+    ChangeWhileHeld(9)
+    Release()
+    CheckPets(9, "live to nine")
+    ChangeWhileHeld(5)
+    popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+    Release()
+    Check(not popup:IsShown() and not GF._previewActive.party and not GF._previewActive.raid
+        and GF.headers.party:IsShown(), "Escape on the return to five retained member samples")
+    CheckPets(40, "Escape to five")
+    -- After a small raid grows, the same click surface stays active. Escape
+    -- cancels only this press, even when the real header replaces the samples.
+    -- As with aura selection, use a modifier to address the pressed frame
+    -- directly when the test layout puts several movers under the pointer.
+    local modifier, control = env.IsModifierKeyDown, env.IsControlKeyDown
+    env.IsModifierKeyDown = function() return true end
+    env.IsControlKeyDown = env.IsModifierKeyDown
+    local function RaidPress(frame, label)
+        world.widgets:AdvanceTime(1)
+        cursorX, cursorY = Physical(frame)
+        Check(frame:IsVisible() and frame:IsMouseEnabled() and cursorX ~= math.huge and cursorY ~= math.huge,
+            label .. " had no clickable surface")
+        mouseDown = true
+        frame:GetScript("OnMouseDown")(frame, "LeftButton")
+        Check(EM2.Ticker.IsDragging(), label .. " did not start a raid press")
+    end
+    local function RaidRelease(frame)
+        mouseDown = false
+        frame:GetScript("OnMouseUp")(frame, "LeftButton")
+        if frame == raidMover then frame:GetScript("OnClick")(frame, "LeftButton") end
+    end
+    local function DismissRaid(frame, label, join)
+        RaidPress(frame, label)
+        if join then
+            raidSize = 6
+            runtime:GetScript("OnEvent")(runtime, "GROUP_ROSTER_UPDATE")
+            world.widgets:RunTimers()
+        end
+        Check(popup:IsShown() and EM2.Ticker.IsDragging() and GF.headers.raid:IsShown(),
+            label .. " missing live raid or popup before Escape")
+        popup:GetScript("OnKeyDown")(popup, "ESCAPE")
+        Check(not popup:IsShown(), label .. " Escape did not dismiss popup")
+        RaidRelease(frame)
+        Check(not popup:IsShown() and not EM2.Ticker.IsDragging() and not GF._previewActive.raid
+            and GF.headers.raid:IsShown() and raidMover:IsMouseEnabled(),
+            label .. " release reopened dismissed popup or lost live raid")
+        world.widgets:RunTimers()
+        Check(not popup:IsShown(), label .. " popup open after idle")
+        if popup:IsShown() then EM2.Popups.CloseAll() end
+        RaidPress(frame, label)
+        RaidRelease(frame)
+        Check(popup:IsShown() and not GF._previewActive.raid, label .. " next deliberate click did not open popup")
+    end
+    EM2.Popups.Open("gf_raid")
+    world.widgets:RunTimers()
+    for _, frame in ipairs({ container, raidMover }) do
+        local label = frame == container and "raid container" or "raid mover"
+        Check(popup:IsShown() and GF._previewActive.raid and GF.headers.party:IsShown(),
+            label .. " missing five-member starting state")
+        DismissRaid(frame, label .. " five to six", true)
+        DismissRaid(frame, label .. " live", false)
+        ChangeWhileHeld(5)
+        Release()
+        world.widgets:RunTimers()
+    end
+    env.IsModifierKeyDown, env.IsControlKeyDown = modifier, control
     EM2.State.Exit()
 end
 

@@ -45,7 +45,7 @@ local SizeBounds = MSUF.Require("MSUF_UnitFrameSizeBounds", CALLER)
 local Popups = {}
 EM2.Popups = Popups
 
-function Popups.CloseAll()
+function Popups.CloseAll(keepGroup)
     if EM2.OverlapPicker then EM2.OverlapPicker.Close() end
     if EM2.PositionPopup then EM2.PositionPopup.Close() end
     if EM2.ExternalPopup then EM2.ExternalPopup.Close() end
@@ -55,8 +55,8 @@ function Popups.CloseAll()
     if EM2.AuraPopup then EM2.AuraPopup.Close() end
     local hideGroupPopup = MSUF.Require("MSUF_EM2_HideGFPopup", CALLER)
     hideGroupPopup("party")
-    hideGroupPopup("raid")
-    hideGroupPopup("mythicraid")
+    hideGroupPopup("raid", keepGroup)
+    hideGroupPopup("mythicraid", keepGroup)
     hideGroupPopup("priority")
     if EM2.State then EM2.State.SetPopupOpen(false) end
     if EM2.Focus and EM2.Focus.ClearPopupFocus then EM2.Focus.ClearPopupFocus() end
@@ -90,7 +90,8 @@ function Popups.Open(key, anchorFrame)
         end
     end
 
-    Popups.CloseAll()
+    -- Keep an already open raid preview alive when selecting it again.
+    Popups.CloseAll(not (cfg and cfg.positionPopup) and pType or nil)
 
     if cfg and cfg.positionPopup then
         EM2.PositionPopup.Open(key)

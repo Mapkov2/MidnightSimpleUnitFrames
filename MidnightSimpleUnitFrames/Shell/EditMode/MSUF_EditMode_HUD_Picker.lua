@@ -388,8 +388,16 @@ local function ClearOverlapOutline()
     if outline then outline:Hide() end
 end
 
+-- Opening the list closes the raid popup. Its body then stops taking
+-- input, but the same registered mover remains selectable via its border.
+local function Selectable(region)
+    if not region._msufOutlineOnly then return Interactive(region) end
+    local edges = region._msufSupplementalRegions
+    return edges and edges[1] and Interactive(edges[1])
+end
+
 local function ShowOverlapOutline(region)
-    if not Interactive(region) then return end
+    if not Selectable(region) then return end
     if not outline then
         outline = DockUI.PixelLayoutRegion(CreateFrame("Frame", nil, UIParent, "BackdropTemplate"))
         outline:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -413,7 +421,7 @@ local function PickOverlap(row)
     -- close other Edit Mode popups from inside this callback.
     activeMenu = nil
     if EM2.State.IsActive() and not EM2.Util.IsConfigCombatLocked()
-        and targets[row.frame] == row.target and Interactive(row.region)
+        and targets[row.frame] == row.target and Selectable(row.region)
     then
         row.open(row.anchor)
     end
@@ -423,7 +431,11 @@ local function BuildOverlapMenu(_, root, rows)
     root:SetScrollMode(math.min(292, UIParent:GetHeight() * 0.7))
     for _, row in ipairs(rows) do
         local entry = root:CreateButton(row.label, PickOverlap, row)
-        entry:SetOnEnter(function() ShowOverlapOutline(row.region) end)
+        entry:SetOnEnter(function()
+            if Selectable(row.region) then
+                ShowOverlapOutline(row.frame._msufOutlineOnly and row.frame or row.region)
+            end
+        end)
         entry:SetOnLeave(ClearOverlapOutline)
     end
 end

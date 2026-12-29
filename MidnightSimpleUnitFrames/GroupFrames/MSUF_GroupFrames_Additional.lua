@@ -509,6 +509,7 @@ end
 local function PetLimit(kind, conf, columns)
     local maximum = kind == "party" and 5 or 40
     local cap = floor(Number(conf, "petsMaxCount", 40, 1, maximum))
+    if not columns then return cap end
     local full = floor(cap / columns) * columns
     local remainder = cap - full
     return cap, cap < maximum and full > 0 and remainder > 0, full, remainder
@@ -712,24 +713,27 @@ local function ShowTargetSamples(kind, on)
         else GF.HideAttachedTargetSample(frame) end
     end
 end
-local function RefreshScreenPreviews()
-    for kind, count in pairs(previewRequests) do
-        local parent = screenPreviews[kind]
-        if not parent then
-            parent = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent))
-            screenPreviews[kind] = parent
-        end
-        parent:SetFrameStrata("MEDIUM")
-        local liveLevel = max(holders.Pets and holders.Pets:GetFrameLevel() or 0, holders.Targets and holders.Targets:GetFrameLevel() or 0)
-        parent:SetFrameLevel(liveLevel + 10)
-        parent:Show()
-        for b = 1, #BLOCKS do
-            local prefix = BLOCKS[b]
-            local holder, spec = GF.RenderAdditionalPreview(parent, kind, prefix, count, {position = false})
-            if holder then Place(holder, GF.GetConf(kind), prefix, spec.totalWidth, spec.totalHeight) end
-        end
-        ShowTargetSamples(kind, true)
+local function RefreshScreenBlock(parent, kind, prefix, count)
+    local holder, spec = GF.RenderAdditionalPreview(parent, kind, prefix, count, {position = false})
+    if holder then Place(holder, GF.GetConf(kind), prefix, spec.totalWidth, spec.totalHeight) end
+end
+local function RefreshScreenPreview(kind, count)
+    local parent = screenPreviews[kind]
+    if not parent then
+        parent = PixelLayoutRegion(CreateFrame("Frame", nil, UIParent))
+        screenPreviews[kind] = parent
     end
+    parent:SetFrameStrata("MEDIUM")
+    local liveLevel = max(holders.Pets and holders.Pets:GetFrameLevel() or 0, holders.Targets and holders.Targets:GetFrameLevel() or 0)
+    parent:SetFrameLevel(liveLevel + 10)
+    parent:Show()
+    for b = 1, #BLOCKS do
+        RefreshScreenBlock(parent, kind, BLOCKS[b], count)
+    end
+    ShowTargetSamples(kind, true)
+end
+local function RefreshScreenPreviews()
+    for kind, count in pairs(previewRequests) do RefreshScreenPreview(kind, count) end
 end
 function GF.GetAdditionalEditPreviewFrame(kind, prefix)
     local parent = screenPreviews[kind]
@@ -738,11 +742,28 @@ function GF.GetAdditionalEditPreviewFrame(kind, prefix)
     return holder and holder:IsShown() and holder or nil
 end
 -- Samples only: showing or hiding them never touches the secure live blocks.
-function GF.ShowAdditionalGroupPreview(kind, count)
+function GF.ShowAdditionalGroupPreview(kind, count, keepCurrent)
     if kind ~= "party" and kind ~= "raid" and kind ~= "mythicraid" then return false end
     if InCombat() or SystemOff("groupframes") then return false end
-    previewRequests[kind] = count or (kind == "party" and 5 or 20)
-    RefreshScreenPreviews()
+    count = count or (kind == "party" and 5 or 20)
+    if keepCurrent and previewRequests[kind] and screenPreviews[kind] and screenPreviews[kind]:IsShown() then
+        -- Attached targets belong to the newly built member frames, even if
+        -- the independent blocks still use exactly the same number of slots.
+        if kind == "party" then
+            ShowTargetSamples(kind, true)
+        elseif previewRequests[kind] ~= count then
+            -- Keep the requested roster size for a later settings refresh.
+            -- Only repaint when the number of visible pets changes.
+            local cap = PetLimit(kind, GF.GetConf(kind))
+            if min(previewRequests[kind], cap) ~= min(count, cap) then
+                RefreshScreenBlock(screenPreviews[kind], kind, "pets", count)
+            end
+        end
+        previewRequests[kind] = count
+        return true
+    end
+    previewRequests[kind] = count
+    RefreshScreenPreview(kind, count)
     return true
 end
 function GF.HideAdditionalGroupPreview(kind)

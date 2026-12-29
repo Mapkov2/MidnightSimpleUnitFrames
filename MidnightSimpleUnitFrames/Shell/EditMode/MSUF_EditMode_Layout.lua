@@ -1424,6 +1424,41 @@ function Ticker.EndExternalDrag(drag, applyFinal)
     return moved
 end
 
+-- A popup can close between press and release. MouseUp is followed by
+-- OnClick before idle timers run, so its hit areas must settle on release.
+function Ticker.DeferPopupMoverSync(key)
+    local drag = activeDrag
+    if not drag then return false end
+    if not key then
+        drag.popupIsolationChanged = true
+    elseif not drag.popupIsolationChanged then
+        drag.popupMoverKeys = drag.popupMoverKeys or {}
+        drag.popupMoverKeys[key] = true
+    end
+    return true
+end
+
+-- Keep one pending roster handoff on the drag itself. Exit and combat
+-- discard it with the drag, while both release paths consume it once.
+function Ticker.DeferGroupPreviewSync(sync)
+    if not activeDrag then return false end
+    activeDrag.groupPreviewSync = sync
+    return true
+end
+
+local function FinishDragSync(drag)
+    if (drag.groupPreviewSync or drag.popupIsolationChanged or drag.popupMoverKeys) and tickerActive
+        and not activeDrag and not (IsConfigCombatLocked and IsConfigCombatLocked()) then
+        if drag.groupPreviewSync then drag.groupPreviewSync(drag.popupIsolationChanged, drag.popupMoverKeys) end
+        if drag.popupIsolationChanged then
+            EM2.Movers.SyncAll()
+        elseif drag.popupMoverKeys then
+            for key in pairs(drag.popupMoverKeys) do EM2.Movers.SyncKey(key) end
+        end
+    end
+    ScheduleDirtyFlush(0)
+end
+
 function Ticker.EndDrag(sampleCursor)
     if not activeDrag then return false end
     local d = activeDrag
@@ -1439,7 +1474,7 @@ function Ticker.EndDrag(sampleCursor)
         CancelMemberDrag(d)
         FinishFollowers(d.members)
         if tickerFrame then Driver.Detach(tickerFrame) end
-        ScheduleDirtyFlush(0)
+        FinishDragSync(d)
         return false
     end
     local mover = d.mover
@@ -1481,10 +1516,11 @@ function Ticker.EndDrag(sampleCursor)
     if tickerFrame then
         Driver.Detach(tickerFrame)
     end
-    ScheduleDirtyFlush(0)
+    FinishDragSync(d)
     return moved
 end
 
+function Ticker.IsActive() return tickerActive end
 function Ticker.IsDragging() return activeDrag ~= nil end
 
 function Ticker.RequestIdleSync(kind)

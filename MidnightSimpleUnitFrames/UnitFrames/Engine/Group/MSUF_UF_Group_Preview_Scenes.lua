@@ -267,7 +267,9 @@ local function ShowScene(scene, count, opts)
     ReleasePreviewFrame(scene, frames, i)
   end
   -- The attached target samples ride the frames placed above.
-  if scene.default and GF.ShowAdditionalGroupPreview then GF.ShowAdditionalGroupPreview(kind, sampleCount) end
+  if scene.default and GF.ShowAdditionalGroupPreview then
+    GF.ShowAdditionalGroupPreview(kind, sampleCount, opts and opts.keepAdditional)
+  end
   if scene.levelBase then SeatSceneLevels(scene, container, layout, frames, visibleCount) end
   container:Show()
   local reason = opts and opts.reason or "MSUF_GF_PREVIEW"
@@ -300,9 +302,9 @@ function GF.ShowPreview(kind, count, opts)
   return ShowScene(defaultScenes[kind], count, opts)
 end
 
-local function HideScene(scene)
+local function HideScene(scene, keepAdditional)
   local kind, t = scene.kind, scene.t
-  if scene.default and GF.HideAdditionalGroupPreview then GF.HideAdditionalGroupPreview(kind) end
+  if scene.default and not keepAdditional and GF.HideAdditionalGroupPreview then GF.HideAdditionalGroupPreview(kind) end
   local container = t.container[kind]
   local frames = t.frames[kind]
   if t.active[kind] ~= true
@@ -328,9 +330,9 @@ local function HideScene(scene)
   return true
 end
 
-function GF.HidePreview(kind)
+function GF.HidePreview(kind, keepAdditional)
   kind = NormalizeKind(kind) or "party"
-  return HideScene(defaultScenes[kind])
+  return HideScene(defaultScenes[kind], keepAdditional == true)
 end
 
 MSUF.Lifecycle.OnSystemStop("groupframes", function()
