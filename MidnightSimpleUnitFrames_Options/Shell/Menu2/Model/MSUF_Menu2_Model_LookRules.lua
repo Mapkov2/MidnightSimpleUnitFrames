@@ -143,7 +143,7 @@ keep ^perUnit%.[^.]+%.filters ^perUnit%.[^.]+%.overrideFilters$ ^perUnit%.[^.]+%
 keep ^perUnit%.[^.]+%.overrideSharedLayout$ ^perUnit%.[^.]+%.blacklist$ ^perUnit%.[^.]+%.overrideBlacklist$
 look ^perUnit%.[^.]+%.overrideStyle$ FrameEffect
 keep %.buffAnchor$ %.debuffAnchor$ GroupOffset[XY]$ Growth[XY]$ %.growth$ PerRow$ %.perRow$ Layer$ Strata$ Sort
-keep %.maxBuffs$ %.maxDebuffs$ %.showBuffs$ %.showDebuffs$ %.showTooltip$ ShowTooltip$ %.showInEditMode$ %.hideBlizzard
+keep %.maxBuffs$ %.maxDebuffs$ %.showBuffs$ %.showDebuffs$ %.showWeaponEnchants$ %.showTooltip$ ShowTooltip$ %.showInEditMode$ %.hideBlizzard
 keep %.arenaEditTogether$ %.bossEditTogether$
 look ^perUnit%.[^.]+%.layout[^.]*%. ^shared%.
 ]],
