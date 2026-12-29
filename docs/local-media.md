@@ -17,7 +17,7 @@ A personal pack lives in its own folder next to MSUF. Updating MSUF leaves your 
 1. Save [local_media.py](../tools/local_media.py) from this repository in a clean folder outside WoW. Use Python 3.12 or newer with Tk. On Windows, install the packages once from PowerShell in that folder.
 
    ```powershell
-   py -3 -m pip install --upgrade Pillow fonttools opentype-sanitizer
+   py -3 -m pip install --upgrade Pillow simplejpeg fonttools opentype-sanitizer
    py -3 local_media.py
    ```
 
@@ -34,6 +34,7 @@ The same choices appear in the existing SharedMedia pickers for health, power, b
 
 - Use 1–32 different names. Each can have up to 32 ASCII letters, digits, spaces, underscores or hyphens. Start with a letter or digit and omit trailing spaces. Names must be unique even if the extensions or capitalization differ.
 - Choose single-frame PNG, JPEG, TGA or supported BLP2 images, up to 8 MiB each, 4096 pixels per side and 12,582,912 pixels in total per image. The importer decodes the image, strips metadata and writes an uncompressed 32-bit TGA with power-of-two dimensions up to 1024 × 1024. Each axis is resized independently to suit WoW's texture controls. Export paletted BLP2 files with alpha and 16-bit PNGs that use a transparent color key as 8-bit RGBA PNG first.
+- JPEG conversion uses [simplejpeg](https://pypi.org/project/simplejpeg/) in strict mode to catch incomplete image data. Embedded ICC color profiles are converted to sRGB. If your profile cannot be read, export the original as an sRGB image and try again. A successful decode cannot detect every possible change to a picture.
 - For a border use a name like `Brass.border.png` and a horizontal strip of eight square tiles in WoW edge-file order. Each tile is resized separately to 32 × 32.
 - Choose a static TTF or CFF-based OTF face with printable ASCII glyphs, up to 4 MiB before and after OpenType Sanitizer. Extra language flags depend on sample glyphs in the sanitized font. Check the actual characters you use in the preview.
 - Each file counts at the larger of its input and output sizes toward a 32 MiB pack limit. Use a smaller input or fewer images if you reach the limit.

@@ -100,6 +100,141 @@ def color_key_png(color_type, depth=16):
             + chunk(b"IDAT", zlib.compress(row)) + chunk(b"IEND", b""))
 
 
+def rejected_pack(tmp, name, data):
+    source, dest = tmp / name, tmp / "Rejected.zip"
+    source.write_bytes(data)
+    refused(lambda: m.build([source], dest))
+    assert not dest.exists(), name
+
+
+def check_jpeg(tmp):
+    from PIL import Image
+    for mode in ("RGB", "L", "CMYK"):
+        for progressive in (False, True):
+            buf = BytesIO()
+            exif = Image.Exif()
+            exif[274] = 6
+            Image.new(mode, (64, 32), "red").save(buf, "JPEG", progressive=progressive, exif=exif)
+            data = buf.getvalue()
+            with Image.open(BytesIO(m.image_bytes(data, "jpeg", False))) as decoded:
+                assert decoded.size == (32, 64)
+                assert decoded.getpixel((0, 0)) == Image.open(buf).convert("RGBA").getpixel((0, 0))
+            scan = data.index(b"\xff\xda") + 2
+            start = scan + int.from_bytes(data[scan:scan + 2], "big")
+            assert data.index(b"\xff", start) > start + 2, "need a partial first scan"
+            for keep in (0, 2):
+                rejected_pack(tmp, "Damaged.jpg", data[:start + keep] + b"\xff\xd9")
+
+
+def check_tga_alpha(tmp):
+    from PIL import Image
+    for kind, red in ((3, 255), (4, 128)):
+        header = struct.pack("<BBB9xHHBB", 0, 0, 2, 2, 1, 32, 8)
+        pixels = bytes((0, 0, red, 128, 0, 0, 0, 0))
+        extension = struct.pack("<H492xB", 495, kind)
+        footer = struct.pack("<II", len(header + pixels), 0) + b"TRUEVISION-XFILE.\0"
+        data = header + pixels + extension + footer
+        with Image.open(BytesIO(m.image_bytes(data, "tga", False))) as decoded:
+            assert decoded.getpixel((0, 0)) == (255, 0, 0, 128)
+            assert decoded.getpixel((1, 0)) == (0, 0, 0, 0)
+    refused(lambda: m.image_bytes(header + pixels + extension[:-1] + footer, "tga", False))
+    for rle in (False, True):
+        header = struct.pack("<BBB9xHHBB", 0, 0, 10 if rle else 2, 2, 1, 32, 8)
+        payload = (b"\x01" if rle else b"") + pixels
+        for area in (b"", extension):
+            def tga(body):
+                offset = len(header + body) if area else 0
+                return header + body + area + struct.pack("<II", offset, 0) + b"TRUEVISION-XFILE.\0"
+            assert m.image_bytes(tga(payload), "tga", False)
+            rejected_pack(tmp, "Short.tga", tga(payload[:-4]))
+
+    # A real alpha channel can come from the grayscale plane or the color map.
+    for header, body, expected in (
+        (struct.pack("<BBB9xHHBB", 0, 0, 3, 1, 1, 16, 8), b"\x80\x80", (255, 255, 255, 128)),
+        (struct.pack("<BBBHHB4xHHBB", 0, 1, 1, 0, 1, 32, 1, 1, 8, 8), b"\0\0\x80\x80\0", (255, 0, 0, 128)),
+        (struct.pack("<BBB9xHHBB", 0, 0, 2, 1, 1, 24, 0), b"\0\0\x80", None),
+    ):
+        data = header + body + extension + struct.pack("<II", 18 + len(body), 0) + b"TRUEVISION-XFILE.\0"
+        if expected is None:
+            refused(lambda: m.image_bytes(data, "tga", False))
+        else:
+            with Image.open(BytesIO(m.image_bytes(data, "tga", False))) as decoded:
+                assert decoded.getpixel((0, 0)) == expected
+
+
+def check_profiles(tmp):
+    from PIL import Image, ImageCms
+    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    linear = bytearray(srgb)
+    # Replace the three tone curves by gamma 1 while retaining the sRGB primaries.
+    for i in range(struct.unpack_from(">I", linear, 128)[0]):
+        pos = 132 + 12 * i
+        tag, offset, size = struct.unpack_from(">4sII", linear, pos)
+        if tag in (b"rTRC", b"gTRC", b"bTRC"):
+            linear[offset:offset + size] = struct.pack(">4s4xIH", b"curv", 1, 256).ljust(size, b"\0")
+            struct.pack_into(">I", linear, pos + 8, 14)
+    image = Image.new("RGBA", (4, 4), (128, 64, 32, 111))
+    for profile, expected in ((srgb, (128, 64, 32)), (bytes(linear), (188, 137, 99))):
+        buf = BytesIO()
+        image.save(buf, "PNG", icc_profile=profile)
+        with Image.open(BytesIO(m.image_bytes(buf.getvalue(), "png", False))) as decoded:
+            assert decoded.getpixel((0, 0)) == expected + (111,)
+    buf = BytesIO()
+    image.save(buf, "PNG", icc_profile=b"invalid")
+    refused(lambda: m.image_bytes(buf.getvalue(), "png", False))
+    buf = BytesIO()
+    image.save(buf, "PNG")
+    png = buf.getvalue()
+    compressed = zlib.compress(srgb)
+    for payload in (b"invalid", compressed[:-3], compressed + b"extra"):
+        chunk = b"iCCPname\0\0" + payload
+        broken = struct.pack(">I", len(chunk) - 4) + chunk + struct.pack(">I", zlib.crc32(chunk))
+        rejected_pack(tmp, "BadProfile.png", png[:33] + broken + png[33:])
+
+    # Build a gray profile from the same white point and linear tone curve.
+    gray = linear[:128]
+    gray[16:20] = b"GRAY"
+    tags = []
+    for i in range(struct.unpack_from(">I", linear, 128)[0]):
+        tag, offset, size = struct.unpack_from(">4sII", linear, 132 + 12 * i)
+        if tag in (b"desc", b"cprt", b"wtpt", b"rTRC"):
+            tags.append((b"kTRC" if tag == b"rTRC" else tag, linear[offset:offset + size]))
+    gray.extend(struct.pack(">I", len(tags)) + bytes(12 * len(tags)))
+    for i, (tag, value) in enumerate(tags):
+        struct.pack_into(">4sII", gray, 132 + 12 * i, tag, len(gray), len(value))
+        gray.extend(value)
+        gray.extend(bytes(-len(gray) % 4))
+    struct.pack_into(">I", gray, 0, len(gray))
+    for mode, value, color, alpha in (("1", 255, 255, 255), ("L", 128, 188, 255), ("LA", (128, 115), 188, 115)):
+        buf = BytesIO()
+        Image.new(mode, (1, 1), value).save(buf, "PNG", icc_profile=bytes(gray))
+        with Image.open(BytesIO(m.image_bytes(buf.getvalue(), "png", False))) as decoded:
+            assert decoded.getpixel((0, 0)) == (color, color, color, alpha)
+
+
+def check_block_width(tmp):
+    from PIL import Image
+    # Four left-hand pairs of red texels. The right-hand pairs are green padding at width 2.
+    block = bytes.fromhex("00f8e00750505050")
+    for encoding, depth, alpha in ((0, 0, b""), (0, 1, b""), (1, 4, b"\xff" * 8), (7, 8, b"\xff" + bytes(7))):
+        for width in (1, 2, 4):
+            header = bytearray(1172)
+            struct.pack_into("<4sI4BIII", header, 0, b"BLP2", 1, 2, depth, encoding, 0, width, 4, len(header))
+            struct.pack_into("<I", header, 84, len(alpha + block))
+            data = bytes(header) + alpha + block
+            with Image.open(BytesIO(m.image_bytes(data, "blp", False))) as decoded:
+                for y in range(4):
+                    assert decoded.getpixel((min(1, width - 1), y))[0] >= 248
+                    if width == 4:
+                        assert decoded.getpixel((3, y))[1] >= 252
+            refused(lambda: m.image_bytes(data[:-1], "blp", False))
+            rejected_pack(tmp, "Depth.blp", data[:9] + b"\xff" + data[10:])
+            if encoding == 0:
+                transparent = bytes(header) + bytes(4) + b"\xff" * 4
+                with Image.open(BytesIO(m.image_bytes(transparent, "blp", False))) as decoded:
+                    assert decoded.getpixel((0, 0))[3] == (0 if depth else 255)
+
+
 def check_conversion(tmp):
     from PIL import Image
     art, edge, font = tmp / "Dawn.png", tmp / "Brass.border.png", tmp / "Oak.ttf"
@@ -153,7 +288,13 @@ def check_conversion(tmp):
     blp.putpalette(b"\0\0\0\xff\0\0")
     blp.save(tmp / "Icon.blp")
     raw = (tmp / "Icon.blp").read_bytes()
-    assert m.image_bytes(raw, "blp", False)
+    with Image.open(BytesIO(m.image_bytes(raw, "blp", False))) as decoded:
+        assert decoded.getpixel((0, 0)) == (255, 0, 0, 255)
+    for position, invalid in ((20, 148), (84, 65), (84, 63)):
+        broken = bytearray(raw)
+        struct.pack_into("<I", broken, position, invalid)
+        rejected_pack(tmp, "Palette.blp", bytes(broken))
+    refused(lambda: m.image_bytes(b"BLP1" + raw[4:], "blp", False))
     for depth in (1, 4, 8):
         alpha = bytes([0x55]) * (8 * depth)
         paletted = bytearray(raw + alpha)
@@ -191,5 +332,9 @@ def check_conversion(tmp):
 with tempfile.TemporaryDirectory() as work:
     check_rules(Path(work))
     if "--convert" in sys.argv:
+        check_jpeg(Path(work))
+        check_tga_alpha(Path(work))
+        check_profiles(Path(work))
+        check_block_width(Path(work))
         check_conversion(Path(work))
 print("Local media import OK", "with conversion" if "--convert" in sys.argv else "rules")

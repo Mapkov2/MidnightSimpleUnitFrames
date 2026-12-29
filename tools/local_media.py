@@ -7,9 +7,11 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from zipfile import ZipFile
 
 PACK = "MSUF_LocalMedia"
@@ -79,13 +81,160 @@ def read_file(path, limit, remaining=MAX_TOTAL):
 def check_png_end(data):
     # Pillow verifies chunk CRCs up to, but excluding, the first IEND.
     offset = 8
+    profile_seen = pixels_seen = False
     while offset + 12 <= len(data):
-        if data[offset + 4:offset + 8] == b"IEND":
+        kind = data[offset + 4:offset + 8]
+        end = offset + 8 + int.from_bytes(data[offset:offset + 4], "big")
+        if kind == b"iCCP":
+            from PIL.PngImagePlugin import MAX_TEXT_CHUNK
+
+            # Pillow can return the entire profile even when the zlib trailer is missing.
+            sep = data.find(b"\0", offset + 8, min(offset + 88, end))
+            if (profile_seen or pixels_seen or end + 4 > len(data) or sep <= offset + 8
+                    or sep + 2 >= end or data[sep + 1] != 0):
+                raise ValueError("Invalid PNG color profile chunk.")
+            profile_seen = True
+            stream = zlib.decompressobj()
+            try:
+                size = len(stream.decompress(memoryview(data)[sep + 2:end], MAX_TEXT_CHUNK + 1))
+            except zlib.error as error:
+                raise ValueError("Damaged PNG color profile.") from error
+            if not 0 < size <= MAX_TEXT_CHUNK or not stream.eof or stream.unused_data:
+                raise ValueError("Incomplete or oversized PNG color profile.")
+        elif kind in (b"PLTE", b"IDAT"):
+            pixels_seen = True
+        elif kind == b"IEND":
             if offset + 12 == len(data) and data[offset:] == b"\0\0\0\0IEND\xaeB\x60\x82":
                 return
             break
-        offset += 12 + int.from_bytes(data[offset:offset + 4], "big")
+        offset = end + 4
     raise ValueError("Missing or damaged PNG end marker or unexpected trailing data.")
+
+
+def decode_jpeg(data, source):
+    from PIL import Image
+    import simplejpeg
+
+    # Pillow tolerates incomplete scans. Require a strict decode, after checking the size
+    # in both readers. Keep the original EXIF orientation and profile for normalization.
+    height, width, _, _ = simplejpeg.decode_jpeg_header(data, strict=True)
+    if source.size != (width, height):
+        raise ValueError("Inconsistent JPEG dimensions.")
+    mode = source.mode
+    try:
+        pixels = simplejpeg.decode_jpeg(data, colorspace="GRAY" if mode == "L" else mode, strict=True)
+    except ValueError as error:
+        raise ValueError("Damaged or unsupported JPEG.") from error
+    image = Image.frombytes(mode, source.size, pixels, "raw", "CMYK;I" if mode == "CMYK" else mode)
+    image.info.update(source.info)
+    return image
+
+
+def decode_blp(data, size):
+    from PIL import Image
+
+    # BLP2 has 16 mip offsets, 16 lengths and a fixed 256-entry BGRA palette.
+    encoding, depth, alpha, mips = data[8:12]
+    if data[4:8] != b"\x01\0\0\0" or encoding not in (1, 2) or mips not in (0, 1):
+        raise ValueError("Unsupported BLP2 compression.")
+    if encoding == 1:
+        if depth:
+            raise ValueError("For paletted BLP2 with alpha, export an RGBA PNG first.")
+    else:
+        codec = {0: 1, 1: 2, 7: 3}.get(alpha)
+        if not codec or depth not in {1: (0, 1), 2: (4, 8), 3: (8,)}[codec]:
+            raise ValueError("Unsupported BLP2 block encoding or alpha depth.")
+
+    offsets = struct.unpack_from("<16I", data, 20)
+    lengths = struct.unpack_from("<16I", data, 84)
+    width, height = size
+    end = 1172
+    for level, (offset, length) in enumerate(zip(offsets, lengths)):
+        if not offset and not length and level:
+            continue
+        w, h = max(1, width >> level), max(1, height >> level)
+        needed = w * h if encoding == 1 else ((w + 3) // 4) * ((h + 3) // 4) * (8 if codec == 1 else 16)
+        if offset < end or length != needed or offset + length > len(data):
+            raise ValueError("Invalid or incomplete BLP2 mip level.")
+        end = offset + length
+    pixels = memoryview(data)[offsets[0]:offsets[0] + lengths[0]]
+    if encoding == 1:
+        image = Image.frombytes("P", size, pixels)
+        image.putpalette(data[148:1172], rawmode="BGRX")
+        return image
+    # BCN drops the padding at the right edge of each 4x4 block row.
+    image = Image.frombytes("RGBA", size, pixels, "bcn", (codec,))
+    if codec == 1 and not depth:
+        image.putalpha(255)
+    return image
+
+
+def tga_payload(data):
+    # A short raw or RLE image must never borrow pixels from the following metadata.
+    if not data.endswith(b"TRUEVISION-XFILE.\0"):
+        return data, False
+    footer = len(data) - 26
+    if footer < 18:
+        raise ValueError("Incomplete TGA header.")
+    extension, directory = struct.unpack_from("<II", data, footer)
+    end, premultiplied = footer, False
+    if extension:
+        if extension < 18 or extension + 495 > footer or struct.unpack_from("<H", data, extension)[0] != 495:
+            raise ValueError("Invalid TGA extension area.")
+        end = extension
+        premultiplied = data[extension + 494] == 4
+        # Color correction, thumbnail and scan-line table may precede the extension.
+        for offset in struct.unpack_from("<III", data, extension + 482):
+            if offset:
+                if not 18 <= offset < footer:
+                    raise ValueError("Invalid TGA extension offset.")
+                end = min(end, offset)
+    if directory:
+        if directory < 18 or directory + 2 > footer:
+            raise ValueError("Invalid TGA developer directory.")
+        count = struct.unpack_from("<H", data, directory)[0]
+        if directory + 2 + count * 10 > footer:
+            raise ValueError("Incomplete TGA developer directory.")
+        end = min(end, directory)
+        for i in range(count):
+            offset, length = struct.unpack_from("<II", data, directory + 4 + i * 10)
+            if length:
+                if offset < 18 or offset + length > footer:
+                    raise ValueError("Invalid TGA developer data.")
+                end = min(end, offset)
+    return memoryview(data)[:end], premultiplied
+
+
+def srgb_pixels(image):
+    if "icc_profile" not in image.info:
+        return image if image.mode == "RGBA" else image.convert("RGBA")
+    from PIL import ImageCms
+
+    # An unreadable iCCP chunk or incomplete JPEG ICC sequence can yield None.
+    profile = image.info["icc_profile"]
+    if not profile:
+        raise ValueError("Unreadable embedded color profile.")
+    try:
+        source = ImageCms.ImageCmsProfile(BytesIO(profile))
+        target = ImageCms.createProfile("sRGB")
+        if image.mode in ("1", "L", "LA", "CMYK"):
+            colors = image
+            if image.mode == "1":
+                colors = image.convert("L")
+            elif image.mode == "LA":
+                colors = image.getchannel("L")
+            result = ImageCms.profileToProfile(colors, source, target, outputMode="RGB")
+            if image.mode == "LA":
+                result.putalpha(image.getchannel("A"))
+            elif "transparency" in image.info:
+                result.putalpha(image.convert("RGBA").getchannel("A"))
+            else:
+                result.putalpha(255)
+            return result
+        rgba = image if image.mode == "RGBA" else image.convert("RGBA")
+        return ImageCms.profileToProfile(rgba, source, target, outputMode="RGBA")
+    except (OSError, ImageCms.PyCMSError) as error:
+        raise ValueError("Invalid or incompatible color profile. Export an sRGB image first.") from error
 
 
 def image_bytes(data, ext, border):
@@ -94,12 +243,10 @@ def image_bytes(data, ext, border):
 
     if ext == "png":
         check_png_end(data)
-    if ext == "blp":
-        if len(data) < 20 or not data.startswith(b"BLP2"):
-            raise ValueError("Only BLP2 images are supported.")
-        # The palette decoder ignores a separate alpha plane.
-        if data[8] == 1 and data[9] != 0:
-            raise ValueError("For paletted BLP2 with alpha, export an RGBA PNG first.")
+    if ext == "blp" and (len(data) < 1172 or not data.startswith(b"BLP2")):
+        raise ValueError("Expected a complete BLP2 header and palette.")
+    if ext == "tga":
+        data, premultiplied = tga_payload(data)
     if ext in ("jpg", "jpeg") and not data.endswith(b"\xff\xd9"):
         raise ValueError("Incomplete JPEG.")
     formats = [IMAGES[ext]]
@@ -113,10 +260,24 @@ def image_bytes(data, ext, border):
                 raise ValueError("Image exceeds 4096 per side or 12 megapixels.")
             if getattr(source, "is_animated", False):
                 raise ValueError("Choose a single, still image.")
-            source.verify()
-        with Image.open(BytesIO(data), formats=formats) as source:
-            source.load()
-            image = ImageOps.exif_transpose(source)
+            if source.format == "JPEG":
+                image = decode_jpeg(data, source)
+            elif ext == "blp":
+                image = decode_blp(data, source.size)
+            elif ext == "tga":
+                source.load()
+                image = source
+                if premultiplied:
+                    if not image.has_transparency_data:
+                        raise ValueError("Expected a TGA with an alpha channel.")
+                    if image.mode != "RGBA":
+                        image = image.convert("RGBA")
+                    image = Image.frombytes("RGBA", image.size, image.tobytes(), "raw", "RGBa")
+            else:
+                source.verify()
+                with Image.open(BytesIO(data), formats=formats) as decoded:
+                    image = decoded.copy()
+            ImageOps.exif_transpose(image, in_place=True)
             if image.mode in ("I;16", "I;16B", "I;16L", "I"):
                 image = image.convert("I").point(lambda x: x * (1 / 257)).convert("L")
             # Pillow expands grayscale pixels to 8 bits but leaves the tRNS key unscaled.
@@ -126,7 +287,7 @@ def image_bytes(data, ext, border):
                 if key > white:
                     raise ValueError("Invalid grayscale transparency key.")
                 image.info["transparency"] = key * 255 // white
-            image = image.convert("RGBA")
+            image = srgb_pixels(image)
     except (OSError, SyntaxError, Image.DecompressionBombError, BLPFormatError, IndexError, KeyError) as error:
         raise ValueError("Damaged image or unsupported encoding.") from error
     if border:
