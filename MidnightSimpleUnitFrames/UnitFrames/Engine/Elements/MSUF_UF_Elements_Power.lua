@@ -923,8 +923,9 @@ end
 
 local function ReadMissingResource(frame, unit, powerType)
   if issecretvalue(unit) == true or type(unit) ~= "string" then return false end
+  -- Only a sample always has a resource: an opponent that is there shows its own under an open preview too.
   local forced = UF.Preview and UF.Preview.ForcedUnits
-  if forced and forced[unit] == true then return false end
+  if forced and forced[unit] == true and not MSUF.Secrets.UnitExistsPlain(unit) then return false end
   local token, partialType
   if powerType == nil then
     powerType, token, partialType = ReadPowerTypeCached(frame.targetPowerBar, unit, true)

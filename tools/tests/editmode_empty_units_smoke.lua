@@ -25,7 +25,10 @@ env.UnitIsConnected = env.UnitExists
 env.UnitHealth, env.UnitHealthMax, env.UnitHealthPercent = Value(800), Value(1000), Value(80)
 env.UnitPower, env.UnitPowerMax, env.UnitPowerPercent = Value(50), Value(100), Value(50)
 env.UnitGetTotalAbsorbs, env.UnitHealthMissing = Value(40), Value(200)
-env.UnitHasPowerType = function(u) return live[u] == true end
+local withoutResource
+env.UnitHasPowerType = function(u) return live[u] == true and u ~= withoutResource end
+local powerMax = env.UnitPowerMax
+env.UnitPowerMax = function(u) return u == withoutResource and 0 or powerMax(u) end
 env.UnitLevel = function(u) return live[u] and (restricted and secrets.New("number") or 60) or 0 end
 env.AbbreviateLargeNumbers = tostring
 env.AbbreviateNumbers = tostring
@@ -197,6 +200,28 @@ for _, change in ipairs({ { "target", "PLAYER_TARGET_CHANGED" }, { "focus", "PLA
         settle()
         Sample(unit)
     end
+end
+-- "Hide when resource is missing" follows the boss that is there, also under the open preview: the pull only drops the
+-- samples and reads no resource again. The sample that takes the place of such a boss has its bar.
+if core.Client.SupportsUnit("boss1") then
+    local boss = core.UF.frames.boss1
+    local function HideMissing(hide)
+        db.boss.powerHideMissingResource = hide
+        core.UF.Config.Refresh()
+        core.UF.ApplyBossPreviewState(true, "missing-resource")
+        settle()
+    end
+    HideMissing(true)
+    assert(boss.MSUFSpec.power.enabled and boss.targetPowerBar:IsShown(), "the boss sample shows no power bar")
+    withoutResource, live.boss1 = "boss1", true
+    world:FireEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+    settle()
+    assert(not boss.targetPowerBar:IsShown(), "a boss without a resource shows an empty power bar under the open preview")
+    withoutResource, live.boss1 = nil, nil
+    world:FireEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+    settle()
+    assert(boss.targetPowerBar:IsShown() and Fraction(boss.targetPowerBar) == 1, "the boss sample lost its power bar")
+    HideMissing(false)
 end
 live.target = true
 Public("MSUF_EM2_ReforcePreviewFrames")()
