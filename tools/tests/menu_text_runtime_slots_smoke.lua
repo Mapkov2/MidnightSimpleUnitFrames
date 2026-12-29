@@ -854,4 +854,45 @@ do
         assert(active.powerTextRight:GetText():find("68") and active.powerTextLeft:GetText() == "Rage", "mixed group lost number")
     end
 end
+-- A font, layout or color pass paints the base color first. A label takes the resource color again in the same pass, like
+-- a number beside it.
+do
+    local conf, general = db.player, db.general
+    general.powerColorMode, general.colorPowerTextByType = nil, true
+    conf.powerTextColorByType, conf.showPowerText = true, true
+    conf.powerTextLeft, conf.powerTextCenter, conf.powerTextRightCustom = "NONE", "NONE", "Fuel"
+    core.UF.Factory.SpawnAll()
+    local frame = core.UF.frames.player
+    frame:Show()
+    local _, token = mw.env.UnitPowerType("player")
+    local function Color(r, g, b)
+        general.powerColorOverrides = { [token] = { r, g, b } }
+        core.UF.RefreshColors()
+    end
+    local function Check(mode, step, r, g, b)
+        mw:RunTimers()
+        local fs = frame.powerTextRight
+        local red, green, blue = fs:GetTextColor()
+        assert(fs:IsShown() and red == r and green == g and blue == b,
+            mode .. " " .. step .. ": " .. table.concat({ tostring(red), tostring(green), tostring(blue) }, ","))
+    end
+    for _, mode in ipairs({ "PERCENT", "POWERLABEL", "SHORTLABEL", "CUSTOMTEXT" }) do
+        conf.powerTextRight = mode
+        core.UF.Config.Refresh()
+        Color(.25, .5, .75)
+        core.UF.Apply("player")
+        Check(mode, "lost the resource color on apply", .25, .5, .75)
+        mw.env.MSUF_FontApplyEpoch = (tonumber(mw.env.MSUF_FontApplyEpoch) or 0) + 1
+        core.UF.RefreshElements("player", { "Text", "NameText", "HealthText", "PowerText" }, "FONT_RUNTIME")
+        Check(mode, "lost the resource color in the font pass", .25, .5, .75)
+        Color(.75, .5, .25)
+        Check(mode, "kept the old resource color", .75, .5, .25)
+    end
+    -- The paint is due once: a steady resource writes no color again.
+    local writes, original = 0, frame.powerTextRight.SetTextColor
+    frame.powerTextRight.SetTextColor = function(...) writes = writes + 1 return original(...) end
+    text.UpdatePower(frame, "UNIT_MAXPOWER", "player")
+    frame.powerTextRight.SetTextColor = nil
+    assert(writes == 0, "a maximum change repainted the label color")
+end
 print("menu_text_runtime_slots_smoke " .. flavor .. ": power formats and runtime writers passed")

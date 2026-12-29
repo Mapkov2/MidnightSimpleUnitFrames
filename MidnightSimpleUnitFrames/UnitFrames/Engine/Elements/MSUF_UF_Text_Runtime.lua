@@ -1120,11 +1120,16 @@ local function UpdatePowerRuntime(frame, event, unit, power, powerMax, powerType
   local rt = frame._msufTextRuntime
   if not rt or not rt.powerSlotCount or rt.powerSlotCount <= 0 then
     if rt and (rt.powerLabels or (rt.powerHasCustom and rt.powerColorByType == true))
-      and (POWER_IDENTITY_EVENTS[event] or POWER_TEXT_COLOR_EVENTS[event]) then
+      -- A font, layout or color pass leaves the base color and clears the flag, on the value path as well.
+      and (POWER_IDENTITY_EVENTS[event] or POWER_TEXT_COLOR_EVENTS[event]
+        or (rt.powerColorByType == true and frame._msufPowerTextColorInitialized ~= true)) then
       UpdateLabelIdentity(frame, unit, powerType, powerToken)
       if rt.powerColorByType == true then
-        local r, g, b = PowerColor(frame, unit, frame._msufTextPowerType, frame._msufTextPowerToken, true)
+        local cachedType, cachedToken = frame._msufTextPowerType, frame._msufTextPowerToken
+        local r, g, b = PowerColor(frame, unit, cachedType, cachedToken, true)
         SetPowerTextColor(frame, r, g, b, rt.textColorA or 1)
+        frame._msufPowerTextColorInitialized = true
+        frame._msufPowerTextColorType, frame._msufPowerTextColorToken = cachedType, cachedToken
       end
     end
     return
