@@ -1523,6 +1523,26 @@ SyncRuntime = function()
   UnregisterDriver()
 end
 
+-- A configured frame is in the driver and evaluated while it is live. One that is not live
+-- (hidden, or Edit Mode is open) leaves the driver and keeps no fade.
+function Range.SyncFrame(frame, unit)
+  local changed = SetFrameDriverActive(frame, true)
+  if activeUnits[unit] ~= true then
+    if changed then ClearUnit(unit, true) end
+    return
+  end
+  if not spellsBuilt then
+    RebuildSpells()
+  elseif unit == "target" and targetSpellSyncDirty == true then
+    SyncTargetSpells()
+  end
+  if EnableSpellRangeCheck and unit == "target" and (changed or (targetChecked == 0 and not targetRetryStep)) then
+    TargetRefresh(true, frame)
+  else
+    EvaluateUnit(unit, true)
+  end
+end
+
 function Range.RegisterFrame(frame, spec)
   if not frame then return false end
   HookFrameVisibility(frame)
@@ -1569,19 +1589,7 @@ function Range.RegisterFrame(frame, spec)
     return false
   end
 
-  local activated = SetFrameDriverActive(frame, true)
-  if activeUnits[unit] == true then
-    if not spellsBuilt then
-      RebuildSpells()
-    elseif unit == "target" and targetSpellSyncDirty == true then
-      SyncTargetSpells()
-    end
-    if EnableSpellRangeCheck and unit == "target" and (activated or (targetChecked == 0 and not targetRetryStep)) then
-      TargetRefresh(true, frame)
-    else
-      EvaluateUnit(unit, true)
-    end
-  end
+  Range.SyncFrame(frame, unit)
   SyncRuntime()
   return true
 end
@@ -1618,6 +1626,18 @@ function Range.Refresh(unit)
 end
 
 ExportPublic("MSUF_UF_RangeFade_Refresh", Range.Refresh)
+
+-- FrameRangeActive and the poll set read the Edit Mode flag. No apply follows its flip when combat closes
+-- Edit Mode, and this driver may have handled that combat edge with the flag still up.
+MSUF.Require("MSUF_RegisterAnyEditModeListener", "UnitFrames/Range/MSUF_UF_RangeFade.lua")(function()
+  for i = 1, #RANGE_UNITS do
+    local unit = RANGE_UNITS[i]
+    local frame = FrameForUnit(unit)
+    if frame and frame._msufRangeActiveCfg == true then Range.SyncFrame(frame, unit) end
+  end
+  MarkPollSetDirty()
+  SyncRuntime()
+end)
 
 local RangeFade = {}
 

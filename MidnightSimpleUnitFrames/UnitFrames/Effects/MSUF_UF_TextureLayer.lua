@@ -350,6 +350,7 @@ local DYNAMIC_MASK_FIELDS = {
   "_msufTexLayerBossColorMask",
   "_msufTexLayerArenaMask",
   "_msufTexLayerArenaColorMask",
+  "_msufTexLayerEditModeMask",
 }
 local dynamicFrameLists, dynamicFrameCounts = {}, {}
 for i = 1, #DYNAMIC_MASK_FIELDS do
@@ -434,7 +435,7 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   local unitTargetTargetMask, unitTargetFocusMask, unitTargetPetMask, bossMask = 0, 0, 0, 0
   local targetColorMask, focusColorMask = 0, 0
   local unitTargetTargetColorMask, unitTargetFocusColorMask, unitTargetPetColorMask, bossColorMask = 0, 0, 0, 0
-  local arenaMask, arenaColorMask, petColorMask = 0, 0, 0
+  local arenaMask, arenaColorMask, petColorMask, editModeMask = 0, 0, 0, 0
   local healthMask, healthColorMask, healthDirectGradientMask = 0, 0, 0
   local fadeMask, fadeColor, fadeDirect = 0, 0, 0
   local enterMask, enterColor, enterDirect = 0, 0, 0
@@ -468,6 +469,11 @@ local function CompileDynamicMasks(frame, unitKey, conf)
       end
       if visibility == "COMBAT" or visibility == "OOC" or visibility == "FADE_OOC" or visibility == "FADE_COMBAT" then
         regenMask = AddMaskBit(regenMask, bit)
+      end
+      -- Edit Mode shows these in full, whatever their condition says.
+      if targetOnly or visibility == "COMBAT" or visibility == "OOC" or visibility == "FADE_COMBAT"
+        or conf[keys.HealthCondition] == "BELOW" or conf[keys.HealthLowAlphaEnabled] == true then
+        editModeMask = AddMaskBit(editModeMask, bit)
       end
       -- A Current Target layer can belong to any displayed single unit; both
       -- the previous and new match must repaint on PLAYER_TARGET_CHANGED.
@@ -552,6 +558,7 @@ local function CompileDynamicMasks(frame, unitKey, conf)
   frame._msufTexLayerBossColorMask = bossColorMask > 0 and bossColorMask or nil
   frame._msufTexLayerArenaMask = arenaMask > 0 and arenaMask or nil
   frame._msufTexLayerArenaColorMask = arenaColorMask > 0 and arenaColorMask or nil
+  frame._msufTexLayerEditModeMask = editModeMask > 0 and editModeMask or nil
   if fadeMask ~= 0 or enterMask ~= 0 then
     -- Store both demand sets only for health-dependent fading layers.
     -- Regen swaps them once, keeping the health tick itself unchanged.
@@ -2598,3 +2605,7 @@ UF.RegisterDecorator("TextureLayer", {
   end,
 })
 UF.RegisterVisualRefreshCallback("TextureLayer", RefreshUnitTextureLayers)
+-- Combat closes Edit Mode without an apply, and DriverOnEvent may have handled that edge with the flag still up.
+MSUF.Require("MSUF_RegisterAnyEditModeListener", TEXTURE_LAYER_FILE)(function()
+  RefreshDynamicMask("_msufTexLayerEditModeMask")
+end)

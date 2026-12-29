@@ -1,12 +1,13 @@
 -- Edit Mode shows every unit and group frame without its out-of-combat fade and with a visible health fill,
 -- from the moment it opens; closing it, also by combat, brings each frame's own opacity back.
 -- A new colour (another target, falling health, a member who leaves, the colour page) keeps the health fill's opacity.
+-- Range fade and conditional texture layers rest while Edit Mode is open and follow the fight that closes it.
 local root, flavor = assert(arg[1], "repository root required"):gsub("\\", "/"), arg[2] or "Mainline"
 local Harness = dofile(root .. "/tools/tests/group_header_world.lua")
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
 local FADE, FILL, EDIT_FILL = 0, 0.1, 0.35
 local absent = { target = true, targettarget = true, focus = true, focustarget = true, pet = true, pettarget = true }
-local classes, health, offline, colours = {}, 100, nil, 0
+local classes, health, offline, colours, far = {}, 100, nil, 0, {}
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     MenuWorld.InstallNativeUnitInputs(h.world)
     local env, exists, guid = h.env, h.env.UnitExists, h.env.UnitGUID
@@ -21,6 +22,8 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     env.UnitHealthMax = function() return 100 end
     env.UnitHealthPercent = function() return health end
     env.UnitIsConnected = function(unit) return unit ~= offline end
+    env.UnitCanAssist = function() return true end
+    env.UnitInRange = function(unit) return not far[unit], true end
     -- A texture has one opacity: SetAlpha and the fourth colour value write the same one (FloatingChatFrame.lua reads the
     -- window opacity it wrote with SetAlpha back from GetVertexColor). A StatusBar's colour is its fill texture's.
     local M = h.widgets.Methods
@@ -70,7 +73,69 @@ h:LeaveCombat()
 h:RunDeferred()
 Check("after that fight", FADE, FILL)
 
-absent.target = false
+-- No range event reports the second unit; Vanilla has no focus.
+local OUT, player, second = 0.4, db.player, flavor == "Vanilla" and "targettarget" or "focus"
+absent.target, absent[second] = false, false
+for _, key in ipairs({ "target", second }) do
+    db[key].enabled, db[key].rangeFadeEnabled, db[key].rangeFadeAlpha = true, true, OUT
+end
+for prefix, visibility in pairs({ texLayer = "OOC", texLayer2 = "COMBAT", texLayer3 = "ALWAYS" }) do
+    player[prefix .. "Enabled"], player[prefix .. "Visibility"] = true, visibility
+    player[prefix .. "SourceMode"], player[prefix .. "Texture"], player[prefix .. "Alpha"] = "SHAREDMEDIA", "", 1
+end
+player.texLayer2TargetOnly, player.texLayer3HealthCondition = true, "BELOW"
+UF.Config.dirty = true
+UF.Config.Refresh()
+UF.Apply()
+h:RunTimers()
+h:Event("PLAYER_TARGET_CHANGED")
+h:Event("PLAYER_FOCUS_CHANGED")
+local function Walk(secondFar, targetFar)
+    far[second], far.target = secondFar, targetFar
+    h:Event("PLAYER_STARTED_MOVING")
+end
+local function Live(moment, secondAlpha, targetAlpha, outOfCombat, combatTarget, lowHealth)
+    for unit, wanted in pairs({ [second] = secondAlpha, target = targetAlpha }) do
+        local seen = UF.frames[unit]:GetAlpha()
+        assert(seen == wanted, ("%s: the %s frame is at %s, not %s"):format(moment, unit, seen, wanted))
+    end
+    for slot, wanted in ipairs({ outOfCombat, combatTarget, lowHealth }) do
+        local layer = UF.frames.player._msufTexLayers[slot]
+        local shown = layer ~= nil and layer:IsShown() and layer:GetAlpha() > 0
+        assert(shown == wanted, ("%s: texture layer %d is %s"):format(moment, slot, shown and "shown" or "hidden"))
+    end
+end
+local function Fight(moment, edit)
+    Walk(true)
+    Live(moment .. ", before", OUT, FADE, true, false, false)
+    if edit then
+        SetEditMode(true, "player")
+        edit(moment)
+    end
+    h:EnterCombat()
+    Live(moment .. ", at the pull", OUT, 1, false, false, false)
+    Walk(false, true)
+    Live(moment .. ", in the fight", 1, OUT, false, false, false)
+    h:Event("PLAYER_TARGET_CHANGED")
+    Live(moment .. ", another target", 1, OUT, false, false, false)
+    h:LeaveCombat()
+    h:RunTimers()
+    Walk()
+    Live(moment .. ", after", 1, FADE, true, false, false)
+end
+Fight("Edit Mode closed")
+local function Settle(moment)
+    h:RunTimers()
+    Live(moment .. ", in Edit Mode", 1, 1, true, true, true)
+end
+Fight("closed by combat", Settle)
+Fight("a moved frame, closed by combat", function(moment)
+    Settle(moment)
+    UF.Apply(second) UF.Apply("target") UF.Apply("player")
+    Live(moment .. ", edited", 1, 1, true, true, true)
+end)
+Fight("closed by combat in the moment it opens", function() end)
+
 db.general.useClassColors, db.general.darkMode = true, false
 local function Recolour(moment, unit, fill, change)
     local before = colours
