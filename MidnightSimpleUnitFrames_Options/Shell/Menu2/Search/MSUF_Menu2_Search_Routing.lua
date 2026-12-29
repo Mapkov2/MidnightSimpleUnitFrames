@@ -931,8 +931,6 @@ local function ResolveSearchTarget(pageKey, exactTarget, route)
 end
 local function OpenSearchTarget(from, pageKey, query, fallback, preferredAnchor, route, exactTarget)
     if SearchCombatLocked() or not (M.frame and M.frame:IsShown()) then return false, false, false end
-    -- Exact preparation may add state or open another section. Leave the shared provider route untouched.
-    if type(route) == "table" and route.providerSection then route = { accordion = { [route.providerSection] = true } } end
     pageKey, exactTarget, route = ResolveSearchTarget(pageKey, exactTarget, route)
     if pageKey == false then return false, false, false end
     if exactTarget and not M.SupportsSearchTarget(pageKey, exactTarget.settingKey, exactTarget.prepareKind, exactTarget.prepareValue) then
@@ -969,7 +967,9 @@ local function OpenSearchTarget(from, pageKey, query, fallback, preferredAnchor,
     end
     if type(exactTarget) == "table" and exactTarget.prepareKind == "profileEditor"
         and (pageKey ~= "profiles" or not M.ProfileSearch.Prepare(exactTarget)) then return false, false, false end
-    route = route or SearchRouteForTarget(pageKey, query, routingFallback)
+    -- A route is shared by every result that takes it (the Dashboard cards, the provider sections, the FAQ): the state and section this
+    -- target adds go into a copy.
+    route = M.DeepCopy(route or SearchRouteForTarget(pageKey, query, routingFallback))
     route = SearchRouteApplyExactPrepare(route, pageKey, exactTarget)
     local editorScope = exactTarget and exactTarget.editorScope
     if pageKey == "opt_fonts" and editorScope then route = SearchRouteFontScope(route, editorScope) end

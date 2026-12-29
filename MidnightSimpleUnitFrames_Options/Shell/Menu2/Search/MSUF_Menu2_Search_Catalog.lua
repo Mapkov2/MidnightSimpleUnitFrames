@@ -460,7 +460,7 @@ local function ProviderRoute(shared, pageKey, sectionId)
     local path = pageKey .. ":" .. sectionId
     local route = routes[path]
     if not route then
-        route = { accordion = { [path] = true }, providerSection = path }
+        route = { accordion = { [path] = true } }
         routes[path] = route
     end
     return route
