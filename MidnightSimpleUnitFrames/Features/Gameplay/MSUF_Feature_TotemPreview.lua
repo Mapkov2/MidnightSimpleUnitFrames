@@ -344,10 +344,13 @@ do
             return false
         end
 
-        local playerFrame = (not g.playerTotemsAnchor or g.playerTotemsAnchor == "player") and MSUF.UF.frames.player
+        local onPlayer = not g.playerTotemsAnchor or g.playerTotemsAnchor == "player"
+        local playerFrame = onPlayer and MSUF.UF.frames.player
+        local unitFramesOff = MSUF.Lifecycle.SystemOff("unitframes")
         local db = MSUF_DB
         local playerConf = db and db.player
-        if (not g.playerTotemsAnchor or g.playerTotemsAnchor == "player") and playerConf and playerConf.enabled == false then
+        -- No MSUF player frame at all: TotemFrame stays with Blizzard's.
+        if onPlayer and ((playerConf and playerConf.enabled == false) or (unitFramesOff and not playerFrame)) then
             return _RestoreBlizzardTotemFrame()
         end
         _StoreOriginalLayout(frame)
@@ -375,7 +378,9 @@ do
         end
         _RemoveFromTotemManagedContainers(frame)
 
-        local wantParent = playerFrame or UIParent
+        -- Unit Frames turned off while playing: MSUF's player frame is hidden and Blizzard's returns with the next
+        -- reload only. Until then the totems keep their place and size without the hidden parent.
+        local wantParent = playerFrame and not unitFramesOff and playerFrame or UIParent
         if frame.SetParent and frame:GetParent() ~= wantParent then
             frame:SetParent(wantParent)
         end
@@ -397,7 +402,8 @@ do
 
         if frame.SetScale then
             local baseScale = (originalLayout and originalLayout.scale) or 1
-            local scale = math.min(_TotemIconScale(g) * baseScale, 2.50)
+            local hiddenScale = playerFrame and unitFramesOff and playerFrame:GetScale() or 1
+            local scale = math.min(_TotemIconScale(g) * baseScale * hiddenScale, 2.50)
             local current = frame:GetScale() or 1
             if current > scale + SCALE_EPSILON or current < scale - SCALE_EPSILON then
                 frame:SetScale(scale)
@@ -679,6 +685,8 @@ do
 
         refreshing = false
     end
+
+    MSUF.Lifecycle.OnSystemStop("unitframes", _RefreshBlizzardTotems)
 
     local function _EnsureEventFrame()
         if eventFrame then return end
