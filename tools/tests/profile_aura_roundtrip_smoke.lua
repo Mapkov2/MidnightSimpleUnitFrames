@@ -69,6 +69,13 @@ for _, target in ipairs(clients) do
         local ranks = lists.debuffs.rankFamilySpellIDs
         assert(ranks[1459] and ranks["1459"])
         assert(lists.buffs.rankFamilySpellIDs == true, "import changed the foreign rank value")
+        -- One spell under both key types is one row, and a numeric key counts as listed for a new entry.
+        assert(model.BlacklistCount("target", "debuff") == 1 and #model.BlacklistEntries("target", "debuff") == 1,
+            "the blocklist shows one imported spell " .. #model.BlacklistEntries("target", "debuff") .. " times")
+        local listed = model.BlacklistCount("target", "buff")
+        assert(not model.AddBlacklistSpell("target", "1459", "buff") and buffs["1459"] == nil, "a listed numeric spell was added again")
+        assert(listed == 2 and model.BlacklistCount("target", "buff") == listed and #model.BlacklistEntries("target", "buff") == listed,
+            "the blocklist count changed without a new spell")
         assert(model.RemoveBlacklistSpell("target", "1459", "buff"), "could not remove imported numeric spell key")
         assert(lists.buffs.rankFamilySpellIDs == true, "removal changed the foreign rank value")
         assert(buffs[1459] == nil and buffs[sourceSpell] and debuffs[1459] and debuffs["1459"])

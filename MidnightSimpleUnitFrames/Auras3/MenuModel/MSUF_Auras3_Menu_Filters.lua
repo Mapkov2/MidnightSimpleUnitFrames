@@ -21,7 +21,6 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
 
     local DEFAULT_SHARED = Schema.DEFAULT_SHARED
     local ClampNumber = Common.ClampNumber
-    local CountBlacklistSpells = Common.CountBlacklistSpells
     local AddBlacklistSpellToList = Common.AddBlacklistSpellToList
     local DeepCopy = Common.DeepCopy
     local EachRuntimeUnit = Common.EachRuntimeUnit
@@ -433,34 +432,46 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return changed
     end
 
-    function Model.BlacklistCount(scope, kind)
+    --- One saved key per blocked spell, and their count. A profile can hold the
+    --- same spell under several keys (number, text, name); the party and raid
+    --- list counts it once as well (Model.GroupBlacklistCount).
+    local function ListedSpells(scope, kind)
         local list = EnsureBlacklist(scope, false, kind)
-        return CountBlacklistSpells(list and list.spells)
+        local spells = type(list) == "table" and list.spells
+        local listed, count = {}, 0
+        if type(spells) ~= "table" then return listed, count end
+        for key, enabled in pairs(spells) do
+            if enabled == true then
+                local value = tostring(SpellIDFromInput(key) or key)
+                if listed[value] == nil then listed[value], count = key, count + 1 end
+            end
+        end
+        return listed, count
+    end
+
+    function Model.BlacklistCount(scope, kind)
+        local _, count = ListedSpells(scope, kind)
+        return count
     end
 
     function Model.BlacklistEntries(scope, kind)
-        local list = EnsureBlacklist(scope, false, kind)
-        local spells = type(list) == "table" and list.spells
         local out = {}
-        if type(spells) ~= "table" then return out end
-        for key, enabled in pairs(spells) do
-            if enabled == true then
-                local spellID = SpellIDFromInput(key)
-                if spellID then
-                    local id, name, icon = SpellInfo(spellID)
-                    id = id or spellID
-                    out[#out + 1] = {
-                        value = tostring(id),
-                        spellID = id,
-                        text = SpellIDText(name, id),
-                        icon = icon,
-                    }
-                else
-                    out[#out + 1] = {
-                        value = tostring(key),
-                        text = UnresolvedSpellText(key),
-                    }
-                end
+        for _, key in pairs((ListedSpells(scope, kind))) do
+            local spellID = SpellIDFromInput(key)
+            if spellID then
+                local id, name, icon = SpellInfo(spellID)
+                id = id or spellID
+                out[#out + 1] = {
+                    value = tostring(id),
+                    spellID = id,
+                    text = SpellIDText(name, id),
+                    icon = icon,
+                }
+            else
+                out[#out + 1] = {
+                    value = tostring(key),
+                    text = UnresolvedSpellText(key),
+                }
             end
         end
         table_sort(out, function(a, b) return tostring(a.text) < tostring(b.text) end)
@@ -468,8 +479,7 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
     end
 
     function Model.ClearBlacklistSpells(scope, kind)
-        local effective = EnsureBlacklist(scope, false, kind)
-        local count = CountBlacklistSpells(type(effective) == "table" and effective.spells or nil)
+        local count = Model.BlacklistCount(scope, kind)
         ForEachFrameBlacklist(scope, true, kind, function(list)
             ClearBlacklistList(list)
         end)

@@ -5,15 +5,21 @@
 local _, MSUF = ...
 local Factories = MSUF.Auras3MenuModelFactories
 
+-- New spells are stored under their ID as text; older and imported profiles
+-- can hold one under the number, which blocks it just as well.
+local function ListSpell(spells, key)
+    if spells[key] == true or spells[tonumber(key)] == true then return false end
+    spells[key] = true
+    return true
+end
+
 -- Cold menu mutation shared by unit and group blacklist editors.
 local function AddBlacklistSpellToList(list, key, preset)
     if type(list) ~= "table" or type(list.spells) ~= "table" then return false end
-    local changed = list.spells[key] ~= true
-    list.spells[key] = true
+    local changed = ListSpell(list.spells, key)
     if preset == true and MSUF.Client.IsClassic then
-        list.rankFamilySpellIDs = list.rankFamilySpellIDs or {}
-        changed = list.rankFamilySpellIDs[key] ~= true or changed
-        list.rankFamilySpellIDs[key] = true
+        if type(list.rankFamilySpellIDs) ~= "table" then list.rankFamilySpellIDs = {} end
+        changed = ListSpell(list.rankFamilySpellIDs, key) or changed
     end
     return changed
 end
