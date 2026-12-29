@@ -33,7 +33,7 @@ local pendingHide = {}
 local unregisteredFrames = {}
 local lastOwnershipSig
 local rosterEventRegistered = false
-local fallbackDifficultyRegistered = false
+local fallbackDifficultyRegistered, runtimeOwnsMixedRoster = false, false
 local BlizzardRosterEventWanted
 local MSUFOwnsLiveGroupFrames
 local blizzardEventsActive = false
@@ -136,7 +136,7 @@ end
 --- and Blizzard shows the container only in a raid (ShouldShowRaidFrames), so
 --- "raid6 exists" is exactly "more than five members".
 local SMALL_RAID_PROXY_VISIBILITY = "[@raid6,exists] show; hide"
-local smallRaidProxy, proxyOnShow
+local smallRaidProxy, proxyOnShow, proxyDriverActive
 local softParked
 
 local function ApplyScheduledOwnership()
@@ -168,10 +168,7 @@ local function SetSmallRaidProxyReveal(reveal, onShow)
   smallRaidProxy:SetAttribute("state-msuf-smallraid", nil)
 end
 
-local function SmallRaidProxy()
-  if smallRaidProxy then
-    return smallRaidProxy
-  end
+local function CreateSmallRaidProxy()
   smallRaidProxy = PixelLayoutRegion(CreateFrame("Frame", "MSUF_GF_BlizzardSmallRaidParent", UIParent, "SecureHandlerStateTemplate"))
   smallRaidProxy:SetAllPoints()
   -- A frame can take over the strata of its new parent; the container keeps its own.
@@ -184,10 +181,14 @@ local function SmallRaidProxy()
       self:Hide()
     end
   ]])
+end
+
+local function SmallRaidProxy()
+  if not smallRaidProxy then CreateSmallRaidProxy() end
   -- Registration resolves once immediately, before the proxy owns the raid container.
-  local registerStateDriver = RegisterStateDriver
-  if registerStateDriver then
-    registerStateDriver(smallRaidProxy, "msuf-smallraid", SMALL_RAID_PROXY_VISIBILITY)
+  if not proxyDriverActive and RegisterStateDriver then
+    RegisterStateDriver(smallRaidProxy, "msuf-smallraid", SMALL_RAID_PROXY_VISIBILITY)
+    proxyDriverActive = true
   end
   return smallRaidProxy
 end
@@ -324,6 +325,10 @@ local function ReleaseSoftHiddenFrame(frame)
   softParked = nil
   if restoreParent then frame:SetParent(parent) end
   SetSmallRaidProxyReveal(nil)
+  if proxyDriverActive then
+    UnregisterStateDriver(smallRaidProxy, "msuf-smallraid")
+    proxyDriverActive = nil
+  end
   return true
 end
 
@@ -776,6 +781,8 @@ local function ApplyDisabledRaidFallback(mode, quietContainer)
 end
 
 BlizzardRosterEventWanted = function()
+  -- The runtime's roster pass already finishes with the mixed container handoff.
+  if runtimeOwnsMixedRoster then return false end
   if MSUFOwnsLiveGroupFrames() or softParked ~= nil then
     return true
   end
@@ -837,7 +844,9 @@ function GF.ApplyBlizzardGroupFrameOwnership(reason)
     mixedRaid = raidHidden ~= IsScopeHardHidden(other)
     -- Without an enabled header the group runtime stops listening for difficulty changes.
     local fallbackOnly = mixedRaid and not (partyUsesMSUF or raidUsesMSUF or (other and other.enabled == true))
+    runtimeOwnsMixedRoster = mixedRaid and not fallbackOnly
     if fallbackOnly ~= fallbackDifficultyRegistered then
+      lastOwnershipSig = nil
       if fallbackOnly then eventFrame:RegisterEvent("PLAYER_DIFFICULTY_CHANGED")
       else eventFrame:UnregisterEvent("PLAYER_DIFFICULTY_CHANGED") end
       fallbackDifficultyRegistered = fallbackOnly
@@ -923,7 +932,8 @@ local function FlushPending()
 end
 
 local function StopBlizzardOwnership()
-  blizzardEventsActive, rosterEventRegistered, fallbackDifficultyRegistered = false, false, false
+  blizzardEventsActive, rosterEventRegistered = false, false
+  fallbackDifficultyRegistered, runtimeOwnsMixedRoster = false, false
   applyScheduled, GF._pendingBlizzardGroupOwnership = nil, nil
   eventFrame:UnregisterAllEvents()
   if InCombat() then

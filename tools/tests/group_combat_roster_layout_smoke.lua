@@ -711,7 +711,7 @@ end
 local function RaidProxyDriver()
   local proxy, driver
   local function Tick(h)
-    if not proxy then return end
+    if not driver then return end
     local shown = proxy:IsShown()
     local value = h.env.UnitExists("raid6") and "show" or "hide"
     local state = "state-" .. driver
@@ -730,6 +730,12 @@ local function RaidProxyDriver()
     if not shown and proxy:IsShown() and onShow then onShow(proxy) end
   end
   local function Install(world)
+    local unregister = world.env.UnregisterStateDriver
+    world.env.UnregisterStateDriver = function(frame, state)
+      if frame ~= proxy then return unregister(frame, state) end
+      assert(driver == state, "unexpected proxy driver removal")
+      driver = nil
+    end
     local register = world.env.RegisterStateDriver
     world.env.RegisterStateDriver = function(frame, state, condition)
       if frame:GetName() ~= "MSUF_GF_BlizzardSmallRaidParent" then return register(frame, state, condition) end
@@ -738,7 +744,7 @@ local function RaidProxyDriver()
       Tick(world)
     end
   end
-  return Tick, Install, function() return proxy end
+  return Tick, Install, function() return proxy, driver end
 end
 
 local function NativeRaidWorld(withParty)
@@ -937,7 +943,7 @@ end
 -- Blizzard decides about it on two events (CompactRaidFrameManager_OnEvent) and with its saved options, which can come
 -- after PLAYER_LOGIN; its XML leaves it shown until then.
 local function SharedRaidContainer(raidOn, startInRaid)
-  local Tick, Install = RaidProxyDriver()
+  local Tick, Install, Proxy = RaidProxyDriver()
   local mythic, container, edges = false, nil, 0
   local h = Harness.New(root, flavor, { compiledChunks = compiledChunks, beforeBoot = function(world)
     local env = world.env
@@ -999,6 +1005,17 @@ local function SharedRaidContainer(raidOn, startInRaid)
   assert(not container:GetParent():GetScript("OnShow"), "a shared container is not waiting for a handback")
   Go(20)
   Check("Heroic again")
+  local _, active = Proxy()
+  assert(active, "the shared container lost its driver")
+  local count, apply = 0, gf.ApplyBlizzardGroupFrameOwnership
+  gf.ApplyBlizzardGroupFrameOwnership = function(reason)
+    count = count + 1
+    return apply(reason)
+  end
+  h:Event("GROUP_ROSTER_UPDATE")
+  Settle()
+  gf.ApplyBlizzardGroupFrameOwnership = apply
+  assert(count == 1, "duplicate shared raid ownership passes: " .. count)
   Go(1)
   Check("alone")
   Go(20, true)
@@ -1032,6 +1049,18 @@ local function SharedRaidContainer(raidOn, startInRaid)
   end
   assert(container:GetFrameStrata() == "HIGH" and container:GetParent():GetFrameStrata() == "HIGH", "wrong strata")
   assert(edges == 0, label .. ": addon code changed what is on screen of Blizzard's raid frames " .. edges .. " times")
+  gf.GetConf("raid").enabled, gf.GetConf("mythicraid").enabled = false, false
+  gf.GetConf("raid").blizzardFallbackMode, gf.GetConf("mythicraid").blizzardFallbackMode = "SHOW", "SHOW"
+  gf.RefreshHeaderLayout()
+  Settle()
+  local proxy, driver = Proxy()
+  assert(container:GetParent() ~= proxy and not driver, "released raid retained its secure driver")
+  Go(1)
+  gf.GetConf("raid").enabled = true
+  gf.RefreshHeaderLayout()
+  Settle()
+  Go(20)
+  assert(container:GetParent() == proxy and not Visible(container) and select(2, Proxy()), "raid proxy did not restart")
   assert(#h.violations == 0, h.violations[1])
 end
 
