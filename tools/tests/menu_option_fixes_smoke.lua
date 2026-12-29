@@ -317,6 +317,26 @@ local raid = OpenGroup("raid")
 if raid then
     Greyed(Row(raid, "raid", "Whole group", LAYOUT .. "centersolo"), "Party frames only", "Raid centersolo")
 end
+for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+    if core.Client.SupportsGroupKind(kind) then
+        local ui = assert(OpenGroup(kind))
+        local conf = DB["gf_" .. kind]
+        local saved = conf.autoScaleTrackedOnResize
+        local id = LAYOUT .. "autoscaletrackedonresize"
+        for _, value in ipairs({ false, true }) do
+            conf.autoScaleTrackedOnResize = value
+            local toggle = Row(ui, kind, "Scaling", id)
+            assert(toggle:IsVisible(), kind .. " lost the tracked buff scaling row")
+            Greyed(toggle, "Tracked Buffs: Unavailable", kind .. " tracked buff scaling")
+            Check(conf.autoScaleTrackedOnResize == value and toggle:GetChecked() == value,
+                kind .. " lost its tracked buff scaling preference")
+        end
+        conf.autoScaleTrackedOnResize = saved
+        for _, field in ipairs({ "autoscaleaurasonresize", "autoscaleindicatorsonresize" }) do
+            Check(Row(ui, kind, "Scaling", LAYOUT .. field):IsEnabled(), kind .. " disabled " .. field)
+        end
+    end
+end
 
 -- 6. The Priority Frames hotkey button: the client writes Shift and the minus key as "SHIFT--" and names it itself.
 do

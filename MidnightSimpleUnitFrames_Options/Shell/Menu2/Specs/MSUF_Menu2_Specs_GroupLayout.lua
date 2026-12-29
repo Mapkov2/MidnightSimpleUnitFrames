@@ -29,6 +29,9 @@ local function UsesRoles(scope)
 end
 local function RaidRoles(scope) return scope ~= "gf_party" and UsesRoles(scope) end
 local function ScaleMode(mode) return function(scope) return GP().Val(scope:sub(4), "frameScaleMode", "off") == mode end end
+local function TrackedBuffsUnavailable()
+    return M.Format("%s: %s", M.Tr("Tracked Buffs"), M.Tr("Unavailable"))
+end
 local function Tiers(scope) return scope ~= "gf_party" and GP().Bool(scope:sub(4), "layoutTiersEnabled", false) end
 local function Preserved(scope) return scope ~= "gf_party" and GP().Bool(scope:sub(4), "preserveRaidGroups", false) end
 local OfflineOn, OocOn = Flag("hideOfflineEnabled", false), Flag("oocFadeEnabled", false)
@@ -158,7 +161,9 @@ local SIZING = {
         applies = NOT_PARTY },
     { "toggle", "autoScaleIndicatorsOnResize", false, "Scale indicators with frame dimensions", domain = "rebuild" },
     { "toggle", "autoScaleAurasOnResize", false, "Scale auras with frame dimensions", domain = "rebuild" },
-    { "toggle", "autoScaleTrackedOnResize", false, "Scale tracked buffs with frame dimensions", domain = "rebuild" },
+    -- Group_Config keeps the separate tracked buff lane off, even with active spell indicators.
+    { "toggle", "autoScaleTrackedOnResize", false, "Scale tracked buffs with frame dimensions", domain = "rebuild",
+        enabled = Specs.Never, reason = function() return TrackedBuffsUnavailable end },
     { "slider", "scaleAt10", 100, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier10", enabled = ScaleMode("auto"),
         value = { "Scale mode", "By group size" } },
     { "slider", "scaleAt20", 85, "Group size scale (%)", 50, 100, 5, domain = "rebuild", tab = "tier20", enabled = ScaleMode("auto"),
