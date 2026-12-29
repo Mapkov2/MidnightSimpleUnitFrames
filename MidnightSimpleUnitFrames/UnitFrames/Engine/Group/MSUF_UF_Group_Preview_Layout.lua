@@ -79,11 +79,11 @@ function GF.GetActivePreviewCount(kind, frame)
   return DefaultPreviewCount(kind)
 end
 
-local function VisiblePreviewCount(kind, count, conf)
+local function VisiblePreviewCount(kind, count, conf, isolated)
   count = floor((tonumber(count) or 0) + 0.5)
   if count < 1 then return count end
   if GF.GetVisibleLayoutCount then
-    return GF.GetVisibleLayoutCount(kind, count, conf)
+    return GF.GetVisibleLayoutCount(kind, count, conf, isolated)
   end
   return count
 end
@@ -148,9 +148,9 @@ local function PositionContainer(scene, count)
   local sampleScale = scene.choiceConf ~= nil or not isolated and parent and parent._msufGFLogicalPreviewAnchor
     and not (kind == "party" and GF.WantsLiveGroupHeader(kind))
   local _, _, posW, posH, w, h, spacing, growth, upc, _, _, _, primary, _, _, blockW, blockH =
-    GF.GetGridMetrics(kind, count, nil, nil, sampleScale, scene.choiceConf)
+    GF.GetGridMetrics(kind, count, nil, nil, sampleScale, scene.choiceConf, isolated)
   if posCount ~= count then
-    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, nil, nil, sampleScale, scene.choiceConf)
+    _, _, posW, posH = GF.GetGridMetrics(kind, posCount, nil, nil, sampleScale, scene.choiceConf, isolated)
   end
   if isolated then parent = parent or UIParent end
   if not isolated then scene.sizeStep = GF.GetSampleSizeStep(kind, count) end

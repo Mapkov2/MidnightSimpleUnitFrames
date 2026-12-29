@@ -603,6 +603,18 @@ for _, scope in ipairs(scopes) do
         assert(math.abs(alpha:GetValue() - .84) < .00001, "Group alpha step is not 1%")
         assert(M.Undo() and conf.hpBgAlpha == .42, "Undo lost group alpha")
     end
+    if scope == "party" then
+        -- A live raid of up to five on the Party layout lifts the column limit. The layout grid shows the setting.
+        local GF, party = core.GF, db.gf_party
+        local smallRaid, columns, units, showPlayer = GF.IsSmallRaidPartyContext, party.maxColumns, party.unitsPerColumn, party.showPlayer
+        party.maxColumns, party.unitsPerColumn, party.showPlayer = 1, 3, true
+        GF.IsSmallRaidPartyContext = function() return true end
+        assert(ui:SelectPart("Name") and ui:SelectPart("Whole group"))
+        assert(ui.groupBox.layoutGrid.count == 3, "the layout grid follows the player's own raid: " .. ui.groupBox.layoutGrid.count)
+        GF.IsSmallRaidPartyContext = smallRaid
+        party.maxColumns, party.unitsPerColumn, party.showPlayer = columns, units, showPlayer
+        assert(ui:SelectPart("Name"))
+    end
     if scope == "raid" then
         assert(ui:SelectPart("Whole group"))
         local function Title(field)

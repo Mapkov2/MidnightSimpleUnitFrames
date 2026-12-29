@@ -250,7 +250,7 @@ local function ShowScene(scene, count, opts)
   end
   -- Place the sample in the full grid while building only its first frame.
   local sampleCount = scene.singleSample and 1 or count
-  local visibleCount = VisiblePreviewCount(kind, sampleCount, scene.choiceConf)
+  local visibleCount = VisiblePreviewCount(kind, sampleCount, scene.choiceConf, not scene.default)
 
   if scene.default and not t.active[kind] and not next(t.active) then GF.SetDefaultPreviewCombatEvent(true) end
   t.active[kind] = true
@@ -449,7 +449,7 @@ function Scene:RefreshData()
   if InCombat() or t.active[kind] ~= true then return false end
   local frames = t.frames[kind]
   local refreshed = false
-  for i = 1, VisiblePreviewCount(kind, t.count[kind] or DefaultPreviewCount(kind), self.choiceConf) do
+  for i = 1, VisiblePreviewCount(kind, t.count[kind] or DefaultPreviewCount(kind), self.choiceConf, not self.default) do
     local frame = frames[i]
     if frame and frame.IsShown and frame:IsShown() then
       ApplyPreviewData(frame, i, kind, self)
