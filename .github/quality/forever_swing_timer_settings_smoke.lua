@@ -1058,6 +1058,11 @@ print("PASS Swing menu: appearance, text, range, cue colors, media, display, dir
 local function CheckSizeHistory()
     local statePath = root .. "/MidnightSimpleUnitFrames/State/"
     assert(loadfile(statePath .. "MSUF_ProfileFields.lua"))("MSUF", ns)
+    -- Sync reads the Swing fixture's MSUF_DB. Only the menu world runs the variant lifecycle.
+    local state = { ProfileFields = ns.ProfileFields }
+    assert(loadfile(statePath .. "MSUF_ProfileVariants.lua"))("MSUF", state)
+    assert(loadfile(statePath .. "MSUF_ProfileSync.lua"))("MSUF", state)
+    ns.ProfileSync = state.ProfileSync
     ns.Util = { DeepCopy = ns.ProfileFields.CopySnapshot }
     ns.ApplyService = setmetatable({ UnitKeys = {}, NoteWrite = noop }, { __index = function() return noop end })
     ns.Public.IsConfigCombatLocked = InCombatLockdown
@@ -1066,6 +1071,7 @@ local function CheckSizeHistory()
     ns.PublicGlobals.MSUF_EM_RefreshAfterHistoryRestore = noop
     ns.PublicGlobals.MSUF_ApplySpecProfileIfEnabled = noop
     ns.Castbars = { Backend = { Resolve = noop, IsForceOff = function() return false end }, Config = { Invalidate = noop } }
+    ns.Castbars.KickReadyUnits = assert(mw.core.Castbars.KickReadyUnits)
     ns.TimerBars = { GetEnabled = noop }
     _G.MSUF_DB.general, _G.MSUF_DB.bars = {}, {}
     _G.MSUF_ActiveProfile = "Swing test"
