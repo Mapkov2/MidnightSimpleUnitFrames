@@ -33,15 +33,9 @@ function Bars.Row(tail, build)
         end
         if type(row.tip) == "string" then row.tip = Specs.Tip(row[4][1], row.tip, GB.Rows.tipOpts[row.tipOpts or "label"]) end
         local spec = GB.Rows.Declaration(def.options, row, def.kind)
-        local invoke, setting = Bars.Invoker(env.unit), spec.meta.setting
-        if setting and setting.resolve then
-            -- The layer shortcut asks outside the row's scope: its target resolves in the unit's bars scope, like the row's write.
-            local resolve = setting.resolve
-            setting.resolve = function() return invoke(resolve) end
-        end
         return { kind = def.kind, row = row, spec = function() return spec end, switch = def.switch,
             dependents = def.dependents, enabled = def.enabled, reason = def.reason, value = def.value, beforeBind = def.beforeBind,
-                invoke = invoke }
+                invoke = Bars.Invoker(env.unit) }
     end)
 end
 

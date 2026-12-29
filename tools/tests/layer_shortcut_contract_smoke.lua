@@ -47,6 +47,13 @@ local function FirstDataRow(popup)
         if row:IsShown() and row._rowType == "data" then return row end
     end
 end
+-- The overview row that edits a saved path.
+local function RowOf(path)
+    for _, row in ipairs(M.CollectLayerOverviewRows()) do
+        if row.settingKey == path then return row.id end
+        for _, alias in ipairs(row.paths or {}) do if alias == path then return row.id end end
+    end
+end
 -- The spell sliders edit the current spell's record. Their declared paths also
 -- contain placeholders and the section fallback, which apply to different records.
 local function ExpectedRow(slider)
@@ -62,11 +69,7 @@ local function ExpectedRow(slider)
         if field == "layer" then return ("group.%s.spellIndicators.layer"):format(scope) end
     end
     local ok, path = pcall(M.ControlSchema.ResolvePath, slider._msuf2ControlSchema)
-    if not ok then return nil end
-    for _, row in ipairs(M.CollectLayerOverviewRows()) do
-        if row.settingKey == path then return row.id end
-        for _, alias in ipairs(row.paths or {}) do if alias == path then return row.id end end
-    end
+    return ok and RowOf(path) or nil
 end
 
 ------------------------------------------------------------------ every slider
@@ -89,17 +92,15 @@ local function ClaimedRows(shortcut)
 end
 -- The selection findings are collected, so one run names every slider whose shortcut misses its row.
 local gaps = {}
--- A click opens the overview at the slider's own row, the same click closes it. `want` names the row the editor scope
--- itself selects, for a slider whose schema resolves its path with the very resolver the shortcut uses.
+-- A click opens the overview at the slider's own row, the same click closes it. `want` names the row an editor row's saved
+-- key belongs to: its schema answers with the very resolver the shortcut uses, and only inside the row's own scope.
 local function CheckOverview(frame, shortcut, name, want)
     Click(shortcut)
     local popup = Popup()
     Check(popup and popup:IsShown() and popup._anchor == shortcut, name .. ": the overview did not open")
-    local selected, expected, claimed = popup._selected, ExpectedRow(frame), ClaimedRows(shortcut)
+    local selected, expected, claimed = popup._selected, want or ExpectedRow(frame), ClaimedRows(shortcut)
     local id = selected and selected.id
-    if want and id ~= want then
-        gaps[#gaps + 1] = ("%s: selected %s instead of the scope's %s"):format(name, tostring(id), want)
-    elseif expected and id ~= expected then
+    if expected and id ~= expected then
         gaps[#gaps + 1] = ("%s: selected %s instead of %s"):format(name, tostring(id), expected)
     elseif not expected and (id and not claimed[id] or not id and next(claimed)) then
         local ids = {}
@@ -183,7 +184,7 @@ for _, scope in ipairs(scopes) do
                     local schema = widget._msuf2ControlSchema
                     local outline = schema and schema.id == "menu2.opt.bars.global.outline.layer"
                     local barsScope = scope == "all frames" and "shared" or groupScopes[scope] and "gf_" .. scope or scope
-                    CheckSlider(widget, shortcut, name, outline and ("bars.%s.barOutlineLayer"):format(barsScope) or nil)
+                    CheckSlider(widget, shortcut, name, outline and ("bars.%s.barOutlineLayer"):format(barsScope) or RowOf(row.savedKey))
                 end
             end
         end

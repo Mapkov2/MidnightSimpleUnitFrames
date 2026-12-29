@@ -70,6 +70,8 @@ local function ValueRow(parent, decl, ctx, width, Active, Enabled, after, face)
             or M.EditorRows.factories[decl.kind](row, label, traits, width, decl.invoke, Active)
         if decl.beforeBind then decl.beforeBind(control) end
         local spec = Specs.Declaration(ctx, decl)
+        -- The scope the declaration's own resolvers answer in, for a control part that asks after the row was built (the layer shortcut).
+        spec.invoke = decl.invoke
         -- The context (a corner slot) the open picker was opened for: it edits that one, as a palette's target does.
         local opened
         -- follows: the one value a row's dependents show (the background color's mode); they repaint when it changes, not on every

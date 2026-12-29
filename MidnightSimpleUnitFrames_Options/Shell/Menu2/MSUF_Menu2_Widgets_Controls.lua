@@ -1149,10 +1149,12 @@ local function SchemaLayerPaths(schema)
     end
     return keys
 end
+-- The click asks outside the row's scope: an editor row's resolvers answer inside the one its declaration names (spec.invoke).
 local function SliderLayerFocus(slider)
     return { resolve = function()
         local schema = slider._msuf2ControlSchema
-        return schema and { settingKeys = SchemaLayerPaths(schema) }
+        if not schema then return end
+        return { settingKeys = schema.invoke and schema.invoke(SchemaLayerPaths, schema) or SchemaLayerPaths(schema) }
     end }
 end
 
