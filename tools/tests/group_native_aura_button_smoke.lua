@@ -1,6 +1,6 @@
 -- The native aura buttons of a party frame: the dispel icon and the dispel corner lie on the Layer the player chose,
--- only the buffs of the player's own unit frame take a right-click, and a dispel display that a fight built takes the
--- shape of its frame when the fight is over.
+-- every dispel display keeps its opacity when Blizzard paints it, only the buffs of the player's own unit frame take a
+-- right-click, and a dispel display that a fight built takes the shape of its frame when the fight is over.
 local root, flavor = assert(arg[1]):gsub("\\", "/"):gsub("/$", ""), arg[2] or "Mainline"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 
@@ -27,7 +27,11 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     function M:SetMouseClickEnabled(enabled) self.clicks = enabled end
     function M:SetCancelAuraButtons(buttons) self.cancel = buttons end
-    function M:AddDispelTypeTexture(region) region:GetParent().sealed = region end
+    -- Blizzard paints the texture with SetVertexColor(r, g, b, 1). A texture has one alpha: the 4th value replaces it.
+    function M:AddDispelTypeTexture(region)
+        region:GetParent().sealed = region
+        region:SetAlpha(1)
+    end
     -- The native container builds its buttons at once and keeps them for as long as it lives.
     function M:AddAuraSlot(_, _, options) options.initializeFrame(env.CreateFrame("Button", nil, self)) end
     function M:AddAuraGroup(_, _, options)
@@ -93,6 +97,30 @@ for _, layer in ipairs({ 0, 12, 30 }) do
         end
     end
 end
+
+-- What the player sees while a debuff is up: the alpha of the painted texture and of everything up to its container.
+local function Opacity(region, frame)
+    local alpha, owner = 1, region
+    while owner ~= frame do
+        alpha, owner = alpha * owner:GetAlpha(), owner:GetParent()
+    end
+    return alpha
+end
+conf.dispelOverlayEnabled = true
+for _, opacity in ipairs({ 0.3, 1 }) do
+    conf.dispelSymbolAlpha, conf.ciAlpha, conf.dispelOverlayAlpha = opacity, opacity, opacity
+    Apply()
+    local frame = Member("party1")
+    for _, visual in ipairs({ "symbol", "corner", "overlay" }) do
+        local buttons = Buttons(frame, function(button) return button._msufA3DispelSensor == visual end)
+        assert(#buttons > 0, "party1 has no dispel " .. visual)
+        for _, button in ipairs(buttons) do
+            local shown = Opacity(button.sealed, frame)
+            assert(math.abs(shown - opacity) < 0.001, ("the dispel %s is drawn at %.2f instead of %.2f"):format(visual, shown, opacity))
+        end
+    end
+end
+conf.dispelOverlayEnabled = false
 
 local function Buffs(frame)
     local buttons = Buttons(frame, function(button) return button._msufA3LaneKind == "buff" end)
