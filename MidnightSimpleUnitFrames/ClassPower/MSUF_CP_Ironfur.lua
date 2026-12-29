@@ -212,7 +212,8 @@ local function ApplyState(bar, visual, count, force)
         if text._cpPaint then text:_cpPaint("Hide") end
     end
 
-    if CP_CheckAutoHide then CP_CheckAutoHide(count > 0 and 1 or 0, 1) end
+    -- Ironfur stacks without a maximum, so it is never full.
+    if CP_CheckAutoHide then CP_CheckAutoHide(count) end
     visualVersion, lastCount = version, count
 end
 
@@ -426,7 +427,7 @@ local function IsActive() return active end
 -- Combat and Edit Mode change visibility even when the cached Ironfur count does not.
 -- The controller calls this only on its combat lifecycle events and when Edit Mode closes.
 local function RefreshVisibility()
-    if CP_CheckAutoHide then CP_CheckAutoHide(tickCount > 0 and 1 or 0, 1) end
+    if CP_CheckAutoHide then CP_CheckAutoHide(tickCount) end
 end
 
 local function PaintSample(sample)

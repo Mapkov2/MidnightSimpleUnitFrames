@@ -1439,10 +1439,13 @@ do
         { why = "Hide out of combat", ooc = true, alpha = 0 },
         { why = "Hide out of combat with Player Power", ooc = true, sync = true, alpha = 0 },
         { why = "no rule", alpha = 1 },
+        { why = "Hide when full", full = true, alpha = 1 },
         { why = "Hide when empty with a running stack", empty = true, stack = true, alpha = 1 },
+        { why = "Hide when full with a running stack", full = true, stack = true, alpha = 1 },
+        { why = "Hide when full or empty with a running stack", full = true, empty = true, stack = true, alpha = 1 },
     }) do
         settings.classPowerHideWhenEmpty, settings.classPowerHideOOC = case.empty == true, case.ooc == true
-        settings.classPowerSyncPlayerPowerOOC = case.sync == true
+        settings.classPowerSyncPlayerPowerOOC, settings.classPowerHideWhenFull = case.sync == true, case.full == true
         refresh()
         if case.stack then bear.world:FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 192081) end
         -- A running stack animates every frame, so its world never comes to rest: timers only.
