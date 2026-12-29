@@ -796,6 +796,100 @@ Case("auras", function()
         return assert(config.lanes.buff, "live aura owner has no buff lane").size
     end, 37)
 end)
+Case("auras-on-the-portrait", function()
+    -- Aura lanes can stand in the portrait's place or take its shape: every edit that changes the portrait reaches them.
+    local model, target, saved = ns.MSUF_Auras3.MenuModel, assert(ns.UF.GetFrame("target")), env.MSUF_DB.target
+    local shapes = ns.MSUF_Auras3.EnsureDB().shared.appearanceIconShapes
+    local dots, dotShape = model.ResetCustomContainer("target", 4), shapes.targetDots
+    dots.enabled, dots.portraitIcon, shapes.targetDots = true, true, "FOLLOW_PORTRAIT"
+    assert(model.AddCustomContainerSpell("target", 4, "589"))
+    saved.portraitMode, saved.portraitSizeOverride, saved.portraitSizeMode, saved.portraitShape = "LEFT", 40, "UNIFORM", "SQUARE"
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+    local function Config(frame)
+        return ns.Client.IsClassic and frame._msufA3State.config or frame.Auras._msufA3Config
+    end
+    local function Dots(place, shape, when)
+        local lanes, portrait = Config(target).lanes, target.MSUFSpec.portrait
+        local lane = lanes.targetDotPortrait
+        local at = lane and "portrait" or lanes.custom4 and "bar" or "nowhere"
+        assert(at == place, ("%s: the DoTs stand at the %s instead of the %s"):format(when, at, place))
+        if not lane then return end
+        assert(lane.buttonWidth == portrait.width and lane.buttonHeight == portrait.height and lane.iconShape == shape,
+            ("%s: a %sx%s %s icon on a %sx%s %s portrait"):format(when, tostring(lane.buttonWidth), tostring(lane.buttonHeight),
+                tostring(lane.iconShape), tostring(portrait.width), tostring(portrait.height), tostring(portrait.shape)))
+    end
+    local function Portrait(key, value)
+        M.UnitPage.SetPortraitValue("target", key, value)
+        Settle()
+    end
+    Dots("portrait", "RECTANGLE", "at the start")
+    Portrait("portraitSizeOverride", 64)
+    Dots("portrait", "RECTANGLE", "after the portrait size")
+    Portrait("portraitShape", "CIRCLE")
+    Dots("portrait", "CIRCLE", "after the portrait shape")
+    Portrait("portraitSizeOverride", 0)
+    local width = target.MSUFSpec.portrait.width
+    M.UnitFrameSize.Write({ key = "target" }, "h", saved.height + 20)
+    Settle()
+    assert(target.MSUFSpec.portrait.width == width + 20, "an automatic portrait does not follow the frame height")
+    Dots("portrait", "CIRCLE", "after the frame height")
+    Portrait("portraitMode", "OFF")
+    Dots("bar", nil, "after the portrait went off")
+    Portrait("portraitMode", "RIGHT")
+    Dots("portrait", "CIRCLE", "after the portrait came back")
+    -- Copy to... with Status icons repaints those at once and refills the frame's spec before the auras are asked.
+    local focus = env.MSUF_DB.focus
+    local look = { focus.portraitMode, focus.portraitSizeOverride, focus.portraitSizeMode, focus.portraitShape }
+    focus.portraitMode, focus.portraitSizeOverride, focus.portraitSizeMode, focus.portraitShape = "LEFT", 72, "UNIFORM", "SQUARE"
+    M.UnitPage.CopyUnitSettings("focus", "target", { portrait = true, status = true })
+    Settle()
+    assert(target.MSUFSpec.portrait.width == 72, "Copy to... did not bring the portrait")
+    Dots("portrait", "RECTANGLE", "after a copy with Status icons")
+    focus.portraitMode, focus.portraitSizeOverride, focus.portraitSizeMode, focus.portraitShape = look[1], look[2], look[3], look[4]
+    -- An edit that leaves the portrait alone, or a unit that takes nothing from it, costs no aura rebuild.
+    local config = Config(target)
+    M.SetUnitValue("target", "alphaInCombat", 0.8, "TEST", { preview = true })
+    Settle()
+    assert(Config(target) == config, "an edit beside the portrait rebuilt the auras")
+    dots.enabled, dots.portraitIcon, shapes.targetDots = false, false, dotShape
+    M.RequestUnitDomains("target", "TEST", { auras = true })
+    Settle()
+    config = Config(target)
+    Portrait("portraitSizeOverride", 50)
+    assert(Config(target) == config, "a portrait that no aura follows rebuilt the auras")
+    -- The shipped Defensive Buffs take only the shape: the ticks of a size or level slider are nothing to them.
+    local defensive, own = model.CustomContainer("player", 4, true), env.MSUF_DB.player
+    local enabled, icon, ownMode, ownShape = defensive.enabled, defensive.portraitIcon, own.portraitMode, own.portraitShape
+    defensive.enabled, defensive.portraitIcon, own.portraitMode, own.portraitShape = true, false, "LEFT", "SQUARE"
+    M.RequestUnitDomains("player", "TEST", { auras = true })
+    Settle()
+    config = Config(player)
+    local height, size = own.height, player.MSUFSpec.portrait.width
+    for tick = 1, 3 do
+        M.UnitFrameSize.Write({ key = "player" }, "h", height + tick)
+        Settle()
+    end
+    assert(player.MSUFSpec.portrait.width == size + 3 and Config(player) == config, "a height tick rebuilt auras that take only the shape")
+    M.UnitPage.SetPortraitValue("player", "portraitShape", "CIRCLE")
+    Settle()
+    assert(Config(player) ~= config, "the Defensive Buffs did not follow the portrait shape")
+    -- A frame without auras has no say over those of the player.
+    defensive.portraitIcon = true
+    M.RequestUnitDomains("player", "TEST", { auras = true })
+    Settle()
+    config = Config(player)
+    M.UnitPage.SetPortraitValue("targettarget", "portraitSizeOverride", 41)
+    Settle()
+    assert(Config(player) == config, "the portrait of Target of Target rebuilt the player's auras")
+    M.UnitPage.SetPortraitValue("targettarget", "portraitSizeOverride", 0)
+    M.UnitFrameSize.Write({ key = "player" }, "h", height)
+    defensive.enabled, defensive.portraitIcon, own.portraitMode, own.portraitShape = enabled, icon, ownMode, ownShape
+    M.RequestUnitDomains("player", "TEST", { auras = true })
+    Settle()
+    Portrait("portraitMode", "OFF")
+    model.ResetCustomContainer("target", 4)
+end)
 Case("dispel-border-copy", function()
     -- Copy to… with two frames ticked: both live frames take the value of the copied row, a frame that was not ticked keeps its own.
     local id = "menu2.opt.bars.global.highlight.border.mode.dispel.outline.mode"

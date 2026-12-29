@@ -121,6 +121,7 @@ function Shape.AtStrength(shape, strength)
 end
 
 function Shape.Normalize(value, fallback)
+    if Shape.VALID[value] then return value end -- what the profile stores
     value = type(value) == "string" and value:upper() or nil
     if value == "SQUARE" or value == "DEFAULT" or value == "NONE" then value = Shape.RECTANGLE end
     if value == "ROUND" then value = "CIRCLE" end
@@ -139,6 +140,67 @@ function Shape.Resolve(value, portraitShape)
     if portraitShape == "SQUARE" then portraitShape = Shape.RECTANGLE end
     if not Shape.MEDIA[portraitShape] then portraitShape = Shape.RECTANGLE end
     return portraitShape, requested
+end
+
+--- The shape a product's icons are set to. IconSkins loads after this file.
+function Shape.SharedValue(shared, kind)
+    local appearanceShapes = type(shared) == "table" and shared.appearanceIconShapes or nil
+    local IconSkins = A3.IconSkins
+    if IconSkins and IconSkins.frozen then
+        local value = IconSkins.CommittedShape(kind, type(appearanceShapes) == "table" and appearanceShapes[kind] or nil)
+        if value ~= nil then return value end
+    elseif type(appearanceShapes) == "table" and appearanceShapes[kind] ~= nil then
+        return appearanceShapes[kind]
+    end
+    -- Unset Externals follow the Buff shape.
+    if kind == "externals" then return Shape.SharedValue(shared, "buff") end
+    return kind == "playerDefensives" and "FOLLOW_PORTRAIT" or "RECTANGLE"
+end
+
+-- What the aura lanes of a unit frame take from its portrait, as one comparable value: only the values they read,
+-- because a slider writes the others on every tick.
+local function PortraitKey(use, portrait)
+    if not (use and portrait) then return nil end
+    local shape = tostring(portrait.shape)
+    if use == "SHAPE" then return shape end
+    -- A portrait that is off gives its place away unless the container keeps it.
+    if portrait.enabled ~= true and use ~= "PLACE_KEPT" then return "OFF " .. shape end
+    return table.concat({ tostring(portrait.enabled), tostring(portrait.width), tostring(portrait.height), shape,
+        tostring(portrait.levelOffset) }, " ")
+end
+
+local function FollowsPortrait(shared, kind)
+    return Shape.Normalize(Shape.SharedValue(shared, kind)) == Shape.FOLLOW_PORTRAIT
+end
+
+--- Both aura backends pass a compiled unit config through here: it keeps the portrait values it was built from. The preset
+--- container (`preset`) can stand in the portrait's place, the icons of every lane can take its shape.
+function Shape.StampPortrait(cfg, shared, preset, portrait)
+    local lanes = cfg.lanes
+    local use
+    if preset and (lanes.custom4 or lanes.defensivePortrait or lanes.targetDotPortrait) then
+        if preset.portraitIcon == true then
+            use = preset.portraitPositionWhenDisabled == true and "PLACE_KEPT" or "PLACE"
+        elseif FollowsPortrait(shared, cfg.unit == "player" and "playerDefensives" or "targetDots") then
+            use = "SHAPE"
+        end
+    end
+    if not use and (FollowsPortrait(shared, "buff") or FollowsPortrait(shared, "debuff")) then use = "SHAPE" end
+    cfg.portraitUse, cfg.portraitKey = use, PortraitKey(use, portrait)
+    return cfg
+end
+
+local function MissesPortrait(unit)
+    local frame = A3._runtimeFrames and A3._runtimeFrames[unit]
+    local cfg = frame and (frame._msufA3State and frame._msufA3State.config or frame.Auras and frame.Auras._msufA3Config)
+    if not (cfg and cfg.portraitUse and frame.MSUFSpec) then return false end
+    return cfg.portraitKey ~= PortraitKey(cfg.portraitUse, frame.MSUFSpec.portrait)
+end
+
+--- True when a live frame of this unit scope shows auras built from another portrait than its spec has now. The spec is
+--- refilled in place by whoever refreshes the frame first, so only the applied config can tell.
+function A3.AurasMissPortrait(scope)
+    return A3.ForEachRuntimeUnit(scope, MissesPortrait)
 end
 
 A3.NormalizeAuraIconShape = Shape.Normalize

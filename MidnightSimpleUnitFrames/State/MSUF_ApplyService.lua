@@ -986,7 +986,10 @@ FlushApply = function()
         if opt.fonts then
             ApplyFontRuntime({ fontScope = unit }, unitFramesApplied, opt.castbar == true, opt.classpowerApplied == true)
         end
-        if opt.auras then ApplyUnitAuras(unit, opt.reason, unitFramesApplied) end
+        -- The coordinated mask leaves Auras out, but lanes can stand on the portrait or take its shape.
+        if opt.auras or MSUF.MSUF_Auras3.AurasMissPortrait(unit) then
+            ApplyUnitAuras(unit, opt.reason, unitFramesApplied)
+        end
         if opt.castbar then ApplyUnitCastbar(unit) end
     end
     local fullUnitFramesApplied = false

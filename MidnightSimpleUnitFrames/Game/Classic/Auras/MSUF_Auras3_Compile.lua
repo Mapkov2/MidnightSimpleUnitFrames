@@ -1601,7 +1601,8 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         cfg.laneOrder[#cfg.laneOrder + 1] = "petHoTs"
     end
     cfg.enabled = cfg.enabled == true or cfg.purgeEnabled == true or cfg.lanes.petHoTs ~= nil
-    return cfg
+    return A3.IconShape.StampPortrait(cfg, shared, extraSource and extraSource[A3.PRESET_CUSTOM_CONTAINER_INDEX],
+        frameSpec and frameSpec.portrait)
 end
 
 -- Runs on every aura update. MSUF_DB is the SavedVariables root and a reset

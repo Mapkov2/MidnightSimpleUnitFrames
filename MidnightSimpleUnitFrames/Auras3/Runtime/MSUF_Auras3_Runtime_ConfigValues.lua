@@ -200,19 +200,6 @@ local function EnsureDB()
     return db.auras3, db.auras3.shared
 end
 
-function Shape.SharedValue(shared, kind)
-    local appearanceShapes = type(shared) == "table" and shared.appearanceIconShapes or nil
-    if IconSkins and IconSkins.frozen then
-        local value = IconSkins.CommittedShape(kind, type(appearanceShapes) == "table" and appearanceShapes[kind] or nil)
-        if value ~= nil then return value end
-    elseif type(appearanceShapes) == "table" and appearanceShapes[kind] ~= nil then
-        return appearanceShapes[kind]
-    end
-    -- Unset Externals follow the Buff shape (APPEARANCE_KIND below).
-    if kind == "externals" then return Shape.SharedValue(shared, "buff") end
-    return kind == "playerDefensives" and "FOLLOW_PORTRAIT" or "RECTANGLE"
-end
-
 local function NormalizeRuntimeUnit(unit)
     unit = tostring(unit or "")
     if unit == "boss" then return "boss1" end

@@ -581,15 +581,7 @@ function UnitPage.NormalizePortrait(unit)
 end
 function UnitPage.SetPortraitValue(unit, key, value, reason)
     if key == "portraitMode" then value = MSUF.ProfileFields.SwitchValue(GetConf(unit), key, value, "OFF") end
-    local mask = { preview = true }
-    if unit == "player" then
-        local a3 = MSUF and MSUF.MSUF_Auras3
-        local model = a3 and a3.MenuModel
-        local defensive = model and type(model.CustomContainer) == "function"
-            and model.CustomContainer("player", 4, false)
-        if defensive and defensive.portraitIcon == true then mask.auras = true end
-    end
-    M.SetUnitValue(unit, key, value, reason or "MSUF2_PORTRAIT", mask)
+    M.SetUnitValue(unit, key, value, reason or "MSUF2_PORTRAIT", { preview = true })
 end
 -- The size mode, inferred for a profile that never chose one.
 function UnitPage.PortraitSeparate(conf)
