@@ -277,12 +277,41 @@ for _, flavor in ipairs({ "Mainline", "Forever", "Vanilla", "TBC", "Mists" }) do
         world:StartChannel("player", "Restricted long channel", 301, 710)
         world:Fire(frame, "UNIT_SPELLCAST_CHANNEL_START", world:Payload("UNIT_SPELLCAST_CHANNEL_START", "player", 710))
         world:Advance(0.2)
-        local duration = assert(frame.MSUF_durationObj, "protected channel did not get a duration")
-        assert(duration.lastRemainingFormat == ">300" and world.env.issecretvalue(frame.timeText:GetText()),
-            "a protected channel did not use the native remaining-time formatter")
-        world:Advance(1)
-        assert(duration.lastRemainingFormat == "%.1f" and world.env.issecretvalue(frame.timeText:GetText()),
-            "a protected channel did not return to the countdown")
+        -- The client owns the text of a channel Lua cannot read, in the saved format, as it does for a cast.
+        local properties = world.env.Enum.DurationTextBindingProperty
+        local function CheckProtected(bar, label, text, ...)
+            local binding = bar._msufDurationTextBinding
+            assert(binding and binding.enabled and binding.duration == bar.MSUF_durationObj and binding.format == text
+                and world.env.issecretvalue(bar.timeText:GetText()), label .. ": the client does not write the channel time")
+            for index = 1, math.max(select("#", ...), #binding.properties) do
+                local component, wanted = binding.properties[index], properties[(select(index, ...))]
+                assert(component and wanted and component.property == wanted, label .. ": wrong part " .. index .. " in the channel time")
+                assert((component.formatter == runtime:GetRemainingTimeFormatter()) == (wanted == properties.RemainingDuration),
+                    label .. ": the long-channel cap is on the wrong part")
+            end
+            local writes = world.counts.SetText
+            world:Advance(1)
+            assert(world.counts.SetText == writes, label .. ": Lua still writes the channel time")
+        end
+        CheckProtected(frame, "player", "{}", "RemainingDuration")
+        general = world.env.MSUF_DB.general
+        local channelID = 710
+        for _, spec in ipairs({
+            { "ELAPSED", "{}", "ElapsedDuration" },
+            { "CURRENT_MAX", "{} / {}", "RemainingDuration", "TotalDuration" },
+            { "MAX_ELAPSED", "{} / {}", "TotalDuration", "ElapsedDuration" },
+            { "CURRENT", "{}", "RemainingDuration" },
+        }) do
+            general.castbarTargetTimeFormat = spec[1]
+            config.Invalidate()
+            channelID = channelID + 1
+            world:StartChannel("target", "Restricted target channel", 60, channelID)
+            world:Fire(target, "UNIT_SPELLCAST_CHANNEL_START", world:Payload("UNIT_SPELLCAST_CHANNEL_START", "target", channelID))
+            assert(target.MSUF_isChanneled and target.MSUF_castActive, "the restricted target channel did not start")
+            CheckProtected(target, "target " .. spec[1], unpack(spec, 2))
+        end
+        world.channeling.target = nil
+        runtime:Stop(target)
         local violations = watch()
         assert(#violations == 0, table.concat(violations, " | "))
     end
