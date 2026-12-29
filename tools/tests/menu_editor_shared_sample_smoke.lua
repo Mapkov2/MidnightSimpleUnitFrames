@@ -438,6 +438,26 @@ do
     M.ApplyService.NoteWrite()
     Fill(width, height)
 end
+do
+    -- A word typed as Custom Text reaches the dummy and its Party / Raid tiles like every other choice of its row.
+    for _, case in ipairs({ { "HP Text", "textCenter", "healthCenterCustom" }, { "Power Text", "powerTextLeft", "powerLeftCustom" } }) do
+        local part, id, key = case[1], case[2], case[3]
+        local row
+        for _, setting in ipairs(ui.partByKey[part].settings) do if setting.id == id then row = setting end end
+        local restore = M.FrameDefaults.Backup(db, row)
+        M.EditorSpecs.RowAccess(row, "all frames").set("CUSTOMTEXT")
+        row.writeLabel("Word")
+        sample:Refresh()
+        for i, scene in ipairs({ sample.unit, sample.groupTiles[1], sample.groupTiles[2] }) do
+            assert(scene.spec.text[key] == "Word", id .. ": sample " .. i .. " leaves out the typed word")
+        end
+        if id == "textCenter" then assert(sample.unit:Frame().hpTextCenter:GetText() == "Word", "the dummy does not draw the word") end
+        restore()
+        M.ApplyService.NoteWrite()
+        sample:Refresh()
+        assert((sample.unit.spec.text[key] or "") == "", id .. ": the sample keeps a word that is gone")
+    end
+end
 local sampleCast = sample.cast:Frame().castText:GetText()
 local targetUI = assert(M.EditorPilot.Open("target"))
 World.FireScript(ui.body, "OnHide")

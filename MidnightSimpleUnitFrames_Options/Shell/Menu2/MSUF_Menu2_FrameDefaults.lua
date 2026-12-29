@@ -502,6 +502,17 @@ local function Icons(icons, text)
     end
 end
 
+-- The word a slot shows as Custom Text: no row of its own (its mode's row edits it), but a field like any other, so the samples and
+-- a reset take it along.
+local function Word(mode)
+    if mode.word then return end
+    local id = mode.id .. "Custom"
+    local word = { id = id, part = mode.part, initial = "", kind = "textinput" }
+    fields[id], mode.word = word, word
+    mode.readLabel = function() return Read(word) end
+    mode.writeLabel = function(value) Project(word, value) end
+end
+
 local function Text(part, power)
     local label = part.label
     if power then Add(part, "showPowerText", "Show power text", true, label, 1, nil, nil, "showPower")
@@ -514,9 +525,7 @@ local function Text(part, power)
     for _, side in ipairs({ "Left", "Center", "Right" }) do
         local mode = Add(part, (power and "powerText" or "text") .. side, side, side == "Right" and "CURPERCENT" or "NONE", side, nil, modes)
         local key = (power and "powerText" or "hpText") .. side
-        local custom = { id = mode.id .. "Custom", part = mode.part, initial = "", kind = "textinput" }
-        mode.readLabel = function() return Read(custom) end
-        mode.writeLabel = function(value) Project(custom, value) end
+        Word(mode)
         mode.beforeBind = function(control)
             control._msuf2TextFormat = M.EditorSpecs.TextFormat("all frames", power, key .. "HidePercentSymbol")
         end
