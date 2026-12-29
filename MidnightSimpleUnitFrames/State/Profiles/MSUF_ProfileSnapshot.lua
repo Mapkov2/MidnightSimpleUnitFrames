@@ -90,8 +90,32 @@ function UnitSelection.GeneralOwner(key)
     if key == "castbarOpositeDirectionTarget" then return "target" end
     if key == "_msufBossCastbarPhysicalEdgeAnchor_v1" then return "boss" end
 end
--- The menu's frame resets ask the same rule.
-MSUF.ProfileFields.UnitOwner = UnitSelection.GeneralOwner
+-- Castbar settings a frame's page sets for that frame alone, under names of their own: the timer bars and the GCD bar
+-- (Player > Castbar) and the focus interrupt icon (Focus > Castbar).
+local function PageCastbarOwner(key)
+    if type(key) ~= "string" then return nil end
+    if key == "castbarTimers" or key:find("GCDBar", 1, true) or key:sub(1, 6) == "gcdBar" then return "player" end
+    if key:find("ocusKick", 1, true) then return "focus" end
+end
+-- The menu's frame resets ask the same rules.
+function MSUF.ProfileFields.UnitOwner(key)
+    return UnitSelection.GeneralOwner(key) or PageCastbarOwner(key)
+end
+-- These settings and each frame's Interrupt ready switch, of the selected frames. A released importer refuses a string whose
+-- payload holds one of them, so a string carries them beside its payload (frameGeneral), where that importer does not look.
+-- Importing takes only what belongs to a frame of the string.
+function UnitSelection.FrameGeneral(general, selected)
+    if type(general) ~= "table" then return nil end
+    local out = {}
+    for key, value in pairs(general) do
+        local owner = PageCastbarOwner(key)
+        if owner and selected[owner] then out[key] = MSUF_DeepCopy(value) end
+    end
+    for unit, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
+        if selected[unit] then out[key] = general[key] end
+    end
+    return out
+end
 function UnitSelection.AuraOwner(key)
     if key == "player" or key == "pet" or key == "target" or key == "focus" then return key end
     if type(key) == "string" then
@@ -120,6 +144,7 @@ function UnitSelection.Copy(profile, selected)
         end
         payload[spec[1]] = out
     end
+    payload.frameGeneral = UnitSelection.FrameGeneral(profile.general, selected)
     local auras = profile.auras3 or {}
     local out = { perUnit = {} }
     for flag, unit in pairs(UnitSelection.auraFlags) do
@@ -206,6 +231,11 @@ function UnitSelection.Commit(payload, selected, db)
             if owner and selected[owner] then db[root][key] = nil end
         end
         for key, value in pairs(payload[root] or {}) do db[root][key] = MSUF_DeepCopy(value) end
+    end
+    -- A string without them comes from an older version: the receiver keeps its own.
+    if payload.frameGeneral then
+        for key in pairs(UnitSelection.FrameGeneral(db.general, selected)) do db.general[key] = nil end
+        for key, value in pairs(payload.frameGeneral) do db.general[key] = MSUF_DeepCopy(value) end
     end
     if payload.auras3 then
         if type(db.auras3) ~= "table" then db.auras3 = {} end
@@ -300,12 +330,15 @@ local function MSUF_SnapshotForKind(kind, selectedUnits, copy)
         or kind == "groupframes" or kind == "all" then
         MSUF_ProfileIO_StampScreenReference(payload)
     end
+    local frameGeneral = payload.frameGeneral
+    payload.frameGeneral = nil
     return {
         addon   = "MSUF",
         fmt     = 2,
         schema  = MSUF_PROFILEIO_CURRENT_PROFILE_SCHEMA,
         kind    = kind,
         profile = MSUF_ActiveProfile or "Default",
+        frameGeneral = frameGeneral,
         payload = payload,
     }
 end

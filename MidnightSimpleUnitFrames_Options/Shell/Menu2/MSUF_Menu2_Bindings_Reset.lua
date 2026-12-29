@@ -102,19 +102,12 @@ local CASTBAR_GENERAL_KEYS = KSW [[
     kickReadyStyle kickReadySize kickReadyAutoSize kickReadyAnchor kickReadyOffsetX kickReadyOffsetY kickReadyTimeMarker kickReadyTimeSegment
     showGCDBar showGCDBarTime showGCDBarSpell gcdBarDetached gcdBarIdle gcdBarCombatOnly gcdBarWidth gcdBarHeight gcdBarAnchor gcdBarX gcdBarY gcdBarOpacity
 ]]
--- The frame a castbar key of the general table belongs to: the selected-frame export's rule, plus the timer bars and the
--- GCD bar (both on Player > Castbar) and the focus interrupt icon (Focus > Castbar).
-local UNIT_CASTBAR_OWNER = { castbarTimers = "player" }
-for key in pairs(CASTBAR_GENERAL_KEYS) do
-    if key:find("GCDBar", 1, true) or StartsWith(key, "gcdBar") then UNIT_CASTBAR_OWNER[key] = "player"
-    elseif key:find("ocusKick", 1, true) then UNIT_CASTBAR_OWNER[key] = "focus" end
-end
-UNIT_CASTBAR_OWNER.gcdBarColorEnabled, UNIT_CASTBAR_OWNER.gcdBarColor = "player", "player"
+-- The frame a castbar key of the general table belongs to is the selected-frame export's rule.
 -- Edit Mode's own preview switches, not settings of the frame.
 local CASTBAR_VIEW_KEYS = KSW "castbarPlayerPreviewEnabled bossCastbarTestMode arenaCastbarTestMode"
 local function CastbarOwner(key)
     if CASTBAR_VIEW_KEYS[key] then return nil end
-    return UNIT_CASTBAR_OWNER[key] or MSUF.ProfileFields.UnitOwner(key)
+    return MSUF.ProfileFields.UnitOwner(key)
 end
 -- These controls also appear on shared pages. Keep them out of the castbar exclusions for All frames.
 local UNIT_PAGE_OWNER = {}
