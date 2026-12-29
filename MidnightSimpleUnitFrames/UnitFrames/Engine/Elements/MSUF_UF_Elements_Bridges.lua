@@ -80,6 +80,7 @@ local function QueueCastbarRefresh(unit)
     end
   end, "_msufCastbarRefreshQueued_" .. tostring(unit or "all"))
 end
+UF.QueueCastbarRefresh = QueueCastbarRefresh
 
 local function HideMSUFCastbar(unit)
   unit = CastbarUnit(unit)

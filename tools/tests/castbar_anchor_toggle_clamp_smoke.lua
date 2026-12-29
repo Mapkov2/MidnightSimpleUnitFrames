@@ -136,4 +136,33 @@ Boss(true, 120)
 Toggle("boss", true)
 assert(env.MSUF_DB.general.bossCastbarOffsetY == -10 and BossY() == 420, "attaching the boss castbar moved it")
 CheckBoss("bar attached again", -10)
+
+-- An attached castbar also stands on a Target or Focus frame that is off at login. The castbar login pass runs before
+-- the unit frames exist and an off frame runs no element, so the frame spawn has to place the bar.
+do
+    local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    local menu = MenuWorld.Open(root, flavor, { clientScriptBindings = true, tocMetadata = true, keepFlush = true,
+        beforeCore = MenuWorld.InstallNativeUnitInputs,
+        beforeOptions = function(login)
+            login:LoadSavedVariables("MidnightSimpleUnitFrames", { MSUF_GlobalDB = {
+                profiles = { Off = { _msufProfileSchema = login.core.ProfilePolicy.CurrentSchema, general = {},
+                    target = { enabled = false }, focus = { enabled = false } } },
+                char = { ["Tester-Realm"] = { activeProfile = "Off" } },
+            } })
+            login:FireEvent("PLAYER_LOGIN")
+            login:FireEvent("PLAYER_ENTERING_WORLD", true, false)
+        end })
+    local core = menu.core
+    menu:RunTimers()
+    local scheduler = core.Scheduler.frame
+    local flush = scheduler:GetScript("OnUpdate")
+    if flush then flush(scheduler, 0.02) end
+    menu:RunTimers()
+    for _, unit in ipairs(flavor == "Vanilla" and { "target" } or { "target", "focus" }) do
+        local frame, castbar = core.UF.frames[unit], core.Castbars.Frames.Get(unit)
+        assert(menu.env.MSUF_DB[unit].enabled == false and frame and not frame:IsShown(), unit .. ": the frame is not off")
+        local point = assert(castbar, unit .. ": no castbar at login").points[1]
+        assert(point and point.relativeTo == frame, unit .. ": the castbar of the off frame has no place after login")
+    end
+end
 print("castbar_anchor_toggle_clamp_smoke: " .. flavor .. " ok")
