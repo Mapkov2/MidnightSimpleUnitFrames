@@ -1742,9 +1742,9 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, 
   end
   unit = unit or (frame and frame.MSUFUnitKey)
 
-  local w, h = 80, 32
+  local w, h, _, frameScale = 80, 32
   if GF.GetScaledFrameMetrics then
-    w, h = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil, conf)
+    w, h, _, frameScale = GF.GetScaledFrameMetrics(kind, sampleCount, sampleCount ~= nil, conf)
   else
     w, h = Num(conf.width, w), Num(conf.height, h)
   end
@@ -1771,6 +1771,7 @@ local function CompileSpecUncached(kind, frame, unit, conf, sampleCount, draft, 
   return {
     _msufGFCompileSerial = GF._compiledSpecSerial or 1,
     _msufGFSampleCount = sampleCount,
+    _msufGFFrameScale = frameScale,
     _msufTextLayoutRevision = NextSpecDomainRevision("_msufTextLayoutRevision"),
     _msufTextColorRevision = NextSpecDomainRevision("_msufTextColorRevision"),
     _msufPowerVisualRevision = NextSpecDomainRevision("_msufPowerVisualRevision"),
@@ -2040,12 +2041,17 @@ function GF.RefreshCompiledSpecDomains(kind, mask)
     RefreshOne(refreshKind, sampleBases[base])
   end
 
+  local function RefreshLive(refreshKind)
+    -- A live header keeps its base in step with the roster. One left behind by a former group is compiled anew.
+    local header = GF.headers[refreshKind == "party" and "party" or "raid"]
+    if not (header and header._msufGFKind == refreshKind) then GF.DropOutgrownSpec(refreshKind) end
+    RefreshOne(refreshKind, compiledSpecCache[refreshKind])
+  end
+
   if kind then
-    RefreshOne(kind, compiledSpecCache[kind])
+    RefreshLive(kind)
   else
-    for refreshKind, base in pairs(compiledSpecCache) do
-      RefreshOne(refreshKind, base)
-    end
+    for refreshKind in pairs(compiledSpecCache) do RefreshLive(refreshKind) end
   end
   return true
 end
@@ -2114,12 +2120,13 @@ local function SampleBase(kind, live, conf, count)
   if kind == "party" and GF.WantsLiveGroupHeader(kind) then return live end
   local w, h, _, scale = GF.GetScaledFrameMetrics(kind, count, true)
   local rosterStep = DynamicAuraScale(conf.auras, count)
-  if live.width == w and live.height == h and live.auras.rosterStep == rosterStep and GF.ResolveFrameScale(kind) == scale then
+  if live.width == w and live.height == h and live._msufGFFrameScale == scale
+    and live.auras.rosterStep == rosterStep then
     return live
   end
   local sample = sampleBases[live]
-  if not sample or sample.width ~= w or sample.height ~= h or sample.auras.rosterStep ~= rosterStep
-    or GF.ResolveFrameScale(kind, sample._msufGFSampleCount) ~= scale then
+  if not sample or sample.width ~= w or sample.height ~= h or sample._msufGFFrameScale ~= scale
+    or sample.auras.rosterStep ~= rosterStep then
     sample = CompileSpecUncached(kind, nil, nil, conf, count)
     GF._compiledSpecSerial = GF._compiledSpecSerial + 1
     sample._msufGFCompileSerial, sample._msufGFConf = GF._compiledSpecSerial, conf
@@ -2214,6 +2221,17 @@ end
 function GF.DynamicAuraScaleStale(kind)
   local base = compiledSpecCache[kind]
   return base ~= nil and base.auras.rosterStep ~= DynamicAuraScale(base._msufGFConf.auras)
+end
+
+--- Drop kind's base when the live roster is in another size step than the one it was compiled for. A preview compiles
+--- this base too, also outside the group, so its own size decides, not the size a live header last had.
+function GF.DropOutgrownSpec(kind)
+  local base = compiledSpecCache[kind]
+  if not base then return end
+  local w, h, _, scale = GF.GetScaledFrameMetrics(kind)
+  if base.width ~= w or base.height ~= h or base._msufGFFrameScale ~= scale or GF.DynamicAuraScaleStale(kind) then
+    GF.InvalidateCompiledSpecs(kind)
+  end
 end
 
 --- The base spec of kind compiled now from conf, uncached (the menu's picture of a profile that is not applied).

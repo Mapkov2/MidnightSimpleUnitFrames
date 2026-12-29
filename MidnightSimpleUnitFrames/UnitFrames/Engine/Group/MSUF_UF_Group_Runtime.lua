@@ -21,8 +21,6 @@ local type = type
 local eventFrame
 local runtimeObservers = {}
 local dirtyApplyMaskCache = {}
-local appliedLayoutScaleByKind = {}
-local appliedLayoutWidthByKind, appliedLayoutHeightByKind = {}, {}
 
 local function InCombat()
   return GF._raidRosterCombatActive or InCombatLockdown()
@@ -45,29 +43,12 @@ local function Conf(kind)
   return GF.GetConf and GF.GetConf(kind) or nil
 end
 
--- Header layout is an out-of-combat cold path. Keep the last scale that was
--- actually committed to a live header separate from conf._resolvedFrameScale:
--- previews and geometry queries are allowed to update that config cache without
--- touching live children. A changed live scale must drop the compiled base spec
--- before SetupHeader scans its existing SecureGroupHeader children.
+-- Header layout is an out-of-combat cold path. A base spec of another roster size
+-- must go before SetupHeader scans its existing SecureGroupHeader children.
 local function SetupLiveHeader(key, kind, liveRoster)
-  local setup = GF.SetupHeader
-
   GF.EnsureDB()
-  local width, height, _, desiredScale = GF.GetScaledFrameMetrics(kind)
-  if desiredScale == nil then desiredScale = GF.ResolveFrameScale(kind) end
-  desiredScale = tonumber(desiredScale)
-  if GF.DynamicAuraScaleStale(kind) or (desiredScale ~= nil and appliedLayoutScaleByKind[kind] ~= desiredScale)
-    or (width ~= nil and (appliedLayoutWidthByKind[kind] ~= width or appliedLayoutHeightByKind[kind] ~= height)) then
-    GF.InvalidateCompiledSpecs(kind)
-  end
-
-  local header, scanned, success = setup(key, kind, liveRoster)
-  if header and desiredScale ~= nil then
-    appliedLayoutScaleByKind[kind] = desiredScale
-  end
-  if header then appliedLayoutWidthByKind[kind], appliedLayoutHeightByKind[kind] = width, height end
-  return header, scanned, success
+  GF.DropOutgrownSpec(kind)
+  return GF.SetupHeader(key, kind, liveRoster)
 end
 
 local function RefreshRosterStateFrame(frame, _, kind, reason, refreshOverlay)
