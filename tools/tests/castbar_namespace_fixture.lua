@@ -282,6 +282,7 @@ local COOLDOWN_STANDINS = {
 -- castbar budgets pin).
 local DIRECT_STANDINS = {
     MSUF_UF_ApplyCastbarRangeAlpha = function() return false end,
+    MSUF_GetSavedMsufScale = function() return 1 end,
 }
 
 -- options.colors == false leaves Runtime/MSUF_Colors.lua to the harness's own TOC walk.

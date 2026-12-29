@@ -390,6 +390,7 @@ do
         local x, y = frame:GetCenter()
         local ux, uy = ui:GetCenter()
         assert(frame:GetScale() == 0.7 and target:GetScale() == 0.7, label .. ": unit frames at scale " .. frame:GetScale() .. "/" .. target:GetScale())
+        assert(late.core.Castbars.Frames.Get("player"):GetScale() == 0.7, label .. ": the player castbar has another scale than its frame")
         assert(math.abs(x * 0.7 - ux + 200 - 40 * 0.7) < 0.001 and math.abs(y * 0.7 - uy + 100 - 10 * 0.7) < 0.001,
             ("%s: Player at %.1f/%.1f from the screen center"):format(label, x * 0.7 - ux, y * 0.7 - uy))
     end
@@ -397,6 +398,22 @@ do
     late:LeaveCombat()
     late:RunTimers()
     Check("after the fight")
+    assert(#late.eventErrors == 0, table.concat(late.eventErrors, "\n"))
+end
+
+-- A castbar is built when it is first switched on. After the login's scale pass it still gets the frame scale.
+do
+    local late = SavedLogin({ general = { msufUiScale = 0.7, enableTargetCastbar = false, enableBossCastbar = false } })
+    late:RunTimers()
+    local castbars, general = late.core.Castbars.Frames, late.env.MSUF_DB.general
+    assert(general.msufUiScale == 0.7 and castbars.Get("player"):GetScale() == 0.7, "fixture did not scale the castbars at login")
+    for _, unit in ipairs(late.core.Client.SupportsUnit("boss1") and { "target", "boss" } or { "target" }) do
+        assert(not castbars.Get(unit), "fixture built the " .. unit .. " castbar at login")
+        late.core.Require("MSUF_SetCastbarBackend", "late castbar scale test")(unit, "MSUF", general)
+        late.core.Require("MSUF_Castbars_OnSettingsChanged", "late castbar scale test")("menu2_backend")
+        late:RunTimers()
+        assert(castbars.Get(unit):GetScale() == 0.7, unit .. " castbar switched on after login has scale " .. castbars.Get(unit):GetScale())
+    end
     assert(#late.eventErrors == 0, table.concat(late.eventErrors, "\n"))
 end
 print("PASS instance_scale_reanchor_smoke " .. flavor .. ": unchanged, drift, new frame, explicit apply, combat replay and world repair")

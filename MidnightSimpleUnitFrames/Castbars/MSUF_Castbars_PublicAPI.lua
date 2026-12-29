@@ -33,6 +33,22 @@ Castbars.Visuals = {}
 local Frames = Castbars.Frames
 local indexed = { boss = {}, arena = {}, bossPreview = {}, arenaPreview = {} }
 Frames.indexed = indexed
+-- Castbars and their previews wear the MSUF frame scale of the unit frames; the GCD bar and the focus kick icon do not.
+local scaledKinds = {
+    player = true, target = true, focus = true, playerPreview = true, targetPreview = true, focusPreview = true,
+    boss = true, arena = true, bossPreview = true, arenaPreview = true,
+}
+
+function Frames.ForEachScaled(fn)
+    for kind in pairs(scaledKinds) do
+        local pool = indexed[kind]
+        if pool then
+            for _, frame in pairs(pool) do fn(frame) end
+        elseif Frames[kind] then
+            fn(Frames[kind])
+        end
+    end
+end
 
 function Frames.Get(kind, index)
     local pool = indexed[kind]
@@ -41,6 +57,10 @@ function Frames.Get(kind, index)
 end
 
 function Frames.Register(kind, index, frame)
+    -- Bars are built when they are first switched on: one that joins after the login's scale pass takes the scale here.
+    if scaledKinds[kind] and Frames.Get(kind, index) ~= frame then
+        frame:SetScale(MSUF.Require("MSUF_GetSavedMsufScale", "Castbars/MSUF_Castbars_PublicAPI.lua")())
+    end
     local pool = indexed[kind]
     if pool then
         pool[index or 1] = frame
