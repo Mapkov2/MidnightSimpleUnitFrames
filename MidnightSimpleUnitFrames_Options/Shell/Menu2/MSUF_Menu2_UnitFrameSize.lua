@@ -33,8 +33,21 @@ function Size.Limits(axis)
     return Bounds.minH, Bounds.maxH
 end
 
+local PLACE = { x = { "offsetX", "Anchor X" }, y = { "offsetY", "Anchor Y" } }
+-- The preview bar writes outside the inspector's bindings. Notify just the
+-- matching row, including when a resize moves the anchored edge.
+local function SetPlace(box, axis, value, reason, opts)
+    local unit = box.key
+    if not M.SetUnitValue(unit, PLACE[axis][1], value, reason, opts) then return end
+    local ui = box._msuf2TextEditor
+    local rows = ui and ui.scope == unit and ui.currentRows
+    local row = rows and rows.widgets["menu2.uf_" .. unit .. ".unit.anchoring.offset" .. axis]
+    if row then row:RefreshEditorRow() end
+end
+
 -- changes: field -> value, written as one undo step named label.
-local function Apply(unit, changes, label)
+local function Apply(box, changes, label)
+    local unit = box.key
     local conf = M.GetUnitDB(unit)
     local util = MSUF.Require("MSUF_EM2", FILE).Util
     local frame = ScopeFrame(unit)
@@ -47,13 +60,13 @@ local function Apply(unit, changes, label)
         -- The queued unit apply runs later; Edit Mode resizes the live frame now so the new edge can be measured.
         frame:SetSize(conf.width, conf.height)
         local x, _, moved = util.TranslateFramePosition(frame, conf.offsetX or conf.x, conf.offsetY, nil, nil, resizeX)
-        if moved then M.SetUnitValue(unit, "offsetX", x, REASON) end
+        if moved then SetPlace(box, "x", x, REASON) end
         if changes.height then MSUF.UF.Factory.SyncSharedRow() end
     end, unit)
 end
 
 function Size.Write(box, axis, value)
-    Apply(box.key, { [FIELD[axis]] = value }, M.Tr(axis == "w" and "Width" or "Height"))
+    Apply(box, { [FIELD[axis]] = value }, M.Tr(axis == "w" and "Width" or "Height"))
 end
 
 -- The frame's own offsets, the values of the inspector's Anchor X and Anchor Y (Specs_Anchor AnchorOffset).
@@ -61,21 +74,20 @@ function Size.ReadPlace(box)
     local conf = M.GetUnitDB(box.key)
     return tonumber(conf.offsetX or conf.x) or 0, tonumber(conf.offsetY or conf.y) or 0
 end
-local PLACE = { x = { "offsetX", "Anchor X" }, y = { "offsetY", "Anchor Y" } }
 function Size.WritePlace(box, axis, value)
-    local unit, field = box.key, PLACE[axis][1]
+    local unit = box.key
     local x, y = Size.ReadPlace(box)
     local old = axis == "x" and x or y
     if value == old then return end
     local step = M.HistoryStepLabel(function() return M.CopyPlan.Label(unit) end, M.Tr(PLACE[axis][2]), tostring(value), nil, tostring(old))
     M.CaptureHistory(step, "uf_" .. unit .. ":frame_place:" .. axis, function()
-        M.SetUnitValue(unit, field, value, "MSUF2_ANCHORING", { preview = true })
+        SetPlace(box, axis, value, "MSUF2_ANCHORING", { preview = true })
     end, unit)
 end
 
 -- The bar's Reset size: the frame's default width and height.
 function Size.Reset(box)
     local unit, Defaults = box.key, MSUF.Defaults
-    Apply(unit, { width = tonumber(Defaults.Get(unit, "width")) or DEFAULT.w, height = tonumber(Defaults.Get(unit, "height")) or DEFAULT.h },
+    Apply(box, { width = tonumber(Defaults.Get(unit, "width")) or DEFAULT.w, height = tonumber(Defaults.Get(unit, "height")) or DEFAULT.h },
         M.Tr("Reset size"))
 end

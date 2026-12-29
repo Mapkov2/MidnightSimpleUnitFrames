@@ -437,4 +437,81 @@ if core.Client.HostsCooldownManager then
     db.player.anchorFrameName, db.target.anchorFrameName = oldPlayerAnchor, oldTargetAnchor
     db.player.anchorToUnitframe, db.target.anchorToUnitframe = oldPlayerUnitAnchor, oldTargetUnitAnchor
 end
+-- The preview bar and Anchor inspector both edit the saved offset. Resizing
+-- from TOPLEFT moves X to keep the same inward edge in Edit Mode.
+do
+    choose("player", "player.anchorToUnitframe", "UIParent")
+    choose("player", "player.point", "TOPLEFT")
+    local conf = db.player
+    local x, row, ui = Rows.Show(mw, "player", "player.offsetX")
+    local bar = ui.unitBox._msuf2SelectionBar
+    local function commit(edit, value)
+        World.FireScript(edit, "OnEditFocusGained")
+        typeIn(edit, value)
+    end
+    local function check(width, value)
+        local inspector, preview = ui.unitEditorWidgets[row.key], bar.place.x.edit
+        assert(inspector:IsVisible() and preview:IsVisible(), "missing player anchor fields")
+        assert(conf.width == width and conf.offsetX == value, "wrong frame geometry " .. conf.width .. " / " .. conf.offsetX)
+        assert(tonumber(preview:GetText()) == value and tonumber(inspector:GetText()) == value,
+            "width " .. width .. " saved X " .. value .. ", preview X " .. preview:GetText() .. ", Anchor X " .. inspector:GetText())
+    end
+    -- Supply only the edges that the fake client cannot infer from TOPLEFT.
+    P.GetLeft = function() return conf.offsetX end
+    P.GetRight = function() return conf.offsetX + P:GetWidth() end
+    local function resize(scale, startX, expected)
+        P.GetEffectiveScale = function() return env.UIParent:GetEffectiveScale() * scale end
+        commit(bar.editW, 209)
+        typeIn(x, startX)
+        check(209, startX)
+        local y, edge = conf.offsetY, EM.Util.FrameResizeReferenceX(P)
+        M.ClearHistory()
+        commit(bar.editW, 157)
+        check(157, expected)
+        assert(EM.Util.FrameResizeReferenceX(P) == edge, "the inward edge moved on resize")
+        assert(conf.offsetY == y and #M.historyUndo == 1, "resize changed Y or split the undo step")
+        assert(M.Undo()) settle()
+        check(209, startX)
+        assert(M.Redo()) settle()
+        check(157, expected)
+        commit(bar.place.x.edit, 70)
+        check(157, 70)
+        typeIn(x, 68)
+        check(157, 68)
+    end
+    resize(1, 68, 120)
+    -- Model a mouse click that leaves the inspector focused until the button
+    -- settles it. A draft belongs to the field before the step is evaluated.
+    do
+        local focus, previous = nil, env.GetCurrentKeyBoardFocus
+        local has, clear = x.HasFocus, x.ClearFocus
+        env.GetCurrentKeyBoardFocus = function() return focus end
+        x.HasFocus = function() return focus == x end
+        x.ClearFocus = function()
+            if focus then
+                focus = nil
+                World.FireScript(x, "OnEditFocusLost")
+            end
+        end
+        local function step(button, draft)
+            focus = x
+            World.FireScript(x, "OnEditFocusGained")
+            if draft then x:SetText(draft) end
+            button:Click()
+            x:ClearFocus()
+            settle()
+        end
+        step(bar.axisW.plusButton)
+        check(158, 67)
+        step(bar.place.x.minusButton, "75")
+        check(158, 74)
+        x.HasFocus, x.ClearFocus, env.GetCurrentKeyBoardFocus = has, clear, previous
+    end
+    -- (68.5 + 209) * .75 rounds to 208. The new offset rounds to 120.
+    resize(0.75, 68.5, 120)
+    local y = Rows.Show(mw, "player", "player.offsetY")
+    commit(bar.place.y.edit, -66.5)
+    assert(db.player.offsetY == -66.5 and tonumber(y:GetText()) == -66.5, "Anchor Y missed the preview edit")
+    check(157, 68)
+end
 print("OK: anchor offsets, Edit Mode precision and cooldown alignment (" .. client .. ")")

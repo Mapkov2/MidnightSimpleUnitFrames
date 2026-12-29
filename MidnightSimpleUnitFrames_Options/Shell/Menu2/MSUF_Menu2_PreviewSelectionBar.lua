@@ -756,6 +756,9 @@ local function BuildAxis(box, bar, axis, caption, anchor, gap, provider)
         -- Same control role as the axis value and checkbox labels.
         if T and T.ApplyMenuFont then T.ApplyMenuFont(btn.fs, 0, "control") end
         btn:SetScript("OnClick", function()
+            -- Settle the anchor draft before reading the frame's position or resizing it.
+            local frame = FrameProvider(box)
+            if frame and frame.ReadPlace then T.CommitFocusedInput() end
             if provider then provider.Step(axis, delta) else StepAxis(box, axis, delta) end
         end)
         return btn
