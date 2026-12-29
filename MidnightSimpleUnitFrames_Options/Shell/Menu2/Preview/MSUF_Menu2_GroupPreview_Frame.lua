@@ -592,10 +592,13 @@ function Stage.ConfigureStatusHandles(st, env)
     if not frame then return end
     local bind, handles = M.PreviewHelpers.BindGroupSceneHandle, env.statusHandles
     local rows = st.self._msufGFCellSample.statusRegions
+    -- The engine draws a saved offset times the indicator resize ratio: a drag writes the offset without it.
+    local writeScale = scale * (st.scene.runtimeStatus.dynamicScaleValue or 1)
     for i = 1, #handles do
         local row = rows[i]
         local handle, visual = handles[i], frame[row.field]
         local bound = bind(handle, mock, visual, scale, row.anchor)
+        handle._previewWriteScale = writeScale
         if st.self._msuf2SmartEditor then
             -- One sample per placement. The engine just painted the original opacity.
             -- Keep every handle bound so the overlap picker still offers every alternative.
