@@ -166,9 +166,10 @@ local function NewWorld(partyAnchor, moonkin)
     return world
 end
 
--- plain: the login alone, without the profile switch at its end.
-local function Login(general, partyAnchor, plain, moonkin)
+-- plain: the login alone, without the profile switch at its end. prepare(env) runs before any addon file loads.
+local function Login(general, partyAnchor, plain, moonkin, prepare)
     local world = NewWorld(partyAnchor, moonkin)
+    if prepare then prepare(world.env) end
     local env, methods = world.env, world.widgets.Methods
     -- Who asked: [frame][event or "OnUpdate"] = "file:line".
     local owner = setmetatable({}, { __mode = "k" })
@@ -697,6 +698,31 @@ if flavor == "Mainline" or flavor == "Forever" then
         core.PublicGlobals.MSUF_ClassPower_Apply({ colors = true })
         Settle()
         CheckDead("after a loading screen and a color change")
+    end
+end
+
+-- Blizzard's SecureStateDriver.lua answers a registration at once: the frame shows when its unit exists, else it hides.
+-- MSUF does not show a frame Blizzard just hid.
+do
+    local watched = {}
+    local world, core = Login({}, nil, true, nil, function(env)
+        env.UnitExists = function(unit) return unit == "player" end
+        local function Resolve(frame) frame:SetShown(env.UnitExists(frame:GetAttribute("unit"))) end
+        env.RegisterUnitWatch = function(frame) watched[frame] = true Resolve(frame) end
+        env.UnregisterUnitWatch = function(frame) watched[frame] = nil end
+        env.UnitWatchRegistered = function(frame) return watched[frame] == true end
+    end)
+    local UF, db = core.UF, world.env.MSUF_DB
+    local player, target = UF.frames.player, UF.frames.target
+    Check(player:IsShown() and watched[player] and not target:IsShown() and watched[target],
+        "the unit watch did not decide the login's frames")
+    -- A profile variant takes Target off and brings it back while there is no target.
+    core.ProfileVariants.SwitchesUnitFrame = function(key) return key == "target" end
+    for _, on in ipairs({ false, true }) do
+        db.target.enabled = on
+        UF.Config.Refresh()
+        UF.Apply("target")
+        Check((watched[target] == true) == on and not target:IsShown(), "Target without a unit is shown, variant " .. tostring(on))
     end
 end
 

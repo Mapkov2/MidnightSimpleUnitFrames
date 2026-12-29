@@ -299,9 +299,9 @@ function UF.PortraitMouseLeave(frame)
   HideUnitTooltip(frame)
 end
 
+-- The unit watch shows or hides the frame at once, by whether its unit exists.
 local function ActivateFrame(self)
-  if RegisterUnitWatch then RegisterUnitWatch(self) end
-  if self.Show then self:Show() end
+  RegisterUnitWatch(self)
   return true
 end
 
