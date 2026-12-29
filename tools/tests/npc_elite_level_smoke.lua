@@ -80,6 +80,12 @@ for _, flavor in ipairs({"Forever", "Mainline"}) do
             assert(result == "npcMelee" and reads == 1, flavor .. " melee token checks: " .. reads)
             mana = true
         end
+        -- A warm NPC palette lookup needs no new type check on the profile already bound to the cache.
+        local config = world.core.UF.Config
+        local cache = config.GetSettingsCache()
+        local checks, again = Calls(env.type, config.GetSettingsCache)
+        assert(cache == again and again.dbRef == config.GetDB(), "NPC palette lost its bound profile")
+        assert(checks == 0, flavor .. " warm palette profile type checks: " .. checks)
         local name = world.core.UFText.NameTextColorFor
         local frame = { MSUFSpec = spec }
         local reads = Calls(world.core.UF.FreshUnitState, name, frame, "target", false, false)

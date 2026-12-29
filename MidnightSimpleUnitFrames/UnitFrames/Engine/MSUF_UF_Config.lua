@@ -207,13 +207,13 @@ local dbInitialized = false
 --- The real client binds at ADDON_LOADED. Standalone config fixtures still
 --- bootstrap through State when they host this module without the lifecycle.
 local function EnsureDB()
-  if not dbInitialized or type(MSUF_DB) ~= "table" then
-    if not MSUF.Lifecycle or not MSUF.Lifecycle.Bound then
-      MSUF.Require("MSUF_InitProfiles", CONFIG_FILE)()
-    end
-    MSUF.Require("MSUF_EnsureDB", CONFIG_FILE)()
-    dbInitialized = true
+  local db = MSUF_DB
+  if dbInitialized and type(db) == "table" then return db end
+  if not MSUF.Lifecycle or not MSUF.Lifecycle.Bound then
+    MSUF.Require("MSUF_InitProfiles", CONFIG_FILE)()
   end
+  MSUF.Require("MSUF_EnsureDB", CONFIG_FILE)()
+  dbInitialized = true
   if type(MSUF_DB) ~= "table" then
     ExportPublic("MSUF_DB", {})
   end
@@ -2198,8 +2198,12 @@ local function BuildSettingsCache(db)
 end
 
 function Config.GetSettingsCache()
-  local db = EnsureDB()
-  local cache = Config.settingsCache
+  local cache, db = Config.settingsCache, MSUF_DB
+  -- BuildSettingsCache only binds a validated profile. A rebind may bootstrap the host.
+  if not dbInitialized or db == nil or cache.dbRef ~= db then
+    db = EnsureDB()
+    cache = Config.settingsCache
+  end
   if Config.dirty == true and ConfigInCombat() and cache.dbRef ~= nil then
     return cache
   end
