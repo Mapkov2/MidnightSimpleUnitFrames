@@ -33,14 +33,17 @@ local function PositionCastSlot(self, y)
     self.castSlot:SetPoint("LEFT", self.host, "LEFT", 12, y)
     self.castSlot:SetPoint("RIGHT", self.host, "RIGHT", -12, y)
 end
--- The frame, its aura strip, its cast and the compact Party/Raid sample strip scale as one, so their gaps hold.
--- Only a new host size or another detail mode changes the fit; a repaint after a setting write skips it.
-local function Fit(self)
-    self.fitDirty = false
+-- The portrait sits outside the frame's own width: reserve it on both sides so the centred dummy never clips.
+local function DummyWidth(self)
     local frame = self.unit:Frame()
-    -- The portrait sits outside the frame's own width: reserve it on both sides so the centred dummy never clips.
     local portrait = frame.MSUFPortraitHolder
-    local width = frame:GetWidth() + (portrait and portrait:IsShown() and 2 * portrait:GetWidth() or 0)
+    return frame:GetWidth() + (portrait and portrait:IsShown() and 2 * portrait:GetWidth() or 0)
+end
+-- The frame, its aura strip, its cast and the compact Party/Raid sample strip scale as one, so their gaps hold.
+-- Only a new host size, another detail mode or another dummy width (its portrait) changes the fit; any other repaint skips it.
+local function Fit(self)
+    local width = DummyWidth(self)
+    self.fitDirty, self.fitWidth = false, width
     local timerMode = self.hasDetail and self.isTimerDetail
     local halfHeight = timerMode and (STRIP_Y + STRIP_H) or GROUP_BOTTOM
     local fit = math.min(math.max(1, self.host:GetWidth() - 24) / width,
@@ -367,7 +370,7 @@ function Sample:Refresh(pageRebind)
     else
         self.unit:Show()
     end
-    if self.fitDirty then Fit(self) end
+    if self.fitDirty or self.fitWidth ~= DummyWidth(self) then Fit(self) end
     if self.hasDetail then
         self.ui.castPreview:ShowPart(self.part)
     else
