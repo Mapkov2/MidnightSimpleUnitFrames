@@ -193,6 +193,45 @@ do
     GF.RefreshAll()
 end
 
+-- A raid setting changed outside the raid: the menu preview compiles the raid look for a group of nobody, a font change
+-- patches the one the raid left behind. Joining a raid of the same size as before still brings that size's look.
+do
+    local width, numberSize = raid.width, raid.groupNumberSize
+    raid.width, raid.frameScaleMode, raid.scaleAt10, raid.scaleAt25 = 100, "auto", 100, 60
+    raid.autoScaleIndicatorsOnResize, raid.groupNumberSize = true, 20
+    local function Rejoin(label)
+        h:SetRaid(25)
+        Settle()
+        local checked = 0
+        for _, child in ipairs(h:Children(GF.headers.raid)) do
+            if child:IsShown() then
+                local number = child.MSUFSpec.status.raidGroup.size
+                assert(child:GetWidth() == 60 and child:GetHeight() == 24, ("%s: a raid button is %s x %s, expected 60 x 24"):format(
+                    label, child:GetWidth(), child:GetHeight()))
+                assert(number == 12, ("%s: the group number is %s px, expected 12"):format(label, number))
+                checked = checked + 1
+            end
+        end
+        assert(checked == 25, label .. ": not every raid button was checked")
+    end
+    local function Leave()
+        h:SetRoster({ "player" })
+        Settle()
+    end
+    GF.RefreshAll()
+    Rejoin("first raid")
+    Leave()
+    GF.RefreshVisuals("raid", GF.DIRTY_VISUAL)
+    assert(GF.GetSampleBaseSpec("raid", 10).width == 100, "the preview fixture did not compile the small raid")
+    Rejoin("after the menu preview")
+    Leave()
+    GF.RefreshVisuals("raid", GF.DIRTY_FONT)
+    Rejoin("after a font change")
+    raid.width, raid.frameScaleMode, raid.scaleAt25 = width, "off", nil
+    raid.autoScaleIndicatorsOnResize, raid.groupNumberSize = false, numberSize
+    GF.RefreshAll()
+end
+
 -- Priority Frames draw with the settings of the raid block. A raid size step leaves a strip with a size of its own as
 -- it is, and so does a switch to a profile with the same raid size: its buttons still have to take the new settings.
 do
