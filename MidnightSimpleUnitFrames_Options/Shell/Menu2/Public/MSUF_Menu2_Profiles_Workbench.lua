@@ -39,20 +39,28 @@ local function Button(section, label, id, x, y, action, width, classification)
     AP.RegisterControl(widget, meta, label, "button")
     return widget
 end
-local function Input(section, label, id, x, y, width, initial, set)
+local function RestoreDraft(self)
+    -- The edit box has restored its text without firing a user edit.
+    self._msufWorkbenchInputChanged(self:GetText(), true)
+end
+local function SetDraftText(widget, text)
+    if widget:GetText() ~= text then widget:SetText(text) end
+end
+local function Input(section, label, id, x, y, width, initial, set, onFocus)
     local meta = Meta(id)
     local widget = M.ProfileVariantPage.Row(nil, section, { "textinput", meta.controlId, nil, { label, width }, bind = AP.NativeInput, preserveInput = true })
     M.Widgets.MoveWidget(widget, section, x, y, width)
     -- A title may use the 20 unit gap after its field: "Maximum aspect ratio (width / height)" wrapped onto the field.
     if widget._msuf2Title then widget._msuf2Title:SetWidth(width + 20) end
-    local text = initial or ""
-    if widget:GetText() ~= text then widget:SetText(text) end
+    SetDraftText(widget, initial or "")
     widget._msufWorkbenchInputChanged = set
     if widget._msufWorkbenchInputHooked ~= true then
         widget._msufWorkbenchInputHooked = true
+        if onFocus then widget:HookScript("OnEditFocusGained", onFocus) end
         widget:HookScript("OnTextChanged", function(self, user)
             if user then self._msufWorkbenchInputChanged(self:GetText()) end
         end)
+        widget:HookScript("OnEscapePressed", RestoreDraft)
     end
     AP.RegisterControl(widget, meta, label, "editbox")
     return widget
@@ -111,10 +119,17 @@ end
 local function Label(change)
     return M.ProfileVariantPage.FieldLabel(change.path)
 end
+local function BeginNameEdit()
+    -- An untouched name uses the default label. An explicitly cleared name stays empty.
+    state.nameWasUnset = state.name == nil
+end
+local function SetName(value, cancelled)
+    if cancelled and state.nameWasUnset then value = nil end
+    state.name = value
+end
 local function Timeline(ctx, section, width)
     Text(section, "Save a named version of your current settings. Up to 12 versions are kept; the oldest is removed first.", -16, width)
-    Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name,
-        function(value) state.name = value end)
+    Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name, SetName, BeginNameEdit)
     Button(section, "Save restore point", "version.save", 20, -133,
         function() Result(W.Checkpoint(state.name or M.Tr("Restore point"))) end)
     local values = { { value = 0, text = "Choose a restore point" } }
@@ -145,9 +160,24 @@ local function ImportReviewValid()
         and state.reviewSource == M.profileImportString and state.reviewProfile == M.EnsureDB()
 end
 local REVIEW_SIZE = 100
+local filterEdit
+local function BeginFilterEdit(self)
+    filterEdit = self
+    -- TextInputFocus just read the field, which may still show the previous review's filter.
+    if self._msuf2EditStartText ~= state.changeQuery then
+        self:SetText(state.changeQuery)
+        self._msuf2EditStartText = state.changeQuery
+    end
+end
 local function StartReview(review, page)
+    if state.reviewPage ~= page then filterEdit = nil end
     state.review, state.reviewPage = review, page
     state.change, state.changeQuery, state.changeStart = review and review.changes[1], "", 1
+    -- The next key can arrive before the redraw, while the same filter still has focus.
+    if filterEdit and filterEdit:HasFocus() and filterEdit:IsVisible() then
+        SetDraftText(filterEdit, "")
+        filterEdit._msuf2EditStartText = ""
+    end
 end
 -- Filtering and paging must not discard unsaved drafts in the other profile editors.
 local reviewRevision = 0
@@ -184,9 +214,10 @@ local function ReviewRows(ctx, section, width)
     picked = picked or values[1] and values[1].value or 0
     Input(section, "Find a changed setting", "review.find", 20, -146, width - 40, state.changeQuery,
         function(value)
+            if value == state.changeQuery then return end
             state.changeQuery, state.changeStart = value, 1
             RefreshReview()
-        end)
+        end, BeginFilterEdit)
     Button(section, "Filter changes", "review.filter", 20, -201, RefreshReview)
     if count > REVIEW_SIZE then
         local function Turn(offset)
@@ -327,8 +358,31 @@ local function Accessibility(ctx, builder, width)
         function() M.SetMenuStateValue("colorsPainterCategory", "unit") M.RebuildPageKeepingScroll("opt_colors") end, 230)
     ReviewRows(ctx, section, width)
 end
+local function BindDisplayBound(field, value)
+    -- A new edit can start before the queued refresh, even if the previous edit just ended.
+    if field:HasFocus() then field:ClearFocus() end
+    local text = tostring(value)
+    SetDraftText(field, text)
+    return text
+end
+local function BeginDisplayNameEdit()
+    state.displayNameStartDB = state.displayNameDB
+end
+local function SetDisplayName(value, cancelled)
+    if cancelled then
+        -- Escape restores the name's original profile, even before the menu redraws.
+        state.displayNameDB = state.displayNameStartDB
+        if state.displayNameDB ~= MSUF_DB then value = nil end
+    else
+        state.displayNameDB = MSUF_DB
+    end
+    state.displayName = value
+end
 local function Display(ctx, section, width, profileChanged)
-    if profileChanged then state.variant, state.displayName = "", nil end
+    if profileChanged then
+        state.variant, state.displayName = "", nil
+        state.displayNameDB, state.displayNameStartDB = nil, nil
+    end
     local schema, schemaError = M.ProfileVariantPage.ReadSchema()
     local entries = schema and schema.entries or {}
     local values, byName = {}, {}
@@ -342,14 +396,15 @@ local function Display(ctx, section, width, profileChanged)
         state.width, state.aspect, state.maxWidth, state.maxAspect = nil, nil, nil, nil
         table.insert(values, 1, { value = "", text = "Choose a variant", disabled = true })
     end
+    local conditions
     local picker = Drop(ctx, section, "Profile variant", "display.variant", values, function() return state.variant end,
         function(value)
             state.variant = value
             local disp = byName[value]
-            state.width = tostring(disp and disp.minWidth or 0)
-            state.aspect = tostring(disp and disp.minAspect or 0)
-            state.maxWidth = tostring(disp and disp.maxWidth or 32000)
-            state.maxAspect = tostring(disp and disp.maxAspect or 8)
+            state.width = BindDisplayBound(conditions[1], disp and disp.minWidth or 0)
+            state.aspect = BindDisplayBound(conditions[2], disp and disp.minAspect or 0)
+            state.maxWidth = BindDisplayBound(conditions[3], disp and disp.maxWidth or 32000)
+            state.maxAspect = BindDisplayBound(conditions[4], disp and disp.maxAspect or 8)
             Refresh()
         end, 20, -30, width - 40)
     M.Widgets.SetControlDisabledReason(picker, schemaError or "Create variant")
@@ -368,12 +423,13 @@ local function Display(ctx, section, width, profileChanged)
         if not w or not a or not mw or not ma then return Result(false, "Enter a valid number.") end
         Result(W.DisplayRule(state.variant, w, a, mw, ma))
     end, 230)
-    local conditions = { minWidth, minAspect, maxWidth, maxAspect, save }
+    conditions = { minWidth, minAspect, maxWidth, maxAspect, save }
     M.Widgets.SetControlsDisabledReason(conditions, schemaError or (available and "Choose a profile variant." or "Create variant"))
     M.Widgets.SetControlsEnabled(conditions, selected)
     Text(section, "Record frame positions and relative scale in the selected variant. Display changes apply only when its match changes.", -268, width)
     local name = Input(section, "New display variant name", "display.name", 20, -323, width - 40, state.displayName,
-        function(value) state.displayName = value end)
+        SetDisplayName, BeginDisplayNameEdit)
+    if profileChanged then name._msuf2EditStartText = "" end
     local record = Button(section, "Record a variant for this display", "display.record", 20, -383, function()
         local ok, why = W.BeginDisplayLayout(state.displayName)
         if ok then

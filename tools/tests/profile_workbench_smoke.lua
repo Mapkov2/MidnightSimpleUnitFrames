@@ -618,6 +618,109 @@ local function Control(suffix)
     end
     error("missing workbench control " .. suffix)
 end
+local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+local function WithEdit(id, value, finish)
+    local box = Control(id)
+    assert(box:IsEnabled(), id)
+    local initial, set, clear, has = box:GetText(), box.SetText, box.ClearFocus, box.HasFocus
+    local focused, keyboardFocus = box, mw.env.GetCurrentKeyBoardFocus
+    mw.env.GetCurrentKeyBoardFocus = function() return focused end
+    function box:HasFocus() return focused == self end
+    function box:ClearFocus()
+        if focused ~= self then return end
+        focused = nil
+        MW.FireScript(self, "OnEditFocusLost")
+    end
+    function box:SetText(text)
+        set(self, text)
+        MW.FireScript(self, "OnTextChanged", false)
+    end
+    MW.FireScript(box, "OnEditFocusGained")
+    if value then
+        set(box, value)
+        MW.FireScript(box, "OnTextChanged", true)
+    end
+    finish(box, initial, set)
+    mw.env.GetCurrentKeyBoardFocus = keyboardFocus
+    box.SetText, box.ClearFocus, box.HasFocus = set, clear, has
+    assert(not focused, id .. " retained keyboard focus")
+end
+local function Edit(id, value, key, refresh)
+    WithEdit(id, value, function(box, initial)
+        if refresh then mw:RunTimers() end
+        MW.FireScript(box, key)
+        assert(box:GetText() == (key == "OnEscapePressed" and initial or value), id)
+    end)
+end
+local function CancelFilter(prefix, refresh)
+    local find, picker = prefix .. ".find", prefix .. ".change"
+    local previous = Control(find):GetText()
+    assert(Control(picker):IsEnabled())
+    Edit(find, "unmatched workbench text", "OnEscapePressed", refresh)
+    mw:RunTimers()
+    assert(Control(find):GetText() == previous and Control(picker):IsEnabled(), find .. " kept a cancelled filter")
+end
+local function RestartFilteredReview(prefix, restart)
+    local find, picker = prefix .. ".find", prefix .. ".change"
+    for _, confirmed in ipairs({ true, false }) do
+        for _, refresh in ipairs({ true, false }) do
+            Edit(find, confirmed and "old filter" or "", "OnEnterPressed")
+            mw:RunTimers()
+            local draft
+            if not confirmed then draft = "unconfirmed draft" end
+            WithEdit(find, draft, function(box, _, set)
+                mw:RunTimers()
+                restart()
+                if refresh then mw:RunTimers() end
+                assert(box:HasFocus(), find .. " lost focus on restart")
+                set(box, box:GetText() .. "i")
+                MW.FireScript(box, "OnTextChanged", true)
+                MW.FireScript(box, "OnEnterPressed")
+            end)
+            Edit(find, "discard this", "OnEscapePressed", refresh)
+            mw:RunTimers()
+            assert(Control(find):GetText() == "i" and Control(picker):IsEnabled(), find .. " kept the old prefix")
+        end
+    end
+    for _, refresh in ipairs({ false, true }) do
+        restart()
+        Edit(find, "confirmed unmatched", "OnEnterPressed")
+        Edit(find, nil, "OnEscapePressed", refresh)
+        mw:RunTimers()
+        assert(Control(find):GetText() == "confirmed unmatched" and not Control(picker):IsEnabled(),
+            find .. " lost the new review's confirmed filter on immediate refocus")
+    end
+    WithEdit(find, "old draft", function(box)
+        restart()
+        MW.FireScript(box, "OnEscapePressed")
+    end)
+    WithEdit(find, nil, function(box)
+        assert(box:GetText() == "", find .. " reused the old filter on immediate refocus")
+        MW.FireScript(box, "OnEscapePressed")
+    end)
+    mw:RunTimers()
+    assert(Control(find):GetText() == "" and Control(picker):IsEnabled(), find .. " restored a stale filter")
+    for _, text in ipairs({ "different filter", "" }) do
+        for _, timing in ipairs({ "before refresh", "after refresh", "after typing before refresh" }) do
+            Edit(find, "previous unmatched filter", "OnEnterPressed")
+            mw:RunTimers()
+            assert(not Control(picker):IsEnabled())
+            WithEdit(find, text, function(box)
+                mw:RunTimers()
+                restart()
+                if timing == "after refresh" then mw:RunTimers() end
+                if timing == "after typing before refresh" then
+                    box:SetText("typed before redraw")
+                    MW.FireScript(box, "OnTextChanged", true)
+                end
+                assert(box:HasFocus(), find .. " lost focus during review")
+                MW.FireScript(box, "OnEscapePressed")
+            end)
+            mw:RunTimers()
+            assert(Control(find):GetText() == "" and Control(picker):IsEnabled(), find .. " kept a filter on Escape " .. timing)
+        end
+    end
+end
 Control("version.save"):Click()
 mw:RunTimers()
 assert(#W.Points() > 0)
@@ -683,6 +786,163 @@ do
     assert(W.BeginDisplayLayout("Desk"), "the layout name stayed blocked after a refused recording")
     assert(variants.RecordingName() == "Desk" and variants.CancelRecording())
     assert(variants.Replace(db, before))
+end
+do
+    local bounds = { minWidth = 900, minAspect = 1, maxWidth = 3000, maxAspect = 3 }
+    local other = { minWidth = 1400, minAspect = 1.2, maxWidth = 3100, maxAspect = 2.8 }
+    assert(variants.Replace(db, { version = 1, entries = {
+        { name = "Desk", conditions = { display = bounds }, patch = {} },
+        { name = "Other", conditions = { display = other }, patch = {} },
+    } }))
+    M.ProfileWorkbenchUI.Refresh()
+    mw:RunTimers()
+    local display = page.sections.workbench_display
+    display._msuf2CollapsibleEntry.SetOpenImmediate(true)
+    M.Widgets.EnsureSectionContent(display)
+    Control("display.variant")._msuf2OnValueChanged("Desk")
+    mw:RunTimers()
+    Edit("display.width", "1200", "OnEnterPressed")
+    Control("display.save"):Click()
+    mw:RunTimers()
+    assert(variants.Find(db, "Desk").conditions.display.minWidth == 1200, "Enter lost the new width")
+    Edit("display.width", "1600", "OnEscapePressed")
+    Edit("display.aspect", "1.5", "OnEscapePressed")
+    Edit("display.maxwidth", "2500", "OnEscapePressed")
+    Edit("display.maxaspect", "2.5", "OnEscapePressed")
+    Control("display.save"):Click()
+    mw:RunTimers()
+    local saved = variants.Find(db, "Desk").conditions.display
+    assert(saved.minWidth == 1200 and saved.minAspect == 1 and saved.maxWidth == 3000 and saved.maxAspect == 3,
+        "Save used cancelled display bounds")
+    local function SelectVariant(name)
+        Control("display.variant")._msuf2OnValueChanged(name)
+        mw:RunTimers()
+    end
+    for _, field in ipairs({
+        { id = "display.width", key = "minWidth", draft = "1600", edit = "1750" },
+        { id = "display.aspect", key = "minAspect", draft = "1.2", edit = "1.4" },
+        { id = "display.maxwidth", key = "maxWidth", edit = "2750" },
+        { id = "display.maxaspect", key = "maxAspect", draft = "2.5", edit = "2.6" },
+    }) do
+        WithEdit(field.id, field.draft, function(box)
+            SelectVariant("Other")
+            assert(not box:HasFocus() and box:GetText() == tostring(other[field.key]), field.id .. " carried an edit into Other")
+        end)
+        Edit(field.id, field.edit, "OnEscapePressed")
+        Control("display.save"):Click()
+        mw:RunTimers()
+        assert(F.Equal(variants.Find(db, "Other").conditions.display, other), field.id .. " changed Other after refocus")
+        for _, refresh in ipairs({ false, true }) do
+            for _, typed in ipairs({ false, true }) do
+                local name = typed and "Other" or "Desk"
+                Control("display.variant")._msuf2OnValueChanged(name)
+                WithEdit(field.id, typed and field.edit or nil, function(box)
+                    if refresh then mw:RunTimers() end
+                    MW.FireScript(box, "OnEscapePressed")
+                    local expected = typed and other or saved
+                    assert(box:GetText() == tostring(expected[field.key]), field.id .. " restored the old variant after early focus")
+                end)
+                Control("display.save"):Click()
+                mw:RunTimers()
+                assert(F.Equal(variants.Find(db, "Other").conditions.display, other), field.id .. " changed Other")
+                assert(F.Equal(variants.Find(db, "Desk").conditions.display, saved), field.id .. " changed Desk")
+            end
+        end
+        SelectVariant("Desk")
+    end
+    Edit("display.name", "Current layout", "OnEnterPressed")
+    WithEdit("display.name", "Pending layout", function(box)
+        SelectVariant("Other")
+        assert(box:HasFocus() and box:GetText() == "Pending layout", "variant switch disrupted a separate draft")
+        MW.FireScript(box, "OnEscapePressed")
+        assert(box:GetText() == "Current layout", "variant switch reset the layout name")
+    end)
+    Edit("display.name", "", "OnEnterPressed")
+    local keyboardFocus = mw.env.GetCurrentKeyBoardFocus
+    local foreign = { ClearFocus = function() error("variant switch cleared an unrelated edit box") end }
+    mw.env.GetCurrentKeyBoardFocus = function() return foreign end
+    SelectVariant("Desk")
+    mw.env.GetCurrentKeyBoardFocus = keyboardFocus
+    Edit("display.name", "Discard layout", "OnEscapePressed")
+    Control("display.record"):Click()
+    assert(not variants.RecordingName(), "a cancelled name started a recording")
+    assert(variants.Replace(db, original))
+    if flavor == "Mainline" then
+        local api, spec = mw.core.PublicGlobals, mw.core.Specialization
+        local getIndex, getInfo = spec.GetSpecialization, spec.GetSpecializationInfo
+        local source, target = mw.env.MSUF_ActiveProfile, "Display switch"
+        local profiles = mw.env.MSUF_GlobalDB.profiles
+        assert(not profiles[target] and not api.MSUF_GetSpecProfile(63) and not api.MSUF_IsSpecAutoSwitchEnabled())
+        local current = 62
+        spec.GetSpecialization = function() return 1 end
+        spec.GetSpecializationInfo = function() return current end
+        api.MSUF_SetSpecProfile(63, target)
+        api.MSUF_SetSpecAutoSwitchEnabled(true)
+        local id, enter, escape = "display.name", "OnEnterPressed", "OnEscapePressed"
+        local function SwitchProfile(beforeRefresh)
+            current = 63
+            MW.FireScript(api.MSUF_SpecProfileEventFrame, "OnEvent", "PLAYER_SPECIALIZATION_CHANGED", "player")
+            if not beforeRefresh then mw:RunTimers() end
+            assert(mw.env.MSUF_ActiveProfile == target and M.EnsureDB() == profiles[target] and M.EnsureDB() ~= db)
+        end
+        local function SwitchLayout(beforeRefresh, draft, typed, key, expected, again)
+            profiles[target] = M.DeepCopy(db)
+            Edit(id, "Old layout", enter)
+            if draft == nil then
+                assert(not Control(id):HasFocus())
+                SwitchProfile(beforeRefresh)
+                Edit(id, nil, key)
+            else
+                WithEdit(id, draft, function(box, _, set)
+                    SwitchProfile(beforeRefresh)
+                    assert(Control(id) == box and box:IsVisible() and box:HasFocus())
+                    assert(box:GetText() == (beforeRefresh and draft or ""))
+                    if typed then
+                        set(box, typed)
+                        MW.FireScript(box, "OnTextChanged", true)
+                    end
+                    MW.FireScript(box, key)
+                end)
+            end
+            if again then again() end
+            local shown = Control(id):GetText()
+            assert(Control("display.record"):IsEnabled())
+            Control("display.record"):Click()
+            assert(not variants.Find(M.EnsureDB(), "Old layout"), "recorded the previous profile's layout name")
+            assert(not variants.Find(M.EnsureDB(), "Temporary layout"), "recorded the discarded edit")
+            assert(variants.RecordingName() == expected, "wrong layout after profile switch")
+            if expected then
+                assert(shown == expected and variants.Find(M.EnsureDB(), expected) and variants.CancelRecording())
+            else
+                assert(not variants.Find(M.EnsureDB(), "New layout"), "a discarded layout was stored")
+                if beforeRefresh then mw:RunTimers() else assert(shown == "") end
+                assert(Control("display.name"):GetText() == "")
+            end
+            current = 62
+            assert(api.MSUF_SwitchProfile(source))
+            mw:RunTimers()
+            assert(M.EnsureDB() == db)
+        end
+        local function CancelAgain() Edit(id, nil, escape) end
+        for _, early in ipairs({ true, false }) do
+            SwitchLayout(early, "", nil, escape)
+            SwitchLayout(early, "Discarded layout", nil, escape)
+            SwitchLayout(early, "Discarded layout", "New layout", escape)
+            SwitchLayout(early, "Discarded layout", "New layout", enter, "New layout")
+            SwitchLayout(early, "Discarded layout", "New layout", enter, "New layout", CancelAgain)
+            SwitchLayout(early, "", "New layout", enter, "New layout", function() Edit(id, "Temporary layout", escape) end)
+            SwitchLayout(early, "", nil, escape, nil, CancelAgain)
+            SwitchLayout(early, nil, nil, escape)
+            SwitchLayout(early, "", nil, escape, "New layout", function()
+                Edit(id, "New layout", enter)
+                CancelAgain()
+            end)
+        end
+        api.MSUF_SetSpecAutoSwitchEnabled(false)
+        api.MSUF_SetSpecProfile(63, nil)
+        profiles[target] = nil
+        spec.GetSpecialization, spec.GetSpecializationInfo = getIndex, getInfo
+    end
 end
 local saved = W.Points()[1]
 mw.world:LoadFile(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileWorkbench.lua", "MidnightSimpleUnitFrames", mw.core)
@@ -796,6 +1056,17 @@ for _, widget in ipairs(page.searchWidgets) do
     if widget._msufWorkbenchInputHooked == true and record and record.controlId:sub(-12) == "version.name" then draft = widget break end
 end
 assert(draft, "the pooled draft input is missing")
+local defaultLabel = W.Points(true)[1].label
+Edit("version.name", "Discard point", "OnEscapePressed")
+Control("version.save"):Click()
+mw:RunTimers()
+assert(W.Points(true)[1].label == defaultLabel, "Escape lost the default restore point label")
+Edit("version.name", "Named", "OnEnterPressed")
+Edit("version.name", "", "OnEnterPressed")
+Edit("version.name", "Discard point", "OnEscapePressed")
+Control("version.save"):Click()
+mw:RunTimers()
+assert(W.Points(true)[1].label == "", "Escape replaced a deliberately cleared name with the default")
 draft:SetText("Pooled draft")
 -- The first hook of a script without a handler becomes the handler.
 local function DraftHandlers()
@@ -804,7 +1075,6 @@ local function DraftHandlers()
 end
 local draftHandler, draftHooks = DraftHandlers()
 assert(draftHandler, "the draft input follows no typing")
-local MW = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 MW.FireScript(draft, "OnTextChanged", true)
 local setText, draftWrites = draft.SetText, 0
 draft.SetText = function(self, ...)
@@ -817,6 +1087,10 @@ assert(draftWrites == 0 and draft:GetText() == "Pooled draft", "an unchanged dra
 local handlerNow, hooksNow = DraftHandlers()
 assert(handlerNow == draftHandler and hooksNow == draftHooks, "pooled input accumulated text-change handlers")
 draft.SetText = setText
+Edit("version.name", "Discard point", "OnEscapePressed")
+Control("version.save"):Click()
+mw:RunTimers()
+assert(W.Points(true)[1].label == "Pooled draft", "Save used a cancelled restore point name")
 -- Deleting a restore point asks first; only the answer deletes it.
 local function HasPoint(id)
     for _, point in ipairs(W.Points(true)) do if point.id == id then return true end end
@@ -892,8 +1166,13 @@ do
             and Control("sync.field.search"):GetText() == "player", why)
     end
     Draft("opening a review lost the sync draft")
-    W.ReviewImport = function() return nextReview end
-    assert(M.ProfileWorkbenchUI.ReviewImport("replacement-review-fixture"))
+    W.ReviewImport = function()
+        nextReview = assert(W.ReviewSnapshot(nextAfter, "Replacement review"))
+        return nextReview
+    end
+    RestartFilteredReview("review", function()
+        assert(M.ProfileWorkbenchUI.ReviewImport("replacement-review-fixture"))
+    end)
     W.ReviewImport = prepareImport
     mw:RunTimers()
     Draft("rechecking the same import lost the sync draft")
@@ -914,6 +1193,8 @@ do
         mw:RunTimers()
     end
     Filter(M.ProfileVariantPage.FieldLabel(nextReview.changes[1].path))
+    CancelFilter("review", false)
+    CancelFilter("review", true)
     assert(Control("sync.module.colors"):GetChecked() and Control("sync.group.name"):GetText() == "Unsaved team",
         "review lost the unsaved sync draft")
     assert(Control("review.change"):GetValue() == 1, "the selected change was filtered out")
@@ -952,6 +1233,9 @@ do
         mw:RunTimers()
         assert(Control("review.change"):GetValue() == first, "paging edits the wrong row")
     end
+    Edit("review.find", nil, "OnEscapePressed")
+    mw:RunTimers()
+    assert(Control("review.change"):GetValue() == 201, "Escape without editing reset review paging")
     assert(Control("sync.module.colors"):GetChecked() and Control("sync.group.name"):GetText() == "Unsaved team",
         "paging the review lost the sync draft")
     assert(not Control("review.next"):IsEnabled() and #Control("review.change").values == 1)
@@ -1038,6 +1322,8 @@ do
     page = M.cache.opt_colors
     Control("accessibility.review"):Click()
     mw:RunTimers()
+    CancelFilter("accessibility.review", true)
+    RestartFilteredReview("accessibility.review", function() Control("accessibility.review"):Click() end)
     local apply = Control("accessibility.review.apply")
     local old, commit, accepted = apply:GetScript("OnClick"), W.CommitReview
     W.CommitReview = function(review) accepted = review return true end
