@@ -271,8 +271,7 @@ local function AddSources(parts, scope, sources)
             end
         end
         -- The two live-preview switches of the Dispel cards have no saved key, so the catalog lists none (and none on a client without the core hook).
-        -- A frame without the cards (their switches) has nothing to preview.
-        if source.id == "Dispel" and part.switches then
+        if source.id == "Dispel" and scope ~= "all frames" then
             for _, setting in ipairs(M.EditorSpecs.DispelPreviewSettings(scope)) do part.settings[#part.settings + 1] = setting end
         end
     end

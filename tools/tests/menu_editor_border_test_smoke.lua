@@ -115,7 +115,7 @@ for _, scope in ipairs(scopes) do
             assert(setting.kind == "toggle" and setting.savedKey:find("BorderTest$"), scope .. " " .. kind.id .. ": the test setting lost its identity")
         end
     end
-    -- What hangs on a border goes with it: its rules, its size and rank, the card previews and the Dispel home.
+    -- What hangs on a border goes with it: its rules, its size and rank. The separate overlay and icon previews keep their routes.
     local none = NEVER.aggro[scope] and NEVER.dispel[scope]
     for _, id in ipairs({ "highlight.border.thickness", "highlight.priority.enabled", "highlight.priority.order.order" }) do
         assert(select(3, Find(ui, Control(id))) == (none and 0 or 1), scope .. ": wrong count of " .. id)
@@ -124,7 +124,12 @@ for _, scope in ipairs(scopes) do
         assert(select(3, Find(ui, Control(id))) == (NEVER.dispel[scope] and 0 or 1), scope .. ": wrong count of " .. id)
     end
     if scope ~= "all frames" then
-        assert((ui.homes.byKey.Dispel == nil) == (NEVER.dispel[scope] == true), scope .. ": wrong Dispel home")
+        local previews = (scope == "party" or scope == "raid") and {} or M.EditorSpecs.DispelPreviewSettings(scope)
+        local home = not NEVER.dispel[scope] or #previews > 0
+        assert((ui.homes.byKey.Dispel ~= nil) == home, scope .. ": wrong Dispel home")
+        for _, preview in ipairs(previews) do
+            assert(select(3, Find(ui, preview.control)) == 1, scope .. ": missing " .. preview.control)
+        end
     end
     -- Without them the border home starts at the first section that has a row here, and opens it.
     if none then
