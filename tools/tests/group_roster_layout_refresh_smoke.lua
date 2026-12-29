@@ -453,10 +453,15 @@ do
     for _, case in ipairs({ { "joined a party", { "player", "party1", "party2" }, "party: 0 samples, 3 real frames" },
         { "party grew", { "player", "party1", "party2", "party3" }, "party: 0 samples, 4 real frames" },
         { "party became a raid", 10, "raid: 0 samples, 10 real frames" }, { "raid grew", 30, "raid: 0 samples, 30 real frames" },
-        { "left the raid", { "player" }, "raid: 40 samples, 0 real frames" } }) do
-        local label, members, expected = unpack(case)
+        { "left the raid", { "player" }, "raid: 40 samples, 0 real frames" },
+        { "alone with Show while solo", { "player" }, "party: 0 samples, 1 real frames", "showSolo" },
+        { "in a raid with Show Party Frames in Raid", 30, "party: 0 samples, 5 real frames", "showPartyInRaid", { 2, 3, 4, 5 } },
+        { "alone in a raid group without the own frame", 30, "party: 4 samples, 0 real frames", "showPartyInRaid", {}, false } }) do
+        local label, members, expected, option, peers, ownFrame = unpack(case)
+        party.showSolo, party.showPartyInRaid = option == "showSolo", option == "showPartyInRaid"
+        party.showPlayer = ownFrame ~= false
         public.MSUF_EM2_ShowGFPopup("raid")
-        if type(members) == "number" then h:SetRaid(members) else h:SetRoster(members) end
+        if type(members) == "number" then h:SetRaid(members, peers) else h:SetRoster(members) end
         Settle()
         local changed, popup = Picture(), nil
         for _, frame in ipairs(h.widgets.frames) do
@@ -469,7 +474,29 @@ do
         editMode.State.Exit("test")
         h:RunDeferred()
         Open()
+        public.MSUF_EM2_ShowGFPopup("raid") -- raid samples come with the popup
+        Settle()
         assert(Picture() == changed, ("Edit Mode open, %s:\n  %s\nopened after that:\n  %s"):format(label, changed, Picture()))
+    end
+    party.showPlayer, party.showPartyInRaid = true, false
+    -- Hide in Housing takes the real frames away on a plot and gives them back; Edit Mode swaps its samples with them.
+    if h.core.Client.SupportsEvent("HOUSE_PLOT_ENTERED") then
+        local housing, onPlot = h.env.C_Housing, false
+        h.env.C_Housing = { IsInsideHouseOrPlot = function() return onPlot end }
+        party.showSolo, party.hideInHousing = true, true
+        h:SetRoster({ "player" })
+        GF.RefreshAll()
+        Settle()
+        for _, step in ipairs({ { true, "HOUSE_PLOT_ENTERED", "party: 5 samples, 0 real frames" },
+            { false, "HOUSE_PLOT_EXITED", "party: 0 samples, 1 real frames" } }) do
+            onPlot = step[1]
+            h:Event(step[2])
+            h:RunDeferred()
+            assert(Picture():find(step[3], 1, true), ("Edit Mode open, %s: %s"):format(step[2], Picture()))
+        end
+        party.showSolo, party.hideInHousing, h.env.C_Housing = false, false, housing
+        GF.RefreshAll()
+        Settle()
     end
     -- Scale mode "By group size": a sample is as large as the frames of the group it shows, whatever group the player is in, and
     -- its block stands at the saved position. Party Frames shown beside a raid take the raid's step, and so do their samples.
@@ -496,12 +523,19 @@ do
         Settle()
         for _, sample in ipairs(samples) do
             local kind, count, width, height = unpack(sample)
-            local frame, box = GF._previewFrames[kind][1], editMode.Movers.Get("gf_" .. kind)
-            local label = ("Edit Mode in a group of %d%s, %s sample of %d players: "):format(members,
+            if kind ~= "party" then
+                public.MSUF_EM2_ShowGFPopup(kind)
+                Settle()
+            end
+            local frame, box = (GF._previewFrames[kind] or {})[1], editMode.Movers.Get("gf_" .. kind)
+            assert(frame or kind == "raid" and members > 1 or kind == "party" and peers, "no sample of " .. kind .. " in a group of " .. members)
+            local label = ("Edit Mode in a group of %d%s, %s block of %d players: "):format(members,
                 peers and " with Party Frames" or "", kind, count)
-            if kind == "raid" and members > 1 then
-                assert(not (frame and frame:IsShown()), label .. "drawn over the real raid")
-            else
+            if kind == "raid" and members > 1 or kind == "party" and peers then
+                assert(not (frame and frame:IsShown()), label .. "samples drawn over the real frames")
+                frame = kind == "party" and h:Children(GF.headers.party)[1]
+            end
+            if frame then
                 assert(frame:IsShown() and frame:GetWidth() == width and frame:GetHeight() == height,
                     ("%s%g x %g, not %d x %d"):format(label, frame:GetWidth(), frame:GetHeight(), width, height))
                 assert(box:GetWidth() == count / 5 * width and box:GetHeight() == 5 * height,
@@ -510,31 +544,39 @@ do
                     ("%sthe block stands at %g / %g"):format(label, box:GetLeft(), box:GetTop() - h.env.UIParent:GetHeight()))
             end
         end
-        local real = 0
-        GF.ForEachHeader("party", function(header)
-            for index, button in ipairs(header:IsShown() and h:Children(header) or {}) do
-                local sample = GF._previewFrames.party[index]
-                if button:IsShown() then
-                    real = real + 1
-                    assert(button.MSUFSpec.auras.rosterStep == 0.70
-                        and sample.MSUFSpec.auras.rosterStep == button.MSUFSpec.auras.rosterStep,
-                        "the party sample beside the raid used a five-member aura scale")
-                    assert(button:GetWidth() == sample:GetWidth() and button:GetHeight() == sample:GetHeight()
-                        and button:GetLeft() == sample:GetLeft() and button:GetTop() == sample:GetTop(),
-                        ("party frame %d beside the raid is %g x %g, its sample %g x %g or somewhere else"):format(index, button:GetWidth(),
-                            button:GetHeight(), sample:GetWidth(), sample:GetHeight()))
-                end
-            end
-        end)
-        assert(real == (peers and 5 or 0), ("%d real party frames in a group of %d"):format(real, members))
     end
+    -- The menu's party preview takes the place of the real Party Frames beside the raid: same size, same place, same aura step.
+    local real = {}
+    for _, button in ipairs(h:Children(GF.headers.party)) do
+        assert(button:IsShown() and button.MSUFSpec.auras.rosterStep == 0.70, "the party frames beside the raid miss its aura step")
+        real[#real + 1] = { button:GetLeft(), button:GetTop(), button:GetWidth(), button:GetHeight() }
+    end
+    assert(#real == 5, #real .. " real party frames beside the raid")
+    editMode.State.Exit("test")
+    h:RunDeferred()
+    public.MSUF2_GFPagePreviewActive = true
+    GF.ShowPreview("party", 5)
+    h:RunDeferred()
+    for index, place in ipairs(real) do
+        local sample = GF._previewFrames.party[index]
+        assert(sample.MSUFSpec.auras.rosterStep == 0.70, "the party sample beside the raid used a five-member aura scale")
+        assert(sample:GetLeft() == place[1] and sample:GetTop() == place[2] and sample:GetWidth() == place[3]
+            and sample:GetHeight() == place[4], ("party sample %d beside the raid is %g x %g, its frame %g x %g or somewhere else"):format(
+                index, sample:GetWidth(), sample:GetHeight(), place[3], place[4]))
+    end
+    -- Edit Mode opened over that preview brings the retired block back instead of drawing samples in its place.
+    GF.UpdateGroupVisibility()
+    assert(not GF.headers.party, "the menu preview does not take the place of the real party")
+    Open()
+    assert(Picture():find("party: 0 samples, 5 real frames", 1, true), "Edit Mode opened over the menu preview: " .. Picture())
+    editMode.State.Exit("test")
+    h:RunDeferred()
+    public.MSUF2_GFPagePreviewActive = nil
     party.auras.dynamicScale = oldDynamicScale
     party.showPartyInRaid = false
     for index, values in ipairs(saved) do
         for key, value in pairs(values) do GF.GetConf(samples[index][1])[key] = value[1] end
     end
-    editMode.State.Exit("test")
-    h:RunDeferred()
     for key in pairs(tiers) do raid[key] = nil end
     -- Combat closes Edit Mode: the live block stands where it stands outside Edit Mode, in the fight and after it.
     local function Place()
