@@ -464,6 +464,52 @@ for _, refused in ipairs({ { "21562", "Already in this list." }, { "no such spel
     assert(whitelist.input:GetText() == refused[1] and whitelist.says(refused[2]), "a refused add lost its text or its reason: " .. refused[1])
     assert(stored() == after and #whitelist.lines == 1, "a refused add changed the list")
 end
+-- The full editor's container lists keep the text and give the same reasons in the menu's status line.
+do
+    local show, said = M.ShowStatusFeedback, nil
+    M.ShowStatusFeedback = function(text) said = text end
+    local function Tracked()
+        local list = {}
+        for index, container in pairs(db.auras3.customContainers.perUnit.target.items) do
+            if (container.spellIDs or "") ~= "" then list[#list + 1] = index .. ":" .. container.spellIDs end
+        end
+        return table.concat(list, " ")
+    end
+    local function Refuse(title, inputID, addID, value, want)
+        local entry = open("target", title)
+        local box = control(entry, inputID)
+        box:SetText(value)
+        said = nil
+        control(entry, addID):Click("LeftButton")
+        mw:RunTimers()
+        assert(said == want and box:GetText() == value and Tracked() == "2:21562",
+            ("%s, %s: said %s, kept %s"):format(title, value, tostring(said), tostring(box:GetText())))
+    end
+    local input, add = ".custom-container.whitelist.input", ".custom-container.custom2.whitelist.add"
+    Refuse("Custom container 2", input, add, "21562", "Already in this list.")
+    Refuse("Custom container 2", input, add, "no such spell", "No spell found for this ID, link or name.")
+    input, add = ".custom-container.target-dots.custom-id", ".dots.custom-id.add"
+    Refuse("Dots on target", input, add, "no such spell", "No spell found for this ID, link or name.")
+    -- The curated DoT list adds its choice once.
+    local dots = open("target", "Dots on target")
+    local track = control(dots, ".dots.add")
+    said = nil
+    track:Click("LeftButton")
+    mw:RunTimers()
+    assert(said == nil, "a tracked DoT was refused: " .. tostring(said))
+    track:Click("LeftButton")
+    mw:RunTimers()
+    assert(said == "Already in this list.", "a second Track DoT said " .. tostring(said))
+    M.ShowStatusFeedback = show
+    assert(M.Undo())
+    mw:RunTimers()
+    assert(Tracked() == "2:21562", "Undo kept the tracked DoT")
+    db.auras3.customContainers.perUnit.target.items[4] = nil -- the empty Dots on target record the add asked for
+    M.SyncExternalHistoryState()
+    assert(stored() == after)
+    open("target", "Custom container 2")
+    M.cache.uf_editor.editorUI.auraListTool.back:Click("LeftButton")
+end
 -- A unit blacklist checks the entry against the frame's auras, in the words of the full editor, and leaves the verdict for it.
 local found = Model.FindLiveBlacklistAura
 Model.FindLiveBlacklistAura = function() return { status = "mismatch", suggestID = 99, suggestName = "Other" } end
