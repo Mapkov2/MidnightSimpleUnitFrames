@@ -401,6 +401,11 @@ local function RestoreProfileRouting(snapshot)
         gdb.char[routing.key] = char
     end
     if routing.existed then
+        -- A step can name a profile that was deleted or renamed since: no assignment to it comes back.
+        local map = routing.specProfileMap
+        for slot, name in pairs(type(map) == "table" and map or {}) do
+            if type(gdb.profiles[name]) ~= "table" then map[slot] = nil end
+        end
         char.specAutoSwitch = routing.specAutoSwitch
         char.specProfileMap = DeepCopy(routing.specProfileMap)
     else
