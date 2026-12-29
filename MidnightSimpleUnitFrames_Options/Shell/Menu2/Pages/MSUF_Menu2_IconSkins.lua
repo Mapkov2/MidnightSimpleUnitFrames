@@ -1161,11 +1161,7 @@ local function BuildCustomLook(P, b, section)
             return floor(((tonumber(type(c) == "table" and c[4] or 1) or 1) * 100) + 0.5)
         end,
         function(value)
-            local c = Model.ReadSharedAppearanceValue("buff", "styleBorderColor", BORDER_DEFAULT)
-            c = type(c) == "table" and c or BORDER_DEFAULT
-            local nextColor = { c[1] or 0, c[2] or 0, c[3] or 0, (tonumber(value) or 100) / 100 }
-            if Model.WriteAllSharedAppearanceValue then Model.WriteAllSharedAppearanceValue("styleBorderColor", nextColor)
-            else Model.WriteSharedAppearanceValue("buff", "styleBorderColor", nextColor) end
+            Model.WriteAllSharedAppearanceColor("styleBorderColor", BORDER_DEFAULT, nil, nil, nil, (tonumber(value) or 100) / 100)
             P.Queue(borderAlpha, "AURAS3_ICON_STYLE_BORDER_COLOR")
         end,
         Meta("custom-look.border-alpha", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderColor"))
@@ -1191,11 +1187,7 @@ local function BuildCustomLook(P, b, section)
             return floor(((tonumber(type(c) == "table" and c[4] or 0.8) or 0.8) * 100) + 0.5)
         end,
         function(value)
-            local c = Model.ReadSharedAppearanceValue("buff", "styleShadowColor", SHADOW_DEFAULT)
-            c = type(c) == "table" and c or SHADOW_DEFAULT
-            local nextColor = { c[1] or 0, c[2] or 0, c[3] or 0, (tonumber(value) or 80) / 100 }
-            if Model.WriteAllSharedAppearanceValue then Model.WriteAllSharedAppearanceValue("styleShadowColor", nextColor)
-            else Model.WriteSharedAppearanceValue("buff", "styleShadowColor", nextColor) end
+            Model.WriteAllSharedAppearanceColor("styleShadowColor", SHADOW_DEFAULT, nil, nil, nil, (tonumber(value) or 80) / 100)
             P.Queue(shadowAlpha, "AURAS3_ICON_STYLE_SHADOW_COLOR")
         end,
         Meta("custom-look.shadow-alpha", nil, "auras3.shared.appearanceIconStyles.buff.styleShadowColor"))

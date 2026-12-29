@@ -373,6 +373,12 @@ local function CreateIconStyleApply(StyleState, iconStyleGates)
         -- The runtime apply repaints the preview itself.
         if previewOnly == true then RefreshStylePreview() else ApplyIconStyleRuntime(reason) end
     end
+    -- A channel left out (nil) stays each written type's own.
+    local function IconStyleWriteColor(key, default, r, g, b, a, reason, previewOnly)
+        if StyleState.writeAll then Model.WriteAllSharedAppearanceColor(key, default, r, g, b, a)
+        else Model.WriteSharedAppearanceColor(appearanceKind, key, default, r, g, b, a) end
+        if previewOnly == true then RefreshStylePreview() else ApplyIconStyleRuntime(reason) end
+    end
     local function FlushIconStyleApply()
         if not iconStyleApplyPending then return end
         iconStyleApplyPending = nil
@@ -418,7 +424,8 @@ local function CreateIconStyleApply(StyleState, iconStyleGates)
             FlushIconStyleApply()
         end
     end
-    return ApplyIconStyleRuntime, IconStyleWrite, FlushIconStyleApply, ScheduleIconStyleReleaseApply, QueueIconStyleApply
+    return ApplyIconStyleRuntime, IconStyleWrite, IconStyleWriteColor, FlushIconStyleApply, ScheduleIconStyleReleaseApply,
+        QueueIconStyleApply
 end
 -- Each written type's own stored color or its absence: Cancel must not hand the read type's color to the others.
 local function IconStyleColorState(kinds, colorKey, reason, Apply)
@@ -447,7 +454,7 @@ local function IconStyleColorState(kinds, colorKey, reason, Apply)
     end
 end
 -- One RGB target of the Icon Border & Shadow ::: picker; alpha stays on its slider.
-local function IconStyleColorTarget(label, historyLabel, colorKey, defaultColor, reason, ReadColor, Write, kinds, Apply)
+local function IconStyleColorTarget(label, historyLabel, colorKey, defaultColor, reason, ReadColor, WriteColor, kinds, Apply)
     local captureState, restoreState = IconStyleColorState(kinds, colorKey, reason, Apply)
     return {
         label = label,
@@ -456,10 +463,7 @@ local function IconStyleColorTarget(label, historyLabel, colorKey, defaultColor,
             local c = ReadColor(colorKey, defaultColor)
             return c[1] or 0, c[2] or 0, c[3] or 0
         end,
-        setRGB = function(r, g, blue)
-            local c = ReadColor(colorKey, defaultColor)
-            Write(colorKey, { r, g, blue, c[4] or defaultColor[4] }, reason)
-        end,
+        setRGB = function(r, g, blue) WriteColor(colorKey, defaultColor, r, g, blue, nil, reason) end,
         captureState = captureState, restoreState = restoreState,
         defaultR = 0, defaultG = 0, defaultB = 0,
     }
@@ -482,7 +486,7 @@ function Parts.IconStyleColorOptions(kind, refreshPreview)
     local writeAll = kind == "all" or kind == nil
     local readKind = writeAll and "buff" or kind
     local kinds = writeAll and Model.ALL_APPEARANCE_KINDS or { readKind }
-    local Apply, IconStyleWrite = CreateIconStyleApply(
+    local Apply, _, IconStyleWriteColor = CreateIconStyleApply(
         { appearanceKind = readKind, writeAll = writeAll, RefreshStylePreview = refreshPreview or Idle }, { Apply = Idle })
     local function ReadColor(colorKey, defaultColor)
         local c = type(Model.ReadSharedAppearanceValue) == "function"
@@ -498,9 +502,9 @@ function Parts.IconStyleColorOptions(kind, refreshPreview)
         getTargets = function()
             return {
                 IconStyleColorTarget("Icon Border Color", "Aura icon border color", "styleBorderColor",
-                    ICON_STYLE_BORDER_DEFAULT, "AURAS3_ICON_STYLE_BORDER_COLOR", ReadColor, IconStyleWrite, kinds, Apply),
+                    ICON_STYLE_BORDER_DEFAULT, "AURAS3_ICON_STYLE_BORDER_COLOR", ReadColor, IconStyleWriteColor, kinds, Apply),
                 IconStyleColorTarget("Icon Shadow Color", "Aura icon shadow color", "styleShadowColor",
-                    ICON_STYLE_SHADOW_DEFAULT, "AURAS3_ICON_STYLE_SHADOW_COLOR", ReadColor, IconStyleWrite, kinds, Apply),
+                    ICON_STYLE_SHADOW_DEFAULT, "AURAS3_ICON_STYLE_SHADOW_COLOR", ReadColor, IconStyleWriteColor, kinds, Apply),
             }
         end,
     }

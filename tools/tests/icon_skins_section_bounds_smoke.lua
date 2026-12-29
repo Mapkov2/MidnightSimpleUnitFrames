@@ -655,6 +655,20 @@ do
     for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
         for i = 1, 4 do assert(Color(kind)[i] == channels[kind][i], "Undo gave " .. kind .. " the color of another aura type") end
     end
+    -- An opacity slider sets only the opacity of every type and the color dots only its color.
+    local function Check(write, from, to, expected, what)
+        write()
+        Settle()
+        for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+            for i = 1, 4 do
+                local value = i >= from and i <= to and expected[i] or channels[kind][i]
+                assert(math.abs(Color(kind)[i] - value) < .001, what .. " changed more than its own channels of " .. kind)
+            end
+            model.WriteSharedAppearanceValue(kind, "styleBorderColor", channels[kind])
+        end
+    end
+    Check(function() World.FireScript(Field("custom-look.border-alpha"), "OnValueChanged", 44) end, 4, 4, { [4] = .44 }, "Border opacity")
+    Check(function() customColors[1].setRGB(.7, .8, .9) end, 1, 3, { .7, .8, .9 }, "Icon Border Color")
 end
 -- The same for a color written to all boss frames.
 if mw.core.Client.SupportsUnit("boss") then

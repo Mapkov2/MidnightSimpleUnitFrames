@@ -28,6 +28,20 @@ local function AttachGlobalAppearanceWriters(Model)
         end
         return changed
     end
+    --- A channel left out (nil) stays the kind's own: an opacity slider keeps each kind's color, a color pick its opacity.
+    function Model.WriteSharedAppearanceColor(kind, key, default, r, g, b, a)
+        local own = Model.ReadSharedAppearanceValue(kind, key, default)
+        if type(own) ~= "table" then own = default end
+        return Model.WriteSharedAppearanceValue(kind, key,
+            { r or own[1] or default[1], g or own[2] or default[2], b or own[3] or default[3], a or own[4] or default[4] })
+    end
+    function Model.WriteAllSharedAppearanceColor(key, default, r, g, b, a)
+        local changed = false
+        for i = 1, #ALL_APPEARANCE_KINDS do
+            if Model.WriteSharedAppearanceColor(ALL_APPEARANCE_KINDS[i], key, default, r, g, b, a) then changed = true end
+        end
+        return changed
+    end
     function Model.WriteAllSharedAppearanceBool(key, value)
         return Model.WriteAllSharedAppearanceValue(key, value == true)
     end
@@ -64,7 +78,6 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
     local STYLE_SCOPES = Schema.STYLE_SCOPES
     local STYLE_SHARED_LAYOUT_KEYS = Schema.STYLE_SHARED_LAYOUT_KEYS
     local ClampNumber = Common.ClampNumber
-    local DeepCopy = Common.DeepCopy
     local NormalizeDebuffTypeBorderMode = Common.NormalizeDebuffTypeBorderMode
     local NormalizeKind = Common.NormalizeKind
     local NormalizeScope = Common.NormalizeScope
@@ -180,7 +193,7 @@ function Factories.Appearance(A3, Model, Schema, Common, Storage)
         if style[key] == value then return false end
         -- A color goes to several kinds in one write: each stores its own table, or an Undo, which restores saved tables in
         -- place, would write every kind's old color into the shared one.
-        style[key] = DeepCopy(value)
+        style[key] = Common.DeepCopy(value)
         return true
     end
 
