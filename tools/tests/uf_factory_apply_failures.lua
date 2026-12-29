@@ -297,13 +297,13 @@ Case("disabled", function()
     local frameWidth, frameHeight = target:GetWidth(), target:GetHeight()
     local point, relativePoint, x, y = spec.point, spec.relativePoint, spec.x, spec.y
     target:SetSize(0, 0)
-    target._msufWidth, target._msufHeight, target._msufPositionInitialized = nil, nil, nil
+    target._msufWidth, target._msufHeight, target._msufPoint = nil, nil, nil
     spec.enabled = false
     local result = one("target", { config = UF.Config })
     local aggregate = UF.Apply("target")
     assert(target:GetWidth() == (tonumber(width) or 220) and target:GetHeight() == (tonumber(height) or 34),
         "disabled frame did not keep its configured size for dependent anchors")
-    assert(target._msufPositionInitialized == true and target._msufPoint == (point or "CENTER")
+    assert(target._msufPoint == (point or "CENTER")
         and target._msufX == (tonumber(x) or 0) and target._msufY == (tonumber(y) or 0),
         "disabled frame did not keep its configured position for dependent anchors")
     spec.enabled, spec.width, spec.height = enabled, width, height

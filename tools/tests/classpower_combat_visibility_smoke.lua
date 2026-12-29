@@ -286,7 +286,7 @@ do
     CheckBelow(4, "reset place")
     assert(conf.detachedPowerBarOriginX, "reset free power saved no place")
 
-    -- Reloaded in combat: Player keeps scale 1 until the deferred scale write.
+    -- Reloaded in combat with a scale the frames do not wear yet: the scale write waits for the end of the fight.
     fixture, conf, CheckBelow = Login(function(profile) profile.general.msufUiScale = 0.7 end)
     fixture:EnterCombat()
     assert(fixture.UF.Apply("player") == false, "fixture applied Player in combat")
@@ -308,7 +308,7 @@ do
     fixture:RunTimers()
     CheckBelow(4, "late Player anchor")
     assert(conf.detachedPowerBarOriginX, "free power saved no place beside its late Player anchor")
-    -- The cached place brings back its own scale after power was laid out at the new one.
+    -- At its cached place Player takes a new scale like every other frame.
     local player, screen = fixture.UF.frames.player, fixture.env.UIParent
     local getCenter = player.GetCenter
     player.GetCenter = function(self)
@@ -317,14 +317,14 @@ do
     Rescale(0.7)
     fixture.UF.RefreshPowerLayout("player")
     fixture:RunTimers()
-    assert(player:GetScale() == 1, "fixture did not hold Player at its cached place")
+    assert(player._msufLoadedFromScreenCache and player:GetScale() == 0.7, "fixture did not hold Player at its cached place")
     CheckKept("an unplaced Player anchor")
     player.GetCenter = nil
     fixture.env.LateFreePowerAnchor = nil
     Rescale(0.5)
     fixture.UF.RefreshPowerLayout("player")
     fixture:RunTimers()
-    assert(player:GetScale() == 1, "fixture did not hold Player at its cached place again")
+    assert(player._msufLoadedFromScreenCache and player:GetScale() == 0.5, "fixture did not hold Player at its cached place again")
     CheckKept("a missing Player anchor")
 
     fixture, conf, CheckBelow, CheckKept = Login(function(profile, saved)

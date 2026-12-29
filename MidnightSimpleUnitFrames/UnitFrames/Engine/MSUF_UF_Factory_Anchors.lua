@@ -3,7 +3,7 @@ local _, MSUF = ...
 MSUF.UFModuleFactories = MSUF.UFModuleFactories or {}
 
 MSUF.UFModuleFactories.FactoryAnchors = function(
-  COOLDOWN_ANCHORS, CreateFrame, ExportPublic, Factory, InCombat, PixelLayoutRegion, UF, UIParent, issecretvalue, type,
+  CreateFrame, ExportPublic, Factory, InCombat, PixelLayoutRegion, UF, UIParent, issecretvalue, type,
     IsCooldownViewerAnchor, ResolveCooldownViewerAnchor, IsCooldownViewerAnchorFrameUsable, AnchorDependsOn, AnchorHasResolvedCenter
 )
 
@@ -207,10 +207,11 @@ local function EnableScreenClamp(frame)
   return true
 end
 
+-- Every anchor by name can go missing, except another unit frame.
 local function ShouldCacheScreenPosition(spec, requestedAnchor)
   return type(spec and spec.anchorFrameName) == "string"
     and spec.anchorFrameName ~= ""
-    or COOLDOWN_ANCHORS[requestedAnchor] == true
+    or requestedAnchor ~= nil and UF.frames[requestedAnchor] == nil
 end
 
 return AnchorWouldCreateCycle, AttachUnitExternalAnchorProxy, CanonicalAnchorFrameName, CooldownAnchorSupported, EnableScreenClamp,

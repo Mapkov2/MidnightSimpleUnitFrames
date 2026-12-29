@@ -994,9 +994,9 @@ local function CacheDraggedUnitPosition(key)
         local frame = uf.frames[units[i]]
         if frame then
             local spec = uf.Config.GetSpec(units[i])
-            local _, missing = uf.Factory.ResolveAnchor(spec, frame)
+            local _, missing, name = uf.Factory.ResolveAnchor(spec, frame)
             if missing then
-                MSUF.Require("MSUF_CacheUnitFrameScreenPosition", CALLER)(frame, key, units[i], spec.point)
+                MSUF.Require("MSUF_CacheUnitFrameScreenPosition", CALLER)(frame, key, units[i], spec.point, name, spec.x, spec.y)
             end
         end
     end

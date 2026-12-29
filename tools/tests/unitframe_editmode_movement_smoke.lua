@@ -150,6 +150,7 @@ local function NativeGeometry(region)
     region.GetRight = function(self) local x=self:GetCenter(); return x and x+self:GetWidth()/2 end
     region.GetBottom = function(self) local _,y=self:GetCenter(); return y and y-self:GetHeight()/2 end
     region.GetTop = function(self) local _,y=self:GetCenter(); return y and y+self:GetHeight()/2 end
+    region.GetRect = function(self) return self:GetLeft(),self:GetBottom(),self:GetWidth(),self:GetHeight() end
 end
 NativeGeometry(frame)
 local function CenterUI(region)
@@ -332,7 +333,6 @@ for _,case in ipairs(cases) do
         core.UF.Factory.ForceReanchor(key)
     end
     if case.missingAnchor then
-        Public("MSUF_CacheUnitFrameScreenPosition")(frame,key,UnitToken(key),conf.point)
         env.MovementGlobalAnchor=false
         core.UF.Factory.ForceReanchor(key)
         Check(frame._msufLoadedFromScreenCache==true,case.name .. ": missing provider did not restore its saved screen position")
