@@ -916,18 +916,15 @@ function CP.RefreshDruidFormStack(relaid, editMode)
 end
 
 local PHP
-local CP_PlayerHPRefresh = CP_Noop
+local CP_PlayerHPRefresh
 local CP_PlayerHPApplyFont = CP_Noop
 
 local function CP_PlayerHPNeedsRefresh()
     return PHP.visible == true or CPConfig.PlayerHPBarEnabled()
 end
 
---- The Player Health bar reads the class resource's width only when it lays itself out.
 function CP.RefreshClassWidthPlayerHP()
-    if PHP.visible and tostring(_cpDB.bars.playerHPBarWidthMode or "class"):lower() == "class" then
-        CP_PlayerHPRefresh(GetPlayerFrame())
-    end
+    MSUF.UF.PlayerHP.FollowWidth("class", GetPlayerFrame())
 end
 
 do

@@ -404,7 +404,7 @@ if flavor == "Mainline" then
     assert(#world.eventErrors == 0, world.eventErrors[1])
 end
 
--- A Player Health bar at the class resource's width follows a row that grows or shrinks with its maximum.
+-- A Player Health bar at the width of the class resource or of Player Power follows a source that grows or shrinks.
 if flavor == "Mainline" then
     local maximum = 5
     local world = Harness.New(root, flavor, { beforeBoot = function(harness)
@@ -467,6 +467,53 @@ if flavor == "Mainline" then
     maximum, writes = 5, 0
     MaximumChanged()
     assert(row:GetWidth() == 116 and health:GetWidth() == 90 and writes == 0, "a custom health bar width followed the resource")
+    -- At the width of the detached Player Power bar it follows that bar, whatever moved it: the class resource it matches or a
+    -- cooldown row.
+    local UF, player = world.UF, world.UF.Config.GetDB().player
+    world.env.MSUF_ClassPowerContainer = row -- the client publishes a named frame; the harness does not
+    rogueBars.playerHPBarWidthMode = "power"
+    player.showPowerBar, player.powerBarDetached = true, true
+    player.detachedPowerBarSyncClassPower, player.detachedPowerBarAnchorToClassPower = true, true
+    UF.Config.Refresh()
+    assert(UF.Apply("player"))
+    fullRefresh()
+    local power = UF.frames.player.targetPowerBar
+    local function PowerWidth(expected, why)
+        assert(power:GetWidth() == expected and health:GetWidth() == expected,
+            ("%s: Player Power %s, health %s, wants %d"):format(why, power:GetWidth(), health:GetWidth(), expected))
+    end
+    PowerWidth(116, "matched width, 5 combo points")
+    maximum = 7
+    MaximumChanged()
+    PowerWidth(164, "matched width, 7 combo points")
+    writes = 0
+    MaximumChanged()
+    assert(writes == 0, "an unchanged Player Power width resized the health bar")
+    local viewer = world.env.CreateFrame("Frame", "EssentialCooldownViewer", world.env.UIParent)
+    viewer:SetSize(210, 30)
+    viewer:Show()
+    world.env.EssentialCooldownViewer = viewer
+    rogueBars.detachedPowerBarWidthMode = "cooldown"
+    UF.Config.Refresh()
+    assert(UF.Apply("player"))
+    PowerWidth(210, "cooldown row")
+    viewer:SetWidth(250)
+    assert(UF.Elements.Power.RefreshDetachedExternalWidth(UF.frames.player, "EssentialCooldownViewer"))
+    PowerWidth(250, "wider cooldown row")
+    -- Back in the frame, the bar has the frame's width: the client answers it from the two anchors, the harness the last write.
+    local written, frame = power.GetWidth, UF.frames.player
+    power.GetWidth = function(self) return self:GetNumPoints() == 2 and frame:GetWidth() or written(self) end
+    player.powerBarDetached = false
+    UF.Config.Refresh()
+    assert(UF.Apply("player"))
+    PowerWidth(frame:GetWidth(), "attached to the frame again")
+    writes = 0
+    assert(UF.Apply("player"))
+    assert(writes == 0, "an attached power bar resized the health bar without a new width")
+    player.powerBarDetached = true
+    UF.Config.Refresh()
+    assert(UF.Apply("player"))
+    PowerWidth(250, "detached again")
     assert(#world.eventErrors == 0, world.eventErrors[1])
 end
 

@@ -111,6 +111,12 @@ function PlayerHP.Refresh(playerFrame)
     return applied
 end
 
+-- The bar reads its width source only in its own layout, so a source that took a new width reports it here.
+function PlayerHP.FollowWidth(source, owner)
+    if not PHP.visible or owner ~= PHP.owner then return end
+    if tostring(_cpDB.bars.playerHPBarWidthMode or "class"):lower() == source then PlayerHP.Refresh(owner) end
+end
+
 function PlayerHP.Hide()
     if Combat() then return Defer(true) end
     if PHP.frame and UF.attachedFrames[PHP.frame] then
