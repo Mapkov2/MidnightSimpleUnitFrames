@@ -23,6 +23,8 @@ local EMPTY_AURAS = {}
 -- members[unit][3] == false marks that occupant offline; transientOffline models
 -- UnitIsConnected answering false for every token while the roster is in flux.
 local transientOffline = false
+-- "target" and "focus" name a member of the group here.
+local watched = {}
 local instanceType, runtimeZoneReads = "raid", 0
 local h = Harness.New(root, flavor, { beforeBoot = function(h)
     h.env.type, h.env.issecretvalue = type, issecretvalue
@@ -91,6 +93,7 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
             end
         end
         if secret then return secretGUID end
+        unit = watched[unit] or unit
         return "Player-" .. (members[unit] and members[unit][1] or unit)
     end
     h.env.UnitClass = function(unit)
@@ -99,9 +102,10 @@ local h = Harness.New(root, flavor, { beforeBoot = function(h)
     end
     h.env.UnitIsPlayer = function() return true end
     h.env.UnitIsConnected = function(unit)
-        local member = members[unit]
+        local member = members[watched[unit] or unit]
         return member ~= nil and member[3] ~= false and not transientOffline
     end
+    h.env.UnitIsUnit = function(unit, other) return (watched[unit] or unit) == (watched[other] or other) end
     h.env.RAID_CLASS_COLORS = colors
     h.env.GetRaidRosterInfo = function(index)
         local member = members[h.units[index]]
@@ -746,6 +750,54 @@ local function OfflineWait()
     scheduler.ScheduleAfter, scheduler.CancelScheduled, h.widgets.GetTime = scheduleAfter, cancelScheduled, worldTime
 end
 OfflineWait()
+-- The highlight belongs to the watched member: hidden while they are offline, back when they return,
+-- and gone as soon as somebody else is watched.
+local function WatchedMemberReconnects()
+    conf.targetIndicator, conf.targetIndicatorStyle, conf.focusIndicator = true, "SOLID", true
+    GF.RefreshVisuals(kind, GF.DIRTY_VISUAL)
+    h:RunTimers()
+    local mage, warrior = FrameOf("Mage"):GetAttribute("unit"), FrameOf("Warrior"):GetAttribute("unit")
+    local function Connect(connected)
+        members[mage][3] = connected
+        h:Event("UNIT_CONNECTION", mage, connected)
+    end
+    for token, shownKey in pairs({ target = "_msufGFTargetVisualShown", focus = "_msufGFFocusVisualShown" }) do
+        local function Watch(unit)
+            watched[token] = unit
+            h:Event(token == "target" and "PLAYER_TARGET_CHANGED" or "PLAYER_FOCUS_CHANGED")
+        end
+        local function Highlighted(expected, label)
+            for _, child in ipairs(children) do
+                local unit = child:GetAttribute("unit")
+                assert((child[shownKey] == true) == (unit == expected),
+                    token .. ", " .. label .. ": wrong highlight on " .. members[unit][1])
+            end
+        end
+        for _, rosterFollows in ipairs({ false, true }) do
+            Connect(false)
+            Watch(mage)
+            Highlighted(nil, "offline member")
+            Connect(true)
+            Highlighted(mage, "member who came back")
+            if rosterFollows then
+                Roster()
+                Highlighted(mage, "roster update after the return")
+            end
+            Connect(false)
+            Highlighted(nil, "member who dropped again")
+            Connect(true)
+            Watch(warrior)
+            Highlighted(warrior, "somebody else after the return")
+            Watch(nil)
+            Highlighted(nil, "nobody")
+        end
+    end
+    Connect(false)
+    conf.targetIndicator, conf.targetIndicatorStyle, conf.focusIndicator = false, nil, false
+    GF.RefreshVisuals(kind, GF.DIRTY_VISUAL)
+    h:RunTimers()
+end
+WatchedMemberReconnects()
 -- A new slot must be born in the same native dispatch in the open world.
 -- The addon must still defer its protected layout pass until regen.
 local function EnterZone(location, event)
