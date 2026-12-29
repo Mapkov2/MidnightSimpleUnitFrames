@@ -127,6 +127,11 @@ local function SetName(value, cancelled)
     if cancelled and state.nameWasUnset then value = nil end
     state.name = value
 end
+-- An import and the Suite save versions outside this section: the newest one's number tells that the list changed.
+local function TimelineStamp()
+    local newest = W.Points(true)[1]
+    return newest and newest.id or 0
+end
 local function Timeline(ctx, section, width)
     Text(section, "Save a named version of your current settings. Up to 12 versions are kept; the oldest is removed first.", -16, width)
     Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name, SetName, BeginNameEdit)
@@ -449,7 +454,7 @@ M.ProfileWorkbenchUI = UI
 function UI.Owner(page) PAGE = page end
 function UI.Profiles(ctx, builder, width, part)
     PAGE = "profiles"
-    if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 240, true, Timeline)
+    if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 240, true, Timeline, TimelineStamp)
     elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
     elseif part == "review" then
         local page = ctx.entry
