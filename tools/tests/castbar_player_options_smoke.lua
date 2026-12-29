@@ -747,8 +747,16 @@ do
         g.castbarFadeEnabled, g.castbarShowLatency = option == "fade", option ~= "text only"
         applySettings()
         for _, case in ipairs({ { "a finished cast", FinishedCast }, { "a finished cast with a late interrupt", LateInterrupt },
-            { "a kicked cast", Kick }, { "a kicked channel", KickedChannel } }) do
+            { "a kicked cast", Kick, true }, { "a kicked channel", KickedChannel, true } }) do
             case[2]()
+            if case[3] then
+                Check(player:IsShown() and player.interruptFeedbackEndTime ~= nil, "no feedback for " .. case[1])
+                for _, state in ipairs({ "", " after a width change" }) do
+                    Check(not player.latencyBar:IsShown(), "the feedback for " .. case[1] .. " shows its latency zone" .. state)
+                    Check(not player.latencyText:IsShown(), "the feedback for " .. case[1] .. " shows its latency text" .. state)
+                    ChangeWidth()
+                end
+            end
             world:Advance(hold + .5)
             Check(not player:IsShown(), case[1] .. " is still on the castbar")
             Instant()

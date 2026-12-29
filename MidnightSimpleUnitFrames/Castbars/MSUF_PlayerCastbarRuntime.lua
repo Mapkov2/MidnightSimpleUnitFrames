@@ -1308,6 +1308,8 @@ local function ShowInterruptFeedback(frame, label)
     frame._msufActiveSpellID = nil
     frame._msufActiveCastBarID = nil
     frame._msufChanNilSince = nil
+    -- The feedback fills the bar without a cast: its latency zone and text go, also for a later resize.
+    if frame.MSUF_latencyLastDurSec then UpdateLatencyZone(frame) end
     local duration = GetInterruptFeedbackDuration()
     frame.interruptFeedbackEndTime = GetTime() + duration
 
