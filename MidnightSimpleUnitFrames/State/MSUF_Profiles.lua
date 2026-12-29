@@ -94,6 +94,16 @@ local function UpdateWorkbenchOwner(source, destination)
     local workbench = MSUF.ProfileWorkbench
     if workbench then workbench.RenameOrDeleteProfilePoints(source, destination) end
 end
+--- The undo history holds this character's spec assignments, which name profiles. Deleting and renaming a profile move them
+--- without an undo step: the open step ends before that, and the history reads the new assignments after it.
+local function BeforeRoutingChange()
+    local history = MSUF.History
+    if history then history.PrepareExternalWrite() end
+end
+local function AfterRoutingChange()
+    local history = MSUF.History
+    if history then history.SyncExternalHistoryState() end
+end
 local pendingSwitch
 local function PrepareProfileMutation(selection, restoreGeneration)
     local beforeMutation = MSUF.ProfileRuntime.BeforeMutation
@@ -551,7 +561,7 @@ local function MSUF_ResetProfile(name)
     ProfileChat("note", "Profile '%s' reset to defaults.", name)
     return true
  end
---- quiet: the caller reports (MSUF_DeleteProfiles prints one summary line).
+--- quiet: the caller reports, to the undo history too (MSUF_DeleteProfiles does both once for its whole list).
 local function DeleteProfile(name, quiet)
     if Variants and not Variants.CanMutateProfile() then return false,"finish editing the variant first" end
     name = name or MSUF_ActiveProfile
@@ -590,6 +600,7 @@ local function DeleteProfile(name, quiet)
         local accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("delete", name)
         if accepted == false then return false, refusal end
     end
+    BeforeRoutingChange()
     if chars then
         for _, char in pairs(chars) do
             if type(char) == "table" then
@@ -614,7 +625,10 @@ local function DeleteProfile(name, quiet)
     UpdateWorkbenchOwner(name)
     profiles[name] = nil
     MSUF.DefaultsSchema.RenameProfileRecovery(name)
-    if not quiet then ProfileChat("note", "Profile '%s' deleted.", name) end
+    if not quiet then
+        AfterRoutingChange()
+        ProfileChat("note", "Profile '%s' deleted.", name)
+    end
     return true
  end
 function MSUF_DeleteProfile(name)
@@ -634,7 +648,10 @@ local function MSUF_DeleteProfiles(names)
             deleted = deleted + 1
         end
     end
-    if deleted > 0 then ProfileChat("note", "Profiles deleted: %d", deleted) end
+    if deleted > 0 then
+        AfterRoutingChange()
+        ProfileChat("note", "Profiles deleted: %d", deleted)
+    end
     return deleted
 end
 local function ProfileCopySource(profiles, sourceName, destName)
@@ -739,6 +756,7 @@ local function MSUF_RenameProfile(sourceName, destName)
         return false, refusal
     end
 
+    BeforeRoutingChange()
     if ProfileSync then ProfileSync.RenameOrDelete(sourceName,destName) end
     UpdateWorkbenchOwner(sourceName, destName)
     profiles[destName] = src
@@ -773,6 +791,8 @@ local function MSUF_RenameProfile(sourceName, destName)
     if active then
         MSUF_ActiveProfile = destName
         MSUF_SwitchProfile(destName)
+    else
+        AfterRoutingChange()
     end
     ProfileChat("ok", "Renamed '%s' to '%s'.", sourceName, destName)
     return true

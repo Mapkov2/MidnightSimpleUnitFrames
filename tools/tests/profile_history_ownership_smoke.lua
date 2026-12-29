@@ -345,4 +345,57 @@ do
     H.ClearHistory()
     api.MSUF_CreateFactoryDefaultProfile = factory
 end
+-- The history holds the character's spec assignments, which name profiles. Deleting or renaming a profile keeps the undo steps,
+-- and none of them brings its name back or moves the assignments along with another change.
+do
+    local api, account, commands, player = core.PublicGlobals, env.MSUF_GlobalDB, core.SlashCommands, env.MSUF_DB.player
+    local function Assigned() return tostring(api.MSUF_GetSpecProfile(102)) .. " " .. tostring(api.MSUF_GetSpecProfile(103)) end
+    local function Width() H.CaptureHistory("Width", "test:width", function() player.width = 234 return true end, "player.width") end
+    local REMOVALS = {
+        ["/msuf delete"] = function() commands.Dispatch("delete Raid") commands.Dispatch("delete Raid") end,
+        ["delete list"] = function() assert(api.MSUF_DeleteProfiles({ "Raid" }) == 1) end,
+        ["rename"] = function() assert(api.MSUF_RenameProfile("Raid", "Mythic")) end,
+    }
+    local MOMENTS = {
+        ["after a change"] = function(remove) Width() remove() end,
+        ["while a change is open"] = function(remove)
+            assert(H.BeginHistoryTransaction("Width", "test:width"))
+            player.width = 234
+            remove()
+            H.CommitHistoryTransaction()
+        end,
+        ["in combat"] = function(remove) Width() world:EnterCombat() remove() world:LeaveCombat() end,
+    }
+    local function Start()
+        for _, profile in ipairs({ "Raid", "Heal" }) do account.profiles[profile] = F.CopySnapshot(env.MSUF_DB) end
+        account.profiles.Mythic, player.width, player.offsetX = nil, 200, -50
+        api.MSUF_SetSpecProfile(102, "Raid") api.MSUF_SetSpecProfile(103, "Raid")
+        assert(H.ClearHistory() and H.StartHistorySession("routing"))
+    end
+    for name, remove in pairs(REMOVALS) do
+        for moment, run in pairs(MOMENTS) do
+            local label = name .. " " .. moment
+            Start()
+            assert(H.CaptureHistory("Spec profile", "test:spec", function() api.MSUF_SetSpecProfile(103, "Heal") return true end))
+            run(remove)
+            assert(not account.profiles.Raid, label .. " kept the profile")
+            local kept = name == "rename" and "Mythic" or "nil"
+            assert(Assigned() == kept .. " Heal", label .. " left the assignments at " .. Assigned())
+            assert(#H.historyUndo == 2, label .. " left " .. #H.historyUndo .. " undo steps instead of 2")
+            assert(H.Undo() and player.width == 200, label .. ": Undo kept the width")
+            assert(Assigned() == kept .. " Heal", label .. ": Undo of the width set the assignments to " .. Assigned())
+            assert(H.Undo() and Assigned() == kept .. " nil", label .. ": Undo of the assignment set " .. Assigned())
+            assert(H.Redo() and H.Redo() and player.width == 234 and Assigned() == kept .. " Heal", label .. ": Redo set " .. Assigned())
+            H.EndHistorySession("routing")
+        end
+    end
+    Start()
+    assert(H.StartHistorySession("edit_mode"))
+    assert(H.CaptureHistory("Move", "edit_mode:move", function() player.offsetX = -999 return true end))
+    commands.Dispatch("delete Heal") commands.Dispatch("delete Heal")
+    assert(not account.profiles.Heal and H.CancelHistorySurface("edit_mode", true) and player.offsetX == -50,
+        "deleting a profile took Edit Mode's Cancel away")
+    H.EndHistorySession("routing")
+    H.ClearHistory()
+end
 print("PASS profile history ownership " .. flavor .. ": late sparse undo/redo, aliases, partial fallback, rollback, metadata, refusal")
