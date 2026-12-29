@@ -58,6 +58,12 @@ local function BindInputAction(C, section, spec)
     RegisterAuraTextAction(ctx, button, input, spec.button, spec.actionPath, spec.route)
     return input, button
 end
+--- Every add of a tracked spell to the container's list: a refused entry names its reason, as on the blacklists and the list card.
+local function AddSpell(C, value, allowCustomID)
+    local added, why = Model.AddCustomContainerSpell(C.unit, C.index, value, allowCustomID)
+    if not added then M.ShowStatusFeedback(M.AuraLists.Refused(why, value), "warning", 3) end
+    return added
+end
 --- The search action contract of every input that adds a tracked spell.
 local function AddSpellRoute(C)
     return {
@@ -330,8 +336,7 @@ end
 -- same local names the inline body used; a builder returns true when its tool
 -- matched, so the dispatcher keeps the original first-match order.
 local function BuildCustomDefensivesTool(C)
-    local ctx, view, unit, index, tool, customActionPath, isPlayerDefensives = C.ctx, C.view, C.unit, C.index, C.tool,
-        C.customActionPath, C.isPlayerDefensives
+    local ctx, view, tool, customActionPath, isPlayerDefensives = C.ctx, C.view, C.tool, C.customActionPath, C.isPlayerDefensives
     if tool == "defensives" and isPlayerDefensives then
         local section = view:Card("Defensive Buffs", 560)
         local inner = section._msuf2Width - 48
@@ -349,7 +354,7 @@ local function BuildCustomDefensivesTool(C)
             label = "Track a buff - Spell ID, link, or name", y = -322, width = max(140, inner - 132),
             path = "custom-container.player-defensives.custom-id",
             button = "Add buff", buttonWidth = 108, point = "TOPRIGHT", x = -24, buttonY = -344,
-            submit = function(value) return Model.AddCustomContainerSpell(unit, index, value, true) end,
+            submit = function(value) return AddSpell(C, value, true) end,
             reason = "AURAS3_PLAYER_DEFENSIVE_CUSTOM_ADD",
             actionPath = customActionPath .. ".defensives.custom-id.add", route = AddSpellRoute(C),
         })
@@ -399,8 +404,7 @@ local function NewDotRow(C, L, i)
 end
 --- A Dots on target row's name, its three search actions and Up/Down state.
 local function BuildCustomDotsTool(C)
-    local ctx, view, unit, index, tool, customActionPath, isTargetDots, Apply = C.ctx, C.view, C.unit, C.index, C.tool,
-        C.customActionPath, C.isTargetDots, C.Apply
+    local ctx, view, tool, customActionPath, isTargetDots, Apply = C.ctx, C.view, C.tool, C.customActionPath, C.isTargetDots, C.Apply
     if tool == "dots" and isTargetDots then
         local section = view:Card("Dots on target", 430)
         local inner = section._msuf2Width - 48
@@ -419,7 +423,7 @@ local function BuildCustomDotsTool(C)
         local add = ActionButton(section, "Track DoT", 108)
         add:SetPoint("TOPRIGHT", section, "TOPRIGHT", -24, -56)
         add:SetScript("OnClick", function()
-            local changed = selected and Model.AddCustomContainerSpell(unit, index, selected)
+            local changed = selected and AddSpell(C, selected)
             if changed then
                 Apply("AURAS3_TARGET_DOT_ADD", true)
                 Repaint(ctx)
@@ -441,7 +445,7 @@ local function BuildCustomDotsTool(C)
             label = "Custom Spell ID", y = -94, width = max(140, inner - 132),
             path = "custom-container.target-dots.custom-id",
             button = "Add Custom ID", buttonWidth = 108, point = "TOPRIGHT", x = -24, buttonY = -116,
-            submit = function(value) return Model.AddCustomContainerSpell(unit, index, value, true) end,
+            submit = function(value) return AddSpell(C, value, true) end,
             reason = "AURAS3_TARGET_DOT_CUSTOM_ADD",
             actionPath = customActionPath .. ".dots.custom-id.add", route = AddSpellRoute(C),
         })
@@ -598,7 +602,7 @@ end
 --- A Whitelist row's name, its click and filter notes, the keep switch pair
 --- and its Remove search action.
 local function BuildCustomWhitelistTool(C)
-    local ctx, view, unit, index, tool, customActionPath, item = C.ctx, C.view, C.unit, C.index, C.tool, C.customActionPath, C.item
+    local ctx, view, tool, customActionPath, item = C.ctx, C.view, C.tool, C.customActionPath, C.item
     if tool == "whitelist" then
         local section = view:Card(M.Format("%s Whitelist", ContainerTitle(C)), 430, TRANSLATED_TITLE)
         local inner = section._msuf2Width - 48
@@ -620,7 +624,7 @@ local function BuildCustomWhitelistTool(C)
         local input, add = BindInputAction(C, section, {
             label = trackHint, y = -76, width = inputW, path = "custom-container.whitelist.input",
             button = addLabel, buttonWidth = 108, role = "primary", point = "TOPLEFT", x = 36 + inputW, buttonY = -100,
-            submit = function(value) return Model.AddCustomContainerSpell(unit, index, value) end,
+            submit = function(value) return AddSpell(C, value) end,
             reason = "AURAS3_CUSTOM_WHITELIST_ADD",
             actionPath = customActionPath .. ".whitelist.add", route = AddSpellRoute(C),
         })
