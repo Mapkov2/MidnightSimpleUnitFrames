@@ -35,6 +35,9 @@ local failures = {}
 local function Check(ok, message) if not ok then failures[#failures + 1] = flavor .. ": " .. message end end
 local function Public(name) return core.PublicGlobals and core.PublicGlobals[name] or env[name] end
 for _, unit in ipairs(core.UF.unitOrder) do env[core.UF.FrameName(unit)] = false end
+-- The screen exists before the profile: a fresh profile's places depend on its height.
+local ui = env.UIParent
+ui.width, ui.height, ui.left, ui.bottom = 1366, 768, 0, 0
 Public("MSUF_InitProfiles")()
 local db = env.MSUF_DB
 db.general.anchorToCooldown, db.general.anchorName = false, "UIParent"
@@ -42,8 +45,6 @@ core.UF.Factory.SpawnAll()
 local EM2 = core.EditModeController or Public("MSUF_EM2")
 local Selection = EM2.HUDSelection
 local ResetTarget = Selection.ResetTarget or function() end
-local ui = env.UIParent
-ui.width, ui.height, ui.left, ui.bottom = 1366, 768, 0, 0
 -- WoW Forever ships places for a 1440 pixel high screen and moves them on first use. The party place belongs to this screen here,
 -- so an Undo below cannot bring the larger numbers of the same place back.
 if db.gf_party.screenPositionHeight then db.gf_party.screenPositionHeight = ui.height end
