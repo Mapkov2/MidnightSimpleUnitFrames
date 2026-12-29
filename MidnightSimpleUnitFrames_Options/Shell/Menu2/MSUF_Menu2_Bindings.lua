@@ -644,11 +644,13 @@ function M.BindColor(ctx, colorButton, getRGB, setRGB, metadata)
         local started, token = M.BeginHistoryTransaction(stepLabel, WidgetHistorySource(ctx, self, label), WidgetHistoryScope(self), true)
         self._msuf2ColorHistoryTransaction, self._msuf2ColorHistoryToken = started or nil, token
     end
-    local function CommitColorHistory(self)
+    -- revert: a cancelled pick whose color keeps no state of its own. The step and all it saved go, also for a color never set.
+    local function CommitColorHistory(self, revert, valuesOnly)
         local token = self._msuf2ColorHistoryToken
         if not token then return end
         self._msuf2ColorHistoryTransaction, self._msuf2ColorHistoryToken = nil, nil
-        if M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
+        if revert == true then M.RevertHistoryTransaction(token, valuesOnly)
+        elseif M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
     end
     colorButton._msuf2BeginColorInteraction = BeginColorHistory
     colorButton._msuf2CommitColorInteraction = CommitColorHistory

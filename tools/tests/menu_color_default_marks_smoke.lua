@@ -293,6 +293,88 @@ for name, key in pairs({ ["colors_bar_colors/Power Bar Background Color"] = "pow
     Settle()
     Check(general[key] == nil and not control._msuf2ColorModified, "Cancel saved the shown color of " .. name)
 end
+-- The same through the real picker for every swatch: Cancel leaves the saved fields as they were, absent ones included, and
+-- neither an Undo step nor a lost Redo behind.
+do
+    -- The world's ColorSelect gets just the native texture slots, so the picker can run.
+    local create = env.CreateFrame
+    env.CreateFrame = function(kind, ...)
+        local frame = create(kind, ...)
+        if kind == "ColorSelect" then
+            function frame:GetColorWheelThumbTexture() return self:CreateTexture() end
+            frame.GetColorValueThumbTexture = frame.GetColorWheelThumbTexture
+            for _, method in ipairs({ "SetColorWheelTexture", "SetColorValueTexture", "SetColorWheelThumbTexture",
+                "SetColorValueThumbTexture", "SetColorRGB" }) do frame[method] = function() end end
+        end
+        return frame
+    end
+    local open, picker = M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(...) picker = open(...) return picker end
+    local function Changed(old, new, path)
+        for key, value in pairs(old) do
+            local other = new[key]
+            if type(value) == "table" and type(other) == "table" then
+                local found = Changed(value, other, path .. tostring(key) .. ".")
+                if found then return found end
+            elseif value ~= other then return path .. tostring(key) end
+        end
+        for key in pairs(new) do if old[key] == nil then return path .. tostring(key) end end
+    end
+    local power = Swatch("colors_bar_colors/Power Bar Background Color")
+    M.ClearHistory() -- the restores above wrote outside a step
+    Pick(power, .8, .2, .3)
+    Check(M.Undo(), "no Undo for the pick before the Cancel round")
+    Settle()
+    local history, cancelled = M.GetHistoryState(), 0
+    for name, control in pairs(swatches) do
+        if control:IsEnabled() then
+            local saved = M.DeepCopy(env.MSUF_DB)
+            control:GetScript("OnClick")(control, "LeftButton")
+            local r, g, b = picker.owner:GetRGB()
+            picker:Apply(r > .5 and .2 or .8, g > .5 and .3 or .7, b > .5 and .4 or .6)
+            if picker.owner._msuf2ColorHasOpacity then picker:ApplyOpacity(.37) end
+            if Changed(saved, env.MSUF_DB, "") then cancelled = cancelled + 1 end
+            picker.cancel:Click("LeftButton")
+            Settle()
+            local left, now = Changed(saved, env.MSUF_DB, ""), M.GetHistoryState()
+            Check(not left, name .. ": Cancel left " .. tostring(left) .. " saved")
+            Check(now.undoCount == history.undoCount and now.redoCount == history.redoCount, name .. ": Cancel changed the Undo steps")
+        end
+    end
+    Check(cancelled > 80, "only " .. cancelled .. " swatches were edited and cancelled")
+    -- A color saved to the palette before the Cancel is no part of the pick, nor of an older step whose Undo would drop it.
+    M.ClearHistory()
+    local player = env.MSUF_DB.player
+    local width = player.width
+    for i = 1, 2 do M.RunWithHistory("Width", "test:width", function() player.width = width + i end, "player") end
+    local npc = Swatch("colors_unit/Friendly NPC Color")
+    npc:GetScript("OnClick")(npc, "LeftButton")
+    picker:Apply(.2, .3, .4)
+    picker:SetAdvanced(true)
+    picker.save:Click("LeftButton")
+    picker.cancel:Click("LeftButton")
+    Settle()
+    Check(not (env.MSUF_DB.npcColors or {}).friendly and env.MSUF_DB.menu2ColorPicker.saved[1], "Cancel dropped the color saved to the palette")
+    for i, step in ipairs(M.historyUndo) do Check(#step.diff == 1, "Cancel added a change to the older step " .. i) end
+    Check(M.Undo() and M.Undo() and player.width == width and env.MSUF_DB.menu2ColorPicker.saved[1],
+        "Undo of an older step dropped the color saved to the palette")
+    Settle()
+    env.MSUF_DB.menu2ColorPicker = nil
+    -- Two targets of one picker that save under different roots.
+    M.ClearHistory()
+    local pet = Swatch("colors_unit/Pet Frame Color")
+    pet:GetScript("OnClick")(pet, "LeftButton")
+    picker:Apply(.2, .3, .4)
+    picker:SetOwner(npc)
+    picker:Apply(.4, .3, .2)
+    Check(general.petFrameColorR == .2 and env.MSUF_DB.npcColors.friendly, "the picker did not paint both targets")
+    picker.cancel:Click("LeftButton")
+    Settle()
+    Check(general.petFrameColorR == nil and not (env.MSUF_DB.npcColors or {}).friendly, "Cancel kept the color of the second target")
+    Check(M.GetHistoryState().undoCount == 0, "Cancel of two targets left an Undo step")
+    M.ClearHistory()
+    M.Widgets.OpenColorContextPicker, env.CreateFrame = open, create
+end
 
 -- Castbar colors. The player's own color is picked only in its Custom mode.
 general.playerCastbarOverrideMode = "CUSTOM"
@@ -415,4 +497,35 @@ Settle()
 Check(not background._msuf2ColorModified, "a picked background mode marks the untouched color")
 RightClick(background)
 Check(env.MSUF_DB.gf_party.barBgColorMode == "class", "a right-click on the untouched color dropped the picked background mode")
+
+-- A profile change closes the picker with Cancel. Taking the pick back must not run the applies of an Undo: with automatic spec
+-- profiles they would start the same change again.
+do
+    local old, char = env.MSUF_ActiveProfile, env.MSUF_GlobalDB.char[core.GetCharacterProfileKey()]
+    env.MSUF_GlobalDB.profiles.Other = M.DeepCopy(env.MSUF_DB)
+    core.Specialization.GetSpecialization = function() return 1 end
+    core.Specialization.GetSpecializationInfo = function() return 62 end
+    env.C_SpecializationInfo = env.C_SpecializationInfo or {}
+    env.C_SpecializationInfo.GetActiveSpecGroup = function() return 2 end -- what Forever goes by
+    local general = env.MSUF_DB.general
+    general.healPredictionColorR = nil
+    M.ClearHistory()
+    local open, picker = M.Widgets.OpenColorContextPicker
+    M.Widgets.OpenColorContextPicker = function(...) picker = open(...) return picker end
+    M.Widgets.OpenContextColors(nil, { historySource = "editor:colors:player:health" }, { { label = "Heal",
+        getRGB = function() return general.healPredictionColorR or 0, 1, 0 end,
+        setRGB = function(r) general.healPredictionColorR = r end } })
+    M.Widgets.OpenColorContextPicker = open
+    picker:Apply(.7, 1, 0)
+    Check(general.healPredictionColorR == .7, "the palette target did not take the color")
+    char.specAutoSwitch, char.specProfileMap = true, { [core.PublicGlobals.MSUF_GetPlayerSpecID()] = "Other" }
+    local switches, print_ = 0, env.print
+    env.print = function() switches = switches + 1 end
+    core.PublicGlobals.MSUF_ApplySpecProfileIfEnabled("PLAYER_SPECIALIZATION_CHANGED")
+    Settle()
+    env.print = print_
+    Check(env.MSUF_ActiveProfile == "Other" and not picker:IsShown(), "the spec did not switch the profile")
+    Check(env.MSUF_GlobalDB.profiles[old].general.healPredictionColorR == nil, "the profile that was left kept the cancelled color")
+    Check(switches == 1, "one spec change switched the profile " .. switches .. " times")
+end
 print("menu_color_default_marks_smoke " .. flavor .. ": " .. checked .. " swatches")

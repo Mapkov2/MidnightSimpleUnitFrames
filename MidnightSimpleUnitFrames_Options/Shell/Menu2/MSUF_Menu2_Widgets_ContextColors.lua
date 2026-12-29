@@ -170,12 +170,13 @@ local function ContextColorVirtualOwner(spec, opts)
         local _, token = M.BeginHistoryTransaction(label, source)
         self._msuf2ContextColorHistoryToken = token
     end
-    function owner:_msuf2CommitColorInteraction()
+    function owner:_msuf2CommitColorInteraction(revert, valuesOnly)
         M.RequestRefresh(nil, "context-color") -- the page or editor behind the picker re-reads what the palette wrote
         local token = self._msuf2ContextColorHistoryToken
         if not token then return end
         self._msuf2ContextColorHistoryToken = nil
-        if M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
+        if revert == true then M.RevertHistoryTransaction(token, valuesOnly)
+        elseif M.IsHistoryTransactionActive(token) then M.CommitHistoryTransaction() end
     end
     return owner
 end

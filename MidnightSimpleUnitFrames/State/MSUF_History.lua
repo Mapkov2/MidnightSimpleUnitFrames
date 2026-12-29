@@ -953,8 +953,18 @@ local function ScopedDiff(pathRoot, pathKey, oldVal, newVal, strict)
     for i = #diffPath, 1, -1 do diffPath[i] = nil end
     return diff
 end
-local function CommitScopedDiff(label, source, before, pathRoot, pathKey, oldVal, newVal, strict)
-    local diff = ScopedDiff(pathRoot, pathKey, oldVal, newVal, strict)
+-- What changed below one root of the profile, or without a root in one provider.
+local function ScopedChanges(before, root, providerKey)
+    if root then
+        local strict = MSUF.ProfileVariants ~= nil and MSUF.ProfileFields ~= nil
+        return ScopedDiff("profileDB", root, before.profileDB[root], M.EnsureDB()[root], strict)
+    end
+    -- The diff copies new subtrees before a step retains them.
+    local afterValue, valid = Providers.CaptureOne(providerKey, false, true)
+    if not valid or type(afterValue) ~= "table" then return nil end
+    return ScopedDiff("externalProviders", providerKey, before.externalProviders[providerKey], afterValue, false)
+end
+local function CommitScopedDiff(label, source, before, diff)
     if not diff or #diff == 0 then return nil end
     ApplyChanges(before, diff, "after")
     if not historyCursorPartial then historyFirstUnsyncedStep = historyStepSerial + 1 end
@@ -1012,11 +1022,7 @@ SyncHistoryCursor = function(scope)
     end
 end
 local function PushScopedProviderHistory(label, source, before, providerKey)
-    -- CommitScopedDiff copies new subtrees before retaining a change.
-    local afterValue, valid = Providers.CaptureOne(providerKey, false, true)
-    if not valid or type(afterValue) ~= "table" then return nil end
-    return CommitScopedDiff(label, source, before, "externalProviders", providerKey,
-        before.externalProviders[providerKey], afterValue, false)
+    return CommitScopedDiff(label, source, before, ScopedChanges(before, nil, providerKey))
 end
 local function ScopedHistoryRoot(before, scope)
     if type(scope) ~= "string" or type(before) ~= "table" or not historySessionActive
@@ -1031,9 +1037,7 @@ local function ScopedHistoryRoot(before, scope)
     return root
 end
 local function PushScopedHistory(label, source, before, root)
-    local strict = MSUF.ProfileVariants ~= nil and MSUF.ProfileFields ~= nil
-    return CommitScopedDiff(label, source, before, "profileDB", root,
-        before.profileDB[root], M.EnsureDB()[root], strict)
+    return CommitScopedDiff(label, source, before, ScopedChanges(before, root))
 end
 local function PushHistory(label, source, before, after)
     if type(before)~="table" or type(after)~="table" then return false end
@@ -1603,8 +1607,13 @@ function M.CaptureHistory(label, source, fn, scope)
         local result = fn()
         NoteWrite()
         if result ~= false then
-            if historyTransaction then
-                historyTransaction.dirty = true
+            local tx = historyTransaction
+            if tx then
+                tx.dirty = true
+                -- A second target of one picker can save under another root: from then on the step is the whole profile's.
+                if tx.scope and scope ~= tx.scope and (not scope or scope:match("^[^.]+") ~= tx.scope:match("^[^.]+")) then
+                    tx.scope = nil
+                end
             elseif M.MarkMenuDataDirty then
                 M.MarkMenuDataDirty("history")
             end
@@ -2018,6 +2027,54 @@ function M.CancelHistoryTransaction()
     if not historyTransaction then return false end
     historyTransaction = nil
     NoteWrite()
+    return true
+end
+-- What an open transaction changed: the root or provider it declares, else the whole profile.
+local function TransactionChanges(tx)
+    local root = ScopedHistoryRoot(tx.before, tx.scope)
+    local providerKey = not root and ScopedProviderKey(tx.before, tx.scope)
+    if root or providerKey then return ScopedChanges(tx.before, root, providerKey) end
+    local changes = ProfileDiff(tx.before, SnapshotDB(true))
+    -- A color saved to the picker's palette meanwhile is a write of its own.
+    for i = changes and #changes or 0, 1, -1 do
+        local path = changes[i].path
+        if path[1] == "profileDB" and path[2] == "menu2ColorPicker" then table.remove(changes, i) end
+    end
+    return changes
+end
+--- Takes back every saved value the step of this token would hold, absent ones included, and records no step: the Cancel of
+--- a color pick. As with an Undo of that step, a transaction without a scope takes along what another writer saved meanwhile.
+--- The runtime follows as after an Undo, except with valuesOnly: the profile is being left and the next one applies itself.
+function M.RevertHistoryTransaction(tx, valuesOnly)
+    if not M.IsHistoryTransactionActive(tx) then return false end
+    if IsConfigCombatLocked() or tx.before ~= historySessionSnapshot or IsForeignProfileSnapshot(tx.before) then
+        return M.CommitHistoryTransaction()
+    end
+    historyTransaction = nil
+    NoteWrite()
+    if tx.announced and not tx.dirty then return false end
+    local changes = TransactionChanges(tx)
+    if not changes or #changes == 0 then return false end
+    -- The restore below copies the whole cursor. It first takes these changes and what other writers still owe it, which is
+    -- no step's: settling the cursor would add that to an older one.
+    ApplyChanges(tx.before, changes, "after")
+    if not historyCursorPartial then historyFirstUnsyncedStep = historyStepSerial + 1 end
+    historyCursorPartial = true
+    SyncHistoryCursor()
+    local replaced, ok, why = {}, not historyCursorPartial
+    if ok then
+        ApplyChanges(tx.before, changes, "before", replaced)
+        ok, why = RunHistoryRestore(tx.before, "MSUF2_HISTORY_CANCEL", tx.source,
+            valuesOnly and RestoreHistoryState or RestoreHistorySnapshot, changes)
+        if not ok then RevertChanges(tx.before, changes, replaced, "before") end
+    end
+    -- Values that could not go back stay with their Undo step.
+    if not ok then
+        RecordHistoryStep(tx.label, tx.source, tx.before, changes)
+        return false, why
+    end
+    RefreshSessionDirty()
+    NotifyHistoryChanged()
     return true
 end
 --- The profile roots ("target", "gf_party", "general") and history owners whose saved values Undo all would change back.
