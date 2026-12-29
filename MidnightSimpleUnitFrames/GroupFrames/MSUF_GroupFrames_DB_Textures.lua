@@ -20,7 +20,7 @@ local ipairs = ipairs
 
 --- Resolve a unified highlight value with scope override support.
 --- GF-local (gf_party/gf_raid) can override general.hl* keys via hlOverride=true.
---- Falls through to MSUF_DB.general.hl* baseline.
+--- Falls through to MSUF_DB.general.hl* baseline. `conf` and `general` name a profile that is not applied.
 local _HL_OUTLINE_MODE_KEYS = {
     hlAggroEnabled  = "aggroOutlineMode",
     hlDispelEnabled = "dispelOutlineMode",
@@ -40,11 +40,10 @@ local function BarKeyOwned(conf, key)
     return conf ~= nil and conf.hlOverride == true
 end
 
-function GF.GetHighlightVal(kind, key)
-    local conf = GF.GetConf(kind)
+function GF.GetHighlightVal(kind, key, conf, general)
+    conf = conf or GF.GetConf(kind)
     local modeKey = _HL_OUTLINE_MODE_KEYS[key]
-    local db = MSUF_DB
-    local gen = db and db.general
+    local gen = general or MSUF_DB and MSUF_DB.general
     if conf then
         if modeKey and BarKeyOwned(conf, modeKey) then
             local enabled = OutlineModeToEnabled(conf[modeKey])
@@ -78,10 +77,9 @@ ExportPublic("MSUF_GF_GetHighlightVal", GF.GetHighlightVal)
 
 --- Resolve outline thickness with scope override support.
 --- GF-local (gf_party/gf_raid) can override bars.barOutlineThickness via hlOverride=true.
-function GF.GetBarOutlineThickness(kind)
-    local conf = GF.GetConf(kind)
-    local db = MSUF_DB
-    local bars = db and db.bars
+function GF.GetBarOutlineThickness(kind, conf, bars)
+    conf = conf or GF.GetConf(kind)
+    bars = bars or MSUF_DB and MSUF_DB.bars
     local raw = nil
     if conf and BarKeyOwned(conf, "barOutlineThickness") and conf.barOutlineThickness ~= nil then
         raw = conf.barOutlineThickness
