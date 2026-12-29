@@ -131,7 +131,7 @@ local ColorRow, TableColorRow = Parts.ColorRow, Parts.TableColorRow
 local ApplyAuraColors, GeneralRGB = Parts.ApplyAuraColors, Parts.GeneralRGB
 local min, max = Parts.min, Parts.max
 local GLOBAL_FONT_COLOR = Parts.ApiColorRows("fontColors", ApplyColors,
-    { { "Default font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1 } })[1]
+    { { "Default font color", "GetGlobalFontColor", "SetGlobalFontColor", 1, 1, 1, "fontColorCustom" } })[1]
 local SetFontColor = GLOBAL_FONT_COLOR.set
 function GLOBAL_FONT_COLOR.set(r, g, b)
     local colors = Parts.Opt.MSUF_FONT_COLORS
@@ -166,7 +166,7 @@ local POWER_TEXT_MODE = { path = "font.text_mode.power_text", kind = "dropdown",
 -- The aura cooldown timer colors: Safe follows the font color until it is set; Warning and Urgent replace it by time.
 local AURA_TIMER_COLORS = {
     ColorRow("auras.color.aurasCooldownTextSafeColor", "Safe", "auras",
-        { 1, 1, 1, current = M._ContextConfiguredGlobalFontRGB, reset = function()
+        { 1, 1, 1, root = "general", key = "aurasCooldownTextSafeColor", current = M._ContextConfiguredGlobalFontRGB, reset = function()
             G().aurasCooldownTextSafeColor = nil
             ApplyAuraColors()
         end }, M._ContextGetAuraSafeRGB, M._ContextSetAuraSafeRGB),
@@ -198,7 +198,8 @@ local AURA_RESET = { path = "auras.reset", label = "Reset aura colors", domain =
 -- The portrait colors write general and every unit frame (SetAllPortraitRGB): whole-profile undo.
 local function PortraitColor(path, label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
-    local row = ColorRow(path, label, "unitColors", default, function() return GeneralRGB(prefix, dr, dg, db) end,
+    local row = ColorRow(path, label, "unitColors", Parts.SavedDefault("general", prefix, dr, dg, db),
+        function() return GeneralRGB(prefix, dr, dg, db) end,
         function(r, g, b, a)
             -- The picker's opacity is the general alpha the portraits read; stored before the colour applies.
             if type(a) == "number" then G()[prefix .. "A"] = a end

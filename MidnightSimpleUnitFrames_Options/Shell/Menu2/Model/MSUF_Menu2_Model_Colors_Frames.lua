@@ -10,9 +10,6 @@ local ApplyCastbarColors = Parts.ApplyCastbarColors
 local ApplyGlobalOutlineColor = Parts.ApplyGlobalOutlineColor
 local ApplyUnitframeColorWithReload = Parts.ApplyUnitframeColorWithReload
 local CP = Parts.CP
-local ClearRGB = Parts.ClearRGB
-local ClearRGBAs = Parts.ClearRGBAs
-local ClearRGBs = Parts.ClearRGBs
 local CurrentApplyService = Parts.CurrentApplyService
 local CurrentBarsScope = Parts.CurrentBarsScope
 local DB = Parts.DB
@@ -22,6 +19,8 @@ local GradientScopeGet = Parts.GradientScopeGet
 local GradientScopeSet = Parts.GradientScopeSet
 local Opt = Parts.Opt
 local RequestGeneral = Parts.RequestGeneral
+local ResetGeneralRGBAs = Parts.ResetGeneralRGBAs
+local SavedDefault = Parts.SavedDefault
 local floor = Parts.floor
 local max = Parts.max
 local min = Parts.min
@@ -115,7 +114,8 @@ local function ResetGradientColors()
 end
 -- The boss target highlight swatch of the Highlight Colors section.
 local function BossHighlightRow(position)
-    return { "color", "bossTargetHighlightColor", { 1, 0.82, 0 }, { "Boss target highlight color" }, position = position,
+    return { "color", "bossTargetHighlightColor", SavedDefault("general", "bossTargetHighlightColor", 1, 0.82, 0),
+        { "Boss target highlight color" }, position = position,
         path = "table.bossTargetHighlightColor", source = G, apply = ApplyBossTargetHighlightColor }
 end
 Parts.BossHighlightRow, Parts.GRADIENT_RESET = BossHighlightRow, GRADIENT_RESET
@@ -200,10 +200,7 @@ local BAR_MODE_CARDS = {
     { mode = "classred", title = "Class to red", desc = "Class color fades to red. Red classes pass through yellow." },
 }
 local function ResetHealthGradientStops()
-    local g = G()
-    g.healthGradientLowR, g.healthGradientLowG, g.healthGradientLowB = 1, 0, 0
-    g.healthGradientMidR, g.healthGradientMidG, g.healthGradientMidB = 1, 1, 0
-    g.healthGradientHighR, g.healthGradientHighG, g.healthGradientHighB = 0, 1, 0
+    ResetGeneralRGBAs("healthGradientLow", "healthGradientMid", "healthGradientHigh")
     ApplyUnitframeColorWithReload()
 end
 
@@ -221,13 +218,10 @@ local HEALTH_FX_COLOR_ROWS = {
 }
 local function ResetBarColors()
     local g = G()
-    ClearRGBAs(g, "absorbBarColor", "healAbsorbBarColor", "powerBarBgColor", "aggroBorder", "purgeBorderColor", "barOutlineColor")
-    ClearRGB(g, "healPredictionColor")
-    ClearRGB(g, "healthLossColor")
-    ClearRGB(g, "powerLossColor")
-    for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do ClearRGB(g, row[2]) end
+    ResetGeneralRGBAs("absorbBarColor", "healAbsorbBarColor", "powerBarBgColor", "aggroBorder", "purgeBorderColor", "barOutlineColor",
+        "healPredictionColor", "healthLossColor", "powerLossColor", "hlAggroColor", "hlPurgeColor", "aggroBorderColor")
+    for _, row in ipairs(HEALTH_FX_COLOR_ROWS) do ResetGeneralRGBAs(row[2]) end
     g.barOutlineColorMode = nil
-    ClearRGBs(g, "hlAggroColor", "hlPurgeColor", "aggroBorderColor")
     g.powerBarBgMatchBarColor = nil
     ApplyGlobalOutlineColor()
 end
@@ -269,14 +263,13 @@ end
 local function ResetCastbarColors()
     return M.RunWithHistory("Reset castbar colors", "colors:reset:castbar", function()
         local g = G()
-        -- No reset API of its own: cleared before the API resets repaint the castbars.
-        ClearRGBAs(g, "castbarLatency")
+        -- No reset API of their own: written before the API resets repaint the castbars.
+        ResetGeneralRGBAs("castbarLatency", "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback",
+            "castbarInterruptUnavailable")
         local apiOwnsRefresh = ApiCall("ResetCastbarTextColorToGlobal")
         apiOwnsRefresh = ApiCall("ResetCastbarTargetNameColor") or apiOwnsRefresh
         apiOwnsRefresh = ApiCall("ResetCastbarBorderColor") or apiOwnsRefresh
         apiOwnsRefresh = ApiCall("ResetCastbarBackgroundColor") or apiOwnsRefresh
-        ClearRGBs(g, "castbarInterruptible", "castbarNonInterruptible", "castbarInterruptFeedback", "castbarInterruptUnavailable")
-        ClearRGB(g, "castbarTargetName")
         g.castbarInterruptUnavailableColor = nil
         g.focusCastbarOverrideEnabled = false
         g.focusCastbarOverrideColor = nil
@@ -315,7 +308,7 @@ local BAR_MODE = { path = "appearance.bar_mode", kind = "segment", label = "Bar 
 -- A bar mode color under the general prefix R / G / B (and A when the picker sends one), applied with the frame reload.
 local function ModeColor(label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
-    return ColorRow("general." .. prefix, label, "unitColors", default,
+    return ColorRow("general." .. prefix, label, "unitColors", SavedDefault("general", prefix, dr, dg, db),
         function() return GeneralRGB(prefix, dr, dg, db) end,
         function(r, g, b, a)
             SetGeneralRGB(prefix, r, g, b, a)
@@ -410,10 +403,10 @@ local function ResetPowerBgOverride()
     ApplyColors()
 end
 local BAR_OVERLAY_COLORS = ApiColorRows("unitColors", ApplyColors, {
-    { "Absorb Bar Color", "GetAbsorbOverlayColor", "SetAbsorbOverlayColor", 1, 1, 1 },
-    { "Heal-Absorb / Negative Heal", "GetHealAbsorbOverlayColor", "SetHealAbsorbOverlayColor", 0.7, 0, 0 },
-    { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0 },
-    { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.55, 0 },
+    { "Absorb Bar Color", "GetAbsorbOverlayColor", "SetAbsorbOverlayColor", 1, 1, 1, "absorbBarColor" },
+    { "Heal-Absorb / Negative Heal", "GetHealAbsorbOverlayColor", "SetHealAbsorbOverlayColor", 0.7, 0, 0, "healAbsorbBarColor" },
+    { "Power Bar Background Color", "GetPowerBarBackgroundColor", "SetPowerBarBackgroundColor", 0, 0, 0, "powerBarBgColor" },
+    { "Aggro Border Color", "GetAggroBorderColor", "SetAggroBorderColor", 1, 0.55, 0, "hlAggroColor" },
 })
 -- The absorb bars' opacity is absorbBarOpacity / healAbsorbBarOpacity (unit editor, Absorbs); these rows' alpha never reaches
 -- the runtime.
@@ -439,7 +432,7 @@ local POWER_BG_MATCH = { path = "bar.power_background_match_health", kind = "tog
 -- A bar color under the general prefix R / G / B, then the colors apply. It has no opacity, so an older saved one is not given.
 local function BarColor(path, label, prefix, default)
     local dr, dg, db = default[1], default[2], default[3]
-    return ColorRow(path, label, "unitColors", default, function()
+    return ColorRow(path, label, "unitColors", SavedDefault("general", prefix, dr, dg, db), function()
             local r, g, b = GeneralRGB(prefix, dr, dg, db)
             return r, g, b
         end,
@@ -453,10 +446,11 @@ local BAR_COLORS = {
     heal = BarColor("prediction.heal_color", "Positive Heal Prediction", "healPredictionColor", { 0, 1, 0 }),
     healthLoss = BarColor("bar.health_loss_color", "Health loss glow", "healthLossColor", { 1, 0.55, 0.08 }),
     powerLoss = BarColor("bar.power_loss_color", "Power loss glow", "powerLossColor", { 0.70, 0.90, 1 }),
-    purge = ColorRow("bar.purge_border_color", "Purge Border Color", "unitColors", { 1.00, 0.85, 0.00 },
+    purge = ColorRow("bar.purge_border_color", "Purge Border Color", "unitColors",
+        SavedDefault("general", "hlPurgeColor", 1.00, 0.85, 0.00),
         function() return Parts.GeneralRGBAlias("hlPurgeColor", "purgeBorderColor", 1.00, 0.85, 0.00) end,
         function(r, g, b) Parts.SetGeneralRGBAlias("hlPurgeColor", "purgeBorderColor", r, g, b) end),
-    outline = ColorRow("bar.outline_color", "Frame outline color", "unitColors", { 0, 0, 0 },
+    outline = ColorRow("bar.outline_color", "Frame outline color", "unitColors", SavedDefault("general", "barOutlineColor", 0, 0, 0),
         function() return GeneralRGB("barOutlineColor", 0, 0, 0) end,
         function(r, g, b, a)
             local general = G()
@@ -476,21 +470,24 @@ local BAR_RESET = { path = "bar.reset", label = "Reset Bar Colors", domain = "un
 -- Castbar Colors: the API swatches; the latency zone, border and background (the general key with the page's opacity when the
 -- API does not answer); the kick indicator; the player and focus overrides.
 local CAST_COLORS = ApiColorRows("castbar", ApplyCastbarColors, {
-    { "Interruptible cast color", "GetInterruptibleCastColor", "SetInterruptibleCastColor", 0, 0.9, 0.8 },
-    { "Non-interruptible cast color", "GetNonInterruptibleCastColor", "SetNonInterruptibleCastColor", 1, 0, 0 },
-    { "Interrupt color (all castbars)", "GetInterruptFeedbackCastColor", "SetInterruptFeedbackCastColor", 1, 1, 0 },
-    { "Castbar text color", "GetCastbarTextColor", "SetCastbarTextColor", 1, 1, 1 },
-    { "Cast Target Name Color", "GetCastbarTargetNameColor", "SetCastbarTargetNameColor", 1, 1, 1 },
-    { "Unavailable fill color", "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902 },
+    { "Interruptible cast color", "GetInterruptibleCastColor", "SetInterruptibleCastColor", 0, 0.9, 0.8, "castbarInterruptible" },
+    { "Non-interruptible cast color", "GetNonInterruptibleCastColor", "SetNonInterruptibleCastColor", 1, 0, 0,
+        "castbarNonInterruptible" },
+    { "Interrupt color (all castbars)", "GetInterruptFeedbackCastColor", "SetInterruptFeedbackCastColor", 1, 1, 0,
+        "castbarInterruptFeedback" },
+    { "Castbar text color", "GetCastbarTextColor", "SetCastbarTextColor", 1, 1, 1, "castbarFont" },
+    { "Cast Target Name Color", "GetCastbarTargetNameColor", "SetCastbarTargetNameColor", 1, 1, 1, "castbarTargetName" },
+    { "Unavailable fill color", "GetInterruptUnavailableCastColor", "SetInterruptUnavailableCastColor", 1.0, 0.494117647, 0.137254902,
+        "castbarInterruptUnavailable" },
 })
 -- The castbar text follows the default font color until it is set.
-CAST_COLORS.SetCastbarTextColor.default = { 1, 1, 1, current = function() return ApiRGB("GetGlobalFontColor", 1, 1, 1) end,
-    reset = function() ApiCall("ResetCastbarTextColorToGlobal") end }
+CAST_COLORS.SetCastbarTextColor.default.current = function() return ApiRGB("GetGlobalFontColor", 1, 1, 1) end
+CAST_COLORS.SetCastbarTextColor.default.reset = function() ApiCall("ResetCastbarTextColorToGlobal") end
 -- Until it is set, a target name takes the class color of the cast's target. A saved white would end that.
 CAST_COLORS.SetCastbarTargetNameColor.default.reset = function() ApiCall("ResetCastbarTargetNameColor") end
 local function CastGeneralColor(label, getName, setName, prefix, default, alpha)
     local dr, dg, db = default[1], default[2], default[3]
-    return ColorRow("general." .. prefix, label, "castbar", default,
+    return ColorRow("general." .. prefix, label, "castbar", SavedDefault("general", prefix, dr, dg, db),
         function() return ApiRGB(getName, dr, dg, db) end,
         function(r, g, b, a)
             local nextAlpha = type(a) == "number" and a or alpha
@@ -554,7 +551,8 @@ Parts.GCD_OVERRIDE_COLOR = TableColorRow("castbar.gcd_override.custom_color", "G
     "gcdBarColor", { .2, .75, 1 }, ApplyCastbarColors)
 Parts.GCD_OVERRIDE_COLOR.enabled = function() return GCDColorSupported() and GCDColorOn() end
 Parts.GCD_OVERRIDE_COLOR.turnOn = { "Custom GCD color", GCDColorOn }
-local PLAYER_OVERRIDE_COLOR = ColorRow("castbar.player_override.custom_color", "Custom color", "castbar", { 1, 1, 1 },
+local PLAYER_OVERRIDE_COLOR = ColorRow("castbar.player_override.custom_color", "Custom color", "castbar",
+    SavedDefault("general", "playerCastbarOverride", 0, 0.6, 1),
     function() return ApiRGB("GetPlayerCastbarOverrideColor", 0, 0.6, 1) end,
     function(r, g, b) if not ApiSetRGB("SetPlayerCastbarOverrideColor", r, g, b) then ApplyCastbarColors() end end)
 PLAYER_OVERRIDE_COLOR.enabled = function() return not not PlayerOverrideOn() and PlayerOverrideMode() == "CUSTOM" end
@@ -582,7 +580,7 @@ local CAST_DETAIL_RESET = { path = "castbar.text_color.reset", label = "Follow s
 
 -- Highlight and texture layer colors, as SchemaRows rows: position places the swatch on the page; the editor's row has none.
 local function HighlightColorRow(position)
-    return { "color", "highlight", { 1, 1, 1 }, { "Mouseover highlight color" }, position = position,
+    return { "color", "highlight", SavedDefault("general", "highlightColor", 1, 1, 1), { "Mouseover highlight color" }, position = position,
         path = "highlight.mouseover.color", get = Parts.HighlightRGB, set = Parts.SetHighlightRGB }
 end
 local TEXTURE_LAYER_SLOTS = { { "texture_layer", "texLayer", "" }, { "texture_layer2", "texLayer2", " 2" },
@@ -595,12 +593,13 @@ local function TextureLayerPath(slot, part) return slot[1] .. part[4] end
 local function TextureLayerColorRows(slot, y)
     local rows = {}
     for i, part in ipairs(TEXTURE_LAYER_PARTS) do
-        local key = slot[2] .. part[1]
+        local key, default = slot[2] .. part[1], part[3]
         local function Write(r, g, b) M._SetAllTextureLayerRGB(key, r, g, b) end
         -- The first slot keeps the raw locale key; later slots add the translated slot number.
         local label = slot[3] == "" and part[2] or M.Tr(part[2]) .. slot[3]
         -- 7.0's audit text: the page's row names the composite write, the editor's (no y) the generic color reason.
-        rows[i] = { "color", key, part[3], { label }, position = y and { 12, y - (i - 1) * 36 }, path = TextureLayerPath(slot, part),
+        rows[i] = { "color", key, SavedDefault("general", key, default[1], default[2], default[3]), { label },
+            position = y and { 12, y - (i - 1) * 36 }, path = TextureLayerPath(slot, part),
             customSetReason = y and COMPOSITE or nil, set = Write }
     end
     return rows

@@ -349,14 +349,34 @@ local function SetTableRGB(tbl, key, r, g, b)
         tbl[key] = { r, g, b }
     end
 end
+-- The color a new profile starts with; nil where the factory profile leaves it unset. A row's default names where its color is
+-- saved: root and key (key .. "R", "G", "B", or one table under key). Its own { r, g, b } is only what the reader shows for an
+-- unset color, which the factory profile may override.
+local function FactoryRGB(default)
+    local root, key = default.root, default.key
+    if not root then return nil end
+    local read = MSUF.Defaults.Get
+    local color = read(root, key)
+    if type(color) == "table" then return TableRGB({ [key] = color }, key) end
+    local r, g, b = tonumber(read(root, key .. "R")), tonumber(read(root, key .. "G")), tonumber(read(root, key .. "B"))
+    if r and g and b then return r, g, b end
+end
+-- Whether the profile saves a color at a default's place, in either of the two forms.
+local function IsColorSaved(default)
+    local owner = DB()[default.root]
+    return type(owner) == "table" and (owner[default.key] ~= nil or owner[default.key .. "R"] ~= nil)
+end
+local function SavedDefault(root, key, r, g, b) return { r, g, b, root = root, key = key } end
+-- A section's reset: the factory profile's channels of these general colors, or none.
+local function ResetGeneralRGBAs(...)
+    local g, read = G(), MSUF.Defaults.Get
+    for i = 1, select("#", ...) do
+        local prefix = select(i, ...)
+        for _, channel in ipairs({ "R", "G", "B", "A" }) do g[prefix .. channel] = read("general", prefix .. channel) end
+    end
+end
 local function ClearRGB(tbl, prefix)
     if tbl then tbl[prefix .. "R"], tbl[prefix .. "G"], tbl[prefix .. "B"] = nil, nil, nil end
-end
-local function ClearRGBs(tbl, ...) for i = 1, select("#", ...) do ClearRGB(tbl, select(i, ...)) end end
-local function ClearRGBAs(tbl, ...) for i = 1, select("#", ...) do
-    local prefix = select(i, ...)
-    ClearRGB(tbl, prefix)
-    tbl[prefix .. "A"] = nil end
 end
 local function HighlightRGB()
     local g = G()
@@ -438,11 +458,11 @@ end
 -- ---- Row definitions: one per setting -------------------------------------------------------------------------------
 -- The Colors page (Public/MSUF_Menu2_Colors*.lua) lays each row out; the editor's row specs
 -- (Specs/MSUF_Menu2_Specs_ColorsGlobal.lua) list the same table. A color row: path (its Meta), label, domain (apply domain),
--- default { r, g, b } (the page's right-click reset; nil: none), get and set. A row may carry its editor gate too (enabled,
--- value, turnOn / turnOff: { label, test } of the switch whose "Turn on/off" line greys the row, dependents: re-read the rows
--- after a write), scope (an owner scope other than "colors"), meta (a function giving the row's own meta, for a row outside the
--- opt_colors ids: Model/MSUF_Menu2_Model_ResourceExtras.lua ColorRows and MarkColorRow), unlabeled (no label key), wholeProfile
--- (the whole-profile undo of a row that writes every frame) and reapplySelection.
+-- default { r, g, b, root, key } (SavedDefault: the page's mark and right-click reset; nil: none), get and set. A row may carry
+-- its editor gate too (enabled, value, turnOn / turnOff: { label, test } of the switch whose "Turn on/off" line greys the row,
+-- dependents: re-read the rows after a write), scope (an owner scope other than "colors"), meta (a function giving the row's own
+-- meta, for a row outside the opt_colors ids: Model/MSUF_Menu2_Model_ResourceExtras.lua ColorRows and MarkColorRow), unlabeled
+-- (no label key), wholeProfile (the whole-profile undo of a row that writes every frame) and reapplySelection.
 local function ColorRow(path, label, domain, default, get, set)
     return { path = path, label = label, domain = domain, default = default, get = get, set = set }
 end
@@ -455,13 +475,14 @@ local function RowMeta(row)
     end
     return Meta(row.path, row.classification, exact)
 end
--- Rows over the color API from { label, getter, setter, default r, g, b }: a write the API refuses takes apply. Listed in
--- order and by setter name.
+-- Rows over the color API from { label, getter, setter, default r, g, b, general key prefix }: a write the API refuses takes
+-- apply. Listed in order and by setter name.
 local function ApiColorRows(domain, apply, defs)
     local rows = {}
     for i, def in ipairs(defs) do
         local getName, setName, dr, dg, db = def[2], def[3], def[4], def[5], def[6]
-        rows[i] = ColorRow("api." .. setName, def[1], domain, { dr, dg, db }, function() return ApiRGB(getName, dr, dg, db) end,
+        rows[i] = ColorRow("api." .. setName, def[1], domain, SavedDefault("general", def[7], dr, dg, db),
+            function() return ApiRGB(getName, dr, dg, db) end,
             function(r, g, b, a) if not ApiSetRGB(setName, r, g, b, a) then apply() end end)
         rows[setName] = rows[i]
     end
@@ -470,7 +491,7 @@ end
 -- A color saved as { r, g, b } under general[key]; apply follows the write.
 local function TableColorRow(path, label, domain, key, default, apply)
     local dr, dg, db = default[1], default[2], default[3]
-    return ColorRow(path, label, domain, default, function() return TableRGB(G(), key, dr, dg, db) end,
+    return ColorRow(path, label, domain, SavedDefault("general", key, dr, dg, db), function() return TableRGB(G(), key, dr, dg, db) end,
         function(r, g, b)
             SetTableRGB(G(), key, r, g, b)
             apply()
@@ -578,10 +599,10 @@ Parts.ApiColorRows, Parts.ColorRow, Parts.RowMeta, Parts.TableColorRow = ApiColo
 Parts.DISPEL_ROWS = DISPEL_ROWS
 Parts.CP = CP
 Parts.ClassColorRGB = ClassColorRGB
+Parts.FactoryRGB, Parts.IsColorSaved, Parts.SavedDefault = FactoryRGB, IsColorSaved, SavedDefault
+Parts.ResetGeneralRGBAs = ResetGeneralRGBAs
 Parts.ClassDefaultRGB = ClassDefaultRGB
 Parts.ClearRGB = ClearRGB
-Parts.ClearRGBAs = ClearRGBAs
-Parts.ClearRGBs = ClearRGBs
 Parts.ColorAPI = ColorAPI
 Parts.CurrentApplyService = CurrentApplyService
 Parts.CurrentBarsScope = CurrentBarsScope

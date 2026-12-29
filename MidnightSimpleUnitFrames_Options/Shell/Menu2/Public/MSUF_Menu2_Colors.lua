@@ -49,6 +49,18 @@ end
 -- Default-aware color controls: an amber dot marks values that differ from the
 -- shipped default, right-click restores the default through the normal bound
 -- apply path, and section headers show a live "N modified" badge.
+-- The default is the factory profile's color. Where that saves none, a color that can be inherited names the inherited one
+-- (current) and removes the saved one itself (reset); any other shows its reader's fallback. Read once per swatch.
+-- A shipped color keeps its place: a profile from before the factory profile that saves none there still shows the reader's
+-- fallback, and a color nobody changed is not modified.
+local function ShownDefault(default)
+    if type(default) ~= "table" then return nil end
+    local r, g, b = Parts.FactoryRGB(default)
+    if r then return { r, g, b, root = default.root, key = default.key } end
+    r, g, b = tonumber(default[1]), tonumber(default[2]), tonumber(default[3])
+    if not (r and g and b) then return nil end
+    return { r, g, b, current = default.current, reset = default.reset }
+end
 local COLOR_DEFAULT_EPS = 0.003
 local function FindCollapsibleEntryFor(frame)
     local parent = frame
@@ -65,6 +77,7 @@ local function FindCollapsibleEntryFor(frame)
     end
 end
 local function MatchesRGB(defaults, r, g, b)
+    if defaults.root and not Parts.IsColorSaved(defaults) then return true end
     local dr, dg, db = defaults[1], defaults[2], defaults[3]
     if defaults.current then dr, dg, db = defaults.current() end
     return math.abs((tonumber(r) or 1) - dr) < COLOR_DEFAULT_EPS
@@ -96,13 +109,10 @@ function CP.FlushSectionModifiedBadges(builder)
     end
 end
 local function AttachDefaultColorBehavior(ctx, control, defaultRGB)
-    if not (control and control.GetRGB and control.SetRGB and type(defaultRGB) == "table") then return end
-    local dr = tonumber(defaultRGB[1])
-    local dg = tonumber(defaultRGB[2])
-    local db = tonumber(defaultRGB[3])
-    if not (dr and dg and db) then return end
-    -- A color that can be inherited names the inherited one (current) and removes the saved one itself (reset).
-    control._msuf2DefaultRGB = { dr, dg, db, current = defaultRGB.current, reset = defaultRGB.reset }
+    if not (control and control.GetRGB and control.SetRGB) then return end
+    local default = ShownDefault(defaultRGB)
+    if not default then return end
+    control._msuf2DefaultRGB = default
     local entry = FindCollapsibleEntryFor(control)
     if entry then
         entry._msuf2DefaultColorControls = entry._msuf2DefaultColorControls or {}
@@ -331,14 +341,14 @@ function Parts.SwatchSection(ctx, builder, id, title, height, rows, fill)
     end
     local body = LaterColorsSection(builder, id, title, height, false, BuildBody)
     if rows then
-        local entry = body._msuf2CollapsibleEntry
+        local entry, shown = body._msuf2CollapsibleEntry, {}
         M.TrackRefresh(ctx, function()
             if not rows then return end
             local count = 0
             for i = 1, #rows do
                 local row = rows[i]
-                local defaults = row.default or row[3]
-                if defaults and not MatchesRGB(defaults, Parts.ReadSchemaColor(row)) then count = count + 1 end
+                shown[i] = shown[i] or ShownDefault(row.default or row[3]) or false
+                if shown[i] and not MatchesRGB(shown[i], Parts.ReadSchemaColor(row)) then count = count + 1 end
             end
             entry._msuf2ModifiedColorCount = count
             ApplySectionModifiedBadge(entry)

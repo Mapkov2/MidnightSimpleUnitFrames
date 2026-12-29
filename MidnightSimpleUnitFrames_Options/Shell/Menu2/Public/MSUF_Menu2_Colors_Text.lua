@@ -249,7 +249,7 @@ local function FillFont(ctx, font, custom)
     Owned(openFonts, "fontColors")
 end
 function Build.Font(ctx, b)
-    local custom = { "color", "nameCustom", { 1, 1, 1 }, { "Custom name color" },
+    local custom = { "color", "nameCustom", Parts.SavedDefault("general", "nameColor", 1, 1, 1), { "Custom name color" },
         path = "font.name_custom.color", domain = "fontColors", position = { 12, -166 }, get = ReadNameColor,
         customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
         companionWrites = { "general.nameColorMode", "general.nameClassColor" } }
@@ -348,7 +348,7 @@ function Build.StatusText(ctx, b)
     local specs = {}
     local function Palette(rows, y, apply)
         for i, row in ipairs(rows) do
-            specs[#specs + 1] = { "color", row[1], { row[3], row[4], row[5] }, { row[2] },
+            specs[#specs + 1] = { "color", row[1], Parts.SavedDefault("general", row[1], row[3], row[4], row[5]), { row[2] },
                 path = row[6], domain = "fontColors", position = { 12 + ((i - 1) % 2) * 330, y - floor((i - 1) / 2) * 36 },
                 apply = apply,
             }
@@ -399,7 +399,7 @@ function Build.Classes(ctx, b)
     local rows = {}
     for i, token in ipairs(tokens) do
         local r, g, bcol = ClassDefaultRGB(token)
-        rows[i] = { "color", token, { r, g, bcol }, { COLOR_DATA.CLASS_LABELS[token] or token },
+        rows[i] = { "color", token, Parts.SavedDefault("classColors", token, r, g, bcol), { COLOR_DATA.CLASS_LABELS[token] or token },
             path = "class_bar.token." .. tostring(token), get = function() return ClassColorRGB(token) end,
             customSetReason = "Changes preview or editor selection state through its existing owner.", set = function(red, green, blue)
                 if ApiCall("SetClassColor", token, red, green, blue) then M.RefreshActiveHealthBackgroundInlinePreview()
