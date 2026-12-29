@@ -827,6 +827,52 @@ if flavor == "Forever" then
     assert(not retailSource:GetChecked(), "legacy source followed an unrelated new paste")
 end
 
+-- A refused import says why on the page, for the current profile, a new one and the review: the chat line can hide behind the menu.
+-- That holds for a broken text, and for a good one with a name that is too long or while a variant is being edited.
+local function CheckRefusals()
+    local broken = "Import failed: this text is incomplete or not an MSUF profile. Copy the whole text and paste it again."
+    local editing = "Import failed: finish editing the variant first"
+    local long = "That profile name is too long. Choose a shorter one."
+    local V = core.ProfileVariants
+    local show, chat, wasNew = M.ShowStatusFeedback, env.print, M.profileImportCreateNew
+    local page, said = {}, {}
+    M.ShowStatusFeedback = function(text) page[#page + 1] = text end
+    env.print = function(text) said[#said + 1] = text end
+    for _, case in ipairs({
+        { control = "import.execute", lines = 1, reason = broken },
+        { control = "import.execute", lines = 1, reason = broken, name = "Refused" },
+        { control = "import.review", lines = 0, reason = broken },
+        { control = "import.execute", lines = 1, reason = long, name = ("x"):rep(81) },
+        -- The guard of every profile change says first how to go on.
+        { control = "import.execute", lines = 2, reason = editing },
+        { control = "import.execute", lines = 2, reason = editing, name = "Refused" },
+    }) do
+        local reason = case.reason
+        local label = case.control .. " " .. (case.name or "current profile") .. (reason == editing and " while editing a variant" or "")
+        M.profileImportCreateNew = case.name ~= nil
+        M.RequestRefresh(assert(contexts[box]), "profile-refusal-test")
+        Drain()
+        if case.name then Control("import.new.profile.name"):SetText(case.name) end
+        Text(box, reason == broken and "MSUF3:broken" or source)
+        if reason == editing then
+            assert(V.Replace(env.MSUF_DB, { version = 1, entries = { { name = "Editing", conditions = {}, patch = {} } } }))
+            assert(V.BeginRecording("Editing"))
+        end
+        page, said = {}, {}
+        Control(case.control):Click()
+        Drain()
+        if reason == editing then
+            V.CancelRecording()
+            env.MSUF_DB.profileVariants = nil
+        end
+        assert(#page == 1 and page[1] == reason, label .. ": the page says " .. table.concat(page, " / "))
+        assert(#said == case.lines and (case.lines == 0 or said[#said]:find(reason, 1, true)), label .. ": the chat says " .. table.concat(said, " / "))
+        assert(not (case.name and env.MSUF_GlobalDB.profiles[case.name]), label .. ": a refused import made a profile")
+    end
+    M.ShowStatusFeedback, env.print, M.profileImportCreateNew = show, chat, wasNew
+end
+CheckRefusals()
+
 local function CheckTransfers()
     M.RequestRefresh(assert(contexts[box]), "profile-transfer-test")
     Drain()

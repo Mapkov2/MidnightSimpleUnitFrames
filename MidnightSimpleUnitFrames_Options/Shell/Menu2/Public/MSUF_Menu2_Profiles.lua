@@ -1485,7 +1485,8 @@ local IMPORT_PHASE_TEXT = {
     apply = "Applying profile... (%.1f s)",
 }
 
-local function FinishImport(state, name, suiteKind, ok, reason, stage, job, transfer)
+-- line: the refusal as the import already printed it to the chat, which can hide behind the menu.
+local function FinishImport(state, name, suiteKind, ok, reason, stage, line, job, transfer)
     local ctx = state.ctx
     if ok ~= true then
         if suiteKind then
@@ -1499,7 +1500,15 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage, job, tran
             RefreshAfterProfileChange(ctx)
         elseif stage == "exists" then
             PrintProfileMessage("|cffff0000", "Profile '%s' already exists.", name)
-        elseif name or stage == "stale" or stage == "combat" then
+        elseif line then
+            M.ShowStatusFeedback(line, "danger", 6, true)
+        elseif stage == "name" then
+            -- The chat already says it. An empty name does not get this far.
+            M.ShowStatusFeedback(Tr("That profile name is too long. Choose a shorter one."), "danger", 6, true)
+        elseif reason then
+            -- Refused before the text was read: a variant is being edited, the settings changed, combat.
+            PrintProfileMessage("|cffff0000", "Import failed: %s", Tr(stage == "combat" and MSUF.COMBAT_REFUSAL or tostring(reason)))
+        else
             PrintProfileMessage("|cffff0000", "Import failed.")
         end
         return false
@@ -1531,8 +1540,11 @@ local function ImportNow(_, _, request, text, name, suiteKind, suite, legacyReta
     if suiteKind == "full" then request.ok, request.reason = suite.Import(name, text, bindings)
     elseif suiteKind and name then request.ok, request.reason = suite.ImportModuleIntoNew(name, text, bindings)
     elseif suiteKind then request.ok, request.reason = suite.ImportModule(text, bindings)
-    elseif name then request.ok, request.reason, request.stage = MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, text, legacyRetail)
-    else request.ok, request.reason, request.stage = MSUF.Require("MSUF_ImportFromString", FILE)(text, legacyRetail) end
+    elseif name then
+        request.ok, request.reason, request.stage, request.line = MSUF.Require("MSUF_ImportIntoNewProfile", FILE)(name, text, legacyRetail)
+    else
+        request.ok, request.reason, request.stage, request.line = MSUF.Require("MSUF_ImportFromString", FILE)(text, legacyRetail)
+    end
 end
 
 function ImportUI.ClearResult()
@@ -1592,7 +1604,7 @@ end
 
 function ImportUI.Advance(pending)
     if pending.job then
-        pending.done, pending.ok, pending.reason, pending.stage = pending.job:Step()
+        pending.done, pending.ok, pending.reason, pending.stage, pending.line = pending.job:Step()
     else
         pending.job, pending.reason, pending.stage = pending.begin(pending.text, pending.name, pending.option)
         pending.done = not pending.job
@@ -1640,7 +1652,8 @@ function ImportUI.Tick()
     if not pending.stepped then return end
     if pending.done then
         ImportUI.Stop(pending.state)
-        FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage, pending.job, pending.transfer)
+        FinishImport(pending.state, pending.name, pending.suiteKind, pending.ok, pending.reason, pending.stage, pending.line, pending.job,
+            pending.transfer)
     elseif pending.interrupted then
         ImportUI.Stop(pending.state)
     else
@@ -1720,7 +1733,7 @@ function ImportUI.Execute(state, rawName, synchronous)
     if not synchronous and begin then return ImportUI.Start(state, text, name, suiteKind, begin, legacyRetail) end
     local request = Transfer.Begin(suiteKind) or {}
     Transfer.Run(request, ImportNow, request, text, name, suiteKind, suite, legacyRetail)
-    return FinishImport(state, name, suiteKind, request.ok, request.reason, request.stage, nil, request)
+    return FinishImport(state, name, suiteKind, request.ok, request.reason, request.stage, request.line, nil, request)
 end
 
 function ImportUI.Build(state)
