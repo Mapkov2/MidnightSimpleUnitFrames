@@ -315,6 +315,7 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
         }
     end
 
+    -- Each boss or arena frame stores its own table of a color, as each aura type does (WriteSharedAppearanceValue).
     local function WriteUnitLayoutValue(auras, unit, key, value, accept)
         EachRuntimeUnit(unit, function(runtimeUnit)
             local pu = PerUnit(auras, runtimeUnit, true)
@@ -324,12 +325,12 @@ function Factories.Storage(A3, Model, Schema, Common, ExportPublic)
             if SHARED_LAYOUT_KEYS[key] then
                 if type(pu.layoutShared) ~= "table" then pu.layoutShared = {} end
                 pu.overrideSharedLayout = true
-                pu.layoutShared[key] = value
+                pu.layoutShared[key] = DeepCopy(value)
                 if STYLE_SHARED_LAYOUT_KEYS[key] then pu.overrideStyle = true end
             else
                 if type(pu.layout) ~= "table" then pu.layout = {} end
                 pu.overrideLayout = true
-                pu.layout[key] = value
+                pu.layout[key] = DeepCopy(value)
                 if STYLE_LAYOUT_KEYS[key] then pu.overrideStyle = true end
             end
         end)
