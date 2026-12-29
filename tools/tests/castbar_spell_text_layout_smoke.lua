@@ -128,4 +128,38 @@ for unit, prefix in pairs({ player = "castbarPlayer", target = "castbarTarget", 
     end
 end
 
+-- The shortener counts what the client draws. The class colour around an interrupter's name takes no room, and a cut
+-- inside the name closes the colour before the dots.
+do
+    local colored = "Interrupted by |cfffff468Stabbington|r"
+    g.castbarSpellNameShortening = 1
+    local frame = Frame("target", 260)
+    for _, case in ipairs({
+        { 30, colored, colored },
+        { 26, colored, colored },
+        { 20, colored, "Interrupted by |cfffff468Stabb|r..." },
+        { 15, colored, "Interrupted by ..." },
+        { 12, colored, "Interrupted ..." },
+        { 7, "|cfffff468Stabbington|r interrupted", "|cfffff468Stabbin|r..." },
+        { 11, "|cfffff468Stabbington|r interrupted", "|cfffff468Stabbington|r..." },
+        { 4, "Fl\195\164mme", "Fl\195\164m..." },
+        { 6, "a|b", "a|b" },
+    }) do
+        g.castbarSpellNameMaxLen = case[1]
+        C.Config.Compile("texture")
+        frame._msufSpellTextFitWidth = nil
+        local cut = C.Utils.ShortenCastbarSpellName(frame, case[2])
+        assert(cut == case[3], ("cut at %d: expected %q, got %q"):format(case[1], case[3], cut))
+    end
+    -- The pixel fit cuts through the same function: no width may leave half a colour code.
+    g.castbarSpellNameMaxLen = 80
+    C.Config.Compile("texture")
+    for width = 40, 400, 7 do
+        frame._msufSpellTextFitWidth = width
+        local cut = C.Utils.ShortenCastbarSpellName(frame, colored)
+        local plain = cut:gsub("|c%x%x%x%x%x%x%x%x(.-)|r", "%1")
+        assert(not plain:find("|", 1, true), ("fit to %d broke the colour code: %q"):format(width, cut))
+    end
+end
+
 print("castbar_spell_text_layout_smoke " .. flavor .. ": passed (player, target, live layout and both previews)")
