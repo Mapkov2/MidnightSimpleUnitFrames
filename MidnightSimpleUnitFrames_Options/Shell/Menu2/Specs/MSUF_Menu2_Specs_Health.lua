@@ -793,6 +793,8 @@ for _, def in ipairs(OUTLINE) do
     BarsRow(tail, function(GB, env)
         local slider = kind == "slider"
         return { kind = kind, options = OutlineOptions(GB), reason = not inside and ScopeReason(GB) or nil,
+            -- The highlight border is as thick as the outline until it has its own thickness (BorderValues): its row shows each step.
+            dependents = key == "barOutlineThickness" or nil,
             value = inside and { "Outline style", "True Outline" } or nil,
             enabled = inside and function() return FrameBorderOn(GB) end or GB.ScopedControls,
             row = { kind, key, default, slider and { label, range[1], range[2], range[3], env.width } or { label },
@@ -870,13 +872,12 @@ BarsRow("highlight.border.thickness", function(GB, env)
     return { kind = "slider", options = HighlightOptions(GB), enabled = GB.HighlightControls,
         row = { "slider", "highlightBorderThickness", 2, { "Highlight border thickness", 1, 30, 1, env.width },
             path = "highlight.border_thickness", exact = { step = 1, roundStep = true },
+            -- All frames shows what a unit frame without own values draws: only a group reads the legacy hlAggroSize.
             get = function()
                 local scope = GB.CurrentBarsScope()
-                if M.GlobalPage.IsFrameScope(scope) then
-                    local _, highlight = M.UnitEditorOverrides.BorderValues(scope, M.EnsureDB()[scope])
-                    return math.max(1, math.min(30, highlight))
-                end
-                return tonumber(GB.BarScopeGet("highlightBorderThickness", GB.BarScopeGet("hlAggroSize", 2))) or 2
+                local conf = M.GlobalPage.IsFrameScope(scope) and M.EnsureDB()[scope] or nil
+                local _, highlight = M.UnitEditorOverrides.BorderValues(scope, conf)
+                return math.max(1, math.min(30, highlight))
             end,
             customSetReason = "Normalizes values or coordinates dependent profile writes and their runtime side effects.",
             companionWrites = GB.Rows.Schema.ScopedFields({ "hlAggroSize" }, "general", "hlOverride").keys,

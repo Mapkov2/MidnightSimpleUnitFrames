@@ -853,6 +853,37 @@ do
     PutBar(DB, nil, highlight, 6)
     Check(PlayerBorder().highlightThickness == 6 and highlight.get() == 6, "hidden outline blocked later All frames highlights")
     width.set(4)
+    -- A frame without an own highlight thickness: its slider shows each step of the outline, so its own "+" adds to that.
+    general.highlightBorderThickness, general.hlAggroSize = nil, nil
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    -- All frames is the shared case of it: Target of Target has no own value here and draws what that slider shows.
+    for _, item in ipairs({ { "target", "target" }, { "party", "gf_party" }, { "all frames", "bars", "general" } }) do
+        local scope, root, own = item[1], item[2], item[3] or item[2]
+        if scope ~= "all frames" then DB[root].enabled = true end
+        local editor = Rows.Open(mw, scope)
+        editor.inspectorPanel:SetSize(380, 3000) -- both rows are painted
+        editor:Layout()
+        local outline = Rows.Show(mw, scope, root .. ".barOutlineThickness")
+        local slider = Rows.Show(mw, scope, own .. ".highlightBorderThickness")
+        local function Drawn(value)
+            return scope ~= "all frames" or Compiled(DB, "targettarget").border.highlightThickness == value
+        end
+        for _, value in ipairs({ 5, 7 }) do
+            MW.FireScript(outline, "OnValueChanged", value)
+            mw:RunTimers()
+            Check(DB[root].barOutlineThickness == value and slider:GetValue() == value and Drawn(value),
+                scope .. " outline " .. value .. " shows as highlight " .. slider:GetValue())
+        end
+        slider:SetValue(9)
+        MW.FireScript(slider, "OnValueChanged", 9)
+        mw:RunTimers()
+        Check(DB[own].highlightBorderThickness == 9 and slider:GetValue() == 9 and Drawn(9), scope .. " highlight lost its own thickness")
+        general.highlightBorderThickness, general.hlAggroSize = nil, nil
+    end
+    general.hlAggroSize = 12
+    Check(Rows.Show(mw, "all frames", "general.highlightBorderThickness"):GetValue() == Compiled(DB, "targettarget").border.highlightThickness,
+        "All frames shows the legacy group thickness, which no unit frame draws")
+    general.hlAggroSize = nil
     local ui = Size(assert(M.EditorPilot.Open("player")))
     local gear = Row(ui, "player", "Borders and highlights", "menu2.opt.bars.global.outline.thickness")._msuf2OutlineGear
     DB.bars.barOutlineThickness, general.useBarBorder = nil, true
