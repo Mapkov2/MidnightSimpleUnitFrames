@@ -723,7 +723,7 @@ Power	unit.power.detachedpowerbarwidth	detachedPowerBarWidth	Power bar		Detached
 Power	unit.power.detachedpowerorbsize	detachedPowerOrbSize	Power bar		Detached: shape and place	1 10 18 27 35
 Power	classpower.advanced.detached.power.layout.x	detachedPowerBarOffsetX	Power bar		Detached: shape and place	1 10 18 27 35
 Power	classpower.advanced.detached.power.layout.y	detachedPowerBarOffsetY	Power bar		Detached: shape and place	1 10 18 27 35
-Power	classpower.advanced.detached.power.layout.mode	detachedPowerBarWidthMode	Power bar		Detached: shape and place	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
+Power	classpower.advanced.detached.power.layout.mode	detachedPowerBarWidthMode	Power bar		Detached: shape and place	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17
 Power	unit.power.detachedpowerbartextonbar	detachedPowerBarTextOnBar	Power bar		Detached: text	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Power	unit.power.powerhidemissingresource	powerHideMissingResource	Power bar		What it shows	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39
 Power	opt.bars.global.gloss.power.enabled	powerGlossEnabled	Power bar		Gradient and gloss	1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39

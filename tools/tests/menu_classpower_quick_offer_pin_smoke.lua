@@ -2,7 +2,8 @@
 -- The offer comes from MaybeOfferQuickSetup (Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua), which the editor calls when the part opens
 -- (EditorPilot.PartOpened). Pinned: no offer on other parts, one offer per session even while unanswered, the once-only flag set by
 -- an answer (and no setting written by declining), no second offer after reselecting or reopening, no offer when the flag is
--- already saved, and one new offer after MSUF_QuickSetup_ResetFirstRun.
+-- already saved, and one new offer after MSUF_QuickSetup_ResetFirstRun. The setup saves the width of the Essential Cooldowns only on a
+-- client that hosts the Cooldown Manager.
 -- The result window's Undo restores only the profile the setup ran on, outside combat and as an undo step of its own.
 local root, client = ...
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
@@ -139,6 +140,11 @@ do
     core.PublicGlobals.MSUF2_ClassPowerQuickSetup()
     assert(result:find("Class Power is now positioned", 1, true), "quick setup read the old class bar visibility")
     assert(env.MSUF_DB.player.detachedPowerBarAnchorToClassPower == true, "setup detached player power from the class bar")
+    local manager, bars = core.Client.HostsCooldownManager == true, env.MSUF_DB.bars
+    assert(manager == (client == "Mainline" or client == "Forever"))
+    assert(bars.classPowerWidthMode == (manager and "cooldown" or "player")
+        and bars.detachedPowerBarWidthMode == (manager and "cooldown" or "manual"),
+        "setup saved the width modes " .. tostring(bars.classPowerWidthMode) .. " and " .. tostring(bars.detachedPowerBarWidthMode))
 end
 
 -- The result window stays open over a closed menu, a fight and a profile switch.

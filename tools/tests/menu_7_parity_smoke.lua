@@ -583,6 +583,11 @@ local function HiddenHere(row)
             return true
         end
     end
+    -- 7.0 listed these on clients that cannot use them.
+    if key == "bars.detachedPowerBarWidthMode" and not core.Client.HostsCooldownManager then
+        assert(not HasId(row) and not HasKeys(row), "a setting this client cannot use is offered: " .. key)
+        return true
+    end
     -- 7.0 hides the anchor switch on clients that cannot host the Cooldown Manager.
     return key == "general.anchorToCooldown" and not M.UnitPage.CooldownAnchorSupported()
 end

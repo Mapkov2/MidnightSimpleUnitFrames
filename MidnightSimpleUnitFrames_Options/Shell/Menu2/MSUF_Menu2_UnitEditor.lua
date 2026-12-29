@@ -554,6 +554,10 @@ function adapter.IsAvailable(setting, scope)
     if setting.section == "castbar_gcd" then return M.CastbarGCDBarSupported() end
     -- A client without a Cooldown Manager never shows the switch.
     if savedKey == "general.anchorToCooldown" then return M.UnitPage.CooldownAnchorSupported() end
+    -- Nor the width mode of detached power bars, which has one choice left there: an imported mode shows the row to leave it.
+    if savedKey == "bars.detachedPowerBarWidthMode" and not MSUF.Client.HostsCooldownManager then
+        return not M.EditorSpecs.PowerBar.IsManualWidth(M.UnitPage.GetBars())
+    end
     if setting.control == "menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates" then
         return M.CastbarSuiteNameplatesSupported()
     end

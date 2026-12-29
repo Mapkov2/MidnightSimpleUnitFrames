@@ -262,8 +262,8 @@ local function RegisterClassResource(K)
         write = { call = A.SetValue, source = A.Bars, args = { A.ApplyClassPowerSource } }, --[[schema setter: AdvancedClassPower.3]]
         tip = Specs.Tip("Class Resource") }, true)
     local SHAPES = VT("BAR", "Bar", "CIRCLE", "Circle", "DIAMOND", "Diamond", "HEX", "Hex")
-    local WIDTH_MODES = VT("player", "Player frame", "auto_pips", "Auto fit pips", "cooldown", "Essential Cooldowns", "utility",
-        "Utility Cooldowns", "tracked_buffs", "Tracked Buffs", "custom", "Custom")
+    local WIDTH_MODES = M.WidthModeValues(VT("player", "Player frame", "auto_pips", "Auto fit pips", "cooldown", "Essential Cooldowns", "utility",
+        "Utility Cooldowns", "tracked_buffs", "Tracked Buffs", "custom", "Custom"), function() return A.Bars().classPowerWidthMode end)
     K.Controls("layout", "bars", A.ApplyClassPower, {
         { "dropdown", "shape", "BAR", { "Class Resource shape", SHAPES }, field = "classPowerShape", gate = "cp", dependents = true },
         -- The title follows the shape, the id label does not.
@@ -428,8 +428,8 @@ local function RegisterDetachedPower(K)
             .. "Might; an explicit Mana selection keeps it as Mana.") }, true)
     K.Switch("detached_power.layout.smooth_fill", "Smooth fill", "powerSmoothFill", { source = "player",
         apply = A.ApplyDetachedPlayerPowerSmoothing, gate = "dpb", needs = "dpb" })
-    local widthModes = VT("manual", "Manual", "cooldown", "Essential Cooldowns", "utility", "Utility Cooldowns",
-        "tracked_buffs", "Tracked Buffs")
+    local widthModes = M.WidthModeValues(VT("manual", "Manual", "cooldown", "Essential Cooldowns", "utility", "Utility Cooldowns",
+        "tracked_buffs", "Tracked Buffs"), function() return A.Bars().detachedPowerBarWidthMode end)
     K.Controls("detached_power.layout", "bars", A.ApplyDetachedPowerWidthMode, {
         { "dropdown", "mode", "manual", field = "detachedPowerBarWidthMode", policy = "nilDefaultDropdown",
             args = function() return { M.Format("%s (%s)", M.Tr("Width mode"), M.Tr("Global")), widthModes } end,

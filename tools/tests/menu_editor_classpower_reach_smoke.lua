@@ -291,6 +291,40 @@ do
     mw:RunTimers()
     print("PASS marks on the previewed Alternative mana bar")
 end
+do
+    -- A width measured from a Cooldown Manager viewer is offered where the client has the viewers. Elsewhere a mode from an
+    -- imported profile stays listed, read-only, and the detached bar's row, with one choice left, shows only then.
+    local manager, db = mw.core.Client.HostsCooldownManager == true, mw.env.MSUF_DB
+    assert(manager == (client == "Mainline" or client == "Forever"))
+    local measured = { "essential", "cooldown", "utility", "tracked_buffs" }
+    for path, saved in pairs({ ["general.castbarPlayerMatchWidth"] = "essential", ["bars.classPowerWidthMode"] = "utility",
+        ["bars.detachedPowerBarWidthMode"] = "cooldown" }) do
+        local root, field = path:match("^(%w+)%.(%w+)$")
+        local row
+        for _, part in ipairs(ui.parts) do
+            for _, setting in ipairs(part.settings) do if setting.savedKey == path and not setting.editorTwin then row = setting end end
+        end
+        local decl = M.EditorSpecs.RowAccess(assert(row, path), "player").decl
+        local function Choices()
+            local values, byValue = decl.values or decl.row[4][2], {}
+            for _, item in ipairs(type(values) == "function" and values() or values) do byValue[item.value] = item end
+            return byValue
+        end
+        local old = db[root][field]
+        db[root][field] = nil
+        local choices = Choices()
+        for _, mode in ipairs(measured) do assert(manager or not choices[mode], path .. " offers " .. mode .. " without a Cooldown Manager") end
+        assert(not manager or choices[saved] and choices.utility and not choices[saved].disabled, path .. " lost its Cooldown Manager widths")
+        local single = field == "detachedPowerBarWidthMode" and not manager
+        assert(ui.mod.adapter.IsAvailable(row, "player") == not single, path .. ": wrong row for its number of choices")
+        db[root][field] = saved
+        choices = Choices()
+        assert(choices[saved] and (choices[saved].disabled == true) == not manager, path .. " hides or offers the imported " .. saved)
+        assert(ui.mod.adapter.IsAvailable(row, "player"), path .. " leaves no way out of the imported " .. saved)
+        db[root][field] = old
+    end
+    print("PASS width modes of the Cooldown Manager")
+end
 local found = 0
 for _, setting in ipairs(resource.settings) do
     if setting.control == "menu2.classpower.advanced.style.resources.combo.color" then
