@@ -391,6 +391,8 @@ do
         local ux, uy = ui:GetCenter()
         assert(frame:GetScale() == 0.7 and target:GetScale() == 0.7, label .. ": unit frames at scale " .. frame:GetScale() .. "/" .. target:GetScale())
         assert(late.core.Castbars.Frames.Get("player"):GetScale() == 0.7, label .. ": the player castbar has another scale than its frame")
+        local trinket = late.core.ArenaTrinkets.Holder(1)
+        assert(not trinket or trinket:GetScale() == 0.7, label .. ": the arena trinket has another scale than its frame")
         assert(math.abs(x * 0.7 - ux + 200 - 40 * 0.7) < 0.001 and math.abs(y * 0.7 - uy + 100 - 10 * 0.7) < 0.001,
             ("%s: Player at %.1f/%.1f from the screen center"):format(label, x * 0.7 - ux, y * 0.7 - uy))
     end
@@ -413,6 +415,13 @@ do
         late.core.Require("MSUF_Castbars_OnSettingsChanged", "late castbar scale test")("menu2_backend")
         late:RunTimers()
         assert(castbars.Get(unit):GetScale() == 0.7, unit .. " castbar switched on after login has scale " .. castbars.Get(unit):GetScale())
+    end
+    -- The arena trinket stands on UIParent and wears the scale of its arena frame, at login and after a change.
+    local trinket, arena = late.core.ArenaTrinkets.Holder(1), late.UF.frames.arena1
+    if late.core.Client.SupportsUnit("arena1") then
+        assert(trinket:GetScale() == 0.7 and arena:GetScale() == 0.7, "arena trinket scale at login " .. trinket:GetScale())
+        late.env.MSUF_ApplyMsufScale(1.5)
+        assert(trinket:GetScale() == 1.5 and arena:GetScale() == 1.5, "arena trinket scale after a change " .. trinket:GetScale())
     end
     assert(#late.eventErrors == 0, table.concat(late.eventErrors, "\n"))
 end

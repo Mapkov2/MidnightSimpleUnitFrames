@@ -94,6 +94,8 @@ local function CollectMsufScaleFrames()
     end
     ForEachCoreFrame(add)
     MSUF.Castbars.Frames.ForEachScaled(add)
+    -- The trinket icons stand on UIParent beside their arena frame.
+    for i = 1, 5 do add(MSUF.ArenaTrinkets.Holder(i)) end
     return frames
 end
 local function GetSavedMsufScale()
