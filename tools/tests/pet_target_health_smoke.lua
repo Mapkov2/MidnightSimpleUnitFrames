@@ -85,7 +85,7 @@ env.UnitHealthPercent = function(unit, predicted, curve)
   return curve and value * 100 or value
 end
 env.UnitExists = function(unit) return not states[unit] or states[unit].exists end
-env.UnitIsConnected = function() return true end
+env.UnitIsConnected = function(unit) return not (states[unit] and states[unit].offline) end
 env.UnitIsDeadOrGhost = function(unit) return states[unit] ~= nil and states[unit].hp == 0 end
 env.UnitIsDead = env.UnitIsDeadOrGhost
 env.UnitIsGhost = function() return false end
@@ -885,6 +885,43 @@ local function CheckClassBackground(frame)
   Apply(frame, false)
 end
 
+-- No flags or connection event names a unit without an alias either: the state label follows the same poll as the bar,
+-- with readable and with restricted health.
+local function CheckStateLabel(frame)
+  local unit = frame.MSUFUnitKey
+  local state = states[unit]
+  state.hp, state.maximum, state.isPlayer, state.class = 500, 1000, true, "WARRIOR"
+  Apply(frame, true)
+  UF.RunLeanIdentity(frame, "MSUF_UNIT_IDENTITY")
+  local label = assert(frame.statusIndicatorText, unit .. " has no state text")
+  local function Check(step, key)
+    Tick(0.2)
+    local shown = label:IsShown() and label:GetText() or ""
+    local expected = key and world.core.Translate(key) or ""
+    assert(shown == expected, ("%s %s%s: the label is '%s' instead of '%s'"):format(
+      unit, step, state.opaque and " behind restricted health" or "", shown, expected))
+  end
+  for _, opaque in ipairs({ false, true }) do
+    state.opaque = opaque
+    Check("alive")
+    state.hp = 0
+    Check("died", "DEAD")
+    state.hp = 300
+    Check("was resurrected")
+    state.offline = true
+    Check("went offline", "OFFLINE")
+    state.offline = nil
+    Check("came back")
+  end
+  local writes, setText = 0, label.SetText
+  label.SetText = function(...) writes = writes + 1 return setText(...) end
+  for _ = 1, 5 do Check("stays alive") end
+  label.SetText = nil
+  assert(writes == 0, unit .. " poll rewrote an unchanged state label")
+  state.opaque, state.isPlayer, state.class = nil, nil, nil
+  Apply(frame, false)
+end
+
 local function CheckFallbackColorWork(frame)
   local unit = frame.MSUFUnitKey
   local state = states[unit]
@@ -953,6 +990,7 @@ if flavor == "Forever" then
   CheckNumericTextFallback(first)
   CheckFallbackColorWork(first)
 end
+CheckStateLabel(first)
 CheckLoneShieldColor(first)
 CheckClassBackground(first)
 CheckClassBackground(NewFrame("target"))
