@@ -451,7 +451,6 @@ function PrepareStage.BindLaneIdentity(button, lane, index)
     button._msufA3LaneKind = lane.kind
     button._msufA3LaneIndex = index
     LayoutButton(button, lane, index)
-    button:SetAlpha(1)
     -- Runtime AuraButtons are click-through except for the normal Player Buff
     -- lane, whose native RightButtonUp cancellation must remain usable. On
     -- 12.1 SetCancelAuraButtons only registers click tokens; it does not enable
@@ -463,6 +462,16 @@ function PrepareStage.BindLaneIdentity(button, lane, index)
     if cancelablePlayerBuff then
         button:SetCancelAuraButtons("RightButtonUp")
     end
+end
+
+-- The button carries the lane opacity in a shared owner and for a Spell Indicator
+-- without its own visual host; everywhere else the container or the host does.
+function PrepareStage.ApplyOpacity(button, lane, visualOwner)
+    local ownsAlpha = lane._msufA3ButtonOwnsAlpha == true
+        or lane.spellIndicatorSlot == true and visualOwner == button
+    local alpha = ownsAlpha and lane.alpha or 1
+    button:SetAlpha(alpha)
+    return alpha
 end
 
 -- One native AuraSlot owns the secret assignment. Spell Indicator icon
@@ -923,7 +932,7 @@ function PrepareStage.BindPandemicAndTooltip(button, lane)
     end
 end
 
-function PrepareStage.BindAppearanceAnimation(button, lane, barOnly)
+function PrepareStage.BindAppearanceAnimation(button, lane, barOnly, alpha)
     if not (lane.animateAppearance and not barOnly and not lane.auraBarFill and not lane.hiddenVisual
         and button.AddAuraShownAnimation and button.CreateAnimationGroup) then return end
     local group = button:CreateAnimationGroup()
@@ -941,8 +950,9 @@ function PrepareStage.BindAppearanceAnimation(button, lane, barOnly)
         slide:SetSmoothing("OUT")
     end
     local fade = group:CreateAnimation("Alpha")
+    -- An Alpha animation replaces the button's own alpha while it runs.
     fade:SetFromAlpha(0)
-    fade:SetToAlpha(1)
+    fade:SetToAlpha(alpha)
     fade:SetDuration(.18)
     fade:SetOrder(2)
     fade:SetSmoothing("OUT")
@@ -957,6 +967,7 @@ local function PrepareAuraButton(button, lane, index)
     PixelLayoutRegion(button)
     PrepareStage.BindLaneIdentity(button, lane, index)
     local visualOwner = PrepareStage.ResolveVisualOwner(button, lane)
+    local alpha = PrepareStage.ApplyOpacity(button, lane, visualOwner)
     local barOnly, spellIndicatorBar, icon = PrepareStage.PrepareIcon(button, lane, index, visualOwner, fresh)
     PrepareStage.PrepareCooldownSwipe(button, lane, visualOwner, barOnly, fresh)
     local iconShape = PrepareStage.ApplyIconShape(button, lane, visualOwner, barOnly, icon)
@@ -974,7 +985,7 @@ local function PrepareAuraButton(button, lane, index)
     PrepareStage.PrepareAuraSymbol(button, lane, visualOwner, barOnly, auraBorderBound, fresh)
     PrepareStage.ApplyIconStyle(lane, visualOwner, barOnly, iconShape)
     PrepareStage.BindPandemicAndTooltip(button, lane)
-    PrepareStage.BindAppearanceAnimation(button, lane, barOnly)
+    PrepareStage.BindAppearanceAnimation(button, lane, barOnly, alpha)
     button._msufA3Prepared = true
     button._msufA3LaneLayoutSignature = lane._msufA3LayoutSignature
 end
