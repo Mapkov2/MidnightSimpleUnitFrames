@@ -53,12 +53,69 @@ do
     assert(range("target", base) == nil, "an invalid range query must remain unknown")
 end
 
+-- Tint each line without replacing its texture on range or target changes.
+do
+    local textures, updates = 0, 0
+    local function Line()
+        return {
+            SetPoint = function() end,
+            SetColorTexture = function(self, r, g, b, a)
+                assert(not self.white and r == 1 and g == 1 and b == 1 and a == 1, "crosshair base changed")
+                textures, self.white = textures + 1, true
+            end,
+            SetVertexColor = function(self, r, g, b, a)
+                assert(self.white and a == 0.9, "crosshair tint requires a white base and fixed opacity")
+                updates, self.r, self.g, self.b = updates + 1, r, g, b
+            end,
+        }
+    end
+    local function Noop() end
+    local frame = { SetSize = Noop, SetFrameStrata = Noop, SetClampedToScreen = Noop, EnableMouse = Noop, Hide = Noop, CreateTexture = Line }
+    local valid, inRange, enabled, disabled = true, true, 0, 0
+    local settings = { enableCombatCrosshair = true, enableCombatCrosshairMeleeRangeColor = true, spell = 11 }
+    local scope = {
+        GameplayDefaults = function() return settings end, InstallCombatCrosshairZoomHooks = Noop,
+        PixelLayoutRegion = function(region) return region end, CreateFrame = function() return frame end,
+        crosshairEventFrame = {}, AnchorCombatCrosshair = Noop, RequestCrosshairRangeRefresh = Noop,
+        Clamp = function(v) return v end, GameplayHelpers = { PaintCrosshairGeometry = Noop },
+        ResolveCrosshairRangeSpellID = function(g) return g.spell end, NormalizeRGB = function(_, ...) return ... end,
+        CrosshairHasValidTarget = function() return valid end, IsUnitInMeleeRange = function() return inRange end,
+        SetEnabledMeleeRangeCheck = function(spell) enabled = spell end,
+        DisableCrosshairRangeCheck = function() disabled = disabled + 1 frame._msufRangeCheckEnabledSpellID = 0 end,
+    }
+    local run = assert(loadstring(Slice.Function(source, "local function SyncCrosshairRangeCache", path) .. "\n"
+        .. Slice.Function(source, "UpdateCrosshairRangeColor = function", path) .. "\n"
+        .. Slice.Function(source, "local function EnsureCombatCrosshair", path) .. "\nreturn EnsureCombatCrosshair"))
+    setfenv(run, scope)
+    local ensure = run()
+    ensure()
+    assert(textures == 2 and updates == 2 and enabled == 11 and frame.horiz.g == 1 and frame.vert.g == 1, "initial tint")
+    settings.spell, inRange = 22, nil
+    ensure()
+    assert(enabled == 22 and updates == 2, "spell swap must update range registration only")
+    valid = false
+    ensure()
+    assert(disabled == 1 and updates == 2, "target lost with unchanged tint")
+    valid, inRange = true, false
+    ensure()
+    assert(updates == 4 and frame.horiz.r == 1 and frame.vert.r == 1, "out-of-range transition")
+    settings.enableCombatCrosshairMeleeRangeColor = false
+    ensure()
+    assert(updates == 6 and frame.horiz.g == 1 and frame.vert.g == 1 and textures == 2, "range color disabled")
+    settings.enableCombatCrosshairMeleeRangeColor = true
+    ensure()
+    assert(updates == 8 and frame.horiz.r == 1 and frame.vert.r == 1 and textures == 2, "range color re-enabled")
+end
+
 -- A new color reaches the drawn lines with the next apply, once per line, whatever the range state is; no other apply or
 -- range event paints again. An apply reads the settings twice (EnsureCombatCrosshair, then ApplyCombatCrosshair).
 do
     local writes, spell, inRange = 0, 0, nil
     local function Line()
-        return { SetColorTexture = function(self, r, g, b) writes, self.color = writes + 1, r .. "," .. g .. "," .. b end }
+        return { SetVertexColor = function(self, r, g, b, a)
+            assert(a == 0.9)
+            writes, self.color = writes + 1, r .. "," .. g .. "," .. b
+        end }
     end
     local frame = { horiz = Line(), vert = Line() }
     local env = { crosshairFrame = frame, UpdateCrosshairRangeColor = false,
@@ -96,7 +153,11 @@ end
 do
     local writes, lastColor = 0, nil
     local function Tex()
-        return { SetColorTexture = function(_, r, g, b) writes = writes + 1 lastColor = { r, g, b } end }
+        return { SetVertexColor = function(_, r, g, b, a)
+            assert(a == 0.9)
+            writes = writes + 1
+            lastColor = { r, g, b }
+        end }
     end
     local frame = { horiz = Tex(), vert = Tex() }
     local settings = { enableCombatCrosshair = true, enableCombatCrosshairMeleeRangeColor = true, crosshairRangeSpellID = 35395 }

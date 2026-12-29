@@ -233,7 +233,7 @@ local function SyncCrosshairRangeCache(g)
         or outR ~= f._msufOutRangeR or outG ~= f._msufOutRangeG or outB ~= f._msufOutRangeB then
         f._msufInRangeR, f._msufInRangeG, f._msufInRangeB = inR, inG, inB
         f._msufOutRangeR, f._msufOutRangeG, f._msufOutRangeB = outR, outG, outB
-        f._msufLastRangeMode = nil
+        f._msufLastOutOfRange = nil
     end
 end
 
@@ -728,9 +728,11 @@ local function EnsureCombatCrosshair()
 
         local horiz = PixelLayoutRegion(crosshairFrame:CreateTexture(nil, "ARTWORK"))
         horiz:SetPoint("CENTER")
+        horiz:SetColorTexture(1, 1, 1, 1)
 
         local vert = PixelLayoutRegion(crosshairFrame:CreateTexture(nil, "ARTWORK"))
         vert:SetPoint("CENTER")
+        vert:SetColorTexture(1, 1, 1, 1)
 
         crosshairFrame.horiz = horiz
         crosshairFrame.vert  = vert
@@ -1066,21 +1068,16 @@ UpdateCrosshairRangeColor = function()
         DisableCrosshairRangeCheck()
     end
 
-    local desiredMode = checkingRange and spellID or 0
-    local lastMode = f._msufLastRangeMode
-    local lastInRange = f._msufLastInRange
-
-    if desiredMode ~= lastMode or (checkingRange and desiredInRange ~= lastInRange) then
-        local r, g, b = f._msufInRangeR or 0, f._msufInRangeG or 1, f._msufInRangeB or 0
-        if checkingRange and desiredInRange == false then
-            r, g, b = f._msufOutRangeR or 1, f._msufOutRangeG or 0, f._msufOutRangeB or 0
-        end
-        f.horiz:SetColorTexture(r, g, b, 0.9)
-        f.vert:SetColorTexture(r, g, b, 0.9)
-
-        f._msufLastRangeMode = desiredMode
-        f._msufLastInRange = desiredInRange
+    -- Only a definite range miss changes the tint. Spell registration still follows every target change.
+    local outOfRange = desiredInRange == false
+    if f._msufLastOutOfRange == outOfRange then return end
+    local r, g, b = f._msufInRangeR or 0, f._msufInRangeG or 1, f._msufInRangeB or 0
+    if outOfRange then
+        r, g, b = f._msufOutRangeR or 1, f._msufOutRangeG or 0, f._msufOutRangeB or 0
     end
+    f.horiz:SetVertexColor(r, g, b, 0.9)
+    f.vert:SetVertexColor(r, g, b, 0.9)
+    f._msufLastOutOfRange = outOfRange
 end
 
 local function ApplyCombatStateText(g)
