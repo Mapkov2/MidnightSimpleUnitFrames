@@ -61,6 +61,7 @@ do
         Runtime = { DurationText = {}, ButtonVisuals = {} },
         SpellIndicators = { RefreshFrameEffects = function() end },
         GetNativeVisualSignature = function() return "v1" end,
+        GetNativeVisualRefreshToken = function() return "v1" end,
         GetNativeVisualInputs = function()
             return {
                 token = "v1", general = {}, suffixes = {},
@@ -537,6 +538,7 @@ do
         },
         InvalidateNativeVisualInputs = function() end,
         GetNativeVisualSignature = function() return "v1" end,
+        GetNativeVisualRefreshToken = function() return "v1" end,
         BumpRuntimeConfig = function() end,
         ForEachRuntimeUnit = function() return false end,
         SetUnitFrameOwner = function() end,

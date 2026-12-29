@@ -58,7 +58,7 @@ local function InstallVisualInteractions(A3, MSUF, AuraRuntimeCombatBlocked, Fra
     function A3.RefreshNativeVisuals()
         A3.InvalidateNativeVisualInputs()
         if A3._nativeColorInteraction then return false end
-        local token = A3.GetNativeVisualSignature()
+        local token = A3.GetNativeVisualRefreshToken()
         if A3._nativeVisualRefreshToken == token then return false end
         A3._nativeVisualRefreshToken = token
         return A3.ApplyFontsFromGlobal()
@@ -583,7 +583,7 @@ Facade.DoRefreshAll = function()
     Facade.RequestUnitNow("*")
     EndBulkGroupPacing()
     IdentityTopology.EndDirectIdentityEventTopologyBatch()
-    A3._nativeVisualRefreshToken = A3._nativeVisualSignature
+    A3._nativeVisualRefreshToken = A3.GetNativeVisualRefreshToken()
     return true
 end
 
@@ -759,7 +759,7 @@ function A3.ApplyFontsFromGlobal(scope, reason)
     if type(A3.RefreshEditPreview) == "function" then
         didWork = A3.RefreshEditPreview() == true or didWork
     end
-    A3._nativeVisualRefreshToken = A3._nativeVisualSignature
+    A3._nativeVisualRefreshToken = A3.GetNativeVisualRefreshToken()
     return didWork
 end
 

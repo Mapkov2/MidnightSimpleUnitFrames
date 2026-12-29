@@ -149,6 +149,17 @@ local function CachedDurationStyle(lane, token)
 end
 
 function A3.GetNativeVisualSignature() return NativeVisualSignature(A3, MSUF) end
+
+-- What the last refresh of the native owners showed. The Purge colour is painted into one sensor, whose own
+-- signature carries it: part of the token above, it would rebuild every other owner as well.
+local PURGE_COLOR_FIELDS = { "hlPurgeColorR", "hlPurgeColorG", "hlPurgeColorB",
+    "purgeBorderColorR", "purgeBorderColorG", "purgeBorderColorB" }
+function A3.GetNativeVisualRefreshToken()
+    local general = GeneralSettings() or {}
+    local parts = { A3.GetNativeVisualSignature() }
+    for i = 1, #PURGE_COLOR_FIELDS do parts[i + 1] = tostring(general[PURGE_COLOR_FIELDS[i]]) end
+    return table.concat(parts, "\030")
+end
 function A3.GetNativeVisualInputs()
     local token = A3.GetNativeVisualSignature()
     return A3._nativeVisualInputs[token]
