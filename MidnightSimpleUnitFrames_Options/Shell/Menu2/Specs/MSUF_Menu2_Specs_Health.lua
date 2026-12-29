@@ -1109,6 +1109,7 @@ end
 -- The highlight style (shared by the boss frames), the marker rows and the multiple-only switch. Every write repaints the boss
 -- frames and the preview.
 local VT = M.ValueTextList
+local MARKER_LIMIT = MSUF.BossTargetIndicator.OFFSET_LIMIT
 local BOSS_HIGHLIGHT = {
     styles = VT("OFF", "Off", "BORDER", "Border", "ARROW", "Arrow", "DOUBLE_ARROW", "Double arrow",
         "TRIPLE_ARROW", "Triple arrow", "DIAMOND", "Diamond", "CROSS", "Cross", "BORDER_ARROW", "Border and arrow"),
@@ -1120,8 +1121,8 @@ local BOSS_HIGHLIGHT = {
         bossTargetIndicatorDirection = { "dropdown", "Arrow direction", "RIGHT", { VT("RIGHT", "Right", "LEFT", "Left", "UP", "Up",
             "DOWN", "Down") } },
         bossTargetIndicatorSize = { "slider", "Marker size", 24, { 8, 96, 1 } },
-        bossTargetIndicatorOffsetX = { "slider", "Marker X", -28, { -500, 500, 1 } },
-        bossTargetIndicatorOffsetY = { "slider", "Marker Y", 0, { -500, 500, 1 } },
+        bossTargetIndicatorOffsetX = { "slider", "Marker X", -28, { -MARKER_LIMIT, MARKER_LIMIT, 1 } },
+        bossTargetIndicatorOffsetY = { "slider", "Marker Y", 0, { -MARKER_LIMIT, MARKER_LIMIT, 1 } },
         bossTargetIndicatorLayout = { "dropdown", "Marker layout", "SINGLE", { VT("SINGLE", "Single marker",
             "BOTH_IN", "Both sides: > frame <", "BOTH_OUT", "Both sides: < frame >") } },
     },

@@ -3,6 +3,8 @@ local FILE = "MSUF_UF_BossTargetIndicator.lua"
 local PixelLayoutRegion = MSUF.Require("MSUF_PixelLayoutRegion", FILE)
 local Indicator = {}
 MSUF.BossTargetIndicator = Indicator
+-- The marker offsets run from -OFFSET_LIMIT to OFFSET_LIMIT: menu sliders, preview handle and the drag below.
+Indicator.OFFSET_LIMIT = 500
 
 -- Shared by live boss buttons and the menu mock. Geometry is cold-path only;
 -- target events only change visibility on already-created regions.
@@ -103,6 +105,8 @@ local function DragUpdate(marker)
   end
   x = math.floor(marker._startX + (x - marker._cursorX) / marker:GetEffectiveScale() + .5)
   y = math.floor(marker._startY + (y - marker._cursorY) / marker:GetEffectiveScale() + .5)
+  local limit = Indicator.OFFSET_LIMIT
+  x, y = math.max(-limit, math.min(limit, x)), math.max(-limit, math.min(limit, y))
   if x == conf.bossTargetIndicatorOffsetX and y == conf.bossTargetIndicatorOffsetY then return end
   conf.bossTargetIndicatorOffsetX, conf.bossTargetIndicatorOffsetY = x, y
   local frame = marker._unitFrame

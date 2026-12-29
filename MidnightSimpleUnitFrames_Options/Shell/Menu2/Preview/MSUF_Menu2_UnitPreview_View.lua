@@ -546,7 +546,7 @@ function BoxBuild.Handles(box, s)
     if HAS_BOSS_UNITS then
         box.handleBossTarget = MakeHandle(box, "bossTarget", {
             x = "bossTargetIndicatorOffsetX", y = "bossTargetIndicatorOffsetY",
-            defaultX = -28, defaultY = 0, section = "boss_target",
+            defaultX = -28, defaultY = 0, limit = MSUF.BossTargetIndicator.OFFSET_LIMIT, section = "boss_target",
         }, "Boss target highlight", { 1, .82, 0 })
     end
     -- Arena's PvP trinket: Pages/MSUF_Menu2_UnitArenaTrinket.lua builds it with
