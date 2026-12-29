@@ -105,7 +105,8 @@ end
 
 -- partyAnchor: the global name of a frame the party is attached to. TestProvider exists at login.
 -- moonkin: the player is a Balance Druid in Moonkin Form instead of a Rogue.
-local function NewWorld(partyAnchor, moonkin)
+-- totems: Blizzard's TotemFrame, with a totem out, on its PlayerFrame.
+local function NewWorld(partyAnchor, moonkin, totems)
     local world = World.New(root, flavor)
     local env = world.env
     env.UnitGroupRolesAssigned = function() return "HEALER" end
@@ -122,6 +123,12 @@ local function NewWorld(partyAnchor, moonkin)
         AddOnRestrictionType = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 } }, { __index = env.Enum })
     env.MAX_TOTEMS, env.MAX_BOSS_FRAMES = 4, 5
     env.TotemFrame = false
+    if totems then
+        env.PlayerFrame = env.CreateFrame("Frame", "PlayerFrame", env.UIParent)
+        env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.PlayerFrame)
+        env.TotemFrame:SetPoint("TOPRIGHT", env.PlayerFrame, "BOTTOMRIGHT", 0, 20)
+        env.TotemFrame.Update = function() end
+    end
     env.UnitName = function() return "Tester", nil end
     env.GetRealmName = function() return "Realm" end
     env.UnitHealth, env.UnitHealthMax = function() return 100 end, function() return 100 end
@@ -167,8 +174,8 @@ local function NewWorld(partyAnchor, moonkin)
 end
 
 -- plain: the login alone, without the profile switch at its end. prepare(env) runs before any addon file loads.
-local function Login(general, partyAnchor, plain, moonkin, prepare)
-    local world = NewWorld(partyAnchor, moonkin)
+local function Login(general, partyAnchor, plain, moonkin, totems, prepare)
+    local world = NewWorld(partyAnchor, moonkin, totems)
     if prepare then prepare(world.env) end
     local env, methods = world.env, world.widgets.Methods
     -- Who asked: [frame][event or "OnUpdate"] = "file:line".
@@ -705,7 +712,7 @@ end
 -- A frame that is off gets no such owner back, and MSUF does not show one Blizzard just hid.
 do
     local watched, drivers = {}, {}
-    local world, core = Login({}, nil, true, nil, function(env)
+    local world, core = Login({}, nil, true, nil, nil, function(env)
         env.UnitExists = function(unit) return unit == "player" end
         local function Resolve(frame) frame:SetShown(env.UnitExists(frame:GetAttribute("unit"))) end
         env.RegisterUnitWatch = function(frame) watched[frame] = true Resolve(frame) end
@@ -876,6 +883,42 @@ do
     Settle()
     _, relative = anchor:GetPoint(1)
     Check(relative == env.LateProvider, "group frames alone: the party did not attach once the addon of its anchor loaded")
+end
+
+-- MSUF hangs Blizzard's TotemFrame on its own Player frame. Without Unit Frames it stays with Blizzard's. Turned off while playing,
+-- both Player frames are hidden until the reload, and the totems keep their place and size on the screen.
+for _, how in ipairs({ "since the login", "while playing" }) do
+    local atLogin = how == "since the login"
+    local world, core, _, Settle = Login({ unitFramesOff = atLogin or nil }, nil, true, nil, true)
+    local env, totems, player = world.env, world.env.TotemFrame, core.UF.frames.player
+    local function Rebuild()
+        totems:Update()
+        RunFrames(core, Settle, 3)
+    end
+    local function Place(relative, point, to, x, y, when)
+        local p, r, rp, px, py = totems:GetPoint(1)
+        Check(totems:GetNumPoints() == 1 and p == point and r == relative and rp == to and px == x and py == y,
+            ("Unit Frames off %s: totems stand at %s of %s, %s, %s %s"):format(how, tostring(p),
+                tostring(r and r:GetName()), tostring(px), tostring(py), when))
+    end
+    Rebuild()
+    if atLogin then
+        Place(env.PlayerFrame, "TOPRIGHT", "BOTTOMRIGHT", 0, 20, "after a totem")
+        Check(totems:GetParent() == env.PlayerFrame and totems:GetScale() == 1 and totems.ignoreFramePositionManager == nil,
+            "Unit Frames off since the login: MSUF took Blizzard's TotemFrame")
+    else
+        player:SetScale(1.5)
+        Check(totems:GetParent() == player, "totems do not hang on the Player frame before the stop (harness broken)")
+        Place(player, "TOPLEFT", "BOTTOMLEFT", 0, -6, "before the stop")
+        local size = totems:GetScale() * player:GetScale()
+        Check(core.Lifecycle.SetSystemWantedOff("unitframes", true) == true, "turning Unit Frames off was refused")
+        for _, when in ipairs({ "after the stop", "after the next totem" }) do
+            Check(not player:IsShown() and totems:GetParent() == env.UIParent, "totems are hidden with the Player frame " .. when)
+            Place(player, "TOPLEFT", "BOTTOMLEFT", 0, -6, when)
+            Check(math.abs(totems:GetScale() - size) < .001, "totems changed their size " .. when)
+            Rebuild()
+        end
+    end
 end
 
 local cases = {    { name = "unit frames off", general = { unitFramesOff = true }, dead = { "unitframes" }, unit = false, group = true },
