@@ -17,6 +17,8 @@
 --   edit     an edit sets the following slots, keeps the own ones and writes no frameDefaultOverrides
 --   flag     an old frameDefaultOverrides flag on a slot that equals All frames follows the next edit
 --   release  a release of one frame or of all is one undo step; Undo brings the own values back
+--   word     Custom Text and its word are one value: another word is own, both are kept, released and undone together, and a slot that
+--            follows shows the All frames word, not one it kept from an earlier choice
 --   drag     a slider drag through an own frame's value does not capture it and stays one step
 --   picker   a color picker drag (an unannounced transaction) through an own frame's color does not capture it
 --   dots     a mapped color painted through the section dots releases the frame that owns the old color, keeps the other
@@ -583,6 +585,86 @@ Case("release", function()
         mw:RunTimers()
         assert(OwnScopes(decimals) == "party pet raid", "Undo lost Raid's decimals")
     end
+end)
+
+Case("word", function()
+    local row = Row("textLeft")
+    local access = Access(row)
+    local function Shows(scope, mode, word)
+        assert(db[scope].textLeft == mode and (db[scope].textLeftCustom or "") == word, ("%s shows %s %s, not %s %s"):format(scope,
+            tostring(db[scope].textLeft), tostring(db[scope].textLeftCustom), mode, word))
+    end
+    local function Owns(scope) return (" " .. OwnScopes(row) .. " "):find(" " .. scope .. " ", 1, true) ~= nil end
+    -- Player and Party show their own word. Target follows, with a word left from an earlier choice.
+    local shown = access.get()
+    assert(shown ~= "CUSTOMTEXT" and not Owns("target"), "the fixture's All frames text")
+    db.player.textLeft, db.player.textLeftCustom = "CUSTOMTEXT", "Me"
+    db.gf_party.textLeft, db.gf_party.textLeftCustom = "CUSTOMTEXT", "Us"
+    db.target.textLeftCustom = "Old"
+    M.SyncExternalHistoryState()
+    access.set("CUSTOMTEXT")
+    mw:RunTimers()
+    Shows("target", "CUSTOMTEXT", "")
+    row.writeLabel("HP:")
+    M.SyncExternalHistoryState()
+    mw:RunTimers()
+    Shows("target", "CUSTOMTEXT", "HP:")
+    Shows("player", "CUSTOMTEXT", "Me")
+    Shows("gf_party", "CUSTOMTEXT", "Us")
+    assert(Owns("player") and Owns("party") and not Owns("target"), "own words: " .. OwnScopes(row))
+    local slot = { savedKey = "player.textLeft", kind = "dropdown" }
+    assert(Own.Side(slot, "player") == true, "the Player page does not mark its own word")
+    -- One frame, one step, both ways; the frame page's button and the release of every frame do the same.
+    local steps = Steps()
+    assert(Own.Release({ row }, "party") and Steps() == steps + 1)
+    Shows("gf_party", "CUSTOMTEXT", "HP:")
+    Shows("player", "CUSTOMTEXT", "Me")
+    assert(not Owns("party") and Owns("player"), "own after Party's release: " .. OwnScopes(row))
+    assert(M.Undo())
+    mw:RunTimers()
+    Shows("gf_party", "CUSTOMTEXT", "Us")
+    assert(Own.Back({ slot }, "player") and not Owns("player") and Owns("party"))
+    Shows("player", "CUSTOMTEXT", "HP:")
+    assert(M.Undo())
+    mw:RunTimers()
+    Shows("player", "CUSTOMTEXT", "Me")
+    -- Another choice with a word of its own: the release brings the mode and the word.
+    db.player.textLeft = "PERCENT"
+    M.SyncExternalHistoryState()
+    assert(Owns("player") and Own.Release({ row }) and OwnScopes(row) == "", "own after a release of every frame: " .. OwnScopes(row))
+    Shows("player", "CUSTOMTEXT", "HP:")
+    Shows("gf_party", "CUSTOMTEXT", "HP:")
+    assert(M.Undo())
+    mw:RunTimers()
+    -- An own word outlives a new shared word and another shared choice; the frames that follow take both.
+    db.player.textLeft = "CUSTOMTEXT"
+    M.SyncExternalHistoryState()
+    row.writeLabel("Life")
+    Shows("target", "CUSTOMTEXT", "Life")
+    access.set("PERCENT")
+    assert(db.target.textLeft == "PERCENT")
+    Shows("player", "CUSTOMTEXT", "Me")
+    Shows("gf_party", "CUSTOMTEXT", "Us")
+    db.player.textLeft, db.player.textLeftCustom = shown, nil
+    db.gf_party.textLeft, db.gf_party.textLeftCustom = shown, nil
+    access.set(shown)
+    db.general.frameDefaults = nil
+    -- Every frame got Custom Text on its own page, so All frames shows it unsaved. A word typed there saves the choice with it, and the
+    -- All frames reset takes both back: no frame is left with an empty text.
+    local frames = {}
+    M.FrameDefaults.Slots(row, function(_, path) frames[#frames + 1] = path:match("^(.*)%.textLeft$") end)
+    for _, frame in ipairs(frames) do db[frame].textLeft, db[frame].textLeftCustom = "CUSTOMTEXT", "Mine" end
+    M.SyncExternalHistoryState()
+    assert(access.get() == "CUSTOMTEXT" and row.readLabel() == "Mine")
+    row.writeLabel("Life")
+    local saved = db.general.frameDefaults
+    assert(saved.textLeft == "CUSTOMTEXT" and saved.textLeftCustom == "Life", "a typed word saved no choice")
+    M.FrameDefaults.Reset(db)
+    for _, frame in ipairs(frames) do Shows(frame, "NONE", "") end
+    for _, frame in ipairs(frames) do db[frame].textLeft, db[frame].textLeftCustom = shown, nil end
+    db.general.frameDefaults = nil
+    M.SyncExternalHistoryState()
+    mw:RunTimers()
 end)
 
 Case("drag", function()

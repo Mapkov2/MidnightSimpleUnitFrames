@@ -193,11 +193,29 @@ local function Offered(field, value)
     return false
 end
 
+local function Saved(field)
+    local saved = M.EnsureDB().general.frameDefaults
+    return saved and saved[field.id]
+end
+-- The words of a text row's slots by the path of their mode, and the All frames word: the saved one, else what most frames use while
+-- most show Custom Text (mode), else none.
+local function ComputeWords(field, mode, modes)
+    local words, counts, order = {}, {}, {}
+    M.FrameDefaults.Slots(field.word, function(_, path, word)
+        path = path:match("^(.*)Custom$")
+        words[path] = word
+        if mode == "CUSTOMTEXT" and modes[path] == mode then Tally(counts, order, word) end
+    end)
+    return words, Saved(field.word) or Vote(counts, order, field.word.initial)
+end
+
 -- Every slot of a pushed field through FrameDefaults' own inspection: the All frames value, the own slots and the frames.
 -- Each slot votes with the value its frame shows (an unsaved one with what its page reads) and is own when that value is apart.
+-- Custom Text is one value with its word: another word is own, and the word's slot is own with its mode.
 local function ComputeField(field)
-    local frames, byScope, values = {}, {}, {}
+    local frames, byScope, values, custom = {}, {}, {}, false
     M.FrameDefaults.Slots(field, function(scope, path, value)
+        custom = custom or value == "CUSTOMTEXT"
         if value == nil then value = NONE end
         local frame = byScope[scope]
         if not frame then
@@ -209,8 +227,7 @@ local function ComputeField(field)
         values[path] = value
         if Offered(field, value) then Tally(frame.counts, frame.order, value) end
     end)
-    local general = M.EnsureDB().general
-    local value = general.frameDefaults and general.frameDefaults[field.id]
+    local value = Saved(field)
     if value == nil then
         local counts, order = {}, {}
         for _, frame in ipairs(frames) do
@@ -219,17 +236,22 @@ local function ComputeField(field)
         value = Vote(counts, order, field.initial)
         if value == NONE then value = nil end
     end
-    local own, owned = {}, {}
+    local own, owned, words, word = {}, {}, nil, nil
+    if custom then words, word = ComputeWords(field, value, values)
+    elseif field.word then word = Saved(field.word) or field.word.initial end
     for _, frame in ipairs(frames) do
         for _, path in ipairs(frame.paths) do
             local slot = values[path]
             if slot == NONE then slot = nil end
-            if slot ~= value then own[path], frame.own = true, frame.own + 1 end
+            if slot ~= value or slot == "CUSTOMTEXT" and words[path] ~= word then
+                own[path], frame.own = true, frame.own + 1
+                if field.word then own[path .. "Custom"] = true end
+            end
         end
         frame.paths, frame.counts, frame.order = nil, nil, nil
         if frame.own > 0 then owned[#owned + 1] = frame end
     end
-    return { value = value, own = own, owned = owned }
+    return { value = value, word = word, own = own, owned = owned }
 end
 
 -- A real global: the frames that own another value (FrameValue), by unit scope or group name.
@@ -246,7 +268,7 @@ local function ComputeGlobal(map)
 end
 
 local function KeyOf(setting)
-    if setting.frameDefault then return setting end
+    if setting.frameDefault then return setting.wordOf or setting end
     return GLOBALS[setting.savedKey] and setting.savedKey or nil
 end
 local function Compute(key)
@@ -324,13 +346,15 @@ local function Kept(key, compute)
 end
 
 function Own.Prepare(field)
-    return Kept(field, function() return ComputeField(field).own end)
+    local key = KeyOf(field)
+    return Kept(key, function() return ComputeField(key).own end)
 end
 function Own.Value(field)
-    local general = M.EnsureDB().general
-    local saved = general.frameDefaults and general.frameDefaults[field.id]
+    local saved = Saved(field)
     if saved ~= nil then return saved end
-    return Entry(field).value
+    local entry = Entry(KeyOf(field))
+    if field.wordOf then return entry.word end
+    return entry.value
 end
 function Own.Frames(setting)
     local key = KeyOf(setting)
