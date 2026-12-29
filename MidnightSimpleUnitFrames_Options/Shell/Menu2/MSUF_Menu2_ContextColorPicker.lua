@@ -480,12 +480,13 @@ local function OwnerState(owner)
     return owner:_msuf2CaptureColorState()
 end
 -- First edit of a session opens the owner's history entry; every edit marks it touched. A typed command ends the entry while
--- the picker stays open: the next edit opens another one. Without a history there is no token and nothing to open again.
+-- the picker stays open: the next edit opens another one, and Cancel can no longer take all picks back with one entry
+-- (historySplit). Without a history there is no token and nothing to open again.
 local function BeginOwnerEdit(panel, owner)
     local previous = panel.historyOwner
     if not previous or panel.historyToken and not M.IsHistoryTransactionActive(panel.historyToken) then
         if previous and type(previous._msuf2CommitColorInteraction) == "function" then previous:_msuf2CommitColorInteraction() end
-        panel.historyOwner = owner
+        panel.historyOwner, panel.historySplit = owner, previous ~= nil
         if type(owner._msuf2BeginColorInteraction) == "function" then owner:_msuf2BeginColorInteraction() end
         panel.historyToken = MSUF.History.OpenHistoryTransaction()
     end
@@ -1334,20 +1335,27 @@ function Picker.DefineSession(panel)
         self:NotifyLiveChange(self.owner)
         self:RefreshOpacity(alpha)
     end
-    function panel:Finish(cancelled)
+    -- profileChange: the saved values go back, nothing else: the profile that comes next applies itself.
+    function panel:Finish(cancelled, profileChange)
         if self.finishing then return end
         self.finishing = true
         self.pendingInput = nil
         local current = self:IsCurrentProfile()
         local onFinish = current and self._msuf2OnFinish or nil
         self._msuf2OnFinish = nil
+        local revert = false
         if cancelled and current then
             for owner in pairs(self.touched or {}) do
                 local value = self.originals and self.originals[owner]
                 if value then
                     BeginOwnerEdit(self, owner)
                     if value[5] ~= nil and type(owner._msuf2RestoreColorState) == "function" then owner:_msuf2RestoreColorState(value[5])
-                    else ApplyOwner(owner, value[1], value[2], value[3], value[4]) end
+                    else
+                        -- Without a state of its own only the shown color can be written again, which saves an unset one:
+                        -- the history takes the pick back below.
+                        ApplyOwner(owner, value[1], value[2], value[3], value[4])
+                        revert = not self.historySplit
+                    end
                     self:NotifyLiveChange(owner)
                 end
             end
@@ -1359,7 +1367,7 @@ function Picker.DefineSession(panel)
             self._palettesDirty = true
         end
         if current and self.historyOwner and type(self.historyOwner._msuf2CommitColorInteraction) == "function" then
-            self.historyOwner:_msuf2CommitColorInteraction()
+            self.historyOwner:_msuf2CommitColorInteraction(revert, profileChange)
         end
         W.EndNativeColorInteraction(self.nativeColorTicket)
         self.nativeColorTicket = nil
@@ -1369,6 +1377,7 @@ function Picker.DefineSession(panel)
         self._ownerDropdownValues = nil
         self._msuf2OnLiveChange = nil
         self.owner, self.owners, self.originals, self.touched, self.historyOwner, self.historyToken = nil, nil, nil, nil, nil, nil
+        self.historySplit = nil
         self:Hide()
         self.finishing = nil
         if type(onFinish) == "function" then onFinish(cancelled == true) end
@@ -1380,6 +1389,8 @@ function Picker.DefineSession(panel)
         end
         self.profileIdentity = MSUF.ProfileRuntime.Identity()
         self:SetScale(PickerMenuScale())
+        -- Cancel returns to the profile of this moment: the history takes along what was written without a step until now.
+        M.SyncExternalHistoryState(false, "color_picker")
         self.owners, self.originals, self.touched = {}, {}, {}
         for i = 1, #(owners or {}) do
             local owner = owners[i]
@@ -1493,5 +1504,5 @@ function W.OpenColorContextPicker(contextTitle, owners, contextNote, initialOwne
 end
 M.OpenColorContextPicker = W.OpenColorContextPicker
 function M.CloseColorPickerForProfileChange()
-    if picker and picker:IsShown() then picker:Finish(true) end
+    if picker and picker:IsShown() then picker:Finish(true, true) end
 end

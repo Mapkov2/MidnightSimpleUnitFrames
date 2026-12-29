@@ -161,6 +161,18 @@ return function(world, w)
         assert(not M.Widgets.IsDropdownOpen() and picker:IsShown(), "Escape closed the picker under its open list")
         picker.cancel:Click("LeftButton")
         selector.GetLeft, selector.GetRight, selector.GetTop, selector.GetBottom = nil, nil, nil, nil
+        -- A palette target that brings no undo state of its own: Cancel takes its transaction back.
+        M.ClearHistory()
+        local general = M.EnsureDB().general
+        local r = general.healPredictionColorR
+        M.Widgets.OpenContextColors(nil, {}, { { label = "Heal", getRGB = function() return r or 0, 1, 0 end,
+            setRGB = function(value) general.healPredictionColorR = value end } })
+        picker:Apply(.7, 1, 0)
+        assert(general.healPredictionColorR == .7 and M.IsHistoryCapturing(), "the palette target did not take the color")
+        picker.cancel:Click("LeftButton")
+        w:RunTimers()
+        assert(general.healPredictionColorR == r and M.GetHistoryState().undoCount == 0 and not M.IsHistoryCapturing(),
+            "Cancel kept a value or an Undo step of a palette color")
     end
     local function OpenPicker(button)
         local open, panel = M.Widgets.OpenColorContextPicker

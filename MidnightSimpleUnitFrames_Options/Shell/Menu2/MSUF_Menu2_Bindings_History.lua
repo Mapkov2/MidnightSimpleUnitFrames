@@ -297,7 +297,7 @@ for _, name in ipairs(M.WordList [[
     HistoryRetainedBytes IsHistoryCapturing IsHistoryTransactionActive PrepareHistoryChange
     RebaseHistoryForProfileChange Redo RegisterHistoryProvider RequestGeneralApply RequestGeneralDomains
     RequestUnitApply RequestUnitDomains ResetHistorySession GetHistorySessionAreas
-    ResyncSetterOnlySettings RunWithHistory StartHistorySession SyncExternalHistoryState Undo
+    ResyncSetterOnlySettings RevertHistoryTransaction RunWithHistory StartHistorySession SyncExternalHistoryState Undo
     UnregisterHistoryProvider
 ]]) do M[name] = H[name] end
 -- Preserve public request interception while normal writers stay typed.
