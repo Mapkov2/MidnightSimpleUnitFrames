@@ -411,9 +411,9 @@ local function UpdateLayoutGrid(ui)
     local layout = gf.PreviewLayout
     local conf = gf.GetConf(kind)
     local requested = kind == "party" and conf.showPlayer == false and 4 or layout.DefaultPreviewCount(kind)
-    local count = layout.VisiblePreviewCount(kind, requested)
+    local count = layout.VisiblePreviewCount(kind, requested, nil, true)
     local _, _, width, height, w, h, gap, growth, perLine, _, _, _, primary, _, _, blockW, blockH =
-        gf.GetGridMetrics(kind, count, math.ceil(count / 5))
+        gf.GetGridMetrics(kind, count, math.ceil(count / 5), nil, nil, nil, true)
     local scale = math.min(math.min(160, math.max(1, stage:GetWidth() * .30)) / width,
         math.min(100, math.max(1, stage:GetHeight() * .22)) / height)
     if grid._msufGFKind == kind and grid.fit == scale and grid.count == count and grid.gridW == width and grid.gridH == height

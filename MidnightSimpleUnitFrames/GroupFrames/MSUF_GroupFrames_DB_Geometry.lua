@@ -549,14 +549,15 @@ end
 GF.ClampLayoutInt = ClampInt
 
 --- Column cap of a header without preserved subgroups. Raid keeps imported and
---- manual values above the menu slider range.
-function GF.GetHeaderColumnLimit(kind, conf)
+--- manual values above the menu slider range. `isolated`: for a menu picture,
+--- which shows the setting and not the group the player is in.
+function GF.GetHeaderColumnLimit(kind, conf, isolated)
     if kind ~= "party" then return ClampInt(conf.maxColumns, 8, 1, 40) end
     local columns = ClampInt(conf.maxColumns, 1, 1, 8)
     -- Party layout for a raid of up to five: a member who joins in combat stays
     -- on this header (SetupHeader defers, so the raid header cannot take over
     -- until combat ends), so it keeps raid capacity like the raid header.
-    if GF.IsSmallRaidPartyContext() then
+    if not isolated and GF.IsSmallRaidPartyContext() then
         columns = math_max(columns, math_ceil(40 / ClampInt(conf.unitsPerColumn, 5, 1, 40)))
     end
     return columns
@@ -587,14 +588,14 @@ local function PreservedBlockCount(conf, count)
 end
 
 --- How many frames a group of `count` members gets.
-function GF.GetVisibleLayoutCount(kind, count, conf)
+function GF.GetVisibleLayoutCount(kind, count, conf, isolated)
     count = math_floor((tonumber(count) or 0) + 0.5)
     if count < 1 then return count end
     conf = conf or GF.GetConf(kind)
     if IsRaidLikeKind(kind) and conf.preserveRaidGroups == true then
         return math_min(count, 5 * PreservedBlockCount(conf, count))
     end
-    return math_min(count, ClampInt(conf.unitsPerColumn, 5, 1, 40) * GF.GetHeaderColumnLimit(kind, conf))
+    return math_min(count, ClampInt(conf.unitsPerColumn, 5, 1, 40) * GF.GetHeaderColumnLimit(kind, conf, isolated))
 end
 
 local function GetRaidGroupLayoutParts(conf, count, preservedGroupCount)
@@ -663,7 +664,7 @@ function GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockS
     return dx, dy, totalW, totalH, w, h, sp, growth, upc, count, firstDX, firstDY, primary, groups, blockColumns, blockW, blockH
 end
 
-function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale, conf)
+function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale, conf, isolated)
     conf = conf or GF.GetConf(kind)
     if IsRaidLikeKind(kind) and conf.preserveRaidGroups == true and GF.GetPreservedRaidGridMetrics then
         return GF.GetPreservedRaidGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleScale, conf)
@@ -680,7 +681,7 @@ function GF.GetGridMetrics(kind, count, preservedGroupCount, blockSpan, sampleSc
 
     local numCols = math_ceil(count / upc)
     if numCols < 1 then numCols = 1 end
-    numCols = math_min(numCols, GF.GetHeaderColumnLimit(kind, conf))
+    numCols = math_min(numCols, GF.GetHeaderColumnLimit(kind, conf, isolated))
     local major = math_min(count, upc)
 
     local totalW, totalH
