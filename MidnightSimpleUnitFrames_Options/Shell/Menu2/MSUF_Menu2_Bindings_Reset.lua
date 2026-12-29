@@ -504,7 +504,7 @@ local function ApplyAfterPageReset(pageKey, info)
         end
         if M.RequestUnitDomains then
             M.RequestUnitDomains(info.unit, reason, {
-                history = false, preview = true, power = true, castbar = true, auras = true,
+                history = false, preview = true, text = true, power = true, castbar = true, auras = true,
                 classpowerApplied = info.unit == "player",
             })
         end

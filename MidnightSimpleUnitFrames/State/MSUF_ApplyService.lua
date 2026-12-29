@@ -962,7 +962,7 @@ FlushApply = function()
     local coordinatedApplyMask = CoordinatedUnitFrameMask()
     -- Walk a snapshot: a failed apply puts its unit back into pendingUnits, and
     -- adding a key to a table during its own pairs() traversal is undefined.
-    local queuedUnits = {}
+    local queuedUnits, targetQueued = {}, pendingUnits.target
     for unit in pairs(pendingUnits) do queuedUnits[#queuedUnits + 1] = unit end
     for index = 1, #queuedUnits do
         local unit = queuedUnits[index]
@@ -971,6 +971,10 @@ FlushApply = function()
         local unitFramesApplied = ApplyQueuedUnitFrames(unit, opt, coordinatedApplyMask, false)
         if not unitFramesApplied and opt.text then
             MSUF.PublicGlobals.MSUF_ForceTextLayoutForUnitKey(unit)
+        end
+        -- The target frame draws the Target of Target's name inline, from that unit's settings. A font request sees to it itself.
+        if unit == "targettarget" and opt.text and not opt.fonts and not targetQueued then
+            MSUF.PublicGlobals.MSUF_ForceTextLayoutForUnitKey("target")
         end
         if not unitFramesApplied and (opt.power or opt.detachedPowerBar) then
             if opt.detachedPowerBar then

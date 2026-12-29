@@ -1197,6 +1197,7 @@ local function ApplyScopedHistoryRestore(reason, source)
         local opts = {
             history = false,
             preview = true,
+            text = true,
             power = true,
             castbar = true,
             auras = true,
