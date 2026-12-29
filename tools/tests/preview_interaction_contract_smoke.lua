@@ -587,6 +587,27 @@ local function ExerciseQuickControls(group)
     assert(#M.historyUndo == 1 and M.Undo(), "Raid Name size did not create one undo step")
     Settle()
     assert(gp.Num("raid", "nameFontSize", 12) == 12, "Raid Name size undo did not restore the setting")
+    -- A typed size and the step of its own button are saved once; a press on another button saves the typed size.
+    local keyboard, focused = mw.env.GetCurrentKeyBoardFocus, nil
+    mw.env.GetCurrentKeyBoardFocus = function() return focused end
+    quick.size.ClearFocus = function(self)
+        if not focused then return end
+        focused = nil
+        MenuWorld.FireScript(self, "OnEditFocusLost")
+    end
+    local function TypeAndPress(text, button)
+        focused = quick.size
+        MenuWorld.FireScript(quick.size, "OnEditFocusGained")
+        quick.size:SetText(text)
+        M.ClearHistory()
+        MenuWorld.FireScript(button, "OnMouseDown", "LeftButton")
+        if button == quick.plus then Click(button) end
+    end
+    TypeAndPress("17", quick.plus)
+    assert(gp.Num("raid", "nameFontSize", 12) == 18 and #M.historyUndo == 1 and not focused, "+ did not save the typed size once with its step")
+    TypeAndPress("12", quick.anchor)
+    assert(gp.Num("raid", "nameFontSize", 12) == 12 and not focused, "another button discarded the typed size")
+    quick.size.ClearFocus, mw.env.GetCurrentKeyBoardFocus = nil, keyboard
     gp.Set("raid", "dispelSymbolEnabled", true, "visual")
     gp.Set("raid", "dispelSymbolSize", 14, "visual")
     -- Select the part in the editor, as the preview has no manual layer picker.
