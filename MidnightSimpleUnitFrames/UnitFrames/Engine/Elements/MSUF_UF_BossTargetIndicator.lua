@@ -105,7 +105,7 @@ local function DragUpdate(marker)
   y = math.floor(marker._startY + (y - marker._cursorY) / marker:GetEffectiveScale() + .5)
   if x == conf.bossTargetIndicatorOffsetX and y == conf.bossTargetIndicatorOffsetY then return end
   conf.bossTargetIndicatorOffsetX, conf.bossTargetIndicatorOffsetY = x, y
-  local frame = marker:GetParent()
+  local frame = marker._unitFrame
   marker:ClearAllPoints()
   marker:SetPoint(marker._anchor, frame, marker._anchor, x - (marker._leftExtent or 0), y)
   if marker._paired then
@@ -114,7 +114,7 @@ local function DragUpdate(marker)
   end
 end
 local function StartDrag(marker)
-  local frame = marker:GetParent()
+  local frame = marker._unitFrame
   if InCombatLockdown() or frame._msufBossPreviewForced ~= true then return end
   local cfg = frame._msufBorderRuntimeCfg
   marker._startX, marker._startY = cfg.bossTargetX or -28, cfg.bossTargetY or 0
@@ -143,7 +143,8 @@ function Indicator.Apply(frame, cfg, scale)
     return nil
   end
   if not marker then
-    marker = PixelLayoutRegion(CreateFrame("Frame", nil, frame))
+    marker = PixelLayoutRegion(CreateFrame("Frame", nil, frame._msufHealthVisualRoot or frame))
+    marker._unitFrame = frame
     marker:EnableMouse(false)
     marker.lines = {}
     frame._msufBossTargetIndicator = marker

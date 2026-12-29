@@ -583,7 +583,10 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
         end)
         local boss, cfg = env.CreateFrame("Frame", nil, env.UIParent), { bossTarget = true, bossTargetStyle = "ARROW", bossTargetX = -28, bossTargetY = 0 }
         boss._msufBossPreviewForced, boss._msufBorderRuntimeCfg = true, cfg
+        local visual = assert(ns.UF.EnsureHealthVisualRoot(boss))
+        cfg.bossTargetLayout = "BOTH_IN"
         local marker = indicator.Apply(boss, cfg)
+        Check(marker:GetParent() == visual and marker.mirror:GetParent() == marker, "boss markers bypass health visibility")
         indicator.SetPreviewInteractive(boss, true)
         local cursorX, cursorY, cursor = 500, 500, env.GetCursorPosition
         env.GetCursorPosition = function() return cursorX, cursorY end
@@ -591,6 +594,8 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
             marker:GetScript("OnDragStart")(marker)
             cursorX, cursorY = 420, 540
             marker:GetScript("OnUpdate")(marker, 0.02)
+            Check(select(2, marker:GetPoint(1)) == boss and select(2, marker.mirror:GetPoint(1)) == boss,
+                "drag moved boss marker anchors off the unit button")
             marker:GetScript("OnDragStop")(marker)
         end, function() return db.boss.bossTargetIndicatorOffsetX .. " " .. db.boss.bossTargetIndicatorOffsetY end, "-28 0", "-108 40")
         env.GetCursorPosition = cursor
