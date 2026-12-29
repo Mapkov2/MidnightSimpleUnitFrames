@@ -16,6 +16,32 @@ local w = dofile(root .. "/tools/tests/health_tick_world.lua").New(root, flavor,
         env.InCombatLockdown = function() return locked end
     end,
 })
+-- Dispatch visibility scripts down the shown subtree, including when a parent hides.
+local M = w.h.widgets.Methods
+local function Visible(widget)
+    while widget do
+        if not widget.shown then return false end
+        widget = widget.parent
+    end
+    return true
+end
+local function FireVisibility(widget, script)
+    local handler = widget.scripts[script]
+    if handler then handler(widget) end
+    for _, child in ipairs(widget.children) do
+        if child.parent == widget and child.shown then FireVisibility(child, script) end
+    end
+end
+M.IsVisible = Visible
+function M:SetShown(shown)
+    local before = Visible(self)
+    self.shown = not not shown
+    if before ~= Visible(self) then FireVisibility(self, shown and "OnShow" or "OnHide") end
+end
+function M:Hide() self:SetShown(false) end
+function M:Show() self:SetShown(true) end
+w.env.UIParent.shown = true
+
 local frame, layers, conf = w.single, w.core.TextureLayer, w.env.MSUF_DB.target
 local function Apply() layers.ApplyToUnitFrame(frame) end
 conf.texLayerEnabled, conf.texLayerColorMode = true, "CUSTOM"
@@ -817,6 +843,302 @@ do
     Profile("ROUNDED")
     local moving, static, gradient = Clipped()
     assert(not moving and not static and not gradient, "a withdrawn wish clipped a layer")
+
+    -- Retiring a fill effect removes its shape mask even though the child survives.
+    local oldPlayer, oldConfig = w.UF.frames.player, db.player
+    local function CheckIdleLayout(player)
+        local methods = w.h.widgets.Methods
+        local add, remove, tint = methods.AddMaskTexture, methods.RemoveMaskTexture, methods.SetVertexColor
+        local function unexpected() error("unchanged hidden artwork was repainted") end
+        methods.AddMaskTexture, methods.RemoveMaskTexture, methods.SetVertexColor = unexpected, unexpected, unexpected
+        layers.ApplyToUnitFrame(player)
+        methods.AddMaskTexture, methods.RemoveMaskTexture, methods.SetVertexColor = add, remove, tint
+    end
+    local function CheckMasks(shape, motion, clipped)
+        local player = w.env.CreateFrame("Button", nil, w.env.UIParent)
+        player.MSUFUnitKey = "player"
+        player.hpBar = w.env.CreateFrame("StatusBar", nil, player)
+        local settings = { frameBarShape = shape }
+        w.UF.frames.player, db.player = player, settings
+        for i, key in ipairs({ "texLayer", "texLayer2", "texLayer3" }) do
+            settings[key .. "Enabled"], settings[key .. "TargetOnly"] = true, true
+            settings[key .. "AnchorTarget"], settings[key .. "Motion"] = "HEALTH", "SWEEP"
+            settings[key .. "SourceMode"], settings[key .. "CustomTexturePath"] = "CUSTOM", [[Interface\Buttons\WHITE8x8]]
+            settings[key .. "RoundedClip"] = i ~= 3
+        end
+        layers.Refresh("player")
+        local slots = player._msufTexLayers
+        local child = slots[1].fillEffect
+        local function Check(slot, base, effect)
+            local masks = player._msufRUF_MaskedTextures or {}
+            local h = slots[slot]
+            assert((masks[h.tex] ~= nil) == base, shape .. " base mask " .. slot .. " " .. motion)
+            assert((masks[h.fillEffect.tex] ~= nil) == effect, shape .. " effect mask " .. slot .. " " .. motion)
+        end
+        Check(1, true, true)
+        Check(2, true, true)
+        Check(3, false, true)
+        settings.texLayerEnabled = false
+        settings.texLayer2Motion, settings.texLayer3Motion = motion, motion
+        layers.Refresh("player")
+        assert(not child.active and not player._msufRUF_MaskedTextures[child.tex])
+        settings.texLayerEnabled = true
+        settings.texLayer2RoundedClip, settings.texLayer3RoundedClip = false, true
+        layers.Refresh("player")
+        local function CheckPrepared()
+            Check(1, true, true)
+            assert(slots[1].fillEffect == child and child.active)
+            Check(2, false, motion == "SWEEP")
+            Check(3, true, motion == "SWEEP")
+        end
+        CheckPrepared()
+        CheckIdleLayout(player)
+        w.h:EnterCombat()
+        locked, targetingPlayer = true, true
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        CheckPrepared()
+        assert(slots[1]:IsShown() and child.motion.group:IsPlaying() and slots[2]:IsShown() and slots[3]:IsShown())
+        locked = false
+        w.h:LeaveCombat()
+        settings.texLayerSourceMode, settings.texLayerTexture, settings.texLayerRoundedClip = "SHAREDMEDIA", "", false
+        layers.Refresh("player")
+        assert(slots[1].motion.group:IsPlaying() and player._msufRUF_MaskedTextures[slots[1].tex])
+        targetingPlayer = false
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        CheckIdleLayout(player)
+
+        -- Change who carries the motion without changing the clip at the same time.
+        local second = slots[2].fillEffect
+        settings.texLayerRoundedClip, settings.texLayer2RoundedClip = clipped, clipped
+        settings.texLayer2Motion = "SWEEP"
+        settings.texLayerSourceMode = "CUSTOM"
+        layers.Refresh("player")
+        Check(1, clipped, true)
+        Check(2, clipped, true)
+        CheckIdleLayout(player)
+
+        settings.texLayerSourceMode, settings.texLayerCustomTexturePath = "SHAREDMEDIA", ""
+        settings.texLayer2Motion = "NONE"
+        layers.Refresh("player")
+        local function CheckRetired()
+            Check(1, true, false)
+            Check(2, clipped, false)
+            assert(not child.active and not second.active and not w.core.__msufRoundedPending)
+        end
+        CheckRetired()
+        CheckIdleLayout(player)
+        w.h:EnterCombat()
+        locked, targetingPlayer = true, true
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        CheckRetired()
+        assert(slots[1]:IsShown() and slots[1].motion.group:IsPlaying())
+        assert(slots[2]:IsShown() and not second.motion.group:IsPlaying())
+        locked = false
+        w.h:LeaveCombat()
+        targetingPlayer = false
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        settings.texLayer2Motion = "SWEEP"
+        layers.Refresh("player")
+        assert(slots[2].fillEffect == second and second.active)
+        Check(2, clipped, true)
+        CheckIdleLayout(player)
+    end
+    local function CheckSplitMotion(shape)
+        local player = w.env.CreateFrame("Button", nil, w.env.UIParent)
+        player.MSUFUnitKey = "player"
+        player.hpBar = w.env.CreateFrame("StatusBar", nil, player)
+        local path = [[Interface\Buttons\WHITE8x8]]
+        player.hpBar:SetStatusBarTexture(path)
+        player.hpBar:SetSize(250, 30)
+        local settings = { frameBarShape = shape, healthTenths = "split", texLayer3HealthLowAlphaEnabled = true }
+        w.UF.frames.player, db.player = player, settings
+        w.UF.frameList[#w.UF.frameList + 1] = player
+        local function Configure(key, motion, image)
+            settings[key .. "Enabled"], settings[key .. "TargetOnly"] = true, true
+            settings[key .. "AnchorTarget"], settings[key .. "RoundedClip"] = "HEALTH", key ~= "texLayer3"
+            settings[key .. "Motion"] = motion
+            settings[key .. "SourceMode"] = image and "CUSTOM" or "SHAREDMEDIA"
+            settings[key .. "CustomTexturePath"], settings[key .. "Texture"] = image and path or "", ""
+        end
+        local function RefreshHidden()
+            layers.Refresh("player")
+            CheckIdleLayout(player)
+        end
+        for _, key in ipairs({ "texLayer", "texLayer2", "texLayer3" }) do Configure(key, "SWEEP", true) end
+        kit.RefreshHealthDivisions("player")
+        RefreshHidden()
+        local slots = player._msufTexLayers
+        local gap, outline = player._msufHealthGap, kit.SurfaceMaskPath(player)
+        assert(gap and outline and gap ~= outline)
+        local function Mask(i) return player._msufRUF_MaskedTextures[slots[i].tex].texture end
+        Configure("texLayer", "SWEEP", false)
+        Configure("texLayer2", "NONE", true)
+        Configure("texLayer3", "SWEEP", false)
+        RefreshHidden()
+        assert(Mask(1) == gap and Mask(2) == outline)
+        local layer = slots[3]
+        local group, effect = layer.motion.group, layer.fillEffect.motion.group
+        local function CountStrength()
+            local writes, alpha = 0, M.SetAlpha
+            M.SetAlpha = function(self, value)
+                if self == layer.tex or self == layer.fillEffect.tex then writes = writes + 1 end
+                return alpha(self, value)
+            end
+            layers.SetHealthMotionFactor(.45)
+            layers.SetHealthMotionFactor(1)
+            M.SetAlpha = alpha
+            return writes
+        end
+        local function CheckIdleGroup(label, image)
+            local reads, writes, playing = 0, 0, M.IsPlaying
+            M.IsPlaying = function(self)
+                if self == group or self == effect then reads = reads + 1 end
+                return playing(self)
+            end
+            w.h:Event("PLAYER_TARGET_CHANGED")
+            CheckIdleLayout(player)
+            player._msufTexLayerHealthUpdate(player, "player", 50, 100)
+            settings.texLayer3Enabled = false
+            RefreshHidden()
+            writes = writes + CountStrength()
+            settings.texLayer3Enabled = true
+            RefreshHidden()
+            Configure("texLayer3", "SWEEP", not image)
+            RefreshHidden()
+            writes = writes + CountStrength()
+            Configure("texLayer3", "SWEEP", image)
+            RefreshHidden()
+            writes = writes + CountStrength()
+            M.IsPlaying = playing
+            assert(writes == 0, "changed " .. label .. " strength " .. writes .. " times")
+            assert(reads == 0, "queried " .. label .. " motion " .. reads .. " times")
+        end
+        local function CheckStrength(owner)
+            local animation = owner.motion.group
+            assert(animation:IsPlaying() and owner.tex.alpha == .35 * .45)
+            local play = animation.Play
+            animation.Play = function() error("strength change restarted motion") end
+            layers.SetHealthMotionFactor(1)
+            animation.Play = play
+            assert(animation:IsPlaying() and owner.tex.alpha == .35)
+        end
+        local function CheckParent(owner)
+            player:Hide()
+            assert(not owner.motion.group:IsPlaying() and CountStrength() == 2)
+            layers.SetHealthMotionFactor(.45)
+            player:Show()
+            CheckStrength(owner)
+        end
+        local function CheckMuted(owner)
+            local function Check(label)
+                layers.Refresh("player")
+                local animation = owner.motion.group
+                assert(layer.matched and not animation:IsPlaying())
+                local play = animation.Play
+                animation.Play = function() error("started " .. label .. " motion") end
+                local writes = CountStrength()
+                animation.Play = play
+                assert(writes == 0, "rewrote selected " .. label .. " strength")
+            end
+            settings.texLayer3MotionStrength = 0
+            Check("muted")
+            settings.texLayer3MotionStrength = nil
+            settings.texLayer3Alpha, settings.texLayer3HealthLowAlpha = 0, 0
+            Check("invisible")
+            settings.texLayer3Alpha, settings.texLayer3HealthLowAlpha = nil, nil
+            layers.SetHealthMotionFactor(.45)
+            layers.Refresh("player")
+            CheckStrength(owner)
+        end
+        settings.texLayer3MotionStrength, settings.texLayer3MotionSpeed = 0, 1.5
+        CheckIdleGroup("never-shown muted", false)
+        settings.texLayer3MotionStrength, settings.texLayer3MotionSpeed = nil, nil
+        CheckIdleGroup("never-shown", false)
+        -- With clipping still enabled both base textures change mask, even without an effect child.
+        Configure("texLayer", "NONE", true)
+        Configure("texLayer2", "SWEEP", false)
+        RefreshHidden()
+        local function CheckRoles()
+            assert(Mask(1) == outline and Mask(2) == gap, shape .. " switched split masks")
+        end
+        CheckRoles()
+        -- Re-select the image before the first match. The direct group is retained for reuse.
+        Configure("texLayer3", "SWEEP", true)
+        RefreshHidden()
+        layers.SetHealthMotionFactor(.45)
+        assert(not slots[3].motion.style and not group:IsPlaying())
+        w.h:EnterCombat()
+        locked, targetingPlayer = true, true
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        CheckRoles()
+        CheckStrength(layer.fillEffect)
+        CheckParent(layer.fillEffect)
+        CheckMuted(layer.fillEffect)
+        assert(slots[1]:IsShown() and slots[2].motion.group:IsPlaying() and not group:IsPlaying())
+        targetingPlayer = false
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        assert(not slots[2].motion.group:IsPlaying() and not effect:IsPlaying() and not layer:IsShown())
+        assert(CountStrength() == 0, "updated unmatched layer.fillEffect strength")
+        locked = false
+        w.h:LeaveCombat()
+
+        CheckIdleGroup("replaced", true)
+        Configure("texLayer3", "SWEEP", false)
+        RefreshHidden()
+        layers.SetHealthMotionFactor(.45)
+        w.h:EnterCombat()
+        locked, targetingPlayer = true, true
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        CheckStrength(layer)
+        CheckParent(layer)
+        CheckMuted(layer)
+        assert(layer.motion.group == group and not effect:IsPlaying())
+        targetingPlayer = false
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        assert(not group:IsPlaying())
+        assert(CountStrength() == 0, "updated unmatched layer strength")
+        locked = false
+        w.h:LeaveCombat()
+
+        -- A visible child stops once via OnHide. Retiring it under a hidden parent needs no second stop.
+        targetingPlayer = true
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        local stops, stop = 0, effect.Stop
+        effect.Stop = function(self) stops = stops + 1 return stop(self) end
+        Configure("texLayer3", "SWEEP", true)
+        layers.Refresh("player")
+        assert(effect:IsPlaying() and not group:IsPlaying())
+        Configure("texLayer3", "SWEEP", false)
+        layers.Refresh("player")
+        assert(stops == 1 and not effect:IsPlaying() and group:IsPlaying())
+        Configure("texLayer3", "SWEEP", true)
+        layers.Refresh("player")
+        assert(effect:IsPlaying())
+        settings.texLayer3Enabled = false
+        layers.Refresh("player")
+        assert(stops == 2 and not effect:IsPlaying())
+        settings.texLayer3Enabled = true
+        layers.Refresh("player")
+        assert(effect:IsPlaying())
+        player:Hide()
+        assert(stops == 3 and not effect:IsPlaying())
+        settings.texLayer3Enabled = false
+        layers.Refresh("player")
+        player:Show()
+        assert(stops == 3 and not effect:IsPlaying())
+        effect.Stop = stop
+        targetingPlayer = false
+        w.h:Event("PLAYER_TARGET_CHANGED")
+        table.remove(w.UF.frameList)
+    end
+    for _, shape in ipairs({ "ROUNDED", "SLANTED" }) do
+        Profile(shape)
+        CheckMasks(shape, "SWEEP", false)
+        CheckMasks(shape, "NONE", true)
+        CheckSplitMotion(shape)
+    end
+    w.UF.frames.player, db.player = oldPlayer, oldConfig
+    layers.Refresh("player")
     table.remove(w.UF.frameList)
     db.bars, w.core.MSUF_Modules = savedBars, savedModules
     for config, shape in pairs(saved) do config.frameBarShape = shape or nil end
@@ -966,6 +1288,115 @@ do
     assert(paints == 0, "an unchanged class color repainted the layer")
     layer.tex.SetVertexColor = nil
     env.UnitClass, env.UnitExists, db.classColors = class, exists, nil
+end
+-- A selected image needs a separate fill animation before its first target match in combat.
+do
+    local player = w.env.CreateFrame("Button", nil, w.env.UIParent)
+    local oldFrame, oldConf = w.UF.frames.player, db.player
+    player.MSUFUnitKey = "player"
+    player.hpBar = w.env.CreateFrame("StatusBar", nil, player)
+    assert(w.UF.EnsureHealthVisualRoot(player))
+    local path = [[Interface\Buttons\WHITE8x8]]
+    w.UF.frames.player, db.player = player, {
+        texLayerEnabled = true, texLayerTargetOnly = true, texLayerAnchorTarget = "HEALTH", texLayerFollowFrameAlpha = false,
+        texLayerHealthLowAlphaEnabled = true, texLayerEdgeSoftness = .12,
+        texLayerVisibility = "ALWAYS", texLayerMotion = "SWEEP", texLayerSourceMode = "CUSTOM", texLayerCustomTexturePath = path,
+        texLayer2Enabled = true, texLayer2TargetOnly = true, texLayer2AnchorTarget = "FRAME",
+        texLayer2Visibility = "COMBAT", texLayer2Motion = "FLOW", texLayer2SourceMode = "SHAREDMEDIA", texLayer2Texture = "Flat",
+        texLayer3Enabled = true, texLayer3TargetOnly = true, texLayer3AnchorTarget = "HEALTH",
+        texLayer3Motion = "SWEEP", texLayer3SourceMode = "SHAREDMEDIA", texLayer3Texture = "",
+    }
+    layers.Refresh("player")
+    assert(player._msufPreparedIndependentRoot and not player._msufHealthIndependentVisualRoot,
+        "hidden artwork activated its alpha parent")
+    local prepared = player._msufTexLayers or {}
+    local sweep, flow = prepared[1] and prepared[1].fillEffect, prepared[2] and prepared[2].fillEffect
+    assert(not prepared[3], "plain motion was prepared unnecessarily")
+    local waiting = assert(prepared[1], "missing prepared artwork")
+    local mask = assert(waiting.softEdgeMask, "missing prepared soft edge")
+    local isShown, hide, maskHide, parent = waiting.IsShown, waiting.Hide, mask.Hide, waiting.GetParent
+    local calls = 0
+    waiting.GetParent = function(...) calls = calls + 1 return parent(...) end
+    waiting.IsShown = function(...) calls = calls + 1 return isShown(...) end
+    waiting.Hide = function(...) calls = calls + 1 return hide(...) end
+    mask.Hide = function(...) calls = calls + 1 return maskHide(...) end
+    player._msufTexLayerHealthUpdate(player, "player", 50, 100)
+    w.h:Event("PLAYER_TARGET_CHANGED")
+    db.player.texLayerEnabled = false
+    layers.Refresh("player")
+    layers.Refresh("player")
+    db.player.texLayerEnabled = true
+    layers.Refresh("player")
+    waiting.IsShown, waiting.Hide, mask.Hide, waiting.GetParent = isShown, hide, maskHide, parent
+    assert(calls == 0, "unseen artwork was queried or hidden again")
+    db.player.texLayerFollowFrameAlpha = true
+    layers.Refresh("player")
+    assert(waiting:GetParent() == player._msufHealthVisualRoot, "hidden artwork missed the normal parent")
+    db.player.texLayerFollowFrameAlpha = false
+    layers.Refresh("player")
+    assert(waiting:GetParent() == player._msufPreparedIndependentRoot, "hidden artwork missed the prepared parent")
+    w.h:EnterCombat()
+    locked, targetingPlayer = true, true
+    w.h:Event("PLAYER_TARGET_CHANGED")
+    local slots = player._msufTexLayers
+    assert(slots[1]:GetParent() == player._msufHealthIndependentVisualRoot, "shown artwork missed its alpha parent")
+    assert(slots[3].motion.group:IsPlaying() and not slots[3].fillEffect, "plain motion lost its direct animation")
+    assert(slots[1]:IsShown() and slots[1].tex:GetTexture() == path, "missing target artwork")
+    assert(slots[1].softEdgeMask:IsShown(), "shown artwork lost its soft edge")
+    assert(sweep and slots[1].fillEffect == sweep and sweep.motion.group:IsPlaying(), "missing first combat sweep over artwork")
+    assert(slots[2]:IsShown() and flow and slots[2].fillEffect == flow and flow.motion.group:IsPlaying(), "missing first combat flow")
+    targetingPlayer = false
+    w.h:Event("PLAYER_TARGET_CHANGED")
+    assert(not slots[1]:IsShown() and not slots[2]:IsShown())
+    locked = false
+    w.h:LeaveCombat()
+    w.UF.frames.player, db.player = oldFrame, oldConf
+    layers.Refresh("player")
+end
+-- Color-only target changes must leave prepared combat artwork alone until it is shown.
+do
+    local env, frames = w.env, w.UF.frames
+    local oldFrame, oldConf, oldColors = frames.target, db.target, db.classColors
+    local class, exists, token = env.UnitClass, env.UnitExists, "PRIEST"
+    env.UnitClass = function(unit) if unit == "target" then return token, token end return class(unit) end
+    env.UnitExists = function(unit) if unit == "target" then return true end return exists(unit) end
+    db.classColors = { WARRIOR = { r = .7, g = .6, b = .4 }, MAGE = { r = .2, g = .7, b = .9 } }
+    local target = env.CreateFrame("Button", nil, env.UIParent)
+    target.MSUFUnitKey = "target"
+    target.hpBar = env.CreateFrame("StatusBar", nil, target)
+    frames.target, db.target = target, {
+        texLayerEnabled = true, texLayerVisibility = "COMBAT", texLayerTargetOnly = false, texLayerColorMode = "CLASS",
+        texLayerAnchorTarget = "HEALTH", texLayerMotion = "SWEEP", texLayerSourceMode = "CUSTOM",
+        texLayerCustomTexturePath = [[Interface\Buttons\WHITE8x8]],
+    }
+    w.UF.Config.Refresh()
+    layers.Refresh("target")
+    assert(target._msufTexLayerTargetColorMask == 1 and not target._msufTexLayerTargetMask)
+    local layer = assert(target._msufTexLayers[1])
+    local reads, shown = 0, layer.IsShown
+    layer.IsShown = function(...) reads = reads + 1 return shown(...) end
+    token = "MAGE"
+    w.h:Event("PLAYER_TARGET_CHANGED")
+    db.target.texLayerEnabled = false
+    layers.Refresh("target")
+    db.target.texLayerEnabled = true
+    layers.Refresh("target")
+    token = "WARRIOR"
+    w.h:Event("PLAYER_TARGET_CHANGED")
+    layer.IsShown = shown
+    assert(reads == 0, "target color queried hidden combat artwork")
+    assert(layer._msufTexLayerBaseR ~= .7, "hidden artwork was recolored")
+    w.h:EnterCombat()
+    assert(layer:IsShown() and layer.fillEffect.motion.group:IsPlaying(), "combat artwork did not start")
+    assert(layer._msufTexLayerBaseR == .7, "stale combat color")
+    token = "MAGE"
+    w.h:Event("PLAYER_TARGET_CHANGED")
+    assert(layer._msufTexLayerBaseR == .2, "visible target color did not update")
+    w.h:LeaveCombat()
+    env.UnitClass, env.UnitExists = class, exists
+    frames.target, db.target, db.classColors = oldFrame, oldConf, oldColors
+    w.UF.Config.Refresh()
+    layers.Refresh("target")
 end
 -- A hidden layer can first match its target after lockdown, including after a change of parent.
 do

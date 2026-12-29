@@ -1046,7 +1046,10 @@ for _, style in pairs(MOTION) do style[1] = MOTION_ROOT .. style[1] .. ".png" en
 
 local function PlayMotion(holder)
   local m = holder.motion
-  if m and m.style and not m.muted and not m.group:IsPlaying() then m.group:Play(m.reverse) end
+  if m and m.style and not m.muted and not m.group:IsPlaying() then
+    m.group:Play(m.reverse)
+    m.playing = true
+  end
   local glow = holder.frameGlow
   if glow and glow.active and not glow.group:IsPlaying() then glow.group:Play() end
   local rail = holder.rail
@@ -1055,7 +1058,10 @@ end
 
 local function StopMotion(holder)
   local m = holder.motion
-  if m and m.group:IsPlaying() then m.group:Stop() end
+  if m and m.playing then
+    m.group:Stop()
+    m.playing = nil
+  end
   local glow = holder.frameGlow
   if glow and glow.group:IsPlaying() then glow.group:Stop() end
   local rail = holder.rail
@@ -1070,10 +1076,13 @@ local function UpdateMotionFactor(frame)
   if not layers then return end
   for slot = 1, #SLOT_PREFIXES do
     local holder = layers[slot]
-    if holder and holder.fillEffect and holder.fillEffect.active then holder = holder.fillEffect end
-    local m = holder and holder.motion
-    if m and m.style and m.strength then
-      holder.tex:SetAlpha(m.strength * healthMotionFactor)
+    -- A hidden parent can show again without rebinding. A new match always runs BindMotion.
+    if holder and holder.matched then
+      if holder.fillEffect and holder.fillEffect.active then holder = holder.fillEffect end
+      local m = holder.motion
+      if m and m.style and not m.muted then
+        holder.tex:SetAlpha(m.strength * healthMotionFactor)
+      end
     end
   end
 end
@@ -1143,7 +1152,7 @@ local function BindMotion(holder, tex, bar, style, def, conf, keys, unitKey)
 end
 
 local function RestoreStatic(holder, tex)
-  StopMotion(holder)
+  if not holder.preparedParent then StopMotion(holder) end
   holder.motion.style, holder.motion.region = nil, nil
   tex:ClearAllPoints()
   tex:SetAllPoints(holder)
@@ -1716,9 +1725,10 @@ end
 local function SyncHolderParent(frame, holder, visualParent)
   if not frame._msufHealthVisualRoot or not holder then return true end
   local root = holder._msufFade or holder
-  if root:GetParent() == visualParent then return true end
+  if (holder.preparedParent or root:GetParent()) == visualParent then return true end
   if InCombatLockdown and InCombatLockdown() then return false end
   root:SetParent(visualParent)
+  if holder.preparedParent then holder.preparedParent = visualParent end
   if root ~= holder then root:SetAllPoints(visualParent) end
   holder._msufTexLayerLevel = nil
   return true
@@ -1737,7 +1747,6 @@ end
 function Artwork.RetireFillEffect(frame, child)
   if not child or not child.active then return end
   child:Hide()
-  StopMotion(child)
   ApplyClip(frame, child.tex, false)
   child.active = nil
 end
@@ -2044,21 +2053,32 @@ local function ApplySlot(frame, conf, unitKey, slot, event, preparing)
   if not visible then
     if holder then
       if fade then CombatFade(fade, false) end
-      if holder.motion or holder.frameGlow or holder.rail then StopMotion(holder) end
       if holder.rail and (not enabled or (style ~= "FRAME_SCAN" and style ~= "FRAME_BEACON")) then
         Artwork.RetireGlow(frame, holder.rail)
       end
       if holder.frameGlow and (not enabled or style ~= "FRAME_GLOW") then Artwork.RetireGlow(frame, holder.frameGlow) end
-      ClearSoftEdgeMask(holder)
-      holder:Hide()
+      if not holder.preparedParent then
+        if holder.motion or holder.frameGlow or holder.rail then StopMotion(holder) end
+        ClearSoftEdgeMask(holder)
+        holder:Hide()
+        holder.matched = nil
+      end
     end
-    -- Prepare conditional frame artwork in the normal layout pass. Its
-    -- animation stays stopped until the visibility event shows the holder.
-    if not (preparing and enabled and ((fading and not fade) or (not holder and conf[keys.AnchorTarget] == "HEALTH_FIT")
+    if not (preparing and enabled) then return enabled end
+    -- Lockdown freezes shape masks. Prepare the surface that will carry the motion before combat.
+    local motion = MOTION[style]
+    local ownFill = motion and Artwork.SelectedArtwork(conf, keys) or nil
+    local direct = motion and not ownFill or nil
+    local active = holder and holder.fillEffect and holder.fillEffect.active
+    local clipWanted = conf[keys.RoundedClip] == true or direct
+    if not ((fading and not fade) or (not holder and conf[keys.AnchorTarget] == "HEALTH_FIT")
       or (style == "FRAME_GLOW" and not (holder and holder.frameGlow))
       or style == "FRAME_SCAN" or style == "FRAME_BEACON"
-      or (MOTION[style] and (conf.texLayerAnchorTarget == "HEALTH_FIT"
-        or conf.texLayer2AnchorTarget == "HEALTH_FIT" or conf.texLayer3AnchorTarget == "HEALTH_FIT"))))
+      or ownFill ~= active
+      -- Direct motion follows the split health track, static artwork the outline.
+      or (holder and (holder.clipApplied ~= clipWanted or holder.tex._msufStaticDecoration == direct))
+      or (motion and (conf.texLayerAnchorTarget == "HEALTH_FIT"
+        or conf.texLayer2AnchorTarget == "HEALTH_FIT" or conf.texLayer3AnchorTarget == "HEALTH_FIT")))
       then return enabled end
     if InCombatLockdown and InCombatLockdown() then
       Artwork.DeferFit(frame, "layout")
@@ -2068,7 +2088,7 @@ local function ApplySlot(frame, conf, unitKey, slot, event, preparing)
 
   local visualParent = frame._msufHealthVisualRoot or frame
   if frame._msufHealthVisualRoot and conf[keys.FollowFrameAlpha] == false then
-    visualParent = MSUF.UF.EnsureHealthVisualRoot(frame, true)
+    visualParent = MSUF.UF.EnsureHealthVisualRoot(frame, true, not visible)
     if not visualParent then return end
   end
   if fading and not fade and InCombatLockdown and InCombatLockdown() then
@@ -2090,6 +2110,9 @@ local function ApplySlot(frame, conf, unitKey, slot, event, preparing)
 
   fade = SyncFade(holder, visualParent, fade, fading, conf, keys, event, not unitKey)
   if not unitKey and fade and frame._msufPreviewCombat then CombatFade(fade, true, "PREVIEW_IN") end
+  -- A prepainted layer stays hidden on this parent until its first match.
+  holder.preparedParent = not visible and visualParent
+  holder.matched = visible
   PaintSlot(frame, holder, conf, unitKey, keys, style, fade, visible)
 end
 
@@ -2365,8 +2388,7 @@ local function ApplyClassColorSlot(frame, conf, unitKey, slot)
   local holders = frame._msufTexLayers
   local holder = holders and holders[slot]
   local tex = holder and holder.tex
-  if not tex then return end
-  if holder.IsShown and holder:IsShown() ~= true then return end
+  if not tex or holder.preparedParent or holder:IsShown() ~= true then return end
   local r, g, b = ResolveClassRGB(unitKey)
   if not r then
     r = Clamp01(conf[keys.ColorR], 1)
@@ -2385,7 +2407,7 @@ ApplyHealthStateSlot = function(frame, conf, unit, slot, hp, maxHP, r, g, b)
   local holders = frame._msufTexLayers
   local holder = holders and holders[slot]
   local tex = holder and holder.tex
-  if not tex or (holder.IsShown and holder:IsShown() ~= true) then return end
+  if not tex or holder.preparedParent or holder:IsShown() ~= true then return end
   if conf[keys.ColorMode] == "HEALTH" then
     local cr, cg, cb = ResolveHealthRGB(holder, frame, conf, keys, unit, hp, maxHP, r, g, b)
     if issecretvalue(cr) == true or cr ~= nil then ApplyHealthBaseColor(holder, tex, cr, cg, cb) end
