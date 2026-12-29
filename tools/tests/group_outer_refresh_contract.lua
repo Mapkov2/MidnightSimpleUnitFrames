@@ -520,6 +520,49 @@ Case("supported roster subscriptions", function()
             "missing party or pending work after regen: " .. request)
     end
 end)
+Case("solo raid border ownership", function()
+    local raid, mythic = GF.GetConf("raid"), GF.GetConf("mythicraid")
+    local difficulty = 14
+    h.env.GetInstanceInfo = function() return "Raid", "raid", difficulty end
+    raid.enabled, raid.showSolo, raid.showPlayer, raid.groupBorderEnabled = true, true, false, true
+    GF.RefreshHeaderLayout()
+    local function Check(kind, expected)
+        local anchor = assert(GF.anchors.raid)
+        local header = GF.headers.raid
+        assert(anchor._msufGFKind == kind and (header ~= nil) == (expected > 0), "wrong header for " .. kind)
+        if header then assert(header:IsShown() and header._msufGFKind == kind) end
+        local count = 0
+        for _, edge in pairs(anchor.MSUFGFGroupBorder or {}) do
+            if edge:IsShown() then count = count + 1 end
+        end
+        assert(count == expected, kind .. " expected " .. expected .. " border edges, got " .. count)
+    end
+    local function LeaveRaid(kind)
+        h:SetRaid(6)
+        h:Event("GROUP_ROSTER_UPDATE")
+        h:RunDeferred()
+        Check(kind, 4)
+        h:SetRoster({ "player" })
+        h:Event("GROUP_ROSTER_UPDATE")
+        h:RunDeferred()
+        Check(kind, 0)
+    end
+    LeaveRaid("raid")
+    if h.core.Client.SupportsGroupKind("mythicraid") then
+        difficulty, raid.showSolo = 16, false
+        mythic.enabled, mythic.showSolo, mythic.showPlayer, mythic.groupBorderEnabled = true, true, false, true
+        LeaveRaid("mythicraid")
+        mythic.showPlayer = true
+        GF.RefreshHeaderLayout("mythicraid")
+        Check("mythicraid", 4)
+        -- Normal Raid takes precedence even while the anchor retains Mythic's settings.
+        raid.showSolo = true
+        LeaveRaid("mythicraid")
+    end
+    raid.showPlayer = true
+    GF.RefreshHeaderLayout("raid")
+    Check("raid", 4)
+end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")
 print("PASS group_outer_refresh_contract " .. flavor .. ": real layout/visual/regen/priority refreshes")

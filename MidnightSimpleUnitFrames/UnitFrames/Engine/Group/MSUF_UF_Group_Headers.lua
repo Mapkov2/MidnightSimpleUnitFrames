@@ -1381,7 +1381,12 @@ local function GroupBorderScopeActive(anchorKind, conf)
     return liveKind == nil and conf.showSolo == true
   end
   if anchorKind == "raid" or anchorKind == "mythicraid" then
-    return liveKind == anchorKind or (liveKind == nil and conf.showSolo == true)
+    if liveKind == anchorKind then return true end
+    if liveKind ~= nil or conf.showSolo ~= true or conf.showPlayer == false then return false end
+    if anchorKind == "raid" then return true end
+    -- The shared anchor can still carry Mythic after normal Raid claimed solo and retired the header.
+    local raid = GF.GetConf("raid")
+    return not (raid.enabled and raid.showSolo)
   end
   return false
 end
