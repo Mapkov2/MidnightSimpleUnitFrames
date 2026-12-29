@@ -1478,9 +1478,9 @@ do
     local open, entries, pick = M.Widgets.OpenDropdown
     M.Widgets.OpenDropdown = function(_, list, _, onSelect) entries, pick = list, onSelect return true end
     local before, steps = M.DeepCopy(mw.env.MSUF_DB), #M.historyUndo
-    local wanted = { ["Bar color"] = "Health bar", Texture = "Health bar", Font = "Name", ["Border and shape"] = "Borders and highlights",
-        Texts = "Health text", Portrait = "Portrait", ["Aura icons"] = "Buffs", Castbar = "Castbar", ["Status icons"] = "Status icons",
-        ["Absorbs and effects"] = "Health bar" }
+    local wanted = { ["Bar color"] = "Health bar", Texture = "Health bar", Font = { target = "Whole frame", party = "Whole group" },
+        ["Border and shape"] = "Borders and highlights", Texts = "Health text", Portrait = "Portrait", ["Aura icons"] = "Buffs",
+        Castbar = "Castbar", ["Status icons"] = "Status icons", ["Absorbs and effects"] = "Health bar" }
     for step, home in pairs(wanted) do
         for _, scope in ipairs({ "target", "party" }) do
             local all = Fit(assert(M.EditorPilot.Open("all frames")))
@@ -1496,7 +1496,7 @@ do
                 pick(scope)
                 mw:RunTimers()
                 local one = Fit(M.cache[scope == "party" and "gf_editor" or "uf_editor"].editorUI)
-                assert(M.activeKey == one.ctx.key and one.scope == scope and one.homeKey == home,
+                assert(M.activeKey == one.ctx.key and one.scope == scope and one.homeKey == (type(home) == "table" and home[scope] or home),
                     step .. " opened " .. tostring(one.scope) .. " " .. tostring(one.homeKey))
                 assert(one.scopeLine:GetText() == "Applies to: " .. M.CopyPlan.Label(scope))
             end
