@@ -329,7 +329,7 @@ do
             Check(not rows[key].enabled(), "Whirlwind offers " .. key .. ", which its bar never uses")
         end
         for slot = 1, 4 do Check(not rows.slots[slot].enabled(), "Whirlwind offers slot color " .. slot) end
-        Check(rows.color.enabled == nil and rows.background.enabled == nil, "Whirlwind lost its own colors")
+        Check(rows.color.enabled == nil and rows.background.enabled(), "Whirlwind lost its own colors")
         local slotRows = 0
         for _, setting in ipairs(ui.partByKey["Class resource"].settings) do
             if setting.control:match("%.slots%.slot%.%d+$") and ui.mod.adapter.IsAvailable(setting, "player") then

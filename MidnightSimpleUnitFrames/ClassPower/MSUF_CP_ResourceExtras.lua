@@ -140,6 +140,7 @@ function MSUF.CPBuilders.NewAuxiliarySurface(owner)
             return (view.bar:GetValue() - lo) / math.max(1, hi - lo)
         end,
         ResolveClassPowerColor = self.colors.ResolveClassPowerColor,
+        ResolveClassPowerBgColor = self.colors.ResolveClassPowerBgColor,
         GetBarTexture = function() return MSUF.ClassPowerConfig.ResolveTexture(nil) end,
         GetSpec = function() return self.specIndex end,
     }

@@ -337,11 +337,6 @@ return function(powerType, renderMode, maxP)
     visual.emptyAlpha = CP.emptyAlpha
     visual.bgAlpha = _cpDB.bgAlpha or 0.3
     visual.baseR, visual.baseG, visual.baseB = baseR, baseG, baseB
-    if IS_CLASSIC and renderMode == CPK.MODE.SIGNED_CONTINUOUS and colorByType then
-        visual.solarR, visual.solarG, visual.solarB = CPColors.ResolveClassPowerColor("ECLIPSE_SOLAR")
-        visual.lunarR, visual.lunarG, visual.lunarB = CPColors.ResolveClassPowerColor("ECLIPSE_LUNAR")
-        visual.eclipseR, visual.eclipseG, visual.eclipseB = CPColors.ResolveClassPowerColor("ECLIPSE_CA")
-    end
     visual.bgR, visual.bgG, visual.bgB = bgR, bgG, bgB
     visual.chargedR, visual.chargedG, visual.chargedB = chargedR, chargedG, chargedB
     visual.chargedBgR, visual.chargedBgG, visual.chargedBgB, visual.chargedBgA =
@@ -848,6 +843,7 @@ do
             tonumber = tonumber,
             CreateFrame = CreateFrame,
             ResolveClassPowerColor = CPColors.ResolveClassPowerColor,
+            ResolveClassPowerBgColor = CPColors.ResolveClassPowerBgColor,
             GetBarTexture = function()
                 return GetBarTexture() or"Interface\\Buttons\\WHITE8x8"
             end,

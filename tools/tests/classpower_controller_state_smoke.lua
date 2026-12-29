@@ -17,10 +17,11 @@ local function Start(class, spec, primary, bars, hooks)
         MSUF_NS.Lifecycle = { OwnSystemFrame = function(_, frame) return frame end, SystemOff = function() return false end,
             OnSystemStop = function() end }
         MSUF_NS.Client.SupportsUnit = function() return true end
-        MSUF_NS.Client.SupportsClassResource = function() return true end
+        -- The names the files ask for (IRONFUR, CHARGED, prediction resources) are Midnight ones.
+        MSUF_NS.Client.SupportsClassResource = function() return hooks.client == nil end
         if before then before(...) end
     end
-    return World.Start(root, "Mainline", class, spec, primary, bars, hooks)
+    return World.Start(root, hooks.client or "Mainline", class, spec, primary, bars, hooks)
 end
 
 -- Balance Druid: the Eclipse color and the Astral Power prediction belong to a bar that shows Astral Power.
@@ -634,6 +635,61 @@ do
     InMeta("row laid out again")
 end
 print("classpower_controller_state_smoke: background of a moved row PASS")
+
+-- A resource with one color entry per state paints the background of the entry whose fill it shows.
+do
+    local GREEN, YELLOW, RED = { .1, .5, .1 }, { .5, .5, .1 }, { .5, .1, .1 }
+    local SOLAR, LUNAR, BOTH = GREEN, YELLOW, RED
+    local function Background(t, color, alpha, label)
+        local shown = t.CP.bars[1]._bg.vertexColor
+        for i = 1, 3 do
+            assert(Near(shown[i], color[i]), ("%s: background %s/%s/%s"):format(label, tostring(shown[1]), tostring(shown[2]), tostring(shown[3])))
+        end
+        assert(Near(shown[4], alpha), label .. ": background opacity " .. tostring(shown[4]))
+    end
+    local t = Start("MONK", 1, World.PT.ENERGY, { classPowerBgAlpha = .6 })
+    local function Stagger(value)
+        t.S.stagger = value
+        t.CP.updateFn(t.CP.powerType, t.CP.currentMax)
+    end
+    Stagger(100)
+    Background(t, { 0, 0, 0 }, .6, "unset Stagger Light")
+    MSUF_DB.general.classPowerBgColorOverrides = { STAGGER_GREEN = GREEN, STAGGER_YELLOW = YELLOW, STAGGER_RED = RED }
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    Background(t, GREEN, .6, "Stagger Light")
+    Stagger(400)
+    Background(t, YELLOW, .6, "Stagger Moderate")
+    Stagger(900)
+    Background(t, RED, .6, "Stagger Heavy")
+    MSUF_ClassPower_Apply({ anchor = true, syncNow = false })
+    Background(t, RED, .6, "Stagger Heavy after a move")
+    -- A restricted amount has no readable tier: a refresh keeps the last one.
+    t.S.stagger = { __secret = true }
+    MSUF_ClassPower_Apply({ full = true })
+    Background(t, RED, .6, "restricted Stagger")
+
+    t = Start("DRUID", 1, World.PT.MANA, { classPowerBgAlpha = .6 }, { client = "Mists" })
+    assert(t.CP.powerType == 26, "the fixture shows no Eclipse bar")
+    MSUF_DB.general.classPowerBgColorOverrides = { ECLIPSE_SOLAR = SOLAR, ECLIPSE_LUNAR = LUNAR, ECLIPSE_CA = BOTH }
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    local function Eclipse(value, label, color)
+        t.S.shards = value
+        t.CP.updateFn(t.CP.powerType, t.CP.currentMax)
+        Background(t, color, .6, label)
+    end
+    Eclipse(40, "Eclipse, solar side", SOLAR)
+    Eclipse(-40, "Eclipse, lunar side", LUNAR)
+    Eclipse(60, "Eclipse, solar side again", SOLAR)
+
+    t = Start("DRUID", 1, 8, { showAltMana = true })
+    local am = World.Upvalue(World.Upvalue(t.module.Enable, "FullRefresh"), "AM")
+    assert(am.visible, "the fixture shows no Alternative Mana")
+    Background({ CP = { bars = { { _bg = am.bgTex } } } }, { 0, 0, 0 }, .4, "unset Alternative Mana")
+    MSUF_DB.general.classPowerBgColorOverrides = { MANA = RED }
+    MSUF_ClassPower_Apply({ colors = true, playerHP = true })
+    Background({ CP = { bars = { { _bg = am.bgTex } } } }, RED, .4, "Alternative Mana")
+end
+print("classpower_controller_state_smoke: background per color entry PASS")
 
 -- A recharging Essence runs on a native timer: its update skips a stable pip, but not a new text format.
 do

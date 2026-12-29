@@ -173,6 +173,11 @@ end
 local function ClassPowerUsesSlotColors(resourceToken)
     return ClassPowerSlotCount(resourceToken) > 0 and not COLOR_CP_SINGLE_BAR[resourceToken]
 end
+-- Colors of a part on another bar (upper pips, prediction, text) or of Player Power (Ebon Might, Eclipse outside Mists):
+-- no background of their own to paint.
+local COLOR_CP_NO_BACKGROUND = M.KeySetFromWords("MAELSTROM_ABOVE_5 AP_PREDICTION EBON_MIGHT RESOURCE_TEXT"
+    .. (MSUF.Client.IsMists and "" or " ECLIPSE_SOLAR ECLIPSE_LUNAR ECLIPSE_CA"))
+local function ClassPowerHasBackground(resourceToken) return not COLOR_CP_NO_BACKGROUND[resourceToken] end
 local Schema = M.ControlSchema
 local function GetClassPowerSlotMode(resourceToken, original)
     local bars = Bars()
@@ -334,6 +339,7 @@ end
 local CP_COLORS = "classPowerColors"
 local ColorRow = M.AdvancedColorsParts.ColorRow
 local function HasSlots() return ClassPowerUsesSlotColors(ClassPowerToken()) end
+local function HasBackground() return ClassPowerHasBackground(ClassPowerToken()) end
 local function SetSlotMode(mode) SetClassPowerSlotMode(ClassPowerToken(), mode) end
 local function ClassPowerSlotRow(ctx, slot)
     local row = ColorRow("class_power.resource_slots.slot." .. slot, tostring(slot), CP_COLORS, nil,
@@ -362,13 +368,14 @@ local function ClassPowerRows(ctx)
         resetColor = { path = "class_power.editor.reset_foreground", label = "Reset color", domain = CP_COLORS,
             action = function() ResetClassPowerRGB(ClassPowerToken(), false) end },
         resetBackground = { path = "class_power.editor.reset_background", label = "Reset bg", domain = CP_COLORS,
-            action = function() ResetClassPowerRGB(ClassPowerToken(), true) end },
+            enabled = HasBackground, action = function() ResetClassPowerRGB(ClassPowerToken(), true) end },
         resetSlots = { path = "class_power.resource_slots.reset", label = "Reset slots", domain = CP_COLORS, enabled = HasSlots,
             action = function() ResetClassPowerSlots(ctx) end },
         resetFull = { path = "class_power.full_resource.reset", label = "Reset full", domain = CP_COLORS, enabled = HasSlots,
             action = function() ResetClassPowerFull(ctx) end },
         slots = {},
     }
+    rows.background.enabled, rows.background.dependents = HasBackground, true
     rows.full.enabled, rows.full.dependents = HasSlots, true
     for slot = 1, 10 do rows.slots[slot] = ClassPowerSlotRow(ctx, slot) end
     return rows
@@ -386,6 +393,7 @@ CP.SetClassPowerBgRGB = SetClassPowerBgRGB
 CP.ClassPowerSlotToken = ClassPowerSlotToken
 CP.ClassPowerSlotCount = ClassPowerSlotCount
 CP.ClassPowerUsesSlotColors = ClassPowerUsesSlotColors
+CP.ClassPowerHasBackground = ClassPowerHasBackground
 CP.GetClassPowerSlotMode = GetClassPowerSlotMode
 CP.SetClassPowerSlotMode = SetClassPowerSlotMode
 CP.GetClassPowerSlotRGB = GetClassPowerSlotRGB
