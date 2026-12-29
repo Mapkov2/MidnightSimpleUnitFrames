@@ -106,7 +106,7 @@ look ^frameDefaults$ ^frameDefaultOverrides$
 keep Backend$ TestMode$ PreviewEnabled$ ^enable%a+Castbar$ Detached$ MatchUnitWidth$ MatchWidth$ ^castbarPlayerAnchorToUtility$
 keep ^castbar%a+BarHeight$ ^castbar%a+BarWidth$ ^castbarPlayerOffset[XY]$ ^castbarTargetOffset[XY]$ ^castbarFocusOffset[XY]$ ^castbarGlobal
 keep ^bossCastbarHeight$ ^bossCastbarWidth$ ^bossCastbarOffset[XY]$ ^arenaCastbarHeight$ ^arenaCastbarWidth$ ^arenaCastbarOffset[XY]$
-keep ^castbarHide ^anchorName$ ^anchorToCooldown$
+keep ^castbarHide ^castbarTimers$ ^anchorName$ ^anchorToCooldown$
 look ^gcdBarOpacity$ ^showGCDBarSpell$ ^showGCDBarTime$ ^focusKickIconShape$ ^focusKickTextSize$
 keep ^gcdBar ^showGCDBar$ ^focusKick ^enableFocusKickIcon$ ^kickReadyShow
 keep ^unitTooltip ^unitInfoTooltipStyle$ ^disableUnitInfoTooltips$ ^tooltip ^playTargetSelectLostSounds$ ^playerResourcePingEnabled$
