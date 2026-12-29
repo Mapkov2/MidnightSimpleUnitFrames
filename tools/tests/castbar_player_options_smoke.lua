@@ -894,4 +894,35 @@ if flavor == "Mainline" then
     world:Advance(.6)
     Check(not player:IsShown() and not C.Frames.Get("target"):IsShown(), "PTR protected fades failed to finish")
 end
+do
+    -- An on-screen preview fills the way its live castbar does, idle or in a test cast, and follows the settings.
+    env.MSUF_UnitEditModeActive = true
+    g = env.MSUF_DB.general
+    g.castbarPlayerPreviewEnabled = true
+    local apply = world.core.Require("MSUF_ApplyAllCastbarsAndSync", "castbar player options test")
+    local setTest = { player = C.Previews.SetPlayerCastbarTestMode, target = C.Previews.SetTargetCastbarTestMode }
+    if flavor ~= "Vanilla" then setTest.focus = C.Previews.SetFocusCastbarTestMode end
+    local function CheckDirection(state)
+        for unit in pairs(setTest) do
+            local bar = assert(C.Frames.Get(unit .. "Preview"), unit .. " has no preview").statusBar
+            local reverse = (g.castbarFillDirection == "RTL") ~= (unit == "target" and g.castbarOpositeDirectionTarget == true)
+            Check((bar:GetReverseFill() == true) == reverse, ("%s preview, %s, %s: wrong fill direction"):format(unit, state, g.castbarFillDirection))
+        end
+    end
+    g.castbarFillDirection, g.castbarOpositeDirectionTarget = "RTL", false
+    C.Config.Invalidate()
+    C.Previews.UpdatePlayerCastbarPreview()
+    CheckDirection("new")
+    for _, running in ipairs({ false, true }) do
+        for _, set in pairs(setTest) do set(running, true) end
+        for _, case in ipairs({ { "LTR", false }, { "RTL", true }, { "LTR", true }, { "RTL", false } }) do
+            g.castbarFillDirection, g.castbarOpositeDirectionTarget = case[1], case[2]
+            C.Config.Invalidate()
+            apply()
+            CheckDirection(running and "test cast" or "idle")
+        end
+    end
+    for _, set in pairs(setTest) do set(false, true) end
+    env.MSUF_UnitEditModeActive = false
+end
 print("castbar_player_options_smoke " .. flavor .. ": " .. checks .. " checks passed")
