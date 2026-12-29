@@ -1144,6 +1144,18 @@ local function CompileFrameAuraVisual(spec)
     return visual
 end
 
+--- Corner indicators set to Dispellable (GF.CompileCornerIndicators): squares
+--- in the frame's dispel colour for what the player can dispel. A sensor of its own,
+--- as on Retail (CompileDispelSensor "corner"): it needs no lane and follows
+--- neither the border's trigger nor its Show on.
+local function CompileDispelCorners(corners, dispelSpec)
+    if not (corners and corners.enabled == true and corners.needsDispel == true) then return nil end
+    local compiled = CompileDispelVisual(dispelSpec)
+    compiled.slots, compiled.size, compiled.alpha = corners.dispelSlots, corners.size, corners.alpha
+    compiled.layer, compiled.strata = corners.layer, corners.strata
+    return compiled
+end
+
 local function OwnHighlightColor(kind)
     if kind == "buff" then return ReadGeneralColor("aurasOwnBuffHighlightColor", 1, 0.85, 0.20) end
     return ReadGeneralColor("aurasOwnDebuffHighlightColor", 1, 0.30, 0.30)
@@ -1543,6 +1555,8 @@ local function ResolveGroupFrameConfig(frame, unit)
     end
     local extraLanes, extraOrder = Features.CompileGroupIndicatorLanes(frame, unit)
     AddExtraLanes(cfg, extraLanes, extraOrder)
+    cfg.dispelCorners = spec and CompileDispelCorners(spec.cornerIndicators, spec.dispel)
+    cfg.enabled = cfg.enabled == true or cfg.dispelCorners ~= nil
 
     frame._msufA3GroupSource = source
     frame._msufA3GroupUnit = unit
