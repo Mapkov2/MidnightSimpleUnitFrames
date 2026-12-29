@@ -166,9 +166,11 @@ if observe then print("GROUP_DRAWING " .. flavor .. " " .. #drawing .. " " .. st
 -- The scene skips 20 full-opacity writes and name caching skips four white tints.
 -- Four health fills now pass alpha explicitly. Outside Forever the modern palette
 -- changes six texture tints and eight label tints. Call order is otherwise unchanged.
+-- TBC and Mists: the spell sample stands on the level of its Layer (110), not on a fixed one above the texts (414), once per
+-- scope.
 local drawingPins = {
-    Mainline = { 1014, 3320660002 }, Vanilla = { 1092, 322242471 }, TBC = { 1120, 4069183226 },
-    Mists = { 1112, 1513386146 }, Forever = { 1038, 1323741033 },
+    Mainline = { 1014, 3320660002 }, Vanilla = { 1092, 322242471 }, TBC = { 1120, 3695890156 },
+    Mists = { 1112, 1304326292 }, Forever = { 1038, 1323741033 },
 }
 if not observe then
     local pin = assert(drawingPins[flavor], "missing positional drawing receipt")
