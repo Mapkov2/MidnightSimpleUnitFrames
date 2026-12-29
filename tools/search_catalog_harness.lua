@@ -199,6 +199,7 @@ do
     local ok, result = pcall(chunk, "MidnightSimpleUnitFrames", MSUF)
     assert(ok, defaultsPath .. ": " .. tostring(result))
     assert(type(_G.MSUF_EnsureDB) == "function", "current product MSUF_EnsureDB API did not load")
+    local schema = assert(MSUF.DefaultsSchema)
     local seeded, seedResult = pcall(_G.MSUF_EnsureDB, true)
     assert(seeded and type(seedResult) == "table", "current product defaults failed to seed: " .. tostring(seedResult))
 
@@ -261,6 +262,9 @@ do
     assert(MSUF.MSUF_Auras3 and type(MSUF.MSUF_Auras3.MenuModel) == "table",
         "current Auras3 MenuModel dependency did not load")
 
+    assert(MSUF.DefaultsSchema == schema and type(schema.RestorePersistence) == "function",
+        "loading the aura model replaced the profile storage schema used by the Colors page")
+
     -- Menu2 reaches the shared protected-call boundary through the main addon,
     -- which loads it right after Bootstrap; reproduce that dependency too.
     local boundaryPath = Join(CORE, "Kernel/MSUF_Boundary.lua")
@@ -316,6 +320,8 @@ end
 for _, file in ipairs({ "MSUF_EditMode_Core.lua", "MSUF_EditMode_Registry.lua", "MSUF_EditMode_State.lua" }) do
     assert(loadfile(Join(CORE, "Shell/EditMode/" .. file)))("MidnightSimpleUnitFrames", MSUF)
 end
+-- Profile comparisons seed the factory profile's gameplay settings before Options builds its pages.
+assert(loadfile(Join(CORE, "Features/Gameplay/MSUF_Feature_GameplayConfig.lua")))("MidnightSimpleUnitFrames", MSUF)
 assert(loadfile(Join(OPTIONS, "MSUF_OptionsLOD_Bootstrap.lua")))("MidnightSimpleUnitFrames_Options", MSUF)
 
 -- Timer settings use the shipped read-only defaults even in this partial world.

@@ -477,10 +477,13 @@ local function PrepareDirectContracts(source, namespace)
         local manifest = assert(originalLoadfile("tools/tests/client_manifest.lua"))()
         namespace.Client = namespace.Client or { IsClassic = false }
         local flavor = namespace.Client.IsClassic and "Vanilla" or "Mainline"
-        manifest.LoadSelected(".", flavor, namespace, {
-            "State/MSUF_AuraDefaults.lua", "State/Defaults/MSUF_Defaults_Schema.lua", "State/Defaults/MSUF_Defaults_Shell.lua",
+        local required = {
+            "State/MSUF_AuraDefaults.lua", "State/Defaults/MSUF_Defaults_Shell.lua",
             "State/Defaults/MSUF_Defaults_Bars.lua", "State/Defaults/MSUF_Defaults_Units.lua",
-        }, originalLoadfile)
+        }
+        -- A complete defaults boot already attached the storage codec to this schema.
+        if not namespace.DefaultsSchema then required[#required + 1] = "State/Defaults/MSUF_Defaults_Schema.lua" end
+        manifest.LoadSelected(".", flavor, namespace, required, originalLoadfile)
     end
     -- The explicit optional-dependency helper (Kernel/MSUF_Require.lua), loaded
     -- from its owner into a harness namespace that has no kernel.
