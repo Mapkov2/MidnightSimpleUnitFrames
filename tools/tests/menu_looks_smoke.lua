@@ -193,6 +193,8 @@ own.general.cooldownAnchorLayoutPlayerY, own.general.cooldownAnchorLayoutTargetY
 for _, conf in ipairs({ own.general, own.player, ownParty }) do conf.enableAbsorbBar, conf.absorbTextMode = false, 1 end
 ownParty.barStyle = ownParty.barStyle or {}
 ownParty.barStyle.dispelOutlineMode = true
+-- Timer bars live in one table: no look has a value for them.
+own.general.castbarTimers = { breath = { enabled = true, x = 321, y = -45, width = 333, anchor = "player" } }
 -- An outline of Party's own through the shared override flag, with no flag of its own.
 ownParty.fontOverride, ownParty.fontOutline = true, "THICKOUTLINE"
 if type(ownParty.fontStyle) == "table" then ownParty.fontStyle.fontOutline = nil end
@@ -292,7 +294,7 @@ end
 for _, key in ipairs({ "general.unitDispelOverlayEnabled", "general.unitDispelSymbolEnabled", "general.dispelOutlineMode",
     "general.enableAbsorbBar", "general.absorbTextMode",
     "general.dispelBorderEnabled", "general.hlDispelBorderEnabled", "general.castbarPlayerBarWidth",
-    "general.castbarPlayerOffsetX", "general.castbarTargetDetached",
+    "general.castbarPlayerOffsetX", "general.castbarTargetDetached", "general.castbarTimers",
     "general.cooldownAnchorPosition", "general.cooldownAnchorLayoutY", "general.cooldownAnchorLayoutPlayerY", "general.cooldownAnchorLayoutTargetY",
     "general.enablePlayerCastbar", "general.bossCastbarOffsetY", "general.anchorToCooldown", "general.unitTooltipMode", "general.editModeSnapEnabled",
     "general.msuf2WindowW", "bars.classPowerWidth", "bars.classPowerOffsetY", "bars.showClassPower", "bars.playerHPBarEnabled",
