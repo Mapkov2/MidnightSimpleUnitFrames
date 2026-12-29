@@ -1148,4 +1148,31 @@ do
             bars.classPowerOffsetX, bars.classPowerOffsetY))
     bars.classPowerOffsetX, bars.classPowerOffsetY = shipped.classPowerOffsetX, shipped.classPowerOffsetY
 end
+
+-- Reset position of a name, health or power text: back to the place a new profile gives it, which is a direct offset of its own.
+-- The Player's power text hangs on its detached bar and has none.
+local resets = 0
+local function CheckTextReset(unit, preview, handle)
+    local prefixes, shipped = core.UFPreview.DirectTextMovePrefixesForKey(handle._key), fresh[unit]
+    local x = prefixes and #prefixes == 1 and prefixes[1] .. "OffsetX"
+    if not (handle:IsShown() and x and shipped[x]) then return end
+    local conf, y = mw.env.MSUF_DB[unit], prefixes[1] .. "OffsetY"
+    for _, moved in ipairs({ 0, 30 }) do
+        conf[x], conf[y] = shipped[x] + moved, shipped[y] - moved
+        assert(M.PreviewSelectionBar.SelectHandle(preview, handle))
+        preview._msuf2SelectionBar.resetButton:Click()
+        mw:RunTimers()
+        assert(conf[x] == shipped[x] and conf[y] == shipped[y], ("%s: reset left %s of %s at %s/%s, a new profile has %s/%s"):format(
+            flavor, prefixes[1], unit, tostring(conf[x]), tostring(conf[y]), shipped[x], shipped[y]))
+        resets = resets + 1
+    end
+end
+for _, unit in ipairs({ "player", "target", "focus", "pet", "targettarget", "boss", "arena" }) do
+    for _, part in ipairs(M.SupportsUnitPage("uf_" .. unit) and { "Name and texts", "HP Text", "Power Text" } or {}) do
+        local view = not (unit == "player" and part == "Power Text") and M.EditorPilot.Open(unit, part)
+        mw:RunTimers()
+        for _, handle in ipairs(view and view.unitBox.handles or {}) do CheckTextReset(unit, view.unitBox, handle) end
+    end
+end
+assert(resets >= 10, flavor .. ": only " .. resets .. " text resets ran")
 print("menu_frame_reset_castbar_smoke " .. flavor .. ": ok")
