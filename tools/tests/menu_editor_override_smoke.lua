@@ -1365,4 +1365,32 @@ do
         if showPower then assert(power:IsShown() and power:GetText() == powerValue, "power vanished on return") end
     end
 end
+-- The single-setting dialog must not copy a hidden highlight width, even if an old profile owns one there.
+do
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    local current = M.EnsureDB()
+    for _, scope in ipairs({ "player", "target", "targettarget" }) do
+        local conf = current[scope]
+        conf.enabled, conf.highlightBorderThickness, conf.hlAggroSize = true, 6, 6
+        conf.barStyle = { highlightBorderThickness = true, hlAggroSize = true }
+    end
+    current.general.highlightBorderThickness = 2
+    M.SyncExternalHistoryState()
+    local _, record, editor = Rows.Show(mw, "player", "player.highlightBorderThickness")
+    local row = assert(RowFrame(editor, record))
+    ShowMore(row)
+    World.FireScript(row.styleCopy, "OnClick", "LeftButton")
+    local popup = assert(editor.styleCopy.popup.GetPopup())
+    for _, reverse in ipairs({ false, true }) do
+        if reverse then World.FireScript(popup.from, "OnClick", "LeftButton") end
+        local seen = {}
+        for i, category in ipairs(editor.styleCopy.categories) do
+            if category.key == "target" or category.key == "targettarget" then
+                local check = popup._checks[i]
+                seen[category.key] = check:IsEnabled() and check._msuf2AppliedEnabled ~= false
+            end
+        end
+        assert(seen.target and seen.targettarget == false, "hidden highlight copy offered, reverse=" .. tostring(reverse))
+    end
+end
 print("PASS unified per-field overrides, cross-scope Copy to…, Apply to all, Frame Defaults page and Raid Sync: " .. client)

@@ -668,12 +668,14 @@ local function TakesSetting(setting, kind, field, target, declarations, hidden)
         or field == "nameColorMode" or field == "nameClassColor") then return true end
     local decl = declarations[target]
     if decl == nil then
-        local resolve = M.EditorSpecs.Row(setting, target)
+        local scope = IsGroupScope(target) and target:sub(4) or target
+        local excluded = hidden or M.EditorSpecs.HiddenOn(scope)
+        local resolve = not excluded[setting.control] and M.EditorSpecs.Row(setting, target)
         decl = resolve and M.EditorSpecs.Resolve(resolve, { ctx = { key = setting.page, refreshers = {} },
             unit = target, scope = target, setting = setting, width = 280 }) or false
         declarations[target] = decl
     end
-    if hidden then return decl and not hidden[setting.control] end
+    if hidden then return decl end
     return decl and M.EditorSpecs.Gate(decl, target, nil, true)
 end
 
