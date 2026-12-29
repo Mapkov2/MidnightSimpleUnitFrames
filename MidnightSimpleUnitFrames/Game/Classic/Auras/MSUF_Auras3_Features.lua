@@ -408,7 +408,7 @@ local function BaseLane(unit, kind, entry, index, spellIDs, helpful, rootKey, fo
     local size = Number(placed.size, 24, 1, 128)
     local buttonWidth = tostring(placed.type or "icon"):lower() == "bar"
         and Number(placed.barWidth, 54, 1, 512) or size
-    local buttonHeight = size
+    local buttonHeight = math_max(1, Round(size * Number(placed.iconHeightPercent, 100, 25, 200) / 100))
     local spacing = Number(placed.spacing, 2, 0, 64)
     local maxCount = Round(Number(placed.max, 8, 0, 40))
     local perRow = Round(Number(placed.perRow, 4, 1, 40))

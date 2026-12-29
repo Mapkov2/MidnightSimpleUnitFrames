@@ -560,7 +560,7 @@ local function ResolveLaneState(unit, kind, spec, cfg, metrics, textCfg, entries
     end
     if shownIcons < 1 then shownIcons = 1 end
     local size = (metrics and metrics.size) or cfg.size
-    local iconH = (metrics and metrics.buttonHeight) or size
+    local iconH = (metrics and metrics.buttonHeight) or cfg.iconHeight or size
     local step = (metrics and (metrics.stepX or metrics.step)) or (cfg.size + cfg.spacing)
     local stepY = (metrics and metrics.stepY) or (iconH + cfg.spacing)
     local perRow = (metrics and metrics.perRow) or cfg.perRow

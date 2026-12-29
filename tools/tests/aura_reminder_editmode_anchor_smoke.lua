@@ -90,6 +90,27 @@ do
     placed.stackAnchor, custom.spellIDs = stackAnchor, "1459"
     dots.placed.showDurationBar, dots.placed.durationBarDisplay = true, "BAR_ONLY"
     CheckBar(4, true, false, true) -- Presets ignore a stale reminder flag.
+
+    -- Icon height: a container without a compiled lane is as high as the live one, icons and lane body alike.
+    local function Height(index, enabled, spells)
+        local container = Model.CustomContainer("target", index, true)
+        container.enabled, container.spellIDs = enabled, spells
+        A3.InvalidateUnitRuntimeConfig("target")
+        A3.EditMode.RefreshUnit("target")
+        local group = A3.EditMode.groups.target["custom" .. index]
+        return group._icons[1]:GetWidth() .. "x" .. group._icons[1]:GetHeight() .. " in " .. group.Body:GetWidth() .. "x" .. group.Body:GetHeight()
+    end
+    dots.placed.showDurationBar = false
+    for _, container in ipairs({ dots, custom }) do
+        local layout = container.placed
+        layout.size, layout.iconHeightPercent, layout.max, layout.perRow, layout.spacing = 40, 50, 8, 4, 2
+        layout.showDurationBar, layout.reminderEnabled, layout.stylePadding = false, false, 0
+    end
+    assert(Height(4, true, "589") == "40x20 in 166x42", "live Dots on target preview: " .. Height(4, true, "589"))
+    local live = A3.ResolveUnitFrameConfig("target", target.MSUFSpec).lanes.custom4
+    assert(live.buttonHeight == 20 and live.height == 42, ("live Dots on target icons are %s high in %s"):format(live.buttonHeight, live.height))
+    assert(Height(4, false, "589") == "40x20 in 166x42", "switched-off Dots on target preview: " .. Height(4, false, "589"))
+    assert(Height(2, true, "") == "40x20 in 166x42", "preview of a container without spells: " .. Height(2, true, ""))
     A3.EditMode.HideUnit("target")
 end
 if core.Client.IsClassic then

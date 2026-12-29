@@ -70,7 +70,7 @@ local function GrowthParts(growth, rowWrap)
     return xSign, ySign, false, ButtonAnchor(xSign, ySign)
 end
 
-local function GridDimensions(maxN, perRow, size, spacing, vertical)
+local function GridDimensions(maxN, perRow, size, iconHeight, spacing, vertical)
     local count = math_max(Round(maxN), 1)
     local per = math_max(Round(perRow), 1)
     local cols, rows
@@ -84,7 +84,7 @@ local function GridDimensions(maxN, perRow, size, spacing, vertical)
     size = Clamp(size, 26, 1, 128)
     spacing = Clamp(spacing, 2, 0, 64)
     return math_max(1, cols * size + math_max(cols - 1, 0) * spacing),
-        math_max(1, rows * size + math_max(rows - 1, 0) * spacing),
+        math_max(1, rows * (iconHeight or size) + math_max(rows - 1, 0) * spacing),
         cols,
         rows
 end
@@ -136,7 +136,8 @@ end
 
 local function FallbackMetrics(cfg)
     local xSign, ySign, vertical, initialAnchor = GrowthParts(cfg and cfg.growth, cfg and cfg.rowWrap)
-    local laneW, laneH = GridDimensions(cfg and cfg.max, cfg and cfg.perRow, cfg and cfg.size, cfg and cfg.spacing, vertical)
+    local laneW, laneH = GridDimensions(cfg and cfg.max, cfg and cfg.perRow, cfg and cfg.size,
+        cfg and cfg.iconHeight, cfg and cfg.spacing, vertical)
     local padding = Clamp(cfg and cfg.padding, 0, 0, 16)
     return {
         enabled = cfg and cfg.show == true,

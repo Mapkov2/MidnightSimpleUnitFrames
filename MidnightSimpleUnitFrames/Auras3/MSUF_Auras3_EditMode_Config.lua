@@ -5,7 +5,7 @@ local A3 = MSUF.MSUF_Auras3
 A3.EditModeModules = A3.EditModeModules or {}
 A3.EditModeModules.Config = function()
 local type, tonumber, tostring, pairs = type, tonumber, tostring, pairs
-local math_floor = math.floor
+local math_floor, math_max = math.floor, math.max
 local string_format = string.format
 local AURA_UNITS = { "player", "pet", "target", "focus", "boss1", "boss2", "boss3", "boss4", "boss5", "arena1", "arena2", "arena3" }
 local BOSS_UNITS = { boss1=true, boss2=true, boss3=true, boss4=true, boss5=true }
@@ -441,6 +441,7 @@ local function ReadGroupConfig(unit, kind)
         local reminder = not spec.preset and not MSUF.Client.IsClassic and placed.reminderEnabled == true
         local anchor = placed.anchor
         if not AURA_TEXT_ANCHOR_OK[anchor] then anchor = spec.defaultAnchor end
+        local size = Clamp(placed.size, 24, 1, 128)
         return {
             x = Round(placed.x or 0),
             y = Round(placed.y or 0),
@@ -450,7 +451,9 @@ local function ReadGroupConfig(unit, kind)
             iconZoom = Clamp(placed.iconZoom, 100, 100, 200),
             appearanceKind = appearanceKind,
             iconShape = A3.MenuModel.ReadSharedAppearanceIconShape(appearanceKind),
-            size = Clamp(placed.size, 24, 1, 128),
+            size = size,
+            -- As the live lane compiles it; a reminder's fixed slots are square.
+            iconHeight = reminder and size or math_max(1, Round(size * Clamp(placed.iconHeightPercent, 100, 25, 200) / 100)),
             padding = Clamp(placed.stylePadding, 0, 0, 16),
             spacing = Clamp(placed.spacing, 2, 0, 64),
             perRow = Clamp(placed.perRow, 4, 1, 40),
