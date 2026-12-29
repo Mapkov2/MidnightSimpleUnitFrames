@@ -179,6 +179,25 @@ function Preview.ApplyDirectTextMoveDelta(store, prefixes, dx, dy)
     end
     return true
 end
+-- Client defaults are immutable. Resolved once on a reset, never on an animation or drag tick.
+local selectionDefaults
+local function SelectionDefaults()
+    if not selectionDefaults then selectionDefaults = MSUF.MSUF_CreateFactoryDefaultProfile() or {} end
+    return selectionDefaults
+end
+-- The factory profile places its direct texts on their own, not from the legacy offsets it also carries. A text still on the
+-- point it ships with goes back to its shipped offsets; on another point they mean another place, and the rebuilt ones stay.
+local function RestoreShippedDirectText(store, key, prefixes)
+    local shipped = SelectionDefaults()[key]
+    if not (shipped and shipped.directTextLayout == true) then return end
+    for i = 1, #prefixes do
+        local prefix = prefixes[i]
+        if store[prefix .. "Point"] == shipped[prefix .. "Point"]
+            and store[prefix .. "RelativePoint"] == shipped[prefix .. "RelativePoint"] then
+            store[prefix .. "OffsetX"], store[prefix .. "OffsetY"] = shipped[prefix .. "OffsetX"], shipped[prefix .. "OffsetY"]
+        end
+    end
+end
 local MenuTheme = PreviewCore.MenuTheme
 local function OpenHandleFromGear(handle) return OpenPreviewHandleSettings(handle, "gear") end
 -- A handle's gear and its search command are built when first needed: with the handle when it must stay beneath a
@@ -452,7 +471,7 @@ local function ApplyHandleOffsets(handle, x, y, reason)
     end
     local xKey, yKey = ResolveHandleFields(box, fields)
     if not xKey or not yKey then return false end
-    local store = HandleStore(box, fields)
+    local store, unitKey = HandleStore(box, fields)
     local beforeX, beforeY = ReadHandleOffsets(handle)
     local nextX, nextY = RoundOffset(x), RoundOffset(y)
     local limit = fields.limit
@@ -465,6 +484,7 @@ local function ApplyHandleOffsets(handle, x, y, reason)
             -- canonical layout, so its active direct values may be rebuilt.
             M2.SyncDirectTextOffsets(store, xKey)
             M2.SyncDirectTextOffsets(store, yKey)
+            RestoreShippedDirectText(store, unitKey, directPrefixes)
         else
             -- Imported profiles may legitimately contain direct-layout offsets
             -- that differ from their legacy twins. Move the active direct values
@@ -686,13 +706,9 @@ function Preview.WriteSelectionCoordinates(box, handle, x, y, reason)
     dx, dy = Preview.ActiveHandleDelta(handle, dx, dy)
     return WriteHandleOffsets(handle, storedX + dx, storedY + dy, reason)
 end
-local selectionDefaults
 function Preview.DefaultSelectionOffsets(_, handle)
     if not handle then return 0, 0 end
-    -- Client defaults are immutable. Resolve once on menu selection, never on
-    -- an animation or drag tick.
-    if not selectionDefaults then selectionDefaults = MSUF.MSUF_CreateFactoryDefaultProfile() or {} end
-    local profile = selectionDefaults
+    local profile = SelectionDefaults()
     local fields, box = handle._fields or {}, handle._preview
     local _, _, key = UnitDB(box and box.key)
     local _, _, xKey, yKey = ReadHandleOffsets(handle)
