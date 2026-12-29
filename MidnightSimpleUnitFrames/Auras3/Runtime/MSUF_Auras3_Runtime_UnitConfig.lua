@@ -82,7 +82,9 @@ local function BuildUnitFrameConfig(unit, frameSpec)
             end
         end
     end
-    local legacyCustomDisplays = not EffectiveUnitCustomContainers(auras, unit) and CompileUnitCustomDisplays(auras, unit) or nil
+    local containers = EffectiveUnitCustomContainers(auras, unit)
+    local preset = containers and containers[A3.PRESET_CUSTOM_CONTAINER_INDEX] or nil
+    local legacyCustomDisplays = not containers and CompileUnitCustomDisplays(auras, unit) or nil
     local dispelBorder = iconsEnabled and CompileDispelSensor(unit, frameSpec, false, "border") or nil
     -- Purge is a standalone one-slot native sensor. It must keep working when
     -- the ordinary visible aura lanes are disabled.
@@ -100,24 +102,22 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         local buffCandidates, buffCandidateSignature = CandidateFiltersFromBlacklist(buffBlacklist, highlights)
         local debuffCandidates, debuffCandidateSignature = CandidateFiltersFromBlacklist(debuffBlacklist)
         if unit == "player" then
-            local customContainers = EffectiveUnitCustomContainers(auras, unit)
             local defensiveLane = customLanes and (customLanes.custom4 or customLanes.defensivePortrait)
             local tracked = defensiveLane and defensiveLane.candidateFilters
                 and defensiveLane.candidateFilters.includeSpellIDs
             buffCandidates, buffCandidateSignature = CustomConfig.AddPlayerDefensiveAutoBlacklist(
                 buffCandidates, buffCandidateSignature,
-                type(customContainers) == "table" and customContainers[4] or nil, tracked)
+                preset, tracked)
         elseif UnitSupportsTargetDots(unit) then
             -- Each UnitFrame resolves its own saved Target/Focus/Boss/Arena scope.
             -- Reuse the already compiled player-owned DoT IDs; no extra aura
             -- query or runtime filtering is introduced by this convenience.
-            local customContainers = EffectiveUnitCustomContainers(auras, unit)
             local targetDotLane = customLanes and (customLanes.custom4 or customLanes.targetDotPortrait)
             local tracked = targetDotLane and targetDotLane.candidateFilters
                 and targetDotLane.candidateFilters.includeSpellIDs
             debuffCandidates, debuffCandidateSignature = CustomConfig.AddTargetDotAutoBlacklist(
                 debuffCandidates, debuffCandidateSignature,
-                type(customContainers) == "table" and customContainers[4] or nil, tracked)
+                preset, tracked)
         end
         local portraitShape = frameSpec and frameSpec.portrait and frameSpec.portrait.shape
         buff = CompileUnitLane(unit, laneLayout, layout, filtersRoot, "buff", buffCandidates, buffCandidateSignature, portraitShape, auras.shared)
@@ -148,7 +148,7 @@ local function BuildUnitFrameConfig(unit, frameSpec)
     if customLanes then
         for key, lane in pairs(customLanes) do lanes[key] = lane end
     end
-    return {
+    return A3.IconShape.StampPortrait({
         unit = unit,
         enabled = (buff and buff.enabled == true) or (debuff and debuff.enabled == true)
             or (dispelBorder and dispelBorder.enabled == true) or (dispelOverlay and dispelOverlay.enabled == true)
@@ -172,7 +172,7 @@ local function BuildUnitFrameConfig(unit, frameSpec)
         group = false,
         _msufA3ConfigGen = A3._runtimeConfigGen or 1,
         _msufA3VisualGen = A3.GetNativeVisualSignature(),
-    }
+    }, auras.shared, preset, frameSpec and frameSpec.portrait)
 end
 
 function A3.ResolveUnitFrameConfig(unit, frameSpec)
