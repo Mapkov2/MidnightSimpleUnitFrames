@@ -263,14 +263,13 @@ local function CreateLiveScanValues(unit, lane)
         liveScanCache, cachedCaptures, liveScanSeq = values, captured, M._auraBlacklistScanSeq
         return values
     end
-    local function CurrentLiveAura()
-        local values = CachedAuraValues()
-        local selected = M.auraBlacklistLiveSpell
-        for i = 1, #values do if values[i].value ~= nil and values[i].value == selected then return selected end end
-        for i = 1, #values do if values[i].value ~= nil then return values[i].value end end
-        return nil
+    local function CapturedSpell(id)
+        if id and CapturedAuras(false)[id] then return id end
     end
-    return CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura
+    local function CurrentLiveAura()
+        return CapturedSpell(M.auraBlacklistLiveSpell) or CachedAuraValues()[1].value
+    end
+    return CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura, CapturedSpell
 end
 -- A scan session outlives the menu only through a fight; any other close pauses it until the next open.
 local function StartAuraCombatScan(unit, lane, CountCaptured)
@@ -309,13 +308,15 @@ local function BuildUnitBlacklistLiveScan(B)
     local ctx, unit, lane, section, inner, showPresets, input = B.ctx, B.unit, B.lane, B.section, B.inner, B.showPresets, B.input
     local liveY = showPresets and -122 or -134
     local liveW = max(140, min(floor(inner * 0.62), inner - 266))
-    local CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura = CreateLiveScanValues(unit, lane)
+    local CountCaptured, LiveAuraValues, CachedAuraValues, CurrentLiveAura, CapturedSpell = CreateLiveScanValues(unit, lane)
+    local liveMeta = AuraControlMeta(ctx, "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.live-aura-selection", "ephemeral")
+    -- A new capture can become the default before the user picks it.
+    liveMeta.reapplySelection = true
     local liveDrop = BindDropdown(ctx, section, "Active auras on this frame", 24, liveY, CachedAuraValues, liveW,
         CurrentLiveAura, function(value)
             M.auraBlacklistLiveSpell = value
-            B.refreshLiveBlock(M.AuraControls.BlockedSet(Model.BlacklistEntries(unit, lane)))
-        end,
-        AuraControlMeta(ctx, "unit-workspace.lane." .. AuraCatalogToken(lane) .. ".blacklist.live-aura-selection", "ephemeral"))
+            B.refreshLiveBlock(M.AuraControls.BlockedSet(Model.BlacklistEntries(unit, lane)), value)
+        end, liveMeta)
     if M.MarkRuntimeControlComponent then M.MarkRuntimeControlComponent(liveDrop, input) end
     AddTooltip(liveDrop, "Active auras on this frame",
         "Shows the result of the last scan: every readable aura with the exact ID it carried, plus everything captured earlier this session. Press Rescan to "
@@ -323,7 +324,8 @@ local function BuildUnitBlacklistLiveScan(B)
     local blockLive = LiveScanButton(section, input, "Block selected aura", 150, "primary", 36 + liveW, liveY - 24,
         "Blocks the selected aura using the exact ID it carries right now.")
     blockLive:SetScript("OnClick", function()
-        local spellID = CurrentLiveAura()
+        -- New captures can reorder the list without changing the displayed selection.
+        local spellID = CapturedSpell(liveDrop:GetValue())
         if not spellID then return false end
         local auraName, liveNow
         local liveValues = type(Model.LiveBlacklistAuraValues) == "function"
@@ -350,8 +352,8 @@ local function BuildUnitBlacklistLiveScan(B)
         end
         return changed and true or false
     end)
-    B.refreshLiveBlock = function(blocked)
-        local liveSel = CurrentLiveAura()
+    B.refreshLiveBlock = function(blocked, choice)
+        local liveSel = CapturedSpell(choice or liveDrop:GetValue())
         W.SetControlEnabled(blockLive, liveSel ~= nil and not blocked[tostring(liveSel)])
     end
     -- Scanning only reads C_UnitAuras and repaints plain menu widgets, so

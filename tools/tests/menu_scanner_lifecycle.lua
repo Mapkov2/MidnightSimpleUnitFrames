@@ -216,4 +216,58 @@ mw:RunTimers()
 before = reads
 assert(M.auraBlacklistVerify.sessionCount == 2 and Listed() == "37114 37115", "Stop reported the wrong shared count")
 assert(reads == before, "the capture list reread the unit")
+
+-- A new capture can sort ahead of the displayed default without repainting the field.
+local function BlockDuringScan(unit, lane, repick)
+    assert(M.AuraLists.Open(unit, nil, lane))
+    mw:RunTimers()
+    Rescan({ 37122 }, true)
+    local field = Picker()
+    if repick then field._msuf2OnValueChanged(37122) end
+    MenuWorld.FireScript(Shown("Start combat scan"), "OnClick", "LeftButton")
+    live = { 37120, 37122 }
+    Tick(1)
+    local button = Shown("Block selected aura")
+    assert(scanner._count == 2 and field:GetValue() == 37122 and field._msuf2Label:GetText():find("37122", 1, true))
+    assert(button:IsVisible() and button:IsEnabled())
+    local prior = reads
+    MenuWorld.FireScript(button, "OnClick", "LeftButton")
+    local saved = M.AuraControls.BlockedSet(Model.BlacklistEntries(unit, lane))
+    local verified = M.auraBlacklistVerify.enteredID
+    assert(saved["37122"] and not saved["37120"] and verified == 37122,
+        unit .. " " .. lane .. " displayed 37122 but blocked " .. tostring(verified))
+    assert(not button:IsEnabled(), "the displayed aura can be blocked twice before the page refresh")
+    assert(reads == prior + 1, "blocking the displayed live aura rescanned the unit")
+    scanner.Finish(false)
+    mw:RunTimers()
+end
+BlockDuringScan("player", "buff", false)
+BlockDuringScan("target", "debuff", true)
+
+-- Filtering the list keeps the displayed choice until the new first row is picked.
+local function PickNewFirst(shown, first, enabled)
+    OpenList()
+    Rescan({ shown }, true)
+    local field, button = Picker(), Shown("Block selected aura")
+    MenuWorld.FireScript(Shown("Start combat scan"), "OnClick", "LeftButton")
+    live = { first, shown }
+    Tick(1)
+    local prior = reads
+    local search = Shown("Search")
+    search:SetText(tostring(shown))
+    MenuWorld.FireScript(search, "OnTextChanged", true)
+    mw:RunTimers()
+    assert(field:GetValue() == shown and button:IsEnabled() == not enabled, "search changed the displayed aura's block state")
+    MenuWorld.FireScript(field, "OnClick", "LeftButton")
+    local row = assert(FindControl(function(f) return f._msuf2Owner == field and f._msuf2Value == first end))
+    MenuWorld.FireScript(row, "OnClick", "LeftButton")
+    mw:RunTimers()
+    assert(field:GetValue() == first and button:IsEnabled() == enabled,
+        "picking " .. first .. " after " .. shown .. " left Block selected aura in the wrong state")
+    assert(reads == prior, "searching or picking a capture rescanned the unit")
+    scanner.Finish(false)
+    mw:RunTimers()
+end
+PickNewFirst(37122, 37121, true)
+PickNewFirst(37123, 37122, false)
 print("menu_scanner_lifecycle: ok")
