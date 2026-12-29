@@ -216,11 +216,11 @@ local function SpellState(kind)
     state.trackedOn = state.multiOn and not state.shared and multiSpec ~= ""
     state.cooldownTextOn, state.swipeOn = state.on and style.showCooldownText ~= false, state.on and style.showCooldownSwipe ~= false
     state.stacksOn, state.durationOn = state.on and style.showStacks ~= false, state.on and style.showDurationBar == true
-    return state
+    return state, specKey
 end
 -- A gate rule reads one field of the state. SpellInvoke answers it from the state it keeps per (ui, controlRevision, scope, selected
 -- spell), so the gate checks of one repaint share one state; a rule run outside SpellInvoke (no editor asks) reads a fresh one.
--- A preview spell handle picks its spell without a control write, so the selection (aura and multi-spec entry) is part of the key.
+-- A preview pick can change the aura, multi-spec entry or search spec without a control write. All three are part of the key.
 local WHEN = {}
 local function When(field)
     local gate = function(scope) return SpellState(Group(scope))[field] and true or false end
@@ -230,8 +230,9 @@ end
 local SPELL_PART = "Spell indicators"
 local shown = {}
 local function SelectionMoved(kind)
-    local aura, multi = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection
-    return shown.aura ~= (aura and aura[kind]) or shown.multi ~= (multi and multi[kind])
+    local aura, multi, inspect = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection, M.gfSpellInspectSpec
+    return shown.aura ~= (aura and aura[shown.auraKey]) or shown.multi ~= (multi and multi[kind])
+        or shown.inspect ~= (inspect and inspect[kind])
 end
 local function SpellInvoke(env)
     local group, ui = Specs.GroupInvoker(env.unit), env.ui
@@ -242,11 +243,15 @@ local function SpellInvoke(env)
         local scope = ...
         if shown.ui ~= ui or shown.revision ~= revision or shown.scope ~= scope or SelectionMoved(shown.kind) then
             local kind = Group(scope)
-            shown.state = group(SpellState, kind)
-            -- The aura and multi-spec entry are read after the build: it may settle their defaults.
-            local aura, multi = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection
+            local state, specKey = group(SpellState, kind)
+            -- Returning to a spec can restore its own aura while the scope still names the previous spec's pick.
+            specKey = specKey or P.EffectiveSpellSpec(kind)
+            local auraKey = specKey and GP.SpellSelectionKey(kind, specKey) or kind
+            shown.state, shown.auraKey = state, auraKey
+            -- Building the state can settle defaults or clear the search spec. Record the resulting selection.
+            local aura, multi, inspect = M.gfSpellIndicatorSelection, M.gfSpellMultiSpecSelection, M.gfSpellInspectSpec
             shown.ui, shown.revision, shown.scope, shown.kind = ui, revision, scope, kind
-            shown.aura, shown.multi = aura and aura[kind], multi and multi[kind]
+            shown.aura, shown.multi, shown.inspect = aura and aura[auraKey], multi and multi[kind], inspect and inspect[kind]
         end
         return shown.state[field] and true or false
     end

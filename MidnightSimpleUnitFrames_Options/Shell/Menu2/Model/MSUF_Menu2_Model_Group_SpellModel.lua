@@ -370,6 +370,7 @@ M.Assign(GroupPage, {
     CurrentSpellMultiSpec = CurrentSpellMultiSpec,
     EffectiveSpellSpec = EffectiveSpellSpec,
     SpellAuraValues = SpellAuraValues,
+    SpellSelectionKey = SpellSelectionKey,
     SetCurrentSpellAura = SetCurrentSpellAura,
     ClearCurrentSpellAura = ClearCurrentSpellAura,
     CurrentSpellAura = CurrentSpellAura,

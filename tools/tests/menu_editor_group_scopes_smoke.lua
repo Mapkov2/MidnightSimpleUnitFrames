@@ -1045,9 +1045,10 @@ do
     P.SetCurrentSpellAura("party", A)
     assert(ui:SelectPart("Spell indicators", true, nil, "all"))
     ui:RefreshSelection()
-    local timerX
+    local timerX, sizeRow
     for _, row in ipairs(ui.partByKey["Spell indicators"].settings) do
         if row.control:find("bartimerx", 1, true) then timerX = row end
+        if row.control:find("spell.placed.size", 1, true) then sizeRow = row end
     end
     assert(timerX and ui:Reveal("party", "Spell indicators", timerX), "the Timer X row did not reveal")
     local widget = ui.unitEditorWidgets[timerX.key]
@@ -1056,6 +1057,71 @@ do
     assert(P.CurrentSpellAura("party") == B)
     widget._msuf2CommandAction.set(37)
     assert(spellB.placed.barTimerX ~= 37, "Timer X was written into the icon spell the handle picked (the gate was the old spell's)")
+    -- A search can inspect the same aura name in another spec without changing the configured spec.
+    if client == "Mainline" then
+        local si, box = conf.spellIndicators, ui.groupBox
+        local own, other, aura = "ShadowPriest", "HolyPriest", "PowerInfusion"
+        local inspect, preview = M.gfSpellInspectSpec, M.gfPreviewAllSpecSpellIcons
+        -- The preview hint rechecks menu state on a pick. Keep the editor's persistent selection tables attached.
+        local selection = M.GetPersistentMenuStateTable("gfSpellIndicatorSelection")
+        local multi = M.GetPersistentMenuStateTable("gfSpellMultiSpecSelection")
+        local savedSelection, savedMulti = fields.CopySnapshot(selection), multi.party
+        si.spec = own
+        M.gfSpellInspectSpec, M.gfPreviewAllSpecSpellIcons = { party = other }, { party = true }
+        Shape(aura, { type = "bar", barShowTimer = true })
+        ui:RefreshSelection()
+        assert(ui:Reveal("party", "Spell indicators", timerX, true))
+        local timer = ui.unitEditorWidgets[timerX.key]
+        assert(P.EffectiveSpellSpec("party") == other and timer._msuf2AppliedEnabled == true)
+        M.GroupPreviewHandleStorage.SelectSpellAura(M, "party", si, own, aura)
+        assert(P.EffectiveSpellSpec("party") == own and P.CurrentSpellAura("party") == aura)
+        timer._msuf2CommandAction.set(37)
+        assert(P.PlacedConfig("party", false).barTimerX ~= 37, "the search spell's timer gate allowed a write to the same-name icon")
+
+        -- Display as None keeps Holy's glow but suppresses its default icon. Picking Shadow's icon must unlock Size.
+        si.specs[other][aura].placed = false
+        M.gfSpellInspectSpec.party = other
+        P.SetCurrentSpellAura("party", aura, other)
+        local function CheckSizePick(spec, picked)
+            ui:RefreshSelection()
+            assert(sizeRow and ui:Reveal("party", "Spell indicators", sizeRow, true))
+            local size = ui.unitEditorWidgets[sizeRow.key]
+            assert(size._msuf2AppliedEnabled == false, "Size was enabled for a frame effect")
+            local revision = ui.controlRevision
+            assert(ui:SelectPart("Health", false))
+            local handle
+            for index, item in ipairs(core.GF.CompileSpellIndicators(conf, "party").items) do
+                if item.specKey == spec and item.auraName == picked and item.placed and item.placed.type == "icon" then
+                    handle = box:EnsureSpellIndicatorHandle(item, index)
+                    break
+                end
+            end
+            assert(handle and M.PreviewSelectionBar.SelectHandle(box, handle, "click"))
+            assert(M.gfSpellIndicatorSelection == selection and M.gfSpellMultiSpecSelection == multi, "preview click rebound the spell selection")
+            assert(ui.inspectedKey == "Spell indicators" and P.EffectiveSpellSpec("party") == spec and P.CurrentSpellAura("party") == picked)
+            -- Bring the virtualized row into view and deliver its native OnShow without a control refresh.
+            assert(ui:Reveal("party", "Spell indicators", sizeRow, true) and ui.controlRevision == revision)
+            World.FireScript(size:GetParent(), "OnShow")
+            assert(size._msuf2AppliedEnabled == true, "Size stayed locked after picking " .. spec .. "/" .. picked)
+        end
+        CheckSizePick(own, aura)
+
+        -- Returning to Holy restores Power Infusion, but the scope still remembers Discipline's last choice.
+        local prayer = "PrayerOfMending"
+        si.spec, si.multiSpecs = "multi", { [other] = true }
+        local choose = P.SpellCommands().multiSpec.set
+        choose("DisciplinePriest")
+        P.SetCurrentSpellAura("party", prayer)
+        choose(other)
+        assert(P.EffectiveSpellSpec("party") == other and P.CurrentSpellAura("party") == aura)
+        assert(M.gfSpellIndicatorSelection.party == prayer, "the scope no longer holds the previous spec's pick")
+        CheckSizePick(other, prayer)
+        multi.party = savedMulti
+        for key in pairs(selection) do selection[key] = nil end
+        for key, value in pairs(savedSelection) do selection[key] = value end
+        M.gfSpellInspectSpec, M.gfPreviewAllSpecSpellIcons = inspect, preview
+        si.spec = specKey
+    end
     P.SetCurrentSpellAura("party", A)
     conf.enabled, conf.spellIndicators = savedEnabled, saved
     ui:RefreshSelection()
