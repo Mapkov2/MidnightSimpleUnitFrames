@@ -282,6 +282,8 @@ end
 
 local function RegisterFocusKick()
     local focus = GATES.focus
+    -- The range of the icon's drags and arrow keys (MSUF_FocusKickIcon.lua SavePlace).
+    local limit = MSUF.Gameplay.OFFSET_LIMIT
     AddRows("focus_kick", {
         { "enableFocusKickIcon", "switch", false, "Focus interrupt tracker", "MSUF2_FOCUS_KICK_ENABLE", after = GP.FocusKickToggled,
             dependents = true },
@@ -317,10 +319,10 @@ local function RegisterFocusKick()
             values = function() return M.FrameAnchorValues(GP.ReadG("focusKickIconAnchor", "none")) end,
             after = GP.ApplyFocusKickOptions, gate = focus },
         -- Unset reads as 300 (off screen); a write that falls back, and the part reset, use 0.
-        { "focusKickIconOffsetX", "slider", 300, "X", "MSUF2_FOCUS_KICK_X", range = { -500, 500, 1 }, writeDefault = 0,
+        { "focusKickIconOffsetX", "slider", 300, "X", "MSUF2_FOCUS_KICK_X", range = { -limit, limit, 1 }, writeDefault = 0,
             after = GP.ApplyFocusKickOptions, gate = focus },
-        { "focusKickIconOffsetY", "slider", 0, "Y", "MSUF2_FOCUS_KICK_Y", range = { -500, 500, 1 }, after = GP.ApplyFocusKickOptions,
-            gate = focus },
+        { "focusKickIconOffsetY", "slider", 0, "Y", "MSUF2_FOCUS_KICK_Y", range = { -limit, limit, 1 },
+            after = GP.ApplyFocusKickOptions, gate = focus },
     })
     Specs.AddRow(CONTROL .. "focus.kick.reset.position", function(env)
         local meta = GP.CastbarControlMeta("focus_kick.reset_position", "action")
