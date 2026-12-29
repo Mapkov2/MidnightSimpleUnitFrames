@@ -136,6 +136,7 @@ Check(not Skins.frozen and externals.borderThickness == 7, "the apply did not sh
 
 -- 2. Classic and Forever --------------------------------------------------------------
 namespace.Client = { IsClassic = true }
+Load("Libs/MSUFUnitFrames/MSUF_UF_Layers.lua")
 Load("Game/Classic/Auras/MSUF_Auras3_Visuals.lua")
 local Classic = assert(A3.ClassicVisuals, "Classic visuals did not load")
 local function GroupLane(kind)

@@ -10,6 +10,7 @@ local A3 = MSUF.MSUF_Auras3
 -- Auras3/MSUF_Auras3_IconSkins.lua loads with the shared icon definitions, before
 -- this backend (nil only in partial test loads).
 local Skins = A3.IconSkins
+local Layers = MSUF.UF.Layers
 
 local V = A3.ClassicVisuals or {}
 A3.ClassicVisuals = V
@@ -536,6 +537,10 @@ local function FrameEffectHealthFill(frame)
     return bar and bar.GetStatusBarTexture and bar:GetStatusBarTexture() or bar
 end
 
+local function FrameEffectName(frame)
+    return frame and (frame.Name or frame.name or frame.NameText or frame.nameText or frame._nameFS)
+end
+
 local function HideFrameEffect(button)
     local timer = button and button._msufA3ClassicFrameEffectTimer
     if timer and timer.Cancel then timer:Cancel() end
@@ -681,7 +686,7 @@ local function ApplyFrameEffect(lane, button, data)
     if drawn and button._msufA3ClassicFrameEffectStamp == cfg
         and button._msufA3ClassicFrameEffectFrame == frame then
         if kind == "namecolor" and drawn._name and frame then
-            local source = frame.Name or frame.name or frame.NameText or frame.nameText or frame._nameFS
+            local source = FrameEffectName(frame)
             local text = source and source.GetText and source:GetText()
             if text ~= drawn._name._msufA3Text then
                 drawn._name:SetText(text)
@@ -699,10 +704,11 @@ local function ApplyFrameEffect(lane, button, data)
     root, target = EnsureFrameEffectRoot(button, frame)
     local color = type(effect.color) == "table" and effect.color or {}
     local r, g, b, a = Color(color, 1, 1, 1, 1)
-    if root.SetFrameLevel and frame and frame.GetFrameLevel then
-        local priority = Clamp(effect.priority, 5, 1, 10)
-        root:SetFrameLevel((frame:GetFrameLevel() or 0) + 12 - priority + Clamp(effect.layer, 0, 0, 30))
-    end
+    -- The shared effect level clears what the effect recolours: the name's own
+    -- text layer, or the health bar.
+    local source = kind == "namecolor" and FrameEffectName(frame) or nil
+    root:SetFrameLevel(Layers.AuraEffectLevel(effect.layer, effect.priority,
+        source and source:GetParent() or target, frame))
     if kind == "healthtint" then
         local fill = FrameEffectHealthFill(frame)
         if not fill then return false end
@@ -714,7 +720,6 @@ local function ApplyFrameEffect(lane, button, data)
         tint:SetVertexColor(r, g, b, Clamp(effect.tintAlpha or effect.alpha or a, 0.20, 0, 1))
         tint:Show()
     elseif kind == "namecolor" then
-        local source = frame and (frame.Name or frame.name or frame.NameText or frame.nameText or frame._nameFS)
         if not source then return false end
         local overlay = root._name or PixelLayoutRegion(root:CreateFontString(nil, "OVERLAY"))
         root._name = overlay
@@ -1192,7 +1197,7 @@ function V.UpdateDispelSymbols(frame, visual, present, preview)
         horizontal and size or (#selected * size + math_max(0, #selected - 1) * spacing))
     if host.SetAlpha then host:SetAlpha(Clamp01(cfg.alpha, 1)) end
     if host.SetFrameStrata and strata then host:SetFrameStrata(strata) end
-    if host.SetFrameLevel and frame.GetFrameLevel then host:SetFrameLevel((frame:GetFrameLevel() or 0) + Clamp(cfg.layer, 8, 0, 30)) end
+    host:SetFrameLevel(Layers.FrameElementLevel(frame, cfg.layer, 8, 8))
     for i = 1, #selected do
         local tile = host.tiles[i]
         if not tile then
