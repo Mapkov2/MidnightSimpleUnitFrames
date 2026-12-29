@@ -1032,9 +1032,10 @@ MSUF.Lifecycle.OnSystemStop("unitframes", function()
     if not late or not late.failed or late.pending then DisarmIfIdle(Factory.deferredDriver) end
   end
   for _, frame in pairs(UF.frames) do
+    -- The specs still say on: the mark tells the elements that the frame is going, before any of them is disabled.
+    frame._msufDisabledByConfig = true
     DisableFrame(frame)
     UF.DetachFrame(frame)
-    frame._msufDisabledByConfig = true
   end
 end)
 
