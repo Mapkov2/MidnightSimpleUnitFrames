@@ -331,7 +331,7 @@
         ],
         [
           11,
-          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, Blizzard_AuraContainer, Blizzard_PingUI, Blizzard_GamepadInputStack, EllesmereUI, Grid2, Details, MapkoSkin\n"
+          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, Blizzard_AuraContainer, Blizzard_PingUI, Blizzard_GamepadInputStack, EllesmereUI, Grid2, Details, MapkoSkin, MSUF_LocalMedia\n"
         ],
         [
           12,
@@ -641,7 +641,7 @@
         ],
         [
           9,
-          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin\n"
+          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin, MSUF_LocalMedia\n"
         ],
         [
           10,
@@ -951,7 +951,7 @@
         ],
         [
           9,
-          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin\n"
+          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin, MSUF_LocalMedia\n"
         ],
         [
           10,
@@ -1261,7 +1261,7 @@
         ],
         [
           9,
-          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin\n"
+          "## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin, MSUF_LocalMedia\n"
         ],
         [
           10,

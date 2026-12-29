@@ -9487,7 +9487,9 @@ L["Short Label"] = "약어"
 L["Custom Text"] = "사용자 지정 텍스트"
 L["Path"] = "경로"
 L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Interface/AddOns 아래의 경로를 붙여넣으세요. Enter로 적용하거나 Esc로 취소하세요. MSUF는 파일을 검사할 수 없습니다."
-L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "Interface/AddOns 아래의 이미지를 사용하려면 ‘경로’를 선택하세요. 파일을 추가한 후에는 WoW를 다시 시작하세요."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead."] = "Interface/AddOns 아래의 이미지를 사용하려면 ‘경로’를 선택하세요. 파일을 추가한 후에는 WoW를 다시 시작하세요. 파일 검사에는 local_media.py를 사용하세요."
+L["All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."] = "모든 프레임에서 이 글꼴을 사용합니다. SharedMedia 글꼴도 표시됩니다. 직접 준비한 글꼴은 local_media.py를 실행하고 MSUF_LocalMedia를 Interface/AddOns에 압축 해제한 뒤 WoW를 다시 시작하세요."
+L["Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture."] = "직접 입력한 이미지 경로는 검사하지 않습니다. 경로를 지우면 막대 텍스처로 돌아갑니다. 이미지를 검사하려면 local_media.py를 사용한 다음 텍스처에서 MSUF Local을 선택하세요."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("koKR", LoadLocale, nil, true)

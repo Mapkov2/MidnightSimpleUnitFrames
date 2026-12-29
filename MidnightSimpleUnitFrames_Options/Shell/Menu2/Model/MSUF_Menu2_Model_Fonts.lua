@@ -652,8 +652,8 @@ local Rows = {
             ApplyFonts("MSUF2_FONT_KEY")
         end,
         enabled = function() return CurrentFontScope() == "shared" or NameplateFontEditable() end,
-        help = "The typeface for all unit and group frame text; every scope shares it. "
-            .. "Fonts other addons register through SharedMedia also appear here." },
+        help = "All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, "
+            .. "extract MSUF_LocalMedia into Interface/AddOns and restart WoW." },
     outline = { kind = "segment", path = "text_style.outline", label = "Outline", width = 420,
         values = VT("OUTLINE", "Outline", "THICKOUTLINE", "Thick Outline", "NONE", "None"),
         get = function() return FontOutlineGetFor(CurrentFontScope()) end, set = function(v) GP.FontOutlineSetFor(CurrentFontScope(), v) end,

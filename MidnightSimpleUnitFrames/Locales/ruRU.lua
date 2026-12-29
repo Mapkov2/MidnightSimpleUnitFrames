@@ -9501,7 +9501,9 @@ L["Short Label"] = "Сокращение"
 L["Custom Text"] = "Свой текст"
 L["Path"] = "Путь"
 L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Вставьте путь к файлу в Interface/AddOns. Enter — применить, Esc — отменить. MSUF не может проверить файл."
-L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "Выберите «Путь» для своего изображения в Interface/AddOns. После добавления файлов перезапустите WoW."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead."] = "Выберите «Путь» для своего изображения в Interface/AddOns. После добавления файлов перезапустите WoW. Для проверки файлов используйте local_media.py."
+L["All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."] = "Этот шрифт общий для всех рамок. Здесь также доступны шрифты SharedMedia. Чтобы добавить свои, запустите local_media.py, распакуйте MSUF_LocalMedia в Interface/AddOns и перезапустите WoW."
+L["Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture."] = "Введённые вручную пути не проверяются. Очистите поле, чтобы вернуть текстуру полосы. Для проверки изображений используйте local_media.py и выберите MSUF Local в списке текстур."
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("ruRU", LoadLocale, nil, true)

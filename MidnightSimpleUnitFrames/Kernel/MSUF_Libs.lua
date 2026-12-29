@@ -592,6 +592,50 @@ MSUF.Fonts.Bundled = {
     { key = "ITC_AVANT_GARDE_GOTHIC_BOOK_REGULAR", name = "ITC Avant Garde Gothic Book Regular", file = "ITC Avant Garde Gothic Book Regular.otf" },
 }
 
+-- MSUF_LocalMedia is an optional, data-only addon. Only the offline importer
+-- can inspect file contents. Never accept paths or executable code from its TOC.
+local function RegisterLocalMedia(lsm)
+    local pack = "MSUF_LocalMedia"
+    if not (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(pack)) then return end
+    local metadata = C_AddOns.GetAddOnMetadata
+    if not metadata or metadata(pack, "X-MSUF-Media") ~= "1" then return end
+
+    local total = metadata(pack, "X-MSUF-Count")
+    if type(total) ~= "string" or not total:match("^[1-9][0-9]?$") then return end
+    local count = tonumber(total)
+    if count > 32 or metadata(pack, "X-MSUF-" .. (count + 1)) ~= nil then return end
+    local entries, seen = {}, {}
+    for i = 1, count do
+        local row = metadata(pack, "X-MSUF-" .. i)
+        if type(row) ~= "string" or #row > 44 then return end
+        local kind, mask, name = row:match("^([a-z]+):([0-9]+):([A-Za-z0-9][A-Za-z0-9 _%-]*)$")
+        if not name or #name > 32 or name:sub(-1) == " " or seen[name:lower()] then return end
+        local font = kind == "ttf" or kind == "otf"
+        if font then
+            if #mask ~= 3 or tonumber(mask) < 128 or tonumber(mask) > 143 then return end
+        elseif (kind ~= "texture" and kind ~= "border") or mask ~= "0" then
+            return
+        end
+        seen[name:lower()] = true
+        entries[i] = {
+            key = "MSUF Local - " .. name,
+            path = "Interface\\AddOns\\" .. pack .. "\\" .. kind .. "-" .. name .. "." .. (font and kind or "tga"),
+            kind = kind,
+            mask = font and tonumber(mask),
+        }
+    end
+    for _, entry in ipairs(entries) do
+        if entry.mask then
+            lsm:Register("font", entry.key, entry.path, entry.mask)
+        elseif entry.kind == "border" then
+            lsm:Register("border", entry.key, entry.path)
+        else
+            lsm:Register("statusbar", entry.key, entry.path)
+            lsm:Register("background", entry.key, entry.path)
+        end
+    end
+end
+
 RegisterBundledFonts = function()
     if MSUF.PublicGlobals.MSUF_BUNDLED_FONTS_REGISTERED == true then return end
 
@@ -655,6 +699,7 @@ RegisterBundledFonts = function()
     Reg("MSUF Mirrored Glass",    "MSUF_MirroredGlass.tga")
     Reg("Better Blizzard", "BetterBlizzard.blp")
 
+    RegisterLocalMedia(LSM)
     ExportPublic("MSUF_BUNDLED_FONTS_REGISTERED", true)
     if wasDeferred then
         RefreshFontMedia(nil, true)

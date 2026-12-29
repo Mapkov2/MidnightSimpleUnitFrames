@@ -9491,7 +9491,9 @@ L["Short Label"] = "簡稱"
 L["Custom Text"] = "自訂文字"
 L["Path"] = "路徑"
 L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "貼上 Interface/AddOns 下的路徑。按 Enter 套用，按 Esc 取消。MSUF 無法檢查檔案。"
-L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files."] = "選擇「路徑」即可使用 Interface/AddOns 下的自訂圖片。新增檔案後請重新啟動魔獸世界。"
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead."] = "選擇「路徑」即可使用 Interface/AddOns 下的自訂圖片。新增檔案後請重新啟動魔獸世界。如需檢查檔案，請使用 local_media.py。"
+L["All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."] = "所有框架共用此字型。這裡也會列出 SharedMedia 字型。若要加入自己的字型，請執行 local_media.py，將 MSUF_LocalMedia 解壓縮至 Interface/AddOns，然後重新啟動遊戲。"
+L["Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture."] = "手動輸入的圖片路徑不會經過檢查。清空路徑即可還原狀態條材質。若要檢查圖片，請使用 local_media.py，然後在材質清單中選擇 MSUF Local。"
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("zhTW", LoadLocale, nil, true)

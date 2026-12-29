@@ -20,6 +20,10 @@
   </p>
 </div>
 
+## MSUF 8.0 development
+
+[Use your own images, borders and fonts](docs/local-media.md) with the local media importer.
+
 ## MSUF 7.0 releases
 
 Pet HoTs on your own pet and group pet frames, Icon Skins, independent Health and Power Gloss, and configurable Timer Bars arrive in 7.0. Upgrades carry over 6.5x profiles and character assignments and create a recovery backup.

@@ -6,7 +6,7 @@
 ## Version: 8.0.0-beta10
 ## SavedVariables: MSUF_DB, MSUF_GlobalDB
 ## IconTexture: Interface\AddOns\MidnightSimpleUnitFrames\Media\MSUF_MinimapIcon.tga
-## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin
+## OptionalDeps: LibSharedMedia-3.0, Clique, WagoAnalytics, MapkoSkin, MSUF_LocalMedia
 ## X-MSUF-Client: TBC
 ## X-Curse-Project-ID: 1384660
 ## X-Wago-ID: XKq9aoKy

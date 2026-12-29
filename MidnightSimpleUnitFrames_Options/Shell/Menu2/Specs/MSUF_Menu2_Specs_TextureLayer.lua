@@ -383,7 +383,8 @@ for slot = 1, 3 do
                 { hook = true } } })
     ValueRow(slot, "setup", "customtexturepath", "CustomTexturePath", "textinput", "", "Custom texture path",
         { commitOnBlur = true, set = SetCustomPath, companion = "SourceMode",
-            tip = { "Custom texture path", "Paste an image path here. Clear it to return to the bar texture.", { hook = true } } })
+            tip = { "Custom texture path", "Manual image paths are not checked. Clear the path to use the bar texture. "
+                .. "For checked images, use local_media.py and select MSUF Local under Texture.", { hook = true } } })
     ValueRow(slot, "setup", "colormode", "ColorMode", "dropdown", "CUSTOM", "Color mode", {
         choices = "colorMode",
         dependents = true,

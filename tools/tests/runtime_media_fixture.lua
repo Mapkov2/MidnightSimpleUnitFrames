@@ -56,6 +56,41 @@ function Fixture.CheckRegistrations(root)
     ns.GF = { RefreshVisuals = Count("groups") }
     local chunk = assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_Libs.lua"))
     setfenv(chunk, env)("MidnightSimpleUnitFrames", ns)
+    -- A disabled pack does no metadata work. Reject the entire catalog before
+    -- publishing the first item if a later record is malformed.
+    local pack, fields, reads, enabled = "MSUF_LocalMedia", {}, 0, false
+    env.C_AddOns = {
+        IsAddOnLoaded = function(name) return enabled and name == pack end,
+        GetAddOnMetadata = function(name, field)
+            assert(name == pack)
+            reads = reads + 1
+            return fields[field]
+        end,
+    }
+    local function LoadPack(bad, version, total)
+        fields = { ["X-MSUF-Media"] = version or "1", ["X-MSUF-1"] = "texture:0:Good", ["X-MSUF-2"] = bad }
+        fields["X-MSUF-Count"] = total or "2"
+        if total == "3" then fields["X-MSUF-3"] = "texture:0:Last" end
+        local probe = { PublicGlobals = {}, Client = ns.Client, Optional = ns.Optional }
+        probe.ExportPublic = function(name, value) probe.PublicGlobals[name] = value end
+        local testLib = { HashTable = lib.HashTable, RegisterCallback = function() end }
+        function testLib:Register(_, key) assert(not key:find("^MSUF Local"), "bad pack accepted: " .. tostring(bad)) end
+        local sandbox = setmetatable({ LibStub = function() return testLib end }, { __index = env })
+        sandbox._G = sandbox
+        setfenv(assert(loadfile(root .. "/MidnightSimpleUnitFrames/Kernel/MSUF_Libs.lua")), sandbox)("MidnightSimpleUnitFrames", probe)
+    end
+    LoadPack("texture:0:Fine")
+    assert(reads == 0, "disabled media pack was read")
+    enabled = true
+    for _, total in ipairs({ "0", "33", "1.5", "1", "02", "-1", true }) do
+        LoadPack("texture:0:Fine", "1", total)
+    end
+    for _, bad in ipairs({ "texture:0:../escape", "texture:0:C:\\file", "texture:0:A|B", "texture:0:good",
+        "texture:0:A.lua", "texture:1:Bad", "exe:0:No", "ttf:255:No", "ttf:0:No", "otf:128: No",
+        "texture:0:" .. string.rep("a", 33), "texture:0:A\nB", true, {} }) do LoadPack(bad) end
+    LoadPack("texture:0:Fine", "2")
+    LoadPack(nil, "1", "3")
+    assert(reads > 0, "enabled media pack was never read")
     local function Flush()
         local callback = queued.LSM_MEDIA_REFRESH
         queued.LSM_MEDIA_REFRESH = nil
