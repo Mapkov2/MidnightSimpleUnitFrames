@@ -22,9 +22,9 @@ local function Apply(kind, writeAll)
     local key = writeAll and "all" or kind
     local apply = applies[key]
     if not apply then
-        local run, write, flush, release, queue = Parts().CreateIconStyleApply(
+        local run, write, writeColor, flush, release, queue = Parts().CreateIconStyleApply(
             { appearanceKind = kind, writeAll = writeAll, RefreshStylePreview = Idle }, IDLE_GATES)
-        apply = { run = run, write = write, flush = flush, release = release, queue = queue }
+        apply = { run = run, write = write, writeColor = writeColor, flush = flush, release = release, queue = queue }
         applies[key] = apply
     end
     return apply
@@ -89,7 +89,8 @@ local function Range(def, kind, drag, writeAll)
             apply.queue(drag.control, def.reason)
         end
 end
--- The alpha slider of a color: the swatch's RGB lives on the Colors page, only the alpha is edited here, as a percentage.
+-- The alpha slider of a color: the swatch's RGB lives on the Colors page, only the alpha is edited here, as a percentage. With
+-- writeAll it reads one type and sets the opacity of all; every type keeps its own RGB.
 local function Alpha(def, kind, drag, writeAll)
     local fallback = def.color
     local function Read()
@@ -98,9 +99,8 @@ local function Alpha(def, kind, drag, writeAll)
     end
     return function() return math.floor(((tonumber(Read()[4]) or fallback[4]) * 100) + 0.5) end,
         function(value)
-            local c, apply = Read(), Apply(kind, writeAll)
-            apply.write(def.field, { c[1] or fallback[1], c[2] or fallback[2], c[3] or fallback[3], (tonumber(value) or 100) / 100 },
-                def.reason, true)
+            local apply = Apply(kind, writeAll)
+            apply.writeColor(def.field, fallback, nil, nil, nil, (tonumber(value) or 100) / 100, def.reason, true)
             apply.queue(drag.control, def.reason)
         end
 end

@@ -999,12 +999,26 @@ return function(world, w)
             for _, kind in ipairs(appearance.ALL_APPEARANCE_KINDS) do
                 assert(styles[kind][key][1] == .27, label .. " did not paint " .. kind)
             end
+            assert(styles.buff[key][4] == .7 and styles.debuff[key][4] == .4, label .. " gave Debuffs the opacity of Buffs")
             picker:Finish(true)
             assert(table.concat(styles.buff[key], ",") == "1,0,0,0.7", label .. ": Cancel changed Buffs")
             assert(table.concat(styles.debuff[key], ",") == "0,1,0,0.4", label .. ": Cancel gave Debuffs the color of Buffs")
             assert(styles.externals == nil, label .. ": Cancel stored a color for External defensives")
             assert(M.GetHistoryState().undoCount == 0, label .. ": Cancel left an Undo step")
         end
+        -- The opacity rows of All frames > Auras set the opacity of every type and leave its color.
+        local all, rows = M.EditorPilot.Open("all frames"), 0
+        for _, setting in ipairs(all.partByKey.Auras.settings) do
+            local key = setting.control:find("color-alpha", 1, true) and setting.savedKey:match("%.(%w+)$")
+            if key then
+                assert(M.EditorSpecs.RowAccess(setting, "all frames")).set(33)
+                assert(table.concat(styles.buff[key], ",") == "1,0,0,0.33" and table.concat(styles.debuff[key], ",") == "0,1,0,0.33",
+                    setting.label .. " gave Debuffs the color of Buffs")
+                rows = rows + 1
+            end
+        end
+        assert(rows == 2, "All frames lost its icon opacity rows")
+        w:RunTimers()
     end
     local unit = M.EditorPilot.Open("player", "Defensive Buffs")
     Open(unit, "player", "Defensive Buffs")
