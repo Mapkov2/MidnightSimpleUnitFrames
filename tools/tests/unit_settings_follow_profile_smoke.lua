@@ -110,17 +110,18 @@ if UF.IsManagedUnit("boss1") then
     end
 end
 
+-- The target frame's name line as drawn: the name, the separator and the target of the target.
+local function Line()
+    local out = {}
+    for _, key in ipairs({ "nameText", "totInlineSep", "totInlineText" }) do
+        local region = UF.frames.target[key]
+        if region and region:IsShown() then out[#out + 1] = tostring(region:GetText()):match("^%s*(.-)%s*$") end
+    end
+    return table.concat(out, " ")
+end
 -- The target of the target written behind the target's name belongs to the name line: it goes and comes with "Show Name"
 -- and always names the current target of the target.
 do
-    local function Line()
-        local out = {}
-        for _, key in ipairs({ "nameText", "totInlineSep", "totInlineText" }) do
-            local region = UF.frames.target[key]
-            if region and region:IsShown() then out[#out + 1] = tostring(region:GetText()):match("^%s*(.-)%s*$") end
-        end
-        return table.concat(out, " ")
-    end
     local function Expect(name, expected, step)
         targetOfTarget = name
         local frame = UF.frames.target
@@ -254,5 +255,33 @@ do
     target(M.GlobalPage.FontTextColorModeSetFor, "target", "name", "DEFAULT")
     CheckName(frame, .18, .24, .36, .42)
     assert(db.target.directNameColor[4] == .42, "custom name changed imported alpha")
+end
+-- The inline name is a setting of the Target of Target: Undo, Redo and the reset of its page reach the target frame as well.
+do
+    local db = env.MSUF_DB
+    local tot = db.targettarget
+    db.target.directTextLayout, tot.showToTInTargetName, tot.totInlineSeparator = false, true, "|"
+    targetName, targetOfTarget = "Boss", "Priest"
+    core.MSUF_CreateFactoryDefaultProfile = function()
+        local factory = env.CopyTable(db)
+        factory.targettarget.showToTInTargetName, factory.targettarget.totInlineSeparator = true, ">"
+        return factory
+    end
+    Login()
+    local function Expect(expected, step)
+        mw:RunTimers()
+        assert(Line() == expected, ("%s: the target frame shows %q instead of %q"):format(step, Line(), expected))
+    end
+    Expect("Boss | Priest", "login")
+    assert(M.ClearHistory() and M.StartHistorySession("menu"))
+    for field, change in pairs({ totInlineSeparator = { ">", "Boss > Priest" }, showToTInTargetName = { false, "Boss" } }) do
+        M.RunWithHistory(field, "uf_targettarget:" .. field, function() tot[field] = change[1] return true end)
+        assert(M.Undo()) Expect("Boss | Priest", "Undo of " .. field)
+        assert(M.Redo()) Expect(change[2], "Redo of " .. field)
+        assert(M.Undo()) Expect("Boss | Priest", "second Undo of " .. field)
+    end
+    assert(M.ResetPageToDefaults("uf_targettarget") and tot.totInlineSeparator == ">")
+    Expect("Boss > Priest", "reset of the Target of Target page")
+    assert(M.Undo()) Expect("Boss | Priest", "Undo of the page reset")
 end
 print("PASS unit frame settings follow profile switch and Undo: " .. flavor)
