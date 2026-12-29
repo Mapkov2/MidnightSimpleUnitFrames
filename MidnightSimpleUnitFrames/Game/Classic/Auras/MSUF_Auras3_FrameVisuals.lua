@@ -175,6 +175,22 @@ local function ResolveDispelTriggerVisual(lane, unit, visual, trigger)
     return false
 end
 
+--- The compiled Show on of one dispel visual (CompileFrameAuraVisual), applied
+--- to its answer: FRIENDLY keeps it on a unit the player can assist, ENEMY on
+--- one it cannot. An unreadable answer shows nothing, as Retail's identity
+--- owners do. A visual without one, or without a matching debuff, never reaches
+--- UnitCanAssist. The lane cache holds the answers from before this gate.
+local function ShownOnUnit(active, showOn, unit)
+    if active ~= true then return false end
+    if showOn == nil then return true end
+    local unitCanAssist = UnitCanAssist
+    if not (type(unitCanAssist) == "function" and IsUnitToken(unit)) then return false end
+    local canAssist = unitCanAssist("player", unit)
+    if IsSecret(canAssist) or type(canAssist) ~= "boolean" then return false end
+    if showOn == "FRIENDLY" then return canAssist end
+    return not canAssist
+end
+
 local function UpdateDispelSymbols(frame, lane, visual, unit)
     local symbol = visual and visual.symbol
     if not (frame and symbol and symbol.enabled == true and lane and lane.all) then
@@ -192,6 +208,7 @@ local function UpdateDispelSymbols(frame, lane, visual, unit)
             if matched then present[dispelName] = true end
         end
     end
+    if not ShownOnUnit(next(present) ~= nil, visual.symbolShowOn, unit) then return renderer.HideDispelSymbols(frame) end
     return renderer.UpdateDispelSymbols(frame, visual, present)
 end
 
@@ -216,6 +233,7 @@ local function UpdateDirectDispelSymbols(frame, visual, unit)
         local dispelName = PlainString(data and data.dispelName)
         if dispelName and dispelName ~= "" then present[dispelName] = true end
     end
+    if not ShownOnUnit(next(present) ~= nil, visual.symbolShowOn, unit) then return renderer.HideDispelSymbols(frame) end
     return renderer.UpdateDispelSymbols(frame, visual, present)
 end
 
@@ -369,23 +387,6 @@ local function ClearFrameAuraVisualState(frame, cfg)
         or symbolChanged
 end
 
---- Bars > Show on (visual.borderShowOn, compiled only for Friendly or Enemy):
---- Friendly keeps the border on a unit the player can assist, Enemy on one it
---- cannot. An unreadable answer shows nothing, as Retail's identity owners do.
---- Callers ask only while a border would show, so Both, and a frame without a
---- matching debuff, never reach UnitCanAssist. It gates the border alone: the
---- overlay has already copied the border's result when it shares the trigger.
-local function DispelBorderShowOnAllows(visual, unit)
-    local showOn = visual and visual.borderShowOn
-    if showOn == nil then return true end
-    local unitCanAssist = UnitCanAssist
-    if not (type(unitCanAssist) == "function" and IsUnitToken(unit)) then return false end
-    local canAssist = unitCanAssist("player", unit)
-    if IsSecret(canAssist) or type(canAssist) ~= "boolean" then return false end
-    if showOn == "FRIENDLY" then return canAssist end
-    return not canAssist
-end
-
 local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
     local visual = cfg and cfg.visual
     if not (visual and visual.enabled == true) then
@@ -422,9 +423,8 @@ local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
                 overlayActive, orr, og, ob, oa, overlaySecret, overlayToken = ResolveDirectDispelTriggerVisual(unit, visual, visual.overlayTrigger)
             end
         end
-        if borderActive == true and visual.borderShowOn ~= nil then
-            borderActive = DispelBorderShowOnAllows(visual, unit)
-        end
+        borderActive = ShownOnUnit(borderActive, visual.borderShowOn, unit)
+        overlayActive = ShownOnUnit(overlayActive, visual.overlayShowOn, unit)
         return SetFrameAuraVisualState(frame, borderActive, br, bg, bb, ba, borderSecret, borderToken,
             overlayActive, orr, og, ob, oa, overlaySecret, overlayToken, stripeActive, visual)
             or directSymbolChanged
@@ -436,17 +436,12 @@ local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
     if lane._msufA3VisualCacheReady == true then
         local anyDebuff = lane._msufA3VisualAnyDebuff == true
         local symbolChanged = UpdateDispelSymbols(frame, lane, visual, unit)
-        -- The lane cache keeps the unfiltered border; Show on applies per update.
-        local borderActive = anyDebuff and lane._msufA3VisualBorderActive == true
-        if borderActive and visual.borderShowOn ~= nil then
-            borderActive = DispelBorderShowOnAllows(visual, unit)
-        end
         return SetFrameAuraVisualState(frame,
-            borderActive,
+            ShownOnUnit(anyDebuff and lane._msufA3VisualBorderActive, visual.borderShowOn, unit),
             lane._msufA3VisualBorderR, lane._msufA3VisualBorderG,
             lane._msufA3VisualBorderB, lane._msufA3VisualBorderA,
             lane._msufA3VisualBorderSecret == true, lane._msufA3VisualBorderToken,
-            anyDebuff and lane._msufA3VisualOverlayActive == true,
+            ShownOnUnit(anyDebuff and lane._msufA3VisualOverlayActive, visual.overlayShowOn, unit),
             lane._msufA3VisualOverlayR, lane._msufA3VisualOverlayG,
             lane._msufA3VisualOverlayB, lane._msufA3VisualOverlayA,
             lane._msufA3VisualOverlaySecret == true, lane._msufA3VisualOverlayToken,
@@ -467,9 +462,8 @@ local function UpdateFrameAuraVisualState(frame, state, cfg, unit, stripeOnly)
     end
     StoreLaneAuraVisualCache(lane, anyDebuff, borderActive, br, bg, bb, ba, borderSecret, borderToken,
         overlayActive, orr, og, ob, oa, overlaySecret, overlayToken)
-    if borderActive == true and visual.borderShowOn ~= nil then
-        borderActive = DispelBorderShowOnAllows(visual, unit)
-    end
+    borderActive = ShownOnUnit(borderActive, visual.borderShowOn, unit)
+    overlayActive = ShownOnUnit(overlayActive, visual.overlayShowOn, unit)
     local symbolChanged = UpdateDispelSymbols(frame, lane, visual, unit)
     return SetFrameAuraVisualState(frame, borderActive, br, bg, bb, ba, borderSecret, borderToken,
         overlayActive, orr, og, ob, oa, overlaySecret, overlayToken, stripeActive, visual)

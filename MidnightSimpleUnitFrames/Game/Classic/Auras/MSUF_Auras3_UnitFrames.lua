@@ -270,10 +270,11 @@ local function GroupRosterAuras(frame)
     return ResetAurasForIdentity(frame)
 end
 
---- UNIT_FACTION for one frame's own unit. Bars > Show on asks UnitCanAssist,
---- which a duel, a PvP flag or mind control flips with no UNIT_AURA; Retail's
---- identity owners re-read it on this event (IdentityEvents in Auras3/Runtime).
---- Only a Friendly or Enemy border subscribes (AurasElement.GetEvents). The
+--- UNIT_FACTION for one frame's own unit. A gated dispel visual (Bars > Show on,
+--- a unit frame's cleanse trigger) asks UnitCanAssist, which a duel, a PvP flag
+--- or mind control flips with no UNIT_AURA; Retail's identity owners re-read it
+--- on this event (IdentityEvents in Auras3/Runtime).
+--- Only a frame with one subscribes (AurasElement.GetEvents). The
 --- gate is re-applied to the lanes the frame already holds, so nothing is
 --- rescanned unless the lanes owe a full update. The
 --- event names a token, not a member: GROUP_ROSTER_UPDATE rescans a token that
@@ -285,7 +286,7 @@ local function FactionAuras(frame, unit)
     if unit ~= nil and unit ~= frameUnit and not IsSecret(unit) then return false end
     local state, cfg = CurrentFrameState(frame, frameUnit)
     local visual = cfg and cfg.enabled == true and cfg.visual
-    if not (state and visual and visual.borderShowOn ~= nil) then return false end
+    if not (state and visual and visual.followsFaction) then return false end
     if state.needFullUpdate == true or state.scanning == true then
         return UpdateAuras(frame, "ForceUpdate", frameUnit, nil, true)
     end
@@ -302,7 +303,7 @@ end
 --- frames. A frame registers UNIT_FACTION
 --- for its own unit only, so one shared driver listens for the player while any
 --- frame - a group frame or a target, focus, boss or arena frame - holds a
---- Friendly or Enemy border (AurasElement.GetEvents keeps that set) and
+--- gated dispel visual (AurasElement.GetEvents keeps that set) and
 --- re-applies each shown frame's gate once. A frame bound to the player is left
 --- out: it already hears the payload on its own unit, and a unit change
 --- re-derives the set (UF.OnUnitChanged rebuilds a frame's events), so a group
@@ -483,7 +484,7 @@ local function EnsureClassicAuraOnShowRefresh(frame)
     end)
 end
 
---- The element's event lists, built once at load. A Friendly or Enemy border
+--- The element's event lists, built once at load. A gated dispel visual
 --- follows its unit's faction (FactionAuras), group frames follow roster
 --- changes (GroupRosterAuras), the player's buff lane follows its weapon
 --- enchants, and a stable token resets on its identity event. The combat
@@ -545,13 +546,13 @@ function AurasElement.IsEnabled(frame)
 end
 
 --- Unit events, registered per frame for its own unit. UNIT_FACTION joins only
---- while Bars > Show on filters the border, so Both never receives it, and only
---- on a client that has the event.
+--- while Show on or a cleanse trigger gates a dispel visual (visual.followsFaction
+--- in Compile.lua), and only on a client that has the event.
 function AurasElement.GetEvents(frame)
     local unit = BindFrameUnit(frame)
     local cfg = unit and FrameAuraConfig(frame, unit)
     local visual = cfg and cfg.enabled == true and cfg.visual
-    local faction = visual and visual.borderShowOn ~= nil or false
+    local faction = visual and visual.followsFaction or false
     if faction and not MSUF.Client.SupportsEvent("UNIT_FACTION") then
         faction = false
     end
