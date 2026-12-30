@@ -111,6 +111,9 @@ local function BlizzardFrameTip(unit)
         tooltip = tooltip .. " " .. M.Format("Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active.")
     elseif unit == "focustarget" then
         tooltip = tooltip .. " " .. M.Format("Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active.")
+    elseif unit == "pet" then
+        tooltip = tooltip .. " " .. M.Format("At its default position, Blizzard's pet frame is attached to Blizzard's player frame, " ..
+            "so both native frames stay active. To hide Blizzard's player frame, move the pet frame in Blizzard Edit Mode and reload the UI.")
     end
     return tooltip
 end

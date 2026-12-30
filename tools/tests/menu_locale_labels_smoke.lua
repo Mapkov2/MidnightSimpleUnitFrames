@@ -142,6 +142,23 @@ Type(duration, "aus", 0, "Aus")
 Type(duration, "45s", 45, "45s")
 Type(duration, " off ", 0, "Aus")
 
+-- Blizzard's default pet frame keeps its player frame, so the switch that brings the pet frame back says so. The player's own does not.
+local nativeTooltip, lines = mw.env.GameTooltip, {}
+local function Keep(_, text) lines[#lines + 1] = tostring(text) end
+local function Nothing() end
+mw.env.GameTooltip = { SetText = Keep, AddLine = Keep, SetOwner = Nothing, Show = Nothing, Hide = Nothing }
+for unit, expected in pairs({ player = false, pet = true }) do
+    local switch = assert(Slider(unit, function(setting) return setting.label == "Force Blizzard frame on" end), "no Blizzard frame switch on " .. unit)
+    lines = {}
+    World.FireScript(switch, "OnEnter")
+    World.FireScript(switch, "OnLeave")
+    local said = table.concat(lines, "\n")
+    assert(said:find("Blizzards Standardfenster aktiv", 1, true), unit .. ": the switch shows no tooltip: " .. said)
+    assert((said:find("Blizzards Begleiterrahmen an Blizzards Spielerrahmen", 1, true) ~= nil) == expected,
+        unit .. ": wrong hint on Blizzard's player frame: " .. said)
+end
+mw.env.GameTooltip = nativeTooltip
+
 -- 4. The status texts of the Group Editor paint with shared colors too.
 mw.env.MSUF_DB.gf_party.enabled = true
 mw.core.GF.InvalidateConfCache()

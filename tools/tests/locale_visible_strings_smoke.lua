@@ -31,6 +31,7 @@ local MENU = {
     "Path",
     "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file.",
     "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py from the MSUF GitHub page.",
+    "At its default position, Blizzard's pet frame is attached to Blizzard's player frame, so both native frames stay active. To hide Blizzard's player frame, move the pet frame in Blizzard Edit Mode and reload the UI.",
     -- Editor tiles, layer overview, preview bar and window
     "By health", "One color", "Incoming rez", "PvP flag", "Race", "Same on all frames", "Click: this frame follows All frames again.",
     "Click: this frame follows All frames again. Right-click: show it in All frames.",

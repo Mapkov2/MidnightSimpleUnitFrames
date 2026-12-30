@@ -3847,6 +3847,7 @@ L["Adds this exact buff to the custom container."] = "Adds this exact buff to th
 L["Adds this exact debuff to the custom container."] = "Adds this exact debuff to the custom container."
 L["Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active."] = "Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active."
 L["Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active."] = "Blizzard Target of Target is a child of Blizzard Target, so both native frames must remain active."
+L["At its default position, Blizzard's pet frame is attached to Blizzard's player frame, so both native frames stay active. To hide Blizzard's player frame, move the pet frame in Blizzard Edit Mode and reload the UI."] = "At its default position, Blizzard's pet frame is attached to Blizzard's player frame, so both native frames stay active. To hide Blizzard's player frame, move the pet frame in Blizzard Edit Mode and reload the UI."
 L["Blocked spells (%d)"] = "Blocked spells (%d)"
 L["Closed %s navigation section."] = "Closed %s navigation section."
 L["Custom %s Aura Style"] = "Custom %s Aura Style"
