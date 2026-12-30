@@ -5,12 +5,14 @@ local Fields,Variants=MSUF.ProfileFields,MSUF.ProfileVariants
 local recording
 -- msufFirst (logout): MSUF settings are restored before provider code runs,
 -- so a provider error cannot leave the recording's edits as the base.
-local function ReplaceContents(target,source,msufFirst)
+-- The rows of the source are copies: the sync knows them only by the saved order, so that comes back with them.
+local function ReplaceContents(target,source,markOrder,msufFirst)
     local function Own()
         for key in pairs(target) do target[key]=nil end
         for key,value in pairs(source) do
             if not Fields.IsExternal or not Fields.IsExternal(key) then target[key]=value end
         end
+        MSUF.ProfileSync.RestoreMarkOrder(markOrder,target)
     end
     if msufFirst then Own() end
     if Fields.RestoreExternal then
@@ -72,9 +74,8 @@ function Variants.CancelRecording(apply,msufFirst)
     if not recording then return false end
     local current=recording
     if msufFirst then recording=nil end
-    local ok,why=ReplaceContents(current.db,current.base,msufFirst)
+    local ok,why=ReplaceContents(current.db,current.base,current.markOrder,msufFirst)
     if not ok then return false,why end
-    MSUF.ProfileSync.RestoreMarkOrder(current.markOrder, current.db)
     recording=nil
     if apply~=false then ApplyAfterRecording(current,"PROFILE_VARIANT_EDIT_CANCEL") end
     return true
