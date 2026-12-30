@@ -10,7 +10,7 @@ local M = MSUF.MSUF2 or {}
 MSUF.MSUF2 = M
 local Search = M.Search or {}
 M.Search = Search
-Search.StaticIndexSourceSha256 = "80DCD284FF9FA1E0D1482F5E448F2B38270CF458E6A78F59A10FD71F323A7E00"
+Search.StaticIndexSourceSha256 = "0B8C2B37928761B3F60E0DA256624C14BFCA27026D9EB0159711A0244D3A5133"
 Search.StaticIndexRecordCount = 4926
 Search.StaticIndexClientMasks = "|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|ll|||||||||||||||||||||||||||l||||p||||||p||||||||||||||||||||||||||||||||||||||||||||||pppppp|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllll||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||llllllllllll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||ll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||||||||||||||p||||||||||||||||||||||||||p|||||||||||p|||||||||||||||||||||||||p||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||||||p||||||||||p||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||p||||x||||||xx||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||||||||||||||||||||||||||||||p||||x|||||||||||||||||||||||||x|||||||||||x|||||||x||||||||x|||||||||||||||||||||||xpx|||||x||||||||||||||x||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||x|||||x||||||x|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||l|||l||l|||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxhhhxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||ddddd||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||lll|||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||p|||||||||||||||||||||||||||l|||||||||||||||l||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||"
 Search.StaticIndexContextBlob = [==[auras3_buffs
@@ -9264,7 +9264,7 @@ Restores the minimized or maximized MSUF menu window.
 Runs this built-in MSUF support search.
 !96!Undo
 Shows the aggro color on the border when the unit has threat: your frame while you hold aggro, enemies attacking you, and group members with high threat.
-Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead.
+Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py from the MSUF GitHub page.
 Width in pixels of the normal frame outline; 0 hides it. Aggro, dispel and other highlight borders use their own thickness.
 Highlights the Boss frame of the boss you are targeting. It is shared by all boss frames, so it changes only in All frames.
 Uses each player character's class color when available. All other units use the selected outline color.
@@ -9554,9 +9554,9 @@ Custom slots
 !320!Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. Handy when a font sits too high or low.
 !96!Baseline
 Shifts name, health and power text up (+) or down (-) by up to 4 px on top of their own offsets. Handy when a font sits too high or low.
-!320!All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
+!320!All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
 !96!Font
-All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
+All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.
 Font
 !320!Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color.
 Health Gradient colors the health text by current health, using the health bar's gradient colors. Class color uses the unit's class color.
@@ -9712,7 +9712,7 @@ Single color uses this layer's configured tint. HP gradient follows the shared l
 Fade in or out when combat starts. The reverse transition plays when combat ends. In combat and Out of combat switch instantly.
 Choose the side the texture slides to and from. The health bar stays in place.
 Shows the tracked DoT's remaining duration over its portrait icon. Blizzard updates the duration natively.
-Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture.
+Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py from the MSUF GitHub page and select MSUF Local under Texture.
 !320!Shows HP percent with one decimal (for example, 63.4 instead of 63) in every HP slot that shows a percent.
 !96!Decimal percent
 Shows HP percent with one decimal (for example, 63.4 instead of 63) in every HP slot that shows a percent.
@@ -9894,6 +9894,8 @@ Requires at least two existing boss units, not two bosses taking damage. Updates
 0 = Standard: a check every 0.75 to 2 seconds. Higher values check the visible boss frames that many times per second and cost more CPU.
 !320!Turning an MSUF unit frame off hides it completely — Blizzard's frame stays hidden by default. Turn this on to keep Blizzard's native frame active (alone or alongside MSUF). A UI reload is required. Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active.
 Turning an MSUF unit frame off hides it completely — Blizzard's frame stays hidden by default. Turn this on to keep Blizzard's native frame active (alone or alongside MSUF). A UI reload is required. Blizzard Focus Target is a child of Blizzard Focus, so both native frames must remain active.
+!320!Turning an MSUF unit frame off hides it completely — Blizzard's frame stays hidden by default. Turn this on to keep Blizzard's native frame active (alone or alongside MSUF). A UI reload is required. At its default position, Blizzard's pet frame is attached to Blizzard's player frame, so both native frames stay active. To hide Blizzard's player frame, move the pet frame in Blizzard Edit Mode and reload the UI.
+Turning an MSUF unit frame off hides it completely — Blizzard's frame stays hidden by default. Turn this on to keep Blizzard's native frame active (alone or alongside MSUF). A UI reload is required. At its default position, Blizzard's pet frame is attached to Blizzard's player frame, so both native frames stay active. To hide Blizzard's player frame, move the pet frame in Blizzard Edit Mode and reload the UI.
 Colors the Pet health bar with your class color while its Health Color Scheme is Class / Reaction.
 While the defensive bar or portrait icon is enabled, hides every enabled tracked defensive from the normal player Buffs lane. Disabled defensive entries remain visible there.
 Optional presentation mode; the Defensive Buffs feature itself does not require a portrait. With an enabled portrait, the first icon occupies it. When the portrait is off, enable the position option below to keep the icons there; otherwise MSUF safely falls back to the normal defensive bar.
@@ -10246,7 +10248,7 @@ restores the minimized or maximized msuf menu window restore restore the minimiz
 runs this built in msuf support search476
 undo477
 shows the aggro color on the border when the unit has threat your frame while you hold aggro enemies attacking you and group members with high threat478
-choose path to use your own image under interface addons restart wow after adding files for file checks use local media py instead479
+choose path to use your own image under interface addons restart wow after adding files for file checks use local media py from the msuf github page479
 width in pixels of the normal frame outline 0 hides it aggro dispel and other highlight borders use their own thickness480
 outline highlights the boss frame of the boss you are targeting it is shared by all boss frames so it changes only in all frames481
 uses each player character s class color when available all other units use the selected outline color482
@@ -10462,7 +10464,7 @@ classes warrior right click resets this color to its default764,620
 status text color r your level right click resets this color to its default765,620
 baseline shifts name health and power text up or down by up to 4 px on top of their own offsets handy when a font sits too high or low766,767,768
 all frames player target target of target pet pet target party raid all frames player target target of target focus target focus pet pet target boss arena party raid all frames player target target of target focus target focus pet pet target arena party raid664,665,666,218,667,668,669,670,219,671,672,673
-key friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen gilroy bold gilroy heavy gilroy light gilroy medium gilroy regular itc avant garde gothic book regular expressway condensed light msuf default font all frames share this font sharedmedia fonts appear here too for your own fonts run local media py extract msuf localmedia into interface addons and restart wow769,770,771,595,604,599,612,602,601,598,600,772,603,594,606,607,608,609,610,605,611,613,596,597
+key friz quadrata default arial default morpheus default skurri default expressway regular msuf expressway bold msuf expressway semibold msuf expressway extrabold msuf expressway condensed light msuf fritz soundscape avantgarde lt book regular cruzen gotham narrow ultra cruzen gilroy bold gilroy heavy gilroy light gilroy medium gilroy regular itc avant garde gothic book regular expressway condensed light msuf default font all frames share this font sharedmedia fonts appear here too for your own fonts run local media py from the msuf github page extract msuf localmedia into interface addons and restart wow769,770,771,595,604,599,612,602,601,598,600,772,603,594,606,607,608,609,610,605,611,613,596,597
 name power default font color class color health gradient health text color health gradient colors the health text by current health using the health bar s gradient colors class color uses the unit s class color773,692,222,685,634,774,693
 name power
 max name length about how many letters of a name stay visible before it is cut names with wide letters may show a little less775,552,776
@@ -10567,7 +10569,7 @@ choose the side the texture slides to and from the health bar stays in place925
 aura frame basics per unit layout shared show
 containers per unit shows the tracked dot s remaining duration over its portrait icon blizzard updates the duration natively926
 name
-manual image paths are not checked clear the path to use the bar texture for checked images use local media py and select msuf local under texture927
+manual image paths are not checked clear the path to use the bar texture for checked images use local media py from the msuf github page and select msuf local under texture927
 health decimal percent shows hp percent with one decimal for example 63 4 instead of 63 in every hp slot that shows a percent928,929,930
 space delimiter symbol placed between values that share one slot like current and percent used by all slots of this text931,932,933,934,935,936,937,938,939,940,941,942
  bar detached height277
@@ -10775,39 +10777,40 @@ focus match manual width auto unit frame1088,1090
 unitframe global anchor screen player frame target frame target of target frame focus frame pet frame900,215,901,902,903,905,906
 use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard focus target is a child of blizzard focus so both native frames must remain active1107,968,1108
 unitframe global anchor screen player frame target frame target of target frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame900,215,901,902,903,904,905
+use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required at its default position blizzard s pet frame is attached to blizzard s player frame so both native frames stay active to hide bl move the in edit mode and1109,968,1110
 ho ts enabled show hots305
 ho ts
-frame pet use player s class color for pet frame colors the pet health bar with your class color while its health color scheme is class reaction761,760,1109
+frame pet use player s class color for pet frame colors the pet health bar with your class color while its health color scheme is class reaction761,760,1111
 unitframe global anchor screen player frame target frame target of target frame pet frame unitframe global anchor screen player frame target frame target of target frame focus target frame focus frame pet frame900,215,901,902,903,906,904,905
 player left center right49,50,51
 bar detached
 icons show leader
 unitframe global anchor screen target frame target of target frame pet frame unitframe global anchor screen target frame target of target frame focus target frame focus frame pet frame900,215,902,903,906,904,905
-containers per unit while the defensive bar or portrait icon is enabled hides every enabled tracked defensive from the normal player buffs lane disabled defensive entries remain visible there1110
+containers per unit while the defensive bar or portrait icon is enabled hides every enabled tracked defensive from the normal player buffs lane disabled defensive entries remain visible there1112
 player none dark castbar border color style911,912,913,37
-containers per unit optional presentation mode the defensive buffs feature itself does not require a portrait with an enabled portrait the first icon occupies it when the portrait is off enable the position option below to keep the icons there otherwise msuf safely falls back to the normal defensive bar1111
+containers per unit optional presentation mode the defensive buffs feature itself does not require a portrait with an enabled portrait the first icon occupies it when the portrait is off enable the position option below to keep the icons there otherwise msuf safely falls back to the normal defensive bar1113
 player enable914
 player backend before hide enable castbar915,916
 player global on off917,441,69
 player show enable914
-player backend msuf castbar blizzard castbar force off1112,1113,1114
+player backend msuf castbar blizzard castbar force off1114,1115,1116
 player show spell name enable914
 show player cast enable914
 icons show state
-containers per unit shows the active defensive buff s remaining duration over its portrait icon blizzard updates the text natively1115
-bar round crystal orb independent powerbar shape changes only player power class resources keep their own shape setting round and crystal fill horizontally orb fills bottom to top1116,1117,1118,1119,1120,1121,1122
-detached bar width manual width for the detached player power bar available while width mode is manual dragging it releases sync width to class resource because that sync would otherwise win unset the bar inherits the player frame width1123,1124,279,28
-containers per unit core feature enabled by default for new profiles and once for existing profiles it works as a normal defensive buff bar without an enabled portrait turn this off to disable both bar and portrait position display1125
-aura enchants 1 sets the swipe s full duration because blizzard exposes only the remaining time oils normally use 60 minutes change this for stones or poisons with a different duration1126
+containers per unit shows the active defensive buff s remaining duration over its portrait icon blizzard updates the text natively1117
+bar round crystal orb independent powerbar shape changes only player power class resources keep their own shape setting round and crystal fill horizontally orb fills bottom to top1118,1119,1120,1121,1122,1123,1124
+detached bar width manual width for the detached player power bar available while width mode is manual dragging it releases sync width to class resource because that sync would otherwise win unset the bar inherits the player frame width1125,1126,279,28
+containers per unit core feature enabled by default for new profiles and once for existing profiles it works as a normal defensive buff bar without an enabled portrait turn this off to disable both bar and portrait position display1127
+aura enchants 1 sets the swipe s full duration because blizzard exposes only the remaining time oils normally use 60 minutes change this for stones or poisons with a different duration1128
 player remaining elapsed elapsed total remaining total82,80,591,592
 player bar
 player icon zoom89
 icons show res
 player level offset
 player frame level offset
-bar automatic current behavior mana displayed resource automatic preserves the current profile behavior for the active class and specialization including maelstrom insanity and ebon might hand offs mana explicitly keeps mana on the player power bar vehicles always use their native resource classes without a mana pool keep their normal resource while the preference stays sa saved1127,1128,1129,1130,1131
+bar automatic current behavior mana displayed resource automatic preserves the current profile behavior for the active class and specialization including maelstrom insanity and ebon might hand offs mana explicitly keeps mana on the player power bar vehicles always use their native resource classes without a mana pool keep their normal resource while the preference stays sa saved1129,1130,1131,1132,1133
 player name max
-containers per unit limits the number of simultaneous defensive icons at the portrait from 1 to 8 existing profiles remain at 1 until this value is changed1132
+containers per unit limits the number of simultaneous defensive icons at the portrait from 1 to 8 existing profiles remain at 1 until this value is changed1134
 player left right inside left inside right49,51,1043,1044
 player name left center right above below49,50,51,587,588
 player left center right above below49,50,51,587,588
@@ -10817,10 +10820,10 @@ player name font spell text size 0 default size1071,1072,1073
 player font
 player font time text size 0 same as the spell text size1074,1075,1076
 containers per unit only relevant sorting methods are shown for buffs and debuffs1079
-player show spell rank1133
-aura enchants 1 adds a reminder slot for the temporary enchant on your main hand a weapon oil a stone or a weapon applied poison unlike an aura this state is plainly readable so the icon lights up while the enchant runs and dims when it is gone in every kind of content1134
-aura enchants 1 same slot for your off hand both hands share the consumable set below which is what you normally want1135
-containers per unit keeps the configured portrait size and position as an invisible anchor so the defensive icon can remain there while the portrait itself is disabled1136
+player show spell rank1135
+aura enchants 1 adds a reminder slot for the temporary enchant on your main hand a weapon oil a stone or a weapon applied poison unlike an aura this state is plainly readable so the icon lights up while the enchant runs and dims when it is gone in every kind of content1136
+aura enchants 1 same slot for your off hand both hands share the consumable set below which is what you normally want1137
+containers per unit keeps the configured portrait size and position as an invisible anchor so the defensive icon can remain there while the portrait itself is disabled1138
 player name truncate auto fit manual width no width limit1087,1088,1089
 player match manual width auto unit frame1088,1090
 left center right49,50,51
@@ -10837,7 +10840,7 @@ tot
 target remaining elapsed elapsed total remaining total82,80,591,592
 target bar
 target icon zoom89
-tot mode auto target of target name color target name color npc type color default font color1137,1138,1139,1140,685
+tot mode auto target of target name color target name color npc type color default font color1139,1140,1141,1142,685
 tot space custom941,934,935,940,933,937,938,942,936,697
 target level offset
 target frame level offset
@@ -10850,11 +10853,11 @@ target icon size 0 same as the castbar height1068,1069,1070
 target name font spell text size 0 default size1071,1072,1073
 font
 target font time text size 0 same as the spell text size1074,1075,1076
-to t in name show target of text inline1141
+to t in name show target of text inline1143
 target name truncate auto fit manual width no width limit1087,1088,1089
 target match manual width auto unit frame1088,1090
 unitframe global anchor screen player frame target frame pet frame unitframe global anchor screen player frame target frame focus target frame focus frame pet frame900,215,901,902,906,904,905
-use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard target of target is a child of blizzard target so both native frames must remain active1142,968,1143]==]
+use force blizzard frame on turning an msuf unit frame off hides it completely blizzard s frame stays hidden by default turn this on to keep blizzard s native frame active alone or alongside msuf a ui reload is required blizzard target of target is a child of blizzard target so both native frames must remain active1144,968,1145]==]
 Search.StaticIndexBlob = [==[
 @1	@2	@3	auras3.shared.hideBlizzardBuffFrame			@4	@5:appearance%2Eblizzard-aura-frames%2Ehide-buffs				@6,7,8,9,10,11,12,13,14,7,14,11,15,16,3,6,17,18|@1
 @1	@19	@3	auras3.shared.hideBlizzardDebuffFrame			@20	@5:appearance%2Eblizzard-aura-frames%2Ehide-debuffs				@6,7,8,9,10,11,12,13,14,21,14,11,22,16,3,6,17,23|@1
@@ -14169,7 +14172,7 @@ Search.StaticIndexBlob = [==[
 @7130	@5501	@3	pet.portraitDragonFlip		@1124	@5502	@7133:portraitdragonflip	@1125	@5159	@7259	@3299,1125,5504,5505,5162,311,151,310,5093,1068,3,1068,5504|@1
 @7130	@5506	@3	pet.portraitFlip		@1124	@5507	@7133:portraitflip	@1125	@5159	@7260	@3299,1125,5509,5505,1125,311,151,310,5093,1068,3,1068,5509|@1
 @7130	@5510	@3			@5133	@5511	@7143:followframealpha	@5135	@5136	@7261	@5093,1068,3299,177,231,5513,177,219,4290,16,2399,3|@1
-@7130	@5514	@3	pet.useBlizzardFrame		@5216	@5515	@7131:force_blizzard_frame	@5091			@3299,2242,5516,11,16,2290,16,5516,11,16,43,5093,1068,3,1068,5517|@668
+@7130	@5514	@3	pet.useBlizzardFrame		@5216	@5515	@7131:force_blizzard_frame	@5091			@3299,2242,5516,11,16,2290,16,5516,11,16,43,5093,1068,3,1068,5517|@847
 @7130	@339	@50			@5113	@340	@7138:layout%2Espacing	@8	@5105	@7262	@5093,1068,8,264,1552,141,1651,264,1552,219,340,50|@1
 @7130	@339	@50	auras3.perUnit.pet.layout.buffSpacing		@71	@340	@7141:lane%2Ebuff%2Elayout%2Espacing	@8	@5105	@7263	@5093,1068,8,3299,1503,27,15,141,1651,7,340,50,6,5110,1068,141,5522|@601
 @7130	@339	@50	auras3.perUnit.pet.layout.debuffSpacing		@75	@340	@7141:lane%2Edebuff%2Elayout%2Espacing	@8	@5105	@7264	@5093,1068,8,3299,1503,27,22,141,1651,21,340,50,6,5110,1068,141,5524|@601
@@ -14200,7 +14203,7 @@ Search.StaticIndexBlob = [==[
 @7130	@1677	@3	auras3.perUnit.pet.blacklist.buffs.hidePermanent		@71	@1678	@7141:lane%2Ebuff%2Efilters%2Ehide-permanent	@8	@5105	@7283	@5093,1068,8,3299,1503,27,15,1680,14,1681,7,3,6,5110,1068,1506,7,5580|@685
 @7130	@1677	@3	auras3.perUnit.pet.blacklist.debuffs.hidePermanent		@75	@1678	@7141:lane%2Edebuff%2Efilters%2Ehide-permanent	@8	@5105	@7284	@5093,1068,8,3299,1503,27,22,1680,14,1681,21,3,6,5110,1068,1506,21,5580|@685
 @7130	@5582	@3	pet.powerHideMissingResource		@208	@5583	@7181:powerhidemissingresource	@5268			@3299,150,5584,150,144,14,428,117,4923,5585,5093,1068,3,1068,5584|@20
-@7130	@2561	@3	pet.petHoTsEnabled		@71	@2562	@7286:hots	@7285			@3299,1068,13,2562,7,5093,1068,3,1068,7287|@847
+@7130	@2561	@3	pet.petHoTsEnabled		@71	@2562	@7286:hots	@7285			@3299,1068,13,2562,7,5093,1068,3,1068,7287|@848
 @7130	@5586	@3	pet.loadCondHideInHousing		@2537	@2548	@7288:loadcondhideinhousing	@5587			@3299,3172,5080,5589,391,2548,5093,1068,3,1068,5589|@686
 @7130	@1694	@50			@5113	@1695	@7138:appearance%2Eicon-zoom	@5590	@5105	@7289	@5093,1068,8,264,1552,10,28,1698,264,1552,219,50|@687
 @7130	@1694	@50	auras3.perUnit.pet.layout.buffIconZoom		@71	@1695	@7153:lane%2Ebuff%2Eiconzoom	@7204	@5105	@7290	@5093,1068,8,9,27,15,1697,7,28,1698,50,6,5110,1068,141,5593|@688
@@ -14251,7 +14254,7 @@ Search.StaticIndexBlob = [==[
 @7130	@1720	@3			@5113	@1721	@7138:filters%2Eonlymine	@8	@5105	@7328	@5093,1068,8,264,1552,1680,5753,264,1552,219,1235,1723,3|@1
 @7130	@1720	@3	auras3.perUnit.pet.filters.buffs.onlyMine		@71	@1721	@7141:lane%2Ebuff%2Efilters%2Eonly-mine	@8	@5105	@7329	@5093,1068,8,3299,1503,27,15,1680,1235,1723,7,3,6,5110,1068,1680,7,5753|@714
 @7130	@1720	@3	auras3.perUnit.pet.filters.debuffs.onlyMine		@75	@1721	@7141:lane%2Edebuff%2Efilters%2Eonly-mine	@8	@5105	@7326	@5093,1068,8,3299,1503,27,22,1680,1235,1723,21,3,6,5110,1068,1680,21,5753|@715
-@7130	@1720	@3	pet.petHoTsOnlyMine		@71	@1721	@7286:hots_only_mine	@7285			@3299,1068,13,2562,1235,1723,7,5093,1068,3,1068,7330|@848
+@7130	@1720	@3	pet.petHoTsOnlyMine		@71	@1721	@7286:hots_only_mine	@7285			@3299,1068,13,2562,1235,1723,7,5093,1068,3,1068,7330|@849
 @7130	@5756	@3			@5133	@5757	@7143:motionclip	@5135	@5136	@7331	@5093,1068,3299,177,231,5759,177,219,1235,43,314,140,3|@1
 @7130	@5760	@3	pet.hpTextMouseover		@855	@5761	@7161:hp%2Emouseover	@131	@2040	@7332	@3299,131,140,3522,143,131,1235,828,43,3522,5093,1068,3,1068,5763|@716
 @7130	@5760	@3	pet.nameTextMouseover		@5165	@5761	@7161:name%2Emouseover	@131	@2040	@7333	@3299,131,973,3522,973,3175,320,105,1235,828,43,3522,5093,1068,3,1068,5765|@716
@@ -14282,7 +14285,7 @@ Search.StaticIndexBlob = [==[
 @7130	@5812	@50			@5113	@5813	@7138:reminder%2Eopacity	@5311	@5105	@7356	@5093,1068,8,264,1552,5313,164,264,1552,219,5815,164,50|@725
 @7130	@5816	@217			@5113	@5817	@7138:reminder%2Ecolor	@5311	@5105	@7357	@5093,1068,8,264,1552,5313,217,264,1552,219,5815,1855|@726
 @7130	@2791	@25	pet.portraitPlacement		@1124	@2792	@7133:portraitplacement	@1125	@2040	@7358	@3299,1125,2794,2792,5093,1068,25,1068,2794|@243
-@7130	@7359	@3	general.petFrameUsePlayerClassColor		@3607	@7360	@7131:use_player_class_color	@5091			@3299,2242,736,44,133,217,143,144,5093,1068,3,159,4696|@849
+@7130	@7359	@3	general.petFrameUsePlayerClassColor		@3607	@7360	@7131:use_player_class_color	@5091			@3299,2242,736,44,133,217,143,144,5093,1068,3,159,4696|@850
 @7130	@5820	@25	pet.relativePoint		@135	@5821	@7162:relative_point	@5169			@5093,1068,3299,5169,5822,252,132,252,43,132,25,1068,5823|@1
 @7130	@1124	@3	pet.portraitMode		@1124	@1125	@7133:enabled	@1125			@5093,1068,3299,1125,225,3,1068,1127|@84
 @7130	@2809	@25	pet.portraitDetachedPoint		@1124	@2810	@7133:portraitdetachedpoint	@1125	@2040	@7361	@3299,1125,2812,1125,132,252,5093,1068,25,1068,2812|@185
@@ -14426,7 +14429,7 @@ Search.StaticIndexBlob = [==[
 @7463	@5193	@25			@5133	@5194	@7471:anchortarget	@5135	@5136	@7479	@5093,6018,3299,177,231,5196,177,219,132,151,25|@604
 @7463	@5197	@3	pettarget.texLayerShieldPulse		@5133	@5198	@7471:shieldpulse	@5135	@5136	@7480	@5093,6018,3299,177,231,5200,177,219,158,5201,5202,3,6018,5203|@605
 @7463	@5204	@50			@5133	@5205	@7471:motionspeed	@5135	@5136	@7481	@5093,6018,3299,177,231,5207,177,219,157,5208,50|@1
-@7463	@2205	@25	pettarget.anchorToUnitframe		@135	@2206	@7478:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,6018,25,6018,5224|@850
+@7463	@2205	@25	pettarget.anchorToUnitframe		@135	@2206	@7478:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,6018,25,6018,5224|@851
 @7463	@2210	@25	pettarget.portraitDetachedTo		@1124	@2211	@7466:portraitdetachedto	@1125	@2040	@7482	@3299,1125,2213,2209,151,16,252,5093,6018,25,6018,2213|@185
 @7463	@2222	@25	pettarget.portraitBgColorMode		@1124	@2223	@7466:portraitbgcolormode	@1125	@2040	@7483	@3299,1125,2225,176,217,5093,6018,25,6018,2225|@609
 @7463	@2226	@50	pettarget.portraitBgAlpha		@1124	@2227	@7466:portraitbgalpha	@1125	@2040	@7484	@3299,1125,5235,176,164,5093,6018,50,6018,5235|@610
@@ -14638,7 +14641,7 @@ Search.StaticIndexBlob = [==[
 @7627	@1518	@32		aura_blacklist_add_spell	@5124	@1519	@7642:lane%2Edebuff%2Eblacklist%2Eadd-preset-spell	@8	@5105	@5129	@5093,44,8,3299,1503,27,22,1506,120,587,1310,12,1546,120,1310,32,12,1506,120,1310|@1
 @7627	@5132	@3			@5133	@5134	@7644:blendmode	@5135	@5136	@7643	@5093,44,3299,177,231,5139,177,219,5140,506,3|@1
 @7627	@5141	@3	player.stateIconsTestMode		@5142	@5143	@7634:preview%2Emsuf2_status_adv_test	@5097	@2040	@7645	@5093,44,3299,766,156,5145,766,5146,5147,766,4842,116,766,831,5147,333,3,44,5148|@594
-@7627	@124	@25	general.castbarPlayerTargetNameAlign		@5151	@126	@7647:detail%2Emsuf2_castbar_target_name_align	@852	@2040	@7646	@3299,852,5154,5145,852,634,973,5155,851,634,131,126,5093,44,25,159,7648|@851
+@7627	@124	@25	general.castbarPlayerTargetNameAlign		@5151	@126	@7647:detail%2Emsuf2_castbar_target_name_align	@852	@2040	@7646	@3299,852,5154,5145,852,634,973,5155,851,634,131,126,5093,44,25,159,7648|@852
 @7627	@5157	@3	player.portraitDragonArtwork		@1124	@5158	@7632:portraitdragonartwork	@1125	@5159	@7649	@3299,1125,5161,3622,828,5162,3656,5093,44,3,44,5161|@597
 @7627	@135	@25			@5113	@132	@7637:layout%2Eanchor	@8	@5105	@7650	@5093,44,8,264,1552,141,132,264,1552,219,25|@1
 @7627	@135	@25			@5133	@132	@7644:anchor	@5135	@5136	@7651	@5093,44,3299,177,231,132,177,219,25|@1
@@ -14654,15 +14657,15 @@ Search.StaticIndexBlob = [==[
 @7627	@2201	@1404	player.offsetY		@135	@2202	@7665:offsety	@5169			@5093,44,3299,5169,2204,132,132,531,1404,44,2204|@80
 @7627	@5193	@25			@5133	@5194	@7644:anchortarget	@5135	@5136	@7666	@5093,44,3299,177,231,5196,177,219,132,151,25|@604
 @7627	@146	@3	player.detachedPowerBarAnchorToClassPower		@208	@147	@7667:power%2Elayout%2Eanchor	@5268			@108,116,149,150,141,132,150,144,132,151,133,117,5093,44,3,44,152|@20
-@7627	@146	@3	player.detachedPowerBarAnchorToClassPower		@208	@147	@7668:detachedpowerbaranchortoclasspower	@5268			@3299,150,152,150,144,132,151,133,117,5093,44,3,44,152|@852
+@7627	@146	@3	player.detachedPowerBarAnchorToClassPower		@208	@147	@7668:detachedpowerbaranchortoclasspower	@5268			@3299,150,152,150,144,132,151,133,117,5093,44,3,44,152|@853
 @7627	@5197	@3	player.texLayerShieldPulse		@5133	@5198	@7644:shieldpulse	@5135	@5136	@7669	@5093,44,3299,177,231,5200,177,219,158,5201,5202,3,44,5203|@605
 @7627	@5204	@50			@5133	@5205	@7644:motionspeed	@5135	@5136	@7670	@5093,44,3299,177,231,5207,177,219,157,5208,50|@1
 @7627	@5209	@3			@5113	@5210	@7637:filters%2Edispellableany	@8	@5105	@7671	@5093,44,8,264,1552,1680,5212,264,1552,219,5213,5214,245,3|@1
-@7627	@7672	@3	player.showLeaderIcon		@7672	@7673	@7634:indicator%2Eassist	@5097	@5098	@7674	@5093,44,3299,766,831,808,808,28,3,44,1023|@853
-@7627	@2205	@25	player.anchorToUnitframe		@135	@2206	@7665:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,44,25,44,5224|@854
+@7627	@7672	@3	player.showLeaderIcon		@7672	@7673	@7634:indicator%2Eassist	@5097	@5098	@7674	@5093,44,3299,766,831,808,808,28,3,44,1023|@854
+@7627	@2205	@25	player.anchorToUnitframe		@135	@2206	@7665:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,44,25,44,5224|@855
 @7627	@2210	@25	player.portraitDetachedTo		@1124	@2211	@7632:portraitdetachedto	@1125	@2040	@7675	@3299,1125,2213,2209,151,16,252,5093,44,25,44,2213|@185
 @7627	@5226	@25			@5113	@5227	@7637:setup%2Eaura-type	@8	@5105	@7676	@5093,44,8,264,1552,619,12,245,264,1552,219,25|@1
-@7627	@7677	@3	auras3.customContainers.perUnit.player.items.4.autoBlacklistPlayerBuffs		@7640	@7678	@7637:player-defensives%2Eauto-blacklist	@8	@5105	@7679	@5093,44,8,264,1552,44,3274,1534,1506,5255,7,1534,1506,1460,44,7,3,6,5109,5110,44,5111,3111,7680|@855
+@7627	@7677	@3	auras3.customContainers.perUnit.player.items.4.autoBlacklistPlayerBuffs		@7640	@7678	@7637:player-defensives%2Eauto-blacklist	@8	@5105	@7679	@5093,44,8,264,1552,44,3274,1534,1506,5255,7,1534,1506,1460,44,7,3,6,5109,5110,44,5111,3111,7680|@856
 @7627	@2222	@25	player.portraitBgColorMode		@1124	@2223	@7632:portraitbgcolormode	@1125	@2040	@7681	@3299,1125,2225,176,217,5093,44,25,44,2225|@609
 @7627	@2226	@50	player.portraitBgAlpha		@1124	@2227	@7632:portraitbgalpha	@1125	@2040	@7682	@3299,1125,5235,176,164,5093,44,50,44,5235|@610
 @7627	@171	@25	player.healthBarBackgroundTexture		@3607	@172	@7628:health_background_texture	@5091			@5093,44,3299,2242,143,176,177,143,144,25,44,5236|@611
@@ -14676,24 +14679,24 @@ Search.StaticIndexBlob = [==[
 @7627	@7688	@32	auras3.customContainers.perUnit.player.items.3.reminderEnchantItem			@7689	@7637:custom3%2Ereminder%2Eenchant-item%2Eset				@5093,44,8,264,1552,5123,5313,7690,7691,1540,7692,7691,32,6,5109,5110,44,5111,3110,7693|@593
 @7627	@5256	@562	player.portraitBlizzardDirection		@1124	@5257	@7632:portraitblizzarddirection	@1125	@5159	@7694	@5093,44,3299,1125,5259,11,16,732,562,44,5259|@614
 @7627	@2244	@25	player.portraitBorderStyle		@1124	@60	@7632:portraitborderstyle	@1125	@2040	@7695	@3299,1125,2246,60,5093,44,25,44,2246|@192
-@7627	@62	@25	general.castbarPlayerIconBorderStyle		@5261	@63	@7647:detail%2Emsuf2_castbar_icon_border_style	@852	@2040	@7696	@3299,852,5154,5145,852,28,60,9,5093,44,25,159,7697|@856
+@7627	@62	@25	general.castbarPlayerIconBorderStyle		@5261	@63	@7647:detail%2Emsuf2_castbar_icon_border_style	@852	@2040	@7696	@3299,852,5154,5145,852,28,60,9,5093,44,25,159,7697|@857
 @7627	@2247	@25	player.portraitBorderArt		@1124	@2248	@7632:portraitborderart	@1125	@2040	@7698	@3299,1125,2250,60,2251,5093,44,25,44,2250|@193
 @7627	@2252	@25	player.portraitBorderDirection		@1124	@2253	@7632:portraitborderdirection	@1125	@2040	@7699	@3299,1125,2255,60,732,5093,44,25,44,2255|@194
 @7627	@2256	@50	general.castbarPlayerIconBorderThickness		@5261	@67	@7647:detail%2Emsuf2_castbar_icon_border_thickness	@852	@2040	@7700	@3299,852,5154,5145,852,28,60,70,5093,44,50,159,7701|@49
 @7627	@2256	@50	player.portraitBorderThickness		@1124	@67	@7632:portraitborderthickness	@1125	@2040	@7702	@3299,1125,2261,60,70,5093,44,50,44,2261|@1
 @7627	@2256	@50	player.powerBarBorderThickness		@5267	@67	@7668:powerbarborderthickness	@5268			@3299,150,2259,3393,3175,3523,60,70,5093,44,50,44,2259|@20
 @7627	@1543	@32	menu.auraLists		@71	@1544	@7703:card				@12,1546,1547,7,15,1506,5093,44,32,95,1548|@1
-@7627	@7704	@3	auras3.customContainers.perUnit.player.items.4.portraitIcon		@7640	@7705	@7637:player-defensives%2Eportrait-icon	@8	@5105	@7706	@5093,44,8,264,1552,44,3274,1125,28,5255,7,7,218,1125,568,3,6,5109,5110,44,5111,3111,5404|@857
+@7627	@7704	@3	auras3.customContainers.perUnit.player.items.4.portraitIcon		@7640	@7705	@7637:player-defensives%2Eportrait-icon	@8	@5105	@7706	@5093,44,8,264,1552,44,3274,1125,28,5255,7,7,218,1125,568,3,6,5109,5110,44,5111,3111,5404|@858
 @7627	@5273	@3			@5113	@5274	@7637:filters%2Ecancelable	@8	@5105	@7707	@5093,44,8,264,1552,1680,5274,264,1552,219,3|@1
 @7627	@2262	@3	player.portraitCastSpellIcon		@5261	@2263	@7647:portrait_cast_icon	@852	@2040	@7708	@5093,44,3299,852,1125,851,28,852,28,851,1310,28,1175,1125,3,44,2265|@1
 @7627	@2262	@3	player.portraitCastSpellIcon		@5261	@2263	@7632:portraitcastspellicon	@852	@2040	@7708	@5093,44,3299,1125,2265,852,28,851,1310,28,1175,1125,3,44,2265|@617
-@7627	@5151	@3	general.castbarPlayerShowTargetName		@5151	@5277	@7647:show_target_name	@852	@2040	@7709	@3299,852,828,634,973,851,634,131,5093,44,3,159,7710|@858
-@7627	@849	@3	general.castbarPlayerBackendBeforeHide		@849	@852	@7647:enabled	@852			@3299,852,225,5093,44,3,159,7711|@859
-@7627	@5282	@25	general.castbarPlayerGlowMode		@849	@5283	@7647:detail%2Emsuf2_castbar_glow_mode	@852	@2040	@7712	@3299,852,5154,5145,852,506,333,5093,44,25,159,7713|@860
-@7627	@5261	@3	general.castbarPlayerShowIcon		@5261	@5286	@7647:feature%2Emsuf2_castbar_icon	@852	@2040	@7714	@3299,852,5288,5145,852,28,5093,44,3,159,7715|@861
-@7627	@7716	@25	general.castbarPlayerBackend		@849	@7717	@7647:provider	@852	@5643	@7718	@3299,852,2469,5093,44,25,159,7719|@862
-@7627	@3667	@3	general.castbarPlayerShowSpellName		@3667	@3668	@7647:feature%2Emsuf2_castbar_text	@852	@2040	@7720	@3299,852,5288,5145,852,131,5093,44,3,159,7721|@863
-@7627	@3673	@3	general.showPlayerCastTime		@3673	@3674	@7647:feature%2Emsuf2_castbar_time	@852	@2040	@7722	@3299,852,5288,5145,852,669,5093,44,3,159,7723|@864
+@7627	@5151	@3	general.castbarPlayerShowTargetName		@5151	@5277	@7647:show_target_name	@852	@2040	@7709	@3299,852,828,634,973,851,634,131,5093,44,3,159,7710|@859
+@7627	@849	@3	general.castbarPlayerBackendBeforeHide		@849	@852	@7647:enabled	@852			@3299,852,225,5093,44,3,159,7711|@860
+@7627	@5282	@25	general.castbarPlayerGlowMode		@849	@5283	@7647:detail%2Emsuf2_castbar_glow_mode	@852	@2040	@7712	@3299,852,5154,5145,852,506,333,5093,44,25,159,7713|@861
+@7627	@5261	@3	general.castbarPlayerShowIcon		@5261	@5286	@7647:feature%2Emsuf2_castbar_icon	@852	@2040	@7714	@3299,852,5288,5145,852,28,5093,44,3,159,7715|@862
+@7627	@7716	@25	general.castbarPlayerBackend		@849	@7717	@7647:provider	@852	@5643	@7718	@3299,852,2469,5093,44,25,159,7719|@863
+@7627	@3667	@3	general.castbarPlayerShowSpellName		@3667	@3668	@7647:feature%2Emsuf2_castbar_text	@852	@2040	@7720	@3299,852,5288,5145,852,131,5093,44,3,159,7721|@864
+@7627	@3673	@3	general.showPlayerCastTime		@3673	@3674	@7647:feature%2Emsuf2_castbar_time	@852	@2040	@7722	@3299,852,5288,5145,852,669,5093,44,3,159,7723|@865
 @7627	@2266	@562			@855	@2267	@7664:hp%2Eslot%2Eabsorb	@131	@2040	@7724	@5093,44,3299,131,140,206,2270,143,131,205,2270,562|@1
 @7627	@857	@50			@855	@858	@7664:hp%2Eslot%2Esize	@131	@2040	@7725	@5093,44,3299,131,140,206,105,143,131,205,320,105,50|@623
 @7627	@857	@50			@2834	@858	@7664:power%2Eslot%2Esize	@131	@2040	@7726	@5093,44,3299,131,150,206,105,150,131,205,320,105,50|@623
@@ -14712,7 +14715,7 @@ Search.StaticIndexBlob = [==[
 @7627	@4150	@217			@5113	@217	@7637:effect%2Ecolor	@5320	@5105	@7737	@5093,44,8,264,1552,613,217,264,1552,219|@631
 @7627	@5322	@25			@5133	@5323	@7644:healthabovemode	@5135	@5136	@7738	@5093,44,3299,177,231,5325,177,219,217,2650,215,25|@632
 @7627	@5326	@25			@5133	@5327	@7644:colormode	@5135	@5136	@7739	@5093,44,3299,177,231,5329,177,219,217,333,25|@633
-@7627	@882	@3	player.showCombatStateIndicator		@882	@394	@7634:indicator%2Estatuscombat	@5097	@5098	@7740	@5093,44,3299,766,831,7741,394,3,44,883|@865
+@7627	@882	@3	player.showCombatStateIndicator		@882	@394	@7634:indicator%2Estatuscombat	@5097	@5098	@7740	@5093,44,3299,766,831,7741,394,3,44,883|@866
 @7627	@7742	@25			@882	@7743	@7634:selected%2Esymbol	@5097	@5874	@7744	@5093,44,3299,766,1529,371,394,394,371,25|@738
 @7627	@5330	@25			@5133	@5331	@7644:combat_state	@5135	@5136	@7745	@5093,44,3299,177,231,394,295,177,219,25|@634
 @7627	@5333	@25			@5133	@5334	@7644:transition	@5135	@5136	@7746	@5093,44,3299,177,231,5336,177,219,394,5336,25|@635
@@ -14724,7 +14727,7 @@ Search.StaticIndexBlob = [==[
 @7627	@899	@25			@5113	@901	@7637:appearance%2Ecooldown-anchor	@5346	@5105	@7754	@5093,44,8,264,1552,10,902,132,264,1552,219,25|@612
 @7627	@5350	@50			@5113	@5351	@7637:appearance%2Ecooldownsize	@5346	@5105	@7755	@5093,44,8,264,1552,10,1569,264,1552,219,902,105,50|@612
 @7627	@5353	@3			@5113	@1574	@7637:appearance%2Ecooldown-swipe	@5346	@5105	@7756	@5093,44,8,264,1552,10,902,1578,264,1552,219,3|@612
-@7627	@5355	@3	auras3.customContainers.perUnit.player.items.4.portraitCooldownText		@7640	@5356	@7637:player-defensives%2Eportrait-cooldown-text	@8	@5105	@7757	@5093,44,8,264,1552,44,3274,1125,902,131,5255,7,902,131,43,1125,3,6,5109,5110,44,5111,3111,5358|@866
+@7627	@5355	@3	auras3.customContainers.perUnit.player.items.4.portraitCooldownText		@7640	@5356	@7637:player-defensives%2Eportrait-cooldown-text	@8	@5105	@7757	@5093,44,8,264,1552,44,3274,1125,902,131,5255,7,902,131,43,1125,3,6,5109,5110,44,5111,3111,5358|@867
 @7627	@5359	@32			@5360	@5361	@7758:open				@3461,5093,44,3299,1606,35,1606,151,1607,32|@1
 @7627	@5363	@3			@5113	@5364	@7637:filters%2Ecrowdcontrol	@8	@5105	@7759	@5093,44,8,264,1552,1680,5366,264,1552,219,5367,5368,3|@1
 @7627	@5369	@3			@5133	@5370	@7644:current_target_only	@5135	@5136	@7760	@5093,44,3299,177,231,1904,634,1235,177,219,3|@1
@@ -14740,8 +14743,8 @@ Search.StaticIndexBlob = [==[
 @7627	@2353	@3	player.powerBarDetached		@208	@2354	@7668:detached	@5268			@3299,150,149,150,144,2356,1460,16,5093,44,3,44,287|@20
 @7627	@278	@50	player.detachedPowerBarHeight		@208	@279	@7668:detachedpowerbarheight	@5268			@3299,150,283,150,144,149,282,5093,44,50,44,283|@642
 @7627	@2358	@50	player.detachedPowerBarFrameLevelOffset		@208	@2359	@7668:detachedpowerbarframeleveloffset	@5268			@3299,150,556,150,144,149,231,5093,44,50,44,556|@643
-@7627	@7770	@25	player.detachedPowerBarShape		@208	@7771	@7668:detached_shape	@5268			@3299,150,149,29,150,144,5093,44,25,44,610|@867
-@7627	@2361	@50	player.detachedPowerBarWidth		@208	@2362	@7668:detachedpowerbarwidth	@5268			@3299,150,605,150,144,149,262,5093,44,50,44,605|@868
+@7627	@7770	@25	player.detachedPowerBarShape		@208	@7771	@7668:detached_shape	@5268			@3299,150,149,29,150,144,5093,44,25,44,610|@868
+@7627	@2361	@50	player.detachedPowerBarWidth		@208	@2362	@7668:detachedpowerbarwidth	@5268			@3299,150,605,150,144,149,262,5093,44,50,44,605|@869
 @7627	@1882	@3	player.unitDispelOverlayEnabled		@5383	@1883	@7772:overlay%2Eenabled	@5384			@3299,1612,1886,225,1612,1668,5093,44,3,44,5386|@139
 @7627	@1887	@3	player.unitDispelSymbolEnabled		@5387	@1888	@7772:symbol%2Eenabled	@5388			@3299,1612,371,225,1612,28,5093,44,3,44,5389|@645
 @7627	@1608	@25	auras3.perUnit.player.layoutShared.debuffTypeBorderMode		@75	@1610	@7656:lane%2Edebuff%2Eauras3-debuff-type-border-mode	@7750	@5105	@7773	@5093,44,8,9,27,22,6,22,245,60,333,21,1612,245,60,25,6,5110,44,5182,5393|@647
@@ -14767,8 +14770,8 @@ Search.StaticIndexBlob = [==[
 @7627	@2371	@32	player.enabled		@5216	@1444	@7628:enable_now	@5091			@5093,44,3299,2242,1444,2978,2290,16,32,44,225|@657
 @7627	@2371	@3	player.enabled		@5216	@1444	@7628:enabled	@5091			@3299,2242,225,2290,16,1444,5093,44,3,44,225|@658
 @7627	@5449	@3			@5113	@225	@7637:setup%2Eenabled	@8	@5105	@7793	@5093,44,8,264,1552,619,225,264,1552,219,3|@1
-@7627	@5449	@3	auras3.customContainers.perUnit.player.items.4.enabled		@7640	@225	@7637:player-defensives%2Eenabled	@8	@5105	@7794	@5093,44,8,264,1552,44,3274,225,5255,7,3,6,5109,5110,44,5111,3111,225|@869
-@7627	@7795	@50			@5113	@7796	@7637:reminder%2Eenchant-duration	@7797	@5105	@7798	@5093,44,8,264,1552,5313,7690,1451,264,1552,219,7690,1451,3727,50|@870
+@7627	@5449	@3	auras3.customContainers.perUnit.player.items.4.enabled		@7640	@225	@7637:player-defensives%2Eenabled	@8	@5105	@7794	@5093,44,8,264,1552,44,3274,225,5255,7,3,6,5109,5110,44,5111,3111,225|@870
+@7627	@7795	@50			@5113	@7796	@7637:reminder%2Eenchant-duration	@7797	@5105	@7798	@5093,44,8,264,1552,5313,7690,1451,264,1552,219,7690,1451,3727,50|@871
 @7627	@5452	@3			@5113	@5453	@7637:filters%2Eexternaldefensive	@8	@5105	@7799	@5093,44,8,264,1552,1680,5455,264,1552,219,2690,5255,3|@1
 @7627	@2397	@3	player.oocFadeEnabled		@5456	@2398	@7801:ooc_fade_enabled	@2399	@5457	@7800	@3299,2399,416,2182,225,144,164,2182,16,392,393,394,5093,44,3,44,2402|@1
 @7627	@5460	@50	player.hpTextMouseoverFadeIn		@855	@5461	@7664:hp%2Emouseover%2Efadein	@131	@2040	@7802	@3299,131,140,3522,5463,143,131,2182,1175,1284,5093,44,50,44,5464|@660
@@ -14791,7 +14794,7 @@ Search.StaticIndexBlob = [==[
 @7627	@5506	@3	player.portraitFlip		@1124	@5507	@7632:portraitflip	@1125	@5159	@7816	@3299,1125,5509,5505,1125,311,151,310,5093,44,3,44,5509|@1
 @7627	@5510	@3			@5133	@5511	@7644:followframealpha	@5135	@5136	@7817	@5093,44,3299,177,231,5513,177,219,4290,16,2399,3|@1
 @7627	@5514	@3	player.useBlizzardFrame		@5216	@5515	@7628:force_blizzard_frame	@5091			@3299,2242,5516,11,16,2290,16,5516,11,16,43,5093,44,3,44,5517|@668
-@7627	@330	@25	general.castbarPlayerTimeFormat		@3673	@331	@7647:detail%2Emsuf2_castbar_time_format	@852	@2040	@7818	@3299,852,5154,5145,852,669,331,5093,44,25,159,7819|@871
+@7627	@330	@25	general.castbarPlayerTimeFormat		@3673	@331	@7647:detail%2Emsuf2_castbar_time_format	@852	@2040	@7818	@3299,852,5154,5145,852,669,331,5093,44,25,159,7819|@872
 @7627	@339	@50			@5113	@340	@7637:layout%2Espacing	@8	@5105	@7820	@5093,44,8,264,1552,141,1651,264,1552,219,340,50|@1
 @7627	@339	@50	auras3.perUnit.player.layout.buffSpacing		@71	@340	@7642:lane%2Ebuff%2Elayout%2Espacing	@8	@5105	@7821	@5093,44,8,3299,1503,27,15,141,1651,7,340,50,6,5110,44,141,5522|@601
 @7627	@339	@50	auras3.perUnit.player.layout.debuffSpacing		@75	@340	@7642:lane%2Edebuff%2Elayout%2Espacing	@8	@5105	@7822	@5093,44,8,3299,1503,27,22,141,1651,21,340,50,6,5110,44,141,5524|@601
@@ -14816,7 +14819,7 @@ Search.StaticIndexBlob = [==[
 @7627	@2519	@25	player.healthLossStyle		@3607	@2520	@7628:health_loss_style	@5091			@3299,2242,143,2298,9,143,144,5093,44,25,44,2522|@680
 @7627	@360	@50	auras3.perUnit.player.layout.buffDurationBarHeight		@71	@282	@7656:lane%2Ebuff%2Edurationbarheight	@7775	@5105	@7835	@5093,44,8,9,27,15,1670,7,282,50,6,5110,44,141,5564|@681
 @7627	@360	@50	auras3.perUnit.player.layout.debuffDurationBarHeight		@75	@282	@7656:lane%2Edebuff%2Edurationbarheight	@7777	@5105	@7836	@5093,44,8,9,27,22,1670,21,282,50,6,5110,44,141,5566|@681
-@7627	@360	@50	general.castbarPlayerBarHeight		@849	@282	@7647:height	@852	@2040	@7837	@3299,852,282,5093,44,50,159,7838|@872
+@7627	@360	@50	general.castbarPlayerBarHeight		@849	@282	@7647:height	@852	@2040	@7837	@3299,852,282,5093,44,50,159,7838|@873
 @7627	@5569	@50			@5133	@5570	@7644:height	@5135	@5136	@7839	@5093,44,3299,177,231,282,177,219,282,1641,1534,50|@1
 @7627	@2532	@50	player.portraitHeight		@1124	@2533	@7632:portraitheight	@1125	@2040	@7840	@3299,1125,2535,282,1306,5093,44,50,44,2535|@1
 @7627	@5573	@3	player.texLayerCombatLevel		@5133	@5574	@7644:combatlevel	@5135	@5136	@7841	@5093,44,3299,177,231,5576,177,219,14,230,1175,394,3,44,5577|@683
@@ -14828,7 +14831,7 @@ Search.StaticIndexBlob = [==[
 @7627	@1694	@50			@5113	@1695	@7637:appearance%2Eicon-zoom	@5590	@5105	@7846	@5093,44,8,264,1552,10,28,1698,264,1552,219,50|@687
 @7627	@1694	@50	auras3.perUnit.player.layout.buffIconZoom		@71	@1695	@7656:lane%2Ebuff%2Eiconzoom	@7748	@5105	@7847	@5093,44,8,9,27,15,1697,7,28,1698,50,6,5110,44,141,5593|@688
 @7627	@1694	@50	auras3.perUnit.player.layout.debuffIconZoom		@75	@1695	@7656:lane%2Edebuff%2Eiconzoom	@7750	@5105	@7848	@5093,44,8,9,27,22,1697,21,28,1698,50,6,5110,44,141,5595|@688
-@7627	@1694	@50	general.castbarPlayerIconZoom		@5261	@1695	@7647:detail%2Emsuf2_castbar_icon_zoom	@852	@2040	@7849	@3299,852,5154,5145,852,28,1698,5093,44,50,159,7850|@873
+@7627	@1694	@50	general.castbarPlayerIconZoom		@5261	@1695	@7647:detail%2Emsuf2_castbar_icon_zoom	@852	@2040	@7849	@3299,852,5154,5145,852,28,1698,5093,44,50,159,7850|@874
 @7627	@5598	@50	auras3.perUnit.player.layout.buffIconHeightPercent		@71	@5599	@7642:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5105	@7851	@5093,44,8,3299,1503,27,15,141,28,282,7,28,282,370,50,6,5110,44,141,5601|@601
 @7627	@5598	@50	auras3.perUnit.player.layout.debuffIconHeightPercent		@75	@5599	@7642:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5105	@7852	@5093,44,8,3299,1503,27,22,141,28,282,21,28,282,370,50,6,5110,44,141,5603|@601
 @7627	@5604	@50	auras3.perUnit.player.layout.buffIconOpacityPercent		@71	@5605	@7642:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5105	@7853	@5093,44,8,3299,1503,27,15,141,28,164,7,28,164,370,50,6,5110,44,141,5607|@601
@@ -14839,7 +14842,7 @@ Search.StaticIndexBlob = [==[
 @7627	@5620	@3	player.loadCondHideInInstance		@2537	@5621	@7845:loadcondhideininstance	@5587			@3299,3172,5080,5622,391,1175,5623,5093,44,3,44,5622|@690
 @7627	@5624	@3	player.loadCondHideInVehicle		@2537	@5625	@7845:loadcondhideinvehicle	@5587			@3299,3172,5080,5626,391,1175,5627,5093,44,3,44,5626|@690
 @7627	@5628	@3			@5133	@5629	@7644:includepower	@5135	@5136	@7856	@5093,44,3299,177,231,5631,177,219,2589,5632,150,144,3|@691
-@7627	@999	@3	player.showIncomingResIndicator		@999	@1000	@7634:indicator%2Estatusincomingres	@5097	@5098	@7857	@5093,44,3299,766,831,7858,1001,1003,3,44,1004|@874
+@7627	@999	@3	player.showIncomingResIndicator		@999	@1000	@7634:indicator%2Estatusincomingres	@5097	@5098	@7857	@5093,44,3299,766,831,7858,1001,1003,3,44,1004|@875
 @7627	@5633	@50	player.portraitInnerShadow		@1124	@5634	@7632:portraitinnershadow	@1125	@5159	@7859	@3299,1125,5636,5637,84,3286,5093,44,50,44,5636|@692
 @7627	@5638	@3	player.showInterrupt		@849	@3306	@7647:show_interrupt	@852	@2040	@7860	@3299,852,828,3306,5093,44,3,44,5640|@693
 @7627	@5641	@3	player.showInterruptSource		@849	@5642	@7647:show_interrupt_source	@852	@5643	@7861	@3299,852,828,3306,470,5645,973,5093,44,3,44,5646|@694
@@ -14855,8 +14858,8 @@ Search.StaticIndexBlob = [==[
 @7627	@1702	@50			@5133	@1703	@7644:level	@5135	@5136	@7871	@5093,44,3299,177,231,230,177,219,231,1641,1642,50|@1
 @7627	@1702	@50	auras3.perUnit.player.layout.buffLayer		@71	@1703	@7642:lane%2Ebuff%2Elayout%2Elayer	@8	@5105	@7872	@5093,44,8,3299,1503,27,15,141,231,7,231,1641,1642,50,6,5110,44,141,5675|@601
 @7627	@1702	@50	auras3.perUnit.player.layout.debuffLayer		@75	@1703	@7642:lane%2Edebuff%2Elayout%2Elayer	@8	@5105	@7873	@5093,44,8,3299,1503,27,22,141,231,21,231,1641,1642,50,6,5110,44,141,5677|@601
-@7627	@1702	@50	general.castbarPlayerFrameLevelOffset		@849	@1703	@7647:frame_layer	@852	@2040	@7874	@3299,852,16,231,231,1641,1642,5093,44,50,159,7875|@875
-@7627	@1702	@50	general.castbarPlayerIconFrameLevelOffset		@5261	@1703	@7647:detail%2Emsuf2_castbar_icon_layer	@852	@2040	@7876	@3299,852,5154,5145,852,28,231,231,1641,1642,5093,44,50,159,7877|@876
+@7627	@1702	@50	general.castbarPlayerFrameLevelOffset		@849	@1703	@7647:frame_layer	@852	@2040	@7874	@3299,852,16,231,231,1641,1642,5093,44,50,159,7875|@876
+@7627	@1702	@50	general.castbarPlayerIconFrameLevelOffset		@5261	@1703	@7647:detail%2Emsuf2_castbar_icon_layer	@852	@2040	@7876	@3299,852,5154,5145,852,28,231,231,1641,1642,5093,44,50,159,7877|@877
 @7627	@2612	@50	player.portraitLevelOffset		@1124	@2613	@7632:portraitleveloffset	@1125	@2040	@7878	@3299,1125,2615,231,524,5093,44,50,44,2615|@235
 @7627	@1020	@3			@1020	@1021	@7634:selected%2Eenabled	@5097	@5098	@7879	@5093,44,3299,766,1529,225,1022,28,3|@738
 @7627	@1020	@3	player.showLeaderIcon		@1020	@1021	@7634:indicator%2Eleader	@5097	@5098	@7880	@5093,44,3299,766,831,1022,1022,28,3,44,1023|@628
@@ -14871,13 +14874,13 @@ Search.StaticIndexBlob = [==[
 @7627	@5684	@3	player.levelIndicatorDifficultyColor		@1048	@5685	@7634:level%2Edifficulty_color	@5097	@2040	@7895	@5093,44,3299,766,230,2018,217,230,131,230,2018,253,3,44,5687|@703
 @7627	@1048	@3	player.showLevelIndicator		@1048	@1049	@7634:indicator%2Elevel	@5097	@5098	@7896	@5093,44,3299,766,831,230,230,131,3,44,1050|@628
 @7627	@468	@25	player.playerPowerSource		@208	@469	@7667:power%2Elayout%2Eresource%2Esource	@5268			@108,116,149,150,141,117,470,150,144,261,471,472,117,5093,44,25,44,473|@20
-@7627	@468	@25	player.playerPowerSource		@208	@469	@7668:resource_source	@5268			@3299,150,117,470,150,144,261,471,472,117,5093,44,25,44,473|@877
-@7627	@5689	@50	general.castbarPlayerSpellNameMaxWidth		@3667	@5690	@7647:spell_text_manual_width	@852	@2040	@7897	@3299,852,1310,131,267,262,852,131,267,131,262,5093,44,50,159,7898|@878
-@7627	@5693	@50	general.castbarPlayerBarWidth		@849	@5694	@7647:manual_width	@852	@2040	@7899	@3299,852,267,262,5093,44,50,159,7900|@872
+@7627	@468	@25	player.playerPowerSource		@208	@469	@7668:resource_source	@5268			@3299,150,117,470,150,144,261,471,472,117,5093,44,25,44,473|@878
+@7627	@5689	@50	general.castbarPlayerSpellNameMaxWidth		@3667	@5690	@7647:spell_text_manual_width	@852	@2040	@7897	@3299,852,1310,131,267,262,852,131,267,131,262,5093,44,50,159,7898|@879
+@7627	@5693	@50	general.castbarPlayerBarWidth		@849	@5694	@7647:manual_width	@852	@2040	@7899	@3299,852,267,262,5093,44,50,159,7900|@873
 @7627	@1707	@50			@5113	@1708	@7637:layout%2Emax	@8	@5105	@7901	@5093,44,8,264,1552,141,1708,264,1552,219,50|@1
 @7627	@1707	@50	auras3.perUnit.player.layoutShared.maxBuffs		@71	@1708	@7642:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5105	@7902	@5093,44,8,3299,1503,27,15,141,1708,809,7,50,6,5110,44,5182,5705|@705
 @7627	@1707	@50	auras3.perUnit.player.layoutShared.maxDebuffs		@75	@1708	@7642:lane%2Edebuff%2Elayout%2Emax-icons	@8	@5105	@7903	@5093,44,8,3299,1503,27,22,141,1708,809,21,50,6,5110,44,5182,5707|@706
-@7627	@5708	@50	auras3.customContainers.perUnit.player.items.4.portraitMaxIcons		@7640	@5709	@7637:player-defensives%2Eportrait-max-icons	@8	@5105	@7904	@5093,44,8,264,1552,44,3274,1125,1708,809,5255,7,1708,1125,809,50,6,5109,5110,44,5111,3111,5711|@879
+@7627	@5708	@50	auras3.customContainers.perUnit.player.items.4.portraitMaxIcons		@7640	@5709	@7637:player-defensives%2Eportrait-max-icons	@8	@5105	@7904	@5093,44,8,264,1552,44,3274,1125,1708,809,5255,7,1708,1125,809,50,6,5109,5110,44,5111,3111,5711|@880
 @7627	@5712	@50			@5113	@5713	@7637:filters%2Emax-duration	@8	@5105	@7905	@5093,44,8,264,1552,1680,1708,1451,264,1552,219,3516,1451,50|@708
 @7627	@5715	@3			@5133	@5716	@7644:mirrorh	@5135	@5136	@7906	@5093,44,3299,177,231,5718,177,219,5719,5720,3|@1
 @7627	@5721	@3			@5133	@5722	@7644:mirrorv	@5135	@5136	@7907	@5093,44,3299,177,231,5724,177,219,5719,5725,3|@1
@@ -14906,7 +14909,7 @@ Search.StaticIndexBlob = [==[
 @7627	@5779	@50			@5133	@5780	@7644:healthlowalpha	@5135	@5136	@7924	@5093,44,3299,177,231,5782,177,219,164,1285,215,50|@1
 @7627	@7925	@32			@125	@7926	@7927:handle%2Eclasspower%2Eopen_settings				@5093,44,3299,156,2672,108,35,1607,133,117,35,133,117,1607,32|@1
 @7627	@535	@50	player.detachedPowerOrbSize		@208	@536	@7667:power%2Elayout%2Eorb%2Esize	@5268			@108,116,149,150,141,538,105,150,144,5093,44,50,44,540|@20
-@7627	@535	@50	player.detachedPowerOrbSize		@208	@536	@7668:detachedpowerorbsize	@5268			@3299,150,540,150,144,538,105,5093,44,50,44,540|@852
+@7627	@535	@50	player.detachedPowerOrbSize		@208	@536	@7668:detachedpowerorbsize	@5268			@3299,150,540,150,144,538,105,5093,44,50,44,540|@853
 @7627	@1730	@25	auras3.customContainers.perUnit.player.items.1.placed.sortReverse		@5113	@657	@7637:custom1%2Eordering%2Esort-direction	@8	@5105	@7928	@5093,44,8,264,1552,5116,1732,1733,732,264,1552,219,657,25,6,5109,5110,44,5111,219,1526,5788|@718
 @7627	@1730	@25	auras3.customContainers.perUnit.player.items.2.placed.sortReverse		@5118	@657	@7637:custom2%2Eordering%2Esort-direction	@8	@5105	@7929	@5093,44,8,264,1552,5120,1732,1733,732,264,1552,3109,657,25,6,5109,5110,44,5111,3109,1526,5788|@718
 @7627	@1730	@25	auras3.customContainers.perUnit.player.items.3.placed.sortReverse		@5121	@657	@7637:custom3%2Eordering%2Esort-direction	@8	@5105	@7930	@5093,44,8,264,1552,5123,1732,1733,732,264,1552,3110,657,25,6,5109,5110,44,5111,3110,1526,5788|@718
@@ -14936,10 +14939,10 @@ Search.StaticIndexBlob = [==[
 @7627	@2826	@50	player.portraitZoom		@1124	@2827	@7632:portraitzoom	@1125	@2040	@7946	@3299,1125,2829,1125,1698,5093,44,50,44,2829|@1
 @7627	@567	@25	auras3.perUnit.player.layoutShared.buffDurationBarPosition		@71	@568	@7656:lane%2Ebuff%2Eauras3-duration-bar-position	@7775	@5105	@7947	@5093,44,8,9,27,15,6,1451,144,568,7,25,6,5110,44,5182,5830|@727
 @7627	@567	@25	auras3.perUnit.player.layoutShared.debuffDurationBarPosition		@75	@568	@7656:lane%2Edebuff%2Eauras3-duration-bar-position	@7777	@5105	@7948	@5093,44,8,9,27,22,6,1451,144,568,21,25,6,5110,44,5182,5832|@727
-@7627	@567	@25	general.castbarPlayerIconPosition		@5261	@568	@7647:detail%2Emsuf2_castbar_icon_position	@852	@2040	@7949	@3299,852,5154,5145,852,28,568,5093,44,25,159,7950|@880
-@7627	@5835	@25	general.castbarPlayerSpellNamePosition		@3667	@5836	@7647:detail%2Emsuf2_castbar_spell_position	@852	@2040	@7951	@3299,852,5154,5145,852,1310,568,852,131,568,587,5093,44,25,159,7952|@881
-@7627	@5835	@25	general.castbarPlayerTargetNamePosition		@5151	@5836	@7647:detail%2Emsuf2_castbar_target_name_position	@852	@2040	@7953	@3299,852,5154,5145,852,634,973,568,851,634,131,568,587,5093,44,25,159,7954|@882
-@7627	@5835	@25	general.castbarPlayerTimePosition		@3673	@5836	@7647:detail%2Emsuf2_castbar_time_position	@852	@2040	@7955	@3299,852,5154,5145,852,669,568,568,587,5093,44,25,159,7956|@882
+@7627	@567	@25	general.castbarPlayerIconPosition		@5261	@568	@7647:detail%2Emsuf2_castbar_icon_position	@852	@2040	@7949	@3299,852,5154,5145,852,28,568,5093,44,25,159,7950|@881
+@7627	@5835	@25	general.castbarPlayerSpellNamePosition		@3667	@5836	@7647:detail%2Emsuf2_castbar_spell_position	@852	@2040	@7951	@3299,852,5154,5145,852,1310,568,852,131,568,587,5093,44,25,159,7952|@882
+@7627	@5835	@25	general.castbarPlayerTargetNamePosition		@5151	@5836	@7647:detail%2Emsuf2_castbar_target_name_position	@852	@2040	@7953	@3299,852,5154,5145,852,634,973,568,851,634,131,568,587,5093,44,25,159,7954|@883
+@7627	@5835	@25	general.castbarPlayerTimePosition		@3673	@5836	@7647:detail%2Emsuf2_castbar_time_position	@852	@2040	@7955	@3299,852,5154,5145,852,669,568,568,587,5093,44,25,159,7956|@883
 @7627	@2834	@3	player.showPowerText		@2834	@585	@7664:power%2Eshow	@131	@2040	@7957	@3299,131,150,828,150,131,5093,44,3,44,1300|@731
 @7627	@2836	@25	player.powerBarBgTexture		@208	@2838	@7628:power_background_texture	@5091			@5093,44,3299,2242,150,176,177,150,144,25,44,2841|@732
 @7627	@208	@3	player.showPowerBar		@208	@2831	@7668:show	@5268			@3299,150,828,150,144,5093,44,3,44,5844|@733
@@ -14967,7 +14970,7 @@ Search.StaticIndexBlob = [==[
 @7627	@4547	@32	auras3.customContainers.perUnit.player.items.2		@5118	@1473	@7637:custom2%2Esetup%2Ereset	@8	@5105	@7972	@5093,44,8,264,1552,5120,619,1473,264,1552,3109,32,6,5109,5110,44,5111,3109|@593
 @7627	@4547	@32	auras3.customContainers.perUnit.player.items.3		@5121	@1473	@7637:custom3%2Esetup%2Ereset	@8	@5105	@7973	@5093,44,8,264,1552,5123,619,1473,264,1552,3110,32,6,5109,5110,44,5111,3110|@593
 @7627	@4547	@32	auras3.customContainers.perUnit.player.items.4		@7640	@1473	@7637:custom4%2Esetup%2Ereset	@8	@5105	@7974	@5093,44,8,264,1552,5108,619,1473,5255,7,32,6,5109,5110,44,5111,3111|@593
-@7627	@1231	@3	player.showRestingIndicator		@1231	@1232	@7634:indicator%2Estatusresting	@5097	@5098	@7975	@5093,44,3299,766,831,7976,1234,44,1235,3,44,1236|@883
+@7627	@1231	@3	player.showRestingIndicator		@1231	@1232	@7634:indicator%2Estatusresting	@5097	@5098	@7975	@5093,44,3299,766,831,7976,1234,44,1235,3,44,1236|@884
 @7627	@5906	@3	player.loadCondHideResting		@2537	@1233	@7845:loadcondhideresting	@5587			@3299,3172,5080,5907,391,1233,5093,44,3,44,5907|@690
 @7627	@5908	@3			@5133	@308	@7644:motionreverse	@5135	@5136	@7977	@5093,44,3299,177,231,5910,177,219,308,3|@1
 @7627	@654	@3	player.hpTextReverse		@855	@655	@7664:hp%2Ereverse	@131	@2040	@7978	@3299,131,140,308,143,131,308,657,5093,44,3,44,2876|@741
@@ -14990,10 +14993,10 @@ Search.StaticIndexBlob = [==[
 @7627	@1305	@50			@5113	@105	@7637:layout%2Esize	@8	@5105	@7993	@5093,44,8,264,1552,141,105,264,1552,219,50|@1
 @7627	@1305	@50	auras3.perUnit.player.layout.buffGroupIconSize		@71	@105	@7642:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5105	@7994	@5093,44,8,3299,1503,27,15,141,28,105,7,50,6,5110,44,141,5954|@753
 @7627	@1305	@50	auras3.perUnit.player.layout.debuffGroupIconSize		@75	@105	@7642:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5105	@7995	@5093,44,8,3299,1503,27,22,141,28,105,21,50,6,5110,44,141,5956|@753
-@7627	@1305	@50	general.castbarPlayerIconSize		@5261	@105	@7647:detail%2Emsuf2_castbar_icon_size	@852	@2040	@7996	@3299,852,5154,5145,852,28,105,5093,44,50,159,7997|@884
-@7627	@1305	@50	general.castbarPlayerSpellNameFontSize		@3667	@105	@7647:detail%2Emsuf2_castbar_spell_size	@852	@2040	@7998	@3299,852,5154,5145,852,1310,105,852,131,5093,44,50,159,7999|@885
-@7627	@1305	@50	general.castbarPlayerTargetNameFontSize		@5151	@105	@7647:detail%2Emsuf2_castbar_target_name_size	@852	@2040	@8000	@3299,852,5154,5145,852,634,973,105,851,634,131,5093,44,50,159,8001|@886
-@7627	@1305	@50	general.castbarPlayerTimeFontSize		@3673	@105	@7647:detail%2Emsuf2_castbar_time_size	@852	@2040	@8002	@3299,852,5154,5145,852,669,105,5093,44,50,159,8003|@887
+@7627	@1305	@50	general.castbarPlayerIconSize		@5261	@105	@7647:detail%2Emsuf2_castbar_icon_size	@852	@2040	@7996	@3299,852,5154,5145,852,28,105,5093,44,50,159,7997|@885
+@7627	@1305	@50	general.castbarPlayerSpellNameFontSize		@3667	@105	@7647:detail%2Emsuf2_castbar_spell_size	@852	@2040	@7998	@3299,852,5154,5145,852,1310,105,852,131,5093,44,50,159,7999|@886
+@7627	@1305	@50	general.castbarPlayerTargetNameFontSize		@5151	@105	@7647:detail%2Emsuf2_castbar_target_name_size	@852	@2040	@8000	@3299,852,5154,5145,852,634,973,105,851,634,131,5093,44,50,159,8001|@887
+@7627	@1305	@50	general.castbarPlayerTimeFontSize		@3673	@105	@7647:detail%2Emsuf2_castbar_time_size	@852	@2040	@8002	@3299,852,5154,5145,852,669,105,5093,44,50,159,8003|@888
 @7627	@2913	@562	player.portraitSizeMode		@1124	@2914	@7632:portraitsizemode	@1125	@5159	@8004	@3299,1125,2916,105,333,5093,44,562,44,2916|@258
 @7627	@2917	@50	player.portraitSizeOverride		@1124	@2918	@7632:portraitsizeoverride	@1125	@2040	@8005	@3299,1125,1307,105,1306,5093,44,50,44,1307|@1
 @7627	@5967	@3	player.texLayerNameBanner		@5133	@5968	@7644:namebanner	@5135	@5136	@8006	@5093,44,3299,177,231,5970,177,219,3406,973,5971,3,44,5972|@758
@@ -15005,12 +15008,12 @@ Search.StaticIndexBlob = [==[
 @7627	@1784	@25	auras3.customContainers.perUnit.player.items.2.placed.sortMethod		@5118	@1785	@7637:custom2%2Eordering%2Edebuff-sort-method	@8	@5105	@8008	@5093,44,8,264,1552,5120,1732,22,1733,1787,264,1552,3109,1733,244,25,6,5109,5110,44,5111,3109,1526,5976|@759
 @7627	@1784	@25	auras3.customContainers.perUnit.player.items.3.placed.sortMethod		@5121	@1785	@7637:custom3%2Eordering%2Ebuff-sort-method	@8	@5105	@8009	@5093,44,8,264,1552,5123,1732,15,1733,1787,264,1552,3110,1733,244,25,6,5109,5110,44,5111,3110,1526,5976|@759
 @7627	@1784	@25	auras3.customContainers.perUnit.player.items.3.placed.sortMethod		@5121	@1785	@7637:custom3%2Eordering%2Edebuff-sort-method	@8	@5105	@8009	@5093,44,8,264,1552,5123,1732,22,1733,1787,264,1552,3110,1733,244,25,6,5109,5110,44,5111,3110,1526,5976|@759
-@7627	@1784	@25	auras3.customContainers.perUnit.player.items.4.placed.sortMethod		@7640	@1785	@7637:custom4%2Eordering%2Ebuff-sort-method	@8	@5105	@8010	@5093,44,8,264,1552,5108,1732,15,1733,1787,5255,7,1733,244,25,6,5109,5110,44,5111,3111,1526,5976|@888
+@7627	@1784	@25	auras3.customContainers.perUnit.player.items.4.placed.sortMethod		@7640	@1785	@7637:custom4%2Eordering%2Ebuff-sort-method	@8	@5105	@8010	@5093,44,8,264,1552,5108,1732,15,1733,1787,5255,7,1733,244,25,6,5109,5110,44,5111,3111,1526,5976|@889
 @7627	@1784	@25	auras3.perUnit.player.layoutShared.buffSortMethod		@71	@1785	@7656:lane%2Ebuff%2Eauras3-sort-method	@8	@5105	@8011	@5093,44,8,9,27,15,6,1733,1787,7,1733,244,25,6,5110,44,5182,5981|@760
 @7627	@1784	@25	auras3.perUnit.player.layoutShared.debuffSortMethod		@75	@1785	@7656:lane%2Edebuff%2Eauras3-sort-method	@8	@5105	@8012	@5093,44,8,9,27,22,6,1733,1787,21,1733,244,25,6,5110,44,5182,5983|@760
 @7627	@5984	@25			@5133	@5985	@7644:colortreatment	@5135	@5136	@8013	@5093,44,3299,177,231,5987,177,219,470,217,25|@1
 @7627	@2942	@50	general.castbarPlayerIconSpacing		@5261	@1651	@7647:detail%2Emsuf2_castbar_icon_spacing	@852	@2040	@8014	@3299,852,5154,5145,852,28,1651,5093,44,50,159,8015|@49
-@7627	@8016	@3	general.castbarPlayerShowSpellRank		@3667	@8017	@7647:show_spell_rank	@852	@2040	@8018	@3299,852,828,1310,8019,852,131,5093,44,3,159,8020|@889
+@7627	@8016	@3	general.castbarPlayerShowSpellRank		@3667	@8017	@7647:show_spell_rank	@852	@2040	@8018	@3299,852,828,1310,8019,852,131,5093,44,3,159,8020|@890
 @7627	@1804	@3	auras3.perUnit.player.layoutShared.buffShowStackCount		@71	@1313	@7656:lane%2Ebuff%2Eshowstackcount	@7657	@5105	@8021	@5093,44,8,9,27,15,1316,7,1314,1315,3,6,5110,44,5182,5991|@654
 @7627	@1804	@3	auras3.perUnit.player.layoutShared.debuffShowStackCount		@75	@1313	@7656:lane%2Edebuff%2Eshowstackcount	@7661	@5105	@8022	@5093,44,8,9,27,22,1316,21,1314,1315,3,6,5110,44,5182,5993|@654
 @7627	@1817	@50			@5113	@1818	@7637:appearance%2Estackx	@5994	@5105	@8023	@5093,44,8,264,1552,10,1820,264,1552,219,1314,523,50|@612
@@ -15035,7 +15038,7 @@ Search.StaticIndexBlob = [==[
 @7627	@1957	@50	player.unitDispelSymbolSpacing		@5387	@1958	@7772:symbol%2Eunitdispelsymbolspacing	@5388			@3299,1612,371,6047,1612,28,371,1651,5093,44,50,44,6047|@767
 @7627	@6048	@25	player.unitDispelSymbolStrata		@5387	@6049	@7772:symbol%2Eunitdispelsymbolstrata	@5388			@3299,1612,371,6050,1612,28,371,3082,5093,44,25,44,6050|@768
 @7627	@700	@3	player.detachedPowerBarSyncClassPower		@208	@701	@7667:power%2Elayout%2Esync	@5268			@108,116,149,150,141,415,150,144,415,262,151,133,117,5093,44,3,44,702|@20
-@7627	@700	@3	player.detachedPowerBarSyncClassPower		@208	@701	@7668:detachedpowerbarsyncclasspower	@5268			@3299,150,702,150,144,415,262,151,133,117,5093,44,3,44,702|@852
+@7627	@700	@3	player.detachedPowerBarSyncClassPower		@208	@701	@7668:detachedpowerbarsyncclasspower	@5268			@3299,150,702,150,144,415,262,151,133,117,5093,44,3,44,702|@853
 @7627	@6051	@50	auras3.perUnit.player.layout.buffCooldownTextSize		@71	@724	@7656:lane%2Ebuff%2Ecooldowntextsize	@7654	@5105	@8033	@5093,44,8,9,27,15,906,7,131,105,50,6,5110,44,141,6053|@769
 @7627	@6051	@50	auras3.perUnit.player.layout.buffStackTextSize		@71	@724	@7656:lane%2Ebuff%2Estacktextsize	@7657	@5105	@8034	@5093,44,8,9,27,15,1319,7,131,105,50,6,5110,44,141,6055|@770
 @7627	@6051	@50	auras3.perUnit.player.layout.debuffCooldownTextSize		@75	@724	@7656:lane%2Edebuff%2Ecooldowntextsize	@7659	@5105	@8035	@5093,44,8,9,27,22,906,21,131,105,50,6,5110,44,141,6057|@769
@@ -15048,19 +15051,19 @@ Search.StaticIndexBlob = [==[
 @7627	@1856	@3			@5113	@1857	@7637:appearance%2Etooltip	@5590	@5105	@8041	@5093,44,8,264,1552,10,1857,264,1552,219,3|@772
 @7627	@1856	@3	auras3.perUnit.player.layoutShared.buffShowTooltip		@71	@1857	@7656:lane%2Ebuff%2Eshowtooltip	@7748	@5105	@8042	@5093,44,8,9,27,15,1859,7,1857,3,6,5110,44,5182,6075|@773
 @7627	@1856	@3	auras3.perUnit.player.layoutShared.debuffShowTooltip		@75	@1857	@7656:lane%2Edebuff%2Eshowtooltip	@7750	@5105	@8043	@5093,44,8,9,27,22,1859,21,1857,3,6,5110,44,5182,6077|@773
-@7627	@8044	@3			@5113	@8045	@7637:reminder%2Eenchant-main-hand	@7797	@5105	@8046	@5093,44,8,264,1552,5313,7690,8047,8048,264,1552,219,1866,2651,8047,8048,7690,3|@890
-@7627	@8049	@3			@5113	@8050	@7637:reminder%2Eenchant-off-hand	@7797	@5105	@8051	@5093,44,8,264,1552,5313,7690,3221,8048,264,1552,219,1866,2651,3221,8048,7690,3|@891
+@7627	@8044	@3			@5113	@8045	@7637:reminder%2Eenchant-main-hand	@7797	@5105	@8046	@5093,44,8,264,1552,5313,7690,8047,8048,264,1552,219,1866,2651,8047,8048,7690,3|@891
+@7627	@8049	@3			@5113	@8050	@7637:reminder%2Eenchant-off-hand	@7797	@5105	@8051	@5093,44,8,264,1552,5313,7690,3221,8048,264,1552,219,1866,2651,3221,8048,7690,3|@892
 @7627	@6081	@50			@5133	@6082	@7644:transitionspeed	@5135	@5136	@8052	@5093,44,3299,177,231,6084,177,219,5336,5208,50|@1
 @7627	@8053	@1404	player.unitDispelSymbolX		@5387	@8054	@7927:selection%2Edispel_symbol_offset_x				@5093,44,3299,156,1749,1612,371,524,523,1612,28,4590,1612,371,524,523,1404,44,8055|@1
 @7627	@8056	@1404	player.unitDispelSymbolY		@5387	@8057	@7927:selection%2Edispel_symbol_offset_y				@5093,44,3299,156,1749,1612,371,524,531,1612,28,4590,1612,371,524,531,1404,44,8058|@1
 @7627	@3603	@32			@5133	@2487	@7644:gradient_direction%2Eup	@5135	@5136	@8059	@5093,44,3299,177,231,3456,732,2487,177,219,32|@1
 @7627	@2974	@32	general.enablePlayerCastbar		@849	@2975	@7647:use_msuf	@852	@2040	@8060	@5093,44,3299,852,736,2977,32,159,8061|@92
-@7627	@6088	@3	auras3.customContainers.perUnit.player.items.4.portraitPositionWhenDisabled		@7640	@6089	@7637:player-defensives%2Eportrait-position-when-disabled	@8	@5105	@8062	@5093,44,8,264,1552,44,3274,1125,568,428,6091,5255,7,736,1125,568,2291,1125,4923,3221,3,6,5109,5110,44,5111,3111,6092|@892
+@7627	@6088	@3	auras3.customContainers.perUnit.player.items.4.portraitPositionWhenDisabled		@7640	@6089	@7637:player-defensives%2Eportrait-position-when-disabled	@8	@5105	@8062	@5093,44,8,264,1552,44,3274,1125,568,428,6091,5255,7,736,1125,568,2291,1125,4923,3221,3,6,5109,5110,44,5111,3111,6092|@893
 @7627	@1867	@3	auras3.perUnit.player.layoutShared.showBuffs		@71	@1868	@7642:lane%2Ebuff%2Elayout%2Evisible	@8	@5105	@8063	@5093,44,8,3299,1503,27,15,141,1868,7,3,6,5110,44,5182,6094|@775
 @7627	@1867	@3	auras3.perUnit.player.layoutShared.showDebuffs		@75	@1868	@7642:lane%2Edebuff%2Elayout%2Evisible	@8	@5105	@8064	@5093,44,8,3299,1503,27,22,141,1868,21,3,6,5110,44,5182,6096|@776
 @7627	@741	@50			@5133	@262	@7644:width	@5135	@5136	@8065	@5093,44,3299,177,231,262,177,219,50|@1
-@7627	@6098	@25	general.castbarPlayerSpellNameTruncate		@3667	@6099	@7647:spell_text_width_mode	@852	@2040	@8066	@3299,852,1310,131,262,333,852,131,262,307,5093,44,25,159,8067|@893
-@7627	@744	@25	general.castbarPlayerMatchWidth		@849	@745	@7647:width_mode	@852	@2040	@8068	@3299,852,262,333,5093,44,25,159,8069|@894
+@7627	@6098	@25	general.castbarPlayerSpellNameTruncate		@3667	@6099	@7647:spell_text_width_mode	@852	@2040	@8066	@3299,852,1310,131,262,333,852,131,262,307,5093,44,25,159,8067|@894
+@7627	@744	@25	general.castbarPlayerMatchWidth		@849	@745	@7647:width_mode	@852	@2040	@8068	@3299,852,262,333,5093,44,25,159,8069|@895
 @7627	@3030	@50	player.portraitWidth		@1124	@3031	@7632:portraitwidth	@1125	@2040	@8070	@3299,1125,3033,262,1306,5093,44,50,44,3033|@1
 @7627	@1488	@50	auras3.perUnit.player.layout.buffCooldownTextOffsetX		@71	@523	@7656:lane%2Ebuff%2Ecooldowntextoffsetx	@7654	@5105	@8071	@5093,44,8,9,27,15,6106,7,523,50,6,5110,44,141,6107|@779
 @7627	@1488	@50	auras3.perUnit.player.layout.buffStackTextOffsetX		@71	@523	@7656:lane%2Ebuff%2Estacktextoffsetx	@7657	@5105	@8072	@5093,44,8,9,27,15,6109,7,523,50,6,5110,44,141,6110|@780
@@ -15090,7 +15093,7 @@ Search.StaticIndexBlob = [==[
 @8081	@5132	@3			@5133	@5134	@8095:blendmode	@5135	@5136	@8094	@5093,634,3299,177,231,5139,177,219,5140,506,3|@1
 @8081	@5141	@3	target.stateIconsTestMode		@5142	@5143	@8086:preview%2Emsuf2_status_adv_test	@5097	@2040	@8096	@5093,634,3299,766,156,5145,766,5146,5147,766,4842,116,766,831,5147,333,3,634,5148|@594
 @8081	@2177	@562	target.rangeFadeLayerMode		@2537	@2179	@8097:layer_mode	@5149			@3299,1445,2182,231,333,391,2179,5093,634,562,634,2181|@595
-@8081	@124	@25	general.castbarTargetTargetNameAlign		@5151	@126	@8099:detail%2Emsuf2_castbar_target_name_align	@852	@2040	@8098	@3299,852,5154,5145,852,634,973,5155,851,634,131,126,5093,634,25,159,8100|@895
+@8081	@124	@25	general.castbarTargetTargetNameAlign		@5151	@126	@8099:detail%2Emsuf2_castbar_target_name_align	@852	@2040	@8098	@3299,852,5154,5145,852,634,973,5155,851,634,131,126,5093,634,25,159,8100|@896
 @8081	@5157	@3	target.portraitDragonArtwork		@1124	@5158	@8084:portraitdragonartwork	@1125	@5159	@8101	@3299,1125,5161,3622,828,5162,3656,5093,634,3,634,5161|@597
 @8081	@135	@25			@5113	@132	@8089:layout%2Eanchor	@8	@5105	@8102	@5093,634,8,264,1552,141,132,264,1552,219,25|@1
 @8081	@135	@25			@5133	@132	@8095:anchor	@5135	@5136	@8103	@5093,634,3299,177,231,132,177,219,25|@1
@@ -15108,8 +15111,8 @@ Search.StaticIndexBlob = [==[
 @8081	@5197	@3	target.texLayerShieldPulse		@5133	@5198	@8095:shieldpulse	@5135	@5136	@8119	@5093,634,3299,177,231,5200,177,219,158,5201,5202,3,634,5203|@605
 @8081	@5204	@50			@5133	@5205	@8095:motionspeed	@5135	@5136	@8120	@5093,634,3299,177,231,5207,177,219,157,5208,50|@1
 @8081	@5209	@3			@5113	@5210	@8089:filters%2Edispellableany	@8	@5105	@8121	@5093,634,8,264,1552,1680,5212,264,1552,219,5213,5214,245,3|@1
-@8081	@7672	@3	target.showLeaderIcon		@7672	@7673	@8086:indicator%2Eassist	@5097	@5098	@8122	@5093,634,3299,766,831,808,808,28,3,634,1023|@853
-@8081	@2205	@25	target.anchorToUnitframe		@135	@2206	@8117:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,634,25,634,5224|@896
+@8081	@7672	@3	target.showLeaderIcon		@7672	@7673	@8086:indicator%2Eassist	@5097	@5098	@8122	@5093,634,3299,766,831,808,808,28,3,634,1023|@854
+@8081	@2205	@25	target.anchorToUnitframe		@135	@2206	@8117:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,634,25,634,5224|@897
 @8081	@2210	@25	target.portraitDetachedTo		@1124	@2211	@8084:portraitdetachedto	@1125	@2040	@8123	@3299,1125,2213,2209,151,16,252,5093,634,25,634,2213|@185
 @8081	@5226	@25			@5113	@5227	@8089:setup%2Eaura-type	@8	@5105	@8124	@5093,634,8,264,1552,619,12,245,264,1552,219,25|@1
 @8081	@5229	@3	auras3.customContainers.perUnit.target.items.4.autoBlacklistDebuffs		@5103	@5230	@8089:target-dots%2Eauto-blacklist-debuffs	@8	@5105	@8125	@5093,634,8,264,1552,634,3271,1534,1506,21,3271,43,634,1534,1506,1460,21,3,6,5109,5110,634,5111,3111,5232|@608
@@ -15123,22 +15126,22 @@ Search.StaticIndexBlob = [==[
 @8081	@5250	@3			@5113	@5251	@8089:filters%2Ebigdefensive	@8	@5105	@8132	@5093,634,8,264,1552,1680,5253,264,1552,219,5254,5255,3|@1
 @8081	@5256	@562	target.portraitBlizzardDirection		@1124	@5257	@8084:portraitblizzarddirection	@1125	@5159	@8133	@5093,634,3299,1125,5259,11,16,732,562,634,5259|@614
 @8081	@2244	@25	target.portraitBorderStyle		@1124	@60	@8084:portraitborderstyle	@1125	@2040	@8134	@3299,1125,2246,60,5093,634,25,634,2246|@192
-@8081	@62	@25	general.castbarTargetIconBorderStyle		@5261	@63	@8099:detail%2Emsuf2_castbar_icon_border_style	@852	@2040	@8135	@3299,852,5154,5145,852,28,60,9,5093,634,25,159,8136|@897
+@8081	@62	@25	general.castbarTargetIconBorderStyle		@5261	@63	@8099:detail%2Emsuf2_castbar_icon_border_style	@852	@2040	@8135	@3299,852,5154,5145,852,28,60,9,5093,634,25,159,8136|@898
 @8081	@2247	@25	target.portraitBorderArt		@1124	@2248	@8084:portraitborderart	@1125	@2040	@8137	@3299,1125,2250,60,2251,5093,634,25,634,2250|@193
 @8081	@2252	@25	target.portraitBorderDirection		@1124	@2253	@8084:portraitborderdirection	@1125	@2040	@8138	@3299,1125,2255,60,732,5093,634,25,634,2255|@194
-@8081	@2256	@50	general.castbarTargetIconBorderThickness		@5261	@67	@8099:detail%2Emsuf2_castbar_icon_border_thickness	@852	@2040	@8139	@3299,852,5154,5145,852,28,60,70,5093,634,50,159,8140|@898
+@8081	@2256	@50	general.castbarTargetIconBorderThickness		@5261	@67	@8099:detail%2Emsuf2_castbar_icon_border_thickness	@852	@2040	@8139	@3299,852,5154,5145,852,28,60,70,5093,634,50,159,8140|@899
 @8081	@2256	@50	target.portraitBorderThickness		@1124	@67	@8084:portraitborderthickness	@1125	@2040	@8141	@3299,1125,2261,60,70,5093,634,50,634,2261|@1
 @8081	@2256	@50	target.powerBarBorderThickness		@5267	@67	@8142:powerbarborderthickness	@5268			@3299,150,2259,3393,3175,3523,60,70,5093,634,50,634,2259|@20
 @8081	@1543	@32	menu.auraLists		@71	@1544	@8143:card				@12,1546,1547,7,15,1506,5093,634,32,95,1548|@1
 @8081	@5273	@3			@5113	@5274	@8089:filters%2Ecancelable	@8	@5105	@8144	@5093,634,8,264,1552,1680,5274,264,1552,219,3|@1
 @8081	@2262	@3	target.portraitCastSpellIcon		@5261	@2263	@8099:portrait_cast_icon	@852	@2040	@8145	@5093,634,3299,852,1125,851,28,852,28,851,1310,28,1175,1125,3,634,2265|@1
 @8081	@2262	@3	target.portraitCastSpellIcon		@5261	@2263	@8084:portraitcastspellicon	@852	@2040	@8145	@5093,634,3299,1125,2265,852,28,851,1310,28,1175,1125,3,634,2265|@617
-@8081	@5151	@3	general.castbarTargetShowTargetName		@5151	@5277	@8099:show_target_name	@852	@2040	@8146	@3299,852,828,634,973,851,634,131,5093,634,3,159,8147|@899
-@8081	@849	@3	general.castbarTargetBackendBeforeHide		@849	@852	@8099:enabled	@852	@3408	@8148	@3299,852,225,5093,634,3,159,8149|@900
-@8081	@5282	@25	general.castbarTargetGlowMode		@849	@5283	@8099:detail%2Emsuf2_castbar_glow_mode	@852	@2040	@8150	@3299,852,5154,5145,852,506,333,5093,634,25,159,8151|@901
-@8081	@5261	@3	general.castbarTargetShowIcon		@5261	@5286	@8099:feature%2Emsuf2_castbar_icon	@852	@2040	@8152	@3299,852,5288,5145,852,28,5093,634,3,159,8153|@902
-@8081	@3667	@3	general.castbarTargetShowSpellName		@3667	@3668	@8099:feature%2Emsuf2_castbar_text	@852	@2040	@8154	@3299,852,5288,5145,852,131,5093,634,3,159,8155|@903
-@8081	@3673	@3	general.showTargetCastTime		@3673	@3674	@8099:feature%2Emsuf2_castbar_time	@852	@2040	@8156	@3299,852,5288,5145,852,669,5093,634,3,159,8157|@904
+@8081	@5151	@3	general.castbarTargetShowTargetName		@5151	@5277	@8099:show_target_name	@852	@2040	@8146	@3299,852,828,634,973,851,634,131,5093,634,3,159,8147|@900
+@8081	@849	@3	general.castbarTargetBackendBeforeHide		@849	@852	@8099:enabled	@852	@3408	@8148	@3299,852,225,5093,634,3,159,8149|@901
+@8081	@5282	@25	general.castbarTargetGlowMode		@849	@5283	@8099:detail%2Emsuf2_castbar_glow_mode	@852	@2040	@8150	@3299,852,5154,5145,852,506,333,5093,634,25,159,8151|@902
+@8081	@5261	@3	general.castbarTargetShowIcon		@5261	@5286	@8099:feature%2Emsuf2_castbar_icon	@852	@2040	@8152	@3299,852,5288,5145,852,28,5093,634,3,159,8153|@903
+@8081	@3667	@3	general.castbarTargetShowSpellName		@3667	@3668	@8099:feature%2Emsuf2_castbar_text	@852	@2040	@8154	@3299,852,5288,5145,852,131,5093,634,3,159,8155|@904
+@8081	@3673	@3	general.showTargetCastTime		@3673	@3674	@8099:feature%2Emsuf2_castbar_time	@852	@2040	@8156	@3299,852,5288,5145,852,669,5093,634,3,159,8157|@905
 @8081	@2266	@562			@855	@2267	@8116:hp%2Eslot%2Eabsorb	@131	@2040	@8158	@5093,634,3299,131,140,206,2270,143,131,205,2270,562|@1
 @8081	@857	@50			@855	@858	@8116:hp%2Eslot%2Esize	@131	@2040	@8159	@5093,634,3299,131,140,206,105,143,131,205,320,105,50|@623
 @8081	@857	@50			@2834	@858	@8116:power%2Eslot%2Esize	@131	@2040	@8160	@5093,634,3299,131,150,206,105,150,131,205,320,105,50|@623
@@ -15158,7 +15161,7 @@ Search.StaticIndexBlob = [==[
 @8081	@4150	@217			@5113	@217	@8089:effect%2Ecolor	@5320	@5105	@8173	@5093,634,8,264,1552,613,217,264,1552,219|@631
 @8081	@5322	@25			@5133	@5323	@8095:healthabovemode	@5135	@5136	@8174	@5093,634,3299,177,231,5325,177,219,217,2650,215,25|@632
 @8081	@5326	@25			@5133	@5327	@8095:colormode	@5135	@5136	@8175	@5093,634,3299,177,231,5329,177,219,217,333,25|@633
-@8081	@882	@3	target.showCombatStateIndicator		@882	@394	@8086:indicator%2Estatuscombat	@5097	@5098	@8176	@5093,634,3299,766,831,7741,394,3,634,883|@865
+@8081	@882	@3	target.showCombatStateIndicator		@882	@394	@8086:indicator%2Estatuscombat	@5097	@5098	@8176	@5093,634,3299,766,831,7741,394,3,634,883|@866
 @8081	@7742	@25			@882	@7743	@8086:selected%2Esymbol	@5097	@5874	@8177	@5093,634,3299,766,1529,371,394,394,371,25|@738
 @8081	@5330	@25			@5133	@5331	@8095:combat_state	@5135	@5136	@8178	@5093,634,3299,177,231,394,295,177,219,25|@634
 @8081	@5333	@25			@5133	@5334	@8095:transition	@5135	@5136	@8179	@5093,634,3299,177,231,5336,177,219,394,5336,25|@635
@@ -15175,7 +15178,7 @@ Search.StaticIndexBlob = [==[
 @8081	@5363	@3			@5113	@5364	@8089:filters%2Ecrowdcontrol	@8	@5105	@8192	@5093,634,8,264,1552,1680,5366,264,1552,219,5367,5368,3|@1
 @8081	@5369	@3			@5133	@5370	@8095:current_target_only	@5135	@5136	@8193	@5093,634,3299,177,231,1904,634,1235,177,219,3|@1
 @8081	@2324	@1404	target.anchorFrameName		@135	@2325	@8117:custom%2Evalue	@5169			@5093,634,3299,5169,264,653,132,264,132,16,1404,634,5308|@638
-@8081	@8194	@1404	targettarget.totInlineCustomSeparator		@563	@8195	@8197:custom_separator	@8196			@3299,8198,131,264,673,131,9,5093,634,1404,6022,8199|@905
+@8081	@8194	@1404	targettarget.totInlineCustomSeparator		@563	@8195	@8197:custom_separator	@8196			@3299,8198,131,264,673,131,9,5093,634,1404,6022,8199|@906
 @8081	@5372	@1404			@5133	@5373	@8095:customtexturepath	@5135	@5136	@8200	@5093,634,3299,177,231,5375,177,219,264,177,5376,1404|@639
 @8081	@907	@3	target.statusDNDTextEnabled		@907	@908	@8086:indicator%2Estatusdndtext	@5097	@5098	@8201	@5093,634,3299,766,831,2036,910,131,3,634,911|@592
 @8081	@927	@3	target.statusDeadTextEnabled		@927	@928	@8086:indicator%2Estatustext	@5097	@5098	@8202	@5093,634,3299,766,831,2046,929,930,131,3,634,931|@592
@@ -15237,7 +15240,7 @@ Search.StaticIndexBlob = [==[
 @8081	@5506	@3	target.portraitFlip		@1124	@5507	@8084:portraitflip	@1125	@5159	@8249	@3299,1125,5509,5505,1125,311,151,310,5093,634,3,634,5509|@1
 @8081	@5510	@3			@5133	@5511	@8095:followframealpha	@5135	@5136	@8250	@5093,634,3299,177,231,5513,177,219,4290,16,2399,3|@1
 @8081	@5514	@3	target.useBlizzardFrame		@5216	@5515	@8082:force_blizzard_frame	@5091			@3299,2242,5516,11,16,2290,16,5516,11,16,43,5093,634,3,634,5517|@668
-@8081	@330	@25	general.castbarTargetTimeFormat		@3673	@331	@8099:detail%2Emsuf2_castbar_time_format	@852	@2040	@8251	@3299,852,5154,5145,852,669,331,5093,634,25,159,8252|@906
+@8081	@330	@25	general.castbarTargetTimeFormat		@3673	@331	@8099:detail%2Emsuf2_castbar_time_format	@852	@2040	@8251	@3299,852,5154,5145,852,669,331,5093,634,25,159,8252|@907
 @8081	@339	@50			@5113	@340	@8089:layout%2Espacing	@8	@5105	@8253	@5093,634,8,264,1552,141,1651,264,1552,219,340,50|@1
 @8081	@339	@50	auras3.perUnit.target.layout.buffSpacing		@71	@340	@8093:lane%2Ebuff%2Elayout%2Espacing	@8	@5105	@8254	@5093,634,8,3299,1503,27,15,141,1651,7,340,50,6,5110,634,141,5522|@601
 @8081	@339	@50	auras3.perUnit.target.layout.debuffSpacing		@75	@340	@8093:lane%2Edebuff%2Elayout%2Espacing	@8	@5105	@8255	@5093,634,8,3299,1503,27,22,141,1651,21,340,50,6,5110,634,141,5524|@601
@@ -15263,7 +15266,7 @@ Search.StaticIndexBlob = [==[
 @8081	@360	@50	auras3.perUnit.target.layout.buffDurationBarHeight		@71	@282	@8108:lane%2Ebuff%2Edurationbarheight	@8210	@5105	@8268	@5093,634,8,9,27,15,1670,7,282,50,6,5110,634,141,5564|@681
 @8081	@360	@50	auras3.perUnit.target.layout.debuffDurationBarHeight		@75	@282	@8108:lane%2Edebuff%2Edurationbarheight	@8212	@5105	@8269	@5093,634,8,9,27,22,1670,21,282,50,6,5110,634,141,5566|@681
 @8081	@360	@50	bars.targetClassPowerHeight		@125	@282	@8168:height	@117			@5093,634,3299,117,282,133,117,50,122,8270|@36
-@8081	@360	@50	general.castbarTargetBarHeight		@849	@282	@8099:height	@852	@2040	@8271	@3299,852,282,5093,634,50,159,8272|@907
+@8081	@360	@50	general.castbarTargetBarHeight		@849	@282	@8099:height	@852	@2040	@8271	@3299,852,282,5093,634,50,159,8272|@908
 @8081	@5569	@50			@5133	@5570	@8095:height	@5135	@5136	@8273	@5093,634,3299,177,231,282,177,219,282,1641,1534,50|@1
 @8081	@2532	@50	target.portraitHeight		@1124	@2533	@8084:portraitheight	@1125	@2040	@8274	@3299,1125,2535,282,1306,5093,634,50,634,2535|@1
 @8081	@5573	@3	target.texLayerCombatLevel		@5133	@5574	@8095:combatlevel	@5135	@5136	@8275	@5093,634,3299,177,231,5576,177,219,14,230,1175,394,3,634,5577|@683
@@ -15275,7 +15278,7 @@ Search.StaticIndexBlob = [==[
 @8081	@1694	@50			@5113	@1695	@8089:appearance%2Eicon-zoom	@5590	@5105	@8280	@5093,634,8,264,1552,10,28,1698,264,1552,219,50|@687
 @8081	@1694	@50	auras3.perUnit.target.layout.buffIconZoom		@71	@1695	@8108:lane%2Ebuff%2Eiconzoom	@8181	@5105	@8281	@5093,634,8,9,27,15,1697,7,28,1698,50,6,5110,634,141,5593|@688
 @8081	@1694	@50	auras3.perUnit.target.layout.debuffIconZoom		@75	@1695	@8108:lane%2Edebuff%2Eiconzoom	@8183	@5105	@8282	@5093,634,8,9,27,22,1697,21,28,1698,50,6,5110,634,141,5595|@688
-@8081	@1694	@50	general.castbarTargetIconZoom		@5261	@1695	@8099:detail%2Emsuf2_castbar_icon_zoom	@852	@2040	@8283	@3299,852,5154,5145,852,28,1698,5093,634,50,159,8284|@908
+@8081	@1694	@50	general.castbarTargetIconZoom		@5261	@1695	@8099:detail%2Emsuf2_castbar_icon_zoom	@852	@2040	@8283	@3299,852,5154,5145,852,28,1698,5093,634,50,159,8284|@909
 @8081	@5598	@50	auras3.perUnit.target.layout.buffIconHeightPercent		@71	@5599	@8093:lane%2Ebuff%2Elayout%2Eicon-height	@8	@5105	@8285	@5093,634,8,3299,1503,27,15,141,28,282,7,28,282,370,50,6,5110,634,141,5601|@601
 @8081	@5598	@50	auras3.perUnit.target.layout.debuffIconHeightPercent		@75	@5599	@8093:lane%2Edebuff%2Elayout%2Eicon-height	@8	@5105	@8286	@5093,634,8,3299,1503,27,22,141,28,282,21,28,282,370,50,6,5110,634,141,5603|@601
 @8081	@5604	@50	auras3.perUnit.target.layout.buffIconOpacityPercent		@71	@5605	@8093:lane%2Ebuff%2Elayout%2Eicon-opacity	@8	@5105	@8287	@5093,634,8,3299,1503,27,15,141,28,164,7,28,164,370,50,6,5110,634,141,5607|@601
@@ -15286,9 +15289,9 @@ Search.StaticIndexBlob = [==[
 @8081	@5620	@3	target.loadCondHideInInstance		@2537	@5621	@8279:loadcondhideininstance	@5587			@3299,3172,5080,5622,391,1175,5623,5093,634,3,634,5622|@690
 @8081	@5624	@3	target.loadCondHideInVehicle		@2537	@5625	@8279:loadcondhideinvehicle	@5587			@3299,3172,5080,5626,391,1175,5627,5093,634,3,634,5626|@690
 @8081	@5628	@3			@5133	@5629	@8095:includepower	@5135	@5136	@8290	@5093,634,3299,177,231,5631,177,219,2589,5632,150,144,3|@691
-@8081	@999	@3	target.showIncomingResIndicator		@999	@1000	@8086:indicator%2Estatusincomingres	@5097	@5098	@8291	@5093,634,3299,766,831,7858,1001,1003,3,634,1004|@874
-@8081	@8292	@25	targettarget.totInlineColorMode		@563	@8293	@8197:color	@8196			@3299,8198,131,217,131,9,8198,217,5093,634,25,6022,8294|@909
-@8081	@8295	@25	targettarget.totInlineSeparator		@563	@8296	@8197:separator	@8196			@3299,8198,131,673,131,9,8198,673,5093,634,25,6022,8297|@910
+@8081	@999	@3	target.showIncomingResIndicator		@999	@1000	@8086:indicator%2Estatusincomingres	@5097	@5098	@8291	@5093,634,3299,766,831,7858,1001,1003,3,634,1004|@875
+@8081	@8292	@25	targettarget.totInlineColorMode		@563	@8293	@8197:color	@8196			@3299,8198,131,217,131,9,8198,217,5093,634,25,6022,8294|@910
+@8081	@8295	@25	targettarget.totInlineSeparator		@563	@8296	@8197:separator	@8196			@3299,8198,131,673,131,9,8198,673,5093,634,25,6022,8297|@911
 @8081	@5633	@50	target.portraitInnerShadow		@1124	@5634	@8084:portraitinnershadow	@1125	@5159	@8298	@3299,1125,5636,5637,84,3286,5093,634,50,634,5636|@692
 @8081	@5638	@3	target.showInterrupt		@849	@3306	@8099:show_interrupt	@852	@2040	@8299	@3299,852,828,3306,5093,634,3,634,5640|@693
 @8081	@5641	@3	target.showInterruptSource		@849	@5642	@8099:show_interrupt_source	@852	@5643	@8300	@3299,852,828,3306,470,5645,973,5093,634,3,634,5646|@694
@@ -15304,8 +15307,8 @@ Search.StaticIndexBlob = [==[
 @8081	@1702	@50			@5133	@1703	@8095:level	@5135	@5136	@8310	@5093,634,3299,177,231,230,177,219,231,1641,1642,50|@1
 @8081	@1702	@50	auras3.perUnit.target.layout.buffLayer		@71	@1703	@8093:lane%2Ebuff%2Elayout%2Elayer	@8	@5105	@8311	@5093,634,8,3299,1503,27,15,141,231,7,231,1641,1642,50,6,5110,634,141,5675|@601
 @8081	@1702	@50	auras3.perUnit.target.layout.debuffLayer		@75	@1703	@8093:lane%2Edebuff%2Elayout%2Elayer	@8	@5105	@8312	@5093,634,8,3299,1503,27,22,141,231,21,231,1641,1642,50,6,5110,634,141,5677|@601
-@8081	@1702	@50	general.castbarTargetFrameLevelOffset		@849	@1703	@8099:frame_layer	@852	@2040	@8313	@3299,852,16,231,231,1641,1642,5093,634,50,159,8314|@911
-@8081	@1702	@50	general.castbarTargetIconFrameLevelOffset		@5261	@1703	@8099:detail%2Emsuf2_castbar_icon_layer	@852	@2040	@8315	@3299,852,5154,5145,852,28,231,231,1641,1642,5093,634,50,159,8316|@912
+@8081	@1702	@50	general.castbarTargetFrameLevelOffset		@849	@1703	@8099:frame_layer	@852	@2040	@8313	@3299,852,16,231,231,1641,1642,5093,634,50,159,8314|@912
+@8081	@1702	@50	general.castbarTargetIconFrameLevelOffset		@5261	@1703	@8099:detail%2Emsuf2_castbar_icon_layer	@852	@2040	@8315	@3299,852,5154,5145,852,28,231,231,1641,1642,5093,634,50,159,8316|@913
 @8081	@2612	@50	target.portraitLevelOffset		@1124	@2613	@8084:portraitleveloffset	@1125	@2040	@8317	@3299,1125,2615,231,524,5093,634,50,634,2615|@235
 @8081	@1020	@3			@1020	@1021	@8086:selected%2Eenabled	@5097	@5098	@8318	@5093,634,3299,766,1529,225,1022,28,3|@738
 @8081	@1020	@3	target.showLeaderIcon		@1020	@1021	@8086:indicator%2Eleader	@5097	@5098	@8319	@5093,634,3299,766,831,1022,1022,28,3,634,1023|@628
@@ -15319,8 +15322,8 @@ Search.StaticIndexBlob = [==[
 @8081	@1039	@32			@5133	@311	@8095:gradient_direction%2Eleft	@5135	@5136	@8327	@5093,634,3299,177,231,3456,732,311,177,219,32|@1
 @8081	@5684	@3	target.levelIndicatorDifficultyColor		@1048	@5685	@8086:level%2Edifficulty_color	@5097	@2040	@8328	@5093,634,3299,766,230,2018,217,230,131,230,2018,253,3,634,5687|@703
 @8081	@1048	@3	target.showLevelIndicator		@1048	@1049	@8086:indicator%2Elevel	@5097	@5098	@8329	@5093,634,3299,766,831,230,230,131,3,634,1050|@628
-@8081	@5689	@50	general.castbarTargetSpellNameMaxWidth		@3667	@5690	@8099:spell_text_manual_width	@852	@2040	@8330	@3299,852,1310,131,267,262,852,131,267,131,262,5093,634,50,159,8331|@913
-@8081	@5693	@50	general.castbarTargetBarWidth		@849	@5694	@8099:manual_width	@852	@2040	@8332	@3299,852,267,262,5093,634,50,159,8333|@907
+@8081	@5689	@50	general.castbarTargetSpellNameMaxWidth		@3667	@5690	@8099:spell_text_manual_width	@852	@2040	@8330	@3299,852,1310,131,267,262,852,131,267,131,262,5093,634,50,159,8331|@914
+@8081	@5693	@50	general.castbarTargetBarWidth		@849	@5694	@8099:manual_width	@852	@2040	@8332	@3299,852,267,262,5093,634,50,159,8333|@908
 @8081	@5697	@3	auras3.perUnit.target.layoutShared.buffShowStealable		@71	@5698	@8108:lane%2Ebuff%2Eshowstealable	@8181	@5105	@8334	@5093,634,8,9,27,15,5700,7,121,5701,7,3,6,5110,634,5182,5702|@636
 @8081	@1707	@50			@5113	@1708	@8089:layout%2Emax	@8	@5105	@8335	@5093,634,8,264,1552,141,1708,264,1552,219,50|@1
 @8081	@1707	@50	auras3.perUnit.target.layoutShared.maxBuffs		@71	@1708	@8093:lane%2Ebuff%2Elayout%2Emax-icons	@8	@5105	@8336	@5093,634,8,3299,1503,27,15,141,1708,809,7,50,6,5110,634,5182,5705|@705
@@ -15384,10 +15387,10 @@ Search.StaticIndexBlob = [==[
 @8081	@2826	@50	target.portraitZoom		@1124	@2827	@8084:portraitzoom	@1125	@2040	@8379	@3299,1125,2829,1125,1698,5093,634,50,634,2829|@1
 @8081	@567	@25	auras3.perUnit.target.layoutShared.buffDurationBarPosition		@71	@568	@8108:lane%2Ebuff%2Eauras3-duration-bar-position	@8210	@5105	@8380	@5093,634,8,9,27,15,6,1451,144,568,7,25,6,5110,634,5182,5830|@727
 @8081	@567	@25	auras3.perUnit.target.layoutShared.debuffDurationBarPosition		@75	@568	@8108:lane%2Edebuff%2Eauras3-duration-bar-position	@8212	@5105	@8381	@5093,634,8,9,27,22,6,1451,144,568,21,25,6,5110,634,5182,5832|@727
-@8081	@567	@25	general.castbarTargetIconPosition		@5261	@568	@8099:detail%2Emsuf2_castbar_icon_position	@852	@2040	@8382	@3299,852,5154,5145,852,28,568,5093,634,25,159,8383|@914
-@8081	@5835	@25	general.castbarTargetSpellNamePosition		@3667	@5836	@8099:detail%2Emsuf2_castbar_spell_position	@852	@2040	@8384	@3299,852,5154,5145,852,1310,568,852,131,568,587,5093,634,25,159,8385|@915
-@8081	@5835	@25	general.castbarTargetTargetNamePosition		@5151	@5836	@8099:detail%2Emsuf2_castbar_target_name_position	@852	@2040	@8386	@3299,852,5154,5145,852,634,973,568,851,634,131,568,587,5093,634,25,159,8387|@916
-@8081	@5835	@25	general.castbarTargetTimePosition		@3673	@5836	@8099:detail%2Emsuf2_castbar_time_position	@852	@2040	@8388	@3299,852,5154,5145,852,669,568,568,587,5093,634,25,159,8389|@917
+@8081	@567	@25	general.castbarTargetIconPosition		@5261	@568	@8099:detail%2Emsuf2_castbar_icon_position	@852	@2040	@8382	@3299,852,5154,5145,852,28,568,5093,634,25,159,8383|@915
+@8081	@5835	@25	general.castbarTargetSpellNamePosition		@3667	@5836	@8099:detail%2Emsuf2_castbar_spell_position	@852	@2040	@8384	@3299,852,5154,5145,852,1310,568,852,131,568,587,5093,634,25,159,8385|@916
+@8081	@5835	@25	general.castbarTargetTargetNamePosition		@5151	@5836	@8099:detail%2Emsuf2_castbar_target_name_position	@852	@2040	@8386	@3299,852,5154,5145,852,634,973,568,851,634,131,568,587,5093,634,25,159,8387|@917
+@8081	@5835	@25	general.castbarTargetTimePosition		@3673	@5836	@8099:detail%2Emsuf2_castbar_time_position	@852	@2040	@8388	@3299,852,5154,5145,852,669,568,568,587,5093,634,25,159,8389|@918
 @8081	@2834	@3	target.showPowerText		@2834	@585	@8116:power%2Eshow	@131	@2040	@8390	@3299,131,150,828,150,131,5093,634,3,634,1300|@731
 @8081	@2836	@25	target.powerBarBgTexture		@208	@2838	@8082:power_background_texture	@5091			@5093,634,3299,2242,150,176,177,150,144,25,634,2841|@732
 @8081	@208	@3	target.showPowerBar		@208	@2831	@8142:show	@5268			@3299,150,828,150,144,5093,634,3,634,5844|@733
@@ -15438,10 +15441,10 @@ Search.StaticIndexBlob = [==[
 @8081	@1305	@50			@5113	@105	@8089:layout%2Esize	@8	@5105	@8424	@5093,634,8,264,1552,141,105,264,1552,219,50|@1
 @8081	@1305	@50	auras3.perUnit.target.layout.buffGroupIconSize		@71	@105	@8093:lane%2Ebuff%2Elayout%2Eicon-size	@8	@5105	@8425	@5093,634,8,3299,1503,27,15,141,28,105,7,50,6,5110,634,141,5954|@753
 @8081	@1305	@50	auras3.perUnit.target.layout.debuffGroupIconSize		@75	@105	@8093:lane%2Edebuff%2Elayout%2Eicon-size	@8	@5105	@8426	@5093,634,8,3299,1503,27,22,141,28,105,21,50,6,5110,634,141,5956|@753
-@8081	@1305	@50	general.castbarTargetIconSize		@5261	@105	@8099:detail%2Emsuf2_castbar_icon_size	@852	@2040	@8427	@3299,852,5154,5145,852,28,105,5093,634,50,159,8428|@918
-@8081	@1305	@50	general.castbarTargetSpellNameFontSize		@3667	@105	@8099:detail%2Emsuf2_castbar_spell_size	@852	@2040	@8429	@3299,852,5154,5145,852,1310,105,852,131,5093,634,50,159,8430|@919
-@8081	@1305	@50	general.castbarTargetTargetNameFontSize		@5151	@105	@8099:detail%2Emsuf2_castbar_target_name_size	@852	@2040	@8431	@3299,852,5154,5145,852,634,973,105,851,634,131,5093,634,50,159,8432|@920
-@8081	@1305	@50	general.castbarTargetTimeFontSize		@3673	@105	@8099:detail%2Emsuf2_castbar_time_size	@852	@2040	@8433	@3299,852,5154,5145,852,669,105,5093,634,50,159,8434|@921
+@8081	@1305	@50	general.castbarTargetIconSize		@5261	@105	@8099:detail%2Emsuf2_castbar_icon_size	@852	@2040	@8427	@3299,852,5154,5145,852,28,105,5093,634,50,159,8428|@919
+@8081	@1305	@50	general.castbarTargetSpellNameFontSize		@3667	@105	@8099:detail%2Emsuf2_castbar_spell_size	@852	@2040	@8429	@3299,852,5154,5145,852,1310,105,852,131,5093,634,50,159,8430|@920
+@8081	@1305	@50	general.castbarTargetTargetNameFontSize		@5151	@105	@8099:detail%2Emsuf2_castbar_target_name_size	@852	@2040	@8431	@3299,852,5154,5145,852,634,973,105,851,634,131,5093,634,50,159,8432|@921
+@8081	@1305	@50	general.castbarTargetTimeFontSize		@3673	@105	@8099:detail%2Emsuf2_castbar_time_size	@852	@2040	@8433	@3299,852,5154,5145,852,669,105,5093,634,50,159,8434|@922
 @8081	@2913	@562	target.portraitSizeMode		@1124	@2914	@8084:portraitsizemode	@1125	@5159	@8435	@3299,1125,2916,105,333,5093,634,562,634,2916|@258
 @8081	@2917	@50	target.portraitSizeOverride		@1124	@2918	@8084:portraitsizeoverride	@1125	@2040	@8436	@3299,1125,1307,105,1306,5093,634,50,634,1307|@1
 @8081	@5967	@3	target.texLayerNameBanner		@5133	@5968	@8095:namebanner	@5135	@5136	@8437	@5093,634,3299,177,231,5970,177,219,3406,973,5971,3,634,5972|@758
@@ -15457,7 +15460,7 @@ Search.StaticIndexBlob = [==[
 @8081	@1784	@25	auras3.perUnit.target.layoutShared.buffSortMethod		@71	@1785	@8108:lane%2Ebuff%2Eauras3-sort-method	@8	@5105	@8442	@5093,634,8,9,27,15,6,1733,1787,7,1733,244,25,6,5110,634,5182,5981|@760
 @8081	@1784	@25	auras3.perUnit.target.layoutShared.debuffSortMethod		@75	@1785	@8108:lane%2Edebuff%2Eauras3-sort-method	@8	@5105	@8443	@5093,634,8,9,27,22,6,1733,1787,21,1733,244,25,6,5110,634,5182,5983|@760
 @8081	@5984	@25			@5133	@5985	@8095:colortreatment	@5135	@5136	@8444	@5093,634,3299,177,231,5987,177,219,470,217,25|@1
-@8081	@2942	@50	general.castbarTargetIconSpacing		@5261	@1651	@8099:detail%2Emsuf2_castbar_icon_spacing	@852	@2040	@8445	@3299,852,5154,5145,852,28,1651,5093,634,50,159,8446|@898
+@8081	@2942	@50	general.castbarTargetIconSpacing		@5261	@1651	@8099:detail%2Emsuf2_castbar_icon_spacing	@852	@2040	@8445	@3299,852,5154,5145,852,28,1651,5093,634,50,159,8446|@899
 @8081	@1804	@3	auras3.perUnit.target.layoutShared.buffShowStackCount		@71	@1313	@8108:lane%2Ebuff%2Eshowstackcount	@8109	@5105	@8447	@5093,634,8,9,27,15,1316,7,1314,1315,3,6,5110,634,5182,5991|@654
 @8081	@1804	@3	auras3.perUnit.target.layoutShared.debuffShowStackCount		@75	@1313	@8108:lane%2Edebuff%2Eshowstackcount	@8113	@5105	@8448	@5093,634,8,9,27,22,1316,21,1314,1315,3,6,5110,634,5182,5993|@654
 @8081	@1817	@50			@5113	@1818	@8089:appearance%2Estackx	@5994	@5105	@8449	@5093,634,8,264,1552,10,1820,264,1552,219,1314,523,50|@612
@@ -15481,7 +15484,7 @@ Search.StaticIndexBlob = [==[
 @8081	@1953	@50	target.unitDispelSymbolSize		@5387	@1954	@8206:symbol%2Eunitdispelsymbolsize	@5388			@3299,1612,371,6046,1612,28,371,105,5093,634,50,634,6046|@766
 @8081	@1957	@50	target.unitDispelSymbolSpacing		@5387	@1958	@8206:symbol%2Eunitdispelsymbolspacing	@5388			@3299,1612,371,6047,1612,28,371,1651,5093,634,50,634,6047|@767
 @8081	@6048	@25	target.unitDispelSymbolStrata		@5387	@6049	@8206:symbol%2Eunitdispelsymbolstrata	@5388			@3299,1612,371,6050,1612,28,371,3082,5093,634,25,634,6050|@768
-@8081	@8459	@3	targettarget.showToTInTargetName		@563	@8460	@8197:show_target_of_target	@8196			@3299,8198,131,828,634,393,634,131,9,634,393,634,131,8198,5093,634,3,6022,8461|@922
+@8081	@8459	@3	targettarget.showToTInTargetName		@563	@8460	@8197:show_target_of_target	@8196			@3299,8198,131,828,634,393,634,131,9,634,393,634,131,8198,5093,634,3,6022,8461|@923
 @8081	@6051	@50	auras3.perUnit.target.layout.buffCooldownTextSize		@71	@724	@8108:lane%2Ebuff%2Ecooldowntextsize	@8106	@5105	@8462	@5093,634,8,9,27,15,906,7,131,105,50,6,5110,634,141,6053|@769
 @8081	@6051	@50	auras3.perUnit.target.layout.buffStackTextSize		@71	@724	@8108:lane%2Ebuff%2Estacktextsize	@8109	@5105	@8463	@5093,634,8,9,27,15,1319,7,131,105,50,6,5110,634,141,6055|@770
 @8081	@6051	@50	auras3.perUnit.target.layout.debuffCooldownTextSize		@75	@724	@8108:lane%2Edebuff%2Ecooldowntextsize	@8111	@5105	@8464	@5093,634,8,9,27,22,906,21,131,105,50,6,5110,634,141,6057|@769
@@ -15506,8 +15509,8 @@ Search.StaticIndexBlob = [==[
 @8081	@1867	@3	auras3.perUnit.target.layoutShared.showDebuffs		@75	@1868	@8093:lane%2Edebuff%2Elayout%2Evisible	@8	@5105	@8482	@5093,634,8,3299,1503,27,22,141,1868,21,3,6,5110,634,5182,6096|@776
 @8081	@741	@50			@5133	@262	@8095:width	@5135	@5136	@8483	@5093,634,3299,177,231,262,177,219,50|@1
 @8081	@741	@50	bars.targetClassPowerWidth		@125	@262	@8168:width	@117			@5093,634,3299,117,262,133,117,50,122,8484|@36
-@8081	@6098	@25	general.castbarTargetSpellNameTruncate		@3667	@6099	@8099:spell_text_width_mode	@852	@2040	@8485	@3299,852,1310,131,262,333,852,131,262,307,5093,634,25,159,8486|@923
-@8081	@744	@25	general.castbarTargetMatchWidth		@849	@745	@8099:width_mode	@852	@2040	@8487	@3299,852,262,333,5093,634,25,159,8488|@924
+@8081	@6098	@25	general.castbarTargetSpellNameTruncate		@3667	@6099	@8099:spell_text_width_mode	@852	@2040	@8485	@3299,852,1310,131,262,333,852,131,262,307,5093,634,25,159,8486|@924
+@8081	@744	@25	general.castbarTargetMatchWidth		@849	@745	@8099:width_mode	@852	@2040	@8487	@3299,852,262,333,5093,634,25,159,8488|@925
 @8081	@3030	@50	target.portraitWidth		@1124	@3031	@8084:portraitwidth	@1125	@2040	@8489	@3299,1125,3033,262,1306,5093,634,50,634,3033|@1
 @8081	@1488	@50	auras3.perUnit.target.layout.buffCooldownTextOffsetX		@71	@523	@8108:lane%2Ebuff%2Ecooldowntextoffsetx	@8106	@5105	@8490	@5093,634,8,9,27,15,6106,7,523,50,6,5110,634,141,6107|@779
 @8081	@1488	@50	auras3.perUnit.target.layout.buffStackTextOffsetX		@71	@523	@8108:lane%2Ebuff%2Estacktextoffsetx	@8109	@5105	@8491	@5093,634,8,9,27,15,6109,7,523,50,6,5110,634,141,6110|@780
@@ -15536,7 +15539,7 @@ Search.StaticIndexBlob = [==[
 @8500	@5193	@25			@5133	@5194	@8508:anchortarget	@5135	@5136	@8516	@5093,6022,3299,177,231,5196,177,219,132,151,25|@604
 @8500	@5197	@3	targettarget.texLayerShieldPulse		@5133	@5198	@8508:shieldpulse	@5135	@5136	@8517	@5093,6022,3299,177,231,5200,177,219,158,5201,5202,3,6022,5203|@605
 @8500	@5204	@50			@5133	@5205	@8508:motionspeed	@5135	@5136	@8518	@5093,6022,3299,177,231,5207,177,219,157,5208,50|@1
-@8500	@2205	@25	targettarget.anchorToUnitframe		@135	@2206	@8515:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,6022,25,6022,5224|@925
+@8500	@2205	@25	targettarget.anchorToUnitframe		@135	@2206	@8515:anchor_to	@5169			@3299,5169,132,151,2209,151,5093,6022,25,6022,5224|@926
 @8500	@2210	@25	targettarget.portraitDetachedTo		@1124	@2211	@8503:portraitdetachedto	@1125	@2040	@8519	@3299,1125,2213,2209,151,16,252,5093,6022,25,6022,2213|@185
 @8500	@2222	@25	targettarget.portraitBgColorMode		@1124	@2223	@8503:portraitbgcolormode	@1125	@2040	@8520	@3299,1125,2225,176,217,5093,6022,25,6022,2225|@609
 @8500	@2226	@50	targettarget.portraitBgAlpha		@1124	@2227	@8503:portraitbgalpha	@1125	@2040	@8521	@3299,1125,5235,176,164,5093,6022,50,6022,5235|@610
@@ -15610,7 +15613,7 @@ Search.StaticIndexBlob = [==[
 @8500	@5501	@3	targettarget.portraitDragonFlip		@1124	@5502	@8503:portraitdragonflip	@1125	@5159	@8576	@3299,1125,5504,5505,5162,311,151,310,5093,6022,3,6022,5504|@1
 @8500	@5506	@3	targettarget.portraitFlip		@1124	@5507	@8503:portraitflip	@1125	@5159	@8577	@3299,1125,5509,5505,1125,311,151,310,5093,6022,3,6022,5509|@1
 @8500	@5510	@3			@5133	@5511	@8508:followframealpha	@5135	@5136	@8578	@5093,6022,3299,177,231,5513,177,219,4290,16,2399,3|@1
-@8500	@5514	@3	targettarget.useBlizzardFrame		@5216	@5515	@8501:force_blizzard_frame	@5091			@3299,2242,5516,11,16,2290,16,5516,11,16,43,5093,6022,3,6022,5517|@926
+@8500	@5514	@3	targettarget.useBlizzardFrame		@5216	@5515	@8501:force_blizzard_frame	@5091			@3299,2242,5516,11,16,2290,16,5516,11,16,43,5093,6022,3,6022,5517|@927
 @8500	@975	@3	targettarget.statusGhostTextEnabled		@975	@976	@8505:indicator%2Estatusghosttext	@5097	@5098	@8579	@5093,6022,3299,766,831,2054,977,131,3,6022,978|@592
 @8500	@5526	@3	targettarget.portraitBlizzardCorner		@1124	@5527	@8503:portraitblizzardcorner	@1125	@5159	@8580	@3299,1125,5529,5530,1977,5531,5093,6022,3,6022,5529|@656
 @8500	@5532	@3			@5133	@3456	@8508:gradientenabled	@5135	@5136	@8581	@5093,6022,3299,177,231,5534,177,219,3456,3|@1
