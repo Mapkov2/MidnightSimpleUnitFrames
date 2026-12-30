@@ -240,9 +240,20 @@ local function ApplyHealthBackgroundFillMode(frame, health)
   if not bar then return false end
   local missing = (health and health.backgroundFillMode) == "missing"
   frame._msufHealthBackgroundFillMissing = missing
-  frame._msufHealthBackgroundNeedsValue = missing
+  local bgHidden = frame._msufHealthBackgroundAlphaZero == true and frame._msufGFDeadBgState ~= true
+  frame._msufHealthBackgroundNeedsValue = missing and not bgHidden
   LayoutBackgroundFill(backgroundBar, bar, frame._msufBarLayoutAnchor or frame, missing,
     bar._msufOrientation or "HORIZONTAL", bar._msufReverseFill == true)
+
+  if bgHidden then
+    backgroundBar._msufHealthMissingValue = nil
+    backgroundBar._msufHealthMissingUnit = nil
+    backgroundBar:SetMinMaxValues(0, 100)
+    backgroundBar._msufHealthMissingMinMax = 100
+    backgroundBar:SetValue(100)
+    if backgroundBar.Hide then backgroundBar:Hide() end
+    return true
+  end
 
   if missing then
     -- The inverse native bar avoids clipping against a moving texture edge.
@@ -425,9 +436,13 @@ function Health.Apply(frame, spec)
   frame._msufIsGroupFrame = spec and spec.scope == "group" or nil
   local h = spec and spec.health or nil
   local mode = h and h.mode
+  local bgAlpha = h and h.background and type(h.background.a) == "number" and h.background.a
+    or (spec and type(spec.backgroundAlpha) == "number" and spec.backgroundAlpha) or 0.9
+  local bgHidden = bgAlpha <= 0
+  frame._msufHealthBackgroundAlphaZero = bgHidden or nil
   local backgroundColorMode = BackgroundColorMode(h)
-  local backgroundGradient = backgroundColorMode == "health_gradient"
-  local backgroundDynamic = backgroundGradient or backgroundColorMode == "match_health"
+  local backgroundGradient = not bgHidden and backgroundColorMode == "health_gradient"
+  local backgroundDynamic = not bgHidden and (backgroundGradient or backgroundColorMode == "match_health")
   if (mode == "gradient" or backgroundGradient) and PrepareHealthGradientCurve then
     frame._msufHealthGradientCurve, frame._msufHealthGradientChannels = PrepareHealthGradientCurve(h)
   else

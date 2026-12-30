@@ -1000,7 +1000,28 @@ local function ArenaPreviewClassToken(unit, frame)
   return nil
 end
 
+-- 3D render helpers; forward-declared so ApplyClassPortrait can drop a model
+-- when configured opacity is 0%, while keeping the main chunk under local cap.
+local ModelPath = {}
+
+-- Configured 0% portrait opacity keeps the holder, click target and aura
+-- anchors intact, but skips PlayerModel rendering, 2D and CLASS binds.
+local function PortraitConfiguredVisible(p)
+  local alpha = p and tonumber(p.alpha)
+  return alpha == nil or alpha > 0
+end
+
 ApplyClassPortrait = function(texture, unit, p, class, frame, force)
+  if p and not PortraitConfiguredVisible(p) then
+    if frame then ModelPath.Drop(frame) end
+    if texture then
+      ClearClassPortraitCache(texture)
+      texture._msufPortraitKey = nil
+      texture._msufPortraitGUID = nil
+      SetShown(texture, false)
+    end
+    return
+  end
   class = class or BossPreviewClassToken(unit, frame) or ArenaPreviewClassToken(unit, frame) or UnitClassToken(unit)
   local frameUnit = frame and frame.MSUFUnitKey
   local classStyle = p and p.classStyle or "BLIZZARD"
@@ -1065,9 +1086,7 @@ local function BindUnitPortraitTexture(texture, unit, p)
   SetTexCoordCached(texture, Get2DPortraitTexCoords(p))
 end
 
--- 3D render helpers; one table keeps the main chunk under its local budget.
-local ModelPath = {}
-
+-- 3D render helpers (declared above ApplyClassPortrait).
 -- The base image hides under an active cast icon and for the invisible anchor.
 function ModelPath.ImageVisible(frame)
   return frame._msufPortraitCastIconActive ~= true and frame._msufPortraitPositionAnchorOnly ~= true
@@ -1121,6 +1140,15 @@ ApplyUnitPortrait = function(texture, unit, frame, p, force,
     frame._msufPortraitAppliedRevision = frame._msufPortraitModelRevision
   end
   ClearClassPortraitCache(texture)
+  if p and not PortraitConfiguredVisible(p) then
+    if frame then ModelPath.Drop(frame) end
+    if texture then
+      texture._msufPortraitKey = nil
+      texture._msufPortraitGUID = nil
+      SetShown(texture, false)
+    end
+    return
+  end
   local key, guid, exists
   if keyPrepared == true then
     key, guid, exists = preparedKey, preparedGuid, preparedExists
@@ -2013,7 +2041,8 @@ function Portrait.Apply(frame, spec)
     RestoreCastPortraitIcon(frame, true)
   end
   -- The model exists before layout so LayoutPortrait sizes and frames it.
-  if Model and p.render == "3D" then
+  local configuredVisible = PortraitConfiguredVisible(p)
+  if Model and p.render == "3D" and configuredVisible then
     Model.Ensure(holder)
     Model.Track(frame)
   else
@@ -2031,9 +2060,15 @@ function Portrait.Apply(frame, spec)
   -- Base portrait and optional cast texture remain normal background regions.
   -- A visible native defensive AuraButton covers both from the next frame
   -- level; when Blizzard hides it, no MSUF visibility transition is required.
-  SetShown(frame.portrait, frame._msufPortraitModelActive ~= true)
+  SetShown(frame.portrait, configuredVisible and frame._msufPortraitModelActive ~= true)
   if frame.portrait then
-    if PortraitFrameVisible(frame) then
+    if not configuredVisible then
+      frame._msufPortraitNeedsVisibleRefresh = nil
+      frame._msufPortraitForceRefresh = nil
+      frame.portrait._msufPortraitKey = nil
+      frame.portrait._msufPortraitGUID = nil
+      ClearClassPortraitCache(frame.portrait)
+    elseif PortraitFrameVisible(frame) then
       local force = frame._msufPortraitForceRefresh == true
       frame._msufPortraitNeedsVisibleRefresh = nil
       local showingCast = p.castSpellIcon == true and UpdateCastPortrait(frame, p) or false
@@ -2071,7 +2106,8 @@ function Portrait.SceneApply(frame, spec, classOnly)
   frame._msufPortraitNeedsVisibleRefresh = nil
   frame._msufPortraitForceRefresh = nil
   RestoreCastPortraitIcon(frame, true)
-  local useModel = Model and p.render == "3D" and not classOnly
+  local configuredVisible = PortraitConfiguredVisible(p)
+  local useModel = Model and p.render == "3D" and not classOnly and configuredVisible
   if useModel then
     Model.Ensure(holder)
   else
@@ -2089,6 +2125,16 @@ function Portrait.SceneApply(frame, spec, classOnly)
   -- Live preview: the sample's live unit, otherwise the player stands in. The
   -- model is bound again only when that unit or its GUID changes, so slider
   -- drags replay the camera without reloading the model.
+  if not configuredVisible then
+    ModelPath.Drop(frame)
+    ClearClassPortraitCache(texture)
+    if texture then
+      texture._msufPortraitKey = nil
+      texture._msufPortraitGUID = nil
+    end
+    SetShown(texture, false)
+    return
+  end
   if useModel and Model.BindScene(holder, frame._msufSamplePortraitUnit, p) then
     frame._msufPortraitModelActive = true
     ClearClassPortraitCache(texture)

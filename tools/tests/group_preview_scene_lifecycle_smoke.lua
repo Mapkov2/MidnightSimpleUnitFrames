@@ -875,7 +875,7 @@ do
     Check(frame.MSUFUnitKey == nil, "an embedded scene frame holds a unit")
     -- The reduced-max-health sample is painted where the client has the API the live bar uses.
     local reduced = frame.tempMaxHealthBar
-    Check(reduced and reduced.value == 0.25, "the sample reduced max health did not reach its bar")
+    Check(reduced and reduced:IsShown() and reduced.value == 0.25, "the sample reduced max health did not show or reach its bar")
     -- A second sample repaints without a unit query; a clock animates the groups and nil returns them to the sample.
     sample.hpPct = 0.8
     cell:SetSample(sample)

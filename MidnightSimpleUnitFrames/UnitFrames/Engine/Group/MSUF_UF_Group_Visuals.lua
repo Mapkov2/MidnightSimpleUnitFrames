@@ -1185,6 +1185,17 @@ local function ApplyDeadBgState(frame, cfg, gone, paintedUnit)
       texture = frame.MSUFSpec.health.backgroundTexture
     end
     local force = frame._msufHealthBgDynamic == true
+    local hbg = frame.healthBackgroundBar
+    if a > 0 and hbg then
+      if frame._msufHealthBackgroundAlphaZero == true then
+        if hbg.SetMinMaxValues then hbg:SetMinMaxValues(0, 100) end
+        if hbg.SetValue then hbg:SetValue(100) end
+        hbg._msufHealthMissingMinMax = 100
+        hbg._msufHealthMissingValue = nil
+        hbg._msufHealthMissingUnit = nil
+      end
+      if hbg.Show then hbg:Show() end
+    end
     ApplyDeadBgColor(bg, texture, r, g, b, a, force)
     if frame.hpBarBG and frame.hpBarBG ~= bg then
       ApplyDeadBgColor(frame.hpBarBG, texture, r, g, b, a, force)
@@ -1195,6 +1206,12 @@ local function ApplyDeadBgState(frame, cfg, gone, paintedUnit)
   frame._msufGFDeadBgState = gone
   if not firstResolve then
     RestoreHealthBackground(frame, paintedUnit)
+  end
+  if frame._msufHealthBackgroundAlphaZero == true then
+    frame._msufHealthBackgroundNeedsValue = false
+    if frame.healthBackgroundBar and frame.healthBackgroundBar.Hide then
+      frame.healthBackgroundBar:Hide()
+    end
   end
 end
 

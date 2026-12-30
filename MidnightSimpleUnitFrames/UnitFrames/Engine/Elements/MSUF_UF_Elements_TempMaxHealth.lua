@@ -93,10 +93,29 @@ local function Layout(frame, bar, spec)
   end
 end
 
+local issecretvalue = issecretvalue
+local tonumber = tonumber
+
+local function SetBarValue(bar, value)
+  if issecretvalue and issecretvalue(value) == true then
+    bar:Show()
+    bar:SetValue(value)
+    return
+  end
+  local v = tonumber(value) or 0
+  bar:SetValue(v)
+  if v <= 0 then bar:Hide() else bar:Show() end
+end
+
 function TempMaxHealth.IsEnabled(frame, spec)
   local cfg = Config(frame, spec)
-  return cfg and cfg.enabled == true
-    and (cfg.test == true or canReadMaxHealth)
+  if not (cfg and cfg.enabled == true) then return false end
+  if cfg.test == true then return true end
+  if not canReadMaxHealth then return false end
+  local a = cfg.a ~= nil and cfg.a or 1
+  local bgA = cfg.backgroundAlpha ~= nil and cfg.backgroundAlpha or 0.65
+  if (type(a) == "number" and a <= 0) and (type(bgA) == "number" and bgA <= 0) then return false end
+  return true
 end
 
 --- A preview scene frame (UF.ApplySceneSpec) shows its sample whether or not the client has the API the live bar reads:
@@ -142,7 +161,7 @@ function TempMaxHealth.Apply(frame, spec)
   Layout(frame, bar, spec)
   SetTexture(bar, cfg and cfg.texture)
   SetColor(bar, cfg)
-  bar:Show()
+  if cfg and cfg.test == true then bar:Show() end
   -- A finished frame's shape and its fitted texture were laid out without these regions. Only the login's own batch lays
   -- them out after it.
   if created and (UF.spawned or not UF.Surface.batch) then UF.Surface.OnVisualChanged(frame, "tempMaxHealth") end
@@ -158,6 +177,7 @@ function TempMaxHealth.Update(frame, event, unit, eventPercent)
   if not bar then return end
   local cfg = Config(frame)
   if cfg and cfg.test == true then
+    bar:Show()
     bar:SetValue(TEST_VALUE)
     return
   end
@@ -168,24 +188,24 @@ function TempMaxHealth.Update(frame, event, unit, eventPercent)
     if canReadMaxHealth and UF.IsUnitToken(unit) then
       maxHealthCalculator = maxHealthCalculator or CreateUnitHealPredictionCalculator()
       UnitGetDetailedHealPrediction(unit, nil, maxHealthCalculator)
-      bar:SetValue(maxHealthCalculator:GetTotalModifiedMaxHealthPercent())
+      SetBarValue(bar, maxHealthCalculator:GetTotalModifiedMaxHealthPercent())
     else
-      bar:SetValue(0)
+      SetBarValue(bar, 0)
     end
     return
   end
 
   -- Older status bars accept the event's protected value directly.
   if event == "UNIT_MAX_HEALTH_MODIFIERS_CHANGED" then
-    bar:SetValue(eventPercent)
+    SetBarValue(bar, eventPercent)
     return
   end
 
   -- Cold seed path only: initial apply, OnShow, and unit identity changes.
   if GetUnitTotalModifiedMaxHealthPercent and unit then
-    bar:SetValue(GetUnitTotalModifiedMaxHealthPercent(unit))
+    SetBarValue(bar, GetUnitTotalModifiedMaxHealthPercent(unit))
   else
-    bar:SetValue(0)
+    SetBarValue(bar, 0)
   end
 end
 
@@ -193,7 +213,12 @@ end
 --- client for the unit's own.
 function TempMaxHealth.ApplySample(frame, fraction)
   local bar = frame and frame.tempMaxHealthBar
-  if bar and fraction then bar:SetValue(fraction) end
+  if not bar then return end
+  if type(fraction) == "number" and fraction > 0 then
+    SetBarValue(bar, fraction)
+  else
+    SetBarValue(bar, 0)
+  end
 end
 
 function TempMaxHealth.Disable(frame)

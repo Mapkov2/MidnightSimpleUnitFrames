@@ -40,11 +40,28 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
         function curve:Evaluate() return self.low end
         return curve
     end
+    local unitPercentOverride
     local percent = harness.env.UnitHealthPercent
+    local origUnitHealth, origUnitHealthMax = harness.env.UnitHealth, harness.env.UnitHealthMax
     harness.env.C_CurveUtil = setmetatable({ CreateCurve = NewCurve, CreateColorCurve = NewCurve }, { __index = harness.env.C_CurveUtil })
     harness.env.UnitHealthPercent = function(unit, predicted, curve)
+        if unitPercentOverride and unit == unitPercentOverride.unit then
+            if type(curve) == "table" and rawget(curve, "low") == 100 then return 100 - unitPercentOverride.pct end
+            return unitPercentOverride.pct
+        end
         if type(curve) == "table" and rawget(curve, "low") ~= nil then return curve.low end
         return percent(unit, predicted, curve)
+    end
+    harness.env.UnitHealth = function(unit)
+        if unitPercentOverride and unit == unitPercentOverride.unit then return unitPercentOverride.pct end
+        return origUnitHealth(unit)
+    end
+    harness.env.UnitHealthMax = function(unit)
+        if unitPercentOverride and unit == unitPercentOverride.unit then return 100 end
+        return origUnitHealthMax(unit)
+    end
+    harness.SetUnitPercentOverride = function(unit, pct)
+        unitPercentOverride = unit and { unit = unit, pct = pct } or nil
     end
     if flavor == "Forever" then harness.env.GetUnitTotalModifiedMaxHealthPercent = function() return .25 end end
     harness.env.geterrorhandler = function()
@@ -428,7 +445,9 @@ Case("row-undo", function()
     Follows("gloss.power.enabled", function() return player.powerGloss ~= nil and player.powerGloss.upper:IsShown() end)
     if ns.Client.Family == "Mainline" then
         local function HealthLoss(frame)
-            return function() return frame.tempMaxHealthBar ~= nil and frame.tempMaxHealthBar:IsShown() end
+            return function()
+                return frame.tempMaxHealthBar ~= nil and frame:IsEventRegistered("UNIT_MAX_HEALTH_MODIFIERS_CHANGED")
+            end
         end
         Follows("temp.max.health.enabled", HealthLoss(player))
         assert(M.Redo(), "Redo refused")
@@ -563,7 +582,24 @@ Case("shared-power-width", function()
     M.ClearHistory()
     M.ClassPowerWorkspace.ResetToDefaults("power")
     Widths(150, "Reset detached power bar")
+    local origPrompt, quickText = M.ShowPrompt, nil
+    local origCP = env.MSUF_ClassPowerContainer
+    local cpStub = origCP or { IsShown = function() return false end }
+    local prevHidden, prevShown = cpStub._msufOocHidden, cpStub.IsShown and cpStub:IsShown()
+    if cpStub.Hide then cpStub:Hide() end
+    cpStub._msufOocHidden = true
+    env.MSUF_ClassPowerContainer = cpStub
+    M.ShowPrompt = function(key, opts)
+        if key == "MSUF2_CLASSPOWER_QUICK_RESULT" and opts then quickText = opts.text end
+        return origPrompt(key, opts)
+    end
     ns.Require("MSUF2_ClassPowerQuickSetup", "release apply")()
+    M.ShowPrompt = origPrompt
+    cpStub._msufOocHidden = prevHidden
+    if prevShown and cpStub.Show then cpStub:Show() end
+    env.MSUF_ClassPowerContainer = origCP
+    assert(type(quickText) == "string" and quickText:find("Class Power is now positioned", 1, true),
+        "OOC-hidden ClassPower must count as visible in Quick Setup (got: " .. tostring(quickText) .. ")")
     M.HidePrompt("MSUF2_CLASSPOWER_QUICK_RESULT")
     Widths(wide, "Quick Setup: Class Bar")
     assert(M.Undo() and M.Undo(), "Undo refused")
@@ -1019,6 +1055,198 @@ if not ns.Client.IsClassic then
         end
     end)
 end
+Case("wave4-zero-cost", function()
+    local UF = ns.UF
+    -- B2: FillPredictionColors prunes independent 0%-alpha prediction bars while preserving active consumers.
+    local pruned = { heal = true, absorb = true, healAbsorb = true, absorbAnchorMode = 2, overAbsorbOverlay = false, fullHealthAbsorbStripe = false }
+    UF.FillPredictionColors(pruned, { healPredictionBarOpacity = 0, absorbBarOpacity = 0, healAbsorbBarOpacity = 0 }, {})
+    assert(not pruned.heal and not pruned.absorb and not pruned.healAbsorb and not pruned.enabled,
+        "independent 0%-alpha prediction bars must be pruned at compile time")
+    local followHP = UF.Shared.ABSORB_ANCHOR.FOLLOW_HP
+    local keptOver = { heal = true, absorb = true, healAbsorb = true, absorbAnchorMode = followHP, overAbsorbOverlay = true, fullHealthAbsorbStripe = false }
+    UF.FillPredictionColors(keptOver, { healPredictionBarOpacity = 0, absorbBarOpacity = 0, healAbsorbBarOpacity = 0 }, {})
+    assert(keptOver.absorb and keptOver.heal and not keptOver.healAbsorb and keptOver.enabled,
+        "0%-alpha absorb feeding overAbsorbOverlay and follow-HP heal must stay active while healAbsorb prunes")
+
+    -- B1: 0% health/power background alpha hides background bars and disables missing-health value updates.
+    local Health = assert(UF.elements.Health)
+    local Power = assert(UF.elements.Power)
+    local frame = assert(UF.GetFrame("target"))
+    local origSpec = frame.MSUFSpec
+    local zeroSpec = M.DeepCopy(origSpec)
+    zeroSpec.backgroundAlpha = 0
+    zeroSpec.health = zeroSpec.health or {}
+    zeroSpec.health.background = { r = 0, g = 0, b = 0, a = 0 }
+    zeroSpec.health.backgroundFillMode = "missing"
+    zeroSpec.health.backgroundColorMode = "match_health"
+    zeroSpec.power = zeroSpec.power or {}
+    zeroSpec.power.enabled = true
+    zeroSpec.power.background = { r = 0, g = 0, b = 0, a = 0 }
+    zeroSpec.power.backgroundAlpha = 0
+    frame.MSUFSpec = zeroSpec
+    Health.Apply(frame, zeroSpec)
+    assert(frame._msufHealthBackgroundAlphaZero == true and frame._msufHealthBackgroundNeedsValue == false
+        and frame._msufHealthBgDynamic == false and not frame.healthBackgroundBar:IsShown(),
+        "0% health background alpha must hide healthBackgroundBar and disable missing-health / dynamic color work")
+    Power.Apply(frame, zeroSpec)
+    assert(frame._msufPowerBgAlphaZero == true and not frame.powerBarBG:IsShown(),
+        "0% power background alpha must hide powerBarBG")
+    -- OOC show transition must keep 0%-alpha powerBarBG hidden.
+    Power.SetClassResourceOocHidden(frame, true)
+    Power.SetClassResourceOocHidden(frame, false)
+    assert(not frame.powerBarBG:IsShown(), "OOC unhide must keep 0%-alpha powerBarBG hidden")
+    -- Dynamic visual refresh transitioning 0% -> >0% restores flags, visibility and missing-health value;
+    -- active group Dead-BG must not be overwritten by a normal 0% visual refresh.
+    local savedDeadState = frame._msufGFDeadBgState
+    frame._msufGFDeadBgState = true
+    frame.healthBackgroundBar:Show()
+    frame._msufHPBgR, frame._msufHPBgG, frame._msufHPBgB, frame._msufHPBgA = 0.6, 0.05, 0.05, 0.9
+    ns.Bars.ApplyBarBackgroundVisual(frame)
+    assert(frame.healthBackgroundBar:IsShown() and frame._msufHPBgA == 0.9,
+        "ApplyBarBackgroundVisual must preserve active Dead-BG tint and visibility")
+    frame._msufGFDeadBgState = savedDeadState
+    zeroSpec.backgroundAlpha = 0.7
+    zeroSpec.health.background.a = 0.7
+    zeroSpec.power.background.a = 0.7
+    zeroSpec.power.backgroundAlpha = 0.7
+    zeroSpec.power.backgroundMatchHealth = true
+    ns.Bars.ApplyBarBackgroundVisual(frame)
+    assert(not frame._msufHealthBackgroundAlphaZero and frame.healthBackgroundBar:IsShown()
+        and frame._msufHealthBackgroundNeedsValue == true and frame._msufHealthBgDynamic == true
+        and not frame._msufPowerBgAlphaZero and frame.powerBarBG:IsShown() and frame._msufPowerBgDynamic == true,
+        "ApplyBarBackgroundVisual 0% -> >0% must restore visibility, dynamic flags and missing-health value")
+    -- Dynamic >0% -> 0% -> >0% must reset hbg's missing-health cache so restoring >0% repaints the true value.
+    local pOrigSpec = player.MSUFSpec
+    local pMissing = M.DeepCopy(pOrigSpec)
+    pMissing.backgroundAlpha = 0.7
+    pMissing.health = pMissing.health or {}
+    pMissing.health.background = { r = 0, g = 0, b = 0, a = 0.7 }
+    pMissing.health.backgroundFillMode = "missing"
+    player.MSUFSpec = pMissing
+    h.SetUnitPercentOverride("player", 60)
+    Health.Apply(player, pMissing)
+    Health.Update(player, "UNIT_HEALTH", "player")
+    local beforeMissing = player.healthBackgroundBar:GetValue()
+    assert(beforeMissing == 40, "missing-health update at 60% HP must paint 40 before 0% transition, got " .. tostring(beforeMissing))
+    pMissing.backgroundAlpha = 0
+    pMissing.health.background.a = 0
+    ns.Bars.ApplyBarBackgroundVisual(player)
+    assert(not player.healthBackgroundBar:IsShown() and player.healthBackgroundBar:GetValue() == 100,
+        "ApplyBarBackgroundVisual >0% -> 0% must hide healthBackgroundBar and reset missing value to 100")
+    pMissing.backgroundAlpha = 0.7
+    pMissing.health.background.a = 0.7
+    ns.Bars.ApplyBarBackgroundVisual(player)
+    assert(player.healthBackgroundBar:IsShown() and player.healthBackgroundBar:GetValue() == 40,
+        "ApplyBarBackgroundVisual >0% -> 0% -> >0% must invalidate hbg missing cache and repaint 40")
+    h.SetUnitPercentOverride(nil)
+    player.MSUFSpec = pOrigSpec
+    Health.Apply(player, pOrigSpec)
+    -- Group dead -> Apply(0%, missing) -> revive with partial HP -> dead again must show full Dead-BG (value 100).
+    local gSpec = group.MSUFSpec
+    local gZero = M.DeepCopy(gSpec)
+    gZero.backgroundAlpha = 0
+    gZero.health = gZero.health or {}
+    gZero.health.background = { r = 0, g = 0, b = 0, a = 0 }
+    gZero.health.backgroundFillMode = "missing"
+    gZero.group = gZero.group or {}
+    gZero.group.deadBgEnabled = true
+    gZero.group.deadBgA = 0.9
+    gZero.group._msufVisualRuntimeCompiled = nil
+    group.MSUFSpec = gZero
+    local gv = assert(UF.elements.GroupVisuals, "GroupVisuals element missing")
+    gv.Apply(group)
+    gv.UpdateGoneState(group, "UNIT_HEALTH", group.MSUFUnitKey, 0)
+    Health.Apply(group, gZero)
+    assert(group.healthBackgroundBar:IsShown(), "dead group frame with 0% normal bg must keep Dead-BG shown")
+    group.healthBackgroundBar:SetValue(40)
+    gv.UpdateGoneState(group, "UNIT_HEALTH", group.MSUFUnitKey, 60)
+    assert(not group.healthBackgroundBar:IsShown() and group._msufHealthBackgroundNeedsValue == false,
+        "revived group frame with 0% normal bg must re-hide background and stop missing-health updates")
+    gv.UpdateGoneState(group, "UNIT_HEALTH", group.MSUFUnitKey, 0)
+    assert(group.healthBackgroundBar:IsShown() and group.healthBackgroundBar:GetValue() == 100,
+        "second death on 0% missing-fill group frame must show full Dead-BG at value 100")
+    group.MSUFSpec = gSpec
+    Health.Apply(group, gSpec)
+    gv.Apply(group)
+    gv.UpdateGoneState(group, "UNIT_HEALTH", group.MSUFUnitKey, 100)
+    frame.MSUFSpec = origSpec
+    Health.Apply(frame, origSpec)
+    Power.Apply(frame, origSpec)
+    assert(not frame._msufHealthBackgroundAlphaZero and frame.healthBackgroundBar:IsShown(),
+        "restoring non-zero health background alpha did not show healthBackgroundBar")
+
+    -- B6: TempMaxHealth 0%-alpha exclusion & public-0 hide.
+    local TMH = assert(UF.elements.TempMaxHealth)
+    local tmhZero = { tempMaxHealth = { enabled = true, a = 0, backgroundAlpha = 0 } }
+    assert(not TMH.IsEnabled(frame, tmhZero), "TempMaxHealth with both alphas 0 must be disabled")
+    local tmhLive = M.DeepCopy(origSpec)
+    tmhLive.tempMaxHealth = { enabled = true, a = 0.8, backgroundAlpha = 0.5 }
+    frame.MSUFSpec = tmhLive
+    TMH.Apply(frame, tmhLive)
+    local prevGetMod = env.GetUnitTotalModifiedMaxHealthPercent
+    local prevCalc = env.UnitGetDetailedHealPrediction
+    if not ns.Client.TaggedSecrets then
+        TMH.Update(frame, "UNIT_MAX_HEALTH_MODIFIERS_CHANGED", "target", 0)
+        assert(not frame.tempMaxHealthBar:IsShown(), "TempMaxHealth must hide on public 0 value")
+        TMH.Update(frame, "UNIT_MAX_HEALTH_MODIFIERS_CHANGED", "target", 0.25)
+        assert(frame.tempMaxHealthBar:IsShown(), "TempMaxHealth did not show on public >0 value")
+    end
+    env.GetUnitTotalModifiedMaxHealthPercent, env.UnitGetDetailedHealPrediction = prevGetMod, prevCalc
+    TMH.Disable(frame)
+    frame.MSUFSpec = origSpec
+
+    -- B6: Mouseover text overlay truly hides when faded to 0 and re-shows on hover.
+    local Text = assert(UF.elements.Text)
+    local pFrame = assert(UF.GetFrame("player"))
+    local prevNameHover = env.MSUF_DB.player.nameTextMouseover
+    env.MSUF_DB.player.nameTextMouseover = true
+    M.RequestUnitDomains("player", "TEST", { text = true })
+    Settle()
+    local ov = pFrame._msufHoverName
+    assert(ov, "player name mouseover overlay must exist")
+    assert(not ov:IsShown() and ov._msufHoverAlpha == 0, "mouseover text overlay must start hidden when mouse is outside")
+    local gt1, gt2 = env.GameTooltip, ns.Tooltips and ns.Tooltips.NativeUnitTooltip
+    local pf1 = gt1 and gt1.IsForbidden
+    local pf2 = gt2 and gt2.IsForbidden
+    if gt1 and not pf1 then gt1.IsForbidden = function() return true end end
+    if gt2 and not pf2 then gt2.IsForbidden = function() return true end end
+    MenuWorld.FireScript(pFrame, "OnEnter")
+    assert(ov:IsShown(), "mouseover text overlay did not re-show on enter")
+    MenuWorld.FireScript(pFrame, "OnLeave")
+    if ov._msufHoverFading and ov._msufHoverAnimation then
+        MenuWorld.FireScript(ov._msufHoverAnimation, "OnFinished")
+    end
+    assert(not ov:IsShown() and ov._msufHoverAlpha == 0, "mouseover text overlay must truly Hide() on leave")
+    if gt1 then gt1.IsForbidden = pf1 end
+    if gt2 then gt2.IsForbidden = pf2 end
+    env.MSUF_DB.player.nameTextMouseover = prevNameHover
+    M.RequestUnitDomains("player", "TEST", { text = true })
+    Settle()
+
+    -- B6: Additional group pet frame unregisters all 4 unit events on Hide and rebinds on Show.
+    local petHeader = env.CreateFrame("Frame", nil, env.UIParent)
+    petHeader._msufAdditionalKind, petHeader._msufAdditionalPrefix = "party", "pets"
+    local petBtn = env.CreateFrame("Button", nil, petHeader)
+    petBtn.Health = env.CreateFrame("StatusBar", nil, petBtn)
+    petBtn.Health.Name = petBtn.Health:CreateFontString(nil, "OVERLAY")
+    petBtn.Health.Background = petBtn.Health:CreateTexture(nil, "BACKGROUND")
+    petBtn:Show()
+    GF.AdditionalUnitOnLoad(petBtn)
+    assert(petBtn._msufListenShown == true, "additional pet button must set _msufListenShown")
+    petBtn:SetAttribute("unit", "partypet1")
+    MenuWorld.FireScript(petBtn, "OnAttributeChanged", "unit", "partypet1")
+    assert(petBtn:IsEventRegistered("UNIT_HEALTH") and petBtn:IsEventRegistered("UNIT_NAME_UPDATE"),
+        "visible additional pet button did not register unit events")
+    petBtn:Hide()
+    MenuWorld.FireScript(petBtn, "OnHide")
+    assert(not petBtn:IsEventRegistered("UNIT_HEALTH") and not petBtn:IsEventRegistered("UNIT_MAXHEALTH")
+        and not petBtn:IsEventRegistered("UNIT_NAME_UPDATE") and not petBtn:IsEventRegistered("UNIT_CONNECTION"),
+        "hidden additional pet button must unregister all 4 health/name/connection events")
+    petBtn:Show()
+    MenuWorld.FireScript(petBtn, "OnShow")
+    assert(petBtn:IsEventRegistered("UNIT_HEALTH") and petBtn:IsEventRegistered("UNIT_NAME_UPDATE"),
+        "re-shown additional pet button did not re-register unit events")
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")

@@ -2216,8 +2216,18 @@ local function ApplyBackgrounds(frame, health, power, force)
   end
   local pb = spec.power and spec.power.background
   if power and frame.powerBarBG and pb then
-    ApplyTextureColor(frame.powerBarBG, spec.power.backgroundTexture, pb.r, pb.g, pb.b, pb.a or spec.backgroundAlpha or 0.9, force, force)
-    if frame._msufPowerBgDynamic == true then
+    local pa = pb.a
+    if type(pa) ~= "number" then pa = spec.power.backgroundAlpha or spec.backgroundAlpha or 0.9 end
+    local pHidden = pa <= 0
+    frame._msufPowerBgAlphaZero = pHidden or nil
+    ApplyTextureColor(frame.powerBarBG, spec.power.backgroundTexture, pb.r, pb.g, pb.b, pa, force, force)
+    if pHidden then
+      frame.powerBarBG:Hide()
+    elseif frame.targetPowerBar and frame.targetPowerBar._msufShown ~= false
+      and frame._msufClassPowerOocHidden ~= true then
+      frame.powerBarBG:Show()
+    end
+    if frame._msufPowerBgDynamic == true and not pHidden then
       local refreshPower = MSUF.Bars and MSUF.Bars.RefreshPowerBarBackgroundColor
       if refreshPower then refreshPower(frame, true) end
     end

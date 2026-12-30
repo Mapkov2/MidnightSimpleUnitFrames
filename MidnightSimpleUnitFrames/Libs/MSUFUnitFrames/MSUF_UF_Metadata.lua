@@ -532,4 +532,25 @@ function UF.FillPredictionColors(dst, general, conf, scopedValue, numberFn)
   dst.healAbsorbG = numberFn(general and general.healAbsorbBarColorG, 0)
   dst.healAbsorbB = numberFn(general and general.healAbsorbBarColorB, 0)
   dst.healAbsorbA = Clamp01(scopedValue(conf, general, "healAbsorbBarOpacity", general and general.healAbsorbBarColorA), 1)
+  -- Drop purely transparent prediction sub-bars at compile time so they
+  -- register no events and run no calculator/StatusBar work in combat, while
+  -- preserving bars whose geometry or data feeds another visible overlay.
+  if dst.heal ~= nil or dst.absorb ~= nil or dst.healAbsorb ~= nil then
+    if dst.healAbsorb == true and dst.healAbsorbTest ~= true and dst.healAbsorbA <= 0 then
+      dst.healAbsorb = false
+    end
+    if dst.absorb == true and dst.absorbTest ~= true and dst.absorbA <= 0
+      and dst.overAbsorbOverlay ~= true and dst.fullHealthAbsorbStripe ~= true then
+      dst.absorb = false
+    end
+    local anchors = UF.Shared and UF.Shared.ABSORB_ANCHOR
+    local followHP = anchors and anchors.FOLLOW_HP or 3
+    local followOverflow = anchors and anchors.FOLLOW_HP_OVERFLOW or 4
+    local absorbFollowsHeal = dst.absorb == true
+      and (dst.absorbAnchorMode == followHP or dst.absorbAnchorMode == followOverflow)
+    if dst.heal == true and dst.healTest ~= true and dst.healA <= 0 and not absorbFollowsHeal then
+      dst.heal = false
+    end
+    dst.enabled = dst.heal == true or dst.absorb == true or dst.healAbsorb == true
+  end
 end

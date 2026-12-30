@@ -320,6 +320,9 @@ local function HealthAttribute(button, name, unit)
     if name == "unit" then BindHealth(button, unit) end
 end
 local function HealthShown(button)
+    if button._msufAdditionalPrefix == "pets" and button.unit and not IsCompound(button.unit) then
+        for i = 1, #UNIT_EVENTS do button:RegisterUnitEvent(UNIT_EVENTS[i], button.unit) end
+    end
     PaintIdentity(button, "UNIT_NAME_UPDATE", true)
     if button._msufAdditionalPrefix == "pets" then
         BindPetHoTEvents(button)
@@ -328,6 +331,7 @@ local function HealthShown(button)
 end
 
 local function PetHidden(button)
+    for i = 1, #UNIT_EVENTS do button:UnregisterEvent(UNIT_EVENTS[i]) end
     if button._msufPetHealActive then
         button:UnregisterEvent("UNIT_HEAL_PREDICTION")
         button._msufPetHealActive = nil
@@ -471,6 +475,7 @@ function GF.AdditionalUnitOnLoad(button)
         local kind = header._msufAdditionalKind or activeKind or "party"
         StyleHealth(button, kind, GF.GetConf(kind), header._msufAdditionalPrefix or "pets")
         if button._msufAdditionalPrefix == "pets" then
+            button._msufListenShown = true
             button:HookScript("OnHide", PetHidden)
             ReservePetHoTSpace(button, header._msufPetHoTReservedWidth or 0)
         end

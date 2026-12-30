@@ -427,7 +427,7 @@ local hasCaps, caps = MSUF.Client.HasSecretCaps, MSUF.Client.SecretCaps
 
 -- Configuration/texture owners call this after applying a spec. Reuse one
 -- frame-owned plan; no tables or closures are created by a health value tick.
-local function CompileHealthBackgroundPlan(frame)
+local function CompileHealthBackgroundPlan(frame, alphaOverride)
     if not frame then return end
     local health = frame.MSUFSpec and frame.MSUFSpec.health
     if not (health and health.backgroundColorMode == "health_gradient" and frame.hpBarBG) then
@@ -449,14 +449,20 @@ local function CompileHealthBackgroundPlan(frame)
         return
     end
     local background = health.background
-    local alpha = background and background.a
+    local alpha = type(alphaOverride) == "number" and alphaOverride or (background and background.a)
     if type(alpha) ~= "number" then alpha = frame.MSUFSpec.backgroundAlpha or 0.9 end
+    local clampedAlpha = MSUF_Clamp01(alpha)
+    if clampedAlpha <= 0 then
+        frame._msufHealthBackgroundRefresh = MSUF_RefreshHealthBarBackgroundColor
+        frame._msufHealthBackgroundRefreshValue = MSUF_RefreshHealthBarBackgroundColor
+        return
+    end
     local plan = frame._msufHealthBackgroundPlan
     if not plan then
         plan = {}
         frame._msufHealthBackgroundPlan = plan
     end
-    plan.texture, plan.alpha = frame.hpBarBG, MSUF_Clamp01(alpha)
+    plan.texture, plan.alpha = frame.hpBarBG, clampedAlpha
     plan.readPercent, plan.readOpaque = readPercent, readOpaque
     local ch = frame._msufHealthGradientChannels
     plan.percentCurve = ch and ch.percentCurve
@@ -695,9 +701,77 @@ local function MSUF_RefreshPowerBarBackgroundColor(frame, force)
 end
 MSUF.Bars.RefreshPowerBarBackgroundColor = MSUF_RefreshPowerBarBackgroundColor
 
+local function SyncHealthBackgroundAlphaZero(frame, spec, a)
+    if (issecretvalue and issecretvalue(a)) or type(a) ~= "number" then return end
+    if a <= 0 then
+        frame._msufHealthBackgroundAlphaZero = true
+        frame._msufHealthBackgroundNeedsValue = false
+        frame._msufHealthBackgroundGradient = false
+        frame._msufHealthBackgroundColorDynamic = false
+        frame._msufHealthBgDynamic = false
+        frame._msufHealthRuntimeColorUpdateEnabled = frame._msufHealthRuntimeColorEnabled == true
+        frame._msufHealthHasGradient = frame._msufHealthRuntimeGradient == true
+        frame._msufHealthBackgroundRefresh = MSUF_RefreshHealthBarBackgroundColor
+        frame._msufHealthBackgroundRefreshValue = MSUF_RefreshHealthBarBackgroundColor
+        local hbg = frame.healthBackgroundBar
+        if hbg then
+            if hbg.SetMinMaxValues then hbg:SetMinMaxValues(0, 100) end
+            if hbg.SetValue then hbg:SetValue(100) end
+            hbg._msufHealthMissingMinMax = 100
+            hbg._msufHealthMissingValue = nil
+            hbg._msufHealthMissingUnit = nil
+            if frame._msufGFDeadBgState ~= true and hbg.Hide then hbg:Hide() end
+        end
+        return
+    end
+    if not frame._msufHealthBackgroundAlphaZero then return end
+    frame._msufHealthBackgroundAlphaZero = nil
+    local bgColorMode = frame._msufHealthBackgroundColorMode
+        or (spec and spec.health and spec.health.backgroundColorMode)
+    local bgGrad = bgColorMode == "health_gradient"
+    local bgDyn = bgGrad or bgColorMode == "match_health"
+    frame._msufHealthBackgroundGradient = bgGrad
+    frame._msufHealthBackgroundColorDynamic = bgDyn
+    frame._msufHealthBgDynamic = bgDyn
+    frame._msufHealthRuntimeColorUpdateEnabled = frame._msufHealthRuntimeColorEnabled == true or bgDyn
+    frame._msufHealthHasGradient = frame._msufHealthRuntimeGradient == true or bgGrad
+    CompileHealthBackgroundPlan(frame, a)
+    if frame.healthBackgroundBar and frame.healthBackgroundBar.Show then
+        frame.healthBackgroundBar:Show()
+    end
+    if frame._msufHealthBackgroundFillMissing == true then
+        frame._msufHealthBackgroundNeedsValue = true
+        local healthEl = MSUF.UF and MSUF.UF.elements and MSUF.UF.elements.Health
+        local unit = frame.MSUFUnitKey or frame.unit
+        if healthEl and healthEl.Update and unit then
+            healthEl.Update(frame, "MSUF_BACKGROUND_VISUAL", unit)
+        end
+    end
+end
+
+local function SyncPowerBackgroundAlphaZero(frame, spec, pa)
+    if (issecretvalue and issecretvalue(pa)) or type(pa) ~= "number" then return end
+    local pHidden = pa <= 0
+    local wasHidden = frame._msufPowerBgAlphaZero == true
+    frame._msufPowerBgAlphaZero = pHidden or nil
+    if pHidden then
+        frame._msufPowerBgDynamic = nil
+        if frame.powerBarBG then frame.powerBarBG:Hide() end
+        return
+    end
+    if wasHidden then
+        local power = spec and spec.power
+        frame._msufPowerBgDynamic = (spec and spec.scope ~= "group" and power and power.enabled == true
+            and power.backgroundMatchHealth == true) and true or nil
+    end
+    if frame.powerBarBG and frame.targetPowerBar and frame.targetPowerBar._msufShown ~= false
+        and frame._msufClassPowerOocHidden ~= true then
+        frame.powerBarBG:Show()
+    end
+end
+
 local function MSUF_ApplyBarBackgroundVisual(frame)
     if not frame then return end
-    CompileHealthBackgroundPlan(frame)
     local spec = frame.MSUFSpec
     local hpTex = (spec and spec.health and spec.health.backgroundTexture) or (spec and spec.backgroundTexture)
     local powerTex = (spec and spec.power and spec.power.backgroundTexture) or (spec and spec.backgroundTexture) or hpTex
@@ -715,10 +789,16 @@ local function MSUF_ApplyBarBackgroundVisual(frame)
     local bars = (cache and cache.barsRef) or (MSUF_DB and MSUF_DB.bars)
 
     local r, gg, b, a, healthColorSecret = _MSUF_ResolveHealthBackgroundRGBA(frame, cache, gen, bars)
+    CompileHealthBackgroundPlan(frame, a)
+    SyncHealthBackgroundAlphaZero(frame, spec, a)
 
-    _MSUF_ApplyBgToTexture(frame, hpTex, frame.hpBarBG, "HP", r, gg, b, a, healthColorSecret)
+    local deadBgActive = frame._msufGFDeadBgState == true
+    if not deadBgActive then
+        _MSUF_ApplyBgToTexture(frame, hpTex, frame.hpBarBG, "HP", r, gg, b, a, healthColorSecret)
+    end
 
     local pr, pg, pb, pa, powerColorSecret = ResolvePowerBarBackgroundRGBA(frame, spec, cache, gen, bars)
+    SyncPowerBackgroundAlphaZero(frame, spec, pa)
 
     local shapedPower = frame.targetPowerBar and frame.targetPowerBar._msufPowerShapeActive == true
     if shapedPower then
@@ -731,11 +811,13 @@ local function MSUF_ApplyBarBackgroundVisual(frame)
         _MSUF_ApplyBgToTexture(frame, powerTex, frame.powerBarBG, "Power", pr, pg, pb, pa, powerColorSecret)
     end
 
-    if (not frame.hpBarBG) and (not frame.powerBarBG) and frame.bg then
+    if not deadBgActive and (not frame.hpBarBG) and (not frame.powerBarBG) and frame.bg then
         _MSUF_ApplyBgToTexture(frame, hpTex, frame.bg, "Frame", r, gg, b, a)
     end
-    MSUF_RefreshHealthBarBackgroundColor(
-        frame, "MSUF_BACKGROUND_VISUAL", frame.MSUFUnitKey or frame.unit, nil, nil, nil, true)
+    if not deadBgActive then
+        MSUF_RefreshHealthBarBackgroundColor(
+            frame, "MSUF_BACKGROUND_VISUAL", frame.MSUFUnitKey or frame.unit, nil, nil, nil, true)
+    end
 end
 
 ExportPublic("MSUF_ApplyBarBackgroundVisual", MSUF_ApplyBarBackgroundVisual)

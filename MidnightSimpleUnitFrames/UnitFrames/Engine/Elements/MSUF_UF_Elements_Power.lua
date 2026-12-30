@@ -271,7 +271,13 @@ local function SetShown(frame, shown)
     if shown then bar:Show() else bar:Hide() end
   end
   local bg = frame.powerBarBG
-  if bg then if shown and frame._msufClassPowerOocHidden ~= true then bg:Show() else bg:Hide() end end
+  if bg then
+    if shown and frame._msufClassPowerOocHidden ~= true and frame._msufPowerBgAlphaZero ~= true then
+      bg:Show()
+    else
+      bg:Hide()
+    end
+  end
   local trail = frame.powerLossTrail
   if trail then
     ForEachTrailSnapshot(trail, SetSnapshotShown, shown)
@@ -327,7 +333,7 @@ function Power.SetClassResourceOocHidden(frame, hidden)
   frame._msufClassPowerOocHidden = hidden or nil
   local bar, bg = frame.targetPowerBar, frame.powerBarBG
   SetClassResourceOocAlpha(bar, hidden)
-  if bg then bg:SetShown(not hidden and bar._msufShown == true) end
+  if bg then bg:SetShown(not hidden and bar._msufShown == true and frame._msufPowerBgAlphaZero ~= true) end
   SetClassResourceOocAlpha(bar and bar.MSUFPowerBorderHost, hidden or frame._msufPowerResourceMissing == true)
   local trail = frame.powerLossTrail
   if trail then
@@ -503,7 +509,7 @@ end
 local function ClassPowerAnchorWidth()
   local anchor = MSUF.Optional("MSUF_ClassPowerContainer")
   if not (anchor and anchor.GetWidth) then return nil end
-  if anchor._msufAnchorOnly == true then
+  if anchor._msufAnchorOnly == true or anchor._msufOocHidden == true then
     local width = Number(anchor:GetWidth(), nil)
     return width and width > 1 and width or nil
   end
@@ -657,6 +663,13 @@ local function ApplyBackgroundMedia(frame, power)
   local b = background and background.b or 0
   local ba = background and background.a or power and power.backgroundAlpha
     or frame.MSUFSpec and frame.MSUFSpec.backgroundAlpha or 0.72
+  local pHidden = type(ba) == "number" and ba <= 0
+  frame._msufPowerBgAlphaZero = pHidden or nil
+  if pHidden then
+    bg:Hide()
+  elseif frame.targetPowerBar and frame.targetPowerBar._msufShown ~= false and frame._msufClassPowerOocHidden ~= true then
+    bg:Show()
+  end
   local media = power and power.detached == true and DETACHED_SHAPE_TEXTURES[NormalizeShape(power.shape)]
   if media then
     -- The plain bar binds its art through BindBackgroundTexture, which keeps only this cache.
@@ -1081,40 +1094,7 @@ function Power.LayoutInline(frame, bar, power, height)
   bar:SetHeight(height)
 end
 
-function Power.Apply(frame, spec, sample)
-  if not frame.targetPowerBar then Power.Create(frame, spec) end
-  local bar = frame.targetPowerBar
-  frame.Power = bar
-  frame.powerBar = bar
-  frame.power = bar
-  local power = spec and spec.power or {}
-  -- Augmentation Evoker renders Ebon Might here instead of a power value. That
-  -- is a value/event/text decision only: geometry, media, border and layer stay
-  -- the ordinary Player Power configuration below.
-  local enabled = power.enabled == true
-  frame._msufPowerBgDynamic = (spec and spec.scope ~= "group" and enabled and power.backgroundMatchHealth == true) and true or nil
-  local ebonMight = enabled and PowerShowsEbonMight(frame) or nil
-  frame._msufPowerEbonMight = ebonMight
-  if not ebonMight and power.chunked == true and not frame.powerLossTrail then
-    EnsurePowerLossTrail(frame, bar, spec)
-  end
-  local h = tonumber(power.height) or 3
-  local detached = power.detached == true and true or nil
-  frame._msufPowerBarDetached = detached
-  if detached then
-    LayoutDetached(frame, bar, power, h, sample)
-  else
-    local wasDetached = bar._msufDetachedWidth
-    bar._msufDetachedClassAnchor = nil
-    bar._msufDetached = nil
-    bar._msufDetachedWidth = nil
-    local inlineLevel = frame.GetFrameLevel and ((frame:GetFrameLevel() or 1) + 1) or nil
-    if inlineLevel then SetPowerFrameLevel(bar, inlineLevel) end
-    Power.LayoutInline(frame, bar, power, h)
-    -- Attached again it is as wide as the frame.
-    if wasDetached then PowerWidthChanged(frame) end
-  end
-  local trail = ApplyPowerMedia(frame, bar, power, spec, detached)
+local function ApplyPowerOrientationAndFill(frame, bar, trail, power, spec)
   -- ApplyShapeMedia already set the axis for detached shapes.
   if bar.SetOrientation and bar._msufPowerShapeActive ~= true then
     local orientation = power.vertical == true and "VERTICAL" or "HORIZONTAL"
@@ -1158,6 +1138,46 @@ function Power.Apply(frame, spec, sample)
       end
     end
   end
+end
+
+function Power.Apply(frame, spec, sample)
+  if not frame.targetPowerBar then Power.Create(frame, spec) end
+  local bar = frame.targetPowerBar
+  frame.Power = bar
+  frame.powerBar = bar
+  frame.power = bar
+  local power = spec and spec.power or {}
+  -- Augmentation Evoker renders Ebon Might here instead of a power value. That
+  -- is a value/event/text decision only: geometry, media, border and layer stay
+  -- the ordinary Player Power configuration below.
+  local enabled = power.enabled == true
+  local bgAlpha = power.background and type(power.background.a) == "number" and power.background.a
+    or power.backgroundAlpha or (spec and spec.backgroundAlpha) or 0.72
+  frame._msufPowerBgDynamic = (spec and spec.scope ~= "group" and enabled and power.backgroundMatchHealth == true
+    and (type(bgAlpha) ~= "number" or bgAlpha > 0)) and true or nil
+  local ebonMight = enabled and PowerShowsEbonMight(frame) or nil
+  frame._msufPowerEbonMight = ebonMight
+  if not ebonMight and power.chunked == true and not frame.powerLossTrail then
+    EnsurePowerLossTrail(frame, bar, spec)
+  end
+  local h = tonumber(power.height) or 3
+  local detached = power.detached == true and true or nil
+  frame._msufPowerBarDetached = detached
+  if detached then
+    LayoutDetached(frame, bar, power, h, sample)
+  else
+    local wasDetached = bar._msufDetachedWidth
+    bar._msufDetachedClassAnchor = nil
+    bar._msufDetached = nil
+    bar._msufDetachedWidth = nil
+    local inlineLevel = frame.GetFrameLevel and ((frame:GetFrameLevel() or 1) + 1) or nil
+    if inlineLevel then SetPowerFrameLevel(bar, inlineLevel) end
+    Power.LayoutInline(frame, bar, power, h)
+    -- Attached again it is as wide as the frame.
+    if wasDetached then PowerWidthChanged(frame) end
+  end
+  local trail = ApplyPowerMedia(frame, bar, power, spec, detached)
+  ApplyPowerOrientationAndFill(frame, bar, trail, power, spec)
   bar._msufMinMax = nil
   bar._msufPowerValue = nil
   bar._msufPowerMax = nil

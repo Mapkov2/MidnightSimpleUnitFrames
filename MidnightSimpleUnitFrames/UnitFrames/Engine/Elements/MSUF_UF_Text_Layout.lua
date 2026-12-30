@@ -1212,9 +1212,11 @@ end
 -- Preserve the original phase order and secret gates; full rationale is in docs/uf-responsibility-notes.md.
 local function FinishTextFade(group)
   local overlay = group:GetParent()
-  overlay:SetAlpha(overlay._msufHoverTo)
-  overlay._msufHoverAlpha = overlay._msufHoverTo
+  local target = overlay._msufHoverTo
+  overlay:SetAlpha(target)
+  overlay._msufHoverAlpha = target
   overlay._msufHoverFading = nil
+  if target == 0 then overlay:Hide() end
 end
 
 local function StopTextFade(group)
@@ -1237,7 +1239,10 @@ local function ConfigureTextFade(overlay, fadeIn, fadeOut)
 end
 
 local function SetTextHoverAlpha(overlay, target, instant)
-  if target == 1 and overlay._msufHoverPending then Text.ResumeHoverText(overlay) end
+  if target == 1 then
+    if overlay.Show and not (overlay.IsShown and overlay:IsShown()) then overlay:Show() end
+    if overlay._msufHoverPending then Text.ResumeHoverText(overlay) end
+  end
   local group = overlay._msufHoverAnimation
   local current = overlay._msufHoverAlpha or 1
   if overlay._msufHoverFading then
@@ -1249,10 +1254,12 @@ local function SetTextHoverAlpha(overlay, target, instant)
     end
     group:Stop()
   elseif current == target then
+    if target == 0 and overlay.Hide and (not overlay.IsShown or overlay:IsShown()) then overlay:Hide() end
     return
   end
   local duration = not instant and (target == 1 and overlay._msufHoverFadeIn or overlay._msufHoverFadeOut) or 0
   if group and duration and duration > 0 and current ~= target then
+    if overlay.Show and not (overlay.IsShown and overlay:IsShown()) then overlay:Show() end
     overlay._msufHoverFrom, overlay._msufHoverTo = current, target
     local anim = overlay._msufHoverAnim
     if overlay._msufHoverAlpha ~= current then
@@ -1267,6 +1274,11 @@ local function SetTextHoverAlpha(overlay, target, instant)
   else
     overlay:SetAlpha(target)
     overlay._msufHoverAlpha = target
+    if target == 0 then
+      if overlay.Hide then overlay:Hide() end
+    elseif overlay.Show and not (overlay.IsShown and overlay:IsShown()) then
+      overlay:Show()
+    end
   end
 end
 

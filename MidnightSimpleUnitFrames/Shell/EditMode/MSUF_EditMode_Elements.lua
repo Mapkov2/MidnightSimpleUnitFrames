@@ -162,13 +162,14 @@ local function GetClassResourceFrame()
     local frame = MSUF.Optional("MSUF_ClassPowerContainer")
     if MSUF_UnitEditModeActive == true
         and (not frame or (frame.IsShown and not frame:IsShown()
-            and frame._msufAnchorOnly ~= true)) then
+            and frame._msufAnchorOnly ~= true and frame._msufOocHidden ~= true)) then
         MSUF.Require("MSUF_ClassPower_EnsureEditModeAnchor", CALLER)()
         frame = MSUF.Optional("MSUF_ClassPowerContainer")
     end
     if frame and frame.GetCenter and frame:GetCenter()
         and ((frame.IsShown and frame:IsShown())
-            or (MSUF_UnitEditModeActive == true and frame._msufAnchorOnly == true))
+            or (MSUF_UnitEditModeActive == true
+                and (frame._msufAnchorOnly == true or frame._msufOocHidden == true)))
     then return frame end
 end
 
