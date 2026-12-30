@@ -145,6 +145,16 @@ for _, case in ipairs({ { size = 30, scale = 100, color = { 1, 0, 0, 1 }, want =
     assert(Look(region) == case.want, ("Size %d, icon scale %d: the frame draws the number as %s, the preview as %s")
         :format(case.size, case.scale, Look(region), case.want))
     assert(single == "1", "a buff with one application shows \"" .. single .. "\" instead of 1")
+    if not classic then
+        for i = #h.widgets.frames, 1, -1 do
+            local button = h.widgets.frames[i]
+            local slot = button._msufA3SpellIndicatorSlot
+            if slot and slot.visual == "number" and slot.unit == "party1" then
+                assert(button.Icon == nil, "number indicator allocated an unused icon texture")
+                break
+            end
+        end
+    end
     local _, stacked = Live(3)
     assert(stacked == "3", "a buff with three applications shows \"" .. stacked .. "\"")
     if not classic then

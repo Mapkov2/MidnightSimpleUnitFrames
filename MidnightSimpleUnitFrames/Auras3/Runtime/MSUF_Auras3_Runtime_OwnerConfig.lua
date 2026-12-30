@@ -50,6 +50,15 @@ local function LaneUsesExactSpellIDs(lane)
     return cf ~= nil and (cf.includeSpellIDs ~= nil or cf.excludeSpellIDs ~= nil)
 end
 
+local function SensorRootUsesExactSpellIDs(sensorRoot)
+    local sensors = sensorRoot and sensorRoot.sensors
+    if type(sensors) ~= "table" then return false end
+    for i = 1, #sensors do
+        if LaneUsesExactSpellIDs(sensors[i]) then return true end
+    end
+    return false
+end
+
 -- One native owner per identity polarity: the container is the alpha sink of
 -- the Unit identity gate, so assist-gated cleanse visuals and the ungated
 -- "Any dispel type" / Purge / "cast by me" sensors can never share one.
@@ -154,8 +163,13 @@ local function BuildGroupAuraOwner(cfg, assistMode, includeFixed, rootKey, spell
     if spellRoot == nil and includeFixed and cfg.groupAssistGate ~= true then
         spellRoot = SpellIndicatorsRuntime.RootConfig(cfg)
     end
-    local slotLanes, flowLane, ownedLaneKeys, signatureParts
-    local keepPureTokens = assistMode == nil and sensorRoot ~= nil and not spellRoot
+    local slotLanes, flowLane, fallbackFlowLane, ownedLaneKeys, signatureParts
+    -- Sensors like Debuff Stripe inherit debuff candidateFilters (including
+    -- excludeSpellIDs/includeSpellIDs). Treat an already ID-bearing owner as
+    -- exact-ID capable and prefer absorbing an exact-ID flow lane so pure-token
+    -- lanes (e.g. Buffs) stay free of UNIT_FLAGS/UNIT_FACTION full refreshes.
+    local ownerHasExactIDs = spellRoot ~= nil or SensorRootUsesExactSpellIDs(sensorRoot)
+    local keepPureTokens = assistMode == nil and sensorRoot ~= nil and not ownerHasExactIDs
     local lanes = cfg.lanes
     local joinedBuff, joinedDebuff = MSUF.AuraConfig.CombinedAuraBarLanes(lanes)
     local order = A3._normalAuraLaneOrder
@@ -171,13 +185,22 @@ local function BuildGroupAuraOwner(cfg, assistMode, includeFixed, rootKey, spell
                     slotLanes[#slotLanes + 1] = lane
                     ownedLaneKeys = ownedLaneKeys or {}
                     ownedLaneKeys[lane.rootKey] = true
+                elseif ownerHasExactIDs then
+                    if exactIDs then
+                        if not flowLane then flowLane = lane end
+                    elseif not fallbackFlowLane then
+                        fallbackFlowLane = lane
+                    end
                 elseif not flowLane then
                     flowLane = lane
-                    ownedLaneKeys = ownedLaneKeys or {}
-                    ownedLaneKeys[lane.rootKey] = true
                 end
             end
         end
+    end
+    flowLane = flowLane or fallbackFlowLane
+    if flowLane then
+        ownedLaneKeys = ownedLaneKeys or {}
+        ownedLaneKeys[flowLane.rootKey] = true
     end
     if not sensorRoot and not spellRoot and not slotLanes and not flowLane then return nil end
 
@@ -294,7 +317,7 @@ end
 -- Without a sensor (or for exact-ID lanes left unowned by a pure sensor),
 -- consolidate whenever at least one max==1 slot shares with a flow lane or
 -- sibling max==1 slot (cutting redundant UNIT_AURA + PrivateAura listeners).
-local function BuildUnitAuraOwner(cfg, sensorRoot, identityMode, fallbackKey, exactOnly)
+local function BuildUnitAuraOwner(cfg, sensorRoot, identityMode, fallbackKey, filterMode)
     local lanes = cfg.lanes
     local joinedBuff, joinedDebuff = MSUF.AuraConfig.CombinedAuraBarLanes(lanes)
     local pureFlow, pureSlots, exactFlow, exactSlots
@@ -318,18 +341,24 @@ local function BuildUnitAuraOwner(cfg, sensorRoot, identityMode, fallbackKey, ex
         end
     end
     if sensorRoot then
+        if SensorRootUsesExactSpellIDs(sensorRoot) then
+            if not exactFlow and not exactSlots then return sensorRoot end
+            return PackUnitAuraOwner(sensorRoot.rootKey, sensorRoot.unit, sensorRoot, identityMode, exactFlow, exactSlots)
+        end
         if not pureFlow and not pureSlots then return sensorRoot end
         return PackUnitAuraOwner(sensorRoot.rootKey, sensorRoot.unit, sensorRoot, identityMode, pureFlow, pureSlots)
     end
-    if not exactOnly then
+    if filterMode ~= "exact" then
         local pureCount = (pureFlow and 1 or 0) + (pureSlots and #pureSlots or 0)
         if pureSlots and pureCount >= 2 then
             return PackUnitAuraOwner(fallbackKey, (pureFlow or pureSlots[1]).unit, nil, identityMode, pureFlow, pureSlots)
         end
     end
-    local exactCount = (exactFlow and 1 or 0) + (exactSlots and #exactSlots or 0)
-    if exactSlots and exactCount >= 2 then
-        return PackUnitAuraOwner(fallbackKey, (exactFlow or exactSlots[1]).unit, nil, identityMode, exactFlow, exactSlots)
+    if filterMode ~= "pure" then
+        local exactCount = (exactFlow and 1 or 0) + (exactSlots and #exactSlots or 0)
+        if exactSlots and exactCount >= 2 then
+            return PackUnitAuraOwner(fallbackKey, (exactFlow or exactSlots[1]).unit, nil, identityMode, exactFlow, exactSlots)
+        end
     end
     return nil
 end
@@ -357,9 +386,13 @@ local function GetNativeOwnerPlan(cfg)
         owners.DispelSensor = assistSensor and BuildUnitAuraOwner(cfg, assistSensor, "assist") or nil
         owners.DispelSensorNeutral = neutralSensor and BuildUnitAuraOwner(cfg, neutralSensor, nil) or nil
         owners.DispelSensorHostile = hostileSensor and BuildUnitAuraOwner(cfg, hostileSensor, "hostile") or nil
-        owners.UnitAuraNeutral = BuildUnitAuraOwner(cfg, nil, nil, "UnitAuraNeutral", neutralSensor ~= nil)
-        owners.UnitAuraAssist = BuildUnitAuraOwner(cfg, nil, "assist", "UnitAuraAssist", assistSensor ~= nil)
-        owners.UnitAuraHostile = BuildUnitAuraOwner(cfg, nil, "hostile", "UnitAuraHostile", hostileSensor ~= nil)
+        local function UnitFallbackMode(sensorRoot)
+            if not sensorRoot then return nil end
+            return SensorRootUsesExactSpellIDs(sensorRoot) and "pure" or "exact"
+        end
+        owners.UnitAuraNeutral = BuildUnitAuraOwner(cfg, nil, nil, "UnitAuraNeutral", UnitFallbackMode(neutralSensor))
+        owners.UnitAuraAssist = BuildUnitAuraOwner(cfg, nil, "assist", "UnitAuraAssist", UnitFallbackMode(assistSensor))
+        owners.UnitAuraHostile = BuildUnitAuraOwner(cfg, nil, "hostile", "UnitAuraHostile", UnitFallbackMode(hostileSensor))
     end
     for _, owner in pairs(owners) do
         for key in pairs(owner.ownedLaneKeys or {}) do plan.ownedLaneKeys[key] = true end

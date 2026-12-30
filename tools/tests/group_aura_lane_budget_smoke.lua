@@ -18,7 +18,11 @@ local world = MenuWorld.Open(root, flavor, { page = "home", keepFlush = true, be
     function m:GetUnit() return self.boundUnit end
     function m:SetEnabled(enabled) self.ownerEnabled = enabled enables = enables + 1 end
     function m:AddAuraGroup() creates = creates + 1 end
-    m.AddAuraSlot = m.AddAuraGroup
+    function m:AddAuraSlot(key, _, opts)
+        creates = creates + 1
+        self._testSlotOpts = self._testSlotOpts or {}
+        self._testSlotOpts[key] = opts
+    end
     local function WriteFilter() filterWrites = filterWrites + 1 end
     m.SetAuraSlotFilterString, m.SetAuraSlotCandidateFilters = WriteFilter, WriteFilter
     m.SetAuraGroupFilterString, m.SetAuraGroupCandidateFilters = WriteFilter, WriteFilter
@@ -198,6 +202,139 @@ for _, frame in ipairs(frames) do
     local geometry = assert(cfg.nativeOwnerPlan.owners.GroupAuraFlow).flowGeometry
     assert(geometry.max == buff.max + debuff.max and geometry.anchor == buff.anchor and geometry.size == buff.size,
         "combined aura bar flow lost the member's layout")
+end
+
+-- Engine Harmony: a Debuff Stripe sensor with exact-ID blacklist already carries
+-- excludeSpellIDs on GroupSlots, so matching exact-ID debuff lanes share that
+-- owner while pure-token buffs stay isolated from UNIT_FLAGS/UNIT_FACTION churn.
+do
+    local planFn = A3.Runtime.OwnerConfig.GetNativeOwnerPlan
+    local pureBuff = {
+        rootKey = "Buffs", unit = "raid1", enabled = true, max = 4, alpha = 1,
+        _msufA3StructuralSignature = "buff-pure",
+    }
+    local exactDebuff = {
+        rootKey = "Debuffs", unit = "raid1", enabled = true, max = 4, alpha = 1,
+        candidateFilters = { excludeSpellIDs = { [589] = true } },
+        _msufA3StructuralSignature = "debuff-exact",
+    }
+    local exactDebuffSlot = {
+        rootKey = "Debuffs", unit = "raid1", enabled = true, max = 1, alpha = 1,
+        candidateFilters = { excludeSpellIDs = { [589] = true } },
+        _msufA3StructuralSignature = "debuff-slot-exact",
+    }
+    local stripeSensor = {
+        enabled = true, unit = "raid1", kind = "debuffStripe", max = 1,
+        candidateFilters = { excludeSpellIDs = { [589] = true } },
+        _msufA3StructuralSignature = "stripe-exact", _msufA3LayoutSignature = "stripe-layout",
+    }
+    -- 1) Debuff Stripe with excludeSpellIDs absorbs exact-ID debuff flow and leaves pure buffs clean.
+    local cfg1 = {
+        group = true,
+        sensors = { debuffStripe = stripeSensor },
+        lanes = { buff = pureBuff, debuff = exactDebuff },
+    }
+    local plan1 = assert(planFn(cfg1))
+    local owner1 = assert(plan1.owners.GroupSlots)
+    assert(owner1.flowLane == exactDebuff, "Debuff Stripe owner did not absorb exact-ID debuff lane")
+    assert(plan1.ownedLaneKeys.Debuffs and not plan1.ownedLaneKeys.Buffs,
+        "pure buff lane was pulled into exact-ID Debuff Stripe container")
+
+    -- 2) Debuff Stripe with excludeSpellIDs absorbs single-slot exact-ID debuff (zero duplicate container).
+    local cfg2 = {
+        group = true,
+        sensors = { debuffStripe = stripeSensor },
+        lanes = { debuff = exactDebuffSlot },
+    }
+    local plan2 = assert(planFn(cfg2))
+    local owner2 = assert(plan2.owners.GroupSlots)
+    assert(owner2.slotLanes and owner2.slotLanes[1] == exactDebuffSlot and plan2.ownedLaneKeys.Debuffs,
+        "Debuff Stripe owner did not absorb exact-ID single-slot debuff lane")
+
+    -- 3) SpellIndicators root prefers exact-ID debuff flow over pure-token buff flow.
+    local origRootConfig = A3.SpellIndicators.RootConfig
+    A3.SpellIndicators.RootConfig = function()
+        return { unit = "raid1", _msufA3StructuralSignature = "si-exact" }
+    end
+    local cfg3 = {
+        group = true,
+        lanes = { buff = pureBuff, debuff = exactDebuff },
+    }
+    local plan3 = assert(planFn(cfg3))
+    A3.SpellIndicators.RootConfig = origRootConfig
+    local owner3 = assert(plan3.owners.GroupSlots)
+    assert(owner3.flowLane == exactDebuff and plan3.ownedLaneKeys.Debuffs and not plan3.ownedLaneKeys.Buffs,
+        "SpellIndicators owner pulled pure buffs instead of exact-ID debuffs")
+
+    -- Wave 4 A1 & B3: Dispel sensors never allocate button.Icon or call SetIcon; reuse calls ClearIcon & hides.
+    -- 0%-alpha dispel overlay/debuffStripe do not compile native sensors; 0%-alpha behind-bar debuff lane disables
+    -- lane compilation while leaving its filter metadata intact for Debuff Stripe.
+    local prevOverlay, prevOverlayA = conf.dispelOverlayEnabled, conf.dispelOverlayAlpha
+    local prevStripe, prevStripeA = conf.debuffStripeEnabled, conf.debuffStripeAlpha
+    local prevBehind, prevAlpha = auras.debuff.behindBar, auras.debuff.behindBarAlpha
+    conf.dispelOverlayEnabled, conf.dispelOverlayAlpha = true, 0.5
+    conf.debuffStripeEnabled, conf.debuffStripeAlpha = true, 0.6
+    GF.InvalidateCompiledSpecs("raid")
+    frames[1].MSUFSpec = GF.CompileSpec("raid", frames[1], "raid1")
+    assert(A3.RequestUnit("raid"))
+    local groupSlots = assert(frames[1].Auras.GroupSlots, "GroupSlots container missing for dispel overlay")
+    local initFn
+    for _, opts in pairs(groupSlots._testSlotOpts or {}) do
+        if type(opts) == "table" and type(opts.initializeFrame) == "function" then
+            initFn = opts.initializeFrame
+            break
+        end
+    end
+    assert(initFn, "missing dispel sensor initializeFrame callback")
+    local iconsBound, iconsCleared = 0, 0
+    local function MakeSensorBtn()
+        local b = env.CreateFrame("Frame", nil, frames[1])
+        local noop = function() end
+        for _, m in ipairs({ "SetDurationCooldown", "ClearDurationCooldown", "SetDurationBar", "ClearDurationBar",
+            "SetDurationText", "ClearDurationText", "SetApplicationCount", "ClearApplicationCount",
+            "AddDispelTypeTexture", "ClearDispelTypeTextures", "SetDispelTypeText", "ClearDispelTypeText",
+            "SetMouseClickEnabled", "SetMouseMotionEnabled", "SetCancelAuraButtons" }) do b[m] = noop end
+        b.SetIcon = function() iconsBound = iconsBound + 1 end
+        b.ClearIcon = function() iconsCleared = iconsCleared + 1 end
+        return b
+    end
+    local freshBtn = MakeSensorBtn()
+    initFn(freshBtn)
+    assert(freshBtn.Icon == nil and iconsBound == 0 and iconsCleared == 1,
+        "fresh dispel sensor must skip button.Icon allocation and SetIcon")
+    local reusedBtn = MakeSensorBtn()
+    local staleIcon = env.CreateFrame("Frame", nil, reusedBtn)
+    staleIcon:Show()
+    reusedBtn.Icon = staleIcon
+    initFn(reusedBtn)
+    assert(iconsBound == 0 and iconsCleared == 2 and not staleIcon:IsShown() and staleIcon:GetAlpha() == 0,
+        "reused dispel sensor must ClearIcon and hide stale button.Icon")
+
+    -- B3: 0% alpha disables dispelOverlay, debuffStripe, and behind-bar debuff lane without dropping debuff metadata.
+    conf.dispelOverlayAlpha = 0
+    conf.debuffStripeAlpha = 0
+    auras.debuff.behindBar, auras.debuff.behindBarAlpha = true, 0
+    GF.InvalidateCompiledSpecs("raid")
+    frames[1].MSUFSpec = GF.CompileSpec("raid", frames[1], "raid1")
+    assert(A3.RequestUnit("raid"))
+    local zCfg = frames[1].Auras._msufA3Config
+    assert(zCfg.sensors.dispelOverlay == nil, "0% alpha dispelOverlay must not compile a native sensor")
+    assert(zCfg.sensors.debuffStripe == nil, "0% alpha debuffStripe must not compile a native sensor")
+    assert(zCfg.lanes.debuff and not zCfg.lanes.debuff.enabled,
+        "0% alpha behind-bar debuff lane must disable native lane compilation")
+    -- Re-enabling debuffStripe at 0.5 while debuff lane stays 0% alpha must still inherit debuff filter metadata.
+    conf.debuffStripeAlpha = 0.5
+    GF.InvalidateCompiledSpecs("raid")
+    frames[1].MSUFSpec = GF.CompileSpec("raid", frames[1], "raid1")
+    assert(A3.RequestUnit("raid"))
+    assert(frames[1].Auras._msufA3Config.sensors.debuffStripe ~= nil,
+        "debuffStripe must still compile from disabled 0%-alpha debuff lane metadata")
+    conf.dispelOverlayEnabled, conf.dispelOverlayAlpha = prevOverlay, prevOverlayA
+    conf.debuffStripeEnabled, conf.debuffStripeAlpha = prevStripe, prevStripeA
+    auras.debuff.behindBar, auras.debuff.behindBarAlpha = prevBehind, prevAlpha
+    GF.InvalidateCompiledSpecs("raid")
+    frames[1].MSUFSpec = GF.CompileSpec("raid", frames[1], "raid1")
+    assert(A3.RequestUnit("raid"))
 end
 
 -- Before layout reuse and skipping absent owners this same Lua 5.1 fixture

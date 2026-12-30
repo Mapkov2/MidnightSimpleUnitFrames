@@ -181,7 +181,8 @@ local function CompileGroupLaneLayout(source, spec, kind, iconShape, requestedIc
     local spacing = ClampNumber(source[spec.spacingKey] or source.spacing, 1, 0, 64)
     local perRow = ClampNumber(source[spec.perRowKey] or source.perRow, spec.defaultPerRow, 1, 40)
     local maxCount = ClampNumber(source[spec.maxKey], spec.defaultMax, 0, 80)
-    local enabled = source.enabled ~= false and source[spec.showKey] == true and maxCount > 0
+    local alpha = Clamp01(source[spec.alphaKey], 1)
+    local enabled = source.enabled ~= false and source[spec.showKey] == true and maxCount > 0 and alpha > 0
     local debuffTypeBorderMode = kind == "debuff" and ReadGroupDebuffTypeBorderMode(source) or "OFF"
     local rawStrata = source[spec.strataKey]
     if issecretvalue(rawStrata) == true then rawStrata = nil end
@@ -208,7 +209,7 @@ local function CompileGroupLaneLayout(source, spec, kind, iconShape, requestedIc
         anchor = ReadAnchor(source, nil, spec.anchorKey, spec.defaultAnchor),
         layer = Round(ClampNumber(source[spec.layerKey], spec.defaultLayer, 0, 30)),
         strata = NormalizeFrameStrata(rawStrata, "AUTO"),
-        alpha = Clamp01(source[spec.alphaKey], 1),
+        alpha = alpha,
         sortMethod = NormalizeAuraSortMethod(source[spec.sortMethodKey]),
         durationBarHeight = ClampNumber(source[spec.durationBarHeightKey] or source.durationBarHeight, DEFAULT_SHARED.durationBarHeight, 1, 16),
         durationBarDisplay = NormalizeDurationBarDisplay(source[spec.durationBarDisplayKey] or source.durationBarDisplay, DEFAULT_SHARED.durationBarDisplay),

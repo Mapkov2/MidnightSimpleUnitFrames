@@ -352,12 +352,12 @@ local function PrepareDispelSensorButton(button, sensor, parentFrame, index, vis
     if not (button and sensor and parentFrame) then return false end
     ValidateNativeAuraButtonContract(button)
     button._msufA3NativeButton = true
-    local icon = button.Icon or PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK"))
-    button.Icon = icon
-    icon:ClearAllPoints()
-    icon:SetAllPoints(button)
-    icon:SetAlpha(0)
-    button:SetIcon(icon)
+    local icon = button.Icon
+    if icon then
+        icon:SetAlpha(0)
+        icon:Hide()
+    end
+    if button.ClearIcon then button:ClearIcon() end
     button:ClearApplicationCount()
     button:ClearDurationCooldown()
     button:ClearDurationText()

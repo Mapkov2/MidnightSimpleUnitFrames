@@ -89,12 +89,6 @@ end
 local function ApplyVisual(button, slot)
     if not (button and slot) then return end
     local icon = button.Icon
-    -- Display-as-Bar has no icon surface. Avoid allocating one after the native
-    -- duration StatusBar has already been installed in initializeFrame.
-    if not icon and slot.visual ~= "bar" then
-        icon = PixelLayoutRegion(button:CreateTexture(nil, "ARTWORK"))
-        button.Icon = icon
-    end
     if slot.hiddenVisual == true then
         -- AuraSlot visibility is secret-backed. Effect-only slots therefore
         -- keep alpha at one and hide only their icon regions; the descendant
@@ -119,7 +113,7 @@ local function ApplyVisual(button, slot)
         button:SetAlpha(slot.alpha or 1)
     end
     if slot.visual == "square" then
-        icon:SetAlpha(0)
+        if icon then icon:Hide() end
         local swatch = button._msufA3SpellIndicatorSwatch
         if not swatch then
             swatch = PixelLayoutRegion(visualOwner:CreateTexture(nil, "OVERLAY"))
@@ -138,14 +132,20 @@ local function ApplyVisual(button, slot)
         if icon then icon:Hide() end
     elseif slot.visual == "number" then
         if button._msufA3SpellIndicatorSwatch then button._msufA3SpellIndicatorSwatch:Hide() end
-        icon:Hide()
+        if icon then icon:Hide() end
     elseif slot.visual == "icon" then
         if button._msufA3SpellIndicatorSwatch then button._msufA3SpellIndicatorSwatch:Hide() end
+        if not icon then
+            icon = PixelLayoutRegion(visualOwner:CreateTexture(nil, "ARTWORK"))
+            icon:SetAllPoints(visualOwner)
+            button.Icon = icon
+        end
         icon:SetVertexColor(1, 1, 1, 1)
         icon:SetAlpha(1)
+        icon:Show()
     else
         if button._msufA3SpellIndicatorSwatch then button._msufA3SpellIndicatorSwatch:Hide() end
-        icon:Hide()
+        if icon then icon:Hide() end
     end
 end
 

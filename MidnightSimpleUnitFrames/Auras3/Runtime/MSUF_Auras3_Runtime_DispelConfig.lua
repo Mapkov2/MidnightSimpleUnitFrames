@@ -210,6 +210,11 @@ local function CompileDispelSensor(unit, frameSpec, groupMode, visual)
     if visual == "overlay" and not overlayOn then return nil end
     if visual == "corner" and not cornerSlots then return nil end
     if visual == "symbol" and not symbolOn then return nil end
+    local alpha = visual == "corner" and Clamp01(corner and corner.alpha, 1)
+        or (visual == "overlay" and Clamp01(groupMode and overlay.dispelOverlayAlpha or overlay.alpha, 0.35))
+        or (visual == "symbol" and Clamp01(symbol.alpha, 1))
+        or 1
+    if alpha <= 0 then return nil end
 
     local trigger = DispelSensorTrigger(border, overlay, symbol, groupMode, visual)
 
@@ -306,10 +311,7 @@ local function CompileDispelSensor(unit, frameSpec, groupMode, visual)
         style = visual == "overlay" and NormalizeDispelOverlayStyle(groupMode and overlay.dispelOverlayStyle or overlay.style)
             or (visual == "symbol" and symbolStyle)
             or "FULL",
-        alpha = visual == "corner" and Clamp01(corner and corner.alpha, 1)
-            or (visual == "overlay" and Clamp01(groupMode and overlay.dispelOverlayAlpha or overlay.alpha, 0.35))
-            or (visual == "symbol" and Clamp01(symbol.alpha, 1))
-            or 1,
+        alpha = alpha,
         thickness = ClampNumber(border and border.highlightThickness, 3, 1, 32),
         r = visual == "purge" and Clamp01(border and border.purgeR, 1) or nil,
         g = visual == "purge" and Clamp01(border and border.purgeG, 0.85) or nil,
@@ -335,6 +337,8 @@ end
 -- The stripe marks a member with a debuff that the group's Debuffs filter lets through, whether or not the icons are shown.
 local function CompileDebuffStripe(group, lane)
     if not (group and group.debuffStripeEnabled == true and lane) then return nil end
+    local alpha = Clamp01(group.debuffStripeAlpha, 0.6)
+    if alpha <= 0 then return nil end
     local edge = NormalizeDispelOverlayStyle(group.debuffStripeEdge)
     return {
         sensor = true,
@@ -349,7 +353,7 @@ local function CompileDebuffStripe(group, lane)
         visual = "overlay",
         target = "healthBar",
         style = edge == "FULL" and "BOTTOM" or edge,
-        alpha = Clamp01(group.debuffStripeAlpha, 0.6),
+        alpha = alpha,
         thickness = ClampNumber(group.debuffStripeHeight, 3, 1, 32),
         r = Clamp01(group.debuffStripeColorR, 0.8),
         g = Clamp01(group.debuffStripeColorG, 0.2),

@@ -497,6 +497,7 @@ local function NewEnvironment(opts)
         deps = deps,
         stats = stats,
         NewRegion = NewRegion,
+        NewAuraButton = NewAuraButton,
         SetSecret = function(v) secretAuras = v == true end,
         SetCombat = function(v) inCombat = v == true end,
         SetUtilCombat = function(v) utilInCombat = v == true end,
@@ -947,4 +948,28 @@ do
     assert(enableCalls == 1, "already-disabled owner must not call SetEnabled(false) again")
 end
 
-print("PASS auras3_batch_skip_and_perf_smoke: all 9 suites passed (12.1.7, 12.2.0, Forever)")
+-- 10. Non-icon SpellIndicators (square, number, hiddenVisual) skip Icon texture creation and SetIcon binding!
+do
+    local env = NewEnvironment({ secret = false, combat = false })
+    C_StringUtil = { CreateNumericRuleFormatter = function() return { SetBreakpoints = function() end } end }
+    for _, case in ipairs({
+        { name = "square", lane = { kind = "spellIndicator", visual = "square", size = 14, buttonWidth = 14, buttonHeight = 14, alpha = 1, showTooltip = false } },
+        { name = "number", lane = { kind = "spellIndicator", visual = "number", size = 18, buttonWidth = 18, buttonHeight = 18, alpha = 1, showTooltip = false, showStacks = true, stackSize = 14, color = { 1, 1, 1, 1 } } },
+        { name = "hiddenVisual", lane = { kind = "spellIndicator", visual = "icon", hiddenVisual = true, size = 18, buttonWidth = 18, buttonHeight = 18, alpha = 1, showTooltip = false } },
+    }) do
+        local beforeIcons = env.stats.iconsBound
+        local btn = env.NewAuraButton(nil)
+        env.deps.ButtonVisuals.PrepareAuraButton(btn, case.lane, 1)
+        assert(btn.Icon == nil, case.name .. " indicator must not allocate button.Icon")
+        assert(env.stats.iconsBound == beforeIcons, case.name .. " indicator must not call SetIcon")
+    end
+    local iconBtn = env.NewAuraButton(nil)
+    local beforeIcons = env.stats.iconsBound
+    env.deps.ButtonVisuals.PrepareAuraButton(iconBtn, {
+        kind = "spellIndicator", visual = "icon", size = 18, buttonWidth = 18, buttonHeight = 18, alpha = 1, showTooltip = false,
+    }, 1)
+    assert(iconBtn.Icon ~= nil and env.stats.iconsBound == beforeIcons + 1,
+        "icon indicator must still allocate and bind button.Icon")
+end
+
+print("PASS auras3_batch_skip_and_perf_smoke: all 10 suites passed (12.1.7, 12.2.0, Forever)")

@@ -507,8 +507,10 @@ function PrepareStage.PrepareIcon(button, lane, index, visualOwner, fresh)
     local spellIndicatorBar = lane.kind == "spellIndicator" and lane.visual == "bar"
     local barOnly = spellIndicatorBar
         or (lane.showDurationBar == true and lane.durationBarDisplay == "BAR_ONLY")
+    local noIcon = barOnly
+        or (lane.kind == "spellIndicator" and (lane.hiddenVisual == true or lane.visual ~= "icon"))
     local icon = button.Icon
-    if barOnly then
+    if noIcon then
         if not fresh then button:ClearIcon() end
         if icon then
             icon:SetAlpha(0)
