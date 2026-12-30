@@ -227,6 +227,19 @@ local function NativeFrame(frame, state, tracker)
     end
 end
 SyncNative = function()
+    if not next(muted) then
+        local wantMute = false
+        if enabled then
+            for _, id in ipairs(Bars.Order) do
+                local state = Bars.States[id]
+                if state.enabled and state.active and state.hideBlizzard then
+                    wantMute = true
+                    break
+                end
+            end
+        end
+        if not wantMute then return end
+    end
     nativeGeneration = nativeGeneration + 1
     local container = MirrorTimerContainer
     local mirrors = container and container.mirrorTimers

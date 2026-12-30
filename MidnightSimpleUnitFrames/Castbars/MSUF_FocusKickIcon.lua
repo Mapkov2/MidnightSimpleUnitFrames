@@ -97,7 +97,10 @@ local function DetachTimeDriver()
         source._msufForceLuaTimeTextFollower = nil
         iconFrame._msufTimeFollowerSource = nil
 
-        if source.MSUF_castActive == true
+        if source._msufFocusKickSuppressed == true then
+            if Manager and Manager.UnregisterCastbar then Manager.UnregisterCastbar(source) end
+            if source.Hide then source:Hide() end
+        elseif source.MSUF_castActive == true
             and runtime and runtime.PrepareWork
         then
             runtime:PrepareWork(source)
@@ -159,6 +162,9 @@ local function AttachTimeDriver(state)
     source._msufTimeTextFollower = iconFrame.timeText
     source._msufForceLuaTimeTextFollower = true
     iconFrame._msufTimeFollowerSource = source
+    if source._msufFocusKickSuppressed == true and source.Cast and (not source.IsShown or not source:IsShown()) then
+        source:Cast(state)
+    end
     if runtime and runtime.PrepareWork then runtime:PrepareWork(source) end
     Manager.RegisterCastbar(source)
 

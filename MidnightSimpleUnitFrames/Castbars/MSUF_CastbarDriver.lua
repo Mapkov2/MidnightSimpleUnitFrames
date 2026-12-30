@@ -120,6 +120,7 @@ local ACTIVE_LIFECYCLE_EVENTS = {
 
 local SetCastLifecycleActive
 local HandleUnitDeathEvent
+local ResolveCastState
 
 -- Target/focus token changes are owned by the permanent driver events, while
 -- dead/ghost and disconnect events are needed only for the short lifetime of
@@ -569,13 +570,98 @@ local function CastbarAlreadyIdle(frame)
     return true
 end
 
+local function ShouldSkipVisualCast(frame, state)
+    if not (frame ~= nil and frame._msufFocusKickSuppressed == true and frame._msufTimeTextFollower == nil) then
+        return false
+    end
+    -- Keep the visual driver (at alpha 0) when an active cast has no native
+    -- DurationObject (Classic or fallback clients where FocusKickIcon attaches
+    -- its Lua time-text follower after PublishState).
+    if state ~= nil and state.active == true and state.durationObj == nil then
+        local seq = state.spellSequenceID
+        if not (type(seq) == "number" and frame._msufLastDurationSeq == seq and frame._msufLastDurationObj ~= nil) then
+            return false
+        end
+    end
+    return true
+end
+
+local function SyncSuppressedCastState(frame, state, alreadyBuilt)
+    local hasSpell, durationObj
+    if state ~= nil or not alreadyBuilt then
+        state, hasSpell, durationObj = ResolveCastState(frame, state)
+    else
+        frame._msufActiveCastBarID = nil
+        frame._msufLastDurationSeq = nil
+        frame._msufLastDurationObj = nil
+    end
+    local active = hasSpell == true and CastStateActive(state)
+    frame.MSUF_castActive = active
+    frame.MSUF_isChanneled = active and state.castType == "CHANNEL" or false
+    frame.MSUF_durationObj = active and durationObj or nil
+    if active then
+        frame.isNotInterruptible = state.isNotInterruptible
+        frame._msufApiNotInterruptibleRaw = state.apiNotInterruptibleRaw
+        if frame.hideTimer then
+            frame._msufHideToken = (frame._msufHideToken or 0) + 1
+            frame.hideTimer = nil
+        end
+        frame.succeededTimer = nil
+        if frame.isEmpower then ClearEmpowerState(frame) end
+        local castState = frame._msufCastState or {}
+        frame._msufCastState = castState
+        castState.unit = frame.unit
+        castState.key = frame._msufBarKey or frame.unit
+        castState.active = true
+        castState.phase = state.castType or "CAST"
+        castState.castType = state.castType
+        castState.spellName = state.spellName
+        castState.text = state.text
+        castState.icon = state.icon
+        castState.spellId = state.spellId
+        castState.castGUID = state.castGUID
+        castState.castBarID = state.castBarID
+        castState.durationObj = durationObj
+        castState.startTimeMS = state.startTimeMS
+        castState.endTimeMS = state.endTimeMS
+        castState.isNotInterruptible = state.isNotInterruptible
+        castState.apiNotInterruptibleRaw = state.apiNotInterruptibleRaw
+        castState.isEmpowered = state.isEmpowered
+        castState.numEmpowerStages = state.numEmpowerStages
+        castState.holdAtMaxTimeMS = state.holdAtMaxTimeMS
+        castState.holdUntil = nil
+        SetCastLifecycleActive(frame, true)
+    else
+        frame.isNotInterruptible = nil
+        frame._msufApiNotInterruptibleRaw = nil
+        frame.MSUF_kickInterruptibleConfirmed = nil
+        if frame._msufCastState then
+            frame._msufCastState.active = false
+            frame._msufCastState.durationObj = nil
+        end
+        SetCastLifecycleActive(frame, false)
+    end
+    if KickReady.KickReady_RefreshFrame then
+        KickReady.KickReady_RefreshFrame(frame, active and state or nil)
+    end
+    if frame.IsShown and frame:IsShown() then
+        ClearFrameOnUpdate(frame)
+        frame:Hide()
+    end
+    return state, active
+end
+
 --- Shows an active cast the driver re-read outside the cast's own START event
 --- (stop and start re-checks, the end of a hold, a target or focus swap) and
 --- tells the engine subscribers, as RefreshFromEngine does: the focus-kick icon
 --- learns of a cast only through PublishState.
 local function ShowActiveState(frame, state)
     StoreActiveStateIdentity(frame, state)
-    frame:Cast(state)
+    if ShouldSkipVisualCast(frame, state) then
+        state = SyncSuppressedCastState(frame, state, false)
+    else
+        frame:Cast(state)
+    end
     PublishState(frame, state)
 end
 
@@ -599,6 +685,11 @@ local function RefreshFromEngine(frame, event)
 
     local state = BuildState(frame)
     local active = StoreActiveStateIdentity(frame, state)
+    if ShouldSkipVisualCast(frame, active and state or nil) then
+        local syncedState, syncedActive = SyncSuppressedCastState(frame, active and state or nil, true)
+        PublishState(frame, syncedState or state, event)
+        return syncedState or state, syncedActive == true
+    end
     local name = active and state.spellName
     if (not active or (not toPlainIsSecret(name) and name == nil)) and CastbarAlreadyIdle(frame) then
         PublishState(frame, state, event)
@@ -1030,7 +1121,8 @@ local function ScheduleStopConfirmation(frame, castType)
 end
 
 HandleUnitDeathEvent = function(frame, event)
-    if frame.MSUF_castActive ~= true or frame.interrupted or not frame:IsShown() then return end
+    if frame.MSUF_castActive ~= true or frame.interrupted
+        or (not frame:IsShown() and not ShouldSkipVisualCast(frame)) then return end
 
     local unit = frame.unit
     local exists, dead, connected
@@ -1265,14 +1357,28 @@ end
 --- INTERRUPTIBLE / NOT_INTERRUPTIBLE: the bar tint and the published state.
 local function SetInterruptibility(frame, event, eventUnit, notInterruptible)
     if eventUnit ~= frame.unit then return end
+    local skipVisual = ShouldSkipVisualCast(frame)
+    local state = frame._msufCastState
+    if skipVisual and not (state and state.active == true) then
+        local built = BuildState(frame)
+        if CastStateActive(built) then
+            SyncSuppressedCastState(frame, built, true)
+            state = frame._msufCastState or built
+        end
+    end
     frame.isNotInterruptible = notInterruptible
     frame.MSUF_kickInterruptibleConfirmed = not notInterruptible
     frame._msufApiNotInterruptibleRaw = notInterruptible
-    if frame.UpdateColorForInterruptible then Utils.CB_ApplyColor(frame) end
-    local state = frame._msufCastState
     if state then
         state.isNotInterruptible = notInterruptible
         state.apiNotInterruptibleRaw = notInterruptible
+    end
+    if skipVisual then
+        if KickReady.KickReady_RefreshFrame then
+            KickReady.KickReady_RefreshFrame(frame, (state and state.active == true) and state or nil)
+        end
+    elseif frame.UpdateColorForInterruptible then
+        Utils.CB_ApplyColor(frame)
     end
     PublishState(frame, state, event)
 end
@@ -1422,7 +1528,7 @@ end
 --- castBarID and the raw interruptibility) and the cast's duration object: a
 --- re-read of the same cast (same sequence) may come without one, the frame
 --- keeps it per sequence. Returns state, hasSpell, durationObj.
-local function ResolveCastState(frame, state)
+ResolveCastState = function(frame, state)
     local hasSpell = CastStateHasSpell(state)
     if not (hasSpell and state.unit == frame.unit) then
         state = BuildState(frame)
@@ -1589,6 +1695,19 @@ local function InstallDriverCastMethods(frame)
         self.MSUF_castActive = false
         self.MSUF_kickInterruptibleConfirmed = nil
         if KickReady.KickReady_RefreshFrame then KickReady.KickReady_RefreshFrame(self, nil) end
+        if ShouldSkipVisualCast(self) then
+            SetCastLifecycleActive(self, false)
+            self.interrupted = nil
+            self.MSUF_isChanneled = false
+            self.MSUF_durationObj = nil
+            self._msufActiveCastBarID = nil
+            if self._msufCastState then
+                self._msufCastState.active = false
+                self._msufCastState.durationObj = nil
+            end
+            self:Hide()
+            return
+        end
         local configUnit = CastbarConfigUnitKey(self.unit)
         local unitDB = (configUnit and Config.Read()[configUnit]) or nil
         if unitDB and unitDB.showInterrupt == false then

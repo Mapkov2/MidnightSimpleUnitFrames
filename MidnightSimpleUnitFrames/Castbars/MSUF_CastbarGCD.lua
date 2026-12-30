@@ -202,6 +202,35 @@ local function BindIdleDuration(statusBar)
     idleDuration:Reset()
     statusBar:SetTimerDuration(idleDuration)
 end
+local function SetDetachedVisualsShown(frame, shown)
+    if frame._msufDetachedVisualShown == shown then return end
+    frame._msufDetachedVisualShown = shown
+    frame.statusBar:SetShown(shown)
+    local outline = frame._msufOutlineHost
+    if outline then
+        if shown then
+            if outline._msufHiddenByGCDIdle then
+                outline._msufHiddenByGCDIdle = nil
+                outline:Show()
+            end
+        elseif outline:IsShown() then
+            outline._msufHiddenByGCDIdle = true
+            outline:Hide()
+        end
+    end
+    local rounded = frame._msufRoundedCastbarOutlineHost
+    if rounded then
+        if shown then
+            if rounded._msufHiddenByGCDIdle then
+                rounded._msufHiddenByGCDIdle = nil
+                rounded:Show()
+            end
+        elseif rounded:IsShown() then
+            rounded._msufHiddenByGCDIdle = true
+            rounded:Hide()
+        end
+    end
+end
 RefreshDetached = function(layout, general)
     local g = general or GeneralDB()
     if not g then return end
@@ -258,6 +287,7 @@ RefreshDetached = function(layout, general)
         frame:SetAlpha(targetAlpha)
         frame._msufDetachedAlpha = targetAlpha
     end
+    SetDetachedVisualsShown(frame, shown)
     if not frame._msufDetachedShown or not frame:IsShown() then
         frame:Show()
         frame._msufDetachedShown = true

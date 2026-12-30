@@ -40,9 +40,15 @@ local function SetFocusCastbarSuppressed(suppressed)
     local focusCastbar = Frames.focus
     if not (focusCastbar and focusCastbar.SetAlpha) then return end
 
+    local wasSuppressed = focusCastbar._msufFocusKickSuppressed == true
     focusCastbar._msufFocusKickSuppressed = suppressed and true or nil
     if suppressed then
         focusCastbar:SetAlpha(0)
+        if focusCastbar._msufTimeTextFollower == nil then
+            local manager = Castbars.Manager
+            if manager and manager.UnregisterCastbar then manager.UnregisterCastbar(focusCastbar) end
+            if focusCastbar.Hide then focusCastbar:Hide() end
+        end
         return
     end
     -- Releasing the source frame returns it to the range-fade alpha, not to 1.
@@ -51,6 +57,13 @@ local function SetFocusCastbarSuppressed(suppressed)
         applyRangeAlpha(focusCastbar, nil, true)
     else
         focusCastbar:SetAlpha(1)
+    end
+    if wasSuppressed and focusCastbar._msufDriverEventsRegistered == true
+        and Castbars.Driver and Castbars.Driver.ShowState and Engine.BuildCastState then
+        local activeState = Engine.BuildCastState("focus")
+        if activeState and activeState.active then
+            Castbars.Driver.ShowState(focusCastbar, activeState)
+        end
     end
 end
 

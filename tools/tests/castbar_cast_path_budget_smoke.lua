@@ -253,4 +253,123 @@ if #churn > 0 then failures[#failures + 1] = "per-cast fields re-inserted every 
 if #failures > 0 then
     error("castbar cast path over budget:\n  " .. table.concat(failures, "\n  "), 0)
 end
+
+-- Wave 4 B4: Focus-Kick state-only mode skips visual frame:Cast when focus castbar is suppressed
+-- without a time-text follower, while keeping secret interruptibility, castBarID, KickReady,
+-- interruptibility updates, lifecycle death handling, and Classic/fallback behavior intact.
+do
+    local focus = env.MSUF.Castbars.Frames.Get("focus") or target
+    local unitKey = focus == target and "target" or "focus"
+    local origCast = focus.Cast
+    local kickReady = env.MSUF.Castbars.KickReady
+    local origKickRefresh = kickReady and kickReady.KickReady_RefreshFrame
+    local visualCasts, published, interruptedEvents, kickRefreshes = 0, 0, 0, 0
+    local lastState, lastEvent
+    focus.Cast = function(self, ...)
+        visualCasts = visualCasts + 1
+        return origCast(self, ...)
+    end
+    if kickReady and origKickRefresh then
+        kickReady.KickReady_RefreshFrame = function(fr, st, ...)
+            if fr == focus then kickRefreshes = kickRefreshes + 1 end
+            return origKickRefresh(fr, st, ...)
+        end
+    end
+    local engine = env.MSUF and env.MSUF.Castbars and env.MSUF.Castbars.Engine
+    local subFn = function(state, event)
+        published = published + 1
+        lastState, lastEvent = state, event
+        if event == "UNIT_SPELLCAST_INTERRUPTED" then interruptedEvents = interruptedEvents + 1 end
+    end
+    if engine and engine.Subscribe then engine:Subscribe(unitKey, subFn) end
+
+    -- 1. Visible Cast A (castBarID 40), then suppress, then Cast B (secret, castBarID 41):
+    -- must skip visual Cast, not throw on secret apiNotInterruptibleRaw, update _msufActiveCastBarID,
+    -- refresh KickReady, and reject late Cast A interrupt while accepting Cast B interrupt.
+    world.secretCasts = false
+    Cast(unitKey, 2.0, 40)
+    world:Fire(focus, "UNIT_SPELLCAST_START", unitKey, nil, 133, 40)
+    assert(focus._msufActiveCastBarID == 40, "visible cast A must store active castBarID 40")
+    visualCasts, published, interruptedEvents, kickRefreshes = 0, 0, 0, 0
+
+    focus._msufFocusKickSuppressed = true
+    focus._msufTimeTextFollower = nil
+    focus:Hide()
+    world.casting[unitKey] = nil
+    local startMS = math.floor(world.clock * 1000)
+    world.secretCasts = true
+    world.channeling[unitKey] = { name = "Mind Flay", startMS = startMS, endMS = startMS + 2000, spellID = 15407, castBarID = 41 }
+    world:Fire(focus, "UNIT_SPELLCAST_CHANNEL_START", unitKey, nil, 15407, nil, 41)
+    assert(visualCasts == 0 and not focus:IsShown() and focus.MSUF_castActive == true and focus.MSUF_isChanneled == true,
+        "suppressed secret channel must skip visual Cast while tracking active channel state")
+    assert(focus._msufActiveCastBarID == 41, "suppressed cast B must replace stale castBarID 40 with 41")
+    assert(not (kickReady and origKickRefresh) or kickRefreshes > 0, "suppressed cast must refresh KickReady")
+    assert(not (engine and engine.Subscribe) or published > 0, "suppressed secret cast must publish state to subscribers")
+
+    -- 2. Interruptibility transitions during suppressed cast publish active state, sync flags AND refresh KickReady
+    -- (including when _msufCastState was nil before the interruptibility event).
+    local kickBefore = kickRefreshes
+    focus._msufCastState = nil
+    world:Fire(focus, "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", unitKey)
+    assert(lastEvent == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" and lastState and lastState.active == true
+        and lastState.isNotInterruptible == true and focus.isNotInterruptible == true
+        and focus.MSUF_kickInterruptibleConfirmed == false and focus._msufApiNotInterruptibleRaw == true,
+        "NOT_INTERRUPTIBLE must rebuild missing state and publish updated active cast state")
+    assert(not (kickReady and origKickRefresh) or kickRefreshes > kickBefore,
+        "NOT_INTERRUPTIBLE in state-only mode must refresh KickReady")
+    kickBefore = kickRefreshes
+    world:Fire(focus, "UNIT_SPELLCAST_INTERRUPTIBLE", unitKey)
+    assert(lastEvent == "UNIT_SPELLCAST_INTERRUPTIBLE" and lastState and lastState.active == true
+        and lastState.isNotInterruptible == false and focus.isNotInterruptible == false
+        and focus.MSUF_kickInterruptibleConfirmed == true and focus._msufApiNotInterruptibleRaw == false,
+        "INTERRUPTIBLE must publish active state with isNotInterruptible == false and confirmed == true")
+    assert(not (kickReady and origKickRefresh) or kickRefreshes > kickBefore,
+        "INTERRUPTIBLE in state-only mode must re-register KickReady")
+
+    -- 3. Late Cast A interrupt (castBarID 40) must be ignored; Cast B (41) must interrupt cleanly.
+    world:Fire(focus, "UNIT_SPELLCAST_CHANNEL_STOP", unitKey, nil, 133, "Player-1", 40)
+    assert(focus.MSUF_castActive == true and interruptedEvents == 0, "late Cast A interrupt must not end Cast B")
+    world.channeling[unitKey] = nil
+    world:Fire(focus, "UNIT_SPELLCAST_CHANNEL_STOP", unitKey, nil, 15407, "Player-1", 41)
+    assert(visualCasts == 0 and not focus:IsShown() and focus.MSUF_castActive == false,
+        "suppressed channel interrupt must reset state without showing castbar")
+    assert(not (engine and engine.Subscribe) or interruptedEvents == 1,
+        "suppressed channel interrupt must publish UNIT_SPELLCAST_INTERRUPTED")
+
+    -- 4. Unit death during suppressed cast ends cast via lifecycle events even while hidden.
+    world.secretCasts = false
+    Cast(unitKey, 2.0, 42)
+    world:Fire(focus, "UNIT_SPELLCAST_START", unitKey, nil, 133, 42)
+    assert(focus.MSUF_castActive == true and focus:IsEventRegistered("UNIT_FLAGS"),
+        "suppressed active cast must register lifecycle death events")
+    world.dead[unitKey] = true
+    world:Fire(focus, "UNIT_FLAGS", unitKey)
+    world.dead[unitKey] = nil
+    assert(focus.MSUF_castActive == false, "unit death during suppressed cast must terminate active state")
+
+    -- 5. Classic / missing durationObj fallback keeps visual Cast active even before follower attaches.
+    local driver = env.MSUF.Castbars.Driver
+    local nowMS = math.floor(world.clock * 1000)
+    driver.ShowState(focus, {
+        active = true, unit = unitKey, castType = "CAST",
+        spellName = "Fireball", text = "Fireball", icon = 135812, spellId = 133, castBarID = 43,
+        startTimeMS = nowMS, endTimeMS = nowMS + 1500, durationObj = nil,
+    })
+    assert(visualCasts > 0, "missing native durationObj must keep visual Cast active for Lua time-text follower")
+
+    -- 6. Explicit time-text follower fallback keeps visual Cast active even with native durationObj.
+    visualCasts = 0
+    focus._msufTimeTextFollower = {}
+    Cast(unitKey, 1.5, 44)
+    world:Fire(focus, "UNIT_SPELLCAST_START", unitKey, nil, 133, 44)
+    assert(visualCasts > 0, "time-text follower fallback must keep visual Cast active")
+
+    focus._msufTimeTextFollower = nil
+    focus._msufFocusKickSuppressed = nil
+    focus.Cast = origCast
+    if kickReady and origKickRefresh then kickReady.KickReady_RefreshFrame = origKickRefresh end
+    if engine and engine.Unsubscribe then engine:Unsubscribe(unitKey, subFn) end
+    world.casting[unitKey] = nil
+    world:Fire(focus, "UNIT_SPELLCAST_STOP", unitKey, nil, 133, 44)
+end
 print(("castbar_cast_path_budget_smoke: ok (%d cast paths within instruction, byte and native budgets)"):format(#measured))

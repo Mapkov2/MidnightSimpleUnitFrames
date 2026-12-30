@@ -197,7 +197,13 @@ local function RenderRoundedOutline(frame, _, thickness, red, green, blue, alpha
     for index = thickness + 1, #stack do
         if stack[index] then stack[index]:Hide() end
     end
-    host:Show()
+    if frame._msufDetachedVisualShown == false then
+        host._msufHiddenByGCDIdle = true
+        host:Hide()
+    else
+        host._msufHiddenByGCDIdle = nil
+        host:Show()
+    end
     frame._msufRoundedCastbarActive = true
     return true
 end
