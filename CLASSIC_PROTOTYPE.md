@@ -978,22 +978,6 @@ menu look (`classicGlass`, `midnight`, `midnightDark`, `tinted`). All looks are
 selectable on every client; only a fresh profile's default differs, Classic
 Glass on `Forever` and Midnight elsewhere.
 
-The four golden parity smokes (`health_background_sample_parity_smoke`,
-`health_runtime_equivalence_smoke`, `text_runtime_value_parity_smoke` and
-`castbar_tint_parity_smoke`) compare the current source with observable
-behavior recorded in `.github/scripts/golden/<smoke>.golden` (the files were
-recorded from the last Retail commit before the cutover). Native arguments,
-order, displayed values, call and allocation counts must stay equal, and Lua
-instruction and secret-probe counts may not exceed the recorded ones. Logs are
-stored as chunk digests (`.github/scripts/golden_baseline.lua`), so a failure
-names the first differing chunk and shows its current lines. Their rows pass
-only `{root/}`. A change that is meant to alter observable behavior re-records
-the file from the source whose behavior is now intended, and the golden diff is
-reviewed like any other behavior change: `lua .github/scripts/auras3_test_driver.lua
-.github/scripts/<smoke>.lua <repo> <source root> record "<label>"`. With a source
-root and no `record` the smoke compares against that live tree instead of the
-golden file.
-
 Every tracked smoke either has a row in `tools/classic-gate-smokes.tsv` or is
 listed with a recorded reason in `$retiredSmokes` in
 `tools/test-classic-prototype.ps1`. `Invoke-GateSmoke` records each smoke it
