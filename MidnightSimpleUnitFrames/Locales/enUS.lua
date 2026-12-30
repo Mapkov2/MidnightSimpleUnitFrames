@@ -14,9 +14,9 @@ L = L or (MSUF.RegisterLocale and MSUF.RegisterLocale("enUS")) or (MSUF.L or {})
 if not live then
 L["Path"] = "Path"
 L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."] = "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file."
-L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead."] = "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead."
-L["All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."] = "All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."
-L["Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture."] = "Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture."
+L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py from the MSUF GitHub page."] = "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py from the MSUF GitHub page."
+L["All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."] = "All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."
+L["Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py from the MSUF GitHub page and select MSUF Local under Texture."] = "Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py from the MSUF GitHub page and select MSUF Local under Texture."
 L["Health Label"] = "Health Label"
 L["Power Label"] = "Power Label"
 L["Short Label"] = "Short Label"

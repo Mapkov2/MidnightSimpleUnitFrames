@@ -26,11 +26,11 @@ local CORE = {
     "This deletes the profile backup '%s' for good.", "Reset group position", "Copied group size",
 }
 local MENU = {
-    "All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.",
-    "Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py and select MSUF Local under Texture.",
+    "All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW.",
+    "Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py from the MSUF GitHub page and select MSUF Local under Texture.",
     "Path",
     "Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. MSUF cannot check the file.",
-    "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py instead.",
+    "Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py from the MSUF GitHub page.",
     -- Editor tiles, layer overview, preview bar and window
     "By health", "One color", "Incoming rez", "PvP flag", "Race", "Same on all frames", "Click: this frame follows All frames again.",
     "Click: this frame follows All frames again. Right-click: show it in All frames.",
