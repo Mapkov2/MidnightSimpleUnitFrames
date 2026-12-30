@@ -2276,3 +2276,5 @@ menu2.opt.castbar.global.timers.breath.anchor	oxygen meter underwater diving tim
 menu2.opt.castbar.global.timers.countdown.anchor	pull timer pulltimer raid party placement boss attach player dock target pin focus
 menu2.opt.castbar.global.timers.fatigue.anchor	exhaustion meter deep water open sea out bounds return timer dock player attach target pin focus
 menu2.opt.castbar.global.timers.feign.anchor	hunter timer play dead fake death duration move fd remaining time dock player attach target pin focus
+menu2.classpower.advanced.resource.extras.marks.select	marker threshold divider tick line select breakpoint power bar
+menu2.profile.tools.profiles.inspector.revert	undo reset restore default discard single option roll back previous value

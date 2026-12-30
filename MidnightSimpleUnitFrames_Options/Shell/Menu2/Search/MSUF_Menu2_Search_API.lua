@@ -349,8 +349,9 @@ local gameplaySwitches = {
     ["gameplay.enableCombatStateText"] = "enableCombatStateText",
     ["gameplay.enableCombatCrosshair"] = "enableCombatCrosshair",
 }
--- A control can be shared by several settings. Keep all its views in the requested frame only.
-local unitRows
+-- A control can be shared by several settings. Keep each lazy editor catalog
+-- scoped to the frame or group requested by the exact search target.
+local editorRows
 local function StatusSwitch(rows, unit, target)
     local value, key = target.prepareValue, target.settingKey
     if not value or not key or target.prepareKind ~= "unitStatus" then return end
@@ -365,21 +366,30 @@ local function StatusSwitch(rows, unit, target)
     if setting.savedKey == key then return setting end
 end
 
-local function UnitSwitch(rec)
+local function EditorSwitch(rec)
     local target = rec.exactTarget
     local control = target and target.controlId
-    local unit = control and rec.key:match("^uf_(%a+)$")
-    if not unit or not (M.EditorCatalog and M.EditorSpecs) or target.pageKey and target.pageKey ~= rec.key
-        or target.editorScope and target.editorScope ~= unit then return end
-    if not unitRows then unitRows = { bindings = {} } end
-    local rows = unitRows[unit]
+    if not control then return end
+    local unit = rec.key:match("^uf_(%a+)$")
+    local scope, editor = unit, "Unit frames"
+    if not scope and rec.key:match("^gf_") then
+        scope = target.settingKey and target.settingKey:match("^gf_(%a+)%.")
+        if not (scope == "party" or scope == "raid" or scope == "mythicraid") or not SupportsGroup(scope) then return end
+        editor = "Party/Raid"
+    end
+    if not scope then return end
+    if not (M.EditorCatalog and M.EditorSpecs) or target.pageKey and target.pageKey ~= rec.key
+        or target.editorScope and target.editorScope ~= scope then return end
+    if not editorRows then editorRows = { bindings = {} } end
+    local cacheKey = unit or "gf_" .. scope
+    local rows = editorRows[cacheKey]
     if not rows then
         rows = {}
-        unitRows[unit] = rows
-        for _, part in ipairs(M.EditorCatalog.Scope("Unit frames", unit)) do
+        editorRows[cacheKey] = rows
+        for _, part in ipairs(M.EditorCatalog.Scope(editor, scope)) do
             for _, group in ipairs(part.groups) do
                 for _, row in ipairs(group.rows) do
-                    if row.page == rec.key and (row.kind == "toggle" or row.kind == "check") then
+                    if (row.page == rec.key or not unit and row.page:match("^gf_")) and (row.kind == "toggle" or row.kind == "check") then
                         if row.section == "status_icons" and row.control:match("%.unit%.status%.selected%.enabled$") then
                             rows.statusRow = rows.statusRow or row
                         else
@@ -395,7 +405,8 @@ local function UnitSwitch(rec)
     if not row and rows.statusRow and control == rows.statusRow.control then found = StatusSwitch(rows, unit, target) end
     local key, kind, value = target.settingKey, target.prepareKind, target.prepareValue
     while row do
-        if (not value or value == row.prepareValue) and (not kind or kind == row.prepareKind)
+        if row.page == rec.key and ((not value or value == row.prepareValue) and (not kind or kind == row.prepareKind)
+            or not unit and kind == "groupScope" and value == scope and not row.prepareKind)
             and (not key or key == row.key or key:match("^(general%.%a*[Cc]astbar%a*Backend)BeforeHide$") == row.key) then
             if found then return end
             found = row
@@ -403,12 +414,12 @@ local function UnitSwitch(rec)
         row = row.nextView
     end
     if not found or found.prepareKind == "unitAuraWorkspace" and not M.UnitEditorAuraRows.IsAvailable(found) then return end
-    local access = M.EditorSpecs.RowAccess(found, unit, unitRows.bindings)
+    local access = M.EditorSpecs.RowAccess(found, cacheKey, editorRows.bindings)
     if access and (access.kind == "toggle" or access.kind == "check") and access.enabled() then return access end
 end
 
 -- The editor rows behind result switches: built on the first painted switch, dropped when the menu closes.
-function Search.ReleaseSwitchRows() unitRows = nil end
+function Search.ReleaseSwitchRows() editorRows = nil end
 
 local function ReadOrSetSwitch(rec, value)
     if not rec or rec.kind ~= "toggle" or Search._RenderContext.SearchCombatLocked() then return end
@@ -416,7 +427,7 @@ local function ReadOrSetSwitch(rec, value)
     if rawget(rec, "foldMembers") then return end
     local provider = rec.providerRow
     if provider and type(provider.searchSwitch) == "function" then return provider.searchSwitch(provider, value) end
-    local access = not provider and UnitSwitch(rec)
+    local access = not provider and EditorSwitch(rec)
     if access then
         if value ~= nil then
             -- The editor's own write: history (undo) and the page's apply, as a click on the page.

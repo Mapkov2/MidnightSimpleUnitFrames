@@ -3,6 +3,24 @@ local root, flavor, locale = assert(arg[1]), arg[2] or "Mainline", arg[3] or "en
 local mw = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))().Open(root, flavor, { page = "home", locale = locale })
 assert(mw.core.FinalizeLocale() == locale)
 local M, api = mw.M, mw.M.Search._CoreAPI
+-- Refocusing offers another example. Repainting an empty field must leave it still.
+local field = assert(M.nav.searchBox)
+local placeholder = assert(field._msuf2SearchPlaceholder)
+local originalFocus, focused = field.HasFocus, false
+function field:HasFocus() return focused end
+local last
+for _ = 1, 12 do
+    focused = true
+    M.Search.UpdateSearchPlaceholder(field)
+    local example = placeholder:GetText()
+    assert(example ~= last and example ~= M.Tr("Search or ask a question"), "focused example did not change")
+    M.Search.UpdateSearchPlaceholder(field)
+    assert(placeholder:GetText() == example, "example changed during a repaint")
+    last, focused = example, false
+    M.Search.UpdateSearchPlaceholder(field)
+    assert(placeholder:GetText() == M.Tr("Search or ask a question"), "example stayed after focus loss")
+end
+field.HasFocus = originalFocus
 api.GetSearchRecords()
 for pass = 1, 1000 do
     if #mw.world.widgets.timers == 0 then break end
@@ -10,6 +28,83 @@ for pass = 1, 1000 do
     assert(pass < 1000, "cold catalog did not settle")
 end
 local names, records, checked, failures = {}, api.GetSearchRecords(), 0, {}
+do
+    -- A broad question should offer different controls in the actual header.
+    -- An explicit frame and control must still go to that one destination.
+    local native = {
+        deDE = "Wo finde ich die Lebenspunkte?", frFR = "Où sont les points de vie ?",
+        esES = "¿Dónde está la salud?", esMX = "¿Dónde encuentro la vida?",
+        itIT = "Dove trovo la salute?", ptBR = "Onde encontro a vida?",
+        ruRU = "Где найти здоровье?", koKR = "생명력은 어디에 있나요?",
+        zhCN = "生命值在哪里？", zhTW = "生命值在哪裡？",
+    }
+    for _, query in ipairs({ "Where is HP?", "Where can I find my health settings?", "HP", native[locale], M.Tr("Where is HP?") }) do
+        field:SetText(query)
+        field:GetScript("OnTextChanged")(field, true)
+        for pass = 1, 1000 do
+            if #mw.world.widgets.timers == 0 then break end
+            mw:RunTimers(1000)
+        end
+        local palette = field._msuf2SearchPalette
+        assert(palette:IsShown() and palette.paintedQuery == query and not M.searchResultsPending, query)
+        assert(api.GetSearchRecords() == records, "opening search registered a palette button on the underlying page")
+        local seen = {}
+        for _, hit in ipairs(palette.visibleResults) do
+            local key = hit.exactTarget and hit.exactTarget.settingKey
+            assert(key and not seen[key] and not hit.noOpen, "expected distinct controls for " .. query)
+            seen[key] = hit.kind
+        end
+        assert(seen["player.showHP"] == "toggle" and seen["player.healthBarColor"] == "color"
+            and seen["player.healthBarTexture"] and seen["player.textCenter"], "missing HP choices for " .. query)
+    end
+    field:SetText("")
+    field:GetScript("OnTextChanged")(field, true)
+    if native[locale] then
+        local timer = api.SearchPages(M.Tr("How do I hide the combat timer?"))[1]
+        assert(timer and timer.exactTarget and timer.exactTarget.settingKey == "gameplay.enableCombatTimer",
+            "localized combat timer question was redirected to a topic")
+        assert(M.Tr("Where is HP?") ~= "Where is HP?", "untranslated search example")
+        assert(mw.core.MenuSearchLocale.locale == locale, "wrong search language")
+    end
+end
+if locale == "enUS" or locale == "enGB" then
+    -- These are ordinary catalog captions, without hand-picked destinations.
+    -- Keep the best match and expose alternatives without dropping the rest.
+    for _, topic in ipairs({ "opacity", "portrait", "texture" }) do
+        local query = "Where is the " .. topic .. "?"
+        local rows = api.SearchPages(query)
+        local labels, count = {}, 0
+        for i, hit in ipairs(rows) do
+            local label = hit.labelNorm
+            if i <= 6 and hit.exactTarget and hit.kind ~= "section" and label and label:find(topic, 1, true) and not labels[label] then
+                labels[label], count = true, count + 1
+            end
+        end
+        assert(#rows > 6 and count >= 3, "too few different controls for " .. query)
+    end
+    local scale = api.SearchPages("Where is the scale?")
+    for i = 1, math.min(6, #scale) do
+        assert(scale[i].kind ~= "button", "a spell or action displaced a scale setting")
+    end
+    for question, key in pairs({
+        ["How do I hide the combat timer?"] = "gameplay.enableCombatTimer",
+        ["How do I show only dispellable debuffs?"] = "auras3.perUnit.player.filters.debuffs.includeDispellable",
+        ["Show target buffs"] = "auras3.perUnit.target.layoutShared.showBuffs",
+        ["Hide target debuffs"] = "auras3.perUnit.target.layoutShared.showDebuffs",
+    }) do
+        local first = api.SearchPages(question)[1]
+        assert(first and first.exactTarget and first.exactTarget.settingKey == key, "wrong setting for " .. question)
+    end
+    for _, query in ipairs({ "Target Buffs Order", "How do I change Target Buffs Order?", "MSUF Target > Buffs > Order" }) do
+        local lead = api.SearchPages(query)[1]
+        assert(lead and lead.exactTarget and lead.exactTarget.controlId == "menu2.uf_target.auras.style.lane.buff.auras3-sort-direction",
+            query .. " led to " .. tostring(lead and lead.label))
+    end
+end
+if arg[4] == "topics" then
+    print("header topics " .. flavor .. " " .. locale .. " PASS")
+    return
+end
 for _, row in ipairs(records) do
     local name = M.Search.Text.NormalizeSearchText(row.label)
     if name ~= "" then names[name] = (names[name] or 0) + 1 end
@@ -29,4 +124,105 @@ assert(checked > 100, "cold catalog audit did not cover the real menu")
 for _, message in ipairs(failures) do print("FAIL: exact catalog name " .. message) end
 assert(#failures == 0, #failures .. " catalog labels absent from first six results")
 assert(not M.cache.uf_player and not M.cache.gf_indicators, "catalog queries built a destination")
+
+-- Opt-in exhaustive setting survey. Each index row is checked with its full
+-- breadcrumb and label, then with the common natural-language question form.
+-- Collect can collapse a duplicate control when page, saved setting, kind,
+-- prepare kind and prepare value all agree; it can also fold equivalent views
+-- on other frames. Count those paths separately from a direct identity match.
+if arg[4] == "--questions" then
+    local settingKinds = {
+        toggle = true, checkbox = true, slider = true, dropdown = true,
+        segment = true, color = true, textinput = true, editbox = true, input = true,
+    }
+    local settings, seen = {}, {}
+    for _, row in ipairs(records) do
+        if settingKinds[row.kind] then
+            local exact = row.exactTarget or {}
+            local signature = table.concat({ row.key, row.hint or "", row.kind, row.label or "",
+                row.searchIdentity or exact.controlId or "", exact.settingKey or "",
+                exact.prepareKind or "", exact.prepareValue or "" }, "\031")
+            if not seen[signature] then
+                seen[signature] = true
+                settings[#settings + 1] = row
+            end
+        end
+    end
+
+    local function SameDestination(row, expected)
+        local a, b = row.exactTarget, expected.exactTarget
+        return a and b and a.settingKey and a.settingKey == b.settingKey and row.key == expected.key
+            and row.kind == expected.kind and a.prepareKind == b.prepareKind and a.prepareValue == b.prepareValue
+    end
+
+    local function FindCoverage(rows, expected)
+        for rank, row in ipairs(rows) do
+            if row == expected then return rank, "direct" end
+            if SameDestination(row, expected) then return rank, "same-destination" end
+            for _, member in ipairs(row.foldMembers or {}) do
+                if member == expected then return rank, "folded-member" end
+                if SameDestination(member, expected) then return rank, "same-destination" end
+            end
+        end
+    end
+
+    local function Clean(value)
+        return tostring(value or ""):gsub("[\t\r\n]", " ")
+    end
+
+    for _, shape in ipairs({ "breadcrumb", "how-to" }) do
+        local stats = { direct = 0, sameDestination = 0, foldedMember = 0, topSix = 0,
+            reachable = 0, unreachable = 0, rankOne = 0 }
+        for _, expected in ipairs(settings) do
+            local query = (shape == "how-to" and "How do I change " or "")
+                .. tostring(expected.hint or "") .. " " .. tostring(expected.label or "")
+                .. (shape == "how-to" and "?" or "")
+            local rows = api.SearchPages(query)
+            local rank, matchKind = FindCoverage(rows, expected)
+            if matchKind == "direct" then stats.direct = stats.direct + 1
+            elseif matchKind == "same-destination" then stats.sameDestination = stats.sameDestination + 1
+            elseif matchKind == "folded-member" then stats.foldedMember = stats.foldedMember + 1
+            end
+            if rank then
+                if rank <= 6 then stats.topSix = stats.topSix + 1 else stats.reachable = stats.reachable + 1 end
+                if rank == 1 then stats.rankOne = stats.rankOne + 1 end
+            else
+                stats.unreachable = stats.unreachable + 1
+                local target = expected.exactTarget or {}
+                local leadTarget = rows[1] and rows[1].exactTarget or {}
+                print("SEARCH_MISS\t" .. shape .. "\t" .. Clean(expected.key) .. "\t" .. Clean(expected.kind)
+                    .. "\t" .. Clean(expected.label) .. "\t" .. Clean(expected.hint)
+                    .. "\t" .. Clean(target.controlId) .. "\t" .. Clean(target.settingKey)
+                    .. "\tlead=" .. Clean(rows[1] and rows[1].searchIdentity)
+                    .. "\tleadControl=" .. Clean(leadTarget.controlId)
+                    .. "\tleadSetting=" .. Clean(leadTarget.settingKey))
+            end
+
+        end
+        print("search_setting_question_audit " .. flavor .. " " .. locale .. " " .. shape
+            .. ": " .. #settings .. " identities; direct=" .. stats.direct
+            .. ", same-destination=" .. stats.sameDestination .. ", folded-member=" .. stats.foldedMember
+            .. ", top-six=" .. stats.topSix .. ", reachable-7-to-48=" .. stats.reachable
+            .. ", unreachable=" .. stats.unreachable .. ", rank-one=" .. stats.rankOne)
+        assert(#settings > 1000 and stats.topSix == #settings, "missing settings in top six")
+    end
+    assert(not M.cache.uf_player and not M.cache.gf_indicators,
+        "question coverage survey built a destination")
+end
+-- Interrupt the next input with a full, warm catalog. The menu closes on
+-- combat entry and must drop the completed index as well as the pending job.
+local state, widgets = M.Search._RenderContext.SEARCH_STATE, mw.world.widgets
+api.ScheduleSearchInputQuery(nil, "target buffs order", false, function() error("answered after combat entry") end)
+widgets:EnterCombat()
+assert(not M.frame:IsShown() and not state.request and not state.sliceTask, "search still scheduled in combat")
+assert(not state.records and not state.rank and not state.captions and not state.recentQueries
+    and not state.queryEquivalents and not state.providerCache, "combat retained a search cache")
+local calls = 0
+debug.sethook(function()
+    if debug.getinfo(2, "S").source:find("MSUF_Menu2_Search", 1, true) then calls = calls + 1 end
+end, "c")
+for _ = 1, 60 do widgets:RunTimers(50) end
+debug.sethook()
+assert(calls == 0, "search ran during combat")
+widgets:LeaveCombat()
 print("search_catalog_findability_smoke " .. flavor .. " " .. locale .. ": " .. checked .. " unique catalog names in first six")

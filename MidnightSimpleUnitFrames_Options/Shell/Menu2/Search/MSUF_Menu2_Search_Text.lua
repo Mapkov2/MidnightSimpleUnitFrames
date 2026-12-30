@@ -96,14 +96,32 @@ local function SearchBoxHasText(searchBox)
     return (searchBox:GetText() or ""):match("%S") ~= nil
 end
 
+-- Existing localized questions, all available without Suite. Pick once per focus,
+-- never on a timer or while the player is typing.
+local examples = {
+    "How do I hide the combat timer?",
+    "Where is HP?",
+    "How do I change castbars?",
+    "How do I undo a change?",
+    "How do I change fonts and text?",
+    "How do I unlock or move frames?",
+    "How do I resize party or raid frames?",
+}
 local function RefreshSearchPlaceholder(searchBox)
     if not searchBox then return end
     local focused = searchBox.HasFocus and searchBox:HasFocus()
-    local text = focused and M.Tr("How do I hide the combat timer?") or SearchPlaceholderText()
+    local index = searchBox._msuf2Example
+    if focused and not searchBox._msuf2ExampleShown then
+        index = index and (index - 1 + math.random(#examples - 1)) % #examples + 1 or 1
+        searchBox._msuf2Example = index
+    end
+    searchBox._msuf2ExampleShown = focused
+    local text = focused and M.Tr(examples[index]) or SearchPlaceholderText()
     if searchBox.Instructions and searchBox.Instructions.SetText then
         searchBox.Instructions:SetText(text)
     end
-    if searchBox._msuf2SearchPlaceholder and searchBox._msuf2SearchPlaceholder.SetText then
+    if searchBox._msuf2SearchPlaceholder ~= searchBox.Instructions
+        and searchBox._msuf2SearchPlaceholder and searchBox._msuf2SearchPlaceholder.SetText then
         searchBox._msuf2SearchPlaceholder:SetText(text)
     end
 end

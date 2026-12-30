@@ -144,7 +144,7 @@ do
         "binding or combat refusal not translated")
     Check(L["MSUF_AURA_TIMER_MINUTE_SUFFIX"] ~= "MSUF_AURA_TIMER_MINUTE_SUFFIX"
         and L["Continue"] ~= "Continue", "missing duration or shared Suite text")
-    Check(rawget(L, "Search all settings") == nil, "menu data at login")
+    Check(rawget(L, "Search all settings") == nil and not ns.MenuSearchLocale, "menu data at login")
     local register, registrations = ns.RegisterLocaleLoader, 0
     ns.RegisterLocaleLoader = function(locale, loader, ...)
         Check(locale == "deDE", "inactive pack reached registration: " .. locale)
@@ -162,7 +162,7 @@ do
     Check(not ns.EnsureFullLocaleLoaded() and calls == 0, "loaded translations in combat")
     w.widgets:SetCombat(false)
     Check(not ns.EnsureFullLocaleLoaded() and ns.LocaleAddonLoadError == "DISABLED", "lost disabled reason")
-    Check(L["EM_TOUR_DONE"] == "Fertig", "failed load lost core translations")
+    Check(L["EM_TOUR_DONE"] == "Fertig" and not ns.MenuSearchLocale, "failed load changed locale data")
     local shared = ns.RegisterLocale("deDE")
     shared.SuiteOnly, shared.DND = "Suite", "Nicht stören"
     w:LoadGraph(addon .. "_Options", World.Graph(root, World.OptionsTOC(w.client.tocSuffix), "enUS", gameType), w.options)
@@ -173,6 +173,9 @@ do
         and L == ns.LocaleRegistry.deDE and L.SuiteOnly == "Suite", "locale table replaced or cleared")
     Check(L.DND == "Nicht stören", "identity entry erased a Suite translation")
     Check(L["Search all settings"] == "Global suchen" and not ns.LocaleAddonLoadError, "missing German menu")
+    local search = ns.MSUF2.SearchData
+    Check(search.SearchLanguage("deDE") == ns.MenuSearchLocale and ns.MenuSearchLocale.examples[4][1] == "Taschen"
+        and not search.SearchLanguage("frFR"), "search did not follow the saved menu locale")
 end
 
 -- The client language ships with Options even when the companion is disabled.
@@ -201,6 +204,10 @@ for _, case in ipairs({ { "deDE", "deDE" }, { "deDE", "frFR" }, { "enUS", "deDE"
     Check(w.env.BINDING_NAME_MSUF_TOGGLE_OPTIONS == (client == "deDE" and "MSUF öffnen" or "Open MSUF"),
         "fallback left the binding label in the old language")
     Check(not shared or L.SuiteOnly == "Suite", "fallback removed Suite-owned translations")
+    local search = ns.MSUF2.SearchData
+    local pack = search.SearchLanguage(client)
+    Check((client == "deDE" and pack and pack.locale == client) or (client == "enUS" and not ns.MenuSearchLocale),
+        "disabled companion left search in the saved language")
 end
 
 local world = World.New(root, flavor)

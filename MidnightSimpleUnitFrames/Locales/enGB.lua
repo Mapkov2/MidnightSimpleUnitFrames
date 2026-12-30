@@ -1246,6 +1246,7 @@ L["Anchoring"] = "Anchoring"
 L["Search or ask a question"] = "Search or ask a question"
 L["Disable"] = "Disable"
 L["How do I hide the combat timer?"] = "How do I hide the combat timer?"
+L["Where is HP?"] = "Where is HP?"
 L["Ask questions here too"] = "Ask questions here too"
 L["Ask..."] = "Ask..."
 L["Blizzard mode lets WoW place the selected aura types. MSUF Custom mode lets MSUF control aura size, growth, position, filters, and styling. MSUF Dispel Highlights keep Blizzard icons while allowing MSUF's dispel border, glow, and overlay visuals."] = "Blizzard mode lets WoW place the selected aura types. MSUF Custom mode lets MSUF control aura size, growth, position, filters, and styling. MSUF Dispel Highlights keep Blizzard icons while allowing MSUF's dispel border, glow, and overlay visuals."
@@ -7076,6 +7077,18 @@ L["Outline color for the selected Bars scope."] = "Outline colour for the select
 L["Power and Class Resource colors."] = "Power and Class Resource colours."
 L["The name uses the same font and color as the time."] = "The name uses the same font and colour as the time."
 L["Focus (resource)"] = "Focus"
+-- The shared menu search reads only the active language. # marks the complete subject.
+MSUF.MenuSearchLocale = {
+    locale = "enGB",
+    examples = {
+        {"Target size", "target size", "uf_target"},
+        {"Cast bar colour", "castbar colour", "opt_castbar"},
+        {"Hidden party frames", "party frames hidden", "gf_layout"},
+        {"Bags", "bags", "suite_bags"},
+        {"Minimap", "minimap icon"},
+        {"Cooldowns", "cooldown timers", "suite_cooldownManager"},
+    },
+}
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("enGB", LoadLocale, nil, true)

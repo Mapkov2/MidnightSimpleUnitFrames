@@ -75,7 +75,7 @@ local MENU = {
     "Turns off Own text style on every unit and group scope, so they all use All frames again.", "Priority Frames alignment shift", "Standard",
     "%d / sec",
     -- Search
-    "Smart search", "Search examples", "Still indexing menu pages…", "Action", "MSUF menu",
+    "Smart search", "Search examples", "Where is HP?", "Still indexing menu pages…", "Action", "MSUF menu",
     -- Unit frame home cards and their sections
     "Set up", "Show as", "Show only", "Never show", "Hide when", "On and off", "Size and place", "Place and size", "Rows and place",
     "Rows and growth", "Glow effect", "Icon look", "Own size", "More parts", "All auras", "Background and opacity", "Color and opacity",

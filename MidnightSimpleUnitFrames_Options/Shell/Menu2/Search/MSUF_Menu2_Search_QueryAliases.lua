@@ -872,326 +872,42 @@ local targetCastTime = { settingKey = "general.castbarTargetTimePosition" }
 Data.CONTROL_QUERY_TARGETS["target cast time"] = targetCastTime
 Data.CONTROL_QUERY_TARGETS["ziel zauberzeit"] = targetCastTime
 
--- Native search subjects share the registered Core targets. Keep each language
--- packed until the search menu selects it; # marks the complete subject.
-Data.CONTROL_QUERY_LANGUAGES = {
-    enUS = {
-        frames = "how do I set up #|where is the # option|how can I adjust #|how do I adjust #|I want to change #|" ..
-            "I would like to change #|I\x27d like to change #|where can I adjust #|" ..
-            "is there a setting for #|where are the settings for #|where can I configure #|what settings are there for #|" ..
-            "how do I turn on #|how do I turn off #|can I enable #|can I disable #|where can I turn # on|where can I turn # off",
-        sync = "profile sync|profile syncing",
-        mana = "mana cost preview|spell cost preview",
-        variants = "profile variants|profile variations",
-    },
-    deDE = {
-        frames = "wo finde ich die Einstellung für #|wo ist die Option für #|wo kann ich # einstellen|wie stelle ich # ein|" ..
-            "wo kann ich # ändern|wo ändere ich #|wie kann ich # ändern|ich möchte # ändern|ich will # ändern|wo stelle ich # ein|" ..
-            "gibt es eine Einstellung für #|wo sind die Einstellungen für #|wie aktiviere ich #|wie deaktiviere ich #|" ..
-            "wo schalte ich # ein|wo schalte ich # aus|wie kann ich # einschalten|wie kann ich # ausschalten",
-        sync = "Profilsynchronisierung|Profilabgleich",
-        mana = "Manakostenvorschau|Vorschau der Manakosten",
-        variants = "Profilvarianten",
-    },
-    esES = {
-        frames = "dónde encuentro #|dónde está la opción de #|dónde se configura #|dónde puedo ajustar #|cómo configuro #|cómo cambio #|" ..
-            "dónde puedo encontrar #|quiero cambiar #|cómo puedo cambiar #|me gustaría cambiar #|cómo le cambio #|" ..
-            "dónde están los ajustes de #|dónde está #|cómo activo #|cómo desactivo #|cómo puedo activar #|cómo puedo desactivar #",
-        articles = "el|la|los|las",
-        sync = "sincronización de perfiles|sincronización del perfil",
-        mana = "vista previa del coste de maná|vista previa del costo de maná|previsualización de maná",
-        variants = "variantes de perfil|variantes del perfil",
-    },
-    frFR = {
-        frames = "où se trouve #|où trouver #|où puis-je régler #|où sont les réglages pour #|comment configurer #|comment modifier #|où est #|" ..
-            "où puis-je trouver #|je voudrais modifier #|je veux changer #|comment changer #|" ..
-            "où sont les paramètres de #|comment activer #|comment désactiver #|comment puis-je changer #",
-        articles = "le|la|les|l",
-        sync = "synchronisation des profils|synchro des profils",
-        mana = "prévisualisation du coût en mana|aperçu du coût en mana",
-        variants = "variantes de profil|variantes du profil",
-    },
-    itIT = {
-        frames = "dove trovo #|dove si trova #|dove trovo la voce #|dove posso modificare #|come imposto #|come configuro #|dove posso trovare #|" ..
-            "vorrei modificare #|come posso cambiare #|voglio cambiare #|come cambio #|" ..
-            "dove sono le impostazioni di #|come attivo #|come disattivo #|come posso attivare #|come posso disattivare #",
-        articles = "il|lo|la|i|gli|le|l",
-        sync = "sincronizzazione dei profili|sincronizzazione profili",
-        mana = "anteprima del costo in mana|previsione del costo in mana",
-        variants = "varianti del profilo|varianti dei profili",
-    },
-    ptBR = {
-        frames = "onde encontro #|onde fica #|onde fica a opção de #|onde posso ajustar #|como configuro #|como altero #|onde posso encontrar #|" ..
-            "quero mudar #|como faço para mudar #|como posso alterar #|" ..
-            "onde estão as configurações de #|como ativar #|como desativar #|como posso ativar #|como posso desativar #",
-        articles = "o|a|os|as",
-        sync = "sincronização de perfis|sincronização de perfil",
-        mana = "prévia do custo de mana|pré-visualização do custo de mana",
-        variants = "variantes de perfil|variações de perfil",
-    },
-    ruRU = {
-        frames = "где найти #|где в настройках #|где включить #|как настроить #|как изменить #|" ..
-            "где находится #|как мне изменить #|хочу изменить #|как поменять #|" ..
-            "где настройки #|как включить #|как отключить #|где отключить #|как мне настроить #",
-        sync = "синхронизацию профилей|синхронизация профилей",
-        mana = "предпросмотр затрат маны|предпросмотр стоимости маны",
-        variants = "варианты профиля|варианты профилей",
-    },
-    koKR = {
-        frames = "# 설정은 어디에 있나요|# 설정이 어디 있나요|#은 어디서 설정하나요|#는 어디서 설정하나요|" ..
-            "어디서 #을 설정하나요|어디서 #를 설정하나요|# 설정은 어디 있나요|# 설정 어디서 해요|" ..
-            "# 바꾸고 싶어요|#을 바꾸고 싶어요|#를 바꾸고 싶어요|# 어떻게 바꾸나요|" ..
-            "# 어디에 있나요|# 설정은 어디인가요|# 어떻게 켜나요|# 어떻게 끄나요|# 켜는 방법|# 끄는 방법",
-        sync = "프로필 동기화|프로필 연동",
-        mana = "마나 소모량 미리보기|마나 비용 미리보기",
-        variants = "프로필 변형|프로필 변형판",
-    },
-    zhCN = {
-        frames = "#在哪里设置|#在哪里|#设置在哪|哪里可以设置#|怎么设置#|如何更改#|在哪里可以设置#|我在哪里设置#|我想调整#|我想更改#|怎么调整#|怎么修改#|怎么更改#|" ..
-            "怎么开启#|如何开启#|怎么关闭#|如何关闭#|在哪里打开#|在哪设置#|#怎么设置|#怎么关|#怎么开",
-        sync = "配置同步|配置文件同步",
-        mana = "法力消耗预览|蓝耗预览",
-        variants = "配置变体|配置文件变体",
-    },
-    zhTW = {
-        frames = "#在哪裡設定|#在哪裡|#設定在哪|哪裡可以設定#|怎麼設定#|如何變更#|在哪裡可以設定#|我要去哪裡設定#|我想調整#|我想更改#|怎麼調整#|怎麼修改#|怎麼更改#|" ..
-            "怎麼開啟#|如何開啟#|怎麼關閉#|如何關閉#|在哪裡開啟#|在哪設定#|#怎麼設定|#怎麼關|#怎麼開",
-        sync = "設定檔同步|同步設定檔",
-        mana = "法力消耗預覽|耗魔預覽",
-        variants = "設定檔變體|設定檔變化版",
-    },
+-- Options may load before the final locale is known. Resolve the active
+-- pack on first use and keep English available without a language pack.
+function Data.SearchLanguage(locale)
+    local pack = MSUF.MenuSearchLocale
+    if pack and pack.locale == locale then return pack end
+end
+Data.ENGLISH_QUERIES = {
+    frames = "how do I set up #|where is the # option|how can I adjust #|how do I adjust #|I want to change #|" ..
+        "I would like to change #|I\x27d like to change #|where can I adjust #|" ..
+        "is there a setting for #|where are the settings for #|where can I configure #|what settings are there for #|" ..
+        "how do I turn on #|how do I turn off #|can I enable #|can I disable #|where can I turn # on|where can I turn # off",
+    sync = "profile sync|profile syncing",
+    mana = "mana cost preview|spell cost preview",
+    variants = "profile variants|profile variations",
 }
-Data.CONTROL_QUERY_LANGUAGES.enGB = Data.CONTROL_QUERY_LANGUAGES.enUS
-Data.CONTROL_QUERY_LANGUAGES.esMX = Data.CONTROL_QUERY_LANGUAGES.esES
 
--- Compact native wording for common feature searches. Search routing still resolves only indexed controls/pages.
-AddAliasTerms("zielframe", "target frame|target size|target scale")
-AddAliasTerms("zielrahmen", "target frame|target size|target scale")
+Data.ENGLISH_EXAMPLES = {
+    {"Target size", "target size", "uf_target"},
+    {"Cast bar color", "castbar color", "opt_castbar"},
+    {"Hidden party frames", "party frames hidden", "gf_layout"},
+    {"Bags", "bags", "suite_bags"},
+    {"Minimap", "minimap icon"},
+    {"Cooldowns", "cooldown timers", "suite_cooldownManager"},
+}
+
+-- Keep the advertised Suite destination ahead of generic aura cooldowns.
+Data.CONTROL_QUERY_TARGETS["cooldown timers"] = { pageKey = "suite_cooldownManager" }
+
 AddAliasTerms("targetframe", "target frame|target size|target scale")
 AddAliasTerms("targetframesize", "target frame|target size|target scale")
-AddAliasTerms("castbarfarbe", "castbar|cast bar color|castbar color")
 AddAliasTerms("partyframeshidden", "party frames|group frames|layout|hidden|visibility")
-AddAliasTerms("taschen", "bags|backpack|inventory")
-AddAliasTerms("sacs", "bags|backpack|inventory")
-AddAliasTerms("bolsas", "bags|backpack|inventory")
-AddAliasTerms("가방", "bags|backpack|inventory")
-AddAliasTerms("背包", "bags|backpack|inventory")
-AddAliasTerms("сумки", "bags|backpack|inventory")
-AddAliasTerms("minikarte", "minimap|minimap icon|miscellaneous")
-AddAliasTerms("minicarte", "minimap|minimap icon|miscellaneous")
-AddAliasTerms("мини карта", "minimap|minimap icon|miscellaneous")
-AddAliasTerms("小地图", "minimap|minimap icon|miscellaneous")
-AddAliasTerms("小地圖", "minimap|minimap icon|miscellaneous")
 AddAliasTerms("cooldowns", "cooldown|cooldown manager|cooldown timers")
-AddAliasTerms("재사용 대기시간", "cooldown|cooldown manager|cooldown timers")
-AddAliasTerms("冷却", "cooldown|cooldown manager|cooldown timers")
-AddAliasTerms("冷卻", "cooldown|cooldown manager|cooldown timers")
-
--- Spanish (Spain) and Spanish (Mexico) share one row set; each gets its own table.
-local function SpanishSearchExamples()
-    return {
-        {"Tamaño del objetivo", "tamaño marco objetivo", "uf_target"},
-        {"Color de la barra de lanzamiento", "color barra lanzamiento", "opt_castbar"},
-        {"Marcos de grupo ocultos", "marcos de grupo ocultos", "gf_layout"},
-        {"Bolsas", "bolsas", "suite_bags"},
-        {"Minimapa", "minimapa", nil},
-        {"Reutilizaciones", "tiempos de reutilización", "suite_cooldownManager"},
-    }
-end
-Data.SEARCH_EXAMPLES = {
-    enUS = {
-        {"Target size", "target size", "uf_target"},
-        {"Cast bar color", "castbar color", "opt_castbar"},
-        {"Hidden party frames", "party frames hidden", "gf_layout"},
-        {"Bags", "bags", "suite_bags"},
-        {"Minimap", "minimap icon"},
-        {"Cooldowns", "cooldown timers", "suite_cooldownManager"},
-    },
-    enGB = {
-        {"Target size", "target size", "uf_target"},
-        {"Cast bar colour", "castbar colour", "opt_castbar"},
-        {"Hidden party frames", "party frames hidden", "gf_layout"},
-        {"Bags", "bags", "suite_bags"},
-        {"Minimap", "minimap icon"},
-        {"Cooldowns", "cooldown timers", "suite_cooldownManager"},
-    },
-    deDE = {
-        {"Zielframe Größe", "zielframe groesser", "uf_target"},
-        {"Zauberleistenfarbe", "castbar farbe", "opt_castbar"},
-        {"Versteckte Gruppenrahmen", "gruppenrahmen verborgen", "gf_layout"},
-        {"Taschen", "taschen", "suite_bags"},
-        {"Minikarte", "minikarte", nil},
-        {"Abklingzeiten", "abklingzeiten", "suite_cooldownManager"},
-    },
-    esES = SpanishSearchExamples(),
-    esMX = SpanishSearchExamples(),
-    frFR = {
-        {"Taille de la cible", "taille cadre cible", "uf_target"},
-        {"Couleur de barre d'incantation", "couleur barre incantation", "opt_castbar"},
-        {"Cadres de groupe cachés", "cadres groupe cachés", "gf_layout"},
-        {"Sacs", "sacs", "suite_bags"},
-        {"Mini-carte", "minicarte", nil},
-        {"Temps de recharge", "temps de recharge", "suite_cooldownManager"},
-    },
-    itIT = {
-        {"Dimensione del bersaglio", "dimensione riquadro bersaglio", "uf_target"},
-        {"Colore barra di lancio", "colore barra lancio", "opt_castbar"},
-        {"Riquadri gruppo nascosti", "riquadri gruppo nascosti", "gf_layout"},
-        {"Borse", "borse", "suite_bags"},
-        {"Minimappa", "minimappa", nil},
-        {"Tempi di recupero", "tempi di recupero", "suite_cooldownManager"},
-    },
-    ptBR = {
-        {"Tamanho do alvo", "tamanho quadro alvo", "uf_target"},
-        {"Cor da barra de lançamento", "cor barra lancamento", "opt_castbar"},
-        {"Quadros de grupo ocultos", "quadros grupo ocultos", "gf_layout"},
-        {"Bolsas", "bolsas", "suite_bags"},
-        {"Minimapa", "minimapa", nil},
-        {"Recargas", "recarga", "suite_cooldownManager"},
-    },
-    ruRU = {
-        {"Размер цели", "размер рамки цели", "uf_target"},
-        {"Цвет полосы заклинания", "цвет полосы заклинания", "opt_castbar"},
-        {"Скрытые групповые рамки", "скрытые рамки группы", "gf_layout"},
-        {"Сумки", "сумки", "suite_bags"},
-        {"Миникарта", "мини карта", nil},
-        {"Перезарядка", "перезарядка", "suite_cooldownManager"},
-    },
-    koKR = {
-        {"대상 프레임 크기", "대상 프레임 크기", "uf_target"},
-        {"시전 바 색상", "시전 바 색상", "opt_castbar"},
-        {"숨겨진 파티 프레임", "숨겨진 파티 프레임", "gf_layout"},
-        {"가방", "가방", "suite_bags"},
-        {"미니맵", "미니맵", nil},
-        {"재사용 대기시간", "재사용 대기시간", "suite_cooldownManager"},
-    },
-    zhCN = {
-        {"目标框体大小", "目标大小", "uf_target"},
-        {"施法条颜色", "施法条颜色", "opt_castbar"},
-        {"隐藏的小队框体", "隐藏小队框体", "gf_layout"},
-        {"背包", "背包", "suite_bags"},
-        {"小地图", "小地图", nil},
-        {"冷却", "冷却", "suite_cooldownManager"},
-    },
-    zhTW = {
-        {"目標框架大小", "目標大小", "uf_target"},
-        {"施法條顏色", "施法條顏色", "opt_castbar"},
-        {"隱藏的小隊框架", "隱藏小隊框架", "gf_layout"},
-        {"背包", "背包", "suite_bags"},
-        {"小地圖", "小地圖", nil},
-        {"冷卻", "冷卻", "suite_cooldownManager"},
-    },
-}
-
--- These examples explicitly advertise the Suite's cooldown manager. Keep that
--- owner ahead of generic aura cooldown controls after native synonym expansion.
--- Exact targets only rank records that the installed provider actually exposes.
-for _, examples in pairs(Data.SEARCH_EXAMPLES) do
-    for _, example in ipairs(examples) do
-        if example[3] == "suite_cooldownManager" then
-            Data.CONTROL_QUERY_TARGETS[example[2]] = { pageKey = example[3] }
-        end
-    end
-end
-
--- Common localized query components used by the example phrases above.
--- A color word adds color terms only: a bare "castbar" there matched every castbar row.
-AddAliasTerms("groesser", "size|font size|width|height|scale")
-AddAliasTerms("größer", "size|font size|width|height|scale")
-AddAliasTerms("farbe", "color|castbar color")
-AddAliasTerms("gruppenrahmen", "party frames|group frames|layout")
-AddAliasTerms("verborgen", "hidden|party frames|group frames")
-AddAliasTerms("tamaño", "size|width|height|scale")
-AddAliasTerms("marco", "frame|frames|party frames")
-AddAliasTerms("objetivo", "target|target frame|target size")
 AddAliasTerms("color", "color|castbar color")
-AddAliasTerms("ocultos", "hidden|party frames|group frames")
-AddAliasTerms("ocultosgrupo", "hidden|party frames|group frames")
-AddAliasTerms("grupo", "group|party frames|group frames")
-AddAliasTerms("taille", "size|width|height|scale")
-AddAliasTerms("cadre", "frame|frames|party frames")
-AddAliasTerms("cible", "target|target frame|target size")
-AddAliasTerms("couleur", "color|castbar color")
-AddAliasTerms("cachés", "hidden|party frames|group frames")
-AddAliasTerms("dimensione", "size|width|height|scale")
-AddAliasTerms("riquadro", "frame|frames|party frames")
-AddAliasTerms("bersaglio", "target|target frame|target size")
-AddAliasTerms("colore", "color|castbar color")
-AddAliasTerms("nascosti", "hidden|party frames|group frames")
-AddAliasTerms("gruppo", "group|party frames|group frames")
-AddAliasTerms("tamanho", "size|width|height|scale")
-AddAliasTerms("quadro", "frame|frames|party frames")
-AddAliasTerms("alvo", "target|target frame|target size")
-AddAliasTerms("cor", "color|castbar color")
-AddAliasTerms("размер", "size|width|height|scale")
-AddAliasTerms("рамки", "frame|frames|party frames")
-AddAliasTerms("цели", "target|target frame|target size|цель")
-AddAliasTerms("цвет", "color|castbar color")
-AddAliasTerms("полосы", "castbar|cast bar|castbar color")
-AddAliasTerms("скрытые", "hidden|party frames|group frames")
-AddAliasTerms("группы", "group|party frames|group frames")
-AddAliasTerms("대상", "target|target frame|target size")
-AddAliasTerms("프레임", "frame|frames|party frames")
-AddAliasTerms("크기", "size|width|height|scale")
-AddAliasTerms("시전", "castbar|cast bar|castbar color")
-AddAliasTerms("바", "castbar|cast bar|castbar color")
-AddAliasTerms("색상", "color|castbar color")
-AddAliasTerms("숨겨진", "hidden|party frames|group frames")
-AddAliasTerms("파티", "party|party frames|group frames")
-AddAliasTerms("目标框体大小", "target frame|target size|scale")
-AddAliasTerms("施法条颜色", "castbar|castbar color|color")
-AddAliasTerms("隐藏小队框体", "hidden|party frames|group frames")
-AddAliasTerms("目標框架大小", "target frame|target size|scale")
-AddAliasTerms("施法條顏色", "castbar|castbar color|color")
-AddAliasTerms("隱藏小隊框架", "hidden|party frames|group frames")
-
--- CJK query segments used by the compact locale examples.
-AddAliasTerms("目标", "target|target frame")
-AddAliasTerms("框体", "frame|unit frame")
-AddAliasTerms("大小", "width|height|scale|size")
-AddAliasTerms("施法条", "castbar|cast bar")
-AddAliasTerms("颜色", "color|castbar color")
-AddAliasTerms("隐藏", "hidden|hide|party frames")
-AddAliasTerms("小队", "party|party frames|group frames")
-AddAliasTerms("目標", "target|target frame")
-AddAliasTerms("框架", "frame|unit frame")
-AddAliasTerms("顏色", "color|castbar color")
-AddAliasTerms("隱藏", "hidden|hide|party frames")
-AddAliasTerms("隊伍", "party|party frames|group frames")
-
-
-AddAliasTerms("施法条颜色", "castbar|cast bar|interrupt")
-AddAliasTerms("施法條顏色", "castbar|cast bar|interrupt")
-
-
--- Natural sentence grammar and compact domain nouns for localized questions.
-local localizedHardStops = [[
-al estan mis sono dove sont mes le la les du des ma mia mie miei onde estao minhas meus где мои 를 을 은 는 이 가 에서 에 어디에 있나요 설정은 设置在哪里 設定在哪裡 在哪里 在哪裡 我想
-]]
-for word in localizedHardStops:gmatch("%S+") do Data.STOP_WORDS[word] = true end
-local localizedSoftStops = [[ quiero cambiar je veux changer voglio cambiare quero mudar хочу изменить 변경하고 싶어요 ]]
-for word in localizedSoftStops:gmatch("%S+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
-local AddLocalizedAlias = AddAliasTerms
-AddLocalizedAlias("borse", "bags|backpack|inventory")
-AddLocalizedAlias("camelot", "round level badge|medallion")
-AddLocalizedAlias("medallion", "round level badge")
-AddLocalizedAlias("borde", "border|edge")
-AddLocalizedAlias("borda", "border|edge")
-AddLocalizedAlias("bordersize", "border size|border width|border thickness")
-AddLocalizedAlias("randstaerke", "border size|border thickness|randdicke|rahmendicke")
-AddLocalizedAlias("borsa", "bags|backpack|inventory")
-AddLocalizedAlias("bolsa", "bags|backpack|inventory")
-AddLocalizedAlias("bolsas", "bags|backpack|inventory")
-AddLocalizedAlias("sac", "bags|backpack|inventory")
-AddLocalizedAlias("sacs", "bags|backpack|inventory")
-AddLocalizedAlias("taschen", "bags|backpack|inventory")
-AddLocalizedAlias("сумки", "bags|backpack|inventory")
-AddLocalizedAlias("가방", "bags|backpack|inventory")
-AddLocalizedAlias("背包", "bags|backpack|inventory")
-AddLocalizedAlias("recarga", "cooldown|cooldown manager|cooldown timers")
-AddLocalizedAlias("recargas", "cooldown|cooldown manager|cooldown timers")
-AddLocalizedAlias("перезарядка", "cooldown manager|cooldown timers|менеджер восстановления|времени восстановления")
-
+AddAliasTerms("camelot", "round level badge|medallion")
+AddAliasTerms("medallion", "round level badge")
+AddAliasTerms("bordersize", "border size|border width|border thickness")
 
 -- Additional inflected sentence fillers, kept separate from feature vocabulary.
 for word in ([[ ich den will meinen meinem meiner vom too am put side by ]]):gmatch("%S+") do Data.STOP_WORDS[word] = true end
@@ -1224,459 +940,23 @@ local HUMAN_QUALIFIER_WORDS = "only|except|when|while|during|mine|not mine|filte
     .. "nur|ausser|ausgenommen|wenn|waehrend|meine buffs|meine debuffs|eigene|fremde|kampf|freundlich|feindlich"
 local HUMAN_RESOURCE_WORDS = "power|mana|resource|resources|ressource|ressourcen|energy|energie|rage|wut|focus power|fokusenergie"
 
--- Finite native vocabulary shared by ordinary search and conversational intent.
--- esMX shares Spanish vocabulary; enGB shares English. Locale packs still own labels.
-local NATIVE_QUERY_WORDS = {
-    { -- enUS
-        roundDirection = "round up|round down|roundup|rounddown|rounded up|rounded down|rounding up|rounding down|rounds up|rounds down",
-        roundVerb = "round|rounding|rounded|rounds|ceil|floor|ceiling",
-        roundTime = "time|times|seconds|second|timer|timers|duration|countdown|countdowns|digits",
-        roundOther = "corner|corners|cdm|cooldown manager|cast bar|health points|percent|percentage|radius",
-        roundShape = "shape|shapes|border|borders|edges|texture|textures|portrait|portraits|badges|bars",
-        size = "larger|smaller|enlarge|shrink",
-        name = "name|names",
-        grammar = "do|does|can|could|please",
-        targettarget = "target s target|target of my target",
-        focustarget = "focus s target|target of my focus",
-        pettarget = "pet s target|target of my pet",
-        auraDetail = "timer|timers|border|borders|swipe|glow|stack|stacks|duration",
-        tab = "tab|tabs",
-        suiteDetail = "button|buttons|drawer|artwork|shadow|shadows|tooltip|color|colour",
-    },
-    { -- deDE
-        roundDirection = "aufrunden|aufgerundet|aufrundet|aufrundung|aufzurunden",
-        roundDown = "abrunden|abgerundet|abrundet|abrundung|abzurunden",
-        roundVerb = "runden|runde|rundet|rundung|gerundet",
-        roundTime = "sekunden|sekunde|restzeit|restdauer|zeit|laufzeit|dauer|abklingzeit|zahlen|zahl|ziffern",
-        roundOther = "ecke|ecken|rahmenecken|eckradius|lebenspunkte|prozent",
-        roundShape = "rahmen|umrandung|rand|ränder|form|balken|fenster|symbol|symbole|textur|texturen",
-        player = "spielerrahmen|spielerrahmens",
-        target = "zielrahmen|zielrahmens|ziels",
-        focus = "fokus",
-        size = "vergrößern|verkleinern|größere|kleinere",
-        request = "möchte|möchten|machen|warum|wo|wie",
-        grammar = "meines|meiner|möchte|möchten",
-        name = "namen|namens",
-        health = "lebensbalken|lebenszahlen",
-        numbers = "lebenszahlen|zahlen",
-        chat = "chat|chatfenster",
-        bags = "taschen|rucksack",
-        minimap = "minikarte",
-        targettarget = "ziel meines ziels|ziel des zieles",
-        focustarget = "ziel meines fokus",
-        pettarget = "ziel meines begleiters",
-        qualifier = "freundlich|freundliche|feindlich|feindliche|gegnerisch|gegnerische",
-        auraDetail = "timer|rand|raender|leuchten|stapel|dauer|filter",
-        tab = "tab|tabs|reiter",
-        suiteDetail = "knopf|knoepfe|schaltflaeche|schaltflaechen|schublade|grafik|schatten|tooltip|farbe",
-    },
-    { -- esES
-        roundDirection = "redondear hacia arriba|redondear hacia abajo|redondeo hacia arriba|redondeo hacia abajo|redondear al alza|redondear a la baja",
-        roundVerb = "redondear|redondeo|redondea|redondean|redondeado|redondeados|redondeada|redondeadas",
-        roundTime = "tiempo|duración|segundos|temporizador|temporizadores|cuenta atrás|número|números|cifras",
-        roundOther = "esquinas|esquina",
-        request = "quiero|cómo|dónde|por qué|ocultar|mostrar|muy",
-        grammar = "quiero|puedo|hacer|sean|mi|mis|que|los|las|del|en",
-        player = "jugador|jugadora",
-        target = "objetivo",
-        focus = "foco",
-        pet = "mascota",
-        boss = "jefe|jefes",
-        arena = "arena",
-        targettarget = "objetivo del objetivo|objetivo de mi objetivo",
-        focustarget = "objetivo del foco|objetivo de mi foco",
-        pettarget = "objetivo de la mascota|objetivo de mi mascota",
-        group = "grupo|banda|miembros del grupo",
-        size = "tamaño|agrandar|aumentar|grande|grandes|pequeño|pequeños",
-        text = "texto|fuente|letra|letras",
-        numbers = "números|número",
-        health = "vida|salud|barra de salud|barra de vida",
-        name = "nombre|nombres",
-        move = "mover|desplazar",
-        missing = "no veo|no aparece|invisible|desaparecido",
-        opacity = "transparente|transparencia|opacidad",
-        buff = "beneficio|beneficios",
-        debuff = "perjuicio|perjuicios",
-        hide = "ocultar|esconder",
-        show = "mostrar",
-        horizontal = "uno al lado del otro|horizontal",
-        vertical = "vertical|uno debajo del otro",
-        qualifier = "solo|sólo|solamente|excepto|cuando|combate|mis beneficios|mis perjuicios|propios|amigo|amigos|" ..
-            "amistoso|amistosos|enemigo|enemigos|enemiga|enemigas",
-        resource = "maná|poder|energía|ira|recurso|recursos",
-        icon = "icono|iconos|indicador|indicadores",
-        castbar = "barra de lanzamiento|barra de hechizos",
-        portrait = "retrato",
-        background = "fondo",
-        chat = "chat",
-        minimap = "minimapa|minimapa cuadrado",
-        bags = "bolsas|bolsa|mochila|inventario",
-        nameplates = "placas de nombre|placas de nombres",
-        meter = "medidor de daño|medidor de sanación",
-        actionbars = "barras de acción|barra de acción",
-        cooldowns = "tiempos de reutilización|tiempo de reutilización",
-        quests = "misiones|rastreador de misiones",
-        classresources = "recursos de clase",
-        auraDetail = "temporizador|temporizadores|borde|bordes|brillo|acumulaciones|duración|filtro|filtros",
-        tab = "pestaña|pestañas",
-        suiteDetail = "botón|botones|cajón|arte|sombra|sombras|descripción|color",
-    },
-    { -- frFR
-        roundDirection = "arrondir au supérieur|arrondir à l’inférieur|arrondir vers le haut|arrondir vers le bas|arrondi supérieur|arrondi inférieur",
-        roundVerb = "arrondir|arrondi|arrondis|arrondit|arrondies|arrondie|arrondissent",
-        roundTime = "durée|temps|secondes|compte à rebours|chiffres|nombres|nombre",
-        roundOther = "coins|angles",
-        request = "je|veux|comment|où|pourquoi|masquer|afficher|trop",
-        grammar = "je|veux|puis|peux|rendre|mettre|ma|mes|mon|le|la|les|du|de|des",
-        player = "joueur|joueuse",
-        target = "cible",
-        focus = "focus|focalisation",
-        pet = "familier",
-        boss = "boss",
-        arena = "arène",
-        targettarget = "cible de la cible|cible de ma cible",
-        focustarget = "cible du focus|cible de mon focus",
-        pettarget = "cible du familier|cible de mon familier",
-        group = "groupe|raid|membres du groupe",
-        size = "taille|agrandir|augmenter|réduire|grand|grande|petit|petite",
-        text = "texte|police|lettres",
-        numbers = "chiffres|nombres",
-        health = "vie|santé|barre de vie|barre de santé",
-        name = "nom|noms",
-        move = "déplacer|bouger",
-        missing = "ne vois pas|ne voit pas|invisible|disparu|disparue",
-        opacity = "transparent|transparente|transparence|opacité",
-        buff = "amélioration|améliorations",
-        debuff = "affaiblissement|affaiblissements",
-        hide = "masquer|cacher",
-        show = "afficher|montrer",
-        horizontal = "côte à côte|horizontal|horizontalement",
-        vertical = "vertical|verticalement",
-        qualifier = "uniquement|seulement|sauf|quand|pendant|combat|mes améliorations|mes affaiblissements|ami|amis|amical|" ..
-            "amicale|ennemi|ennemis|ennemie|ennemies",
-        resource = "mana|puissance|énergie|rage|ressource|ressources",
-        icon = "icône|icônes|indicateur|indicateurs",
-        castbar = "barre d'incantation|barre de lancement",
-        portrait = "portrait",
-        background = "arrière-plan|fond",
-        chat = "chat|discussion",
-        minimap = "minicarte|mini-carte",
-        bags = "sacs|sac|sac à dos|inventaire",
-        nameplates = "barres de nom|plaques de nom",
-        meter = "compteur de dégâts|compteur de soins",
-        actionbars = "barres d'action|barre d'action",
-        cooldowns = "temps de recharge|recharges",
-        quests = "quêtes|suivi des quêtes",
-        classresources = "ressources de classe",
-        auraDetail = "minuteur|minuteurs|bordure|bordures|lueur|charges|durée|filtre|filtres",
-        tab = "onglet|onglets",
-        suiteDetail = "bouton|boutons|tiroir|illustration|ombre|ombres|infobulle|couleur",
-    },
-    { -- itIT
-        roundDirection = "arrotondare per eccesso|arrotondare per difetto|arrotondamento per eccesso|arrotondamento per difetto",
-        roundVerb = "arrotonda|arrotondare|arrotondo|arrotondamento|arrotondato|arrotondati|arrotondata|arrotondate|arrotondano",
-        roundTime = "durata|tempo|secondi|cifre|numeri|numero",
-        roundOther = "angoli",
-        request = "voglio|come|dove|perché|nascondere|mostrare|troppo",
-        grammar = "voglio|posso|rendere|mettere|mio|mia|il|lo|gli|i|le|del|della|di|sul",
-        player = "giocatore|giocatrice",
-        target = "bersaglio",
-        focus = "focus|focalizzazione",
-        pet = "famiglio|mascotte",
-        boss = "boss",
-        arena = "arena",
-        targettarget = "bersaglio del bersaglio|bersaglio del mio bersaglio",
-        focustarget = "bersaglio del focus|bersaglio del mio focus",
-        pettarget = "bersaglio del famiglio|bersaglio del mio famiglio",
-        group = "gruppo|incursione|membri del gruppo",
-        size = "dimensione|dimensioni|ingrandire|aumentare|ridurre|grande|piccolo|piccola",
-        text = "testo|carattere|caratteri",
-        numbers = "numeri|numero",
-        health = "salute|vita|barra della salute",
-        name = "nome|nomi",
-        move = "spostare|muovere",
-        missing = "non vedo|non appare|invisibile|scomparso",
-        opacity = "trasparente|trasparenza|opacità",
-        buff = "beneficio|benefici",
-        debuff = "penalità|effetti negativi",
-        hide = "nascondere|nascondi",
-        show = "mostrare|mostra",
-        horizontal = "uno accanto all'altro|orizzontale|orizzontalmente",
-        vertical = "verticale|verticalmente",
-        qualifier = "solo|soltanto|tranne|quando|durante|combattimento|miei benefici|miei effetti|amico|amici|amichevole|" ..
-            "amichevoli|nemico|nemici|nemica|nemiche",
-        resource = "mana|potenza|energia|rabbia|risorsa|risorse",
-        icon = "icona|icone|indicatore|indicatori",
-        castbar = "barra di lancio|barra degli incantesimi",
-        portrait = "ritratto",
-        background = "sfondo",
-        chat = "chat",
-        minimap = "minimappa",
-        bags = "borse|borsa|zaino|inventario",
-        nameplates = "barre dei nomi|targhette",
-        meter = "misuratore dei danni|misuratore delle cure",
-        actionbars = "barre delle azioni|barra delle azioni",
-        cooldowns = "tempi di recupero|tempo di recupero",
-        quests = "missioni|tracciatore delle missioni",
-        classresources = "risorse di classe",
-        auraDetail = "timer|bordo|bordi|bagliore|cariche|durata|filtro|filtri",
-        tab = "scheda|schede",
-        suiteDetail = "pulsante|pulsanti|cassetto|grafica|ombra|ombre|suggerimento|colore",
-    },
-    { -- ptBR
-        roundDirection = "arredondar para cima|arredondar para baixo|arredondamento para cima|arredondamento para baixo",
-        roundVerb = "arredondar|arredondamento|arredonda|arredondados|arredondado|arredondada|arredondadas|arredondam",
-        roundTime = "duração|tempo|segundos|contagem|temporizador|temporizadores|números|número|dígitos",
-        roundOther = "cantos|bordas",
-        request = "quero|como|onde|por que|ocultar|mostrar|muito",
-        grammar = "quero|posso|deixar|colocar|meu|minha|meus|minhas|o|a|os|as|do|da|de|no",
-        player = "jogador|jogadora",
-        target = "alvo",
-        focus = "foco",
-        pet = "ajudante|mascote",
-        boss = "chefe|chefes",
-        arena = "arena",
-        targettarget = "alvo do alvo|alvo do meu alvo",
-        focustarget = "alvo do foco|alvo do meu foco",
-        pettarget = "alvo do ajudante|alvo do meu ajudante",
-        group = "grupo|raide|membros do grupo",
-        size = "tamanho|aumentar|diminuir|ampliar|grande|pequeno|pequena",
-        text = "texto|fonte|letras",
-        numbers = "números|número",
-        health = "vida|saúde|barra de vida",
-        name = "nome|nomes",
-        move = "mover|deslocar",
-        missing = "não vejo|não aparece|invisível|desaparecido",
-        opacity = "transparente|transparência|opacidade",
-        buff = "benefício|benefícios|bônus",
-        debuff = "penalidade|penalidades",
-        hide = "ocultar|esconder",
-        show = "mostrar|exibir",
-        horizontal = "lado a lado|horizontal|horizontalmente",
-        vertical = "vertical|verticalmente",
-        qualifier = "apenas|somente|exceto|quando|durante|combate|meus benefícios|meus bônus|amigo|amigos|amigável|" ..
-            "amigáveis|inimigo|inimigos|inimiga|inimigas",
-        resource = "mana|poder|energia|raiva|recurso|recursos",
-        icon = "ícone|ícones|indicador|indicadores",
-        castbar = "barra de lançamento|barra de feitiços",
-        portrait = "retrato",
-        background = "fundo",
-        chat = "chat|bate-papo",
-        minimap = "minimapa",
-        bags = "bolsas|bolsa|mochila|inventário",
-        nameplates = "placas de nome|placas de identificação",
-        meter = "medidor de dano|medidor de cura",
-        actionbars = "barras de ação|barra de ação",
-        cooldowns = "recargas|tempo de recarga",
-        quests = "missões|rastreador de missões",
-        classresources = "recursos de classe",
-        auraDetail = "temporizador|temporizadores|borda|bordas|brilho|cargas|duração|filtro|filtros",
-        tab = "aba|abas",
-        suiteDetail = "botão|botões|gaveta|arte|sombra|sombras|dica|cor",
-    },
-    { -- ruRU
-        roundDirection = "округлять вверх|округлять вниз|округление вверх|округление вниз|округлить вверх|округлить вниз",
-        roundVerb = "округлять|округлить|округление|округляются|округляет|округляется",
-        roundTime = "время|времени|длительность|длительности|секунды|секунд|числа|чисел|цифры|цифр|таймер|таймеры|таймеров",
-        roundOther = "углы|углов",
-        request = "хочу|как|где|почему|скрыть|показать|слишком",
-        grammar = "хочу|можно|сделать|я|мой|мои|моего|мне|на|не|это",
-        player = "игрок|игрока",
-        target = "цель|цели|целью",
-        focus = "фокус|фокуса",
-        pet = "питомец|питомца|питомцу",
-        boss = "босс|босса|боссы",
-        arena = "арена|арены",
-        targettarget = "цель цели|цели цели|цель моей цели",
-        focustarget = "цель фокуса|цели фокуса|цель моего фокуса",
-        pettarget = "цель питомца|цели питомца|цель моего питомца",
-        group = "группа|группы|рейд|рейда|участников группы",
-        size = "размер|увеличить|уменьшить|больше|меньше|маленький|маленькие",
-        text = "текст|шрифт|шрифта|буквы",
-        numbers = "цифры|числа",
-        health = "здоровье|здоровья|полоса здоровья|полосу здоровья",
-        name = "имя|имени",
-        move = "переместить|передвинуть|сдвинуть",
-        missing = "не вижу|не видно|пропал|пропала|исчез|исчезла",
-        opacity = "прозрачный|прозрачной|прозрачность|прозрачным",
-        buff = "бафф|баффы|усиления",
-        debuff = "дебафф|дебаффы|ослабления",
-        hide = "скрыть|спрятать",
-        show = "показать|показывать",
-        horizontal = "рядом|горизонтально|горизонтальный",
-        vertical = "вертикально|вертикальный|друг под другом",
-        qualifier = "только|кроме|когда|во время|бою|мои баффы|мои дебаффы|свои|дружественные|дружественных|вражеские|" ..
-            "вражеских|союзников|противников",
-        resource = "мана|ману|маны|энергия|энергию|ярость|ресурс|ресурсы",
-        icon = "значок|значки|иконка|иконки|индикатор|индикаторы",
-        castbar = "полоса заклинаний|полосу заклинаний|полоса произнесения|полосу произнесения",
-        portrait = "портрет|портрета",
-        background = "фон|фона",
-        chat = "чат|чата|чате|чатом",
-        minimap = "миникарта|миникарту|миникарты|мини карта|мини карту",
-        bags = "сумки|сумку|сумок|рюкзак|инвентарь",
-        nameplates = "индикаторы здоровья|именные пластины",
-        meter = "счётчик урона|счетчик урона|измеритель урона",
-        actionbars = "панели команд|панель команд",
-        cooldowns = "перезарядка|перезарядки|время восстановления",
-        quests = "задания|заданий",
-        classresources = "ресурсы класса|руны",
-        auraDetail = "таймер|таймеры|границу|границы|рамку баффа|свечение|заряды|длительность|фильтр|фильтры",
-        tab = "вкладка|вкладки|вкладок",
-        suiteDetail = "кнопка|кнопки|кнопок|ящик|рисунок|тень|тени|подсказка|цвет",
-    },
-    { -- koKR
-        roundDirection = "올림|내림",
-        roundVerb = "반올림|버림",
-        roundTime = "초|시간|숫자|타이머",
-        roundOther = "모서리|내림차순|오름차순",
-        request = "싶어요|싶습니다|어디|왜|어떻게|작아요|작습니다|너무",
-        grammar = "하고|싶어요|싶습니다|어디서|싶어|설정은|있나요",
-        player = "플레이어",
-        target = "대상",
-        focus = "주시 대상|주시대상",
-        pet = "소환수|야수",
-        boss = "우두머리|보스",
-        arena = "투기장",
-        targettarget = "대상의 대상|대상의대상",
-        focustarget = "주시 대상의 대상|주시대상의대상",
-        pettarget = "소환수의 대상|소환수의대상",
-        group = "파티|파티원|공격대|그룹",
-        size = "크기|크게|작게|작아요|작습니다|확대|축소",
-        text = "글꼴|글자|텍스트",
-        numbers = "숫자",
-        health = "체력|생명력",
-        name = "이름",
-        move = "옮기|이동|움직이",
-        missing = "안 보이|안보이|보이지 않|사라|안 보이나요",
-        opacity = "투명|불투명도",
-        buff = "강화 효과|강화효과|버프",
-        debuff = "약화 효과|약화효과|디버프",
-        hide = "숨기|숨겨",
-        show = "표시|보이게",
-        horizontal = "나란히|가로",
-        vertical = "세로|위아래",
-        qualifier = "만 표시|효과만|버프만|내 강화 효과|내 버프|제외|전투|동안|아군|적 대상|적대|우호",
-        resource = "마나|기력|분노|자원",
-        icon = "아이콘|지시기|표시기",
-        castbar = "시전바|시전 바",
-        portrait = "초상화",
-        background = "배경",
-        chat = "채팅|대화창",
-        minimap = "미니맵|미니 맵",
-        bags = "가방|배낭|소지품",
-        nameplates = "이름표|이름 표시",
-        meter = "피해량 측정|피해량 미터|공격력 측정",
-        actionbars = "행동 단축바|행동단축바",
-        cooldowns = "재사용 대기시간|재사용대기시간",
-        quests = "퀘스트|임무 추적",
-        classresources = "직업 자원|룬|연계 점수",
-        auraDetail = "타이머|테두리|빛남|중첩|지속시간|필터",
-        tab = "탭",
-        suiteDetail = "버튼|서랍|그림|그림자|툴팁|색상",
-    },
-    { -- zhCN
-        roundDirection = "向上取整|向下取整|往上取整|往下取整",
-        roundVerb = "取整|进位|舍去|四舍五入",
-        roundTime = "数字|秒|时间|倒计时",
-        roundOther = "圆角",
-        request = "我|想|怎么|如何|为什么|隐藏|显示|太小|太大",
-        grammar = "我|想|把|让|的|在|设置|哪里|怎么|如何",
-        player = "玩家",
-        target = "目标",
-        focus = "焦点",
-        pet = "宠物",
-        boss = "首领|头目",
-        arena = "竞技场",
-        targettarget = "目标的目标",
-        focustarget = "焦点的目标",
-        pettarget = "宠物的目标",
-        group = "队伍|小队|团队|队伍成员",
-        size = "大小|尺寸|调大|调小|放大|缩小|太小|太大",
-        text = "文字|字体",
-        numbers = "数字|数值",
-        health = "生命|血量|生命条",
-        name = "名字|姓名|名称",
-        move = "移动|拖动",
-        missing = "看不到|不见了|消失",
-        opacity = "透明|不透明度",
-        buff = "增益|增益效果|强化效果",
-        debuff = "减益|减益效果|负面效果",
-        hide = "隐藏",
-        show = "显示",
-        horizontal = "并排|横向|横着",
-        vertical = "纵向|竖向|竖着",
-        qualifier = "只|仅|只有|自己|我的增益|我的减益|战斗|除了|除外|期间|友方|敌方|友善|敌对",
-        resource = "法力|能量|怒气|资源",
-        icon = "图标|指示器",
-        castbar = "施法条|读条",
-        portrait = "头像",
-        background = "背景",
-        chat = "聊天|聊天框",
-        minimap = "小地图|迷你地图",
-        bags = "背包|包裹|行囊",
-        nameplates = "姓名板|血条",
-        meter = "伤害统计|伤害计量|伤害计量器",
-        actionbars = "动作条|技能栏",
-        cooldowns = "冷却|冷却管理",
-        quests = "任务|任务追踪",
-        classresources = "职业资源|符文|连击点",
-        auraDetail = "计时器|计时|边框|发光|层数|持续时间|过滤",
-        tab = "标签|页签",
-        suiteDetail = "按钮|抽屉|装饰|阴影|提示|颜色",
-    },
-    { -- zhTW
-        roundDirection = "無條件進位|無條件捨去|向上取整|向下取整",
-        roundVerb = "取整|進位|捨去|四捨五入",
-        roundTime = "數字|秒|時間|倒數",
-        roundOther = "圓角",
-        request = "我|想|怎麼|如何|為什麼|隱藏|顯示|太小|太大",
-        grammar = "我|想|把|讓|的|在|設定|哪裡|怎麼|如何",
-        player = "玩家",
-        target = "目標",
-        focus = "專注目標|焦點",
-        pet = "寵物",
-        boss = "首領|頭目",
-        arena = "競技場",
-        targettarget = "目標的目標",
-        focustarget = "專注目標的目標|焦點的目標",
-        pettarget = "寵物的目標",
-        group = "隊伍|小隊|團隊|隊伍成員",
-        size = "大小|尺寸|調大|調小|放大|縮小|太小|太大",
-        text = "文字|字型|字體",
-        numbers = "數字|數值",
-        health = "生命|血量|生命條",
-        name = "名字|姓名|名稱",
-        move = "移動|拖動",
-        missing = "看不到|不見了|消失",
-        opacity = "透明|不透明度",
-        buff = "增益|增益效果|強化效果",
-        debuff = "減益|減益效果|負面效果",
-        hide = "隱藏",
-        show = "顯示",
-        horizontal = "並排|橫向|橫著",
-        vertical = "縱向|直向|直排",
-        qualifier = "只|僅|只有|自己|我的增益|我的減益|戰鬥|除了|除外|期間|友方|敵方|友善|敵對",
-        resource = "法力|能量|怒氣|資源",
-        icon = "圖示|圖標|指示器",
-        castbar = "施法條|讀條",
-        portrait = "頭像",
-        background = "背景",
-        chat = "聊天|聊天框",
-        minimap = "小地圖|迷你地圖",
-        bags = "背包|包裹|行囊",
-        nameplates = "名條|血條",
-        meter = "傷害統計|傷害計量|傷害計量表",
-        actionbars = "快捷列|動作條|技能列",
-        cooldowns = "冷卻|冷卻管理",
-        quests = "任務|任務追蹤",
-        classresources = "職業資源|符文|連擊點",
-        auraDetail = "計時器|計時|邊框|發光|層數|持續時間|過濾",
-        tab = "標籤|頁籤",
-        suiteDetail = "按鈕|抽屜|裝飾|陰影|提示|顏色",
-    },
+-- Native words are supplied by the same loader as the menu captions.
+local ENGLISH_WORDS = {
+    roundDirection = "round up|round down|roundup|rounddown|rounded up|rounded down|rounding up|rounding down|rounds up|rounds down",
+    roundVerb = "round|rounding|rounded|rounds|ceil|floor|ceiling",
+    roundTime = "time|times|seconds|second|timer|timers|duration|countdown|countdowns|digits",
+    roundOther = "corner|corners|cdm|cooldown manager|cast bar|health points|percent|percentage|radius",
+    roundShape = "shape|shapes|border|borders|edges|texture|textures|portrait|portraits|badges|bars",
+    size = "larger|smaller|enlarge|shrink",
+    name = "name|names",
+    grammar = "do|does|can|could|please",
+    targettarget = "target s target|target of my target",
+    focustarget = "focus s target|target of my focus",
+    pettarget = "pet s target|target of my pet",
+    auraDetail = "timer|timers|border|borders|swipe|glow|stack|stacks|duration",
+    tab = "tab|tabs",
+    suiteDetail = "button|buttons|drawer|artwork|shadow|shadows|tooltip|color|colour",
 }
-local NATIVE_LANGUAGES = { enUS = 1, deDE = 2, esES = 3, frFR = 4, itIT = 5, ptBR = 6, ruRU = 7, koKR = 8, zhCN = 9, zhTW = 10 }
 
 local NATURAL_WORDS = {
     tab = "tab|tabs|reiter", suiteDetail = "button|buttons|drawer|artwork|shadow|tooltip|color|colour",
@@ -1720,18 +1000,18 @@ local NATIVE_ALIAS_TERMS = {
 local NATIVE_OTHER = { chat = true, minimap = true, bags = true, nameplates = true, meter = true,
     actionbars = true, cooldowns = true, quests = true, classresources = true }
 local NATIVE_DETAIL = { suiteDetail = true, auraDetail = true, castbar = true, portrait = true, background = true, icon = true, buff = true, debuff = true }
-for _, language in ipairs(NATIVE_QUERY_WORDS) do
-    local grammar = language.grammar
-    if grammar then
-        for word in grammar:gmatch("[^|]+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
-    end
-end
-local preNativeAdditions = #aliasAdditions
-local naturalWordsExpanded = false
+local nativeWords
 local function EnsureNaturalWords()
-    if naturalWordsExpanded then return end
-    naturalWordsExpanded = true
-    for _, language in ipairs(NATIVE_QUERY_WORDS) do
+    if nativeWords then return end
+    local pack = Data.SearchLanguage(MSUF.LOCALE)
+    nativeWords = { ENGLISH_WORDS, pack and pack.words }
+    if pack and pack.aliases then
+        for word, terms in pairs(pack.aliases) do AddAliasTerms(word, terms) end
+        for word in (pack.stop or ""):gmatch("%S+") do Data.STOP_WORDS[word] = true end
+        for word in (pack.soft or ""):gmatch("%S+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
+    end
+    for _, language in ipairs(nativeWords) do
+        for word in language.grammar:gmatch("[^|]+") do Data.QUERY_SOFT_STOP_WORDS[word] = true end
         for kind, words in pairs(language) do
             if kind ~= "grammar" then
                 NATURAL_WORDS[kind] = (NATURAL_WORDS[kind] and (NATURAL_WORDS[kind] .. "|") or "") .. words
@@ -1779,8 +1059,7 @@ local function NaturalQueryLexicon(deadline)
     EnsureNaturalWords()
     local job = naturalQueryJob
     if not job or job.locale ~= locale then
-        local native = locale == "esMX" and "esES" or (locale == "enGB" and "enUS" or locale)
-        job = { locale = locale, phase = 1, preferred = NATIVE_QUERY_WORDS[NATIVE_LANGUAGES[native]] or {}, meanings = {}, normalized = {} }
+        job = { locale = locale, phase = 1, preferred = nativeWords[2] or ENGLISH_WORDS, meanings = {}, normalized = {} }
         naturalQueryJob = job
     end
     if job.phase == 1 then
@@ -1799,6 +1078,7 @@ function Data.ClearNaturalQueryCache()
 end
 
 local function NaturalWordMatch(q, words)
+    if not words then return end -- Some distinctions only exist in one language.
     local bestStart, bestEnd, bestLength = nil, nil, 0
     for _, word in ipairs(words) do
         local first, last = q:find(word.needle, 1, true)
@@ -2103,6 +1383,93 @@ end
 -- not collapse a specific question to a switch for the whole module.
 -- A feature question can have several useful answers. Resolve the names
 -- below against the current filtered records, never against saved settings.
+-- A short topic can mean several different controls. Keep the actual records
+-- in the existing per-index guide lookup so provider changes and client
+-- availability also apply to these choices.
+local function BuildTopicChoices(names)
+    local topics = {}
+    local function Add(aliases, keys, prefix)
+        local choices = {}
+        for suffix in keys:gmatch("%S+") do
+            local key = prefix and prefix .. suffix or suffix
+            names[key] = names[key] or key
+            choices[#choices + 1] = names[key]
+        end
+        for alias in aliases:gmatch("[^|]+") do topics[alias] = choices end
+    end
+    Add("hp|health|hit points|health points", "player.showHP player.healthBarColor player.healthBarTexture player.textCenter "
+        .. "msufsuite.nameplates.enemyHealthTextVisible msufsuite.nameplates.enemyNativeHealthFillTexture")
+    Add("hp bar|health bar|healthbar", "healthBarColor healthBarTexture healthBarBackgroundTexture healthColorMode", "player.")
+    for _, unit in ipairs({ "player", "target", "focus", "pet", "boss", "arena" }) do
+        Add(unit .. " hp|" .. unit .. " health", "showHP healthBarColor healthBarTexture textCenter", unit .. ".")
+    end
+    Add("power|mana|resource bar", "player.showPowerText player.showPowerBar player.powerBarHeight player.powerBarTexture")
+    Add("text|fonts|font", "general.fontKey player.nameFontSize player.hpTextCenterFontSize general.menuFontKey "
+        .. "general.castbarPlayerSpellNameFontSize msufsuite.nameplates.enemyHealthTextSize")
+    Add("names|unit names", "player.showName player.nameFontSize player.nameTextAnchor player.nameTextMouseover "
+        .. "msufsuite.nameplates.enemyNameVisible msufsuite.nameplates.enemyNameSize")
+    Add("castbar|castbars|cast bar|cast bars", "general.castbarPlayerBackend general.castbarPlayerBarHeight "
+        .. "general.castbarPlayerShowIcon general.showPlayerCastTime general.castbarPlayerDetached")
+    Add("timers|timer", "gameplay.enableCombatTimer general.showPlayerCastTime msufsuite.cooldownManager.ess_cdText "
+        .. "auras3.perUnit.player.layout.buffCooldownTextSize")
+    for _, lane in ipairs({ "buff", "debuff" }) do
+        local plural = lane == "buff" and "Buffs" or "Debuffs"
+        local layout = "auras3.perUnit.player.layout"
+        Add(lane .. "|" .. lane .. "s", layout .. "Shared.show" .. plural .. " " .. layout .. "." .. lane .. "GroupIconSize "
+            .. layout .. "Shared." .. lane .. "SortReverse " .. layout .. "." .. lane .. "CooldownTextSize")
+    end
+    Add("nameplate hp|nameplate health|nameplates hp|nameplates health",
+        "enemyHealthTextVisible enemyHealthHeightDelta enemyNativeHealthFillTexture enemyHealthTextSize enemyHealthGradientEnabled",
+        "msufsuite.nameplates.")
+    Add("nameplates|nameplate|plates", "enemyNameVisible enemyHealthHeightDelta enemyHealthTextVisible enemyCastEnabled "
+        .. "enemyNameSize enemyCastIconSize", "msufsuite.nameplates.")
+    Add("minimap|mini map", "size shape drawerButtonSize drawerScale showNorth rotate", "msufsuite.minimap.")
+    Add("bags|bag|inventory|backpack", "inventoryView sortMode combineReagentBag autoSizeWindow showFreeSlots mergeStacks", "msufsuite.bags.")
+    Add("cdm|cooldowns|cooldown manager", "ess_size ess_spacing ess_cdText ess_readyGlow ess_barFill ess_cdSize", "msufsuite.cooldownManager.")
+    Add("action bars|action bar|actionbars|hotbars", "bar1Size bar1Spacing bar1Keybind bar1CooldownSize macroColor", "msufsuite.actionbars.")
+    Add("buff reminders|buff reminder", "classReminders class_glowColor class_showMythicPlus class_showWorld healthstoneFromWarlock",
+        "msufsuite.buffReminders.")
+    Add("damage meter|damage meters|dps meter", "visibility detailsFont bgAlpha windowCount totalRow", "msufsuite.damageMeter.")
+    Add("data bars|data texts|datatexts|info bar", "bar1Visibility backgroundColor bar1Width coordinateDecimals", "msufsuite.dataTexts.")
+    Add("chat|chat window", "font messageFading saveHistory copyOnTimestamp messageTimeVisible", "msufsuite.chat.")
+    Add("tooltips|tooltip", "tooltipVisibility.showItems tooltipVisibility.showUnits tooltipDetails.itemLevel tooltipDetails.anchor", "msufsuite.")
+    Add("hud", "hudVisibility.healthAlert xpBar.xpTextSize announcements.achievementColor navigationHUD.showMapMarkers", "msufsuite.")
+    Add("quality of life|qol", "macroBuilder.enabled durabilityAlert.threshold groupRaidShortcuts.autoMarkHealer mailReceipts.enabled", "msufsuite.")
+    Add("shapes|button shapes", "roundness lean aurasShape family", "msufsuite.shapes.")
+    Add("skinning|skins|suite skin", "font.face color.accent geometry.radius theme.windowAnimations theme.windowOutline", "msufsuite.skin.")
+    Add("gameplay", "gameplay.enableCombatTimer gameplay.enableCombatCrosshair msufsuite.actionTracker.rows "
+        .. "msufsuite.cursorEffects.ringShape msufsuite.groupDeathAlert.sound msufsuite.castEnhancements.partyHeight")
+    return topics
+end
+
+-- Only strip a whole question around a topic. Keep qualifiers such
+-- as "target", "color", "text" and "hide" for normal exact routing.
+function Data.TopicSubject(text)
+    if #text > 72 then return end
+    local topic
+    if text:sub(1, 6) == "where " then
+        topic = text:match("^where is (.+)$") or text:match("^where are (.+)$") or text:match("^where s (.+)$")
+            or text:match("^where can i find (.+)$") or text:match("^where do i find (.+)$")
+            or text:match("^where can i change (.+)$") or text:match("^where do i change (.+)$")
+    elseif text:sub(1, 4) == "how " then
+        topic = text:match("^how do i change (.+)$") or text:match("^how do i configure (.+)$")
+            or text:match("^how can i change (.+)$") or text:match("^how do i find (.+)$")
+    elseif text:sub(-9) == " settings" then topic = text:sub(1, -10)
+    elseif text:sub(-8) == " options" then topic = text:sub(1, -9)
+    else topic = text:match("^what (.+) settings are there$") end
+    if not topic then return end
+    topic = topic:gsub("^my ", ""):gsub("^the ", ""):gsub(" settings$", ""):gsub(" options$", "")
+    return topic
+end
+
+function Data.TopicChoices(text, nativeSubject, aliases)
+    local topics = Data.SearchTopics
+    if not topics then return end
+    if topics[text] then return topics[text] end
+    local subject = nativeSubject or Data.TopicSubject(text) or text
+    return topics[subject] or (aliases and topics[aliases[subject]])
+end
+
 local function BuildFeatureQuestions()
     local guideKeys = {
         resurrection = "msufsuite.battleRes.enabled", lust = "msufsuite.groupBloodlust.enabled",
@@ -2142,6 +1509,7 @@ local function BuildFeatureQuestions()
         "noPowerColor unusableColor keybindColor macroColor countColor cooldownColor")
     Data.GuideNames = {}
     for name, key in pairs(guideKeys) do Data.GuideNames[key] = name end
+    Data.SearchTopics = BuildTopicChoices(Data.GuideNames)
     local sharedList = { "resurrection", "lust" }
     local threatList = { "border", "color", "percent", "party", "raid", "glow", "plates", "flash", "fill",
         "tint", "roles", "corner", "tooltip", "warning", "preview", "platePercent", "plateBorder", "glowColor" }
@@ -2298,7 +1666,8 @@ for meaning, words in pairs({
     res = "res rez resurrection", battle = "battle", brez = "brez bres battleres battlerez combatres combatrez kampfwiederbelebung",
     size = "bigger larger smaller size resize increase decrease tiny huge big small groesser kleiner groesse " ..
         "vergroessere vergroessern verkleinern klein winzig gross",
-    buffs = "buff buffs staerkungszauber", debuffs = "debuff debuffs schwaechungszauber", icons = "icon icons symbole",
+    buffs = "buff buffs staerkungszauber", debuffs = "debuff debuffs schwaechungszauber",
+    dispellable = "dispellable dispelable dispel cleanse", icons = "icon icons symbole",
     class = "class klasse", color = "color colors colour colours farbe farben",
     classcolor = "classcolor classcolour classcolors classcolours klassenfarbe klassenfarben klassfarbe",
     bar = "bar bars balken leiste", both = "and und", frames = "unit unitframe unitframes",
@@ -2323,6 +1692,11 @@ local function DetailSubject(terms, count, scope, action, personal)
     end
     if terms.buffs or terms.debuffs then
         local lane = terms.buffs and "buffs" or "debuffs"
+        -- Keep the dispellable qualifier attached to the
+        -- debuff filter; "only" here is not a request for personally cast auras.
+        if terms.debuffs and terms.dispellable and count == (terms.only and 3 or 2) then
+            return scope .. " dispellable debuffs"
+        end
         if (terms.own and count == (terms.only and 3 or 2)) or (personal and count == 2) then
             return scope .. " own " .. lane
         end
@@ -2504,6 +1878,9 @@ function Data.RequestSubject(text)
     end
     if not unit and (terms.party or terms.raid) then return GroupSubject(terms, count, action) end
     local scope = unit or "player"
+    if unit and action and count == 1 and (terms.buffs or terms.debuffs) then
+        return scope .. (terms.buffs and " show buffs" or " show debuffs")
+    end
     if terms.level and action and count == 1 then return scope .. " level visibility" end
     local personal = terms.only and (text:find("%f[%a]my [a-z]*buffs?%f[%A]") or text:find("%f[%a]mein[enr]* [a-z]*buffs?%f[%A]"))
     local detail = DetailSubject(terms, count, scope, action, personal)
@@ -2561,8 +1938,6 @@ Data.QUERY_EQUIVALENTS = {
     ["saúde"] = "hp", ["здоровье"] = "hp", ["생명력"] = "hp",
 }
 
-AddLocalizedAlias("调大", "target size|width|height|scale")
-AddLocalizedAlias("放大", "target size|width|height|scale")
 
 -- Search prepares the source in its existing bounded slices. A direct table
 -- reader may request it too. Preserve companion writes, including cold deletes.
@@ -2570,6 +1945,7 @@ local aliasJob, aliasesReady
 local aliasOverrides = {}
 function Data.EnsureQueryAliases(deadline)
     if aliasesReady then return true end
+    EnsureNaturalWords()
     local job = aliasJob
     if not job then
         job = {
@@ -2589,14 +1965,14 @@ function Data.EnsureQueryAliases(deadline)
         end
         job.rows = nil
     end
-    while job.index <= preNativeAdditions do
+    while job.index <= #aliasAdditions do
         local index = job.index
         MergeAliasTerms(job.values, aliasAdditions[index], aliasAdditions[index + 1], job.sharedTerms, job.sharedLists)
         job.index = index + 2
         if deadline and debugprofilestop() >= deadline then return false end
     end
-    while job.nativeLang <= #NATIVE_QUERY_WORDS do
-        local language = NATIVE_QUERY_WORDS[job.nativeLang]
+    while job.nativeLang <= #nativeWords do
+        local language = nativeWords[job.nativeLang]
         for kind, words in pairs(language) do
             local terms = NATIVE_ALIAS_TERMS[kind]
             if terms then
@@ -2606,12 +1982,6 @@ function Data.EnsureQueryAliases(deadline)
             end
         end
         job.nativeLang = job.nativeLang + 1
-        if deadline and debugprofilestop() >= deadline then return false end
-    end
-    while job.index <= #aliasAdditions do
-        local index = job.index
-        MergeAliasTerms(job.values, aliasAdditions[index], aliasAdditions[index + 1], job.sharedTerms, job.sharedLists)
-        job.index = index + 2
         if deadline and debugprofilestop() >= deadline then return false end
     end
     for key, value in pairs(job.values) do

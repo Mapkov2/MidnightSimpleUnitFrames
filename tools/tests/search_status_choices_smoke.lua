@@ -26,6 +26,31 @@ local count, failures = 0, {}
 local function Check(ok, message)
     if not ok then failures[#failures + 1] = message end
 end
+-- A status result can be painted first. Its scope cache must still include
+-- other group pages, and a switch must act on the group named in the query.
+if locale == "enUS" or locale == "enGB" then
+    local db = M.EnsureDB()
+    local party, raid = assert(db.gf_party), assert(db.gf_raid)
+    local enabled, name, raidName = party.enabled, party.showName, raid.showName
+    local parent = M.Theme.Button(M.frame, "", 260, 46, { history = false, noSearch = true })
+    local query = "show party names"
+    local hit = assert(api.SearchPages(query)[1])
+    assert(hit.exactTarget.settingKey == "gf_party.showName")
+    party.enabled = false
+    M.Search.PaintSwitch(parent, api.SearchPages("party role icon")[1], "party role icon", true)
+    assert(M.Search.PaintSwitch(parent, hit, query, true) == 0, "disabled group exposed a switch")
+    party.enabled = true
+    assert(M.Search.PaintSwitch(parent, hit, query, true) > 0, "enabled party name switch missing")
+    M.searchResultsPending, M.searchResultsQuery, M.searchResults = false, query, { hit }
+    local switch = parent._msuf2SearchSwitch
+    local before = switch._current
+    switch:GetScript("OnClick")(switch)
+    assert(party.showName == not before and switch._current == not before and raid.showName == raidName, "wrong group switch")
+    switch:GetScript("OnClick")(switch)
+    assert(party.showName == before and switch._current == before, "could not restore party names")
+    M.Search.PaintSwitch(parent)
+    party.enabled, party.showName = enabled, name
+end
 for _, target in ipairs({
     { "uf_player", "unitStatusIndicator", "missingIndicator" },
     { "gf_indicators", "groupStatus", "player_roleIcon" },

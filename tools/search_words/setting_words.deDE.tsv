@@ -2276,3 +2276,5 @@ menu2.opt.castbar.global.timers.breath.anchor	luftleiste tauchen unter wasser sa
 menu2.opt.castbar.global.timers.countdown.anchor	pulltimer anheften pull timer bereit schlachtzug spieler ziel fokus zeit
 menu2.opt.castbar.global.timers.fatigue.anchor	erschoepfungsleiste offenes meer weit draussen rueckkehr timer spieler ziel fokus warnung andocken
 menu2.opt.castbar.global.timers.feign.anchor	totstellen timer jaeger scheintod leiste dauer anheften spieler ziel fokus andocken
+menu2.classpower.advanced.resource.extras.marks.select	markierung schwelle trennstrich linie waehlen energie punkt balken
+menu2.profile.tools.profiles.inspector.revert	rueckgaengig zuruecksetzen standard wiederherstellen einzelwert profil zurueck verwerfen

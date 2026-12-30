@@ -310,9 +310,9 @@ end
 -- An example tied to a page shows only where search offers that page;
 -- asking never builds the index before anything was typed.
 local function PaintExamples(view, width)
-    local examples = M.SearchData and M.SearchData.SEARCH_EXAMPLES or {}
-    local locale = MSUF.GetEffectiveLocale and MSUF.GetEffectiveLocale() or MSUF.LOCALE or "enUS"
-    local candidates = examples[locale] or examples.enUS or DEFAULT_EXAMPLES
+    local data = M.SearchData
+    local pack = data.SearchLanguage(Search.Text.SearchEffectiveLocale())
+    local candidates = pack and pack.examples or data.ENGLISH_EXAMPLES or DEFAULT_EXAMPLES
     if view.exampleCandidates ~= candidates then
         for _, button in pairs(view.exampleButtons) do button:Hide() end
         view.exampleCandidates = candidates

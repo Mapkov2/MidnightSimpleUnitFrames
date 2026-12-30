@@ -311,8 +311,12 @@ function SearchIndexBuild.WarmFlatColumns(job, deadline)
         if guide and not job.settingKeys.guides[guide] then job.settingKeys.guides[guide] = rec end
         local label, source = rec.labelNorm or "", rec.sourceLabelNorm
         labelNorms[i] = label
-        captions[label] = true
-        if source then captions[source] = true end
+        -- String keys point at the newest row for this caption. Numeric keys
+        -- link earlier rows without keeping a separate table for each label.
+        local previous = captions[label]
+        if previous and previous ~= true then captions[i] = previous end
+        captions[label] = i
+        if source and not captions[source] then captions[source] = true end
         if deadline and i % 16 == 0 and SearchIndexBuild.Due(deadline) then
             job.index = i + 1
             return false
@@ -668,8 +672,10 @@ function SearchIndexBuild.Collect(results, part)
                     tostring(target.prepareValue) }, "\031")
             end
         else
-            -- Rows without a control id that read the same (page, place, name, kind) open the same place.
-            id = table.concat({ tostring(rec.key), tostring(rec.hint), tostring(rec.label), tostring(rec.kind) }, "\031")
+            -- Provider controls can share every visible caption (e.g. zoom
+            -- in/out scale) and still write different settings.
+            id = table.concat({ tostring(rec.key), tostring(rec.hint), tostring(rec.label), tostring(rec.kind),
+                target and target.settingKey or "" }, "\031")
         end
         if not destinations[id] and not (same and destinations[same]) then
             destinations[id] = true
@@ -765,7 +771,7 @@ local COMMON_ARTICLES = "the|der|die|das|den|dem"
 local QUERY_TRAILING = { please = true, thanks = true, bitte = true, danke = true, setting = true,
     settings = true, option = true, einstellung = true }
 
-local function AddQueryFrames(frames, packed)
+local function AddQueryFrames(frames, packed, topic)
     for pattern in packed:gmatch("[^|]+") do
         local left, right = pattern:match("^(.-)#(.*)$")
         local pre, suf = NormalizeSearchText(left), NormalizeSearchText(right)
@@ -780,7 +786,7 @@ local function AddQueryFrames(frames, packed)
             list = {}
             buckets[key] = list
         end
-        list[#list + 1] = { pre, suf }
+        list[#list + 1] = { pre, suf, topic }
     end
 end
 
@@ -803,8 +809,21 @@ local function PrepareQueryTargets(locale)
     AddQuerySubjects("", "Combat Timer", "show combat timer")
     AddQuerySubjects("", "Role Icon", "role icon")
     AddQuerySubjects("", "Ready Check", "ready check")
-    local languages = SearchData.CONTROL_QUERY_LANGUAGES
-    local language = languages and languages[locale]
+    local pack = SearchData.SearchLanguage(locale)
+    local language = pack and pack.frames and pack or SearchData.ENGLISH_QUERIES
+    if pack and pack.topics then
+        local aliases = {}
+        for canonical, words in pairs(pack.topics) do
+            for word in words:gmatch("[^|]+") do aliases[NormalizeSearchText(word)] = canonical end
+        end
+        queryFrames.topics = aliases
+        AddQueryFrames(queryFrames, pack.topicFrames, true)
+        for _, example in ipairs(pack.examples) do
+            if example[3] == "suite_cooldownManager" then
+                exactQueryTargets[NormalizeSearchText(example[2])] = exactQueryTargets["cooldown timers"]
+            end
+        end
+    end
     AddQueryFrames(queryFrames, COMMON_FRAMES)
     for _, verb in ipairs({ M.Tr("Enable"), M.Tr("Disable") }) do
         AddQueryFrames(queryFrames, verb .. " #|# " .. verb)
@@ -854,7 +873,13 @@ local function CollectFrameSubjects(list, normalized, subjects)
             end
             AddSubject(subjects, rest)
             word = rest:match("^(%S+) ")
-            if queryFrames.articles[word] then AddSubject(subjects, rest:sub(#word + 2)) end
+            if queryFrames.articles[word] then
+                rest = rest:sub(#word + 2)
+                AddSubject(subjects, rest)
+            end
+            -- Only navigation questions can offer choices. Never strip a
+            -- switch verb or a qualifier such as a unit or a color.
+            if frame[3] and (not subjects.topic or #rest < #subjects.topic) then subjects.topic = rest end
         end
     end
     return subjects
@@ -1702,6 +1727,28 @@ local function SettingWordsHold(terms, lists, i)
     return false
 end
 
+-- The rejection pass only asks whether *any* literal occurs. If "target" is
+-- present as an alternative, testing "target frame" cannot change that answer.
+-- Leave the scorer's full phrases intact, and reuse the filter across slices.
+local function FilterTerms(terms)
+    if not terms or #terms < 2 or #terms > 64 then return terms end
+    local kept
+    for i = 1, #terms do
+        local term, covered = terms[i], false
+        for j = 1, #terms do
+            local other = terms[j]
+            if #other < #term and term:find(other, 1, true) then covered = true break end
+        end
+        if covered then
+            if not kept then
+                kept = {}
+                for j = 1, i - 1 do kept[j] = terms[j] end
+            end
+        elseif kept then kept[#kept + 1] = term end
+    end
+    return kept or terms
+end
+
 function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageKey, results, pass1Matched, job, deadline)
     local haystacks, labelNorms = SEARCH_STATE.haystacks, SEARCH_STATE.labelNorms
     local normalized, clauses = context.normalized, context.clauses
@@ -1715,8 +1762,8 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
     local targetKey = target and target.settingKey
     local canFastReject = (not target or targetKey ~= nil or page)
         and context.requiredMatches == #clauses and #clauses >= 1
-    local c1Terms, c2Terms
-    if canFastReject then
+    local c1Terms, c2Terms = context.filterFirst, context.filterSecond
+    if canFastReject and not c1Terms then
         for c = 1, #clauses do
             if not (scopeClauses and scopeClauses[c]) then
                 local terms = clauses[c].terms
@@ -1727,6 +1774,8 @@ function SearchIndexBuild.ScanExact(records, context, currentPageKey, namedPageK
                 end
             end
         end
+        c1Terms, c2Terms = FilterTerms(c1Terms), FilterTerms(c2Terms)
+        context.filterFirst, context.filterSecond = c1Terms, c2Terms
         canFastReject = c1Terms ~= nil
     end
     local c1Count = c1Terms and #c1Terms or 0
@@ -1891,6 +1940,60 @@ function SearchIndexBuild.AddSectionRow(list)
     return list
 end
 
+-- Repeated labels can fill the whole palette. Promote other controls that
+-- explicitly name the same topic, preferring a new page and a new label.
+-- Keep the original lead, folds and full result set.
+local function VaryTopicResults(rows, normalized)
+    if #rows <= 6 then return rows end
+    local repeated
+    for i = 1, 4 do
+        local label, count = rows[i].labelNorm, 1
+        for j = i + 1, 6 do
+            if rows[j].labelNorm == label then count = count + 1 end
+        end
+        if count >= 3 then repeated = label break end
+    end
+    if not repeated then return rows end
+    local topic = SearchData.TopicSubject(normalized)
+    if not topic and queryFrames and queryFrames.topics then
+        local subjects = QuestionSubjects(normalized)
+        topic = subjects and subjects.topic
+    end
+    topic = topic or normalized
+    if not NamesWholeWord(repeated, topic) then return rows end
+
+    local labels, pages = {}, {}
+    for i = 1, 6 do
+        local row = rows[i]
+        local incidentalAction = i > 1 and row.kind == "button" and row.labelNorm ~= topic and NamesWholeWord(row.labelNorm, topic)
+        if incidentalAction or row.labelNorm == repeated and labels[repeated] then
+            local nextPage, nextLabel
+            for j = i + 1, #rows do
+                local option = rows[j]
+                local label = option.labelNorm
+                -- Spell names ("Obsidian Scales") and actions ("Reset slots")
+                -- can share words with a setting without being alternatives.
+                if option.exactTarget and not option.noOpen and option.kind ~= "section" and option.kind ~= "button"
+                    and NamesWholeWord(label, topic) then
+                    if not pages[option.key] then
+                        if not labels[label] then nextPage = j break end
+                        if pages[row.key] and not nextPage then nextPage = j end
+                    end
+                    if not labels[label] and not nextLabel then nextLabel = j end
+                end
+            end
+            local pick = nextPage or nextLabel
+            if pick then
+                row = table.remove(rows, pick)
+                table.insert(rows, i, row)
+            end
+        end
+        if row.labelNorm then labels[row.labelNorm] = true end
+        if row.key then pages[row.key] = true end
+    end
+    return rows
+end
+
 function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadline)
     local index = SEARCH_STATE.rank
     local normalized = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
@@ -1947,7 +2050,48 @@ function SearchIndexBuild.MergeWordResults(curated, query, context, job, deadlin
             deduped[#deduped + 1] = rec
         end
     end
-    return SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(deduped, context and context.part))
+    local rows = SearchIndexBuild.AddSectionRow(SearchIndexBuild.Collect(deduped, context and context.part))
+    if scoped or context and context.switchRequested then return rows end
+    return VaryTopicResults(rows, normalized)
+end
+
+-- A complete breadcrumb and label identify a control even when every word
+-- also names unrelated settings. Use only visible labels from this generation.
+local function QualifiedResults(text)
+    local captions, records = SEARCH_STATE.captions, SEARCH_STATE.records
+    local matches
+    for boundary in text:gmatch("() ") do
+        local i = captions[text:sub(boundary + 1)]
+        if i and i ~= true then
+            local place = text:sub(1, boundary - 1)
+            local branded = "msuf " .. place
+            while i do
+                local rec = records[i]
+                -- hintNorm can also contain a translated section's extra search
+                -- words. Only the displayed breadcrumb belongs in an exact path.
+                local hint = NormalizeSearchText(rec.hint or "")
+                local group = rec.groupNorm
+                local exact = rec.exactTarget
+                if exact and (exact.controlId or exact.settingKey) and (hint == place or hint == branded
+                    or group and group ~= "" and hint == group .. " " .. place) then
+                    matches = matches or {}
+                    matches[#matches + 1] = rec
+                end
+                i = captions[i]
+            end
+        end
+    end
+    if not matches then return end
+    -- Walk duplicate captions in menu order. Avoid ranking state from a previous query.
+    for i = 1, math.floor(#matches / 2) do
+        local j = #matches + 1 - i
+        matches[i], matches[j] = matches[j], matches[i]
+    end
+    for _, rec in ipairs(matches) do
+        rec.exactQueryHit, rec.score, rec.wordScore = true, 0, nil
+        rec.matchedClauses, rec.missedClauses, rec.queryClauseCount = 1, 0, 1
+    end
+    return SearchIndexBuild.Collect(matches)
 end
 
 -- Give a direct answer and real destinations from this build. A query-specific
@@ -1956,12 +2100,35 @@ local function GuidedResults(query)
     local text = NormalizeSearchText(SearchText.Utf8BytePrefix(query, 480))
     local original = text
     local percent = query:find("%%")
-    if SEARCH_STATE.captions[text] and text ~= "aggro" and not percent then return end
+    local subjects
+    if SEARCH_STATE.captions[text] and text ~= "aggro" and text ~= "hp" and text ~= "health" and not percent then return end
+    if text:find(" ", 1, true) then
+        local qualified = QualifiedResults(text)
+        if qualified then return qualified end
+        subjects = QuestionSubjects(text)
+        for i = 1, subjects and #subjects or 0 do
+            qualified = QualifiedResults(subjects[i])
+            if qualified then return qualified end
+        end
+    elseif MSUF.MenuSearchLocale then
+        -- A single word can also be a full question in Chinese. Resolve
+        -- native aliases on the first input, even without a word boundary.
+        subjects = QuestionSubjects(text)
+    end
     -- A qualified status caption opens that exact indicator, even when its
     -- translated label also names a broad feature such as threat.
     if percent then
         if StatusTarget(original) then return end
         text = NormalizeSearchText((SearchText.Utf8BytePrefix(query, 480):gsub("%%", " percent ")))
+    end
+    local topics = SearchData.TopicChoices(text, subjects and subjects.topic, queryFrames and queryFrames.topics)
+    if topics then
+        local available, rows = SEARCH_STATE.settingKeys.guides, {}
+        for i = 1, #topics do
+            local row = available[topics[i]]
+            if row then rows[#rows + 1] = row end
+        end
+        if #rows > 0 then return SearchIndexBuild.Collect(rows) end
     end
     local subject = SearchData.QuestionWords(text)
     local choices, first = SearchData.FeatureQuestion(subject)
@@ -1969,7 +2136,7 @@ local function GuidedResults(query)
         if subject == text or SEARCH_STATE.captions[original] or ExactQueryTarget(original) then return end
         -- A question around an exact localized caption still belongs to that
         -- caption. Only use the translated words as a fallback for free text.
-        for _, candidate in ipairs(QuestionSubjects(original) or EMPTY_SEARCH_RECORDS) do
+        for _, candidate in ipairs(subjects or EMPTY_SEARCH_RECORDS) do
             if SEARCH_STATE.captions[candidate] or KnownQueryTarget(candidate) then return end
         end
         -- A partial translation can erase a provider phrase or a unit
@@ -2357,7 +2524,9 @@ M.MenuRuntime:SetQuiesceSettler("search-cache", function()
     SEARCH_STATE.aliasTypoKeys, SEARCH_STATE.aliasTypoKeyLengths = nil, nil
     SearchProviders.ReleaseStaticRows()
     SearchText.ReleaseQueryCaches()
-    SEARCH_STATE.multiWordAliases, SEARCH_STATE.queryCompounds = nil, nil
+    SEARCH_STATE.multiWordAliases, SEARCH_STATE.queryCompounds, SEARCH_STATE.queryEquivalents = nil, nil, nil
+    exactQueryTargets, queryFrames, queryLocale = nil, nil, nil
+    scopeWords, scopeIds, scopeLocale = nil, nil, nil
     SearchData.ClearNaturalQueryCache()
     Search.StaticIndex.ClearCache()
     Search.Rank.ReleaseCaches()

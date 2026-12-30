@@ -9612,6 +9612,96 @@ L["Paste a path under Interface/AddOns. Press Enter to apply or Esc to cancel. M
 L["Choose Path to use your own image under Interface/AddOns. Restart WoW after adding files. For file checks, use local_media.py from the MSUF GitHub page."] = "Wähle „Pfad“ für eigene Bilder unter Interface/AddOns. Starte WoW nach dem Hinzufügen neu. Zur Dateiprüfung kannst du local_media.py von der MSUF-GitHub-Seite verwenden."
 L["All frames share this font. SharedMedia fonts appear here too. For your own fonts, run local_media.py from the MSUF GitHub page, extract MSUF_LocalMedia into Interface/AddOns and restart WoW."] = "Alle Rahmen verwenden diese Schrift. Hier erscheinen auch SharedMedia-Schriften. Für eigene Schriften local_media.py von der MSUF-GitHub-Seite ausführen, MSUF_LocalMedia nach Interface/AddOns entpacken und WoW neu starten."
 L["Manual image paths are not checked. Clear the path to use the bar texture. For checked images, use local_media.py from the MSUF GitHub page and select MSUF Local under Texture."] = "Manuelle Bildpfade werden nicht geprüft. Leere den Pfad, um die Balkentextur zu verwenden. Für geprüfte Bilder nutze local_media.py von der MSUF-GitHub-Seite und wähle unter Textur den Eintrag mit MSUF Local."
+L["Where is HP?"] = "Wo finde ich die Lebenspunkte?"
+-- The shared menu search reads only the active language. # marks the complete subject.
+MSUF.MenuSearchLocale = {
+    locale = "deDE",
+    examples = {
+        {"Zielframe Größe", "zielframe groesser", "uf_target"},
+        {"Zauberleistenfarbe", "castbar farbe", "opt_castbar"},
+        {"Versteckte Gruppenrahmen", "gruppenrahmen verborgen", "gf_layout"},
+        {"Taschen", "taschen", "suite_bags"},
+        {"Minikarte", "minikarte", nil},
+        {"Abklingzeiten", "abklingzeiten", "suite_cooldownManager"},
+    },
+    aliases = {
+        ["zielframe"] = "target frame|target size|target scale",
+        ["zielrahmen"] = "target frame|target size|target scale",
+        ["castbarfarbe"] = "castbar|cast bar color|castbar color",
+        ["taschen"] = "bags|backpack|inventory",
+        ["minikarte"] = "minimap|minimap icon|miscellaneous",
+        ["groesser"] = "size|font size|width|height|scale",
+        ["größer"] = "size|font size|width|height|scale",
+        ["farbe"] = "color|castbar color",
+        ["gruppenrahmen"] = "party frames|group frames|layout",
+        ["verborgen"] = "hidden|party frames|group frames",
+        ["randstaerke"] = "border size|border thickness|randdicke|rahmendicke",
+    },
+    topicFrames = "wo finde ich die Einstellung für #|wo ist die Option für #|wo kann ich # einstellen|" ..
+        "wie stelle ich # ein|wo kann ich # ändern|wo ändere ich #|wie kann ich # ändern|ich möchte # ändern|" ..
+        "ich will # ändern|wo stelle ich # ein|gibt es eine Einstellung für #|wo sind die Einstellungen für #|" ..
+        "wo ist #|wo sind #|wo finde ich #|wo gibt es #|wie ändere ich #|wo finde ich die Einstellungen für #",
+    frames = "wie aktiviere ich #|wie deaktiviere ich #|wo schalte ich # ein|wo schalte ich # aus|" ..
+        "wie kann ich # einschalten|wie kann ich # ausschalten",
+    sync = "Profilsynchronisierung|Profilabgleich",
+    mana = "Manakostenvorschau|Vorschau der Manakosten",
+    variants = "Profilvarianten",
+    articles = "meine|mein|meinen|meiner",
+    topics = {
+        health = "leben|lebenspunkte|gesundheit|lp",
+        ["hp bar"] = "lebensbalken|lebensleiste|gesundheitsbalken",
+        power = "ressourcen|energie|ressourcenleiste",
+        text = "schrift|schriften|schriftart|schriftarten|texte",
+        names = "namen|einheitennamen",
+        castbar = "zauberleiste|zauberleisten|wirkleiste",
+        timer = "zeitmesser",
+        buffs = "stärkungszauber",
+        debuffs = "schwächungszauber",
+        nameplates = "namensplaketten|namensschilder|namensplakette",
+        ["nameplate hp"] = "leben der namensplaketten",
+        minimap = "minikarte",
+        bags = "taschen|tasche|inventar|rucksack",
+        cdm = "abklingzeiten|abklingzeitmanager",
+        ["action bars"] = "aktionsleisten|aktionsleiste",
+        ["buff reminders"] = "buff erinnerungen|buff erinnerung",
+        ["damage meter"] = "schadensmesser|schadensanzeige",
+        ["data bars"] = "datenleisten|datentexte",
+        chat = "chatfenster",
+        tooltips = "tooltips|tooltip",
+        hud = "hud",
+        qol = "komfortfunktionen|lebensqualität",
+        shapes = "formen|schaltflächenformen",
+        skins = "designs|skin",
+        gameplay = "spielweise|spielmechanik",
+    },
+    words = {
+        roundDirection = "aufrunden|aufgerundet|aufrundet|aufrundung|aufzurunden",
+        roundDown = "abrunden|abgerundet|abrundet|abrundung|abzurunden",
+        roundVerb = "runden|runde|rundet|rundung|gerundet",
+        roundTime = "sekunden|sekunde|restzeit|restdauer|zeit|laufzeit|dauer|abklingzeit|zahlen|zahl|ziffern",
+        roundOther = "ecke|ecken|rahmenecken|eckradius|lebenspunkte|prozent",
+        roundShape = "rahmen|umrandung|rand|ränder|form|balken|fenster|symbol|symbole|textur|texturen",
+        player = "spielerrahmen|spielerrahmens",
+        target = "zielrahmen|zielrahmens|ziels",
+        focus = "fokus",
+        size = "vergrößern|verkleinern|größere|kleinere",
+        request = "möchte|möchten|machen|warum|wo|wie",
+        grammar = "meines|meiner|möchte|möchten",
+        name = "namen|namens",
+        health = "lebensbalken|lebenszahlen",
+        numbers = "lebenszahlen|zahlen",
+        chat = "chat|chatfenster",
+        bags = "taschen|rucksack",
+        minimap = "minikarte",
+        targettarget = "ziel meines ziels|ziel des zieles",
+        focustarget = "ziel meines fokus",
+        pettarget = "ziel meines begleiters",
+        qualifier = "freundlich|freundliche|feindlich|feindliche|gegnerisch|gegnerische",
+        auraDetail = "timer|rand|raender|leuchten|stapel|dauer|filter",
+        tab = "tab|tabs|reiter",
+        suiteDetail = "knopf|knoepfe|schaltflaeche|schaltflaechen|schublade|grafik|schatten|tooltip|farbe",
+    },
+}
 end
 if options then private.clientLocaleLoader = LoadLocale
 elseif type(MSUF.RegisterLocaleLoader) == "function" then MSUF.RegisterLocaleLoader("deDE", LoadLocale, nil, true)

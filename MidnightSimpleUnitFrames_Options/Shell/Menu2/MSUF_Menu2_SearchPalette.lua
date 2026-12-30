@@ -372,7 +372,9 @@ local function EnsurePalette(self, parent, searchBox)
         self.rows[i] = row
     end
 
-    local moreResults = T.Button(palette, "More", 200, 24)
+    -- The footer belongs to the palette, never to the page underneath it.
+    -- Registering it as a page action invalidates the index on first search.
+    local moreResults = T.Button(palette, "More", 200, 24, { history = false, noSearch = true })
     moreResults:SetPoint("BOTTOMLEFT", palette, "BOTTOMLEFT", PANEL_PAD, 7)
     moreResults:SetPoint("BOTTOMRIGHT", palette, "BOTTOMRIGHT", -PANEL_PAD, 7)
     moreResults:SetScript("OnClick", function()

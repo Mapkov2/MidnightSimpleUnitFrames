@@ -7608,6 +7608,8 @@ menu2.opt.castbar.global.timers.breath.anchor
 menu2.opt.castbar.global.timers.countdown.anchor
 menu2.opt.castbar.global.timers.fatigue.anchor
 menu2.opt.castbar.global.timers.feign.anchor
+menu2.classpower.advanced.resource.extras.marks.select
+menu2.profile.tools.profiles.inspector.revert
 ]]
     Data.LOCALE_SETTING_WORDS = [[
  einblenden auftauchen bewegung effekt erscheinen schweben huepfen gleiten fliegen schieben pop aufpoppen sanft springen flackern poppen |
@@ -10083,6 +10085,8 @@ menu2.opt.castbar.global.timers.feign.anchor
  pulltimer anheften pull timer bereit schlachtzug spieler ziel fokus zeit |
  erschoepfungsleiste offenes meer weit draussen rueckkehr timer spieler ziel fokus warnung andocken |
  totstellen timer jaeger scheintod leiste dauer anheften spieler ziel fokus andocken |
+ markierung schwelle trennstrich linie waehlen energie punkt balken |
+ rueckgaengig zuruecksetzen standard wiederherstellen einzelwert profil zurueck verwerfen |
 ]]
     Data.LOCALE_SETTING_DISTINCT = [[
 10 100 100000 100k 1080 12k 1k 1m 20er 2160p 2973 2d 2k 30 3d 40er 5er 90 ab abbau abbild abblenden abbrechbar abbrechbarer abbrechen abbrecher abbruch
@@ -10179,76 +10183,76 @@ eingeben eingebettet eingeblendet eingefuegt eingehende eingestellt eingleiten e
 einheitliche einheitlicher einheitsfarbe einheitsnummer einklappen einladen einladung einlesen einloggen einmal einordnen einordnung einrasten einrichten
 einrichtungsassistent eins einsatz einsatzbereit einsatzklar einschalten einschieben einschliessen einsetzen einspielen einstellfarbe einstellungsfenster
 einstieg einstiegsnachricht einstiegstext eintauchen einteilung eintippen eintoenung eintrag eintragen eintreffend eintritt einzeilig einzel einzelform
-einzelgaenger einzeln einzelne einzelspieler einzoomen eis eisenfell eismagie eisritter ele element elemental elementar elementarblau elementarer elemente elite
-elitedrache elitegegner elitesymbol elkbuffbars ellipsis elvui emblem empfaenger empower empowered empowerte ende endet endfeld endgegner endgegnerfarbe
-endgegnertoenung endgegnerton endgueltig endimpuls endlose endmonster endphase endpuls endpunkt endschlag endschrift endseite endspurt endstand endstoss endtext
-endtoenung endton endzahl endziel energie energieabfall energieanzeige energieart energiebalken energiefarbe energieleiste energiepunkte energiestand
-energieverlauf energiewert energiezahlen energieziffer eng enger engine englisch entfaerben entfernbar entfernbare entfernbaren entfernbarer entferne entfernen
-entferner entfernt entfernung entleeren entspannen entspannt entwickler entzauber entzauberbar entzauberbaren entzaubern entzauberung erd erdbraun erde ereignis
-erfahrung erfahrungsbalken erfahrungsbonus erfassen erfasst ergaenzen ergaenzung ergebnis erhoehen erholen erholt erholung erinnern erinnerung erkannt erkennbar
-erkennen erkennt erkennung erkennungsart erklaeren erklaerung erlauben erlaubt erleiden ermaechtigte ermuedung erneuerbar erneuern erneuerung ernte erreichbar
-ersatz ersatzort ersatzton erscheinen erscheint erscheinungsbild erscheinzeit erschoepfungsleiste ersetzen erst erste erstellen ersteller ersten erster erstes
-ertrinken ertrinkwarnung erwartet erwarteter erwartung erweitert erweiterung erzeugt erzwingen erzwungen esc escape essenz essenzen etage etikett eule eulen
-eulenform eulengestalt ewige ewiger exakt expandieren experten export exportieren exportierten externe extra extrabalken extras extrem fabrikreset fach fade
-fadenkreuz faehigkeit faehigkeiten faehigkeitsbild faehigkeitscode faehnchen faenger faengt faerben faerbt faerbung fahne fahnensymbol fahrt fahrzeug faktor
-fallback fallend fallensteller fangen farb farbart farbauswahl farbbalken farbcode farbe farbeinstellungen farben farbenblind farbenblindheit farbflaeche
-farbfluss farbgebung farbherkunft farbig farbiger farblich farbmethode farbmodus farbpalette farbquelle farbregel farbsammlung farbsatz farbschema farbschicht
-farbset farbskala farbsorte farbstich farbstil farbstufen farbtest farbtoene farbton farbtyp farbuebergang farbumschlag farbverlauf farbwaehler farbwahl
-farbwechsel fassung fast fatigue faustkaempfer fausttraeger favorit favoriten fehde fehlend fehlende fehler fehlt feign fein feinabstimmung feind
-feindbeschriftung feindbuff feinde feinden feindlich feindliche feindmarke feindschrift feindton feine feineinstellung feiner feinjustierung feinkorrektur
-feinprozent feinton feinzahl fel feld feldanzahl felder feldgrund feldton feldzahl felklinge fellform fenster fensterbreite fensterebene fensterfarbe
-fenstergroesse fenstern fenstername fensterzeit fensterzoom fern fernangriff ferne ferner fernkaempfer fernkampf fernseher fernton fernwaffe fertig fertige
-fertiges fesseln fest feste fester festes festgelegt festgenagelt festgesetzt festgroesse festhalten festheften festkleben festlegen festmachen festnageln
-festpunkt festsetzen feststellen fett feuer feuerfarbe feuerschwinge feuerstaub feuerzauber fhd fieber fight fighten figur figurart figurbild figuren figurenart
-figurenfarbe figurenform figurenname figurenrahmen figurfarbe figurfenster figurform figurgrund figurkopf figurname figuroptik film filmclips filmsequenz filter
-filterliste filtern filterung finale finaler finisher fix fixe fixieren fixiert fixierter fixpunkt flach flache flacher flackern flaeche flaechen
-flaechenangriff flaechenfarbe flaechenmuster flaechenschlag flaechenstruktur flaechenton flagge flaggen flaggensymbol flamme flammen flash fliegen flieger
-fliessen fliessend fliessende fliesst flip flirren flott fluch fluchbringer fluchfarbe fluchmagie flueche fluegel fluessig fluestern flug flussrichtung flut
-focus fokus fokusfarbe fokusfenster fokusframe fokuspunkt fokusrahmen fokussieren fokusziel folge folgeglied folgen folgende folie fond fondton font fontwahl
-fork form format formen formwechsel fortlaufende fortschritt fortschrittsbalken fortschrittsfarbe forum fragezeichen fraktion fraktionsabzeichen fraktionsbild
-fraktionszeichen frame frames frei freie freier freigeben freihalten freimachen freiraum freischalten freistehend freistellen fremd fremdaura fremde fremden
-fremder fremdes fremdschutz frequenz freund freunde freunden freundlich freundliche freundlicher frieden friedlich frisch frisches frontleute frontlinie frost
-frostritter frueher frueheren fu fuehlen fuehrt fuehrung fuehrungskraft fuehrungslinien fuell fuellart fuellbalken fuellbild fuellbilder fuelle fuellen
-fuellfarbe fuellform fuellgrafik fuelllogik fuellmethode fuellmodus fuellmuster fuellrichtung fuellseite fuellstand fuellstil fuellstruktur fuellton fuelltyp
-fuellung fuellweg fuellweise fuenf fuenfer fuenffach fuenfte fuenfter fuge full funke funkel funkeln funken funkenpunkt funktion funktionen furcht fusslinie
-fusszeile gabe galerie gange ganze ganzer ganzes ganzzahlig gap gasthaus gauner gaunerfarbe gcd geballt geber gebiet gebrechen gebunden gecastet gedaempft
-gedaempfte gedankenbalken gedankenleiste gedreht gedrungen gefaehrlich gefaehrliche gefaehrlichste gefaehrt gefaehrte gefaehrten gefaerbt gefaess gefahr
-gefahrenfarbe gefahrfarbe gefahrlos gefallen gefallene gefangen gefecht gefechten gefechtsmodus gefechtsschrift gefechtsuhr gefechtszaehler gefechtszahl
-gefechtszeichen gefechtszeit gefesselt gefuellt gefuellte gefuellter gegangene gegenheilung gegenrichtung gegenschaden gegenseitig gegenstand gegenteilige
-gegenwirkung gegenziel gegner gegnerart gegnerbeschriftung gegnerische gegnerischer gegnerkante gegnerleiste gegnern gegnername gegnerrand gegnerring
-gegnerschaft gegnerschrift gegnerstufe gegnertoenung gegnerton gegnertyp gegnertypen gegnerzahl gegnerziffer geheime gehilfe geist geistbalken geister
-geisteranzeige geisterform geisterheld geisterschrift geistersymbol geisterwort geisterzustand geistesbalken geisteskennung geisteskraft geistesleiste
-geistleiste gekickt gekippt gekoppelt gekreuzte gekuerzt geladen gelb gelbe gelber gelbgruen geltungsbereich gemarkt gemeinsam gemeinsame gemeinschaft gemerkt
-gemerkter gemischt gemustert genaue genauer genauigkeit geneigt geneigte generell genug genutzt gepinnt geplante geplanter gequetscht geraete geraeusch
-geraeusche gereizter gering gerundet gesamt gesamtaufbau gesamte gesamter gesamtes gesamtform gesamtgroesse gesamthoehe gesamtlage gesamtschaden gesamtzoom
-geschlichen geschmeidig geschuetz geschuetzt geschwindigkeit gesichert gesicht gesichtsbild gesichtsfarbe gesichtsgrund gesichtsstil gesichtsunterlage gespenst
-gesperrt gespiegelt gestalt gestaltanzeige gestalten gestaltet gestaltung gesteuert gestochen gestoppt gestorben gestorbene gestreckt gestreift gesund
-gesundheit gesundheitsbalken gesundheitsfarbe gesundheitsleiste gesundheitsstand gesundheitston gesundheitszahl getarnt getoent getrennt getrennte getroffen
-gewaehlt gewaehlter gewaehltes gewinkelt gewinn gewirkt gewirkte gewirkter gewoehnlich gewoehnlicher gewoelbe gezaubert gezeichnet gg gift giftdauer gifte
-giftet giftfarbe giftgruen giftig giftton gilt github gitter gitterlinien gitterrahmen gladi gladiator gladiatorenmedaille gladiatorenmedaillon glaenzen
-glaenzend glaenzende glaenzender glaenzt glaette glaetten glaettung glanz glanzbalken glanzbild glanzeffekt glanzlicht glanzmuster glanzpunkt glanzpunkte
-glanzstaerke glanzstreifen glanzwelle glasur glatt glatte gleiche gleicher gleiches gleichfarbig gleichmaessig gleichschalten gleichstark gleichstarker
-gleichwertig gleichzeitig gleitbalken gleiten gleitend gleitende gleitender glied glimmen glimmer glimmern glimmfarbe glitzer glitzern glitzerpunkte global
-globale globaler gloss glossy glow glueck gluecklich gluehen gluehend gluehende gluehfarbe gluehfunken gluehstaerke gluehstrahl glut gnosis goal gold golden
-goldener goldfarbe goldgelb goldglanz goldig goldklammer goldlinie goldrahmen goldschein goldschimmer goldstrahl goldstreifen goldtoenung goldton grab grad
-gradient grafik grafikpaket grafikstil grau graue grauer gray grell grenze grenzlinie grenzprozent grenzwert grey grid grid2 grob groesse groessen
-groessenfaktor groesser groessere gross grosse grossen grosser grosses grossgegner grossgruppe gruen gruenbereich gruene gruener gruenes gruenfarbe gruenlicher
-gruenphase gruenton gruenwald grund grundaussehen grundbild grundeinstellung grundfarbe grundfarben grundflaeche grundform grundfuellung grundgrau grundierung
-grundlage grundmuster grundpause grundsaetzlich grundset grundtakt grundton grundzeit gruppe gruppen gruppenabstand gruppenanzeige gruppenauren gruppenaussehen
-gruppenbann gruppenbild gruppenbuffs gruppenfenster gruppenform gruppenframes gruppenfuehrer gruppenhilfe gruppenkampf gruppenkanten gruppenleiter
-gruppenmitglieder gruppenmodus gruppenname gruppennummer gruppenoptik gruppenportraets gruppenrahmen gruppenraster gruppenwahl gruppenzahl gruppenzeichen
-gruppieren gruppierung gruss guides gut gute gutmuetige haekchen haelfte haelt haendisch haendische haendler haengen haengt haeufig haeufigkeit haften haftung
-haken halb halbe halber halbton halbtransparent halbvoll halbzeit halteecke halten haltepunkt haltepunkte halterung haltung haltungs haltungsanzeige halunke
-hand handeln handgemacht handgemenge handlanger handschrift handwerk handwerken happy harmful harmlos hart hass hassfarbe hassrand hasswert hasszahl haupt
-hauptarm hauptfarbe haupthand hauptleiste hauptsache hauptschalter haupttank hauptton hauptwaffe hauptzauber haus hausbereich hausbesuch hause hausgebiet
-haustier haustiere haustierkasten haustierton haustierumriss hd heal healbot healer heals heil heilabsorption heilanzeige heilbalken heilbar heilbare heilbarer
-heilblitz heile heilen heiler heilerbuffs heilerframes heilern heilerrolle heilersymbol heilfunke heilglanz heilhilfe heilig heilige heiligen heiliger heiliges
-heiligritter heiligrosa heilkante heilmenge heilprognose heilsbringer heilschein heilschild heilschimmer heilt heilung heilungen heilungsabzug heilungsblitz
-heilungsbremse heilungseffekt heilungseffekte heilvorhersage heilvorschau heilzeichen heilziele heim heimat heimatbereich heimatgebiet heimbereich heisst held
-helden heldenart heldenbalken heldenbild heldenenergie heldenfarbe heldenfenster heldenform heldenkante heldenoptik heldenrahmen heldenrand heldenton heldentyp
-heldenumriss helfer helferbadge helferbild helferfahne helferkennung helferlage helfermarke helfern helferstern helfersymbol helferzeichen hell helle heller
-helligkeit hellton heranrollend heranzoomen herausfahren herausfiltern herausnehmen herausragen herbeirufen hereinkommen hereinladen herkunft herkunftstext
-herrscher herstellen herstellung herunterladen hervor hervorgehoben hervorgehobene hervorheben hervorhebung hervorhebungen hervorhebungseffekt
+einzelgaenger einzeln einzelne einzelspieler einzelwert einzoomen eis eisenfell eismagie eisritter ele element elemental elementar elementarblau elementarer
+elemente elite elitedrache elitegegner elitesymbol elkbuffbars ellipsis elvui emblem empfaenger empower empowered empowerte ende endet endfeld endgegner
+endgegnerfarbe endgegnertoenung endgegnerton endgueltig endimpuls endlose endmonster endphase endpuls endpunkt endschlag endschrift endseite endspurt endstand
+endstoss endtext endtoenung endton endzahl endziel energie energieabfall energieanzeige energieart energiebalken energiefarbe energieleiste energiepunkte
+energiestand energieverlauf energiewert energiezahlen energieziffer eng enger engine englisch entfaerben entfernbar entfernbare entfernbaren entfernbarer
+entferne entfernen entferner entfernt entfernung entleeren entspannen entspannt entwickler entzauber entzauberbar entzauberbaren entzaubern entzauberung erd
+erdbraun erde ereignis erfahrung erfahrungsbalken erfahrungsbonus erfassen erfasst ergaenzen ergaenzung ergebnis erhoehen erholen erholt erholung erinnern
+erinnerung erkannt erkennbar erkennen erkennt erkennung erkennungsart erklaeren erklaerung erlauben erlaubt erleiden ermaechtigte ermuedung erneuerbar erneuern
+erneuerung ernte erreichbar ersatz ersatzort ersatzton erscheinen erscheint erscheinungsbild erscheinzeit erschoepfungsleiste ersetzen erst erste erstellen
+ersteller ersten erster erstes ertrinken ertrinkwarnung erwartet erwarteter erwartung erweitert erweiterung erzeugt erzwingen erzwungen esc escape essenz
+essenzen etage etikett eule eulen eulenform eulengestalt ewige ewiger exakt expandieren experten export exportieren exportierten externe extra extrabalken
+extras extrem fabrikreset fach fade fadenkreuz faehigkeit faehigkeiten faehigkeitsbild faehigkeitscode faehnchen faenger faengt faerben faerbt faerbung fahne
+fahnensymbol fahrt fahrzeug faktor fallback fallend fallensteller fangen farb farbart farbauswahl farbbalken farbcode farbe farbeinstellungen farben farbenblind
+farbenblindheit farbflaeche farbfluss farbgebung farbherkunft farbig farbiger farblich farbmethode farbmodus farbpalette farbquelle farbregel farbsammlung
+farbsatz farbschema farbschicht farbset farbskala farbsorte farbstich farbstil farbstufen farbtest farbtoene farbton farbtyp farbuebergang farbumschlag
+farbverlauf farbwaehler farbwahl farbwechsel fassung fast fatigue faustkaempfer fausttraeger favorit favoriten fehde fehlend fehlende fehler fehlt feign fein
+feinabstimmung feind feindbeschriftung feindbuff feinde feinden feindlich feindliche feindmarke feindschrift feindton feine feineinstellung feiner
+feinjustierung feinkorrektur feinprozent feinton feinzahl fel feld feldanzahl felder feldgrund feldton feldzahl felklinge fellform fenster fensterbreite
+fensterebene fensterfarbe fenstergroesse fenstern fenstername fensterzeit fensterzoom fern fernangriff ferne ferner fernkaempfer fernkampf fernseher fernton
+fernwaffe fertig fertige fertiges fesseln fest feste fester festes festgelegt festgenagelt festgesetzt festgroesse festhalten festheften festkleben festlegen
+festmachen festnageln festpunkt festsetzen feststellen fett feuer feuerfarbe feuerschwinge feuerstaub feuerzauber fhd fieber fight fighten figur figurart
+figurbild figuren figurenart figurenfarbe figurenform figurenname figurenrahmen figurfarbe figurfenster figurform figurgrund figurkopf figurname figuroptik film
+filmclips filmsequenz filter filterliste filtern filterung finale finaler finisher fix fixe fixieren fixiert fixierter fixpunkt flach flache flacher flackern
+flaeche flaechen flaechenangriff flaechenfarbe flaechenmuster flaechenschlag flaechenstruktur flaechenton flagge flaggen flaggensymbol flamme flammen flash
+fliegen flieger fliessen fliessend fliessende fliesst flip flirren flott fluch fluchbringer fluchfarbe fluchmagie flueche fluegel fluessig fluestern flug
+flussrichtung flut focus fokus fokusfarbe fokusfenster fokusframe fokuspunkt fokusrahmen fokussieren fokusziel folge folgeglied folgen folgende folie fond
+fondton font fontwahl fork form format formen formwechsel fortlaufende fortschritt fortschrittsbalken fortschrittsfarbe forum fragezeichen fraktion
+fraktionsabzeichen fraktionsbild fraktionszeichen frame frames frei freie freier freigeben freihalten freimachen freiraum freischalten freistehend freistellen
+fremd fremdaura fremde fremden fremder fremdes fremdschutz frequenz freund freunde freunden freundlich freundliche freundlicher frieden friedlich frisch
+frisches frontleute frontlinie frost frostritter frueher frueheren fu fuehlen fuehrt fuehrung fuehrungskraft fuehrungslinien fuell fuellart fuellbalken
+fuellbild fuellbilder fuelle fuellen fuellfarbe fuellform fuellgrafik fuelllogik fuellmethode fuellmodus fuellmuster fuellrichtung fuellseite fuellstand
+fuellstil fuellstruktur fuellton fuelltyp fuellung fuellweg fuellweise fuenf fuenfer fuenffach fuenfte fuenfter fuge full funke funkel funkeln funken
+funkenpunkt funktion funktionen furcht fusslinie fusszeile gabe galerie gange ganze ganzer ganzes ganzzahlig gap gasthaus gauner gaunerfarbe gcd geballt geber
+gebiet gebrechen gebunden gecastet gedaempft gedaempfte gedankenbalken gedankenleiste gedreht gedrungen gefaehrlich gefaehrliche gefaehrlichste gefaehrt
+gefaehrte gefaehrten gefaerbt gefaess gefahr gefahrenfarbe gefahrfarbe gefahrlos gefallen gefallene gefangen gefecht gefechten gefechtsmodus gefechtsschrift
+gefechtsuhr gefechtszaehler gefechtszahl gefechtszeichen gefechtszeit gefesselt gefuellt gefuellte gefuellter gegangene gegenheilung gegenrichtung gegenschaden
+gegenseitig gegenstand gegenteilige gegenwirkung gegenziel gegner gegnerart gegnerbeschriftung gegnerische gegnerischer gegnerkante gegnerleiste gegnern
+gegnername gegnerrand gegnerring gegnerschaft gegnerschrift gegnerstufe gegnertoenung gegnerton gegnertyp gegnertypen gegnerzahl gegnerziffer geheime gehilfe
+geist geistbalken geister geisteranzeige geisterform geisterheld geisterschrift geistersymbol geisterwort geisterzustand geistesbalken geisteskennung
+geisteskraft geistesleiste geistleiste gekickt gekippt gekoppelt gekreuzte gekuerzt geladen gelb gelbe gelber gelbgruen geltungsbereich gemarkt gemeinsam
+gemeinsame gemeinschaft gemerkt gemerkter gemischt gemustert genaue genauer genauigkeit geneigt geneigte generell genug genutzt gepinnt geplante geplanter
+gequetscht geraete geraeusch geraeusche gereizter gering gerundet gesamt gesamtaufbau gesamte gesamter gesamtes gesamtform gesamtgroesse gesamthoehe gesamtlage
+gesamtschaden gesamtzoom geschlichen geschmeidig geschuetz geschuetzt geschwindigkeit gesichert gesicht gesichtsbild gesichtsfarbe gesichtsgrund gesichtsstil
+gesichtsunterlage gespenst gesperrt gespiegelt gestalt gestaltanzeige gestalten gestaltet gestaltung gesteuert gestochen gestoppt gestorben gestorbene gestreckt
+gestreift gesund gesundheit gesundheitsbalken gesundheitsfarbe gesundheitsleiste gesundheitsstand gesundheitston gesundheitszahl getarnt getoent getrennt
+getrennte getroffen gewaehlt gewaehlter gewaehltes gewinkelt gewinn gewirkt gewirkte gewirkter gewoehnlich gewoehnlicher gewoelbe gezaubert gezeichnet gg gift
+giftdauer gifte giftet giftfarbe giftgruen giftig giftton gilt github gitter gitterlinien gitterrahmen gladi gladiator gladiatorenmedaille gladiatorenmedaillon
+glaenzen glaenzend glaenzende glaenzender glaenzt glaette glaetten glaettung glanz glanzbalken glanzbild glanzeffekt glanzlicht glanzmuster glanzpunkt
+glanzpunkte glanzstaerke glanzstreifen glanzwelle glasur glatt glatte gleiche gleicher gleiches gleichfarbig gleichmaessig gleichschalten gleichstark
+gleichstarker gleichwertig gleichzeitig gleitbalken gleiten gleitend gleitende gleitender glied glimmen glimmer glimmern glimmfarbe glitzer glitzern
+glitzerpunkte global globale globaler gloss glossy glow glueck gluecklich gluehen gluehend gluehende gluehfarbe gluehfunken gluehstaerke gluehstrahl glut gnosis
+goal gold golden goldener goldfarbe goldgelb goldglanz goldig goldklammer goldlinie goldrahmen goldschein goldschimmer goldstrahl goldstreifen goldtoenung
+goldton grab grad gradient grafik grafikpaket grafikstil grau graue grauer gray grell grenze grenzlinie grenzprozent grenzwert grey grid grid2 grob groesse
+groessen groessenfaktor groesser groessere gross grosse grossen grosser grosses grossgegner grossgruppe gruen gruenbereich gruene gruener gruenes gruenfarbe
+gruenlicher gruenphase gruenton gruenwald grund grundaussehen grundbild grundeinstellung grundfarbe grundfarben grundflaeche grundform grundfuellung grundgrau
+grundierung grundlage grundmuster grundpause grundsaetzlich grundset grundtakt grundton grundzeit gruppe gruppen gruppenabstand gruppenanzeige gruppenauren
+gruppenaussehen gruppenbann gruppenbild gruppenbuffs gruppenfenster gruppenform gruppenframes gruppenfuehrer gruppenhilfe gruppenkampf gruppenkanten
+gruppenleiter gruppenmitglieder gruppenmodus gruppenname gruppennummer gruppenoptik gruppenportraets gruppenrahmen gruppenraster gruppenwahl gruppenzahl
+gruppenzeichen gruppieren gruppierung gruss guides gut gute gutmuetige haekchen haelfte haelt haendisch haendische haendler haengen haengt haeufig haeufigkeit
+haften haftung haken halb halbe halber halbton halbtransparent halbvoll halbzeit halteecke halten haltepunkt haltepunkte halterung haltung haltungs
+haltungsanzeige halunke hand handeln handgemacht handgemenge handlanger handschrift handwerk handwerken happy harmful harmlos hart hass hassfarbe hassrand
+hasswert hasszahl haupt hauptarm hauptfarbe haupthand hauptleiste hauptsache hauptschalter haupttank hauptton hauptwaffe hauptzauber haus hausbereich hausbesuch
+hause hausgebiet haustier haustiere haustierkasten haustierton haustierumriss hd heal healbot healer heals heil heilabsorption heilanzeige heilbalken heilbar
+heilbare heilbarer heilblitz heile heilen heiler heilerbuffs heilerframes heilern heilerrolle heilersymbol heilfunke heilglanz heilhilfe heilig heilige heiligen
+heiliger heiliges heiligritter heiligrosa heilkante heilmenge heilprognose heilsbringer heilschein heilschild heilschimmer heilt heilung heilungen heilungsabzug
+heilungsblitz heilungsbremse heilungseffekt heilungseffekte heilvorhersage heilvorschau heilzeichen heilziele heim heimat heimatbereich heimatgebiet heimbereich
+heisst held helden heldenart heldenbalken heldenbild heldenenergie heldenfarbe heldenfenster heldenform heldenkante heldenoptik heldenrahmen heldenrand
+heldenton heldentyp heldenumriss helfer helferbadge helferbild helferfahne helferkennung helferlage helfermarke helfern helferstern helfersymbol helferzeichen
+hell helle heller helligkeit hellton heranrollend heranzoomen herausfahren herausfiltern herausnehmen herausragen herbeirufen hereinkommen hereinladen herkunft
+herkunftstext herrscher herstellen herstellung herunterladen hervor hervorgehoben hervorgehobene hervorheben hervorhebung hervorhebungen hervorhebungseffekt
 hervorhebungsfarbe herz herzfarbe hetzer hexcode hexe hexer hg hieb highlight hilfe hilfeanzeige hilfetext hilfezeichen hilfsbereit hilfsbild hilfsgitter
 hilfslinien hilfsmarke hilfsmarkierung hilfsschutz hilfszeichen hinaus hineingleiten hinten hinter hintere hinterer hintergrund hintergrundbild hintergrundfarbe
 hintergrundgrafik hintergrundstaerke hintergrundtransparenz hinterlegen hinterlegt hinterlegung hinweis hinweise hinweisfeld hinweisfenster hinweissignal hinzu
@@ -12734,6 +12738,8 @@ menu2.opt.castbar.global.timers.breath.anchor
 menu2.opt.castbar.global.timers.countdown.anchor
 menu2.opt.castbar.global.timers.fatigue.anchor
 menu2.opt.castbar.global.timers.feign.anchor
+menu2.classpower.advanced.resource.extras.marks.select
+menu2.profile.tools.profiles.inspector.revert
 ]]
     Data.LOCALE_SETTING_WORDS = [[
  fade pop slide bounce motion appear effect glide flash zoom movement springy |
@@ -14910,6 +14916,8 @@ menu2.opt.castbar.global.timers.feign.anchor
  pull timer pulltimer raid party placement boss attach player dock target pin focus |
  exhaustion meter deep water open sea out bounds return timer dock player attach target pin focus |
  hunter timer play dead fake death duration move fd remaining time dock player attach target pin focus |
+ marker threshold divider tick line select breakpoint power bar |
+ undo reset restore default discard single option roll back previous value |
 ]]
     Data.LOCALE_SETTING_DISTINCT = [[
 10 100 100000 100k 1080 1k 1m 20 2160p 2973 2d 2k 2nd 30 3d 40 abbreviate abbreviated abc abilities ability able abort abortable about above abridged absent
@@ -14928,9 +14936,9 @@ behind beings bell below bend beneath beneficial bent berserk berserker beside b
 bindings binds bit bitter black blacken blacker blacklist blade blank blaze bleed bleeding bleeds blend blesses blessing blessings blind blink blinking blip
 blizz blizzard block blocker blocking blocklist blocks blood bloody bloom blue blur blurry board boat bold bolder boldness bolt bones bonus bonuses boons boost
 boosted boosts border borderless borders borrow boss both bother bottom bounce bouncing bound boundary bounds bow bowman box boxed boxes boxy brace bracket
-branch brand brave brawl brawler brb breadth break breakable breakpoints breath breathing brewmaster bridge brief bright brighten brighter brightness brimming
-bring broad broader broadness bronze bruiser brute bubble bucket buff buffer buffet buffs bug build builds built bulk bullseye bulwark bump bumper bundle
-burning burns burst bust busy button buttonfacade buttons bye call caller calling callout callsign calm calmer camera camouflaged camp camping can cancel
+branch brand brave brawl brawler brb breadth break breakable breakpoint breakpoints breath breathing brewmaster bridge brief bright brighten brighter brightness
+brimming bring broad broader broadness bronze bruiser brute bubble bucket buff buffer buffet buffs bug build builds built bulk bullseye bulwark bump bumper
+bundle burning burns burst bust busy button buttonfacade buttons bye call caller calling callout callsign calm calmer camera camouflaged camp camping can cancel
 cancelable cannon cannot cant cap capacity capped captain caption capture car card carry case cast castable castables castbar caster casters casting casts cat
 catalog catch catches categories categorize category caution cc cd ceiling cell cells center centered centering central centre centred certain chain chamfer
 champ champion change changelog changes changing channel channeled channeling channelling channels chaos char character characters charge charged charges
