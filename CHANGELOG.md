@@ -1,5 +1,29 @@
 # Midnight Simple Unit Frames Changelog
 
+## 8.0.0-beta11 - 2026-12-30
+
+Changes since 8.0.0 Beta 10.
+
+### Highlights
+
+- Clicking a frame while a player is in a vehicle now targets the unit shown on that frame.
+<!-- msuf-menu-link: none -->
+- Profile imports now show whether they include Suite settings and accept more profiles exported with text strings.
+<!-- msuf-menu-link: none -->
+- Menu search ranks settings by what you want to change and finds more results in your language.
+<!-- msuf-menu-link: none -->
+
+### Unit frames and auras
+
+- New profiles use the Raid layout for Mythic raids. Switching raid types or leaving a raid restores the appropriate frames.
+- Raid resource markers keep their placement when profiles sync. Upcoming spell costs appear on the correct power bar.
+- Hidden portraits, auras, cast bars and class resources do less work. Focus interrupt tracking stays current.
+
+### Media and editing
+
+- Import local fonts and textures by path. Missing texture messages now identify the file.
+- Group indicator previews follow specialization changes. Single-setting copies respect hidden controls.
+
 ## 8.0.0-beta10 - 2026-12-28
 
 Changes since 8.0.0 Beta 9.

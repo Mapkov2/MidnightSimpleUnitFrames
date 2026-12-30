@@ -8,28 +8,27 @@ local ExportPublic = ns.ExportPublic or function(name, value)
 end
 
 local data = {
-    sourceSha256 = "FCA5C997DC5E7CCCF9FE743DD0EFF77560FE6049F0C6746E7B55C76B9A980121",
-    currentVersion = "8.0.0-beta10",
+    sourceSha256 = "C518760AD0DBAF23AAD953649A78332FC4408276369611A37D0D2614EC82874F",
+    currentVersion = "8.0.0-beta11",
     historyFromVersion = "6.02",
     previousVersion = "7.0.51",
-    rangeLabel = "7.0.51 -> 8.0.0-beta10",
+    rangeLabel = "7.0.51 -> 8.0.0-beta11",
     _hasEntries = true,
 }
 
 local payload = [==[
-E	8.0.0-beta10	2026-12-28	
+E	8.0.0-beta11	2026-12-30	
 S	Highlights
-L	Health bars now support slanted segments and fitted textures, with optional flashes when you take damage or gain a shield.
-L	Choose an absorb icon for health text on individual, party and raid frames.
-L	Player power now updates smoothly when the bar is visible and stops repainting when hidden.
+L	Clicking a frame while a player is in a vehicle now targets the unit shown on that frame.
+L	Profile imports now show whether they include Suite settings and accept more profiles exported with text strings.
+L	Menu search ranks settings by what you want to change and finds more results in your language.
 S	Unit frames and auras
-B	Portraits can use a shield shape. Party and raid frames can show a skull in place of a dead player's name.
-B	Shield overflow now refreshes when incoming heals change. Switching targets at the same health clears the previous target's damage and healing effects.
-B	Shaped aura icons respect the selected Pandemic border thickness and can use a circular shadow.
-S	Editing and profiles
-B	Importing a profile with Keep positions preserves cooldown bar positions.
-B	Changing a frame layout during a cast preserves the soul shard prediction.
-B	The layer overview now shows custom nameplate labels as written.
+B	New profiles use the Raid layout for Mythic raids. Switching raid types or leaving a raid restores the appropriate frames.
+B	Raid resource markers keep their placement when profiles sync. Upcoming spell costs appear on the correct power bar.
+B	Hidden portraits, auras, cast bars and class resources do less work. Focus interrupt tracking stays current.
+S	Media and editing
+B	Import local fonts and textures by path. Missing texture messages now identify the file.
+B	Group indicator previews follow specialization changes. Single-setting copies respect hidden controls.
 E	7.0.51	2026-11-28	
 S	Fixes
 B	Fixed a thin gap between the health bar texture and the frame outline on rectangular unit frames and in party and raid previews on Retail and WoW Forever.
