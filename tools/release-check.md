@@ -69,7 +69,7 @@ cache invalidation for equal-size edits and batched/standalone parity.
 Contracts use up to 75% of the available logical processors, rounded down and
 bounded to 1–12 workers. The five
 setter replays and the complete fast-check lead the queue; fast-check inherits
-its worker's slot and runs its unchanged checks sequentially inside that slot.
+its worker's slot (`-InheritedSlot`) and runs its unchanged checks sequentially inside that slot (standalone `fast-check.ps1` without `-Slot` runs its independent steps in parallel across up to 6 runspace workers and writes results in deterministic order).
 A zero exit without its exact successful completion receipt is rejected.
 The scorecard, namespace and the longer independent search, profile and castbar jobs follow as
 soon as a worker becomes free. Each setter keeps one menu world for scalar, reset

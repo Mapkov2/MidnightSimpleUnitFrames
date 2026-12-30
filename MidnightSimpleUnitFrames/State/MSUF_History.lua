@@ -300,6 +300,7 @@ local function SnapshotDB(view, keys)
     local snapshot = {
         _msuf2HistoryState = true,
         profileDB = profileDB,
+        resourceMarkOrder = MSUF.ProfileSync.CaptureMarkOrder(profileDB),
         profileRouting = SnapshotProfileRouting(),
         externalEditMode = externalState,
         externalProviders = externalProviders,
@@ -957,7 +958,14 @@ end
 local function ScopedChanges(before, root, providerKey)
     if root then
         local strict = MSUF.ProfileVariants ~= nil and MSUF.ProfileFields ~= nil
-        return ScopedDiff("profileDB", root, before.profileDB[root], M.EnsureDB()[root], strict)
+        local diff = ScopedDiff("profileDB", root, before.profileDB[root], M.EnsureDB()[root], strict)
+        if diff and root == "bars" then
+            local order = MSUF.ProfileSync.CaptureMarkOrder()
+            if not DeepEqual(before.resourceMarkOrder, order) then
+                diff[#diff + 1] = { path = { "resourceMarkOrder" }, before = before.resourceMarkOrder, after = order }
+            end
+        end
+        return diff
     end
     -- The diff copies new subtrees before a step retains them.
     local afterValue, valid = Providers.CaptureOne(providerKey, false, true)
@@ -1425,7 +1433,7 @@ local function ResyncSetterOnlySettings(before, source, resetKind, fullCastbarAp
     -- After the setters: the MapkoSkin switch is one of them and applies without a reload.
     UI("ResyncMenuLook", before.menuLook, g)
 end
-local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded)
+local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded, markOrder)
     if MSUF.ProfileVariants then MSUF.ProfileVariants.Restore(false) end
     if MSUF.ProfileFields and MSUF.ProfileFields.RestoreExternal then
         local restored=MSUF.ProfileFields.RestoreExternal(activeDB,profileDB,excluded)
@@ -1452,6 +1460,7 @@ local function RestoreHistoryProfile(activeDB, profileDB, reason, excluded)
         end
     end
     DeepReplace(activeDB, profileDB)
+    MSUF.ProfileSync.RestoreMarkOrder(markOrder, activeDB)
     MSUF.Castbars.Config.Invalidate()
     if MSUF.ProfileVariants then MSUF.ProfileVariants.ResolveCurrent() end
     if MSUF.ProfileFields and MSUF.ProfileFields.ApplyExternal then MSUF.ProfileFields.ApplyExternal(reason) end
@@ -1461,7 +1470,7 @@ local function RestoreHistoryState(snapshot, reason, source, restoreAll, element
     local profileDB = HistoryProfileDB(snapshot)
     local plan = Providers.Prepare(snapshot)
     if not plan or type(profileDB) ~= "table"
-        or not RestoreHistoryProfile(M.EnsureDB(), profileDB, reason or "MSUF2_HISTORY", plan.roots) then
+        or not RestoreHistoryProfile(M.EnsureDB(), profileDB, reason or "MSUF2_HISTORY", plan.roots, snapshot.resourceMarkOrder) then
         return false
     end
     RestoreProfileRouting(snapshot)
@@ -2091,7 +2100,7 @@ function M.GetHistorySessionAreas()
                 if PointDiffers({ kids = { [root] = child } }, profile) then areas[root] = true end
             end
         elseif PointDiffers({ kids = { [owner] = node } }, cursor) then
-            areas[owner] = true
+            areas[owner == "resourceMarkOrder" and "bars" or owner] = true
         end
     end
     return areas

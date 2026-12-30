@@ -525,6 +525,7 @@ do
         if not Plain(entry) or not Plain(entry.data) or not Literal(entry.data, {}) then return nil, "unknown profile backup" end
         local copy = CopyNewerProfile(entry.data, {})
         store.profiles[name] = copy
+        if MSUF.ProfileSync then MSUF.ProfileSync.ForgetMember(name) end
         return copy
     end
 end
