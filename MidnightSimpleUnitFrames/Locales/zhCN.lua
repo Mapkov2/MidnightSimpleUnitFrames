@@ -6906,6 +6906,7 @@ L["Profile names need a visible character and cannot contain control characters.
 L["Renamed '%s' -> '%s'."] = "已重命名“%s” -> “%s”。"
 L["Import warning: missing font '%s' in %s. Using fallback font."] = "导入警告：缺少字体“%s”（%s）。使用备用字体。"
 L["Import warning: missing texture '%s' in %s. Using fallback texture."] = "导入警告：缺少材质“%s”（%s）。使用备用材质。"
+L["Import warning: missing texture file '%s' in %s. Add the file and restart WoW, or choose another texture."] = "导入警告：缺少材质文件“%s”（%s）。请添加该文件并重启魔兽世界，或选择其他材质。"
 L["Import warning: %d more missing media item(s)."] = "导入警告：另有 %d 个媒体项目缺失。"
 L["Imported %s settings into the active profile."] = "已将%s设置导入当前配置文件。"
 L["Profile imported into the active profile."] = "已将配置文件导入当前配置文件。"

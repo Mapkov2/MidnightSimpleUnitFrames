@@ -17,6 +17,7 @@ local CORE = {
     "Unit frames are attached to %s.\nLeft-click: pick another frame.\nRight-click: clear the anchor (back to the screen).",
     -- Profile messages in chat
     "That profile name is too long. Choose a shorter one.", "Copied '%s' to '%s'.", "Renamed '%s' to '%s'.",
+    "Import warning: missing texture file '%s' in %s. Add the file and restart WoW, or choose another texture.",
     -- Slash commands, recovery, frame switches and size copies
     "Absorb bars are on.", "Absorb bars are off.", "Unit Frames are off. A reload unloads them completely.", "Unit Frames start after a reload.",
     "Group Frames are off. A reload unloads them completely.", "Group Frames start after a reload.", "Turning a unit frame on or off",

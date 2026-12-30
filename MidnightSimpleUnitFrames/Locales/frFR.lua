@@ -6783,6 +6783,7 @@ L["Profile names need a visible character and cannot contain control characters.
 L["Renamed '%s' -> '%s'."] = "« %s » renommé en « %s »."
 L["Import warning: missing font '%s' in %s. Using fallback font."] = "Avertissement d'import : police « %s » manquante dans %s. Police de secours utilisée."
 L["Import warning: missing texture '%s' in %s. Using fallback texture."] = "Avertissement d'import : texture « %s » manquante dans %s. Texture de secours utilisée."
+L["Import warning: missing texture file '%s' in %s. Add the file and restart WoW, or choose another texture."] = "Avertissement d'import : fichier de texture « %s » manquant dans %s. Ajoutez le fichier et redémarrez WoW, ou choisissez une autre texture."
 L["Import warning: %d more missing media item(s)."] = "Avertissement d'import : %d autre(s) média(s) manquant(s)."
 L["Imported %s settings into the active profile."] = "Réglages %s importés dans le profil actif."
 L["Profile imported into the active profile."] = "Profil importé dans le profil actif."

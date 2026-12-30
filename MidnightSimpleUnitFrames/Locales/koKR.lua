@@ -6743,6 +6743,7 @@ L["Profile names need a visible character and cannot contain control characters.
 L["Renamed '%s' -> '%s'."] = "'%s' -> '%s' 이름을 바꿨습니다."
 L["Import warning: missing font '%s' in %s. Using fallback font."] = "가져오기 경고: 글꼴 '%s'이(가) 없습니다(%s). 대체 글꼴을 사용합니다."
 L["Import warning: missing texture '%s' in %s. Using fallback texture."] = "가져오기 경고: 텍스처 '%s'이(가) 없습니다(%s). 대체 텍스처를 사용합니다."
+L["Import warning: missing texture file '%s' in %s. Add the file and restart WoW, or choose another texture."] = "가져오기 경고: 텍스처 파일 '%s'이(가) 없습니다(%s). 파일을 추가하고 WoW를 다시 시작하거나 다른 텍스처를 선택하세요."
 L["Import warning: %d more missing media item(s)."] = "가져오기 경고: 누락된 미디어가 %d개 더 있습니다."
 L["Imported %s settings into the active profile."] = "%s 설정을 활성 프로필로 가져왔습니다."
 L["Profile imported into the active profile."] = "프로필을 활성 프로필로 가져왔습니다."
