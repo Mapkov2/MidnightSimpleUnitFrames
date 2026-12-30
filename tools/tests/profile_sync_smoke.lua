@@ -2113,6 +2113,27 @@ do
             assert(core.ProfileFields.Equal(order, sync.CaptureMarkOrder()))
         end
     end
+    -- At logout an open recording ends even if the add-on provider fails. Linked profiles must not notice.
+    for _, failure in ipairs({ "none", "refuse", "raise" }) do
+        local fields = core.ProfileFields
+        local a, b = RecordGroup({ 10, 20 }, { { 2, "value", 35 } }, { 10, 20 })
+        b.bars.resourceMarks[1].width, b.bars.resourceMarks[2].width = 11, 12
+        assert(variants.Replace(a, { version = 1, entries = { { name = "Raid", conditions = { context = "raid" }, patch = {} } } }))
+        local before = fields.CopySnapshot(b)
+        assert(variants.BeginRecording("Raid"))
+        a.bars.resourceMarks[1].width = 9
+        local restore = fields.RestoreExternal
+        fields.RestoreExternal = function()
+            if failure == "raise" then error("provider error") end
+            return failure == "none", "provider refused"
+        end
+        local ended = pcall(variants.CancelRecording, false, true)
+        fields.RestoreExternal = restore
+        assert(ended == (failure ~= "raise") and not variants.IsRecording())
+        assert(sync.Flush() and a.bars.resourceMarks[1].width == menu.ControlSchema.MarkDefaults.width)
+        assert(fields.Equal(b.bars, before.bars) and fields.Equal(b.profileVariants, before.profileVariants),
+            "logout with provider result " .. failure .. " changed the linked profile")
+    end
     -- Adding after a raid-only row leaves a gap in the source base, never in the linked member.
     do
         local fields = core.ProfileFields
