@@ -888,6 +888,11 @@ local function PlanResourceMarks(group, source, target, layout, full, origin)
                     if slot then
                         move.path = Fields.Copy(path)
                         move.path[3] = slot
+                    elseif Variants.IsOwnMark(field) then
+                        -- The base mark on its slot goes alone. The new slot depends on the rows the member ends up with.
+                        plan.behind = plan.behind or {}
+                        plan.behind[#plan.behind + 1] = { entry = entry, field = field }
+                        move.behind = true
                     end
                     if db == target then move.patch, move.index = patch, index end
                     plan[#plan + 1] = move
@@ -983,7 +988,7 @@ local function ApplyMarkPlan(plan)
     for _, move in ipairs(plan) do
         if move.patch then
             if move.path then move.patch[move.index].path = move.path
-            else table.remove(move.patch, move.index) end
+            elseif not move.behind then table.remove(move.patch, move.index) end
         end
     end
 end
@@ -1127,7 +1132,7 @@ local function ApplyMemberChanges(profile, group, source, changes, pending, layo
             end
         end
     end
-    if plan and plan.limit then plan.target = target end
+    if plan and (plan.limit or plan.behind) then plan.target = target end
     return restored, nil, plan, wroteMarks
 end
 
@@ -1231,6 +1236,14 @@ function Sync.Flush(full, incoming)
         if compact then
             for name, plan in pairs(compact) do
                 compact[name] = CloseMarkGaps(plan)
+            end
+        end
+        if remapPending then
+            for _, plan in ipairs(remapPending) do
+                local target = plan.target
+                if plan.behind then
+                    Variants.MoveMarksBehind(ResourceMarks(target) or plan.marks, target.profileVariants.entries, plan.behind)
+                end
             end
         end
     end
