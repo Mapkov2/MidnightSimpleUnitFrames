@@ -1433,9 +1433,11 @@ local function SyncRosterAfterDrag(syncAll, queuedKeys)
       local wantSamples = not live and not ClosedRaidPreview(kind)
       local changed = (gf._previewActive[kind] == true) ~= wantSamples
       local key = KIND_TO_KEY[kind]
-      local container = _containers[kind]
+      local container, mover = _containers[kind], EM2.Movers.Get(key)
       local queued = queuedKeys and queuedKeys[key]
-      if changed or live or queued or (container and container._msufGFLiveAnchor) then
+      -- Measuring the drag's gaps can already have moved the container to its new owner; the mover still shows the old.
+      local moverStale = mover and (mover._msufOutlineOnly == true) ~= (not live and not wantSamples)
+      if changed or live or queued or moverStale or (container and container._msufGFLiveAnchor) then
         if changed then
           SyncSampleMembers(gf, kind, live, true)
         elseif kind ~= "party" and gf.ShowAdditionalGroupPreview then
