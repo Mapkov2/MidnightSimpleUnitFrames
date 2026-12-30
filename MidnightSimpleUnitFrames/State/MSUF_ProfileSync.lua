@@ -978,6 +978,26 @@ local function LastMarkEdit(changes, rows, plan, group, source, target, gap)
     end
     return last
 end
+-- A variant's fields are private because the member keeps its own base values there. A row the member does not
+-- have yet holds none, so once any field of it is shared it arrives with every base value.
+local function NewMarkRows(changes, plan, rows, group, source, target, gap)
+    local created
+    for _, field in ipairs(changes) do
+        local path = field.path
+        local slot = path[3]
+        if IsResourceMarkField(field) and slot and not field.remove and not (rows and rows[slot])
+            and not (created and created[slot]) then
+            local excluded
+            if plan then excluded = MarkExcluded(path, plan)
+            else excluded = (gap and PastMarkGap(path, gap, rows)) or Excluded(path, group, source, target) end
+            if not excluded then
+                created = created or {}
+                created[slot] = true
+            end
+        end
+    end
+    return created
+end
 local function ApplyMarkPlan(plan)
     if plan.indices then
         for _, slot in ipairs(plan.indices) do plan.marks[slot] = nil end
@@ -1041,7 +1061,7 @@ local function HasSharedChange(changes, group)
     return false
 end
 local function ApplyMemberChanges(profile, group, source, changes, pending, layout, origin)
-    local why, member, resolvedRoot, wroteMarks
+    local why, member, resolvedRoot, wroteMarks, newMarks
     local watchMarks = group.modules.resources and next(parked)
     local target, restored = MemberTarget(profile, group.modules.castbars == true)
     if pending then
@@ -1101,6 +1121,9 @@ local function ApplyMemberChanges(profile, group, source, changes, pending, layo
     local entries = target.profileVariants and target.profileVariants.entries
     local isExternal = entries and entries[1] and Fields.IsExternal
     changes = ScaleScreenPositionChanges(changes, group, source, target, pending ~= nil)
+    if plan ~= false and group.modules.resources then
+        newMarks = NewMarkRows(changes, plan, rows or ResourceMarks(target), group, source, target, gap)
+    end
     for _, field in ipairs(changes) do
         if group.modules[Sync.Owner(field.path)] then
             local excluded
@@ -1109,6 +1132,9 @@ local function ApplyMemberChanges(profile, group, source, changes, pending, layo
                 and not HasMarkField(rows or ResourceMarks(target), field.path))) then excluded = true
             elseif plan and IsResourceMarkField(field) then excluded = MarkExcluded(field.path, plan)
             else excluded = (gap and PastMarkGap(field.path, gap, marks)) or Excluded(field.path, group, source, target) end
+            if excluded and newMarks and IsResourceMarkField(field) and newMarks[field.path[3]] then
+                excluded = GroupExcluded(field.path, group)
+            end
             if not excluded then
                 if watchMarks and IsResourceMarkField(field) then wroteMarks = true end
                 if pending then

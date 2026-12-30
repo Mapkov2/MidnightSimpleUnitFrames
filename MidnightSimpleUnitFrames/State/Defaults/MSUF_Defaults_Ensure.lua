@@ -181,6 +181,15 @@ local function DropEmptiedEntries(profile)
     for i = type(marks) == "table" and #marks or 0, 1, -1 do
         if HoldsNothing(marks[i]) then table.remove(marks, i) end
     end
+    -- They can also lack single channels of a mark color. A new mark is white.
+    for _, mark in pairs(type(marks) == "table" and marks or {}) do
+        local color = type(mark) == "table" and mark.color
+        if type(color) == "table" then
+            for channel = 1, 3 do
+                if color[channel] == nil then color[channel] = 1 end
+            end
+        end
+    end
     DropEmptiedColors(profile.bars)
     DropEmptiedColors(profile.general)
     DropEmptiedColors(profile.classColors, true, true)
