@@ -11,6 +11,21 @@ end
 local function Fixture(id)
     return C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. id .. ".txt")
 end
+-- Wago can re-encode both the portable and full sections with CBOR text
+-- strings. Independent fixture (canonical CBOR, raw deflate): the portable
+-- player is 190 wide, the full profile is 242 wide.
+do
+    local text = "MSUF3:Vc0xCsIwFMZx7Cn0Eh3dXRSR4lDEDlkeee+lxTQpSUS7eRNpEbyEuPQansLNTcUqOH9/vt9Zchki3BQGJWhNgGgNJulqSqXf8vj0m9jLnEoYRZmqoNYWsOVKQ02upV2BIR/elWX2FLLH7aAUGXKgG8XWhAXV+3huAjkGSWKCuDRepDk4woSwAPGuvJi57tIdKbaBVeUsF5pwDa/bjz34yk0vN718/auf"
+    local w = World()
+    local job = assert(w.core.HostAPI.Profiles_BeginImport(text, "Wago"))
+    local done, ok, reason
+    repeat done, ok, reason = job:Step() until done
+    assert(ok, reason)
+    local db = w.env.MSUF_DB
+    assert(w.env.MSUF_ActiveProfile == "Wago" and db.player.width == 242 and db.player.offsetX == -288,
+        "the Wago import lost the full profile")
+    assert(db.general.fontKey == "Interface\\AddOns\\SharedMedia\\fonts\\Grüße.otf", "the Wago import changed the font path")
+end
 -- An import into a new profile replaces even settings that a partial string
 -- never mentions. Apply the final profile's aura style, not the old profile's.
 if flavor == "Mainline" or flavor == "Forever" then

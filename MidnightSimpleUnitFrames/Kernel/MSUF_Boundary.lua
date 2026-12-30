@@ -408,22 +408,21 @@ local function InflateCheck(s, cap)
     return position - 1 - (have - have % 8) / 8
 end
 
--- The CBOR subset (RFC 8949) C_EncodingUtil.SerializeCBOR writes: integers,
--- byte strings, arrays and maps of definite length, false, true, null and
--- floats, map keys integers or byte strings. Text strings, tags, indefinite
--- lengths, undefined and the other simple values are refused, and so is an
--- item nested deeper than limits.depth or one past limits.nodes items.
--- Returns the index of the first item's last byte, or nil.
+-- Check one complete CBOR item before native reads it. Wago can encode Lua
+-- strings as CBOR text, while C_EncodingUtil writes byte strings. Both carry
+-- the same byte count. Change only the text heads visited by the parser,
+-- keeping the original payload for native exports.
 local MAJOR_BYTES, MAJOR_TEXT, MAJOR_ARRAY, MAJOR_MAP, MAJOR_TAG, MAJOR_SIMPLE = 2, 3, 4, 5, 6, 7
 local ARGUMENT_BYTES = { [24] = 1, [25] = 2, [26] = 4, [27] = 8 }
 local SIMPLE_VALUES = { [20] = true, [21] = true, [22] = true, [25] = true, [26] = true, [27] = true }
 
-local function CborCheck(s, limits)
+local function CheckedNativeCBOR(s, limits)
     local byte = string.byte
     local length, position, nodes, depth = #s, 1, 0, 0
     local maxNodes, maxDepth = limits.nodes, limits.depth
     local argBytes, simpleVals = ARGUMENT_BYTES, SIMPLE_VALUES
     local remaining, inMap = {}, {} -- per open container: items still to read; a map's alternate key and value
+    local parts, start = nil, 1
     while true do
         if position > length then return nil end
         local head = byte(s, position)
@@ -431,7 +430,13 @@ local function CborCheck(s, limits)
         local info = head % 32
         local major = (head - info) / 32
         nodes = nodes + 1
-        if nodes > maxNodes or major == MAJOR_TEXT or major == MAJOR_TAG then return nil end
+        if nodes > maxNodes or major == MAJOR_TAG then return nil end
+        if major == MAJOR_TEXT then
+            parts = parts or {}
+            parts[#parts + 1] = s:sub(start, position - 2)
+            parts[#parts + 1] = string.char(MAJOR_BYTES * 32 + info)
+            start, major = position, MAJOR_BYTES
+        end
         if depth > 0 then
             local left = remaining[depth]
             if inMap[depth] and left % 2 == 0 and major > MAJOR_BYTES then return nil end
@@ -460,7 +465,12 @@ local function CborCheck(s, limits)
             end
         end
         while depth > 0 and remaining[depth] == 0 do depth = depth - 1 end
-        if depth == 0 then return position - 1 end
+        if depth == 0 then
+            if position ~= length + 1 then return nil end
+            if not parts then return s end
+            parts[#parts + 1] = s:sub(start)
+            return table.concat(parts)
+        end
     end
 end
 
@@ -470,7 +480,9 @@ end
 -- encoding_util_emulator.lua) also refuses bytes after the item; the client's
 -- reader is not verified.
 local function TryDeserializeNativeCBOR(encoding, payload)
-    if type(payload) ~= "string" or CborCheck(payload, MSUF.ProfileIOImportLimits) ~= #payload then return nil end
+    if type(payload) ~= "string" then return nil end
+    payload = CheckedNativeCBOR(payload, MSUF.ProfileIOImportLimits)
+    if not payload then return nil end
     local value = encoding.DeserializeCBOR(payload)
     return type(value) == "table" and value or nil
 end
