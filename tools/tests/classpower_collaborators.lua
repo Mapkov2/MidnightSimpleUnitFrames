@@ -173,6 +173,36 @@ end
 --- collaborator the harness did not define.
 function Collaborators.Install(root, ns, lifecycle)
     -- Native health/affecting-combat functions exist on every supported client.
+    if ns.Client and ns.Client.SupportsUnit == nil then
+        local flavor = ns.Client.Flavor
+        ns.Client.SupportsUnit = function(unit)
+            if type(unit) ~= "string" or unit == "" then return false end
+            local base = unit:match("^(%a+)%d+$") or unit
+            if flavor == "Vanilla" then return base ~= "focus" and base ~= "boss" and base ~= "arena" end
+            if flavor == "TBC" then return base ~= "boss" end
+            return true
+        end
+    end
+    if ns.Client and ns.Client.SupportsClassResource == nil then
+        local isForever = ns.Client.IsForever == true
+        local flavor = ns.Client.Flavor
+        local names
+        if ns.Client.IsRetail and not isForever then
+            names = "COMBO_POINTS RUNES HOLY_POWER SOUL_SHARDS CHI ARCANE_CHARGES ESSENCE "
+                .. "CHARGED SOUL_FRAGMENTS SOUL_FRAGMENTS_META SOUL_FRAGMENTS_VENG MAELSTROM MAELSTROM_ABOVE_5 "
+                .. "MAELSTROM_POWER ASTRAL_POWER AP_PREDICTION ECLIPSE_SOLAR ECLIPSE_LUNAR ECLIPSE_CA "
+                .. "STAGGER_GREEN STAGGER_YELLOW STAGGER_RED INSANITY WHIRLWIND TIP_OF_THE_SPEAR "
+                .. "ICICLES EBON_MIGHT IRONFUR SWEEPING_STRIKES NO_CLASS_BAR MANA RESOURCE_TEXT"
+        elseif flavor == "Mists" then
+            names = "COMBO_POINTS RUNES HOLY_POWER SOUL_SHARDS CHI ARCANE_CHARGES MISTS_ARCANE_CHARGES "
+                .. "SHADOW_ORBS BURNING_EMBERS DEMONIC_FURY ECLIPSE_SOLAR ECLIPSE_LUNAR ECLIPSE_CA MANA RESOURCE_TEXT"
+        else
+            names = "COMBO_POINTS MANA RESOURCE_TEXT"
+        end
+        local supported = {}
+        for token in names:gmatch("%S+") do supported[token] = true end
+        ns.Client.SupportsClassResource = function(resource) return supported[resource] == true end
+    end
     -- Sparse CP-only fixtures previously left them absent while Extra Health
     -- was off. Model the same inert 0/1/false values as callable native APIs.
     if _G.UnitHealth == nil then _G.UnitHealth = function() return 0 end end
@@ -247,6 +277,15 @@ function Collaborators.Install(root, ns, lifecycle)
     if not ns.ClassPowerOwnership then
         ns.UF = ns.UF or {}
         ns.UF.RegisterElement = ns.UF.RegisterElement or function() end
+        if not ns.Lifecycle then
+            RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/Kernel/MSUF_Lifecycle.lua", ns)
+        end
+        if not ns.UF.Layers then
+            RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/Libs/MSUFUnitFrames/MSUF_UF_Layers.lua", ns)
+        end
+        if not ns.UFBarTextCommon then
+            RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_BarsCommon.lua", ns)
+        end
         RequireFixture.LoadShipped(root, "MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Elements_Power.lua", ns)
     end
     -- Auras3 is a separate module no ClassPower harness loads. Its public table without the native

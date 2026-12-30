@@ -80,7 +80,7 @@ local function QuickPlayerFrame()
 end
 local function QuickClassPowerVisible()
     local frame = MSUF_ClassPowerContainer
-    return frame and frame.IsShown and frame:IsShown()
+    return frame and (frame._msufOocHidden == true or (frame.IsShown and frame:IsShown()))
 end
 local function QuickCalcCPAboveCDM(ecv)
     if not MSUF.Client.IsClassic then

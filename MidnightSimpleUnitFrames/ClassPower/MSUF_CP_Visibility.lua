@@ -71,12 +71,58 @@ local function PowerType(entry)
     if NotSecret(power) and type(power) == "number" then return power end
 end
 
+local function IsProtectedRegion(region)
+    local protected = region and region.IsProtected and region:IsProtected()
+    if not NotSecret(protected) then return true end
+    return protected == true
+end
+
+local function CanHideHost(entry)
+    if entry.kind ~= "power" then return false end
+    local region = entry.region
+    if not (region and region.Show and region.Hide) then return false end
+    return not IsProtectedRegion(region)
+end
+
+local function RestoreHost(entry)
+    if not entry.hiddenByOOC then return false end
+    local region = entry.region
+    if InCombatLockdown and InCombatLockdown() and IsProtectedRegion(region) then
+        entry.pendingShow = true
+        return false
+    end
+    entry.hiddenByOOC = nil
+    entry.pendingShow = nil
+    region:Show()
+    return true
+end
+
+local UpdateHiddenPower
+
 local function Paint(entry, event)
     if entry.released then return end
     if entry.kind == "class" then return end -- Class Resource owns its value rules.
     local region = entry.region
-    if MSUF_UnitEditModeActive == true then region:SetAlpha(1) return end
-    if entry.hideOOC and not Combat(event) then region:SetAlpha(0) return end
+    if MSUF_UnitEditModeActive == true then
+        if RestoreHost(entry) and entry.frame then UpdateHiddenPower(entry, "UNIT_DISPLAYPOWER") end
+        region:SetAlpha(1)
+        return
+    end
+    if entry.hideOOC and not Combat(event) then
+        if CanHideHost(entry) then
+            if not entry.hiddenByOOC then
+                entry.hiddenByOOC = true
+                entry.pendingShow = nil
+                region:Hide()
+            end
+            region:SetAlpha(1)
+            return
+        end
+        if RestoreHost(entry) and entry.frame then UpdateHiddenPower(entry, "UNIT_DISPLAYPOWER") end
+        region:SetAlpha(0)
+        return
+    end
+    if RestoreHost(entry) and entry.frame then UpdateHiddenPower(entry, "UNIT_DISPLAYPOWER") end
     local full, empty = entry.hideFull, entry.hideEmpty
     if not (full or empty) or entry.kind == "extra" then region:SetAlpha(1) return end
     local power, current, maximum
@@ -109,7 +155,8 @@ end
 
 -- The normal Core skips a hidden Player frame. Update only the detached power
 -- and its text in that case, using the same runtime painters and value tuple.
-local function UpdateHiddenPower(entry, event, token)
+UpdateHiddenPower = function(entry, event, token)
+    if entry.hiddenByOOC then return end
     local frame = entry.frame
     if not frame or frame:IsVisible() or not entry.independent then return end
     local spec = frame.MSUFSpec
@@ -151,9 +198,16 @@ local function OnEvent(_, event, unit, token)
         return
     end
     for _, entry in pairs(entries) do
-        if event == "PLAYER_REGEN_ENABLED" and entry.pending then
-            Parent(entry, event)
-            if entry.released and not entry.pending then entries[entry.region] = nil end
+        if event == "PLAYER_REGEN_ENABLED" then
+            if entry.pendingShow then
+                if RestoreHost(entry) and entry.frame and not entry.released then
+                    UpdateHiddenPower(entry, "UNIT_DISPLAYPOWER")
+                end
+            end
+            if entry.pending then
+                Parent(entry, event)
+            end
+            if entry.released and not entry.pending and not entry.pendingShow then entries[entry.region] = nil end
         end
         Paint(entry, event)
     end
@@ -164,9 +218,9 @@ SyncEvents = function()
     local combat, power, health, frequent = false, false, false, false
     for _, entry in pairs(entries) do
         if entry.released then
-            combat = combat or entry.pending
+            combat = combat or entry.pending or entry.pendingShow
         else
-            combat = combat or entry.pending or entry.hideOOC
+            combat = combat or entry.pending or entry.pendingShow or entry.hideOOC
             local values = entry.hideFull or entry.hideEmpty
             health = health or (entry.kind == "health" and values)
             local independent = entry.frame and entry.independent
@@ -221,10 +275,13 @@ end
 function V.Unbind(region)
     if not region or not entries[region] then return end
     local entry = entries[region]
-    if entry.kind ~= "class" then region:SetAlpha(1) end
+    if entry.kind ~= "class" then
+        RestoreHost(entry)
+        region:SetAlpha(1)
+    end
     entry.released = true
     Parent(entry)
-    if not entry.pending then entries[region] = nil end
+    if not entry.pending and not entry.pendingShow then entries[region] = nil end
     SyncEvents()
 end
 

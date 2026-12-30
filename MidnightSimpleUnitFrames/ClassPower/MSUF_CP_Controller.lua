@@ -446,6 +446,8 @@ function CP.RefreshDruidFormVisibility(editMode)
     end
 end
 
+local CP_SetContainerShown
+
 local function CP_SetContainerAlpha(alpha)
     local container = CP.container
     if container and container._msufCPAlpha ~= alpha then
@@ -455,14 +457,61 @@ local function CP_SetContainerAlpha(alpha)
     end
 end
 
+local function CP_IsContainerProtected(container)
+    local protected = container and container.IsProtected and container:IsProtected()
+    if IsSecret and IsSecret(protected) then return true end
+    return protected == true
+end
+
+local function CP_SetOocContainerHidden(hidden, b)
+    local container = CP.container
+    if not container then return false end
+    if hidden then
+        -- Protected containers stay on the alpha path even OOC so combat entry
+        -- can never strand them hidden behind lockdown.
+        if CP_IsContainerProtected(container) then
+            if CP._oocContainerHidden then CP_SetOocContainerHidden(false, b) end
+            CP_SetContainerAlpha(0)
+            return false
+        end
+        if not CP._oocContainerHidden then
+            if CP_SetContainerShown(false) then
+                CP._oocContainerHidden = true
+                container._msufOocHidden = true
+            else
+                CP_SetContainerAlpha(0)
+                return false
+            end
+        end
+        if container._msufCPAlpha ~= 1 then
+            container:SetAlpha(1)
+            container._msufCPAlpha = 1
+        end
+        if container._cpPaint then container:_cpPaint("SetAlpha", 0) end
+        return true
+    end
+    if CP._oocContainerHidden then
+        local bars = b or (_cpDB and _cpDB.bars) or {}
+        if not CP_SetContainerShown(bars.showClassPower ~= false) then
+            return false
+        end
+        CP._oocContainerHidden = nil
+        container._msufOocHidden = nil
+        if container._cpPaint then container:_cpPaint("SetAlpha", 1) end
+    end
+    return true
+end
+
 local function CP_CheckAutoHide(cur, maxP)
     if not CP.visible or not CP.container then return end
     if not CP.autoHideActive then
+        CP_SetOocContainerHidden(false)
         if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         return
     end
 
     if MSUF_UnitEditModeActive == true then
+        CP_SetOocContainerHidden(false)
         CP_SetContainerAlpha(1)
         if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
         return
@@ -475,9 +524,10 @@ local function CP_CheckAutoHide(cur, maxP)
     if b.classPowerHideOOC and not InCombat() then
         if b.showClassPower ~= false and b.classPowerSyncPlayerPowerOOC then CP_SyncPlayerPowerOOC(true)
         elseif CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
-        CP_SetContainerAlpha(0)
+        CP_SetOocContainerHidden(true, b)
         return
     end
+    CP_SetOocContainerHidden(false, b)
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
 
     local hideFull, hideEmpty = b.classPowerHideWhenFull, b.classPowerHideWhenEmpty
@@ -754,7 +804,7 @@ local CP_RefreshEventBindings
 --- A container is normally a plain child, but an external protected frame can
 --- make it a protected anchor target. Keep combat visibility changes queued in
 --- that case and apply the last requested state when lockdown ends.
-local function CP_SetContainerShown(shown)
+CP_SetContainerShown = function(shown)
     local container = CP.container
     if not container then return false end
     shown = shown == true
@@ -1206,6 +1256,8 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
     end
 
     --- Reset container alpha before update (auto-hide in updateFn may override)
+    CP._oocContainerHidden = nil
+    CP.container._msufOocHidden = nil
     CP.container._msufCPAlpha = 1
     CP.container:SetAlpha(1)
     if CP.container._cpPaint then CP.container:_cpPaint("SetAlpha", 1) end
@@ -1220,7 +1272,7 @@ function Refresh.ShowClassPower(playerFrame, b, cpHeight, powerType, renderMode,
 
     CP.container._msufAnchorOnly = nil
     CP.placeOnly = nil
-    CP_SetContainerShown(b.showClassPower ~= false)
+    CP_SetContainerShown(b.showClassPower ~= false and not CP._oocContainerHidden)
     CP.SyncNativeAuras()
     if CP.augCompositeActive == true then
         --- Keep-alive only. The host is the Player Power bar, so its
@@ -1246,6 +1298,8 @@ end
 --- The Aug exit (state -> sensor -> Power) has already run in ApplyAugLifecycle,
 --- so the sensor teardown here is unconditional.
 function Refresh.HideClassPower(playerFrame, cpHeight)
+    CP._oocContainerHidden = nil
+    if CP.container then CP.container._msufOocHidden = nil end
     CP.outputs.Hide()
     if MSUF.ResourceVisibility then MSUF.ResourceVisibility.Unbind(CP.container) end
     if CP._playerPowerOocHidden then CP_SyncPlayerPowerOOC(false) end
@@ -1564,6 +1618,18 @@ local function CP_DeferAuraUpdate()
     ScheduleOnce("MSUF_CP_AURA_UPDATE", CP_RunDeferredAuraUpdate)
 end
 
+local function CP_FlushPendingContainerVisibility()
+    local pendingShown = CP.containerVisibilityPending
+    if pendingShown == nil then return end
+    if CP_SetContainerShown(pendingShown) and pendingShown == true and CP._oocContainerHidden then
+        CP._oocContainerHidden = nil
+        if CP.container then
+            CP.container._msufOocHidden = nil
+            if CP.container._cpPaint then CP.container:_cpPaint("SetAlpha", 1) end
+        end
+    end
+end
+
 --- Rare events: vehicle, combat, death, structural, target and startup.
 --- ClassPowerOnEvent hands them over once every hot event has returned.
 local function ClassPowerOnRareEvent(event, arg1)
@@ -1600,9 +1666,7 @@ local function ClassPowerOnRareEvent(event, arg1)
                 FullRefresh()
                 return
             end
-            if CP.containerVisibilityPending ~= nil then
-                CP_SetContainerShown(CP.containerVisibilityPending)
-            end
+            CP_FlushPendingContainerVisibility()
         end
         CP_RefreshEventBindings()
         if event == "PLAYER_REGEN_ENABLED" then
@@ -2166,6 +2230,7 @@ do
         if not (CP.visible and CP.container) then return end
         CP.RefreshDruidFormVisibility(active == true)
         if active == true then
+            CP_SetOocContainerHidden(false)
             CP.container._msufCPAlpha = 1
             CP.container:SetAlpha(1)
             if CP.container._cpPaint then CP.container:_cpPaint("SetAlpha", 1) end
