@@ -589,11 +589,11 @@ do
     local model = assert(loadfile(root .. "/" .. options .. "Model/MSUF_Menu2_Model_ResourceExtras.lua"))
     setfenv(model, env)("MSUF", setmetatable({ MSUF2 = menu }, { __index = core }))
     local edit = menu.ResourceExtrasPage
+    -- As earlier versions added a mark: at the end of the list on screen, so a raid-only row leaves a gap in the base.
     local function Add(list, value, width)
-        local function Bars() return { resourceMarks = list } end
-        edit.AddMark(Bars)
-        local mark = edit.MarkRule(Bars)
+        local mark = core.ProfileFields.CopySnapshot(menu.ControlSchema.MarkDefaults)
         mark.value, mark.width = value, width or mark.width
+        list[#list + 1] = mark
     end
     local function Marks(values)
         local list = {}
@@ -1220,7 +1220,9 @@ do
         CheckMember(b, before .. " released", "20,30", "1.value=25", "25,30")
     end
     -- A saved group can receive its first marks via Copy shared modules now, before any delta.
-    for _, full in ipairs({ false, true }) do
+    -- Earlier versions let the raid-only row cover the first mark, which then never reached the member.
+    for case = 1, 4 do
+        local full, covered = case % 2 == 0, case > 2
         local a, b = RecordGroup({}, {}, {})
         local function Bars() return a.bars end
         assert(variants.Replace(b, nil))
@@ -1231,19 +1233,23 @@ do
         variants.Restore()
         local patch = a.profileVariants.entries[1].patch
         assert(#patch == 1 and core.ProfileFields.Equal(patch[1].path, { "bars", "resourceMarks", 1 }))
-        edit.AddMark(Bars)
-        edit.AddMark(Bars)
-        assert(core.ProfileFields.Equal(a.bars.resourceMarks, Marks({ 50, 50 })))
+        for _ = 1, 2 do
+            if covered then Add(a.bars.resourceMarks, 50) else edit.AddMark(Bars) end
+        end
+        assert(core.ProfileFields.Equal(a.bars.resourceMarks, Marks({ 50, 50 })) and patch[1].path[3] == (covered and 1 or 3))
         assert(sync.Flush(full))
-        local original = b.bars.resourceMarks[1]
-        assert(core.ProfileFields.Equal(b.bars.resourceMarks, Marks({ 50 })))
+        local last = covered and 1 or 2
+        local original = b.bars.resourceMarks[last]
+        assert(core.ProfileFields.Equal(b.bars.resourceMarks, Marks(covered and { 50 } or { 50, 50 })))
         edit.SelectMark(2)
         edit.MarkRule(Bars).value = 70
         assert(sync.Flush())
-        assert(b.bars.resourceMarks[1] == original and core.ProfileFields.Equal(b.bars.resourceMarks, Marks({ 70 })),
+        assert(b.bars.resourceMarks[last] == original
+            and core.ProfileFields.Equal(b.bars.resourceMarks, Marks(covered and { 70 } or { 50, 70 })),
             "lost compact order on first " .. (full and "full" or "delta"))
         edit.MarkRule(Bars).width = 6
-        assert(sync.Flush() and core.ProfileFields.Equal(b.bars.resourceMarks, { a.bars.resourceMarks[2] }))
+        assert(sync.Flush())
+        assert(core.ProfileFields.Equal(b.bars.resourceMarks, covered and { a.bars.resourceMarks[2] } or a.bars.resourceMarks))
     end
     -- Insert before a private row, then cross the empty boundary again after removing the last base row.
     local function FirstWithExtra(full, missing)
@@ -2134,7 +2140,7 @@ do
         assert(fields.Equal(b.bars, before.bars) and fields.Equal(b.profileVariants, before.profileVariants),
             "logout with provider result " .. failure .. " changed the linked profile")
     end
-    -- Adding after a raid-only row leaves a gap in the source base, never in the linked member.
+    -- Earlier versions left a gap in the source base when a mark was added after a raid-only row. It never reaches the member.
     do
         local fields = core.ProfileFields
         local function SparsePair(prefix, target, exclude)
@@ -2238,6 +2244,88 @@ do
             edit.AddMark(Bars)
             edit.MarkRule(Bars).value = 25
             assert(fields.Equal(a.bars.resourceMarks, Marks({ 10, 25, 30 })), "Add selected the mark behind the gap")
+        end
+
+        -- A new base mark stands in front of raid-only marks. It shows outside and in the raid and reaches the linked profile.
+        local function AddBaseMark(label, setup, place, full, base, raid)
+            local a, b = RecordGroup(setup.base, {}, setup.base)
+            if #setup.base == 0 then a.bars.resourceMarks, b.bars.resourceMarks = nil, nil end
+            sync.Activate(true)
+            local function Bars() return a.bars end
+            local entries = { { name = "Raid", conditions = { context = "raid" }, patch = setup.patch or {} },
+                { name = "Arena", conditions = { context = "arena" }, patch = {} } }
+            assert(variants.Replace(a, { version = 1, entries = entries }))
+            local bVariants = fields.CopySnapshot(entries)
+            for _, entry in ipairs(bVariants) do entry.patch = {} end
+            assert(variants.Replace(b, { version = 1, entries = bVariants }))
+            if setup.recorded then
+                assert(variants.BeginRecording("Raid"))
+                for _, value in ipairs(setup.recorded) do
+                    edit.AddMark(Bars)
+                    edit.MarkRule(Bars).value = value
+                end
+                assert(variants.SaveRecording())
+            end
+            if setup.covered then a.bars.resourceMarks[2] = Marks({ setup.covered })[1] end
+            variants.Resolve(a, { location = place })
+            assert(H.StartHistorySession("menu"))
+            local before = assert(variants.BaseSnapshot(a, true))
+            assert(H.CaptureHistory("Add mark", "test:marks", function() edit.AddMark(Bars) return true end))
+            local added = edit.MarkRule(Bars)
+            assert(fields.Equal(added, Marks({ 50 })[1]), label .. " selected another mark")
+            assert(H.Undo())
+            local undone = assert(variants.BaseSnapshot(a, true))
+            assert(fields.Equal(undone.bars, before.bars) and fields.Equal(undone.profileVariants, before.profileVariants), label .. " undo")
+            assert(H.Redo())
+            H.EndHistorySession("menu")
+            assert(sync.Flush(full))
+            variants.Restore()
+            local function Check(db, location, expected)
+                if location then variants.Resolve(db, { location = location }) end
+                local got = {}
+                for slot, row in ipairs(db.bars.resourceMarks) do got[slot] = tostring(row.value) end
+                if location then variants.Restore() end
+                got = table.concat(got, ",")
+                assert(got == expected, label .. " " .. (db == a and "source " or "member ") .. (location or "outside") .. " " .. got)
+            end
+            assert(variants.ValidateForProfile(a, a.profileVariants))
+            Check(a, nil, base)
+            Check(a, "raid", raid)
+            Check(b, nil, base)
+            Check(b, "raid", base)
+            if setup.single then return end
+            -- The variant can be recorded again: the row on a slot and its base row are the same mark.
+            assert(variants.BeginRecording("Raid") and variants.SaveRecording(), label .. " refused a new recording")
+            variants.Restore()
+            Check(a, "raid", raid)
+        end
+        local function Own(slot, value) return { path = { "bars", "resourceMarks", slot }, value = Marks({ value })[1] } end
+        for _, full in ipairs({ false, true }) do
+            for _, place in ipairs({ "none", "raid" }) do
+                local where = (full and "full " or "delta ") .. place
+                AddBaseMark("beside " .. where, { base = { 10 }, recorded = { 20 } }, place, full, "10,50", "10,50,20")
+                AddBaseMark("beside two " .. where, { base = { 10 }, recorded = { 20, 25 } }, place, full, "10,50", "10,50,20,25")
+                AddBaseMark("first mark " .. where, { base = {}, recorded = { 20 } }, place, full, "50", "50,20")
+                AddBaseMark("whole list " .. where, { base = {}, patch = { { path = { "bars", "resourceMarks" }, value = Marks({ 20, 25 }) } } },
+                    place, full, "50", "50,20,25")
+                AddBaseMark("single fields " .. where, { base = { 10 }, single = true, patch = {
+                    { path = { "bars", "resourceMarks", 2, "value" }, value = 20 } } }, place, full, "10,50", "10,50,20")
+                AddBaseMark("hidden mark " .. where, { base = { 10, 30 }, patch = {
+                    { path = { "bars", "resourceMarks", 2 }, remove = true } } }, place, full, "10,50,30", "10,50")
+                -- Earlier versions saved a base mark under a raid-only one. The next Add brings it out, too.
+                AddBaseMark("covered " .. where, { base = { 10 }, patch = { Own(2, 20) }, covered = 30 }, place, full, "10,30,50", "10,30,50,20")
+            end
+        end
+        -- A covered mark comes out when a variant is recorded. Saving that recording was refused before.
+        do
+            local a = RecordGroup({ 10 }, {}, { 10, 30 })
+            assert(variants.Replace(a, { version = 1, entries = { { name = "Raid", conditions = { context = "raid" }, patch = { Own(2, 20) } } } }))
+            assert(variants.Resolve(a, { location = "raid" }) and a.bars.resourceMarks[2].value == 20)
+            assert(variants.BeginRecording("Raid"))
+            assert(fields.Equal(a.bars.resourceMarks, Marks({ 10, 30, 20 })))
+            assert(variants.SaveRecording())
+            variants.Restore()
+            assert(fields.Equal(a.bars.resourceMarks, Marks({ 10, 30 })) and a.profileVariants.entries[1].patch[1].path[3] == 3)
         end
 
         -- Link two independent copies before the first transfer. No earlier transfer established a binding.

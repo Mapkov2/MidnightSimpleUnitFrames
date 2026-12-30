@@ -198,8 +198,12 @@ local function CaptureEdits(records)
     end
 end
 
+local function MarkPath(path)
+    return path[1] == "bars" and path[2] == "resourceMarks"
+end
+
 local function MarkTable(path)
-    return path[1] == "bars" and path[2] == "resourceMarks" and #path <= 3
+    return MarkPath(path) and #path <= 3
 end
 
 -- Sync and history track the base row tables, including ones detached by an overlay.
@@ -528,6 +532,91 @@ local function ReuseMarkFields(entries, index, owner, active)
     return true
 end
 
+-- A variant recorded before the profile had a list owns the whole one. Its rows are marks of its own, too.
+local function SplitMarkLists(entries, rows)
+    local split = {}
+    for _, entry in ipairs(entries) do
+        for index, list in ipairs(entry.patch) do
+            if MarkPath(list.path) and #list.path == 2 then
+                local patch = {}
+                for i, field in ipairs(entry.patch) do
+                    if i ~= index then patch[#patch + 1] = field end
+                end
+                local value = list.remove and (rows or NO_ENTRIES) or list.value
+                if type(value) ~= "table" then return false end
+                for slot, row in pairs(value) do
+                    if type(row) ~= "table" then return false end
+                    patch[#patch + 1] = { path = { "bars", "resourceMarks", slot }, remove = list.remove,
+                        value = not list.remove and row or nil }
+                end
+                split[entry] = Fields.ValidatePatch(patch)
+                if not split[entry] then return false end
+            end
+        end
+    end
+    for entry, patch in pairs(split) do entry.patch = patch end
+    return true
+end
+
+-- Profile marks stand in front of the marks a variant adds, so neither covers the other. Earlier versions let them share
+-- a slot. False leaves a list as it is that cannot be told apart.
+function Variants.SeparateMarks(entries, rows)
+    if not SplitMarkLists(entries, rows) then return false end
+    local covering = {}
+    for _, entry in ipairs(entries) do
+        for i = #entry.patch, 1, -1 do
+            local field = entry.patch[i]
+            if Variants.IsOwnMark(field) and rows and rows[field.path[3]] then
+                covering[#covering + 1] = { entry = entry, field = field }
+            end
+        end
+    end
+    if covering[1] then Variants.MoveMarksBehind(rows, entries, covering) end
+    return true
+end
+
+-- What the variants hold on this slot: whole rows and hides, and whether one of them has single fields there.
+local function MarksOnSlot(entries, slot)
+    local whole, single = {}, false
+    for _, entry in ipairs(entries) do
+        for _, field in ipairs(entry.patch) do
+            if MarkSlot(field.path) == slot then
+                if #field.path == 3 then whole[#whole + 1] = { entry = entry, field = field } else single = true end
+            end
+        end
+    end
+    return whole, single
+end
+
+-- The new mark takes the first slot without a profile mark, or the one of a mark a variant hides: a list ends for the
+-- reader at a hole. No field recorded for another mark may apply to the new one.
+local function PlaceBaseMark(rows, entries, row)
+    local slot = 1
+    local whole, single = MarksOnSlot(entries, slot)
+    while rows[slot] and not whole[1] do
+        slot = slot + 1
+        whole, single = MarksOnSlot(entries, slot)
+    end
+    if rows[slot] or single then
+        -- Everything from here on moves together, so no two paths can meet.
+        local tail = {}
+        for index, other in pairs(rows) do
+            if type(index) == "number" and index >= slot then tail[index + 1], rows[index] = other, nil end
+        end
+        for index, other in pairs(tail) do rows[index] = other end
+        for _, entry in ipairs(entries) do
+            for _, field in ipairs(entry.patch) do
+                local other = MarkSlot(field.path)
+                if other and other >= slot then field.path[3] = other + 1 end
+            end
+        end
+        whole = NO_ENTRIES
+    end
+    rows[slot] = row
+    Variants.MoveMarksBehind(rows, entries, whole)
+    return slot
+end
+
 -- An inactive variant can leave a hole even with an empty journal.
 local function RemoveBaseMark(rows, entries, index)
     local tail = {}
@@ -614,12 +703,54 @@ local function ShiftMarkJournal(index)
     for id, record in pairs(moved) do journal[id] = record end
 end
 
+-- A rejected list stays as it is. Only the base rows change.
+local function MarkEntries(db)
+    local entries = Entries(db)
+    if entries and entries[1] and db.profileVariants.version == 1 and not Variants.IsRecording()
+        and (db == activeDB or Variants.Validate(db.profileVariants)) then return entries end
+end
+
+-- Lift the marks of the active variants, separate the saved ones from the base rows and add a new base row, if any.
+local function ChangeBaseMarks(db, entries, row)
+    if db == activeDB then
+        local marks = {}
+        for id, record in pairs(journal) do
+            if MarkPath(record.path) then marks[id], journal[id] = record, nil end
+        end
+        CaptureEdits(marks)
+        RestoreInto(db, marks)
+    end
+    local slot
+    local separate = Variants.SeparateMarks(entries, db.bars and db.bars.resourceMarks)
+    if separate and row then
+        if not (db.bars and db.bars.resourceMarks) then Fields.Write(db, { "bars", "resourceMarks" }, {}) end
+        slot = PlaceBaseMark(db.bars.resourceMarks, entries, row)
+    end
+    if db == activeDB then ApplyMatches(db, activeMatches, true) end
+    return slot
+end
+
+function Variants.AddResourceMark(bars, row)
+    local entries = MarkEntries(MSUF_DB)
+    local slot = entries and ChangeBaseMarks(MSUF_DB, entries, row)
+    if slot then return slot end
+    local rows = bars.resourceMarks or {}
+    bars.resourceMarks, slot = rows, 1
+    while rows[slot] do slot = slot + 1 end
+    rows[slot] = row
+    return slot
+end
+
+-- A recording compares single fields of the base row and the row on its slot, so they have to be the same mark.
+function Variants.SeparateSavedMarks(db)
+    local entries = MarkEntries(db)
+    if entries then ChangeBaseMarks(db, entries) end
+end
+
 function Variants.RemoveResourceMark(rows, index)
     local db = MSUF_DB
-    local entries = Entries(db)
-    -- A rejected list stays as it is. Only the base row goes.
-    if not entries or not entries[1] or db.profileVariants.version ~= 1 or Variants.IsRecording()
-        or (db ~= activeDB and not Variants.Validate(db.profileVariants)) then
+    local entries = MarkEntries(db)
+    if not entries then
         table.remove(rows, index)
         return
     end
@@ -665,7 +796,7 @@ ApplyMatches = function(db, matches, marksOnly)
     local applied = false
     for _, entry in ipairs(matches) do
         for _, field in ipairs(entry.patch) do
-            if (not marksOnly or MarkSlot(field.path)) and (not Fields.ExternalAvailable or Fields.ExternalAvailable(db,field.path)) then
+            if (not marksOnly or MarkPath(field.path)) and (not Fields.ExternalAvailable or Fields.ExternalAvailable(db,field.path)) then
                 local id = Fields.ID(field.path)
                 local record = journal[id]
                 if not record then

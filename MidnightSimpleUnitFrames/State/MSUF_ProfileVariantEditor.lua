@@ -30,6 +30,7 @@ function Variants.BeginRecording(name)
     -- Fill the profile's lazy defaults before the base is taken, so a module
     -- that completes its settings during the recording records nothing.
     if MSUF.ProfileIOEnsureCompleteProfileDB then MSUF.ProfileIOEnsureCompleteProfileDB() end
+    Variants.SeparateSavedMarks(MSUF_DB)
     local schema,why=Variants.ValidateForProfile(MSUF_DB,MSUF_DB.profileVariants)
     if not schema then return false,why end
     local entry
@@ -96,6 +97,10 @@ function Variants.SaveRecording()
     if not current then return false,why end
     local patch,err,skipped=Fields.Diff(recording.base,current)
     if not patch then return false,err end
+    -- The first marks of a profile come as a whole list, which would cover every later base mark.
+    local recordedMarks={patch=patch}
+    Variants.SeparateMarks({recordedMarks},recording.base.bars and recording.base.bars.resourceMarks)
+    patch=recordedMarks.patch
     -- A field of the entry the recording left untouched stays, even when it
     -- equals the base right now; a field set back to its base is dropped.
     local recorded={}
