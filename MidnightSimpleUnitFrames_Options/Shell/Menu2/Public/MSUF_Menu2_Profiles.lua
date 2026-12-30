@@ -173,8 +173,11 @@ local function UpdateLegacyRetailSource(state, text)
     text = text or state.blob:GetText()
     local standalone = Transfer.IsStandalone(text)
     local suiteKind = SuiteImportKind(text)
-    if state.standalone ~= standalone or state.importSuiteKind ~= suiteKind then
-        state.standalone, state.importSuiteKind = standalone, suiteKind
+    -- The export picker can still say "MSUF + Suite" after a Core-only paste.
+    -- Read just the prefix here. The import job owns decoding and validation.
+    local coreText = type(text) == "string" and text:find("^%s*MSUF[234]:") ~= nil
+    if state.standalone ~= standalone or state.importSuiteKind ~= suiteKind or state.coreText ~= coreText then
+        state.standalone, state.importSuiteKind, state.coreText = standalone, suiteKind, coreText
         if state.syncMode then state.syncMode() end
     end
     local enabled = not standalone and not suiteKind
@@ -1776,6 +1779,8 @@ local function TrackImportMode(state, importModeHelp)
             or createNew
             and "Imports into a separate profile. Your current profile remains available."
             or "Warning: importing now changes the active profile. Export or copy it first if you need a backup."
+        local scope = state.coreText and state.suiteReady and "MSUF only" or state.importSuiteKind == "full" and "MSUF + Suite"
+        if scope then state.importHint = Tr(scope) .. " · " .. Tr(state.importHint) end
         if importModeHelp then importModeHelp:SetText(state.importHint) end
         if M.SetSearchTooltipText then M.SetSearchTooltipText(import, state.importTitle, state.importHint) end
     end

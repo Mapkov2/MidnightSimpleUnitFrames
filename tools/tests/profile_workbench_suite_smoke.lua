@@ -173,6 +173,28 @@ do
         error("the menu has no control " .. suffix)
     end
     M.ShowPrompt = function() end
+    -- The export picker and the text being imported are independent.
+    -- Switching the pasted text must update the scope before the click.
+    do
+        local box, button = Control("import.export.buffer"), Control("import.execute")
+        local picker = M.profileExportKind
+        M.profileExportKind, M.profileImportCreateNew = "suite_all", true
+        local frames = assert(env.MSUF_Profiles_ExportSelectionToString("all"))
+        local function Paste(value)
+            box:SetText(value)
+            box:GetScript("OnTextChanged")(box, true)
+            return button._msuf2SearchTooltipBody or ""
+        end
+        assert(Paste(frames):find("MSUF only", 1, true), "a Core import looks like a complete Suite transfer")
+        M.profileExportKind = "all"
+        assert(Paste(assert(Suite.SuiteProfiles.Export())):find("MSUF + Suite", 1, true), "the import kept the Core label")
+        M.profileImportCreateNew = false
+        local warning = Paste(frames)
+        assert(warning:find("MSUF only", 1, true) and warning:find("active profile", 1, true),
+            "the import scope replaced the overwrite warning")
+        assert(not Paste(""):find("MSUF only", 1, true), "an empty input kept the import scope")
+        M.profileExportKind = picker
+    end
     M.profileImportCreateNew, M.profileImportString = true, text
     Control("import.new.profile.name"):SetText("Menu")
     Control("import.export.buffer"):SetText(text)
