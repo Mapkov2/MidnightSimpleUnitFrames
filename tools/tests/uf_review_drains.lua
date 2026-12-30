@@ -36,7 +36,7 @@ local function Set(fn, wanted, value)
     kept[#kept + 1] = value
     debug.setupvalue(owner, index, value)
 end
-local function World(nativeLayout)
+local function World(nativeLayout, prepare)
     local h = Harness.New(root, flavor, { nativeLayout = nativeLayout, beforeBoot = function(h)
         MenuWorld.ApplyCoreTocMetadata(h.world)
         MenuWorld.InstallNativeUnitInputs(h.world)
@@ -58,6 +58,7 @@ local function World(nativeLayout)
         function h.world:LoadGraph(addon, ...)
             if addon ~= "MidnightSimpleUnitFrames_Options" then return load(self, addon, ...) end
         end
+        if prepare then prepare(h) end
     end })
     assert(h.UF.Factory.SpawnAll(), "real unit-frame factory did not spawn")
     return h
@@ -212,6 +213,55 @@ Case("blizzard-pending-hide", function()
     assert(pcall(flush))
     assert(hits > before and not pending[frame], "unchanged hide retry did not finish")
 end)
+
+-- No MSUF group frames, and only one of Raid and Mythic Raid on Blizzard's frames: they share one container. After a login in a
+-- raid it is on screen and can be parked only once the raid is left. Missing that moment hides it hard at the next switch.
+for _, kinds in ipairs({ { "raid", "mythicraid" }, { "mythicraid", "raid" } }) do
+    Case("blizzard-raid-container-after-leaving-" .. kinds[1], function()
+        local container
+        local difficulty = { raid = 15, mythicraid = 16 }
+        local live = kinds[1]
+        local h = World(false, function(h)
+            local env = h.env
+            env.GetInstanceInfo = function() return "Place", h.raid and "raid" or "none", h.raid and difficulty[live] or 0 end
+            env.GetRaidDifficultyID = function() return difficulty[live] end
+            container = env.CreateFrame("Frame", "CompactRaidFrameContainer", env.UIParent)
+            env.CompactRaidFrameContainer = container
+            -- CompactRaidFrameManager_OnEvent: Blizzard shows the container in a raid only.
+            local manager = env.CreateFrame("Frame")
+            manager:SetScript("OnEvent", function() container:SetShown(env.IsInRaid()) end)
+            manager:RegisterEvent("PLAYER_ENTERING_WORLD")
+            manager:RegisterEvent("GROUP_ROSTER_UPDATE")
+        end)
+        local gf = h.GF
+        if not h.core.Client.SupportsGroupKind("mythicraid") then return end
+        for _, kind in ipairs({ "party", "raid", "mythicraid" }) do
+            gf.GetConf(kind).enabled, gf.GetConf(kind).blizzardFallbackMode = false, kind == kinds[2] and "NONE" or "SHOW"
+        end
+        local function Parked() return container:GetParent():GetName() == "MSUF_GF_BlizzardSmallRaidParent" end
+        local function Go(size)
+            if size == 1 then h:SetRoster({ "player" }) else h:SetRaid(size) end
+            h:Event("GROUP_ROSTER_UPDATE")
+            h:RunDeferred()
+        end
+        h:SetRaid(20)
+        gf.RefreshHeaderLayout()
+        h:Event("PLAYER_ENTERING_WORLD")
+        h:RunDeferred()
+        assert(container:IsShown() and not Parked(), "the login did not leave Blizzard's raid frames on screen")
+        Go(1)
+        assert(Parked(), "leaving the raid did not park Blizzard's raid container")
+        Go(20)
+        for _, kind in ipairs({ kinds[2], kinds[1] }) do
+            live = kind
+            h:Event("PLAYER_DIFFICULTY_CHANGED")
+            h:RunDeferred()
+            assert(container:IsShown() and Parked(), "the switch to " .. kind .. " hid Blizzard's raid container until a reload")
+            assert(container:GetParent():GetAttribute("msufRevealRaid") == (kind == kinds[1]), kind .. ": wrong Blizzard raid frames")
+        end
+        assert(#h.violations == 0, h.violations[1])
+    end)
+end
 
 Case("width-source-signature", function()
     local h = World()

@@ -309,6 +309,61 @@ if flavor == "Forever" then
   Reopen(false, false)
 end
 
+-- The raid can go while another block is held, before the mouse moves. The first motion then measures every block, and a drag
+-- that ends where it began saves nothing. The raid block is a hollow outline from the release on, with the samples of a full raid.
+do
+  local EM2 = core.PublicGlobals.MSUF_EM2
+  local raid, env = GF.GetConf("raid"), h.env
+  local cursorX, mouseDown, savedPets, savedCursor = 300, false, raid.petsEnabled, env.GetCursorPosition
+  local savedMouseDown = env.IsMouseButtonDown
+  env.GetCursorPosition = function() return cursorX, 400 end
+  env.IsMouseButtonDown = function() return mouseDown end
+  local ticker
+  for _, frame in ipairs(h.widgets.frames) do if frame.frameName == "MSUF_EM2_TickerFrame" then ticker = frame end end
+  assert(ticker, "Edit Mode has no drag ticker")
+  local function Pets()
+    local frame, count = GF.GetAdditionalEditPreviewFrame("raid", "pets"), 0
+    for _, button in ipairs(frame and frame.buttons or {}) do if button:IsShown() then count = count + 1 end end
+    return count
+  end
+  raid.petsEnabled = true
+  for _, case in ipairs({ { "without a motion", {} }, { "out and back to the start", { 340, 300 } } }) do
+    EditMode(false)
+    h:SetRaid(6)
+    GF.RefreshAll()
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+    EditMode(true)
+    local mover, held = EM2.Movers.Get("gf_raid"), EM2.Movers.Get("gf_party")
+    assert(GF.WantsLiveGroupKind("raid") and mover:IsShown() and not mover._msufOutlineOnly and mover:IsMouseEnabled(),
+      "Edit Mode does not offer the live raid as a block")
+    mouseDown = true
+    held:GetScript("OnMouseDown")(held, "LeftButton")
+    assert(EM2.Ticker.IsDragging(), "the party block was not picked up")
+    h:SetRoster({ "player" })
+    h:Event("GROUP_ROSTER_UPDATE")
+    Settle()
+    for _, x in ipairs(case[2]) do
+      cursorX = x
+      ticker:GetScript("OnUpdate")(ticker, 0.016)
+    end
+    mouseDown = false
+    held:GetScript("OnMouseUp")(held, "LeftButton")
+    Settle()
+    assert(not EM2.Ticker.IsDragging() and not GF.WantsLiveGroupKind("raid"), "the drag or the raid did not end")
+    local strips = mover._msufSupplementalRegions
+    Check(mover._msufOutlineOnly == true and not mover:IsMouseEnabled() and strips and strips[1]:IsShown(),
+      "The raid ends during a drag " .. case[1] .. ": its block still takes clicks over the whole area")
+    local pets = Pets()
+    core.PublicGlobals.MSUF_GF_EM2_ShowPreview()
+    Settle()
+    Check(pets == Pets(), ("The raid ends during a drag %s: %d raid pet samples instead of %d"):format(case[1], pets, Pets()))
+  end
+  env.GetCursorPosition, env.IsMouseButtonDown, raid.petsEnabled = savedCursor, savedMouseDown, savedPets
+  GF.RefreshAll()
+  Settle()
+end
+
 -- Group Frames switched off (Modules page): a player in a party gets no group block to drag, whether Edit Mode is open or opens later.
 -- The switch holds for the whole session, so this block stays the last one.
 do

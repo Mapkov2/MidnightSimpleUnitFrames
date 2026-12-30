@@ -470,12 +470,20 @@ do
     sender.env.MSUF_DB.player.healthBarTexture = missingPath
     sender.env.MSUF_DB.gf_priority.powerBarTexture = missingPath
     sender.env.MSUF_DB.general.healPredictionBarTexture = missingPath
+    sender.env.MSUF_DB.general.barTexture = "MSUF Local - Gone"
+    -- A registered name whose file is missing stays in use as well.
+    sender.env.MSUF_DB.general.castbarTexture = "Broken pack"
+    receiver.core.LSM:Register("statusbar", "Broken pack", missingPath)
+    -- A registered name may contain a slash. It is a name, not a path, and its file is there.
+    sender.env.MSUF_DB.target.healthBarTexture = "MSUF_Test_Missing/Fine"
+    receiver.core.LSM:Register("statusbar", "MSUF_Test_Missing/Fine", receiver.core.Media.BUILTIN_BAR_TEXTURES.Blizzard)
     local text = assert(sender.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
     local isKnown = receiver.core.PublicGlobals.MSUF_IsKnownFileAsset
     receiver.core.PublicGlobals.MSUF_IsKnownFileAsset = function(path)
         if type(path) == "string" and path:find("MSUF_Test_Missing", 1, true) then return false end
         return isKnown and isKnown(path)
     end
+    local lines = #receiver.prints
     assert(receiver.core.PublicGlobals.MSUF_ImportFromString(text), "media-warning profile import failed")
     local warnings = assert(receiver.core.PublicGlobals.MSUF_ProfileIO_GetLastImportWarnings(),
         "import did not publish missing-texture warnings")
@@ -484,6 +492,20 @@ do
     assert(found["player.healthBarTexture"] == missingPath, "missing unit health texture was not reported")
     assert(found["gf_priority.powerBarTexture"] == missingPath, "missing Priority power texture was not reported")
     assert(found["general.healPredictionBarTexture"] == missingPath, "missing heal-prediction texture was not reported")
+    -- The chat promises the fallback texture only where the bars really get one.
+    local said, media = table.concat(receiver.prints, "\n", lines + 1), receiver.core.Media
+    local function Reported(text) return said:find("Import warning: missing texture " .. text, 1, true) ~= nil end
+    for label, value in pairs(found) do
+        local path = media.ResolveTextureCandidate(value)
+        assert(Reported("'" .. value .. "' in " .. label .. ". Using fallback texture.") == (path == nil),
+            label .. ": wrong fallback promise in chat: " .. said)
+        assert(Reported("file '" .. missingPath .. "' in " .. label .. ". Add the file and restart WoW") == (path == missingPath),
+            label .. ": the chat does not say that the file is missing: " .. said)
+    end
+    assert(found["general.barTexture"] and found["general.castbarTexture"], "missing texture names were not reported")
+    assert(not found["target.healthBarTexture"], "a registered texture name with a slash was reported as a missing file")
+    assert(media.GetBarTexture() == media.BUILTIN_BAR_TEXTURES.Blizzard, "an unknown texture name did not fall back")
+    assert(receiver.env.MSUF_DB.player.healthBarTexture == missingPath, "the import changed the saved texture path")
 end
 local live = assert(begin(Fixture("base_msuf4_castbar")))
 assert(not Prepare(live))

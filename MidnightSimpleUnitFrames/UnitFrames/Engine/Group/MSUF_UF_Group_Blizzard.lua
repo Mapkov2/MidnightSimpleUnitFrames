@@ -787,7 +787,8 @@ end
 BlizzardRosterEventWanted = function()
   -- The runtime's roster pass already finishes with the mixed container handoff.
   if runtimeOwnsMixedRoster then return false end
-  if MSUFOwnsLiveGroupFrames() or softParked ~= nil then
+  -- A mixed fallback without MSUF headers can park the shared raid container only once the raid is left.
+  if MSUFOwnsLiveGroupFrames() or softParked ~= nil or fallbackDifficultyRegistered then
     return true
   end
   local party = GF.GetConf and GF.GetConf("party") or {}

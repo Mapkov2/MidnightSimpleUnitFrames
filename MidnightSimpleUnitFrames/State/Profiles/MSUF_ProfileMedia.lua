@@ -52,17 +52,20 @@ local function MSUF_ProfileIO_ReportImportWarnings()
     local maxLines = count > 5 and 5 or count
     for i = 1, maxLines do
         local w = warnings[i]
-        local text = (w.kind == "font") and "Import warning: missing font '%s' in %s. Using fallback font."
-            or "Import warning: missing texture '%s' in %s. Using fallback texture."
-        ProfileChat("note", text, tostring(w.value), tostring(w.label))
+        -- The runtime keeps a path without checking the file. Only an unknown name gets the fallback texture.
+        local path = w.kind == "texture" and MSUF.Media.ResolveTextureCandidate(w.value)
+        if path then
+            ProfileChat("note", "Import warning: missing texture file '%s' in %s. Add the file and restart WoW, or choose another texture.",
+                path, tostring(w.label))
+        else
+            local text = (w.kind == "font") and "Import warning: missing font '%s' in %s. Using fallback font."
+                or "Import warning: missing texture '%s' in %s. Using fallback texture."
+            ProfileChat("note", text, tostring(w.value), tostring(w.label))
+        end
     end
     if count > maxLines then
         ProfileChat("note", "Import warning: %d more missing media item(s).", count - maxLines)
     end
-end
-
-local function MSUF_ProfileIO_GetLSM()
-    return (MSUF and MSUF.LSM) or MSUF.PublicGlobals.MSUF_LSM or (_G.LibStub and _G.LibStub("LibSharedMedia-3.0", true))
 end
 
 local function MSUF_ProfileIO_LooksLikeMediaPath(value)
@@ -166,20 +169,8 @@ local function MSUF_ProfileIO_StatusbarTextureAvailable(key)
     if key == "Solid" or key == "Blizzard" or key == "Flat" or key == "RaidHP" or key == "RaidPower" then
         return true
     end
-    if MSUF_ProfileIO_LooksLikeMediaPath(key) then
-        return MSUF_ProfileIO_TexturePathLoadable(key)
-    end
-    local lsm = MSUF_ProfileIO_GetLSM()
-    if lsm and type(lsm.HashTable) == "function" then
-        local bars = lsm:HashTable("statusbar")
-        local path = bars and bars[key]
-        if MSUF_ProfileIO_TexturePathLoadable(path) then return true end
-    end
-    if lsm and type(lsm.Fetch) == "function" then
-        local path = lsm:Fetch("statusbar", key, true)
-        if MSUF_ProfileIO_TexturePathLoadable(path) then return true end
-    end
-    return false
+    -- The runtime's own choice: a registered name wins over a path, even when it contains a slash.
+    return MSUF_ProfileIO_TexturePathLoadable((MSUF.Media.ResolveTextureCandidate(key)))
 end
 
 local function MSUF_ProfileIO_CollectStatusbarTextureWarnings(scope, labelPrefix, keys)
