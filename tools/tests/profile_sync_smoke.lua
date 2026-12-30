@@ -2209,6 +2209,16 @@ do
             end
         end
 
+        -- Add fills such a gap and selects the mark it added, so the next edit cannot hit the mark behind it.
+        do
+            local a = SparsePair({ 10 }, { 10 })
+            variants.Restore()
+            local function Bars() return a.bars end
+            edit.AddMark(Bars)
+            edit.MarkRule(Bars).value = 25
+            assert(fields.Equal(a.bars.resourceMarks, Marks({ 10, 25, 30 })), "Add selected the mark behind the gap")
+        end
+
         -- Link two independent copies before the first transfer. No earlier transfer established a binding.
         local function FreshPair(shape, compactSource)
             local a = SparsePair({ 10 }, { 10 })

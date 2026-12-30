@@ -127,9 +127,11 @@ function ResourceExtras.MarkRule(Bars) return ResourceExtras.MarkRules(Bars)[Mar
 function ResourceExtras.AddMark(Bars)
     local b=Bars()
     b.resourceMarks=b.resourceMarks or {}
-    local rules=b.resourceMarks
-    rules[#rules+1]=AP.DeepCopyTable(MARK_DEFAULTS)
-    selectedMark=#rules
+    local rules,slot=b.resourceMarks,1
+    -- A mark added in a variant can leave a hole. Once it is filled, the length counts the marks behind it, too.
+    while rules[slot] do slot=slot+1 end
+    rules[slot]=AP.DeepCopyTable(MARK_DEFAULTS)
+    selectedMark=slot
 end
 function ResourceExtras.RemoveMark(Bars)
     MSUF.ProfileVariants.RemoveResourceMark(ResourceExtras.MarkRules(Bars),selectedMark)
