@@ -199,6 +199,35 @@ do
     assert(missing:find("icon grid entry 'uf_target'", 1, true))
     assert(not missing:find("nav item 'home'", 1, true))
 end
+-- Priority uses the preview column for the hotkey and pins. Party needs the interactive preview hint back.
+do
+    local ui = Editor("gf_priority")
+    ui.mod.adapter.OnShow(ui)
+    mw:RunTimers()
+    local function Priority()
+        assert(ui.scope == "priority" and ui.inspectedKey == "Whole group" and ui.priorityTools.binding:IsVisible())
+        -- The shared fixture reports a FontString's own shown flag even while its parent is hidden.
+        local chip = ui.homesHintChip
+        assert(not chip or not chip:IsShown(), "preview hint over Priority hotkey")
+        assert(not ui.homesHint or chip and ui.homesHint:GetParent() == chip, "Priority hint detached from its chip")
+    end
+    local function Party()
+        assert(ui:SetScope("party"))
+        mw:RunTimers()
+        assert(ui.groupBox:IsVisible() and not ui.priorityTools:IsVisible(), "Party preview missing")
+        local chip = assert(ui.homesHintChip, "Party preview hint missing")
+        assert(chip:IsShown() and ui.homesHint:GetParent() == chip and ui.homesHint:IsShown(), "Party preview hint hidden")
+    end
+    Priority()
+    Party()
+    assert(ui:SetScope("priority"))
+    mw:RunTimers()
+    ui:RefreshSelection()
+    mw:RunTimers()
+    Priority()
+    Party()
+end
+
 -- 3. The Icon Skins button of the shared aura pages, on All frames: Icon Skins on every appearance part. The Group Frames button is
 -- gone (PLAN-B.md:76: it wrote nothing, Group Frames are in the frame list); its page key still opens the group editor's Auras.
 local function Leads(scope, part, control, label, goes)

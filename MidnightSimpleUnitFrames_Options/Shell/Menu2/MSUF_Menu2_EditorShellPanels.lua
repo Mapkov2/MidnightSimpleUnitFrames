@@ -1206,7 +1206,7 @@ local function HomesLook(ui)
     T.ApplyMenuFont(ui.partsTitle, nil, role)
     if ui.partTitle then T.ApplyMenuFont(ui.partTitle, nil, role) end
     PlaceListSearch(ui, on and HOMES_TOP or LIST_SEARCH)
-    if ui.homesHintChip then ui.homesHintChip:SetShown(on) end
+    if not on and ui.homesHintChip then ui.homesHintChip:Hide() end
     -- A parts filter or a search from Pets must not hide the frame's homes.
     if on then
         ui.onOnly = false

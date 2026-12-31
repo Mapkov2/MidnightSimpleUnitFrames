@@ -998,8 +998,11 @@ function Homes.ListChrome(ui)
     T.SetTranslatedText(ui.searchHint, Tr("Find in %s"):format(frame))
     ui.allFilter:Hide()
     ui.onFilter:Hide()
-    -- All frames' shared sample names its own hint.
-    if ui.previewColumn and not ui.homesHint and ui.scope ~= "all frames" then
+    -- All frames has its own hint. Priority has no clickable parts in the preview column.
+    local showHint = ui.scope ~= "all frames" and ui.scope ~= "priority"
+    if ui.homesHintChip then
+        ui.homesHintChip:SetShown(showHint)
+    elseif showHint and ui.previewColumn and not ui.homesHint then
         local parent = ui.preview and ui.preview.hintParent
         local hint
         if parent then
