@@ -55,7 +55,9 @@ local function Meta(path, classification, settingKey)
     }
     if settingKey then meta.historyScope = false end
     if classification == "ephemeral" then meta.historyMode = "none" end
-    if path == "default-skin.skin" or path == "custom-look.icon-shape" then meta.reapplySelection = true end
+    if path == "default-skin.skin" or path == "custom-look.icon-shape" or path == "custom-look.border-style" then
+        meta.reapplySelection = true
+    end
     -- Custom look reads the Buff example, but its setters update every appearance kind.
     if path:match("^custom%-look%.") and Model.ALL_APPEARANCE_KINDS then
         local keys = {}
@@ -1136,8 +1138,11 @@ local function BuildCustomLook(P, b, section)
     local borderStyle = BindDropdown(ctx, section, "Border style", 24, y, function() return Model.BorderStyleValues() end, col,
         function() return Model.ReadSharedAppearanceBorderStyle("buff") end,
         function(value)
-            if Model.WriteAllSharedAppearanceBorderStyle then Model.WriteAllSharedAppearanceBorderStyle(value)
-            else Model.WriteSharedAppearanceBorderStyle("buff", value) end
+            if Model.WriteAllSharedAppearanceBorderStyle then
+                if not Model.WriteAllSharedAppearanceBorderStyle(value) then return end
+            else
+                Model.WriteSharedAppearanceBorderStyle("buff", value)
+            end
             Page.Apply("AURAS3_ICON_STYLE_BORDER")
         end,
         Meta("custom-look.border-style", nil, "auras3.shared.appearanceIconStyles.buff.styleBorderStyle"))

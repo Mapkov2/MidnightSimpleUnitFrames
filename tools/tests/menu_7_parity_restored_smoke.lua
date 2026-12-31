@@ -406,6 +406,72 @@ do
     assert(cfg.sortOrder[spec][1] == second and cfg.sortOrder[spec][2] == first and grid._tiles[1]._auraName == second)
     assert(M.GetHistoryState().undoCount == before.undoCount + 1, "list drop should add one undo step")
 end
+-- Both global pickers show Buffs even when a saved Debuff border differs.
+do
+    local model = mw.core.MSUF_Auras3.MenuModel
+    local function Mixed()
+        model.WriteAllSharedAppearanceBool("styleBorderEnabled", true)
+        model.WriteAllSharedAppearanceBorderStyle("SOLID")
+        model.WriteSharedAppearanceBorderStyle("debuff", "SHADOW")
+        mw:RunTimers()
+        assert(model.ReadSharedAppearanceBorderStyle("debuff") == "SHADOW")
+    end
+    local function Unskinned()
+        Mixed()
+        local skins = M.IconSkinsPage
+        -- Selecting No skin alone preserves explicit per-product overrides.
+        for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+            if skins.ProductSkin(kind) ~= "DEFAULT" then skins.SelectProduct(kind, "DEFAULT") end
+        end
+        skins.SelectDefault("CUSTOM")
+        mw:RunTimers()
+        for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+            assert(not skins.SkinDraws(kind) and model.ReadSharedAppearanceBool(kind, "styleBorderEnabled", false), kind)
+        end
+    end
+    local function Pick(widget, value, page)
+        assert(widget:IsVisible(), page .. " border hidden before " .. value)
+        assert(widget:IsEnabled(), page .. " border disabled before " .. value)
+        World.FireScript(widget, "OnClick", "LeftButton")
+        assert(M.Widgets.IsDropdownOpen(widget), page)
+        for _, item in ipairs(mw.world.widgets.frames) do
+            if item._msuf2Owner == widget and item._msuf2Value == value and item:IsVisible() and item:GetScript("OnClick") then
+                assert(item:IsEnabled() and not item._msuf2DropdownDisabled, page)
+                Click(item)
+                assert(not M.Widgets.IsDropdownOpen(widget), page)
+                for _, kind in ipairs(model.ALL_APPEARANCE_KINDS) do
+                    assert(model.ReadSharedAppearanceBorderStyle(kind) == value, page .. " failed to apply " .. value .. " to " .. kind)
+                end
+                return
+            end
+        end
+        error(page .. " has no border style " .. value)
+    end
+    local function Check(widget, page)
+        assert(widget:GetValue() == "SOLID" and model.ReadSharedAppearanceBorderStyle("debuff") == "SHADOW", page)
+        Pick(widget, "SOLID", page)
+        Pick(widget, "SHADOW", page)
+        Pick(widget, "SOLID", page)
+    end
+    local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+    Unskinned()
+    local border, setting = Rows.Show(mw, GLOBAL, "auras3.shared.appearanceIconStyles.buff.styleBorderStyle")
+    assert(setting.globalAuraStyle)
+    Check(border, "Frame Defaults")
+    Unskinned()
+    assert(mw:OpenNativePage("icon_skins") ~= false)
+    mw:RunTimers()
+    local ui = M.cache.icon_skins.skinsUI
+    ui.Show("look")
+    mw:RunTimers()
+    local customBorder
+    for _, field in ipairs(ui.custom.fields) do
+        local widget = field.widget
+        local id = widget._msuf2ControlId or (widget._msuf2CommandAction or {}).controlId
+        if id == "menu2.icon_skins.icon_skins.custom-look.border-style" then customBorder = widget end
+    end
+    Check(assert(customBorder), "Icon Skins")
+end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do
     local ui = Editor("player")

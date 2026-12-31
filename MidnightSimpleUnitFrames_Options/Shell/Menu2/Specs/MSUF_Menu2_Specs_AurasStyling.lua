@@ -108,7 +108,7 @@ local function BorderStyle(def, kind, _, writeAll)
     return function() return Model().ReadSharedAppearanceBorderStyle(kind) end,
         function(value)
             if writeAll and Model().WriteAllSharedAppearanceBorderStyle then
-                Model().WriteAllSharedAppearanceBorderStyle(value)
+                if not Model().WriteAllSharedAppearanceBorderStyle(value) then return end
             else
                 Model().WriteSharedAppearanceBorderStyle(kind, value)
             end
@@ -161,6 +161,7 @@ local function IconStyleRow(def, kind, _, setting)
     local switchOn = gate and function() return Model().ReadSharedAppearanceBool(readKind, gate, false) end
     local skinReason = SkinGateReason(readKind)
     return { kind = def.kind, label = def.label, path = "appearance.icon-style." .. (def.token or M.AuraCatalogToken(def.field)),
+        reapplySelection = writeAll and def.field == "styleBorderStyle",
         values = def.kind == "dropdown" and Model().BorderStyleValues or nil, min = def.min, max = def.max, tip = def.tip,
         get = get, set = set, dependents = not gate, beforeBind = def.kind == "slider" and HookRelease(drag, readKind, writeAll) or nil,
         enabled = gate and function() return switchOn() and not M.IconSkinsPage.SkinDraws(readKind) end
