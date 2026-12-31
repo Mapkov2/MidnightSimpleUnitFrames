@@ -217,5 +217,39 @@ if flavor == "Mainline" then
     local disabledCount = CheckDefaults({ enabled = false }, nil)
     assert(CheckDefaults(false, nil) == disabledCount, "disabled Rejuvenation changed tracked buff count")
     assert(entries.Rejuvenation == false, "filling spec defaults re-enabled Rejuvenation")
+    entries.Rejuvenation = spell
 end
+-- Editing the IDs keeps the same custom icon and registry key.
+spell.spells = "" -- a named built-in still resolves from the spec
+local custom = { enabled = true, autoBlacklist = true, spellID = 1459, placed = { type = "icon" } }
+conf.spellIndicators.specs[spec]["1459"] = custom
+local function CheckCustomIDs(text, primary, secondary)
+    custom.spells = text
+    GF.SpellIndicators.RefreshFromDB()
+    local compiled = GF.CompileSpecFromConf("party", conf, 2)
+    local indicators, item = compiled.spellIndicators
+    for _, candidate in ipairs(indicators.items) do
+        if candidate.auraName == "1459" then item = candidate end
+    end
+    assert((item ~= nil) == (primary or secondary), "an empty custom list must remove the compiled icon")
+    local function CheckIDs(ids, source)
+        assert((ids and ids[1459] == true or false) == primary, source .. " kept the wrong primary ID for " .. tostring(text))
+        assert((ids and ids[21562] == true or false) == secondary, source .. " kept the wrong secondary ID for " .. tostring(text))
+    end
+    if item then CheckIDs(item.includeSpellIDs, "custom icon") end
+    CheckIDs(indicators.watched, "watched spells")
+    CheckIDs(compiled.auras.trackedBuffIncludeHash, "tracked buffs")
+    CheckIDs(compiled.auras.buffBlacklistHash, "automatic blacklist")
+    assert(indicators.watched and indicators.watched[774], "named Rejuvenation lost its spec ID")
+end
+local function CheckEdits(marker)
+    custom.custom = marker
+    CheckCustomIDs("1459,21562", true, true)
+    CheckCustomIDs("1459", true, false)
+    CheckCustomIDs("21562", false, true)
+    CheckCustomIDs("", false, false)
+    CheckCustomIDs(nil, true, false) -- legacy entry without an editable list
+end
+CheckEdits(true)
+CheckEdits(nil) -- older numeric keys also expose the editable list
 print("group_spell_number_indicator_smoke " .. flavor .. ": PASS")

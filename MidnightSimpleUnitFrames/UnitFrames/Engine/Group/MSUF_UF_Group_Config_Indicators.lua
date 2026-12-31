@@ -258,23 +258,35 @@ end
 
 --- The spell IDs of one tracked aura, into `hash` and, when given, the sorted
 --- `list`: the numeric name, the entry's own IDs, the spec tables (SpellIDs,
---- SecretSpellIDs, AltSpellIDs, LinkedAuraRules, TrackableAuras); a custom entry
---- adds its aliases. One resolver for the indicator compile below and the aura
---- compile in Group_Config (GF.AddSpellIndicatorAuraSpellIDs), which reads an
---- entry's `spells` string for custom entries only (customSpellsOnly).
+--- SecretSpellIDs, AltSpellIDs, LinkedAuraRules, TrackableAuras). A custom
+--- list replaces those sources, even when empty. Group_Config ignores strings
+--- on non-custom entries (customSpellsOnly).
 local function AddSpellIDsForAura(hash, list, si, specKey, auraName, entry, customSpellsOnly)
   if not (hash and si and specKey and auraName) then return 0 end
   local count = 0
-  local includeAliases = type(entry) == "table" and entry.custom == true
+  local isEntry = type(entry) == "table"
+  local includeAliases = isEntry and entry.custom == true
+  local id = tonumber(auraName)
+  -- Numeric icon keys also expose the editor's list without a custom marker.
+  if isEntry and (includeAliases or (id and id > 0)) and type(entry.spells) == "string" then
+    for token in entry.spells:gmatch("%d+") do
+      if includeAliases then
+        count = count + AddSpellIDWithAliases(hash, list, si, token)
+      else
+        count = count + AddSpellID(hash, list, token)
+      end
+    end
+    if list and count > 1 then table_sort(list) end
+    return count
+  end
   local function AddResolved(spellID)
     if includeAliases then return AddSpellIDWithAliases(hash, list, si, spellID) end
     return AddSpellID(hash, list, spellID)
   end
-  local id = tonumber(auraName)
   if id then count = count + AddResolved(id) end
-  if type(entry) == "table" then
+  if isEntry then
     count = count + AddResolved(entry.spellID or entry.spellId or entry.id)
-    if type(entry.spells) == "string" and (includeAliases or customSpellsOnly ~= true) then
+    if customSpellsOnly ~= true and type(entry.spells) == "string" then
       for token in entry.spells:gmatch("%d+") do
         count = count + AddResolved(token)
       end

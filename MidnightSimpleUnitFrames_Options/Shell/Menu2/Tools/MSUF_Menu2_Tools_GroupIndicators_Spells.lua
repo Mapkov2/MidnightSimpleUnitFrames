@@ -67,7 +67,7 @@ local function AddCustomBuff(refreshPage, kind, specKey, rawValue)
         -- Only offer a pair that can be added. Prefer the entered ID if both already have icons.
         local specCfg = SpellIndicators(kind).specs[specKey]
         if Parts.SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg)
-            or Parts.SelectExistingBuff(refreshPage, kind, specKey, { suggestedID }, specCfg) then return true end
+            or Parts.SelectExistingBuff(refreshPage, kind, specKey, { suggestedID }, specCfg, tostring(spellIDs[1])) then return true end
         return ShowCustomBuffAuraIDSuggestion(refreshPage, kind, specKey, spellIDs, suggestedID, spellName)
     end
     return AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)

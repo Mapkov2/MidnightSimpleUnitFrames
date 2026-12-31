@@ -72,29 +72,33 @@ local function TrackableSpellID(runtime, specKey, info)
     end
     return CustomBuffSpellID(auraName)
 end
-local function CustomEntryContainsSpellID(auraName, entry, spellID)
-    spellID = CustomBuffSpellID(spellID)
-    if not spellID then return false end
-    if CustomBuffSpellID(auraName) == spellID then return true end
-    if type(entry) ~= "table" then return false end
-    if CustomBuffSpellID(entry.spellID or entry.spellId or entry.id) == spellID then return true end
-    local ids = CustomBuffSpellIDs(entry.spells)
-    for i = 1, type(ids) == "table" and #ids or 0 do if ids[i] == spellID then return true end end
+local function CustomEntryMatches(auraName, entry, spellIDs)
+    if type(entry) == "table" and type(entry.spells) == "string" then
+        local ids = CustomBuffSpellIDs(entry.spells)
+        for i = 1, ids and #ids or 0 do
+            for j = 1, #spellIDs do if ids[i] == spellIDs[j] then return true end end
+        end
+        return false
+    end
+    local keyID = CustomBuffSpellID(auraName)
+    local savedID = type(entry) == "table" and CustomBuffSpellID(entry.spellID or entry.spellId or entry.id)
+    for i = 1, #spellIDs do
+        if spellIDs[i] == keyID or spellIDs[i] == savedID then return true end
+    end
     return false
 end
 local function ExistingAuraForSpellIDs(runtime, specKey, spellIDs, specCfg)
     if type(spellIDs) ~= "table" then return nil end
     for auraName, entry in pairs(type(specCfg) == "table" and specCfg or {}) do
-        if IsCustomBuffEntry(auraName, entry) then
-            for i = 1, #spellIDs do if CustomEntryContainsSpellID(auraName, entry, spellIDs[i]) then return auraName end end
-        end
+        if IsCustomBuffEntry(auraName, entry) and CustomEntryMatches(auraName, entry, spellIDs) then return auraName end
     end
     local trackable = specKey and runtime and runtime.TrackableAuras and runtime.TrackableAuras[specKey]
     local altIDs = runtime and runtime.AltSpellIDs and runtime.AltSpellIDs[specKey]
     for i = 1, type(trackable) == "table" and #trackable or 0 do
         local info = trackable[i]
         local name = info and info.name
-        if name and name ~= "" and (info.custom ~= true or (type(specCfg) == "table" and specCfg[name] ~= nil)) then
+        -- Custom trackables describe the icon key. Its saved IDs were checked above.
+        if name and name ~= "" and info.custom ~= true then
             local id = TrackableSpellID(runtime, specKey, info)
             for j = 1, #spellIDs do
                 local entered = spellIDs[j]
@@ -129,11 +133,16 @@ local function RefreshSpellPage(refreshPage)
     RefreshGFPreview()
     if refreshPage then refreshPage() end
 end
-local function SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg)
+local function SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg, destination)
     local existingAura = ExistingAuraForSpellIDs(SpellIndicatorRuntime(), specKey, spellIDs, specCfg)
-    if not existingAura then return false end
-    SetCurrentSpellAura(kind, existingAura, specKey)
-    SpellFeedback("Buff already exists; selected existing icon.", "info")
+    -- A removed ID can still own the destination key. Never replace its saved icon.
+    if not existingAura and not (destination and specCfg and specCfg[destination] ~= nil) then return false end
+    SetCurrentSpellAura(kind, existingAura or destination, specKey)
+    if existingAura then
+        SpellFeedback("Buff already exists; selected existing icon.", "info")
+    else
+        SpellFeedback("No IDs added. Edit Aura Spell IDs on the selected icon.", "info")
+    end
     RefreshSpellPage(refreshPage)
     return true
 end
@@ -149,7 +158,7 @@ local function AddCustomBuffResolved(refreshPage, kind, specKey, spellIDs)
     end
     local key, cfg = tostring(spellID), SpellIndicators(kind)
     local specCfg = cfg.specs[specKey]
-    if SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg) then return true end
+    if SelectExistingBuff(refreshPage, kind, specKey, spellIDs, specCfg, key) then return true end
     local customCount = CountCustomBuffs(specCfg)
     if customCount >= CUSTOM_BUFF_LIMIT then
         SpellFeedback("Custom buff limit reached.", "error")

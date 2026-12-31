@@ -792,4 +792,104 @@ do
         end
     end
 end
+-- Party > My spells: the list defines membership, while the key owns the saved icon.
+do
+    local parts = M.GroupIndicatorsParts
+    local runtime, cfg = parts.SpellIndicatorRuntime(), parts.SpellIndicators("party")
+    local spec = runtime.SpecInfo.RestorationDruid and "RestorationDruid" or "ClassicDruid"
+    local entries = {}
+    cfg.enabled, cfg.spec, cfg.specs[spec] = true, spec, entries
+    local duplicate = M.Tr("Buff already exists; selected existing icon.")
+    local collision = M.Tr("No IDs added. Edit Aura Spell IDs on the selected icon.")
+    local function Feedback(expected)
+        local status = M.frame.status
+        assert(status._msuf2FeedbackShown and status.feedbackText:GetText() == expected, "expected feedback: " .. expected)
+    end
+    local function Add(ids, selected)
+        runtime.RefreshFromDB()
+        assert(parts.AddCustomBuffResolved(nil, "party", spec, ids))
+        assert(M.gfSpellIndicatorSelection.party == selected, "adding " .. table.concat(ids, ",") .. " should select " .. selected)
+    end
+    Add({ 1459, 21562 }, "1459")
+    local first = assert(entries["1459"])
+    first.spells = "21562"
+    Add({ 6673, 21562 }, "1459")
+    Feedback(duplicate)
+    assert(not entries["6673"], "retained ID duplicated")
+    Add({ 1459, 6673 }, "1459")
+    Feedback(collision)
+    assert(entries["1459"] == first and first.spells == "21562", "occupied icon was overwritten")
+    Add({ 6673, 1459 }, "6673")
+    local second = assert(entries["6673"])
+    assert(second.spells == "6673,1459" and entries["1459"] == first)
+    Add({ 1459 }, "6673") -- direct membership wins over the occupied key
+    Feedback(duplicate)
+    second.spells, first.spells = "", ""
+    Add({ 1459 }, "1459")
+    Feedback(collision)
+    local resolved = parts.GF().CompileSpellIndicators(parts.Conf("party"), "party", 2)
+    assert(entries["1459"] == first and first.spells == "" and not (resolved.watched and resolved.watched[1459]),
+        "key collision restored a removed ID")
+    first.custom, first.spells = nil, nil
+    Add({ 99999, 1459 }, "1459")
+    assert(not entries["99999"], "missing list lost the legacy match")
+    first.spells = ""
+    Add({ 99999, 1459 }, "99999")
+    assert(entries["99999"].spells == "99999,1459", "cleared icon blocked a new buff")
+    Add({ 774 }, "Rejuvenation")
+    if runtime.AuraSpellIDAliases[403876] then
+        second.spells = "403876"
+        Add({ 498 }, "6673")
+        assert(not entries["498"], "alias created a duplicate")
+        first.spells = "498"
+        Add({ 498 }, "1459") -- an explicit ID wins over another icon's alias
+    end
+
+    -- The Add tile offers a same-name aura only if the entered key can be saved.
+    first.spells, second.spells = "", ""
+    Add({ 403876 }, "403876")
+    local occupied = assert(entries["403876"])
+    occupied.spells = "21562"
+    local spells, auras = mw.env.C_Spell, mw.env.C_UnitAuras
+    local show, input, question, suggested = M.ShowPrompt
+    mw.env.C_Spell = setmetatable({ GetSpellInfo = function(id)
+        if id == 403876 or id == 498 then return { name = "Divine Protection", iconID = 135954 } end
+        if spells and spells.GetSpellInfo then return spells.GetSpellInfo(id) end
+    end }, { __index = spells })
+    mw.env.C_UnitAuras = setmetatable({ GetAuraDataBySpellName = function(unit, name, filter)
+        if unit == "player" and name == "Divine Protection" and filter == "HELPFUL" then return { spellId = suggested } end
+    end }, { __index = auras })
+    function M.ShowPrompt(key, prompt)
+        -- Use the menu-owned input because the harness has no Blizzard dialog.
+        if key == "MSUF2_GF_SPELL_CUSTOM_BUFF_ID" then prompt.owned = true end
+        local frame = show(key, prompt)
+        if key == "MSUF2_GF_SPELL_CUSTOM_BUFF_ID" then input = frame._msufPromptInput end
+        if key == "MSUF2_GF_SPELL_CUSTOM_BUFF_AURA_ID" then question = frame end
+        return frame
+    end
+    local function Enter(id, activeID)
+        runtime.RefreshFromDB()
+        input, question, suggested = nil, nil, activeID
+        parts.SpellTileGrid.OnMouseUp({}, { _isAddTile = true, _specKey = spec }, "LeftButton")
+        assert(input):SetText(tostring(id))
+        World.FireScript(input, "OnEnterPressed")
+    end
+    parts.SetCurrentSpellAura("party", "Rejuvenation", spec)
+    Enter(403876, 498)
+    Feedback(collision)
+    assert(not question and M.gfSpellIndicatorSelection.party == "403876", "offered a pair for an occupied destination")
+    assert(entries["403876"] == occupied and occupied.spells == "21562" and not entries["498"])
+    second.spells = "123456"
+    Enter(403876, 123456)
+    Feedback(duplicate)
+    assert(not question and M.gfSpellIndicatorSelection.party == "6673", "occupied key hid a genuine suggested match")
+    Enter(403876, nil)
+    Feedback(collision)
+    assert(not question and M.gfSpellIndicatorSelection.party == "403876" and occupied.spells == "21562")
+    Enter(498, 403876)
+    assert(question and question:IsShown(), "a suggested ID reserved its old key")
+    World.FireScript(question._msufPromptButtons[1], "OnClick", "LeftButton")
+    assert(entries["498"].spells == "498,403876" and entries["403876"] == occupied and occupied.spells == "21562")
+    M.ShowPrompt, mw.env.C_Spell, mw.env.C_UnitAuras = show, spells, auras
+end
 print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search, player buff switches): " .. client)

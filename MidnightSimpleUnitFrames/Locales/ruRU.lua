@@ -3363,6 +3363,7 @@ L["Apply Global UI Scale"] = "Применить глобальное масшт
 L["Apply MSUF Menu Scale"] = "Применить масштаб меню MSUF"
 L["Apply this class color."] = "Примените цвет этого класса."
 L["Aura Spell IDs"] = "Идентификаторы заклинаний Ауры"
+L["No IDs added. Edit Aura Spell IDs on the selected icon."] = "Новые ID не добавлены. Измените идентификаторы заклинаний ауры выбранного значка."
 L["Aura Style"] = "Стиль Ауры"
 L["Aura Style: Buffs"] = "Стиль ауры: усиление"
 L["Aura Style: Debuffs"] = "Стиль ауры: ослабления"
