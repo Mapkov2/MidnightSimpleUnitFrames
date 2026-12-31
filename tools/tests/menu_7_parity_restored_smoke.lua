@@ -356,6 +356,56 @@ for family, targets in pairs(IndexTargets()) do
 end
 assert(found.link and found.inline, "the static index holds no searchable record of the aura workspace link or the inline text rows")
 assert(client == "Vanilla" or found.enable, "the static index holds no searchable record of the Enable Focus button")
+-- Spell tiles accept list drops only inside the grid. The preview is a separate destination.
+do
+    local gf, env = mw.core.GF, mw.env
+    local party, spells = gf.GetConf("party"), gf.SpellIndicators
+    local cfg, spec = party.spellIndicators
+    for key, list in pairs(spells.TrackableAuras) do
+        if spells.SpecInfo[key] and #list >= 2 and (not spec or key < spec) then spec = key end
+    end
+    party.enabled, cfg.enabled, cfg.spec = true, true, assert(spec)
+    local _, grid = Row(Editor("gf_party"), "Spell indicators", "menu2.gf_auras.group.spell.tile.slot.1")
+    local first, second = grid._tiles[1]._auraName, assert(grid._tiles[2]._auraName)
+    assert(grid._tiles[1]._specKey == spec and not (cfg.sortOrder and cfg.sortOrder[spec]))
+    grid.left, grid.bottom = 750, 460
+    for _, box in ipairs(M._gfNativePreviews) do
+        if box:IsVisible() and box._mock then box._mock.left, box._mock.bottom = 140, 440 end
+    end
+    local x, y, held
+    env.GetCursorPosition = function() return x, y end
+    env.IsMouseButtonDown = function(button) return held and button == "LeftButton" end
+    local function Drag(cx, cy)
+        local tile, scale = grid._tiles[1], grid:GetEffectiveScale()
+        local half = tile:GetWidth() / 2
+        x, y, held = (grid:GetLeft() + half) * scale, (grid:GetTop() - half) * scale, true
+        World.FireScript(tile, "OnMouseDown", "LeftButton")
+        x = x + 20
+        World.FireScript(tile, "OnUpdate", 0.016)
+        assert(tile._dragged and tile.moving, "spell drag did not start")
+        tile:ClearAllPoints()
+        tile.left, tile.bottom = cx - half, cy - half
+        grid.mouseOver = cx >= grid:GetLeft() and cx <= grid:GetRight() and cy >= grid:GetBottom() and cy <= grid:GetTop()
+        x, y, held = cx * scale, cy * scale, false
+        World.FireScript(tile, "OnMouseUp", "LeftButton")
+        mw:RunTimers()
+        assert(not tile.moving and not tile:GetScript("OnUpdate"))
+    end
+    M.SyncExternalHistoryState()
+    local before = M.GetHistoryState()
+    Drag(grid:GetRight() + 90, grid:GetBottom() - 90)
+    local after = M.GetHistoryState()
+    assert(not (cfg.sortOrder and cfg.sortOrder[spec]), "outside drop saved a spell order")
+    assert(after.undoCount == before.undoCount and after.redoCount == before.redoCount, "outside drop changed history")
+    local point, parent, _, dx, dy = grid._tiles[1]:GetPoint()
+    assert(grid._tiles[1]._auraName == first and point == "TOPLEFT" and parent == grid and dx == 0 and dy == 0,
+        "cancelled spell did not return to its slot")
+    local sx, sy = grid._tiles[1]._grid:SlotPosition(2)
+    local half = grid._tiles[1]:GetWidth() / 2
+    Drag(grid:GetLeft() + sx + half, grid:GetTop() + sy - half)
+    assert(cfg.sortOrder[spec][1] == second and cfg.sortOrder[spec][2] == first and grid._tiles[1]._auraName == second)
+    assert(M.GetHistoryState().undoCount == before.undoCount + 1, "list drop should add one undo step")
+end
 -- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
 do
     local ui = Editor("player")

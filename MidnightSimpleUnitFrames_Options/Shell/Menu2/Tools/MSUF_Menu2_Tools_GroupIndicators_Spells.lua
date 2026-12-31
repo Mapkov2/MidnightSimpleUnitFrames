@@ -179,6 +179,8 @@ function SpellTileGrid:OnDragStop(tile)
         if M.Refresh then M.Refresh(self.ctx) else self.refreshPage() end
         return
     end
+    local overGrid = self.frame:IsMouseOver()
+    if issecretvalue(overGrid) or not overGrid then return end
     local hostLeft, hostTop, cx, cy = self.frame:GetLeft(), self.frame:GetTop(), tile:GetCenter()
     if not (hostLeft and hostTop and cx and cy) then return end
     local bestSlot, bestDist = tile._slot or 1, math.huge
