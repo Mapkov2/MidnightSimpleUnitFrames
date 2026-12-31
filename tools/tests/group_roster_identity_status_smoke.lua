@@ -1046,10 +1046,10 @@ if flavor == "Forever" and kind == "raid" then
     local function FromCoverage(fn)
         return type(fn) == "function" and debug.getinfo(fn, "S").source:find("BuffCoverage.lua", 1, true) ~= nil
     end
-    local function Listeners()
+    local function Listeners(event)
         local count = 0
         for _, frame in ipairs(h.widgets.frames) do
-            if frame.events and frame.events.UNIT_AURA and FromCoverage(frame.scripts and frame.scripts.OnEvent) then count = count + 1 end
+            if frame.events and frame.events[event or "UNIT_AURA"] and FromCoverage(frame.scripts and frame.scripts.OnEvent) then count = count + 1 end
         end
         return count
     end
@@ -1077,12 +1077,104 @@ if flavor == "Forever" and kind == "raid" then
     assert(Reminder("player") and not Reminder("party1"), "a buff on a subgroup member did not reach the Party layout")
     coverageAuras.party1 = nil
 
+    local function RefreshCoverage()
+        coverageReads = 0
+        GF.RefreshBuffCoverage()
+        h:RunTimers()
+    end
+    conf.buffCoverageEnabled = true
+    for _, buff in ipairs(GF.BUFF_COVERAGE_BUFFS) do conf[buff.setting] = buff.key == "Stamina" end
+    RefreshCoverage()
+    assert(Listeners() == 3 and Reminder("raid2") and Reminder("player"), "both layouts need reminders")
+    h:Event("UNIT_AURA", "raid2", { isFullUpdate = true })
+    conf.buffCoverageStamina = false
+    RefreshCoverage()
+    assert(Listeners() == 1 and coverageReads == 0 and not Reminder("raid2") and Reminder("player"),
+        "empty raid selection kept a pending read or lost the party's raid caster")
+    coverageAuras.raid2 = { fortitude }
+    conf.buffCoverageStamina = true
+    RefreshCoverage()
+    assert(coverageReads == 3 and Reminder("raid1") and not Reminder("raid2"), "reactivation used old raid auras")
+    coverageAuras.raid2 = nil
+
+    local warrior = members.raid2
+    members.raid2 = { "Paladin", "PALADIN" }
+    local kings = { spellId = 20217, auraInstanceID = 9146, isHelpful = true }
+    conf.buffCoverageBlessingMAGE, conf.buffCoverageBlessingPRIEST = 3, 3
+    conf.buffCoverageCombat, party.buffCoverageCombat = true, true
+    coverageAuras.raid1 = { kings }
+    conf.buffCoverageBlessingPriorities, conf.buffCoverageBlessings = true, true
+    RefreshCoverage()
+    assert(Listeners("SPELLS_CHANGED") == 1 and GF.BlessingPriorities.enabled, "priorities did not start")
+    local function FirstIcon(unit)
+        local holder = GF.FrameForUnit(unit)._msufBuffCoverage
+        return holder and holder:IsShown() and holder.icons[1]:GetTexture()
+    end
+    assert(FirstIcon("raid1") == 135987 and FirstIcon("raid3") == 135995, "initial Kings selection is wrong")
+    conf.buffCoverageBlessings = false
+    RefreshCoverage()
+    assert(Listeners("SPELLS_CHANGED") == 0 and not GF.BlessingPriorities.enabled and conf.buffCoverageBlessingPriorities
+        and coverageReads == 0 and Reminder("raid1"), "deselected blessings kept spell tracking or reset other buffs")
+
+    -- Kings moves while family tracking is off. Restriction starts before the queued selection applies.
+    coverageAuras.raid1, coverageAuras.raid3 = { { spellId = 19742, auraInstanceID = 9147, isHelpful = true } }, { kings }
+    conf.buffCoverageBlessings = true
+    GF.RefreshBuffCoverage()
+    auraAccessRestricted = true
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+    local function CheckDeferred()
+        assert(FirstIcon("raid1") == 135987 and FirstIcon("raid3") == 135987 and FirstIcon("player") == 135987,
+            "restricted priority activation lost Fortitude or used unseeded Kings counts")
+        assert(coverageReads == 0 and Listeners() == 0, "restricted priority activation requested aura data")
+    end
+    CheckDeferred()
+    h:RunTimers()
+    CheckDeferred()
+    RefreshCoverage()
+    CheckDeferred()
+    auraAccessRestricted = false
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+    h:RunTimers()
+    assert(coverageReads == 5 and FirstIcon("raid1") == 135995 and FirstIcon("raid3") == 135987
+        and FirstIcon("player") == 135987, "restriction release did not reseed current blessing families")
+    auraAccessRestricted = true
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 1)
+    RefreshCoverage()
+    assert(coverageReads == 0 and FirstIcon("raid1") == 135995, "already seeded Kings disappeared under restriction")
+    auraAccessRestricted = false
+    h:Event("ADDON_RESTRICTION_STATE_CHANGED", 1, 0)
+    h:RunTimers()
+    members.raid2, coverageAuras.raid1, coverageAuras.raid3 = warrior, nil, nil
+    conf.buffCoverageBlessings = false
+    RefreshCoverage()
+    party.buffCoverageBlessingPriorities, party.buffCoverageBlessings = true, true
+    RefreshCoverage()
+    assert(Listeners("SPELLS_CHANGED") == 1 and coverageReads == 5, "party priorities did not reseed blessing families")
+    party.buffCoverageBlessings, conf.buffCoverageStamina = false, false
+    RefreshCoverage()
     Layout(false, true)
     coverageReads = 0
     h:Event("PLAYER_ENTERING_WORLD")
     Roster()
     assert(Listeners() == 0 and coverageReads == 0, "a raid without reminders is still watched")
 
+    party.buffCoverageStamina = false
+    conf.buffCoverageStamina = true
+    RefreshCoverage()
+    assert(Reminder("raid2") and Listeners() == 2)
+    conf.buffCoverageStamina = false
+    RefreshCoverage()
+    assert(not Reminder("raid2") and Listeners() == 0 and Listeners("PARTY_MEMBER_ENABLE") == 0,
+        "the last deselection did not retire coverage")
+    local mythic = GF.GetConf("mythicraid")
+    mythic.buffCoverageEnabled, mythic.buffCoverageStamina = true, true
+    RefreshCoverage()
+    assert(Listeners("PARTY_MEMBER_ENABLE") == 0 and Listeners("PARTY_MEMBER_DISABLE") == 0 and Listeners() == 0
+        and coverageReads == 0 and mythic.buffCoverageEnabled, "saved Mythic settings activated coverage on Forever")
+    h:Event("PLAYER_ENTERING_WORLD")
+    Roster()
+    assert(coverageReads == 0 and Listeners() == 0, "world entry restarted empty coverage")
+    party.buffCoverageStamina = true
     members.player = { "Priest", "PRIEST" }
     h:SetRoster({ "player", "party1" })
     Layout(false, false)

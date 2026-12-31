@@ -89,7 +89,7 @@ local CLASS_ORDER = { "DRUID", "MAGE", "PALADIN", "PRIEST" }
 -- Classic Era classes whose primary resource is mana (a shapeshifted druid
 -- still counts). Warriors and rogues never need Intellect or Spirit.
 local MANA_CLASSES = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = true, PRIEST = true, SHAMAN = true, WARLOCK = true }
-local SCOPES = { "party", "raid", "mythicraid" }
+local SCOPES = { "party", "raid" }
 
 local BUFFS, BUFF_OF_SPELL = {}, {}
 for c = 1, #CLASS_ORDER do
@@ -115,6 +115,7 @@ local watched, watchedSet = {}, {}
 local shards = {}
 local dispatcher = MSUF.Lifecycle.OwnSystemFrame("groupframes", CreateFrame("Frame"))
 local active, restricted, restrictedReads, secrecyChecked = false, false, false, false
+local familiesReady = false
 local flushQueued, fullPending, restrictedQueued = false, false, false
 local pendingUnits, restrictedDirty = {}, {}
 local seen, order = {}, {}
@@ -279,7 +280,7 @@ end
 local function ReadRestricted(unit)
     local state = states[unit]
     if not (state and state.known and Reachable(unit)) then return false end
-    if Blessings and Blessings.enabled then Blessings.BeginReadable() end
+    if familiesReady then Blessings.BeginReadable() end
     for index = 1, BUFF_COUNT do
         local buff = BUFFS[index]
         seen[index] = false
@@ -288,7 +289,7 @@ local function ReadRestricted(unit)
             if IsSecret(aura) then return false end
             if aura then
                 seen[index] = true
-                if Blessings and Blessings.enabled and buff.key == "Blessings" then
+                if familiesReady and buff.key == "Blessings" then
                     Blessings.SeeReadable(spellID)
                 else
                     break
@@ -304,7 +305,7 @@ local function ReadRestricted(unit)
             count[index], changed = 0, true
         end
     end
-    if Blessings and Blessings.enabled and Blessings.ApplyReadable(state) then changed = true end
+    if familiesReady and Blessings.ApplyReadable(state) then changed = true end
     return changed
 end
 
@@ -482,7 +483,8 @@ function GF.RenderBuffCoveragePreview(frame, conf, scale)
             order[n] = index
         end
     end
-    local desired = conf.buffCoverageBlessingPriorities and Blessings and Blessings.Desired(conf, "TANK")
+    local desired = conf.buffCoverageBlessingPriorities == true and conf.buffCoverageBlessings == true
+        and Blessings.Desired(conf, "TANK")
     ShowRow(frame, conf, order, n, tonumber(scale) or 1, desired)
 end
 
@@ -510,16 +512,21 @@ local function PaintFrame(frame, unit)
         return
     end
     local desired
-    if conf.buffCoverageBlessingPriorities == true and Blessings then
-        local role = GF.GetUnitGroupRole(unit)
-        if IsSecret(role) then role = nil end
-        desired = Blessings.Desired(conf, role, state.class)
+    if conf.buffCoverageBlessingPriorities == true and conf.buffCoverageBlessings == true then
+        if familiesReady then
+            local role = GF.GetUnitGroupRole(unit)
+            if IsSecret(role) then role = nil end
+            desired = Blessings.Desired(conf, role, state.class)
+        else
+            -- Unlike nil (any blessing), false defers this slot until family counts are known.
+            desired = false
+        end
     end
     local n = 0
     for index = 1, BUFF_COUNT do
         local buff = BUFFS[index]
         local missing = state.count[index] == 0
-        if desired and buff.key == "Blessings" then missing = Blessings.Missing(state, desired) end
+        if desired ~= nil and buff.key == "Blessings" then missing = desired and Blessings.Missing(state, desired) end
         if missing and providers[buff.class] and conf[buff.setting] == true and Needs(buff, state, unit, conf) then
             n = n + 1
             order[n] = index
@@ -539,13 +546,23 @@ end
 ---------------------------------------------------------------------------
 -- Roster, listeners and restriction state
 ---------------------------------------------------------------------------
-local function AnyScopeEnabled()
-    if MSUF.Lifecycle.SystemOff("groupframes") then return false end
-    for i = 1, #SCOPES do
-        local conf = GF.GetConf(SCOPES[i])
-        if conf and conf.buffCoverageEnabled == true then return true end
+local enabledScopes = {}
+local function HasSelection(conf)
+    if not conf or conf.buffCoverageEnabled ~= true then return false end
+    for index = 1, BUFF_COUNT do
+        if conf[BUFFS[index].setting] == true then return true end
     end
     return false
+end
+
+local function SyncScopes()
+    local any = false
+    for i = 1, #SCOPES do
+        local scope = SCOPES[i]
+        enabledScopes[scope] = HasSelection(GF.GetConf(scope))
+        if enabledScopes[scope] then any = true end
+    end
+    return any
 end
 
 -- Restricted reads only pay off where icons stay visible during combat and at
@@ -633,7 +650,7 @@ end
 -- keeps player and partyN; a layout with coverage off shows no reminder at all.
 local consumed = {}
 local function CoverageOn(frame)
-    return GF.GetConf(frame._msufGFKind or "party").buffCoverageEnabled == true
+    return enabledScopes[frame._msufGFKind or "party"]
 end
 local function MarkConsumer(frame, unit)
     if unit and frame._msufGFIsPreviewFrame ~= true and CoverageOn(frame) then consumed[unit] = true end
@@ -679,16 +696,20 @@ end
 function dispatcher.Flush()
     flushQueued = false
     local wasActive = active
-    active = AnyScopeEnabled()
+    if MSUF.Lifecycle.SystemOff("groupframes") then
+        active = false
+    elseif fullPending then
+        active = SyncScopes()
+    end
     if not active then
         if wasActive then
             dispatcher:UnregisterEvent("PARTY_MEMBER_ENABLE")
             dispatcher:UnregisterEvent("PARTY_MEMBER_DISABLE")
+            dispatcher:UnregisterEvent("SPELLS_CHANGED")
+            Blessings.enabled, familiesReady = false, false
             SyncShards()
             PaintAll()
         end
-        dispatcher:UnregisterEvent("SPELLS_CHANGED")
-        if Blessings then Blessings.enabled = false end
         fullPending = false
         wipe(pendingUnits)
         wipe(restrictedDirty)
@@ -696,18 +717,20 @@ function dispatcher.Flush()
     end
     CheckSecrecy()
     if fullPending or not wasActive then
-        if Blessings and Blessings.Sync() then
-            for _, state in pairs(states) do state.known = false end
-        end
-        if Blessings and Blessings.enabled then dispatcher:RegisterEvent("SPELLS_CHANGED")
+        -- New families wait for the release rescan; known generic buffs stay usable meanwhile.
+        local prioritiesChanged = Blessings.Sync()
+        familiesReady = Blessings.enabled and (not restricted or familiesReady)
+        if familiesReady then dispatcher:RegisterEvent("SPELLS_CHANGED")
         else dispatcher:UnregisterEvent("SPELLS_CHANGED") end
         if not wasActive then
             dispatcher:RegisterEvent("PARTY_MEMBER_ENABLE")
             dispatcher:RegisterEvent("PARTY_MEMBER_DISABLE")
+        end
+        if not wasActive or (prioritiesChanged and familiesReady) then
             for _, state in pairs(states) do state.known = false end
         end
         ReadRoster()
-        if Blessings then Blessings.RefreshKnown() end
+        if familiesReady then Blessings.RefreshKnown() end
         SyncShards()
         if not restricted then
             for i = 1, #watched do

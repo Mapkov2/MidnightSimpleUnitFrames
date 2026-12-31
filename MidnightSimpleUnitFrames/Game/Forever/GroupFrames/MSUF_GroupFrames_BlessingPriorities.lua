@@ -56,7 +56,11 @@ function B.Sync()
     local enabled = false
     for _, scope in ipairs(SCOPES) do
         local conf = MSUF.GF.GetConf(scope)
-        if conf and conf.buffCoverageEnabled and conf.buffCoverageBlessingPriorities then enabled = true end
+        if conf and conf.buffCoverageEnabled == true and conf.buffCoverageBlessings == true
+            and conf.buffCoverageBlessingPriorities == true then
+            enabled = true
+            break
+        end
     end
     local changed = enabled ~= B.enabled
     B.enabled = enabled
