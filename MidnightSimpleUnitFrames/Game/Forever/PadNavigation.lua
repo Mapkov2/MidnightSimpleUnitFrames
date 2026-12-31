@@ -150,11 +150,7 @@ local function IsControl(frame)
 end
 
 local function Reachable(frame)
-    if not (frame and frame:IsVisible()) then return false end
-    -- The four mouse strips belong to one gamepad selection.
-    local primary = frame._msufPrimaryMover
-    if primary and primary._msufOutlineOnly then return false end
-    if not frame:IsMouseEnabled() and not (frame._barKey and frame._msufOutlineOnly) then return false end
+    if not (frame and frame:IsVisible() and frame:IsMouseEnabled()) then return false end
     local alpha = Plain(frame:GetEffectiveAlpha())
     return alpha ~= nil and alpha > 0.05 and Rect(frame) ~= nil
 end

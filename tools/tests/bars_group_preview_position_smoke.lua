@@ -7,12 +7,6 @@ local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua")
 local function Run(preserveRaidGroups)
     local h = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(world)
         local boot = world.env
-        local create = boot.CreateFrame
-        boot.CreateFrame = function(kind, name, ...)
-            local frame = create(kind, name, ...)
-            if name == "MSUF_EM2_GFPopup_raid" then Test.FireVisibilityScripts(frame) end
-            return frame
-        end
         boot.MAX_BOSS_FRAMES, boot.TotemFrame, boot.C_EncodingUtil = 5, false, codec.New()
         boot.UnitPowerMax = function() return 100 end
         boot.Enum = setmetatable({ CompressionMethod = codec.CompressionMethod, CompressionLevel = codec.CompressionLevel },
@@ -108,10 +102,6 @@ local function Run(preserveRaidGroups)
 
         assert(state.Enter("gf_party"))
         Settle()
-        assert(not gf._previewActive.raid, label .. " left the Bars raid sample visible")
-        core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
-        h:RunDeferred()
-        Settle()
         assert(#gf._previewFrames.party == 5 and #gf._previewFrames.raid == 40, label .. " capped Edit Mode")
         Same(label .. " party", partySample, First("party"))
         Same(label .. " raid", raidSample, First("raid"))
@@ -206,9 +196,6 @@ local function Run(preserveRaidGroups)
     -- The preview uses a player binding for portraits. A live health refresh
     -- between the undo and the scheduled sample paint would flash the player's HP.
     assert(state.Enter("gf_raid"))
-    h:RunDeferred()
-    assert(not gf._previewActive.raid, "selecting the raid without its popup created dummies")
-    core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
     h:RunDeferred()
     local last = assert(gf._previewFrames.raid[40])
     assert(last:IsShown() and last.hpBar, "The eighth raid row was never painted")

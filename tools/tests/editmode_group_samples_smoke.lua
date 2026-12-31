@@ -4,7 +4,7 @@ local root = assert(arg[1], "repository root required"):gsub("\\", "/"):gsub("/$
 local flavor = arg[2] or "Mainline"
 local MenuWorld = dofile(root .. "/tools/tests/menu_core_world.lua")
 local player = { health = 800 }
-local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor, { beforeBoot = function(harness)
+local h = dofile(root .. "/tools/tests/group_header_world.lua").New(root, flavor, { nativeLayout = true, beforeBoot = function(harness)
   MenuWorld.InstallNativeUnitInputs(harness.world)
   local env = harness.env
   env.MAX_BOSS_FRAMES = 5
@@ -60,17 +60,102 @@ end
 
 GF.EnsureDB()
 GF.GetConf("party").enabled, GF.GetConf("raid").enabled = true, true
+local mythic = core.Client.SupportsGroupKind("mythicraid")
+if mythic then GF.GetConf("mythicraid").enabled = true end
 GF.RefreshHeaderLayout()
 Settle()
 EditMode(true)
-assert(not GF._previewActive.raid and #(GF._previewFrames.raid or {}) == 0, "raid samples before popup")
-local function OpenRaid()
+local function VisibleSamples(kind, expected)
+  local frames = GF._previewFrames[kind]
+  assert(GF._previewActive[kind] and frames and #frames == expected, kind .. " samples missing without a popup")
+  for i = 1, expected do assert(frames[i]:IsVisible(), kind .. " sample " .. i .. " hidden") end
+  local mover = core.PublicGlobals.MSUF_EM2.Movers.Get("gf_" .. kind)
+  assert(mover:IsShown() and mover:IsMouseEnabled(), kind .. " block cannot be dragged")
+end
+VisibleSamples("party", 5)
+VisibleSamples("raid", 40)
+if mythic then VisibleSamples("mythicraid", 20) end
+-- Selecting a group changes only the presentation, including when two blocks share a position.
+do
+  local em = core.PublicGlobals.MSUF_EM2
+  local party = core.PublicGlobals.MSUF_GF_EM2PreviewAnchor_party
+  local raid = core.PublicGlobals.MSUF_GF_EM2PreviewAnchor_raid
+  local serial = GF._previewBuildSerial.raid
+  local function Click(button)
+    assert(button:IsVisible(), "group control is not visible")
+    button:GetScript("OnClick")(button, "LeftButton")
+    Settle()
+  end
+  em.State.SetUnitKey("gf_raid")
+  Settle()
+  local bar = assert(em.HUDDock.groupPreviewBar, "selecting the raid offers no group controls")
+  assert(raid:GetAlpha() == 1 and party:GetAlpha() > 0 and party:GetAlpha() < 1, "raid selection did not dim the party")
+  assert(raid:GetFrameStrata() == "HIGH" and party:GetFrameStrata() ~= "HIGH", "selected raid stays behind other samples")
+  assert((bar.tabs.mythicraid ~= nil) == mythic, "wrong Mythic tab for this client")
+  local raidBlock, partyBlock = em.Registry.Get("gf_raid").peekFrame(), em.Registry.Get("gf_party").peekFrame()
+  assert(raidBlock:GetFrameLevel() > partyBlock:GetFrameLevel(), "raid cannot take the drag at an overlap")
+  assert(em.GroupPreview.Covers("gf_raid", "gf_party") and not em.GroupPreview.Covers("gf_raid", "player"),
+    "overlap picker must still offer unrelated frames")
+  assert(raidBlock._msufGroupGrip:IsVisible() and partyBlock._msufGroupGrip:IsVisible(), "missing group drag grip")
+  Click(bar.tabs.party)
+  assert(em.State.GetUnitKey() == "gf_party" and party:GetAlpha() == 1 and raid:GetAlpha() < 1, "party tab lost focus")
+  assert(not em.Popups.IsAnyOpen() and not bar.sizes[20]:IsVisible(), "a tab opened a popup or left raid sizing on the party")
+  em.Movers.SetSelectionOnly(true)
+  Settle()
+  assert(not raid:IsShown() and not raidBlock:IsMouseEnabled(), "isolated party still has a raid in the way")
+  Click(bar.tabs.raid)
+  assert(raid:IsShown() and not party:IsShown() and raidBlock:IsMouseEnabled(), "isolation did not follow the tab")
+  em.Movers.SetSelectionOnly(false)
+  Settle()
+  assert(party:IsShown() and partyBlock:IsMouseEnabled() and GF._previewBuildSerial.raid == serial, "selection rebuilt the raid")
+  for _, n in ipairs({ 10, 20, 25, 40 }) do
+    Click(bar.sizes[n])
+    VisibleSamples("raid", n)
+    assert(bar.sizes[n]._msufActive and not em.Popups.IsAnyOpen(), "raid size needs a popup")
+  end
   core.PublicGlobals.MSUF_EM2_ShowGFPopup("raid")
   Settle()
-  assert(GF._previewActive.raid and #GF._previewFrames.raid > 0, "raid popup did not show samples")
+  Click(bar.sizes[25])
+  for _, frame in ipairs(h.widgets.frames) do
+    if frame.frameName == "MSUF_EM2_GFPopup_raid" then
+      local slider = frame.previewSlider
+      assert(slider:GetValue() == 25, "quick size did not update the open slider")
+      slider:SetValue(17)
+      slider:GetScript("OnValueChanged")(slider, 17)
+    end
+  end
+  Settle()
+  VisibleSamples("raid", 17)
+  assert(not bar.sizes[25]._msufActive and bar.tabs.raid.count == 17, "slider left a stale size selected")
+  Click(bar.sizes[40])
+  local grip = partyBlock._msufGroupGrip
+  grip:GetScript("OnMouseDown")(grip, "LeftButton")
+  grip:GetScript("OnMouseUp")(grip, "LeftButton")
+  Settle()
+  assert(em.State.GetUnitKey() == "gf_party" and not em.Popups.IsAnyOpen(), "grip left another group's popup open")
+  if mythic then
+    Click(bar.tabs.mythicraid)
+    assert(core.PublicGlobals.MSUF_GF_EM2PreviewAnchor_mythicraid:GetAlpha() == 1 and raid:GetAlpha() < 1)
+  end
+  em.State.SetUnitKey("player")
+  Settle()
+  assert(not bar:IsShown() and raid:GetAlpha() == 1 and party:GetAlpha() == 1, "group focus leaked into unit editing")
+  em.State.SetUnitKey("gf_raid")
+  core.PublicGlobals.MSUF_GF_EM2_HidePreview()
+  Settle()
+  assert(not bar:IsShown() and grip:GetParent() == partyBlock and not partyBlock:IsShown(), "controls survived Group preview off")
+  core.PublicGlobals.MSUF_GF_EM2_ShowPreview()
+  Settle()
+  assert(bar:IsVisible() and grip:IsVisible() and party:GetAlpha() < 1, "group focus lost after restoring previews")
 end
-OpenRaid()
-assert(#GF._previewFrames.party == 5 and #GF._previewFrames.raid == 40, "Edit Mode does not show 5 party and 40 raid samples")
+for _, kind in ipairs(mythic and { "raid", "mythicraid" } or { "raid" }) do
+  core.PublicGlobals.MSUF_EM2_ShowGFPopup(kind)
+  Settle()
+  core.PublicGlobals.MSUF_EM2_HideGFPopup(kind)
+  Settle()
+  VisibleSamples("raid", 40)
+  if mythic then VisibleSamples("mythicraid", 20) end
+end
 
 -- The frame outline and the font refresh the compiled settings of the group in place.
 local function OutlineSize(frame) return (select(5, frame.MSUFBorderEdges.top:GetPoint(1))) end
@@ -143,8 +228,10 @@ do
         frame.previewSlider:GetScript("OnValueChanged")(frame.previewSlider, count)
       end
     end
+    -- Closing Size before the queued paint must still apply the chosen count.
+    core.PublicGlobals.MSUF_EM2_HideGFPopup("raid")
     Settle()
-    assert(#GF._previewFrames.raid == count, "Preview size does not show " .. count .. " raid samples")
+    VisibleSamples("raid", count)
   end
   -- The icons a frame draws are the containers of its live auras or the painted stand-ins of its sample.
   local function DebuffSize(frame)
@@ -184,7 +271,6 @@ do
     h:Event("GROUP_ROSTER_UPDATE")
     Settle()
     EditMode(true)
-    OpenRaid()
     return sizes
   end
   raid.width, raid.height, raid.maxColumns = 100, 40, 8
@@ -243,7 +329,6 @@ do
     h:Event("GROUP_ROSTER_UPDATE")
     Settle()
     EditMode(true)
-    if kind == "raid" then OpenRaid() end
     return shown, width, height
   end
   local keys = { "unitsPerColumn", "maxColumns", "preserveRaidGroups", "sortMode", "sortRolesAcrossRaid" }
@@ -294,7 +379,6 @@ if flavor == "Forever" then
     GF.RefreshAll()
     Settle()
     EditMode(true)
-    OpenRaid()
   end
   Reopen(true, false)
   CheckReminders("Edit Mode opened", false)
@@ -310,7 +394,7 @@ if flavor == "Forever" then
 end
 
 -- The raid can go while another block is held, before the mouse moves. The first motion then measures every block, and a drag
--- that ends where it began saves nothing. The raid block is a hollow outline from the release on, with the samples of a full raid.
+-- that ends where it began saves nothing. On release the full sample raid replaces the live block.
 do
   local EM2 = core.PublicGlobals.MSUF_EM2
   local raid, env = GF.GetConf("raid"), h.env
@@ -321,6 +405,31 @@ do
   local ticker
   for _, frame in ipairs(h.widgets.frames) do if frame.frameName == "MSUF_EM2_TickerFrame" then ticker = frame end end
   assert(ticker, "Edit Mode has no drag ticker")
+  -- Start history after the layout cases restored their column limits.
+  EditMode(false)
+  EditMode(true)
+  local function DragGrip()
+    local grip = EM2.Registry.Get("gf_raid").peekFrame()._msufGroupGrip
+    local start = grip:GetLeft()
+    mouseDown = true
+    grip:GetScript("OnMouseDown")(grip, "LeftButton")
+    assert(EM2.Ticker.IsDragging(), "raid grip did not start a drag")
+    cursorX = 352
+    ticker:GetScript("OnUpdate")(ticker, 0.016)
+    mouseDown = false
+    grip:GetScript("OnMouseUp")(grip, "LeftButton")
+    Settle()
+    assert(not EM2.Ticker.IsDragging() and math.abs(grip:GetLeft() - start - 52) < 1, "raid grip did not follow the cursor")
+    assert(math.abs(grip:GetLeft() - GF._previewLayoutFrame.raid:GetLeft()) < 1, "the raid lost its grip")
+    cursorX = 300
+    EM2.Undo.DoUndo()
+    Settle()
+    assert(math.abs(grip:GetLeft() - start) < 1, "Undo did not put the raid back")
+    EM2.Undo.DoRedo()
+    Settle()
+    assert(math.abs(grip:GetLeft() - start - 52) < 1, "Redo did not move the raid with its grip")
+  end
+  DragGrip()
   local function Pets()
     local frame, count = GF.GetAdditionalEditPreviewFrame("raid", "pets"), 0
     for _, button in ipairs(frame and frame.buttons or {}) do if button:IsShown() then count = count + 1 end end
@@ -335,8 +444,16 @@ do
     Settle()
     EditMode(true)
     local mover, held = EM2.Movers.Get("gf_raid"), EM2.Movers.Get("gf_party")
-    assert(GF.WantsLiveGroupKind("raid") and mover:IsShown() and not mover._msufOutlineOnly and mover:IsMouseEnabled(),
+    assert(GF.WantsLiveGroupKind("raid") and not GF._previewActive.raid and mover:IsShown() and mover:IsMouseEnabled(),
       "Edit Mode does not offer the live raid as a block")
+    local live = GF.anchors.raid
+    local alpha, strata = live:GetAlpha(), live:GetFrameStrata()
+    EM2.State.SetUnitKey("gf_raid")
+    Settle()
+    local bar = EM2.HUDDock.groupPreviewBar
+    assert(bar:IsVisible() and not bar.sizes[25]:IsVisible(), "live raid offered a simulated size")
+    assert(not EM2.Registry.Get("gf_raid").peekFrame()._msufGroupGrip:IsVisible(), "dummy grip on a live raid")
+    assert(live:GetAlpha() == alpha and live:GetFrameStrata() == strata, "selection restyled the live raid")
     mouseDown = true
     held:GetScript("OnMouseDown")(held, "LeftButton")
     assert(EM2.Ticker.IsDragging(), "the party block was not picked up")
@@ -351,9 +468,7 @@ do
     held:GetScript("OnMouseUp")(held, "LeftButton")
     Settle()
     assert(not EM2.Ticker.IsDragging() and not GF.WantsLiveGroupKind("raid"), "the drag or the raid did not end")
-    local strips = mover._msufSupplementalRegions
-    Check(mover._msufOutlineOnly == true and not mover:IsMouseEnabled() and strips and strips[1]:IsShown(),
-      "The raid ends during a drag " .. case[1] .. ": its block still takes clicks over the whole area")
+    VisibleSamples("raid", 40)
     local pets = Pets()
     core.PublicGlobals.MSUF_GF_EM2_ShowPreview()
     Settle()

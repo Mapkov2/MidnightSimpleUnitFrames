@@ -390,16 +390,8 @@ local function ClearOverlapOutline()
     if outline then outline:Hide() end
 end
 
--- Opening the list closes the raid popup. Its body then stops taking
--- input, but the same registered mover remains selectable via its border.
-local function Selectable(region)
-    if not region._msufOutlineOnly then return Interactive(region) end
-    local edges = region._msufSupplementalRegions
-    return edges and edges[1] and Interactive(edges[1])
-end
-
 local function ShowOverlapOutline(region)
-    if not Selectable(region) then return end
+    if not Interactive(region) then return end
     if not outline then
         outline = DockUI.PixelLayoutRegion(CreateFrame("Frame", nil, UIParent, "BackdropTemplate"))
         outline:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -423,7 +415,7 @@ local function PickOverlap(row)
     -- close other Edit Mode popups from inside this callback.
     activeMenu = nil
     if EM2.State.IsActive() and not EM2.Util.IsConfigCombatLocked()
-        and targets[row.frame] == row.target and Selectable(row.region)
+        and targets[row.frame] == row.target and Interactive(row.region)
     then
         row.open(row.anchor)
     end
@@ -433,11 +425,7 @@ local function BuildOverlapMenu(_, root, rows)
     root:SetScrollMode(math.min(292, UIParent:GetHeight() * 0.7))
     for _, row in ipairs(rows) do
         local entry = root:CreateButton(row.label, PickOverlap, row)
-        entry:SetOnEnter(function()
-            if Selectable(row.region) then
-                ShowOverlapOutline(row.frame._msufOutlineOnly and row.frame or row.region)
-            end
-        end)
+        entry:SetOnEnter(function() ShowOverlapOutline(row.region) end)
         entry:SetOnLeave(ClearOverlapOutline)
     end
 end
@@ -468,7 +456,7 @@ function Overlap.TryOpen(frame, anchor, openPopup)
     for other, target in pairs(targets) do
         local isClicked = other == frame
         local region = HitRegion(other, target, x, y) or (isClicked and anchor)
-        if region then
+        if region and (isClicked or not EM2.GroupPreview or not EM2.GroupPreview.Covers(frame._barKey, other._barKey)) then
             local name = target.label:GetText()
             rows[#rows + 1] = {
                 frame = other, target = target, region = region,

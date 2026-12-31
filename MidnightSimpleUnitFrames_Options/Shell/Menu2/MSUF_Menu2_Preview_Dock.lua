@@ -339,7 +339,9 @@ function H.PreviewEye(box, button, rail)
         end
         EyeLine(button, 8 * side, 0, 2, 3)
     end
-    local toggle = M.Theme.Button(rail, "", 168, 20)
+    local toggle = M.Theme.Button(rail, "Smart preview", 168, 20)
+    toggle:SetWidth(math.max(132, toggle._msuf2Label:GetStringWidth() + 54))
+    local check = M.EditorShellPanels.SwitchButton(toggle)
     rail.smartToggle = toggle
     local restore = M.Theme.Button(rail, "Restore layers", 112, 20)
     rail.restoreLayers = restore
@@ -350,9 +352,8 @@ function H.PreviewEye(box, button, rail)
     end)
     local function Refresh()
         local enabled = H.SmartPreview.Enabled()
-        toggle:SetText(M.Tr("Smart preview") .. "  " .. M.Tr(enabled and "On" or "Off"), true)
-        toggle:SetActive(enabled)
-        if toggle._msuf2Label then toggle:SetWidth(math.max(132, toggle._msuf2Label:GetStringWidth() + 26)) end
+        check:SetChecked(enabled)
+        M.EditorShellPanels.PaintListSwitch(check, enabled, true)
     end
     toggle:SetScript("OnClick", function()
         local prefs = M.GetPersistentMenuStateTable("smartPreview")

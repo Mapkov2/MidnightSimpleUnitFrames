@@ -202,28 +202,22 @@ local moverGeom = setmetatable({}, { __mode = "k" })
 local moverClamped = setmetatable({}, { __mode = "k" })
 local moverVisualState = setmetatable({}, { __mode = "k" })
 
-local function PositionMoverRegion(region, l, r, t, b, relativeTo)
+local function PositionMoverRegion(region, l, r, t, b)
     if not (region and l and r and t and b) then return false end
     local w, h = max(2, round(r - l)), max(2, round(t - b))
     local x, y = round(l), round(t - UIParent:GetHeight())
-    -- Keep outline hit strips attached while the ticker moves the primary
-    -- mover between layout syncs. Use the same rounded UI coordinates.
-    if relativeTo then
-        local origin = moverGeom[relativeTo]
-        x, y = x - origin.x, y - origin.y
-    end
     local cached = moverGeom[region]
-    if cached and cached.anchor == relativeTo and cached.x == x and cached.y == y and cached.w == w and cached.h == h then
+    if cached and cached.x == x and cached.y == y and cached.w == w and cached.h == h then
         return true
     end
     if not cached then
         cached = {}
         moverGeom[region] = cached
     end
-    cached.x, cached.y, cached.w, cached.h, cached.anchor = x, y, w, h, relativeTo
+    cached.x, cached.y, cached.w, cached.h = x, y, w, h
     region:ClearAllPoints()
     region:SetSize(w, h)
-    region:SetPoint("TOPLEFT", relativeTo or UIParent, "TOPLEFT", x, y)
+    region:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
     return true
 end
 
@@ -258,7 +252,7 @@ local function SyncSupplementalMoverRegions(mover, cfg)
             region:SetScript("OnMouseUp", function(_, button) Forward("OnMouseUp", button) end)
             region:SetScript("OnDragStart", function() Forward("OnDragStart", "LeftButton") end)
             region:SetScript("OnDragStop", function() Forward("OnDragStop", "LeftButton") end)
-            region:SetScript("OnClick", function(self, button, down) Forward("OnClick", button, down, self) end)
+            region:SetScript("OnClick", function(_, button) Forward("OnClick", button) end)
             region:SetScript("OnDoubleClick", MoverDoubleClick)
             regions[index] = region
             if EM2.OverlapPicker then EM2.OverlapPicker.AddRegion(mover, region) end
@@ -269,8 +263,7 @@ local function SyncSupplementalMoverRegions(mover, cfg)
         local r = rect and (rect.r or rect[2])
         local t = rect and (rect.t or rect[3])
         local b = rect and (rect.b or rect[4])
-        local anchor = mover._msufOutlineOnly and mover or nil
-        if PositionMoverRegion(region, l, r, t, b, anchor) then region:Show() else region:Hide() end
+        if PositionMoverRegion(region, l, r, t, b) then region:Show() else region:Hide() end
     end
 
     for index = count + 1, #regions do
@@ -296,11 +289,6 @@ local function SyncMoverToFrame(mover, frame, cfg)
         l, r, t, b = FrameRectToUI(frame)
     end
     if not (l and r and t and b) then return end
-    if mover._msufOutlineOnly ~= frame._msufOutlineOnly then
-        mover._msufOutlineOnly = frame._msufOutlineOnly
-        mover:EnableMouse(not mover._msufOutlineOnly)
-        mover:UpdateLabelVisibility(frame)
-    end
     PositionMoverRegion(mover, l, r, t, b)
     SyncSupplementalMoverRegions(mover, cfg)
 end
@@ -559,7 +547,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
         if self._dragging then return end
         local t = T()
         moverVisualState[self] = nil
-        if not self._msufOutlineOnly then self._bg:SetColorTexture(t.bgR+0.05, t.bgG+0.05, t.bgB+0.08, 0.75) end
+        self._bg:SetColorTexture(t.bgR+0.05, t.bgG+0.05, t.bgB+0.08, 0.75)
         if not SelectionRole(key) then MSUF.BorderStyles.PaintLineBorder(self._brd, t.titleR, t.titleG, t.titleB, 0.80) end
         if self._label:IsShown() then self._label:SetTextColor(1, 1, 1, 1) end
         if EM2.Focus and EM2.Focus.SetHover then
@@ -583,7 +571,7 @@ local function ConfigureMoverVisuals(mover, key, cfg, th)
         local labelText = MoverLabelText(key, cfg)
         local previewMode = PublicGlobals.MSUF_PreviewTestMode
             and not (PublicGlobals.MSUF_InCombat or (InCombatLockdown and InCombatLockdown()))
-        local visibleBox = not self._msufOutlineOnly and (not previewMode or cfg.externalPublicElement or cfg.popupType == "resource")
+        local visibleBox = not previewMode or cfg.externalPublicElement or cfg.popupType == "resource"
         local showLabel = visibleBox
         local above = false
         if not visibleBox and cfg.popupType == "unit" and key ~= "boss" and key ~= "arena" and not self._dragging then
@@ -684,14 +672,6 @@ local function CreateMoverChrome(key, cfg)
     return mover
 end
 
-local function MouseOverMover(mover)
-    if not mover._msufOutlineOnly then return mover:IsMouseOver() end
-    for _, edge in ipairs(mover._msufSupplementalRegions) do
-        if edge:IsVisible() and edge:IsMouseEnabled() and edge:IsMouseOver() then return true end
-    end
-    return false
-end
-
 local function BindMoverPopup(mover, key, cfg)
     local function OpenMoverPopup(self)
         ClearPreviewNudgeTarget()
@@ -707,7 +687,7 @@ local function BindMoverPopup(mover, key, cfg)
 
     local picker = EM2.OverlapPicker
     if picker then picker.Register(mover, mover._label, OpenMoverPopup) end
-    mover:SetScript("OnClick", function(self, button, _, region)
+    mover:SetScript("OnClick", function(self, button)
         if self._suppressNextClick then
             self._suppressNextClick = nil
             return
@@ -715,7 +695,7 @@ local function BindMoverPopup(mover, key, cfg)
         if button ~= "LeftButton" and button ~= "RightButton" then return end
         if button == "LeftButton" and GroupClick(key) then return end
         if button == "RightButton" and InspectMover(key, cfg) then return end
-        if picker and picker.TryOpen(self, self._msufOutlineOnly and region or nil) then return end
+        if picker and picker.TryOpen(self) then return end
         OpenMoverPopup(self)
     end)
 end
@@ -775,7 +755,6 @@ local function CreateMover(key, cfg, deferSync)
         moverVisualState[self] = nil
         self._coordFS:Hide()
 
-        local wasOutline = self._msufOutlineOnly
         local moved = false
         if EM2.Ticker then moved = EM2.Ticker.EndDrag() end
         if self._msufHistoryDrag then
@@ -802,9 +781,8 @@ local function CreateMover(key, cfg, deferSync)
                 suppress = false
             end
         end
-        -- Closing the popup during a press retires the button under the pointer.
-        if suppress or (not wasOutline and self._msufOutlineOnly) then self._suppressNextClick = true end
-        if EM2.Focus and EM2.Focus.SetHover and MouseOverMover(self) then
+        if suppress then self._suppressNextClick = true end
+        if EM2.Focus and EM2.Focus.SetHover and self:IsMouseOver() then
             EM2.Focus.SetHover(key, nil, nil, { source = "mover", force = true })
         end
         return moved
@@ -821,9 +799,7 @@ local function CreateMover(key, cfg, deferSync)
             --- drag still starts from OnDragStart.
             local now, last = GetTime(), self._lastPress
             --- The handler goes on with the first press, so creating a mover costs nothing extra.
-            if not self._msufOutlineOnly and not self:GetScript("OnDoubleClick") then
-                self:SetScript("OnDoubleClick", MoverDoubleClick)
-            end
+            if not last then self:SetScript("OnDoubleClick", MoverDoubleClick) end
             local again = last and now > last and now - last <= DOUBLE_CLICK_SECONDS
             self._lastPress = not again and now or nil
             if again then return end
@@ -865,7 +841,7 @@ end
 local function UncoveredReach(mover)
     local l, r, t, b = 2, 2, 2, 2
     local base, regions = moverGeom[mover], mover._msufSupplementalRegions
-    if mover._msufOutlineOnly or not (base and regions) then return l, r, t, b end
+    if not (base and regions) then return l, r, t, b end
     for _, region in ipairs(regions) do
         local rect = region:IsShown() and moverGeom[region]
         if rect then
@@ -979,6 +955,7 @@ local function SyncRegisteredMovers(reg)
         if isolated then return end -- ClearGroup already synced the single selection.
     end
     ShadeAround(auraFrame or focus and movers[selectionKey] or nil)
+    if EM2.GroupPreview then EM2.GroupPreview.Focus(selectionKey, focus and isolated) end
 end
 
 function Movers.SetSelectionOnly(on, whilePopupOpen)
@@ -1032,7 +1009,8 @@ function Movers.MarkSelection(key)
     if group and not group[key] then DropGroup() end
     local prevKey = selectionKey
     selectionKey = key
-    if Movers.SelectionOnly() then Movers.SyncAll() end
+    if Movers.SelectionOnly() then Movers.SyncAll()
+    elseif EM2.GroupPreview then EM2.GroupPreview.Focus(key) end
     if prevKey then Repaint(prevKey) end
     if key then Repaint(key) end
 end

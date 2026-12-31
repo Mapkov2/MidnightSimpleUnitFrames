@@ -296,9 +296,7 @@ function Snap.BeginGaps(d)
     local left, _, right, bottom, _, top = GetFrameEdgesUI(GapRegion(d.cfg, d.mover, d.bar))
     if not left then return end
     -- Boss 2-5 and the other arena frames move with the first one.
-    -- Hollow movers already describe the whole grid. Their input strips
-    -- are not visible neighbours or additional layout rectangles.
-    local regions = not d.mover._msufOutlineOnly and d.mover._msufSupplementalRegions
+    local regions = d.mover._msufSupplementalRegions
     for i = 1, regions and #regions or 0 do
         local region = regions[i]
         local l, _, r, b, _, t = GetFrameEdgesUI(region)
@@ -315,7 +313,7 @@ function Snap.BeginGaps(d)
                 riderKeys[key] = true
             else
                 AddGapRect(GapRegion(cfg, mover, frame))
-                local extras = not mover._msufOutlineOnly and mover._msufSupplementalRegions
+                local extras = mover._msufSupplementalRegions
                 for i = 1, extras and #extras or 0 do
                     local region = extras[i]
                     if region:IsShown() then AddGapRect(region) end

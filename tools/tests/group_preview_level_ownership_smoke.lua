@@ -2,7 +2,11 @@
 -- layout sinks, default previews, and a caught inner compile failure.
 local root, flavor, mode = assert(arg[1]), arg[2] or "Mainline", arg[3] or "nested"
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
-local h = Harness.New(root, flavor, { beforeBoot = function(world) world.env.MAX_BOSS_FRAMES = 5 end })
+local h = Harness.New(root, flavor, { beforeBoot = function(world)
+    local env = world.env
+    env.MAX_BOSS_FRAMES = 5
+    if flavor == "Mainline" then env.TotemFrame = env.CreateFrame("Frame", nil, env.UIParent) end
+end })
 local GF, Layers = h.GF, h.core.UF.Layers
 GF.EnsureDB()
 h.core.ExportPublic("MSUF2_GFPagePreviewActive", true)
@@ -72,5 +76,80 @@ assert(outer:Refresh({ immediate = true }))
 assert(textHost:GetFrameLevel() == expected - 500, "clearing the scene level retained its old element band")
 outerRoot:Release()
 innerRoot:Release()
+-- A standalone HUD can start above or below the unit frames. Manual ranks share
+-- their band and Auto returns to exactly the original level and strata.
+local layers, parent = h.core.UF.Layers, h.env.UIParent
+for _, strata in ipairs({ "DIALOG", "BACKGROUND", "MEDIUM" }) do
+    local host = h.env.CreateFrame("Frame", nil, parent)
+    host:SetFrameStrata(strata)
+    host:SetFrameLevel(39)
+    assert(not layers.ApplyHUDLayer(host, nil))
+    for rank = 1, 30 do
+        assert(layers.ApplyHUDLayer(host, rank, 2))
+        assert(host:GetFrameStrata() == "MEDIUM" and host:GetFrameLevel() == layers.ElementLevel(rank, 0, 2))
+        assert(not layers.ApplyHUDLayer(host, rank, 2), "unchanged HUD rank did work")
+    end
+    assert(layers.ApplyHUDLayer(host, -1))
+    assert(host:GetFrameStrata() == strata and host:GetFrameLevel() == 39, "Auto lost the original HUD order")
+    assert(not layers.ApplyHUDLayer(host, 0))
+end
+if mode == "nested" then
+    local overview, map = h.core.MSUF2.LayerOverview, {}
+    local function Collect()
+        for _, row in ipairs(overview.CollectLayerOverviewRows()) do map[row.settingKey] = row end
+    end
+    Collect()
+    local keys = { "gameplay.combatTimerLayer", "gameplay.combatStateLayer", "gameplay.combatCrosshairLayer",
+        "gf_party.targetsLayer", "gf_party.petsLayer", "gf_party.healerManaLayer", "gf_raid.petsLayer" }
+    if h.core.Client.SupportsUnit("focus") then keys[#keys + 1] = "general.castbarFocusKickLayer" end
+    if h.core.Client.SupportsUnit("arena") then keys[#keys + 1] = "arena.stealthLayer" end
+    if h.core.Castbars.GCD.GCDBar_IsSupported() then keys[#keys + 1] = "general.castbarGCDLayer" end
+    if h.core.SwingTimer and h.core.SwingTimer.IsAvailable() then keys[#keys + 1] = "swingTimers.main.layer" end
+    keys[#keys + 1] = "bars.resourceExtraLayer"
+    if h.core.TimerBars.IsAvailable("breath") then keys[#keys + 1] = "general.castbarTimers.breath.layer" end
+    for _, key in ipairs(keys) do
+        local row = assert(map[key], "missing HUD layer " .. key)
+        assert(row.automatic, key .. " should preserve Auto")
+        assert(overview.SetLayerValue(row, 30), key)
+    end
+    Collect()
+    for _, key in ipairs(keys) do
+        assert(map[key].layer == 30 and not map[key].automatic, key)
+        assert(overview.SetLayerValue(map[key], "Auto"), key)
+    end
+    Collect()
+    for _, key in ipairs(keys) do assert(map[key].automatic, key) end
+    if flavor == "Mainline" then
+        local rootFrame = h.core.UF.GetPetBattleFrameHider()
+        assert(rootFrame:GetFrameStrata() == "MEDIUM", "unit and HUD layers use different strata")
+        local conf = GF.GetConf(GF.GetLiveGroupKind() or "party")
+        conf.enabled, conf.showSolo, conf.healerManaEnabled, conf.healerManaLayer = true, true, true, 27
+        GF.RefreshAdditionalGroups(nil, true)
+        local holder = assert(h.core.PublicGlobals.MSUF_GroupAdditional_HealerMana)
+        assert(holder:GetFrameLevel() == layers.ElementLevel(27, 0), "empty healer group lost its pre-combat layer")
+        local row, totems = assert(map["gameplay.playerTotemsLayer"]), h.env.TotemFrame
+        local db = h.env.MSUF_DB.gameplay
+        local apply = h.core.MSUF_Gameplay_PlayerTotems_Apply
+        db.enablePlayerTotems, db.playerTotemsAnchor = false, "none"
+        apply(db)
+        totems:SetFrameStrata("LOW")
+        totems:SetFrameLevel(49)
+        assert(overview.SetLayerValue(row, 30))
+        assert(totems:GetFrameLevel() == 49, "disabled totems acquired a layer")
+        db.enablePlayerTotems = true
+        apply(db)
+        assert(totems:GetFrameLevel() == layers.ElementLevel(30, 0), "managed totems ignored their layer")
+        assert(totems:GetFrameStrata() == "MEDIUM")
+        assert(overview.SetLayerValue(row, "Auto"))
+        assert(totems:GetFrameLevel() == 49 and totems:GetFrameStrata() == "LOW", "totem Auto failed")
+        assert(overview.SetLayerValue(row, 1))
+        h.widgets:SetCombat(true)
+        db.enablePlayerTotems = false
+        apply(db)
+        assert(totems:GetFrameLevel() == layers.ElementLevel(1, 0), "totem restore ran in combat")
+        h:LeaveCombat()
+        assert(totems:GetFrameLevel() == 49 and totems:GetFrameStrata() == "LOW", "totem release lost the original layer")
+    end
+end
 assert(#h.violations == 0, "level ownership test wrote protected geometry")
 print("PASS group preview level ownership " .. flavor .. " " .. mode)

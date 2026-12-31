@@ -226,6 +226,7 @@ local function ApplyDockLayout(skipControls)
     end
 
     Selection.LayoutGroupList()
+    if DockUI.groupPreviewBar then EM2.GroupPreview.Layout() end
     RefreshDockContext()
     PlacePositionPopup()
     if DockUI.positionPopup and DockUI.positionPopup:IsShown() then RefreshPositionPopup() end
