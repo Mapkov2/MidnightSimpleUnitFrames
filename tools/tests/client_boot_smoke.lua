@@ -374,5 +374,43 @@ do
     end
 end
 
+if flavor == "Mists" then
+    local env, handlers = world.env, world.core.EventBus.handlers
+    local arena = { enabled = true, showTrinket = false }
+    env.MSUF_DB = { arena = arena }
+    local instance = "none"
+    env.IsInInstance = function() return instance ~= "none", instance end
+    local refresh = world.core.Require("MSUF_ArenaTrinkets_RefreshLayout", "client_boot_smoke")
+    local function enter(where)
+        instance = where
+        local event = handlers.PLAYER_ENTERING_WORLD
+        event.list[event.index.MSUF_ARENA_TRINKET_WORLD].fn("PLAYER_ENTERING_WORLD")
+    end
+    local function listening()
+        local event = handlers.COMBAT_LOG_EVENT_UNFILTERED
+        return event and event.index.MSUF_ARENA_TRINKET_MISTS_LOG
+    end
+    refresh("arena")
+    enter("arena")
+    Check(not listening(), "Mists trinket log subscribed on entry with showTrinket off")
+    arena.showTrinket = nil
+    refresh("arena")
+    Check(listening(), "Mists default trinket did not subscribe in arena")
+    arena.enabled = false
+    refresh("arena")
+    Check(not listening(), "Mists trinket log stayed subscribed with arena frames off")
+    arena.enabled = true
+    refresh("arena")
+    Check(listening(), "Mists trinket log did not resume with arena frames")
+    arena.showTrinket = false
+    refresh("arena")
+    Check(not listening(), "Mists trinket log stayed subscribed after disabling trinkets")
+    arena.showTrinket = true
+    refresh("arena")
+    Check(listening(), "Mists trinket log did not resume with trinkets")
+    enter("none")
+    Check(not listening(), "Mists trinket log stayed subscribed outside the arena")
+end
+
 print(string.format("client_boot_smoke: ok (%s, %d core + %d Options Lua files, 0 chunk failures, %d reviewed unknown globals)",
     flavor, #world.corePaths, #world.optionsPaths, #world:UnknownGlobals()))

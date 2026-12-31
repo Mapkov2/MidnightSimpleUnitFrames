@@ -415,11 +415,8 @@ end
 local function SyncTrinketIcons(allowRequest)
     local active
     if IS_MISTS then
-        -- The combat-log fallback follows the arena instance, not the display
-        -- settings, so the instance is read once here for both.
-        local inArena = InArenaMatch()
-        SyncMistsCombatLog(inArena)
-        active = inArena and ArenaEnabled() and ShowTrinketEnabled()
+        active = InArenaMatch() and ArenaEnabled() and ShowTrinketEnabled()
+        SyncMistsCombatLog(active)
     else
         active = ArenaEnabled() and ShowTrinketEnabled() and InArenaMatch()
     end
@@ -598,11 +595,7 @@ local function SetSubscribed(event, key, wanted)
     end
 end
 
---- Mists only. The combat-log fallback is subscribed while the player is inside
---- an arena instance and released when the player leaves, so raids and the open
---- world never deliver a combat-log event to this module. SyncTrinketIcons calls
---- this from PLAYER_ENTERING_WORLD and every arena event; the live flag keeps
---- those repeat calls comparison-only.
+--- Mists only. Listen in arenas while both arena frames and trinkets are enabled.
 SyncMistsCombatLog = function(wanted)
     if not mistsLogWired or wanted == mistsLogLive then return end
     SetSubscribed("COMBAT_LOG_EVENT_UNFILTERED", "MSUF_ARENA_TRINKET_MISTS_LOG", wanted)
@@ -638,7 +631,7 @@ local function WireEvents()
         events[#events + 1] = { "PVP_MATCH_STATE_CHANGED", "MSUF_ARENA_TRINKET_MATCH" }
     end
     -- COMBAT_LOG_EVENT_UNFILTERED is deliberately absent: on Mists
-    -- SyncMistsCombatLog owns that subscription per arena instance.
+    -- SyncMistsCombatLog owns that subscription.
     mistsLogWired = IS_MISTS
     cooldownEventWired = true
 
