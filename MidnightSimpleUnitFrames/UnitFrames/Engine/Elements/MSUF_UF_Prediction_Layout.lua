@@ -21,24 +21,15 @@ local function NormalizeAnchorMode(mode, fallback)
   return mode
 end
 
-local function AnchorModeReverse(mode, hpReverse)
-  if mode == ABSORB_ANCHOR.LEFT then
+local function ReverseForMode(mode, hpReverse)
+  if mode == FOLLOW_HP or mode == FOLLOW_HP_OVERFLOW then
+    return hpReverse == true
+  elseif mode == ABSORB_ANCHOR.LEFT then
     return false
   elseif mode == ABSORB_ANCHOR.REVERSE_FROM_MAX then
     return hpReverse ~= true
   end
   return true
-end
-
-local function FollowModeReverse(hpReverse)
-  return hpReverse == true
-end
-
-local function ReverseForMode(mode, hpReverse)
-  if mode == FOLLOW_HP or mode == FOLLOW_HP_OVERFLOW then
-    return FollowModeReverse(hpReverse)
-  end
-  return AnchorModeReverse(mode, hpReverse)
 end
 
 -- SetParent resets a frame's strata and level to the new parent's, so this must
@@ -185,25 +176,6 @@ local function EnsureHpGeometryHook(hpBar)
   hpBar:HookScript("OnSizeChanged", OnHpGeometryChanged)
 end
 
--- Extent of the HP bar along the fill axis. Non-positive measurements are
--- cached as nil so the caller's configured fallback still applies, exactly as
--- the previous inline measure did; a later resize re-arms the cache.
-local function HpAlongSize(hpBar, vertical, runtimeWidth)
-  if hpBar._msufPredGeomReady ~= true then
-    local w = hpBar.GetWidth and hpBar:GetWidth()
-    local h = hpBar.GetHeight and hpBar:GetHeight()
-    if not w or w <= 0 then w = nil end
-    if not h or h <= 0 then h = nil end
-    hpBar._msufPredGeomW = w
-    hpBar._msufPredGeomH = h
-    hpBar._msufPredGeomReady = true
-  end
-  if vertical then
-    return hpBar._msufPredGeomH or 1
-  end
-  return hpBar._msufPredGeomW or runtimeWidth or 1
-end
-
 -- Native child clipping can cut off the health bar's own fill at fractional
 -- screen coordinates. Clip the prediction children at the same bounds instead.
 local function PreparePredictionClip(frame, healMode, absorbMode, isolateHealth)
@@ -314,26 +286,49 @@ local function OverflowParent(frame)
   return frame._msufPredictionOverflowClip or frame._msufHealthVisualRoot or frame
 end
 
--- Only the fill endpoint follows the heal. Keep the cross axis relative to HP.
-local function ShieldAnchor(frame, hpBar, heal, height, offsetY)
-  local texture = heal._msufPredictionStatusTexture
-  if not texture then
-    texture = StatusTexture(heal)
-    if not texture then
-      hpBar._msufPredShieldOwner = nil
-      return StatusTexture(hpBar), height, offsetY
-    end
+-- Share the cached HP extent and follow geometry between the painter and its guard.
+local function BarGeometry(frame, hpBar, mode, followBar, height, offsetY)
+  if hpBar._msufPredGeomReady ~= true then
+    local w = hpBar.GetWidth and hpBar:GetWidth()
+    local h = hpBar.GetHeight and hpBar:GetHeight()
+    if not w or w <= 0 then w = nil end
+    if not h or h <= 0 then h = nil end
+    hpBar._msufPredGeomW = w
+    hpBar._msufPredGeomH = h
+    hpBar._msufPredGeomReady = true
   end
-  -- A fixed shield can match HP exactly, so update resize ownership even on a geometry cache hit.
-  if height == 0 and (heal._msufPredictionHeight or 0) > 0 then
+  local vertical = frame._msufPredictionVertical == true
+  local width
+  if vertical then
+    width = hpBar._msufPredGeomH or 1
+  else
+    width = hpBar._msufPredGeomW or frame._msufPredictionFrameWidth or 1
+  end
+  height = height or 0
+  offsetY = offsetY or 0
+  if mode ~= FOLLOW_HP and mode ~= FOLLOW_HP_OVERFLOW then
+    return width, vertical, nil, nil, height, offsetY
+  end
+  if not followBar then
+    local texture = hpBar._msufPredictionStatusTexture or StatusTexture(hpBar)
+    return width, vertical, texture, nil, height, offsetY
+  end
+
+  -- Only the fill endpoint follows the heal. Keep the cross axis relative to HP.
+  local texture = followBar._msufPredictionStatusTexture or StatusTexture(followBar)
+  if not texture then
+    hpBar._msufPredShieldOwner = nil
+    return width, vertical, StatusTexture(hpBar), followBar, height, offsetY
+  end
+  -- A fixed shield can match HP exactly, so update ownership even on a cache hit.
+  if height == 0 and (followBar._msufPredictionHeight or 0) > 0 then
     if hpBar._msufPredShieldOwner ~= frame then hpBar._msufPredShieldOwner = frame end
-    -- Keep the center anchor even before the first positive size notification.
-    if frame._msufPredictionVertical == true then height = hpBar._msufPredGeomW or 1
+    if vertical then height = hpBar._msufPredGeomW or 1
     else height = hpBar._msufPredGeomH or 1 end
   elseif hpBar._msufPredShieldOwner then
     hpBar._msufPredShieldOwner = nil
   end
-  return texture, height, offsetY - (heal._msufPredictionOffsetY or 0)
+  return width, vertical, texture, followBar, height, offsetY - (followBar._msufPredictionOffsetY or 0)
 end
 
 -- hot path: kept whole (perf rule)
@@ -342,20 +337,8 @@ local function LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, heig
   if not (bar and hpBar) then
     return
   end
-  local vertical = frame._msufPredictionVertical == true
-  local width = HpAlongSize(hpBar, vertical, frame._msufPredictionFrameWidth)
-  height = height or 0
-  offsetY = offsetY or 0
-  local follow
-  if mode == FOLLOW_HP or mode == FOLLOW_HP_OVERFLOW then
-    if followBar then
-      follow, height, offsetY = ShieldAnchor(frame, hpBar, followBar, height, offsetY)
-    else
-      follow = hpBar._msufPredictionStatusTexture or StatusTexture(hpBar)
-    end
-  else
-    followBar = nil
-  end
+  local width, vertical, follow, followBar, height, offsetY =
+    BarGeometry(frame, hpBar, mode, followBar, height, offsetY)
   local anchorTarget = follow or hpBar
   local parent = frame._msufPredictionClip or hpBar
   if mode == FOLLOW_HP_OVERFLOW then
@@ -470,53 +453,45 @@ local function LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, heig
   end
 end
 
--- hot path: kept whole (perf rule)
-local function PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck)
+-- Keep cache hits in the event entry point. On a miss, pass the original
+-- settings to the painter so the heal offset is subtracted only once.
+local function LayoutBarIfNeeded(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck, checkOnly)
   local hpBar = frame and (frame.hpBar or frame.Health)
   if not (bar and hpBar) then
-    return false
+    if checkOnly then return false end
+    return
   end
-  local vertical = frame._msufPredictionVertical == true
-  local width = HpAlongSize(hpBar, vertical, frame._msufPredictionFrameWidth)
-  height = height or 0
-  offsetY = offsetY or 0
-  local follow
-  if mode == FOLLOW_HP or mode == FOLLOW_HP_OVERFLOW then
-    if followBar then
-      follow, height, offsetY = ShieldAnchor(frame, hpBar, followBar, height, offsetY)
-    else
-      follow = hpBar._msufPredictionStatusTexture or StatusTexture(hpBar)
-    end
-  else
-    followBar = nil
-  end
+  local width, vertical, follow, source, thickness, shift =
+    BarGeometry(frame, hpBar, mode, followBar, height, offsetY)
   local anchorTarget = follow or hpBar
   local parent = (mode == FOLLOW_HP_OVERFLOW) and OverflowParent(frame) or frame._msufPredictionClip or hpBar
+  local current
   if bar._msufPredictionMode ~= mode
     or bar._msufPredictionReverse ~= reverse
-    or bar._msufPredictionFollowBar ~= followBar
+    or bar._msufPredictionFollowBar ~= source
     or bar._msufPredictionAnchorTarget ~= anchorTarget
     or bar._msufPredictionWidth ~= width
     or bar._msufPredictionParent ~= parent
     or bar._msufPredictionLevelOffset ~= levelOffset
-    or bar._msufPredictionHeight ~= height
-    or bar._msufPredictionOffsetY ~= offsetY
+    or bar._msufPredictionHeight ~= thickness
+    or bar._msufPredictionOffsetY ~= shift
     or bar._msufPredictionVertical ~= vertical
     or bar._msufReverseFill ~= reverse then
-    return false
+    current = false
+  elseif skipLayerCheck == true and bar._msufFrameLevel ~= nil then
+    current = true
+  else
+    current = (not bar.GetParent or bar:GetParent() == parent)
+      and PredictionLayerCurrent(frame, hpBar, bar, levelOffset)
   end
-  if skipLayerCheck == true and bar._msufFrameLevel ~= nil then
-    return true
+  if checkOnly then return current end
+  if not current then
+    LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY)
   end
-  return (not bar.GetParent or bar:GetParent() == parent)
-    and PredictionLayerCurrent(frame, hpBar, bar, levelOffset)
 end
 
-local function LayoutBarIfNeeded(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck)
-  if PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck) then
-    return
-  end
-  LayoutBar(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY)
+local function PredictionLayoutCurrent(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck)
+  return LayoutBarIfNeeded(frame, bar, levelOffset, mode, reverse, followBar, height, offsetY, skipLayerCheck, true)
 end
 
 local function LayoutHealAbsorbBar(frame, bar, levelOffset, hpReverse, mode, height, offsetY)
@@ -532,10 +507,8 @@ local function LayoutHealAbsorbBar(frame, bar, levelOffset, hpReverse, mode, hei
     return LayoutBar(frame, bar, levelOffset, mode, ReverseForMode(mode, hpReverse), nil, height, offsetY)
   end
   local parent = frame._msufPredictionClip or hpBar
-  local hpTexture = StatusTexture(hpBar) or hpBar
-  local vertical = frame._msufPredictionVertical == true
-  -- Cached along-axis extent, as in LayoutBar.
-  local width = HpAlongSize(hpBar, vertical, frame._msufPredictionFrameWidth)
+  local hpTexture = hpBar._msufPredictionStatusTexture or StatusTexture(hpBar) or hpBar
+  local width, vertical = BarGeometry(frame, hpBar)
   local reverse = hpReverse ~= true
 
   local layoutCurrent = bar._msufHealAbsorbAnchorTarget == hpTexture
