@@ -7,6 +7,95 @@ local function Check(ok, message)
     assert(ok, message)
     checks = checks + 1
 end
+-- Gameplay history applies can reuse a frame that missed plate and zoom changes.
+if arg[3] == "positions" and (arg[2] or "Mainline") == "Mainline" then
+    local w = World.New(root, "Mainline")
+    local e, h = w.env, w.widgets
+    e.MAX_BOSS_FRAMES = 5
+    e.TotemFrame = e.CreateFrame("Frame", "TotemFrame", e.UIParent)
+    local function Plate()
+        local plate = e.CreateFrame("Frame", nil, e.UIParent)
+        plate:SetSize(120, 20)
+        plate.UnitFrame = e.CreateFrame("Frame", nil, plate)
+        plate:Show()
+        return plate
+    end
+    local a, b = Plate(), Plate()
+    local current, zoom, reads = a, 5, 0
+    e.C_NamePlate = { GetNamePlateForUnit = function(unit) if unit == "player" then return current end end }
+    e.GetCVar = function(key) if key == "cameraDistanceMaxZoomFactor" then return "2" end end
+    e.GetCVarBool = function(key) return key == "nameplateShowSelf" end
+    e.GetCameraZoom = function() reads = reads + 1 return zoom end
+    e.CameraZoomIn = function(delta) zoom = zoom - delta end
+    e.CameraZoomOut = function(delta) zoom = zoom + delta end
+    e.UnitAffectingCombat = function(unit) return unit == "player" and h:IsInCombat() end
+    w:Boot()
+    Check(not w:FirstFailure(), "crosshair graph failed")
+    local M = assert(w.core.MSUF2 or w.options.MSUF2)
+    local page = M.AdvancedPage
+    local function Drain()
+        local frame = w.core.Scheduler.frame
+        for i = 1, 25 do
+            local update = frame:GetScript("OnUpdate")
+            if not update and #h.timers == 0 then
+                assert(#w.reported == 0, w.reported[1])
+                return
+            end
+            h:AdvanceTime(1 / 60)
+            if update then update(frame, 1 / 60) end
+            h:RunTimers(100)
+        end
+        error("crosshair apply did not settle")
+    end
+    local function Toggle(value)
+        page.SetValue(page.Gameplay(), "enableCombatCrosshair", value, M.ApplyGameplay)
+        Drain()
+        Check(page.Gameplay().enableCombatCrosshair == value, "crosshair toggle lost")
+    end
+    w.core.MSUF_EnsureGameplayDefaults()
+    Toggle(true)
+    local f
+    for _, frame in ipairs(h.frames) do
+        if frame.frameName == "MSUF_CombatCrosshairFrame" then f = frame end
+    end
+    local function Point(target, y, label)
+        local _, anchor, _, _, offset = f:GetPoint(1)
+        Check(anchor == target and offset == y, label)
+    end
+    Point(a.UnitFrame, -18, "initial near anchor")
+    e.CameraZoomOut(20)
+    Drain()
+    Check(select(5, f:GetPoint(1)) ~= -18, "enabled zoom ignored")
+    e.CameraZoomIn(20)
+    Drain()
+    Point(a.UnitFrame, -18, "enabled zoom back")
+    e.CameraZoomOut(20)
+    Drain()
+    local before = reads
+    Toggle(false)
+    e.CameraZoomIn(20)
+    Drain()
+    Check(reads == before and not f:IsShown(), "disabled zoom updated crosshair")
+    Toggle(true)
+    w:EnterCombat()
+    Drain()
+    Point(a.UnitFrame, -18, "re-enabled crosshair kept old zoom")
+    Check(f:IsShown() and reads == before + 1, "expected one resync through combat entry")
+    w:LeaveCombat()
+    Drain()
+    Toggle(false)
+    a:Hide()
+    current = b
+    w:FireEvent("NAME_PLATE_UNIT_ADDED", "player")
+    Drain()
+    Toggle(true)
+    Point(b.UnitFrame, -18, "re-enabled crosshair kept old plate")
+    Toggle(false)
+    current = nil
+    Toggle(true)
+    Point(e.UIParent, -20, "missing personal plate must center crosshair")
+end
+
 -- Native position popups: core-only first open, real setters and shared history.
 if arg[3] == "positions" or arg[3] == "popup-skin" then
     local flavor = arg[2] or "Mainline"

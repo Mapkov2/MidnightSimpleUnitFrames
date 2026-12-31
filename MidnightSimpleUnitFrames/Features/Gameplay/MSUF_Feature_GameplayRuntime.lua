@@ -777,6 +777,9 @@ local function EnsureCombatCrosshair()
 
             crosshairEventFrame:SetScript("OnEvent", MSUF_CombatCrosshair_OnEvent)
         end
+    elseif not crosshairFrame._msufCrosshairEnabled then
+        -- Zoom and personal plate changes were ignored while disabled.
+        AnchorCombatCrosshair()
     end
 
     local thickness = Clamp(g.crosshairThickness or 2, 1, 10)
@@ -1079,6 +1082,7 @@ local function ApplyCombatCrosshair(g)
         DisableCrosshairRangeCheck()
 
         if crosshairFrame then
+            crosshairFrame._msufCrosshairEnabled = false
             crosshairFrame:Hide()
         end
     end
