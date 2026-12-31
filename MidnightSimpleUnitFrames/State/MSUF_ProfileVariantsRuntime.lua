@@ -107,6 +107,13 @@ function Variants.Replace(db,schema)
     if Variants.NoteAuraVariantEdit then Variants.NoteAuraVariantEdit(db, clean) end
     db.profileVariants=clean
     if db==MSUF_DB then
+        -- Reusing a deleted name must not reactivate its old selection.
+        local manual, equipped = Variants.GetSelection()
+        local keepManual = manual and clean and Variants.Find(db, manual) and manual
+        local keepEquipped = equipped and clean and Variants.Find(db, equipped) and equipped
+        if keepManual ~= manual or keepEquipped ~= equipped then
+            Variants.ExchangeSelection(keepManual, keepEquipped)
+        end
         signature=nil
         MSUF.ProfileRuntime.Apply("PROFILE_VARIANTS_EDIT",false)
     end

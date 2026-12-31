@@ -56,4 +56,26 @@ assert(not captured, "expanded full snapshot exceeded its budget")
 assert(restored == copies, "compact input was rejected before reconstruction")
 print(flavor, "sparse", #sparse, "profiles", restored, "expanded-min", (single.validation.bytes - 1024) * copies)
 assert(store._pre70ProfileBackup == nil and H.Literal(store) == sparse, "expanded size rejection changed input")
+-- Deleting a selection ends its ownership even when the name is reused.
+local V = ns.ProfileVariants
+local base = V.BaseSnapshot(profile, true).player.width
+for _, mode in ipairs({ "manual", "equipment" }) do
+    local schema = { version = 1, entries = { { name = "Wide", hotkey = 2, conditions = { manual = true },
+        patch = { { path = { "player", "width" }, value = base + 50 } } } } }
+    if mode == "equipment" then assert(V.ApplyEquipmentVariant("Wide")) end
+    assert(not V.Replace(profile, { version = 0, entries = {} }))
+    assert(V.Replace(C.Copy(profile), nil))
+    assert(V.Replace(profile, schema))
+    local manual, equipped = V.GetSelection()
+    assert(profile.player.width == base + 50 and (mode == "manual" and manual == "Wide"
+        or mode == "equipment" and equipped == "Wide"), "edit lost the surviving " .. mode .. " selection")
+    local empty = { version = 1, entries = {} }
+    if mode == "equipment" then empty = nil end
+    assert(V.Replace(profile, empty))
+    assert(profile.player.width == base)
+    assert(V.Replace(profile, schema))
+    assert(profile.player.width == base, "recreated variant inherited the deleted " .. mode .. " selection")
+    env.MSUF_ToggleProfileVariant(2)
+    assert(profile.player.width == base + 50 and V.GetManual() == "Wide", "first press did not enable the replacement")
+end
 print("profile_rollback_guards_smoke: " .. flavor .. " variant-edit ownership / expanded snapshot bound ok")
