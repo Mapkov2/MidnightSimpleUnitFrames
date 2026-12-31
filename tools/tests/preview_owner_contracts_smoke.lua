@@ -26,7 +26,7 @@ local function Watch(owner, key, name)
         return factory(...)
     end
 end
-local mw = Open(root, "Mainline", { open = false, beforeCore = function(world)
+local mw = Open(root, arg[2] or "Mainline", { open = false, beforeCore = function(world)
     world.env.GetMirrorTimerInfo = function() return "UNKNOWN" end
     world.env.GetMirrorTimerProgress = function() return 0 end
     local load = world.LoadFile
@@ -43,6 +43,29 @@ local mw = Open(root, "Mainline", { open = false, beforeCore = function(world)
         return load(self, path, addon, ns)
     end
 end })
+-- The Colors strip requests the regular and full samples by value. Rune paint reads each cooldown.
+do
+    local preview, spec = mw.M.ClassPowerPreview, assert(mw.M.ClassPowerPreviewSpecs.deathknight_runes)
+    local sample = {}
+    local function CheckRunes(value, elapsed, animated, full)
+        preview.SceneValues(sample, spec, value, elapsed, animated)
+        assert(sample.maximum == 6 and sample.count == (full and 6 or 3), "wrong ready count for rune preview")
+        for i = 1, 6 do
+            local rune = sample.runes[i]
+            local ready = full or i % 2 == 1
+            assert(rune.ready == ready and (rune.start == 0) == ready and rune.duration == spec.runeDuration,
+                "wrong preview cooldown for rune " .. i)
+        end
+    end
+    CheckRunes(spec.value, nil, false, false)
+    local runes = sample.runes
+    CheckRunes(spec.segments, nil, false, true)
+    -- At the wave peak the independent cooldowns still own the animated sample.
+    CheckRunes(spec.segments, 2.6, true, false)
+    CheckRunes(spec.segments, nil, false, true)
+    CheckRunes(nil, nil, nil, false)
+    assert(sample.runes == runes, "rune preview replaced its cooldown buffer")
+end
 local checks = 0
 -- The plan owns status availability. Presentation consumes the resulting layers.
 assert(type(captured.GroupPlan.args[2].StatusAvailable) == "function"

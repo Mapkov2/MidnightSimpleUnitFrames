@@ -81,7 +81,7 @@ function CP.SceneStatic(sample, spec, class)
     sample.charged = spec.chargedSlots
     return sample
 end
-local function SceneRunes(out, spec, elapsed, animated)
+local function SceneRunes(out, spec, elapsed, animated, full)
     local runes = out.runes
     if not runes then
         runes = {}
@@ -98,7 +98,7 @@ local function SceneRunes(out, spec, elapsed, animated)
         end
         rune.duration = total
         local remaining, cooled = RUNE_PREVIEW_REMAINING[i], nil
-        if remaining then
+        if remaining and not full then
             cooled = animated and (((tonumber(elapsed) or 0) + (RUNE_PREVIEW_OFFSET[i] or 0)) % (total + RUNE_PREVIEW_READY_HOLD))
                 or (total - remaining)
             if cooled >= total then cooled = nil end
@@ -114,7 +114,7 @@ function CP.SceneValues(out, spec, value, elapsed, animated)
     out.partial = nil
     if mode == "rune" then
         out.maximum = 6
-        out.count = SceneRunes(out, spec, elapsed, animated)
+        out.count = SceneRunes(out, spec, elapsed, animated, not animated and value == out.maximum)
     elseif mode == "aura_single" then
         out.maximum = floor(tonumber(spec.fragments) or 5)
         out.count = floor(value * out.maximum + 0.5)
