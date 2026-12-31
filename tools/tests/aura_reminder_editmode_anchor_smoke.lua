@@ -118,6 +118,20 @@ if core.Client.IsClassic then
     return
 end
 local item = Model.CustomContainer("player", 1, true)
+do
+    local bind = Model.SetCustomContainerReminderEnchantItem
+    local saved = item.reminderEnchantItem
+    assert(bind("player", 1, "243734") and item.reminderEnchantItem == 243734)
+    for _, text in ipairs({ "0", "000", " 0 ", "item:0" }) do
+        local changed, reason = bind("player", 1, text)
+        assert(changed == false and reason == "invalid" and item.reminderEnchantItem == 243734,
+            "invalid item replaced binding: " .. text)
+    end
+    assert(bind("player", 1, "") and item.reminderEnchantItem == nil, "empty input should clear binding")
+    assert(bind("player", 1, "item:243734") and item.reminderEnchantItem == 243734)
+    assert(bind("player", 1, "  ") and item.reminderEnchantItem == nil, "blank input should clear binding")
+    item.reminderEnchantItem = saved
+end
 item.enabled = true
 item.spellIDs = "17, 18, 19, 20, 21"
 item.placed.reminderEnabled = true

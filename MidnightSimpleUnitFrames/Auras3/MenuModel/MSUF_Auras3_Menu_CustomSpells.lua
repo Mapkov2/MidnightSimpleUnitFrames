@@ -366,8 +366,7 @@ function Factories.CustomSpells(A3, Model, Schema, Common)
             return true
         end
         local itemID = ItemIDFromInput(text) or tonumber(text:match("^(%d+)$"))
-        if not itemID then return false, "invalid" end
-        itemID = math_floor(itemID + 0.5)
+        if not itemID or itemID <= 0 then return false, "invalid" end
         if item.reminderEnchantItem == itemID then return false, "unchanged" end
         item.reminderEnchantItem = itemID
         return true
