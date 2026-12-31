@@ -190,13 +190,19 @@ local function ReadPreviewCastbarSize(unit, g)
         tonumber(ReadG("castbarGlobalHeight", fallbackH)) or fallbackH)
 end
 local function BeginShake(self, strength, interrupted)
-    self.shakeStrength = max(0, tonumber(strength) or tonumber(ReadG("castbarShakeStrength", 8)) or 8)
-    self.shakeStart = GetTime and GetTime() or 0
-    self.shakeUntil = self.shakeStart + 0.36
+    local now = GetTime and GetTime() or 0
     if interrupted then
         local duration = max(0, min(5, tonumber(ReadG("castbarInterruptFeedbackDuration", 0.5)) or 0.5))
-        self.interruptUntil = self.shakeStart + duration
+        self.interruptUntil = now + duration
+        -- Interrupt colour and duration are independent of motion. The strength slider auditions it directly.
+        if not ReadGBool("castbarInterruptShake", true) then
+            self.shakeUntil = nil
+            self:SetRowOffset(0)
+            return
+        end
     end
+    self.shakeStrength = max(0, tonumber(strength) or tonumber(ReadG("castbarShakeStrength", 8)) or 8)
+    self.shakeStart, self.shakeUntil = now, now + 0.36
 end
 local function PreviewSetRowOffset(self, x)
     -- OnUpdate asks every frame; re-anchor only when the shake moved the row.
