@@ -314,6 +314,15 @@ DB(sender).auras3.shared.iconSize = 37
 DB(sender).player.width = 239
 DB(sender).gf_party.ciSlotTL = "custom"
 DB(sender).gf_party.ciCustomTL = { spells = sourceSpell }
+DB(sender).gf_party.auras.buff.blacklist = {
+    spells = { ["1459"] = true, ["21562"] = true, ["774"] = true },
+    rankFamilySpellIDs = {
+        [1459] = true, ["21562"] = true, ["0774"] = true, [774] = false, ["774"] = false, ["#774"] = true,
+        ["0139"] = true, [139] = false,
+    },
+}
+local pairedRanks = DB(sender).gf_mythicraid.auras.buff.blacklist.rankFamilySpellIDs
+pairedRanks["01459"], pairedRanks[1459] = true, false
 local initial = Export(sender)
 local decoded = assert(API(sender).MSUF_TryDecodeCompactString(initial))
 assert(decoded.msuf6.auraClient == source, "missing full export client")
@@ -326,6 +335,43 @@ for _, target in ipairs(clients) do
         assert(List(same)[sourceSpell] == true and DB(same)[key] == nil)
 
         local model = same.core.MSUF_Auras3.MenuModel
+        -- A manual re-add must not inherit the imported preset's rank matching.
+        local party = DB(same).gf_party.auras.buff.blacklist
+        local family = party.rankFamilySpellIDs
+        assert(party.spells["1459"] and family[1459] and not family["1459"])
+        assert(model.RemoveGroupBlacklistSpell("party", "buff", "1459"))
+        assert(model.AddGroupBlacklistSpell("party", "buff", "1459"))
+        assert(party.spells["1459"] and not family[1459] and not family["1459"], "manual ID kept preset matching")
+        if same.core.Client.IsClassic then
+            assert(model.AddGroupBlacklistSpell("party", "buff", "1459", true) and family["1459"])
+            family[1459] = true
+            assert(model.RemoveGroupBlacklistSpell("party", "buff", 1459))
+            assert(not family[1459] and not family["1459"], "duplicate rank marker survived")
+        end
+        assert(party.spells["774"] and family["0774"] == true and family[774] == false and family["774"] == false)
+        assert(not model.AddGroupBlacklistSpell("party", "buff", "774") and family["0774"] == true)
+        assert(model.RemoveGroupBlacklistSpell("party", "buff", "774"))
+        assert(family["0774"] == nil, "padded rank marker survived removal")
+        assert(family[774] == false and family["774"] == false and family["#774"] == true, "unrelated or disabled marker lost")
+        assert(model.AddGroupBlacklistSpell("party", "buff", "774"))
+        assert(party.spells["774"] and family["0774"] == nil and family[774] == false and family["774"] == false)
+        if same.core.Client.IsClassic then
+            assert(model.AddGroupBlacklistSpell("party", "buff", "774", true))
+            assert(family["774"] == true and family[774] == false, "preset did not restore rank matching")
+        end
+        assert(party.spells["21562"] and family["21562"], "removal changed another preset")
+        assert(not model.AddGroupBlacklistSpell("party", "buff", "21562") and family["21562"] == true)
+        assert(model.RemoveGroupBlacklistSpell("party", "buff", "21562"))
+        assert(model.RemoveGroupBlacklistSpell("party", "buff", "774"))
+        assert(not party.spells["139"] and family["0139"] == true and family[139] == false)
+        assert(model.AddGroupBlacklistSpell("party", "buff", "139"))
+        assert(party.spells["139"] and family["0139"] == nil and family[139] == false, "manual add inherited an orphan rank")
+        if same.core.Client.IsClassic then
+            assert(not same.core.MSUF_Auras3.ClassicFeatures.ActiveRankFamilyNames(party))
+            assert(model.AddGroupBlacklistSpell("party", "buff", "139", true) and family["139"] == true)
+            assert(not model.AddGroupBlacklistSpell("party", "buff", "139") and family["139"] == true)
+        end
+
         local lists = DB(same).auras3.perUnit.target.blacklist
         local buffs, debuffs = lists.buffs.spells, lists.debuffs.spells
         assert(buffs[1459] and not buffs["1459"] and debuffs[1459] and debuffs["1459"])
@@ -353,12 +399,36 @@ for _, target in ipairs(clients) do
             local mythic = DB(same).gf_mythicraid.auras[lane].blacklist
             local id = model.GroupBlacklistEntries("raid", lane)[1].value
             assert(raid.spells[id] and raid.rankFamilySpellIDs == true and mythic.spells[id] and mythic.rankFamilySpellIDs[id])
+            local markers = mythic.rankFamilySpellIDs
+            if lane == "buff" then assert(markers["01459"] == true and markers[1459] == false) end
             local beforeRaid, beforeMythic = revision("raid"), revision("mythicraid")
             assert(model.RemoveGroupBlacklistSpell("raid", lane, id))
             assert(raid.spells[id] == nil and raid.rankFamilySpellIDs == true)
             assert(mythic.spells[id] == nil and mythic.rankFamilySpellIDs[id] == nil)
             assert(revision("raid") ~= beforeRaid and revision("mythicraid") ~= beforeMythic)
             assert(not model.RemoveGroupBlacklistSpell("raid", lane, id))
+            if lane == "buff" then
+                assert(model.AddGroupBlacklistSpell("raid", lane, id))
+                assert(raid.spells[id] and raid.rankFamilySpellIDs == true and mythic.spells[id])
+                assert(markers["01459"] == nil and markers[1459] == false and markers[id] == nil)
+                -- Only Raid has the spell, but its paired list still has the preset marker.
+                mythic.spells[id], markers["01459"] = nil, true
+                assert(model.RemoveGroupBlacklistSpell("raid", lane, id))
+                assert(not raid.spells[id] and not mythic.spells[id])
+                assert(model.AddGroupBlacklistSpell("raid", lane, id))
+                assert(raid.spells[id] and mythic.spells[id] and raid.rankFamilySpellIDs == true)
+                assert(markers["01459"] == nil and markers[1459] == false, "paired manual add inherited an orphan rank")
+                if same.core.Client.IsClassic then
+                    assert(not same.core.MSUF_Auras3.ClassicFeatures.ActiveRankFamilyNames(mythic))
+                end
+                raid.spells[id], markers["01459"] = nil, true
+                assert(model.AddGroupBlacklistSpell("raid", lane, id))
+                assert(raid.spells[id] and mythic.spells[id] and markers["01459"] == true, "paired duplicate lost its preset")
+            else
+                mythic.spells[id], markers[id] = true, false
+                assert(model.RemoveGroupBlacklistSpell("raid", lane, id))
+                assert(mythic.spells[id] == nil and markers[id] == false, "disabled raw marker lost")
+            end
         end
 
         -- A temporary root switch must not turn a missing lane override into a saved opt-in.

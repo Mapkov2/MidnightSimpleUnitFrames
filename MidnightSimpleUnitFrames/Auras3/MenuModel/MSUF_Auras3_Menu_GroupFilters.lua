@@ -333,8 +333,16 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         end
     end
 
-    local function EnsureGroupBlacklistSpells(kind, groupKey, create)
-        return EnsureBlacklistSpells(GroupAuraGroup(kind, groupKey), create)
+    local function ClearGroupRankMarkers(ranks, spellID, raw)
+        if type(ranks) ~= "table" then return end
+        if spellID then
+            -- Classic rank matching also accepts padded numeric keys.
+            for key, enabled in pairs(ranks) do
+                if enabled == true and tonumber(key) == spellID then ranks[key] = nil end
+            end
+        elseif ranks[raw] == true then
+            ranks[raw] = nil
+        end
     end
 
     local function MigrateLegacyGroupBlacklistCategories(scope, groupKey)
@@ -376,10 +384,13 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         local changed = false
         local a, b = GroupScopeKinds(scope)
         local function write(kind)
-            local spells = EnsureGroupBlacklistSpells(kind, groupKey, true)
-            if spells then
-                changed = AddBlacklistSpellToList(GroupAuraGroup(kind, groupKey).blacklist, key, preset) or changed
-            end
+            local group = GroupAuraGroup(kind, groupKey)
+            EnsureBlacklistSpells(group, true)
+            local list = group.blacklist
+            if not AddBlacklistSpellToList(list, key, preset) then return end
+            changed = true
+            -- An imported list can have a preset marker without a matching spell.
+            if preset ~= true then ClearGroupRankMarkers(list.rankFamilySpellIDs, spellID) end
         end
         write(a)
         if b then write(b) end
@@ -414,8 +425,7 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
             end
             if removed then
                 changed = true
-                local ranks = group.blacklist.rankFamilySpellIDs
-                if type(ranks) == "table" then ranks[spellID and tostring(spellID) or raw] = nil end
+                ClearGroupRankMarkers(group.blacklist.rankFamilySpellIDs, spellID, raw)
             end
         end
         remove(a)
