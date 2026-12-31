@@ -23,6 +23,362 @@ local h = Harness.New(root, flavor, { beforeBoot = function(world)
     env.UnitIsAFK = function(unit) return afk and unit == observedUnit end
 end })
 local GF, forever = h.GF, flavor == "Forever"
+if flavor == "Mainline" then
+    local menu = dofile(root .. "/tools/tests/menu_core_world.lua")
+    local token = { player = "P", focus = "A", target = "B", focustarget = "B", targettarget = "X" }
+    local away, awayE, scans = false, false, 0
+    local maskedGUID, maskedAFK
+    local function FromLedger()
+        return debug.getinfo(3, "S").source:find("MSUF_UF_Elements_StatusAFKTimer.lua", 1, true)
+    end
+    local w = Harness.New(root, flavor, { beforeBoot = function(host)
+        menu.InstallNativeUnitInputs(host.world)
+        menu.InstallEmptyAuraContainer(host.world)
+        local env = host.env
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitExists = function(unit)
+            if unit == "raid40" and FromLedger() then
+                scans = scans + 1
+            end
+            return token[unit] ~= nil
+        end
+        env.UnitIsUnit = function(a, b) return token[a] ~= nil and token[a] == token[b] end
+        env.UnitGUID = function(unit)
+            if maskedGUID and unit == "focustarget" and FromLedger() then maskedGUID = maskedGUID + 1 end
+            return token[unit] and "Player-1-0000000" .. token[unit]
+        end
+        env.UnitName = function(unit) return token[unit], nil end
+        env.UnitIsAFK = function(unit)
+            if maskedAFK and unit == "focustarget" and FromLedger() then maskedAFK = maskedAFK + 1 end
+            return (away and token[unit] == "B") or (awayE and token[unit] == "E")
+        end
+        env.UnitIsConnected, env.UnitIsPlayer, env.UnitIsVisible = env.UnitExists, env.UnitExists, env.UnitExists
+        env.UnitIsDeadOrGhost = function() return false end
+        env.UnitIsDead, env.UnitIsGhost, env.UnitIsDND = env.UnitIsDeadOrGhost, env.UnitIsDeadOrGhost, env.UnitIsDeadOrGhost
+        env.IsInInstance = function() return false, "none" end
+        local dispatch = host.Event
+        function host:Event(event, ...)
+            if event == "PLAYER_LOGIN" then
+                local db = self.UF.Config.GetDB()
+                for _, conf in ipairs({ db.focustarget, db.targettarget }) do
+                    conf.enabled, conf.statusAFKTimerEnabled, conf.statusDeadTextEnabled = true, true, true
+                end
+                self.UF.Config.Refresh()
+            end
+            return dispatch(self, event, ...)
+        end
+    end })
+    local function Settle()
+        for _ = 1, 4 do
+            w:RunTimers()
+            local scheduler = w.core.Scheduler.frame
+            local update = scheduler and scheduler:GetScript("OnUpdate")
+            if update then update(scheduler, 1 / 60) end
+        end
+    end
+    local dependent, ledger = assert(w.UF.frames.focustarget), w.core.UFAFKTimer
+    -- The shared client leaves RegisterUnitWatch inert.
+    local second = assert(w.UF.frames.targettarget)
+    local function UnitWatch(frame, shown)
+        if frame:IsShown() ~= shown then
+            frame:SetShown(shown)
+            frame:GetScript(shown and "OnShow" or "OnHide")(frame)
+        end
+        assert(frame._msufCoreVisible == shown, "unit watch did not update Core visibility")
+    end
+    UnitWatch(dependent, true)
+    UnitWatch(second, true)
+    w:Event("PLAYER_ENTERING_WORLD")
+    w:Event("PLAYER_FOCUS_CHANGED")
+    w:Event("PLAYER_TARGET_CHANGED")
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    assert(dependent:IsShown() and dependent._msufCoreVisible and dependent._msufDependentEventAlias == "target")
+    away = true
+    w:Event("PLAYER_FLAGS_CHANGED", "target")
+    Settle()
+    local text = assert(dependent.statusAFKTimerText)
+    assert(text:IsShown() and text:GetText() == "<1m")
+    local function ActiveTicker()
+        for _, ticker in ipairs(w.widgets.tickers) do
+            if not ticker.cancelled and ticker.delay == 10 and
+                debug.getinfo(ticker.callback, "S").source:find("MSUF_UF_Elements_StatusAFKTimer.lua", 1, true) then
+                return ticker
+            end
+        end
+    end
+    local function Tick(seconds, expected, region)
+        region = region or text
+        w.widgets:AdvanceTime(seconds)
+        local ticker = assert(ActiveTicker(), "no active AFK ticker")
+        ticker.callback()
+        Settle()
+        assert(region:IsShown() and region:GetText() == expected, "wrong visible AFK duration")
+    end
+    Tick(70, "1m")
+    token.focus = "D"
+    w:Event("PLAYER_FOCUS_CHANGED")
+    Settle()
+    assert(ledger.ResolveText("focustarget") == "1m", "direct target failed to preserve the stamp")
+    token.target = "C"
+    w:Event("PLAYER_TARGET_CHANGED")
+    Settle()
+    assert(dependent:IsShown() and w.env.UnitIsAFK("focustarget"))
+    assert(ledger.ResolveText("focustarget") == "1m", "losing the target alias erased the focus target's AFK start")
+    Tick(60, "2m")
+    token.focustarget = "E"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    assert(not text:IsShown(), "the replacement focus target kept the timer")
+    token.focustarget = "B"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    assert(not ledger.ResolveText("focustarget") and not text:IsShown(),
+        "the last dependent lost B but the old AFK start returned")
+    local function FreshStart()
+        away, token.target = false, "B"
+        w:Event("PLAYER_TARGET_CHANGED")
+        Settle()
+        away = true
+        w:Event("PLAYER_FLAGS_CHANGED", "target")
+        Settle()
+        token.target = "C"
+        w:Event("PLAYER_TARGET_CHANGED")
+        Settle()
+        assert(ledger.ResolveText("focustarget") == "<1m" and text:IsShown(), "fresh AFK start missing")
+    end
+    FreshStart()
+    token.focus, token.focustarget = "A", nil
+    w:Event("PLAYER_FOCUS_CHANGED")
+    token.target = "B"
+    w:Event("PLAYER_TARGET_CHANGED")
+    assert(not ledger.ResolveText("target"), "a returning player kept an unobserved AFK start")
+    token.focus, token.focustarget = "D", "B"
+    w:Event("PLAYER_FOCUS_CHANGED")
+    Settle()
+    FreshStart()
+    w:SetRaid(40)
+    for i = 1, 40 do token["raid" .. i] = i == 1 and "P" or "R" .. i end
+    local function Health(value)
+        w.core.UFStatusRuntime.UpdateStatusText(dependent, dependent.MSUFSpec.status, "UNIT_HEALTH", value)
+    end
+    maskedGUID, maskedAFK = 0, 0
+    for _ = 1, 3 do Health(0) end
+    assert(maskedGUID <= 3 and maskedAFK <= 3, "repeated masks reread identity or flags")
+    maskedGUID, maskedAFK = nil, nil
+    assert(dependent._msufStatusTextValue == "DEAD" and not text:IsShown(), "DEAD did not mask the AFK timer")
+    Health(100)
+    assert(text:IsShown() and text:GetText() == "<1m", "unmasking the same B lost its start")
+    Health(0)
+    assert(scans == 0, "masking an unchanged player rescanned the raid")
+    token.focustarget = "E"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    token.focustarget = "B"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    assert(not ledger.ResolveText("focustarget") and not text:IsShown(), "already hidden timer revived a stale AFK start")
+    assert(scans == 1, "losing the masked player must prune once")
+    local function RapidReturn(mask)
+        FreshStart()
+        if mask then Health(0) end
+        scans, token.focustarget = 0, "E"
+        w:Event("UNIT_TARGET", "focus")
+        token.focustarget = "B"
+        w:Event("UNIT_TARGET", "focus")
+        Settle()
+        if mask then Health(100) end
+        assert(not ledger.ResolveText("focustarget") and not text:IsShown(), "two queued edges revived B's AFK start")
+        assert(scans == 1, "rapid replacement must prune once")
+    end
+    RapidReturn(false)
+    RapidReturn(true)
+    FreshStart()
+    scans, token.focustarget = 0, "E"
+    w:Event("UNIT_TARGET", "focus")
+    token.target = "B"
+    w:Event("PLAYER_TARGET_CHANGED")
+    Settle()
+    assert(scans == 1 and not ledger.ResolveText("target"), "a direct reacquisition revived a lost start")
+    token.focustarget = "B"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    FreshStart()
+    token.targettarget = "B"
+    w:Event("UNIT_TARGET", "target")
+    Settle()
+    assert(second.statusAFKTimerText:IsShown())
+    scans, token.focustarget = 0, "E"
+    w:Event("UNIT_TARGET", "focus")
+    token.focustarget = "B"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    assert(scans == 0 and ledger.ResolveText("targettarget") == "<1m", "rapid handoff lost B or scanned the raid")
+    FreshStart()
+    scans, token.focustarget = 0, "E"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    assert(scans == 0 and ledger.ResolveText("targettarget") == "<1m", "dependent handoff lost B or scanned the raid")
+    local function FocusHandoff(focus, unitFirst)
+        token.focustarget = "B"
+        w:Event("UNIT_TARGET", "focus")
+        Settle()
+        FreshStart()
+        scans, token.focus, token.focustarget = 0, focus, "E"
+        if unitFirst then
+            w:Event("UNIT_TARGET", "focus")
+            assert(scans == 0, "a proven handoff swept the raid before the focus event")
+        end
+        w:Event("PLAYER_FOCUS_CHANGED")
+        if not unitFirst then w:Event("UNIT_TARGET", "focus") end
+        Settle()
+        assert(scans == 1, "paired target and focus events must sweep the raid once")
+        assert(ledger.ResolveText("targettarget") == "<1m" and second.statusAFKTimerText:IsShown(),
+            "a focus change lost B on the unchanged target of target")
+    end
+    FocusHandoff("A", true)
+    FocusHandoff("D", false)
+    local function ReleaseHandoff(mode)
+        token.focustarget = "B"
+        w:Event("UNIT_TARGET", "focus")
+        Settle()
+        FreshStart()
+        if mode == "masked" then Health(0) end
+        scans = 0
+        if mode == "disable" then
+            w.UF.elements.StatusIndicators.Disable(dependent)
+        else
+            token.focustarget = nil
+            UnitWatch(dependent, false)
+            w:Event("UNIT_TARGET", "focus")
+            Settle()
+        end
+        assert(scans == 0 and ledger.ResolveText("targettarget") == "<1m" and second.statusAFKTimerText:IsShown(),
+            mode .. " failed to transfer directly to the other dependent")
+        if mode == "disable" then
+            w.UF.elements.StatusIndicators.Apply(dependent, dependent.MSUFSpec)
+        else
+            token.focustarget = "B"
+            UnitWatch(dependent, true)
+        end
+        Settle()
+    end
+    ReleaseHandoff("hide")
+    ReleaseHandoff("masked")
+    ReleaseHandoff("disable")
+    for _, unitFirst in ipairs({ true, false }) do
+        token.targettarget = "B"
+        w:Event("UNIT_TARGET", "target")
+        Settle()
+        FreshStart()
+        token.focustarget = "X"
+        w:Event("UNIT_TARGET", "focus")
+        Settle()
+        token.focustarget = "B"
+        w:Event("UNIT_TARGET", "focus")
+        Settle()
+        scans, token.target, token.targettarget = 0, "A", "E"
+        if unitFirst then
+            w:Event("UNIT_TARGET", "target")
+            assert(scans == 0, "the focus target could take over B without a raid sweep")
+        end
+        w:Event("PLAYER_TARGET_CHANGED")
+        if not unitFirst then w:Event("UNIT_TARGET", "target") end
+        Settle()
+        assert(scans == 1 and ledger.ResolveText("focustarget") == "<1m" and text:IsShown(),
+            "a target change lost B on the focus target or repeated the scan")
+    end
+    token.targettarget = "X"
+    w:Event("UNIT_TARGET", "target")
+    Settle()
+    FreshStart()
+    scans, token.focustarget = 0, nil
+    UnitWatch(dependent, false)
+    assert(scans == 1 and not ActiveTicker(), "a sole hidden owner did not release its start and ticker")
+    token.focustarget = "B"
+    UnitWatch(dependent, true)
+    Settle()
+    assert(not ledger.ResolveText("focustarget") and not text:IsShown(), "an unobserved start survived a hide")
+    local function DirectHandoff(parent, unitFirst, hide)
+        token.focus, token.focustarget, token.targettarget = "A", "B", "X"
+        w:Event("PLAYER_FOCUS_CHANGED")
+        w:Event("UNIT_TARGET", "target")
+        Settle()
+        FreshStart()
+        local changed, region = "PLAYER_FOCUS_CHANGED", text
+        if parent == "target" then
+            token.focustarget, token.targettarget = "X", "B"
+            w:Event("UNIT_TARGET", "focus")
+            w:Event("UNIT_TARGET", "target")
+            Settle()
+            changed, region = "PLAYER_TARGET_CHANGED", second.statusAFKTimerText
+        end
+        Tick(70, "1m", region)
+        local child = parent .. "target"
+        local frame = w.UF.frames[child]
+        scans, token[parent], token[child] = 0, "B", "E"
+        if hide then token[child] = nil end
+        if hide == "early" then
+            UnitWatch(frame, false)
+            assert(scans == 0, child .. " hide swept the raid before the direct event")
+        end
+        if unitFirst then
+            w:Event("UNIT_TARGET", parent)
+            assert(scans == 0, parent .. " takeover swept the raid before the direct event")
+        end
+        w:Event(changed)
+        if not unitFirst then w:Event("UNIT_TARGET", parent) end
+        if hide == "late" then UnitWatch(frame, false) end
+        Settle()
+        assert(scans == 1, parent .. " takeover must sweep the raid once")
+        assert(ledger.ResolveText(parent) == "1m", parent .. " lost the elapsed time on takeover")
+        if hide then
+            assert(not frame:IsShown() and not ActiveTicker(), child .. " retained a ticker while hidden")
+            token[child] = "E"
+            UnitWatch(frame, true)
+            Settle()
+        end
+        assert(not region:IsShown() and not ledger.ResolveText(child), child .. " kept B's time on E")
+    end
+    for _, parent in ipairs({ "focus", "target" }) do
+        for _, unitFirst in ipairs({ true, false }) do
+            DirectHandoff(parent, unitFirst)
+            DirectHandoff(parent, unitFirst, "early")
+            DirectHandoff(parent, unitFirst, "late")
+        end
+    end
+    -- B and E each have their own start. Disable the first owner before its change to E paints.
+    token.focustarget = "B"
+    w:Event("UNIT_TARGET", "focus")
+    Settle()
+    token.target, token.targettarget = "E", "X"
+    w:Event("PLAYER_TARGET_CHANGED")
+    Settle()
+    awayE = true
+    w:Event("PLAYER_FLAGS_CHANGED", "target")
+    Settle()
+    token.target, token.targettarget = "C", "E"
+    w:Event("PLAYER_TARGET_CHANGED")
+    Settle()
+    assert(text:IsShown() and second.statusAFKTimerText:IsShown())
+    scans, token.focustarget = 0, "E"
+    w:Event("UNIT_TARGET", "focus")
+    assert(dependent:DisableElement("StatusIndicators", true))
+    assert(dependent:DisableElement("StatusTextIndicator"))
+    assert(scans == 1, "pending replacement and disable rescanned the raid")
+    Settle()
+    token.target = "B"
+    w:Event("PLAYER_TARGET_CHANGED")
+    Settle()
+    assert(not ledger.ResolveText("target"), "pending replacement retained the departed B")
+    Tick(70, "1m", second.statusAFKTimerText)
+    scans = 0
+    w.UF.elements.StatusIndicators.Disable(second)
+    assert(scans == 1 and not ledger.ResolveText("targettarget"), "disabling the last observer must prune once")
+    assert(#w.eventErrors == 0, w.eventErrors[1])
+    assert(#w.violations == 0, w.violations[1])
+end
+
 local stop = Secrets.Watch(root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/Elements/MSUF_UF_Status_GroupRuntime.lua", { strict = true })
 local function Configure(kind, enabled)
     local conf = GF.GetConf(kind)

@@ -122,13 +122,19 @@ local function EnsureTicker()
 end
 
 local AFKTimer = {}
+local dependentStarts = {} -- token -> GUID held only by a dependent frame
+local ReleaseDependentStart
 
-function AFKTimer.Attach(frame)
-  if not frame or attached[frame] or frame._msufCoreVisible == false then return end
+local function EnsureHideHook(frame)
   if not frame._msufAFKHideHook then
     frame:HookScript("OnHide", AFKTimer.Detach)
     frame._msufAFKHideHook = true
   end
+end
+
+function AFKTimer.Attach(frame)
+  if not frame or attached[frame] or frame._msufCoreVisible == false then return end
+  EnsureHideHook(frame)
   if waitingForStart[frame] then waitingForStart[frame] = nil end
   attached[frame] = true
   attachedCount = attachedCount + 1
@@ -144,6 +150,18 @@ function AFKTimer.Detach(frame, waitingGUID)
     suspended[frame] = nil
   end
   if waitingForStart[frame] ~= waitingGUID then waitingForStart[frame] = waitingGUID end
+  -- A higher-priority status can hide the timer before this unit changes.
+  if ledgerEventsOn then
+    local unit = frame.MSUFUnitKey
+    local previous = dependentStarts[unit]
+    if previous then
+      if not frame._msufCoreVisible or PlainGUID(unit) ~= previous then
+        ReleaseDependentStart(unit, previous)
+      elseif PlainAFK(unit) == false then
+        ReleaseDependentStart(unit, previous, true)
+      end
+    end
+  end
   if not attached[frame] then return end
   attached[frame] = nil
   attachedCount = attachedCount - 1
@@ -159,6 +177,9 @@ end
 function AFKTimer.ResolveText(unit)
   if combatActive then return nil, false end
   local guid = PlainGUID(unit)
+  -- Switching between two AFK players can replace the duration without detaching.
+  local previous = dependentStarts[unit]
+  if previous and previous ~= guid then ReleaseDependentStart(unit, previous) end
   local stamp = guid and afkSince[guid]
   if not stamp then return nil, guid end
   return FormatDuration(Now() - stamp)
@@ -170,10 +191,45 @@ end
 
 MSUF.UFAFKTimer = AFKTimer
 
+local ObserveDependentIdentity
+local function SetDependentStart(unit, guid)
+  if dependentStarts[unit] == guid then return end
+  dependentStarts[unit] = guid
+  local frame = UF.frames[unit]
+  if frame then
+    frame._msufDependentIdentityObserver = guid and ObserveDependentIdentity or nil
+    if guid then EnsureHideHook(frame) end
+  end
+end
+
+local canFocus = MSUF.Client.SupportsUnit("focus")
+local function ObservesAFK(unit, guid)
+  return PlainGUID(unit) == guid and UnitExists(unit) == true and PlainAFK(unit) == true
+end
+
+local function TakeDependentStart(unit, guid)
+  if dependentStarts[unit] then return false end
+  local frame = UF.frames[unit]
+  if not consumers[frame] or not frame._msufCoreVisible then return false end
+  if not ObservesAFK(unit, guid) then return false end
+  SetDependentStart(unit, guid)
+  return true
+end
+
+function ObserveDependentIdentity(frame, event)
+  if combatActive or (event ~= "UNIT_TARGET" and event ~= "UNIT_PET") then return end
+  local unit = frame.MSUFUnitKey
+  local previous = dependentStarts[unit]
+  if previous and PlainGUID(unit) ~= previous then ReleaseDependentStart(unit, previous) end
+end
+
 local function UpdateLedgerEvents()
   local enabled = not combatActive and next(afkSince) ~= nil
   if not listener or enabled == ledgerEventsOn then return end
   ledgerEventsOn = enabled
+  if not enabled then
+    for unit in pairs(dependentStarts) do SetDependentStart(unit, nil) end
+  end
   local method = enabled and listener.RegisterEvent or listener.UnregisterEvent
   method(listener, "GROUP_ROSTER_UPDATE")
   method(listener, "PLAYER_TARGET_CHANGED")
@@ -194,11 +250,17 @@ local function UpdateFlagsEvent()
   method(listener, "PLAYER_FLAGS_CHANGED")
 end
 
---- A release only leaves the list: a header rebuild lets every frame go for a moment, and the known starts must survive it.
+--- A header rebuild can briefly release all group frames. Only a dependent owner needs a handoff.
 function AFKTimer.SetConsumer(frame, shown)
   if (consumers[frame] == true) == shown then return end
   consumers[frame] = shown or nil
-  if shown then UpdateFlagsEvent() end
+  if shown then
+    UpdateFlagsEvent()
+  elseif ledgerEventsOn then
+    local unit = frame.MSUFUnitKey
+    local previous = dependentStarts[unit]
+    if previous then ReleaseDependentStart(unit, previous) end
+  end
 end
 
 local function StampUnit(unit)
@@ -232,11 +294,21 @@ local function CheckObservedUnit(unit)
   local guid = PlainGUID(unit)
   if guid and afkSince[guid] then
     if PlainAFK(unit) == false then afkSince[guid] = nil
-    else observedGUIDs[guid] = true end
+    elseif not observedGUIDs[guid] then
+      observedGUIDs[guid] = true
+      return guid
+    end
   end
 end
 
-local function PruneLedger()
+local function CheckDependentUnit(unit, changed)
+  if unit == changed then return end
+  local frame = UF.frames[unit]
+  local guid = consumers[frame] and frame._msufCoreVisible and CheckObservedUnit(unit) or nil
+  SetDependentStart(unit, guid)
+end
+
+local function PruneLedger(changed)
   if next(afkSince) == nil then return end
   if type(UnitExists) ~= "function" then return end
   CheckObservedUnit("player")
@@ -247,11 +319,33 @@ local function PruneLedger()
   else
     for i = 1, 4 do CheckObservedUnit("party" .. i) end
   end
+  -- Keep an existing observer ahead of the unit that just changed targets.
+  CheckDependentUnit("focustarget", changed)
+  CheckDependentUnit("targettarget", changed)
+  CheckDependentUnit("pettarget", changed)
+  if changed then CheckDependentUnit(changed) end
   for guid in pairs(afkSince) do
     if not observedGUIDs[guid] then afkSince[guid] = nil end
   end
   for guid in pairs(observedGUIDs) do observedGUIDs[guid] = nil end
   UpdateLedgerEvents()
+end
+
+function ReleaseDependentStart(unit, previous, ended)
+  if ended then afkSince[previous] = nil end
+  if not afkSince[previous] then
+    SetDependentStart(unit, nil)
+    UpdateLedgerEvents()
+    return
+  end
+  -- Keep the departing token occupied until a different observer takes over.
+  if TakeDependentStart("focustarget", previous) or TakeDependentStart("targettarget", previous)
+      or TakeDependentStart("pettarget", previous) or (canFocus and ObservesAFK("focus", previous))
+      or ObservesAFK("target", previous) or ObservesAFK("player", previous) then
+    SetDependentStart(unit, nil)
+    return
+  end
+  PruneLedger(unit)
 end
 
 local function HideTimerRegion(frame)

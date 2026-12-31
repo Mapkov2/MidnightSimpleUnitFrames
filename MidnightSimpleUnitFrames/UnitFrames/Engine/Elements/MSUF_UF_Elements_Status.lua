@@ -898,8 +898,8 @@ end
 
 function Status.Disable(frame)
   StopRestingFlipbook(frame and frame.restingIndicatorIcon)
-  HideAFKTimerText(frame)
   MSUF.UFAFKTimer.SetConsumer(frame, false)
+  HideAFKTimerText(frame)
   for i = 1, #CONFIGURED_REGION_DEFS do
     HideConfiguredRegion(frame, CONFIGURED_REGION_DEFS[i])
   end

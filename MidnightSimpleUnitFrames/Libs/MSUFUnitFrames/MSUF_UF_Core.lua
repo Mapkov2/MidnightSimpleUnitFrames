@@ -1355,6 +1355,9 @@ end
 
 local function QueueDependentIdentity(frame, event)
   if not frame then return end
+  -- Deliver observable identity edges before the queued repaint coalesces them.
+  local observe = frame._msufDependentIdentityObserver
+  if observe then observe(frame, event) end
   -- Retire an old alias before its remaining events can reach the new unit.
   -- The queued refresh rechecks after the native identity burst has settled.
   if frame._msufDependentEventAlias and UF.SyncRuntimeDriver then UF.SyncRuntimeDriver(frame) end
