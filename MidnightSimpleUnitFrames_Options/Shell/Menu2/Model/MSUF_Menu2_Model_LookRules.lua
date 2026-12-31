@@ -51,7 +51,7 @@ keep ^powerBarHeight$ ^leaderIcon$ ^assistIcon$ ^roleIcon$ ^roleIconShow ^raidMa
 keep ^resurrectIcon$ ^summonIcon$ ^targetIndicator$ ^show%a*Icon$ ^show%a*Indicator$ ^showRaidMarker$ ^showGroupNumber$ ^showTrinket$
 keep ^_ %._ ^enabled$ ^useBlizzardFrame$ ^loadCond
 keep ^point$ ^relativePoint$ ^offsetX$ ^offsetY$ ^anchor ^screenPosition ^cooldownAnchor ^width$ ^height$ ^spacing$
-keep ^bossLayout ^invertBossOrder$ ^castbar%.
+keep ^bossLayout ^invertBossOrder$ ^castbar%. ^showInterrupt$ ^showInterruptSource$
 keep ^powerBarDetached$ ^detachedPowerBarWidth$ ^detachedPowerBarHeight$ ^detachedPowerBarOffsetX$ ^detachedPowerBarOffsetY$
 keep ^detachedPowerBarOrigin[XY]$ ^detachedPowerBarWidthMode$
 keep ^detachedPowerBarAnchorMode$ ^detachedPowerBarAnchorToClassPower$ ^detachedPowerBarSyncClassPower$ ^detachedPowerOrbSize$

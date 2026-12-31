@@ -329,6 +329,20 @@ local factory = assert(core.MSUF_CreateFactoryDefaultProfile())
 CheckModernFactory(factory)
 CheckMythicLayout(factory)
 do
+    local trial, look = { target = M.DeepCopy(factory.target) }, { target = factory.target }
+    local target = trial.target
+    target.showInterrupt, target.showInterruptSource, target.showName = false, true, not factory.target.showName
+    assert(M.Looks.Merge(trial, look, true) == 0, "All groups changed Target")
+    local changed = M.Looks.Merge(trial, look, false)
+    assert(target.showInterrupt == false, "All frames re-enabled interrupt feedback")
+    assert(target.showInterruptSource == true, "All frames hid the interrupter name")
+    assert(changed == 1 and target.showName == factory.target.showName, "Only the name display should follow the look")
+
+    local sparse, saved = { target = {} }, { target = { showInterrupt = false, showInterruptSource = true } }
+    assert(M.Looks.Merge(saved, sparse, false) == 0, "A sparse look cleared interrupt settings")
+    assert(M.Looks.Merge(sparse, saved, false) == 0, "A look supplied missing interrupt settings")
+end
+do
     local width, height = env.UIParent:GetSize()
     local scale, getPhysical = env.UIParent:GetScale(), env.GetPhysicalScreenSize
     -- Clients where a clipped column fits at its original X and step. Else require the exact authored Y.
