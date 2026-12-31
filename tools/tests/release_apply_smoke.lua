@@ -300,6 +300,38 @@ Case("health", function()
         -- Foreground opacity is applied to the native fill texture, independently of its status-bar tint.
         function() return assert(Health(player):GetStatusBarTexture(), "missing health fill texture"):GetAlpha() end, 0.37)
 end)
+Case("castbar-name-shortening", function()
+    local general = env.MSUF_DB.general
+    local saved = general.castbarSpellNameShortening
+    local frame = assert(ns.Castbars.Frames.Get("player"))
+    for _, mode in ipairs({ true, 2, 1, 0, false }) do
+        general.castbarSpellNameShortening = mode
+        ns.Castbars.Config.Invalidate()
+        local toggle, row, ui = Rows.Show(mw, "all frames", "general.castbarSpellNameShortening")
+        local access = M.EditorSpecs.RowAccess(row, M.EditorSpecs.ScopeOf(ui, row))
+        local function Check(on)
+            assert(ns.Castbars.Utils.GetCastbarSpellNameShorteningConfig(frame) == on, "runtime shortening")
+            assert(access.get() == on and (not not toggle:GetChecked()) == on and toggle._msuf2SwitchPaintedChecked == on,
+                "shortening switch disagrees with player bar for " .. tostring(mode))
+            for _, key in ipairs({ "castbarSpellNameMaxLen", "castbarSpellNameReservedSpace" }) do
+                local _, dependent = Rows.Find(ui, "general." .. key)
+                local widget = ui.unitEditorWidgets[dependent.key]
+                assert(widget:IsVisible() and widget:IsEnabled() == on, key .. " gate disagrees with switch")
+            end
+        end
+        Check(mode == true or mode == 2 or mode == 1)
+        assert(general.castbarSpellNameShortening == mode, "reading legacy shortening changed the saved value")
+        if mode == true or mode == 2 then
+            toggle._msuf2LabelHit:Click("LeftButton")
+            Settle()
+            assert(general.castbarSpellNameShortening == 0, "one click must disable legacy shortening")
+            Check(false)
+        end
+    end
+    general.castbarSpellNameShortening = saved
+    ns.Castbars.Config.Invalidate()
+    M.ClearHistory()
+end)
 Case("power", function()
     Edit("uf_player", "menu2.uf_player.unit.power.powerbarheight", 13,
         function() return Power(player):GetHeight() end, 13)

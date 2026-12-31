@@ -29,7 +29,11 @@ end
 local function RefreshGCDLayout() GP.Provider("MSUF_GCDBar_RefreshLayout")() end
 
 -- The gates the page syncs after its sections build.
-local function NameShorteningOn() return (tonumber(GP.ReadG("castbarSpellNameShortening", 0)) or 0) == 1 end
+local function NameShorteningOn()
+    -- Older profiles used booleans or several positive shortening modes.
+    local value = GP.ReadG("castbarSpellNameShortening", 0)
+    return value == true or (tonumber(value) or 0) > 0
+end
 local function NameplatesRunning() return MSUF.Castbars.KickReady.HasNameplateConsumers() end
 -- Only the box has a size and a place; the border and the fill draw on the castbar itself.
 local function KickBox() return GP.ReadG("kickReadyStyle", "border") == "box" end
