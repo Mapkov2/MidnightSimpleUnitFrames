@@ -434,7 +434,14 @@ local function DragSceneText(handle, dx, dy)
     elseif key == "power" then regions = { body.powerTextLeft, body.powerTextCenter, body.powerText }
     else
         local field = DRAG_TEXT_FIELD[key]
-        if field then regions[1] = body[field] end
+        if key == "hpLeft" or key == "hpRight" then
+            -- Presentation already paired the logical slot with its visible text, including reverse order.
+            local lists = box._msufTextHandleRegionLists
+            local pair = lists and lists[key]
+            regions[1] = pair and pair[1] or body[field]
+        elseif field then
+            regions[1] = body[field]
+        end
     end
     local stageScale = mock:GetEffectiveScale()
     local outerX, outerY = dx * box._mockEffectiveScale, dy * box._mockEffectiveScale

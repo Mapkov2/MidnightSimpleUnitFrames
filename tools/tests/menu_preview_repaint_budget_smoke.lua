@@ -721,4 +721,53 @@ if flavor == "Mainline" then
         "lost Feral Combo Points preview")
 end
 
+-- Inspect the immediate drag paint before the queued layout can correct it.
+local function CheckHealthDrag(reverse)
+    local mw = Menu.Open(root, flavor, { open = true, keepFlush = true })
+    local preview, cursor = mw.core.UFPreview, 310
+    local db = preview.RefreshDeps.UnitDB("player")
+    mw.env.GetCursorPosition = function() return cursor, 230 end
+    mw.env.IsMouseButtonDown = function(button) return button == "LeftButton" end
+    mw.env.IsControlKeyDown = function() return false end
+    db.textLeft, db.textCenter, db.textRight, db.hpTextReverse = "CURRENT", "NONE", "PERCENT", reverse
+    local ui = assert(mw.M.EditorPilot.Open("player", "Health text"))
+    ui.body:SetSize(1250, 540)
+    ui:Layout()
+    ui:RefreshSelection()
+    mw:RunTimers(40)
+    local view = assert(preview.active)
+    view:SetSize(900, 440)
+    view.canvas:SetSize(860, 360)
+    view:RequestRefresh("OPTIONS_APPLY_DB_IMMEDIATE")
+    mw:RunTimers(40)
+    local function X(region) return (select(4, region:GetPoint(1))) end
+    local left, right = view.mock.hpTextLeft, view.mock.hpText
+    if reverse then left, right = right, left end
+    Check(left:IsVisible() and right:IsVisible() and not left:GetText():find("%", 1, true)
+        and right:GetText():find("%", 1, true), "expected independent Current and Percent values")
+    local function Drag(side, otherSide, target, other)
+        local handle = view["handleHP" .. side]
+        local key, otherKey = "hpText" .. side .. "OffsetX", "hpText" .. otherSide .. "OffsetX"
+        local x, fixed, start, saved = X(target), X(other), db[key], db[otherKey]
+        local label = side .. " HP drag (reverse=" .. tostring(reverse) .. ")"
+        Check(handle:IsVisible() and not view._refreshQueued, label .. " setup")
+        handle:GetScript("OnMouseDown")(handle, "LeftButton")
+        local drag = view.dragFrame
+        cursor = cursor + 26
+        drag:GetScript("OnUpdate")(drag, .016)
+        local dx = db[key] - start
+        Check(drag._handle == handle and dx > 0 and db[otherKey] == saved and view._refreshQueued, label .. " offsets")
+        Check(X(target) == x + dx and X(other) == fixed, label .. " moved the wrong text before layout")
+        mw:RunTimers(40)
+        Check(X(target) == x + dx and X(other) == fixed and not view._refreshQueued, label .. " drifted on layout")
+        handle:GetScript("OnMouseUp")(handle, "LeftButton")
+        mw:RunTimers(40)
+        Check(not drag._handle and db[key] == start + dx and db[otherKey] == saved, label .. " release")
+    end
+    Drag("Left", "Right", left, right)
+    Drag("Right", "Left", right, left)
+end
+CheckHealthDrag(false)
+CheckHealthDrag(true)
+
 print(string.format("menu_preview_repaint_budget_smoke: ok (%s)", flavor))
