@@ -165,7 +165,6 @@ local function BuildTargets(frame, ui, hand)
         borders = {},
     }
     targets.background:SetAllPoints(frame.Bar.Background)
-    targets.title:SetPoint("LEFT", frame.Title, "LEFT")
     targets.time:SetPoint("LEFT", frame.Time, "LEFT")
     for i, edge in ipairs(BORDERS) do
         local button = HitTarget(frame.targets, ui, LAYERS[3], level)
@@ -217,6 +216,12 @@ local function PaintLayers(ui, frame)
         targets.cue:SetShown(visible and frame.Cue:IsShown())
         if lane then targets.lane:SetAllPoints(lane) end
         targets.lane:SetShown(visible and lane and lane:IsShown() or false)
+    end
+    local side = frame.titleSide
+    if targets.titleSide ~= side then
+        if targets.titleSide then targets.title:ClearAllPoints() end
+        targets.title:SetPoint(side, frame.Title, side)
+        targets.titleSide = side
     end
     ShowTextTarget(targets.title, frame.Title, math.min(frame.Title:GetStringWidth(), frame.Title:GetWidth()), cfg.fontSize, visible)
     ShowTextTarget(targets.time, frame.Time, frame.Time:GetStringWidth(), cfg.fontSize, visible)

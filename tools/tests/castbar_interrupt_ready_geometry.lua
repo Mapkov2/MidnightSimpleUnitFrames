@@ -538,4 +538,79 @@ for _, flavor in ipairs(CLIENTS) do
     RunClient(flavor)
     if flavor == "Mainline" then RunClient(flavor, true) end
 end
+-- Forever uses the same swing text layout on the active bar and its menu sample.
+if not arg[2] or arg[2] == "Forever" then
+    local world = World.New(root, { flavor = "Forever" })
+    local env, swing = world.env, world.core.SwingTimer
+    env.MSUF_DB = {}
+    assert(swing.SetEnabled(true))
+    local main = assert(world:Named("MSUF_SwingTimer_main"))
+    local samples = {}
+    for _, hand in ipairs({ "main", "off", "ranged" }) do
+        samples[hand] = swing.CreateMenuPreview(env.UIParent, hand)
+    end
+    world:Broadcast("PLAYER_SWING", 2.4, env.Enum.PlayerSwingType.MainHand)
+    local function Check(titleSide, timerSide, timerX, timeShown)
+        swing.PaintMenuPreview(samples)
+        for _, frame in ipairs({ main, samples.main }) do
+            local title, time = frame.Title, frame.Time
+            assert(title:IsVisible() and time:IsVisible() == timeShown)
+            assert(title:GetNumPoints() == 1 and time:GetNumPoints() == 1)
+            local p, parent, relative, x, y = title:GetPoint(1)
+            assert(p == titleSide and parent == frame.Text and relative == p and title.justifyH == p
+                and x == (p == "RIGHT" and -5 or 5) and y == 0, "swing title must leave the countdown side free")
+            p, parent, relative, x, y = time:GetPoint(1)
+            assert(p == timerSide and parent == frame.Text and relative == p and time.justifyH == p
+                and x == timerX and y == 0, "swing timer alignment or offset changed")
+        end
+    end
+    Check("LEFT", "RIGHT", -5, true)
+    assert(swing.Set("main", "textAlign", "LEFT"))
+    Check("RIGHT", "LEFT", 5, true)
+    main.binding:UpdateFontString()
+    swing.Apply()
+    Check("RIGHT", "LEFT", 5, true)
+    assert(swing.Set("main", "time", false))
+    Check("LEFT", "LEFT", 5, false)
+    assert(swing.Set("main", "time", true))
+    assert(swing.Set("main", "textX", 100))
+    Check("RIGHT", "LEFT", 105, true)
+    assert(swing.Set("main", "textX", 0))
+    assert(swing.Set("main", "textAlign", "AUTO"))
+    Check("LEFT", "RIGHT", -5, true)
+
+    -- The clickable region covers just the glyphs inside the wider title box.
+    local Menu = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
+    local mw = Menu.Open(root, "Forever", { open = false, clientScriptBindings = true })
+    mw.core.FirstLoad6:Dismiss("existing_installation")
+    mw.env.MSUF_DB.swingTimers = { enabled = true }
+    assert(mw:OpenNativePage("swingtimers") ~= false)
+    local preview = mw.M.cache.swingtimers.editorUI.preview
+    local sample, settings = preview.samples.main, mw.core.SwingTimer
+    local hit = sample.hitTargets.title
+    local function CheckHit(side)
+        preview.Paint(true)
+        local p, parent, relative, x, y = hit:GetPoint(1)
+        assert(hit:IsVisible() and hit:GetNumPoints() == 1 and parent == sample.Title
+            and p == side and relative == side and x == 0 and y == 0, "title hit target missed the visible text")
+        assert(hit:GetWidth() == math.min(sample.Title:GetStringWidth(), sample.Title:GetWidth()))
+        preview.pick.pickFocus(hit)
+        local guide = preview.guide
+        assert(guide:IsShown() and select(2, guide:GetPoint(1)) == hit and select(2, guide:GetPoint(2)) == hit)
+    end
+    CheckHit("LEFT")
+    assert(settings.Set("main", "textAlign", "LEFT"))
+    CheckHit("RIGHT")
+    assert(settings.Set("main", "nextSwingText", true))
+    assert(settings.Set("main", "nextSwingLabel78", "Q"))
+    preview.ShowScene("Next swing", 78)
+    CheckHit("RIGHT")
+    assert(sample.Title:GetText() == "Q")
+    assert(settings.Set("main", "time", false))
+    CheckHit("LEFT")
+    assert(settings.Set("main", "time", true))
+    CheckHit("RIGHT")
+    assert(settings.Set("main", "textAlign", "AUTO"))
+    CheckHit("LEFT")
+end
 print(("PASS castbar_interrupt_ready_geometry (%s)"):format(table.concat(CLIENTS, ", ")))

@@ -298,8 +298,6 @@ local function CreateBar(hand, parent)
     frame.Text:SetAllPoints()
     frame.Text:SetFrameLevel(frame.Bar:GetFrameLevel() + 2)
     frame.Title = PixelLayoutRegion(frame.Text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    frame.Title:SetPoint("LEFT", 5, 0)
-    frame.Title:SetJustifyH("LEFT")
     frame.Title:SetWordWrap(false)
     frame.Time = PixelLayoutRegion(frame.Text:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     -- Menu samples share the surfaces, but never bind native timers or register
@@ -815,6 +813,13 @@ local function Style(frame, cfg, sample)
     frame.Time:SetShown(cfg.time or cfg.display == "text")
     local align = cfg.textAlign
     if align == "AUTO" then align = cfg.display == "text" and "CENTER" or "RIGHT" end
+    local titleSide = align == "LEFT" and cfg.time and cfg.display == "bar" and "RIGHT" or "LEFT"
+    if frame.titleSide ~= titleSide then
+        if frame.titleSide then frame.Title:ClearAllPoints() end
+        frame.Title:SetPoint(titleSide, frame.Text, titleSide, titleSide == "RIGHT" and -5 or 5, 0)
+        frame.Title:SetJustifyH(titleSide)
+        frame.titleSide = titleSide
+    end
     local padding = cfg.display == "bar" and (align == "LEFT" and 5 or align == "RIGHT" and -5 or 0) or 0
     frame.Time:ClearAllPoints()
     frame.Time:SetPoint(align, frame.Text, align, padding + cfg.textX, cfg.textY)
