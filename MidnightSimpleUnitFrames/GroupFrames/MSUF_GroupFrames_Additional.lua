@@ -1300,13 +1300,15 @@ function GF.RefreshAdditionalGroups(refreshIdentity, manaOnly)
     if refreshQueued == "mana" then refreshQueued = false end
     local combat = InCombat()
     if not combat then GF.EnsureDB() end
-    local kind = GF.GetLiveGroupKind() or "party"
-    local conf = GF.GetConf(kind)
-    -- The same rule as the group runtime: a scope is on only when enabled is true,
-    -- and its Hide in Housing retires these blocks with the group block.
-    local hiddenByEnvironment = GF.HiddenByEnvironment or GF.HiddenInHousing
-    local enabled = conf.enabled == true and (IsInGroup() or conf.showSolo == true)
-        and not (hiddenByEnvironment and hiddenByEnvironment(kind))
+    local kind = GF.GetLiveGroupKind()
+    local conf, enabled
+    if kind then
+        conf = GF.GetConf(kind)
+        enabled = conf.enabled == true and (IsInGroup() or conf.showSolo == true)
+            and not GF.HiddenByEnvironment(kind)
+    else
+        kind, conf, enabled = GF.GetSoloAdditionalGroups()
+    end
     ApplyMana(kind, conf, enabled, refreshIdentity, combat)
     if manaOnly then return end
     if combat then
@@ -1354,7 +1356,7 @@ function GF.RequestAttachedTargetsRefresh()
     if attachOn then RequestRefresh() end
 end
 function GF.RequestAdditionalGroupsKind(kind)
-    if (kind or "party") ~= activeKind then RequestRefresh() end
+    if (kind or GF.GetSoloAdditionalGroups()) ~= activeKind then RequestRefresh() end
 end
 local function OnEvent(_, event)
     InCombat(event)

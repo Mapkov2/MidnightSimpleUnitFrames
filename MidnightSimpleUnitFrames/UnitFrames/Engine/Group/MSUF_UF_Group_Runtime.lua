@@ -352,16 +352,35 @@ local function SetRuntimeEventsEnabled(enabled, regenOnly)
 end
 
 local SUPPORTS_MYTHIC_RAID = MSUF.Client.SupportsGroupKind("mythicraid")
+local function SoloRaidLayout()
+  local raid = Conf("raid")
+  if SUPPORTS_MYTHIC_RAID and not (raid and raid.enabled and raid.showSolo) then
+    local mythic = Conf("mythicraid")
+    if mythic and mythic.enabled and mythic.showSolo then return "mythicraid", mythic end
+  end
+  return "raid", raid
+end
+
+local function WantsSoloPlayer(conf)
+  return conf and conf.enabled == true and conf.showSolo == true and conf.showPlayer ~= false
+end
+
+-- Party can show the player's separate target even with the player frame hidden.
+function GF.GetSoloAdditionalGroups()
+  local party = Conf("party")
+  if party.enabled == true and party.showSolo == true and not HiddenByEnvironment("party") then
+    return "party", party, true
+  end
+  local kind, raid = SoloRaidLayout()
+  if WantsSoloPlayer(raid) and not HiddenByEnvironment(kind) then return kind, raid, true end
+  return "party", party, false
+end
+
 local function LiveRaidKind()
   if not SUPPORTS_MYTHIC_RAID then return "raid" end
   local kind = GF.GetLiveRaidKind and GF.GetLiveRaidKind() or nil
   if kind == "mythicraid" then return "mythicraid" end
-  if LiveGroupKind() == nil then
-    local raid, mythic = Conf("raid"), Conf("mythicraid")
-    if not (raid and raid.enabled and raid.showSolo) and mythic and mythic.enabled and mythic.showSolo then
-      return "mythicraid"
-    end
-  end
+  if LiveGroupKind() == nil then return (SoloRaidLayout()) end
   return "raid"
 end
 
@@ -375,8 +394,8 @@ end
 local function WantRaid()
   local kind = LiveGroupKind()
   if kind == nil then
-    local conf = Conf(LiveRaidKind())
-    return conf and conf.enabled == true and conf.showSolo == true and conf.showPlayer ~= false
+    local _, conf = SoloRaidLayout()
+    return WantsSoloPlayer(conf)
   end
   if kind ~= "raid" and kind ~= "mythicraid" then return false end
   return ConfEnabled(kind)

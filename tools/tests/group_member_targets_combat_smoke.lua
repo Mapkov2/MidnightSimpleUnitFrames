@@ -416,6 +416,83 @@ end
 
 assert(#h.violations == 0, "protected write in combat: " .. tostring(h.violations[1]))
 
+-- On leaving a group the solo header and the shared extras must still agree.
+do
+    local difficulty = 14
+    local w = Harness.New(root, flavor, { xmlChildren = true, beforeBoot = function(world)
+        local e = world.env
+        e.MAX_BOSS_FRAMES, e.TotemFrame = 5, false
+        e.UnitLevel = function() return 49 end
+        e.UnitPowerMax = function() return 100 end
+        e.UnitPower = function() return 75 end
+        e.UnitClass = function() return "Priest", "PRIEST", 5 end
+        e.GetInstanceInfo = function() return "Outside", "none", 0 end
+        e.GetRaidDifficultyID = function() return difficulty end
+        local exists = e.UnitExists
+        e.UnitExists = function(unit) return unit == "pet" or exists(unit) end
+        e.UnitGroupRolesAssigned = function(unit)
+            return (unit == "raid1" or unit == "player") and "HEALER" or "DAMAGER"
+        end
+    end })
+    local gf, public = w.GF, w.core.PublicGlobals
+    local kinds = { "party", "raid" }
+    if w.core.Client.SupportsGroupKind("mythicraid") then kinds[3] = "mythicraid" end
+    local pets, row
+    local function CheckExtras(kind, unit)
+        local mana = assert(public.MSUF_GroupAdditional_HealerMana)
+        for _, frame in ipairs(w.widgets.frames) do
+            if frame.frameName == "MSUF_GroupAdditional_Pets" then pets = frame end
+            if frame:GetParent() == mana and frame.bar then row = frame end
+        end
+        assert(public.MSUF_GroupAdditional_PetsBlock:IsShown() and pets and pets:IsShown()
+            and pets._msufAdditionalKind == kind, kind .. " lost pets for " .. unit)
+        assert(mana:IsShown() and row and row:IsShown() and row.unit == unit and row._msufKind == kind,
+            kind .. " lost healer mana for " .. unit)
+    end
+    for _, kind in ipairs(kinds) do
+        for _, key in ipairs(kinds) do
+            local c = gf.GetConf(key)
+            c.enabled, c.showSolo, c.showPlayer = key == kind, key == kind, true
+            c.petsEnabled, c.healerManaEnabled, c.rangeFadeEnabled = key == kind, key == kind, false
+            gf.InvalidateCompiledSpecs(key)
+        end
+        difficulty = kind == "mythicraid" and 16 or 14
+        if kind == "party" then w:SetRoster({ "player", "party1" }) else w:SetRaid(8) end
+        gf.RefreshHeaderLayout()
+        w:Event("GROUP_ROSTER_UPDATE")
+        w:RunTimers()
+        CheckExtras(kind, kind == "party" and "player" or "raid1")
+        w:SetRoster({ "player" })
+        w:Event("GROUP_ROSTER_UPDATE")
+        w:RunTimers()
+        local header = gf.headers[kind == "party" and "party" or "raid"]
+        assert(gf.GetLiveGroupKind() == nil and gf.WantsLiveGroupKind(kind) and header:IsShown()
+            and header._msufGFKind == kind and header:GetAttribute("child1"):GetAttribute("unit") == "player")
+        CheckExtras(kind, "player")
+        local queued = #w.widgets.timers
+        gf.RequestAdditionalGroupsKind(nil)
+        assert(#w.widgets.timers == queued, kind .. " queued a redundant solo refresh")
+        if kind ~= "party" then
+            local party = gf.GetConf("party")
+            party.enabled, party.showSolo, party.petsEnabled, party.healerManaEnabled = true, true, true, true
+            gf.RefreshAdditionalGroups()
+            CheckExtras("party", "player")
+            local housing = w.env.C_Housing
+            w.env.C_Housing = { IsInsideHouseOrPlot = function() return true end }
+            party.hideInHousing = true
+            gf.RefreshAdditionalGroups()
+            CheckExtras(kind, "player")
+            w.env.C_Housing, party.hideInHousing, party.enabled = housing, false, false
+            gf.RefreshAdditionalGroups()
+            CheckExtras(kind, "player")
+            gf.GetConf(kind).showPlayer = false
+            gf.RefreshAdditionalGroups()
+            assert(not pets:IsShown() and not row.unit and not row:IsShown(), kind .. " retained a hidden solo layout")
+        end
+    end
+    assert(#w.eventErrors == 0 and #w.violations == 0, w.eventErrors[1] or w.violations[1])
+end
+
 -- One shown bar for party1's target, on its member's frame or in the separate block. `target` is what the client answers
 -- for party1target; a unit watch shows its frame when the unit exists and hides it otherwise, as SecureStateDriver does.
 -- everyone: a full party with your own target included, and every one of the five has a target.
@@ -620,6 +697,33 @@ for _, attached in ipairs({ true, false }) do
     party.targetsEnabled = false
     Repaint()
     assert(w.Tick() == 0, where .. "the target ticker runs without a target bar")
+
+    -- A separate own target stays bound when a solo raid joins a Party layout with Show player off.
+    if not attached then
+        party.targetsEnabled, party.showPlayer = true, false
+        w:SetRoster({ "player" })
+        Repaint()
+        local holder = assert(w.core.PublicGlobals.MSUF_GroupAdditional_Targets)
+        local own
+        for _, frame in ipairs(w.widgets.frames) do
+            if frame:GetParent() == holder and frame.unit == "target" then own = frame break end
+        end
+        local function CheckOwnTarget(label)
+            assert(own and own:IsVisible() and own.unit == "target" and own._msufWatched == true
+                and own:IsEventRegistered("PLAYER_TARGET_CHANGED"), label .. " lost the separate own target")
+        end
+        CheckOwnTarget("solo Party")
+        for _, kind in ipairs({ "raid", "mythicraid" }) do
+            if kind == "raid" or w.core.Client.SupportsGroupKind(kind) then
+                local raid = w.GF.GetConf(kind)
+                raid.enabled, raid.showSolo, raid.showPlayer = true, true, true
+                Repaint()
+                assert(w.GF.GetLiveGroupKind() == nil and w.GF.WantsLiveGroupKind(kind))
+                CheckOwnTarget("solo Party with " .. kind)
+                raid.enabled = false
+            end
+        end
+    end
 
     -- Group Frames turned off while running: the target bars stop with the module and stay off.
     bar, _, _, Repaint, w = TargetWorld(attached)
