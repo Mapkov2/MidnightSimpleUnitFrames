@@ -368,7 +368,7 @@ local function PreviewFullLayout(choices, quick)
         if preset.value == chosenPreset then
             local staged = { unit = unitStyle, group = groupStyle, onBack = M.OpenUnitFrameSetup,
                 layout = previewLayout, onInstall = CompleteSetup }
-            -- Quick skips Suite's review page. An existing profile must always get that review.
+            -- Only named presets start the short flow. Suite reviews changes to an existing profile.
             if quick and preset.key then
                 staged.quick, staged.frameNotice = true, MSUF.FirstLoad6.FrameNotice()
                 staged.onBack = function()
@@ -651,25 +651,82 @@ local function FrameDetails(ctx, scene, width, choices, withSuite)
 end
 
 -- Every choice as a row of its own; a click shows it in the preview. Hovering paints the row only.
+-- These keys are shared by the standalone frames and the optional Suite catalog.
+-- Keep the catalog order intact for the fitting room and the profile hand-off.
+local STARTS = {
+    { "preMidnight", "Just get started" }, { "blizzard", "Familiar WoW layout" },
+    { "cinematic", "More room to explore" }, { "wayfarer", "Classic RPG style" },
+}
+
+local function SuggestPresets(list, byKey, width)
+    for _, spec in ipairs(STARTS) do if not byKey[spec[1]] then return end end
+    -- Older Suite catalogs may contain only a subset. Keep room for the two-line captions.
+    list:SetHeight(max(list:GetHeight(), 4 * 76 - 2))
+    local height = floor((list:GetHeight() + 2) / #STARTS)
+    list.suggestions = {}
+    for index, spec in ipairs(STARTS) do
+        local item = byKey[spec[1]]
+        local button = M.Theme.Button(list, spec[2], width, height - 6, { noSearch = true, history = false })
+        button.presetKey, button.value = item.key, item.value
+        button:SetPoint("TOPLEFT", list, "TOPLEFT", 0, (1 - index) * height)
+        local label, recommended = button._msuf2Label, item.key == "preMidnight"
+        local lift = recommended and 20 or 9
+        label:ClearAllPoints()
+        label:SetPoint("LEFT", button, "LEFT", 12, lift)
+        label:SetPoint("RIGHT", button, "RIGHT", -12, lift)
+        local name = Text(button, M.Theme, "GameFontHighlightSmall", "", M.Theme.colors.muted, "LEFT", 12, lift - 19, width - 24, "LEFT")
+        M.Theme.SetTranslatedText(name, item.name)
+        if recommended then
+            button.recommendation = Text(button, M.Theme, "GameFontHighlightSmall", "Recommended",
+                M.Theme.colors.text, "LEFT", 12, -18, width - 24, "LEFT")
+        end
+        button:SetScript("OnClick", function() list._msuf2OnValueChanged(item.value) end)
+        list.suggestions[index] = button
+    end
+    local toggle = M.Theme.Button(list, "", width, 30, { noSearch = true, history = false })
+    toggle:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -list:GetHeight() - 4)
+    list:SetHeight(list:GetHeight() + 34)
+    list.toggle = toggle
+    function list:ShowAll(all)
+        self.all = all
+        for _, row in ipairs(self.rows) do row:SetShown(all) end
+        for _, button in ipairs(self.suggestions) do button:SetShown(not all) end
+        toggle._msuf2Label:SetText(all and "Back to suggestions" or "All presets")
+    end
+    toggle:SetScript("OnClick", function() list:ShowAll(not list.all) end)
+end
+
 local function PresetList(scene, choices, y, width)
     local list = CreateFrame("Frame", nil, scene)
     list:SetPoint("TOPLEFT", scene, "TOPLEFT", PAD, y)
     list:SetSize(width, #choices * ROW - 2)
     list._msuf2Title = Text(list, M.Theme, "GameFontHighlightSmall", "Preset", M.Theme.colors.text, "TOPLEFT", 0, 0)
     list._msuf2Title:Hide()
+    local byKey = {}
     list.values, list.rows = choices, {}
     for index, item in ipairs(choices) do
+        if item.key then byKey[item.key] = item end
         local row = M.Theme.Button(list, "", width, ROW - 2, { noSearch = true, history = false })
         row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, (1 - index) * ROW)
         row._msuf2Label:SetWordWrap(false)
-        row:SetText(item.label, item.translate == false)
+        -- Preset and profile names are display values, never menu search entries.
+        M.Theme.SetTranslatedText(row._msuf2Label, item.label)
         row:SetScript("OnClick", function() list._msuf2OnValueChanged(item.value) end)
         list.rows[index] = row
     end
+    SuggestPresets(list, byKey, width)
     function list:GetValue() return self.value end
     function list:SetValue(value)
         self.value = value
         for index, item in ipairs(choices) do self.rows[index]:SetActive(item.value == value) end
+        if self.suggestions then
+            local found = false
+            for _, button in ipairs(self.suggestions) do
+                button:SetActive(button.value == value)
+                if button.value == value then found = true end
+            end
+            if self.all == nil or not found then self:ShowAll(not found) end
+        end
     end
     return list
 end
@@ -763,18 +820,19 @@ local function BuildUnitFrameSetup(ctx)
     end
     local withPreview = withSuite and MSUF.SuiteLink.CanPreviewSetup()
     local first = Lifecycle():GetState()
-    local guided = automatic and not withSuite and MSUF.Client.IsRetail and FirstSetup(first)
+    local guided = automatic and not withSuite and FirstSetup(first)
         and first.installReason ~= "debug_forced_fresh"
     if guided then quickStep = quickStep or 1 end
     -- Text keeps its size at every menu width: a narrow page stacks the list over the preview.
     local width = min(940, available)
     local inner, wide, colorStep = width - 2 * PAD, width >= 560, guided and quickStep == 2
     scene:SetWidth(width)
-    Text(scene, T, "GameFontNormalLarge", colorStep and "Colors" or "Choose a preset", T.colors.title, "TOPLEFT", PAD, -18, inner - 64, "LEFT")
+    local title = colorStep and "Colors" or "Which layout suits you?"
+    Text(scene, T, "GameFontNormalLarge", title, T.colors.title, "TOPLEFT", PAD, -18, inner - (guided and 64 or 0), "LEFT")
     if guided then Text(scene, T, "GameFontHighlight", quickStep .. " / 2", T.colors.muted, "TOPRIGHT", -PAD, -20, 64, "RIGHT") end
     -- With the color tiles below it, the preview leaves them room on the first screen.
     local colors = not guided or colorStep
-    local column, y = wide and max(LIST, colors and inner - GAP - 520 or 0) or inner, -52
+    local column, y = wide and max(LIST, inner - GAP - (colors and 520 or 588)) or inner, -52
     local repaint
     local function Repaint() repaint() end
     if colorStep then
@@ -807,7 +865,7 @@ local function BuildUnitFrameSetup(ctx)
         if active == shownProfile then return end
         shownProfile = active
         choices[1].label = Tr("Current profile") .. "  -  " .. active
-        if scene.picker then scene.picker.rows[1]:SetText(choices[1].label, true) end
+        if scene.picker then T.SetTranslatedText(scene.picker.rows[1]._msuf2Label, choices[1].label) end
         repaint()
     end)
     local function Step(step)

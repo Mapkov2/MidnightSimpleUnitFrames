@@ -108,6 +108,28 @@ assert(Inline(false).db ~= beforeScale, "scale change did not rebuild the visibl
 local scene = Button(mw, "home", "Try on"):GetParent()
 local catalog = M.StandaloneFramePresets()
 local list = scene.picker
+assert(steps, "the fresh standalone setup skipped the guided start on " .. flavor)
+assert(list.suggestions and #list.suggestions == 4 and list.toggle:IsVisible(), "missing the four starting choices")
+do
+    local original, profile = M.setupPreview.db, env.MSUF_ActiveProfile
+    local expected = { "preMidnight", "blizzard", "cinematic", "wayfarer" }
+    assert(list.suggestions[1].recommendation:GetText() == M.Tr("Recommended"), "missing recommendation")
+    for i, button in ipairs(list.suggestions) do
+        assert(button:IsVisible() and button.presetKey == expected[i], "wrong starting choice " .. i)
+    end
+    assert(not list.rows[1]:IsVisible(), "the full list crowds the first screen")
+    list.toggle:Click()
+    assert(list.rows[1]:IsVisible() and not list.suggestions[1]:IsVisible() and M.setupPreview.db == original)
+    list.rows[9]:Click()
+    assert(Preset(mw) == "Steam Deck", "the complete list dropped Steam Deck")
+    list.toggle:Click()
+    assert(Preset(mw) == "Steam Deck" and list.suggestions[4]:IsVisible(), "switching views changed the choice")
+    list.suggestions[4]:Click()
+    assert(Preset(mw) == "Wayfarer" and env.MSUF_ActiveProfile == profile, "Wayfarer was not a preview")
+    list.suggestions[1]:Click()
+    list.toggle:Click()
+    assert(Preset(mw) == suggested and list.rows[1]:IsVisible(), "could not return to the recommendation")
+end
 assert(#catalog >= 10 and #list.rows == #catalog + 2 and scene:GetScale() == 1, "the setup shrank its text or lost a preset")
 assert(scene.canvas:GetWidth() >= 400 and scene.canvas:GetHeight() == math.floor(scene.canvas:GetWidth() * 9 / 16),
     "the live preview is smaller than half the page")
@@ -119,7 +141,9 @@ do
     end
     assert(M.setupPreview.db == before, "hovering a preset built a preview")
     local _, _, _, _, last = list.rows[#list.rows]:GetPoint()
-    assert(bottom == list.rows[#list.rows]:GetHeight() - last, "the preset rows leave their list")
+    local _, _, _, _, switch = list.toggle:GetPoint()
+    assert(-switch >= list.rows[#list.rows]:GetHeight() - last + 4
+        and bottom == list.toggle:GetHeight() - switch, "rows overlap the view switch")
 end
 -- Compare against a separately installed profile, not a second preview.
 -- The other world owns its own emulated SavedVariables and client bindings.
@@ -463,8 +487,10 @@ local function Fight(menu)
 end
 do
     OptionsLoaded(mw)
-    local rows = Button(mw, "home", "Try on"):GetParent().picker.rows
-    rows[2]:Click()
+    local picker = Button(mw, "home", "Try on"):GetParent().picker
+    if not picker.rows[2]:IsVisible() then picker.toggle:Click() end
+    assert(picker.rows[2]:IsVisible(), "MSUF Default cannot be reached before combat")
+    picker.rows[2]:Click()
     assert(Fight(mw) and M.activeKey == "home" and Preset(mw) == "default", "the fight ended the first setup")
     assert(Button(mw, "home", "Import a profile")):Click()
     mw:RunTimers()

@@ -509,6 +509,13 @@ for label, file in pairs({ ["player.texLayerTexture"] = "YuluFrame.tga", ["targe
     assert(drawn["Yulu Style " .. label] == file, "Yulu Style " .. label .. " draws " .. tostring(drawn["Yulu Style " .. label]))
 end
 Choose(picker, "Nexus")
+-- Mainline and Forever already finished the first run in CheckFirstRun above.
+-- The other clients still have the second page of their guided setup.
+if flavor ~= "Mainline" and flavor ~= "Forever" then
+    local originalProfile = env.MSUF_ActiveProfile
+    Click("Quick setup")
+    assert(env.MSUF_ActiveProfile == originalProfile, "the first step committed a profile")
+end
 Click()
 assert(env.MSUF_ActiveProfile == "Nexus" and db.char[owner].activeProfile == "Nexus", "preset did not bind")
 assert(env.MSUF_DB.player.width == 201 and env.MSUF_DB.gf_party.width == 150, "preset geometry lost")
