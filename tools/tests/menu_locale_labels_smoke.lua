@@ -3,6 +3,7 @@
 local root, client = assert(arg[1]), assert(arg[2], "usage: <root> <client>")
 local World = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Rows = assert(loadfile(root .. "/tools/tests/menu_editor_unit_rows.lua"))()
+local shift = false
 local mw = World.Open(root, client, {
     locale = "deDE", page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
     beforeCore = function(world)
@@ -10,7 +11,7 @@ local mw = World.Open(root, client, {
         local env = world.env
         env.GetCurrentKeyBoardFocus = function() return nil end
         env.IsControlKeyDown = function() return false end
-        env.IsShiftKeyDown = function() return false end
+        env.IsShiftKeyDown = function() return shift end
         env.GetCursorPosition = function() return 360, 240 end
         local create = env.CreateFrame
         env.CreateFrame = function(kind, ...)
@@ -282,6 +283,77 @@ do
     assert(left._msuf2SearchText == "Left" and left._msuf2Label._msuf2SearchText == "Left", "lost the dock search key")
     assert(M.Tr("Links") == "Chatlinks", "chat link translation lost")
     locale.Links = saved
+end
+
+-- Shift-expand Player Castbar without selecting a timer. The same switch and selector names appear in each part.
+local bars = mw.core.TimerBars
+if mw.world.client.isForever then assert(bars.IsAvailable("breath")) end
+if bars.IsAvailable("breath") then
+    local ids = { "breath", "fatigue", "feign" }
+    for _, id in ipairs(ids) do bars.Set(id, "enabled", true) end
+    local editor = Rows.Open(mw, "player", "Castbar")
+    local function ToggleAll()
+        for _, heading in ipairs(editor.homeFolds) do
+            if heading:IsVisible() and heading.entry.disclosure then
+                shift = true
+                World.FireScript(heading, "OnClick", "LeftButton")
+                shift = false
+                mw:RunTimers()
+                return
+            end
+        end
+        error("no visible Castbar heading")
+    end
+    for _, entry in ipairs(editor.entries) do
+        if entry.disclosure and entry.expanded then ToggleAll() break end
+    end
+    ToggleAll()
+    local function Locate(path)
+        for i, entry in ipairs(editor.entries) do
+            if entry.setting and entry.setting.savedKey == path then return i, entry.setting end
+        end
+        error("missing " .. path)
+    end
+    local function Hint(path)
+        local i, row = Locate(path)
+        local panel = editor.inspectorPanel
+        local y = math.min(editor.entryTops[i + 1] - 60, editor.inspectorChild:GetHeight() - panel:GetHeight())
+        panel:SetVerticalScroll(y)
+        World.FireScript(panel, "OnVerticalScroll", y)
+        mw:RunTimers()
+        local holder = assert(editor.unitEditorWidgets[row.key], path):GetParent()
+        while holder and not holder.needsLine do holder = holder:GetParent() end
+        assert(editor.inspectedKey == "Castbar" and not editor.entries[i].offPart, path)
+        assert(holder and holder.needsLine:IsVisible(), path)
+        return holder.needsLine
+    end
+    local function CheckHint(id, field, depends)
+        local prefix = "general.castbarTimers." .. id .. "."
+        local _, target = Locate(prefix .. depends)
+        local link = Hint(prefix .. field)
+        local goal = assert(link.goal, prefix .. field)
+        assert(goal.part == "timer:" .. id and goal.key == target.key, prefix .. field .. " links to " .. goal.part)
+        assert(link.caption:GetText():find("(" .. M.Tr(bars.Labels[id]) .. ")", 1, true), link.caption:GetText())
+    end
+    for _, id in ipairs(ids) do
+        for _, field in ipairs({ "label", "time" }) do
+            CheckHint(id, field .. "X", field .. "Position")
+            CheckHint(id, field .. "Y", field .. "Position")
+        end
+        assert(bars.Get(id, "lowWarning") == false and bars.Get(id, "ownSize") == false)
+        CheckHint(id, "warningPercent", "lowWarning")
+        CheckHint(id, "width", "ownSize")
+        CheckHint(id, "height", "ownSize")
+    end
+    local _, target = Locate("general.castbarTimers.feign.timePosition")
+    World.FireScript(Hint("general.castbarTimers.feign.timeX"), "OnClick", "LeftButton")
+    mw:RunTimers()
+    local dropdown = assert(editor.unitEditorWidgets[target.key], "Feign Death time position")
+    assert(editor.inspectedKey == "timer:feign" and dropdown:IsVisible(), "Feign Death time position")
+    dropdown:SetValue("LEFT")
+    dropdown._msuf2OnValueChanged("LEFT")
+    mw:RunTimers()
+    assert(bars.Get("feign", "timePosition") == "LEFT" and bars.Get("breath", "timePosition") == "")
 end
 
 print("menu_locale_labels_smoke " .. client .. ": " .. checked .. " shared color labels")

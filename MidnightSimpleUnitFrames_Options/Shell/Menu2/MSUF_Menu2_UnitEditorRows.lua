@@ -195,10 +195,11 @@ local function Find(parts, label, anyKind, deferred)
         end
     end
 end
--- Where the switch or selector a reason names lives: the inspected part, the scope's other parts, then All frames (a unit's
+-- Where the switch or selector a reason names lives: the local part, the scope's other parts, then All frames (a unit's
 -- Cut direction waits for a switch that exists only there). Kept on the part (the scope's parts are cached); false when none matches.
-local function SwitchNamed(ui, label, framesOnly, valueGate)
-    local home = ui.partByKey[ui.inspectedKey]
+local function SwitchNamed(ui, label, framesOnly, valueGate, home)
+    -- Expanded parts can share switch and selector labels. Search and cache on the row's part.
+    home = home or ui.partByKey[ui.inspectedKey]
     local goals = home.reasonGoals
     if not goals then goals = {} home.reasonGoals = goals end
     local cache = framesOnly and "\031" .. label or valueGate and "\030" .. label or label
@@ -261,7 +262,7 @@ function Rows.NeedsText(ui, setting, old, invoke)
     if not label then return reason end
     if label == "Use custom settings for this scope" then return end
     label = M.Tr(label)
-    local goal = SwitchNamed(ui, label, false, off == "value")
+    local goal = SwitchNamed(ui, label, false, off == "value", ui.homeRowPart and ui.homeRowPart[setting])
     if off == "value" then
         if not goal then return reason end
         -- Empty positions still need a shortcut when the selector heads their block.
