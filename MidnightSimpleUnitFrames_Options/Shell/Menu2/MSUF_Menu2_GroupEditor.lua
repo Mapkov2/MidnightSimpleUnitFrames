@@ -680,40 +680,60 @@ local function ResetSingleGroupScope(scope)
     })
 end
 
-local GroupFrameSize = { label = "Member frame", Identity = function() return Editor.CurrentScope() end }
-GroupFrameSize.Scope = GroupFrameSize.Identity
-function GroupFrameSize.Read(box)
-    local scope = Editor.CurrentScope()
-    if not (scope and IsGroupOwner(scope)) then return nil end
-    local gf = M.GroupPage.GF()
-    local conf = gf and gf.GetConf and gf.GetConf(scope)
-    if not conf then return nil end
-    return tonumber(conf.width) or 120, tonumber(conf.height) or 46, conf.enabled ~= false
-end
-GroupFrameSize.Limits = M.GroupPage.FrameSizeLimits
--- changes: field -> value, written as one undo step named label.
-local function ApplyGroupFrameSize(changes, label)
+local GroupFrameSize = { label = "Member frame", Scope = function() return Editor.CurrentScope() end }
+local function GroupSizeTarget()
     local scope = Editor.CurrentScope()
     if not (scope and IsGroupOwner(scope)) then return end
-    local step = M.FrameSizeHistory(scope, label, changes, GroupFrameSize.Read())
-    M.CaptureHistory(step, "gf_" .. scope .. ":frame_size:" .. label, function()
+    local gf = M.GroupPage.GF()
+    local conf = gf and gf.GetConf and gf.GetConf(scope)
+    if not conf then return end
+    if conf.layoutTiersEnabled ~= true then return scope, conf, "width", "height" end
+    -- The member preview uses the live layout count, including hidden-group filtering.
+    return scope, conf, gf.ResolveGroupSizeKeys(scope, conf)
+end
+local function SizeIdentity(scope, conf, w, h)
+    if not conf or w == "width" and h == "height" then return scope end
+    return scope .. ":" .. w .. ":" .. h
+end
+function GroupFrameSize.Identity(box)
+    return SizeIdentity(GroupSizeTarget())
+end
+function GroupFrameSize.Read(box)
+    local _, conf, w, h = GroupSizeTarget()
+    if not conf then return nil end
+    return tonumber(conf[w]) or 120, tonumber(conf[h]) or 46, conf.enabled ~= false
+end
+function GroupFrameSize.Limits(axis)
+    local _, _, w, h = GroupSizeTarget()
+    if axis == "w" and w ~= "width" then return 20, 500 end
+    if axis == "h" and h ~= "height" then return 10, 200 end
+    return M.GroupPage.FrameSizeLimits(axis)
+end
+local function ApplyGroupFrameSize(axis, value, label)
+    local scope, conf, w, h = GroupSizeTarget()
+    if not conf then return end
+    local width, height
+    if axis == "w" then width = value
+    elseif axis == "h" then height = value
+    else
         local gf = M.GroupPage.GF()
-        local conf = gf and gf.GetConf and gf.GetConf(scope)
-        if not conf then return end
-        for field, value in pairs(changes) do conf[field] = value end
+        width, height = gf.GetProfileDefault(scope, w), gf.GetProfileDefault(scope, h)
+    end
+    -- A reset to zero restores inheritance. History shows the resulting size.
+    local changes = { width = width == 0 and conf.width or width, height = height == 0 and conf.height or height }
+    local step = M.FrameSizeHistory(scope, label, changes, conf[w], conf[h])
+    M.CaptureHistory(step, "gf_" .. SizeIdentity(scope, conf, w, h) .. ":frame_size:" .. label, function()
+        if width then conf[w] = width end
+        if height then conf[h] = height end
         M.GroupPage.QueueGF(scope, "geometry")
         M.GroupPage.RefreshGFPreview()
     end)
 end
 function GroupFrameSize.Write(box, axis, value)
-    ApplyGroupFrameSize({ [axis == "w" and "width" or "height"] = value }, M.Tr(axis == "w" and "Width" or "Height"))
+    ApplyGroupFrameSize(axis, value, M.Tr(axis == "w" and "Width" or "Height"))
 end
--- With a Reset the bar is the size bar the unit homes show (Width, Height, Reset size), not the X/Y hint with W and H.
 function GroupFrameSize.Reset(box)
-    local gf, scope = M.GroupPage.GF(), Editor.CurrentScope()
-    if not (gf and scope) then return end
-    ApplyGroupFrameSize({ width = gf.GetProfileDefault(scope, "width"), height = gf.GetProfileDefault(scope, "height") },
-        M.Tr("Reset size"))
+    ApplyGroupFrameSize(nil, nil, M.Tr("Reset size"))
 end
 Editor.ResetAllTip = { "Reset all groups", "Resets every group (Party, Raid, Mythic Raid, Priority) after you confirm and keeps your Priority pins." }
 local resetAll = {
@@ -990,10 +1010,10 @@ function adapter.PreviewField(ui, _, setting)
     if setting.previewSize then
         return box._handles["status_" .. (setting.status and setting.status.value or "showGroupNumber")]
     end
-    -- W/H take the size while the frame is on; a frame turned off keeps its rows, with the reason they are grey.
+    -- Keep a base row available when its preview axis edits a raid-size override.
     if setting.previewHandle == "frame" then
-        local width, height, on = GroupFrameSize.Read(box)
-        return width and height and on and box or nil
+        local _, conf, w, h = GroupSizeTarget()
+        return conf and conf.enabled ~= false and (setting.geometry == w or setting.geometry == h) and box or nil
     end
     -- An offset handle that is hidden or locked (a portrait filling the bar) moves nothing: its row stays.
     local handle = setting.previewHandle and box._handles[setting.previewHandle]

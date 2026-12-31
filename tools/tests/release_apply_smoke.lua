@@ -1447,6 +1447,67 @@ if flavor == "Mainline" then
         Inspect("Textures", false)
     end)
 end
+Case("raid-preview-size", function()
+    local function Raid() return GF.GetConf("raid") end
+    local c = Raid()
+    c.enabled, c.frameScaleMode, c.layoutTiersEnabled = true, "off", true
+    c.width, c.height = 80, 32
+    c.tier20Width, c.tier20Height = 110, 45
+    c.tier25Width, c.tier25Height = 125, 50
+    h:SetRaid(20, { 2, 3, 4, 5 })
+    h:Event("GROUP_ROSTER_UPDATE")
+    GF.RefreshHeaderLayout()
+    Settle()
+    local function Open()
+        local ui = Rows.Open(mw, "raid", "Member frame")
+        Settle()
+        return assert(ui.groupBox._msuf2SelectionBar), ui
+    end
+    local bar, ui = Open()
+    local function Submit(edit, value)
+        assert(edit:IsVisible() and edit:IsEnabled(), "raid preview size input unavailable")
+        MenuWorld.FireScript(edit, "OnEditFocusGained")
+        edit:SetText(tostring(value))
+        MenuWorld.FireScript(edit, "OnEnterPressed")
+        Settle()
+    end
+    assert(tonumber(bar.editW:GetText()) == 110 and tonumber(bar.editH:GetText()) == 45,
+        "raid preview size must show active raid overrides")
+    local part, row = Rows.Find(ui, "gf_raid.width")
+    assert(not ui.mod.adapter.PreviewField(ui, part, row), "overridden width hid the base row")
+    Submit(bar.editW, 135)
+    Submit(bar.editH, 55)
+    assert(c.width == 80 and c.height == 32 and c.tier20Width == 135 and c.tier20Height == 55)
+    local width, height = GF.GetScaledFrameMetrics("raid", nil, true)
+    assert(width == 135 and height == 55, "edited dimensions did not reach raid layout")
+    M.ClearHistory()
+    MenuWorld.FireScript(bar.resetButton, "OnClick")
+    Settle()
+    assert(c.tier20Width == GF.GetProfileDefault("raid", "tier20Width")
+        and c.tier20Height == GF.GetProfileDefault("raid", "tier20Height") and c.width == 80 and c.height == 32)
+    assert(M.Undo(), "raid size reset has no undo")
+    Settle()
+    c = Raid()
+    assert(c.tier20Width == 135 and c.tier20Height == 55, "undo must restore both raid overrides")
+    c.tier20Height = 0
+    bar = Open()
+    Submit(bar.editW, 480)
+    Submit(bar.editH, 12)
+    assert(c.tier20Width == 480 and c.width == 80 and c.tier20Height == 0 and c.height == 16,
+        "each axis must use its own key and bounds")
+    MenuWorld.FireScript(bar.editW, "OnEditFocusGained")
+    bar.editW:SetText("175")
+    h:SetRaid(25)
+    h:Event("GROUP_ROSTER_UPDATE")
+    MenuWorld.FireScript(bar.editW, "OnEnterPressed")
+    Settle()
+    assert(GF.GetLayoutTier("raid") == "tier25", "roster change did not switch raid sizes")
+    assert(c.tier20Width == 480 and c.tier25Width == 125 and c.width == 80, "stale edit crossed raid sizes")
+    c.layoutTiersEnabled = false
+    bar = Open()
+    Submit(bar.editW, 155)
+    assert(c.width == 155 and c.tier25Width == 125, "disabled overrides must leave W editing the base")
+end)
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")
