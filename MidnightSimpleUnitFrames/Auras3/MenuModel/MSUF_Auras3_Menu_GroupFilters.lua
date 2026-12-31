@@ -396,30 +396,26 @@ function Factories.GroupFilters(A3, Model, Common, Presets, ExportPublic)
         local changed = false
         local a, b = GroupScopeKinds(scope)
         local function remove(kind)
-            local removed = false
-            local spells = EnsureGroupBlacklistSpells(kind, groupKey, false)
+            local group = GroupAuraGroup(kind, groupKey)
+            local spells = EnsureBlacklistSpells(group, false)
             if type(spells) ~= "table" then return end
+            local removed = false
             if spellID then
                 for key in pairs(spells) do
                     if GroupBlacklistSpellID(key) == spellID then
                         spells[key] = nil
-                        changed = true
                         removed = true
                     end
-                end
-                if removed then
-                    local list = GroupAuraGroup(kind, groupKey).blacklist
-                    if list and list.rankFamilySpellIDs then list.rankFamilySpellIDs[tostring(spellID)] = nil end
                 end
             end
             if raw ~= "" and spells[raw] ~= nil then
                 spells[raw] = nil
-                changed = true
                 removed = true
             end
-            if removed and not spellID then
-                local list = GroupAuraGroup(kind, groupKey).blacklist
-                if list and list.rankFamilySpellIDs then list.rankFamilySpellIDs[raw] = nil end
+            if removed then
+                changed = true
+                local ranks = group.blacklist.rankFamilySpellIDs
+                if type(ranks) == "table" then ranks[spellID and tostring(spellID) or raw] = nil end
             end
         end
         remove(a)

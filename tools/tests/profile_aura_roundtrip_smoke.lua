@@ -47,6 +47,10 @@ blacklist.buffs.spells[1459] = true
 blacklist.buffs.rankFamilySpellIDs = true
 blacklist.debuffs.spells = { [1459] = true, ["1459"] = true }
 blacklist.debuffs.rankFamilySpellIDs = { [1459] = true, ["1459"] = true }
+for lane, id in pairs({ buff = "1459", debuff = "__NoLongerKnown__" }) do
+    DB(sender).gf_raid.auras[lane].blacklist = { spells = { [id] = true }, rankFamilySpellIDs = true }
+    DB(sender).gf_mythicraid.auras[lane].blacklist = { spells = { [id] = true }, rankFamilySpellIDs = { [id] = true } }
+end
 DB(sender).auras3.shared.iconSize = 37
 DB(sender).player.width = 239
 DB(sender).gf_party.ciSlotTL = "custom"
@@ -82,6 +86,21 @@ for _, target in ipairs(clients) do
         assert(not model.RemoveBlacklistSpell("target", 1459, "buff"))
         assert(model.RemoveBlacklistSpell("target", 1459, "debuff"))
         assert(not next(debuffs) and not next(ranks), "duplicate spell or rank marker survived")
+
+        -- Foreign rank metadata must not interrupt a paired removal, even for an unresolved row.
+        local revision = same.core.GF.GetCompiledSpecRevision
+        for _, lane in ipairs({ "buff", "debuff" }) do
+            local raid = DB(same).gf_raid.auras[lane].blacklist
+            local mythic = DB(same).gf_mythicraid.auras[lane].blacklist
+            local id = model.GroupBlacklistEntries("raid", lane)[1].value
+            assert(raid.spells[id] and raid.rankFamilySpellIDs == true and mythic.spells[id] and mythic.rankFamilySpellIDs[id])
+            local beforeRaid, beforeMythic = revision("raid"), revision("mythicraid")
+            assert(model.RemoveGroupBlacklistSpell("raid", lane, id))
+            assert(raid.spells[id] == nil and raid.rankFamilySpellIDs == true)
+            assert(mythic.spells[id] == nil and mythic.rankFamilySpellIDs[id] == nil)
+            assert(revision("raid") ~= beforeRaid and revision("mythicraid") ~= beforeMythic)
+            assert(not model.RemoveGroupBlacklistSpell("raid", lane, id))
+        end
 
         -- A temporary root switch must not turn a missing lane override into a saved opt-in.
         local variants, db = same.core.ProfileVariants, DB(same)
