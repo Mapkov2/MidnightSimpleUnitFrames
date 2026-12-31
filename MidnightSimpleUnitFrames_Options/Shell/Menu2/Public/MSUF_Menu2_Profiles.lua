@@ -1478,8 +1478,6 @@ function ProfilesPage.ImportExport(state, io)
         bind = AP.NativeInput })
     RegisterControl(importProfileName, ProfilesMeta("import.new_profile_name", "ephemeral"), "New profile name", "textinput")
     importProfileName._msuf2CommitOnBlur = false
-    -- The field owns its draft until import succeeds. A picker refresh must not restore the last submitted name.
-    importProfileName:SetText(M.profileImportNewName or "")
     state.stringCard, state.actionsCard = stringCard, actionsCard
     state.stringCardW, state.actionsCardW, state.ioButtonW = stringCardW, actionsCardW, ioButtonW
     state.exportKind, state.exportKindW, state.blob = exportKind, exportKindW, blob
@@ -1531,8 +1529,8 @@ local function FinishImport(state, name, suiteKind, ok, reason, stage, line, job
     RefreshAfterProfileChange(ctx)
     if name then
         M.profileImportNewName = ""
-        state.importProfileName:ClearFocus()
         state.importProfileName:SetText("")
+        state.importProfileName:ClearFocus()
     end
     M.ResumeUnitFrameSetupAfterImport()
     if name or not suiteKind then
@@ -1632,8 +1630,7 @@ local function StepTurn(_, _, pending)
     pending.stepped = true
 end
 
-local function ImportNameChanged(pending)
-    local name = pending.state.importProfileName:GetText()
+local function ImportNameChanged(pending, name)
     return IsSecret(name) or pending.name ~= Trim(name)
 end
 
@@ -1649,7 +1646,8 @@ function ImportUI.Tick()
     -- A paste can precede its notification, and Escape can restore a different name without user input.
     if pending.job and pending.job.phase == "apply" then
         local text = pending.state.blob:GetText()
-        if IsSecret(text) or text ~= pending.text or (pending.name and ImportNameChanged(pending)) then
+        if IsSecret(text) or text ~= pending.text
+            or (pending.name and ImportNameChanged(pending, pending.state.importProfileName:GetText())) then
             ImportUI.Stop(pending.state)
             return
         end
@@ -1694,7 +1692,12 @@ function ImportUI.Start(state, text, name, suiteKind, begin, legacyRetail)
 end
 
 local function ImportTargetName(state, rawName)
-    local name = Trim(rawName or state.importProfileName:GetText())
+    if IsSecret(rawName) then return end
+    if rawName == nil then
+        rawName = state.importProfileName:GetText()
+        if IsSecret(rawName) then return end
+    end
+    local name = Trim(rawName)
     if not (name and name ~= "") then
         PrintProfileMessage("|cffff0000", "Enter a new profile name first.")
     elseif ProfileExists(name) then
@@ -1780,7 +1783,12 @@ local function TrackImportMode(state, importModeHelp)
         if import.SetText then import:SetText(state.importTitle) end
         if T.ApplyButtonRole then T.ApplyButtonRole(import, createNew and "success" or "danger") end
         W.SetControlShown(importProfileName, createNew)
-        if not createNew and importProfileName.HasFocus and importProfileName:HasFocus() then importProfileName:ClearFocus() end
+        if importProfileName:HasFocus() then
+            if not createNew then importProfileName:ClearFocus() end
+        elseif createNew then
+            local current, draft = importProfileName:GetText(), M.profileImportNewName or ""
+            if not IsSecret(current) and current ~= draft then importProfileName:SetText(draft) end
+        end
         state.importHint = single and "Only the selected data will be imported. Your profiles stay unchanged."
             or needsName and "Full MSUF + Suite imports create a new profile. Enter a name and import again."
             or createNew
@@ -1837,15 +1845,29 @@ function ProfilesPage.ImportActions(state)
     local importProfileName, importNameW = state.importProfileName, state.importNameW
     local ProfileButton, PlaceActionRow = state.ProfileButton, state.PlaceActionRow
     import:SetScript("OnClick", function() return ImportUI.Execute(state) end)
-    importProfileName:SetOnValueCommitted(function(value)
-        if ImportUI.pending then return end
-        M.profileImportNewName = Trim(value or "")
-        if M.profileImportCreateNew == true then ImportUI.Execute(state, value) end
-    end)
-    importProfileName:HookScript("OnTextChanged", function(_, userInput)
+    -- Enter can precede the text notification and suppresses the nested blur.
+    local function UpdateNameDraft(enter, value)
+        if M.activeKey ~= "profiles" or M.cache.profiles ~= ctx.entry then return end
         local pending = ImportUI.pending
-        if userInput and pending and pending.state == state and ImportNameChanged(pending) then ImportUI.Stop(state) end
+        if pending and (pending.state ~= state or not pending.name) then return end
+        if not enter then value = importProfileName:GetText() end
+        local secret = IsSecret(value)
+        if not secret then M.profileImportNewName = value end
+        if pending then
+            if secret or pending.name ~= Trim(value) then ImportUI.Stop(state) end
+        elseif enter and not secret and M.profileImportCreateNew == true then
+            ImportUI.Execute(state, value)
+        end
+    end
+    importProfileName:SetOnValueCommitted(function(value) UpdateNameDraft(true, value) end)
+    local function SaveNameDraft(self)
+        if not self._msuf2SkipBlurCommit then UpdateNameDraft(false) end
+    end
+    importProfileName:HookScript("OnTextChanged", function(self, userInput)
+        if userInput then SaveNameDraft(self) end
     end)
+    importProfileName:HookScript("OnEditFocusLost", SaveNameDraft)
+    importProfileName:HookScript("OnEscapePressed", SaveNameDraft)
     importCreateNew:SetScript("OnClick", function(self)
         if state.standalone or ImportUI.pending or BlockCombatAction() then
             self:SetChecked(M.profileImportCreateNew == true)

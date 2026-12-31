@@ -134,6 +134,23 @@ local function Preset(mw)
     end), "no preset choice"):GetValue()
 end
 
+local function PendingImport(menu, submit, name)
+    local review = menu.core.ProfileImportReview
+    local begin, job = review.BeginImport
+    review.BeginImport = function(...)
+        job = assert(begin(...))
+        return job
+    end
+    submit:Click()
+    for _ = 1, 100 do
+        if job and job.phase == "apply" then break end
+        menu:RunTimers(1)
+    end
+    review.BeginImport = begin
+    assert(job and job.phase == "apply" and job.name == name and not submit:IsEnabled())
+    return job
+end
+
 local mw = Open()
 local M, env, first = mw.M, mw.env, mw.core.FirstLoad6
 env.ReloadUI = function() end
@@ -542,6 +559,86 @@ M.Widgets.EnsureSectionContent(M.cache.profiles.sections.profiles_io)
 mw:RunTimers()
 -- The import of the setup makes a new profile: the name is there, only the text is missing.
 assert(M.profileImportNewName == "Imported profile", "the setup asks for a name before it imports: " .. tostring(M.profileImportNewName))
+do -- Typing a name does not submit the import, even when the other layout opens.
+    local function Field(title)
+        local io = M.cache.profiles.sections.profiles_io
+        assert(M.Widgets.EnsureSectionContent(io))
+        mw:RunTimers()
+        return assert(Find(io, function(widget)
+            return widget:GetObjectType() == "EditBox" and widget._msuf2Title
+                and widget._msuf2Title:GetText() == title and widget:IsVisible()
+        end))
+    end
+    local function Resize()
+        mw.win.maximizeButton:Click()
+        for _ = 1, 10 do
+            local anim = mw.win._msuf2WindowLayoutAnim
+            if not anim then break end
+            MenuWorld.FireScript(anim.driver, "OnUpdate", .15)
+        end
+        mw:RunTimers()
+        assert(not mw.win._msuf2WindowLayoutAnim)
+        return Field("New profile name")
+    end
+    local function Edit(box, value, cancel)
+        MenuWorld.FireScript(box, "OnEditFocusGained")
+        box:SetText(value)
+        MenuWorld.FireScript(box, "OnTextChanged", true)
+        if cancel then MenuWorld.FireScript(box, "OnEscapePressed") end
+        MenuWorld.FireScript(box, "OnEditFocusLost")
+    end
+    local function BlurBeforeNotification(box, value)
+        MenuWorld.FireScript(box, "OnEditFocusGained")
+        box:SetText(value)
+        MenuWorld.FireScript(box, "OnEditFocusLost")
+    end
+    local normal = Field("New profile name")
+    assert(normal:GetText() == "Imported profile")
+    Edit(normal, "West")
+    M.Refresh()
+    assert(normal:GetText() == "West")
+    BlurBeforeNotification(normal, " North ")
+    local large = Resize()
+    assert(large ~= normal and large:GetText() == " North ", "lost import name on maximize: " .. large:GetText())
+    Edit(large, "East")
+    MenuWorld.FireScript(normal, "OnTextChanged", true)
+    MenuWorld.FireScript(normal, "OnEditFocusLost")
+    M.Refresh()
+    assert(large:GetText() == "East" and M.profileImportNewName == "East", "hidden editor replaced a newer name")
+    Edit(large, " North ")
+    Edit(large, "Discard", true)
+    assert(Resize() == normal and normal:GetText() == " North ")
+    Edit(normal, "")
+    assert(Resize() == large and large:GetText() == "")
+    Edit(large, "South")
+    assert(Resize() == normal and normal:GetText() == "South")
+    assert(not env.MSUF_GlobalDB.profiles.South and M.profileImportCreateNew)
+
+    -- Edit the target one tick before apply, before the text notification arrives.
+    local blob = Field("Profile string")
+    local payload = assert(mw.core.PublicGlobals.MSUF_ExportSelectionToString("all"))
+    blob:SetText(payload)
+    MenuWorld.FireScript(blob, "OnEditFocusLost")
+    mw:RunTimers()
+    assert(M.profileImportString == payload)
+    local submit = assert(Button(mw, "profiles", "Import new profile"))
+    for _, action in ipairs({ "blur", "Enter" }) do
+        Edit(normal, "  Old  ")
+        PendingImport(mw, submit, "Old")
+        if action == "Enter" then
+            MenuWorld.FireScript(normal, "OnEditFocusGained")
+            normal:SetText("New")
+            MenuWorld.FireScript(normal, "OnEnterPressed")
+        else
+            BlurBeforeNotification(normal, "New")
+        end
+        M.Refresh()
+        MenuWorld.FireScript(normal, "OnTextChanged", true)
+        mw:RunTimers()
+        assert(not env.MSUF_GlobalDB.profiles.Old and not env.MSUF_GlobalDB.profiles.New, action .. " imported a pending target")
+        assert(normal:GetText() == "New" and M.profileImportNewName == "New" and submit:IsEnabled())
+    end
+end
 assert(Button(mw, "profiles", "Back to setup")):Click()
 mw:RunTimers()
 assert(M.activeKey == "home" and Preset(mw) == suggested and (Button(mw, "home", "Skip") ~= nil) == steps,
@@ -762,4 +859,39 @@ input:SetText("Default")
 assert(Button(again, "profiles", "Copy current profile")):Click()
 again:RunTimers()
 assert(#M.historyUndo == undo, "a refused profile copy dropped the undo steps")
+-- An import into the current profile has no target name, even in the same page entry.
+for _, event in ipairs({ "OnEditFocusLost", "OnTextChanged" }) do
+    local section = M.cache.profiles.sections.profiles_io
+    assert(M.Widgets.FocusCollapsibleSection(section) and M.Widgets.EnsureSectionContent(section))
+    again:RunTimers()
+    local function Control(suffix)
+        for _, widget in ipairs(M.cache.profiles.searchWidgets) do
+            local record = widget._msuf2RuntimeControlRecord
+            if record and record.controlId:sub(-#suffix) == suffix then return widget end
+        end
+        error("missing " .. suffix)
+    end
+    local mode, name, blob = Control("import.create.new.mode"), Control("import.new.profile.name"), Control("import.export.buffer")
+    if not M.profileImportCreateNew then mode:Click() again:RunTimers() end
+    assert(name:IsVisible())
+    blob:SetText(assert(again.core.PublicGlobals.MSUF_ExportSelectionToString("all")))
+    MenuWorld.FireScript(blob, "OnEditFocusLost")
+    again:RunTimers()
+    MenuWorld.FireScript(name, "OnEditFocusGained")
+    name:SetText("Late")
+    if event == "OnEditFocusLost" then MenuWorld.FireScript(name, "OnTextChanged", true)
+    else MenuWorld.FireScript(name, "OnEditFocusLost") end
+    mode:Click()
+    again:RunTimers()
+    assert(not M.profileImportCreateNew and not name:IsVisible())
+    local job = PendingImport(again, assert(Button(again, "profiles", "Import to current profile")), nil)
+    local step, applies = job.Step, 0
+    job.Step = function(self, ...)
+        if self.phase == "apply" then applies = applies + 1 end
+        return step(self, ...)
+    end
+    MenuWorld.FireScript(name, event, true)
+    again:RunTimers()
+    assert(applies == 1 and job.ok, event .. " interrupted current-profile import: " .. applies)
+end
 print("menu_first_setup_return_smoke " .. flavor .. ": ok")
