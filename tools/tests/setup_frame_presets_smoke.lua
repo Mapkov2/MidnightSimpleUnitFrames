@@ -226,6 +226,9 @@ local function CheckModernFactory(profile)
         assert(target.layoutShared.maxDebuffs == 8 and target.layoutShared.debuffGrowthX == "LEFT")
     end
     if flavor == "Forever" then
+        local threat = core.UF.Config.CompileSpec("focus", {}, false, profile).status.threat
+        assert(threat.enabled and threat.background and threat.anchor == "BOTTOMLEFT" and threat.x == 6
+            and threat.y - 1 > profile.focus.height, "Forever Focus threat plate overlaps the name line")
         local pet = profile.auras3.perUnit.pet
         assert(pet.overrideLayout and pet.overrideSharedLayout and pet.layout.buffGroupOffsetX == 0
             and pet.layout.buffGroupOffsetY == -19 and pet.layout.debuffGroupOffsetX == 0
@@ -360,8 +363,15 @@ factory.classColors.MAGE.r = .123
 -- A profile saved while the arena frames still hung on the target keeps that place.
 local place = { anchorFrameName = "", anchorToUnitframe = "target", offsetX = 343, offsetY = -75 }
 for key, value in pairs(place) do factory.arena[key] = value end
+if flavor == "Forever" then
+    factory.focus.showThreatIndicator, factory.focus.threatIndicatorOffsetY = false, -7
+end
 core.PublicGlobals.MSUF_NormalizeProfileDefaults(factory, true)
 for key, value in pairs(place) do assert(factory.arena[key] == value, "a saved arena place changed: " .. key) end
+if flavor == "Forever" then
+    local threat = core.UF.Config.CompileSpec("focus", {}, false, factory).status.threat
+    assert(not threat.enabled and threat.y == -7, "normalization replaced saved Focus threat settings")
+end
 assert(factory.general.useClassColors == false and factory.general.barMode == "dark" and factory.classColors.MAGE.r == .123)
 CheckModernFactory(env.MSUF_DB)
 local decode = core.DecodeShippedCompactString

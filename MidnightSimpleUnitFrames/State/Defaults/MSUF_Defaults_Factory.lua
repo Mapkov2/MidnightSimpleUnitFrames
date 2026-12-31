@@ -391,6 +391,8 @@ local function MSUF_Defaults_CreateFactoryProfile()
     if MSUF.Client.IsForever then
         fresh.Shell(out)
         out.bars.manaRegenPause, out.bars.manaGainPulse = true, true
+        -- Lift the bottom-left threat plate above the compact Focus name line.
+        out.focus.threatIndicatorOffsetY = out.focus.height + 3
         return MSUF.ProfileMigrations.Apply(out)
     end
     out.general._msufForeverMutedHealth_v1 = nil
