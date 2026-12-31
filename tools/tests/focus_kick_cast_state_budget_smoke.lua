@@ -231,12 +231,41 @@ Check(icon._msufFocusKickLayoutValid == true, "the layout after the shake was no
 kickReady.KickReady_EvaluateRGBA = readyColor
 
 local createFrame = _G.CreateFrame
-_G.CreateFrame = function(_, name) return Owner(Widget(name)) end
-_G.MSUF.Castbars.FocusKick.FocusKick_SetPreviewEnabled(true)
+local widgets = assert(loadfile(root .. "/.github/scripts/msuf_test_stubs.lua"))().New({
+    shown = true, registerGlobalNames = true, pin = { EnableKeyboard = NoOp },
+})
+_G.CreateFrame = function(...) return Owner(widgets:CreateFrame(...)) end
+local kick = ns.Castbars.FocusKick
+general.showFocusCastTime = false
+kick.FocusKick_SetPreviewEnabled(true)
 _G.CreateFrame = createFrame
 local preview = assert(_G.MSUF_FocusKickPreviewFrame, "focus kick preview not built")
 Check(preview.icon.mask ~= nil and preview.icon.mask == preview._msufA3AuraShapeMask, "the preview icon is not a circle")
-_G.MSUF.Castbars.FocusKick.FocusKick_SetPreviewEnabled(false)
+local text, timer = preview.timeText, preview._msufFakeTimerAG
+local function CheckTimeOff()
+    Check(preview:IsShown() and not text:IsShown() and text:GetText() == "" and not timer:IsPlaying(),
+        "the tracker preview counted down with focus cast time disabled")
+end
+CheckTimeOff()
+general.showFocusCastTime = true
+kick.FocusKick_SyncPreview()
+Check(text:IsShown() and text:GetText() == "5.0" and timer:IsPlaying(), "enabling time did not start the sample")
+timer:GetScript("OnLoop")(timer)
+local sample = text:GetText()
+kick.FocusKick_SyncPreview()
+Check(sample ~= "5.0" and text:GetText() == sample and timer:IsPlaying(), "a layout refresh reset the sample")
+general.showFocusCastTime = false
+kick.FocusKick_SyncPreview()
+CheckTimeOff()
+kick.FocusKick_SetPreviewEnabled(false)
+general.showFocusCastTime = nil
+kick.FocusKick_SetPreviewEnabled(true)
+Check(text:IsShown() and timer:IsPlaying(), "the default time setting did not restore the sample")
+kick.FocusKick_SetPreviewEnabled(false)
+Check(not preview:IsShown() and not timer:IsPlaying(), "closing the preview kept the timer running")
+kick.FocusKick_SetPreviewEnabled(true)
+Check(timer:IsPlaying(), "reopening the preview did not restart the sample")
+kick.FocusKick_SetPreviewEnabled(false)
 
 general.focusKickIconShape = "FOLLOW_PORTRAIT"
 apply(state)

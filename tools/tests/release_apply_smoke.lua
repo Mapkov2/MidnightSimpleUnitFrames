@@ -306,6 +306,50 @@ Case("castbar", function()
     Edit("uf_player", "menu2.uf_player.unit.castbar.height", 29,
         function() return assert(ns.Castbars.Frames.Get("player"), "no live castbar"):GetHeight() end, 29)
 end)
+if M.SupportsFrameScope("focus") then
+    Case("focus-tracker-history", function()
+        local function Toggle(key)
+            Rows.Show(mw, "focus", "general." .. key):Click("LeftButton")
+            Settle()
+        end
+        M.ClearHistory()
+        Toggle("enableFocusKickIcon")
+        for _, enabled in ipairs({ false, true }) do
+            Toggle("showFocusCastTime")
+            local _, _, ui = Rows.Show(mw, "focus", "general.enableFocusKickIcon")
+            local action = M.GlobalPage.EditorCastbarActions(ui, "Focus kick")[1]
+            assert(action.enabled() and not action.active())
+            action.click()
+            Settle()
+            local preview
+            for _, frame in ipairs(mw.world.widgets.frames) do
+                if frame:GetName() == "MSUF_FocusKickPreviewFrame" then preview = frame break end
+            end
+            local text, timer = assert(preview).timeText, preview._msufFakeTimerAG
+            local function CheckTime(expected)
+                assert(env.MSUF_DB.general.showFocusCastTime == expected, "history missed the focus time switch")
+                assert(action.active() and preview:IsVisible(), "history closed the tracker preview")
+                assert(text:IsVisible() == expected and timer:IsPlaying() == expected, "tracker preview missed the restored time switch")
+                assert(text:GetText() == (expected and "5.0" or ""), "tracker preview kept stale time text")
+            end
+            local function Restore(name, expected)
+                local button = M.historyControls[name]
+                assert(button:IsVisible() and button:IsEnabled())
+                button:Click("LeftButton")
+                Settle()
+                CheckTime(expected)
+            end
+            CheckTime(enabled)
+            Restore("undo", not enabled)
+            Restore("redo", enabled)
+            action.click()
+            Settle()
+            assert(not preview:IsShown() and not timer:IsPlaying())
+        end
+        Toggle("enableFocusKickIcon")
+        M.ClearHistory()
+    end)
+end
 Case("fonts", function()
     local _, show = Widget("uf_player", "menu2.uf_player.unit.text.name.show")
     show.set(true)

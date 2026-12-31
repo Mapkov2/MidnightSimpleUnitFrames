@@ -594,7 +594,6 @@ local function EnsurePreviewFrame()
     previewFrame.timeText = PixelLayoutRegion(previewFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
     previewFrame.timeText:SetPoint("BOTTOM", previewFrame, "BOTTOM", 0, 2)
     previewFrame.timeText:SetJustifyH("CENTER")
-    previewFrame.timeText:SetText("5.0")
 
     local animationGroup = previewFrame:CreateAnimationGroup()
     animationGroup:SetLooping("REPEAT")
@@ -669,6 +668,21 @@ local function EnsurePreviewFrame()
     return previewFrame
 end
 
+local function ApplyPreviewTime(frame, enabled)
+    local timer = frame._msufFakeTimerAG
+    if not enabled then
+        if frame.timeText:IsShown() then
+            timer:Stop()
+            frame.timeText:SetText("")
+            frame.timeText:Hide()
+        end
+    elseif not timer:IsPlaying() then
+        frame.timeText:SetText("5.0")
+        frame.timeText:Show()
+        timer:Play()
+    end
+end
+
 refreshPreviewLayout = function()
     if not previewEnabled then
         if previewFrame then previewFrame:Hide() end
@@ -697,6 +711,7 @@ refreshPreviewLayout = function()
     ApplyFocusKickShape(frame, general)
 
     ApplyTimeTextFont()
+    ApplyPreviewTime(frame, general.showFocusCastTime ~= false)
     frame:Show()
 end
 
@@ -726,16 +741,19 @@ local function SetPreviewEnabled(enabled)
         -- A preview opened during lockdown waits for PLAYER_REGEN_ENABLED.
         SetPreviewKeyboard(previewFrame, true)
     end
-    if previewFrame._msufFakeTimerAG and previewFrame._msufFakeTimerAG.Play then
-        previewFrame._msufFakeTimerAG:Play()
-    end
     refreshPreviewLayout()
 end
 
 -- An open preview follows every settings apply of the state driver and closes with the tracker.
-local function SyncPreview()
+local function SyncPreview(restoredTime)
     if not previewEnabled then return end
-    if IsFocusKickEnabled() then refreshPreviewLayout() else SetPreviewEnabled(false) end
+    if restoredTime ~= nil then
+        ApplyPreviewTime(previewFrame, restoredTime)
+    elseif IsFocusKickEnabled() then
+        refreshPreviewLayout()
+    else
+        SetPreviewEnabled(false)
+    end
 end
 
 local function EnsureInitialized(shouldCreateFrame)

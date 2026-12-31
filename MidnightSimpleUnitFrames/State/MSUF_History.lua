@@ -1370,6 +1370,7 @@ local function CaptureSetterOnlySettings()
     if type(g) ~= "table" then return values end
     for key, entry in pairs(SETTER_ONLY_SETTINGS) do values[key] = db[entry.root or "general"][key] end
     for _, key in ipairs(FOCUS_INTERRUPT_SETTINGS) do values[key] = g[key] end
+    values.showFocusCastTime = g.showFocusCastTime ~= false
     for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do values[key] = g[key] == true end
     values.kickReadyShowNameplates = g.kickReadyShowNameplates == true
     values.hideBlizzardAuraFrames, values.hideBlizzardBuffFrame, values.hideBlizzardDebuffFrame = BlizzardAuraSettings(db)
@@ -1400,7 +1401,13 @@ local function ResyncSetterOnlySettings(before, source, resetKind, fullCastbarAp
     for _, key in pairs(MSUF.Castbars.KickReadyUnits.ShowKey) do
         if before[key] ~= (g[key] == true) then readinessChanged = true break end
     end
-    if (focusChanged or readinessChanged) and not castbarsQueued and (fullCastbarApply or HistoryFeatureFromSource(source) ~= "castbar") then
+    local focusTime = g.showFocusCastTime ~= false
+    local syncTime = before.showFocusCastTime ~= focusTime and not focusChanged and MSUF.Castbars.FocusKick.FocusKick_IsPreviewEnabled()
+    local interruptsChanged = focusChanged or readinessChanged
+    local viaBridge = castbarsQueued or ((interruptsChanged or syncTime) and not fullCastbarApply
+        and HistoryFeatureFromSource(source) == "castbar")
+    if syncTime and not viaBridge then MSUF.Castbars.FocusKick.FocusKick_SyncPreview(focusTime) end
+    if interruptsChanged and not viaBridge then
         -- A unit castbar apply only updates its look. The interrupt listeners follow their switches here.
         if focusChanged then MSUF.Castbars.FocusKick.UpdateFocusKickIconOptions() end
         if resetKind == "frameDefaults" or fullCastbarApply then
