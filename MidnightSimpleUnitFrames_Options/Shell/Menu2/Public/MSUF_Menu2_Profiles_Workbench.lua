@@ -46,6 +46,10 @@ end
 local function SetDraftText(widget, text)
     if widget:GetText() ~= text then widget:SetText(text) end
 end
+-- Both window sizes share a draft but retain their own edit boxes.
+local function RefreshDraft(widget, text)
+    if not widget:HasFocus() then SetDraftText(widget, text or "") end
+end
 local function Input(section, label, id, x, y, width, initial, set, onFocus)
     local meta = Meta(id)
     local widget = M.ProfileVariantPage.Row(nil, section, { "textinput", meta.controlId, nil, { label, width }, bind = AP.NativeInput, preserveInput = true })
@@ -79,7 +83,7 @@ local function Editor(ctx, builder, width, draw, section, readStamp)
     local editor = M.ProfileVariantPage
     editor.Editor({ ctx = ctx, b = builder, section = section }, function(current)
         PAGE = owner
-        if section then return draw(current.ctx, section, width, current.profileChanged) end
+        if section then return draw(current.ctx, section, width) end
         local proxy = setmetatable({}, { __index = builder })
         function proxy:CollapsibleSection(id, title, height, open)
             return editor.Section(current, id, title, height, open)
@@ -134,7 +138,8 @@ local function TimelineStamp()
 end
 local function Timeline(ctx, section, width)
     Text(section, "Save a named version of your current settings. Up to 12 versions are kept; the oldest is removed first.", -16, width)
-    Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name, SetName, BeginNameEdit)
+    local name = Input(section, "Restore point name", "version.name", 20, -60, width - 40, state.name, SetName, BeginNameEdit)
+    ctx:AddRefresher(function() RefreshDraft(name, state.name) end)
     Button(section, "Save restore point", "version.save", 20, -133,
         function() Result(W.Checkpoint(state.name or M.Tr("Restore point"))) end)
     local values = { { value = 0, text = "Choose a restore point" } }
@@ -383,11 +388,18 @@ local function SetDisplayName(value, cancelled)
     end
     state.displayName = value
 end
-local function Display(ctx, section, width, profileChanged)
-    if profileChanged then
+-- A retained editor can return to the same profile after the other width edited a different one.
+local displayRevision = 0
+local function DisplayStamp()
+    if state.displayDB ~= MSUF_DB or state.displayProfile ~= MSUF_ActiveProfile then
+        state.displayDB, state.displayProfile = MSUF_DB, MSUF_ActiveProfile
         state.variant, state.displayName = "", nil
         state.displayNameDB, state.displayNameStartDB = nil, nil
+        displayRevision = displayRevision + 1
     end
+    return displayRevision
+end
+local function Display(ctx, section, width)
     local schema, schemaError = M.ProfileVariantPage.ReadSchema()
     local entries = schema and schema.entries or {}
     local values, byName = {}, {}
@@ -434,7 +446,20 @@ local function Display(ctx, section, width, profileChanged)
     Text(section, "Record frame positions and relative scale in the selected variant. Display changes apply only when its match changes.", -268, width)
     local name = Input(section, "New display variant name", "display.name", 20, -323, width - 40, state.displayName,
         SetDisplayName, BeginDisplayNameEdit)
-    if profileChanged then name._msuf2EditStartText = "" end
+    if ctx.displayRevision ~= displayRevision then
+        ctx.displayRevision = displayRevision
+        for i = 1, 5 do
+            local field = i == 5 and name or conditions[i]
+            if field._msuf2EditStartText ~= nil then field._msuf2EditStartText = field:GetText() end
+        end
+    end
+    ctx:AddRefresher(function()
+        RefreshDraft(minWidth, state.width or "0")
+        RefreshDraft(minAspect, state.aspect or "0")
+        RefreshDraft(maxWidth, state.maxWidth or "32000")
+        RefreshDraft(maxAspect, state.maxAspect or "8")
+        RefreshDraft(name, state.displayName)
+    end)
     local record = Button(section, "Record a variant for this display", "display.record", 20, -383, function()
         local ok, why = W.BeginDisplayLayout(state.displayName)
         if ok then
@@ -455,7 +480,7 @@ function UI.Owner(page) PAGE = page end
 function UI.Profiles(ctx, builder, width, part)
     PAGE = "profiles"
     if part == "versions" then LazyEditor(ctx, builder, width, "workbench_versions", "Restore points", 240, true, Timeline, TimelineStamp)
-    elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display)
+    elseif part == "display" then LazyEditor(ctx, builder, width, "workbench_display", "Variants for your display", 440, false, Display, DisplayStamp)
     elseif part == "review" then
         local page = ctx.entry
         local slot, order = #builder.layoutEntries + 1, #builder.collapsibles + 1
