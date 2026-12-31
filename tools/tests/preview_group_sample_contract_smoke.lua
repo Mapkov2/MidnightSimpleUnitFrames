@@ -485,4 +485,33 @@ if not mode and (flavor == "Mainline" or flavor == "Forever") then
     Drop(100, 8, "TOPLEFT", 24)
     Drop(200, 8, "TOPRIGHT", 48)
 end
+if mw.core.Client.IsClassic and mode == nil then
+    local function item(id, name, anchor)
+        return { specKey = "ClassicDruid", auraName = name, includeSpellIDs = { [id] = true },
+            enabled = true, icon = id, placed = { type = "icon", size = 22, anchor = anchor } }
+    end
+    local a, b = item(774, "Rejuvenation", "TOPLEFT"), item(8936, "Regrowth", "TOPRIGHT")
+    frame.MSUFSpec.spellIndicators = { enabled = true, items = { a, b } }
+    frame.MSUFSpec.cornerIndicators = { enabled = true, customSlots = { item(1126, "Mark", "BOTTOMLEFT") } }
+    mw.core.MSUF_Auras3.BumpRuntimeConfig()
+    local inputs = { S = { GF_AURA_MOCK_ICON_IDS = { buff = { 774 } } }, selectedSpellSpecKey = a.specKey }
+    local scene = {}
+    local function selectSpell(selected, all, first, second)
+        inputs.selectedSpellAuraName, inputs.previewAllSpecSpellIcons = selected.auraName, all
+        local lanes = M.PreviewHelpers.PrepareGroupSceneSamples(frame, scene, inputs).lanes
+        mw.core.GF.PreviewSpellIndicators(frame, "party", nil, "player", scene, group.sample)
+        local pool = frame._msufGFSpellIndicatorPreviews
+        assert(pool[1]:IsShown() and pool[1]._texture:GetTexture() == (first and a.icon or b.icon)
+            and pool[2]:IsShown() == all and (not all or pool[2]._texture:GetTexture() == b.icon),
+            "Classic indicator artwork did not follow selection or Preview all spells")
+        assert(lanes.spellIndicator1.enabled == first and lanes.spellIndicator2.enabled == second,
+            "Classic indicator preview did not follow selection or Preview all spells")
+        assert(lanes.cornerIndicator1.enabled, "spell selection hid the independent corner indicator")
+        assert(a.enabled and b.enabled, "preview wrote the saved selection")
+    end
+    selectSpell(a, true, true, true)
+    selectSpell(a, false, true, false)
+    selectSpell(b, false, false, true)
+    selectSpell(b, true, true, true)
+end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))

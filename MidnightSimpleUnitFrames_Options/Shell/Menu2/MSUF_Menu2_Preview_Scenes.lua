@@ -482,6 +482,12 @@ local function CopyPreviewFields(source)
     -- Group binding specs inherit immutable compiler fields (including portrait) from their scope.
     return setmetatable(copy, getmetatable(source))
 end
+local function SelectSpellSample(sample, item, inputs)
+    if sample._msufMenuEnabled == nil then sample._msufMenuEnabled = sample.enabled == true end
+    local selected = item.specKey == inputs.selectedSpellSpecKey and item.auraName == inputs.selectedSpellAuraName
+    sample.enabled = sample._msufMenuEnabled and (selected or inputs.previewAllSpecSpellIcons == true)
+end
+
 function H.PrepareGroupSceneSamples(frame, scene, inputs)
     local spec = frame.MSUFSpec
     if frame._msufMenuGroupSpec ~= spec then
@@ -495,8 +501,14 @@ function H.PrepareGroupSceneSamples(frame, scene, inputs)
     end
     local auras = MSUF.MSUF_Auras3
     local config = auras.ResolveAuraPreviewConfig(frame, "player", spec)
+    local classicItems = MSUF.Client.IsClassic and spec.spellIndicators and spec.spellIndicators.items
     scene.auraSampleCount = 40
     for key, lane in pairs(config and config.lanes or {}) do
+        -- Classic spell and corner lanes have independent source indices.
+        if classicItems and lane.sourceIndex and key:find("spellIndicator", 1, true) == 1 then
+            local item = classicItems[lane.sourceIndex]
+            if item then SelectSpellSample(lane, item, inputs) end
+        end
         local entries = lane._msufMenuEntries or {}
         lane._msufMenuEntries, lane._msufSceneEntries = entries, entries
         local icons = inputs.S.GF_AURA_MOCK_ICON_IDS[key] or inputs.S.GF_AURA_MOCK_ICON_IDS.buff
@@ -510,9 +522,7 @@ function H.PrepareGroupSceneSamples(frame, scene, inputs)
     end
     local indicators = config and config.spellIndicators
     for _, slot in ipairs(indicators and indicators.slots or {}) do
-        if slot._msufMenuEnabled == nil then slot._msufMenuEnabled = slot.enabled == true end
-        local selected = slot.specKey == inputs.selectedSpellSpecKey and slot.auraName == inputs.selectedSpellAuraName
-        slot.enabled = slot._msufMenuEnabled and (selected or inputs.previewAllSpecSpellIcons == true)
+        SelectSpellSample(slot, slot, inputs)
     end
     return config
 end
