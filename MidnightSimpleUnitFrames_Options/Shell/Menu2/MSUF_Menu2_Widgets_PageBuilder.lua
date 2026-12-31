@@ -366,7 +366,10 @@ function PageBuilderStages.RefreshCollapsibleHeaderLayout(entry, header, hint, l
         showSummary = showSummary and (summary:GetText() or "") ~= ""
         summary:SetShown(showSummary)
         hint:Hide()
-        for _, badge in ipairs(entry._msuf2Badges or {}) do badge:Hide() end
+        local badges = entry._msuf2Badges
+        if badges then
+            for _, badge in ipairs(badges) do badge:Hide() end
+        end
         label:ClearAllPoints()
         label:SetPoint("LEFT", arrow, "RIGHT", 8, 0)
         label:SetPoint("RIGHT", header, "LEFT", showSummary and (left - 16) or math.max(80, headerW - right), 0)
@@ -579,6 +582,7 @@ function PageBuilderStages.InstallLayoutMethods(b, ctx, UpdateContentHeight)
                 if openChanged or (opts and opts.refreshVisuals) then
                     if entry.body.SetAlpha and not entry._msuf2MotionActive then entry.body:SetAlpha(1) end
                     T.ApplyCollapseVisual(entry.arrow, entry.hint, open, not entry._msuf2MotionActive)
+                    if openChanged and entry._msuf2UXSummary then entry._msuf2RefreshLayout() end
                     if entry._msuf2RefreshHeaderTone then entry._msuf2RefreshHeaderTone(false) end
                     if entry._msuf2RefreshColorSwatchVisibility then entry._msuf2RefreshColorSwatchVisibility() end
                     if entry._msuf2RefreshSectionAction then entry._msuf2RefreshSectionAction() end

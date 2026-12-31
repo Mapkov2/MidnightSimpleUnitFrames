@@ -572,6 +572,56 @@ Case("purge-color", function()
     M.RequestUnitDomains("target", "TEST", { auras = true })
     Settle()
 end)
+Case("background-tint-warning", function()
+    assert(mw:Select("opt_colors"))
+    M.ColorsSetPainterCategory("unit")
+    Settle()
+    local body = assert(M.cache.opt_colors.sections.colors_background)
+    local entry = assert(body._msuf2CollapsibleEntry)
+    local header, general = entry.header, env.MSUF_DB.general
+    local motion = general.reduceMotion
+    general.reduceMotion = true
+    local function Width(width)
+        header:SetWidth(width)
+        MenuWorld.FireScript(header, "OnSizeChanged", width, header:GetHeight())
+        Settle()
+    end
+    local function Toggle(open)
+        MenuWorld.FireScript(header, "OnClick", "LeftButton")
+        Settle()
+        assert(entry.open == open and body:IsShown() == open, "background section failed to toggle")
+    end
+    Width(760)
+    Toggle(true)
+    local swatch, warning
+    for _, child in ipairs({ body:GetChildren() }) do
+        if child._msuf2ColorLabel == "Bar background tint" then swatch = child end
+    end
+    for _, region in ipairs({ body:GetRegions() }) do
+        if (region:GetText() or ""):find("Background opacity is set to 0%.", 1, true) then warning = region end
+    end
+    assert(swatch and warning and not warning:IsShown(), "expected tint control and hidden warning")
+    local r, g, b = swatch:GetRGB()
+    local alpha = swatch._msuf2GetColorOpacity()
+    assert(alpha > 0)
+    swatch._msuf2OnColorChanged(r, g, b, 0)
+    Settle()
+    local summary = assert(entry._msuf2UXSummary, "zero opacity produced no summary")
+    assert(warning:IsShown() and not summary:IsShown() and summary:GetWidth() >= 110, "expected body warning only")
+    Toggle(false)
+    assert(summary:IsShown() and header:GetWidth() == 760, "fold lost the zero-opacity warning without a resize")
+    Width(260)
+    assert(not summary:IsShown(), "narrow header must omit the summary")
+    Width(761)
+    assert(summary:IsShown(), "wide header did not recover its summary")
+    Toggle(true)
+    assert(not summary:IsShown() and warning:IsShown(), "reopening duplicated the zero-opacity warning")
+    swatch._msuf2OnColorChanged(r, g, b, alpha)
+    Settle()
+    Toggle(false)
+    assert(not summary:IsShown() and not warning:IsShown(), "positive opacity retained a warning")
+    general.reduceMotion = motion
+end)
 Case("color-drag", function()
     -- A color drag writes on every tick: the ticks of one frame end in one all-unit refresh, and the live border then has the last color.
     -- The dots of its section set this color and the editor lists no row for it: the drag runs on the dots' swatch, as the picker's does.
