@@ -431,6 +431,7 @@ local function ShowRecent(self)
     end
     local palette = EnsurePalette(self, self.parent, self.searchBox)
     self.query, self.recentMode, self.staleMode, self.selectedIndex = nil, true, nil, 1
+    self.previewMode, self.paintedQuery = nil, nil
     self.heading:SetText("Recent searches")
     self.visibleResults = {}
     for i = 1, MAX_VISIBLE_RESULTS do

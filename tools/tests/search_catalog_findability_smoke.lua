@@ -101,6 +101,27 @@ if locale == "enUS" or locale == "enGB" then
             query .. " led to " .. tostring(lead and lead.label))
     end
 end
+-- Use the same one-row preview as the cold index without relying on timer order.
+if flavor == "Mainline" and locale == "enUS" then
+    local recent, query = "combat timer", "move player frame"
+    local palette = field._msuf2SearchPalette
+    assert(M.SearchBridge.RememberSearchQuery(recent))
+    field:SetText(query)
+    local preview = M.Search.AddEditResult(query, {}, 1)
+    assert(preview[1] and preview[1].editKey == "player" and palette:Refresh(query, true, preview))
+    local row = palette.rows[1]
+    assert(palette.previewMode and row._msuf2PaletteResult == preview[1])
+    field:SetText(query .. "x")
+    row:GetScript("OnClick")(row, "LeftButton")
+    assert(field:GetText() == query .. "x" and palette:IsShown(), "accepted a stale preview")
+    field:SetText(query)
+    field:GetScript("OnEscapePressed")(field)
+    assert(field:GetText() == "" and palette.recentMode and row._msuf2PaletteResult.recentQuery == recent)
+    row:GetScript("OnClick")(row, "LeftButton")
+    assert(field:GetText() == recent, "clicking history after Escape lost the query")
+    field:SetText("")
+    field:GetScript("OnTextChanged")(field, true)
+end
 if arg[4] == "topics" then
     print("header topics " .. flavor .. " " .. locale .. " PASS")
     return
