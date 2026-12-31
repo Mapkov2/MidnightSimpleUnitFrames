@@ -197,6 +197,48 @@ Case("unit-scene", function()
     spy:Restore()
     assert(applied == true, "scene refresh failed")
 end)
+Case("unit-scene-power-strip", function()
+    local player = UF.Config.GetUnitDB("player")
+    local embed, enabled = player.embedPowerBarIntoHealth, player.tempMaxHealthEnabled
+    local style = player.barStyle
+    local owned = style and style.tempMaxHealthEnabled
+    player.barStyle = style or {}
+    player.barStyle.tempMaxHealthEnabled = true
+    player.embedPowerBarIntoHealth, player.tempMaxHealthEnabled = false, true
+    local scene = UF.UnitScene.New({ parent = h.env.UIParent, host = { active = true } }, "player", { power = .62 }, true)
+    scene:SetLayerFilter({ health = false })
+    assert(scene:Show())
+    local owner = scene:Frame()
+    local hp, power, loss = owner.hpBar, owner.targetPowerBar, assert(owner.tempMaxHealthBar)
+    assert(not scene.spec.power.embed and scene.spec.tempMaxHealth.enabled and not scene.spec.tempMaxHealth.test,
+        "power strip requires separate power and a configured loss sample")
+    local function CheckStrip()
+        assert(loss:GetValue() == .2, "power strip must paint the default loss sample")
+        assert(not hp:IsShown() and power:IsShown(), "power strip must suppress only health")
+        assert(not loss:IsShown(), "power strip leaked the maximum-health loss sample")
+    end
+    CheckStrip()
+    assert(scene:Refresh())
+    CheckStrip()
+    scene:SetLayerFilter(nil)
+    assert(hp:IsShown() and power:IsShown() and loss:IsShown() and loss:GetValue() == .2,
+        "clearing the health filter must restore the loss sample")
+    scene:SetLayerFilter({ health = false })
+    assert(scene:SetSample({ reducedMax = 0 }))
+    scene:SetLayerFilter(nil)
+    assert(hp:IsShown() and not loss:IsShown(), "clearing the filter revived zero loss")
+    scene:Hide()
+    scene:SetLayerFilter({ health = false })
+    scene:SetSample({ power = .62 })
+    assert(scene:Show())
+    CheckStrip()
+    scene:SetLayerFilter(nil)
+    assert(hp:IsShown() and power:IsShown() and loss:IsShown(), "reopened strip lost the restored sample")
+    scene:Release()
+    player.embedPowerBarIntoHealth, player.tempMaxHealthEnabled = embed, enabled
+    if style then style.tempMaxHealthEnabled = owned end
+    player.barStyle = style
+end)
 Case("preview-family", function()
     if not UF.frames.boss1 then return end
     local spy = Spy(UF.elements.Health, UF.frames.boss1)

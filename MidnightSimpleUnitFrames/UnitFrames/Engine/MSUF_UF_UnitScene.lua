@@ -283,7 +283,7 @@ local function PaintSample(frame, unit, sample, layout, animate, barOnly, elapse
 end
 
 local LAYER_REGIONS = {
-  health = { "hpBar", "healthBackgroundBar", "healthLossTrail", "healthGainFlash", "healthGhostBar", "healthEdgeFx" },
+  health = { "hpBar", "healthBackgroundBar", "tempMaxHealthBar", "healthLossTrail", "healthGainFlash", "healthGhostBar", "healthEdgeFx" },
   border = { "border" },
   power = { "targetPowerBar", "powerBarBG", "powerLossTrail" },
   nameText = { "nameText", "totInlineSep", "totInlineText", "_msufNameDotsFS", "_msufInlineDotsFS" },
