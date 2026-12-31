@@ -825,6 +825,36 @@ do
     end
     general.nameColorMode = "DEFAULT"
 
+    -- A pooled pet sample reserves the same icon row as the live header, including after a resize or toggle.
+    do
+        local oldWidth, oldHeight, oldHoTs = c2.petsWidth, c2.petsHeight, c2.petsHoTsEnabled
+        local oldEnabled = c2.petsEnabled
+        c2.petsEnabled = true
+        local first
+        local function CheckPetName(width, height, enabled, expectedRight)
+            c2.petsWidth, c2.petsHeight, c2.petsHoTsEnabled = width, height, enabled
+            local pets = h2.GF.RenderAdditionalPreview(h2.env.UIParent, "party", "pets", 5)
+            first = first or pets.buttons[1]
+            assert(first == pets.buttons[1], "pet sample was replaced")
+            local name = first.Name
+            for i = name:GetNumPoints(), 1, -1 do
+                local point, parent, relative, x = name:GetPoint(i)
+                if point == "RIGHT" then
+                    assert(parent == first.Health and relative == "RIGHT" and x == expectedRight,
+                        "pet preview name right offset expected " .. expectedRight .. ", got " .. tostring(x))
+                    return
+                end
+            end
+            error("pet preview name missing right anchor")
+        end
+        CheckPetName(100, 24, false, -3)
+        CheckPetName(100, 24, true, -54)
+        CheckPetName(160, 20, true, -71)
+        CheckPetName(160, 20, false, -3)
+        c2.petsEnabled = oldEnabled
+        c2.petsWidth, c2.petsHeight, c2.petsHoTsEnabled = oldWidth, oldHeight, oldHoTs
+    end
+
     -- The visibility driver hides allied boss buttons while the boss is hostile.
     if h2.GF.ADDITIONAL_HAS_BOSS_UNITS then
         local origRole = h2.GF.GetUnitGroupRole

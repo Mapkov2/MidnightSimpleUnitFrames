@@ -591,7 +591,7 @@ function GF.HideAdditionalPreview(parent, prefix)
     end
 end
 -- A sample bar: the regions the painters use, without a secure template or unit events.
-local function SampleButton(parent)
+local function SampleButton(parent, prefix)
     local button = PixelLayoutRegion(CreateFrame("Frame", nil, parent))
     button._msufIsPreview = true
     button.Health = PixelLayoutRegion(CreateFrame("StatusBar", nil, button))
@@ -602,7 +602,7 @@ local function SampleButton(parent)
     bg:SetColorTexture(.04, .04, .04, .95)
     button.Name = PixelLayoutRegion(button.Health:CreateFontString(nil, "OVERLAY"))
     button.Name:SetPoint("LEFT", 3, 0)
-    button.Name:SetPoint("RIGHT", -3, 0)
+    if prefix ~= "pets" then button.Name:SetPoint("RIGHT", -3, 0) end
     return button
 end
 -- One sample target bar riding a member-sized frame (an Edit Mode party sample, the menu's mock frame) by the live attach
@@ -666,13 +666,18 @@ function GF.RenderAdditionalPreview(parent, kind, prefix, count, options)
         holder:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     end
     local conf = GF.GetConf(kind)
+    local petReserve
+    if prefix == "pets" then
+        petReserve = conf.petsHoTsEnabled == true and select(3, A3.GetGroupPetHoTGeometry(spec.width, spec.height)) or 0
+    end
     for i = 1, spec.count do
         local button = holder.buttons[i]
         if not button then
-            button = SampleButton(holder)
+            button = SampleButton(holder, prefix)
             holder.buttons[i] = button
         end
         StyleHealth(button, kind, conf, prefix)
+        if petReserve then ReservePetHoTSpace(button, petReserve) end
         button:SetSize(spec.width, spec.height)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", holder, "TOPLEFT", ((i - 1) % spec.columns) * (spec.width + spec.spacing),
