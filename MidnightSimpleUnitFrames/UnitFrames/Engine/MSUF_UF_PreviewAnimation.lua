@@ -71,7 +71,7 @@ local EditModeController = MSUF.Optional("MSUF_EM2")
 -- Castbars/MSUF_CastbarUtils.lua loads after this file; the ticker keeps the first hit.
 local castbarApplyTexts
 
-local driver
+local driver, resumeEditMotion
 local noTargetElapsed = 0
 local editModeStopListenerRegistered
 local RegisterEditModeStopListener
@@ -298,8 +298,7 @@ local function EditModeAnimationTargetActive()
     or previewState.all == true
 end
 
-local function HasVisibleTarget()
-  if PA.source == "edit_mode" then return EditModeAnimationTargetActive() end
+local function HasPageTarget()
   if GroupPreviewActive() then return true end
   if BossPreviewActive() then return true end
   if ArenaPreviewActive() then return true end
@@ -966,6 +965,7 @@ function PA.SyncEditSamples(want)
     end
     return
   end
+  if PA.ResumeEditMotion and previewState.unitPage then PA.ResumeEditMotion() end
   if not sampleEvents then
     RegisterEditModeStopListener()
     sampleEvents = CreateFrame("Frame")
@@ -1117,6 +1117,10 @@ end
 
 local function RefreshEditAuraPreviews()
   if not EditModePreviewActive() then return false end
+  -- The preview transition and system stop already clear inactive lanes.
+  if previewState.unitPage ~= true and PublicGlobals.MSUF2_BossPageAuraPreviewActive ~= true
+    and PublicGlobals.MSUF2_ArenaPageAuraPreviewActive ~= true then return false end
+  if MSUF.Lifecycle.SystemOff("unitframes") then return false end
   local a3 = MSUF and MSUF.MSUF_Auras3
   local refresh = a3 and a3.RefreshEditPreview
   if type(refresh) == "function" then
@@ -1195,20 +1199,37 @@ local function AnimationOnUpdate(_, elapsed)
   if PA._accum < UPDATE_INTERVAL then return end
   PA._accum = 0
 
-  if not HasVisibleTarget() then
-    noTargetElapsed = noTargetElapsed + UPDATE_INTERVAL
-    if noTargetElapsed >= NO_TARGET_GRACE then
-      StopDriver(true)
-    end
+  local any
+  if PA.source == "edit_mode" then
+    any = RefreshEditModeTargets()
+  elseif HasPageTarget() then
+    any = RefreshPreviewTargets()
+  end
+  if any then
+    noTargetElapsed = 0
     return
   end
-  noTargetElapsed = 0
+  noTargetElapsed = noTargetElapsed + UPDATE_INTERVAL
+  if noTargetElapsed < NO_TARGET_GRACE then return end
 
-  local any = PA.source == "edit_mode" and RefreshEditModeTargets() or RefreshPreviewTargets()
-  if not any then
-    noTargetElapsed = noTargetElapsed + UPDATE_INTERVAL
-    if noTargetElapsed >= NO_TARGET_GRACE then StopDriver(true) end
+  -- Keep combat and exit cancellation live while Selection Only temporarily hides the samples.
+  local dock = EditModeController and EditModeController.HUDDock
+  if PA.source == "edit_mode" and dock and dock.resumeUnitPreview and not previewState.unitPage then
+    PA.ResumeEditMotion = resumeEditMotion
+    driver:SetScript("OnUpdate", nil)
+    driver:Hide()
+    return
   end
+  StopDriver(true)
+end
+
+-- Only installed while suspended. Existing sample owners wake the clock without re-preparing previews.
+resumeEditMotion = function()
+  if not PA.ResumeEditMotion or not EditModePreviewActive() or InCombat() then return end
+  PA.ResumeEditMotion = nil
+  noTargetElapsed = 0
+  driver:SetScript("OnUpdate", AnimationOnUpdate)
+  driver:Show()
 end
 
 local function EnsureDriver()
@@ -1226,6 +1247,7 @@ end
 local function StartDriver()
   if PA.enabled ~= true or InCombat() then return false end
   local f = EnsureDriver()
+  PA.ResumeEditMotion = nil
   noTargetElapsed = 0
   PA._accum = 0
   f:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -1237,6 +1259,7 @@ local function StartDriver()
 end
 
 StopDriver = function(clearEnabled, forceCombatStop)
+  PA.ResumeEditMotion = nil
   local stoppedSource = PA.source
   local stoppedInCombat = forceCombatStop == true or InCombat()
   local combatEditModeStop = stoppedSource == "edit_mode" and stoppedInCombat == true

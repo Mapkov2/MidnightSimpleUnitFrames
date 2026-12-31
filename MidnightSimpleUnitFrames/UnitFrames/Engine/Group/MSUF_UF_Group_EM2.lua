@@ -919,7 +919,11 @@ function GroupView.Paint(kind, selected, isolated)
       anchor:SetFrameStrata(active and "HIGH" or "MEDIUM")
     end
     anchor._msufGroupIsolatedOut = hidden
-    if sample then anchor:SetShown(not hidden) end
+    if sample then
+      anchor:SetShown(not hidden)
+      local motion = MSUF.PreviewAnimation
+      if not hidden and motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
+    end
   end
   if not sample or hidden then
     if grip then grip:Hide() end
@@ -1006,6 +1010,8 @@ local keepAdditionalOptions = { keepAdditional = true }
 -- Edit Mode keeps the samples visible until a live block takes their place.
 local function SyncSampleMembers(gf, kind, liveAnchor, keepAdditional)
   if liveAnchor then
+    local motion = MSUF.PreviewAnimation
+    if motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
     gf.SetPreviewAnchor(kind, nil)
     gf.HidePreview(kind, keepAdditional)
     if gf.ShowAdditionalGroupPreview then

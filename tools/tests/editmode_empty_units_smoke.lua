@@ -976,6 +976,157 @@ for _, kind in ipairs({ "boss", "arena" }) do
         core.UF.Apply(kind)
     end
 end
+-- Preview off leaves castbars independent. Motion stops only after consecutive empty ticks.
+local function CheckMotionTicks(visible, paused, alreadyEmptyTicks)
+    local auras = core.MSUF_Auras3
+    local refresh, calls = auras.RefreshEditPreview, 0
+    auras.RefreshEditPreview = function(...)
+        calls = calls + 1
+        return refresh(...)
+    end
+    local ticks = visible and 10 or 7 - (alreadyEmptyTicks or 0)
+    for i = 1, ticks do
+        local tick = assert(driver:GetScript("OnUpdate"), "Motion stopped before grace or with a visible castbar")
+        tick(driver, 0.05)
+    end
+    auras.RefreshEditPreview = refresh
+    assert(calls == 0, "Motion refreshed hidden aura lanes after Preview off")
+    assert(animation.IsEnabled() == (visible or paused) and driver:IsShown() == visible
+        and (driver:GetScript("OnUpdate") ~= nil) == visible, "Motion ignored its last preview consumer")
+end
+do
+    local cb = core.Castbars
+    local kinds = { "player", "target", "focus", "boss", "arena" }
+    local function Preview(on)
+        core.UF.Preview.SetUnitPage(on)
+        Public("MSUF_SyncAllUnitPreviews")()
+        settle()
+    end
+    local function StartMotion()
+        assert(EM2.State.Enter("player"))
+        settle()
+        Public("MSUF_GF_EM2_HidePreview")()
+        assert(animation.SetEnabled(true, "edit_mode"))
+        settle()
+    end
+    for _, backend in ipairs({ "MSUF", "HIDE" }) do
+        for _, kind in ipairs(kinds) do
+            cb.Backend.Set(kind, kind == "player" and backend or "HIDE", db.general)
+        end
+        cb.Config.Invalidate()
+        StartMotion()
+        Preview(false)
+        local cast = cb.Frames.Get("playerPreview")
+        local visible = backend == "MSUF"
+        assert((cast and cast:IsVisible() or false) == visible, "unexpected player castbar after Preview off")
+        local before = visible and cast.statusBar:GetValue()
+        CheckMotionTicks(visible, false)
+        if visible then
+            assert(cast.statusBar:GetValue() ~= before, "Motion no longer advanced the visible castbar")
+        else
+            Preview(true)
+            assert(animation.SetEnabled(true, "edit_mode") and driver:GetScript("OnUpdate"), "Motion did not restart")
+        end
+        EM2.State.Exit("save")
+        settle()
+        assert(not driver:GetScript("OnUpdate"), "Motion stayed active after exit")
+    end
+
+    -- Selection Only pauses samples temporarily, including across a long external selection.
+    local external = env.CreateFrame("Frame", nil, env.UIParent)
+    external:SetSize(80, 40)
+    external:SetPoint("CENTER")
+    assert(core.EditModeAPI.RegisterElement("MotionTest", {
+        id = "sample", label = "Sample", getFrame = function() return external end,
+        getPosition = function() return { x = 0, y = 0 } end, setPosition = function() return true end,
+    }))
+    local function Select(key)
+        assert(EM2.Focus.SetSelection(key, "placement", nil, { menu = false }))
+        settle()
+    end
+    local function Advance(bar)
+        local before, changed = bar:GetValue(), false
+        for i = 1, 20 do
+            local tick = assert(driver:GetScript("OnUpdate"), "independent preview did not wake Motion")
+            tick(driver, 0.05)
+            changed = changed or bar:GetValue() ~= before
+        end
+        assert(changed and not core.UF.Preview.State.unitPage,
+            "independent preview froze or resumed the unit samples")
+    end
+    local anchor = env.CreateFrame("Frame", nil, env.UIParent)
+    anchor:SetSize(200, 200)
+    anchor:SetPoint("CENTER")
+    local function Party(hideParent)
+        anchor:Show()
+        core.GF.SetPreviewAnchor("party", anchor)
+        assert(core.GF.ShowPreview("party", 5, { immediate = true }))
+        settle()
+        local party = assert(core.GF._previewFrames.party[1], "no party sample")
+        assert(anchor:IsVisible() and party:IsVisible(), "party sample hidden")
+        Advance(party.hpBar or party.Health or party.health)
+        if hideParent then
+            anchor:Hide()
+            assert(party:IsShown(), "child should still be shown under a hidden anchor")
+            CheckMotionTicks(false, true)
+        end
+        core.GF.HidePreview("party")
+        core.GF.SetPreviewAnchor("party", nil)
+        settle()
+    end
+    local function PlayerCast(backend)
+        cb.Backend.Set("player", backend, db.general)
+        cb.Core.ApplyCastbarUnitAndSync("player")
+        settle()
+    end
+    core.GF.EnsureDB()
+    local partyConf = core.GF.GetConf("party")
+    local enabled = partyConf.enabled
+    partyConf.enabled = true
+    for _, action in ipairs({ "return", "disable", "exit", "combat" }) do
+        StartMotion()
+        EM2.Movers.SetSelectionOnly(true)
+        Select("external:motiontest:sample")
+        assert(not core.UF.Preview.State.unitPage, "external selection did not pause Preview")
+        if action == "return" then Party() end
+        CheckMotionTicks(false, true)
+        if action == "return" then
+            Party(true)
+            PlayerCast("MSUF")
+            local cast = cb.Frames.Get("playerPreview")
+            assert(cast and cast:IsVisible(), "no player castbar after enabling backend")
+            Advance(cast.statusBar)
+            PlayerCast("HIDE")
+            CheckMotionTicks(false, true)
+        end
+        if action == "combat" then
+            world:EnterCombat()
+            settle()
+            world:LeaveCombat()
+        else
+            if action ~= "exit" then
+                if action == "disable" then assert(animation.Toggle("edit_mode")) end
+                Select("player")
+                assert(core.UF.Preview.State.unitPage, "returning from external selection lost Preview")
+                local tick = driver:GetScript("OnUpdate")
+                if action == "return" then
+                    local elapsed = animation.Elapsed()
+                    assert(tick, "Motion did not resume with Preview")(driver, 0.05)
+                    assert(animation.Elapsed() > elapsed, "resumed Motion did not advance")
+                else
+                    assert(not tick and not animation.IsEnabled(), "explicit Motion off was undone")
+                end
+            end
+            EM2.State.Exit("save")
+        end
+        settle()
+        assert(not animation.IsEnabled() and not driver:GetScript("OnUpdate"), "paused Motion survived " .. action)
+    end
+    partyConf.enabled = enabled
+    assert(core.EditModeAPI.UnregisterElement("MotionTest", "sample"))
+    for _, kind in ipairs(kinds) do cb.Backend.Set(kind, "MSUF", db.general) end
+    cb.Config.Invalidate()
+end
 -- Unit Frames off also owns the fake Edit Mode samples. A late preview refresh
 -- must not show aura lanes or Player/Target/Focus castbars after entering Edit
 -- Mode with the system already stopped.
@@ -984,6 +1135,11 @@ db.general.playerCastbarTestMode, db.general.targetCastbarTestMode, db.general.f
 assert(core.Lifecycle.SetSystemWantedOff("unitframes", true), "Unit Frames off refused the Edit Mode sample check")
 assert(EM2.State.Enter("player"), "Unit Frames off preview setup could not enter Edit Mode")
 settle()
+Public("MSUF_GF_EM2_HidePreview")()
+assert(animation.SetEnabled(true, "edit_mode"))
+settle()
+-- StartDriver already ran the first empty tick synchronously.
+CheckMotionTicks(false, false, 1)
 local auraEdit = core.MSUF_Auras3.EditMode
 core.Castbars.Previews.UpdatePlayerCastbarPreview()
 for _, kind in ipairs({ "player", "target", "focus" }) do

@@ -272,6 +272,10 @@ local function ShowScene(scene, count, opts)
   end
   if scene.levelBase then SeatSceneLevels(scene, container, layout, frames, visibleCount) end
   container:Show()
+  local motion = MSUF.PreviewAnimation
+  if scene.default and visibleCount > 0 and motion and motion.ResumeEditMotion and container:IsVisible() then
+    motion.ResumeEditMotion()
+  end
   local reason = opts and opts.reason or "MSUF_GF_PREVIEW"
   local dirtyMask = opts and opts.dirtyMask or nil
   local expectedRevision = PreviewApplyRevision(kind)
@@ -390,7 +394,9 @@ function GF.RefreshPreviewAnimation()
     if GF._previewActive and GF._previewActive[kind] then
       local count = GF._previewShownCounts[kind] or DefaultPreviewCount(kind)
       local frames = GF._previewFrames[kind]
-      if frames then
+      local anchor = GF._previewAnchorFrame[kind]
+      -- Stop still restores the static samples underneath a hidden selection anchor.
+      if frames and (not anchor or not MSUF.PreviewAnimation.enabled or anchor:IsVisible()) then
         local visibleCount = min(#frames, VisiblePreviewCount(kind, count))
         for i = 1, visibleCount do
           local frame = frames[i]

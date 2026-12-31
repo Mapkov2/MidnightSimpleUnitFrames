@@ -537,7 +537,13 @@ local function BuildLifecycle(kind, prefix, castbar, paint, clear, forcedKey)
       return false
     end
     active = active == true
-    if active then enablePage() else clearPage() end
+    if active then
+      enablePage()
+      local motion = MSUF.PreviewAnimation
+      if motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
+    else
+      clearPage()
+    end
     return ApplyUnlocked(active, reason or baseReason)
   end
   local function Sync(opts)

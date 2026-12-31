@@ -302,6 +302,8 @@ function Preview:Update()
             self:ApplyLayout(frame, index)
             self:Position(frame, index)
             frame:Show()
+            local motion = MSUF.PreviewAnimation
+            if motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
         elseif frame then
             frame:Hide()
         end

@@ -390,6 +390,8 @@ local function StartPreviewTest(frame)
     end
 
     Fade.Show(frame)
+    local motion = MSUF.PreviewAnimation
+    if frame._msufIsPreview and motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
     frame:SetScript("OnUpdate", UpdatePreviewTest)
 end
 
@@ -596,6 +598,8 @@ local function UpdatePlayerCastbarPreview()
             PositionPreview(unit, frame)
             refreshFrame(frame)
             frame:Show()
+            local motion = MSUF.PreviewAnimation
+            if motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
         else
             HideUnitPreview(unit)
         end
@@ -635,6 +639,8 @@ local function PositionCastbarPreviewUnit(unit)
         PositionPreview(unit, frame)
         if frame then
             frame:Show()
+            local motion = MSUF.PreviewAnimation
+            if motion and motion.ResumeEditMotion then motion.ResumeEditMotion() end
             return true
         end
     end
