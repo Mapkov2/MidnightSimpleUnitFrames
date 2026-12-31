@@ -134,7 +134,9 @@ local function EnsurePetBattleFrameHider()
 
   hider = PixelLayoutRegion(CreateFrame("Frame", "MSUF_PetBattleFrameHider", UIParent, "SecureHandlerStateTemplate"))
   hider:SetAllPoints(UIParent)
-  hider:SetFrameStrata("LOW")
+  -- Solo and group roots inherit the same strata as the manual HUD slots.
+  -- Different strata would override even a 30 vs. 1 frame-level comparison.
+  hider:SetFrameStrata("MEDIUM")
   hider._msufOwnedAnchorRoot = true
   if RegisterStateDriver then
     RegisterStateDriver(hider, "visibility", "[petbattle] hide; show")
@@ -367,6 +369,9 @@ local function ApplyPosition(frame, spec, placement)
       UF.elements.Power.SettleFreeLayout(frame)
       return true
     end
+    -- With no last rectangle, treat a missing provider as a point in the
+    -- screen center. Its left and right edges are not the edges of UIParent.
+    if requestedAnchor ~= "UIParent" and not UF.frames[requestedAnchor] then relativePoint = "CENTER" end
   end
 
   if AnchorWouldCreateCycle(frame, anchor) then
@@ -388,12 +393,14 @@ local function ApplyPosition(frame, spec, placement)
     or frame._msufY ~= y then
     frame:ClearAllPoints()
     frame:SetPoint(point, anchor, relativePoint, x, y)
-    if externalAnchor and frame:GetCenter() == nil then
+    if externalAnchor and not AnchorHasResolvedCenter(frame) then
       -- A hidden/not-yet-laid-out provider cannot resolve our rect, so the
       -- live link would render nowhere. Prefer the existing screen cache,
       -- otherwise use the safe UIParent fallback and retry on the normal
       -- bounded late-anchor lifecycle.
       externalAnchor = false
+      frame._msufMissingAnchorName = requestedAnchor
+      ScheduleLateAnchorReanchor()
       if ApplyCachedUnitFrameScreenPosition(frame, key, frame.MSUFUnitKey, placement, requestedAnchor, point, relativePoint, x, y) then
         InvalidateFramePositionCache(frame)
         SetFrameUnitExternalAnchorProxy(frame, nil)
@@ -402,9 +409,10 @@ local function ApplyPosition(frame, spec, placement)
         UF.elements.Power.SettleFreeLayout(frame)
         return true
       end
+      relativePoint = "CENTER"
+      x, y = Snap(frame, x), Snap(frame, y)
       frame:ClearAllPoints()
       frame:SetPoint(point, UIParent, relativePoint, x, y)
-      ScheduleLateAnchorReanchor()
       -- Record the actual fallback target so the next apply retries the
       -- provider instead of memo-skipping into a stale fallback.
       anchor = UIParent

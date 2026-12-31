@@ -10,7 +10,7 @@ local MirrorInfo, MirrorProgress = GetMirrorTimerInfo, GetMirrorTimerProgress
 local START_TYPES = Enum and Enum.StartTimerType or {}
 local TYPES = { breath = "BREATH", fatigue = "EXHAUSTION", feign = "FEIGNDEATH" }
 local DEFAULTS = {
-    enabled = false, hideBlizzard = true, ownSize = false, width = 250, height = 18,
+    enabled = false, hideBlizzard = true, ownSize = false, width = 250, height = 18, layer = -1,
     anchor = "none", x = 0, y = 200, lowWarning = false, warningPercent = 30, showUnderNumbers = false,
     r = 0.2, g = 0.65, b = 1, texture = "", backgroundTexture = "", timeFont = "",
     -- Text settings. An empty position and a size of 0 follow the Player castbar.
@@ -18,6 +18,7 @@ local DEFAULTS = {
     timeFormat = "CURRENT", timePosition = "", timeSize = 0, timeX = 0, timeY = 0,
 }
 local LIMITS = {
+    layer = { -1, 30 },
     width = { 40, 1200 }, height = { 4, 100 }, x = { -2000, 2000 }, y = { -1200, 1200 },
     warningPercent = { 1, 100 }, r = { 0, 1 }, g = { 0, 1 }, b = { 0, 1 },
     labelSize = { 0, 48 }, timeSize = { 0, 48 },
@@ -487,6 +488,10 @@ function Bars.Set(id, key, value)
         -- An empty choice follows the castbar; it and the default leave no profile override.
         if value == "" or value == fallback then value = nil end
     elseif not Number(value) or value < limit[1] or value > limit[2] then return false end
+    if key == "layer" then
+        if value == 0 or value ~= math.floor(value) then return false end
+        if value == -1 then value = nil end
+    end
     local cfg = Saved(id, value ~= nil)
     if not cfg then return value == nil end
     cfg[key] = value

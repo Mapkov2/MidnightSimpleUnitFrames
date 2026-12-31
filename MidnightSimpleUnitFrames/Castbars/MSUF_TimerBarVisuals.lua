@@ -28,6 +28,7 @@ local function TextSource(state, general)
         state.textSource = view
     end
     getmetatable(view).__index = general
+    view.castbarPlayerFrameLevelOffset = state.layer and state.layer >= 1 and state.layer or nil
     local ownLabel, ownTime = state.labelPosition ~= "", state.timePosition ~= ""
     view.castbarPlayerSpellNamePosition = ownLabel and state.labelPosition or nil
     view.castbarPlayerTextOffsetX = ownLabel and state.labelX or nil
@@ -104,9 +105,10 @@ function Bars.ApplyStyle(state)
         frame:SetPoint("CENTER", state.anchorFrame or UIParent, "CENTER", state.x, state.y)
     end
     frame:EnableMouse(not state.previewOnly and Bars.IsPreview())
-    Castbars.Visuals.RefreshCastbarFrame(frame, "player", TextSource(state, general))
+    local sourceView = TextSource(state, general)
+    Castbars.Visuals.RefreshCastbarFrame(frame, "player", sourceView)
     ApplyOwnTextures(state, frame)
-    Castbars.Core.ApplyCastbarFrameLayer(frame, general, "player")
+    Castbars.Core.ApplyCastbarFrameLayer(frame, sourceView, "player")
     if state.previewOnly then
         local owner = frame:GetParent()
         frame:SetFrameStrata(owner:GetFrameStrata())

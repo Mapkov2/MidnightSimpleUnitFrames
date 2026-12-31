@@ -300,6 +300,14 @@ local function LayoutBorderEdges()
     right:SetWidth(2)
 end
 
+function FocusKick.ApplyLayer(general)
+    if iconFrame then
+        MSUF.UF.Layers.ApplyHUDLayer(iconFrame, general.castbarFocusKickLayer)
+        iconFrame._msufFocusKickLayoutLayer = general.castbarFocusKickLayer
+    end
+    if previewFrame then MSUF.UF.Layers.ApplyHUDLayer(previewFrame, general.castbarFocusKickLayer) end
+end
+
 local function ApplyIconLayout()
     if not iconFrame then return end
 
@@ -316,6 +324,7 @@ local function ApplyIconLayout()
         anchorFrame = ParentFrame
     end
     iconFrame:SetParent(ParentFrame)
+    FocusKick.ApplyLayer(general)
     iconFrame:ClearAllPoints()
     iconFrame:SetPoint("CENTER", anchorFrame, "CENTER", general.focusKickIconOffsetX or 300, general.focusKickIconOffsetY or 0)
     iconFrame:SetSize(width, height)
@@ -349,6 +358,7 @@ end
 --- True while the icon still sits where the current settings put it.
 local function IconLayoutCurrent(general)
     return iconFrame._msufFocusKickLayoutValid == true
+        and iconFrame._msufFocusKickLayoutLayer == general.castbarFocusKickLayer
         and iconFrame._msufFocusKickLayoutShape == general.focusKickIconShape
         and iconFrame._msufFocusKickLayoutW == general.focusKickIconWidth
         and iconFrame._msufFocusKickLayoutH == general.focusKickIconHeight
@@ -674,6 +684,7 @@ refreshPreviewLayout = function()
     local height = Clamp(general.focusKickIconHeight, 16, 128)
 
     frame:SetParent(ParentFrame)
+    MSUF.UF.Layers.ApplyHUDLayer(frame, general.castbarFocusKickLayer)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", anchorFrame, "CENTER", general.focusKickIconOffsetX or 0, general.focusKickIconOffsetY or 0)
     frame:SetSize(width, height)

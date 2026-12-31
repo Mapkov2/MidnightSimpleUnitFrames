@@ -218,10 +218,14 @@ local function Ensure(key, row)
     if not state then
         state = { key = key, host = PixelLayoutRegion(CreateFrame("Frame", nil, E.GetPlayerFrame())) }
         states[key] = state
-        -- The Arcane Soul slot covers the Arcane Surge slot at the same place.
-        if key == "SOUL" and states.ARCANE and states.ARCANE.host.GetFrameLevel then
-            state.host:SetFrameLevel(states.ARCANE.host:GetFrameLevel() + 2)
-        end
+    end
+    -- Both phases move together. On Auto derive Soul's level after Surge has
+    -- returned to its original band, even if Soul was created on a manual rank.
+    local layer = MSUF.UF.Layers.HUDRank(b.resourceExtraLayer)
+    MSUF.UF.Layers.ApplyOwnedSurface(state.host, layer, key == "SOUL" and 2 or 0)
+    if key == "SOUL" and not layer and states.ARCANE then
+        local level = states.ARCANE.host:GetFrameLevel() + 2
+        if state.host:GetFrameLevel() ~= level then state.host:SetFrameLevel(level) end
     end
     local x, y = tonumber(b.resourceExtraOffsetX) or 0, tonumber(b.resourceExtraOffsetY) or DEFAULT_OFFSET_Y
     local width, height = tonumber(b.resourceExtraWidth) or DEFAULT_WIDTH, tonumber(b.resourceExtraHeight) or DEFAULT_HEIGHT
@@ -275,7 +279,11 @@ local function Preview(pain, arcane)
         previewHost = PixelLayoutRegion(CreateFrame("Frame", nil, owner))
         previewHost:EnableMouse(false)
     end
-    if owner.GetFrameLevel then previewHost:SetFrameLevel(owner:GetFrameLevel() + 30) end
+    if owner.GetFrameLevel then
+        local layer = MSUF.UF.Layers.HUDRank(b.resourceExtraLayer)
+        local level = layer and MSUF.UF.Layers.ElementLevel(layer, 0) or owner:GetFrameLevel() + 30
+        previewHost:SetFrameLevel(level)
+    end
     local width, height = tonumber(b.resourceExtraWidth) or 220, tonumber(b.resourceExtraHeight) or 8
     previewHost:ClearAllPoints()
     previewHost:SetPoint("TOP", owner, "BOTTOM", tonumber(b.resourceExtraOffsetX) or 0, tonumber(b.resourceExtraOffsetY) or -18)

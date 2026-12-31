@@ -82,6 +82,7 @@ _G.MSUF_KickReady_EvaluateRGBA = function() return 0.2, 1, 0.2, 1 end
 _G.MSUF_FocusKickDriver_ForceUpdate = NoOp
 
 local ns = { ExportPublic = function(name, value) _G[name] = value return value end }
+assert(loadfile(root .. "/MidnightSimpleUnitFrames/Libs/MSUFUnitFrames/MSUF_UF_Layers.lua"))("MidnightSimpleUnitFrames", ns)
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_FocusKickIcon.lua"))("MidnightSimpleUnitFrames", ns)
 local apply = assert(_G.MSUF.Castbars.FocusKick.FocusKick_ApplyCastState, "MSUF_FocusKick_ApplyCastState missing")
 
@@ -121,6 +122,25 @@ end
 Check(Anchors(function() apply(state) end) == 0, "an unchanged cast state re-anchored the icon")
 
 -- A profile switch rewrites the settings without the options path.
+do
+    local level, strata = 23, "HIGH"
+    function icon:GetFrameLevel() return level end
+    function icon:GetFrameStrata() return strata end
+    function icon:SetFrameLevel(value) level = value end
+    function icon:SetFrameStrata(value) strata = value end
+    general.castbarFocusKickLayer = 30
+    apply(state)
+    Check(level == ns.UF.Layers.ElementLevel(30, 0) and strata == "MEDIUM", "a layer-only profile switch was missed")
+    Check(Anchors(function() apply(state) end) == 0, "an unchanged layer invalidated layout")
+    general.castbarFocusKickLayer = nil
+    apply(state)
+    Check(level == 23 and strata == "HIGH", "a profile switch to Auto retained the manual focus-kick layer")
+    general.castbarFocusKickLayer = 30
+    ns.Castbars.FocusKick.ApplyLayer(general)
+    general.castbarFocusKickLayer = nil
+    apply(state)
+    Check(level == 23 and strata == "HIGH", "Auto after an overview edit reused the previous layout cache")
+end
 general.focusKickIconWidth = 52
 Check(Anchors(function() apply(state) end) > 0, "a cast state kept the icon at the old profile's width")
 Check(Anchors(function() apply(state) end) == 0, "the re-anchored icon was anchored again")

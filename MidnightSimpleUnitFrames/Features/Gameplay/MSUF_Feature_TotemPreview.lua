@@ -232,6 +232,7 @@ do
         }
 
         if IsSecret(info.strata) then info.strata = nil end
+        if IsSecret(info.level) then info.level = nil end
         for i = 1, frame:GetNumPoints() do
             local point, relativeTo, relativePoint, x, y = frame:GetPoint(i)
             info.points[#info.points + 1] = {
@@ -410,22 +411,29 @@ do
             end
         end
 
-        if playerFrame then
-            if frame.SetFrameStrata and playerFrame.GetFrameStrata then
-                local strata = playerFrame:GetFrameStrata()
-                if not IsSecret(strata) and strata then
-                    local currentStrata = frame:GetFrameStrata()
-                    if IsSecret(currentStrata) or currentStrata ~= strata then
-                        frame:SetFrameStrata(strata)
-                    end
-                end
-            end
-            if frame.SetFrameLevel and playerFrame.GetFrameLevel then
-                local level = (playerFrame:GetFrameLevel() or 0) + 5
-                if frame:GetFrameLevel() ~= level then
-                    frame:SetFrameLevel(level)
-                end
-            end
+        -- Only this opt-in owner may move the native frame. Auto follows the
+        -- player again, or releases a manual rank on a detached frame.
+        local layer = MSUF.UF.Layers.HUDRank(g.playerTotemsLayer)
+        local strata, level
+        if layer then
+            strata, level = "MEDIUM", MSUF.UF.Layers.ElementLevel(layer, 0)
+            originalLayout.manualLayer = true
+        elseif playerFrame then
+            strata = playerFrame:GetFrameStrata()
+            local playerLevel = playerFrame:GetFrameLevel()
+            if not IsSecret(playerLevel) and playerLevel then level = playerLevel + 5 end
+            originalLayout.manualLayer = nil
+        elseif originalLayout.manualLayer then
+            strata, level = originalLayout.strata, originalLayout.level
+            originalLayout.manualLayer = nil
+        end
+        if not IsSecret(strata) and strata then
+            local current = frame:GetFrameStrata()
+            if not IsSecret(current) and current ~= strata then frame:SetFrameStrata(strata) end
+        end
+        if level then
+            local current = frame:GetFrameLevel()
+            if not IsSecret(current) and current ~= level then frame:SetFrameLevel(level) end
         end
 
         -- No Layout() here on purpose: LayoutMixin:Layout has no dirty check and allocates a
@@ -599,6 +607,10 @@ do
         local frame = _EnsurePreviewFrame()
         local firstApply = not frame._msufPreviewActive
         frame._msufPreviewActive = true
+        if firstApply or frame._msufPreviewLayer ~= g.playerTotemsLayer then
+            MSUF.UF.Layers.ApplyHUDLayer(frame, g.playerTotemsLayer)
+            frame._msufPreviewLayer = g.playerTotemsLayer
+        end
 
         -- Every Blizzard TotemFrame rebuild now reaches this function too, so the button
         -- decoration only runs when the preview is opened or the icon size actually changed.

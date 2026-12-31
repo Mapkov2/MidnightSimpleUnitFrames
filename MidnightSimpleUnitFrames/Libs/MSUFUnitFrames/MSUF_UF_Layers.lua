@@ -112,26 +112,60 @@ end
 -- A negative/nil value leaves their original level intact. Remember the
 -- original only when first overridden, so returning to Auto is reversible.
 local originalSurfaceLevels = setmetatable({}, { __mode = "k" })
-function Layers.ApplyOwnedSurface(frame, layer, detail)
-  if not (frame and frame.GetFrameLevel and frame.SetFrameLevel) then return false end
-  local wanted
+local function ApplyLevel(frame, layer, detail, current)
   if type(layer) == "number" and layer >= 0 then
-    local current = frame:GetFrameLevel()
-    if type(current) ~= "number" then return false end
     if originalSurfaceLevels[frame] == nil then originalSurfaceLevels[frame] = current end
-    wanted = Layers.ElementLevel(layer, 0, detail)
+    local wanted = Layers.ElementLevel(layer, 0, detail)
     if current ~= wanted then
       frame:SetFrameLevel(wanted)
       return true
     end
   else
-    wanted = originalSurfaceLevels[frame]
+    local wanted = originalSurfaceLevels[frame]
     if wanted == nil then return false end
     originalSurfaceLevels[frame] = nil
-    if frame:GetFrameLevel() ~= wanted then frame:SetFrameLevel(wanted) end
+    if current ~= wanted then frame:SetFrameLevel(wanted) end
     return true
   end
   return false
+end
+
+function Layers.ApplyOwnedSurface(frame, layer, detail)
+  if not (frame and frame.GetFrameLevel and frame.SetFrameLevel) then return false end
+  if issecretvalue and (issecretvalue(layer) or issecretvalue(detail)) then return false end
+  if not (type(layer) == "number" and layer >= 0) and not originalSurfaceLevels[frame] then return false end
+  local current = frame:GetFrameLevel()
+  if (issecretvalue and issecretvalue(current)) or type(current) ~= "number" then return false end
+  return ApplyLevel(frame, layer, detail, current)
+end
+
+-- Independent HUDs start on different strata. A manual rank joins the
+-- shared MEDIUM band; Auto restores the complete original placement.
+-- Only call on owned roots, from their layout owner (out of combat for
+-- protected surfaces). Menu previews and attached elements keep their owner.
+local hudStrata = setmetatable({}, { __mode = "k" })
+function Layers.HUDRank(value)
+  if issecretvalue and issecretvalue(value) then return nil end
+  if type(value) == "number" and value >= 1 and value <= 30 and value == math.floor(value) then return value end
+end
+
+function Layers.ApplyHUDLayer(frame, layer, detail)
+  if not frame then return false end
+  if issecretvalue and issecretvalue(detail) then return false end
+  local original = hudStrata[frame]
+  local manual = Layers.HUDRank(layer)
+  if not manual and not original then return false end
+  local strata, level = frame:GetFrameStrata(), frame:GetFrameLevel()
+  if issecretvalue and (issecretvalue(strata) or issecretvalue(level)) then return false end
+  if not strata or type(level) ~= "number" then return false end
+  if manual and not original then
+    hudStrata[frame] = strata
+  elseif not manual then
+    hudStrata[frame] = nil
+  end
+  local wanted = manual and "MEDIUM" or original
+  if strata ~= wanted then frame:SetFrameStrata(wanted) end
+  return ApplyLevel(frame, manual, detail, level) or strata ~= wanted
 end
 
 -- Layer 0 is the portrait's documented behind-health placement. Health bars

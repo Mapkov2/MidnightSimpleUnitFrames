@@ -160,8 +160,14 @@ local function ReleaseDetachedAnchor(frame)
     end
 end
 
+-- Updating this one property leaves any running GCD and its duration intact.
+function GCD.ApplyDetachedLayer(general)
+    if detachedFrame then ns.UF.Layers.ApplyHUDLayer(detachedFrame, general.castbarGCDLayer) end
+end
+
 local function LayoutDetached(frame, g, parent)
     if frame == detachedFrame then
+        GCD.ApplyDetachedLayer(g)
         if g.gcdBarAnchor and g.gcdBarAnchor ~= "none" and (g.showGCDBar or detachedPreview) then
             parent = ns.EditModeController.Registry.AnchorParent(frame, g.gcdBarAnchor, "CENTER")
             frame._msufGCDAttached = true

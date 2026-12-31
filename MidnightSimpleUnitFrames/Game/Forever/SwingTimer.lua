@@ -12,7 +12,7 @@ local HANDS = { "main", "off", "ranged" }
 local NAMES = { main = "MainHand", off = "OffHand", ranged = "Ranged" }
 local LABELS = { main = "Main Hand", off = "Off Hand", ranged = "Ranged" }
 local DEFAULTS = {
-    enabled = true, visibility = "always", width = 260, height = 18,
+    enabled = true, visibility = "always", width = 260, height = 18, layer = -1,
     scale = 100, opacity = 100, x = 0, y = -220, texture = "MSUF Smooth",
     backgroundTexture = "", backgroundOpacity = 65, borderSize = 1,
     title = true, time = true, font = "", fontSize = 12, outline = "OUTLINE",
@@ -33,6 +33,7 @@ local DEFAULTS = {
     reachCheck = false, reachOpacity = 70, reachColor = { 0.55, 0.55, 0.6 },
 }
 local LIMITS = {
+    layer = { -1, 30 },
     width = { 4, 1200 }, height = { 4, 400 }, scale = { 50, 200 }, opacity = { 0, 100 },
     x = { -2000, 2000 }, y = { -1200, 1200 }, backgroundOpacity = { 0, 100 },
     borderSize = { 0, 8 }, fontSize = { 6, 72 }, textX = { -300, 300 }, textY = { -200, 200 },
@@ -787,6 +788,7 @@ local function Style(frame, cfg, sample)
     frame:SetScale(cfg.scale / 100)
     frame:SetAlpha(cfg.opacity / 100)
     if not sample then
+        MSUF.UF.Layers.ApplyHUDLayer(frame, cfg.layer)
         -- A profile switch or an undo ends a running drag, or its drop would land in the new settings.
         CancelDrag(frame)
         Place(frame)
@@ -1068,6 +1070,7 @@ function Swing.Store(hand, key, value)
     if limit then
         value = tonumber(value)
         if not value or value ~= value or value < limit[1] or value > limit[2] then return false end
+        if key == "layer" and (value == 0 or value ~= math.floor(value)) then return false end
         value = math.floor(value + 0.5)
     elseif type(DEFAULTS[key]) == "boolean" then value = value == true
     elseif type(DEFAULTS[key]) == "table" then

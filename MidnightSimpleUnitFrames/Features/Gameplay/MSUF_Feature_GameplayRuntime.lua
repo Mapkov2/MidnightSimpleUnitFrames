@@ -1148,6 +1148,14 @@ local function UnregisterGameplayEventBus(timer, state)
     end
 end
 
+-- A layer edit must not reset a running stopwatch or combat notification.
+function GameplayHelpers.ApplyLayers(g)
+    local apply = MSUF.UF.Layers.ApplyHUDLayer
+    if combatFrame then apply(combatFrame, g.combatTimerLayer) end
+    if stateFrame then apply(stateFrame, g.combatStateLayer) end
+    if crosshairFrame then apply(crosshairFrame, g.combatCrosshairLayer) end
+end
+
 ApplyGameplayNow = function()
     local g = GameplayDefaults()
 
@@ -1156,6 +1164,7 @@ ApplyGameplayNow = function()
     Registry.RefreshAnchor("external:msuf_gameplay:combat_timer")
     Registry.RefreshAnchor("external:msuf_gameplay:combat_state")
     ApplyCombatCrosshair(g)
+    GameplayHelpers.ApplyLayers(g)
     local applyTotems = MSUF.MSUF_Gameplay_PlayerTotems_Apply
     if applyTotems then applyTotems(g) end
 

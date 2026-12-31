@@ -391,6 +391,8 @@ end
 
 local function SyncStealthOverlays()
     local engaged = ArenaEnabled() and MatchEngaged()
+    local conf = engaged and ArenaConf()
+    local layer = conf and conf.stealthLayer
     local pending
     local setShown = MSUF.UFText.SetShownCached
     for index = 1, MAX_ARENA do
@@ -402,6 +404,10 @@ local function SyncStealthOverlays()
         if active and not LiveUnitExists("arena" .. index) then
             overlay = overlay or CreateStealthOverlay(index)
             if overlay._msufAnchorFrame ~= frame then PositionStealthOverlay(overlay, frame) end
+            if overlay._msufStealthLayer ~= layer then
+                MSUF.UF.Layers.ApplyHUDLayer(overlay, layer)
+                overlay._msufStealthLayer = layer
+            end
             setShown(overlay, true)
         elseif overlay then
             setShown(overlay, false)

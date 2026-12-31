@@ -506,6 +506,7 @@ local function Holder(key)
     return frame
 end
 local function Place(holder, conf, prefix, width, height)
+    if prefix ~= "healerMana" then MSUF.UF.Layers.ApplyHUDLayer(holder, conf[prefix .. "Layer"]) end
     holder:ClearAllPoints()
     holder:SetPoint("CENTER", UIParent, "CENTER", Number(conf, prefix .. "X", DEFAULT_X[prefix] or 0, -2000, 2000),
         Number(conf, prefix .. "Y", DEFAULT_Y[prefix] or 0, -2000, 2000))
@@ -901,6 +902,7 @@ local function ApplyAttached(kind, conf, on)
         local button = attachedButtons[i]
         local member = button:GetParent()
         Restyle(button, kind, conf, "targets")
+        MSUF.UF.Layers.ApplyOwnedSurface(button, MSUF.UF.Layers.HUDRank(conf.targetsLayer))
         PlaceAttached(button, member, side, gap, width, height)
         if not button._msufMemberHooked then
             member:HookScript("OnAttributeChanged", MemberUnitChanged)
@@ -1042,7 +1044,9 @@ local function ApplyPets(kind, conf, enabled, refreshIdentity)
     local _, _, _, totalW, totalH = Geometry(conf, "pets", cap)
     Place(block, conf, "pets", totalW, totalH)
     block:Show()
+    -- The headers anchor to PetsBlock but are siblings, not its children.
     local header = PetHeader("Pets", "MSUF_GroupAdditional_Pets")
+    MSUF.UF.Layers.ApplyHUDLayer(header, conf.petsLayer)
     if header._msufAnchor ~= block then
         header:ClearAllPoints()
         header:SetPoint("TOPLEFT", block, "TOPLEFT", 0, 0)
@@ -1051,6 +1055,7 @@ local function ApplyPets(kind, conf, enabled, refreshIdentity)
     if split then
         ConfigurePetHeader(header, kind, conf, width, height, columns, full / columns, 1, refreshIdentity)
         local rest = PetHeader("PetsRest", "MSUF_GroupAdditional_PetsRest")
+        MSUF.UF.Layers.ApplyHUDLayer(rest, conf.petsLayer)
         if rest._msufAnchor ~= header then
             rest:ClearAllPoints()
             rest:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
@@ -1171,7 +1176,7 @@ local function BindManaRow(row, unit)
     return true
 end
 local manaRolesActive = false
-local function ApplyMana(kind, conf, enabled, refreshIdentity)
+local function ApplyMana(kind, conf, enabled, refreshIdentity, combat)
     local holder = Holder("HealerMana")
     local rows = 0
     -- Keep listening with zero healers so the first new healer can appear.
@@ -1181,6 +1186,8 @@ local function ApplyMana(kind, conf, enabled, refreshIdentity)
         manaRolesActive = wantMana
     end
     if wantMana then
+        -- Prepare the hidden holder too. The first healer may join in combat.
+        if not combat then MSUF.UF.Layers.ApplyHUDLayer(holder, conf.healerManaLayer) end
         local raid, count = IsInRaid(), GetNumGroupMembers()
         if count == 0 then count = 1 end
         local width, height = Geometry(conf, "healerMana", 1)
@@ -1296,7 +1303,7 @@ function GF.RefreshAdditionalGroups(refreshIdentity, manaOnly)
     local hiddenByEnvironment = GF.HiddenByEnvironment or GF.HiddenInHousing
     local enabled = conf.enabled == true and (IsInGroup() or conf.showSolo == true)
         and not (hiddenByEnvironment and hiddenByEnvironment(kind))
-    ApplyMana(kind, conf, enabled, refreshIdentity)
+    ApplyMana(kind, conf, enabled, refreshIdentity, combat)
     if manaOnly then return end
     if combat then
         if refreshIdentity then
