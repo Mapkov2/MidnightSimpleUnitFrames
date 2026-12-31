@@ -254,15 +254,16 @@ local function RunStatusbarMediaRefresh()
     _MSUF_StatusbarMediaRefreshPending = false
 
     local updateBars = MSUF.PublicGlobals.MSUF_UpdateAllBarTextures_Immediate or MSUF.PublicGlobals.MSUF_UpdateAllBarTextures
-    if type(updateBars) == "function" then updateBars() end
+    if type(updateBars) == "function" then
+        updateBars()
+    else
+        local core = MSUF.Castbars.Core
+        local updateCastbars = core and (core.UpdateCastbarTextures_Immediate or core.UpdateCastbarTextures)
+        if type(updateCastbars) == "function" then updateCastbars() end
+    end
 
     local updateAbsorb = Optional("MSUF_UpdateAbsorbBarTextures")
     if updateAbsorb then updateAbsorb() end
-
-    local core = MSUF.Castbars.Core
-    local updateCastbars = core and (core.UpdateCastbarTextures_Immediate or core.UpdateCastbarTextures)
-    if type(updateCastbars) == "function" then updateCastbars() end
-
 end
 
 local function RunStatusIconMediaRefresh()

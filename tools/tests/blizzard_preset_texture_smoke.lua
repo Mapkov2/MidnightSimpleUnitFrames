@@ -194,11 +194,32 @@ assert(late ~= lucent and not media:IsValid("statusbar", late))
 db.general.castbarTexture, db.general.castbarBackgroundTexture = late, late
 Check(ResolveTexture(late) == late and castbars.GetCastbarTexture() == late and castbars.GetCastbarBackgroundTexture() == late,
     "unregistered castbar path was redirected")
+local cb = mw.core.Castbars
+cb.Config.Invalidate()
+local playerBar = assert(cb.Manager.PlayerCastbar_ApplyBackendState())
+local fill, bg = playerBar.statusBar, playerBar.backgroundBar
+local setFill, setBg = fill.SetStatusBarTexture, bg.SetTexture
+local fills, backgrounds, revision = 0, 0, cb.Config.textureRevision
+fill.SetStatusBarTexture = function(self, texture, ...)
+    fills = fills + 1
+    return setFill(self, texture, ...)
+end
+bg.SetTexture = function(self, texture, ...)
+    backgrounds = backgrounds + 1
+    return setBg(self, texture, ...)
+end
+RefreshTextures(nil, nil, true)
+Check(fills == 0 and backgrounds == 0 and cb.Config.textureRevision == revision, "skipCastbars repainted the player bar")
 assert(media:Register("statusbar", late, lucent))
 -- Stock Lua 5.1 xpcall drops CallbackHandler's arguments. Deliver them to the registered listener and run its queued flush.
 local onRegistered = assert(media.callbacks.events.LibSharedMedia_Registered[mw.core.LSMCallbackOwner])
 onRegistered("LibSharedMedia_Registered", "statusbar", late)
 assert(mw.core.Scheduler.pending.LSM_MEDIA_REFRESH)()
+Check(fills == 1 and backgrounds == 1, "late registration must write player castbar fill and background once each")
+Check(cb.Config.textureRevision == revision + 1 and playerBar.MSUF_castbarStyleRev == revision + 1,
+    "late registration must advance the castbar texture revision once")
+Check(playerBar.MSUF_cachedCastbarTexture == lucent and playerBar.MSUF_cachedCastbarBackgroundTexture == lucent,
+    "late registration left stale textures on the player castbar")
 Check(ResolveTexture(late) == lucent, "late registration retained the global path")
 Check(castbars.GetCastbarTexture() == lucent, "late registration retained the castbar foreground")
 Check(castbars.GetCastbarBackgroundTexture() == lucent, "late registration retained the castbar background")
