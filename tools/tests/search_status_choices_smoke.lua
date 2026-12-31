@@ -156,6 +156,90 @@ for _, case in ipairs(cases) do
         CheckDestination(case, case.hit)
     end
 end
+-- A saved Raid spell has a scoped result even when Party has its own live preview of the same spec.
+if flavor == "Mainline" and locale == "enUS" then
+    local spec, gp, fire = "RestorationDruid", M.GroupPage, MenuWorld.FireScript
+    local function Widget(ui, path)
+        for _, row in ipairs(ui.partByKey["Spell indicators"].settings) do
+            if row.control == "menu2.gf_auras.group.spell." .. path then return ui.unitEditorWidgets[row.key], row end
+        end
+        error(path)
+    end
+    local function Inspect(scope)
+        local ui = assert(M.GroupEditor.Open(scope))
+        ui.body:SetSize(1250, 540)
+        ui.inspectorPanel:SetSize(380, 470)
+        ui:Layout()
+        DrainTimers()
+        assert(ui:SelectPart("Spell indicators", true, nil, "all"))
+        DrainTimers()
+        local adapter, part, whole = ui.mod.adapter, ui.partByKey["Spell indicators"], ui.partByKey["Whole group"]
+        local _, on = Widget(ui, "enabled")
+        if not adapter.Presence(whole, scope) then assert(adapter.SetPresence(whole, scope, true)) end
+        DrainTimers()
+        if not adapter.Presence(part, scope, on) then
+            assert(adapter.SetPresence(part, scope, true, on))
+            -- The list normally refreshes the dependent rows after writing the switch.
+            ui:RefreshSelection()
+        end
+        DrainTimers()
+        local dropdown = Widget(ui, "spec")
+        if dropdown:GetValue() ~= spec then
+            dropdown:SetValue(spec)
+            dropdown._msuf2OnValueChanged(spec)
+            DrainTimers()
+        end
+        assert(gp.EffectiveSpellSpec(scope) == spec and gp.SpellIndicators(scope).enabled)
+        return ui
+    end
+    local function Tile(ui, name)
+        for _, tile in ipairs(Widget(ui, "tile.slot.1")._tiles) do
+            if tile:IsVisible() and (name and tile._auraName == name or not name and tile._isAddTile) then return tile end
+        end
+        error("missing tile " .. tostring(name))
+    end
+    local function ClickRaid(from)
+        mw:OpenNativePage("home")
+        DrainTimers()
+        local field = M.nav.searchBox
+        if (field:GetText() or "") ~= "" then fire(field, "OnEscapePressed") end
+        fire(field, "OnEditFocusGained")
+        field:SetText("21562")
+        fire(field, "OnTextChanged", true)
+        DrainTimers()
+        local palette = field._msuf2SearchPalette
+        for i, hit in ipairs(palette.visibleResults) do
+            local exact = hit.exactTarget
+            if exact and exact.prepareKind == "groupSpellIndicator" and exact.prepareValue == "raid:" .. spec .. ":1459" then
+                local button = palette.rows[i]
+                assert(button:IsVisible() and button._msuf2PaletteResult == hit)
+                fire(button, "OnClick", "LeftButton")
+                DrainTimers()
+                local ui = M.cache.gf_editor.editorUI
+                assert(M.activeKey == "gf_editor" and ui.scope == "raid" and ui.inspectedKey == "Spell indicators")
+                assert(Tile(ui, "1459") and gp.EffectiveSpellSpec("raid") == spec)
+                local choice = assert(Widget(ui, "selected_aura"))
+                assert(choice:IsVisible() and choice:GetValue() == "1459", from .. " to Raid chose " .. tostring(choice:GetValue()))
+                assert(gp.CurrentSpellAura("raid") == "1459" and gp.CurrentSpellConfig("raid").spells == "1459,21562")
+                return ui
+            end
+        end
+        error("missing explicit Raid spell result")
+    end
+    local raid = Inspect("raid")
+    assert(Tile(raid)._msuf2CommandAction.set("1459,21562"))
+    DrainTimers()
+    ClickRaid("Raid")
+    for pass = 1, 2 do
+        Inspect("party")
+        local previous = gp.CurrentSpellAura("party")
+        raid = ClickRaid("Party " .. pass)
+        assert(gp.CurrentSpellAura("party") == previous)
+        fire(Tile(raid, "Rejuvenation"), "OnClick", "LeftButton")
+        DrainTimers()
+        assert(Widget(raid, "selected_aura"):GetValue() == "Rejuvenation", "manual selection stayed on the search hit")
+    end
+end
 for _, message in ipairs(failures) do print("FAIL: " .. message) end
 assert(#failures == 0, #failures .. " status choice regressions")
 print("search_status_choices_smoke " .. flavor .. " " .. locale .. ": " .. count .. " cold choices and exact destinations")

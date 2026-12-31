@@ -374,8 +374,21 @@ local function FindHandle(box, group, key)
     return MSUF.UFPreviewSelection.FindHandle(box, key)
 end
 
-local function Matches(tab, part, handle)
+-- Picking a handle also selects its spell. Read the current inspection once before looking for a handle.
+local function InspectedSpell(tab, part)
+    local spec = part == "Spell indicators" and M.gfSpellInspectSpec and M.gfSpellInspectSpec[tab]
+    if spec then
+        local picks = M.gfSpellIndicatorSelection
+        return spec, picks and picks[M.GroupPage.SpellSelectionKey(tab, spec)]
+    end
+end
+
+local function Matches(tab, part, handle, spec, aura)
     if not handle or handle._msufPlaced == false or handle:IsShown() == false then return false end
+    if spec then
+        local item = handle._cfgSpellItem or handle._msufGFSelectedFallbackItem
+        if not item or item.specKey ~= spec or item.auraName ~= aura then return false end
+    end
     local handleTab, handlePart = EditorPreview.PartForHandle(handle)
     return tab == handleTab and part == handlePart
 end
@@ -869,7 +882,7 @@ end
 
 function EditorPreview.PreferPart(ui, part)
     if owner and (owner == ui.unitBox or owner == ui.groupBox) and scope == ui.scope
-        and Matches(scope, part.key, owner._selectedHandle) then
+        and Matches(scope, part.key, owner._selectedHandle, InspectedSpell(scope, part.key)) then
         M.PreviewHelpers.PreferPreviewHandle(owner, owner._selectedHandle, M.Tr(part.label or part.key))
     end
 end
@@ -899,7 +912,8 @@ function EditorPreview.SelectPart(tab, part, setting, refreshFollows)
         end
     end
     -- The element is selected already (a click in the preview, or this part before Esc): a pick from the list still zooms onto it.
-    if Matches(tab, part, box._selectedHandle) then
+    local spec, aura = InspectedSpell(tab, part)
+    if Matches(tab, part, box._selectedHandle, spec, aura) then
         -- Revealing another field of the same element keeps its current view.
         if setting then return box._selectedHandle end
         return EditorPreview.Focus(box, box._selectedHandle)
@@ -907,11 +921,11 @@ function EditorPreview.SelectPart(tab, part, setting, refreshFollows)
     for _, route in ipairs(routes) do
         if route[3] == part and route[4] ~= "" then
             local handle = FindHandle(box, group, route[4])
-            if Matches(tab, part, handle) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
+            if Matches(tab, part, handle, spec, aura) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
         end
     end
     for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
-        if Matches(tab, part, handle) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
+        if Matches(tab, part, handle, spec, aura) and M.PreviewSelectionBar.SelectHandle(box, handle) then return EditorPreview.Focus(box, handle) end
     end
     SelectRegion(box, part, refreshFollows)
 end
@@ -923,15 +937,16 @@ local function PartHandle(box, tab, part)
         or not group and (part == "Health" or part == "Visibility") then return nil end
     local routes = (group and Routes.group or Routes.unit)[tab]
     if not routes then return nil end
-    if Matches(tab, part, box._selectedHandle) then return box._selectedHandle end
+    local spec, aura = InspectedSpell(tab, part)
+    if Matches(tab, part, box._selectedHandle, spec, aura) then return box._selectedHandle end
     for _, route in ipairs(routes) do
         if route[3] == part and route[4] ~= "" then
             local handle = FindHandle(box, group, route[4])
-            if Matches(tab, part, handle) then return handle end
+            if Matches(tab, part, handle, spec, aura) then return handle end
         end
     end
     for _, handle in ipairs((group and box._handleList or box.handles) or {}) do
-        if Matches(tab, part, handle) then return handle end
+        if Matches(tab, part, handle, spec, aura) then return handle end
     end
 end
 
