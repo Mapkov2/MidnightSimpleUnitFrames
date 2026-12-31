@@ -7,6 +7,7 @@ local IsSecret = MSUF.Util.IsSecret
 -- of the interrupt-ready indicator. A missing section leaves its owner unchanged.
 -- Nameplates draw readiness with the castbar menu's own look (MSUF_DB.general),
 -- so every other general field is validated for older exports and never stored.
+local NAME_COLOR_KEYS = { nameColorMode = true, nameClassColor = true, npcNameRed = true, nameNpcClassColor = true }
 local SCHEMA = {
     general = {
         kickReadyShowNameplates = { "boolean" },
@@ -38,6 +39,7 @@ local SCHEMA = {
     },
     nameplates = {
         fontOverride = { "boolean" },
+        fontStyle = { "owners" },
         fontKey = { "string", 256 },
         fontSize = { "number", 1, 200 },
         nameFontSize = { "number", 1, 200 },
@@ -112,6 +114,13 @@ local function NormalizeField(value, spec)
         if type(value) == "string" and #value > 0 and #value <= spec[2] and not value:find("%c") then return value end
     elseif kind == "enum" then
         if type(value) == "string" and spec[2][value] then return value end
+    elseif kind == "owners" and PlainTable(value) then
+        local owners = {}
+        for key, own in pairs(value) do
+            if IsSecret(key) or not NAME_COLOR_KEYS[key] or IsSecret(own) or type(own) ~= "boolean" then return nil end
+            owners[key] = own
+        end
+        return owners
     elseif kind == "color" then
         return NormalizeColor(value)
     end
@@ -178,8 +187,7 @@ local TEXT_DEFAULTS = {
     textBackdrop = true, fontShadowOpacity = 1, fontShadowDistance = 1,
     fontTextAlpha = 1, fontBaselineOffset = 0, nameFormat = "FULL",
     shortenNames = false, shortenNameClipSide = "LEFT", shortenNameMaxChars = 6,
-    shortenNameShowDots = true, nameColorMode = "DEFAULT", nameClassColor = false,
-    npcNameRed = false, nameNpcClassColor = false,
+    shortenNameShowDots = true,
     nameColorR = 1, nameColorG = 1, nameColorB = 1,
     fontColorR = 1, fontColorG = 1, fontColorB = 1,
 }
@@ -216,6 +224,15 @@ function Settings.SharedAggroBorderEnabled()
     end
 end
 
+-- A rollback owns only the four name-color markers, never the rest of the scope.
+local function ColorOwners(style)
+    local result = {}
+    if type(style) == "table" then
+        for key in pairs(NAME_COLOR_KEYS) do result[key] = style[key] end
+    end
+    return result
+end
+
 local function Snapshot(db, fonts)
     local fields, snapshot = MSUF.ProfileFields, { version = 1, clear = {} }
     for section, schema in pairs(SCHEMA) do
@@ -224,7 +241,9 @@ local function Snapshot(db, fonts)
             if Stored(section, key, fonts) then
                 values = values or {}
                 local value = fields.Read(db, { section, key })
-                if value == nil then
+                if key == "fontStyle" then
+                    values[key] = ColorOwners(value)
+                elseif value == nil then
                     snapshot.clear[#snapshot.clear + 1] = section .. "." .. key
                 else
                     local copy, valid = fields.Copy(value)
@@ -245,14 +264,13 @@ local function CaptureInterrupt(db)
 end
 
 local function TextSourceValue(general, scoped, key, fallback)
-    local value = scoped[key]
-    if value == nil then value = general[key] end
+    local value = MSUF.UF.FontScopedValue(scoped, general, key)
     local normalized = NormalizeField(value, SCHEMA.nameplates[key])
     if normalized == nil then return fallback end
     return normalized
 end
 
-local function CaptureTextColors(out, general, scoped)
+local function CaptureTextColors(out, general, scoped, names)
     local palette = MSUF.MSUF_FONT_COLORS
     local key = type(general.fontColor) == "string" and general.fontColor:lower() or "white"
     local color = palette and palette[key]
@@ -264,20 +282,29 @@ local function CaptureTextColors(out, general, scoped)
         if scoped.fontColorR ~= nil then value = scoped["fontColor" .. suffix] end
         out["fontColor" .. suffix] = NormalizeField(value, SCHEMA.nameplates["fontColor" .. suffix]) or 1
     end
-    local nameSource = scoped.fontOverride == true and scoped or general
-    out.nameColorMode = nameSource.nameColorMode == "CUSTOM" and "CUSTOM" or (out.nameClassColor and "CLASS" or "DEFAULT")
+    local owned = MSUF.UF.FontKeyOwned
+    out.nameClassColor = TextSourceValue(general, names, "nameClassColor", false)
+    out.npcNameRed = TextSourceValue(general, names, "npcNameRed", false)
+    out.nameNpcClassColor = TextSourceValue(general, names, "nameNpcClassColor", false)
+    local nameSource
+    if owned(names, "nameColorMode") then nameSource = names
+    elseif not owned(names, "nameClassColor") then nameSource = general end
+    out.nameColorMode = nameSource and nameSource.nameColorMode == "CUSTOM" and "CUSTOM" or (out.nameClassColor and "CLASS" or "DEFAULT")
     if out.nameColorMode == "CUSTOM" then
         for index = 1, 3 do
             local field = "nameColor" .. channels[index]
             out[field] = NormalizeField(nameSource[field], SCHEMA.nameplates[field]) or 1
         end
+        local npcMode = out.nameNpcClassColor and "CLASS" or out.npcNameRed and "NPC" or "DEFAULT"
         out.nameClassColor, out.npcNameRed, out.nameNpcClassColor = false, false, false
+        return npcMode
     end
 end
 
 local function CaptureText(db, fonts, overrides)
     local general = type(db.general) == "table" and db.general or {}
     local scoped = overrides or (fonts and type(db.nameplates) == "table" and db.nameplates or {})
+    local names = scoped -- Individual name colors can be owned without a whole-scope override.
     if scoped.fontOverride ~= true then scoped = {} end
     local out = {}
     for key, fallback in pairs(TEXT_DEFAULTS) do out[key] = TextSourceValue(general, scoped, key, fallback) end
@@ -317,8 +344,8 @@ local function CaptureText(db, fonts, overrides)
         alpha, distance = metrics(scoped.fontShadowOpacity, scoped.fontShadowDistance, scoped.fontShadowStrength, alpha, distance)
     end
     out.fontShadowOpacity, out.fontShadowDistance = alpha, distance
-    CaptureTextColors(out, general, scoped)
-    return out
+    local npcMode = CaptureTextColors(out, general, scoped, names)
+    return out, npcMode
 end
 
 -- Resolve a portable override against this profile's live shared typography.
@@ -329,13 +356,13 @@ function Settings.ResolveTypography(overrides, name)
     local db = Profile(name)
     if type(db) ~= "table" then return nil, "unavailable" end
     overrides = normalized.nameplates
-    if overrides.fontOverride == nil then overrides.fontOverride = true end
+    if overrides.fontOverride == nil and not overrides.fontStyle then overrides.fontOverride = true end
     local resolved = CaptureText(db, Settings.HasFontScope(), overrides)
     for key, value in pairs(resolved) do resolved[key] = NormalizeField(value, SCHEMA.nameplates[key]) end
     return resolved
 end
 
--- The third result is the exact scoped storage snapshot for caller rollback.
+-- The third result is exact storage for rollback. The fourth keeps the NPC choice while Custom overrides its paint.
 -- Capture never activates the requested profile or mutates its defaults.
 function Settings.Capture(name)
     local db = Profile(name)
@@ -343,28 +370,64 @@ function Settings.Capture(name)
     local fonts = Settings.HasFontScope()
     local snapshot = Snapshot(db, fonts)
     if not snapshot then return nil, "invalid" end
-    local payload = { version = 1, general = CaptureInterrupt(db), nameplates = CaptureText(db, fonts) }
+    local text, npcMode = CaptureText(db, fonts)
+    local payload = { version = 1, general = CaptureInterrupt(db), nameplates = text }
     for section, values in pairs(payload) do
         if SCHEMA[section] then
             for key, value in pairs(values) do values[key] = NormalizeField(value, SCHEMA[section][key]) end
         end
     end
-    return payload, nil, snapshot
+    return payload, nil, snapshot, npcMode
+end
+
+local function ClearColorOwners(scoped, disable)
+    local style = type(scoped) == "table" and scoped.fontStyle
+    if type(style) ~= "table" then return end
+    for key in pairs(NAME_COLOR_KEYS) do
+        if not disable or style[key] == true then style[key] = nil end
+    end
+    if not next(style) then scoped.fontStyle = nil end
+end
+
+local function WriteField(db, section, key, value, owners)
+    local fields = MSUF.ProfileFields
+    if key == "fontStyle" then
+        if value == nil then ClearColorOwners(db.nameplates) end
+        return
+    end
+    fields.Write(db, { section, key }, value)
+    if not NAME_COLOR_KEYS[key] then return end
+    local scoped = db.nameplates
+    local style = scoped and scoped.fontStyle
+    if owners then
+        if owners[key] == nil and type(style) == "table" then style[key] = nil end
+    elseif value ~= nil and type(style) == "table" and style[key] == false then
+        style[key] = true
+    end
 end
 
 local function WritePayload(db, payload, fonts)
     local fields = MSUF.ProfileFields
+    local owners = payload.nameplates and payload.nameplates.fontStyle
     for section in pairs(SCHEMA) do
         for key, value in pairs(payload[section] or {}) do
-            if Stored(section, key, fonts) then fields.Write(db, { section, key }, fields.Copy(value)) end
+            if key ~= "fontStyle" and Stored(section, key, fonts) then WriteField(db, section, key, fields.Copy(value), owners) end
         end
     end
     for _, path in ipairs(payload.clear or {}) do
         local section, key = path:match("^(%a+)%.(%w+)$")
-        if Stored(section, key, fonts) then fields.Write(db, { section, key }, nil) end
+        if Stored(section, key, fonts) then WriteField(db, section, key, nil, owners) end
+    end
+    -- Release previous owners before restoring any independent keys supplied with the switch.
+    if fonts and payload.nameplates and payload.nameplates.fontOverride == false then ClearColorOwners(db.nameplates, true) end
+    if fonts and owners then
+        for key, own in pairs(owners) do fields.Write(db, { "nameplates", "fontStyle", key }, own) end
     end
     local scoped = db.nameplates
-    if type(scoped) == "table" and next(scoped) == nil then fields.Write(db, { "nameplates" }, nil) end
+    if type(scoped) == "table" then
+        if owners and type(scoped.fontStyle) == "table" and not next(scoped.fontStyle) then scoped.fontStyle = nil end
+        if not next(scoped) then fields.Write(db, { "nameplates" }, nil) end
+    end
 end
 
 -- Writes into a private profile copy a caller commits itself: nothing repaints here.

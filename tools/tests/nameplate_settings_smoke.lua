@@ -19,11 +19,13 @@ MSUF.ProfileNormalize = {
     end,
 }
 MSUF.HostAPIPlayerInCombat = function() return combat end
--- The client's secureexecuterange ends a raising pair in its own turn. Structural stand-in: while failRefresh is
--- set, each pair is cut where the injected refresh failure would raise, and the walk goes on.
+-- A failed refresh ends that secureexecuterange turn after the payload has been written.
 MSUF.RunEach = function(list, fn, ...)
     for key, value in next, list do
-        if not failRefresh then fn(key, value, ...) end
+        if failRefresh then
+            local ok, reason = pcall(fn, key, value, ...)
+            if not ok then assert(tostring(reason):find("injected refresh failure", 1, true), reason) end
+        else fn(key, value, ...) end
     end
 end
 MSUF.SuiteLink.ApplyFonts = function() fontRefreshes = fontRefreshes + 1 end
@@ -42,6 +44,7 @@ MSUF.Public.ResolveInterruptUnavailableCastColor = function(general)
         general.castbarInterruptUnavailableB or 0.137254902
 end
 MSUF.Require = function(name)
+    if name == "MSUF" then return { Client = { MaxArenaOpponents = 5 } } end
     if name == "MSUF_ResolveFontShadowMetrics" then
         return function(alpha, distance, legacy, fallbackAlpha, fallbackDistance)
             if legacy then return legacy == "SOFT" and 0.55 or 1, legacy == "DEEP" and 2 or 1 end
@@ -58,6 +61,7 @@ MSUF.Require = function(name)
     error("unexpected dependency " .. name)
 end
 assert(loadfile(root .. "/MidnightSimpleUnitFrames/State/MSUF_ProfileFields.lua"))("MSUF", MSUF)
+assert(loadfile(root .. "/MidnightSimpleUnitFrames/Libs/MSUFUnitFrames/MSUF_UF_Metadata.lua"))("MSUF", MSUF)
 assert(loadfile(source))("MSUF", MSUF)
 local Settings, Fields = MSUF.NameplateSettings, MSUF.ProfileFields
 Check(Settings and Settings.version == 1, "published settings provider")
@@ -176,6 +180,114 @@ effective = Settings.Capture()
 Check(effective and effective.general.castbarTexture == nil and effective.nameplates.fontSize,
     "invalid legacy texture does not discard the complete capture")
 
+do
+    Reset(true)
+    local db = MSUF_DB
+    db.general.nameColorMode, db.general.nameColorR = "CUSTOM", .8
+    local sparse = { nameplates = { fontOverride = true, fontStyle = { nameColorMode = false, nameClassColor = false } } }
+    local copy = Fields.Copy(db)
+    copy.nameplates = nil
+    Check(Settings.Stage(copy, sparse) and copy.nameplates.fontStyle and copy.nameplates.fontStyle.nameColorMode == false,
+        "an accepted sparse name mask also reaches the staged profile")
+    Check(Settings.Apply(sparse) and Settings.Capture().nameplates.nameColorMode == "CUSTOM", "sparse mask kept the inherited mode")
+    db.nameplates = { fontOverride = true, nameColorMode = "CLASS", nameClassColor = true, nameColorR = .1,
+        npcNameRed = true, nameNpcClassColor = false, fontStyle = { nameColorMode = false, nameClassColor = false,
+            npcNameRed = false, nameNpcClassColor = false, fontSize = false } }
+    local before = Fields.Copy(db)
+    local capture, _, exact = Settings.Capture()
+    Check(capture.nameplates.nameColorMode == "CUSTOM" and capture.nameplates.nameColorR == .8,
+        "an inherited shared custom color wins over stale player values")
+    Check(capture.nameplates.fontStyle == nil and exact.nameplates.fontStyle.fontSize == nil,
+        "exports contain effective values and rollback owns only name color markers")
+    local player = { nameplates = { nameColorMode = "DEFAULT", nameClassColor = false } }
+    Check(Settings.Apply(player), "explicit player override applies")
+    local owners = db.nameplates.fontStyle
+    Check(owners.nameColorMode and owners.nameClassColor and owners.npcNameRed == false and owners.nameNpcClassColor == false,
+        "an explicit player edit claims only the player color")
+    db.general.nameNpcClassColor = true
+    local text = Settings.Capture().nameplates
+    Check(text.nameColorMode == "DEFAULT" and text.nameNpcClassColor and not text.npcNameRed, "inherit NPC flags independently")
+    db.general.nameNpcClassColor = nil
+    Check(Settings.Apply(exact) and Fields.Equal(before, db), "exact rollback restores false masks and dormant values")
+    local staged = Fields.Copy(db)
+    Check(Settings.Stage(staged, { nameplates = { npcNameRed = false, nameNpcClassColor = true } })
+        and staged.nameplates.fontStyle.nameNpcClassColor and staged.nameplates.fontStyle.npcNameRed
+        and not staged.nameplates.fontStyle.nameColorMode and Fields.Equal(db, before), "staged NPC import takes only its keys")
+    Check(Settings.Apply(capture) and Settings.Capture().nameplates.nameColorR == .8
+        and db.nameplates.fontStyle.nameColorMode, "a portable color import overrides masked target values")
+    Check(Settings.Apply({ nameplates = { fontOverride = false } }) and Fields.Equal(db.nameplates.fontStyle, { fontSize = false }),
+        "disabling the scope releases its name colors alone")
+    Check(Settings.Apply(exact) and Fields.Equal(before, db), "undo portable import")
+    Check(Settings.Apply({ clear = { "nameplates.fontStyle" } }) and Fields.Equal(db.nameplates.fontStyle, { fontSize = false }),
+        "clearing the color mask leaves unrelated owners alone")
+    Check(Settings.Apply(exact) and Fields.Equal(before, db), "restore the cleared color mask")
+    failRefresh = true
+    local ok, why = Settings.Apply(capture)
+    Check(not ok and why == "failed" and Fields.Equal(db, before), "a failed repaint restores values and color ownership")
+end
+
+do
+    for _, owned in ipairs({ true, false }) do
+        Reset(true)
+        local db = MSUF_DB
+        local sparse = { nameplates = { nameNpcClassColor = true, fontStyle = { nameNpcClassColor = owned } } }
+        local staged = Fields.Copy(db)
+        Check(Settings.Stage(staged, sparse) and MSUF.UF.FontScopedValue(staged.nameplates, staged.general,
+            "nameNpcClassColor", false) == owned, "a staged NPC mask works without a whole-scope switch")
+        Check(Settings.Apply(sparse) and Fields.Equal(db, staged), "apply and stage agree on an individual NPC owner")
+        local portable = Settings.Capture()
+        Check(portable.nameplates.nameNpcClassColor == owned, "export ignored the individual NPC owner")
+        db.nameplates = nil
+        Check(Settings.Apply(portable) and Settings.Capture().nameplates.nameNpcClassColor == owned,
+            "portable reimport changed the individual NPC color")
+    end
+    Reset(true)
+    local sparse = { nameplates = { nameColorMode = "CUSTOM", nameColorR = .35, fontStyle = { nameColorMode = true } } }
+    Check(Settings.Apply(sparse) and Settings.Capture().nameplates.nameColorR == .35,
+        "an individual player owner supplies its custom channels without a whole-scope switch")
+end
+
+do
+    for _, mask in ipairs({ {}, { npcNameRed = false } }) do
+        Reset(true)
+        local db = MSUF_DB
+        db.nameplates = { fontOverride = true, nameColorMode = "CUSTOM", nameColorR = .35,
+            fontStyle = { nameColorMode = true, fontSize = false } }
+        local before = Fields.Copy(db)
+        local _, _, exact = Settings.Capture()
+        local disable = { nameplates = { fontOverride = false, fontStyle = mask } }
+        local staged = Fields.Copy(db)
+        Check(Settings.Stage(staged, disable) and not MSUF.UF.FontKeyOwned(staged.nameplates, "nameColorMode"),
+            "a sparse mask kept the player color active after staged switch-off")
+        Check(Settings.Apply(disable) and Fields.Equal(db, staged) and db.nameplates.fontStyle.fontSize == false
+            and db.nameplates.fontStyle.npcNameRed == mask.npcNameRed and Settings.Capture().nameplates.nameColorMode == "DEFAULT",
+            "switch-off with a sparse mask must release active name colors alone")
+        Check(Settings.Apply(exact) and Fields.Equal(before, db), "undo a switch-off with a sparse mask")
+    end
+end
+
+do
+    Reset(true)
+    local db = MSUF_DB
+    local off = { nameplates = { fontOverride = false } }
+    Check(Settings.Apply(off), "turn off the plate font scope")
+    Check(Settings.Apply({ nameplates = { nameNpcClassColor = true, fontStyle = { nameNpcClassColor = true } } }),
+        "apply an independent NPC color after switching off")
+    local function IsClass()
+        return db.nameplates.fontOverride == false and MSUF.UF.FontScopedValue(db.nameplates, db.general, "nameNpcClassColor", false)
+            and Settings.Capture().nameplates.nameNpcClassColor == true
+    end
+    Check(IsClass(), "an independent NPC color must work with a saved false switch")
+    local before = Fields.Copy(db)
+    local _, _, exact = Settings.Capture()
+    Check(Settings.Apply(exact) and Fields.Equal(before, db) and IsClass(), "exact restore lost the independent NPC color")
+    local staged = Fields.Copy(db)
+    Check(Settings.Stage(staged, exact) and Fields.Equal(before, staged), "staging an exact snapshot lost the independent NPC color")
+    failRefresh = true
+    local ok, why = Settings.Apply({ general = { kickReadyShowNameplates = true }, nameplates = off.nameplates })
+    Check(not ok and why == "failed" and Fields.Equal(before, db) and IsClass(), "failed apply lost the independent NPC color")
+end
+
 -- A profile from an earlier 7.0 build still carries the retired nameplate look.
 Reset(true)
 MSUF_DB.nameplates = { interrupt = { kickReadyStyle = "fill", kickReadySize = 31 } }
@@ -214,7 +326,8 @@ Check(typography.fontColorG == 1, "green-only override does not activate a custo
 Check(Fields.Equal(MSUF_DB, typographyBefore), "typography resolution does not change host storage")
 Check(Settings.ResolveTypography({ unrelated = true }) == nil, "typography resolver rejects unknown fields")
 
-for _, payload in ipairs({ { version = 2 }, { general = { unrelated = true } },
+for _, payload in ipairs({ { nameplates = { fontStyle = { fontSize = false } } },
+    { nameplates = { fontStyle = { nameColorMode = "false" } } }, { version = 2 }, { general = { unrelated = true } },
     { general = { kickReadyStyle = "bad" } }, { nameplates = { fontSize = 0 / 0 } },
     { nameplates = { fontSize = 201 } }, { nameplates = { fontSize = -1 } },
     { nameplates = { fontTextAlpha = math.huge } }, { general = { kickReadyColor = { 0, 1 } } },
@@ -231,6 +344,8 @@ local stop = Secrets.Watch(source, { strict = true })
 for _, kind in ipairs({ "number", "string", "boolean", "table" }) do
     local secret = Secrets.New(kind)
     Check(Settings.Normalize(secret) == nil, "secret payload refused")
+    Check(Settings.Normalize({ nameplates = { fontStyle = { [secret] = true } } }) == nil, "secret owner key refused")
+    Check(Settings.Normalize({ nameplates = { fontStyle = { npcNameRed = secret } } }) == nil, "secret owner value refused")
     Check(Settings.Normalize({ version = secret }) == nil, "secret version refused")
     Check(Settings.Normalize({ general = { [secret] = true } }) == nil, "secret field key refused")
     Check(Settings.Normalize({ nameplates = { fontSize = secret } }) == nil, "secret field value refused")
