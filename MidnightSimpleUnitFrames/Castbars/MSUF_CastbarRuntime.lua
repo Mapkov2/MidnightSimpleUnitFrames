@@ -230,6 +230,8 @@ local function BuildNativeTextFormats(allowRetry)
 
     nativeTextFormats = {
         CURRENT = { "{}", { remaining } },
+        -- Batches can legitimately exceed the individual cast time cap.
+        CRAFT = { "~{}", { { property = durationProperties.RemainingDuration, formatter = formatter } } },
         CURRENT_MAX = { "{} / {}", { remaining, total } },
         ELAPSED = { "{}", { elapsed } },
         MAX_CURRENT = { "{} / {}", { total, remaining } },
@@ -487,6 +489,20 @@ local function TryStartNativeGlow(frame)
     return startGlow ~= nil and startGlow(frame, plainEnd - GetTime(), total) == true
 end
 
+-- Bind on demand, even if the player first enabled time after frame creation.
+-- Only this text clock spans the queue. The bar still uses its own duration.
+local function CraftDuration(craft)
+    if not (C_DurationUtil and C_DurationUtil.CreateDuration and C_DurationUtil.CreateDurationTextBinding) then return nil end
+    local timer = craft.timer
+    if not timer then
+        timer = C_DurationUtil.CreateDuration()
+        craft.timer = timer
+    end
+    if not (timer and timer.SetTimeFromEnd) then return nil end
+    timer:SetTimeFromEnd(craft.ends, craft.ends - craft.first * 0.001)
+    return timer
+end
+
 function Runtime:PrepareWork(frame)
     if not frame then return WORK_DURATION_FALLBACK end
 
@@ -506,18 +522,17 @@ function Runtime:PrepareWork(frame)
     local fallback = not timerDriven or not durationObj
     -- The manager keeps a channel for its hard stop and writes its time as well.
     -- A restricted time it cannot read, so the client fills in the saved format.
-    local canUseNativeText = not isEmpower
-        and timerDriven
-        and durationObj ~= nil
+    local canUseNativeText = not isEmpower and not fallback
         and (not isChanneled or DurationHasSecretValues(durationObj))
 
     if frame.timeText and castTimeEnabled then
-        if canUseNativeText
-            and frame._msufForceLuaTimeTextFollower ~= true
-            and ApplyNativeTimeText(frame, durationObj, format)
-        then
-            -- The client owns the text cadence; no Lua text work bit.
-        else
+        local bound
+        if canUseNativeText and frame._msufForceLuaTimeTextFollower ~= true then
+            local textDuration = durationObj
+            if frame._msufActiveCraft then textDuration, format = CraftDuration(frame._msufActiveCraft), "CRAFT" end
+            bound = ApplyNativeTimeText(frame, textDuration, format)
+        end
+        if not bound then
             DisableNativeTimeText(frame)
             mask = mask + WORK_TIME_TEXT
         end
@@ -533,8 +548,7 @@ function Runtime:PrepareWork(frame)
     local nativeSecretDurationOwned = durationSnapshotUnsafe
         and not isChanneled
         and not isEmpower
-        and timerDriven
-        and durationObj ~= nil
+        and not fallback
         and frame._msufCastLifecycleOwned == true
         and (not (frame.timeText and castTimeEnabled) or frame._msufNativeTimeBound == true)
     if nativeSecretDurationOwned and glowTick then
@@ -569,7 +583,7 @@ function Runtime:PrepareWork(frame)
             frame._msufCastLifecycleOwned ~= true
             or frame._msufNativeCompletionUnsafe == true
             or frame._msufNativeTimerUnsafe == true
-            or frame._msufDurationSnapshotUnsafe == true
+            or durationSnapshotUnsafe
             or frame._msufNativeTextUnsafe == true
         )
     if unitNeedsFailsafe then mask = mask + WORK_UNIT_FAILSAFE end

@@ -372,4 +372,146 @@ do
     world.casting[unitKey] = nil
     world:Fire(focus, "UNIT_SPELLCAST_STOP", unitKey, nil, 133, 44)
 end
+-- The native text may count the whole queue, but the bar and completion
+-- driver must still follow the current craft. Start with a fresh player,
+-- independent of the preceding cooldown and secret-metadata budget runs.
+do
+    local world = SecretWorld.New(root, { budget = true, setup = function(client)
+        -- The fake client omits the spell's own start recovery. Model a known
+        -- instant that triggers the GCD, including its attribution metadata.
+        client.GetSpellBaseCooldown = function(spell)
+            if spell == 1449 then return 0, 1500 end
+        end
+    end })
+    local env, public = world.env, world.core.Public
+    public.EnsureDB(true)
+    -- Let the login profile finish loading before enabling the attached bar.
+    world:Advance(0.5)
+    local g = env.MSUF_DB.general
+    g.showGCDBar, g.showGCDBarTime, g.showGCDBarSpell, g.gcdBarDetached = true, true, true, false
+    public.Castbars_OnSettingsChanged()
+    local player = assert(env.MSUF.Castbars.Frames.Get("player"))
+    local gcdDriver = assert(world:Named("MSUF_GCDBarDriver"))
+    world:Fire(gcdDriver, "PLAYER_ENTERING_WORLD")
+    assert(env.MSUF.Castbars.Config.Read().general.showGCDBar, "the GCD driver needs the enabled settings snapshot")
+    world.secretCasts, world.secretCooldowns = false, false
+    local function Instant()
+        world.cooldowns[61304] = { startTime = world.clock, total = 1.5 }
+        local calls = world.counts.GetSpellCooldownDuration
+        world:Fire(gcdDriver, "UNIT_SPELLCAST_SUCCEEDED", "player", nil, 1449)
+        assert(world.counts.GetSpellCooldownDuration > calls, "instant must reach the GCD duration API")
+        assert(player._msufGCDActive and player._msufDurationTextBinding.enabled, "instant must own the player's time text")
+    end
+    -- Establish that this exact instant succeeds on the idle bar, too.
+    Instant()
+    world:Advance(1.7)
+    assert(not player._msufGCDActive, "control GCD must expire before crafting")
+    local left, reads = 0, 0
+    env.C_TradeSkillUI = { GetRemainingRecasts = function() reads = reads + 1 return left end }
+    local function Begin(id, count, trade)
+        left = count
+        world:StartCast("player", "Bolt", 2, id, { tradeskill = trade ~= false, guid = "craft-" .. id })
+        world:Fire(player, "UNIT_SPELLCAST_START", "player", "craft-" .. id, 133, id)
+        return player.castText:GetText()
+    end
+    local function Finish(id)
+        world.casting.player = nil
+        world:Fire(player, "UNIT_SPELLCAST_SUCCEEDED", "player", "craft-" .. id, 133, id)
+        world:Fire(player, "UNIT_SPELLCAST_STOP", "player", "craft-" .. id, 133, id)
+    end
+    local stopped = "UPDATE_TRADESKILL_CAST_STOPPED"
+    assert(Begin(100, 0) == "Bolt" and not player:IsEventRegistered(stopped), "single craft must use normal cast text")
+    Finish(100)
+    assert(Begin(101, 2):find("1/3", 1, true), "first craft must include current item in queue total")
+    local binding = player._msufDurationTextBinding
+    local timer = assert(binding and binding.duration)
+    assert(math.abs(timer:Remaining() - 6) < 0.002, "native text must include the queued crafts")
+    assert(player.MSUF_durationObj:GetTotalDuration() == 2, "batch must not stretch individual cast")
+    assert(player:IsEventRegistered(stopped), "a batch needs cancellation notification")
+    world:Advance(0.25)
+    assert(math.abs(timer:Remaining() - 5.75) < 0.002 and reads == 2, "native countdown must not poll")
+    world:Fire(player, "UNIT_SPELLCAST_DELAYED", "player", "craft-101", 133, 101)
+    assert(player.castText:GetText():find("1/3", 1, true) and reads == 2, "reread must not advance or query the queue")
+    Finish(101)
+    Instant()
+    assert(binding.duration ~= timer, "instant GCD between crafts retained the queue timer")
+    assert(binding.duration:GetTotalDuration() == 1.5, "instant GCD between crafts must use its own duration")
+    assert(binding.format == "{}", "instant GCD between crafts must use its own format")
+    world:Advance(1.7)
+    assert(Begin(102, 1):find("2/3", 1, true) and binding.duration == timer, "queue must reuse its native duration")
+    Finish(102)
+    assert(Begin(103, 0):find("3/3", 1, true), "last item must still show total")
+    Finish(103)
+    assert(not player:IsEventRegistered(stopped), "last stop must release queue event")
+    assert(Begin(104, 3):find("1/4", 1, true))
+    world.casting.player = nil
+    world:Fire(player, "UNIT_SPELLCAST_INTERRUPTED", "player", "craft-104", 133, nil, 104)
+    assert(not player:IsEventRegistered(stopped), "interruption must release queue event")
+    assert(Begin(105, 2):find("1/3", 1, true), "same recipe after interruption must restart")
+    Finish(105)
+    world:Broadcast(stopped, false)
+    assert(Begin(106, 1):find("1/2", 1, true), "queue stop between crafts must clear the count")
+    Finish(106)
+    local before = reads
+    assert(Begin(107, 3, false) == "Bolt" and reads == before, "ordinary casts must not query or retain a batch")
+    assert(binding.duration ~= timer and not player:IsEventRegistered(stopped))
+    Finish(107)
+    assert(Begin(108, world.Secrets.New("number")) == "Bolt", "unknown queue length must fall back")
+    Finish(108)
+    world.secretCasts = true
+    before = reads
+    Begin(109, 3)
+    assert(not player:IsEventRegistered(stopped) and reads == before, "restricted timing must not start a batch")
+    Finish(109)
+    world.secretCasts = false
+    -- Losing just the queue must put the still-running cast back on its own time.
+    assert(Begin(120, 2):find("1/3", 1, true))
+    left = 0
+    world:Broadcast(stopped, false)
+    assert(player.MSUF_castActive and player.castText:GetText() == "Bolt" and binding.duration:GetTotalDuration() == 2
+        and not player:IsEventRegistered(stopped), "queue cancellation while casting must restore the individual cast")
+    Finish(120)
+    player._msufForceLuaTimeTextFollower = true
+    assert(Begin(121, 2):find("1/3", 1, true))
+    world:Advance(0.35)
+    local fallback = player.timeText:GetText()
+    assert(fallback and fallback:match("^~5%."), "Lua text must update the entire queue, not freeze or count one craft")
+    player._msufForceLuaTimeTextFollower = nil
+    Finish(121)
+    world:Broadcast(stopped, false)
+    g.castbarSpellNameShortening, g.castbarSpellNameMaxLen = 1, 6
+    public.Castbars_OnSettingsChanged()
+    for n = 1, 100 do
+        local text = Begin(200 + n, 100 - n)
+        if n == 100 then
+            assert(text == "100/100  Bolt", "the progress prefix must not consume the recipe-name limit")
+            env.MSUF.Castbars.Utils.RefreshCastbarSpellNameText(player)
+            assert(player.castText:GetText() == text, "re-layout must preserve the complete prefix exactly once")
+        end
+        Finish(200 + n)
+    end
+    env.C_TradeSkillUI = nil
+    assert(Begin(110, 3) == "Bolt", "clients without repeat counts must use the single-cast path")
+    Finish(110)
+end
+do
+    local fresh = SecretWorld.New(root, { budget = true })
+    local api, client = fresh.core.Public, fresh.env
+    api.EnsureDB(true)
+    local general = client.MSUF_DB.general
+    general.showPlayerCastTime = false
+    api.Castbars_OnSettingsChanged()
+    fresh:Advance(0.5)
+    local player = assert(client.MSUF.Castbars.Frames.Get("player"))
+    assert(not player._msufDurationTextBinding, "disabled player time must not prewarm a binding")
+    general.showPlayerCastTime = true
+    api.Castbars_OnSettingsChanged()
+    client.C_TradeSkillUI = { GetRemainingRecasts = function() return 2 end }
+    fresh.secretCasts = false
+    fresh:StartCast("player", "Bolt", 2, 400, { tradeskill = true })
+    fresh:Fire(player, "UNIT_SPELLCAST_START", "player", "Bolt-guid", 133, 400)
+    local binding = player._msufDurationTextBinding
+    assert(binding and binding.duration:GetTotalDuration() == 6 and player.castText:GetText() == "1/3  Bolt",
+        "first craft after enabling time must immediately bind the full queue")
+end
 print(("castbar_cast_path_budget_smoke: ok (%d cast paths within instruction, byte and native budgets)"):format(#measured))

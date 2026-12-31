@@ -119,6 +119,19 @@ end
 local function SetCastTimeTextIfChanged(frame, remaining, total)
     if not (frame and frame.timeText) then return end
 
+    local craft = frame._msufActiveCraft
+    if craft then
+        -- Use the existing Lua text cadence on clients without native text.
+        -- Do not inflate the actual cast's fill or completion countdown.
+        local estimate = remaining + craft.extra
+        local decimal = math_floor(estimate * 10)
+        if decimal ~= frame._msufLastTimeDecimal or frame._msufLastTimeFormat ~= "CRAFT" then
+            frame._msufLastTimeDecimal, frame._msufLastTimeFormat = decimal, "CRAFT"
+            frame.timeText._msufLastText = nil
+            frame.timeText:SetFormattedText("~%.1f", estimate)
+        end
+        return
+    end
     local remainingDecimal = math_floor((remaining or 0) * 10)
     local totalDecimal = total and math_floor((total or 0) * 10) or -1
     local format = frame._msufCastTimeFormat or "CURRENT"
@@ -501,7 +514,7 @@ local function UpdateFastTextFrame(frame, elapsed)
     frame._msufRemaining = remaining
     local decimal = math_floor(remaining * 10)
     local format = frame._msufCastTimeFormat or "CURRENT"
-    if format == "CURRENT" and remaining <= CASTBAR_REMAINING_TIME_LIMIT then
+    if format == "CURRENT" and remaining <= CASTBAR_REMAINING_TIME_LIMIT and not frame._msufActiveCraft then
         if decimal ~= frame._msufLastTimeDecimal then
             frame._msufLastTimeDecimal = decimal
             frame._msufLastTimeTotalDecimal = -1

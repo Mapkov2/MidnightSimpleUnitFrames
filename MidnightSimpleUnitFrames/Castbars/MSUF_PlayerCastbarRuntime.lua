@@ -870,9 +870,59 @@ local function ClearPendingChannelStart(frame)
     frame._msufChannelStartTarget, frame._msufChannelStartHasTarget, frame._msufChannelStartSpellID = nil, nil, nil
 end
 
+-- GetRemainingRecasts excludes the craft already in flight. Only the player
+-- text uses the queue estimate. The fill, latency and stop timer stay per cast.
+local function ResetCraftBatch(frame)
+    if frame._msufCraftBatch then
+        frame:UnregisterEvent("UPDATE_TRADESKILL_CAST_STOPPED")
+        frame._msufCraftBatch, frame._msufActiveCraft = nil, nil
+    end
+end
+
+local function CaptureCraft(frame, source)
+    local trades = C_TradeSkillUI
+    if source.unit ~= "player" or source.castType ~= "CAST" or not source.isTradeskill
+        or not trades or not trades.GetRemainingRecasts then
+        return ResetCraftBatch(frame)
+    end
+    local spell = PlainNumber(source.spellId)
+    local start, finish = PlainNumber(source.startTimeMS), PlainNumber(source.endTimeMS)
+    local name, id = source.text, source.castBarID
+    if id == nil and not issecretvalue(source.castID) then id = source.castID end
+    if not spell or not start or not finish or finish <= start or id == nil
+        or issecretvalue(name) or type(name) ~= "string" or name == "" then
+        return ResetCraftBatch(frame)
+    end
+
+    local batch = frame._msufCraftBatch
+    local same = batch and batch.spell == spell and batch.id == id
+    local left = same and batch.left or PlainNumber(trades.GetRemainingRecasts())
+    if not left or left < 0 or left % 1 ~= 0 then return ResetCraftBatch(frame) end
+    if not same then
+        if not batch or batch.spell ~= spell or batch.left ~= left + 1 then
+            if left == 0 then return ResetCraftBatch(frame) end
+            if not batch then
+                batch = {}
+                frame._msufCraftBatch = batch
+                frame:RegisterEvent("UPDATE_TRADESKILL_CAST_STOPPED")
+            end
+            batch.total, batch.spell, batch.first = left + 1, spell, start
+        end
+        batch.id, batch.left = id, left
+        batch.prefix = string.format("%d/%d  ", batch.total - left, batch.total)
+    end
+
+    -- Queue continuity survives the gap between casts. Only a live craft
+    -- owns the title and time text, never an intervening GCD.
+    batch.extra = left * (finish - start) * 0.001
+    batch.ends = finish * 0.001 + batch.extra
+    frame._msufActiveCraft = batch
+end
+
 local function ApplyActiveCast(frame, source, castType, icon)
     local unit = source.unit or frame.unit or "player"
     local spellName, text, spellID = source.spellName, source.text, source.spellId
+    if source.isTradeskill or frame._msufCraftBatch then CaptureCraft(frame, source) end
     local startMS, endMS = source.startTimeMS, source.endTimeMS
     local castGUID, castBarID = source.castID, source.castBarID
     local spellSequenceID, durationObj = source.spellSequenceID, source.durationObj
@@ -1063,6 +1113,11 @@ local CHANNEL_START_EVENTS = {
 }
 
 local function StopPlayerCastbar(frame, hardHide)
+    local batch = frame._msufCraftBatch
+    if batch then
+        frame._msufActiveCraft = nil
+        if hardHide or batch.left == 0 then ResetCraftBatch(frame) end
+    end
     -- Some player terminal sequences deliver STOP before INTERRUPTED. Preserve
     -- the real displayed cast's identity for that short event burst before the
     -- normal stop cleanup clears it. Instant/GCD casts and channels never
@@ -1328,6 +1383,7 @@ local function ShowInterruptFeedback(frame, label)
 end
 
 local function DisablePlayerCastbar(frame)
+    ResetCraftBatch(frame)
     frame._msufSoftResyncToken = (frame._msufSoftResyncToken or 0) + 1
     frame._msufSoftResyncScheduledToken = nil
     InvalidatePlayerInterruptHide(frame)
@@ -1386,6 +1442,7 @@ local function HandleEmpowerEvent(frame, event, ...)
         -- Recovery through an update starts the Empower too: it takes the
         -- identity START would have, its STOP must not match a stale one.
         if not isUpdate or frame.isEmpower ~= true then
+            ResetCraftBatch(frame)
             -- That deferred stop never runs, so the clipped cast gives up the bar here.
             -- The target stays: it already belongs to the Empower.
             ClearActiveCastIdentity(frame)
@@ -1517,6 +1574,7 @@ local function HandlePlayerInterrupt(frame, unit, castGUID, spellID, interrupted
         StopPlayerCastbar(frame, true)
         return
     end
+    ResetCraftBatch(frame)
     local normal = not frame.MSUF_isChanneled
     local barID = castBarID or frame._msufActiveCastBarID or frame._msufPlayerInterruptCastBarID
     local guid = not issecretvalue(castGUID) and castGUID or nil
@@ -1663,7 +1721,7 @@ local function PlayerCastbarOnEventImpl(frame, event, ...)
             local spellID = select(3, ...)
             local castBarID = select(4, ...)
             if IsDifferentActiveCast(frame, castGUID, spellID, castBarID) then return end
-
+            ResetCraftBatch(frame)
             ScheduleSoftResync(frame)
             return
         end
@@ -1721,6 +1779,17 @@ end
 -- argument formatting, diagnostic API calls or allocations on received events.
 local playerEventHandler = PlayerCastbarOnEventImpl
 local function PlayerCastbarOnEvent(frame, event, ...)
+    if event == "UPDATE_TRADESKILL_CAST_STOPPED" then
+        local scrapping = ...
+        if not scrapping then
+            local active = frame._msufActiveCraft
+            ResetCraftBatch(frame)
+            -- The queue can be cancelled while the current item is still casting.
+            if active and active.left > 0 and frame.MSUF_castActive then CastPlayerCastbar(frame) end
+        end
+        return
+    end
+    if event == "PLAYER_ENTERING_WORLD" then ResetCraftBatch(frame) end
     return playerEventHandler(frame, event, ...)
 end
 

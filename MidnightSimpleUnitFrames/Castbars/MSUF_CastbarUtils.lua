@@ -1128,11 +1128,8 @@ Publish("MSUF_ShortenCastbarSpellName", Utils.ShortenCastbarSpellName)
 --- survive truncation, and folding it into the shortener would also poison that
 --- function's raw/short text cache. The active-cast guard keeps it off the
 --- interrupt and failure labels, which reuse the same writer.
-local function PushbackSuffix(frame)
-    if not frame or frame.MSUF_castActive ~= true or frame.interrupted then return nil end
-
-    local delayMS = frame._msufPushbackMS
-    if type(delayMS) ~= "number" or delayMS <= 0 then return nil end
+local function PushbackSuffix(frame, delayMS)
+    if frame.MSUF_castActive ~= true or frame.interrupted then return nil end
 
     local general = (Config.Read().general) or {}
     if general.castbarShowPushback ~= true then return nil end
@@ -1230,7 +1227,14 @@ local function ComposeCastText(frame, text)
     local out = ShortenCastbarSpellName(frame, text)
     if type(out) ~= "string" then return out end
 
-    local suffix = PushbackSuffix(frame)
+    -- Shortening and its cache belong to the name only. The numeric queue
+    -- position must survive a short name limit and repeated layout passes.
+    local craft = frame._msufActiveCraft
+    if craft and frame.MSUF_castActive and not (IsSecretValue and IsSecretValue(out)) and out ~= "" then
+        out = craft.prefix .. out
+    end
+    local delay = frame._msufPushbackMS
+    local suffix = delay and delay > 0 and PushbackSuffix(frame, delay)
     if suffix then return out .. suffix end
     return out
 end
