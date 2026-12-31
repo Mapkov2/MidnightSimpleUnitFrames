@@ -190,6 +190,8 @@ end
 local function FillPriorityPinView(out, groupType, featureEnabled, baseFramesEnabled)
   out = type(out) == "table" and out or {}
   local pins = Pins(false)
+  -- The runtime keeps the strip until a deferred retirement can run after combat.
+  local visible = featureEnabled == true and groupType ~= nil and baseFramesEnabled == true and GF.headers.priority ~= nil
   for i = 1, #pins do
     local row = out[i]
     if type(row) ~= "table" then
@@ -204,14 +206,13 @@ local function FillPriorityPinView(out, groupType, featureEnabled, baseFramesEna
       name = entry.name
     end
     local selected = entry and seenUnits[entry.guid or entry.name] == true or false
-    local active = selected and featureEnabled == true and groupType ~= nil and baseFramesEnabled == true
     row.index = i
     row.guid = guid
     -- nil when unknown: the Priority page paints its translated "Unknown player".
     row.name = entry and entry.name or name
     row.present = entry ~= nil
     row.selected = selected
-    row.active = active
+    row.active = selected and visible
     row.isTank = entry and entry.role == "TANK" or false
     row.unit = entry and entry.unit or nil
     row.waitingReason = not groupType and "NOT_IN_GROUP"
@@ -251,7 +252,7 @@ local function FillPriorityState(out, conf, selectedCount, names, groupType)
   -- consumes the generic base-frame state.
   out.raidFramesEnabled = out.inRaid and out.baseFramesEnabled or false
   out.partyFramesEnabled = out.inParty and out.baseFramesEnabled or false
-  out.visibleCount = out.enabled and out.inGroup and out.baseFramesEnabled and out.selectedCount or 0
+  out.visibleCount = out.enabled and out.inGroup and out.baseFramesEnabled and GF.headers.priority and out.selectedCount or 0
   -- activeCount is retained as the public compatibility field, but now means
   -- what the player can actually see rather than merely what was selected.
   out.activeCount = out.visibleCount

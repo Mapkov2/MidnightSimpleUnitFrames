@@ -437,13 +437,13 @@ end
 
 local function SetupWantedPriority()
   local priorityKind = LivePriorityKind()
-  local wanted = WantPriorityBase(priorityKind)
-    and not PreviewSuppressesHeader("priority")
-    and not HiddenByEnvironment(priorityKind)
-    and GF.PriorityFramesConfigured() == true
-  if not wanted then
+  local eligible = WantPriorityBase(priorityKind) and not PreviewSuppressesHeader("priority")
+  local hidden = eligible and HiddenByEnvironment(priorityKind)
+  if not eligible or hidden or GF.PriorityFramesConfigured() ~= true then
     GF._pendingPriorityRefresh = nil
-    return RetireHeader("priority"), true
+    local retired = RetireHeader("priority")
+    if retired and hidden then GF.NotifyPriorityListeners("runtime-hidden", 0) end
+    return retired, true
   end
   local resolve = GF.ResolvePrioritySelection
   local setup = GF.SetupPriorityHeader

@@ -270,6 +270,88 @@ Case("priority", function()
     h.priorityRoleActive = false
     GF.RefreshHeaderLayout()
 end)
+if flavor == "Mainline" then
+    Case("priority housing visibility", function()
+        local inside = false
+        local world = Harness.New(root, flavor, { beforeBoot = function(w)
+            w.env.MAX_BOSS_FRAMES, w.env.TotemFrame = 5, false
+            w.env.UnitPowerMax = function() return 100 end
+            w.env.C_Housing = { IsInsideHouseOrPlot = function() return inside end }
+        end })
+        local gf, env = world.GF, world.env
+        local party = gf.GetConf("party")
+        party.enabled = true
+        world:SetRoster({ "player", "party1" })
+        world:Event("GROUP_ROSTER_UPDATE")
+        world:RunDeferred(40)
+        assert(gf.SetPriorityOption("enabled", true))
+        local focus
+        for _, child in ipairs(world:Children(gf.headers.party)) do
+            if child:GetAttribute("unit") == "party1" then focus = child end
+        end
+        assert(focus and focus:IsShown())
+        env.GetMouseFoci = function() return { focus } end
+        assert(gf.ToggleHoveredPriorityFrame())
+        world:RunDeferred(40)
+        local menu = world.world.options.MSUF2 or world.core.MSUF2
+        local host = menu.GroupPage.BuildEditorPriorityTools({ refreshers = {}, controls = {}, pageID = "gf_priority" }, env.UIParent)
+        local function Check(visible)
+            world:RunDeferred(40)
+            local header = gf.headers.priority
+            if visible then
+                assert(header and header:IsShown() and header:GetAttribute("child1"):GetAttribute("unit") == "party1")
+            else
+                assert(not header and not gf._headerPool.priority:IsShown() and not gf.anchors.priority:IsShown())
+            end
+            local state, rows = gf.GetPriorityMenuSnapshot()
+            local pin = assert(rows[1])
+            assert(state.enabled and state.baseFramesEnabled and state.selectedCount == 1)
+            assert(pin.present and pin.selected and pin.unit == "party1" and not pin.isTank)
+            assert(pin.active == visible and state.active == visible, "Priority must follow the applied housing visibility")
+            assert(state.visibleCount == (visible and 1 or 0) and state.activeCount == state.visibleCount)
+            assert(gf.GetPriorityState().visibleCount == state.visibleCount and gf.GetPriorityPinView()[1].active == visible)
+            if env.InCombatLockdown() then return end
+            host:Show()
+            host:RefreshTools()
+            local row = host.pins.rows[1]
+            assert(row.frame:IsVisible() and row.name:GetText() == env.UnitName("party1"))
+            assert(row.status:GetText() == (visible and "Visible" or "Saved"))
+            host:Hide()
+        end
+        local function Plot(on)
+            inside = on
+            world:Event(on and "HOUSE_PLOT_ENTERED" or "HOUSE_PLOT_EXITED")
+        end
+        Check(true)
+        Plot(true)
+        Check(true)
+        Plot(false)
+        party.hideInHousing = true
+        gf.RefreshVisuals("party", gf.DIRTY_ALL)
+        Check(true)
+        local retired = 0
+        gf.RegisterPriorityListener("housing-test", function(_, count)
+            if count == 0 and not gf.headers.priority then retired = retired + 1 end
+        end)
+        Plot(true)
+        Check(false)
+        assert(retired == 1, "open Priority list missed retirement")
+        gf.RefreshPriorityFrames("still hidden")
+        assert(retired == 1, "repeated hidden refresh repainted Priority")
+        Plot(false)
+        Check(true)
+        world:EnterCombat()
+        Plot(true)
+        Check(true)
+        assert(retired == 1, "Priority retired before combat ended")
+        world:LeaveCombat()
+        Check(false)
+        assert(retired == 2, "deferred Priority retirement was not published")
+        Plot(false)
+        Check(true)
+        assert(#world.eventErrors + #world.callMethodErrors + #world.violations == 0)
+    end)
+end
 Case("group power colors", function()
     local general, raid = h.env.MSUF_DB.general, GF.GetConf("raid")
     local savedMode, legacy = general.powerColorMode, general.powerBarColorMode
