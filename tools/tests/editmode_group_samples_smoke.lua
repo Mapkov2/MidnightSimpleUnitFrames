@@ -257,6 +257,28 @@ do
     Settle()
     VisibleSamples("raid", count)
   end
+  do
+    local enabled = raid.petsEnabled
+    raid.petsEnabled = true
+    GF.RefreshAdditionalGroups()
+    local function FirstPet(count)
+      PreviewSize(count)
+      local holder = assert(GF.GetAdditionalEditPreviewFrame("raid", "pets"))
+      local shown = 0
+      for _, button in ipairs(holder.buttons) do if button:IsShown() then shown = shown + 1 end end
+      assert(shown == count and holder.buttons[1]:IsVisible(), "wrong number of visible raid pet samples")
+      return holder.buttons[1]:GetLeft(), holder.buttons[1]:GetTop()
+    end
+    local left, top = FirstPet(40)
+    local x, y = FirstPet(20)
+    Check(x == left and y == top, "Preview size 20 moved the first raid pet away from its full block position")
+    local compact = GF.GetAdditionalPreviewSpec("raid", "pets", 10, { sampleCount = 3 })
+    Check(compact.count == 3 and compact.totalHeight == 3 * compact.height + 2 * compact.spacing,
+      "the menu should only reserve space for its three pet samples")
+    PreviewSize(40)
+    raid.petsEnabled = enabled
+    GF.RefreshAdditionalGroups()
+  end
   -- The icons a frame draws are the containers of its live auras or the painted stand-ins of its sample.
   local function DebuffSize(frame)
     for _, icon in ipairs(frame._msufGFFrameAuraPreviews or {}) do

@@ -558,14 +558,18 @@ function GF.GetAdditionalPreviewSpec(kind, prefix, count, options)
     elseif prefix == "friendlyBoss" then count = MAX_BOSS_FRAMES or 5
     elseif prefix == "healerMana" then count = kind == "party" and 2 or 3
     else count = kind == "party" and 5 or floor(max(1, min(40, tonumber(count) or 20))) end
-    local cap, split
+    local layoutCount = count
     if prefix == "pets" then
-        cap, split = PetLimit(kind, conf, floor(Number(conf, "petsColumns", 1, 1, 8)))
-        count = min(count, cap)
+        -- Match the live block's fixed top left even when the roster has fewer samples.
+        layoutCount = PetLimit(kind, conf)
+        count = min(count, layoutCount)
     end
-    if options and tonumber(options.sampleCount) then count = min(count, max(1, floor(tonumber(options.sampleCount)))) end
-    local width, height, columns, totalW, totalH, gap = Geometry(conf, prefix, count)
-    if split and not (options and tonumber(options.sampleCount)) then _, _, _, totalW, totalH = Geometry(conf, prefix, cap) end
+    local sampleCount = options and tonumber(options.sampleCount)
+    if sampleCount then
+        count = min(count, max(1, floor(sampleCount)))
+        layoutCount = count
+    end
+    local width, height, columns, totalW, totalH, gap = Geometry(conf, prefix, layoutCount)
     if prefix == "healerMana" then columns, totalW, totalH = 1, width, count * (height + 2) - 2 end
     local on = conf.enabled == true and conf[prefix .. "Enabled"] == true and (prefix ~= "targets" or kind == "party")
     -- Attached member targets ride the member frames: no block of their own (GF.RenderAttachedTargetSample draws them).
