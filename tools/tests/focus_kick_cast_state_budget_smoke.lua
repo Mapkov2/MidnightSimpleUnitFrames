@@ -41,7 +41,7 @@ local function Widget(name)
     function widget:Show() self.shown = true end
     function widget:Hide() self.shown = false end
     function widget:IsShown() return self.shown end
-    function widget:SetPoint() anchors = anchors + 1 end
+    function widget:SetPoint(_, relative) anchors = anchors + 1 self.relative = relative end
     function widget:GetCenter() return 500, 400 end
     function widget:CreateTexture() return Widget() end
     function widget:CreateFontString() return Widget() end
@@ -122,12 +122,20 @@ end
 Check(Anchors(function() apply(state) end) == 0, "an unchanged cast state re-anchored the icon")
 
 -- A profile switch rewrites the settings without the options path.
+local levelReads, levelWrites, strataWrites = 0, 0, 0
+local level, strata = 23, "HIGH"
 do
-    local level, strata = 23, "HIGH"
-    function icon:GetFrameLevel() return level end
+    function icon:GetFrameLevel()
+        levelReads = levelReads + 1
+        return level
+    end
     function icon:GetFrameStrata() return strata end
-    function icon:SetFrameLevel(value) level = value end
-    function icon:SetFrameStrata(value) strata = value end
+    function icon:SetFrameLevel(value)
+        level, levelWrites = value, levelWrites + 1
+    end
+    function icon:SetFrameStrata(value)
+        strata, strataWrites = value, strataWrites + 1
+    end
     general.castbarFocusKickLayer = 30
     apply(state)
     Check(level == ns.UF.Layers.ElementLevel(30, 0) and strata == "MEDIUM", "a layer-only profile switch was missed")
@@ -275,5 +283,131 @@ Check(not (rings[1].shown or rings[2].shown), "Follow Portrait kept the ring")
 general.focusKickIconShape = nil
 Check(Anchors(function() apply(state) end) > 0, "clearing the icon shape was not applied")
 Check(Anchors(function() apply(state) end) == 0, "the rectangular icon was anchored again")
+
+-- A cast stop keeps the anchor. Disabling the backend must drop it even
+-- without an options layout, then reacquire it with unchanged settings.
+ns.EditModeController = {}
+_G.MSUF_EM2 = ns.EditModeController
+local shared = root .. "/MidnightSimpleUnitFrames/UnitFrames/Engine/MSUF_UF_Shared.lua"
+local fixture = assert(loadfile(root .. "/tools/tests/castbar_namespace_fixture.lua"))()
+fixture.PrepareFile(root, ns, _G, _G.loadfile, shared)
+assert(loadfile(shared))("MidnightSimpleUnitFrames", ns)
+assert(loadfile(root .. "/MidnightSimpleUnitFrames/Shell/EditMode/MSUF_EditMode_Registry.lua"))("MidnightSimpleUnitFrames", ns)
+local registry = ns.EditModeController.Registry
+local setPoint, show = icon.SetPoint, icon.Show
+local width, height, x, y, shownAt, shownX, shownY
+function icon:SetSize(w, h) width, height = w, h end
+function icon:SetPoint(point, relative, other, dx, dy)
+    x, y = dx, dy
+    setPoint(self, point, relative, other, dx, dy)
+end
+local shownLevel, shownStrata
+function icon:Show()
+    if not shownLevel then shownLevel, shownStrata = level, strata end
+    shownAt, shownX, shownY = self.relative, x, y
+    show(self)
+end
+general.focusKickIconAnchor = "player"
+apply(state)
+apply(nil)
+Check(not icon:IsShown() and ns.UF.IsAnchorFollowed("player"), "a cast stop dropped the enabled tracker anchor")
+apply(state)
+ns.Castbars.Backend.Set("focus", "HIDE", general)
+apply(nil)
+Check(not icon:IsShown() and not registry.HasAnchors(), "the disabled focus castbar kept the tracker anchor")
+Check(general.enableFocusKickIcon and general.focusKickIconAnchor == "player", "disabling the backend changed tracker settings")
+ns.Castbars.Backend.Set("focus", "MSUF", general)
+apply(state)
+Check(icon:IsShown() and ns.UF.IsAnchorFollowed("player"), "the re-enabled tracker did not rebind its anchor")
+Check(Anchors(function() apply(state) end) == 0, "the rebound tracker repeated its layout")
+
+-- A start and interrupt in the same frame can show feedback before the
+-- queued cast state ever lays the re-enabled icon out.
+local castbars = root .. "/MidnightSimpleUnitFrames/Castbars/MSUF_"
+assert(loadfile(castbars .. "CastbarUtils.lua"))("MidnightSimpleUnitFrames", ns)
+assert(loadfile(castbars .. "CastbarEngine.lua"))("MidnightSimpleUnitFrames", ns)
+assert(loadfile(castbars .. "FocusKick_StateDriver.lua"))("MidnightSimpleUnitFrames", ns)
+local engine = ns.Castbars.Engine
+engine.BuildCastState = NoOp -- idle focus
+local function Drain()
+    while #pending > 0 do table.remove(pending, 1)() end
+end
+local function SwitchBackend(value)
+    ns.Castbars.Backend.Set("focus", value, general)
+    ns.Castbars.FocusDriver.FocusKickDriver_ForceUpdate()
+    Drain()
+end
+SwitchBackend("MSUF")
+local marker = icon.relative
+Check(marker and marker ~= UIParent and not icon:IsShown(), "idle focus lost the Player marker")
+SwitchBackend("HIDE")
+Check(not registry.HasAnchors() and not icon:IsShown(), "idle disable kept the tracker anchor")
+local function FirstInterrupt(parent, retained)
+    if retained then
+        ns.Castbars.FocusDriver.FocusKickDriver_ForceUpdate()
+        Drain()
+        Check(not icon:IsShown() and icon.relative == parent and ns.UF.IsAnchorFollowed("player"),
+            "idle refresh lost the retained Player marker")
+    else
+        SwitchBackend("MSUF")
+        Check(not icon:IsShown() and not registry.HasAnchors(), "idle re-enable eagerly rebound the tracker")
+    end
+    engine:Notify("focus", state, "UNIT_SPELLCAST_START")
+    Check(#pending == 1 and not icon:IsShown(), "start did not queue a single cast update")
+    local before = anchors
+    engine:Notify("focus", nil, "UNIT_SPELLCAST_INTERRUPTED")
+    local points = anchors - before
+    Check(icon:IsShown() and icon.relative == parent and registry.HasAnchors() == (parent ~= UIParent),
+        "the first shake missed the selected anchor")
+    Check(parent == UIParent or ns.UF.IsAnchorFollowed(general.focusKickIconAnchor), "feedback followed the old unit")
+    Check(shownAt == parent and shownY == general.focusKickIconOffsetY
+        and (shownX == general.focusKickIconOffsetX or shownX == general.focusKickIconOffsetX + 6),
+        "feedback showed at a stale position")
+    Check(x == general.focusKickIconOffsetX + 6 and y == general.focusKickIconOffsetY, "wrong first shake offset")
+    table.remove(pending, 1)() -- the queued start, before either feedback timer
+    Check(icon:IsShown() and icon.relative == parent and not icon._msufFocusCastActive, "the coalesced stop lost feedback")
+    SwitchBackend("HIDE")
+    Check(not registry.HasAnchors() and not icon:IsShown(), "feedback rebound the disabled tracker")
+    return points
+end
+-- No live provider in this fixture: one marker point and one shake point.
+Check(FirstInterrupt(marker) <= 2, "unchanged first shake repeated icon or edge layout")
+local function CheckFeedbackLayer(layer, expectedLevel, expectedStrata, writes, retained)
+    if retained then
+        SwitchBackend("MSUF")
+        engine:Notify("focus", state, "UNIT_SPELLCAST_START")
+        Drain()
+        Check(icon:IsShown() and icon.relative == marker, "ordinary cast did not acquire the Player marker")
+        engine:Notify("focus", nil, "UNIT_SPELLCAST_STOP")
+        Drain()
+        Check(not icon:IsShown() and registry.HasAnchors(), "ordinary cast stop released the Player marker")
+    end
+    general.castbarFocusKickLayer = layer
+    shownLevel, shownStrata = nil, nil
+    levelReads, levelWrites, strataWrites = 0, 0, 0
+    local points = FirstInterrupt(marker, retained)
+    Check(points == (retained and 1 or 2), "a layer-only switch missed or repeated tracker placement")
+    Check(shownLevel == expectedLevel and shownStrata == expectedStrata, "first feedback showed on the old layer")
+    Check(levelReads == writes and levelWrites == writes and strataWrites == writes,
+        "feedback repeated layer work or missed the layer change")
+end
+local manualLevel = ns.UF.Layers.ElementLevel(30, 0)
+for _, retained in ipairs({ false, true }) do
+    CheckFeedbackLayer(30, manualLevel, "MEDIUM", 1, retained)
+    CheckFeedbackLayer(30, manualLevel, "MEDIUM", 0, retained)
+    CheckFeedbackLayer(nil, 23, "HIGH", 1, retained)
+    CheckFeedbackLayer(nil, 23, "HIGH", 0, retained)
+end
+general.focusKickIconAnchor = "target"
+general.focusKickIconOffsetX, general.focusKickIconOffsetY = 82, -15
+Check(FirstInterrupt(marker) <= 2, "moving the tracker repeated its edge layout")
+general.focusKickIconWidth, general.focusKickIconHeight = 67, 55
+FirstInterrupt(marker)
+Check(width == 67 and height == 55, "first feedback kept the old icon size")
+general.focusKickIconShape = "CIRCLE"
+FirstInterrupt(marker)
+Check(icon.icon.mask and icon.icon.mask == icon._msufA3AuraShapeMask, "first feedback kept the old shape")
+general.focusKickIconAnchor = "none"
+Check(FirstInterrupt(UIParent) == 1, "unanchored feedback repeated the layout")
 
 print("focus_kick_cast_state_budget_smoke: ok (" .. line .. ")")

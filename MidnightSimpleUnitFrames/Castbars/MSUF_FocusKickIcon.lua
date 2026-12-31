@@ -300,12 +300,29 @@ local function LayoutBorderEdges()
     right:SetWidth(2)
 end
 
+local function ApplyIconLayer(layer)
+    MSUF.UF.Layers.ApplyHUDLayer(iconFrame, layer)
+    iconFrame._msufFocusKickLayoutLayer = layer
+end
+
 function FocusKick.ApplyLayer(general)
-    if iconFrame then
-        MSUF.UF.Layers.ApplyHUDLayer(iconFrame, general.castbarFocusKickLayer)
-        iconFrame._msufFocusKickLayoutLayer = general.castbarFocusKickLayer
-    end
+    if iconFrame then ApplyIconLayer(general.castbarFocusKickLayer) end
     if previewFrame then MSUF.UF.Layers.ApplyHUDLayer(previewFrame, general.castbarFocusKickLayer) end
+end
+
+local function InvalidateIconLayout()
+    if iconFrame then iconFrame._msufFocusKickLayoutValid = nil end
+end
+
+local function ReleaseIconAnchor()
+    if anchorFrame == ParentFrame then return end
+    MSUF.EditModeController.Registry.ReleaseAnchor(iconFrame)
+    anchorFrame = ParentFrame
+    InvalidateIconLayout()
+end
+
+local function BindIconAnchor(anchor)
+    anchorFrame = MSUF.EditModeController.Registry.AnchorParent(iconFrame, anchor, "CENTER")
 end
 
 local function ApplyIconLayout()
@@ -318,10 +335,9 @@ local function ApplyIconLayout()
     -- An off tracker follows no frame.
     local anchor = IsFocusKickEnabled() and general.focusKickIconAnchor or "none"
     if anchor ~= "none" then
-        anchorFrame = MSUF.EditModeController.Registry.AnchorParent(iconFrame, anchor, "CENTER")
-    elseif anchorFrame ~= ParentFrame then
-        MSUF.EditModeController.Registry.ReleaseAnchor(iconFrame)
-        anchorFrame = ParentFrame
+        BindIconAnchor(anchor)
+    else
+        ReleaseIconAnchor()
     end
     iconFrame:SetParent(ParentFrame)
     FocusKick.ApplyLayer(general)
@@ -349,10 +365,6 @@ local function RefreshShape()
     local general = EnsureOptions()
     if iconFrame then ApplyFocusKickShape(iconFrame, general, iconFrame.edges) end
     if previewFrame then ApplyFocusKickShape(previewFrame, general) end
-end
-
-local function InvalidateIconLayout()
-    if iconFrame then iconFrame._msufFocusKickLayoutValid = nil end
 end
 
 --- True while the icon still sits where the current settings put it.
@@ -450,10 +462,23 @@ local feedbackGeneration = 0
 local feedbackActive = false
 local function PlayInterruptFeedback()
     if not iconFrame then return end
+    -- An interrupt can arrive before the first queued cast layout after re-enable.
+    local general = EnsureOptions()
+    if anchorFrame == ParentFrame then
+        if iconFrame._msufFocusKickLayoutW ~= general.focusKickIconWidth
+            or iconFrame._msufFocusKickLayoutH ~= general.focusKickIconHeight
+            or iconFrame._msufFocusKickLayoutShape ~= general.focusKickIconShape then
+            ApplyIconLayout()
+        elseif (general.focusKickIconAnchor or "none") ~= "none" then
+            BindIconAnchor(general.focusKickIconAnchor)
+        end
+    end
+    if iconFrame._msufFocusKickLayoutLayer ~= general.castbarFocusKickLayer then
+        ApplyIconLayer(general.castbarFocusKickLayer)
+    end
     feedbackGeneration = feedbackGeneration + 1
     local generation = feedbackGeneration
     feedbackActive = true
-    iconFrame:Show()
 
     SetBorderColor(1, 0.2, 0.2, 1)
     if iconFrame.bg then iconFrame.bg:SetColorTexture(0, 0, 0, 0.9) end
@@ -474,13 +499,12 @@ local function PlayInterruptFeedback()
         end)
     end
 
-    local general = EnsureOptions()
     local shakePixels = 6
     local shakeStep = 0
     local shakeSteps = 6
 
     local function shake()
-        if generation ~= feedbackGeneration or not (iconFrame and iconFrame:IsShown()) then return end
+        if shakeStep > 0 and (generation ~= feedbackGeneration or not (iconFrame and iconFrame:IsShown())) then return end
 
         shakeStep = shakeStep + 1
         local direction = (shakeStep % 2 == 0) and -1 or 1
@@ -501,7 +525,9 @@ local function PlayInterruptFeedback()
         end
     end
 
+    -- Place the first step before showing, even if a previous shake was cut short.
     shake()
+    iconFrame:Show()
 end
 
 local function Translate(text)
@@ -787,6 +813,7 @@ local function ApplyCastState(state)
         feedbackGeneration = feedbackGeneration + 1
         feedbackActive = false
         if not iconFrame then return end
+        ReleaseIconAnchor()
         state = nil
     else
         EnsureIconFrame()
