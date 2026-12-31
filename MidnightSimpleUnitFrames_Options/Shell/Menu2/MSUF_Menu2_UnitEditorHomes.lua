@@ -1398,7 +1398,10 @@ local function CollectActions(ui, parts, homeKey, palettes)
             notes, tone = (notes and notes .. "\n" or "") .. Tr(actions.note), tone or actions.tone
         -- The part in focus that is off says so once, as the parts list's note does (its rows wait for its switch).
         elseif part.key == ui.inspectedKey and part.presence and part ~= ui.frameWhole and M.UnitEditorRows.PartOff(ui, part) then
-            notes = (notes and notes .. "\n" or "") .. M.Format("%s is off.", Tr(ui.mod.adapter.PartLabel(part, ui.scope)))
+            local label = Tr(active.PartLabel(part, ui.scope))
+            local note = (homeKey == "Buffs" or homeKey == "Debuffs") and M.Format("%s: %s", label, Tr("Off"))
+                or M.Format("%s is off.", label)
+            notes = (notes and notes .. "\n" or "") .. note
         end
     end
     -- Several parts can offer an action of one name (each status icon's text color): each of those buttons names its part.

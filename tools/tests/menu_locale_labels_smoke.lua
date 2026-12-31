@@ -71,6 +71,25 @@ local function CheckPicker(where)
 end
 mw.env.MSUF_DB.player.showName = true
 local ui = Rows.Open(mw, "player")
+for _, key in ipairs({ "Buffs", "Debuffs" }) do
+    local part = ui.partByKey[key]
+    assert(ui:Reveal("player", key, part.presence))
+    mw:RunTimers()
+    local initial = ui.mod.adapter.Presence(part, "player")
+    for step = 0, 2 do
+        local switch = assert(ui.unitEditorWidgets[part.presence.key])
+        local enabled = ui.mod.adapter.Presence(part, "player")
+        assert(switch:IsVisible() and switch:GetChecked() == enabled and enabled == (initial ~= (step == 1)), key)
+        local note = ui.actionsNote
+        if enabled then
+            assert(not (note and note:IsVisible()), key .. " still shows an off note")
+        else
+            local text = note and note:IsVisible() and note:GetText()
+            assert(text == M.Tr(key) .. ": Aus", key .. " off note: " .. tostring(text))
+        end
+        if step < 2 then switch:Click() mw:RunTimers() end
+    end
+end
 -- Composed switch labels must bypass the translation lookup on both new and pooled headings.
 for _, key in ipairs({ "Custom container 1", "Defensive Buffs", "Custom container 2", "Custom container 1" }) do
     assert(ui:SelectPart(key, true))
