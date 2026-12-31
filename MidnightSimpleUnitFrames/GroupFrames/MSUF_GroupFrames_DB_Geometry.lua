@@ -414,7 +414,7 @@ function GF.ResolvePreviewPositionOffsets(kind, conf, xKey, yKey, owner, parent)
     if adaptive then
         local position = {
             offsetX = x, offsetY = y, screenPositionMode = conf.screenPositionMode,
-            screenPositionHeight = conf.screenPositionHeight,
+            screenPositionHeight = conf.screenPositionHeight, screenPositionWidth = conf.screenPositionWidth,
         }
         MSUF.UF.Config.AdaptScreenPosition(position)
         x, y = position.offsetX, position.offsetY

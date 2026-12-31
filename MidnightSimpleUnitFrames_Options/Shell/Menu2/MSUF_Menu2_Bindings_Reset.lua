@@ -722,8 +722,11 @@ local function FrameChanges(info)
     if type(target) == "table" and target.screenPositionMode == "relativeHeight" and type(own) == "table" then
         -- Resolve each place as on the next compile. A screen change may still be pending for the saved frame.
         local config, current = MSUF.UF.Config, setmetatable({}, { __index = own })
-        config.AdaptScreenPosition(target, config.ResolveAnchorSettings(target, profile.general))
-        config.AdaptScreenPosition(current, config.ResolveAnchorSettings(own, profile.general))
+        local scale = tonumber(profile.general and profile.general.msufUiScale) or 1
+        local anchor, unit = config.ResolveAnchorSettings(target, profile.general)
+        config.AdaptScreenPosition(target, anchor, unit, scale)
+        anchor, unit = config.ResolveAnchorSettings(own, profile.general)
+        config.AdaptScreenPosition(current, anchor, unit, scale)
         for key in pairs(MSUF.ProfileFields.ScreenPlace) do
             local value, now = target[key], current[key]
             if type(value) == "number" and type(now) == "number" and math.abs(value - now) < 1e-6 then target[key] = own[key] end

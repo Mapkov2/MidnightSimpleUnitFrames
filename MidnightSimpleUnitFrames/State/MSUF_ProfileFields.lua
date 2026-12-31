@@ -341,20 +341,51 @@ local function Private(key)
 end
 Fields.IsPrivateKey = Private
 
--- The offsets of a frame that follows the screen count in units of the screen height they were measured at
--- (screenPositionHeight), so they are only ever rescaled together. The raid size layouts and the free Player
--- power bar hold their own points in the same space.
+-- Screen offsets and their viewport travel together. Older profiles only
+-- recorded the height. Raid tiers and a detached bar share the same space.
 local SCREEN_PLACE = {}
 for key in ([[offsetX offsetY x y tier10X tier10Y tier20X tier20Y tier25X tier25Y tier40X tier40Y
     detachedPowerBarOriginX detachedPowerBarOriginY detachedPowerBarOffsetX detachedPowerBarOffsetY]]):gmatch("%S+") do
     SCREEN_PLACE[key] = true
 end
 Fields.ScreenPlace = SCREEN_PLACE
-function Fields.ScaleScreenPlace(conf, factor)
+function Fields.ScreenWidth()
+    local w = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+    if not MSUF.Util.IsSecret(w) and type(w) == "number" and w >= 100 and w <= 64000 then return w end
+end
+
+-- Map the space between the inner edge and the screen center, not the
+-- center of a fixed-size frame. A pair with a gap stays separated and a
+-- frame flush with the outside edge stays there. The mapping is reversible.
+local function CenterOffset(value, size, before, after, scale)
+    if not size or size <= 0 or before <= 2 * size * scale or after <= 2 * size * scale then return value * after / before end
+    local distance, half = math.abs(value), size / 2
+    if distance <= half then return value end
+    local gap = (distance - half) * (after - 2 * size * scale) / (before - 2 * size * scale)
+    return (value < 0 and -1 or 1) * (half + gap)
+end
+
+function Fields.ScaleScreenPlace(conf, factor, width, scale, dimensions)
+    dimensions = dimensions or conf
+    local previous = tonumber(conf.screenPositionWidth)
+    local viewport = type(width) == "number" and width >= 100 and width <= 64000 and previous and previous >= 100 and previous <= 64000
+    local xFactor = viewport and width / previous or factor
+    local centered = viewport and type(scale) == "number" and scale >= .25 and scale <= 2 and (not conf.point or conf.point == "CENTER")
+        and (not conf.relativePoint or conf.relativePoint == "CENTER")
     -- A free bar stands at its origin plus its offsets; on the Class Resource they are only a gap.
     local freeBar = type(conf.detachedPowerBarOriginX) == "number" and conf.detachedPowerBarAnchorToClassPower ~= true
     for key in pairs(SCREEN_PLACE) do
-        if type(conf[key]) == "number" and (freeBar or not key:find("^detachedPowerBarOffset")) then conf[key] = conf[key] * factor end
+        local value = conf[key]
+        if type(value) == "number" and (freeBar or not key:find("^detachedPowerBarOffset")) then
+            if centered and (key == "offsetX" or key == "x") then
+                conf[key] = CenterOffset(value, tonumber(dimensions.width or dimensions.frameWidth), previous, width, scale)
+            elseif centered and (key == "offsetY" or key == "y") then
+                local height = tonumber(conf.screenPositionHeight)
+                conf[key] = CenterOffset(value, tonumber(dimensions.height or dimensions.frameHeight), height, height * factor, scale)
+            else
+                conf[key] = value * ((key == "x" or key:sub(-1) == "X") and xFactor or factor)
+            end
+        end
     end
 end
 

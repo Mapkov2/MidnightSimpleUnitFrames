@@ -76,6 +76,32 @@ do
     Suite.DB.suite.modules.nameplates.enemyHealthWidthDelta = oldWidth
     assert(core.History.ClearHistory())
 end
+do -- The optional skin can be enabled but fail to load. Core-only work must still be possible.
+    local P, profiles = core.PublicGlobals, Suite.SuiteProfiles
+    local addons, skin, owner = Suite.Client.AddOnEnabled, Suite.Skin.EnsureEngine, env.MSUFSuite
+    env.MSUFSuite = Suite
+    local previous, width = env.MSUF_ActiveProfile, env.MSUF_DB.player.width
+    local text = assert(P.MSUF_ExportSelectionToString("all"))
+    local chat = assert(profiles.ExportModule("chat"))
+    Suite.Client.AddOnEnabled = function(id) return id == "MSUF_Suite_Skin" or addons(id) end
+    Suite.Skin.EnsureEngine = function() return false, "LOAD_FAILED" end
+    local point, why = W.Checkpoint("Full backup")
+    assert(not point and why == "Skin engine unavailable", "a manual backup silently omitted a skin")
+    assert(not profiles.Export() and not profiles.SaveAs("Partial"), "an incomplete full profile was accepted")
+    assert(P.MSUF_ImportIntoNewProfile("Frames only", text))
+    assert(env.MSUF_ActiveProfile == "Frames only" and Suite.Database.GetActiveProfileName() == "Frames only")
+    env.MSUF_DB.player.width = width + 15
+    local review = assert(W.ReviewImport(text))
+    assert(W.CommitReview(review))
+    assert(env.MSUF_DB.player.width == width, "review did not apply frames")
+    assert(W.Restore(W.Points(true)[1].id) and env.MSUF_DB.player.width == width + 15, "skinless undo lost frames")
+    assert(P.MSUF_ImportFromString(text) and env.MSUF_DB.player.width == width)
+    assert(profiles.ImportModule(chat))
+    assert(P.MSUF_SwitchProfile(previous))
+    assert(P.MSUF_DeleteProfile("Frames only"))
+    Suite.Client.AddOnEnabled, Suite.Skin.EnsureEngine, env.MSUFSuite = addons, skin, owner
+    assert(core.History.ClearHistory())
+end
 local before = assert(W.Snapshot())
 assert(before.providers.suiteSkin.suite.modules.nameplates, "full restore points include native skin settings")
 assert(before.providers.suiteSkin.suite.modules.loot, "full restore points include deliberate automation settings")
@@ -202,6 +228,34 @@ do
     button:GetScript("OnClick")(button)
     Drain()
     Check("Menu", "menu import")
+
+    do -- A created copy can exist even though activation failed.
+        local management = M.cache.profiles.sections.profiles_management
+        assert(M.Widgets.FocusCollapsibleSection(management) and M.Widgets.EnsureSectionContent(management))
+        Drain()
+        local switch, prompt, feedback = env.MSUF_SwitchProfile, M.ShowPrompt, M.ShowStatusFeedback
+        local notified, warned
+        M.ShowPrompt = function(id) notified = id end
+        M.ShowStatusFeedback = function(_, level) if level == "danger" then warned = true end end
+        env.MSUF_SwitchProfile = function() return false, "refused" end
+        local function Submit(action, name)
+            local edit, submit = Control("draft.create.copy.name"), Control(action)
+            edit:SetText(name)
+            submit:GetScript("OnClick")(submit)
+            Drain()
+            return edit
+        end
+        local draft = Submit("profile.copy.current", "Inactive copy")
+        assert(env.MSUF_GlobalDB.profiles["Inactive copy"] and env.MSUF_ActiveProfile == home)
+        assert(warned and not notified and draft:GetText() == "Inactive copy", "copy reported a failed switch as success")
+        env.MSUF_SwitchProfile = switch
+        Submit("profile.create", "Activated")
+        assert(env.MSUF_ActiveProfile == "Activated" and notified == "MSUF2_PROFILE_SWITCH_RELOAD",
+            "creating a profile did not offer to reload the newly active settings")
+        M.ShowPrompt, M.ShowStatusFeedback = prompt, feedback
+        assert(switch(home) ~= false)
+        Drain()
+    end
 
     -- The setup reads a text part by part before it becomes a profile: what it shows is what the import makes, a broken
     -- text never reaches the picture, and nothing is saved.

@@ -116,6 +116,7 @@ function Variants.SaveRecording()
     local session=recording
     local ok,reason=Variants.CancelRecording(false)
     if not ok then return false,reason end
+    if Variants.NoteAuraVariantEdit then Variants.NoteAuraVariantEdit(session.db, clean) end
     session.db.profileVariants=clean
     if skipped and skipped>0 then
         MSUF.Chat("warn","%d change(s) could not be stored in the variant and were left out.",skipped)

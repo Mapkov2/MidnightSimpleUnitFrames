@@ -104,6 +104,7 @@ function Variants.Replace(db,schema)
     local clean,err=Variants.ValidateForProfile(db,schema)
     if schema~=nil and not clean then return false,err end
     if db==MSUF_DB then Variants.Restore() end
+    if Variants.NoteAuraVariantEdit then Variants.NoteAuraVariantEdit(db, clean) end
     db.profileVariants=clean
     if db==MSUF_DB then
         signature=nil

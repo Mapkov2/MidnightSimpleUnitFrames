@@ -116,10 +116,7 @@ local function PrepareProfileMutation(selection, restoreGeneration)
     end
     if Variants then Variants.Restore() end
 end
-local function BeforeProfileSwitch(incoming, previous, restore)
-    -- Only a visible menu owns a running preview. Preserve old profile data on a background switch.
-    local menu = MSUF.MSUF2
-    if menu and menu.frame and menu.frame:IsShown() then MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB) end
+local function FlushProfileSync(incoming)
     --- Sync rides on top of a profile change: a flush that cannot run is
     --- reported and the change goes ahead. The profile itself is never at
     --- risk; only the propagation to the other members is skipped.
@@ -127,6 +124,12 @@ local function BeforeProfileSwitch(incoming, previous, restore)
         local ok,why=ProfileSync.Flush(nil, incoming)
         if not ok then ProfileSync.Report("Profile sync skipped (%s).", why) end
     end
+end
+local function BeforeProfileSwitch(incoming, previous, restore)
+    -- Only a visible menu owns a running preview. Preserve old profile data on a background switch.
+    local menu = MSUF.MSUF2
+    if menu and menu.frame and menu.frame:IsShown() then MSUF.ProfileNormalize.ClearStatusTest(MSUF_DB) end
+    FlushProfileSync(incoming)
     PrepareProfileMutation(previous, restore and restore.generation)
     if Variants then
         local manual, equipped = Variants.ExchangeSelection()
@@ -368,7 +371,7 @@ local function CreateProfile(name, keepFrom)
     end
     MSUF_ProfileIO_EnsureProfileMenuDefaults(profiles[name])
     local accepted, refusal
-    if keepFrom then accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("copy", keepFrom, name)
+    if keepFrom then accepted, refusal = MSUF.SuiteLink.NotifyProfileLifecycle("copy", keepFrom, name, true)
     else accepted, refusal = MSUF_ProfileIO_NotifySuiteLifecycle("create", name) end
     if accepted == false then
         profiles[name] = nil
@@ -529,18 +532,35 @@ local function MSUF_ResetProfile(name)
         return false, "factory defaults unavailable"
     end
     --- The restore point may be refused: it comes before the profile gives up its variant.
-    if name == MSUF_ActiveProfile and MSUF.ProfileWorkbench then
-        local ok, why = MSUF.ProfileWorkbench.Checkpoint("Before resetting settings", true)
+    local active, undo = name == MSUF_ActiveProfile
+    Parts.AuraTransfer.PreserveOnReset(profile, active and MSUF_DB or profiles[name])
+    if active and MSUF.ProfileWorkbench then
+        local ok, why
+        ok, why, undo = MSUF.ProfileWorkbench.Checkpoint("Before resetting settings", true, true)
         if not ok then return false, why end
     end
-    if name == MSUF_ActiveProfile then local ok,why=BeforeProfileSwitch()
-        if not ok then return false,why end end
+    -- Flush pending edits and lift external overlays before the Suite writes
+    -- its defaults. Keep the active binding and selection until it agrees.
+    if active then FlushProfileSync() end
+    local overlay = active and Variants and Variants.IsMaterialized(MSUF_DB)
+    if overlay then Variants.Restore() end
+    local accepted, reason = MSUF_ProfileIO_NotifySuiteLifecycle("reset", name)
+    if accepted == false then
+        if overlay then Variants.ResolveCurrent() end
+        if undo then undo() end
+        return false, reason
+    end
+    if active then
+        PrepareProfileMutation()
+        if Variants then Variants.ExchangeSelection() end
+    end
     profiles[name] = profile
-    if name ~= MSUF_ActiveProfile then
+    if not active then
         if ProfileSync then ProfileSync.ForgetMember(name) end
         -- A stored profile needs its schema stamp before the next login.
         MSUF_ProfileIO_TranslateProfileToCurrent(profile, { source = "profile_reset", trustNormalizationMarker = true })
         MSUF_ProfileIO_EnsureProfileMenuDefaults(profile)
+        MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, name)
     else
         MSUF_DB = profile
         if MSUF.Castbars then MSUF.Castbars.Config.Invalidate() end
@@ -551,13 +571,6 @@ local function MSUF_ResetProfile(name)
         if ProfileSync then ProfileSync.Rebase() end
         ApplyProfileRuntime("PROFILE_RESET", false)
         MSUF_ProfileIO_NotifySuiteProfileChanged("PROFILE_RESET", name)
-    end
-    MSUF_ProfileIO_NotifySuiteLifecycle("reset", name)
-    if name ~= MSUF_ActiveProfile then
-        MSUF.DefaultsSchema.CompactInactiveProfile(MSUF_GlobalDB, name)
-    elseif ProfileSync then
-        --- The Suite resets its part of the profile only in the step above.
-        ProfileSync.Rebase()
     end
     ProfileChat("note", "Profile '%s' reset to defaults.", name)
     return true
@@ -683,7 +696,7 @@ local function MSUF_CopyProfile(sourceName, destName)
     local src = ProfileCopySource(profiles, sourceName, destName)
     if not src then return false end
     local copy,why
-    if Variants then copy,why=Variants.BaseSnapshot(src,true) else copy=CopyTable(src) end
+    if Variants then copy,why=Variants.BaseSnapshot(src,true,MSUF.ProfileFields.ExternalRoots()) else copy=CopyTable(src) end
     if not copy then return false,why end
     Normalize.ClearStatusTest(copy)
     if MSUF.ProfileFields and MSUF.ProfileFields.StripExternal then MSUF.ProfileFields.StripExternal(copy) end

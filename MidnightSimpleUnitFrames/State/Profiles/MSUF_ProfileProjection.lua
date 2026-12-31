@@ -533,6 +533,11 @@ local function AuraSectionValid(section)
     return true
 end
 
+local function ValidCarriedSection(client, section, source)
+    return AURA_CLIENTS[client] and client ~= source and AuraSectionValid(section)
+        and (not section.legacyRetail or client == "Mainline")
+end
+
 function AuraTransfer.Validate(decoded, selected, isSnapshot, legacyRetail)
     local full = not isSnapshot or selected.kind == "all"
     local payload = isSnapshot and selected.payload or selected
@@ -556,8 +561,7 @@ function AuraTransfer.Validate(decoded, selected, isSnapshot, legacyRetail)
         if key ~= "version" and key ~= "clients" then return false end
     end
     for client, section in pairs(storage.clients) do
-        if not AURA_CLIENTS[client] or client == source or not AuraSectionValid(section) then return false end
-        if section.legacyRetail and client ~= "Mainline" then return false end
+        if not ValidCarriedSection(client, section, source) then return false end
     end
     return true, source
 end
@@ -579,6 +583,18 @@ local function ProjectVariantFields(schema, auras)
     end
     if auras and #projected.entries == 0 then return nil end
     return projected
+end
+
+-- An empty variant list can also be the result of parking a foreign rule.
+-- Only an explicit edit that removes the last local aura field counts as a
+-- deletion. Keep that decision with this profile, outside shared strings.
+local CLEARED_AURA_VARIANTS = "_msufAuraVariantsCleared"
+function MSUF.ProfileVariants.NoteAuraVariantEdit(db, edited)
+    if ProjectVariantFields(edited, true) then
+        db[CLEARED_AURA_VARIANTS] = nil
+    elseif ProjectVariantFields(MSUF.ProfileVariants.Validate(db.profileVariants), true) then
+        db[CLEARED_AURA_VARIANTS] = true
+    end
 end
 
 local function CaptureAuraSection(profile, variants, legacyRetail)
@@ -622,14 +638,20 @@ local function ApplyAuraVariants(profile, section)
         return true
     end
     variants = variants or { version = auraVariants.version, entries = {} }
-    local byName = {}
-    for _, entry in ipairs(variants.entries) do byName[entry.name] = entry end
+    local byName, shortcuts = {}, {}
+    for _, entry in ipairs(variants.entries) do
+        byName[entry.name] = entry
+        if entry.hotkey then shortcuts[entry.hotkey] = true end
+    end
     for index, entry in ipairs(auraVariants.entries) do
         local match = byName[entry.name]
         if match then
             if not SameAuraVariantConditions(match.conditions, entry.conditions) then return false, "invalid variant conditions" end
             for _, field in ipairs(entry.patch) do match.patch[#match.patch + 1] = field end
         else
+            -- A new variant may have taken this waiting entry's slot. Keep
+            -- the existing binding and restore the manual rule without it.
+            if entry.hotkey and shortcuts[entry.hotkey] then entry.hotkey = nil end
             local order = section.profileVariants.entries[index].auraOrder
             local tail = #variants.entries + 1
             if type(order) ~= "number" or order % 1 ~= 0 or order < 1 or order > tail then order = tail end
@@ -710,9 +732,20 @@ local function RestoreLegacyAuras(profile, section)
     Normalize.RestoreLegacyAuraTransfer(profile, LegacyAuraRoot(section), section)
 end
 
-local function MatchesAuraFactory(current, factory)
+local FollowUnitLayout, FollowGroupLayout
+local function MatchesAuraBaseline(current, factory, returning)
     local fields = MSUF.ProfileFields
     local defaults = CaptureAuraSection(factory)
+    if returning then
+        -- Only client-specific rules can supersede a carried section. Compare
+        -- against the factory with the same portable layout as this profile.
+        if type(current.auras3) == "table" and defaults.auras3 then
+            FollowUnitLayout(defaults.auras3, current.auras3, MSUF.MSUF_Auras3.LaneKeySchema)
+        end
+        for key in pairs(GROUP_SCOPES) do
+            if defaults[key] and current[key] then FollowGroupLayout(defaults[key], current[key]) end
+        end
+    end
     local preset = { "auras3", "customContainers", "perUnit", "player", "items", MSUF.MSUF_Auras3.PRESET_CUSTOM_CONTAINER_INDEX }
     local defaultItem, currentItem = fields.Read(defaults, preset), fields.Read(current, preset)
     -- The defensive preset's first runtime compile marks its style as materialized.
@@ -720,13 +753,43 @@ local function MatchesAuraFactory(current, factory)
     return fields.Equal(current, defaults)
 end
 
+local function MatchesAuraFactory(current, factory, returning, carried)
+    if MatchesAuraBaseline(current, factory, returning) then return true end
+    if not returning or not next(carried) then return false end
+    -- A first foreign import seeds the empty group scopes and unit auras
+    -- from the canonical defaults, which differ from the product presets.
+    local portable = MSUF.MSUF_CreateCanonicalGroupAuraState()
+    portable.auras3 = MSUF.MSUF_CreateCanonicalUnitAuras()
+    MSUF.GF.RepairGroupDB(portable)
+    MSUF.MSUF_Auras3.NormalizeProfileDB(portable)
+    return MatchesAuraBaseline(current, portable, true)
+end
+
 local function CarriedAuraSections(profile)
     local storage = profile[AuraTransfer.StorageKey]
     return type(storage) == "table" and type(storage.clients) == "table" and storage.clients or NO_CARRIED
 end
 
+-- A reset is local to this client. Salvage each valid foreign section
+-- independently so a malformed sibling cannot poison the replacement.
+function AuraTransfer.PreserveOnReset(target, previous)
+    local key = AuraTransfer.StorageKey
+    if type(previous) ~= "table" or type(previous[key]) ~= "table" then return end
+    local storage = Normalize.ResolveStoredProfile(previous)[key]
+    if type(storage) ~= "table" or storage.version ~= 1 or type(storage.clients) ~= "table" then return end
+    local clients = {}
+    for client, section in pairs(storage.clients) do
+        if AURA_CLIENTS[client] and client ~= CURRENT_AURA_CLIENT then
+            local copy, valid = MSUF.ProfileFields.CopySnapshot(section)
+            if valid and ValidCarriedSection(client, copy, CURRENT_AURA_CLIENT) then clients[client] = copy end
+        end
+    end
+    if next(clients) then target[key] = { version = 1, clients = clients } end
+end
+
 function AuraTransfer.Stage(plan, candidate, base, factoryBase)
     if not plan.auraPrepared then return true end
+    candidate[CLEARED_AURA_VARIANTS] = (plan.foreignAura or not plan.auraVariants) and base[CLEARED_AURA_VARIANTS] == true or nil
     if plan.localLegacyAura then RestoreLegacyAuras(candidate, plan.localLegacyAura) end
     local key, source = AuraTransfer.StorageKey, plan.auraClient
     local incoming, localSections = CarriedAuraSections(candidate), CarriedAuraSections(base)
@@ -743,16 +806,24 @@ function AuraTransfer.Stage(plan, candidate, base, factoryBase)
     end
     if plan.foreignAura then
         local active = incoming[CURRENT_AURA_CLIENT]
-        if next(base) and not active then
+        local variantSection = candidate[CLEARED_AURA_VARIANTS] and {} or active
+        -- A returning copy may predate edits in this destination. New full
+        -- profiles have an empty base and always recover the carried section.
+        if next(base) then
             local current = CaptureAuraSection(base, plan.auraVariants)
+            if current.profileVariants then
+                candidate[CLEARED_AURA_VARIANTS] = nil
+                variantSection = { profileVariants = current.profileVariants }
+                current.profileVariants = nil
+            end
             local factory = factoryBase()
-            if not factory or not MatchesAuraFactory(current, factory) then active = current end
+            if not factory or not MatchesAuraFactory(current, factory, active, localSections) then active = current end
         end
         local section = active or PortableAuraStyle(plan.foreignAura)
         ApplyAuraSection(candidate, section)
         if section.legacyRetail then RestoreLegacyAuras(candidate, section) end
         if plan.auraVariants then
-            local ok, why = ApplyAuraVariants(candidate, section)
+            local ok, why = ApplyAuraVariants(candidate, variantSection or section)
             if not ok then return false, why end
         end
         carried[source] = MSUF_DeepCopy(plan.foreignAura)
@@ -795,7 +866,19 @@ local GROUP_LANE_LAYOUT = {
     "cooldownSize", "cooldownAnchor", "cooldownX", "cooldownY", "cooldownDecimalSeconds", "stackSize", "stackAnchor",
     "stackX", "stackY", "dispelBorderMode",
 }
-local PRIVATE_AURA_LAYOUT = { "anchor", "direction", "layer", "max", "showCountdown", "showNumbers", "size", "spacing", "x", "y" }
+local TRACKED_BUFF_LAYOUT = {
+    "trackedAnchor", "trackedX", "trackedY", "trackedMax", "trackedSize", "trackedIconScale", "trackedSpacing",
+    "trackedPerRow", "trackedGrowth", "trackedLayer", "trackedFrameStrata", "trackedShowTooltip",
+    "trackedShowCooldownSwipe", "trackedCooldownSwipeReverse", "trackedSortMethod", "trackedSortReverse",
+    "trackedShowDurationBar", "trackedDurationBarHeight", "trackedDurationBarDisplay", "trackedDurationBarPosition",
+    "trackedDurationBarDirection", "trackedShowCooldown", "trackedShowStacks", "trackedCooldownSize",
+    "trackedCooldownAnchor", "trackedCooldownX", "trackedCooldownY", "trackedCooldownDecimalSeconds",
+    "trackedStackSize", "trackedStackAnchor", "trackedStackX", "trackedStackY",
+}
+local PRIVATE_AURA_LAYOUT = {
+    "anchor", "direction", "layer", "max", "showCountdown", "showNumbers", "size", "spacing", "x", "y",
+    "showDispelType", "showDuration", "durationAnchor", "durationOffsetX", "durationOffsetY",
+}
 local SPELL_INDICATOR_LAYOUT = { "iconScale", "iconZoom", "layer", "strata", "style" }
 
 -- Absence follows too. A value of another type is malformed: the receiver keeps its own.
@@ -834,7 +917,7 @@ local function HasUnitLayout(conf)
     return false
 end
 
-local function FollowUnitLayout(target, source, schema)
+FollowUnitLayout = function(target, source, schema)
     local kept = {}
     for _, spec in pairs(schema.LANE_SPECS) do kept[spec.showKey] = true end
     FollowSchema(target.shared, source.shared, schema.LAYOUT_KEYS, kept)
@@ -865,11 +948,12 @@ local function FollowUnitLayout(target, source, schema)
     end
 end
 
-local function FollowGroupLayout(target, source)
+FollowGroupLayout = function(target, source)
     local own, from = target.auras, source.auras
     FollowList(own, from, GROUP_ROOT_LAYOUT)
     if type(own) == "table" and type(from) == "table" then
         for _, lane in ipairs(GROUP_LANES) do FollowList(own[lane], from[lane], GROUP_LANE_LAYOUT) end
+        FollowList(own.buff, from.buff, TRACKED_BUFF_LAYOUT)
     end
     FollowList(target.privateAuras, source.privateAuras, PRIVATE_AURA_LAYOUT)
     FollowList(target.spellIndicators, source.spellIndicators, SPELL_INDICATOR_LAYOUT)
@@ -954,6 +1038,7 @@ function AuraTransfer.ApplyReview(profile, client, value)
 end
 
 function AuraTransfer.ForExport(payload, full, variants)
+    payload[CLEARED_AURA_VARIANTS] = nil
     local key = AuraTransfer.StorageKey
     if not full then
         payload[key] = nil

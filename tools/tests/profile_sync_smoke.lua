@@ -2861,6 +2861,12 @@ do
         "sync changed the untouched axis or lost the target's screen-height reference")
     assert(third.player.offsetY == 8 and third.player.offsetX == 23 and third.player.screenPositionHeight == 600,
         "sync crossed a variant-owned place value or mixed another member's screen reference")
+    first.player.width, second.player.width = 240, 240
+    first.player.screenPositionWidth, second.player.screenPositionWidth = 3440, 1920
+    first.player.offsetX = 140
+    assert(S.Flush())
+    assert(math.abs(second.player.offsetX - (120 + 20 * (1920 - 480) / (3440 - 480))) < 1e-8
+        and second.player.screenPositionWidth == 1920, "sync scaled the frame center instead of its gap")
     assert(S.Flush(true))
     assert(second.player.offsetY == -0.298 and second.player.screenPositionHeight == 1200,
         ("full sync did not copy the complete active screen place: %s/%s"):format(

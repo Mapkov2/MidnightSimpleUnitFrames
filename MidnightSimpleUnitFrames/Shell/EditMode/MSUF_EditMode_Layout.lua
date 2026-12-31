@@ -324,13 +324,14 @@ local function ApplyUnitDragPosition(d, centerX, centerY, uiScale, phase, frameS
         return false
     end
 
+    -- An unseen preview can still carry the sender's viewport. Resolve all
+    -- coordinates sharing that reference before saving the new local offsets.
+    if d.anchor == UIParent and d.conf.screenPositionMode == "relativeHeight" and (not d.unitPositionChanged or phase == "commit") then
+        MSUF.UF.Config.AdaptScreenPosition(d.conf, "UIParent", nil, frameScale / uiScale)
+    end
     d.conf.offsetX = nextX
     d.conf.offsetY = nextY
     d.unitPositionChanged, d.unitAnchorFallback = true, fallback
-    if d.anchor == UIParent and d.conf.screenPositionMode == "relativeHeight" then
-        local height = UIParent:GetHeight()
-        if height >= 400 and height <= 10000 then d.conf.screenPositionHeight = height end
-    end
     d.lastUnitX = nextX
     d.lastUnitY = nextY
     return true

@@ -201,11 +201,12 @@ local function Invoke(id, method, value, roots)
     if result == false or result == nil then return false, why or "Profile provider failed." end
     return result
 end
-local function Snapshot(db)
+local function Snapshot(db, fullCheckpoint)
     local extra, owned = {}, nil
     for id, provider in pairs(providers) do
         if provider.Capture then
-            local value, reason = Invoke(id, "Capture")
+            local method = fullCheckpoint and provider.CaptureCheckpoint and "CaptureCheckpoint" or "Capture"
+            local value, reason = Invoke(id, method)
             if value == false then return nil, reason end
             extra[id] = value
             RegisterHistoryProvider(id, provider)
@@ -228,7 +229,7 @@ local function Snapshot(db)
     return copy, nil, bytes
 end
 function W.Snapshot()
-    return Snapshot(Database())
+    return Snapshot(Database(), true)
 end
 -- Validate the complete restore point without replacing the private import candidate.
 function W.Storable(core)
@@ -265,7 +266,7 @@ end
 local function Checkpoint(label, automatic, provisional)
     local ok, why = W.CanEdit()
     if not ok then return false, why end
-    local snapshot, reason, bytes = W.Snapshot()
+    local snapshot, reason, bytes = Snapshot(Database(), not automatic)
     if not snapshot then return false, reason end
     local saved = Storage()
     saved.serial = (tonumber(saved.serial) or 0) + 1
@@ -384,7 +385,7 @@ end
 function W.ApplySnapshot(snapshot, label)
     local ok, why = W.CanEdit()
     if not ok then return false, why end
-    local before, reason = W.Snapshot()
+    local before, reason = Snapshot(Database())
     if not before then return false, reason end
     local candidate, valid = Fields.CopySnapshot(snapshot)
     if not valid or type(candidate.core) ~= "table" then return false, "Invalid restore point." end
@@ -479,7 +480,7 @@ function W.DropDerived(changes)
     end
 end
 function W.ReviewSnapshot(after, label)
-    local before, why = W.Snapshot()
+    local before, why = Snapshot(Database())
     if not before then return nil, why end
     local changes, reason, skipped = Fields.Diff(before.core, after.core, 8192, "review")
     if not changes or skipped ~= 0 then return nil, reason or "Some changes cannot be reviewed safely." end
@@ -513,7 +514,7 @@ local function ReviewImportedSnapshot(snapshot, validateProvider)
 end
 -- A refused text returns nil, the English reason and, where the import has one, that reason as the player reads it.
 function W.ReviewImport(text, legacyRetail, includeBindings)
-    local before, why = W.Snapshot()
+    local before, why = Snapshot(Database())
     if not before then return nil, why end
     for id, provider in pairs(providers) do
         if provider.AcceptsImport and provider.AcceptsImport(text) then
@@ -566,7 +567,7 @@ function W.CommitReview(review)
     if not review or not MSUF.ProfileRuntime.IsCurrentIdentity(review.identity) then
         return false, "The active profile changed. Review again."
     end
-    local current, why = W.Snapshot()
+    local current, why = Snapshot(Database())
     if not current then return false, why end
     if not Fields.Equal(current, review.before) then return false, "Settings changed. Review again before applying." end
     local nextSnapshot

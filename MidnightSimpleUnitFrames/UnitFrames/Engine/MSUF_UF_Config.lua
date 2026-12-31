@@ -1261,7 +1261,7 @@ local function UnitHealthTextEnabled(conf)
   return enabled ~= false
 end
 
-local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe)
+local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe, unitScale, dimensions)
   -- Only factory and explicitly tagged imports may adapt their positions.
   -- Existing MSUF profiles keep their saved offsets on scale changes.
   if type(conf) ~= "table" or conf.screenPositionMode ~= "relativeHeight" then return end
@@ -1271,15 +1271,35 @@ local function AdaptScreenPosition(conf, anchorFrameName, anchorToUnitframe)
       and anchorToUnitframe ~= "global" and anchorToUnitframe ~= "FREE"
       and anchorToUnitframe ~= "UIParent" and anchorToUnitframe ~= "UI_Parent" then return end
   local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-  if type(height) ~= "number" or height < 400 or height > 10000 then return end
+  if MSUF.Util.IsSecret(height) or type(height) ~= "number" or height < 400 or height > 10000 then return end
   local previous = tonumber(conf.screenPositionHeight)
   if not (previous and previous >= 400 and previous <= 10000) then
     local settled = Config.ScreenPositionScaleSettled
     if settled == nil or not settled() then return end
   end
-  if previous and previous >= 400 and previous <= 10000 and math.abs(previous - height) > 0.01 then
-    MSUF.ProfileFields.ScaleScreenPlace(conf, height / previous)
+  local oldWidth = tonumber(conf.screenPositionWidth)
+  local width = oldWidth and MSUF.ProfileFields.ScreenWidth()
+  if oldWidth and not width then return end -- Never replace half the reference during a display transition.
+  if previous and previous >= 400 and previous <= 10000 then
+    -- Old strings measured height alone. Preserve their historical scaling
+    -- unless it would move a side frame through the center. In that case the
+    -- old height ratio implies the same aspect for this first conversion.
+    if not oldWidth and unitScale and previous > height and (not conf.point or conf.point == "CENTER")
+        and (not conf.relativePoint or conf.relativePoint == "CENTER") then
+      local size = dimensions and dimensions.width or tonumber(conf.width or conf.frameWidth)
+      local x = math.abs(tonumber(conf.offsetX or conf.x) or 0)
+      if size and size > 0 and x >= size / 2 and x * height / previous <= size / 2 then
+        width = MSUF.ProfileFields.ScreenWidth()
+        if not width then return end
+        oldWidth = width * previous / height
+        conf.screenPositionWidth = oldWidth
+      end
+    end
+    if math.abs(previous - height) > 0.01 or (width and math.abs(oldWidth - width) > 0.01) then
+      MSUF.ProfileFields.ScaleScreenPlace(conf, height / previous, width, unitScale, dimensions)
+    end
   end
+  if oldWidth then conf.screenPositionWidth = width end
   conf.screenPositionHeight = height
 end
 Config.AdaptScreenPosition = AdaptScreenPosition
@@ -1288,7 +1308,7 @@ Config.AdaptScreenPosition = AdaptScreenPosition
 -- Nil already means no previous reference; no offsets or anchor choices change.
 local function ClearUpgradeReference(owner)
   local height = type(owner) == "table" and tonumber(owner.screenPositionHeight)
-  if height and height >= 400 and height <= 10000 then owner.screenPositionHeight = nil end
+  if height and height >= 400 and height <= 10000 then owner.screenPositionHeight, owner.screenPositionWidth = nil, nil end
 end
 
 function Config.PreserveUpgradePositions(profile)
@@ -1302,9 +1322,11 @@ function Config.PreserveUpgradePositions(profile)
         local path = field.path
         local scope = path[1]
         if DEFAULTS[scope] or scope == "gf_party" or scope == "gf_raid" or scope == "gf_mythicraid" then
-          if #path == 2 and path[2] == "screenPositionHeight" and field.remove ~= true then
-            local height = tonumber(field.value)
-            if height and height >= 400 and height <= 10000 then field.value, field.remove = nil, true end
+          if #path == 2 and field.remove ~= true then
+            local height = path[2] == "screenPositionHeight" and tonumber(field.value)
+            if path[2] == "screenPositionWidth" or (height and height >= 400 and height <= 10000) then
+              field.value, field.remove = nil, true
+            end
           end
         end
       end
@@ -1325,7 +1347,7 @@ local function CompileUnitBase(out, unit, key, def, conf, general, bars, bossInd
   out.height = Number(conf.height or conf.frameHeight, def.height)
   local cooldownViewerAnchor
   out.anchorFrameName, out.anchorToUnitframe, cooldownViewerAnchor = ResolveAnchorSettings(conf, general)
-  AdaptScreenPosition(conf, out.anchorFrameName, out.anchorToUnitframe)
+  AdaptScreenPosition(conf, out.anchorFrameName, out.anchorToUnitframe, tonumber(general.msufUiScale) or 1, out)
   -- 5.77 stored Utility/Buff viewer positions as CENTER-to-CENTER offsets.
   -- Only EssentialCooldownViewer owns the specialized edge-anchor rules.
   -- Keep this distinction in the cold config compile so legacy coordinates
@@ -2020,14 +2042,14 @@ ExportPublic("MSUF_SetCurrentProfileScreenReferenceHeight", function(height)
   for i = 1, #UF.unitOrder do
     local conf = db[UF.ConfigKeyForUnit(UF.unitOrder[i])]
     if type(conf) == "table" and (conf.offsetX ~= nil or conf.offsetY ~= nil or conf.x ~= nil or conf.y ~= nil) then
-      conf.screenPositionHeight = height
+      conf.screenPositionHeight, conf.screenPositionWidth = height, nil
       conf.screenPositionMode = "relativeHeight"
     end
   end
   for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid", "gf_priority" }) do
     local conf = db[key]
     if type(conf) == "table" and (conf.offsetX ~= nil or conf.offsetY ~= nil) then
-      conf.screenPositionHeight = height
+      conf.screenPositionHeight, conf.screenPositionWidth = height, nil
       conf.screenPositionMode = "relativeHeight"
     end
   end

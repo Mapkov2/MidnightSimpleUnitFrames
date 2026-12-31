@@ -63,7 +63,58 @@ assert(P.MSUF_SwitchProfile("Release A") and env.MSUF_DB.player.width == 317, "s
 assert(P.MSUF_DeleteProfile("Release B") and not env.MSUF_GlobalDB.profiles["Release B"], "delete retained profile")
 assert(P.MSUF_SwitchProfile(original), "return to original refused")
 
--- The Suite keeps its modules in its own store and resets them after the core.
+-- Core staging and copy do not own external roots. Workbench and the Suite
+-- lifecycle still have to approve their own part of each operation.
+do
+    local _, e, core = World()
+    local api, W = core.PublicGlobals, core.ProfileWorkbench
+    local db, name = e.MSUF_DB, e.MSUF_ActiveProfile
+    db.player.width = 373
+    local text = assert(api.MSUF_ExportSelectionToString("all"))
+    api.MSUF_Profiles_SetImportBlizzardEditMode(false)
+    db.player.width = 293
+    local modules, owned, captures = { width = 412 }, true, 0
+    core.ProfileFields.RegisterExternal("suiteModules", {
+        Resolve = function() return modules end,
+        Snapshot = function() captures = captures + 1 return nil, false end,
+    })
+    assert(W.RegisterProvider("module-store", {
+        Capture = function() return { width = modules.width } end,
+        Restore = function(snapshot) modules.width = snapshot.width return true end,
+        OwnsRoots = { suiteModules = true },
+        OwnsSnapshot = function() return owned end,
+    }))
+    local copies = 0
+    core.SuiteLink.NotifyProfileLifecycle = function(kind, source, target)
+        assert(kind == "copy" and source == name)
+        copies = copies + 1
+        if target == "Refused" then return false, "refused" end
+        return true
+    end
+    local copied, copyWhy = api.MSUF_CopyProfile(name, "Local")
+    local imported, importWhy = api.MSUF_ImportFromString(text)
+    local importedWidth = db.player.width
+    db.player.width = 312
+    local named, namedWhy = api.MSUF_ImportExternal(text, name)
+    assert(copied and imported and named and captures == 0,
+        ("redundant Suite snapshots: copy=%s, import=%s, named=%s, calls=%d"):format(
+            tostring(copyWhy), tostring(importWhy), tostring(namedWhy), captures))
+    local copy = core.ProfileNormalize.ResolveStoredProfile(e.MSUF_GlobalDB.profiles.Local)
+    assert(copy.player.width == 293 and not copy.suiteModules and not db.suiteModules
+        and importedWidth == 373 and db.player.width == 373 and e.MSUF_DB == db)
+    local accepted, why = api.MSUF_CopyProfile(name, "Refused")
+    assert(not accepted and why == "refused" and copies == 2 and not e.MSUF_GlobalDB.profiles.Refused)
+    local point = W.Points()[1]
+    modules.width = 461
+    assert(point and W.Restore(point.id) and db.player.width == 293 and modules.width == 412,
+        "Core import lost its provider-backed restore point")
+    owned = false
+    local count = #W.Points()
+    assert(not api.MSUF_ImportFromString(text) and captures > 0 and db.player.width == 293 and #W.Points() == count,
+        "import ignored a required external restore snapshot")
+end
+
+-- The Suite keeps its modules in its own store.
 do
     local F, S = ns.ProfileFields, ns.ProfileSync
     assert(P.MSUF_CreateProfile("Synced"))
@@ -78,6 +129,12 @@ do
     local function MemberWidth()
         return ns.ProfileNormalize.ResolveStoredProfile(env.MSUF_GlobalDB.profiles.Synced).player.width
     end
+    local reset, stored = ns.SuiteLink.NotifyProfileLifecycle, env.MSUF_GlobalDB.profiles.Synced
+    ns.SuiteLink.NotifyProfileLifecycle = function() return false, "skin-unavailable" end
+    local accepted, reason = P.MSUF_ResetProfile("Synced")
+    assert(not accepted and reason == "skin-unavailable" and env.MSUF_GlobalDB.profiles.Synced == stored,
+        "a denied reset replaced the inactive Core profile")
+    ns.SuiteLink.NotifyProfileLifecycle = reset
     assert(S.Replace({ { name = "Shared", members = { [original] = true, Synced = true },
         modules = { unitframes = true, ["suite:objectives"] = true }, exclude = {} } }))
     env.MSUF_DB.player.width, store[original].objectives.width = 351, 380
@@ -195,6 +252,14 @@ do
     assert(env.MSUF_DB == db and db.player.width == base + 40 and V.GetManual() == "Wide" and V.IsMaterialized(db),
         "a refused reset switched the active variant off")
     W.RegisterProvider("refusing", {})
+    local lifecycle = ns.SuiteLink.NotifyProfileLifecycle
+    local identity, count = ns.ProfileRuntime.Identity(), #W.Points()
+    ns.SuiteLink.NotifyProfileLifecycle = function() return false, "skin-unavailable" end
+    ok, why = P.MSUF_ResetProfile("Variant reset")
+    ns.SuiteLink.NotifyProfileLifecycle = lifecycle
+    assert(not ok and why == "skin-unavailable" and env.MSUF_DB == db and ns.ProfileRuntime.IsCurrentIdentity(identity)
+        and db.player.width == base + 40 and V.GetManual() == "Wide" and V.IsMaterialized(db) and #W.Points() == count,
+        "a denied reset changed the active profile, variant or restore points")
     assert(P.MSUF_ResetProfile("Variant reset") and env.MSUF_DB.player.width == base and V.GetManual() == nil, "reset refused")
     assert(P.MSUF_SwitchProfile(original) and P.MSUF_DeleteProfile("Variant reset"))
 end

@@ -154,6 +154,118 @@ Configure(explicitEmpty, localSpell)
 ImportJob(explicitEmpty, Export(returning), "Explicitly cleared")
 assert(next(List(explicitEmpty)) == nil, "explicit empty list was not restored")
 
+-- A carried copy can lag behind the receiving profile. Both clients keep
+-- editing their own rules, while the latest sender still chooses the layout.
+if source == "Mainline" or source == "Forever" then
+    local home, away = World(source), World(other)
+    local function Edit(w, id, onlyOthers, size)
+        local model, db = w.core.MSUF_Auras3.MenuModel, DB(w)
+        Configure(w, tostring(id))
+        model.WriteFilter("target", "buff", "nonPlayer", onlyOthers)
+        model.CustomContainer("player", 1, true).enabled = true
+        assert(model.AddCustomContainerSpell("player", 1, id, true))
+        db.gf_party.ciSlotTL, db.gf_party.ciCustomTL = "custom", { spells = tostring(id) }
+        db.gf_party.auras.buff.blacklist.spells = { [tostring(id)] = true }
+        db.auras3.shared.iconSize, db.gf_party.auras.buff.x = size, size - 5
+    end
+    local function Check(w, id, spells, onlyOthers, step)
+        local db, model = DB(w), w.core.MSUF_Auras3.MenuModel
+        local group = db.gf_party
+        assert(List(w)[tostring(id)] and group.ciCustomTL and group.ciCustomTL.spells == tostring(id)
+            and group.auras.buff.blacklist.spells[tostring(id)], step .. ": lost unit or group spells")
+        local item = model.CustomContainer("player", 1, false)
+        assert(item and item.enabled and item.spellIDs == spells, step .. ": lost custom container edits")
+        assert(model.ReadFilter("target", "buff", "nonPlayer", false) == onlyOthers, step .. ": lost filter edits")
+        assert(db.auras3.shared.iconSize == 37 and group.auras.buff.x == 32, step .. ": lost incoming layout")
+    end
+    Edit(home, 774, false, 25)
+    ImportJob(away, Export(home), "Away")
+    Edit(away, 139, true, 37)
+    away = Reload(away, other)
+    local returningText = Export(away)
+    Edit(home, 1459, true, 28)
+    local api = API(home)
+    assert(api.MSUF_CopyProfile(home.env.MSUF_ActiveProfile, "Named"))
+    assert(api.MSUF_ImportExternal(returningText, "Named"))
+    ImportJob(home, returningText)
+    Check(home, 1459, "774, 1459", true, "active return")
+    assert(api.MSUF_SwitchProfile("Named"))
+    Check(home, 1459, "774, 1459", true, "named return")
+    ImportJob(away, Export(home), "Recovered")
+    Check(away, 139, "139", true, "second return")
+    ImportJob(home, returningText, "New")
+    Check(home, 774, "774", false, "new profile")
+    assert(api.MSUF_CreateProfile("Layout") and api.MSUF_SwitchProfile("Layout"))
+    DB(home).auras3.shared.iconSize, DB(home).gf_party.auras.buff.x = 29, 24
+    ImportJob(home, returningText)
+    Check(home, 774, "774", false, "layout-only profile")
+    assert(api.MSUF_CreateProfile("Cleared") and api.MSUF_SwitchProfile("Cleared"))
+    Configure(home, nil)
+    assert(api.MSUF_ImportExternal(returningText, "Cleared"))
+    assert(next(List(home)) == nil, "a carried blacklist undid a local clear")
+end
+
+-- A first foreign import uses the portable aura baseline. Later returns can
+-- populate its untouched rules. A reset belongs to the current client only.
+if source == "Mainline" or source == "Forever" then
+    local home, away = World(source), World(other)
+    local api, missing = API(home), {}
+    local function Check(ok, field)
+        if not ok then missing[#missing + 1] = field end
+    end
+    local tracked = {
+        trackedAnchor = "BOTTOMRIGHT", trackedX = 46, trackedY = -17, trackedMax = 6, trackedSize = 23,
+        trackedIconScale = 115, trackedSpacing = 6, trackedPerRow = 3, trackedGrowth = "LEFTUP", trackedLayer = 5,
+        trackedStrata = "HIGH", trackedShowTooltip = false, trackedShowCooldownSwipe = true,
+        trackedCooldownSwipeReverse = true, trackedSortMethod = "NAME", trackedSortReverse = true,
+        trackedShowDurationBar = true, trackedDurationBarHeight = 7, trackedDurationBarDisplay = "OVERLAY",
+        trackedDurationBarPosition = "TOP", trackedDurationBarDirection = "ELAPSED", trackedShowCooldown = false,
+        trackedShowStacks = true, trackedCooldownSize = 16, trackedCooldownAnchor = "TOP", trackedCooldownX = 4,
+        trackedCooldownY = 3, trackedCooldownDecimalSeconds = 6, trackedStackSize = 15, trackedStackAnchor = "LEFT",
+        trackedStackX = 2, trackedStackY = 1,
+    }
+    local private = { showDispelType = true, showDuration = true, durationAnchor = "TOP", durationOffsetX = 9, durationOffsetY = 7 }
+    Configure(home, "774")
+    local first = Export(away)
+    ImportJob(away, Export(home), "Bridge")
+    Configure(away, "139")
+    local group = DB(away).gf_party
+    for k, v in pairs(tracked) do group.auras.buff[k] = v end
+    for k, v in pairs(private) do group.privateAuras[k] = v end
+    group.auras.buff.trackedOnlyOwn = false
+    group.ciSlotTL, group.ciCustomTL = "custom", { spells = "139" }
+    local back = Export(away)
+    ImportJob(home, first, "First foreign")
+    assert(not List(home)["774"] and not List(home)["139"], "a fresh transfer activated foreign spells")
+    ImportJob(home, back)
+    Check(List(home)["774"] and not List(home)["139"], "untouched portable baseline masked returning spells")
+    local received = DB(home).gf_party
+    for k, v in pairs(tracked) do Check(received.auras.buff[k] == v, k) end
+    for k, v in pairs(private) do Check(received.privateAuras[k] == v, k) end
+    Check(received.auras.buff.trackedOnlyOwn ~= false and not (received.ciCustomTL and received.ciCustomTL.spells == "139"),
+        "foreign spell selectors became active")
+    local kept = H.Literal(DB(home)[key].clients[other])
+    local packed = { profiles = { Packed = C.Copy(DB(home)) } }
+    assert(home.core.DefaultsSchema.Persist(packed))
+    local stored = packed.profiles.Packed
+    assert(home.core.DefaultsSchema.HasCurrentSparseProfile(stored), "inactive reset fixture was not packed")
+    home.env.MSUF_GlobalDB.profiles.Packed = stored
+    stored[key].clients.Vanilla = { player = { width = 222 } }
+    stored[key].clients[source] = { auras3 = {} }
+    assert(api.MSUF_ResetProfile("Packed"))
+    local reset = home.core.ProfileNormalize.ResolveStoredProfile(home.env.MSUF_GlobalDB.profiles.Packed)
+    local carried = reset[key] and reset[key].clients
+    Check(carried and carried[other] and H.Literal(carried[other]) == kept and not carried.Vanilla and not carried[source],
+        "packed reset lost or accepted invalid sections")
+    assert(api.MSUF_ResetProfile("First foreign"))
+    carried = DB(home)[key] and DB(home)[key].clients
+    Check(carried and carried[other] and H.Literal(carried[other]) == kept and not List(home)["774"],
+        "active reset did not separate local and dormant rules")
+    ImportJob(away, Export(home), "Recovered after reset")
+    Check(List(away)["139"], "the intermediate client's edits did not return after reset")
+    assert(#missing == 0, "aura transfer: " .. table.concat(missing, ", "))
+end
+
 -- "Selected unit frames" includes each frame's auras, so the frame's own custom aura containers travel with it.
 do
     local friend, mine = returning, freshActive
@@ -204,11 +316,11 @@ end
 -- whose payload holds such a key.
 do
     local friend, mine = returning, freshActive
-    local sent = { showGCDBar = true, gcdBarWidth = 177, castbarTimers = { theirs = { enabled = true } }, enableFocusKickIcon = true,
+    local sent = { showGCDBar = true, gcdBarWidth = 177, castbarGCDLayer = 30, castbarFocusKickLayer = 24, castbarTimers = { theirs = { enabled = true } }, enableFocusKickIcon = true,
         focusKickIconWidth = 44, kickReadyShowFocus = true, kickReadyShowTarget = true, kickReadyStyle = "theirs" }
-    local own = { showGCDBar = false, gcdBarWidth = 88, castbarTimers = { ours = { enabled = false } }, enableFocusKickIcon = false,
+    local own = { showGCDBar = false, gcdBarWidth = 88, castbarGCDLayer = 1, castbarFocusKickLayer = -1, castbarTimers = { ours = { enabled = false } }, enableFocusKickIcon = false,
         focusKickIconWidth = 22, kickReadyShowFocus = false, kickReadyShowTarget = false, kickReadyStyle = "ours" }
-    local OWNER = { showGCDBar = "player", gcdBarWidth = "player", castbarTimers = "player", enableFocusKickIcon = "focus",
+    local OWNER = { showGCDBar = "player", gcdBarWidth = "player", castbarGCDLayer = "player", castbarFocusKickLayer = "focus", castbarTimers = "player", enableFocusKickIcon = "focus",
         focusKickIconWidth = "focus", kickReadyShowFocus = "focus", kickReadyShowTarget = "target" }
     local function Set(w, values) for key, value in pairs(values) do DB(w).general[key] = value end end
     local function Expect(unit, step)
@@ -314,6 +426,99 @@ targetEntries[1].conditions = { context = "party" }
 local unchanged = H.Literal(variantBack.env.MSUF_GlobalDB)
 assert(not API(variantBack).MSUF_ImportIntoNewProfile("Conflict", Export(variantTarget)), "ambiguous variant merge succeeded")
 assert(H.Literal(variantBack.env.MSUF_GlobalDB) == unchanged, "variant conflict changed stored profiles")
+
+-- Auras waiting on the other client survive its edits and re-export. An
+-- active profile can also have newer edits than its own waiting copy.
+if source == "Mainline" or source == "Forever" then
+    local home, middle = World(source), World(other)
+    local function Rules(spell, width)
+        return { version = 1, entries = {
+            { name = "Aura only", enabled = false, conditions = { context = "raid" }, hotkey = 3,
+                patch = { { path = { "auras3", "perUnit", "target", "blacklist", "buffs", "spells", spell }, value = true } } },
+            { name = "Mixed", enabled = false, conditions = { context = "party" },
+                patch = { { path = { "gf_party", "ciCustomTL", "spells" }, value = spell },
+                    { path = { "player", "width" }, value = width } } },
+        } }
+    end
+    local function Check(schema, spell, width)
+        local entries = assert(schema.entries)
+        local aura, mixed = entries[1], entries[2]
+        assert(#entries == 2 and aura.name == "Aura only" and aura.hotkey == 3 and aura.conditions.context == "raid"
+            and aura.enabled == false and #aura.patch == 1 and aura.patch[1].path[7] == spell,
+            "wrong aura-only variant on " .. source .. " round trip, expected " .. spell)
+        local corner, frame
+        for _, field in ipairs(mixed.patch) do
+            if field.path[1] == "player" then frame = field.value else corner = field.value end
+        end
+        assert(mixed.name == "Mixed" and corner == spell and frame == width, "mixed variant lost a client rule or frame edit")
+        if not width then assert(aura.auraOrder == 1 and mixed.auraOrder == 2, "waiting variants lost their slots") end
+    end
+    DB(home).profileVariants = Rules(sourceSpell, 221)
+    ImportJob(middle, Export(home), "First visit")
+    Check(DB(middle)[key].clients[source].profileVariants, sourceSpell)
+    local live = DB(middle).profileVariants.entries
+    assert(#live == 1 and live[1].name == "Mixed" and #live[1].patch == 1, "foreign aura override was activated")
+    DB(middle).profileVariants = Rules(editedSpell, 249)
+    middle = Reload(middle, other)
+    local returningText = Export(middle)
+    DB(home).profileVariants = Rules(localSpell, 227)
+    ImportJob(home, returningText)
+    Check(DB(home).profileVariants, localSpell, 249)
+    Check(DB(home)[key].clients[other].profileVariants, editedSpell)
+    ImportJob(middle, Export(home), "Second visit")
+    Check(DB(middle).profileVariants, editedSpell, 249)
+    Check(DB(middle)[key].clients[source].profileVariants, localSpell)
+    ImportJob(home, returningText, "New home")
+    Check(DB(home).profileVariants, sourceSpell, 249)
+    -- Local changes to base rules say nothing about the waiting variants.
+    local plain = World(source)
+    Configure(plain, localSpell)
+    ImportJob(plain, returningText)
+    Check(DB(plain).profileVariants, sourceSpell, 249)
+    -- The waiting aura-only variant's shortcut was free while away. A new
+    -- frame variant can own it now without either rule being discarded.
+    local entries = DB(middle).profileVariants.entries
+    table.remove(entries, 1)
+    entries[2] = { name = "New shortcut", enabled = false, hotkey = 3, conditions = {},
+        patch = { { path = { "target", "width" }, value = 256 } } }
+    ImportJob(home, Export(middle), "Returned shortcut")
+    local restored = DB(home).profileVariants.entries
+    assert(#restored == 3 and restored[1].name == "Aura only" and restored[1].hotkey == nil
+        and restored[1].conditions.manual == true and restored[1].patch[1].path[7] == localSpell
+        and restored[3].name == "New shortcut" and restored[3].hotkey == 3 and restored[3].patch[1].value == 256,
+        "restored aura rule stole a new shortcut or lost its settings")
+    -- Removing the last local aura variant is different from never having
+    -- configured one. Repeated returns must not resurrect the waiting copy.
+    local last = Rules(sourceSpell, 221)
+    table.remove(last.entries)
+    assert(plain.core.ProfileVariants.Replace(DB(plain), last))
+    assert(not DB(plain)._msufAuraVariantsCleared, "the last aura rule is still present")
+    assert(plain.core.ProfileVariants.Replace(DB(plain), { version = 1, entries = {} }))
+    plain = Reload(plain, source)
+    for _ = 1, 2 do
+        ImportJob(plain, returningText)
+        local kept = DB(plain).profileVariants.entries
+        assert(#kept == 1 and kept[1].name == "Mixed" and #kept[1].patch == 1 and kept[1].patch[1].value == 249,
+            "returning copy revived a deleted aura variant or lost a frame edit")
+    end
+    assert(plain.core.ProfileImportReview.PrepareSnapshot(DB(plain))._msufAuraVariantsCleared, "restore point lost a local deletion")
+    local exported = assert(API(plain).MSUF_TryDecodeCompactString(Export(plain)))
+    assert(not exported.msuf6.payload._msufAuraVariantsCleared and DB(plain)._msufAuraVariantsCleared, "local deletion left the profile")
+    assert(plain.core.ProfileVariants.Replace(DB(plain), last) and not DB(plain)._msufAuraVariantsCleared,
+        "adding a local aura rule kept the deletion marker")
+    local oldSize = DB(plain).auras3.shared.iconSize
+    last.entries[1].patch = { { path = { "auras3", "shared", "iconSize" }, value = oldSize + 1 } }
+    assert(plain.core.ProfileVariants.Replace(DB(plain), last))
+    assert(plain.core.ProfileVariants.BeginRecording("Aura only"))
+    DB(plain).auras3.shared.iconSize = oldSize
+    assert(plain.core.ProfileVariants.SaveRecording() and DB(plain)._msufAuraVariantsCleared,
+        "recording the final aura override back to its base lost the local deletion")
+    local foreign = assert(API(plain).MSUF_TryDecodeCompactString(returningText))
+    foreign.msuf6.payload._msufAuraVariantsCleared = true
+    ImportJob(plain, API(plain).MSUF_EncodeCompactTableMSUF3(foreign), "Foreign marker")
+    Check(DB(plain).profileVariants, sourceSpell, 249)
+    assert(not DB(plain)._msufAuraVariantsCleared, "a shared profile set a local deletion")
+end
 
 local external = World(other)
 Configure(external, localSpell)

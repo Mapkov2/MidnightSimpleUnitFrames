@@ -176,12 +176,12 @@ end
 
 ------------------------------------------------------------------ MSUF state
 -- -> whether the Suite allows the lifecycle step; true without a Suite.
-function Link.NotifyProfileLifecycle(kind, source, target)
+function Link.NotifyProfileLifecycle(kind, source, target, framesOnly)
     local current = API()
-    if current then return current.OnMSUFProfileLifecycle(kind, source, target) end
+    if current then return current.OnMSUFProfileLifecycle(kind, source, target, framesOnly) end
     local suite = Suite()
     if suite and type(suite.OnMSUFProfileLifecycle) == "function" then
-        return suite.OnMSUFProfileLifecycle(kind, source, target)
+        return suite.OnMSUFProfileLifecycle(kind, source, target, framesOnly)
     end
     return true
 end

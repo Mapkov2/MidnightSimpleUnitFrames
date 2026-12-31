@@ -1025,8 +1025,11 @@ local function BuildNewCharacterDefaults(state)
 end
 -- Creating a profile can succeed even when activating it is refused.
 local function SwitchFromMenu(name)
-    MSUF.Require("MSUF_SwitchProfile", FILE)(name)
-    if MSUF_ActiveProfile ~= name then return false end
+    local ok, reason = MSUF.Require("MSUF_SwitchProfile", FILE)(name)
+    if ok == false or MSUF_ActiveProfile ~= name then
+        M.ShowStatusFeedback(reason or "Action unavailable", "danger", 3)
+        return false
+    end
     ClearProfileHistory()
     return true
 end
@@ -1063,7 +1066,8 @@ local function BuildProfilePicker(state)
 end
 -- Create and Copy share one name field; the new name must be free before either one runs.
 local function ProfileWasCreated(prepared)
-    return type(prepared) == "table" and prepared.name ~= "" and not prepared.existed and ProfileExists(prepared.name)
+    return type(prepared) == "table" and prepared.name ~= "" and not prepared.existed
+        and MSUF_ActiveProfile == prepared.name and ProfileExists(prepared.name)
 end
 local function BuildCreateRow(state)
     local ctx, createCard, ProfileButton = state.ctx, state.createCard, state.ProfileButton
@@ -1107,10 +1111,13 @@ local function BuildCreateRow(state)
             M.ShowStatusFeedback(reason or "Action unavailable", "danger", 3)
             return
         end
-        SwitchFromMenu(name)
-        M.profileCreateCopyName = ""
-        nameInput:SetText("")
+        local switched = SwitchFromMenu(name)
+        if switched then
+            M.profileCreateCopyName = ""
+            nameInput:SetText("")
+        end
         RefreshAfterProfileChange(ctx)
+        if switched then ShowProfileSwitchReloadPrompt(name) end
     end
     local create = ProfileButton(createCard, "Create profile", function() Submit(false) end,
         nil, "profile.create", false, PrepareProfileName, ProfileWasCreated, nil, createButtonW)

@@ -47,7 +47,7 @@ playerHPBarTextLeftHidePercentSymbol playerHPBarTextOffsetX playerHPBarTextOffse
 playerHPBarTextRight playerHPBarTextRightHidePercentSymbol playerHPBarTextSeparator playerHPBarTextSize
 playerHPBarTexture playerHPBarUsePlayerText playerHPBarWidth playerHPBarWidthMode playerPowerHideOOC
 playerPowerHideWhenEmpty playerPowerHideWhenFull playerPowerIndependentVisibility resourceExtraHeight
-resourceExtraHideOOC resourceExtraIndependentVisibility resourceExtraOffsetX resourceExtraOffsetY
+resourceExtraHideOOC resourceExtraIndependentVisibility resourceExtraLayer resourceExtraOffsetX resourceExtraOffsetY
 resourceExtraWidth resourceMarks runeShowTime showAltMana showArcaneWindow showChargedComboPoints
 showClassPower showEbonMight showEleMaelstrom showGuardianIronfur showIgnorePain showShadowMana
 showSweepingStrikes
@@ -432,7 +432,7 @@ local function WriteField(target, field, source, owner)
         Fields.Write(target, path, nil)
     end
 end
-local SCREEN_PLACE_MEMBER = { screenPositionMode = true, screenPositionHeight = true }
+local SCREEN_PLACE_MEMBER = { screenPositionMode = true, screenPositionHeight = true, screenPositionWidth = true }
 local DETACHED_SCREEN_PLACE = {
     detachedPowerBarOriginX = true, detachedPowerBarOriginY = true,
     detachedPowerBarOffsetX = true, detachedPowerBarOffsetY = true,
@@ -506,7 +506,17 @@ local function ScaleScreenPositionChanges(changes, group, source, target, pendin
                     adapted.detachedPowerBarOriginX = Fields.Read(originDB, originPath)
                     adapted.detachedPowerBarAnchorToClassPower = Fields.Read(anchorDB, anchorPath)
                 end
-                Fields.ScaleScreenPlace(adapted, targetHeight / sourceHeight)
+                local from, to = source[root], target[root]
+                local scale
+                if from and from.screenPositionWidth and to and to.screenPositionWidth then
+                    adapted.screenPositionHeight, adapted.screenPositionWidth = sourceHeight, from.screenPositionWidth
+                    if not root:find("^gf_") then
+                        adapted.width, adapted.height = from.width or from.frameWidth, from.height or from.frameHeight
+                        adapted.point, adapted.relativePoint = from.point, from.relativePoint
+                        scale = tonumber(source.general and source.general.msufUiScale) or 1
+                    end
+                end
+                Fields.ScaleScreenPlace(adapted, targetHeight / sourceHeight, to and to.screenPositionWidth, scale)
                 value = adapted[key]
             end
             if value ~= field.value then

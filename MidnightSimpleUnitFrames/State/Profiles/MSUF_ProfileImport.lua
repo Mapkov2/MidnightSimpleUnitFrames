@@ -663,7 +663,7 @@ function ImportTx.LiveBase(plan)
     if not ImportTx.NeedsLiveBase(plan) then
         return {}
     end
-    if Variants then return Variants.BaseSnapshot(MSUF_DB, true) end
+    if Variants then return Variants.BaseSnapshot(MSUF_DB, true, MSUF.ProfileFields.ExternalRoots()) end
     return MSUF_DeepCopy(MSUF_DB)
 end
 --- A new profile starts from the same factory table MSUF_CreateProfile
@@ -999,7 +999,7 @@ local function MSUF_ProfileIO_OverwriteProfile(profileKey, plan)
         base = MSUF.ProfileNormalize.ResolveStoredProfile(existing)
         if isActive and Variants and type(MSUF_DB) == "table" then
             local why
-            base, why = Variants.BaseSnapshot(MSUF_DB, true)
+            base, why = Variants.BaseSnapshot(MSUF_DB, true, MSUF.ProfileFields.ExternalRoots())
             if not base then return false, why end
         end
     end

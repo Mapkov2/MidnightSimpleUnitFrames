@@ -182,6 +182,49 @@ assert(importedWorld.core.PublicGlobals.MSUF_SwitchProfile("Imported"), "importe
 CheckNativePosition(importedWorld, .75)
 CheckPositions(importedWorld.env.MSUF_DB, .75, 1080, "explicit profile import", 1440)
 
+-- A shared profile can arrive before its cooldown viewer, with no local
+-- screen cache. Its opposite edges flank the missing viewer, not the screen.
+if flavor == "Mainline" or flavor == "Forever" then
+    local env, core = importedWorld.env, importedWorld.core
+    local apply = assert(FindUpvalue(core.UF.Factory.ForceReanchor, "ApplyPosition", {}))
+    local name, profile = "EssentialCooldownViewer", Copy(seed)
+    local viewer = env.CreateFrame("Frame", nil, env.UIParent)
+    viewer:SetSize(300, 40)
+    viewer.GetCenter = function() return 900, 400 end
+    for _, unit in ipairs({ "player", "target" }) do
+        local conf, left = profile[unit], unit == "player"
+        conf.anchorFrameName, conf.anchorToUnitframe = name, "GLOBAL"
+        conf.point, conf.relativePoint, conf.cooldownAnchorFrameTop = "CENTER", "CENTER", true
+        conf.offsetX, conf.offsetY, conf.width, conf.height = left and -15 or 14, 2, 250, 33
+        local spec = core.UF.Config.CompileSpec(unit, nil, nil, profile)
+        local frame = env.CreateFrame("Frame", nil, env.UIParent)
+        frame.MSUFUnitKey = unit
+        frame:SetSize(spec.width, spec.height)
+        local layout = { screenCache = {} }
+        local function Check(anchor, relative, x)
+            assert(apply(frame, spec, layout))
+            local point, parent, edge, dx = frame:GetPoint()
+            assert(point == spec.point and edge == relative and parent == anchor,
+                unit .. " anchored to " .. tostring(edge) .. " instead of " .. relative)
+            Near(dx, x, unit .. " external X")
+        end
+        env[name] = nil
+        Check(env.UIParent, "CENTER", spec.x)
+        assert(left and spec.x < 0 or not left and spec.x > 0)
+        layout.screenCache[unit] = { v = 4, anchor = name, x = 70, y = 30, w = 300, h = 40 }
+        Check(env.UIParent, "CENTER", spec.x + 70 + (left and -150 or 150))
+        layout.screenCache[unit] = nil
+        env[name] = viewer
+        -- The provider exists but our attached rectangle has not resolved yet.
+        Check(env.UIParent, "CENTER", spec.x)
+        frame.GetCenter = viewer.GetCenter
+        assert(apply(frame, spec, layout))
+        local point, proxy, edge, dx = frame:GetPoint()
+        assert(proxy._msufExternalAnchorSource == viewer and point == spec.point and edge == spec.relativePoint
+            and dx == spec.x and conf.anchorFrameName == name, unit .. " did not return to the viewer")
+    end
+end
+
 -- Existing 7.0 saved data is outside the one-time legacy binding decision.
 local currentProfile = Legacy(17)
 currentProfile._msufStateSchema = 700

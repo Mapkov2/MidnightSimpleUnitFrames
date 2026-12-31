@@ -33,25 +33,39 @@ local function MSUF_ProfileIO_StampScreenReference(payload, untaggedOnly)
     local height = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     if type(_G.issecretvalue) == "function" and _G.issecretvalue(height) == true then return end
     if type(height) ~= "number" or height < 400 or height > 10000 then return end
+    local width = MSUF.ProfileFields.ScreenWidth()
     local function Stamp(conf)
         if type(conf) ~= "table" or (conf.offsetX == nil and conf.offsetY == nil
             and conf.x == nil and conf.y == nil) then return end
         -- Offsets count in the height beside them: a frame not shown since an import still holds the old one.
         local previous = tonumber(conf.screenPositionHeight)
-        if conf.screenPositionMode ~= nil and (untaggedOnly or conf.screenPositionMode ~= "relativeHeight"
-            or (previous and previous >= 400 and previous <= 10000)) then return end
+        if conf.screenPositionMode ~= nil then
+            if untaggedOnly or conf.screenPositionMode ~= "relativeHeight" then return end
+            if previous and previous >= 400 and previous <= 10000 then
+                -- An unshown group may still use the sender's viewport.
+                if not conf.screenPositionWidth and math.abs(previous - height) < .01 then
+                    conf.screenPositionWidth = width
+                end
+                return
+            end
+        end
+        conf.screenPositionWidth = width
         conf.screenPositionHeight = height
         conf.screenPositionMode = "relativeHeight"
     end
     for i = 1, #MSUF_PROFILEIO_UNIT_KEYS do
         Stamp(payload[MSUF_PROFILEIO_UNIT_KEYS[i]])
     end
-    for i = 1, 5 do Stamp(payload["boss" .. i]) end
+    for i = 1, 5 do
+        Stamp(payload["boss" .. i])
+        Stamp(payload["arena" .. i])
+    end
     for _, key in ipairs({ "gf_party", "gf_raid", "gf_mythicraid" }) do Stamp(payload[key]) end
     -- Attached Priority Frames stand at their group and have no place of their own. Free ones are only scaled when they are
     -- shown, so their offsets may still count in the height an import brought along.
     local priority = payload.gf_priority
-    if type(priority) == "table" and priority.anchorMode == "FREE" and priority.screenPositionHeight == nil then Stamp(priority) end
+    if type(priority) == "table" and priority.anchorMode == "FREE"
+        and (priority.screenPositionHeight == nil or priority.screenPositionMode == "relativeHeight") then Stamp(priority) end
 end
 MSUF.ProfileIOStampScreenReference = MSUF_ProfileIO_StampScreenReference
 
@@ -76,7 +90,9 @@ function UnitSelection.Supported(unit)
         and MSUF.Client.SupportsUnit(unit)
 end
 function UnitSelection.GeneralOwner(key)
-    if type(key) ~= "string" or UnitSelection.sharedGeneral[key] then return nil end
+    -- Focus kick belongs with the rest of the tracker's page settings in
+    -- frameGeneral. The castbarFocus prefix would otherwise export it twice.
+    if type(key) ~= "string" or UnitSelection.sharedGeneral[key] or key == "castbarFocusKickLayer" then return nil end
     for _, unit in ipairs({ "player", "target", "focus", "boss", "arena" }) do
         local title = unit:sub(1, 1):upper() .. unit:sub(2)
         if key:sub(1, #unit + 7) == "castbar" .. title
@@ -94,7 +110,7 @@ end
 -- (Player > Castbar) and the focus interrupt icon (Focus > Castbar).
 local function PageCastbarOwner(key)
     if type(key) ~= "string" then return nil end
-    if key == "castbarTimers" or key:find("GCDBar", 1, true) or key:sub(1, 6) == "gcdBar" then return "player" end
+    if key == "castbarTimers" or key == "castbarGCDLayer" or key:find("GCDBar", 1, true) or key:sub(1, 6) == "gcdBar" then return "player" end
     if key:find("ocusKick", 1, true) then return "focus" end
 end
 -- The menu's frame resets ask the same rules.
@@ -263,7 +279,10 @@ local function MSUF_SnapshotForKind(kind, selectedUnits, copy)
     if Variants and Variants.IsRecording() then return nil end
     MSUF_ProfileIO_EnsureCompleteProfileDB()
     local MSUF_DB
-    if Variants then MSUF_DB=Variants.BaseSnapshot(_G.MSUF_DB,true) else MSUF_DB=_G.MSUF_DB end
+    -- External settings have a separate export. Keep the variant patches, but
+    -- never ask the provider to serialize a tree that Core strips below.
+    if Variants then MSUF_DB = Variants.BaseSnapshot(_G.MSUF_DB, true, MSUF.ProfileFields.ExternalRoots())
+    else MSUF_DB = _G.MSUF_DB end
     if type(MSUF_DB)~="table" then return nil end
     local payload = {}
     if kind == "unitselection" then
@@ -375,7 +394,8 @@ function MSUF.PublicGlobals.MSUF_ExportExternal(profileKey)
         MSUF_ProfileIO_EnsureCompleteProfileDB()
         profileTbl = MSUF_DB
         local snapshotWhy
-        if Variants then payload,snapshotWhy=Variants.BaseSnapshot(profileTbl,true) else payload=MSUF_DeepCopy(profileTbl) end
+        if Variants then payload, snapshotWhy = Variants.BaseSnapshot(profileTbl, true, MSUF.ProfileFields.ExternalRoots())
+        else payload = MSUF_DeepCopy(profileTbl) end
         if not payload then return false,snapshotWhy or SNAPSHOT_LIMIT_ERROR end
     else
         payload = MSUF_DeepCopy(profileTbl)
