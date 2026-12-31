@@ -385,6 +385,27 @@ do
     env.UIParent:SetSize(width, height)
     env.UIParent:SetScale(scale)
 end
+do
+    local look = { general = assert(M.Looks.Stage("default")).general }
+    local g = M.DeepCopy(look.general)
+    local trial = { general = g }
+    local keys = { "castbarTargetShowIcon", "castbarPlayerShowIcon", "castbarFocusShowIcon", "showBossCastIcon", "showArenaCastIcon" }
+    for _, key in ipairs(keys) do g[key] = false end
+    g.castbarTargetIconOffsetX = (look.general.castbarTargetIconOffsetX or 0) + 1
+    g.castbarTargetShowSpellName = not look.general.castbarTargetShowSpellName
+    assert(M.Looks.Merge(trial, look, true) == 0, "All groups changed a castbar")
+    M.Looks.Merge(trial, look, false)
+    for _, key in ipairs(keys) do assert(g[key] == false, "All frames reset " .. key) end
+    local visuals = core.Castbars.Visuals
+    assert(not visuals.ShowIconForUnit(g, "target", visuals.PrefixForUnit("target")), "Target icon is visible")
+    assert(g.castbarTargetIconOffsetX == look.general.castbarTargetIconOffsetX
+        and g.castbarTargetShowSpellName == look.general.castbarTargetShowSpellName,
+        "Castbar icon position and spell text should follow the look")
+
+    local saved, sparse = { general = { castbarTargetShowIcon = true } }, { general = {} }
+    assert(M.Looks.Merge(saved, sparse, false) == 0, "Sparse look removed an icon choice")
+    assert(M.Looks.Merge(sparse, saved, false) == 0, "Look supplied a missing icon choice")
+end
 if flavor == "Mainline" then
     local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
     local oldType, oldNumber, oldString, oldSecret = env.type, env.tonumber, env.tostring, env.issecretvalue

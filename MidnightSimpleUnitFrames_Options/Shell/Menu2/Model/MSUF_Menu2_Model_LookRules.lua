@@ -119,7 +119,7 @@ keep ^castbar%a+BarHeight$ ^castbar%a+BarWidth$ ^castbarPlayerOffset[XY]$ ^castb
 keep ^bossCastbarHeight$ ^bossCastbarWidth$ ^bossCastbarOffset[XY]$ ^arenaCastbarHeight$ ^arenaCastbarWidth$ ^arenaCastbarOffset[XY]$
 keep ^castbarHide ^castbarTimers$ ^anchorName$ ^anchorToCooldown$
 keep BackendBeforeHide$ ^castbarShowLatency ^castbarShowPushback$ ^castbarShowChannelTicks$ ^castbarChannelTickSound$ ^castbarAccentLastTick$
-keep ^castbarPlayerShowSpellRank$ ^kickReadyTime
+keep ^castbar%a+ShowIcon$ ^castbarPlayerShowSpellRank$ ^kickReadyTime
 look ^gcdBarOpacity$ ^showGCDBarSpell$ ^showGCDBarTime$ ^focusKickIconShape$ ^focusKickTextSize$
 keep ^gcdBar ^showGCDBar$ ^focusKick ^enableFocusKickIcon$ ^kickReadyShow
 keep ^unitTooltip ^unitInfoTooltipStyle$ ^disableUnitInfoTooltips$ ^tooltip ^playTargetSelectLostSounds$ ^playerResourcePingEnabled$
