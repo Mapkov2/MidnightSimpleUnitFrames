@@ -33,6 +33,74 @@ local function ImportJob(w, text, name, legacyRetail)
     local done, ok, why = job:Step()
     assert(done and ok, why)
 end
+-- An inspector revert must survive a returning profile with a parked aura rule.
+if source == "Mainline" then
+    local home, away = World(source), World("Forever")
+    local V, W, F = home.core.ProfileVariants, home.core.ProfileWorkbench, home.core.ProfileFields
+    local model = home.core.MSUF_Auras3.MenuModel
+    local path = { "auras3", "perUnit", "target", "layout", "buffGroupIconSize" }
+    local name = "Target buff size"
+    model.WriteNumber("target", "buffGroupIconSize", 31, 1, 128)
+    assert(V.Replace(DB(home), { version = 1, entries = {
+        { name = name, conditions = {}, enabled = true, patch = {} },
+    } }))
+    assert(V.BeginRecording(name))
+    model.WriteNumber("target", "buffGroupIconSize", 47, 1, 128)
+    assert(V.SaveRecording())
+    ImportJob(away, Export(home), "Away")
+    local returning = Export(away)
+    local function revert(field, expected)
+        for _, change in ipairs(assert(W.Changes())) do
+            if F.Equal(change.path, field) then
+                assert(change.source == name and change.effective == expected)
+                return assert(W.Revert(change))
+            end
+        end
+        error("missing inspector row for " .. field[#field])
+    end
+    revert(path, 47)
+    assert(not V.Source(path) and model.ReadNumber("target", "buffGroupIconSize", 26, 1, 128) == 31)
+    ImportJob(home, returning)
+    assert(not V.Source(path) and model.ReadNumber("target", "buffGroupIconSize", 26, 1, 128) == 31,
+        "returning profile revived the reverted target buff size")
+
+    local width = DB(home).player.width + 10
+    local function replace(patch)
+        assert(V.Replace(DB(home), { version = 1, entries = {
+            { name = name, conditions = {}, enabled = true, patch = patch },
+        } }))
+    end
+    local other = { "player", "width" }
+    replace({ { path = other, value = width } })
+    revert(other, width)
+    assert(DB(home)._msufAuraVariantsCleared, "unrelated revert forgot the explicit deletion")
+    local sibling = { "auras3", "shared", "animateNewIcons" }
+    replace({ { path = path, value = 47 }, { path = sibling, value = true } })
+    revert(path, 47)
+    assert(V.Source(sibling) == name and not DB(home)._msufAuraVariantsCleared,
+        "partial revert discarded the remaining aura override")
+end
+
+-- Resetting a module also removes its overrides without going through the editor.
+if source == "Mainline" then
+    local home, away = World(source), World("Forever")
+    local V, GF = home.core.ProfileVariants, home.core.GF
+    GF.EnsureDB()
+    local path = { "gf_party", "auras", "showTooltip" }
+    local default = DB(home).gf_party.auras.showTooltip
+    local rule = { name = "Party tooltip", enabled = true, conditions = {},
+        patch = { { path = path, value = not default } } }
+    assert(V.Replace(DB(home), { version = 1, entries = { rule } }))
+    assert(V.Source(path) == rule.name)
+    ImportJob(away, Export(home), "Away")
+    local returning = Export(away)
+    assert(GF.ResetAllToDefaults())
+    assert(not V.Source(path) and DB(home).gf_party.auras.showTooltip == default)
+    ImportJob(home, returning)
+    assert(not V.Source(path) and DB(home).gf_party.auras.showTooltip == default,
+        "returning profile revived the reset group tooltip")
+end
+
 local function Reload(w, client)
     w:FireEvent("PLAYER_LOGOUT")
     local saved = { MSUF_GlobalDB = w.env.MSUF_GlobalDB, MSUF_DB = w.env.MSUF_DB }

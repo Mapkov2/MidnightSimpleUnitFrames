@@ -124,6 +124,8 @@ function W.Revert(change)
     if owner then
         -- Split matching ancestor paths in every layer so removing one leaf
         -- exposes the layer beneath it, including later edits to that layer.
+        -- Capture intent before splitting or removing fields from the private copy.
+        local hadAuraFields = V.HasAuraVariantFields and V.HasAuraVariantFields(snapshot.core.profileVariants)
         SplitAncestorPatches(snapshot, path)
         for _, entry in ipairs(snapshot.core.profileVariants.entries) do
             if entry.name == owner then
@@ -135,6 +137,7 @@ function W.Revert(change)
         end
         local clean, reason = V.Validate(snapshot.core.profileVariants)
         if not clean then return false, reason end
+        if hadAuraFields then V.NoteAuraVariantEdit(snapshot.core, clean, hadAuraFields) end
         snapshot.core.profileVariants = clean
     else F.Write(snapshot.core, path, F.CopySnapshot(change.default)) end
     return W.ApplySnapshot(snapshot, "Before reverting a setting")

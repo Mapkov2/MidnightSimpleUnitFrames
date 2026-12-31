@@ -589,10 +589,22 @@ end
 -- Only an explicit edit that removes the last local aura field counts as a
 -- deletion. Keep that decision with this profile, outside shared strings.
 local CLEARED_AURA_VARIANTS = "_msufAuraVariantsCleared"
-function MSUF.ProfileVariants.NoteAuraVariantEdit(db, edited)
-    if ProjectVariantFields(edited, true) then
+local function HasAuraVariantFields(schema)
+    if not schema then return false end
+    for _, entry in ipairs(schema.entries) do
+        for _, field in ipairs(entry.patch) do
+            if IsAuraVariantField(field) then return true end
+        end
+    end
+    return false
+end
+
+MSUF.ProfileVariants.HasAuraVariantFields = HasAuraVariantFields
+
+function MSUF.ProfileVariants.NoteAuraVariantEdit(db, edited, hadAuraFields)
+    if HasAuraVariantFields(edited) then
         db[CLEARED_AURA_VARIANTS] = nil
-    elseif ProjectVariantFields(MSUF.ProfileVariants.Validate(db.profileVariants), true) then
+    elseif hadAuraFields or HasAuraVariantFields(MSUF.ProfileVariants.Validate(db.profileVariants)) then
         db[CLEARED_AURA_VARIANTS] = true
     end
 end

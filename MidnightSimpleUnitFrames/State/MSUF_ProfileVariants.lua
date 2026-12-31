@@ -249,12 +249,16 @@ function Variants.ClearModuleOverrides(db, module)
             if Fields.RootModules[record.path[1]] == module then journal[id] = nil end
         end
     end
-    for _, entry in ipairs(Entries(db) or NO_ENTRIES) do
+    local entries = Entries(db)
+    if not entries or #entries == 0 then return end
+    local hadAuraFields = Variants.HasAuraVariantFields and Variants.HasAuraVariantFields(db.profileVariants)
+    for _, entry in ipairs(entries) do
         local patch = entry.patch
         for i = #patch, 1, -1 do
             if Fields.RootModules[patch[i].path[1]] == module then table.remove(patch, i) end
         end
     end
+    if hadAuraFields then Variants.NoteAuraVariantEdit(db, db.profileVariants, hadAuraFields) end
 end
 
 local function MarkSlot(path)
