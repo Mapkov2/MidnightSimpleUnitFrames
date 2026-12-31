@@ -778,4 +778,51 @@ end
 CheckHealthDrag(false)
 CheckHealthDrag(true)
 
+-- Player castbar visibility also controls the timer's text handles. Exercise
+-- the actual selection and key scripts outside all repaint measurements.
+do
+    env.GetCurrentKeyBoardFocus = function() return nil end
+    env.IsControlKeyDown = function() return false end
+    env.IsShiftKeyDown, env.IsAltKeyDown = env.IsControlKeyDown, env.IsControlKeyDown
+    local bars, g = MSUF.TimerBars, MSUF.Castbars.Config.Source(false).general
+    selected = "player"
+    M.TimerBarPreview.Show(box, "breath")
+    local function Draw(name, time)
+        g.castbarPlayerShowSpellName, g.showPlayerCastTime = name, time
+        Preview.Refresh(box, "MSUF2_TIMER_BAR")
+        local frame = box._msuf2TimerSample.frame
+        Check(frame.castText:GetAlpha() == (name and 1 or 0) and frame.timeText:GetAlpha() == (time and 1 or 0),
+            "harness: Breath did not inherit Player text visibility")
+        local bar = box.handleTimer_breath_bar
+        bar:GetScript("OnClick")(bar, "LeftButton", false)
+        Check(box._selectedHandle == bar, "harness: Breath bar was not picked")
+    end
+    local function Press(key)
+        widgets:AdvanceTime(0.05) -- Distinct presses must clear the preview's duplicate nudge window.
+        local handle = box._selectedHandle
+        handle:GetScript("OnKeyDown")(handle, key)
+    end
+    local function Get(field) return bars.Get("breath", field) end
+    Draw(false, true)
+    Press("TAB")
+    Check(box._selectedHandle == box.handleTimer_breath_time, "Tab must skip the hidden Breath label")
+    Press("RIGHT")
+    Check(Get("timeX") == 1 and Get("labelPosition") == "" and Get("labelX") == 0,
+        "Right must move only the visible timer text")
+    Draw(true, false)
+    Press("TAB")
+    Check(box._selectedHandle == box.handleTimer_breath_label, "Tab must reach the restored Breath label")
+    Press("RIGHT")
+    Check(Get("labelX") == 1, "Right must move the visible Breath label")
+    Press("TAB")
+    Check(box._selectedHandle ~= box.handleTimer_breath_time and not box.handleTimer_breath_time:IsShown(),
+        "Tab must skip the hidden Breath time")
+    Press("RIGHT")
+    Check(Get("timeX") == 1, "Right changed the hidden timer's saved offset")
+    Draw(true, true)
+    Press("TAB")
+    Press("TAB")
+    Check(box._selectedHandle == box.handleTimer_breath_time, "Tab must reach the restored Breath time")
+end
+
 print(string.format("menu_preview_repaint_budget_smoke: ok (%s)", flavor))

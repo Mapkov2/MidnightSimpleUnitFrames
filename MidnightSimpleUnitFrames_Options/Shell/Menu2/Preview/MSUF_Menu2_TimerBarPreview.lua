@@ -156,9 +156,12 @@ function Preview.Measure(st, RegionRect)
     local frame = state.frame
     local fw, fh = frame:GetWidth(), frame:GetHeight()
     local l, r, b, t = 0, fw, 0, fh
+    -- The castbar painter keeps both FontStrings shown even when their settings set alpha to zero.
+    st.timerLabelShown = st.R.CastbarShowText(st.key, state.textSource) and frame.castText:IsShown()
+    st.timerTimeShown = state.showTime and frame.timeText:IsShown()
     for i = 1, 2 do
-        local fs = i == 1 and frame.castText or frame.timeText
-        if fs:IsShown() then
+        if (i == 1 and st.timerLabelShown) or (i == 2 and st.timerTimeShown) then
+            local fs = i == 1 and frame.castText or frame.timeText
             -- The texts hang on the status bar, which fills the sample but for its edge inset.
             local x, y, w, h = RegionRect(fs, frame, frame.statusBar)
             l, r, b, t = min(l, x), max(r, x + w), min(b, y), max(t, y + h)
@@ -170,13 +173,14 @@ function Preview.Measure(st, RegionRect)
     box._msuf2TimerRatio, st.timerShown = ratio, true
     return true
 end
-local function PlaceText(handle, fs, part, k)
+local function PlaceText(handle, fs, part, k, shown)
+    if not shown then handle:Hide() return end
     local justify = fs._msufCastbarAnchorJustify or (part == "time" and "RIGHT" or "LEFT")
     handle:ClearAllPoints()
     handle:SetPoint(justify, fs, justify)
     -- The label's FontString spans most of the bar for truncation: the handle takes its painted text only.
     handle:SetSize(max(10, min(fs:GetStringWidth(), max(10, fs:GetWidth())) * k), max(10, fs:GetStringHeight() * k))
-    handle:SetShown(fs:IsShown())
+    handle:Show()
 end
 -- A centre c whose extents lo..hi stay inside -half..half.
 local function Pin(c, lo, hi, half)
@@ -215,8 +219,8 @@ function Preview.Paint(st)
     local bar, label, time = Handles(box, id)
     bar:SetSize(max(36, frame:GetWidth() * k + 8), max(18, frame:GetHeight() * k + 8))
     st.PlaceHandle(bar, frame)
-    PlaceText(label, frame.castText, "label", k)
-    PlaceText(time, frame.timeText, "time", k)
+    PlaceText(label, frame.castText, "label", k, st.timerLabelShown)
+    PlaceText(time, frame.timeText, "time", k, st.timerTimeShown)
 end
 
 -- Text settings mirror the castbar's Spell Text and Time Text controls. An empty
