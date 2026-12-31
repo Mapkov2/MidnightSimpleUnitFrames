@@ -408,7 +408,7 @@ SlashCmdList["MSUFGROUPPULSE"] = function(msg)
     print("|cff7fd5ffMSUF|r group pulse: hidden-frame event suspend FORCED OFF (A/B baseline: keep events registered while hidden).")
   elseif msg == "suspendhidden default" then
     ExportPublic("MSUF_GF_SuspendHidden", nil)
-    print("|cff7fd5ffMSUF|r group pulse: hidden-frame event suspend back to DEFAULT (ON for group frames, off for single).")
+    print("|cff7fd5ffMSUF|r group pulse: hidden-frame event suspend back to DEFAULT (ON for single and group frames when they hide).")
   elseif msg == "predsync on" or msg == "predsync" then
     ExportPublic("MSUF_GF_PredictionSync", true)
     print("|cff7fd5ffMSUF|r group pulse: synchronous absorb/heal prediction ON (no render-frame coalescer).")

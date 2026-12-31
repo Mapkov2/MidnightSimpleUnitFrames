@@ -12,7 +12,8 @@ local budgets = {
 }
 local World = dofile(root .. "/tools/tests/health_tick_world.lua")
 local guidInstalled, playerIsDependent
-local world = World.New(root, flavor, { beforeFile = function(_, env)
+local world = World.New(root, flavor, { beforeFile = function(path, env)
+    if not measure and path:match("MSUF_Feature_GroupPulse%.lua$") then env.GetTimePreciseSec = env.GetTime end
     if guidInstalled then return end
     guidInstalled = true
     local original = env.UnitGUID
@@ -167,5 +168,18 @@ if not measure then
     Replay(Single("targettarget"), "targettarget/hide-before-portrait-fallback",
         true, "hide", nil, "UNIT_PORTRAIT_UPDATE")
     Replay(world.group, "raid1/hidden-raid2", false, "rebind-raid2")
+    local command, log = assert(env.SlashCmdList.MSUFGROUPPULSE), h.world.prints
+    local target = Single("target")
+    command("suspendhidden off")
+    assert(h.core.PublicGlobals.MSUF_GF_SuspendHidden == false)
+    target:GetScript("OnHide")(target)
+    assert(target:IsEventRegistered("UNIT_HEALTH") and not target._msufCoreEventsSuspended)
+    target:GetScript("OnShow")(target)
+    local before = #log
+    command("suspendhidden default")
+    assert(h.core.PublicGlobals.MSUF_GF_SuspendHidden == nil)
+    assert(#log == before + 1 and log[#log]:find("ON for single and group frames", 1, true),
+        "default must report suspension for both single and group frames")
+    Replay(target, "target/suspendhidden-default")
 end
 assert(#h.violations == 0, "protected write during show test")
