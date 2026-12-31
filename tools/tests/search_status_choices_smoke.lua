@@ -104,6 +104,61 @@ local function TopChoice(case)
         end
     end
 end
+local growth = {}
+local function GenericGrowth(query)
+    local target = assert(M.SearchData.NaturalQueryTarget(M.Search.Text.NormalizeSearchText(query)), query)
+    assert(not target.querySettingKey and target.controlSuffix == ".field.growth.option.right", query)
+end
+local function Growth(query, scope, direction, preserve)
+    local row = assert(api.SearchPages(query)[1], query)
+    local exact = assert(row.exactTarget, query)
+    assert(exact.controlId == "menu2.gf_layout.group.field.growth.option." .. direction, query)
+    if preserve then
+        GenericGrowth(query)
+        assert(not exact.prepareKind and not exact.settingKey, query)
+    else
+        assert(exact.prepareKind == "groupScope" and exact.prepareValue == scope
+            and exact.settingKey == "gf_" .. scope .. ".growth", "wrong growth scope for " .. query)
+    end
+    growth[#growth + 1] = { row = row, scope = scope, query = query, preserve = preserve }
+end
+if locale == "enUS" or locale == "deDE" then
+    Growth("how do i put raid frames side by side", "raid", "right")
+    Growth("raid horizontal growth", "raid", "right")
+    Growth("how do i put party frames side by side", "party", "right")
+    Growth("how do i put raid frames vertical", "raid", "down")
+    Growth("how do i put party frames vertical", "party", "down")
+    Growth("raid horizontal growth", "raid", "right")
+    Growth("how do i put my M+ party frames side by side", "party", "right")
+    Growth("how do i put raid frames and 小队框架 side by side", "party", "right", true)
+    Growth("raid horizontal growth", "raid", "right")
+    Growth("how do i put party frames and 团队框架 side by side", "raid", "right", true)
+    for _, query in ipairs({
+        "how do i put group members side by side",
+        "how do i put party and raid frames side by side",
+        "how do i put mythic raid frames side by side",
+        "wie stelle ich gruppe und schlachtzug nebeneinander",
+        "how do i put party frames and raidframes side by side",
+        "how do i put raid frames and partyframes side by side",
+        "how do i put party frames and raidframe side by side",
+        "how do i put raid frames and partyframe side by side",
+        "wie stelle ich raid und gruppenframes nebeneinander",
+        "wie stelle ich raid und gruppenfenstern nebeneinander",
+        "how do i put party and mythicraid frames side by side",
+        "how do i put raid and mythicraid frames side by side",
+        "how do i put party frames and banda side by side",
+        "how do i put raid frames and groupe side by side",
+        "how do i put raid frames and parties side by side",
+        "wie stelle ich gruppe und schlachtzüge nebeneinander",
+        "how do i put party and incursione frames side by side",
+        "how do i put raid mitico frames side by side",
+        "how do i put raid mythique frames side by side",
+    }) do
+        GenericGrowth(query)
+    end
+elseif locale == "frFR" and mw.core.Client.SupportsGroupKind("mythicraid") then
+    Growth("comment mettre les cadres du raid mythique côte à côte", "mythicraid", "right", true)
+end
 -- Ranking uses the actual translated labels, before any target is built.
 for _, case in ipairs(cases) do
     case.hit = TopChoice(case)
@@ -155,6 +210,26 @@ for _, case in ipairs(cases) do
     if case.hit and case.hit ~= case.row then
         CheckDestination(case, case.hit)
     end
+end
+-- Open the cold growth results in sequence so a stale group cannot satisfy both requests.
+for _, case in ipairs(growth) do
+    if case.scope == "mythicraid" then
+        for _, status in ipairs(cases) do
+            if status.scope == case.scope then
+                CheckDestination(status, status.row)
+                break
+            end
+        end
+    end
+    if case.preserve then assert(M.GroupEditor.CurrentScope() == case.scope, case.query) end
+    local db, row = M.EnsureDB(), case.row
+    local party, raid = db.gf_party.growth, db.gf_raid.growth
+    assert(api.OpenSearchTarget(row.key, case.query, row.label, nil, nil, row.exactTarget))
+    DrainTimers()
+    local ui = M.cache.gf_editor.editorUI
+    assert(M.activeKey == "gf_editor" and ui.scope == case.scope
+        and ui.inspectedSetting.savedKey == "gf_" .. case.scope .. ".growth", case.query)
+    assert(db.gf_party.growth == party and db.gf_raid.growth == raid, case.query)
 end
 -- A saved Raid spell has a scoped result even when Party has its own live preview of the same spec.
 if flavor == "Mainline" and locale == "enUS" then

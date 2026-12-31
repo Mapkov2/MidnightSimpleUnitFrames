@@ -1129,6 +1129,7 @@ local function AuraRoundingQuery(Has, normalized)
     end
     return not (Has("roundOther") or Has("health") or Has("resource") or Has("castbar") or Has("actionbars") or Has("classresources"))
 end
+local ScopedGrowthTarget
 function Data.NaturalQueryTarget(normalized)
     local q, lexicon = " " .. normalized .. " ", NaturalQueryLexicon()
     local function Has(kind) return NaturalWordMatch(q, lexicon[kind]) ~= nil end
@@ -1162,8 +1163,13 @@ function Data.NaturalQueryTarget(normalized)
     end
     -- A short, unqualified unit-size phrase is as clear as a full request.
     if not Has("request") and not (unit and size and not text and not detail and not resource) then return nil end
-    if group and not detail and not text and (Has("horizontal") or Has("vertical")) then
-        return { pageKey = "gf_layout", controlSuffix = Has("vertical") and ".field.growth.option.down" or ".field.growth.option.right" }
+    if group and not detail and not text then
+        local vertical = Has("vertical")
+        if vertical or Has("horizontal") then
+            local target = ScopedGrowthTarget(q, vertical)
+            if target then return target end
+            return { pageKey = "gf_layout", controlSuffix = vertical and ".field.growth.option.down" or ".field.growth.option.right" }
+        end
     end
     if size and text and not detail then
         if group then return { pageKey = "gf_layout" } end
@@ -1198,6 +1204,26 @@ local requestActions = KeySetFromWords [[
 local requestChanges = KeySetFromWords [[
     change set make adjust use put configure aendere aendern machen mache stelle einstellen benutzen verwenden konfiguriere konfigurieren
 ]]
+ScopedGrowthTarget = function(q, vertical)
+    -- Only a complete group direction request can override the active editor.
+    if q:find(" mythic plus party ", 1, true) then q = q:gsub(" mythic plus party ", " party ", 1) end
+    local scope
+    for word in q:gmatch("%S+") do
+        if word == "party" or word == "gruppe" or word == "raid" or word == "schlachtzug" then
+            if scope then return end
+            scope = word
+        elseif word == "side" or word == "horizontal" or word == "nebeneinander" then
+            if vertical then return end
+        elseif word ~= "vertical" and word ~= "untereinander" and not requestFiller[word] and not requestChanges[word] then
+            return
+        end
+    end
+    if scope == "party" or scope == "gruppe" then
+        return Data.CONTROL_QUERY_TARGETS[vertical and "party vertical growth" or "party horizontal growth"]
+    elseif scope then
+        return Data.CONTROL_QUERY_TARGETS[vertical and "raid vertical growth" or "raid horizontal growth"]
+    end
+end
 -- Query-only vocabulary. Do not copy these words into every indexed setting.
 -- Keep unrecognized qualifiers in the request, including in unspaced scripts.
 local function BuildQuestionWords()
