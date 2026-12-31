@@ -72,6 +72,100 @@ for mode = 1, 5 do
         end
     end
 end
+-- Only the fill endpoint comes from a visible following heal.
+if not arg[2] then
+    local frame, hp, heal, shield = Widget(), Widget(), Widget(), Widget()
+    frame.hpBar, frame.incomingHealBar, frame.absorbBar = hp, heal, shield
+    layout.EnsureHpGeometryHook(hp)
+    heal._msufShown, shield._msufShown = true, true
+    local points, first, target, edge, dx, dy
+    function shield:ClearAllPoints() natives, points = natives + 1, 0 end
+    function shield:SetPoint(point, ref, relative, x, y)
+        points = points + 1
+        first, target, edge, dx, dy = point, ref, relative, x, y
+    end
+    for _, mode in ipairs({ anchor.FOLLOW_HP, anchor.FOLLOW_HP_OVERFLOW }) do
+        for _, vertical in ipairs({ false, true }) do
+            for _, reverse in ipairs({ false, true }) do
+                frame._msufPredictionVertical, frame._msufPredictionHpReverse = vertical, reverse
+                local cross = vertical and "width" or "height"
+                local start = vertical and (reverse and "TOP" or "BOTTOM") or (reverse and "RIGHT" or "LEFT")
+                local finish = vertical and (reverse and "BOTTOM" or "TOP") or (reverse and "LEFT" or "RIGHT")
+                local function check(follow, height, offset, expected, shift)
+                    layout.LayoutBarIfNeeded(frame, shield, 2, mode, reverse, follow, height, offset, true)
+                    assert(target == (follow or hp).texture and points == (expected and 1 or 2), "shield span")
+                    if expected then
+                        assert(shield[cross] == expected and first == start and edge == finish, "shield endpoint")
+                    end
+                    assert(dx == (vertical and shift or 0) and dy == (vertical and 0 or shift), "shield center")
+                    local before = natives
+                    layout.LayoutBarIfNeeded(frame, shield, 2, mode, reverse, follow, height, offset, true)
+                    assert(natives == before, "unchanged shield layout touched widgets")
+                end
+                layout.LayoutBar(frame, heal, 1, mode, reverse, nil, 4, 6)
+                check(nil, 0, 0, nil, 0)
+                check(heal, 0, 0, hp[cross], -6)
+                local function resize(size, writes)
+                    hp[cross] = size
+                    local before = natives
+                    hp.sizeChanged(hp, hp.width, hp.height)
+                    if writes == 1 then
+                        assert(shield[cross] == size and points == 1 and target == heal.texture, "stale shield on HP resize")
+                        assert(first == start and edge == finish, "resize changed endpoint")
+                    end
+                    assert(natives == before + writes, "unexpected resize work")
+                end
+                local size = hp[cross]
+                -- Full and fixed thickness can match on re-enable, then diverge on resize.
+                local cached = natives
+                check(heal, size, 0, size, -6)
+                assert(natives == cached, "fixed sizing changed identical geometry")
+                resize(size + 5, 0)
+                assert(shield[cross] == size, "fixed shield grew after re-enable")
+                resize(size, 0)
+                check(heal, size, 0, size, -6)
+                cached = natives
+                check(heal, 0, 0, size, -6)
+                assert(natives == cached, "full sizing changed identical geometry")
+                resize(size + 5, 1)
+                resize(size + 5, 0)
+                resize(size, 1)
+                resize(0, 0)
+                layout.LayoutBar(frame, shield, 2, mode, reverse, heal, 0, 0)
+                resize(size + 3, 1)
+                local before = natives
+                check(heal, 0, 0, hp[cross], -6)
+                assert(natives == before, "resize left stale geometry")
+                shield._msufShown = false
+                resize(size, 0)
+                shield._msufShown = true
+                check(heal, 0, 0, size, -6)
+                frame.hpBar = Widget()
+                resize(size + 1, 0)
+                frame.hpBar = hp
+                heal._msufShown = false
+                resize(size + 2, 0)
+                heal._msufShown = true
+                resize(size + 3, 1)
+                -- Apply can switch to a fixed thickness equal to the current full size.
+                layout.LayoutBar(frame, shield, 2, mode, reverse, heal, size + 3, 0)
+                resize(size, 0)
+                check(heal, 7, -2, 7, -8)
+                resize(size + 1, 0)
+                assert(shield[cross] == 7, "fixed thickness followed HP size")
+                layout.LayoutBar(frame, heal, 1, mode, reverse, nil, 4, -3)
+                check(heal, 7, -2, 7, 1)
+                layout.LayoutBar(frame, heal, 1, mode, reverse, nil, 0, -3)
+                check(heal, 0, -2, nil, 1)
+                resize(size + 2, 0)
+                layout.LayoutBar(frame, heal, 1, mode, reverse, nil, 4, -3)
+                check(heal, 0, -2, hp[cross], 1)
+                check(nil, 0, -2, nil, -2)
+                resize(size, 0)
+            end
+        end
+    end
+end
 -- A layer-only repair on a clipped FOLLOW_HP bar keeps its existing anchor points.
 if not arg[2] then
     local frame = Widget()
