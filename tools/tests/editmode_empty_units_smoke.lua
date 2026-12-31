@@ -624,6 +624,27 @@ do
         Public("MSUF_Apply" .. family[3] .. "UnitframePreviewState")(on, "MSUF2_" .. family[1]:upper() .. (on and "_PAGE" or "_PAGE_OFF"))
         settle()
     end
+    for _, family in ipairs(FAMILIES) do
+        if family[1] == "arena" then
+            local oldMode, oldMage = db.arena.healthColorMode, db.classColors and db.classColors.MAGE
+            db.arena.healthColorMode = "class"
+            core.Public.Colors.SetClassColor("MAGE", 1, 0, 1)
+            Options(false)
+            Visit(family, false)
+            Page(family, true)
+            local f = core.UF.frames.arena1
+            assert(f._msufArenaPreviewForced and f:IsShown() and f.hpBar:IsShown() and not f.MSUFSpec.power.enabled)
+            assert(f.MSUFSpec.health.mode == "class" and f._msufUnitState.classToken == "MAGE")
+            local r, g, b = core.UF.Config.ClassColor("MAGE")
+            assert(r == 1 and g == 0 and b == 1, "Mage override missing from the class palette")
+            local hr, hg, hb, ha = f.hpBar:GetStatusBarColor()
+            assert(hr == r and hg == g and hb == b and ha == 1, "arena sample health ignored the Mage override")
+            local fr, fg, fb, fa = core.UF.ResolveArenaPreviewHealthColor(f, 0.65)
+            assert(fr == 0.85 and fg == 0.10 and fb == 0.10 and fa == 1, "missing arena class lost its hostile fallback")
+            Page(family, false)
+            db.arena.healthColorMode, db.classColors.MAGE = oldMode, oldMage
+        end
+    end
     local ROUTES = {
         { "the page preview", page = true },
         { "the page preview with Motion", page = true, motion = true },

@@ -76,6 +76,10 @@ local function ResolvePreviewHealthColor(frame, pct, classToken)
   end
 
   if classToken ~= nil then
+    if mode == "class" and classToken then
+      local r, g, b = UF.Config.ClassColor(classToken)
+      return r, g, b, 1
+    end
     local r, g, b = ArenaPreviewClassColor(classToken)
     return r, g, b, 1
   end
