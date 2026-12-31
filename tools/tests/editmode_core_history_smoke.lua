@@ -287,6 +287,48 @@ for _, flavor in ipairs(arg[2] and { arg[2] } or { "Mainline", "Forever", "Vanil
     Check(not ns.MSUF2.CaptureHistory and loads == 0, "entry parsed Options")
     Check(em.UnitPopup.Open("player") == true and em.UnitPopup.IsOpen(), "core-only popup did not open")
     em.UnitPopup.Close()
+    -- A drag selects Target without replacing the open popup through a click.
+    do
+        local movers, player = em.Movers, env.MSUF_DB.player
+        local oldTarget, oldClass = ns.UF.frames.target, env.MSUF_ClassPowerContainer
+        local oldPower, oldDetached = bar.powerBar, player.powerBarDetached
+        local function Region(y, height)
+            local frame = env.CreateFrame("Frame", nil, env.UIParent)
+            frame:SetSize(180, height)
+            frame.left, frame.bottom = 500, y
+            return frame
+        end
+        ns.UF.frames.target = Region(400, 40)
+        env.MSUF_ClassPowerContainer = Region(300, 10)
+        bar.powerBar, player.powerBarDetached = Region(250, 8), true
+        bar.powerBar._msufDetached = true
+        local wasShown = movers.IsShown()
+        movers.Show()
+        for _, key in ipairs({ "player", "classpower", "power_player" }) do
+            Check(em.Popups.Open(key), key .. ": popup did not open")
+            local button
+            for _, frame in ipairs(world.widgets.frames) do
+                if frame._onlyThisBtn and frame:IsShown() then button = frame._onlyThisBtn end
+            end
+            local owner, target = assert(movers.Get(key)), assert(movers.Get("target"))
+            movers.SelectDragged("target", em.Registry.Get("target"))
+            Check(button and em.Focus.GetPopupKey() == key and em.Focus.GetSelection() == "target",
+                key .. ": drag did not preserve the popup")
+            movers.SetSelectionOnly(true)
+            Check(target:IsShown() and not owner:IsShown(), key .. ": toolbar lost the dragged selection")
+            movers.SetSelectionOnly(false)
+            button:GetScript("OnClick")(button)
+            Check(movers.SelectionOnly() and em.Focus.GetSelection() == key and owner:IsShown() and not target:IsShown(),
+                key .. ": Only show this isolated the dragged frame instead of the popup owner")
+            button:GetScript("OnClick")(button)
+            Check(not movers.SelectionOnly() and target:IsShown() and owner:IsShown(), key .. ": isolation did not clear")
+            em.Popups.CloseAll()
+        end
+        ns.UF.frames.target, env.MSUF_ClassPowerContainer = oldTarget, oldClass
+        bar.powerBar, player.powerBarDetached = oldPower, oldDetached
+        if wasShown then movers.SyncAll() else movers.Hide() end
+        em.State.SetUnitKey("player")
+    end
     -- Use the same history calls as the release path of a unit drag.
     Check(em.Undo.BeginChange("unit", "player"), "drag history refused")
     local strategy = ns.EditModeKinds.unit
