@@ -991,6 +991,7 @@ function Picker.DefineContextList(panel)
     end
 
     panel.colorMode = T.Button(panel, "", 306, 24)
+    M.EditorShellPanels.SwitchButton(panel.colorMode)
     panel.colorMode:SetPoint("TOPLEFT", PICKER_PAD, -132)
     panel.colorMode._msuf2SkipHistoryCheckpoint = true
     panel.colorMode:SetScript("OnClick", function()
@@ -1183,7 +1184,9 @@ function Picker.DefineReadout(panel)
         local active = owner._msuf2GetColorMode()
         if self._modeKey == owner._msuf2ColorModeLabel and self._modeActive == active then return end
         self._modeKey, self._modeActive = owner._msuf2ColorModeLabel, active
-        self.colorMode:SetText(Tr(self._modeKey) .. ": " .. Tr(active and "On" or "Off"), true)
+        self.colorMode:SetText(Tr(self._modeKey), true)
+        self.colorMode.presence:SetChecked(active)
+        M.EditorShellPanels.PaintListSwitch(self.colorMode.presence, active, true)
     end
     function panel:RefreshColorReadout(syncColorSelect, r, g, b)
         if not self.owner then return end

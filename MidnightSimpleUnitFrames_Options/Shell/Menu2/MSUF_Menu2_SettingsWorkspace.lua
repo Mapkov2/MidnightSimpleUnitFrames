@@ -139,6 +139,21 @@ function Lists.Refused(why, value)
     return REFUSED[why] or "No spell found for this ID, link or name."
 end
 
+local function PaintSpellLine(line, entry, on)
+    line.entry = entry
+    line.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    M.Theme.SetTranslatedText(line.text, (tostring(entry.text or entry.id):gsub("%s*%(#%d+%)$", "")))
+    M.Theme.SetTranslatedText(line.id, entry.spellID and "#" .. entry.spellID or "")
+    line.act:SetShown(entry.on == nil)
+    if line.presence then line.presence:SetShown(entry.on ~= nil) end
+    if entry.on ~= nil then
+        line.presence:SetChecked(entry.on)
+        M.EditorShellPanels.PaintListSwitch(line.presence, entry.on, on)
+    end
+    W.SetControlEnabled(entry.on == nil and line.act or line.presence, on)
+    line:Show()
+end
+
 -- The list card of a part's Basics: the title with the count, a box that adds a typed spell, the entries with a remove button (or
 -- an On/Off button) each, and the button that opens the full tool (presets, live scan, search, order). SHOWN entries show until
 -- "Show all"; every write is one undo step named after the list and repaints the part.
@@ -197,7 +212,7 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
     list:SetSize(width, LINE)
     local function Line(index)
         local line = M.AuraControls.CompactSpellRow(list, index)
-        local act = Button(line, "", 62, T.controlHeights.buttonCompact, true)
+        local act = Button(line, "Remove", 62, T.controlHeights.buttonCompact, true)
         act._msuf2HeightRole = "buttonCompact"
         act:SetPoint("RIGHT", 0, 0)
         line.id = T.Font(line, "GameFontDisableSmall", "", T.colors.muted, "supporting")
@@ -205,12 +220,18 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
         T.StyleFontString(line.text, T.colors.text, 1, "supporting")
         -- The entry's name greys with its button.
         act._msuf2Title = line.text
-        act:SetScript("OnClick", function()
+        local function Change()
             local entry = line.entry
             if not CanWrite() then return end
             if entry.on == nil then Changed((source.write(source.remove, entry.id)))
             else Changed((source.write(source.set, entry.id, not entry.on))) end
-        end)
+        end
+        act:SetScript("OnClick", Change)
+        if source.switches then
+            -- Route both faces through the card action's existing history checkpoint.
+            local check = M.EditorShellPanels.ListSwitch(line, function() act:GetScript("OnClick")(act, "LeftButton") end)
+            check._msuf2Title = line.text
+        end
         line.text:SetPoint("RIGHT", line.id, "LEFT", -6, 0)
         line.text:SetJustifyH("LEFT")
         line.text:SetWordWrap(false)
@@ -263,14 +284,7 @@ local function BuildCard(ui, setting, source, ctx, row, width, Enabled)
             local line, entry = lines[index], index <= shown and entries[index]
             if entry then
                 line = line or Line(index)
-                line.entry = entry
-                line.icon:SetTexture(entry.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-                T.SetTranslatedText(line.text, (tostring(entry.text or entry.id):gsub("%s*%(#%d+%)$", "")))
-                T.SetTranslatedText(line.id, entry.spellID and "#" .. entry.spellID or "")
-                line.act:SetText(entry.on == nil and "Remove" or entry.on and "On" or "Off")
-                T.ApplyButtonRole(line.act, entry.on and "success" or "normal")
-                W.SetControlEnabled(line.act, on)
-                line:Show()
+                PaintSpellLine(line, entry, on)
             elseif line then
                 line:Hide()
             end
@@ -425,7 +439,7 @@ local function ShowList(ui)
     if ui.columns and ui.columns.listX > 0 then M.EditorShell.PlaceList(ui, ui.columns, 0) end
     local part = ui.partByKey[ui.inspectedKey]
     local label = ui.mod.adapter.PartLabel and ui.mod.adapter.PartLabel(part, scope) or part.label
-    M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  ›  " .. M.Tr(label or part.key))
+    M.Theme.SetTranslatedText(tool.title, M.Tr(ui.mod.spec.scopeLabels[scope]) .. "  â€º  " .. M.Tr(label or part.key))
     ui.inspector:Hide()
     ui.previewColumn:Hide()
     local frame = entry.wrapper

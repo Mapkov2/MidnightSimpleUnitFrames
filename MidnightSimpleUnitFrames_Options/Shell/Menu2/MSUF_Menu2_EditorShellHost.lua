@@ -187,6 +187,8 @@ local function FramePlace(ui, remembered)
     local place = own or not remembered and not ui.partForScope[ui.scope] and ui.fromFrame
     local part = place and ui.partByKey[place.part]
     local home = place and ui.homes.byKey[place.home]
+    -- A custom list can be a buff on one frame and a debuff on another. Follow its slot across the two categories.
+    if part and home and home.customTabs and not home.partSet[part] then home = ui.homes.primary[part] end
     if not (part and home and home.partSet[part]) then return end
     local adapter = ui.mod.adapter
     local setting
@@ -221,6 +223,7 @@ local function SetParts(ui)
     ui.parts, ui.partByKey, ui.searchRecords = parts, {}, {}
     -- An editor whose adapter has homes (the unit frames) lists those in place of its parts.
     ui.homes = ui.mod.adapter.Homes and ui.mod.adapter.Homes(ui.scope) or nil
+    ui.auraMask = ui.homes and ui.homes.auraMask
     for _, part in ipairs(parts) do ui.partByKey[part.key] = part end
     local remembered = ui.homes and M.UnitEditorHomes.RememberedPart(ui)
     if not ui.partByKey[ui.inspectedKey] then
@@ -260,6 +263,7 @@ function host.InitEditor(ui, spec, setScope)
     function ui:RefreshSelection()
         self.controlRevision = (self.controlRevision or 0) + 1
         self.refreshEditorControls = true
+        if self.homes and self.mod.id == "unitframes" then M.UnitEditorHomes.RefreshAuraTabs(self) end
         if self.onOnly or (self.query ~= "" and self.query and self.mod.adapter.IsAvailable) then self.matchesDirty = true end
         HeaderAction(self)
         self:Paint()
@@ -378,6 +382,8 @@ function host.Activate(ui)
             panels.List.Enter(ui)
             if ui.homes then M.UnitEditorHomes.RevealFolded(ui) end
         end
+        -- A minimized editor misses the visible page's refresh after a profile change.
+        if ui.auraMask then M.UnitEditorHomes.RefreshAuraTabs(ui, true) end
         if adapter.OnShow then adapter.OnShow(ui) end
         HeaderAction(ui)
         if ui.inspector and not M.EditorShell.RestoreLayout(ui) then ui:Paint() end

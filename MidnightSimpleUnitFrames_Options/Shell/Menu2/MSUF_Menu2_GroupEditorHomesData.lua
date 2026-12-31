@@ -50,7 +50,7 @@ Data.homes = {
         sections = { "+Format and color", "~Positions", "Left", "Center", "Right" },
     },
     {
-        key = "Buffs", sub = "Externals, my spells, corners", switch = "Buffs",
+        key = "Buffs", auraTabs = true, focus = "Buffs",
         tabs = {
             { label = "Buffs", parts = { "Buffs", "Auras" },
                 sections = { "+Show as", "+Show only", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown", "Stack count", "Duration bar",
@@ -75,7 +75,7 @@ Data.homes = {
         labels = { ["Show only"] = "Which buffs" },
     },
     {
-        key = "Debuffs", sub = "Which debuffs, order, icon look", switch = "Debuffs",
+        key = "Debuffs", auraTabs = true, focus = "Debuffs",
         tabs = {
             { label = "Debuffs", parts = { "Debuffs", "Auras" },
                 sections = { "+Show as", "+Show only", "Never show", "Blacklist", "Order", "~On the icon", "Cooldown", "Stack count", "Duration bar",

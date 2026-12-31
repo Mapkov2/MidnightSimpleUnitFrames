@@ -62,7 +62,18 @@ local function CheckPicker(where)
     panel:Finish(true)
     panel = nil
 end
+mw.env.MSUF_DB.player.showName = true
 local ui = Rows.Open(mw, "player")
+-- Composed switch labels must bypass the translation lookup on both new and pooled headings.
+for _, key in ipairs({ "Custom container 1", "Defensive Buffs", "Custom container 2", "Custom container 1" }) do
+    assert(ui:SelectPart(key, true))
+    mw:RunTimers()
+    local entry = ui.entries[2]
+    local title = ui.currentRows.disclosures[entry.heading].title:GetText()
+    local tab = M.UnitEditorHomes.Tab(ui, ui.homes.byKey.Buffs)
+    local expected = key == "Defensive Buffs" and M.Tr("Enable defensive buffs") or M.Format("Enable %s", M.Tr(tab.label))
+    assert(title == expected and not (M.missingLocaleKeys or {})[title], "translated heading looked up again: " .. title)
+end
 for _, home in ipairs(ui.homes) do
     M.UnitEditorHomes.Open(ui, home.key)
     mw:RunTimers()
@@ -128,6 +139,21 @@ local function Type(slider, typed, value, shown)
 end
 mw.env.MSUF_DB.boss.rangeFadeEnabled = true
 M.ShowPrompt = function() end
+mw.env.MSUF_DB.player.nameTextLayer = 0
+local layer = assert(Slider("player", function(setting) return setting.control == "menu2.uf_player.unit.text.advanced.nametextlayer" end))
+layer._msuf2RefreshFromModel()
+local low, high = layer:GetMinMaxValues()
+assert(low == 0 and high == 30 and layer._msuf2LayerShortcutButton and layer.editBox:GetText() == "Basis",
+    "a saved base placement must be distinct from Auto")
+Type(layer, "1", 1, "1")
+layer._msuf2RefreshFromModel()
+assert(layer:GetMinMaxValues() == 1)
+Type(layer, "Auto", 1, "1")
+local icon = assert(Slider("player", function(setting) return setting.control == "menu2.uf_player.unit.castbar.detail.msuf2_castbar_icon_layer" end))
+assert(icon.editBox:GetText() == "Auto" and icon._msuf2LayerShortcutButton)
+Type(icon, "30", 30, "30")
+Type(icon, "0", 30, "30")
+Type(icon, "Auto", 0, "Auto")
 local rate = Slider("boss", function(setting) return setting.control == "menu2.uf_boss.unit.range_fade.update_rate" end)
 assert(rate or client ~= "Mainline", "no update rate row")
 if rate then

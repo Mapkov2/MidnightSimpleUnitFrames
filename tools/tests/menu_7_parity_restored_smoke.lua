@@ -301,4 +301,204 @@ for family, targets in pairs(IndexTargets()) do
 end
 assert(found.link and found.inline, "the static index holds no searchable record of the aura workspace link or the inline text rows")
 assert(client == "Vanilla" or found.enable, "the static index holds no searchable record of the Enable Focus button")
-print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search): " .. client)
+-- A sidebar summary must never toggle all the tabs. Only each tab's own switch changes its display.
+do
+    local ui = Editor("player")
+    -- This test opens the page with open=false, without the window's OnShow history callbacks.
+    M.AttachRuntimeUI(true)
+    -- A folded section mirrors its first switch. Its real row keeps search, reset and the full label.
+    do
+        assert(M.UnitEditorHomes.Open(ui, "Power bar"))
+        mw:RunTimers()
+        local function Shortcut(name)
+            local id = "Power bar//" .. name
+            local frame = assert(ui.currentRows.disclosures[id], id)
+            assert(frame.presence and frame.presence:IsVisible() and not frame.open, "missing folded switch " .. name)
+            assert(not frame.value or not frame.value:IsShown(), "two values on " .. name)
+            return frame.presence
+        end
+        for _, name in ipairs({ "Gradient and gloss", "Border", "Detached: shape and place" }) do
+            local button = Shortcut(name)
+            local setting = button:GetParent().entry.first
+            local access = M.EditorSpecs.RowAccess(setting, "player")
+            local before = access.get()
+            assert(button:GetChecked() == before and button:IsEnabled(), name)
+            local steps = #M.historyUndo
+            Click(button)
+            assert(ui.homeKey == "Power bar" and access.get() ~= before and Shortcut(name):GetChecked() ~= before, name)
+            assert(#M.historyUndo == steps + 1, name .. " did not add exactly one undo step")
+            Click(Shortcut(name))
+            assert(access.get() == before, name)
+        end
+        local detached = Shortcut("Detached: shape and place")
+        if not detached:GetChecked() then
+            assert(not Shortcut("Detached: text"):IsEnabled())
+            Click(detached)
+            assert(Shortcut("Detached: text"):IsEnabled())
+            Click(Shortcut("Detached: shape and place"))
+        end
+    end
+    local function Summary(key, expected)
+        local home = ui.homes.byKey[key]
+        assert(home.auraTabs and not home.switchPart, key .. " still reports just one switch")
+        local row = assert(M.EditorShellPanels.List.ShowPart(ui, home.focusPart), key .. " sidebar row missing")
+        if not home.tabs[2] then
+            assert(row.presence and row.presence:IsShown() and row.presence:GetChecked() == (expected == M.Tr("On")), key)
+            assert(not row.countText or not row.countText:IsShown(), "count overlaps the switch")
+            return row
+        end
+        assert(row.hit.home == home and row.hit.noSwitch and not (row.presence and row.presence:IsShown()))
+        local text = row.countText:GetText()
+        assert(text == expected, key .. " expected " .. expected .. ", got " .. tostring(text))
+        return row
+    end
+    local function Switch(part, category, enabled)
+        assert(ui:Reveal(ui.scope, part.key, part.presence), "cannot reveal " .. part.key)
+        mw:RunTimers()
+        local home = ui.homes.byKey[category]
+        assert(ui.homeKey == category and M.UnitEditorHomes.Tab(ui, home).parts[1] == part, part.key .. " misrouted")
+        local first = home.tabs[2] and 2 or 1
+        assert(ui.entries[first].switch == part.presence, "missing top switch for " .. part.key)
+        if home.tabs[2] then
+            local strip = assert(ui.currentRows.widgets["tabs:" .. home.key])
+            assert(#strip.buttons == #home.tabs, "stale " .. category .. " tabs")
+            for i, button in ipairs(strip.buttons) do
+                local owner = home.tabs[i].parts[1]
+                local on = ui.mod.adapter.Presence(owner, ui.scope)
+                assert(button.tab == home.tabs[i] and button.auraOn == on and button.auraHole:IsShown() == not on,
+                    "wrong status on " .. owner.key)
+            end
+        end
+        local check = assert(ui.unitEditorWidgets[part.presence.key], "no switch for " .. part.key)
+        assert(check:IsVisible() and check:GetChecked() == enabled, part.key .. " displays the wrong state")
+        return check
+    end
+    local parts, adapter = ui.partByKey, ui.mod.adapter
+    local buffs, defensives = parts.Buffs, parts["Defensive Buffs"]
+    for _, tab in ipairs(ui.homes.byKey.Buffs.tabs) do
+        assert(adapter.SetPresence(tab.parts[1], "player", false))
+    end
+    ui:RefreshSelection()
+    Summary("Buffs", M.Tr("Off"))
+    -- A click on a covered row must bring its own switch back into a short viewport.
+    do
+        local scroll = ui.inspectorPanel
+        local height = scroll:GetHeight()
+        scroll:SetHeight(220)
+        assert(ui:SelectPart("Buffs", true))
+        World.OpenSections(ui)
+        mw:RunTimers()
+        scroll:SetVerticalScroll(ui.inspectorChild:GetHeight() - scroll:GetHeight())
+        M.EditorShellPanels.Inspector.PaintRows(ui)
+        assert(scroll:GetVerticalScroll() > scroll:GetHeight(), "test did not scroll the switch away")
+        local flash, previous = nil, M.Theme.PlayNeonFlash
+        M.Theme.PlayNeonFlash = function(target) flash = target end
+        for frame in pairs(ui.currentRows.visible) do
+            local cover = frame._msuf2OffCover
+            if cover and cover:IsVisible() and cover.targetPart == buffs then cover:Click() break end
+        end
+        M.Theme.PlayNeonFlash = previous
+        assert(flash and flash == ui.unitEditorWidgets[buffs.presence.key] and flash:IsVisible(), "wrong switch highlighted")
+        local top = flash:GetParent()._msuf2AtY - scroll:GetVerticalScroll()
+        assert(top >= 0 and top + flash:GetHeight() <= scroll:GetHeight(), "disabled row did not bring the switch back")
+        scroll:SetHeight(height)
+    end
+    Switch(defensives, "Buffs", false):Click()
+    mw:RunTimers()
+    Summary("Buffs", "1/5"):Click()
+    mw:RunTimers()
+    assert(not adapter.Presence(buffs, "player") and adapter.Presence(defensives, "player"), "overview changed the lanes")
+    Switch(buffs, "Buffs", false):Click()
+    mw:RunTimers()
+    Summary("Buffs", "2/5")
+    local function FrameState(enabled)
+        assert(adapter.SetPresence(ui.frameWhole, "player", enabled))
+        ui:RefreshSelection()
+        local row = Summary("Buffs", "2/5")
+        local c = enabled and M.Theme.colors.accent or M.Theme.colors.muted
+        local r, g, b = row.countText:GetTextColor()
+        assert(ui.frameOff == not enabled and r == c[1] and g == c[2] and b == c[3], "aura count ignored the frame switch")
+    end
+    FrameState(false)
+    FrameState(true)
+    Switch(defensives, "Buffs", true):Click()
+    mw:RunTimers()
+    Switch(buffs, "Buffs", true)
+    Summary("Buffs", "1/5")
+    local custom = parts["Custom container 1"]
+    Switch(custom, "Buffs", false):Click()
+    mw:RunTimers()
+    local kind
+    for _, s in ipairs(custom.settings) do if s.control:match("%.setup%.aura%-type$") then kind = s end end
+    local access = M.EditorSpecs.Access(assert(kind), "player")
+    assert(adapter.SetPresence(parts.Debuffs, "player", false))
+    access.write("DEBUFF")
+    mw:RunTimers()
+    ui:RefreshSelection()
+    assert(ui.homeKey == "Debuffs" and ui.inspectedKey == custom.key, "type change lost the custom tab")
+    Summary("Buffs", "1/4")
+    Summary("Debuffs", "1/2")
+    Switch(custom, "Debuffs", true)
+    assert(M.Undo(), "no undo for custom type")
+    mw:RunTimers()
+    assert(ui.homes.primary[custom].key == "Buffs", "undo left a custom list under Debuffs")
+    assert(ui.homeKey == "Buffs" and ui.inspectedKey == custom.key)
+    Summary("Buffs", "2/5")
+    Summary("Debuffs", M.Tr("Off"))
+    assert(M.Redo(), "no redo for custom type")
+    mw:RunTimers()
+    assert(ui.homes.primary[custom].key == "Debuffs", "redo left a custom list under Buffs")
+    assert(ui.homeKey == "Debuffs" and ui.inspectedKey == custom.key)
+    Summary("Debuffs", "1/2")
+    Switch(parts.Debuffs, "Debuffs", false):Click()
+    mw:RunTimers()
+    Summary("Debuffs", M.Tr("On"))
+    access.write("BUFF")
+    mw:RunTimers()
+    ui:RefreshSelection()
+    Switch(custom, "Buffs", true)
+    Click(Summary("Debuffs", M.Tr("On")).presence)
+    assert(not adapter.Presence(parts.Debuffs, "player") and adapter.Presence(custom, "player"))
+    Click(Summary("Debuffs", M.Tr("Off")).presence)
+    Switch(custom, "Buffs", true)
+    -- A parked editor misses profile writes. Another reader may update the shared list before the editor returns.
+    World.FireVisibilityScripts(ui.body)
+    local item = assert(M.UnitEditorAuraRows.StoredItem("player", 1))
+    for _, newKind in ipairs({ "DEBUFF", "BUFF" }) do
+        ui.body:Hide()
+        item.auraType = newKind
+        if newKind == "BUFF" then ui.mod.adapter.Homes("player") end
+        ui.body:Show()
+        local expected = newKind == "BUFF" and "Buffs" or "Debuffs"
+        assert(ui.homeKey == expected and ui.inspectedKey == custom.key, "reopen left the tab under " .. ui.homeKey)
+        assert(ui.homes.primary[custom] == ui.homes.byKey[expected] and ui.entries[2].switch == custom.presence)
+    end
+    ui = Editor("target")
+    assert(ui.auraMask == ui.homes.auraMask, "scope retained a different frame's custom types")
+    Switch(ui.partByKey["Dots on target"], "Debuffs", ui.mod.adapter.Presence(ui.partByKey["Dots on target"], "target"))
+    ui = Editor("gf_party")
+    do
+        local model = M.AurasParts.Model
+        assert(model.AddGroupBlacklistSpell("party", "debuff", 123456))
+        assert(ui:SelectPart("Debuffs", true))
+        ui:RefreshSelection()
+        for _, entry in ipairs(ui.entries) do
+            if entry.homeSection and entry.homeSection.name == "Never show" then
+                local frame = assert(ui.currentRows.disclosures[entry.heading])
+                local count = model.GroupBlacklistCount("party", "debuff")
+                assert(frame.value:IsShown() and frame.value:GetText() == M.Format(count == 1 and "%d spell" or "%d spells", count))
+                assert(not (frame.presence and frame.presence:IsShown()))
+            end
+        end
+        assert(model.RemoveGroupBlacklistSpell("party", "debuff", 123456))
+    end
+    for _, name in ipairs({ "Buffs", "Debuffs" }) do
+        local home = ui.homes.byKey[name]
+        assert(home.auraTabs and not home.switchPart, "group " .. name .. " has a misleading switch")
+        for _, tab in ipairs(home.tabs) do
+            local part = tab.parts[1]
+            Switch(part, name, ui.mod.adapter.Presence(part, ui.scope))
+        end
+    end
+end
+print("PASS restored 7.0 rows (Target inline text, Focus Target Enable, Icon Skins, Group Frames, Global Aura Appearance, search, player buff switches): " .. client)

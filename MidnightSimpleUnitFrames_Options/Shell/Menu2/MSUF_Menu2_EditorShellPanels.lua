@@ -365,6 +365,13 @@ local function ToggleHit(button)
     local row = button:GetParent()
     local ui = row.ui
     if M.IsConfigCombatLocked() or not row.hit or (row.hit.setting and not row.hit.switch) or not button:IsVisible() then return end
+    if row.entry and row.entry.summaryAccess then
+        if button:IsEnabled() then
+            W.PlayMenuClickSound()
+            M.UnitEditorHomes.ToggleSummary(ui, row.entry)
+        end
+        return
+    end
     local part, switch = row.hit.part, row.hit.switch
     local on = ui.mod.adapter.Presence(part, ui.scope, switch)
     if on == nil then return end
@@ -474,7 +481,7 @@ local function OnListSwitchLeave(self)
     self.hovered = nil
     PaintListSwitch(self, self.on, self.paintedEnabled, true)
 end
-local function ListSwitch(row)
+local function ListSwitch(row, click)
     local media = T.media
     local trackTex = media and (media.switchTrack or media.superellipse) or nil
     local knobTex = media and (media.switchKnob or media.sliderThumb or media.superellipse) or nil
@@ -491,7 +498,7 @@ local function ListSwitch(row)
     switch.hasPill = PrepareListSwitchTexture(switch.edge, trackTex) and PrepareListSwitchTexture(switch.track, trackTex)
     switch.hasKnob = PrepareListSwitchTexture(switch.knob, knobTex)
     switch:SetScript("OnMouseDown", T.CommitFocusedInput)
-    switch:SetScript("OnClick", ToggleHit)
+    switch:SetScript("OnClick", click or ToggleHit)
     switch:SetScript("OnEnter", OnListSwitchEnter)
     switch:SetScript("OnLeave", OnListSwitchLeave)
     switch:SetScript("OnHide", OnListSwitchLeave)
@@ -499,6 +506,18 @@ local function ListSwitch(row)
     return switch
 end
 Panels.ListSwitch, Panels.PaintListSwitch = ListSwitch, PaintListSwitch
+-- Leave the full label clickable and keep the owning button's input, tooltip and history handlers.
+function Panels.SwitchButton(button)
+    local check = ListSwitch(button)
+    check:EnableMouse(false)
+    check:SetScript("OnClick", nil)
+    local label = button._msuf2Label
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", button, "LEFT", 8, 0)
+    label:SetPoint("RIGHT", check, "LEFT", -6, 0)
+    label:SetJustifyH("LEFT")
+    return check
+end
 -- The parts list starts spacing.sm under its head: the filters (spacing.xs from the panel's top), spacing.xs, the search field (22).
 local LIST_ROW, FRAME_ROW, LIST_SEARCH = 24, 33, 2 * Space.xs + Heights.tab
 local LIST_TOP = LIST_SEARCH + 22 + Space.sm
@@ -691,7 +710,8 @@ local function PaintListRow(ui, row, hit, active, inPlace)
         SetActive(row, active)
     end
     local adapter, on = ui.mod.adapter, nil
-    if (hit.switch or not hit.setting) and not hit.noSwitch and adapter.Presence and adapter.SetPresence then
+    local singleAura = hit.home and hit.home.auraTabs and not hit.home.tabs[2]
+    if (hit.switch or not hit.setting) and (not hit.noSwitch or singleAura) and adapter.Presence and adapter.SetPresence then
         on = adapter.Presence(hit.part, ui.scope, hit.switch)
     end
     -- Keep off symbols and switches distinct. Only blocked options mute their labels.
@@ -2062,6 +2082,10 @@ local function SectionCount(frame, count)
 end
 -- A heading of the full list is a section (entry.section) and has the parts list's heading anatomy; every section with at least
 -- one row folds (entry.disclosure). A heading of Basics is a label.
+function Inspector.SetHeadingTitle(frame, entry)
+    if entry.localizedLabel then T.SetTranslatedText(frame.title, entry.label)
+    else frame.title:SetText(entry.label or entry.heading) end
+end
 local function InspectorHeading(ui, cache, entry)
     -- Sections keep their own frames, the table the editor tests read: a label of Basics may have the same name.
     local section, store = entry.section, cache.headers
@@ -2082,8 +2106,8 @@ local function InspectorHeading(ui, cache, entry)
     end
     if not frame then
         local role = ui.homes and not ui.homes.direct and ((entry.disclosure or entry.switch) and "editorLabel" or "editorSection")
-        frame = HeadingFrame(ui.inspectorChild, entry.label or entry.heading, role)
-        frame.heading = entry.heading
+        frame = HeadingFrame(ui.inspectorChild, "", role)
+        frame.heading = nil
         if not pool and (not entry.disclosure or not ui.homes) then frame.title:SetPoint("RIGHT", frame, "RIGHT", section and -24 or 0, 1) end
         frame.title:SetWordWrap(false)
         if ui.homes and not ui.homes.direct then frame:SetHeight(HOME_HEAD_SLOT - HEAD_AIR - HEAD_BELOW)
@@ -2099,7 +2123,7 @@ local function InspectorHeading(ui, cache, entry)
     store[entry.heading] = frame
     if frame.entry ~= entry then
         if frame.sharedFold then frame._msuf2PartOffDimmed = nil end
-        if frame.heading ~= entry.heading then frame.title:SetText(entry.label or entry.heading) end
+        if frame.heading ~= entry.heading then Inspector.SetHeadingTitle(frame, entry) end
         frame.heading, frame.valueRevision, frame.entry = entry.heading, nil, entry
     end
     local folds = entry.disclosure or false
@@ -2380,7 +2404,7 @@ local function RestoreHeading(frame, entry, ui)
     if frame.entry == entry then return end
     frame.entry, frame.heading, frame.paintedFor = entry, entry.heading, entry
     frame.valueRevision, frame.paintedRev, frame.paintedWrite = nil, nil, nil
-    frame.title:SetText(entry.label or entry.heading)
+    Inspector.SetHeadingTitle(frame, entry)
     if not entry.disclosure and not entry.switch then
         SetFolds(frame, false, entry.section)
     elseif frame.switchShown or entry.switch then

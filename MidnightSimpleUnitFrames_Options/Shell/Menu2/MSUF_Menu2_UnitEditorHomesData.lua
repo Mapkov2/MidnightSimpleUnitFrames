@@ -82,34 +82,22 @@ Data.homes = {
         switches = { ["Mouseover and fade"] = "powerTextMouseover" },
     },
     {
-        key = "Buffs", sub = "Defensive buffs, custom lists", switch = "Buffs",
+        key = "Buffs", auraTabs = true, customSections = sections1,
         tabs = {
-            { label = "Buffs", parts = { "Buffs" }, filterTitle = "Which buffs", sections = sections1,
-            },
-            { label = "Defensive", parts = { "Defensive Buffs" }, sections = sections1,
-            },
-            { label = "Custom 1", parts = { "Custom container 1" }, sections = sections1,
-            },
-            { label = "Custom 2", parts = { "Custom container 2" }, sections = sections1,
-            },
-            { label = "Custom 3", parts = { "Custom container 3" }, sections = sections1,
-            },
+            { label = "Buffs", parts = { "Buffs" }, filterTitle = "Which buffs", sections = sections1 },
+            { label = "Defensive", parts = { "Defensive Buffs" }, sections = sections1 },
         },
         switches = { ["Cooldown"] = "showcooldownswipe", ["Stack count"] = "showstackcount", ["Duration bar"] = "showdurationbar" },
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
     },
     {
-        key = "Debuffs", sub = "Which debuffs, order, icon look", switch = "Debuffs",
+        key = "Debuffs", auraTabs = true, customSections = sections2,
         tabs = {
-            { label = "Debuffs", parts = { "Debuffs" }, filterTitle = "Which debuffs", sections = sections2,
-            },
+            { label = "Debuffs", parts = { "Debuffs" }, filterTitle = "Which debuffs", sections = sections2 },
+            { label = "My dots", parts = { "Dots on target" }, sections = sections2 },
         },
         switches = { ["Cooldown"] = "showcooldownswipe", ["Stack count"] = "showstackcount", ["Duration bar"] = "showdurationbar" },
         styles = { ["Show as"] = "pick", ["Show only"] = "chips" },
-    },
-    {
-        key = "My dots", sub = "Tracked spells, pandemic, order", switch = "Dots on target",
-        sections = sections2,
     },
     {
         -- Keep preview and reset on Dispel even though the border section borrows its rows from Borders and highlights.
@@ -615,29 +603,29 @@ rules["Texture layer"] = {
 rules["Texture 2"] = rules["Texture layer"]
 rules["Texture 3"] = rules["Texture layer"]
 rules["Dots on target"] = {
-    ["My dots/Spells"] = "aura_lists.card",
-    ["My dots/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
+    ["Debuffs/Spells"] = "aura_lists.card",
+    ["Debuffs/Icon look"] = "auras.custom-container.appearance.animate-new-icons auras.custom-container.appearance.dispel-type-border "
         .. "auras.custom-container.appearance.icon-zoom auras.custom-container.appearance.opacity auras.custom-container.appearance.pandemic.color "
         .. "auras.custom-container.appearance.style-padding auras.custom-container.appearance.tooltip auras.custom-container.custom4.dots.add "
         .. "auras.custom-container.custom4.dots.custom-id.add auras.custom-container.effect.color "
         .. "auras.custom-container.effect.only-during-pandemic-window auras.custom-container.effect.opacity auras.custom-container.effect.priority "
         .. "auras.custom-container.effect.thickness auras.custom-container.layout.iconheightpercent auras.unit-workspace.open-aura-style",
-    ["My dots/Cooldown"] = "auras.custom-container.appearance.cooldown-anchor auras.custom-container.appearance.cooldown-swipe "
+    ["Debuffs/Cooldown"] = "auras.custom-container.appearance.cooldown-anchor auras.custom-container.appearance.cooldown-swipe "
         .. "auras.custom-container.appearance.cooldown-text auras.custom-container.appearance.cooldowndecimalseconds "
         .. "auras.custom-container.appearance.cooldownsize auras.custom-container.appearance.cooldownx auras.custom-container.appearance.cooldowny "
         .. "auras.custom-container.appearance.swipe-direction auras3_styling.auras.style.appearance.round-up-duration-text",
-    ["My dots/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
+    ["Debuffs/Duration bar"] = "auras.custom-container.appearance.@duration-bar duration-direction duration-display duration-position "
         .. "durationbarheight",
-    ["My dots/Pandemic"] = "auras.custom-container.appearance.@pandemic.blend pandemic.border-opacity pandemic.enabled pandemic.style "
+    ["Debuffs/Pandemic"] = "auras.custom-container.appearance.@pandemic.blend pandemic.border-opacity pandemic.enabled pandemic.style "
         .. "pandemic.tint-opacity pandemicpadding pandemicthickness",
-    ["My dots/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
-    ["My dots/Order"] = "auras.custom-container.custom4.ordering.@debuff-sort-method sort-direction",
-    ["My dots/Set up"] = "auras.custom-container.@custom4.setup.reset target-dots.auto-blacklist-debuffs target-dots.enabled "
+    ["Debuffs/Stack count"] = "auras.custom-container.appearance.@stack-anchor stack-count stacksize stackx stacky",
+    ["Debuffs/Order"] = "auras.custom-container.custom4.ordering.@debuff-sort-method sort-direction",
+    ["Debuffs/Set up"] = "auras.custom-container.@custom4.setup.reset target-dots.auto-blacklist-debuffs target-dots.enabled "
         .. "target-dots.portrait-cooldown-text target-dots.portrait-icon target-dots.portrait-max-icons target-dots.portrait-position-when-disabled",
-    ["My dots/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow "
+    ["Debuffs/Rows and place"] = "auras.custom-container.@effect.layer layout.anchor layout.growth layout.layer layout.max layout.perrow "
         .. "layout.size layout.spacing",
-    ["My dots/Glow effect"] = "auras.custom-container.effect.type",
-    ["My dots/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
+    ["Debuffs/Glow effect"] = "auras.custom-container.effect.type",
+    ["Debuffs/Never show"] = "auras.custom-container.filters.@hide-permanent max-duration",
 }
 rules["status:eliteicon"] = {
     ["Status icons/eliteicon"] = "unit.status.@placement.msuf2_status_layer selected.anchor selected.customicon selected.enabled selected.reset "

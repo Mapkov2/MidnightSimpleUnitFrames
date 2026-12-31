@@ -363,6 +363,8 @@ local function StoredItem(unit, index)
     return record and record.items and record.items[index]
 end
 
+Aura.StoredItem = StoredItem
+
 local function CustomType(setting)
     local value = setting.prepareValue
     local index, tool = (value or ""):match("^custom([123])_(%a+)$")
