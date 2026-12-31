@@ -645,6 +645,64 @@ Case("solo raid border ownership", function()
     GF.RefreshHeaderLayout("raid")
     Check("raid", 4)
 end)
+Case("collapsed raid block releases its ready-check binding", function()
+    local answers = {}
+    local raid = Harness.New(root, flavor, { nativeLayout = true, beforeBoot = function(world)
+        local env = world.env
+        env.MAX_BOSS_FRAMES = 5
+        env.UnitPowerMax = function() return 100 end
+        env.TotemFrame = env.CreateFrame("Frame", "TotemFrame", env.UIParent)
+        env.GetReadyCheckStatus = function(unit) return answers[unit] end
+        local roster = env.GetRaidRosterInfo
+        env.GetRaidRosterInfo = function(index)
+            local name, rank, group, level, class, file, zone, online = roster(index)
+            if name then return name, rank, index == 5 and 2 or group, level, class, file, zone, online, false, nil, false, "DAMAGER" end
+        end
+    end })
+    local gf = raid.GF
+    local conf = gf.GetConf("raid")
+    conf.enabled, conf.preserveRaidGroups, conf.collapseEmptyGroups, conf.sortMode = true, true, true, "ROLE"
+    raid:SetRaid(5, { 2, 3, 4 })
+    local function SortAcrossRaid(across)
+        conf.sortRolesAcrossRaid = across
+        raid.core.ApplyService.RequestGroup("raid", "rebuild", "GF_PAGE")
+        raid:RunDeferred(40)
+    end
+    local function VisibleMember(block)
+        local header = assert(gf.raidGroupHeaders[block])
+        assert(header:IsShown())
+        for _, child in ipairs(raid:Children(header)) do
+            if child:GetAttribute("unit") == "raid5" and child:IsShown() then return child._msufVisualFrame or child end
+        end
+        error("raid5 missing from block " .. block)
+    end
+    SortAcrossRaid(false)
+    local original = VisibleMember(2)
+    assert(gf.FrameForUnit("raid5") == original)
+    SortAcrossRaid(true)
+    local current = VisibleMember(1)
+    assert(not gf.raidGroupHeaders[2]:IsShown() and current ~= original)
+    answers.raid3, answers.raid5 = "waiting", "waiting"
+    raid:Event("READY_CHECK", "Name-raid1", 30)
+    local icon = current.readyCheckIcon
+    local waiting = assert(icon:GetTexture())
+    assert(icon:IsShown() and current._msufReadyResponse == "waiting")
+    answers.raid5 = "ready"
+    raid:Event("READY_CHECK_CONFIRM", "raid5", true)
+    assert(icon:IsShown() and icon:GetTexture() ~= waiting and current._msufReadyResponse == "ready",
+        "raid5 still waiting on the visible block after confirmation")
+    assert(gf.FrameForUnit("raid3")._msufReadyResponse == "waiting")
+    assert(not gf.frames[original] and gf.FrameForUnit("raid5") == current)
+    raid:Event("READY_CHECK_FINISHED")
+    answers = {}
+    raid.widgets:AdvanceTime(30)
+    raid:RunDeferred(40)
+    local did, ok = gf.RefreshUnitBindings("raid")
+    assert(did and ok and not gf.frames[original] and gf.FrameForUnit("raid5") == current)
+    SortAcrossRaid(false)
+    assert(VisibleMember(2) == original and gf.FrameForUnit("raid5") == original)
+    assert(#raid.eventErrors == 0 and #raid.callMethodErrors == 0 and #raid.violations == 0)
+end)
 assert(reports == 0, "unexpected report: " .. tostring(lastReport))
 assert(#h.violations == 0, "protected writes")
 print("PASS group_outer_refresh_contract " .. flavor .. ": real layout/visual/regen/priority refreshes")

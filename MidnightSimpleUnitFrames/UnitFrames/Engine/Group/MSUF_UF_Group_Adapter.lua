@@ -1067,14 +1067,18 @@ local function RunHeaderScan(_, _, batch, key, kind)
     turnResult = false
     return
   end
-  local grouped = key == "raid" and first._msufRaidGroupIndex
   local found, failed = false, false
-  for i = 1, grouped and first._msufRaidGroupCount or 1 do
-    local header = grouped and GF.raidGroupHeaders[i] or first
-    if header then
-      local applied, partial = ScanChildList(kind, header:GetChildren())
-      found, failed = applied or found, partial or failed
+  if key == "raid" and first._msufRaidGroupIndex then
+    for i = 1, first._msufRaidGroupCount do
+      local header = GF.raidGroupHeaders[i]
+      -- Retired blocks can retain old secure unit tokens until they are shown again.
+      if header and header._msufPreservedGroupAllowed == true then
+        local applied, partial = ScanChildList(kind, header:GetChildren())
+        found, failed = applied or found, partial or failed
+      end
     end
+  else
+    found, failed = ScanChildList(kind, first:GetChildren())
   end
   batch.failed = failed
   turnResult = found and not failed
