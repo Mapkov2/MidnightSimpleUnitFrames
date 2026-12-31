@@ -516,14 +516,17 @@ function Stage.RenderSpellIndicators(st, env)
                 local legacyEffect = not engineEffects and EffectShown(item.frameEffect)
                 if legacyEffect then ApplySpellEffectPreview(env, handle, item.frameEffect)
                 else HideSpellEffectPreview(env, handle) end
-                if not shown and (visual._frameEffectOwner or legacyEffect) then
+                if not shown and legacyEffect then
                     handle:SetSize(1, 1)
                     if handle._label then handle._label:Hide() end
                     st.LayoutHandle(handle, "CENTER", 0, 0, "CENTER")
                 end
-                if shown or visual._frameEffectOwner or legacyEffect then
+                if shown or legacyEffect then
                     active[handle._msufSpellIndicatorPreviewKey] = handle
                     selectedDrawn = selectedDrawn or selected
+                elseif selected and visual._frameEffectOwner then
+                    -- The engine paints the frame effect without a movable visual.
+                    selectedDrawn = true
                 end
             end
         end

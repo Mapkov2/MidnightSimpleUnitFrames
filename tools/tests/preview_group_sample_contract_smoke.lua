@@ -295,4 +295,80 @@ if flavor == "Forever" and mode == nil then
     box:Refresh("SETTINGS")
     assert(not mock._msufBuffCoverage:IsShown(), "buff coverage survived disable")
 end
+if mode == nil and (flavor == "Mainline" or flavor == "Forever") then
+    -- Exercise the live inspector and keyboard path apart from the sample-only scene above.
+    local editor = MenuWorld.Open(root, flavor, { keepFlush = true })
+    local gf, menu, input = editor.core.GF, editor.M, editor.env
+    input.GetCurrentKeyBoardFocus = function() return nil end
+    local function Up() return false end
+    input.IsShiftKeyDown, input.IsControlKeyDown, input.IsAltKeyDown = Up, Up, Up
+    gf.EnsureDB()
+    gf.GetConf("party").enabled = true
+    gf.InvalidateCompiledSpecs("party")
+    local ui = assert(menu.GroupEditor.Open("party"))
+    ui.body:SetSize(1250, 540)
+    ui.inspectorPanel:SetSize(380, 470)
+    ui:Layout()
+    editor:RunTimers()
+    assert(ui:SelectPart("Spell indicators", true, nil, "all"))
+    editor:RunTimers()
+    local preview, part = ui.groupBox, ui.partByKey["Spell indicators"]
+    preview._stage:SetSize(600, 220)
+    assert(ui.mod.adapter.SetPresence(part, "party", true))
+    ui:RefreshSelection()
+    editor:RunTimers()
+    local function Choose(path, value)
+        for _, row in ipairs(part.settings) do
+            if row.control == "menu2.gf_auras.group.spell." .. path then
+                assert(ui:Reveal("party", "Spell indicators", row))
+                editor:RunTimers()
+                local widget = assert(ui.unitEditorWidgets[row.key])
+                assert(widget:IsVisible() and widget._msuf2Enabled ~= false)
+                widget:SetValue(value)
+                widget._msuf2OnValueChanged(value)
+                ui:RefreshSelection()
+                editor:RunTimers()
+                return
+            end
+        end
+        error("missing spell setting " .. path)
+    end
+    local spec = flavor == "Forever" and "ClassicDruid" or "RestorationDruid"
+    Choose("spec", spec)
+    local key = assert(preview:GetScript("OnKeyDown"))
+    local function Saved()
+        return gf.GetConf("party").spellIndicators.specs[spec].Rejuvenation
+    end
+    local function TabToSpell()
+        for i = 1, #preview._handleList + 1 do
+            key(preview, "TAB")
+            editor:RunTimers()
+            local handle = preview._selectedHandle
+            local item = handle and handle._cfgSpellItem
+            if item and item.specKey == spec and item.auraName == "Rejuvenation" then return handle end
+        end
+    end
+    Choose("selected.frame.type", "border")
+    Choose("selected.placed.type", "none")
+    local scene = preview._msufGFScene.scene
+    assert(scene.selectedSpellSpecKey == spec and scene.selectedSpellAuraName == "Rejuvenation"
+        and not scene.previewAllSpecSpellIcons)
+    local visual = assert(scene.mock._cell._msufGFSpellIndicatorPreviews[1])
+    assert(Saved().placed == false and Saved().frame.type == "border")
+    assert(not visual:IsShown() and visual._frameEffectOwner:IsShown(), "missing frame-only border")
+    local stop = TabToSpell()
+    if stop then key(preview, "RIGHT") end
+    assert(Saved().placed == false, "Tab then Right recreated the disabled Rejuvenation icon")
+    assert(not stop, "frame-only Rejuvenation has a Tab stop")
+    Choose("selected.placed.type", "icon")
+    assert(TabToSpell(), "visible Rejuvenation is unreachable by Tab")
+    local placed = Saved().placed
+    local x = placed.x or 0
+    key(preview, "RIGHT")
+    editor:RunTimers()
+    assert(Saved().placed == placed and placed.type == "icon" and placed.x == x + 1,
+        "Right did not move the existing Rejuvenation icon")
+    Choose("selected.placed.type", "none")
+    assert(Saved().placed == false and not TabToSpell(), "previously selected icon remained interactive")
+end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))
