@@ -410,6 +410,11 @@ function Stage.BindSpellDrop(st)
         local current = SpellPlacedForHandle(dropHandle, false) or {}
         local drawn = box._msufGFRenderState.CompiledSpec(kind).spellIndicators
         local iconHeight, barWidth = st.MSUF.GF.GetSpellPlacedSize(current, drawn.iconScale)
+        if current.type == "bar" and MSUF.Client.IsRetail then
+            -- Match CompileSlot before preview zoom. Classic uses independent bar dimensions.
+            iconHeight = math.min(256, max(1, iconHeight))
+            barWidth = math.min(384, max(iconHeight, barWidth))
+        end
         local iconWidth = current.type == "bar" and barWidth or iconHeight
         local previewScale = tonumber(box._mockScale) or tonumber(box._mockAutoScale) or 1
         if previewScale <= 0 then previewScale = 1 end

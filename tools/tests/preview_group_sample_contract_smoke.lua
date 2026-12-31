@@ -441,4 +441,48 @@ if mode == nil then
     colors.ColorsSetPainterCategory(previous)
     Settle()
 end
+if not mode and (flavor == "Mainline" or flavor == "Forever") then
+    local GF = mw.core.GF
+    local spec = flavor == "Forever" and "ClassicDruid" or "RestorationDruid"
+    local placed = { type = "bar", size = 24, barWidth = 8, anchor = "TOPLEFT", x = 0, y = 0 }
+    local entry = { enabled = true, onlyOwn = true, placed = placed }
+    conf.spellIndicators = { enabled = true, spec = spec, specs = { [spec] = { Rejuvenation = entry } } }
+    GF.InvalidateCompiledSpecs("party")
+    local ctx = { width = 760, key = "gf_layout" }
+    local editor = M.GroupPreview.CreateNative(env.UIParent, ctx, { smartEditor = true })
+    M.GroupPreview.RegisterNative(editor, ctx)
+    editor:Show()
+    editor._stage:SetSize(600, 220)
+    editor._manualZoom = 1
+    local cx, cy
+    env.GetCursorPosition = function() return cx, cy end
+    local function Drop(scale, width, anchor, drawnWidth)
+        conf.spellIndicators.iconScale, placed.barWidth = scale, width
+        GF.InvalidateCompiledSpecs("party")
+        GF.SpellIndicators.InvalidateRuntimeCaches()
+        editor:Refresh("SETTINGS")
+        local mock = editor._mock
+        assert(editor._mockScale == 1 and mock:GetWidth() == mock._cell:GetWidth())
+        local right = anchor == "TOPRIGHT"
+        local x, y = right and mock:GetWidth() - 10 or 10, mock:GetHeight() - 6
+        cx, cy = (mock:GetLeft() + x) * mock:GetEffectiveScale(), (mock:GetBottom() + y) * mock:GetEffectiveScale()
+        assert(M.GroupPreview.DropSpellIndicatorAtCursor(spec, "Rejuvenation"))
+        mw:RunTimers()
+        editor:Refresh("SETTINGS")
+        local visual = assert(mock._cell._msufGFSpellIndicatorPreviews[1])
+        local _, handle = visual:GetPoint(1)
+        assert(visual:IsShown() and handle._msufEngineVisual == visual and handle._cfgSpellItem.auraName == "Rejuvenation")
+        local point = handle._msufEngineGeometry.points[1]
+        assert(point[1] == anchor and point[2] == mock._cell and point[3] == anchor and placed.anchor == anchor)
+        assert(point[4] == placed.x and point[5] == placed.y and placed.barWidth == width and visual:GetWidth() == drawnWidth)
+        local centerX = point[4] + (right and mock:GetWidth() - drawnWidth / 2 or drawnWidth / 2)
+        assert(centerX == x and point[5] + mock:GetHeight() - visual:GetHeight() / 2 == y,
+            "dropped spell bar missed cursor at " .. anchor .. " width " .. width .. " scale " .. scale)
+    end
+    Drop(200, 54, "TOPLEFT", 108)
+    Drop(200, 24, "TOPLEFT", 48)
+    Drop(200, 8, "TOPLEFT", 48)
+    Drop(100, 8, "TOPLEFT", 24)
+    Drop(200, 8, "TOPRIGHT", 48)
+end
 print("preview_group_sample_contract_smoke: PASS " .. flavor .. " " .. (mode or "all"))
