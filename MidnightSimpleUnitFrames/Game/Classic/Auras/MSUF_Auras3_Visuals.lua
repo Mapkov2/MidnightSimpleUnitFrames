@@ -173,6 +173,23 @@ function V.SharedIconStyle(shared, scope, appearanceKind, lane)
     return compiled
 end
 
+local function BarOnly(cfg)
+    return cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
+end
+
+local function FinishIconLane(lane)
+    if not BarOnly(lane) then return lane end
+    -- ApplyIndicatorVisual treats every other value as an icon.
+    local visual = lane.visual
+    if visual ~= "square" and visual ~= "bar" and visual ~= "number" and visual ~= "none" then
+        -- These textures are siblings of the hidden icon, not children.
+        lane.showDispelTypeBorder, lane.showDispelTypeSymbol = false, false
+        if lane.showStealableMarker then lane.showStealableMarker = false end
+        if lane.ownHighlight then lane.ownHighlight = false end
+    end
+    return lane
+end
+
 --- prefix names the lane's own layout keys; appearanceKind (default prefix)
 --- names its Appearance shape and icon style.
 local function Enrich(lane, layout, shared, prefix, portraitShape, scope, appearanceKind)
@@ -197,7 +214,7 @@ local function Enrich(lane, layout, shared, prefix, portraitShape, scope, appear
     lane.buttonHeight = lane.buttonHeight or lane.size
     lane.stepX = lane.stepX or lane.step
     lane.stepY = lane.stepY or lane.buttonHeight + lane.spacing
-    return lane
+    return FinishIconLane(lane)
 end
 
 function V.EnrichUnitLane(lane, layout, sharedLayout, shared, kind, frameSpec)
@@ -258,7 +275,7 @@ function V.EnrichCustomLane(lane, entry, frameSpec)
     lane.durationBarDirection = tostring(placed.durationBarDirection or "REMAINING"):upper()
     lane.iconStyle = V.SharedIconStyle(shared, lane.unit, appearanceKind, lane)
     lane.classicVisualStyle = true
-    return lane
+    return FinishIconLane(lane)
 end
 
 --- Shaped dispel-border geometry only: ring texture, texcoords and anchors.
@@ -291,10 +308,6 @@ function A3.ApplyAuraDispelPreview(border, icon, size, mode, shape)
     border:SetVertexColor(0.20, 0.60, 1.00, 1)
     border:Show()
     return true
-end
-
-local function BarOnly(cfg)
-    return cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
 end
 
 function V.ApplyButtonLayout(lane, button)

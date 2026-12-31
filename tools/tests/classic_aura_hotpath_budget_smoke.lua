@@ -387,6 +387,67 @@ local function CheckPlayerFirst(scope, kind, mode, expected, reverse)
     assert(lane.visibleByID[lane[1].auraInstanceID] == 1)
 end
 
+local function CheckBarOnly()
+    local db = MSUF_DB.auras3
+    local layout = { showBuffs = true, showDebuffs = true, buffShowStealable = true,
+        buffStealableStyle = "BORDER_ICON", debuffTypeBorderMode = "SYMBOL" }
+    db.perUnit.target.layoutShared = layout
+    db.shared.highlightOwnBuffs = true
+    local steal = Aura(true, { isStealable = true })
+    local own = Aura(true, { sourceUnit = "player", isFromPlayerOrPlayerPet = true, mine = true })
+    local magic = Aura(false, { dispelName = "Magic" })
+    local custom = Aura(false, { dispelName = "Magic" })
+    world.target, world.party1 = { steal, own, magic, custom }, { magic }
+    InvalidateSlots()
+    local placed = { debuffTypeBorderMode = "SYMBOL" }
+    local item = { enabled = true, auraType = "DEBUFF", spellIDs = { custom.spellId }, placed = placed }
+    db.customContainers = { perUnit = { target = { items = { item } } } }
+    local target = NewFrame("target", {})
+    local group = { enabled = true, showDebuffs = true, debuffDispelBorderMode = "SYMBOL" }
+    local party = NewFrame("party1", { scope = "group", auras = group }, "party")
+    local function Shown(region) return region ~= nil and region:IsShown() end
+    local function Check(lane, data, icon, bars, first, second)
+        local button = lane[assert(lane.visibleByID[data.auraInstanceID], lane.config.kind)]
+        assert(button:IsShown() and Shown(button.Icon) == icon and Shown(button._msufA3DurationBar) == bars, lane.config.kind)
+        assert(Shown(button[first]) == icon, first)
+        if second then assert(Shown(button[second]) == icon, second) end
+    end
+    local function Display(mode, bars)
+        local icon = not bars or mode == "OVERLAY"
+        layout.buffShowDurationBar, layout.debuffShowDurationBar = bars, bars
+        layout.buffDurationBarDisplay, layout.debuffDurationBarDisplay = mode, mode
+        group.debuffShowDurationBar, group.debuffDurationBarDisplay = bars, mode
+        placed.showDurationBar, placed.durationBarDisplay = bars, mode
+        namespace.MSUF_Auras3.InvalidateUnitRuntimeConfig("target")
+        namespace.MSUF_Auras3.InvalidateGroupRuntimeConfig("party")
+        Apply(target)
+        Apply(party)
+        local lanes = target._msufA3State.lanes
+        Check(lanes.buff, steal, icon, bars, "_msufA3ClassicStealableBorder", "_msufA3ClassicStealableIcon")
+        Check(lanes.buff, own, icon, bars, "_msufA3OwnHighlight")
+        for _, lane in ipairs({ lanes.debuff, lanes.custom1, party._msufA3State.lanes.debuff }) do
+            Check(lane, lane == lanes.custom1 and custom or magic, icon, bars, "_msufA3DispelOverlay", "_msufA3DispelTypeSymbol")
+        end
+    end
+    Display("OVERLAY", true)
+    Display("BAR_ONLY", true)
+    for _, visual in ipairs({ "square", "bar", "number", "none" }) do
+        placed.type = visual
+        namespace.MSUF_Auras3.InvalidateUnitRuntimeConfig("target")
+        Apply(target)
+        local cfg = target._msufA3State.lanes.custom1.config
+        assert(cfg.visual == visual and cfg.showDispelTypeBorder and cfg.showDispelTypeSymbol, visual)
+    end
+    for _, visual in ipairs({ "icon", "", "icons", "icon" }) do
+        placed.type = visual
+        Display("OVERLAY", true)
+        Display("BAR_ONLY", true)
+        Display("OVERLAY", true)
+        assert(placed.type == visual)
+    end
+    Display("BAR_ONLY", false)
+end
+
 if arg[2] then
     for _, scope in ipairs({ "target", "party1", "custom1" }) do
         for _, kind in ipairs({ "buff", "debuff" }) do
@@ -398,6 +459,7 @@ if arg[2] then
             CheckPlayerFirst(scope, kind, "NAME", "TBRP", true)
         end
     end
+    CheckBarOnly()
     print(flavor, "Classic aura behavior: ok")
     return
 end
