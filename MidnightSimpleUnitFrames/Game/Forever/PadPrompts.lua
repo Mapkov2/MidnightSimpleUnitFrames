@@ -33,6 +33,8 @@ local SLOTS = 5
 
 local bar, edges, iconKeys
 local entries = {}
+local visibleCount, barWidth, edgeColor = 0
+local barPoint, barAnchor, relativePoint
 
 local function Tr(text)
     local L = MSUF.L
@@ -72,6 +74,7 @@ local function EnsureBar()
     fill:SetAllPoints()
     fill:SetColorTexture(BAR_COLOR[1], BAR_COLOR[2], BAR_COLOR[3], BAR_COLOR[4])
     edges = Kit.AddBorder(bar, EDGE_COLOR, 1)
+    edgeColor = EDGE_COLOR
     bar:Hide()
     -- Blizzard's icon keys that are no button; their spelling differs between clients.
     iconKeys = {
@@ -104,6 +107,12 @@ local function PlaceKey(entry, slot, key, x, size)
     local icon, text = entry.icons[slot], entry.keys[slot]
     local atlas = IconAtlas(key)
     local layout = atlas and AtlasLayout(atlas)
+    local glyph = layout and atlas or SHORT[key] or key
+    -- Slot parity fixes the size. Font widths can change even without a new glyph.
+    if icon.promptX == x and icon.promptGlyph == glyph and icon.promptLayout == layout then
+        return x + (layout and size or Width(text)) + GAP
+    end
+    icon.promptX, icon.promptGlyph, icon.promptLayout = x, glyph, layout
     icon:ClearAllPoints()
     text:ClearAllPoints()
     if layout then
@@ -122,10 +131,19 @@ local function PlaceKey(entry, slot, key, x, size)
         return x + size + GAP
     end
     icon:Hide()
-    text:SetText(SHORT[key] or key)
+    text:SetText(glyph)
     text:SetPoint("LEFT", bar, "LEFT", x, 0)
     text:Show()
     return x + Width(text) + GAP
+end
+
+local function HideSlots(entry, first)
+    for index = first, entry.lastSlot or SLOTS do
+        entry.icons[index].promptX = nil
+        entry.icons[index]:Hide()
+        entry.keys[index]:Hide()
+    end
+    entry.lastSlot = first - 1
 end
 
 -- keys: "PAD1", "A/B" (two buttons, a slash between) or "MOD+..." (a held
@@ -148,22 +166,24 @@ local function PlaceEntry(entry, keys, label, x)
         x = PlaceKey(entry, slot, keys, x, ICON)
         slot = slot + 1
     end
-    for index = slot, SLOTS do
-        entry.icons[index]:Hide()
-        entry.keys[index]:Hide()
+    if entry.lastSlot ~= slot - 1 then HideSlots(entry, slot) end
+    local translated = Tr(label)
+    if entry.text ~= translated then
+        entry.label:SetText(translated)
+        entry.text = translated
     end
-    entry.label:SetText(Tr(label))
-    entry.label:ClearAllPoints()
-    entry.label:SetPoint("LEFT", bar, "LEFT", x, 0)
-    entry.label:Show()
+    if entry.labelX ~= x then
+        entry.label:ClearAllPoints()
+        entry.label:SetPoint("LEFT", bar, "LEFT", x, 0)
+        if not entry.labelX then entry.label:Show() end
+        entry.labelX = x
+    end
     return x + Width(entry.label) + ENTRY_GAP
 end
 
 local function HideEntry(entry)
-    for index = 1, SLOTS do
-        entry.icons[index]:Hide()
-        entry.keys[index]:Hide()
-    end
+    HideSlots(entry, 1)
+    entry.labelX = nil
     entry.label:Hide()
 end
 
@@ -183,18 +203,20 @@ end
 -- Under the anchors when the screen has room, else above them, else over the
 -- lower edge of a window that fills the screen.
 local function Place(anchors)
-    bar:ClearAllPoints()
     local need = (HEIGHT + MARGIN) * (Kit.Plain(UIParent:GetEffectiveScale()) or 1)
     local _, _, _, screenTop = Kit.Rect(UIParent)
     local low, bottom = Edge(anchors, true)
     local high, top = Edge(anchors, false)
+    local point, anchor, relative = "BOTTOM", low or anchors[1], "BOTTOM"
     if low and bottom >= need then
-        bar:SetPoint("TOP", low, "BOTTOM", 0, -MARGIN)
+        point, anchor = "TOP", low
     elseif high and screenTop and screenTop - top >= need then
-        bar:SetPoint("BOTTOM", high, "TOP", 0, MARGIN)
-    else
-        bar:SetPoint("BOTTOM", low or anchors[1], "BOTTOM", 0, MARGIN)
+        anchor, relative = high, "TOP"
     end
+    if point == barPoint and anchor == barAnchor and relative == relativePoint then return end
+    bar:ClearAllPoints()
+    bar:SetPoint(point, anchor, relative, 0, point == "TOP" and -MARGIN or MARGIN)
+    barPoint, barAnchor, relativePoint = point, anchor, relative
 end
 
 -- list holds button keys and English labels in pairs; anchors are the window on
@@ -206,14 +228,28 @@ function Prompts.Show(list, anchors, moving)
         count = count + 1
         x = PlaceEntry(Entry(count), list[index], list[index + 1], x)
     end
-    for index = count + 1, #entries do HideEntry(entries[index]) end
+    if count ~= visibleCount then
+        for index = count + 1, visibleCount do HideEntry(entries[index]) end
+        visibleCount = count
+    end
     local color = moving and MOVE_EDGE or EDGE_COLOR
-    for index = 1, #edges do edges[index]:SetColorTexture(color[1], color[2], color[3], color[4]) end
-    bar:SetSize(max(1, x - ENTRY_GAP + PAD), HEIGHT)
+    if color ~= edgeColor then
+        for index = 1, #edges do edges[index]:SetColorTexture(color[1], color[2], color[3], color[4]) end
+        edgeColor = color
+    end
+    local width = max(1, x - ENTRY_GAP + PAD)
+    if width ~= barWidth then
+        bar:SetSize(width, HEIGHT)
+        barWidth = width
+    end
+    local shown = barPoint
     Place(anchors)
-    bar:Show()
+    if not shown then bar:Show() end
 end
 
 function Prompts.Hide()
-    if bar then bar:Hide() end
+    if barPoint then
+        bar:Hide()
+        barPoint, barAnchor = nil, nil
+    end
 end

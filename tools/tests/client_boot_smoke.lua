@@ -412,5 +412,72 @@ if flavor == "Mists" then
     Check(not listening(), "Mists trinket log stayed subscribed outside the arena")
 end
 
+-- Forever reuses the prompt and anchor arrays on every navigation poll.
+if client.IsForever then
+    local env, prompts = world.env, world.core.PadNavigation.Prompts
+    env.InputIconTextureSetUtility = {}
+    env.UIParent:SetSize(1920, 1080)
+    env.UIParent.left, env.UIParent.bottom = 0, 0
+    local window = env.CreateFrame("Frame", nil, env.UIParent)
+    window:SetSize(900, 400)
+    window.left, window.bottom = 300, 200
+    local list, anchors = { "PAD1/PAD2", "Select", "PAD4", "Move" }, { window }
+    local frameIndex = #world.widgets.frames + 1
+    prompts.Show(list, anchors, false)
+    local bar = assert(world.widgets.frames[frameIndex])
+    Check(bar:IsShown() and bar:GetPoint() == "TOP", "missing prompt bar below window")
+    local writes = {}
+    local function Observe(region)
+        for _, name in ipairs({ "SetText", "SetPoint", "ClearAllPoints", "SetColorTexture", "SetSize",
+            "SetAtlas", "SetTexCoord", "Show", "Hide" }) do
+            local method, original = name, region[name]
+            region[name] = function(self, ...)
+                writes[method] = self
+                return original(self, ...)
+            end
+        end
+    end
+    Observe(bar)
+    for _, region in ipairs({ bar:GetRegions() }) do Observe(region) end
+    local function Idle()
+        writes = {}
+        for poll = 1, 4 do prompts.Show(list, anchors, false) end
+        Check(not next(writes), "idle Forever prompts rewrote " .. tostring(next(writes)))
+    end
+    Idle()
+    local fallbackWidth = bar:GetWidth()
+    env.InputIconTextureSetUtility = { GetActiveInputIconButtonTextures = function(key) return { "test-" .. key } end }
+    env.C_Texture = { GetAtlasInfo = function() return { width = 76, height = 75 } end }
+    prompts.Show(list, anchors, false)
+    local lastIcon, fullWidth = writes.SetAtlas, bar:GetWidth()
+    Check(lastIcon and lastIcon:IsShown() and fullWidth > fallbackWidth, "controller icons did not replace text")
+    Idle()
+    local largeX = select(4, lastIcon:GetPoint())
+    env.C_Texture.GetAtlasInfo = function() return { width = 24, height = 24 } end
+    prompts.Show(list, anchors, false)
+    Check(select(4, lastIcon:GetPoint()) == largeX + 5, "missed same-atlas layout change")
+    Idle()
+    window.bottom = 1
+    prompts.Show(list, anchors, true)
+    Check(bar:GetPoint() == "BOTTOM" and writes.SetColorTexture, "missed prompt placement or move mode")
+    list[1], list[2], list[3], list[4] = "PAD1", "Close", nil, nil
+    prompts.Show(list, anchors, false)
+    Check(writes.SetText and not lastIcon:IsShown() and bar:GetWidth() < fullWidth, "stale shortened prompts")
+    local label, width = writes.SetText, bar:GetWidth()
+    label.stringWidth = label:GetStringWidth() + 8
+    prompts.Show(list, anchors, false)
+    Check(bar:GetWidth() == width + 8, "unchanged label ignored a font metric change")
+    Idle()
+    list[1], list[3], list[4] = "PAD1/PAD2", "PAD4", "Move"
+    prompts.Show(list, anchors, false)
+    Check(lastIcon:IsShown(), "reused prompt remained hidden")
+    prompts.Hide()
+    Check(not bar:IsShown(), "prompt bar remained visible")
+    prompts.Show(list, anchors, false)
+    Check(bar:IsShown() and bar:GetPoint() == "BOTTOM", "prompt bar did not reopen")
+    Idle()
+    prompts.Hide()
+end
+
 print(string.format("client_boot_smoke: ok (%s, %d core + %d Options Lua files, 0 chunk failures, %d reviewed unknown globals)",
     flavor, #world.corePaths, #world.optionsPaths, #world:UnknownGlobals()))
