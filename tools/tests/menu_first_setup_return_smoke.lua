@@ -6,6 +6,85 @@ local codec = assert(loadfile(root .. "/tools/tests/encoding_util_emulator.lua")
 local Secrets = dofile(root .. "/tools/tests/classpower_secrets.lua")
 local exists, hidden = nil, Secrets.New("boolean")
 local greetings, finished = 0, 0
+-- Closing a released gesture keeps the same dimensions as letting it finish.
+do
+    local x, y, down = 500, 500, false
+    local shell = MenuWorld.Open(root, flavor, { clientScriptBindings = true, beforeCore = function(world)
+        world.env.GetCursorPosition = function() return x, y end
+        world.env.IsMouseButtonDown = function(button) return button == "LeftButton" and down end
+        world.env.GetCurrentKeyBoardFocus = function() return nil end
+        world.env.StaticPopup_IsAnyDialogShown = function() return false end
+    end })
+    local frame, menu, fire = shell.win, shell.M, MenuWorld.FireScript
+    local prefs = menu.GetGeneralDB()
+    local function Resize(w, h)
+        frame.left, frame.bottom = 90, 80
+        local scale = frame:GetEffectiveScale()
+        x, y, down = (frame:GetRight() - 10) * scale, (frame:GetBottom() + 10) * scale, true
+        fire(frame.resizeGrip, "OnMouseDown", "LeftButton")
+        x, y = x + (w - frame:GetWidth()) * scale, y - (h - frame:GetHeight()) * scale
+        fire(frame._msuf2ResizeProxy, "OnUpdate", 0.016)
+        down = false
+        fire(frame.resizeGrip, "OnMouseUp", "LeftButton")
+    end
+    local function Snap()
+        frame.left, frame.bottom = 90, 80
+        local scale = frame:GetEffectiveScale()
+        x, y, down = (frame:GetLeft() + 10) * scale, (frame:GetTop() - 10) * scale, true
+        fire(frame, "OnDragStart", "LeftButton")
+        frame.left, x = 0, 10 * scale
+        fire(frame, "OnUpdate", 0.016)
+        local hit = assert(frame._msuf2LastSnapLayout)
+        assert(hit.left and not (hit.top or hit.right or hit.bottom))
+        down = false
+        fire(frame, "OnDragStop", "LeftButton")
+    end
+    local function Check(w, h, label)
+        assert(frame:GetWidth() == w and frame:GetHeight() == h, label .. " reopened at an intermediate size")
+        assert(prefs.msuf2WindowW == w and prefs.msuf2WindowH == h, label .. " lost the released size")
+    end
+    local function Reopen(direct)
+        if direct then frame:Hide() else fire(frame, "OnKeyDown", "ESCAPE") end
+        local driver = frame._msuf2WindowLayoutDriver
+        assert(not frame:IsShown() and not frame._msuf2WindowLayoutAnim)
+        assert(not driver:IsShown() and not driver:GetScript("OnUpdate"))
+        shell:RunTimers()
+        assert(menu.Toggle("home") ~= false and frame:IsShown())
+        shell:RunTimers()
+    end
+    for _, kind in ipairs({ "grip", "snap" }) do
+        local w, h
+        for _, mode in ipairs({ "complete", "escape", "hide" }) do
+            prefs.reduceMotion = true
+            Resize(1560, 910)
+            Check(1560, 910, "reduced motion")
+            prefs.reduceMotion = false
+            if kind == "grip" then Resize(1370, 1010) else Snap() end
+            local anim = assert(frame._msuf2WindowLayoutAnim)
+            if mode == "complete" then
+                w, h = anim.target.w, anim.target.h
+                assert(w ~= 1560 and h ~= 910)
+            end
+            local steps = mode == "complete" and 25 or (kind == "grip" and 4 or 9)
+            for i = 1, steps do
+                if not frame._msuf2WindowLayoutAnim then break end
+                fire(frame._msuf2WindowLayoutDriver, "OnUpdate", 0.016)
+            end
+            if mode == "complete" then
+                assert(not frame._msuf2WindowLayoutAnim)
+            else
+                assert(frame._msuf2WindowLayoutAnim == anim and frame:GetWidth() ~= w)
+            end
+            Reopen(mode == "hide")
+            Check(w, h, kind .. " " .. mode)
+        end
+    end
+    local w, h = frame:GetSize()
+    assert(menu.MaximizeSlashMenuWindow(frame) and frame._msuf2WindowLayoutAnim.preview)
+    Reopen(false)
+    Check(w, h, "cancelled zoom")
+end
+
 local function Open(saved)
     return MenuWorld.Open(root, flavor, { page = "home", clientScriptBindings = true, nativeButtonLifecycle = true, tocMetadata = true,
         beforeCore = function(world)

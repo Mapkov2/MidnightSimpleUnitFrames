@@ -618,6 +618,16 @@ local function RestoreMinimizedSlashMenu(frame, immediate)
     RefreshWindowControls(frame)
     return true
 end
+function Parts.StopWindowLayoutOnHide(frame)
+    local state = frame and frame._msuf2WindowLayoutAnim
+    if not state then return end
+    -- Grip and snap move the real frame. Save their target without rebuilding a page that is closing.
+    if not state.windowControl and not M.IsConfigCombatLocked() then
+        ApplyWindowLayout(frame, state.target, false)
+        SaveWindowPosition(frame)
+    end
+    StopWindowLayoutAnimation(frame)
+end
 local function HideSlashMenuAndMinibar(frame)
     -- The minimap button and /msuf close the window without a press inside it: finish a typed number while its row is visible.
     T.CommitFocusedInput()
@@ -626,7 +636,7 @@ local function HideSlashMenuAndMinibar(frame)
         frame._msuf2Closing = true
         ResetWindowState(frame, true)
     end
-    StopWindowLayoutAnimation(frame)
+    Parts.StopWindowLayoutOnHide(frame)
     if frame and frame._msuf2CancelWindowInteractions then frame:_msuf2CancelWindowInteractions() end
     if M.minimizedBar and M.minimizedBar.Hide then M.minimizedBar:Hide() end
     if frame and frame.Hide then frame:Hide() end

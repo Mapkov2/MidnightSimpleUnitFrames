@@ -1287,7 +1287,7 @@ local function InstallWindowLifecycle(state)
         M.ClearPendingFixedPreviewExpansion()
         M.SetActivePageHeader(nil)
         M.HideLayerOverview()
-        if M.StopWindowLayoutAnimation then M.StopWindowLayoutAnimation(f) end
+        Parts.StopWindowLayoutOnHide(f)
         if f._msuf2CancelWindowInteractions then
             f:_msuf2CancelWindowInteractions()
         end
