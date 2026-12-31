@@ -90,7 +90,6 @@ local function ConfiguredCooldownWidthMask()
   local mask = 0
   if bars then
     local classBit = COOLDOWN_WIDTH_MODE_BITS[bars.classPowerWidthMode or ""]
-    local detachedBit = COOLDOWN_WIDTH_MODE_BITS[bars.detachedPowerBarWidthMode or ""]
     if bars.showClassPower ~= false then mask = MaskAdd(mask, classBit) end
 
     for i = 1, #LATE_ANCHOR_KEYS do
@@ -103,7 +102,8 @@ local function ConfiguredCooldownWidthMask()
           -- source is always observed. Sync additionally keeps watching the
           -- Class Resource source, which is its fallback. Both are nil on
           -- "Manual", where MaskAdd is a no-op and nothing gets observed.
-          mask = MaskAdd(mask, detachedBit)
+          local mode = MSUF.UF.Shared.DetachedPowerWidthMode(key, conf, bars)
+          mask = MaskAdd(mask, COOLDOWN_WIDTH_MODE_BITS[mode])
           if key == "player" and conf.detachedPowerBarSyncClassPower ~= false then
             mask = MaskAdd(mask, classBit)
           end

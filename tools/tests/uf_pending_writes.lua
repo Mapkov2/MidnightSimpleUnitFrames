@@ -150,7 +150,7 @@ Case("castbar-source-timer-regen", function()
 end)
 
 Case("cooldown-width-timer-regen", function()
-    db.bars.detachedPowerBarWidthMode = "cooldown"
+    db.target.detachedPowerBarWidthMode, db.focus.detachedPowerBarWidthMode = "cooldown", "cooldown"
     db.target.powerBarDetached, db.target.showPowerBar = true, true
     db.focus.powerBarDetached, db.focus.showPowerBar = true, true
     local source = h.env.CreateFrame("Frame")

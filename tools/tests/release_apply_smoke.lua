@@ -517,22 +517,56 @@ Case("row-undo", function()
         Follows("general.cooldownAnchorLayoutY", Places, -100, "target")
         ns.SetCooldownAnchorEnabled(false, false)
         Settle()
-        -- One width mode for the detached power bars of Player, Target and Focus: each of them takes the width of the cooldowns.
+        -- A width mode edit, Undo and Redo must only resize the selected bar.
         local units = { "player", "target", "focus" }
         local function Detach(on)
             env.MSUF_DB.player.detachedPowerBarSyncClassPower = not on
-            for _, unit in ipairs(units) do
+            for i, unit in ipairs(units) do
                 env.MSUF_DB[unit].powerBarDetached = on
+                env.MSUF_DB[unit].detachedPowerBarWidth = on and (150 + i) or nil
                 M.RequestUnitDomains(unit, "TEST", { power = true })
             end
             Settle()
         end
         Detach(true)
-        Follows("bars.detachedPowerBarWidthMode", function()
-            local widths = {}
-            for i, unit in ipairs(units) do widths[i] = ("%s %g"):format(unit, ns.UF.GetFrame(unit).targetPowerBar:GetWidth()) end
-            return table.concat(widths, ", ")
-        end, "cooldown", "target")
+        for _, edited in ipairs(units) do
+            local owner = edited == "player" and "bars" or edited
+            Follows(owner .. ".detachedPowerBarWidthMode", function()
+                for i, unit in ipairs(units) do
+                    if unit ~= edited then
+                        local width = ns.UF.GetFrame(unit).targetPowerBar:GetWidth()
+                        assert(width == 150 + i, ("%s width changed to %g when editing %s"):format(unit, width, edited))
+                    end
+                end
+                local width = ns.UF.GetFrame(edited).targetPowerBar:GetWidth()
+                if env.MSUF_DB[owner].detachedPowerBarWidthMode == "cooldown" then
+                    assert(width == viewer:GetWidth(), edited .. " did not follow Essential Cooldowns")
+                end
+                return width
+            end, "cooldown", edited)
+        end
+        local utility = env.CreateFrame("Frame", "UtilityCooldownViewer", env.UIParent)
+        utility:SetSize(213, 30)
+        env.UtilityCooldownViewer = utility
+        local playerMode = Access("bars.detachedPowerBarWidthMode", "player")
+        playerMode.write("cooldown")
+        Settle()
+        Rows.Show(mw, "target", "target.detachedPowerBarWidthMode")
+        local targetWidth = Access("target.detachedPowerBarWidth", "target")
+        assert(targetWidth.enabled(), "Player width mode locked Target's manual width")
+        local targetMode = Access("target.detachedPowerBarWidthMode", "target")
+        targetMode.write("utility")
+        Settle()
+        assert(not targetWidth.enabled(), "Target's own viewer did not lock manual width")
+        utility:SetWidth(231)
+        assert(utility.scripts.OnSizeChanged, "Target's viewer was not observed")(utility)
+        Settle()
+        assert(player.targetPowerBar:GetWidth() == 300 and target.targetPowerBar:GetWidth() == 231
+            and ns.UF.GetFrame("focus").targetPowerBar:GetWidth() == 153, "viewer resize crossed unit boundaries")
+        targetMode.write("manual")
+        playerMode.write("manual")
+        Settle()
+        assert(targetWidth.enabled() and target.targetPowerBar:GetWidth() == 152, "Target lost its saved manual width")
         Detach(false)
     end
     -- The class resources draw their copy on the Target frame, not the Target frame itself.
@@ -554,12 +588,23 @@ Case("row-undo", function()
         Follows("bars.targetClassPower" .. key, Copy, i * 10, "target")
     end
 end)
-Case("shared-power-width", function()
-    -- One width mode serves the detached power bars of Player, Target and Focus. Reset and Quick Setup of the class resources write
-    -- it as well: the bars of Target and Focus follow at once.
+Case("independent-power-width", function()
+    -- Reset and Quick Setup change the Player source only, even after a full recompile.
     if not ns.Client.HostsCooldownManager then return end
     local db, create, units = env.MSUF_DB, ns.MSUF_CreateFactoryDefaultProfile, { "player", "target", "focus" }
-    local factory, wide = M.DeepCopy(db), env.EssentialCooldownViewer:GetWidth()
+    local factory = M.DeepCopy(db)
+    assert(M.Looks.Classify("unit", "detachedPowerBarWidthMode") == "keep", "changing looks would reset a unit's width mode")
+    local copy = M.DeepCopy(db)
+    copy.bars.detachedPowerBarWidthMode = "cooldown"
+    copy.target.detachedPowerBarWidthMode = "utility"
+    assert(M.UnitPage.CopyUnitInto(copy, "target", "focus", { power = true }))
+    assert(copy.focus.detachedPowerBarWidthMode == "utility" and copy.bars.detachedPowerBarWidthMode == "cooldown",
+        "copying Target power to Focus did not preserve the selected sources")
+    assert(M.UnitPage.CopyUnitInto(copy, "player", "target", { power = true }))
+    assert(copy.target.detachedPowerBarWidthMode == "cooldown", "Player power copy lost its viewer")
+    copy.focus.detachedPowerBarWidthMode = nil
+    assert(M.UnitPage.CopyUnitInto(copy, "focus", "player", { power = true }))
+    assert(not copy.bars.detachedPowerBarWidthMode, "manual power copy left Player on a viewer")
     ns.MSUF_CreateFactoryDefaultProfile = function() return M.DeepCopy(factory) end
     local function Detach(on, width)
         for _, unit in ipairs(units) do
@@ -577,8 +622,10 @@ Case("shared-power-width", function()
     Detach(true, 150)
     Widths(150, "detaching it")
     db.bars.detachedPowerBarWidthMode = "cooldown"
-    M.ClassPowerPageParts.ApplyDetachedPowerWidthMode()
-    Widths(wide, "Width mode Essential Cooldowns")
+    M.ClassPowerPageParts.ApplyDetachedPowerSource()
+    ns.UF.Config.Refresh()
+    assert(ns.UF.Apply("target") and ns.UF.Apply("focus"))
+    Widths(150, "Player width mode Essential Cooldowns")
     M.ClearHistory()
     M.ClassPowerWorkspace.ResetToDefaults("power")
     Widths(150, "Reset detached power bar")
@@ -601,7 +648,7 @@ Case("shared-power-width", function()
     assert(type(quickText) == "string" and quickText:find("Class Power is now positioned", 1, true),
         "OOC-hidden ClassPower must count as visible in Quick Setup (got: " .. tostring(quickText) .. ")")
     M.HidePrompt("MSUF2_CLASSPOWER_QUICK_RESULT")
-    Widths(wide, "Quick Setup: Class Bar")
+    Widths(150, "Quick Setup: Class Bar")
     assert(M.Undo() and M.Undo(), "Undo refused")
     ns.MSUF_CreateFactoryDefaultProfile, db.bars.detachedPowerBarWidthMode = create, nil
     Detach(false, nil)

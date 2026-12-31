@@ -99,7 +99,7 @@ end
 local function ApplyAll(powerWidthModeChanged)
     local Parts = M.ClassPowerPageParts
     Parts.ApplyClassPower()
-    if powerWidthModeChanged then Parts.ApplyDetachedPowerWidthMode()
+    if powerWidthModeChanged then Parts.ApplyDetachedPowerSource()
     else Parts.ApplyDetachedPowerBar() end
     Parts.ApplyPlayerHPBar()
 end
@@ -190,7 +190,7 @@ function Workspace.CopyResource(source, target, scopes, resolve, after)
         for _, category in ipairs(COPY) do
             if scopes[category.key] then
                 for _, field in ipairs(category.fields) do
-                    -- Only the global selector may change the source shared by all detached bars.
+                    -- Copying a manual width must not replace Player's selected cooldown source.
                     if from[field] and to[field] and (target ~= "power" or field ~= "width" or M.EditorSpecs.PowerBar.IsManualWidth(db.bars)) then
                         local value = ResourceValue(db, source, field, resolve)
                         if value ~= nil then

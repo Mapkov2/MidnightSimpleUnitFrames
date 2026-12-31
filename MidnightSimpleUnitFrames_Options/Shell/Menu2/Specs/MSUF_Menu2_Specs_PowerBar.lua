@@ -55,11 +55,14 @@ local function PowerOn(unit) return M.UnitPage.ReadBool(unit, "showPowerBar", tr
 Specs.UnitPowerOn = PowerOn
 local function DetachedOn(unit) return PowerOn(unit) and M.UnitPage.ReadBool(unit, "powerBarDetached", false) end
 local function Orb(unit) return unit == "player" and DetachedShape(unit) == "ORB" end
--- The source is shared by all detached bars. A unit's width slider must never switch it implicitly.
-local function IsManualWidth(bars)
-    return tostring(bars.detachedPowerBarWidthMode or "manual"):lower() == "manual"
+local function IsManualWidth(owner)
+    return tostring(owner.detachedPowerBarWidthMode or "manual"):lower() == "manual"
 end
-local function ManualWidth() return IsManualWidth(M.UnitPage.GetBars()) end
+local function ManualWidth(unit)
+    return IsManualWidth(unit == "player" and M.UnitPage.GetBars() or M.UnitPage.GetConf(unit))
+end
+local WIDTH_MODES = M.ValueTextList("manual", "Manual", "cooldown", "Essential Cooldowns", "utility", "Utility Cooldowns",
+    "tracked_buffs", "Tracked Buffs")
 local playerWidthTip = Tip("Detached bar width", "Manual width for the detached Player power bar. Available while Width mode is Manual; "
     .. "dragging it releases Sync width to Class Resource, because that sync would otherwise win. Unset, the bar "
     .. "inherits the Player frame width.")
@@ -70,7 +73,7 @@ local GATES = {
     detached = DetachedOn,
     detachedBar = function(unit) return DetachedOn(unit) and not Orb(unit) end,
     detachedWidth = function(unit)
-        return DetachedOn(unit) and not Orb(unit) and ManualWidth()
+        return DetachedOn(unit) and not Orb(unit) and ManualWidth(unit)
     end,
     orb = function(unit) return DetachedOn(unit) and Orb(unit) end,
     textOnBar = DetachedOn,
@@ -95,14 +98,14 @@ local function PowerReasons(unit)
         orb = W.ReasonChain(show, detach, isOrb),
         attached = W.ReasonChain(show, attach),
     }
-    reasons.detachedWidth = W.ReasonChain(reasons.detachedBar, W.SetValueReason("Width mode", "Manual", ManualWidth))
+    reasons.detachedWidth = W.ReasonChain(reasons.detachedBar, W.SetValueReason("Width mode", "Manual", function() return ManualWidth(unit) end))
     reasonsByUnit[unit] = reasons
     return reasons
 end
 
 local function SetManualDetachedWidth(unit, value, reason)
     local UP = M.UnitPage
-    if not ManualWidth() then return false end
+    if not ManualWidth(unit) then return false end
     if unit == "player" then UP.GetConf(unit).detachedPowerBarSyncClassPower = false end
     UP.SetNumber(unit, "detachedPowerBarWidth", value, reason, DETACHED_OPTS)
     Ensure()
@@ -158,6 +161,16 @@ local function SetDetached(unit, value)
     M.RequestUnitDomains(unit, "MSUF2_POWER_DETACHED", DETACHED_OPTS)
     RefreshClassPower()
 end
+
+Specs.AddRow("unit.power.detachedpowerbarwidthmode", function(env)
+    local unit, UP = env.unit, M.UnitPage
+    local function Read() return UP.GetConf(unit).detachedPowerBarWidthMode or "manual" end
+    local values = M.WidthModeValues(WIDTH_MODES, Read)
+    return { kind = "dropdown", enabled = GATES.detachedBar, reason = PowerReasons(unit).detachedBar, dependents = true, values = values,
+        row = { "dropdown", "widthMode", "manual", { "Width mode", values, env.width },
+            scope = unit, meta = UP.SettingMeta(env.ctx, "power.detachedPowerBarWidthMode", unit, "detachedPowerBarWidthMode"),
+            get = Read, write = { call = UP.SetString, args = { "MSUF2_POWER_DETACHED_MODE", DETACHED_OPTS }, after = Ensure } } }
+end)
 
 -- The row the page's PowerSection.Helpers binder gives a toggle or slider of the Power Bar section.
 local function PowerRow(ctx, unit, def)
@@ -399,4 +412,4 @@ Specs.Bars.GradientArrows("power", "MSUF2_POWER_GRADIENT_DIRECTION", function() 
 
 -- Shared with the Class Resources rows in Specs_Power.lua.
 Specs.PowerBar = { Tip = Tip, SeedDetached = SeedDetached, FILL = FILL, DETACH = DETACH,
-    IsManualWidth = IsManualWidth, playerWidthTip = playerWidthTip }
+    IsManualWidth = IsManualWidth, widthModes = WIDTH_MODES, playerWidthTip = playerWidthTip }

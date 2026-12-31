@@ -592,6 +592,13 @@ function Shared.ClassPowerFrameInsets(widthMode)
   return 4, 2
 end
 
+-- Class Resources and setup profiles store Player's source in bars. Other
+-- units own their source alongside their width, including when it is unset.
+function Shared.DetachedPowerWidthMode(key, conf, bars)
+  local owner = key == "player" and bars or conf
+  return owner and owner.detachedPowerBarWidthMode or "manual"
+end
+
 local function MaskHas(mask, flag)
   mask = tonumber(mask) or 0
   flag = tonumber(flag) or 0

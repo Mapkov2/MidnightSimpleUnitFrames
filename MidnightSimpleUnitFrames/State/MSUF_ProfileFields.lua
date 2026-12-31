@@ -285,7 +285,7 @@ function Fields.SettingRecords()
         slantedMouseover slantedCastbars slantedClassResources
     ]])
     DeclareSettings({ repaint="roundedBars" }, "texLayerRoundedClip texLayer2RoundedClip texLayer3RoundedClip")
-    -- Player, Target and Focus share this one, but a class resource step restores the Player frame only.
+    -- Player stores the width mode in bars, other detached bars in their own unit records.
     DeclareSettings({ repaint="power" }, "detachedPowerBarWidthMode")
     DeclareSettings({ repaintShared="mouseoverHighlight" }, [[
         highlightEnabled enableHighlightOnHover highlightStyle highlightThickness highlightColor
@@ -303,7 +303,7 @@ function Fields.SettingRecords()
     DeclareSettings({ page="fonts", frames=true, root=true }, "shortenNames")
     DeclareSettings({ page="fonts", frames=true }, [[
         fontOverride fontStyle fontOutline useGlobalFontColor fontR fontG fontB
-        nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis powerTextColorByType
+        nameShortenEnabled nameClipSide nameMaxChars nameNoEllipsis shortenNameFrontMaskPx powerTextColorByType
     ]])
     DeclareSettings({ repaintShared="fonts" }, [[
         fontSize nameFontSize fontColor useCustomFontColor fontColorCustomR fontColorCustomG fontColorCustomB

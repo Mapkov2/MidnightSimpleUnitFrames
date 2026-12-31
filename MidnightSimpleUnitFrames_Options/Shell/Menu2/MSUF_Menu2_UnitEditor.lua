@@ -179,14 +179,13 @@ local function StatusSetting(scope, row)
     end
     return value
 end
--- Width mode belongs to all detached bars. Its catalog entry lives under Player, which may be off.
--- Reuse that selector in each Power part so the manual-width link always stays in the current unit.
-local function AddWidthMode(part)
-    local id = "menu2.classpower.advanced.detached.power.layout.mode"
+-- Player already has the Class Resources selector. Other bars keep the
+-- selector next to their own width slider and use the same unit scope.
+local function AddWidthMode(part, width)
+    local id = width.control .. "mode"
     part.settings[#part.settings + 1] = {
-        control = id, key = id .. "\031classPowerWorkspace\031power", page = "classpower",
-        prepareKind = "classPowerWorkspace", prepareValue = "power", savedKey = "bars.detachedPowerBarWidthMode",
-        kind = "dropdown", label = "Width mode", group = "size", section = "classpower_detached_power",
+        control = id, key = id, page = width.page, savedKey = width.savedKey .. "Mode",
+        kind = "dropdown", label = "Width mode", group = "size", section = width.section,
     }
 end
 local function AddHighlights(part, anchor)
@@ -235,7 +234,7 @@ local function AddSources(parts, scope, sources)
                         if suffix == "unit.texture_layer.enabled" then setting.switchLabel = group.id end
                         part.switches[#part.switches + 1] = setting
                     end
-                    if scope ~= "player" and suffix == "unit.power.detachedpowerbarwidth" then AddWidthMode(part) end
+                    if scope ~= "player" and suffix == "unit.power.detachedpowerbarwidth" then AddWidthMode(part, setting) end
                     part.settings[#part.settings + 1] = setting
                     if suffix == "auras.unit-workspace.lane.buff.filters.onlyimportant" then AddHighlights(part, setting) end
                     if suffix == "unit.anchoring.anchor_to" and scope ~= "all frames" then
@@ -558,8 +557,9 @@ function adapter.IsAvailable(setting, scope)
     -- A client without a Cooldown Manager never shows the switch.
     if savedKey == "general.anchorToCooldown" then return M.UnitPage.CooldownAnchorSupported() end
     -- Nor the width mode of detached power bars, which has one choice left there: an imported mode shows the row to leave it.
-    if savedKey == "bars.detachedPowerBarWidthMode" and not MSUF.Client.HostsCooldownManager then
-        return not M.EditorSpecs.PowerBar.IsManualWidth(M.UnitPage.GetBars())
+    if not MSUF.Client.HostsCooldownManager and savedKey and savedKey:match("%.detachedPowerBarWidthMode$") then
+        return not M.EditorSpecs.PowerBar.IsManualWidth(savedKey == "bars.detachedPowerBarWidthMode"
+            and M.UnitPage.GetBars() or M.UnitPage.GetConf(scope))
     end
     if setting.control == "menu2.opt.castbar.global.interrupt.ready.kick.ready.show.nameplates" then
         return M.CastbarSuiteNameplatesSupported()

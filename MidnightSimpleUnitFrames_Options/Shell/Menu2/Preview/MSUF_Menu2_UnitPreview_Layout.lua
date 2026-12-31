@@ -302,7 +302,7 @@ function Stage.ResolvePowerGeometry(st)
             classWidth = classPowerOn and box._runtimeClassPowerW or nil,
             classFallbackWidth = (runtimePower and runtimePower.detachedClassWidth) or (w - 4),
             widthFrameName = runtimePower and runtimePower.detachedWidthFrameName,
-            widthMode = bars.detachedPowerBarWidthMode,
+            widthMode = MSUF.UF.Shared.DetachedPowerWidthMode(key, conf, bars),
             manualWidth = (runtimePower and runtimePower.detachedWidth) or conf.detachedPowerBarWidth,
             explicitWidth = (runtimePower and runtimePower.detachedWidthExplicit) or tonumber(conf.detachedPowerBarWidth),
             frameWidth = w,

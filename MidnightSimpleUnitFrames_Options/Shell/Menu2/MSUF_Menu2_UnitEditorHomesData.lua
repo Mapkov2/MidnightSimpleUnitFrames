@@ -463,8 +463,8 @@ rules["Power"] = {
     ["Power bar/Detached: shape and place"] = "classpower.advanced.detached.power.layout.mode classpower.advanced.detached.power.layout.x "
         .. "classpower.advanced.detached.power.layout.y classpower.advanced.detached.power.textures.outline unit.power.detached "
         .. "unit.power.detached_shape unit.power.detachedpowerbaranchortoclasspower unit.power.detachedpowerbarframeleveloffset "
-        .. "unit.power.detachedpowerbarheight unit.power.detachedpowerbarsyncclasspower unit.power.detachedpowerbarwidth "
-        .. "unit.power.detachedpowerorbsize",
+        .. "unit.power.detachedpowerbarheight unit.power.detachedpowerbarsyncclasspower unit.power.detachedpowerbarwidthmode "
+        .. "unit.power.detachedpowerbarwidth unit.power.detachedpowerorbsize",
     ["Power bar/Detached: text"] = "classpower.advanced.detached.power.text.center classpower.advanced.detached.power.text.layer "
         .. "classpower.advanced.detached.power.text.left classpower.advanced.detached.power.text.power.text.center.hide.percent.symbol "
         .. "classpower.advanced.detached.power.text.power.text.left.hide.percent.symbol "

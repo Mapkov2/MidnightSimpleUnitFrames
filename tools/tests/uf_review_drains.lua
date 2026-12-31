@@ -407,7 +407,7 @@ end)
 Case("cooldown-width-pending", function()
     local h = World()
     local db = h.env.MSUF_DB
-    db.bars.detachedPowerBarWidthMode = "cooldown"
+    db.target.detachedPowerBarWidthMode = "cooldown"
     db.target.powerBarDetached, db.target.showPowerBar = true, true
     local source = h.env.CreateFrame("Frame")
     source:SetSize(321, 20)

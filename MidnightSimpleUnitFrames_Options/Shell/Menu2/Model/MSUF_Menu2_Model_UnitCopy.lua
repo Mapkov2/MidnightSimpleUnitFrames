@@ -290,13 +290,15 @@ local function CopyPowerBarFields(db, dst, src, srcKey, dstKey)
         local own = tonumber(src.powerBarBorderThickness) or 0
         dst.powerBarBorderThickness = own > 0 and own or SharedBorderThickness()
     end
+    local mode = MSUF.UF.Shared.DetachedPowerWidthMode(srcKey, src, db.bars)
+    local widthOwner = dst
     if dstKey == "player" then
-        local bars = BarsDB(db)
-        if bars then
-            local thickness = tonumber(dst.powerBarBorderThickness) or 1
-            bars.detachedPowerBarOutline = dst.powerBarBorderEnabled == true and thickness or 0
-        end
+        db.bars = db.bars or {}
+        widthOwner = db.bars
+        local thickness = tonumber(dst.powerBarBorderThickness) or 1
+        db.bars.detachedPowerBarOutline = dst.powerBarBorderEnabled == true and thickness or 0
     end
+    widthOwner.detachedPowerBarWidthMode = mode ~= "manual" and mode or nil
 end
 -- Plain castbar keys by CASTBAR_FIELDS name; the Player castbar has no targetName, which is skipped.
 local CASTBAR_COPY_FIELDS = WL "time icon text targetName timeFormat w h match"

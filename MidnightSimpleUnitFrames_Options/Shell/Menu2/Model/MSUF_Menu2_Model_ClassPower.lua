@@ -407,10 +407,6 @@ RefreshClassPowerInlinePreview = RefreshClassPowerInlinePreview(function()
 end)
 local APPLY_DETACHED_POWER = { preview = true, power = true, detachedPowerBar = true, applyAll = false, unit = "player", classpowerApplied = true }
 local APPLY_DETACHED_POWER_TEXT = { preview = true, power = true, text = true, fonts = true, applyAll = false, unit = "player", classpowerApplied = true }
--- detachedPowerBarWidthMode lives in the shared bars table and is compiled for
--- Player, Target, and Focus. Route only this global control through the
--- all-Power cold path; the remaining controls on this page stay Player-scoped.
-local APPLY_DETACHED_POWER_WIDTH_MODE = { preview = true, power = true, applyAll = false, classpowerApplied = true }
 local APPLY_PLAYER_HP = { preview = true, applyAll = false, classpower = true, classpowerApplied = true }
 local CP_APPLY_DETACHED_POWER = { anchor = true, cdm = true, playerHP = true, syncNow = false }
 local CP_APPLY_PLAYER_HP = { playerHP = true }
@@ -425,13 +421,8 @@ local function ApplyDetachedPowerSource()
     Core.EnsureCooldownWidthObservers(true)
     ApplyDetachedPowerBar()
 end
-local function ApplyDetachedPowerWidthMode()
-    Core.EnsureCooldownWidthObservers(true)
-    ApplyClassPowerPage("MSUF2_DETACHED_POWER_WIDTH_MODE", APPLY_DETACHED_POWER_WIDTH_MODE, CP_APPLY_DETACHED_POWER)
-end
--- Quick Setup also writes the width mode that Target and Focus share.
 local function QuickRefreshAll(reason)
-    ApplyDetachedPowerWidthMode()
+    ApplyDetachedPowerSource()
     return Core.ApplyService.RequestClassPowerDomains(reason or "ClassPowerQuickSetup", CLASSPOWER_QUICK_RUNTIME, CLASSPOWER_QUICK_FLAGS)
 end
 --- Forward declaration: the smoothing handler below runs before the accessor
@@ -621,7 +612,6 @@ M.ClassPowerPageParts = {
     TEXT_SLOT_VALUES = TEXT_SLOT_VALUES,
     ApplyDetachedPowerBar = ApplyDetachedPowerBar,
     ApplyDetachedPowerSource = ApplyDetachedPowerSource,
-    ApplyDetachedPowerWidthMode = ApplyDetachedPowerWidthMode,
     Player = Player,
     ApplyDetachedPlayerPowerSmoothing = ApplyDetachedPlayerPowerSmoothing,
     ApplyDetachedPowerText = ApplyDetachedPowerText,

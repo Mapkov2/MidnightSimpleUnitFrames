@@ -18,7 +18,6 @@ local Tip, SeedDetached, FILL, DETACH = PowerBar.Tip, PowerBar.SeedDetached, Pow
 local CP_REASON = "Applies class-resource value conversions or coupled layout and text settings."
 local ROW_KIND = { flowToggle = "toggle", toggle = "toggle", switch = "toggle", sectionSwitch = "toggle", slider = "slider",
     dropdown = "dropdown", segment = "segment", textinput = "textinput" }
-local DETACHED_UNITS = { "player", "target", "focus", "targettarget", "focustarget", "pet", "pettarget", "boss", "arena" }
 local SLOTS = { "Right", "Left", "Center" }
 -- The Auto-Hide switches every resource section carries: label, key suffix, path suffix.
 local AUTO_HIDE = { { "Independent of Player Frame visibility", "IndependentVisibility", "independent" },
@@ -78,13 +77,6 @@ local function Gates(A)
         cpNotBar = function() return CpOn() and not ClassBar() end,
         cpSync = function() return CpOn() and BoolValue(Bars(), "classPowerHideOOC", false) end,
         cpHashes = function() return CpOn() and BoolValue(Bars(), "showGuardianIronfur", false) end,
-        anyDetached = function()
-            local db = M.EnsureDB()
-            for _, key in ipairs(DETACHED_UNITS) do
-                if db[key] and db[key].powerBarDetached then return true end
-            end
-            return false
-        end,
         dpb = PlayerDetached,
         dpbOrb = function() return PlayerDetached() and PlayerShape() == "ORB" end,
         dpbNotOrb = function() return PlayerDetached() and PlayerShape() ~= "ORB" end,
@@ -136,8 +128,7 @@ local function Reasons(A, gate)
     return { cp = cp, cpPlayer = W.TurnOnReason("Class Resource", gate.cpPlayer),
         alt = alt, hp = hp, hpText = hpText, hpCustom = hpCustom,
         altText = W.ReasonChain(alt, text), sync = W.ReasonChain(cp, ooc),
-        dpb = dpb, dpbText = W.ReasonChain(dpb, W.SetValueReason("Power text", nil, gate.dpbText)),
-        anyDetached = W.TurnOnReason("Detach from frame", gate.anyDetached) }
+        dpb = dpb, dpbText = W.ReasonChain(dpb, W.SetValueReason("Power text", nil, gate.dpbText)) }
 end
 
 -- A row of the page's tables: its meta, the policy accessors (Page.RowAccessors) and its help text as the tip. RowAccessors
@@ -428,13 +419,11 @@ local function RegisterDetachedPower(K)
             .. "Might; an explicit Mana selection keeps it as Mana.") }, true)
     K.Switch("detached_power.layout.smooth_fill", "Smooth fill", "powerSmoothFill", { source = "player",
         apply = A.ApplyDetachedPlayerPowerSmoothing, gate = "dpb", needs = "dpb" })
-    local widthModes = M.WidthModeValues(VT("manual", "Manual", "cooldown", "Essential Cooldowns", "utility", "Utility Cooldowns",
-        "tracked_buffs", "Tracked Buffs"), function() return A.Bars().detachedPowerBarWidthMode end)
-    K.Controls("detached_power.layout", "bars", A.ApplyDetachedPowerWidthMode, {
-        { "dropdown", "mode", "manual", field = "detachedPowerBarWidthMode", policy = "nilDefaultDropdown",
-            args = function() return { M.Format("%s (%s)", M.Tr("Width mode"), M.Tr("Global")), widthModes } end,
-            gate = "anyDetached", dependents = true, tip = Tip("Width mode", "All frames") },
-    }, "anyDetached")
+    local widthModes = M.WidthModeValues(PowerBar.widthModes, function() return A.Bars().detachedPowerBarWidthMode end)
+    K.Controls("detached_power.layout", "bars", A.ApplyDetachedPowerSource, {
+        { "dropdown", "mode", "manual", { "Width mode", widthModes }, field = "detachedPowerBarWidthMode",
+            policy = "nilDefaultDropdown", gate = "dpbNotOrb", dependents = true },
+    }, "dpb")
     K.Controls("detached_power.layout", "player", A.ApplyDetachedPowerBar, {
         { "flowToggle", "anchor", false, { "Anchor to Class Resource" }, field = "detachedPowerBarAnchorToClassPower", gate = "dpb",
             tip = Tip("Anchor To Class Resource", "Keeps detached Player power attached to the Class Resource bar. Player power "

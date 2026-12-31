@@ -1693,7 +1693,7 @@ local function CompileUnitPower(out, unit, key, conf, general, bars, health, glo
   power.detachedOriginY = power.detachedScreen and Number(conf.detachedPowerBarOriginY, nil) or nil
   power.detachedClassWidth = ClassPowerFallbackWidth(out, bars)
   power.detachedClassWidthFrameName = CooldownWidthFrameName(bars.classPowerWidthMode)
-  power.detachedWidthFrameName = CooldownWidthFrameName(bars.detachedPowerBarWidthMode)
+  power.detachedWidthFrameName = CooldownWidthFrameName(Shared.DetachedPowerWidthMode(key, conf, bars))
   power.shape = (key == "player" and power.detached == true) and ResolveDetachedPowerShape(conf, bars) or "BAR"
   power.borderEnabled = Bool(conf.powerBarBorderEnabled, bars.powerBarBorderEnabled == true)
   power.borderThickness = Number(conf.powerBarBorderThickness or bars.powerBarBorderThickness or bars.powerBarBorderSize, 1)

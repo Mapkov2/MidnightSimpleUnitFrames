@@ -462,10 +462,9 @@ local function SyncTrinketPanel(key, conf)
     Quick.SetBoxText(pf.trinketYBox, conf.trinketOffsetY or defaults.y)
 end
 
-local function IsManualDetachedWidth()
+local function IsManualDetachedWidth(key, conf)
     local liveDB = DB()
-    local bars = liveDB and liveDB.bars
-    return tostring((bars and bars.detachedPowerBarWidthMode) or "manual"):lower() == "manual"
+    return tostring(MSUF.UF.Shared.DetachedPowerWidthMode(key, conf, liveDB and liveDB.bars)):lower() == "manual"
 end
 
 local function IsPlayerDetachedOrb(unit, conf)
@@ -532,8 +531,8 @@ local function Apply()
             local orb = pf.dpbOrbBox and tonumber(pf.dpbOrbBox:GetText())
             if orb then conf.detachedPowerOrbSize = floor(max(20, min(160, orb)) + 0.5) end
         else
-            -- The global detached width source is shared by all units and changed only in Menu2.
-            if IsManualDetachedWidth() then
+            -- A manual edit must not overwrite this unit's cooldown source.
+            if IsManualDetachedWidth(key, conf) then
                 local dw=pf.dpbWBox and tonumber(pf.dpbWBox:GetText())
                 if dw then
                     dw = floor(max(10,min(800,dw))+0.5)
@@ -650,7 +649,7 @@ function Sync(committedX)
                 local detachedWidth = floor(max(10, min(800, tonumber(conf.detachedPowerBarWidth or conf.width) or 250)) + 0.5)
                 Quick.SetBoxText(pf.dpbWBox, detachedWidth)
                 pf._msufDetachedWidthOriginal = detachedWidth
-                Quick.SetStepperEnabled(pf.dpbWBox, IsManualDetachedWidth(), pf.dpbWBoxLabel)
+                Quick.SetStepperEnabled(pf.dpbWBox, IsManualDetachedWidth(key, conf), pf.dpbWBoxLabel)
                 Quick.SetBoxText(pf.dpbHBox, conf.detachedPowerBarHeight or 6)
             end
             Quick.SetBoxText(pf.dpbLevelBox, conf.detachedPowerBarFrameLevelOffset or 6)
@@ -1089,7 +1088,7 @@ function ResourcePopup.Sync(committed)
         Quick.SetBoxText(resourceFrame.orbBox, floor(max(20, min(160, tonumber(conf.detachedPowerOrbSize) or 54)) + 0.5))
     else
         Quick.SetBoxText(resourceFrame.wBox, ResourceWidth(cfg.resourceKind, conf, frame))
-        Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(), resourceFrame.wBoxLabel)
+        Quick.SetStepperEnabled(resourceFrame.wBox, cfg.resourceKind == "classpower" or IsManualDetachedWidth(cfg.resourceUnit, conf), resourceFrame.wBoxLabel)
         Quick.SetBoxText(resourceFrame.hBox, cfg.resourceKind == "classpower"
             and (conf.classPowerHeight or (frame and floor(frame:GetHeight() + 0.5)) or 4)
             or (conf.detachedPowerBarHeight or (frame and floor(frame:GetHeight() + 0.5)) or 6))
@@ -1149,7 +1148,7 @@ local function ApplyResource(_, resetX, resetY, resetTop)
     local oldWidth = not isOrb and ResourceWidth(kind, conf, frame) or 0
     local oldHeight = not isOrb and (tonumber(conf[heightKey]) or (kind == "classpower" and 4 or 6)) or 0
     -- Clamp only edited fields so an untouched narrow auto-fit width does not flip to custom.
-    local allowWidth = not isOrb and (kind == "classpower" or IsManualDetachedWidth())
+    local allowWidth = not isOrb and (kind == "classpower" or IsManualDetachedWidth(cfg.resourceUnit, conf))
     local widthEdited = allowWidth and Quick.IsBoxEdited(resourceFrame.wBox)
     local heightEdited = not isOrb and Quick.IsBoxEdited(resourceFrame.hBox)
     local width = widthEdited and ResourceValue(resourceFrame.wBox:GetText(), oldWidth, kind == "classpower" and 30 or 10, 800) or oldWidth

@@ -56,6 +56,10 @@ end
 Scan(classResources,{"Model/MSUF_Menu2_Model_ClassPower.lua","Tools/MSUF_Menu2_Tools_ClassPowerQuickSetup.lua",
     "Model/MSUF_Menu2_Model_ResourceExtras.lua","Model/MSUF_Menu2_Model_Colors_Resources.lua",
     "Public/MSUF_Menu2_Colors_Resources.lua"})
+-- The HUD layer editor also owns Class Resources rows outside the static index.
+for key in Plain(OPTIONS.."Public/MSUF_Menu2_Gameplay.lua"):gmatch('HUDRow%(sink, "Class Resources", "[^"]+", "[^"]+", "bars", "(%w+)"') do
+    Add(classResources,key,"MSUF_Menu2_Gameplay.lua")
+end
 -- Player HP label keys are built by the Power spec, outside the static search rows.
 do
     local name = "Specs/MSUF_Menu2_Specs_Power.lua"
@@ -96,16 +100,16 @@ assert(#unitModules>=10,"the Unit Frames page files were not found")
 Scan(unitFrames,unitModules,"")
 Scan(unitFrames,{"MSUF_Menu2_Model_Bars.lua"},"Model/")
 Scan(unitFrames,{"MSUF_Menu2_Model_Global.lua"},"Model/")
--- A detached width slider no longer changes the mode. The shared selector
--- inserted into each unit's Power part still writes the same bars key.
-for key in Plain(OPTIONS.."MSUF_Menu2_UnitEditor.lua"):gmatch('savedKey%s*=%s*"bars%.([%a_][%w_]*)"') do
-    Add(unitFrames,key,"MSUF_Menu2_UnitEditor.lua")
-end
+-- Player's Power part uses the Class Resources selector. Its saved bars key
+-- still belongs to Unit Frames for sync. Other units write their own records.
+local mode = Plain(OPTIONS.."Model/MSUF_Menu2_Model_ClassPower.lua"):match('%["detached_power%.layout%.mode"%]%s*=%s*"bars%.(%w+)"')
+assert(mode and Plain(OPTIONS.."MSUF_Menu2_UnitEditorHomesData.lua"):find("classpower.advanced.detached.power.layout.mode",1,true))
+Add(unitFrames,mode,"Player power bar")
 -- Also count direct writes in the Power bar specs.
 for key in Plain(OPTIONS.."Specs/MSUF_Menu2_Specs_PowerBar.lua"):gmatch("%f[%w_]bars%.([%a_][%w_]*)%s*=[^=]") do
     Add(unitFrames,key,"Specs_PowerBar.lua")
 end
-assert(unitFrames.detachedPowerBarWidthMode, "shared width selector missing from Unit Frames")
+assert(unitFrames.detachedPowerBarWidthMode, "Player width selector missing from Unit Frames")
 local derived,overlaps={},{}
 for key in pairs(classResources) do
     if unitFrames[key] then overlaps[#overlaps+1]=key else derived[#derived+1]=key end
