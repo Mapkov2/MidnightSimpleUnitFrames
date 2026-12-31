@@ -107,6 +107,87 @@ local function Reload(w, client)
     return World(client, assert(loadstring("return " .. H.Literal(saved)))())
 end
 
+-- An imported spell can have multiple saved spellings, while its row only submits the decimal ID.
+do
+    local from, to = World(source), World(source)
+    Configure(from)
+    local list = DB(from).auras3.perUnit.target.blacklist
+    list.buffs.spells = {
+        ["spell:1459"] = true, ["#1459"] = true, ["01459"] = true, ["17"] = true,
+        [18] = true, ["18"] = true, ["spell:18"] = true, ["#18"] = false,
+    }
+    list.buffs.rankFamilySpellIDs = {
+        [1459] = false, ["1459"] = false, ["01459"] = true,
+        [18] = true, ["18"] = true, ["018"] = true, ["17"] = true,
+    }
+    list.debuffs.spells["1459"] = true
+    assert(API(to).MSUF_ImportIntoNewProfile("Aliases", Export(from)))
+    local auras = to.core.MSUF_Auras3
+    local model = auras.MenuModel
+    local function Excluded()
+        auras.InvalidateUnitRuntimeConfig("target")
+        return auras.ResolveUnitFrameConfig("target").lanes.buff.candidateFilters.excludeSpellIDs
+    end
+    list = DB(to).auras3.perUnit.target.blacklist
+    local ranks = list.buffs.rankFamilySpellIDs
+    assert(ranks["01459"] and ranks[1459] == false and ranks["1459"] == false)
+    assert(ranks[18] and ranks["18"] and ranks["018"] and ranks["17"])
+    assert(model.BlacklistCount("target", "buff") == 3 and #model.BlacklistEntries("target", "buff") == 3)
+    if source == "Mainline" then
+        local before = Excluded()
+        assert(before[1459] and before[18] and before[17])
+    end
+    assert(model.RemoveBlacklistSpell("target", "1459", "buff"), "could not remove imported spell tokens")
+    assert(not model.RemoveBlacklistSpell("target", "1459", "buff"))
+    assert(model.RemoveBlacklistSpell("target", "18", "buff"))
+    assert(model.BlacklistCount("target", "buff") == 1, "mixed spell keys left a row behind")
+    if source == "Mainline" then
+        local after = Excluded()
+        assert(not after[1459] and not after[18] and after[17], "removed spell still excluded")
+    end
+    local saved = list.buffs.spells
+    assert(not saved[18] and not saved["18"] and not saved["spell:18"] and saved["#18"] == false)
+    assert(not saved["spell:1459"] and not saved["#1459"] and not saved["01459"] and saved["17"])
+    assert(list.debuffs.spells["1459"])
+    local function CheckRankMarkers()
+        local markers = list.buffs.rankFamilySpellIDs
+        assert(markers["01459"] == nil and markers[1459] == false and markers["1459"] == false,
+            "removal left a rank alias or erased a saved false")
+        assert(markers[18] == nil and markers["18"] == nil and markers["018"] == nil and markers["17"] == true)
+    end
+    CheckRankMarkers()
+    assert(model.AddBlacklistSpell("target", "1459", "buff") and list.buffs.spells["1459"] == true)
+    CheckRankMarkers()
+
+    if source == "Mainline" then
+        -- The same ID can be stored as both a checked key and a runtime value.
+        DB(from).auras3.perUnit.target.blacklist.buffs.spells = {
+            ["1459"] = true, [1459] = 1459, ["#1459"] = false,
+            ["18"] = true, [18] = { spellID = 18 }, ["17"] = true,
+        }
+        assert(API(to).MSUF_ImportIntoNewProfile("Mixed", Export(from)))
+        local before = Excluded()
+        assert(before[1459] and before[18] and before[17])
+        local entries = model.BlacklistEntries("target", "buff")
+        assert(#entries == 3)
+        for _, row in ipairs(entries) do
+            if row.value ~= "17" then assert(model.RemoveBlacklistSpell("target", row.value, "buff")) end
+        end
+        local after = Excluded()
+        assert(not after[1459] and not after[18] and after[17], "removed row still excluded through a saved value")
+        assert(API(to).MSUF_ImportIntoNewProfile("Removed", Export(to)))
+        local reopened = model.BlacklistEntries("target", "buff")
+        local active, remaining = Excluded(), List(to)
+        assert(#reopened == 1 and reopened[1].value == "17" and active[17] and not active[1459] and not active[18])
+        assert(remaining[1459] == nil and remaining[18] == nil and remaining["#1459"] == false)
+
+        -- A colliding key can designate a different active spell.
+        remaining["1459"], remaining[1459] = true, 17
+        assert(model.RemoveBlacklistSpell("target", "1459", "buff"))
+        assert(remaining[1459] == 17 and remaining["1459"] == nil and not model.RemoveBlacklistSpell("target", "1459", "buff"))
+    end
+end
+
 local sender = World(source)
 local sourceSpell, localSpell, editedSpell = "299991", "299992", "299993"
 Configure(sender, sourceSpell)

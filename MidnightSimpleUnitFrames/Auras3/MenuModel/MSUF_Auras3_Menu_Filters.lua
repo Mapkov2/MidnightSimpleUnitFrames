@@ -409,22 +409,36 @@ function Factories.Filters(A3, Model, Schema, Common, Storage)
         return changed
     end
 
+    -- Only the native filter accepts spell IDs stored as values.
+    local ImportedSpellID = A3.SpellIndicators and A3.SpellIndicators.ImportedSpellID
+    local function ListedSpell(key, enabled)
+        if enabled == true then return SpellIDFromInput(key) or key end
+        if enabled and ImportedSpellID then return ImportedSpellID(key, enabled) end
+    end
+
     function Model.RemoveBlacklistSpell(scope, value, kind)
         local raw = tostring(value or ""):gsub("^%s+", ""):gsub("%s+$", "")
         local spellID = SpellIDFromInput(raw)
-        local key = spellID and tostring(spellID)
         local changed = false
         ForEachFrameBlacklist(scope, true, kind, function(list)
             if type(list) == "table" and type(list.spells) == "table" then
-                -- Imported profiles can store the same spell under both key types.
+                -- A displayed row can represent multiple saved keys, including spell links.
                 local spells, ranks = list.spells, list.rankFamilySpellIDs
-                if spellID and (spells[key] ~= nil or spells[spellID] ~= nil) then
-                    spells[key], spells[spellID] = nil, nil
-                    if type(ranks) == "table" then ranks[key], ranks[spellID] = nil, nil end
-                    changed = true
+                local removed = false
+                for stored, enabled in pairs(spells) do
+                    local listed = ListedSpell(stored, enabled)
+                    if listed ~= nil and (listed == spellID or (not spellID and raw ~= "" and tostring(listed) == raw)) then
+                        spells[stored] = nil
+                        removed = true
+                    end
                 end
-                if raw ~= key and raw ~= "" and spells[raw] ~= nil then
-                    spells[raw] = nil
+                if removed then
+                    if spellID and type(ranks) == "table" then
+                        -- Match Classic ActiveRankFamilyNames so a manual re-add stays exact.
+                        for marker, enabled in pairs(ranks) do
+                            if enabled == true and tonumber(marker) == spellID then ranks[marker] = nil end
+                        end
+                    end
                     changed = true
                 end
             end

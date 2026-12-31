@@ -136,6 +136,17 @@ local function AuraSpellIDFromKey(value)
     return SpellIDFromKey(value)
 end
 
+-- Share the saved ID with the editor before adding runtime aliases.
+local function ImportedSpellID(key, value)
+    local kind = type(value)
+    if kind == "number" or kind == "string" then
+        return AuraSpellIDFromKey(value) or AuraSpellIDFromKey(key)
+    elseif kind == "table" and value.enabled ~= false then
+        return AuraSpellIDFromKey(value.spellID or value.spellId or value.id or value[1]) or AuraSpellIDFromKey(key)
+    end
+end
+Runtime.ImportedSpellID = ImportedSpellID
+
 --- The exact-ID candidate set of one spell list plus its signature. The aura
 --- runtime's ConfigValues binds this same normalizer for blacklists.
 local function NormalizeCandidateSpellIDs(spellIDs, fieldName)
@@ -148,12 +159,7 @@ local function NormalizeCandidateSpellIDs(spellIDs, fieldName)
         if enabled == true or enabled == nil then
             spellID = AuraSpellIDFromKey(key)
         elseif enabled ~= false then
-            local valueType = type(enabled)
-            if valueType == "number" or valueType == "string" then
-                spellID = AuraSpellIDFromKey(enabled) or AuraSpellIDFromKey(key)
-            elseif valueType == "table" and enabled.enabled ~= false then
-                spellID = AuraSpellIDFromKey(enabled.spellID or enabled.spellId or enabled.id or enabled[1]) or AuraSpellIDFromKey(key)
-            end
+            spellID = ImportedSpellID(key, enabled)
         end
         if spellID then
             if not out then out = {} end
