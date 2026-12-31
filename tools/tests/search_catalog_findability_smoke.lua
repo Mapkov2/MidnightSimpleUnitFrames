@@ -141,6 +141,28 @@ if locale == "enUS" or locale == "enGB" then
         local first = api.SearchPages(question)[1]
         assert(first and first.exactTarget and first.exactTarget.settingKey == key, "wrong setting for " .. question)
     end
+    if flavor == "Mainline" then
+        local function CheckPart(query, value, key)
+            local hit = api.SearchPages(query)[1]
+            local exact = hit and hit.exactTarget
+            assert(exact and exact.prepareValue == value and exact.settingKey == key,
+                query .. " led to " .. tostring(hit and hit.label) .. " / " .. tostring(exact and exact.settingKey))
+        end
+        for _, name in ipairs({ "custom container 2", "second custom container" }) do
+            CheckPart("player " .. name .. " sort direction", "custom2_behavior",
+                "auras3.customContainers.perUnit.player.items.2.placed.sortReverse")
+        end
+        for _, name in ipairs({ "texture 2", "second texture", "second texture layer" }) do
+            CheckPart("player " .. name .. " width", "2_setup", "player.texLayer2Width")
+        end
+        -- Stop at the first slice boundary to inspect the parsed request before ranking.
+        for _, query in ipairs({ "player 1 second texture width", "player second texture 3 width",
+            "player second texture third custom container width", "player second cooldown texture" }) do
+            local job = { index = 1, results = {} }
+            api.SearchPages(query, job, 0)
+            assert(job.context and job.context.normalized == query, "unexpected slot rewrite for " .. query)
+        end
+    end
     for _, query in ipairs({ "Target Buffs Order", "How do I change Target Buffs Order?", "MSUF Target > Buffs > Order" }) do
         local lead = api.SearchPages(query)[1]
         assert(lead and lead.exactTarget and lead.exactTarget.controlId == "menu2.uf_target.auras.style.lane.buff.auras3-sort-direction",

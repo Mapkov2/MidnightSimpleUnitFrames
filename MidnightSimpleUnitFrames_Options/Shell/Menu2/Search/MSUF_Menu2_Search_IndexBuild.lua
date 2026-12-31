@@ -1276,7 +1276,28 @@ local function IsFramePageHint(target, scope)
     return true
 end
 
+local partOrdinals = { first = "1", second = "2", third = "3", fourth = "4" }
+
+-- Only one unnumbered editor part may borrow an ordinal. Leave durations and mixed slots alone.
+local function NumberedPartQuery(text)
+    if not text:find(" texture", 1, true) and not text:find(" custom container", 1, true) then return end
+    if text:find("%d") then return end
+    local slot, first, after
+    for at, word, stop in text:gmatch("()(%S+)()") do
+        if partOrdinals[word] then
+            if slot then return end
+            slot, first, after = partOrdinals[word], at, stop
+        end
+    end
+    if not slot then return end
+    local tail = text:sub(after + 1)
+    local label = tail:match("^(custom container)%f[%s%z]") or tail:match("^(texture layer)%f[%s%z]")
+        or tail:match("^(texture)%f[%s%z]")
+    if label then return text:sub(1, first - 1) .. label .. " " .. slot .. tail:sub(#label + 1) end
+end
+
 function SearchIndexBuild.QueryContext(query, caption)
+    local numberedPart
     -- Keep a pasted settings path as an exact destination. Its camelCase words
     -- also find related captions when the current menu has no such path.
     local rawSettingKey = query:match("^([%a_][%w_]*%.[%w_%.]+)$")
@@ -1294,7 +1315,8 @@ function SearchIndexBuild.QueryContext(query, caption)
                 request = SearchText.Utf8BytePrefix(query, 480):gsub("'[sS]%f[%A]", ""):gsub("’[sS]%f[%A]", "")
                 request = NormalizeSearchText((request:gsub("%%", " percent ")))
             end
-            query = SearchData.RequestSubject(request) or SearchText.CorrectPair(text) or query
+            numberedPart = NumberedPartQuery(request)
+            query = numberedPart or SearchData.RequestSubject(request) or SearchText.CorrectPair(text) or query
         end
     end
     local normalized, clauses = BuildSearchQueryClauses(query)
@@ -1368,7 +1390,7 @@ function SearchIndexBuild.QueryContext(query, caption)
         switchRequested = switchRequested,
         frameScope = frameScope, scopeClauses = scopeClauses, rawSettingKey = rawSettingKey,
         frameTargetCache = frameScope and {} or nil,
-        part = part,
+        part = part, numberedPart = numberedPart,
         colorRequested = colorRequested, hasFuzzyClause = hasFuzzyClause,
         equivalentQuery = SearchEquivalentPhrase(normalized),
         supportQuestion = supportQuestion, genericLocationClauses = genericLocationClauses,
@@ -2279,7 +2301,7 @@ function SearchPages(query, job, deadline)
     end
     -- A battle resurrection request is specific to the shared charge display.
     -- Do not offer the combat clock or battleground fonts if it is unavailable.
-    local ranked = SearchIndexBuild.MergeWordResults(curated, query, context, job, deadline)
+    local ranked = SearchIndexBuild.MergeWordResults(curated, context.numberedPart or query, context, job, deadline)
     if not ranked then
         job.rankCurated = curated
         return nil
