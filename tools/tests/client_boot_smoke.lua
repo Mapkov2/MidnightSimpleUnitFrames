@@ -178,6 +178,42 @@ do
         and not search.SearchLanguage("frFR"), "search did not follow the saved menu locale")
 end
 
+if flavor == "Forever" then
+    local w = World.New(root, flavor, { locale = "ruRU" })
+    w:LoadGraph("MidnightSimpleUnitFrames", World.Graph(root, World.CoreTOC(w.client.tocSuffix), "ruRU", "camelot"), w.core)
+    Check(not w:FirstFailure() and w.core.FinalizeLocale() == "ruRU", "Russian keyboard setup")
+    local edit = w.env.CreateFrame("EditBox", nil, w.env.UIParent)
+    -- Observe one Insert at a time on the shared widget.
+    edit.SetFocus, edit.Insert = edit.Show, edit.SetText
+    function edit:GetCursorPosition() return #(self:GetText() or "") end
+    local pad = w.core.PadNavigation
+    pad.OpenKeyboard(edit)
+    local function press(value)
+        for _, key in ipairs(w.widgets.frames) do
+            if key.padLayout and key:IsShown() and (key.padAction == value
+                or (key.padValue and key.label:GetText() == value)) then
+                edit:SetText("")
+                key:GetScript("OnClick")(key)
+                if key.padValue then
+                    Check(edit:GetText() == value and not pad.Keyboard.shift, "wrong keyboard input " .. value)
+                end
+                return
+            end
+        end
+        error("missing visible keyboard key " .. value)
+    end
+    for letter in ("абвгдеёжзийклмнопрстуфхцчшщъыьэюя"):gmatch("..") do press(letter) end
+    for letter in ("АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"):gmatch("..") do
+        press("shift")
+        press(letter)
+    end
+    press("layout:latin")
+    press(".")
+    press(",")
+    press("layout:text")
+    press("ь")
+end
+
 -- The client language ships with Options even when the companion is disabled.
 for _, case in ipairs({ { "deDE", "deDE" }, { "deDE", "frFR" }, { "enUS", "deDE", true } }) do
     local client, saved, shared = unpack(case)

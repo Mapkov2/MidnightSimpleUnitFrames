@@ -37,7 +37,7 @@ local LETTERS = {
     frFR = { "1234567890-", "azertyuiopè", "qsdfghjklmé", "wxcvbn,.'àç" },
     esES = { "1234567890-", "qwertyuiop'", "asdfghjklñ,", "zxcvbnm.?!/" },
     ptBR = { "1234567890-", "qwertyuiop'", "asdfghjklç,", "zxcvbnm.?!/" },
-    ruRU = { "1234567890-", "йцукенгшщзх", "фывапролджэ", "ячсмитьбю.," },
+    ruRU = { "1234567890-", "йцукенгшщзх", "фывапролджэ", "ячсмитьбюёъ" },
 }
 LETTERS.esMX = LETTERS.esES
 local SYMBOLS = { "!?@#%&*()+=", "/:;\"'<>[]_~", "áàâäãéèêëíî", "óòôöõúùûüçñ" }
