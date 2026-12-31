@@ -448,6 +448,62 @@ local function CheckBarOnly()
     Display("BAR_ONLY", false)
 end
 
+local function CheckBarOnlyPreview()
+    manifest.LoadSelected(root, flavor, namespace, {
+        "Locales/MSUF_Localization.lua",
+        "Castbars/MSUF_Castbars_PublicAPI.lua", "Libs/MSUFUnitFrames/MSUF_UF_Secrets.lua",
+        "UnitFrames/Engine/MSUF_UF_Preview.lua", "UnitFrames/Engine/MSUF_UF_PreviewAnimation.lua",
+        "Auras3/MSUF_Auras3_MockAuraPainter.lua", "Auras3/MSUF_Auras3_EditMode_Config.lua",
+        "Auras3/MSUF_Auras3_EditMode_Layout.lua", "Auras3/MSUF_Auras3_EditMode_Preview.lua",
+    }, LoadPhysical)
+    local auras = namespace.MSUF_Auras3
+    auras.EditMode = auras.EditMode or {}
+    local config = auras.EditModeModules.Config()
+    local preview = auras.EditModeModules.Preview(config, auras.EditModeModules.Layout(config), {})
+    local function Upvalue(fn, key)
+        for i = 1, 60 do
+            local name, value = debug.getupvalue(fn, i)
+            if name == key then return value end
+            if not name then break end
+        end
+        error(key)
+    end
+    local refresh = Upvalue(auras.EditMode.RefreshUnit, "RefreshLane")
+    local layout = Upvalue(Upvalue(refresh, "ApplyLaneLayout"), "LayoutPreviewIcons")
+    -- Run the same layout that sizes the icon and prepares its duration bar before animation.
+    local lane = {
+        size = 24, iconW = 24, iconH = 6, perRow = 1, shownIcons = 1, padding = 0,
+        initialAnchor = "TOPLEFT", step = 24, stepY = 6, growthX = 1, growthY = -1, iconShape = "RECTANGLE",
+    }
+    local group = NewFrame("target")
+    local icon = Upvalue(layout, "EnsureIcon")(group, 1)
+    local function Check(kind, mode, stack, timer)
+        local cfg = config.ReadTextConfig("target", kind)
+        cfg.showStackCount, cfg.showCooldownText = stack, timer
+        cfg.showDurationBar, cfg.durationBarDisplay = mode ~= "OFF", mode == "OFF" and "BAR_ONLY" or mode
+        layout(group, "target", kind, { texture = 123 }, {}, nil, cfg, nil, lane)
+        assert(group._icons[1] == icon)
+        for _, elapsed in ipairs({ false, 1 }) do
+            preview.ApplyPreviewAuraAnimation(group, kind, 1, cfg, elapsed or nil)
+            local text = mode ~= "BAR_ONLY" or kind == "custom1"
+            assert(icon.Icon:IsShown() == (mode ~= "BAR_ONLY") and icon.DurationBar:IsShown() == (mode ~= "OFF"))
+            assert(icon.Count:IsShown() == (text and stack), kind .. " " .. mode .. " count")
+            assert(icon.CooldownText:IsShown() == (text and timer), kind .. " " .. mode .. " timer")
+        end
+    end
+    for _, kind in ipairs({ "buff", "debuff" }) do
+        for _, flags in ipairs({ { true, true }, { true, false }, { false, true }, { false, false } }) do
+            for _, mode in ipairs({ "OVERLAY", "BAR_ONLY", "OVERLAY", "OFF" }) do
+                Check(kind, mode, flags[1], flags[2])
+            end
+        end
+    end
+    -- The shared painter still allows text for a non-Classic custom container.
+    namespace.Client.IsClassic = false
+    Check("custom1", "BAR_ONLY", true, true)
+    namespace.Client.IsClassic = true
+end
+
 if arg[2] then
     for _, scope in ipairs({ "target", "party1", "custom1" }) do
         for _, kind in ipairs({ "buff", "debuff" }) do
@@ -460,6 +516,7 @@ if arg[2] then
         end
     end
     CheckBarOnly()
+    CheckBarOnlyPreview()
     print(flavor, "Classic aura behavior: ok")
     return
 end

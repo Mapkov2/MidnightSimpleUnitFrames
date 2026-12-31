@@ -165,17 +165,18 @@ local ApplyIconZoom = AuraPainter.IconZoom
 local function ApplyPreviewIconText(icon, unit, cfg, index, fontPath, fontFlags, r, g, b, useShadow)
     cfg = cfg or ReadTextConfig(unit)
     local barOnly = cfg.showDurationBar == true and cfg.durationBarDisplay == "BAR_ONLY"
+    local hideText = barOnly and MSUF.Client.IsClassic
     if icon.Icon then icon.Icon:SetShown(not barOnly) end
     if icon.Shade then icon.Shade:SetShown(not barOnly) end
     if icon.Count then
         ApplyCachedFont(icon.Count, cfg.stackSize, fontPath, fontFlags, r, g, b, 1, useShadow)
         PlaceText(icon.Count, icon, cfg.stackAnchor, cfg.stackX, cfg.stackY)
-        icon.Count:SetShown(cfg.showStackCount ~= false)
+        icon.Count:SetShown(not hideText and cfg.showStackCount ~= false)
     end
     if icon.CooldownText then
         ApplyCachedFont(icon.CooldownText, cfg.cooldownSize, fontPath, fontFlags, r, g, b, 1, useShadow)
         PlaceText(icon.CooldownText, icon, cfg.cooldownAnchor, cfg.cooldownX or 0, cfg.cooldownY or 0)
-        icon.CooldownText:SetShown(cfg.showCooldownText ~= false)
+        icon.CooldownText:SetShown(not hideText and cfg.showCooldownText ~= false)
     end
     DispelBorder(icon.DispelBorder, icon, math_max(1, (icon.GetWidth and icon:GetWidth()) or 24),
         not barOnly and cfg.debuffBorderMode or "OFF", cfg.iconShape, index)
