@@ -401,7 +401,8 @@ local function PaintAuraBarSegment(frame, host, lead, lane, descriptor, count, u
   local config = MSUF.AuraConfig
   local anchor = lead.initialAnchor
   local padX, padY = Auras.PaddingInset(anchor, lead.padding or 0)
-  local laneHost = frame._msufPreviewScene and host
+  -- Only unit scenes filter the two lanes independently through their parents.
+  local laneHost = frame._msufSceneUnit and host
   if laneHost and lane ~= lead then
     laneHost = EnsureFrameAuraLaneHost(frame, descriptor.key)
     -- Separate lanes carry their own opacity, joined bars apply it per sample.

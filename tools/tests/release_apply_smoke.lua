@@ -1405,6 +1405,48 @@ Case("wave4-zero-cost", function()
     assert(petBtn:IsEventRegistered("UNIT_HEALTH") and petBtn:IsEventRegistered("UNIT_NAME_UPDATE"),
         "re-shown additional pet button did not re-register unit events")
 end)
+if flavor == "Mainline" then
+    Case("priority-aura-bars", function()
+        local function Lane()
+            return { enabled = true, max = 2, perRow = 2, size = 16, spacing = 1, trackedEnabled = false, showAuraBars = true }
+        end
+        local raid, style = GF.GetConf("raid"), {}
+        raid.enabled, GF.GetPriorityConf().enabled = true, true
+        raid.auras = { enabled = true, renderer = "CUSTOM", buff = Lane(), debuff = Lane(), externals = { enabled = false } }
+        raid.auras.buff.auraBarStyle = style
+        h:SetRaid(20, { 2, 3, 4, 5 })
+        GF.InvalidateCompiledSpecs("raid")
+        h:Event("GROUP_ROSTER_UPDATE")
+        GF.RefreshHeaderLayout()
+        h:RunDeferred()
+        assert(GF.GetPriorityBaseKind() == "raid")
+        local function Inspect(part, combined)
+            style.combineDebuffs = combined
+            GF.InvalidateCompiledSpecs("raid")
+            local ui = Rows.Open(mw, "priority", part)
+            assert(ui.inspectedKey == part)
+            for pass = 1, 2 do
+                local frame = assert(ui.prioritySample:Refresh())
+                h:RunDeferred()
+                local pool, hosts = frame._msufGFFrameAuraPreviews, frame._msufGFFrameAuraPreviewHosts
+                assert(pool.used == 4 and (not not frame._msufGFCombinedAuraBars) == combined)
+                for i = 1, 4 do
+                    local bar, kind = pool[i], i <= 2 and "buff" or "debuff"
+                    assert(bar._sceneAuraKind == kind and bar._sceneAuraLayoutHost == hosts[combined and "buff" or kind])
+                    -- A shown bar can still be hidden by a parent other than its anchor.
+                    while bar do
+                        assert(bar:IsShown(), part .. " hid a " .. kind .. " bar on pass " .. pass)
+                        bar = bar:GetParent()
+                    end
+                end
+            end
+        end
+        Inspect("Textures", false)
+        Inspect("Textures", true)
+        Inspect("Frame Outline", true)
+        Inspect("Textures", false)
+    end)
+end
 assert(#h.violations == 0, "protected frame write: " .. tostring(h.violations[1]))
 assert(#failures == 0, flavor .. " apply failures:\n" .. table.concat(failures, "\n"))
 print("apply: " .. flavor .. ", " .. passed .. " live domains including history passed")
