@@ -34,7 +34,7 @@ local function MSUF_EnsuredGeneral()
     return db and db.general
 end
 
--- panelOwner: the frame the panel was opened for, nil when it was opened without one.
+-- panelOwner identifies live content only, even when the panel doubles as the Edit Mode preview.
 local MSUF_PlayerInfoFrame, panelStyler, panelOwner
 local function StyleCustomPanel()
     if panelStyler and MSUF_PlayerInfoFrame then
@@ -263,7 +263,7 @@ end
 local function MSUF_RefreshTooltipCache()
     tooltipCache.general = nil
     local cache = MSUF_GetTooltipCache()
-    if MSUF_RecomputeHoverInert then MSUF_RecomputeHoverInert() end
+    if MSUF_RecomputeHoverInert then MSUF_RecomputeHoverInert(nil, cache) end
     return cache
 end
 
@@ -503,6 +503,7 @@ local function ShowUnitInfoTooltip(unit, fallbackName, owner)
     panelOwner = owner
     local exists = UnitExists(unit)
     if not MSUF_UnitInfo_IsSecret(exists) and not exists then
+        panelOwner = nil
         f:Hide()
          return
     end
@@ -586,6 +587,7 @@ local function HidePlayerInfoTooltip()
             Require("MSUF_Tooltip_ShowEditPreview", FILE)()
             return
         end
+        panelOwner = nil
         if MSUF_PlayerInfoFrame.IsShown and not MSUF_PlayerInfoFrame:IsShown() then
             return
         end
@@ -774,13 +776,13 @@ Tooltips.RefreshUnit = function(owner, unit)
     Tooltips.ShowUnit(owner, unit)
 end
 
-local function MSUF_HandleTooltipModifier(combatEnded)
-    local cache = MSUF_GetTooltipCache()
+local function MSUF_HandleTooltipModifier(combatEnded, refreshed)
+    local cache = refreshed or MSUF_GetTooltipCache()
     local owner = hoveredTooltipOwner
     -- A roster change can hand a party or raid button another unit while the mouse rests on it.
     local unit = owner and owner.MSUFUnitKey or hoveredTooltipUnit
     local portrait = owner and owner.MSUFPortraitClickTarget
-    if cache.mode ~= TOOLTIP_MODE_MODIFIER and cache.mode ~= TOOLTIP_MODE_COMBAT_MODIFIER
+    if not refreshed and cache.mode ~= TOOLTIP_MODE_MODIFIER and cache.mode ~= TOOLTIP_MODE_COMBAT_MODIFIER
         or not (owner and unit and ((portrait and portrait._msufPortraitHovered)
             or (owner.IsMouseOver and owner:IsMouseOver()))) then
         MSUF_ClearUnitTooltipHover(owner)
@@ -797,41 +799,29 @@ local function MSUF_HandleTooltipModifier(combatEnded)
     hoveredTooltipAllowed, hoverBuildPending = allowed, nil
     if allowed then
         Tooltips.ShowUnit(owner, unit)
-    elseif cache.provider == TOOLTIP_PROVIDER_MSUF then
-        HidePlayerInfoTooltip()
     else
-        MSUF_ClearTrackedGameTooltip(owner)
+        -- A native owner can survive denied access while a live panel opens.
+        if panelOwner == owner then HidePlayerInfoTooltip() end
+        if nativeTooltipOwner then MSUF_ClearTrackedGameTooltip(owner) end
     end
 end
 
--- "In combat only while holding a key" at a combat edge: the open tooltip closes unless the key is held and is
--- watched from then on; the end of combat shows the hovered frame's tooltip again and stops watching the key.
-local function MSUF_ApplyTooltipCombatEdge(event)
-    local inCombat = InCombat()
-    local owner = inCombat and Tooltips.PanelOwner()
-    if owner then MSUF_TrackUnitTooltipHover(owner, owner.MSUFUnitKey or unitGameTooltip._msufUnitTooltipUnit, true) end
-    MSUF_HandleTooltipModifier(not inCombat and event == "PLAYER_REGEN_ENABLED")
-    if not inCombat then MSUF_ClearUnitTooltipHover() end
-end
-
--- Assign the forward-declared fast-path recompute (see MSUF_GetTooltipCache).
--- Runs only on combat transitions, world entry, and setting changes -- never
--- per hover. When a config becomes inert we also drop any unit tooltip we own
--- (never another addon's, hence the owner check) so nothing lingers while the
--- OnLeave hooks are short-circuited. The combat watcher passes its event:
--- PLAYER_REGEN_DISABLED arrives before InCombatLockdown() turns true.
-MSUF_RecomputeHoverInert = function(event)
-    local mode = MSUF_GetTooltipCache().mode
-    local inert
-    if mode == TOOLTIP_MODE_NEVER then
-        inert = true
-    elseif mode == TOOLTIP_MODE_OOC then
-        inert = InCombat(event) and true or false
-    else
-        inert = false
-        if event and mode == TOOLTIP_MODE_COMBAT_MODIFIER then
-            InCombat(event) -- The rest of this event's work asks without it.
-            MSUF_ApplyTooltipCombatEdge(event)
+-- A settings change can start or end modifier tracking without a new OnEnter.
+MSUF_RecomputeHoverInert = function(event, cache)
+    cache = cache or MSUF_GetTooltipCache()
+    local mode = cache.mode
+    local inert = mode == TOOLTIP_MODE_NEVER or mode == TOOLTIP_MODE_OOC and InCombat(event) == true
+    -- PLAYER_REGEN_DISABLED can precede lockdown. Prime the shared combat state before checking the key.
+    if not event or mode == TOOLTIP_MODE_COMBAT_MODIFIER then
+        local watch = mode == TOOLTIP_MODE_MODIFIER or mode == TOOLTIP_MODE_COMBAT_MODIFIER and InCombat(event)
+        if watch and not hoveredTooltipOwner and (nativeTooltipOwner or panelOwner) then
+            -- A live unit can temporarily replace the text of a pinned preview.
+            local owner = panelOwner and MSUF_PlayerInfoFrame:IsShown() and panelOwner or Tooltips.PanelOwner()
+            if owner then MSUF_TrackUnitTooltipHover(owner, owner.MSUFUnitKey or unitGameTooltip._msufUnitTooltipUnit, true) end
+        end
+        if hoveredTooltipOwner then
+            if not inert then MSUF_HandleTooltipModifier(event == "PLAYER_REGEN_ENABLED", cache) end
+            if not watch and hoveredTooltipOwner then MSUF_ClearUnitTooltipHover() end
         end
     end
     if inert == Tooltips.hoverInert then return end
@@ -1246,6 +1236,7 @@ do
         --- Hide the tooltip preview (but not if a real tooltip is being shown outside edit mode).
         --- The preview uses placeholder text, so we can safely hide it.
         if MSUF_PlayerInfoFrame then
+            panelOwner = nil
             MSUF_PlayerInfoFrame._msufEditPreviewActive = false
             MSUF_PlayerInfoFrame:SetMovable(false)
             MSUF_PlayerInfoFrame:Hide()
@@ -1268,6 +1259,7 @@ do
         end
 
         --- Fill with placeholder content so the user sees size/layout
+        panelOwner = nil
         if f.name  then f.name:SetText(Tr("Player Name")) end
         if f.line2 then f.line2:SetText(Tr("Level 80 Human Paladin")) end
         if f.line3 then f.line3:SetText(Tr("Protection Paladin")) end

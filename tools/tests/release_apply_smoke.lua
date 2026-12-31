@@ -3,6 +3,7 @@ local root, flavor = assert(arg[1]), assert(arg[2])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 local boundaryErrors = {}
+local altDown = false
 local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoot = function(harness)
     MenuWorld.ApplyCoreTocMetadata(harness.world)
     MenuWorld.InstallNativeUnitInputs(harness.world)
@@ -28,7 +29,7 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
     -- A class with a class resource.
     harness.env.UnitClass = function() return "Rogue", "ROGUE", 4 end
     harness.env.GetCursorPosition = function() return 300, 400 end
-    harness.env.IsAltKeyDown = function() return false end
+    harness.env.IsAltKeyDown = function() return altDown end
     harness.env.IsControlKeyDown = function() return false end
     harness.env.IsShiftKeyDown = function() return false end
     -- Every unit stands at no health: a curve answers with its lowest point, a By health bar shows its Low color.
@@ -1264,6 +1265,116 @@ Case("wave4-zero-cost", function()
         MenuWorld.FireScript(ov._msufHoverAnimation, "OnFinished")
     end
     assert(not ov:IsShown() and ov._msufHoverAlpha == 0, "mouseover text overlay must truly Hide() on leave")
+    -- Exercise the same visibility transition on the real panel without a native SetUnit stub.
+    do
+        local tips, g = ns.Tooltips, env.MSUF_DB.general
+        local provider, anchor, mode, modifier = g.unitTooltipProvider, g.unitTooltipAnchor, g.unitTooltipMode, g.unitTooltipModifier
+        local mouseOver = pFrame.mouseOver
+        g.unitTooltipProvider, g.unitTooltipAnchor, g.unitTooltipMode, g.unitTooltipModifier = "MSUF", "CURSOR", "ALWAYS", "ALT"
+        tips.Refresh()
+        pFrame.mouseOver = true
+        MenuWorld.FireScript(pFrame, "OnEnter")
+        assert(tips.PanelOwner() == pFrame, "Always must open the player tooltip")
+        g.unitTooltipMode = "MODIFIER"
+        tips.Refresh()
+        assert(not tips.PanelOwner(), "switching to Alt-only must close the open player tooltip")
+        local function Alt(down)
+            altDown = down
+            h.world:FireEvent("MODIFIER_STATE_CHANGED", "LALT", down and 1 or 0)
+        end
+        local function Mode(value)
+            g.unitTooltipMode = value
+            tips.Refresh()
+        end
+        Alt(true)
+        assert(tips.PanelOwner() == pFrame, "Alt must reopen without a new hover")
+        Alt(false)
+        assert(not tips.PanelOwner(), "releasing Alt must close without a new hover")
+        -- The harness denies native access. Changing providers must still release the live panel.
+        local native = gt2 or gt1
+        local nativeShown = native:IsShown()
+        g.unitTooltipProvider = "GAME"
+        tips.Refresh()
+        Alt(true)
+        assert(not tips.PanelOwner(), "a forbidden game tooltip must not acquire an owner")
+        g.unitTooltipProvider = "MSUF"
+        tips.Refresh()
+        Alt(false)
+        Alt(true)
+        assert(tips.PanelOwner() == pFrame, "the panel must open even when the game tooltip is inaccessible")
+        Alt(false)
+        assert(not tips.PanelOwner() and native:IsShown() == nativeShown, "Alt release must close only the live panel")
+        g.unitTooltipAnchor = "FIXED"
+        tips.Refresh()
+        ns.Require("MSUF_Tooltip_ShowEditPreview", "release apply")()
+        local sample, handle, watcher
+        for _, frame in ipairs(h.world.widgets.frames) do
+            if frame:GetName() == "MSUF_TooltipDragHandle" then handle, sample = frame, frame:GetParent() end
+            local handler = frame:GetScript("OnEvent")
+            if type(handler) == "function" and debug.getinfo(handler, "S").source:match("MSUF_UnitTooltips%.lua$") then
+                watcher = frame
+            end
+        end
+        assert(sample and sample:IsShown() and handle:IsShown() and watcher, "missing tooltip preview or watcher")
+        local function Preview(text, watching, message)
+            assert(sample:IsShown() and handle:IsShown() and sample.name:GetText() == text
+                and watcher:IsEventRegistered("MODIFIER_STATE_CHANGED") == watching, message)
+        end
+        local placeholder = assert(sample.name:GetText())
+        Alt(true)
+        local live = sample.name:GetText()
+        assert(live and live ~= "" and live ~= placeholder, "Alt must show the live player over the sample")
+        Alt(false)
+        Preview(placeholder, true, "releasing Alt must restore the draggable tooltip sample")
+        Mode("ALWAYS")
+        Preview(live, false, "Always must restore the player and stop watching Alt")
+        Mode("MODIFIER")
+        Preview(placeholder, true, "returning to Alt-only must reacquire the live player over the sample")
+        Alt(true)
+        Preview(live, true, "Alt must reopen after reacquisition")
+        Alt(false)
+        Preview(placeholder, true, "Alt release after reacquisition must restore the sample")
+        pFrame.mouseOver = false
+        MenuWorld.FireScript(pFrame, "OnLeave")
+        Preview(placeholder, false, "leaving must stop watching Alt")
+        Mode("ALWAYS")
+        pFrame.mouseOver = true
+        MenuWorld.FireScript(pFrame, "OnEnter")
+        Preview(live, false, "Always must replace the sample before a preview repaint")
+        ns.Require("MSUF_Tooltip_ShowEditPreview", "release apply")()
+        Mode("MODIFIER")
+        Alt(true)
+        Preview(placeholder, false, "a repainted sample alone must never adopt the previous player")
+        Alt(false)
+        pFrame.mouseOver = false
+        MenuWorld.FireScript(pFrame, "OnLeave")
+        Mode("ALWAYS")
+        pFrame.mouseOver = true
+        MenuWorld.FireScript(pFrame, "OnEnter")
+        Preview(live, false, "a fresh Always hover must replace the sample")
+        Mode("MODIFIER")
+        Preview(placeholder, true, "switching the fresh hover to Alt-only must restore the sample immediately")
+        Alt(true)
+        Preview(live, true, "Alt must reopen the fresh hover")
+        Mode("ALWAYS")
+        Preview(live, false, "Always must stop watching even with Alt held")
+        Mode("MODIFIER")
+        Preview(live, true, "switching with Alt held must keep the player and subscribe")
+        Alt(false)
+        Preview(placeholder, true, "releasing a held Alt after switching must restore the sample")
+        ns.Require("MSUF_Tooltip_HideEditPreview", "release apply")()
+        g.unitTooltipAnchor = "CURSOR"
+        g.unitTooltipMode = "ALWAYS"
+        tips.Refresh()
+        assert(tips.PanelOwner() == pFrame, "Always must restore the stationary hover")
+        g.unitTooltipMode = "NEVER"
+        tips.Refresh()
+        assert(tips.hoverInert and not tips.PanelOwner(), "Never must still close the tooltip")
+        pFrame.mouseOver = mouseOver
+        MenuWorld.FireScript(pFrame, "OnLeave")
+        g.unitTooltipProvider, g.unitTooltipAnchor, g.unitTooltipMode, g.unitTooltipModifier = provider, anchor, mode, modifier
+        tips.Refresh()
+    end
     if gt1 then gt1.IsForbidden = pf1 end
     if gt2 then gt2.IsForbidden = pf2 end
     env.MSUF_DB.player.nameTextMouseover = prevNameHover
