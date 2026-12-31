@@ -5,6 +5,7 @@ local FILE = "Menu2/GroupPreview_Handles"
 local Stage = {}
 local max = math.max
 local RequestBoxRefresh = M.PreviewContracts.RequireFields("GroupHandleDrag.HandleStorage", M.GroupPreviewHandleStorage, "RequestBoxRefresh").RequestBoxRefresh
+local SymbolOffset = M.GroupPreviewHandleStorage.SymbolOffset
 local HANDLE_CLICK_DRAG_THRESHOLD = 3
 local function ResolveTextDragPixelDelta(round, current, startValue, scale, endpointBias)
     endpointBias = tonumber(endpointBias) or 0
@@ -201,7 +202,7 @@ end
 
 -- A smart editor drags a status, aura lane or spell from its configured offset, not from its hit box.
 local function CaptureCfgStart(st, handle)
-    if st.box._msuf2SmartEditor and (handle._cfgStatus or handle._cfgGroup or handle._cfgSpell) then
+    if handle._cfgDispelSymbol or (st.box._msuf2SmartEditor and (handle._cfgStatus or handle._cfgGroup or handle._cfgSpell)) then
         handle._dragCfgAnchor, handle._dragCfgStartX, handle._dragCfgStartY = st.HandleOffsets(handle)
     end
 end
@@ -295,8 +296,20 @@ local function StepHandle(st, handle, cursorDX, cursorDY)
         previewScale = handle._previewScale or (box._mock and box._mock._previewScale) or 1
         if previewScale <= 0 then previewScale = 1 end
     end
-    local nextX = st.Round((startX or 0) + cursorDX / scale / previewScale)
-    local nextY = st.Round((startY or 0) + cursorDY / scale / previewScale)
+    local nextX, nextY, symbolX, symbolY
+    if handle._cfgDispelSymbol then
+        -- The captured handle point already includes the row's anchor and hit-box bias.
+        local x, y = handle._dragCfgStartX, handle._dragCfgStartY
+        local zoom = handle._previewWriteScale or handle._previewScale or 1
+        if zoom <= 0 then zoom = 1 end
+        symbolX = SymbolOffset(x + st.Round(cursorDX / scale / zoom))
+        symbolY = SymbolOffset(y + st.Round(cursorDY / scale / zoom))
+        if not handle._lastDragX and symbolX == x and symbolY == y then return end
+        nextX, nextY = startX + (symbolX - x) * zoom, startY + (symbolY - y) * zoom
+    else
+        nextX = st.Round((startX or 0) + cursorDX / scale / previewScale)
+        nextY = st.Round((startY or 0) + cursorDY / scale / previewScale)
+    end
     if handle._lastDragX == nextX and handle._lastDragY == nextY then return end
     handle._lastDragX = nextX
     handle._lastDragY = nextY
@@ -308,7 +321,7 @@ local function StepHandle(st, handle, cursorDX, cursorDY)
     handle:ClearAllPoints()
     handle:SetPoint(handle._dragPoint or "CENTER", handle._dragRelTo or box._mock, handle._dragRelPoint or "CENTER", nextX, nextY)
     st.UpdateHint(box, handle)
-    st.SaveHandlePosition(handle, cursorDX / scale, cursorDY / scale)
+    st.SaveHandlePosition(handle, cursorDX / scale, cursorDY / scale, symbolX, symbolY)
 end
 
 --- Position writer: saving a dragged handle into the config.
@@ -371,7 +384,7 @@ function Stage.BindDrag(st)
             else
                 RefreshHandleSelection(box)
             end
-        elseif wasDragging and didMove then
+        elseif wasDragging and didMove and (not handle._cfgDispelSymbol or handle._lastDragX ~= nil) then
             -- The final cursor sample already wrote the position before
             -- the drag state was released. Apply it to the runtime once.
             st.RefreshGroupPreviewAfterMove(handle)

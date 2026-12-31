@@ -3,6 +3,7 @@ local root, flavor = assert(arg[1]), assert(arg[2])
 local MenuWorld = assert(loadfile(root .. "/tools/tests/menu_core_world.lua"))()
 local Harness = assert(loadfile(root .. "/tools/tests/group_header_world.lua"))()
 local boundaryErrors = {}
+local cursorX, cursorY = 300, 400
 local altDown = false
 local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoot = function(harness)
     MenuWorld.ApplyCoreTocMetadata(harness.world)
@@ -28,7 +29,8 @@ local h = Harness.New(root, flavor, { nativeLayout = arg[3] == "edit", beforeBoo
     harness.env.MAX_BOSS_FRAMES = 5
     -- A class with a class resource.
     harness.env.UnitClass = function() return "Rogue", "ROGUE", 4 end
-    harness.env.GetCursorPosition = function() return 300, 400 end
+    harness.env.GetCursorPosition = function() return cursorX, cursorY end
+    harness.env.GetCurrentKeyBoardFocus = function() return nil end
     harness.env.IsAltKeyDown = function() return altDown end
     harness.env.IsControlKeyDown = function() return false end
     harness.env.IsShiftKeyDown = function() return false end
@@ -384,6 +386,94 @@ Case("group", function()
     end
     Resize("width", "W", group.GetWidth, 167)
     Resize("height", "H", group.GetHeight, 57)
+end)
+Case("group-dispel-offset", function()
+    local ui = Rows.Open(mw, "party", "Dispel Symbol")
+    local box = ui.groupBox
+    local handle = assert(box._handles.dispelSymbol)
+    local limit = ns.Client.IsClassic and 4096 or 256
+    local function Check(x, y, renderedX, renderedY)
+        Settle()
+        local conf = GF.GetConf("party")
+        assert(conf.dispelSymbolX == x and conf.dispelSymbolY == y,
+            ("expected stored symbol %g,%g, got %g,%g"):format(x, y, conf.dispelSymbolX, conf.dispelSymbolY))
+        local engine = box._msufGFScene.scene.engineConfig
+        local symbol = ns.Client.IsClassic and engine.visual.symbol or engine.sensors.dispelSymbol
+        local point = handle._msufEngineGeometry.points[1]
+        x, y = renderedX or x, renderedY or y
+        assert(symbol.x == x and symbol.y == y and point[4] == x and point[5] == y, "symbol origin mismatch")
+        if not ns.Client.IsClassic then
+            for _, slot in ipairs(symbol.slots) do
+                local grid = slot.pixelLane.fixedIconGrid
+                assert(grid.x == x and grid.y == y)
+            end
+        end
+    end
+    local part = assert(ui.partByKey["Dispel Symbol"])
+    assert(ui.mod.adapter.SetPresence(part, "party", true))
+    Check(0, 0)
+    assert(M.PreviewSelectionBar.SelectHandle(box, handle))
+    assert(box:NudgeHandleExact("dispelSymbol", limit - 1, -limit))
+    Check(limit - 1, -limit)
+    MenuWorld.FireScript(box, "OnKeyDown", "RIGHT")
+    Check(limit, -limit)
+    M.ClearHistory()
+    MenuWorld.FireScript(box, "OnKeyDown", "RIGHT")
+    Check(limit, -limit)
+    assert(not box:NudgeHandleExact("dispelSymbol", -1, -1) and not M.Undo())
+    MenuWorld.FireScript(box, "OnKeyDown", "LEFT")
+    Check(limit - 1, -limit)
+    assert(M.Undo())
+    Check(limit, -limit)
+    local conf = GF.GetConf("party")
+    conf.dispelSymbolX = limit + 20
+    box:Refresh("SETTINGS")
+    Settle()
+    assert(box:NudgeHandleExact("dispelSymbol", -1, 1))
+    Check(limit - 1, 1 - limit)
+    MenuWorld.FireScript(handle, "OnMouseDown", "LeftButton")
+    cursorX, cursorY = 400, 300
+    local startX, startY, zoom = handle._dragStartX, handle._dragStartY, handle._previewWriteScale
+    MenuWorld.FireScript(box._dragFrame, "OnUpdate", 0)
+    local _, _, _, x, y = handle:GetPoint(1)
+    assert(math.abs(x - startX - zoom) < 0.001 and math.abs(y - startY + zoom) < 0.001, "drag left symbol bounds")
+    MenuWorld.FireScript(handle, "OnMouseUp", "LeftButton")
+    cursorX, cursorY = 300, 400
+    Check(limit, -limit)
+    GF.GetConf("party").dispelSymbolY = -limit - 30
+    MenuWorld.FireScript(box._msuf2SelectionBar.resetButton, "OnClick", "LeftButton")
+    Check(0, 0)
+
+    -- Recompile a fractional saved origin through the actual anchor setter.
+    local _, row = Rows.Find(ui, "gf_party.dispelSymbolAnchor")
+    local anchor = assert(M.EditorSpecs.Access(assert(row), "gf_party"))
+    local function LoadOffset(value, point)
+        GF.GetConf("party").dispelSymbolX = value
+        anchor.write(point)
+        Settle()
+        box:Refresh("SETTINGS")
+        Settle()
+        assert(M.PreviewSelectionBar.SelectHandle(box, handle))
+        M.ClearHistory()
+    end
+    local half = ns.Client.IsClassic and -1 or 0
+    LoadOffset(-0.5, "BOTTOMLEFT")
+    Check(-0.5, 0, half)
+    MenuWorld.FireScript(box._msuf2SelectionBar.resetButton, "OnClick", "LeftButton")
+    Check(0, 0)
+    assert(M.Undo(), "fractional reset has no undo")
+    Check(-0.5, 0, half)
+    assert(box:NudgeHandleExact("dispelSymbol", 1, 0))
+    Check(half + 1, 0)
+    LoadOffset(-limit + 0.5, "TOPRIGHT")
+    local origin = ns.Client.IsClassic and -limit or 1 - limit
+    Check(-limit + 0.5, 0, origin)
+    MenuWorld.FireScript(box, "OnKeyDown", "RIGHT")
+    Check(origin + 1, 0)
+    MenuWorld.FireScript(box._msuf2SelectionBar.resetButton, "OnClick", "LeftButton")
+    Check(0, 0)
+    assert(ui.mod.adapter.SetPresence(part, "party", false))
+    Settle()
 end)
 Case("colors", function()
     -- The schema setter's colour mode changes the live health paint.

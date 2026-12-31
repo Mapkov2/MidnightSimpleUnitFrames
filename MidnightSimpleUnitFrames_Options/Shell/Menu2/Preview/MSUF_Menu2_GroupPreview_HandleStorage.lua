@@ -4,6 +4,23 @@ local M = MSUF.MSUF2
 local FILE = "Menu2/GroupPreview_Handles"
 local Stage = {}
 local max = math.max
+-- Match the aura compiler's anchor-local domain, independent of the row's rendered center.
+local CLASSIC = MSUF.Client.IsClassic
+local SYMBOL_LIMIT = CLASSIC and 4096 or 256
+local function SymbolOffset(value)
+    if value > SYMBOL_LIMIT then return SYMBOL_LIMIT end
+    if value < -SYMBOL_LIMIT then return -SYMBOL_LIMIT end
+    return value
+end
+Stage.SymbolOffset = SymbolOffset
+
+-- The Classic aura compiler rounds negative half ties away from zero.
+local function SymbolOrigin(value)
+    value = SymbolOffset(tonumber(value) or 0)
+    if CLASSIC and value < 0 then return -math.floor(-value + 0.5) end
+    return math.floor(value + 0.5)
+end
+Stage.SymbolOrigin = SymbolOrigin
 local FIXED_OFFSET_KINDS = {
     -- The symbol row keeps its configured anchor; dragging edits the same X/Y offsets shown by Preview. In "one per dispel type"
     -- mode the handle spans the whole row, so the stored offset stays the row origin and the per-type steps are re-derived on render.
@@ -244,17 +261,21 @@ function Stage.BindPositionWriters(st)
     local CurrentStatusSpec, HandleOffset, PointOffset = st.CurrentStatusSpec, st.HandleOffset, st.PointOffset
     local RefreshGroupIndicatorDragPreview = st.RefreshGroupIndicatorDragPreview
     -- Update the preview during a drag. Release applies the last sample once.
-    local function SaveHandlePosition(handle, dx, dy)
+    local function SaveHandlePosition(handle, dx, dy, symbolX, symbolY)
         if not (handle and box._mock) or handle._locked or ConfigCombatLocked() then return false end
         if handle._cfgText then return end
         local m = box._mock
         for i = 1, #FIXED_OFFSET_KINDS do
             local kind = FIXED_OFFSET_KINDS[i]
             if handle[kind[1]] then
-                local _, _, _, offX, offY = handle:GetPoint(1)
-                local scale = handle._previewWriteScale or handle._previewScale or m._previewScale or 1
                 local conf = H.Conf(H.CurrentScope())
                 if not conf then return end
+                if handle._cfgDispelSymbol then
+                    conf[kind[2]], conf[kind[3]] = symbolX, symbolY
+                    return true
+                end
+                local _, _, _, offX, offY = handle:GetPoint(1)
+                local scale = handle._previewWriteScale or handle._previewScale or m._previewScale or 1
                 conf[kind[2]] = OffsetToConfig((offX or 0) - (handle._msufEngineOffsetX or 0), scale)
                 conf[kind[3]] = OffsetToConfig((offY or 0) - (handle._msufEngineOffsetY or 0), scale)
                 return true
@@ -357,6 +378,10 @@ function Stage.BindNudge(st)
                 end
             end
             if not fixed or handle._locked then return false end
+            if handle._cfgDispelSymbol then
+                cfgX, cfgY = SymbolOffset(cfgX), SymbolOffset(cfgY)
+                if cfgX == x and cfgY == y then return false end
+            end
             conf[fixed[2]], conf[fixed[3]] = cfgX, cfgY
         end
         RefreshGroupPreviewAfterMove(handle)
@@ -435,7 +460,8 @@ function Stage.BindExactNudge(st)
     end
     local function WriteHandlePositionExact(handle, x, y)
         if not handle then return false end
-        x, y = Round(x), Round(y)
+        -- Symbol targets are already rounded, but rollback must preserve the raw origin.
+        if not handle._cfgDispelSymbol then x, y = Round(x), Round(y) end
         if handle._cfgText then
             return WriteTextHandleOffsets(handle, x, y)
         end
@@ -467,7 +493,14 @@ function Stage.BindExactNudge(st)
         local beforeX, beforeY = ReadHandlePositionExact(handle)
         if tonumber(beforeX) == nil or tonumber(beforeY) == nil then return false, "handle-not-readable" end
         beforeX, beforeY = tonumber(beforeX), tonumber(beforeY)
-        local expectedX, expectedY = Round(beforeX + dx), Round(beforeY + dy)
+        local originX, originY = beforeX, beforeY
+        if handle._cfgDispelSymbol then
+            originX, originY = SymbolOrigin(beforeX), SymbolOrigin(beforeY)
+        end
+        local expectedX, expectedY = Round(originX + dx), Round(originY + dy)
+        if handle._cfgDispelSymbol and (expectedX ~= SymbolOffset(expectedX) or expectedY ~= SymbolOffset(expectedY)) then
+            return false, "offset-out-of-range"
+        end
         local previous = self._selectedHandle
         SelectHandle(handle)
         if self._selectedHandle ~= handle then

@@ -22,6 +22,7 @@ local CurrentStatusSpec = Model.CurrentStatusSpec
 local MockPowerHeight = Model.MockPowerHeight
 local PreviewScopeLabel = Model.PreviewScopeLabel
 local Round = Model.Round
+local SymbolOrigin = M.GroupPreviewHandleStorage.SymbolOrigin
 local StatusSpecs = Model.StatusSpecs
 
 local ExportPublic = MSUF.ExportPublic
@@ -144,7 +145,7 @@ local function HandleOffsets(handle)
         end
         return cfg.anchor, tonumber(cfg.x) or 0, tonumber(cfg.y) or 0
     elseif handle._cfgDispelSymbol then
-        return "DISPEL", tonumber(conf.dispelSymbolX) or 0, tonumber(conf.dispelSymbolY) or 0
+        return "DISPEL", SymbolOrigin(conf.dispelSymbolX), SymbolOrigin(conf.dispelSymbolY)
     elseif handle._cfgPortrait then
         return "PORTRAIT", tonumber(conf.portraitOffsetX) or 0, tonumber(conf.portraitOffsetY) or 0
     elseif handle._cfgPower then
@@ -409,14 +410,16 @@ function GroupSelection.Read(owner, handle)
     return Round(tonumber(x) or 0), Round(tonumber(y) or 0)
 end
 -- Keep the same transactional nudge writer for both coordinate spaces.
-function GroupSelection.Nudge(owner, handle, dx, dy)
-    if dx == 0 and dy == 0 then return true end
+function GroupSelection.Nudge(owner, handle, dx, dy, storeSymbol)
+    -- Reset can clear a fractional saved offset even when the visible delta is zero.
+    if dx == 0 and dy == 0 and not storeSymbol then return true end
     if not owner.NudgeHandleExact then return false end
     return owner:NudgeHandleExact(handle._key, dx, dy) == true
 end
 function GroupSelection.WriteStored(owner, handle, x, y)
     local _, curX, curY = HandleOffsets(handle)
-    return GroupSelection.Nudge(owner, handle, (tonumber(x) or 0) - (tonumber(curX) or 0), (tonumber(y) or 0) - (tonumber(curY) or 0))
+    return GroupSelection.Nudge(owner, handle, (tonumber(x) or 0) - (tonumber(curX) or 0),
+        (tonumber(y) or 0) - (tonumber(curY) or 0), handle._cfgDispelSymbol)
 end
 function GroupSelection.Write(owner, handle, x, y)
     if UsesLayoutOffsets(handle) then
