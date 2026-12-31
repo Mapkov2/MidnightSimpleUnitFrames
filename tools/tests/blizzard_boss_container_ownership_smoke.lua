@@ -307,5 +307,82 @@ do
         assert(target:IsEventRegistered("PLAYER_TARGET_CHANGED") == (case[4] == ""), case[1] .. ": wrong owner of the target events")
     end
 end
+if flavor == "Mainline" then
+    optional.CastingBarFrame, optional.GamepadPlayerCastingBarFrame = true, true
+    local cast = core.Castbars
+    local function CheckCastbar(label, config)
+        local backend, locked = config.backend or "BLIZZARD", not config.unlocked
+        local keep = config.keep == true
+        local player = NativeFrame("PlayerFrame")
+        local pet = NativeFrame("PetFrame", player)
+        local bar = NativeFrame("PlayerCastingBarFrame")
+        bar:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
+        local function Layout(lock)
+            bar.attachedToPlayerFrame = lock
+            bar:SetParent(lock and player or env.UIParent)
+        end
+        function bar:IsInitialized() return self.attachedToPlayerFrame ~= nil end
+        if not config.late then Layout(locked) end
+        db.player.useBlizzardFrame, db.pet.useBlizzardFrame = false, false
+        db.player.enabled, db.general.castbarPlayerBackend = not config.disabled, backend
+        cast.Config.Invalidate()
+        apply()
+        assert(not pet:IsVisible() and probes[pet].unregisters == 1, label .. ": independent pet suppression")
+        if config.late then
+            assert(probes[player].hooks == 0, label .. ": parked before layout")
+            world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+            assert(probes[player].hooks == 0, label .. ": parked before initialization")
+            Layout(locked)
+            world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+        end
+        assert(player:IsVisible() == keep and probes[player].hooks == (keep and 0 or 1), label .. ": player ownership")
+        assert(probes[pet].unregisters == 1 and probes[bar].parents == 1, label .. ": unrelated writes")
+        if keep or not locked then
+            assert(bar:IsVisible() and bar:IsEventRegistered("UNIT_SPELLCAST_START"), label .. ": hidden castbar")
+            assert(probes[player].unregisters == (keep and 0 or 1), label .. ": player events")
+        end
+        assert(db.general.castbarPlayerBackend == backend and not db.player.useBlizzardFrame)
+        print("PASS " .. label)
+        return player, bar, Layout
+    end
+    CheckCastbar("locked native castbar", { keep = true })
+    CheckCastbar("unlocked native castbar", { unlocked = true })
+    CheckCastbar("disabled player fallback", { backend = "MSUF", disabled = true, keep = true })
+    CheckCastbar("force off overrides fallback", { backend = "FORCE_OFF", disabled = true })
+    CheckCastbar("MSUF replacement", { backend = "MSUF" })
+    CheckCastbar("late unlocked layout", { unlocked = true, late = true })
+    local player, bar, layout = CheckCastbar("late locked layout", { late = true, keep = true })
+    layout(false)
+    widgets:SetCombat(true)
+    world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    assert(probes[player].unregisters == 0, "parked during lockdown")
+    widgets:SetCombat(false)
+    layout(true)
+    world:FireEvent("PLAYER_REGEN_ENABLED")
+    assert(bar:IsVisible() and probes[player].hooks == 0, "stale unlock parked the required host")
+    layout(false)
+    world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    assert(not player:IsVisible() and bar:IsVisible(), "unlocked layout retained player")
+    layout(true)
+    local before = #world.prints
+    world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    world:FireEvent("EDIT_MODE_LAYOUTS_UPDATED")
+    assert(#world.prints == before + 1 and world.prints[#world.prints]:find("/reload", 1, true), "missing or repeated reload notice")
+    assert(not player:IsVisible() and bar:GetParent() == player, "parked host restored without reload")
+    print("PASS layout changes, combat and reload boundary")
+    player, bar = CheckCastbar("locked before provider change", { keep = true })
+    bar.unit = "player"
+    cast.Bridge.ApplyPlayerFrameChange()
+    db.general.castbarPlayerBackend = "MSUF"
+    cast.Config.Invalidate()
+    assert(cast.Bridge.ApplyPlayerFrameChange() and not player:IsVisible(), "provider change kept the host")
+    before = #world.prints
+    db.player.enabled = false
+    assert(cast.Bridge.ApplyPlayerFrameChange() and not cast.Bridge.IsCastbarEnabledForUnit("player"))
+    assert(#world.prints == before + 1 and world.prints[#world.prints]:find("/reload", 1, true), "silent frame-off handback")
+    assert(not player:IsVisible() and db.general.castbarPlayerBackend == "MSUF", "handback rewrote ownership")
+    print("PASS provider change and frame-off handback")
+end
 local scope = compact and "native/legacy/compact, arena" or "native/legacy, absent compact containers"
 print("PASS Blizzard boss container ownership " .. flavor .. ": " .. scope .. ", combat, reparent and bounded apply")

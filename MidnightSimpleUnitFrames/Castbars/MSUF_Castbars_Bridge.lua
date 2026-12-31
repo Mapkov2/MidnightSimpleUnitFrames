@@ -315,6 +315,10 @@ local function ApplyPlayerBackend()
 
     local applyPlayerState = Manager.PlayerCastbar_ApplyBackendState
     if type(applyPlayerState) == "function" then applyPlayerState() end
+    if appliedPlayerBackend and (appliedPlayerBackend == "BLIZZARD") ~= (backend == "BLIZZARD")
+        and ns.UF.ApplyBlizzardPlayerFrame then
+        ns.UF.ApplyBlizzardPlayerFrame("CASTBAR_PROVIDER")
+    end
     if not nativeOwnershipPending then appliedPlayerBackend = backend end
 end
 

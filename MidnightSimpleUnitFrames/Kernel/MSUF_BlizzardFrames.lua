@@ -528,33 +528,77 @@ local function SilencePlayerChildBars()
     end
 end
 
-local function ApplyPlayerAndPetFrames(event)
-    local hidePet = ShouldHideBlizzardUnitFrame("pet")
-    if event and (hidePet or MSUF.Lifecycle.SystemOff("unitframes")) then return end
+local RETAIL_CASTBAR_LAYOUT = MSUF.Client.IsRetail and not IS_FOREVER
+local function NativePlayerCastbar()
+    if not RETAIL_CASTBAR_LAYOUT then return end
+    local bar = _G.PlayerCastingBarFrame
+    if not (bar and bar.GetParent) then return end
+    -- Profiles reach suppression before the bridge commits the new frame setting.
+    local db = _G.MSUF_DB
+    local disabled = db and db.player and db.player.enabled == false
+    if MSUF.Castbars.Backend.Resolve("player", db and db.general, disabled) == "BLIZZARD" then return bar end
+end
+
+local watchedCastbar, reloadNotified
+local function ApplyBlizzardPlayerFrame(event)
+    if MSUF.Lifecycle.SystemOff("unitframes") then return end
     local hidePlayer = ShouldHideBlizzardUnitFrame("player")
+    if hidePlayer and RETAIL_CASTBAR_LAYOUT and MSUF.Util.InCombat() then
+        MSUF.EventBus:Register("PLAYER_REGEN_ENABLED", "MSUF_CASTBAR_PlayerLayout", ApplyBlizzardPlayerFrame, nil, true)
+        return
+    end
+    local player = _G.PlayerFrame
+    local bar = hidePlayer and NativePlayerCastbar() or nil
+    if watchedCastbar ~= bar then
+        watchedCastbar = bar
+        if bar then
+            MSUF.EventBus:Register("EDIT_MODE_LAYOUTS_UPDATED", "MSUF_CASTBAR_PlayerLayout", ApplyBlizzardPlayerFrame)
+        else
+            MSUF.EventBus:Unregister("EDIT_MODE_LAYOUTS_UPDATED", "MSUF_CASTBAR_PlayerLayout")
+        end
+    end
+    if bar and player and bar:GetParent() == player then
+        if hookedFrames[player] and not reloadNotified then
+            reloadNotified = true
+            MSUF.Chat("warn", "The locked Blizzard castbar needs the Blizzard player frame. Type /reload or unlock the castbar in Blizzard Edit Mode.")
+        end
+        return
+    end
+    reloadNotified = false
+    if not hidePlayer or (event and hookedFrames[player]) then return end
+    -- Both native layout branches set attachedToPlayerFrame, including false on detach.
+    if bar and ((bar.IsInitialized and not bar:IsInitialized())
+        or (bar.ApplySystemAnchor and bar.attachedToPlayerFrame == nil)) then return end
     local pet = _G.PetFrame
-    if hidePlayer and not hidePet and pet and pet.IsInDefaultPosition then
+    if not ShouldHideBlizzardUnitFrame("pet") and pet and pet.IsInDefaultPosition then
         -- The default pet needs PlayerFrame even before summon. Only a custom layout detaches it.
         if pet:IsInDefaultPosition() then return end
         -- Before the first layout IsInDefaultPosition also returns false.
         if not pet:IsInitialized() then
-            if not event then
-                MSUF.EventBus:Register("EDIT_MODE_LAYOUTS_UPDATED", "MSUF_PetFrameLayout", ApplyPlayerAndPetFrames, nil, true)
+            if not bar then
+                MSUF.EventBus:Register("EDIT_MODE_LAYOUTS_UPDATED", "MSUF_PetFrameLayout", ApplyBlizzardPlayerFrame, nil, true)
             end
             return
         end
     end
-    if hidePlayer then
-        HandleFrame(_G.PlayerFrame, nil, "player")
-        if not IS_CLASSIC then SilencePlayerChildBars() end
-    end
-    if hidePet then HandleFrame(pet, nil, "pet") end
+    HandleFrame(player, nil, "player")
+    if not IS_CLASSIC then SilencePlayerChildBars() end
+end
+
+if RETAIL_CASTBAR_LAYOUT then
+    MSUF.Lifecycle.OnSystemStop("unitframes", function()
+        MSUF.EventBus:Unregister("EDIT_MODE_LAYOUTS_UPDATED", "MSUF_CASTBAR_PlayerLayout")
+        MSUF.EventBus:Unregister("PLAYER_REGEN_ENABLED", "MSUF_CASTBAR_PlayerLayout")
+    end)
 end
 
 local function DisableBlizzardFrames()
     -- Unit Frames off this session: Blizzard keeps every frame MSUF would replace.
     if MSUF.Lifecycle.SystemOff("unitframes") then return end
-    ApplyPlayerAndPetFrames()
+    -- Provider changes may reconcile the host only after the factory takes ownership.
+    if RETAIL_CASTBAR_LAYOUT then UF.ApplyBlizzardPlayerFrame = ApplyBlizzardPlayerFrame end
+    ApplyBlizzardPlayerFrame()
+    if ShouldHideBlizzardUnitFrame("pet") then HandleFrame(_G.PetFrame, nil, "pet") end
 
     -- Blizzard Target-of-Target and Focus-Target are children of their parent
     -- frames. Keeping either child therefore also keeps its Blizzard parent.
