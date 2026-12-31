@@ -11,6 +11,42 @@ end
 local function Fixture(id)
     return C.ReadImportFixture(root, "tools/fixtures/profiles/imports/" .. id .. ".txt")
 end
+-- Startup and minimap preferences stay local even for older Unit frames strings.
+do
+    local source, target = World(), World()
+    local send, receive = source.core.PublicGlobals, target.core.PublicGlobals
+    local g = target.env.MSUF_DB.general
+    g.versionCheckEnabled, g.showWelcomeMessage, g.showGameMenuButton = false, false, false
+    assert(receive.MSUF_SetMinimapIconPosition(74))
+    receive.MSUF_SetMinimapIconEnabled(false)
+    local function CheckLocal(profile)
+        local general = profile.general
+        assert(general.versionCheckEnabled == false, "lost the version sharing opt-out")
+        assert(general.showWelcomeMessage == false and general.showGameMenuButton == false)
+        assert(general.showMinimapIcon == false and general.minimapIconDB.hide == true
+            and general.minimapIconDB.minimapPos == 74, "lost the hidden minimap button or its position")
+    end
+    local function ImportFrames(text, width)
+        local job = assert(target.core.HostAPI.Profiles_BeginImport(text))
+        while job.phase ~= "apply" do assert(not job:Step()) end
+        assert(select(2, job:Step()))
+        assert(target.env.MSUF_DB.player.width == width)
+        CheckLocal(target.env.MSUF_DB)
+    end
+    source.env.MSUF_DB.player.width = 231
+    ImportFrames(assert(send.MSUF_ExportSelectionToString("unitframe")), 231)
+    ImportFrames(H.Literal({ addon = "MSUF", fmt = 2, schema = 600, kind = "unitframe",
+        payload = { player = { width = 232 }, general = { versionCheckEnabled = true, showWelcomeMessage = true,
+            showMinimapIcon = true, minimapIconDB = { hide = false, minimapPos = 220 } } } }), 232)
+
+    local frames = assert(receive.MSUF_TryDecodeCompactString(receive.MSUF_ExportSelectionToString("unitframe")))
+    for _, key in ipairs({ "versionCheckEnabled", "showWelcomeMessage", "showMinimapIcon", "minimapIconDB" }) do
+        assert(frames.payload.general[key] == nil, "Unit frames exported " .. key)
+        assert(not target.core.ProfileSync.Owner({ "general", key }), "Unit frames sync owns " .. key)
+    end
+    assert(send.MSUF_ImportFromString(receive.MSUF_ExportSelectionToString("all")))
+    CheckLocal(source.env.MSUF_DB)
+end
 -- An older profile can own the name format without any length or shadow fields.
 if flavor == "Mainline" then
     local w = World()

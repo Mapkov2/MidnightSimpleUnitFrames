@@ -54,6 +54,7 @@ local function DeclareGeneral(owner, words)
 end
 DeclareGeneral("profile", [[
     UIScale locale menuLocale menuFontKey hideAdvancedMenu showGameMenuButton slashMenuScale
+    versionCheckEnabled showWelcomeMessage showMinimapIcon minimapIconDB
     slashMenuSnapEnabled disableScaling globalUiScalePreset globalUiScaleValue
     blizzardEditModeIntegration blizzardEditModeSnapshot dandersEditModeIntegration
     detailsEditModeIntegration dominosEditModeIntegration ellesmereEditModeIntegration
